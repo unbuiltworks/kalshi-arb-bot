@@ -3137,3 +3137,24 @@ maker-only execution and independent watchdog protections."
 - **Variables (skipDeploys):** lock = 1, `PMUS_COMBO_SHADOW_POLL_S=60`,
   `PMUS_COMBO_QUOTE_BOOK_TTL_S=10`, `PMUS_RN1_PILOT_LOSS_USD=6.50`.
 - **Source:** pinned to `010af772943dd96d34bc67f5de5c30a070f7aba1`.
+
+### 89b. Verified locked and armed — 28 Nov 2026, 21:34 UTC
+
+- **Deployment `233cec2b`** (010af7729, locked, 21:24Z). Verified:
+  - boot clean, `why: locked`, no loop error or latch;
+  - watchdog: 0 open orders;
+  - INVENTORY_RECONCILE 21:28Z: reconciled, 0 positions;
+  - audit complete;
+  - PILOT_PNL `loss_stop_usd 6.50`;
+  - guard WebSocket connected, 2/2 active markets matched;
+  - no `released_unqualified_market`;
+  - per-route counters present (signed, gateway, WebSocket causes, combo leg
+    reads 430 read / 207 reused);
+  - room $7.08 ≥ $6.50.
+- **Not observable while locked:** `RN1_TF_SELECT` (both slots held by flat
+  in-scope markets, as before). The in-window coverage check at 22:27Z covers
+  it; relock if coverage is below 80% by 22:35Z.
+- **Armed:** window `2026-11-28T22:15:00Z/2026-11-29T01:15:00Z`. Deployment
+  `9511b534` booted 21:34:10Z with `why: window_not_started`, grace 7,200 s,
+  `campaign_since` 22:15Z.
+- **Checks scheduled:** 22:27Z, 23:45Z, 00:50Z. Close-out 03:17Z.

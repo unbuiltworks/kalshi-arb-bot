@@ -23,7 +23,7 @@ Identical to the campaign armed now (packet §5 of `CAMPAIGN_PACKET_EXPANDED_202
 | `PMUS_COMBO_SHADOW_POLL_S` | unset | `60` |
 | `PMUS_COMBO_QUOTE_BOOK_TTL_S` | unset | `10` |
 | `PMUS_TWO_SIDED_SUBMISSION_LOCK` | window 16:15–19:15Z | `1` at close-out, then `window:2026-11-28T22:15:00Z/2026-11-29T01:15:00Z` |
-| `PMUS_RN1_PILOT_LOSS_USD` | 6.50 | the lower of 6.50 and the reconciled lifetime room, rounded down to $0.25 **(filled in at close-out)** |
+| `PMUS_RN1_PILOT_LOSS_USD` | 6.50 | **6.50** (reconciled lifetime room $7.0843 at 21:17Z, rounded down to 7.00; unsettled worst case $0) |
 
 - **Left off:** `PMUS_TWO_SIDED_ACCT_SEEDS_FILL_LIST`, `PMUS_TWO_SIDED_LIVE_EVENTS_TTL_S`, the soccer flags, `PMUS_RN1_TF_SELECT_MIN_EDGE`.
 - **Unchanged:** NBA, NHL, CBB and CFB moneylines only; maker-only; 2 markets; 2-contract orders; 0.97 pair cap; $12 per market; $60 per campaign; $10 daily stop; $20 drawdown limit; independent-fair-only selection; 2¢ edge; hedge at fair + 1¢; 2¢ falling-fair filter; watchdog; crypto disarmed; combos in shadow.
