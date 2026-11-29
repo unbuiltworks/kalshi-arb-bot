@@ -18,6 +18,8 @@ AB_SLOTS (MAX_MARKETS), AB_PD=1 (pause-depth), AB_PS=1 (pause-side),
 AB_ROT=1 (slot rotation at its defaults, pace 3/min) or 2 (rotation with
 short timers so it fires inside the scenario), AB_ROUNDS (default 40),
 AB_REPORT=1 (heartbeats), AB_SAFETY=1 (safety checks),
+AB_PILOT=<usd> (campaign loss stop in force, counting resting bids),
+AB_EXACT0=1 (PMUS_RN1_LOSS_STOP_EXACT off where the tree has it),
 AB_STRIP_CRYPTO_HB=1 (drop the additive `"crypto":{"on":false}` heartbeat
 key before comparing against a tree that predates the crypto lane).
 29 Nov 2026: c173371c9 against the integrated sports + crypto tree --
@@ -78,6 +80,10 @@ if os.getenv("AB_ROT") == "2":
     M.RN1_SLOT_ROTATE = True; M.RN1_SLOT_ROTATE_PERSIST_S = 40.0; M.RN1_SLOT_ROTATE_GAP_S = 60.0; M.RN1_SLOT_ROTATE_MIN_HOLD_S = 60.0; M.RN1_OPEN_PACE_PER_MIN = 3
 if os.getenv("AB_GATE") == "1":
     M.FINAL_GATE = True
+if os.getenv("AB_EXACT0") == "1" and hasattr(M, "RN1_LOSS_STOP_EXACT"):
+    M.RN1_LOSS_STOP_EXACT = False             # the earlier stop arithmetic
+if os.getenv("AB_PILOT"):
+    M.PILOT_LOSS_USD = D(os.environ["AB_PILOT"])   # campaign stop in force
 NR = int(os.getenv("AB_ROUNDS", "40"))
 buf = io.StringIO()
 with tempfile.TemporaryDirectory() as td, contextlib.redirect_stdout(buf):
@@ -86,6 +92,9 @@ with tempfile.TemporaryDirectory() as td, contextlib.redirect_stdout(buf):
     v.bbo = lambda slug: {"bid": v.books[slug][0], "ask": v.books[slug][1]} if slug in v.books else None
     e = M.Engine(v, M.Book(__import__("pathlib").Path(td) / "s.json"))
     e.guard = G({s: "0.53" for s in MK}); e.since = None
+    if os.getenv("AB_PILOT"):
+        e._pilot = {"realized_net_usd": "0", "open_residual_worst_usd": "0", "unconfirmed": []}
+        e._pilot_at = CL.monotonic() + 10 ** 6
     e.slate_targets = lambda: [{"slug": s, "market_meta": {"bestBidQuote": str(b), "bestAskQuote": str(a)}} for s, (b, a) in v.books.items()]
     e.reward_programs = lambda slugs: {}
     def steps():

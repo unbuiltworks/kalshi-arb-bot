@@ -639,44 +639,6 @@ def _true_worst(e, slug):
     return min(y - paid - bids["NO"], n - paid - bids["YES"])
 
 
-def _sports_stop_figure(e, slug):
-    """The SPORTS campaign stop's own definition (unchanged from the sports
-    candidate c173371c9), re-implemented here: pairs at $1, unpaired
-    contracts worthless, and resting / reserved bids counted as the most
-    they can ADD to the unpaired cost at the heavier side's AVERAGE cost.
-    See test_the_sports_stop_values_a_resting_bid_at_blended_cost for where
-    that differs from _true_worst."""
-    mk = e.b.d["markets"].get(slug)
-    add_q = {"YES": ZERO, "NO": ZERO}
-    add_c = {"YES": ZERO, "NO": ZERO}
-    for r in e.reserved_orders(slug):
-        add_q[r["side"]] += D(r["qty"])
-        add_c[r["side"]] += D(r["px"]) * D(r["qty"])
-    if mk is None:
-        return -(add_c["YES"] + add_c["NO"])
-    if mk.get("settle_px") is not None:
-        return _true_worst(e, slug)
-    for o in mk["orders"].values():
-        if o.get("open"):
-            left = D(o["qty"]) - D(o["filled"])
-            add_q[o["side"]] += left
-            add_c[o["side"]] += left * D(o["px"])
-    y, n = D(mk["pos"]["YES"]), D(mk["pos"]["NO"])
-    cy, cn = D(mk["cost"]["YES"]), D(mk["cost"]["NO"])
-
-    def unm(qy, qn, ky, kn):
-        if qy == qn:
-            return ZERO
-        return (qy - qn) * ky / qy if qy > qn else (qn - qy) * kn / qn
-    now = unm(y, n, cy, cn)
-    inc = max(unm(y + (add_q["YES"] if fy else 0), n + (add_q["NO"] if fn
-                                                        else 0),
-                  cy + (add_c["YES"] if fy else 0),
-                  cn + (add_c["NO"] if fn else 0)) - now
-              for fy in (0, 1) for fn in (0, 1))
-    return min(y, n) - cy - cn - max(ZERO, inc)
-
-
 class Sim:
     """Random interleaving of both lanes' openings, in-flight and uncertain
     submissions, partial and full fills, cancels, completions and adverse
@@ -822,8 +784,7 @@ class Sim:
     def worst(self, lane):
         seen = {s for s in self.e.b.d["markets"]} | \
             {r["slug"] for r in self.e.reserved_orders()}
-        fn = _true_worst if lane == "crypto" else _sports_stop_figure
-        return sum((fn(self.e, s) for s in seen
+        return sum((_true_worst(self.e, s) for s in seen
                     if CR.is_crypto(s) == (lane == "crypto")), ZERO)
 
 
@@ -874,50 +835,36 @@ def test_no_interleaving_of_both_lanes_passes_any_loss_stop(
     """After EVERY step of 6 x 1,500 random ones -- openings of both
     lanes, reserved and uncertain submissions, partial fills, cancels,
     exempt completions, adverse settlements, replenishment in fresh
-    markets, the lifetime room shrinking with every realized loss:
+    markets, the lifetime room shrinking with every realized loss -- in
+    TRUE terms (an independent worst-case settlement of everything held,
+    resting and reserved; PMUS_RN1_LOSS_STOP_EXACT, default on):
 
-      * crypto, exactly: its true worst case never passes its own stop,
-        and no opening is allowed unless everything it has open fits what
-        the lifetime room leaves beside the sports stop;
-      * sports: inside its own stop by its own (unchanged) definition
-        whenever an order is accepted, and in TRUE terms never further out
-        than that definition's known blended-cost gap (see
-        test_the_sports_stop_values_a_resting_bid_at_blended_cost);
-      * both together: inside the portfolio stop on the same terms -- no
-        interleaving and no crypto action adds anything to that gap."""
+      * sports never passes the sports campaign stop;
+      * crypto never passes its own stop, and no crypto opening is allowed
+        unless everything it has open fits what the lifetime room leaves
+        beside the sports stop;
+      * the two together never pass the portfolio stop."""
+    assert M.RN1_LOSS_STOP_EXACT
     pil, tol = D(str(pilot)), D("0.000001")
     sent = {"sports": 0, "crypto": 0}
     low = {"sports": ZERO, "crypto": ZERO, "both": ZERO}
     for seed in range(1, 7):
         e = stops(pstop, pilot, cstop, room)
         sim = Sim(e, random.Random(seed), room, ["sports", "crypto"])
-        gap = ZERO
         for _ in range(1500):
             before = dict(sim.sent)
             sim.step()
             ws, wc = sim.worst("sports"), sim.worst("crypto")
-            ts = sim.true("sports")
-            # the gates' own terms, right after anything they allowed
-            if sim.sent["sports"] > before["sports"]:
-                assert ws > -pil, ("sports stop", ws)
-            if sim.sent != before and pstop is not None:
-                assert ws + wc > -D(pstop), ("portfolio stop", ws, wc)
-            gap = max(gap, ws - ts)
-            # crypto: exact, at every step
+            assert ws > -pil, ("sports stop", ws)
             assert wc >= -D(str(cstop)) - tol, ("crypto stop", wc)
+            if pstop is not None:
+                assert ws + wc > -D(pstop), ("portfolio stop", ws, wc)
             if sim.sent["crypto"] > before["crypto"]:
-                # whenever a crypto opening is allowed, everything the lane
-                # has open fits what the room leaves beside the sports stop
                 # (a room that shrinks LATER pulls quotes in the lane's own
                 # loop, which this gate-level simulation does not run)
                 left = max(ZERO, sim.room_now() - pil)
                 assert sim.open_worst("crypto") >= -left - tol, \
                     ("shared lifetime room", sim.open_worst("crypto"), left)
-            # true terms, at every step: only the sports gap, nothing else
-            assert ts > -pil - gap - tol, ("sports, true", ts, gap)
-            if pstop is not None:
-                assert ts + wc > -D(pstop) - gap - tol, \
-                    ("portfolio, true", ts, wc, gap)
             low = {"sports": min(low["sports"], ws),
                    "crypto": min(low["crypto"], wc),
                    "both": min(low["both"], ws + wc)}
@@ -931,6 +878,22 @@ def test_no_interleaving_of_both_lanes_passes_any_loss_stop(
         assert sent["crypto"] > 20 and low["crypto"] < -D("2")
     if pstop is not None and D(pstop) <= 10:
         assert low["both"] < -D(pstop) * D("0.8")
+
+
+def test_with_the_exact_valuation_off_the_sports_stop_can_be_overshot(
+        stops, monkeypatch):
+    """The escape flag (PMUS_RN1_LOSS_STOP_EXACT=0) restores the earlier
+    arithmetic, and the same simulation then DOES find the sports stop
+    passed in true terms: the flag is what closes it."""
+    monkeypatch.setattr(M, "RN1_LOSS_STOP_EXACT", False)
+    worst = ZERO
+    for seed in range(1, 7):
+        e = stops(None, 6.5, 7, 1000)
+        sim = Sim(e, random.Random(seed), 1000, ["sports"])
+        for _ in range(1500):
+            sim.step()
+            worst = min(worst, sim.worst("sports"))
+    assert worst <= -D("6.5")
 
 
 def test_crypto_alone_at_ten_a_side_cannot_lose_more_than_its_stop(stops):
@@ -1000,29 +963,37 @@ def test_the_portfolio_stop_never_loosens_the_sports_stop(stops,
     assert e.portfolio_worst() == D("-7.25")
 
 
-def test_the_sports_stop_values_a_resting_bid_at_blended_cost(stops):
-    """Review note, PRE-EXISTING in the sports candidate c173371c9 and not
-    changed here (changing it would change sports behaviour): the campaign
-    stop "counting resting bids" values a resting bid by what it adds to
-    the unpaired cost at the heavier side's AVERAGE cost. A bid dearer than
-    the inventory already held on its side is therefore counted for less
-    than it can lose, by (bid price - average held) x contracts; the
-    portfolio stop inherits the same sports figure. Once the bid FILLS the
-    book figure is exact, so the gap is bounded by what rests: at most one
-    clip a side per market in production (clip 2, per-market spend $12)."""
-    e = stops(None, 6.5, 7, 1000)
+def test_the_sports_stop_counts_a_resting_bid_for_all_it_can_lose(
+        stops, monkeypatch):
+    """Review finding, fixed on the sports branch (0536ec0fd): the campaign
+    stop valued a resting bid by what it adds to the unpaired cost at the
+    heavier side's AVERAGE cost, so a bid dearer than the inventory held on
+    its side was counted for less than it can lose. By default it is now
+    counted for all it can lose -- in the sports stop, in the lane-aware
+    figure the portfolio stop uses, and in the portfolio figure itself.
+    PMUS_RN1_LOSS_STOP_EXACT=0 restores the earlier arithmetic."""
+    from src import pmus_pilot_pnl as PP
+    e = stops("13.50", 6.5, 7, 1000)
     mk = e.b.m(SPORT)
     mk["pos"], mk["cost"] = {"YES": "6", "NO": "6"}, \
         {"YES": "2.80", "NO": "1.50"}                # 6 pairs for $4.30
     mk["orders"]["a"] = {"side": "NO", "px": "0.45", "qty": "5",
                          "filled": "0", "open": True, "stage": "rn1_open",
                          "placed_at": time.time()}
-    from src import pmus_pilot_pnl as PP
-    code = PP.book_worst_case(e.b.d["markets"], None) - e.own_resting_worst()
-    assert _sports_stop_figure(e, SPORT) == code
-    assert code.quantize(D("0.01")) == D("0.00")     # 1.70 - 1.70
+    book = PP.book_worst_case(e.b.d["markets"], None)
+    assert book == D("1.70")
     assert _true_worst(e, SPORT) == D("-0.55")       # 6 - 4.30 - 2.25
-    # after the fill the book figure is the true one
-    mk["orders"]["a"].update(filled="5", open=False)
-    mk["pos"]["NO"], mk["cost"]["NO"] = "11", "3.75"
-    assert PP.book_worst_case(e.b.d["markets"], None) == D("-0.55")
+    assert M.RN1_LOSS_STOP_EXACT
+    for lane in (None, "sports"):
+        assert book - e.own_resting_worst(lane=lane) == D("-0.55")
+    assert e.portfolio_worst() == D("-0.55")
+    # one more bid, as the gate would count it (extra), in both figures
+    extra = (SPORT2, "YES", D("0.50"), D("2"))
+    assert book - e.own_resting_worst(extra=extra, lane="sports") == \
+        D("-1.55")
+    assert e.portfolio_worst(extra) == D("-1.55")
+    monkeypatch.setattr(M, "RN1_LOSS_STOP_EXACT", False)
+    for lane in (None, "sports"):
+        assert (book - e.own_resting_worst(lane=lane)).quantize(
+            D("0.01")) == D("0.00")
+    assert e.portfolio_worst().quantize(D("0.01")) == D("0.00")
