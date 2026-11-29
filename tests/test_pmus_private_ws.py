@@ -49,17 +49,177 @@ def st():
     return s, c
 
 
-def test_default_off_and_only_subscribe_and_heartbeat_frames_may_be_sent():
+def test_default_off_and_only_subscribe_frames_may_be_sent():
     assert PWS.ON is False and PWS.EXACT_EVERY_S is None
     f = PWS.subscribe_frame()
     assert set(f) == {"subscribe"}
     assert f["subscribe"]["subscriptionType"] == "SUBSCRIPTION_TYPE_ORDER"
     assert PWS.guard_outbound(f) is f
-    assert PWS.guard_outbound({"heartbeat": {}})
-    for bad in ({"order": {}}, {"cancel": {}}, {"subscribe": {}, "x": 1}):
+    # 29 Nov production check: the venue answers an application heartbeat
+    # with "invalid_message"; it can no longer be sent at all
+    for bad in ({"heartbeat": {}}, {"order": {}}, {"cancel": {}},
+                {"ping": {}}, {"subscribe": {}, "x": 1}):
         with pytest.raises(RuntimeError):
             PWS.guard_outbound(bad)
     assert PWS.WS_PATH == "/v1/ws/private"
+    assert not hasattr(PWS, "IDLE_HEARTBEAT_S")
+
+
+def _sdk_subscribe(request_id, subscription_type, market_slugs=None):
+    """The venue SDK's own construction, copied line for line from
+    polymarket_us/websocket/base.py `BaseWebSocket.subscribe` (MIT,
+    Polymarket/polymarket-us-python v2.4.1 6fde8f2)."""
+    request = {
+        "subscribe": {
+            "requestId": request_id,
+            "subscriptionType": subscription_type,
+        }
+    }
+    if market_slugs:
+        request["subscribe"]["marketSlugs"] = market_slugs
+    return request
+
+
+@pytest.mark.parametrize("typ", ["SUBSCRIPTION_TYPE_ORDER",
+                                 "SUBSCRIPTION_TYPE_ORDER_SNAPSHOT"])
+def test_subscribe_is_byte_identical_to_the_sdk_message(typ):
+    import json
+    ours = PWS.subscribe_frame(typ, request_id="req-1")
+    assert json.dumps(ours) == json.dumps(_sdk_subscribe("req-1", typ))
+    assert PWS.SUB_ORDER == "SUBSCRIPTION_TYPE_ORDER"
+    assert PWS.SUB_ORDER_SNAPSHOT == "SUBSCRIPTION_TYPE_ORDER_SNAPSHOT"
+    auto = PWS.subscribe_frame(typ)["subscribe"]
+    assert set(auto) == {"requestId", "subscriptionType"}
+    assert isinstance(auto["requestId"], str) and auto["requestId"]
+    assert PWS.subscribe_frame(typ)["subscribe"]["requestId"] != \
+        auto["requestId"]
+
+
+def test_the_socket_loop_sends_nothing_but_subscribe_and_protocol_ping():
+    """The loop's only application sends go through guard_outbound with a
+    subscribe frame, and keep-alive is the websocket protocol's ping."""
+    import inspect
+    src = inspect.getsource(PWS.OrderStream._run)
+    sends = [ln.strip() for ln in src.splitlines() if "ws.send(" in ln]
+    assert sends and all("guard_outbound(" in ln for ln in sends)
+    assert "heartbeat" not in src.replace("application heartbeat", "")
+    assert "ws.ping()" in src and "ping_interval=None" in src
+
+
+def test_server_heartbeats_are_counted_and_are_not_errors(st):
+    s, c = st
+    s.ingest(snap([row("o1")]))
+    s.ingest({"heartbeat": {}})
+    assert s.stats["heartbeats"] == 1 and s.stats["errors"] == 0
+    assert s.healthy()
+
+
+def test_a_protocol_pong_is_liveness_but_never_a_subscription_proof(st):
+    s, c = st
+    c.t += 30
+    s.note_alive()
+    assert s.stats["pongs"] == 1 and not s.healthy()   # no snapshot yet
+    s.ingest(snap([row("o1")]))
+    c.t += 9
+    s.note_alive()
+    c.t += 9
+    assert s.healthy()                    # pong 9 s ago, snapshot 18 s ago
+
+
+def test_a_stale_snapshot_proves_nothing_even_with_fresh_pongs(st):
+    s, c = st
+    s.ingest(snap([row("o1")]))
+    read = c.t + 1
+    for _ in range(9):
+        c.t += 5
+        s.note_alive()
+    assert c.t - 100.0 == 45 and s.healthy()
+    assert s.proves_unchanged("o1", "0", read) is True
+    c.t += 5
+    s.note_alive()                        # alive, snapshot 50 s old
+    assert not s.healthy()
+    assert s.proves_unchanged("o1", "0", read) is None
+    assert s.status()["snapshot_age_s"] == 50.0
+    s.ingest(snap([row("o1")]))           # the periodic refresh arrives
+    assert s.healthy() and s.proves_unchanged("o1", "0", read) is True
+
+
+def test_a_refresh_that_drops_or_changes_an_order_forces_the_exact_read(st):
+    s, c = st
+    s.ingest(snap([row("o1"), row("o2"), row("o3")]))
+    read = c.t + 1
+    c.t += 2
+    assert s.proves_unchanged("o1", "0", read) is True
+    c.t += 18
+    seen = []
+    s.on_event = seen.append
+    s.ingest(snap([row("o1"), row("o3", leaves=1, cum=1)]))
+    assert sorted(seen) == ["o2", "o3"]
+    assert s.stats["snapshot_missing_marked"] == 2
+    assert s.proves_unchanged("o1", "0", read) is True
+    assert s.proves_unchanged("o2", "0", read) is False     # gone
+    assert s.proves_unchanged("o3", "0", read) is False     # differs
+    assert s.proves_unchanged("o2", "0", c.t + 1, c.t + 1) is None
+
+
+def test_persistent_invalid_message_is_rejected_and_proves_nothing(st):
+    s, c = st
+    for i in range(PWS.REJECT_AFTER):
+        assert not s.rejected
+        s.ingest({"error": "invalid_message"})
+        c.t += 5
+    assert s.rejected and not s.healthy()
+    assert s.status()["rejected"] is True and \
+        s.status()["healthy"] is False
+    assert s.proves_unchanged("o1", "0", c.t) is None
+    assert s.stats["proved"] == 0 and s.stats["unhealthy"] == 1
+    # only a complete snapshot lifts it, and a new connection starts clean
+    s.ingest(snap([row("o1")]))
+    assert not s.rejected and s.healthy()
+    s.ingest({"error": "invalid_message"})
+    assert not s.healthy() and not s.rejected       # one error after proof
+    for _ in range(3):
+        s.ingest({"error": "invalid_message"})
+    assert not s.rejected       # a snapshot DID arrive on this connection
+    assert not s.healthy()      # ... but nothing is proved until the next
+    s.note_disconnected("x")
+    s.note_connected()
+    assert not s.rejected and s._conn_errors == 0
+
+
+def test_first_error_frame_and_frame_shapes_are_logged_once_per_connection():
+    c = Clock()
+    logs = []
+    s = PWS.OrderStream(clock=c, stale_s=10.0,
+                        log=lambda k, **kw: logs.append((k, kw)))
+    s.note_connected()
+    s.ingest({"error": "invalid_message", "requestId": "pws-1",
+              "detail": {"field": "heartbeat"}})
+    s.ingest({"error": "invalid_message"})
+    s.ingest(snap([row("o-secret")]))
+    s.ingest(snap([row("o-secret")]))
+    s.ingest({"heartbeat": {}})
+    s.ingest({"heartbeat": {}})
+    kinds = [k for k, _ in logs]
+    assert kinds.count("private_ws_first_error_frame") == 1
+    first = dict(logs[kinds.index("private_ws_first_error_frame")][1])
+    assert '"detail": {"field": "heartbeat"}' in first["frame"]
+    assert first["conn_id"] == s.conn_id
+    shapes = [kw for k, kw in logs if k == "private_ws_frame_shape"]
+    assert len(shapes) == 2
+    assert shapes[0]["keys"] == ["orderSubscriptionSnapshot", "requestId",
+                                 "subscriptionType"]
+    assert shapes[0]["subscription_type"] == PWS.SUB_ORDER
+    assert "o-secret" not in repr(shapes)            # key names only
+    s.note_disconnected("x")
+    s.note_connected()
+    s.ingest({"error": "invalid_message"})
+    assert [k for k, _ in logs].count("private_ws_first_error_frame") == 2
+    assert [k for k, _ in logs].count("private_ws_rejected") == 0
+    s.ingest({"error": "invalid_message"})
+    s.ingest({"error": "invalid_message"})
+    s.ingest({"error": "invalid_message"})
+    assert [k for k, _ in logs].count("private_ws_rejected") == 1
 
 
 def test_nothing_is_proved_before_the_snapshot_is_complete(st):
