@@ -314,3 +314,4 @@ release candidate for 738af20f3 (trading-first eviction fix + reselection backof
 release candidate for 1fb87a179 (request audit counters + four default-off request reductions, on 97a22688d; not approved, not deployed)
 release candidate for d29cac4d4 (trading-first selection ranking corrected + request counters/reductions, on 97a22688d; not approved, not deployed)
 release candidate for cf20b88ff (integrated: four-market sports + exact loss-stop valuation + NFL tests + crypto reward-aware lane with hard campaign bounds and portfolio stop + market types; crypto, portfolio stop and market types default off; not approved, not deployed)
+release candidate for ea1be7cc0 (integrated: 76cfd082f contents + scheduler emergency bucket/back-off/route caps/source-IP bucket with review fixes, replay gap guard, resting budget on exact valuation; all new settings neutral unless set; decisions byte-identical to 0536ec0fd with flags unset; not approved, not deployed)
