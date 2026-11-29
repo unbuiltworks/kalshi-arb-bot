@@ -76,6 +76,7 @@
       "src/pmus_private_ws.py",
       "src/pmus_sports_scale.py",
       "src/pmus_reward_allocation_advisory.py",
+      "src/pmus_reward_led.py",
       "src/l5_reward_allocation_frontier.py",
       "src/pmus_pilot_pnl.py",
       "src/pmus_fill_markout.py",
