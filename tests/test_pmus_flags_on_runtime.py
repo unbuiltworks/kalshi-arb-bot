@@ -22,7 +22,6 @@ def _run(flags: str, steps: int):
                           capture_output=True, text=True, timeout=600)
 
 
-@pytest.mark.skipif(sys.version_info < (3, 12), reason="sys.monitoring")
 @pytest.mark.parametrize("flags", ["1", "0"])
 def test_real_main_loop_has_no_runtime_errors(flags):
     r = _run(flags, 250)

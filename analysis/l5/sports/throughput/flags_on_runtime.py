@@ -75,9 +75,8 @@ SRC = os.path.join(os.getcwd(), "src") + os.sep
 # ---- every AttributeError/TypeError/NameError raised in src/, caught or not
 BAD = (AttributeError, TypeError, NameError)
 RAISED = []
-_mon = sys.monitoring
+_mon = getattr(sys, "monitoring", None)      # 3.12+
 _TOOL = 3
-_mon.use_tool_id(_TOOL, "flags_on_runtime")
 
 
 def _on_raise(code, offset, exc):
@@ -87,8 +86,24 @@ def _on_raise(code, offset, exc):
             type(exc).__name__, str(exc)[:160]))
 
 
-_mon.register_callback(_TOOL, _mon.events.RAISE, _on_raise)
-_mon.set_events(_TOOL, _mon.events.RAISE)
+def _tracer(frame, event, arg):                # 3.11 fallback (the image)
+    if not frame.f_code.co_filename.startswith(SRC):
+        return None
+    def local(f, ev, a):
+        if ev == "exception" and isinstance(a[1], BAD):
+            RAISED.append("%s:%s %s: %s" % (
+                f.f_code.co_filename[len(SRC):], f.f_code.co_name,
+                type(a[1]).__name__, str(a[1])[:160]))
+        return local
+    return local
+
+
+if _mon is not None:
+    _mon.use_tool_id(_TOOL, "flags_on_runtime")
+    _mon.register_callback(_TOOL, _mon.events.RAISE, _on_raise)
+    _mon.set_events(_TOOL, _mon.events.RAISE)
+else:
+    sys.settrace(_tracer)
 
 from src import pmus_rn1_replica as R          # noqa: E402
 from src import pmus_sports_two_sided as M     # noqa: E402
@@ -333,9 +348,12 @@ def main() -> int:
                 fail.append("log line carries %s: %s" % (k, ln[:400]))
     for r in sorted(set(RAISED)):
         fail.append("raised in src: " + r)
-    _mon.set_events(_TOOL, 0)
-    _mon.register_callback(_TOOL, _mon.events.RAISE, None)
-    _mon.free_tool_id(_TOOL)
+    if _mon is not None:
+        _mon.set_events(_TOOL, 0)
+        _mon.register_callback(_TOOL, _mon.events.RAISE, None)
+        _mon.free_tool_id(_TOOL)
+    else:
+        sys.settrace(None)
     summ = {"steps": it[0], "rc": rc, "orders": len(v.orders),
             "filled": sum(1 for o in v.orders.values() if o["filled"]),
             "batch_posts": sum(1 for c in v.t.calls if c[1] == BO.CREATE_PATH),
