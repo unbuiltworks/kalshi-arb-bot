@@ -7,6 +7,16 @@ only: not deployed, not a release branch, disarmed.** Every new behaviour is
 OFF by default; with the new flags unset the controller behaves exactly as
 the base (section 6).
 
+> **CORRECTION, 29 Nov 2026.** The out-of-sample tape has a recording hole
+> (14:13-17:58Z) across which the replay let bids rest and fill. The harness
+> now voids resting bids at any hole longer than 60 s by default, and the
+> tables in sections 3 and 4 were re-run and overwritten. Material changes:
+> V1 "4 slots" 6 fills / -1.21 / +0.39 +/- 0.20 became **1 fill / -1.59 /
+> 0.00**; V2 "+ pause-depth" 8 fills / +0.61 became 5 / +0.27 (touch) and
+> 5 / +0.58 became 0 / 0.00 (through); V7 (proposed) 5 / +0.29 and 3 / +0.23
+> became 1 / +0.14 at both. In-sample rows are unchanged apart from two more
+> orders. The tuning grids (3a) are in-sample only and were not re-run.
+
 **Labels.** Every P&L figure in this document is **OFFLINE / THEORETICAL /
 PRE-REWARD**: recorded two-venue books, modelled maker fills (`touch` =
 optimistic and queue-blind, `through` = the level must trade through), 3 s
@@ -133,85 +143,86 @@ hour); `PMUS_RN1_SELECT_NO_CHURN=1` (see 1b).
 
 Script `analysis/l5/sports/throughput/four_market.py`; outputs
 `FOUR_MARKET_EVAL_20261129.txt`, `four_market_result.json`. In-sample (IS)
-21 Nov, 65 games, 3.8 h. Out-of-sample (OOS) 28 Nov 13:28-22:55Z, 84 games,
-9.45 h. No newer tape exists: `rec/cross_venue_20261128_2228.jsonl` is the
+21 Nov, 65 games, 3.77 recorded h. Out-of-sample (OOS) 28 Nov 13:28-14:13Z
+and 17:58-22:55Z, 84 games, 5.71 recorded h (9.46 h span). No newer tape exists: `rec/cross_venue_20261128_2228.jsonl` is the
 last file and ends 22:55Z, so there is no extra out-of-sample set. Paired =
 sum over markets traded by either policy of (variant - V0) settled P&L, with
 its SE and n markets. "tw committed" = time-weighted filled cost + resting
 bids across all markets.
 
-**OOS 28 Nov**
+**OOS 28 Nov** (corrected 29 Nov: no fill across a recording hole; 5.71 recorded hours)
 
 | variant | fill model | settled P&L | fills | orders (per h) | paired vs V0 | worst market | peak unpaired $ | tw committed $ | rotations |
 |---|---|---|---|---|---|---|---|---|---|
-| V0 live: 2 slots | touch | -1.59 | 1 | 267 (28) | - | -1.59 | 1.59 | 2.20 | 0 |
-| | through | -1.59 | 1 | 267 (28) | - | -1.59 | 1.59 | 2.20 | 0 |
-| V1 4 slots | touch | -1.21 | 6 | 612 (65) | +0.39 ± 0.20 (n 3) | -1.59 | 2.24 | 5.61 | 0 |
-| | through | -1.00 | 6 | 624 (66) | +0.58 ± 0.31 (n 3) | -1.59 | 2.24 | 5.52 | 0 |
-| V2 4 slots + pause-depth | touch | +0.61 | 8 | 1430 (151) | +2.21 ± 1.39 (n 4) | +0.16 | 2.70 | 6.25 | 0 |
-| | through | +0.58 | 5 | 1440 (152) | +2.18 ± 1.30 (n 3) | +0.23 | 2.24 | 5.34 | 0 |
-| **V3 4 slots + pause-depth + rotation** | touch | +0.61 | 8 | 1386 (146) | +2.21 ± 1.39 (n 4) | +0.16 | 2.70 | 6.27 | 3 |
-| | through | +0.58 | 5 | 1437 (152) | +2.18 ± 1.30 (n 3) | +0.23 | 2.24 | 5.35 | 3 |
-| V4 4 slots + pause-depth + pause-side | touch | -0.82 | 13 | 1045 (110) | +0.77 ± 0.24 (n 6) | -1.59 | 3.09 | 7.92 | 0 |
-| | through | -0.81 | 10 | 1012 (107) | +0.78 ± 0.32 (n 5) | -1.59 | 3.09 | 7.00 | 0 |
-| V5 4 slots + pause-depth + pause-side + rotation | touch | +0.77 | 12 | 1107 (117) | +2.35 ± 1.45 (n 6) | +0.03 | 3.09 | 7.74 | 2 |
-| | through | +0.95 | 11 | 1077 (114) | +2.54 ± 1.42 (n 6) | +0.07 | 3.09 | 7.02 | 3 |
-| V6 4 slots + rotation, no pause-depth | touch | -1.21 | 6 | 616 (65) | +0.39 ± 0.20 (n 3) | -1.59 | 2.24 | 5.62 | 2 |
-| | through | -1.00 | 6 | 628 (66) | +0.58 ± 0.31 (n 3) | -1.59 | 2.24 | 5.53 | 2 |
-| **V7 = V3 + opening pace 3/min (proposed)** | touch | +0.29 | 5 | 736 (78) | +1.89 ± 1.45 (n 3) | +0.07 | 2.21 | 5.18 | 3 |
-| | through | +0.23 | 3 | 721 (76) | +1.82 ± 1.37 (n 2) | +0.23 | 1.36 | 4.44 | 2 |
-| V11 = V5 + opening pace 3/min | touch | +0.57 | 8 | 732 (77) | +2.17 ± 1.40 (n 4) | +0.12 | 2.70 | 6.33 | 3 |
-| | through | +0.56 | 8 | 721 (76) | +2.15 ± 1.46 (n 5) | +0.07 | 2.21 | 6.01 | 2 |
-| V8 2 slots + pause-depth (reference) | touch | +0.23 | 3 | 743 (79) | +1.82 ± 1.36 (n 2) | +0.23 | 1.34 | 2.78 | 0 |
-| | through | 0.00 | 0 | 744 (79) | +1.59 (n 1) | 0.00 | 0.00 | 2.00 | 0 |
-| V10 = V2 with completions deepened too (earlier behaviour) | touch | +0.94 | 10 | 1466 (155) | +2.52 ± 1.30 (n 4) | +0.20 | 2.70 | 6.39 | 0 |
-| | through | +1.58 | 3 | 1484 (157) | +3.17 ± 0.98 (n 3) | +0.46 | 2.24 | 4.86 | 0 |
+| V0 live: 2 slots | touch | -1.59 | 1 | 302 (53) | - | -1.59 | 1.59 | 1.88 | 0 |
+|  | through | -1.59 | 1 | 302 (53) | - | -1.59 | 1.59 | 1.88 | 0 |
+| V1 4 slots | touch | -1.59 | 1 | 589 (103) | +0.00 ± 0.00 (n 1) | -1.59 | 1.59 | 3.18 | 0 |
+|  | through | -1.59 | 1 | 589 (103) | +0.00 ± 0.00 (n 1) | -1.59 | 1.59 | 3.18 | 0 |
+| V2 4 slots + pause-depth | touch | +0.27 | 5 | 1424 (249) | +1.86 ± 1.46 (n 3) | +0.04 | 1.34 | 4.66 | 0 |
+|  | through | +0.00 | 0 | 1406 (246) | +1.59 ± 0.00 (n 1) | +0.00 | 0.00 | 2.89 | 0 |
+| V3 4 slots + pause-depth + rotation | touch | +0.27 | 5 | 1452 (254) | +1.86 ± 1.46 (n 3) | +0.04 | 1.34 | 4.67 | 4 |
+|  | through | +0.00 | 0 | 1454 (255) | +1.59 ± 0.00 (n 1) | +0.00 | 0.00 | 2.85 | 4 |
+| V4 4 slots + pause-depth + pause-side | touch | -1.21 | 8 | 1036 (181) | +0.38 ± 0.21 (n 4) | -1.59 | 1.59 | 6.76 | 0 |
+|  | through | -1.40 | 5 | 969 (170) | +0.19 ± 0.10 (n 3) | -1.59 | 1.59 | 5.49 | 0 |
+| V5 4 slots + pause-depth + pause-side + rotation | touch | +0.38 | 7 | 1100 (193) | +1.97 ± 1.47 (n 4) | +0.03 | 1.34 | 6.49 | 2 |
+|  | through | +0.19 | 4 | 1031 (181) | +1.78 ± 1.50 (n 3) | +0.07 | 0.85 | 5.18 | 2 |
+| V6 4 slots + rotation (no pause-depth) | touch | -1.59 | 1 | 567 (99) | +0.00 ± 0.00 (n 1) | -1.59 | 1.59 | 3.30 | 2 |
+|  | through | -1.59 | 1 | 567 (99) | +0.00 ± 0.00 (n 1) | -1.59 | 1.59 | 3.30 | 2 |
+| V7 = V3 + opening pace 3/min | touch | +0.14 | 1 | 733 (128) | +1.73 ± 1.45 (n 2) | +0.14 | 0.86 | 2.54 | 3 |
+|  | through | +0.14 | 1 | 733 (128) | +1.73 ± 1.45 (n 2) | +0.14 | 0.86 | 2.54 | 3 |
+| V8 2 slots + pause-depth (reference) | touch | +0.23 | 3 | 742 (130) | +1.82 ± 1.36 (n 2) | +0.23 | 1.34 | 2.78 | 0 |
+|  | through | +0.00 | 0 | 743 (130) | +1.59 ± 0.00 (n 1) | +0.00 | 0.00 | 1.48 | 0 |
+| V9 2 slots + pause-depth + rotation (reference) | touch | +0.23 | 3 | 711 (125) | +1.82 ± 1.36 (n 2) | +0.23 | 1.34 | 2.87 | 3 |
+|  | through | +0.00 | 0 | 723 (127) | +1.59 ± 0.00 (n 1) | +0.00 | 0.00 | 1.48 | 3 |
+| V10 = V2 with completions deepened too (earlier behaviour) | touch | +0.34 | 9 | 1449 (254) | +1.93 ± 1.42 (n 3) | +0.13 | 1.34 | 5.59 | 0 |
+|  | through | +0.00 | 0 | 1406 (246) | +1.59 ± 0.00 (n 1) | +0.00 | 0.00 | 2.89 | 0 |
+| V11 = V5 + opening pace 3/min | touch | +0.35 | 5 | 693 (121) | +1.94 ± 1.42 (n 3) | +0.12 | 1.34 | 5.82 | 2 |
+|  | through | +0.51 | 7 | 692 (121) | +2.10 ± 1.47 (n 5) | +0.07 | 0.93 | 5.48 | 2 |
 
 **IS 21 Nov** (touch / through where they differ)
 
 | variant | settled P&L | fills | orders (per h) | paired vs V0 | worst market | peak unpaired $ | tw committed $ | rotations |
 |---|---|---|---|---|---|---|---|---|
-| V0 live: 2 slots | 0.00 | 0 | 23 (6) | - | 0.00 | 0.00 | 2.22 | 0 |
-| V1 4 slots | 0.00 | 0 | 117 (31) | 0.00 (n 0) | 0.00 | 0.00 | 5.40 | 0 |
-| V2 4 slots + pause-depth | 0.00 | 0 | 356 (94) | 0.00 (n 0) | 0.00 | 0.00 | 4.98 | 0 |
-| V3 4 slots + pause-depth + rotation | +0.08 / +0.10 | 2 | 622 (164) | +0.08 / +0.10 (n 1) | +0.08 / +0.10 | 0.69 | 4.79 | 9 |
-| V4 4 slots + pause-depth + pause-side | 0.00 | 0 | 376 (99) | 0.00 (n 0) | 0.00 | 0.00 | 5.02 | 0 |
-| V5 4 slots + pause-depth + pause-side + rotation | 0.00 | 0 | 505 (133) | 0.00 (n 0) | 0.00 | 0.00 | 4.80 | 8 |
-| V6 4 slots + rotation, no pause-depth | 0.00 | 0 | 259 (68) | 0.00 (n 0) | 0.00 | 0.00 | 5.04 | 10 |
-| V7 = V3 + opening pace 3/min | 0.00 | 0 | 345 (91) | 0.00 (n 0) | 0.00 | 0.00 | 3.76 | 10 |
-| V11 = V5 + opening pace 3/min | 0.00 | 0 | 290 (76) | 0.00 (n 0) | 0.00 | 0.00 | 4.71 | 10 |
-| V10 = V2, completions deepened | 0.00 | 0 | 356 (94) | 0.00 (n 0) | 0.00 | 0.00 | 4.98 | 0 |
+| V0 live: 2 slots | +0.00 | 0 | 25 (7) | - | +0.00 | 0.00 | 2.22 | 0 |
+| V1 4 slots | +0.00 | 0 | 121 (32) | +0.00 (n 0) | +0.00 | 0.00 | 5.39 | 0 |
+| V2 4 slots + pause-depth | +0.00 | 0 | 360 (95) | +0.00 (n 0) | +0.00 | 0.00 | 4.97 | 0 |
+| V3 4 slots + pause-depth + rotation | +0.08 / +0.10 | 2 | 626 (166) | +0.08 / +0.10 (n 1) | +0.08 / +0.10 | 0.69 | 4.78 | 9 |
+| V4 4 slots + pause-depth + pause-side | +0.00 | 0 | 380 (101) | +0.00 (n 0) | +0.00 | 0.00 | 5.01 | 0 |
+| V5 4 slots + pause-depth + pause-side + rotation | +0.00 | 0 | 509 (135) | +0.00 (n 0) | +0.00 | 0.00 | 4.79 | 8 |
+| V6 4 slots + rotation (no pause-depth) | +0.00 | 0 | 263 (70) | +0.00 (n 0) | +0.00 | 0.00 | 5.02 | 10 |
+| V7 = V3 + opening pace 3/min | +0.00 | 0 | 350 (93) | +0.00 (n 0) | +0.00 | 0.00 | 3.95 | 10 |
+| V8 2 slots + pause-depth (reference) | +0.00 | 0 | 259 (69) | +0.00 (n 0) | +0.00 | 0.00 | 2.51 | 0 |
+| V9 2 slots + pause-depth + rotation (reference) | +0.08 / +0.10 | 2 | 372 (99) | +0.08 / +0.10 (n 1) | +0.08 / +0.10 | 0.69 | 2.56 | 9 |
+| V10 = V2 with completions deepened too (earlier behaviour) | +0.00 | 0 | 360 (95) | +0.00 (n 0) | +0.00 | 0.00 | 4.97 | 0 |
+| V11 = V5 + opening pace 3/min | +0.00 | 0 | 306 (81) | +0.00 (n 0) | +0.00 | 0.00 | 4.66 | 10 |
 
-**Reading.**
+**Reading (corrected 29 Nov).**
 
-1. **Nothing here is statistically established.** IS has 0-2 fills per
-   variant; OOS has 1-13. Every OOS "+1.8 to +2.5" paired difference has an
-   SE of 1.3-1.5 and is mostly one thing: the baseline's single losing fill
-   (-1.59) does not happen when other markets take the slots. Only V4's
-   +0.77 ± 0.24 / +0.78 ± 0.32 (and V10's through figure) exceed two SE, on
-   3-6 markets; V1's +0.39 ± 0.20 / +0.58 ± 0.31 is about 1.9 SE.
-2. **Four slots** raise fills (1 -> 6) and committed capital ($2.2 -> $5.6
-   of $60) at the same worst market (-1.59); peak unpaired $1.59 -> $2.24.
-3. **Pause-depth at four slots** is the best supported step: OOS +0.61 /
-   +0.58 settled, no losing market in the sample, peak unpaired $2.70, but
-   5.4x the baseline's orders (151 per hour in the model).
-4. **Rotation with the tuned parameters changes nothing measurable**: 2-3
-   rotations in 9.45 h OOS and V3 = V2 to the cent; 9 in 3.8 h IS for +0.08
-   (2 fills, one market). It is safe and rare, not shown to add profit.
-5. **Pause-side is not proposed**: without rotation (V4) it brings back the
-   -1.59 market and the highest peak unpaired ($3.09); V5's better total is
-   a different path through the slots, not evidence. It does cut orders by
-   about a quarter (110 vs 151 per hour).
-6. **The opening pace costs fills** (8 -> 5 touch, 5 -> 3 through) and
-   about half the modelled gain of V3; it is in the proposal for the
-   request budget (section 4), not for P&L.
-7. **Completions during a pause.** V10 (the earlier behaviour: completion
-   deepened and cut to size 1 while paused) scores higher than V2 in this
-   sample (+0.94 / +1.58 vs +0.61 / +0.58; n 3-4 markets, inside one SE).
-   The default was still set to "completion unchanged" because that is what
-   the flag documents, what a pause does today with the flag off, and what
-   keeps an unpaired leg from waiting longer in a moving market. The owner
-   can choose the other with `PMUS_RN1_PAUSE_DEPTH_COMPLETIONS=1`.
+1. **Nothing here is statistically established, and the correction removed
+   most of what there was.** IS has 0-2 fills per variant; OOS has 0-9.
+   Every OOS "+1.6 to +2.1" paired difference has an SE of 1.4-1.5 and is
+   one thing: the baseline's single losing fill (-1.59) does not happen
+   when other markets take the slots.
+2. **Four slots alone add no modelled fill** (V1 = V0: the same single
+   fill, -1.59). The six fills first reported for V1 were fills across the
+   14:13-17:58Z recording hole. Committed capital rises $1.9 -> $3.2.
+3. **Pause-depth at four slots** (V2): touch +0.27 on 5 fills, no losing
+   market; through 0 fills (the +1.59 "gain" is only the baseline's loss
+   not happening). 4.7x the baseline's orders (249 per recorded hour).
+4. **Rotation with the tuned parameters changes nothing measurable**: 2-4
+   rotations OOS and V3 = V2 to the cent; 9 in 3.77 h IS for +0.08 / +0.10
+   (2 fills, one market).
+5. **Pause-side** (V4) brings back the -1.59 market (touch -1.21, through
+   -1.40); with rotation (V5) it does not (+0.38 / +0.19): a different path
+   through the slots, not evidence. It cuts orders by about a quarter.
+6. **The opening pace** (V7, the proposed and now live configuration):
+   1 fill at both models, +0.14, worst market +0.14, half the orders of V3
+   (128 per hour). It is in the configuration for the request budget.
+7. **Completions during a pause.** V10 (completion deepened while paused)
+   is +0.34 on 9 fills at touch against V2's +0.27 on 5, and identical at
+   through: inside the noise. The default stays "completion unchanged".
+8. **Against live.** Campaigns 87 and 89 had 18 fills in 6 h at 2 slots;
+   this replay gives 1 in 5.71 h. Its fill counts are a floor.
 
 ### 3a. Rotation tuning (in-sample only)
 
@@ -267,7 +278,7 @@ Observed, campaign 89, about 3.3 h, 2 slots, 0 signed 429s:
 counts given; it is assumed below (+48 an hour observed-equivalent).
 
 Model (an ESTIMATE, not a measurement). Orders per hour = 48 x the
-harness's OOS order ratio to V0 (the harness places 28 an hour where live
+harness's OOS order ratio to V0 (the harness places 53 a recorded hour where live
 placed 48; reactive pulls are not modelled, so only the ratio is used). Per
 order: 1 preview + 1 POST + 0.96 cancel + exact reads. Exact reads: LOW =
 2.7 per order + 60 an hour per resting order (the 60 s refresh; about 6
@@ -278,15 +289,19 @@ account read's 180 = 1,080 `orders/open`; positions 163; activities 113.
 | configuration | order ratio | orders/h | LOW req/h (per s) | HIGH req/h (per s) |
 |---|---|---|---|---|
 | live, 2 slots (observed) | 1.0 | 48 | 1,116 (0.31) | - |
-| 4 slots (V1) | 2.3 | 110 | 2,340 (0.65) | 2,320 (0.64) |
-| 4 slots + pause-depth (V2/V3) | 5.4 | 259 | 3,180 (0.88) | **3,620 (1.01)** |
-| 4 slots + pause-depth + pause-side (V4/V5) | 4.1 | 196 | 2,830 (0.79) | 3,070 (0.85) |
+| 4 slots (V1) | 1.95 | 94 | 2,250 (0.62) | 2,180 (0.61) |
+| 4 slots + pause-depth (V2/V3) | 4.7-4.8 | 228 | 3,010 (0.84) | **3,350 (0.93)** |
+| 4 slots + pause-depth + pause-side (V4/V5) | 3.4-3.6 | 168 | 2,670 (0.74) | 2,830 (0.79) |
 | 4 slots + pause-depth, pace 3/min (cap) | - | <= 180 | <= 2,740 (0.76) | <= 2,930 (0.81) |
-| same, at the harness's paced rate (2.8x) | 2.8 | 133 | 2,470 (0.69) | 2,520 (0.70) |
+| same, at the harness's paced rate (2.4x) | 2.4 | 115 | 2,370 (0.66) | 2,360 (0.66) |
+
+(Corrected 29 Nov: ratios from the re-run. Per recorded hour the harness
+places 53 orders at 2 slots, close to the 48 live placed; the earlier "28
+an hour" divided by a span that included the recording hole.)
 
 The task's "about 3x orders" holds for pause-depth alone; four slots AND
-pause-depth multiply to about 5.4x. **Unpaced, four slots with pause-depth
-is estimated at 0.9-1.0 of the whole budget, i.e. at or over it**, with
+pause-depth multiply to about 4.8x. **Unpaced, four slots with pause-depth
+is estimated at 0.84-0.93 of the whole budget**, with
 more than half the traffic in the never-delayed class. So a guard was added
 rather than reported: `PMUS_RN1_OPEN_PACE_PER_MIN=3` caps new opening and
 extension submissions at 180 an hour, which keeps the estimate at or under
