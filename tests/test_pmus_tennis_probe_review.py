@@ -166,7 +166,7 @@ def test_age_is_receipt_time_and_the_cap_cannot_be_raised(monkeypatch):
     monkeypatch.setenv("PMUS_RN1_TENNIS_KALSHI_FROZEN_S", "999")
     monkeypatch.setenv("PMUS_RN1_TENNIS_KALSHI_UNCHANGED_MAX_S", "9999")
     assert (K.max_age_s(), K.frozen_s(), K.unchanged_max_s()) == \
-        (5.0, 30.0, 300.0)
+        (5.0, 30.0, 60.0)
     st = {"t": 50.0, "bid": "0.78", "ask": "0.79"}
     r = _reader(st)
     r.poll_once()

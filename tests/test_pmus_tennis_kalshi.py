@@ -35,11 +35,14 @@ def pm(yes="Robert Guna", no="Cem Ilkel", start="2026-11-29T13:30:00Z",
 
 
 def kev(names=("Cem Ilkel", "Robert Guna"), ser="KXATPCHALLENGERMATCH",
-        day="26NOV29", sec=SEC_FAIR, status="active"):
+        day="26NOV29", sec=SEC_FAIR, status="active", prim=None):
     evt = f"{ser}-{day}GUNILK"
+    if prim is None:
+        prim = PRIM if "CHALLENGER" in ser else \
+            PRIM.replace("ATP Challenger", "ITF M25")
     return {"event_ticker": evt, "markets": [
         {"ticker": f"{evt}-{n.split()[-1][:3].upper()}", "yes_sub_title": n,
-         "status": status, "rules_primary": PRIM.format(y=n),
+         "status": status, "rules_primary": prim.format(y=n),
          "rules_secondary": sec} for n in names]}
 
 
@@ -155,11 +158,22 @@ def test_engine_hook_off_by_default_and_only_fills_a_missing_intl_fair(
         _intl_fair_core = M.Engine._intl_fair_core
         _kalshi_tennis_fair = M.Engine._kalshi_tennis_fair
         _intl_quote_present = M.Engine._intl_quote_present
-        guard = None
+        _intl_refused_why = M.Engine._intl_refused_why
         v = V()
+
+    class G0:                       # strict resolver: no intl market listed
+        def token(self, slug):
+            return None
+
+        def known(self, slug):
+            return True
+
+    from src import pmus_sports_xv as XV
+    monkeypatch.setitem(XV.TENNIS_WHY, SLUG, "not_listed")
 
     monkeypatch.setattr(K, "reader", lambda: R())
     e = E()
+    e.guard = G0()
     monkeypatch.setattr(M, "RN1_TENNIS_KALSHI", False)
     assert e.intl_fair(SLUG) is None
     monkeypatch.setattr(M, "RN1_TENNIS_KALSHI", True)
@@ -224,6 +238,7 @@ def test_intl_preferred_kalshi_only_when_intl_price_missing(monkeypatch):
         _intl_fair_core = M.Engine._intl_fair_core
         _kalshi_tennis_fair = M.Engine._kalshi_tennis_fair
         _intl_quote_present = M.Engine._intl_quote_present
+        _intl_refused_why = M.Engine._intl_refused_why
 
     monkeypatch.setattr(K, "reader", lambda: R())
     monkeypatch.setattr(M, "RN1_TENNIS", True)

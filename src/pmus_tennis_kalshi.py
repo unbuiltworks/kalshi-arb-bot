@@ -119,8 +119,13 @@ def frozen_s() -> float:
 
 def unchanged_max_s() -> float:
     """An in-play Kalshi top of book unchanged for longer than this is
-    refused whatever the US book did. Tighten-only (<= 300 s)."""
-    return min(300.0, _f("PMUS_RN1_TENNIS_KALSHI_UNCHANGED_MAX_S", "300"))
+    refused whatever the US book did. Review 30 Nov: default 60 s (was
+    300 s); on the 29 Nov ATP Challenger tri-venue frames (20 markets,
+    13.7 in-play market-hours) a book unchanged > 60 s was 0.41% of in-play
+    time and removed 0% of the fair-available and edge-passing side-seconds
+    (analysis/l5/sports/coverage/kalshi_unchanged_cutoff.py). Tighten-only
+    (<= 60 s)."""
+    return min(60.0, _f("PMUS_RN1_TENNIS_KALSHI_UNCHANGED_MAX_S", "60"))
 
 
 def series_of(ticker: Any) -> str:
@@ -146,6 +151,11 @@ def settlement_why(km: Mapping[str, Any]) -> Optional[str]:
     sec = " ".join(str(km.get("rules_secondary") or "").split()).lower()
     if WIN_CLAUSE not in prim or "doubles" in prim + sec:
         return "kalshi_win_clause_missing"
+    # review 30 Nov: the competition named by the rule text must be the
+    # series' own (a Challenger series names a Challenger event, a main
+    # tour series does not)
+    if ("CHALLENGER" in ser) != ("challenger" in prim):
+        return "kalshi_competition_mismatch"
     if WALKOVER_CLAUSE not in sec:
         return "kalshi_walkover_clause_missing"
     pays = sec.split(WALKOVER_CLAUSE, 1)[1][:120]
@@ -252,7 +262,29 @@ def fair(q: Optional[Mapping[str, Any]], now: float, us_bid: Any,
             "spread": sp}, None
 
 
-def _get(path: str, timeout: float = 4.0) -> Any:
+#: optional public-read meter: called with the path of EVERY Kalshi GET,
+#: before it is sent (review 30 Nov: the engine wires its keyless
+#: gateway meter here, so PMUS_TWO_SIDED_PUBLIC_RPS_MAX sees Kalshi reads).
+#: Counting only; never the signed budget or the request scheduler. A
+#: meter that raises is ignored.
+METER: Optional[Callable[[str], None]] = None
+#: the per-request timeout of every Kalshi GET (seconds)
+TIMEOUT_S = 4.0
+
+
+def _metered(get_json: Callable[[str], Any]) -> Callable[[str], Any]:
+    def run(path: str) -> Any:
+        m = METER
+        if m is not None:
+            try:
+                m(path)
+            except Exception:                             # noqa: BLE001
+                pass
+        return get_json(path)
+    return run
+
+
+def _get(path: str, timeout: float = TIMEOUT_S) -> Any:
     import json
     import urllib.request
     req = urllib.request.Request(KALSHI + path,
@@ -269,7 +301,7 @@ class Reader:
     def __init__(self, get_json: Callable[[str], Any] = _get, *,
                  clock: Callable[[], float] = time.time,
                  list_ttl_s: float = 600.0, poll_s: float = 1.0):
-        self.get, self.clock = get_json, clock
+        self.get, self.clock = _metered(get_json), clock
         self.list_ttl, self.poll_s = list_ttl_s, poll_s
         self._lists: Dict[str, Tuple[float, list]] = {}
         self.pending: Dict[str, Mapping[str, Any]] = {}

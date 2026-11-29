@@ -2195,6 +2195,15 @@ RN1_TENNIS = os.getenv("PMUS_RN1_TENNIS", "0").strip() == "1"
 # re-read, spread/depth/freshness gates, band >= half the Kalshi spread.
 RN1_TENNIS_KALSHI = RN1_TENNIS and os.getenv(
     "PMUS_RN1_TENNIS_KALSHI", "0").strip() == "1"
+# FAIR-SOURCE ATTRIBUTION (30 Nov, default OFF, LOG ONLY). With
+# PMUS_RN1_LOG_FAIR_SOURCE=1, ORDER / FILL / FILL_MARKOUT / PAIR_LOCKED and
+# the PILOT_PNL / CAMPAIGN_ECONOMICS by_market rows carry `fair_source`
+# (intl | kalshi | sportsbook | none): the source of the latest fair the
+# engine computed for that market before the order (FILL and FILL_MARKOUT
+# take their order's). CAMPAIGN_ECONOMICS adds a by_source rollup. Nothing
+# reads it back: no decision changes. Off, every line is byte-identical.
+LOG_FAIR_SOURCE = os.getenv("PMUS_RN1_LOG_FAIR_SOURCE", "0").strip() == "1"
+FAIR_SOURCES = ("intl", "kalshi", "sportsbook", "none")
 RN1_SOCCER_LEAGUES = tuple(x.strip().lower() for x in os.getenv(
     "PMUS_RN1_SOCCER_LEAGUES", "").split(",") if x.strip())
 RN1_SOCCER_SUM_TOL = D(os.getenv("PMUS_RN1_SOCCER_SUM_TOL", "0.04"))
@@ -3917,6 +3926,17 @@ def send_never_left(venue: Any, exc: BaseException) -> Optional[str]:
 class Engine:
     def __init__(self, venue: Venue, book: Book):
         self.v, self.b = venue, book
+        if RN1_TENNIS_KALSHI:
+            # review 30 Nov: Kalshi public reads are counted in the keyless
+            # read meter (PMUS_TWO_SIDED_PUBLIC_RPS_MAX); counting only
+            try:
+                from src import pmus_tennis_kalshi as TK
+                _gn = getattr(venue, "_gw_note", None)
+                if _gn is not None:
+                    TK.METER = lambda p_: _gn(
+                        "by_route", "/kalshi" + str(p_).split("?", 1)[0])
+            except Exception:                             # noqa: BLE001
+                pass
         #: campaign marker in force (window start kept across a relock)
         self.since = adopt_campaign_marker(book)
         # account freshness (new exposure needs a fresh read; set by run())
@@ -5036,7 +5056,9 @@ class Engine:
             log("FILL", slug=slug, side=side, px=st["px"], qty=new,
                 order_id=oid, pos=mk["pos"], seen_late_s=late,
                 phase=o.get("phase"),
-                label="venue-reported fill; not realized until settlement")
+                label="venue-reported fill; not realized until settlement",
+                **({"fair_source": o.get("fair_source") or "none"}
+                   if LOG_FAIR_SOURCE else {}))
             if late is not None and FILL_LATE_LATCH_S > 0 and \
                     late > FILL_LATE_LATCH_S:
                 self.latch("fill_seen_late", slug=slug, order_id=oid,
@@ -5079,6 +5101,9 @@ class Engine:
                 fair_yes=self.intl_fair(slug), unpaired_before=before,
                 role=role)
             rec["phase"] = (mk["orders"].get(oid) or {}).get("phase")
+            if LOG_FAIR_SOURCE:
+                rec["fair_source"] = (mk["orders"].get(oid) or {}).get(
+                    "fair_source") or "none"
             rows = mk.setdefault("markouts", [])
             rows.append(rec)
             del rows[:-self.MARKOUT_KEEP]
@@ -5113,7 +5138,9 @@ class Engine:
                         seen_after_s=round(rec["t_seen"] - rec["t"], 1),
                         book_before=rec.get("book_before"),
                         fair_before=rec.get("fair_before"),
-                        h=rec["h"], label=MK.LABEL)
+                        h=rec["h"], label=MK.LABEL,
+                        **({"fair_source": rec.get("fair_source") or "none"}
+                           if LOG_FAIR_SOURCE else {}))
             if dirty:
                 self.b.save()
         except Exception as exc:                          # noqa: BLE001
@@ -7245,9 +7272,17 @@ class Engine:
             days = self._crypto_state()["days"]
             if CR.day_key(slug) not in days:
                 days.append(CR.day_key(slug))
+        fs_kw: Dict[str, Any] = {}
+        if LOG_FAIR_SOURCE:
+            src_ = self.fair_source_now(slug)
+            mk["orders"][oid]["fair_source"] = src_
+            fl = mk.setdefault("fair_sources", [])
+            if not fl or fl[-1] != src_:
+                fl.append(src_)
+            fs_kw = {"fair_source": src_}
         self.b.save()
         log("ORDER", slug=slug, side=side, px=px, qty=qty, stage=stage,
-            order_id=oid, phase=mk.get("phase_now"))
+            order_id=oid, phase=mk.get("phase_now"), **fs_kw)
 
     # ------------------------------------------------ crypto reward lane
     # Decisions, limits and accounting: src/pmus_crypto_rewards.py (pure).
@@ -8282,7 +8317,8 @@ class Engine:
             mk["pair_logged_at"] = str(y)
             log("PAIR_LOCKED", slug=slug, pairs=y, avg_pair_cost=cpair,
                 locked_edge_per_pair=ONE - cpair, mode="crypto",
-                label="locked pair economics; realized at settlement")
+                label="locked pair economics; realized at settlement",
+                **self.fair_source_kw(mk))
         mid = (D(str(bbo["bid"])) + D(str(bbo["ask"]))) / 2
         if CR.RA_ON and mk.get("crypto_mid") is not None:
             # venue-mid jump, with the engine's existing jump thresholds
@@ -8946,6 +8982,8 @@ class Engine:
                     bd = sharp_band_of(st)
                     if bd is None:
                         return None        # band required, none stored
+                    if LOG_FAIR_SOURCE:
+                        self._fair_src_note(slug, "sportsbook")
                     return DA.probability(
                         st["fair_yes"], bd[0], bd[1],
                         source="sportsbook:%s%s" % (
@@ -9018,6 +9056,8 @@ class Engine:
                 age = time.time() - float(st["t"]) + \
                     float(st.get("odds_age_s") or 0.0)
                 if age <= RN1_DIR_SHARP_MAX_AGE_S:
+                    if LOG_FAIR_SOURCE:
+                        self._fair_src_note(slug, "sportsbook")
                     return D(str(st["fair_yes"]))
         return None
 
@@ -9496,7 +9536,43 @@ class Engine:
         mid = self._intl_fair_core(slug)
         if RN1_TENNIS_KALSHI:
             mid = self._kalshi_tennis_fair(slug, mid)
+        if LOG_FAIR_SOURCE:
+            kal = slug in (getattr(self, "_kalshi_band", None) or {})
+            self._fair_src_note(slug, "none" if mid is None else
+                                "kalshi" if kal else "intl")
         return mid
+
+    # ------------------------------------- fair-source attribution (log)
+    def _fair_src_note(self, slug: str, src: str) -> None:
+        d = self.__dict__.setdefault("_fsrc", {})
+        d[slug] = src if src in FAIR_SOURCES else "none"
+
+    def fair_source_now(self, slug: str) -> str:
+        return (self.__dict__.get("_fsrc") or {}).get(slug) or "none"
+
+    @staticmethod
+    def fair_source_of(mk: Mapping[str, Any]) -> Any:
+        """A market's source: the one at its opening, or the list of every
+        source its orders used, in order, when it changed mid-life."""
+        xs = list((mk or {}).get("fair_sources") or ())
+        return "none" if not xs else xs[0] if len(xs) == 1 else xs
+
+    def fair_source_kw(self, mk: Mapping[str, Any]) -> Dict[str, Any]:
+        return {"fair_source": self.fair_source_of(mk)} \
+            if LOG_FAIR_SOURCE else {}
+
+    def fair_sources_by_market(self) -> Dict[str, Any]:
+        return {s_: self.fair_source_of(mk) for s_, mk in
+                (self.b.d.get("markets") or {}).items()}
+
+    def markout_by_source(self) -> Dict[str, Any]:
+        from src import pmus_fill_markout as MK
+        g: Dict[str, list] = {}
+        for mk in (self.b.d.get("markets") or {}).values():
+            for r in mk.get("markouts") or ():
+                g.setdefault(str(r.get("fair_source") or "none"),
+                             []).append(r)
+        return {k: MK.summary(v) for k, v in sorted(g.items())}
 
     def _kalshi_tennis_fair(self, slug: str, intl_mid: Optional[D]
                             ) -> Optional[D]:
@@ -9520,6 +9596,13 @@ class Engine:
             from src import pmus_tennis_kalshi as TK
             if not TN.is_tennis_slug(slug):
                 return None
+            if self._intl_refused_why(slug) is not None:
+                # review 30 Nov: the strict international mapping REFUSED
+                # this match (ambiguous, orientation / name mismatch, wrong
+                # competition, settlement, start, pending, error): no fair
+                # at all, never Kalshi. Only "no international market
+                # listed" or "mapped, no fresh two-sided quote" falls back.
+                return None
             ws = getattr(self.v, "ws", None)
             ub = (ws.fresh_bbo(slug) if ws is not None else None) or {}
             st = (getattr(self.v, "states", {}) or {}).get(slug) or {}
@@ -9533,6 +9616,27 @@ class Engine:
             return D(str(round(f["mid"], 4)))
         except Exception:                                 # noqa: BLE001
             return None
+
+    def _intl_refused_why(self, slug: str) -> Optional[str]:
+        """None when the international price is GENUINELY unavailable for
+        this tennis market (mapped with no fresh two-sided quote, or the
+        strict resolver found no international market for the match);
+        otherwise why the Kalshi fallback must fail closed."""
+        g = self.guard
+        if g is None:
+            return "intl_guard_absent"
+        try:
+            if g.token(slug):
+                return None
+            kn = getattr(g, "known", None)
+            if kn is None or not kn(slug):
+                return "intl_mapping_pending"
+            from src import pmus_sports_xv as XV
+            w = XV.TENNIS_WHY.get(str(slug))
+        except Exception as exc:                          # noqa: BLE001
+            return "intl_mapping_unreadable:%s" % type(exc).__name__
+        return None if w == "not_listed" else \
+            "intl_mapping_refused:%s" % (w or "unknown")
 
     def _intl_quote_present(self, slug: str) -> bool:
         """True when the guard holds any fresh international quote for the
@@ -10624,7 +10728,8 @@ class Engine:
             mk["pair_logged_at"] = str(y)
             log("PAIR_LOCKED", slug=slug, pairs=y, avg_pair_cost=cpair,
                 locked_edge_per_pair=ONE - cpair, mode="rn1",
-                label="locked pair economics; realized at settlement")
+                label="locked pair economics; realized at settlement",
+                **self.fair_source_kw(mk))
         rng = self._vol(slug, bbo, now)
         if RN1_REWARD_CALIBRATION:
             self._rn1_theo_accrue(slug, mk, now)
@@ -11399,7 +11504,8 @@ class Engine:
                 mk["pair_set_at"] = time.time()
                 log("PAIR_LOCKED", slug=slug, pairs=y, avg_pair_cost=cpair,
                     locked_edge_per_pair=ONE - cpair,
-                    label="locked pair economics; realized at settlement")
+                    label="locked pair economics; realized at settlement",
+                    **self.fair_source_kw(mk))
             mk.pop("complete_px", None)
             if mk.get("lone_since") is not None:
                 self._recovery_resolved(slug, mk, "paired")
@@ -13391,10 +13497,17 @@ class Engine:
         self._pilot_at = time.monotonic()
         self.audit_result("fills_unconfirmed", bool(r.get("unconfirmed")),
                           unconfirmed=r.get("unconfirmed"))
+        rl = r
+        if LOG_FAIR_SOURCE and isinstance(r.get("by_market"), Mapping):
+            fsm = self.fair_sources_by_market()
+            rl = dict(r, by_market={
+                s_: (dict(v, fair_source=fsm.get(s_, "none"))
+                     if isinstance(v, Mapping) else v)
+                for s_, v in r["by_market"].items()})
         log("PILOT_PNL", ok=True, since=self.since,
             loss_stop_usd=str(PILOT_LOSS_USD),
             new_openings_block=self.pilot_block(),
-            cash=self.pilot_cash(r), **r)
+            cash=self.pilot_cash(r), **rl)
 
     def pilot_cash(self, r: Mapping[str, Any]) -> Dict[str, Any]:
         """Venue account cash next to what the campaign explains. READ-ONLY
@@ -13518,7 +13631,10 @@ class Engine:
             until = float(win[1])
         r = CE.economics(pilot, rr[2], since=self.since, until=until,
                          our_markets=list(self.b.d.get("markets") or {}),
-                         campaign_id=camp.get("id"), rows_total=rr[3])
+                         campaign_id=camp.get("id"), rows_total=rr[3],
+                         **({"fair_sources": self.fair_sources_by_market(),
+                             "markouts_by_source": self.markout_by_source()}
+                            if LOG_FAIR_SOURCE else {}))
         log("CAMPAIGN_ECONOMICS", ok=True, reward_ok=reward_ok,
             audit_ok=audit_ok,
             pilot_age_s=None if pat is None else round(nowm - pat, 1),
