@@ -82,6 +82,7 @@ PING_TIMEOUT_S = float(os.getenv("PMUS_PRIVATE_WS_PING_TIMEOUT_S", "5"))
 SNAPSHOT_EVERY_S = float(os.getenv("PMUS_PRIVATE_WS_SNAPSHOT_EVERY_S", "20"))
 SNAPSHOT_MAX_AGE_S = float(os.getenv(
     "PMUS_PRIVATE_WS_SNAPSHOT_MAX_AGE_S", "45"))
+REJECT_HOLD_S = float(os.getenv("PMUS_PRIVATE_WS_REJECT_HOLD_S", "60"))
 REJECT_AFTER = int(os.getenv("PMUS_PRIVATE_WS_REJECT_AFTER", "3"))
 
 ON = os.getenv("PMUS_TWO_SIDED_PRIVATE_WS", "0").strip() == "1"
@@ -107,6 +108,23 @@ def _row_key(r: Mapping[str, Any]) -> tuple:
     return tuple(str(_get(r, *k)) for k in (
         ("state",), ("leavesQuantity", "leaves_quantity"),
         ("cumQuantity", "cum_quantity"), ("quantity",)))
+
+
+#: The venue documents TWO encodings of the same subscribe message: the
+#: SDK / private-stream reference (camelCase names, enum names) and the
+#: websocket overview ("snake_case field names", numeric enum: ORDER = 1),
+#: which is the form this repo's market-data client has used in production
+#: since 14 Nov. The SDK form is always tried first; only a connection the
+#: venue REJECTED makes the next connection try the other.
+ENCODINGS = ("sdk_camel", "docs_snake")
+_NUMERIC = {SUB_ORDER: 1}
+
+
+def subscribe_frame_snake(request_id: Optional[str] = None) -> dict:
+    """The websocket overview's form of the live order subscription."""
+    return {"subscribe": {
+        "request_id": request_id or "pws-%s" % uuid.uuid4().hex[:10],
+        "subscription_type": _NUMERIC[SUB_ORDER]}}
 
 
 def subscribe_frame(subscription_type: str = SUB_ORDER,
@@ -170,6 +188,8 @@ class OrderStream:
         self.last_snapshot_t: Optional[float] = None   # newest complete
         self.last_frame_t: Optional[float] = None
         self.rejected = False              # this connection: see module
+        self.rejected_conns = 0            # consecutive, picks the encoding
+        self.encoding = ENCODINGS[0]
         self._conn_errors = 0
         self._logged: set = set()
         self.snapshot_max_age_s = SNAPSHOT_MAX_AGE_S
@@ -194,6 +214,7 @@ class OrderStream:
             self.connected = True
             self.snapshot_t = None
             self.last_snapshot_t = None
+            self.encoding = ENCODINGS[self.rejected_conns % len(ENCODINGS)]
             self.rejected = False
             self._conn_errors = 0
             self._logged = set()
@@ -226,6 +247,7 @@ class OrderStream:
                 self._conn_errors + 1 >= REJECT_AFTER and \
                 self.stats["snapshots"] == self._snap0:
             self.log("private_ws_rejected", conn_id=self.conn_id,
+                     encoding=self.encoding,
                      errors=self._conn_errors + 1,
                      last_error=str(msg.get("error"))[:160],
                      action="stream proves nothing; polling carries on")
@@ -247,6 +269,8 @@ class OrderStream:
                 self._snap_pending.clear()
                 if self._conn_errors >= REJECT_AFTER and \
                         self.stats["snapshots"] == self._snap0:
+                    if not self.rejected:
+                        self.rejected_conns += 1
                     self.rejected = True
                 return 0
             snap = _get(msg, "orderSubscriptionSnapshot", "ordersSnapshot",
@@ -282,6 +306,7 @@ class OrderStream:
                         self.snapshot_t = now
                     self.last_snapshot_t = now
                     self.rejected = False
+                    self.rejected_conns = 0
                     self.stats["snapshots"] += 1
                 if not touched:
                     return 0
@@ -421,6 +446,7 @@ class OrderStream:
                         self.last_frame_t is not None and
                         now - self.last_frame_t <= self.stale_s),
                     "rejected": self.rejected,
+                    "encoding": self.encoding,
                     "snapshot": self.snapshot_t is not None,
                     "snapshot_age_s": None if self.last_snapshot_t is None
                     else round(now - self.last_snapshot_t, 1),
@@ -468,24 +494,35 @@ class OrderStream:
                         ping_interval=None) as ws:
                     self.note_connected()
                     backoff = 1.0
-                    live = subscribe_frame(SUB_ORDER)
+                    snake = self.encoding == "docs_snake"
+                    live = subscribe_frame_snake() if snake else \
+                        subscribe_frame(SUB_ORDER)
                     await ws.send(json.dumps(guard_outbound(live)))
                     self.log("private_ws_connected", conn_id=self.conn_id)
                     self.log("private_ws_subscribe_sent",
-                             conn_id=self.conn_id, frame=json.dumps(live))
+                             conn_id=self.conn_id, encoding=self.encoding,
+                             frame=json.dumps(live))
+                    t_conn = self.clock()
                     last_ping = last_snap = -1e18
                     first_snap = True
                     while not self._stop:
                         now = self.clock()
+                        if self.rejected and now - t_conn >= REJECT_HOLD_S:
+                            # rejected: leave it up long enough to log,
+                            # then reconnect with the other encoding
+                            err = "rejected:%s" % self.encoding
+                            break
                         every = 60.0 if self.rejected else SNAPSHOT_EVERY_S
                         if now - last_snap >= every:
                             last_snap = now
-                            fr = subscribe_frame(SUB_ORDER_SNAPSHOT)
+                            fr = subscribe_frame_snake() if snake else \
+                                subscribe_frame(SUB_ORDER_SNAPSHOT)
                             await ws.send(json.dumps(guard_outbound(fr)))
                             if first_snap:
                                 first_snap = False
                                 self.log("private_ws_subscribe_sent",
                                          conn_id=self.conn_id,
+                                         encoding=self.encoding,
                                          frame=json.dumps(fr))
                         if now - last_ping >= PING_S:
                             last_ping = now

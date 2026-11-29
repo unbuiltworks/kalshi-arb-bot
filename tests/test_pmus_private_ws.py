@@ -454,3 +454,39 @@ def test_heartbeat_reports_the_stream_only_with_the_flag(live, capsys):
     e, v, s, oid, reads = live
     st = s.status()
     assert st["connected"] and "never records a fill" in st["label"]
+
+
+def test_only_a_rejected_connection_makes_the_next_try_the_docs_encoding():
+    """SDK form first, always. The websocket overview's snake_case /
+    numeric form (what the market-data client has sent in production) is
+    tried only on the connection after a rejected one, and a snapshot
+    returns to the SDK form."""
+    from src import pmus_two_sided_ws as TW
+    c = Clock()
+    s = PWS.OrderStream(clock=c, stale_s=10.0)
+    s.note_connected()
+    assert s.encoding == "sdk_camel" and s.status()["encoding"] == "sdk_camel"
+    s.ingest({"error": "invalid_message"})
+    s.note_disconnected("x")
+    s.note_connected()
+    assert s.encoding == "sdk_camel"            # an error is not a rejection
+    for _ in range(PWS.REJECT_AFTER + 2):
+        s.ingest({"error": "invalid_message"})
+    assert s.rejected and s.rejected_conns == 1
+    s.note_disconnected("rejected")
+    s.note_connected()
+    assert s.encoding == "docs_snake" and not s.rejected
+    f = PWS.subscribe_frame_snake("r1")
+    assert f == {"subscribe": {"request_id": "r1", "subscription_type": 1}}
+    assert PWS.guard_outbound(f) is f
+    assert set(f["subscribe"]) < set(TW.subscribe_frame(["a"])["subscribe"])
+    for _ in range(PWS.REJECT_AFTER):
+        s.ingest({"error": "invalid_message"})
+    s.note_disconnected("rejected")
+    s.note_connected()
+    assert s.encoding == "sdk_camel" and s.rejected_conns == 2
+    s.ingest(snap([row("o1")]))
+    assert s.rejected_conns == 0 and s.healthy()
+    s.note_disconnected("x")
+    s.note_connected()
+    assert s.encoding == "sdk_camel"
