@@ -313,3 +313,4 @@ release candidate for 646d591d3 (soccer three-way: intl + sportsbook 3-way fair,
 release candidate for 738af20f3 (trading-first eviction fix + reselection backoff + soccer three-way, on 9e6c2039f; soccer flags default off; not approved, not deployed)
 release candidate for 1fb87a179 (request audit counters + four default-off request reductions, on 97a22688d; not approved, not deployed)
 release candidate for d29cac4d4 (trading-first selection ranking corrected + request counters/reductions, on 97a22688d; not approved, not deployed)
+release candidate for e533d0d7a (integrated scaling: bbb79cf40 contents + priority request scheduler, private order stream, batch create/cancel, 8/16/32 allocation with resting-exposure budget; every new flag default off; byte-identical to 0536ec0fd with flags unset; not approved, not deployed)
