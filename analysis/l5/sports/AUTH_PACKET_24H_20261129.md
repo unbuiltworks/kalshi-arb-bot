@@ -69,3 +69,30 @@ Between sports windows, so no combined stop and no allowance is needed.
 | Signed budget 2/s | none | completions no longer queue; 8–16 markets fit | needs the shared-address check |
 
 No allowance level has evidence of more profit yet; each buys throughput whose value the live windows will measure.
+
+## Revision 1 (13:35Z): no overlapping grace periods
+
+A window's completions-only grace (7,200 s after its end) must never overlap the next campaign. Corrected schedule; each start is "the later of the stated time and the previous campaign being flat, reconciled and locked":
+
+| Campaign | New exposure | Grace ends | Next may arm |
+|---|---|---|---|
+| Window B (sports) | 29 Nov 18:00Z – 30 Nov 00:00Z | 02:00Z | when flat and reconciled; no later than 02:15Z |
+| Window C (sports) | from B's reconciliation, not before 00:10Z, **to 04:00Z** | 06:00Z | when flat and reconciled; no later than 06:15Z |
+| Crypto Stage A | from C's reconciliation (06:15Z at the latest) to 21:58:30Z 30 Nov | market settles 22:00Z | after settlement is reconciled, about 22:30Z |
+| Window D (sports) | 30 Nov 23:30Z – 1 Dec 05:30Z | 07:30Z | — |
+
+- Window C now ends at 04:00Z (not 06:00Z) so that its grace closes at 06:00Z, before crypto starts. If Window B is still holding inventory at 00:10Z, C starts later or is skipped; it never runs alongside B's residual.
+- If C is skipped, crypto may start from B's reconciliation.
+- The crypto reward period is being verified (the programme row's start is 16:00Z, not midnight Eastern); the crypto block is final only after that.
+
+## Authorization block 1 (ready now): Window B at eight markets, rationed
+
+> I authorize Window B (29 Nov 18:00Z – 30 Nov 00:00Z, completions-only grace to 02:00Z, release `4a70bb96f1b06cf703cb98571962cd5e5e32fc74`, campaign stop $6.50) to run with `PMUS_TWO_SIDED_MAX_MARKETS=8`, `PMUS_TWO_SIDED_MAX_TRACKED=12` and `PMUS_RN1_SCALE=1`. All other settings and every financial limit stay as authorized for Window A. Fail closed; no automatic repeat.
+
+## Authorization block 2 (ready now): Window C
+
+> I authorize Window C on the same release and the same configuration as Window B as run, from Window B's reconciliation (not before 30 Nov 00:10Z, not armed after 02:15Z) to 30 Nov 04:00Z, completions-only grace to 06:00Z, campaign stop the lower of $6.50 and reconciled lifetime room rounded down to $0.25. Fail closed; no automatic repeat.
+
+## Authorization block 3 (ready now): Window D
+
+> I authorize Window D on the same release and configuration, 30 Nov 23:30Z – 1 Dec 05:30Z, completions-only grace to 07:30Z, armed only after every earlier campaign (sports and crypto) is reconciled, campaign stop by the same rule. Fail closed; no automatic repeat.
