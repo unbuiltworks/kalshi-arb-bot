@@ -1,0 +1,85 @@
+recorded 29 Nov 03:39 .. 29 Nov 07:01 UTC: 93 markets, 57007 frames, 93 settled by the venue, gap guard 30s, width rule 3c
+
+### Recorded books per family (RECORDED; all recorded markets)
+| sport | type | markets | market-h | US spread c | intl spread c | intl book <= 3c (share of time) | US mid moves >= 1c | intl moved first |
+|---|---|---|---|---|---|---|---|---|
+| cbb | spread | 7 | 3.4 | 4.2 | 40.9 | 15% | 177 | 47% |
+| cbb | total | 6 | 3.9 | 4.6 | 32.8 | 18% | 229 | 55% |
+| cfb | spread | 35 | 23.1 | 1.2 | 10.5 | 57% | 914 | 74% |
+| cfb | total | 33 | 25.0 | 1.6 | 19.2 | 50% | 883 | 63% |
+| nba | prop | 1 | 0.0 | 10.6 | 0.0 | 0% | 0 | - |
+| nhl | spread | 5 | 4.2 | 2.3 | 4.2 | 64% | 163 | 68% |
+| nhl | total | 6 | 3.5 | 2.6 | 4.6 | 57% | 181 | 75% |
+
+### Where conservative fair - 2c sits vs the US touch (share of side-seconds with a settled fair)
+| sport | type | fair settled (share of open time) | crosses ask | inside | at touch | <=1c behind | 1-2c | 2-3c | >3c |
+|---|---|---|---|---|---|---|---|---|---|
+| cbb | spread | 20% | 0.0% | 3.1% | 13.7% | 39.9% | 30.7% | 7.1% | 5.4% |
+| cbb | total | 11% | 0.5% | 0.5% | 6.8% | 22.2% | 48.7% | 18.2% | 3.0% |
+| cfb | spread | 41% | 1.4% | 0.5% | 3.6% | 17.5% | 49.7% | 20.7% | 6.7% |
+| cfb | total | 35% | 1.0% | 0.2% | 6.0% | 21.6% | 45.0% | 22.0% | 4.1% |
+| nba | prop | 0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
+| nhl | spread | 53% | 5.9% | 1.7% | 4.0% | 31.9% | 27.6% | 20.3% | 8.7% |
+| nhl | total | 38% | 1.7% | 1.2% | 3.4% | 11.9% | 66.3% | 12.4% | 3.1% |
+
+### Replay by sport x type: one market per game and type, every game may quote (THEORETICAL)
+| sport | type | fill model | markets | traded | fills | contracts | settled P&L $ | SE | matched $ | residual $ | settled traded n | MARKED $ (n, unsettled) | markout +30s / +120s / +300s per contract c | gap cancels |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| cbb | spread | touch | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cbb | spread | through | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cbb | spread | queue | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cbb | total | touch | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cbb | total | through | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cbb | total | queue | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cfb | spread | touch | 18 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cfb | spread | through | 18 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cfb | spread | queue | 18 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cfb | total | touch | 19 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 1 |
+| cfb | total | through | 19 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 1 |
+| cfb | total | queue | 19 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 1 |
+| nba | prop | touch | 1 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nba | prop | through | 1 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nba | prop | queue | 1 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nhl | spread | touch | 3 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nhl | spread | through | 3 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nhl | spread | queue | 3 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nhl | total | touch | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nhl | total | through | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nhl | total | queue | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+
+### Interim verdict per sport x type (N = 30 settled traded markets, >= 2 slates, all of touch/through/queue)
+  cbb  spread       NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  cbb  total        NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  cfb  spread       NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  cfb  total        NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  nba  prop         NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  nhl  spread       NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  nhl  total        NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  ALL  prop         NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  ALL  spread       NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  ALL  total        NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+
+### Combined book: one market per game across types (per-event cap as deployed)
+| fill model | slots | markets | traded | orders | fills | settled P&L $ (n) | MARKED $ (n) | peak unpaired $ | gap cancels |
+|---|---|---|---|---|---|---|---|---|---|
+| touch | 2 | 30 | 0 | 147 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| touch | 4 | 30 | 0 | 264 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| touch | all | 30 | 0 | 328 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| through | 2 | 30 | 0 | 147 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| through | 4 | 30 | 0 | 264 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| through | all | 30 | 0 | 328 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| queue | 2 | 30 | 0 | 147 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| queue | 4 | 30 | 0 | 264 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| queue | all | 30 | 0 | 328 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+
+### Sensitivity to the international width rule (one market per game and type, all sports; diagnostic)
+| max intl width | fill model | orders | fills | traded | settled P&L $ (n) | SE | MARKED $ (n) |
+|---|---|---|---|---|---|---|---|
+| 3c | touch | 487 | 0 | 0 | +0.00 (0) | - | +0.00 (0) |
+| 3c | queue | 487 | 0 | 0 | +0.00 (0) | - | +0.00 (0) |
+| 5c | touch | 607 | 0 | 0 | +0.00 (0) | - | +0.00 (0) |
+| 5c | queue | 618 | 4 | 2 | +0.18 (2) | 0.06 | +0.00 (0) |
+| 8c | touch | 683 | 5 | 1 | +0.53 (1) | - | +0.00 (0) |
+| 8c | queue | 695 | 4 | 2 | +0.16 (2) | 0.04 | +0.00 (0) |
+| none | touch | 1015 | 18 | 7 | +1.12 (7) | 4.14 | +0.00 (0) |
+| none | queue | 1031 | 19 | 8 | -0.61 (8) | 2.69 | +0.00 (0) |

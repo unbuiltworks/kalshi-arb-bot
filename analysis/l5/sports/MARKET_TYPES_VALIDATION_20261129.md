@@ -4,6 +4,8 @@ Branch `dev/l5-sports-markets`, on top of `dev/l5-integrated-review` (`cf20b88ff
 
 **Status in one paragraph.** No sport × type can be enabled on evidence yet. On 2 hours of late Saturday games (27 games, about 56 market-hours) the corrected replay places 456 orders and fills **none** of them under the 3c international-width rule, at all three fill models. Every fill the replay can produce (14 without the rule) happens while the international book is wider than 3c, which is exactly when its mid is not a fair; the few of those that have settled lost money. The international book passed the independence check for CFB spreads, CFB totals and NHL totals; no family failed. The first data that can change the verdicts is Sunday's NFL and NBA slate.
 
+> Update 13:15Z: rerun on the complete, fully settled tape (93 markets) — still 0 fills in 487 orders under the 3c rule. The no-rule diagnostic is now +$1.12 on 7 settled markets (SE $4.14), so the remark below that those fills lost money no longer holds. See `MARKET_TYPES_SHADOW_PROBE_20261129.md` for the rerun, the production shadow and the probe packet.
+
 ## 1. Replay correctness
 
 | Rule | How it is enforced |

@@ -5605,6 +5605,8 @@ class Engine:
                     state.pop(slug, None)
                     continue
                 tick = (self.v.spec(slug) or {}).get("tick") or D("0.01")
+                # de-vig band (None, and never computed, with the flag off)
+                _bd = self._sharp_band(SH.fair_yes, m, events, now=now)
                 q = SH.quote(fy["fair_yes"], bbo["bid"], bbo["ask"], tick)
                 mid = (D(str(bbo["bid"])) + D(str(bbo["ask"]))) / 2
                 log("SHARP_SHADOW", slug=slug, sport=code,
@@ -5615,11 +5617,11 @@ class Engine:
                     mid_minus_fair=str(round(mid - fy["fair_yes"], 4)),
                     mode=q["mode"], yes_px=q["YES"], no_px=q["NO"],
                     pair=q["pair"], why=q["why"],
+                    **sharp_band_keys(_bd),
                     label="SHADOW: would-quote only; nothing placed")
                 rows += 1
                 state[slug] = {"t": now, "fair_yes": str(fy["fair_yes"]),
-                               **sharp_band_keys(self._sharp_band(
-                                   SH.fair_yes, m, events, now=now)),
+                               **sharp_band_keys(_bd),
                                "odds_age_s": fy.get("age_s"),
                                "source": fy.get("source"),
                                "q": {"YES": None if q["YES"] is None
