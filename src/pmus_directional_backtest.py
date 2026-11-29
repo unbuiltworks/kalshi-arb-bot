@@ -64,6 +64,24 @@ SIM_DEFAULTS: Dict[str, Any] = {
     # None = every recorded market may quote at once (as before)
     "max_markets": None, "campaign_usd": None, "release_idle_s": 120.0,
     "release_balanced": False,
+    # ECONOMIC SLOT ROTATION (engine PMUS_RN1_SLOT_ROTATE; default off):
+    # with every slot held, at most every rot_select_s the flat holder with
+    # the worst edge at its touch (international mid - touch - required
+    # edge, best side) yields to the waiting market with the best one when
+    # that is >= rot_min_edge and better by rot_margin, after rot_min_hold_s
+    # in the slot; the holder's bids die after latency_s and the slot moves
+    # only if it is then still flat; the released market cannot take a slot
+    # for rot_backoff_s; one rotation per rot_gap_s.
+    "econ_rotate": False, "rot_margin": "0.01", "rot_min_edge": "0",
+    "rot_min_hold_s": 120.0, "rot_backoff_s": 600.0, "rot_gap_s": 60.0,
+    "rot_select_s": 20.0, "rot_edge_max_age_s": 30.0,
+    # the candidate's edge must have been >= rot_min_edge at every
+    # selection pass for this long (a book that is merely stale for a few
+    # seconds after a move is not an opportunity)
+    "rot_persist_s": 0.0,
+    # engine PMUS_RN1_OPEN_PACE_PER_MIN: new opening/extension orders per
+    # rolling 60 s across all markets (None = unpaced)
+    "open_pace_per_min": None,
     # time-weighted opportunity accounting (diagnostic only)
     "decompose": False, "dt_cap_s": 5.0,
 }
@@ -149,6 +167,9 @@ class Market:
         self.dec_t: Dict[str, float] = defaultdict(float)
         self.order_log: List[dict] = []       # ended orders (decompose)
         self.stale_fills = 0
+        self.touch_edge: Optional[D] = None   # econ_rotate (run())
+        self.touch_t = 0.0
+        self.pace: Optional[list] = None      # shared opening pace (run())
 
     # fair band exactly as Engine.intl_fair_band (on recorded samples)
     def band(self, t: float, mid: Optional[D]) -> Optional[dict]:
@@ -303,11 +324,18 @@ class Market:
                 pause_ticks = max(tk, int(self.sim["jump_ticks"])) + \
                     int(self.sim["pause_extra_ticks"])
         self.last_t = t
+        self.touch_edge = None
         if f.get("state") not in (None, "MARKET_STATE_OPEN") or \
                 f["yes_ask"] <= f["yes_bid"]:
             self._replace({}, t)
             self.decisions["not_open"] += 1
             return
+        if mid is not None:
+            need0 = D(str(self.policy.get("ev_fill_loss", "0"))) + \
+                D(str(self.policy.get("edge_min") or "0"))
+            self.touch_edge = max(mid - f["yes_bid"],
+                                  f["yes_ask"] - mid) - need0
+            self.touch_t = t
         qc = dict(PRODUCTION_CFG)
         extra = {"YES": 0, "NO": 0}
         prob0 = None
@@ -346,6 +374,17 @@ class Market:
                 qc["depth_ticks"] = max(d0, pause_ticks)
             if self.policy.get("pause_min_size"):
                 qc["qty"] = str(self.sim["min_qty"])
+            if self.policy.get("pause_completions_normal") and \
+                    self.pos["YES"] != self.pos["NO"]:
+                # engine default (PMUS_RN1_PAUSE_DEPTH_COMPLETIONS=0): the
+                # completing side keeps its ordinary price and size
+                cs_ = "YES" if self.pos["NO"] > self.pos["YES"] else "NO"
+                os_ = "NO" if cs_ == "YES" else "YES"
+                qc["depth_ticks_side"][cs_] = d0
+                if self.policy.get("pause_min_size"):
+                    qc["qty"] = PRODUCTION_CFG["qty"]
+                    qc["qty_side"] = dict(qc.get("qty_side") or {},
+                                          **{os_: str(self.sim["min_qty"])})
         hpc = self.policy.get("hedge_pair_cap")
         if hpc is not None and D(str(hpc)) < D(str(qc["pair_cap"])):
             qc["pair_cap"] = str(hpc)        # only ever tighter
@@ -728,6 +767,14 @@ class Market:
         for k, tg in targets.items():
             if k in self.orders:
                 continue
+            if self.pace is not None and tg.get("role") != "complete":
+                n_, h_ = self.pace
+                while h_ and t - h_[0] >= 60.0:
+                    h_.popleft()
+                if len(h_) >= n_:
+                    self.decisions["paced"] += 1
+                    continue
+                h_.append(t)
             self.orders[k] = {"side": tg["side"], "px": D(str(tg["px"])),
                               "left": D(str(tg["qty"])),
                               "role": tg.get("role"),
@@ -805,6 +852,21 @@ def run(frames_by_slug: Mapping[str, List[dict]],
     cool: Dict[str, float] = {}
     rot = float(s.get("flat_rotate_s") or 0)
     rotations = 0
+    econ = bool(s.get("econ_rotate")) and kmax is not None
+    e_margin, e_min = D(str(s["rot_margin"])), D(str(s["rot_min_edge"]))
+    e_hold, e_back = float(s["rot_min_hold_s"]), float(s["rot_backoff_s"])
+    e_gap, e_sel = float(s["rot_gap_s"]), float(s["rot_select_s"])
+    e_age = float(s["rot_edge_max_age_s"])
+    e_persist = float(s.get("rot_persist_s") or 0.0)
+    e_seen: Dict[str, float] = {}
+    pend: Optional[tuple] = None        # (holder, candidate, t_confirm)
+    e_last_rot, e_last_eval = -1e18, -1e18
+    hold_back: Dict[str, float] = {}
+    econ_log: List[dict] = []
+    if s.get("open_pace_per_min"):
+        pace = (int(s["open_pace_per_min"]), deque())
+        for m_ in mk.values():
+            m_.pace = pace
     slot_s = 0.0
     peak, out_cost = ZERO, {}
     rest_cost: Dict[str, D] = {}
@@ -824,6 +886,58 @@ def run(frames_by_slug: Mapping[str, List[dict]],
             m.campaign_room = cu - sum(out_cost.values(), ZERO) - (
                 sum(rest_cost.values(), ZERO) - rest_cost.get(slug, ZERO))
         m.decide(f, meta[slug]["flip"])
+        if econ and pend is not None and t >= pend[2]:
+            h_, c_, _tc = pend
+            pend = None
+            mh = mk[h_]
+            if h_ in holders and mh.pos["YES"] == 0 and \
+                    mh.pos["NO"] == 0 and not mh.orders:
+                # cancel confirmed, still flat: the slot moves
+                del holders[h_]
+                cool[h_] = t + e_back
+                if c_ not in holders and len(holders) < int(kmax):
+                    holders[c_] = t
+                    slot_start[c_] = t
+                rotations += 1
+                e_last_rot = t
+            else:
+                cool.pop(h_, None)       # a fill raced the cancel: kept
+                hold_back[h_] = t + e_back
+        if econ and t - e_last_eval >= e_sel:
+            e_last_eval = t
+            for sl, x in mk.items():
+                if sl not in holders and x.touch_edge is not None and \
+                        t - x.touch_t <= e_age and x.touch_edge >= e_min:
+                    e_seen.setdefault(sl, t)
+                else:
+                    e_seen.pop(sl, None)
+        if econ and pend is None and len(holders) >= int(kmax) and \
+                e_last_eval == t and t - e_last_rot >= e_gap:
+            cands = [(x.touch_edge, sl) for sl, x in mk.items()
+                     if sl not in holders and x.touch_edge is not None
+                     and t - x.touch_t <= e_age and t >= cool.get(sl, 0.0)
+                     and last_t.get(sl, t) > t
+                     and t - e_seen.get(sl, t) >= e_persist]
+            pool = [(x.touch_edge, sl) for sl, x in
+                    ((sl, mk[sl]) for sl in holders)
+                    if x.touch_edge is not None and t - x.touch_t <= e_age
+                    and x.pos["YES"] == 0 and x.pos["NO"] == 0
+                    and not x.dying
+                    and all(o["role"] != "complete" and o["active_t"] <= t
+                            and not o.get("filled")
+                            for o in x.orders.values())
+                    and t - slot_start.get(sl, t) >= e_hold
+                    and t >= hold_back.get(sl, 0.0)]
+            if cands and pool:
+                ce, cs = max(cands, key=lambda z: (z[0], z[1]))
+                he, hs = min(pool, key=lambda z: (z[0], z[1]))
+                if ce >= e_min and ce - he >= e_margin:
+                    mk[hs]._replace({}, t)
+                    cool[hs] = t + e_back      # no new bid while it leaves
+                    pend = (hs, cs, t + float(s["latency_s"]))
+                    econ_log.append({"t": t, "out": hs, "into": cs,
+                                     "out_edge": str(he),
+                                     "in_edge": str(ce)})
         if kmax is not None:
             y_, n_ = m.pos["YES"], m.pos["NO"]
             settled_ok = y_ == n_ and (y_ == 0 or s.get("release_balanced"))
@@ -887,6 +1001,7 @@ def run(frames_by_slug: Mapping[str, List[dict]],
                "peak_committed_usd": str(commit_peak),
                "slot_occupancy": round(slot_s / span, 3) if span else 0.0,
                "rotations": rotations,
+               **({"econ_rotations": econ_log} if econ else {}),
                "label": "deployed = filled inventory cost + resting bid "
                         "value, summed over every market in the recording"}
     rows = [m.result() for m in mk.values()]

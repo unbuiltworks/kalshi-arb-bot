@@ -1449,6 +1449,18 @@ RN1_PAUSE_DEPTH_EXTRA_TICKS = int(os.getenv(
     "PMUS_RN1_PAUSE_DEPTH_EXTRA_TICKS", "1"))
 #: with RN1_PAUSE_DEPTH, rest the venue minimum size while paused (1 = on)
 RN1_PAUSE_MIN_SIZE = os.getenv("PMUS_RN1_PAUSE_MIN_SIZE", "1").strip() == "1"
+# COMPLETIONS DURING A PAUSE (found 29 Nov by the four-market tests). The
+# pause depth and the pause minimum size were handed to the quoting core for
+# BOTH sides, so in a market holding an unpaired leg the COMPLETION bid was
+# also moved pause-depth ticks behind the touch and cut to the minimum size
+# -- although "completions are unchanged" above, and although with
+# RN1_PAUSE_DEPTH off a pause leaves the completion exactly where it is.
+# Default 0: the completing side keeps its ordinary price and size while
+# paused (as with the flag off); only opening/extension bids are deepened
+# and shrunk. 1 = the earlier behaviour (completion deepened too). Only
+# read when RN1_PAUSE_DEPTH is on.
+RN1_PAUSE_DEPTH_COMPLETIONS = os.getenv(
+    "PMUS_RN1_PAUSE_DEPTH_COMPLETIONS", "0").strip() == "1"
 # PAUSED-MARKET ROTATION (default 0 = as before). A flat market with nothing
 # resting that is only paused (jump/vol) releases its slot after this many
 # seconds instead of max(120, RN1_PAUSED_RELEASE_S), so another eligible
@@ -1718,6 +1730,68 @@ RN1_DISTANT_MAX_SLOTS = int(os.getenv("PMUS_RN1_DISTANT_MAX_SLOTS") or "1")
 # number MAX_MARKETS. Logged once per change.
 RN1_SELECT_NO_CHURN = os.getenv("PMUS_RN1_SELECT_NO_CHURN",
                                 "0").strip() == "1"
+# ECONOMIC SLOT ROTATION (29 Nov, default 0 = off: nothing below is read).
+# THROUGHPUT_20261129: 87-89% of edge-passing side-time belongs to markets
+# with no slot, because every slot is held by a market whose bid rests 1-2c
+# behind the touch and never fills; the idle release only fires after 120 s
+# with NO wanted bid. With PMUS_RN1_SLOT_ROTATE=1 (trading-first only), when
+# every slot is taken, ONE slot holder per selection pass may be released
+# for the best waiting candidate, only if ALL of:
+#   * the holder is completely flat: zero contracts on both sides, no cost,
+#     no completion bid, no in-flight or uncertain submission, no fill the
+#     meter has not confirmed;
+#   * new exposure is allowed account-wide (no submission lock, loss stop,
+#     daily stop, halt, account-risk block, audit failure): under any of
+#     them nothing rotates in;
+#   * the holder has held its slot >= RN1_SLOT_ROTATE_MIN_HOLD_S and is not
+#     inside its rotation backoff;
+#   * the candidate's edge at its touch, net of the required edge (the
+#     selection's read-only peek at the independent fair; it never touches
+#     the fair-stability history) is known, >= RN1_SLOT_ROTATE_MIN_EDGE_USD
+#     and exceeds the holder's same measure on its live book by
+#     RN1_SLOT_ROTATE_MARGIN_USD (hysteresis). A holder whose bid must rest
+#     1-2c behind the touch to keep its edge measures -1c to -2c;
+#   * that candidate edge has been known and >= the minimum at every
+#     selection pass for RN1_SLOT_ROTATE_PERSIST_S (in-sample 21 Nov:
+#     without it rotation chases books that are stale for a few seconds
+#     after the international price moves -- the adverse case);
+#   * no rotation in the last RN1_SLOT_ROTATE_GAP_S (account-wide).
+# The holder's opening bids are cancelled through the normal cancel path
+# (_cancel_legs: exact ids, final state read back); the slot is reused only
+# if the holder is then still flat with nothing open. A fill that raced the
+# cancel, or a cancel not yet confirmed, keeps the market (managed as any
+# market holding inventory) and starts its backoff. The released market is
+# marked released_flat (reselectable as any flat release) and cannot be
+# rotated IN again for RN1_SLOT_ROTATE_BACKOFF_S. A market with ANY
+# inventory or completion is never rotated out. To know a waiting
+# candidate's fair, the first RN1_SLOT_ROTATE_WATCH candidates are followed
+# on the international feed (public data; no signed request). Every cap,
+# stop, lock and gate is unchanged: rotation only cancels opening bids of a
+# flat market and reorders which market is selected next. Logged: ROTATED.
+RN1_SLOT_ROTATE = os.getenv("PMUS_RN1_SLOT_ROTATE", "0").strip() == "1"
+# Defaults = the values frozen on the in-sample tape only (21 Nov;
+# analysis/l5/sports/throughput/FOUR_MARKET_TUNE_20261129.txt).
+RN1_SLOT_ROTATE_MARGIN_USD = _env_d("PMUS_RN1_SLOT_ROTATE_MARGIN_USD", "0.02")
+RN1_SLOT_ROTATE_MIN_EDGE_USD = _env_d("PMUS_RN1_SLOT_ROTATE_MIN_EDGE_USD",
+                                      "0")
+RN1_SLOT_ROTATE_MIN_HOLD_S = float(os.getenv(
+    "PMUS_RN1_SLOT_ROTATE_MIN_HOLD_S") or "300")
+RN1_SLOT_ROTATE_BACKOFF_S = float(os.getenv(
+    "PMUS_RN1_SLOT_ROTATE_BACKOFF_S") or "600")
+RN1_SLOT_ROTATE_GAP_S = float(os.getenv(
+    "PMUS_RN1_SLOT_ROTATE_GAP_S") or "600")
+RN1_SLOT_ROTATE_PERSIST_S = float(os.getenv(
+    "PMUS_RN1_SLOT_ROTATE_PERSIST_S") or "600")
+RN1_SLOT_ROTATE_WATCH = int(os.getenv("PMUS_RN1_SLOT_ROTATE_WATCH") or "8")
+# OPENING PACE (29 Nov, default 0 = off). Four markets with RN1_PAUSE_DEPTH
+# are estimated at about the whole signed budget (FOUR_MARKET_RELEASE_
+# 20261129.md). With PMUS_RN1_OPEN_PACE_PER_MIN = n > 0 at most n NEW
+# opening/extension orders are submitted per rolling 60 s across the
+# account; one over the pace is not sent (nothing reserved, nothing on the
+# wire) and is retried on a later pass. Completions, cancels and every read
+# are never paced, so risk reduction is never delayed. It can only remove
+# opening submissions.
+RN1_OPEN_PACE_PER_MIN = int(os.getenv("PMUS_RN1_OPEN_PACE_PER_MIN") or "0")
 # MARGINAL NET EV PER BID (external review of 1b496656c, findings 1, 2, 4).
 # The market-level net estimate (RN1_NET_RANK) stops every opening and
 # extension in a market whose estimated reward does not exceed a fixed
@@ -6270,6 +6344,9 @@ class Engine:
                 label="refused immediately before submission; nothing "
                       "was sent")
             return
+        if RN1_OPEN_PACE_PER_MIN > 0 and not is_completion_stage(stage) \
+                and not self.open_pace_take():
+            return
         rid = self.reserve_order(slug, side, px, qty, stage)
         if hasattr(self.v, "last_order_post"):
             self.v.last_order_post = None        # never judge by an old send
@@ -8255,6 +8332,10 @@ class Engine:
             tev = self.rn1_touch_ev_quote(slug, mk, bbo, tick, rng, pq,
                                           qcfg, now)
             qcfg["depth_ticks_side"] = tev["depth_side"]
+        _pd_side0 = dict(qcfg.get("depth_ticks_side") or {})
+        _pd_dflt0 = int(qcfg.get("depth_ticks", RN1.DEPTH_TICKS))
+        _pd_has_qty, _pd_qty0 = "qty" in qcfg, qcfg.get("qty")
+        _pd_min_side: Dict[str, D] = {}
         if pause_reason and RN1_PAUSE_SIDE and not RN1_PAUSE_DEPTH:
             pass            # threatened sides are withheld per side below
         elif pause_reason and RN1_PAUSE_SIDE and pause_sides != {"YES", "NO"}:
@@ -8280,6 +8361,25 @@ class Engine:
                 # volatility-adaptive size: the venue minimum while paused
                 qcfg["qty"] = min(D(str(qcfg.get("qty", RN1.QTY))),
                                   max(D(1), D(str(spec["min_qty"]))))
+        if pause_reason and RN1_PAUSE_DEPTH and \
+                not RN1_PAUSE_DEPTH_COMPLETIONS and y != n:
+            # the completing (lighter) side keeps its ordinary price and
+            # size; see RN1_PAUSE_DEPTH_COMPLETIONS
+            _cs = "YES" if n > y else "NO"
+            _os = "NO" if _cs == "YES" else "YES"
+            if "depth_ticks_side" in qcfg:
+                qcfg["depth_ticks_side"] = dict(
+                    qcfg["depth_ticks_side"],
+                    **{_cs: int(_pd_side0.get(_cs, _pd_dflt0))})
+            if RN1_PAUSE_MIN_SIZE and "qty" in qcfg and (
+                    not _pd_has_qty or qcfg["qty"] != _pd_qty0):
+                _pd_min_side[_os] = D(str(qcfg["qty"]))
+                if _pd_has_qty:
+                    qcfg["qty"] = _pd_qty0
+                else:
+                    qcfg.pop("qty", None)
+                qcfg["qty_side"] = dict(qcfg.get("qty_side") or {},
+                                        **{_os: _pd_min_side[_os]})
         if RN1_KEEP_TOL_USD > 0 and not new_block:
             qcfg["keep_tol_usd"] = RN1_KEEP_TOL_USD
             qcfg["keep_px"] = {o["side"]: o["px"]
@@ -8308,6 +8408,11 @@ class Engine:
                         qcfg["adds_priced_externally"] = True
                 except Exception:                         # noqa: BLE001
                     dir_prob = None
+        for _sd, _mq in _pd_min_side.items():
+            # the pause minimum size survives any later per-side sizing
+            _qs = dict(qcfg.get("qty_side") or {})
+            _qs[_sd] = min(D(str(_qs.get(_sd, _mq))), _mq)
+            qcfg["qty_side"] = _qs
         q = RN1.quotes(yes_bid=bbo["bid"], yes_ask=bbo["ask"], tick=tick,
                        pos=mk["pos"], cost=mk["cost"],
                        last_fill_t=mk.get("last_fill_t"), now=now,
@@ -9903,6 +10008,297 @@ class Engine:
             return False
         return True
 
+    # ------------------------------------------- economic slot rotation
+    def open_pace_take(self) -> bool:
+        """RN1_OPEN_PACE_PER_MIN: may one more opening/extension order be
+        submitted now? True records it. Never raises; an error refuses."""
+        try:
+            now = time.monotonic()
+            h = getattr(self, "_open_pace", None)
+            if h is None:
+                h = self._open_pace = []
+            while h and now - h[0] >= 60.0:
+                h.pop(0)
+            if len(h) >= RN1_OPEN_PACE_PER_MIN:
+                self.open_paced = int(getattr(self, "open_paced", 0)) + 1
+                if now - float(getattr(self, "_open_pace_logged", 0.0)) > 60:
+                    self._open_pace_logged = now
+                    log("OPEN_PACED", per_min=RN1_OPEN_PACE_PER_MIN,
+                        deferred_total=self.open_paced,
+                        label="opening/extension not sent: the opening "
+                              "pace is spent; retried on a later pass; "
+                              "completions and cancels are never paced")
+                return False
+            h.append(now)
+            return True
+        except Exception:                                 # noqa: BLE001
+            return False
+
+    def rn1_rotate_edge(self, slug: str, bid: Any, ask: Any) -> Optional[D]:
+        """Best-side pre-reward edge AT the touch (bid, ask) against the
+        READ-ONLY peeked fair, net of the required edge: the same measure
+        the selection ranks by (rn1_tf_listing_edge), on the quotes given.
+        Never calls intl_fair_band. None = no usable fair or quote."""
+        try:
+            fair = self.rn1_tf_peek_fair(slug)
+            if fair is None or bid is None or ask is None:
+                return None
+            bid, ask = D(str(bid)), D(str(ask))
+            if ask <= bid:
+                return None
+            out = []
+            for f_side, px in ((fair, bid), (ONE - fair, ONE - ask)):
+                need = RN1_TF_EDGE_USD + (
+                    RN1_TF_DOG_EXTRA_USD if f_side < D("0.5") else D(0))
+                out.append(f_side - px - need)
+            return max(out)
+        except Exception:                                 # noqa: BLE001
+            return None
+
+    def rn1_rotate_block(self) -> Optional[str]:
+        """Why nothing may rotate in right now: the account-wide blocks of
+        new exposure (the same list _rn1_step applies), else None."""
+        if os.getenv(ENABLED_ENV, "").upper() != "YES":
+            return "not_enabled"
+        if submission_locked():
+            return "submission_lock:" + str(lock_state()["why"])
+        if self.b.d.get("safety_latch"):
+            return "safety_latch"
+        if self.b.total_unmatched() >= TOTAL_CAP:
+            return "total_cap"
+        if self.daily_stopped():
+            return "daily_loss_stop"
+        if self.halt_new_exposure():
+            return "halt_new_exposure"
+        if self.shared_halt() is not None:
+            return "shared_halt"
+        if self.account_risk_blocks() is not None:
+            return "account_risk"
+        if self.pilot_block():
+            return str(self.pilot_block())
+        if self.campaign_marker_mismatch():
+            return "campaign_marker_mismatch"
+        if self.audit_blocks():
+            return str(self.audit_blocks())
+        if not self.account_fresh():
+            return "account_stale"
+        return None
+
+    def rn1_rotate_holder_why(self, slug: str, mk: Mapping[str, Any],
+                              now: float) -> Optional[str]:
+        """Why this tracked market may NOT be rotated out, else None. Only
+        a completely flat market with nothing but opening bids may be."""
+        try:
+            for sd in ("YES", "NO"):
+                if D(str(mk["pos"][sd])) != 0:
+                    return "inventory"
+                if D(str((mk.get("cost") or {}).get(sd) or "0")) != 0:
+                    return "inventory_cost"
+        except Exception:                                 # noqa: BLE001
+            return "position_unreadable"
+        for o in (mk.get("orders") or {}).values():
+            if not o.get("open"):
+                continue
+            if is_completion_stage(o.get("stage")):
+                return "open_completion"
+            try:
+                if D(str(o.get("filled") or "0")) != 0:
+                    return "partial_fill"
+            except Exception:                             # noqa: BLE001
+                return "order_unreadable"
+        if self.reserved_orders(slug):
+            return "in_flight_order"
+        unc = (getattr(self, "_pilot", None) or {}).get("unconfirmed") or ()
+        if slug in unc:
+            return "unconfirmed_fill"
+        if mk.get("phase_now") == PH.KICKOFF:
+            return "kickoff_hold"
+        since = mk.get("slot_since")
+        if since is None:
+            return "hold_unknown"
+        if now - float(since) < RN1_SLOT_ROTATE_MIN_HOLD_S:
+            return "min_hold"
+        if now < float(mk.get("rotate_backoff_until") or 0):
+            return "backoff"
+        return None
+
+    def _rot_note(self, why: str, **kw: Any) -> None:
+        if why != getattr(self, "_rot_logged", None):
+            self._rot_logged = why
+            log("ROTATE_NONE", why=why, **kw)
+
+    def rn1_slot_rotate(self, scored: list, acct: Mapping[str, Any]) -> list:
+        """See RN1_SLOT_ROTATE. Returns the candidate list, with the
+        candidate that was rotated in moved to the front (so the ordinary
+        selection loop takes the freed slot for it). Any error or refusal
+        returns the list unchanged; nothing here places an order."""
+        try:
+            return self._rn1_slot_rotate(scored, acct)
+        except Exception as exc:                          # noqa: BLE001
+            log("ROTATE_ERROR", err="%s:%s" % (type(exc).__name__,
+                                               str(exc)[:160]))
+            return scored
+
+    def _rn1_slot_rotate(self, scored: list,
+                         acct: Mapping[str, Any]) -> list:
+        now = time.time()
+        markets = self.b.d.get("markets") or {}
+        # follow the best-ranked waiting candidates so their fair is known
+        # next pass (public international feed; bounded)
+        cands = [r[2] for r in scored]
+        n_w = max(0, RN1_SLOT_ROTATE_WATCH)
+        known = []
+        for s_ in cands:
+            q_ = (getattr(self, "_tf_listing_quotes", None) or {}).get(s_)
+            e_ = None if q_ is None else self.rn1_rotate_edge(s_, *q_)
+            if e_ is not None:
+                known.append((e_, s_))
+        known.sort(key=lambda x: (-x[0], x[1]))
+        # how long each candidate's edge has been at or over the minimum,
+        # seen pass after pass (in memory only; no fair history is touched)
+        seen = getattr(self, "_rot_seen", None)
+        if seen is None:
+            seen = self._rot_seen = {}
+        ok_now = {s_ for e_, s_ in known
+                  if e_ >= RN1_SLOT_ROTATE_MIN_EDGE_USD}
+        for s_ in [s_ for s_ in seen if s_ not in ok_now]:
+            seen.pop(s_, None)
+        for s_ in ok_now:
+            seen.setdefault(s_, now)
+        keep = [s_ for _e, s_ in known[:max(1, n_w // 2)]] if n_w else []
+        rest = [s_ for s_ in cands if s_ not in keep]
+        k_ = n_w - len(keep)
+        if rest and k_ > 0:
+            i0 = int(getattr(self, "_rot_watch_i", 0)) % len(rest)
+            self._rot_watch_i = i0 + k_
+            keep += (rest[i0:] + rest[:i0])[:k_]
+        self._rot_watch = keep
+        for mk_ in markets.values():
+            # a market tracked before the flag was set starts its hold now
+            if not mk_.get("done") and mk_.get("slot_since") is None:
+                mk_["slot_since"] = now
+        if not scored:
+            return scored
+        claim = self.slot_claimants()
+        if len(claim) < MAX_MARKETS and not self.full():
+            return scored                     # a slot is free: no rotation
+        why = self.rn1_rotate_block()
+        if why:
+            self._rot_note("blocked:" + why)
+            return scored
+        if now - float(getattr(self, "_rot_last", 0.0)) < \
+                RN1_SLOT_ROTATE_GAP_S:
+            return scored
+        if not known:
+            self._rot_note("no_candidate_with_known_edge",
+                           candidates=len(cands))
+            return scored
+        # holders that may be released, worst edge first
+        pool, held = [], {}
+        for s_, m_ in markets.items():
+            if m_.get("done"):
+                continue
+            hw = self.rn1_rotate_holder_why(s_, m_, now)
+            if hw is None:
+                bbo = self.v.bbo(s_)
+                he = None if not bbo else self.rn1_rotate_edge(
+                    s_, bbo["bid"], bbo["ask"])
+                if he is None:
+                    hw = "edge_unknown"
+                else:
+                    pool.append((he, s_))
+            if hw:
+                held[s_] = hw
+        if not pool:
+            self._rot_note("no_rotatable_holder:" + json.dumps(
+                held, sort_keys=True), holders=held)
+            return scored
+        pool.sort(key=lambda x: (x[0], x[1]))
+        h_edge, holder = pool[0]
+        cand = c_edge = None
+        tried = 0
+        for e_, s_ in known:
+            if e_ < RN1_SLOT_ROTATE_MIN_EDGE_USD or \
+                    e_ - h_edge < RN1_SLOT_ROTATE_MARGIN_USD or tried >= 3:
+                break                         # sorted: no later one passes
+            if now - float(seen.get(s_, now)) < RN1_SLOT_ROTATE_PERSIST_S:
+                continue                      # edge not yet persistent
+            tried += 1
+            m_ = markets.get(s_) or {}
+            if now < float(m_.get("rotate_backoff_until") or 0):
+                continue
+            if self.rn1_live_slots_full(s_, [x for x in claim
+                                             if x != holder]):
+                continue
+            if not self._lf_could_select(s_, acct):
+                continue
+            # confirm on the candidate's live book (the listing is a hint)
+            cb = self.v.bbo(s_)
+            le = None if not cb else self.rn1_rotate_edge(
+                s_, cb["bid"], cb["ask"])
+            if le is None or le < RN1_SLOT_ROTATE_MIN_EDGE_USD or \
+                    le - h_edge < RN1_SLOT_ROTATE_MARGIN_USD:
+                continue
+            cand, c_edge = s_, le
+            break
+        if cand is None:
+            self._rot_note("no_candidate_beats_holder", holder=holder,
+                           holder_edge=str(h_edge),
+                           best_candidate=known[0][1],
+                           best_edge=str(known[0][0]),
+                           margin=str(RN1_SLOT_ROTATE_MARGIN_USD))
+            return scored
+        mk = self.b.m(holder)
+        opn = [(oid, o) for oid, o in mk["orders"].items() if o.get("open")]
+        self._rot_last = now
+        try:
+            self._cancel_legs(holder, opn)
+        except Exception as exc:                          # noqa: BLE001
+            mk["rotate_backoff_until"] = now + RN1_SLOT_ROTATE_BACKOFF_S
+            self.b.save()
+            log("ROTATE_KEPT", slug=holder, for_slug=cand,
+                why="cancel_error", err=str(exc)[:160],
+                label="cancel not confirmed: market kept; nothing "
+                      "rotated in")
+            return scored
+        # cancel CONFIRMED before the slot is reused: every leg read back
+        # closed, still flat, nothing in flight
+        kept = self.rn1_rotate_holder_why(holder, mk, now)
+        if kept is None and any(o.get("open")
+                                for o in mk["orders"].values()):
+            kept = "cancel_pending"
+        if kept:
+            mk["rotate_backoff_until"] = now + RN1_SLOT_ROTATE_BACKOFF_S
+            self.b.save()
+            log("ROTATE_KEPT", slug=holder, for_slug=cand, why=kept,
+                pos=mk["pos"],
+                label="a fill raced the cancel or an order is still "
+                      "open: market kept and managed as before; nothing "
+                      "rotated in")
+            return scored
+        held_s = now - float(mk.get("slot_since") or now)
+        mk["done"] = True
+        mk["released_flat"] = now
+        mk["rotated_out"] = now
+        mk["rotate_backoff_until"] = now + RN1_SLOT_ROTATE_BACKOFF_S
+        mk.pop("idle_since", None)
+        mk.pop("slot_since", None)
+        self.b.save()
+        self.rotations = int(getattr(self, "rotations", 0)) + 1
+        self._rot_logged = None
+        log("ROTATED", out=holder, into=cand, out_edge=str(h_edge),
+            in_edge=str(c_edge), margin=str(RN1_SLOT_ROTATE_MARGIN_USD),
+            held_s=round(held_s, 1), cancelled=len(opn),
+            out_tf_last=mk.get("_tf_last"), rotations=self.rotations,
+            backoff_s=RN1_SLOT_ROTATE_BACKOFF_S,
+            reselectable=RN1_RESELECT,
+            label="flat slot holder released for a waiting candidate "
+                  "with a better edge at the touch (pre-reward, net of "
+                  "the required edge; a ranking measure, not P&L). Its "
+                  "opening bids were cancelled and confirmed first.")
+        return [r for r in scored if r[2] == cand] + \
+            [r for r in scored if r[2] != cand]
+
     def rank_by_reward_share(self, scored: list,
                              rn1_rw: Mapping[str, Any]) -> list:
         """See RN1_RANK_SHARE. Order: programme markets with a positive
@@ -10066,6 +10462,9 @@ class Engine:
         act = list(self.active())
         out = act + [s for s in getattr(self, "_rank_watch", ())
                      if s not in act]
+        if RN1_SLOT_ROTATE:
+            out += [s for s in getattr(self, "_rot_watch", ())
+                    if s not in out]
         if RN1_SOCCER:
             # the three-way sum check needs every outcome's intl mid
             from src import pmus_sports_soccer_fair as SF
@@ -10121,10 +10520,13 @@ class Engine:
             return
         if self.b.total_unmatched() >= TOTAL_CAP:
             return
-        if self.full() and not (RN1.ON and RN1_LIVE_FIRST and
-                                len(self.active()) < MAX_TRACKED):
+        rot_on = RN1.ON and RN1_SLOT_ROTATE and RN1_TRADING_FIRST
+        if self.full() and not rot_on and not (
+                RN1.ON and RN1_LIVE_FIRST and
+                len(self.active()) < MAX_TRACKED):
             # RN1_LIVE_FIRST: full slots may still yield to a live or
             # near-start candidate (slot_gate); the tracked bound holds
+            # RN1_SLOT_ROTATE: full slots may rotate (rn1_slot_rotate)
             return
         try:
             targets = self.slate_targets()
@@ -10295,6 +10697,8 @@ class Engine:
             return
         if reward_first_on() and REWARD_ONLY:
             return                     # no rewarded market in band right now
+        if rot_on:
+            scored = self.rn1_slot_rotate(scored, acct)
         for _sp, _c, slug in scored:
             if self.full():
                 if not (RN1.ON and RN1_LIVE_FIRST) or \
@@ -10379,6 +10783,8 @@ class Engine:
                       "record, so its orders, fills and costs carry on")
         if slug in self._game_start:
             mk["game_start"] = self._game_start[slug]
+        if RN1_SLOT_ROTATE:
+            mk["slot_since"] = time.time()
         if rp:
             mk["reward"] = rp
             if reward_first_on():
@@ -11046,6 +11452,15 @@ class Engine:
             "jump_pauses": self.jump_pauses}
         if self.guard is not None:
             extra["intl_guard"] = self.guard.status()
+        if RN1_SLOT_ROTATE:
+            extra["slot_rotate"] = {
+                "rotations": int(getattr(self, "rotations", 0)),
+                "watched": list(getattr(self, "_rot_watch", ()) or ()),
+                "last_none": getattr(self, "_rot_logged", None)}
+        if RN1_OPEN_PACE_PER_MIN > 0:
+            extra["open_pace"] = {
+                "per_min": RN1_OPEN_PACE_PER_MIN,
+                "deferred": int(getattr(self, "open_paced", 0))}
         _bud = getattr(getattr(self.v, "t", None), "budget", None)
         if _bud is not None:
             extra = dict(extra, venue_requests=_bud.report())
