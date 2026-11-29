@@ -1446,6 +1446,21 @@ RN1_SLOTS_COUNT_INVENTORY = os.getenv(
 # order missing from the list, changed, unreadable or too new is read
 # exactly at once, so detection is as fast as before. A failed list read
 # falls back to exact polls for every order. 0 = off (as before).
+# SKIP THE PREVIEW (29 Nov, default 0 = a preview before every order, as
+# before). The venue does not require POST /v1/order/preview. Today it gives
+# this lane, per order: (a) the venue's validation of the body before the
+# order is sent (no preview order -> nothing sent); (b) the venue echoing
+# OUR market; (c) with an order expiry, the venue echoing the time-in-force
+# we asked for (PREVIEW_EXPIRY_NOT_HONOURED otherwise); (d) an evidence line.
+# With "1" (post-only orders only): (a) the order POST validates itself --
+# a rejected order has no id and raises as now, nothing rests; (b) and (c)
+# are checked on the exact read-back of the first order of each
+# time-in-force kind the process places (Venue._place_no_preview), with an
+# expiry STRICTLY (the record must show it); a failure cancels that order
+# and restores previews for the process; (d) NO_PREVIEW_VERIFIED. What is
+# given up: orders after the first of a kind are not individually checked
+# for the echo. One signed request less per placement.
+SKIP_PREVIEW = os.getenv("PMUS_TWO_SIDED_SKIP_PREVIEW", "0").strip() == "1"
 FILL_LIST_POLL = os.getenv("PMUS_TWO_SIDED_FILL_LIST_POLL",
                            "0").strip() == "1"
 FILL_LIST_REFRESH_S = float(os.getenv(
@@ -3604,12 +3619,75 @@ class Venue:
                 return self._place(slug, side, px, qty, stage, post_only)
         return self._place(slug, side, px, qty, stage, post_only)
 
+    def place_tokens(self) -> int:
+        """Signed requests one placement makes inside its budget
+        reservation (RS.placement): the preview and the order, or the
+        order alone with SKIP_PREVIEW once the read-back check has passed
+        or while it is pending."""
+        return 1 if (SKIP_PREVIEW and
+                     not getattr(self, "_preview_required", False)) else 2
+
+    def _place_no_preview(self, t: Any, slug: str, side: str, px: D,
+                          qty: D, stage: str, gt: Any) -> str:
+        """PMUS_TWO_SIDED_SKIP_PREVIEW: the order without the preview. The
+        preview's two checks (the venue echoes OUR market, and -- with an
+        expiry -- the time-in-force we asked for) are made instead on the
+        exact read-back of the FIRST order of each time-in-force kind this
+        process places. A mismatch cancels that order by its id, brings
+        the preview back for the rest of the process and raises (nothing
+        else is sent). An order the venue rejects outright has no id and
+        raises exactly as before."""
+        kw = {} if gt is None else {"good_till": gt}
+        oid = self.micro.place_limit_buy(t, slug, side, px, qty, stage,
+                                         post_only=True, preview=False,
+                                         **kw)
+        tk = "gtd" if gt is not None else "gtc"
+        seen = self.__dict__.setdefault("_no_preview_ok", set())
+        if tk in seen:
+            return oid
+        why = None
+        try:
+            o = self.q1._order_status(self.t, oid)
+            want = self.micro._body(slug, side, D(str(px)), D(str(qty)),
+                                    True, gt)["tif"]
+            if not isinstance(o, Mapping):
+                why = "unreadable"
+            elif o.get("marketSlug") not in (None, slug):
+                why = "market_mismatch:%s" % o.get("marketSlug")
+            elif gt is not None and o.get("tif") != want:
+                # stricter than the preview: an order that does not SHOW
+                # the expiry we asked for is not taken on trust
+                why = "expiry_not_honoured:tif=%s" % o.get("tif")
+        except Exception as exc:                          # noqa: BLE001
+            why = "readback_failed:%s" % type(exc).__name__
+        if why is None:
+            seen.add(tk)
+            log("NO_PREVIEW_VERIFIED", slug=slug, order_id=oid, tif_kind=tk,
+                label="first order of this kind placed without a preview: "
+                      "the venue's own record shows our market and "
+                      "time-in-force")
+            return oid
+        self._preview_required = True
+        try:
+            self.cancel_fast(oid, slug)
+        except Exception as exc:                          # noqa: BLE001
+            log("no_preview_cancel_error", slug=slug, order_id=oid,
+                err=str(exc)[:160])
+        log("NO_PREVIEW_REFUSED", slug=slug, order_id=oid, tif_kind=tk,
+            why=why, label="read-back check failed: order cancelled by "
+                           "id; previews resume for this process")
+        raise self.micro.Halt("NO_PREVIEW_CHECK_FAILED:%s:%s:%s" % (
+            stage, why, oid))
+
     def _place(self, slug: str, side: str, px: D, qty: D, stage: str,
                post_only: bool = True) -> str:
         gt = order_good_till()
         # records whether the order itself was handed to the venue, so a
         # failure BEFORE that point is known to have left nothing behind
         t = self.last_order_post = OrderPostWatch(self.t)
+        if SKIP_PREVIEW and post_only and \
+                not getattr(self, "_preview_required", False):
+            return self._place_no_preview(t, slug, side, px, qty, stage, gt)
         if gt is None:
             return self.micro.place_limit_buy(t, slug, side, px, qty,
                                               stage, post_only=post_only)
@@ -6703,9 +6781,14 @@ class Engine:
         if hasattr(self.v, "last_order_post"):
             self.v.last_order_post = None        # never judge by an old send
         try:
-            with RS.lane(getattr(self.v, "t", None),
-                         "completion" if is_completion_stage(stage)
-                         else "opening", slug):
+            # PMUS_REQ_SCHED_ATOMIC_PLACE: the tokens for the whole
+            # preview + order sequence are reserved before the preview is
+            # sent (refused here = nothing sent); otherwise a lane, as before
+            with RS.placement(getattr(self.v, "t", None),
+                              "completion" if is_completion_stage(stage)
+                              else "opening", slug,
+                              n=getattr(self.v, "place_tokens",
+                                        lambda: 2)()):
                 oid = (self.v.place(slug, side, px, qty, stage) if post_only
                        else self.v.place(slug, side, px, qty, stage,
                                          post_only=False))
