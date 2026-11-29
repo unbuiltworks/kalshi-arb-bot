@@ -5987,6 +5987,27 @@ class Engine:
         return {"clip": D(str(rn1_max_clip())),
                 "pair_cap": D(str(RN1.PAIR_CAP))}
 
+    def crypto_shared_room(self) -> Optional[D]:
+        """Dollars of the ACCOUNT's remaining loss room that the crypto lane
+        may put at risk: the published room (the lower of the day's and the
+        lifetime's, src/l5_account_risk) minus the sports campaign's loss
+        stop, which is reserved in full. Owner 2026-11-29: a crypto stop is
+        never assumed to fit beside the sports stop. Unreadable room is 0
+        (nothing opens). None only when the account-risk gate is off -- and
+        then crypto_block refuses anyway."""
+        if not ACCOUNT_RISK_ON:
+            return None
+        try:
+            v = self.account_risk()
+            if not v.get("ok") or v.get("loss_room_usd") in (None, ""):
+                return D(0)
+            room = D(str(v["loss_room_usd"]))
+            if not room.is_finite():
+                return D(0)
+            return max(D(0), room - max(D(0), D(str(PILOT_LOSS_USD))))
+        except Exception:                                 # noqa: BLE001
+            return D(0)
+
     def crypto_account_view(self) -> Optional[Mapping[str, Any]]:
         """The last account read if it is fresh enough to size risk on."""
         if self._acct_cache is None or self._acct_ok_at is None or \
@@ -6084,7 +6105,10 @@ class Engine:
                 "resting_usd": str(ex["resting"]),
                 "open_orders": str(ex["open_orders"]),
                 "caps": {"total": str(CR.TOTAL_USD),
-                         "unpaired": str(CR.unpaired_cap(markets)),
+                         "unpaired": str(CR.unpaired_cap(
+                             markets, self.crypto_shared_room())),
+                         "shared_loss_room_after_sports_stop":
+                             self.crypto_shared_room(),
                          "hard_loss_budget": CR.HARD_LOSS_BUDGET,
                          "open_orders": CR.MAX_OPEN_ORDERS,
                          "combined": CR.combined_cap()},
@@ -6205,7 +6229,8 @@ class Engine:
             if why:
                 return why
             if not CR.budget_ok(self.b.d.get("markets") or {}, slug,
-                                D(str(px)) * D(str(qty))):
+                                D(str(px)) * D(str(qty)),
+                                self.crypto_shared_room()):
                 return "crypto_loss_budget"
             ex = CR.exposure(self.b.d.get("markets") or {})
         except Exception as exc:                          # noqa: BLE001
@@ -6650,7 +6675,8 @@ class Engine:
                     D(o["qty"]) - D(o.get("filled") or "0"))
                    for o in open_orders.values()]
         try:
-            leg = CR.leg_budget(self.b.d["markets"], slug)
+            leg = CR.leg_budget(self.b.d["markets"], slug,
+                                self.crypto_shared_room())
         except Exception as exc:                          # noqa: BLE001
             # the budget cannot be computed from the book: no new risk
             leg, block = D(0), block or (
@@ -6689,7 +6715,8 @@ class Engine:
                 tg, why[side] = None, block
             want[side] = tg
         try:
-            CR.fit_caps(self.b.d["markets"], slug, want, why)
+            CR.fit_caps(self.b.d["markets"], slug, want, why,
+                        self.crypto_shared_room())
         except Exception as exc:                          # noqa: BLE001
             for s_ in ("YES", "NO"):
                 if want[s_] and want[s_]["role"] == "open":

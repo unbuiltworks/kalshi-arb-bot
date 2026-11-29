@@ -557,7 +557,7 @@ def wire_feed(e, v):
 def wire(e, v):
     """Give an engine the fake venue's reads and readable shared gates."""
     wire_feed(e, v)
-    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000"}
+    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000", "loss_room_usd": "1000"}
     e.crypto_account_view = v.account
     return e
 
@@ -909,7 +909,7 @@ def test_the_account_lane_cap_counts_both_lanes(lane):
     """The shared account gate's exposure split (l5_account_risk) sees
     sports + crypto as one figure."""
     e, v = lane
-    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "120"}
+    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "120", "loss_room_usd": "1000"}
     sports_order(e, qty="80", px="0.50")                         # $40
     select(e, v)
     e.step_market(ETH)
@@ -1473,7 +1473,7 @@ def test_restart_with_unresolved_positions_keeps_the_budget(hard3, tmp_path):
     assert len(v.live(XRP)) == 2
     e2 = M.Engine(v, M.Book(tmp_path / "s.json"))     # restart: no meter,
     wire_feed(e2, v)                                  # no account read yet
-    e2.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000"}
+    e2.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000", "loss_room_usd": "1000"}
     assert e2.crypto_block(XRP, e2.b.m(XRP), time.time()) == \
         "crypto_meter_unavailable"
     for s in (ETH, XRP):
@@ -2901,3 +2901,77 @@ def test_concentrated_market_is_sized_from_the_whole_loss_budget(
     step_all(e, 2)
     assert {o["qty"] for o in v.live(ETH).values()} == {D("61")}
     assert not v.live(SOL) and not v.live(XRP)
+
+
+# ----------- shared lifetime room: the sports stop is reserved first
+# Owner 2026-11-29: do not assume a $6.50 sports stop plus a crypto stop
+# fits the ~$7.24 of room the account has left.
+
+def room_engine(e, monkeypatch, room, sports_stop="6.50"):
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", D(sports_stop))
+    e.account_risk = lambda fresh=False: {
+        "ok": True, "lane_cap_usd": "1000", "loss_room_usd": room}
+
+
+def test_shared_room_reserves_the_sports_stop(lane, monkeypatch):
+    e, v = lane
+    room_engine(e, monkeypatch, "7.24")
+    assert e.crypto_shared_room() == D("0.74")
+    room_engine(e, monkeypatch, "5.00")
+    assert e.crypto_shared_room() == D("0")           # sports alone uses it
+    for bad in (None, "", "n/a", "NaN"):
+        room_engine(e, monkeypatch, bad)
+        assert e.crypto_shared_room() == D("0")       # unreadable: nothing
+    e.account_risk = lambda fresh=False: {"ok": False, "reason": "STALE"}
+    assert e.crypto_shared_room() == D("0")
+    monkeypatch.setattr(M, "ACCOUNT_RISK_ON", False)
+    assert e.crypto_shared_room() is None             # gate off: blocked
+    assert e.crypto_block(ETH, e.b.m(ETH), time.time()) == \
+        "account_risk_not_enforced"                   # ... elsewhere
+
+
+def test_crypto_is_sized_to_what_the_sports_stop_leaves(lane, monkeypatch):
+    """$7.24 of room, $6.50 reserved for sports: $0.74 for crypto. Two
+    contracts at 0.49 ($0.98) do not fit; one ($0.49) does."""
+    e, v = lane
+    monkeypatch.setattr(CR, "QTY", D("2"))
+    monkeypatch.setattr(CR, "MIN_QTY", D("1"))
+    monkeypatch.setattr(CR, "HARD_LOSS_BUDGET", True)
+    monkeypatch.setattr(CR, "MAX_MARKETS", 1)         # one market's budget
+    monkeypatch.setenv(CR.APPROVAL_ENV, json.dumps(approval()))
+    room_engine(e, monkeypatch, "7.24")
+    select(e, v)
+    e.b.m(SOL).update(lane="crypto", reward=dict(PROG), end=iso(9 * 3600))
+    e.b.m(XRP).update(lane="crypto", reward=dict(PROG), end=iso(9 * 3600))
+    e.step_market(ETH)
+    assert {o["qty"] for o in v.live(ETH).values()} == {D("1")}
+    assert e.crypto_place_block(SOL, "NO", D("0.49"), D("1"),
+                                "crypto_open", True) == "crypto_loss_budget"
+    e.step_market(SOL)
+    e.step_market(XRP)
+    assert not v.live(SOL) and not v.live(XRP)        # the room is used
+    ex = CR.exposure(e.b.d["markets"])
+    assert ex["unpaired"] + CR._worst_new_leg(e.b.m(ETH)) <= D("0.74")
+
+
+def test_no_room_left_after_sports_means_no_crypto_quote(lane, monkeypatch):
+    e, v = lane
+    monkeypatch.setattr(CR, "QTY", D("2"))
+    monkeypatch.setattr(CR, "MIN_QTY", D("1"))
+    monkeypatch.setenv(CR.APPROVAL_ENV, json.dumps(approval()))
+    room_engine(e, monkeypatch, "6.80")               # $0.30 for crypto
+    select(e, v)
+    for s in (ETH, SOL, XRP):
+        e.step_market(s)
+    assert not v.orders
+    assert e.crypto_place_block(ETH, "YES", D("0.47"), D("1"),
+                                "crypto_open", True) == "crypto_loss_budget"
+
+
+def test_shared_room_binds_even_without_the_lane_hard_budget(lane,
+                                                             monkeypatch):
+    e, v = lane                                       # HARD_LOSS_BUDGET off
+    room_engine(e, monkeypatch, "36.50")              # $30 for crypto
+    select(e, v)
+    e.step_market(ETH)
+    assert {o["qty"] for o in v.live(ETH).values()} == {D("61")}   # 30/0.49

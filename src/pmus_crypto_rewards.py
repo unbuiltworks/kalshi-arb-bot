@@ -868,7 +868,8 @@ def quotes(*, book_md: Optional[Mapping[str, Any]],
 
 
 def fit_caps(markets: Mapping[str, Mapping[str, Any]], slug: str,
-             want: Dict[str, Any], why: Dict[str, Any]) -> None:
+             want: Dict[str, Any], why: Dict[str, Any],
+             room: Optional[D] = None) -> None:
     """Drop this market's OPENING targets unless the whole lane, with them
     resting, stays inside the crypto total, the unpaired bound and the
     outstanding-order bound. Completions are never dropped: they shrink
@@ -892,8 +893,9 @@ def fit_caps(markets: Mapping[str, Mapping[str, Any]], slug: str,
     if other["capital"] + held["filled"] + new_rest > TOTAL_USD:
         over = "crypto_total_cap"
     elif _at_risk(other) + other_worst + held["unpaired"] + worst_leg \
-            > unpaired_cap(markets):
-        over = "crypto_loss_budget" if HARD_LOSS_BUDGET \
+            > unpaired_cap(markets, room):
+        over = "crypto_loss_budget" if (HARD_LOSS_BUDGET or
+                                        room is not None) \
             else "crypto_unpaired_cap"
     elif other["open_orders"] + n_orders > MAX_OPEN_ORDERS:
         over = "crypto_open_order_cap"
@@ -911,35 +913,40 @@ def closed_pnl(markets: Mapping[str, Mapping[str, Any]]) -> D:
     return per["usd"]
 
 
-def unpaired_cap(markets: Mapping[str, Mapping[str, Any]]) -> D:
+def unpaired_cap(markets: Mapping[str, Mapping[str, Any]],
+                 room: Optional[D] = None) -> D:
     """Most the lane may have unpaired or strandable at once. With the hard
     loss budget: what is left of LOSS_STOP_USD after losses already closed
-    (gains do not enlarge it)."""
-    if not HARD_LOSS_BUDGET:
-        return MAX_UNPAIRED_USD
-    return max(ZERO, min(MAX_UNPAIRED_USD,
-                         LOSS_STOP_USD + min(ZERO, closed_pnl(markets))))
+    (gains do not enlarge it). `room` is the ACCOUNT's remaining loss room
+    left for this lane after the sports campaign's stop is reserved; when
+    given it caps the figure whatever the lane's own budget says, so a
+    crypto stop is never assumed to fit beside the sports stop."""
+    cap = MAX_UNPAIRED_USD if not HARD_LOSS_BUDGET else max(ZERO, min(
+        MAX_UNPAIRED_USD, LOSS_STOP_USD + min(ZERO, closed_pnl(markets))))
+    if room is not None:
+        cap = max(ZERO, min(cap, D(str(room))))
+    return cap
 
 
-def leg_budget(markets: Mapping[str, Mapping[str, Any]], slug: str
-               ) -> Optional[D]:
+def leg_budget(markets: Mapping[str, Mapping[str, Any]], slug: str,
+               room: Optional[D] = None) -> Optional[D]:
     """Dollars the dearest opening leg of `slug` may cost, or None when the
     hard loss budget is off: an even share of the lane's budget, never more
     than what the other markets leave."""
-    if not HARD_LOSS_BUDGET:
+    if not HARD_LOSS_BUDGET and room is None:
         return None
-    cap = unpaired_cap(markets)
+    cap = unpaired_cap(markets, room)
     other = exposure(markets, exclude=slug)
     used = _at_risk(other) + sum((_worst_new_leg(markets[s_])
                                   for s_ in other["by_market"]), ZERO)
-    if ECON_GATE and ALLOC_MODE == "concentrate":
+    if (ECON_GATE and ALLOC_MODE == "concentrate") or not HARD_LOSS_BUDGET:
         # the chosen market is sized from everything the others leave
         return max(ZERO, cap - used)
     return max(ZERO, min(cap / D(max(1, MAX_MARKETS)), cap - used))
 
 
 def budget_ok(markets: Mapping[str, Mapping[str, Any]], slug: str,
-              new_leg_usd: D) -> bool:
+              new_leg_usd: D, room: Optional[D] = None) -> bool:
     """Would one more opening leg of `new_leg_usd` in `slug` keep the lane's
     worst case (held unpaired + the dearest strandable leg per market)
     inside the cap? The placement choke point's own check."""
@@ -949,7 +956,7 @@ def budget_ok(markets: Mapping[str, Mapping[str, Any]], slug: str,
     mk = markets.get(slug)
     held = market_capital(mk)["unpaired"] if mk else ZERO
     mine = max(D(str(new_leg_usd)), _worst_new_leg(mk) if mk else ZERO)
-    return used + held + mine <= unpaired_cap(markets)
+    return used + held + mine <= unpaired_cap(markets, room)
 
 
 def _worst_new_leg(mk: Mapping[str, Any]) -> D:
