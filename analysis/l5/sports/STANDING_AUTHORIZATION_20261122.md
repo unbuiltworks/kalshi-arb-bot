@@ -3158,3 +3158,26 @@ maker-only execution and independent watchdog protections."
   `9511b534` booted 21:34:10Z with `why: window_not_started`, grace 7,200 s,
   `campaign_since` 22:15Z.
 - **Checks scheduled:** 22:27Z, 23:45Z, 00:50Z. Close-out 03:17Z.
+
+## 89c. Campaign 89 close-out (29 Nov 2026, 03:17Z–03:25Z)
+
+- **Locked:** `PMUS_TWO_SIDED_SUBMISSION_LOCK=1` set 03:18Z; deployment
+  `02fc1fe1` (same image `010af7729`) booted 03:21:34Z, `why: locked`.
+  Watchdog: 0 open orders, nothing overdue. Safety latch off.
+- **Venue-confirmed fills:** 10 fills, 14 contracts, $6.75 spent, all CFB;
+  192 orders submitted since boot, all post-only; 0 signed 429s.
+- **Pairs:** 7 completed (tulane-sfl 2 at 0.950; okl-missr 2, sdst-washst 2
+  and kan-okst 1 at 0.970); average pair cost 0.9643. Residual 0 contracts.
+- **Realized trading P&L (cash basis): +$0.25.** Account cash $305.2516
+  against the 21:37Z baseline $305.0016: +$0.2500, unexplained $0.00.
+- **Fees $0. Rebates $0. Rewards paid $0, pending $0** (no rows yet for
+  28 Nov; rows normally appear 13–40 h after the Eastern date ends).
+- **Ledger:** all-time realized −$67.7557, so lifetime room **$7.2443**. The
+  ledger books a pair at settlement: $0.16 of the $0.25 is booked; $0.09
+  (sdst-washst settled 03:02Z, kan-okst unsettled) follows, taking room to
+  about $7.33. Drawdown room $12.84. Daily figure +$0.16.
+- **Against campaign 87:** fills 10 vs 8; pairs 7 vs 4; realized +$0.25 vs
+  +$0.235; reward-only evictions 0 vs 125; signed 429s 0 vs 50.
+- **Basis:** this session's reconciliation of venue fills and cash, not an
+  independent venue audit. Two campaigns; the sample is small.
+- No automatic repeat. The service stays locked.
