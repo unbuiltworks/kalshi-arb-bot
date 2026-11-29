@@ -277,6 +277,25 @@ def note_intent(e: Any, M: Any, slug: str, mk: Dict[str, Any],
                 tick: Any, now: float) -> None:
     """Record what this market's opening bids would add to the worst-case
     resting exposure, and its score, for the allocator."""
+    st = getattr(e, "_scale", None)
+    if st is None:
+        st = e._scale = {"intent": {}, "alloc": None, "alloc_t": -1e18,
+                         "denied": 0, "armed_released": 0}
+    try:
+        _note_intent(e, M, slug, mk, want, ladder, bbo, tick, now, st)
+        st.setdefault("intent_err", {}).pop(slug, None)
+    except Exception as exc:                              # noqa: BLE001
+        # FAIL CLOSED: a market whose cost cannot be computed rests no
+        # opening bid (may_rest refuses it) and is charged nothing
+        st["intent"].pop(slug, None)
+        st.setdefault("intent_err", {})[slug] = \
+            "intent:%s" % type(exc).__name__
+        st["alloc_t"] = -1e18
+
+
+def _note_intent(e: Any, M: Any, slug: str, mk: Dict[str, Any],
+                 want: Mapping[str, Any], ladder: list, bbo: Any,
+                 tick: Any, now: float, st: Dict[str, Any]) -> None:
     from src import pmus_rn1_replica as RN1
     opens = [(sd, D(str(tg["px"])), D(str(tg["qty"])), False)
              for sd, tg in want.items()
@@ -299,26 +318,33 @@ def note_intent(e: Any, M: Any, slug: str, mk: Dict[str, Any],
         if exact is not None and getattr(M, "RN1_LOSS_STOP_EXACT", False):
             cost = max(cost, exact(mk["pos"], opens))
     f = features(e, M, slug, bbo, tick, now)
-    st = getattr(e, "_scale", None)
-    if st is None:
-        st = e._scale = {"intent": {}, "alloc": None, "alloc_t": -1e18,
-                         "denied": 0, "armed_released": 0}
     st["intent"][slug] = {"cost": cost, "score": None if f is None
                           else score(f), "t": now, "features": f}
 
 
 def allocation(e: Any, M: Any, now: float) -> Dict[str, Any]:
     """The current resting allocation (recomputed at most every
-    REALLOC_S). Any error allows nothing new to be withheld... and nothing
-    new to rest either: on error it returns allow=None and the caller
-    leaves the step exactly as it was (the engine's own gates decide)."""
+    REALLOC_S).
+
+    FAIL CLOSED (owner, 29 Nov): if any input cannot be read or the
+    calculation raises or yields no room figure, the allocation allows
+    NOTHING (allow = empty set, `error` names the step): every market's
+    new opening and extension bids are withheld until a later calculation
+    succeeds. Completions, cancels, reconciliation and the release of
+    flat markets do not pass through here. The change is logged once
+    (scale_error / scale_recovered); an error lasting ERROR_ALARM_S raises
+    one SCALE_ERROR event."""
     st = e._scale
     if st["alloc"] is not None and now - st["alloc_t"] < REALLOC_S:
         return st["alloc"]
+    step = "book"
     try:
         from src import pmus_pilot_pnl as PP
-        markets = e.b.d.get("markets") or {}
+        markets = e.b.d.get("markets")
+        if not isinstance(markets, Mapping):
+            raise ValueError("markets unreadable")
         cands = []
+        step = "intents"
         for s_, it in list(st["intent"].items()):
             m_ = markets.get(s_)
             if m_ is None or m_.get("done") or now - it["t"] > 120.0:
@@ -328,20 +354,75 @@ def allocation(e: Any, M: Any, now: float) -> Dict[str, Any]:
                 o.get("stage")) for o in (m_.get("orders") or {}).values())
             cands.append({"slug": s_, "cost": it["cost"],
                           "score": it["score"], "resting": resting})
-        worst = PP.book_worst_case(markets, e.since)
+        step = "worst_case"
+        worst = D(str(_book_worst(PP, markets, e.since)))
         if M.RN1_SOCCER:
-            worst += e.rn1_soccer_book_adjust()
-        unp = _filled_unmatched(markets, PP, e.since)
+            step = "soccer_adjust"
+            worst += D(str(_soccer_adjust(e)))
+        step = "unpaired"
+        unp = D(str(_filled_unmatched(markets, PP, e.since)))
+        step = "room"
         room = rest_room(M.PILOT_LOSS_USD, worst,
                          M.RN1.TOTAL_UNMATCHED_USD, unp)
+        if room is None or not D(str(room)).is_finite() or \
+                not worst.is_finite() or not unp.is_finite():
+            raise ValueError("no room figure")
+        step = "allocate"
         out = rest_allocation(cands, room)
         out["allow"] = set(out["allow"])
         out["t"] = now
     except Exception as exc:                              # noqa: BLE001
-        out = {"allow": None, "denied": [], "error": type(exc).__name__,
-               "t": now}
+        out = {"allow": set(), "denied": sorted(st["intent"]),
+               "room": None, "used": None,
+               "error": "%s:%s" % (step, type(exc).__name__), "t": now}
     st["alloc"], st["alloc_t"] = out, now
+    _note_error(st, out.get("error"), now)
     return out
+
+
+ERROR_ALARM_S = _f("PMUS_RN1_SCALE_ERROR_ALARM_S", "120")
+
+
+def _note_error(st: Dict[str, Any], err: Optional[str], now: float) -> None:
+    """Log once per change; one SCALE_ERROR per episode once it has lasted
+    ERROR_ALARM_S. Never raises."""
+    try:
+        from src.pmus_sports_two_sided import log
+        prev = st.get("err")
+        if err != prev:
+            st["err"] = err
+            if err is None:
+                log("scale_recovered", was=prev, after_s=round(
+                    now - st.get("err_since", now), 1),
+                    label="the resting allocation computes again: "
+                          "opening bids are rationed as normal")
+                st["err_since"], st["err_alarmed"] = None, False
+            else:
+                if prev is None:
+                    st["err_since"], st["err_alarmed"] = now, False
+                    st["errors"] = st.get("errors", 0) + 1
+                log("scale_error", error=err,
+                    label="the resting allocation could not be computed: "
+                          "ALL new opening and extension bids are "
+                          "withheld; completions, cancels and "
+                          "reconciliation continue")
+        if err is not None and not st.get("err_alarmed") and \
+                now - st.get("err_since", now) >= ERROR_ALARM_S:
+            st["err_alarmed"] = True
+            log("SCALE_ERROR", error=err, lasted_s=round(
+                now - st["err_since"], 1), alarm_s=ERROR_ALARM_S,
+                label="the resting allocation has failed for this long: "
+                      "no market can open or extend until it recovers")
+    except Exception:                                     # noqa: BLE001
+        pass
+
+
+def _soccer_adjust(e: Any) -> Any:
+    return e.rn1_soccer_book_adjust()
+
+
+def _book_worst(PP: Any, markets: Mapping[str, Any], since: Any) -> Any:
+    return PP.book_worst_case(markets, since)
 
 
 def _filled_unmatched(markets: Mapping[str, Any], PP: Any,
@@ -355,14 +436,24 @@ def _filled_unmatched(markets: Mapping[str, Any], PP: Any,
     return tot
 
 
+def deny_why(e: Any, slug: str) -> str:
+    st = getattr(e, "_scale", None) or {}
+    if (st.get("alloc") or {}).get("error") or \
+            slug in (st.get("intent_err") or {}):
+        return "scale_error"
+    return "resting_budget"
+
+
 def may_rest(e: Any, M: Any, slug: str, now: float) -> bool:
     """False = this market's opening bids are withheld by the resting
-    budget this pass. An allocator error withholds nothing (the engine's
-    final gate still applies its own stop to every order)."""
-    al = allocation(e, M, now)
-    if al.get("allow") is None:
-        return True
-    ok = slug in al["allow"]
+    budget this pass. FAIL CLOSED: an allocation or intent that could not
+    be computed withholds them too (see `allocation`)."""
+    try:
+        al = allocation(e, M, now)
+        ok = al.get("allow") is not None and slug in al["allow"] and \
+            slug not in (e._scale.get("intent_err") or {})
+    except Exception:                                     # noqa: BLE001
+        ok = False
     if not ok:
         e._scale["denied"] += 1
     return ok
@@ -482,7 +573,13 @@ def report(e: Any) -> Dict[str, Any]:
             "rest_denied_now": len(al.get("denied") or ()),
             "denied_total": st.get("denied", 0),
             "armed_released": st.get("armed_released", 0),
-            **({"error": al["error"]} if al.get("error") else {}),
+            "error": al.get("error"),
+            "error_s": None if not st.get("err_since") or not
+            al.get("error") else round(
+                al.get("t", 0) - st["err_since"], 1),
+            "errors": st.get("errors", 0),
+            "intent_errors": dict(st.get("intent_err") or {}),
+            "fail_closed": bool(al.get("error")),
             "label": "allocation: which markets may rest opening bids "
                      "under the loss stop and the unpaired ceiling; the "
                      "engine's own gates still judge every order"}
