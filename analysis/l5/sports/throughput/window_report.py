@@ -33,6 +33,7 @@ import statistics
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
+from decimal import Decimal as D
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 PREFIX = "PMUS_TWO_SIDED "
@@ -694,6 +695,16 @@ def src_key(v: Any) -> str:
     return str(v or "none")
 
 
+def _ce():
+    import os
+    root = os.path.abspath(os.path.join(os.path.dirname(__file__),
+                                        "..", "..", "..", ".."))
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from src import pmus_campaign_economics as CE
+    return CE
+
+
 def by_fair_source(ev: List[dict], lives: List[dict], mrows: List[dict],
                    mk_stats: Any, hours: float) -> Dict[str, Any]:
     """Every trade-level metric split by the pricing source of the
@@ -723,6 +734,8 @@ def by_fair_source(ev: List[dict], lives: List[dict], mrows: List[dict],
             "pairs_locked_events": 0, "locked_pair_edge_usd": 0.0,
             "markets": 0, "markets_source_changed": 0})
     comp = {str(o["order_id"]): o.get("completion", False) for o in lives}
+    mfills: Dict[str, List[dict]] = {}
+    locked: Dict[str, list] = {}
     for o in lives:
         x = b(o_src.get(str(o["order_id"]), "none"))
         x["orders"] += 1
@@ -738,14 +751,31 @@ def by_fair_source(ev: List[dict], lives: List[dict], mrows: List[dict],
             x["spend_usd"] += q * px
             x["completion_fills" if comp.get(str(e.get("order_id")))
               else "opening_fills"] += 1
+            mfills.setdefault(str(e.get("slug")), []).append({
+                "side": e.get("side"), "qty": str(e.get("qty") or 0),
+                "cost": str(D(str(e.get("qty") or 0)) *
+                            D(str(e.get("px") or 0))), "source": of(e)})
         elif e["kind"] == "PAIR_LOCKED":
             fs = e["fair_source"] if "fair_source" in e else \
                 (mkt_src.get(str(e.get("slug"))) or ["none"])
             x = b(src_key(fs))
             x["pairs_locked_events"] += 1
-            x["locked_pair_edge_usd"] = round(x["locked_pair_edge_usd"] + (
-                num(e.get("locked_edge_per_pair")) or 0.0) * (
-                num(e.get("pairs")) or 0.0), 6)
+            lk = locked.setdefault(str(e.get("slug")), [D(0), D(0), fs])
+            lk[0] += D(str(e.get("pairs") or 0))
+            lk[1] += D(str(e.get("locked_edge_per_pair") or 0)) * \
+                D(str(e.get("pairs") or 0))
+    # Review 30 Nov: money is split by the fills that made it, once
+    # (pmus_campaign_economics.ATTRIBUTION_RULE): locked pair edge pro rata
+    # by matched-leg contracts (FIFO), settled net = pair edge as such +
+    # the rest to the residual legs' sources.
+    CE = _ce()
+    for slug, (pairs, edge, fs) in locked.items():
+        lg = CE.legs(mfills.get(slug), pairs)
+        for k, v in CE.apportion(edge, {k: x["mq"] for k, x in lg.items()},
+                                 src_key(fs)).items():
+            x = b(k)
+            x["locked_pair_edge_usd"] = float(
+                D(str(x["locked_pair_edge_usd"])) + v)
     for slug, xs in mkt_src.items():
         x = b(xs[0])
         x["markets"] += 1
@@ -769,13 +799,26 @@ def by_fair_source(ev: List[dict], lives: List[dict], mrows: List[dict],
                 continue
             fs = m["fair_source"] if "fair_source" in m else \
                 (mkt_src.get(slug) or ["none"])
-            a = agg.setdefault(src_key(fs), {"markets": 0, "net_usd": 0.0,
-                                             "settled_markets": 0})
+
+            def a_(k):
+                return agg.setdefault(k, {"markets": 0, "net_usd": 0.0,
+                                          "settled_markets": 0})
+            a = a_(src_key(fs))
             a["markets"] += 1
             if m.get("status") == "settled":
                 a["settled_markets"] += 1
-                a["net_usd"] = round(a["net_usd"] + (num(m.get("net"))
-                                                     or 0.0), 6)
+                net = D(str(m.get("net") or 0))
+                pe = D(str(m.get("pair_edge") or 0))
+                lg = CE.legs(mfills.get(slug),
+                             D(str(m.get("completed_pairs") or 0)))
+                mq = {k: x["mq"] for k, x in lg.items()}
+                rq = {k: x["rq"] for k, x in lg.items()}
+                rest = rq if any(v > 0 for v in rq.values()) else mq
+                for part in (CE.apportion(pe, mq, src_key(fs)),
+                             CE.apportion(net - pe, rest, src_key(fs))):
+                    for k, v in part.items():
+                        a_(k)["net_usd"] = float(
+                            D(str(a_(k)["net_usd"])) + v)
         for k, a in agg.items():
             b(k)["pilot_pnl"] = a
     ce = [e for e in ev if e["kind"] == "CAMPAIGN_ECONOMICS" and

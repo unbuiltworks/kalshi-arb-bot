@@ -109,7 +109,9 @@ def test_intl_mapped_without_fresh_two_sided_quote_falls_back(kal):
     "intl_start_mismatch", "intl_settlement_text_not_verified",
     "intl_market_shape_unverified", "intl_search_failed",
     "us_settlement_text_not_verified", "us_names_ambiguous",
-    "doubles_refused", "league_not_enabled", "error:OSError", None])
+    "doubles_refused", "league_not_enabled", "error:OSError",
+    "intl_class_missing_reference", "intl_class_mismatch",
+    "intl_class_conflict", None])
 def test_refused_intl_mapping_means_no_fair_and_no_kalshi(kal, monkeypatch,
                                                           why):
     monkeypatch.setitem(XV.TENNIS_WHY, SLUG, why)
@@ -274,10 +276,93 @@ def test_economics_by_source_and_unchanged_without_it():
     assert bs["kalshi"]["source_changed"] == 1
     assert bs["kalshi"]["matched_pair_edge_usd"] == "0.10"
     assert bs["kalshi"]["markout_mean"] == {"30": -.01}
-    strip = {k: v for k, v in out.items() if k != "by_source"}
+    strip = {k: v for k, v in out.items()
+             if k not in ("by_source", "by_source_rule")}
     for m in strip["by_market"].values():
         m.pop("fair_source")
     assert strip == base
+
+
+CAMPAIGN_FIELDS = {          # by_source field -> campaign field
+    "markets": "markets", "fills": "fills", "contracts": "contracts",
+    "spend_usd": "spend_usd", "completed_pairs": "completed_pairs",
+    "matched_pair_edge_usd": "pair_edge_usd",
+    "residual_contracts": "residual_contracts",
+    "residual_cost_usd": "residual_cost_usd",
+    "fees_charged_usd": "fees_charged_usd",
+    "settled_trading_usd": "settled_trading_usd",
+    "realized_cash_basis_usd": "realized_cash_basis_usd",
+    "rewards_paid_usd": "rewards_paid_usd",
+    "rewards_pending_usd": "rewards_pending_usd",
+    "rewards_skipped_usd": "rewards_skipped_usd",
+    "rewards_other_usd": "rewards_other_usd",
+    "settled_net_usd": "net_realized_usd"}
+MIX = "aec-atp-e-f-2026-11-30"
+
+
+def _mixed():
+    """A market opened on Kalshi, extended on Kalshi, completed on intl;
+    3 YES (Kalshi 1 @.40 + 2 @.42) / 2 NO (intl 2 x 1 @.52): 2 pairs,
+    1 YES residual (the second Kalshi order's last contract)."""
+    pilot = _pilot()
+    pilot["by_market"][MIX] = {
+        "status": "settled", "yes": "3", "no": "2", "cost": "2.28",
+        "fills": 4, "completed_pairs": "2", "pair_edge": "0.12",
+        "residual_qty": "1", "residual_cost": "0.42", "net": "0.70",
+        "realized_net": "0.70", "fees_charged": "0.03"}
+    pilot["by_market"]["aec-atp-g-h-2026-11-30"] = {
+        "status": "open", "yes": "1", "no": "0", "cost": "0.30", "fills": 1,
+        "completed_pairs": "0", "residual_qty": "1", "residual_cost": "0.30",
+        "net": "-0.30", "realized_net": None}
+    fills = {MIX: [
+        {"side": "YES", "qty": "1", "cost": "0.40", "source": "kalshi"},
+        {"side": "YES", "qty": "2", "cost": "0.84", "source": "kalshi"},
+        {"side": "NO", "qty": "1", "cost": "0.52", "source": "intl"},
+        {"side": "NO", "qty": "1", "cost": "0.52", "source": "intl"}],
+        "aec-atp-g-h-2026-11-30": [
+            {"side": "YES", "qty": "1", "cost": "0.30", "source": "intl"}]}
+    rows = [{"marketSlug": MIX, "date": "2026-11-30", "reward": "0.50",
+             "status": "PAID"},
+            {"marketSlug": MIX, "date": "2026-11-30", "reward": "0.07",
+             "status": "PENDING"}]
+    return CE.economics(pilot, rows, since=None, fair_sources={
+        "aec-atp-a-b-2026-11-30": "intl",
+        "aec-atp-c-d-2026-11-30": ["kalshi", "intl"],
+        MIX: ["kalshi", "intl"], "aec-atp-g-h-2026-11-30": "intl"},
+        fair_fills=fills)
+
+
+def test_mixed_source_market_attributed_once_and_sums_exact():
+    out = _mixed()
+    camp, bs = out["campaign"], out["by_source"]
+    for f_, cf in CAMPAIGN_FIELDS.items():
+        tot = sum(D(str(v.get(f_) or 0)) for v in bs.values())
+        assert tot == D(str(camp[cf])), (f_, tot, camp[cf])
+    k, i = bs["kalshi"], bs["intl"]
+    # each fill once, to its own order's source (the meter's 4 fills)
+    # (c-d: 4 to its opening kalshi; MIX: 2 kalshi + 2 intl orders; a-b 4
+    # and g-h 1 to intl)
+    assert (k["fills"], i["fills"]) == (4 + 2, 4 + 2 + 1)
+    # matched legs: 2 Kalshi YES + 2 intl NO -> pair edge 50/50; the
+    # residual (Kalshi YES) carries settled - pair edge
+    assert D(k["matched_pair_edge_usd"]) - D("0.06") == \
+        D(str(_mixed_part("kalshi", "c")))
+    assert D(i["residual_contracts"]) == D("1")      # the g-h intl lone leg
+    assert D(k["residual_contracts"]) == D("1")      # MIX's Kalshi YES
+    mix_k = D("0.06") + (D("0.70") - D("0.12"))
+    assert D(k["settled_trading_usd"]) - mix_k == D(str(
+        _mixed_part("kalshi", "settled_c")))
+    # rewards pro rata contracts on MIX: Kalshi 3/5, intl 2/5
+    assert D(k["rewards_paid_usd"]) == D("0.30") and \
+        D(i["rewards_paid_usd"]) == D("0.20")
+    assert out["by_source_rule"] == CE.ATTRIBUTION_RULE
+
+
+def _mixed_part(src, what):
+    """The c-d market (opening kalshi, no per-fill data): whole market to
+    the opening source."""
+    return {"c": D("0.10"), "settled_c": D("-0.20")}[what] \
+        if src == "kalshi" else 0
 
 
 # ------------------------------------------------------- (4) Kalshi reads
@@ -374,3 +459,20 @@ def test_meter_reaches_public_recent_rps(monkeypatch):
     assert v.public_recent_rps() > 0
     assert v.gateway_report()["recent_by_route"] == {
         "GET /kalshi/markets": 2}
+
+
+def test_engine_fair_fills_feed_is_per_order_in_placement_order():
+    class B:
+        d = {"markets": {MIX: {"orders": {
+            "o1": {"side": "YES", "px": "0.40", "filled": "1",
+                   "fill_cost": "0.40", "fair_source": "kalshi"},
+            "o2": {"side": "NO", "px": "0.52", "filled": "0",
+                   "fair_source": "intl"},
+            "o3": {"side": "NO", "px": "0.52", "filled": "2"}}}}}
+
+    class Eng:
+        fair_fills_by_market = M.Engine.fair_fills_by_market
+        b = B()
+    assert Eng().fair_fills_by_market() == {MIX: [
+        {"side": "YES", "qty": "1", "cost": "0.40", "source": "kalshi"},
+        {"side": "NO", "qty": "2", "cost": "1.04", "source": "none"}]}

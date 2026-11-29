@@ -34,16 +34,28 @@ def pm(yes="Robert Guna", no="Cem Ilkel", start="2026-11-29T13:30:00Z",
                             {"long": False, "team": {"name": no}}]}
 
 
+COMP = {"KXATPCHALLENGERMATCH": "ATP Challenger", "KXATPMATCH": "ATP Paris",
+        "KXITFMATCH": "ITF", "KXITFWMATCH": "ITF"}
+
+
 def kev(names=("Cem Ilkel", "Robert Guna"), ser="KXATPCHALLENGERMATCH",
-        day="26NOV29", sec=SEC_FAIR, status="active", prim=None):
-    evt = f"{ser}-{day}GUNILK"
+        day="26NOV29", sec=SEC_FAIR, status="active", prim=None, occ=None,
+        comp=None, suffix="GUNILK"):
+    evt = f"{ser}-{day}{suffix}"
     if prim is None:
         prim = PRIM if "CHALLENGER" in ser else \
             PRIM.replace("ATP Challenger", "ITF M25")
-    return {"event_ticker": evt, "markets": [
+    if occ is None:
+        # the US start (13:30Z) + the verified 3 h Kalshi offset
+        occ = "20%s-11-%sT16:30:00Z" % (day[:2], day[5:7])
+    comp = COMP.get(ser, "") if comp is None else comp
+    return {"event_ticker": evt,
+            "product_metadata": {"competition": comp} if comp else {},
+            "markets": [
         {"ticker": f"{evt}-{n.split()[-1][:3].upper()}", "yes_sub_title": n,
          "status": status, "rules_primary": prim.format(y=n),
-         "rules_secondary": sec} for n in names]}
+         "rules_secondary": sec, "occurrence_datetime": occ}
+        for n in names]}
 
 
 def test_maps_both_full_names_one_to_one_in_either_order():
@@ -56,7 +68,8 @@ def test_maps_both_full_names_one_to_one_in_either_order():
 @pytest.mark.parametrize("events,why", [
     ([kev(("R. Guna", "Cem Ilkel"))], "kalshi_not_listed"),     # surname only
     ([kev(("Robert Guna", "Other Player"))], "kalshi_not_listed"),
-    ([kev(day="26NOV27")], "kalshi_not_listed"),               # date
+    ([kev(day="26NOV27")], "kalshi_start_drift"),              # date
+    ([kev(day="26NOV26")], "kalshi_not_listed"),               # > 2 days
     ([kev(ser="KXITFMATCH")], "kalshi_not_listed"),            # wrong series
     ([kev(), kev(day="26NOV30")], "kalshi_ambiguous_2"),
     ([kev(sec=SEC_HALF)], "kalshi_walkover_pays_otherwise"),
@@ -78,10 +91,14 @@ def test_refuses_unverified_us_text_doubles_and_unmapped_leagues():
     assert K.resolve("aec-atpdb-a-b-2026-11-29", pm(), [kev()], info) is None
 
 
-def test_itf_is_in_play_only():
+def test_itf_is_in_play_only(monkeypatch):
+    # ITF has no verified start offset (refused live); the in-play-only
+    # rule is exercised with one supplied here
+    monkeypatch.setitem(K.START_OFFSET, "KXITFMATCH", K.timedelta(hours=3))
     slug = "aec-itfme-robgun-cemilk-2026-11-29"
     info = {}
-    assert K.resolve(slug, pm(), [kev(ser="KXITFMATCH", sec=SEC_HALF)],
+    assert K.resolve(slug, pm(desc=US_DESC.replace("ATP", "ITF")),
+                     [kev(ser="KXITFMATCH", sec=SEC_HALF)],
                      info) and info["in_play_only"] is True
     q = {"bid": .5, "ask": .51, "bid_size": 500, "ask_size": 500, "t": 100}
     assert K.fair(q, 100, .5, .51, live=False, in_play_only=True)[1] == \

@@ -12,7 +12,9 @@ US_DESC = ("This market will settle to the winner of the Robert Guna vs Cem "
            "cancellation, the market will settle to the last fair market "
            "price. If a player retires or is disqualified during the match, "
            "the market will settle to the official winner of the match.")
-INTL_DESC = ("This market will resolve to 'Robert Guna' if Robert Guna "
+INTL_DESC = ("This market refers to the tennis match between Robert Guna "
+             "and Cem Ilkel in the ATP Challenger Chisinau.\n\n"
+             "This market will resolve to 'Robert Guna' if Robert Guna "
              "advances against Cem Ilkel.\n\nIf the match begins but is not "
              "completed, and one player advances due to the opponent's "
              "retirement, default, or disqualification, this market will "
@@ -59,8 +61,10 @@ def test_resolves_same_order_and_reversed_order_to_the_yes_player():
 
 def test_itf_league_maps_to_the_itf_series_and_folds_accents_and_commas():
     e = ev(slug="itf-orlova-fiadosik-2026-11-29",
-           outcomes=("Natalia Orlová", "Karyna Fiadosik"))
-    m = pm(yes="Orlova, Natalia", no="Karyna Fiadosik")
+           outcomes=("Natalia Orlová", "Karyna Fiadosik"),
+           desc=INTL_DESC.replace("ATP Challenger", "ITF Women"))
+    m = pm(yes="Orlova, Natalia", no="Karyna Fiadosik",
+           desc=US_DESC.replace("ATP match", "ITF match"))
     assert T.resolve_strict(gamma(e), "aec-itfwo-natorl-karfia-2026-11-29",
                             m) == "TY"
     # the same players under the ATP prefix do not serve an ITF market
