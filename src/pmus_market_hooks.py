@@ -308,6 +308,11 @@ class MarketTypes:
             if m.get("closed") or m.get("active") is False:
                 continue
             try:
+                if not is_non_moneyline(slug):
+                    # every hook recognises a line / prop market by its
+                    # slug family: one outside it would be judged as a
+                    # moneyline (unverified), so it is never admitted
+                    raise MT.Refusal("slug_family_unexpected")
                 spec = MT.classify(m)
                 if spec["kind"] != kind:
                     raise MT.Refusal("kind_field_vs_structure_mismatch")

@@ -997,3 +997,241 @@ def test_the_sports_stop_counts_a_resting_bid_for_all_it_can_lose(
         assert (book - e.own_resting_worst(lane=lane)).quantize(
             D("0.01")) == D("0.00")
     assert e.portfolio_worst().quantize(D("0.01")) == D("0.00")
+
+
+# =====================================================================
+# 4. market types (PMUS_RN1_MARKET_TYPES; spreads / totals / team totals)
+# =====================================================================
+from src import pmus_market_hooks as MH  # noqa: E402
+from tests.test_pmus_enabled_mode_safety import en  # noqa: E402,F401
+from tests.test_pmus_market_hooks import (  # noqa: E402,F401
+    EV, ML, SPREAD, TOTAL, eng as mkt_eng, make as mkt_make)
+
+OPEN = "two_sided_open"
+
+
+def test_market_types_default_is_moneyline_and_every_hook_is_inert(
+        tmp_path, monkeypatch):
+    monkeypatch.delenv("PMUS_RN1_MARKET_TYPES", raising=False)
+    assert MH.enabled_kinds() == ("moneyline",)
+    assert MH.start(FakeVenue()) is None
+    monkeypatch.setattr(RN1, "ON", True)
+    e = M.Engine(FakeVenue(), M.Book(tmp_path / "s.json"))
+    assert e.mkt is None
+    assert e.mkt_admit_why(SPREAD) is None and not e.mkt_event_full(SPREAD)
+    assert e.mkt_same_event_ok(SPREAD, ML) is False
+    out = [{"slug": ML}]
+    assert MH.slate(None, out) is out
+    monkeypatch.setattr(MH, "_SIBLING", {})
+    st = {ML: {"period": "Q1"}}
+    assert MH.alias_states(st) is st and st == {ML: {"period": "Q1"}}
+    # a misspelt flag is moneyline only, not "something"
+    monkeypatch.setenv("PMUS_RN1_MARKET_TYPES", "moneyline,spreads")
+    assert MH.start(FakeVenue()) is None
+
+
+@pytest.mark.parametrize("breakage,why", [
+    ("unverified", "market_type:unverified"),
+    ("stale", "market_type:unverified:"),
+    ("guard_not_required", "market_type:no_required_independent_fair"),
+    ("guard_absent", "market_type:no_required_independent_fair"),
+    ("guard_other_token", "market_type:guard_token_mismatch"),
+    ("no_intl_quote", "market_type:no_fresh_intl_quote"),
+    ("stale_intl_quote", "market_type:no_fresh_intl_quote"),
+    ("wide_intl_book", "market_type:intl_book_too_wide"),
+    ("in_play_no_state", "market_type:in_play_without_event_state"),
+    ("start_unknown", "market_type:game_start_unknown"),
+])
+def test_no_line_market_exposure_without_fresh_verification_and_guard(
+        mkt_eng, monkeypatch, breakage, why):
+    """Selection AND the final gate: a spread / total gets new exposure
+    only with a fresh strict verification, the international guard in
+    require mode holding the SAME token, and a fresh tight quote on it."""
+    e, v, mt, g = mkt_eng
+    acct = v.account()
+    for s in (SPREAD, TOTAL, ML):
+        e.b.d["markets"].pop(s, None)
+    assert e.final_gate(TOTAL, "YES", "0.40", "1", OPEN) is None
+    assert e.mkt_admit_why(TOTAL) is None
+    e.b.d["markets"].pop(TOTAL, None)
+    tok = mt.token(TOTAL)
+    if breakage == "unverified":
+        mt.res.pop(TOTAL)
+    elif breakage == "stale":
+        mt.res[TOTAL]["t"] = time.time() - mt.max_age_s - 1
+    elif breakage == "guard_not_required":
+        g.require = False
+    elif breakage == "guard_absent":
+        e.guard = None
+    elif breakage == "guard_other_token":
+        g.resolved[TOTAL] = "some-other-token"
+    elif breakage == "no_intl_quote":
+        g.intl.q.pop(tok)
+    elif breakage == "stale_intl_quote":
+        g.intl.q[tok]["t"] = time.time() - g.max_age - 1
+    elif breakage == "wide_intl_book":
+        g.intl.q[tok] = {"bid": 0.50, "ask": 0.65, "t": time.time()}
+    elif breakage == "in_play_no_state":
+        mt.res[TOTAL]["game_start"] = time.time() - 60
+    elif breakage == "start_unknown":
+        mt.res[TOTAL]["game_start"] = None
+    if breakage not in ("no_intl_quote", "stale_intl_quote",
+                        "wide_intl_book"):
+        # those three are per-bid rules; the rest also bar SELECTION
+        assert e.mkt_admit_why(TOTAL) is not None
+        assert e._try_select(TOTAL, acct, None) is False
+        assert TOTAL not in e.active()
+    got = e.final_gate(TOTAL, "YES", "0.40", "1", OPEN)
+    assert str(got).startswith(why), got
+    e.step_market(TOTAL)
+    assert not [o for o in v.orders.values() if o["slug"] == TOTAL]
+
+
+def test_a_line_market_keeps_no_new_exposure_when_the_flag_is_rolled_back(
+        mkt_eng):
+    """Review finding (fixed): with the flag removed (or misspelt) after a
+    restart, Engine.mkt is None and every hook is skipped -- a spread
+    already in the book would have kept opening on the older, looser
+    resolver. A market admitted under the verification is now remembered
+    in the book and gets no new exposure while the verification is not
+    running; its completion continues. A moneyline is untouched."""
+    e, v, mt, g = mkt_eng
+    assert e.final_gate(SPREAD, "YES", "0.40", "1", OPEN) is None
+    assert e.b.m(SPREAD)["mkt_kind"] == "spread"
+    assert "mkt_kind" not in e.b.m(ML)
+    assert e.final_gate(ML, "YES", "0.40", "1", OPEN) is None
+    assert "mkt_kind" not in e.b.m(ML)
+    e.mkt = None                                    # rolled back
+    assert e.final_gate(SPREAD, "YES", "0.40", "1", OPEN) == \
+        "market_type:disabled:spread"
+    assert e.final_gate(ML, "YES", "0.40", "1", OPEN) is None
+    mk = e.b.m(SPREAD)
+    mk["pos"], mk["cost"] = {"YES": "2", "NO": "0"}, {"YES": "0.80", "NO": "0"}
+    assert e.final_gate(SPREAD, "NO", "0.50", "2",
+                        "two_sided_complete") is None
+    assert e.final_gate(SPREAD, "YES", "0.40", "1", "rn1_extend") == \
+        "market_type:disabled:spread"
+
+
+def test_a_market_outside_the_line_slug_families_is_never_verified(
+        monkeypatch):
+    """Every hook recognises a line market by its slug family; a venue row
+    typed as a spread under any other slug is refused at verification."""
+    mt, g = mkt_make(monkeypatch, kinds="moneyline,spread,total")
+    assert mt.verified(SPREAD) is not None
+    for m in mt.fx["us"]:
+        if m.get("slug") == SPREAD:
+            m["slug"] = "aec-" + SPREAD[4:]
+            for sd in m.get("marketSides") or []:
+                sd["identifier"] = m["slug"]
+    mt._read_at.clear()
+    mt.refresh_once(sleep=lambda s: None)
+    assert mt.verified(SPREAD) is None
+    assert mt.verified("aec-" + SPREAD[4:]) is None
+    assert all(MH.is_non_moneyline(s) for s in mt.res)
+    assert mt.why.get("spread:slug_family_unexpected") == 1
+
+
+def test_a_games_markets_together_risk_no_more_than_one_market_today(
+        mkt_eng, monkeypatch):
+    """PMUS_RN1_EVENT_MULTI=1, the game's moneyline, spread and total all
+    allowed at once: whatever mix of resting and held, the GAME's committed
+    spend and unpaired cost stay inside the existing per-MARKET caps, and
+    an env value can lower those caps but never raise them."""
+    e, v, mt, g = mkt_eng
+    mt.multi = True
+    rng = random.Random(7)
+    for s in (ML, SPREAD, TOTAL):
+        e.b.d["markets"].pop(s, None)
+    monkeypatch.setenv("PMUS_RN1_EVENT_SPEND_USD", "1000")
+    monkeypatch.setenv("PMUS_RN1_EVENT_UNPAIRED_USD", "1000")
+    caps = MH.event_caps(RN1.PER_MARKET_USD, RN1.RESIDUAL_CAP_USD)
+    assert caps == {"spend": D(str(RN1.PER_MARKET_USD)),
+                    "unmatched": D(str(RN1.RESIDUAL_CAP_USD))}
+    n = 0
+    for _ in range(600):
+        slug = rng.choice([ML, SPREAD, TOTAL])
+        mk = e.b.m(slug)
+        if rng.random() < 0.6:
+            side, px = rng.choice(["YES", "NO"]), rng.choice(PX[:7])
+            qty = D(rng.choice([1, 2]))
+            if e.final_gate(slug, side, px, qty, OPEN) is None:
+                n += 1
+                mk["orders"]["x%d" % n] = {
+                    "side": side, "px": str(px), "qty": str(qty),
+                    "filled": "0", "open": True, "stage": OPEN,
+                    "placed_at": time.time()}
+        else:
+            live_ = [o for o in mk["orders"].values() if o["open"]]
+            if live_:
+                o = rng.choice(live_)
+                if rng.random() < 0.3:
+                    o["open"] = False
+                else:
+                    q = D(o["qty"])
+                    mk["pos"][o["side"]] = str(D(mk["pos"][o["side"]]) + q)
+                    mk["cost"][o["side"]] = str(
+                        D(mk["cost"][o["side"]]) + q * D(o["px"]))
+                    o.update(filled=o["qty"], open=False)
+        fig = e.mkt_event_figures().get(EV)
+        if fig:
+            assert D(fig["spend"]) <= caps["spend"] + D("0.000001")
+            assert D(fig["unpaired"]) <= caps["unmatched"] + D("0.000001")
+    assert n > 10
+    assert len([s for s in (ML, SPREAD, TOTAL)
+                if any(D(x) > 0 for x in e.b.m(s)["pos"].values())]) >= 2
+
+
+def test_stops_latch_registry_and_exact_valuation_cover_line_markets(
+        mkt_eng, monkeypatch):
+    e, v, mt, g = mkt_eng
+    from src import pmus_pilot_pnl as PP
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", 6.5)
+    monkeypatch.setattr(e, "pilot_block", lambda: None)
+    e.since = None
+    assert M.RN1_LOSS_STOP_EXACT and M.RN1_LOSS_STOP_COUNTS_RESTING
+    # the campaign stop counts a spread's resting bid for all it can lose
+    mk = e.b.m(SPREAD)
+    mk["pos"], mk["cost"] = {"YES": "6", "NO": "6"}, \
+        {"YES": "2.80", "NO": "1.50"}
+    mk["orders"]["a"] = {"side": "NO", "px": "0.45", "qty": "5",
+                         "filled": "0", "open": True, "stage": "rn1_open",
+                         "placed_at": time.time()}
+    assert PP.book_worst_case(e.b.d["markets"], None) - \
+        e.own_resting_worst() == D("-0.55") == _true_worst(e, SPREAD)
+    # ... and refuses a line-market opening exactly like a moneyline one
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", 1.0)
+    for s in (TOTAL, ML):
+        assert str(e.final_gate(s, "YES", "0.40", "2", "rn1_open")
+                   ).startswith("campaign_loss_stop_with_resting:")
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", 6.5)
+    # the safety latch: clip and per-market cap on a line market
+    doc = M.registry_doc(e.b)
+    assert [r["market"] for r in doc["orders"] if not r.get("closing")] == \
+        [SPREAD]
+    mk["orders"]["a"]["qty"] = "3"
+    e.safety_check(None)
+    assert e.safety_latch()["why"] == "order_qty_exceeds_clip"
+    n = len(v.orders)
+    e.place(SPREAD, "YES", D("0.40"), D("1"), OPEN)     # latched: refused
+    assert len(v.orders) == n
+    # the submission lock and the emergency halt are slug-agnostic too
+    e.b.d["safety_latch"] = None
+    mk["orders"]["a"]["qty"] = "2"
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    assert M.submission_locked(OPEN, True)
+
+
+def test_the_late_cutoff_reads_the_games_state_for_a_line_market(
+        monkeypatch):
+    mt, g = mkt_make(monkeypatch, kinds="moneyline,spread,total")
+    st = MH.alias_states({ML: {"type": "basketball", "period": "Q4"}})
+    assert M.is_late(st[SPREAD]) == M.is_late(st[ML]) == "Q4"
+    assert st[TOTAL] is st[ML]
+    # the game leaves the live listing: the alias goes with it, and an
+    # in-play line market with no state gets no new exposure
+    st = MH.alias_states({})
+    assert SPREAD not in st
+    mt.res[SPREAD]["game_start"] = mt.clock() - 60
+    assert mt.admit_why(SPREAD, guard=g, state=st.get(SPREAD)) == \
+        "in_play_without_event_state"

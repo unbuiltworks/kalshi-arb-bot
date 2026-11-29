@@ -7868,6 +7868,19 @@ class Engine:
                 ew = self.mkt_final_why(slug, sd, p, q)
                 if ew:
                     return ew
+                if MH.is_non_moneyline(slug) and not mk.get("mkt_kind"):
+                    # remembered in the book: this market was admitted
+                    # under the market-types verification (see below)
+                    mk["mkt_kind"] = str((self.mkt.verified(slug) or {}
+                                          ).get("kind") or "line")
+            elif mk.get("mkt_kind"):
+                # MARKET-TYPES HOOK, fail closed on roll-back: a market
+                # admitted under the market-types verification gets NO new
+                # exposure while that verification is not running (flag
+                # removed or misspelt after a restart) -- otherwise it
+                # would keep opening on the older, looser resolver.
+                # Completions returned above and continue.
+                return "market_type:disabled:%s" % mk.get("mkt_kind")
             other = self.rn1_campaign_exposure(exclude=slug)
             if other["spend"] + c["spend"] > \
                     D(str(RN1.TOTAL_SPEND_USD)) + tol:
