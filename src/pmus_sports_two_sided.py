@@ -2220,6 +2220,29 @@ RN1_TF_DOG_EXTRA_USD = D(os.getenv("PMUS_RN1_TF_DOG_EXTRA_USD", "0"))
 RN1_TF_CONC_USD = D(os.getenv("PMUS_RN1_TF_CONC_USD", "0"))
 RN1_TF_WEAKEN_USD = D(os.getenv("PMUS_RN1_TF_WEAKEN_USD", "0"))
 RN1_TF_WEAKEN_S = float(os.getenv("PMUS_RN1_TF_WEAKEN_S", "300"))
+# ADAPTIVE ENTRY EDGE (29 Nov, default OFF; inside RN1_TRADING_FIRST only).
+# With PMUS_RN1_ADAPTIVE_EDGE=1 the exposure-adding bid is judged against
+# the MID independent fair (not the band's low bound) with the haircut made
+# explicit, so the band and the fixed edge no longer double-discount:
+#   need = AE_BASE_USD + AE_INV_USD * unpaired_after_fill
+#          + AE_UNC_K * (fair_mid - fair_conservative)     [reference width]
+#          + AE_VOL_K * recent independent-fair range       [volatility]
+#          - AE_REWARD_USD * measured venue paid fraction   [verified only]
+#   floored at AE_MIN_USD. AE_UNC_K=1 reproduces the conservative reference.
+# The reward credit applies only while a paid fraction has been MEASURED from
+# credited rows (rn1_paid_fraction); it is 0 by default. With
+# AE_TOUCH_MAX_UNP >= 0, an opening/extension whose unpaired-after-fill is
+# at most that many contracts may re-price to floor(fair - need) at or inside
+# the touch (the PMUS_RN1_TF_INSIDE pricing) even when TF_INSIDE is off.
+# Every loss gate, cap, pair cap, completion path and lease is unchanged.
+RN1_ADAPTIVE_EDGE = os.getenv("PMUS_RN1_ADAPTIVE_EDGE", "0").strip() == "1"
+RN1_AE_BASE_USD = D(os.getenv("PMUS_RN1_AE_BASE_USD", "0.005"))
+RN1_AE_INV_USD = D(os.getenv("PMUS_RN1_AE_INV_USD", "0.005"))
+RN1_AE_UNC_K = D(os.getenv("PMUS_RN1_AE_UNC_K", "1"))
+RN1_AE_VOL_K = D(os.getenv("PMUS_RN1_AE_VOL_K", "1"))
+RN1_AE_REWARD_USD = D(os.getenv("PMUS_RN1_AE_REWARD_USD", "0"))
+RN1_AE_MIN_USD = D(os.getenv("PMUS_RN1_AE_MIN_USD", "0"))
+RN1_AE_TOUCH_MAX_UNP = D(os.getenv("PMUS_RN1_AE_TOUCH_MAX_UNP", "-1"))
 
 
 # PREGAME FILL RATE (27 Nov, default 1.0 = unchanged). The fill rates above
@@ -8972,10 +8995,67 @@ class Engine:
         except Exception:                                 # noqa: BLE001
             return tg
 
+    def rn1_tf_need(self, mk: Dict[str, Any], side: str, qty: Any,
+                    prob: Mapping[str, Any], slug: str = ""
+                    ) -> Dict[str, Any]:
+        """The reference fair and required edge for an exposure-adding bid.
+        Flag off: the conservative fair and the fixed RN1_TF_* formula,
+        unchanged. PMUS_RN1_ADAPTIVE_EDGE=1: see its comment."""
+        from src import pmus_directional_alloc as DA
+        fair_c = DA.fair_for(prob, side, conservative=True)
+        fair_m = DA.fair_for(prob, side, conservative=False)
+        other = "NO" if side == "YES" else "YES"
+        pos = mk.get("pos") or {}
+        unp = max(D(0), D(str(pos.get(side) or 0)) + D(str(qty or 0)) -
+                  D(str(pos.get(other) or 0)))
+        dog = RN1_TF_DOG_EXTRA_USD if fair_m < D("0.5") else D(0)
+        if not RN1_ADAPTIVE_EDGE:
+            return {"ref": fair_c, "need": RN1_TF_EDGE_USD +
+                    RN1_TF_CONC_USD * unp + dog, "unp": unp,
+                    "fair_c": fair_c, "fair_m": fair_m}
+        unc = max(D(0), fair_m - fair_c)
+        vol = D(0)
+        try:
+            h = (getattr(self, "_fair_hist", None) or {}).get(slug) or []
+            if len(h) > 1:
+                vs = [D(str(m)) for _t, m in h]
+                vol = max(vs) - min(vs)
+        except Exception:                                 # noqa: BLE001
+            vol = D(0)
+        rew = D(0)
+        if RN1_AE_REWARD_USD > 0:
+            pf = rn1_paid_fraction()
+            if pf is not None and pf > 0:
+                rew = RN1_AE_REWARD_USD * D(str(pf))
+        need = (RN1_AE_BASE_USD + RN1_AE_INV_USD * unp +
+                RN1_AE_UNC_K * unc + RN1_AE_VOL_K * vol + dog - rew)
+        need = max(RN1_AE_MIN_USD, need)
+        return {"ref": fair_m, "need": need, "unp": unp, "fair_c": fair_c,
+                "fair_m": fair_m,
+                "adaptive": {"base": str(RN1_AE_BASE_USD), "unp": str(unp),
+                             "unc": str(unc), "vol": str(vol),
+                             "reward_credit": str(rew)}}
+
+    def rn1_ae_touch_ok(self, mk: Dict[str, Any], side: str,
+                        qty: Any) -> bool:
+        """PMUS_RN1_AE_TOUCH_MAX_UNP: low inventory may price at the touch.
+        Always False with the flag off."""
+        if not RN1_ADAPTIVE_EDGE or RN1_AE_TOUCH_MAX_UNP < 0:
+            return False
+        try:
+            other = "NO" if side == "YES" else "YES"
+            pos = mk.get("pos") or {}
+            unp = max(D(0), D(str(pos.get(side) or 0)) + D(str(qty or 0)) -
+                      D(str(pos.get(other) or 0)))
+            return unp <= RN1_AE_TOUCH_MAX_UNP
+        except Exception:                                 # noqa: BLE001
+            return False
+
     def rn1_tf_inside(self, mk: Dict[str, Any], side: str,
                       tg: Dict[str, Any], q: Mapping[str, Any],
                       bbo: Mapping[str, Any], tick: Any,
-                      prob: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+                      prob: Optional[Mapping[str, Any]], slug: str = ""
+                      ) -> Dict[str, Any]:
         """See PMUS_RN1_TF_INSIDE (src/pmus_sports_scale.py): the opening
         or extension re-priced to floor(conservative fair - required edge)
         when that is at or inside this side's touch. Never above it; never
@@ -8985,17 +9065,12 @@ class Engine:
             return tg
         try:
             from src import pmus_directional_alloc as DA
-            fair_c = DA.fair_for(prob, side, conservative=True)
-            fair_m = DA.fair_for(prob, side, conservative=False)
+            nd = self.rn1_tf_need(mk, side, tg.get("qty") or 0, prob,
+                                  slug)
             other = "NO" if side == "YES" else "YES"
             pos = mk.get("pos") or {}
-            unp = max(D(0), D(str(pos.get(side) or 0)) +
-                      D(str(tg.get("qty") or 0)) -
-                      D(str(pos.get(other) or 0)))
-            need = RN1_TF_EDGE_USD + RN1_TF_CONC_USD * unp + (
-                RN1_TF_DOG_EXTRA_USD if fair_m < D("0.5") else D(0))
             px = SC.inside_price(side, bbo["bid"], bbo["ask"], tick,
-                                 fair_c, need)
+                                 nd["ref"], nd["need"])
             if px is None or px <= D(str(tg["px"])):
                 return tg
             # the other side's bid (wanted now or resting) + this one must
@@ -9060,20 +9135,16 @@ class Engine:
             from src import pmus_directional_alloc as DA
             if prob is None:
                 return "tf_no_fair"
-            fair_c = DA.fair_for(prob, side, conservative=True)
-            fair_m = DA.fair_for(prob, side, conservative=False)
-            edge = fair_c - D(str(px))
-            other = "NO" if side == "YES" else "YES"
-            pos = mk.get("pos") or {}
-            unp = max(D(0), D(str(pos.get(side) or 0)) + D(str(qty or 0)) -
-                      D(str(pos.get(other) or 0)))
-            need = RN1_TF_EDGE_USD + RN1_TF_CONC_USD * unp + (
-                RN1_TF_DOG_EXTRA_USD if fair_m < D("0.5") else D(0))
+            nd = self.rn1_tf_need(mk, side, qty, prob, slug)
+            fair_c, fair_m, need = nd["fair_c"], nd["fair_m"], nd["need"]
+            edge = nd["ref"] - D(str(px))
             rec = mk.setdefault("_tf_last", {})
             rec[side] = {"px": str(px), "fair_conservative": str(fair_c),
                          "trading_edge": str(edge), "required": str(need),
                          "favourite": fair_m >= D("0.5"),
                          "source": prob.get("source")}
+            if "adaptive" in nd:
+                rec[side]["adaptive"] = nd["adaptive"]
             if edge < need:
                 hw = self.rn1_soccer_hedge_ok(slug, side, px, qty, fair_m)
                 rec[side]["cross_hedge"] = hw
@@ -10655,14 +10726,17 @@ class Engine:
                 if mwhy:
                     q["why_" + side] = "market_type:" + mwhy
                     tg = None
-            if tg and tg["role"] != "complete" and SC.INSIDE and \
+            if tg and tg["role"] != "complete" and (
+                    SC.INSIDE or self.rn1_ae_touch_ok(
+                        mk, side, tg.get("qty") or 0)) and \
                     RN1_TRADING_FIRST and not pause_reason:
                 # PMUS_RN1_TF_INSIDE: fair - required edge at or inside
                 # the touch -> bid there (every test below sees that price)
                 if tf_prob is _TF_UNSET:
                     tf_prob = self.rn1_directional_prob(slug)
                     self.rn1_tf_note_fair(mk, tf_prob, now)
-                tg = self.rn1_tf_inside(mk, side, tg, q, bbo, tick, tf_prob)
+                tg = self.rn1_tf_inside(mk, side, tg, q, bbo, tick, tf_prob,
+                                        slug)
             if tg and tg["role"] != "complete":
                 dwhy = self.depth_block(slug, side)
                 if dwhy:
