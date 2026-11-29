@@ -1,0 +1,989 @@
+{
+ "labels": "THEORETICAL -- modelled maker fills on BOOK STATE ONLY; never P&L",
+ "markets_with_books": 412,
+ "markets_with_outcome": 260,
+ "runs": {
+  "c1.0_E0.03_through": {
+   "all": {
+    "fills": 430,
+    "windows": 53,
+    "mean_pay": -0.0347,
+    "sum_pay": -14.94,
+    "se_naive": 0.0191,
+    "edge_at_signal": 0.1016,
+    "edge_at_fill": 0.0547,
+    "pos_windows": 20
+   },
+   "above-daily": {
+    "fills": 57,
+    "windows": 2,
+    "mean_pay": 0.1123,
+    "sum_pay": 6.4,
+    "se_naive": 0.0665,
+    "edge_at_signal": 0.0694,
+    "edge_at_fill": 0.0062,
+    "pos_windows": 2
+   },
+   "above-hourly": {
+    "fills": 8,
+    "windows": 6,
+    "mean_pay": -0.0025,
+    "sum_pay": -0.02,
+    "se_naive": 0.1702,
+    "edge_at_signal": 0.0731,
+    "edge_at_fill": -0.023,
+    "pos_windows": 3
+   },
+   "range-daily": {
+    "fills": 12,
+    "windows": 1,
+    "mean_pay": 0.0958,
+    "sum_pay": 1.15,
+    "se_naive": 0.0725,
+    "edge_at_signal": 0.0652,
+    "edge_at_fill": -0.0135,
+    "pos_windows": 1
+   },
+   "updown-1d": {
+    "fills": 17,
+    "windows": 3,
+    "mean_pay": 0.3629,
+    "sum_pay": 6.17,
+    "se_naive": 0.1012,
+    "edge_at_signal": 0.0681,
+    "edge_at_fill": 0.0012,
+    "pos_windows": 2
+   },
+   "updown-1h": {
+    "fills": 336,
+    "windows": 41,
+    "mean_pay": -0.0852,
+    "sum_pay": -28.64,
+    "se_naive": 0.0196,
+    "edge_at_signal": 0.1108,
+    "edge_at_fill": 0.07,
+    "pos_windows": 12
+   }
+  },
+  "c1.0_E0.03_touch": {
+   "all": {
+    "fills": 607,
+    "windows": 55,
+    "mean_pay": -0.0168,
+    "sum_pay": -10.21,
+    "se_naive": 0.0159,
+    "edge_at_signal": 0.0991,
+    "edge_at_fill": 0.0612,
+    "pos_windows": 21
+   },
+   "above-daily": {
+    "fills": 100,
+    "windows": 2,
+    "mean_pay": 0.1131,
+    "sum_pay": 11.31,
+    "se_naive": 0.049,
+    "edge_at_signal": 0.0697,
+    "edge_at_fill": 0.0258,
+    "pos_windows": 2
+   },
+   "above-hourly": {
+    "fills": 16,
+    "windows": 7,
+    "mean_pay": -0.0275,
+    "sum_pay": -0.44,
+    "se_naive": 0.1022,
+    "edge_at_signal": 0.0906,
+    "edge_at_fill": 0.0282,
+    "pos_windows": 3
+   },
+   "range-daily": {
+    "fills": 31,
+    "windows": 1,
+    "mean_pay": 0.1881,
+    "sum_pay": 5.83,
+    "se_naive": 0.0569,
+    "edge_at_signal": 0.0567,
+    "edge_at_fill": 0.0176,
+    "pos_windows": 1
+   },
+   "updown-1d": {
+    "fills": 31,
+    "windows": 4,
+    "mean_pay": 0.2329,
+    "sum_pay": 7.22,
+    "se_naive": 0.0726,
+    "edge_at_signal": 0.0677,
+    "edge_at_fill": 0.0307,
+    "pos_windows": 2
+   },
+   "updown-1h": {
+    "fills": 429,
+    "windows": 41,
+    "mean_pay": -0.0796,
+    "sum_pay": -34.13,
+    "se_naive": 0.0168,
+    "edge_at_signal": 0.1116,
+    "edge_at_fill": 0.0761,
+    "pos_windows": 13
+   }
+  },
+  "c1.0_E0.05_through": {
+   "all": {
+    "fills": 357,
+    "windows": 50,
+    "mean_pay": -0.0472,
+    "sum_pay": -16.86,
+    "se_naive": 0.0204,
+    "edge_at_signal": 0.1149,
+    "edge_at_fill": 0.066,
+    "pos_windows": 15
+   },
+   "above-daily": {
+    "fills": 44,
+    "windows": 1,
+    "mean_pay": 0.2018,
+    "sum_pay": 8.88,
+    "se_naive": 0.0762,
+    "edge_at_signal": 0.0784,
+    "edge_at_fill": 0.0146,
+    "pos_windows": 1
+   },
+   "above-hourly": {
+    "fills": 6,
+    "windows": 5,
+    "mean_pay": -0.03,
+    "sum_pay": -0.18,
+    "se_naive": 0.1902,
+    "edge_at_signal": 0.0841,
+    "edge_at_fill": -0.0259,
+    "pos_windows": 2
+   },
+   "range-daily": {
+    "fills": 7,
+    "windows": 1,
+    "mean_pay": 0.05,
+    "sum_pay": 0.35,
+    "se_naive": 0.1138,
+    "edge_at_signal": 0.0828,
+    "edge_at_fill": -0.0041,
+    "pos_windows": 1
+   },
+   "updown-1d": {
+    "fills": 12,
+    "windows": 3,
+    "mean_pay": 0.34,
+    "sum_pay": 4.08,
+    "se_naive": 0.1339,
+    "edge_at_signal": 0.0798,
+    "edge_at_fill": -0.0069,
+    "pos_windows": 2
+   },
+   "updown-1h": {
+    "fills": 288,
+    "windows": 40,
+    "mean_pay": -0.1041,
+    "sum_pay": -29.99,
+    "se_naive": 0.0198,
+    "edge_at_signal": 0.1233,
+    "edge_at_fill": 0.0805,
+    "pos_windows": 9
+   }
+  },
+  "c1.0_E0.05_touch": {
+   "all": {
+    "fills": 489,
+    "windows": 51,
+    "mean_pay": -0.033,
+    "sum_pay": -16.13,
+    "se_naive": 0.0169,
+    "edge_at_signal": 0.1141,
+    "edge_at_fill": 0.0737,
+    "pos_windows": 16
+   },
+   "above-daily": {
+    "fills": 73,
+    "windows": 1,
+    "mean_pay": 0.1945,
+    "sum_pay": 14.2,
+    "se_naive": 0.0566,
+    "edge_at_signal": 0.0808,
+    "edge_at_fill": 0.035,
+    "pos_windows": 1
+   },
+   "above-hourly": {
+    "fills": 14,
+    "windows": 6,
+    "mean_pay": -0.0429,
+    "sum_pay": -0.6,
+    "se_naive": 0.1038,
+    "edge_at_signal": 0.0978,
+    "edge_at_fill": 0.0343,
+    "pos_windows": 2
+   },
+   "range-daily": {
+    "fills": 13,
+    "windows": 1,
+    "mean_pay": 0.1508,
+    "sum_pay": 1.96,
+    "se_naive": 0.0671,
+    "edge_at_signal": 0.0797,
+    "edge_at_fill": 0.0245,
+    "pos_windows": 1
+   },
+   "updown-1d": {
+    "fills": 20,
+    "windows": 3,
+    "mean_pay": 0.176,
+    "sum_pay": 3.52,
+    "se_naive": 0.0929,
+    "edge_at_signal": 0.0834,
+    "edge_at_fill": 0.0351,
+    "pos_windows": 2
+   },
+   "updown-1h": {
+    "fills": 369,
+    "windows": 40,
+    "mean_pay": -0.0954,
+    "sum_pay": -35.21,
+    "se_naive": 0.017,
+    "edge_at_signal": 0.1241,
+    "edge_at_fill": 0.0867,
+    "pos_windows": 10
+   }
+  },
+  "c1.0_E0.08_through": {
+   "all": {
+    "fills": 253,
+    "windows": 43,
+    "mean_pay": -0.0794,
+    "sum_pay": -20.08,
+    "se_naive": 0.0216,
+    "edge_at_signal": 0.1374,
+    "edge_at_fill": 0.0891,
+    "pos_windows": 11
+   },
+   "above-daily": {
+    "fills": 19,
+    "windows": 1,
+    "mean_pay": 0.3342,
+    "sum_pay": 6.35,
+    "se_naive": 0.1045,
+    "edge_at_signal": 0.1012,
+    "edge_at_fill": 0.0522,
+    "pos_windows": 1
+   },
+   "above-hourly": {
+    "fills": 2,
+    "windows": 2,
+    "mean_pay": -0.265,
+    "sum_pay": -0.53,
+    "se_naive": 0.045,
+    "edge_at_signal": 0.1254,
+    "edge_at_fill": -0.0775,
+    "pos_windows": 0
+   },
+   "range-daily": {
+    "fills": 3,
+    "windows": 1,
+    "mean_pay": -0.2667,
+    "sum_pay": -0.8,
+    "se_naive": 0.0291,
+    "edge_at_signal": 0.1095,
+    "edge_at_fill": -0.0885,
+    "pos_windows": 0
+   },
+   "updown-1d": {
+    "fills": 4,
+    "windows": 2,
+    "mean_pay": -0.0175,
+    "sum_pay": -0.07,
+    "se_naive": 0.1341,
+    "edge_at_signal": 0.1127,
+    "edge_at_fill": 0.005,
+    "pos_windows": 1
+   },
+   "updown-1h": {
+    "fills": 225,
+    "windows": 37,
+    "mean_pay": -0.1112,
+    "sum_pay": -25.03,
+    "se_naive": 0.0209,
+    "edge_at_signal": 0.1413,
+    "edge_at_fill": 0.0975,
+    "pos_windows": 9
+   }
+  },
+  "c1.0_E0.08_touch": {
+   "all": {
+    "fills": 335,
+    "windows": 47,
+    "mean_pay": -0.0547,
+    "sum_pay": -18.32,
+    "se_naive": 0.0191,
+    "edge_at_signal": 0.1373,
+    "edge_at_fill": 0.0964,
+    "pos_windows": 14
+   },
+   "above-daily": {
+    "fills": 32,
+    "windows": 1,
+    "mean_pay": 0.3337,
+    "sum_pay": 10.68,
+    "se_naive": 0.0832,
+    "edge_at_signal": 0.1024,
+    "edge_at_fill": 0.0661,
+    "pos_windows": 1
+   },
+   "above-hourly": {
+    "fills": 9,
+    "windows": 5,
+    "mean_pay": -0.08,
+    "sum_pay": -0.72,
+    "se_naive": 0.1136,
+    "edge_at_signal": 0.1164,
+    "edge_at_fill": 0.0456,
+    "pos_windows": 2
+   },
+   "range-daily": {
+    "fills": 6,
+    "windows": 1,
+    "mean_pay": -0.01,
+    "sum_pay": -0.06,
+    "se_naive": 0.1156,
+    "edge_at_signal": 0.1013,
+    "edge_at_fill": 0.0008,
+    "pos_windows": 0
+   },
+   "updown-1d": {
+    "fills": 9,
+    "windows": 3,
+    "mean_pay": 0.0633,
+    "sum_pay": 0.57,
+    "se_naive": 0.1243,
+    "edge_at_signal": 0.1024,
+    "edge_at_fill": 0.0521,
+    "pos_windows": 2
+   },
+   "updown-1h": {
+    "fills": 279,
+    "windows": 37,
+    "mean_pay": -0.1032,
+    "sum_pay": -28.79,
+    "se_naive": 0.0182,
+    "edge_at_signal": 0.1438,
+    "edge_at_fill": 0.105,
+    "pos_windows": 9
+   }
+  },
+  "c1.0_E0.12_through": {
+   "all": {
+    "fills": 152,
+    "windows": 35,
+    "mean_pay": -0.0997,
+    "sum_pay": -15.15,
+    "se_naive": 0.0239,
+    "edge_at_signal": 0.164,
+    "edge_at_fill": 0.1129,
+    "pos_windows": 6
+   },
+   "above-daily": {
+    "fills": 3,
+    "windows": 1,
+    "mean_pay": 0.5067,
+    "sum_pay": 1.52,
+    "se_naive": 0.3235,
+    "edge_at_signal": 0.1361,
+    "edge_at_fill": 0.0718,
+    "pos_windows": 1
+   },
+   "above-hourly": {
+    "fills": 1,
+    "windows": 1,
+    "mean_pay": -0.31,
+    "sum_pay": -0.31,
+    "se_naive": 0.0,
+    "edge_at_signal": 0.1498,
+    "edge_at_fill": -0.1853,
+    "pos_windows": 0
+   },
+   "range-daily": {
+    "fills": 1,
+    "windows": 1,
+    "mean_pay": -0.26,
+    "sum_pay": -0.26,
+    "se_naive": 0.0,
+    "edge_at_signal": 0.1213,
+    "edge_at_fill": -0.0996,
+    "pos_windows": 0
+   },
+   "updown-1d": {
+    "fills": 2,
+    "windows": 2,
+    "mean_pay": 0.115,
+    "sum_pay": 0.23,
+    "se_naive": 0.265,
+    "edge_at_signal": 0.1399,
+    "edge_at_fill": -0.0294,
+    "pos_windows": 1
+   },
+   "updown-1h": {
+    "fills": 145,
+    "windows": 30,
+    "mean_pay": -0.1126,
+    "sum_pay": -16.33,
+    "se_naive": 0.023,
+    "edge_at_signal": 0.1653,
+    "edge_at_fill": 0.1193,
+    "pos_windows": 4
+   }
+  },
+  "c1.0_E0.12_touch": {
+   "all": {
+    "fills": 202,
+    "windows": 39,
+    "mean_pay": -0.0921,
+    "sum_pay": -18.61,
+    "se_naive": 0.0204,
+    "edge_at_signal": 0.1639,
+    "edge_at_fill": 0.1204,
+    "pos_windows": 8
+   },
+   "above-daily": {
+    "fills": 4,
+    "windows": 1,
+    "mean_pay": 0.5975,
+    "sum_pay": 2.39,
+    "se_naive": 0.2461,
+    "edge_at_signal": 0.1343,
+    "edge_at_fill": 0.086,
+    "pos_windows": 1
+   },
+   "above-hourly": {
+    "fills": 3,
+    "windows": 3,
+    "mean_pay": 0.2067,
+    "sum_pay": 0.62,
+    "se_naive": 0.3032,
+    "edge_at_signal": 0.1495,
+    "edge_at_fill": 0.0049,
+    "pos_windows": 2
+   },
+   "range-daily": {
+    "fills": 1,
+    "windows": 1,
+    "mean_pay": -0.26,
+    "sum_pay": -0.26,
+    "se_naive": 0.0,
+    "edge_at_signal": 0.1213,
+    "edge_at_fill": -0.0996,
+    "pos_windows": 0
+   },
+   "updown-1d": {
+    "fills": 2,
+    "windows": 2,
+    "mean_pay": 0.115,
+    "sum_pay": 0.23,
+    "se_naive": 0.265,
+    "edge_at_signal": 0.1399,
+    "edge_at_fill": 0.0272,
+    "pos_windows": 1
+   },
+   "updown-1h": {
+    "fills": 192,
+    "windows": 32,
+    "mean_pay": -0.1124,
+    "sum_pay": -21.59,
+    "se_naive": 0.0189,
+    "edge_at_signal": 0.1652,
+    "edge_at_fill": 0.125,
+    "pos_windows": 4
+   }
+  },
+  "c1.15_E0.03_through": {
+   "all": {
+    "fills": 433,
+    "windows": 52,
+    "mean_pay": -0.0297,
+    "sum_pay": -12.87,
+    "se_naive": 0.0191,
+    "edge_at_signal": 0.1131,
+    "edge_at_fill": 0.0709,
+    "pos_windows": 17
+   },
+   "above-daily": {
+    "fills": 60,
+    "windows": 1,
+    "mean_pay": 0.1735,
+    "sum_pay": 10.41,
+    "se_naive": 0.0649,
+    "edge_at_signal": 0.0801,
+    "edge_at_fill": 0.0275,
+    "pos_windows": 1
+   },
+   "above-hourly": {
+    "fills": 9,
+    "windows": 6,
+    "mean_pay": -0.0211,
+    "sum_pay": -0.19,
+    "se_naive": 0.1513,
+    "edge_at_signal": 0.0768,
+    "edge_at_fill": -0.0043,
+    "pos_windows": 3
+   },
+   "range-daily": {
+    "fills": 13,
+    "windows": 1,
+    "mean_pay": 0.1077,
+    "sum_pay": 1.4,
+    "se_naive": 0.0676,
+    "edge_at_signal": 0.0697,
+    "edge_at_fill": 0.0225,
+    "pos_windows": 1
+   },
+   "updown-1d": {
+    "fills": 16,
+    "windows": 3,
+    "mean_pay": 0.3075,
+    "sum_pay": 4.92,
+    "se_naive": 0.1221,
+    "edge_at_signal": 0.0827,
+    "edge_at_fill": 0.0008,
+    "pos_windows": 2
+   },
+   "updown-1h": {
+    "fills": 335,
+    "windows": 41,
+    "mean_pay": -0.0878,
+    "sum_pay": -29.41,
+    "se_naive": 0.0192,
+    "edge_at_signal": 0.1232,
+    "edge_at_fill": 0.0859,
+    "pos_windows": 10
+   }
+  },
+  "c1.15_E0.03_touch": {
+   "all": {
+    "fills": 618,
+    "windows": 55,
+    "mean_pay": -0.0121,
+    "sum_pay": -7.47,
+    "se_naive": 0.0157,
+    "edge_at_signal": 0.1118,
+    "edge_at_fill": 0.078,
+    "pos_windows": 19
+   },
+   "above-daily": {
+    "fills": 108,
+    "windows": 1,
+    "mean_pay": 0.1549,
+    "sum_pay": 16.73,
+    "se_naive": 0.0474,
+    "edge_at_signal": 0.0837,
+    "edge_at_fill": 0.0465,
+    "pos_windows": 1
+   },
+   "above-hourly": {
+    "fills": 17,
+    "windows": 7,
+    "mean_pay": -0.0359,
+    "sum_pay": -0.61,
+    "se_naive": 0.0963,
+    "edge_at_signal": 0.0994,
+    "edge_at_fill": 0.0425,
+    "pos_windows": 3
+   },
+   "range-daily": {
+    "fills": 29,
+    "windows": 1,
+    "mean_pay": 0.1945,
+    "sum_pay": 5.64,
+    "se_naive": 0.0516,
+    "edge_at_signal": 0.0661,
+    "edge_at_fill": 0.0398,
+    "pos_windows": 1
+   },
+   "updown-1d": {
+    "fills": 33,
+    "windows": 5,
+    "mean_pay": 0.1758,
+    "sum_pay": 5.8,
+    "se_naive": 0.073,
+    "edge_at_signal": 0.083,
+    "edge_at_fill": 0.0422,
+    "pos_windows": 2
+   },
+   "updown-1h": {
+    "fills": 431,
+    "windows": 41,
+    "mean_pay": -0.0813,
+    "sum_pay": -35.03,
+    "se_naive": 0.0165,
+    "edge_at_signal": 0.1247,
+    "edge_at_fill": 0.0925,
+    "pos_windows": 12
+   }
+  },
+  "c1.15_E0.05_through": {
+   "all": {
+    "fills": 368,
+    "windows": 50,
+    "mean_pay": -0.0443,
+    "sum_pay": -16.31,
+    "se_naive": 0.02,
+    "edge_at_signal": 0.1267,
+    "edge_at_fill": 0.0843,
+    "pos_windows": 16
+   },
+   "above-daily": {
+    "fills": 48,
+    "windows": 1,
+    "mean_pay": 0.1938,
+    "sum_pay": 9.3,
+    "se_naive": 0.0706,
+    "edge_at_signal": 0.0905,
+    "edge_at_fill": 0.0383,
+    "pos_windows": 1
+   },
+   "above-hourly": {
+    "fills": 7,
+    "windows": 5,
+    "mean_pay": -0.05,
+    "sum_pay": -0.35,
+    "se_naive": 0.162,
+    "edge_at_signal": 0.0858,
+    "edge_at_fill": -0.0049,
+    "pos_windows": 2
+   },
+   "range-daily": {
+    "fills": 9,
+    "windows": 1,
+    "mean_pay": 0.0911,
+    "sum_pay": 0.82,
+    "se_naive": 0.0912,
+    "edge_at_signal": 0.0839,
+    "edge_at_fill": 0.0269,
+    "pos_windows": 1
+   },
+   "updown-1d": {
+    "fills": 12,
+    "windows": 3,
+    "mean_pay": 0.4417,
+    "sum_pay": 5.3,
+    "se_naive": 0.1371,
+    "edge_at_signal": 0.0988,
+    "edge_at_fill": 0.032,
+    "pos_windows": 2
+   },
+   "updown-1h": {
+    "fills": 292,
+    "windows": 40,
+    "mean_pay": -0.1075,
+    "sum_pay": -31.38,
+    "se_naive": 0.0193,
+    "edge_at_signal": 0.1361,
+    "edge_at_fill": 0.0979,
+    "pos_windows": 10
+   }
+  },
+  "c1.15_E0.05_touch": {
+   "all": {
+    "fills": 529,
+    "windows": 52,
+    "mean_pay": -0.0229,
+    "sum_pay": -12.09,
+    "se_naive": 0.0165,
+    "edge_at_signal": 0.1246,
+    "edge_at_fill": 0.0902,
+    "pos_windows": 16
+   },
+   "above-daily": {
+    "fills": 91,
+    "windows": 1,
+    "mean_pay": 0.1726,
+    "sum_pay": 15.71,
+    "se_naive": 0.0506,
+    "edge_at_signal": 0.0921,
+    "edge_at_fill": 0.0564,
+    "pos_windows": 1
+   },
+   "above-hourly": {
+    "fills": 15,
+    "windows": 6,
+    "mean_pay": -0.0513,
+    "sum_pay": -0.77,
+    "se_naive": 0.097,
+    "edge_at_signal": 0.1065,
+    "edge_at_fill": 0.0485,
+    "pos_windows": 2
+   },
+   "range-daily": {
+    "fills": 19,
+    "windows": 1,
+    "mean_pay": 0.1711,
+    "sum_pay": 3.25,
+    "se_naive": 0.0461,
+    "edge_at_signal": 0.0826,
+    "edge_at_fill": 0.0506,
+    "pos_windows": 1
+   },
+   "updown-1d": {
+    "fills": 26,
+    "windows": 4,
+    "mean_pay": 0.2412,
+    "sum_pay": 6.27,
+    "se_naive": 0.0865,
+    "edge_at_signal": 0.0955,
+    "edge_at_fill": 0.0643,
+    "pos_windows": 2
+   },
+   "updown-1h": {
+    "fills": 378,
+    "windows": 40,
+    "mean_pay": -0.0967,
+    "sum_pay": -36.55,
+    "se_naive": 0.0167,
+    "edge_at_signal": 0.1373,
+    "edge_at_fill": 0.1038,
+    "pos_windows": 10
+   }
+  },
+  "c1.15_E0.08_through": {
+   "all": {
+    "fills": 290,
+    "windows": 46,
+    "mean_pay": -0.0623,
+    "sum_pay": -18.07,
+    "se_naive": 0.021,
+    "edge_at_signal": 0.1446,
+    "edge_at_fill": 0.1005,
+    "pos_windows": 11
+   },
+   "above-daily": {
+    "fills": 25,
+    "windows": 1,
+    "mean_pay": 0.27,
+    "sum_pay": 6.75,
+    "se_naive": 0.0946,
+    "edge_at_signal": 0.1163,
+    "edge_at_fill": 0.0581,
+    "pos_windows": 1
+   },
+   "above-hourly": {
+    "fills": 2,
+    "windows": 2,
+    "mean_pay": -0.265,
+    "sum_pay": -0.53,
+    "se_naive": 0.045,
+    "edge_at_signal": 0.139,
+    "edge_at_fill": -0.0464,
+    "pos_windows": 0
+   },
+   "range-daily": {
+    "fills": 5,
+    "windows": 1,
+    "mean_pay": 0.094,
+    "sum_pay": 0.47,
+    "se_naive": 0.1368,
+    "edge_at_signal": 0.0982,
+    "edge_at_fill": 0.0221,
+    "pos_windows": 1
+   },
+   "updown-1d": {
+    "fills": 10,
+    "windows": 3,
+    "mean_pay": 0.381,
+    "sum_pay": 3.81,
+    "se_naive": 0.1585,
+    "edge_at_signal": 0.1057,
+    "edge_at_fill": 0.0301,
+    "pos_windows": 2
+   },
+   "updown-1h": {
+    "fills": 248,
+    "windows": 39,
+    "mean_pay": -0.1152,
+    "sum_pay": -28.57,
+    "se_naive": 0.0194,
+    "edge_at_signal": 0.15,
+    "edge_at_fill": 0.1104,
+    "pos_windows": 7
+   }
+  },
+  "c1.15_E0.08_touch": {
+   "all": {
+    "fills": 400,
+    "windows": 49,
+    "mean_pay": -0.0493,
+    "sum_pay": -19.73,
+    "se_naive": 0.0174,
+    "edge_at_signal": 0.1444,
+    "edge_at_fill": 0.1083,
+    "pos_windows": 14
+   },
+   "above-daily": {
+    "fills": 49,
+    "windows": 1,
+    "mean_pay": 0.2135,
+    "sum_pay": 10.46,
+    "se_naive": 0.0671,
+    "edge_at_signal": 0.1176,
+    "edge_at_fill": 0.0791,
+    "pos_windows": 1
+   },
+   "above-hourly": {
+    "fills": 10,
+    "windows": 5,
+    "mean_pay": -0.095,
+    "sum_pay": -0.95,
+    "se_naive": 0.1027,
+    "edge_at_signal": 0.1276,
+    "edge_at_fill": 0.067,
+    "pos_windows": 2
+   },
+   "range-daily": {
+    "fills": 9,
+    "windows": 1,
+    "mean_pay": 0.17,
+    "sum_pay": 1.53,
+    "se_naive": 0.0786,
+    "edge_at_signal": 0.1024,
+    "edge_at_fill": 0.0599,
+    "pos_windows": 1
+   },
+   "updown-1d": {
+    "fills": 17,
+    "windows": 3,
+    "mean_pay": 0.1818,
+    "sum_pay": 3.09,
+    "se_naive": 0.1097,
+    "edge_at_signal": 0.112,
+    "edge_at_fill": 0.075,
+    "pos_windows": 2
+   },
+   "updown-1h": {
+    "fills": 315,
+    "windows": 39,
+    "mean_pay": -0.1075,
+    "sum_pay": -33.86,
+    "se_naive": 0.0165,
+    "edge_at_signal": 0.1521,
+    "edge_at_fill": 0.1173,
+    "pos_windows": 8
+   }
+  },
+  "c1.15_E0.12_through": {
+   "all": {
+    "fills": 188,
+    "windows": 39,
+    "mean_pay": -0.1026,
+    "sum_pay": -19.29,
+    "se_naive": 0.0214,
+    "edge_at_signal": 0.1708,
+    "edge_at_fill": 0.1276,
+    "pos_windows": 5
+   },
+   "above-daily": {
+    "fills": 11,
+    "windows": 1,
+    "mean_pay": 0.3182,
+    "sum_pay": 3.5,
+    "se_naive": 0.1546,
+    "edge_at_signal": 0.1392,
+    "edge_at_fill": 0.0884,
+    "pos_windows": 1
+   },
+   "above-hourly": {
+    "fills": 2,
+    "windows": 2,
+    "mean_pay": -0.265,
+    "sum_pay": -0.53,
+    "se_naive": 0.045,
+    "edge_at_signal": 0.139,
+    "edge_at_fill": -0.0464,
+    "pos_windows": 0
+   },
+   "updown-1d": {
+    "fills": 2,
+    "windows": 1,
+    "mean_pay": -0.125,
+    "sum_pay": -0.25,
+    "se_naive": 0.025,
+    "edge_at_signal": 0.1518,
+    "edge_at_fill": 0.0054,
+    "pos_windows": 0
+   },
+   "updown-1h": {
+    "fills": 173,
+    "windows": 35,
+    "mean_pay": -0.1272,
+    "sum_pay": -22.01,
+    "se_naive": 0.0196,
+    "edge_at_signal": 0.1734,
+    "edge_at_fill": 0.1335,
+    "pos_windows": 4
+   }
+  },
+  "c1.15_E0.12_touch": {
+   "all": {
+    "fills": 258,
+    "windows": 45,
+    "mean_pay": -0.0738,
+    "sum_pay": -19.04,
+    "se_naive": 0.0197,
+    "edge_at_signal": 0.1701,
+    "edge_at_fill": 0.1337,
+    "pos_windows": 9
+   },
+   "above-daily": {
+    "fills": 22,
+    "windows": 1,
+    "mean_pay": 0.3686,
+    "sum_pay": 8.11,
+    "se_naive": 0.1068,
+    "edge_at_signal": 0.1375,
+    "edge_at_fill": 0.1022,
+    "pos_windows": 1
+   },
+   "above-hourly": {
+    "fills": 7,
+    "windows": 5,
+    "mean_pay": -0.0471,
+    "sum_pay": -0.33,
+    "se_naive": 0.1456,
+    "edge_at_signal": 0.1368,
+    "edge_at_fill": 0.0554,
+    "pos_windows": 2
+   },
+   "range-daily": {
+    "fills": 1,
+    "windows": 1,
+    "mean_pay": 0.27,
+    "sum_pay": 0.27,
+    "se_naive": 0.0,
+    "edge_at_signal": 0.1249,
+    "edge_at_fill": 0.1234,
+    "pos_windows": 1
+   },
+   "updown-1d": {
+    "fills": 5,
+    "windows": 2,
+    "mean_pay": 0.096,
+    "sum_pay": 0.48,
+    "se_naive": 0.2038,
+    "edge_at_signal": 0.1389,
+    "edge_at_fill": 0.0843,
+    "pos_windows": 1
+   },
+   "updown-1h": {
+    "fills": 223,
+    "windows": 36,
+    "mean_pay": -0.1236,
+    "sum_pay": -27.57,
+    "se_naive": 0.0165,
+    "edge_at_signal": 0.1753,
+    "edge_at_fill": 0.1405,
+    "pos_windows": 4
+   }
+  }
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "above-day": {
+  "markets": 257,
+  "snapshots": 21911,
+  "shares_traded_during_capture": 43323.8,
+  "shares_per_market_hour": null,
+  "median_spread": 0.03,
+  "touch_change_rate": 0.196
+ },
+ "above-hr": {
+  "markets": 1072,
+  "snapshots": 10100,
+  "shares_traded_during_capture": 50715.1,
+  "shares_per_market_hour": null,
+  "median_spread": 0.05,
+  "touch_change_rate": 0.273
+ },
+ "range-day": {
+  "markets": 268,
+  "snapshots": 29260,
+  "shares_traded_during_capture": 2875.5,
+  "shares_per_market_hour": null,
+  "median_spread": 0.04,
+  "touch_change_rate": 0.15
+ },
+ "range-hr": {
+  "markets": 1043,
+  "snapshots": 10082,
+  "shares_traded_during_capture": 252.5,
+  "shares_per_market_hour": null,
+  "median_spread": 0.13,
+  "touch_change_rate": 0.248
+ },
+ "updown-1d": {
+  "markets": 8,
+  "snapshots": 1714,
+  "shares_traded_during_capture": 137266.7,
+  "shares_per_market_hour": null,
+  "median_spread": 0.03,
+  "touch_change_rate": 0.281
+ },
+ "updown-1h": {
+  "markets": 24,
+  "snapshots": 1331,
+  "shares_traded_during_capture": 357151.7,
+  "shares_per_market_hour": null,
+  "median_spread": 0.06,
+  "touch_change_rate": 0.753
+ }
+}
