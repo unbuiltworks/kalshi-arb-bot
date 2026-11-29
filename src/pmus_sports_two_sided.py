@@ -12664,6 +12664,16 @@ class Engine:
                               "are above PMUS_TWO_SIDED_PUBLIC_RPS_MAX: no "
                               "new market is ranked or selected; tracked "
                               "markets are unaffected")
+                if LATE_CUTOFF and self.sports_active() and not self.full():
+                    # selection is what normally reads the live list when
+                    # the slots are not full: a held market's game clock
+                    # (late cutoff, ended) must not go stale because
+                    # selection is paused. One read, as the loop already
+                    # makes when the slots are full.
+                    try:
+                        self.v.live_sports()
+                    except Exception:                     # noqa: BLE001
+                        pass
                 return
         rot_on = RN1.ON and RN1_SLOT_ROTATE and RN1_TRADING_FIRST
         scale_on = RN1.ON and SC.ON and RN1_TRADING_FIRST

@@ -2530,3 +2530,77 @@ def test_sequential_stage_a_stays_inside_its_stop_and_the_room(
     else:
         assert sent > 10 and low < 0
         assert low >= -min(D("7"), D(room)) - D("0.000001") or D(room) > 7
+
+
+# =====================================================================
+# 11. batch id read-back, public read-rate pause
+# =====================================================================
+def test_public_rate_pause_keeps_a_held_markets_game_clock_fresh(
+        tmp_path, monkeypatch):
+    """Review finding (fixed): PMUS_TWO_SIDED_PUBLIC_RPS_MAX pauses
+    selection -- and selection is what reads the live list while the slots
+    are not full, so a HELD market's game state (late cutoff, ended) went
+    stale for as long as the pause lasted. The paused pass now still makes
+    that one read; with nothing held it makes none; nothing is selected."""
+    assert M.PUBLIC_RPS_MAX == 0
+    monkeypatch.setattr(M, "PUBLIC_RPS_MAX", 5.0)
+    monkeypatch.setattr(M, "LATE_CUTOFF", True)
+    monkeypatch.setenv(M.ENABLED_ENV, "YES")
+    v = FakeVenue()
+    reads = []
+    v.public_recent_rps = lambda: 9.0
+    v.live_sports = lambda: reads.append(1) or []
+    e = M.Engine(v, M.Book(tmp_path / "s.json"))
+    monkeypatch.setattr(e, "slate_targets",
+                        lambda: pytest.fail("selection ran while paused"))
+    e.select(v.account())
+    assert reads == []                         # nothing held: no read
+    e.b.m(SPORT)
+    e.select(v.account())
+    assert reads == [1] and e.active() == [SPORT]
+    v.public_recent_rps = lambda: 4.0          # under the limit: selects
+    monkeypatch.setattr(e, "slate_targets", lambda: [])
+    e.select(v.account())
+
+
+def test_a_batch_whose_ids_do_not_match_books_nothing_and_latches(
+        bat, monkeypatch):
+    """The venue returns the ids in another order: every returned id is
+    cancelled by id, nothing is booked from the answer, the children stay
+    reserved (and counted), the safety latch is set, nothing is re-sent.
+    In request order with matching records the batch books as before."""
+    e, v = bat
+    _meter(e, net="0", resid="0")
+    recs = {}
+    real = v.t.request
+
+    def swap(method, path, body=None, **kw):
+        out = real(method, path, body, **kw)
+        if path == BO.CREATE_PATH:
+            for b_, oid in zip(body["orders"], out["createdOrderIds"]):
+                recs[oid] = dict(b_)
+            out = {"createdOrderIds": list(reversed(out["createdOrderIds"]))}
+        return out
+    monkeypatch.setattr(v.t, "request", swap)
+    v.q1._order_status = lambda t, oid: recs[oid]
+    BO.begin(e)
+    e.place(BMK[0], "YES", D("0.48"), D("2"), "rn1_open")
+    e.place(BMK[1], "YES", D("0.47"), D("2"), "rn1_open")
+    with pytest.raises(BO.BatchAmbiguous):
+        BO.flush(e, M.log)
+    assert e.safety_latch()["why"] == "BATCH_ID_ORDER_UNVERIFIED"
+    assert not any(o.get("open") for m_ in e.b.d["markets"].values()
+                   for o in m_["orders"].values())
+    assert all(not o["open"] for o in v.orders.values())     # cancelled
+    assert len(e.reserved_orders()) == 2
+    assert e.own_resting_worst() == D("1.90")
+    n = len(_posts(v))
+    e.place(BMK[2], "YES", D("0.48"), D("2"), "rn1_open")    # latched
+    assert len(_posts(v)) == n and len(v.orders) == 2
+    # a record that lacks a field is not taken on trust either
+    body = dict(next(iter(recs.values())))
+    assert BO.record_matches(body, body) is None
+    for k in ("marketSlug", "price", "quantity"):
+        short = {x: y for x, y in body.items() if x != k}
+        assert BO.record_matches(short, body) is not None
+    assert BO.record_matches(None, body) == "unreadable"
