@@ -8159,8 +8159,6 @@ class Engine:
             # stay inside the pair cap
             others = [D(str(o["px"])) for o in mk["orders"].values()
                       if o.get("open") and o.get("side") == other]
-            if q.get(other) is not None:
-                others.append(D(str(q[other]["px"])))
             if pos.get(other) and D(str(pos[other])) > D(str(
                     pos.get(side) or 0)):
                 others.append(D(str(mk["cost"][other])) /
@@ -8173,7 +8171,7 @@ class Engine:
             if px <= D(str(tg["px"])) or px < RN1.PX_MIN or \
                     px > RN1.PX_MAX:
                 return tg
-            return dict(tg, px=px, inside=True,
+            return dict(tg, px=px, inside=True, px0=tg["px"],
                         why="inside_fair_minus_edge")
         except Exception:                                 # noqa: BLE001
             return tg
@@ -9846,6 +9844,17 @@ class Engine:
                     q["why_" + side] = twhy
                     tg = None
             want[side] = tg
+        if SC.INSIDE and all(
+                want.get(s_) is not None and
+                want[s_].get("role") != "complete" for s_ in ("YES", "NO")) \
+                and D(str(want["YES"]["px"])) + D(str(want["NO"]["px"])) > \
+                D(str(RN1.PAIR_CAP)):
+            # two inside openings may not together exceed the pair cap:
+            # both go back to their ordinary (lower) prices
+            for s_ in ("YES", "NO"):
+                if want[s_].get("inside"):
+                    want[s_] = dict(want[s_], px=want[s_]["px0"],
+                                    inside=False, why="pair_cap_inside")
         if RN1_DIRECTIONAL:
             dir_prob = self.rn1_directional(slug, mk, q, want, bbo, tick,
                                             spec["min_qty"], dir_prob,

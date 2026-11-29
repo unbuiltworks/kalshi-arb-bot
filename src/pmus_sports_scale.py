@@ -407,8 +407,10 @@ def _armed_release(e: Any, M: Any, scored: list, log: Any) -> list:
         since = float(m_.get("slot_since") or now)
         if now - since < ARMED_MIN_HOLD_S:
             continue
-        it = st["intent"].get(s_) or {}
-        sc = it.get("score")
+        # compared on the inputs a waiting candidate also has (its recent
+        # touch moves are not known), so neither side is favoured
+        f_ = (st["intent"].get(s_) or {}).get("features")
+        sc = None if f_ is None else score(dict(f_, moves_per_min=None))
         armed.append((sc if sc is not None else -1.0, s_))
     if not armed:
         return scored
@@ -425,7 +427,7 @@ def _armed_release(e: Any, M: Any, scored: list, log: Any) -> list:
         f = features(e, M, s_, {"bid": q_[0], "ask": q_[1]},
                      D(str((getattr(e.v, "spec", lambda _s: None)(s_) or
                             {}).get("tick") or "0.01")), now)
-        sc = None if f is None else score(f)
+        sc = None if f is None else score(dict(f, moves_per_min=None))
         if sc is not None:
             cs.append((sc, s_))
     cs.sort(reverse=True)
