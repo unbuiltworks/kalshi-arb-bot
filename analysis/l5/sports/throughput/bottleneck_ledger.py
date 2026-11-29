@@ -7,7 +7,7 @@ limits come from capacity_matrix.py; lever deltas from levers_scale.py.
 
     python3 analysis/l5/sports/throughput/bottleneck_ledger.py
 
-Writes bottleneck_ledger_result.json and BOTTLENECK_LEDGER_20261129.txt."""
+Writes bottleneck_ledger_result.json."""
 import json
 import statistics
 import sys
@@ -27,6 +27,7 @@ def dec(data, sim, fill="queue", pol=None):
         for k, v in m.dec_t.items():
             T[k] += v
     fronts, lives, same_px = [], [], 0
+    same_why = defaultdict(int)
     n_orders = 0
     for m in mk.values():
         last = {}
@@ -34,16 +35,24 @@ def dec(data, sim, fill="queue", pol=None):
             if od.get("role") == "complete":
                 continue
             n_orders += 1
-            if od.get("front") is not None:
-                fronts.append(float(od["front"]))
+            if od.get("front0") is not None:
+                fronts.append(float(od["front0"]))
             e_ = od.get("end_t") or od.get("dies_t") or m.last_t
             lives.append(max(0.0, e_ - od["placed_t"]))
             k = od["side"]
             if k in last and last[k][0] == od["px"] and \
                     od["placed_t"] - last[k][1] <= 30.0:
                 same_px += 1         # re-placed at the same price <= 30 s
-            last[k] = (od["px"], e_)
+                same_why[str(last[k][2])] += 1
+            last[k] = (od["px"], e_, od.get("cancel_why"))
     return r, T, {"orders": n_orders, "same_px_replace_30s": same_px,
+                  "same_px_replace_cause": dict(sorted(
+                      same_why.items(), key=lambda x: -x[1])),
+                  "queue_ahead_when_joined_median":
+                      round(statistics.median(fronts)) if fronts else None,
+                  "share_joined_with_nothing_ahead":
+                      round(sum(1 for x in fronts if x == 0) /
+                            len(fronts), 3) if fronts else None,
                   "order_life_median_s":
                       round(statistics.median(lives), 1) if lives else None}
 

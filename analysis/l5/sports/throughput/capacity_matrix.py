@@ -25,7 +25,8 @@ Each cell is replayed twice per slate and fill model:
 
 ASSUMPTIONS (explicit; change them in ASSUME and rerun)
   * Slates: "CFB Saturday" = the two recorded Saturdays (21 Nov 3.8 h, 65
-    games; 28 Nov 9.46 h, 84 games). "Sunday proxy" = the same recordings
+    games; 28 Nov 5.7 RECORDED hours of a 9.46 h span, 84 games; bids are
+    cancelled at the 14:13-17:58Z recording hole). "Sunday proxy" = the same recordings
     WITHOUT college football (28 Nov: 40 CBB; 21 Nov: 8 NHL + 4 NBA). No
     Sunday NBA/NHL/NFL/CBB tape existed when this was written (29 Nov
     kick-offs are after it); replace the proxy when one does.
@@ -119,7 +120,7 @@ def job(arg):
         for a, b in x["decisions"].items():
             dec[a] = dec.get(a, 0) + b
     out = {
-        "hours": cap["span_s"] / 3600.0, "fills": s["fills"],
+        "hours": SCM.hours(d), "fills": s["fills"],
         "contracts": sum(float(x["contracts"]) for x in r["rows"]),
         "orders": s["orders"],
         "cancels": sum(int(x.get("cancels", 0)) for x in r["rows"]),
@@ -316,8 +317,56 @@ def tables():
     print("\n".join(lines))
 
 
+def compact():
+    """Per slate and N (K = 100): the request tables and the live-scaled
+    extrapolation, for SCALING_20261129.md."""
+    res = json.load(open(OUT))
+    A = ASSUME
+    out = []
+    w = out.append
+    for pol in [p for p in res if p != "assume"]:
+        for slate in res[pol]:
+            w("")
+            w("--- %s | %s (K = $100; NEED = allowances off, NOW = "
+              "today's limits) ---" % (pol, slate))
+            w("N | mode | orders/h replay -> live-scaled | fills/h replay "
+              "[touch/through/queue] | fills/h live-scaled (orders x "
+              "%.1f%%) | req/s before | after WS+batch | after + 300 s "
+              "refresh | paced 3/min (before) | req per fill (queue) "
+              "before -> after | req per market-hour before -> after" %
+              (100 * A["LIVE_PER_ORDER"]))
+            for n in NS:
+                c = res[pol][slate].get(str(n), {}).get("100")
+                if not c:
+                    continue
+                for mode in ("need", "now"):
+                    q = c[mode]["queue"]
+                    h = q["hours"]
+                    oh = q["orders"] / h
+                    lo = oh * A["ORDER_MULT"]
+                    rb, ra = requests(q), requests(q, True)
+                    r3 = requests(q, True, True)
+                    rp = requests(q, False, False, True)
+                    fq = q["fills"] / h
+                    w("%2d | %s | %.0f -> %.0f | %s | %.1f | %.2f | %.2f "
+                      "| %.2f | %.2f | %s -> %s | %.0f -> %.0f" % (
+                          n, mode.upper(), oh, lo,
+                          "/".join("%.2f" % (c[mode][f]["fills"] / h)
+                                   for f in SCM.FILLS),
+                          lo * A["LIVE_PER_ORDER"], rb / 3600, ra / 3600,
+                          r3 / 3600, rp / 3600,
+                          "n/a" if not fq else "%.0f" % (rb / fq),
+                          "n/a" if not fq else "%.0f" % (ra / fq),
+                          rb / n, ra / n))
+    txt = "\n".join(out)
+    open(TXT.replace(".txt", "_COMPACT.txt"), "w").write(txt + "\n")
+    print(txt)
+
+
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["run"]:
+    if sys.argv[1:2] == ["compact"]:
+        compact()
+    elif sys.argv[1:2] == ["run"]:
         run_all()
     elif sys.argv[1:2] == ["run-inside"]:
         run_all("inside_reopen", {"inside": True, "pair_reopen": 0.0},

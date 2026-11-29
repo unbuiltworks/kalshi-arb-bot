@@ -99,6 +99,11 @@ SIM_DEFAULTS: Dict[str, Any] = {
     # engine PMUS_RN1_KEEP_DEEPER_TICKS: an opening bid resting up to this
     # many ticks BELOW its target is kept (queue priority) -- 0 = off
     "keep_deeper_ticks": 0,
+    # a recording hole longer than this cancels a market's resting bids at
+    # the hole (None = off, as before: an order placed before the hole
+    # "rests" through it and can fill at the first frame after, on prices
+    # nobody saw move -- 28 Nov has a 3 h 45 min hole, 14:13-17:58Z)
+    "max_gap_s": None,
     # scale allocator / shared risk (engine PMUS_RN1_SCALE; None = off):
     # {"slots": N, "stop": usd, "unpaired": usd, "alloc": bool,
     #  "sel_s": 20, "margin": 0.25, "fraction": 0.9, "armed_hold_s": 60}
@@ -257,10 +262,13 @@ class Market:
             return o["left"]                    # traded through
         if "front" not in o:
             o["front"] = lvl                    # None = not yet known
+            o["front0"] = lvl
             o["lvl_prev"] = lvl
             return ZERO
         if o["front"] is None:
             o["front"], o["lvl_prev"] = lvl, lvl
+            if lvl is not None and o.get("front0") is None:
+                o["front0"] = lvl
             return ZERO
         front = float(o["front"])
         traded = dv * float(self.sim["queue_hit_frac"]) if px >= best \
@@ -518,6 +526,8 @@ class Market:
         if (pm or se) and mid is not None:
             q = self._reprice(f, q, qc, tick, p_sides, t)
         want = {s: q.get(s) for s in ("YES", "NO")}
+        self._why = {s_: (q.get("why_" + s_) or q.get("why"))
+                     for s_ in ("YES", "NO") if want[s_] is None}
         ph_ = self.policy.get("phase")       # "live" | "pregame" | None
         if ph_ and self.start_t is not None and \
                 (t >= self.start_t) != (ph_ == "live"):
@@ -532,11 +542,13 @@ class Market:
                 if s_ in p_sides and want[s_] is not None and \
                         want[s_]["role"] != "complete":
                     want[s_] = None
+                    self._why[s_] = "paused"
                     self.decisions["paused"] += 1
         if not self.allow_new:
             for s_ in ("YES", "NO"):
                 if want[s_] is not None and want[s_]["role"] != "complete":
                     want[s_] = None
+                    self._why[s_] = "no_slot"
                     self.decisions["no_slot"] += 1
         # production international guard (opening/extension only)
         margin = tick * int(self.sim["guard_margin_ticks"])
@@ -549,6 +561,7 @@ class Market:
             fair_s = mid if s == "YES" else ONE - mid
             if tg["px"] > fair_s - margin:
                 want[s] = None
+                self._why[s] = "guard"
                 self.decisions["guard"] += 1
         # hedge economics (offline knobs; completions only):
         #   hedge_give  complete only while px <= fair_side + give (the
@@ -600,6 +613,7 @@ class Market:
                                tg.get("qty", 0))
             if why:
                 want[s] = None
+                self._why[s] = why
                 self.decisions[why] += 1
         if self.policy.get("inside"):
             want = self._inside_pair_cap(want)
@@ -677,6 +691,35 @@ class Market:
                     self.decisions["campaign_cap"] += 1
                 else:
                     room -= c_
+        kt = self.policy.get("keep_tol")
+        if kt is not None and self.allow_new:
+            # QUEUE-PRIORITY HOLD (offline lever; NOT in the engine): an
+            # opening bid already resting whose target has just vanished
+            # is kept, at its own price, for at most keep_hold_s while it
+            # still has (required edge - keep_tol) against the CURRENT
+            # conservative fair, is not on a paused side, passes the
+            # international guard and is not above its touch. It relaxes
+            # the admission edge for a resting bid by keep_tol.
+            hold = float(self.policy.get("keep_hold_s", 30.0))
+            for (sd, lv), o in list(self.orders.items()):
+                if lv != 0 or o["role"] == "complete" or \
+                        (sd, 0) in targets or sd in p_sides:
+                    o.pop("hold_t", None) if (sd, 0) in targets else None
+                    continue
+                fc = self._fair_side(sd, conservative=True)
+                tch = f["yes_bid"] if sd == "YES" else ONE - f["yes_ask"]
+                h0 = o.setdefault("hold_t", t)
+                if fc is None or mid is None or t - h0 > hold or \
+                        o["px"] > tch or \
+                        fc - o["px"] < self._tf_need(sd, o["left"]) - \
+                        D(str(kt)) or \
+                        o["px"] > (mid if sd == "YES" else ONE - mid) - \
+                        margin:
+                    continue
+                targets[(sd, 0)] = {"side": sd, "px": o["px"],
+                                    "qty": o["left"], "role": o["role"],
+                                    "level": 0}
+                self.decisions["kept_hold"] += 1
         if self.sim.get("decompose"):
             self._decompose(f, tick, dt, pause_ticks is not None, p_sides,
                             targets)
@@ -1012,6 +1055,8 @@ class Market:
                 self.decisions["kept_deeper"] += 1
                 continue                 # resting below target: kept
             o["dies_t"] = t + lat
+            o["cancel_why"] = "repriced" if tg is not None else \
+                (getattr(self, "_why", None) or {}).get(k[0]) or "no_target"
             self.dying.append(o)
             self.cancels += 1
             del self.orders[k]
@@ -1266,8 +1311,21 @@ def run(frames_by_slug: Mapping[str, List[dict]],
     rest_n: Dict[str, int] = {}
     restn_int, restn_peak, restm_int = 0.0, 0, 0.0
     unp_int, unp_peak, commit_peak = 0.0, ZERO, ZERO
+    gap_s = s.get("max_gap_s")
     for t, slug, f in events:
         m = mk[slug]
+        if gap_s and m.last_t is not None and t - m.last_t > float(gap_s):
+            # a hole in the recording: nothing is assumed to have rested
+            # (or filled) across unobserved time, and every history that
+            # needs an unbroken series starts again
+            if m.orders or m.dying:
+                m.decisions["gap_cancel"] += 1
+            m.orders.clear()
+            m.dying = []
+            m.fair_hist.clear()
+            m.tf_fh.clear()
+            m.mid_hist.clear()
+            m.vmid.clear()
         m.fills_at(f)
         if kmax is not None:
             for sl in [sl for sl in holders if last_t.get(sl, t) < t]:

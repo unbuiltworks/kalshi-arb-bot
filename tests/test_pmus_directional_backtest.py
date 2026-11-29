@@ -512,3 +512,17 @@ def test_loader_carries_levels_and_volume_when_recorded(tmp_path):
     got = B.load_cross_venue([str(p)])["aec-x-a-b"]
     assert got[0]["bl"] == [[0.4, 10]] and got[0]["vol"] == 12.0
     assert "bl" not in got[1] and "vol" not in got[1]
+
+
+def test_max_gap_cancels_resting_bids_at_a_recording_hole():
+    """Default off: an order placed before a hole fills at the first frame
+    after it. With max_gap_s nothing rests across unobserved time."""
+    f1 = [fr(t, "0.40", "0.42", "0.49", "0.51") for t in range(0, 20)]
+    f2 = [fr(t, "0.30", "0.32", "0.49", "0.51") for t in range(9000, 9003)]
+    frames = {"aec-x-a-b": f1 + f2}
+    meta = {"aec-x-a-b": {"tick": "0.01", "outcome_yes": 1, "flip": False}}
+    old = B.run(frames, meta, TF, {"ladder_levels": 1})
+    new = B.run(frames, meta, TF, {"ladder_levels": 1, "max_gap_s": 60.0})
+    assert old["fills"] == 1 and new["fills"] == 0
+    assert new["rows"][0]["decisions"]["gap_cancel"] == 1
+    assert B.SIM_DEFAULTS["max_gap_s"] is None

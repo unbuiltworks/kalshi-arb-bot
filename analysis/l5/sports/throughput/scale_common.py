@@ -55,12 +55,21 @@ def load(name):
     return fr, meta
 
 
+GAP_S = 60.0
+
+
 def hours(data):
+    """RECORDED hours: the time some market was being recorded, holes
+    longer than GAP_S excluded (28 Nov: 13:28-14:13Z and 17:58-22:55Z,
+    5.7 h, not the 9.46 h between first and last frame)."""
     fr, _m = data
-    ts = [f["t"] for v in fr.values() for f in (v[0], v[-1])]
-    return (max(ts) - min(ts)) / 3600.0
+    ts = sorted({round(f["t"]) for v in fr.values() for f in v})
+    return sum(min(b - a, GAP_S) for a, b in zip(ts, ts[1:])
+               if b - a <= GAP_S) / 3600.0
 
 
 run, summary, paired = C.run, C.summary, C.paired
-LIVE_POL, LIVE_SIM = C.LIVE_POL, C.LIVE_SIM
-UNL = dict(C.LIVE_SIM, max_markets=None)
+LIVE_POL = C.LIVE_POL
+# every run of the scaling study cancels resting bids at a recording hole
+LIVE_SIM = dict(C.LIVE_SIM, max_gap_s=GAP_S)
+UNL = dict(LIVE_SIM, max_markets=None)

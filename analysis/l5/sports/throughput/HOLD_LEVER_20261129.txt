@@ -1,0 +1,12 @@
+IS_21nov touch H1 hold 30s tol 0.5c pnl -1.202 fills 5 orders 1439 (base 0.06 2 1573 ) paired -1.26+/-1.38 (3) worst -1.34 unp 2.802
+IS_21nov touch H0 hold 30s tol 0 pnl 0.138 fills 4 orders 1522 (base 0.06 2 1573 ) paired +0.08+/-0.08 (2) worst 0.06 unp 1.462
+IS_21nov through H1 hold 30s tol 0.5c pnl 0.138 fills 4 orders 1506 (base 0.06 2 1573 ) paired +0.08+/-0.08 (2) worst 0.06 unp 1.462
+IS_21nov through H0 hold 30s tol 0 pnl 0.138 fills 4 orders 1522 (base 0.06 2 1573 ) paired +0.08+/-0.08 (2) worst 0.06 unp 1.462
+IS_21nov queue H1 hold 30s tol 0.5c pnl 3.65 fills 29 orders 1550 (base 3.27 26 1614 ) paired +0.38+/-0.34 (9) worst 0.06 unp 5.68
+IS_21nov queue H0 hold 30s tol 0 pnl 3.65 fills 29 orders 1566 (base 3.27 26 1614 ) paired +0.38+/-0.34 (9) worst 0.06 unp 5.68
+OOS_28nov touch H1 hold 30s tol 0.5c pnl 0.13 fills 16 orders 2830 (base -0.8 13 2952 ) paired +0.93+/-0.51 (10) worst -1.59 unp 7.43
+OOS_28nov touch H0 hold 30s tol 0 pnl -0.51 fills 14 orders 2854 (base -0.8 13 2952 ) paired +0.29+/-0.29 (8) worst -1.59 unp 5.07
+OOS_28nov through H1 hold 30s tol 0.5c pnl -1.715 fills 8 orders 2776 (base -2.005 7 2912 ) paired +0.29+/-0.29 (6) worst -1.59 unp 4.995
+OOS_28nov through H0 hold 30s tol 0 pnl -1.715 fills 8 orders 2816 (base -2.005 7 2912 ) paired +0.29+/-0.29 (6) worst -1.59 unp 4.995
+OOS_28nov queue H1 hold 30s tol 0.5c pnl 0.91 fills 29 orders 2938 (base -0.08 22 3063 ) paired +0.99+/-0.62 (15) worst -1.59 unp 8.56
+OOS_28nov queue H0 hold 30s tol 0 pnl 0.21 fills 23 orders 2949 (base -0.08 22 3063 ) paired +0.29+/-0.29 (14) worst -1.59 unp 8.56
