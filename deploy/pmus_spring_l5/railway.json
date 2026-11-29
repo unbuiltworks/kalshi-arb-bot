@@ -58,6 +58,7 @@
       "src/pmus_sports_sharp.py",
       "src/pmus_sports_line_fair.py",
       "src/pmus_sports_soccer_fair.py",
+      "src/pmus_devig.py",
       "src/pmus_market_types.py",
       "src/pmus_market_hooks.py",
       "src/pmus_combo_maker.py",

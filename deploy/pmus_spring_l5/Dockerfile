@@ -129,6 +129,9 @@ COPY src/pmus_sports_soccer_fair.py src/pmus_sports_soccer_fair.py
 # imported at module scope by pmus_sports_two_sided, so both must be in the
 # image or the engine cannot boot. Inert unless PMUS_RN1_MARKET_TYPES adds a
 # type (default "moneyline").
+# pmus_devig: Shin + multiplicative de-vig band, imported lazily by
+# pmus_sports_line_fair (sportsbook line fairs; shadow only).
+COPY src/pmus_devig.py src/pmus_devig.py
 COPY src/pmus_market_types.py src/pmus_market_types.py
 COPY src/pmus_market_hooks.py src/pmus_market_hooks.py
 COPY src/pmus_combo_maker.py src/pmus_combo_maker.py

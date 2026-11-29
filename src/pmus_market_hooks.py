@@ -151,7 +151,8 @@ def event_exposure(markets: Mapping[str, Any], event: str,
         c = committed(pos, cost, rest)
         tot["spend"] += c["spend"]
         tot["unmatched"] += c["unmatched"]
-        tot["markets"].append(s_)
+        if c["spend"] > 0 or c["unmatched"] > 0:
+            tot["markets"].append(s_)
     if extra and not seen_extra:
         c = committed({"YES": "0", "NO": "0"}, {"YES": "0", "NO": "0"},
                       [(extra[1], D(str(extra[2])), D(str(extra[3])), False)])
@@ -221,7 +222,7 @@ class MarketTypes:
         self._targets: Dict[str, Dict[str, Any]] = {}
         self.lost: Dict[str, str] = {}
         self.why: Dict[str, int] = {}
-        self.stats = {"events_read": 0, "read_errors": 0, "verified": 0,
+        self.stats = {"events_read": 0, "read_errors": 0, "verified_n": 0,
                       "side_blocks": 0, "event_cap_blocks": 0}
         self._thread: Optional[threading.Thread] = None
 
@@ -351,7 +352,7 @@ class MarketTypes:
                         "market_meta": {k: m.get(k) for k in
                                         ("bestBidQuote", "bestAskQuote")
                                         if m.get(k) is not None}}
-            self.stats["verified"] = len(self.res)
+            self.stats["verified_n"] = len(self.res)
             for k, v in why.items():
                 self.why[k] = self.why.get(k, 0) + v
         self.log("MARKET_TYPES", event=ev, verified=len(ok),
