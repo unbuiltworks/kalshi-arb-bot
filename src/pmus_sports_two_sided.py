@@ -2092,6 +2092,24 @@ INTL_GUARD_SOURCE_AWARE = os.getenv("PMUS_INTL_GUARD_SOURCE_AWARE",
 # with a larger unpaired quantity than its required edge was computed for.
 RN1_AE_EXEC_REGATE = os.getenv("PMUS_RN1_AE_EXEC_REGATE",
                                "0").strip() == "1"
+# PMUS_RN1_TF_PREGAME_KALSHI_FAIR (default OFF; needs PMUS_LIVE_FAIR=1):
+# behavioral restoration (owner #251, 29 Nov). Before the LIVE phase the
+# trading-first probability was the SETTLED international band only; the
+# international pregame book updates rarely, goes older than the guard's
+# max age and so reads as no fair at all (S2 29 Nov: 0 pregame orders; 51%
+# of pregame side evaluations tf_no_fair, a further 18% no_fresh_intl).
+# With this flag, a market that is not LIVE and has no settled
+# international band may use a FRESH, independently matched Kalshi fair:
+# the same KalshiRef reading PMUS_LIVE_FAIR uses (unique match, full-game
+# winner settlement rule, PMUS_LIVE_FAIR_MAX_AGE_S / _MAX_SPREAD), combined
+# by live_fair.combine() so a fresh international reading that disagrees by
+# more than PMUS_LIVE_FAIR_MAX_DISAGREE rejects, and a fresh sportsbook
+# fair that disagrees by more than that also rejects. A Kalshi reading is
+# required (an unsettled intl alone is still no fair). The band is the
+# conservative live-fair band, so rn1_tf_need / the conservative EV test
+# is unchanged. Completions never consult it.
+RN1_TF_PREGAME_KALSHI_FAIR = os.getenv("PMUS_RN1_TF_PREGAME_KALSHI_FAIR",
+                                       "0").strip() == "1"
 RN1_DIR_SHARP_MAX_AGE_S = float(os.getenv("PMUS_RN1_DIR_SHARP_MAX_AGE_S",
                                           "900"))
 RN1_DIR_SHARP_DRIFT = os.getenv("PMUS_RN1_DIR_SHARP_DRIFT", "0.00002")
@@ -8837,6 +8855,10 @@ class Engine:
                     lo_, hi_, src_ = self.mkt.widen_band(
                         slug, self.guard, lo_, hi_, src_)
                 return DA.probability(band["mid"], lo_, hi_, source=src_)
+            if RN1_TF_PREGAME_KALSHI_FAIR and LIVE_FAIR:
+                pk = self.rn1_pregame_kalshi_fair(slug)
+                if pk is not None:
+                    return pk
             if RN1_DIR_SHARP:
                 st = ((self.b.d.get("sharp_shadow") or {}).get(slug) or {})
                 if st.get("kind") == "soccer3":
@@ -8867,6 +8889,48 @@ class Engine:
             lf = self._live_fair = LF.build(
                 self.guard, getattr(self.v, "gget", None), log=log)
         return None if lf is None else lf.band(slug)
+
+    def rn1_pregame_kalshi_fair(self, slug: str
+                                ) -> Optional[Dict[str, Any]]:
+        """PMUS_RN1_TF_PREGAME_KALSHI_FAIR: a fresh Kalshi-led fair band for
+        a market not in the LIVE phase, or None (fail closed). Requires a
+        usable Kalshi reading; intl (if fresh) and the sportsbook fair (if
+        fresh) can only widen it or reject it."""
+        from src import pmus_directional_alloc as DA
+        from src import pmus_sports_live_fair as LF
+        try:
+            lf = getattr(self, "_live_fair", None)
+            if lf is None:
+                lf = self._live_fair = LF.build(
+                    self.guard, getattr(self.v, "gget", None), log=log)
+            if lf is None:
+                return None
+            rd = lf.readings(slug)
+            c = LF.cfg()
+            if LF._reading_ok(rd.get("kalshi"), c) is None:
+                return None
+            got = LF.combine(rd, order=["kalshi"] + [
+                x for x in LF.sources() if x != "kalshi"], c=c)
+            if not got.get("ok"):
+                return None
+            st = ((self.b.d.get("sharp_shadow") or {}).get(slug) or {})
+            if st.get("fair_yes") is not None and st.get("t") and \
+                    st.get("kind") != "soccer3":
+                age = max(0.0, time.time() - float(st["t"])) + \
+                    float(st.get("odds_age_s") or 0.0)
+                if age <= RN1_DIR_SHARP_MAX_AGE_S and abs(
+                        D(str(st["fair_yes"])) - got["p"]) > \
+                        c["max_disagree"]:
+                    return None              # sportsbook conflict
+            pr = DA.probability(got["p"], got["lo"], got["hi"],
+                                source="pregame:" + got["source"],
+                                age_s=got["age_s"])
+            if pr is not None:
+                pr["by_source"] = got["by_source"]
+                pr["confirmed_by"] = got["confirmed_by"]
+            return pr
+        except Exception:                                 # noqa: BLE001
+            return None
 
     def _guard_alt_fair(self, slug: str) -> Optional[Dict[str, Any]]:
         """PMUS_INTL_GUARD_SOURCE_AWARE: live_fair.combine() over the same
