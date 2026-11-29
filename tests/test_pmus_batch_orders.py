@@ -22,6 +22,17 @@ from tests.test_pmus_sports_continuous_controller import (  # noqa: F401
 from tests.test_pmus_slot_rotation import _rows
 
 
+@pytest.fixture(autouse=True)
+def _registry_rows_do_not_leak_between_tests():
+    """M._REGISTRY_SEEN is process-global (the watchdog document keeps a
+    cancelled order listed as "closing" for a grace period): rows left by
+    an earlier test module would appear in this module's registry
+    assertions (order ids o1.. are reused by every fake venue)."""
+    M._REGISTRY_SEEN.clear()
+    yield
+    M._REGISTRY_SEEN.clear()
+
+
 class T:
     """Signed transport double: records every request; batch create
     answers one id per child unless told otherwise."""

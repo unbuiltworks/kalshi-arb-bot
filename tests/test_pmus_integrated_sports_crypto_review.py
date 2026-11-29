@@ -2669,3 +2669,59 @@ def test_book_fair_mode_only_widens_the_band(monkeypatch, seed):
     monkeypatch.setenv("PMUS_RN1_MKT_FAIR_MODE", "nonsense")
     mt3, _g3 = mkt_make(monkeypatch, kinds="moneyline,spread,total")
     assert mt3.fair_mode == "mid" and mt3.max_intl_spread == 0.03
+
+
+# =====================================================================
+# 13. scale allocator fails closed
+# =====================================================================
+from tests import test_pmus_sports_scale as TSC  # noqa: E402
+
+
+def test_an_allocator_error_withholds_openings_never_completions(
+        eng, monkeypatch, capsys):
+    """Any allocator failure: no market opens or extends (resting opening
+    bids are pulled), a completion is still placed, and it recovers on the
+    next good calculation. No error path leaves openings unrationed."""
+    e, v = eng
+    mk = TSC._cfg(e, v, monkeypatch, 8)[:4]
+    for s in mk:
+        e.b.m(s)
+    e.step_market(mk[0])
+    assert TSC._resting(e, mk) == [mk[0]]
+    # a market holding a lone leg: its completion must keep working
+    m1 = e.b.m(mk[1])
+    m1["pos"], m1["cost"] = {"YES": "2", "NO": "0"}, {"YES": "0.90", "NO": "0"}
+    m1["orders"]["f"] = {"side": "YES", "px": "0.45", "qty": "2",
+                         "filled": "2", "open": False, "stage": "rn1_open",
+                         "placed_at": time.time()}
+    for breaker in ("worst", "room_nan", "intent", "markets"):
+        with monkeypatch.context() as m:
+            if breaker == "worst":
+                m.setattr(SC, "_book_worst", lambda *a: 1 / 0)
+            elif breaker == "room_nan":
+                m.setattr(SC, "rest_room", lambda *a, **k: D("NaN"))
+            elif breaker == "intent":
+                m.setattr(SC, "_note_intent", lambda *a, **k: 1 / 0)
+            elif breaker == "markets":
+                m.setattr(SC, "_filled_unmatched", lambda *a: None)
+            e._scale["alloc_t"] = -1e18
+            TSC._past_cooldown(e, mk)
+            for s in mk:
+                e.step_market(s)
+            assert e._scale["alloc"].get("error") or e._scale.get("intent_err")
+            assert TSC._resting(e, mk) == [], breaker       # all pulled
+            comp = [o for o in e.b.m(mk[1])["orders"].values()
+                    if o.get("open")]
+            assert comp and all(o["stage"] == "two_sided_complete"
+                                for o in comp), breaker
+            assert SC.may_rest(e, M, mk[2], time.time()) is False
+            assert SC.report(e)["fail_closed"] or e._scale["intent_err"]
+        # recovery: the next good calculation rations as normal
+        e._scale["alloc_t"] = -1e18
+        TSC._past_cooldown(e, mk)
+        for s in mk:
+            e.step_market(s)
+        assert e._scale["alloc"].get("error") is None
+        assert TSC._resting(e, mk), breaker
+    out = capsys.readouterr().out
+    assert "scale_error" in out and "scale_recovered" in out
