@@ -3181,3 +3181,38 @@ maker-only execution and independent watchdog protections."
 - **Basis:** this session's reconciliation of venue fills and cash, not an
   independent venue audit. Two campaigns; the sample is small.
 - No automatic repeat. The service stays locked.
+
+## 90. Four-market release and two sequential windows (owner, 29 Nov 2026, ~05:15Z)
+
+Owner authorization (verbatim key terms): "I explicitly authorize the
+disarmed deployment of sports release
+1c92611cf995ed2ffe14659baf31c9220c886360, followed by production
+verification. I authorize the following two sequential live sports windows,
+subject to successful preflight verification: Window A: arm before 05:30Z on
+November 29, ending at 07:30Z, with completions-only grace until 09:30Z. Skip
+if the cutoff is missed. Window B: November 29, 18:00Z through November 30,
+00:00Z, with completions-only grace until 02:00Z. Arm only after Window A, if
+run, is fully reconciled." Settings: four markets, depth pausing, slot
+rotation, opening pace 3/min, NFL moneylines, exact loss-stop valuation,
+maker-only, 2c edge, 2-contract orders, 0.97 pair cap, $12 per market, $60
+campaign, $10 aggregate unpaired, $10 daily stop, $20 drawdown, watchdog.
+Window A stop $6.50. Window B stop: lower of $6.50 and reconciled room,
+rounded down to $0.25. No automatic repeats. Fail closed. Crypto exposure,
+limit increases and crypto activation need separate approval.
+
+### 90a. Window A execution record
+
+- **Disarmed deploy:** variables set 05:16Z with deploys skipped; source
+  switched to `release/pmus-sports-4mkt-1c92611cf`; deployment `481decbc`
+  booted 05:18:24Z, `why: locked`.
+- **Preflight (all passed):** `max_markets` 4; `allow_sports`
+  cbb, cfb, nba, nfl, nhl; opening pace 3/min and slot-rotation state in the
+  heartbeat; international guard connected, 3/3 matched; safety latch off;
+  watchdog 0 open orders, cancel enabled; `INVENTORY_RECONCILE` 05:22:13Z
+  reconciled, 0 positions, 0 mismatches; lifetime room $7.2743
+  (all-time −$67.7257) ≥ $6.50; drawdown room $12.84; 0 signed 429s.
+- **Armed:** `window:2026-11-29T05:28:00Z/2026-11-29T07:30:00Z` set 05:23Z;
+  deployment `04bea8bc` booted 05:27:48Z (`window_not_started`), window open
+  05:28:03Z, grace 7,200 s, `campaign_since` 05:28Z. Before the 05:30Z cutoff.
+- **Checks scheduled:** 06:15Z, 07:35Z; close-out 09:32Z (earlier if flat
+  after 07:30Z).
