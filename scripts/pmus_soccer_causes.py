@@ -280,7 +280,7 @@ def main(argv):
                   ("half B", lambda s: SF.match_of(s)["match"] not in ha))
     res = {}
     for name, src, pol, sim in runs:
-        fills = ("touch", "through") + (
+        fills = ("touch", "through", "queue") + (
             ("sweep",) if pol.get("fair_peg") == "inside" else ())
         for fill in fills:
             parts = [("all", src)] + [(hn, V.subset(src, pr))

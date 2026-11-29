@@ -620,6 +620,40 @@ class Market:
                         capx >= D(str(PRODUCTION_CFG["px_min"])):
                     want[s] = dict(tg, px=capx)
                     self.decisions["tf_pegged"] += 1
+        # intl_book_edge (offline knob; openings/extensions only): price
+        # against the international BOOK EDGE of this leg, not its mid:
+        # bid <= international best bid for the side - x (YES: ib - x;
+        # NO: (1 - ia) - x). book_peg "inside" lets the bid join / improve
+        # the venue touch up to that cap (never reaching the ask);
+        # otherwise it only ever moves the production bid DEEPER.
+        ibe = self.policy.get("intl_book_edge")
+        if ibe is not None:
+            for s in ("YES", "NO"):
+                tg = want[s]
+                if tg is None or tg["role"] == "complete":
+                    continue
+                if f["ib"] is None or f["ia"] is None:
+                    want[s] = None
+                    self.decisions["tf_no_fair"] += 1
+                    continue
+                ref = f["ib"] if s == "YES" else ONE - f["ia"]
+                if flip:
+                    ref = (ONE - f["ia"]) if s == "YES" else f["ib"]
+                capx = ((ref - D(str(ibe))) / tick).to_integral_value(
+                    rounding="ROUND_FLOOR") * tick
+                if self.policy.get("book_peg") == "inside":
+                    ask_s = f["yes_ask"] if s == "YES" \
+                        else ONE - f["yes_bid"]
+                    px_ = min(capx, ask_s - tick)
+                else:
+                    px_ = min(tg["px"], capx)
+                if not D(str(PRODUCTION_CFG["px_min"])) <= px_ <= \
+                        D(str(PRODUCTION_CFG["px_max"])):
+                    want[s] = None
+                    self.decisions["tf_book_edge"] += 1
+                elif px_ != tg["px"]:
+                    want[s] = dict(tg, px=px_)
+                    self.decisions["tf_book_pegged"] += 1
         # us_spread_min (offline knob): openings/extensions only while the
         # venue's own spread is at least this wide
         usm = self.policy.get("us_spread_min")

@@ -690,3 +690,24 @@ def test_recorded_mapping_coverage_and_causes():
     assert sum(v for k, v in t.items() if k not in ("matches", "mapped")) \
         == t["matches"] - t["mapped"] == len(r["unmapped"])
     assert t.get("code_unknown", 0) == 0 and t.get("name_mismatch", 0) == 0
+
+
+def test_probe_bound_limits_the_number_of_soccer_matches(on, monkeypatch):
+    assert M.RN1_SOCCER_MAX_MATCHES == 0                 # default: no bound
+    other = "atc-epl-eve-liv-2026-11-29-eve"
+    e = _engine(GOOD)
+    e.b.d["markets"][other] = {
+        "pos": {"YES": "2", "NO": "0"}, "cost": {"YES": "1", "NO": "0"},
+        "orders": {}, "done": False}
+    assert e.rn1_soccer_guard_why(H) is None
+    monkeypatch.setattr(M, "RN1_SOCCER_MAX_MATCHES", 1)
+    assert e.rn1_soccer_guard_why(H) == "soccer_probe_bound:1_matches"
+    # the match already held is not blocked by its own holding
+    e.b.d["markets"][DR] = {
+        "pos": {"YES": "0", "NO": "0"}, "cost": {"YES": "0", "NO": "0"},
+        "orders": {"o": {"open": True}}, "done": False}
+    monkeypatch.setattr(M, "RN1_SOCCER_MAX_MATCHES", 2)
+    assert e.rn1_soccer_guard_why(H) is None
+    e.b.d["markets"][other]["done"] = True               # settled: frees it
+    monkeypatch.setattr(M, "RN1_SOCCER_MAX_MATCHES", 1)
+    assert e.rn1_soccer_guard_why(H) is None

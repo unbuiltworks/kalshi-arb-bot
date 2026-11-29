@@ -32,7 +32,7 @@ PX_MIN = D(str(B.PRODUCTION_CFG["px_min"]))
 PX_MAX = D(str(B.PRODUCTION_CFG["px_max"]))
 TF = {"require_fair": True, "edge_min": "0", "ev_fill_loss": "0.02",
       "hedge_give": "0.01"}
-FILLS = ("touch", "through")
+FILLS = ("touch", "through", "queue")
 
 
 def league(slug):
@@ -84,7 +84,18 @@ def _at(series, t):
     return series[lo - 1][1]
 
 
-def annotate(rows, ko, iser):
+def _frame_at(fr, t):
+    lo, hi = 0, len(fr)
+    while lo < hi:
+        m = (lo + hi) // 2
+        if fr[m]["t"] <= t:
+            lo = m + 1
+        else:
+            hi = m
+    return fr[lo - 1] if lo else None
+
+
+def annotate(rows, ko, iser, frames=None):
     """One record per modelled fill: league, leg, phase, whether the
     international mid moved 5c or more within +-60 s (a goal / red-card
     moment), and the 60 s markout of the fill against the international
@@ -99,6 +110,17 @@ def annotate(rows, ko, iser):
             m60 = _at(ser, t + 60)
             if m60 is not None and f["side"] == "NO":
                 m60 = 1 - m60
+            mk = {}
+            for h in (30, 120):
+                mh = _at(ser, t + h)
+                if mh is not None and f["side"] == "NO":
+                    mh = 1 - mh
+                mk["markout_%ds" % h] = None if mh is None else \
+                    str(mh - f["px"])
+            fa = _frame_at((frames or {}).get(s) or [], t)
+            usp = None if fa is None else fa["yes_ask"] - fa["yes_bid"]
+            tch = None if fa is None else (
+                fa["yes_bid"] if f["side"] == "YES" else 1 - fa["yes_ask"])
             out.append({
                 "slug": s, "league": league(s), "leg": leg_kind(s),
                 "t": t, "side": f["side"], "px": str(f["px"]),
@@ -107,7 +129,11 @@ def annotate(rows, ko, iser):
                 ("inplay" if t >= ko[s] else "pregame"),
                 "near_jump": bool(win) and max(win) - min(win) >= D("0.05"),
                 "markout_60s": None if m60 is None else
-                str(m60 - f["px"])})
+                str(m60 - f["px"]),
+                "us_spread": None if usp is None else str(usp),
+                "vs_touch": None if tch is None else
+                ("at_or_inside" if f["px"] >= tch else "behind"),
+                "match": SF.match_of(s)["match"], **mk})
     return out
 
 
@@ -138,7 +164,7 @@ def one_run(frames, meta, policy, sim, ko, iser):
     for row in r["rows"]:
         for k, v in row["decisions"].items():
             dec[k] += v
-    fl = annotate(r["rows"], ko, iser)
+    fl = annotate(r["rows"], ko, iser, frames)
     mk = [float(D(x["markout_60s"])) for x in fl
           if x["markout_60s"] is not None]
     return {

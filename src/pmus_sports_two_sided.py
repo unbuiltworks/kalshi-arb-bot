@@ -2195,6 +2195,11 @@ RN1_SOCCER_SUM_TOL = D(os.getenv("PMUS_RN1_SOCCER_SUM_TOL", "0.04"))
 #                        openings only: no price, size or cap changes.
 RN1_SOCCER_OPPORTUNISTIC = os.getenv("PMUS_RN1_SOCCER_OPPORTUNISTIC",
                                      "0").strip() == "1"
+#   PMUS_RN1_SOCCER_MAX_MATCHES=N (default 0 = no bound): probe bound. At
+#                        most N allowlisted soccer MATCHES may hold a
+#                        position or an open order at once; a market of any
+#                        other match is refused at the per-market guard.
+RN1_SOCCER_MAX_MATCHES = int(os.getenv("PMUS_RN1_SOCCER_MAX_MATCHES", "0"))
 RN1_TRADING_FIRST = os.getenv("PMUS_RN1_TRADING_FIRST", "0").strip() == "1"
 RN1_TF_EDGE_USD = D(os.getenv("PMUS_RN1_TF_EDGE_USD", "0.02"))
 RN1_TF_FAV_ONLY = os.getenv("PMUS_RN1_TF_FAV_ONLY", "0").strip() == "1"
@@ -6183,6 +6188,24 @@ class Engine:
             return None
         if not v["ok"]:
             return "soccer_three_way:%s" % v["why"]
+        if RN1_SOCCER_MAX_MATCHES > 0:
+            try:
+                from src import pmus_sports_soccer_fair as SF
+                mine = SF.match_of(slug)["match"]
+                busy = set()
+                for s_, mk_ in (self.b.d.get("markets") or {}).items():
+                    if mk_.get("done") or not self.rn1_soccer_ok(s_):
+                        continue
+                    pos = mk_.get("pos") or {}
+                    if any(D(str(pos.get(k) or 0)) > 0
+                           for k in ("YES", "NO")) or any(
+                            o.get("open") for o in
+                            (mk_.get("orders") or {}).values()):
+                        busy.add(SF.match_of(s_)["match"])
+                if mine not in busy and len(busy) >= RN1_SOCCER_MAX_MATCHES:
+                    return "soccer_probe_bound:%d_matches" % len(busy)
+            except Exception as exc:                      # noqa: BLE001
+                return "soccer_probe_bound:error:%s" % type(exc).__name__
         if RN1_SOCCER_OPPORTUNISTIC:
             from src import pmus_soccer_integration as SI
             seen = (getattr(self, "_soccer_us_book", None) or {}).get(slug)

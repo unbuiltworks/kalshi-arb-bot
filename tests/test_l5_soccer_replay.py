@@ -323,3 +323,27 @@ def test_strengthen_requires_the_fair_to_have_risen():
     d = _one(flat, pol, {})["rows"][0]["decisions"]
     assert d.get("placed", 0) == 0 and d["tf_not_strengthening"] > 0
     assert _one(up, pol, {})["rows"][0]["decisions"].get("placed", 0) > 0
+
+
+def test_book_edge_prices_against_the_international_bid_not_the_mid():
+    # intl 0.50/0.60 (wide leg, mid 0.55); US 0.52/0.58. Mid - 2c would
+    # allow 0.53; the book-edge rule (x = 1c) caps the YES bid at
+    # floor(0.50 - 0.01) = 0.49 and the NO bid at (1 - 0.60) - 0.01 = 0.39
+    fs = {H: [fr(i * 3, 0.52, 0.58, 0.50, 0.60) for i in range(10)] +
+          [fr(30, 0.40, 0.49, 0.50, 0.60), fr(33, 0.62, 0.70, 0.50, 0.60)]}
+    pol = {"require_fair": True, "edge_min": "0", "ev_fill_loss": "0",
+           "intl_book_edge": "0.01", "book_peg": "inside"}
+    r = _one(fs, pol, {"ladder_levels": 1, "max_gap_s": None})
+    px = {f["side"]: f["px"] for f in r["rows"][0]["fill_list"]
+          if f["role"] != "complete"}
+    assert px.get("YES") == D("0.49")
+    assert all(p <= D("0.39") for s, p in px.items() if s == "NO")
+    # behind mode never lifts the production bid: US 0.40/0.41 -> 0.39
+    fs2 = {H: [fr(i * 3, 0.40, 0.41, 0.50, 0.51) for i in range(10)] +
+           [fr(30, 0.30, 0.31, 0.50, 0.51)]}
+    r2 = _one(fs2, dict(pol, book_peg=None), {"ladder_levels": 1})
+    assert max(f["px"] for f in r2["rows"][0]["fill_list"]
+               if f["side"] == "YES") == D("0.39")
+    # no international book: no opening
+    fs3 = {H: [fr(i * 3, 0.40, 0.41, None, None) for i in range(6)]}
+    assert _one(fs3, pol, {})["rows"][0]["decisions"].get("placed", 0) == 0

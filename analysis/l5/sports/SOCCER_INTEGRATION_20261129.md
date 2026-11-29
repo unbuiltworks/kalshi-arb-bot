@@ -1,6 +1,6 @@
 # Soccer integration for the trading-first controller — 29 Nov 2026
 
-**Integration: complete in code, default OFF. Validation verdict: FAIL for every league. Do not set `PMUS_RN1_SOCCER=1`.**
+**Integration: complete in code, default OFF. Settled validation gate: still FAIL for every league (section 3). Update 29 Nov 14:10Z (section 9): under the queue fill model the shipped rule has a few fills with positive markouts, which meets the "not worse than moneylines" bar on thin evidence; a bounded probe packet is in section 9.4. Do not set `PMUS_RN1_SOCCER=1` without that authorization.**
 
 DEV branch `dev/l5-soccer-integration` only (on Release C, `4bf99cc6d`). Nothing is deployed, armed or submitted.
 
@@ -347,6 +347,144 @@ python3 scripts/pmus_soccer_causes.py <copies>/cross_venue_*.jsonl --meta <meta.
 
 `--oos-from 1795932000` (29 Nov 06:00Z) makes every match kicking off after it the out-of-sample set. The recorder's slate covers same-slug matches only (sea 6, lal 4, ere 4, bel1 4, epl 3, bun 1 on Sunday).
 
+## 9. Issue #251 follow-up, 29 Nov 14:10Z: live funnel, queue-model re-run, book-edge rule, probe packet
+
+Merged `origin/dev/l5-integrated-review` (`057c19f6b`, which contains `ea1be7cc0`). The harness now voids resting bids across recording holes longer than 60 s (gap guard, on by default) and has a queue fill model. All figures below use both. THEORETICAL throughout.
+
+**What changed in the picture.** Touch and through still give trading-first no fills. The queue model, which fills a bid once the touch has fallen to it and volume trades there, gives the shipped rule a few fills with positive markouts and no adverse ones. That clears the owner's bar ("not worse than the moneylines we already trade") on very little data. It does not clear the 100-fill settled gate of section 3.
+
+### 9.1 Live candidate funnel
+
+`scripts/pmus_soccer_live_funnel.py` (read-only public requests, about 25 s). First failing gate per outcome market, for every soccer market in play or kicking off within six hours. Allowlist = every league in the verified table. Raw rows: `analysis/l5/sports/soccer/SOCCER_LIVE_FUNNEL_20261129.{txt,jsonl}`.
+
+| gate | 13:51Z | 14:08Z |
+|---|---|---|
+| outcome markets (matches) | 342 (114) | 339 (113) |
+| league not in the verified table | 15 | 15 |
+| settlement rule not verified | 0 | 0 |
+| orientation not verified | 0 | 0 |
+| three legs not mapped | 3 (kick-off mismatch) | 0 |
+| three-way guard not clean | 36 (24 wide leg, 12 leg missing) | 39 (27, 12) |
+| US book one-sided | 2 | 0 |
+| both sides out of the price band | 10 | 3 |
+| edge under 2c at the quotable price | 145 (137 at exactly 1.5c) | 136 (129 at 1.5c) |
+| **pass every gate** | **131** | **146** |
+| of which the 2c-edge bid is at or inside the US touch | 17 | 28 |
+| of which US spread ≥ 3c (opportunistic condition) | 16 | 33 |
+
+- The pass count is an upper bound: a snapshot has no 30 s hold and no 10 s settling window.
+- Edge failures are almost all the same state: US spread 1c, both venues at the same mid, fair − 2c two ticks behind the bid.
+- Passes come mostly from 2c US spreads, which were rare on the 28 Nov tapes of the top leagues and are common across the wider Sunday slate (Serie C, Scandinavian, Balkan and Russian leagues).
+- At 13:51Z by league (edge fail / pass): epl 12 / 3, sea 7 / 2, lal 7 / 2, bun 7 / 2, lg1 8 / 1, ere 4 / 8, bel1 4 / 5 (3 guard), ligpor 1 / 2.
+- A loop appends a snapshot every 40 minutes to `<scratchpad>/sx/out/FUNNEL_LOOP.{txt,jsonl}` until 30 Nov 23:00Z.
+
+### 9.2 Validation and causes on all tapes, three fill models
+
+Sixteen slices to 13:49Z: 84 outcome markets, 29 matches; 63 settled, 59 replayed; 67.3 market-hours (51.1 in play). The recorder was down 06:40–12:45Z; the gap guard voids bids across that hole. The recorder now runs under `rec_soccer/run.sh`, which restarts it until 30 Nov 23:00Z.
+
+Fills / settled P&L:
+
+| policy | touch | through | queue |
+|---|---|---|---|
+| baseline + integration guard | 3 / −$2.62 | 1 / −$1.40 | 21 / −$0.04 |
+| **trading-first 2c as shipped** | 0 | 0 | **9 / +$1.10** (60 s markout +4.4c) |
+| the same, only while US spread ≥ 3c (opportunistic filter) | 0 | 0 | 6 / +$0.64, all in completed pairs (+5.5c) |
+| trading-first, fair − 2c at or inside the touch | 4 / −$0.83 | 0 | 21 / +$4.42 |
+| edge 1c or 0c (not recommended) | 3 / −$2.62 | 1 / −$1.40 | 16 / +$0.20 |
+
+- Trading-first under the queue model, in sample (to 29 Nov 06:00Z kick-offs): 8 fills, +$0.70. Out of sample (today's settled markets, 9): 1 fill, +$0.40.
+- By league the settled queue fills are ecu1 6 (+$0.64) and epl 2 (+$0.06), plus today's one.
+- Lowering the edge still does not help: at 1c the queue result is worse than at 2c and the touch and through results are the losing baseline fills.
+- Cause shares are unchanged within a point: edge under 2c 39.2%, out of band 27.0%, guard 17.7%, pause 6.7%, never reached 8.5%, reached with the bid already pulled 0.85%.
+
+### 9.3 Pricing against the international book edge
+
+Rule: bid ≤ the international best bid for that side − x (NO side: 1 − international ask − x), three-way guard still required. Markouts are the international mid at +30 s and +120 s minus the fill price, in cents, opening fills only, mean ± standard error (fills, matches). Hold-out = matches kicking off after 29 Nov 06:00Z, settled or not. Benchmark: in-play CFB moneylines under the production rule, −1.67 ± 0.32c at +30 s.
+
+| rule | gauge | hold-out +30 s | hold-out +120 s | in sample +30 s |
+|---|---|---|---|---|
+| production: mid − 2c, one tick behind | queue | **+4.0 ± 1.0 (4, 2)** | +3.0 ± 1.0 | +5.7 ± 1.5 (5, 2) |
+| production | touch, through | no fills | no fills | no fills |
+| book bid − 1c, one tick behind | touch | +1.8 ± 0.2 (6, 3) | +2.2 ± 0.2 | +0.2 ± 0.3 (3) |
+| book bid − 1c, one tick behind | through | +1.5 (1) | +1.5 | −31.5 (1) |
+| book bid − 1c, one tick behind | queue | +2.5 ± 0.5 (15, 5) | +3.2 ± 0.5 | +0.5 ± 2.6 (14, 8) |
+| book bid − 1c, at or inside the touch | queue | +1.7 ± 0.3 (17, 5) | +3.1 ± 0.9 | +1.4 ± 1.2 (29, 11) |
+| book bid − 2c, at or inside the touch | queue | +4.0 ± 1.5 (2, 2) | +2.8 ± 1.8 | +4.6 ± 0.7 (14, 4) |
+| baseline (no edge rule) | queue | −0.7 ± 2.0 (23, 6) | −0.5 ± 2.5 | −5.3 ± 5.0 (12, 4) |
+
+- **Every fill, under every rule and gauge, was at or inside the US touch at the moment it filled.** Same finding as on spreads and totals: a bid one tick behind fills only once the touch has dropped to it.
+- **The adverse selection seen there is not seen here once an edge rule is on.** A markout near the entry edge means the fair stayed put after the fill. The exception is one goal fill (EPL, 28 Nov, −31.5c), which the book rule at 1c admits and the production rule does not.
+- **The baseline is the adverse one:** four of its 23 hold-out fills are −8c to −29c at +30 s, around goals.
+- **Book rule by cell on the hold-out (queue, x = 1c, one tick behind), all non-negative:**
+
+| cell | +30 s | fills |
+|---|---|---|
+| epl | +2.4 ± 0.8 | 7 |
+| bel1 | +3.5 ± 1.2 | 3 |
+| sea | +3.5 ± 2.0 | 2 |
+| lal | +1.5 | 2 |
+| ere | +0.5 | 1 |
+| team legs | +2.8 ± 0.6 | 12 |
+| draw legs | +1.5 | 3 |
+| US spread 1c | +1.3 ± 0.5 | 6 |
+| US spread 2c | +2.2 ± 1.2 | 3 |
+| US spread ≥ 3c | +3.8 ± 0.8 | 6 |
+
+  Every one of these fills was in play; there is no pre-game fill under any rule.
+- **Production rule on the hold-out:** all four fills are team legs, in play, with the US spread at 3c or more (epl 1, bel1 3).
+- **Against the benchmark:** every edge-rule row is above −1.67c at +30 s on the hold-out. The margin is real in sign and thin in count: 4 fills for the production rule, 15–17 for the book rule.
+- **Not implemented in the engine.** With a 1c international spread, book bid − 1c is mid − 1.5c, which is looser than the 2c edge; book bid − 2c is stricter and has 2 hold-out fills. Adopting either is a change to the fair gate and an owner decision. The offline knob is `intl_book_edge` in the backtest.
+
+### 9.4 Earliest viable bounded probe packet
+
+The shipped rule with every gate unchanged meets the stated bar on the evidence available. The evidence is 9 queue-model fills, none at touch or through, so the packet is sized as a probe to obtain real fills, not as a campaign with an expectation.
+
+**Earliest window: Monday 30 Nov 15:30Z–22:30Z** (10:30–17:30 ET). There is no soccer in the US morning before the 16:00Z kick-offs on Monday; Tuesday's first mapped matches are at 16:00Z as well.
+
+| item | value |
+|---|---|
+| leagues | `epl,bel1,ecu1,sea,lal,ere` — the six with recorded matches and a clean guard; production-rule gauge fills came from epl, bel1 and ecu1 |
+| fixtures in the window | sea-lec-ata 17:30Z, sea-cag-mil 19:45Z, lal-esp-get 20:00Z, ecu1-mur-tec 20:30Z (12 outcome markets) |
+| legs | all three per match; the guard needs every leg mapped and tracked |
+| probe bound | `PMUS_RN1_SOCCER_MAX_MATCHES=1`: one match, so at most three soccer markets, at a time (new, default 0) |
+| admission | `PMUS_RN1_SOCCER_OPPORTUNISTIC=1`: US spread ≥ 3c and three-way guard clean |
+| limits (unchanged) | clip 2; $12 per match across its three markets; $60 campaign; $10 unpaired; loss stop ≤ $6.50; maker-only; 2c edge against the international mid |
+| expected activity | low. Replay with this admission: 6 fills in 59 markets. Zero fills is a likely outcome |
+
+Fail-closed conditions already in code:
+
+- no international guard configured, a leg unmapped, a settlement rule or orientation not verified: no opening;
+- any leg stale, wider than 5c, or the three mids off 1 by more than 0.04: no opening on any leg, resting opening bids pulled, 30 s hold;
+- US spread under 3c, or the US book reading older than 30 s: no opening;
+- a second match while one holds a position or an order: refused.
+
+Stop and roll back (`PMUS_RN1_SOCCER=0`) on: the loss stop; any fill with the three-way guard not clean in the log; any `intl_three_way_refused` reason other than the ones in section 7; a soccer fill 60 s markout worse than −10c twice; a postponement of a held match.
+
+**Authorization block (paste-ready):**
+
+> AUTHORIZE bounded live probe: soccer three-way (full-time winner).
+> Release: integrated release containing `dev/l5-soccer-integration` at `<commit>` (must include 58545117a, 6208f1bf2, 6776329b6, 4fab63409 and the head of the branch).
+> Window: 2026-11-30 15:30Z–22:30Z. No automatic repeat.
+> Variables: PMUS_RN1_SOCCER=1; PMUS_RN1_SOCCER_LEAGUES=epl,bel1,ecu1,sea,lal,ere; PMUS_RN1_SOCCER_OPPORTUNISTIC=1; PMUS_RN1_SOCCER_MIN_US_SPREAD=0.03; PMUS_RN1_SOCCER_MAX_MATCHES=1; PMUS_TWO_SIDED_INTL_GUARD=1; PMUS_RN1_TRADING_FIRST=1; PMUS_SHARP_SOCCER=0. If PMUS_TWO_SIDED_STRICT_SPORTS=1, add the six leagues to PMUS_TWO_SIDED_OPEN_GATE_ALLOW_SPORTS.
+> Limits unchanged: clip 2; $12 per match across its three outcome markets; $60 campaign; $10 unpaired; loss stop ≤ $6.50; maker-only; 2c entry edge against the international mid. At most one soccer match (three markets) at once.
+> Pre-condition: `scripts/pmus_soccer_live_funnel.py --leagues epl,bel1,ecu1,sea,lal,ere` run within 30 minutes of the window shows zero settlement, orientation and mapping failures for the four fixtures.
+> Stop and roll back (PMUS_RN1_SOCCER=0) on any stop condition in the packet. Realized P&L is settlement-only.
+
+**What must be reviewed and merged first.** The integrated release has the three-way base from Release C and none of the following, all on `dev/l5-soccer-integration`:
+
+| commit | content |
+|---|---|
+| `58545117a` | replay harness for soccer (offline only) |
+| `6208f1bf2` | `src/pmus_soccer_integration.py`, guard hook, strict resolver, Dockerfile and `railway.json` entries |
+| `6776329b6` | mapping fixes, orientation check, opportunistic filter, offline remedy knobs |
+| `0343fc482` | merge of `dev/l5-integrated-review` (conflicts in the backtest, the engine's quote site, Dockerfile, `railway.json`) |
+| `4fab63409` | live funnel script |
+| branch head | book-edge offline knob, markout script, `PMUS_RN1_SOCCER_MAX_MATCHES`, this section |
+
+Engine-side changes to review are confined to `rn1_soccer_*`, `intl_leg`, `soccer_note_book`, two call sites of `soccer_note_book`, the unguarded-soccer refusal at the main opening site, and the `three_way_check` hook in `IntlGuard.verdict`. With `PMUS_RN1_SOCCER=0` none of them runs.
+
+**Remaining blockers for the packet:** review and merge of those commits into a release; the owner's authorization; nothing else in code. Still open and not blocking: the odds provider (unreachable from the sandbox), and the settled 100-fill gate, which only live or much longer tape can meet.
+
 ## Files
 
 - `src/pmus_soccer_integration.py` — guard, settlement basis, leg mapping, tables, strict resolver (added to the Dockerfile and `railway.json`)
@@ -354,7 +492,9 @@ python3 scripts/pmus_soccer_causes.py <copies>/cross_venue_*.jsonl --meta <meta.
 - `src/pmus_directional_backtest.py` — offline knobs: require-mode guard, fair-peg, depth
 - `scripts/pmus_soccer_alias_build.py` — rebuilds the tables from the live slates
 - `scripts/pmus_soccer_validate.py`, `scripts/pmus_soccer_replay.py` — validation and the integration gate
-- `tests/test_l5_soccer_integration.py` (56 tests), `tests/test_l5_soccer_replay.py` (16)
+- `tests/test_l5_soccer_integration.py` (57 tests), `tests/test_l5_soccer_replay.py` (17)
+- `scripts/pmus_soccer_live_funnel.py`, `scripts/pmus_soccer_markouts.py` — live funnel; markouts by rule, league, leg and state
+- `analysis/l5/sports/soccer/SOCCER_{VALIDATE,CAUSES,MARKOUTS}_20261129_1400Z.*`, `SOCCER_LIVE_FUNNEL_20261129.*` — the 14:00Z runs
 - `scripts/pmus_soccer_causes.py`, `scripts/pmus_soccer_coverage.py` — cause buckets, remedies, mapping coverage by cause
 - `analysis/l5/sports/soccer/SOCCER_CAUSES_20261129.{txt,json}` — buckets and every remedy run
 - `analysis/l5/sports/soccer/SOCCER_VALIDATE_20261129.{txt,json}` — every run, fill, decision count and the decomposition
