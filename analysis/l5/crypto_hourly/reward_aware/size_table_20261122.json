@@ -1,0 +1,1442 @@
+{
+ "eth_1d_q2_u2": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 2,
+  "unpaired_cap": 2,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00099,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.043,
+   "per_contract_et_day": 0.128,
+   "per_contract_window": 0.128
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 1.94,
+  "capital_max_seen_usd": 1.94,
+  "worst_case_window_usd": 1.9,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.04,
+   "per_contract_et_day": 0.13,
+   "per_contract_window": 0.13
+  }
+ },
+ "eth_1d_q2_u4": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 2,
+  "unpaired_cap": 4,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00099,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.043,
+   "per_contract_et_day": 0.128,
+   "per_contract_window": 0.128
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 1.94,
+  "capital_max_seen_usd": 1.94,
+  "worst_case_window_usd": 3.8,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.04,
+   "per_contract_et_day": 0.13,
+   "per_contract_window": 0.13
+  }
+ },
+ "eth_1d_q5_u5": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 5,
+  "unpaired_cap": 5,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00248,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.106,
+   "per_contract_et_day": 0.318,
+   "per_contract_window": 0.318
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 4.85,
+  "capital_max_seen_usd": 4.85,
+  "worst_case_window_usd": 4.75,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.11,
+   "per_contract_et_day": 0.32,
+   "per_contract_window": 0.32
+  }
+ },
+ "eth_1d_q5_u10": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 5,
+  "unpaired_cap": 10,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00248,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.106,
+   "per_contract_et_day": 0.318,
+   "per_contract_window": 0.318
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 4.85,
+  "capital_max_seen_usd": 4.85,
+  "worst_case_window_usd": 9.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.11,
+   "per_contract_et_day": 0.32,
+   "per_contract_window": 0.32
+  }
+ },
+ "eth_1d_q10_u10": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 10,
+  "unpaired_cap": 10,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00493,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.211,
+   "per_contract_et_day": 0.633,
+   "per_contract_window": 0.633
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 9.7,
+  "capital_max_seen_usd": 9.7,
+  "worst_case_window_usd": 9.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.21,
+   "per_contract_et_day": 0.63,
+   "per_contract_window": 0.63
+  }
+ },
+ "eth_1d_q10_u20": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 10,
+  "unpaired_cap": 20,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00493,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.211,
+   "per_contract_et_day": 0.633,
+   "per_contract_window": 0.633
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 9.7,
+  "capital_max_seen_usd": 9.7,
+  "worst_case_window_usd": 19.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.21,
+   "per_contract_et_day": 0.63,
+   "per_contract_window": 0.63
+  }
+ },
+ "eth_1d_q25_u25": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 25,
+  "unpaired_cap": 25,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.01215,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.52,
+   "per_contract_et_day": 1.561,
+   "per_contract_window": 1.561
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 24.25,
+  "capital_max_seen_usd": 24.25,
+  "worst_case_window_usd": 23.75,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.52,
+   "per_contract_et_day": 1.56,
+   "per_contract_window": 1.56
+  }
+ },
+ "eth_1d_q25_u50": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 25,
+  "unpaired_cap": 50,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.01215,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.52,
+   "per_contract_et_day": 1.561,
+   "per_contract_window": 1.561
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 24.25,
+  "capital_max_seen_usd": 24.25,
+  "worst_case_window_usd": 47.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.52,
+   "per_contract_et_day": 1.56,
+   "per_contract_window": 1.56
+  }
+ },
+ "eth_1d_q50_u50": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 50,
+  "unpaired_cap": 50,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.02375,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 1.017,
+   "per_contract_et_day": 3.051,
+   "per_contract_window": 3.051
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 48.5,
+  "capital_max_seen_usd": 48.5,
+  "worst_case_window_usd": 47.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 1.02,
+   "per_contract_et_day": 3.05,
+   "per_contract_window": 3.05
+  }
+ },
+ "eth_1d_q50_u100": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 50,
+  "unpaired_cap": 100,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.02375,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 1.017,
+   "per_contract_et_day": 3.051,
+   "per_contract_window": 3.051
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 48.5,
+  "capital_max_seen_usd": 48.5,
+  "worst_case_window_usd": 95.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 1.02,
+   "per_contract_et_day": 3.05,
+   "per_contract_window": 3.05
+  }
+ },
+ "eth_1d_q100_u100": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 100,
+  "unpaired_cap": 100,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.04547,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 1.947,
+   "per_contract_et_day": 5.842,
+   "per_contract_window": 5.842
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 97.0,
+  "capital_max_seen_usd": 97.0,
+  "worst_case_window_usd": 95.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 1.95,
+   "per_contract_et_day": 5.84,
+   "per_contract_window": 5.84
+  }
+ },
+ "eth_1d_q100_u200": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 100,
+  "unpaired_cap": 200,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.04547,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 1.947,
+   "per_contract_et_day": 5.842,
+   "per_contract_window": 5.842
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 97.0,
+  "capital_max_seen_usd": 97.0,
+  "worst_case_window_usd": 190.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 1.95,
+   "per_contract_et_day": 5.84,
+   "per_contract_window": 5.84
+  }
+ },
+ "eth_1d_q250_u250": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 250,
+  "unpaired_cap": 250,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.10118,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 4.333,
+   "per_contract_et_day": 12.999,
+   "per_contract_window": 12.999
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 242.5,
+  "capital_max_seen_usd": 242.5,
+  "worst_case_window_usd": 237.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 4.33,
+   "per_contract_et_day": 13.0,
+   "per_contract_window": 13.0
+  }
+ },
+ "eth_1d_q250_u500": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 250,
+  "unpaired_cap": 500,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.10118,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 4.333,
+   "per_contract_et_day": 12.999,
+   "per_contract_window": 12.999
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 242.5,
+  "capital_max_seen_usd": 242.5,
+  "worst_case_window_usd": 475.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 4.33,
+   "per_contract_et_day": 13.0,
+   "per_contract_window": 13.0
+  }
+ },
+ "eth_1d_q500_u500": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 500,
+  "unpaired_cap": 500,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.17275,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 7.398,
+   "per_contract_et_day": 22.194,
+   "per_contract_window": 22.194
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 485.0,
+  "capital_max_seen_usd": 485.0,
+  "worst_case_window_usd": 475.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 7.4,
+   "per_contract_et_day": 22.19,
+   "per_contract_window": 22.19
+  }
+ },
+ "eth_1d_q500_u1000": {
+  "asset": "eth",
+  "series": "1d",
+  "q": 500,
+  "unpaired_cap": 1000,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.17275,
+  "quote_frac": 0.771,
+  "qualifying_frac": 0.771,
+  "reward_usd_day": {
+   "shared_program_et_day": 7.398,
+   "per_contract_et_day": 22.194,
+   "per_contract_window": 22.194
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 485.0,
+  "capital_max_seen_usd": 485.0,
+  "worst_case_window_usd": 950.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 7.4,
+   "per_contract_et_day": 22.19,
+   "per_contract_window": 22.19
+  }
+ },
+ "sol_1d_q2_u2": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 2,
+  "unpaired_cap": 2,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00214,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.092,
+   "per_contract_et_day": 0.275,
+   "per_contract_window": 0.275
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 1.94,
+  "capital_max_seen_usd": 1.94,
+  "worst_case_window_usd": 1.9,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.09,
+   "per_contract_et_day": 0.28,
+   "per_contract_window": 0.28
+  }
+ },
+ "sol_1d_q2_u4": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 2,
+  "unpaired_cap": 4,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00214,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.092,
+   "per_contract_et_day": 0.275,
+   "per_contract_window": 0.275
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 1.94,
+  "capital_max_seen_usd": 1.94,
+  "worst_case_window_usd": 3.8,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.09,
+   "per_contract_et_day": 0.28,
+   "per_contract_window": 0.28
+  }
+ },
+ "sol_1d_q5_u5": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 5,
+  "unpaired_cap": 5,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00532,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.228,
+   "per_contract_et_day": 0.683,
+   "per_contract_window": 0.683
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 4.85,
+  "capital_max_seen_usd": 4.85,
+  "worst_case_window_usd": 4.75,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.23,
+   "per_contract_et_day": 0.68,
+   "per_contract_window": 0.68
+  }
+ },
+ "sol_1d_q5_u10": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 5,
+  "unpaired_cap": 10,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00532,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.228,
+   "per_contract_et_day": 0.683,
+   "per_contract_window": 0.683
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 4.85,
+  "capital_max_seen_usd": 4.85,
+  "worst_case_window_usd": 9.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.23,
+   "per_contract_et_day": 0.68,
+   "per_contract_window": 0.68
+  }
+ },
+ "sol_1d_q10_u10": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 10,
+  "unpaired_cap": 10,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.0105,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.45,
+   "per_contract_et_day": 1.349,
+   "per_contract_window": 1.349
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 9.7,
+  "capital_max_seen_usd": 9.7,
+  "worst_case_window_usd": 9.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.45,
+   "per_contract_et_day": 1.35,
+   "per_contract_window": 1.35
+  }
+ },
+ "sol_1d_q10_u20": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 10,
+  "unpaired_cap": 20,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.0105,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.45,
+   "per_contract_et_day": 1.349,
+   "per_contract_window": 1.349
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 9.7,
+  "capital_max_seen_usd": 9.7,
+  "worst_case_window_usd": 19.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.45,
+   "per_contract_et_day": 1.35,
+   "per_contract_window": 1.35
+  }
+ },
+ "sol_1d_q25_u25": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 25,
+  "unpaired_cap": 25,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.02534,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 1.085,
+   "per_contract_et_day": 3.256,
+   "per_contract_window": 3.256
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 24.25,
+  "capital_max_seen_usd": 24.25,
+  "worst_case_window_usd": 23.75,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 1.08,
+   "per_contract_et_day": 3.26,
+   "per_contract_window": 3.26
+  }
+ },
+ "sol_1d_q25_u50": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 25,
+  "unpaired_cap": 50,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.02534,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 1.085,
+   "per_contract_et_day": 3.256,
+   "per_contract_window": 3.256
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 24.25,
+  "capital_max_seen_usd": 24.25,
+  "worst_case_window_usd": 47.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 1.08,
+   "per_contract_et_day": 3.26,
+   "per_contract_window": 3.26
+  }
+ },
+ "sol_1d_q50_u50": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 50,
+  "unpaired_cap": 50,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.04802,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 2.057,
+   "per_contract_et_day": 6.17,
+   "per_contract_window": 6.17
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 48.5,
+  "capital_max_seen_usd": 48.5,
+  "worst_case_window_usd": 47.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 2.06,
+   "per_contract_et_day": 6.17,
+   "per_contract_window": 6.17
+  }
+ },
+ "sol_1d_q50_u100": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 50,
+  "unpaired_cap": 100,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.04802,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 2.057,
+   "per_contract_et_day": 6.17,
+   "per_contract_window": 6.17
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 48.5,
+  "capital_max_seen_usd": 48.5,
+  "worst_case_window_usd": 95.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 2.06,
+   "per_contract_et_day": 6.17,
+   "per_contract_window": 6.17
+  }
+ },
+ "sol_1d_q100_u100": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 100,
+  "unpaired_cap": 100,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.0874,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 3.743,
+   "per_contract_et_day": 11.229,
+   "per_contract_window": 11.229
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 97.0,
+  "capital_max_seen_usd": 97.0,
+  "worst_case_window_usd": 95.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 3.74,
+   "per_contract_et_day": 11.23,
+   "per_contract_window": 11.23
+  }
+ },
+ "sol_1d_q100_u200": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 100,
+  "unpaired_cap": 200,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.0874,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 3.743,
+   "per_contract_et_day": 11.229,
+   "per_contract_window": 11.229
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 97.0,
+  "capital_max_seen_usd": 97.0,
+  "worst_case_window_usd": 190.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 3.74,
+   "per_contract_et_day": 11.23,
+   "per_contract_window": 11.23
+  }
+ },
+ "sol_1d_q250_u250": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 250,
+  "unpaired_cap": 250,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.17574,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 7.526,
+   "per_contract_et_day": 22.578,
+   "per_contract_window": 22.578
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 242.5,
+  "capital_max_seen_usd": 242.5,
+  "worst_case_window_usd": 237.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 7.53,
+   "per_contract_et_day": 22.58,
+   "per_contract_window": 22.58
+  }
+ },
+ "sol_1d_q250_u500": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 250,
+  "unpaired_cap": 500,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.17574,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 7.526,
+   "per_contract_et_day": 22.578,
+   "per_contract_window": 22.578
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 242.5,
+  "capital_max_seen_usd": 242.5,
+  "worst_case_window_usd": 475.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 7.53,
+   "per_contract_et_day": 22.58,
+   "per_contract_window": 22.58
+  }
+ },
+ "sol_1d_q500_u500": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 500,
+  "unpaired_cap": 500,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.27209,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 11.652,
+   "per_contract_et_day": 34.957,
+   "per_contract_window": 34.957
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 485.0,
+  "capital_max_seen_usd": 485.0,
+  "worst_case_window_usd": 475.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 11.65,
+   "per_contract_et_day": 34.96,
+   "per_contract_window": 34.96
+  }
+ },
+ "sol_1d_q500_u1000": {
+  "asset": "sol",
+  "series": "1d",
+  "q": 500,
+  "unpaired_cap": 1000,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.27209,
+  "quote_frac": 0.763,
+  "qualifying_frac": 0.763,
+  "reward_usd_day": {
+   "shared_program_et_day": 11.652,
+   "per_contract_et_day": 34.957,
+   "per_contract_window": 34.957
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 485.0,
+  "capital_max_seen_usd": 485.0,
+  "worst_case_window_usd": 950.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 11.65,
+   "per_contract_et_day": 34.96,
+   "per_contract_window": 34.96
+  }
+ },
+ "xrp_1d_q2_u2": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 2,
+  "unpaired_cap": 2,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00105,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.045,
+   "per_contract_et_day": 0.135,
+   "per_contract_window": 0.135
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 1.94,
+  "capital_max_seen_usd": 1.92,
+  "worst_case_window_usd": 1.9,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.04,
+   "per_contract_et_day": 0.14,
+   "per_contract_window": 0.14
+  }
+ },
+ "xrp_1d_q2_u4": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 2,
+  "unpaired_cap": 4,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00105,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.045,
+   "per_contract_et_day": 0.135,
+   "per_contract_window": 0.135
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 1.94,
+  "capital_max_seen_usd": 1.92,
+  "worst_case_window_usd": 3.8,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.04,
+   "per_contract_et_day": 0.14,
+   "per_contract_window": 0.14
+  }
+ },
+ "xrp_1d_q5_u5": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 5,
+  "unpaired_cap": 5,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00259,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.111,
+   "per_contract_et_day": 0.333,
+   "per_contract_window": 0.333
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 4.85,
+  "capital_max_seen_usd": 4.8,
+  "worst_case_window_usd": 4.75,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.11,
+   "per_contract_et_day": 0.33,
+   "per_contract_window": 0.33
+  }
+ },
+ "xrp_1d_q5_u10": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 5,
+  "unpaired_cap": 10,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00259,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.111,
+   "per_contract_et_day": 0.333,
+   "per_contract_window": 0.333
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 4.85,
+  "capital_max_seen_usd": 4.8,
+  "worst_case_window_usd": 9.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.11,
+   "per_contract_et_day": 0.33,
+   "per_contract_window": 0.33
+  }
+ },
+ "xrp_1d_q10_u10": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 10,
+  "unpaired_cap": 10,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00509,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.218,
+   "per_contract_et_day": 0.653,
+   "per_contract_window": 0.653
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 9.7,
+  "capital_max_seen_usd": 9.6,
+  "worst_case_window_usd": 9.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.22,
+   "per_contract_et_day": 0.65,
+   "per_contract_window": 0.65
+  }
+ },
+ "xrp_1d_q10_u20": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 10,
+  "unpaired_cap": 20,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.00509,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.218,
+   "per_contract_et_day": 0.653,
+   "per_contract_window": 0.653
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 9.7,
+  "capital_max_seen_usd": 9.6,
+  "worst_case_window_usd": 19.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.22,
+   "per_contract_et_day": 0.65,
+   "per_contract_window": 0.65
+  }
+ },
+ "xrp_1d_q25_u25": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 25,
+  "unpaired_cap": 25,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.01205,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.516,
+   "per_contract_et_day": 1.548,
+   "per_contract_window": 1.548
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 24.25,
+  "capital_max_seen_usd": 24.0,
+  "worst_case_window_usd": 23.75,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.52,
+   "per_contract_et_day": 1.55,
+   "per_contract_window": 1.55
+  }
+ },
+ "xrp_1d_q25_u50": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 25,
+  "unpaired_cap": 50,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.01205,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.516,
+   "per_contract_et_day": 1.548,
+   "per_contract_window": 1.548
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 24.25,
+  "capital_max_seen_usd": 24.0,
+  "worst_case_window_usd": 47.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.52,
+   "per_contract_et_day": 1.55,
+   "per_contract_window": 1.55
+  }
+ },
+ "xrp_1d_q50_u50": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 50,
+  "unpaired_cap": 50,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.02221,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.951,
+   "per_contract_et_day": 2.853,
+   "per_contract_window": 2.853
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 48.5,
+  "capital_max_seen_usd": 48.0,
+  "worst_case_window_usd": 47.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.95,
+   "per_contract_et_day": 2.85,
+   "per_contract_window": 2.85
+  }
+ },
+ "xrp_1d_q50_u100": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 50,
+  "unpaired_cap": 100,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.02221,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 0.951,
+   "per_contract_et_day": 2.853,
+   "per_contract_window": 2.853
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 48.5,
+  "capital_max_seen_usd": 48.0,
+  "worst_case_window_usd": 95.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 0.95,
+   "per_contract_et_day": 2.85,
+   "per_contract_window": 2.85
+  }
+ },
+ "xrp_1d_q100_u100": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 100,
+  "unpaired_cap": 100,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.03864,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 1.655,
+   "per_contract_et_day": 4.965,
+   "per_contract_window": 4.965
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 97.0,
+  "capital_max_seen_usd": 96.0,
+  "worst_case_window_usd": 95.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 1.66,
+   "per_contract_et_day": 4.96,
+   "per_contract_window": 4.96
+  }
+ },
+ "xrp_1d_q100_u200": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 100,
+  "unpaired_cap": 200,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.03864,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 1.655,
+   "per_contract_et_day": 4.965,
+   "per_contract_window": 4.965
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 97.0,
+  "capital_max_seen_usd": 96.0,
+  "worst_case_window_usd": 190.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 1.66,
+   "per_contract_et_day": 4.96,
+   "per_contract_window": 4.96
+  }
+ },
+ "xrp_1d_q250_u250": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 250,
+  "unpaired_cap": 250,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.07114,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 3.047,
+   "per_contract_et_day": 9.14,
+   "per_contract_window": 9.14
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 242.5,
+  "capital_max_seen_usd": 240.0,
+  "worst_case_window_usd": 237.5,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 3.05,
+   "per_contract_et_day": 9.14,
+   "per_contract_window": 9.14
+  }
+ },
+ "xrp_1d_q250_u500": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 250,
+  "unpaired_cap": 500,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.07114,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 3.047,
+   "per_contract_et_day": 9.14,
+   "per_contract_window": 9.14
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 242.5,
+  "capital_max_seen_usd": 240.0,
+  "worst_case_window_usd": 475.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 3.05,
+   "per_contract_et_day": 9.14,
+   "per_contract_window": 9.14
+  }
+ },
+ "xrp_1d_q500_u500": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 500,
+  "unpaired_cap": 500,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.10185,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 4.362,
+   "per_contract_et_day": 13.086,
+   "per_contract_window": 13.086
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 485.0,
+  "capital_max_seen_usd": 480.0,
+  "worst_case_window_usd": 475.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 4.36,
+   "per_contract_et_day": 13.09,
+   "per_contract_window": 13.09
+  }
+ },
+ "xrp_1d_q500_u1000": {
+  "asset": "xrp",
+  "series": "1d",
+  "q": 500,
+  "unpaired_cap": 1000,
+  "windows": 1,
+  "obs_hours": 0.33,
+  "settled_windows": 1,
+  "share": 0.10185,
+  "quote_frac": 0.228,
+  "qualifying_frac": 0.228,
+  "reward_usd_day": {
+   "shared_program_et_day": 4.362,
+   "per_contract_et_day": 13.086,
+   "per_contract_window": 13.086
+  },
+  "contracts_per_hour": 0.0,
+  "trading_usd_hour": 0.0,
+  "trading_se": null,
+  "trading_usd_day": 0.0,
+  "capital_resting_usd": 485.0,
+  "capital_max_seen_usd": 480.0,
+  "worst_case_window_usd": 950.0,
+  "max_unpaired_seen_usd": 0.0,
+  "net_usd_day": {
+   "shared_program_et_day": 4.36,
+   "per_contract_et_day": 13.09,
+   "per_contract_window": 13.09
+  }
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "labels": "RESEARCH DATA -- public venue facts, programme rows and BOOK STATE ONLY. Never a fill of ours, never P&L, never a reward. Nothing here is PAID evidence for crypto.",
+ "source": "https://gateway.polymarket.us public unsigned GETs, from 2026-11-29 01:50Z; snapshot committed at about 03:05Z. The recorders keep running in the research sandbox until about 2026-11-30 07:50Z (through the 22:00Z daily settlement) and are NOT part of any service.",
+ "files": {
+  "books.jsonl.gz": "full depth + venue stats every 30 s: the open hourly and the open daily up/down market of BTC, ETH, SOL, XRP",
+  "incent.jsonl.gz": "/v1/incentives?symbols= every 60 s (batch and single)",
+  "qinc.jsonl.gz": "/v1/incentives?query=updown-1h|1d every 60 s",
+  "mkt.jsonl.gz": "/v1/market/slug/<slug> every 60 s (status, outcome, priceToBeat, settlementPrice)",
+  "index_1s.jsonl.gz": "/v1/asset-prices/history 1-second candles every 20 s",
+  "rewards_page_programmes_20261128.json": "all 207 programme objects embedded in polymarket.us/rewards on 28 Nov (id, name, period, rewardPool, targetSize, maxSpread, symbols)"
+ },
+ "rerun_after_settlement": "python3 analysis/l5/crypto_hourly/reward_aware/an_size.py <repo> <dir with lib.py> out.json <books.jsonl> 2,10,25,100 ; then an_size_table.py table.json out.json  -- the daily window 2026-11-28-2200z settles 2026-11-29 22:00Z; until then daily trading results are MARKED at the last mid, not settled"
+}
