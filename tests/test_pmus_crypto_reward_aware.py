@@ -1920,3 +1920,100 @@ def test_focus_never_rests_on_a_market_the_touch_gate_blocks(conc,
         e.step_market(s)
     assert e.b.d["crypto"]["ra_focus"]["slug"] == v.xrp
     assert len(v.live(v.xrp)) == 2 and not v.live(v.eth)
+
+
+# ------------------------------------------------ portfolio stop split
+
+def sports_env(e, monkeypatch, stop=6.5):
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", stop)
+    monkeypatch.setattr(M, "RN1_LOSS_STOP_COUNTS_RESTING", True)
+    monkeypatch.setattr(e, "pilot_block", lambda: None)
+    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000",
+                                          "loss_room_usd": "1000"}
+
+
+def test_today_the_sports_stop_counts_crypto_resting_bids(stage_a,
+                                                          monkeypatch):
+    """The reviewer's finding, reproduced: with the flag off, a crypto bid
+    of 10 at 0.49 ($4.90) uses most of a $6.50 sports stop, and a sports
+    opening that would fit on its own is refused."""
+    e, v = stage_a
+    sports_env(e, monkeypatch)
+    assert M.portfolio_loss_stop() is None
+    sel(e, v)
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    assert len(v.live()) == 2
+    assert e.own_resting_worst() == D("4.90")
+    assert e.own_resting_worst(lane="sports") == D("0")
+    # $4.90 of crypto + a 2-contract sports bid at 0.90 = $6.70 > $6.50
+    why = e.final_gate("aec-nba-x", "YES", D("0.90"), D("2"), "rn1_open")
+    assert why.startswith("campaign_loss_stop_with_resting")
+
+
+def test_split_stops_each_lane_counts_its_own_and_both_the_combined(
+        stage_a, monkeypatch):
+    e, v = stage_a
+    sports_env(e, monkeypatch)
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "13.50")
+    assert M.portfolio_loss_stop() == D("13.50")
+    sel(e, v)
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    assert len(v.live()) == 2                    # crypto rests as before
+    # the same sports bid now fits: the sports stop counts sports only
+    assert e.final_gate("aec-nba-x", "YES", D("0.90"), D("2"),
+                        "rn1_open") is None
+    assert e.portfolio_worst() == D("-4.90")
+    assert e.portfolio_worst(("aec-nba-x", "YES", D("0.90"), D("2"))) == \
+        D("-6.70")
+    # the sports stop still binds on sports alone ...
+    mk = e.b.m("aec-nba-y")
+    mk["orders"]["s1"] = {"side": "YES", "px": "0.90", "qty": "2",
+                          "filled": "0", "open": True, "stage": "rn1_open",
+                          "placed_at": time.time()}
+    mk2 = e.b.m("aec-nba-z")
+    mk2["orders"]["s2"] = {"side": "YES", "px": "0.90", "qty": "2",
+                           "filled": "0", "open": True, "stage": "rn1_open",
+                           "placed_at": time.time()}
+    mk3 = e.b.m("aec-nba-w")
+    mk3["orders"]["s3"] = {"side": "YES", "px": "0.90", "qty": "2",
+                           "filled": "0", "open": True, "stage": "rn1_open",
+                           "placed_at": time.time()}
+    assert e.own_resting_worst(lane="sports") == D("5.40")
+    why = e.final_gate("aec-nba-x", "YES", D("0.90"), D("2"), "rn1_open")
+    assert why.startswith("campaign_loss_stop_with_resting")   # 7.20 > 6.50
+    # ... and the combined stop binds on the two together
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "10.50")
+    why = e.final_gate("aec-nba-x", "YES", D("0.10"), D("2"), "rn1_open")
+    assert why.startswith("portfolio_loss_stop_with_resting")  # 4.90+5.40+.20
+
+
+def test_combined_stop_also_bounds_a_crypto_order(stage_a, monkeypatch):
+    e, v = stage_a
+    sports_env(e, monkeypatch)
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "8.00")
+    mk = e.b.m("aec-nba-y")
+    mk["orders"]["s1"] = {"side": "YES", "px": "0.90", "qty": "2",
+                          "filled": "0", "open": True, "stage": "rn1_open",
+                          "placed_at": time.time()}
+    mk2 = e.b.m("aec-nba-z")
+    mk2["orders"]["s2"] = {"side": "YES", "px": "0.90", "qty": "2",
+                           "filled": "0", "open": True, "stage": "rn1_open",
+                           "placed_at": time.time()}
+    sel(e, v)
+    # sports rests $3.60; a crypto leg of $4.70 would make $8.30 > $8.00
+    why = e.final_gate(v.eth, "YES", D("0.47"), D("10"), "crypto_open")
+    assert why.startswith("portfolio_loss_stop_with_resting")
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    assert not v.live()
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "13.50")
+    assert e.final_gate(v.eth, "YES", D("0.47"), D("10"),
+                        "crypto_open") is None
+
+
+@pytest.mark.parametrize("raw", ["", "0", "-5", "abc", "NaN"])
+def test_an_unset_or_unreadable_portfolio_stop_is_off(monkeypatch, raw):
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, raw)
+    assert M.portfolio_loss_stop() is None

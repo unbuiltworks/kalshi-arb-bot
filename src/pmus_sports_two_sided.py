@@ -196,6 +196,29 @@ COMPLETE_MAX_PAIR = _env_d("PMUS_TWO_SIDED_COMPLETE_MAX_PAIR", "1.00")
 MAKER_PHASE_FRAC = float(os.getenv("PMUS_TWO_SIDED_MAKER_PHASE_FRAC", "0.5"))
 
 
+# PORTFOLIO LOSS STOP (owner 2026-11-29; unset = OFF = today's behaviour,
+# in which every resting bid of the process, crypto included, counts in the
+# SPORTS campaign stop). Set to dollars: each lane keeps its own stop -- the
+# sports campaign stop counts sports bids only, the crypto lane its own --
+# and this ONE combined stop holds both: sports worst case + crypto worst
+# case + the order about to be sent never passes minus this. It must be at
+# least as large as the sum the owner means the two lanes to share; it is
+# never read as permission beyond the account's lifetime / daily limits,
+# which are checked separately. An unparseable value is OFF.
+PORTFOLIO_STOP_ENV = "PMUS_PORTFOLIO_LOSS_STOP_USD"
+
+
+def portfolio_loss_stop() -> Optional[D]:
+    raw = (os.getenv(PORTFOLIO_STOP_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        v = D(raw)
+    except Exception:                                     # noqa: BLE001
+        return None
+    return v if v.is_finite() and v > 0 else None
+
+
 def taker_fee(px: D, qty: D, rate: Optional[D] = None) -> D:
     """Estimated taker fee for ONE order: rate * qty * p * (1 - p), rounded
     up to the cent. ESTIMATE from the published schedule, not a venue
@@ -5569,7 +5592,8 @@ class Engine:
                     "ok": False, "reason": "STATUS_ERROR:%s"
                     % type(exc).__name__}
 
-    def own_resting_worst(self, extra: Optional[tuple] = None) -> D:
+    def own_resting_worst(self, extra: Optional[tuple] = None,
+                          lane: Optional[str] = None) -> D:
         """The most this bot's RESTING bids can add to its unpaired cost,
         over every way they could fill, summed over markets. A bid on each
         side of one market is not the sum of the two: if both fill they
@@ -5587,7 +5611,12 @@ class Engine:
             for s_, legs in held.items():
                 if s_ not in markets:          # no book entry: face value
                     tot += sum(px_ * q_ for _sd, px_, q_, _c in legs)
+            if lane == "sports" and extra is not None and \
+                    CR.is_crypto_market(extra[0], markets.get(extra[0])):
+                extra = None
             for s_, mk_ in markets.items():
+                if lane == "sports" and CR.is_crypto_market(s_, mk_):
+                    continue      # the crypto lane's bids: its own stop
                 resting = [(o["side"], o["px"], D(str(o["qty"])) - D(str(
                     o.get("filled") or "0")), False)
                     for o in (mk_.get("orders") or {}).values()
@@ -5607,6 +5636,27 @@ class Engine:
             return tot if tot.is_finite() else D("Infinity")
         except Exception:                                # noqa: BLE001
             return D("Infinity")
+
+    def portfolio_worst(self, extra: Optional[tuple] = None) -> D:
+        """Sports + crypto worst reachable total (a number <= 0 when there
+        is risk): the sports campaign's own-book worst case with its
+        resting bids, plus the crypto lane's (closed losses, unpaired legs
+        worthless, every resting bid on the losing side). `extra` =
+        (slug, side, px, qty) is the order about to go, counted in its own
+        lane. Unreadable -> minus Infinity (refuse)."""
+        try:
+            from src import pmus_pilot_pnl as PP
+            markets = self.b.d.get("markets") or {}
+            is_c = extra is not None and CR.is_crypto_market(
+                extra[0], markets.get(extra[0]))
+            sports = PP.book_worst_case(markets, self.since) - \
+                self.own_resting_worst(
+                    extra=None if is_c else extra, lane="sports")
+            crypto = CR.ra_worst_case(markets, extra if is_c else None)
+            tot = sports + crypto
+            return tot if tot.is_finite() else D("-Infinity")
+        except Exception:                                 # noqa: BLE001
+            return D("-Infinity")
 
     def account_risk_blocks(self, px: Optional[D] = None,
                             qty: Optional[D] = None,
@@ -7135,14 +7185,30 @@ class Engine:
                 return "campaign_loss_stop:%s" % pb
             if self.daily_stopped():
                 return "daily_loss_stop"
-            if RN1_LOSS_STOP_COUNTS_RESTING and PILOT_LOSS_USD > 0:
+            pstop = portfolio_loss_stop()
+            is_c = CR.is_crypto_market(slug, mk)
+            if RN1_LOSS_STOP_COUNTS_RESTING and PILOT_LOSS_USD > 0 and \
+                    not (pstop is not None and is_c):
                 from src import pmus_pilot_pnl as PP
+                # PORTFOLIO STOP SPLIT (default off = exactly as before:
+                # every resting bid of the process counts in the sports
+                # stop). On: the sports stop counts sports bids only, the
+                # crypto lane keeps its own stop, and the combined stop
+                # below holds the two together.
                 worst = PP.book_worst_case(self.b.d.get("markets") or {},
                                            self.since) - \
-                    self.own_resting_worst(extra=(slug, sd, p, q))
+                    self.own_resting_worst(
+                        extra=(slug, sd, p, q),
+                        lane="sports" if pstop is not None else None)
                 if worst <= -D(str(PILOT_LOSS_USD)):
                     return "campaign_loss_stop_with_resting:%s<=-%s" % (
                         worst.quantize(D("0.01")), PILOT_LOSS_USD)
+            if pstop is not None:
+                pw = self.portfolio_worst(extra=(slug, sd, p, q))
+                if pw <= -pstop:
+                    return "portfolio_loss_stop_with_resting:%s<=-%s" % (
+                        pw if not pw.is_finite() else
+                        pw.quantize(D("0.01")), pstop)
             # ---- ceilings: everything recorded plus this order
             every = [(rs, rp, rl, False) for rs, rp, rl in rest] + \
                 [(sd, p, q, False)]
