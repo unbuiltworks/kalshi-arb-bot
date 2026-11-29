@@ -280,3 +280,139 @@ def test_the_report_has_no_trading_effect(eng, monkeypatch):
     assert e.economics_report(True, True, force=True) is not None
     assert json.dumps(e.b.d, sort_keys=True, default=str) == before
     assert e.pilot_block() == block
+
+
+# ---------------------------------------------------------------------------
+# CAMPAIGN_CLOSEOUT (PMUS_CAMPAIGN_CLOSEOUT, default off): one read-only
+# summary line per audit round once the window has ended.
+def _window(monkeypatch, start, end):
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "window:%s/%s" % (
+        M._iso(start), M._iso(end)))
+
+
+def _closeout_ready(e, monkeypatch, markets=None, pilot=None):
+    from src import pmus_incentive_audit as IA
+    e.v.t = object()
+    m0, p0 = _pilot()
+    e.b.d["markets"].update(m0 if markets is None else markets)
+    e.since = SINCE
+    monkeypatch.setattr(IA, "earnings", _earnings(REWARDS))
+
+    def audit():
+        e._pilot, e._pilot_at = (p0 if pilot is None else pilot), \
+            M.time.monotonic()
+        e._venue_net = {}
+        return True
+    monkeypatch.setattr(e, "account_audit", audit)
+
+
+def test_closeout_off_by_default_logs_nothing(eng, monkeypatch, capsys):
+    assert M.CLOSEOUT_REPORT is False
+    e, _v = eng
+    now = M.time.time()
+    _window(monkeypatch, now - 7200, now - 3600)
+    _closeout_ready(e, monkeypatch)
+    e.audit_round()
+    assert "CAMPAIGN_CLOSEOUT" not in capsys.readouterr().out
+
+
+def test_window_ended_is_terminal_until_a_new_window_value(monkeypatch):
+    now = M.time.time()
+    _window(monkeypatch, now - 7200, now - 3600)
+    for later in (now, now + 86400, now + 30 * 86400):
+        st = M.lock_state(later)
+        assert (st["new"], st["all"], st["why"]) == (True, True,
+                                                     "window_ended")
+    _window(monkeypatch, now - 60, now + 600)       # a NEW value reopens
+    assert M.lock_state(now)["why"] is None
+
+
+def test_closeout_silent_before_the_window_ends(eng, monkeypatch, capsys):
+    e, _v = eng
+    monkeypatch.setattr(M, "CLOSEOUT_REPORT", True)
+    now = M.time.time()
+    _closeout_ready(e, monkeypatch)
+    for lock in (None, "1", "window:%s/%s" % (M._iso(now - 60),
+                                              M._iso(now + 600))):
+        if lock is None:
+            monkeypatch.delenv(M.SUBMISSION_LOCK_ENV, raising=False)
+        else:
+            monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, lock)
+        e.audit_round()
+    assert _kinds(capsys, "CAMPAIGN_CLOSEOUT") == []
+
+
+def test_closeout_pending_fails_closed_then_final_once(
+        eng, monkeypatch, capsys):
+    e, _v = eng
+    monkeypatch.setattr(M, "CLOSEOUT_REPORT", True)
+    now = M.time.time()
+    _window(monkeypatch, now - 7200, now - 3600)
+    markets, pilot = _pilot()
+    _closeout_ready(e, monkeypatch, markets, pilot)
+    cap = {"resting_orders_usd": "0", "unpaired_inventory_usd": "1.20",
+           "paired_awaiting_settlement_usd": "3", "settled_released_usd": "0"}
+    monkeypatch.setattr(e, "capital_breakdown", lambda: dict(cap))
+    e._audit_strikes = {"position_mismatch": 1}
+    before = json.dumps(e.b.d, sort_keys=True, default=str)
+    e.audit_round()
+    c = _kinds(capsys, "CAMPAIGN_CLOSEOUT")
+    assert len(c) == 1 and c[0]["ok"] is False
+    assert c[0]["realized_final"] is False
+    assert c[0]["pending"] == ["unpaired_inventory",
+                               "audit_failed:position_mismatch",
+                               "fills_unconfirmed"]   # the fixture has one
+    assert c[0]["window"]["end"] == M._iso(now - 3600)
+    # flat and reconciled, but pairs still await settlement: not final
+    cap["unpaired_inventory_usd"] = "0"
+    e._audit_strikes = {}
+    pilot["unconfirmed"] = []
+    assert e.b.total_unmatched() != 0            # the book's own figure
+    e.audit_round()
+    assert _kinds(capsys, "CAMPAIGN_CLOSEOUT")[0]["pending"] == [
+        "unpaired_inventory"]
+    monkeypatch.setattr(e.b, "total_unmatched", lambda: D(0))
+    e.audit_round()
+    c = _kinds(capsys, "CAMPAIGN_CLOSEOUT")
+    assert len(c) == 1 and c[0]["ok"] is True and c[0]["pending"] == []
+    assert c[0]["realized_final"] is False
+    assert c[0]["pilot"]["realized_net_usd"] == pilot["realized_net_usd"]
+    # settled: final, logged once
+    cap["paired_awaiting_settlement_usd"] = "0"
+    e.audit_round()
+    c = _kinds(capsys, "CAMPAIGN_CLOSEOUT")
+    assert len(c) == 1 and c[0]["realized_final"] is True
+    e.audit_round()
+    assert _kinds(capsys, "CAMPAIGN_CLOSEOUT") == []
+    # log only: the book the trading path reads is untouched
+    assert json.dumps(e.b.d, sort_keys=True, default=str) == before
+
+
+def test_closeout_missing_evidence_is_never_closed(eng, monkeypatch, capsys):
+    from src import pmus_incentive_audit as IA
+    e, _v = eng
+    monkeypatch.setattr(M, "CLOSEOUT_REPORT", True)
+    now = M.time.time()
+    _window(monkeypatch, now - 7200, now - 3600)
+    e.v.t = object()
+    e.since = SINCE
+
+    def boom(t, detail_max=50):
+        raise RuntimeError("down")
+    monkeypatch.setattr(IA, "earnings", boom)
+    monkeypatch.setattr(e, "account_audit", lambda: False)
+    e.b.d["safety_latch"] = {"id": "x", "why": "t"}
+    e.audit_round()
+    c = _kinds(capsys, "CAMPAIGN_CLOSEOUT")
+    assert len(c) == 1 and c[0]["ok"] is False
+    assert c[0]["realized_final"] is False and c[0]["pilot"] is None
+    assert c[0]["pending"] == [
+        "reward_read_incomplete", "account_audit_incomplete",
+        "positions_walk_incomplete", "pilot_meter_unavailable",
+        "safety_latch"]
+    # a failure inside the report is contained and logged, never raised
+    monkeypatch.setattr(e, "capital_breakdown",
+                        lambda: (_ for _ in ()).throw(ValueError("x")))
+    e.audit_round()
+    c = _kinds(capsys, "CAMPAIGN_CLOSEOUT")
+    assert len(c) == 1 and c[0]["ok"] is False and "ValueError" in c[0]["err"]

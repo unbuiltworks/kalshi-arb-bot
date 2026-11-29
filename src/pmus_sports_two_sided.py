@@ -163,6 +163,25 @@ ECONOMICS_REPORT = os.getenv("PMUS_ECONOMICS_REPORT", "0").strip() == "1"
 ECONOMICS_MIN_S = float(os.getenv("PMUS_ECONOMICS_REPORT_MIN_S") or "600")
 ECONOMICS_REWARD_ROWS = int(os.getenv("PMUS_ECONOMICS_REWARD_ROWS")
                             or "2000")
+# CAMPAIGN CLOSE-OUT SUMMARY (2026-11-29, default OFF; read-only, logging
+# only). The window value already relocks by itself at <end> (lock_state ->
+# window_ended: both locks, own orders cancelled, no restart, and it stays
+# that way until a NEW window value is deployed), and the hourly audit round
+# already reads rewards, positions and the pilot meter. What was still done
+# by hand was deciding, from those lines, that the campaign is closed out.
+# With PMUS_CAMPAIGN_CLOSEOUT=1 each audit round AFTER the window has ended
+# logs one CAMPAIGN_CLOSEOUT line:
+#   ok=false  pending=[...]  while anything is unproven: an incomplete
+#             reward read or account audit, an own order still resting,
+#             unpaired campaign inventory, an incomplete positions walk, an
+#             open audit failure, unconfirmed fills, no pilot meter, a latch
+#             (fail closed: never "closed" on missing evidence);
+#   ok=true   once flat and reconciled; `realized_final` is true only when
+#             no paired inventory still awaits settlement. The final line
+#             is logged once per window per process.
+# It reads only what the audit round just produced; it sends nothing,
+# changes no state the trading path reads and writes nothing to the book.
+CLOSEOUT_REPORT = os.getenv("PMUS_CAMPAIGN_CLOSEOUT", "0").strip() == "1"
 # OWNER 2026-11-14 "close out single-side fills early": a lone leg unpaired
 # for EXIT_S is completed by TAKING the complement at its ask, but only while
 # that pair costs <= EXIT_MAX_PAIR (a small, bounded realized loss). Beyond
@@ -13478,6 +13497,12 @@ class Engine:
             except Exception as exc:                      # noqa: BLE001
                 log("CAMPAIGN_ECONOMICS", ok=False,
                     err=f"{type(exc).__name__}:{str(exc)[:160]}")
+        if CLOSEOUT_REPORT:
+            try:
+                self.closeout_report(bool(r_ok), bool(a_ok))
+            except Exception as exc:                      # noqa: BLE001
+                log("CAMPAIGN_CLOSEOUT", ok=False,
+                    err=f"{type(exc).__name__}:{str(exc)[:160]}")
         if not ok:
             self._audit_incomplete = int(getattr(
                 self, "_audit_incomplete", 0)) + 1
@@ -13523,6 +13548,58 @@ class Engine:
             audit_ok=audit_ok,
             pilot_age_s=None if pat is None else round(nowm - pat, 1),
             reward_rows_age_s=round(nowm - rr[0], 1), **r)
+        return r
+
+    def closeout_report(self, reward_ok: bool, audit_ok: bool
+                        ) -> Optional[Dict[str, Any]]:
+        """See CLOSEOUT_REPORT. READ-ONLY, log only, no trading effect.
+        None = the window has not ended (or its final line is out)."""
+        st = lock_state()
+        if st.get("why") != "window_ended":
+            return None
+        key = (float(st["start"]), float(st["end"]))
+        if getattr(self, "_closeout_final", None) == key:
+            return None
+        cap = self.capital_breakdown()
+        pilot = getattr(self, "_pilot", None)
+        strikes = sorted(getattr(self, "_audit_strikes", None) or {})
+        pending = []
+        if not reward_ok:
+            pending.append("reward_read_incomplete")
+        if not audit_ok:
+            pending.append("account_audit_incomplete")
+        if self.open_own_orders() or D(cap["resting_orders_usd"]) != 0:
+            pending.append("own_orders_resting")
+        if D(cap["unpaired_inventory_usd"]) != 0 or \
+                self.b.total_unmatched() != 0:
+            pending.append("unpaired_inventory")
+        if getattr(self, "_venue_net", None) is None:
+            pending.append("positions_walk_incomplete")
+        if strikes:
+            pending.append("audit_failed:" + ",".join(strikes))
+        if not isinstance(pilot, Mapping):
+            pending.append("pilot_meter_unavailable")
+        elif pilot.get("unconfirmed"):
+            pending.append("fills_unconfirmed")
+        if self.b.d.get("safety_latch"):
+            pending.append("safety_latch")
+        awaiting = D(cap["paired_awaiting_settlement_usd"]) != 0
+        r = {"ok": not pending, "pending": pending,
+             "realized_final": not pending and not awaiting,
+             "window": {"start": _iso(st["start"]), "end": _iso(st["end"])},
+             "since": self.since, "capital": cap,
+             "pilot": None if not isinstance(pilot, Mapping) else {
+                 k: pilot.get(k) for k in (
+                     "pilot_markets", "status", "realized_net_usd",
+                     "outstanding_contracts", "outstanding_cost_usd",
+                     "fees_charged_usd", "rebates_credited_usd",
+                     "settled_markets", "positions_checked")},
+             "label": "lock state and the audit round's own figures; "
+                      "realized = settled only; rewards are in "
+                      "CAMPAIGN_ECONOMICS, never added here"}
+        log("CAMPAIGN_CLOSEOUT", **r)
+        if r["realized_final"]:
+            self._closeout_final = key
         return r
 
     def pilot_block(self) -> Optional[str]:
