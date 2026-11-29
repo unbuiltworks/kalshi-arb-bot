@@ -1104,7 +1104,12 @@ def ra_quotes(*, book_md: Optional[Mapping[str, Any]],
                           "role": "complete"}
             comp = (light, px, out[light]["qty"])
         open_sides = [heavy]
-        if not ra_extend_ok(p, heavy, qty0):
+        # the heavier side is topped up only to the unpaired cap: a bid of
+        # whatever room is left, never a full clip that could overshoot it
+        room = _floor(RA_MAX_UNPAIRED_QTY - (p[heavy] - p[light]), ONE)
+        qty0 = min(qty0, room)
+        if qty0 < max(ONE, D(str(min_qty))) or \
+                not ra_extend_ok(p, heavy, qty0):
             out["why_" + heavy] = "ra_unpaired_cap"
             open_sides = []
     if not program:
@@ -1164,7 +1169,7 @@ def ra_quotes(*, book_md: Optional[Mapping[str, Any]],
         ql = _floor(max(ZERO, D(str(max_leg_usd))) / dear, D("1"))
         if ql < q:
             q, short = ql, "loss_budget"
-    if q < max(qmin, D(str(min_qty))):
+    if q < max(qmin if len(open_sides) == 2 else ONE, D(str(min_qty))):
         for s in open_sides:
             out["why_" + s] = short
         return out

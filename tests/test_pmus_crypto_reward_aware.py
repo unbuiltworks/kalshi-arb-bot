@@ -1310,3 +1310,20 @@ def test_approval_must_repeat_the_concentration_settings(monkeypatch):
             "approval_mismatch:reward_aware", key
         monkeypatch.setattr(CR, key, old)
     assert CR.arm_state(time.time())["armed"]
+
+
+def test_heavier_side_is_topped_up_only_to_the_unpaired_cap(monkeypatch):
+    """Cap 6, clip 4, 4 unpaired: the heavier side may add 2, not a full
+    clip that would overshoot to 8."""
+    ra_on(monkeypatch, RA_PROBE=True, QTY=D("4"), MIN_QTY=D("4"),
+          RA_MAX_UNPAIRED_QTY=D("6"))
+    c = {"clip": "4", "pair_cap": "0.97", "complete_max_pair": "0.97"}
+    q = RQ(pos={"YES": "4", "NO": "0"}, cost={"YES": "1.88", "NO": "0"}, c=c)
+    assert q["YES"] == {"px": D("0.47"), "qty": D("2"), "role": "open"}
+    assert q["NO"] == {"px": D("0.49"), "qty": D("4"), "role": "complete"}
+    q = RQ(pos={"YES": "6", "NO": "0"}, cost={"YES": "2.82", "NO": "0"}, c=c)
+    assert q["YES"] is None and q["why_YES"] == "ra_unpaired_cap"
+    # a partial fill: 1.5 unpaired leaves room for 4 (floor of 4.5)
+    q = RQ(pos={"YES": "1.5", "NO": "0"}, cost={"YES": "0.705", "NO": "0"},
+           c=c)
+    assert q["YES"]["qty"] == D("4")
