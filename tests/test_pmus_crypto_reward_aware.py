@@ -1901,3 +1901,22 @@ def test_the_shared_room_binds_the_campaign_under_fills(stage_a, monkeypatch):
                 v.fill(oid)
         invariants(e)
     assert v.orders
+
+
+def test_focus_never_rests_on_a_market_the_touch_gate_blocks(conc,
+                                                             monkeypatch):
+    """Seen in the keyless Stage 0 run (29 Nov 03:16Z): XRP modelled the
+    most, but 0.05 contracts sat at its best offer, so the 10-contract
+    touch gate refused every opening there while SOL was quotable."""
+    e, v = conc
+    monkeypatch.setattr(CR, "RA_CONCENTRATE", True)
+    ra_arm(monkeypatch)
+    dust = book([(0.48, 300), (0.47, 900), (0.46, 1500)],
+                [(0.50, 0.05), (0.51, 900), (0.52, 1500)])
+    v.books[v.eth] = dust                        # dust at the best offer
+    v.books[v.sol] = dust
+    sel(e, v)
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    assert e.b.d["crypto"]["ra_focus"]["slug"] == v.xrp
+    assert len(v.live(v.xrp)) == 2 and not v.live(v.eth)

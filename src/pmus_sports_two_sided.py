@@ -6301,6 +6301,11 @@ class Engine:
                 score = CR.ra_score(book_md=book, program=mk.get("reward"),
                                     tick=spec["tick"],
                                     c=self._crypto_quote_cfg())
+                # the account's minimum-liquidity gate would refuse the
+                # opening anyway: a market it blocks cannot be the focus
+                if score > 0 and (self.depth_block(s_, "YES") or
+                                  self.depth_block(s_, "NO")):
+                    score = 0.0
             scores[s_] = score
         cur = (st.get("ra_focus") or {})
         pick = CR.ra_focus(scores, cur.get("slug"), cur.get("since"), now)
