@@ -144,6 +144,17 @@ COPY src/pmus_campaign_economics.py src/pmus_campaign_economics.py
 # Imported lazily when PMUS_RN1_DIRECTIONAL=1 (directional allocation).
 COPY src/pmus_directional_alloc.py src/pmus_directional_alloc.py
 COPY src/pmus_request_budget.py src/pmus_request_budget.py
+# 29 Nov 2026 scaling work (analysis/l5/sports/SCALING_20261129.md). All
+# four are imported at module scope by pmus_sports_two_sided, so the image
+# must carry them or the controller cannot boot. Each ships DARK: the
+# priority request scheduler (PMUS_TWO_SIDED_REQ_SCHED), batched order
+# entry / cancel (PMUS_TWO_SIDED_BATCH, _BATCH_CANCEL), the read-only
+# private order stream (PMUS_TWO_SIDED_PRIVATE_WS) and the scale allocator
+# (PMUS_RN1_SCALE, PMUS_RN1_TF_INSIDE, PMUS_RN1_PAIR_REOPEN).
+COPY src/pmus_request_scheduler.py src/pmus_request_scheduler.py
+COPY src/pmus_batch_orders.py src/pmus_batch_orders.py
+COPY src/pmus_private_ws.py src/pmus_private_ws.py
+COPY src/pmus_sports_scale.py src/pmus_sports_scale.py
 COPY src/pmus_pilot_pnl.py src/pmus_pilot_pnl.py
 COPY src/pmus_fill_markout.py src/pmus_fill_markout.py
 COPY src/pmus_sports_phase.py src/pmus_sports_phase.py
