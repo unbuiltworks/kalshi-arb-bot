@@ -82,6 +82,8 @@ Raw table: `analysis/l5/sports/market_types/COVERAGE_20261129.json`. Rerun: `pyt
 
 Full table: `market_types/DEPTH_20261129.txt` (`depth.py inv2.json`).
 
+> Update 05:46Z: the shared-market-maker suspicion below was tested and not confirmed (matching price **and** size occurs in 0–4% of NFL observations). See `MARKET_TYPES_VALIDATION_20261129.md`, section 4.
+
 Two things follow. First, the international mid is only a usable fair where that book is tight, so a bid on a line market now also requires the international book to be at most 3c wide (`PMUS_RN1_MKT_MAX_INTL_SPREAD`). Second, in the thin families (NFL quarters, first-half team totals) the top sizes on the two venues are nearly identical (1,005 vs 1,005 contracts), which suggests the same market maker quotes both. Where that is true the international price is not an independent fair. This is unverified and is one reason period lines stay off by default.
 
 ### Reward programmes (information only)

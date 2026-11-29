@@ -1,0 +1,170 @@
+{
+ "cfb_sat_21nov|16": {
+  "cancel_hist": {
+   "1": 1187,
+   "2": 40
+  },
+  "cancel_steps": 1227,
+  "cancels": 1267,
+  "mix": {
+   "completion only": 9,
+   "opening only": 1263
+  },
+  "orders": 1299,
+  "place_hist": {
+   "1": 1245,
+   "2": 27
+  },
+  "place_steps": 1272,
+  "req_cancel": {
+   "batched": 2494,
+   "single": 2534
+  },
+  "req_place": {
+   "batch_list": 2544,
+   "batch_readback": 2571,
+   "single": 2598,
+   "single_no_preview": 1299
+  }
+ },
+ "cfb_sat_21nov|4": {
+  "cancel_hist": {
+   "1": 426,
+   "2": 19
+  },
+  "cancel_steps": 445,
+  "cancels": 464,
+  "mix": {
+   "completion only": 3,
+   "opening only": 466
+  },
+  "orders": 482,
+  "place_hist": {
+   "1": 456,
+   "2": 13
+  },
+  "place_steps": 469,
+  "req_cancel": {
+   "batched": 909,
+   "single": 928
+  },
+  "req_place": {
+   "batch_list": 938,
+   "batch_readback": 951,
+   "single": 964,
+   "single_no_preview": 482
+  }
+ },
+ "cfb_sat_21nov|8": {
+  "cancel_hist": {
+   "1": 866,
+   "2": 41
+  },
+  "cancel_steps": 907,
+  "cancels": 948,
+  "mix": {
+   "completion only": 6,
+   "opening only": 939
+  },
+  "orders": 975,
+  "place_hist": {
+   "1": 915,
+   "2": 30
+  },
+  "place_steps": 945,
+  "req_cancel": {
+   "batched": 1855,
+   "single": 1896
+  },
+  "req_place": {
+   "batch_list": 1890,
+   "batch_readback": 1920,
+   "single": 1950,
+   "single_no_preview": 975
+  }
+ },
+ "cfb_sat_28nov|16": {
+  "cancel_hist": {
+   "1": 1972,
+   "2": 40
+  },
+  "cancel_steps": 2012,
+  "cancels": 2052,
+  "mix": {
+   "completion only": 7,
+   "opening only": 2021
+  },
+  "orders": 2074,
+  "place_hist": {
+   "1": 1982,
+   "2": 46
+  },
+  "place_steps": 2028,
+  "req_cancel": {
+   "batched": 4064,
+   "single": 4104
+  },
+  "req_place": {
+   "batch_list": 4056,
+   "batch_readback": 4102,
+   "single": 4148,
+   "single_no_preview": 2074
+  }
+ },
+ "cfb_sat_28nov|4": {
+  "cancel_hist": {
+   "1": 536,
+   "2": 9
+  },
+  "cancel_steps": 545,
+  "cancels": 554,
+  "mix": {
+   "completion only": 4,
+   "opening only": 554
+  },
+  "orders": 564,
+  "place_hist": {
+   "1": 552,
+   "2": 6
+  },
+  "place_steps": 558,
+  "req_cancel": {
+   "batched": 1099,
+   "single": 1108
+  },
+  "req_place": {
+   "batch_list": 1116,
+   "batch_readback": 1122,
+   "single": 1128,
+   "single_no_preview": 564
+  }
+ },
+ "cfb_sat_28nov|8": {
+  "cancel_hist": {
+   "1": 1040,
+   "2": 13
+  },
+  "cancel_steps": 1053,
+  "cancels": 1066,
+  "mix": {
+   "completion only": 4,
+   "opening only": 1066
+  },
+  "orders": 1085,
+  "place_hist": {
+   "1": 1055,
+   "2": 15
+  },
+  "place_steps": 1070,
+  "req_cancel": {
+   "batched": 2119,
+   "single": 2132
+  },
+  "req_place": {
+   "batch_list": 2140,
+   "batch_readback": 2155,
+   "single": 2170,
+   "single_no_preview": 1085
+  }
+ }
+}

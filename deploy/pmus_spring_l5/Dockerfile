@@ -19,8 +19,9 @@ FROM python:3.11-slim
 
 WORKDIR /app
 # websockets: the two-sided bot's realtime market-data feed (2026-11-14,
-# inert unless PMUS_TWO_SIDED_WS=1). >=14 for connect(additional_headers=).
-RUN pip install --no-cache-dir "cryptography>=42" "websockets>=14"
+# inert unless PMUS_TWO_SIDED_WS=1). >=14 for connect(additional_headers=);
+# pinned to the version the image resolved (29 Nov build) for reproducibility.
+RUN pip install --no-cache-dir "cryptography>=42" "websockets==17.4"
 
 # continuous campaign (OWNER 5552036210): select -> sequential session ->
 # reselect. Inherits every guard below; DISARMED it is a shadow selector.
@@ -124,6 +125,7 @@ COPY src/l5_account_risk.py src/l5_account_risk.py
 COPY src/pmus_sports_sharp.py src/pmus_sports_sharp.py
 COPY src/pmus_sports_line_fair.py src/pmus_sports_line_fair.py
 COPY src/pmus_sports_soccer_fair.py src/pmus_sports_soccer_fair.py
+COPY src/pmus_soccer_integration.py src/pmus_soccer_integration.py
 # Market types (29 Nov, #251): classification + strict cross-venue resolution
 # of spreads / totals / props, and the controller hooks. pmus_market_hooks is
 # imported at module scope by pmus_sports_two_sided, so both must be in the
@@ -134,6 +136,9 @@ COPY src/pmus_sports_soccer_fair.py src/pmus_sports_soccer_fair.py
 COPY src/pmus_devig.py src/pmus_devig.py
 COPY src/pmus_market_types.py src/pmus_market_types.py
 COPY src/pmus_market_hooks.py src/pmus_market_hooks.py
+# Market shadow (PMUS_RN1_MKT_SHADOW, default off): would-quote logging for
+# spreads / totals with no order path. Imported by the engine at start-up.
+COPY src/pmus_market_shadow.py src/pmus_market_shadow.py
 COPY src/pmus_combo_maker.py src/pmus_combo_maker.py
 COPY src/pmus_rn1_replica.py src/pmus_rn1_replica.py
 # daily-crypto reward lane (2026-11-22): imported at module scope by

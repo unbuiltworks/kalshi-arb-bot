@@ -353,30 +353,40 @@ def authoritative_fill(order: Mapping[str, Any], requested_qty: D,
 def place_limit_buy(t: Transport, slug: str, outcome_side: str,
                     price: D, qty: D, stage: str,
                     *, post_only: bool = True,
-                    good_till: Any = None) -> str:
+                    good_till: Any = None, preview: bool = True) -> str:
     """`good_till` (default None: exactly as before) asks the venue to
     cancel the order itself at that time. The venue's own preview must not
     contradict it: a preview that echoes a different time-in-force means
-    the expiry was not understood, and nothing is sent."""
+    the expiry was not understood, and nothing is sent.
+
+    `preview=False` (default True: exactly as before) sends no preview.
+    ONLY the sports controller passes it, under its own default-off flag,
+    and it then checks the same two things on the order it reads back
+    (see pmus_sports_two_sided.Venue._place)."""
     price = D(str(price)); qty = D(str(qty))
     body = _body(slug, outcome_side, price, qty, post_only, good_till)
-    preview = t.request("POST", "/v1/order/preview", {"request": body})
-    po = preview.get("order") if isinstance(preview, Mapping) else None
-    if not isinstance(po, Mapping):
-        raise Halt(f"PREVIEW_REJECTED:{stage}")
-    if po.get("marketSlug") not in (None, slug):
-        raise Halt(f"PREVIEW_MARKET_MISMATCH:{stage}")
-    if good_till is not None and po.get("tif") not in (None, body["tif"]):
-        raise Halt(f"PREVIEW_EXPIRY_NOT_HONOURED:{stage}:tif={po.get('tif')}")
-    # Evidence line (no secrets: an order preview carries prices, sizes and
-    # the venue's own derived numbers). NO-side opens are venue-REJECTED
-    # with no reason field; the venue's reading of our price/qty in its
-    # preview is the only first-hand evidence of the semantics it applies.
-    print("PMUS_MICRO_PREVIEW " + json.dumps(
-        {"stage": stage, "slug": slug, "side": outcome_side,
-         "price": str(price), "qty": str(qty), "post_only": bool(post_only),
-         "preview": q1._scalar_fields(po, 400)},
-        separators=(",", ":"), default=str), flush=True)
+    if preview:
+        pv = t.request("POST", "/v1/order/preview", {"request": body})
+        po = pv.get("order") if isinstance(pv, Mapping) else None
+        if not isinstance(po, Mapping):
+            raise Halt(f"PREVIEW_REJECTED:{stage}")
+        if po.get("marketSlug") not in (None, slug):
+            raise Halt(f"PREVIEW_MARKET_MISMATCH:{stage}")
+        if good_till is not None and \
+                po.get("tif") not in (None, body["tif"]):
+            raise Halt(
+                f"PREVIEW_EXPIRY_NOT_HONOURED:{stage}:tif={po.get('tif')}")
+        # Evidence line (no secrets: an order preview carries prices, sizes
+        # and the venue's own derived numbers). NO-side opens are
+        # venue-REJECTED with no reason field; the venue's reading of our
+        # price/qty in its preview is the only first-hand evidence of the
+        # semantics it applies.
+        print("PMUS_MICRO_PREVIEW " + json.dumps(
+            {"stage": stage, "slug": slug, "side": outcome_side,
+             "price": str(price), "qty": str(qty),
+             "post_only": bool(post_only),
+             "preview": q1._scalar_fields(po, 400)},
+            separators=(",", ":"), default=str), flush=True)
 
     fresh = q1.outcome_bbo(t, slug, outcome_side)
     if post_only and price >= fresh["ask"]:

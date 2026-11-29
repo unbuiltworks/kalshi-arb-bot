@@ -1,0 +1,7 @@
+#!/bin/bash
+# read-only two-venue market recorder; restarts the driver if it dies, until 1 Dec 06:30Z
+cd <scratchpad>/mk_inv
+while [ $(date +%s) -lt 1796106600 ]; do
+  pgrep -f "mk_inv/mkt_driver2.py" >/dev/null || setsid nohup python3 -I <scratchpad>/mk_inv/mkt_driver2.py <scratchpad>/rec_mkts 1796106600 >> <scratchpad>/rec_mkts/driver.log 2>&1 < /dev/null &
+  sleep 60
+done

@@ -154,8 +154,12 @@ def load_cross_venue(paths: Iterable[str]) -> Dict[str, List[dict]]:
         op = gzip.open if p.endswith(".gz") else open
         with op(p, "rt") as fh:
             for line in fh:
-                r = json.loads(line)
-                if "games" in r or "slug" not in r:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue      # truncated line: tape still being written
+                if not isinstance(r, dict) or "games" in r or \
+                        "slug" not in r:
                     continue
                 if r.get("ub") is None or r.get("ua") is None:
                     continue
@@ -359,6 +363,15 @@ class Market:
                 return
         else:
             hit = ask < px if through else ask <= px
+            if not hit and self.sim["fill"] == "sweep":
+                # our bid is better than the recorded best bid and that
+                # bid then FELL: a seller swept the touch and would have
+                # hit the better bid first (touch fills count too)
+                bid = f["yes_bid"] if side == "YES" else ONE - f["yes_ask"]
+                prev = o.get("seen_bid")
+                hit = ask <= px or (prev is not None and px > prev and
+                                    bid < prev)
+                o["seen_bid"] = bid
             if not hit or o["left"] <= 0:
                 return
             q = o["left"]
@@ -560,6 +573,9 @@ class Market:
             if self.policy.get("price_adds"):
                 qc["adds_priced_externally"] = True
         self._extra = extra
+        if self.policy.get("depth_ticks") is not None:
+            # offline knob (EXPLORATORY: production rests 1 tick behind)
+            qc["depth_ticks"] = int(self.policy["depth_ticks"])
         # sides the pausing move threatens (pause_side: only the side whose
         # price is FALLING can be run over; otherwise both, as before)
         p_sides = set()
@@ -648,6 +664,78 @@ class Market:
                 want[hv_] = None
                 self._why[hv_] = "paused_heavy"
                 self.decisions["paused_heavy"] += 1
+        # fair_peg (offline knob; openings/extensions only): rest the bid
+        # at the highest tick that still has the required edge against the
+        # independent fair (fair_side - ev_fill_loss - edge_min), never
+        # closer to the touch than production's depth. Only ever DEEPER.
+        if self.policy.get("fair_peg") and mid is not None:
+            need = D(str(self.policy.get("ev_fill_loss", "0"))) + \
+                D(str(self.policy.get("edge_min") or "0"))
+            for s in ("YES", "NO"):
+                tg = want[s]
+                if tg is None or tg["role"] == "complete":
+                    continue
+                fair_s = mid if s == "YES" else ONE - mid
+                capx = ((fair_s - need) / tick).to_integral_value(
+                    rounding="ROUND_FLOOR") * tick
+                if self.policy.get("fair_peg") == "inside":
+                    # EXPLORATORY (production rests >= 1 tick behind):
+                    # the bid may also JOIN or IMPROVE the touch, never
+                    # reaching the ask (maker only)
+                    ask_s = f["yes_ask"] if s == "YES" \
+                        else ONE - f["yes_bid"]
+                    capx = min(capx, ask_s - tick)
+                    if D(str(PRODUCTION_CFG["px_min"])) <= capx <= \
+                            D(str(PRODUCTION_CFG["px_max"])) and \
+                            capx != tg["px"]:
+                        want[s] = dict(tg, px=capx)
+                        self.decisions["tf_pegged"] += 1
+                elif tg["px"] > capx and \
+                        capx >= D(str(PRODUCTION_CFG["px_min"])):
+                    want[s] = dict(tg, px=capx)
+                    self.decisions["tf_pegged"] += 1
+        # intl_book_edge (offline knob; openings/extensions only): price
+        # against the international BOOK EDGE of this leg, not its mid:
+        # bid <= international best bid for the side - x (YES: ib - x;
+        # NO: (1 - ia) - x). book_peg "inside" lets the bid join / improve
+        # the venue touch up to that cap (never reaching the ask);
+        # otherwise it only ever moves the production bid DEEPER.
+        ibe = self.policy.get("intl_book_edge")
+        if ibe is not None:
+            for s in ("YES", "NO"):
+                tg = want[s]
+                if tg is None or tg["role"] == "complete":
+                    continue
+                if f["ib"] is None or f["ia"] is None:
+                    want[s] = None
+                    self.decisions["tf_no_fair"] += 1
+                    continue
+                ref = f["ib"] if s == "YES" else ONE - f["ia"]
+                if flip:
+                    ref = (ONE - f["ia"]) if s == "YES" else f["ib"]
+                capx = ((ref - D(str(ibe))) / tick).to_integral_value(
+                    rounding="ROUND_FLOOR") * tick
+                if self.policy.get("book_peg") == "inside":
+                    ask_s = f["yes_ask"] if s == "YES" \
+                        else ONE - f["yes_bid"]
+                    px_ = min(capx, ask_s - tick)
+                else:
+                    px_ = min(tg["px"], capx)
+                if not D(str(PRODUCTION_CFG["px_min"])) <= px_ <= \
+                        D(str(PRODUCTION_CFG["px_max"])):
+                    want[s] = None
+                    self.decisions["tf_book_edge"] += 1
+                elif px_ != tg["px"]:
+                    want[s] = dict(tg, px=px_)
+                    self.decisions["tf_book_pegged"] += 1
+        # us_spread_min (offline knob): openings/extensions only while the
+        # venue's own spread is at least this wide
+        usm = self.policy.get("us_spread_min")
+        if usm is not None and f["yes_ask"] - f["yes_bid"] < D(str(usm)):
+            for s in ("YES", "NO"):
+                if want[s] is not None and want[s]["role"] != "complete":
+                    want[s] = None
+                    self.decisions["tf_spread_narrow"] += 1
         if not self.allow_new:
             for s_ in ("YES", "NO"):
                 if want[s_] is not None and want[s_]["role"] != "complete":
@@ -661,6 +749,11 @@ class Market:
             if tg is None or tg["role"] == "complete":
                 continue
             if mid is None:
+                if self.sim.get("guard_require"):
+                    # production default (INTL_GUARD_REQUIRE=1): no fresh
+                    # international fair, no opening
+                    want[s] = None
+                    self.decisions["guard_no_fair"] += 1
                 continue                 # guard not requiring: no change
             fair_s = mid if s == "YES" else ONE - mid
             if tg["px"] > fair_s - margin:
@@ -1184,6 +1277,15 @@ class Market:
                  else ZERO)
             if fair_s - px < need:
                 return "tf_negative_ev"
+        sg = pol.get("strengthen")
+        if sg is not None:
+            # only while the fair for this side ROSE by >= strengthen over
+            # the weaken_s window (the venue may be lagging in our favour)
+            if fair_s is None or len(self.tf_fh) < 2:
+                return "tf_not_strengthening"
+            d0 = self.tf_fh[-1][1] - self.tf_fh[0][1]
+            if (d0 if s == "YES" else -d0) < D(str(sg)):
+                return "tf_not_strengthening"
         wk = D(str(pol.get("weaken", "0")))
         if wk > 0 and fair_s is not None and len(self.tf_fh) > 1:
             d = self.tf_fh[-1][1] - self.tf_fh[0][1]

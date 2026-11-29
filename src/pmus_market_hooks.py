@@ -31,6 +31,29 @@ controller behaves exactly as before (flag_off_equivalence.py).
                           (default 0.03). Measured 29 Nov: international
                           moneylines are ~1c wide, but CFB totals averaged
                           15c -- the mid of such a book is not a fair.
+  PMUS_RN1_MKT_FAIR_MODE  mid (default) | book. `book`: for a line market the
+                          conservative fair is the international BOOK
+                          itself -- a YES bid is measured against the
+                          international best bid, a NO bid against one minus
+                          the best ask (the engine's settled band is widened
+                          to them) -- and the width limit becomes
+                          PMUS_RN1_MKT_BOOK_MAX_WIDTH (default 0.08). A wide
+                          book then LOWERS the bid instead of refusing it.
+                          Never a higher bid than `mid` mode gives.
+  PMUS_RN1_MKT_MAX_ACTIVE at most this many line / prop markets held at once
+                          across all games (default 0 = no extra bound; a
+                          probe sets 2). It only refuses selections.
+  PMUS_RN1_MKT_REFUSE     families (league:kind:period) never admitted
+                          because the international book failed the
+                          independence check (analysis/l5/sports/
+                          market_types/independence.py: the same top-of-book
+                          size on both venues = one market maker quoting
+                          both). Default empty: on 29 Nov no family failed
+                          (CFB spread/total and NHL total PASS; the rest
+                          are not yet recorded -- see PMUS_RN1_MKT_FAMILIES).
+  PMUS_RN1_MKT_FAMILIES   optional ALLOWLIST of families; empty = every
+                          family not refused. A malformed entry admits
+                          nothing.
   PMUS_RN1_PROP_YES_ONLY  1 = a player prop may be bid on its YES side only
                           (see settlement_equivalence); default 0 = props
                           are refused even when `prop` is listed.
@@ -197,11 +220,15 @@ class MarketTypes:
                  gamma_get: Callable[[str], Any], *,
                  log: Optional[Callable] = None,
                  clock: Callable[[], float] = time.time,
-                 kinds: Optional[Iterable[str]] = None):
+                 kinds: Optional[Iterable[str]] = None,
+                 register_siblings: bool = True):
         self.pm_get, self.gamma_get = pm_get, gamma_get
         self.log = log or (lambda *a, **k: None)
         self.clock = clock
         self.kinds = tuple(kinds) if kinds is not None else enabled_kinds()
+        #: False for the shadow's own instance: nothing it verifies is
+        #: registered with the engine (alias_states, guard)
+        self.register_siblings = bool(register_siblings)
         self.sports = _csv("PMUS_RN1_MKT_SPORTS", "nba,nhl,nfl,cbb,cfb")
         self.periods = _csv("PMUS_RN1_MKT_PERIODS", "fg")
         self.per_event = int(os.getenv("PMUS_RN1_MKT_PER_EVENT", "2"))
@@ -219,6 +246,26 @@ class MarketTypes:
             "PMUS_RN1_PROP_MAX_FAIR_AGE_S", "5"))
         self.max_intl_spread = float(os.getenv(
             "PMUS_RN1_MKT_MAX_INTL_SPREAD", "0.03"))
+        self.fair_mode = os.getenv("PMUS_RN1_MKT_FAIR_MODE",
+                                   "mid").strip().lower()
+        if self.fair_mode not in ("mid", "book"):
+            self.fair_mode = "mid"
+        if self.fair_mode == "book":
+            self.max_intl_spread = float(os.getenv(
+                "PMUS_RN1_MKT_BOOK_MAX_WIDTH", "0.08"))
+        try:
+            self.max_active = max(0, int(os.getenv(
+                "PMUS_RN1_MKT_MAX_ACTIVE", "0")))
+        except ValueError:
+            self.max_active = 1            # unreadable bound = tightest
+        self.refuse = set(_csv("PMUS_RN1_MKT_REFUSE", ""))
+        fams = _csv("PMUS_RN1_MKT_FAMILIES", "")
+        #: None = no allowlist; a malformed entry leaves an allowlist that
+        #: matches nothing (fail closed)
+        self.families = None if not fams else {
+            f for f in fams if len(f.split(":")) == 3}
+        if fams and len(self.families) != len(fams):
+            self.families = set()
         self.stop = False
         self._lock = threading.Lock()
         #: event -> {"sibling": aec slug, "game_start": epoch}
@@ -320,6 +367,12 @@ class MarketTypes:
                     raise MT.Refusal("event_mismatch")
                 if kind == "prop" and spec["stat"] not in self.prop_stats:
                     raise MT.Refusal("prop_stat_not_enabled")
+                family = "%s:%s:%s" % (spec["league"], kind, spec["period"])
+                if family in self.refuse:
+                    raise MT.Refusal("family_not_independent")
+                if self.families is not None and \
+                        family not in self.families:
+                    raise MT.Refusal("family_not_allowlisted")
                 r = MT.resolve(spec, m, ie, periods=self.periods,
                                prop_yes_only=self.prop_yes_only)
             except MT.Refusal as exc:
@@ -346,12 +399,13 @@ class MarketTypes:
                          if r["event"] == ev and s not in ok]:
                 self.res.pop(slug, None)
                 self._targets.pop(slug, None)
-                _SIBLING.pop(slug, None)
+                self._unregister(slug)
                 self.lost[slug] = "verification_lost"
             for slug, r in ok.items():
                 self.res[slug] = r
                 self.lost.pop(slug, None)
-                _SIBLING[slug] = str(info.get("sibling"))
+                if self.register_siblings:
+                    _SIBLING[slug] = str(info.get("sibling"))
             for slug in [s for s, t in self._targets.items()
                          if t["event"] == ev]:
                 self._targets.pop(slug, None)
@@ -378,7 +432,7 @@ class MarketTypes:
             for slug in [s for s, r in self.res.items() if r["event"] == ev]:
                 self.res.pop(slug, None)
                 self._targets.pop(slug, None)
-                _SIBLING.pop(slug, None)
+                self._unregister(slug)
                 self.lost[slug] = why
 
     def _expire(self, want: set) -> None:
@@ -390,7 +444,15 @@ class MarketTypes:
                 self._targets.pop(slug, None)
                 self.lost[slug] = "verification_stale"
                 if r["event"] not in want:
-                    _SIBLING.pop(slug, None)
+                    self._unregister(slug)
+
+    def _unregister(self, slug: str) -> None:
+        """Drop the engine-visible state alias of a market this instance
+        registered. An instance that registers nothing (the shadow's own
+        verifier) removes nothing either: it must never take away an alias
+        the LIVE verifier holds for the same market."""
+        if self.register_siblings:
+            _SIBLING.pop(slug, None)
 
     # ----------------------------------------------------------- answers
     def verified(self, slug: str) -> Optional[Dict[str, Any]]:
@@ -479,6 +541,24 @@ class MarketTypes:
         if why:
             self.stats["side_blocks"] += 1
         return why
+
+    def widen_band(self, slug: str, guard: Any, lo: Any, hi: Any,
+                   source: str) -> Tuple[Any, Any, str]:
+        """MARKET-TYPES HOOK (rn1_directional_prob). In `book` mode a line
+        market's settled band is widened to the international best bid /
+        best ask; it can only widen. Moneylines and `mid` mode: unchanged.
+        No fresh two-sided quote: unchanged (side_why refuses the bid)."""
+        if self.fair_mode != "book" or not is_non_moneyline(slug) or \
+                lo is None or hi is None:
+            return lo, hi, source
+        try:
+            it = guard.intl.fresh(self.token(slug), guard.max_age)
+            b, a = D(str(it["bid"])), D(str(it["ask"]))
+            if not (D(0) < b < a < D(1)):
+                return lo, hi, source
+            return min(D(str(lo)), b), max(D(str(hi)), a), source + "_book"
+        except Exception:                                # noqa: BLE001
+            return lo, hi, source
 
     @staticmethod
     def _fair_quote(guard: Any, tok: Any) -> Tuple[Optional[float],

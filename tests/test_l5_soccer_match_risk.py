@@ -484,3 +484,74 @@ def test_replay_loader_and_sum_consistency(tmp_path):
     # mids 0.50 + 0.26 + 0.25 = 1.01 -> within 0.04 in every bucket
     assert c["buckets_all_three"] == 3 and c["share_within_tol"] == 1.0
     assert c["median_abs_dev"] == 0.01
+
+
+# ------------------------------------------- brute force (review 29 Nov)
+def _brute_worst(book, rest):
+    """True worst P&L of one match: every result (exactly one of home /
+    draw / away wins) x every subset of resting bids filling in full, plus
+    half fills (P&L is linear in each fill, so extremes already suffice)."""
+    import itertools
+    worst = None
+    for r in OUTS:
+        for fills in itertools.product((D(0), D("0.5"), D(1)),
+                                       repeat=len(rest)):
+            v = D(0)
+            for o, (yq, yc, nq, nc) in book.items():
+                v += (D(yq) if o == r else D(nq) if o != r else 0) - \
+                    D(yc) - D(nc)
+            for f, (o, sd, px, q) in zip(fills, rest):
+                pay = D(1) if ((o == r) == (sd == "YES")) else D(0)
+                v += f * D(q) * (pay - D(px))
+            worst = v if worst is None or v < worst else worst
+    return worst
+
+
+def test_joint_worst_never_undercounts_brute_force(on):
+    import random
+    rnd = random.Random(251)
+    slugs = dict(zip(OUTS, (H, DR, A)))
+    for trial in range(400):
+        e = _engine()
+        book, rest = {}, []
+        for o in OUTS:
+            yq, nq = rnd.choice(("0", "1", "2", "3")), \
+                rnd.choice(("0", "0", "1", "2"))
+            yc = str(D(yq) * D(rnd.choice(("0.20", "0.33", "0.45", "0.6"))))
+            nc = str(D(nq) * D(rnd.choice(("0.30", "0.50", "0.71"))))
+            orders = []
+            for _ in range(rnd.choice((0, 0, 1, 2))):
+                od = (rnd.choice(("YES", "NO")),
+                      rnd.choice(("0.10", "0.25", "0.40", "0.55", "0.70")),
+                      rnd.choice(("1", "2", "4")))
+                orders.append(od)
+                rest.append((o,) + od)
+            mk = _mk(e, slugs[o], pos=(yq, nq), cost=(yc, nc), orders=orders)
+            mk["orders"]["pilot"] = {"side": "YES", "px": "0.4", "qty": "0",
+                                     "filled": "0", "open": False,
+                                     "stage": "rn1_open", "placed_at": 1.0}
+            book[o] = (yq, yc, nq, nc)
+        extra = None
+        if trial % 2:
+            o = rnd.choice(OUTS)
+            extra = (slugs[o], rnd.choice(("YES", "NO")),
+                     D(rnd.choice(("0.15", "0.35", "0.5"))),
+                     D(rnd.choice(("1", "3"))))
+            rest_x = rest + [(o, extra[1], extra[2], extra[3])]
+        else:
+            rest_x = rest
+        true = _brute_worst(book, rest_x)
+        per = sum(min(D(b[0]), D(b[2])) - D(b[1]) - D(b[3])
+                  for b in book.values())
+        held = _brute_worst(book, [])
+        # exact match worst held (book adjust) and joint resting increment
+        assert per + e.rn1_soccer_book_adjust() == held, trial
+        modelled = per + e.rn1_soccer_book_adjust() - \
+            e.own_resting_worst(extra=extra)
+        assert modelled <= true, (trial, modelled, true)
+        assert modelled == true, (trial, modelled, true)
+        assert e.portfolio_worst(extra=extra) == true, trial
+        g = e.rn1_soccer_group(H, extra=None if extra is None else
+                               (extra[0], extra[1], extra[2], extra[3]))
+        assert SF.match_worst(g["holdings"], g["outcomes"],
+                              g["resting"]) == true

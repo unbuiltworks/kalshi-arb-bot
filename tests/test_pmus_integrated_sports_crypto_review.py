@@ -15,6 +15,7 @@ Two questions, answered by tests only (no network, no orders):
    reward_aware block.
 """
 import inspect
+import types
 import json
 import time
 from decimal import Decimal as D
@@ -1872,3 +1873,855 @@ def test_a_missing_or_stale_cross_service_document_means_the_slow_rate():
     # with a URL but no back-off rate set, "slow" is the old 1 request/s
     b2, _c2 = _sched(rps=2.0, shared_required=True)
     assert b2.rate() == 1.0
+
+
+# =====================================================================
+# 8. market shadow (PMUS_RN1_MKT_SHADOW) and the de-vig band
+# =====================================================================
+import copy as _copy  # noqa: E402
+
+from src import pmus_market_shadow as MSH  # noqa: E402
+from src import pmus_directional_alloc as DA  # noqa: E402
+from tests import test_pmus_market_shadow as TSH  # noqa: E402
+
+
+def test_shadow_and_band_default_off(tmp_path, monkeypatch):
+    monkeypatch.delenv("PMUS_RN1_MKT_SHADOW", raising=False)
+    assert M.SHARP_DEVIG_BAND is False
+    assert M.sharp_band_keys(("0.4", "0.5")) == {}
+    assert M.sharp_band_of({"fair_yes": "0.5"}) == (None, None, "")
+    e = M.Engine(FakeVenue(), M.Book(tmp_path / "s.json"))
+    assert e.mkt_shadow is None
+    import threading
+    assert not any(t.name == "market-shadow" for t in threading.enumerate())
+
+
+class _Hostile:
+    """A real-shaped venue for the shadow: the public GET works (and is
+    counted like the engine's own), EVERYTHING else raises."""
+
+    def __init__(self, pm_get):
+        self._pm, self.public, self.states = pm_get, [], {}
+
+    def gget(self, path):
+        self.public.append(path)
+        return self._pm(path)
+
+    def __getattr__(self, name):
+        raise AssertionError("the shadow path touched venue.%s" % name)
+
+
+def test_the_shadow_inside_a_real_engine_can_reach_nothing_but_public_reads(
+        tmp_path, monkeypatch):
+    """Review: run inside a real Engine on a venue whose place / cancel /
+    status / account / signed transport all raise. Through verification,
+    pricing, modelled fills, lost verifications, read errors and an HTTP
+    429 the shadow makes public GETs only and changes nothing the trading
+    path reads: the book, the slots, the guard's tables, the engine's
+    fair-stability history, the live verifier's state aliases."""
+    sh0, clock, seen, logs, book = TSH.build(monkeypatch)
+    v = _Hostile(sh0._raw_get)
+    monkeypatch.setenv("PMUS_RN1_MKT_SHADOW", "spread,total")
+    monkeypatch.setattr(MSH.MarketShadow, "start", lambda self: None)
+    monkeypatch.setattr(RN1, "ON", True)
+    v.__dict__["guard"] = None
+    v.__dict__["ws"] = None
+    v.__dict__["pws"] = None
+    e = M.Engine(v, M.Book(tmp_path / "s.json"))
+    sh = e.mkt_shadow
+    assert isinstance(sh, MSH.MarketShadow) and e.mkt is None
+    # the only way from the shadow to the venue is the public GET itself
+    assert sh._raw_get.__self__ is v and sh._raw_get.__func__ is \
+        _Hostile.gget
+    held = list(vars(sh).values()) + list(vars(sh.verifier).values())
+    assert not any(isinstance(x, (M.Engine, M.Book)) or x is v
+                   for x in held)
+    sh.clock = sh.verifier.clock = clock
+    sh.verifier.gamma_get = sh0.verifier.gamma_get
+    sh._clob = sh0._clob
+    sh.log = lambda kind, **kw: logs.append((kind, kw))
+    # engine state the shadow must never touch, with a LIVE alias for the
+    # very market the shadow also follows
+    mk = e.b.m(SPORT)
+    mk["pos"], mk["cost"] = {"YES": "2", "NO": "0"}, {"YES": "0.9", "NO": "0"}
+    mk["tf_fair_hist"] = [[1.0, "0.5"]]
+    live_alias = {TSH.ML.replace("aec-", "asc-") + "-neg-1pt5": TSH.ML}
+    monkeypatch.setattr(MH, "_SIBLING", dict(live_alias))
+    before = (_copy.deepcopy(e.b.d), e.active(), e.slots_used(),
+              dict(MH._SIBLING))
+    n_rows = 0
+    for i in range(8):
+        if i == 3:
+            book["intl"] = (0.40, 0.60)               # wide: no fair
+        if i == 4:
+            book["us"] = (0.40, 0.42)                 # modelled fill
+        if i == 5:                                    # verification lost
+            sh.verifier._read_at.clear()
+            monkeypatch.setattr(sh.verifier, "gamma_get", lambda p: [])
+        n_rows += sh.tick(sleep=lambda s: None)
+        clock.t += 20
+    assert n_rows > 0 and TSH.rows(logs)
+    # an HTTP 429 from the venue: the shadow stops reading, and only it
+    err = OSError("too many")
+    err.code = 429
+    monkeypatch.setattr(v, "_pm", lambda p: (_ for _ in ()).throw(err))
+    sh.verifier._read_at.clear()
+    sh._slate_at = -1e18
+    with pytest.raises(OSError):          # the shadow's own loop logs it
+        sh.tick(sleep=lambda s: None)
+    assert sh.paused() and sh.stats["http_429"] == 1
+    n = len(v.public)
+    for _ in range(5):
+        clock.t += 20
+        assert sh.tick(sleep=lambda s: None) == 0
+    assert len(v.public) == n                         # not one more read
+    clock.t += sh.pause_s
+    assert not sh.paused()
+    after = (e.b.d, e.active(), e.slots_used(), dict(MH._SIBLING))
+    assert after[0] == before[0] and after[1:] == before[1:]
+    assert e.guard is None and e.mkt is None
+    assert all(p.startswith(("/v1/events?", "/v1/events/slug/",
+                             "/v1/markets/")) for p in v.public)
+    json.dumps(sh.status(), default=str)
+    assert sh.status()["places_orders"] is False
+
+
+def test_the_shadow_verifier_never_removes_a_live_state_alias(monkeypatch):
+    """Review finding (fixed): the shadow's own verifier registered no
+    state alias but still REMOVED the shared one when it lost a
+    verification, dropped an event on a read error or expired a market --
+    taking the late-cutoff state away from a line market the live path
+    holds. An instance that registers nothing now removes nothing."""
+    sh, clock, seen, logs, _b = TSH.build(monkeypatch)
+    sh.tick(sleep=lambda s: None)
+    slugs = list(sh.verifier.res)
+    assert slugs
+    live = {s: TSH.ML for s in slugs}
+    monkeypatch.setattr(MH, "_SIBLING", dict(live))
+    sh.verifier._drop_event(TSH.EV, "read_error:X")          # read error
+    assert MH._SIBLING == live
+    sh.verifier._read_at.clear()
+    clock.t += 200
+    sh.tick(sleep=lambda s: None)                            # verified again
+    monkeypatch.setattr(sh.verifier, "gamma_get", lambda p: [])
+    sh.verifier._read_at.clear()
+    clock.t += 200
+    sh.tick(sleep=lambda s: None)                            # lost
+    assert not sh.verifier.res and MH._SIBLING == live
+    sh.verifier.res = {s: {"t": -1e9, "event": "gone"} for s in slugs}
+    sh.verifier._expire(set())                               # expired
+    assert MH._SIBLING == live
+    # the LIVE verifier still cleans up after itself
+    mt, _g = mkt_make(monkeypatch, kinds="moneyline,spread,total")
+    assert MH._SIBLING
+    mt._drop_event(EV, "read_error:X")
+    assert MH._SIBLING == {}
+
+
+def test_the_shadow_paces_its_venue_reads_whatever_the_latency(monkeypatch):
+    """Review finding (fixed): a tick read every market's book back to
+    back, as fast as the venue answered, on the same source IP as the
+    trading loop. Every venue read is now at least MIN_GAP_S after the
+    last: at most 4 a second at the default, 24 markets or 2,400."""
+    sh, clock, seen, logs, _b = TSH.build(monkeypatch)
+    assert sh.min_gap_s == 0.25
+    slept, t = [], [0.0]
+    monkeypatch.setattr(MSH.time, "monotonic", lambda: t[0])
+
+    def sleep(s):
+        slept.append(s)
+        t[0] += s
+    stamps = []
+    raw = sh._raw_get
+
+    def stamped(path):
+        stamps.append(t[0])
+        return raw(path)
+    sh._raw_get = stamped
+    for _ in range(6):
+        sh.tick(sleep=sleep)
+        clock.t += 20
+        sh.verifier._read_at.clear()
+        sh._slate_at = -1e18
+    gaps = [b - a for a, b in zip(stamps, stamps[1:])]
+    assert len(stamps) >= 18 and min(gaps) >= 0.25 - 1e-9
+    assert sh.stats["venue_reads"] == len(stamps)
+    # five failures in a row stop it as well
+    monkeypatch.setattr(sh, "_raw_get", lambda p: (_ for _ in ()).throw(
+        OSError("down")))
+    for _ in range(5):
+        with pytest.raises(OSError):
+            sh._paced_get("/v1/markets/x/book")
+    assert sh.paused() and sh.stats["pauses"] == 1
+    with pytest.raises(MSH.MarketShadow.Paused):
+        sh._paced_get("/v1/markets/x/book")
+
+
+def test_shadow_reads_are_in_the_engines_gateway_counters():
+    v = M.Venue.__new__(M.Venue)
+    v.gw = type("G", (), {"http_get_json": staticmethod(lambda p: {})})()
+    sh = MSH.MarketShadow(v.gget, lambda p: [], lambda p: {},
+                          kinds=("spread",))
+    sh._sleep = lambda s: None
+    sh._paced_get("/v1/markets/asc-nba-a-b-2026-11-29-neg-1pt5/book")
+    sh._paced_get("/v1/events/slug/nba-a-b-2026-11-29")
+    assert sum(v._gw_stats["by_route"].values()) == 2
+
+
+def test_shadow_tick_costs_milliseconds_of_cpu_at_24_markets(monkeypatch):
+    """The tick runs on its own daemon thread, off the order path; this
+    bounds what it can take from the trading loop through the interpreter
+    lock: CPU per tick with instant readers, 24 markets."""
+    sh, clock, seen, logs, _b = TSH.build(monkeypatch)
+    sh.tick(sleep=lambda s: None)
+    one = dict(next(iter(sh.verifier.res.values())))
+    tg = dict(next(iter(sh.verifier._targets.values())))
+    for i in range(24):
+        s = "asc-nba-t%02d-u%02d-2026-11-29-neg-1pt5" % (i, i)
+        sh.verifier.res[s] = dict(one, event="nba-t%02d-u%02d-2026-11-29"
+                                  % (i, i))
+        sh.verifier._targets[s] = dict(tg, slug=s, event=sh.verifier.res[
+            s]["event"])
+    sh.max_markets = 24
+    sh.verifier._want = {}
+    sh._slate_at = clock.t
+    best = 9e9
+    for _ in range(5):
+        clock.t += 20
+        t0 = time.process_time()
+        n = sh.tick(sleep=lambda s: None)
+        best = min(best, time.process_time() - t0)
+    assert n == 24 and best < 0.05, best
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_the_devig_band_can_only_tighten_a_sportsbook_fair(monkeypatch,
+                                                           seed):
+    """PMUS_SHARP_DEVIG_BAND=1: whatever band is stored, the conservative
+    fair is never above the point fair for YES nor above (1 - point) for
+    NO -- a band that does not contain the point fair, or is missing, is
+    refused outright. With the flag off the consumer is the point fair."""
+    rng = random.Random(seed)
+    for _ in range(500):
+        p = D(rng.randrange(5, 96)) / 100
+        lo = p + D(rng.randrange(-8, 9)) / 100
+        hi = p + D(rng.randrange(-8, 9)) / 100
+        st = {"fair_yes": str(p), "fair_yes_lo": str(lo),
+              "fair_yes_hi": str(hi)}
+        monkeypatch.setattr(M, "SHARP_DEVIG_BAND", False)
+        bd = M.sharp_band_of(st)
+        old = DA.probability(st["fair_yes"], bd[0], bd[1])
+        assert DA.fair_for(old, "YES") == p and \
+            DA.fair_for(old, "NO") == 1 - p
+        monkeypatch.setattr(M, "SHARP_DEVIG_BAND", True)
+        bd = M.sharp_band_of(st)
+        new = DA.probability(st["fair_yes"], bd[0], bd[1])
+        if new is None:
+            assert not (0 < lo <= p <= hi < 1)       # refused: no bid
+            continue
+        assert DA.fair_for(new, "YES") <= DA.fair_for(old, "YES")
+        assert DA.fair_for(new, "NO") <= DA.fair_for(old, "NO")
+    assert M.sharp_band_of({"fair_yes": "0.5"}) is None      # no band
+
+
+# =====================================================================
+# 9. atomic placement, adaptive rate, private-stream wire correction
+# =====================================================================
+@pytest.mark.parametrize("rps", [1.0, 2.0])
+def test_an_atomic_placement_never_takes_the_cancel_reserve(rps):
+    """sequence(n): all n tokens or nothing, always above the cancel
+    reserve, never from the emergency bucket; a cancel right after it goes
+    at once; a refused sequence sent nothing and wasted no preview."""
+    b, c = _sched(rps=rps, emergency_rps=0.5, emergency_burst=4.0)
+    rng = random.Random(int(rps))
+    sent = {"preview": 0, "order": 0, "deferred": 0}
+    for i in range(500):
+        kind = "completion" if i % 6 == 0 else "opening"
+        try:
+            with b.sequence(2, kind, "m%d" % (i % 8)):
+                assert b._tokens >= b.cancel_reserve - 1e-9
+                b.acquire_route("normal", "POST", "/v1/order/preview")
+                sent["preview"] += 1
+                b.acquire_route("normal", "POST", "/v1/orders")
+                sent["order"] += 1
+        except RB.BudgetDeferred:
+            sent["deferred"] += 1
+        assert b._etok == 4.0 and b.stats["emergency_used"] == 0
+        t0 = c.t
+        used = b.stats["emergency_used"]
+        b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+        assert c.t == t0                              # never delayed
+        b._etok = 4.0
+        b.stats["emergency_used"] = used
+        c.t += rng.choice([0.0, 0.2, 0.7])
+    assert sent["preview"] == sent["order"] > 50      # no wasted preview
+    assert sent["order"] + sent["deferred"] == 500
+    st = b.stats["by_priority"]
+    assert st["completion"] > 0 and st["opening"] > 0
+    # a preview the venue refuses returns the order's token
+    c.t += 30
+    with b._lock:
+        b._refill()
+    tok = b._tokens
+    with b.sequence(2, "opening", "m1"):
+        b.acquire_route("normal", "POST", "/v1/order/preview")
+    assert b._tokens == tok - 1 and b.stats["sequence_returned"] == 1
+
+
+def test_placement_context_is_a_plain_lane_unless_the_flag_is_set(
+        monkeypatch):
+    b, _c = _sched()
+    t = types.SimpleNamespace(budget=b)
+    monkeypatch.delenv("PMUS_REQ_SCHED_ATOMIC_PLACE", raising=False)
+    assert type(RS.placement(t, "opening", "m")).__name__ == "_Lane"
+    monkeypatch.setenv("PMUS_REQ_SCHED_ATOMIC_PLACE", "1")
+    assert type(RS.placement(t, "opening", "m")).__name__ == "_Sequence"
+    plain = types.SimpleNamespace(budget=RB.RequestBudget())
+    assert type(RS.placement(plain, "opening", "m")).__name__ == "_Null"
+    assert M.SKIP_PREVIEW is False
+
+
+def test_the_adaptive_ceiling_only_ever_lowers_the_rate():
+    b, c = _sched(rps=2.0, adaptive=True, cooldown_s=15.0)
+    rng = random.Random(3)
+    cuts = 0
+    for _ in range(3000):
+        if rng.random() < 0.02:
+            b.note_429()
+            cuts += 1
+        c.t += rng.choice([1.0, 5.0, 60.0])
+        assert 0.25 - 1e-9 <= b.rate() <= 2.0
+        t0 = c.t
+        b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+        assert c.t - t0 <= b.cancel_wait_s + 0.11
+    assert cuts > 20 and b.stats["adaptive_cuts"] > 5
+    c.t += 3600 * 2
+    assert b.rate() == 2.0 and b.ceiling() is None
+    off, _c2 = _sched(rps=2.0)
+    off.note_429()
+    assert off.ceiling() is None and off.rate() == 2.0
+
+
+def test_the_private_stream_proves_nothing_without_a_fresh_full_snapshot():
+    """Rejected connection, no snapshot, a partial snapshot, a stale one:
+    `proves_unchanged` is None (polling as before). The only outbound
+    frame is `subscribe`."""
+    assert PWS.OUTBOUND_FRAME_KEYS == frozenset({"subscribe"})
+    with pytest.raises(Exception):
+        PWS.guard_outbound({"heartbeat": {}})
+    for bad in ({"order": {}}, {"cancel": {}}, {"unsubscribe": {}}):
+        with pytest.raises(Exception):
+            PWS.guard_outbound(bad)
+    c = _Clk()
+    c.t = 100.0
+    s = PWS.OrderStream(clock=c.clock)
+    s.connected = True
+    s.note_alive()
+    assert s.healthy() is False                       # no snapshot at all
+    assert s.proves_unchanged("o1", "0", 99.0) is None
+    for _ in range(PWS.REJECT_AFTER):
+        s.ingest({"error": "invalid_message"})
+    assert s.rejected and s.healthy() is False
+    assert s.proves_unchanged("o1", "0", 99.0) is None
+    # a snapshot aged past its limit proves nothing even with pongs
+    s2 = PWS.OrderStream(clock=c.clock)
+    s2.connected = True
+    s2.snapshot_t = s2.last_snapshot_t = c.t
+    s2._rows["o1"] = {"state": "ORDER_STATE_NEW", "cumQuantity": "0"}
+    s2.note_alive()
+    c.t += PWS.SNAPSHOT_MAX_AGE_S + 1
+    s2.note_alive()
+    assert s2.healthy() is False
+    assert s2.proves_unchanged("o1", "0", c.t - 1) is None
+
+
+# =====================================================================
+# 10. crypto lane window (PMUS_CRYPTO_LANE_WINDOW): crypto alone while
+#     sports is locked
+# =====================================================================
+from tests.test_pmus_durable_reservations import capped, win  # noqa: E402,F401
+
+LINE = "asc-nba-lal-mem-2026-11-29-neg-1pt5"
+
+
+def _lane(e, v, monkeypatch, a=-60, b=3600):
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(a, b))
+    ra_arm(monkeypatch)
+    sel(e, v)
+    e.feed_sync()
+
+
+def test_lane_window_default_unset_and_timezone_less_is_closed():
+    now = time.time()
+    assert CR.LANE_WINDOW == "" and not CR.lane_window(now)["set"]
+    from datetime import datetime, timedelta, timezone
+    n = datetime.now(timezone.utc)
+    naive = "window:%s/%s" % (
+        (n - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S"),
+        (n + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S"))
+    for bad in (naive, naive.replace("/", "Z/", 1), "window:/", "window:",
+                "WINDOW", "window:2026-11-30T08:00:00Z",
+                win(-60, 3600).replace("window:", "win:"),
+                win(-60, 86400 + 61), win(10, 10)):
+        w = CR.lane_window(now, bad)
+        assert w["set"] and not w["open"], bad
+        assert w["why"] == "lane_window_invalid", bad
+    assert CR.lane_window(now, win(-60, 3600))["open"]
+
+
+def test_no_sports_order_of_any_kind_passes_the_lock_through_the_lane(
+        capped, monkeypatch):
+    """With the lane window in force: every sports stage, a sports stage on
+    a crypto market, a crypto stage on a sports / line / BTC market, a
+    taker, and a batch child are all still refused by the account lock or
+    the lane's own choke point. Only the lane's own maker order goes."""
+    e, v = capped
+    _lane(e, v, monkeypatch)
+    monkeypatch.setattr(e, "depth_block", lambda *a, **k: None)
+    monkeypatch.setattr(e, "scope_block", lambda *a, **k: None)
+    monkeypatch.setattr(e, "account_fresh", lambda: True)
+    monkeypatch.setattr(M, "ALLOW_TAKER", True)
+    assert e.crypto_lane_active(time.time())
+    out = logs(monkeypatch)
+    cases = []
+    for stage in ("rn1_open", "rn1_extend", "two_sided_open",
+                  "two_sided_open_rewarded", "two_sided_extend",
+                  "two_sided_complete", "two_sided_complete_taker",
+                  "two_sided_exit", "crypto_open", "crypto_complete"):
+        for slug in (SPORT, LINE, v.btc):
+            cases.append((slug, stage, True))
+    for stage in ("rn1_open", "two_sided_complete", "two_sided_exit"):
+        cases.append((v.eth, stage, True))
+    for stage in CR.STAGES:
+        cases.append((v.eth, stage, False))               # taker
+    for slug, stage, po in cases:
+        e.place(slug, "YES", D("0.44"), D("2"), stage, post_only=po)
+    assert not v.orders, [o for o in v.orders.values()]
+    kinds = {k for k, _kw in out if k.startswith("place_refused")}
+    assert kinds <= {"place_refused_submission_lock", "place_refused_crypto",
+                     "place_refused_stale_completion"}
+    # a batch child is judged at the same lock line
+    monkeypatch.setattr(BO, "ON", True)
+    BO.begin(e)
+    e.place(SPORT, "YES", D("0.44"), D("2"), "rn1_open")
+    assert e._batch_q == []
+    e._batch_q = None
+    # ... while the lane's own maker order is sent
+    e.place(v.eth, "YES", D("0.47"), D("10"), "crypto_open")
+    assert [o["stage"] for o in v.orders.values()] == ["crypto_open"]
+
+
+@pytest.mark.parametrize("what,flat", [
+    ("nothing", True),
+    ("paired_awaiting_settlement", True),
+    ("settled_unpaired", True),
+    ("open_order", False), ("open_completion", False),
+    ("unpaired", False), ("unpaired_closed_unsettled", False),
+    ("reservation", False), ("restored_reservation", False),
+    ("line_market_unpaired", False), ("unreadable", False)])
+def test_sports_flat_is_judged_at_the_gate_for_every_crypto_order(
+        capped, monkeypatch, what, flat):
+    e, v = capped
+    _lane(e, v, monkeypatch)
+    mk = e.b.m(SPORT)
+    if what == "paired_awaiting_settlement":
+        mk.update(pos={"YES": "4", "NO": "4"},
+                  cost={"YES": "1.9", "NO": "1.9"}, done=True)
+    elif what == "settled_unpaired":
+        mk.update(pos={"YES": "4", "NO": "0"},
+                  cost={"YES": "1.9", "NO": "0"}, done=True, settle_px="0")
+    elif what in ("open_order", "open_completion"):
+        mk["orders"]["s"] = {"side": "YES", "px": "0.4", "qty": "2",
+                             "filled": "0", "open": True,
+                             "stage": "rn1_open" if what == "open_order"
+                             else "two_sided_complete"}
+    elif what == "unpaired":
+        mk.update(pos={"YES": "2", "NO": "0"}, cost={"YES": "0.9", "NO": "0"})
+    elif what == "unpaired_closed_unsettled":
+        mk.update(pos={"YES": "2", "NO": "0"},
+                  cost={"YES": "0.9", "NO": "0"}, done=True)
+    elif what == "reservation":
+        e.reserve_order(SPORT, "YES", D("0.4"), D("2"), "rn1_open")
+    elif what == "restored_reservation":
+        e.reserve_order(SPORT2, "YES", D("0.4"), D("2"), "rn1_open")
+        e.b.save()
+        e2 = M.Engine(v, M.Book(e.b.path))
+        assert e2.reserved_orders()[0]["restored"]
+        assert e2.sports_flat() == "sports_reservation:" + SPORT2
+        assert not e2.crypto_lane_active(time.time())
+    elif what == "line_market_unpaired":
+        e.b.m(LINE).update(pos={"YES": "0", "NO": "2"},
+                           cost={"YES": "0", "NO": "0.9"})
+    elif what == "unreadable":
+        mk["pos"] = {"YES": "junk", "NO": "0"}
+    assert (e.sports_flat() is None) is flat
+    assert e.crypto_lane_active(time.time()) is flat
+    n = len(v.orders)
+    e.place(v.eth, "YES", D("0.47"), D("10"), "crypto_open")
+    assert (len(v.orders) == n + 1) is flat
+    if not flat:
+        assert e.crypto_lane_permit(time.time()) is not None
+
+
+def test_the_lane_needs_the_lock_at_exactly_one_and_its_own_arming(
+        capped, monkeypatch):
+    e, v = capped
+    _lane(e, v, monkeypatch)
+    now = time.time()
+    assert e.crypto_lane_active(now)
+    from tests.test_pmus_durable_reservations import win as _w
+    for raw in ("", "0", "runtime", _w(-60, 3600), _w(-7200, -3600), "2",
+                "yes"):
+        monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, raw)
+        assert not e.crypto_lane_active(now), raw
+        assert e.crypto_lane_permit(now) is not None, raw
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    assert e.crypto_lane_active(now)
+    # halt, latch, arm key, approval and mode still gate the order itself
+    monkeypatch.setattr(e, "depth_block", lambda *a, **k: None)
+    for breaker in ("halt", "latch", "arm", "approval_window", "mode"):
+        n = len(v.orders)
+        with monkeypatch.context() as m:
+            if breaker == "halt":
+                m.setattr(e, "shared_halt", lambda: "HALT")
+            elif breaker == "latch":
+                e.b.d["safety_latch"] = {"why": "x", "id": "1"}
+            elif breaker == "arm":
+                m.delenv(CR.ARM_ENV)
+            elif breaker == "approval_window":
+                m.setenv(CR.APPROVAL_ENV, json.dumps(approval(
+                    not_after=(datetime_now_iso(-10)))))
+            elif breaker == "mode":
+                m.setattr(CR, "RA_ON", False)
+            e.place(v.eth, "YES", D("0.47"), D("10"), "crypto_open")
+            assert len(v.orders) == n, breaker
+        e.b.d["safety_latch"] = None
+    # the approval must repeat the window: another window disarms
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(-30, 1800))
+    assert CR.arm_state(time.time())["why"] == "approval_mismatch:reward_aware"
+
+
+def datetime_now_iso(delta_s):
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) + timedelta(seconds=delta_s)
+            ).isoformat()
+
+
+def test_the_window_end_and_a_lock_change_cancel_the_lanes_orders(
+        capped, monkeypatch):
+    e, v = capped
+    _lane(e, v, monkeypatch)
+    e.enforce_lock()
+    e.step_market(v.eth)
+    assert len(v.live(v.eth)) == 2
+    doc = M.registry_doc(e.b)
+    assert doc["submission_disabled"] is False
+    assert doc["sports_submission_disabled"] is True
+    assert doc["crypto_lane_window"] is True
+    assert doc["submission_enabled_for"] == ["crypto_open", "crypto_complete"]
+    assert {r["venue_order_id"] for r in doc["orders"]} == set(v.live())
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(-3600, -1))       # ended
+    e.enforce_lock()
+    assert not v.live()
+    doc = M.registry_doc(e.b)
+    assert doc["submission_disabled"] is True
+    assert "sports_submission_disabled" not in doc
+    assert "crypto_lane_window" not in doc
+
+
+def test_registry_is_unchanged_without_a_lane_window(capped, monkeypatch):
+    e, v = capped
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    e.enforce_lock()
+    doc = M.registry_doc(e.b)
+    assert doc["submission_disabled"] is True
+    assert not ({"sports_submission_disabled", "crypto_lane_window",
+                 "submission_enabled_for"} & set(doc))
+    # a safety latch is "disabled" whatever the lane window says
+    _lane(e, v, monkeypatch)
+    e.enforce_lock()
+    e.b.d["safety_latch"] = {"why": "x", "id": "1"}
+    doc = M.registry_doc(e.b)
+    assert doc["submission_disabled"] is True
+    assert "crypto_lane_window" not in doc
+
+
+def test_sports_gets_no_new_exposure_while_the_crypto_lane_is_not_flat(
+        capped, monkeypatch):
+    """Review finding (fixed): inside its window the crypto lane is sized
+    against the FULL loss room, no sports stop reserved. Nothing stopped a
+    sports window from then opening on top of crypto inventory that could
+    still lose its whole stop. With a lane window configured, a sports
+    opening is refused while the crypto lane holds an open order, unpaired
+    inventory or a reservation; sports completions are not."""
+    e, v = capped
+    _lane(e, v, monkeypatch)
+    assert e.crypto_shared_room() == D("1000")           # full room
+    e.step_market(v.eth)
+    yes = next(k for k, o in v.live(v.eth).items() if o["side"] == "YES")
+    v.fill(yes)
+    e.step_market(v.eth)
+    # the owner now opens a sports window
+    monkeypatch.delenv(M.SUBMISSION_LOCK_ENV)
+    assert not e.crypto_lane_active(time.time())
+    assert e.crypto_shared_room() == max(D(0), D("1000") - D(str(
+        M.PILOT_LOSS_USD)))
+    got = e.final_gate(SPORT, "YES", D("0.44"), D("2"), "rn1_open")
+    assert str(got).startswith("crypto_lane_not_flat:crypto_"), got
+    mk = e.b.m(SPORT2)
+    mk["pos"], mk["cost"] = {"YES": "2", "NO": "0"}, {"YES": "0.9", "NO": "0"}
+    assert e.final_gate(SPORT2, "NO", D("0.45"), D("2"),
+                        "two_sided_complete") is None
+    # crypto flat again (settled): sports opens as usual
+    for s_, m_ in e.b.d["markets"].items():
+        if CR.is_crypto(s_):
+            for o in m_["orders"].values():
+                o["open"] = False
+            m_["settle_px"], m_["done"] = "1", True
+    assert e.crypto_flat() is None
+    assert e.final_gate(SPORT, "YES", D("0.44"), D("2"), "rn1_open") is None
+    # without a lane window configured nothing of this applies
+    monkeypatch.setattr(CR, "LANE_WINDOW", "")
+    e.b.m(v.sol)["pos"] = {"YES": "3", "NO": "0"}
+    assert e.final_gate(SPORT, "YES", D("0.44"), D("2"), "rn1_open") is None
+
+
+@pytest.mark.parametrize("room", ["1000", "7.24", "5.00", "0.10"])
+def test_sequential_stage_a_stays_inside_its_stop_and_the_room(
+        stops, monkeypatch, room):
+    """Sports locked and flat, the lane window in force, no sports stop
+    reserved: through in-flight orders, restarts and adverse settlements
+    the lane's true worst case stays inside min($7 stop, lifetime room);
+    with less room than one contract it rests nothing."""
+    monkeypatch.setattr(CR, "ON", True)
+    monkeypatch.setattr(CR, "RA_ON", True)
+    monkeypatch.setattr(CR, "PER_MARKET_UNPAIRED_USD", "7")
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(-60, 3600))
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    sent, low, restarts = 0, ZERO, 0
+    for seed in (31, 32, 33):
+        e = stops(None, 6.5, 7, room)
+        assert e.crypto_lane_active(time.time())
+        sim = Sim(e, random.Random(seed), room, ["crypto"])
+        assert e.crypto_shared_room() == D(room)        # nothing reserved
+
+        def restart(old, sim=sim):
+            n = M.Engine(FakeVenue(), M.Book(old.b.path))
+            n.since, n.pilot_block, n.daily_stopped = None, old.pilot_block, \
+                old.daily_stopped
+            n.account_risk = old.account_risk
+            return n
+        sim.restart = restart
+        for _ in range(2000):
+            before = sim.sent["crypto"]
+            sim.step()
+            w = sim.worst("crypto")
+            low = min(low, w)
+            assert w >= -D("7.000001")
+            if sim.sent["crypto"] > before:
+                assert sim.open_worst("crypto") >= \
+                    -max(ZERO, sim.room_now()) - D("0.000001")
+            assert sim.e.sports_flat() is None
+        sent += sim.sent["crypto"]
+        restarts += sim.restarts
+    if D(room) < D("0.20"):                 # under one contract at 0.20
+        assert sent == 0 and low == 0
+    else:
+        assert sent > 10 and low < 0
+        assert low >= -min(D("7"), D(room)) - D("0.000001") or D(room) > 7
+
+
+# =====================================================================
+# 11. batch id read-back, public read-rate pause
+# =====================================================================
+def test_public_rate_pause_keeps_a_held_markets_game_clock_fresh(
+        tmp_path, monkeypatch):
+    """Review finding (fixed): PMUS_TWO_SIDED_PUBLIC_RPS_MAX pauses
+    selection -- and selection is what reads the live list while the slots
+    are not full, so a HELD market's game state (late cutoff, ended) went
+    stale for as long as the pause lasted. The paused pass now still makes
+    that one read; with nothing held it makes none; nothing is selected."""
+    assert M.PUBLIC_RPS_MAX == 0
+    monkeypatch.setattr(M, "PUBLIC_RPS_MAX", 5.0)
+    monkeypatch.setattr(M, "LATE_CUTOFF", True)
+    monkeypatch.setenv(M.ENABLED_ENV, "YES")
+    v = FakeVenue()
+    reads = []
+    v.public_recent_rps = lambda: 9.0
+    v.live_sports = lambda: reads.append(1) or []
+    e = M.Engine(v, M.Book(tmp_path / "s.json"))
+    monkeypatch.setattr(e, "slate_targets",
+                        lambda: pytest.fail("selection ran while paused"))
+    e.select(v.account())
+    assert reads == []                         # nothing held: no read
+    e.b.m(SPORT)
+    e.select(v.account())
+    assert reads == [1] and e.active() == [SPORT]
+    v.public_recent_rps = lambda: 4.0          # under the limit: selects
+    monkeypatch.setattr(e, "slate_targets", lambda: [])
+    e.select(v.account())
+
+
+def test_a_batch_whose_ids_do_not_match_books_nothing_and_latches(
+        bat, monkeypatch):
+    """The venue returns the ids in another order: every returned id is
+    cancelled by id, nothing is booked from the answer, the children stay
+    reserved (and counted), the safety latch is set, nothing is re-sent.
+    In request order with matching records the batch books as before."""
+    e, v = bat
+    _meter(e, net="0", resid="0")
+    recs = {}
+    real = v.t.request
+
+    def swap(method, path, body=None, **kw):
+        out = real(method, path, body, **kw)
+        if path == BO.CREATE_PATH:
+            for b_, oid in zip(body["orders"], out["createdOrderIds"]):
+                recs[oid] = dict(b_)
+            out = {"createdOrderIds": list(reversed(out["createdOrderIds"]))}
+        return out
+    monkeypatch.setattr(v.t, "request", swap)
+    v.q1._order_status = lambda t, oid: recs[oid]
+    BO.begin(e)
+    e.place(BMK[0], "YES", D("0.48"), D("2"), "rn1_open")
+    e.place(BMK[1], "YES", D("0.47"), D("2"), "rn1_open")
+    with pytest.raises(BO.BatchAmbiguous):
+        BO.flush(e, M.log)
+    assert e.safety_latch()["why"] == "BATCH_ID_ORDER_UNVERIFIED"
+    assert not any(o.get("open") for m_ in e.b.d["markets"].values()
+                   for o in m_["orders"].values())
+    assert all(not o["open"] for o in v.orders.values())     # cancelled
+    assert len(e.reserved_orders()) == 2
+    assert e.own_resting_worst() == D("1.90")
+    n = len(_posts(v))
+    e.place(BMK[2], "YES", D("0.48"), D("2"), "rn1_open")    # latched
+    assert len(_posts(v)) == n and len(v.orders) == 2
+    # a record that lacks a field is not taken on trust either
+    body = dict(next(iter(recs.values())))
+    assert BO.record_matches(body, body) is None
+    for k in ("marketSlug", "price", "quantity"):
+        short = {x: y for x, y in body.items() if x != k}
+        assert BO.record_matches(short, body) is not None
+    assert BO.record_matches(None, body) == "unreadable"
+
+
+# =====================================================================
+# 12. market-types probe bound and book fair mode
+# =====================================================================
+def test_max_active_bounds_live_line_markets_at_selection_and_at_the_gate(
+        mkt_eng, monkeypatch):
+    e, v, mt, g = mkt_eng
+    assert MH.MarketTypes.__init__ and mt.max_active == 0     # default
+    acct = v.account()
+    mt.max_active = 1
+    for s in (SPREAD, TOTAL, ML):
+        e.b.d["markets"].pop(s, None)
+    others = [s for s in e.active() if MH.is_non_moneyline(s)]
+    for s in others:
+        e.b.d["markets"][s]["done"] = True
+    assert e.final_gate(SPREAD, "YES", "0.40", "1", OPEN) is None
+    assert SPREAD in e.active()
+    # a second line market: refused at selection ...
+    assert e.mkt_event_full(TOTAL) is True
+    assert e._try_select(TOTAL, acct, None) is False
+    # ... and, were it in the book anyway, at the gate (both of them)
+    e.b.m(TOTAL)
+    assert e.final_gate(TOTAL, "YES", "0.40", "1", OPEN) == \
+        "market_type:max_active:1"
+    assert e.final_gate(SPREAD, "YES", "0.40", "1", OPEN) == \
+        "market_type:max_active:1"
+    # a moneyline is not counted and not bounded by it
+    assert e.final_gate(ML, "YES", "0.40", "1", OPEN) is None
+    # completions are never refused
+    mk = e.b.m(TOTAL)
+    mk["pos"], mk["cost"] = {"YES": "2", "NO": "0"}, {"YES": "0.8", "NO": "0"}
+    assert e.final_gate(TOTAL, "NO", "0.50", "2",
+                        "two_sided_complete") is None
+    monkeypatch.setenv("PMUS_RN1_MKT_MAX_ACTIVE", "junk")
+    mt2, _g = mkt_make(monkeypatch, kinds="moneyline,spread,total")
+    assert mt2.max_active == 1                      # unreadable = tightest
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_book_fair_mode_only_widens_the_band(monkeypatch, seed):
+    """`book` mode never judges a bid against a better fair than `mid`
+    mode: the band can only widen (so the same bid is refused or lower).
+    It does admit a wider international book (up to BOOK_MAX_WIDTH) that
+    `mid` mode refuses outright -- priced against the book's own bid."""
+    monkeypatch.setenv("PMUS_RN1_MKT_FAIR_MODE", "book")
+    mt, g = mkt_make(monkeypatch, kinds="moneyline,spread,total")
+    assert mt.fair_mode == "book" and mt.max_intl_spread == 0.08
+    rng = random.Random(seed)
+    tok = mt.token(SPREAD)
+    for _ in range(300):
+        b = D(rng.randrange(20, 70)) / 100
+        a = b + D(rng.randrange(1, 9)) / 100
+        g.intl.q[tok] = {"bid": b, "ask": a, "t": mt.clock()}
+        lo = D(rng.randrange(15, 80)) / 100
+        hi = lo + D(rng.randrange(0, 6)) / 100
+        lo2, hi2, src = mt.widen_band(SPREAD, g, lo, hi, "intl")
+        assert lo2 <= lo and hi2 >= hi and lo2 <= b and hi2 >= a
+        assert mt.widen_band(ML, g, lo, hi, "intl") == (lo, hi, "intl")
+    g.intl.q.pop(tok)
+    assert mt.widen_band(SPREAD, g, D("0.4"), D("0.5"), "intl") == \
+        (D("0.4"), D("0.5"), "intl")
+    monkeypatch.setenv("PMUS_RN1_MKT_FAIR_MODE", "nonsense")
+    mt3, _g3 = mkt_make(monkeypatch, kinds="moneyline,spread,total")
+    assert mt3.fair_mode == "mid" and mt3.max_intl_spread == 0.03
+
+
+# =====================================================================
+# 13. scale allocator fails closed
+# =====================================================================
+from tests import test_pmus_sports_scale as TSC  # noqa: E402
+
+
+def test_an_allocator_error_withholds_openings_never_completions(
+        eng, monkeypatch, capsys):
+    """Any allocator failure: no market opens or extends (resting opening
+    bids are pulled), a completion is still placed, and it recovers on the
+    next good calculation. No error path leaves openings unrationed."""
+    e, v = eng
+    mk = TSC._cfg(e, v, monkeypatch, 8)[:4]
+    for s in mk:
+        e.b.m(s)
+    e.step_market(mk[0])
+    assert TSC._resting(e, mk) == [mk[0]]
+    # a market holding a lone leg: its completion must keep working
+    m1 = e.b.m(mk[1])
+    m1["pos"], m1["cost"] = {"YES": "2", "NO": "0"}, {"YES": "0.90", "NO": "0"}
+    m1["orders"]["f"] = {"side": "YES", "px": "0.45", "qty": "2",
+                         "filled": "2", "open": False, "stage": "rn1_open",
+                         "placed_at": time.time()}
+    for breaker in ("worst", "room_nan", "intent", "markets"):
+        with monkeypatch.context() as m:
+            if breaker == "worst":
+                m.setattr(SC, "_book_worst", lambda *a: 1 / 0)
+            elif breaker == "room_nan":
+                m.setattr(SC, "rest_room", lambda *a, **k: D("NaN"))
+            elif breaker == "intent":
+                m.setattr(SC, "_note_intent", lambda *a, **k: 1 / 0)
+            elif breaker == "markets":
+                m.setattr(SC, "_filled_unmatched", lambda *a: None)
+            e._scale["alloc_t"] = -1e18
+            TSC._past_cooldown(e, mk)
+            for s in mk:
+                e.step_market(s)
+            assert e._scale["alloc"].get("error") or e._scale.get("intent_err")
+            assert TSC._resting(e, mk) == [], breaker       # all pulled
+            comp = [o for o in e.b.m(mk[1])["orders"].values()
+                    if o.get("open")]
+            assert comp and all(o["stage"] == "two_sided_complete"
+                                for o in comp), breaker
+            assert SC.may_rest(e, M, mk[2], time.time()) is False
+            assert SC.report(e)["fail_closed"] or e._scale["intent_err"]
+        # recovery: the next good calculation rations as normal
+        e._scale["alloc_t"] = -1e18
+        TSC._past_cooldown(e, mk)
+        for s in mk:
+            e.step_market(s)
+        assert e._scale["alloc"].get("error") is None
+        assert TSC._resting(e, mk), breaker
+    out = capsys.readouterr().out
+    assert "scale_error" in out and "scale_recovered" in out

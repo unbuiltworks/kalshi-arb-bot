@@ -1,0 +1,56 @@
+### A. International book width (share of recorded time; width percentiles in cents)
+| book | market-h | no two-sided intl book | intl <= 3c | intl <= 5c | width p25 | p50 | p75 | p90 |
+|---|---|---|---|---|---|---|---|---|
+| cbb spread | 2.0 | 4% | 27% | 65% | 3.0 | 4.0 | 7.0 | 98.0 |
+| cbb total | 2.0 | 15% | 20% | 47% | 4.0 | 5.0 | 58.0 | 62.0 |
+| cfb MONEYLINE (28 Nov) | 108.5 | 0% | 92% | 95% | 1.0 | 1.0 | 1.0 | 3.0 |
+| cfb spread | 11.9 | 2% | 53% | 60% | 1.0 | 3.0 | 11.0 | 58.0 |
+| cfb total | 13.7 | 5% | 46% | 51% | 1.0 | 4.0 | 24.0 | 88.0 |
+| nba prop | 0.0 | 100% | 0% | 0% | nan | nan | nan | nan |
+| nhl spread | 2.6 | 1% | 72% | 84% | 1.0 | 2.0 | 4.0 | 8.0 |
+| nhl total | 2.0 | 0% | 50% | 68% | 1.0 | 3.0 | 6.0 | 12.9 |
+
+### B. Where the time goes (harness, production rules; share of open market time unless noted)
+| book | fair present (width ok) | fair settled | paused (of settled) | a side passes the 2c gate (of settled) | side-h passing | of which paused | side-h a bid is wanted | side-h a bid rests |
+|---|---|---|---|---|---|---|---|---|
+| cbb spread | 27% | 20% | 25% | 63% | 0.26 | 34% | 0.17 | 0.16 |
+| cbb total | 20% | 11% | 19% | 56% | 0.12 | 15% | 0.10 | 0.10 |
+| cfb MONEYLINE (28 Nov) | 92% | 82% | 15% | 47% | 42.13 | 19% | 30.83 | 29.62 |
+| cfb spread | 53% | 41% | 25% | 68% | 3.31 | 22% | 2.51 | 2.37 |
+| cfb total | 46% | 35% | 26% | 54% | 2.58 | 25% | 1.92 | 1.79 |
+| nba prop | 0% | 0% | 0% | 0% | 0.00 | 0% | 0.00 | 0.00 |
+| nhl spread | 72% | 53% | 14% | 54% | 0.77 | 16% | 0.65 | 0.62 |
+| nhl total | 50% | 38% | 20% | 33% | 0.26 | 34% | 0.17 | 0.16 |
+
+decision counts per frame-side (why no bid): paused / no fair / negative EV at 2c / guard / weakening / placed
+  cbb spread                 1767 /    749 /    126 /     35 /      0 /    18
+  cbb total                  1894 /   1161 /    167 /     71 /      0 /     7
+  cfb MONEYLINE (28 Nov)    40994 /  16871 /  63112 /  11525 /   4049 /  1730
+  cfb spread                 7516 /   5036 /   2684 /   1019 /     59 /   205
+  cfb total                  9052 /   7639 /   2775 /   1832 /      8 /   179
+  nba prop                     23 /     16 /      0 /      0 /      0 /     0
+  nhl spread                 1059 /   1108 /    515 /    687 /      0 /    59
+  nhl total                  1259 /   1034 /    807 /    193 /      3 /    19
+
+### C. Fair disagreement while the international book is <= 3c wide (intl mid - US mid, cents)
+| book | samples | mean signed | mean abs | p90 abs | share abs >= 2c | persistence (lag-1, ~4 s) | half-life s |
+|---|---|---|---|---|---|---|---|
+| cbb spread | 471 | -0.40 | 0.91 | 2.00 | 8% | 0.676 | 7 |
+| cbb total | 350 | +0.31 | 1.51 | 4.00 | 19% | 0.641 | 6 |
+| cfb MONEYLINE (28 Nov) | 119684 | +0.01 | 0.63 | 1.25 | 6% | 0.831 | 15 |
+| cfb spread | 5675 | +0.09 | 1.02 | 2.25 | 11% | 0.722 | 9 |
+| cfb total | 5652 | -0.21 | 1.09 | 2.00 | 13% | 0.728 | 9 |
+| nhl spread | 1686 | -0.50 | 1.17 | 3.00 | 20% | 0.903 | 27 |
+| nhl total | 925 | -0.38 | 0.87 | 2.50 | 13% | 0.848 | 17 |
+
+### D. Modelled opening orders (touch model)
+| book | orders | filled | at touch | 1 tick behind | 2+ ticks behind | cents to the ask at placement (median) | queue ahead at our price (median) | closest the ask came, c (p10 / median) | ask within 1c at some point | lifetime s (median / p90) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| cbb spread | 18 | 0 | 0% | 100% | 0% | 4.0 | 479 | 2.0 / 4.0 | 0% | 16 / 112 |
+| cbb total | 7 | 0 | 0% | 100% | 0% | 2.0 | 1050 | 2.0 / 2.0 | 0% | 20 / 136 |
+| cfb MONEYLINE (28 Nov) | 1718 | 5 | 0% | 32% | 68% | 2.5 | - | 1.0 / 2.5 | 11% | 15 / 99 |
+| cfb spread | 205 | 0 | 0% | 30% | 70% | 2.5 | 558 | 1.0 / 2.5 | 22% | 12 / 136 |
+| cfb total | 179 | 0 | 0% | 100% | 0% | 2.0 | 1257 | 2.0 / 2.0 | 1% | 12 / 124 |
+| nba prop | 0 | - | - | - | - | - | - | - | - | - |
+| nhl spread | 59 | 0 | 0% | 100% | 0% | 2.0 | 118 | 2.0 / 2.0 | 0% | 12 / 88 |
+| nhl total | 19 | 0 | 0% | 100% | 0% | 2.0 | 312 | 2.0 / 2.0 | 0% | 20 / 80 |

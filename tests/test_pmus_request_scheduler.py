@@ -492,3 +492,258 @@ def test_bucket_is_still_hard_at_every_rate(rps):
             c.sleep(0.02)
     assert sent <= 4 + (c.t - t0) * rps + 1
     assert b.report()["tokens"] >= 0
+
+
+# ---- atomic placement reservation (review finding: opening starvation) ---
+def test_atomic_place_is_off_by_default_and_placement_is_then_a_lane(
+        monkeypatch):
+    monkeypatch.delenv("PMUS_REQ_SCHED_ATOMIC_PLACE", raising=False)
+    assert RS.atomic_place() is False
+    b, _c = mk()
+
+    class T:
+        budget = b
+    with RS.placement(T, "opening", "m", n=2):
+        assert getattr(b._tl, "seq_left", 0) == 0     # nothing reserved
+        b.acquire_route("normal", "POST", "/v1/order/preview")
+    assert b.stats["sequences"] == 0
+    monkeypatch.setenv("PMUS_REQ_SCHED_ATOMIC_PLACE", "1")
+    with RS.placement(T, "opening", "m", n=2):
+        assert b._tl.seq_left == 2
+    assert b.stats["sequences"] == 1 and b.stats["sequence_returned"] == 2
+    # a plain budget (or no budget) is untouched either way
+    with RS.placement(type("P", (), {"budget": RB.RequestBudget()}),
+                      "opening", "m"):
+        pass
+    with RS.placement(None, "opening", "m"):
+        pass
+
+
+def test_sequence_takes_all_tokens_at_once_or_sends_nothing():
+    b, c = mk(rps=1.0, burst=4.0)
+    with b.sequence(2, "opening", "m"):
+        assert b.report()["tokens"] == 2.0            # both taken up front
+        b.acquire_route("normal", "POST", "/v1/order/preview")
+        b.acquire_route("normal", "POST", "/v1/orders")
+        assert b.report()["tokens"] == 2.0            # no further draw
+    assert b.stats["by_priority"]["opening"] == 2
+    # 2 tokens left, 1 reserved for cancels: a second sequence needs 3
+    t0 = c.t
+    with b.sequence(2, "opening", "m"):
+        waited = c.t - t0
+        b.acquire_route("normal", "POST", "/v1/order/preview")
+        b.acquire_route("normal", "POST", "/v1/orders")
+    assert 0.9 <= waited <= 1.2                       # one bounded wait
+    assert b.stats["sequence_deferred"] == 0
+    # when it cannot be had inside the bound: refused BEFORE any request
+    b._tokens = 0.0
+    sent0 = dict(b.stats["by_priority"])
+    with pytest.raises(RB.BudgetDeferred):
+        with b.sequence(2, "opening", "m"):
+            raise AssertionError("must not enter")
+    assert b.stats["by_priority"] == sent0            # no preview went out
+    assert b.stats["sequence_deferred"] == 1
+
+
+def test_no_preview_is_ever_sent_without_the_order_being_budgeted():
+    """The starvation case, request by request: other traffic leaves the
+    bucket two tokens (one is the cancel reserve). One token at a time the
+    preview goes out and its order is refused 0.5 s later; with the
+    sequence the pair is sent together or not at all."""
+    def run(atomic):
+        b, c = mk(rps=1.0, burst=4.0)
+        wasted = placed = previews = 0
+        for _ in range(50):
+            b._tokens = 2.0
+            b._last = c.t
+            try:
+                if atomic:
+                    with b.sequence(2, "opening", "m"):
+                        b.acquire_route("normal", "POST",
+                                        "/v1/order/preview")
+                        previews += 1
+                        b.acquire_route("normal", "POST", "/v1/orders")
+                    placed += 1
+                else:
+                    with b.lane("opening", "m"):
+                        b.acquire_route("normal", "POST",
+                                        "/v1/order/preview")
+                        previews += 1
+                        try:
+                            b.acquire_route("normal", "POST", "/v1/orders")
+                            placed += 1
+                        except RB.BudgetDeferred:
+                            wasted += 1
+            except RB.BudgetDeferred:
+                pass
+        return placed, wasted, previews
+    assert run(False) == (0, 50, 50)          # every preview wasted
+    assert run(True) == (50, 0, 50)           # every preview has its order
+
+
+def test_cancels_and_safety_reads_still_preempt_a_reserved_sequence():
+    b, c = mk(rps=1.0, burst=4.0)
+    with b.sequence(2, "opening", "m"):
+        assert b.report()["tokens"] == 2.0
+        t0 = c.t
+        b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+        assert c.t == t0                              # the reserve token
+        with b.lane("cancel", "m"):
+            b.acquire_route("critical", "GET", "/v1/order/x")
+        b.acquire_route("normal", "POST", "/v1/order/preview")
+        b.acquire_route("normal", "POST", "/v1/orders")
+    assert b.stats["by_priority"]["cancel"] == 2
+    assert b.stats["overdraft"]["cancel"] == 0
+    # a sequence never takes the reserve: with 2 tokens it must wait
+    b._tokens = 2.0
+    t1 = c.t
+    with b.sequence(2, "completion", "m"):
+        assert c.t - t1 >= 0.9
+    # a request that is not a placement does not use the reservation
+    b._tokens = 4.0
+    with b.sequence(2, "opening", "m"):
+        b.acquire_route("critical", "GET", "/v1/order/x")
+        assert b._tl.seq_left == 2
+
+
+def test_unused_sequence_tokens_are_returned_and_nesting_is_one_reservation():
+    b, _c = mk()
+    with b.sequence(2, "opening", "m"):
+        b.acquire_route("normal", "POST", "/v1/order/preview")
+        # the venue refused the preview: the order is never sent
+    assert b.report()["tokens"] == 3.0 and b.stats["sequence_returned"] == 1
+    with b.sequence(2, "opening", "m"):
+        with b.sequence(2, "opening", "m"):           # nested: no new take
+            b.acquire_route("normal", "POST", "/v1/order/preview")
+        b.acquire_route("normal", "POST", "/v1/orders")
+    assert b.stats["sequences"] == 2
+
+
+def test_waiting_completion_sequence_is_served_before_an_opening_sequence():
+    b = RS.PriorityBudget(rps=20.0, burst=4.0, cancel_reserve=1.0,
+                          sequence_wait_s=5.0, age_step_s=60.0)
+    b._tokens = -1.0
+    order, lk = [], threading.Lock()
+
+    def run(kind):
+        with b.sequence(2, kind, kind):
+            with lk:
+                order.append(kind)
+            b.acquire_route("normal", "POST", "/v1/order/preview")
+            b.acquire_route("normal", "POST", "/v1/orders")
+    ts = [threading.Thread(target=run, args=(k,))
+          for k in ("opening", "completion")]
+    import time as _t
+    for t in ts:
+        t.start()
+        _t.sleep(0.02)
+    for t in ts:
+        t.join(10)
+    assert order == ["completion", "opening"]
+
+
+def test_sequence_respects_cooldown_fairness_and_the_ip_reserve():
+    b, c = mk(cooldown_s=15.0)
+    b.note_429()
+    with pytest.raises(RB.BudgetDeferred):
+        with b.sequence(2, "opening", "m"):
+            pass
+    b2, c2 = mk(rps=10.0, burst=20.0, ip_rps=15.0, ip_burst=30.0)
+    b2.note_public(60)
+    with pytest.raises(RB.BudgetDeferred):
+        with b2.sequence(2, "opening", "m"):
+            pass
+    with b2.sequence(2, "completion", "m"):           # never held by the IP
+        pass
+
+
+def test_simulation_reproduces_the_starvation_and_the_fix():
+    """The review's finding on the loop's own traffic at four markets
+    (analysis/l5/sports/throughput/scheduler_sim.py; budget only, fake
+    clock): scheduler defaults starve placements and waste previews; the
+    atomic reservation restores the plain budget's placement rate with no
+    wasted preview, cancels still unwaited."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "scheduler_sim", "analysis/l5/sports/throughput/scheduler_sim.py")
+    sim = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sim)
+    plain = sim.simulate("plain", {}, 4, hours=0.5)
+    dflt = sim.simulate("sched", {}, 4, hours=0.5)
+    atom = sim.simulate("atomic", {}, 4, hours=0.5)
+    assert plain["placements_per_pass"] > 0.9
+    assert dflt["placements_per_pass"] < 0.4          # the finding
+    assert dflt["wasted_previews_per_100_passes"] > 100
+    assert atom["wasted_previews_per_100_passes"] == 0
+    assert atom["placements_per_pass"] >= 0.9 * plain["placements_per_pass"]
+    assert atom["cancel_wait_s_max"] == 0
+    assert atom["completion_latency_s_p90"] <= 3.5
+    assert atom["sent_rps"] <= 1.01
+
+
+# ---- adaptive ceiling (PMUS_REQ_SCHED_ADAPTIVE, default off): a source
+# address that may be shared with unknown tenants
+def test_adaptive_is_off_by_default_and_a_429_then_changes_no_rate(
+        monkeypatch):
+    for k in ("PMUS_REQ_SCHED_ADAPTIVE", "PMUS_REQ_SCHED_BACKOFF_RPS"):
+        monkeypatch.delenv(k, raising=False)
+    b = RS.from_env()
+    assert b.adaptive is False
+    b.note_429()
+    assert b.rate() == b.rps == 1.0 and b.stats["adaptive_cuts"] == 0
+    assert "adaptive_ceiling_rps" not in b.report()
+    monkeypatch.setenv("PMUS_REQ_SCHED_ADAPTIVE", "1")
+    assert RS.from_env().adaptive is True
+
+
+def test_adaptive_halves_on_a_429_once_per_cooldown_down_to_the_floor():
+    b, c = mk(rps=2.0, adaptive=True, cooldown_s=15.0)
+    b.note_429()
+    b.note_429()                      # same burst of refusals: one cut
+    assert b.rate() == 1.0 and b.stats["adaptive_cuts"] == 1
+    c.t += 15
+    b.note_429()
+    assert b.rate() == 0.5
+    for _ in range(6):
+        c.t += 15
+        b.note_429()
+    assert b.rate() == 0.25 == b.adaptive_floor_rps
+    assert b.report()["adaptive_ceiling_rps"] == 0.25
+
+
+def test_adaptive_steps_back_up_only_after_quiet_and_never_above_the_rate():
+    b, c = mk(rps=1.0, adaptive=True, cooldown_s=15.0,
+              adaptive_recover_s=300.0, adaptive_step_rps=0.25)
+    b.note_429()
+    assert b.rate() == 0.5
+    c.t += 299
+    assert b.rate() == 0.5
+    c.t += 1
+    assert b.rate() == 0.75
+    c.t += 200
+    b.note_429()                      # a refusal restarts the quiet clock
+    assert b.rate() == 0.375
+    c.t += 299
+    assert b.rate() == 0.375
+    c.t += 10_000
+    assert b.rate() == 1.0 and b.ceiling() is None
+    assert b.stats["adaptive_steps_up"] >= 3
+
+
+def test_adaptive_never_slows_a_cancel_and_drops_saved_tokens():
+    b, c = mk(rps=2.0, burst=8.0, adaptive=True, emergency_rps=1.0,
+              emergency_burst=4.0, cooldown_s=15.0)
+    c.t += 60
+    b.note_429()
+    assert b.report()["tokens"] <= 1.0
+    t0 = c.t
+    for _ in range(4):
+        b.acquire_route("normal", "POST", "/v1/order/abc/cancel")
+    assert c.t - t0 <= 0.5 * 4        # each within its own wait cap
+    assert b.stats["by_priority"]["cancel"] == 4
+
+
+def test_adaptive_with_a_floor_above_the_rate_never_raises_it():
+    b, c = mk(rps=0.2, adaptive=True, adaptive_floor_rps=0.25)
+    b.note_429()
+    assert b.rate() <= 0.2

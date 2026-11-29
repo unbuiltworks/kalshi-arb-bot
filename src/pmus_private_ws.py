@@ -34,6 +34,31 @@ WHAT THE STREAM MAY AND MAY NOT DO HERE
     falls back to the open-order list and exact reads exactly as with the
     flag off. The periodic exact read of every open order is unchanged
     unless PMUS_PRIVATE_WS_EXACT_EVERY_S is set (default: not set).
+
+WIRE CORRECTION (29 Nov, disarmed production check on release 4a70bb96f:
+handshake accepted, then 13 frames in 70 s, every one {"error":
+"invalid_message"}, no snapshot, no server heartbeat). The client was
+sending {"heartbeat": {}} every 5 s; the venue's SDK never sends one (its
+BaseWebSocket sends only `subscribe` / `unsubscribe` and leaves keep-alive
+to the websocket protocol's own ping), and the venue rejects it. Now:
+  * the ONLY frame ever sent is `subscribe`, built field for field as the
+    SDK builds it ({"subscribe": {"requestId", "subscriptionType"}});
+  * keep-alive and liveness are the websocket protocol's ping / pong (no
+    application frame): a pong inside PING_TIMEOUT_S is "the connection is
+    alive";
+  * the SUBSCRIPTION is proved end to end, not assumed: besides the live
+    order subscription a terminal order snapshot
+    (SUBSCRIPTION_TYPE_ORDER_SNAPSHOT, the SDK's type) is requested every
+    SNAPSHOT_EVERY_S, and nothing is proved unless a complete snapshot
+    arrived inside SNAPSHOT_MAX_AGE_S AND a pong or frame inside STALE_S.
+    An order this bot believes resting that a complete snapshot does not
+    list is marked dirty (exact read);
+  * any error frame discards every proof; REJECT_AFTER error frames on one
+    connection with no snapshot mark it REJECTED: nothing is proved on it
+    and snapshots are asked for only every 60 s (polling carries on);
+  * once per connection the outgoing subscribe frames, the first error
+    frame's full text and the first frames' key names are logged, so one
+    production check is conclusive.
 """
 from __future__ import annotations
 
@@ -48,11 +73,20 @@ from typing import Any, Callable, Dict, Mapping, Optional
 WS_URL = "wss://api.polymarket.us/v1/ws/private"
 WS_PATH = "/v1/ws/private"
 SUB_ORDER = "SUBSCRIPTION_TYPE_ORDER"
-OUTBOUND_FRAME_KEYS = frozenset({"subscribe", "heartbeat"})
+SUB_ORDER_SNAPSHOT = "SUBSCRIPTION_TYPE_ORDER_SNAPSHOT"
+#: the venue's SDK sends nothing but subscribe / unsubscribe; an
+#: application-level {"heartbeat": {}} is answered "invalid_message"
+OUTBOUND_FRAME_KEYS = frozenset({"subscribe"})
+PING_S = float(os.getenv("PMUS_PRIVATE_WS_PING_S", "5"))
+PING_TIMEOUT_S = float(os.getenv("PMUS_PRIVATE_WS_PING_TIMEOUT_S", "5"))
+SNAPSHOT_EVERY_S = float(os.getenv("PMUS_PRIVATE_WS_SNAPSHOT_EVERY_S", "20"))
+SNAPSHOT_MAX_AGE_S = float(os.getenv(
+    "PMUS_PRIVATE_WS_SNAPSHOT_MAX_AGE_S", "45"))
+REJECT_HOLD_S = float(os.getenv("PMUS_PRIVATE_WS_REJECT_HOLD_S", "60"))
+REJECT_AFTER = int(os.getenv("PMUS_PRIVATE_WS_REJECT_AFTER", "3"))
 
 ON = os.getenv("PMUS_TWO_SIDED_PRIVATE_WS", "0").strip() == "1"
 STALE_S = float(os.getenv("PMUS_PRIVATE_WS_STALE_S", "10"))
-IDLE_HEARTBEAT_S = float(os.getenv("PMUS_PRIVATE_WS_HEARTBEAT_S", "5"))
 SILENT_RECONNECT_S = float(os.getenv("PMUS_PRIVATE_WS_SILENT_S", "30"))
 BACKOFF_MAX_S = float(os.getenv("PMUS_PRIVATE_WS_BACKOFF_MAX_S", "30"))
 #: unset = the engine's own FILL_EXACT_EVERY_S (no change). Set, it is the
@@ -70,9 +104,37 @@ def ws_headers(now_ms: Optional[int] = None) -> dict:
     return h
 
 
-def subscribe_frame() -> dict:
-    return {"subscribe": {"requestId": "pws-%s" % uuid.uuid4().hex[:10],
-                          "subscriptionType": SUB_ORDER}}
+def _row_key(r: Mapping[str, Any]) -> tuple:
+    return tuple(str(_get(r, *k)) for k in (
+        ("state",), ("leavesQuantity", "leaves_quantity"),
+        ("cumQuantity", "cum_quantity"), ("quantity",)))
+
+
+#: The venue documents TWO encodings of the same subscribe message: the
+#: SDK / private-stream reference (camelCase names, enum names) and the
+#: websocket overview ("snake_case field names", numeric enum: ORDER = 1),
+#: which is the form this repo's market-data client has used in production
+#: since 14 Nov. The SDK form is always tried first; only a connection the
+#: venue REJECTED makes the next connection try the other.
+ENCODINGS = ("sdk_camel", "docs_snake")
+_NUMERIC = {SUB_ORDER: 1}
+
+
+def subscribe_frame_snake(request_id: Optional[str] = None) -> dict:
+    """The websocket overview's form of the live order subscription."""
+    return {"subscribe": {
+        "request_id": request_id or "pws-%s" % uuid.uuid4().hex[:10],
+        "subscription_type": _NUMERIC[SUB_ORDER]}}
+
+
+def subscribe_frame(subscription_type: str = SUB_ORDER,
+                    request_id: Optional[str] = None) -> dict:
+    """Exactly what the venue's SDK sends (polymarket_us/websocket/base.py
+    `subscribe`): {"subscribe": {"requestId", "subscriptionType"}} and,
+    only when filtering, "marketSlugs" (never sent here: all markets)."""
+    return {"subscribe": {
+        "requestId": request_id or "pws-%s" % uuid.uuid4().hex[:10],
+        "subscriptionType": subscription_type}}
 
 
 def guard_outbound(frame: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -123,14 +185,24 @@ class OrderStream:
         self.connected = False
         self.conn_id = 0
         self.snapshot_t: Optional[float] = None    # eof seen, this conn
+        self.last_snapshot_t: Optional[float] = None   # newest complete
         self.last_frame_t: Optional[float] = None
+        self.rejected = False              # this connection: see module
+        self.rejected_conns = 0            # consecutive, picks the encoding
+        self.encoding = ENCODINGS[0]
+        self._conn_errors = 0
+        self._logged: set = set()
+        self.snapshot_max_age_s = SNAPSHOT_MAX_AGE_S
         self._rows: Dict[str, Dict[str, Any]] = {}
         self._event_t: Dict[str, float] = {}
         self._snap_pending: Dict[str, Dict[str, Any]] = {}
         self.on_event: Optional[Callable[[str], None]] = None
         self.stats = {"frames": 0, "events": 0, "snapshots": 0,
                       "errors": 0, "reconnects": 0, "proved": 0,
-                      "dirty": 0, "unhealthy": 0, "unknown_order": 0}
+                      "dirty": 0, "unhealthy": 0, "unknown_order": 0,
+                      "pongs": 0, "ping_timeouts": 0, "heartbeats": 0,
+                      "snapshot_missing_marked": 0}
+        self._snap0 = 0
         self.last_error: Optional[str] = None
         self._stop = False
         self._thread: Optional[threading.Thread] = None
@@ -141,6 +213,12 @@ class OrderStream:
             self.conn_id += 1
             self.connected = True
             self.snapshot_t = None
+            self.last_snapshot_t = None
+            self.encoding = ENCODINGS[self.rejected_conns % len(ENCODINGS)]
+            self.rejected = False
+            self._conn_errors = 0
+            self._logged = set()
+            self._snap0 = self.stats["snapshots"]
             self.last_frame_t = self.clock()
             self._rows.clear()
             self._snap_pending.clear()
@@ -151,6 +229,7 @@ class OrderStream:
         with self._lock:
             self.connected = False
             self.snapshot_t = None
+            self.last_snapshot_t = None
             self._rows.clear()
             self._snap_pending.clear()
             if err:
@@ -163,17 +242,36 @@ class OrderStream:
             return 0
         now = self.clock() if now is None else now
         touched = []
+        self._log_frame(msg)
+        if msg.get("error") and not self.rejected and \
+                self._conn_errors + 1 >= REJECT_AFTER and \
+                self.stats["snapshots"] == self._snap0:
+            self.log("private_ws_rejected", conn_id=self.conn_id,
+                     encoding=self.encoding,
+                     errors=self._conn_errors + 1,
+                     last_error=str(msg.get("error"))[:160],
+                     action="stream proves nothing; polling carries on")
         with self._lock:
             self.stats["frames"] += 1
             self.last_frame_t = now
+            if "heartbeat" in msg:
+                self.stats["heartbeats"] += 1
+                return 0
             if msg.get("error"):
                 # an error frame says the subscription is not what we
                 # think: nothing may be proved until a fresh snapshot
                 self.stats["errors"] += 1
+                self._conn_errors += 1
                 self.last_error = str(msg.get("error"))[:160]
                 self.snapshot_t = None
+                self.last_snapshot_t = None
                 self._rows.clear()
                 self._snap_pending.clear()
+                if self._conn_errors >= REJECT_AFTER and \
+                        self.stats["snapshots"] == self._snap0:
+                    if not self.rejected:
+                        self.rejected_conns += 1
+                    self.rejected = True
                 return 0
             snap = _get(msg, "orderSubscriptionSnapshot", "ordersSnapshot",
                         "order_subscription_snapshot")
@@ -184,12 +282,34 @@ class OrderStream:
                 if snap.get("eof"):
                     # events that arrived while the snapshot was paged in
                     # are newer than its rows and win
+                    listed = set(self._snap_pending)
                     for oid, row in self._snap_pending.items():
-                        self._rows.setdefault(oid, row)
+                        held = self._rows.get(oid)
+                        if held is None:
+                            self._rows[oid] = row
+                        elif _row_key(held) != _row_key(row):
+                            # a refresh that disagrees with what the
+                            # events said: which is newer is unknowable,
+                            # so the exact read decides
+                            self._event_t[oid] = now
+                            self.stats["snapshot_missing_marked"] += 1
+                            touched.append(oid)
                     self._snap_pending.clear()
-                    self.snapshot_t = now
+                    # an order we knew as resting that a COMPLETE snapshot
+                    # does not list has changed: read it exactly
+                    for oid in [o for o in self._rows if o not in listed]:
+                        self._rows.pop(oid, None)
+                        self._event_t[oid] = now
+                        self.stats["snapshot_missing_marked"] += 1
+                        touched.append(oid)
+                    if self.snapshot_t is None:
+                        self.snapshot_t = now
+                    self.last_snapshot_t = now
+                    self.rejected = False
+                    self.rejected_conns = 0
                     self.stats["snapshots"] += 1
-                return 0
+                if not touched:
+                    return 0
             upd = _get(msg, "orderSubscriptionUpdate", "orderUpdate",
                        "order_subscription_update")
             if isinstance(upd, Mapping):
@@ -213,6 +333,7 @@ class OrderStream:
                     # the next snapshot
                     self.stats["errors"] += 1
                     self.snapshot_t = None
+                    self.last_snapshot_t = None
         cb = self.on_event
         if cb is not None:
             for oid in touched:
@@ -222,11 +343,44 @@ class OrderStream:
                     pass
         return len(touched)
 
+    def _log_frame(self, msg: Mapping[str, Any]) -> None:
+        """Once per connection: the first error frame IN FULL and the key
+        names of the first frames of each shape (no order content)."""
+        try:
+            if msg.get("error"):
+                if "error" not in self._logged:
+                    self._logged.add("error")
+                    self.log("private_ws_first_error_frame",
+                             conn_id=self.conn_id,
+                             frame=json.dumps(msg, default=str)[:600])
+                return
+            shape = ",".join(sorted(str(k) for k in msg))
+            if shape not in self._logged and len(self._logged) < 8:
+                self._logged.add(shape)
+                self.log("private_ws_frame_shape", conn_id=self.conn_id,
+                         keys=sorted(str(k) for k in msg),
+                         request_id=_get(msg, "requestId", "request_id"),
+                         subscription_type=_get(msg, "subscriptionType",
+                                                "subscription_type"))
+        except Exception:                                 # noqa: BLE001
+            pass
+
+    def note_alive(self, now: Optional[float] = None) -> None:
+        """A websocket-protocol pong: the connection is alive (it proves
+        nothing about the subscription; the periodic snapshot does)."""
+        with self._lock:
+            self.last_frame_t = self.clock() if now is None else now
+            self.stats["pongs"] += 1
+
     # ---------------------------------------------------------- proofs
     def healthy(self, now: Optional[float] = None) -> bool:
         now = self.clock() if now is None else now
         with self._lock:
-            return bool(self.connected and self.snapshot_t is not None and
+            return bool(self.connected and not self.rejected and
+                        self.snapshot_t is not None and
+                        self.last_snapshot_t is not None and
+                        now - self.last_snapshot_t <=
+                        self.snapshot_max_age_s and
                         self.last_frame_t is not None and
                         now - self.last_frame_t <= self.stale_s)
 
@@ -284,7 +438,18 @@ class OrderStream:
         now = self.clock() if now is None else now
         with self._lock:
             return {"connected": self.connected, "conn_id": self.conn_id,
+                    "healthy": bool(
+                        self.connected and not self.rejected and
+                        self.last_snapshot_t is not None and
+                        now - self.last_snapshot_t <=
+                        self.snapshot_max_age_s and
+                        self.last_frame_t is not None and
+                        now - self.last_frame_t <= self.stale_s),
+                    "rejected": self.rejected,
+                    "encoding": self.encoding,
                     "snapshot": self.snapshot_t is not None,
+                    "snapshot_age_s": None if self.last_snapshot_t is None
+                    else round(now - self.last_snapshot_t, 1),
                     "frame_age_s": None if self.last_frame_t is None else
                     round(now - self.last_frame_t, 1),
                     "orders_known": len(self._rows),
@@ -320,30 +485,60 @@ class OrderStream:
         while not self._stop:
             err = None
             try:
+                # ping_interval=None: this loop pings itself so a pong can
+                # be recorded as liveness (the SDK leaves keep-alive to the
+                # library's protocol ping; no application heartbeat is sent)
                 async with websockets.connect(
                         WS_URL, additional_headers=ws_headers(),
-                        max_size=8 * 1024 * 1024, open_timeout=10) as ws:
+                        max_size=8 * 1024 * 1024, open_timeout=10,
+                        ping_interval=None) as ws:
                     self.note_connected()
                     backoff = 1.0
-                    await ws.send(json.dumps(guard_outbound(
-                        subscribe_frame())))
-                    last_hb = self.clock()
+                    snake = self.encoding == "docs_snake"
+                    live = subscribe_frame_snake() if snake else \
+                        subscribe_frame(SUB_ORDER)
+                    await ws.send(json.dumps(guard_outbound(live)))
                     self.log("private_ws_connected", conn_id=self.conn_id)
+                    self.log("private_ws_subscribe_sent",
+                             conn_id=self.conn_id, encoding=self.encoding,
+                             frame=json.dumps(live))
+                    t_conn = self.clock()
+                    last_ping = last_snap = -1e18
+                    first_snap = True
                     while not self._stop:
+                        now = self.clock()
+                        if self.rejected and now - t_conn >= REJECT_HOLD_S:
+                            # rejected: leave it up long enough to log,
+                            # then reconnect with the other encoding
+                            err = "rejected:%s" % self.encoding
+                            break
+                        every = 60.0 if self.rejected else SNAPSHOT_EVERY_S
+                        if now - last_snap >= every:
+                            last_snap = now
+                            fr = subscribe_frame_snake() if snake else \
+                                subscribe_frame(SUB_ORDER_SNAPSHOT)
+                            await ws.send(json.dumps(guard_outbound(fr)))
+                            if first_snap:
+                                first_snap = False
+                                self.log("private_ws_subscribe_sent",
+                                         conn_id=self.conn_id,
+                                         encoding=self.encoding,
+                                         frame=json.dumps(fr))
+                        if now - last_ping >= PING_S:
+                            last_ping = now
+                            try:
+                                pong = await ws.ping()
+                                await asyncio.wait_for(pong, PING_TIMEOUT_S)
+                                self.note_alive()
+                            except asyncio.TimeoutError:
+                                with self._lock:
+                                    self.stats["ping_timeouts"] += 1
+                                err = "ping_timeout"
+                                break
                         try:
                             raw = await asyncio.wait_for(ws.recv(),
                                                          timeout=1.0)
                         except asyncio.TimeoutError:
-                            now = self.clock()
-                            if now - last_hb >= IDLE_HEARTBEAT_S:
-                                await ws.send(json.dumps(guard_outbound(
-                                    {"heartbeat": {}})))
-                                last_hb = now
-                            lf = self.last_frame_t
-                            if lf is not None and \
-                                    now - lf > SILENT_RECONNECT_S:
-                                err = "silent_stream"
-                                break
                             continue
                         if isinstance(raw, bytes):
                             raw = raw.decode("utf-8", "replace")
@@ -351,10 +546,6 @@ class OrderStream:
                             msg = json.loads(raw)
                         except (TypeError, ValueError):
                             continue
-                        if isinstance(msg, dict) and "heartbeat" in msg:
-                            await ws.send(json.dumps(guard_outbound(
-                                {"heartbeat": {}})))
-                            last_hb = self.clock()
                         self.ingest(msg)
             except Exception as exc:                      # noqa: BLE001
                 err = "%s:%s" % (type(exc).__name__, str(exc)[:160])

@@ -46,6 +46,17 @@ WHAT IS PRESERVED
   * Each accepted child is its own order in the book and the registry, with
     its own id, and is read EXACTLY by the fill poll like any new order: a
     child the exchange rejected is seen as rejected there.
+  * ID ORDER IS VERIFIED, NOT TRUSTED (29 Nov review blocker). Before a
+    single child is booked, EVERY returned id is read with the exact
+    order-status read the single-order path uses (q1._order_status) and
+    the venue's own record must show that child's market, side, price and
+    quantity. A child the exchange rejected (terminal, no fill) is
+    verified as "rejected" and booked closed. If any record differs, is
+    unreadable, or its read fails or times out: every returned id is
+    cancelled by its id, every child's reservation is held `uncertain`,
+    the safety latch is set (BATCH_ID_ORDER_UNVERIFIED: everything
+    cancelled, every placement refused until the owner acknowledges),
+    nothing is booked from the answer and nothing is ever re-sent.
   * Batched cancel: the POST is followed by the same exact final-state read
     of EVERY leg as today (the echo proves nothing). If the batched POST
     fails, each leg is cancelled singly as before.
@@ -136,6 +147,72 @@ def cancel_many(transport: Any, legs: List[Tuple[str, str]]) -> None:
     transport.request("POST", CANCEL_PATH, {"orders": [
         {"orderId": str(oid), "marketSlug": str(slug)}
         for oid, slug in legs]})
+
+
+def _dec(x: Any) -> Optional[D]:
+    try:
+        if isinstance(x, Mapping):
+            x = x.get("value")
+        return None if x is None or x == "" else D(str(x))
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
+def record_matches(order: Any, body: Mapping[str, Any]) -> Optional[str]:
+    """None when the venue's record of one order is the child we sent
+    (market, side, wire price, quantity all readable and equal), else why
+    not. Nothing is assumed from a field the record does not carry."""
+    if not isinstance(order, Mapping):
+        return "unreadable"
+    o = order.get("order") if isinstance(order.get("order"), Mapping) \
+        else order
+    if o.get("marketSlug") is None:
+        return "no_market"
+    if o.get("marketSlug") != body.get("marketSlug"):
+        return "market:%s" % o.get("marketSlug")
+    side_seen = False
+    for k in ("outcomeSide", "intent", "side"):
+        if o.get(k) is not None and body.get(k) is not None:
+            side_seen = True
+            if str(o[k]) != str(body[k]):
+                return "%s:%s" % (k, o[k])
+    if not side_seen:
+        return "no_side"
+    px, want = _dec(o.get("price")), _dec(body.get("price"))
+    if px is None or want is None:
+        return "no_price"
+    if px != want:
+        return "price:%s" % px
+    q = _dec(o.get("quantity") if o.get("quantity") is not None
+             else o.get("orderQty"))
+    if q is None:
+        return "no_quantity"
+    if q != _dec(body.get("quantity")):
+        return "quantity:%s" % q
+    return None
+
+
+def verify_children(venue: Any, bodies: List[Mapping[str, Any]],
+                    ids: List[str]) -> List[Dict[str, Any]]:
+    """Exact read of every returned id, in order. One entry per child:
+    {"oid", "ok", "rejected", "why", "slug"}. Reads only."""
+    out = []
+    for body, oid in zip(bodies, ids):
+        r = {"oid": oid, "ok": False, "rejected": False, "why": None,
+             "slug": body.get("marketSlug")}
+        try:
+            o = venue.q1._order_status(venue.t, oid)
+            r["why"] = record_matches(o, body)
+            r["ok"] = r["why"] is None
+        except Exception as exc:                          # noqa: BLE001
+            rej = getattr(venue.q1, "RejectedNoFill", None)
+            if rej is not None and isinstance(exc, rej):
+                # terminal, no fill: nothing rests under this id
+                r.update(ok=True, rejected=True)
+            else:
+                r["why"] = "read_failed:%s" % type(exc).__name__
+        out.append(r)
+    return out
 
 
 # ---------------------------------------------------------------- engine
@@ -253,13 +330,56 @@ def flush(engine: Any, log: Any) -> int:
         except Exception as exc2:                         # noqa: BLE001
             log("batch_readback_error", err=str(exc2)[:160])
         raise
+    # ---- id order: verified against the venue's own records, per child
+    checks = verify_children(v, bodies, ids)
+    bad = [r for r in checks if not r["ok"]]
+    if bad:
+        now = time.time()
+        cancelled = []
+        for r in checks:
+            try:
+                v.cancel_fast(r["oid"], r["slug"])
+                cancelled.append(r["oid"])
+            except Exception as exc2:                     # noqa: BLE001
+                log("batch_verify_cancel_error", order_id=r["oid"],
+                    err=str(exc2)[:160])
+        for c in sent:
+            engine.reservation_uncertain(c["rid"], "batch_id_unverified")
+            engine.b.m(c["slug"])["batch_hold_until"] = now + HOLD_S
+        engine.b.save()
+        engine.batch_stats = dict(getattr(engine, "batch_stats", None)
+                                  or {})
+        engine.batch_stats["unverified"] = \
+            engine.batch_stats.get("unverified", 0) + 1
+        log("BATCH_ID_ORDER_UNVERIFIED", children=len(sent), ids=ids,
+            failed=[{"order_id": r["oid"], "why": r["why"]} for r in bad],
+            cancel_sent=cancelled,
+            label="the venue's record of a returned id is not the child "
+                  "sent in that position (or could not be read): every "
+                  "returned id cancelled by id, nothing booked from the "
+                  "answer, nothing re-sent, safety latch set")
+        try:
+            engine.latch("BATCH_ID_ORDER_UNVERIFIED",
+                         failed=";".join("%s=%s" % (r["oid"], r["why"])
+                                         for r in bad)[:300])
+        except Exception as exc2:                         # noqa: BLE001
+            log("batch_latch_error", err=str(exc2)[:160])
+        try:
+            engine.orphan_sweep()          # exact read-back; adopt+cancel
+        except Exception as exc2:                         # noqa: BLE001
+            log("batch_readback_error", err=str(exc2)[:160])
+        raise BatchAmbiguous("id_order_unverified:%s" % bad[0]["why"])
     n = 0
-    for c, oid in zip(sent, ids):
+    for c, oid, chk in zip(sent, ids, checks):
         mk = engine.b.m(c["slug"])
         mk["orders"][oid] = {"side": c["side"], "px": str(c["px"]),
                              "qty": str(c["qty"]), "filled": "0",
-                             "open": True, "stage": c["stage"],
-                             "placed_at": time.time(), "batch": True}
+                             "open": not chk["rejected"],
+                             "stage": c["stage"],
+                             "placed_at": time.time(), "batch": True,
+                             "id_verified": True}
+        if chk["rejected"]:
+            mk["orders"][oid]["rejected"] = True
         engine.release_reservation(c["rid"])     # the book holds it now
         if mk.get("phase_now"):
             mk["orders"][oid]["phase"] = mk["phase_now"]
@@ -267,12 +387,15 @@ def flush(engine: Any, log: Any) -> int:
         engine.b.d["own_order_ids"].append(oid)
         log("ORDER", slug=c["slug"], side=c["side"], px=c["px"],
             qty=c["qty"], stage=c["stage"], order_id=oid,
-            phase=mk.get("phase_now"), batch=len(sent))
+            phase=mk.get("phase_now"), batch=len(sent),
+            id_verified=True, rejected=chk["rejected"] or None)
         n += 1
     engine.b.save()
     engine.batch_stats = dict(getattr(engine, "batch_stats", None) or {})
     engine.batch_stats["batches"] = engine.batch_stats.get("batches", 0) + 1
     engine.batch_stats["orders"] = engine.batch_stats.get("orders", 0) + n
+    engine.batch_stats["verified"] = \
+        engine.batch_stats.get("verified", 0) + n
     return n
 
 

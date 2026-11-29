@@ -1,0 +1,26 @@
+as of 29 Nov 05:48 UTC
+| sport | type | period | recorded markets | frames | mirrored top size | identical top prices | US moves >=1c | intl first | intl after | intl moves >=1c | US first | US after | snapshot pairs | snapshot mirrored size | verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| cbb | spread | fg | 7 | 2591 | 0% | 3% | 177 | 47% | 13% | 251 | 39% | 39% | 25 | 0% | INCONCLUSIVE |
+| cbb | total | fg | 6 | 3038 | 0% | 1% | 229 | 56% | 17% | 568 | 38% | 35% | 25 | 4% | INCONCLUSIVE |
+| cfb | spread | fg | 34 | 17777 | 1% | 1% | 719 | 74% | 13% | 3247 | 24% | 31% | 14 | 0% | PASS |
+| cfb | total | fg | 33 | 18769 | 1% | 16% | 700 | 65% | 13% | 3752 | 21% | 25% | 14 | 0% | PASS |
+| nba | prop | fg | 1 | 0 | - | - | 0 | - | - | 0 | - | - | 25 | 0% | INCONCLUSIVE |
+| nba | spread | fg | 0 | 0 | - | - | 0 | - | - | 0 | - | - | 25 | 4% | INCONCLUSIVE |
+| nba | total | fg | 1 | 6 | 0% | 0% | 1 | 100% | 0% | 5 | 0% | 20% | 25 | 0% | INCONCLUSIVE |
+| nfl | spread | 1h | 0 | 0 | - | - | 0 | - | - | 0 | - | - | 25 | 0% | INCONCLUSIVE |
+| nfl | spread | fg | 0 | 0 | - | - | 0 | - | - | 0 | - | - | 25 | 0% | INCONCLUSIVE |
+| nfl | spread | q1 | 0 | 0 | - | - | 0 | - | - | 0 | - | - | 21 | 0% | INCONCLUSIVE |
+| nfl | spread | q2 | 0 | 0 | - | - | 0 | - | - | 0 | - | - | 16 | 0% | INCONCLUSIVE |
+| nfl | spread | q3 | 0 | 0 | - | - | 0 | - | - | 0 | - | - | 13 | 0% | INCONCLUSIVE |
+| nfl | team_total | 1h | 0 | 0 | - | - | 0 | - | - | 0 | - | - | 25 | 0% | INCONCLUSIVE |
+| nfl | team_total | fg | 0 | 0 | - | - | 0 | - | - | 0 | - | - | 25 | 0% | INCONCLUSIVE |
+| nfl | total | 1h | 0 | 0 | - | - | 0 | - | - | 0 | - | - | 25 | 0% | INCONCLUSIVE |
+| nfl | total | fg | 0 | 0 | - | - | 0 | - | - | 0 | - | - | 25 | 4% | INCONCLUSIVE |
+| nfl | total | q1 | 0 | 0 | - | - | 0 | - | - | 0 | - | - | 25 | 0% | INCONCLUSIVE |
+| nfl | total | q2 | 0 | 0 | - | - | 0 | - | - | 0 | - | - | 25 | 0% | INCONCLUSIVE |
+| nfl | total | q3 | 0 | 0 | - | - | 0 | - | - | 0 | - | - | 25 | 0% | INCONCLUSIVE |
+| nhl | spread | fg | 5 | 3719 | 5% | 12% | 163 | 68% | 12% | 982 | 29% | 28% | 8 | 0% | INCONCLUSIVE |
+| nhl | total | fg | 6 | 3185 | 1% | 9% | 181 | 75% | 13% | 880 | 34% | 33% | 19 | 0% | PASS |
+
+families that FAIL (PMUS_RN1_MKT_REFUSE): none

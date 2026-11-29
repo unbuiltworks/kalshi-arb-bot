@@ -101,6 +101,18 @@ BAND_LO = _env_d("PMUS_TWO_SIDED_BAND_LO", "0.25")
 BAND_HI = _env_d("PMUS_TWO_SIDED_BAND_HI", "0.75")
 MAX_SPREAD_TICKS = int(os.getenv("PMUS_TWO_SIDED_MAX_SPREAD_TICKS", "6"))
 LOOP_S = float(os.getenv("PMUS_TWO_SIDED_LOOP_S", "5"))
+# PUBLIC_RPS_MAX (default 0 = off, nothing measured or changed): the venue
+# limits per source IP (25 requests/s, public and signed together, shared
+# with whatever else leaves from that address), and this bot's keyless
+# gateway reads grow with the number of markets (production 29 Nov: about
+# 4.7/s at four markets, 7/s at eight). With a value > 0 the reads of the
+# last 60 s are metered (heartbeat gateway_requests.recent_rps /
+# recent_by_route) and, while the rate is above the value, SELECTION is
+# paused: no new market is ranked or taken into a slot. Markets already
+# tracked keep every read, step, completion and cancel. It only ever
+# removes requests.
+PUBLIC_RPS_MAX = float(os.getenv("PMUS_TWO_SIDED_PUBLIC_RPS_MAX", "0") or 0)
+PUBLIC_RPS_WINDOW_S = 60.0
 # 2026-11-21 rate-limit audit: a 429 on the account read threw out of the
 # loop and skipped EVERY market's management (fills, completions, cancels)
 # that pass, ~3 times a minute. The read is now isolated: management always
@@ -241,6 +253,22 @@ def portfolio_loss_stop() -> Optional[D]:
 # of writes.
 RESERVATION_WAL = os.getenv("PMUS_TWO_SIDED_RESERVATION_WAL",
                             "1").strip() != "0"
+
+
+#: set by the engine each pass: the crypto lane window is in force (the
+#: account lock is resting-locked, yet crypto-lane orders legitimately
+#: rest). Read by the watchdog document; a note older than 60 s is ignored.
+_CRYPTO_LANE_NOTE: Dict[str, Any] = {"on": False, "t": 0.0}
+
+
+def _note_crypto_lane(on: bool) -> None:
+    _CRYPTO_LANE_NOTE.update(on=bool(on), t=time.time())
+
+
+def crypto_lane_noted(now: Optional[float] = None) -> bool:
+    now = time.time() if now is None else now
+    return bool(_CRYPTO_LANE_NOTE["on"]) and \
+        0 <= now - float(_CRYPTO_LANE_NOTE["t"]) <= 60.0
 
 
 def _registry_reservations(book: Any) -> Dict[str, Any]:
@@ -1447,6 +1475,21 @@ RN1_SLOTS_COUNT_INVENTORY = os.getenv(
 # order missing from the list, changed, unreadable or too new is read
 # exactly at once, so detection is as fast as before. A failed list read
 # falls back to exact polls for every order. 0 = off (as before).
+# SKIP THE PREVIEW (29 Nov, default 0 = a preview before every order, as
+# before). The venue does not require POST /v1/order/preview. Today it gives
+# this lane, per order: (a) the venue's validation of the body before the
+# order is sent (no preview order -> nothing sent); (b) the venue echoing
+# OUR market; (c) with an order expiry, the venue echoing the time-in-force
+# we asked for (PREVIEW_EXPIRY_NOT_HONOURED otherwise); (d) an evidence line.
+# With "1" (post-only orders only): (a) the order POST validates itself --
+# a rejected order has no id and raises as now, nothing rests; (b) and (c)
+# are checked on the exact read-back of the first order of each
+# time-in-force kind the process places (Venue._place_no_preview), with an
+# expiry STRICTLY (the record must show it); a failure cancels that order
+# and restores previews for the process; (d) NO_PREVIEW_VERIFIED. What is
+# given up: orders after the first of a kind are not individually checked
+# for the echo. One signed request less per placement.
+SKIP_PREVIEW = os.getenv("PMUS_TWO_SIDED_SKIP_PREVIEW", "0").strip() == "1"
 FILL_LIST_POLL = os.getenv("PMUS_TWO_SIDED_FILL_LIST_POLL",
                            "0").strip() == "1"
 FILL_LIST_REFRESH_S = float(os.getenv(
@@ -2056,6 +2099,44 @@ SHARP_LINES = os.getenv("PMUS_SHARP_LINES", "0").strip() == "1"
 SHARP_LINE_REFRESH_S = float(os.getenv("PMUS_SHARP_LINE_REFRESH_S", "600"))
 SHARP_LINE_GAP_S = float(os.getenv("PMUS_SHARP_LINE_GAP_S", "0.5"))
 RN1_LINE_MARKETS = os.getenv("PMUS_RN1_LINE_MARKETS", "0").strip() == "1"
+# CONSERVATIVE DE-VIG BAND for every sportsbook fair (29 Nov; default 0 =
+# unchanged). PMUS_SHARP_DEVIG_BAND=1: each sportsbook fair is computed
+# under BOTH de-vig rules (multiplicative, as before, and Shin --
+# src/pmus_devig.py) and stored with fair_yes_lo / fair_yes_hi; the
+# trading-first gate then measures a YES bid against the LOWER figure and a
+# NO bid against one minus the HIGHER (age widening still applies on top).
+# A fair only one rule can price is refused. It can only make a bid harder
+# to justify. Moneylines, exact lines and soccer three-way alike.
+SHARP_DEVIG_BAND = os.getenv("PMUS_SHARP_DEVIG_BAND", "0").strip() == "1"
+# PMUS_SHARP_LOG_RAW_ODDS=1 (default 0; OBSERVATION ONLY): SHARP_SHADOW rows
+# also carry the raw decimal h2h prices of the fresh books ("raw_odds"), and
+# each priced soccer three-way outcome logs a SHARP_SOCCER_ROW with them, so
+# both de-vig rules can be recomputed offline
+# (analysis/l5/sports/market_types/shin_compare.py). It changes no fair, no
+# state and no decision.
+SHARP_LOG_RAW_ODDS = os.getenv("PMUS_SHARP_LOG_RAW_ODDS",
+                               "0").strip() == "1"
+
+
+def sharp_band_keys(band: Any) -> Dict[str, Any]:
+    """State keys for a de-vig band (lo, hi) -- {} when the flag is off, so
+    the shadow state is byte-identical to before."""
+    if not SHARP_DEVIG_BAND:
+        return {}
+    if not band or band[0] is None or band[1] is None:
+        return {"fair_yes_lo": None, "fair_yes_hi": None}
+    return {"fair_yes_lo": str(band[0]), "fair_yes_hi": str(band[1])}
+
+
+def sharp_band_of(st: Mapping[str, Any]) -> Optional[tuple]:
+    """(lo, hi, label) to pass to DA.probability for a sportsbook state
+    row: (None, None, "") with the flag off (the point fair, as before);
+    the stored band with it on; None = refuse (flag on, no band)."""
+    if not SHARP_DEVIG_BAND:
+        return None, None, ""
+    if st.get("fair_yes_lo") is None or st.get("fair_yes_hi") is None:
+        return None
+    return st["fair_yes_lo"], st["fair_yes_hi"], "+shin_band"
 # MARKET-TYPES HOOK (29 Nov, #251): spreads / totals / team totals / props
 # with a strict cross-venue verification. PMUS_RN1_MARKET_TYPES defaults to
 # "moneyline": Engine.mkt is then None and every hook below is skipped.
@@ -2084,6 +2165,21 @@ from src import pmus_market_hooks as MH  # noqa: E402
 #                        at <= fair + RN1_TF_HEDGE_GIVE_USD when it lowers the
 #                        match worst case. Without the flag, or outside the
 #                        allowlist, soccer behaves exactly as before.
+#                        29 Nov (pmus_soccer_integration, same flag): the
+#                        three-way check also requires every leg FRESH and
+#                        no wider than PMUS_RN1_SOCCER_MAX_LEG_SPREAD (0.05),
+#                        holds the refusal PMUS_RN1_SOCCER_BREAK_HOLD_S (30)
+#                        after the last failure, and binds the per-market
+#                        guard too (baseline openings and resting bids of an
+#                        allowlisted match are refused / pulled while it
+#                        fails); the international mapping is made only for
+#                        a market whose own record states regulation-time
+#                        settlement, through verified league / team code
+#                        tables, with name and kick-off checks; an
+#                        allowlisted soccer market never opens without the
+#                        international guard. The sportsbook 3-way fair
+#                        stays optional (PMUS_SHARP_SOCCER, default off):
+#                        the international book alone is a sufficient fair.
 SHARP_SOCCER = os.getenv("PMUS_SHARP_SOCCER", "0").strip() == "1"
 SHARP_SOCCER_REFRESH_S = float(os.getenv("PMUS_SHARP_SOCCER_REFRESH_S",
                                          "600"))
@@ -2091,6 +2187,20 @@ RN1_SOCCER = os.getenv("PMUS_RN1_SOCCER", "0").strip() == "1"
 RN1_SOCCER_LEAGUES = tuple(x.strip().lower() for x in os.getenv(
     "PMUS_RN1_SOCCER_LEAGUES", "").split(",") if x.strip())
 RN1_SOCCER_SUM_TOL = D(os.getenv("PMUS_RN1_SOCCER_SUM_TOL", "0.04"))
+#   PMUS_RN1_SOCCER_OPPORTUNISTIC=1 (default off; needs PMUS_RN1_SOCCER):
+#                        an allowlisted soccer market may OPEN only while
+#                        its own venue spread is at least
+#                        PMUS_RN1_SOCCER_MIN_US_SPREAD (0.03) and the
+#                        three-way guard is clean; otherwise the per-market
+#                        guard refuses / pulls its opening bids. Removes
+#                        openings only: no price, size or cap changes.
+RN1_SOCCER_OPPORTUNISTIC = os.getenv("PMUS_RN1_SOCCER_OPPORTUNISTIC",
+                                     "0").strip() == "1"
+#   PMUS_RN1_SOCCER_MAX_MATCHES=N (default 0 = no bound): probe bound. At
+#                        most N allowlisted soccer MATCHES may hold a
+#                        position or an open order at once; a market of any
+#                        other match is refused at the per-market guard.
+RN1_SOCCER_MAX_MATCHES = int(os.getenv("PMUS_RN1_SOCCER_MAX_MATCHES", "0"))
 RN1_TRADING_FIRST = os.getenv("PMUS_RN1_TRADING_FIRST", "0").strip() == "1"
 RN1_TF_EDGE_USD = D(os.getenv("PMUS_RN1_TF_EDGE_USD", "0.02"))
 RN1_TF_FAV_ONLY = os.getenv("PMUS_RN1_TF_FAV_ONLY", "0").strip() == "1"
@@ -3084,7 +3194,33 @@ def late_for(slug: str, state: Optional[Mapping[str, Any]]
         why = esports_late(state or {})
         if why:
             return why
+    if RN1_SOCCER and state is not None:
+        why = soccer_state_unknown(slug, state)
+        if why:
+            return why
     return is_late(state) if LATE_CUTOFF else None
+
+
+def soccer_state_unknown(slug: str, state: Mapping[str, Any]
+                         ) -> Optional[str]:
+    """PMUS_RN1_SOCCER (review 29 Nov): a soccer outcome market that the
+    live listing carries (state is not None: the game is in play) but
+    whose state cannot be read as a soccer half -- empty, another type, or
+    a period other than 1H / HT / 2H -- is refused new exposure, like
+    esports with no state: the 2H 70' cutoff could not be applied. A
+    pre-game market (no listing entry, state None) is not judged here."""
+    from src import pmus_sports_soccer_fair as SF
+    if SF.match_of(slug) is None:
+        return None
+    if not isinstance(state, Mapping):
+        return "soccer_state_unknown"
+    if state.get("ended"):
+        return "ended"
+    if str(state.get("type") or "").lower() != "soccer":
+        return "soccer_state_unknown"
+    if str(state.get("period") or "").upper() not in ("1H", "HT", "2H"):
+        return "soccer_period:%s" % (state.get("period") or "none")
+    return None
 
 
 def is_late(state: Optional[Mapping[str, Any]]) -> Optional[str]:
@@ -3350,17 +3486,52 @@ class Venue:
                     "t0": time.monotonic()})
             with st["lock"]:
                 RB.count_route(st[table], RB.route_family("GET", path))
+                if PUBLIC_RPS_MAX > 0 and table == "by_route":
+                    from collections import deque
+                    rec = st.setdefault("recent", deque())
+                    now = time.monotonic()
+                    rec.append((now, RB.route_family("GET", path)))
+                    while rec and now - rec[0][0] > PUBLIC_RPS_WINDOW_S:
+                        rec.popleft()
         except Exception:                                 # noqa: BLE001
             pass
+
+    def public_recent_rps(self) -> Optional[float]:
+        """Keyless gateway reads a second over the last 60 s (or since
+        start when shorter), or None when PUBLIC_RPS_MAX is off."""
+        if PUBLIC_RPS_MAX <= 0:
+            return None
+        st = self.__dict__.get("_gw_stats")
+        if st is None:
+            return 0.0
+        with st["lock"]:
+            rec = st.get("recent") or ()
+            now = time.monotonic()
+            n = sum(1 for t, _ in rec if now - t <= PUBLIC_RPS_WINDOW_S)
+            span = min(PUBLIC_RPS_WINDOW_S, max(1.0, now - st["t0"]))
+            return round(n / span, 3)
 
     def gateway_report(self) -> Dict[str, Any]:
         st = self.__dict__.get("_gw_stats")
         if st is None:
             return {"sent": 0, "by_route": {}}
+        extra: Dict[str, Any] = {}
+        if PUBLIC_RPS_MAX > 0:
+            by: Dict[str, int] = {}
+            with st["lock"]:
+                now = time.monotonic()
+                for t, fam in st.get("recent") or ():
+                    if now - t <= PUBLIC_RPS_WINDOW_S:
+                        by[fam] = by.get(fam, 0) + 1
+            extra = {"recent_rps": self.public_recent_rps(),
+                     "recent_by_route": by, "rps_max": PUBLIC_RPS_MAX,
+                     "select_paused": int(self.__dict__.get(
+                         "_pub_paused", 0))}
         with st["lock"]:
             up = max(1e-9, time.monotonic() - st["t0"])
             sent = sum(st["by_route"].values())
-            return {"sent": sent, "sent_rps": round(sent / up, 3),
+            return {**extra,
+                    "sent": sent, "sent_rps": round(sent / up, 3),
                     "by_route": dict(st["by_route"]),
                     "errors_by_route": dict(st["errors_by_route"]),
                     "http_429_by_route": dict(st["http_429_by_route"]),
@@ -3604,12 +3775,75 @@ class Venue:
                 return self._place(slug, side, px, qty, stage, post_only)
         return self._place(slug, side, px, qty, stage, post_only)
 
+    def place_tokens(self) -> int:
+        """Signed requests one placement makes inside its budget
+        reservation (RS.placement): the preview and the order, or the
+        order alone with SKIP_PREVIEW once the read-back check has passed
+        or while it is pending."""
+        return 1 if (SKIP_PREVIEW and
+                     not getattr(self, "_preview_required", False)) else 2
+
+    def _place_no_preview(self, t: Any, slug: str, side: str, px: D,
+                          qty: D, stage: str, gt: Any) -> str:
+        """PMUS_TWO_SIDED_SKIP_PREVIEW: the order without the preview. The
+        preview's two checks (the venue echoes OUR market, and -- with an
+        expiry -- the time-in-force we asked for) are made instead on the
+        exact read-back of the FIRST order of each time-in-force kind this
+        process places. A mismatch cancels that order by its id, brings
+        the preview back for the rest of the process and raises (nothing
+        else is sent). An order the venue rejects outright has no id and
+        raises exactly as before."""
+        kw = {} if gt is None else {"good_till": gt}
+        oid = self.micro.place_limit_buy(t, slug, side, px, qty, stage,
+                                         post_only=True, preview=False,
+                                         **kw)
+        tk = "gtd" if gt is not None else "gtc"
+        seen = self.__dict__.setdefault("_no_preview_ok", set())
+        if tk in seen:
+            return oid
+        why = None
+        try:
+            o = self.q1._order_status(self.t, oid)
+            want = self.micro._body(slug, side, D(str(px)), D(str(qty)),
+                                    True, gt)["tif"]
+            if not isinstance(o, Mapping):
+                why = "unreadable"
+            elif o.get("marketSlug") not in (None, slug):
+                why = "market_mismatch:%s" % o.get("marketSlug")
+            elif gt is not None and o.get("tif") != want:
+                # stricter than the preview: an order that does not SHOW
+                # the expiry we asked for is not taken on trust
+                why = "expiry_not_honoured:tif=%s" % o.get("tif")
+        except Exception as exc:                          # noqa: BLE001
+            why = "readback_failed:%s" % type(exc).__name__
+        if why is None:
+            seen.add(tk)
+            log("NO_PREVIEW_VERIFIED", slug=slug, order_id=oid, tif_kind=tk,
+                label="first order of this kind placed without a preview: "
+                      "the venue's own record shows our market and "
+                      "time-in-force")
+            return oid
+        self._preview_required = True
+        try:
+            self.cancel_fast(oid, slug)
+        except Exception as exc:                          # noqa: BLE001
+            log("no_preview_cancel_error", slug=slug, order_id=oid,
+                err=str(exc)[:160])
+        log("NO_PREVIEW_REFUSED", slug=slug, order_id=oid, tif_kind=tk,
+            why=why, label="read-back check failed: order cancelled by "
+                           "id; previews resume for this process")
+        raise self.micro.Halt("NO_PREVIEW_CHECK_FAILED:%s:%s:%s" % (
+            stage, why, oid))
+
     def _place(self, slug: str, side: str, px: D, qty: D, stage: str,
                post_only: bool = True) -> str:
         gt = order_good_till()
         # records whether the order itself was handed to the venue, so a
         # failure BEFORE that point is known to have left nothing behind
         t = self.last_order_post = OrderPostWatch(self.t)
+        if SKIP_PREVIEW and post_only and \
+                not getattr(self, "_preview_required", False):
+            return self._place_no_preview(t, slug, side, px, qty, stage, gt)
         if gt is None:
             return self.micro.place_limit_buy(t, slug, side, px, qty,
                                               stage, post_only=post_only)
@@ -3704,6 +3938,12 @@ class Engine:
         self._game_start: Dict[str, float] = {}
         # MARKET-TYPES HOOK: None unless PMUS_RN1_MARKET_TYPES adds a type
         self.mkt = MH.start(venue, log) if RN1.ON else None
+        # MARKET-TYPES HOOK (shadow): PMUS_RN1_MKT_SHADOW, default off. It
+        # is handed the public-gateway GET only -- never the venue, the
+        # engine or the book -- so it has no way to place an order.
+        from src import pmus_market_shadow as MSH
+        self.mkt_shadow = MSH.start(venue.gget, log) \
+            if os.getenv("PMUS_RN1_MKT_SHADOW", "").strip() else None
         self._wake = threading.Event()
         self._evq: "queue.Queue" = queue.Queue()
         self.reactive_pulls = 0
@@ -4572,6 +4812,9 @@ class Engine:
             gv = self.guard.verdict(slug, {lead: px}, tick)
             if not gv["ok"]:
                 return {"px": None, "why": "intl_guard:" + gv["why"]}
+        elif self.rn1_soccer_ok(slug):
+            # an allowlisted soccer outcome never extends unguarded
+            return {"px": None, "why": "intl_guard:soccer_no_intl_guard"}
         return {"px": px, "why": "ok"}
 
     def _extend(self, slug: str, mk: Dict[str, Any], spec: Mapping,
@@ -4959,8 +5202,8 @@ class Engine:
                 name="sigterm-cancel", daemon=True)
             self._shutdown_thread.start()
 
-    def cancel_all_own(self, why: str, keep_completions: bool = False
-                       ) -> None:
+    def cancel_all_own(self, why: str, keep_completions: bool = False,
+                       sports_only: bool = False) -> None:
         """Cancel every own open order by exact id. Each order gets up to
         CANCEL_ATTEMPTS tries with backoff (429s at shutdown left orders
         resting until the watchdog's age limit), inside CANCEL_BUDGET_S.
@@ -4968,14 +5211,100 @@ class Engine:
         orders in that market. `keep_completions` leaves maker completion
         bids resting (the window's completions-only phase)."""
         with self._cancel_all_lock:
-            self._cancel_all_own(why, keep_completions)
+            self._cancel_all_own(why, keep_completions, sports_only)
 
-    def open_own_orders(self, new_exposure_only: bool = False) -> int:
-        return sum(1 for mk in self.b.d["markets"].values()
+    def open_own_orders(self, new_exposure_only: bool = False,
+                        sports_only: bool = False) -> int:
+        return sum(1 for s_, mk in self.b.d["markets"].items()
                    for o in (mk.get("orders") or {}).values()
                    if o.get("open") and not (
                        new_exposure_only and
-                       o.get("stage") == "two_sided_complete"))
+                       o.get("stage") == "two_sided_complete")
+                   and not (sports_only and self._crypto_lane_order(
+                       s_, o.get("stage"))))
+
+    # ------------------------------------------------ crypto lane window
+    def _crypto_lane_order(self, slug: str, stage: Any) -> bool:
+        return stage in CR.STAGES and CR.is_crypto(slug) and \
+            CR.tradable(slug)
+
+    def sports_flat(self) -> Optional[str]:
+        """None when the sports lane holds nothing that can still move:
+        no open sports order, no unpaired sports inventory in an unsettled
+        market, no sports reservation. Else the reason."""
+        try:
+            markets = self.b.d.get("markets") or {}
+            for s_, mk in markets.items():
+                if CR.is_crypto_market(s_, mk):
+                    continue
+                if any(o.get("open") and not self._crypto_lane_order(
+                        s_, o.get("stage"))
+                       for o in (mk.get("orders") or {}).values()):
+                    return "sports_order_open:" + s_
+                if mk.get("settle_px") is None and \
+                        D(str(mk["pos"]["YES"])) != D(str(mk["pos"]["NO"])):
+                    return "sports_inventory_unpaired:" + s_
+            for r in self.reserved_orders():
+                if not self._crypto_lane_order(str(r.get("slug") or ""),
+                                               r.get("stage")):
+                    return "sports_reservation:" + str(r.get("slug"))
+        except Exception as exc:                          # noqa: BLE001
+            return "sports_state_unreadable:" + type(exc).__name__
+        return None
+
+    def crypto_flat(self) -> Optional[str]:
+        """None when the crypto lane holds nothing that can still lose:
+        no open crypto order, no unpaired crypto inventory in an unsettled
+        market, no crypto reservation. Else the reason."""
+        try:
+            markets = self.b.d.get("markets") or {}
+            for s_, mk in markets.items():
+                if not CR.is_crypto_market(s_, mk):
+                    continue
+                if any(o.get("open") for o in
+                       (mk.get("orders") or {}).values()):
+                    return "crypto_order_open:" + s_
+                if mk.get("settle_px") is None and \
+                        D(str(mk["pos"]["YES"])) != D(str(mk["pos"]["NO"])):
+                    return "crypto_inventory_unpaired:" + s_
+            for r in self.reserved_orders():
+                s_ = str(r.get("slug") or "")
+                if CR.is_crypto_market(s_, markets.get(s_)):
+                    return "crypto_reservation:" + s_
+        except Exception as exc:                          # noqa: BLE001
+            return "crypto_state_unreadable:" + type(exc).__name__
+        return None
+
+    def crypto_lane_permit(self, now: float) -> Optional[str]:
+        """With a crypto lane window SET: why the crypto lane may not open
+        right now, or None. Unset: None (the lane follows the account lock
+        as before). Fail closed on every doubt."""
+        try:
+            w = CR.lane_window(now)
+            if not w["set"]:
+                return None
+            if not (CR.ON and CR.RA_ON):
+                return "lane_window_needs_reward_aware_mode"
+            if not w["open"]:
+                return str(w["why"])
+            st = lock_state(now)
+            if not (st["all"] and st["why"] == "locked"):
+                # crypto ALONE: only while the account lock is in its
+                # resting locked state, never inside a sports window
+                return "sports_not_locked"
+            return self.sports_flat()
+        except Exception as exc:                          # noqa: BLE001
+            return "lane_window_unreadable:" + type(exc).__name__
+
+    def crypto_lane_active(self, now: float) -> bool:
+        """True only when a crypto lane window is set, open, the account
+        lock is resting-locked and sports is flat: the one state in which a
+        crypto-lane order may pass the account's submission lock."""
+        try:
+            return bool(CR.lane_window(now)["set"]) and \
+                self.crypto_lane_permit(now) is None
+        except Exception:                                 # noqa: BLE001
+            return False
 
     # ------------------------------------------------ autonomous safety latch
     def safety_latch(self) -> Optional[Dict[str, Any]]:
@@ -5436,15 +5765,23 @@ class Engine:
                          "complete_grace_s": WINDOW_COMPLETE_GRACE_S}
                         if "start" in st else None),
                 campaign_since=self.since)
-        if st["all"] and self.open_own_orders():
+        lane = st["all"] and self.crypto_lane_active(time.time())
+        _note_crypto_lane(lane)
+        if lane:
+            # the crypto lane window: the lock still cancels everything
+            # that is not the crypto lane's own order
+            if self.open_own_orders(sports_only=True):
+                self.cancel_all_own("submission_lock:" + str(st["why"]),
+                                    sports_only=True)
+        elif st["all"] and self.open_own_orders():
             self.cancel_all_own("submission_lock:" + str(st["why"]))
         elif st["new"] and self.open_own_orders(new_exposure_only=True):
             self.cancel_all_own("submission_lock:" + str(st["why"]),
                                 keep_completions=True)
         return st["why"]
 
-    def _cancel_all_own(self, why: str, keep_completions: bool = False
-                        ) -> None:
+    def _cancel_all_own(self, why: str, keep_completions: bool = False,
+                        sports_only: bool = False) -> None:
         t0 = time.monotonic()
         left = []
         for slug, mk in list(self.b.d["markets"].items()):
@@ -5454,6 +5791,9 @@ class Engine:
                 if keep_completions and \
                         o.get("stage") == "two_sided_complete":
                     continue
+                if sports_only and self._crypto_lane_order(
+                        slug, o.get("stage")):
+                    continue      # the crypto lane window keeps its own
                 err = None
                 for attempt in range(max(1, CANCEL_ATTEMPTS)):
                     try:
@@ -5599,6 +5939,8 @@ class Engine:
                     state.pop(slug, None)
                     continue
                 tick = (self.v.spec(slug) or {}).get("tick") or D("0.01")
+                # de-vig band (None, and never computed, with the flag off)
+                _bd = self._sharp_band(SH.fair_yes, m, events, now=now)
                 q = SH.quote(fy["fair_yes"], bbo["bid"], bbo["ask"], tick)
                 mid = (D(str(bbo["bid"])) + D(str(bbo["ask"]))) / 2
                 log("SHARP_SHADOW", slug=slug, sport=code,
@@ -5609,9 +5951,13 @@ class Engine:
                     mid_minus_fair=str(round(mid - fy["fair_yes"], 4)),
                     mode=q["mode"], yes_px=q["YES"], no_px=q["NO"],
                     pair=q["pair"], why=q["why"],
+                    **sharp_band_keys(_bd),
+                    **({"raw_odds": SH.raw_yes(m, events, now=now)}
+                       if SHARP_LOG_RAW_ODDS else {}),
                     label="SHADOW: would-quote only; nothing placed")
                 rows += 1
                 state[slug] = {"t": now, "fair_yes": str(fy["fair_yes"]),
+                               **sharp_band_keys(_bd),
                                "odds_age_s": fy.get("age_s"),
                                "source": fy.get("source"),
                                "q": {"YES": None if q["YES"] is None
@@ -5629,6 +5975,15 @@ class Engine:
                   modelled_fills=fills)
         log("SHARP_STATUS", **st)
         return st
+
+    @staticmethod
+    def _sharp_band(fn: Any, *args: Any, **kw: Any) -> Optional[tuple]:
+        """(lo, hi) of a sportsbook fair across the two de-vig rules, or
+        None. Not computed at all with PMUS_SHARP_DEVIG_BAND off."""
+        if not SHARP_DEVIG_BAND:
+            return None
+        from src import pmus_devig as DV
+        return DV.band_of(fn, *args, **kw)
 
     # ------------------------------------------------ line markets (shadow)
     def sharp_line_events(self, siblings: List[Mapping[str, Any]]) -> None:
@@ -5695,6 +6050,8 @@ class Engine:
                         continue
                     rows += 1
                     state[slug] = {"t": now, "fair_yes": str(f["fair_yes"]),
+                                   **sharp_band_keys((f.get("fair_yes_lo"),
+                                                      f.get("fair_yes_hi"))),
                                    "odds_age_s": f.get("age_s") or 0.0,
                                    "source": f["source"], "kind": f["kind"],
                                    "point": f["point"],
@@ -5762,6 +6119,26 @@ class Engine:
                             now=now)
                     except Exception as exc:              # noqa: BLE001
                         f, why = None, "error:%s" % type(exc).__name__
+                    if f is not None and SHARP_LOG_RAW_ODDS:
+                        try:
+                            _oe = [x for x in odds.get(v["sport_key"]) or []
+                                   if isinstance(x, Mapping)
+                                   and x.get("id") == f.get("event_id")]
+                            log("SHARP_SOCCER_ROW", slug=str(m.get("slug")),
+                                outcome=f.get("outcome"), team=f.get("team"),
+                                fair_yes=str(f["fair_yes"]),
+                                source=f.get("source"),
+                                raw_odds=SH.raw_books(
+                                    _oe[0], now=now, outcomes=3)
+                                if len(_oe) == 1 else None,
+                                label="OBSERVATION: raw three-way prices; "
+                                      "nothing placed")
+                        except Exception:                 # noqa: BLE001
+                            pass
+                    if f is not None and SHARP_DEVIG_BAND:
+                        f = dict(f, band=self._sharp_band(
+                            SF.soccer_market_fair, m, v["markets"],
+                            odds.get(v["sport_key"]) or [], now=now))
                     res[str(m.get("slug"))] = {
                         "t": now, "why": why, "fair": f,
                         "game_start": m.get("gameStartTime")}
@@ -5789,6 +6166,7 @@ class Engine:
                 continue
             rows += 1
             state[slug] = {"t": float(r["t"]), "fair_yes": str(f["fair_yes"]),
+                           **sharp_band_keys(f.get("band")),
                            "odds_age_s": f.get("age_s") or 0.0,
                            "source": f["source"], "kind": "soccer3",
                            "outcome": f.get("outcome"),
@@ -5810,32 +6188,175 @@ class Engine:
         mo = SF.match_of(slug)
         return bool(mo and mo["league"] in RN1_SOCCER_LEAGUES)
 
+    def intl_leg(self, slug: str) -> Optional[Dict[str, Any]]:
+        """The international top of book for one soccer leg as the
+        three-way guard reads it: {"bid", "ask", "t"} from the guard's
+        book (stale readings included, so the guard can name them), or
+        None when the market is not mapped / never quoted. Without a guard
+        object only a mid that intl_fair already age-checked is known."""
+        g = self.guard
+        if g is None:
+            mid = self.intl_fair(slug)
+            return None if mid is None else {"mid": mid, "fresh": True}
+        try:
+            tok = g.token(slug)
+            top = g.intl.top.get(tok) if tok else None
+            if not top:
+                return None
+            return {"bid": top.get("bid"), "ask": top.get("ask"),
+                    "t": top.get("t")}
+        except Exception:                                 # noqa: BLE001
+            return None
+
+    def rn1_soccer_three_way(self, slug: str) -> Optional[Dict[str, Any]]:
+        """The three-way guard verdict for an allowlisted soccer outcome
+        (None when the market is not one): every leg of the match present,
+        fresh, two-sided and no wider than the per-leg cap, the three mids
+        summing to 1 within RN1_SOCCER_SUM_TOL, and no failure within the
+        hold period. A refusal applies to all three legs."""
+        if not self.rn1_soccer_ok(slug):
+            return None
+        from src import pmus_soccer_integration as SI
+        from src import pmus_sports_soccer_fair as SF
+        try:
+            mo = SF.match_of(slug)
+            g = self.guard
+            now = g.intl.clock() if g is not None else time.time()
+            legs = [self.intl_leg(s_) for s_ in mo["siblings"]]
+            v = SI.three_way_guard(
+                legs, now=now, tol=RN1_SOCCER_SUM_TOL,
+                max_age_s=float(g.max_age) if g is not None else 20.0,
+                max_spread=SI.MAX_LEG_SPREAD)
+            hold = getattr(self, "_soccer_hold", None)
+            if hold is None:
+                hold = self._soccer_hold = SI.BreakHold()
+            if not hold.update(mo["match"], bool(v["ok"]), now) and v["ok"]:
+                v = dict(v, ok=False, why="break_hold")
+            v["match"] = mo["match"]
+            return v
+        except Exception as exc:                          # noqa: BLE001
+            return {"ok": False, "why": "guard_error:%s" % type(exc).__name__,
+                    "sum": None, "mids": None, "dev": None}
+
+    def rn1_soccer_guard_why(self, slug: str) -> Optional[str]:
+        """Hook for the per-market international guard: a reason to refuse
+        / pull this market's opening bids, or None (not an allowlisted
+        soccer outcome, or its match passes the three-way guard)."""
+        v = self.rn1_soccer_three_way(slug)
+        if v is None:
+            return None
+        if not v["ok"]:
+            return "soccer_three_way:%s" % v["why"]
+        pb = self.rn1_soccer_probe_bound_why(slug)
+        if pb:
+            return pb
+        if RN1_SOCCER_OPPORTUNISTIC:
+            from src import pmus_soccer_integration as SI
+            seen = (getattr(self, "_soccer_us_book", None) or {}).get(slug)
+            ok, why = SI.opportunity(
+                None if seen is None else seen[1],
+                None if seen is None else seen[2],
+                age_s=None if seen is None else time.time() - seen[0],
+                guard_ok=True)
+            st = getattr(self, "_soccer_opp_stats", None)
+            if st is None:
+                st = self._soccer_opp_stats = {}
+            st[why] = st.get(why, 0) + 1
+            logged = getattr(self, "_soccer_opp_logged", None)
+            if logged is None:
+                logged = self._soccer_opp_logged = {}
+            if logged.get(slug) != why:
+                logged[slug] = why
+                log("SOCCER_OPPORTUNITY", slug=slug, admit=ok, why=why,
+                    us_bid=None if seen is None else str(seen[1]),
+                    us_ask=None if seen is None else str(seen[2]),
+                    min_spread=str(SI.MIN_US_SPREAD), counts=dict(st),
+                    label="soccer admitted only while the venue spread "
+                          "is wide and the three-way guard is clean")
+            if not ok:
+                return "soccer_opportunity:%s" % why
+        return None
+
+    def rn1_soccer_probe_bound_why(self, slug: str) -> Optional[str]:
+        """PMUS_RN1_SOCCER_MAX_MATCHES > 0: a reason to refuse `slug` when
+        it belongs to an allowlisted match other than the (at most N)
+        matches already holding a position, an open order or a reserved
+        (in-flight / uncertain) submission; None otherwise. Applied at the
+        per-market guard, at selection and at the final pre-submission
+        gate. Unreadable = refuse."""
+        if RN1_SOCCER_MAX_MATCHES <= 0 or not self.rn1_soccer_ok(slug):
+            return None
+        try:
+            from src import pmus_sports_soccer_fair as SF
+            mine = SF.match_of(slug)["match"]
+            busy = set()
+            markets = self.b.d.get("markets") or {}
+            for r in self.reserved_orders():
+                s_ = str(r.get("slug"))
+                if self.rn1_soccer_ok(s_):
+                    busy.add(SF.match_of(s_)["match"])
+            for s_, mk_ in markets.items():
+                if not self.rn1_soccer_ok(s_):
+                    continue
+                if mk_.get("done") and mk_.get("settle_px") is not None:
+                    continue
+                pos = mk_.get("pos") or {}
+                if any(D(str(pos.get(k) or 0)) > 0
+                       for k in ("YES", "NO")) or any(
+                        o.get("open") for o in
+                        (mk_.get("orders") or {}).values()):
+                    busy.add(SF.match_of(s_)["match"])
+            if mine not in busy and len(busy) >= RN1_SOCCER_MAX_MATCHES:
+                return "soccer_probe_bound:%d_matches" % len(busy)
+            return None
+        except Exception as exc:                          # noqa: BLE001
+            return "soccer_probe_bound:error:%s" % type(exc).__name__
+
+    def soccer_note_book(self, slug: str, bbo: Any) -> None:
+        """Remember the venue top of book the loop just read (no request):
+        the opportunistic soccer filter reads it."""
+        if not RN1_SOCCER_OPPORTUNISTIC or not self.rn1_soccer_ok(slug):
+            return
+        try:
+            m = getattr(self, "_soccer_us_book", None)
+            if m is None:
+                m = self._soccer_us_book = {}
+            m[slug] = (time.time(), D(str(bbo["bid"])), D(str(bbo["ask"])))
+        except Exception:                                 # noqa: BLE001
+            (getattr(self, "_soccer_us_book", None) or {}).pop(slug, None)
+
     def rn1_soccer_prob(self, slug: str) -> Optional[Dict[str, Any]]:
         """Independent fair for an allowlisted soccer outcome: the settled
-        international band when all three outcome mids are fresh and sum to
-        1 within RN1_SOCCER_SUM_TOL (an inconsistent set refuses every
-        outcome of the match, sportsbook included); otherwise, PRE-GAME
-        only, the sportsbook 3-way fair (kind soccer3) within
-        RN1_DIR_SHARP_MAX_AGE_S. None = no fair (fail closed)."""
+        international band when the three-way guard passes (all three legs
+        fresh, tight, summing to 1 within RN1_SOCCER_SUM_TOL, no recent
+        break; any failure refuses every outcome of the match, sportsbook
+        included); only when a leg is simply MISSING, PRE-GAME, the
+        optional sportsbook 3-way fair (kind soccer3, present only with
+        PMUS_SHARP_SOCCER=1) within RN1_DIR_SHARP_MAX_AGE_S. None = no
+        fair (fail closed)."""
         from src import pmus_directional_alloc as DA
         from src import pmus_sports_soccer_fair as SF
         mo = SF.match_of(slug)
         if mo is None:
             return None
-        mids = [self.intl_fair(s_) for s_ in mo["siblings"]]
-        if all(m is not None for m in mids):
-            ok, tot = SF.three_way_consistent(mids, RN1_SOCCER_SUM_TOL)
-            if not ok:
-                key = (mo["match"], None if tot is None else str(tot))
-                if getattr(self, "_soccer_sum_logged", None) != key:
-                    self._soccer_sum_logged = key
-                    log("RN1_SOCCER_SUM_REFUSED", match=mo["match"],
-                        mids=[str(m) for m in mids],
-                        sum=None if tot is None else str(tot),
-                        tol=str(RN1_SOCCER_SUM_TOL),
-                        label="three outcome mids inconsistent: no fair for "
-                              "any outcome of this match")
-                return None
+        v = self.rn1_soccer_three_way(slug)
+        if v is None:
+            return None
+        if not v["ok"] and v["why"] != "leg_missing":
+            key = (mo["match"], v["why"],
+                   None if v.get("sum") is None else str(v["sum"]))
+            if getattr(self, "_soccer_sum_logged", None) != key:
+                self._soccer_sum_logged = key
+                log("RN1_SOCCER_SUM_REFUSED", match=mo["match"],
+                    why=v["why"],
+                    mids=None if v.get("mids") is None else
+                    [str(m) for m in v["mids"]],
+                    sum=None if v.get("sum") is None else str(v["sum"]),
+                    tol=str(RN1_SOCCER_SUM_TOL),
+                    label="three-way guard failed: no fair for any "
+                          "outcome of this match")
+            return None
+        if v["ok"]:
             band = self.intl_fair_band(slug)
             if band.get("settled") and band.get("mid") is not None:
                 return DA.probability(band["mid"], band.get("lo"),
@@ -5849,8 +6370,12 @@ class Engine:
             return None                    # sportsbook fair is pre-game only
         age = max(0.0, time.time() - float(st["t"])) + \
             float(st.get("odds_age_s") or 0.0)
-        return DA.probability(st["fair_yes"], source="sportsbook3:%s" % (
-            st.get("source") or "odds"), age_s=round(age, 1),
+        bd = sharp_band_of(st)
+        if bd is None:
+            return None                    # band required, none stored
+        return DA.probability(st["fair_yes"], bd[0], bd[1],
+                              source="sportsbook3:%s%s" % (
+            st.get("source") or "odds", bd[2]), age_s=round(age, 1),
             max_age_s=RN1_DIR_SHARP_MAX_AGE_S,
             drift_per_s=RN1_DIR_SHARP_DRIFT)
 
@@ -6607,7 +7132,9 @@ class Engine:
                               "portfolio budget")
                 return
         self.refresh_campaign_auth()
-        if submission_locked(stage, post_only):
+        if submission_locked(stage, post_only) and not (
+                post_only and self._crypto_lane_order(slug, stage)
+                and self.crypto_lane_active(time.time())):
             log("place_refused_submission_lock", slug=slug, side=side, px=px,
                 qty=qty, stage=stage, why=lock_state()["why"])
             return
@@ -6673,9 +7200,14 @@ class Engine:
         if hasattr(self.v, "last_order_post"):
             self.v.last_order_post = None        # never judge by an old send
         try:
-            with RS.lane(getattr(self.v, "t", None),
-                         "completion" if is_completion_stage(stage)
-                         else "opening", slug):
+            # PMUS_REQ_SCHED_ATOMIC_PLACE: the tokens for the whole
+            # preview + order sequence are reserved before the preview is
+            # sent (refused here = nothing sent); otherwise a lane, as before
+            with RS.placement(getattr(self.v, "t", None),
+                              "completion" if is_completion_stage(stage)
+                              else "opening", slug,
+                              n=getattr(self.v, "place_tokens",
+                                        lambda: 2)()):
                 oid = (self.v.place(slug, side, px, qty, stage) if post_only
                        else self.v.place(slug, side, px, qty, stage,
                                          post_only=False))
@@ -7057,6 +7589,11 @@ class Engine:
             room = D(str(v["loss_room_usd"]))
             if not room.is_finite():
                 return D(0)
+            if self.crypto_lane_active(time.time()):
+                # sequential operation: the account lock is resting-locked
+                # and sports is flat, so sports cannot lose; its stop is
+                # not reserved against the room
+                return max(D(0), room)
             return max(D(0), room - max(D(0), D(str(PILOT_LOSS_USD))))
         except Exception:                                 # noqa: BLE001
             return D(0)
@@ -7203,7 +7740,10 @@ class Engine:
             return "crypto_loss_stop"
         if self.daily_stopped():
             return "daily_loss_stop"          # the account's daily halt
-        if submission_locked():
+        lw = self.crypto_lane_permit(now)
+        if lw is not None:
+            return lw                         # lane window set, not open
+        if submission_locked() and not self.crypto_lane_active(now):
             return "submission_lock"          # the sports lane's own lock
         if self.shared_halt() is not None:
             return "shared_halt"
@@ -8147,6 +8687,17 @@ class Engine:
             # limit: the campaign stop and its fail-closed meter checks
             # (pilot_block) and the bot's UTC-day stop (daily_stopped).
             # Completions returned above and are never refused here.
+            if CR.LANE_WINDOW != "" and not self._crypto_lane_order(
+                    slug, stage):
+                # SEQUENTIAL operation is configured (a crypto lane window
+                # is set): while the window is in force the crypto lane is
+                # sized against the FULL loss room, with no sports stop
+                # reserved. So the reverse must hold as well -- no new
+                # sports exposure while the crypto lane still holds
+                # anything that can lose. Completions returned above.
+                cf = self.crypto_flat()
+                if cf:
+                    return "crypto_lane_not_flat:%s" % cf
             pb = self.pilot_block()
             if pb:
                 return "campaign_loss_stop:%s" % pb
@@ -8197,7 +8748,17 @@ class Engine:
                 return "per_market_unpaired:%s>%s" % (
                     c["unmatched"], ucap)
             if self.rn1_soccer_ok(slug):
-                gw = self.rn1_soccer_group_why(slug, sd, p, q)
+                # review 29 Nov: an allowlisted soccer opening / extension
+                # needs the international guard and a clean three-way
+                # check here too, whatever path built it
+                v3 = None if self.guard is None else \
+                    self.rn1_soccer_three_way(slug)
+                gw = ("soccer_no_intl_guard" if self.guard is None else
+                      None if v3 is not None and v3.get("ok") else
+                      "soccer_three_way:%s" % (
+                          (v3 or {}).get("why") or "unknown")) or \
+                    self.rn1_soccer_probe_bound_why(slug) or \
+                    self.rn1_soccer_group_why(slug, sd, p, q)
                 if gw:
                     return gw
             if self.mkt is not None:
@@ -8253,7 +8814,13 @@ class Engine:
         """With several markets of one game allowed: at most
         PMUS_RN1_EVENT_MAX_MARKETS of them at once."""
         mt = getattr(self, "mkt", None)
-        if mt is None or not mt.multi:
+        if mt is None:
+            return False
+        if mt.max_active and MH.is_non_moneyline(slug) and sum(
+                1 for s_ in self.active()
+                if s_ != slug and MH.is_non_moneyline(s_)) >= mt.max_active:
+            return True          # PMUS_RN1_MKT_MAX_ACTIVE (probe bound)
+        if not mt.multi:
             return False
         ek = event_key(slug)
         held = [s_ for s_ in self.active()
@@ -8276,6 +8843,14 @@ class Engine:
     def mkt_final_why(self, slug: str, side: str, px: Any, qty: Any
                       ) -> Optional[str]:
         mt = self.mkt
+        if MH.is_non_moneyline(slug) and getattr(mt, "max_active", 0) and \
+                sum(1 for s_ in self.active() if s_ != slug and
+                    MH.is_non_moneyline(s_)) >= mt.max_active:
+            # PMUS_RN1_MKT_MAX_ACTIVE, again at the gate: selection is what
+            # enforces the probe bound; if more line markets than the bound
+            # are ever in the book (a restart with a lower bound, a path
+            # that skipped selection) none of them gets new exposure
+            return "market_type:max_active:%d" % mt.max_active
         if MH.is_non_moneyline(slug):
             why = mt.side_why(
                 slug, side, guard=self.guard,
@@ -8478,8 +9053,12 @@ class Engine:
                 return self.rn1_soccer_prob(slug)
             band = self.intl_fair_band(slug)
             if band.get("settled") and band.get("mid") is not None:
-                return DA.probability(band["mid"], band.get("lo"),
-                                      band.get("hi"), source="intl")
+                lo_, hi_, src_ = band.get("lo"), band.get("hi"), "intl"
+                if getattr(self, "mkt", None) is not None:
+                    # MARKET-TYPES HOOK: `book` fair mode can only widen
+                    lo_, hi_, src_ = self.mkt.widen_band(
+                        slug, self.guard, lo_, hi_, src_)
+                return DA.probability(band["mid"], lo_, hi_, source=src_)
             if RN1_DIR_SHARP:
                 st = ((self.b.d.get("sharp_shadow") or {}).get(slug) or {})
                 if st.get("kind") == "soccer3":
@@ -8487,9 +9066,13 @@ class Engine:
                 if st.get("fair_yes") is not None and st.get("t"):
                     age = max(0.0, time.time() - float(st["t"])) + \
                         float(st.get("odds_age_s") or 0.0)
+                    bd = sharp_band_of(st)
+                    if bd is None:
+                        return None        # band required, none stored
                     return DA.probability(
-                        st["fair_yes"], source="sportsbook:%s" % (
-                            st.get("source") or "odds"),
+                        st["fair_yes"], bd[0], bd[1],
+                        source="sportsbook:%s%s" % (
+                            st.get("source") or "odds", bd[2]),
                         age_s=round(age, 1),
                         max_age_s=RN1_DIR_SHARP_MAX_AGE_S,
                         drift_per_s=RN1_DIR_SHARP_DRIFT)
@@ -10566,6 +11149,7 @@ class Engine:
             # edge clip (it reduces risk; the pair cap is its limit)
             qcfg["complete_clip"] = max(
                 D(str(qcfg.get("qty", RN1.QTY))), RN1_EDGE_CLIP_QTY)
+        self.soccer_note_book(slug, bbo)
         q = RN1.quotes(yes_bid=bbo["bid"], yes_ask=bbo["ask"], tick=tick,
                        pos=mk["pos"], cost=mk["cost"],
                        last_fill_t=mk.get("last_fill_t"), now=now,
@@ -10835,7 +11419,7 @@ class Engine:
                     if want.get(sd) is not None and \
                             want[sd]["role"] != "complete":
                         want[sd] = None
-                        q["why_" + sd] = "resting_budget"
+                        q["why_" + sd] = SC.deny_why(self, slug)
                 ladder = [l_ for l_ in ladder
                           if l_.get("role") == "complete"]
         key = json.dumps({s: (None if t is None else
@@ -11261,6 +11845,18 @@ class Engine:
                                   "SETTLED results <= min; no new pair")
                     want = None
             guard_hold = False
+            if want is not None:
+                self.soccer_note_book(slug, bbo)
+            if self.guard is None and want is not None and not blocked \
+                    and self.rn1_soccer_ok(slug):
+                # an allowlisted soccer outcome never opens unguarded
+                if mk.get("guard_logged") != "soccer_no_intl_guard":
+                    mk["guard_logged"] = "soccer_no_intl_guard"
+                    log("intl_guard_block", slug=slug,
+                        why="soccer_no_intl_guard",
+                        label="soccer opening withheld: no international "
+                              "guard to verify the three-way fair")
+                want = None
             if self.guard is not None and want is not None and not blocked:
                 gv = self.guard.verdict(slug, want, tick)
                 if not gv["ok"]:
@@ -12203,6 +12799,8 @@ class Engine:
             return False
         if self.mkt_admit_why(slug) or self.mkt_event_full(slug):
             return False                             # MARKET-TYPES HOOK
+        if self.rn1_soccer_probe_bound_why(slug):
+            return False                  # PMUS_RN1_SOCCER_MAX_MATCHES
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug) if spec else None
         return bool(spec and bbo and open_prices(
@@ -12756,6 +13354,9 @@ class Engine:
             out += [s for s in getattr(self, "_scale_watch", ())
                     if s not in out]
         if RN1_SOCCER:
+            if self.guard is not None and getattr(
+                    self.guard, "three_way_check", None) is None:
+                self.guard.three_way_check = self.rn1_soccer_guard_why
             # the three-way sum check needs every outcome's intl mid
             from src import pmus_sports_soccer_fair as SF
             for s_ in list(out):
@@ -12810,6 +13411,32 @@ class Engine:
             return
         if self.b.total_unmatched() >= TOTAL_CAP:
             return
+        if PUBLIC_RPS_MAX > 0:
+            _pr = getattr(self.v, "public_recent_rps", lambda: None)()
+            if _pr is not None and _pr > PUBLIC_RPS_MAX:
+                self.v.__dict__["_pub_paused"] = \
+                    self.v.__dict__.get("_pub_paused", 0) + 1
+                if time.monotonic() - getattr(self, "_pub_log_at",
+                                              -1e18) > 60:
+                    self._pub_log_at = time.monotonic()
+                    log("select_paused_public_read_rate", recent_rps=_pr,
+                        rps_max=PUBLIC_RPS_MAX,
+                        label="keyless gateway reads over the last 60 s "
+                              "are above PMUS_TWO_SIDED_PUBLIC_RPS_MAX: no "
+                              "new market is ranked or selected; tracked "
+                              "markets are unaffected")
+                # selection is what normally reads the live list when the
+                # slots are not full: a held market's game clock (late
+                # cutoff, ended) must not go stale because selection is
+                # paused. One read, as the loop already makes when the
+                # slots are full.
+                try:
+                    if LATE_CUTOFF and self.sports_active() and \
+                            not self.full():
+                        self.v.live_sports()
+                except Exception:                         # noqa: BLE001
+                    pass
+                return
         rot_on = RN1.ON and RN1_SLOT_ROTATE and RN1_TRADING_FIRST
         scale_on = RN1.ON and SC.ON and RN1_TRADING_FIRST
         if self.full() and not rot_on and not scale_on and not (
@@ -13066,6 +13693,8 @@ class Engine:
             return False
         if self.mkt_admit_why(slug) or self.mkt_event_full(slug):
             return False                             # MARKET-TYPES HOOK
+        if self.rn1_soccer_probe_bound_why(slug):
+            return False                  # PMUS_RN1_SOCCER_MAX_MATCHES
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug) if spec else None
         if not spec or not bbo or open_prices(bbo["bid"], bbo["ask"],
@@ -13756,6 +14385,8 @@ class Engine:
             "jump_pauses": self.jump_pauses}
         if self.guard is not None:
             extra["intl_guard"] = self.guard.status()
+        if getattr(self, "mkt_shadow", None) is not None:
+            extra["market_shadow"] = self.mkt_shadow.status()
         if self.mkt is not None:                     # MARKET-TYPES HOOK
             extra["market_types"] = dict(
                 self.mkt.status(), events_at_risk=self.mkt_event_figures())
@@ -14123,8 +14754,18 @@ def registry_doc(book: "Book", clock=None) -> Dict[str, Any]:
             # True ONLY under the lane's own independent lock (above); the
             # shared halt is deliberately NOT counted, since a reset that
             # proved "disabled" via the very latch it clears proves nothing
-            "submission_disabled": fully_locked() or bool(
+            "submission_disabled": (fully_locked() and
+                                    not crypto_lane_noted(now)) or bool(
                 book.d.get("safety_latch")),
+            # only while the crypto lane window is in force (the document
+            # is unchanged otherwise): SPORTS is still fully locked, and a
+            # reader must not take "submission_disabled: false" to mean
+            # sports orders may rest
+            **({"crypto_lane_window": True,
+                "sports_submission_disabled": True,
+                "submission_enabled_for": ["crypto_open", "crypto_complete"]}
+               if fully_locked() and crypto_lane_noted(now)
+               and not book.d.get("safety_latch") else {}),
             "safety_latch": book.d.get("safety_latch") or None,
             "loop_idle_s": (None if _idle is None else round(_idle, 1)),
             "loop_stalled": _stalled,
