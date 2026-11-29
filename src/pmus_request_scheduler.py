@@ -68,6 +68,21 @@ itself stays PMUS_TWO_SIDED_SIGNED_RPS, default 1.0, an owner setting):
     here too. With a URL configured, a missing or stale document means
     BACKOFF_RPS (fail closed to the slow rate), never the full one.
 
+ATOMIC PLACEMENT (PMUS_REQ_SCHED_ATOMIC_PLACE=1; 29 Nov review finding).
+A placement is a SEQUENCE of signed requests: the venue's preview, then the
+order. Taken one token at a time, each needing the bucket above the cancel
+reserve inside a 0.5 s wait, the preview usually got its token and the order
+then missed: the order was deferred and the preview wasted (0.27 placements
+a pass against 1.20 on the plain budget at four markets). `sequence(n, kind,
+market)` takes all n tokens in ONE acquisition before the first request is
+sent -- still above the cancel reserve, still behind cancels and safety
+reads, completions ahead of openings, same fairness and cool-down rules --
+or raises BudgetDeferred with nothing sent. The n placement requests made by
+that thread inside the context then use the reserved tokens and cannot be
+deferred; tokens not used (a preview the venue refused) are returned. It may
+wait up to PMUS_REQ_SCHED_SEQUENCE_WAIT_S (default 2 s) for the tokens: one
+bounded wait instead of two unbounded chances to waste a request.
+
 Pure apart from the clock/sleep it is given; it places and cancels nothing.
 """
 from __future__ import annotations
@@ -127,6 +142,7 @@ class PriorityBudget(RequestBudget):
                  ip_reserve: float = 0.2,
                  shared_required: bool = False,
                  shared_max_age_s: float = 30.0,
+                 sequence_wait_s: float = 2.0,
                  clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep):
         super().__init__(rps=rps, burst=burst, cooldown_s=cooldown_s,
@@ -161,6 +177,7 @@ class PriorityBudget(RequestBudget):
         self.shared_required = bool(shared_required)
         self.shared_max_age_s = float(shared_max_age_s)
         self._shared: Optional[Dict[str, Any]] = None
+        self.sequence_wait_s = float(sequence_wait_s)
         self._seq = 0
         self._waiters: Dict[int, Dict[str, Any]] = {}
         self._used: Deque[Tuple[float, str, int]] = deque()
@@ -171,6 +188,8 @@ class PriorityBudget(RequestBudget):
             "overdraft": {"cancel": 0, "status": 0},
             "waited_s_max": {n: 0.0 for n in NAMES.values()},
             "fair_deferred": 0, "aged": 0,
+            "sequences": 0, "sequence_deferred": 0, "sequence_tokens": 0,
+            "sequence_returned": 0,
             "emergency_used": 0, "backoffs": 0, "route_capped": {},
             "ip_public": 0, "ip_withheld": 0, "shared_slow": 0})
 
@@ -295,6 +314,16 @@ class PriorityBudget(RequestBudget):
         research); the route (when given) and this thread's lane decide
         the priority. GovernedTransport calls this when it exists."""
         lane, market = self._ctx()
+        if getattr(self._tl, "seq_left", 0) > 0 and \
+                str(method).upper() == "POST" and _PLACE_RX.match(
+                    str(path).split("?", 1)[0]):
+            # a placement request inside sequence(): its token was taken
+            # with the rest of the sequence; it cannot be deferred now
+            with self._lock:
+                self._tl.seq_left -= 1
+                self._sent(getattr(self._tl, "seq_prio", OPENING), market,
+                           self.clock(), 0.0)
+            return
         if cls == "critical" and self.in_safety():
             # a cancel or an exact order / open-order read made INSIDE a
             # safety context (the audit's orphan cancel, a completion's
@@ -361,11 +390,26 @@ class PriorityBudget(RequestBudget):
             self.stats["waited_s_max"][name] = round(waited, 3)
         self._used.append((now, market or "", prio))
 
+    def sequence(self, n: int, kind: str = "opening",
+                 market: Optional[str] = None) -> "_Sequence":
+        """Context: reserve the n tokens of one placement (preview + order,
+        or the order alone) in a single acquisition; see the module text.
+        Raises BudgetDeferred on entry -- before anything is sent -- when
+        they cannot be had inside sequence_wait_s."""
+        return _Sequence(self, max(1, int(n)),
+                         _LANES.get(str(kind), OPENING), market)
+
     def _take(self, prio: int, market: Optional[str],
               safety: bool = False, route: Optional[str] = None,
-              own_cancel: bool = False) -> None:
+              own_cancel: bool = False, n: int = 1,
+              seq: bool = False) -> None:
         t0 = self.clock()
         cap = self._wait_cap(prio, safety)
+        if seq:
+            # an opening waits its own bound; a completion never less than
+            # it would have waited request by request
+            cap = self.sequence_wait_s if prio == OPENING else \
+                max(cap, self.sequence_wait_s)
         never_refused = prio in (CANCEL, STATUS) and not safety
         with self._lock:
             self._refill()
@@ -438,10 +482,22 @@ class PriorityBudget(RequestBudget):
                     if mine and not i_ok and not w.get("ic"):
                         w["ic"] = True
                         self.stats["ip_withheld"] += 1
-                    ok = mine and self._tokens - 1 >= floor and \
+                    if seq and self.ip_rps > 0 and prio == OPENING:
+                        i_ok = self._iptok - n >= \
+                            self.ip_reserve * self.ip_burst
+                    ok = mine and self._tokens - n >= floor and \
                         (not cooling or never_refused) and r_ok and i_ok
                     if ok:
-                        self._tokens -= 1
+                        self._tokens -= n
+                        if seq:
+                            # counted request by request as they are sent
+                            self.stats["sequences"] += 1
+                            self.stats["sequence_tokens"] += n
+                            name = NAMES[prio]
+                            if now - t0 > self.stats["waited_s_max"][name]:
+                                self.stats["waited_s_max"][name] = \
+                                    round(now - t0, 3)
+                            return
                         if route is not None and prio != CANCEL:
                             self._rtok[route] -= 1
                         if cooling:
@@ -460,11 +516,13 @@ class PriorityBudget(RequestBudget):
                         self.stats["deferred"][
                             "safety" if safety else "normal"] += 1
                         self.stats["deferred_by_priority"][name] += 1
+                        if seq:
+                            self.stats["sequence_deferred"] += 1
                         raise BudgetDeferred(
                             "%s request deferred (shared budget%s)" % (
                                 name, " / 429 cool-down" if cooling
                                 else ""))
-                    need = (1 + floor - self._tokens) / self.rps \
+                    need = (n + floor - self._tokens) / self.rps \
                         if self.rps > 0 else cap
                     wait = min(max(need, 0.01), 0.1, max(0.01,
                                                          cap - (now - t0)))
@@ -509,6 +567,42 @@ class _Lane:
         self._b._tl.lane, self._b._tl.market = self._prev
 
 
+class _Sequence:
+    """See PriorityBudget.sequence. Also a lane of its kind."""
+
+    def __init__(self, budget: PriorityBudget, n: int, prio: int,
+                 market: Optional[str]):
+        self._b, self._n, self._p, self._m = budget, n, prio, market
+        self._lane = _Lane(budget, prio, market)
+        self._prev = (0, None)
+
+    def __enter__(self) -> "_Sequence":
+        b, tl = self._b, self._b._tl
+        if getattr(tl, "seq_left", 0) > 0:
+            self._n = 0                    # nested: the outer one holds it
+            self._lane.__enter__()
+            return self
+        # refused here = nothing was sent
+        b._take(self._p, self._m, n=self._n, seq=True)
+        self._prev = (getattr(tl, "seq_left", 0),
+                      getattr(tl, "seq_prio", None))
+        tl.seq_left, tl.seq_prio = self._n, self._p
+        self._lane.__enter__()
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        b, tl = self._b, self._b._tl
+        self._lane.__exit__(*exc)
+        if self._n == 0:
+            return
+        left = getattr(tl, "seq_left", 0)
+        tl.seq_left, tl.seq_prio = self._prev
+        if left > 0:
+            with b._lock:                  # unused tokens go back
+                b._tokens = min(b.burst, b._tokens + left)
+                b.stats["sequence_returned"] += left
+
+
 class _Null:
     def __enter__(self) -> "_Null":
         return self
@@ -523,6 +617,23 @@ def lane(transport: Any, kind: str, market: Optional[str] = None) -> Any:
     b = getattr(transport, "budget", None)
     fn = getattr(b, "lane", None)
     return fn(kind, market) if callable(fn) else _Null()
+
+
+def atomic_place() -> bool:
+    return os.getenv("PMUS_REQ_SCHED_ATOMIC_PLACE", "0").strip() == "1"
+
+
+def placement(transport: Any, kind: str, market: Optional[str] = None,
+              n: int = 2) -> Any:
+    """Context for ONE placement of n signed requests. With a
+    PriorityBudget and PMUS_REQ_SCHED_ATOMIC_PLACE=1 the n tokens are
+    reserved at once (BudgetDeferred before anything is sent if they
+    cannot be); otherwise exactly `lane(transport, kind, market)`."""
+    b = getattr(transport, "budget", None)
+    fn = getattr(b, "sequence", None)
+    if callable(fn) and atomic_place():
+        return fn(n, kind, market)
+    return lane(transport, kind, market)
 
 
 def enabled() -> bool:
@@ -605,6 +716,7 @@ def from_env() -> PriorityBudget:
         shared_required=bool(os.getenv("PMUS_REQ_SCHED_SHARED_URL",
                                        "").strip()),
         shared_max_age_s=f("PMUS_REQ_SCHED_SHARED_MAX_AGE_S", "30"),
+        sequence_wait_s=f("PMUS_REQ_SCHED_SEQUENCE_WAIT_S", "2"),
         rps=f("PMUS_TWO_SIDED_SIGNED_RPS", "1.0"),
         burst=f("PMUS_TWO_SIDED_SIGNED_BURST", "4"),
         cooldown_s=f("PMUS_TWO_SIDED_429_COOLDOWN_S", "15"),
