@@ -314,3 +314,4 @@ release candidate for 738af20f3 (trading-first eviction fix + reselection backof
 release candidate for 1fb87a179 (request audit counters + four default-off request reductions, on 97a22688d; not approved, not deployed)
 release candidate for d29cac4d4 (trading-first selection ranking corrected + request counters/reductions, on 97a22688d; not approved, not deployed)
 release candidate for cf20b88ff (integrated: four-market sports + exact loss-stop valuation + NFL tests + crypto reward-aware lane with hard campaign bounds and portfolio stop + market types; crypto, portfolio stop and market types default off; not approved, not deployed)
+release candidate for 0d2f2e65c (integrated: 9ca74a1bb contents + soccer integration with review fixes, tennis strict resolver and Kalshi fallback fair with review fixes, websockets pinned; all new flags default off; not approved, not deployed)
