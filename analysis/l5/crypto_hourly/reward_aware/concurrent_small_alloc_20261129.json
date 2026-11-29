@@ -1,0 +1,535 @@
+{
+ "limits": {
+  "lifetime_room": "7.39",
+  "daily_stop": "10",
+  "drawdown_room": "12.96"
+ },
+ "splits": [
+  {
+   "sports_stop": "6.50",
+   "crypto_q": 1,
+   "crypto_max_loss": "0.70",
+   "sum": "7.20",
+   "fits_room": true,
+   "fits_daily": true,
+   "sports_resting_bids": 6,
+   "sports_fills_kept_estimate": 1.0,
+   "rows": {
+    "gate_on|per_market": {
+     "by_eastern_date": {
+      "2026-11-29": 0.006,
+      "2026-11-30": 0.001
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_on|shared": {
+     "by_eastern_date": {
+      "2026-11-29": 0.002,
+      "2026-11-30": 0.0
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_off|per_market": {
+     "by_eastern_date": {
+      "2026-11-29": 0.045,
+      "2026-11-30": 0.009
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_off|shared": {
+     "by_eastern_date": {
+      "2026-11-29": 0.015,
+      "2026-11-30": 0.003
+     },
+     "family_total_clears_1.25": false
+    }
+   },
+   "discriminates_gate_on": false,
+   "discriminates_gate_off": false,
+   "crypto_trading_cost_estimate": {
+    "contracts": 3.0,
+    "at_1c": -0.03,
+    "at_3c": -0.09
+   }
+  },
+  {
+   "sports_stop": "5.00",
+   "crypto_q": 3,
+   "crypto_max_loss": "2.10",
+   "sum": "7.10",
+   "fits_room": true,
+   "fits_daily": true,
+   "sports_resting_bids": 4.5,
+   "sports_fills_kept_estimate": 0.8,
+   "rows": {
+    "gate_on|per_market": {
+     "by_eastern_date": {
+      "2026-11-29": 0.019,
+      "2026-11-30": 0.004
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_on|shared": {
+     "by_eastern_date": {
+      "2026-11-29": 0.006,
+      "2026-11-30": 0.001
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_off|per_market": {
+     "by_eastern_date": {
+      "2026-11-29": 0.135,
+      "2026-11-30": 0.027
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_off|shared": {
+     "by_eastern_date": {
+      "2026-11-29": 0.045,
+      "2026-11-30": 0.009
+     },
+     "family_total_clears_1.25": false
+    }
+   },
+   "discriminates_gate_on": false,
+   "discriminates_gate_off": true,
+   "crypto_trading_cost_estimate": {
+    "contracts": 9.0,
+    "at_1c": -0.09,
+    "at_3c": -0.27
+   }
+  },
+  {
+   "sports_stop": "3.50",
+   "crypto_q": 5,
+   "crypto_max_loss": "3.50",
+   "sum": "7.00",
+   "fits_room": true,
+   "fits_daily": true,
+   "sports_resting_bids": 3,
+   "sports_fills_kept_estimate": 0.5,
+   "rows": {
+    "gate_on|per_market": {
+     "by_eastern_date": {
+      "2026-11-29": 0.032,
+      "2026-11-30": 0.006
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_on|shared": {
+     "by_eastern_date": {
+      "2026-11-29": 0.011,
+      "2026-11-30": 0.002
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_off|per_market": {
+     "by_eastern_date": {
+      "2026-11-29": 0.226,
+      "2026-11-30": 0.045
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_off|shared": {
+     "by_eastern_date": {
+      "2026-11-29": 0.075,
+      "2026-11-30": 0.015
+     },
+     "family_total_clears_1.25": false
+    }
+   },
+   "discriminates_gate_on": false,
+   "discriminates_gate_off": true,
+   "crypto_trading_cost_estimate": {
+    "contracts": 15.0,
+    "at_1c": -0.15,
+    "at_3c": -0.45
+   }
+  },
+  {
+   "sports_stop": "2.50",
+   "crypto_q": 7,
+   "crypto_max_loss": "4.90",
+   "sum": "7.40",
+   "fits_room": false,
+   "fits_daily": true,
+   "sports_resting_bids": 2,
+   "sports_fills_kept_estimate": 0.33,
+   "rows": {
+    "gate_on|per_market": {
+     "by_eastern_date": {
+      "2026-11-29": 0.045,
+      "2026-11-30": 0.009
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_on|shared": {
+     "by_eastern_date": {
+      "2026-11-29": 0.015,
+      "2026-11-30": 0.003
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_off|per_market": {
+     "by_eastern_date": {
+      "2026-11-29": 0.316,
+      "2026-11-30": 0.063
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_off|shared": {
+     "by_eastern_date": {
+      "2026-11-29": 0.105,
+      "2026-11-30": 0.021
+     },
+     "family_total_clears_1.25": false
+    }
+   },
+   "discriminates_gate_on": false,
+   "discriminates_gate_off": true,
+   "crypto_trading_cost_estimate": {
+    "contracts": 21.0,
+    "at_1c": -0.21,
+    "at_3c": -0.63
+   }
+  },
+  {
+   "sports_stop": "0",
+   "crypto_q": 10,
+   "crypto_max_loss": "7.00",
+   "sum": "7.00",
+   "fits_room": true,
+   "fits_daily": true,
+   "sports_resting_bids": 0,
+   "sports_fills_kept_estimate": 0.0,
+   "rows": {
+    "gate_on|per_market": {
+     "by_eastern_date": {
+      "2026-11-29": 0.064,
+      "2026-11-30": 0.013
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_on|shared": {
+     "by_eastern_date": {
+      "2026-11-29": 0.021,
+      "2026-11-30": 0.004
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_off|per_market": {
+     "by_eastern_date": {
+      "2026-11-29": 0.451,
+      "2026-11-30": 0.09
+     },
+     "family_total_clears_1.25": false
+    },
+    "gate_off|shared": {
+     "by_eastern_date": {
+      "2026-11-29": 0.15,
+      "2026-11-30": 0.03
+     },
+     "family_total_clears_1.25": false
+    }
+   },
+   "discriminates_gate_on": false,
+   "discriminates_gate_off": true,
+   "crypto_trading_cost_estimate": {
+    "contracts": 30.0,
+    "at_1c": -0.3,
+    "at_3c": -0.9
+   }
+  }
+ ],
+ "allocator": {
+  "gate_on|per_market|cost_0.0|floor_on_family_date_total": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_on|per_market|cost_0.0|every_row_paid": {
+   "net": "2.808",
+   "worst_loss": "7.20",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ],
+    [
+     "crypto_alt_1d",
+     "0.70",
+     "0.008"
+    ]
+   ]
+  },
+  "gate_on|per_market|cost_0.01|floor_on_family_date_total": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_on|per_market|cost_0.01|every_row_paid": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_on|per_market|cost_0.03|floor_on_family_date_total": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_on|per_market|cost_0.03|every_row_paid": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_on|shared|cost_0.0|floor_on_family_date_total": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_on|shared|cost_0.0|every_row_paid": {
+   "net": "2.803",
+   "worst_loss": "7.20",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ],
+    [
+     "crypto_alt_1d",
+     "0.70",
+     "0.003"
+    ]
+   ]
+  },
+  "gate_on|shared|cost_0.01|floor_on_family_date_total": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_on|shared|cost_0.01|every_row_paid": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_on|shared|cost_0.03|floor_on_family_date_total": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_on|shared|cost_0.03|every_row_paid": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_off|per_market|cost_0.0|floor_on_family_date_total": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_off|per_market|cost_0.0|every_row_paid": {
+   "net": "2.854",
+   "worst_loss": "7.20",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ],
+    [
+     "crypto_alt_1d",
+     "0.70",
+     "0.054"
+    ]
+   ]
+  },
+  "gate_off|per_market|cost_0.01|floor_on_family_date_total": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_off|per_market|cost_0.01|every_row_paid": {
+   "net": "2.824",
+   "worst_loss": "7.20",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ],
+    [
+     "crypto_alt_1d",
+     "0.70",
+     "0.054"
+    ]
+   ]
+  },
+  "gate_off|per_market|cost_0.03|floor_on_family_date_total": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_off|per_market|cost_0.03|every_row_paid": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_off|shared|cost_0.0|floor_on_family_date_total": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_off|shared|cost_0.0|every_row_paid": {
+   "net": "2.818",
+   "worst_loss": "7.20",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ],
+    [
+     "crypto_alt_1d",
+     "0.70",
+     "0.018"
+    ]
+   ]
+  },
+  "gate_off|shared|cost_0.01|floor_on_family_date_total": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_off|shared|cost_0.01|every_row_paid": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_off|shared|cost_0.03|floor_on_family_date_total": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  },
+  "gate_off|shared|cost_0.03|every_row_paid": {
+   "net": "2.800",
+   "worst_loss": "6.50",
+   "chosen": [
+    [
+     "sports_window",
+     "6.50",
+     "2.800"
+    ]
+   ]
+  }
+ }
+}

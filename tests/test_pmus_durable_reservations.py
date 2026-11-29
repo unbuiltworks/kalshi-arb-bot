@@ -516,3 +516,53 @@ def test_approval_must_repeat_the_lane_window(monkeypatch):
     monkeypatch.setattr(CR, "LANE_WINDOW", win(-60, 7200))
     assert CR.arm_state(time.time())["why"] == \
         "approval_mismatch:reward_aware"
+
+
+# ------------------------------------------------ concurrent small split
+
+def test_a_no_allowance_concurrent_split_fits_the_shared_room(tmp_path,
+                                                              monkeypatch):
+    """Sports stop $3.50 + crypto $3.50 (5 a side, band <= 0.70) = $7.00
+    inside a $7.39 room, under a $7.00 portfolio stop, inside an open
+    sports window lock. The lane's shared room (room - sports stop = $3.89)
+    admits the 5-contract leg; a 6-contract leg ($4.20) does not fit."""
+    monkeypatch.setattr(RN1, "ON", True)
+    for k, val in (("RESIDUAL_CAP_USD", D("3")), ("PER_MARKET_USD", D("12")),
+                   ("TOTAL_SPEND_USD", D("60")),
+                   ("TOTAL_UNMATCHED_USD", D("10"))):
+        monkeypatch.setattr(RN1, k, val)
+    ra_on(monkeypatch, RA_PROBE=True, RA_CLIP=D("5"), QTY=D("5"),
+          MIN_QTY=D("5"), RA_MAX_UNPAIRED_QTY=D("5"),
+          RA_MAX_UNPAIRED_USD="3.50", RA_TOTAL_UNPAIRED_QTY="5",
+          RA_PX_MIN=D("0.30"), RA_PX_MAX=D("0.70"),
+          LOSS_STOP_USD=D("3.5"), HARD_LOSS_BUDGET=True,
+          PER_MARKET_USD=D("12"), TOTAL_USD=D("12"),
+          PER_MARKET_UNPAIRED_USD="3.5", RA_CONCENTRATE=True)
+    ra_arm(monkeypatch)
+    monkeypatch.setattr(M, "ACCOUNT_RISK_ON", True)
+    monkeypatch.setattr(M, "rn1_paid_fraction", lambda now=None: 0.858)
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", 3.5)
+    monkeypatch.setattr(M, "RN1_LOSS_STOP_COUNTS_RESTING", True)
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "7.00")
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, win(-60, 3600))  # sports open
+    v = RV()
+    e = wire(M.Engine(v, M.Book(tmp_path / "s.json")), v)
+    fresh_meter(e)
+    monkeypatch.setattr(e, "pilot_block", lambda: None)
+    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000",
+                                          "loss_room_usd": "7.39"}
+    assert e.crypto_shared_room() == D("3.89")
+    assert not M.submission_locked()
+    sel(e, v)
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    assert sorted(o["qty"] for o in v.live().values()) == [D("5"), D("5")]
+    assert CR.ra_worst_case(e.b.d["markets"]) >= D("-3.5")
+    # sports still has its own $3.50: a sports bid passes its stop and the
+    # combined stop while crypto rests ($2.45 + $1.80 <= $7.00)
+    assert e.final_gate(SPORT, "YES", D("0.90"), D("2"), "rn1_open") is None
+    assert e.portfolio_worst() >= D("-7.00")
+    # a larger crypto leg does not fit the room left after the sports stop
+    monkeypatch.setattr(CR, "LOSS_STOP_USD", D("4.2"))
+    assert CR.unpaired_cap(e.b.d["markets"], e.crypto_shared_room()) == \
+        D("3.89")
