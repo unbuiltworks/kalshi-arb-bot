@@ -131,6 +131,7 @@ COPY src/pmus_rn1_replica.py src/pmus_rn1_replica.py
 COPY src/pmus_crypto_rewards.py src/pmus_crypto_rewards.py
 COPY src/pmus_crypto_tape.py src/pmus_crypto_tape.py
 COPY src/pmus_crypto_feed.py src/pmus_crypto_feed.py
+# reward economics evaluator, imported by pmus_crypto_rewards.opportunity
 COPY src/pmus_crypto_reward_economics.py src/pmus_crypto_reward_economics.py
 COPY src/pmus_crypto_period_identity.py src/pmus_crypto_period_identity.py
 # Imported lazily by pmus_sports_two_sided.py when PMUS_RN1_DURATION_RANK /

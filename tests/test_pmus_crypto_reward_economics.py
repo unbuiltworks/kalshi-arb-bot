@@ -37,6 +37,28 @@ def test_invalid(kw):
     assert run(**kw)["reason"] == "invalid_inputs"
 
 
+def test_programme_period_floor_counts_other_markets_accrual_once():
+    """This market alone projects 0.50 (allocation .25): under the floor.
+    With 0.60 already accrued elsewhere in the same programme period the
+    floor is met -- and only this market's 0.50 is counted as new."""
+    alone = run(allocation_lower=".25")
+    assert alone["incremental_reward"] == 0
+    x = run(allocation_lower=".25", floor_accrued_lower=".6",
+            incremental_cost_upper=".1")
+    assert x["eligible"] and x["incremental_reward"] == D("0.5")
+    assert x["net_lower"] == D("0.4")
+    assert run(allocation_lower=".25",
+               floor_accrued_lower=".4")["incremental_reward"] == 0
+
+
+@pytest.mark.parametrize("kw", [
+    {"accrued_lower": 1, "floor_accrued_lower": ".5"},   # less than own
+    {"floor_accrued_lower": 9}, {"floor_accrued_lower": "NaN"},
+])
+def test_invalid_floor_accrual(kw):
+    assert run(**kw)["reason"] == "invalid_inputs"
+
+
 # ---- evidence levels and allocation hypotheses (owner 28 Nov) -----------
 from src.pmus_crypto_reward_economics import (HYPOTHESES,
                                               allocation_scenarios,

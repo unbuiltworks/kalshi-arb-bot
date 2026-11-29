@@ -64,6 +64,8 @@ def ra_on(monkeypatch, **over):
     monkeypatch.setattr(CR, "MIN_QTY", D("1"))
     monkeypatch.setattr(CR, "RA_FILL_COST_USD", "0.03")
     monkeypatch.setattr(CR, "RA_FILLS_PER_HOUR", "2")
+    # the lane's fill cooldown has its own test below
+    monkeypatch.setattr(CR, "FILL_COOLDOWN_S", 0.0)
     for k, v in over.items():
         monkeypatch.setattr(CR, k, v)
 
@@ -1487,3 +1489,79 @@ def test_an_unknown_venue_order_on_a_crypto_market_stops_only_crypto(conc):
         "venue_order_unknown:" + v.eth
     assert e.final_gate("aec-nba-x", "YES", D("0.45"), D("2"),
                         "rn1_open") is None       # sports is not blocked
+
+
+# ------------------------------------------------ with the lane's own gates
+
+def test_without_the_probe_flag_the_lane_economics_gate_refuses(ra,
+                                                                monkeypatch):
+    """Reward-aware mode sits UNDER the lane's economics gate: with the
+    pool allocation unverified nothing opens, whatever hypothesis is named
+    for the estimate. Only the probe flag, in the signed approval, opens."""
+    e, v = ra
+    assert CR.ECON_GATE is True
+    monkeypatch.setattr(CR, "RA_PROBE", False)
+    monkeypatch.setattr(CR, "RA_ALLOCATION", "per_contract_window")
+    monkeypatch.setattr(CR, "QTY", D("2"))
+    ra_arm(monkeypatch)
+    assert CR.arm_state(time.time())["armed"]
+    sel(e, v)
+    e.step_market(v.eth)
+    e.step_market(v.eth)
+    assert not v.orders
+    assert e.crypto_economics_block(v.eth) is not None
+    monkeypatch.setattr(CR, "RA_PROBE", True)
+    assert e.crypto_economics_block(v.eth) is None
+
+
+def test_the_probe_is_still_bounded_by_the_shared_loss_room(ra, monkeypatch):
+    """Owner 29 Nov: a crypto stop is never assumed to fit beside the
+    sports stop. $7.24 of room with $6.50 reserved for sports leaves $0.74:
+    less than one 2-contract leg, so the probe opens nothing."""
+    e, v = ra
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", 6.5)
+    # the sports campaign meter itself is not under test here
+    monkeypatch.setattr(e, "pilot_block", lambda: None)
+    monkeypatch.setattr(M, "RN1_LOSS_STOP_COUNTS_RESTING", False)
+    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000",
+                                          "loss_room_usd": "7.24"}
+    assert e.crypto_shared_room() == D("0.74")
+    sel(e, v)
+    e.step_market(v.eth)
+    # the lane sizes to what the room leaves: one contract, or nothing
+    assert all(o["qty"] == D("1") and o["px"] * o["qty"] <= D("0.74")
+               for o in v.live(v.eth).values())
+    monkeypatch.setattr(CR, "MIN_QTY", D("2"))
+    for oid in list(v.live(v.eth)):
+        v.cancel(oid)
+    for o in e.b.m(v.eth)["orders"].values():
+        o["open"] = False
+    n = len(v.orders)
+    e.step_market(v.eth)
+    assert len(v.orders) == n                    # 2 a side does not fit
+    # with the room the validation needs, the same probe rests
+    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000",
+                                          "loss_room_usd": "12"}
+    e.step_market(v.eth)
+    assert sorted(o["qty"] for o in v.live(v.eth).values()) == \
+        [D("2"), D("2")]
+    # an unreadable room is zero
+    e.account_risk = lambda fresh=False: {"ok": False}
+    assert e.crypto_shared_room() == D("0")
+
+
+def test_the_fill_cooldown_holds_back_new_openings_in_this_mode(ra,
+                                                                monkeypatch):
+    e, v = ra
+    monkeypatch.setattr(CR, "FILL_COOLDOWN_S", 900.0)
+    sel(e, v)
+    e.step_market(v.eth)
+    yes = next(k for k, o in v.live(v.eth).items() if o["side"] == "YES")
+    v.fill(yes)
+    e.step_market(v.eth)
+    e.step_market(v.eth)
+    assert [o["stage"] for o in v.live(v.eth).values()] == ["crypto_complete"]
+    e.b.m(v.eth)["crypto_cooldown_until"] = 0
+    e.step_market(v.eth)
+    assert sorted(o["stage"] for o in v.live(v.eth).values()) == \
+        ["crypto_complete", "crypto_open"]

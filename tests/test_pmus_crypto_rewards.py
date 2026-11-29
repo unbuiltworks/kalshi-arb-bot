@@ -489,7 +489,8 @@ class CV(FakeVenue):
         if path.startswith("/v1/incentives"):
             return {"programs": [{"marketSlug": s, "timePeriods": [{
                 "programId": "crypto_alt_updown_1d_20261110",
-                "programType": "liquidityProgram", "rewardPool": 150,
+                "programType": "liquidityProgram",
+                "rewardPool": getattr(self, "pool", 150),
                 "start": "2026-11-10T16:00:00Z", "status": "active",
                 "discountFactor": 0.3, "targetSize": 2000,
                 "period": "daily_event", "maxSpread": 0.05}]}
@@ -556,7 +557,7 @@ def wire_feed(e, v):
 def wire(e, v):
     """Give an engine the fake venue's reads and readable shared gates."""
     wire_feed(e, v)
-    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000"}
+    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000", "loss_room_usd": "1000"}
     e.crypto_account_view = v.account
     return e
 
@@ -573,6 +574,10 @@ def lane(tmp_path, monkeypatch):
     # under the real final gate and the real clip is tested separately
     # (fixture `clipped`, at the end of this file).
     monkeypatch.setattr(M, "FINAL_GATE", False)
+    # Likewise the reward-economics gate (unverified pool -> no opening):
+    # off HERE ONLY; tested at its real settings with fixture `econ`.
+    monkeypatch.setattr(CR, "ECON_GATE", False)
+    monkeypatch.setattr(CR, "FILL_COOLDOWN_S", 0.0)
     arm_env(monkeypatch)
     monkeypatch.setattr(M, "ACCOUNT_RISK_ON", True)
     monkeypatch.setattr(RN1, "ON", True)       # production runs RN1 mode
@@ -904,7 +909,7 @@ def test_the_account_lane_cap_counts_both_lanes(lane):
     """The shared account gate's exposure split (l5_account_risk) sees
     sports + crypto as one figure."""
     e, v = lane
-    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "120"}
+    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "120", "loss_room_usd": "1000"}
     sports_order(e, qty="80", px="0.50")                         # $40
     select(e, v)
     e.step_market(ETH)
@@ -1254,6 +1259,8 @@ def test_the_probe_image_carries_the_lane():
     root = Path(__file__).resolve().parents[1]
     docker = (root / "deploy/pmus_spring_l5/Dockerfile").read_text()
     assert "COPY src/pmus_crypto_feed.py src/pmus_crypto_feed.py" in docker
+    assert ("COPY src/pmus_crypto_reward_economics.py "
+            "src/pmus_crypto_reward_economics.py") in docker
     assert "COPY src/pmus_crypto_rewards.py src/pmus_crypto_rewards.py" in \
         docker
     assert "COPY src/pmus_crypto_tape.py src/pmus_crypto_tape.py" in docker
@@ -1280,6 +1287,9 @@ def test_quotes_are_sized_to_the_leg_budget():
 def test_the_budget_is_split_over_the_markets_and_shrinks_with_losses(
         monkeypatch):
     markets = {ETH: mkt(), SOL: mkt(), XRP: mkt()}
+    assert CR.ALLOC_MODE == "concentrate"
+    assert CR.leg_budget(markets, ETH) == D("30")    # the chosen market
+    monkeypatch.setattr(CR, "ALLOC_MODE", "equal")
     assert CR.leg_budget(markets, ETH) == D("10")
     monkeypatch.setattr(CR, "MAX_MARKETS", 1)
     assert CR.leg_budget(markets, ETH) == D("30")
@@ -1463,7 +1473,7 @@ def test_restart_with_unresolved_positions_keeps_the_budget(hard3, tmp_path):
     assert len(v.live(XRP)) == 2
     e2 = M.Engine(v, M.Book(tmp_path / "s.json"))     # restart: no meter,
     wire_feed(e2, v)                                  # no account read yet
-    e2.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000"}
+    e2.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000", "loss_room_usd": "1000"}
     assert e2.crypto_block(XRP, e2.b.m(XRP), time.time()) == \
         "crypto_meter_unavailable"
     for s in (ETH, XRP):
@@ -1556,8 +1566,10 @@ def test_observation_mode_records_and_never_submits(observe, monkeypatch):
     assert eth["b"][0] == [0.48, 300.0] and eth["a"][0] == [0.5, 300.0]
     assert eth["obs"]["armed"] is False
     assert eth["obs"]["quote"]["YES"] == ["0.47", "100", "open"]  # the rule
-    assert eth["obs"]["sized"]["YES"] is None            # $30 over 3 markets
-    assert eth["obs"]["sized_why"]["YES"] == "loss_budget"
+    assert eth["obs"]["sized"]["YES"] == ["0.47", "61", "open"]   # $30 / 0.49
+    assert eth["obs"]["econ"]["eligible"] is False
+    assert eth["obs"]["econ"]["reason"] == \
+        "reward_scope_unverified:allocation_unset"
     assert eth["obs"]["elig"]["pays"] and eth["obs"]["elig"]["yes_inside"]
     sol = next(r for r in rows if r["slug"] == SOL)
     assert sol["obs"]["quote"] == {"YES": None, "NO": None}
@@ -2272,6 +2284,8 @@ def clipped(tmp_path, monkeypatch):
     monkeypatch.setattr(RN1, "ON", True)
     monkeypatch.setattr(CR, "QTY", D("2"))
     monkeypatch.setattr(CR, "MIN_QTY", D("1"))
+    monkeypatch.setattr(CR, "ECON_GATE", False)   # economics: fixture `econ`
+    monkeypatch.setattr(CR, "FILL_COOLDOWN_S", 0.0)
     arm_env(monkeypatch)
     monkeypatch.setattr(M, "ACCOUNT_RISK_ON", True)
     v = CV()
@@ -2393,3 +2407,571 @@ def _leave_no_registry_rows_behind():
     counts registry rows under a patched clock would see them)."""
     yield
     M._REGISTRY_SEEN.clear()
+
+
+# ===================== reward economics (owner 2026-11-28/29) ==============
+# Programme-period payout qualification, conservative net return per
+# dollar-hour, concentration, adaptive inventory. Unknown allocation or
+# period fails closed; equal split and whole pool are never assumed.
+
+PKEY = "crypto_alt_updown_1d_20261110|daily_event|2026-11-29"
+ALLOC = {"eth": "0.3", "sol": "0.3", "xrp": "0.3"}
+
+
+def scope_env(monkeypatch, alloc=ALLOC, scope="program_period"):
+    if alloc is None:
+        monkeypatch.delenv(CR.ALLOCATION_ENV, raising=False)
+    else:
+        monkeypatch.setenv(CR.ALLOCATION_ENV, alloc if isinstance(alloc, str)
+                           else json.dumps(alloc))
+    if scope is None:
+        monkeypatch.delenv(CR.PAYOUT_SCOPE_ENV, raising=False)
+    else:
+        monkeypatch.setenv(CR.PAYOUT_SCOPE_ENV, scope)
+
+
+@pytest.mark.parametrize("alloc,scope,why", [
+    (None, "program_period", "allocation_unset"),
+    ("{bad", "program_period", "allocation_unreadable"),
+    ("[]", "program_period", "allocation_unreadable"),
+    ({"eth": "0"}, "program_period", "allocation_unreadable"),
+    ({"eth": "1.2"}, "program_period", "allocation_unreadable"),
+    ({"eth": True}, "program_period", "allocation_unreadable"),
+    ({"btc": "0.5"}, "program_period", "allocation_unreadable"),
+    ({"eth": "NaN"}, "program_period", "allocation_unreadable"),
+    (ALLOC, None, "payout_scope_unset"),
+    (ALLOC, "account", "payout_scope_unset"),
+])
+def test_pool_scope_is_unverified_unless_everything_is_stated(
+        monkeypatch, alloc, scope, why):
+    scope_env(monkeypatch, alloc, scope)
+    sc = CR.pool_scope()
+    assert sc["verified"] is False and sc["why"] == why
+
+
+def test_pool_scope_default_is_unverified_and_nothing_is_assumed(
+        monkeypatch):
+    scope_env(monkeypatch, None, None)
+    assert CR.pool_scope() == {"verified": False, "why": "allocation_unset",
+                               "allocation": {}, "payout_scope": None}
+    assert CR.ECON_GATE is True and CR.QUALIFY_PRIOR == 0
+    scope_env(monkeypatch)
+    assert CR.pool_scope()["verified"] and \
+        CR.pool_scope()["allocation"]["sol"] == "0.3"
+    # a pool per market (every fraction 1) is a possible venue design: it
+    # can be stated, as evidence, like any other allocation
+    scope_env(monkeypatch, {"eth": "1", "sol": "1", "xrp": "1"})
+    assert CR.pool_scope()["verified"]
+
+
+def test_reward_period_is_the_eastern_day_of_the_programme():
+    per = CR.reward_period(PROG, "2026-11-29", 75600.0)
+    assert per == {"key": PKEY, "period_s": 86400.0, "remaining_s": 75600.0}
+    assert CR.reward_period({**PROG, "period": "live"}, "2026-11-29", 1) \
+        is None
+    assert CR.reward_period({**PROG, "programId": ""}, "2026-11-29", 1) \
+        is None
+    assert CR.reward_period(None, "2026-11-29", 1) is None
+    assert CR.reward_period(PROG, "2026-11-29", 0) is None
+
+
+def test_observation_counts_watched_time_not_gaps():
+    ps = {}
+    CR.observe(ps, ETH, 1000.0, True, 0.02)
+    CR.observe(ps, ETH, 1060.0, True, 0.04)       # 60 s eligible at 0.02
+    CR.observe(ps, ETH, 1120.0, False, 0.0)       # 60 s eligible at 0.04
+    CR.observe(ps, ETH, 1180.0, True, 0.02)       # 60 s NOT eligible
+    CR.observe(ps, ETH, 9000.0, True, 0.02)       # a gap: not watched
+    m = ps["markets"][ETH]
+    assert m["obs_s"] == 180 and m["elig_s"] == 120
+    assert m["share_s"] == pytest.approx(60 * 0.02 + 60 * 0.04)
+
+
+def hist(obs=3600.0, elig=3600.0, share=0.02):
+    return {"obs_s": obs, "elig_s": elig, "share_s": share * elig}
+
+
+def opp(monkeypatch=None, **kw):
+    a = dict(program=PROG, asset="sol",
+             period={"key": PKEY, "period_s": 86400.0,
+                     "remaining_s": 86400.0},
+             hist=hist(), share_now=0.02, legs_usd=[D("47"), D("49")],
+             scope={"verified": True, "allocation": ALLOC,
+                    "payout_scope": "program_period"})
+    a.update(kw)
+    return CR.opportunity(**a)
+
+
+def test_opportunity_fails_closed_on_scope_period_and_inputs():
+    unv = {"verified": False, "why": "allocation_unset"}
+    assert opp(scope=unv)["reason"] == \
+        "reward_scope_unverified:allocation_unset"
+    assert opp(period=None)["reason"] == "reward_period_unknown"
+    assert opp(asset="eth", scope={"verified": True, "payout_scope":
+                                   "market", "allocation": {"sol": "0.3"}}
+               )["reason"] == "reward_scope_unverified:no_allocation_for_eth"
+    assert opp(legs_usd=[])["reason"] == "no_quote"
+    assert opp(program={**PROG, "pool": "lots"})["reason"].startswith(
+        "economics_unreadable")
+    for r in (opp(scope=unv), opp(period=None), opp(legs_usd=[])):
+        assert r["eligible"] is False and r["net_per_dollar_hour"] is None
+
+
+def test_opportunity_numbers_100_a_side():
+    """150 x 0.3 x (whole day) x 2% share x 100% qualifying = $0.90: under
+    the $1.00 floor on its own, so no reward is counted and the cost
+    (1 x 10% x the $49 leg) makes it a loss."""
+    r = opp()
+    assert r["reward_lower_usd"] == "0" and r["reason"] == "floor_or_cost"
+    assert D(r["cost_upper_usd"]) == D("4.9") and not r["eligible"]
+    big = opp(share_now=0.2, hist=hist(share=0.2))       # $9.00 vs $4.90
+    assert big["eligible"] and D(big["reward_lower_usd"]) == D("9")
+    assert D(big["net_lower_usd"]) == D("4.1")
+    assert D(big["net_per_dollar_hour"]) == D("4.1") / (D("96") * 24)
+
+
+def test_share_and_qualifying_are_the_conservative_of_now_and_history():
+    r = opp(share_now=0.2, hist=hist(elig=1800.0, share=0.1))
+    assert D(r["share_lower"]) == D("0.1")           # history is lower
+    assert D(r["qualifying_lower"]) == D("0.5")      # 1800 of 3600 s
+    r = opp(share_now=0.05, hist=hist(share=0.2))
+    assert D(r["share_lower"]) == D("0.05")          # now is lower
+    young = opp(share_now=0.2, hist=hist(obs=600.0, elig=600.0, share=0.2))
+    assert young["basis"] == "prior" and not young["eligible"]
+    assert D(young["qualifying_lower"]) == 0         # observe first
+
+
+def test_floor_scope_programme_period_versus_market():
+    """$0.90 projected here; $0.50 already accrued by the programme's other
+    markets. Programme-period scope: floor met, and ONLY this market's
+    $0.90 is counted. Market scope: floor not met."""
+    kw = dict(accrued_market_usd=0, accrued_period_usd=D("0.5"),
+              legs_usd=[D("0.94"), D("0.98")])
+    pp = opp(**kw)
+    assert D(pp["reward_lower_usd"]) == D("0.9") and pp["eligible"]
+    mk_scope = opp(scope={"verified": True, "allocation": ALLOC,
+                          "payout_scope": "market"}, **kw)
+    assert mk_scope["reward_lower_usd"] == "0" and not mk_scope["eligible"]
+
+
+def test_own_accrual_is_never_counted_as_new_reward():
+    """This market already accrued $40 of its $45 slice: at most $5 more can
+    ever be earned, whatever the projection says."""
+    r = opp(share_now=0.9, hist=hist(share=0.9), accrued_market_usd=D("40"),
+            accrued_period_usd=D("40"))
+    assert D(r["reward_lower_usd"]) == D("5")
+
+
+def test_measured_fill_loss_only_ever_raises_the_cost():
+    mk = mkt()
+    for i in range(5):
+        CR.record_fill(mk, "YES", D("0.50"), D("10"), D("0.50"), 1000.0 + i)
+        mk["crypto_fills"][-1]["mo"]["300"] = "-0.10"       # lost 20%
+    worse = CR.measured_loss_frac({ETH: mk})
+    assert worse == D("0.2")
+    assert D(opp(loss_frac=worse)["cost_upper_usd"]) == D("9.8")
+    assert D(opp(loss_frac=D("0.01"))["cost_upper_usd"]) == D("4.9")
+    few = mkt()
+    CR.record_fill(few, "YES", D("0.50"), D("10"), D("0.50"), 1.0)
+    few["crypto_fills"][-1]["mo"]["300"] = "-0.4"
+    assert CR.measured_loss_frac({ETH: few}) is None        # too few fills
+    gains = mkt()
+    for i in range(5):
+        CR.record_fill(gains, "NO", D("0.50"), D("10"), D("0.50"), 1.0)
+        gains["crypto_fills"][-1]["mo"]["300"] = "0.05"
+    assert CR.measured_loss_frac({ETH: gains}) == 0
+
+
+def o_(v, ok=True):
+    return {"eligible": ok, "net_per_dollar_hour": None if v is None
+            else str(v)}
+
+
+def test_choose_concentrates_on_the_best_and_does_not_flap(monkeypatch):
+    opps = {ETH: o_("0.010"), SOL: o_("0.030"), XRP: o_("0.020")}
+    assert CR.choose(opps) == [SOL]
+    assert CR.choose(opps, holders=[XRP]) == [SOL]           # 1.5x better
+    close = {ETH: o_("0.010"), SOL: o_("0.022"), XRP: o_("0.020")}
+    assert CR.choose(close, holders=[XRP]) == [XRP]          # 1.1x: stay
+    assert CR.choose({**close, XRP: o_("0.020", ok=False)},
+                     holders=[XRP]) == [SOL]                 # holder ineligible
+    assert CR.choose({ETH: o_("-0.1"), SOL: o_(None)}) == []
+    monkeypatch.setattr(CR, "CONCENTRATE_K", 2)
+    assert CR.choose(opps) == [SOL, XRP]
+    monkeypatch.setattr(CR, "ALLOC_MODE", "equal")
+    assert CR.choose(opps) == [SOL, XRP, ETH]
+
+
+def test_approval_binds_the_pool_allocation_and_scope(monkeypatch):
+    scope_env(monkeypatch)
+    arm_env(monkeypatch)                         # signed with ALLOC
+    assert CR.arm_state(time.time())["armed"]
+    scope_env(monkeypatch, {"eth": "0.9"})
+    assert CR.arm_state(time.time())["why"] == \
+        "approval_mismatch:pool_allocation"
+    scope_env(monkeypatch, ALLOC, "market")
+    assert CR.arm_state(time.time())["why"] == \
+        "approval_mismatch:payout_scope"
+    scope_env(monkeypatch)
+    monkeypatch.setattr(CR, "ALLOC_MODE", "equal")
+    assert CR.arm_state(time.time())["why"] == "approval_mismatch:alloc_mode"
+
+
+# ---- engine: everything at its real setting (final gate, clip, economics)
+
+@pytest.fixture
+def econ(tmp_path, monkeypatch):
+    assert M.FINAL_GATE and CR.ECON_GATE and CR.HARD_LOSS_BUDGET
+    monkeypatch.setattr(RN1, "ON", True)
+    monkeypatch.setattr(CR, "QTY", D("2"))
+    monkeypatch.setattr(CR, "MIN_QTY", D("1"))
+    # a fixed Eastern clock: 2026-11-29, 21 h of the reward day left
+    monkeypatch.setattr(M, "et_clock",
+                        lambda ts: ("2026-11-29", 3, 75600.0))
+    scope_env(monkeypatch, None, None)
+    arm_env(monkeypatch)
+    monkeypatch.setattr(M, "ACCOUNT_RISK_ON", True)
+    v = CV()
+    e = wire(M.Engine(v, M.Book(tmp_path / "s.json")), v)
+    fresh_meter(e)
+    return e, v
+
+
+def verified(monkeypatch, alloc=ALLOC, scope="program_period"):
+    scope_env(monkeypatch, alloc, scope)
+    monkeypatch.setenv(CR.APPROVAL_ENV, json.dumps(approval()))
+    assert CR.arm_state(time.time())["armed"]
+
+
+def seed(e, slugs=(ETH, SOL, XRP), share=0.00085, obs=3600.0):
+    for s in slugs:
+        e._crypto_periods().setdefault(PKEY, {}).setdefault("markets", {})[
+            s] = {"obs_s": obs, "elig_s": obs, "share_s": share * obs,
+                  "rest_share_s": 0.0, "t": None, "elig": True,
+                  "share": share}
+
+
+def step_all(e, n=1):
+    for _ in range(n):
+        for s in (ETH, SOL, XRP):
+            if not e.b.m(s)["done"]:
+                e.step_market(s)
+
+
+def quote_line(capsys, slug=ETH):
+    lines = [json.loads(ln.split(" ", 1)[1])
+             for ln in capsys.readouterr().out.splitlines()
+             if '"CRYPTO_QUOTE"' in ln and slug in ln]
+    return lines[-1]
+
+
+def test_unverified_pool_no_reward_dependent_opening(econ, monkeypatch,
+                                                     capsys):
+    """Armed, inside the clip, every other gate open -- and the pool's
+    allocation is unknown: nothing is built, nothing reaches the venue."""
+    e, v = econ
+    monkeypatch.setattr(v, "place",
+                        lambda *a, **k: pytest.fail("order submitted"))
+    select(e, v)
+    seed(e)
+    capsys.readouterr()
+    step_all(e, 2)
+    d = quote_line(capsys)
+    assert d["armed"] is True and d["want"] == {"YES": None, "NO": None}
+    assert d["why"]["YES"] == \
+        "economics:reward_scope_unverified:allocation_unset"
+    assert e.crypto_place_block(ETH, "YES", D("0.47"), D("2"),
+                                "crypto_open", True) == \
+        "economics:reward_scope_unverified:allocation_unset"
+    e.place(ETH, "YES", D("0.47"), D("2"), "crypto_open")
+    assert e.crypto_chosen() == []
+
+
+def test_verified_pool_but_unobserved_period_does_not_open(econ,
+                                                          monkeypatch):
+    """Scope verified, but the lane has not watched this period for
+    MIN_OBS_S yet and the prior is zero: observe first."""
+    e, v = econ
+    verified(monkeypatch)
+    select(e, v)
+    step_all(e, 2)
+    assert not v.orders
+    o = e._crypto_opps[ETH]
+    assert o["basis"] == "prior" and o["reason"] == "floor_or_cost"
+    assert e._crypto_periods()[PKEY]["markets"][ETH]["t"] is not None
+
+
+def test_real_programme_terms_at_the_clip_are_under_the_payout_floor(
+        econ, monkeypatch):
+    """THE BLOCKER, as a test. Real terms ($150 pool, target 2,000), a
+    verified 30% allocation, a fully observed period, 2 contracts a side
+    one tick back: the share is under 0.1%, the day's reward lower bound is
+    cents, the $1.00 floor is not reached in any market or in the
+    programme period, and nothing opens."""
+    e, v = econ
+    verified(monkeypatch)
+    select(e, v)
+    seed(e)
+    step_all(e, 2)
+    assert not v.orders and e.crypto_chosen() == []
+    for s in (ETH, SOL, XRP):
+        o = e._crypto_opps[s]
+        assert o["basis"] == "observed" and o["reason"] == "floor_or_cost"
+        assert o["reward_lower_usd"] == "0"
+        assert D(o["share_lower"]) < D("0.001")
+        # what it would have been without the floor: 150 x .3 x 21/24 x s
+        assert D("150") * D("0.3") * D("0.875") * D(o["share_lower"]) < \
+            D("0.05")
+
+
+def rich(v):
+    v.pool = 3_000_000          # a pool large enough to exercise the logic
+
+
+def test_concentration_only_the_best_market_opens(econ, monkeypatch):
+    e, v = econ
+    rich(v)
+    verified(monkeypatch)
+    select(e, v)
+    seed(e)
+    step_all(e, 2)
+    assert e.crypto_chosen() == [ETH]            # equal economics: by slug
+    assert sorted(o["side"] for o in v.live(ETH).values()) == ["NO", "YES"]
+    assert not v.live(SOL) and not v.live(XRP)
+    assert e.crypto_economics_block(SOL) == "not_best_opportunity"
+    assert e.crypto_place_block(SOL, "YES", D("0.47"), D("2"),
+                                "crypto_open", True) == \
+        "not_best_opportunity"
+    e.safety_check(v.account())
+    assert e.safety_latch() is None
+
+
+def test_a_clearly_better_market_takes_over_a_marginal_one_does_not(
+        econ, monkeypatch):
+    e, v = econ
+    rich(v)
+    verified(monkeypatch)
+    select(e, v)
+    seed(e)
+    step_all(e, 2)
+    assert set(o["slug"] for o in v.live().values()) == {ETH}
+    # SOL's competition thins a little: better, but under 1.25x
+    v.books[SOL] = book([(0.48, 250), (0.47, 900), (0.46, 1500)],
+                        [(0.50, 250), (0.51, 900), (0.52, 1500)])
+    seed(e, (SOL,), share=0.00092)
+    step_all(e, 2)
+    assert set(o["slug"] for o in v.live().values()) == {ETH}
+    # ... then a lot: SOL takes the slot, ETH's quotes are pulled
+    v.books[SOL] = book([(0.48, 20), (0.47, 300), (0.46, 2500)],
+                        [(0.50, 20), (0.51, 300), (0.52, 2500)])
+    seed(e, (SOL,), share=0.0017)
+    step_all(e, 3)
+    assert e.crypto_chosen() == [SOL]
+    assert set(o["slug"] for o in v.live().values()) == {SOL}
+
+
+def test_equal_mode_quotes_every_eligible_market(econ, monkeypatch):
+    e, v = econ
+    rich(v)
+    monkeypatch.setattr(CR, "ALLOC_MODE", "equal")
+    verified(monkeypatch)
+    select(e, v)
+    seed(e)
+    step_all(e, 2)
+    assert len(v.live()) == 6 and len(e.crypto_chosen()) == 3
+
+
+def test_a_fill_pauses_new_openings_in_that_market(econ, monkeypatch):
+    """Adaptive inventory: partial fill -> exact completion; once paired,
+    no new opening there until the cool-down has passed."""
+    e, v = econ
+    rich(v)
+    verified(monkeypatch)
+    select(e, v)
+    seed(e)
+    step_all(e, 2)
+    yes = next(k for k, o in v.live(ETH).items() if o["side"] == "YES")
+    v.fill(yes, 1)                               # 1 of 2
+    step_all(e, 2)
+    live = list(v.live(ETH).values())
+    assert [(o["side"], o["qty"]) for o in live] == [("NO", D("1"))]
+    v.fill(next(iter(v.live(ETH))))
+    n = len(v.orders)
+    step_all(e, 2)
+    assert e.b.m(ETH)["pos"] == {"YES": "1", "NO": "1"}
+    assert not v.live(ETH) and len(v.orders) >= n
+    assert e.crypto_place_block(ETH, "YES", D("0.47"), D("2"),
+                                "crypto_open", True) == "fill_cooldown"
+    e.b.m(ETH)["crypto_cooldown_until"] = time.time() - 1
+    step_all(e, 2)
+    assert len(v.live(ETH)) == 2 or e.crypto_chosen() != [ETH]
+
+
+def test_period_accrual_follows_the_programme_across_rollover(
+        econ, monkeypatch):
+    """Yesterday's market rested and accrued in THIS programme period
+    (the Eastern day), then closed. Its accrual counts toward the period's
+    floor for today's market -- once -- and never as today's reward. A new
+    Eastern day starts a new period with nothing accrued."""
+    e, v = econ
+    verified(monkeypatch)
+    old = SOL.replace("11-21", "11-20")
+    mk = e.b.m(old)
+    mk.update(lane="crypto", reward=dict(PROG), done=True)
+    e._crypto_periods().setdefault(PKEY, {}).setdefault("markets", {})[
+        old] = {"rest_share_s": 0.022 * 86400}       # 150 x .3 x 2.2%
+    acc = e.crypto_accrued(PKEY)
+    assert acc == {old: D("150") * D("0.3") * D("0.022")}    # $0.99
+    select(e, v)
+    seed(e)
+    step_all(e)
+    o = e._crypto_opps[SOL]
+    assert D(o["reward_lower_usd"]) > 0             # floor met by the period
+    assert D(o["reward_lower_usd"]) < D("0.05")     # ... only SOL's own part
+    monkeypatch.setenv(CR.PAYOUT_SCOPE_ENV, "market")
+    monkeypatch.setenv(CR.APPROVAL_ENV, json.dumps(approval()))
+    step_all(e)
+    assert e._crypto_opps[SOL]["reward_lower_usd"] == "0"    # alone: under
+    monkeypatch.setattr(M, "et_clock",
+                        lambda ts: ("2026-11-30", 0, 86000.0))
+    step_all(e)
+    assert e._crypto_opps[SOL]["period"].endswith("2026-11-30")
+    assert sum(e.crypto_accrued(e._crypto_opps[SOL]["period"]).values(),
+               D(0)) == 0                          # the old day's is not here
+
+
+def test_rested_share_is_booked_to_the_period_once(econ, monkeypatch):
+    e, v = econ
+    rich(v)
+    verified(monkeypatch)
+    select(e, v)
+    seed(e)
+    step_all(e, 2)
+    cm = e.b.m(ETH)["crypto_model"]
+    assert cm["rest_share"] > 0 and cm["rest_key"] == PKEY
+    cm["t"] = time.time() - 10
+    e.step_market(ETH)
+    got = e._crypto_periods()[PKEY]["markets"][ETH]["rest_share_s"]
+    assert got == pytest.approx(cm["rest_share"] * 10, rel=0.2)
+    cm["t"] = time.time() - 600                    # a gap accrues nothing
+    e.step_market(ETH)
+    assert e._crypto_periods()[PKEY]["markets"][ETH]["rest_share_s"] == got
+    assert not e._crypto_periods()[PKEY]["markets"].get(SOL, {}).get(
+        "rest_share_s")                            # not quoting: no accrual
+
+
+def test_period_history_survives_a_restart(econ, monkeypatch, tmp_path):
+    e, v = econ
+    verified(monkeypatch)
+    select(e, v)
+    seed(e)
+    e.b.save()
+    e2 = wire(M.Engine(v, M.Book(tmp_path / "s.json")), v)
+    assert e2._crypto_periods()[PKEY]["markets"][ETH]["obs_s"] == 3600.0
+    assert e2.crypto_economics_block(ETH) == "economics_not_evaluated"
+
+
+def test_a_stale_evaluation_refuses_at_the_choke_point(econ, monkeypatch):
+    e, v = econ
+    rich(v)
+    verified(monkeypatch)
+    select(e, v)
+    seed(e)
+    step_all(e, 2)
+    assert e.crypto_economics_block(ETH) is None
+    e._crypto_opps[ETH]["t"] = time.monotonic() - CR.OPP_MAX_AGE_S - 1
+    assert e.crypto_economics_block(ETH) == "economics_not_evaluated"
+    n = len(v.orders)
+    e.place(ETH, "YES", D("0.47"), D("2"), "crypto_open")
+    assert len(v.orders) == n
+
+
+def test_concentrated_market_is_sized_from_the_whole_loss_budget(
+        lane, monkeypatch):
+    """Lane limits in isolation (no clip): concentrate + hard budget gives
+    the chosen market the whole $30 (61 contracts), not a third of it."""
+    e, v = lane
+    monkeypatch.setattr(CR, "HARD_LOSS_BUDGET", True)
+    monkeypatch.setattr(CR, "ECON_GATE", True)
+    monkeypatch.setattr(M, "et_clock", lambda ts: ("2026-11-29", 3, 75600.0))
+    rich(v)
+    verified(monkeypatch)
+    select(e, v)
+    seed(e, share=0.02)
+    step_all(e, 2)
+    assert {o["qty"] for o in v.live(ETH).values()} == {D("61")}
+    assert not v.live(SOL) and not v.live(XRP)
+
+
+# ----------- shared lifetime room: the sports stop is reserved first
+# Owner 2026-11-29: do not assume a $6.50 sports stop plus a crypto stop
+# fits the ~$7.24 of room the account has left.
+
+def room_engine(e, monkeypatch, room, sports_stop="6.50"):
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", D(sports_stop))
+    e.account_risk = lambda fresh=False: {
+        "ok": True, "lane_cap_usd": "1000", "loss_room_usd": room}
+
+
+def test_shared_room_reserves_the_sports_stop(lane, monkeypatch):
+    e, v = lane
+    room_engine(e, monkeypatch, "7.24")
+    assert e.crypto_shared_room() == D("0.74")
+    room_engine(e, monkeypatch, "5.00")
+    assert e.crypto_shared_room() == D("0")           # sports alone uses it
+    for bad in (None, "", "n/a", "NaN"):
+        room_engine(e, monkeypatch, bad)
+        assert e.crypto_shared_room() == D("0")       # unreadable: nothing
+    e.account_risk = lambda fresh=False: {"ok": False, "reason": "STALE"}
+    assert e.crypto_shared_room() == D("0")
+    monkeypatch.setattr(M, "ACCOUNT_RISK_ON", False)
+    assert e.crypto_shared_room() is None             # gate off: blocked
+    assert e.crypto_block(ETH, e.b.m(ETH), time.time()) == \
+        "account_risk_not_enforced"                   # ... elsewhere
+
+
+def test_crypto_is_sized_to_what_the_sports_stop_leaves(lane, monkeypatch):
+    """$7.24 of room, $6.50 reserved for sports: $0.74 for crypto. Two
+    contracts at 0.49 ($0.98) do not fit; one ($0.49) does."""
+    e, v = lane
+    monkeypatch.setattr(CR, "QTY", D("2"))
+    monkeypatch.setattr(CR, "MIN_QTY", D("1"))
+    monkeypatch.setattr(CR, "HARD_LOSS_BUDGET", True)
+    monkeypatch.setattr(CR, "MAX_MARKETS", 1)         # one market's budget
+    monkeypatch.setenv(CR.APPROVAL_ENV, json.dumps(approval()))
+    room_engine(e, monkeypatch, "7.24")
+    select(e, v)
+    e.b.m(SOL).update(lane="crypto", reward=dict(PROG), end=iso(9 * 3600))
+    e.b.m(XRP).update(lane="crypto", reward=dict(PROG), end=iso(9 * 3600))
+    e.step_market(ETH)
+    assert {o["qty"] for o in v.live(ETH).values()} == {D("1")}
+    assert e.crypto_place_block(SOL, "NO", D("0.49"), D("1"),
+                                "crypto_open", True) == "crypto_loss_budget"
+    e.step_market(SOL)
+    e.step_market(XRP)
+    assert not v.live(SOL) and not v.live(XRP)        # the room is used
+    ex = CR.exposure(e.b.d["markets"])
+    assert ex["unpaired"] + CR._worst_new_leg(e.b.m(ETH)) <= D("0.74")
+
+
+def test_no_room_left_after_sports_means_no_crypto_quote(lane, monkeypatch):
+    e, v = lane
+    monkeypatch.setattr(CR, "QTY", D("2"))
+    monkeypatch.setattr(CR, "MIN_QTY", D("1"))
+    monkeypatch.setenv(CR.APPROVAL_ENV, json.dumps(approval()))
+    room_engine(e, monkeypatch, "6.80")               # $0.30 for crypto
+    select(e, v)
+    for s in (ETH, SOL, XRP):
+        e.step_market(s)
+    assert not v.orders
+    assert e.crypto_place_block(ETH, "YES", D("0.47"), D("1"),
+                                "crypto_open", True) == "crypto_loss_budget"
+
+
+def test_shared_room_binds_even_without_the_lane_hard_budget(lane,
+                                                             monkeypatch):
+    e, v = lane                                       # HARD_LOSS_BUDGET off
+    room_engine(e, monkeypatch, "36.50")              # $30 for crypto
+    select(e, v)
+    e.step_market(ETH)
+    assert {o["qty"] for o in v.live(ETH).values()} == {D("61")}   # 30/0.49
