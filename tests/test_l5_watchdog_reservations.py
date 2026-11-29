@@ -11,14 +11,15 @@ from src import l5_halt_gate as HG
 from src import l5_watchdog as W
 
 MK = "aec-nba-aaa-bbb-2026-11-29"
-T0 = time.time() - 10                  # reservation written 10 s ago
+T0 = time.time() - 10                  # reset per test (autouse below)
 
 
 def iso(t):
     return dt.datetime.fromtimestamp(t, dt.timezone.utc).isoformat()
 
 
-def res(rid="res-1", side="NO", px="0.45", qty="2", at=T0, market=MK):
+def res(rid="res-1", side="NO", px="0.45", qty="2", at=None, market=MK):
+    at = T0 if at is None else at
     return {"reservation_id": rid, "market": market, "side": side,
             "price": px, "qty": qty, "state": "in_flight",
             "restored": False, "at": at}
@@ -46,8 +47,9 @@ class Venue:
     def __init__(self):
         self.rows, self.cancels = {}, []
 
-    def add(self, oid, side="NO", wire="0.55", qty=2, t=T0 + 0.4,
+    def add(self, oid, side="NO", wire="0.55", qty=2, t=None,
             market=MK, ind=W.AUTOMATIC):
+        t = T0 + 0.4 if t is None else T0 + t
         self.rows[oid] = {
             "id": oid, "marketSlug": market, "createTime": iso(t),
             "manualOrderIndicator": ind, "state": "ORDER_STATE_NEW",
@@ -65,6 +67,12 @@ class Venue:
     def cancel(self, i, slug):
         self.cancels.append(i)
         self.rows[i].update(state="ORDER_STATE_CANCELED", leavesQuantity="0")
+
+
+@pytest.fixture(autouse=True)
+def _fresh_t0():
+    global T0
+    T0 = time.time() - 10
 
 
 @pytest.fixture
@@ -111,7 +119,7 @@ def test_crash_after_accept_before_adoption_cancels_exactly_that_order(
 
 
 @pytest.mark.parametrize("kw", [dict(wire="0.56"), dict(qty=3),
-                                dict(t=T0 - 30), dict(t=T0 + 600)])
+                                dict(t=-30), dict(t=600)])
 def test_unrelated_order_same_market_different_terms_not_cancelled(
         env, kw):
     box, v = Box(reservations=[res()]), Venue()
@@ -130,7 +138,7 @@ def test_two_identical_candidates_not_cancelled_and_halt(env):
     wd, o = dog(box, v, env)
     wd.sweep()
     v.add("c1")
-    v.add("c2", t=T0 + 0.6)
+    v.add("c2", t=0.6)
     crash(box, o)
     out = wd.sweep()
     assert v.cancels == []
@@ -168,7 +176,7 @@ def test_each_reservation_matches_at_most_one_and_vouched_ids_excluded(
     v.add("known")                                  # vouched by id
     wd.sweep()
     v.add("o-no")
-    v.add("o-yes", side="YES", wire="0.30", t=T0 + 1)
+    v.add("o-yes", side="YES", wire="0.30", t=1)
     crash(box, o)
     out = wd.sweep()
     assert sorted(v.cancels) == ["o-no", "o-yes"]   # 'known' is the id path
