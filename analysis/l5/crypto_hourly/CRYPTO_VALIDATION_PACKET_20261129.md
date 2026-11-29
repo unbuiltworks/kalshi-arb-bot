@@ -344,3 +344,322 @@ bound count sports markets only.
 6. The combined exposure ceiling and the signed approval.
 7. For the sports owner: the rewards page says pools are shared across a programme's
    markets; our PAID rows say otherwise. The `contract_period` scope stands on the rows.
+
+---
+
+# Addendum, 29 Nov (later): Stage 0 without production, Stage A at 10 a side
+
+Owner chose 10 contracts a side for Stage A. **Still a draft. No limit is raised, nothing is
+armed or deployed.** Sections 6 and 7 above are superseded where this addendum differs.
+
+## A. Stage 0, run now, without production
+
+The real lane (`Engine`, `pmus_crypto_rewards`, `pmus_crypto_feed`) runs observe-only in the
+research sandbox under `analysis/l5/crypto_hourly/reward_aware/stage0_harness.py`:
+configured as Stage A (10 a side), public gateway only, no credential, no arm key, no
+approval. Its venue object refuses and counts every signed call.
+
+- **It cannot place anything in that state:** `arm_state` is `not_armed`, so `Engine.place`
+  refuses every crypto order (`disarmed:not_armed`) and the crypto step does not call it
+  (`test_disarmed_mode_places_nothing`, and the PR #250 observation tests).
+
+**Interim result** (keyless run 03:16Z–03:39Z, 23 minutes; plus the recorded books for
+the window so far, 22:00Z–03:00Z, 3.0 h sampled):
+
+| | ETH | SOL | XRP |
+|---|---|---|---|
+| Quotable at 10 a side, touch gate on — harness, 23 min | 0% | 30% | 0% |
+| Quotable, touch gate off — harness | 0% | 89% | 97% |
+| Quotable, gate on — recorded books, 3.0 h | 7% | 14% | 7% |
+| Quotable, gate off — recorded books | 27% | 66% | 66% |
+| Mean share at 10 a side, gate on / off — recorded books | 0.13% / 0.79% | 0.08% / 0.88% | 0.04% / 1.02% |
+| Why not quotable (harness) | Max Spread fails on every sample | Max Spread 10% | dust (0.05) at the best offer |
+| Last would-quote | — | YES 0.54 × 10, NO 0.43 × 10 | YES 0.48 × 10, NO 0.49 × 10 |
+
+- Focus: XRP, then SOL once the chooser respected the touch gate; 3 changes in 23 minutes.
+- Would-be share-seconds, focus market, Eastern date 28 Nov: 1.04 with the gate, 3.58
+  without → $0.0006 / $0.0018 ("equal" / "whole") and $0.0021 / $0.0062 for those 23 minutes.
+- Step time: median 2–6 ms, 99th percentile 14 ms, maximum 157 ms (one sample, at process
+  start). Feed and index both under 30 s old: 98.7% of passes.
+- Step errors: 0. Signed calls attempted: 0. Orders live: 0.
+- **Against the Stage 0 thresholds so far: not passing** — focus market qualified 12% of the
+  span with the gate (43% without) against 25%; freshness 98.7% against 99%; one step over
+  20 ms. Twenty-three minutes is not a verdict.
+
+**Final verdict after 22:00Z** (the harness runs under a supervisor to 03:00Z on 30 Nov):
+
+```
+python3 analysis/l5/crypto_hourly/reward_aware/stage0_report.py \
+  /tmp/claude-0/-home-user-kalshi-arb-bot/dfd6c478-98b1-5b09-ba6a-de4e42bef2ef/scratchpad/stage0/run  out.json
+```
+
+**What a production Stage 0 would add** (needs a disarmed deploy the owner has not
+authorized): the real signed-request rate with both lanes live and the pacing guard under
+it; the real account, meter and reward-row reads (stubbed here); the watchdog service; the
+engine loop shared with sports (step time here is measured alone).
+
+**Two defects the run found, both fixed with tests:**
+- The pair of bids was stepped back together. With Target Size already at one best level
+  (XRP, 2,125 at the best bid) only that level scores, so nothing was quotable under the
+  pair cap. Each side now has its own depth (best bid + two ticks back on the other side).
+- The focus chooser ignored the touch gate and settled on a market the gate then blocked.
+
+## B. Stage A at 10 a side: the hard limits the code enforces
+
+**Maximum campaign loss the code guarantees: $7.00** (`PMUS_CRYPTO_LOSS_STOP_USD=7`, hard
+loss budget on) — across every window, day and market, until the owner clears the latch.
+It is not one clip × 0.70 by assumption; it is the bound every opening order is tested
+against:
+
+> losses already closed + every unpaired leg worthless + **every resting bid on the losing
+> side filled and worthless** + the order about to be sent ≥ −(loss stop, capped by the
+> shared room).
+
+Two bids of one market on opposite sides are a pair if both fill, so only the dearer side's
+resting cost can be lost (the sports rule). Gains never offset.
+
+| Bound | Setting | Enforced where |
+|---|---|---|
+| Campaign loss, resting included | `PMUS_CRYPTO_LOSS_STOP_USD=7`, `PMUS_CRYPTO_HARD_LOSS_BUDGET=1` | sizing (`leg_budget`), placement (`budget_ok`, `ra_campaign_block`), latched stop |
+| Shared room | account loss room − sports stop | `crypto_shared_room`; caps the figure above |
+| Unpaired, per market | 10 contracts, $7.00 | `ra_extend_ok` at pricing and at placement |
+| Unpaired, lane-wide | `PMUS_CRYPTO_RA_TOTAL_UNPAIRED_QTY=10` | `ra_campaign_block` |
+| Replenishment budget | `PMUS_CRYPTO_RA_MAX_OPENED_WINDOW=40`, `_MAX_OPENED_DAY=40` contracts | standing block and placement |
+| Per-window / per-day stop | `PMUS_CRYPTO_RA_WINDOW_LOSS_USD=7`, `_DAY_LOSS_USD=7` | standing block, latched per market / per Eastern date |
+| Order size | clip 10, refused unless the account's caps admit it | final gate, safety latch |
+| Per-market and campaign spend | $12 / $60 (existing) | final gate |
+
+**Worst case through a full market-day with continuous replenishment**
+
+1. Flat: both bids rest (≤ $9.70 together). Worst case: the dearer leg fills alone and
+   settles worthless: ≤ $7.00 (10 × 0.70).
+2. A fill of 10: unpaired 10, cost ≤ $7.00. The heavier side may not add (cap 10). The
+   completion rests at ≤ 0.97 − cost. If it fills, the pair is locked at ≥ +$0.30; if not,
+   the leg rides to settlement: lose ≤ $7.00 or gain ≥ $3.00.
+3. After a pair: both bids rest again. Paired inventory cannot lose, and its locked gain is
+   not counted against a new leg. At most 40 contracts are opened in the window.
+4. Paired cost counts toward the $12 market cap until settlement, so the market stops
+   taking new pairs at about 12.
+5. At the cutoff openings are cancelled; a completion stays; no taker. Unpaired at
+   settlement ≤ 10 contracts ≤ $7.00.
+6. After a loss L the budget is $7.00 − L. Ten contracts need $3.00–$7.00, so after any
+   loss above $4.00 nothing more rests.
+
+Repeated adverse fills, partial fills, a second market and a second window are driven in
+tests against these bounds at every step (`test_repeated_adverse_fills_never_pass_the_campaign_stop`,
+`test_partial_fills_cannot_walk_inventory_past_the_unpaired_caps`,
+`test_after_a_loss_the_next_window_is_sized_inside_what_is_left`,
+`test_replenishment_budget_stops_openings_and_does_not_churn`,
+`test_window_and_day_stops_bind_after_fills`, `test_the_shared_room_binds_the_campaign_under_fills`).
+
+Outside the bound: a maker fee, if the venue charged one (the schedule says none); the
+account's own daily halt and campaign stop apply on top.
+
+A defect fixed while verifying: the per-day stop counted only markets whose window ended on
+the current Eastern date, so a daily market's loss was invisible for its first seven hours.
+It now counts every unsettled market.
+
+## C. Shared risk allocation for concurrent operation
+
+Crypto worst case C = $7.00 (band ≤ 0.70). Rule: sports stop X + C ≤ lifetime room $7.24,
+≤ daily stop $10, ≤ drawdown room $12.80.
+
+| Arrangement | Sports stop X | Crypto C | Lifetime room needed | Short by | Daily stop | Drawdown |
+|---|---|---|---|---|---|---|
+| Concurrent, sports as approved | $6.50 | $7.00 | $13.50 | **$6.26** | short $3.50 | short $0.70 |
+| Concurrent, sports stop cut | **$0.24** | $7.00 | $7.24 | fits | fits | fits |
+| Concurrent, band ≤ 0.60 | $6.50 | $6.00 | $12.50 | $5.26 | short $2.50 | fits |
+| Concurrent, band ≤ 0.50 | $6.50 | $5.00 | $11.50 | $4.26 | short $1.50 | fits |
+| **Alternate days** (crypto on a day with no sports campaign) | $0 that day | $7.00 | $7.00 | **fits, $0.24 spare** | fits | fits |
+
+- Concurrent operation at 10 a side needs **$6.26 more lifetime room** beside a $6.50
+  sports stop. Cutting the sports stop to make room leaves it $0.24, which is not a campaign.
+- **Alternate days fits today with no allowance.** Its cost: a crypto loss is taken from the
+  same lifetime room, so after a $7.00 crypto loss sports has $0.24 left until the room is
+  restored.
+- Narrowing the price band lowers C but also the time the lane may quote.
+
+## C2. Split stops for concurrent operation, and the window
+
+**Reviewer's finding, reproduced in a test:** today the sports campaign stop counts every
+resting bid of the process. One crypto bid of 10 at 0.49 is $4.90 of a $6.50 sports stop, so
+sports openings are refused while crypto rests.
+
+**`PMUS_PORTFOLIO_LOSS_STOP_USD`** (unset = off = exactly today). Set: the sports stop
+counts sports bids only; the crypto lane keeps its own stop; and sports worst case + crypto
+worst case + the order about to be sent never passes the combined figure. Checked in the
+final gate for both lanes.
+
+| For sports stop $6.50 + crypto Stage A at 10 a side | Needed | Today | Allowance |
+|---|---|---|---|
+| Combined portfolio stop | **$13.50** | — | new setting |
+| Lifetime loss room | $13.50 | $7.24 | **+$6.26** |
+| Daily stop | $13.50 | $10.00 | **+$3.50** |
+| Drawdown room | $13.50 | $12.80 | **+$0.70** |
+
+**Candidate windows** (daily market opening 22:00Z 29 Nov, fixing 22:00Z 30 Nov):
+
+| | (a) crypto alone, 02:30Z → 21:58:30Z 30 Nov | (b) concurrent, 23:15Z 29 Nov → 21:58:30Z 30 Nov |
+|---|---|---|
+| Hours quoted on Eastern 29 Nov / 30 Nov | 2.5 h / 17 h | 5.75 h / 17 h |
+| Extra allowance | **none, if the rule below holds** | +$6.26 lifetime, +$3.50 daily, +$0.70 drawdown, combined stop $13.50 |
+| Informative row | the 17-hour row, whole | the same row, plus a weak 5.75-hour row |
+
+- **Rule for (a):** crypto may start only if, after the sports campaign and its grace have
+  ended, the published loss room is at least $7.00 **and** the sports stop reservation is
+  released. With $7.24 of room that means **sports lost no more than $0.24**. The lane
+  enforces it: it sizes inside room − sports stop, so while $6.50 is still reserved it
+  rests nothing. The same UTC day's sports loss + $7.00 must also fit the $10 daily stop.
+- **Recommendation: (a).** The 17-hour Eastern date is the row that discriminates (§E), and
+  (a) covers it whole. (b) buys 3 extra hours on the weak first date for $6.26 of lifetime
+  allowance.
+- **Earliest economically meaningful window:** 05:00Z → 21:58:30Z on 30 Nov (the whole
+  second Eastern date). Starting at 02:30Z adds 2.5 hours on a date whose row will be a
+  cent or two.
+
+## D. Would the projected rewards be PAID?
+
+From 135 resolved rows (86 PAID, 49 SKIPPED; `reward_aware/an_payout_rows.py`). How well
+each candidate scope of the $1.00 floor explains the status of every row:
+
+| Floor tested on | Rows explained at $1.00 | Dollars explained |
+|---|---|---|
+| the row itself | 53 of 135 | 51% |
+| competition × date | 77 | 77% |
+| sport family × date | 87 | 84% |
+| **the account's date total** | **125** | **98%** |
+| market type × date (moneyline / spread / total) | 126 | 98% |
+
+- **The account's date total reaching about $1.00 is what separates PAID from SKIPPED.**
+  The last two rows of the table are the same grouping in practice (almost every row is a
+  moneyline).
+- **17 Nov**, the one clearly mixed date: tennis $0.40 PAID (one $0.01 row SKIPPED), esports
+  $0.47 SKIPPED; total $0.88, under $1.00. Nothing in the rows separates the two groups
+  except the sport. Not explained. Recovery is incomplete (145 of ≥ 197 rows), so missing
+  rows may have lifted one group's total.
+- Other exceptions: 8 Sep ($0.02 PAID alone), 9 Sep ($0.09 SKIPPED on a $1.60 date),
+  16 Nov ($0.01 NHL SKIPPED on a $1.14 date).
+- **Confidence: moderate** that the test is on a date total across programmes; **low** on
+  whether crypto would be pooled with sports in that total.
+
+So a $0.05–$0.63 crypto row:
+- (a) on a date with no other rewards: **probably SKIPPED**;
+- (b) on a date sports rows lift the account over $1.00: **probably PAID**, if crypto is
+  pooled with sports — which is itself something only the row can show.
+
+**The test is informative either way.** Every one of the 49 SKIPPED rows carries its amount
+($0.01 – $0.40). The allocation test reads the amount; payment is a second, separate
+finding (and running Stage A on a sports day answers (b)).
+
+## E. Can 10 a side tell the allocation bases apart?
+
+R = row ÷ (our recorded share-seconds × $150 ÷ 86,400). "Whole" predicts 1, "equal" 1/3;
+bands 0.75–1.35 and 0.22–0.45. The row amount is what the venue computed; the 0.858 paid
+fraction affects status, not the amount. Errors modelled: cent rounding; our own share
+measured from sampled books (two interleaved half-samples of the same period disagree by
+5–14% where the book was quotable more than 10% of the time); and an assumed error in our
+reading of the scoring rule (σ).
+
+Current window (`…-2026-11-28-2200z`, 22:00Z–03:00Z, 3.0 h sampled), the 17-hour row:
+
+| Market | Touch gate | Quotable | Mean share | Row "whole" / "equal" | P(band) σ 0.15, whole / equal | P(band) σ 0.25 |
+|---|---|---|---|---|---|---|
+| ETH | on | 7% | 0.13% | $0.14 / $0.05 | 95% / 95% | 76% / 77% |
+| SOL | on | 14% | 0.08% | $0.09 / $0.03 | 96% / 100% | 80% / 94% |
+| XRP | on | 7% | 0.04% | $0.05 / $0.02 | 72% / 49% | 63% / 45% |
+| ETH | off | 27% | 0.79% | $0.84 / $0.28 | 94% / 97% | 76% / 83% |
+| SOL | off | 66% | 0.88% | $0.93 / $0.31 | 87% / 91% | 71% / 77% |
+| XRP | off | 66% | 1.02% | $1.08 / $0.36 | 95% / 97% | 76% / 84% |
+
+22 Nov sample (20 minutes): SOL 91% / 95%, row $0.48 / $0.16; XRP 82% / 65%; ETH was priced
+outside the 0.30–0.70 band and not quotable.
+
+- **At 10 a side the test discriminates when the row is at least about 3 cents on the
+  "equal" basis**: about 95% at σ 0.15, about 77% at σ 0.25. Under 2 cents (XRP here) cent
+  rounding breaks it.
+- **Minimum:** 0.0144 share-hours, e.g. a 0.13% average share for 11 hours (ETH, gate on)
+  or 0.8% for 1.8 hours (gate off).
+- **Two Eastern dates give two rows, not two independent tests.** Their sampling errors are
+  independent; an error in our reading of the rule is common to both. The 5.75-hour row is
+  the weak one (ETH, gate on: $0.05 / $0.02, 92% / 67%).
+- **What improves it without raising size:** (1) the touch gate off for this lane —
+  quotable time 7–14% → 27–66% and rows 6–24× larger; an owner decision; (2) letting the
+  controller choose the market (it now does); (3) a second market-day if R lands between
+  the bands; (4) quoting from 23:15Z so the 17-hour date is covered whole.
+
+## F. Hourly: designs other than size (development only)
+
+Six windows per asset, 385–477 book samples each (`reward_aware/an_hourly_near_target.py`).
+"Thinner side" = the most third-party size inside any pair of prices 2 × Max Spread apart,
+on whichever side has less, as a fraction of Target Size.
+
+| | BTC (5,000, 3¢, $25) | ETH | SOL | XRP |
+|---|---|---|---|---|
+| Thinner side, median | 19% | 5.5% | 4.4% | 4.2% |
+| Thinner side, best seen | 49% | 36% | 25% | 16% |
+| Samples at ≥ 50% / 70% / 90% of target | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| One side alone at ≥ 90% | never | bid 4.8%, ask 2.4% | 0.3% | bid 0.7% |
+| Contracts we must add, both sides, median / least | 7,902 / 4,544 | 1,821 / 662 | 1,854 / 952 | 1,886 / 895 |
+| Last 14 minutes (the only minutes the row is listed): thinner side, median | 8.6% | 1.5% | 1.3% | 0% |
+
+- **Qualification needs both sides.** These programmes carry a Max Spread; the published
+  rule is that both sides must reach Target Size inside it "or neither side is paid".
+- **Sub-target size scores zero, not pro rata.** Published text: "Target Size is the minimum
+  aggregate size … needed on a side of the book for that side to qualify"; "If either side
+  never reaches Target Size, there is no midpoint and the second is forfeited as well".
+- **There are no tipping moments.** No sample in six windows had third-party depth at half
+  of target on the thinner side, for any asset including BTC. A few marginal contracts
+  never qualify a book; we would always supply most of at least one side.
+- **The last-14-minutes window is the worst time**, not the best: depth is thinnest and the
+  price is furthest from the middle (median 0.27–0.43 from 0.50).
+- **No design has positive expectancy on the shared or per-market-day basis** at any size
+  (§4: the reward ceiling is $2.67 / $8.00 a day against modelled losses of $10–$310).
+  On the per-window basis only XRP at ~1,000 a side models positive, inside its error bars,
+  with ~$970 of capital and $700–950 at risk each window.
+- Nothing implemented for hourly beyond what exists; it stays disarmed.
+
+## G. Stage A configuration at 10 a side (replaces the block in §7)
+
+```
+PMUS_CRYPTO_REWARDS=1                 PMUS_CRYPTO_RA=1               PMUS_CRYPTO_RA_SERIES=1d
+PMUS_CRYPTO_RA_PROBE=1                PMUS_CRYPTO_RA_CONCENTRATE=1   PMUS_CRYPTO_RA_ADAPTIVE=1
+PMUS_CRYPTO_RA_CLIP=10                PMUS_CRYPTO_QTY=10             PMUS_CRYPTO_MIN_QTY=10
+PMUS_CRYPTO_RA_MAX_UNPAIRED_QTY=10    PMUS_CRYPTO_RA_MAX_UNPAIRED_USD=7.00
+PMUS_CRYPTO_RA_TOTAL_UNPAIRED_QTY=10
+PMUS_CRYPTO_RA_MAX_OPENED_WINDOW=40   PMUS_CRYPTO_RA_MAX_OPENED_DAY=40
+PMUS_CRYPTO_RA_PX_MIN=0.30            PMUS_CRYPTO_RA_PX_MAX=0.70
+PMUS_CRYPTO_LOSS_STOP_USD=7           PMUS_CRYPTO_HARD_LOSS_BUDGET=1
+PMUS_CRYPTO_RA_WINDOW_LOSS_USD=7      PMUS_CRYPTO_RA_DAY_LOSS_USD=7
+PMUS_CRYPTO_RA_REENTER_S=60           PMUS_CRYPTO_STATUS_MIN_S=30
+PMUS_CRYPTO_RA_PULL_S=90              PMUS_CRYPTO_RA_OPEN_DELAY_S=60
+PMUS_CRYPTO_RA_JUMP_BPS=10            PMUS_CRYPTO_RA_REQUIRE_INDEX=1
+PMUS_CRYPTO_DEPTH_TICKS=0             PMUS_CRYPTO_MAX_MARKETS=3      PMUS_CRYPTO_MARKET_DAYS=1
+PMUS_CRYPTO_MAX_OPEN_ORDERS=2         PMUS_CRYPTO_PER_MARKET_USD=12  PMUS_CRYPTO_TOTAL_USD=12
+PMUS_CRYPTO_PAIR_CAP=0.97             PMUS_CRYPTO_COMPLETE_MAX_PAIR=0.97
+PMUS_CRYPTO_ALLOC_MODE=concentrate    PMUS_CRYPTO_RA_ALLOCATION=     (empty)
+PMUS_COMBINED_MAX_EXPOSURE_USD=<owner>
+PMUS_PORTFOLIO_LOSS_STOP_USD=13.50    (window (b) only; leave unset for window (a))
+PMUS_CRYPTO_ARM=YES + PMUS_CRYPTO_PILOT_APPROVAL=<signed, repeating all of the above>   (owner only)
+```
+
+Pass/fail thresholds are the table in §7 (row exists by 72 h; R in 0.75–1.35 or 0.22–0.45;
+maker fee $0.00; trading cost no worse than −5¢ a contract over ≥ 20 contracts; zero latch
+or mismatch; signed requests ≤ 1.0/s, zero 429).
+
+Account caps this needs and does **not** assume: per-market unpaired ≥ $7.00 (code default
+$3; production value not read) so that a 10-contract clip is admitted — otherwise the lane
+quotes nothing and says `ra_clip_above_caps`. Per-market spend $12, campaign spend $60 and
+aggregate unpaired $10 already admit it.
+
+## H. Owner decisions, updated
+
+1. **Room for Stage A at 10 a side:** +$6.26 lifetime (+$3.50 daily stop, +$0.70 drawdown)
+   to run beside a $6.50 sports stop, **or** alternate days (fits today), **or** a narrower
+   price band (table C).
+2. **Per-market unpaired cap of $7.00** for crypto-lane orders.
+3. **Touch gate for this lane:** on (quotable 7–14% of the current window, rows of 3–14
+   cents) or off (27–66%, rows of 28 cents to a dollar).
+4. Run Stage A on a day with sports rewards (answers whether crypto is pooled into the
+   account's date total) or without.
+5. A disarmed deploy for a production Stage 0, if wanted.
+6. The combined exposure ceiling and the signed approval.
