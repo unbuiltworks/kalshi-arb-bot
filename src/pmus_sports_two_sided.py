@@ -196,6 +196,29 @@ COMPLETE_MAX_PAIR = _env_d("PMUS_TWO_SIDED_COMPLETE_MAX_PAIR", "1.00")
 MAKER_PHASE_FRAC = float(os.getenv("PMUS_TWO_SIDED_MAKER_PHASE_FRAC", "0.5"))
 
 
+# PORTFOLIO LOSS STOP (owner 2026-11-29; unset = OFF = today's behaviour,
+# in which every resting bid of the process, crypto included, counts in the
+# SPORTS campaign stop). Set to dollars: each lane keeps its own stop -- the
+# sports campaign stop counts sports bids only, the crypto lane its own --
+# and this ONE combined stop holds both: sports worst case + crypto worst
+# case + the order about to be sent never passes minus this. It must be at
+# least as large as the sum the owner means the two lanes to share; it is
+# never read as permission beyond the account's lifetime / daily limits,
+# which are checked separately. An unparseable value is OFF.
+PORTFOLIO_STOP_ENV = "PMUS_PORTFOLIO_LOSS_STOP_USD"
+
+
+def portfolio_loss_stop() -> Optional[D]:
+    raw = (os.getenv(PORTFOLIO_STOP_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        v = D(raw)
+    except Exception:                                     # noqa: BLE001
+        return None
+    return v if v.is_finite() and v > 0 else None
+
+
 def taker_fee(px: D, qty: D, rate: Optional[D] = None) -> D:
     """Estimated taker fee for ONE order: rate * qty * p * (1 - p), rounded
     up to the cent. ESTIMATE from the published schedule, not a venue
@@ -6105,7 +6128,8 @@ class Engine:
                     "ok": False, "reason": "STATUS_ERROR:%s"
                     % type(exc).__name__}
 
-    def own_resting_worst(self, extra: Optional[tuple] = None) -> D:
+    def own_resting_worst(self, extra: Optional[tuple] = None,
+                          lane: Optional[str] = None) -> D:
         """The most this bot's RESTING bids can add to its unpaired cost,
         over every way they could fill, summed over markets. A bid on each
         side of one market is not the sum of the two: if both fill they
@@ -6124,7 +6148,12 @@ class Engine:
             for s_, legs in held.items():
                 if s_ not in markets:          # no book entry: face value
                     tot += sum(px_ * q_ for _sd, px_, q_, _c in legs)
+            if lane == "sports" and extra is not None and \
+                    CR.is_crypto_market(extra[0], markets.get(extra[0])):
+                extra = None
             for s_, mk_ in markets.items():
+                if lane == "sports" and CR.is_crypto_market(s_, mk_):
+                    continue      # the crypto lane's bids: its own stop
                 resting = [(o["side"], o["px"], D(str(o["qty"])) - D(str(
                     o.get("filled") or "0")), False)
                     for o in (mk_.get("orders") or {}).values()
@@ -6173,6 +6202,69 @@ class Engine:
             if ex is not None and not seen:
                 adj -= D(str(ex[2])) * D(str(ex[3]))
         return adj
+
+    def crypto_campaign_block(self, slug: str, side: str, px: Any,
+                              qty: Any) -> Optional[str]:
+        """The reward-aware lane's hard campaign bounds for one more
+        OPENING bid (CR.ra_campaign_block): closed losses + every unpaired
+        leg worthless + every resting bid on the losing side + this order
+        never passes the lane's remaining loss budget (its stop, capped by
+        the account's shared room); lane-wide unpaired contracts; the
+        replenishment budget. A submission still reserved (in flight, or
+        sent with an unknown outcome) may be resting at the venue: it uses
+        the budget too, at face value."""
+        mkts = self.b.d.get("markets") or {}
+        return CR.ra_campaign_block(
+            mkts, slug, side, px, qty, time.time(),
+            CR.unpaired_cap(mkts, self.crypto_shared_room())
+            - self.crypto_reserved_usd())
+
+    def crypto_reserved_usd(self, in_book_only: bool = False) -> D:
+        """Face value of crypto-lane submissions reserved but not yet in
+        the book (being sent, or sent with an unknown outcome): each may be
+        resting at the venue, so the crypto and portfolio worst cases count
+        them in full. Unreadable -> Infinity (refuse)."""
+        try:
+            markets = self.b.d.get("markets") or {}
+            tot = D(0)
+            for r in self.reserved_orders():
+                s_ = str(r.get("slug"))
+                if not CR.is_crypto_market(s_, markets.get(s_)):
+                    continue
+                if in_book_only and s_ not in markets:
+                    continue
+                tot += D(str(r["px"])) * D(str(r["qty"]))
+            return tot if tot.is_finite() else D("Infinity")
+        except Exception:                                 # noqa: BLE001
+            return D("Infinity")
+
+    def portfolio_worst(self, extra: Optional[tuple] = None) -> D:
+        """Sports + crypto worst reachable total (a number <= 0 when there
+        is risk): the sports campaign's own-book worst case with its
+        resting bids, plus the crypto lane's (closed losses, unpaired legs
+        worthless, every resting bid on the losing side). `extra` =
+        (slug, side, px, qty) is the order about to go, counted in its own
+        lane. Unreadable -> minus Infinity (refuse)."""
+        try:
+            from src import pmus_pilot_pnl as PP
+            markets = self.b.d.get("markets") or {}
+            is_c = extra is not None and CR.is_crypto_market(
+                extra[0], markets.get(extra[0]))
+            sports = PP.book_worst_case(markets, self.since) - \
+                self.own_resting_worst(
+                    extra=None if is_c else extra, lane="sports")
+            if RN1_SOCCER:
+                # the same match-level adjustment the sports stop applies
+                sports += self.rn1_soccer_book_adjust()
+            crypto = CR.ra_worst_case(markets, extra if is_c else None)
+            # in-flight / uncertain crypto submissions are not in the book
+            # yet: at face value (those on a market with no book entry are
+            # already counted, at face value, in the sports figure above)
+            crypto -= self.crypto_reserved_usd(in_book_only=True)
+            tot = sports + crypto
+            return tot if tot.is_finite() else D("-Infinity")
+        except Exception:                                 # noqa: BLE001
+            return D("-Infinity")
 
     def account_risk_blocks(self, px: Optional[D] = None,
                             qty: Optional[D] = None,
@@ -6834,6 +6926,12 @@ class Engine:
                 if isinstance(mk, dict):
                     mk["jump_pause_until"] = now + CR.RA_JUMP_PAUSE_S
                 return why
+            if CR.RA_MAX_OPENED_WINDOW > 0 and \
+                    CR.ra_opened(mk, True) >= CR.RA_MAX_OPENED_WINDOW:
+                return "ra_opened_window_cap"
+            if CR.RA_MAX_OPENED_DAY > 0 and CR.ra_opened_day(
+                    markets, now, True) >= CR.RA_MAX_OPENED_DAY:
+                return "ra_opened_day_cap"
             if CR.RA_CONCENTRATE and self.crypto_ra_focus(now) != slug:
                 return "ra_not_focus"
         except Exception as exc:                          # noqa: BLE001
@@ -6864,6 +6962,11 @@ class Engine:
                 score = CR.ra_score(book_md=book, program=mk.get("reward"),
                                     tick=spec["tick"],
                                     c=self._crypto_quote_cfg())
+                # the account's minimum-liquidity gate would refuse the
+                # opening anyway: a market it blocks cannot be the focus
+                if score > 0 and (self.depth_block(s_, "YES") or
+                                  self.depth_block(s_, "NO")):
+                    score = 0.0
             scores[s_] = score
         cur = (st.get("ra_focus") or {})
         pick = CR.ra_focus(scores, cur.get("slug"), cur.get("since"), now)
@@ -6933,6 +7036,10 @@ class Engine:
                                 D(str(px)) * D(str(qty)),
                                 self.crypto_shared_room()):
                 return "crypto_loss_budget"
+            if CR.RA_ON:
+                cw = self.crypto_campaign_block(slug, side, px, qty)
+                if cw:
+                    return cw
             ex = CR.exposure(self.b.d.get("markets") or {})
         except Exception as exc:                          # noqa: BLE001
             return "crypto_state_unreadable:" + type(exc).__name__
@@ -7682,16 +7789,32 @@ class Engine:
                 return "campaign_loss_stop:%s" % pb
             if self.daily_stopped():
                 return "daily_loss_stop"
-            if RN1_LOSS_STOP_COUNTS_RESTING and PILOT_LOSS_USD > 0:
+            pstop = portfolio_loss_stop()
+            is_c = CR.is_crypto_market(slug, mk)
+            if RN1_LOSS_STOP_COUNTS_RESTING and PILOT_LOSS_USD > 0 and \
+                    not (pstop is not None and is_c):
                 from src import pmus_pilot_pnl as PP
+                # PORTFOLIO STOP SPLIT (default off = exactly as before:
+                # every resting bid of the process counts in the sports
+                # stop). On: the sports stop counts sports bids only, the
+                # crypto lane keeps its own stop, and the combined stop
+                # below holds the two together.
                 worst = PP.book_worst_case(self.b.d.get("markets") or {},
                                            self.since) - \
-                    self.own_resting_worst(extra=(slug, sd, p, q))
+                    self.own_resting_worst(
+                        extra=(slug, sd, p, q),
+                        lane="sports" if pstop is not None else None)
                 if RN1_SOCCER:
                     worst += self.rn1_soccer_book_adjust()
                 if worst <= -D(str(PILOT_LOSS_USD)):
                     return "campaign_loss_stop_with_resting:%s<=-%s" % (
                         worst.quantize(D("0.01")), PILOT_LOSS_USD)
+            if pstop is not None:
+                pw = self.portfolio_worst(extra=(slug, sd, p, q))
+                if pw <= -pstop:
+                    return "portfolio_loss_stop_with_resting:%s<=-%s" % (
+                        pw if not pw.is_finite() else
+                        pw.quantize(D("0.01")), pstop)
             # ---- ceilings: everything recorded plus this order
             every = [(rs, rp, rl, False) for rs, rp, rl in rest] + \
                 [(sd, p, q, False)]

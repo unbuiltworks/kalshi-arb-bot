@@ -211,7 +211,9 @@ def test_pair_of_bids_is_stepped_back_until_it_fits_the_pair_cap(
     assert (q["YES"]["px"], q["NO"]["px"]) == (D("0.48"), D("0.49"))
     q = RQ(bk, c={"clip": "2", "pair_cap": "0.96",
                   "complete_max_pair": "0.96"})
-    assert (q["YES"]["px"], q["NO"]["px"]) == (D("0.47"), D("0.48"))
+    # one side one tick back, the other two: 0.48 + 0.48 = 0.96
+    assert q["YES"]["px"] + q["NO"]["px"] == D("0.96")
+    assert q["depth_by_side"] == {"YES": 1, "NO": 2}
     assert q["depth_ticks"] == 2
     old = CR.quotes(book_md=bk, program=PROG, tick=T,
                     pos={"YES": "0", "NO": "0"}, cost={"YES": "0", "NO": "0"},
@@ -1090,8 +1092,12 @@ def test_window_and_day_results_are_read_from_the_book(monkeypatch):
                      "window_end": "old"},
                "aec-nba-x": {"pos": {"YES": "9", "NO": "0"},
                              "cost": {"YES": "9", "NO": "0"}, "orders": {}}}
-    # yesterday's market and the sports market are not in today's figure
+    # yesterday's SETTLED market and the sports market are not in today's
+    # figure; an unsettled market is, whatever date its window ends on
     assert CR.ra_day_pnl(markets, time.time()) == D("-1.24")
+    markets[XRP] = {**held("2", "0", "1.00", "0", mark="-0.50"),
+                    "window_end": "old"}
+    assert CR.ra_day_pnl(markets, time.time()) == D("-1.74")
 
 
 # ------------------------------------------------------------ engine
@@ -1565,3 +1571,449 @@ def test_the_fill_cooldown_holds_back_new_openings_in_this_mode(ra,
     e.step_market(v.eth)
     assert sorted(o["stage"] for o in v.live(v.eth).values()) == \
         ["crypto_complete", "crypto_open"]
+
+
+def test_each_side_has_its_own_depth_when_one_best_level_holds_the_target(
+        monkeypatch):
+    """Seen live 29 Nov (XRP daily): 2,125 at the best bid -- Target Size on
+    that level alone, so a bid one tick back scores nothing -- and a 1c
+    spread, so both bids at the best price cost 0.99. The pair fits the cap
+    with the YES bid AT the best price and the NO bid two ticks back."""
+    ra_on(monkeypatch, RA_PROBE=True, DEPTH_TICKS=0)
+    bk = book([(0.50, 2125), (0.49, 50)],
+              [(0.51, 300), (0.52, 900), (0.53, 1500)])
+    q = RQ(bk)
+    assert q["YES"]["px"] == D("0.50") and q["NO"]["px"] == D("0.47")
+    assert q["depth_by_side"] == {"YES": 0, "NO": 2}
+    assert q["model"]["yes_inside"] and q["model"]["no_inside"]
+    assert q["YES"]["px"] + q["NO"]["px"] <= D("0.97")
+
+
+# ================================================================ Stage A
+# Hard campaign bounds (owner 29 Nov): replenishment, repeated fills,
+# resting orders and aggregate inventory are inside the limits.
+
+def rest(side, px, qty, stage="crypto_open", filled="0", open_=True):
+    return {"side": side, "px": px, "qty": qty, "filled": filled,
+            "open": open_, "stage": stage}
+
+
+def test_market_worst_case_counts_every_resting_bid_on_the_losing_side():
+    flat = held("0", "0", "0", "0")
+    flat["orders"] = {"a": rest("YES", "0.47", "10"),
+                      "b": rest("NO", "0.49", "10")}
+    # both fill = a pair; alone, the dearer leg is what can be lost
+    assert CR.ra_market_worst(flat) == D("-4.90")
+    heavy = held("10", "0", "4.70", "0")
+    heavy["orders"] = {"a": rest("YES", "0.47", "5"),
+                       "b": rest("NO", "0.49", "10", "crypto_complete")}
+    # Down: 10 held and 5 resting YES worthless = -7.05.
+    # Up: 10 pay $1, less 4.70 paid and the 4.90 completion = +0.40.
+    assert CR.ra_market_worst(heavy) == D("-7.05")
+    assert CR.ra_market_worst(heavy, ("YES", "0.47", "2")) == D("-7.99")
+    paired = held("10", "10", "4.70", "4.90")
+    assert CR.ra_market_worst(paired) == D("0.40")       # locked, no loss
+
+
+def test_lane_worst_case_adds_closed_losses_and_never_nets_gains():
+    lost = held("10", "0", "4.70", "0", settle_px="0", done=True)
+    won = held("10", "0", "4.70", "0", settle_px="1", done=True)
+    paired = held("10", "10", "4.70", "4.90")
+    open_ = held("4", "0", "1.88", "0")
+    open_["orders"] = {"a": rest("YES", "0.47", "6")}
+    m = {ETH: lost, SOL: paired, XRP: open_}
+    assert CR.ra_worst_case(m) == D("-4.70") + D("-4.70")
+    assert CR.ra_worst_case({ETH: won, XRP: open_}) == D("-4.70")
+    # an order in a market the book does not hold yet counts at face value
+    assert CR.ra_worst_case({XRP: open_}, (ETH_H, "YES", "0.50", "10")) == \
+        D("-9.70")
+
+
+def test_campaign_block_refuses_when_resting_plus_new_passes_the_budget(
+        monkeypatch):
+    ra_on(monkeypatch)
+    now = time.time()
+    a = held("0", "0", "0", "0")
+    a["orders"] = {"x": rest("NO", "0.49", "10")}
+    b = held("0", "0", "0", "0")
+    b["orders"] = {"x": rest("YES", "0.50", "10"), "y": rest("NO", "0.47", "10")}
+    one = {ETH: a}
+    assert CR.ra_campaign_block(one, ETH, "YES", "0.47", "10", now, "7") is None
+    two = {ETH: a, SOL: b}
+    # 4.90 (ETH, NO alone) + 5.00 (SOL, YES alone) = 9.90 > 7
+    assert CR.ra_campaign_block(two, ETH, "YES", "0.47", "10", now, "7") \
+        .startswith("ra_campaign_loss_with_resting:-9.90")
+    assert CR.ra_campaign_block(two, ETH, "YES", "0.47", "10", now, "10") \
+        is None
+    assert CR.ra_campaign_block(two, ETH, "YES", "0.47", "10", now, "x") \
+        .startswith("ra_campaign_unreadable")
+
+
+def test_lane_wide_unpaired_contracts_and_replenishment_budget(monkeypatch):
+    ra_on(monkeypatch, RA_TOTAL_UNPAIRED_QTY="10")
+    now = time.time()
+    m = {ETH: held("10", "0", "4.70", "0", window_end=utc(3600).isoformat()),
+         SOL: held("0", "0", "0", "0", window_end=utc(3600).isoformat())}
+    assert CR.ra_total_unpaired_qty(m) == D("10")
+    assert CR.ra_campaign_block(m, SOL, "YES", "0.47", "2", now, "100") == \
+        "ra_total_unpaired_qty"
+    # a bid on the LIGHT side adds no unpaired contracts
+    assert CR.ra_campaign_block(m, ETH, "NO", "0.49", "2", now, "100") is None
+    monkeypatch.setattr(CR, "RA_TOTAL_UNPAIRED_QTY", "junk")
+    assert CR.ra_campaign_block(m, SOL, "YES", "0.47", "2", now, "100") \
+        .startswith("ra_")
+    monkeypatch.setattr(CR, "RA_TOTAL_UNPAIRED_QTY", "")
+    monkeypatch.setattr(CR, "RA_MAX_OPENED_WINDOW", D("30"))
+    m[SOL]["orders"] = {"a": rest("YES", "0.47", "10", filled="10",
+                                  open_=False),
+                        "b": rest("NO", "0.49", "10", "crypto_complete",
+                                  "10", False),
+                        "c": rest("YES", "0.47", "10", filled="4")}
+    assert CR.ra_opened(m[SOL]) == D("20")       # 14 filled + 6 resting
+    assert CR.ra_opened(m[SOL], True) == D("14")  # completions not counted
+    assert CR.ra_campaign_block(m, SOL, "NO", "0.49", "10", now, "100") is None
+    assert CR.ra_campaign_block(m, SOL, "NO", "0.49", "11", now, "100") == \
+        "ra_opened_window_cap"
+    monkeypatch.setattr(CR, "RA_MAX_OPENED_WINDOW", D("0"))
+    monkeypatch.setattr(CR, "RA_MAX_OPENED_DAY", D("25"))
+    assert CR.ra_campaign_block(m, ETH, "NO", "0.49", "10", now, "100") == \
+        "ra_opened_day_cap"
+
+
+@pytest.fixture
+def stage_a(tmp_path, monkeypatch):
+    """The Stage A packet's configuration: 10 a side, band 0.30-0.70, one
+    clip of unpaired inventory, a $7.00 crypto loss stop with the hard loss
+    budget on, and account caps that admit a 10-contract crypto clip. The
+    real final gate, latch and economics gate are all in force."""
+    assert M.FINAL_GATE and CR.ECON_GATE
+    monkeypatch.setattr(RN1, "ON", True)
+    for k, val in (("RESIDUAL_CAP_USD", D("7")), ("PER_MARKET_USD", D("12")),
+                   ("TOTAL_SPEND_USD", D("60")),
+                   ("TOTAL_UNMATCHED_USD", D("10"))):
+        monkeypatch.setattr(RN1, k, val)
+    ra_on(monkeypatch, RA_PROBE=True, RA_CONCENTRATE=True, RA_ADAPTIVE=True,
+          RA_CLIP=D("10"), QTY=D("10"), MIN_QTY=D("10"),
+          RA_MAX_UNPAIRED_QTY=D("10"), RA_MAX_UNPAIRED_USD="7.00",
+          RA_TOTAL_UNPAIRED_QTY="10", RA_PX_MIN=D("0.30"),
+          RA_PX_MAX=D("0.70"), LOSS_STOP_USD=D("7"), HARD_LOSS_BUDGET=True,
+          RA_WINDOW_LOSS_USD=D("7"), RA_DAY_LOSS_USD=D("7"),
+          RA_MAX_OPENED_WINDOW=D("40"), RA_MAX_OPENED_DAY=D("40"),
+          PER_MARKET_USD=D("12"), TOTAL_USD=D("12"), MAX_OPEN_ORDERS=2,
+          PAIR_CAP=D("0.97"), COMPLETE_MAX_PAIR=D("0.97"))
+    ra_arm(monkeypatch)
+    monkeypatch.setattr(M, "ACCOUNT_RISK_ON", True)
+    monkeypatch.setattr(M, "rn1_paid_fraction", lambda now=None: 0.858)
+    v = RV()
+    e = wire(M.Engine(v, M.Book(tmp_path / "s.json")), v)
+    fresh_meter(e)
+    assert CR.arm_state(time.time())["armed"]
+    assert CR.ra_clip_block(**e.crypto_clip_caps()) is None
+    return e, v
+
+
+def invariants(e, stop=D("7")):
+    """What the code must guarantee at every instant of the campaign."""
+    markets = e.b.d["markets"]
+    assert CR.ra_worst_case(markets) >= -stop, CR.ra_worst_case(markets)
+    assert CR.ra_total_unpaired_qty(markets) <= D("10")
+    for s, mk in CR.lane_markets(markets).items():
+        if mk.get("settle_px") is None:
+            assert CR.market_capital(mk)["unpaired"] <= D("7.00")
+        assert all(D(str(o["qty"])) <= D("10")
+                   for o in mk["orders"].values())
+
+
+def test_the_packet_configuration_rests_ten_a_side_in_one_market(stage_a):
+    e, v = stage_a
+    sel(e, v)
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    assert sorted((o["side"], o["qty"]) for o in v.live().values()) == \
+        [("NO", D("10")), ("YES", D("10"))]
+    assert len({o["slug"] for o in v.live().values()}) == 1
+    invariants(e)
+    e.safety_check(v.account())
+    assert e.safety_latch() is None
+
+
+def test_repeated_adverse_fills_never_pass_the_campaign_stop(stage_a):
+    """Continuous replenishment through one window, every opening bid on
+    the losing side filled as soon as it rests, completions filled every
+    third round. Whatever the sequence, the worst reachable total stays
+    inside $7.00, and so does the realized loss at settlement."""
+    e, v = stage_a
+    sel(e, v)
+    focus = None
+    for i in range(40):
+        for s in (v.eth, v.sol, v.xrp):
+            e.step_market(s)
+        invariants(e)
+        for oid, o in list(v.live().items()):
+            if o["side"] == "YES" and o["stage"] == "crypto_open":
+                v.fill(oid)                       # adverse: YES will lose
+                focus = o["slug"]
+            elif o["stage"] == "crypto_complete" and i % 3 == 2:
+                v.fill(oid)
+        for s in (v.eth, v.sol, v.xrp):
+            e.step_market(s)
+        invariants(e)
+    assert focus is not None
+    mk = e.b.m(focus)
+    y, n = D(mk["pos"]["YES"]), D(mk["pos"]["NO"])
+    assert y > 0 and y - n <= 10
+    # the replenishment budget bound what was opened
+    assert CR.ra_opened(mk, True) <= D("40")
+    # settle Down: every unpaired YES contract is worthless
+    for s in (v.eth, v.sol, v.xrp):
+        m_ = e.b.m(s)
+        m_["done"], m_["settle_px"] = True, "0"
+        for o in m_["orders"].values():
+            o["open"] = False
+    realized = CR.closed_pnl(e.b.d["markets"])
+    assert realized >= D("-7")
+    assert not getattr(v, "taker", [])
+
+
+def test_after_a_loss_the_next_window_is_sized_inside_what_is_left(stage_a):
+    """Lose $4.70 in one window: $2.30 is left. Ten a side no longer fits
+    (and ten is the minimum), so nothing rests -- the campaign cannot lose
+    a second clip."""
+    e, v = stage_a
+    sel(e, v)
+    lost = e.b.m("cpceth-eth-updown-1d-2026-11-20-2200z")
+    lost.update(lane="crypto", done=True, settle_px="0",
+                pos={"YES": "10", "NO": "0"}, cost={"YES": "4.70", "NO": "0"},
+                window_end="2026-11-21T22:00:00Z")
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    assert not v.live()
+    assert CR.unpaired_cap(e.b.d["markets"]) == D("2.30")
+    assert e.crypto_place_block(v.eth, "YES", D("0.47"), D("10"),
+                                "crypto_open", True) is not None
+    invariants(e)
+    # and at the stop itself the lane latches
+    lost["cost"]["YES"] = "7.00"
+    assert e.crypto_loss_stopped()
+    assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()) == \
+        "crypto_loss_stop"
+
+
+def test_replenishment_budget_stops_openings_and_does_not_churn(
+        stage_a, monkeypatch):
+    e, v = stage_a
+    monkeypatch.setattr(CR, "RA_MAX_OPENED_WINDOW", D("20"))
+    monkeypatch.setattr(CR, "RA_MAX_OPENED_DAY", D("0"))
+    ra_arm(monkeypatch)
+    sel(e, v)
+    slug = None
+    for _ in range(12):
+        for s in (v.eth, v.sol, v.xrp):
+            e.step_market(s)
+        for oid, o in list(v.live().items()):
+            v.fill(oid)                           # everything fills
+            slug = o["slug"]
+    mk = e.b.m(slug)
+    assert CR.ra_opened(mk, True) <= D("20")
+    assert e.crypto_block(slug, mk, time.time()) == "ra_opened_window_cap"
+    n = len(v.orders)
+    for _ in range(4):
+        e.step_market(slug)
+    assert len(v.orders) == n                     # no cancel-and-resend
+    invariants(e)
+
+
+def test_partial_fills_cannot_walk_inventory_past_the_unpaired_caps(stage_a):
+    e, v = stage_a
+    sel(e, v)
+    slug = None
+    for _ in range(25):
+        for s in (v.eth, v.sol, v.xrp):
+            e.step_market(s)
+        for oid, o in list(v.live().items()):
+            if o["side"] == "YES" and o["stage"] == "crypto_open":
+                v.fill(oid, min(o["qty"], o["filled"] + D("3")))
+                slug = o["slug"]
+        invariants(e)
+    mk = e.b.m(slug)
+    assert D(mk["pos"]["YES"]) - D(mk["pos"]["NO"]) <= D("10")
+    assert CR.market_capital(mk)["unpaired"] <= D("7.00")
+
+
+def test_window_and_day_stops_bind_after_fills(stage_a, monkeypatch):
+    e, v = stage_a
+    monkeypatch.setattr(CR, "RA_WINDOW_LOSS_USD", D("2"))
+    monkeypatch.setattr(CR, "RA_DAY_LOSS_USD", D("2"))
+    monkeypatch.setattr(CR, "RA_CLIP", D("2"))
+    monkeypatch.setattr(CR, "QTY", D("2"))
+    monkeypatch.setattr(CR, "MIN_QTY", D("2"))
+    monkeypatch.setattr(CR, "RA_ADAPTIVE", False)   # let it top up to the cap
+    ra_arm(monkeypatch)
+    sel(e, v)
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    slug = next(iter({o["slug"] for o in v.live().values()}))
+    for _ in range(6):                            # 2, then top-ups to cap
+        for oid, o in list(v.live(slug).items()):
+            if o["side"] == "YES" and o["stage"] == "crypto_open":
+                v.fill(oid)
+        e.step_market(slug)
+    v.books[slug] = around(0.10, 0.12)            # the price falls away
+    e._ra_focus_at = None
+    e.step_market(slug)
+    mk = e.b.m(slug)
+    assert CR.ra_window_pnl(mk) <= D("-2")
+    # the account's own daily halt covers crypto and trips as well; with
+    # it out of the way the lane's own stops are what refuses
+    assert e.crypto_block(slug, mk, time.time()) == "daily_loss_stop"
+    monkeypatch.setattr(e, "daily_stopped", lambda: False)
+    assert e.crypto_block(slug, mk, time.time()) in (
+        "ra_window_loss_stop", "ra_day_loss_stop")
+    assert all(o["stage"] == "crypto_complete" for o in v.live(slug).values())
+    other = next(s for s in (v.eth, v.sol, v.xrp) if s != slug)
+    # the day stop is lane-wide: a daily window spans two Eastern dates
+    # and its loss counts from the first hour
+    assert e.crypto_block(other, e.b.m(other), time.time()) == \
+        "ra_day_loss_stop"
+    invariants(e)
+
+
+def test_the_shared_room_binds_the_campaign_under_fills(stage_a, monkeypatch):
+    """Room $13.50 beside a $6.50 sports stop leaves exactly the $7.00 the
+    probe needs; with $7.24 of room nothing of ten contracts fits."""
+    e, v = stage_a
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", 6.5)
+    monkeypatch.setattr(e, "pilot_block", lambda: None)
+    monkeypatch.setattr(M, "RN1_LOSS_STOP_COUNTS_RESTING", False)
+    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000",
+                                          "loss_room_usd": "7.24"}
+    sel(e, v)
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    assert not v.orders
+    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000",
+                                          "loss_room_usd": "13.50"}
+    for _ in range(10):
+        for s in (v.eth, v.sol, v.xrp):
+            e.step_market(s)
+        for oid, o in list(v.live().items()):
+            if o["side"] == "YES" and o["stage"] == "crypto_open":
+                v.fill(oid)
+        invariants(e)
+    assert v.orders
+
+
+def test_focus_never_rests_on_a_market_the_touch_gate_blocks(conc,
+                                                             monkeypatch):
+    """Seen in the keyless Stage 0 run (29 Nov 03:16Z): XRP modelled the
+    most, but 0.05 contracts sat at its best offer, so the 10-contract
+    touch gate refused every opening there while SOL was quotable."""
+    e, v = conc
+    monkeypatch.setattr(CR, "RA_CONCENTRATE", True)
+    ra_arm(monkeypatch)
+    dust = book([(0.48, 300), (0.47, 900), (0.46, 1500)],
+                [(0.50, 0.05), (0.51, 900), (0.52, 1500)])
+    v.books[v.eth] = dust                        # dust at the best offer
+    v.books[v.sol] = dust
+    sel(e, v)
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    assert e.b.d["crypto"]["ra_focus"]["slug"] == v.xrp
+    assert len(v.live(v.xrp)) == 2 and not v.live(v.eth)
+
+
+# ------------------------------------------------ portfolio stop split
+
+def sports_env(e, monkeypatch, stop=6.5):
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", stop)
+    monkeypatch.setattr(M, "RN1_LOSS_STOP_COUNTS_RESTING", True)
+    monkeypatch.setattr(e, "pilot_block", lambda: None)
+    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000",
+                                          "loss_room_usd": "1000"}
+
+
+def test_today_the_sports_stop_counts_crypto_resting_bids(stage_a,
+                                                          monkeypatch):
+    """The reviewer's finding, reproduced: with the flag off, a crypto bid
+    of 10 at 0.49 ($4.90) uses most of a $6.50 sports stop, and a sports
+    opening that would fit on its own is refused."""
+    e, v = stage_a
+    sports_env(e, monkeypatch)
+    assert M.portfolio_loss_stop() is None
+    sel(e, v)
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    assert len(v.live()) == 2
+    assert e.own_resting_worst() == D("4.90")
+    assert e.own_resting_worst(lane="sports") == D("0")
+    # $4.90 of crypto + a 2-contract sports bid at 0.90 = $6.70 > $6.50
+    why = e.final_gate("aec-nba-x", "YES", D("0.90"), D("2"), "rn1_open")
+    assert why.startswith("campaign_loss_stop_with_resting")
+
+
+def test_split_stops_each_lane_counts_its_own_and_both_the_combined(
+        stage_a, monkeypatch):
+    e, v = stage_a
+    sports_env(e, monkeypatch)
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "13.50")
+    assert M.portfolio_loss_stop() == D("13.50")
+    sel(e, v)
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    assert len(v.live()) == 2                    # crypto rests as before
+    # the same sports bid now fits: the sports stop counts sports only
+    assert e.final_gate("aec-nba-x", "YES", D("0.90"), D("2"),
+                        "rn1_open") is None
+    assert e.portfolio_worst() == D("-4.90")
+    assert e.portfolio_worst(("aec-nba-x", "YES", D("0.90"), D("2"))) == \
+        D("-6.70")
+    # the sports stop still binds on sports alone ...
+    mk = e.b.m("aec-nba-y")
+    mk["orders"]["s1"] = {"side": "YES", "px": "0.90", "qty": "2",
+                          "filled": "0", "open": True, "stage": "rn1_open",
+                          "placed_at": time.time()}
+    mk2 = e.b.m("aec-nba-z")
+    mk2["orders"]["s2"] = {"side": "YES", "px": "0.90", "qty": "2",
+                           "filled": "0", "open": True, "stage": "rn1_open",
+                           "placed_at": time.time()}
+    mk3 = e.b.m("aec-nba-w")
+    mk3["orders"]["s3"] = {"side": "YES", "px": "0.90", "qty": "2",
+                           "filled": "0", "open": True, "stage": "rn1_open",
+                           "placed_at": time.time()}
+    assert e.own_resting_worst(lane="sports") == D("5.40")
+    why = e.final_gate("aec-nba-x", "YES", D("0.90"), D("2"), "rn1_open")
+    assert why.startswith("campaign_loss_stop_with_resting")   # 7.20 > 6.50
+    # ... and the combined stop binds on the two together
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "10.50")
+    why = e.final_gate("aec-nba-x", "YES", D("0.10"), D("2"), "rn1_open")
+    assert why.startswith("portfolio_loss_stop_with_resting")  # 4.90+5.40+.20
+
+
+def test_combined_stop_also_bounds_a_crypto_order(stage_a, monkeypatch):
+    e, v = stage_a
+    sports_env(e, monkeypatch)
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "8.00")
+    mk = e.b.m("aec-nba-y")
+    mk["orders"]["s1"] = {"side": "YES", "px": "0.90", "qty": "2",
+                          "filled": "0", "open": True, "stage": "rn1_open",
+                          "placed_at": time.time()}
+    mk2 = e.b.m("aec-nba-z")
+    mk2["orders"]["s2"] = {"side": "YES", "px": "0.90", "qty": "2",
+                           "filled": "0", "open": True, "stage": "rn1_open",
+                           "placed_at": time.time()}
+    sel(e, v)
+    # sports rests $3.60; a crypto leg of $4.70 would make $8.30 > $8.00
+    why = e.final_gate(v.eth, "YES", D("0.47"), D("10"), "crypto_open")
+    assert why.startswith("portfolio_loss_stop_with_resting")
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    assert not v.live()
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "13.50")
+    assert e.final_gate(v.eth, "YES", D("0.47"), D("10"),
+                        "crypto_open") is None
+
+
+@pytest.mark.parametrize("raw", ["", "0", "-5", "abc", "NaN"])
+def test_an_unset_or_unreadable_portfolio_stop_is_off(monkeypatch, raw):
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, raw)
+    assert M.portfolio_loss_stop() is None

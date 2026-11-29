@@ -274,6 +274,23 @@ RA_WINDOW_LOSS_USD = _d("PMUS_CRYPTO_RA_WINDOW_LOSS_USD", "0")
 #: Eastern date at or below minus this stops every opening until the next
 #: date. 0 = off. Both are IN ADDITION to the latched PMUS_CRYPTO_LOSS_STOP.
 RA_DAY_LOSS_USD = _d("PMUS_CRYPTO_RA_DAY_LOSS_USD", "0")
+# HARD CAMPAIGN BOUNDS (owner 2026-11-29: "do not assume one-clip exposure
+# is the maximum campaign loss; include replenishment, repeated fills,
+# resting orders and aggregate inventory in the hard risk limits").
+# Always on in reward-aware mode: ra_worst_case -- losses already closed,
+# every unpaired leg worthless, and EVERY resting bid on the losing side
+# filled and worthless, plus the order about to be sent -- may never pass
+# minus the lane's loss budget (PMUS_CRYPTO_LOSS_STOP_USD, capped by the
+# account's shared room). Two bids of one market on opposite sides are a
+# pair if both fill, so only the dearer side's resting cost can be lost.
+#: lane-wide unpaired contracts, every market together ("" = no extra cap)
+RA_TOTAL_UNPAIRED_QTY = os.getenv("PMUS_CRYPTO_RA_TOTAL_UNPAIRED_QTY",
+                                  "").strip()
+#: replenishment budget: contracts the lane may OPEN (filled on opening
+#: bids, plus opening bids resting) per market window and per Eastern day.
+#: 0 = no cap. Completions are never counted or capped.
+RA_MAX_OPENED_WINDOW = _d("PMUS_CRYPTO_RA_MAX_OPENED_WINDOW", "0")
+RA_MAX_OPENED_DAY = _d("PMUS_CRYPTO_RA_MAX_OPENED_DAY", "0")
 #: ADAPTIVE ACCUMULATION: 1 = the heavier side is topped up (inventory is
 #: ACCUMULATED past the first fill) only while the net estimate is positive
 #: on the named allocation basis -- even in a probe, which then keeps its
@@ -314,7 +331,10 @@ def ra_cfg() -> Optional[Dict[str, Any]]:
             "reenter_s": RA_REENTER_S,
             "window_loss_usd": str(RA_WINDOW_LOSS_USD),
             "day_loss_usd": str(RA_DAY_LOSS_USD),
-            "adaptive": RA_ADAPTIVE}
+            "adaptive": RA_ADAPTIVE,
+            "total_unpaired_qty": RA_TOTAL_UNPAIRED_QTY,
+            "max_opened_window": str(RA_MAX_OPENED_WINDOW),
+            "max_opened_day": str(RA_MAX_OPENED_DAY)}
 
 
 def series_of(slug: str) -> Optional[str]:
@@ -1122,6 +1142,124 @@ def ra_clip_block(**caps: Any) -> Optional[str]:
     return None
 
 
+def _rest(mk: Mapping[str, Any]) -> Dict[str, D]:
+    """Dollars of this market's RESTING bids by side (any stage)."""
+    out = {"YES": ZERO, "NO": ZERO}
+    for o in (mk.get("orders") or {}).values():
+        if o.get("open"):
+            left = max(ZERO, D(str(o["qty"])) - D(str(o.get("filled") or 0)))
+            out["YES" if str(o["side"]).upper() == "YES" else "NO"] += \
+                left * D(str(o["px"]))
+    return out
+
+
+def ra_market_worst(mk: Mapping[str, Any],
+                    extra: Optional[Tuple[str, Any, Any]] = None) -> D:
+    """The worst settlement result one unsettled market can still reach,
+    over both outcomes and every way its resting bids could fill: what is
+    held pays $1 a contract on the winning side; everything paid is spent;
+    and every resting bid on the LOSING side fills and is worthless (bids
+    on the winning side can only add value and are ignored). `extra` =
+    (side, px, qty) adds one bid about to be sent."""
+    y, n = D(str(mk["pos"]["YES"])), D(str(mk["pos"]["NO"]))
+    paid = D(str(mk["cost"]["YES"])) + D(str(mk["cost"]["NO"]))
+    rest = _rest(mk)
+    if extra is not None:
+        sd = "YES" if str(extra[0]).upper() == "YES" else "NO"
+        rest[sd] += D(str(extra[1])) * D(str(extra[2]))
+    return min(y - paid - rest["NO"], n - paid - rest["YES"])
+
+
+def ra_worst_case(markets: Mapping[str, Mapping[str, Any]],
+                  extra: Optional[Tuple[str, str, Any, Any]] = None) -> D:
+    """The lane's worst reachable total, a number <= 0: losses of markets
+    already closed (gains never offset), plus each unsettled market's worst
+    case (ra_market_worst; a locked gain in one market never offsets
+    another). `extra` = (slug, side, px, qty) for the order about to go."""
+    tot = min(ZERO, closed_pnl(markets))
+    seen = False
+    for s, mk in lane_markets(markets).items():
+        if mk.get("done") or mk.get("settle_px") is not None:
+            continue
+        ex = None
+        if extra is not None and s == extra[0]:
+            ex, seen = (extra[1], extra[2], extra[3]), True
+        tot += min(ZERO, ra_market_worst(mk, ex))
+    if extra is not None and not seen:
+        tot -= D(str(extra[2])) * D(str(extra[3]))
+    return tot
+
+
+def ra_total_unpaired_qty(markets: Mapping[str, Mapping[str, Any]]) -> D:
+    """Unpaired contracts across every unsettled crypto market."""
+    return sum((abs(D(str(mk["pos"]["YES"])) - D(str(mk["pos"]["NO"])))
+                for mk in lane_markets(markets).values()
+                if mk.get("settle_px") is None), ZERO)
+
+
+def ra_opened(mk: Mapping[str, Any], filled_only: bool = False) -> D:
+    """Contracts this market has OPENED: filled on opening-stage bids plus
+    what opening-stage bids still rest (they can fill at any moment).
+    `filled_only` leaves the resting ones out (the standing block uses it,
+    so a resting bid at the cap is kept rather than cancelled and re-sent)."""
+    tot = ZERO
+    for o in (mk.get("orders") or {}).values():
+        if o.get("stage") != STAGE_OPEN:
+            continue
+        filled = D(str(o.get("filled") or 0))
+        tot += filled
+        if o.get("open") and not filled_only:
+            tot += max(ZERO, D(str(o["qty"])) - filled)
+    return tot
+
+
+def ra_opened_day(markets: Mapping[str, Mapping[str, Any]], now: float,
+                  filled_only: bool = False) -> D:
+    """ra_opened over the crypto markets whose window ends on the current
+    Eastern date (an unreadable window end counts: fail closed)."""
+    today = ra_day_key(now)
+    return sum((ra_opened(mk, filled_only)
+                for mk in lane_markets(markets).values()
+                if _counts_today(mk, today)), ZERO)
+
+
+def ra_campaign_block(markets: Mapping[str, Mapping[str, Any]], slug: str,
+                      side: str, px: Any, qty: Any, now: float,
+                      budget: Any) -> Optional[str]:
+    """Why one more OPENING bid would break a hard campaign bound, or None.
+    `budget` is the dollars the lane may still lose in total
+    (unpaired_cap: the loss stop less closed losses, capped by the shared
+    room). Unreadable figures refuse."""
+    try:
+        q = D(str(qty))
+        worst = ra_worst_case(markets, (slug, side, px, q))
+        closed = min(ZERO, closed_pnl(markets))
+        # `budget` already has closed losses taken out: compare what is
+        # still open against it
+        if -(worst - closed) > D(str(budget)) + D("0.000001"):
+            return "ra_campaign_loss_with_resting:%s<-%s" % (
+                (worst - closed).quantize(D("0.01")), budget)
+        mk = markets.get(slug) or {"pos": {"YES": "0", "NO": "0"},
+                                   "orders": {}}
+        if RA_TOTAL_UNPAIRED_QTY != "":
+            cap = D(RA_TOTAL_UNPAIRED_QTY)
+            y, n = D(str(mk["pos"]["YES"])), D(str(mk["pos"]["NO"]))
+            mine, other = (y, n) if str(side).upper() == "YES" else (n, y)
+            add = max(ZERO, mine + q - other) - max(ZERO, mine - other)
+            if not cap.is_finite() or \
+                    ra_total_unpaired_qty(markets) + add > cap:
+                return "ra_total_unpaired_qty"
+        if RA_MAX_OPENED_WINDOW > 0 and \
+                ra_opened(mk) + q > RA_MAX_OPENED_WINDOW:
+            return "ra_opened_window_cap"
+        if RA_MAX_OPENED_DAY > 0 and \
+                ra_opened_day(markets, now) + q > RA_MAX_OPENED_DAY:
+            return "ra_opened_day_cap"
+    except Exception as exc:                             # noqa: BLE001
+        return "ra_campaign_unreadable:" + type(exc).__name__
+    return None
+
+
 def ra_window_pnl(mk: Mapping[str, Any]) -> D:
     """One market's own result by the bot's mark (book_pnl of that market
     alone): the figure the per-window stop reads."""
@@ -1138,18 +1276,26 @@ def ra_day_key(when: Any) -> Optional[str]:
 
 
 def ra_day_pnl(markets: Mapping[str, Mapping[str, Any]], now: float) -> D:
-    """The lane's result over crypto markets whose window ends on the
-    current Eastern date (settled at the venue's price, open ones at the
-    bot's mark, closed-and-unread ones with the lone leg at zero). A market
-    with no readable window end counts (fail closed)."""
+    """The lane's result for the current Eastern date: every crypto market
+    still unsettled (open ones at the bot's mark, closed-and-unread ones
+    with the lone leg at zero) plus those settled whose window ended today.
+    A market with no readable window end counts (fail closed)."""
     today = ra_day_key(now)
     pick = {}
     for s, mk in lane_markets(markets).items():
-        day = ra_day_key(mk.get("window_end")) if mk.get("window_end") \
-            else None
-        if day is None or today is None or day == today:
+        if _counts_today(mk, today):
             pick[s] = mk
     return book_pnl(pick)["usd"]
+
+
+def _counts_today(mk: Mapping[str, Any], today: Optional[str]) -> bool:
+    """A market belongs to today's figures while it is unsettled (whatever
+    date its window ends on: a daily window spans two Eastern dates) and,
+    once settled, if its window ended today. Unreadable dates count."""
+    if mk.get("settle_px") is None:
+        return True
+    day = ra_day_key(mk.get("window_end")) if mk.get("window_end") else None
+    return day is None or today is None or day == today
 
 
 def ra_score(*, book_md: Optional[Mapping[str, Any]],
@@ -1397,11 +1543,22 @@ def ra_quotes(*, book_md: Optional[Mapping[str, Any]],
     order = list(range(depth, max(depth, RA_DEPTH_MAX) + 1))
     if touch_ok:
         order += list(range(depth - 1, -1, -1))
+    # each side has its OWN depth: where one best level already holds
+    # Target Size only that level scores, and the pair cap is then met by
+    # resting the other side deeper. Shallowest total first, the even
+    # split before a lopsided one.
+    if len(open_sides) == 2:
+        combos = sorted(((a, b) for a in order for b in order),
+                        key=lambda ab: (ab[0] + ab[1], abs(ab[0] - ab[1]),
+                                        ab[0]))
+    else:
+        combos = [(d, d) for d in order]
     chosen: Optional[Dict[str, D]] = None
     m: Dict[str, Any] = {}
     first_why: Dict[str, str] = {}
-    for d in order:
-        want = {s: _floor(touch[s] - d * t, t) for s in open_sides}
+    for dy, dn in combos:
+        dd = {"YES": dy, "NO": dn}
+        want = {s: _floor(touch[s] - dd[s] * t, t) for s in open_sides}
         qs = [(s, want[s], qty0) for s in open_sides]
         if comp:
             qs.append(comp)
@@ -1425,7 +1582,8 @@ def ra_quotes(*, book_md: Optional[Mapping[str, Any]],
                 why = {s: "pair_cap" for s in open_sides}
         if not why:
             chosen = want
-            out["depth_ticks"] = d
+            out["depth_ticks"] = max(dd[s] for s in open_sides)
+            out["depth_by_side"] = {s: dd[s] for s in open_sides}
             break
         for s, w in why.items():
             first_why.setdefault(s, w)

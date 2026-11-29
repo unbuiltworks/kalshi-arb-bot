@@ -604,3 +604,425 @@ def test_registry_and_heartbeat_cover_both_lanes(conc):
     st = e.crypto_status()
     assert st["on"] is True and st["active"] and "attribution" in st
     json.dumps(st, default=str)
+
+
+# =====================================================================
+# 3. portfolio stop (PMUS_PORTFOLIO_LOSS_STOP_USD) and the crypto hard
+#    campaign bounds, attacked with random interleavings
+# =====================================================================
+import random  # noqa: E402
+
+PX = [D(x) / 100 for x in range(20, 85, 5)]
+ZERO = D(0)
+
+
+def _true_worst(e, slug):
+    """Independent of the code under test: the worst settlement result one
+    market can still reach. Settled: its result. Otherwise, over both
+    outcomes, what is held pays $1 on the winning side, everything paid is
+    spent and every bid on the LOSING side -- resting in the book or
+    reserved (in flight / outcome unknown) -- fills and is worthless."""
+    mk = e.b.d["markets"].get(slug)
+    bids = {"YES": ZERO, "NO": ZERO}
+    for r in e.reserved_orders(slug):
+        bids[r["side"]] += D(r["px"]) * D(r["qty"])
+    if mk is None:
+        return -(bids["YES"] + bids["NO"])
+    y, n = D(mk["pos"]["YES"]), D(mk["pos"]["NO"])
+    paid = D(mk["cost"]["YES"]) + D(mk["cost"]["NO"])
+    if mk.get("settle_px") is not None:
+        px = D(str(mk["settle_px"]))
+        return y * px + n * (1 - px) - paid
+    for o in mk["orders"].values():
+        if o.get("open"):
+            bids[o["side"]] += (D(o["qty"]) - D(o["filled"])) * D(o["px"])
+    return min(y - paid - bids["NO"], n - paid - bids["YES"])
+
+
+def _sports_stop_figure(e, slug):
+    """The SPORTS campaign stop's own definition (unchanged from the sports
+    candidate c173371c9), re-implemented here: pairs at $1, unpaired
+    contracts worthless, and resting / reserved bids counted as the most
+    they can ADD to the unpaired cost at the heavier side's AVERAGE cost.
+    See test_the_sports_stop_values_a_resting_bid_at_blended_cost for where
+    that differs from _true_worst."""
+    mk = e.b.d["markets"].get(slug)
+    add_q = {"YES": ZERO, "NO": ZERO}
+    add_c = {"YES": ZERO, "NO": ZERO}
+    for r in e.reserved_orders(slug):
+        add_q[r["side"]] += D(r["qty"])
+        add_c[r["side"]] += D(r["px"]) * D(r["qty"])
+    if mk is None:
+        return -(add_c["YES"] + add_c["NO"])
+    if mk.get("settle_px") is not None:
+        return _true_worst(e, slug)
+    for o in mk["orders"].values():
+        if o.get("open"):
+            left = D(o["qty"]) - D(o["filled"])
+            add_q[o["side"]] += left
+            add_c[o["side"]] += left * D(o["px"])
+    y, n = D(mk["pos"]["YES"]), D(mk["pos"]["NO"])
+    cy, cn = D(mk["cost"]["YES"]), D(mk["cost"]["NO"])
+
+    def unm(qy, qn, ky, kn):
+        if qy == qn:
+            return ZERO
+        return (qy - qn) * ky / qy if qy > qn else (qn - qy) * kn / qn
+    now = unm(y, n, cy, cn)
+    inc = max(unm(y + (add_q["YES"] if fy else 0), n + (add_q["NO"] if fn
+                                                        else 0),
+                  cy + (add_c["YES"] if fy else 0),
+                  cn + (add_c["NO"] if fn else 0)) - now
+              for fy in (0, 1) for fn in (0, 1))
+    return min(y, n) - cy - cn - max(ZERO, inc)
+
+
+class Sim:
+    """Random interleaving of both lanes' openings, in-flight and uncertain
+    submissions, partial and full fills, cancels, completions and adverse
+    settlements. An order exists only if the REAL gates allowed it: the
+    final gate for both lanes, plus the crypto lane's campaign bound at its
+    own choke point."""
+
+    def __init__(self, e, rng, room, lanes):
+        self.e, self.rng, self.room, self.lanes = e, rng, room, lanes
+        self.n = 0
+        self.sports = [self.new("sports") for _ in range(3)]
+        self.crypto = [self.new("crypto") for _ in range(3)]
+        self.res = []
+        self.sent = {"sports": 0, "crypto": 0}
+        e.account_risk = lambda fresh=False: {
+            "ok": True, "lane_cap_usd": "100000",
+            "loss_room_usd": str(self.room_now())}
+
+    def new(self, lane):
+        self.n += 1
+        if lane == "sports":
+            return "aec-nba-t%03d-u%03d-2026-11-29" % (self.n, self.n)
+        return "cpc%s-updown-1d-2027-%02d-%02d-2200z" % (
+            self.rng.choice(["eth-eth", "sol-sol", "xrp-xrp"]),
+            1 + self.n // 28 % 12, 1 + self.n % 28)
+
+    def slugs(self, lane):
+        return self.sports if lane == "sports" else self.crypto
+
+    def allowed(self, lane, slug, side, px, qty, stage):
+        e = self.e
+        if lane == "crypto" and stage == "crypto_open" and \
+                e.crypto_campaign_block(slug, side, px, qty):
+            return False
+        return e.final_gate(slug, side, px, qty, stage) is None
+
+    def book(self, slug, side, px, qty, stage):
+        self.n += 1
+        mk = self.e.b.m(slug)
+        if CR.is_crypto(slug):
+            mk["lane"] = CR.LANE
+        mk["orders"]["o%d" % self.n] = {
+            "side": side, "px": str(px), "qty": str(qty), "filled": "0",
+            "open": True, "stage": stage, "placed_at": time.time()}
+
+    def step(self):
+        e, rng = self.e, self.rng
+        act = rng.choice(["open"] * 6 + ["fill"] * 5 + ["complete"] * 3 +
+                         ["resolve"] * 2 + ["cancel", "settle"])
+        lane = rng.choice(self.lanes)
+        slug = rng.choice(self.slugs(lane))
+        if act == "open":
+            side, px = rng.choice(["YES", "NO"]), rng.choice(PX)
+            qty = D(rng.choice([1, 2, 5, 10]))
+            stage = "rn1_open" if lane == "sports" else "crypto_open"
+            if not self.allowed(lane, slug, side, px, qty, stage):
+                return
+            self.sent[lane] += 1
+            if rng.random() < 0.3:      # in flight, or outcome unknown
+                rid = e.reserve_order(slug, side, px, qty, stage)
+                if rng.random() < 0.5:
+                    e.reservation_uncertain(rid, RuntimeError("timeout"))
+                self.res.append((rid, slug, side, px, qty, stage))
+            else:
+                self.book(slug, side, px, qty, stage)
+        elif act == "resolve" and self.res:
+            rid, slug, side, px, qty, stage = self.res.pop(
+                rng.randrange(len(self.res)))
+            e.release_reservation(rid)
+            if rng.random() < 0.7:      # it was resting all along
+                self.book(slug, side, px, qty, stage)
+        elif act in ("fill", "cancel"):
+            mk = e.b.d["markets"].get(slug)
+            live = [o for o in (mk or {}).get("orders", {}).values()
+                    if o["open"]]
+            if not live:
+                return
+            o = rng.choice(live)
+            if act == "cancel":
+                o["open"] = False
+                return
+            left = D(o["qty"]) - D(o["filled"])
+            q = left if rng.random() < 0.6 or left < 2 else left / 2
+            mk["pos"][o["side"]] = str(D(mk["pos"][o["side"]]) + q)
+            mk["cost"][o["side"]] = str(D(mk["cost"][o["side"]]) +
+                                        q * D(o["px"]))
+            o["filled"] = str(D(o["filled"]) + q)
+            o["open"] = D(o["filled"]) < D(o["qty"])
+        elif act == "complete":
+            mk = e.b.d["markets"].get(slug)
+            if mk is None:
+                return
+            y, n = D(mk["pos"]["YES"]), D(mk["pos"]["NO"])
+            if y == n:
+                return
+            side = "NO" if y > n else "YES"
+            rest = sum((D(o["qty"]) - D(o["filled"])
+                        for o in mk["orders"].values()
+                        if o["open"] and o["side"] == side), ZERO)
+            qty = abs(y - n) - rest
+            stage = "two_sided_complete" if lane == "sports" \
+                else "crypto_complete"
+            px = rng.choice(PX)
+            if qty > 0 and self.allowed(lane, slug, side, px, qty, stage):
+                self.book(slug, side, px, qty, stage)
+        elif act == "settle":
+            mk = e.b.d["markets"].get(slug)
+            if mk is None or any(o["open"] for o in mk["orders"].values()) \
+                    or e.reserved_orders(slug):
+                return
+            y, n = D(mk["pos"]["YES"]), D(mk["pos"]["NO"])
+            worse = "0" if y >= n else "1"       # the heavier side loses
+            mk["settle_px"] = worse if rng.random() < 0.8 else \
+                ("1" if worse == "0" else "0")
+            mk["done"] = True
+            lst = self.slugs(lane)
+            lst[lst.index(slug)] = self.new(lane)
+
+    def _slugs_seen(self, lane):
+        seen = {s for s in self.e.b.d["markets"]} | \
+            {r["slug"] for r in self.e.reserved_orders()}
+        return [s for s in seen if CR.is_crypto(s) == (lane == "crypto")]
+
+    def true(self, lane):
+        return sum((_true_worst(self.e, s)
+                    for s in self._slugs_seen(lane)), ZERO)
+
+    def open_worst(self, lane):
+        """True worst of what is still unsettled (losses only)."""
+        mk = self.e.b.d["markets"]
+        return sum((min(ZERO, _true_worst(self.e, s))
+                    for s in self._slugs_seen(lane)
+                    if (mk.get(s) or {}).get("settle_px") is None), ZERO)
+
+    def room_now(self):
+        """The account's lifetime room: what it was, less every loss
+        realized since (both lanes; gains do not enlarge it)."""
+        mk = self.e.b.d["markets"]
+        return D(str(self.room)) + sum(
+            (min(ZERO, _true_worst(self.e, s)) for s, m in mk.items()
+             if m.get("settle_px") is not None), ZERO)
+
+    def worst(self, lane):
+        seen = {s for s in self.e.b.d["markets"]} | \
+            {r["slug"] for r in self.e.reserved_orders()}
+        fn = _true_worst if lane == "crypto" else _sports_stop_figure
+        return sum((fn(self.e, s) for s in seen
+                    if CR.is_crypto(s) == (lane == "crypto")), ZERO)
+
+
+@pytest.fixture
+def stops(tmp_path, monkeypatch):
+    """A plain engine under the real final gate with the order caps moved
+    out of the way, so that the LOSS STOPS are what binds."""
+    made = []
+
+    def make(pstop, pilot, cstop, room):
+        monkeypatch.setattr(RN1, "ON", True)
+        for k in ("PER_MARKET_USD", "RESIDUAL_CAP_USD", "TOTAL_SPEND_USD",
+                  "TOTAL_UNMATCHED_USD"):
+            monkeypatch.setattr(RN1, k, D("100000"))
+        monkeypatch.setattr(M, "rn1_max_clip", lambda: D("10"))
+        monkeypatch.setattr(M, "PILOT_LOSS_USD", pilot)
+        monkeypatch.setattr(M, "ACCOUNT_RISK_ON", True)
+        monkeypatch.setattr(CR, "LOSS_STOP_USD", D(str(cstop)))
+        assert CR.HARD_LOSS_BUDGET and M.RN1_LOSS_STOP_COUNTS_RESTING
+        assert M.FINAL_GATE
+        if pstop is None:
+            monkeypatch.delenv(M.PORTFOLIO_STOP_ENV, raising=False)
+        else:
+            monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, str(pstop))
+        made.append(1)                       # a fresh book every time
+        e = M.Engine(FakeVenue(),
+                     M.Book(tmp_path / ("s%d.json" % len(made))))
+        e.since = None
+        e.pilot_block = lambda: None
+        e.daily_stopped = lambda: False
+        e.account_risk = lambda fresh=False: {
+            "ok": True, "lane_cap_usd": "100000", "loss_room_usd": str(room)}
+        return e
+    return make
+
+
+@pytest.mark.parametrize("pstop,pilot,cstop,room", [
+    ("13.50", 6.5, 7, 1000),     # the proposal: the two stops side by side
+    ("10.00", 6.5, 7, 1000),     # the combined figure binds
+    ("5.00", 6.5, 7, 1000),      # ... below either lane's own stop
+    ("13.50", 6.5, 7, 9.5),      # the shared lifetime room binds crypto
+    ("13.50", 6.5, 7, 6.0),      # no room beside sports: no crypto at all
+    ("1000", 6.5, 7, 1000),      # a huge figure loosens neither lane
+    (None, 6.5, 7, 1000),        # unset: today's behaviour
+])
+def test_no_interleaving_of_both_lanes_passes_any_loss_stop(
+        stops, pstop, pilot, cstop, room):
+    """After EVERY step of 6 x 1,500 random ones -- openings of both
+    lanes, reserved and uncertain submissions, partial fills, cancels,
+    exempt completions, adverse settlements, replenishment in fresh
+    markets, the lifetime room shrinking with every realized loss:
+
+      * crypto, exactly: its true worst case never passes its own stop,
+        and no opening is allowed unless everything it has open fits what
+        the lifetime room leaves beside the sports stop;
+      * sports: inside its own stop by its own (unchanged) definition
+        whenever an order is accepted, and in TRUE terms never further out
+        than that definition's known blended-cost gap (see
+        test_the_sports_stop_values_a_resting_bid_at_blended_cost);
+      * both together: inside the portfolio stop on the same terms -- no
+        interleaving and no crypto action adds anything to that gap."""
+    pil, tol = D(str(pilot)), D("0.000001")
+    sent = {"sports": 0, "crypto": 0}
+    low = {"sports": ZERO, "crypto": ZERO, "both": ZERO}
+    for seed in range(1, 7):
+        e = stops(pstop, pilot, cstop, room)
+        sim = Sim(e, random.Random(seed), room, ["sports", "crypto"])
+        gap = ZERO
+        for _ in range(1500):
+            before = dict(sim.sent)
+            sim.step()
+            ws, wc = sim.worst("sports"), sim.worst("crypto")
+            ts = sim.true("sports")
+            # the gates' own terms, right after anything they allowed
+            if sim.sent["sports"] > before["sports"]:
+                assert ws > -pil, ("sports stop", ws)
+            if sim.sent != before and pstop is not None:
+                assert ws + wc > -D(pstop), ("portfolio stop", ws, wc)
+            gap = max(gap, ws - ts)
+            # crypto: exact, at every step
+            assert wc >= -D(str(cstop)) - tol, ("crypto stop", wc)
+            if sim.sent["crypto"] > before["crypto"]:
+                # whenever a crypto opening is allowed, everything the lane
+                # has open fits what the room leaves beside the sports stop
+                # (a room that shrinks LATER pulls quotes in the lane's own
+                # loop, which this gate-level simulation does not run)
+                left = max(ZERO, sim.room_now() - pil)
+                assert sim.open_worst("crypto") >= -left - tol, \
+                    ("shared lifetime room", sim.open_worst("crypto"), left)
+            # true terms, at every step: only the sports gap, nothing else
+            assert ts > -pil - gap - tol, ("sports, true", ts, gap)
+            if pstop is not None:
+                assert ts + wc > -D(pstop) - gap - tol, \
+                    ("portfolio, true", ts, wc, gap)
+            low = {"sports": min(low["sports"], ws),
+                   "crypto": min(low["crypto"], wc),
+                   "both": min(low["both"], ws + wc)}
+        for k in sent:
+            sent[k] += sim.sent[k]
+        if D(str(room)) <= pil:
+            assert sim.sent["crypto"] == 0     # no room beside sports
+    # not vacuous: orders flowed and the stops were approached
+    assert sent["sports"] > 60 and low["sports"] < -D("3")
+    if D(str(room)) > pil:
+        assert sent["crypto"] > 20 and low["crypto"] < -D("2")
+    if pstop is not None and D(pstop) <= 10:
+        assert low["both"] < -D(pstop) * D("0.8")
+
+
+def test_crypto_alone_at_ten_a_side_cannot_lose_more_than_its_stop(stops):
+    """Stage A alone (sports locked): 10 a side, PMUS_CRYPTO_LOSS_STOP_USD
+    = 7. Repeated fills, completions that free the budget, replenishment in
+    the same and in new markets, in-flight orders and adverse settlement of
+    every market: the lane's net result, with everything still open at its
+    worst, never passes -$7.00."""
+    sent, low, settled = 0, ZERO, 0
+    for seed in range(11, 19):
+        e = stops(None, 0, 7, 1000)
+        sim = Sim(e, random.Random(seed), 1000, ["crypto"])
+        for _ in range(3000):
+            sim.step()
+            w = sim.worst("crypto")
+            low = min(low, w)
+            assert w >= -D("7.000001"), w
+        sent += sim.sent["crypto"]
+        settled += sum(1 for mk in e.b.d["markets"].values()
+                       if mk.get("settle_px") is not None)
+    assert sent > 100 and low < -D("6") and settled > 40
+
+
+def test_a_reserved_crypto_order_counts_in_the_crypto_and_portfolio_stops(
+        stops):
+    """Review finding (fixed): a crypto submission still reserved (being
+    sent, or sent with an unknown outcome) is not in the book, and with the
+    portfolio stop set it was counted in NEITHER lane: the sports figure
+    skips crypto markets and the crypto figure read book orders only."""
+    e = stops("13.50", 6.5, 7, 1000)
+    eth = "cpceth-eth-updown-1d-2027-01-01-2200z"
+    mk = e.b.m(eth)
+    mk["lane"] = CR.LANE
+    assert e.portfolio_worst() == 0
+    rid = e.reserve_order(eth, "YES", D("0.70"), D("10"), "crypto_open")
+    e.reservation_uncertain(rid, RuntimeError("timeout"))
+    assert e.crypto_reserved_usd() == D("7.00")
+    assert e.portfolio_worst() == D("-7.00")
+    assert str(e.crypto_campaign_block(eth, "NO", D("0.30"), D("1"))
+               ).startswith("ra_campaign_loss_with_resting")
+    # a reservation on a crypto market with no book entry: counted once
+    sol = "cpcsol-sol-updown-1d-2027-01-01-2200z"
+    e.release_reservation(rid)
+    e.reserve_order(sol, "YES", D("0.50"), D("4"), "crypto_open")
+    assert e.portfolio_worst() == D("-2.00")
+    assert e.crypto_reserved_usd() == D("2.00")
+
+
+def test_the_portfolio_stop_never_loosens_the_sports_stop(stops,
+                                                          monkeypatch):
+    """Set to any figure, a sports order the sports stop alone refuses
+    stays refused; and the soccer match adjustment the sports stop applies
+    is applied to the portfolio figure too (merge resolution)."""
+    e = stops("1000", 6.5, 7, 1000)
+    mk = e.b.m(SPORT)
+    mk["orders"]["a"] = {"side": "YES", "px": "0.60", "qty": "10",
+                         "filled": "10", "open": False, "stage": "rn1_open",
+                         "placed_at": time.time()}
+    mk["pos"], mk["cost"] = {"YES": "10", "NO": "0"}, {"YES": "6", "NO": "0"}
+    got = e.final_gate(SPORT2, "YES", D("0.50"), D("1"), "rn1_open")
+    assert str(got).startswith("campaign_loss_stop_with_resting:")
+    monkeypatch.delenv(M.PORTFOLIO_STOP_ENV)
+    assert e.final_gate(SPORT2, "YES", D("0.50"), D("1"), "rn1_open") == got
+    monkeypatch.setattr(M, "RN1_SOCCER", True)
+    monkeypatch.setattr(e, "rn1_soccer_book_adjust", lambda: D("-1.25"))
+    monkeypatch.setattr(e, "_soccer_resting_adjust", lambda *a, **k: D(0))
+    assert e.portfolio_worst() == D("-7.25")
+
+
+def test_the_sports_stop_values_a_resting_bid_at_blended_cost(stops):
+    """Review note, PRE-EXISTING in the sports candidate c173371c9 and not
+    changed here (changing it would change sports behaviour): the campaign
+    stop "counting resting bids" values a resting bid by what it adds to
+    the unpaired cost at the heavier side's AVERAGE cost. A bid dearer than
+    the inventory already held on its side is therefore counted for less
+    than it can lose, by (bid price - average held) x contracts; the
+    portfolio stop inherits the same sports figure. Once the bid FILLS the
+    book figure is exact, so the gap is bounded by what rests: at most one
+    clip a side per market in production (clip 2, per-market spend $12)."""
+    e = stops(None, 6.5, 7, 1000)
+    mk = e.b.m(SPORT)
+    mk["pos"], mk["cost"] = {"YES": "6", "NO": "6"}, \
+        {"YES": "2.80", "NO": "1.50"}                # 6 pairs for $4.30
+    mk["orders"]["a"] = {"side": "NO", "px": "0.45", "qty": "5",
+                         "filled": "0", "open": True, "stage": "rn1_open",
+                         "placed_at": time.time()}
+    from src import pmus_pilot_pnl as PP
+    code = PP.book_worst_case(e.b.d["markets"], None) - e.own_resting_worst()
+    assert _sports_stop_figure(e, SPORT) == code
+    assert code.quantize(D("0.01")) == D("0.00")     # 1.70 - 1.70
+    assert _true_worst(e, SPORT) == D("-0.55")       # 6 - 4.30 - 2.25
+    # after the fill the book figure is the true one
+    mk["orders"]["a"].update(filled="5", open=False)
+    mk["pos"]["NO"], mk["cost"]["NO"] = "11", "3.75"
+    assert PP.book_worst_case(e.b.d["markets"], None) == D("-0.55")
