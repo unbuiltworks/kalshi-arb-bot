@@ -3164,7 +3164,33 @@ def late_for(slug: str, state: Optional[Mapping[str, Any]]
         why = esports_late(state or {})
         if why:
             return why
+    if RN1_SOCCER and state is not None:
+        why = soccer_state_unknown(slug, state)
+        if why:
+            return why
     return is_late(state) if LATE_CUTOFF else None
+
+
+def soccer_state_unknown(slug: str, state: Mapping[str, Any]
+                         ) -> Optional[str]:
+    """PMUS_RN1_SOCCER (review 29 Nov): a soccer outcome market that the
+    live listing carries (state is not None: the game is in play) but
+    whose state cannot be read as a soccer half -- empty, another type, or
+    a period other than 1H / HT / 2H -- is refused new exposure, like
+    esports with no state: the 2H 70' cutoff could not be applied. A
+    pre-game market (no listing entry, state None) is not judged here."""
+    from src import pmus_sports_soccer_fair as SF
+    if SF.match_of(slug) is None:
+        return None
+    if not isinstance(state, Mapping):
+        return "soccer_state_unknown"
+    if state.get("ended"):
+        return "ended"
+    if str(state.get("type") or "").lower() != "soccer":
+        return "soccer_state_unknown"
+    if str(state.get("period") or "").upper() not in ("1H", "HT", "2H"):
+        return "soccer_period:%s" % (state.get("period") or "none")
+    return None
 
 
 def is_late(state: Optional[Mapping[str, Any]]) -> Optional[str]:
@@ -4756,6 +4782,9 @@ class Engine:
             gv = self.guard.verdict(slug, {lead: px}, tick)
             if not gv["ok"]:
                 return {"px": None, "why": "intl_guard:" + gv["why"]}
+        elif self.rn1_soccer_ok(slug):
+            # an allowlisted soccer outcome never extends unguarded
+            return {"px": None, "why": "intl_guard:soccer_no_intl_guard"}
         return {"px": px, "why": "ok"}
 
     def _extend(self, slug: str, mk: Dict[str, Any], spec: Mapping,
@@ -6188,24 +6217,9 @@ class Engine:
             return None
         if not v["ok"]:
             return "soccer_three_way:%s" % v["why"]
-        if RN1_SOCCER_MAX_MATCHES > 0:
-            try:
-                from src import pmus_sports_soccer_fair as SF
-                mine = SF.match_of(slug)["match"]
-                busy = set()
-                for s_, mk_ in (self.b.d.get("markets") or {}).items():
-                    if mk_.get("done") or not self.rn1_soccer_ok(s_):
-                        continue
-                    pos = mk_.get("pos") or {}
-                    if any(D(str(pos.get(k) or 0)) > 0
-                           for k in ("YES", "NO")) or any(
-                            o.get("open") for o in
-                            (mk_.get("orders") or {}).values()):
-                        busy.add(SF.match_of(s_)["match"])
-                if mine not in busy and len(busy) >= RN1_SOCCER_MAX_MATCHES:
-                    return "soccer_probe_bound:%d_matches" % len(busy)
-            except Exception as exc:                      # noqa: BLE001
-                return "soccer_probe_bound:error:%s" % type(exc).__name__
+        pb = self.rn1_soccer_probe_bound_why(slug)
+        if pb:
+            return pb
         if RN1_SOCCER_OPPORTUNISTIC:
             from src import pmus_soccer_integration as SI
             seen = (getattr(self, "_soccer_us_book", None) or {}).get(slug)
@@ -6232,6 +6246,41 @@ class Engine:
             if not ok:
                 return "soccer_opportunity:%s" % why
         return None
+
+    def rn1_soccer_probe_bound_why(self, slug: str) -> Optional[str]:
+        """PMUS_RN1_SOCCER_MAX_MATCHES > 0: a reason to refuse `slug` when
+        it belongs to an allowlisted match other than the (at most N)
+        matches already holding a position, an open order or a reserved
+        (in-flight / uncertain) submission; None otherwise. Applied at the
+        per-market guard, at selection and at the final pre-submission
+        gate. Unreadable = refuse."""
+        if RN1_SOCCER_MAX_MATCHES <= 0 or not self.rn1_soccer_ok(slug):
+            return None
+        try:
+            from src import pmus_sports_soccer_fair as SF
+            mine = SF.match_of(slug)["match"]
+            busy = set()
+            markets = self.b.d.get("markets") or {}
+            for r in self.reserved_orders():
+                s_ = str(r.get("slug"))
+                if self.rn1_soccer_ok(s_):
+                    busy.add(SF.match_of(s_)["match"])
+            for s_, mk_ in markets.items():
+                if not self.rn1_soccer_ok(s_):
+                    continue
+                if mk_.get("done") and mk_.get("settle_px") is not None:
+                    continue
+                pos = mk_.get("pos") or {}
+                if any(D(str(pos.get(k) or 0)) > 0
+                       for k in ("YES", "NO")) or any(
+                        o.get("open") for o in
+                        (mk_.get("orders") or {}).values()):
+                    busy.add(SF.match_of(s_)["match"])
+            if mine not in busy and len(busy) >= RN1_SOCCER_MAX_MATCHES:
+                return "soccer_probe_bound:%d_matches" % len(busy)
+            return None
+        except Exception as exc:                          # noqa: BLE001
+            return "soccer_probe_bound:error:%s" % type(exc).__name__
 
     def soccer_note_book(self, slug: str, bbo: Any) -> None:
         """Remember the venue top of book the loop just read (no request):
@@ -8529,7 +8578,17 @@ class Engine:
                 return "per_market_unpaired:%s>%s" % (
                     c["unmatched"], ucap)
             if self.rn1_soccer_ok(slug):
-                gw = self.rn1_soccer_group_why(slug, sd, p, q)
+                # review 29 Nov: an allowlisted soccer opening / extension
+                # needs the international guard and a clean three-way
+                # check here too, whatever path built it
+                v3 = None if self.guard is None else \
+                    self.rn1_soccer_three_way(slug)
+                gw = ("soccer_no_intl_guard" if self.guard is None else
+                      None if v3 is not None and v3.get("ok") else
+                      "soccer_three_way:%s" % (
+                          (v3 or {}).get("why") or "unknown")) or \
+                    self.rn1_soccer_probe_bound_why(slug) or \
+                    self.rn1_soccer_group_why(slug, sd, p, q)
                 if gw:
                     return gw
             if self.mkt is not None:
@@ -12252,6 +12311,8 @@ class Engine:
             return False
         if self.mkt_admit_why(slug) or self.mkt_event_full(slug):
             return False                             # MARKET-TYPES HOOK
+        if self.rn1_soccer_probe_bound_why(slug):
+            return False                  # PMUS_RN1_SOCCER_MAX_MATCHES
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug) if spec else None
         return bool(spec and bbo and open_prices(
@@ -13144,6 +13205,8 @@ class Engine:
             return False
         if self.mkt_admit_why(slug) or self.mkt_event_full(slug):
             return False                             # MARKET-TYPES HOOK
+        if self.rn1_soccer_probe_bound_why(slug):
+            return False                  # PMUS_RN1_SOCCER_MAX_MATCHES
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug) if spec else None
         if not spec or not bbo or open_prices(bbo["bid"], bbo["ask"],

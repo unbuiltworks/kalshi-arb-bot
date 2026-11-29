@@ -549,3 +549,36 @@ def test_two_markets_filling_together_stay_inside_the_campaign_caps(
         for s_ in (S1, S2):
             e.place(s_, "YES", D("0.47"), D("1"), "rn1_open")
     assert e.rn1_campaign_exposure()["unmatched"] <= D("2.00")
+
+
+# ------------------------------------------------- soccer (review 29 Nov)
+def test_soccer_opening_needs_guard_and_probe_bound_at_the_gate(g, monkeypatch):
+    e, v = g
+    sc = "atc-epl-ars-mnc-2026-11-29-ars"
+    other = "atc-epl-eve-liv-2026-11-29-eve"
+    monkeypatch.setattr(M, "RN1_SOCCER", True)
+    monkeypatch.setattr(M, "RN1_SOCCER_LEAGUES", ("epl",))
+    e.guard = None
+    assert e.final_gate(sc, "YES", D("0.47"), D("1"), "rn1_open") == \
+        "soccer_no_intl_guard"
+    # a guard whose three-way check fails refuses the opening too
+    e.guard = object()
+    monkeypatch.setattr(e, "rn1_soccer_three_way",
+                        lambda s: {"ok": False, "why": "leg_stale"},
+                        raising=False)
+    assert e.final_gate(sc, "YES", D("0.47"), D("1"), "rn1_open") == \
+        "soccer_three_way:leg_stale"
+    # clean three-way, but another match already holds the one probe slot
+    monkeypatch.setattr(e, "rn1_soccer_three_way",
+                        lambda s: {"ok": True, "why": "ok"}, raising=False)
+    monkeypatch.setattr(M, "RN1_SOCCER_MAX_MATCHES", 1)
+    mk = e.b.m(other)
+    mk["pos"] = {"YES": "1", "NO": "0"}
+    mk["cost"] = {"YES": "0.40", "NO": "0"}
+    assert e.final_gate(sc, "YES", D("0.47"), D("1"), "rn1_open") == \
+        "soccer_probe_bound:1_matches"
+    # its own completion is never refused by these
+    assert e.final_gate(other, "NO", D("0.50"), D("1"),
+                        "two_sided_complete") is None
+    monkeypatch.setattr(M, "RN1_SOCCER", False)
+    assert e.final_gate(sc, "YES", D("0.47"), D("1"), "rn1_open") is None

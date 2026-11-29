@@ -19,8 +19,9 @@ FROM python:3.11-slim
 
 WORKDIR /app
 # websockets: the two-sided bot's realtime market-data feed (2026-11-14,
-# inert unless PMUS_TWO_SIDED_WS=1). >=14 for connect(additional_headers=).
-RUN pip install --no-cache-dir "cryptography>=42" "websockets>=14"
+# inert unless PMUS_TWO_SIDED_WS=1). >=14 for connect(additional_headers=);
+# pinned to the version the image resolved (29 Nov build) for reproducibility.
+RUN pip install --no-cache-dir "cryptography>=42" "websockets==17.4"
 
 # continuous campaign (OWNER 5552036210): select -> sequential session ->
 # reselect. Inherits every guard below; DISARMED it is a shadow selector.

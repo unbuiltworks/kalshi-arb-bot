@@ -708,6 +708,50 @@ def test_probe_bound_limits_the_number_of_soccer_matches(on, monkeypatch):
         "orders": {"o": {"open": True}}, "done": False}
     monkeypatch.setattr(M, "RN1_SOCCER_MAX_MATCHES", 2)
     assert e.rn1_soccer_guard_why(H) is None
-    e.b.d["markets"][other]["done"] = True               # settled: frees it
+    e.b.d["markets"][other]["done"] = True     # released but still held
     monkeypatch.setattr(M, "RN1_SOCCER_MAX_MATCHES", 1)
+    del e.b.d["markets"][DR]
+    assert e.rn1_soccer_guard_why(H) == "soccer_probe_bound:1_matches"
+    e.b.d["markets"][other]["settle_px"] = "1"           # settled: frees it
     assert e.rn1_soccer_guard_why(H) is None
+
+
+def test_probe_bound_counts_reserved_and_binds_selection_and_final_gate(
+        on, monkeypatch):
+    # review 29 Nov: an in-flight submission on another match counts; the
+    # bound is applied at selection and at the final pre-submission gate,
+    # not only at the per-market guard
+    monkeypatch.setattr(M, "RN1_SOCCER_MAX_MATCHES", 1)
+    other = "atc-epl-eve-liv-2026-11-29-eve"
+    e = _engine(GOOD)
+    assert e.rn1_soccer_probe_bound_why(H) is None
+    e.reserved_orders = lambda slug=None: [
+        {"slug": other, "side": "YES", "px": "0.4", "qty": "2"}]
+    assert e.rn1_soccer_probe_bound_why(H) == "soccer_probe_bound:1_matches"
+    assert e.rn1_soccer_probe_bound_why(other) is None
+    assert e.rn1_soccer_probe_bound_why("aec-nba-bos-nyk-2026-11-29") \
+        is None                                      # not soccer: unbound
+    import inspect
+    for fn in (M.Engine._try_select, M.Engine._lf_could_select):
+        assert "rn1_soccer_probe_bound_why" in inspect.getsource(fn)
+    src = inspect.getsource(M.Engine)
+    i = src.index('gw = ("soccer_no_intl_guard" if self.guard is None')
+    assert "self.rn1_soccer_probe_bound_why(slug) or" in src[i:i + 400]
+    assert "self.rn1_soccer_group_why(slug, sd, p, q)" in src[i:i + 400]
+
+
+def test_soccer_in_play_state_unknown_refuses_new_exposure(monkeypatch):
+    st2 = {"type": "soccer", "period": "2H", "elapsed": "74'"}
+    assert M.late_for(H, {}) is None                 # flag off: unchanged
+    monkeypatch.setattr(M, "RN1_SOCCER", True)
+    assert M.late_for(H, None) is None               # pre-game: no listing
+    assert M.late_for(H, {}) == "soccer_state_unknown"
+    assert M.late_for(H, {"type": "basketball"}) == "soccer_state_unknown"
+    assert M.late_for(H, {"type": "soccer", "period": "ET1"}) == \
+        "soccer_period:ET1"
+    assert M.late_for(H, {"type": "soccer", "period": "1H",
+                          "elapsed": "10'"}) is None
+    assert M.late_for(H, st2) == "2H_70+"
+    assert M.late_for(H, {"type": "soccer", "period": "2H"}) == \
+        "2H_minute_unknown"
+    assert M.late_for("aec-nba-bos-nyk-2026-11-29", {}) is None
