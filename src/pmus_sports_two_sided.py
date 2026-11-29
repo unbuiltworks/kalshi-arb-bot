@@ -53,6 +53,7 @@ from src import pmus_batch_orders as BO  # noqa: E402
 from src import pmus_private_ws as PWS  # noqa: E402
 from src import pmus_request_scheduler as RS  # noqa: E402
 from src import pmus_sports_scale as SC  # noqa: E402
+from src import pmus_reward_allocation_advisory as RA  # noqa: E402  (default OFF)
 import sys as _sys  # noqa: E402
 _SELF = _sys.modules[__name__]
 
@@ -12813,6 +12814,49 @@ class Engine:
                       "committed; ranking only, not a payment")
         return out
 
+    def reward_alloc_advise(self, scored: list,
+                            rn1_rw: Mapping[str, Any]) -> list:
+        """PMUS_RN1_REWARD_ALLOC_ADVISORY: submit cached share estimates and
+        the remaining capital to the background frontier; if a fresh, valid
+        result exists, its markets move to the front. Ordering only; never
+        raises, never blocks, never drops a candidate."""
+        try:
+            adv = getattr(self, "_ra_advisor", None)
+            if adv is None:
+                adv = self._ra_advisor = RA.Advisor()
+            rem = max(D(0), TOTAL_CAP - self.total_unmatched_all())
+            cache = getattr(self, "_share_cache", None) or {}
+            now = time.time()
+            cands = {}
+            for r in scored:
+                hit = cache.get(r[2])
+                if r[2] in rn1_rw and hit:
+                    c = RA.candidate(r[2], rn1_rw[r[2]], hit[1], now)
+                    if c is not None:
+                        cands[r[2]] = c
+            adv.submit(cands, rem, rem)
+            res = adv.fresh(rem, rem)
+            out = RA.prefer(scored, res["slugs"]) if res else scored
+            key = (tuple(res["slugs"]) if res else None, len(cands))
+            if key != getattr(self, "_ra_logged", None):
+                self._ra_logged = key
+                log("RN1_REWARD_ALLOC_ADVISORY", used=bool(res),
+                    preferred=(res or {}).get("slugs"),
+                    net_lower=(res or {}).get("net_lower"),
+                    capital=(res or {}).get("capital"),
+                    worst_loss=(res or {}).get("worst_loss"),
+                    staleness_s=adv.staleness(), candidates=len(cands),
+                    remaining_usd=str(rem), stats=dict(adv.stats),
+                    reward_credit_usd=str(RA.REWARD_CREDIT_USD),
+                    date_pooling=RA.DATE_POOLING,
+                    label="ADVISORY allocation preference from modelled "
+                          "lower reward estimates; ordering only, no EV "
+                          "credit, not a payment")
+            return out
+        except Exception as exc:                          # noqa: BLE001
+            log("reward_alloc_advisory_error", err=type(exc).__name__)
+            return scored
+
     def rank_net(self, scored: list) -> list:
         """Reorder selection candidates by src/pmus_sports_phase.opportunity:
         the marginal test's net for a first bid on the better side, plus the
@@ -13101,6 +13145,8 @@ class Engine:
                 r))
             if RN1_RANK_SHARE:
                 scored = self.rank_by_reward_share(scored, rn1_rw)
+            if RA.ON:
+                scored = self.reward_alloc_advise(scored, rn1_rw)
             n_all = len(scored)
             if RN1_REWARD_ONLY:
                 scored = [r for r in scored if r[2] in rn1_rw]
