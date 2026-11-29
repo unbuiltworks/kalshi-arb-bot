@@ -7701,6 +7701,8 @@ class Engine:
                                   self.depth_block(s_, "NO")):
                     score = 0.0
             scores[s_] = score
+        if CR.RA_NET_RANK:
+            scores = self.crypto_ra_net_scores(scores, now)
         cur = (st.get("ra_focus") or {})
         pick = CR.ra_focus(scores, cur.get("slug"), cur.get("since"), now)
         if pick != cur.get("slug"):
@@ -7711,6 +7713,41 @@ class Engine:
                       "modelled dollars per hour, not money")
         self._ra_focus_at = (now, pick)
         return pick
+
+    def crypto_ra_net_scores(self, scores: Mapping[str, float],
+                             now: float) -> Dict[str, float]:
+        """PMUS_CRYPTO_RA_NET_RANK: the focus scores re-ranked as
+        conservative reward-adjusted net per hour (reward credited only
+        when its family x Eastern-date total can clear the payment floor,
+        minus the measured cost upper bound). Pure arithmetic over the
+        scores already computed from cached books: no request."""
+        from datetime import timedelta
+        from src import pmus_crypto_period_identity as PI
+        try:
+            et = PI._ET
+            if et is None:
+                return {k: 0.0 for k in scores}
+            lt = datetime.fromtimestamp(now, et)
+            nxt = (lt.replace(hour=0, minute=0, second=0, microsecond=0)
+                   + timedelta(days=1))
+            day_left_h = max(0.0, (nxt.timestamp() - now) / 3600.0)
+            day = lt.date().isoformat()
+        except Exception:                                 # noqa: BLE001
+            return {k: 0.0 for k in scores}
+        markets = self.b.d.get("markets") or {}
+        rows = []
+        for s_, rate in scores.items():
+            mk = markets.get(s_) or {}
+            left = day_left_h
+            try:
+                end = CR._ts(CR.window_end(mk))
+                if end is not None:
+                    left = min(left, max(0.0, (end - now) / 3600.0))
+            except Exception:                             # noqa: BLE001
+                pass
+            rows.append({"slug": s_, "rate": rate, "family": CR.family_of(s_),
+                         "day": day, "hours_left": left, "accrued": 0.0})
+        return CR.ra_rank(rows, CR.ra_cost_per_hour())
 
     def crypto_place_block(self, slug: str, side: str, px: D, qty: D,
                            stage: str, post_only: bool) -> Optional[str]:

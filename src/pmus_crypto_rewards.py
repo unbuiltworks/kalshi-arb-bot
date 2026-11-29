@@ -1423,6 +1423,78 @@ def ra_focus(scores: Mapping[str, float], current: Optional[str],
     return current
 
 
+#: 1 = the focus chooser ranks by conservative reward-adjusted NET per
+#: hour instead of modelled reward: the reward rate counts only when the
+#: family x Eastern-date total it would join can plausibly clear the payment
+#: floor (PAYOUT_FLOOR_USD + RA_RANK_FLOOR_BUFFER_USD), and the measured
+#: trading-cost upper bound (RA_FILLS_PER_HOUR x RA_FILL_COST_USD) is always
+#: subtracted. Unknown cost ranks nothing (fail closed). Default OFF.
+RA_NET_RANK = os.getenv("PMUS_CRYPTO_RA_NET_RANK", "0").strip() == "1"
+RA_RANK_FLOOR_BUFFER_USD = _f("PMUS_CRYPTO_RA_RANK_FLOOR_BUFFER_USD", "0.25")
+
+
+def family_of(slug: str) -> Optional[str]:
+    """The reward family a crypto slug belongs to ("updown-1d", ...): the
+    payment floor is read on the family x Eastern-date total."""
+    s = str(slug).lower()
+    for f in ("updown-1d", "updown-1h", "updown-15m", "updown-5m",
+              "strike-daily", "strike-weekly", "range-daily", "range-weekly",
+              "hit-weekly", "hit-monthly"):
+        if f in s:
+            return f
+    if "-above-" in s or "-strike-" in s:
+        return "strike"
+    if "-range-" in s or "-between-" in s:
+        return "range"
+    return None
+
+
+def ra_cost_per_hour() -> Optional[float]:
+    """Measured trading-cost upper bound in dollars an hour, or None."""
+    try:
+        if RA_FILL_COST_USD == "" or RA_FILLS_PER_HOUR == "":
+            return None
+        v = float(D(RA_FILL_COST_USD) * D(RA_FILLS_PER_HOUR))
+        return v if v >= 0 and v == v and v != float("inf") else None
+    except Exception:                                    # noqa: BLE001
+        return None
+
+
+def ra_rank(rows: Iterable[Mapping[str, Any]],
+            cost_per_hour: Optional[float],
+            floor_usd: Optional[float] = None) -> Dict[str, float]:
+    """Conservative reward-adjusted net per hour for each candidate.
+
+    rows: {slug, rate (modelled reward $/h, conservative basis), family,
+           day (Eastern date), hours_left (hours of the day still payable),
+           accrued (lower bound already on that family x day; default 0)}.
+    A row whose family x day projection (accrued + best rate in that
+    family x day x hours_left; one market is quoted at a time) stays under
+    the floor earns no reward credit; cost is always charged. Only rows with
+    a positive rate are candidates at all (a book that does not qualify is
+    not quoted). Never money; a ranking only."""
+    fl = float(PAYOUT_FLOOR_USD) + RA_RANK_FLOOR_BUFFER_USD \
+        if floor_usd is None else float(floor_usd)
+    rows = [dict(r) for r in rows]
+    best: Dict[Tuple[Any, Any], float] = {}
+    for r in rows:
+        k = (r.get("family"), r.get("day"))
+        proj = float(r.get("accrued") or 0.0) + \
+            max(0.0, float(r.get("rate") or 0.0)) * \
+            max(0.0, float(r.get("hours_left") or 0.0))
+        best[k] = max(best.get(k, 0.0), proj)
+    out: Dict[str, float] = {}
+    for r in rows:
+        rate = max(0.0, float(r.get("rate") or 0.0))
+        if rate <= 0 or cost_per_hour is None or r.get("family") is None \
+                or r.get("day") is None:
+            out[r["slug"]] = 0.0
+            continue
+        paid = best[(r.get("family"), r.get("day"))] >= fl
+        out[r["slug"]] = (rate if paid else 0.0) - float(cost_per_hour)
+    return out
+
+
 def index_jump(series: Iterable[Tuple[Any, Any]], now: float,
                window_s: Optional[float] = None,
                bps: Optional[float] = None,
