@@ -277,9 +277,29 @@ def test_prop_guards_yes_only_pregame_only_tight_fair(monkeypatch):
     assert mt.side_why(PROP, "YES", guard=g,
                        state={"type": "basketball", "period": "Q1"}) == \
         "prop_in_play_not_enabled"
-    # a spread is not subject to the prop guard
+    # a spread is not subject to the prop guard (but needs a fresh quote)
+    g.intl.q[mt.token(SPREAD)] = {"bid": 0.5, "ask": 0.52, "t": mt.clk() - 8}
     assert mt.side_why(SPREAD, "NO", guard=g,
                        state={"type": "basketball", "period": "Q1"}) is None
+
+
+def test_a_wide_international_book_is_not_a_fair(monkeypatch):
+    """Measured 29 Nov: international CFB totals averaged 15c wide. The mid
+    of such a book admits no bid on either side."""
+    mt, g = make(monkeypatch)
+    tok = mt.token(TOTAL)
+    assert mt.side_why(TOTAL, "YES", guard=g, state=None) == \
+        "no_fresh_intl_quote"
+    g.intl.q[tok] = {"bid": 0.50, "ask": 0.53, "t": mt.clk()}
+    assert mt.side_why(TOTAL, "YES", guard=g, state=None) is None
+    g.intl.q[tok] = {"bid": 0.45, "ask": 0.60, "t": mt.clk()}
+    assert mt.side_why(TOTAL, "YES", guard=g, state=None).startswith(
+        "intl_book_too_wide:0.150>0.030")
+    assert mt.side_why(TOTAL, "NO", guard=g, state=None).startswith(
+        "intl_book_too_wide")
+    g.intl.q[tok] = {"bid": 0.55, "ask": 0.55, "t": mt.clk()}
+    assert mt.side_why(TOTAL, "YES", guard=g, state=None) == \
+        "no_fresh_intl_quote"
 
 
 def test_same_event_rule_default_one_market_per_game(monkeypatch):
@@ -400,6 +420,9 @@ def eng(en, monkeypatch):                                       # noqa: F811
         DA.probability(D("0.60"), D("0.60"), D("0.60"), source="intl")))
     for s in (SPREAD, TOTAL, PROP, ML):
         e.b.m(s)
+    g.intl.clock = time.time
+    for s in (SPREAD, TOTAL, PROP):       # a fresh, tight international book
+        g.intl.q[mt.token(s)] = {"bid": 0.59, "ask": 0.61, "t": time.time()}
     return e, v, mt, g
 
 
@@ -441,8 +464,6 @@ def test_engine_completion_is_never_withheld_by_the_hook(eng):
 
 def test_engine_prop_no_side_is_never_bid(eng, monkeypatch):
     e, v, mt, g = eng
-    g.intl.clock = time.time
-    g.intl.q[mt.token(PROP)] = {"bid": 0.39, "ask": 0.41, "t": time.time()}
     monkeypatch.setattr(e, "rn1_directional_prob", lambda slug: (
         DA.probability(D("0.30"), D("0.30"), D("0.30"), source="intl")))
     e.step_market(PROP)                      # NO fair .70: edge on NO only

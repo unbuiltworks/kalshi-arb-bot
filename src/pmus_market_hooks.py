@@ -26,6 +26,11 @@ controller behaves exactly as before (flag_off_equivalence.py).
                           per-event caps. Default AND ceiling = the existing
                           per-market caps (RN1.PER_MARKET_USD /
                           RN1.RESIDUAL_CAP_USD): a value can only lower them.
+  PMUS_RN1_MKT_MAX_INTL_SPREAD  widest international book (ask - bid) whose
+                          mid may serve as the fair for a line / prop bid
+                          (default 0.03). Measured 29 Nov: international
+                          moneylines are ~1c wide, but CFB totals averaged
+                          15c -- the mid of such a book is not a fair.
   PMUS_RN1_PROP_YES_ONLY  1 = a player prop may be bid on its YES side only
                           (see settlement_equivalence); default 0 = props
                           are refused even when `prop` is listed.
@@ -212,6 +217,8 @@ class MarketTypes:
         self.prop_live = os.getenv("PMUS_RN1_PROP_LIVE", "0").strip() == "1"
         self.prop_max_fair_age_s = float(os.getenv(
             "PMUS_RN1_PROP_MAX_FAIR_AGE_S", "5"))
+        self.max_intl_spread = float(os.getenv(
+            "PMUS_RN1_MKT_MAX_INTL_SPREAD", "0.03"))
         self.stop = False
         self._lock = threading.Lock()
         #: event -> {"sibling": aec slug, "game_start": epoch}
@@ -454,21 +461,34 @@ class MarketTypes:
             r = self.verified(slug) or {}
             if side not in r.get("sides", ()):
                 why = "side_not_priced:%s" % side
-            elif r.get("kind") == "prop":
-                age = self._fair_age(guard, r.get("token"))
-                if age is None or age > self.prop_max_fair_age_s:
+            else:
+                age, width = self._fair_quote(guard, r.get("token"))
+                if r.get("kind") == "prop" and (
+                        age is None or age > self.prop_max_fair_age_s):
                     why = "prop_fair_stale"
+                elif width is None:
+                    why = "no_fresh_intl_quote"
+                elif width > self.max_intl_spread + 1e-9:
+                    why = "intl_book_too_wide:%.3f>%.3f" % (
+                        width, self.max_intl_spread)
         if why:
             self.stats["side_blocks"] += 1
         return why
 
     @staticmethod
-    def _fair_age(guard: Any, tok: Any) -> Optional[float]:
+    def _fair_quote(guard: Any, tok: Any) -> Tuple[Optional[float],
+                                                   Optional[float]]:
+        """(age_s, ask - bid) of the international quote, (None, None)
+        when there is no fresh two-sided one."""
         try:
             it = guard.intl.fresh(tok, guard.max_age)
-            return None if not it else guard.intl.clock() - it["t"]
+            if not it or it.get("bid") is None or it.get("ask") is None \
+                    or float(it["ask"]) <= float(it["bid"]):
+                return None, None
+            return (guard.intl.clock() - it["t"],
+                    float(it["ask"]) - float(it["bid"]))
         except Exception:                                # noqa: BLE001
-            return None
+            return None, None
 
     def same_event_ok(self, slug: str, other: str) -> bool:
         """May `slug` be held together with `other` of the SAME game?
