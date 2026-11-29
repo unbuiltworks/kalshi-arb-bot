@@ -3290,3 +3290,22 @@ after all production preflight checks pass. No automatic rearming."
 - Disarmed private-stream check (12:58–13:45Z, locked, 0 orders): handshake
   connected; 13 of 13 frames `invalid_message`; nothing proved; switched off.
 - Preflight and arming scheduled 17:30Z. Windows C and D not authorized.
+
+## 93. Three Sunday sports windows on 9ca74a1bb (owner, 29 Nov 2026; recorded on #251 comment 7257696286, 14:56Z)
+
+Owner record (verbatim): "Owner explicitly answered Yes to deployment of
+9ca74a1bb87ec4c583a9aeed3d581599b9fed72b and three four-hour live sports
+windows noon–midnight ET, maker-only, eight markets, $60 spend cap,
+cumulative $6.50 loss allowance, independent watchdog, crypto unarmed,
+conditional on safety preflight. Execute approved packet only after all gates
+pass, including durable safe handoffs and exact outstanding-order
+reconciliation. No risk increases or automatic repeat. Record actual
+deployment and runtime evidence." Supersedes Window B (92).
+
+Packet: `SUNDAY_THREE_WINDOWS_PACKET_20261129.md` — S1 17:00–21:00Z,
+S2 21:00Z–01:00Z, S3 01:00–05:00Z, grace to 07:00Z; each window's stop =
+$6.50 − sports realized loss since 17:00Z − worst case of carried inventory,
+capped by lifetime, daily and drawdown room, rounded down to $0.25; not armed
+under $1.00.
+
+- 15:06Z: source switched to `release/pmus-integrated-9ca74a1bb`, lock held at 1.
