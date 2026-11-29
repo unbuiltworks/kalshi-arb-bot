@@ -1,0 +1,304 @@
+Daily-crypto reward lane - minimum viable size, existing-limit configurations,
+and a payout probe that can tell the allocation hypotheses apart (29 Nov 2026)
+================================================================================
+Read-only. MODELLED from the two 22 Nov public-book samples with
+analysis/l5/rewards/crypto_min_viable.py, which replays the lane's own
+quotes(). No order placed. Venue-confirmed crypto fills: 0. Venue-credited
+crypto rewards: $0. Nothing here is earned, and no allocation is verified.
+
+Programme (re-read 28 Nov): crypto_alt_updown_1d_20261110, $150 a day stated,
+on the ETH, SOL and XRP daily markets; target 2,000 a side, max spread 0.05,
+DF 0.3. Hourly markets carry no programme and stay disabled, as does the
+directional model.
+
+Hypotheses (neither is assumed)
+  whole   the stated $150 is paid in EACH market
+  equal   one $150, a third to each market
+Cost    the lane's conservative fill loss: one one-sided fill a day losing
+        10% of the dearest leg. The table's fills/d column is the tape's own
+        UPPER BOUND on contracts filled against us and is the check on that
+        assumption.
+Reward under the $1.00 floor counts as zero.
+
+1. Minimum viable quote size and capital
+----------------------------------------
+Smallest size on the grid (2, 5, 10, 25, 50, 100, 200, 400) whose conservative
+net is positive, floor tested per market:
+
+                            sample 1 (1.94 h)            sample 2 (0.33 h)
+  one tick back  whole      SOL 5   ($5 resting)         XRP 5, SOL 10, ETH 25
+                 equal      SOL 25  ($24 resting)        XRP 10 only
+  best price     whole      SOL 2, ETH 10, XRP 10        SOL 2, XRP 2, ETH 5
+                 equal      SOL 5, ETH 25, XRP 25        XRP 2, SOL 5, ETH 25
+
+Floor tested over the programme period, same size in all three markets:
+  one tick back  whole      5  ($14.50 resting, $7.70 worst case)     2
+                 equal      none up to 400                             5
+  best price     whole      2  ($5.94 resting, $3.16 worst case)      2
+                 equal      5  ($14.85 resting, $7.90 worst case)     2
+
+  * The viable size is SMALL: 5-25 contracts a side and $5-25 of resting
+    capital per market, because a $150 pool is large next to what competes
+    for it. The original 100 a side was never needed to clear the floor.
+  * Larger is not better one tick back: at 100 a side the 10% fill-loss
+    assumption costs more than the extra share earns (ETH -0.28, XRP -2.99
+    under "whole" in sample 1).
+  * Which market is viable changes between samples (SOL, then XRP).
+
+2. Is any configuration INSIDE the existing limits positive?
+------------------------------------------------------------
+Existing limits: 2 contracts an order (clip), 0.97 pair cap, $30 crypto loss
+budget, account caps unchanged.
+
+  one tick back, 2 contracts (the shipped default)
+    per-market floor               never positive (largest reward $0.96)
+    programme-period floor, whole  sample 2 only: $1.47 - $0.42 = +$1.05/day
+                                   sample 1: $0.62 -> under the floor
+    programme-period floor, equal  never ($0.21, $0.49)
+  best price, 2 contracts (PMUS_CRYPTO_ALLOW_TOUCH, shipped OFF)
+    SOL   whole: +$1.54 and +$1.61/day in the two samples   equal: never
+    XRP   whole: sample 2 +$2.98    equal: sample 2 +$0.90
+    ETH   never under either
+    three markets, programme-period floor: whole +$2.10 / +$5.02;
+                                           equal  under floor / +$1.38
+
+  So: yes, on paper -- but only under an allocation hypothesis that is not
+  verified, and mostly only at the best price. Two things stop it being a
+  finding:
+   a. Allocation. Every positive case needs "whole", or "equal" with a
+      programme-period floor in the better sample. The lane's gate refuses
+      all of them until the allocation is evidence, not a hypothesis.
+   b. Adverse selection at the best price. The tape's upper bound on fills
+      against a 2-contract bid at the best price is 99-144 contracts a day
+      in ETH, 3-25 in SOL, under 3 in XRP. The break-even loss per filled
+      contract (reward / fills) under "whole":
+          SOL   6.5c (sample 1)   60c (sample 2)
+          XRP   under floor       above the price paid (cannot lose it)
+          ETH   no reward to lose
+      A 6.5c break-even in SOL is thin: the sports lane measured completion
+      drift of 3-22c after one-sided fills. Neither sample contains a real
+      move, so the loss per fill is unmeasured for crypto.
+  Conclusion: no existing-limit configuration has positive conservative net
+  economics that holds under BOTH allocation hypotheses and both samples.
+  SOL at the best price is positive under "whole" in both samples and is the
+  nearest thing to one; it is not robust to "equal".
+
+3. A payout probe whose outcomes distinguish the hypotheses
+-----------------------------------------------------------
+What must be learned: (A) each market's allocation of the stated pool,
+(F) what the $1.00 floor is tested over, (R) what the venue reports for an
+accrual under $1.00.
+
+Observable: the venue's reward rows (market, period, amount, status), about a
+day after each Eastern day. The lane already records, per market per period,
+the share-seconds it rested (book.crypto.periods[...].rest_share_s) and the
+observation tape holds the depth behind it. Then
+        implied allocation of a market = row amount / (150 x our share)
+which is 1.0 under "whole" and 0.33 under "equal": a factor of three, far
+outside the error of a share estimated from 10-30 s depth reads.
+
+Design (2 contracts a side, one tick back, existing clip and limits; the
+order of days is the experiment):
+  day 1   SOL only          -> A for one market
+  day 2   SOL + XRP         -> does SOL's implied allocation change when a
+                               second market of the same programme is quoted
+                               (a pool shared by activity); F, if each row is
+                               under $1.00 and their sum is over it
+  day 3   ETH + SOL + XRP   -> A for the third market; F again
+  Worst case: one lone leg per quoted market, $1.0-1.5 each: $1.5, $2.9,
+  $4.4 on the three days. Modelled reward $0.1-1.5 a day: the probe buys
+  information, not income.
+
+  Predicted rows, sample-1 shares (SOL 0.311%, XRP 0.033%, ETH 0.068%):
+                         whole                      equal
+    day 1  SOL           $0.47                      $0.16
+    day 2  SOL / XRP     $0.47 / $0.05              $0.16 / $0.02
+    day 3  three         $0.47 / $0.05 / $0.10      $0.16 / $0.02 / $0.03
+  with sample-2 shares (SOL 0.236%, XRP 0.638%, ETH 0.104%):
+    day 3  three         $0.35 / $0.96 / $0.16      $0.12 / $0.32 / $0.05
+           sum           $1.47 (over the floor)     $0.49
+  Reading the result:
+    amount / (150 x share) near 1.0 in every market      -> whole
+    near 0.33                                            -> equal
+    SOL's ratio falls when XRP is added                  -> shared by activity
+    rows under $1.00 PAID                                -> no floor at this
+                                                            size (as sports
+                                                            saw for $0.01 rows)
+    rows SKIPPED singly, PAID on a day their sum >= $1   -> programme-period
+    rows SKIPPED on that day too                         -> per-market floor
+
+  THE CONDITION THAT MAKES IT A PROBE AT ALL (R): the venue must list a row,
+  with an amount, for an accrual under $1.00 -- paid or skipped. If it lists
+  nothing, every outcome above reads "no row" and the hypotheses are NOT
+  distinguishable at the clip. Sports evidence says rows do carry amounts in
+  every status (account-wide 28 Nov: PAID $24.09, pending $1.90, skipped
+  $4.00; $0.01 rows paid), but that is sports, and I have not read a row
+  myself. This can be settled at zero risk before any probe:
+    - from the sports session's existing reward rows: the smallest amount on
+      a SKIPPED row, and whether a market with a tiny accrual has a row at
+      all (asked on #251);
+    - from the venue (questions below).
+
+  STATUS: BLOCKED, on two counts, and not prepared.
+    1. Condition R is unverified for crypto.
+    2. The lane's economics gate refuses every opening on an unverified
+       allocation -- by design. A probe is the one case that must quote
+       BEFORE the allocation is known, so it needs its own explicitly
+       authorized mode; none exists and none is built.
+  No variable is set and no approval document exists.
+
+4. Questions for the venue (for the owner to send)
+--------------------------------------------------
+  1. Programme crypto_alt_updown_1d_20261110 is listed on the ETH, SOL and
+     XRP daily up/down markets with rewardPool 150. Is that $150 per market
+     per day, or one $150 a day shared by the three? If shared, how is it
+     divided between the markets?
+  2. For period "daily_event": is the reward day midnight-to-midnight
+     Eastern, or the market's own 22:00 UTC window?
+  3. "Rewards under $1.00 are not paid": is the $1.00 tested per market, per
+     programme, or per account, and over which period?
+  4. Does an accrual under $1.00 appear in /v1/incentives/earnings (with an
+     amount and a status), or not at all?
+  5. Do the hourly up/down markets have, or will they have, a liquidity
+     programme?
+
+Raw tables
+----------
+
+sample: depth.jsonl.gz
+  asset policy         qty     share    quot.   fills/d      cost  net whole / equal (reward under $1.00 = 0)
+  eth   1 tick back      2    0.068%      85%      24.8      0.10     -0.10 /    -0.10
+  eth   1 tick back      5    0.169%      85%      61.9      0.26     -0.26 /    -0.26
+  eth   1 tick back     10    0.337%      85%     120.4      0.51     -0.51 /    -0.51
+  eth   1 tick back     25    0.836%      85%     120.4      1.27     -0.02 /    -1.27
+  eth   1 tick back     50    1.649%      85%     120.4      2.55     -0.08 /    -2.55
+  eth   1 tick back    100    3.212%      85%     120.4      5.10     -0.28 /    -3.49
+  eth   1 tick back    200    6.119%      85%     120.4     10.20     -1.02 /    -7.14
+  eth   1 tick back    400   11.233%      85%     120.4     20.40     -3.55 /   -14.78
+  eth   best price       2    0.252%     100%      99.0      0.10     -0.10 /    -0.10
+  eth   best price       5    0.627%     100%     230.6      0.26     -0.26 /    -0.26
+  eth   best price      10    1.241%     100%     397.1      0.52     +1.34 /    -0.52
+  eth   best price      25    3.015%     100%     397.1      1.30     +3.22 /    +0.21
+  eth   best price      50    5.777%     100%     397.1      2.60     +6.07 /    +0.29
+  eth   best price     100   10.720%     100%     397.1      5.20    +10.88 /    +0.16
+  eth   best price     200   18.914%     100%     397.1     10.40    +17.97 /    -0.94
+  eth   best price     400   31.034%     100%     397.1     20.80    +25.75 /    -5.28
+  sol   1 tick back      2    0.311%      56%       0.2      0.10     -0.10 /    -0.10
+  sol   1 tick back      5    0.751%      56%       0.2      0.25     +0.88 /    -0.25
+  sol   1 tick back     10    1.427%      56%       0.2      0.50     +1.64 /    -0.50
+  sol   1 tick back     25    3.139%      56%       0.2      1.25     +3.46 /    +0.32
+  sol   1 tick back     50    5.337%      56%       0.2      2.50     +5.51 /    +0.17
+  sol   1 tick back    100    8.479%      56%       0.2      5.00     +7.72 /    -0.76
+  sol   1 tick back    200   12.600%      56%       0.2     10.00     +8.90 /    -3.70
+  sol   1 tick back    400   17.787%      56%       0.2     20.00     +6.68 /   -11.11
+  sol   best price       2    1.093%      99%      25.2      0.10     +1.54 /    -0.10
+  sol   best price       5    2.504%      99%      48.2      0.26     +3.50 /    +1.00
+  sol   best price      10    4.461%      99%      48.2      0.51     +6.18 /    +1.72
+  sol   best price      25    8.760%      99%      48.2      1.27    +11.86 /    +3.10
+  sol   best price      50   13.604%      99%      48.2      2.55    +17.86 /    +4.25
+  sol   best price     100   20.069%      99%      48.2      5.10    +25.00 /    +4.93
+  sol   best price     200   28.457%      99%      48.2     10.20    +32.49 /    +4.03
+  sol   best price     400   39.150%     100%      48.2     20.40    +38.33 /    -0.82
+  xrp   1 tick back      2    0.033%      27%       0.1      0.11     -0.11 /    -0.11
+  xrp   1 tick back      5    0.083%      27%       0.1      0.27     -0.27 /    -0.27
+  xrp   1 tick back     10    0.165%      27%       0.1      0.53     -0.53 /    -0.53
+  xrp   1 tick back     25    0.408%      27%       0.1      1.32     -1.32 /    -1.32
+  xrp   1 tick back     50    0.800%      27%       0.1      2.65     -1.45 /    -2.65
+  xrp   1 tick back    100    1.543%      27%       0.1      5.30     -2.99 /    -5.30
+  xrp   1 tick back    200    2.881%      27%       0.1     10.60     -6.28 /    -9.16
+  xrp   1 tick back    400    5.111%      27%       0.1     21.20    -13.53 /   -18.64
+  xrp   best price       2    0.265%      99%       0.5      0.11     -0.11 /    -0.11
+  xrp   best price       5    0.659%      99%       0.5      0.28     -0.28 /    -0.28
+  xrp   best price      10    1.302%      99%       0.5      0.55     +1.40 /    -0.55
+  xrp   best price      25    3.144%      99%       0.5      1.38     +3.34 /    +0.20
+  xrp   best price      50    5.967%      99%       0.5      2.75     +6.20 /    +0.23
+  xrp   best price     100   10.890%      99%       0.5      5.50    +10.84 /    -0.05
+  xrp   best price     200   18.772%      99%       0.5     11.00    +17.16 /    -1.61
+  xrp   best price     400   30.037%      99%       0.5     22.00    +23.05 /    -6.98
+  minimum size with positive conservative net (market-scope floor):
+    eth  1 tick back  whole  none up to 400
+    eth  1 tick back  equal  none up to 400
+    eth  best price   whole  qty   10  capital $   9.90  worst leg $  5.20  reward $ 1.86/day
+    eth  best price   equal  qty   25  capital $  24.75  worst leg $ 13.00  reward $ 1.51/day
+    sol  1 tick back  whole  qty    5  capital $   4.85  worst leg $  2.50  reward $ 1.13/day
+    sol  1 tick back  equal  qty   25  capital $  24.25  worst leg $ 12.50  reward $ 1.57/day
+    sol  best price   whole  qty    2  capital $   1.98  worst leg $  1.02  reward $ 1.64/day
+    sol  best price   equal  qty    5  capital $   4.95  worst leg $  2.55  reward $ 1.25/day
+    xrp  1 tick back  whole  none up to 400
+    xrp  1 tick back  equal  none up to 400
+    xrp  best price   whole  qty   10  capital $   9.90  worst leg $  5.50  reward $ 1.95/day
+    xrp  best price   equal  qty   25  capital $  24.75  worst leg $ 13.75  reward $ 1.57/day
+  programme-period floor (the three markets' rewards add up), same size in all three:
+    1 tick back  whole  qty    5  capital $  14.50  worst $  7.70  reward $ 1.51  cost $ 0.77 /day
+    1 tick back  equal  none up to 400
+    best price   whole  qty    2  capital $   5.94  worst $  3.16  reward $ 2.42  cost $ 0.32 /day
+    best price   equal  qty    5  capital $  14.85  worst $  7.90  reward $ 1.89  cost $ 0.79 /day
+
+sample: books_daily_crypto_20261122_live.jsonl.gz
+  asset policy         qty     share    quot.   fills/d      cost  net whole / equal (reward under $1.00 = 0)
+  eth   1 tick back      2    0.104%      83%       0.0      0.14     -0.14 /    -0.14
+  eth   1 tick back      5    0.260%      83%       0.0      0.36     -0.36 /    -0.36
+  eth   1 tick back     10    0.517%      83%       0.0      0.72     -0.72 /    -0.72
+  eth   1 tick back     25    1.273%      83%       0.0      1.80     +0.11 /    -1.80
+  eth   1 tick back     50    2.486%      83%       0.0      3.60     +0.13 /    -2.36
+  eth   1 tick back    100    4.753%      83%       0.0      7.20     -0.07 /    -4.82
+  eth   1 tick back    200    8.765%      83%       0.0     14.40     -1.25 /   -10.02
+  eth   1 tick back    400   15.286%      83%       0.0     28.80     -5.87 /   -21.16
+  eth   best price       2    0.389%     100%     144.1      0.15     -0.15 /    -0.15
+  eth   best price       5    0.962%     100%     360.1      0.38     +1.07 /    -0.38
+  eth   best price      10    1.895%     100%     720.3      0.75     +2.09 /    -0.75
+  eth   best price      25    4.531%     100%    1800.7      1.88     +4.92 /    +0.39
+  eth   best price      50    8.470%     100%    3601.4      3.75     +8.95 /    +0.48
+  eth   best price     100   15.069%     100%    7202.8      7.50    +15.10 /    +0.03
+  eth   best price     200   24.982%     100%   14405.6     15.00    +22.47 /    -2.51
+  eth   best price     400   37.967%     100%   22688.8     30.00    +26.95 /   -11.02
+  sol   1 tick back      2    0.236%      75%       0.0      0.14     -0.14 /    -0.14
+  sol   1 tick back      5    0.578%      75%       0.0      0.35     -0.35 /    -0.35
+  sol   1 tick back     10    1.118%      75%       0.0      0.71     +0.97 /    -0.71
+  sol   1 tick back     25    2.579%      75%       0.0      1.77     +2.09 /    -0.49
+  sol   1 tick back     50    4.666%      75%       0.0      3.55     +3.45 /    -1.22
+  sol   1 tick back    100    8.136%      75%       0.0      7.10     +5.10 /    -3.03
+  sol   1 tick back    200   13.632%      75%       0.0     14.20     +6.25 /    -7.38
+  sol   1 tick back    400   21.674%      75%       0.0     28.40     +4.11 /   -17.56
+  sol   best price       2    1.167%     100%       2.9      0.14     +1.61 /    -0.14
+  sol   best price       5    2.704%     100%       2.9      0.36     +3.70 /    +0.99
+  sol   best price      10    4.887%     100%       2.9      0.72     +6.61 /    +1.72
+  sol   best price      25    9.968%     100%       2.9      1.80    +13.15 /    +3.18
+  sol   best price      50   16.253%     100%       2.9      3.60    +20.78 /    +4.53
+  sol   best price     100   25.333%     100%       2.9      7.20    +30.80 /    +5.47
+  sol   best price     200   37.265%     100%       2.9     14.40    +41.50 /    +4.23
+  sol   best price     400   51.024%     100%       2.9     28.80    +47.74 /    -3.29
+  xrp   1 tick back      2    0.638%      68%       2.9      0.14     -0.14 /    -0.14
+  xrp   1 tick back      5    1.539%      68%       2.9      0.34     +1.96 /    -0.34
+  xrp   1 tick back     10    2.911%      68%       2.9      0.69     +3.68 /    +0.77
+  xrp   1 tick back     25    6.298%      68%       2.9      1.73     +7.72 /    +1.42
+  xrp   1 tick back     50   10.426%      68%       2.9      3.45    +12.19 /    +1.76
+  xrp   1 tick back    100   15.948%      68%       2.9      6.90    +17.02 /    +1.07
+  xrp   1 tick back    200   22.750%      68%       2.9     13.80    +20.33 /    -2.42
+  xrp   1 tick back    400   30.722%      68%       2.9     27.60    +18.48 /   -12.24
+  xrp   best price       2    2.083%      83%       2.9      0.14     +2.98 /    +0.90
+  xrp   best price       5    4.705%      83%       2.9      0.35     +6.70 /    +2.00
+  xrp   best price      10    8.175%      83%       2.9      0.71    +11.55 /    +3.38
+  xrp   best price      25   15.160%      83%       2.9      1.77    +20.96 /    +5.80
+  xrp   best price      50   22.284%      83%       2.9      3.55    +29.88 /    +7.59
+  xrp   best price     100   31.005%      83%       2.9      7.10    +39.41 /    +8.40
+  xrp   best price     200   41.058%      83%       2.9     14.20    +47.39 /    +6.33
+  xrp   best price     400   51.487%      83%       2.9     28.40    +48.83 /    -2.66
+  minimum size with positive conservative net (market-scope floor):
+    eth  1 tick back  whole  qty   25  capital $  24.25  worst leg $ 18.00  reward $ 1.91/day
+    eth  1 tick back  equal  none up to 400
+    eth  best price   whole  qty    5  capital $   4.95  worst leg $  3.75  reward $ 1.44/day
+    eth  best price   equal  qty   25  capital $  24.75  worst leg $ 18.75  reward $ 2.27/day
+    sol  1 tick back  whole  qty   10  capital $   9.70  worst leg $  7.10  reward $ 1.68/day
+    sol  1 tick back  equal  none up to 400
+    sol  best price   whole  qty    2  capital $   1.98  worst leg $  1.44  reward $ 1.75/day
+    sol  best price   equal  qty    5  capital $   4.95  worst leg $  3.60  reward $ 1.35/day
+    xrp  1 tick back  whole  qty    5  capital $   4.85  worst leg $  3.45  reward $ 2.31/day
+    xrp  1 tick back  equal  qty   10  capital $   9.70  worst leg $  6.90  reward $ 1.46/day
+    xrp  best price   whole  qty    2  capital $   1.98  worst leg $  1.42  reward $ 3.12/day
+    xrp  best price   equal  qty    2  capital $   1.98  worst leg $  1.42  reward $ 1.04/day
+  programme-period floor (the three markets' rewards add up), same size in all three:
+    1 tick back  whole  qty    2  capital $   5.82  worst $  4.24  reward $ 1.47  cost $ 0.42 /day
+    1 tick back  equal  qty    5  capital $  14.55  worst $ 10.60  reward $ 1.19  cost $ 1.06 /day
+    best price   whole  qty    2  capital $   5.94  worst $  4.36  reward $ 5.46  cost $ 0.44 /day
+    best price   equal  qty    2  capital $   5.94  worst $  4.36  reward $ 1.82  cost $ 0.44 /day

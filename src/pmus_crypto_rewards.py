@@ -157,9 +157,9 @@ HARD_LOSS_BUDGET = os.getenv("PMUS_CRYPTO_HARD_LOSS_BUDGET",
 #: lane's openings fail closed. (Tests of the lane's other limits switch it
 #: off in their fixture; nothing in configuration can.)
 ECON_GATE = True
-#: verified LOWER BOUND of each market's fraction of its shared pool, as
-#: JSON {"eth": "0.2", ...}, from venue evidence. Unset -> unverified. An
-#: equal split or a whole pool is never assumed.
+#: verified LOWER BOUND of each market's fraction of the programme's stated
+#: pool, as JSON {"eth": "0.2", ...}, from venue evidence. Unset ->
+#: unverified. An equal split or a whole pool is never assumed.
 ALLOCATION_ENV = "PMUS_CRYPTO_POOL_ALLOCATION"
 #: over what the venue tests its $1.00 payout minimum: "program_period"
 #: (the markets of one programme add up over its period) or "market".
@@ -227,8 +227,13 @@ def cfg() -> Dict[str, Any]:
 def pool_scope(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
     """{"verified": bool, "why", "allocation": {asset: str}, "payout_scope"}.
     Verified only when BOTH the allocation lower bounds and the payout
-    scope are configured and readable. Fractions must lie in (0, 1] and sum
-    to at most 1 over the pilot assets; a missing asset has none."""
+    scope are configured and readable. Each fraction is that market's
+    verified share of the programme's stated pool and must lie in (0, 1];
+    a missing asset has none. The fractions are NOT required to sum to at
+    most 1: whether the stated pool is one amount shared by the programme's
+    markets or an amount per market is exactly what is unknown, and a
+    venue that pays each market the full stated pool has every fraction at
+    1. The values are evidence the owner signs, never a default."""
     env = os.environ if env is None else env
 
     def no(why: str) -> Dict[str, Any]:
@@ -250,8 +255,6 @@ def pool_scope(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
                     not x.is_finite() or not ZERO < x <= ONE:
                 return no("allocation_unreadable")
             alloc[a] = x
-        if sum(alloc.values(), ZERO) > ONE:
-            return no("allocation_over_one")
     except Exception:                                    # noqa: BLE001
         return no("allocation_unreadable")
     if scope not in PAYOUT_SCOPES:

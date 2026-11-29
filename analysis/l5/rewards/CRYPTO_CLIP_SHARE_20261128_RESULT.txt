@@ -145,10 +145,15 @@ Precise blocker to any defensible pilot at the current clip
         150 x 0.311% = $0.47      150 x 0.638% = $0.96
     both under the $1.00 floor -> counted as $0.
     expected fill loss on the same quote: about $0.10-0.14 a day.
-  So at 2 contracts a side, one tick back, NO allocation the venue could
-  have makes the lower bound positive: the quote is refused by the payout
-  floor before cost is even considered. A pilot there would buy inventory
-  risk with an expected reward of zero and is not defensible.
+  So for ONE concentrated market at 2 contracts a side, one tick back, no
+  allocation makes the lower bound positive: the quote is refused by the
+  payout floor before cost is even considered.
+  CORRECTION (29 Nov, later the same day): the sentence above first read
+  "NO allocation the venue could have makes the lower bound positive" for
+  the lane as a whole. That was too strong. Quoting all three markets, with
+  the floor tested over the programme period AND each market paid from its
+  own full $150, sample 2 sums to $1.47 a day against $0.42 of expected
+  fill loss. See CRYPTO_MIN_VIABLE_20261129_RESULT.txt for every case.
   What would have to change, any one of which is an owner decision or venue
   evidence and none of which is requested here:
     1. a crypto reward row from the venue showing the pool allocation and

@@ -2439,8 +2439,6 @@ def scope_env(monkeypatch, alloc=ALLOC, scope="program_period"):
     ({"eth": True}, "program_period", "allocation_unreadable"),
     ({"btc": "0.5"}, "program_period", "allocation_unreadable"),
     ({"eth": "NaN"}, "program_period", "allocation_unreadable"),
-    ({"eth": "0.5", "sol": "0.4", "xrp": "0.2"}, "program_period",
-     "allocation_over_one"),
     (ALLOC, None, "payout_scope_unset"),
     (ALLOC, "account", "payout_scope_unset"),
 ])
@@ -2460,6 +2458,10 @@ def test_pool_scope_default_is_unverified_and_nothing_is_assumed(
     scope_env(monkeypatch)
     assert CR.pool_scope()["verified"] and \
         CR.pool_scope()["allocation"]["sol"] == "0.3"
+    # a pool per market (every fraction 1) is a possible venue design: it
+    # can be stated, as evidence, like any other allocation
+    scope_env(monkeypatch, {"eth": "1", "sol": "1", "xrp": "1"})
+    assert CR.pool_scope()["verified"]
 
 
 def test_reward_period_is_the_eastern_day_of_the_programme():
