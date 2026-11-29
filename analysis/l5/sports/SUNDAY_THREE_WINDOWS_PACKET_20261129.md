@@ -23,7 +23,13 @@
 
 Unchanged from authorization 92: `PMUS_TWO_SIDED_MAX_MARKETS=8`, `PMUS_TWO_SIDED_MAX_TRACKED=12`, `PMUS_RN1_SCALE=1`, pause-depth, rotation, pace 3/min, NFL included, exact loss stop, 2c edge vs the conservative independent fair, 2-contract orders, pair cap 0.97, $12 per market, $60 campaign spend, $10 aggregate unpaired, $10 daily stop, $20 drawdown, maker-only, watchdog, plain request budget (1/s).
 
-**One loss stop across all three windows (cumulative):** `PMUS_RN1_PILOT_SINCE` is set to 17:00Z, so the campaign stop counts realized loss, unpaired-as-worthless and every resting bid from S1 onward, not per window. Stop = **$6.50** (lifetime room $7.3943). The $10 daily stop covers the UTC day; S3 runs on 30 Nov UTC.
+**Loss stop across the three windows.** The code makes each window's start the campaign marker (a later `PMUS_RN1_PILOT_SINCE` is overridden upward by the window start), so a new window does not count markets opened in an earlier one. To keep cumulative accounting without a code change, each window's stop is set at its start from reconciled figures:
+
+- S1 stop = lower of $6.50 and lifetime room ($7.3943), rounded down to $0.25 = **$6.50**.
+- S2 and S3 stop = lower of $6.50 and (reconciled lifetime room − worst case of any inventory carried from earlier windows, unpaired legs as worthless), rounded down to $0.25. If that is under $1.00 the next window is not armed and the carried inventory only completes.
+- Carried inventory keeps its completion working in the next window, and remains counted by the account-wide ledger and drawdown limit throughout.
+
+A one-marker-across-windows setting (campaign chain) is a small code change; it is not in this release.
 
 ## Preflight (16:30Z) and gates — any failure keeps the lock at 1
 
@@ -35,6 +41,6 @@ Measured at each boundary and at close-out (`window_report.py`): capital use, el
 
 ## Authorization block
 
-> I authorize the disarmed deployment of `9ca74a1bb87ec4c583a9aeed3d581599b9fed72b` with the submission lock held, production preflight, and three consecutive sports windows on it: 29 Nov 17:00Z–21:00Z, 21:00Z–30 Nov 01:00Z and 01:00Z–05:00Z, completions-only grace to 07:00Z, with the eight-market configuration and all limits of authorization 92, `PMUS_RN1_PILOT_SINCE=2026-11-29T17:00:00Z` and one cumulative campaign stop of $6.50 across the three windows. This supersedes Window B (18:00Z–00:00Z). Fail closed; no automatic repeat.
+> I authorize the disarmed deployment of `9ca74a1bb87ec4c583a9aeed3d581599b9fed72b` with the submission lock held, production preflight, and three consecutive sports windows on it: 29 Nov 17:00Z–21:00Z, 21:00Z–30 Nov 01:00Z and 01:00Z–05:00Z, completions-only grace to 07:00Z, with the eight-market configuration and all limits of authorization 92, and a campaign stop for each window equal to the lower of $6.50 and reconciled lifetime room less the worst case of inventory carried from earlier windows, rounded down to $0.25 (a window is not armed if that is under $1.00). This supersedes Window B (18:00Z–00:00Z). Fail closed; no automatic repeat.
 
 If not authorized, Window B runs as already authorized: `4a70bb96f`, 18:00Z–00:00Z, grace to 02:00Z.
