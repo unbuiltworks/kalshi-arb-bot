@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import unicodedata
 import urllib.parse
 from datetime import date, datetime, timezone
@@ -98,11 +99,25 @@ def leagues() -> Tuple[str, ...]:
 
 
 def max_spread() -> float:
-    return _f("PMUS_RN1_TENNIS_MAX_SPREAD", "0.03")
+    # review 29 Nov: tighten-only (never wider than 3c)
+    return min(0.03, _f("PMUS_RN1_TENNIS_MAX_SPREAD", "0.03"))
 
 
 def max_gap() -> float:
-    return _f("PMUS_RN1_TENNIS_MAX_GAP", "0.10")
+    # review 29 Nov: tighten-only (never more than 10c)
+    return min(0.10, _f("PMUS_RN1_TENNIS_MAX_GAP", "0.10"))
+
+
+#: key Venue._live_sports stamps on each live state it reads (flag on only)
+SEEN_KEY = "_pmus_seen"
+
+
+def state_max_age_s() -> float:
+    """How old the live state may be before openings are refused: it is
+    re-read by every live-listing refresh; a failed refresh keeps the old
+    dict, which must not let a stale 'S2' admit an opening in a tie-break.
+    Tighten-only (<= 120 s)."""
+    return min(120.0, _f("PMUS_RN1_TENNIS_STATE_MAX_AGE_S", "120"))
 
 
 def start_tol_s() -> float:
@@ -287,6 +302,12 @@ def open_why(slug: str, state: Optional[Mapping[str, Any]]) -> Optional[str]:
         return "tennis_state_unknown"
     if state.get("ended"):
         return "ended"
+    try:
+        age = time.time() - float(state.get(SEEN_KEY))
+    except (TypeError, ValueError):
+        return "tennis_state_unstamped"
+    if age > state_max_age_s() or age < -5.0:
+        return "tennis_state_stale"
     tour = str((state.get("tennisState") or {}).get("tournamentName")
                or "").lower()
     if any(w in tour for w in BEST_OF_FIVE_WORDS):

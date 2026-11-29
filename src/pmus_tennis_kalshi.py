@@ -85,12 +85,15 @@ def enabled() -> bool:
         os.getenv("PMUS_RN1_TENNIS_KALSHI", "0").strip() == "1"
 
 
+# Review 29 Nov: every gate below can be TIGHTENED by its variable, never
+# loosened past the reviewed value (spread <= 3c, depth >= 100, age <= 5 s,
+# gap <= 10c, band >= 0.5c).
 def max_spread() -> float:
-    return _f("PMUS_RN1_TENNIS_KALSHI_MAX_SPREAD", "0.03")
+    return min(0.03, _f("PMUS_RN1_TENNIS_KALSHI_MAX_SPREAD", "0.03"))
 
 
 def min_depth() -> float:
-    return _f("PMUS_RN1_TENNIS_KALSHI_MIN_DEPTH", "100")
+    return max(100.0, _f("PMUS_RN1_TENNIS_KALSHI_MIN_DEPTH", "100"))
 
 
 def max_age_s() -> float:
@@ -98,11 +101,11 @@ def max_age_s() -> float:
 
 
 def min_band() -> float:
-    return _f("PMUS_RN1_TENNIS_KALSHI_MIN_BAND", "0.005")
+    return max(0.005, _f("PMUS_RN1_TENNIS_KALSHI_MIN_BAND", "0.005"))
 
 
 def max_gap() -> float:
-    return _f("PMUS_RN1_TENNIS_KALSHI_MAX_GAP", "0.10")
+    return min(0.10, _f("PMUS_RN1_TENNIS_KALSHI_MAX_GAP", "0.10"))
 
 
 def series_of(ticker: Any) -> str:
@@ -234,7 +237,7 @@ def fair(q: Optional[Mapping[str, Any]], now: float, us_bid: Any,
             "spread": sp}, None
 
 
-def _get(path: str, timeout: float = 8.0) -> Any:
+def _get(path: str, timeout: float = 4.0) -> Any:
     import json
     import urllib.request
     req = urllib.request.Request(KALSHI + path,
@@ -257,13 +260,24 @@ class Reader:
         self.mapped: Dict[str, Optional[Dict[str, Any]]] = {}
         self.top: Dict[str, Dict[str, Any]] = {}
         self.stats = {"polls": 0, "errors": 0, "last_err": None}
+        self._fail_streak = 0
+        self._mapped_t: Dict[str, float] = {}
         self._lock = threading.Lock()
         self._th: Optional[threading.Thread] = None
         self.stop = False
 
     def note(self, slug: str, pm_market: Mapping[str, Any]) -> None:
         with self._lock:
-            if slug not in self.mapped:
+            mp = self.mapped.get(slug)
+            if mp is None:
+                self.pending[slug] = pm_market
+            elif not mp.get("ticker") and self.clock() - \
+                    self._mapped_t.get(slug, 0.0) >= (
+                        60.0 if str(mp.get("why") or "").startswith("error")
+                        else self.list_ttl):
+                # review 29 Nov: a refused / failed mapping is retried
+                # (after the listing TTL, or 60 s after an error), never
+                # kept as a permanent miss; it stays refused meanwhile
                 self.pending[slug] = pm_market
 
     def events(self, series: str) -> list:
@@ -296,11 +310,13 @@ class Reader:
             except Exception as exc:                      # noqa: BLE001
                 tk, info["why"] = None, f"error:{type(exc).__name__}"
             self.mapped[slug] = {**info, "ticker": tk}
+            self._mapped_t[slug] = self.clock()
 
     def poll_once(self) -> None:
         self.resolve_pending()
         want = sorted({v["ticker"] for v in self.mapped.values()
                        if v and v.get("ticker")})
+        ok = True
         for i in range(0, len(want), 50):
             chunk = want[i:i + 50]
             try:
@@ -320,9 +336,20 @@ class Reader:
                     except (KeyError, TypeError, ValueError):
                         self.top.pop(str(km.get("ticker")), None)
                 self.stats["polls"] += 1
+                seen = {str(km.get("ticker")) for km in
+                        d.get("markets") or []}
+                for tk in chunk:
+                    if tk not in seen:
+                        self.top.pop(tk, None)
             except Exception as exc:                      # noqa: BLE001
+                ok = False
                 self.stats["errors"] += 1
                 self.stats["last_err"] = f"{type(exc).__name__}"[:60]
+                # Kalshi unreachable: the old quotes are DROPPED, never
+                # reused (the 5 s age gate would refuse them anyway)
+                for tk in chunk:
+                    self.top.pop(tk, None)
+        self._fail_streak = 0 if ok else min(self._fail_streak + 1, 6)
 
     def fair(self, slug: str, us_bid: Any, us_ask: Any, *, live: bool
              ) -> Tuple[Optional[Dict[str, float]], Optional[str]]:
@@ -334,9 +361,16 @@ class Reader:
                     in_play_only=bool(mp.get("in_play_only", True)))
 
     def _run(self) -> None:
+        # never raises out (a dead thread = no fresh quotes = refused);
+        # paced at poll_s, backing off to 64x on consecutive failures
         while not self.stop:
-            self.poll_once()
-            time.sleep(self.poll_s)
+            try:
+                self.poll_once()
+            except Exception as exc:                      # noqa: BLE001
+                self._fail_streak = min(self._fail_streak + 1, 6)
+                self.stats["errors"] += 1
+                self.stats["last_err"] = f"{type(exc).__name__}"[:60]
+            time.sleep(self.poll_s * (2 ** self._fail_streak))
 
     def start(self) -> None:
         if self._th is None:

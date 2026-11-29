@@ -154,6 +154,7 @@ def test_engine_hook_off_by_default_and_only_fills_a_missing_intl_fair(
         intl_fair = M.Engine.intl_fair
         _intl_fair_core = M.Engine._intl_fair_core
         _kalshi_tennis_fair = M.Engine._kalshi_tennis_fair
+        _intl_quote_present = M.Engine._intl_quote_present
         guard = None
         v = V()
 
@@ -178,3 +179,99 @@ def test_flags_default_off(monkeypatch):
     assert K.enabled() is True
     monkeypatch.setenv("PMUS_RN1_TENNIS_KALSHI_MAX_AGE_S", "30")
     assert K.max_age_s() == 5.0                          # never above 5 s
+
+
+def test_gates_cannot_be_loosened_by_variables(monkeypatch):
+    for k, v in [("MAX_SPREAD", "0.2"), ("MIN_DEPTH", "1"),
+                 ("MIN_BAND", "0"), ("MAX_GAP", "0.5")]:
+        monkeypatch.setenv("PMUS_RN1_TENNIS_KALSHI_" + k, v)
+    assert (K.max_spread(), K.min_depth(), K.min_band(), K.max_gap()) == \
+        (0.03, 100.0, 0.005, 0.10)
+
+
+def test_intl_preferred_kalshi_only_when_intl_price_missing(monkeypatch):
+    from src import pmus_sports_two_sided as M
+
+    class R:
+        def fair(self, slug, ub, ua, live):
+            return {"mid": .7, "lo": .69, "hi": .71, "spread": .02}, None
+
+    class WS:
+        def __init__(self, b, a):
+            self.b, self.a = b, a
+
+        def fresh_bbo(self, slug):
+            return {"bid": D(str(self.b)), "ask": D(str(self.a))}
+
+    class Intl:
+        q = None
+
+        def fresh(self, tok, age):
+            return self.q
+
+    class G:
+        max_age = 20
+        intl = Intl()
+
+        def token(self, slug):
+            return "TOK"
+
+    class V:
+        states = {SLUG: {"live": True, "period": "S1"}}
+
+    class E:
+        intl_fair = M.Engine.intl_fair
+        _intl_fair_core = M.Engine._intl_fair_core
+        _kalshi_tennis_fair = M.Engine._kalshi_tennis_fair
+        _intl_quote_present = M.Engine._intl_quote_present
+
+    monkeypatch.setattr(K, "reader", lambda: R())
+    monkeypatch.setattr(M, "RN1_TENNIS", True)
+    monkeypatch.setattr(M, "RN1_TENNIS_KALSHI", True)
+    e = E()
+    e.guard, e.v = G(), V()
+    e.v.ws = WS(0.69, 0.71)
+    G.intl.q = {"bid": 0.69, "ask": 0.70, "t": 0}          # intl good
+    assert e.intl_fair(SLUG) == D("0.695")               # intl, not Kalshi
+    assert SLUG not in e._kalshi_band
+    G.intl.q = {"bid": 0.60, "ask": 0.70, "t": 0}          # intl wide
+    assert e.intl_fair(SLUG) is None                     # no Kalshi either
+    G.intl.q = {"bid": 0.69, "ask": None, "t": 0}          # intl missing
+    assert e.intl_fair(SLUG) == D("0.7")                 # Kalshi fallback
+    G.intl.q = None
+    assert e.intl_fair(SLUG) == D("0.7")
+
+
+def test_reader_unreachable_drops_quotes_backs_off_and_retries_mapping():
+    state = {"up": True, "t": 50.0}
+
+    def get(path):
+        if not state["up"]:
+            raise OSError("down")
+        if path.startswith("/events?series_ticker=KXATPCHALLENGERMATCH"):
+            return {"events": [kev()]}
+        if path.startswith("/events"):
+            return {"events": []}
+        return {"markets": [{"ticker": "KXATPCHALLENGERMATCH-26NOV29GUNILK-GUN",
+                             "status": "active", "yes_bid_dollars": "0.78",
+                             "yes_ask_dollars": "0.79",
+                             "yes_bid_size_fp": "900",
+                             "yes_ask_size_fp": "800"}]}
+    r = K.Reader(get, clock=lambda: state["t"])
+    r.note(SLUG, pm())
+    r.poll_once()
+    assert r.fair(SLUG, .78, .79, live=True)[1] is None
+    state["up"] = False
+    r.poll_once()
+    assert r.fair(SLUG, .78, .79, live=True) == (None, "kalshi_no_quote")
+    assert r._fail_streak == 1
+    # a refused mapping is retried after the listing TTL, not kept forever
+    slug2, m2 = "aec-atp-a-b-2026-11-29", pm("Ann Bee", "Cat Dee")
+    r.note(slug2, m2)
+    r.poll_once()
+    assert r.mapped[slug2]["ticker"] is None
+    r.note(slug2, m2)
+    assert slug2 not in r.pending
+    state["t"] += 601
+    r.note(slug2, m2)
+    assert slug2 in r.pending

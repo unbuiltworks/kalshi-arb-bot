@@ -112,7 +112,9 @@ def test_refuses_two_candidates_and_unverified_us_rules():
 
 
 def st(per, live=True, **kw):
-    return {"type": "tennis", "period": per, "live": live, **kw}
+    import time as _t
+    return {"type": "tennis", "period": per, "live": live,
+            "_pmus_seen": _t.time(), **kw}
 
 
 def test_open_only_in_play_in_sets_one_and_two_without_tiebreak():
@@ -205,6 +207,7 @@ def test_intl_fair_needs_a_tight_agreeing_book_for_tennis(monkeypatch):
         intl_fair = M.Engine.intl_fair
         _intl_fair_core = M.Engine._intl_fair_core
         _kalshi_tennis_fair = M.Engine._kalshi_tennis_fair
+        _intl_quote_present = M.Engine._intl_quote_present
 
     e = E()
     e.guard, e.v = G(0.56, 0.57), V()
@@ -219,3 +222,45 @@ def test_intl_fair_needs_a_tight_agreeing_book_for_tennis(monkeypatch):
     assert e.intl_fair(SLUG) is None                 # venues disagree
     e.v.ws, e.guard = WS(0.56, 0.57), G(0.54, 0.59)
     assert e.intl_fair(SLUG) is None                 # international wide
+
+
+def test_state_must_be_freshly_stamped_and_gates_are_tighten_only(
+        monkeypatch):
+    import time as _t
+    assert T.open_why(SLUG, {"type": "tennis", "period": "S1",
+                             "live": True}) == "tennis_state_unstamped"
+    assert T.open_why(SLUG, st("S1", _pmus_seen=_t.time() - 121)) == \
+        "tennis_state_stale"
+    monkeypatch.setenv("PMUS_RN1_TENNIS_STATE_MAX_AGE_S", "9999")
+    assert T.state_max_age_s() == 120.0
+    monkeypatch.setenv("PMUS_RN1_TENNIS_MAX_SPREAD", "0.20")
+    monkeypatch.setenv("PMUS_RN1_TENNIS_MAX_GAP", "0.50")
+    assert T.max_spread() == 0.03 and T.max_gap() == 0.10
+    monkeypatch.setenv("PMUS_RN1_TENNIS_MAX_SPREAD", "0.02")
+    assert T.max_spread() == 0.02
+
+
+def test_live_listing_stamps_tennis_states_only_with_the_flag(monkeypatch):
+    from src import pmus_sports_two_sided as M
+
+    class GW:
+        def fetch_live_events(self, g):
+            return [{"eventState": {"type": "tennis", "period": "S1",
+                                    "live": True},
+                     "markets": [{"slug": SLUG}]}], {}
+
+        def live_event_targets(self, evs):
+            return []
+
+    class V:
+        _live_sports = M.Venue._live_sports
+        gget = None
+        gw = GW()
+        states = {}
+    v = V()
+    monkeypatch.setattr(M, "RN1_TENNIS", False)
+    v._live_sports()
+    assert "_pmus_seen" not in v.states[SLUG]
+    monkeypatch.setattr(M, "RN1_TENNIS", True)
+    v._live_sports()
+    assert T.open_why(SLUG, v.states[SLUG]) is None

@@ -3568,6 +3568,13 @@ class Venue:
                     learn_cricket(m["slug"], (es or {}).get("type")
                                   if isinstance(es, Mapping) else None,
                                   m.get("sportsMarketType"))
+        if st and RN1_TENNIS:
+            # TENNIS (review 29 Nov): stamp when each state was read so a
+            # stale state (failed refresh) refuses tennis openings
+            _now = time.time()
+            for _v in st.values():
+                if isinstance(_v, dict):
+                    _v["_pmus_seen"] = _now
         if st:
             keep = {k: v for k, v in self.states.items()
                     if (v or {}).get("type") == "crypto-1d"}
@@ -9492,6 +9499,12 @@ class Engine:
         kb.pop(slug, None)
         if intl_mid is not None:
             return intl_mid
+        if self._intl_quote_present(slug):
+            # review 29 Nov: the international book is the PREFERRED fair;
+            # Kalshi is used only when that price is MISSING. A present
+            # international quote that the tennis gates refused (wide,
+            # out of band, disagreeing with the US book) means no fair.
+            return None
         try:
             from src import pmus_tennis as TN
             from src import pmus_tennis_kalshi as TK
@@ -9510,6 +9523,21 @@ class Engine:
             return D(str(round(f["mid"], 4)))
         except Exception:                                 # noqa: BLE001
             return None
+
+    def _intl_quote_present(self, slug: str) -> bool:
+        """True when the guard holds any fresh international quote for the
+        market with both sides, not crossed; unreadable -> True (no
+        fallback)."""
+        g = self.guard
+        if g is None:
+            return False
+        try:
+            tok = g.token(slug)
+            it = g.intl.fresh(tok, g.max_age) if tok else None
+            return bool(it and it.get("bid") is not None and
+                        it.get("ask") is not None and it["ask"] > it["bid"])
+        except Exception:                                 # noqa: BLE001
+            return True
 
     def _intl_fair_core(self, slug: str) -> Optional[D]:
         g = self.guard
