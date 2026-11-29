@@ -80,9 +80,16 @@ VARIANTS = {"U": _levers(SU), "S4": _levers(S4)}
 VARIANTS["Q"] = {k: v for k, v in _levers(SU).items()
                  if k[:2] in ("B0", "R2", "IL", "IP", "X2", "D0", "V1",
                               "E4", "L1")}
+S2 = dict(S4, max_markets=2)
+# calibration group: the Window A policy at the live slot counts, all five
+# fill models (campaigns 87 / 89 ran 2 slots, Window A 4)
+VARIANTS["C"] = {"B0 two slots": (DP, S2), "C4 four slots": (DP, S4),
+                 "C2n two slots, no request budget, no pace": (
+                     DP, dict(S2, req_budget=None, open_pace_per_min=None))}
 FILLS = {"U": ("touch", "through", "queue"),
          "S4": ("touch", "through", "queue"),
-         "Q": ("queue_opt", "queue_pess")}
+         "Q": ("queue_opt", "queue_pess"),
+         "C": ("touch", "through", "queue", "queue_opt", "queue_pess")}
 _DATA = {}
 
 
@@ -116,6 +123,10 @@ def job(arg):
                             if x.get("unpaired_open_since") is not None),
         open_fills=sum(1 for x in rows for f in x.get("fill_list") or []
                        if f["role"] != "complete"),
+        fill_wait_s=sorted(round(f["t"] - f["placed_t"]) for x in rows
+                           for f in x.get("fill_list") or []
+                           if f.get("placed_t") is not None),
+        stale_fills=sum(int(x.get("stale_fills", 0)) for x in rows),
         hours=round(SCM.hours(_DATA[name]), 2))
     per = {x["slug"]: (float(x["trading_pnl"] or 0), int(x["fills"]))
            for x in rows}
