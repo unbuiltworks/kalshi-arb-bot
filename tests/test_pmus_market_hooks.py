@@ -572,6 +572,22 @@ def test_engine_one_market_per_game_by_default_and_multi_is_bounded(
     assert e._lf_could_select(SPREAD, acct) is False    # unverified
 
 
+def test_engine_max_active_line_markets_bound(eng, monkeypatch):
+    e, v, mt, g = eng
+    acct = v.account()
+    other = "tsc-nba-bos-sa-2026-11-29-213pt5"
+    monkeypatch.setattr(e, "active", lambda: [other, "aec-nhl-a-b-2026-11-29"])
+    assert e._lf_could_select(SPREAD, acct) is True       # no bound
+    mt.max_active = 1
+    assert e._lf_could_select(SPREAD, acct) is False      # one already held
+    assert e._try_select(SPREAD, acct, None) is False
+    mt.max_active = 2
+    assert e._lf_could_select(SPREAD, acct) is True
+    # moneylines are never limited by it
+    mt.max_active = 1
+    assert e.mkt_event_full("aec-nba-den-phx-2026-11-29") is False
+
+
 def test_engine_select_drops_unverified_line_candidates(eng, monkeypatch):
     e, v, mt, g = eng
     quote = {"bestBidQuote": "0.48", "bestAskQuote": "0.50"}

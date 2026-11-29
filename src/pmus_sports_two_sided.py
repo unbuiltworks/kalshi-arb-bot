@@ -8169,7 +8169,13 @@ class Engine:
         """With several markets of one game allowed: at most
         PMUS_RN1_EVENT_MAX_MARKETS of them at once."""
         mt = getattr(self, "mkt", None)
-        if mt is None or not mt.multi:
+        if mt is None:
+            return False
+        if mt.max_active and MH.is_non_moneyline(slug) and sum(
+                1 for s_ in self.active()
+                if s_ != slug and MH.is_non_moneyline(s_)) >= mt.max_active:
+            return True          # PMUS_RN1_MKT_MAX_ACTIVE (probe bound)
+        if not mt.multi:
             return False
         ek = event_key(slug)
         held = [s_ for s_ in self.active()

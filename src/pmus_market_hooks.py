@@ -40,6 +40,9 @@ controller behaves exactly as before (flag_off_equivalence.py).
                           PMUS_RN1_MKT_BOOK_MAX_WIDTH (default 0.08). A wide
                           book then LOWERS the bid instead of refusing it.
                           Never a higher bid than `mid` mode gives.
+  PMUS_RN1_MKT_MAX_ACTIVE at most this many line / prop markets held at once
+                          across all games (default 0 = no extra bound; a
+                          probe sets 2). It only refuses selections.
   PMUS_RN1_MKT_REFUSE     families (league:kind:period) never admitted
                           because the international book failed the
                           independence check (analysis/l5/sports/
@@ -250,6 +253,11 @@ class MarketTypes:
         if self.fair_mode == "book":
             self.max_intl_spread = float(os.getenv(
                 "PMUS_RN1_MKT_BOOK_MAX_WIDTH", "0.08"))
+        try:
+            self.max_active = max(0, int(os.getenv(
+                "PMUS_RN1_MKT_MAX_ACTIVE", "0")))
+        except ValueError:
+            self.max_active = 1            # unreadable bound = tightest
         self.refuse = set(_csv("PMUS_RN1_MKT_REFUSE", ""))
         fams = _csv("PMUS_RN1_MKT_FAMILIES", "")
         #: None = no allowlist; a malformed entry leaves an allowlist that

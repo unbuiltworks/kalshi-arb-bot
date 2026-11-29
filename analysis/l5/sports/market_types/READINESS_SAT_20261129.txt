@@ -1,0 +1,22 @@
+== mode mid
+benchmark (CFB moneylines, gauge fills): +30s -0.66c ± 0.19 (n=214), +120s -0.43c ± 0.29
+| family | (a) settled same / both | (b) fair usable in play (rule 3c) | (c) gauge fills | markout +30s c | +120s c | vs benchmark +30s / +120s (diff + 2 SE) | probe-rule fills | verdict |
+|---|---|---|---|---|---|---|---|---|
+| cbb:spread:fg | 7 / 7 | 15% | 1 | - | - | - / - | 0 | NOT YET (b: 15% < 50%; c: 1/15 gauge fills) |
+| cbb:total:fg | 6 / 6 | 18% | 0 | - | - | - / - | 0 | NOT YET (b: 18% < 50%; c: 0/15 gauge fills) |
+| cfb:spread:fg | 35 / 35 | 57% | 16 | -0.45 ± 0.74 | -1.19 ± 1.91 | +1.73 / +3.11 | 1 | READY-FOR-PROBE |
+| cfb:total:fg | 33 / 33 | 50% | 13 | -0.35 ± 1.33 | -0.96 ± 0.74 | +2.99 / +1.06 | 1 | NOT YET (c: 13/15 gauge fills) |
+| nba:prop:fg | 1 / 1 | 0% | 0 | - | - | - / - | 0 | NOT YET (a: 1/6 settled pairs; b: 0% < 50%; c: 0/15 gauge fills) |
+| nhl:spread:fg | 5 / 5 | 64% | 5 | +0.10 ± 0.40 | -0.10 ± 0.60 | +1.64 / +1.67 | 1 | NOT YET (a: 5/6 settled pairs; c: 5/15 gauge fills) |
+| nhl:total:fg | 6 / 6 | 57% | 2 | -0.50 ± 0.50 | +17.50 ± 17.00 | +1.22 / +51.94 | 0 | NOT YET (c: 2/15 gauge fills) |
+== mode book
+benchmark (CFB moneylines, gauge fills): +30s -0.66c ± 0.19 (n=214), +120s -0.43c ± 0.29
+| family | (a) settled same / both | (b) fair usable in play (rule 8c) | (c) gauge fills | markout +30s c | +120s c | vs benchmark +30s / +120s (diff + 2 SE) | probe-rule fills | verdict |
+|---|---|---|---|---|---|---|---|---|
+| cbb:spread:fg | 7 / 7 | 43% | 1 | - | - | - / - | 0 | NOT YET (b: 43% < 50%; c: 1/15 gauge fills) |
+| cbb:total:fg | 6 / 6 | 42% | 0 | - | - | - / - | 0 | NOT YET (b: 42% < 50%; c: 0/15 gauge fills) |
+| cfb:spread:fg | 35 / 35 | 71% | 16 | -0.45 ± 0.74 | -1.19 ± 1.91 | +1.73 / +3.11 | 1 | READY-FOR-PROBE |
+| cfb:total:fg | 33 / 33 | 62% | 13 | -0.35 ± 1.33 | -0.96 ± 0.74 | +2.99 / +1.06 | 0 | NOT YET (c: 13/15 gauge fills) |
+| nba:prop:fg | 1 / 1 | 0% | 0 | - | - | - / - | 0 | NOT YET (a: 1/6 settled pairs; b: 0% < 50%; c: 0/15 gauge fills) |
+| nhl:spread:fg | 5 / 5 | 87% | 5 | +0.10 ± 0.40 | -0.10 ± 0.60 | +1.64 / +1.67 | 0 | NOT YET (a: 5/6 settled pairs; c: 5/15 gauge fills) |
+| nhl:total:fg | 6 / 6 | 87% | 2 | -0.50 ± 0.50 | +17.50 ± 17.00 | +1.22 / +51.94 | 0 | NOT YET (c: 2/15 gauge fills) |
