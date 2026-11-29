@@ -126,7 +126,31 @@ NAME_ALIASES: Dict[str, str] = {
     "1 fc nuremberg": "nurnberg", "1 fc nurnberg": "nurnberg",
     "jef united ichihara chiba": "jef united chiba",
     "nacional da madeira": "nacional",
+    # added 29 Nov from the complete (day-by-day) international catalogue
+    "mito holly hock": "mito hollyhock",
+    "ir tanger": "ittihad tanger",
+    "hus agadir": "hassania union sport agadir",
+    "wydad sportif temara": "wydad temara",
+    "estrela da amadora": "estrela amadora",
+    "aris thessalonikis": "aris thessaloniki",
+    "mgs panserraikos": "panserraikos",
+    "aps atromitos athinon": "atromitos athinon",
+    "nestos chrysoupolis": "nestos chrysoupoli",
+    "ae kifisias": "ae kifisia",
+    "ae larisas 1964": "ae larissa",
+    "olympiakos sfp": "olympiacos piraeus",
+    "panathinaikos ao": "panathinaikos athens",
+    "gs niki volou": "niki volou 1924 pae",
+    "ags asteras tripolis": "asteras tripolis",
 }
+
+
+#: Club names too short for the word matcher (no word of three letters),
+#: each verified on BOTH venues' live slates as the full official name of
+#: one club ("AZ": US ere-zwo-az-2026-11-29 = intl "PEC Zwolle vs. AZ",
+#: same kick-off). Only an EXACT whole-word match of a name listed here is
+#: accepted; nothing shorter or looser is.
+SHORT_NAMES = frozenset(("az",))
 
 
 def _canon(name: Any) -> str:
@@ -135,7 +159,8 @@ def _canon(name: Any) -> str:
 
 
 def _significant(key: str) -> bool:
-    return any(len(w) >= 3 and not w.isdigit() for w in key.split())
+    return key in SHORT_NAMES or \
+        any(len(w) >= 3 and not w.isdigit() for w in key.split())
 
 
 def names_match(a: Any, b: Any) -> bool:
@@ -149,8 +174,8 @@ def names_match(a: Any, b: Any) -> bool:
     if ka == kb:
         return True
     short, long_ = (ka, kb) if len(ka) <= len(kb) else (kb, ka)
-    if not _significant(short):
-        return False
+    if not _significant(short) or short in SHORT_NAMES:
+        return False                # a short name matches only exactly
     return long_.startswith(short + " ") or long_.endswith(" " + short)
 
 
@@ -159,8 +184,10 @@ def has_name(text: Any, name: Any) -> bool:
     whole words."""
     t = " %s " % fold(text)
     full, key = fold(name), _canon(name)
-    return any(n and _significant(n) and (" %s " % n) in t
-               for n in (full, key))
+    # every listed spelling of the same club (explicit alias table only)
+    alts = {full, key, name_key(name)} | {
+        k for k, v in NAME_ALIASES.items() if v == key}
+    return any(n and _significant(n) and (" %s " % n) in t for n in alts)
 
 
 def pair_teams(us: Sequence[Any], intl: Sequence[Any]) -> Optional[str]:
@@ -218,7 +245,8 @@ def settlement_basis(market: Any) -> Tuple[Optional[Dict[str, Any]], str]:
     mt = str(market.get("marketType") or "").strip().lower()
     if mt and mt != US_MARKET_TYPE:
         return None, "market_type_not_drawable_outcome"
-    if _json_list(market.get("outcomes")) != ["Yes", "No"]:
+    outs = _json_list(market.get("outcomes"))
+    if outs is None or sorted(str(o) for o in outs) != ["No", "Yes"]:
         return None, "outcomes_not_yes_no"
     text = str(market.get("description") or "")
     if not text.strip():
@@ -232,6 +260,7 @@ def settlement_basis(market: Any) -> Tuple[Optional[Dict[str, Any]], str]:
     if not _US_POSTPONE.search(text):
         return None, "postponement_rule_unrecognised"
     return {"basis": BASIS_REGULATION,
+            "outcomes_reversed": [str(o) for o in outs] == ["No", "Yes"],
             "draw": "draw market YES; both team markets NO",
             "postponement": "moved beyond 48h: settles at last fair price "
                             "(international legs all resolve No: the "
@@ -279,6 +308,45 @@ def _long_team(market: Mapping[str, Any]) -> Tuple[Optional[Mapping], int,
     return (tm if isinstance(tm, Mapping) else None), len(longs), len(teamed)
 
 
+def orientation(market: Mapping[str, Any]) -> str:
+    """"ok" when the market's two sides themselves say which instrument
+    is YES: exactly two sides, both carrying this market's slug, one
+    long=True described "Yes" and one long=False described "No". The
+    engine trades the long side as YES, so this (not the order of the
+    `outcomes` list, which the venue sometimes prints as ["No","Yes"]:
+    atc-epl-ful-bor-2026-11-29-ful, 29 Nov) is the orientation."""
+    sides = [s for s in market.get("marketSides") or []
+             if isinstance(s, Mapping)]
+    if len(sides) != 2:
+        return "orientation_unverified:sides"
+    slug = str(market.get("slug") or "")
+    seen = {}
+    for sd in sides:
+        ident = sd.get("identifier")
+        if ident is not None and str(ident) != slug:
+            return "orientation_unverified:identifier"
+        lg = sd.get("long")
+        if not isinstance(lg, bool):
+            return "orientation_unverified:long_flag"
+        seen[lg] = str(sd.get("description") or "").strip().lower()
+    if seen != {True: "yes", False: "no"}:
+        return "orientation_unverified:descriptions"
+    return "ok"
+
+
+def _long_price(market: Mapping[str, Any]) -> Optional[D]:
+    for sd in market.get("marketSides") or []:
+        if isinstance(sd, Mapping) and sd.get("long") is True:
+            return _d(sd.get("price"))
+    return None
+
+
+#: A market whose `outcomes` list is printed reversed is mapped only when
+#: its long side's price agrees with the international leg's mid this
+#: closely (a flipped instrument would sit at 1 - mid).
+REVERSED_PRICE_TOL = D("0.05")
+
+
 def leg_of(market: Any) -> Tuple[Optional[Dict[str, Any]], str]:
     """The ONE three-way leg this US outcome market is: {"leg": "home" |
     "draw" | "away", "match", "league", "code", "team", "start"} or (None,
@@ -293,6 +361,9 @@ def leg_of(market: Any) -> Tuple[Optional[Dict[str, Any]], str]:
     tm, n_long, n_teamed = _long_team(market)
     if n_long != 1:
         return None, "side_unparsed"
+    why = orientation(market)
+    if why != "ok":
+        return None, why
     q = fold(market.get("question"))
     if p["leg"] == "draw":
         if tm is not None or n_teamed:
@@ -316,7 +387,9 @@ def leg_of(market: Any) -> Tuple[Optional[Dict[str, Any]], str]:
         if not has_name(q, team):
             return None, "team_not_in_question"
     return dict(p, team=team, start=_ts(market.get("gameStartTime")),
-                basis=basis["basis"]), "ok"
+                basis=basis["basis"],
+                outcomes_reversed=basis["outcomes_reversed"],
+                long_price=_long_price(market)), "ok"
 
 
 def event_legs(markets: Iterable[Any]) -> Tuple[Optional[Dict[str, Any]],
@@ -400,15 +473,15 @@ TEAM_CODES: Dict[str, Dict[str, str]] = {
         "scp": "cor1",
     },
     "btla": {
-        "kam": "kaa", "tou": "uts",
+        "husa": "hua", "itt": "irt", "kam": "kaa", "tou": "uts", "wyt": "wst",
     },
     "bun": {
         "bmg": "moe", "bre": "wer", "bvb": "dor", "fcb": "bay", "fra": "ein",
         "lev": "b04", "rbl": "lei", "scf": "fre", "unb": "uni",
     },
     "bun2": {
-        "arm": "bie", "cot": "fce", "ebs": "bra", "hok": "ksv", "osn": "vfl",
-        "sgd": "dyn", "sgf": "fur",
+        "arm": "bie", "bsc": "ber", "cot": "fce", "ebs": "bra", "hok": "ksv",
+        "osn": "vfl", "sgd": "dyn", "sgf": "fur",
     },
     "efl1": {
         "blp": "bla", "dr": "don", "mat": "man", "noc": "not", "oxu": "oxf",
@@ -422,7 +495,7 @@ TEAM_CODES: Dict[str, Dict[str, str]] = {
         "sta": "ik",
     },
     "engnl": {
-        "hto": "ht",
+        "efc": "eas", "hto": "ht",
     },
     "epl": {
         "bha": "bri", "bor": "bou", "cfc": "che", "mnc": "mac", "mnu": "mun",
@@ -435,21 +508,22 @@ TEAM_CODES: Dict[str, Dict[str, str]] = {
         "slp": "ssp", "spp": "asp", "zli": "fcz",
     },
     "grcup": {
-        "kal": "pk",
+        "aris": "ari", "kal": "pk", "nch": "anc", "nvo": "gnv", "paa": "pao",
+        "pfa": "mp",
     },
     "idnsl": {
         "per": "ps", "pte": "per",
     },
     "j1": {
-        "mac": "zel", "mar": "yom", "nge": "ngr", "shi": "ssp", "tok": "fct",
-        "urd": "ura", "ver": "fct1", "vvn": "vva",
+        "mac": "zel", "mar": "yom", "mit": "hol", "nge": "ngr", "shi": "ssp",
+        "tok": "fct", "urd": "ura", "ver": "fct1", "vvn": "vva",
     },
     "j2": {
         "fjd": "fuj", "hcs": "con", "toc": "tct", "tos": "sag", "vh": "van",
         "vor": "tok",
     },
     "lal": {
-        "atm": "mad", "fcb": "bar", "rma": "rea",
+        "ath": "bil", "atm": "mad", "fcb": "bar", "rma": "rea",
     },
     "lal2": {
         "rmc": "rm",
@@ -459,7 +533,8 @@ TEAM_CODES: Dict[str, Dict[str, str]] = {
         "san": "isf",
     },
     "ligpor": {
-        "bra": "scb", "cdn": "nac", "fcp": "por", "scl": "cds",
+        "bra": "scb", "cdn": "nac", "esa": "ama", "fcp": "por", "rav": "rio",
+        "scl": "cds", "vit": "gui",
     },
     "lmx": {
         "cmf": "mon1",
@@ -484,6 +559,9 @@ TEAM_CODES: Dict[str, Dict[str, str]] = {
     },
     "tsl": {
         "ey": "eyu", "gz": "goz", "or": "cf",
+    },
+    "uaepl": {
+        "alw": "aw", "awfu": "alw",
     },
     "uwwcq": {
         "aut": "aus", "irl": "ire", "isl": "ice", "sui": "swi",
@@ -575,6 +653,18 @@ def resolve_three_way_strict(gamma_get: Callable[[str], Any], slug: Any,
         return None, "start_time_mismatch"
     iq, pq = m.get("question"), pm_market.get("question")
     tok = str(_json_list(m.get("clobTokenIds"))[0])
+    if lg.get("outcomes_reversed"):
+        # explicit orientation check by price: US long side vs intl Yes
+        ib, ia = _d(m.get("bestBid")), _d(m.get("bestAsk"))
+        lp = lg.get("long_price")
+        if ib is None or ia is None or lp is None or ia <= ib or \
+                not D(0) < lp < D(1):
+            return None, "reversed_outcomes_price_unreadable"
+        mid = (ib + ia) / 2
+        if abs(lp - mid) > REVERSED_PRICE_TOL or \
+                abs(lp - (D(1) - mid)) <= REVERSED_PRICE_TOL:
+            # near 0.5 the price cannot tell YES from NO: stay refused
+            return None, "reversed_outcomes_orientation_unconfirmed"
     if lg["leg"] == "draw":
         if DRAW not in fold(iq).split():
             return None, "intl_question_not_draw"
@@ -703,3 +793,40 @@ class BreakHold:
     def held(self, match: str, now: float) -> bool:
         last = self._bad.get(match)
         return last is not None and float(now) - last < self.hold_s
+
+
+# ------------------------------------------------- opportunistic filter
+#: PMUS_RN1_SOCCER_OPPORTUNISTIC=1 (default OFF): an allowlisted soccer
+#: market is admitted for opening ONLY while the venue's own spread is at
+#: least MIN_US_SPREAD and the three-way guard is clean. Recorded 28-29 Nov:
+#: with a 1c US spread the highest bid that still has the 2c edge sits two
+#: ticks behind the touch and is reached only by moves the international
+#: book has already priced; a spread of 3c or more is the one state in
+#: which a 2c-edge maker bid can rest one tick behind (or at) the touch.
+#: The filter only ever REMOVES openings; it changes no price, size or cap.
+MIN_US_SPREAD = D(os.getenv("PMUS_RN1_SOCCER_MIN_US_SPREAD", "0.03"))
+US_BOOK_MAX_AGE_S = float(os.getenv("PMUS_RN1_SOCCER_US_BOOK_MAX_AGE_S",
+                                    "30"))
+
+
+def opportunity(us_bid: Any, us_ask: Any, *, age_s: Optional[float],
+                guard_ok: bool, min_spread: Any = None,
+                max_age_s: Optional[float] = None) -> Tuple[bool, str]:
+    """(admit, reason). Admit only when the three-way guard is clean, the
+    US book reading is fresh and two-sided, and ask - bid >= min_spread."""
+    ms = MIN_US_SPREAD if min_spread is None else _d(min_spread)
+    mx = US_BOOK_MAX_AGE_S if max_age_s is None else float(max_age_s)
+    if ms is None or ms <= 0:
+        return False, "opportunity_misconfigured"
+    if not guard_ok:
+        return False, "guard_not_clean"
+    b, a = _d(us_bid), _d(us_ask)
+    if b is None or a is None or age_s is None:
+        return False, "no_us_book"
+    if not 0 <= float(age_s) <= mx:
+        return False, "us_book_stale"
+    if a <= b or not (D(0) < b and a < D(1)):
+        return False, "us_book_one_sided"
+    if a - b < ms:
+        return False, "us_spread_narrow"
+    return True, "ok"

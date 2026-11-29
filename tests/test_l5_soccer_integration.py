@@ -132,8 +132,10 @@ def us(code, **over):
          "sportsMarketType": "soccer_team_full_time_winner",
          "sportsMarketTypeV2": "SPORTS_MARKET_TYPE_DRAWABLE_OUTCOME",
          "outcomes": '["Yes","No"]', "gameStartTime": START,
-         "marketSides": [{"long": True, "description": "Yes", "team": tm},
-                         {"long": False, "description": "No", "team": tm}]}
+         "marketSides": [{"long": True, "description": "Yes", "team": tm,
+                          "price": "0.3300"},
+                         {"long": False, "description": "No", "team": tm,
+                          "price": "0.68"}]}
     m.update(over)
     return m
 
@@ -157,7 +159,8 @@ def test_settlement_basis_verified_from_the_market_record():
      "draw_rule_missing"),
     ({"description": US_TEXT.split(" If the match is delayed")[0]},
      "postponement_rule_unrecognised"),
-    ({"outcomes": '["No","Yes"]'}, "outcomes_not_yes_no"),
+    ({"outcomes": '["Yes","Maybe"]'}, "outcomes_not_yes_no"),
+    ({"outcomes": '["Yes","No","Yes"]'}, "outcomes_not_yes_no"),
     ({"sportsMarketType": "moneyline"}, "type_not_full_time_winner"),
     ({"sportsMarketTypeV2": "SPORTS_MARKET_TYPE_MONEYLINE"},
      "type_v2_not_drawable_outcome"),
@@ -218,7 +221,7 @@ def test_event_legs_must_be_exactly_three_distinct_legs():
     late = us("mnc", gameStartTime="2026-11-29T18:30:00Z")
     assert SI.event_legs([us("ars"), us("draw"), late])[1] == \
         "legs_start_time_differs"
-    bad = us("mnc", outcomes='["No","Yes"]')
+    bad = us("mnc", outcomes='["Yes","Tie"]')
     assert SI.event_legs([us("ars"), us("draw"), bad])[1] == \
         "leg_refused:outcomes_not_yes_no"
 
@@ -547,3 +550,143 @@ def test_packaging_lists_the_new_module():
            "src/pmus_soccer_integration.py" in df
     assert "src/pmus_soccer_integration.py" in rj["build"]["watchPatterns"]
     assert time.time() > 0
+
+
+# ------------------------------- 29 Nov follow-up: orientation, short names
+def test_reversed_outcome_list_is_mapped_only_when_orientation_is_verified():
+    # live 29 Nov: atc-epl-ful-bor-2026-11-29-ful prints ["No","Yes"]; its
+    # sides still say long = "Yes" at 0.33, the international Yes leg is
+    # 0.33/0.34
+    rev = {"outcomes": '["No","Yes"]'}
+    lg, why = SI.leg_of(us("ars", **rev))
+    assert why == "ok" and lg["outcomes_reversed"] and \
+        lg["long_price"] == D("0.3300")
+    good = intl(ars=imk("ars", "Will Arsenal FC win on 2026-11-29?",
+                        ("A1", "A2"), bestBid=0.33, bestAsk=0.34))
+    assert rs("ars", ev=good, **rev) == ("A1", "ok")
+    # no international quote to compare with: refused
+    assert rs("ars", **rev) == (None, "reversed_outcomes_price_unreadable")
+    # the long side priced like the international NO (flipped instrument)
+    flipped = intl(ars=imk("ars", "Will Arsenal FC win on 2026-11-29?",
+                           ("A1", "A2"), bestBid=0.66, bestAsk=0.67))
+    assert rs("ars", ev=flipped, **rev)[1] == \
+        "reversed_outcomes_orientation_unconfirmed"
+    # near 0.5 the price cannot tell YES from NO
+    coin = intl(ars=imk("ars", "Will Arsenal FC win on 2026-11-29?",
+                        ("A1", "A2"), bestBid=0.50, bestAsk=0.51))
+    m = us("ars", **rev)
+    m["marketSides"][0]["price"] = "0.50"
+    assert SI.resolve_three_way_strict(
+        lambda p: [coin], m["slug"], m, leagues=("epl",))[1] == \
+        "reversed_outcomes_orientation_unconfirmed"
+    # the normal order needs no price
+    assert rs("ars") == ("A1", "ok")
+
+
+@pytest.mark.parametrize("edit,why", [
+    (lambda m: m["marketSides"].pop(), "side_unparsed"),
+    (lambda m: m["marketSides"][0].update(description="No"),
+     "orientation_unverified:descriptions"),
+    (lambda m: m["marketSides"][1].update(description="Yes"),
+     "orientation_unverified:descriptions"),
+    (lambda m: m["marketSides"][1].update(long=None),
+     "orientation_unverified:long_flag"),
+    (lambda m: m["marketSides"][1].update(identifier="atc-other"),
+     "orientation_unverified:identifier"),
+    (lambda m: m["marketSides"].append(dict(m["marketSides"][1])),
+     "orientation_unverified:sides"),
+])
+def test_orientation_is_read_from_the_sides_or_refused(edit, why):
+    m = us("ars")
+    edit(m)
+    got = SI.leg_of(m)[1]
+    assert got == why or (why == "side_unparsed" and
+                          got.startswith("orientation_unverified"))
+
+
+def test_short_club_names_match_only_exactly_and_only_when_listed():
+    assert "az" in SI.SHORT_NAMES
+    assert SI.names_match("AZ", "AZ")
+    assert not SI.names_match("AZ", "AZ Alkmaar")       # no containment
+    assert not SI.names_match("AZ", "AZ Picerno")
+    assert SI.has_name("Will AZ win against PEC Zwolle in the Eredivisie "
+                       "match?", "AZ")
+    assert not SI.has_name("Will Jazz win?", "AZ")      # whole words only
+    assert not SI.has_name("Will FC X win against FC Y?", "FC")
+    assert SI.pair_teams(["PEC Zwolle", "AZ"], ["PEC Zwolle", "AZ"]) == \
+        "same"
+
+
+def test_aliases_added_from_the_complete_catalogue():
+    for a, b in [("Mito Hollyhock", "FC Mito Holly Hock"),
+                 ("Estrela Amadora", "CF Estrela da Amadora"),
+                 ("Olympiacos Piraeus", "Olympiakós SFP"),
+                 ("Asteras Tripolis", "AGS Astéras Trípolis"),
+                 ("SL Benfica", "Sport Lisboa e Benfica"),
+                 ("Dynamo Dresden", "SG Dynamo Dresden")]:
+        assert SI.names_match(a, b), (a, b)
+    assert SI.has_name("Will the match SL Benfica vs FC Famalicao end in "
+                       "a draw?", "Sport Lisboa e Benfica")
+
+
+# --------------------------------------- opportunistic filter (default off)
+def test_opportunity_admits_only_wide_fresh_books_with_a_clean_guard():
+    op = SI.opportunity
+    assert op("0.40", "0.43", age_s=1, guard_ok=True) == (True, "ok")
+    assert op("0.40", "0.42", age_s=1, guard_ok=True) == \
+        (False, "us_spread_narrow")
+    assert op("0.40", "0.41", age_s=1, guard_ok=True)[1] == \
+        "us_spread_narrow"
+    assert op("0.40", "0.43", age_s=1, guard_ok=False)[1] == \
+        "guard_not_clean"
+    assert op("0.40", "0.43", age_s=31, guard_ok=True)[1] == "us_book_stale"
+    assert op("0.40", "0.43", age_s=None, guard_ok=True)[1] == "no_us_book"
+    assert op(None, "0.43", age_s=1, guard_ok=True)[1] == "no_us_book"
+    assert op("0.43", "0.40", age_s=1, guard_ok=True)[1] == \
+        "us_book_one_sided"
+    assert op("0", "0.43", age_s=1, guard_ok=True)[1] == "us_book_one_sided"
+    assert op("0.40", "0.43", age_s=1, guard_ok=True, min_spread="0")[1] \
+        == "opportunity_misconfigured"
+    assert op("0.40", "0.44", age_s=1, guard_ok=True, min_spread="0.05")[
+        1] == "us_spread_narrow"
+
+
+def test_engine_opportunistic_filter_is_off_by_default_and_fails_closed(
+        on, monkeypatch):
+    assert M.RN1_SOCCER_OPPORTUNISTIC is False
+    e = _engine(GOOD)
+    e.soccer_note_book(H, {"bid": D("0.40"), "ask": D("0.41")})
+    assert getattr(e, "_soccer_us_book", None) is None   # off: no memo
+    assert e.rn1_soccer_guard_why(H) is None             # off: unchanged
+    monkeypatch.setattr(M, "RN1_SOCCER_OPPORTUNISTIC", True)
+    assert e.rn1_soccer_guard_why(H) == "soccer_opportunity:no_us_book"
+    e.soccer_note_book(H, {"bid": D("0.40"), "ask": D("0.41")})
+    assert e.rn1_soccer_guard_why(H) == \
+        "soccer_opportunity:us_spread_narrow"
+    e.soccer_note_book(H, {"bid": D("0.40"), "ask": D("0.43")})
+    assert e.rn1_soccer_guard_why(H) is None
+    v = e.guard
+    v.three_way_check = e.rn1_soccer_guard_why
+    assert v.verdict(H, {"YES": D("0.39")}, D("0.01"))["ok"]
+    # the guard breaking wins over a wide spread
+    e.guard.intl.top["tok-" + A] = {"bid": 0.50, "ask": 0.51, "t": NOW}
+    assert e.rn1_soccer_guard_why(H) == \
+        "soccer_three_way:sum_inconsistent"
+    # a non-soccer market is never noted or filtered
+    e.soccer_note_book("aec-nba-bos-nyk-2026-11-28",
+                       {"bid": D("0.4"), "ask": D("0.41")})
+    assert "aec-nba-bos-nyk-2026-11-28" not in e._soccer_us_book
+    assert e._soccer_opp_stats["us_spread_narrow"] == 1
+
+
+def test_recorded_mapping_coverage_and_causes():
+    r = json.load(open("analysis/l5/sports/soccer/"
+                       "soccer_strict_resolution_20261129.json"))
+    t = r["totals"]
+    assert t["mapped"] >= 370 and r["legs_mapped"] == r["distinct_tokens"]
+    for lg in ("epl", "sea", "lal", "bun", "ere", "bel1", "lg1", "ligpor"):
+        assert r["by_league"][lg]["mapped"] == r["by_league"][lg]["matches"]
+    # every unmapped match has exactly one named cause
+    assert sum(v for k, v in t.items() if k not in ("matches", "mapped")) \
+        == t["matches"] - t["mapped"] == len(r["unmapped"])
+    assert t.get("code_unknown", 0) == 0 and t.get("name_mismatch", 0) == 0

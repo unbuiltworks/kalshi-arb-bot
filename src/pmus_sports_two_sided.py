@@ -1932,6 +1932,15 @@ RN1_SOCCER = os.getenv("PMUS_RN1_SOCCER", "0").strip() == "1"
 RN1_SOCCER_LEAGUES = tuple(x.strip().lower() for x in os.getenv(
     "PMUS_RN1_SOCCER_LEAGUES", "").split(",") if x.strip())
 RN1_SOCCER_SUM_TOL = D(os.getenv("PMUS_RN1_SOCCER_SUM_TOL", "0.04"))
+#   PMUS_RN1_SOCCER_OPPORTUNISTIC=1 (default off; needs PMUS_RN1_SOCCER):
+#                        an allowlisted soccer market may OPEN only while
+#                        its own venue spread is at least
+#                        PMUS_RN1_SOCCER_MIN_US_SPREAD (0.03) and the
+#                        three-way guard is clean; otherwise the per-market
+#                        guard refuses / pulls its opening bids. Removes
+#                        openings only: no price, size or cap changes.
+RN1_SOCCER_OPPORTUNISTIC = os.getenv("PMUS_RN1_SOCCER_OPPORTUNISTIC",
+                                     "0").strip() == "1"
 RN1_TRADING_FIRST = os.getenv("PMUS_RN1_TRADING_FIRST", "0").strip() == "1"
 RN1_TF_EDGE_USD = D(os.getenv("PMUS_RN1_TF_EDGE_USD", "0.02"))
 RN1_TF_FAV_ONLY = os.getenv("PMUS_RN1_TF_FAV_ONLY", "0").strip() == "1"
@@ -5577,9 +5586,49 @@ class Engine:
         / pull this market's opening bids, or None (not an allowlisted
         soccer outcome, or its match passes the three-way guard)."""
         v = self.rn1_soccer_three_way(slug)
-        if v is None or v["ok"]:
+        if v is None:
             return None
-        return "soccer_three_way:%s" % v["why"]
+        if not v["ok"]:
+            return "soccer_three_way:%s" % v["why"]
+        if RN1_SOCCER_OPPORTUNISTIC:
+            from src import pmus_soccer_integration as SI
+            seen = (getattr(self, "_soccer_us_book", None) or {}).get(slug)
+            ok, why = SI.opportunity(
+                None if seen is None else seen[1],
+                None if seen is None else seen[2],
+                age_s=None if seen is None else time.time() - seen[0],
+                guard_ok=True)
+            st = getattr(self, "_soccer_opp_stats", None)
+            if st is None:
+                st = self._soccer_opp_stats = {}
+            st[why] = st.get(why, 0) + 1
+            logged = getattr(self, "_soccer_opp_logged", None)
+            if logged is None:
+                logged = self._soccer_opp_logged = {}
+            if logged.get(slug) != why:
+                logged[slug] = why
+                log("SOCCER_OPPORTUNITY", slug=slug, admit=ok, why=why,
+                    us_bid=None if seen is None else str(seen[1]),
+                    us_ask=None if seen is None else str(seen[2]),
+                    min_spread=str(SI.MIN_US_SPREAD), counts=dict(st),
+                    label="soccer admitted only while the venue spread "
+                          "is wide and the three-way guard is clean")
+            if not ok:
+                return "soccer_opportunity:%s" % why
+        return None
+
+    def soccer_note_book(self, slug: str, bbo: Any) -> None:
+        """Remember the venue top of book the loop just read (no request):
+        the opportunistic soccer filter reads it."""
+        if not RN1_SOCCER_OPPORTUNISTIC or not self.rn1_soccer_ok(slug):
+            return
+        try:
+            m = getattr(self, "_soccer_us_book", None)
+            if m is None:
+                m = self._soccer_us_book = {}
+            m[slug] = (time.time(), D(str(bbo["bid"])), D(str(bbo["ask"])))
+        except Exception:                                 # noqa: BLE001
+            (getattr(self, "_soccer_us_book", None) or {}).pop(slug, None)
 
     def rn1_soccer_prob(self, slug: str) -> Optional[Dict[str, Any]]:
         """Independent fair for an allowlisted soccer outcome: the settled
@@ -8301,6 +8350,7 @@ class Engine:
                         qcfg["adds_priced_externally"] = True
                 except Exception:                         # noqa: BLE001
                     dir_prob = None
+        self.soccer_note_book(slug, bbo)
         q = RN1.quotes(yes_bid=bbo["bid"], yes_ask=bbo["ask"], tick=tick,
                        pos=mk["pos"], cost=mk["cost"],
                        last_fill_t=mk.get("last_fill_t"), now=now,
@@ -8860,6 +8910,8 @@ class Engine:
                                   "SETTLED results <= min; no new pair")
                     want = None
             guard_hold = False
+            if want is not None:
+                self.soccer_note_book(slug, bbo)
             if self.guard is None and want is not None and not blocked \
                     and self.rn1_soccer_ok(slug):
                 # an allowlisted soccer outcome never opens unguarded

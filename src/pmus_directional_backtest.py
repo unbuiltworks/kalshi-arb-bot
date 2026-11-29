@@ -165,6 +165,15 @@ class Market:
         else:
             ask, size = ONE - f["yes_bid"], f.get("bid_q")
         hit = ask < px if through else ask <= px
+        if not hit and self.sim["fill"] == "sweep":
+            # our bid is better than the recorded best bid and that bid
+            # then FELL: a seller swept the touch and would have hit the
+            # better bid first (touch fills count too)
+            bid = f["yes_bid"] if side == "YES" else ONE - f["yes_ask"]
+            prev = o.get("seen_bid")
+            hit = ask <= px or (prev is not None and px > prev and
+                                bid < prev)
+            o["seen_bid"] = bid
         if not hit or o["left"] <= 0:
             return
         q = o["left"]
@@ -348,10 +357,30 @@ class Market:
                 fair_s = mid if s == "YES" else ONE - mid
                 capx = ((fair_s - need) / tick).to_integral_value(
                     rounding="ROUND_FLOOR") * tick
-                if tg["px"] > capx and \
+                if self.policy.get("fair_peg") == "inside":
+                    # EXPLORATORY (production rests >= 1 tick behind):
+                    # the bid may also JOIN or IMPROVE the touch, never
+                    # reaching the ask (maker only)
+                    ask_s = f["yes_ask"] if s == "YES" \
+                        else ONE - f["yes_bid"]
+                    capx = min(capx, ask_s - tick)
+                    if D(str(PRODUCTION_CFG["px_min"])) <= capx <= \
+                            D(str(PRODUCTION_CFG["px_max"])) and \
+                            capx != tg["px"]:
+                        want[s] = dict(tg, px=capx)
+                        self.decisions["tf_pegged"] += 1
+                elif tg["px"] > capx and \
                         capx >= D(str(PRODUCTION_CFG["px_min"])):
                     want[s] = dict(tg, px=capx)
                     self.decisions["tf_pegged"] += 1
+        # us_spread_min (offline knob): openings/extensions only while the
+        # venue's own spread is at least this wide
+        usm = self.policy.get("us_spread_min")
+        if usm is not None and f["yes_ask"] - f["yes_bid"] < D(str(usm)):
+            for s in ("YES", "NO"):
+                if want[s] is not None and want[s]["role"] != "complete":
+                    want[s] = None
+                    self.decisions["tf_spread_narrow"] += 1
         # production international guard (opening/extension only)
         margin = tick * int(self.sim["guard_margin_ticks"])
         for s in ("YES", "NO"):
@@ -492,6 +521,15 @@ class Market:
                  else ZERO)
             if fair_s - px < need:
                 return "tf_negative_ev"
+        sg = pol.get("strengthen")
+        if sg is not None:
+            # only while the fair for this side ROSE by >= strengthen over
+            # the weaken_s window (the venue may be lagging in our favour)
+            if fair_s is None or len(self.tf_fh) < 2:
+                return "tf_not_strengthening"
+            d0 = self.tf_fh[-1][1] - self.tf_fh[0][1]
+            if (d0 if s == "YES" else -d0) < D(str(sg)):
+                return "tf_not_strengthening"
         wk = D(str(pol.get("weaken", "0")))
         if wk > 0 and fair_s is not None and len(self.tf_fh) > 1:
             d = self.tf_fh[-1][1] - self.tf_fh[0][1]

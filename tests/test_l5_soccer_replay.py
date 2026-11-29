@@ -274,3 +274,52 @@ def test_fair_peg_rests_deeper_and_never_closer_than_production():
     p2 = _one(fs2, dict(tf, fair_peg=True), {"ladder_levels": 1})
     assert max(f["px"] for f in p2["rows"][0]["fill_list"]
                if f["side"] == "YES") == D("0.39")
+
+
+# ------------------------------------ 29 Nov follow-up: remedy knobs
+TF2 = {"require_fair": True, "edge_min": "0", "ev_fill_loss": "0.02"}
+
+
+def test_us_spread_min_admits_only_wide_books():
+    # US 0.50/0.53 (3c), fair 0.515: one tick behind = 0.49, edge 0.025
+    wide = {H: [fr(i * 3, 0.50, 0.53, 0.51, 0.52) for i in range(8)]}
+    tight = {H: [fr(i * 3, 0.50, 0.51, 0.52, 0.53) for i in range(8)]}
+    pol = dict(TF2, us_spread_min="0.03")
+    assert _one(wide, pol, {})["rows"][0]["decisions"].get("placed", 0) > 0
+    d = _one(tight, pol, {})["rows"][0]["decisions"]
+    assert d.get("placed", 0) == 0 and d["tf_spread_narrow"] > 0
+
+
+def test_inside_peg_improves_the_bid_but_never_reaches_the_ask():
+    # US 0.50/0.56, fair 0.555: floor(0.555 - 0.02) = 0.53 (inside the
+    # touch); the next frame's ask comes down to 0.53
+    fs = {H: [fr(i * 3, 0.50, 0.56, 0.55, 0.56) for i in range(8)] +
+          [fr(24, 0.50, 0.53, 0.55, 0.56)]}
+    r = _one(fs, dict(TF2, fair_peg="inside"), {"ladder_levels": 1})
+    px = [f["px"] for f in r["rows"][0]["fill_list"] if f["side"] == "YES"]
+    assert px and px[0] == D("0.53")
+    # fair above the ask: the bid stops one tick under the ask (maker)
+    fs2 = {H: [fr(i * 3, 0.50, 0.52, 0.60, 0.61) for i in range(8)] +
+           [fr(24, 0.49, 0.51, 0.60, 0.61)]}
+    r2 = _one(fs2, dict(TF2, fair_peg="inside"), {"ladder_levels": 1})
+    assert max(f["px"] for f in r2["rows"][0]["fill_list"]) == D("0.51")
+
+
+def test_sweep_model_fills_an_improved_bid_when_the_touch_is_swept():
+    # our bid 0.53 improves the recorded 0.50 bid; the recorded bid then
+    # falls to 0.48 while the ask stays at 0.56: touch = no fill, sweep = fill
+    fs = {H: [fr(i * 3, 0.50, 0.56, 0.55, 0.56) for i in range(8)] +
+          [fr(24, 0.48, 0.56, 0.55, 0.56)]}
+    pol = dict(TF2, fair_peg="inside")
+    assert _one(fs, pol, {"ladder_levels": 1, "fill": "touch"})["fills"] == 0
+    assert _one(fs, pol, {"ladder_levels": 1, "fill": "sweep"})["fills"] >= 1
+
+
+def test_strengthen_requires_the_fair_to_have_risen():
+    flat = {H: [fr(i * 3, 0.50, 0.53, 0.51, 0.52) for i in range(12)]}
+    up = {H: [fr(i * 3, 0.50, 0.53, 0.51 + 0.002 * i, 0.52 + 0.002 * i)
+              for i in range(12)]}
+    pol = dict(TF2, strengthen="0.01", weaken_s=30)
+    d = _one(flat, pol, {})["rows"][0]["decisions"]
+    assert d.get("placed", 0) == 0 and d["tf_not_strengthening"] > 0
+    assert _one(up, pol, {})["rows"][0]["decisions"].get("placed", 0) > 0

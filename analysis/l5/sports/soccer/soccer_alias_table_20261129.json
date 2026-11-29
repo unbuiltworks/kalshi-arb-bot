@@ -1,6 +1,6 @@
 {
  "conflicts": [],
- "intl_matches_with_three_legs": 502,
+ "intl_matches_with_three_legs": 608,
  "label": "built from the live public slates of both venues; every pair = same kick-off, both team names matched one-to-one, three regulation-time legs on each venue",
  "leagues": {
   "alsv": {
@@ -20,27 +20,27 @@
   },
   "bra": {
    "intl": "bra",
-   "matches": 7,
+   "matches": 17,
    "same_code": true
   },
   "btla": {
    "intl": "mar1",
-   "matches": 1,
+   "matches": 3,
    "same_code": false
   },
   "bun": {
    "intl": "bun",
-   "matches": 10,
+   "matches": 12,
    "same_code": true
   },
   "bun2": {
    "intl": "bl2",
-   "matches": 8,
+   "matches": 9,
    "same_code": false
   },
   "cop": {
    "intl": "itc",
-   "matches": 1,
+   "matches": 2,
    "same_code": false
   },
   "ecu1": {
@@ -55,7 +55,7 @@
   },
   "efl2": {
    "intl": "el2",
-   "matches": 12,
+   "matches": 13,
    "same_code": false
   },
   "eflch": {
@@ -75,17 +75,17 @@
   },
   "engnl": {
    "intl": "enl",
-   "matches": 3,
+   "matches": 9,
    "same_code": false
   },
   "epl": {
    "intl": "epl",
-   "matches": 22,
+   "matches": 26,
    "same_code": true
   },
   "ere": {
    "intl": "ere",
-   "matches": 4,
+   "matches": 5,
    "same_code": true
   },
   "flc": {
@@ -95,7 +95,7 @@
   },
   "grcup": {
    "intl": "grc",
-   "matches": 3,
+   "matches": 8,
    "same_code": false
   },
   "grsl": {
@@ -105,17 +105,17 @@
   },
   "hnl": {
    "intl": "hr1",
-   "matches": 3,
+   "matches": 5,
    "same_code": false
   },
   "idnsl": {
    "intl": "idn1",
-   "matches": 4,
+   "matches": 7,
    "same_code": false
   },
   "j1": {
    "intl": "jap",
-   "matches": 9,
+   "matches": 11,
    "same_code": false
   },
   "j2": {
@@ -130,7 +130,7 @@
   },
   "lal": {
    "intl": "lal",
-   "matches": 13,
+   "matches": 16,
    "same_code": true
   },
   "lal2": {
@@ -140,7 +140,7 @@
   },
   "lco": {
    "intl": "col1",
-   "matches": 4,
+   "matches": 5,
    "same_code": false
   },
   "lexp": {
@@ -150,12 +150,12 @@
   },
   "lg1": {
    "intl": "fl1",
-   "matches": 9,
+   "matches": 12,
    "same_code": false
   },
   "ligpor": {
    "intl": "por",
-   "matches": 8,
+   "matches": 12,
    "same_code": false
   },
   "lmx": {
@@ -165,7 +165,7 @@
   },
   "lpb": {
    "intl": "bol1",
-   "matches": 6,
+   "matches": 9,
    "same_code": false
   },
   "lpc": {
@@ -190,7 +190,7 @@
   },
   "pvl": {
    "intl": "bul",
-   "matches": 4,
+   "matches": 5,
    "same_code": false
   },
   "rpl": {
@@ -200,27 +200,27 @@
   },
   "scp": {
    "intl": "scop",
-   "matches": 1,
+   "matches": 7,
    "same_code": false
   },
   "sea": {
    "intl": "sea",
-   "matches": 11,
+   "matches": 14,
    "same_code": true
   },
   "serca": {
    "intl": "serc",
-   "matches": 6,
+   "matches": 8,
    "same_code": false
   },
   "sercb": {
    "intl": "serc",
-   "matches": 8,
+   "matches": 13,
    "same_code": false
   },
   "sercc": {
    "intl": "serc",
-   "matches": 6,
+   "matches": 10,
    "same_code": false
   },
   "sld": {
@@ -240,7 +240,7 @@
   },
   "svnp": {
    "intl": "slo",
-   "matches": 2,
+   "matches": 3,
    "same_code": false
   },
   "swsl": {
@@ -250,7 +250,7 @@
   },
   "tff1": {
    "intl": "tur2",
-   "matches": 4,
+   "matches": 6,
    "same_code": false
   },
   "thai1": {
@@ -265,7 +265,7 @@
   },
   "uaepl": {
    "intl": "uae1",
-   "matches": 3,
+   "matches": 6,
    "same_code": false
   },
   "uwwcq": {
@@ -279,7 +279,7 @@
    "same_code": true
   }
  },
- "paired": 299,
+ "paired": 380,
  "pairs": [
   {
    "intl": "epl-eve-liv-2026-11-29",
@@ -316,6 +316,10 @@
   {
    "intl": "epl-cry-hul-2026-11-29",
    "us": "epl-cry-hul-2026-11-29"
+  },
+  {
+   "intl": "epl-ful-bou-2026-11-29",
+   "us": "epl-ful-bor-2026-11-29"
   },
   {
    "intl": "epl-sun-tot-2026-11-29",
@@ -372,6 +376,10 @@
   {
    "intl": "por-por-spo-2026-11-29",
    "us": "ligpor-fcp-spo-2026-11-29"
+  },
+  {
+   "intl": "jap-hol-vva-2026-11-29",
+   "us": "j1-mit-vvn-2026-11-29"
   },
   {
    "intl": "jap-yom-fct-2026-11-29",
@@ -750,6 +758,10 @@
    "us": "btla-tou-kam-2026-11-29"
   },
   {
+   "intl": "mar1-irt-hua-2026-11-30",
+   "us": "btla-itt-husa-2026-11-30"
+  },
+  {
    "intl": "wwcquefa-fin-ita-2026-12-01",
    "us": "uwwcq-fin-ita-2026-12-01"
   },
@@ -994,6 +1006,10 @@
    "us": "lal2-gra-ceu-2026-11-29"
   },
   {
+   "intl": "uae1-alw-aw-2026-12-03",
+   "us": "uaepl-awfu-alw-2026-12-03"
+  },
+  {
    "intl": "nor-ffk-aal-2026-11-29",
    "us": "els-ffk-aal-2026-11-29"
   },
@@ -1062,6 +1078,10 @@
    "us": "lal2-rmc-cas-2026-11-29"
   },
   {
+   "intl": "ere-zwo-az-2026-11-29",
+   "us": "ere-zwo-az-2026-11-29"
+  },
+  {
    "intl": "cze1-fcz-asp-2026-11-29",
    "us": "flc-zli-spp-2026-11-29"
   },
@@ -1082,12 +1102,32 @@
    "us": "srb-sam-cre-2026-11-29"
   },
   {
+   "intl": "grc-ari-mp-2026-12-02",
+   "us": "grcup-aris-pfa-2026-12-02"
+  },
+  {
+   "intl": "grc-atr-anc-2026-12-02",
+   "us": "grcup-atr-nch-2026-12-02"
+  },
+  {
    "intl": "grc-pk-paok-2026-12-02",
    "us": "grcup-kal-paok-2026-12-02"
   },
   {
+   "intl": "grc-kif-ael-2026-12-02",
+   "us": "grcup-kif-ael-2026-12-02"
+  },
+  {
+   "intl": "grc-oly-pao-2026-12-02",
+   "us": "grcup-oly-paa-2026-12-02"
+  },
+  {
    "intl": "grc-ofi-vol-2026-12-02",
    "us": "grcup-ofi-vol-2026-12-02"
+  },
+  {
+   "intl": "grc-gnv-mar-2026-12-02",
+   "us": "grcup-nvo-mar-2026-12-02"
   },
   {
    "intl": "grc-aek-ast-2026-12-02",
@@ -1246,12 +1286,24 @@
    "us": "j1-tok-kaw-2026-12-04"
   },
   {
+   "intl": "idn1-dew-mau-2026-12-04",
+   "us": "idnsl-dew-mau-2026-12-04"
+  },
+  {
+   "intl": "idn1-bpi-pej-2026-12-04",
+   "us": "idnsl-bpi-pej-2026-12-04"
+  },
+  {
    "intl": "lal-rrc-dep-2026-12-05",
    "us": "lal-rrc-dep-2026-12-05"
   },
   {
    "intl": "epl-che-liv-2026-12-05",
    "us": "epl-cfc-liv-2026-12-05"
+  },
+  {
+   "intl": "uae1-hat-itt-2026-12-05",
+   "us": "uaepl-hat-itt-2026-12-05"
   },
   {
    "intl": "sea-mon-com-2026-12-05",
@@ -1294,12 +1346,24 @@
    "us": "epl-mnu-cov-2026-12-05"
   },
   {
+   "intl": "uae1-ald-bny-2026-12-05",
+   "us": "uaepl-ald-bny-2026-12-05"
+  },
+  {
    "intl": "por-nac-ben-2026-12-05",
    "us": "ligpor-cdn-ben-2026-12-05"
   },
   {
    "intl": "lal-ray-lev-2026-12-05",
    "us": "lal-ray-lev-2026-12-05"
+  },
+  {
+   "intl": "bul-sla-bvr-2026-12-04",
+   "us": "pvl-sla-bvr-2026-12-04"
+  },
+  {
+   "intl": "slo-alu-mur-2026-12-04",
+   "us": "svnp-alu-mur-2026-12-04"
   },
   {
    "intl": "fl1-lil-aja-2026-12-05",
@@ -1418,6 +1482,10 @@
    "us": "j1-ver-kyo-2026-12-05"
   },
   {
+   "intl": "jap-cer-hol-2026-12-05",
+   "us": "j1-cer-mit-2026-12-05"
+  },
+  {
    "intl": "jap-vva-ssp-2026-12-05",
    "us": "j1-vvn-shi-2026-12-05"
   },
@@ -1462,6 +1530,10 @@
    "us": "bun2-ksc-hok-2026-12-05"
   },
   {
+   "intl": "idn1-mal-yog-2026-12-05",
+   "us": "idnsl-mal-yog-2026-12-05"
+  },
+  {
    "intl": "enl-gat-hor-2026-12-05",
    "us": "engnl-gat-hor-2026-12-05"
   },
@@ -1470,12 +1542,264 @@
    "us": "lal-osa-elc-2026-12-06"
   },
   {
+   "intl": "tur2-man-bas-2026-12-05",
+   "us": "tff1-man-bas-2026-12-05"
+  },
+  {
+   "intl": "serc-des-acc-2026-12-05",
+   "us": "serca-des-acc-2026-12-05"
+  },
+  {
+   "intl": "serc-acd-cit-2026-12-05",
+   "us": "serca-acd-cit-2026-12-05"
+  },
+  {
+   "intl": "serc-cam-pes-2026-12-05",
+   "us": "sercb-cam-pes-2026-12-05"
+  },
+  {
+   "intl": "serc-sam-rav-2026-12-05",
+   "us": "sercb-sam-rav-2026-12-05"
+  },
+  {
+   "intl": "serc-tor-gub-2026-12-05",
+   "us": "sercb-tor-gub-2026-12-05"
+  },
+  {
+   "intl": "serc-int-bar-2026-12-05",
+   "us": "sercc-int-bar-2026-12-05"
+  },
+  {
+   "intl": "fl1-tro-lyo-2026-12-06",
+   "us": "lg1-tro-lyo-2026-12-06"
+  },
+  {
+   "intl": "epl-eve-ful-2026-12-06",
+   "us": "epl-eve-ful-2026-12-06"
+  },
+  {
+   "intl": "epl-new-sun-2026-12-06",
+   "us": "epl-new-sun-2026-12-06"
+  },
+  {
+   "intl": "sea-laz-ata-2026-12-06",
+   "us": "sea-laz-ata-2026-12-06"
+  },
+  {
+   "intl": "bun-s04-dor-2026-12-06",
+   "us": "bun-s04-bvb-2026-12-06"
+  },
+  {
+   "intl": "hr1-rud-ist-2026-12-05",
+   "us": "hnl-rud-ist-2026-12-05"
+  },
+  {
    "intl": "el2-wal-cra-2026-10-03",
    "us": "efl2-wal-cra-2026-12-05"
   },
   {
+   "intl": "el2-tra-sal-2026-12-05",
+   "us": "efl2-tra-sal-2026-12-05"
+  },
+  {
+   "intl": "enl-ald-fgr-2026-12-05",
+   "us": "engnl-ald-fgr-2026-12-05"
+  },
+  {
+   "intl": "enl-sol-eas-2026-12-05",
+   "us": "engnl-sol-efc-2026-12-05"
+  },
+  {
+   "intl": "enl-sou-ht-2026-12-05",
+   "us": "engnl-sou-hto-2026-12-05"
+  },
+  {
+   "intl": "enl-tam-alt-2026-12-05",
+   "us": "engnl-tam-alt-2026-12-05"
+  },
+  {
+   "intl": "enl-wor-bos-2026-12-05",
+   "us": "engnl-wor-bos-2026-12-05"
+  },
+  {
+   "intl": "enl-yeo-har-2026-12-05",
+   "us": "engnl-yeo-har-2026-12-05"
+  },
+  {
+   "intl": "por-ama-gil-2026-12-06",
+   "us": "ligpor-esa-gil-2026-12-06"
+  },
+  {
+   "intl": "por-rio-cas-2026-12-06",
+   "us": "ligpor-rav-cas-2026-12-06"
+  },
+  {
+   "intl": "lal-bil-rea-2026-12-06",
+   "us": "lal-ath-rma-2026-12-06"
+  },
+  {
+   "intl": "bun-elv-stu-2026-12-06",
+   "us": "bun-elv-stu-2026-12-06"
+  },
+  {
+   "intl": "tur2-ias-umr-2026-12-05",
+   "us": "tff1-ias-umr-2026-12-05"
+  },
+  {
+   "intl": "serc-for-spe-2026-12-05",
+   "us": "sercb-for-spe-2026-12-05"
+  },
+  {
+   "intl": "serc-pcs-lat-2026-12-05",
+   "us": "sercb-pcs-lat-2026-12-05"
+  },
+  {
+   "intl": "serc-alt-cor-2026-12-05",
+   "us": "sercc-alt-cor-2026-12-05"
+  },
+  {
+   "intl": "serc-cfc-pot-2026-12-05",
+   "us": "sercc-cfc-pot-2026-12-05"
+  },
+  {
+   "intl": "serc-sav-bc-2026-12-05",
+   "us": "sercc-sav-bca-2026-12-05"
+  },
+  {
+   "intl": "mar1-hua-wst-2026-12-05",
+   "us": "btla-husa-wyt-2026-12-05"
+  },
+  {
    "intl": "cze1-fsl-fbo-2026-10-24",
    "us": "flc-lib-ost-2026-12-02"
+  },
+  {
+   "intl": "fl1-ren-sbr-2026-12-06",
+   "us": "lg1-ren-sbr-2026-12-06"
+  },
+  {
+   "intl": "epl-tot-ars-2026-12-06",
+   "us": "epl-tot-ars-2026-12-06"
+  },
+  {
+   "intl": "sea-juv-udi-2026-12-06",
+   "us": "sea-juv-udi-2026-12-06"
+  },
+  {
+   "intl": "hr1-sla-haj-2026-12-05",
+   "us": "hnl-sla-haj-2026-12-05"
+  },
+  {
+   "intl": "lal-get-val-2026-12-06",
+   "us": "lal-get-val-2026-12-06"
+  },
+  {
+   "intl": "por-est-gui-2026-12-06",
+   "us": "ligpor-est-vit-2026-12-06"
+  },
+  {
+   "intl": "bol1-alw-blo-2026-12-02",
+   "us": "lpb-alw-blo-2026-12-02"
+  },
+  {
+   "intl": "bl2-h96-ber-2026-12-05",
+   "us": "bun2-h96-bsc-2026-12-05"
+  },
+  {
+   "intl": "scop-dfc-cel-2026-12-02",
+   "us": "scp-dfc-cel-2026-12-02"
+  },
+  {
+   "intl": "scop-fal-mot-2026-12-02",
+   "us": "scp-fal-mot-2026-12-02"
+  },
+  {
+   "intl": "scop-hmi-abe-2026-12-02",
+   "us": "scp-hmi-abe-2026-12-02"
+  },
+  {
+   "intl": "scop-kil-hib-2026-12-02",
+   "us": "scp-kil-hib-2026-12-02"
+  },
+  {
+   "intl": "scop-ran-dun-2026-12-02",
+   "us": "scp-ran-dun-2026-12-02"
+  },
+  {
+   "intl": "scop-joh-stm-2026-12-02",
+   "us": "scp-joh-stm-2026-12-02"
+  },
+  {
+   "intl": "itc-com-cre-2026-12-02",
+   "us": "cop-com-cre-2026-12-02"
+  },
+  {
+   "intl": "fl1-olm-ogc-2026-12-06",
+   "us": "lg1-olm-ogc-2026-12-06"
+  },
+  {
+   "intl": "lal-mad-bet-2026-12-06",
+   "us": "lal-atm-bet-2026-12-06"
+  },
+  {
+   "intl": "sea-mil-par-2026-12-06",
+   "us": "sea-mil-par-2026-12-06"
+  },
+  {
+   "intl": "por-fam-acv-2026-12-06",
+   "us": "ligpor-fam-acv-2026-12-06"
+  },
+  {
+   "intl": "bol1-str-nap-2026-12-02",
+   "us": "lpb-str-nap-2026-12-02"
+  },
+  {
+   "intl": "col1-onc-inm-2026-12-02",
+   "us": "lco-onc-dim-2026-12-02"
+  },
+  {
+   "intl": "bra-cap-sao-2026-12-02",
+   "us": "bra-cap-sao-2026-12-02"
+  },
+  {
+   "intl": "bra-cre-cor1-2026-12-02",
+   "us": "bra-cre-scp-2026-12-02"
+  },
+  {
+   "intl": "bra-fla-cha-2026-12-02",
+   "us": "bra-fla-cha-2026-12-02"
+  },
+  {
+   "intl": "bra-vas-vit-2026-12-02",
+   "us": "bra-vas-vit-2026-12-02"
+  },
+  {
+   "intl": "bra-cru-int-2026-12-02",
+   "us": "bra-cru-int-2026-12-02"
+  },
+  {
+   "intl": "bra-bah-cam-2026-12-02",
+   "us": "bra-bah-cam-2026-12-02"
+  },
+  {
+   "intl": "bra-gre-mir-2026-12-02",
+   "us": "bra-gre-mir-2026-12-02"
+  },
+  {
+   "intl": "bra-bra-flu-2026-12-02",
+   "us": "bra-bra-flu-2026-12-02"
+  },
+  {
+   "intl": "bra-san-bot-2026-12-02",
+   "us": "bra-san-bot-2026-12-02"
+  },
+  {
+   "intl": "bra-pal-cor-2026-12-02",
+   "us": "bra-pal-cor-2026-12-02"
+  },
+  {
+   "intl": "bol1-ori-bol-2026-12-02",
+   "us": "lpb-ori-bol-2026-12-02"
   }
  ],
  "team_codes": {
@@ -1483,8 +1807,11 @@
    "scp": "cor1"
   },
   "btla": {
+   "husa": "hua",
+   "itt": "irt",
    "kam": "kaa",
-   "tou": "uts"
+   "tou": "uts",
+   "wyt": "wst"
   },
   "bun": {
    "bmg": "moe",
@@ -1499,6 +1826,7 @@
   },
   "bun2": {
    "arm": "bie",
+   "bsc": "ber",
    "cot": "fce",
    "ebs": "bra",
    "hok": "ksv",
@@ -1530,6 +1858,7 @@
    "sta": "ik"
   },
   "engnl": {
+   "efc": "eas",
    "hto": "ht"
   },
   "epl": {
@@ -1553,7 +1882,12 @@
    "zli": "fcz"
   },
   "grcup": {
-   "kal": "pk"
+   "aris": "ari",
+   "kal": "pk",
+   "nch": "anc",
+   "nvo": "gnv",
+   "paa": "pao",
+   "pfa": "mp"
   },
   "idnsl": {
    "per": "ps",
@@ -1562,6 +1896,7 @@
   "j1": {
    "mac": "zel",
    "mar": "yom",
+   "mit": "hol",
    "nge": "ngr",
    "shi": "ssp",
    "tok": "fct",
@@ -1578,6 +1913,7 @@
    "vor": "tok"
   },
   "lal": {
+   "ath": "bil",
    "atm": "mad",
    "fcb": "bar",
    "rma": "rea"
@@ -1596,8 +1932,11 @@
   "ligpor": {
    "bra": "scb",
    "cdn": "nac",
+   "esa": "ama",
    "fcp": "por",
-   "scl": "cds"
+   "rav": "rio",
+   "scl": "cds",
+   "vit": "gui"
   },
   "lmx": {
    "cmf": "mon1"
@@ -1630,6 +1969,10 @@
    "ey": "eyu",
    "gz": "goz",
    "or": "cf"
+  },
+  "uaepl": {
+   "alw": "aw",
+   "awfu": "alw"
   },
   "uwwcq": {
    "aut": "aus",
@@ -1821,15 +2164,35 @@
     "intl_code": "cap",
     "us": "CA Paranaense"
    },
+   "cha": {
+    "intl": "Associação Chapecoense de Futebol",
+    "intl_code": "cha",
+    "us": "Associação Chapecoense de Futebol"
+   },
    "cor": {
     "intl": "Coritiba FBC",
     "intl_code": "cor",
     "us": "Coritiba FBC"
    },
+   "cre": {
+    "intl": "Clube do Remo",
+    "intl_code": "cre",
+    "us": "Clube do Remo"
+   },
+   "cru": {
+    "intl": "Cruzeiro EC",
+    "intl_code": "cru",
+    "us": "Cruzeiro EC"
+   },
    "fla": {
     "intl": "CR Flamengo",
     "intl_code": "fla",
     "us": "CR Flamengo"
+   },
+   "flu": {
+    "intl": "Fluminense FC",
+    "intl_code": "flu",
+    "us": "Fluminense FC"
    },
    "gre": {
     "intl": "Grêmio FBPA",
@@ -1846,10 +2209,20 @@
     "intl_code": "mir",
     "us": "Mirassol FC"
    },
+   "pal": {
+    "intl": "SE Palmeiras",
+    "intl_code": "pal",
+    "us": "SE Palmeiras"
+   },
    "san": {
     "intl": "Santos FC",
     "intl_code": "san",
     "us": "Santos FC"
+   },
+   "sao": {
+    "intl": "São Paulo FC",
+    "intl_code": "sao",
+    "us": "São Paulo FC"
    },
    "scp": {
     "intl": "SC Corinthians Paulista",
@@ -1868,6 +2241,16 @@
    }
   },
   "btla": {
+   "husa": {
+    "intl": "HUS Agadir",
+    "intl_code": "hua",
+    "us": "Hassania Union Sport Agadir"
+   },
+   "itt": {
+    "intl": "IR Tanger",
+    "intl_code": "irt",
+    "us": "Ittihad Tanger"
+   },
    "kam": {
     "intl": "Kawkab AC",
     "intl_code": "kaa",
@@ -1877,6 +2260,11 @@
     "intl": "Union Touarga Sports",
     "intl_code": "uts",
     "us": "Union Touarga"
+   },
+   "wyt": {
+    "intl": "Wydad Sportif Témara",
+    "intl_code": "wst",
+    "us": "Wydad Temara"
    }
   },
   "bun": {
@@ -1899,6 +2287,11 @@
     "intl": "BV Borussia 09 Dortmund",
     "intl_code": "dor",
     "us": "BV Borussia 09 Dortmund"
+   },
+   "elv": {
+    "intl": "SV 07 Elversberg",
+    "intl_code": "elv",
+    "us": "SV 07 Elversberg"
    },
    "fcb": {
     "intl": "FC Bayern München",
@@ -1940,6 +2333,11 @@
     "intl_code": "lei",
     "us": "RB Leipzig"
    },
+   "s04": {
+    "intl": "FC Schalke 04",
+    "intl_code": "s04",
+    "us": "FC Schalke 04"
+   },
    "scf": {
     "intl": "SC Freiburg",
     "intl_code": "fre",
@@ -1949,6 +2347,11 @@
     "intl": "SC Paderborn 07",
     "intl_code": "scp",
     "us": "SC Paderborn 07"
+   },
+   "stu": {
+    "intl": "VfB Stuttgart",
+    "intl_code": "stu",
+    "us": "VfB Stuttgart"
    },
    "unb": {
     "intl": "1. FC Union Berlin",
@@ -1966,6 +2369,11 @@
     "intl": "VfL Bochum",
     "intl_code": "boc",
     "us": "VfL Bochum"
+   },
+   "bsc": {
+    "intl": "Hertha BSC",
+    "intl_code": "ber",
+    "us": "Hertha BSC"
    },
    "cot": {
     "intl": "FC Energie Cottbus",
@@ -1991,6 +2399,11 @@
     "intl": "1. FC Nürnberg",
     "intl_code": "fcn",
     "us": "1 FC Nuremberg"
+   },
+   "h96": {
+    "intl": "Hannover 96",
+    "intl_code": "h96",
+    "us": "Hannover 96"
    },
    "hok": {
     "intl": "Holstein Kiel",
@@ -2024,6 +2437,16 @@
    }
   },
   "cop": {
+   "com": {
+    "intl": "Como 1907",
+    "intl_code": "com",
+    "us": "Como 1907"
+   },
+   "cre": {
+    "intl": "US Cremonese",
+    "intl_code": "cre",
+    "us": "US Cremonese"
+   },
    "gen": {
     "intl": "Genoa CFC",
     "intl_code": "gen",
@@ -2260,6 +2683,11 @@
     "intl_code": "rot",
     "us": "Rotherham United"
    },
+   "sal": {
+    "intl": "Salford City FC",
+    "intl_code": "sal",
+    "us": "Salford City"
+   },
    "shr": {
     "intl": "Shrewsbury Town FC",
     "intl_code": "shr",
@@ -2269,6 +2697,11 @@
     "intl": "Swindon Town FC",
     "intl_code": "swi",
     "us": "Swindon Town"
+   },
+   "tra": {
+    "intl": "Tranmere Rovers FC",
+    "intl_code": "tra",
+    "us": "Tranmere Rovers FC"
    },
    "wal": {
     "intl": "Walsall FC",
@@ -2398,10 +2831,40 @@
    }
   },
   "engnl": {
+   "ald": {
+    "intl": "Aldershot Town FC",
+    "intl_code": "ald",
+    "us": "Aldershot Town FC"
+   },
+   "alt": {
+    "intl": "Altrincham FC",
+    "intl_code": "alt",
+    "us": "Altrincham FC"
+   },
+   "bos": {
+    "intl": "Boston United FC",
+    "intl_code": "bos",
+    "us": "Boston United FC"
+   },
+   "efc": {
+    "intl": "Eastleigh FC",
+    "intl_code": "eas",
+    "us": "Eastleigh FC"
+   },
+   "fgr": {
+    "intl": "Forest Green Rovers FC",
+    "intl_code": "fgr",
+    "us": "Forest Green Rovers"
+   },
    "gat": {
     "intl": "Gateshead FC",
     "intl_code": "gat",
     "us": "Gateshead FC"
+   },
+   "har": {
+    "intl": "Hartlepool United FC",
+    "intl_code": "har",
+    "us": "Hartlepool United"
    },
    "hor": {
     "intl": "Hornchurch FC",
@@ -2413,6 +2876,21 @@
     "intl_code": "ht",
     "us": "Harrogate Town"
    },
+   "sol": {
+    "intl": "Solihull Moors FC",
+    "intl_code": "sol",
+    "us": "Solihull Moors FC"
+   },
+   "sou": {
+    "intl": "Southend United FC",
+    "intl_code": "sou",
+    "us": "Southend United"
+   },
+   "tam": {
+    "intl": "Tamworth FC",
+    "intl_code": "tam",
+    "us": "Tamworth FC"
+   },
    "wea": {
     "intl": "Wealdstone FC",
     "intl_code": "wea",
@@ -2422,6 +2900,11 @@
     "intl": "Woking FC",
     "intl_code": "wok",
     "us": "Woking FC"
+   },
+   "wor": {
+    "intl": "Worthing FC",
+    "intl_code": "wor",
+    "us": "Worthing FC"
    },
    "yeo": {
     "intl": "Yeovil Town FC",
@@ -2542,6 +3025,11 @@
     "intl_code": "aja",
     "us": "AFC Ajax"
    },
+   "az": {
+    "intl": "AZ",
+    "intl_code": "az",
+    "us": "AZ"
+   },
    "fey": {
     "intl": "Feyenoord Rotterdam",
     "intl_code": "fey",
@@ -2571,6 +3059,11 @@
     "intl": "FC Utrecht",
     "intl_code": "utr",
     "us": "FC Utrecht"
+   },
+   "zwo": {
+    "intl": "PEC Zwolle",
+    "intl_code": "zwo",
+    "us": "PEC Zwolle"
    }
   },
   "flc": {
@@ -2626,25 +3119,75 @@
     "intl_code": "aek",
     "us": "AEK Athens"
    },
+   "ael": {
+    "intl": "AE Lárisas 1964",
+    "intl_code": "ael",
+    "us": "AE Larissa FC"
+   },
+   "aris": {
+    "intl": "AS Áris Thessaloníkis",
+    "intl_code": "ari",
+    "us": "Aris Thessaloniki"
+   },
    "ast": {
     "intl": "AGS Astéras Trípolis",
     "intl_code": "ast",
     "us": "Asteras Tripolis"
+   },
+   "atr": {
+    "intl": "APS Atrómitos Athinón",
+    "intl_code": "atr",
+    "us": "Atromitos Athinon"
    },
    "kal": {
     "intl": "PS Kalamáta",
     "intl_code": "pk",
     "us": "PAE PS Kalamata"
    },
+   "kif": {
+    "intl": "AE Kifisiás",
+    "intl_code": "kif",
+    "us": "AE Kifisia FC"
+   },
+   "mar": {
+    "intl": "GS Markó",
+    "intl_code": "mar",
+    "us": "GS Marko"
+   },
+   "nch": {
+    "intl": "AS Néstos Chrysoúpolis",
+    "intl_code": "anc",
+    "us": "Nestos Chrysoupoli FC"
+   },
+   "nvo": {
+    "intl": "GS Níki Vólou",
+    "intl_code": "gnv",
+    "us": "Niki Volou 1924 PAE"
+   },
    "ofi": {
     "intl": "OFI",
     "intl_code": "ofi",
     "us": "OFI Crete"
    },
+   "oly": {
+    "intl": "Olympiakós SFP",
+    "intl_code": "oly",
+    "us": "Olympiacos Piraeus"
+   },
+   "paa": {
+    "intl": "Panathinaikós AO",
+    "intl_code": "pao",
+    "us": "Panathinaikos Athens"
+   },
    "paok": {
     "intl": "PAOK",
     "intl_code": "paok",
     "us": "PAOK Thessaloniki"
+   },
+   "pfa": {
+    "intl": "MGS Panserraïkós",
+    "intl_code": "mp",
+    "us": "Panserraikos FC"
    },
    "vol": {
     "intl": "Vólos NPS",
@@ -2710,6 +3253,11 @@
     "intl_code": "haj",
     "us": "HNK Hajduk Split"
    },
+   "ist": {
+    "intl": "NK Istra 1961",
+    "intl_code": "ist",
+    "us": "NK Istra 1961"
+   },
    "rij": {
     "intl": "HNK Rijeka",
     "intl_code": "rij",
@@ -2719,6 +3267,11 @@
     "intl": "NK Rudeš",
     "intl_code": "rud",
     "us": "NK Rudes Zagreb"
+   },
+   "sla": {
+    "intl": "NK Slaven Belupo",
+    "intl_code": "sla",
+    "us": "NK Slaven Belupo"
    }
   },
   "idnsl": {
@@ -2732,15 +3285,40 @@
     "intl_code": "bau",
     "us": "Bali United"
    },
+   "bpi": {
+    "intl": "Bhayangkara Presisi Lampung FC",
+    "intl_code": "bpi",
+    "us": "Bhayangkara Presisi Lampung FC"
+   },
+   "dew": {
+    "intl": "Dewa United",
+    "intl_code": "dew",
+    "us": "Dewa United"
+   },
    "mak": {
     "intl": "PSM Makassar",
     "intl_code": "mak",
     "us": "PSM Makassar"
    },
+   "mal": {
+    "intl": "Java United FC",
+    "intl_code": "mal",
+    "us": "Java United FC"
+   },
+   "mau": {
+    "intl": "Madura United",
+    "intl_code": "mau",
+    "us": "Madura United"
+   },
    "pba": {
     "intl": "Persib Bandung",
     "intl_code": "pba",
     "us": "Persib Bandung"
+   },
+   "pej": {
+    "intl": "Persija Jakarta",
+    "intl_code": "pej",
+    "us": "Persija Jakarta"
    },
    "per": {
     "intl": "Persebaya Surabaya",
@@ -2761,6 +3339,11 @@
     "intl": "Borneo Samarinda",
     "intl_code": "sam",
     "us": "Borneo Samarinda"
+   },
+   "yog": {
+    "intl": "Psim Yogyakarta",
+    "intl_code": "yog",
+    "us": "Psim Yogyakarta"
    }
   },
   "j1": {
@@ -2768,6 +3351,11 @@
     "intl": "Avispa Fukuoka",
     "intl_code": "avi",
     "us": "Avispa Fukuoka"
+   },
+   "cer": {
+    "intl": "Cerezo Ōsaka",
+    "intl_code": "cer",
+    "us": "Cerezo Osaka"
    },
    "gam": {
     "intl": "Gamba Ōsaka",
@@ -2803,6 +3391,11 @@
     "intl": "Yokohama F·Marinos",
     "intl_code": "yom",
     "us": "Yokohama F Marinos"
+   },
+   "mit": {
+    "intl": "FC Mito Holly Hock",
+    "intl_code": "hol",
+    "us": "Mito Hollyhock"
    },
    "nge": {
     "intl": "Nagoya Grampus",
@@ -2955,10 +3548,20 @@
     "intl_code": "ala",
     "us": "Deportivo Alavés"
    },
+   "ath": {
+    "intl": "Athletic Club",
+    "intl_code": "bil",
+    "us": "Athletic Club"
+   },
    "atm": {
     "intl": "Club Atlético de Madrid",
     "intl_code": "mad",
     "us": "Club Atlético de Madrid"
+   },
+   "bet": {
+    "intl": "Real Betis Balompié",
+    "intl_code": "bet",
+    "us": "Real Betis Balompié"
    },
    "cel": {
     "intl": "RC Celta de Vigo",
@@ -3183,6 +3786,11 @@
     "intl_code": "lyo",
     "us": "Olympique Lyonnais"
    },
+   "ogc": {
+    "intl": "OGC Nice",
+    "intl_code": "ogc",
+    "us": "OGC Nice"
+   },
    "olm": {
     "intl": "Olympique de Marseille",
     "intl_code": "olm",
@@ -3208,6 +3816,11 @@
     "intl_code": "ren",
     "us": "Stade Rennais FC 1901"
    },
+   "sbr": {
+    "intl": "Stade Brestois 29",
+    "intl_code": "sbr",
+    "us": "Stade Brestois 29"
+   },
    "str": {
     "intl": "RC Strasbourg Alsace",
     "intl_code": "str",
@@ -3217,9 +3830,19 @@
     "intl": "Toulouse FC",
     "intl_code": "tou",
     "us": "Toulouse FC"
+   },
+   "tro": {
+    "intl": "ES Troyes AC",
+    "intl_code": "tro",
+    "us": "ES Troyes AC"
    }
   },
   "ligpor": {
+   "acv": {
+    "intl": "Académico de Viseu FC",
+    "intl_code": "acv",
+    "us": "Academico de Viseu FC"
+   },
    "aro": {
     "intl": "FC Arouca",
     "intl_code": "aro",
@@ -3250,6 +3873,11 @@
     "intl_code": "csm",
     "us": "Maritimo Madeira"
    },
+   "esa": {
+    "intl": "CF Estrela da Amadora",
+    "intl_code": "ama",
+    "us": "Estrela Amadora"
+   },
    "est": {
     "intl": "Estoril Praia",
     "intl_code": "est",
@@ -3270,6 +3898,11 @@
     "intl_code": "gil",
     "us": "Gil Vicente Barcelos"
    },
+   "rav": {
+    "intl": "Rio Ave FC",
+    "intl_code": "rio",
+    "us": "Rio Ave FC"
+   },
    "scl": {
     "intl": "CD Santa Clara",
     "intl_code": "cds",
@@ -3279,6 +3912,11 @@
     "intl": "Sporting CP",
     "intl_code": "spo",
     "us": "Sporting CP"
+   },
+   "vit": {
+    "intl": "Vitória SC",
+    "intl_code": "gui",
+    "us": "Vitoria SC Guimaraes"
    }
   },
   "lmx": {
@@ -3358,6 +3996,16 @@
     "intl": "Club Guabirá",
     "intl_code": "gua",
     "us": "Club Guabirá"
+   },
+   "nap": {
+    "intl": "CA Nacional Potosí",
+    "intl_code": "nap",
+    "us": "CA Nacional Potosí"
+   },
+   "ori": {
+    "intl": "CD Oriente Petrolero",
+    "intl_code": "ori",
+    "us": "CD Oriente Petrolero"
    },
    "oru": {
     "intl": "CDT Real Oruro",
@@ -3563,6 +4211,11 @@
     "intl": "FK Septemvri Sofia",
     "intl_code": "ses",
     "us": "FK Septemvri Sofia"
+   },
+   "sla": {
+    "intl": "PFC Slavia Sofia",
+    "intl_code": "sla",
+    "us": "PFC Slavia Sofia"
    }
   },
   "rpl": {
@@ -3618,15 +4271,65 @@
    }
   },
   "scp": {
+   "abe": {
+    "intl": "Aberdeen FC",
+    "intl_code": "abe",
+    "us": "Aberdeen FC"
+   },
    "cel": {
     "intl": "Celtic FC",
     "intl_code": "cel",
     "us": "Celtic FC"
    },
+   "dfc": {
+    "intl": "Dundee FC",
+    "intl_code": "dfc",
+    "us": "Dundee FC"
+   },
+   "dun": {
+    "intl": "Dundee United FC",
+    "intl_code": "dun",
+    "us": "Dundee United FC"
+   },
+   "fal": {
+    "intl": "Falkirk FC",
+    "intl_code": "fal",
+    "us": "Falkirk FC"
+   },
+   "hib": {
+    "intl": "Hibernian FC",
+    "intl_code": "hib",
+    "us": "Hibernian FC"
+   },
    "hmi": {
     "intl": "Heart of Midlothian FC",
     "intl_code": "hmi",
     "us": "Heart of Midlothian FC"
+   },
+   "joh": {
+    "intl": "St Johnstone FC",
+    "intl_code": "joh",
+    "us": "St Johnstone FC"
+   },
+   "kil": {
+    "intl": "Kilmarnock FC",
+    "intl_code": "kil",
+    "us": "Kilmarnock FC"
+   },
+   "mot": {
+    "intl": "Motherwell FC",
+    "intl_code": "mot",
+    "us": "Motherwell FC"
+   },
+   "ran": {
+    "intl": "Rangers FC",
+    "intl_code": "ran",
+    "us": "Rangers FC"
+   },
+   "stm": {
+    "intl": "St Mirren FC",
+    "intl_code": "stm",
+    "us": "St Mirren FC"
    }
   },
   "sea": {
@@ -3675,6 +4378,11 @@
     "intl_code": "juv",
     "us": "Juventus FC"
    },
+   "laz": {
+    "intl": "SS Lazio",
+    "intl_code": "laz",
+    "us": "SS Lazio"
+   },
    "lec": {
     "intl": "US Lecce",
     "intl_code": "lec",
@@ -3694,6 +4402,11 @@
     "intl": "SSC Napoli",
     "intl_code": "nap",
     "us": "SSC Napoli"
+   },
+   "par": {
+    "intl": "Parma Calcio 1913",
+    "intl_code": "par",
+    "us": "Parma Calcio 1913"
    },
    "rom": {
     "intl": "AS Roma",
@@ -3717,6 +4430,11 @@
    }
   },
   "serca": {
+   "acc": {
+    "intl": "AC Carpi",
+    "intl_code": "acc",
+    "us": "AC Carpi"
+   },
    "acd": {
     "intl": "Dolomiti Bellunesi",
     "intl_code": "acd",
@@ -3752,6 +4470,11 @@
     "intl_code": "cit",
     "us": "AS Cittadella"
    },
+   "des": {
+    "intl": "Calcio Desenzano",
+    "intl_code": "des",
+    "us": "Calcio Desenzano"
+   },
    "fol": {
     "intl": "US Folgore Caratese",
     "intl_code": "fol",
@@ -3779,6 +4502,11 @@
     "intl_code": "ata",
     "us": "Atalanta BC U23"
    },
+   "cam": {
+    "intl": "Campobasso FC",
+    "intl_code": "cam",
+    "us": "Campobasso FC"
+   },
    "for": {
     "intl": "Forli FC",
     "intl_code": "for",
@@ -3788,6 +4516,11 @@
     "intl": "US Grosseto",
     "intl_code": "gro",
     "us": "US Grosseto"
+   },
+   "gub": {
+    "intl": "AS Gubbio",
+    "intl_code": "gub",
+    "us": "AS Gubbio"
    },
    "lat": {
     "intl": "Latina Calcio",
@@ -3813,6 +4546,11 @@
     "intl": "Perugia Calcio Spa",
     "intl_code": "pcs",
     "us": "Perugia Calcio Spa"
+   },
+   "pes": {
+    "intl": "Delfino Pescara",
+    "intl_code": "pes",
+    "us": "Delfino Pescara"
    },
    "pin": {
     "intl": "ASD Pineto Calcio",
@@ -3846,6 +4584,11 @@
    }
   },
   "sercc": {
+   "alt": {
+    "intl": "Altamura Societa' Sportiva SRL",
+    "intl_code": "alt",
+    "us": "Altamura Societa' Sportiva SRL"
+   },
    "azp": {
     "intl": "AZ Picerno",
     "intl_code": "azp",
@@ -3875,6 +4618,11 @@
     "intl": "Audace Cerignola",
     "intl_code": "cer",
     "us": "Audace Cerignola"
+   },
+   "cfc": {
+    "intl": "Casertana FC",
+    "intl_code": "cfc",
+    "us": "Casertana FC"
    },
    "cor": {
     "intl": "FC Crotone",
@@ -4039,6 +4787,11 @@
    }
   },
   "svnp": {
+   "alu": {
+    "intl": "Aluminij Kidricevo",
+    "intl_code": "alu",
+    "us": "Aluminij Kidricevo"
+   },
    "bri": {
     "intl": "NK Brinje Grosuplje",
     "intl_code": "bri",
@@ -4053,6 +4806,11 @@
     "intl": "FC Koper",
     "intl_code": "kop",
     "us": "FC Koper"
+   },
+   "mur": {
+    "intl": "Mura Murska Sobota",
+    "intl_code": "mur",
+    "us": "Mura Murska Sobota"
    },
    "oli": {
     "intl": "Olimpija Ljubljana",
@@ -4098,6 +4856,11 @@
     "intl_code": "ant",
     "us": "Antalyaspor"
    },
+   "bas": {
+    "intl": "Bandirmaspor",
+    "intl_code": "bas",
+    "us": "Bandirmaspor"
+   },
    "bol": {
     "intl": "Boluspor",
     "intl_code": "bol",
@@ -4107,6 +4870,11 @@
     "intl": "Esenler Erokspor",
     "intl_code": "ese",
     "us": "Esenler Erokspor"
+   },
+   "ias": {
+    "intl": "Istanbulspor AS",
+    "intl_code": "ias",
+    "us": "Istanbulspor AS"
    },
    "igd": {
     "intl": "Igdir FK",
@@ -4128,10 +4896,20 @@
     "intl_code": "kec",
     "us": "Ankara Keciorengucu"
    },
+   "man": {
+    "intl": "Manisa Futbol Kulubu",
+    "intl_code": "man",
+    "us": "Manisa Futbol Kulubu"
+   },
    "pen": {
     "intl": "Pendikspor",
     "intl_code": "pen",
     "us": "Pendikspor"
+   },
+   "umr": {
+    "intl": "Umraniyespor",
+    "intl_code": "umr",
+    "us": "Umraniyespor"
    }
   },
   "thai1": {
@@ -4229,15 +5007,45 @@
     "intl_code": "ajm",
     "us": "Ajman Club"
    },
+   "ald": {
+    "intl": "Al Dhafra SSC",
+    "intl_code": "ald",
+    "us": "Al Dhafra SSC"
+   },
+   "alw": {
+    "intl": "Al Wasl FC",
+    "intl_code": "aw",
+    "us": "Al Wasl FC"
+   },
    "and": {
     "intl": "Al-Nasr Dubai CSC",
     "intl_code": "and",
     "us": "Al-Nasr Dubai CSC"
    },
+   "awfu": {
+    "intl": "Al Wahda FC (UAE)",
+    "intl_code": "alw",
+    "us": "Al Wahda FC (UAE)"
+   },
+   "bny": {
+    "intl": "Baniyas Club",
+    "intl_code": "bny",
+    "us": "Baniyas Club"
+   },
    "dub": {
     "intl": "Dubai United FC",
     "intl_code": "dub",
     "us": "Dubai United FC"
+   },
+   "hat": {
+    "intl": "Hatta SC",
+    "intl_code": "hat",
+    "us": "Hatta SC"
+   },
+   "itt": {
+    "intl": "Ittihad Kalba FC",
+    "intl_code": "itt",
+    "us": "Ittihad Kalba FC"
    },
    "jaz": {
     "intl": "Al Jazira (UAE)",
@@ -4357,15 +5165,6 @@
  },
  "unpaired": [
   {
-   "candidates_at_kickoff": 23,
-   "name_hits": [],
-   "teams": [
-    "Mito Hollyhock",
-    "V-Varen Nagasaki"
-   ],
-   "us": "j1-mit-vvn-2026-11-29"
-  },
-  {
    "candidates_at_kickoff": 0,
    "name_hits": [],
    "teams": [
@@ -4393,7 +5192,7 @@
    "us": "fnl-ban-kla-2026-11-29"
   },
   {
-   "candidates_at_kickoff": 12,
+   "candidates_at_kickoff": 13,
    "name_hits": [],
    "teams": [
     "Star City FC",
@@ -4402,7 +5201,7 @@
    "us": "mysl-imi-kua-2026-11-29"
   },
   {
-   "candidates_at_kickoff": 12,
+   "candidates_at_kickoff": 13,
    "name_hits": [],
    "teams": [
     "Hobro IK",
@@ -4436,15 +5235,6 @@
     "AC Omonia Nicosia"
    ],
    "us": "cyp1-nea-omo-2026-11-30"
-  },
-  {
-   "candidates_at_kickoff": 2,
-   "name_hits": [],
-   "teams": [
-    "Ittihad Tanger",
-    "Hassania Union Sport Agadir"
-   ],
-   "us": "btla-itt-husa-2026-11-30"
   },
   {
    "candidates_at_kickoff": 0,
@@ -4576,15 +5366,6 @@
    "candidates_at_kickoff": 0,
    "name_hits": [],
    "teams": [
-    "Al Wahda FC (UAE)",
-    "Al Wasl FC"
-   ],
-   "us": "uaepl-awfu-alw-2026-12-03"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
     "PFK Mash AL Mubarek",
     "FK Neftchi Fargona"
    ],
@@ -4663,52 +5444,7 @@
    "us": "cyp1-kpm-apo-2026-12-02"
   },
   {
-   "candidates_at_kickoff": 9,
-   "name_hits": [],
-   "teams": [
-    "Aris Thessaloniki",
-    "Panserraikos FC"
-   ],
-   "us": "grcup-aris-pfa-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 9,
-   "name_hits": [],
-   "teams": [
-    "Atromitos Athinon",
-    "Nestos Chrysoupoli FC"
-   ],
-   "us": "grcup-atr-nch-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 9,
-   "name_hits": [],
-   "teams": [
-    "AE Kifisia FC",
-    "AE Larissa FC"
-   ],
-   "us": "grcup-kif-ael-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 9,
-   "name_hits": [],
-   "teams": [
-    "Olympiacos Piraeus",
-    "Panathinaikos Athens"
-   ],
-   "us": "grcup-oly-paa-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 9,
-   "name_hits": [],
-   "teams": [
-    "Niki Volou 1924 PAE",
-    "GS Marko"
-   ],
-   "us": "grcup-nvo-mar-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 9,
+   "candidates_at_kickoff": 11,
    "name_hits": [],
    "teams": [
     "Olympiakos Nicosia",
@@ -4717,7 +5453,7 @@
    "us": "cyp1-oly-ano-2026-12-02"
   },
   {
-   "candidates_at_kickoff": 9,
+   "candidates_at_kickoff": 11,
    "name_hits": [],
    "teams": [
     "Apollon Limassol",
@@ -4771,25 +5507,7 @@
    "us": "idnsl-pke-adb-2026-12-04"
   },
   {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Dewa United",
-    "Madura United"
-   ],
-   "us": "idnsl-dew-mau-2026-12-04"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Bhayangkara Presisi Lampung FC",
-    "Persija Jakarta"
-   ],
-   "us": "idnsl-bpi-pej-2026-12-04"
-  },
-  {
-   "candidates_at_kickoff": 0,
+   "candidates_at_kickoff": 2,
    "name_hits": [],
    "teams": [
     "Rayong FC",
@@ -4801,55 +5519,19 @@
    "candidates_at_kickoff": 0,
    "name_hits": [],
    "teams": [
-    "Hatta SC",
-    "Ittihad Kalba FC"
-   ],
-   "us": "uaepl-hat-itt-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
     "Kelantan Red Warrior FC",
     "Negeri Sembilan"
    ],
    "us": "mysl-kel-neg-2026-12-04"
   },
   {
-   "candidates_at_kickoff": 1,
-   "name_hits": [],
-   "teams": [
-    "Al Dhafra SSC",
-    "Baniyas Club"
-   ],
-   "us": "uaepl-ald-bny-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 1,
+   "candidates_at_kickoff": 3,
    "name_hits": [],
    "teams": [
     "Sharjah FC",
     "Khor Fakkan Club"
    ],
    "us": "uaepl-shj-khf-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 1,
-   "name_hits": [],
-   "teams": [
-    "PFC Slavia Sofia",
-    "POFC Botev Vratsa"
-   ],
-   "us": "pvl-sla-bvr-2026-12-04"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Aluminij Kidricevo",
-    "Mura Murska Sobota"
-   ],
-   "us": "svnp-alu-mur-2026-12-04"
   },
   {
    "candidates_at_kickoff": 0,
@@ -4870,7 +5552,7 @@
    "us": "atbl-alt-rbs-2026-12-04"
   },
   {
-   "candidates_at_kickoff": 1,
+   "candidates_at_kickoff": 2,
    "name_hits": [],
    "teams": [
     "Kolding IF",
@@ -4879,7 +5561,7 @@
    "us": "den1-kif-esb-2026-12-04"
   },
   {
-   "candidates_at_kickoff": 1,
+   "candidates_at_kickoff": 2,
    "name_hits": [],
    "teams": [
     "Aarhus Fremad",
@@ -4904,15 +5586,6 @@
     "SC Kriens"
    ],
    "us": "swcl-sny-sck-2026-12-04"
-  },
-  {
-   "candidates_at_kickoff": 2,
-   "name_hits": [],
-   "teams": [
-    "Cerezo Osaka",
-    "Mito Hollyhock"
-   ],
-   "us": "j1-cer-mit-2026-12-05"
   },
   {
    "candidates_at_kickoff": 0,
@@ -4960,7 +5633,7 @@
    "us": "thai1-sis-lam-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 3,
+   "candidates_at_kickoff": 4,
    "name_hits": [],
    "teams": [
     "Garuda Yaksa",
@@ -4969,16 +5642,7 @@
    "us": "idnsl-gar-sam-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 3,
-   "name_hits": [],
-   "teams": [
-    "Java United FC",
-    "Psim Yogyakarta"
-   ],
-   "us": "idnsl-mal-yog-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 3,
+   "candidates_at_kickoff": 4,
    "name_hits": [],
    "teams": [
     "Bangkok United FC",
@@ -4987,7 +5651,7 @@
    "us": "thai1-bgk-pat-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 3,
+   "candidates_at_kickoff": 4,
    "name_hits": [],
    "teams": [
     "Hillerod Fodbold",
@@ -5005,16 +5669,7 @@
    "us": "den1-ven-aab-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 2,
-   "name_hits": [],
-   "teams": [
-    "Manisa Futbol Kulubu",
-    "Bandirmaspor"
-   ],
-   "us": "tff1-man-bas-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 2,
+   "candidates_at_kickoff": 4,
    "name_hits": [],
    "teams": [
     "Selangor FC",
@@ -5023,121 +5678,13 @@
    "us": "mysl-sel-bru-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Calcio Desenzano",
-    "AC Carpi"
-   ],
-   "us": "serca-des-acc-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Dolomiti Bellunesi",
-    "AS Cittadella"
-   ],
-   "us": "serca-acd-cit-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Campobasso FC",
-    "Delfino Pescara"
-   ],
-   "us": "sercb-cam-pes-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "US Sambenedettese",
-    "Ravenna FC 1913"
-   ],
-   "us": "sercb-sam-rav-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "SEF Torres Sassari",
-    "AS Gubbio"
-   ],
-   "us": "sercb-tor-gub-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Inter Milano U23",
-    "SSC Bari"
-   ],
-   "us": "sercc-int-bar-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 2,
+   "candidates_at_kickoff": 4,
    "name_hits": [],
    "teams": [
     "FC CSKA 1948",
     "FC Lokomotiv 1929 Sofia"
    ],
    "us": "pvl-fcc-lso-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 1,
-   "name_hits": [],
-   "teams": [
-    "ES Troyes AC",
-    "Olympique Lyonnais"
-   ],
-   "us": "lg1-tro-lyo-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 1,
-   "name_hits": [],
-   "teams": [
-    "Everton FC",
-    "Fulham FC"
-   ],
-   "us": "epl-eve-ful-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 1,
-   "name_hits": [],
-   "teams": [
-    "Newcastle United FC",
-    "Sunderland AFC"
-   ],
-   "us": "epl-new-sun-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 1,
-   "name_hits": [],
-   "teams": [
-    "SS Lazio",
-    "Atalanta BC"
-   ],
-   "us": "sea-laz-ata-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 1,
-   "name_hits": [],
-   "teams": [
-    "FC Schalke 04",
-    "BV Borussia 09 Dortmund"
-   ],
-   "us": "bun-s04-bvb-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 2,
-   "name_hits": [],
-   "teams": [
-    "NK Rudes Zagreb",
-    "NK Istra 1961"
-   ],
-   "us": "hnl-rud-ist-2026-12-05"
   },
   {
    "candidates_at_kickoff": 0,
@@ -5149,7 +5696,7 @@
    "us": "ekst-cra-wlo-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 2,
+   "candidates_at_kickoff": 4,
    "name_hits": [],
    "teams": [
     "Olimpija Ljubljana",
@@ -5158,7 +5705,7 @@
    "us": "svnp-oli-kop-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 16,
+   "candidates_at_kickoff": 26,
    "name_hits": [],
    "teams": [
     "Peterborough United",
@@ -5167,88 +5714,7 @@
    "us": "efl1-pet-oxu-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 16,
-   "name_hits": [],
-   "teams": [
-    "Tranmere Rovers FC",
-    "Salford City"
-   ],
-   "us": "efl2-tra-sal-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 16,
-   "name_hits": [],
-   "teams": [
-    "Aldershot Town FC",
-    "Forest Green Rovers"
-   ],
-   "us": "engnl-ald-fgr-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 16,
-   "name_hits": [],
-   "teams": [
-    "Solihull Moors FC",
-    "Eastleigh FC"
-   ],
-   "us": "engnl-sol-efc-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 16,
-   "name_hits": [],
-   "teams": [
-    "Southend United",
-    "Harrogate Town"
-   ],
-   "us": "engnl-sou-hto-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 16,
-   "name_hits": [],
-   "teams": [
-    "Tamworth FC",
-    "Altrincham FC"
-   ],
-   "us": "engnl-tam-alt-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 16,
-   "name_hits": [],
-   "teams": [
-    "Worthing FC",
-    "Boston United FC"
-   ],
-   "us": "engnl-wor-bos-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 16,
-   "name_hits": [],
-   "teams": [
-    "Yeovil Town",
-    "Hartlepool United"
-   ],
-   "us": "engnl-yeo-har-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Estrela Amadora",
-    "Gil Vicente Barcelos"
-   ],
-   "us": "ligpor-esa-gil-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Rio Ave FC",
-    "Casa Pia Lisbon"
-   ],
-   "us": "ligpor-rav-cas-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 1,
+   "candidates_at_kickoff": 3,
    "name_hits": [],
    "teams": [
     "PFC CSKA Sofia",
@@ -5257,79 +5723,7 @@
    "us": "pvl-csk-ses-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 1,
-   "name_hits": [],
-   "teams": [
-    "Athletic Club",
-    "Real Madrid CF"
-   ],
-   "us": "lal-ath-rma-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "SV 07 Elversberg",
-    "VfB Stuttgart"
-   ],
-   "us": "bun-elv-stu-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Istanbulspor AS",
-    "Umraniyespor"
-   ],
-   "us": "tff1-ias-umr-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Forli FC",
-    "Spezia Calcio"
-   ],
-   "us": "sercb-for-spe-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Perugia Calcio Spa",
-    "Latina Calcio"
-   ],
-   "us": "sercb-pcs-lat-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Altamura Societa' Sportiva SRL",
-    "FC Crotone"
-   ],
-   "us": "sercc-alt-cor-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Casertana FC",
-    "Potenza Calcio"
-   ],
-   "us": "sercc-cfc-pot-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "AC Savoia 1908",
-    "Barletta Calcio"
-   ],
-   "us": "sercc-sav-bca-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
+   "candidates_at_kickoff": 4,
    "name_hits": [],
    "teams": [
     "APOEL Nikosia",
@@ -5338,7 +5732,7 @@
    "us": "cyp1-apo-oly-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 0,
+   "candidates_at_kickoff": 5,
    "name_hits": [],
    "teams": [
     "LKP Motor Lublin",
@@ -5347,7 +5741,7 @@
    "us": "ekst-mot-lpo-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 0,
+   "candidates_at_kickoff": 5,
    "name_hits": [],
    "teams": [
     "Nafta 1903 Lendava",
@@ -5356,7 +5750,7 @@
    "us": "svnp-naf-bri-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 0,
+   "candidates_at_kickoff": 4,
    "name_hits": [],
    "teams": [
     "TSV Hartberg",
@@ -5365,52 +5759,7 @@
    "us": "atbl-htb-gak-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Hassania Union Sport Agadir",
-    "Wydad Temara"
-   ],
-   "us": "btla-husa-wyt-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Stade Rennais FC 1901",
-    "Stade Brestois 29"
-   ],
-   "us": "lg1-ren-sbr-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Tottenham Hotspur FC",
-    "Arsenal FC"
-   ],
-   "us": "epl-tot-ars-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Juventus FC",
-    "Udinese Calcio"
-   ],
-   "us": "sea-juv-udi-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 1,
-   "name_hits": [],
-   "teams": [
-    "NK Slaven Belupo",
-    "HNK Hajduk Split"
-   ],
-   "us": "hnl-sla-haj-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 1,
+   "candidates_at_kickoff": 4,
    "name_hits": [],
    "teams": [
     "FC Vaduz",
@@ -5419,7 +5768,7 @@
    "us": "swsl-vad-yb-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 1,
+   "candidates_at_kickoff": 4,
    "name_hits": [],
    "teams": [
     "FC Thun",
@@ -5428,7 +5777,7 @@
    "us": "swsl-thu-luz-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 1,
+   "candidates_at_kickoff": 4,
    "name_hits": [],
    "teams": [
     "FC Aarau",
@@ -5437,31 +5786,13 @@
    "us": "swcl-aar-yvs-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 1,
+   "candidates_at_kickoff": 4,
    "name_hits": [],
    "teams": [
     "Stade Lausanne Ouchy",
     "FC Winterthur"
    ],
    "us": "swcl-slo-win-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 1,
-   "name_hits": [],
-   "teams": [
-    "Getafe CF",
-    "Valencia CF"
-   ],
-   "us": "lal-get-val-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Estoril Praia",
-    "Vitoria SC Guimaraes"
-   ],
-   "us": "ligpor-est-vit-2026-12-06"
   },
   {
    "candidates_at_kickoff": 0,
@@ -5473,25 +5804,7 @@
    "us": "atbl-scr-ask-2026-12-05"
   },
   {
-   "candidates_at_kickoff": 7,
-   "name_hits": [],
-   "teams": [
-    "Club Always Ready",
-    "Club Blooming"
-   ],
-   "us": "lpb-alw-blo-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Hannover 96",
-    "Hertha BSC"
-   ],
-   "us": "bun2-h96-bsc-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
+   "candidates_at_kickoff": 1,
    "name_hits": [],
    "teams": [
     "FC Zurich",
@@ -5507,227 +5820,8 @@
     "Legia Warszawa"
    ],
    "us": "ekst-kat-leg-2026-12-05"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Dundee FC",
-    "Celtic FC"
-   ],
-   "us": "scp-dfc-cel-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Falkirk FC",
-    "Motherwell FC"
-   ],
-   "us": "scp-fal-mot-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Heart of Midlothian FC",
-    "Aberdeen FC"
-   ],
-   "us": "scp-hmi-abe-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Kilmarnock FC",
-    "Hibernian FC"
-   ],
-   "us": "scp-kil-hib-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Rangers FC",
-    "Dundee United FC"
-   ],
-   "us": "scp-ran-dun-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "St Johnstone FC",
-    "St Mirren FC"
-   ],
-   "us": "scp-joh-stm-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 4,
-   "name_hits": [],
-   "teams": [
-    "Como 1907",
-    "US Cremonese"
-   ],
-   "us": "cop-com-cre-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Olympique de Marseille",
-    "OGC Nice"
-   ],
-   "us": "lg1-olm-ogc-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Club Atlético de Madrid",
-    "Real Betis Balompié"
-   ],
-   "us": "lal-atm-bet-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "AC Milan",
-    "Parma Calcio 1913"
-   ],
-   "us": "sea-mil-par-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "FC Famalicao",
-    "Academico de Viseu FC"
-   ],
-   "us": "ligpor-fam-acv-2026-12-06"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Club The Strongest",
-    "CA Nacional Potosí"
-   ],
-   "us": "lpb-str-nap-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Once Caldas",
-    "Independiente Medellín"
-   ],
-   "us": "lco-onc-dim-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "CA Paranaense",
-    "São Paulo FC"
-   ],
-   "us": "bra-cap-sao-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Clube do Remo",
-    "SC Corinthians Paulista"
-   ],
-   "us": "bra-cre-scp-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "CR Flamengo",
-    "Associação Chapecoense de Futebol"
-   ],
-   "us": "bra-fla-cha-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "CR Vasco da Gama",
-    "EC Vitória"
-   ],
-   "us": "bra-vas-vit-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Cruzeiro EC",
-    "SC Internacional"
-   ],
-   "us": "bra-cru-int-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "EC Bahia",
-    "CA Mineiro"
-   ],
-   "us": "bra-bah-cam-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Grêmio FBPA",
-    "Mirassol FC"
-   ],
-   "us": "bra-gre-mir-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Red Bull Bragantino",
-    "Fluminense FC"
-   ],
-   "us": "bra-bra-flu-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "Santos FC",
-    "Botafogo FR"
-   ],
-   "us": "bra-san-bot-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "SE Palmeiras",
-    "Coritiba FBC"
-   ],
-   "us": "bra-pal-cor-2026-12-02"
-  },
-  {
-   "candidates_at_kickoff": 0,
-   "name_hits": [],
-   "teams": [
-    "CD Oriente Petrolero",
-    "Club Bolívar"
-   ],
-   "us": "lpb-ori-bol-2026-12-02"
   }
  ],
- "us_events_refused": {
-  "leg_refused:outcomes_not_yes_no": 1,
-  "leg_refused:team_not_in_question": 1
- },
- "us_matches_with_three_verified_legs": 451
+ "us_events_refused": {},
+ "us_matches_with_three_verified_legs": 453
 }
