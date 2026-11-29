@@ -204,6 +204,34 @@ RA_INDEX_MAX_AGE_S = _f("PMUS_CRYPTO_RA_INDEX_MAX_AGE_S", "20")
 #: 1 = no index, no quote. 0 = fall back to the venue-mid jump pause alone.
 RA_REQUIRE_INDEX = os.getenv("PMUS_CRYPTO_RA_REQUIRE_INDEX",
                              "1").strip() != "0"
+# CONCENTRATION (owner 2026-11-29; every key default OFF / unchanged).
+#: the largest order the reward-aware mode may rest, per side. SEPARATE from
+#: the sports clip and never above what the EXISTING caps allow (see
+#: ra_clip_ceiling): configured higher, the lane quotes nothing and names
+#: the cap that would have to rise. Order size itself stays PMUS_CRYPTO_QTY.
+RA_CLIP = _d("PMUS_CRYPTO_RA_CLIP", "2")
+#: opening bids only inside this price band: where a book qualifies and
+#: where one clip lost in full is bounded by RA_PX_MAX x clip
+RA_PX_MIN = _d("PMUS_CRYPTO_RA_PX_MIN", "0.05")
+RA_PX_MAX = _d("PMUS_CRYPTO_RA_PX_MAX", "0.95")
+#: dollars of unpaired cost one market may hold ("" = contracts cap only)
+RA_MAX_UNPAIRED_USD = os.getenv("PMUS_CRYPTO_RA_MAX_UNPAIRED_USD",
+                                "").strip()
+#: 1 = opening quotes in ONE market at a time: the one whose book qualifies
+#: now and models the highest reward; the others keep completions only
+RA_CONCENTRATE = os.getenv("PMUS_CRYPTO_RA_CONCENTRATE", "0").strip() == "1"
+RA_FOCUS_DWELL_S = _f("PMUS_CRYPTO_RA_FOCUS_DWELL_S", "300")
+RA_FOCUS_SWITCH_RATIO = _f("PMUS_CRYPTO_RA_FOCUS_SWITCH_RATIO", "1.5")
+#: after any pull, openings return only once the market has been quotable
+#: (qualifying, no pause, no block) for this long without a break. 0 = off
+RA_REENTER_S = _f("PMUS_CRYPTO_RA_REENTER_S", "0")
+#: per-window stop: a market whose own result (bot's mark) is at or below
+#: minus this gets no new opening for the rest of its window. 0 = off
+RA_WINDOW_LOSS_USD = _d("PMUS_CRYPTO_RA_WINDOW_LOSS_USD", "0")
+#: per-day stop: the lane's result over markets ending on the current
+#: Eastern date at or below minus this stops every opening until the next
+#: date. 0 = off. Both are IN ADDITION to the latched PMUS_CRYPTO_LOSS_STOP.
+RA_DAY_LOSS_USD = _d("PMUS_CRYPTO_RA_DAY_LOSS_USD", "0")
 ASSET_PREFIX_1H = {"eth": "cpceth-eth-updown-1h-",
                    "sol": "cpcsol-sol-updown-1h-",
                    "xrp": "cpcxrp-xrp-updown-1h-"}
@@ -224,7 +252,16 @@ def ra_cfg() -> Optional[Dict[str, Any]]:
             "min_net_usd": str(RA_MIN_NET_USD),
             "jump_bps": RA_JUMP_BPS, "jump_window_s": RA_JUMP_WINDOW_S,
             "jump_pause_s": RA_JUMP_PAUSE_S,
-            "require_index": RA_REQUIRE_INDEX}
+            "require_index": RA_REQUIRE_INDEX,
+            "clip": str(RA_CLIP), "px_min": str(RA_PX_MIN),
+            "px_max": str(RA_PX_MAX),
+            "max_unpaired_usd": RA_MAX_UNPAIRED_USD,
+            "concentrate": RA_CONCENTRATE,
+            "focus_dwell_s": RA_FOCUS_DWELL_S,
+            "focus_switch_ratio": RA_FOCUS_SWITCH_RATIO,
+            "reenter_s": RA_REENTER_S,
+            "window_loss_usd": str(RA_WINDOW_LOSS_USD),
+            "day_loss_usd": str(RA_DAY_LOSS_USD)}
 
 
 def series_of(slug: str) -> Optional[str]:
@@ -739,16 +776,147 @@ def ra_identity_block(slug: str, terms: Any) -> Optional[str]:
     return None if why is None else "identity_unverified:" + why
 
 
-def ra_extend_ok(pos: Mapping[str, Any], side: str, qty: Any) -> bool:
-    """May an OPENING bid of `qty` rest on `side`? Flat or paired: yes. On
-    the heavier side: only while a full fill leaves the market's unpaired
-    contracts inside RA_MAX_UNPAIRED_QTY. Never on the lighter side (that
-    side is a completion)."""
+def ra_extend_ok(pos: Mapping[str, Any], side: str, qty: Any,
+                 px: Any = None, cost: Optional[Mapping[str, Any]] = None
+                 ) -> bool:
+    """May an OPENING bid of `qty` rest on `side`? Only while a full fill
+    leaves the market's unpaired contracts inside RA_MAX_UNPAIRED_QTY --
+    and, when RA_MAX_UNPAIRED_USD is set and the price is given, its
+    unpaired cost inside that. Never on the lighter side (that side is a
+    completion). An unreadable dollar cap refuses."""
     y, n = D(str(pos.get("YES") or 0)), D(str(pos.get("NO") or 0))
     mine, other = (y, n) if str(side).upper() == "YES" else (n, y)
     if mine < other:
         return False
-    return mine + D(str(qty)) - other <= RA_MAX_UNPAIRED_QTY
+    after = mine + D(str(qty)) - other
+    if after > RA_MAX_UNPAIRED_QTY:
+        return False
+    if RA_MAX_UNPAIRED_USD != "" and px is not None:
+        try:
+            cap = D(RA_MAX_UNPAIRED_USD)
+            sd = "YES" if str(side).upper() == "YES" else "NO"
+            held = D(str((cost or {}).get(sd) or 0))
+            avg_held = held / mine if mine > 0 else ZERO
+            usd = (mine - other) * avg_held + D(str(qty)) * D(str(px))
+            if not cap.is_finite() or usd > cap:
+                return False
+        except Exception:                                # noqa: BLE001
+            return False
+    return True
+
+
+def ra_clip_ceiling(*, per_market_usd: Any, campaign_usd: Any,
+                    residual_usd: Any, unmatched_total_usd: Any,
+                    pair_cap: Any) -> Tuple[D, str]:
+    """(largest whole clip the EXISTING caps allow, the cap that binds).
+    Two bids of one clip rest at once and cost up to the pair cap together;
+    one clip filled alone costs up to RA_PX_MAX each and must fit every
+    unpaired / loss bound. None of these caps is raised here: they are the
+    account's (sports RN1) caps, the crypto lane's own, and the crypto
+    loss stops."""
+    pc, px = D(str(pair_cap)), RA_PX_MAX
+    bounds = [(D(str(per_market_usd)) / pc, "per_market_usd"),
+              (PER_MARKET_USD / pc, "crypto_per_market_usd"),
+              (D(str(campaign_usd)) / pc, "campaign_spend_usd"),
+              (TOTAL_USD / pc, "crypto_total_usd"),
+              (D(str(residual_usd)) / px, "per_market_unpaired_usd"),
+              (D(str(unmatched_total_usd)) / px, "campaign_unpaired_usd"),
+              (LOSS_STOP_USD / px, "crypto_loss_stop_usd"),
+              (RA_MAX_UNPAIRED_QTY, "ra_max_unpaired_qty")]
+    if RA_MAX_UNPAIRED_USD != "":
+        bounds.append((D(RA_MAX_UNPAIRED_USD) / px, "ra_max_unpaired_usd"))
+    if RA_WINDOW_LOSS_USD > 0:
+        bounds.append((RA_WINDOW_LOSS_USD / px, "ra_window_loss_usd"))
+    if RA_DAY_LOSS_USD > 0:
+        bounds.append((RA_DAY_LOSS_USD / px, "ra_day_loss_usd"))
+    v, name = min(bounds, key=lambda b: b[0])
+    return max(ZERO, _floor(v, ONE)), name
+
+
+def ra_clip_block(**caps: Any) -> Optional[str]:
+    """Why the configured reward-aware clip may not be used, or None. An
+    unreadable cap refuses. The order size (QTY) may not exceed the clip."""
+    try:
+        ceil, name = ra_clip_ceiling(**caps)
+    except Exception as exc:                             # noqa: BLE001
+        return "ra_clip_caps_unreadable:" + type(exc).__name__
+    if RA_CLIP > ceil:
+        return "ra_clip_above_caps:%s>%s:%s" % (RA_CLIP, ceil, name)
+    if QTY > RA_CLIP:
+        return "ra_qty_above_clip:%s>%s" % (QTY, RA_CLIP)
+    return None
+
+
+def ra_window_pnl(mk: Mapping[str, Any]) -> D:
+    """One market's own result by the bot's mark (book_pnl of that market
+    alone): the figure the per-window stop reads."""
+    return book_pnl({"_": {**mk, "lane": LANE}})["usd"]
+
+
+def ra_day_key(when: Any) -> Optional[str]:
+    """The Eastern date an instant belongs to (the venue's reward day)."""
+    from src import pmus_crypto_period_identity as PI
+    t = when
+    if isinstance(when, (int, float)):
+        t = dt.datetime.fromtimestamp(float(when), dt.timezone.utc)
+    return PI.et_date(t)
+
+
+def ra_day_pnl(markets: Mapping[str, Mapping[str, Any]], now: float) -> D:
+    """The lane's result over crypto markets whose window ends on the
+    current Eastern date (settled at the venue's price, open ones at the
+    bot's mark, closed-and-unread ones with the lone leg at zero). A market
+    with no readable window end counts (fail closed)."""
+    today = ra_day_key(now)
+    pick = {}
+    for s, mk in lane_markets(markets).items():
+        day = ra_day_key(mk.get("window_end")) if mk.get("window_end") \
+            else None
+        if day is None or today is None or day == today:
+            pick[s] = mk
+    return book_pnl(pick)["usd"]
+
+
+def ra_score(*, book_md: Optional[Mapping[str, Any]],
+             program: Optional[Mapping[str, Any]], tick: Any,
+             c: Optional[Mapping[str, Any]] = None) -> float:
+    """What a FLAT two-sided quote would model in this market right now, in
+    dollars per hour on the conservative allocation basis; 0 when the book
+    does not qualify (our own size included) or no pair of bids fits.
+    Ranks markets for concentration; never money, never a gate on its own."""
+    if not program:
+        return 0.0
+    try:
+        q = ra_quotes(book_md=book_md, program=program, tick=tick,
+                      pos={"YES": 0, "NO": 0}, cost={"YES": 0, "NO": 0},
+                      c={**dict(c or {}), "ignore_net": True})
+        if not (q.get("YES") and q.get("NO")):
+            return 0.0
+        pool = float(program.get("pool") or program.get("rewardPool") or 0)
+        n = max(1, int(program.get("M_program") or 1))
+        return pool / n / 24.0 * float((q.get("model") or {}).get("share")
+                                       or 0.0)
+    except Exception:                                    # noqa: BLE001
+        return 0.0
+
+
+def ra_focus(scores: Mapping[str, float], current: Optional[str],
+             since: Optional[float], now: float) -> Optional[str]:
+    """The ONE market that may hold opening quotes. Keeps the current one
+    unless it scores nothing while another scores, or another has scored
+    RA_FOCUS_SWITCH_RATIO times as much and the dwell time has passed.
+    None when nothing scores (nothing qualifies anywhere)."""
+    live = {s: v for s, v in scores.items() if v > 0}
+    if not live:
+        return None
+    best = max(sorted(live), key=lambda s: live[s])
+    cur = live.get(current or "", 0.0)
+    if current not in live:
+        return best
+    if best != current and live[best] >= RA_FOCUS_SWITCH_RATIO * cur and \
+            (since is None or now - since >= RA_FOCUS_DWELL_S):
+        return best
+    return current
 
 
 def index_jump(series: Iterable[Tuple[Any, Any]], now: float,
@@ -892,7 +1060,8 @@ def ra_quotes(*, book_md: Optional[Mapping[str, Any]],
     touch_ok = bool(k.get("allow_touch", ALLOW_TOUCH))
     pcap = D(str(k.get("pair_cap", PAIR_CAP)))
     ccap = D(str(k.get("complete_max_pair", COMPLETE_MAX_PAIR)))
-    pmin, pmax = D(str(k.get("px_min", PX_MIN))), D(str(k.get("px_max", PX_MAX)))
+    pmin = max(D(str(k.get("px_min", PX_MIN))), RA_PX_MIN)
+    pmax = min(D(str(k.get("px_max", PX_MAX))), RA_PX_MAX)
     mcap = D(str(k.get("per_market_usd", PER_MARKET_USD)))
     frate = D(str(k.get("maker_fee_rate", MAKER_FEE_RATE)))
     t = D(str(tick))
@@ -1004,6 +1173,15 @@ def ra_quotes(*, book_md: Optional[Mapping[str, Any]],
         qs = [(s, chosen[s], q) for s in open_sides] + ([comp] if comp else [])
         m = assess(book_md, program, tick, qs, resting)
         out["model"] = m
+    if any(not ra_extend_ok(p, s, q, chosen[s], cs) for s in open_sides):
+        # one clip filled alone must fit the market's unpaired bounds
+        for s in open_sides:
+            out["why_" + s] = "ra_unpaired_cap"
+        return out
+    if k.get("ignore_net"):
+        for s in open_sides:
+            out[s] = {"px": chosen[s], "qty": q, "role": "open"}
+        return out
     net = ra_net(slug=slug, program=program, share=m.get("share") or 0,
                  seconds_left=seconds_left, paid_fraction=paid_fraction)
     out["ra"] = net

@@ -4764,7 +4764,8 @@ class Engine:
                                   unmatched=unm)
             for slug, mk in markets.items():
                 for oid, o in (mk.get("orders") or {}).items():
-                    if o.get("open") and D(str(o["qty"])) > rn1_max_clip():
+                    if o.get("open") and D(str(o["qty"])) > \
+                            self.order_clip(slug, o.get("stage")):
                         return self.latch("order_qty_exceeds_clip",
                                           slug=slug, order_id=oid,
                                           qty=o["qty"])
@@ -5981,8 +5982,39 @@ class Engine:
         them (owner 2026-11-27)."""
         if not (FINAL_GATE and RN1.ON):
             return None
-        return {"clip": D(str(rn1_max_clip())),
+        return {"clip": self.crypto_clip(),
                 "pair_cap": D(str(RN1.PAIR_CAP))}
+
+    def crypto_clip_caps(self) -> Dict[str, Any]:
+        """The EXISTING caps a reward-aware clip is validated against."""
+        return {"per_market_usd": RN1.PER_MARKET_USD,
+                "campaign_usd": RN1.TOTAL_SPEND_USD,
+                "residual_usd": RN1.RESIDUAL_CAP_USD,
+                "unmatched_total_usd": RN1.TOTAL_UNMATCHED_USD,
+                "pair_cap": RN1.PAIR_CAP}
+
+    def crypto_clip(self) -> D:
+        """The largest order a crypto-lane order may have. The account's
+        clip, unless reward-aware mode is on with a LARGER clip that the
+        existing caps allow (CR.ra_clip_block is None): then that clip, for
+        this lane's own stages on crypto markets only. Anything unreadable
+        or over a cap leaves the account's clip in force."""
+        base = D(str(rn1_max_clip()))
+        try:
+            if CR.RA_ON and CR.RA_CLIP > base and \
+                    CR.ra_clip_block(**self.crypto_clip_caps()) is None:
+                return D(str(CR.RA_CLIP))
+        except Exception:                                 # noqa: BLE001
+            pass
+        return base
+
+    def order_clip(self, slug: str, stage: Any) -> D:
+        """The clip the final gate and the safety latch hold one order to:
+        the account's clip for everything, the crypto lane's own clip for
+        its own stages on a crypto market (see crypto_clip)."""
+        if stage in CR.STAGES and CR.is_crypto(slug) and CR.tradable(slug):
+            return self.crypto_clip()
+        return D(str(rn1_max_clip()))
 
     def crypto_account_view(self) -> Optional[Mapping[str, Any]]:
         """The last account read if it is fresh enough to size risk on."""
@@ -6155,6 +6187,33 @@ class Engine:
         here) is missing or has just moved. No fair value, no forecast:
         the hourly directional model takes no part."""
         try:
+            why = CR.ra_clip_block(**self.crypto_clip_caps())
+            if why:
+                return why
+            st = self._crypto_state()
+            markets = self.b.d.get("markets") or {}
+            if CR.RA_WINDOW_LOSS_USD > 0:
+                if not mk.get("ra_window_stop") and \
+                        CR.ra_window_pnl(mk) <= -CR.RA_WINDOW_LOSS_USD:
+                    if isinstance(mk, dict):
+                        mk["ra_window_stop"] = now_iso()
+                    log("CRYPTO_WINDOW_LOSS_STOP", slug=slug,
+                        limit_usd=str(CR.RA_WINDOW_LOSS_USD),
+                        effect="no new opening in this market for the rest "
+                               "of its window; completions continue")
+                if mk.get("ra_window_stop"):
+                    return "ra_window_loss_stop"
+            if CR.RA_DAY_LOSS_USD > 0:
+                day = CR.ra_day_key(now)
+                if st.get("ra_day_stop") != day and \
+                        CR.ra_day_pnl(markets, now) <= -CR.RA_DAY_LOSS_USD:
+                    st["ra_day_stop"] = day
+                    log("CRYPTO_DAY_LOSS_STOP", day=day,
+                        limit_usd=str(CR.RA_DAY_LOSS_USD),
+                        effect="no new crypto opening until the next "
+                               "Eastern date; completions continue")
+                if day is None or st.get("ra_day_stop") == day:
+                    return "ra_day_loss_stop"
             ws = CR._ts(mk.get("window_start"))
             if ws is None:
                 return "crypto_window_start_unknown"
@@ -6171,9 +6230,47 @@ class Engine:
                 if isinstance(mk, dict):
                     mk["jump_pause_until"] = now + CR.RA_JUMP_PAUSE_S
                 return why
+            if CR.RA_CONCENTRATE and self.crypto_ra_focus(now) != slug:
+                return "ra_not_focus"
         except Exception as exc:                          # noqa: BLE001
             return "ra_state_unreadable:" + type(exc).__name__
         return None
+
+    def crypto_ra_focus(self, now: float) -> Optional[str]:
+        """The one crypto market that may hold opening quotes (reward-aware
+        concentration): scored from the feed's cached books -- a lookup,
+        never a request -- and kept in the book so a restart keeps it."""
+        st = self._crypto_state()
+        hit = self.__dict__.get("_ra_focus_at")
+        if hit is not None and now - hit[0] < 5.0:
+            return hit[1]
+        feed = self._crypto_feed()
+        markets = self.b.d.get("markets") or {}
+        scores: Dict[str, float] = {}
+        for s_ in self.active():
+            mk = markets.get(s_) or {}
+            if not CR.is_crypto_market(s_, mk) or not CR.tradable(s_):
+                continue
+            score = 0.0
+            if feed.fresh(s_) is None and mk.get("reward") and \
+                    not mk.get("ra_window_stop") and \
+                    CR.late_for(s_, mk, now) is None:
+                spec, _a = feed.spec(s_)
+                book, _b = feed.book(s_)
+                score = CR.ra_score(book_md=book, program=mk.get("reward"),
+                                    tick=spec["tick"],
+                                    c=self._crypto_quote_cfg())
+            scores[s_] = score
+        cur = (st.get("ra_focus") or {})
+        pick = CR.ra_focus(scores, cur.get("slug"), cur.get("since"), now)
+        if pick != cur.get("slug"):
+            st["ra_focus"] = {"slug": pick, "since": now}
+            log("CRYPTO_FOCUS", slug=pick, was=cur.get("slug"),
+                scores={k: round(v, 6) for k, v in scores.items()},
+                label="the one market that may hold opening quotes; "
+                      "modelled dollars per hour, not money")
+        self._ra_focus_at = (now, pick)
+        return pick
 
     def crypto_place_block(self, slug: str, side: str, px: D, qty: D,
                            stage: str, post_only: bool) -> Optional[str]:
@@ -6209,10 +6306,11 @@ class Engine:
             if need <= 0 or resting + D(str(qty)) > need + D("0.01"):
                 return "completion_would_not_reduce"
             return None
-        if y != n and not (CR.RA_ON and CR.ra_extend_ok(
-                {"YES": y, "NO": n}, side, qty)):
-            return "ra_unpaired_cap" if CR.RA_ON \
-                else "opening_while_unpaired"
+        if CR.RA_ON and not CR.ra_extend_ok(
+                {"YES": y, "NO": n}, side, qty, px, mk.get("cost")):
+            return "ra_unpaired_cap"
+        if y != n and not CR.RA_ON:
+            return "opening_while_unpaired"
         if D(str(qty)) > CR.QTY:
             return "qty_over_cap"
         gl = self.crypto_global_limits()
@@ -6592,6 +6690,20 @@ class Engine:
                 paid_fraction=rn1_paid_fraction() or 0, **qargs)
         else:
             q = CR.quotes(**qargs)
+        if CR.RA_ON and CR.RA_REENTER_S > 0:
+            # re-entry: after any break (no quotable pair, a pause, a
+            # block) openings return only once the market has been
+            # quotable without interruption for RA_REENTER_S
+            quotable = block is None and any(
+                q.get(s_) and q[s_]["role"] == "open"
+                for s_ in ("YES", "NO"))
+            if not quotable:
+                mk["ra_ok_since"] = None
+            else:
+                if mk.get("ra_ok_since") is None:
+                    mk["ra_ok_since"] = now
+                if now - float(mk["ra_ok_since"]) < CR.RA_REENTER_S:
+                    block = "ra_reenter_wait"
         self._crypto_observe(slug, mk, book, tick, resting, q, block,
                              arm["armed"])
         want: Dict[str, Any] = {}
@@ -6734,8 +6846,9 @@ class Engine:
                 return None
             if not post_only and not ALLOW_TAKER:
                 return "taker_not_authorized"
-            if q > rn1_max_clip():
-                return "size_above_maximum:%s>%s" % (q, rn1_max_clip())
+            clip = self.order_clip(slug, stage)
+            if q > clip:
+                return "size_above_maximum:%s>%s" % (q, clip)
             mk = self.b.m(slug)
             sd = "YES" if str(side).upper() == "YES" else "NO"
             ot = "NO" if sd == "YES" else "YES"

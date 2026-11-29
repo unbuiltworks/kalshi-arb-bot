@@ -187,7 +187,7 @@ def test_the_share_credited_is_that_of_the_size_actually_quoted(monkeypatch):
     """Configured 400: the $100 market cap allows 104, and 10 once $90.40
     is deployed. The net estimate is built on the share of the size that
     would actually rest, not of the configured 400."""
-    ra_on(monkeypatch, RA_PROBE=True, QTY=D("400"))
+    ra_on(monkeypatch, RA_PROBE=True, QTY=D("400"), RA_MAX_UNPAIRED_QTY=D("400"))
     c = {"pair_cap": "0.97", "complete_max_pair": "0.97"}
     big = RQ(c=c)
     small = RQ(c=c, capital_used="90.4")        # room: $9.60 = 10 pairs
@@ -331,7 +331,7 @@ def test_two_contracts_project_cents_and_fail_the_floor_on_every_basis(
 
 def test_positive_estimate_replenishes_and_is_labelled_inferred(monkeypatch):
     ra_on(monkeypatch, RA_ALLOCATION="per_contract_et_day",
-          QTY=D("400"), RA_FILLS_PER_HOUR="0.5")
+          QTY=D("400"), RA_MAX_UNPAIRED_QTY=D("400"), RA_FILLS_PER_HOUR="0.5")
     q = RQ(c={"pair_cap": "0.97", "complete_max_pair": "0.97"},
            max_leg_usd=None)
     # the conservative basis is under the $1 floor for the same quote
@@ -344,7 +344,7 @@ def test_positive_estimate_replenishes_and_is_labelled_inferred(monkeypatch):
 
 def test_estimate_turns_negative_when_cost_exceeds_reward(monkeypatch):
     ra_on(monkeypatch, RA_ALLOCATION="per_contract_et_day",
-          QTY=D("400"), RA_FILLS_PER_HOUR="200", RA_FILL_COST_USD="0.05")
+          QTY=D("400"), RA_MAX_UNPAIRED_QTY=D("400"), RA_FILLS_PER_HOUR="200", RA_FILL_COST_USD="0.05")
     q = RQ(c={"pair_cap": "0.97", "complete_max_pair": "0.97"})
     assert q["YES"] is None
     assert q["why_YES"].startswith("ra_net:net_not_positive")
@@ -354,7 +354,7 @@ def test_estimate_turns_negative_when_cost_exceeds_reward(monkeypatch):
 def test_paid_evidence_is_claimed_only_for_the_verified_hypothesis(
         monkeypatch):
     ra_on(monkeypatch, RA_ALLOCATION="per_contract_et_day",
-          RA_PAID_VERIFIED="per_contract_et_day", QTY=D("400"),
+          RA_PAID_VERIFIED="per_contract_et_day", QTY=D("400"), RA_MAX_UNPAIRED_QTY=D("400"),
           RA_FILLS_PER_HOUR="0.5")
     q = RQ(c={"pair_cap": "0.97", "complete_max_pair": "0.97"})
     assert q["ra"]["evidence"] == "PAID"
@@ -365,7 +365,7 @@ def test_paid_evidence_is_claimed_only_for_the_verified_hypothesis(
 
 def test_unknown_paid_fraction_credits_nothing(monkeypatch):
     ra_on(monkeypatch, RA_ALLOCATION="per_contract_et_day",
-          QTY=D("400"), RA_FILLS_PER_HOUR="0.5")
+          QTY=D("400"), RA_MAX_UNPAIRED_QTY=D("400"), RA_FILLS_PER_HOUR="0.5")
     q = RQ(c={"pair_cap": "0.97", "complete_max_pair": "0.97"},
            paid_fraction=0)
     assert q["YES"] is None and D(q["ra"]["reward_usd"]) == 0
@@ -952,3 +952,361 @@ def test_status_reports_crypto_attribution_under_its_own_key(ra):
     a = e.crypto_status()["attribution"]
     assert a["by_series"]["1d"]["rewards"]["skipped_usd"] == "0.02"
     assert a["by_series"]["1d"]["rewards"]["paid_usd"] == "0"
+
+
+# ================================================================ 29 Nov
+# Concentration: a reward-aware clip validated against the existing caps,
+# one market at a time, re-entry, per-window and per-day loss stops.
+
+CAPS = dict(per_market_usd="12", campaign_usd="60", residual_usd="3",
+            unmatched_total_usd="6", pair_cap="0.97")
+
+
+def test_concentration_settings_default_off():
+    assert CR.RA_CLIP == D("2") and CR.RA_CONCENTRATE is False
+    assert CR.RA_REENTER_S == 0
+    assert CR.RA_WINDOW_LOSS_USD == 0 and CR.RA_DAY_LOSS_USD == 0
+    assert CR.RA_MAX_UNPAIRED_USD == ""
+    assert (CR.RA_PX_MIN, CR.RA_PX_MAX) == (D("0.05"), D("0.95"))
+
+
+def test_clip_ceiling_is_the_tightest_existing_cap(monkeypatch):
+    """One clip filled alone at up to RA_PX_MAX must fit the per-market
+    unpaired cap: $3 / 0.95 -> 3 contracts. Narrowing the price band to
+    0.70 allows 4 ($3 / 0.70 = 4.28), where the contracts cap (4) binds."""
+    ra_on(monkeypatch)
+    assert CR.ra_clip_ceiling(**CAPS) == (D("3"), "per_market_unpaired_usd")
+    monkeypatch.setattr(CR, "RA_PX_MAX", D("0.70"))
+    assert CR.ra_clip_ceiling(**CAPS) == (D("4"), "ra_max_unpaired_qty")
+    monkeypatch.setattr(CR, "RA_MAX_UNPAIRED_QTY", D("50"))
+    assert CR.ra_clip_ceiling(**CAPS) == (D("4"), "per_market_unpaired_usd")
+    # with the unpaired caps out of the way the $12 market cap binds: two
+    # bids of one clip cost up to 0.97 together
+    big = dict(CAPS, residual_usd="100", unmatched_total_usd="100")
+    assert CR.ra_clip_ceiling(**big) == (D("12"), "per_market_usd")
+    # the crypto loss stops are caps too
+    monkeypatch.setattr(CR, "LOSS_STOP_USD", D("5"))
+    assert CR.ra_clip_ceiling(**big) == (D("7"), "crypto_loss_stop_usd")
+    monkeypatch.setattr(CR, "RA_WINDOW_LOSS_USD", D("2"))
+    assert CR.ra_clip_ceiling(**big) == (D("2"), "ra_window_loss_usd")
+
+
+def test_a_clip_above_the_existing_caps_is_refused_and_names_the_cap(
+        monkeypatch):
+    ra_on(monkeypatch, RA_CLIP=D("10"), QTY=D("10"))
+    assert CR.ra_clip_block(**CAPS) == \
+        "ra_clip_above_caps:10>3:per_market_unpaired_usd"
+    monkeypatch.setattr(CR, "RA_CLIP", D("3"))
+    assert CR.ra_clip_block(**CAPS) == "ra_qty_above_clip:10>3"
+    monkeypatch.setattr(CR, "QTY", D("3"))
+    assert CR.ra_clip_block(**CAPS) is None
+    assert CR.ra_clip_block(**dict(CAPS, residual_usd="x")).startswith(
+        "ra_clip_caps_unreadable")
+
+
+def test_our_own_size_can_make_a_book_qualify(monkeypatch):
+    """Quote only while the book qualifies INCLUDING our own size: 1,800 a
+    side inside the band fails Target Size (2,000); 200 of ours at the
+    second level carries each side to it."""
+    ra_on(monkeypatch, RA_PROBE=True, QTY=D("200"),
+          RA_MAX_UNPAIRED_QTY=D("200"), PER_MARKET_USD=D("1000"))
+    bk = book([(0.48, 300), (0.47, 1500)], [(0.50, 300), (0.51, 1500)])
+    small = RQ(bk, c={"clip": "2", "pair_cap": "0.97",
+                      "complete_max_pair": "0.97"})
+    assert small["YES"] is None
+    assert small["why_YES"] == "second_not_paying:target_size_not_met"
+    big = RQ(bk, c={"clip": "200", "pair_cap": "0.97",
+                    "complete_max_pair": "0.97"})
+    assert big["YES"]["qty"] == D("200") and big["model"]["pays"]
+    assert big["model"]["share"] > 0.03
+
+
+def test_openings_stay_inside_the_reward_aware_price_band(monkeypatch):
+    ra_on(monkeypatch, RA_PROBE=True, RA_PX_MIN=D("0.30"),
+          RA_PX_MAX=D("0.70"))
+    assert RQ()["YES"] is not None
+    q = RQ(around(0.78, 0.80))
+    assert q["YES"] is None and q["NO"] is None
+    assert "price_band" in (q["why_YES"], q["why_NO"])
+
+
+def test_unpaired_dollars_per_market_are_capped(monkeypatch):
+    ra_on(monkeypatch, RA_PROBE=True, QTY=D("4"),
+          RA_MAX_UNPAIRED_USD="1.50")
+    c = {"clip": "4", "pair_cap": "0.97", "complete_max_pair": "0.97"}
+    q = RQ(c=c)                       # 4 x 0.49 = 1.96 alone > 1.50
+    assert q["YES"] is None and q["why_YES"] == "ra_unpaired_cap"
+    monkeypatch.setattr(CR, "RA_MAX_UNPAIRED_USD", "2.00")
+    assert RQ(c=c)["YES"]["qty"] == D("4")
+    assert CR.ra_extend_ok({"YES": "0", "NO": "0"}, "YES", "4", "0.47")
+    assert not CR.ra_extend_ok({"YES": "2", "NO": "0"}, "YES", "2", "0.60",
+                               {"YES": "0.94", "NO": "0"})   # 0.94 + 1.20
+    monkeypatch.setattr(CR, "RA_MAX_UNPAIRED_USD", "not a number")
+    assert not CR.ra_extend_ok({"YES": "0", "NO": "0"}, "YES", "2", "0.47")
+
+
+def test_focus_keeps_one_market_and_switches_only_on_evidence(monkeypatch):
+    monkeypatch.setattr(CR, "RA_FOCUS_DWELL_S", 300.0)
+    monkeypatch.setattr(CR, "RA_FOCUS_SWITCH_RATIO", 1.5)
+    now = 10_000.0
+    assert CR.ra_focus({"a": 0.0, "b": 0.0}, None, None, now) is None
+    assert CR.ra_focus({"a": 0.2, "b": 0.5}, None, None, now) == "b"
+    # a little better elsewhere: stay
+    assert CR.ra_focus({"a": 0.6, "b": 0.5}, "b", now - 900, now) == "b"
+    # much better elsewhere but inside the dwell time: stay
+    assert CR.ra_focus({"a": 0.9, "b": 0.5}, "b", now - 60, now) == "b"
+    assert CR.ra_focus({"a": 0.9, "b": 0.5}, "b", now - 301, now) == "a"
+    # the current market stopped qualifying: move at once
+    assert CR.ra_focus({"a": 0.1, "b": 0.0}, "b", now - 5, now) == "a"
+    assert CR.ra_focus({"a": 0.1}, "gone", now - 5, now) == "a"
+
+
+def test_score_is_zero_unless_the_book_qualifies(monkeypatch):
+    ra_on(monkeypatch)
+    c = {"clip": "2", "pair_cap": "0.97", "complete_max_pair": "0.97"}
+    good = CR.ra_score(book_md=DEEP, program=PROG, tick=T, c=c)
+    assert good > 0
+    # conservative basis: pool / markets sharing / 24 h x modelled share
+    share = RQ(c={**c, "ignore_net": True})["model"]["share"]
+    assert good == pytest.approx(150 / 3 / 24 * share)
+    assert CR.ra_score(book_md=SOL_LIVE, program=PROG, tick=T, c=c) == 0
+    assert CR.ra_score(book_md=DEEP, program=None, tick=T, c=c) == 0
+    assert CR.ra_score(book_md={"bids": "x"}, program=PROG, tick=T, c=c) == 0
+
+
+def test_window_and_day_results_are_read_from_the_book(monkeypatch):
+    lost = held("2", "0", "0.94", "0", settle_px="0",
+                window_end=utc(-600).isoformat())
+    assert CR.ra_window_pnl(lost) == D("-0.94")
+    openm = held("2", "0", "0.94", "0", mark="-0.30",
+                 window_end=utc(600).isoformat())
+    assert CR.ra_window_pnl(openm) == D("-0.30")
+    monkeypatch.setattr(CR, "ra_day_key", lambda when: (
+        "D2" if isinstance(when, str) and when.startswith("old") else "D1"))
+    markets = {ETH: lost, SOL: openm,
+               XRP: {**held("2", "0", "1.00", "0", settle_px="0"),
+                     "window_end": "old"},
+               "aec-nba-x": {"pos": {"YES": "9", "NO": "0"},
+                             "cost": {"YES": "9", "NO": "0"}, "orders": {}}}
+    # yesterday's market and the sports market are not in today's figure
+    assert CR.ra_day_pnl(markets, time.time()) == D("-1.24")
+
+
+# ------------------------------------------------------------ engine
+
+@pytest.fixture
+def conc(tmp_path, monkeypatch):
+    """Reward-aware probe lane with a 4-contract crypto clip that the
+    EXISTING caps allow (price band capped at 0.70: 4 x 0.70 <= $3)."""
+    assert M.FINAL_GATE and M.rn1_max_clip() == D("2")
+    assert RN1.RESIDUAL_CAP_USD == D("3")
+    monkeypatch.setattr(RN1, "ON", True)
+    ra_on(monkeypatch, RA_PROBE=True, RA_CLIP=D("4"), QTY=D("4"),
+          RA_PX_MIN=D("0.30"), RA_PX_MAX=D("0.70"))
+    ra_arm(monkeypatch)
+    monkeypatch.setattr(M, "ACCOUNT_RISK_ON", True)
+    monkeypatch.setattr(M, "rn1_paid_fraction", lambda now=None: 0.858)
+    v = RV()
+    e = wire(M.Engine(v, M.Book(tmp_path / "s.json")), v)
+    fresh_meter(e)
+    return e, v
+
+
+def test_a_larger_crypto_clip_inside_the_caps_rests_and_trips_nothing(conc):
+    e, v = conc
+    assert e.crypto_clip() == D("4")
+    sel(e, v)
+    e.step_market(v.eth)
+    assert live(v, v.eth) == [("NO", D("0.49"), D("4"), "crypto_open"),
+                              ("YES", D("0.47"), D("4"), "crypto_open")]
+    e.safety_check(v.account())
+    assert e.safety_latch() is None
+    # the account's clip is unchanged for everything that is not this lane
+    assert e.order_clip("aec-nba-x", "rn1_open") == D("2")
+    assert e.order_clip(v.eth, "rn1_open") == D("2")
+    assert e.order_clip(v.btc, "crypto_open") == D("2")
+    assert e.final_gate("aec-nba-x", "YES", D("0.47"), D("4"),
+                        "rn1_open") == "size_above_maximum:4>2"
+    assert e.final_gate(v.eth, "YES", D("0.47"), D("5"), "crypto_open") == \
+        "size_above_maximum:5>4"
+
+
+def test_a_sports_order_above_the_account_clip_still_trips_the_latch(conc):
+    e, v = conc
+    sel(e, v)
+    e.step_market(v.eth)
+    mk = e.b.m("aec-nba-x")
+    mk["orders"]["s1"] = {"side": "YES", "px": "0.45", "qty": "4",
+                          "filled": "0", "open": True, "stage": "rn1_open"}
+    e.safety_check(v.account())
+    assert e.safety_latch()["why"] == "order_qty_exceeds_clip"
+
+
+def test_a_clip_the_caps_do_not_allow_places_nothing(conc, monkeypatch):
+    e, v = conc
+    monkeypatch.setattr(CR, "RA_CLIP", D("10"))
+    monkeypatch.setattr(CR, "QTY", D("10"))
+    ra_arm(monkeypatch)
+    assert CR.arm_state(time.time())["armed"]
+    assert e.crypto_clip() == D("2")           # the account's clip stands
+    sel(e, v)
+    e.step_market(v.eth)
+    assert not v.orders
+    assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()) == \
+        "qty_above_global_clip:10>2"
+    monkeypatch.setattr(CR, "QTY", D("2"))
+    assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()) == \
+        "ra_clip_above_caps:10>4:ra_max_unpaired_qty"
+    assert e.final_gate(v.eth, "YES", D("0.47"), D("10"), "crypto_open") == \
+        "size_above_maximum:10>2"
+
+
+def test_a_filled_clip_stays_inside_the_unpaired_caps(conc):
+    e, v = conc
+    sel(e, v)
+    e.step_market(v.eth)
+    yes = next(k for k, o in v.live(v.eth).items() if o["side"] == "YES")
+    v.fill(yes)
+    e.step_market(v.eth)
+    e.step_market(v.eth)
+    # 4 unpaired = the contracts cap: only the completion rests
+    assert live(v, v.eth) == [("NO", D("0.49"), D("4"), "crypto_complete")]
+    assert M.RN1.unmatched_usd(e.b.m(v.eth)["pos"], e.b.m(v.eth)["cost"]) \
+        <= RN1.RESIDUAL_CAP_USD
+    e.safety_check(v.account())
+    assert e.safety_latch() is None
+
+
+def test_concentration_quotes_one_market_at_a_time(conc, monkeypatch):
+    e, v = conc
+    monkeypatch.setattr(CR, "RA_CONCENTRATE", True)
+    ra_arm(monkeypatch)
+    v.books[v.sol] = SOL_LIVE                   # does not qualify one back
+    thin = book([(0.48, 900), (0.47, 900), (0.46, 1500)],
+                [(0.50, 900), (0.51, 900), (0.52, 1500)])
+    v.books[v.xrp] = thin                       # qualifies, smaller share
+    sel(e, v)
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    assert len(v.live(v.eth)) == 2
+    assert not v.live(v.sol) and not v.live(v.xrp)
+    assert e.b.d["crypto"]["ra_focus"]["slug"] == v.eth
+    assert e.crypto_block(v.xrp, e.b.m(v.xrp), time.time()) == "ra_not_focus"
+    # the focus market stops qualifying: quotes pulled there, focus moves
+    v.books[v.eth] = SOL_LIVE
+    e._ra_focus_at = None
+    for s in (v.eth, v.sol, v.xrp):
+        e.step_market(s)
+    assert not v.live(v.eth) and len(v.live(v.xrp)) == 2
+    assert e.b.d["crypto"]["ra_focus"]["slug"] == v.xrp
+
+
+def test_a_completion_keeps_working_outside_the_focus_market(conc,
+                                                              monkeypatch):
+    e, v = conc
+    monkeypatch.setattr(CR, "RA_CONCENTRATE", True)
+    ra_arm(monkeypatch)
+    sel(e, v)
+    e.step_market(v.eth)
+    yes = next(k for k, o in v.live(v.eth).items() if o["side"] == "YES")
+    v.fill(yes)
+    e.step_market(v.eth)
+    v.books[v.eth] = SOL_LIVE                   # focus leaves ETH
+    e._ra_focus_at = None
+    e.step_market(v.eth)
+    focus = e.crypto_ra_focus(time.time())
+    assert focus in (v.sol, v.xrp)
+    e.step_market(focus)
+    stages = [o["stage"] for o in v.live(v.eth).values()]
+    assert stages == ["crypto_complete"]         # never forced, never pulled
+    assert len(v.live(focus)) == 2
+
+
+def test_re_entry_needs_an_unbroken_quotable_minute(conc, monkeypatch):
+    e, v = conc
+    monkeypatch.setattr(CR, "RA_REENTER_S", 60.0)
+    ra_arm(monkeypatch)
+    sel(e, v)
+    e.step_market(v.eth)
+    assert not v.orders                          # just became quotable
+    e.b.m(v.eth)["ra_ok_since"] = time.time() - 61
+    e.step_market(v.eth)
+    assert len(v.live(v.eth)) == 2
+    v.index_jump = {"eth": 0.002}                # a pull
+    e.step_market(v.eth)
+    assert not v.live(v.eth) and e.b.m(v.eth)["ra_ok_since"] is None
+    v.index_jump = {}
+    e.b.m(v.eth)["jump_pause_until"] = 0
+    e.step_market(v.eth)                         # pause over: wait again
+    assert not v.live(v.eth)
+    assert e.b.m(v.eth)["ra_ok_since"] is not None
+    e.b.m(v.eth)["ra_ok_since"] = time.time() - 61
+    e.step_market(v.eth)
+    assert len(v.live(v.eth)) == 2
+
+
+def test_per_window_loss_stop_latches_for_that_market_only(conc,
+                                                           monkeypatch):
+    e, v = conc
+    monkeypatch.setattr(CR, "RA_WINDOW_LOSS_USD", D("1"))
+    monkeypatch.setattr(CR, "RA_CLIP", D("1"))    # 1 x 0.70 <= $1 stop
+    monkeypatch.setattr(CR, "QTY", D("1"))
+    ra_arm(monkeypatch)
+    sel(e, v)
+    mk = e.b.m(v.eth)
+    mk["pos"], mk["cost"] = {"YES": "4", "NO": "0"}, {"YES": "1.88", "NO": "0"}
+    v.acct["positions"][v.eth] = D("4")
+    v.books[v.eth] = around(0.18, 0.20)           # mark 0.72 - 1.88
+    e.step_market(v.eth)
+    assert e.crypto_block(v.eth, mk, time.time()) == "ra_window_loss_stop"
+    assert all(o["stage"] == "crypto_complete"
+               for o in v.live(v.eth).values())
+    v.books[v.eth] = DEEP                         # recovery does not lift it
+    e.step_market(v.eth)
+    assert e.crypto_block(v.eth, mk, time.time()) == "ra_window_loss_stop"
+    e.step_market(v.sol)                          # another market: untouched
+    assert len(v.live(v.sol)) == 2
+
+
+def test_per_day_loss_stop_blocks_the_lane_until_the_next_date(conc,
+                                                               monkeypatch):
+    e, v = conc
+    monkeypatch.setattr(CR, "RA_DAY_LOSS_USD", D("1"))
+    monkeypatch.setattr(CR, "RA_CLIP", D("1"))
+    monkeypatch.setattr(CR, "QTY", D("1"))
+    ra_arm(monkeypatch)
+    day = ["2026-11-29"]
+    monkeypatch.setattr(CR, "ra_day_key", lambda when: day[0])
+    sel(e, v)
+    e.step_market(v.eth)
+    assert len(v.live(v.eth)) == 2
+    done = e.b.m("cpcsol-sol-updown-1h-2026-11-29-0200z")
+    done.update(lane="crypto", done=True, settle_px="0",
+                pos={"YES": "3", "NO": "0"}, cost={"YES": "1.50", "NO": "0"})
+    e.step_market(v.eth)
+    assert not v.live(v.eth)
+    assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()) == \
+        "ra_day_loss_stop"
+    assert e.crypto_block(v.xrp, e.b.m(v.xrp), time.time()) == \
+        "ra_day_loss_stop"
+    assert e.b.d["crypto"]["ra_day_stop"] == "2026-11-29"
+    # next Eastern date: yesterday's markets no longer count
+    day[0] = "2026-11-30"
+    monkeypatch.setattr(CR, "ra_day_pnl", lambda markets, now: D("0"))
+    assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()) is None
+
+
+def test_approval_must_repeat_the_concentration_settings(monkeypatch):
+    ra_on(monkeypatch, RA_PROBE=True, RA_CLIP=D("4"), QTY=D("4"))
+    ra_arm(monkeypatch)
+    assert CR.arm_state(time.time())["armed"]
+    for key, val in (("RA_CLIP", D("12")), ("RA_CONCENTRATE", True),
+                     ("RA_WINDOW_LOSS_USD", D("9")),
+                     ("RA_DAY_LOSS_USD", D("9")), ("RA_PX_MAX", D("0.9")),
+                     ("RA_MAX_UNPAIRED_USD", "50"), ("RA_REENTER_S", 5.0)):
+        old = getattr(CR, key)
+        monkeypatch.setattr(CR, key, val)
+        assert CR.arm_state(time.time())["why"] == \
+            "approval_mismatch:reward_aware", key
+        monkeypatch.setattr(CR, key, old)
+    assert CR.arm_state(time.time())["armed"]
