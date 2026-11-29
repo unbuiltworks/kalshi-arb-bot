@@ -4390,6 +4390,9 @@ class Engine:
             if CR.is_crypto_market(slug, mk):
                 CR.record_fill(mk, side, st["px"], new, mk.get("crypto_mid"),
                                time.time())
+                # adaptive inventory: a fill is evidence the price is
+                # moving -- no new opening here until the cool-down ends
+                mk["crypto_cooldown_until"] = time.time() + CR.FILL_COOLDOWN_S
             if RN1_NET_RANK:
                 self.rn1_net_forget(slug)
             late = None
@@ -6090,6 +6093,14 @@ class Engine:
                 "book_estimate_usd": str(CR.book_pnl(markets)["usd"]),
                 "loss_stop": st["loss_stop"], "market_days": st["days"],
                 "modelled_reward_usd": str(self.crypto_modelled_usd()),
+                "economics": {
+                    "scope": CR.pool_scope(), "mode": CR.ALLOC_MODE,
+                    "chosen": self.crypto_chosen(),
+                    "by_market": {s_: {k: o.get(k) for k in (
+                        "eligible", "reason", "net_per_dollar_hour",
+                        "reward_lower_usd", "cost_upper_usd")}
+                        for s_, o in (self.__dict__.get("_crypto_opps")
+                                      or {}).items()}},
                 "step_ms": {k: round(v_, 1) for k, v_ in
                             self.__dict__.pop("_crypto_ms", {}).items()},
                 "feed": self._crypto_feed().stats(),
@@ -6184,6 +6195,11 @@ class Engine:
         gl = self.crypto_global_limits()
         if gl and D(str(qty)) > gl["clip"]:
             return "qty_above_global_clip:%s>%s" % (qty, gl["clip"])
+        if time.time() < float(mk.get("crypto_cooldown_until") or 0):
+            return "fill_cooldown"
+        eb = self.crypto_economics_block(slug)
+        if eb:
+            return eb
         try:
             why = self.crypto_block(slug, mk, time.time())
             if why:
@@ -6388,7 +6404,8 @@ class Engine:
         No request is made here."""
         return self._crypto_feed().book(slug)
 
-    def _crypto_accrue(self, mk: Dict[str, Any], now: float) -> None:
+    def _crypto_accrue(self, mk: Dict[str, Any], now: float,
+                       slug: str = "") -> None:
         """MODELLED reward for the interval just ended, at the rate of the
         orders that rested through it. Gaps over two minutes accrue
         nothing. Never money."""
@@ -6399,7 +6416,118 @@ class Engine:
         if 0 < gap <= 120 and rate > 0:
             cm["usd"] = str(D(str(cm["usd"])) + D(str(rate * gap)))
             cm["resting_s"] = float(cm.get("resting_s") or 0.0) + gap
+        # share-seconds actually RESTED, booked to the programme period the
+        # interval began in (so a day's accrual follows the programme, not
+        # the market, across the daily rollover -- and is counted once)
+        rs, key = float(cm.get("rest_share") or 0.0), cm.get("rest_key")
+        if 0 < gap <= 120 and rs > 0 and key:
+            pm = self._crypto_periods().setdefault(key, {}).setdefault(
+                "markets", {}).setdefault(slug, {})
+            pm["rest_share_s"] = float(pm.get("rest_share_s") or 0.0) + \
+                rs * gap
         cm["t"] = now
+
+    def _crypto_periods(self) -> Dict[str, Any]:
+        """{period key: {"markets": {slug: observation}}}; the last few
+        periods only."""
+        st = self._crypto_state()
+        per = st.setdefault("periods", {})
+        for old in sorted(per)[:-6]:
+            per.pop(old, None)
+        return per
+
+    def _crypto_period(self, mk: Mapping[str, Any], now: float
+                       ) -> Optional[Dict[str, Any]]:
+        day, _hour, left = et_clock(now)
+        return CR.reward_period(mk.get("reward"), day, left)
+
+    def crypto_accrued(self, key: str) -> Dict[str, D]:
+        """Lower-bound reward already accrued in one programme period, per
+        market and in total, from share-seconds the lane actually rested
+        and the VERIFIED allocation (nothing without one)."""
+        sc = CR.pool_scope()
+        out: Dict[str, D] = {}
+        if not sc.get("verified"):
+            return out
+        markets = self.b.d.get("markets") or {}
+        for slug, pm in ((self._crypto_periods().get(key) or {})
+                         .get("markets") or {}).items():
+            alloc = (sc["allocation"] or {}).get(CR.asset_of(slug) or "")
+            prog = (markets.get(slug) or {}).get("reward") or {}
+            if alloc is None or not prog.get("pool"):
+                continue
+            out[slug] = D(str(prog["pool"])) * D(str(alloc)) * \
+                D(str(float(pm.get("rest_share_s") or 0.0) / 86400.0))
+        return out
+
+    def _crypto_opportunity(self, slug: str, mk: Dict[str, Any],
+                            q: Mapping[str, Any], rule: Mapping[str, Any],
+                            now: float) -> Dict[str, Any]:
+        """Observe this market's period, then price the opening the lane
+        would make (CR.opportunity). Cached for the ranking and for the
+        placement choke point."""
+        per = self._crypto_period(mk, now)
+        model = rule.get("model") or {}
+        elig = bool(rule.get("YES") and rule.get("NO") and model.get("pays"))
+        hist = None
+        if per is not None:
+            ps = self._crypto_periods().setdefault(per["key"], {})
+            CR.observe(ps, slug, now, elig, float(model.get("share") or 0.0)
+                       if elig else 0.0)
+            hist = ps["markets"][slug]
+        legs = [q[s_]["px"] * q[s_]["qty"] for s_ in ("YES", "NO")
+                if q.get(s_) and q[s_]["role"] == "open"]
+        acc = self.crypto_accrued(per["key"]) if per is not None else {}
+        sized = (q.get("model") or {}).get("share") if legs else 0
+        qty_rule = (rule.get("YES") or {}).get("qty") if elig else None
+        qty_sized = (q.get("YES") or {}).get("qty") if legs else None
+        # the model's share is for the configured size; scale it down to the
+        # size the lane would actually rest (a smaller order scores less,
+        # so this never overstates it)
+        try:
+            share_now = float(model.get("share") or 0.0) * (
+                float(qty_sized) / float(qty_rule)) if (
+                    qty_rule and qty_sized) else float(sized or 0.0)
+        except Exception:                                 # noqa: BLE001
+            share_now = 0.0
+        opp = CR.opportunity(
+            program=mk.get("reward"), asset=CR.asset_of(slug), period=per,
+            hist=hist, share_now=share_now, legs_usd=legs,
+            accrued_market_usd=acc.get(slug, D(0)),
+            accrued_period_usd=sum(acc.values(), D(0)),
+            loss_frac=CR.measured_loss_frac(self.b.d.get("markets") or {}))
+        opp["t"] = time.monotonic()
+        opp["period"] = None if per is None else per["key"]
+        self.__dict__.setdefault("_crypto_opps", {})[slug] = opp
+        return opp
+
+    def crypto_chosen(self) -> List[str]:
+        """Markets the economics allow to open right now, best first."""
+        now = time.monotonic()
+        markets = self.b.d.get("markets") or {}
+        opps = {s_: o for s_, o in (self.__dict__.get("_crypto_opps")
+                                    or {}).items()
+                if now - float(o.get("t") or 0) <= CR.OPP_MAX_AGE_S
+                and not (markets.get(s_) or {}).get("done", True)}
+        holders = [s_ for s_, m_ in CR.lane_markets(markets).items()
+                   if any(o.get("open") and o.get("stage") == CR.STAGE_OPEN
+                          for o in (m_.get("orders") or {}).values())]
+        return CR.choose(opps, holders)
+
+    def crypto_economics_block(self, slug: str) -> Optional[str]:
+        """Why the reward economics forbid a NEW opening here, or None.
+        No fresh evaluation is a refusal."""
+        if not CR.ECON_GATE:
+            return None
+        o = (self.__dict__.get("_crypto_opps") or {}).get(slug)
+        if o is None or time.monotonic() - float(o.get("t") or 0) > \
+                CR.OPP_MAX_AGE_S:
+            return "economics_not_evaluated"
+        if not o.get("eligible"):
+            return "economics:" + str(o.get("reason"))
+        if slug not in self.crypto_chosen():
+            return "not_best_opportunity"
+        return None
 
     def _crypto_tape(self):
         """The lane's bounded observation tape (src/pmus_crypto_tape.py),
@@ -6419,7 +6547,9 @@ class Engine:
 
     def _crypto_observe(self, slug: str, mk: Mapping, book: Mapping,
                         tick: D, resting: list, sized: Mapping,
-                        block: Optional[str], armed: bool) -> None:
+                        block: Optional[str], armed: bool,
+                        rule: Optional[Mapping] = None,
+                        opp: Optional[Mapping] = None) -> None:
         """Record the depth and what the venue rule ALONE would quote on a
         flat market at the configured size -- before gates, the loss budget
         and the caps -- plus what the lane actually decided (`sized`).
@@ -6428,9 +6558,10 @@ class Engine:
         if tape is None or not tape.due(slug):
             return
         try:
-            q = CR.quotes(book_md=book, program=mk.get("reward"), tick=tick,
-                          pos={"YES": 0, "NO": 0}, cost={"YES": 0, "NO": 0},
-                          resting=resting)
+            q = rule if rule else CR.quotes(
+                book_md=book, program=mk.get("reward"), tick=tick,
+                pos={"YES": 0, "NO": 0}, cost={"YES": 0, "NO": 0},
+                resting=resting)
             m = q.get("model") or {}
             obs = {"best": q.get("best"), "block": block, "armed": armed,
                    "quote": {s_: (None if q.get(s_) is None else
@@ -6449,6 +6580,13 @@ class Engine:
                    "sized_why": {s_: sized.get("why_" + s_)
                                  for s_ in ("YES", "NO")},
                    "pos": dict(mk.get("pos") or {}),
+                   "econ": None if opp is None else {
+                       k: opp.get(k) for k in (
+                           "eligible", "reason", "basis", "share_lower",
+                           "qualifying_lower", "allocation_lower",
+                           "reward_lower_usd", "cost_upper_usd",
+                           "net_lower_usd", "net_per_dollar_hour",
+                           "period")},
                    "label": "MODELLED observation; not a fill, not a "
                             "reward"}
         except Exception:                                 # noqa: BLE001
@@ -6494,9 +6632,10 @@ class Engine:
         mid = (D(str(bbo["bid"])) + D(str(bbo["ask"]))) / 2
         mk["crypto_mid"] = str(mid)
         CR.update_markouts(mk, mid, now)
-        self._crypto_accrue(mk, now)
+        self._crypto_accrue(mk, now, slug)
         cm = mk["crypto_model"]
         cm["rate_usd_s"] = 0.0          # set again below if quotes rest
+        cm["rest_share"], cm["rest_key"] = 0.0, None
         arm = CR.arm_state(now)
         stop = self.crypto_loss_stopped()
         block = self.crypto_block(slug, mk, now)
@@ -6522,13 +6661,27 @@ class Engine:
                       capital_used=CR.market_capital(
                           {**mk, "orders": {}})["filled"],
                       max_leg_usd=leg, c=self._crypto_quote_cfg())
+        # what the venue rule ALONE would quote on a flat market at the
+        # configured size: the period observation and the tape use it
+        try:
+            rule = CR.quotes(book_md=book, program=mk.get("reward"),
+                             tick=tick, pos={"YES": 0, "NO": 0},
+                             cost={"YES": 0, "NO": 0}, resting=resting)
+        except Exception:                                 # noqa: BLE001
+            rule = {}
+        opp = self._crypto_opportunity(slug, mk, q, rule, now)
+        if now < float(mk.get("crypto_cooldown_until") or 0):
+            block = block or "fill_cooldown"
         self._crypto_observe(slug, mk, book, tick, resting, q, block,
-                             arm["armed"])
+                             arm["armed"], rule, opp)
         want: Dict[str, Any] = {}
         why: Dict[str, Any] = {}
+        eb = None if block else self.crypto_economics_block(slug)
         for side in ("YES", "NO"):
             tg = q.get(side)
             why[side] = q.get("why_" + side) or q.get("why")
+            if tg and tg["role"] == "open" and eb:
+                tg, why[side] = None, eb
             if tg and (stop or not CR.ON):
                 tg, why[side] = None, ("crypto_loss_stop" if stop
                                        else "crypto_off")
@@ -6588,6 +6741,12 @@ class Engine:
                     "pays", "why_not", "yes_inside", "no_inside",
                     "yes_ticks_from_best", "no_ticks_from_best",
                     "bid_adj_px", "ask_adj_px", "bid_raw", "ask_raw")},
+                economics={k: opp.get(k) for k in (
+                    "eligible", "reason", "basis", "share_lower",
+                    "qualifying_lower", "reward_lower_usd",
+                    "cost_upper_usd", "net_lower_usd",
+                    "net_per_dollar_hour", "period")},
+                chosen=self.crypto_chosen(),
                 modelled={"share": model.get("share"),
                           "usd_day": model.get("usd_day"),
                           "markets_sharing_pool":
@@ -6637,8 +6796,10 @@ class Engine:
                     D(o["qty"]) - D(o.get("filled") or "0"))
                    for oid, o in open_orders.items() if o.get("open")]
             try:
-                cm["rate_usd_s"] = CR.assess(book, mk["reward"], tick, live,
-                                             was)["rate_usd_s"]
+                am = CR.assess(book, mk["reward"], tick, live, was)
+                cm["rate_usd_s"] = am["rate_usd_s"]
+                cm["rest_share"] = float(am["share"] or 0.0)
+                cm["rest_key"] = opp.get("period")
             except Exception as exc:                      # noqa: BLE001
                 log("crypto_model_error", slug=slug, err=str(exc)[:120])
         self.b.save()

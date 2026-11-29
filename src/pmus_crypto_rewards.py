@@ -149,6 +149,48 @@ COUNT_PAIRED = os.getenv("PMUS_CRYPTO_COUNT_PAIRED", "1").strip() != "0"
 #: lose more than the stop; the approval must say so explicitly.
 HARD_LOSS_BUDGET = os.getenv("PMUS_CRYPTO_HARD_LOSS_BUDGET",
                              "1").strip() != "0"
+# ---- REWARD ECONOMICS (owner 2026-11-28/29). Every opening of this lane is
+# reward-dependent: it has no trading edge of its own, so it may rest only
+# where a CONSERVATIVE reward scenario, net of expected fill loss, is
+# positive -- and never on an unverified pool.
+#: The gate itself is not a setting: with unknown allocation or period the
+#: lane's openings fail closed. (Tests of the lane's other limits switch it
+#: off in their fixture; nothing in configuration can.)
+ECON_GATE = True
+#: verified LOWER BOUND of each market's fraction of its shared pool, as
+#: JSON {"eth": "0.2", ...}, from venue evidence. Unset -> unverified. An
+#: equal split or a whole pool is never assumed.
+ALLOCATION_ENV = "PMUS_CRYPTO_POOL_ALLOCATION"
+#: over what the venue tests its $1.00 payout minimum: "program_period"
+#: (the markets of one programme add up over its period) or "market".
+#: Unset or anything else -> unverified.
+PAYOUT_SCOPE_ENV = "PMUS_CRYPTO_PAYOUT_SCOPE"
+PAYOUT_SCOPES = ("program_period", "market")
+#: until MIN_OBS_S of this period has been observed, the fraction of the
+#: remaining period expected to qualify is this prior. 0 = no quote before
+#: the lane has watched the period (observe first, then quote).
+QUALIFY_PRIOR = _d("PMUS_CRYPTO_QUALIFY_PRIOR", "0")
+MIN_OBS_S = _f("PMUS_CRYPTO_MIN_OBS_S", "1800")
+#: expected fill loss, upper bounds: chance per day that a resting pair is
+#: hit on one side, and the fraction of that leg's cost then lost. Once
+#: MARKOUT_MIN_FILLS fills have a 300 s markout, a WORSE measured loss
+#: replaces the assumption (never a better one).
+FILL_PROB_DAY_UPPER = _d("PMUS_CRYPTO_FILL_PROB_DAY_UPPER", "1")
+FILL_LOSS_FRAC_UPPER = _d("PMUS_CRYPTO_FILL_LOSS_FRAC_UPPER", "0.10")
+MARKOUT_MIN_FILLS = 5
+#: "concentrate": only the CONCENTRATE_K best eligible markets by net return
+#: per dollar-hour may open, each sized from the whole remaining loss
+#: budget. "equal": every eligible market, the budget split evenly.
+ALLOC_MODE = (os.getenv("PMUS_CRYPTO_ALLOC_MODE", "concentrate").strip()
+              .lower())
+CONCENTRATE_K = max(1, _i("PMUS_CRYPTO_CONCENTRATE_K", "1"))
+#: a challenger replaces a market already quoted only if its net return per
+#: dollar-hour is this many times better (no flapping between markets)
+SWITCH_GAIN = _d("PMUS_CRYPTO_SWITCH_GAIN", "1.25")
+#: after any fill in a market, no NEW opening there for this long: a fill
+#: is itself evidence the price is moving
+FILL_COOLDOWN_S = _f("PMUS_CRYPTO_FILL_COOLDOWN_S", "900")
+OPP_MAX_AGE_S = 120.0
 MARKOUT_S = (60, 300, 1800)
 PAYOUT_FLOOR_USD = D("1.00")
 
@@ -168,7 +210,226 @@ def cfg() -> Dict[str, Any]:
             "px_min": str(PX_MIN), "px_max": str(PX_MAX),
             "maker_fee_rate": str(MAKER_FEE_RATE), "cutoff_s": CUTOFF_S,
             "market_days": MARKET_DAYS, "count_paired": COUNT_PAIRED,
+            "economics": {"gate": ECON_GATE, "scope": pool_scope(),
+                          "qualify_prior": str(QUALIFY_PRIOR),
+                          "min_obs_s": MIN_OBS_S,
+                          "fill_prob_day_upper": str(FILL_PROB_DAY_UPPER),
+                          "fill_loss_frac_upper": str(FILL_LOSS_FRAC_UPPER),
+                          "alloc_mode": ALLOC_MODE,
+                          "concentrate_k": CONCENTRATE_K,
+                          "switch_gain": str(SWITCH_GAIN),
+                          "fill_cooldown_s": FILL_COOLDOWN_S},
             "taker": "none: this lane has no taker path"}
+
+
+# ------------------------------------------------------------- pool scope
+
+def pool_scope(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
+    """{"verified": bool, "why", "allocation": {asset: str}, "payout_scope"}.
+    Verified only when BOTH the allocation lower bounds and the payout
+    scope are configured and readable. Fractions must lie in (0, 1] and sum
+    to at most 1 over the pilot assets; a missing asset has none."""
+    env = os.environ if env is None else env
+
+    def no(why: str) -> Dict[str, Any]:
+        return {"verified": False, "why": why, "allocation": {},
+                "payout_scope": None}
+    raw = str(env.get(ALLOCATION_ENV, "") or "").strip()
+    scope = str(env.get(PAYOUT_SCOPE_ENV, "") or "").strip().lower()
+    if not raw:
+        return no("allocation_unset")
+    try:
+        d = json.loads(raw)
+        if not isinstance(d, Mapping) or not d:
+            return no("allocation_unreadable")
+        alloc = {}
+        for k, v in d.items():
+            a = str(k).strip().lower()
+            x = D(str(v))
+            if isinstance(v, bool) or a not in ASSET_PREFIX or \
+                    not x.is_finite() or not ZERO < x <= ONE:
+                return no("allocation_unreadable")
+            alloc[a] = x
+        if sum(alloc.values(), ZERO) > ONE:
+            return no("allocation_over_one")
+    except Exception:                                    # noqa: BLE001
+        return no("allocation_unreadable")
+    if scope not in PAYOUT_SCOPES:
+        return no("payout_scope_unset")
+    return {"verified": True, "why": None,
+            "allocation": {a: str(x) for a, x in sorted(alloc.items())},
+            "payout_scope": scope}
+
+
+def reward_period(program: Optional[Mapping[str, Any]], et_day: str,
+                  left_s: float) -> Optional[Dict[str, Any]]:
+    """The reward period a programme row is in now, or None when it is not
+    one this lane understands (then nothing reward-dependent opens).
+    daily_event / daily: the venue's day, midnight to midnight Eastern --
+    NOT the market's own window. Key = programId|period|ET day, so the
+    markets of one programme, and a market and its next-day successor, fall
+    in the same or the right period without being counted twice."""
+    if not program or program.get("period") not in ("daily_event", "daily"):
+        return None
+    pid = str(program.get("programId") or "")
+    if not pid or not et_day or not 0 < float(left_s) <= 86400:
+        return None
+    return {"key": "%s|%s|%s" % (pid, program.get("period"), et_day),
+            "period_s": 86400.0, "remaining_s": float(left_s)}
+
+
+def observe(pstate: Dict[str, Any], slug: str, now: float, eligible: bool,
+            share: float, max_gap_s: float = 120.0) -> None:
+    """Add the interval since the last look to one market's record for
+    this period: time watched, time the rule could quote both sides and be
+    paid, and the share it would have had. A gap over max_gap_s (restart,
+    stalled feed) is NOT counted as watched."""
+    m = pstate.setdefault("markets", {}).setdefault(
+        slug, {"obs_s": 0.0, "elig_s": 0.0, "share_s": 0.0,
+               "rest_share_s": 0.0, "t": None, "elig": False, "share": 0.0})
+    last = m.get("t")
+    if last is not None:
+        gap = now - float(last)
+        if 0 < gap <= max_gap_s:
+            m["obs_s"] += gap
+            if m.get("elig"):                # state held over the interval
+                m["elig_s"] += gap
+                m["share_s"] += float(m.get("share") or 0.0) * gap
+    m.update(t=now, elig=bool(eligible), share=float(share or 0.0))
+
+
+def measured_loss_frac(markets: Mapping[str, Mapping[str, Any]]
+                       ) -> Optional[D]:
+    """Fraction of a filled leg's cost lost at the 300 s markout, over the
+    lane's own fills, once there are MARKOUT_MIN_FILLS of them. None before
+    that. Negative markouts only raise it: a gain is not counted as zero
+    loss going forward, it is simply not a loss."""
+    n = 0
+    loss = paid = ZERO
+    for mk in lane_markets(markets).values():
+        for f in mk.get("crypto_fills") or ():
+            mo = (f.get("mo") or {}).get("300")
+            if mo is None:
+                continue
+            n += 1
+            q = D(str(f["qty"]))
+            paid += D(str(f["px"])) * q
+            loss += max(ZERO, -D(str(mo))) * q
+    if n < MARKOUT_MIN_FILLS or paid <= 0:
+        return None
+    return loss / paid
+
+
+def opportunity(*, program: Optional[Mapping[str, Any]], asset: Optional[str],
+                period: Optional[Mapping[str, Any]],
+                hist: Optional[Mapping[str, Any]], share_now: Any,
+                legs_usd: Iterable[Any], accrued_market_usd: Any = 0,
+                accrued_period_usd: Any = 0,
+                loss_frac: Optional[D] = None,
+                scope: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    """One market's CONSERVATIVE reward economics for opening the given
+    quote (legs_usd = notional of each resting leg). Fails closed on an
+    unverified pool, an unknown period, or anything unreadable.
+
+      share        the lower of the share now and the period's time average
+      qualifying   observed fraction of the period in which the rule could
+                   quote and be paid (QUALIFY_PRIOR before MIN_OBS_S)
+      cost         fill-probability upper bound x loss-fraction upper bound
+                   x the dearest leg (the leg a one-sided fill leaves)
+      reward       src/pmus_crypto_reward_economics.evaluate: verified
+                   allocation, no accrued reward re-counted, $1.00 floor
+                   over the configured payout scope
+      net_per_dollar_hour   net / (resting notional x hours remaining)
+    """
+    from src import pmus_crypto_reward_economics as RE
+    sc = pool_scope() if scope is None else scope
+    out: Dict[str, Any] = {"eligible": False, "net_per_dollar_hour": None,
+                           "label": "modelled_not_paid"}
+    if not sc.get("verified"):
+        return dict(out, reason="reward_scope_unverified:%s" % sc.get("why"))
+    if period is None:
+        return dict(out, reason="reward_period_unknown")
+    alloc = (sc.get("allocation") or {}).get(asset or "")
+    if alloc is None:
+        return dict(out, reason="reward_scope_unverified:no_allocation_for_"
+                    + str(asset))
+    try:
+        legs = [D(str(x)) for x in legs_usd]
+        if not legs or any(x <= 0 for x in legs):
+            return dict(out, reason="no_quote")
+        h = hist or {}
+        obs, elig = float(h.get("obs_s") or 0), float(h.get("elig_s") or 0)
+        snap = D(str(share_now or 0))
+        if obs >= MIN_OBS_S and obs > 0:
+            qual = D(str(elig / obs))
+            avg_share = D(str(float(h.get("share_s") or 0) / elig)) \
+                if elig > 0 else ZERO
+            share = min(snap, avg_share)
+            basis = "observed"
+        else:
+            qual, share, basis = QUALIFY_PRIOR, snap, "prior"
+        qual = max(ZERO, min(ONE, qual))
+        share = max(ZERO, min(ONE, share))
+        lf = FILL_LOSS_FRAC_UPPER if loss_frac is None \
+            else max(FILL_LOSS_FRAC_UPPER, D(str(loss_frac)))
+        rem = D(str(period["remaining_s"]))
+        prob = min(ONE, FILL_PROB_DAY_UPPER * rem / D(86400))
+        cost = prob * min(ONE, lf) * max(legs)
+        pool = D(str(program.get("pool")))
+        mine = D(str(accrued_market_usd or 0))
+        floor_acc = D(str(accrued_period_usd or 0)) \
+            if sc.get("payout_scope") == "program_period" else mine
+        ev = RE.evaluate(
+            pool=pool, period_seconds=period["period_s"],
+            remaining_seconds=rem, share_lower=share,
+            qualifying_fraction_lower=qual, allocation_lower=alloc,
+            accrued_lower=min(mine, pool * D(str(alloc))),
+            incremental_cost_upper=cost, scope_verified=True,
+            floor_accrued_lower=max(min(floor_acc, pool),
+                                    min(mine, pool * D(str(alloc)))))
+    except Exception as exc:                             # noqa: BLE001
+        return dict(out, reason="economics_unreadable:" + type(exc).__name__)
+    capital = sum(legs, ZERO)
+    hours = rem / D(3600)
+    net = ev.get("net_lower")
+    out.update(
+        eligible=bool(ev.get("eligible")),
+        reason=ev.get("reason"), basis=basis,
+        share_lower=str(share), qualifying_lower=str(qual),
+        allocation_lower=str(alloc), payout_scope=sc.get("payout_scope"),
+        reward_lower_usd=str(ev.get("incremental_reward")),
+        cost_upper_usd=str(cost), net_lower_usd=None if net is None
+        else str(net), capital_usd=str(capital),
+        remaining_h=str(hours.quantize(D("0.01"))),
+        net_per_dollar_hour=None if net is None or capital <= 0 or hours <= 0
+        else str(net / (capital * hours)))
+    return out
+
+
+def choose(opps: Mapping[str, Mapping[str, Any]],
+           holders: Iterable[str] = ()) -> List[str]:
+    """Which markets may open, best first. Only eligible opportunities are
+    ranked, by net return per dollar-hour. "equal": all of them.
+    "concentrate": the CONCENTRATE_K best -- a market already quoted keeps
+    its place unless a challenger is SWITCH_GAIN times better."""
+    def val(s: str) -> D:
+        return D(str(opps[s].get("net_per_dollar_hour") or 0))
+    ok = [s for s, o in opps.items() if o.get("eligible") and
+          o.get("net_per_dollar_hour") is not None and val(s) > 0]
+    ranked = sorted(ok, key=lambda s: (-val(s), s))
+    if ALLOC_MODE != "concentrate":
+        return ranked
+    chosen = [s for s in ranked if s in set(holders)][:CONCENTRATE_K]
+    for s in ranked:
+        if s in chosen:
+            continue
+        if len(chosen) < CONCENTRATE_K:
+            chosen.append(s)
+            continue
+        weakest = min(chosen, key=val)
+        if val(s) >= val(weakest) * SWITCH_GAIN:
+            chosen[chosen.index(weakest)] = s
+    return sorted(chosen, key=lambda s: (-val(s), s))
 
 
 # ------------------------------------------------------------- identity
@@ -668,6 +929,9 @@ def leg_budget(markets: Mapping[str, Mapping[str, Any]], slug: str
     other = exposure(markets, exclude=slug)
     used = _at_risk(other) + sum((_worst_new_leg(markets[s_])
                                   for s_ in other["by_market"]), ZERO)
+    if ECON_GATE and ALLOC_MODE == "concentrate":
+        # the chosen market is sized from everything the others leave
+        return max(ZERO, cap - used)
     return max(ZERO, min(cap / D(max(1, MAX_MARKETS)), cap - used))
 
 
@@ -709,6 +973,9 @@ def approval_template(sha: str = "<release sha>") -> Dict[str, Any]:
             "market_days": MARKET_DAYS, "depth_ticks": DEPTH_TICKS,
             "max_markets": MAX_MARKETS,
             "hard_loss_budget": HARD_LOSS_BUDGET,
+            "alloc_mode": ALLOC_MODE,
+            "pool_allocation": pool_scope().get("allocation") or {},
+            "payout_scope": pool_scope().get("payout_scope"),
             "combined_max_exposure_usd": "", "taker": False}
 
 
@@ -776,6 +1043,20 @@ def arm_state(now: float, env: Optional[Mapping[str, str]] = None
             return no("approval_mismatch:" + f)
     if a.get("hard_loss_budget") is not HARD_LOSS_BUDGET:
         return no("approval_mismatch:hard_loss_budget")
+    sc = pool_scope(env)
+    if str(a.get("alloc_mode") or "") != ALLOC_MODE:
+        return no("approval_mismatch:alloc_mode")
+    try:
+        mine = {str(k).lower(): D(str(v)) for k, v in
+                (a.get("pool_allocation") or {}).items()}
+        cfg_ = {k: D(str(v)) for k, v in
+                (sc.get("allocation") or {}).items()}
+    except Exception:                                    # noqa: BLE001
+        return no("approval_mismatch:pool_allocation")
+    if mine != cfg_:
+        return no("approval_mismatch:pool_allocation")
+    if (a.get("payout_scope") or None) != (sc.get("payout_scope") or None):
+        return no("approval_mismatch:payout_scope")
     cap = combined_cap(env)
     try:
         if cap is None or D(str(a.get("combined_max_exposure_usd"))) != cap:

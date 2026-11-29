@@ -105,6 +105,36 @@ that is changed or bypassed here.
 - Observation mode is unaffected (it places nothing); its tape still records what the
   venue rule alone would quote at the configured size.
 
+## Reward economics gate (owner 28–29 Nov)
+
+Every opening of this lane is reward-dependent, so it rests only where a conservative
+reward scenario, net of expected fill loss, is positive. This is a gate in code, not a
+setting.
+
+- **Pool scope must be verified.** `PMUS_CRYPTO_POOL_ALLOCATION` (JSON lower bound of each
+  market's fraction of the shared pool, from venue evidence) and `PMUS_CRYPTO_PAYOUT_SCOPE`
+  (`program_period` or `market`: what the $1.00 minimum is tested over). Unset, unreadable
+  or summing over 1 → no opening (`reward_scope_unverified`). An equal split or a whole
+  pool is never assumed. The approval document binds both values.
+- **Programme-period qualification.** The reward period is the venue's Eastern day, keyed
+  `programId|period|day`. Share-seconds actually rested are booked to that key, so accrual
+  follows the programme across the daily market rollover and is counted once. Under
+  `program_period` scope other markets' accrual counts toward the floor; it is never
+  counted as this market's reward.
+- **Observe first.** Share and qualifying fraction are the lower of now and the period's
+  observed average; before `PMUS_CRYPTO_MIN_OBS_S` (30 min) of the period has been watched
+  the qualifying fraction is `PMUS_CRYPTO_QUALIFY_PRIOR` (0).
+- **Fill loss.** Cost = `FILL_PROB_DAY_UPPER` (1) × `FILL_LOSS_FRAC_UPPER` (0.10) × the
+  dearest leg; a worse loss measured on the lane's own fills replaces the assumption.
+- **Net return per dollar-hour ranking; concentration.** `PMUS_CRYPTO_ALLOC_MODE=concentrate`
+  (default): only the best eligible market opens, sized from the whole remaining loss
+  budget, and is replaced only by one 1.25× better. `equal` quotes every eligible market.
+- **Adaptive inventory.** A fill pauses new openings in that market for 15 min; partial
+  fills get an exact completion; the lane's measured markouts raise the cost.
+- At the current clip and the published terms no allocation makes the lower bound
+  positive (it is under the $1.00 floor), so the lane opens nothing; see
+  `analysis/l5/rewards/CRYPTO_CLIP_SHARE_20261128_RESULT.txt`.
+
 ## Disarmed observation mode (the 24-hour recording)
 
 Set **only** `PMUS_CRYPTO_REWARDS=1`. Do not set `PMUS_CRYPTO_ARM`,
