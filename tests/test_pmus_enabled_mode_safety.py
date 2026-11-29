@@ -715,6 +715,14 @@ def test_the_final_gate_refuses_an_opening_past_the_unpaired_ceiling(en):
     assert why
     mk = e.b.m(SLUG)
     mk["pos"]["YES"], mk["cost"]["YES"] = D("2"), D("0.94")
+    # review 2026-11-29 (always-on completion sizing guard): with the
+    # ladder's NO bids still resting, a further NO 2 buys beyond the
+    # 2-contract imbalance -- it is not exempt and the ceiling binds
+    assert e.final_gate(SLUG, "NO", D("0.47"), D("2"),
+                        "two_sided_complete")
+    for o in mk["orders"].values():
+        if o.get("open") and o["side"] == "NO":
+            o["open"] = False
     assert e.final_gate(SLUG, "NO", D("0.47"), D("2"),
                         "two_sided_complete") is None
 
