@@ -15,6 +15,7 @@ Two questions, answered by tests only (no network, no orders):
    reward_aware block.
 """
 import inspect
+import types
 import json
 import time
 from decimal import Decimal as D
@@ -2121,3 +2122,112 @@ def test_the_devig_band_can_only_tighten_a_sportsbook_fair(monkeypatch,
         assert DA.fair_for(new, "YES") <= DA.fair_for(old, "YES")
         assert DA.fair_for(new, "NO") <= DA.fair_for(old, "NO")
     assert M.sharp_band_of({"fair_yes": "0.5"}) is None      # no band
+
+
+# =====================================================================
+# 9. atomic placement, adaptive rate, private-stream wire correction
+# =====================================================================
+@pytest.mark.parametrize("rps", [1.0, 2.0])
+def test_an_atomic_placement_never_takes_the_cancel_reserve(rps):
+    """sequence(n): all n tokens or nothing, always above the cancel
+    reserve, never from the emergency bucket; a cancel right after it goes
+    at once; a refused sequence sent nothing and wasted no preview."""
+    b, c = _sched(rps=rps, emergency_rps=0.5, emergency_burst=4.0)
+    rng = random.Random(int(rps))
+    sent = {"preview": 0, "order": 0, "deferred": 0}
+    for i in range(500):
+        kind = "completion" if i % 6 == 0 else "opening"
+        try:
+            with b.sequence(2, kind, "m%d" % (i % 8)):
+                assert b._tokens >= b.cancel_reserve - 1e-9
+                b.acquire_route("normal", "POST", "/v1/order/preview")
+                sent["preview"] += 1
+                b.acquire_route("normal", "POST", "/v1/orders")
+                sent["order"] += 1
+        except RB.BudgetDeferred:
+            sent["deferred"] += 1
+        assert b._etok == 4.0 and b.stats["emergency_used"] == 0
+        t0 = c.t
+        used = b.stats["emergency_used"]
+        b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+        assert c.t == t0                              # never delayed
+        b._etok = 4.0
+        b.stats["emergency_used"] = used
+        c.t += rng.choice([0.0, 0.2, 0.7])
+    assert sent["preview"] == sent["order"] > 50      # no wasted preview
+    assert sent["order"] + sent["deferred"] == 500
+    st = b.stats["by_priority"]
+    assert st["completion"] > 0 and st["opening"] > 0
+    # a preview the venue refuses returns the order's token
+    c.t += 30
+    tok = b._tokens
+    with b.sequence(2, "opening", "m1"):
+        b.acquire_route("normal", "POST", "/v1/order/preview")
+    assert b._tokens == tok - 1 and b.stats["sequence_returned"] == 1
+
+
+def test_placement_context_is_a_plain_lane_unless_the_flag_is_set(
+        monkeypatch):
+    b, _c = _sched()
+    t = types.SimpleNamespace(budget=b)
+    monkeypatch.delenv("PMUS_REQ_SCHED_ATOMIC_PLACE", raising=False)
+    assert type(RS.placement(t, "opening", "m")).__name__ == "_Lane"
+    monkeypatch.setenv("PMUS_REQ_SCHED_ATOMIC_PLACE", "1")
+    assert type(RS.placement(t, "opening", "m")).__name__ == "_Sequence"
+    plain = types.SimpleNamespace(budget=RB.RequestBudget())
+    assert type(RS.placement(plain, "opening", "m")).__name__ == "_Null"
+    assert M.SKIP_PREVIEW is False
+
+
+def test_the_adaptive_ceiling_only_ever_lowers_the_rate():
+    b, c = _sched(rps=2.0, adaptive=True, cooldown_s=15.0)
+    rng = random.Random(3)
+    cuts = 0
+    for _ in range(3000):
+        if rng.random() < 0.02:
+            b.note_429()
+            cuts += 1
+        c.t += rng.choice([1.0, 5.0, 60.0])
+        assert 0.25 - 1e-9 <= b.rate() <= 2.0
+        t0 = c.t
+        b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+        assert c.t - t0 <= b.cancel_wait_s + 0.11
+    assert cuts > 20 and b.stats["adaptive_cuts"] > 5
+    c.t += 3600 * 2
+    assert b.rate() == 2.0 and b.ceiling() is None
+    off, _c2 = _sched(rps=2.0)
+    off.note_429()
+    assert off.ceiling() is None and off.rate() == 2.0
+
+
+def test_the_private_stream_proves_nothing_without_a_fresh_full_snapshot():
+    """Rejected connection, no snapshot, a partial snapshot, a stale one:
+    `proves_unchanged` is None (polling as before). The only outbound
+    frame is `subscribe`."""
+    assert PWS.OUTBOUND_FRAME_KEYS == frozenset({"subscribe"})
+    with pytest.raises(Exception):
+        PWS.guard_outbound({"heartbeat": {}})
+    for bad in ({"order": {}}, {"cancel": {}}, {"unsubscribe": {}}):
+        with pytest.raises(Exception):
+            PWS.guard_outbound(bad)
+    c = _Clk()
+    c.t = 100.0
+    s = PWS.OrderStream(clock=c.clock)
+    s.connected = True
+    s.note_alive()
+    assert s.healthy() is False                       # no snapshot at all
+    assert s.proves_unchanged("o1", "0", 99.0) is None
+    for _ in range(PWS.REJECT_AFTER):
+        s.ingest({"error": "invalid_message"})
+    assert s.rejected and s.healthy() is False
+    assert s.proves_unchanged("o1", "0", 99.0) is None
+    # a snapshot aged past its limit proves nothing even with pongs
+    s2 = PWS.OrderStream(clock=c.clock)
+    s2.connected = True
+    s2.snapshot_t = s2.last_snapshot_t = c.t
+    s2._rows["o1"] = {"state": "ORDER_STATE_NEW", "cumQuantity": "0"}
+    s2.note_alive()
+    c.t += PWS.SNAPSHOT_MAX_AGE_S + 1
+    s2.note_alive()
+    assert s2.healthy() is False
+    assert s2.proves_unchanged("o1", "0", c.t - 1) is None
