@@ -3204,18 +3204,33 @@ class Venue:
         from src import pmus_request_budget as RB
         self.t = RB.GovernedTransport(
             q1.Transport(), RS.from_env() if RS.enabled() else RB.from_env())
+        _su = os.getenv("PMUS_REQ_SCHED_SHARED_URL", "").strip()
+        if RS.enabled() and _su:
+            # cross-service request state (read-only); see RS.set_shared
+            RS.start_shared_reader(self.t.budget, _su)
         self._spec: Dict[str, Any] = {}
 
     def gget(self, path: str) -> Any:
         """One public (keyless) gateway GET. Counted per route family for
         the heartbeat (`gateway_requests`); the count decides nothing."""
         self._gw_note("by_route", path)
+        # PMUS_REQ_SCHED_IP_RPS: a public read leaves from the same source
+        # IP as the signed ones; the scheduler counts it (never blocks it)
+        _bg = getattr(getattr(self, "t", None), "budget", None)
+        _np = getattr(_bg, "note_public", None) \
+            if getattr(_bg, "ip_rps", 0) > 0 else None
+        if _np is not None:
+            _np()
         try:
             return self.gw.http_get_json(path)
         except Exception as exc:                          # noqa: BLE001
             self._gw_note("errors_by_route", path)
             if getattr(exc, "code", None) == 429:
                 self._gw_note("http_429_by_route", path)
+                if _np is not None:
+                    # the venue limits per source IP: a refused public
+                    # read slows the signed bucket as well
+                    self.t.budget.note_429()
             raise
 
     def _gw_note(self, table: str, path: str) -> None:

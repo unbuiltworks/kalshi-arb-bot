@@ -310,3 +310,185 @@ def test_governed_transport_tells_the_scheduler_the_route():
     assert seen == ["critical"]
     with RS.lane(RB.GovernedTransport(T(), Plain()), "cancel", "m"):
         pass                                 # a no-op context
+
+
+# ---- raising the rate safely (29 Nov): every setting neutral by default --
+def test_new_settings_are_neutral_by_default(monkeypatch):
+    for k in ("PMUS_REQ_SCHED_EMERGENCY_RPS", "PMUS_REQ_SCHED_BACKOFF_RPS",
+              "PMUS_REQ_SCHED_ROUTE_CAPS", "PMUS_REQ_SCHED_IP_RPS",
+              "PMUS_REQ_SCHED_SHARED_URL", "PMUS_TWO_SIDED_SIGNED_RPS"):
+        monkeypatch.delenv(k, raising=False)
+    b = RS.from_env()
+    assert b.rps == 1.0 and b.rate() == 1.0 and b.slow() is None
+    assert b.emergency_rps == 0 and b.backoff_rps is None
+    assert b.route_caps == {} and b.ip_rps == 0 and not b.shared_required
+    import inspect
+    assert 'f("PMUS_TWO_SIDED_SIGNED_RPS", "1.0")' in inspect.getsource(RS)
+    assert 'f("PMUS_TWO_SIDED_SIGNED_RPS", "1.0")' in inspect.getsource(RB)
+
+
+@pytest.mark.parametrize("rps", [2.0, 5.0, 10.0])
+def test_openings_can_never_consume_the_emergency_bucket(rps):
+    """Whatever the main rate, a flood of openings, completions and status
+    reads leaves the reserved bucket full, and a burst of cancels larger
+    than the main bucket is sent at once from it."""
+    b, c = mk(rps=rps, burst=2 * rps, emergency_rps=2.0, emergency_burst=8.0)
+    for _ in range(400):
+        for cls, m, p, ln in (("normal", "POST", "/v1/orders", "opening"),
+                              ("normal", "POST", "/v1/orders", "completion"),
+                              ("critical", "GET", "/v1/order/a", None)):
+            try:
+                if ln:
+                    with b.lane(ln, "M"):
+                        b.acquire_route(cls, m, p)
+                else:
+                    b.acquire_route(cls, m, p)
+            except RB.BudgetDeferred:
+                pass
+        c.sleep(0.01)
+    assert b.report()["emergency_tokens"] == 8.0      # untouched
+    assert b.stats["emergency_used"] == 0
+    b._tokens = 0.0                                   # main bucket empty
+    t0 = c.t
+    for _ in range(8):
+        b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+    assert c.t == t0 and b.stats["emergency_used"] == 8
+    assert b.stats["overdraft"]["cancel"] == 0
+    with b.safety():                                  # safety reads too
+        c.sleep(0.5)
+        b.acquire_route("normal", "GET", "/v1/portfolio/activities")
+    assert b.stats["emergency_used"] == 9
+
+
+def test_a_429_backs_the_main_bucket_off_to_one_a_second():
+    b, c = mk(rps=5.0, burst=10.0, cooldown_s=15.0, backoff_rps=1.0,
+              backoff_s=900.0, emergency_rps=2.0)
+    assert b.rate() == 5.0
+    b.note_429()
+    assert b.slow() == "http_429" and b.rate() == 1.0
+    assert b.report()["tokens"] <= 1.0                # nothing saved up
+    with pytest.raises(RB.BudgetDeferred):            # cool-down: no opening
+        b.acquire_route("normal", "POST", "/v1/orders")
+    b.acquire_route("critical", "POST", "/v1/order/x/cancel")   # still sent
+    c.sleep(20.0)                                     # cool-down over
+    sent, t0 = 0, c.t
+    while c.t - t0 < 60.0:
+        try:
+            b.acquire_route("normal", "POST", "/v1/orders")
+            sent += 1
+        except RB.BudgetDeferred:
+            c.sleep(0.2)
+    assert sent <= 60 * 1.0 + 10 + 1                  # ~1/s, not 5/s
+    c.sleep(400.0)
+    b.note_429()                                      # another: clock restarts
+    c.sleep(600.0)
+    assert b.rate() == 1.0
+    c.sleep(400.0)
+    assert b.slow() is None and b.rate() == 5.0       # 915 s after the last
+    assert b.stats["backoffs"] == 1                   # one episode, extended
+
+
+def test_without_the_backoff_setting_a_429_only_cools_down_as_before():
+    b, c = mk(rps=5.0, burst=10.0, cooldown_s=15.0)
+    b.note_429()
+    assert b.rate() == 5.0 and b.cooling()
+    c.sleep(16.0)
+    assert not b.cooling()
+
+
+def test_route_caps_hold_openings_but_never_a_cancel():
+    b, c = mk(rps=10.0, burst=20.0,
+              route_caps={"POST /v1/orders": 1.0, "GET /v1/order/:id": 2.0,
+                          "POST /v1/order/:id/cancel": 0.5})
+    sent, t0 = 0, c.t
+    while c.t - t0 < 30.0:
+        try:
+            b.acquire_route("normal", "POST", "/v1/orders")
+            sent += 1
+        except RB.BudgetDeferred:
+            pass
+        c.sleep(0.05)
+    assert sent <= 2 + 30 * 1.0 + 1                   # capped at 1/s of 10/s
+    assert b.stats["route_capped"]["POST /v1/orders"] > 0
+    t1 = c.t
+    for _ in range(15):                               # cancels: no cap
+        b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+    assert c.t == t1
+    # a status read waits inside its cap but is never refused
+    n0 = b.stats["by_priority"]["status"]
+    for _ in range(12):
+        b.acquire_route("critical", "GET", "/v1/order/abc")
+    assert b.stats["by_priority"]["status"] == n0 + 12
+    assert b.stats["deferred_by_priority"]["status"] == 0
+
+
+def test_route_caps_parse_and_ignore_garbage():
+    assert RS.parse_route_caps(
+        "POST /v1/orders=1, GET /v1/order/:id=2.5,bad,x=0,y=abc") == {
+        "POST /v1/orders": 1.0, "GET /v1/order/:id": 2.5}
+    assert RS.parse_route_caps("") == {}
+
+
+def test_ip_budget_counts_public_reads_and_withholds_only_openings():
+    b, c = mk(rps=10.0, burst=20.0, ip_rps=15.0, ip_burst=30.0,
+              ip_reserve=0.2)
+    b.note_public(60)                                 # a burst of book reads
+    assert b.report()["ip_tokens"] == -30.0           # floored at -burst
+    with pytest.raises(RB.BudgetDeferred):
+        b.acquire_route("normal", "POST", "/v1/orders")
+    assert b.stats["ip_withheld"] == 1
+    t0 = c.t
+    b.acquire_route("critical", "POST", "/v1/order/x/cancel")   # never held
+    b.acquire_route("critical", "GET", "/v1/order/x")
+    assert c.t == t0
+    c.sleep(3.0)                                      # 45 tokens back
+    b.acquire_route("normal", "POST", "/v1/orders")
+    assert b.stats["ip_public"] == 60
+    off, _c = mk()
+    off.note_public(1000)                             # off: a no-op
+    off.acquire_route("normal", "POST", "/v1/orders")
+
+
+def test_shared_state_slows_this_lane_and_stale_state_fails_to_slow_rate():
+    b, c = mk(rps=5.0, burst=10.0, backoff_rps=1.0, shared_required=True,
+              shared_max_age_s=30.0)
+    assert b.slow() == "shared_state_stale" and b.rate() == 1.0
+    b.set_shared({"cooling": False, "rps_cap": None})
+    assert b.slow() is None and b.rate() == 5.0
+    b.set_shared({"cooling": False, "rps_cap": 2.0})  # this lane's share
+    assert b.rate() == 2.0
+    b.set_shared({"cooling": True, "rps_cap": 2.0})   # another service's 429
+    assert b.slow() == "shared_429" and b.rate() == 1.0
+    b.set_shared({"cooling": False, "rps_cap": None})
+    c.sleep(31.0)                                     # the reader died
+    assert b.slow() == "shared_state_stale" and b.rate() == 1.0
+    b.set_shared(None)                                # unreadable
+    assert b.rate() == 1.0
+    # not configured: no shared document is needed
+    free, _c = mk(rps=5.0, burst=10.0)
+    assert free.rate() == 5.0
+
+
+def test_shared_document_shape():
+    now = 1000.0
+    assert RS.shared_state({"cooling_until_utc": 1010, "rps_cap":
+                            {"sports": 2}}, "sports", now) == \
+        {"cooling": True, "rps_cap": 2.0}
+    assert RS.shared_state({"cooling_until_utc": 990}, "sports", now) == \
+        {"cooling": False, "rps_cap": None}
+    assert RS.shared_state("nope") is None
+    assert RS.shared_state({"cooling_until_utc": "x"}) is None
+
+
+@pytest.mark.parametrize("rps", [1.0, 2.0, 5.0, 10.0])
+def test_bucket_is_still_hard_at_every_rate(rps):
+    b, c = mk(rps=rps, burst=4.0)
+    sent, t0 = 0, c.t
+    while c.t - t0 < 20.0:
+        try:
+            b.acquire_route("normal", "POST", "/v1/orders")
+            sent += 1
+        except RB.BudgetDeferred:
+            c.sleep(0.02)
+    assert sent <= 4 + (c.t - t0) * rps + 1
+    assert b.report()["tokens"] >= 0
