@@ -61,7 +61,11 @@ def portfolio_reward(chosen, floor=FLOOR, buffer=BUFFER):
     """Sum of modelled rows, counting a (family, Eastern date) group only
     when the group's total clears floor + buffer. Families never pool."""
     totals = {}
+    seen = set()
     for c in chosen:
+        if c.program_period in seen:
+            raise ValueError("duplicate reward pool")
+        seen.add(c.program_period)
         p = payout_lower(c, floor, buffer)
         if p > 0:
             k = (c.family, c.reward_date)
