@@ -1255,11 +1255,28 @@ def adopt_chain_marker(book: Any) -> Optional[float]:
     default = min(cands) if cands else None
     doc, why = CC.open_ledger(chain_ledger_path(book), cfg, time.time(),
                               default)
+    # review 2026-11-29: the chain start is also anchored in the BOOK the
+    # first time this chain is adopted. A ledger whose start later differs
+    # (hand-edited, or deleted and re-created from a changed schedule)
+    # never moves the marker forward: the marker stays at the earlier of
+    # the two and chain_block refuses new exposure (chain_marker_mismatch).
+    rec = book.d.get("campaign_chain")
+    if not (isinstance(rec, dict) and rec.get("id") == cfg.get("id")):
+        rec = None
     if doc is not None and why is None:
         since = float(doc["since"])
+        if rec is None:
+            book.d["campaign_chain"] = {"id": cfg.get("id"), "since": since}
+            book.save()
+        elif abs(float(rec["since"]) - since) > 1e-6:
+            log("CAMPAIGN_CHAIN_STATE", chain=cfg.get("id"),
+                block="chain_since_moved", ledger_since=since,
+                book_since=float(rec["since"]))
+            since = min(since, float(rec["since"]))
     else:
         c2 = [x for x in (cfg.get("since"), default, book.d.get(
-            "campaign_since"), PILOT_SINCE) if x is not None]
+            "campaign_since"), PILOT_SINCE,
+            rec.get("since") if rec else None) if x is not None]
         since = min(float(x) for x in c2) if c2 else None
     if since is not None and book.d.get("campaign_since") != since:
         book.d["campaign_since"] = since
@@ -8642,7 +8659,9 @@ class Engine:
             if partners and p + max(partners) > cap + D("0.0000001"):
                 return "pair_cost_above_cap:%s+%s>%s" % (
                     p, max(partners).quantize(D("0.0001")), cap)
-            if is_completion_stage(stage):
+            if is_completion_stage(stage) and not (
+                    CC.chain_on() and self._completion_oversized(
+                        sd, ot, q, pos, rest)):
                 # it reduces risk and its cost is already reserved; the
                 # pair-cost ceiling above is its limit
                 return None
@@ -8700,12 +8719,20 @@ class Engine:
                 if worst <= -D(str(lim)):
                     return "campaign_loss_stop_with_resting:%s<=-%s" % (
                         worst.quantize(D("0.01")), lim)
-                if CC.chain_on():
-                    cw = self.chain_worst(extra=(slug, sd, p, q))
-                    if cw <= -D(str(lim)):
-                        return "chain_allowance_with_resting:%s<=-%s" % (
-                            cw if not cw.is_finite() else
-                            cw.quantize(D("0.01")), lim)
+            # CAMPAIGN CHAIN (review 2026-11-29): checked on its own, not
+            # only when PMUS_RN1_LOSS_STOP_COUNTS_RESTING is on -- the chain
+            # allowance always counts every resting/reserved bid. A crypto
+            # order under the portfolio stop keeps its own stops (as the
+            # campaign stop above), and the sports figure then counts
+            # sports bids only.
+            if CC.chain_on() and not (pstop is not None and is_c):
+                cw = self.chain_worst(
+                    extra=(slug, sd, p, q),
+                    lane="sports" if pstop is not None else None)
+                if cw <= -D(str(lim)):
+                    return "chain_allowance_with_resting:%s<=-%s" % (
+                        cw if not cw.is_finite() else
+                        cw.quantize(D("0.01")), lim)
             if pstop is not None:
                 pw = self.portfolio_worst(extra=(slug, sd, p, q))
                 if pw <= -pstop:
@@ -13755,6 +13782,20 @@ class Engine:
         return None
 
     # ---------------------------------------------------- campaign chain
+    @staticmethod
+    def _completion_oversized(sd: str, ot: str, q: D,
+                              pos: Mapping[str, D], rest: list) -> bool:
+        """CAMPAIGN CHAIN (review 2026-11-29): a "completion" only reduces
+        risk up to the imbalance it completes. One that, with every other
+        resting or reserved (in flight / outcome unknown) bid on its side,
+        would buy more than pos[ot] - pos[sd] adds unpaired exposure; with
+        the chain on it is not exempt and meets the loss stops like any
+        opening (found by the 3-window chain interleaving: an uncertain
+        reserved opening plus a full-size completion on the same side)."""
+        same = sum((rl for rs, _rp, rl in rest if rs == sd and rl > 0),
+                   D(0))
+        return q + same > max(D(0), pos[ot] - pos[sd]) + D("0.000001")
+
     def chain_block(self) -> Optional[str]:
         """Why the campaign chain forbids NEW exposure, or None (chain off
         or its ledger in order). Fail closed; completions never see it."""
@@ -13767,6 +13808,11 @@ class Engine:
                             abs(float(self.since) - float(doc["since"]))
                             > 1e-6):
             why = "chain_marker_mismatch"
+        rec = self.b.d.get("campaign_chain")
+        if why is None and isinstance(rec, dict) and \
+                rec.get("id") == cfg.get("id") and \
+                abs(float(rec["since"]) - float(doc["since"])) > 1e-6:
+            why = "chain_since_moved"
         if why != getattr(self, "_chain_why", "?"):
             self._chain_why = why
             log("CAMPAIGN_CHAIN_STATE", chain=cfg.get("id"), block=why,
@@ -13774,7 +13820,7 @@ class Engine:
         return why
 
     def chain_worst(self, extra: Optional[tuple] = None,
-                    resting: bool = True) -> D:
+                    resting: bool = True, lane: Optional[str] = None) -> D:
         """The chain's worst case: every chain market's book figure with
         gains floored (CC.chain_worst), minus every resting and reserved
         own bid (carried completions included) at the exact valuation,
@@ -13786,7 +13832,7 @@ class Engine:
             if RN1_SOCCER:
                 w += min(D(0), self.rn1_soccer_book_adjust())
             if resting:
-                w -= self.own_resting_worst(extra=extra)
+                w -= self.own_resting_worst(extra=extra, lane=lane)
             return w
         except Exception:                                 # noqa: BLE001
             return D("-Infinity")

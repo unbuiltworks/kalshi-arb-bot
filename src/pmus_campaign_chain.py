@@ -156,15 +156,26 @@ def write_ledger(path: Path, doc: Mapping[str, Any]) -> None:
     """Atomic: write tmp, fsync, rename, fsync the directory."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
+    # per-process tmp name (review 2026-11-29): two writers never share
+    # one tmp file; a failed write/fsync leaves the old ledger untouched
+    tmp = path.with_name("%s.%d.tmp" % (path.name, os.getpid()))
     data = json.dumps(doc, default=str, sort_keys=True).encode()
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
-        os.write(fd, data)
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-    os.replace(str(tmp), str(path))
+        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            view = memoryview(data)
+            while view:
+                view = view[os.write(fd, view):]
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.replace(str(tmp), str(path))
+    except BaseException:
+        try:
+            os.unlink(str(tmp))
+        except OSError:
+            pass
+        raise
     try:
         dfd = os.open(str(path.parent), os.O_RDONLY)
         try:

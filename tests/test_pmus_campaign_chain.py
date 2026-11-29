@@ -169,7 +169,7 @@ def test_carried_inventory_of_an_earlier_window_binds_the_stop(chained):
     got = e.final_gate(B, "YES", D("0.40"), D("2"), "rn1_open")
     assert got and ("6.80" in got)
     # the carried completion bid is counted, and itself never refused
-    e.b.m(A)["orders"]["c"] = {"side": "NO", "px": "0.35", "qty": "10",
+    e.b.m(A)["orders"]["c"] = {"side": "NO", "px": "0.35", "qty": "8",
                                "filled": "0", "open": True,
                                "stage": "two_sided_complete",
                                "placed_at": time.time()}
