@@ -9036,6 +9036,46 @@ class Engine:
                              "unc": str(unc), "vol": str(vol),
                              "reward_credit": str(rew)}}
 
+    def rn1_ae_regate_cooling(self, slug: str, mk: Dict[str, Any],
+                              cooling: set, tick: Any, tf_prob: Any,
+                              now: float, q: Dict[str, Any]) -> set:
+        """PMUS_RN1_ADAPTIVE_EDGE: a deeper opening/extension bid kept
+        resting through a refill cooldown was admitted before the fill that
+        started the cooldown. Re-judge each at its own price with the
+        CURRENT inventory plus every same-side opening bid at or above it
+        filled (the edge ladder: a deeper level needs its own edge). The
+        ids that now fail are returned (cancelled by the caller). Any error
+        returns every such id (fail closed)."""
+        legs = [(oid, o) for oid, o in (mk.get("orders") or {}).items()
+                if o.get("open") and o.get("side") in cooling and
+                not is_completion_stage(o.get("stage"))]
+        if not legs:
+            return set()
+        try:
+            if tf_prob is _TF_UNSET:
+                tf_prob = self.rn1_directional_prob(slug)
+                self.rn1_tf_note_fair(mk, tf_prob, now)
+            out: set = set()
+            refused = []
+            for oid, o in legs:
+                px = D(str(o["px"]))
+                ahead = sum((D(str(o2["qty"])) - D(str(o2.get("filled")
+                                                       or "0")))
+                            for _i2, o2 in legs
+                            if o2["side"] == o["side"] and
+                            D(str(o2["px"])) >= px)
+                why = self.rn1_trading_first_why(slug, mk, o["side"], px,
+                                                 tick, tf_prob, ahead)
+                if why:
+                    out.add(oid)
+                    refused.append({"side": o["side"], "px": str(px),
+                                    "why": why})
+            if refused:
+                q["tf_cooling_refused"] = refused
+            return out
+        except Exception:                                 # noqa: BLE001
+            return {oid for oid, _o in legs}
+
     def rn1_ae_touch_ok(self, mk: Dict[str, Any], side: str,
                         qty: Any) -> bool:
         """PMUS_RN1_AE_TOUCH_MAX_UNP: low inventory may price at the touch.
@@ -10684,6 +10724,12 @@ class Engine:
             _qs = dict(qcfg.get("qty_side") or {})
             _qs[_sd] = min(D(str(_qs.get(_sd, _mq))), _mq)
             qcfg["qty_side"] = _qs
+        if RN1_ADAPTIVE_EDGE and RN1_TRADING_FIRST:
+            # ADAPTIVE ENTRY: a same-side addition is priced by the adaptive
+            # need (its inventory term rises with every unpaired contract),
+            # not by the replica's average-cost chase ceiling; every bid
+            # still passes rn1_trading_first_why at its own price.
+            qcfg["adds_priced_externally"] = True
         if SC.PAIR_REOPEN and RN1_TRADING_FIRST and y == n and y > 0:
             # PMUS_RN1_PAIR_REOPEN: the pair is locked; the side that just
             # completed it may open again without the refill cooldown
@@ -10820,6 +10866,11 @@ class Engine:
             lq = {sd: D(str((want.get(sd) or {}).get("qty") or 0))
                   if (want.get(sd) or {}).get("role") != "complete" else D(0)
                   for sd in ("YES", "NO")}
+            if RN1_ADAPTIVE_EDGE:
+                # behind a completion the deeper opening fills only after
+                # it: the completion's quantity counts toward unpaired too
+                lq = {sd: D(str((want.get(sd) or {}).get("qty") or 0))
+                      for sd in ("YES", "NO")}
             for l_ in ladder:
                 lw = None
                 if l_.get("role") != "complete":
@@ -11014,6 +11065,10 @@ class Engine:
                 cooling = {"YES", "NO"}
         else:
             mk.pop("net_neg_since", None)
+        ae_drop: set = set()
+        if RN1_ADAPTIVE_EDGE and RN1_TRADING_FIRST and cooling:
+            ae_drop = self.rn1_ae_regate_cooling(slug, mk, cooling, tick,
+                                                 tf_prob, now, q)
         for oid, o in mk["orders"].items():
             if not o.get("open"):
                 continue
@@ -11021,6 +11076,9 @@ class Engine:
             if o["side"] in cooling and \
                     not is_completion_stage(o.get("stage")) and \
                     not o.pop("_hold_drop", False):
+                if oid in ae_drop:
+                    stale.append((oid, o))       # fails the need after a fill
+                    continue
                 continue                         # kept through the cooldown
             hit = None
             for i, (sd, tg, lv) in enumerate(targets):
