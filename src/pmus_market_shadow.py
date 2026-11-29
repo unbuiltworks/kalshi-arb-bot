@@ -34,7 +34,18 @@ What it does, every PMUS_RN1_MKT_SHADOW_EVERY_S (default 20 s):
      would pass, and the displayed size AHEAD at the would-be price;
   5. MKT_SHADOW_FILL: a MODELLED touch fill of the previous row's
      would-bid (ask at or below it), labelled; nothing was placed.
-Everything logged is THEORETICAL."""
+Everything logged is THEORETICAL.
+
+Request cost and pacing (review 29 Nov). Per tick: one US book read (the
+venue's public gateway, counted in the engine's gateway counters) and one
+international book read per market; per game one venue event read every
+PMUS_RN1_MKT_REFRESH_S (120 s); one listing read every 300 s. At
+PMUS_RN1_MKT_SHADOW_MAX=24 and 40 games that is about 1.5 venue reads a
+second on average. Every venue read is at least
+PMUS_RN1_MKT_SHADOW_MIN_GAP_S (default 0.25 s) after the previous one, so
+the shadow can never exceed 4 venue reads a second whatever the latency;
+an HTTP 429 or PMUS_RN1_MKT_SHADOW_PAUSE_ERRORS (5) failures in a row stop
+all of its reads for PMUS_RN1_MKT_SHADOW_PAUSE_S (300 s)."""
 from __future__ import annotations
 
 import json
@@ -133,10 +144,27 @@ class MarketShadow:
                  clob: Callable[[str], Any], *, kinds: Tuple[str, ...],
                  log: Optional[Callable] = None,
                  clock: Callable[[], float] = time.time):
-        self._pm_get, self._clob = pm_get, clob
         self.log = log or (lambda *a, **k: None)
         self.clock = clock
         self.kinds = tuple(kinds)
+        # PACING of its own venue reads. The public gateway is limited per
+        # source IP and the trading loop's own public reads leave from the
+        # same address: every PMUS read this shadow (and its verifier)
+        # makes is at least MIN_GAP_S after the one before, and a refused
+        # read (HTTP 429) or PAUSE_ERRORS failures in a row stop ALL of its
+        # reads for PAUSE_S. The trading loop is never paced by this.
+        self.min_gap_s = max(0.0, float(os.getenv(
+            "PMUS_RN1_MKT_SHADOW_MIN_GAP_S", "0.25")))
+        self.pause_s = float(os.getenv("PMUS_RN1_MKT_SHADOW_PAUSE_S", "300"))
+        self.pause_errors = int(os.getenv(
+            "PMUS_RN1_MKT_SHADOW_PAUSE_ERRORS", "5"))
+        self._pause_until = -1e18
+        self._last_read = -1e18
+        self._errs = 0
+        self._sleep = time.sleep
+        self._raw_get = pm_get
+        self._pm_get, self._clob = self._paced_get, clob
+        pm_get = self._paced_get               # the verifier's reads too
         self.every_s = float(os.getenv("PMUS_RN1_MKT_SHADOW_EVERY_S", "20"))
         self.slate_s = float(os.getenv("PMUS_RN1_MKT_SHADOW_SLATE_S", "300"))
         self.max_markets = int(os.getenv("PMUS_RN1_MKT_SHADOW_MAX", "16"))
@@ -152,8 +180,47 @@ class MarketShadow:
         self._prev: Dict[str, Dict[str, Any]] = {}
         self.stats = {"ticks": 0, "rows": 0, "would_bid_at_touch": 0,
                       "modelled_fills": 0, "read_errors": 0, "games": 0,
-                      "no_fair": 0, "last_tick_utc": None}
+                      "no_fair": 0, "last_tick_utc": None,
+                      "venue_reads": 0, "http_429": 0, "pauses": 0,
+                      "ticks_paused": 0}
         self._thread: Optional[threading.Thread] = None
+
+    # ----------------------------------------------------------- pacing
+    class Paused(Exception):
+        """The shadow is backing off: no venue read is made."""
+
+    def paused(self) -> bool:
+        return self.clock() < self._pause_until
+
+    def _pause(self, why: str) -> None:
+        self._pause_until = self.clock() + self.pause_s
+        self._errs = 0
+        self.stats["pauses"] += 1
+        self.log("market_shadow_paused", why=why, pause_s=self.pause_s,
+                 label="the shadow makes no venue read while paused; "
+                       "trading is not affected")
+
+    def _paced_get(self, path: str) -> Any:
+        if self.paused():
+            raise MarketShadow.Paused("paused")
+        wait = self.min_gap_s - (time.monotonic() - self._last_read)
+        if wait > 0:
+            self._sleep(wait)
+        self._last_read = time.monotonic()
+        self.stats["venue_reads"] += 1
+        try:
+            out = self._raw_get(path)
+        except Exception as exc:                         # noqa: BLE001
+            if getattr(exc, "code", None) == 429:
+                self.stats["http_429"] += 1
+                self._pause("http_429")
+            else:
+                self._errs += 1
+                if self._errs >= self.pause_errors:
+                    self._pause("read_errors")
+            raise
+        self._errs = 0
+        return out
 
     # ------------------------------------------------------------ slate
     def refresh_slate(self) -> int:
@@ -185,6 +252,10 @@ class MarketShadow:
     # ------------------------------------------------------------- tick
     def tick(self, sleep: Callable[[float], None] = time.sleep) -> int:
         """One pass. Returns the number of MKT_SHADOW rows logged."""
+        self._sleep = sleep
+        if self.paused():
+            self.stats["ticks_paused"] += 1
+            return 0
         self.refresh_slate()
         self.verifier.refresh_once(sleep=sleep)
         now = self.clock()
@@ -206,8 +277,12 @@ class MarketShadow:
             r = self.verifier.verified(slug)
             if r is None:
                 continue
+            if self.paused():
+                break
             try:
                 row = self._row(slug, r, now)
+            except MarketShadow.Paused:
+                break
             except Exception as exc:                     # noqa: BLE001
                 self.stats["read_errors"] += 1
                 self.log("MKT_SHADOW", slug=slug, mkt_kind=r["kind"],

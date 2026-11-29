@@ -375,7 +375,7 @@ class MarketTypes:
                          if r["event"] == ev and s not in ok]:
                 self.res.pop(slug, None)
                 self._targets.pop(slug, None)
-                _SIBLING.pop(slug, None)
+                self._unregister(slug)
                 self.lost[slug] = "verification_lost"
             for slug, r in ok.items():
                 self.res[slug] = r
@@ -408,7 +408,7 @@ class MarketTypes:
             for slug in [s for s, r in self.res.items() if r["event"] == ev]:
                 self.res.pop(slug, None)
                 self._targets.pop(slug, None)
-                _SIBLING.pop(slug, None)
+                self._unregister(slug)
                 self.lost[slug] = why
 
     def _expire(self, want: set) -> None:
@@ -420,7 +420,15 @@ class MarketTypes:
                 self._targets.pop(slug, None)
                 self.lost[slug] = "verification_stale"
                 if r["event"] not in want:
-                    _SIBLING.pop(slug, None)
+                    self._unregister(slug)
+
+    def _unregister(self, slug: str) -> None:
+        """Drop the engine-visible state alias of a market this instance
+        registered. An instance that registers nothing (the shadow's own
+        verifier) removes nothing either: it must never take away an alias
+        the LIVE verifier holds for the same market."""
+        if self.register_siblings:
+            _SIBLING.pop(slug, None)
 
     # ----------------------------------------------------------- answers
     def verified(self, slug: str) -> Optional[Dict[str, Any]]:

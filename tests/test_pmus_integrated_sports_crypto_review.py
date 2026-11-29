@@ -1872,3 +1872,252 @@ def test_a_missing_or_stale_cross_service_document_means_the_slow_rate():
     # with a URL but no back-off rate set, "slow" is the old 1 request/s
     b2, _c2 = _sched(rps=2.0, shared_required=True)
     assert b2.rate() == 1.0
+
+
+# =====================================================================
+# 8. market shadow (PMUS_RN1_MKT_SHADOW) and the de-vig band
+# =====================================================================
+import copy as _copy  # noqa: E402
+
+from src import pmus_market_shadow as MSH  # noqa: E402
+from src import pmus_directional_alloc as DA  # noqa: E402
+from tests import test_pmus_market_shadow as TSH  # noqa: E402
+
+
+def test_shadow_and_band_default_off(tmp_path, monkeypatch):
+    monkeypatch.delenv("PMUS_RN1_MKT_SHADOW", raising=False)
+    assert M.SHARP_DEVIG_BAND is False
+    assert M.sharp_band_keys(("0.4", "0.5")) == {}
+    assert M.sharp_band_of({"fair_yes": "0.5"}) == (None, None, "")
+    e = M.Engine(FakeVenue(), M.Book(tmp_path / "s.json"))
+    assert e.mkt_shadow is None
+    import threading
+    assert not any(t.name == "market-shadow" for t in threading.enumerate())
+
+
+class _Hostile:
+    """A real-shaped venue for the shadow: the public GET works (and is
+    counted like the engine's own), EVERYTHING else raises."""
+
+    def __init__(self, pm_get):
+        self._pm, self.public, self.states = pm_get, [], {}
+
+    def gget(self, path):
+        self.public.append(path)
+        return self._pm(path)
+
+    def __getattr__(self, name):
+        raise AssertionError("the shadow path touched venue.%s" % name)
+
+
+def test_the_shadow_inside_a_real_engine_can_reach_nothing_but_public_reads(
+        tmp_path, monkeypatch):
+    """Review: run inside a real Engine on a venue whose place / cancel /
+    status / account / signed transport all raise. Through verification,
+    pricing, modelled fills, lost verifications, read errors and an HTTP
+    429 the shadow makes public GETs only and changes nothing the trading
+    path reads: the book, the slots, the guard's tables, the engine's
+    fair-stability history, the live verifier's state aliases."""
+    sh0, clock, seen, logs, book = TSH.build(monkeypatch)
+    v = _Hostile(sh0._raw_get)
+    monkeypatch.setenv("PMUS_RN1_MKT_SHADOW", "spread,total")
+    monkeypatch.setattr(MSH.MarketShadow, "start", lambda self: None)
+    monkeypatch.setattr(RN1, "ON", True)
+    v.__dict__["guard"] = None
+    v.__dict__["ws"] = None
+    v.__dict__["pws"] = None
+    e = M.Engine(v, M.Book(tmp_path / "s.json"))
+    sh = e.mkt_shadow
+    assert isinstance(sh, MSH.MarketShadow) and e.mkt is None
+    # the only way from the shadow to the venue is the public GET itself
+    assert sh._raw_get.__self__ is v and sh._raw_get.__func__ is \
+        _Hostile.gget
+    held = list(vars(sh).values()) + list(vars(sh.verifier).values())
+    assert not any(isinstance(x, (M.Engine, M.Book)) or x is v
+                   for x in held)
+    sh.clock = sh.verifier.clock = clock
+    sh.verifier.gamma_get = sh0.verifier.gamma_get
+    sh._clob = sh0._clob
+    sh.log = lambda kind, **kw: logs.append((kind, kw))
+    # engine state the shadow must never touch, with a LIVE alias for the
+    # very market the shadow also follows
+    mk = e.b.m(SPORT)
+    mk["pos"], mk["cost"] = {"YES": "2", "NO": "0"}, {"YES": "0.9", "NO": "0"}
+    mk["tf_fair_hist"] = [[1.0, "0.5"]]
+    live_alias = {TSH.ML.replace("aec-", "asc-") + "-neg-1pt5": TSH.ML}
+    monkeypatch.setattr(MH, "_SIBLING", dict(live_alias))
+    before = (_copy.deepcopy(e.b.d), e.active(), e.slots_used(),
+              dict(MH._SIBLING))
+    n_rows = 0
+    for i in range(8):
+        if i == 3:
+            book["intl"] = (0.40, 0.60)               # wide: no fair
+        if i == 4:
+            book["us"] = (0.40, 0.42)                 # modelled fill
+        if i == 5:                                    # verification lost
+            sh.verifier._read_at.clear()
+            monkeypatch.setattr(sh.verifier, "gamma_get", lambda p: [])
+        n_rows += sh.tick(sleep=lambda s: None)
+        clock.t += 20
+    assert n_rows > 0 and TSH.rows(logs)
+    # an HTTP 429 from the venue: the shadow stops reading, and only it
+    err = OSError("too many")
+    err.code = 429
+    monkeypatch.setattr(v, "_pm", lambda p: (_ for _ in ()).throw(err))
+    sh.verifier._read_at.clear()
+    sh._slate_at = -1e18
+    with pytest.raises(OSError):          # the shadow's own loop logs it
+        sh.tick(sleep=lambda s: None)
+    assert sh.paused() and sh.stats["http_429"] == 1
+    n = len(v.public)
+    for _ in range(5):
+        clock.t += 20
+        assert sh.tick(sleep=lambda s: None) == 0
+    assert len(v.public) == n                         # not one more read
+    clock.t += sh.pause_s
+    assert not sh.paused()
+    after = (e.b.d, e.active(), e.slots_used(), dict(MH._SIBLING))
+    assert after[0] == before[0] and after[1:] == before[1:]
+    assert e.guard is None and e.mkt is None
+    assert all(p.startswith(("/v1/events?", "/v1/events/slug/",
+                             "/v1/markets/")) for p in v.public)
+    json.dumps(sh.status(), default=str)
+    assert sh.status()["places_orders"] is False
+
+
+def test_the_shadow_verifier_never_removes_a_live_state_alias(monkeypatch):
+    """Review finding (fixed): the shadow's own verifier registered no
+    state alias but still REMOVED the shared one when it lost a
+    verification, dropped an event on a read error or expired a market --
+    taking the late-cutoff state away from a line market the live path
+    holds. An instance that registers nothing now removes nothing."""
+    sh, clock, seen, logs, _b = TSH.build(monkeypatch)
+    sh.tick(sleep=lambda s: None)
+    slugs = list(sh.verifier.res)
+    assert slugs
+    live = {s: TSH.ML for s in slugs}
+    monkeypatch.setattr(MH, "_SIBLING", dict(live))
+    sh.verifier._drop_event(TSH.EV, "read_error:X")          # read error
+    assert MH._SIBLING == live
+    sh.verifier._read_at.clear()
+    clock.t += 200
+    sh.tick(sleep=lambda s: None)                            # verified again
+    monkeypatch.setattr(sh.verifier, "gamma_get", lambda p: [])
+    sh.verifier._read_at.clear()
+    clock.t += 200
+    sh.tick(sleep=lambda s: None)                            # lost
+    assert not sh.verifier.res and MH._SIBLING == live
+    sh.verifier.res = {s: {"t": -1e9, "event": "gone"} for s in slugs}
+    sh.verifier._expire(set())                               # expired
+    assert MH._SIBLING == live
+    # the LIVE verifier still cleans up after itself
+    mt, _g = mkt_make(monkeypatch, kinds="moneyline,spread,total")
+    assert MH._SIBLING
+    mt._drop_event(EV, "read_error:X")
+    assert MH._SIBLING == {}
+
+
+def test_the_shadow_paces_its_venue_reads_whatever_the_latency(monkeypatch):
+    """Review finding (fixed): a tick read every market's book back to
+    back, as fast as the venue answered, on the same source IP as the
+    trading loop. Every venue read is now at least MIN_GAP_S after the
+    last: at most 4 a second at the default, 24 markets or 2,400."""
+    sh, clock, seen, logs, _b = TSH.build(monkeypatch)
+    assert sh.min_gap_s == 0.25
+    slept, t = [], [0.0]
+    monkeypatch.setattr(MSH.time, "monotonic", lambda: t[0])
+
+    def sleep(s):
+        slept.append(s)
+        t[0] += s
+    stamps = []
+    raw = sh._raw_get
+
+    def stamped(path):
+        stamps.append(t[0])
+        return raw(path)
+    sh._raw_get = stamped
+    for _ in range(6):
+        sh.tick(sleep=sleep)
+        clock.t += 20
+        sh.verifier._read_at.clear()
+        sh._slate_at = -1e18
+    gaps = [b - a for a, b in zip(stamps, stamps[1:])]
+    assert len(stamps) >= 18 and min(gaps) >= 0.25 - 1e-9
+    assert sh.stats["venue_reads"] == len(stamps)
+    # five failures in a row stop it as well
+    monkeypatch.setattr(sh, "_raw_get", lambda p: (_ for _ in ()).throw(
+        OSError("down")))
+    for _ in range(5):
+        with pytest.raises(OSError):
+            sh._paced_get("/v1/markets/x/book")
+    assert sh.paused() and sh.stats["pauses"] == 1
+    with pytest.raises(MSH.MarketShadow.Paused):
+        sh._paced_get("/v1/markets/x/book")
+
+
+def test_shadow_reads_are_in_the_engines_gateway_counters():
+    v = M.Venue.__new__(M.Venue)
+    v.gw = type("G", (), {"http_get_json": staticmethod(lambda p: {})})()
+    sh = MSH.MarketShadow(v.gget, lambda p: [], lambda p: {},
+                          kinds=("spread",))
+    sh._sleep = lambda s: None
+    sh._paced_get("/v1/markets/asc-nba-a-b-2026-11-29-neg-1pt5/book")
+    sh._paced_get("/v1/events/slug/nba-a-b-2026-11-29")
+    assert sum(v._gw_stats["by_route"].values()) == 2
+
+
+def test_shadow_tick_costs_milliseconds_of_cpu_at_24_markets(monkeypatch):
+    """The tick runs on its own daemon thread, off the order path; this
+    bounds what it can take from the trading loop through the interpreter
+    lock: CPU per tick with instant readers, 24 markets."""
+    sh, clock, seen, logs, _b = TSH.build(monkeypatch)
+    sh.tick(sleep=lambda s: None)
+    one = dict(next(iter(sh.verifier.res.values())))
+    tg = dict(next(iter(sh.verifier._targets.values())))
+    for i in range(24):
+        s = "asc-nba-t%02d-u%02d-2026-11-29-neg-1pt5" % (i, i)
+        sh.verifier.res[s] = dict(one, event="nba-t%02d-u%02d-2026-11-29"
+                                  % (i, i))
+        sh.verifier._targets[s] = dict(tg, slug=s, event=sh.verifier.res[
+            s]["event"])
+    sh.max_markets = 24
+    sh.verifier._want = {}
+    sh._slate_at = clock.t
+    best = 9e9
+    for _ in range(5):
+        clock.t += 20
+        t0 = time.process_time()
+        n = sh.tick(sleep=lambda s: None)
+        best = min(best, time.process_time() - t0)
+    assert n == 24 and best < 0.05, best
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_the_devig_band_can_only_tighten_a_sportsbook_fair(monkeypatch,
+                                                           seed):
+    """PMUS_SHARP_DEVIG_BAND=1: whatever band is stored, the conservative
+    fair is never above the point fair for YES nor above (1 - point) for
+    NO -- a band that does not contain the point fair, or is missing, is
+    refused outright. With the flag off the consumer is the point fair."""
+    rng = random.Random(seed)
+    for _ in range(500):
+        p = D(rng.randrange(5, 96)) / 100
+        lo = p + D(rng.randrange(-8, 9)) / 100
+        hi = p + D(rng.randrange(-8, 9)) / 100
+        st = {"fair_yes": str(p), "fair_yes_lo": str(lo),
+              "fair_yes_hi": str(hi)}
+        monkeypatch.setattr(M, "SHARP_DEVIG_BAND", False)
+        bd = M.sharp_band_of(st)
+        old = DA.probability(st["fair_yes"], bd[0], bd[1])
+        assert DA.fair_for(old, "YES") == p and \
+            DA.fair_for(old, "NO") == 1 - p
+        monkeypatch.setattr(M, "SHARP_DEVIG_BAND", True)
+        bd = M.sharp_band_of(st)
+        new = DA.probability(st["fair_yes"], bd[0], bd[1])
+        if new is None:
+            assert not (0 < lo <= p <= hi < 1)       # refused: no bid
+            continue
+        assert DA.fair_for(new, "YES") <= DA.fair_for(old, "YES")
+        assert DA.fair_for(new, "NO") <= DA.fair_for(old, "NO")
+    assert M.sharp_band_of({"fair_yes": "0.5"}) is None      # no band
