@@ -2126,6 +2126,35 @@ RN1_TF_SELECT_MIN_EDGE: Optional[D] = D(_tsm) if _tsm else None
 RN1_TF_DOG_EXTRA_USD = D(os.getenv("PMUS_RN1_TF_DOG_EXTRA_USD", "0"))
 RN1_TF_CONC_USD = D(os.getenv("PMUS_RN1_TF_CONC_USD", "0"))
 RN1_TF_WEAKEN_USD = D(os.getenv("PMUS_RN1_TF_WEAKEN_USD", "0"))
+# EDGE CLIP (owner 2026-11-29: "Prepare a four-contract, minimum 3-cent
+# edge configuration for bounded validation"; DEFAULT OFF = today's clip,
+# byte-identical). With PMUS_RN1_EDGE_CLIP_QTY = n above the account clip,
+# a trading-first OPENING or same-side EXTENSION (level 0 only) may be
+# sized up to n contracts when its edge against the CONSERVATIVE
+# independent fair is >= PMUS_RN1_EDGE_CLIP_MIN_USD AT THE ORDER'S PRICE;
+# below that it keeps the ordinary clip. Never while a jump or volatility
+# pause is in force (deepened bids keep their existing reduced size),
+# never a ladder level, never when the ordinary size was already cut
+# (caps, directional sizing, pause size). A completion may be sized to the
+# imbalance up to n. NO LIMIT CHANGES: per-market spend and unpaired, the
+# campaign caps, the pair cap, the campaign stop at the exact valuation
+# (a larger bid is charged for all it can lose), the daily stop, the
+# account limit and the resting-exposure budget all apply to the larger
+# order exactly as written. The final gate and the safety latch accept a
+# size above the account clip ONLY for these stages under this condition
+# (Engine.order_clip); anything else above the clip is still refused and
+# still latches.
+try:
+    RN1_EDGE_CLIP_QTY = D(os.getenv("PMUS_RN1_EDGE_CLIP_QTY") or "0")
+    RN1_EDGE_CLIP_MIN_USD = D(os.getenv("PMUS_RN1_EDGE_CLIP_MIN_USD")
+                              or "0.03")
+    if not (RN1_EDGE_CLIP_QTY.is_finite() and
+            RN1_EDGE_CLIP_MIN_USD.is_finite()) or RN1_EDGE_CLIP_QTY < 0:
+        raise ValueError("edge clip")
+except Exception:                                         # noqa: BLE001
+    RN1_EDGE_CLIP_QTY, RN1_EDGE_CLIP_MIN_USD = D(0), D("0.03")
+EDGE_CLIP_STAGES = ("rn1_open", "rn1_extend")
+EDGE_CLIP_GRANT_MAX_AGE_S = 10.0
 RN1_TF_WEAKEN_S = float(os.getenv("PMUS_RN1_TF_WEAKEN_S", "300"))
 
 
@@ -5169,7 +5198,7 @@ class Engine:
             for slug, mk in markets.items():
                 for oid, o in (mk.get("orders") or {}).items():
                     if o.get("open") and D(str(o["qty"])) > \
-                            self.order_clip(slug, o.get("stage")):
+                            self.order_clip(slug, o.get("stage"), order=o):
                         return self.latch("order_qty_exceeds_clip",
                                           slug=slug, order_id=oid,
                                           qty=o["qty"])
@@ -6673,6 +6702,13 @@ class Engine:
         mk["orders"][oid] = {"side": side, "px": str(px), "qty": str(qty),
                              "filled": "0", "open": True, "stage": stage,
                              "placed_at": time.time()}
+        if RN1_EDGE_CLIP_QTY > 0 and \
+                D(str(qty)) > D(str(rn1_max_clip())) and \
+                not CR.is_crypto(slug):
+            # EDGE CLIP: admitted above the account clip by the gate's
+            # condition for this stage; the latch reads this mark
+            mk["orders"][oid]["edge_clip"] = "completion" \
+                if is_completion_stage(stage) else "edge"
         self.release_reservation(rid)            # the book holds it now
         if mk.get("phase_now"):
             mk["orders"][oid]["phase"] = mk["phase_now"]
@@ -6862,13 +6898,146 @@ class Engine:
             pass
         return base
 
-    def order_clip(self, slug: str, stage: Any) -> D:
+    def order_clip(self, slug: str, stage: Any,
+                   order: Optional[Mapping[str, Any]] = None,
+                   side: Any = None, px: Any = None, qty: Any = None) -> D:
         """The clip the final gate and the safety latch hold one order to:
         the account's clip for everything, the crypto lane's own clip for
-        its own stages on a crypto market (see crypto_clip)."""
+        its own stages on a crypto market (see crypto_clip), and -- only
+        with RN1_EDGE_CLIP_QTY set -- the edge clip for a sports opening /
+        extension that meets the edge condition, or a completion no larger
+        than the imbalance (see edge_clip_allows). `order` = a book record
+        (the latch); side/px/qty = an order about to be sent (the gate)."""
         if stage in CR.STAGES and CR.is_crypto(slug) and CR.tradable(slug):
             return self.crypto_clip()
-        return D(str(rn1_max_clip()))
+        base = D(str(rn1_max_clip()))
+        if RN1_EDGE_CLIP_QTY > base and self.edge_clip_allows(
+                slug, stage, order=order, side=side, px=px, qty=qty):
+            return D(str(RN1_EDGE_CLIP_QTY))
+        return base
+
+    def edge_clip_allows(self, slug: str, stage: Any,
+                         order: Optional[Mapping[str, Any]] = None,
+                         side: Any = None, px: Any = None,
+                         qty: Any = None) -> bool:
+        """May THIS order be larger than the account clip (up to
+        RN1_EDGE_CLIP_QTY)? Fail closed on anything unreadable.
+
+        Latch (`order`): only an order the gate admitted under the
+        condition carries the mark, and only for its stage.
+        Gate, opening/extension: trading-first on, a sports market, the
+        decision's grant for exactly this side and price is fresh, no
+        pause is in force, and the edge at the order's price is >= the
+        minimum against BOTH the decision's conservative fair and an
+        independent read of the fair now.
+        Gate, completion: no larger than the imbalance it completes."""
+        try:
+            base = D(str(rn1_max_clip()))
+            if not (RN1_EDGE_CLIP_QTY > base) or not RN1.ON or \
+                    CR.is_crypto(slug):
+                return False
+            st = str(stage or "")
+            if order is not None:
+                mark = order.get("edge_clip")
+                return bool(mark) and (
+                    (mark == "completion" and is_completion_stage(st)) or
+                    (mark == "edge" and st in EDGE_CLIP_STAGES))
+            if side is None or px is None or qty is None:
+                return False
+            mk = self.b.m(slug)
+            sd = "YES" if str(side).upper() == "YES" else "NO"
+            ot = "NO" if sd == "YES" else "YES"
+            p, q = D(str(px)), D(str(qty))
+            if is_completion_stage(st):
+                need = D(str(mk["pos"][ot])) - D(str(mk["pos"][sd]))
+                return D(0) < q <= need
+            if st not in EDGE_CLIP_STAGES or not RN1_TRADING_FIRST:
+                return False
+            now = time.time()
+            if now < float(mk.get("jump_pause_until") or 0) or \
+                    now < float(mk.get("vol_pause_until") or 0):
+                return False
+            g = (mk.get("_edge_clip") or {}).get(sd)
+            if not g or D(str(g["px"])) != p or \
+                    now - float(g["t"]) > EDGE_CLIP_GRANT_MAX_AGE_S or \
+                    q > D(str(g["qty"])):
+                return False
+            fy = self.rn1_tf_peek_fair(slug)
+            if fy is None:
+                return False
+            fair_now = D(str(fy)) if sd == "YES" else ONE - D(str(fy))
+            fair = min(fair_now, D(str(g["fair_conservative"])))
+            return fair - p >= RN1_EDGE_CLIP_MIN_USD
+        except Exception:                                 # noqa: BLE001
+            return False
+
+    def rn1_edge_clip(self, slug: str, mk: Dict[str, Any], side: str,
+                      tg: Dict[str, Any], want: Mapping[str, Any],
+                      tick: Any, prob: Optional[Mapping[str, Any]],
+                      base_qty: Any, pause_reason: Any,
+                      now: float) -> Dict[str, Any]:
+        """RN1_EDGE_CLIP_QTY: the level-0 opening/extension that has just
+        passed the trading-first test, sized up when its edge against the
+        conservative fair is >= RN1_EDGE_CLIP_MIN_USD at its price. Only
+        from the ordinary clip (a size already cut stays cut), never in a
+        pause. The largest whole size up to the edge clip that passes the
+        trading-first test again at that size and keeps this market's and
+        the campaign's caps with every planned bid filled. Any error or
+        doubt: unchanged."""
+        (mk.get("_edge_clip") or {}).pop(side, None)
+        try:
+            base = D(str(rn1_max_clip()))
+            q0 = D(str(tg["qty"]))
+            if pause_reason or prob is None or \
+                    tg.get("role") not in ("open", "extend") or \
+                    tg.get("kept") or tg.get("inside") or \
+                    q0 != D(str(base_qty)) or q0 < base or \
+                    not (RN1_EDGE_CLIP_QTY > q0):
+                return tg
+            from src import pmus_directional_alloc as DA
+            fair_c = DA.fair_for(prob, side, conservative=True)
+            px = D(str(tg["px"]))
+            if fair_c - px < RN1_EDGE_CLIP_MIN_USD:
+                return tg
+            other = self.rn1_campaign_exposure(exclude=slug)
+            tol = D("0.000001")
+            rest = [(sd_, t_["px"], t_["qty"], t_["role"] == "complete")
+                    for sd_, t_ in want.items()
+                    if t_ is not None and sd_ != side]
+            rest += [(o["side"], D(str(o["px"])),
+                      D(str(o["qty"])) - D(str(o.get("filled") or "0")),
+                      is_completion_stage(o.get("stage")))
+                     for o in mk["orders"].values()
+                     if o.get("open") and o.get("side") != side]
+            qn = D(int(RN1_EDGE_CLIP_QTY))
+            while qn > q0:
+                c = RN1.committed(mk["pos"], mk["cost"],
+                                  rest + [(side, px, qn, False)])
+                fits = not (
+                    c["spend"] > D(str(RN1.PER_MARKET_USD)) + tol or
+                    c["unmatched"] > D(str(RN1.RESIDUAL_CAP_USD)) + tol or
+                    other["spend"] + c["spend"] >
+                    D(str(RN1.TOTAL_SPEND_USD)) + tol or
+                    other["unmatched"] + c["unmatched"] >
+                    D(str(RN1.TOTAL_UNMATCHED_USD)) + tol)
+                if fits and self.rn1_trading_first_why(
+                        slug, mk, side, px, tick, prob, qn) is None:
+                    break
+                qn -= 1
+            # the decision record shows the size actually judged last
+            self.rn1_trading_first_why(slug, mk, side, px, tick, prob,
+                                       max(qn, q0))
+            if qn <= q0:
+                return tg
+            mk.setdefault("_edge_clip", {})[side] = {
+                "px": str(px), "qty": str(qn),
+                "fair_conservative": str(fair_c),
+                "edge": str(fair_c - px), "t": now}
+            self._edge_clip_n = int(getattr(self, "_edge_clip_n", 0)) + 1
+            return dict(tg, qty=qn, qty_base=q0, why="edge_clip")
+        except Exception:                                 # noqa: BLE001
+            (mk.get("_edge_clip") or {}).pop(side, None)
+            return tg
 
     def crypto_shared_room(self) -> Optional[D]:
         """Dollars of the ACCOUNT's remaining loss room that the crypto lane
@@ -7944,7 +8113,7 @@ class Engine:
                 return None
             if not post_only and not ALLOW_TAKER:
                 return "taker_not_authorized"
-            clip = self.order_clip(slug, stage)
+            clip = self.order_clip(slug, stage, side=side, px=p, qty=q)
             if q > clip:
                 return "size_above_maximum:%s>%s" % (q, clip)
             mk = self.b.m(slug)
@@ -8769,7 +8938,7 @@ class Engine:
                 continue
             behind_completion = tg["role"] == "complete"
             qty = D(str(clip)) if (behind_completion and clip is not None) \
-                else D(str(tg["qty"]))
+                else D(str(tg.get("qty_base", tg["qty"])))
             if RN1_LADDER_QTY is not None and RN1_LADDER_QTY > 0:
                 qty = min(qty, RN1_LADDER_QTY)
             role = "open" if behind_completion else tg["role"]
@@ -10140,6 +10309,12 @@ class Engine:
             # PMUS_RN1_PAIR_REOPEN: the pair is locked; the side that just
             # completed it may open again without the refill cooldown
             qcfg["refill_cooldown_s"] = SC.PAIR_REOPEN_COOLDOWN_S
+        if RN1_EDGE_CLIP_QTY > D(str(rn1_max_clip())) and y != n and \
+                RN1_TRADING_FIRST:
+            # EDGE CLIP: a completion is sized to the imbalance, up to the
+            # edge clip (it reduces risk; the pair cap is its limit)
+            qcfg["complete_clip"] = max(
+                D(str(qcfg.get("qty", RN1.QTY))), RN1_EDGE_CLIP_QTY)
         q = RN1.quotes(yes_bid=bbo["bid"], yes_ask=bbo["ask"], tick=tick,
                        pos=mk["pos"], cost=mk["cost"],
                        last_fill_t=mk.get("last_fill_t"), now=now,
@@ -10219,6 +10394,9 @@ class Engine:
                 if twhy:
                     q["why_" + side] = twhy
                     tg = None
+                elif RN1_EDGE_CLIP_QTY > 0:
+                    tg = self.rn1_edge_clip(slug, mk, side, tg, want, tick,
+                                            tf_prob, pq, pause_reason, now)
             want[side] = tg
         if SC.INSIDE and all(
                 want.get(s_) is not None and
@@ -13276,6 +13454,12 @@ class Engine:
                 "rotations": int(getattr(self, "rotations", 0)),
                 "watched": list(getattr(self, "_rot_watch", ()) or ()),
                 "last_none": getattr(self, "_rot_logged", None)}
+        if RN1_EDGE_CLIP_QTY > 0:
+            extra["edge_clip"] = {
+                "qty": str(RN1_EDGE_CLIP_QTY),
+                "min_edge_usd": str(RN1_EDGE_CLIP_MIN_USD),
+                "active": RN1_EDGE_CLIP_QTY > D(str(rn1_max_clip())),
+                "sized_up": int(getattr(self, "_edge_clip_n", 0))}
         if RN1_OPEN_PACE_PER_MIN > 0:
             extra["open_pace"] = {
                 "per_min": RN1_OPEN_PACE_PER_MIN,

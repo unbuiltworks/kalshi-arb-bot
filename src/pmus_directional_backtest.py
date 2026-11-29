@@ -544,6 +544,10 @@ class Market:
             qc["refill_cooldown_s"] = float(self.policy["pair_reopen"])
         if self.policy.get("refill_cooldown_s") is not None:
             qc["refill_cooldown_s"] = float(self.policy["refill_cooldown_s"])
+        if self.policy.get("size_edge_complete"):
+            # engine PMUS_RN1_EDGE_CLIP_QTY: completions sized to the
+            # imbalance up to the edge clip
+            qc["complete_clip"] = str(self.policy["size_edge_complete"])
         self._score(f, tick, t)
         q = RN1.quotes(yes_bid=f["yes_bid"], yes_ask=f["yes_ask"], tick=tick,
                        pos=self.pos, cost=self.cost,
@@ -917,6 +921,8 @@ class Market:
             new_d[s] = d
             px_new[s] = px
             for thr, qq in se:
+                if self.policy.get("size_edge_no_pause") and s in p_sides:
+                    continue      # engine edge clip: never while paused
                 if fc - px - need + D(str(self.policy.get("ev_fill_loss",
                                                           "0"))) >= thr:
                     new_q[s] = qq

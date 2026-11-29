@@ -399,7 +399,11 @@ def quotes(*, yes_bid: Any, yes_ask: Any, tick: Any,
                 ceiling -= t                    # fee-inclusive pair cap
             if px > ceiling:
                 px = ceiling                    # rest where it WOULD pay
-            qty = min(qty0, need)
+            # `complete_clip` (engine edge clip / PMUS_RN1_COMPLETE_EXACT):
+            # the completion is sized to the imbalance up to this clip,
+            # whatever a pause or a volatility shrink did to `qty`;
+            # absent = `qty`, exactly as before
+            qty = min(D(str(k.get("complete_clip", qty0))), need)
             role = "complete"
             if qty < mq:
                 qty = mq                        # venue minimum; tiny overfill
