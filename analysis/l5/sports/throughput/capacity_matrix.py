@@ -34,9 +34,9 @@ ASSUMPTIONS (explicit; change them in ASSUME and rerun)
   * Conservative profit = the LOWEST of the three fill models' settled
     P&L, with that model's SE over the markets it traded.
   * Requests: REQ below, measured on campaign 89 (FOUR_MARKET_RELEASE
-    section 4) with the replay's order counts x ORDER_MULT (live placed
-    48 orders an hour at 2 slots where the replay places 28-33: reactive
-    one-tick pulls are not modelled).
+    section 4) with the replay's order counts x ORDER_MULT. ORDER_MULT is
+    1.0: per RECORDED hour the replay places 53 to 61 opening orders at 2
+    slots and live placed 48 to 64.
   * Correlated event: every unpaired leg and every resting bid (filled)
     loses CORR_MOVE at once (a slate-wide move against the book); the
     worst case is all of them worthless.
@@ -59,7 +59,7 @@ TXT = "analysis/l5/sports/throughput/CAPACITY_MATRIX_20261129.txt"
 NS = (4, 8, 16, 32)
 KS = (25, 50, 100, 200, 300)
 ASSUME = {
-    "SLATE_H": 9.5, "CORR_MOVE": 0.10, "ORDER_MULT": 1.6,
+    "SLATE_H": 9.5, "CORR_MOVE": 0.10, "ORDER_MULT": 1.0,
     "LIVE_PER_ORDER": 0.052,          # campaign 89: 10 fills / 192 orders
     "NOW": {"stop": 6.50, "lifetime_room": 7.24, "daily_stop": 10.0,
             "unpaired": 10.0, "spend": 60.0, "per_market": 12.0,
@@ -363,8 +363,54 @@ def compact():
     print(txt)
 
 
+def budget_table(rates=(1.0, 2.0, 5.0, 10.0), headroom=0.8):
+    """What a signed budget of R requests a second supports: per slate and
+    R, the request cost of one opening order (from the 32-slot NEED cell),
+    the opening orders an hour that fit inside headroom x R, the same in
+    32-slot-equivalents, and the live-scaled fills an hour -- before and
+    after the private stream and batching. Venue supply is the slate's
+    own order count with every market quoting; R above that buys nothing
+    on moneylines."""
+    res = json.load(open(OUT))
+    A, R = ASSUME, ASSUME["REQ"]
+    out = []
+    w = out.append
+    for slate in res["live"]:
+        c = res["live"][slate]["32"]["100"]["need"]["queue"]
+        h = c["hours"]
+        o = c["orders"] * A["ORDER_MULT"] / h
+        if not o:
+            continue
+        rest = c["rest_orders_tw"]
+        fb = R["list_reads_h"] + R["account_open_orders_h"] + \
+            R["positions_h"] + R["activities_h"]
+        fa = fb - R["list_reads_h"]
+        per_b = (requests(c) - fb) / o          # incl. refresh of resting
+        per_a = (requests(c, True) - fa) / o
+        w("")
+        w("--- %s: 32 slots place %.0f opening orders/h; signed cost per "
+          "order %.1f as built, %.1f with stream + batching; fixed %d / "
+          "%d req/h ---" % (slate, o, per_b, per_a, fb, fa))
+        w("R req/s | orders/h that fit in %.0f%% of R: as built / stream+"
+          "batch | as a multiple of this slate's 32-slot order flow | "
+          "live-scaled fills/h (x %.1f%%)" % (100 * headroom,
+                                             100 * A["LIVE_PER_ORDER"]))
+        for r in rates:
+            ob = max(0.0, (3600 * r * headroom - fb) / per_b)
+            oa = max(0.0, (3600 * r * headroom - fa) / per_a)
+            w("%4.0f | %5.0f / %5.0f | %.1fx / %.1fx | %.0f / %.0f" % (
+                r, ob, oa, ob / o, oa / o, ob * A["LIVE_PER_ORDER"],
+                oa * A["LIVE_PER_ORDER"]))
+    txt = "\n".join(out)
+    open(TXT.replace("CAPACITY_MATRIX", "REQUEST_BUDGET"), "w").write(
+        txt + "\n")
+    print(txt)
+
+
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["compact"]:
+    if sys.argv[1:2] == ["budget"]:
+        budget_table()
+    elif sys.argv[1:2] == ["compact"]:
         compact()
     elif sys.argv[1:2] == ["run"]:
         run_all()

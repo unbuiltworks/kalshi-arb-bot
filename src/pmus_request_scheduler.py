@@ -43,6 +43,31 @@ Rules:
   * A 429 starts the same cool-down as before; only class 0 and status
     reads are sent during it.
 
+RAISING THE RATE SAFELY (29 Nov 2026, all neutral unless set; the rate
+itself stays PMUS_TWO_SIDED_SIGNED_RPS, default 1.0, an owner setting):
+  * EMERGENCY BUCKET (PMUS_REQ_SCHED_EMERGENCY_RPS / _BURST): a second
+    bucket only class 0 (cancels, safety reads) can draw from, refilled at
+    its own rate. Openings, completions, status and research can never
+    consume it, whatever the main rate is.
+  * BACK-OFF ON ANY 429 (PMUS_REQ_SCHED_BACKOFF_RPS / _BACKOFF_S): after
+    the cool-down the main bucket refills at no more than BACKOFF_RPS for
+    BACKOFF_S; every further 429 restarts the clock. The emergency bucket
+    is not slowed.
+  * PER-ROUTE CAPS (PMUS_REQ_SCHED_ROUTE_CAPS="POST /v1/orders=1,GET
+    /v1/order/:id=2"): a bucket per route family. A capped opening,
+    completion or research request waits or is deferred; a cancel is never
+    capped; a status read waits inside its cap up to its own bound.
+  * SOURCE-IP BUDGET (PMUS_REQ_SCHED_IP_RPS / _IP_BURST / _IP_RESERVE): the
+    venue limits per source IP, and the public gateway reads this bot
+    makes leave from the same IP. Every signed request and every public
+    read (note_public) draws from this bucket; openings and research are
+    withheld while it is under its reserve. Cancels, status reads and
+    public reads are never held by it.
+  * CROSS-SERVICE STATE (set_shared; PMUS_REQ_SCHED_SHARED_URL): another
+    service's 429 or a published cap for this lane slows the main bucket
+    here too. With a URL configured, a missing or stale document means
+    BACKOFF_RPS (fail closed to the slow rate), never the full one.
+
 Pure apart from the clock/sleep it is given; it places and cancels nothing.
 """
 from __future__ import annotations
@@ -55,7 +80,7 @@ from collections import deque
 from typing import Any, Callable, Deque, Dict, Optional, Tuple
 
 from src.pmus_request_budget import (BudgetDeferred, RequestBudget,
-                                     classify)
+                                     classify, route_family)
 
 CANCEL, COMPLETION, OPENING, STATUS, RESEARCH = 0, 1, 2, 3, 4
 NAMES = {CANCEL: "cancel", COMPLETION: "completion", OPENING: "opening",
@@ -94,6 +119,14 @@ class PriorityBudget(RequestBudget):
                  opening_wait_s: float = 0.5, cancel_reserve: float = 1.0,
                  age_step_s: float = 2.0, fair_window_s: float = 60.0,
                  fair_min_share: float = 2.0,
+                 emergency_rps: float = 0.0, emergency_burst: float = 0.0,
+                 backoff_rps: Optional[float] = None,
+                 backoff_s: float = 900.0,
+                 route_caps: Optional[Dict[str, float]] = None,
+                 ip_rps: float = 0.0, ip_burst: float = 0.0,
+                 ip_reserve: float = 0.2,
+                 shared_required: bool = False,
+                 shared_max_age_s: float = 30.0,
                  clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep):
         super().__init__(rps=rps, burst=burst, cooldown_s=cooldown_s,
@@ -107,6 +140,27 @@ class PriorityBudget(RequestBudget):
         self.age_step_s = max(0.05, float(age_step_s))
         self.fair_window_s = float(fair_window_s)
         self.fair_min_share = float(fair_min_share)
+        # ---- raising the rate safely (all neutral by default)
+        self.emergency_rps = max(0.0, float(emergency_rps))
+        self.emergency_burst = max(0.0, float(emergency_burst)) or (
+            4.0 if self.emergency_rps > 0 else 0.0)
+        self._etok = self.emergency_burst
+        self.backoff_rps = None if backoff_rps is None else \
+            max(0.01, float(backoff_rps))
+        self.backoff_s = float(backoff_s)
+        self._slow_until = 0.0
+        self.route_caps = {str(k): float(v)
+                           for k, v in (route_caps or {}).items() if v > 0}
+        self._rtok: Dict[str, float] = {
+            k: max(1.0, 2.0 * v) for k, v in self.route_caps.items()}
+        self.ip_rps = max(0.0, float(ip_rps))
+        self.ip_burst = max(0.0, float(ip_burst)) or (
+            2.0 * self.ip_rps if self.ip_rps > 0 else 0.0)
+        self.ip_reserve = max(0.0, min(1.0, float(ip_reserve)))
+        self._iptok = self.ip_burst
+        self.shared_required = bool(shared_required)
+        self.shared_max_age_s = float(shared_max_age_s)
+        self._shared: Optional[Dict[str, Any]] = None
         self._seq = 0
         self._waiters: Dict[int, Dict[str, Any]] = {}
         self._used: Deque[Tuple[float, str, int]] = deque()
@@ -116,7 +170,86 @@ class PriorityBudget(RequestBudget):
             "deferred_by_priority": {n: 0 for n in NAMES.values()},
             "overdraft": {"cancel": 0, "status": 0},
             "waited_s_max": {n: 0.0 for n in NAMES.values()},
-            "fair_deferred": 0, "aged": 0})
+            "fair_deferred": 0, "aged": 0,
+            "emergency_used": 0, "backoffs": 0, "route_capped": {},
+            "ip_public": 0, "ip_withheld": 0, "shared_slow": 0})
+
+    # ------------------------------------------------- rate and buckets
+    def slow(self) -> Optional[str]:
+        """Why the main bucket refills at the back-off rate, or None."""
+        now = self.clock()
+        if self.backoff_rps is not None and now < self._slow_until:
+            return "http_429"
+        sh = self._shared
+        if self.shared_required:
+            if sh is None or now - float(sh.get("t", -1e18)) > \
+                    self.shared_max_age_s:
+                return "shared_state_stale"
+        if sh is not None and now - float(sh.get("t", -1e18)) <= \
+                self.shared_max_age_s and sh.get("cooling"):
+            return "shared_429"
+        return None
+
+    def rate(self) -> float:
+        """The main bucket's refill rate right now."""
+        r = self.rps
+        why = self.slow()
+        if why is not None:
+            r = min(r, self.backoff_rps if self.backoff_rps is not None
+                    else 1.0)
+        sh = self._shared
+        if sh is not None and sh.get("rps_cap") is not None and \
+                self.clock() - float(sh.get("t", -1e18)) <= \
+                self.shared_max_age_s:
+            r = min(r, max(0.01, float(sh["rps_cap"])))
+        return r
+
+    def _refill(self) -> None:
+        now = self.clock()
+        dt = now - self._last
+        self._tokens = min(self.burst, self._tokens + dt * self.rate())
+        if self.emergency_rps > 0:
+            self._etok = min(self.emergency_burst,
+                             self._etok + dt * self.emergency_rps)
+        for k, v in self.route_caps.items():
+            self._rtok[k] = min(max(1.0, 2.0 * v), self._rtok[k] + dt * v)
+        if self.ip_rps > 0:
+            self._iptok = min(self.ip_burst, self._iptok + dt * self.ip_rps)
+        self._last = now
+
+    def note_429(self) -> None:
+        super().note_429()
+        if self.backoff_rps is not None:
+            with self._lock:
+                if self.clock() >= self._slow_until:
+                    self.stats["backoffs"] += 1
+                self._slow_until = self.clock() + self.cooldown_s + \
+                    self.backoff_s
+                # what was saved up at the fast rate is not spent after a
+                # refusal
+                self._tokens = min(self._tokens, 1.0)
+
+    def note_public(self, n: int = 1) -> None:
+        """A public (keyless) gateway read left from the same source IP.
+        Never blocked; it only draws the IP bucket down."""
+        if self.ip_rps <= 0:
+            return
+        with self._lock:
+            self._refill()
+            self._iptok = max(-self.ip_burst, self._iptok - n)
+            self.stats["ip_public"] += n
+
+    def set_shared(self, state: Optional[Dict[str, Any]]) -> None:
+        """Cross-service state: {"cooling": bool, "rps_cap": float | None}.
+        Stamped here with this process's clock. None = unreadable."""
+        with self._lock:
+            self._shared = None if state is None else dict(
+                state, t=self.clock())
+
+    def _ip_ok(self, prio: int) -> bool:
+        if self.ip_rps <= 0 or prio in (CANCEL, STATUS):
+            return True
+        return self._iptok - 1 >= self.ip_reserve * self.ip_burst
 
     # ------------------------------------------------------------ lanes
     def lane(self, kind: str, market: Optional[str] = None) -> "_Lane":
@@ -178,8 +311,11 @@ class PriorityBudget(RequestBudget):
             prio = STATUS if cls == "critical" else OPENING
         if lane is not None and prio != RESEARCH:
             prio = min(prio, lane)
+        fam = route_family(method, path) if (method or path) else None
         self._take(prio, market, safety=(cls == "safety" or
-                                         self.in_safety()))
+                                         self.in_safety()),
+                   route=fam if fam in self.route_caps else None,
+                   own_cancel=(prio == CANCEL))
 
     def _wait_cap(self, prio: int, safety: bool) -> float:
         if safety:
@@ -208,6 +344,8 @@ class PriorityBudget(RequestBudget):
     def _sent(self, prio: int, market: Optional[str], now: float,
               waited: float) -> None:
         name = NAMES[prio]
+        if self.ip_rps > 0:
+            self._iptok = max(-self.ip_burst, self._iptok - 1)
         self.stats["by_priority"][name] += 1
         self.stats["sent"]["critical" if prio in (CANCEL, STATUS) else
                            "research" if prio == RESEARCH else
@@ -217,18 +355,32 @@ class PriorityBudget(RequestBudget):
         self._used.append((now, market or "", prio))
 
     def _take(self, prio: int, market: Optional[str],
-              safety: bool = False) -> None:
+              safety: bool = False, route: Optional[str] = None,
+              own_cancel: bool = False) -> None:
         t0 = self.clock()
         cap = self._wait_cap(prio, safety)
         never_refused = prio in (CANCEL, STATUS) and not safety
         with self._lock:
             self._refill()
             self._trim(t0)
+            if own_cancel and self._etok >= 1 and not (
+                    safety and self.cooling()):
+                # the reserved bucket: nothing but class 0 ever draws it
+                self._etok -= 1
+                self.stats["emergency_used"] += 1
+                if self.cooling():
+                    self.stats["critical_in_cooldown"] += 1
+                self._sent(prio, market, t0, 0.0)
+                return
             if prio == RESEARCH:
                 if not self.cooling() and not self._waiters and \
                         self._tokens - 1 >= max(self.reserve * self.burst,
-                                                self.cancel_reserve):
+                                                self.cancel_reserve) and \
+                        self._ip_ok(prio) and (
+                            route is None or self._rtok[route] >= 1):
                     self._tokens -= 1
+                    if route is not None:
+                        self._rtok[route] -= 1
                     self._sent(prio, market, t0, 0.0)
                     return
                 self.stats["deferred"]["research"] += 1
@@ -261,10 +413,30 @@ class PriorityBudget(RequestBudget):
                     mine = self._best(now) == wid
                     cooling = self.cooling()
                     floor = 0.0 if eff == CANCEL else self.cancel_reserve
+                    if own_cancel and self._etok >= 1 and \
+                            (not cooling or never_refused):
+                        self._etok -= 1
+                        self.stats["emergency_used"] += 1
+                        if cooling:
+                            self.stats["critical_in_cooldown"] += 1
+                        self._sent(prio, market, now, now - t0)
+                        return
+                    r_ok = route is None or prio == CANCEL or \
+                        self._rtok[route] >= 1
+                    i_ok = self._ip_ok(prio)
+                    if mine and not r_ok and not w.get("rc"):
+                        w["rc"] = True
+                        self.stats["route_capped"][route] = \
+                            self.stats["route_capped"].get(route, 0) + 1
+                    if mine and not i_ok and not w.get("ic"):
+                        w["ic"] = True
+                        self.stats["ip_withheld"] += 1
                     ok = mine and self._tokens - 1 >= floor and \
-                        (not cooling or never_refused)
+                        (not cooling or never_refused) and r_ok and i_ok
                     if ok:
                         self._tokens -= 1
+                        if route is not None and prio != CANCEL:
+                            self._rtok[route] -= 1
                         if cooling:
                             self.stats["critical_in_cooldown"] += 1
                         self._sent(prio, market, now, now - t0)
@@ -299,6 +471,12 @@ class PriorityBudget(RequestBudget):
         with self._lock:
             out["waiting"] = len(self._waiters)
             out["tokens"] = round(self._tokens, 2)
+            out["rate_now"] = self.rate()
+            out["slow"] = self.slow()
+            if self.emergency_rps > 0:
+                out["emergency_tokens"] = round(self._etok, 2)
+            if self.ip_rps > 0:
+                out["ip_tokens"] = round(self._iptok, 2)
             out["label"] = ("priority token bucket: cancels and safety "
                             "reads, completions, openings, status; hard "
                             "for every class that can wait")
@@ -344,13 +522,82 @@ def enabled() -> bool:
     return os.getenv("PMUS_TWO_SIDED_REQ_SCHED", "0").strip() == "1"
 
 
+def parse_route_caps(text: str) -> Dict[str, float]:
+    """"POST /v1/orders=1,GET /v1/order/:id=2" -> {family: rps}. Anything
+    unreadable is dropped (no cap), never guessed."""
+    out: Dict[str, float] = {}
+    for part in str(text or "").split(","):
+        if "=" not in part:
+            continue
+        k, v = part.rsplit("=", 1)
+        try:
+            if float(v) > 0 and k.strip():
+                out[k.strip()] = float(v)
+        except ValueError:
+            continue
+    return out
+
+
+def shared_state(doc: Any, lane: str = "sports",
+                 now_utc: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """The cross-service document -> set_shared()'s argument, or None when
+    it cannot be read. Shape: {"cooling_until_utc": epoch | null,
+    "rps_cap": {lane: rps}}. A 429 reported by ANY service is one for
+    all: the venue counts per source IP."""
+    try:
+        if not isinstance(doc, dict):
+            return None
+        now = time.time() if now_utc is None else now_utc
+        cu = doc.get("cooling_until_utc")
+        cap = (doc.get("rps_cap") or {}).get(lane)
+        return {"cooling": cu is not None and float(cu) > now,
+                "rps_cap": None if cap is None else float(cap)}
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
+def start_shared_reader(budget: PriorityBudget, url: str,
+                        fetch: Optional[Callable[[str], Any]] = None,
+                        every_s: float = 5.0, lane: str = "sports") -> Any:
+    """Background reader of the cross-service document (read-only GET).
+    An unreadable document is passed on as None: with shared_required the
+    main bucket then runs at the back-off rate."""
+    if fetch is None:
+        from src import l5_account_risk as AR
+        fetch = AR.fetch_json
+
+    def loop() -> None:                                   # pragma: no cover
+        while True:
+            try:
+                budget.set_shared(shared_state(fetch(url), lane))
+            except Exception:                             # noqa: BLE001
+                budget.set_shared(None)
+            time.sleep(every_s)
+    t = threading.Thread(target=loop, name="pmus-req-shared", daemon=True)
+    t.start()
+    return t
+
+
 def from_env() -> PriorityBudget:
     def f(name: str, default: str) -> float:
         try:
             return float(os.getenv(name, default))
         except ValueError:
             return float(default)
+    _bo = os.getenv("PMUS_REQ_SCHED_BACKOFF_RPS", "").strip()
     return PriorityBudget(
+        emergency_rps=f("PMUS_REQ_SCHED_EMERGENCY_RPS", "0"),
+        emergency_burst=f("PMUS_REQ_SCHED_EMERGENCY_BURST", "0"),
+        backoff_rps=float(_bo) if _bo else None,
+        backoff_s=f("PMUS_REQ_SCHED_BACKOFF_S", "900"),
+        route_caps=parse_route_caps(os.getenv("PMUS_REQ_SCHED_ROUTE_CAPS",
+                                              "")),
+        ip_rps=f("PMUS_REQ_SCHED_IP_RPS", "0"),
+        ip_burst=f("PMUS_REQ_SCHED_IP_BURST", "0"),
+        ip_reserve=f("PMUS_REQ_SCHED_IP_RESERVE", "0.2"),
+        shared_required=bool(os.getenv("PMUS_REQ_SCHED_SHARED_URL",
+                                       "").strip()),
+        shared_max_age_s=f("PMUS_REQ_SCHED_SHARED_MAX_AGE_S", "30"),
         rps=f("PMUS_TWO_SIDED_SIGNED_RPS", "1.0"),
         burst=f("PMUS_TWO_SIDED_SIGNED_BURST", "4"),
         cooldown_s=f("PMUS_TWO_SIDED_429_COOLDOWN_S", "15"),

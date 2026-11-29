@@ -718,3 +718,40 @@ def test_extend_needs_edge_plus_concentration_premium_and_the_caps(
     c = _committed(e, s)
     assert c["unmatched"] <= R.RESIDUAL_CAP_USD and \
         e.rn1_campaign_exposure()["unmatched"] <= UNPAIRED
+
+
+def test_budget_charges_the_exact_valuation_where_the_engine_has_it(
+        eng, monkeypatch):
+    """Forward-compatible with release 1c92611cf (exact loss-stop
+    valuation): 6 pairs for $4.30 and NO 5 @ 0.45 wanted -- the unpaired-
+    cost figure is $0.00 for that bid, the exact worst case is $2.25 off
+    the settlement result, and the budget charges the larger."""
+    e, v = eng
+    mk = _cfg(e, v, monkeypatch, 8)
+    m_ = e.b.m(mk[0])
+    m_["pos"], m_["cost"] = {"YES": "6", "NO": "6"}, \
+        {"YES": "2.30", "NO": "2.00"}
+    want = {"YES": None, "NO": {"px": D("0.45"), "qty": D("5"),
+                                "role": "extend"}}
+    SC.note_intent(e, M, mk[0], m_, want, [], v.bbo(mk[0]), D("0.01"),
+                   time.time())
+    old = e._scale["intent"][mk[0]]["cost"]
+
+    def exact(pos, resting):
+        y, n = D(str(pos["YES"])), D(str(pos["NO"]))
+        usd = {"YES": D(0), "NO": D(0)}
+        for r in resting:
+            usd[r[0]] += D(str(r[1])) * D(str(r[2]))
+        return max(D(0), usd["NO"] - max(D(0), y - n),
+                   usd["YES"] - max(D(0), n - y))
+    monkeypatch.setattr(R, "resting_loss_add", exact, raising=False)
+    monkeypatch.setattr(M, "RN1_LOSS_STOP_EXACT", True, raising=False)
+    SC.note_intent(e, M, mk[0], m_, want, [], v.bbo(mk[0]), D("0.01"),
+                   time.time())
+    new = e._scale["intent"][mk[0]]["cost"]
+    assert new == D("2.25") and new >= old
+    # without the engine flag the earlier figure is used
+    monkeypatch.setattr(M, "RN1_LOSS_STOP_EXACT", False, raising=False)
+    SC.note_intent(e, M, mk[0], m_, want, [], v.bbo(mk[0]), D("0.01"),
+                   time.time())
+    assert e._scale["intent"][mk[0]]["cost"] == old

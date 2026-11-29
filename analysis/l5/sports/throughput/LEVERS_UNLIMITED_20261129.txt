@@ -9,51 +9,51 @@ of (lever - baseline) settled P&L, with its SE. Nothing here is realized.
 #### IS_21nov [touch]
 | lever | settled P&L | matched | residual | fills | orders | spend | cap tw $ | unpaired tw $ | peak unpaired $ | worst mkt | paired vs L0 (±SE, n) | fills by sport (pnl) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| L0 live baseline  [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1562 | 1.94 | 14.80 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
-| a1 join touch when edge holds [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1608 | 1.94 | 14.77 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
-| a3 join+anchor = min(touch, fair-2c) [unlimited slots] | +0.61 | +0.58 | +0.03 | 13 | 2760 | 9.49 | 50.73 | 0.15 | 1.60 | +0.03 | +0.55 ± 0.14 (n 6) | cfb:11(+0.51) nhl:2(+0.10) |
-| b1 pause-depth instead of pull [unlimited slots] | +0.20 | +0.20 | +0.00 | 5 | 3508 | 2.80 | 16.34 | 0.09 | 1.34 | +0.08 | +0.14 ± 0.02 (n 2) | cfb:5(+0.20) |
-| b2 pull only the threatened side [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 2135 | 1.94 | 15.98 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
-| b3 threatened side to pause-depth, other side normal [unlimited slots] | +0.12 | +0.12 | +0.00 | 3 | 2576 | 1.88 | 15.31 | 0.01 | 1.34 | +0.12 | +0.06 ± 0.00 (n 1) | cfb:3(+0.12) |
-| b4 shorter pauses (jump 5 s, vol calm 20 s) [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1880 | 1.94 | 15.50 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
-| c1 ladder 2 levels, deeper level needs edge>=3c [unlimited slots] | +0.25 | +0.25 | +0.00 | 4 | 3110 | 3.75 | 29.19 | 0.01 | 2.66 | +0.25 | +0.19 ± 0.00 (n 1) | cfb:4(+0.25) |
-| c3 clip 4 when edge>=3c [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1605 | 1.94 | 16.27 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
+| L0 live baseline  [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1573 | 1.94 | 14.81 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
+| a1 join touch when edge holds [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1619 | 1.94 | 14.78 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
+| a3 join+anchor = min(touch, fair-2c) [unlimited slots] | +0.61 | +0.58 | +0.03 | 13 | 2774 | 9.49 | 50.74 | 0.15 | 1.60 | +0.03 | +0.55 ± 0.14 (n 6) | cfb:11(+0.51) nhl:2(+0.10) |
+| b1 pause-depth instead of pull [unlimited slots] | +0.20 | +0.20 | +0.00 | 5 | 3519 | 2.80 | 16.36 | 0.10 | 1.34 | +0.08 | +0.14 ± 0.02 (n 2) | cfb:5(+0.20) |
+| b2 pull only the threatened side [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 2146 | 1.94 | 15.99 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
+| b3 threatened side to pause-depth, other side normal [unlimited slots] | +0.12 | +0.12 | +0.00 | 3 | 2587 | 1.88 | 15.33 | 0.01 | 1.34 | +0.12 | +0.06 ± 0.00 (n 1) | cfb:3(+0.12) |
+| b4 shorter pauses (jump 5 s, vol calm 20 s) [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1891 | 1.94 | 15.52 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
+| c1 ladder 2 levels, deeper level needs edge>=3c [unlimited slots] | +0.25 | +0.25 | +0.00 | 4 | 3132 | 3.75 | 29.21 | 0.01 | 2.66 | +0.25 | +0.19 ± 0.00 (n 1) | cfb:4(+0.25) |
+| c3 clip 4 when edge>=3c [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1616 | 1.94 | 16.30 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
 
 #### IS_21nov [through]
 | lever | settled P&L | matched | residual | fills | orders | spend | cap tw $ | unpaired tw $ | peak unpaired $ | worst mkt | paired vs L0 (±SE, n) | fills by sport (pnl) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| L0 live baseline  [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1562 | 1.94 | 14.80 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
-| a1 join touch when edge holds [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1608 | 1.94 | 14.77 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
-| a3 join+anchor = min(touch, fair-2c) [unlimited slots] | -0.42 | +0.38 | -0.80 | 7 | 3056 | 6.42 | 49.61 | 0.30 | 1.73 | -0.80 | -0.48 ± 0.92 (n 4) | cfb:6(+0.38) nhl:1(-0.80) |
-| b1 pause-depth instead of pull [unlimited slots] | +0.21 | +0.21 | +0.00 | 5 | 3512 | 2.79 | 16.33 | 0.11 | 1.34 | +0.10 | +0.15 ± 0.04 (n 2) | cfb:5(+0.21) |
-| b2 pull only the threatened side [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 2135 | 1.94 | 15.98 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
-| b3 threatened side to pause-depth, other side normal [unlimited slots] | +0.12 | +0.12 | +0.00 | 3 | 2576 | 1.88 | 15.31 | 0.01 | 1.34 | +0.12 | +0.06 ± 0.00 (n 1) | cfb:3(+0.12) |
-| b4 shorter pauses (jump 5 s, vol calm 20 s) [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1880 | 1.94 | 15.50 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
-| c1 ladder 2 levels, deeper level needs edge>=3c [unlimited slots] | +0.25 | +0.25 | +0.00 | 4 | 3110 | 3.75 | 29.19 | 0.01 | 2.66 | +0.25 | +0.19 ± 0.00 (n 1) | cfb:4(+0.25) |
-| c3 clip 4 when edge>=3c [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1605 | 1.94 | 16.27 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
+| L0 live baseline  [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1573 | 1.94 | 14.81 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
+| a1 join touch when edge holds [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1619 | 1.94 | 14.78 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
+| a3 join+anchor = min(touch, fair-2c) [unlimited slots] | -0.42 | +0.38 | -0.80 | 7 | 3069 | 6.42 | 49.62 | 0.30 | 1.73 | -0.80 | -0.48 ± 0.92 (n 4) | cfb:6(+0.38) nhl:1(-0.80) |
+| b1 pause-depth instead of pull [unlimited slots] | +0.21 | +0.21 | +0.00 | 5 | 3523 | 2.79 | 16.35 | 0.11 | 1.34 | +0.10 | +0.15 ± 0.04 (n 2) | cfb:5(+0.21) |
+| b2 pull only the threatened side [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 2146 | 1.94 | 15.99 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
+| b3 threatened side to pause-depth, other side normal [unlimited slots] | +0.12 | +0.12 | +0.00 | 3 | 2587 | 1.88 | 15.33 | 0.01 | 1.34 | +0.12 | +0.06 ± 0.00 (n 1) | cfb:3(+0.12) |
+| b4 shorter pauses (jump 5 s, vol calm 20 s) [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1891 | 1.94 | 15.52 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
+| c1 ladder 2 levels, deeper level needs edge>=3c [unlimited slots] | +0.25 | +0.25 | +0.00 | 4 | 3132 | 3.75 | 29.21 | 0.01 | 2.66 | +0.25 | +0.19 ± 0.00 (n 1) | cfb:4(+0.25) |
+| c3 clip 4 when edge>=3c [unlimited slots] | +0.06 | +0.06 | +0.00 | 2 | 1616 | 1.94 | 16.30 | 0.01 | 1.34 | +0.06 | +0.00 ± 0.00 (n 1) | cfb:2(+0.06) |
 
 #### OOS_28nov [touch]
 | lever | settled P&L | matched | residual | fills | orders | spend | cap tw $ | unpaired tw $ | peak unpaired $ | worst mkt | paired vs L0 (±SE, n) | fills by sport (pnl) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| L0 live baseline  [unlimited slots] | -0.37 | +1.13 | -1.50 | 24 | 2901 | 19.97 | 21.19 | 1.17 | 6.07 | -1.59 | +0.00 ± 0.00 (n 11) | cbb:4(+0.24) cfb:20(-0.61) |
-| a1 join touch when edge holds [unlimited slots] | -0.99 | +1.12 | -2.11 | 25 | 2975 | 20.59 | 21.48 | 1.27 | 6.07 | -1.59 | -0.62 ± 0.61 (n 12) | cbb:4(+0.24) cfb:21(-1.23) |
-| a3 join+anchor = min(touch, fair-2c) [unlimited slots] | -5.44 | +1.33 | -6.77 | 47 | 4448 | 41.04 | 41.61 | 5.43 | 14.49 | -1.68 | -5.07 ± 2.35 (n 28) | cbb:10(-1.11) cfb:37(-4.33) |
-| b1 pause-depth instead of pull [unlimited slots] | +0.66 | +1.43 | -0.77 | 39 | 8543 | 26.94 | 24.50 | 1.85 | 6.77 | -1.59 | +1.03 ± 0.32 (n 17) | cbb:17(+1.04) cfb:22(-0.38) |
-| b2 pull only the threatened side [unlimited slots] | -0.13 | +1.79 | -1.92 | 39 | 4320 | 31.93 | 27.22 | 1.10 | 6.51 | -1.59 | +0.24 ± 0.49 (n 16) | cbb:16(+0.70) cfb:23(-0.83) |
-| b3 threatened side to pause-depth, other side normal [unlimited slots] | +0.09 | +1.55 | -1.46 | 46 | 5983 | 27.71 | 24.81 | 1.53 | 6.35 | -1.59 | +0.46 ± 0.51 (n 18) | cbb:21(+0.77) cfb:25(-0.68) |
-| b4 shorter pauses (jump 5 s, vol calm 20 s) [unlimited slots] | -0.61 | +1.55 | -2.16 | 33 | 3740 | 28.21 | 26.17 | 1.49 | 6.51 | -1.59 | -0.24 ± 0.75 (n 14) | cbb:13(-0.00) cfb:20(-0.61) |
-| c1 ladder 2 levels, deeper level needs edge>=3c [unlimited slots] | -0.86 | +1.87 | -2.73 | 32 | 5405 | 29.06 | 36.56 | 2.18 | 12.01 | -3.16 | -0.49 ± 1.74 (n 11) | cbb:4(+0.58) cfb:28(-1.44) |
-| c3 clip 4 when edge>=3c [unlimited slots] | -0.10 | +1.40 | -1.50 | 26 | 2969 | 23.70 | 23.71 | 1.28 | 7.02 | -1.59 | +0.27 ± 0.20 (n 11) | cbb:5(+0.32) cfb:21(-0.42) |
+| L0 live baseline  [unlimited slots] | -0.80 | +0.56 | -1.36 | 13 | 2952 | 12.80 | 19.85 | 0.91 | 3.36 | -1.59 | +0.00 ± 0.00 (n 7) | cbb:2(+0.08) cfb:11(-0.88) |
+| a1 join touch when edge holds [unlimited slots] | -1.42 | +0.55 | -1.97 | 14 | 3027 | 13.42 | 20.32 | 1.07 | 3.97 | -1.59 | -0.62 ± 0.61 (n 8) | cbb:2(+0.08) cfb:12(-1.50) |
+| a3 join+anchor = min(touch, fair-2c) [unlimited slots] | -4.42 | +0.74 | -5.16 | 30 | 6068 | 26.52 | 42.97 | 4.30 | 10.66 | -1.68 | -3.62 ± 2.12 (n 19) | cbb:7(-1.45) cfb:23(-2.97) |
+| b1 pause-depth instead of pull [unlimited slots] | -0.61 | +0.79 | -1.40 | 27 | 8711 | 19.61 | 26.18 | 1.96 | 6.39 | -1.59 | +0.19 ± 0.58 (n 13) | cbb:14(+0.77) cfb:13(-1.38) |
+| b2 pull only the threatened side [unlimited slots] | +0.08 | +1.21 | -1.13 | 29 | 4421 | 26.12 | 30.84 | 1.76 | 4.05 | -1.59 | +0.88 ± 0.79 (n 13) | cbb:15(+1.18) cfb:14(-1.10) |
+| b3 threatened side to pause-depth, other side normal [unlimited slots] | -0.86 | +0.90 | -1.76 | 35 | 6031 | 21.06 | 27.10 | 1.91 | 4.22 | -1.59 | -0.06 ± 0.74 (n 15) | cbb:19(+0.82) cfb:16(-1.68) |
+| b4 shorter pauses (jump 5 s, vol calm 20 s) [unlimited slots] | -1.04 | +0.98 | -2.02 | 22 | 3810 | 21.04 | 28.11 | 1.44 | 4.02 | -1.59 | -0.24 ± 0.77 (n 10) | cbb:11(-0.16) cfb:11(-0.88) |
+| c1 ladder 2 levels, deeper level needs edge>=3c [unlimited slots] | -2.09 | +0.84 | -2.93 | 18 | 5740 | 18.09 | 34.65 | 1.44 | 4.93 | -3.16 | -1.29 ± 1.63 (n 7) | cbb:2(+0.08) cfb:16(-2.17) |
+| c3 clip 4 when edge>=3c [unlimited slots] | -0.53 | +0.83 | -1.36 | 15 | 3018 | 16.53 | 23.96 | 1.08 | 3.36 | -1.59 | +0.27 ± 0.19 (n 7) | cbb:3(+0.16) cfb:12(-0.69) |
 
 #### OOS_28nov [through]
 | lever | settled P&L | matched | residual | fills | orders | spend | cap tw $ | unpaired tw $ | peak unpaired $ | worst mkt | paired vs L0 (±SE, n) | fills by sport (pnl) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| L0 live baseline  [unlimited slots] | -0.40 | +1.15 | -1.54 | 19 | 2890 | 15.99 | 19.95 | 1.30 | 6.07 | -1.59 | +0.00 ± 0.00 (n 10) | cbb:4(+0.52) cfb:15(-0.92) |
-| a1 join touch when edge holds [unlimited slots] | -0.41 | +1.14 | -1.54 | 19 | 2965 | 16.00 | 19.92 | 1.30 | 6.07 | -1.59 | -0.01 ± 0.01 (n 10) | cbb:4(+0.52) cfb:15(-0.93) |
-| a3 join+anchor = min(touch, fair-2c) [unlimited slots] | -4.37 | +1.28 | -5.66 | 31 | 5467 | 27.97 | 39.30 | 4.93 | 13.27 | -1.68 | -3.98 ± 2.12 (n 21) | cbb:7(-1.80) cfb:24(-2.57) |
-| b1 pause-depth instead of pull [unlimited slots] | +1.59 | +1.09 | +0.50 | 22 | 8667 | 17.01 | 21.66 | 2.30 | 6.26 | -1.59 | +1.99 ± 0.86 (n 13) | cbb:8(+2.26) cfb:14(-0.67) |
-| b2 pull only the threatened side [unlimited slots] | +0.43 | +1.98 | -1.54 | 27 | 4291 | 23.16 | 23.80 | 1.37 | 6.51 | -1.59 | +0.83 ± 0.44 (n 14) | cbb:10(+1.08) cfb:17(-0.65) |
-| b3 threatened side to pause-depth, other side normal [unlimited slots] | +1.72 | +1.78 | -0.06 | 30 | 6093 | 19.89 | 21.68 | 2.15 | 6.34 | -1.59 | +2.11 ± 0.62 (n 16) | cbb:13(+2.21) cfb:17(-0.50) |
-| b4 shorter pauses (jump 5 s, vol calm 20 s) [unlimited slots] | -0.85 | +1.35 | -2.20 | 24 | 3728 | 20.45 | 23.28 | 1.62 | 6.51 | -1.59 | -0.46 ± 0.69 (n 13) | cbb:9(+0.06) cfb:15(-0.92) |
-| c1 ladder 2 levels, deeper level needs edge>=3c [unlimited slots] | +0.19 | +1.69 | -1.50 | 29 | 5532 | 26.01 | 35.79 | 2.72 | 12.01 | -3.16 | +0.59 ± 2.13 (n 10) | cbb:3(+1.52) cfb:26(-1.33) |
-| c3 clip 4 when edge>=3c [unlimited slots] | +0.21 | +1.76 | -1.54 | 21 | 2986 | 19.39 | 22.30 | 1.44 | 7.02 | -1.59 | +0.61 ± 0.44 (n 10) | cbb:5(+0.94) cfb:16(-0.73) |
+| L0 live baseline  [unlimited slots] | -2.00 | +0.28 | -2.29 | 7 | 2912 | 7.00 | 17.23 | 1.67 | 3.29 | -1.59 | +0.00 ± 0.00 (n 5) | cbb:2(+0.16) cfb:5(-2.17) |
+| a1 join touch when edge holds [unlimited slots] | -2.02 | +0.27 | -2.29 | 7 | 2988 | 7.01 | 17.19 | 1.67 | 3.29 | -1.59 | -0.01 ± 0.01 (n 5) | cbb:2(+0.16) cfb:5(-2.17) |
+| a3 join+anchor = min(touch, fair-2c) [unlimited slots] | -3.66 | +0.29 | -3.95 | 13 | 6326 | 11.76 | 35.21 | 3.42 | 8.45 | -1.68 | -1.66 ± 1.73 (n 10) | cbb:3(-1.58) cfb:10(-2.08) |
+| b1 pause-depth instead of pull [unlimited slots] | -1.02 | +0.66 | -1.69 | 12 | 8822 | 9.03 | 21.12 | 2.30 | 4.68 | -1.59 | +0.98 ± 0.51 (n 8) | cbb:7(+1.14) cfb:5(-2.17) |
+| b2 pull only the threatened side [unlimited slots] | -0.54 | +1.11 | -1.65 | 16 | 4352 | 15.54 | 24.57 | 2.74 | 4.92 | -1.59 | +1.47 ± 0.68 (n 10) | cbb:9(+1.36) cfb:7(-1.90) |
+| b3 threatened side to pause-depth, other side normal [unlimited slots] | -0.24 | +1.12 | -1.36 | 19 | 6080 | 12.24 | 21.32 | 2.84 | 5.37 | -1.59 | +1.76 ± 0.55 (n 12) | cbb:12(+1.79) cfb:7(-2.03) |
+| b4 shorter pauses (jump 5 s, vol calm 20 s) [unlimited slots] | -2.46 | +0.48 | -2.94 | 12 | 3757 | 11.46 | 22.75 | 2.20 | 3.94 | -1.59 | -0.46 ± 0.70 (n 8) | cbb:7(-0.30) cfb:5(-2.17) |
+| c1 ladder 2 levels, deeper level needs edge>=3c [unlimited slots] | -3.37 | +0.49 | -3.85 | 10 | 5736 | 10.37 | 30.74 | 2.10 | 4.86 | -3.16 | -1.36 ± 1.64 (n 5) | cbb:2(+0.16) cfb:8(-3.53) |
+| c3 clip 4 when edge>=3c [unlimited slots] | -1.40 | +0.89 | -2.29 | 9 | 3007 | 10.39 | 21.06 | 1.89 | 3.29 | -1.59 | +0.61 ± 0.42 (n 5) | cbb:3(+0.58) cfb:6(-1.98) |

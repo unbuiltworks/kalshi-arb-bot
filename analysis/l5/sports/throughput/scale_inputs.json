@@ -4,7 +4,7 @@
   "markets": 65,
   "queue": {
    "ALL": {
-    "cap_tw": 21.2523,
+    "cap_tw": 21.312,
     "fills": 26,
     "matched": 1.915,
     "orders": 1614,
@@ -105,7 +105,7 @@
   },
   "queue_inside": {
    "ALL": {
-    "cap_tw": 31.2523,
+    "cap_tw": 31.3877,
     "fills": 55,
     "matched": 2.901111111111111,
     "orders": 1406,
@@ -206,7 +206,7 @@
   },
   "through": {
    "ALL": {
-    "cap_tw": 14.799,
+    "cap_tw": 14.8098,
     "fills": 2,
     "matched": 0.06,
     "orders": 1573,
@@ -307,7 +307,7 @@
   },
   "through_inside": {
    "ALL": {
-    "cap_tw": 15.1702,
+    "cap_tw": 15.1838,
     "fills": 5,
     "matched": 0.06,
     "orders": 1821,
@@ -408,7 +408,7 @@
   },
   "touch": {
    "ALL": {
-    "cap_tw": 14.799,
+    "cap_tw": 14.8098,
     "fills": 2,
     "matched": 0.06,
     "orders": 1573,
@@ -509,7 +509,7 @@
   },
   "touch_inside": {
    "ALL": {
-    "cap_tw": 15.2883,
+    "cap_tw": 15.3028,
     "fills": 12,
     "matched": 0.0606,
     "orders": 1813,
@@ -614,7 +614,7 @@
   "markets": 84,
   "queue": {
    "ALL": {
-    "cap_tw": 19.9947,
+    "cap_tw": 25.3493,
     "fills": 22,
     "matched": 1.47,
     "orders": 3063,
@@ -690,7 +690,7 @@
   },
   "queue_inside": {
    "ALL": {
-    "cap_tw": 26.4354,
+    "cap_tw": 36.0242,
     "fills": 44,
     "matched": 2.0625,
     "orders": 3238,
@@ -766,7 +766,7 @@
   },
   "through": {
    "ALL": {
-    "cap_tw": 15.0963,
+    "cap_tw": 17.2305,
     "fills": 7,
     "matched": 0.28,
     "orders": 2912,
@@ -842,7 +842,7 @@
   },
   "through_inside": {
    "ALL": {
-    "cap_tw": 15.1769,
+    "cap_tw": 17.3641,
     "fills": 7,
     "matched": 0.21,
     "orders": 3123,
@@ -918,7 +918,7 @@
   },
   "touch": {
    "ALL": {
-    "cap_tw": 16.6764,
+    "cap_tw": 19.8494,
     "fills": 13,
     "matched": 0.56,
     "orders": 2952,
@@ -994,7 +994,7 @@
   },
   "touch_inside": {
    "ALL": {
-    "cap_tw": 17.6967,
+    "cap_tw": 21.5405,
     "fills": 17,
     "matched": 0.56,
     "orders": 3181,
