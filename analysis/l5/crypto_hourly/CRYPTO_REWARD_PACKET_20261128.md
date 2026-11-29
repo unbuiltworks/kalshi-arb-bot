@@ -16,7 +16,7 @@ rewards credited by the venue: $0. Authenticated crypto earnings rows: none.
   we cannot make a second pay; we would have to supply ~950 contracts a side ourselves.
   Modelled trading result of resting there anyway is negative.
 - **Daily (ETH, SOL, XRP): economics unknowable at a 2-contract clip.** The modelled reward
-  is under $0.01 to $0.45 per market per day on the conservative allocation basis (the 0.97
+  is $0 to $0.45 per market per day on the conservative allocation basis (the 0.97
   pair cap keeps both bids about one tick behind the best price), the same order as the
   modelled trading cost, and both ranges straddle zero. The go/no-go does not pass on
   the conservative basis, so it is not a profit case.
