@@ -339,7 +339,9 @@ def test_lease_cross_host_fresh_heartbeat_blocks_stale_taken_over(
     clk.t += 30
     assert not b.try_acquire()
     assert b.why == "lease_fresh_other_holder"
-    clk.t += 31                     # a's heartbeat now 61 s old
+    clk.t += 31                     # a's heartbeat 61 s old: TTL alone
+    assert not b.try_acquire()      # is not enough (TTL + 2 x heartbeat)
+    clk.t += 20                     # 81 s > 60 + 2 x 10
     assert b.try_acquire() and b.held()
     # a finds it taken over at its next heartbeat and stops placing
     assert not a.heartbeat() and not a.held()

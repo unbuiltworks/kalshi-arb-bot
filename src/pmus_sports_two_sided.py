@@ -270,6 +270,13 @@ def crypto_lane_noted(now: Optional[float] = None) -> bool:
         0 <= now - float(_CRYPTO_LANE_NOTE["t"]) <= 60.0
 
 
+def _lease_confirms(ls: Any) -> bool:
+    """Pre-send fence: the lease's own reread when it offers one, else the
+    held() test it already passed (test doubles)."""
+    f = getattr(ls, "confirm_for_send", None)
+    return bool(f()) if callable(f) else bool(ls.held())
+
+
 def _registry_reservations(book: Any) -> Dict[str, Any]:
     """{} when nothing is reserved (the document is then unchanged); else
     the submissions whose outcome is not yet known, for the watchdog:
@@ -7045,6 +7052,20 @@ class Engine:
                     label="the reservation could not be written to the "
                           "book; no order left the bot")
                 return
+        if ls is not None and not _lease_confirms(ls):
+            # PRE-SEND FENCE: the lease file is reread now; another process
+            # owns the volume or our heartbeat is not fresh. Nothing sent.
+            self.release_reservation(rid)
+            log("ORDER_NOT_SENT", slug=slug, side=side, px=px, qty=qty,
+                stage=stage, why="writer_lease_not_confirmed_pre_send",
+                lease_why=getattr(ls, "why", None),
+                label="cancel-only: no order left the bot; nothing is "
+                      "reserved")
+            try:
+                self.b.save()
+            except Exception:                            # noqa: BLE001
+                pass
+            return
         if hasattr(self.v, "last_order_post"):
             self.v.last_order_post = None        # never judge by an old send
         try:

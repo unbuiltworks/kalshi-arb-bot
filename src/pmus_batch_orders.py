@@ -305,6 +305,21 @@ def flush(engine: Any, log: Any) -> int:
                  "qty": str(c["qty"]), "stage": c["stage"]} for c in sent],
         label="one request; every child passed every gate and is "
               "reserved")
+    if ls is not None:
+        from src.pmus_sports_two_sided import _lease_confirms
+        if not _lease_confirms(ls):
+            # PRE-SEND FENCE, reread right before the one POST
+            for c in sent:
+                engine.release_reservation(c["rid"])
+            try:
+                engine.b.save()
+            except Exception:                             # noqa: BLE001
+                pass
+            log("ORDER_NOT_SENT", children=len(sent),
+                why="writer_lease_not_confirmed_pre_send",
+                label="cancel-only: no order left the bot; nothing is "
+                      "reserved")
+            return 0
     try:
         from src.pmus_request_scheduler import lane
         kind = "completion" if all(_is_completion(c["stage"])

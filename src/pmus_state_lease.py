@@ -37,12 +37,28 @@ except ImportError:                                       # pragma: no cover
 
 TTL_S = float(os.getenv("PMUS_WRITER_LEASE_TTL_S", "60"))
 HEARTBEAT_S = float(os.getenv("PMUS_WRITER_LEASE_HEARTBEAT_S", "10"))
+#: PRE-SEND FENCING (29 Nov). A taker waits TTL_S PLUS this margin, and the
+#: margin is never below two heartbeat periods: a holder whose own
+#: heartbeat is younger than TTL_S may still be about to send, so the gap
+#: between "the holder stops sending" (TTL_S) and "a taker may start"
+#: (TTL_S + margin) is at least 2 x HEARTBEAT_S.
+TAKEOVER_MARGIN_S = float(os.getenv("PMUS_WRITER_LEASE_TAKEOVER_MARGIN_S",
+                                    "0") or 0)
+#: a lease heartbeat this far in the future is clock skew, not freshness
+CLOCK_SKEW_S = 5.0
 
 
 class WriterLease:
     def __init__(self, state_dir: Path, ttl_s: float = TTL_S,
                  clock: Callable[[], float] = time.time,
-                 log: Optional[Callable[..., None]] = None) -> None:
+                 log: Optional[Callable[..., None]] = None,
+                 heartbeat_s: float = HEARTBEAT_S,
+                 takeover_margin_s: Optional[float] = None) -> None:
+        self.heartbeat_s = float(heartbeat_s)
+        self.takeover_margin_s = max(
+            2.0 * self.heartbeat_s,
+            float(TAKEOVER_MARGIN_S if takeover_margin_s is None
+                  else takeover_margin_s))
         self.dir = Path(state_dir)
         self.lock_path = self.dir / "writer.lock"
         self.lease_path = self.dir / "writer.lease"
@@ -123,7 +139,8 @@ class WriterLease:
                     except Exception:                     # noqa: BLE001
                         hb = None
                     age = None if hb is None else self.clock() - hb
-                    if age is None or age < self.ttl_s:   # future = fresh
+                    wait = self.ttl_s + self.takeover_margin_s
+                    if age is None or age < wait:         # future = fresh
                         # an unreadable lease could be a live holder's
                         # torn write: it is left alone until it is stale
                         # by its file time
@@ -132,7 +149,7 @@ class WriterLease:
                             why = "lease_unreadable"
                             try:
                                 mt = self.lease_path.stat().st_mtime
-                                if self.clock() - mt >= self.ttl_s:
+                                if self.clock() - mt >= wait:
                                     why = None
                             except Exception:             # noqa: BLE001
                                 pass
@@ -179,6 +196,29 @@ class WriterLease:
                 return False
             if self.clock() - self._wrote_at >= self.ttl_s:
                 self._lose("own_heartbeat_stale")
+                return False
+            return True
+
+    def confirm_for_send(self) -> bool:
+        """Called RIGHT BEFORE every venue send (never before a cancel).
+        True only if held() AND the lease file, reread now, still names our
+        own boot_id with a heartbeat younger than TTL_S. Never writes the
+        lease: a stalled process that resumes after a takeover finds the
+        other holder's boot_id here and sends nothing."""
+        with self._mu:
+            if not self.held():
+                return False
+            doc = self._read()
+            if not doc or doc.get("boot_id") != self.boot_id:
+                self._lose("lease_taken_over" if doc else "lease_missing")
+                return False
+            try:
+                age = self.clock() - float(doc.get("heartbeat"))
+            except Exception:                             # noqa: BLE001
+                self._lose("lease_heartbeat_unreadable")
+                return False
+            if not (-CLOCK_SKEW_S <= age < self.ttl_s):
+                self._lose("lease_heartbeat_not_fresh")
                 return False
             return True
 
