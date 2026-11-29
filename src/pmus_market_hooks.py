@@ -208,11 +208,15 @@ class MarketTypes:
                  gamma_get: Callable[[str], Any], *,
                  log: Optional[Callable] = None,
                  clock: Callable[[], float] = time.time,
-                 kinds: Optional[Iterable[str]] = None):
+                 kinds: Optional[Iterable[str]] = None,
+                 register_siblings: bool = True):
         self.pm_get, self.gamma_get = pm_get, gamma_get
         self.log = log or (lambda *a, **k: None)
         self.clock = clock
         self.kinds = tuple(kinds) if kinds is not None else enabled_kinds()
+        #: False for the shadow's own instance: nothing it verifies is
+        #: registered with the engine (alias_states, guard)
+        self.register_siblings = bool(register_siblings)
         self.sports = _csv("PMUS_RN1_MKT_SPORTS", "nba,nhl,nfl,cbb,cfb")
         self.periods = _csv("PMUS_RN1_MKT_PERIODS", "fg")
         self.per_event = int(os.getenv("PMUS_RN1_MKT_PER_EVENT", "2"))
@@ -376,7 +380,8 @@ class MarketTypes:
             for slug, r in ok.items():
                 self.res[slug] = r
                 self.lost.pop(slug, None)
-                _SIBLING[slug] = str(info.get("sibling"))
+                if self.register_siblings:
+                    _SIBLING[slug] = str(info.get("sibling"))
             for slug in [s for s, t in self._targets.items()
                          if t["event"] == ev]:
                 self._targets.pop(slug, None)

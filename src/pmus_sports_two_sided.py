@@ -3704,6 +3704,12 @@ class Engine:
         self._game_start: Dict[str, float] = {}
         # MARKET-TYPES HOOK: None unless PMUS_RN1_MARKET_TYPES adds a type
         self.mkt = MH.start(venue, log) if RN1.ON else None
+        # MARKET-TYPES HOOK (shadow): PMUS_RN1_MKT_SHADOW, default off. It
+        # is handed the public-gateway GET only -- never the venue, the
+        # engine or the book -- so it has no way to place an order.
+        from src import pmus_market_shadow as MSH
+        self.mkt_shadow = MSH.start(venue.gget, log) \
+            if os.getenv("PMUS_RN1_MKT_SHADOW", "").strip() else None
         self._wake = threading.Event()
         self._evq: "queue.Queue" = queue.Queue()
         self.reactive_pulls = 0
@@ -13324,6 +13330,8 @@ class Engine:
             "jump_pauses": self.jump_pauses}
         if self.guard is not None:
             extra["intl_guard"] = self.guard.status()
+        if getattr(self, "mkt_shadow", None) is not None:
+            extra["market_shadow"] = self.mkt_shadow.status()
         if self.mkt is not None:                     # MARKET-TYPES HOOK
             extra["market_types"] = dict(
                 self.mkt.status(), events_at_risk=self.mkt_event_figures())

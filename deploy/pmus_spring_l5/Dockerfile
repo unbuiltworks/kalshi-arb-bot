@@ -134,6 +134,9 @@ COPY src/pmus_sports_soccer_fair.py src/pmus_sports_soccer_fair.py
 COPY src/pmus_devig.py src/pmus_devig.py
 COPY src/pmus_market_types.py src/pmus_market_types.py
 COPY src/pmus_market_hooks.py src/pmus_market_hooks.py
+# Market shadow (PMUS_RN1_MKT_SHADOW, default off): would-quote logging for
+# spreads / totals with no order path. Imported by the engine at start-up.
+COPY src/pmus_market_shadow.py src/pmus_market_shadow.py
 COPY src/pmus_combo_maker.py src/pmus_combo_maker.py
 COPY src/pmus_rn1_replica.py src/pmus_rn1_replica.py
 # daily-crypto reward lane (2026-11-22): imported at module scope by
