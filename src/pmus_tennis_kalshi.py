@@ -108,6 +108,21 @@ def max_gap() -> float:
     return min(0.10, _f("PMUS_RN1_TENNIS_KALSHI_MAX_GAP", "0.10"))
 
 
+def frozen_s() -> float:
+    """Review 30 Nov: the quote age is measured from OUR receipt time (the
+    /markets payload carries no book timestamp), so a cached or repeated
+    payload would look fresh. A Kalshi top of book (prices, sizes, volume)
+    unchanged for longer than this while the US mid moved >= 1c is refused.
+    Tighten-only (<= 30 s)."""
+    return min(30.0, _f("PMUS_RN1_TENNIS_KALSHI_FROZEN_S", "30"))
+
+
+def unchanged_max_s() -> float:
+    """An in-play Kalshi top of book unchanged for longer than this is
+    refused whatever the US book did. Tighten-only (<= 300 s)."""
+    return min(300.0, _f("PMUS_RN1_TENNIS_KALSHI_UNCHANGED_MAX_S", "300"))
+
+
 def series_of(ticker: Any) -> str:
     return str(ticker or "").split("-", 1)[0]
 
@@ -241,7 +256,8 @@ def _get(path: str, timeout: float = 4.0) -> Any:
     import json
     import urllib.request
     req = urllib.request.Request(KALSHI + path,
-                                 headers={"Accept": "application/json"})
+                                 headers={"Accept": "application/json",
+                                          "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode())
 
@@ -262,6 +278,11 @@ class Reader:
         self.stats = {"polls": 0, "errors": 0, "last_err": None}
         self._fail_streak = 0
         self._mapped_t: Dict[str, float] = {}
+        # ticker -> (signature, time it last changed); kept across drops so
+        # a payload that reappears unchanged is not taken as new
+        self._chg: Dict[str, Tuple[tuple, float]] = {}
+        # ticker -> (change time, US mid seen first after that change)
+        self._us_ref: Dict[str, Tuple[float, float]] = {}
         self._lock = threading.Lock()
         self._th: Optional[threading.Thread] = None
         self.stop = False
@@ -327,12 +348,19 @@ class Reader:
                         self.top.pop(str(km.get("ticker")), None)
                         continue
                     try:
-                        self.top[str(km["ticker"])] = {
-                            "bid": float(km["yes_bid_dollars"]),
-                            "ask": float(km["yes_ask_dollars"]),
-                            "bid_size": float(km["yes_bid_size_fp"]),
-                            "ask_size": float(km["yes_ask_size_fp"]),
-                            "t": now}
+                        tk = str(km["ticker"])
+                        q = {"bid": float(km["yes_bid_dollars"]),
+                             "ask": float(km["yes_ask_dollars"]),
+                             "bid_size": float(km["yes_bid_size_fp"]),
+                             "ask_size": float(km["yes_ask_size_fp"]),
+                             "t": now}
+                        sig = (q["bid"], q["ask"], q["bid_size"],
+                               q["ask_size"], str(km.get("volume_fp",
+                                                   km.get("volume"))))
+                        old = self._chg.get(tk)
+                        q["chg"] = old[1] if old and old[0] == sig else now
+                        self._chg[tk] = (sig, q["chg"])
+                        self.top[tk] = q
                     except (KeyError, TypeError, ValueError):
                         self.top.pop(str(km.get("ticker")), None)
                 self.stats["polls"] += 1
@@ -356,9 +384,36 @@ class Reader:
         mp = self.mapped.get(slug)
         if not mp or not mp.get("ticker"):
             return None, (mp or {}).get("why") or "kalshi_unmapped"
-        return fair(self.top.get(mp["ticker"]), self.clock(), us_bid,
+        tk = mp["ticker"]
+        q = self.top.get(tk)
+        now = self.clock()
+        why = self.frozen_why(tk, q, now, us_bid, us_ask)
+        if why:
+            return None, why
+        return fair(q, now, us_bid,
                     us_ask, live=live,
                     in_play_only=bool(mp.get("in_play_only", True)))
+
+    def frozen_why(self, tk: str, q: Optional[Mapping[str, Any]],
+                   now: float, us_bid: Any, us_ask: Any) -> Optional[str]:
+        """Fail closed when freshness cannot be shown by change: receipt
+        time alone does not prove a quote is live."""
+        if not q:
+            return None                          # fair() refuses it
+        try:
+            chg = float(q["chg"])
+            um = (float(us_bid) + float(us_ask)) / 2
+        except (KeyError, TypeError, ValueError):
+            return "kalshi_change_unknown"
+        ref = self._us_ref.get(tk)
+        if ref is None or ref[0] != chg:
+            self._us_ref[tk] = ref = (chg, um)
+        still = now - chg
+        if still > unchanged_max_s():
+            return "kalshi_book_unchanged"
+        if still > frozen_s() and abs(um - ref[1]) >= 0.01 - 1e-9:
+            return "kalshi_book_frozen_while_us_moved"
+        return None
 
     def _run(self) -> None:
         # never raises out (a dead thread = no fresh quotes = refused);

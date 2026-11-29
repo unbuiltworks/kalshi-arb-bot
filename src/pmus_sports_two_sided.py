@@ -8540,6 +8540,16 @@ class Engine:
                 # it reduces risk and its cost is already reserved; the
                 # pair-cost ceiling above is its limit
                 return None
+            if RN1_TENNIS:
+                # TENNIS PHASE, again at the gate (review 30 Nov): in play,
+                # sets 1-2, no tie-break, fresh state, league allowlisted,
+                # whatever path built the order. Completions returned above.
+                from src import pmus_tennis as TN
+                if TN.is_tennis_slug(slug):
+                    tw = TN.open_why(slug, (getattr(self.v, "states", {})
+                                            or {}).get(slug))
+                    if tw:
+                        return "tennis:%s" % tw
             # LOSS STOPS, again, immediately before submission (owner
             # 2026-11-26). The decision layer (step_market) already refuses
             # new exposure under either stop; this backstop holds even if a
