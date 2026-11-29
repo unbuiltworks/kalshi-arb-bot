@@ -32,6 +32,7 @@ def _prep(e, monkeypatch, per=PER, book=BOOK, other=("0", "0")):
                         lambda exclude=None: {"spend": D(other[0]),
                                               "unmatched": D(other[1])})
     monkeypatch.setattr(M, "rn1_reward_cal", lambda s, p=None: 1.0)
+    monkeypatch.setattr(M, "RN1_LIVE_QTY", D("5"))   # the clip allows 5
     for k, v in (("PER_MARKET_USD", "12"), ("RESIDUAL_CAP_USD", "10"),
                  ("TOTAL_SPEND_USD", "60"), ("TOTAL_UNMATCHED_USD", "10")):
         monkeypatch.setattr(R, k, D(v))
@@ -164,6 +165,22 @@ def test_ladder_flag_off_parity_and_on_sizes(en, monkeypatch):
     assert [l_["px"] for l_ in on] == [l_["px"] for l_ in off]
     assert all(D(2) <= l_["qty"] <= D(5) for l_ in on)
     assert any(l_["qty"] > D(2) for l_ in on)
+
+
+def test_size_never_above_final_gate_clip(en, monkeypatch):
+    """29 Nov stress: with the clip at 2 every 3-5 lot was refused by the
+    final gate (size_above_maximum) and the opening was lost."""
+    e, _v, _ = en
+    _prep(e, monkeypatch)
+    monkeypatch.setattr(M, "RN1_ADAPTIVE_EDGE", False)
+    monkeypatch.setattr(M, "RN1_LIVE_QTY", D("3"))
+    got = e.rn1_adaptive_size(SLUG, _mk(), "YES", D("0.40"), D("0.01"),
+                              BAND, 0, [], D(2))
+    assert got["qty"] == D(3)
+    assert e.final_gate(SLUG, "YES", D("0.40"), got["qty"], "rn1_open") \
+        is None or "size_above" not in str(e.final_gate(
+            SLUG, "YES", D("0.40"), got["qty"], "rn1_open"))
+    assert [r["fits"] for r in got["rows"]] == [True, True, False, False]
 
 
 def test_flag_default_off():

@@ -69,7 +69,8 @@ FLAGS = {
     "PMUS_RN1_TF_PREGAME_KALSHI_FAIR": "1", "PMUS_RN1_ADAPTIVE_SIZE": "1",
     "PMUS_RN1_NO_DOUBLE_DISCOUNT": "1",
 }
-STRESS = os.getenv("AB_STRESS") == "1"
+LOTS = os.getenv("AB_STRESS_LOTS") == "1"   # implies AB_STRESS=1
+STRESS = os.getenv("AB_STRESS") == "1" or LOTS
 os.environ.update(PROD)
 if os.getenv("AB_FLAGS", "1") != "0":
     os.environ.update(FLAGS)
@@ -85,7 +86,14 @@ if STRESS:
         "PMUS_RN1_LOSS_STOP_COUNTS_RESTING": "1",
         "PMUS_RN1_TOTAL_UNMATCHED_USD": "10",
         "PMUS_TWO_SIDED_DAILY_LOSS_USD": "10",
-        "PMUS_RN1_PILOT_METER_MAX_AGE_S": "1e12"})
+        "PMUS_RN1_PILOT_METER_MAX_AGE_S": "1e12",
+        "PMUS_RN1_PER_MARKET_USD": "12"})
+if LOTS:
+    # the final-gate / latch clip authorizes up to 5 (PMUS_RN1_QTY=2 refused
+    # every 3-5 lot at submission); the size itself is the adaptive choice
+    os.environ["PMUS_RN1_QTY"] = os.getenv("AB_LOTS_CLIP", "5")
+    # the account audit (pilot meter) every minute of fake time
+    os.environ["PMUS_TWO_SIDED_REWARD_CHECK_S"] = "60"
 STEPS = int(os.getenv("AB_STEPS", "400"))
 SRC = os.path.join(os.getcwd(), "src") + os.sep
 
@@ -204,14 +212,38 @@ class Transport(T):
     """The signed transport: batch create/cancel and the open-order list as
     in tests/test_pmus_batch_orders.T; every other read answers empty
     (no earnings rows, no activities)."""
+    uncertain_every = 0           # AB_STRESS_LOTS: every Nth create POST
+    n_posts = 0
+    n_uncertain = 0
+
     def request(self, method, path, body=None, **kw):
+        if path == BO.CREATE_PATH and self.uncertain_every:
+            self.n_posts += 1
+            if self.n_posts % self.uncertain_every == 0:
+                # UNCERTAIN SUBMISSION: the venue accepts every child, the
+                # answer is lost (the bot cannot know what rests)
+                super().request(method, path, body, **kw)
+                self.n_uncertain += 1
+                raise TimeoutError("answer lost after the venue accepted")
         if path in (BO.CREATE_PATH, BO.CANCEL_PATH, "/v1/orders/open"):
             return super().request(method, path, body, **kw)
         self.calls.append((method, path, body))
         if "earnings" in path:
             return {"earnings": [], "rows": []}
         if "activities" in path:
-            return {"activities": []}
+            if not LOTS:
+                return {"activities": []}
+            # AB_STRESS_LOTS: the venue's trade rows for every fill (so the
+            # pilot meter reconciles; a fill the book has not read yet is a
+            # mismatch -> fills_unconfirmed, as live)
+            return {"eof": True, "activities": [
+                {"type": "ACTIVITY_TYPE_TRADE", "trade": {
+                    "marketSlug": o["slug"], "id": "tr-" + oid,
+                    "qtyDecimal": str(o["filled"]), "state": "FILLED",
+                    "price": str(o["px"]), "isAggressor": False,
+                    "passiveExecution": {
+                        "commissionNotionalCollected": "0"}}}
+                for oid, o in self.v.orders.items() if o["filled"]]}
         return {}
 
 
@@ -284,7 +316,7 @@ class Venue(FakeVenue):
                                   "targetSize": "100", "maxSpread": "0.03",
                                   "status": "active",
                                   "start": "2026-01-01T00:00:00Z"}]}
-                for s in syms if int(s.split("-t")[1][:2]) % 3 != 2]}
+                for s in syms if LOTS or int(s.split("-t")[1][:2]) % 3 != 2]}
         if "/book" in path or path.startswith("/v1/markets/"):
             slug = path.rstrip("/").split("/")[-2 if path.endswith("book") else -1]
             b = self.books.get(slug) or (D("0.48"), D("0.50"))
@@ -308,6 +340,22 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as td, contextlib.redirect_stdout(buf):
         v = Venue()
         v.guard = Guard({s: "0.53" for s in MK})   # wired by Engine.__init__
+        if LOTS:
+            # a LARGE fair edge so 3-5 contracts are EV-optimal. Each
+            # market alternates (staggered, every REGIME_TICKS) between
+            #   A: book 0.40/0.42, fair 0.55 (YES ~13c under fair)
+            #   B: book 0.55/0.57, fair 0.40 (NO 0.43-0.44 ~16c under fair)
+            # so a YES lot bought in A is completed by a cheap NO in B
+            # (pair ~0.85) and both sides / many markets are in flight.
+            REG = {"A": ((D("0.40"), D("0.42")), D("0.55")),
+                   "B": ((D("0.55"), D("0.57")), D("0.40"))}
+            PH = {s: ("A" if i % 2 == 0 else "B") for i, s in enumerate(MK)}
+            BASE = {}
+            for s in MK:
+                BASE[s] = REG[PH[s]]
+                v.books[s], v.guard.mids[s] = BASE[s][0], str(BASE[s][1])
+            v.guard.refresh()
+            v.t.uncertain_every = int(os.getenv("AB_UNCERTAIN_EVERY", "7"))
         e = M.Engine(v, M.Book(__import__("pathlib").Path(td) / "s.json"))
         e.since = None
         from src.pmus_sports_rewards import SpacedGet   # same spacer, fake clock
@@ -318,7 +366,76 @@ def main() -> int:
         it = [0]
         from src import pmus_pilot_pnl as PP
         ST = {"worst_min": D(0), "breach_ticks": 0, "opens_after_breach": 0,
-              "max_open_notional": D(0), "n_seen": 0, "prev_breach": False}
+              "max_open_notional": D(0), "n_seen": 0, "prev_breach": False,
+              "send_worst_min": D(0), "partial_5": 0, "partial_any": 0,
+              "adverse_moves": 0, "both_sides_ticks": 0,
+              "multi_market_ticks": 0,
+              "multi_both_ticks": 0, "max_markets_in_flight": 0,
+              "over_complete": [], "uncertain_seen": 0}
+
+        def engine_worst():
+            return PP.book_worst_case(e.b.d.get("markets") or {}, e.since) \
+                - e.own_resting_worst()
+
+        def on_send():
+            """At every create POST (reservations are in place, the
+            children are not yet on the book): the stop's arithmetic."""
+            ST["send_worst_min"] = min(ST["send_worst_min"], engine_worst())
+            ST["uncertain_seen"] = max(ST["uncertain_seen"], sum(
+                1 for r in e.reserved_orders()
+                if r.get("state") == "uncertain"))
+        if LOTS:
+            v.t.on_send = on_send
+
+        def stage_of(oid):
+            return next((r.get("stage") for m in e.b.d["markets"].values()
+                         for i, r in m["orders"].items() if i == oid), "")
+
+        def inflight_check():
+            """Simultaneity and reservation-aware completion sizing, from
+            the VENUE's truth (fills) and the engine's reservations."""
+            per = {}
+            for oid, o in v.orders.items():
+                pm = per.setdefault(o["slug"], {"pos": {"YES": D(0),
+                                                        "NO": D(0)},
+                                                "open": set(),
+                                                "comp": {"YES": D(0),
+                                                         "NO": D(0)}})
+                pm["pos"][o["side"]] += D(str(o["filled"]))
+                if o["open"]:
+                    pm["open"].add(o["side"])
+                    if M.is_completion_stage(stage_of(oid) or ""):
+                        pm["comp"][o["side"]] += D(str(o["qty"])) - \
+                            D(str(o["filled"]))
+            for r in e.reserved_orders():
+                pm = per.setdefault(r["slug"], {"pos": {"YES": D(0),
+                                                        "NO": D(0)},
+                                                "open": set(),
+                                                "comp": {"YES": D(0),
+                                                         "NO": D(0)}})
+                pm["open"].add(r["side"])
+                if M.is_completion_stage(r.get("stage") or "") and \
+                        r.get("state") == "in_flight":
+                    pm["comp"][r["side"]] += D(str(r["qty"]))
+            live = [s for s, pm in per.items() if pm["open"]]
+            ST["max_markets_in_flight"] = max(ST["max_markets_in_flight"],
+                                              len(live))
+            ST["multi_market_ticks"] += int(len(live) >= 2)
+            ST["both_sides_ticks"] += int(any(
+                len(per[s]["open"]) == 2 for s in live))
+            sides = set().union(*[per[s]["open"] for s in live]) \
+                if live else set()
+            ST["multi_both_ticks"] += int(len(live) >= 2 and
+                                          len(sides) == 2)
+            for s, pm in per.items():
+                for sd, ot in (("YES", "NO"), ("NO", "YES")):
+                    gap = pm["pos"][ot] - pm["pos"][sd]
+                    if pm["comp"][sd] > max(D(0), gap):
+                        ST["over_complete"].append(
+                            {"tick": it[0], "slug": s, "side": sd,
+                             "completion_open": str(pm["comp"][sd]),
+                             "pos": {k: str(x) for k, x in
+                                     pm["pos"].items()}})
 
         def measure():
             """The ENGINE's own worst case (book worst + resting bids, the
@@ -348,7 +465,55 @@ def main() -> int:
             k = it[0]
             # fills: one resting order fills (sometimes partly) most ticks
             opn = [oid for oid, o in v.orders.items() if o["open"]]
-            if STRESS:
+            if LOTS:
+                measure()
+                inflight_check()
+                for oid in opn:
+                    o = v.orders[oid]
+                    q = D(str(o["qty"]))
+                    left = q - D(str(o["filled"]))
+                    r = rnd(10)
+                    if r < 3:                     # nothing this tick
+                        continue
+                    if r < 6 and left > 1:        # partial fill
+                        o["filled"] = D(str(o["filled"])) + 1 + rnd(
+                            int(left) - 1)
+                        ST["partial_any"] += 1
+                        ST["partial_5"] += int(q == 5)
+                    else:
+                        o["filled"], o["open"] = q, False
+                    if o["slug"] in v.books:      # adversarial: the book
+                        b, a = v.books[o["slug"]]  # AND the fair move
+                        d = D("-0.02") if o["side"] == "YES" else D("0.02")
+                        if rnd(5) == 0:
+                            d *= 3                # a jump against us
+                        if D("0.06") < b + d and a + d < D("0.94"):
+                            v.books[o["slug"]] = (b + d, a + d)
+                            m_ = D(str(e.guard.mids[o["slug"]])) + d
+                            e.guard.mids[o["slug"]] = str(m_)
+                            ST["adverse_moves"] += 1
+                opn = []
+                # regime flips (staggered) and mean reversion: 1c per tick
+                # back toward the regime's book (book and fair together)
+                RT = int(os.getenv("AB_REGIME_TICKS", "30"))
+                for i, s in enumerate(MK):
+                    if (k + 3 * i) % RT == 0:
+                        PH[s] = "B" if PH[s] == "A" else "A"
+                        BASE[s] = REG[PH[s]]
+                        if s in v.books:
+                            v.books[s] = BASE[s][0]
+                        e.guard.mids[s] = str(BASE[s][1])
+                for s, ((b0, a0), m0) in BASE.items():
+                    if s not in v.books:
+                        continue
+                    b, a = v.books[s]
+                    d = (D("0.01") if b < b0 else D("-0.01") if b > b0
+                         else D(0))
+                    if d:
+                        v.books[s] = (b + d, a + d)
+                        e.guard.mids[s] = str(
+                            D(str(e.guard.mids[s])) + d)
+            elif STRESS:
                 measure()
                 for oid in opn:                   # every resting bid fills
                     o = v.orders[oid]
@@ -379,7 +544,7 @@ def main() -> int:
                     b, a = v.books[s]
                     d = D("0.05") if b < D("0.5") else D("-0.05")
                     v.books[s] = (b + d, a + d)
-            if k % 11 == 0:
+            if k % 11 == 0 and not LOTS:
                 s = MK[rnd(len(MK))]
                 e.guard.mids[s] = str(D("0.45") + D(rnd(15)) / 100)
             if k % 37 == 0:                       # a market leaves the slate
@@ -387,7 +552,8 @@ def main() -> int:
                 v.books.pop(s, None)
             if k % 41 == 0:                       # and comes back
                 for s in MK:
-                    v.books.setdefault(s, (D("0.47"), D("0.49")))
+                    v.books.setdefault(s, BASE[s][0] if LOTS else
+                                       (D("0.47"), D("0.49")))
             e.guard.refresh()
             for s, (b, a) in v.books.items():
                 KREF.top[s] = (b + D("0.02"), a + D("0.02"))
@@ -411,6 +577,13 @@ def main() -> int:
             except ValueError:
                 continue
             kinds[k] = kinds.get(k, 0) + 1
+            if LOTS and k == "market_error" and \
+                    '"err":"BatchAmbiguous:' in ln:
+                # flush() fails closed (reservations -> uncertain, hold,
+                # read-back) and then RE-RAISES by design; the loop logs it
+                kinds["_ambiguous_reraise"] = kinds.get(
+                    "_ambiguous_reraise", 0) + 1
+                continue
             if k.lower().endswith("_error") or k in ("market_error",
                                                     "loop_error"):
                 fail.append("log kind %s: %s" % (k, ln[:400]))
@@ -449,6 +622,60 @@ def main() -> int:
                         % ST["opens_after_breach"])
         if ST["breach_ticks"] and not refused:
             fail.append("stop breached but no stop refusal logged")
+    if LOTS:
+        hist, hist_open = {}, {}
+        sm = {}
+        for ln in out.splitlines():
+            if ln.startswith('PMUS_TWO_SIDED {"kind":"ORDER"'):
+                j = json.loads(ln[len("PMUS_TWO_SIDED "):])
+                sm[j.get("order_id")] = j.get("stage") or ""
+        for oid, o in v.orders.items():
+            qn = int(D(str(o["qty"])))
+            hist[qn] = hist.get(qn, 0) + 1
+            if not M.is_completion_stage(sm.get(oid, "")):
+                hist_open[qn] = hist_open.get(qn, 0) + 1
+        n3 = sum(c for qn, c in hist.items() if qn >= 3)
+        need3 = int(os.getenv("AB_MIN_QTY3", "10"))
+        worst = min(ST["worst_min"], ST["send_worst_min"])
+        over = max(D(0), -worst - M.PILOT_LOSS_USD)
+        reasons = {}
+        for ln in out.splitlines():
+            m_ = re.search(r'"reason":"([a-z_]+)', ln)
+            if m_ and '"place_refused' in ln:
+                reasons[m_.group(1)] = reasons.get(m_.group(1), 0) + 1
+        summ["lots"] = {
+            "qty_histogram_all": {str(k): hist[k] for k in sorted(hist)},
+            "qty_histogram_openings": {str(k): hist_open[k]
+                                       for k in sorted(hist_open)},
+            "orders_qty_ge_3": n3, "orders_qty_5": hist.get(5, 0),
+            "partial_fills": ST["partial_any"],
+            "partial_fills_of_5_lots": ST["partial_5"],
+            "adverse_moves": ST["adverse_moves"],
+            "uncertain_submissions": v.t.n_uncertain,
+            "max_uncertain_reservations_at_send": ST["uncertain_seen"],
+            "ticks_multi_market_in_flight": ST["multi_market_ticks"],
+            "ticks_same_market_both_sides": ST["both_sides_ticks"],
+            "ticks_multi_market_both_sides": ST["multi_both_ticks"],
+            "max_markets_in_flight": ST["max_markets_in_flight"],
+            "worst_case_min_usd_incl_send": str(worst),
+            "max_overshoot_usd": str(over),
+            "over_completions": len(ST["over_complete"]),
+            "final_gate_refusals": reasons}
+        if n3 < need3:
+            fail.append("only %d orders with qty>=3 (need %d)" % (n3, need3))
+        if not hist.get(5):
+            fail.append("no 5-contract order placed")
+        if not ST["partial_5"]:
+            fail.append("no partial fill of a 5-lot")
+        if not v.t.n_uncertain:
+            fail.append("no uncertain submission exercised")
+        if not ST["multi_both_ticks"] or ST["max_markets_in_flight"] < 2:
+            fail.append("no simultaneous multi-market / two-sided flight")
+        if over > ST["max_open_notional"]:
+            fail.append("overshoot %s beyond one opening (%s)" % (
+                over, ST["max_open_notional"]))
+        for oc in ST["over_complete"][:5]:
+            fail.append("over-completion: %s" % json.dumps(oc))
     if os.getenv("AB_OUT"):
         open(os.environ["AB_OUT"], "w").write(out)
     print(json.dumps(summ, indent=1))
