@@ -448,6 +448,234 @@ AUTOMATIC = "MANUAL_ORDER_INDICATOR_AUTOMATIC"
 MANUAL = "MANUAL_ORDER_INDICATOR_MANUAL"
 
 
+# ---------------------------------------------------------------------------
+# RESERVATION MATCHING (29 Nov 2026). The gap: the executor crashes after the
+# venue ACCEPTED an order but before the executor learnt its id. No registry
+# names that id, so it was recorded NOT_IN_OWNERSHIP_REGISTRY and left
+# resting. The venue takes no client order id (its create body and Order
+# schema have none), so the only pre-send witness is the executor's
+# write-ahead RESERVATION: market, side, price, qty and time, published in
+# the registry's `reservations` BEFORE the request leaves.
+#
+# DEFAULT OFF (L5_WATCHDOG_RESERVATION_MATCH=1). Used ONLY when the registry
+# has been UNREACHABLE for DEAD_AFTER_S (the executor is gone): a registry
+# that answers is alive and its own statement stands, so with the bot alive
+# nothing here changes behaviour. An unvouched venue order is cancellable
+# only if ALL hold:
+#   * it EXACTLY matches one remembered, unexpired reservation: market,
+#     outcome side, wire price (a NO bid at X rests at 1 - X) and quantity;
+#   * its createTime is at or after the reservation (CLOCK_SKEW_S allowed)
+#     and within RESERVATION_WINDOW_S of it;
+#   * the venue's own row says AUTOMATIC in that market (re-read right
+#     before the POST, as for every other cancel);
+#   * the pairing is one-to-one: that reservation has exactly one candidate
+#     and that order exactly one reservation.
+# Two candidates, two reservations, or an AUTOMATIC order in the reserved
+# market and side that differs in price, quantity or time (a near miss) is
+# AMBIGUOUS: nothing is cancelled, the halt is asserted and it is reported.
+# A MANUAL order is never a candidate.
+RESERVATION_TTL_S = 900.0
+RESERVATION_WINDOW_S = 120.0
+
+
+def _env_f(name: str, default: float) -> float:
+    try:
+        return max(0.0, float(os.environ.get(name, "") or default))
+    except ValueError:
+        return default
+
+
+def reservation_match_on() -> bool:
+    return os.environ.get("L5_WATCHDOG_RESERVATION_MATCH", "").strip() == "1"
+
+
+def _dec(x: Any):
+    from decimal import Decimal, InvalidOperation
+    if isinstance(x, Mapping):
+        x = x.get("value")
+    try:
+        return None if x is None or x == "" else Decimal(str(x))
+    except (InvalidOperation, ValueError):
+        return None
+
+
+class ReservationMemory:
+    """Every reservation the executor's registry has shown, remembered
+    while unexpired. A fresh, readable registry document REPLACES the
+    memory (the live executor's own statement stands: a reservation it no
+    longer lists was resolved by it). Persisted to `path` when given (the
+    watchdog's own volume) so a watchdog restart does not forget; with no
+    file it is in memory only and a restarted watchdog knows nothing,
+    which matches nothing (the safe direction). `source` says which."""
+
+    def __init__(self, path: Optional[str] = None) -> None:
+        self.path = path
+        self.rows: Dict[str, Dict[str, Any]] = {}
+        self.source = "memory"
+        if path:
+            try:
+                with open(path) as f:
+                    doc = json.load(f)
+                if isinstance(doc, dict):
+                    self.rows = {str(k): dict(v) for k, v in
+                                 (doc.get("reservations") or {}).items()
+                                 if isinstance(v, Mapping)}
+                self.source = "restored_from_disk"
+            except FileNotFoundError:
+                self.source = "disk_empty"
+            except BaseException:                              # noqa: BLE001
+                self.rows, self.source = {}, "disk_unreadable"
+
+    def _save(self) -> None:
+        if not self.path:
+            return
+        try:
+            tmp = self.path + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump({"reservations": self.rows}, f)
+            os.replace(tmp, self.path)
+        except BaseException:                                  # noqa: BLE001
+            pass                       # memory still holds; never raises
+
+    def replace(self, rows: Any, now_wall: float) -> None:
+        new: Dict[str, Dict[str, Any]] = {}
+        for r in (rows or []):
+            if not isinstance(r, Mapping):
+                continue
+            rid = str(r.get("reservation_id") or "").strip()
+            if not rid:
+                continue
+            new[rid] = {"reservation_id": rid,
+                        "market": str(r.get("market") or ""),
+                        "side": str(r.get("side") or "").upper(),
+                        "price": str(r.get("price") or ""),
+                        "qty": str(r.get("qty") or ""),
+                        "at": r.get("at"),
+                        "state": r.get("state"),
+                        "restored": bool(r.get("restored")),
+                        "first_seen": (self.rows.get(rid) or {}).get(
+                            "first_seen", now_wall)}
+        if new != self.rows:
+            self.rows = new
+            self._save()
+
+    def live(self, now_wall: float) -> List[Dict[str, Any]]:
+        ttl = _env_f("L5_WATCHDOG_RESERVATION_TTL_S", RESERVATION_TTL_S)
+        out = []
+        for r in self.rows.values():
+            try:
+                at = float(r.get("at"))
+            except (TypeError, ValueError):
+                continue                       # no time: never matchable
+            if 0 <= now_wall - at <= ttl:
+                out.append(dict(r))
+        return out
+
+
+def _wire_price(side: str, px: Any):
+    from decimal import Decimal
+    p = _dec(px)
+    if p is None:
+        return None
+    return p if side == "YES" else Decimal(1) - p
+
+
+def _row_side(row: Mapping[str, Any]) -> Optional[str]:
+    os_ = str(row.get("outcomeSide") or "").upper()
+    if os_.endswith("_YES"):
+        return "YES"
+    if os_.endswith("_NO"):
+        return "NO"
+    return None
+
+
+def reservation_plan(rows: Sequence[Mapping[str, Any]],
+                     reservations: Sequence[Mapping[str, Any]],
+                     vouched: set) -> Dict[str, Any]:
+    """{"match": {venue_id: reservation}, "ambiguous": [...]} over the
+    venue's open rows. Pure. See the RESERVATION MATCHING note."""
+    skew = 5.0
+    window = _env_f("L5_WATCHDOG_RESERVATION_WINDOW_S", RESERVATION_WINDOW_S)
+    cand: Dict[str, List[str]] = {}            # rid -> [vid]
+    back: Dict[str, List[str]] = {}            # vid -> [rid]
+    near: List[Dict[str, Any]] = []
+    by_id = {str(r.get("reservation_id")): r for r in reservations}
+    for row in rows:
+        vid = str(row.get("id") or "")
+        if not vid or vid in vouched or is_terminal(row):
+            continue
+        if str(row.get("manualOrderIndicator") or "") == MANUAL:
+            continue                           # a person's order: never
+        slug = str(row.get("marketSlug") or "")
+        side = _row_side(row)
+        ct = _parse_t(row.get("createTime") or row.get("insertTime"))
+        for rid, r in by_id.items():
+            if r.get("market") != slug:
+                continue
+            if side is not None and side != r.get("side"):
+                continue
+            ok = side is not None and ct is not None
+            why = []
+            if side is None:
+                why.append("no_side")
+            if _dec(row.get("price")) is None or \
+                    _dec(row.get("price")) != _wire_price(r.get("side"),
+                                                          r.get("price")):
+                ok = False
+                why.append("price")
+            q = _dec(row.get("quantity"))
+            if q is None or q != _dec(r.get("qty")):
+                ok = False
+                why.append("qty")
+            if ct is None:
+                why.append("no_create_time")
+            else:
+                try:
+                    d = ct.timestamp() - float(r.get("at"))
+                except (TypeError, ValueError):
+                    d = None
+                if d is None or d < -skew or d > window:
+                    ok = False
+                    why.append("time")
+            if ok:
+                cand.setdefault(rid, []).append(vid)
+                back.setdefault(vid, []).append(rid)
+            else:
+                near.append({"venue_order_id": vid, "reservation_id": rid,
+                             "market": slug, "why": "NEAR_MISS:" +
+                             ",".join(why)})
+    match: Dict[str, Dict[str, Any]] = {}
+    amb: List[Dict[str, Any]] = []
+    for rid, vids in cand.items():
+        if len(vids) == 1 and len(back[vids[0]]) == 1:
+            match[vids[0]] = dict(by_id[rid])
+        else:
+            amb.extend({"venue_order_id": v, "reservation_id": rid,
+                        "market": by_id[rid].get("market"),
+                        "why": "MULTIPLE_CANDIDATES:%d/%d" % (
+                            len(vids), len(back[v]))} for v in vids)
+    # an order that is a near miss of one reservation and an exact match of
+    # another is still ambiguous: refuse it
+    near_ids = {n["venue_order_id"] for n in near}
+    for vid in list(match):
+        if vid in near_ids:
+            amb.append({"venue_order_id": vid,
+                        "reservation_id": match[vid]["reservation_id"],
+                        "market": match[vid].get("market"),
+                        "why": "MATCH_AND_NEAR_MISS"})
+            match.pop(vid)
+    # a reservation with an exact match AND a near-miss order is ambiguous
+    near_rids = {n["reservation_id"] for n in near}
+    for vid in list(match):
+        if match[vid]["reservation_id"] in near_rids:
+            amb.append({"venue_order_id": vid,
+                        "reservation_id": match[vid]["reservation_id"],
+                        "market": match[vid].get("market"),
+                        "why": "RESERVATION_HAS_NEAR_MISS"})
+            match.pop(vid)
+    return {"match": match, "ambiguous": amb + near}
+
+
 class OwnershipOracle:
     """Reads the executor's own durable claim of which ids are its own.
 
@@ -581,6 +809,22 @@ class OwnershipOracle:
         #: why the last read yielded nothing, for the sweep to report. A
         #: silent {} cannot be told apart from "we genuinely own nothing".
         self.last_refusal: Optional[str] = None
+        #: every reservation seen (see RESERVATION MATCHING); persisted on
+        #: the watchdog's own volume when L5_WATCHDOG_STATE_DIR is set
+        sd = os.environ.get("L5_WATCHDOG_STATE_DIR", "").strip()
+        import hashlib
+        self.reservations = ReservationMemory(
+            os.path.join(sd, "reservations_%s.json" % hashlib.sha256(
+                self.url.encode()).hexdigest()[:12])
+            if sd and reservation_match_on() and os.path.isdir(sd) else None)
+
+    def executor_gone(self) -> bool:
+        """The registry has been UNREACHABLE (not stale, not unreadable:
+        unreachable) for at least DEAD_AFTER_S."""
+        import time as _time
+        since = getattr(self, "_unreachable_since", None)
+        return since is not None and \
+            _time.monotonic() - since >= self._dead_after_s()
 
     def _age_s(self, doc: Mapping[str, Any]) -> Optional[float]:
         """Seconds since the registry built this document, or None."""
@@ -650,6 +894,7 @@ class OwnershipOracle:
             if vid:
                 out[vid] = dict(row)
         import time as _time
+        self.reservations.replace(doc.get("reservations"), _time.time())
         self._last_good = (_time.monotonic(), {k: dict(v)
                                                for k, v in out.items()})
         return out
@@ -829,6 +1074,8 @@ class Watchdog:
         #: claims into the next would be worse than reading twice: it
         #: would cancel against ownership that is a poll interval old.
         self._claims_this_sweep = None
+        self._resv_plan_this_sweep = None
+        self._rows_this_sweep = []
         out: Dict[str, Any] = {
             "LABEL": "L5_WATCHDOG_SWEEP", "as_of_utc": now.isoformat(),
             "max_order_age_s": self.max_order_age_s,
@@ -874,6 +1121,7 @@ class Watchdog:
                 out["read_error_detail"] = {"error": "DETAIL_UNAVAILABLE"}
             return out
         out["open_orders"] = len(rows)
+        self._rows_this_sweep = list(rows)
         # ---- EMERGENCY HALT CANCELLATION -------------------------------
         # A LATCHED HALT MAKES EVERY RESTING ORDER UNMANAGED, WHATEVER ITS
         # AGE. The age-based path below answers a different question -- "has
@@ -1015,6 +1263,9 @@ class Watchdog:
             dead = set()
         if dead:
             out["executor_unreachable_ids"] = len(dead)
+        plan = self._reservation_plan_once(now)
+        resv_sel = set(plan["match"]) | {a["venue_order_id"]
+                                         for a in plan["ambiguous"]}
         for r in rows:
             if is_terminal(r):
                 continue
@@ -1038,6 +1289,17 @@ class Watchdog:
             # age UNKNOWN is treated as overdue: an order whose creation time
             # we cannot read is an order we cannot vouch for.
             gone = str(r.get("id") or "") in dead
+            if str(r.get("id") or "") in resv_sel and not (
+                    gone or age is None or age > self.max_order_age_s):
+                overdue.append({"venue_order_id": str(r.get("id") or ""),
+                                "market": str(r.get("marketSlug") or ""),
+                                "age_s": age, "age_known": True,
+                                "leaves": str(r.get("leavesQuantity")),
+                                "selected_by": (
+                                    "RESERVATION_MATCH_EXECUTOR_GONE"
+                                    if str(r.get("id")) in plan["match"]
+                                    else "RESERVATION_AMBIGUOUS")})
+                continue
             if age is None or age > self.max_order_age_s or gone:
                 overdue.append({"venue_order_id": str(r.get("id") or ""),
                                 "market": str(r.get("marketSlug") or ""),
@@ -1095,6 +1357,45 @@ class Watchdog:
             out["halt_error"] = type(exc).__name__
         return self._cancel_targets(overdue, out)
 
+    def _reservation_plan_once(self, now: Optional[dt.datetime] = None
+                               ) -> Dict[str, Any]:
+        """The RESERVATION MATCHING plan for this sweep, computed once.
+        Empty unless L5_WATCHDOG_RESERVATION_MATCH=1 and an oracle's
+        registry has been unreachable for DEAD_AFTER_S."""
+        memo = getattr(self, "_resv_plan_this_sweep", None)
+        if memo is not None:
+            return memo
+        plan: Dict[str, Any] = {"match": {}, "ambiguous": [], "on": False}
+        self._resv_plan_this_sweep = plan
+        if not reservation_match_on() or self.oracle is None:
+            return plan
+        try:
+            wall = (now or _utc()).timestamp()
+            resv: List[Dict[str, Any]] = []
+            vouched: set = set()
+            gone_any = False
+            for o in oracles_of(self.oracle):
+                last = getattr(o, "_last_good", None)
+                if last is not None:
+                    vouched |= set(last[1])
+                mem = getattr(o, "reservations", None)
+                gone = getattr(o, "executor_gone", None)
+                if mem is None or not callable(gone) or not gone():
+                    continue
+                gone_any = True
+                resv.extend(mem.live(wall))
+            if not gone_any:
+                return plan
+            plan.update(reservation_plan(
+                getattr(self, "_rows_this_sweep", None) or [], resv, vouched))
+            plan["on"] = True
+            plan["reservations"] = len(resv)
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            plan.update(match={}, ambiguous=[], error=type(exc).__name__)
+        return plan
+
     def _cancel_targets(self, targets: List[Dict[str, Any]],
                         out: Dict[str, Any]) -> Dict[str, Any]:
         """Cancel exactly these orders by venue id. ONE implementation.
@@ -1116,7 +1417,15 @@ class Watchdog:
         # sweep: a per-id read would let the answer change mid-loop.
         claimed = self._claimed_once()
         out["claimed_ids"] = len(claimed)
-        if not claimed:
+        plan = self._reservation_plan_once()
+        if plan.get("on"):
+            out["reservation_plan"] = {
+                "reservations": plan.get("reservations", 0),
+                "matched": sorted(plan["match"]),
+                "ambiguous": plan["ambiguous"],
+                **({"error": plan["error"]} if plan.get("error") else {})}
+        amb_ids = {a["venue_order_id"] for a in plan["ambiguous"]}
+        if not claimed and not plan["match"] and not amb_ids:
             out["cancel_skipped"] = (
                 "the ownership registry named no ids, so NOTHING is "
                 "cancellable; the halt is asserted and the order is STILL "
@@ -1131,6 +1440,16 @@ class Watchdog:
                 out["unverified"].append(dict(o, verify_error="NO_ID"))
                 continue
             mine = claimed.get(vid)
+            via_resv = None
+            if mine is None and vid in amb_ids:
+                out["not_ours"].append(dict(
+                    o, why="RESERVATION_AMBIGUOUS",
+                    labels=("more than one candidate or a partial match: "
+                            "never cancelled; the halt is asserted")))
+                continue
+            if mine is None and vid in plan["match"]:
+                via_resv = plan["match"][vid]
+                mine = {"market": via_resv.get("market")}
             if mine is None:
                 # Not ours as far as any durable record goes. On a SHARED
                 # account that includes the owner's manual orders, so this
@@ -1167,6 +1486,18 @@ class Watchdog:
                     dict(o, why="MARKET_MISMATCH", venue_market=venue_slug,
                          claimed_market=claim_slug))
                 continue
+            if via_resv is not None:
+                # the venue's own fresh row must still be the EXACT match,
+                # in that market, before anything is sent
+                again = reservation_plan([dict(pre, id=vid)], [via_resv],
+                                         set())
+                if vid not in again["match"] or venue_slug != claim_slug:
+                    out["not_ours"].append(dict(
+                        o, why="RESERVATION_NOT_CONFIRMED_BY_VENUE",
+                        reservation_id=via_resv.get("reservation_id")))
+                    continue
+                o = dict(o, ownership="RESERVATION",
+                         reservation_id=via_resv.get("reservation_id"))
             ack_error = None
             ack_detail = None
             # THE ORDER'S OWN MARKET, from the venue row first and the claim
