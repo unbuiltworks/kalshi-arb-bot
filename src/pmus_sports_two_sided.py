@@ -521,6 +521,11 @@ COMPLETION_STAGES = ("two_sided_complete", "two_sided_complete_taker",
                      "two_sided_exit", CR.STAGE_COMPLETE)
 
 
+# COMPLETION SIZING SAFETY (2026-11-29): ON unless explicitly "0" -- a
+# safety correction, not a feature. See Engine.completion_room.
+COMPLETION_SIZE_FIX = os.getenv("PMUS_COMPLETION_SIZE_FIX", "1").strip() != "0"
+
+
 def is_completion_stage(stage: str) -> bool:
     return str(stage or "") in COMPLETION_STAGES
 
@@ -4050,6 +4055,10 @@ class Engine:
                         "by_route", "/kalshi" + str(p_).split("?", 1)[0])
             except Exception:                             # noqa: BLE001
                 pass
+        #: SINGLE-WRITER LEASE (src/pmus_state_lease.py). main() always sets
+        #: one; while it is not held every placement is refused (cancels
+        #: are never gated by it).
+        self.lease: Any = None
         #: campaign marker in force (window start kept across a relock)
         self.since = adopt_campaign_marker(book)
         # account freshness (new exposure needs a fresh read; set by run())
@@ -6688,6 +6697,39 @@ class Engine:
                 r["restored"] = True
         return res
 
+    @staticmethod
+    def _completion_oversized(sd: str, ot: str, q: D,
+                              pos: Mapping[str, D], rest: list) -> bool:
+        """A "completion" reduces risk only up to the imbalance it
+        completes. With every other resting or reserved bid on its side it
+        must not buy more than pos[ot] - pos[sd]."""
+        same = sum((rl for rs, _rp, rl in rest if rs == sd and rl > 0),
+                   D(0))
+        return q + same > max(D(0), pos[ot] - pos[sd]) + D("0.000001")
+
+    def completion_room(self, slug: str, side: str) -> Optional[D]:
+        """The TRUE remaining imbalance a completion on `side` may still
+        buy: opposite held - same held - same-side resting - same-side
+        reserved (any state). None when any figure is unreadable."""
+        try:
+            mk = self.b.m(slug)
+            sd = "YES" if str(side).upper() == "YES" else "NO"
+            ot = "NO" if sd == "YES" else "YES"
+            pos = {k: D(str(mk["pos"][k])) for k in ("YES", "NO")}
+            if not all(v.is_finite() for v in pos.values()):
+                return None
+            same = D(0)
+            for o in (mk.get("orders") or {}).values():
+                if o.get("open") and o.get("side") == sd:
+                    same += D(str(o["qty"])) - D(str(o.get("filled") or "0"))
+            for r in self.reserved_orders(slug):
+                if str(r.get("side")).upper() == sd:
+                    same += D(str(r["qty"]))
+            room = pos[ot] - pos[sd] - same
+            return room if room.is_finite() else None
+        except Exception:                                 # noqa: BLE001
+            return None
+
     def reserved_orders(self, slug: Optional[str] = None) -> list:
         return [r for r in self._reservations().values()
                 if slug is None or r.get("slug") == slug]
@@ -7224,6 +7266,13 @@ class Engine:
             log("place_refused_shutdown", slug=slug, side=side, px=px,
                 qty=qty, stage=stage)
             return
+        ls = getattr(self, "lease", None)
+        if ls is not None and not ls.held():
+            log("place_refused_writer_lease", slug=slug, side=side, px=px,
+                qty=qty, stage=stage, why=getattr(ls, "why", None),
+                label="this process does not hold the state-volume writer "
+                      "lease: cancel-only, nothing was sent")
+            return
         lt = self.b.d.get("safety_latch")
         if lt:
             log("place_refused_safety_latch", slug=slug, side=side, px=px,
@@ -7306,6 +7355,36 @@ class Engine:
             log("place_refused_shared_halt", slug=slug, side=side, px=px,
                 qty=qty, stage=stage)
             return
+        if is_completion_stage(stage) and stage not in CR.STAGES and \
+                COMPLETION_SIZE_FIX:
+            # COMPLETION SIZING SAFETY (2026-11-29, always on): a completion
+            # is exempt from the loss gates only because it reduces risk --
+            # which holds only up to the TRUE remaining imbalance: the
+            # opposite side held minus what this side already holds, minus
+            # every same-side resting order and every reserved (in flight /
+            # uncertain / restored after a restart) submission. Unknown ->
+            # nothing is sent.
+            room = self.completion_room(slug, side)
+            q0 = D(str(qty))
+            if room is None or room <= 0:
+                log("place_refused_completion_oversized", slug=slug,
+                    side=side, px=px, qty=qty, stage=stage,
+                    room=None if room is None else str(room),
+                    label="no provable remaining imbalance for this "
+                          "completion; nothing was sent")
+                return
+            if q0 > room:
+                q1 = room
+                if q0 == q0.to_integral_value():
+                    q1 = room.to_integral_value(rounding="ROUND_FLOOR")
+                if q1 <= 0:
+                    log("place_refused_completion_oversized", slug=slug,
+                        side=side, px=px, qty=qty, stage=stage,
+                        room=str(room))
+                    return
+                log("completion_clamped", slug=slug, side=side, px=px,
+                    qty=qty, to=str(q1), stage=stage, room=str(room))
+                qty = q1
         why = self.final_gate(slug, side, px, qty, stage, post_only)
         if why:
             log("place_refused_final_gate", slug=slug, side=side, px=px,
@@ -8699,10 +8778,14 @@ class Engine:
             if partners and p + max(partners) > cap + D("0.0000001"):
                 return "pair_cost_above_cap:%s+%s>%s" % (
                     p, max(partners).quantize(D("0.0001")), cap)
-            if is_completion_stage(stage) and \
-                    not self._completion_oversized(sd, ot, q, pos, rest):
+            if is_completion_stage(stage) and not (
+                    COMPLETION_SIZE_FIX and self._completion_oversized(
+                        sd, ot, q, pos, rest)):
                 # it reduces risk and its cost is already reserved; the
-                # pair-cost ceiling above is its limit
+                # pair-cost ceiling above is its limit. An OVERSIZED one
+                # (with same-side resting/reserved bids it buys beyond the
+                # true imbalance) adds risk: the whole order falls through
+                # to every loss gate below, like an opening.
                 return None
             if RN1_TENNIS:
                 # TENNIS PHASE, again at the gate (review 30 Nov): in play,
@@ -13901,26 +13984,19 @@ class Engine:
         return None
 
     # ---------------------------------------------------- campaign chain
-    @staticmethod
-    def _completion_oversized(sd: str, ot: str, q: D,
-                              pos: Mapping[str, D], rest: list) -> bool:
-        """ALWAYS ON (review 2026-11-29): a "completion" only reduces
-        risk up to the imbalance it completes. One that, with every other
-        resting or reserved (in flight / outcome unknown) bid on its side,
-        would buy more than pos[ot] - pos[sd] adds unpaired exposure; it
-        is not exempt and meets the loss stops and caps like any opening
-        (found by the 3-window chain interleaving: an uncertain
-        reserved opening plus a full-size completion on the same side)."""
-        same = sum((rl for rs, _rp, rl in rest if rs == sd and rl > 0),
-                   D(0))
-        return q + same > max(D(0), pos[ot] - pos[sd]) + D("0.000001")
-
     def lease_held(self) -> bool:
-        """The single-writer lease of this state directory (chain on)."""
-        ls = getattr(self, "_lease", None)
+        """The single-writer lease of the state volume
+        (src/pmus_state_lease.py; main() always sets one). With the chain
+        on, a process that does not hold it sends nothing at the final
+        gate -- completions included -- and never writes the chain ledger.
+        No lease object (tests, tools) = not gated here, as in place()."""
+        ls = getattr(self, "lease", None)
         if ls is None:
-            ls = self._lease = CC.Lease(chain_ledger_path(self.b).parent)
-        return ls.held()
+            return True
+        try:
+            return bool(ls.held())
+        except Exception:                                 # noqa: BLE001
+            return False
 
     def chain_block(self) -> Optional[str]:
         """Why the campaign chain forbids NEW exposure, or None (chain off
@@ -15059,8 +15135,19 @@ def main() -> int:
     start_combo_study(venue)
     start_completion_replay(venue)
     eng = Engine(venue, book)
+    from src.pmus_state_lease import WriterLease
+    lease = WriterLease(STATE_DIR, log=log)
+    if not lease.try_acquire():
+        log("WRITER_LEASE_WAIT", why=lease.why,
+            label="another live process holds the state volume: "
+                  "cancel-only until the lease is free")
+    lease.start()
+    eng.lease = lease
     start_combo_maker(venue, eng)
-    return eng.run()
+    try:
+        return eng.run()
+    finally:
+        lease.release()
 
 
 XV_PAPER_ENV = "PMUS_TWO_SIDED_XV_PAPER"

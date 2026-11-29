@@ -436,63 +436,61 @@ def test_registry_lists_every_resting_and_reserved_order_with_chain(
 # ===================================================================== lease
 def test_two_processes_on_one_state_dir_only_one_trades_or_writes(
         chained, monkeypatch):
-    """An overlapping redeploy: the new process (another owner) can send
-    nothing -- not even a completion -- and never writes the ledger while
-    the old one renews its lease; it takes over only after the old one has
-    stopped renewing for LEASE_TTL_S."""
+    """An overlapping redeploy, with the real single-writer lease
+    (src/pmus_state_lease.py): the new process can send nothing -- not
+    even a completion -- and never writes the chain ledger while the old
+    one holds the lease; once the old one is gone it takes over and the
+    old one (if it were still running) is refused."""
+    from src.pmus_state_lease import WriterLease
     e, v, w1, _w2 = chained
     clk = FakeClock(time.time())
-    monkeypatch.setattr(time, "time", clk)
+    sd = M.chain_ledger_path(e.b).parent
+    old_l, new_l = WriterLease(sd, clock=clk), WriterLease(sd, clock=clk)
+    assert old_l.try_acquire()
+    e.lease = old_l
     _hold(e, A, "2", "0", "0.80", "0", w1[0] + 60)
-    assert e.lease_held()
     new = M.Engine(v, M.Book(e.b.path))
-    new._lease = CC.Lease(M.chain_ledger_path(new.b).parent, owner="new")
+    assert not new_l.try_acquire()                 # flock + fresh lease
+    new.lease = new_l
     new._pilot, new._pilot_at = dict(e._pilot), e._pilot_at
     path = M.chain_ledger_path(e.b)
     before = path.read_text()
-    for stage, sd in (("rn1_open", "YES"), ("two_sided_complete", "NO")):
-        assert new.final_gate(A, sd, D("0.40"), D("1"), stage) == \
+    for stage, side in (("rn1_open", "YES"), ("two_sided_complete", "NO")):
+        assert new.final_gate(A, side, D("0.40"), D("1"), stage) == \
             "state_lease_not_held"
+    n = len(v.orders)
+    new.place(A, "NO", D("0.40"), D("1"), "two_sided_complete")
+    assert len(v.orders) == n                     # nothing sent
     assert new.pilot_block() == "state_lease_not_held"
     new.chain_ledger_update({"realized_net_usd": "999"})
     assert path.read_text() == before
-    # the old process keeps renewing: still the only writer
-    for _ in range(30):
+    for _ in range(10):                            # old keeps renewing
         clk.t += 10
-        assert e.lease_held()
-        assert not new.lease_held()
+        assert old_l.heartbeat() and not new_l.try_acquire()
     assert e.final_gate(A, "NO", D("0.40"), D("1"),
                         "two_sided_complete") is None
-    # the old process is gone (no renewal): after the TTL the new one holds
-    clk.t += CC.LEASE_TTL_S + 1
-    assert new.lease_held()
-    e._lease._ok_at = None
-    assert not e.lease_held()
+    # the old process stalls (no heartbeat): it stops itself at the TTL
+    clk.t += old_l.ttl_s + 1
+    assert not old_l.held()
     assert e.final_gate(A, "NO", D("0.40"), D("1"),
                         "two_sided_complete") == "state_lease_not_held"
+    old_l.release()                                # the old process exits
+    assert new_l.try_acquire()
     assert new.final_gate(A, "NO", D("0.40"), D("1"),
                           "two_sided_complete") is None
+    new.chain_ledger_update({"realized_net_usd": "0",
+                             "open_residual_worst_usd": "0"})
+    assert path.read_text() != before             # the holder writes it
+    new_l.release()
 
 
-def test_lease_unreadable_or_from_the_future_is_never_taken_instantly(
-        tmp_path, monkeypatch):
-    a = CC.Lease(tmp_path, owner="a")
-    p = tmp_path / CC.LEASE_NAME
-    p.write_text("{garbage")
-    assert not a.held()                       # fresh mtime: wait the TTL
-    p.write_text(json.dumps({"owner": "b", "t": time.time() + 10 * H}))
-    assert not a.held(time.time())
-    p.unlink()
-    assert a.held()
-
-
-def test_lease_off_with_the_chain_off(four, monkeypatch):
+def test_without_a_lease_object_the_gate_is_not_lease_gated(four,
+                                                            monkeypatch):
     e, _v = four
     monkeypatch.delenv(CC.CHAIN_ENV, raising=False)
-    e.lease_held = lambda: False                         # never consulted
+    assert e.lease is None and e.lease_held()
     assert e.final_gate(A, "YES", D("0.40"), D("1"), "rn1_open") != \
         "state_lease_not_held"
-    assert not (M.chain_ledger_path(e.b).parent / CC.LEASE_NAME).exists()
 
 
 # ===================================================================== realized

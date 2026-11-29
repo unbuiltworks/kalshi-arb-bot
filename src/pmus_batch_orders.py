@@ -263,8 +263,12 @@ def flush(engine: Any, log: Any) -> int:
     except Exception:                                     # noqa: BLE001
         gt = None
     bodies = []
+    ls = getattr(engine, "lease", None)
     for c in q:
         try:
+            if ls is not None and not ls.held():
+                # single-writer lease lost since the child was queued
+                raise BatchRefused("writer_lease_not_held")
             # the same local post-only check the single path makes: a bid
             # at or through the ask is not sent
             fresh = v.bbo(c["slug"])
