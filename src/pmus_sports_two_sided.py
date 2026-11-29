@@ -5109,6 +5109,29 @@ class Engine:
             return "sports_state_unreadable:" + type(exc).__name__
         return None
 
+    def crypto_flat(self) -> Optional[str]:
+        """None when the crypto lane holds nothing that can still lose:
+        no open crypto order, no unpaired crypto inventory in an unsettled
+        market, no crypto reservation. Else the reason."""
+        try:
+            markets = self.b.d.get("markets") or {}
+            for s_, mk in markets.items():
+                if not CR.is_crypto_market(s_, mk):
+                    continue
+                if any(o.get("open") for o in
+                       (mk.get("orders") or {}).values()):
+                    return "crypto_order_open:" + s_
+                if mk.get("settle_px") is None and \
+                        D(str(mk["pos"]["YES"])) != D(str(mk["pos"]["NO"])):
+                    return "crypto_inventory_unpaired:" + s_
+            for r in self.reserved_orders():
+                s_ = str(r.get("slug") or "")
+                if CR.is_crypto_market(s_, markets.get(s_)):
+                    return "crypto_reservation:" + s_
+        except Exception as exc:                          # noqa: BLE001
+            return "crypto_state_unreadable:" + type(exc).__name__
+        return None
+
     def crypto_lane_permit(self, now: float) -> Optional[str]:
         """With a crypto lane window SET: why the crypto lane may not open
         right now, or None. Unset: None (the lane follows the account lock
@@ -8220,6 +8243,17 @@ class Engine:
             # limit: the campaign stop and its fail-closed meter checks
             # (pilot_block) and the bot's UTC-day stop (daily_stopped).
             # Completions returned above and are never refused here.
+            if CR.LANE_WINDOW != "" and not self._crypto_lane_order(
+                    slug, stage):
+                # SEQUENTIAL operation is configured (a crypto lane window
+                # is set): while the window is in force the crypto lane is
+                # sized against the FULL loss room, with no sports stop
+                # reserved. So the reverse must hold as well -- no new
+                # sports exposure while the crypto lane still holds
+                # anything that can lose. Completions returned above.
+                cf = self.crypto_flat()
+                if cf:
+                    return "crypto_lane_not_flat:%s" % cf
             pb = self.pilot_block()
             if pb:
                 return "campaign_loss_stop:%s" % pb
@@ -13874,6 +13908,15 @@ def registry_doc(book: "Book", clock=None) -> Dict[str, Any]:
             "submission_disabled": (fully_locked() and
                                     not crypto_lane_noted(now)) or bool(
                 book.d.get("safety_latch")),
+            # only while the crypto lane window is in force (the document
+            # is unchanged otherwise): SPORTS is still fully locked, and a
+            # reader must not take "submission_disabled: false" to mean
+            # sports orders may rest
+            **({"crypto_lane_window": True,
+                "sports_submission_disabled": True,
+                "submission_enabled_for": ["crypto_open", "crypto_complete"]}
+               if fully_locked() and crypto_lane_noted(now)
+               and not book.d.get("safety_latch") else {}),
             "safety_latch": book.d.get("safety_latch") or None,
             "loop_idle_s": (None if _idle is None else round(_idle, 1)),
             "loop_stalled": _stalled,

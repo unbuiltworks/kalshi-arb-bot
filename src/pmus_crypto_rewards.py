@@ -317,6 +317,15 @@ def lane_window(now: float, raw: Optional[str] = None) -> Dict[str, Any]:
     if not raw.lower().startswith("window:") or "/" not in raw:
         return dict(out, why="lane_window_invalid")
     a, _, b = raw[len("window:"):].partition("/")
+    for part in (a, b):
+        # an instant with no explicit UTC offset is not read as UTC by
+        # guesswork: the window is closed
+        try:
+            if dt.datetime.fromisoformat(
+                    part.strip().replace("Z", "+00:00")).tzinfo is None:
+                return dict(out, why="lane_window_invalid")
+        except ValueError:
+            return dict(out, why="lane_window_invalid")
     lo, hi = _ts(a), _ts(b)
     if lo is None or hi is None or hi <= lo or hi - lo > LANE_WINDOW_MAX_S:
         return dict(out, why="lane_window_invalid")

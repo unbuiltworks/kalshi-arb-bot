@@ -2160,6 +2160,8 @@ def test_an_atomic_placement_never_takes_the_cancel_reserve(rps):
     assert st["completion"] > 0 and st["opening"] > 0
     # a preview the venue refuses returns the order's token
     c.t += 30
+    with b._lock:
+        b._refill()
     tok = b._tokens
     with b.sequence(2, "opening", "m1"):
         b.acquire_route("normal", "POST", "/v1/order/preview")
@@ -2231,3 +2233,300 @@ def test_the_private_stream_proves_nothing_without_a_fresh_full_snapshot():
     s2.note_alive()
     assert s2.healthy() is False
     assert s2.proves_unchanged("o1", "0", c.t - 1) is None
+
+
+# =====================================================================
+# 10. crypto lane window (PMUS_CRYPTO_LANE_WINDOW): crypto alone while
+#     sports is locked
+# =====================================================================
+from tests.test_pmus_durable_reservations import capped, win  # noqa: E402,F401
+
+LINE = "asc-nba-lal-mem-2026-11-29-neg-1pt5"
+
+
+def _lane(e, v, monkeypatch, a=-60, b=3600):
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(a, b))
+    ra_arm(monkeypatch)
+    sel(e, v)
+    e.feed_sync()
+
+
+def test_lane_window_default_unset_and_timezone_less_is_closed():
+    now = time.time()
+    assert CR.LANE_WINDOW == "" and not CR.lane_window(now)["set"]
+    from datetime import datetime, timedelta, timezone
+    n = datetime.now(timezone.utc)
+    naive = "window:%s/%s" % (
+        (n - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S"),
+        (n + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S"))
+    for bad in (naive, naive.replace("/", "Z/", 1), "window:/", "window:",
+                "WINDOW", "window:2026-11-30T08:00:00Z",
+                win(-60, 3600).replace("window:", "win:"),
+                win(-60, 86400 + 61), win(10, 10)):
+        w = CR.lane_window(now, bad)
+        assert w["set"] and not w["open"], bad
+        assert w["why"] == "lane_window_invalid", bad
+    assert CR.lane_window(now, win(-60, 3600))["open"]
+
+
+def test_no_sports_order_of_any_kind_passes_the_lock_through_the_lane(
+        capped, monkeypatch):
+    """With the lane window in force: every sports stage, a sports stage on
+    a crypto market, a crypto stage on a sports / line / BTC market, a
+    taker, and a batch child are all still refused by the account lock or
+    the lane's own choke point. Only the lane's own maker order goes."""
+    e, v = capped
+    _lane(e, v, monkeypatch)
+    monkeypatch.setattr(e, "depth_block", lambda *a, **k: None)
+    monkeypatch.setattr(e, "scope_block", lambda *a, **k: None)
+    monkeypatch.setattr(e, "account_fresh", lambda: True)
+    monkeypatch.setattr(M, "ALLOW_TAKER", True)
+    assert e.crypto_lane_active(time.time())
+    out = logs(monkeypatch)
+    cases = []
+    for stage in ("rn1_open", "rn1_extend", "two_sided_open",
+                  "two_sided_open_rewarded", "two_sided_extend",
+                  "two_sided_complete", "two_sided_complete_taker",
+                  "two_sided_exit", "crypto_open", "crypto_complete"):
+        for slug in (SPORT, LINE, v.btc):
+            cases.append((slug, stage, True))
+    for stage in ("rn1_open", "two_sided_complete", "two_sided_exit"):
+        cases.append((v.eth, stage, True))
+    for stage in CR.STAGES:
+        cases.append((v.eth, stage, False))               # taker
+    for slug, stage, po in cases:
+        e.place(slug, "YES", D("0.44"), D("2"), stage, post_only=po)
+    assert not v.orders, [o for o in v.orders.values()]
+    kinds = {k for k, _kw in out if k.startswith("place_refused")}
+    assert kinds <= {"place_refused_submission_lock", "place_refused_crypto",
+                     "place_refused_stale_completion"}
+    # a batch child is judged at the same lock line
+    monkeypatch.setattr(BO, "ON", True)
+    BO.begin(e)
+    e.place(SPORT, "YES", D("0.44"), D("2"), "rn1_open")
+    assert e._batch_q == []
+    e._batch_q = None
+    # ... while the lane's own maker order is sent
+    e.place(v.eth, "YES", D("0.47"), D("10"), "crypto_open")
+    assert [o["stage"] for o in v.orders.values()] == ["crypto_open"]
+
+
+@pytest.mark.parametrize("what,flat", [
+    ("nothing", True),
+    ("paired_awaiting_settlement", True),
+    ("settled_unpaired", True),
+    ("open_order", False), ("open_completion", False),
+    ("unpaired", False), ("unpaired_closed_unsettled", False),
+    ("reservation", False), ("restored_reservation", False),
+    ("line_market_unpaired", False), ("unreadable", False)])
+def test_sports_flat_is_judged_at_the_gate_for_every_crypto_order(
+        capped, monkeypatch, what, flat):
+    e, v = capped
+    _lane(e, v, monkeypatch)
+    mk = e.b.m(SPORT)
+    if what == "paired_awaiting_settlement":
+        mk.update(pos={"YES": "4", "NO": "4"},
+                  cost={"YES": "1.9", "NO": "1.9"}, done=True)
+    elif what == "settled_unpaired":
+        mk.update(pos={"YES": "4", "NO": "0"},
+                  cost={"YES": "1.9", "NO": "0"}, done=True, settle_px="0")
+    elif what in ("open_order", "open_completion"):
+        mk["orders"]["s"] = {"side": "YES", "px": "0.4", "qty": "2",
+                             "filled": "0", "open": True,
+                             "stage": "rn1_open" if what == "open_order"
+                             else "two_sided_complete"}
+    elif what == "unpaired":
+        mk.update(pos={"YES": "2", "NO": "0"}, cost={"YES": "0.9", "NO": "0"})
+    elif what == "unpaired_closed_unsettled":
+        mk.update(pos={"YES": "2", "NO": "0"},
+                  cost={"YES": "0.9", "NO": "0"}, done=True)
+    elif what == "reservation":
+        e.reserve_order(SPORT, "YES", D("0.4"), D("2"), "rn1_open")
+    elif what == "restored_reservation":
+        e.reserve_order(SPORT2, "YES", D("0.4"), D("2"), "rn1_open")
+        e.b.save()
+        e2 = M.Engine(v, M.Book(e.b.path))
+        assert e2.reserved_orders()[0]["restored"]
+        assert e2.sports_flat() == "sports_reservation:" + SPORT2
+        assert not e2.crypto_lane_active(time.time())
+    elif what == "line_market_unpaired":
+        e.b.m(LINE).update(pos={"YES": "0", "NO": "2"},
+                           cost={"YES": "0", "NO": "0.9"})
+    elif what == "unreadable":
+        mk["pos"] = {"YES": "junk", "NO": "0"}
+    assert (e.sports_flat() is None) is flat
+    assert e.crypto_lane_active(time.time()) is flat
+    n = len(v.orders)
+    e.place(v.eth, "YES", D("0.47"), D("10"), "crypto_open")
+    assert (len(v.orders) == n + 1) is flat
+    if not flat:
+        assert e.crypto_lane_permit(time.time()) is not None
+
+
+def test_the_lane_needs_the_lock_at_exactly_one_and_its_own_arming(
+        capped, monkeypatch):
+    e, v = capped
+    _lane(e, v, monkeypatch)
+    now = time.time()
+    assert e.crypto_lane_active(now)
+    from tests.test_pmus_durable_reservations import win as _w
+    for raw in ("", "0", "runtime", _w(-60, 3600), _w(-7200, -3600), "2",
+                "yes"):
+        monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, raw)
+        assert not e.crypto_lane_active(now), raw
+        assert e.crypto_lane_permit(now) is not None, raw
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    assert e.crypto_lane_active(now)
+    # halt, latch, arm key, approval and mode still gate the order itself
+    monkeypatch.setattr(e, "depth_block", lambda *a, **k: None)
+    for breaker in ("halt", "latch", "arm", "approval_window", "mode"):
+        n = len(v.orders)
+        with monkeypatch.context() as m:
+            if breaker == "halt":
+                m.setattr(e, "shared_halt", lambda: "HALT")
+            elif breaker == "latch":
+                e.b.d["safety_latch"] = {"why": "x", "id": "1"}
+            elif breaker == "arm":
+                m.delenv(CR.ARM_ENV)
+            elif breaker == "approval_window":
+                m.setenv(CR.APPROVAL_ENV, json.dumps(approval(
+                    not_after=(datetime_now_iso(-10)))))
+            elif breaker == "mode":
+                m.setattr(CR, "RA_ON", False)
+            e.place(v.eth, "YES", D("0.47"), D("10"), "crypto_open")
+            assert len(v.orders) == n, breaker
+        e.b.d["safety_latch"] = None
+    # the approval must repeat the window: another window disarms
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(-30, 1800))
+    assert CR.arm_state(time.time())["why"] == "approval_mismatch:reward_aware"
+
+
+def datetime_now_iso(delta_s):
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) + timedelta(seconds=delta_s)
+            ).isoformat()
+
+
+def test_the_window_end_and_a_lock_change_cancel_the_lanes_orders(
+        capped, monkeypatch):
+    e, v = capped
+    _lane(e, v, monkeypatch)
+    e.enforce_lock()
+    e.step_market(v.eth)
+    assert len(v.live(v.eth)) == 2
+    doc = M.registry_doc(e.b)
+    assert doc["submission_disabled"] is False
+    assert doc["sports_submission_disabled"] is True
+    assert doc["crypto_lane_window"] is True
+    assert doc["submission_enabled_for"] == ["crypto_open", "crypto_complete"]
+    assert {r["venue_order_id"] for r in doc["orders"]} == set(v.live())
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(-3600, -1))       # ended
+    e.enforce_lock()
+    assert not v.live()
+    doc = M.registry_doc(e.b)
+    assert doc["submission_disabled"] is True
+    assert "sports_submission_disabled" not in doc
+    assert "crypto_lane_window" not in doc
+
+
+def test_registry_is_unchanged_without_a_lane_window(capped, monkeypatch):
+    e, v = capped
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    e.enforce_lock()
+    doc = M.registry_doc(e.b)
+    assert doc["submission_disabled"] is True
+    assert not ({"sports_submission_disabled", "crypto_lane_window",
+                 "submission_enabled_for"} & set(doc))
+    # a safety latch is "disabled" whatever the lane window says
+    _lane(e, v, monkeypatch)
+    e.enforce_lock()
+    e.b.d["safety_latch"] = {"why": "x", "id": "1"}
+    doc = M.registry_doc(e.b)
+    assert doc["submission_disabled"] is True
+    assert "crypto_lane_window" not in doc
+
+
+def test_sports_gets_no_new_exposure_while_the_crypto_lane_is_not_flat(
+        capped, monkeypatch):
+    """Review finding (fixed): inside its window the crypto lane is sized
+    against the FULL loss room, no sports stop reserved. Nothing stopped a
+    sports window from then opening on top of crypto inventory that could
+    still lose its whole stop. With a lane window configured, a sports
+    opening is refused while the crypto lane holds an open order, unpaired
+    inventory or a reservation; sports completions are not."""
+    e, v = capped
+    _lane(e, v, monkeypatch)
+    assert e.crypto_shared_room() == D("1000")           # full room
+    e.step_market(v.eth)
+    yes = next(k for k, o in v.live(v.eth).items() if o["side"] == "YES")
+    v.fill(yes)
+    e.step_market(v.eth)
+    # the owner now opens a sports window
+    monkeypatch.delenv(M.SUBMISSION_LOCK_ENV)
+    assert not e.crypto_lane_active(time.time())
+    assert e.crypto_shared_room() == max(D(0), D("1000") - D(str(
+        M.PILOT_LOSS_USD)))
+    got = e.final_gate(SPORT, "YES", D("0.44"), D("2"), "rn1_open")
+    assert str(got).startswith("crypto_lane_not_flat:crypto_"), got
+    mk = e.b.m(SPORT2)
+    mk["pos"], mk["cost"] = {"YES": "2", "NO": "0"}, {"YES": "0.9", "NO": "0"}
+    assert e.final_gate(SPORT2, "NO", D("0.45"), D("2"),
+                        "two_sided_complete") is None
+    # crypto flat again (settled): sports opens as usual
+    for s_, m_ in e.b.d["markets"].items():
+        if CR.is_crypto(s_):
+            for o in m_["orders"].values():
+                o["open"] = False
+            m_["settle_px"], m_["done"] = "1", True
+    assert e.crypto_flat() is None
+    assert e.final_gate(SPORT, "YES", D("0.44"), D("2"), "rn1_open") is None
+    # without a lane window configured nothing of this applies
+    monkeypatch.setattr(CR, "LANE_WINDOW", "")
+    e.b.m(v.sol)["pos"] = {"YES": "3", "NO": "0"}
+    assert e.final_gate(SPORT, "YES", D("0.44"), D("2"), "rn1_open") is None
+
+
+@pytest.mark.parametrize("room", ["1000", "7.24", "5.00", "0.10"])
+def test_sequential_stage_a_stays_inside_its_stop_and_the_room(
+        stops, monkeypatch, room):
+    """Sports locked and flat, the lane window in force, no sports stop
+    reserved: through in-flight orders, restarts and adverse settlements
+    the lane's true worst case stays inside min($7 stop, lifetime room);
+    with less room than one contract it rests nothing."""
+    monkeypatch.setattr(CR, "ON", True)
+    monkeypatch.setattr(CR, "RA_ON", True)
+    monkeypatch.setattr(CR, "PER_MARKET_UNPAIRED_USD", "7")
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(-60, 3600))
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    sent, low, restarts = 0, ZERO, 0
+    for seed in (31, 32, 33):
+        e = stops(None, 6.5, 7, room)
+        assert e.crypto_lane_active(time.time())
+        sim = Sim(e, random.Random(seed), room, ["crypto"])
+        assert e.crypto_shared_room() == D(room)        # nothing reserved
+
+        def restart(old, sim=sim):
+            n = M.Engine(FakeVenue(), M.Book(old.b.path))
+            n.since, n.pilot_block, n.daily_stopped = None, old.pilot_block, \
+                old.daily_stopped
+            n.account_risk = old.account_risk
+            return n
+        sim.restart = restart
+        for _ in range(2000):
+            before = sim.sent["crypto"]
+            sim.step()
+            w = sim.worst("crypto")
+            low = min(low, w)
+            assert w >= -D("7.000001")
+            if sim.sent["crypto"] > before:
+                assert sim.open_worst("crypto") >= \
+                    -max(ZERO, sim.room_now()) - D("0.000001")
+            assert sim.e.sports_flat() is None
+        sent += sim.sent["crypto"]
+        restarts += sim.restarts
+    if D(room) < D("0.20"):                 # under one contract at 0.20
+        assert sent == 0 and low == 0
+    else:
+        assert sent > 10 and low < 0
+        assert low >= -min(D("7"), D(room)) - D("0.000001") or D(room) > 7
