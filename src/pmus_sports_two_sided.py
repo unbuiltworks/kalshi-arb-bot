@@ -1396,6 +1396,29 @@ FILL_LIST_SETTLE_S = float(os.getenv(
     "PMUS_TWO_SIDED_FILL_LIST_SETTLE_S", "2"))
 FILL_EXACT_EVERY_S = float(os.getenv(
     "PMUS_TWO_SIDED_FILL_EXACT_EVERY_S", "60"))
+# REQUEST AUDIT 2026-11-28 (analysis/l5/sports/REQUEST_AUDIT_20261128.md).
+# Both default OFF = exactly the requests made before.
+#
+# ACCT_SEEDS_FILL_LIST: the account read (every 20 s) already fetches
+# GET /v1/orders/open, the same list FILL_LIST_POLL reads every
+# FILL_LIST_REFRESH_S. With "1", a SUCCESSFUL account read hands its list to
+# the fill poll, stamped with the moment just before that request was sent,
+# so the fill poll's next own read is due one refresh period later (about
+# one list read in five is not made). Nothing else changes: every proof the
+# list must give (age, settle time, state, filled quantity, the 60 s exact
+# read) is checked exactly as for a list the fill poll read itself, a fill
+# is still recorded only from the exact read, and a failed account read
+# seeds nothing (the fill poll reads the list itself, as before).
+ACCT_SEEDS_FILL_LIST = os.getenv(
+    "PMUS_TWO_SIDED_ACCT_SEEDS_FILL_LIST", "0").strip() == "1"
+# LIVE_EVENTS_TTL_S: Venue.live_sports() (one 500-row public events page,
+# plus the crypto page when configured) is read by selection every 20 s, a
+# second time in the SAME pass to keep game clocks fresh when the slots are
+# full, and again by a kick-off hold. With a value > 0 a read newer than
+# this many seconds is reused. 0 (default) = every call reads. Public
+# gateway only; never on the signed budget.
+LIVE_EVENTS_TTL_S = float(os.getenv(
+    "PMUS_TWO_SIDED_LIVE_EVENTS_TTL_S", "0") or 0)
 # A PAUSE IS NOT A REASON TO ABANDON A MARKET. LIVE 2026-11-24 01:20Z: a
 # flat market with nothing to quote for 120 s gives up its slot, a
 # price-move pause counted as "nothing to quote", and a released market was
@@ -1429,11 +1452,35 @@ RN1_PAUSE_DEPTH_EXTRA_TICKS = int(os.getenv(
     "PMUS_RN1_PAUSE_DEPTH_EXTRA_TICKS", "1"))
 #: with RN1_PAUSE_DEPTH, rest the venue minimum size while paused (1 = on)
 RN1_PAUSE_MIN_SIZE = os.getenv("PMUS_RN1_PAUSE_MIN_SIZE", "1").strip() == "1"
+# COMPLETIONS DURING A PAUSE (found 29 Nov by the four-market tests). The
+# pause depth and the pause minimum size were handed to the quoting core for
+# BOTH sides, so in a market holding an unpaired leg the COMPLETION bid was
+# also moved pause-depth ticks behind the touch and cut to the minimum size
+# -- although "completions are unchanged" above, and although with
+# RN1_PAUSE_DEPTH off a pause leaves the completion exactly where it is.
+# Default 0: the completing side keeps its ordinary price and size while
+# paused (as with the flag off); only opening/extension bids are deepened
+# and shrunk. 1 = the earlier behaviour (completion deepened too). Only
+# read when RN1_PAUSE_DEPTH is on.
+RN1_PAUSE_DEPTH_COMPLETIONS = os.getenv(
+    "PMUS_RN1_PAUSE_DEPTH_COMPLETIONS", "0").strip() == "1"
 # PAUSED-MARKET ROTATION (default 0 = as before). A flat market with nothing
 # resting that is only paused (jump/vol) releases its slot after this many
 # seconds instead of max(120, RN1_PAUSED_RELEASE_S), so another eligible
 # market can be quoted; with RN1_RESELECT it may be selected again later.
 RN1_PAUSE_ROTATE_S = float(os.getenv("PMUS_RN1_PAUSE_ROTATE_S", "0"))
+# PAUSE ONLY THE THREATENED SIDE (29 Nov, default 0 = as before). A jump or
+# volatility pause withdraws the opening/extension bids of BOTH sides, yet a
+# resting maker bid can only be run over by a price FALLING onto it: when the
+# YES mid is falling the YES bid is threatened and the NO bid (whose price is
+# rising away from it) is not, and vice versa. With PMUS_RN1_PAUSE_SIDE=1 a
+# pause blocks (or, with RN1_PAUSE_DEPTH, deepens) only the threatened side,
+# decided by the sign of the venue mid move (the jump itself, else the
+# VOL_WINDOW_S move); an unknown or zero direction pauses both sides exactly
+# as before. The other side passes through every gate unchanged (trading-
+# first edge, guard, caps, final gate). Completions are unchanged.
+# THEORETICAL evidence: analysis/l5/sports/THROUGHPUT_20261129.md.
+RN1_PAUSE_SIDE = os.getenv("PMUS_RN1_PAUSE_SIDE", "0").strip() == "1"
 RN1_RESELECT = os.getenv("PMUS_RN1_RESELECT", "0").strip() == "1"
 RN1_RESELECT_COOLDOWN_S = float(os.getenv(
     "PMUS_RN1_RESELECT_COOLDOWN_S", "60"))
@@ -1686,6 +1733,68 @@ RN1_DISTANT_MAX_SLOTS = int(os.getenv("PMUS_RN1_DISTANT_MAX_SLOTS") or "1")
 # number MAX_MARKETS. Logged once per change.
 RN1_SELECT_NO_CHURN = os.getenv("PMUS_RN1_SELECT_NO_CHURN",
                                 "0").strip() == "1"
+# ECONOMIC SLOT ROTATION (29 Nov, default 0 = off: nothing below is read).
+# THROUGHPUT_20261129: 87-89% of edge-passing side-time belongs to markets
+# with no slot, because every slot is held by a market whose bid rests 1-2c
+# behind the touch and never fills; the idle release only fires after 120 s
+# with NO wanted bid. With PMUS_RN1_SLOT_ROTATE=1 (trading-first only), when
+# every slot is taken, ONE slot holder per selection pass may be released
+# for the best waiting candidate, only if ALL of:
+#   * the holder is completely flat: zero contracts on both sides, no cost,
+#     no completion bid, no in-flight or uncertain submission, no fill the
+#     meter has not confirmed;
+#   * new exposure is allowed account-wide (no submission lock, loss stop,
+#     daily stop, halt, account-risk block, audit failure): under any of
+#     them nothing rotates in;
+#   * the holder has held its slot >= RN1_SLOT_ROTATE_MIN_HOLD_S and is not
+#     inside its rotation backoff;
+#   * the candidate's edge at its touch, net of the required edge (the
+#     selection's read-only peek at the independent fair; it never touches
+#     the fair-stability history) is known, >= RN1_SLOT_ROTATE_MIN_EDGE_USD
+#     and exceeds the holder's same measure on its live book by
+#     RN1_SLOT_ROTATE_MARGIN_USD (hysteresis). A holder whose bid must rest
+#     1-2c behind the touch to keep its edge measures -1c to -2c;
+#   * that candidate edge has been known and >= the minimum at every
+#     selection pass for RN1_SLOT_ROTATE_PERSIST_S (in-sample 21 Nov:
+#     without it rotation chases books that are stale for a few seconds
+#     after the international price moves -- the adverse case);
+#   * no rotation in the last RN1_SLOT_ROTATE_GAP_S (account-wide).
+# The holder's opening bids are cancelled through the normal cancel path
+# (_cancel_legs: exact ids, final state read back); the slot is reused only
+# if the holder is then still flat with nothing open. A fill that raced the
+# cancel, or a cancel not yet confirmed, keeps the market (managed as any
+# market holding inventory) and starts its backoff. The released market is
+# marked released_flat (reselectable as any flat release) and cannot be
+# rotated IN again for RN1_SLOT_ROTATE_BACKOFF_S. A market with ANY
+# inventory or completion is never rotated out. To know a waiting
+# candidate's fair, the first RN1_SLOT_ROTATE_WATCH candidates are followed
+# on the international feed (public data; no signed request). Every cap,
+# stop, lock and gate is unchanged: rotation only cancels opening bids of a
+# flat market and reorders which market is selected next. Logged: ROTATED.
+RN1_SLOT_ROTATE = os.getenv("PMUS_RN1_SLOT_ROTATE", "0").strip() == "1"
+# Defaults = the values frozen on the in-sample tape only (21 Nov;
+# analysis/l5/sports/throughput/FOUR_MARKET_TUNE_20261129.txt).
+RN1_SLOT_ROTATE_MARGIN_USD = _env_d("PMUS_RN1_SLOT_ROTATE_MARGIN_USD", "0.02")
+RN1_SLOT_ROTATE_MIN_EDGE_USD = _env_d("PMUS_RN1_SLOT_ROTATE_MIN_EDGE_USD",
+                                      "0")
+RN1_SLOT_ROTATE_MIN_HOLD_S = float(os.getenv(
+    "PMUS_RN1_SLOT_ROTATE_MIN_HOLD_S") or "300")
+RN1_SLOT_ROTATE_BACKOFF_S = float(os.getenv(
+    "PMUS_RN1_SLOT_ROTATE_BACKOFF_S") or "600")
+RN1_SLOT_ROTATE_GAP_S = float(os.getenv(
+    "PMUS_RN1_SLOT_ROTATE_GAP_S") or "600")
+RN1_SLOT_ROTATE_PERSIST_S = float(os.getenv(
+    "PMUS_RN1_SLOT_ROTATE_PERSIST_S") or "600")
+RN1_SLOT_ROTATE_WATCH = int(os.getenv("PMUS_RN1_SLOT_ROTATE_WATCH") or "8")
+# OPENING PACE (29 Nov, default 0 = off). Four markets with RN1_PAUSE_DEPTH
+# are estimated at about the whole signed budget (FOUR_MARKET_RELEASE_
+# 20261129.md). With PMUS_RN1_OPEN_PACE_PER_MIN = n > 0 at most n NEW
+# opening/extension orders are submitted per rolling 60 s across the
+# account; one over the pace is not sent (nothing reserved, nothing on the
+# wire) and is retried on a later pass. Completions, cancels and every read
+# are never paced, so risk reduction is never delayed. It can only remove
+# opening submissions.
+RN1_OPEN_PACE_PER_MIN = int(os.getenv("PMUS_RN1_OPEN_PACE_PER_MIN") or "0")
 # MARGINAL NET EV PER BID (external review of 1b496656c, findings 1, 2, 4).
 # The market-level net estimate (RN1_NET_RANK) stops every opening and
 # extension in a market whose estimated reward does not exceed a fixed
@@ -1867,6 +1976,36 @@ SHARP_LINES = os.getenv("PMUS_SHARP_LINES", "0").strip() == "1"
 SHARP_LINE_REFRESH_S = float(os.getenv("PMUS_SHARP_LINE_REFRESH_S", "600"))
 SHARP_LINE_GAP_S = float(os.getenv("PMUS_SHARP_LINE_GAP_S", "0.5"))
 RN1_LINE_MARKETS = os.getenv("PMUS_RN1_LINE_MARKETS", "0").strip() == "1"
+# SOCCER THREE-WAY (28 Nov; every flag default off = unchanged):
+#   PMUS_SHARP_SOCCER=1  a background thread prices pre-game soccer
+#                        full-time-winner outcomes (atc-...-<home|draw|away>)
+#                        from The Odds API 3-way h2h (pmus_sports_soccer_fair,
+#                        SOCCER_KEYS, the same OddsClient cache and quota)
+#                        into the sharp shadow state as kind "soccer3". The
+#                        trading loop only copies the thread's results; it
+#                        makes no request for this.
+#   PMUS_RN1_SOCCER=1 with PMUS_RN1_SOCCER_LEAGUES (strict allowlist, empty
+#                        = none): for those leagues only, the three outcome
+#                        markets of one match are ONE risk -- the independent
+#                        fair is the settled international band whose three
+#                        outcome mids sum to 1 within PMUS_RN1_SOCCER_SUM_TOL
+#                        (else all three refused), or pre-game the sportsbook
+#                        3-way fair; the existing per-market spend / unpaired
+#                        caps also bind the MATCH (exact worst case over home,
+#                        draw, away incl. resting bids); the loss stop and the
+#                        resting worst case use that joint arithmetic; the
+#                        match's other outcome markets may be held together;
+#                        and a trading-first hedge may buy another outcome
+#                        at <= fair + RN1_TF_HEDGE_GIVE_USD when it lowers the
+#                        match worst case. Without the flag, or outside the
+#                        allowlist, soccer behaves exactly as before.
+SHARP_SOCCER = os.getenv("PMUS_SHARP_SOCCER", "0").strip() == "1"
+SHARP_SOCCER_REFRESH_S = float(os.getenv("PMUS_SHARP_SOCCER_REFRESH_S",
+                                         "600"))
+RN1_SOCCER = os.getenv("PMUS_RN1_SOCCER", "0").strip() == "1"
+RN1_SOCCER_LEAGUES = tuple(x.strip().lower() for x in os.getenv(
+    "PMUS_RN1_SOCCER_LEAGUES", "").split(",") if x.strip())
+RN1_SOCCER_SUM_TOL = D(os.getenv("PMUS_RN1_SOCCER_SUM_TOL", "0.04"))
 RN1_TRADING_FIRST = os.getenv("PMUS_RN1_TRADING_FIRST", "0").strip() == "1"
 RN1_TF_EDGE_USD = D(os.getenv("PMUS_RN1_TF_EDGE_USD", "0.02"))
 RN1_TF_FAV_ONLY = os.getenv("PMUS_RN1_TF_FAV_ONLY", "0").strip() == "1"
@@ -1896,6 +2035,10 @@ RN1_TF_SELECT = os.getenv("PMUS_RN1_TF_SELECT", "off").strip().lower()
 # completion is unchanged (the pair cap alone governs it).
 _hg = os.getenv("PMUS_RN1_TF_HEDGE_GIVE_USD", "").strip()
 RN1_TF_HEDGE_GIVE_USD: Optional[D] = D(_hg) if _hg else None
+# Candidates whose KNOWN listing edge is below this are not selected
+# (unset = never dropped, only ranked last).
+_tsm = os.getenv("PMUS_RN1_TF_SELECT_MIN_EDGE", "").strip()
+RN1_TF_SELECT_MIN_EDGE: Optional[D] = D(_tsm) if _tsm else None
 RN1_TF_DOG_EXTRA_USD = D(os.getenv("PMUS_RN1_TF_DOG_EXTRA_USD", "0"))
 RN1_TF_CONC_USD = D(os.getenv("PMUS_RN1_TF_CONC_USD", "0"))
 RN1_TF_WEAKEN_USD = D(os.getenv("PMUS_RN1_TF_WEAKEN_USD", "0"))
@@ -2451,6 +2594,32 @@ JUMP_PAUSE_S = float(os.getenv("PMUS_TWO_SIDED_JUMP_PAUSE_S", "15"))
 
 def ws_on() -> bool:
     return os.getenv(WS_ENV, "").strip().lower() in ("1", "yes", "true", "on")
+
+
+def move_direction(prev: Optional[Mapping[str, Any]],
+                   new: Optional[Mapping[str, Any]]) -> int:
+    """+1 / -1 / 0: sign of the venue YES-mid move from `prev` to `new`
+    (tops with bid/ask). Anything unreadable is 0 (= direction unknown)."""
+    try:
+        a = (D(str(prev["bid"])) + D(str(prev["ask"]))) / 2
+        b = (D(str(new["bid"])) + D(str(new["ask"]))) / 2
+    except Exception:                                     # noqa: BLE001
+        return 0
+    return 1 if b > a else -1 if b < a else 0
+
+
+def pause_threatened_sides(direction: Any) -> set:
+    """RN1_PAUSE_SIDE: the sides a move can run over. A falling YES mid
+    threatens the YES bid, a rising one the NO bid; unknown = both."""
+    try:
+        d = int(direction or 0)
+    except Exception:                                     # noqa: BLE001
+        d = 0
+    if d < 0:
+        return {"YES"}
+    if d > 0:
+        return {"NO"}
+    return {"YES", "NO"}
 
 
 def ticks_moved(prev: Mapping[str, D], new: Mapping[str, D], tick: D) -> int:
@@ -3029,7 +3198,44 @@ class Venue:
         self._spec: Dict[str, Any] = {}
 
     def gget(self, path: str) -> Any:
-        return self.gw.http_get_json(path)
+        """One public (keyless) gateway GET. Counted per route family for
+        the heartbeat (`gateway_requests`); the count decides nothing."""
+        self._gw_note("by_route", path)
+        try:
+            return self.gw.http_get_json(path)
+        except Exception as exc:                          # noqa: BLE001
+            self._gw_note("errors_by_route", path)
+            if getattr(exc, "code", None) == 429:
+                self._gw_note("http_429_by_route", path)
+            raise
+
+    def _gw_note(self, table: str, path: str) -> None:
+        try:
+            from src import pmus_request_budget as RB
+            st = self.__dict__.get("_gw_stats")
+            if st is None:
+                st = self.__dict__.setdefault("_gw_stats", {
+                    "by_route": {}, "errors_by_route": {},
+                    "http_429_by_route": {}, "lock": threading.Lock(),
+                    "t0": time.monotonic()})
+            with st["lock"]:
+                RB.count_route(st[table], RB.route_family("GET", path))
+        except Exception:                                 # noqa: BLE001
+            pass
+
+    def gateway_report(self) -> Dict[str, Any]:
+        st = self.__dict__.get("_gw_stats")
+        if st is None:
+            return {"sent": 0, "by_route": {}}
+        with st["lock"]:
+            up = max(1e-9, time.monotonic() - st["t0"])
+            sent = sum(st["by_route"].values())
+            return {"sent": sent, "sent_rps": round(sent / up, 3),
+                    "by_route": dict(st["by_route"]),
+                    "errors_by_route": dict(st["errors_by_route"]),
+                    "http_429_by_route": dict(st["http_429_by_route"]),
+                    "label": "public keyless gateway reads since start; "
+                             "not on the signed budget"}
 
     states: Dict[str, Any] = {}
 
@@ -3042,6 +3248,19 @@ class Venue:
                       "reward lane (PMUS_CRYPTO_REWARDS, its own feed "
                       "thread); it is never selected into the sports / "
                       "RN1 path")
+        if LIVE_EVENTS_TTL_S > 0:
+            hit = self.__dict__.get("_live_cache")
+            if hit and time.monotonic() - hit[0] < LIVE_EVENTS_TTL_S:
+                return list(hit[1])
+            # an error is never cached: the next call reads again
+            out = self._live_sports_read()
+            self.__dict__["_live_cache"] = (time.monotonic(), out)
+            return list(out)
+        return self._live_sports_read()
+
+    def _live_sports_read(self) -> list:
+        # sports only: a crypto market is discovered by the crypto reward
+        # lane's own feed thread, never through the sports slate
         return self._live_sports()
 
     def _live_sports(self) -> list:
@@ -3161,9 +3380,16 @@ class Venue:
                                    p.get("netPosition") or p.get("quantity"))
                     if v:
                         held[p["marketSlug"]] = v
+        # stamped BEFORE the request, like the fill poll's own list read:
+        # an order is only "in time to be listed" relative to this moment
+        oo_mono, oo_wall = time.monotonic(), time.time()
         oo = self.t.request("GET", "/v1/orders/open")
         orders = [o for o in (oo.get("orders") or []) if isinstance(o, Mapping)]
-        return {"positions": held, "open_orders": orders}
+        out = {"positions": held, "open_orders": orders}
+        if isinstance(oo, Mapping) and isinstance(oo.get("orders"), list):
+            # the list was readable in the form Venue.open_orders() demands
+            out["open_orders_read"] = {"mono": oo_mono, "wall": oo_wall}
+        return out
 
     def open_orders(self) -> Dict[str, Any]:
         """The venue's open-order list in ONE signed read, never deferred
@@ -3457,14 +3683,27 @@ class Engine:
         new = moves[-1][1]
         if jump >= JUMP_TICKS and jump * tick >= JUMP_MIN_PX:
             mk["jump_pause_until"] = time.time() + JUMP_PAUSE_S
+            mk["jump_dir"] = move_direction(moves[0][0], new)
             self.jump_pauses += 1
             self.b.save()
+            threatened = pause_threatened_sides(mk["jump_dir"]) \
+                if RN1_PAUSE_SIDE else {"YES", "NO"}
             log("jump_pause", slug=slug, ticks=jump, prev=moves[0][0],
                 new=new, pause_s=JUMP_PAUSE_S,
                 pulls_opening_legs=bool(flat and open_legs),
-                completion_kept=bool(not flat and open_legs))
+                completion_kept=bool(not flat and open_legs),
+                threatened=sorted(threatened))
             if flat and open_legs:
-                self._pull(slug, f"jump_{jump}_ticks", t0)
+                if threatened == {"YES", "NO"}:
+                    self._pull(slug, f"jump_{jump}_ticks", t0)
+                else:
+                    self._cancel_legs(slug, [
+                        (oid, o) for oid, o in mk["orders"].items()
+                        if o.get("open") and o.get("side") in threatened])
+                    self.reactive_pulls += 1
+                    log("reactive_pull", slug=slug,
+                        reason=f"jump_{jump}_ticks", mode="threatened_side",
+                        sides=sorted(threatened), pos=mk["pos"])
             return
         if not flat or not open_legs:
             return                 # completion legs: re-evaluated as today
@@ -4529,7 +4768,32 @@ class Engine:
         self._acct_fail = 0
         self._acct_ok_at = time.monotonic()
         self._acct_cache = acc
+        self._seed_fill_list(acc)
         return acc
+
+    def _seed_fill_list(self, acc: Mapping[str, Any]) -> None:
+        """ACCT_SEEDS_FILL_LIST: a successful account read's open-order
+        list becomes the fill poll's current list (same venue route, same
+        rows), dated to just before that request was sent. Only a list
+        NEWER than the one held replaces it. Never raises."""
+        if not (ACCT_SEEDS_FILL_LIST and FILL_LIST_POLL):
+            return
+        try:
+            at = acc.get("open_orders_read")
+            rows = acc.get("open_orders")
+            if not isinstance(at, Mapping) or not isinstance(rows, list):
+                return
+            mono, wall = float(at["mono"]), float(at["wall"])
+            cur = getattr(self, "_oo", None)
+            if cur is not None and float(cur.get("t") or 0) >= mono:
+                return
+            self._oo = {"t": mono, "wall": wall, "ok": True,
+                        "rows": {str(o.get("id")): o for o in rows
+                                 if isinstance(o, Mapping) and o.get("id")}}
+            st = self._fill_stats()
+            st["list_seeded"] = st.get("list_seeded", 0) + 1
+        except Exception:                                 # noqa: BLE001
+            pass
 
     def on_sigterm(self) -> None:
         """LIVE 2026-11-22T01:31Z: a SIGTERM arriving while the main loop
@@ -5083,6 +5347,8 @@ class Engine:
                             lo.strftime("%Y-%m-%dT%H:%M:%SZ"),
                             hi.strftime("%Y-%m-%dT%H:%M:%SZ")))
         evs = d.get("events") if isinstance(d, Mapping) else d
+        # the same listing feeds the soccer refresher (no second request)
+        self._sharp_events = evs if isinstance(evs, list) else []
         out = []
         for ev in evs or []:
             for m in (ev.get("markets") or []) if isinstance(ev, Mapping) \
@@ -5184,6 +5450,8 @@ class Engine:
                                      else str(q["NO"])}}
         if SHARP_LINES:
             rows += self.sharp_line_shadow(cands, by_sport, state, now)
+        if SHARP_SOCCER:
+            rows += self.sharp_soccer_shadow(state, now)
         for slug in [k for k, v in state.items()
                      if now - float(v.get("t") or 0) > 6 * 3600]:
             state.pop(slug, None)
@@ -5274,6 +5542,270 @@ class Engine:
             label="exact full-game spread/total fairs (shadow state); "
                   "nothing placed")
         return rows
+
+    # ------------------------------------------ soccer three-way (shadow)
+    def sharp_soccer_events(self, now: float) -> Dict[str, Any]:
+        """{event slug: {"markets": [...], "sport_key"}} for pre-game soccer
+        events in the sharp window, from the listing sharp_candidates just
+        read (no request). Only leagues in SOCCER_KEYS."""
+        from src import pmus_sports_sharp as SH
+        from src import pmus_sports_soccer_fair as SF
+        out: Dict[str, Any] = {}
+        for ev in getattr(self, "_sharp_events", None) or []:
+            if not isinstance(ev, Mapping):
+                continue
+            ms = [m for m in ev.get("markets") or [] if isinstance(m, Mapping)
+                  and str(m.get("sportsMarketType") or "") == SF.SOCCER_TYPE]
+            if not ms:
+                continue
+            mo = SF.match_of(ms[0].get("slug"))
+            if mo is None or mo["league"] not in SF.SOCCER_KEYS or \
+                    not SH.in_window(ms[0].get("gameStartTime"), now):
+                continue
+            out[mo["match"]] = {"markets": [dict(m) for m in ms],
+                                "sport_key": SF.SOCCER_KEYS[mo["league"]]}
+        return out
+
+    def _soccer_refresh_loop(self) -> None:
+        """Background: fetch each wanted soccer league's odds (shared
+        OddsClient: same cache, quota and lock) and price every outcome
+        market. Results are handed to the loop through _soccer_fairs."""
+        from src import pmus_sports_soccer_fair as SF
+        while not getattr(self, "stop", False):
+            want = dict(getattr(self, "_soccer_want", None) or {})
+            keys = sorted({v["sport_key"] for v in want.values()})
+            odds = {}
+            for k in keys:
+                try:
+                    odds[k] = self._odds.fetch(k)
+                except Exception as exc:                  # noqa: BLE001
+                    log("sharp_soccer_fetch_error", key=k,
+                        err=type(exc).__name__)
+                    odds[k] = []
+            now = time.time()
+            res: Dict[str, Any] = {}
+            for ev, v in want.items():
+                for m in v["markets"]:
+                    try:
+                        f, why = SF.soccer_market_fair(
+                            m, v["markets"], odds.get(v["sport_key"]) or [],
+                            now=now)
+                    except Exception as exc:              # noqa: BLE001
+                        f, why = None, "error:%s" % type(exc).__name__
+                    res[str(m.get("slug"))] = {
+                        "t": now, "why": why, "fair": f,
+                        "game_start": m.get("gameStartTime")}
+            self._soccer_fairs = res
+            time.sleep(max(5.0, SHARP_SOCCER_REFRESH_S / 10))
+
+    def sharp_soccer_shadow(self, state: Dict[str, Any], now: float) -> int:
+        """Copy the soccer refresher's 3-way fairs into the sharp shadow
+        state (kind "soccer3"; read for trading only under PMUS_RN1_SOCCER
+        and its league allowlist). Starts the refresher once. No request."""
+        self._soccer_want = self.sharp_soccer_events(now)
+        if getattr(self, "_soccer_thread", None) is None:
+            th = threading.Thread(target=self._soccer_refresh_loop,
+                                  name="sharp-soccer", daemon=True)
+            self._soccer_thread = th
+            th.start()
+        rows, why_n = 0, {}
+        for slug, r in list((getattr(self, "_soccer_fairs", None) or {}
+                             ).items()):
+            why_n[r["why"]] = why_n.get(r["why"], 0) + 1
+            f = r.get("fair")
+            if f is None:
+                if (state.get(slug) or {}).get("kind") == "soccer3":
+                    state.pop(slug, None)
+                continue
+            rows += 1
+            state[slug] = {"t": float(r["t"]), "fair_yes": str(f["fair_yes"]),
+                           "odds_age_s": f.get("age_s") or 0.0,
+                           "source": f["source"], "kind": "soccer3",
+                           "outcome": f.get("outcome"),
+                           "game_start": r.get("game_start"),
+                           "q": {"YES": None, "NO": None}}
+        log("SHARP_SOCCER", priced=rows, reasons=why_n,
+            events=len(self._soccer_want),
+            label="soccer 3-way sportsbook fairs (shadow state); nothing "
+                  "placed")
+        return rows
+
+    # ------------------------------------------ soccer: one match, one risk
+    def rn1_soccer_ok(self, slug: str) -> bool:
+        """PMUS_RN1_SOCCER on and this is a soccer full-time-winner outcome
+        of an allowlisted league (slug shape; the type is the venue's)."""
+        if not RN1_SOCCER or not RN1_SOCCER_LEAGUES:
+            return False
+        from src import pmus_sports_soccer_fair as SF
+        mo = SF.match_of(slug)
+        return bool(mo and mo["league"] in RN1_SOCCER_LEAGUES)
+
+    def rn1_soccer_prob(self, slug: str) -> Optional[Dict[str, Any]]:
+        """Independent fair for an allowlisted soccer outcome: the settled
+        international band when all three outcome mids are fresh and sum to
+        1 within RN1_SOCCER_SUM_TOL (an inconsistent set refuses every
+        outcome of the match, sportsbook included); otherwise, PRE-GAME
+        only, the sportsbook 3-way fair (kind soccer3) within
+        RN1_DIR_SHARP_MAX_AGE_S. None = no fair (fail closed)."""
+        from src import pmus_directional_alloc as DA
+        from src import pmus_sports_soccer_fair as SF
+        mo = SF.match_of(slug)
+        if mo is None:
+            return None
+        mids = [self.intl_fair(s_) for s_ in mo["siblings"]]
+        if all(m is not None for m in mids):
+            ok, tot = SF.three_way_consistent(mids, RN1_SOCCER_SUM_TOL)
+            if not ok:
+                key = (mo["match"], None if tot is None else str(tot))
+                if getattr(self, "_soccer_sum_logged", None) != key:
+                    self._soccer_sum_logged = key
+                    log("RN1_SOCCER_SUM_REFUSED", match=mo["match"],
+                        mids=[str(m) for m in mids],
+                        sum=None if tot is None else str(tot),
+                        tol=str(RN1_SOCCER_SUM_TOL),
+                        label="three outcome mids inconsistent: no fair for "
+                              "any outcome of this match")
+                return None
+            band = self.intl_fair_band(slug)
+            if band.get("settled") and band.get("mid") is not None:
+                return DA.probability(band["mid"], band.get("lo"),
+                                      band.get("hi"), source="intl3")
+        st = ((self.b.d.get("sharp_shadow") or {}).get(slug) or {})
+        if st.get("kind") != "soccer3" or st.get("fair_yes") is None or \
+                not st.get("t"):
+            return None
+        start = parse_start(st.get("game_start"))
+        if start is None or time.time() >= start:
+            return None                    # sportsbook fair is pre-game only
+        age = max(0.0, time.time() - float(st["t"])) + \
+            float(st.get("odds_age_s") or 0.0)
+        return DA.probability(st["fair_yes"], source="sportsbook3:%s" % (
+            st.get("source") or "odds"), age_s=round(age, 1),
+            max_age_s=RN1_DIR_SHARP_MAX_AGE_S,
+            drift_per_s=RN1_DIR_SHARP_DRIFT)
+
+    def rn1_soccer_group(self, slug: str,
+                         extra: Optional[tuple] = None,
+                         filled_extra: bool = False
+                         ) -> Optional[Dict[str, Any]]:
+        """The match of an allowlisted soccer outcome as ONE book:
+        {"outcomes", "holdings", "resting", "slugs", "per_market"}; resting
+        = every open and reserved bid of its outcome markets (+ `extra`
+        = (slug, side, px, qty) as a bid, or as filled when filled_extra).
+        None when not soccer-ok, or a sibling is settled / unreadable."""
+        from src import pmus_sports_soccer_fair as SF
+        if not self.rn1_soccer_ok(slug):
+            return None
+        mo = SF.match_of(slug)
+        markets = self.b.d.get("markets") or {}
+        res = {}
+        for r in self.reserved_orders():
+            res.setdefault(str(r.get("slug")), []).append(r)
+        hold, rest, per = {}, [], {}
+        for s_, o in zip(mo["siblings"], mo["outcomes"]):
+            mk_ = markets.get(s_)
+            r_m = []
+            if mk_ is not None:
+                if mk_.get("settle_px") is not None or mk_.get("closed"):
+                    return None
+                hold[o] = {"pos": dict(mk_["pos"]), "cost": dict(mk_["cost"])}
+                r_m += [(od["side"], D(str(od["px"])),
+                         D(str(od["qty"])) - D(str(od.get("filled") or "0")))
+                        for od in (mk_.get("orders") or {}).values()
+                        if od.get("open")]
+            r_m += [(r["side"], D(str(r["px"])), D(str(r["qty"])))
+                    for r in res.get(s_, [])]
+            if extra is not None and extra[0] == s_:
+                if filled_extra:
+                    h = hold.setdefault(o, {"pos": {"YES": "0", "NO": "0"},
+                                            "cost": {"YES": "0", "NO": "0"}})
+                    sd = "YES" if str(extra[1]).upper() == "YES" else "NO"
+                    h = {"pos": dict(h["pos"]), "cost": dict(h["cost"])}
+                    h["pos"][sd] = str(D(str(h["pos"].get(sd) or 0)) +
+                                       D(str(extra[3])))
+                    h["cost"][sd] = str(D(str(h["cost"].get(sd) or 0)) +
+                                        D(str(extra[2])) * D(str(extra[3])))
+                    hold[o] = h
+                else:
+                    r_m.append((extra[1], D(str(extra[2])),
+                                D(str(extra[3]))))
+            per[s_] = r_m
+            rest += [(o, sd, px, q) for sd, px, q in r_m]
+        return {"outcomes": mo["outcomes"], "holdings": hold, "resting": rest,
+                "slugs": mo["siblings"], "per_market": per,
+                "match": mo["match"]}
+
+    def rn1_soccer_group_why(self, slug: str, side: str, px: Any,
+                             qty: Any) -> Optional[str]:
+        """The existing per-market caps applied to the WHOLE match (no new
+        or larger limit): committed spend of its outcome markets <=
+        RN1.PER_MARKET_USD and the exact match worst-case loss (home, draw,
+        away; every resting bid filling adversely) <= RN1.RESIDUAL_CAP_USD.
+        Unreadable = refuse."""
+        from src import pmus_sports_soccer_fair as SF
+        try:
+            g = self.rn1_soccer_group(slug, extra=(slug, side, px, qty))
+            if g is None:
+                return "soccer_group_unreadable"
+            markets = self.b.d.get("markets") or {}
+            spend = D(0)
+            for s_ in g["slugs"]:
+                mk_ = markets.get(s_) or {"pos": {"YES": "0", "NO": "0"},
+                                          "cost": {"YES": "0", "NO": "0"}}
+                spend += RN1.committed(mk_["pos"], mk_["cost"], [
+                    (a, b, c, False) for a, b, c in g["per_market"][s_]
+                ])["spend"]
+            loss = SF.match_loss(g["holdings"], g["outcomes"], g["resting"])
+            tol = D("0.000001")
+            if spend > D(str(RN1.PER_MARKET_USD)) + tol:
+                return "match_spend:%s>%s" % (spend, RN1.PER_MARKET_USD)
+            if loss > D(str(RN1.RESIDUAL_CAP_USD)) + tol:
+                return "match_worst_loss:%s>%s" % (loss,
+                                                   RN1.RESIDUAL_CAP_USD)
+            return None
+        except Exception as exc:                          # noqa: BLE001
+            return "soccer_group_error:%s" % type(exc).__name__
+
+    def rn1_soccer_groups(self, slugs: Iterable[str]) -> Dict[str, list]:
+        """{match: [its allowlisted outcome slugs among `slugs`]}."""
+        from src import pmus_sports_soccer_fair as SF
+        out: Dict[str, list] = {}
+        for s_ in slugs:
+            if self.rn1_soccer_ok(s_):
+                out.setdefault(SF.match_of(s_)["match"], []).append(s_)
+        return out
+
+    def rn1_soccer_book_adjust(self) -> D:
+        """Loss-stop correction for allowlisted matches: the bot's book
+        worst case values each market alone (its unpaired side worthless);
+        for one match the exact worst over home / draw / away replaces the
+        sum of its markets' terms. Either sign (exact, never assumed).
+        Groups with a settled, unpiloted or unreadable market: 0."""
+        if not RN1_SOCCER:
+            return D(0)
+        from src import pmus_pilot_pnl as PP
+        from src import pmus_sports_soccer_fair as SF
+        markets = self.b.d.get("markets") or {}
+        pilot = set(PP.pilot_slugs(markets, self.since))
+        adj = D(0)
+        for _m, ss in self.rn1_soccer_groups(list(markets)).items():
+            try:
+                g = self.rn1_soccer_group(ss[0])
+                if g is None:
+                    continue
+                held = [s_ for s_ in g["slugs"] if s_ in markets]
+                if any(s_ not in pilot for s_ in held):
+                    continue
+                per = D(0)
+                for s_ in held:
+                    mk_ = markets[s_]
+                    per += min(D(str(mk_["pos"]["YES"])),
+                               D(str(mk_["pos"]["NO"]))) - \
+                        D(str(mk_["cost"]["YES"])) - D(str(mk_["cost"]["NO"]))
+                adj += SF.match_worst(g["holdings"], g["outcomes"]) - per
+            except Exception:                             # noqa: BLE001
+                continue
+        return adj
 
     # ------------------------------------------- account-wide risk (shared)
     def own_exposure_usd(self) -> D:
@@ -5577,6 +6109,7 @@ class Engine:
             tot = D(0)
             markets = self.b.d.get("markets") or {}
             seen = False
+            contrib: Dict[str, D] = {}
             held: Dict[str, list] = {}
             for r in self.reserved_orders():
                 held.setdefault(r["slug"], []).append(
@@ -5597,13 +6130,42 @@ class Engine:
                     continue
                 worst = RN1.committed(mk_["pos"], mk_["cost"],
                                       resting)["unmatched"]
-                tot += max(D(0), worst - RN1.unmatched_usd(
+                inc = max(D(0), worst - RN1.unmatched_usd(
                     mk_["pos"], mk_["cost"]))
+                tot += inc
+                contrib[s_] = inc
             if extra is not None and not seen:
                 tot += D(str(extra[2])) * D(str(extra[3]))
+            if RN1_SOCCER and contrib:
+                tot += self._soccer_resting_adjust(contrib, extra, seen)
             return tot if tot.is_finite() else D("Infinity")
         except Exception:                                # noqa: BLE001
             return D("Infinity")
+
+    def _soccer_resting_adjust(self, contrib: Mapping[str, D],
+                               extra: Optional[tuple],
+                               seen: bool = True) -> D:
+        """PMUS_RN1_SOCCER: for each allowlisted match, replace the sum of
+        its markets' resting-bid increments with the EXACT joint increment
+        (match worst P&L held minus worst with every resting bid filling
+        adversely). An `extra` bid on a sibling with no book entry was
+        counted at face value by the caller; when the joint figure includes
+        it, that face value is taken back out (no double count). Either
+        sign; an unreadable group raises (caller -> Infinity, refuse)."""
+        from src import pmus_sports_soccer_fair as SF
+        adj = D(0)
+        for _m, ss in self.rn1_soccer_groups(list(contrib)).items():
+            ex = extra if extra is not None and extra[0] in \
+                SF.match_of(ss[0])["siblings"] else None
+            g = self.rn1_soccer_group(ss[0], extra=ex)
+            if g is None:
+                raise ValueError("soccer_group_unreadable")
+            joint = SF.match_worst(g["holdings"], g["outcomes"]) - \
+                SF.match_worst(g["holdings"], g["outcomes"], g["resting"])
+            adj += max(D(0), joint) - sum(contrib[s_] for s_ in ss)
+            if ex is not None and not seen:
+                adj -= D(str(ex[2])) * D(str(ex[3]))
+        return adj
 
     def account_risk_blocks(self, px: Optional[D] = None,
                             qty: Optional[D] = None,
@@ -5814,6 +6376,9 @@ class Engine:
                 qty=qty, stage=stage, post_only=post_only, reason=why,
                 label="refused immediately before submission; nothing "
                       "was sent")
+            return
+        if RN1_OPEN_PACE_PER_MIN > 0 and not is_completion_stage(stage) \
+                and not self.open_pace_take():
             return
         rid = self.reserve_order(slug, side, px, qty, stage)
         if hasattr(self.v, "last_order_post"):
@@ -6922,6 +7487,8 @@ class Engine:
                 worst = PP.book_worst_case(self.b.d.get("markets") or {},
                                            self.since) - \
                     self.own_resting_worst(extra=(slug, sd, p, q))
+                if RN1_SOCCER:
+                    worst += self.rn1_soccer_book_adjust()
                 if worst <= -D(str(PILOT_LOSS_USD)):
                     return "campaign_loss_stop_with_resting:%s<=-%s" % (
                         worst.quantize(D("0.01")), PILOT_LOSS_USD)
@@ -6936,6 +7503,10 @@ class Engine:
             if c["unmatched"] > D(str(RN1.RESIDUAL_CAP_USD)) + tol:
                 return "per_market_unpaired:%s>%s" % (
                     c["unmatched"], RN1.RESIDUAL_CAP_USD)
+            if self.rn1_soccer_ok(slug):
+                gw = self.rn1_soccer_group_why(slug, sd, p, q)
+                if gw:
+                    return gw
             other = self.rn1_campaign_exposure(exclude=slug)
             if other["spend"] + c["spend"] > \
                     D(str(RN1.TOTAL_SPEND_USD)) + tol:
@@ -7106,12 +7677,16 @@ class Engine:
         Never the traded market's own price."""
         from src import pmus_directional_alloc as DA
         try:
+            if self.rn1_soccer_ok(slug):
+                return self.rn1_soccer_prob(slug)
             band = self.intl_fair_band(slug)
             if band.get("settled") and band.get("mid") is not None:
                 return DA.probability(band["mid"], band.get("lo"),
                                       band.get("hi"), source="intl")
             if RN1_DIR_SHARP:
                 st = ((self.b.d.get("sharp_shadow") or {}).get(slug) or {})
+                if st.get("kind") == "soccer3":
+                    return None        # soccer 3-way: only via RN1_SOCCER
                 if st.get("fair_yes") is not None and st.get("t"):
                     age = max(0.0, time.time() - float(st["t"])) + \
                         float(st.get("odds_age_s") or 0.0)
@@ -7153,31 +7728,121 @@ class Engine:
         shadow holds a fair within RN1_DIR_SHARP_MAX_AGE_S."""
         if self.guard is not None and self.guard.token(slug):
             return True
+        if self.rn1_soccer_ok(slug):
+            st = ((self.b.d.get("sharp_shadow") or {}).get(slug) or {})
+            if st.get("kind") == "soccer3" and st.get("t") and \
+                    st.get("fair_yes") is not None:
+                age = time.time() - float(st["t"]) + \
+                    float(st.get("odds_age_s") or 0.0)
+                return age <= RN1_DIR_SHARP_MAX_AGE_S
+            return False
         if RN1_DIR_SHARP:
             st = ((self.b.d.get("sharp_shadow") or {}).get(slug) or {})
+            if st.get("kind") == "soccer3":
+                return False
             if st.get("fair_yes") is not None and st.get("t"):
                 age = time.time() - float(st["t"]) + \
                     float(st.get("odds_age_s") or 0.0)
                 return age <= RN1_DIR_SHARP_MAX_AGE_S
         return False
 
+    def rn1_tf_peek_fair(self, slug: str) -> Optional[D]:
+        """READ-ONLY independent YES fair for RANKING: the guard's fresh
+        international mid, else the fresh sportsbook shadow fair. It never
+        calls intl_fair_band, so the stability history the admission gate
+        uses (RN1_FAIR_STABLE_S) is neither extended nor cleared by
+        ranking. None = no usable fair right now."""
+        mid = self.intl_fair(slug)
+        if mid is not None:
+            return mid
+        if RN1_DIR_SHARP:
+            st = ((self.b.d.get("sharp_shadow") or {}).get(slug) or {})
+            if st.get("fair_yes") is not None and st.get("t"):
+                age = time.time() - float(st["t"]) + \
+                    float(st.get("odds_age_s") or 0.0)
+                if age <= RN1_DIR_SHARP_MAX_AGE_S:
+                    return D(str(st["fair_yes"]))
+        return None
+
+    def rn1_tf_listing_edge(self, slug: str) -> Optional[D]:
+        """Best-side pre-reward edge at the LISTING touch against the
+        peeked fair, net of the required edge; a ranking hint only (every
+        bid is still judged on the live book and the settled fair)."""
+        fair = self.rn1_tf_peek_fair(slug)
+        q = (getattr(self, "_tf_listing_quotes", None) or {}).get(slug)
+        if fair is None or q is None:
+            return None
+        bid, ask = q
+        out = []
+        for f_side, px in ((fair, bid), (ONE - fair, ONE - ask)):
+            need = RN1_TF_EDGE_USD + (
+                RN1_TF_DOG_EXTRA_USD if f_side < D("0.5") else D(0))
+            out.append(f_side - D(str(px)) - need)
+        return max(out)
+
     def rn1_tf_select(self, scored: list) -> list:
+        """Trading-first selection. ELIGIBILITY is unchanged: a market with
+        an independent fair SOURCE (rn1_has_independent_fair). ORDER:
+        known listing edge >= 0 (largest first), then eligible markets
+        whose fair is not readable right now (original order), then known
+        negative edge (least negative first; dropped below
+        RN1_TF_SELECT_MIN_EDGE when that is set). Markets without a source
+        come last ("first") or are dropped ("only"). Any error keeps the
+        previous behaviour for that market (eligible, unknown edge)."""
         try:
             has = {r[2]: self.rn1_has_independent_fair(r[2]) for r in scored}
         except Exception as exc:                          # noqa: BLE001
             log("RN1_TF_SELECT", error=type(exc).__name__, mode=RN1_TF_SELECT)
             return [] if RN1_TF_SELECT == "only" else scored
-        out = [r for r in scored if has[r[2]]] + \
+        pos, unk, neg, dropped = [], [], [], 0
+        for r in scored:
+            if not has[r[2]]:
+                continue
+            try:
+                e_ = self.rn1_tf_listing_edge(r[2])
+            except Exception:                             # noqa: BLE001
+                e_ = None
+            if e_ is None:
+                unk.append(r)
+            elif e_ >= 0:
+                pos.append((e_, r))
+            elif RN1_TF_SELECT_MIN_EDGE is not None and \
+                    e_ < RN1_TF_SELECT_MIN_EDGE:
+                dropped += 1
+            else:
+                neg.append((e_, r))
+        pos.sort(key=lambda x: -x[0])
+        neg.sort(key=lambda x: -x[0])
+        out = [r for _e, r in pos] + unk + [r for _e, r in neg] + \
             ([] if RN1_TF_SELECT == "only" else
              [r for r in scored if not has[r[2]]])
-        key = (RN1_TF_SELECT, len(scored), sum(has.values()))
+        key = (RN1_TF_SELECT, len(scored), sum(has.values()), len(pos),
+               len(neg), dropped)
         if key != getattr(self, "_tf_sel_logged", None):
             self._tf_sel_logged = key
             log("RN1_TF_SELECT", mode=RN1_TF_SELECT, candidates=len(scored),
                 with_independent_fair=sum(has.values()),
+                edge_nonneg=len(pos), edge_unknown=len(unk),
+                edge_negative=len(neg), dropped_below_min=dropped,
                 first=[r[2] for r in out[:4]],
-                label="trading-first selection: independent fair first")
+                label="trading-first selection: independent fair source, "
+                      "ranked by listing edge (hint only)")
         return out
+
+    def rn1_vol_direction(self, slug: str, now: float) -> int:
+        """RN1_PAUSE_SIDE: sign of the venue YES-mid move over the last
+        VOL_WINDOW_S (latest reading vs the oldest in the window); 0 when
+        unknown."""
+        try:
+            h = [(t_, m_) for t_, m_ in
+                 (getattr(self, "_vol_hist", {}) or {}).get(slug) or ()
+                 if now - t_ <= VOL_WINDOW_S]
+            if len(h) < 2:
+                return 0
+            a, b = D(str(h[0][1])), D(str(h[-1][1]))
+            return 1 if b > a else -1 if b < a else 0
+        except Exception:                                 # noqa: BLE001
+            return 0
 
     def rn1_tf_hedge_price(self, mk: Dict[str, Any], side: str,
                            tg: Dict[str, Any], tick: Any,
@@ -7259,7 +7924,11 @@ class Engine:
                          "favourite": fair_m >= D("0.5"),
                          "source": prob.get("source")}
             if edge < need:
-                return "tf_negative_ev"
+                hw = self.rn1_soccer_hedge_ok(slug, side, px, qty, fair_m)
+                rec[side]["cross_hedge"] = hw
+                if hw != "ok":
+                    return "tf_negative_ev"
+                return None
             fh = mk.get("_tf_fair") or []
             if RN1_TF_WEAKEN_USD > 0 and len(fh) > 1:
                 d = fh[-1][1] - fh[0][1]
@@ -7281,6 +7950,36 @@ class Engine:
             return None
         except Exception as exc:                          # noqa: BLE001
             return "tf_error:%s" % type(exc).__name__   # fail closed
+
+    def rn1_soccer_hedge_ok(self, slug: str, side: str, px: Any, qty: Any,
+                            fair: Any) -> str:
+        """ECONOMICAL CROSS-OUTCOME HEDGE (PMUS_RN1_SOCCER, allowlisted
+        league, RN1_TF_HEDGE_GIVE_USD set): a bid that fails the edge test
+        is still admitted when it is priced <= its independent fair +
+        RN1_TF_HEDGE_GIVE_USD AND, filled, it LOWERS the match's exact worst
+        case (filled inventory of the three outcome markets). "ok" or the
+        reason it is not a hedge. Never forces a pairing."""
+        try:
+            if not self.rn1_soccer_ok(slug):
+                return "not_soccer"
+            if RN1_TF_HEDGE_GIVE_USD is None:
+                return "no_hedge_give"
+            q = D(str(qty or 0))
+            if q <= 0:
+                return "no_qty"
+            if D(str(px)) > D(str(fair)) + RN1_TF_HEDGE_GIVE_USD:
+                return "above_fair_plus_give"
+            from src import pmus_sports_soccer_fair as SF
+            g0 = self.rn1_soccer_group(slug)
+            g1 = self.rn1_soccer_group(slug, extra=(slug, side, px, q),
+                                       filled_extra=True)
+            if g0 is None or g1 is None:
+                return "group_unreadable"
+            w0 = SF.match_worst(g0["holdings"], g0["outcomes"])
+            w1 = SF.match_worst(g1["holdings"], g1["outcomes"])
+            return "ok" if w1 > w0 else "does_not_reduce_worst"
+        except Exception as exc:                          # noqa: BLE001
+            return "error:%s" % type(exc).__name__
 
     def rn1_directional_inputs(self, slug: str, want: Mapping[str, Any],
                                bbo: Mapping[str, Any]) -> tuple:
@@ -8565,6 +9264,7 @@ class Engine:
             return
         new_block = None
         pause_reason: Optional[str] = None   # see RN1_PAUSE_DEPTH
+        pause_sides: set = set()             # see RN1_PAUSE_SIDE
         if os.getenv(ENABLED_ENV, "").upper() != "YES":
             new_block = "not_enabled"
         elif submission_locked():
@@ -8601,7 +9301,10 @@ class Engine:
             new_block = "open_ev_gate"
         if not new_block and self.ws is not None and \
                 now < float(mk.get("jump_pause_until") or 0):
-            if RN1_PAUSE_DEPTH:
+            if RN1_PAUSE_SIDE:
+                pause_reason = "jump_pause"
+                pause_sides = pause_threatened_sides(mk.get("jump_dir"))
+            elif RN1_PAUSE_DEPTH:
                 pause_reason = "jump_pause"
             else:
                 new_block = "jump_pause"
@@ -8629,7 +9332,12 @@ class Engine:
                 label="price moving fast: opening and extension bids "
                       "pulled until it is calm")
         if not new_block and now < vp:
-            if RN1_PAUSE_DEPTH:
+            if RN1_PAUSE_SIDE:
+                if not pause_reason:
+                    pause_reason = "vol_pause"
+                    pause_sides = pause_threatened_sides(
+                        self.rn1_vol_direction(slug, now))
+            elif RN1_PAUSE_DEPTH:
                 pause_reason = pause_reason or "vol_pause"
             else:
                 new_block = "vol_pause"
@@ -8673,7 +9381,23 @@ class Engine:
             tev = self.rn1_touch_ev_quote(slug, mk, bbo, tick, rng, pq,
                                           qcfg, now)
             qcfg["depth_ticks_side"] = tev["depth_side"]
-        if pause_reason:
+        _pd_side0 = dict(qcfg.get("depth_ticks_side") or {})
+        _pd_dflt0 = int(qcfg.get("depth_ticks", RN1.DEPTH_TICKS))
+        _pd_has_qty, _pd_qty0 = "qty" in qcfg, qcfg.get("qty")
+        _pd_min_side: Dict[str, D] = {}
+        if pause_reason and RN1_PAUSE_SIDE and not RN1_PAUSE_DEPTH:
+            pass            # threatened sides are withheld per side below
+        elif pause_reason and RN1_PAUSE_SIDE and pause_sides != {"YES", "NO"}:
+            # RN1_PAUSE_SIDE + RN1_PAUSE_DEPTH: only the threatened side
+            # rests below where the move has already been
+            pdep = self.rn1_pause_depth(rng, tick)
+            base = qcfg.get("depth_ticks_side") or {}
+            dflt = int(qcfg.get("depth_ticks", RN1.DEPTH_TICKS))
+            qcfg["depth_ticks_side"] = {
+                sd: (max(int(base.get(sd, dflt)), pdep)
+                     if sd in pause_sides else int(base.get(sd, dflt)))
+                for sd in ("YES", "NO")}
+        elif pause_reason:
             # RN1_PAUSE_DEPTH: rest below where the move has already been
             pdep = self.rn1_pause_depth(rng, tick)
             base = qcfg.get("depth_ticks_side") or {}
@@ -8686,6 +9410,25 @@ class Engine:
                 # volatility-adaptive size: the venue minimum while paused
                 qcfg["qty"] = min(D(str(qcfg.get("qty", RN1.QTY))),
                                   max(D(1), D(str(spec["min_qty"]))))
+        if pause_reason and RN1_PAUSE_DEPTH and \
+                not RN1_PAUSE_DEPTH_COMPLETIONS and y != n:
+            # the completing (lighter) side keeps its ordinary price and
+            # size; see RN1_PAUSE_DEPTH_COMPLETIONS
+            _cs = "YES" if n > y else "NO"
+            _os = "NO" if _cs == "YES" else "YES"
+            if "depth_ticks_side" in qcfg:
+                qcfg["depth_ticks_side"] = dict(
+                    qcfg["depth_ticks_side"],
+                    **{_cs: int(_pd_side0.get(_cs, _pd_dflt0))})
+            if RN1_PAUSE_MIN_SIZE and "qty" in qcfg and (
+                    not _pd_has_qty or qcfg["qty"] != _pd_qty0):
+                _pd_min_side[_os] = D(str(qcfg["qty"]))
+                if _pd_has_qty:
+                    qcfg["qty"] = _pd_qty0
+                else:
+                    qcfg.pop("qty", None)
+                qcfg["qty_side"] = dict(qcfg.get("qty_side") or {},
+                                        **{_os: _pd_min_side[_os]})
         if RN1_KEEP_TOL_USD > 0 and not new_block:
             qcfg["keep_tol_usd"] = RN1_KEEP_TOL_USD
             qcfg["keep_px"] = {o["side"]: o["px"]
@@ -8714,6 +9457,11 @@ class Engine:
                         qcfg["adds_priced_externally"] = True
                 except Exception:                         # noqa: BLE001
                     dir_prob = None
+        for _sd, _mq in _pd_min_side.items():
+            # the pause minimum size survives any later per-side sizing
+            _qs = dict(qcfg.get("qty_side") or {})
+            _qs[_sd] = min(D(str(_qs.get(_sd, _mq))), _mq)
+            qcfg["qty_side"] = _qs
         q = RN1.quotes(yes_bid=bbo["bid"], yes_ask=bbo["ask"], tick=tick,
                        pos=mk["pos"], cost=mk["cost"],
                        last_fill_t=mk.get("last_fill_t"), now=now,
@@ -8733,6 +9481,10 @@ class Engine:
             else:
                 ks.pop(side, None)
             if tg and tg["role"] != "complete" and new_block:
+                tg = None
+            if tg and tg["role"] != "complete" and RN1_PAUSE_SIDE and \
+                    not RN1_PAUSE_DEPTH and side in pause_sides:
+                q["why_" + side] = str(pause_reason) + ":threatened_side"
                 tg = None
             if tg and tg["role"] != "complete" and pin is not None and \
                     pin.get(slug) not in (None, side):
@@ -8949,7 +9701,9 @@ class Engine:
                    if RN1_TRADING_FIRST else {}),
                 pause_depth=(None if not pause_reason else
                              {"reason": pause_reason,
-                              "ticks": self.rn1_pause_depth(rng, tick)}),
+                              "ticks": self.rn1_pause_depth(rng, tick),
+                              **({"threatened_sides": sorted(pause_sides)}
+                                 if RN1_PAUSE_SIDE else {})}),
                 fair=(getattr(self, "_rn1_fair", {}) or {}).get(slug),
                 incentive=(getattr(self, "_rn1_inc", {}) or {}).get(slug),
                 reward=bool(self.rn1_reward(slug)),
@@ -9035,7 +9789,10 @@ class Engine:
             # RN1_SIDE_INDEPENDENT: only the side still cancelling waits
             wait_sides = pending
         flat = y == 0 and n == 0
-        if flat and RN1_RELEASE_UNQUALIFIED_S > 0 and not mev_pass and \
+        # Trading-first uses the economic idle-release path below, not reward eligibility.
+        if RN1_TRADING_FIRST:
+            mk.pop("unqualified_since", None)
+        if not RN1_TRADING_FIRST and flat and RN1_RELEASE_UNQUALIFIED_S > 0 and not mev_pass and \
                 new_block in (None, "net_not_positive"):
             if self.rn1_quote_qualifies(slug, mk):
                 mk.pop("unqualified_since", None)
@@ -10207,7 +10964,13 @@ class Engine:
         if self.foreign_exposure(slug, acct):
             return False
         ek = event_key(slug)
-        if any(s_ != slug and event_key(s_) == ek for s_ in self.active()):
+        # PMUS_RN1_SOCCER (allowlisted leagues): the match's OTHER outcome
+        # markets may be held together -- the match is one risk under the
+        # joint caps (rn1_soccer_group_why). Anything else of the same game
+        # still blocks, as before.
+        if any(s_ != slug and event_key(s_) == ek and not (
+                self.rn1_soccer_ok(slug) and self.rn1_soccer_ok(s_))
+               for s_ in self.active()):
             return False
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug) if spec else None
@@ -10300,6 +11063,297 @@ class Engine:
                                 "cannot be released: nothing selected")
             return False
         return True
+
+    # ------------------------------------------- economic slot rotation
+    def open_pace_take(self) -> bool:
+        """RN1_OPEN_PACE_PER_MIN: may one more opening/extension order be
+        submitted now? True records it. Never raises; an error refuses."""
+        try:
+            now = time.monotonic()
+            h = getattr(self, "_open_pace", None)
+            if h is None:
+                h = self._open_pace = []
+            while h and now - h[0] >= 60.0:
+                h.pop(0)
+            if len(h) >= RN1_OPEN_PACE_PER_MIN:
+                self.open_paced = int(getattr(self, "open_paced", 0)) + 1
+                if now - float(getattr(self, "_open_pace_logged", 0.0)) > 60:
+                    self._open_pace_logged = now
+                    log("OPEN_PACED", per_min=RN1_OPEN_PACE_PER_MIN,
+                        deferred_total=self.open_paced,
+                        label="opening/extension not sent: the opening "
+                              "pace is spent; retried on a later pass; "
+                              "completions and cancels are never paced")
+                return False
+            h.append(now)
+            return True
+        except Exception:                                 # noqa: BLE001
+            return False
+
+    def rn1_rotate_edge(self, slug: str, bid: Any, ask: Any) -> Optional[D]:
+        """Best-side pre-reward edge AT the touch (bid, ask) against the
+        READ-ONLY peeked fair, net of the required edge: the same measure
+        the selection ranks by (rn1_tf_listing_edge), on the quotes given.
+        Never calls intl_fair_band. None = no usable fair or quote."""
+        try:
+            fair = self.rn1_tf_peek_fair(slug)
+            if fair is None or bid is None or ask is None:
+                return None
+            bid, ask = D(str(bid)), D(str(ask))
+            if ask <= bid:
+                return None
+            out = []
+            for f_side, px in ((fair, bid), (ONE - fair, ONE - ask)):
+                need = RN1_TF_EDGE_USD + (
+                    RN1_TF_DOG_EXTRA_USD if f_side < D("0.5") else D(0))
+                out.append(f_side - px - need)
+            return max(out)
+        except Exception:                                 # noqa: BLE001
+            return None
+
+    def rn1_rotate_block(self) -> Optional[str]:
+        """Why nothing may rotate in right now: the account-wide blocks of
+        new exposure (the same list _rn1_step applies), else None."""
+        if os.getenv(ENABLED_ENV, "").upper() != "YES":
+            return "not_enabled"
+        if submission_locked():
+            return "submission_lock:" + str(lock_state()["why"])
+        if self.b.d.get("safety_latch"):
+            return "safety_latch"
+        if self.b.total_unmatched() >= TOTAL_CAP:
+            return "total_cap"
+        if self.daily_stopped():
+            return "daily_loss_stop"
+        if self.halt_new_exposure():
+            return "halt_new_exposure"
+        if self.shared_halt() is not None:
+            return "shared_halt"
+        if self.account_risk_blocks() is not None:
+            return "account_risk"
+        if self.pilot_block():
+            return str(self.pilot_block())
+        if self.campaign_marker_mismatch():
+            return "campaign_marker_mismatch"
+        if self.audit_blocks():
+            return str(self.audit_blocks())
+        if not self.account_fresh():
+            return "account_stale"
+        return None
+
+    def rn1_rotate_holder_why(self, slug: str, mk: Mapping[str, Any],
+                              now: float) -> Optional[str]:
+        """Why this tracked market may NOT be rotated out, else None. Only
+        a completely flat market with nothing but opening bids may be."""
+        try:
+            for sd in ("YES", "NO"):
+                if D(str(mk["pos"][sd])) != 0:
+                    return "inventory"
+                if D(str((mk.get("cost") or {}).get(sd) or "0")) != 0:
+                    return "inventory_cost"
+        except Exception:                                 # noqa: BLE001
+            return "position_unreadable"
+        for o in (mk.get("orders") or {}).values():
+            if not o.get("open"):
+                continue
+            if is_completion_stage(o.get("stage")):
+                return "open_completion"
+            try:
+                if D(str(o.get("filled") or "0")) != 0:
+                    return "partial_fill"
+            except Exception:                             # noqa: BLE001
+                return "order_unreadable"
+        if self.reserved_orders(slug):
+            return "in_flight_order"
+        unc = (getattr(self, "_pilot", None) or {}).get("unconfirmed") or ()
+        if slug in unc:
+            return "unconfirmed_fill"
+        if mk.get("phase_now") == PH.KICKOFF:
+            return "kickoff_hold"
+        since = mk.get("slot_since")
+        if since is None:
+            return "hold_unknown"
+        if now - float(since) < RN1_SLOT_ROTATE_MIN_HOLD_S:
+            return "min_hold"
+        if now < float(mk.get("rotate_backoff_until") or 0):
+            return "backoff"
+        return None
+
+    def _rot_note(self, why: str, **kw: Any) -> None:
+        if why != getattr(self, "_rot_logged", None):
+            self._rot_logged = why
+            log("ROTATE_NONE", why=why, **kw)
+
+    def rn1_slot_rotate(self, scored: list, acct: Mapping[str, Any]) -> list:
+        """See RN1_SLOT_ROTATE. Returns the candidate list, with the
+        candidate that was rotated in moved to the front (so the ordinary
+        selection loop takes the freed slot for it). Any error or refusal
+        returns the list unchanged; nothing here places an order."""
+        try:
+            return self._rn1_slot_rotate(scored, acct)
+        except Exception as exc:                          # noqa: BLE001
+            log("ROTATE_ERROR", err="%s:%s" % (type(exc).__name__,
+                                               str(exc)[:160]))
+            return scored
+
+    def _rn1_slot_rotate(self, scored: list,
+                         acct: Mapping[str, Any]) -> list:
+        now = time.time()
+        markets = self.b.d.get("markets") or {}
+        # follow the best-ranked waiting candidates so their fair is known
+        # next pass (public international feed; bounded)
+        cands = [r[2] for r in scored]
+        n_w = max(0, RN1_SLOT_ROTATE_WATCH)
+        known = []
+        for s_ in cands:
+            q_ = (getattr(self, "_tf_listing_quotes", None) or {}).get(s_)
+            e_ = None if q_ is None else self.rn1_rotate_edge(s_, *q_)
+            if e_ is not None:
+                known.append((e_, s_))
+        known.sort(key=lambda x: (-x[0], x[1]))
+        # how long each candidate's edge has been at or over the minimum,
+        # seen pass after pass (in memory only; no fair history is touched)
+        seen = getattr(self, "_rot_seen", None)
+        if seen is None:
+            seen = self._rot_seen = {}
+        ok_now = {s_ for e_, s_ in known
+                  if e_ >= RN1_SLOT_ROTATE_MIN_EDGE_USD}
+        for s_ in [s_ for s_ in seen if s_ not in ok_now]:
+            seen.pop(s_, None)
+        for s_ in ok_now:
+            seen.setdefault(s_, now)
+        keep = [s_ for _e, s_ in known[:max(1, n_w // 2)]] if n_w else []
+        rest = [s_ for s_ in cands if s_ not in keep]
+        k_ = n_w - len(keep)
+        if rest and k_ > 0:
+            i0 = int(getattr(self, "_rot_watch_i", 0)) % len(rest)
+            self._rot_watch_i = i0 + k_
+            keep += (rest[i0:] + rest[:i0])[:k_]
+        self._rot_watch = keep
+        for mk_ in markets.values():
+            # a market tracked before the flag was set starts its hold now
+            if not mk_.get("done") and mk_.get("slot_since") is None:
+                mk_["slot_since"] = now
+        if not scored:
+            return scored
+        claim = self.slot_claimants()
+        if len(claim) < MAX_MARKETS and not self.full():
+            return scored                     # a slot is free: no rotation
+        why = self.rn1_rotate_block()
+        if why:
+            self._rot_note("blocked:" + why)
+            return scored
+        if now - float(getattr(self, "_rot_last", 0.0)) < \
+                RN1_SLOT_ROTATE_GAP_S:
+            return scored
+        if not known:
+            self._rot_note("no_candidate_with_known_edge",
+                           candidates=len(cands))
+            return scored
+        # holders that may be released, worst edge first
+        pool, held = [], {}
+        for s_, m_ in markets.items():
+            if m_.get("done"):
+                continue
+            hw = self.rn1_rotate_holder_why(s_, m_, now)
+            if hw is None:
+                bbo = self.v.bbo(s_)
+                he = None if not bbo else self.rn1_rotate_edge(
+                    s_, bbo["bid"], bbo["ask"])
+                if he is None:
+                    hw = "edge_unknown"
+                else:
+                    pool.append((he, s_))
+            if hw:
+                held[s_] = hw
+        if not pool:
+            self._rot_note("no_rotatable_holder:" + json.dumps(
+                held, sort_keys=True), holders=held)
+            return scored
+        pool.sort(key=lambda x: (x[0], x[1]))
+        h_edge, holder = pool[0]
+        cand = c_edge = None
+        tried = 0
+        for e_, s_ in known:
+            if e_ < RN1_SLOT_ROTATE_MIN_EDGE_USD or \
+                    e_ - h_edge < RN1_SLOT_ROTATE_MARGIN_USD or tried >= 3:
+                break                         # sorted: no later one passes
+            if now - float(seen.get(s_, now)) < RN1_SLOT_ROTATE_PERSIST_S:
+                continue                      # edge not yet persistent
+            tried += 1
+            m_ = markets.get(s_) or {}
+            if now < float(m_.get("rotate_backoff_until") or 0):
+                continue
+            if self.rn1_live_slots_full(s_, [x for x in claim
+                                             if x != holder]):
+                continue
+            if not self._lf_could_select(s_, acct):
+                continue
+            # confirm on the candidate's live book (the listing is a hint)
+            cb = self.v.bbo(s_)
+            le = None if not cb else self.rn1_rotate_edge(
+                s_, cb["bid"], cb["ask"])
+            if le is None or le < RN1_SLOT_ROTATE_MIN_EDGE_USD or \
+                    le - h_edge < RN1_SLOT_ROTATE_MARGIN_USD:
+                continue
+            cand, c_edge = s_, le
+            break
+        if cand is None:
+            self._rot_note("no_candidate_beats_holder", holder=holder,
+                           holder_edge=str(h_edge),
+                           best_candidate=known[0][1],
+                           best_edge=str(known[0][0]),
+                           margin=str(RN1_SLOT_ROTATE_MARGIN_USD))
+            return scored
+        mk = self.b.m(holder)
+        opn = [(oid, o) for oid, o in mk["orders"].items() if o.get("open")]
+        self._rot_last = now
+        try:
+            self._cancel_legs(holder, opn)
+        except Exception as exc:                          # noqa: BLE001
+            mk["rotate_backoff_until"] = now + RN1_SLOT_ROTATE_BACKOFF_S
+            self.b.save()
+            log("ROTATE_KEPT", slug=holder, for_slug=cand,
+                why="cancel_error", err=str(exc)[:160],
+                label="cancel not confirmed: market kept; nothing "
+                      "rotated in")
+            return scored
+        # cancel CONFIRMED before the slot is reused: every leg read back
+        # closed, still flat, nothing in flight
+        kept = self.rn1_rotate_holder_why(holder, mk, now)
+        if kept is None and any(o.get("open")
+                                for o in mk["orders"].values()):
+            kept = "cancel_pending"
+        if kept:
+            mk["rotate_backoff_until"] = now + RN1_SLOT_ROTATE_BACKOFF_S
+            self.b.save()
+            log("ROTATE_KEPT", slug=holder, for_slug=cand, why=kept,
+                pos=mk["pos"],
+                label="a fill raced the cancel or an order is still "
+                      "open: market kept and managed as before; nothing "
+                      "rotated in")
+            return scored
+        held_s = now - float(mk.get("slot_since") or now)
+        mk["done"] = True
+        mk["released_flat"] = now
+        mk["rotated_out"] = now
+        mk["rotate_backoff_until"] = now + RN1_SLOT_ROTATE_BACKOFF_S
+        mk.pop("idle_since", None)
+        mk.pop("slot_since", None)
+        self.b.save()
+        self.rotations = int(getattr(self, "rotations", 0)) + 1
+        self._rot_logged = None
+        log("ROTATED", out=holder, into=cand, out_edge=str(h_edge),
+            in_edge=str(c_edge), margin=str(RN1_SLOT_ROTATE_MARGIN_USD),
+            held_s=round(held_s, 1), cancelled=len(opn),
+            out_tf_last=mk.get("_tf_last"), rotations=self.rotations,
+            backoff_s=RN1_SLOT_ROTATE_BACKOFF_S,
+            reselectable=RN1_RESELECT,
+            label="flat slot holder released for a waiting candidate "
+                  "with a better edge at the touch (pre-reward, net of "
+                  "the required edge; a ranking measure, not P&L). Its "
+                  "opening bids were cancelled and confirmed first.")
+        return [r for r in scored if r[2] == cand] + \
+            [r for r in scored if r[2] != cand]
 
     def rank_by_reward_share(self, scored: list,
                              rn1_rw: Mapping[str, Any]) -> list:
@@ -10462,8 +11516,19 @@ class Engine:
         """Markets the international feed should follow: the active ones,
         plus the few candidates the ranking is trying to price."""
         act = list(self.sports_active())      # never a crypto-lane market
-        return act + [s for s in getattr(self, "_rank_watch", ())
-                      if s not in act]
+        out = act + [s for s in getattr(self, "_rank_watch", ())
+                     if s not in act]
+        if RN1_SLOT_ROTATE:
+            out += [s for s in getattr(self, "_rot_watch", ())
+                    if s not in out]
+        if RN1_SOCCER:
+            # the three-way sum check needs every outcome's intl mid
+            from src import pmus_sports_soccer_fair as SF
+            for s_ in list(out):
+                if self.rn1_soccer_ok(s_):
+                    out += [x for x in SF.match_of(s_)["siblings"]
+                            if x not in out]
+        return out
 
     def _opportunity(self, slug: str, R: Any) -> Dict[str, Any]:
         spec = self.v.spec(slug)
@@ -10511,10 +11576,13 @@ class Engine:
             return
         if self.b.total_unmatched() >= TOTAL_CAP:
             return
-        if self.full() and not (RN1.ON and RN1_LIVE_FIRST and
-                                len(self.sports_active()) < MAX_TRACKED):
+        rot_on = RN1.ON and RN1_SLOT_ROTATE and RN1_TRADING_FIRST
+        if self.full() and not rot_on and not (
+                RN1.ON and RN1_LIVE_FIRST and
+                len(self.sports_active()) < MAX_TRACKED):
             # RN1_LIVE_FIRST: full slots may still yield to a live or
             # near-start candidate (slot_gate); the tracked bound holds
+            # RN1_SLOT_ROTATE: full slots may rotate (rn1_slot_rotate)
             return
         try:
             targets = self.slate_targets()
@@ -10532,6 +11600,7 @@ class Engine:
         _pinned = rn1_pin() if RN1.ON else None
         _seen = set()
         _dur_out: list = []
+        self._tf_listing_quotes = {}
         for tg in targets:
             slug = tg["slug"]
             _seen.add(slug)
@@ -10572,6 +11641,7 @@ class Engine:
                         int(_di["remaining_s"]), int(RN1_MIN_REMAINING_S))
                     _dur_out.append((slug, int(_di["remaining_s"])))
                     continue     # about to end: no slot
+            self._tf_listing_quotes[slug] = (b, a)
             scored.append((a - b, abs(b - D("0.5")), slug))
         if RN1_DURATION_RANK:
             _dk = json.dumps(sorted(s_ for s_, _r in _dur_out))
@@ -10655,7 +11725,7 @@ class Engine:
                 rewarded = self.reward_programs([s for *_x, s in scored])
             except Exception as exc:                  # noqa: BLE001
                 log("reward_discovery_error", err=str(exc)[:160])
-            if not reward_first_on():
+            if not reward_first_on() and not (RN1.ON and RN1_TRADING_FIRST):
                 # rewarded in-band markets FIRST, richest pool rate first;
                 # the rest keep today's order (tightest spread, nearest 0.50)
                 scored.sort(key=lambda r: (
@@ -10683,6 +11753,8 @@ class Engine:
             return
         if reward_first_on() and REWARD_ONLY:
             return                     # no rewarded market in band right now
+        if rot_on:
+            scored = self.rn1_slot_rotate(scored, acct)
         for _sp, _c, slug in scored:
             if self.full():
                 if not (RN1.ON and RN1_LIVE_FIRST) or \
@@ -10723,7 +11795,13 @@ class Engine:
         if any(o.get("open") for o in (mk.get("orders") or {}).values()):
             return False
         now = time.time() if now is None else now
-        return now - float(at) >= RN1_RESELECT_COOLDOWN_S
+        cooldown = RN1_RESELECT_COOLDOWN_S
+        if RN1_TRADING_FIRST:
+            # Repeated flat releases consume scarce request capacity. Bound
+            # the backoff to five minutes; legacy mode is unchanged.
+            repeats = max(0, int(mk.get("reselected") or 0))
+            cooldown = max(cooldown, min(300.0, 60.0 * (2 ** min(repeats, 3))))
+        return now - float(at) >= cooldown
 
     def _try_select(self, slug: str, acct: Mapping[str, Any],
                     rp: Optional[Mapping[str, Any]],
@@ -10736,7 +11814,13 @@ class Engine:
         # SAME game at once: their results are tied together and would put
         # both slots, and both per-market caps, on one match.
         ek = event_key(slug)
-        if any(s_ != slug and event_key(s_) == ek for s_ in self.active()):
+        # PMUS_RN1_SOCCER (allowlisted leagues): the match's OTHER outcome
+        # markets may be held together -- the match is one risk under the
+        # joint caps (rn1_soccer_group_why). Anything else of the same game
+        # still blocks, as before.
+        if any(s_ != slug and event_key(s_) == ek and not (
+                self.rn1_soccer_ok(slug) and self.rn1_soccer_ok(s_))
+               for s_ in self.active()):
             return False
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug) if spec else None
@@ -10756,6 +11840,8 @@ class Engine:
                       "record, so its orders, fills and costs carry on")
         if slug in self._game_start:
             mk["game_start"] = self._game_start[slug]
+        if RN1_SLOT_ROTATE:
+            mk["slot_since"] = time.time()
         if rp:
             mk["reward"] = rp
             if reward_first_on():
@@ -10952,7 +12038,8 @@ class Engine:
         # every step, from the book: the hourly audit is too slow to be the
         # only at-risk check inside a 60-90 minute window
         from src import pmus_pilot_pnl as PP
-        if PP.book_worst_case(self.b.d.get("markets") or {}, self.since) \
+        if PP.book_worst_case(self.b.d.get("markets") or {}, self.since) + (
+                self.rn1_soccer_book_adjust() if RN1_SOCCER else D(0)) \
                 <= -PILOT_LOSS_USD:
             return "pilot_loss_at_risk_book"
         r = getattr(self, "_pilot", None)
@@ -11425,9 +12512,24 @@ class Engine:
             "jump_pauses": self.jump_pauses}
         if self.guard is not None:
             extra["intl_guard"] = self.guard.status()
+        if RN1_SLOT_ROTATE:
+            extra["slot_rotate"] = {
+                "rotations": int(getattr(self, "rotations", 0)),
+                "watched": list(getattr(self, "_rot_watch", ()) or ()),
+                "last_none": getattr(self, "_rot_logged", None)}
+        if RN1_OPEN_PACE_PER_MIN > 0:
+            extra["open_pace"] = {
+                "per_min": RN1_OPEN_PACE_PER_MIN,
+                "deferred": int(getattr(self, "open_paced", 0))}
         _bud = getattr(getattr(self.v, "t", None), "budget", None)
         if _bud is not None:
             extra = dict(extra, venue_requests=_bud.report())
+        _gwr = getattr(self.v, "gateway_report", None)
+        if _gwr is not None:
+            try:
+                extra = dict(extra, gateway_requests=_gwr())
+            except Exception:                             # noqa: BLE001
+                pass
         _ls = lock_state()
         extra = dict(extra, safety_latch=self.b.d.get("safety_latch") or None)
         extra = dict(extra, loop=loop_report())
@@ -12087,7 +13189,7 @@ def start_combo_maker(venue: "Venue", eng: "Engine") -> Optional[Any]:
                     save()
             except Exception as exc:                     # noqa: BLE001
                 log("combo_maker_error", err=type(exc).__name__)
-            time.sleep(CM.POLL_S)
+            time.sleep(CM.poll_interval())
 
     th = threading.Thread(target=run, daemon=True, name="combo-maker")
     th.start()

@@ -1,0 +1,982 @@
+{
+ "IS_21nov|touch|L0 live baseline  [unlimited slots]": {
+  "pnl": 0.06,
+  "matched": 0.06,
+  "residual": 0.0,
+  "fills": 2,
+  "spend": 1.94,
+  "orders": 1562,
+  "traded": 1,
+  "worst": 0.06,
+  "cap_tw": 14.7993,
+  "unp_tw": 0.0059,
+  "unp_peak": 1.34,
+  "commit_peak": 32.24,
+  "slots": 0.0,
+  "stale": 1,
+  "paired": 0.0,
+  "paired_se": 0.0,
+  "n": 1,
+  "sports": {
+   "cfb": [
+    2,
+    0.06
+   ]
+  }
+ },
+ "IS_21nov|touch|a1 join touch when edge holds [unlimited slots]": {
+  "pnl": 0.06,
+  "matched": 0.06,
+  "residual": 0.0,
+  "fills": 2,
+  "spend": 1.94,
+  "orders": 1608,
+  "traded": 1,
+  "worst": 0.06,
+  "cap_tw": 14.7697,
+  "unp_tw": 0.0059,
+  "unp_peak": 1.34,
+  "commit_peak": 32.2,
+  "slots": 0.0,
+  "stale": 1,
+  "paired": 0.0,
+  "paired_se": 0.0,
+  "n": 1,
+  "sports": {
+   "cfb": [
+    2,
+    0.06
+   ]
+  }
+ },
+ "IS_21nov|touch|a3 join+anchor = min(touch, fair-2c) [unlimited slots]": {
+  "pnl": 0.6126,
+  "matched": 0.5806,
+  "residual": 0.032,
+  "fills": 13,
+  "spend": 9.4874,
+  "orders": 2760,
+  "traded": 6,
+  "worst": 0.0326,
+  "cap_tw": 50.733,
+  "unp_tw": 0.1537,
+  "unp_peak": 1.6,
+  "commit_peak": 60.6974,
+  "slots": 0.0,
+  "stale": 2,
+  "paired": 0.5526,
+  "paired_se": 0.14436744785442457,
+  "n": 6,
+  "sports": {
+   "cfb": [
+    11,
+    0.5126
+   ],
+   "nhl": [
+    2,
+    0.1
+   ]
+  }
+ },
+ "IS_21nov|touch|b1 pause-depth instead of pull [unlimited slots]": {
+  "pnl": 0.2,
+  "matched": 0.2,
+  "residual": 0.0,
+  "fills": 5,
+  "spend": 2.8,
+  "orders": 3508,
+  "traded": 2,
+  "worst": 0.08,
+  "cap_tw": 16.3364,
+  "unp_tw": 0.0947,
+  "unp_peak": 1.34,
+  "commit_peak": 33.535,
+  "slots": 0.0,
+  "stale": 3,
+  "paired": 0.14,
+  "paired_se": 0.020000000000000007,
+  "n": 2,
+  "sports": {
+   "cfb": [
+    5,
+    0.2
+   ]
+  }
+ },
+ "IS_21nov|touch|b2 pull only the threatened side [unlimited slots]": {
+  "pnl": 0.06,
+  "matched": 0.06,
+  "residual": 0.0,
+  "fills": 2,
+  "spend": 1.94,
+  "orders": 2135,
+  "traded": 1,
+  "worst": 0.06,
+  "cap_tw": 15.9785,
+  "unp_tw": 0.0059,
+  "unp_peak": 1.34,
+  "commit_peak": 34.09,
+  "slots": 0.0,
+  "stale": 1,
+  "paired": 0.0,
+  "paired_se": 0.0,
+  "n": 1,
+  "sports": {
+   "cfb": [
+    2,
+    0.06
+   ]
+  }
+ },
+ "IS_21nov|touch|b3 threatened side to pause-depth, other side normal [unlimited slots]": {
+  "pnl": 0.12,
+  "matched": 0.12,
+  "residual": 0.0,
+  "fills": 3,
+  "spend": 1.88,
+  "orders": 2576,
+  "traded": 1,
+  "worst": 0.12,
+  "cap_tw": 15.314,
+  "unp_tw": 0.0075,
+  "unp_peak": 1.34,
+  "commit_peak": 32.6,
+  "slots": 0.0,
+  "stale": 2,
+  "paired": 0.06,
+  "paired_se": 0.0,
+  "n": 1,
+  "sports": {
+   "cfb": [
+    3,
+    0.12
+   ]
+  }
+ },
+ "IS_21nov|touch|b4 shorter pauses (jump 5 s, vol calm 20 s) [unlimited slots]": {
+  "pnl": 0.06,
+  "matched": 0.06,
+  "residual": 0.0,
+  "fills": 2,
+  "spend": 1.94,
+  "orders": 1880,
+  "traded": 1,
+  "worst": 0.06,
+  "cap_tw": 15.5011,
+  "unp_tw": 0.0059,
+  "unp_peak": 1.34,
+  "commit_peak": 32.27,
+  "slots": 0.0,
+  "stale": 1,
+  "paired": 0.0,
+  "paired_se": 0.0,
+  "n": 1,
+  "sports": {
+   "cfb": [
+    2,
+    0.06
+   ]
+  }
+ },
+ "IS_21nov|touch|c1 ladder 2 levels, deeper level needs edge>=3c [unlimited slots]": {
+  "pnl": 0.25,
+  "matched": 0.25,
+  "residual": 0.0,
+  "fills": 4,
+  "spend": 3.75,
+  "orders": 3110,
+  "traded": 1,
+  "worst": 0.25,
+  "cap_tw": 29.1909,
+  "unp_tw": 0.0146,
+  "unp_peak": 2.66,
+  "commit_peak": 59.97,
+  "slots": 0.0,
+  "stale": 2,
+  "paired": 0.19,
+  "paired_se": 0.0,
+  "n": 1,
+  "sports": {
+   "cfb": [
+    4,
+    0.25
+   ]
+  }
+ },
+ "IS_21nov|touch|c3 clip 4 when edge>=3c [unlimited slots]": {
+  "pnl": 0.06,
+  "matched": 0.06,
+  "residual": 0.0,
+  "fills": 2,
+  "spend": 1.94,
+  "orders": 1605,
+  "traded": 1,
+  "worst": 0.06,
+  "cap_tw": 16.2663,
+  "unp_tw": 0.0059,
+  "unp_peak": 1.34,
+  "commit_peak": 39.31,
+  "slots": 0.0,
+  "stale": 1,
+  "paired": 0.0,
+  "paired_se": 0.0,
+  "n": 1,
+  "sports": {
+   "cfb": [
+    2,
+    0.06
+   ]
+  }
+ },
+ "IS_21nov|through|L0 live baseline  [unlimited slots]": {
+  "pnl": 0.06,
+  "matched": 0.06,
+  "residual": 0.0,
+  "fills": 2,
+  "spend": 1.94,
+  "orders": 1562,
+  "traded": 1,
+  "worst": 0.06,
+  "cap_tw": 14.7993,
+  "unp_tw": 0.0059,
+  "unp_peak": 1.34,
+  "commit_peak": 32.24,
+  "slots": 0.0,
+  "stale": 1,
+  "paired": 0.0,
+  "paired_se": 0.0,
+  "n": 1,
+  "sports": {
+   "cfb": [
+    2,
+    0.06
+   ]
+  }
+ },
+ "IS_21nov|through|a1 join touch when edge holds [unlimited slots]": {
+  "pnl": 0.06,
+  "matched": 0.06,
+  "residual": 0.0,
+  "fills": 2,
+  "spend": 1.94,
+  "orders": 1608,
+  "traded": 1,
+  "worst": 0.06,
+  "cap_tw": 14.7697,
+  "unp_tw": 0.0059,
+  "unp_peak": 1.34,
+  "commit_peak": 32.2,
+  "slots": 0.0,
+  "stale": 1,
+  "paired": 0.0,
+  "paired_se": 0.0,
+  "n": 1,
+  "sports": {
+   "cfb": [
+    2,
+    0.06
+   ]
+  }
+ },
+ "IS_21nov|through|a3 join+anchor = min(touch, fair-2c) [unlimited slots]": {
+  "pnl": -0.42,
+  "matched": 0.38,
+  "residual": -0.8,
+  "fills": 7,
+  "spend": 6.42,
+  "orders": 3056,
+  "traded": 4,
+  "worst": -0.8,
+  "cap_tw": 49.6076,
+  "unp_tw": 0.2959,
+  "unp_peak": 1.73,
+  "commit_peak": 60.24,
+  "slots": 0.0,
+  "stale": 1,
+  "paired": -0.48000000000000004,
+  "paired_se": 0.9162241356058389,
+  "n": 4,
+  "sports": {
+   "cfb": [
+    6,
+    0.38
+   ],
+   "nhl": [
+    1,
+    -0.8
+   ]
+  }
+ },
+ "IS_21nov|through|b1 pause-depth instead of pull [unlimited slots]": {
+  "pnl": 0.215,
+  "matched": 0.215,
+  "residual": 0.0,
+  "fills": 5,
+  "spend": 2.785,
+  "orders": 3512,
+  "traded": 2,
+  "worst": 0.095,
+  "cap_tw": 16.3347,
+  "unp_tw": 0.1131,
+  "unp_peak": 1.34,
+  "commit_peak": 33.535,
+  "slots": 0.0,
+  "stale": 3,
+  "paired": 0.155,
+  "paired_se": 0.035,
+  "n": 2,
+  "sports": {
+   "cfb": [
+    5,
+    0.215
+   ]
+  }
+ },
+ "IS_21nov|through|b2 pull only the threatened side [unlimited slots]": {
+  "pnl": 0.06,
+  "matched": 0.06,
+  "residual": 0.0,
+  "fills": 2,
+  "spend": 1.94,
+  "orders": 2135,
+  "traded": 1,
+  "worst": 0.06,
+  "cap_tw": 15.9785,
+  "unp_tw": 0.0059,
+  "unp_peak": 1.34,
+  "commit_peak": 34.09,
+  "slots": 0.0,
+  "stale": 1,
+  "paired": 0.0,
+  "paired_se": 0.0,
+  "n": 1,
+  "sports": {
+   "cfb": [
+    2,
+    0.06
+   ]
+  }
+ },
+ "IS_21nov|through|b3 threatened side to pause-depth, other side normal [unlimited slots]": {
+  "pnl": 0.12,
+  "matched": 0.12,
+  "residual": 0.0,
+  "fills": 3,
+  "spend": 1.88,
+  "orders": 2576,
+  "traded": 1,
+  "worst": 0.12,
+  "cap_tw": 15.314,
+  "unp_tw": 0.0075,
+  "unp_peak": 1.34,
+  "commit_peak": 32.6,
+  "slots": 0.0,
+  "stale": 2,
+  "paired": 0.06,
+  "paired_se": 0.0,
+  "n": 1,
+  "sports": {
+   "cfb": [
+    3,
+    0.12
+   ]
+  }
+ },
+ "IS_21nov|through|b4 shorter pauses (jump 5 s, vol calm 20 s) [unlimited slots]": {
+  "pnl": 0.06,
+  "matched": 0.06,
+  "residual": 0.0,
+  "fills": 2,
+  "spend": 1.94,
+  "orders": 1880,
+  "traded": 1,
+  "worst": 0.06,
+  "cap_tw": 15.5011,
+  "unp_tw": 0.0059,
+  "unp_peak": 1.34,
+  "commit_peak": 32.27,
+  "slots": 0.0,
+  "stale": 1,
+  "paired": 0.0,
+  "paired_se": 0.0,
+  "n": 1,
+  "sports": {
+   "cfb": [
+    2,
+    0.06
+   ]
+  }
+ },
+ "IS_21nov|through|c1 ladder 2 levels, deeper level needs edge>=3c [unlimited slots]": {
+  "pnl": 0.25,
+  "matched": 0.25,
+  "residual": 0.0,
+  "fills": 4,
+  "spend": 3.75,
+  "orders": 3110,
+  "traded": 1,
+  "worst": 0.25,
+  "cap_tw": 29.1909,
+  "unp_tw": 0.0146,
+  "unp_peak": 2.66,
+  "commit_peak": 59.97,
+  "slots": 0.0,
+  "stale": 2,
+  "paired": 0.19,
+  "paired_se": 0.0,
+  "n": 1,
+  "sports": {
+   "cfb": [
+    4,
+    0.25
+   ]
+  }
+ },
+ "IS_21nov|through|c3 clip 4 when edge>=3c [unlimited slots]": {
+  "pnl": 0.06,
+  "matched": 0.06,
+  "residual": 0.0,
+  "fills": 2,
+  "spend": 1.94,
+  "orders": 1605,
+  "traded": 1,
+  "worst": 0.06,
+  "cap_tw": 16.2663,
+  "unp_tw": 0.0059,
+  "unp_peak": 1.34,
+  "commit_peak": 39.31,
+  "slots": 0.0,
+  "stale": 1,
+  "paired": 0.0,
+  "paired_se": 0.0,
+  "n": 1,
+  "sports": {
+   "cfb": [
+    2,
+    0.06
+   ]
+  }
+ },
+ "OOS_28nov|touch|L0 live baseline  [unlimited slots]": {
+  "pnl": -0.37,
+  "matched": 1.134,
+  "residual": -1.504,
+  "fills": 24,
+  "spend": 19.97,
+  "orders": 2901,
+  "traded": 11,
+  "worst": -1.59,
+  "cap_tw": 21.1938,
+  "unp_tw": 1.1693,
+  "unp_peak": 6.07,
+  "commit_peak": 52.77,
+  "slots": 0.0,
+  "stale": 7,
+  "paired": 0.0,
+  "paired_se": 0.0,
+  "n": 11,
+  "sports": {
+   "cbb": [
+    4,
+    0.24
+   ],
+   "cfb": [
+    20,
+    -0.6100000000000001
+   ]
+  }
+ },
+ "OOS_28nov|touch|a1 join touch when edge holds [unlimited slots]": {
+  "pnl": -0.99,
+  "matched": 1.124,
+  "residual": -2.114,
+  "fills": 25,
+  "spend": 20.59,
+  "orders": 2975,
+  "traded": 12,
+  "worst": -1.59,
+  "cap_tw": 21.4761,
+  "unp_tw": 1.2697,
+  "unp_peak": 6.07,
+  "commit_peak": 51.04,
+  "slots": 0.0,
+  "stale": 7,
+  "paired": -0.62,
+  "paired_se": 0.6091723147771154,
+  "n": 12,
+  "sports": {
+   "cbb": [
+    4,
+    0.24
+   ],
+   "cfb": [
+    21,
+    -1.23
+   ]
+  }
+ },
+ "OOS_28nov|touch|a3 join+anchor = min(touch, fair-2c) [unlimited slots]": {
+  "pnl": -5.443,
+  "matched": 1.331,
+  "residual": -6.774,
+  "fills": 47,
+  "spend": 41.043,
+  "orders": 4448,
+  "traded": 26,
+  "worst": -1.68,
+  "cap_tw": 41.6146,
+  "unp_tw": 5.4296,
+  "unp_peak": 14.489,
+  "commit_peak": 61.838,
+  "slots": 0.0,
+  "stale": 11,
+  "paired": -5.0729999999999995,
+  "paired_se": 2.3541273684035593,
+  "n": 28,
+  "sports": {
+   "cbb": [
+    10,
+    -1.1099999999999997
+   ],
+   "cfb": [
+    37,
+    -4.332999999999999
+   ]
+  }
+ },
+ "OOS_28nov|touch|b1 pause-depth instead of pull [unlimited slots]": {
+  "pnl": 0.66,
+  "matched": 1.434,
+  "residual": -0.774,
+  "fills": 39,
+  "spend": 26.94,
+  "orders": 8543,
+  "traded": 17,
+  "worst": -1.59,
+  "cap_tw": 24.5029,
+  "unp_tw": 1.8486,
+  "unp_peak": 6.774,
+  "commit_peak": 53.36,
+  "slots": 0.0,
+  "stale": 13,
+  "paired": 1.03,
+  "paired_se": 0.3201122849876275,
+  "n": 17,
+  "sports": {
+   "cbb": [
+    17,
+    1.04
+   ],
+   "cfb": [
+    22,
+    -0.3800000000000001
+   ]
+  }
+ },
+ "OOS_28nov|touch|b2 pull only the threatened side [unlimited slots]": {
+  "pnl": -0.13,
+  "matched": 1.788,
+  "residual": -1.918,
+  "fills": 39,
+  "spend": 31.93,
+  "orders": 4320,
+  "traded": 16,
+  "worst": -1.59,
+  "cap_tw": 27.2209,
+  "unp_tw": 1.1002,
+  "unp_peak": 6.51,
+  "commit_peak": 59.35,
+  "slots": 0.0,
+  "stale": 13,
+  "paired": 0.23999999999999996,
+  "paired_se": 0.4944491884915982,
+  "n": 16,
+  "sports": {
+   "cbb": [
+    16,
+    0.7000000000000002
+   ],
+   "cfb": [
+    23,
+    -0.8300000000000001
+   ]
+  }
+ },
+ "OOS_28nov|touch|b3 threatened side to pause-depth, other side normal [unlimited slots]": {
+  "pnl": 0.09,
+  "matched": 1.548,
+  "residual": -1.458,
+  "fills": 46,
+  "spend": 27.71,
+  "orders": 5983,
+  "traded": 18,
+  "worst": -1.59,
+  "cap_tw": 24.8127,
+  "unp_tw": 1.5267,
+  "unp_peak": 6.3533333333333335,
+  "commit_peak": 53.42,
+  "slots": 0.0,
+  "stale": 15,
+  "paired": 0.46,
+  "paired_se": 0.5093190378858238,
+  "n": 18,
+  "sports": {
+   "cbb": [
+    21,
+    0.7700000000000001
+   ],
+   "cfb": [
+    25,
+    -0.68
+   ]
+  }
+ },
+ "OOS_28nov|touch|b4 shorter pauses (jump 5 s, vol calm 20 s) [unlimited slots]": {
+  "pnl": -0.61,
+  "matched": 1.554,
+  "residual": -2.164,
+  "fills": 33,
+  "spend": 28.21,
+  "orders": 3740,
+  "traded": 14,
+  "worst": -1.59,
+  "cap_tw": 26.1739,
+  "unp_tw": 1.4936,
+  "unp_peak": 6.51,
+  "commit_peak": 60.51,
+  "slots": 0.0,
+  "stale": 10,
+  "paired": -0.24000000000000005,
+  "paired_se": 0.7545553963453221,
+  "n": 14,
+  "sports": {
+   "cbb": [
+    13,
+    -5.551115123125783e-17
+   ],
+   "cfb": [
+    20,
+    -0.6100000000000001
+   ]
+  }
+ },
+ "OOS_28nov|touch|c1 ladder 2 levels, deeper level needs edge>=3c [unlimited slots]": {
+  "pnl": -0.864,
+  "matched": 1.871,
+  "residual": -2.735,
+  "fills": 32,
+  "spend": 29.064,
+  "orders": 5405,
+  "traded": 10,
+  "worst": -3.16,
+  "cap_tw": 36.5588,
+  "unp_tw": 2.1819,
+  "unp_peak": 12.014,
+  "commit_peak": 62.474,
+  "slots": 0.0,
+  "stale": 9,
+  "paired": -0.49400000000000016,
+  "paired_se": 1.735923097374996,
+  "n": 11,
+  "sports": {
+   "cbb": [
+    4,
+    0.58
+   ],
+   "cfb": [
+    28,
+    -1.4440000000000002
+   ]
+  }
+ },
+ "OOS_28nov|touch|c3 clip 4 when edge>=3c [unlimited slots]": {
+  "pnl": -0.1,
+  "matched": 1.404,
+  "residual": -1.504,
+  "fills": 26,
+  "spend": 23.7,
+  "orders": 2969,
+  "traded": 11,
+  "worst": -1.59,
+  "cap_tw": 23.7149,
+  "unp_tw": 1.2773,
+  "unp_peak": 7.02,
+  "commit_peak": 59.63,
+  "slots": 0.0,
+  "stale": 7,
+  "paired": 0.27,
+  "paired_se": 0.19864541273334255,
+  "n": 11,
+  "sports": {
+   "cbb": [
+    5,
+    0.32
+   ],
+   "cfb": [
+    21,
+    -0.42000000000000015
+   ]
+  }
+ },
+ "OOS_28nov|through|L0 live baseline  [unlimited slots]": {
+  "pnl": -0.395,
+  "matched": 1.146,
+  "residual": -1.541,
+  "fills": 19,
+  "spend": 15.995,
+  "orders": 2890,
+  "traded": 10,
+  "worst": -1.59,
+  "cap_tw": 19.9454,
+  "unp_tw": 1.3044,
+  "unp_peak": 6.07,
+  "commit_peak": 49.87,
+  "slots": 0.0,
+  "stale": 6,
+  "paired": 0.0,
+  "paired_se": 0.0,
+  "n": 10,
+  "sports": {
+   "cbb": [
+    4,
+    0.52
+   ],
+   "cfb": [
+    15,
+    -0.915
+   ]
+  }
+ },
+ "OOS_28nov|through|a1 join touch when edge holds [unlimited slots]": {
+  "pnl": -0.405,
+  "matched": 1.136,
+  "residual": -1.541,
+  "fills": 19,
+  "spend": 16.005,
+  "orders": 2965,
+  "traded": 10,
+  "worst": -1.59,
+  "cap_tw": 19.9194,
+  "unp_tw": 1.3044,
+  "unp_peak": 6.07,
+  "commit_peak": 48.8,
+  "slots": 0.0,
+  "stale": 6,
+  "paired": -0.009999999999999995,
+  "paired_se": 0.009999999999999995,
+  "n": 10,
+  "sports": {
+   "cbb": [
+    4,
+    0.52
+   ],
+   "cfb": [
+    15,
+    -0.925
+   ]
+  }
+ },
+ "OOS_28nov|through|a3 join+anchor = min(touch, fair-2c) [unlimited slots]": {
+  "pnl": -4.373,
+  "matched": 1.283,
+  "residual": -5.656,
+  "fills": 31,
+  "spend": 27.973,
+  "orders": 5467,
+  "traded": 19,
+  "worst": -1.68,
+  "cap_tw": 39.2984,
+  "unp_tw": 4.9299,
+  "unp_peak": 13.273,
+  "commit_peak": 60.958,
+  "slots": 0.0,
+  "stale": 7,
+  "paired": -3.9779999999999998,
+  "paired_se": 2.1245285359345023,
+  "n": 21,
+  "sports": {
+   "cbb": [
+    7,
+    -1.7999999999999998
+   ],
+   "cfb": [
+    24,
+    -2.5730000000000004
+   ]
+  }
+ },
+ "OOS_28nov|through|b1 pause-depth instead of pull [unlimited slots]": {
+  "pnl": 1.59,
+  "matched": 1.091,
+  "residual": 0.499,
+  "fills": 22,
+  "spend": 17.01,
+  "orders": 8667,
+  "traded": 13,
+  "worst": -1.59,
+  "cap_tw": 21.6565,
+  "unp_tw": 2.3036,
+  "unp_peak": 6.26,
+  "commit_peak": 50.24,
+  "slots": 0.0,
+  "stale": 8,
+  "paired": 1.985,
+  "paired_se": 0.8580598269740093,
+  "n": 13,
+  "sports": {
+   "cbb": [
+    8,
+    2.2600000000000002
+   ],
+   "cfb": [
+    14,
+    -0.6700000000000002
+   ]
+  }
+ },
+ "OOS_28nov|through|b2 pull only the threatened side [unlimited slots]": {
+  "pnl": 0.435,
+  "matched": 1.976,
+  "residual": -1.541,
+  "fills": 27,
+  "spend": 23.165,
+  "orders": 4291,
+  "traded": 14,
+  "worst": -1.59,
+  "cap_tw": 23.7965,
+  "unp_tw": 1.3683,
+  "unp_peak": 6.51,
+  "commit_peak": 52.66,
+  "slots": 0.0,
+  "stale": 9,
+  "paired": 0.8300000000000001,
+  "paired_se": 0.43596930026004216,
+  "n": 14,
+  "sports": {
+   "cbb": [
+    10,
+    1.08
+   ],
+   "cfb": [
+    17,
+    -0.645
+   ]
+  }
+ },
+ "OOS_28nov|through|b3 threatened side to pause-depth, other side normal [unlimited slots]": {
+  "pnl": 1.715,
+  "matched": 1.776,
+  "residual": -0.061,
+  "fills": 30,
+  "spend": 19.885,
+  "orders": 6093,
+  "traded": 16,
+  "worst": -1.59,
+  "cap_tw": 21.6822,
+  "unp_tw": 2.1519,
+  "unp_peak": 6.34,
+  "commit_peak": 48.66,
+  "slots": 0.0,
+  "stale": 11,
+  "paired": 2.11,
+  "paired_se": 0.6189830369242763,
+  "n": 16,
+  "sports": {
+   "cbb": [
+    13,
+    2.2100000000000004
+   ],
+   "cfb": [
+    17,
+    -0.4950000000000001
+   ]
+  }
+ },
+ "OOS_28nov|through|b4 shorter pauses (jump 5 s, vol calm 20 s) [unlimited slots]": {
+  "pnl": -0.855,
+  "matched": 1.346,
+  "residual": -2.201,
+  "fills": 24,
+  "spend": 20.455,
+  "orders": 3728,
+  "traded": 13,
+  "worst": -1.59,
+  "cap_tw": 23.2768,
+  "unp_tw": 1.6243,
+  "unp_peak": 6.51,
+  "commit_peak": 55.82,
+  "slots": 0.0,
+  "stale": 7,
+  "paired": -0.46,
+  "paired_se": 0.6923871749245505,
+  "n": 13,
+  "sports": {
+   "cbb": [
+    9,
+    0.05999999999999997
+   ],
+   "cfb": [
+    15,
+    -0.915
+   ]
+  }
+ },
+ "OOS_28nov|through|c1 ladder 2 levels, deeper level needs edge>=3c [unlimited slots]": {
+  "pnl": 0.193,
+  "matched": 1.693,
+  "residual": -1.5,
+  "fills": 29,
+  "spend": 26.007,
+  "orders": 5532,
+  "traded": 9,
+  "worst": -3.16,
+  "cap_tw": 35.7874,
+  "unp_tw": 2.7241,
+  "unp_peak": 12.014,
+  "commit_peak": 62.494,
+  "slots": 0.0,
+  "stale": 8,
+  "paired": 0.5880000000000001,
+  "paired_se": 2.1349159754477984,
+  "n": 10,
+  "sports": {
+   "cbb": [
+    3,
+    1.52
+   ],
+   "cfb": [
+    26,
+    -1.3269999999999997
+   ]
+  }
+ },
+ "OOS_28nov|through|c3 clip 4 when edge>=3c [unlimited slots]": {
+  "pnl": 0.215,
+  "matched": 1.756,
+  "residual": -1.541,
+  "fills": 21,
+  "spend": 19.385,
+  "orders": 2986,
+  "traded": 10,
+  "worst": -1.59,
+  "cap_tw": 22.3038,
+  "unp_tw": 1.4391,
+  "unp_peak": 7.02,
+  "commit_peak": 59.49,
+  "slots": 0.0,
+  "stale": 6,
+  "paired": 0.6099999999999999,
+  "paired_se": 0.44132376626085595,
+  "n": 10,
+  "sports": {
+   "cbb": [
+    5,
+    0.94
+   ],
+   "cfb": [
+    16,
+    -0.7250000000000001
+   ]
+  }
+ }
+}
