@@ -244,16 +244,21 @@ def resolve_strict(gamma_get: Callable[[str], Any], slug: str,
     hits: List[Tuple[str, str]] = []
     seen = set()
     # search by each surname-like word; a market must be found identically
+    # Review 30 Nov: a refusal that is NOT "no international market for
+    # this match" is recorded in info["near"] so that the Kalshi fallback
+    # fails closed (the international mapping was refused, not missing).
+    near: List[str] = []
+    ours = ky | kn
     for q in sorted({sorted(ky, key=len)[-1], sorted(kn, key=len)[-1]}):
         res = gamma_get("/public-search?" + urllib.parse.urlencode(
-            {"q": q, "limit_per_type": 30})) or {}
-        for ev in (res.get("events") or []) if isinstance(res, Mapping) \
-                else []:
+            {"q": q, "limit_per_type": 30}))
+        if not isinstance(res, Mapping):
+            near.append("intl_search_failed")
+            continue
+        for ev in res.get("events") or []:
             if not isinstance(ev, Mapping) or ev.get("closed"):
                 continue
             es = str(ev.get("slug") or "")
-            if not es.startswith(prefix) or "doubles" in es:
-                continue
             d = _slug_date(es)
             if d is None or abs((d - when).days) > 1:
                 continue
@@ -264,19 +269,34 @@ def resolve_strict(gamma_get: Callable[[str], Any], slug: str,
                     continue
                 io = _json_list(x.get("outcomes"))
                 toks = _json_list(x.get("clobTokenIds"))
-                if not io or not toks or len(io) != 2 or len(toks) != 2:
+                names = [words(n) for n in io or []]
+                both = len(names) == 2 and {names[0], names[1]} == {ky, kn}
+                if not es.startswith(prefix) or "doubles" in es:
+                    if both:
+                        near.append("intl_wrong_competition")
                     continue
-                k0, k1 = words(io[0]), words(io[1])
+                if not io or not toks or len(io) != 2 or len(toks) != 2:
+                    if any(n & ours for n in names):
+                        near.append("intl_market_shape_unverified")
+                    continue
+                k0, k1 = names
                 if (k0, k1) == (ky, kn):
                     idx = 0
                 elif (k0, k1) == (kn, ky):
                     idx = 1
                 else:
+                    # the same player against a DIFFERENT opponent is
+                    # another match (ignored); a name form that only
+                    # overlaps ours (initial, extra word) is ambiguous
+                    if any(n not in (ky, kn) and n & ours
+                           for n in (k0, k1)):
+                        near.append("intl_names_ambiguous")
                     continue
                 st = _when(x.get("gameStartTime")) or \
                     _when(ev.get("startTime"))
                 if st is None or abs((st - us_start).total_seconds()) > \
                         start_tol_s():
+                    near.append("intl_start_mismatch")
                     continue
                 if not intl_settlement_ok(ev.get("description") or
                                           x.get("description")):
@@ -288,8 +308,12 @@ def resolve_strict(gamma_get: Callable[[str], Any], slug: str,
     if len(hits) != 1:
         if len(hits) > 1:
             return no("ambiguous_%d" % len(hits))
+        if not info.get("why") and near:
+            info["near"] = sorted(set(near))
+            return no(sorted(set(near))[0])
         return no(info.get("why") or "not_listed")
     info.pop("why", None)
+    info.pop("near", None)
     info.update(intl_slug=hits[0][0], token=hits[0][1])
     return hits[0][1]
 

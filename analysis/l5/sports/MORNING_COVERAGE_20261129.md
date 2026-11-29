@@ -107,7 +107,17 @@ Verification:
 
 ### 4c. FINAL bounded probe packet: tennis (ATP), 30 Nov 2026 (review of 29 Nov, branch dev/l5-integrated-review)
 
-**Fair precedence (owner's direction).** The INTERNATIONAL book is the preferred fair: it led the US venue in 83.5% of observed moves (Kalshi 59%) and its 2c-edge bid was competitive 10.4% of side-seconds (Kalshi 6.1%). Kalshi is the FALLBACK, used only when the international price is MISSING (no fresh two-sided international quote). An international quote that is present but refused by the tennis gates (wider than 3c, outside 5-95c, more than 10c from the US mid) gives NO fair; it does not fall through to Kalshi.
+**Fair precedence (owner's direction).** The INTERNATIONAL book is the preferred fair: it led the US venue in 83.5% of observed moves (Kalshi 59%) and its 2c-edge bid was competitive 10.4% of side-seconds (Kalshi 6.1%). Kalshi is the FALLBACK, used only when the international price is GENUINELY unavailable: the strict resolver found NO international market for the match (`not_listed`), or the match is mapped but has no fresh two-sided international quote. Everything else FAILS CLOSED (no fair at all, never Kalshi) -- review 30 Nov:
+- the strict international mapping REFUSED the match: `ambiguous_<n>`, `intl_names_ambiguous` (a name form that only overlaps ours), `intl_wrong_competition` (same players under another prefix, e.g. WTA or doubles), `intl_start_mismatch`, `intl_settlement_text_not_verified`, `intl_market_shape_unverified`, `intl_search_failed`, any US-side refusal, a resolver error, or a mapping not yet attempted (`intl_mapping_pending`) / no guard;
+- an international quote is present but refused by the tennis gates (wider than 3c, outside 5-95c, more than 10c from the US mid = orientation by price);
+- the Kalshi mapping is ambiguous, not one-to-one by both full names, outside +/- 1 day, its rule text is not the verified win / walkover text, or its competition disagrees with its series (`kalshi_competition_mismatch`: a Challenger series must name a Challenger event, a main-tour series must not).
+Tests: `tests/test_pmus_tennis_fair_path.py` (every case above), `tests/test_pmus_tennis.py`, `tests/test_pmus_tennis_kalshi.py`.
+
+**Unchanged-Kalshi-book cutoff: 60 s (was 300 s), now the default and the ceiling.** Measured on the 29 Nov tri-venue frames (`$S/rec_tennis/frames`, 14:00-15:45Z, 20 ATP Challenger markets, 13.7 in-play market-hours; `analysis/l5/sports/coverage/kalshi_unchanged_cutoff.py`): a live Kalshi top of book (prices, sizes, volume) stayed unchanged > 60 s for 0.41% of in-play time (> 120 s 0.13%, > 300 s 0%); 5 of 3,252 unchanged runs exceeded 60 s (max 153 s, median 15 s, p95 18 s). Coverage removed by 60 s: **0.0% of fair-available side-seconds (58,092) and 0.0% of edge-passing side-seconds (4,208)** -- every > 60 s interval was already refused by another gate (wide, thin, out of band). "Modest" = under 2% of edge-passing side-seconds; 0% is well inside it, so 60 s is the default (`PMUS_RN1_TENNIS_KALSHI_UNCHANGED_MAX_S`, tighten-only). Caveat: one afternoon, Challenger only, 3 s sampling.
+
+**Attribution by pricing source (log only).** With `PMUS_RN1_LOG_FAIR_SOURCE=1` every ORDER, FILL, FILL_MARKOUT and PAIR_LOCKED line carries `fair_source` (`intl` | `kalshi` | `sportsbook` | `none`; FILL / FILL_MARKOUT take their order's), the PILOT_PNL and CAMPAIGN_ECONOMICS `by_market` rows carry the market's source at opening (a list when it changed mid-life), and CAMPAIGN_ECONOMICS adds `by_source` (markets, fills, contracts, spend, matched pair edge, residual, settled net, markout means). It is behind a flag (default off) so that flag-off output stays byte-identical (`flag_off_equivalence.py`); it changes no decision. `analysis/l5/sports/throughput/window_report.py` splits every trade metric by `fair_source` (lines without it count as `none`).
+
+**Kalshi reads never touch execution.** Keyless public GETs (no auth header) to api.elections.kalshi.com, on their own daemon thread `kalshi-tennis`, 4 s timeout, ~1 batched read/s backing off to 64x on failures, listings cached 600 s; never on the signed request budget or the request scheduler; the reader's lock is never held across a request and the trading loop only reads the in-memory cache. Each read is counted in the keyless public-read meter as `GET /kalshi/...`, so `PMUS_TWO_SIDED_PUBLIC_RPS_MAX` sees it (counting can only pause SELECTION; tracked markets are unaffected).
 
 **Runs ALONGSIDE the crypto lane.** This is an additional, concurrent sports lane. The crypto reward lane keeps running unchanged; nothing here replaces or pauses it, and every account-wide stop still covers both.
 
@@ -125,8 +135,11 @@ Verification:
 PMUS_RN1_TENNIS=1
 PMUS_RN1_TENNIS_LEAGUES=atp
 PMUS_RN1_TENNIS_KALSHI=1
+PMUS_RN1_LOG_FAIR_SOURCE=1
 PMUS_TWO_SIDED_OPEN_GATE_ALLOW_SPORTS=<existing list>,atp
 ```
+
+Confirm, do not change: `PMUS_TWO_SIDED_DAILY_LOSS_USD=10` (the value already in force; never raised for the probe); `PMUS_RN1_MARKET_TYPES` unset or exactly `moneyline` (any other kind routes markets through the market-types resolver, which has no tennis mapping: tennis would then get no fair at all); `PMUS_RN1_TENNIS_KALSHI_UNCHANGED_MAX_S` unset (60 s default, cannot be raised).
 
 The quality gates need no variable: their defaults are the reviewed values and can only be TIGHTENED by a variable (spread <= 3c, depth >= 100 at each best, quote age <= 5 s, mid 5-95c, |US mid - fair| <= 10c, band >= max(half the Kalshi spread, 0.5c); international spread <= 3c, gap <= 10c; live-state age <= 120 s).
 
@@ -134,16 +147,16 @@ The quality gates need no variable: their defaults are the reviewed values and c
 
 **Fail-closed conditions (in code).** No fair, so no order, on: international present but refused; Kalshi unreachable, read error or 429 (its quotes are dropped, never reused; reader backs off up to 64x); Kalshi quote > 5 s old; spread > 3c; < 100 contracts at either best; US socket book missing; venues > 10c apart; mapping not exactly one-to-one by both full names, or ambiguous; rule text not the verified text. No opening on: no live state, a state not stamped by the last live-listing read or older than 120 s, not live / pre-match, ended, set 3+, any tie-break (`TB<n>`), unreadable period, best-of-five, league not enabled. Kalshi reads run on their own daemon thread (keyless public GETs only, 4 s timeout, ~1 batched read/s, listings cached 600 s); the trading loop only reads its in-memory cache.
 
-**Stop conditions (operator).** Any fill on a market whose mapping or settlement later proves wrong; the existing loss stop; any order whose fair source in the tape is not `intl` or `kalshi`; Kalshi errors > 10% of polls for 5 min. Roll back with `PMUS_RN1_TENNIS=0` (turns off both tennis flags). Realized P&L is settlement-only.
+**Stop conditions (operator).** Any fill on a market whose mapping or settlement later proves wrong; the existing loss stop; any ORDER whose `fair_source` is not `intl` or `kalshi`; Kalshi errors > 10% of polls for 5 min. Roll back with `PMUS_RN1_TENNIS=0` (turns off both tennis flags). Realized P&L is settlement-only.
 
 **Authorization block (paste-ready):**
 
 > AUTHORIZE bounded live probe: tennis (ATP singles), concurrent with the running crypto lane (not instead of it).
-> Release: integrated release containing dev/l5-integrated-review at `<commit>`.
+> Release: integrated release `<release SHA>` containing dev/l5-integrated-review.
 > Window: 2026-11-30 09:00Z-15:00Z (6 h). No automatic repeat or relaunch.
-> Fair: international book first; Kalshi public book only where the international price is missing.
+> Fair: international book first; Kalshi public book only where no international market is listed for the match or it has no fresh two-sided quote; a refused international mapping, a gate-rejected international quote or any Kalshi mapping / settlement doubt means no fair (no order). Kalshi book unchanged > 60 s refused.
 > Families: `atp` only, singles, in play, sets 1-2, no tie-break. ITF, WTA, doubles, UTR, Davis Cup, esports excluded.
-> Variables: PMUS_RN1_TENNIS=1; PMUS_RN1_TENNIS_LEAGUES=atp; PMUS_RN1_TENNIS_KALSHI=1; PMUS_TWO_SIDED_OPEN_GATE_ALLOW_SPORTS=<existing>,atp. Nothing else changed.
-> Limits unchanged: clip 2; $12 per market; $60 campaign; $10 unpaired; loss stop <= $6.50; maker-only; one market per game; 2c edge vs the independent fair.
+> Variables: PMUS_RN1_TENNIS=1; PMUS_RN1_TENNIS_LEAGUES=atp; PMUS_RN1_TENNIS_KALSHI=1; PMUS_RN1_LOG_FAIR_SOURCE=1 (log only); PMUS_TWO_SIDED_OPEN_GATE_ALLOW_SPORTS=<existing>,atp. Confirmed unchanged: PMUS_TWO_SIDED_DAILY_LOSS_USD=10; PMUS_RN1_MARKET_TYPES=moneyline (or unset). Nothing else changed.
+> Limits unchanged: clip 2; $12 per market; $60 campaign; $10 unpaired; loss stop `<computed stop, <= $6.50>`; daily loss stop $10; maker-only; one market per game; 2c edge vs the independent fair.
 > Precondition: funnel.py within 30 min of 09:00Z shows >= 3 passing `atp` markets and zero ambiguous mappings.
 > Stop and roll back (PMUS_RN1_TENNIS=0) on any stop condition above. Realized P&L is settlement-only.

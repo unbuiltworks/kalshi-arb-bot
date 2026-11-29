@@ -81,15 +81,21 @@ def test_league_allowlist_default_is_empty_and_doubles_never_resolve(
 
 
 @pytest.mark.parametrize("event, why", [
-    (ev(outcomes=("Robert Guna", "Cem Ilker")), "not_listed"),      # 1 name
-    (ev(outcomes=("R Guna", "Cem Ilkel")), "not_listed"),      # surname only
+    (ev(outcomes=("Robert Guna", "Cem Ilker")),
+     "intl_names_ambiguous"),                                      # 1 name
+    (ev(outcomes=("R Guna", "Cem Ilkel")),
+     "intl_names_ambiguous"),                                 # surname only
     (ev(typ="spreads"), "not_listed"),
-    (ev(slug="atp-doubles-guna-ilkel-2026-11-29"), "not_listed"),
+    (ev(slug="atp-doubles-guna-ilkel-2026-11-29"), "intl_wrong_competition"),
     (ev(slug="atp-guna-ilkel-2026-12-02"), "not_listed"),            # date
-    (ev(start="2026-11-28 00:00:00+00"), "not_listed"),        # start time
+    (ev(start="2026-11-28 00:00:00+00"), "intl_start_mismatch"),   # start
     (ev(closed=True), "not_listed"),
-    (ev(toks=("A",)), "not_listed"),
+    (ev(toks=("A",)), "intl_market_shape_unverified"),
     (ev(desc="resolves to the winner"), "intl_settlement_text_not_verified"),
+    # review 30 Nov: the same players in a WTA event = wrong competition;
+    # the same player against another opponent = another match (missing)
+    (ev(slug="wta-guna-ilkel-2026-11-29"), "intl_wrong_competition"),
+    (ev(outcomes=("Robert Guna", "Pat Other")), "not_listed"),
 ])
 def test_refuses_anything_not_exact(event, why):
     info = {}

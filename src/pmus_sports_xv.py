@@ -371,6 +371,10 @@ SOCCER_LEAGUES = tuple(x.strip().lower() for x in os.getenv(
     "PMUS_RN1_SOCCER_LEAGUES", "").split(",") if x.strip())
 #: slug -> reason of the last strict resolution ("ok" or the refusal).
 THREE_WAY_WHY: dict = {}
+#: tennis slug -> why the strict international mapping refused it (None =
+#: mapped). Read by the Kalshi tennis fallback: only "not_listed" (no
+#: international market for the match) lets Kalshi price it (review 30 Nov).
+TENNIS_WHY: dict = {}
 
 
 def _words(x: Any) -> str:
@@ -513,7 +517,17 @@ def resolve_market(gamma_get: Callable[[str], Any], slug: str,
                     TK.reader().note(slug, pm_market)
                 except Exception:                         # noqa: BLE001
                     pass
-            return TN.resolve_strict(gamma_get, slug, pm_market)
+            info: dict = {}
+            try:
+                tok = TN.resolve_strict(gamma_get, slug, pm_market, info)
+            except Exception as exc:                      # noqa: BLE001
+                info["why"] = "error:%s" % type(exc).__name__
+                raise
+            finally:
+                if len(TENNIS_WHY) > 5000:
+                    TENNIS_WHY.clear()
+                TENNIS_WHY[str(slug)] = info.get("why")
+            return tok
     po = _json_list(pm_market.get("outcomes"))
     return resolve_token(gamma_get, slug, po, yes_names(pm_market))
 
@@ -853,6 +867,7 @@ class IntlGuard(_IntlSocket):
 
     def _resolve_one(self, slug: str) -> None:
         tok = None
+        TENNIS_WHY.pop(str(slug), None)    # never a stale "not_listed"
         ov = self.resolver_override
         if ov is not None:
             try:

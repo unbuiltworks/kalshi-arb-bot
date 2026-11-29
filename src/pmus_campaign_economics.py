@@ -118,7 +118,14 @@ def economics(pilot: Optional[Mapping[str, Any]],
               campaign_id: Optional[str] = None,
               rows_total: Optional[int] = None,
               max_markets: int = 25, max_dates: int = 14,
-              max_chars: int = 16000) -> Dict[str, Any]:
+              max_chars: int = 16000,
+              fair_sources: Optional[Mapping[str, Any]] = None,
+              markouts_by_source: Optional[Mapping[str, Any]] = None
+              ) -> Dict[str, Any]:
+    """`fair_sources` (slug -> source at opening, or the list when it
+    changed; PMUS_RN1_LOG_FAIR_SOURCE) adds `fair_source` to each by_market
+    row and a `by_source` rollup keyed by the opening source. None: the
+    output is exactly as before."""
     by_market_t: Mapping[str, Mapping[str, Any]] = \
         (pilot or {}).get("by_market") or {}
     ours = set(our_markets) | set(by_market_t)
@@ -162,6 +169,7 @@ def economics(pilot: Optional[Mapping[str, Any]],
            **{"rewards_" + k: D(0) for k in _BUCKETS}}
     flagged: Dict[str, list] = {"reward_without_fills": [],
                                 "unconfirmed": [], "pending_only": []}
+    bys: Dict[str, Dict[str, Any]] = {}
     for slug in sorted(set(by_market_t) | set(rw)):
         t = by_market_t.get(slug)
         st = (t or {}).get("status") or "no_campaign_fills"
@@ -204,6 +212,26 @@ def economics(pilot: Optional[Mapping[str, Any]],
         m["net_realized_usd"] = _s(settled + r_["paid"])
         if flags:
             m["flags"] = flags
+        if fair_sources is not None:
+            fs = fair_sources.get(slug) or "none"
+            m["fair_source"] = fs
+            key = str(fs[0] if isinstance(fs, (list, tuple)) and fs else fs)
+            b_ = bys.setdefault(key, {
+                "markets": 0, "source_changed": 0, "fills": 0,
+                "contracts": D(0), "spend": D(0), "pair_edge": D(0),
+                "residual_contracts": D(0), "residual_cost": D(0),
+                "settled_trading": D(0), "rewards_paid": D(0)})
+            b_["markets"] += 1
+            b_["source_changed"] += int(isinstance(fs, (list, tuple)))
+            b_["rewards_paid"] += r_["paid"]
+            if confirmed:
+                b_["fills"] += int(t.get("fills") or 0)
+                b_["contracts"] += D(str(t["yes"])) + D(str(t["no"]))
+                b_["spend"] += D(str(t["cost"]))
+                b_["pair_edge"] += D(str(t.get("pair_edge") or 0))
+                b_["residual_contracts"] += D(str(t.get("residual_qty") or 0))
+                b_["residual_cost"] += D(str(t.get("residual_cost") or 0))
+                b_["settled_trading"] += settled
         per[slug] = m
         sp = sports.setdefault(m["sport"], {
             "markets": 0, "fills": 0, "contracts": D(0), "spend": D(0),
@@ -288,6 +316,24 @@ def economics(pilot: Optional[Mapping[str, Any]],
                               for k in _BUCKETS}},
         "label": LABEL,
     }
+    if fair_sources is not None:
+        mo = markouts_by_source or {}
+        out["by_source"] = {k: {
+            "markets": v["markets"], "source_changed": v["source_changed"],
+            "fills": v["fills"], "contracts": _s(v["contracts"]),
+            "spend_usd": _s(v["spend"]),
+            "matched_pair_edge_usd": _s(v["pair_edge"]),
+            "residual_contracts": _s(v["residual_contracts"]),
+            "residual_cost_usd": _s(v["residual_cost"]),
+            "settled_trading_usd": _s(v["settled_trading"]),
+            "settled_net_usd": _s(v["settled_trading"] + v["rewards_paid"]),
+            "markout_mean": {h: c.get("mean_markout") for h, c in
+                             ((mo.get(k) or {}).get("h") or {}).items()}}
+            for k, v in sorted(bys.items())}
+        for k in sorted(set(mo) - set(bys)):
+            out["by_source"][k] = {"markets": 0, "markout_mean": {
+                h: c.get("mean_markout") for h, c in
+                ((mo.get(k) or {}).get("h") or {}).items()}}
     # hard bound on the line: drop the smallest listed markets first
     keep = list(out["by_market"].items())
     while keep and len(json.dumps(out, default=str)) > max_chars:
