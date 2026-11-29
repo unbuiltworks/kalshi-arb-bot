@@ -2303,6 +2303,19 @@ RN1_AE_TOUCH_MAX_UNP = D(os.getenv("PMUS_RN1_AE_TOUCH_MAX_UNP", "-1"))
 RN1_ADAPTIVE_SIZE = os.getenv("PMUS_RN1_ADAPTIVE_SIZE", "0").strip() == "1"
 RN1_AS_SIZES = os.getenv("PMUS_RN1_AS_SIZES", "2,3,4,5")
 RN1_AS_FALLBACK = int(os.getenv("PMUS_RN1_AS_FALLBACK") or "2")
+# PMUS_RN1_NO_DOUBLE_DISCOUNT (29 Nov, default OFF; needs RN1_PAUSE_DEPTH,
+# RN1_ADAPTIVE_EDGE and RN1_TRADING_FIRST). Production 29 Nov: every placed
+# opening/extension was paused and rested at touch - pause depth (mean 5.2c
+# behind the bid) although the adaptive EV test, which already charges the
+# band width once (ref = mid, need includes mid - lo), cleared closer (mean
+# 3.8c): on 27 of 49 orders the pause depth was the binding, stacked discount.
+# With the flag a paused opening/extension rests no deeper than the price
+# that EV test admits: depth = max(ordinary depth, min(pause depth, ticks
+# from the touch to floor(ref - need))). The bid still passes the full
+# trading-first test, the intl guard, every cap and the pause minimum size;
+# completions, calm quoting and the flag-off path are unchanged.
+RN1_NO_DOUBLE_DISCOUNT = os.getenv(
+    "PMUS_RN1_NO_DOUBLE_DISCOUNT", "0").strip() == "1"
 
 
 # PREGAME FILL RATE (27 Nov, default 1.0 = unchanged). The fill rates above
@@ -9296,6 +9309,42 @@ class Engine:
         except Exception:                                 # noqa: BLE001
             return {oid for oid, _o in legs}
 
+    def rn1_pause_ev_depth(self, slug: str, mk: Dict[str, Any],
+                           bbo: Mapping[str, Any], tick: Any,
+                           qcfg: Mapping[str, Any], base: Mapping[str, Any],
+                           dflt: int, y: Any, n: Any) -> Dict[str, int]:
+        """PMUS_RN1_NO_DOUBLE_DISCOUNT: per-side pause depth capped at the
+        depth the adaptive EV test already requires. Never shallower than
+        the ordinary depth; the completing side, no fair or any error:
+        the pause depth unchanged."""
+        cur = {sd: int(v) for sd, v in
+               dict(qcfg.get("depth_ticks_side") or {}).items()}
+        try:
+            prob = self.rn1_directional_prob(slug)
+            if prob is None:
+                return cur
+            t = D(str(tick))
+            touch = {"YES": D(str(bbo["bid"])),
+                     "NO": ONE - D(str(bbo["ask"]))}
+            comp = None if y == n else ("YES" if n > y else "NO")
+            out = dict(cur)
+            for sd in ("YES", "NO"):
+                if sd == comp or sd not in cur:
+                    continue
+                qty = (qcfg.get("qty_side") or {}).get(
+                    sd, qcfg.get("qty", RN1.QTY))
+                nd = self.rn1_tf_need(mk, sd, qty, prob, slug)
+                tgt = ((D(str(nd["ref"])) - D(str(nd["need"]))) / t
+                       ).to_integral_value(rounding="ROUND_FLOOR") * t
+                ev_d = max(0, int(((touch[sd] - tgt) / t
+                                   ).to_integral_value(
+                                       rounding="ROUND_CEILING")))
+                floor_d = int(base.get(sd, dflt))
+                out[sd] = max(floor_d, min(cur[sd], ev_d))
+            return out
+        except Exception:                                 # noqa: BLE001
+            return cur
+
     def rn1_ae_touch_ok(self, mk: Dict[str, Any], side: str,
                         qty: Any) -> bool:
         """PMUS_RN1_AE_TOUCH_MAX_UNP: low inventory may price at the touch.
@@ -10924,6 +10973,11 @@ class Engine:
                     qcfg.pop("qty", None)
                 qcfg["qty_side"] = dict(qcfg.get("qty_side") or {},
                                         **{_os: _pd_min_side[_os]})
+        if RN1_NO_DOUBLE_DISCOUNT and pause_reason and RN1_PAUSE_DEPTH \
+                and RN1_ADAPTIVE_EDGE and RN1_TRADING_FIRST and \
+                "depth_ticks_side" in qcfg:
+            qcfg["depth_ticks_side"] = self.rn1_pause_ev_depth(
+                slug, mk, bbo, tick, qcfg, _pd_side0, _pd_dflt0, y, n)
         if RN1_KEEP_TOL_USD > 0 and not new_block:
             qcfg["keep_tol_usd"] = RN1_KEEP_TOL_USD
             qcfg["keep_px"] = {o["side"]: o["px"]

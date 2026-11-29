@@ -58,6 +58,7 @@ PROD = {
     "PMUS_TWO_SIDED_SLATE": "live", "PMUS_TWO_SIDED_STRICT_SPORTS": "1",
     "PMUS_REWARD_UNKNOWN_TERMS": "fail_closed",
     "PMUS_TWO_SIDED_OPEN_GATE_ALLOW_SPORTS": "nba,nhl,cbb,cfb,nfl",
+    "PMUS_TWO_SIDED_VOL_PAUSE_USD": "0.03",  # a pause occurs (29 Nov: every opening paused)
     "PMUS_TWO_SIDED_TOTAL_USD": "200", "PMUS_TWO_SIDED_PER_MARKET_USD": "12",
 }
 FLAGS = {
@@ -65,6 +66,7 @@ FLAGS = {
     "PMUS_LIVE_FAIR": "1", "PMUS_INTL_GUARD_SOURCE_AWARE": "1",
     "PMUS_RN1_AE_EXEC_REGATE": "1", "PMUS_RN1_REWARD_ALLOC_ADVISORY": "1",
     "PMUS_RN1_TF_PREGAME_KALSHI_FAIR": "1", "PMUS_RN1_ADAPTIVE_SIZE": "1",
+    "PMUS_RN1_NO_DOUBLE_DISCOUNT": "1",
 }
 os.environ.update(PROD)
 if os.getenv("AB_FLAGS", "1") != "0":
@@ -303,11 +305,17 @@ def main() -> int:
                 if o["filled"] >= q:
                     o["open"] = False
             # book drift (touch moves) and fair moves
-            if k % 3 == 0:
-                s = MK[rnd(len(MK))]
+            if k % 3 == 0 and v.books:
+                s = sorted(v.books)[rnd(len(v.books))]
                 b, a = v.books[s]
                 d = D("0.01") if rnd(2) else D("-0.01")
                 if D("0.05") < b + d < D("0.93"):
+                    v.books[s] = (b + d, a + d)
+            if k % 17 == 0:                       # a volatile jump (pause)
+                s = MK[rnd(len(MK))]
+                if s in v.books:
+                    b, a = v.books[s]
+                    d = D("0.05") if b < D("0.5") else D("-0.05")
                     v.books[s] = (b + d, a + d)
             if k % 11 == 0:
                 s = MK[rnd(len(MK))]
