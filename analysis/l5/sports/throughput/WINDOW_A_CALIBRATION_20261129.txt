@@ -1,0 +1,76 @@
+LIVE log slice 29 Nov 05:31Z .. 07:35Z
+orders 46, fills 5, pair-locked events 1, order-not-sent 4 (deferred_by_request_budget 4)
+
+PER ORDER (stage, side, px, qty, cents behind its touch at the decision, pause, outcome)
+  05:31:43 rn1_open           NO  0.655 x2  behind 2.0c  pause -  FILLED after 14 s (seen 0.5 s late)
+  05:31:59 two_sided_complete YES 0.315 x1  behind 5.0c  pause jump_pause  not filled
+  05:32:11 two_sided_complete YES 0.310 x1  behind 0.5c  pause jump_pause  not filled
+  05:32:17 rn1_extend         NO  0.610 x1  behind 5.5c  pause jump_pause  not filled
+  05:32:18 rn1_extend         NO  0.600 x1  behind 6.5c  pause jump_pause  not filled
+  05:32:33 two_sided_complete YES 0.315 x1  behind 2.5c  pause jump_pause  FILLED after 1497 s (seen 5.1 s late)
+  05:32:45 rn1_extend         NO  0.595 x1  behind 5.0c  pause vol_pause  not filled
+  05:33:25 rn1_extend         NO  0.560 x1  behind 4.5c  pause jump_pause  not filled
+  05:33:26 rn1_extend         NO  0.550 x1  behind 5.5c  pause jump_pause  not filled
+  05:33:47 rn1_open           YES 0.305 x2  behind 8.0c  pause vol_pause  not filled
+  05:34:36 rn1_open           YES 0.305 x2  behind 5.0c  pause vol_pause  not filled
+  05:34:37 rn1_open           YES 0.295 x2  behind 6.0c  pause vol_pause  not filled
+  05:35:53 rn1_open           YES 0.305 x2  behind 4.5c  pause -  not filled
+  05:35:54 rn1_open           YES 0.295 x2  behind 5.5c  pause -  not filled
+  05:41:43 rn1_open           NO  0.46 x2  behind 1.0c  pause -  not filled
+  05:41:44 rn1_open           NO  0.44 x2  behind 3.0c  pause -  not filled
+  05:41:45 rn1_open           NO  0.42 x2  behind 5.0c  pause -  not filled
+  05:42:48 rn1_open           NO  0.45 x2  behind ?  pause -  not filled
+  05:42:49 rn1_open           NO  0.41 x2  behind ?  pause -  not filled
+  05:55:58 rn1_open           YES 0.305 x2  behind 5.0c  pause -  not filled
+  05:56:00 rn1_open           YES 0.295 x2  behind 6.0c  pause -  not filled
+  05:56:24 rn1_open           YES 0.305 x2  behind 6.0c  pause jump_pause  not filled
+  05:56:58 rn1_open           YES 0.305 x2  behind ?  pause -  not filled
+  05:57:31 two_sided_complete YES 0.310 x1  behind 0.5c  pause jump_pause  not filled
+  05:57:46 two_sided_complete YES 0.315 x1  behind 1.0c  pause jump_pause  not filled
+  05:57:47 rn1_extend         NO  0.610 x1  behind 5.5c  pause jump_pause  not filled
+  05:57:48 rn1_extend         NO  0.600 x1  behind 6.5c  pause jump_pause  not filled
+  05:58:15 rn1_extend         NO  0.555 x1  behind 6.5c  pause jump_pause  not filled
+  05:59:04 rn1_extend         NO  0.585 x1  behind 4.5c  pause jump_pause  FILLED after 8 s (seen 0.8 s late)
+  05:59:05 rn1_extend         NO  0.575 x1  behind 5.5c  pause jump_pause  not filled
+  05:59:27 two_sided_complete YES 0.335 x1  behind 7.0c  pause jump_pause  FILLED after 5 s (seen 1.1 s late)
+  05:59:33 two_sided_complete YES 0.335 x1  behind 7.0c  pause jump_pause  not filled
+  06:00:05 two_sided_complete YES 0.330 x1  behind 0.5c  pause jump_pause  not filled
+  06:00:07 rn1_open           YES 0.320 x0.26  behind 1.5c  pause jump_pause  not filled
+  06:00:09 rn1_open           YES 0.310 x1  behind 2.5c  pause jump_pause  not filled
+  06:00:26 two_sided_complete YES 0.335 x1  behind 2.5c  pause jump_pause  FILLED after 87 s (seen 1.8 s late)
+  06:00:27 rn1_open           YES 0.325 x0.27  behind 3.5c  pause jump_pause  not filled
+  06:01:30 rn1_open           YES 0.325 x0.27  behind 5.0c  pause vol_pause  not filled
+  06:01:31 rn1_open           YES 0.315 x2  behind 6.0c  pause vol_pause  not filled
+  06:01:55 rn1_open           NO  0.600 x1  behind 3.5c  pause jump_pause  not filled
+  06:03:03 rn1_open           NO  0.610 x1  behind 3.0c  pause jump_pause  not filled
+  06:03:04 rn1_open           NO  0.600 x1  behind 4.0c  pause jump_pause  not filled
+  06:03:05 rn1_open           NO  0.590 x1  behind 5.0c  pause jump_pause  not filled
+  06:04:21 rn1_open           YES 0.330 x1  behind 3.5c  pause vol_pause  not filled
+  06:04:21 rn1_open           YES 0.320 x1  behind 4.5c  pause vol_pause  not filled
+  06:04:22 rn1_open           YES 0.310 x1  behind 5.5c  pause vol_pause  not filled
+
+FILL RATE BY CLASS AND DISTANCE BEHIND THE TOUCH
+  open     <=1c      orders  1  filled 0
+  open     <=2c      orders  2  filled 1
+  open     <=5c      orders 17  filled 1
+  open     >5c       orders 14  filled 0
+  open     unknown   orders  3  filled 0
+  complete <=1c      orders  4  filled 0
+  complete <=5c      orders  3  filled 2
+  complete >5c       orders  2  filled 1
+  opening/extension: 37 orders, 2 filled (5.4%); completion: 9 orders, 3 filled (33.3%); all: 46 / 5 (10.9%)
+  re-placed at the same price within 30 s: opening 1 of 37 (3%), completion 1 of 9
+  time from placement to fill, s: [5, 8, 14, 87, 1497]
+
+LATENCY
+  decision (RN1_QUOTE) -> first ORDER of the pass, s: median 0.9, n 20, max 9.93
+  consecutive ORDERs of one pass, s apart: median 0.87, n 19
+  reactive cancel: [{'latency_ms': 579, 'queue_ms': 54, 'cancel_ms': 525, 'legs': 1}]
+  fill seen late, s: [0.5, 5.1, 0.8, 1.1, 1.8] (median 1.1)
+  FILL -> next ORDER in that market, s: [(2.87, 'two_sided_complete'), (0.95, 'two_sided_complete'), (14.48, 'two_sided_complete'), (1.27, 'two_sided_complete'), (0.93, 'rn1_open')]
+  PAIR_LOCKED (pairs 3, avg pair cost 0.9600) -> next ORDER 0.86 s (rn1_open)
+  ORDER_NOT_SENT (request budget) -> that order finally sent, s: [('two_sided_complete', 6.51), ('two_sided_complete', 5.91), ('two_sided_complete', 6.04), ('two_sided_complete', 8.16)]
+
+WHY A SIDE HAD NO OPENING TARGET (decision records, 110): {'directional:trade_edge_negative': 37, 'tf_no_fair': 34, 'tf_negative_ev': 31, 'intl_guard': 17, 'price_band': 6, 'block:late': 4, 'refill_cooldown': 4, 'block:account_risk': 2, 'block:pilot_meter_unavailable': 1, 'directional:marginal_ev_not_positive': 1}
+
+REQUESTS (last heartbeat): budget 1.0/s, sent 0.241/s, by route {'GET /v1/rfqs': 101, 'GET /v1/portfolio/positions': 366, 'GET /v1/orders/open': 664, 'GET /v1/incentives/earnings': 3, 'GET /v1/portfolio/activities': 281, 'GET /v1/account/balances': 3, 'POST /v1/order/preview': 46, 'POST /v1/orders': 46, 'GET /v1/order/:id': 292, 'POST /v1/order/:id/cancel': 43}, deferred {'GET /v1/rfqs': 23, 'POST /v1/order/preview': 4, 'GET /v1/portfolio/positions': 1}

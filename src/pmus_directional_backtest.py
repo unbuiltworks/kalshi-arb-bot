@@ -112,6 +112,34 @@ SIM_DEFAULTS: Dict[str, Any] = {
     # {"slots": N, "stop": usd, "unpaired": usd, "alloc": bool,
     #  "sel_s": 20, "margin": 0.25, "fraction": 0.9, "armed_hold_s": 60}
     "scale": None,
+    # ---- INVENTORY / QUEUE STUDY (29 Nov, INVENTORY_QUEUE_20261129.md);
+    # every key below is OFF by default and earlier results reproduce.
+    # place / cancel latency taken from the live log (None = latency_s for
+    # both, as before): Window A decision -> ORDER 0.8-1.0 s per order,
+    # cancel_ms 525 (+54 queue), fills seen 0.5-5.1 s late.
+    "place_latency_s": None, "cancel_latency_s": None,
+    # the live loop steps a market about every 5 s; None = every frame
+    "step_s": None,
+    # engine PMUS_RN1_REFRESH_TOL_TICKS: a resting opening/extension bid
+    # within this many ticks of its target is KEPT (queue priority) when
+    # it is deeper than the target, or -- when it is dearer -- still has
+    # the full required edge against the current conservative fair, is
+    # not shallower than a bid may rest now, passes the international
+    # guard and the pair cap. A bid whose target vanished is never kept.
+    "refresh_tol_ticks": 0,
+    # queue model, attribution of a displayed-size DECREASE at our level
+    # that trades do not explain (a cancel): "prob" = hftbacktest's
+    # power-law share (default), "ahead" = every cancel was ahead of us
+    # (optimistic), "behind" = cancels come from behind us while anything
+    # rests behind (pessimistic).
+    "queue_cancel": "prob",
+    # shared signed-request budget (token bucket; None = unlimited, as
+    # before): {"rps": spare requests/s after the loop's own reads,
+    # "burst": bucket size, "place": requests per new order, "cancel":
+    # requests per cancel}. Cancels always go (critical class) and can
+    # take the bucket negative; a placement without tokens is deferred to
+    # a later frame, exactly like the live BudgetDeferred.
+    "req_budget": None,
 }
 
 
@@ -215,6 +243,15 @@ class Market:
         self.scale_score: Optional[float] = None
         self.scale_t = 0.0
         self.cancels = 0
+        self.req: Optional[dict] = None       # shared request bucket (run())
+        self._ctx: Optional[dict] = None      # book context for _replace
+        self._step_t = -1e18                  # last order-changing step
+        self._cx: Dict[tuple, float] = {}     # (side, px) -> cancel time
+        self.unbal_t: Optional[float] = None  # unpaired since
+        self.pair_s: List[float] = []         # seconds each imbalance lasted
+        self.q_lost = 0.0                     # queue progress given up
+        self.q_kept = 0.0                     # queue progress kept by tol
+        self.requests = 0
 
     # fair band exactly as Engine.intl_fair_band (on recorded samples)
     def band(self, t: float, mid: Optional[D]) -> Optional[dict]:
@@ -288,6 +325,11 @@ class Market:
                 n_ = float(self.sim["queue_power"])
                 fb, ff = back ** n_, max(front, 0.0) ** n_
                 prob = 1.0 if fb + ff <= 0 else fb / (fb + ff)
+                qc_ = self.sim.get("queue_cancel") or "prob"
+                if qc_ == "ahead":
+                    prob = 0.0          # every cancel was ahead of us
+                elif qc_ == "behind":
+                    prob = 1.0          # cancels come from behind first
                 front = front - (1.0 - prob) * chg + \
                     min(back - prob * chg, 0.0)
             front = min(front, lvl)
@@ -332,6 +374,12 @@ class Market:
         self.cost[side] += px * q
         self.spend += px * q
         self.last_fill_t[side] = t
+        if self.pos["YES"] != self.pos["NO"]:
+            if self.unbal_t is None:
+                self.unbal_t = t
+        elif self.unbal_t is not None:
+            self.pair_s.append(t - self.unbal_t)
+            self.unbal_t = None
         vm = (f["yes_bid"] + f["yes_ask"]) / 2
         fz = self.fair_now
         self.fills.append({"t": t, "side": side, "px": px, "qty": q,
@@ -364,6 +412,7 @@ class Market:
         self.tf_fh.clear()
         self.mid_hist.clear()
         self.vmid.clear()
+        self._cx.clear()
         self.gaps.append((prev, t))
 
     def fills_at(self, f: dict) -> None:
@@ -485,6 +534,11 @@ class Market:
             self.touch_edge = max(mid - f["yes_bid"],
                                   f["yes_ask"] - mid) - need0
             self.touch_t = t
+        st_ = self.sim.get("step_s")
+        if st_ and t - self._step_t < float(st_):
+            # the live loop has not come round to this market yet: its
+            # orders stand as they are (fills and histories go on)
+            return
         qc = dict(PRODUCTION_CFG)
         extra = {"YES": 0, "NO": 0}
         prob0 = None
@@ -544,6 +598,11 @@ class Market:
             qc["refill_cooldown_s"] = float(self.policy["pair_reopen"])
         if self.policy.get("refill_cooldown_s") is not None:
             qc["refill_cooldown_s"] = float(self.policy["refill_cooldown_s"])
+        if self.policy.get("complete_exact"):
+            # engine PMUS_RN1_COMPLETE_EXACT: a completion is sized to the
+            # imbalance (never above the ordinary clip), whatever a pause
+            # or a volatility shrink did to the opening size
+            qc["complete_clip"] = PRODUCTION_CFG["qty"]
         if self.policy.get("size_edge_complete"):
             # engine PMUS_RN1_EDGE_CLIP_QTY: completions sized to the
             # imbalance up to the edge clip
@@ -578,6 +637,17 @@ class Market:
                     want[s_] = None
                     self._why[s_] = "paused"
                     self.decisions["paused"] += 1
+        if p_sides and self.policy.get("inv_pause_heavy") and \
+                self.pos["YES"] != self.pos["NO"]:
+            # engine PMUS_RN1_INV_PAUSE_HEAVY: while the price is moving
+            # fast a market that already holds an unpaired leg does not
+            # add to it (pause-depth otherwise re-places a deeper same-side
+            # extension on every pass); the completion is untouched
+            hv_ = "YES" if self.pos["YES"] > self.pos["NO"] else "NO"
+            if want[hv_] is not None and want[hv_]["role"] != "complete":
+                want[hv_] = None
+                self._why[hv_] = "paused_heavy"
+                self.decisions["paused_heavy"] += 1
         if not self.allow_new:
             for s_ in ("YES", "NO"):
                 if want[s_] is not None and want[s_]["role"] != "complete":
@@ -649,6 +719,28 @@ class Market:
                 want[s] = None
                 self._why[s] = why
                 self.decisions[why] += 1
+        ad_ = self.policy.get("adapt_size")
+        if ad_:
+            # engine PMUS_RN1_ADAPT_SIZE_EDGE_USD (+ _BEHIND_TICKS): the
+            # full clip only when the bid has this much edge BEYOND the
+            # required edge (and, optionally, rests no further than n
+            # ticks behind its touch); otherwise one contract. Never above
+            # the clip.
+            for s in ("YES", "NO"):
+                tg = want[s]
+                if tg is None or tg["role"] == "complete":
+                    continue
+                fc = self._fair_side(s)
+                one_ = max(D(str(self.sim["min_qty"])), ONE)
+                if fc is None or D(str(tg["qty"])) <= one_:
+                    continue
+                extra_ = fc - tg["px"] - self._tf_need(s, tg["qty"])
+                tch_ = f["yes_bid"] if s == "YES" else ONE - f["yes_ask"]
+                far_ = ad_.get("behind") is not None and \
+                    tch_ - tg["px"] > tick * int(ad_["behind"])
+                if extra_ < D(str(ad_.get("edge", "0"))) or far_:
+                    want[s] = dict(tg, qty=one_)
+                    self.decisions["adapt_small"] += 1
         if self.policy.get("inside"):
             want = self._inside_pair_cap(want)
         prob = None
@@ -680,12 +772,38 @@ class Market:
         lq = {sd: (D(str(want[sd]["qty"])) if want.get(sd) is not None and
                    want[sd]["role"] != "complete" else ZERO)
               for sd in ("YES", "NO")}
+        inv_l = bool(self.policy.get("inv_ladder"))
         for l_ in ladder:
             if l_["role"] != "complete":
                 lq[l_["side"]] += D(str(l_["qty"]))
-            why = None if l_["role"] == "complete" else \
-                self._tf_why(l_["side"], l_["px"], mid, vm_now, tick,
-                             lq[l_["side"]])
+            sd_ = l_["side"]
+            behind_c = want.get(sd_) is not None and \
+                want[sd_]["role"] == "complete"
+            if inv_l and behind_c and l_["role"] != "complete":
+                # engine PMUS_RN1_INV_LADDER: an OPENING level behind a
+                # completion is more than the imbalance needs. It stays
+                # only as a fresh opening in its own right: at a price the
+                # opening ladder of a flat book would use (not n ticks
+                # under a pair-cap-bound completion far from the touch)
+                # and with the full edge counted as if the completion in
+                # front of it had filled.
+                od_ = "NO" if sd_ == "YES" else "YES"
+                need_q = max(ZERO, self.pos[od_] - self.pos[sd_])
+                tch_ = f["yes_bid"] if sd_ == "YES" else ONE - f["yes_ask"]
+                dd_ = int((qc.get("depth_ticks_side") or {}).get(
+                    sd_, qc.get("depth_ticks", 1)))
+                floor_ = tch_ - tick * (dd_ + (int(
+                    self.sim["ladder_levels"]) - 1) * int(
+                    self.sim["ladder_step_ticks"]))
+                why = "inv_ladder_far" if l_["px"] < floor_ else \
+                    self._tf_why(sd_, l_["px"], mid, vm_now, tick,
+                                 need_q + lq[sd_], own=l_["qty"])
+                if why and not why.startswith("inv_"):
+                    why = "inv_ladder_edge"
+            else:
+                why = None if l_["role"] == "complete" else \
+                    self._tf_why(l_["side"], l_["px"], mid, vm_now, tick,
+                                 lq[l_["side"]], own=l_["qty"])
             if why:
                 self.decisions[why] += 1
             else:
@@ -759,6 +877,13 @@ class Market:
                             targets)
         if self.risk is not None:
             targets = self.risk.filter(self, targets, t)
+        self._ctx = {
+            "touch": {"YES": f["yes_bid"], "NO": ONE - f["yes_ask"]},
+            "depth": {sd: int((qc.get("depth_ticks_side") or {}).get(
+                sd, qc.get("depth_ticks", 1))) for sd in ("YES", "NO")},
+            "mid": mid, "vm": vm_now, "margin": margin, "tick": tick,
+            "pair_cap": D(str(qc["pair_cap"]))}
+        self._step_t = t
         self._replace(targets, t)
 
     # ------------------------------------------------ throughput levers
@@ -863,7 +988,7 @@ class Market:
             return None
         return mid if s == "YES" else ONE - mid
 
-    def _tf_need(self, s: str, qty: Any = 0) -> D:
+    def _tf_need(self, s: str, qty: Any = 0, own: Any = None) -> D:
         pol = self.policy
         o = "NO" if s == "YES" else "YES"
         unp = max(ZERO, self.pos[s] + D(str(qty or 0)) - self.pos[o])
@@ -871,8 +996,23 @@ class Market:
         return D(str(pol.get("ev_fill_loss", "0"))) + \
             D(str(pol.get("edge_min") or "0")) + \
             D(str(pol.get("conc", "0"))) * unp + \
+            self._held_premium(s, qty, own) + \
             (D(str(pol.get("dog_extra", "0")))
              if fm is not None and fm < D("0.5") else ZERO)
+
+    def _held_premium(self, s: str, qty: Any = 0, own: Any = None) -> D:
+        """Engine PMUS_RN1_INV_EXT_PREMIUM_USD: extra edge per unpaired
+        contract ALREADY in front of this bid on its side (held inventory
+        plus the levels ahead of it), so the first clip of a flat or
+        balanced book carries none. `conc` (PMUS_RN1_TF_CONC_USD) counts
+        the bid's own contracts too and therefore taxes every opening."""
+        ch = D(str(self.policy.get("conc_held", "0")))
+        if ch <= 0:
+            return ZERO
+        o = "NO" if s == "YES" else "YES"
+        q_ = D(str(qty or 0))
+        own_ = q_ if own is None else D(str(own))
+        return ch * max(ZERO, self.pos[s] + q_ - own_ - self.pos[o])
 
     def _reprice(self, f: dict, q: dict, qc: dict, tick: D, p_sides: set,
                  t: float) -> dict:
@@ -1024,7 +1164,7 @@ class Market:
             T["mkt_pass"] += dt
 
     def _tf_why(self, s: str, px: D, mid: Optional[D], vm_now: D,
-                tick: D, qty: Any = 0) -> Optional[str]:
+                tick: D, qty: Any = 0, own: Any = None) -> Optional[str]:
         pol = self.policy
         fair_s = None if mid is None else (mid if s == "YES" else ONE - mid)
         if pol.get("tf_conservative"):
@@ -1039,6 +1179,7 @@ class Market:
             need = D(str(pol.get("ev_fill_loss", "0"))) + \
                 D(str(pol["edge_min"])) + \
                 D(str(pol.get("conc", "0"))) * unp + \
+                self._held_premium(s, qty, own) + \
                 (D(str(pol.get("dog_extra", "0"))) if fm < D("0.5")
                  else ZERO)
             if fair_s - px < need:
@@ -1076,8 +1217,79 @@ class Market:
             if self.decisions.get("placed", 0) > n_p0:
                 self.decisions["place_steps"] += 1
 
+    def _req_take(self, t: float, cost: float, force: bool) -> bool:
+        """Shared signed-request bucket (SIM req_budget). A cancel is
+        forced (critical class); a placement needs the tokens."""
+        r = self.req
+        if r is None:
+            self.requests += int(cost)
+            return True
+        r["tok"] = min(r["burst"], r["tok"] + max(0.0, t - r["t"]) *
+                       r["rps"])
+        r["t"] = max(r["t"], t)
+        if not force and r["tok"] < cost:
+            return False
+        r["tok"] -= cost
+        self.requests += int(cost)
+        return True
+
+    def _refresh_ok(self, k: tuple, o: dict, tg: Mapping[str, Any],
+                    targets: Mapping[tuple, dict]) -> bool:
+        """SIM refresh_tol_ticks: may the resting bid `o` stand in for its
+        target `tg` (same side and level, a different price within the
+        tolerance)? Deeper than a target that passed every gate: yes.
+        Dearer: only with the full required edge against the CURRENT
+        conservative fair at ITS price, not shallower than a bid may rest
+        now (pause depth included), inside the international guard, the
+        pair cap and the per-market caps."""
+        c = self._ctx
+        px, side = o["px"], k[0]
+        if c is None or px < D(str(PRODUCTION_CFG["px_min"])) or \
+                px > D(str(PRODUCTION_CFG["px_max"])):
+            return False
+        if px <= D(str(tg["px"])):
+            return True
+        tick = c["tick"]
+        if px > c["touch"][side] - c["depth"][side] * tick:
+            return False
+        mid = c["mid"]
+        if mid is None:
+            return False
+        fair_s = mid if side == "YES" else ONE - mid
+        if px > fair_s - c["margin"]:
+            return False
+        cum = sum((D(str(x["qty"])) for (sd, lv), x in targets.items()
+                   if sd == side and lv <= k[1] and
+                   x.get("role") != "complete"), ZERO)
+        if self.policy.get("edge_min") is None or \
+                self._fair_side(side) is None or \
+                self._tf_why(side, px, mid, c["vm"], tick, cum,
+                             own=tg["qty"]) is not None:
+            return False
+        od = "NO" if side == "YES" else "YES"
+        others = [D(str(x["px"])) for (sd, _lv), x in targets.items()
+                  if sd == od and x.get("role") != "complete"] + \
+            [x["px"] for x in self.orders.values()
+             if x["side"] == od and x["role"] != "complete"]
+        if others and px + max(others) > c["pair_cap"]:
+            return False
+        trial = [(sd, px if (sd, lv) == k else D(str(x["px"])),
+                  D(str(x["qty"])), x.get("role") == "complete")
+                 for (sd, lv), x in targets.items()]
+        cm = RN1.committed(self.pos, self.cost, trial, c["pair_cap"])
+        return cm["spend"] <= D(str(PRODUCTION_CFG["per_market_usd"])) and \
+            cm["unmatched"] <= D(str(PRODUCTION_CFG["residual_cap_usd"]))
+
     def _replace_inner(self, targets: Mapping[tuple, dict], t: float,
                        lat: float, rt: D, kd: D) -> None:
+        pl_, cl_ = self.sim.get("place_latency_s"), \
+            self.sim.get("cancel_latency_s")
+        seq = pl_ is not None or cl_ is not None
+        lat_p = lat if pl_ is None else float(pl_)
+        lat_c = lat if cl_ is None else float(cl_)
+        tol = self.tick * int(self.sim.get("refresh_tol_ticks") or 0)
+        rq = self.sim.get("req_budget") or {}
+        n_cancel = 0
         for k, o in list(self.orders.items()):
             tg = targets.get(k)
             if tg is not None and abs(tg["px"] - o["px"]) < rt and \
@@ -1090,16 +1302,49 @@ class Market:
                     o["left"] <= D(str(tg["qty"])):
                 self.decisions["kept_deeper"] += 1
                 continue                 # resting below target: kept
-            o["dies_t"] = t + lat
+            if tol > 0 and tg is not None and tg.get("role") == o["role"] \
+                    and o["role"] != "complete" and \
+                    abs(D(str(tg["px"])) - o["px"]) <= tol and \
+                    o["left"] <= D(str(tg["qty"])) and \
+                    self._refresh_ok(k, o, tg, targets):
+                self.decisions["kept_tol"] += 1
+                if o.get("front0") is not None and \
+                        o.get("front") is not None:
+                    self.q_kept += max(0.0, float(o["front0"]) -
+                                       float(o["front"]))
+                continue                 # within the refresh tolerance
+            n_cancel += 1
+            o["dies_t"] = t + (lat_c * n_cancel if seq else lat)
             o["cancel_why"] = "repriced" if tg is not None else \
                 (getattr(self, "_why", None) or {}).get(k[0]) or "no_target"
             self.dying.append(o)
             self.cancels += 1
+            self._req_take(t, float(rq.get("cancel", 2)), True)
+            self._cx[(o["side"], o["px"])] = t
+            if o.get("front0") is not None and o.get("front") is not None:
+                self.q_lost += max(0.0, float(o["front0"]) -
+                                   float(o["front"]))
             del self.orders[k]
-        for k, tg in targets.items():
+        order = list(targets.items())
+        cfirst = bool(self.policy.get("completion_first"))
+        c_unplaced = False
+        if cfirst:
+            # engine PMUS_RN1_COMPLETION_FIRST: the completion is sent
+            # first, and while one still has to be placed this market's
+            # openings and extensions wait for the next pass
+            order.sort(key=lambda it: 0 if it[1].get("role") == "complete"
+                       else 1)
+            c_unplaced = any(x.get("role") == "complete" and
+                             k_ not in self.orders for k_, x in order)
+        n_place = 0
+        for k, tg in order:
             if k in self.orders:
                 continue
-            if self.pace is not None and tg.get("role") != "complete":
+            is_c = tg.get("role") == "complete"
+            if c_unplaced and not is_c:
+                self.decisions["yield_to_completion"] += 1
+                continue
+            if self.pace is not None and not is_c:
                 n_, h_ = self.pace
                 while h_ and t - h_[0] >= 60.0:
                     h_.popleft()
@@ -1107,20 +1352,35 @@ class Market:
                     self.decisions["paced"] += 1
                     continue
                 h_.append(t)
-            if self.risk is not None and tg.get("role") != "complete" \
+            if self.risk is not None and not is_c \
                     and not self.risk.gate(self, tg, t):
                 self.decisions["risk_gate"] += 1
                 continue
-            self.orders[k] = {"side": tg["side"], "px": D(str(tg["px"])),
+            if not self._req_take(t, float(rq.get("place", 2)), False):
+                self.decisions["deferred_complete" if is_c
+                               else "deferred_open"] += 1
+                if is_c:
+                    continue
+                break                    # BudgetDeferred ends the pass
+            n_place += 1
+            px_ = D(str(tg["px"]))
+            if t - self._cx.get((tg["side"], px_), -1e18) <= 30.0:
+                self.decisions["replace_same_px_30s"] += 1
+            self.orders[k] = {"side": tg["side"], "px": px_,
                               "left": D(str(tg["qty"])),
                               "inside": bool(tg.get("inside")),
                               "role": tg.get("role"),
                               "level": tg.get("level", 0),
-                              "active_t": t + lat, "dies_t": None,
+                              "active_t": t + (lat_c * n_cancel +
+                                               lat_p * n_place
+                                               if seq else lat),
+                              "dies_t": None,
                               "placed_t": t}
             if self.sim.get("decompose"):
                 self.order_log.append(self.orders[k])
             self.decisions["placed"] += 1
+            self.decisions["placed_complete" if is_c
+                           else "placed_open"] += 1
 
     def result(self) -> Dict[str, Any]:
         y, n = self.pos["YES"], self.pos["NO"]
@@ -1152,6 +1412,11 @@ class Market:
                 "decisions": dict(self.decisions),
                 "cancels": self.cancels,
                 "stale_fills": self.stale_fills,
+                "requests": self.requests,
+                "pair_s": [round(x, 1) for x in self.pair_s],
+                "unpaired_open_since": self.unbal_t,
+                "queue_lost": round(self.q_lost, 2),
+                "queue_kept": round(self.q_kept, 2),
                 **({"fill_list": list(self.fills)}
                    if self.sim.get("keep_fills") else {})}
 
@@ -1330,6 +1595,13 @@ def run(frames_by_slug: Mapping[str, List[dict]],
         pace = (int(s["open_pace_per_min"]), deque())
         for m_ in mk.values():
             m_.pace = pace
+    if s.get("req_budget"):
+        rb = dict(s["req_budget"])
+        req = {"rps": float(rb.get("rps", 0.6)),
+               "burst": float(rb.get("burst", 6)),
+               "tok": float(rb.get("burst", 6)), "t": -1e18}
+        for m_ in mk.values():
+            m_.req = req
     scale = s.get("scale")
     risk = ScaleRisk(scale) if scale else None
     tracked: Dict[str, float] = {}        # slug -> since (scale slots)

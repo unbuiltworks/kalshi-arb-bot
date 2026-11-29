@@ -53,6 +53,7 @@ from src import pmus_batch_orders as BO  # noqa: E402
 from src import pmus_private_ws as PWS  # noqa: E402
 from src import pmus_request_scheduler as RS  # noqa: E402
 from src import pmus_sports_scale as SC  # noqa: E402
+from src import pmus_inv_queue as IQ  # noqa: E402  (default OFF)
 import sys as _sys  # noqa: E402
 _SELF = _sys.modules[__name__]
 
@@ -8744,7 +8745,8 @@ class Engine:
     def rn1_trading_first_why(self, slug: str, mk: Dict[str, Any],
                               side: str, px: Any, tick: Any,
                               prob: Optional[Mapping[str, Any]],
-                              qty: Any = 0) -> Optional[str]:
+                              qty: Any = 0, own_qty: Any = None,
+                              pos_adj: Any = 0) -> Optional[str]:
         """None = the exposure-adding bid passes RN1_TRADING_FIRST, else the
         refusal reason. Records the pre-reward trading edge (reward EV is
         never part of it)."""
@@ -8761,6 +8763,12 @@ class Engine:
                       D(str(pos.get(other) or 0)))
             need = RN1_TF_EDGE_USD + RN1_TF_CONC_USD * unp + (
                 RN1_TF_DOG_EXTRA_USD if fair_m < D("0.5") else D(0))
+            if IQ.INV_EXT_PREMIUM_USD > 0:
+                # INVENTORY/QUEUE HOOK: more edge per unpaired contract
+                # already in front of this bid (never less than before)
+                need += IQ.ext_premium(
+                    D(str(pos.get(side) or 0)) + D(str(pos_adj or 0)),
+                    pos.get(other), qty, own_qty)
             rec = mk.setdefault("_tf_last", {})
             rec[side] = {"px": str(px), "fair_conservative": str(fair_c),
                          "trading_edge": str(edge), "required": str(need),
@@ -8903,6 +8911,241 @@ class Engine:
             return kept
         except Exception:                                 # noqa: BLE001
             return ladder
+
+    # ------------------------------------------------------------------
+    # INVENTORY/QUEUE HOOKS (src/pmus_inv_queue.py; every flag default OFF)
+    def rn1_iq_edge_at(self, slug: str, mk: Dict[str, Any], side: str,
+                       px: Any, tick: Any,
+                       prob: Optional[Mapping[str, Any]], qty: Any,
+                       own_qty: Any = None, pos_adj: Any = 0) -> bool:
+        """True only when a bid at `px` passes the WHOLE trading-first
+        test now (full required edge against the conservative fair,
+        weakening / favourite / falling filters) on its own edge -- a
+        cross-outcome hedge exception does not count. The decision record
+        (`_tf_last`) is left exactly as it was."""
+        if not RN1_TRADING_FIRST or prob is None:
+            return False
+        rec = mk.get("_tf_last")
+        had = rec is not None
+        saved = dict(rec) if had else None
+        try:
+            why = self.rn1_trading_first_why(slug, mk, side, px, tick, prob,
+                                             qty, own_qty=own_qty,
+                                             pos_adj=pos_adj)
+            r = (mk.get("_tf_last") or {}).get(side) or {}
+            return why is None and \
+                D(str(r.get("trading_edge"))) >= D(str(r.get("required")))
+        except Exception:                                 # noqa: BLE001
+            return False
+        finally:
+            if had:
+                rec.clear()
+                rec.update(saved)
+            else:
+                mk.pop("_tf_last", None)
+
+    def rn1_iq_refresh_keep(self, slug: str, mk: Dict[str, Any],
+                            o: Mapping[str, Any], side: str,
+                            tg: Mapping[str, Any], level: int,
+                            targets: list, bbo: Mapping[str, Any],
+                            tick: Any, qcfg: Mapping[str, Any],
+                            prob: Optional[Mapping[str, Any]]) -> bool:
+        """PMUS_RN1_REFRESH_TOL_TICKS: may the resting opening/extension
+        bid `o` stand in for the still-wanted target `tg` at a different
+        price? Any doubt or error: False (cancel and re-place, as today)."""
+        try:
+            t = D(str(tick))
+            px = D(str(o["px"]))
+            how = IQ.refresh_direction(px, tg["px"], t)
+            if how is None or px < D(str(RN1.PX_MIN)) or \
+                    px > D(str(RN1.PX_MAX)):
+                return False
+            if how in ("same", "deeper"):
+                # deeper than a target that passed every test: the edge is
+                # larger, every cap and the pair cost smaller
+                return True
+            # DEARER than the target: every price test again, at ITS price
+            touch = D(str(bbo["bid"])) if side == "YES" \
+                else ONE - D(str(bbo["ask"]))
+            depth = int((qcfg.get("depth_ticks_side") or {}).get(
+                side, qcfg.get("depth_ticks", RN1.DEPTH_TICKS)))
+            if px > touch - depth * t:
+                return False          # shallower than a bid may rest now
+            cum = sum((D(str(x["qty"])) for sd_, x, lv_ in targets
+                       if sd_ == side and lv_ <= level and
+                       x.get("role") != "complete"), D(0))
+            other = "NO" if side == "YES" else "YES"
+            adj = D(0)
+            if IQ.INV_LADDER and any(
+                    sd_ == side and x.get("role") == "complete"
+                    for sd_, x, _lv in targets):
+                # a level behind a completion: judged as a fresh opening
+                adj = max(D(0), D(str(mk["pos"][other])) -
+                          D(str(mk["pos"][side])))
+            if not self.rn1_iq_edge_at(slug, mk, side, px, t, prob, cum,
+                                       own_qty=tg.get("qty"), pos_adj=adj):
+                return False          # never keep a bid without the edge
+            if self.guard is not None and not self.guard.verdict(
+                    slug, {side: px}, t)["ok"]:
+                return False
+            partners = [D(str(x["px"])) for sd_, x, _lv in targets
+                        if sd_ == other] + \
+                [D(str(x["px"])) for x in mk["orders"].values()
+                 if x.get("open") and x.get("side") == other]
+            if partners and px + RN1.fee(px, RN1.MAKER_FEE_RATE) + \
+                    max(partners) > D(str(RN1.PAIR_CAP)):
+                return False
+            trial = [(sd_, px if x is tg else D(str(x["px"])),
+                      D(str(x["qty"])), x.get("role") == "complete")
+                     for sd_, x, _lv in targets]
+            c = RN1.committed(mk["pos"], mk["cost"], trial)
+            oth = self.rn1_campaign_exposure(exclude=slug)
+            tol = D("0.000001")
+            return not (
+                c["spend"] > D(str(RN1.PER_MARKET_USD)) + tol or
+                c["unmatched"] > D(str(RN1.RESIDUAL_CAP_USD)) + tol or
+                oth["spend"] + c["spend"] >
+                D(str(RN1.TOTAL_SPEND_USD)) + tol or
+                oth["unmatched"] + c["unmatched"] >
+                D(str(RN1.TOTAL_UNMATCHED_USD)) + tol)
+        except Exception:                                 # noqa: BLE001
+            return False
+
+    def rn1_iq_refresh_match(self, slug: str, mk: Dict[str, Any],
+                             o: Mapping[str, Any], left: Any,
+                             targets: list, matched: set,
+                             bbo: Mapping[str, Any], tick: Any,
+                             qcfg: Mapping[str, Any],
+                             prob: Optional[Mapping[str, Any]]
+                             ) -> Optional[int]:
+        """Index of the still-unmatched opening/extension target this
+        resting bid may stand in for under the refresh tolerance, or None.
+        A bid placed as ladder level k answers only for level k; one with
+        no recorded level takes the nearest target, a deeper keep before a
+        dearer one."""
+        try:
+            px = D(str(o["px"]))
+            lv0 = o.get("iq_lv")
+            cands = []
+            for i, (sd, tg, lv) in enumerate(targets):
+                if i in matched or sd != o.get("side") or \
+                        tg.get("role") == "complete" or \
+                        D(str(left)) > D(str(tg["qty"])) or \
+                        (lv0 is not None and int(lv0) != int(lv)):
+                    continue
+                how = IQ.refresh_direction(px, tg["px"], tick)
+                if how is None:
+                    continue
+                cands.append((abs(D(str(tg["px"])) - px),
+                              0 if how != "dearer" else 1, i, sd, tg, lv))
+            for _g, _d, i, sd, tg, lv in sorted(cands, key=lambda c: c[:3]):
+                if self.rn1_iq_refresh_keep(slug, mk, o, sd, tg, lv,
+                                            targets, bbo, tick, qcfg, prob):
+                    return i
+            return None
+        except Exception:                                 # noqa: BLE001
+            return None
+
+    def rn1_iq_stop_room_ok(self, slug: str, face_usd: Any) -> bool:
+        """The campaign loss stop, counting resting bids at the exact
+        valuation, with `face_usd` more at risk AT FULL COST (a fresh
+        opening is not offset by the leg it does not yet pair with). No
+        stop in force = nothing to exceed here (the final gate stays the
+        limit on the order itself). Unreadable = refuse."""
+        try:
+            if not (RN1_LOSS_STOP_COUNTS_RESTING and PILOT_LOSS_USD > 0):
+                return True
+            from src import pmus_pilot_pnl as PP
+            worst = PP.book_worst_case(self.b.d.get("markets") or {},
+                                       self.since) - \
+                self.own_resting_worst() - D(str(face_usd))
+            if RN1_SOCCER:
+                worst += self.rn1_soccer_book_adjust()
+            return bool(worst.is_finite() and
+                        worst > -D(str(PILOT_LOSS_USD)))
+        except Exception:                                 # noqa: BLE001
+            return False
+
+    def rn1_iq_ladder(self, slug: str, mk: Dict[str, Any],
+                      q: Dict[str, Any], want: Mapping[str, Any],
+                      ladder: list, bbo: Mapping[str, Any], tick: Any,
+                      qcfg: Mapping[str, Any],
+                      prob: Optional[Mapping[str, Any]]) -> list:
+        """PMUS_RN1_INV_LADDER: an OPENING level behind a completion bid
+        is kept only (a) at a price the opening ladder of a flat book
+        would use now, (b) with the full trading-first edge counted as if
+        the completion ahead of it had filled, and (c) inside the campaign
+        loss stop valued at its full cost. Everything else is unchanged.
+        Any error drops the level (fewer orders, never more)."""
+        out, refused = [], []
+        face = D(0)
+        ahead = {"YES": D(0), "NO": D(0)}
+        t = D(str(tick))
+        for l_ in ladder:
+            sd = l_["side"]
+            tg = want.get(sd)
+            if l_.get("role") == "complete" or tg is None or \
+                    tg.get("role") != "complete":
+                out.append(l_)
+                continue
+            why = None
+            try:
+                od = "NO" if sd == "YES" else "YES"
+                need_q = max(D(0), D(str(mk["pos"][od])) -
+                             D(str(mk["pos"][sd])))
+                touch = D(str(bbo["bid"])) if sd == "YES" \
+                    else ONE - D(str(bbo["ask"]))
+                depth = int((qcfg.get("depth_ticks_side") or {}).get(
+                    sd, qcfg.get("depth_ticks", RN1.DEPTH_TICKS)))
+                floor = IQ.fresh_ladder_floor(
+                    touch, depth, RN1_LADDER_LEVELS, RN1_LADDER_STEP_TICKS,
+                    t)
+                lq = D(str(l_["qty"]))
+                if D(str(l_["px"])) < floor:
+                    why = "not_a_fresh_opening_price"
+                elif not self.rn1_iq_edge_at(
+                        slug, mk, sd, l_["px"], t, prob,
+                        ahead[sd] + lq, own_qty=lq, pos_adj=need_q):
+                    why = "no_fresh_opening_edge"
+                elif not self.rn1_iq_stop_room_ok(
+                        slug, face + D(str(l_["px"])) * lq):
+                    why = "loss_stop_room"
+            except Exception as exc:                      # noqa: BLE001
+                why = "error:%s" % type(exc).__name__
+            if why:
+                refused.append({"side": sd, "level": l_.get("level"),
+                                "px": str(l_["px"]), "why": why})
+                continue
+            ahead[sd] += D(str(l_["qty"]))
+            face += D(str(l_["px"])) * D(str(l_["qty"]))
+            out.append(l_)
+        if refused:
+            q["iq_ladder_refused"] = refused
+            self._iq_ladder_refused = int(getattr(
+                self, "_iq_ladder_refused", 0)) + len(refused)
+        return out
+
+    def rn1_iq_adapt(self, mk: Dict[str, Any], side: str,
+                     tg: Dict[str, Any], bbo: Mapping[str, Any], tick: Any,
+                     min_qty: Any) -> Dict[str, Any]:
+        """PMUS_RN1_ADAPT_SIZE_*: the opening/extension that has just
+        passed the trading-first test, at one contract unless its edge
+        exceeds the required edge by the threshold (and it is near its
+        touch). Never larger than it was. Any error: the small size."""
+        try:
+            r = (mk.get("_tf_last") or {}).get(side) or {}
+            t = D(str(tick))
+            touch = D(str(bbo["bid"])) if side == "YES" \
+                else ONE - D(str(bbo["ask"]))
+            qn = IQ.adapt_qty(tg["qty"], r.get("trading_edge"),
+                              r.get("required"), min_qty,
+                              ticks_behind=(touch - D(str(tg["px"]))) / t)
+        except Exception:                                 # noqa: BLE001
+            qn = min(D(str(tg["qty"])), max(D(1), D(str(min_qty))))
+        if qn < D(str(tg["qty"])):
+            self._iq_sized = int(getattr(self, "_iq_sized", 0)) + 1
+            return dict(tg, qty=qn, why="adaptive_size")
+        return tg
 
     def rn1_ladder(self, slug: str, mk: Dict[str, Any],
                    want: Mapping[str, Any], tick: Any,
@@ -10309,6 +10552,14 @@ class Engine:
             # PMUS_RN1_PAIR_REOPEN: the pair is locked; the side that just
             # completed it may open again without the refill cooldown
             qcfg["refill_cooldown_s"] = SC.PAIR_REOPEN_COOLDOWN_S
+        if IQ.COMPLETE_EXACT and y != n:
+            # INVENTORY/QUEUE HOOK: the completion is sized to the
+            # imbalance up to the phase clip (never above the account
+            # clip), whatever a pause or a volatility shrink did to qty
+            qcfg["complete_clip"] = min(
+                D(str(rn1_max_clip())),
+                PH.qty_for(ph["phase"], pregame_qty=rn1_pregame_qty(),
+                           live_qty_now=rn1_live_qty()))
         if RN1_EDGE_CLIP_QTY > D(str(rn1_max_clip())) and y != n and \
                 RN1_TRADING_FIRST:
             # EDGE CLIP: a completion is sized to the imbalance, up to the
@@ -10338,6 +10589,12 @@ class Engine:
             if tg and tg["role"] != "complete" and RN1_PAUSE_SIDE and \
                     not RN1_PAUSE_DEPTH and side in pause_sides:
                 q["why_" + side] = str(pause_reason) + ":threatened_side"
+                tg = None
+            if tg and tg["role"] != "complete" and IQ.INV_PAUSE_HEAVY and \
+                    pause_reason and IQ.heavy_side(mk["pos"]) == side:
+                # INVENTORY/QUEUE HOOK: no same-side addition to an
+                # unpaired leg while the price is moving fast
+                q["why_" + side] = str(pause_reason) + ":inventory_heavy"
                 tg = None
             if tg and tg["role"] != "complete" and pin is not None and \
                     pin.get(slug) not in (None, side):
@@ -10394,9 +10651,18 @@ class Engine:
                 if twhy:
                     q["why_" + side] = twhy
                     tg = None
-                elif RN1_EDGE_CLIP_QTY > 0:
-                    tg = self.rn1_edge_clip(slug, mk, side, tg, want, tick,
-                                            tf_prob, pq, pause_reason, now)
+                else:
+                    if IQ.ADAPT_SIZE_EDGE_USD > 0 or \
+                            IQ.ADAPT_SIZE_BEHIND_TICKS > 0:
+                        # INVENTORY/QUEUE HOOK: the full clip only with
+                        # edge to spare (and near the touch); otherwise
+                        # one contract
+                        tg = self.rn1_iq_adapt(mk, side, tg, bbo, tick,
+                                               spec["min_qty"])
+                    if RN1_EDGE_CLIP_QTY > 0:
+                        tg = self.rn1_edge_clip(slug, mk, side, tg, want,
+                                                tick, tf_prob, pq,
+                                                pause_reason, now)
             want[side] = tg
         if SC.INSIDE and all(
                 want.get(s_) is not None and
@@ -10438,6 +10704,14 @@ class Engine:
             ladder = self.rn1_directional_ladder(slug, mk, q, want, ladder,
                                                  bbo, tick, spec["min_qty"],
                                                  dir_prob)
+        if IQ.INV_LADDER and ladder:
+            # INVENTORY/QUEUE HOOK: opening levels behind a completion
+            # stay only as fresh openings in their own right
+            if tf_prob is _TF_UNSET:
+                tf_prob = self.rn1_directional_prob(slug)
+                self.rn1_tf_note_fair(mk, tf_prob, now)
+            ladder = self.rn1_iq_ladder(slug, mk, q, want, ladder, bbo,
+                                        tick, qcfg, tf_prob)
         if RN1_TRADING_FIRST and ladder:
             if tf_prob is _TF_UNSET:
                 tf_prob = self.rn1_directional_prob(slug)
@@ -10453,7 +10727,7 @@ class Engine:
                     lq[l_["side"]] += D(str(l_.get("qty") or 0))
                     lw = self.rn1_trading_first_why(
                         slug, mk, l_["side"], l_["px"], tick, tf_prob,
-                        lq[l_["side"]])
+                        lq[l_["side"]], own_qty=l_.get("qty"))
                 if lw:
                     ref_l.append({"side": l_["side"],
                                   "level": l_.get("level"), "why": lw})
@@ -10606,6 +10880,9 @@ class Engine:
                 fair=(getattr(self, "_rn1_fair", {}) or {}).get(slug),
                 incentive=(getattr(self, "_rn1_inc", {}) or {}).get(slug),
                 reward=bool(self.rn1_reward(slug)),
+                **({"inventory_queue": {
+                    "ladder_refused": q.get("iq_ladder_refused")}}
+                   if IQ.any_on() else {}),
                 label="RN1 replica decision; orders only if every gate "
                       "and the submission lock allow")
         # reconcile: keep a resting bid within REPRICE_TICKS of target with
@@ -10617,6 +10894,7 @@ class Engine:
         targets += [(l_["side"], l_, l_["level"]) for l_ in ladder]
         stale = []
         matched: set = set()
+        iq_late: list = []
         # A side waiting out its refill cooldown keeps the deeper bids it
         # already has resting (LIVE-TESTED 2026-11-25 in replay: one fill
         # otherwise cancelled the rest of that side's ladder, so inventory
@@ -10672,10 +10950,25 @@ class Engine:
                         self._kept_deeper = int(getattr(
                             self, "_kept_deeper", 0)) + 1
                     break
+            if hit is None and IQ.REFRESH_TOL_TICKS > 0 and \
+                    not is_completion_stage(o.get("stage")):
+                iq_late.append((oid, o, left))   # INVENTORY/QUEUE HOOK
+            elif hit is None:
+                stale.append((oid, o))
+            else:
+                matched.add(hit)
+        for oid, o, left in iq_late:
+            # INVENTORY/QUEUE HOOK: quote refresh tolerance, tried only
+            # after every exact match has been made
+            hit = self.rn1_iq_refresh_match(
+                slug, mk, o, left, targets, matched, bbo, tick, qcfg,
+                None if tf_prob is _TF_UNSET else tf_prob)
             if hit is None:
                 stale.append((oid, o))
             else:
                 matched.add(hit)
+                self._kept_refresh = int(getattr(
+                    self, "_kept_refresh", 0)) + 1
         wait_sides: set = set()
         if stale:
             before = (str(mk["pos"]["YES"]), str(mk["pos"]["NO"]))
@@ -10755,13 +11048,30 @@ class Engine:
         mk.pop("idle_since", None)
         if BO.ON and hasattr(self.v, "t"):
             BO.begin(self)
+        # INVENTORY/QUEUE HOOK: sending order (unchanged when off)
+        iq_order, iq_wait = IQ.placement_order(targets, matched)
         try:
-            for i, (side, tg, _lv) in enumerate(targets):
+            for i in iq_order:
+                side, tg, _lv = targets[i]
                 if i in matched or side in wait_sides:
                     continue
+                if iq_wait and tg["role"] != "complete":
+                    self._iq_yielded = int(getattr(
+                        self, "_iq_yielded", 0)) + 1
+                    continue       # the completion goes first, alone
                 stage = {"complete": "two_sided_complete",
                          "extend": "rn1_extend"}.get(tg["role"], "rn1_open")
                 self.place(slug, side, tg["px"], tg["qty"], stage)
+                if IQ.REFRESH_TOL_TICKS > 0 and tg["role"] != "complete":
+                    # INVENTORY/QUEUE HOOK: remember which ladder level
+                    # this order was placed as (book field, flag on only)
+                    for o_ in mk["orders"].values():
+                        if o_.get("open") and "iq_lv" not in o_ and \
+                                o_.get("side") == side and \
+                                D(str(o_["px"])) == D(str(tg["px"])) and \
+                                not is_completion_stage(o_.get("stage")):
+                            o_["iq_lv"] = int(_lv)
+                            break
         finally:
             if BO.ON and BO.collecting(self):
                 BO.flush(self, log)
@@ -13464,6 +13774,13 @@ class Engine:
             extra["open_pace"] = {
                 "per_min": RN1_OPEN_PACE_PER_MIN,
                 "deferred": int(getattr(self, "open_paced", 0))}
+        if IQ.any_on():                      # INVENTORY/QUEUE HOOK
+            extra["inventory_queue"] = dict(
+                IQ.status(),
+                kept_refresh=int(getattr(self, "_kept_refresh", 0)),
+                yielded_to_completion=int(getattr(self, "_iq_yielded", 0)),
+                ladder_refused=int(getattr(self, "_iq_ladder_refused", 0)),
+                sized_small=int(getattr(self, "_iq_sized", 0)))
         if SC.ON or SC.INSIDE or SC.PAIR_REOPEN:
             extra["scale"] = SC.report(self)
         if BO.ON or BO.CANCEL_ON:

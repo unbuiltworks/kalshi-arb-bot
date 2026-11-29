@@ -1,6 +1,8 @@
 """Mechanics of the offline backtest harness (synthetic books only)."""
 from decimal import Decimal as D
 
+import pytest
+
 from src import pmus_directional_backtest as B
 
 
@@ -566,6 +568,270 @@ def test_no_fill_on_any_frame_after_a_hole_until_a_new_order_is_live():
         post = [fr(t0 + i, b, str(D(b) + D("0.02")), "0.49", "0.51")
                 for i in range(0, 30)]
         m = mk(TF, fill=rnd.choice(["touch", "through", "queue"]))
+        for f in pre + post:
+            m.fills_at(f)
+            m.decide(f, flip=False)
+        for fl in m.fills:
+            assert fl["placed_t"] is not None and fl["placed_t"] >= t0, \
+                (hole, fl)
+
+
+# ------------------------------------------------------------------
+# INVENTORY / QUEUE STUDY (29 Nov): refresh tolerance, inventory skew,
+# completion-first under a request budget, calibrated latencies, queue
+# cancel attribution. Every key default off.
+def test_inventory_queue_keys_default_off():
+    d = B.SIM_DEFAULTS
+    assert d["refresh_tol_ticks"] == 0 and d["req_budget"] is None
+    assert d["place_latency_s"] is None and d["cancel_latency_s"] is None
+    assert d["step_s"] is None and d["queue_cancel"] == "prob"
+
+
+def test_refresh_tol_keeps_deeper_and_dearer_only_with_the_edge():
+    m = mk(TF)
+    m.sim.update(refresh_tol_ticks=1, ladder_levels=3, ladder_step_ticks=2)
+    m.decide(fr(0, "0.40", "0.42", "0.49", "0.51"), flip=False)
+    px0 = {k: o["px"] for k, o in m.orders.items()}
+    assert px0 == {("YES", 0): D("0.39"), ("YES", 1): D("0.37"),
+                   ("YES", 2): D("0.35")}
+    # touch up a tick: every level is one tick deeper than target -> kept
+    m.decide(fr(1, "0.41", "0.43", "0.49", "0.51"), flip=False)
+    assert {k: o["px"] for k, o in m.orders.items()} == px0
+    assert m.cancels == 0 and m.decisions["kept_tol"] == 3
+    # touch down two ticks from there (0.39/0.41): level 0 would sit AT
+    # the touch (not allowed) -> replaced; deeper levels dearer by a tick,
+    # full edge -> kept
+    m.decide(fr(2, "0.39", "0.41", "0.49", "0.51"), flip=False)
+    assert m.orders[("YES", 0)]["px"] == D("0.38")
+    assert m.orders[("YES", 1)]["px"] == D("0.37")
+    assert m.orders[("YES", 2)]["px"] == D("0.35")
+    assert m.cancels == 1
+    # without the tolerance the same move replaces all three
+    n = mk(TF)
+    n.sim.update(ladder_levels=3, ladder_step_ticks=2)
+    for f in (fr(0, "0.40", "0.42", "0.49", "0.51"),
+              fr(1, "0.41", "0.43", "0.49", "0.51")):
+        n.decide(f, flip=False)
+    assert n.cancels == 3
+
+
+def test_refresh_tol_never_keeps_without_a_target_or_without_the_edge():
+    m = mk(TF)
+    m.sim.update(refresh_tol_ticks=3)
+    m.decide(fr(0, "0.40", "0.42", "0.49", "0.51"), flip=False)
+    assert ("YES", 0) in m.orders
+    # the fair is gone: the target is gone: cancelled whatever the tolerance
+    m.decide(fr(1, "0.40", "0.42"), flip=False)
+    assert not m.orders and m.cancels == 1
+    # dearer than target and short of the edge at its own price
+    k = mk(TF)
+    k.sim.update(refresh_tol_ticks=2)
+    k.decide(fr(0, "0.40", "0.42", "0.49", "0.51"), flip=False)
+    o = k.orders[("YES", 0)]
+    tg = {"side": "YES", "px": D("0.38"), "qty": D(2), "role": "open",
+          "level": 0}
+    k._ctx.update(touch={"YES": D("0.41"), "NO": D("0.57")})
+    assert k._refresh_ok(("YES", 0), o, tg, {("YES", 0): tg}) is True
+    k.fair_now = D("0.405")            # 1.5c at 0.39, 2.5c at 0.38
+    k._ctx["mid"] = D("0.405")
+    assert k._refresh_ok(("YES", 0), o, tg, {("YES", 0): tg}) is False
+    k.fair_now = k._ctx["mid"] = D("0.50")
+    k._ctx["depth"] = {"YES": 5, "NO": 5}            # pause depth
+    assert k._refresh_ok(("YES", 0), o, tg, {("YES", 0): tg}) is False
+
+
+def test_same_price_replacements_are_counted():
+    m = mk(TF)
+    m.decide(fr(0, "0.40", "0.42", "0.49", "0.51"), flip=False)
+    m.decide(fr(1, "0.40", "0.42"), flip=False)          # fair flickers
+    m.decide(fr(2, "0.40", "0.42", "0.49", "0.51"), flip=False)
+    assert m.decisions["replace_same_px_30s"] == 1
+    assert m.decisions["placed_open"] == 2
+
+
+def test_queue_cancel_attribution_optimistic_and_pessimistic():
+    def front(mode):
+        m = mk(fill="queue")
+        m.sim["queue_cancel"] = mode
+        _rest(m)
+        al = [["0.49", 800]]
+        m.fills_at(frq(1, "0.47", "0.49", [["0.47", 1000]], al, 0))
+        # 2000 more join behind us, then 600 leave with no trade
+        m.fills_at(frq(2, "0.47", "0.49", [["0.47", 3000]], al, 0))
+        m.fills_at(frq(3, "0.47", "0.49", [["0.47", 2400]], al, 0))
+        return m.orders[("YES", 0)]["front"]
+    a, p, b = front("ahead"), front("prob"), front("behind")
+    assert a == 400.0 and b == 1000.0 and a <= p <= b
+
+
+def test_place_and_cancel_latency_are_separate_and_sequential():
+    m = mk(TF)
+    m.sim.update(place_latency_s=0.9, cancel_latency_s=0.55,
+                 ladder_levels=3, ladder_step_ticks=2)
+    m.decide(fr(0, "0.40", "0.42", "0.49", "0.51"), flip=False)
+    acts = sorted(o["active_t"] for o in m.orders.values())
+    assert acts == pytest.approx([0.9, 1.8, 2.7])
+    m.decide(fr(10, "0.44", "0.46", "0.49", "0.51"), flip=False)
+    dies = sorted(o["dies_t"] for o in m.dying)
+    assert dies == pytest.approx([10.55, 11.1, 11.65])
+    # the new orders go out after the three cancels
+    assert min(o["active_t"] for o in m.orders.values()) == \
+        pytest.approx(10 + 3 * 0.55 + 0.9)
+
+
+def test_step_s_holds_orders_between_loop_passes():
+    m = mk(TF)
+    m.sim["step_s"] = 5.0
+    m.decide(fr(0, "0.40", "0.42", "0.49", "0.51"), flip=False)
+    m.decide(fr(3, "0.43", "0.45", "0.49", "0.51"), flip=False)
+    assert m.orders[("YES", 0)]["px"] == D("0.39")       # not yet
+    m.decide(fr(6, "0.43", "0.45", "0.49", "0.51"), flip=False)
+    assert m.orders[("YES", 0)]["px"] == D("0.42")
+
+
+def test_request_budget_defers_placements_never_cancels():
+    f1 = [fr(t, "0.40", "0.42", "0.49", "0.51") for t in range(0, 4)]
+    frames = {"aec-x-%s-z" % k: [dict(f, t=f["t"] + i * 0.01) for f in f1]
+              for i, k in enumerate("abcd")}
+    meta = {s: {"tick": "0.01", "outcome_yes": 1, "flip": False}
+            for s in frames}
+    free = B.run(frames, meta, TF, {"ladder_levels": 1})
+    tight = B.run(frames, meta, TF, {
+        "ladder_levels": 1,
+        "req_budget": {"rps": 0.0, "burst": 4, "place": 2, "cancel": 2}})
+    n = lambda r, k: sum(int(x["decisions"].get(k, 0))  # noqa: E731
+                         for x in r["rows"])
+    assert n(free, "placed") == 4 and n(tight, "placed") == 2
+    assert n(tight, "deferred_open") > 0
+    assert sum(x["requests"] for x in tight["rows"]) == 4
+    # a cancel always goes, even with an empty bucket
+    m = mk(TF)
+    m.req = {"rps": 0.0, "burst": 2.0, "tok": 2.0, "t": 0.0}
+    m.sim["req_budget"] = {"place": 2, "cancel": 2}
+    m.decide(fr(0, "0.40", "0.42", "0.49", "0.51"), flip=False)
+    assert m.orders and m.req["tok"] == 0.0
+    m.decide(fr(1, "0.40", "0.42"), flip=False)
+    assert not m.orders and m.cancels == 1 and m.req["tok"] == -2.0
+
+
+def test_completion_first_under_a_request_budget():
+    def run(first):
+        m = mk(dict(TF, hedge_give="0.01", hedge_mode="reprice",
+                    completion_first=first))
+        m.sim.update(ladder_levels=3, ladder_step_ticks=2)
+        m.req = {"rps": 0.0, "burst": 2.0, "tok": 2.0, "t": 0.0}
+        m.sim["req_budget"] = {"place": 2, "cancel": 2}
+        m.pos["NO"], m.cost["NO"] = D("2"), D("1.00")
+        m.decide(fr(0, "0.40", "0.42", "0.39", "0.41"), flip=False)
+        return m
+    a, b = run(False), run(True)
+    # one order's worth of budget: without the flag it can go to an
+    # extension or a ladder level; with it the completion always gets it
+    assert [o["role"] for o in b.orders.values()] == ["complete"]
+    assert b.decisions["placed_complete"] == 1
+    assert a.decisions["placed"] == 1
+
+
+def test_conc_held_spares_the_first_clip_conc_does_not():
+    f = fr(0, "0.40", "0.42", "0.415", "0.425")        # edge 3c at 0.39
+    a = mk(dict(TF, conc="0.01"))
+    a.decide(f, flip=False)
+    assert ("YES", 0) not in a.orders                  # 2c + 2 x 1c > 3c
+    b = mk(dict(TF, conc_held="0.01"))
+    b.decide(f, flip=False)
+    assert ("YES", 0) in b.orders                      # nothing in front
+    c = mk(dict(TF, conc_held="0.01"))
+    c.pos["YES"], c.cost["YES"] = D("2"), D("0.78")
+    c.decide(f, flip=False)
+    assert ("YES", 0) not in c.orders                  # 2 held: needs 4c
+
+
+def test_inv_ladder_drops_levels_far_behind_a_pair_cap_completion():
+    def run(on):
+        m = mk(dict(TF, inv_ladder=on))
+        m.sim.update(ladder_levels=3, ladder_step_ticks=2)
+        m.pos["NO"], m.cost["NO"] = D("2"), D("1.30")   # YES <= 0.32
+        m.decide(fr(0, "0.40", "0.42", "0.44", "0.46"), flip=False)
+        return m
+    off, on = run(False), run(True)
+    assert off.orders[("YES", 0)]["role"] == "complete"
+    assert off.orders[("YES", 0)]["px"] == D("0.32")
+    assert ("YES", 1) in off.orders                     # 0.30: an opening
+    assert on.orders[("YES", 0)]["px"] == D("0.32")
+    assert ("YES", 1) not in on.orders and ("YES", 2) not in on.orders
+
+
+def test_inv_pause_heavy_withholds_the_unpaired_side_only():
+    def run(on, held):
+        m = mk(dict(TF, pause_depth=True, inv_pause_heavy=on))
+        m.sim["pauses"] = True
+        if held:
+            m.pos["YES"], m.cost["YES"] = D("2"), D("0.80")
+        m.decide(fr(0, "0.40", "0.42", "0.60", "0.62"), flip=False)
+        m.decide(fr(1, "0.34", "0.36", "0.60", "0.62"), flip=False)  # jump
+        return m
+    assert ("YES", 0) in run(False, True).orders        # deeper extension
+    on = run(True, True)
+    assert ("YES", 0) not in on.orders
+    assert on.orders[("NO", 0)]["role"] == "complete"
+    assert ("YES", 0) in run(True, False).orders        # flat: unchanged
+
+
+def test_adapt_size_and_complete_exact():
+    m = mk(dict(TF, adapt_size={"edge": "0.02"}))
+    m.decide(fr(0, "0.40", "0.42", "0.415", "0.425"), flip=False)
+    assert m.orders[("YES", 0)]["left"] == D(1)         # 1c to spare
+    n = mk(dict(TF, adapt_size={"edge": "0.02"}))
+    n.decide(fr(0, "0.40", "0.42", "0.49", "0.51"), flip=False)
+    assert n.orders[("YES", 0)]["left"] == D(2)
+
+    def comp(extra):
+        k = mk(dict(TF, pause_depth=True, pause_min_size=True, **extra))
+        k.sim["pauses"] = True
+        k.pos["YES"], k.cost["YES"] = D("2"), D("0.80")
+        k.decide(fr(0, "0.50", "0.52", "0.50", "0.52"), flip=False)
+        k.decide(fr(1, "0.44", "0.46", "0.50", "0.52"), flip=False)
+        return k.orders[("NO", 0)]
+    assert comp({})["left"] == D(1)
+    assert comp({"complete_exact": True})["left"] == D(2)
+
+
+def test_pair_time_is_recorded():
+    m = mk(TF)
+    m.decide(fr(0, "0.48", "0.50", "0.49", "0.51"), flip=False)
+    m.pos["YES"] = D(0)
+    _rest(m, "YES", "0.47", 0)
+    m.fills_at(fr(5, "0.45", "0.46"))
+    assert m.unbal_t == 5.0
+    _rest(m, "NO", "0.50", 0)
+    m.orders[("NO", 0)]["role"] = "complete"
+    m.fills_at(fr(65, "0.51", "0.52"))
+    assert m.pair_s == [60.0] and m.result()["pair_s"] == [60.0]
+
+
+def test_no_fill_across_a_hole_with_every_new_key_on():
+    """The gap guard holds with the calibrated latencies, the loop step,
+    the refresh tolerance, the request budget and each queue variant."""
+    import random
+    rnd = random.Random(11)
+    for _case in range(40):
+        hole = rnd.randint(61, 20000)
+        pre = [fr(t, "0.40", "0.42", "0.49", "0.51")
+               for t in range(0, rnd.randint(12, 40))]
+        t0 = pre[-1]["t"] + hole
+        b = rnd.choice(["0.20", "0.30", "0.36", "0.39"])
+        post = [fr(t0 + i, b, str(D(b) + D("0.02")), "0.49", "0.51")
+                for i in range(0, 30)]
+        m = mk(dict(TF, completion_first=True, conc_held="0.005",
+                    inv_ladder=True, complete_exact=True),
+               fill=rnd.choice(["touch", "through", "queue"]))
+        m.sim.update(place_latency_s=0.9, cancel_latency_s=0.55,
+                     step_s=rnd.choice([None, 5.0]),
+                     refresh_tol_ticks=rnd.choice([1, 2, 3]),
+                     queue_cancel=rnd.choice(["prob", "ahead", "behind"]),
+                     ladder_levels=3,
+                     req_budget={"place": 2, "cancel": 2})
+        m.req = {"rps": 0.6, "burst": 6.0, "tok": 6.0, "t": -1e18}
         for f in pre + post:
             m.fills_at(f)
             m.decide(f, flip=False)

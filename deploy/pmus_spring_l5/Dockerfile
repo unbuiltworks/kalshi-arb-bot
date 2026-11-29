@@ -165,6 +165,7 @@ COPY src/pmus_request_scheduler.py src/pmus_request_scheduler.py
 COPY src/pmus_batch_orders.py src/pmus_batch_orders.py
 COPY src/pmus_private_ws.py src/pmus_private_ws.py
 COPY src/pmus_sports_scale.py src/pmus_sports_scale.py
+COPY src/pmus_inv_queue.py src/pmus_inv_queue.py
 COPY src/pmus_pilot_pnl.py src/pmus_pilot_pnl.py
 COPY src/pmus_fill_markout.py src/pmus_fill_markout.py
 COPY src/pmus_sports_phase.py src/pmus_sports_phase.py
