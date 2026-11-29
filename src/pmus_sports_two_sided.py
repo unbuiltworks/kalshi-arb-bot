@@ -5984,7 +5984,11 @@ class Engine:
             else:
                 # the ledger's figure moves on fills, not on resting bids:
                 # count every resting dollar, and only NEW unpaired fills
-                unp = D(self.b.total_unmatched())
+                # ACCOUNT-level figure: every lane's unpaired cost (a
+                # crypto-lane fill the ledger has not booked yet counts
+                # exactly like a sports one). Identical to the sports
+                # figure whenever the book holds no crypto market.
+                unp = D(self.b.total_unmatched_all())
                 rest = self.own_resting_worst()
                 added = self._own_added_since(unp)
             reader = getattr(self, "_risk_reader", None)
