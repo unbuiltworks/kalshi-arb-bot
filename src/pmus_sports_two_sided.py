@@ -2287,6 +2287,22 @@ RN1_AE_VOL_K = D(os.getenv("PMUS_RN1_AE_VOL_K", "1"))
 RN1_AE_REWARD_USD = D(os.getenv("PMUS_RN1_AE_REWARD_USD", "0"))
 RN1_AE_MIN_USD = D(os.getenv("PMUS_RN1_AE_MIN_USD", "0"))
 RN1_AE_TOUCH_MAX_UNP = D(os.getenv("PMUS_RN1_AE_TOUCH_MAX_UNP", "-1"))
+# ADAPTIVE SIZE (29 Nov, default OFF; src/pmus_rn1_adaptive_size.py). With
+# PMUS_RN1_ADAPTIVE_SIZE=1 (trading-first only) each NEW opening, extension
+# and ladder level picks its quantity from PMUS_RN1_AS_SIZES (2-5) by the
+# conservative TRADING EV at the FINAL quantity (fair_conservative - px -
+# rn1_tf_need at the inventory that quantity creates, any reward credit
+# added back), current inventory and every reservation-aware cap (per
+# market, residual, campaign spend / unpaired). The THEORETICAL,
+# competition-adjusted reward share of the side's resting ladder (0 below
+# the programme's qualifying target depth) only breaks ties or picks a
+# larger EV-positive size; it never rescues negative trading EV and is
+# never booked. Stale / missing reward inputs -> PMUS_RN1_AS_FALLBACK (2).
+# Kept / held bids, completions and their sizing are untouched; every
+# later gate, cap, loss stop and the submit-time checks still apply.
+RN1_ADAPTIVE_SIZE = os.getenv("PMUS_RN1_ADAPTIVE_SIZE", "0").strip() == "1"
+RN1_AS_SIZES = os.getenv("PMUS_RN1_AS_SIZES", "2,3,4,5")
+RN1_AS_FALLBACK = int(os.getenv("PMUS_RN1_AS_FALLBACK") or "2")
 
 
 # PREGAME FILL RATE (27 Nov, default 1.0 = unchanged). The fill rates above
@@ -9155,6 +9171,90 @@ class Engine:
                              "unc": str(unc), "vol": str(vol),
                              "reward_credit": str(rew)}}
 
+    def rn1_as_prob(self, slug: str, mk: Dict[str, Any], tf_prob: Any,
+                    now: float) -> Any:
+        """The trading-first fair for PMUS_RN1_ADAPTIVE_SIZE ladder sizing
+        (None = no fair: every level keeps its size)."""
+        if tf_prob is _TF_UNSET:
+            tf_prob = self.rn1_directional_prob(slug)
+            self.rn1_tf_note_fair(mk, tf_prob, now)
+        return tf_prob
+
+    def rn1_adaptive_size(self, slug: str, mk: Dict[str, Any], side: str,
+                          px: Any, tick: Any, prob: Any, prior: Any,
+                          planned: list, base: Any, min_qty: Any = 1
+                          ) -> Dict[str, Any]:
+        """PMUS_RN1_ADAPTIVE_SIZE: the quantity of ONE new opening /
+        extension / ladder bid at `px` on `side`. `prior` = same-side
+        exposure-adding quantity planned in front of it; `planned` = every
+        other planned bid [(side, px, qty, is_completion)]. Never raises:
+        any error keeps `base`."""
+        import copy
+        from src import pmus_rn1_adaptive_size as AS
+        from src import pmus_sports_rewards as R
+        try:
+            t = D(str(tick))
+            pxd = D(str(px))
+            pri = D(str(prior or 0))
+            other = self.rn1_campaign_exposure(exclude=slug)
+            tol = D("0.000001")
+            saved = copy.deepcopy(mk.get("_tf_last"))
+
+            def fits(q: int) -> bool:
+                c = RN1.committed(mk["pos"], mk["cost"],
+                                  list(planned) + [(side, pxd, D(q), False)])
+                return not (
+                    c["spend"] > D(str(RN1.PER_MARKET_USD)) + tol or
+                    c["unmatched"] > D(str(RN1.RESIDUAL_CAP_USD)) + tol or
+                    other["spend"] + c["spend"] >
+                    D(str(RN1.TOTAL_SPEND_USD)) + tol or
+                    other["unmatched"] + c["unmatched"] >
+                    D(str(RN1.TOTAL_UNMATCHED_USD)) + tol)
+
+            def ev_at(q: int) -> Optional[D]:
+                if prob is None:
+                    return None
+                if self.rn1_trading_first_why(slug, mk, side, pxd, t, prob,
+                                              pri + q):
+                    return None
+                nd = self.rn1_tf_need(mk, side, pri + q, prob, slug)
+                rew = D(str((nd.get("adaptive") or {}).get(
+                    "reward_credit") or 0))
+                ref = min(D(str(nd["fair_c"])), D(str(nd["ref"])))
+                return D(q) * (ref - pxd - (D(str(nd["need"])) + rew))
+
+            per = self.rn1_reward(slug)
+            book = self._rn1_book(slug) if per else None
+            own_y: list = []
+            own_n: list = []
+            if per and book:
+                own_y, own_n = self._rn1_visible_own(
+                    book, self._rn1_mature_own(mk, time.time()), t)
+
+            def reward_at(q: int) -> Optional[float]:
+                if not per or not book or not any(R.book_sides(book)):
+                    return None
+                lv: Dict[str, list] = {"YES": [], "NO": []}
+                for sd, p_, q_, _c in planned:
+                    lv[sd].append((float(p_), float(q_)))
+                lv[side].append((float(pxd), float(q)))
+                r = R.ladder_quote_estimate(book, per, lv["YES"], lv["NO"],
+                                            float(t), own_y, own_n)
+                return float(r.get("est_usd_per_hour") or 0.0) * \
+                    rn1_reward_cal(slug, per)
+
+            got = AS.choose(AS.parse_sizes(RN1_AS_SIZES), base, ev_at, fits,
+                            reward_at, fallback=RN1_AS_FALLBACK,
+                            min_qty=min_qty)
+            if saved is None:
+                mk.pop("_tf_last", None)
+            else:
+                mk["_tf_last"] = saved
+            return got
+        except Exception as exc:                          # noqa: BLE001
+            return {"qty": D(str(base)), "why": "error:%s"
+                    % type(exc).__name__, "rows": []}
+
     def rn1_ae_regate_cooling(self, slug: str, mk: Dict[str, Any],
                               cooling: set, tick: Any, tf_prob: Any,
                               now: float, q: Dict[str, Any]) -> set:
@@ -9445,7 +9545,8 @@ class Engine:
     def rn1_ladder(self, slug: str, mk: Dict[str, Any],
                    want: Mapping[str, Any], tick: Any,
                    clip: Any = None, min_qty: Any = 1,
-                   extra_levels: Optional[Mapping[str, int]] = None) -> list:
+                   extra_levels: Optional[Mapping[str, int]] = None,
+                   as_prob: Any = None) -> list:
         """Deeper bids behind each side's target (see RN1_LADDER_LEVELS;
         `extra_levels` adds levels to one side for RN1_DIRECTIONAL, under
         exactly the same per-level caps):
@@ -9509,6 +9610,16 @@ class Engine:
                         lq -= 1
                 if not _fits(lq):
                     break
+                if as_prob is not None:
+                    # PMUS_RN1_ADAPTIVE_SIZE: this level's EV-chosen size,
+                    # judged with every same-side bid in front of it filled
+                    pl_ = planned + [(l_["side"], l_["px"], l_["qty"], False)
+                                     for l_ in out]
+                    pri_ = sum((D(str(x[2])) for x in pl_ if x[0] == side),
+                               D(0))
+                    lq = self.rn1_adaptive_size(slug, mk, side, px, tick,
+                                                as_prob, pri_, pl_, lq,
+                                                min_qty)["qty"]
                 out.append({"side": side, "px": px, "qty": lq,
                             "role": role, "level": k})
         return out
@@ -10971,6 +11082,30 @@ class Engine:
                 if xw:
                     want[s_] = None
                     q["why_" + s_] = xw + ":exec"
+        if RN1_ADAPTIVE_SIZE and RN1_TRADING_FIRST and not new_block:
+            # PMUS_RN1_ADAPTIVE_SIZE: each new level-0 opening/extension
+            # takes its EV-chosen size before the campaign caps / marginal
+            # EV see it (both sides reserved together: the second side is
+            # sized with the first side's final size planned)
+            for s_ in ("YES", "NO"):
+                tg_ = want.get(s_)
+                if tg_ is None or tg_.get("role") == "complete" or \
+                        tg_.get("kept") or tg_.get("held"):
+                    continue
+                if tf_prob is _TF_UNSET:
+                    tf_prob = self.rn1_directional_prob(slug)
+                    self.rn1_tf_note_fair(mk, tf_prob, now)
+                pl_ = [(sd, t_["px"], t_["qty"], t_["role"] == "complete")
+                       for sd, t_ in want.items()
+                       if t_ is not None and sd != s_]
+                got_ = self.rn1_adaptive_size(slug, mk, s_, tg_["px"], tick,
+                                              tf_prob, 0, pl_,
+                                              tg_.get("qty", 0),
+                                              spec["min_qty"])
+                q.setdefault("adaptive_size", {})[s_] = {
+                    "base": str(tg_.get("qty")), "qty": str(got_["qty"]),
+                    "why": got_["why"]}
+                want[s_] = dict(tg_, qty=got_["qty"])
         self._gap_hold(slug, mk, q, want, bbo, new_block, now)
         mev_on = RN1_MARGINAL_EV and not new_block and not tf_net_bypass()
         mev_pass = False
@@ -10990,7 +11125,11 @@ class Engine:
                                  min_qty=spec["min_qty"],
                                  extra_levels=(mk.pop("_dir_levels", None)
                                                if dir_prob is not None
-                                               else None))
+                                               else None),
+                                 **({"as_prob": self.rn1_as_prob(
+                                     slug, mk, tf_prob, now)}
+                                    if RN1_ADAPTIVE_SIZE and
+                                    RN1_TRADING_FIRST else {}))
         if RN1_DIRECTIONAL and dir_prob is not None and ladder:
             ladder = self.rn1_directional_ladder(slug, mk, q, want, ladder,
                                                  bbo, tick, spec["min_qty"],
