@@ -232,6 +232,16 @@ RA_WINDOW_LOSS_USD = _d("PMUS_CRYPTO_RA_WINDOW_LOSS_USD", "0")
 #: Eastern date at or below minus this stops every opening until the next
 #: date. 0 = off. Both are IN ADDITION to the latched PMUS_CRYPTO_LOSS_STOP.
 RA_DAY_LOSS_USD = _d("PMUS_CRYPTO_RA_DAY_LOSS_USD", "0")
+#: ADAPTIVE ACCUMULATION: 1 = the heavier side is topped up (inventory is
+#: ACCUMULATED past the first fill) only while the net estimate is positive
+#: on the named allocation basis -- even in a probe, which then keeps its
+#: two-sided flat quote and its completion but adds no one-sided inventory
+RA_ADAPTIVE = os.getenv("PMUS_CRYPTO_RA_ADAPTIVE", "0").strip() == "1"
+#: exact status of a resting crypto order is read at most this often,
+#: unless the venue's traded count for the market has changed since the
+#: last read (a fill is then possible and it is read at once). 0 = every
+#: pass, as before. Keeps the lane inside the shared signed-request budget.
+STATUS_MIN_S = _f("PMUS_CRYPTO_STATUS_MIN_S", "0")
 ASSET_PREFIX_1H = {"eth": "cpceth-eth-updown-1h-",
                    "sol": "cpcsol-sol-updown-1h-",
                    "xrp": "cpcxrp-xrp-updown-1h-"}
@@ -261,7 +271,8 @@ def ra_cfg() -> Optional[Dict[str, Any]]:
             "focus_switch_ratio": RA_FOCUS_SWITCH_RATIO,
             "reenter_s": RA_REENTER_S,
             "window_loss_usd": str(RA_WINDOW_LOSS_USD),
-            "day_loss_usd": str(RA_DAY_LOSS_USD)}
+            "day_loss_usd": str(RA_DAY_LOSS_USD),
+            "adaptive": RA_ADAPTIVE}
 
 
 def series_of(slug: str) -> Optional[str]:
@@ -1193,6 +1204,10 @@ def ra_quotes(*, book_md: Optional[Mapping[str, Any]],
     if not net["ok"] and not RA_PROBE:
         for s in open_sides:
             out["why_" + s] = "ra_net:" + str(net["why"])
+        return out
+    if not net["ok"] and RA_ADAPTIVE and len(open_sides) == 1:
+        # accumulation past the first fill only when economically justified
+        out["why_" + open_sides[0]] = "ra_accumulate_net:" + str(net["why"])
         return out
     for s in open_sides:
         out[s] = {"px": chosen[s], "qty": q, "role": "open"}

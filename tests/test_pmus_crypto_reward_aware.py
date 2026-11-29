@@ -1327,3 +1327,163 @@ def test_heavier_side_is_topped_up_only_to_the_unpaired_cap(monkeypatch):
     q = RQ(pos={"YES": "1.5", "NO": "0"}, cost={"YES": "0.705", "NO": "0"},
            c=c)
     assert q["YES"]["qty"] == D("4")
+
+
+# ------------------------------------------------ adaptive accumulation
+
+def test_adaptive_probe_adds_no_one_sided_inventory_without_a_positive_net(
+        monkeypatch):
+    """Probe + adaptive: the flat two-sided quote and the completion rest;
+    the heavier side is NOT topped up while the net estimate is not
+    positive on a named basis."""
+    ra_on(monkeypatch, RA_PROBE=True, RA_ADAPTIVE=True)
+    flat = RQ()
+    assert flat["YES"] and flat["NO"]
+    q = RQ(pos={"YES": "2", "NO": "0"}, cost={"YES": "0.94", "NO": "0"})
+    assert q["NO"]["role"] == "complete"
+    assert q["YES"] is None
+    assert q["why_YES"] == "ra_accumulate_net:unknown_pool_scope"
+    monkeypatch.setattr(CR, "RA_ADAPTIVE", False)
+    q = RQ(pos={"YES": "2", "NO": "0"}, cost={"YES": "0.94", "NO": "0"})
+    assert q["YES"]["role"] == "open"            # plain probe: tops up
+
+
+def test_adaptive_accumulates_when_the_net_estimate_is_positive(monkeypatch):
+    ra_on(monkeypatch, RA_PROBE=True, RA_ADAPTIVE=True,
+          RA_ALLOCATION="per_contract_et_day", QTY=D("400"),
+          RA_MAX_UNPAIRED_QTY=D("800"), RA_FILLS_PER_HOUR="0.5",
+          PER_MARKET_USD=D("2000"))
+    c = {"pair_cap": "0.97", "complete_max_pair": "0.97"}
+    q = RQ(pos={"YES": "400", "NO": "0"}, cost={"YES": "188", "NO": "0"},
+           c=c)
+    assert q["ra"]["ok"] and q["YES"]["role"] == "open"
+    assert q["NO"]["role"] == "complete"
+    # the same book with the cost bound raised: no longer justified
+    monkeypatch.setattr(CR, "RA_FILLS_PER_HOUR", "5000")
+    q = RQ(pos={"YES": "400", "NO": "0"}, cost={"YES": "188", "NO": "0"},
+           c=c)
+    assert q["YES"] is None
+    assert q["why_YES"].startswith("ra_accumulate_net:net_not_positive")
+    assert q["NO"]["role"] == "complete"        # completion never gated
+
+
+# ------------------------------------------------ the two lanes together
+
+def test_status_reads_are_paced_inside_the_shared_request_budget(
+        ra, monkeypatch):
+    """Sports at four markets is modelled at ~0.8 signed requests a second
+    of a 1/s budget. Two resting crypto orders read every 5 s pass are 0.4/s
+    more; paced to 15 s they are 0.13/s, and a change in the venue's traded
+    count still forces an immediate read."""
+    e, v = ra
+    sel(e, v)
+    e.step_market(v.eth)
+    assert len(v.live(v.eth)) == 2
+    calls = []
+    real = v.status
+    monkeypatch.setattr(v, "status", lambda oid: calls.append(oid) or
+                        real(oid))
+    clock = [1000.0]
+    e._cstat_clock = lambda: clock[0]
+
+    def passes(n):
+        calls.clear()
+        for _ in range(n):
+            clock[0] += 5.0
+            e.step_market(v.eth)
+        return len(calls) / (n * 5.0)
+    assert passes(36) == pytest.approx(0.4)            # unpaced: 2 per pass
+    monkeypatch.setattr(CR, "STATUS_MIN_S", 15.0)
+    e.__dict__.pop("_cstat", None)
+    # a book with no traded count is unreadable: still read every pass
+    assert passes(6) == pytest.approx(0.4)
+    v.books[v.eth] = {**DEEP, "stats": {"sharesTraded": "0.0000"}}
+    passes(1)
+    rate = passes(36)
+    assert rate <= 0.14 and rate > 0
+    assert 0.8 + rate < 1.0                            # fits beside sports
+    # a trade in the market: both orders are read on the very next pass
+    passes(1)
+    calls.clear()
+    v.books[v.eth] = {**DEEP, "stats": {"sharesTraded": "17.0000"}}
+    clock[0] += 5.0
+    e.step_market(v.eth)
+    assert len(calls) == 2
+
+
+def test_a_paced_lane_still_sees_a_fill(ra, monkeypatch):
+    e, v = ra
+    monkeypatch.setattr(CR, "STATUS_MIN_S", 15.0)
+    clock = [1000.0]
+    e._cstat_clock = lambda: clock[0]
+    sel(e, v)
+    e.step_market(v.eth)
+    yes = next(k for k, o in v.live(v.eth).items() if o["side"] == "YES")
+    v.fill(yes)
+    v.books[v.eth] = {**DEEP, "stats": {"sharesTraded": "2.0000"}}
+    clock[0] += 5.0
+    e.step_market(v.eth)
+    assert e.b.m(v.eth)["pos"]["YES"] == "2"
+
+
+def test_crypto_and_sports_hold_separate_slots(conc, monkeypatch):
+    """Neither lane consumes the other's market slots."""
+    e, v = conc
+    monkeypatch.setattr(CR, "RA_CONCENTRATE", True)
+    monkeypatch.setattr(M, "MAX_MARKETS", 2)
+    ra_arm(monkeypatch)
+    sports = e.b.m("aec-nba-x")
+    sports["pos"], sports["cost"] = {"YES": "2", "NO": "0"}, \
+        {"YES": "0.9", "NO": "0"}
+    sel(e, v)                                   # 3 crypto markets selected
+    assert sum(1 for s in e.active() if CR.is_crypto(s)) == 3
+    e.step_market(v.eth)
+    assert len(v.live(v.eth)) == 2
+    assert not e.rn1_market_slots_full("aec-nba-y", e.b.m("aec-nba-y"))
+    assert all(not CR.is_crypto(s) for s in e.slot_claimants())
+    assert all(not CR.is_crypto(s) for s in e.sports_active())
+    assert e.rn1_campaign_exposure(exclude="aec-nba-x") == \
+        {"spend": D(0), "unmatched": D(0)}
+
+
+def test_an_emergency_halt_stops_both_lanes(conc, monkeypatch):
+    e, v = conc
+    sel(e, v)
+    e.step_market(v.eth)
+    assert len(v.live(v.eth)) == 2
+    monkeypatch.setattr(e, "shared_halt", lambda: "HALT")
+    e.step_market(v.eth)
+    assert not v.live(v.eth)
+    assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()) == "shared_halt"
+    n = len(v.orders)
+    e.place(v.eth, "YES", D("0.47"), D("4"), "crypto_open")
+    assert len(v.orders) == n
+    monkeypatch.setattr(e, "shared_halt", lambda: "UNAVAILABLE")
+    assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()) == "shared_halt"
+
+
+def test_the_registry_lists_every_crypto_order_at_the_larger_clip(conc):
+    e, v = conc
+    sel(e, v)
+    e.step_market(v.eth)
+    yes = next(k for k, o in v.live(v.eth).items() if o["side"] == "YES")
+    v.fill(yes)
+    e.step_market(v.eth)
+    e.step_market(v.sol)
+    listed = {o["venue_order_id"] for o in M.registry_doc(e.b)["orders"]
+              if not o.get("closing")}
+    assert listed == set(v.live()) and len(listed) >= 3
+
+
+def test_an_unknown_venue_order_on_a_crypto_market_stops_only_crypto(conc):
+    """Reconciliation ownership: the crypto lane answers for crypto
+    markets. A resting order the book does not know stops the lane."""
+    e, v = conc
+    sel(e, v)
+    v.acct["open_orders"].append({"id": "foreign-1", "marketSlug": v.eth})
+    e.step_market(v.eth)
+    assert not v.live(v.eth)
+    assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()) == \
+        "venue_order_unknown:" + v.eth
+    assert e.final_gate("aec-nba-x", "YES", D("0.45"), D("2"),
+                        "rn1_open") is None       # sports is not blocked

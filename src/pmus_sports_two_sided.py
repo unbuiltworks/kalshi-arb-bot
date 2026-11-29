@@ -6470,6 +6470,8 @@ class Engine:
         for oid, o in list(mk["orders"].items()):
             if not o.get("open"):
                 continue
+            if not self._crypto_status_due(slug, oid):
+                continue
             st = self.v.status(oid)
             self._record_fill(slug, o["side"], oid, st)
             o["open"] = st["open"]
@@ -6512,6 +6514,37 @@ class Engine:
             return
         self._mark(slug, mk, bbo)
         self._crypto_step(slug, mk, spec, bbo, spec["tick"])
+
+    def _crypto_status_due(self, slug: str, oid: str) -> bool:
+        """Pacing guard for the lane's signed order-status reads (shared
+        request budget; sports at four markets uses most of it). With
+        STATUS_MIN_S > 0 an order's exact status is read when it has never
+        been read, when STATUS_MIN_S has passed, or at once when the
+        venue's traded count for the market (from the feed's cached book,
+        a lookup) has changed since the last read -- the only way a resting
+        bid can have filled. An unreadable traded count reads every pass."""
+        if CR.STATUS_MIN_S <= 0:
+            return True
+        clock = self.__dict__.get("_cstat_clock") or time.monotonic
+        seen = self.__dict__.setdefault("_cstat", {})
+        traded = None
+        try:
+            book, age = self._crypto_feed().book(slug)
+            if book is not None and age <= CR.BOOK_MAX_AGE_S:
+                traded = ((book.get("stats") or {}).get("sharesTraded"))
+        except Exception:                                 # noqa: BLE001
+            traded = None
+        hit = seen.get(oid)
+        now = clock()
+        if hit is None or traded is None or traded != hit[1] or \
+                now - hit[0] >= CR.STATUS_MIN_S:
+            seen[oid] = (now, traded)
+            if len(seen) > 500:
+                for k in list(seen)[:250]:
+                    seen.pop(k, None)
+            self._cstat_reads = self.__dict__.get("_cstat_reads", 0) + 1
+            return True
+        return False
 
     def _crypto_top_depth(self, slug: str) -> Optional[Dict[str, D]]:
         """{'bid','bid_qty','ask','ask_qty'} for the minimum-liquidity gate,
