@@ -110,6 +110,7 @@ COPY src/pmus_spring_shadow_replay.py src/pmus_spring_shadow_replay.py
 # gateway helpers are inlined so the probe image never carries the collector.
 COPY src/pmus_spring_gateway_candidates.py src/pmus_spring_gateway_candidates.py
 COPY src/pmus_sports_two_sided.py src/pmus_sports_two_sided.py
+COPY src/pmus_campaign_chain.py src/pmus_campaign_chain.py
 COPY src/pmus_sports_pnl.py src/pmus_sports_pnl.py
 COPY src/pmus_sports_recovery.py src/pmus_sports_recovery.py
 COPY src/pmus_sports_open_gate.py src/pmus_sports_open_gate.py

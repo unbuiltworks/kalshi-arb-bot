@@ -53,6 +53,7 @@ from src import pmus_batch_orders as BO  # noqa: E402
 from src import pmus_private_ws as PWS  # noqa: E402
 from src import pmus_request_scheduler as RS  # noqa: E402
 from src import pmus_sports_scale as SC  # noqa: E402
+from src import pmus_campaign_chain as CC  # noqa: E402  (default OFF)
 import sys as _sys  # noqa: E402
 _SELF = _sys.modules[__name__]
 
@@ -137,6 +138,21 @@ def _pilot_since(raw: str) -> Optional[float]:
 #: venue-settled net loss. Default 0 = no stop (the lock is the control).
 PILOT_SINCE = _pilot_since(os.getenv("PMUS_RN1_PILOT_SINCE", ""))
 PILOT_LOSS_USD = _env_d("PMUS_RN1_PILOT_LOSS_USD", "0")
+
+
+def loss_limit() -> D:
+    """The campaign loss stop in force. Chain off: PILOT_LOSS_USD, the
+    same object as before. Chain on (src/pmus_campaign_chain.py): the
+    chain allowance, or the window stop when one is set and smaller -- a
+    chain never raises a stop. An invalid chain allowance is $0.01 (the
+    chain block refuses new exposure anyway)."""
+    cfg = CC.chain_config()
+    if cfg is None:
+        return PILOT_LOSS_USD
+    a = cfg.get("allowance") or D("0.01")
+    if PILOT_LOSS_USD > 0:
+        return min(D(str(PILOT_LOSS_USD)), a)
+    return a
 #: with the stop on, a meter result older than this blocks new openings
 #: (the audit that feeds it runs every REWARD_CHECK_S, default 1 h)
 PILOT_METER_MAX_AGE_S = float(os.getenv("PMUS_RN1_PILOT_METER_MAX_AGE_S",
@@ -1061,6 +1077,8 @@ def lock_state(now: Optional[float] = None) -> Dict[str, Any]:
         return {"new": True, "all": True, "why": "locked"}
     if raw.lower() == RUNTIME_LOCK:
         return runtime_state(now)
+    if raw.lower() == CC.SCHEDULE_LOCK:
+        return schedule_lock_state(now)
     w = lock_window(raw)
     if w is None:
         return {"new": True, "all": True,
@@ -1077,6 +1095,31 @@ def lock_state(now: Optional[float] = None) -> Dict[str, Any]:
         return {"new": True, "all": False,
                 "why": "window_completions_only", **win}
     return {"new": True, "all": True, "why": "window_ended", **win}
+
+
+def schedule_windows() -> Optional[list]:
+    """The authorized windows of the `schedule` lock value, or None when
+    the list is malformed or no campaign chain is configured."""
+    if not CC.chain_on():
+        return None
+    try:
+        return CC.parse_schedule(os.getenv(CC.SCHEDULE_ENV) or "",
+                                 WINDOW_MAX_S)
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
+def schedule_lock_state(now: Optional[float] = None) -> Dict[str, Any]:
+    """Lock value `schedule` (2026-11-29, see src/pmus_campaign_chain.py):
+    the bot walks a finite list of authorized windows by itself, with no
+    redeploy at a boundary. Malformed list, or no chain: fully locked."""
+    ws = schedule_windows()
+    if ws is None:
+        return {"new": True, "all": True,
+                "why": "schedule_invalid" if CC.chain_on()
+                else "schedule_without_chain"}
+    now = time.time() if now is None else now
+    return CC.schedule_state(ws, now, WINDOW_COMPLETE_GRACE_S)
 
 
 def submission_locked(stage: Optional[str] = None,
@@ -1167,6 +1210,8 @@ def adopt_campaign_marker(book: Any) -> Optional[float]:
     start is stored in the bot's book and stays the marker until a later
     window (or a later PMUS_RN1_PILOT_SINCE) replaces it. Returns the
     marker in force for this book."""
+    if CC.chain_on():
+        return adopt_chain_marker(book)
     w = lock_window()
     stored = book.d.get("campaign_since")
     # LIVE 2026-11-22 20:16Z: a window armed for 21:35 was moved to start at
@@ -1188,6 +1233,38 @@ def adopt_campaign_marker(book: Any) -> Optional[float]:
                                PILOT_SINCE < float(stored)):
         return float(stored)
     return PILOT_SINCE
+
+
+def chain_ledger_path(book: Any) -> Path:
+    return CC.ledger_path(Path(getattr(book, "path", STATE_DIR /
+                                       "state.json")).parent)
+
+
+def adopt_chain_marker(book: Any) -> Optional[float]:
+    """CAMPAIGN CHAIN: the marker is the chain start, fixed in the chain
+    ledger, and never moves at a window change. A new chain's start is
+    PMUS_CAMPAIGN_CHAIN_SINCE, else the first scheduled window, else the
+    window value's start, else now. An unusable ledger still yields a
+    marker (the earliest candidate) and the chain block refuses new
+    exposure."""
+    cfg = CC.chain_config() or {}
+    ws = schedule_windows()
+    w = lock_window()
+    cands = [x for x in (ws[0][0] if ws else None, w[0] if w else None)
+             if x is not None]
+    default = min(cands) if cands else None
+    doc, why = CC.open_ledger(chain_ledger_path(book), cfg, time.time(),
+                              default)
+    if doc is not None and why is None:
+        since = float(doc["since"])
+    else:
+        c2 = [x for x in (cfg.get("since"), default, book.d.get(
+            "campaign_since"), PILOT_SINCE) if x is not None]
+        since = min(float(x) for x in c2) if c2 else None
+    if since is not None and book.d.get("campaign_since") != since:
+        book.d["campaign_since"] = since
+        book.save()
+    return since
 
 
 # ADVERSE-SELECTION-ADJUSTED OPENING CAP (2026-11-18, default OFF).
@@ -5784,6 +5861,16 @@ class Engine:
                          "complete_grace_s": WINDOW_COMPLETE_GRACE_S}
                         if "start" in st else None),
                 campaign_since=self.since)
+        if CC.chain_on() or "schedule_n" in st:
+            try:
+                cs = self.chain_status()
+            except Exception as exc:                      # noqa: BLE001
+                cs = {"error": f"{type(exc).__name__}:{str(exc)[:120]}"}
+            _REGISTRY_CHAIN["status"] = cs
+            k = (st.get("schedule_i"), st["why"])
+            if "schedule_n" in st and k != getattr(self, "_sched_key", None):
+                self._sched_key = k
+                log("SCHEDULE_WINDOW", **(cs or {}).get("schedule", {}))
         lane = st["all"] and self.crypto_lane_active(time.time())
         _note_crypto_lane(lane)
         if lane:
@@ -7473,7 +7560,7 @@ class Engine:
                 # and sports is flat, so sports cannot lose; its stop is
                 # not reserved against the room
                 return max(D(0), room)
-            return max(D(0), room - max(D(0), D(str(PILOT_LOSS_USD))))
+            return max(D(0), room - max(D(0), D(str(loss_limit()))))
         except Exception:                                 # noqa: BLE001
             return D(0)
 
@@ -8594,7 +8681,8 @@ class Engine:
                 return "daily_loss_stop"
             pstop = portfolio_loss_stop()
             is_c = CR.is_crypto_market(slug, mk)
-            if RN1_LOSS_STOP_COUNTS_RESTING and PILOT_LOSS_USD > 0 and \
+            lim = loss_limit()
+            if RN1_LOSS_STOP_COUNTS_RESTING and lim > 0 and \
                     not (pstop is not None and is_c):
                 from src import pmus_pilot_pnl as PP
                 # PORTFOLIO STOP SPLIT (default off = exactly as before:
@@ -8609,9 +8697,15 @@ class Engine:
                         lane="sports" if pstop is not None else None)
                 if RN1_SOCCER:
                     worst += self.rn1_soccer_book_adjust()
-                if worst <= -D(str(PILOT_LOSS_USD)):
+                if worst <= -D(str(lim)):
                     return "campaign_loss_stop_with_resting:%s<=-%s" % (
-                        worst.quantize(D("0.01")), PILOT_LOSS_USD)
+                        worst.quantize(D("0.01")), lim)
+                if CC.chain_on():
+                    cw = self.chain_worst(extra=(slug, sd, p, q))
+                    if cw <= -D(str(lim)):
+                        return "chain_allowance_with_resting:%s<=-%s" % (
+                            cw if not cw.is_finite() else
+                            cw.quantize(D("0.01")), lim)
             if pstop is not None:
                 pw = self.portfolio_worst(extra=(slug, sd, p, q))
                 if pw <= -pstop:
@@ -9630,6 +9724,11 @@ class Engine:
         campaign loss stop (LIVE 2026-11-22 20:16Z). Fail closed: no new
         exposure while it holds."""
         w = lock_window()
+        if w is None and (os.getenv(SUBMISSION_LOCK_ENV) or "").strip() \
+                .lower() == CC.SCHEDULE_LOCK:
+            ws = schedule_windows()
+            if ws:
+                w = ws[0]          # the chain must cover the first window
         if w is None and runtime_mode():
             act = self._campaign_store().get("active")
             if act:
@@ -13411,9 +13510,11 @@ class Engine:
         self.audit_result("fills_unconfirmed", bool(r.get("unconfirmed")),
                           unconfirmed=r.get("unconfirmed"))
         log("PILOT_PNL", ok=True, since=self.since,
-            loss_stop_usd=str(PILOT_LOSS_USD),
+            loss_stop_usd=str(loss_limit()),
             new_openings_block=self.pilot_block(),
             cash=self.pilot_cash(r), **r)
+        if CC.chain_on():
+            self.chain_ledger_update(r)
 
     def pilot_cash(self, r: Mapping[str, Any]) -> Dict[str, Any]:
         """Venue account cash next to what the campaign explains. READ-ONLY
@@ -13555,7 +13656,7 @@ class Engine:
         """See CLOSEOUT_REPORT. READ-ONLY, log only, no trading effect.
         None = the window has not ended (or its final line is out)."""
         st = lock_state()
-        if st.get("why") != "window_ended":
+        if st.get("why") not in ("window_ended", "schedule_ended"):
             return None
         key = (float(st["start"]), float(st["end"]))
         if getattr(self, "_closeout_final", None) == key:
@@ -13598,6 +13699,14 @@ class Engine:
                       "realized = settled only; rewards are in "
                       "CAMPAIGN_ECONOMICS, never added here"}
         log("CAMPAIGN_CLOSEOUT", **r)
+        if CC.chain_on():
+            log("CHAIN_CLOSEOUT", ok=r["ok"], pending=pending,
+                realized_final=r["realized_final"],
+                chain=self.chain_status(),
+                realized_net_usd=(pilot or {}).get("realized_net_usd")
+                if isinstance(pilot, Mapping) else None,
+                label="the whole chain since its start; realized = settled "
+                      "only; rewards never added")
         if r["realized_final"]:
             self._closeout_final = key
         return r
@@ -13608,8 +13717,13 @@ class Engine:
         unreconciled venue fills, or no current meter result, stop new
         openings rather than drop out of the loss total. Only the realized
         stop latches; the others lift when the meter is clean again."""
-        if PILOT_LOSS_USD <= 0:
+        lim = loss_limit()
+        if lim <= 0:
             return None
+        if CC.chain_on():
+            cb = self.chain_block()
+            if cb:
+                return cb
         if self.pilot_loss_stopped():
             return "pilot_loss_stop"
         # every step, from the book: the hourly audit is too slow to be the
@@ -13617,7 +13731,7 @@ class Engine:
         from src import pmus_pilot_pnl as PP
         if PP.book_worst_case(self.b.d.get("markets") or {}, self.since) + (
                 self.rn1_soccer_book_adjust() if RN1_SOCCER else D(0)) \
-                <= -PILOT_LOSS_USD:
+                <= -lim:
             return "pilot_loss_at_risk_book"
         r = getattr(self, "_pilot", None)
         at = getattr(self, "_pilot_at", None)
@@ -13629,9 +13743,116 @@ class Engine:
         # realized cash (completed pairs - fees + settled residuals) plus
         # every outstanding unpaired contract settling worthless
         if D(r["realized_net_usd"]) + D(r["open_residual_worst_usd"]) \
-                <= -PILOT_LOSS_USD:
+                <= -lim:
             return "pilot_loss_at_risk"
+        if CC.chain_on():
+            # gains never raise the room above the allowance
+            if self.chain_worst(resting=False) <= -lim:
+                return "chain_allowance_at_risk_book"
+            if min(D(0), D(r["realized_net_usd"])) + \
+                    D(r["open_residual_worst_usd"]) <= -lim:
+                return "chain_allowance_at_risk"
         return None
+
+    # ---------------------------------------------------- campaign chain
+    def chain_block(self) -> Optional[str]:
+        """Why the campaign chain forbids NEW exposure, or None (chain off
+        or its ledger in order). Fail closed; completions never see it."""
+        cfg = CC.chain_config()
+        if cfg is None:
+            return None
+        doc, err = CC.read_ledger(chain_ledger_path(self.b))
+        why = CC.check_ledger(doc, err, cfg, time.time())
+        if why is None and (self.since is None or
+                            abs(float(self.since) - float(doc["since"]))
+                            > 1e-6):
+            why = "chain_marker_mismatch"
+        if why != getattr(self, "_chain_why", "?"):
+            self._chain_why = why
+            log("CAMPAIGN_CHAIN_STATE", chain=cfg.get("id"), block=why,
+                since=self.since, allowance_usd=str(cfg.get("allowance")))
+        return why
+
+    def chain_worst(self, extra: Optional[tuple] = None,
+                    resting: bool = True) -> D:
+        """The chain's worst case: every chain market's book figure with
+        gains floored (CC.chain_worst), minus every resting and reserved
+        own bid (carried completions included) at the exact valuation,
+        plus `extra`. Unreadable = -Infinity (refuse)."""
+        try:
+            from src import pmus_pilot_pnl as PP
+            mk = self.b.d.get("markets") or {}
+            w = CC.chain_worst(mk, PP.pilot_slugs(mk, self.since))
+            if RN1_SOCCER:
+                w += min(D(0), self.rn1_soccer_book_adjust())
+            if resting:
+                w -= self.own_resting_worst(extra=extra)
+            return w
+        except Exception:                                 # noqa: BLE001
+            return D("-Infinity")
+
+    def chain_status(self) -> Optional[Dict[str, Any]]:
+        """Chain + schedule state for the heartbeat / registry. None = off."""
+        cfg = CC.chain_config()
+        sched = (os.getenv(SUBMISSION_LOCK_ENV) or "").strip().lower() \
+            == CC.SCHEDULE_LOCK
+        if cfg is None and not sched:
+            return None
+        out: Dict[str, Any] = {}
+        if cfg is not None:
+            doc, err = CC.read_ledger(chain_ledger_path(self.b))
+            lim = loss_limit()
+            cw = self.chain_worst()
+            out.update(chain=cfg.get("id"), since=self.since,
+                       allowance_usd=str(cfg.get("allowance")),
+                       stop_in_force_usd=str(lim),
+                       block=CC.check_ledger(doc, err, cfg, time.time()),
+                       chain_worst_usd=str(cw if not cw.is_finite()
+                                           else cw.quantize(D("0.01"))),
+                       room_usd=str(max(D(0), lim + cw) if cw.is_finite()
+                                    else D(0)))
+        if sched:
+            st = lock_state()
+            out["schedule"] = {
+                "why": st.get("why"), "new_locked": st["new"],
+                "completions_locked": st["all"],
+                "window_index": st.get("schedule_i"),
+                "windows": st.get("schedule_n"),
+                "window": ({"start": _iso(st["start"]),
+                            "end": _iso(st["end"])} if "start" in st
+                           else None),
+                "next_start": (_iso(st["next_start"])
+                               if "next_start" in st else None),
+                "final_grace_s": WINDOW_COMPLETE_GRACE_S}
+        return out
+
+    def chain_ledger_update(self, r: Mapping[str, Any]) -> None:
+        """After a successful pilot meter: record the chain's audited
+        figures in the ledger (identity checked first: a ledger of another
+        chain, or a regressed clock, is never overwritten)."""
+        cfg = CC.chain_config()
+        if cfg is None:
+            return
+        path = chain_ledger_path(self.b)
+        doc, err = CC.read_ledger(path)
+        now = time.time()
+        if CC.check_ledger(doc, err, cfg, now):
+            return
+        from src import pmus_pilot_pnl as PP
+        mk = self.b.d.get("markets") or {}
+        cw = self.chain_worst()
+        doc = dict(doc, last_wall=max(float(doc["last_wall"]), now),
+                   updated_utc=now_iso(),
+                   realized_net_usd=r.get("realized_net_usd"),
+                   open_residual_worst_usd=r.get("open_residual_worst_usd"),
+                   chain_worst_usd=str(cw),
+                   resting_worst_usd=str(self.own_resting_worst()),
+                   carried=CC.carried(mk, PP.pilot_slugs(mk, self.since)))
+        try:
+            CC.write_ledger(path, doc)
+        except Exception as exc:                          # noqa: BLE001
+            log("CAMPAIGN_CHAIN_LEDGER", ok=False,
+                err=f"{type(exc).__name__}:{str(exc)[:160]}")
 
     def pilot_loss_stopped(self) -> bool:
         """Campaign stop: REALIZED pilot net (completed-pair cash - fees +
@@ -13639,17 +13860,21 @@ class Engine:
         openings/extensions (completions continue). Latched in the book: a
         restart or a later recovery does not lift it -- the owner clears
         `pilot_loss_stop` explicitly."""
-        if PILOT_LOSS_USD <= 0:
+        lim = loss_limit()
+        if lim <= 0:
             return False
         if self.b.d.get("pilot_loss_stop"):
             return True
         r = getattr(self, "_pilot", None)
-        if r and D(r["realized_net_usd"]) <= -PILOT_LOSS_USD:
+        if r and D(r["realized_net_usd"]) <= -lim:
             self.b.d["pilot_loss_stop"] = {"t": now_iso(),
-                                           "net": r["realized_net_usd"]}
+                                           "net": r["realized_net_usd"],
+                                           **({"chain": CC.chain_config()[
+                                               "id"]} if CC.chain_on()
+                                              else {})}
             self.b.save()
             log("PILOT_LOSS_STOP", net=r["realized_net_usd"],
-                limit=str(PILOT_LOSS_USD),
+                limit=str(lim),
                 effect="no new RN1 openings/extensions until the owner "
                        "clears pilot_loss_stop")
             return True
@@ -14401,6 +14626,17 @@ LANE = "pmus-sports-two-sided"
 # an order listed as live stays listed this long after it closes (see below)
 REGISTRY_GRACE_S = float(os.getenv("PMUS_TWO_SIDED_REGISTRY_GRACE_S", "60"))
 _REGISTRY_SEEN: Dict[str, Any] = {}
+#: the engine's last chain_status(), published in the registry document
+_REGISTRY_CHAIN: Dict[str, Any] = {}
+
+
+def _registry_chain() -> Dict[str, Any]:
+    """The engine's last chain status plus the lock state computed NOW
+    (pure: readable even while the loop is stalled)."""
+    st = lock_state()
+    return {"status": _REGISTRY_CHAIN.get("status"),
+            "lock_now": {k: (_iso(v) if k in ("start", "end", "next_start")
+                             else v) for k, v in st.items()}}
 
 
 def registry_doc(book: "Book", clock=None) -> Dict[str, Any]:
@@ -14467,6 +14703,9 @@ def registry_doc(book: "Book", clock=None) -> Dict[str, Any]:
             **({"pending_intents": BO.pending_intents(book)}
                if BO.ON else {}),
             **_registry_reservations(book),
+            **({"campaign_chain": _registry_chain()}
+               if (CC.chain_on() or (os.getenv(SUBMISSION_LOCK_ENV) or "")
+                   .strip().lower() == CC.SCHEDULE_LOCK) else {}),
             "loop_last_progress_utc": (None if _LOOP["beat"] is None
                                        else _iso_precise(_LOOP["beat"])),
             "as_of_utc": now_iso(),
