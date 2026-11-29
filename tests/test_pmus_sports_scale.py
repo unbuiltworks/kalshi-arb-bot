@@ -733,9 +733,13 @@ def test_budget_charges_the_exact_valuation_where_the_engine_has_it(
         {"YES": "2.30", "NO": "2.00"}
     want = {"YES": None, "NO": {"px": D("0.45"), "qty": D("5"),
                                 "role": "extend"}}
+    # the earlier figure: the engine flag off (on the integrated tree the
+    # engine HAS the exact valuation and it is on by default)
+    monkeypatch.setattr(M, "RN1_LOSS_STOP_EXACT", False, raising=False)
     SC.note_intent(e, M, mk[0], m_, want, [], v.bbo(mk[0]), D("0.01"),
                    time.time())
     old = e._scale["intent"][mk[0]]["cost"]
+    assert old < D("2.25")
 
     def exact(pos, resting):
         y, n = D(str(pos["YES"])), D(str(pos["NO"]))
@@ -750,6 +754,14 @@ def test_budget_charges_the_exact_valuation_where_the_engine_has_it(
                    time.time())
     new = e._scale["intent"][mk[0]]["cost"]
     assert new == D("2.25") and new >= old
+    # the engine's own function gives the same figure as the stand-in
+    monkeypatch.undo()
+    _cfg(e, v, monkeypatch, 8)
+    assert M.RN1_LOSS_STOP_EXACT and R.resting_loss_add(
+        m_["pos"], [("NO", D("0.45"), D("5"), False)]) == D("2.25")
+    SC.note_intent(e, M, mk[0], m_, want, [], v.bbo(mk[0]), D("0.01"),
+                   time.time())
+    assert e._scale["intent"][mk[0]]["cost"] == D("2.25")
     # without the engine flag the earlier figure is used
     monkeypatch.setattr(M, "RN1_LOSS_STOP_EXACT", False, raising=False)
     SC.note_intent(e, M, mk[0], m_, want, [], v.bbo(mk[0]), D("0.01"),

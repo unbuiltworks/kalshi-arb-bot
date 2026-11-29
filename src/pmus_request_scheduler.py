@@ -247,7 +247,9 @@ class PriorityBudget(RequestBudget):
                 state, t=self.clock())
 
     def _ip_ok(self, prio: int) -> bool:
-        if self.ip_rps <= 0 or prio in (CANCEL, STATUS):
+        # only openings and research are withheld by the source-IP
+        # bucket: a completion reduces risk and is never held by it
+        if self.ip_rps <= 0 or prio in (CANCEL, COMPLETION, STATUS):
             return True
         return self._iptok - 1 >= self.ip_reserve * self.ip_burst
 
@@ -299,7 +301,7 @@ class PriorityBudget(RequestBudget):
             # status read) stays what the plain budget makes it: sent,
             # never refused. It goes first and waits at most the cancel
             # cap -- it is NOT turned into a deferrable safety read.
-            self._take(CANCEL, market, safety=False)
+            self._take(CANCEL, market, safety=False, own_cancel=True)
             return
         if cls == "safety" or self.in_safety():
             prio = CANCEL
@@ -315,7 +317,12 @@ class PriorityBudget(RequestBudget):
         self._take(prio, market, safety=(cls == "safety" or
                                          self.in_safety()),
                    route=fam if fam in self.route_caps else None,
-                   own_cancel=(prio == CANCEL))
+                   # the emergency bucket is for cancels and safety READS:
+                   # an order placement raised to class 0 (a completion in
+                   # the safety class, or inside a cancel lane) is served
+                   # first from the MAIN bucket but never draws the reserve
+                   own_cancel=(prio == CANCEL and not _PLACE_RX.match(
+                       str(path).split("?", 1)[0])))
 
     def _wait_cap(self, prio: int, safety: bool) -> float:
         if safety:

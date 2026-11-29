@@ -1696,3 +1696,179 @@ def test_crypto_alone_keeps_its_stop_through_restarts_and_reservations(
         sent += sim.sent["crypto"]
         restarts += sim.restarts
     assert sent > 80 and restarts > 10 and blocked > 10 and low < -D("6")
+
+
+# =====================================================================
+# 7. scheduler additions (emergency bucket, back-off, route caps, source
+#    IP bucket, cross-service state) -- all neutral unless set
+# =====================================================================
+def _sched(**kw):
+    c = _Clk()
+    return RS.PriorityBudget(clock=c.clock, sleep=c.sleep, **kw), c
+
+
+def test_scheduler_additions_are_neutral_unless_set(monkeypatch):
+    for k in ("EMERGENCY_RPS", "EMERGENCY_BURST", "BACKOFF_RPS", "BACKOFF_S",
+              "ROUTE_CAPS", "IP_RPS", "IP_BURST", "SHARED_URL"):
+        monkeypatch.delenv("PMUS_REQ_SCHED_" + k, raising=False)
+    b = RS.from_env()
+    assert (b.emergency_rps, b.emergency_burst, b._etok) == (0.0, 0.0, 0.0)
+    assert b.backoff_rps is None and b.route_caps == {} and b.ip_rps == 0.0
+    assert b.shared_required is False and b.slow() is None
+    assert b.rate() == b.rps == 1.0
+    b.note_429()
+    assert b.rate() == 1.0                     # no back-off rate set
+
+
+@pytest.mark.parametrize("rps", [2.0, 5.0, 10.0])
+def test_only_cancels_and_safety_reads_draw_the_emergency_bucket(rps):
+    """Review finding (fixed): an order PLACEMENT raised to class 0 -- a
+    completion sent in the safety class, a placement inside a cancel lane
+    -- drew the reserved bucket. Now nothing but a cancel, a read inside a
+    cancel lane and a safety read can; at 2, 5 and 10 requests a second a
+    flood of everything else leaves it full."""
+    b, c = _sched(rps=rps, emergency_rps=1.0, emergency_burst=4.0)
+    for i in range(600):
+        for cls, m, p, ln in (
+                ("normal", "POST", "/v1/orders", "opening"),
+                ("normal", "POST", "/v1/order/preview", "opening"),
+                ("normal", "POST", "/v1/orders", "completion"),
+                ("normal", "POST", "/v1/orders/batched", "completion"),
+                ("critical", "GET", "/v1/order/x", None),
+                ("critical", "GET", "/v1/orders/open", None),
+                ("research", "GET", "/v1/incentives/earnings", None)):
+            try:
+                if ln:
+                    with b.lane(ln, "m%d" % (i % 8)):
+                        b.acquire_route(cls, m, p)
+                else:
+                    b.acquire_route(cls, m, p)
+            except RB.BudgetDeferred:
+                pass
+        # a completion in the safety class, and a placement in a cancel lane
+        for ctx in (b.safety(max_wait_s=0.2), b.lane("cancel", "m1")):
+            try:
+                with ctx:
+                    b.acquire_route("normal", "POST", "/v1/orders")
+                    b.acquire_route("normal", "POST", "/v1/order/preview")
+            except RB.BudgetDeferred:
+                pass
+        c.t += 0.02
+        assert b.stats["emergency_used"] == 0 and b._etok == 4.0
+    # ... and the reserve is there for what it is for, at once
+    for _ in range(40):                              # drain the main bucket
+        b.acquire_route("critical", "GET", "/v1/order/x")
+    t0 = c.t
+    b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+    with b.lane("cancel", "m1"):
+        b.acquire_route("critical", "GET", "/v1/order/x")
+    with b.safety():
+        b.acquire_route("safety", "GET", "/v1/portfolio/positions")
+        b.acquire_route("critical", "POST", "/v1/order/y/cancel")
+    assert c.t == t0 and b.stats["emergency_used"] == 4
+
+
+def test_back_off_on_429_never_blocks_a_cancel():
+    b, c = _sched(rps=2.0, backoff_rps=0.5, backoff_s=900.0, cooldown_s=15.0)
+    for _ in range(4):
+        b.acquire_route("normal", "POST", "/v1/orders")
+    b.note_429()
+    assert b.cooling() and b.slow() == "http_429"
+    waits = []
+    for _ in range(30):                      # through cool-down and after
+        t0 = c.t
+        b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+        waits.append(c.t - t0)
+        with pytest.raises(RB.BudgetDeferred):
+            b.acquire_route("normal", "POST", "/v1/orders")
+        c.t += 0.2
+    assert max(waits) <= b.cancel_wait_s + 0.11
+    c.t += 20.0
+    assert not b.cooling() and b.rate() == 0.5      # slow, not stopped
+    b.note_429()                                    # every 429 restarts it
+    c.t += 900.0
+    assert b.rate() == 0.5
+    c.t += 20.0
+    assert b.rate() == 2.0 and b.slow() is None
+
+
+def test_route_caps_never_apply_to_a_cancel_or_its_read():
+    fam_c = RB.route_family("POST", "/v1/order/x/cancel")
+    fam_s = RB.route_family("GET", "/v1/order/x")
+    fam_o = RB.route_family("POST", "/v1/orders")
+    b, c = _sched(rps=10.0, burst=20.0, route_caps={
+        fam_c: 0.01, fam_s: 0.01, fam_o: 0.5})
+    waits = []
+    for _ in range(25):
+        t0 = c.t
+        b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+        with b.lane("cancel", "m1"):
+            b.acquire_route("critical", "GET", "/v1/order/x")
+        waits.append(c.t - t0)
+        c.t += 0.5
+    assert max(waits) <= 2 * (b.cancel_wait_s + 0.11)
+    assert fam_c not in b.stats["route_capped"]
+    # a capped status read outside a cancel is still never refused
+    t0 = c.t
+    for _ in range(3):
+        b.acquire_route("critical", "GET", "/v1/order/x")
+    assert c.t - t0 <= 3 * (b.status_wait_s + 0.11)
+    # a capped opening IS held
+    n_ok, t0 = 0, c.t
+    for _ in range(20):
+        try:
+            b.acquire_route("normal", "POST", "/v1/orders")
+            n_ok += 1
+        except RB.BudgetDeferred:
+            pass
+    assert 0 < n_ok <= 0.5 * (c.t - t0) + 1 and n_ok < 20   # 0.5 a second
+    assert b.stats["route_capped"].get(fam_o)
+
+
+def test_the_source_ip_bucket_holds_only_openings_and_research():
+    """Review finding (fixed): a COMPLETION was withheld while the
+    source-IP bucket was under its reserve (the module text says only
+    openings and research are). Public-read pressure can no longer delay a
+    completion, a cancel or a status read."""
+    b, c = _sched(rps=5.0, burst=10.0, ip_rps=1.0, ip_burst=4.0)
+    b.note_public(100)                               # far under water
+    assert b._iptok < 0
+    t0 = c.t
+    b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+    b.acquire_route("critical", "GET", "/v1/order/x")
+    with b.lane("completion", "m1"):
+        b.acquire_route("normal", "POST", "/v1/orders")
+    assert c.t == t0
+    with pytest.raises(RB.BudgetDeferred):
+        with b.lane("opening", "m1"):
+            b.acquire_route("normal", "POST", "/v1/orders")
+    with pytest.raises(RB.BudgetDeferred):
+        b.acquire_route("research", "GET", "/v1/incentives/earnings")
+    assert b.stats["ip_withheld"] >= 1
+
+
+def test_a_missing_or_stale_cross_service_document_means_the_slow_rate():
+    b, c = _sched(rps=2.0, backoff_rps=0.5, shared_required=True,
+                  shared_max_age_s=30.0)
+    assert b.slow() == "shared_state_stale" and b.rate() == 0.5   # never read
+    b.set_shared(RS.shared_state({"cooling_until_utc": None, "rps_cap": {}},
+                                 now_utc=1000.0))
+    assert b.slow() is None and b.rate() == 2.0
+    c.t += 31.0                                                   # stale
+    assert b.slow() == "shared_state_stale" and b.rate() == 0.5
+    b.set_shared(None)                                            # unreadable
+    assert b.rate() == 0.5
+    assert RS.shared_state("junk") is None and RS.shared_state(None) is None
+    b.set_shared(RS.shared_state({"cooling_until_utc": 2000.0}, now_utc=1000.0))
+    assert b.slow() == "shared_429" and b.rate() == 0.5
+    b.set_shared(RS.shared_state({"rps_cap": {"sports": 1.25}},
+                                 now_utc=1000.0))
+    assert b.rate() == 1.25
+    # a cancel is sent whatever the document says
+    b.set_shared(None)
+    t0 = c.t
+    b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+    assert c.t - t0 <= b.cancel_wait_s + 0.11
+    # with a URL but no back-off rate set, "slow" is the old 1 request/s
+    b2, _c2 = _sched(rps=2.0, shared_required=True)
+    assert b2.rate() == 1.0
