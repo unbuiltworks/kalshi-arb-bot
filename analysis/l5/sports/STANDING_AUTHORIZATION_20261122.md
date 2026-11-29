@@ -3270,3 +3270,23 @@ activation, automatic rearming or weakened safeguards are authorized."
   daily markets selected; 0 orders; shared room after the sports stop $0.8943;
   feed alive, book and index ages under 10 s; signed requests 0.21/s, 0 429s.
   Sports remains locked.
+
+## 92. Window B at eight markets, rationed (owner, 29 Nov 2026, ~13:40Z)
+
+Owner authorization (verbatim key terms): "I explicitly authorize Window B on
+deployed SHA 4a70bb96f1b06cf703cb98571962cd5e5e32fc74 for November 29, 18:00Z
+through November 30, 00:00Z, with completions-only grace until 02:00Z.
+Authorized changes: Concurrent markets: 4 → 8. Tracked-market ceiling: 6 → 12.
+PMUS_RN1_SCALE=1. Rationed resting-order allocation under the existing $6.50
+campaign loss stop, reduced if remaining risk capacity requires it." Preserve
+maker-only, order sizes, entry edge, capital limits, lifetime and daily loss
+stops, exact resting-exposure valuation, watchdog, reconciliation. "Keep the
+scheduler, batch execution, private order stream, crypto trading,
+spreads/totals trading and unvalidated fair-value changes disabled. Arm only
+after all production preflight checks pass. No automatic rearming."
+
+- Variables set ~13:45Z with the lock at 1: `MAX_MARKETS=8`,
+  `MAX_TRACKED=12`, `PMUS_RN1_SCALE=1`, `PRIVATE_WS=0`, stop 6.50.
+- Disarmed private-stream check (12:58–13:45Z, locked, 0 orders): handshake
+  connected; 13 of 13 frames `invalid_message`; nothing proved; switched off.
+- Preflight and arming scheduled 17:30Z. Windows C and D not authorized.
