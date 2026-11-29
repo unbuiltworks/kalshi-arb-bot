@@ -20,9 +20,14 @@ rule is applied by the controller to the band this module returns.
 
 (a) mapping `resolve`: the Kalshi event of the US league's own series. Both
     players must match one-to-one by their full order-free name words; a
-    surname alone never matches. The Kalshi event date must be within one
-    day of the US start, and EXACTLY ONE event must match across the
-    series. The ticker returned is that of the US YES player.
+    surname alone never matches. UNIQUE-MATCH GATE (review 30 Nov): EXACTLY
+    ONE same-player event may exist across the series within +/- 2 days of
+    the US date; its scheduled start (occurrence_datetime - START_OFFSET)
+    must be within pmus_tennis.start_match_tol_s() of a US start field, and
+    its competition class (series + product_metadata) must be unambiguous
+    and agree with the US class when the US market states one
+    (pmus_tennis.class_why). The ticker returned is that of the US YES
+    player.
 (b) settlement `SETTLEMENT` plus `settlement_why`: read from the Kalshi
     market's OWN rule text at resolve time, never assumed. The text must say
     the market resolves on a win "after a ball has been played", and its
@@ -141,6 +146,41 @@ def kalshi_date(event_ticker: Any) -> Optional[datetime]:
         return None
 
 
+#: UNIQUE-MATCH GATE: scheduled start = the market's occurrence_datetime
+#: minus this. Verified 29 Nov on 19 ATP Challenger matches (occurrence
+#: time = the US question's scheduled UTC time + 3 h in 17/19, the other two
+#: within 25 min of the US gameStartTime). A series with no verified offset
+#: is refused (kalshi_start_rule_unverified).
+START_OFFSET: Dict[str, timedelta] = {
+    "KXATPCHALLENGERMATCH": timedelta(hours=3)}
+#: series -> competition class (pmus_tennis.MAIN / CHALLENGER / OTHER)
+SERIES_CLASS: Dict[str, str] = {
+    "KXATPMATCH": TN.MAIN, "KXATPCHALLENGERMATCH": TN.CHALLENGER,
+    "KXWTAMATCH": TN.OTHER, "KXWTACHALLENGERMATCH": TN.OTHER,
+    "KXITFMATCH": TN.OTHER, "KXITFWMATCH": TN.OTHER}
+
+
+def kalshi_class(km: Mapping[str, Any], ev: Mapping[str, Any]
+                 ) -> Optional[str]:
+    """Class from the series AND the event's product_metadata.competition;
+    None (ambiguous) unless both are present and agree. (The rule text is
+    checked against the series by settlement_why.)"""
+    ser = SERIES_CLASS.get(series_of(km.get("ticker")))
+    comp = " ".join(str((ev.get("product_metadata") or {}).get(
+        "competition") or "").split()).lower()
+    if not ser or not comp:
+        return None
+    if comp.startswith("atp challenger"):
+        c = TN.CHALLENGER
+    elif comp.startswith("atp "):
+        c = TN.MAIN
+    elif comp.startswith(("itf", "wta")):
+        c = TN.OTHER
+    else:
+        return None
+    return c if c == ser else None
+
+
 def settlement_why(km: Mapping[str, Any]) -> Optional[str]:
     """Why this Kalshi market's own rule text is not the verified one."""
     ser = series_of(km.get("ticker"))
@@ -189,15 +229,20 @@ def resolve(slug: str, pm_market: Optional[Mapping[str, Any]],
         info["why"] = "us_names_not_full"
         return None
     t0 = TN._when(pm_market.get("gameStartTime"))
-    hits = []
+    if t0 is None:
+        info["why"] = "us_start_unknown"
+        return None
+    day0 = t0.replace(hour=0, minute=0, second=0, microsecond=0)
+    # UNIQUE-MATCH GATE (review 30 Nov): every same-player event of the
+    # league's series within +/- CANDIDATE_DAYS is a candidate; exactly one
+    # may exist, and it must then pass start, class and settlement.
+    hits, evs = [], []
     for ev in events or []:
         evt = str(ev.get("event_ticker") or "")
         if series_of(evt) not in SERIES[lg]:
             continue
         kd = kalshi_date(evt)
-        if t0 is None or kd is None or \
-                abs(kd - t0.replace(hour=0, minute=0, second=0,
-                                    microsecond=0)) > timedelta(days=1):
+        if kd is None or abs(kd - day0) > timedelta(days=TN.CANDIDATE_DAYS):
             continue
         ms = [m for m in ev.get("markets") or []
               if m.get("status") in ("active", "open")]
@@ -207,8 +252,10 @@ def resolve(slug: str, pm_market: Optional[Mapping[str, Any]],
             TN.words(ms[1].get("yes_sub_title"))
         if wa == yes_w and wb == no_w:
             hits.append(ms[0])
+            evs.append(ev)
         elif wb == yes_w and wa == no_w:
             hits.append(ms[1])
+            evs.append(ev)
     if len(hits) != 1:
         info["why"] = "kalshi_not_listed" if not hits else \
             "kalshi_ambiguous_%d" % len(hits)
@@ -216,6 +263,23 @@ def resolve(slug: str, pm_market: Optional[Mapping[str, Any]],
     why = settlement_why(hits[0])
     if why:
         info["why"] = why
+        return None
+    ser = series_of(hits[0].get("ticker"))
+    off = START_OFFSET.get(ser)
+    if off is None:
+        info["why"] = "kalshi_start_rule_unverified"
+        return None
+    occ = TN._when(hits[0].get("occurrence_datetime"))
+    if occ is None:
+        info["why"] = "kalshi_start_unknown"
+        return None
+    if not TN.start_ok(occ - off, TN.us_times(pm_market)):
+        info["why"] = "kalshi_start_drift"
+        return None
+    cw = TN.class_why(TN.us_class(slug, pm_market),
+                      kalshi_class(hits[0], evs[0]))
+    if cw:
+        info["why"] = "kalshi_" + cw
         return None
     info["why"] = None
     info["in_play_only"] = SETTLEMENT[series_of(hits[0]["ticker"])][

@@ -124,6 +124,113 @@ def start_tol_s() -> float:
     return _f("PMUS_RN1_TENNIS_START_TOL_S", "43200")
 
 
+def start_match_tol_s() -> float:
+    """UNIQUE-MATCH GATE (review 30 Nov): the reference venue's scheduled
+    start must lie within this of one of the US start fields (the market's
+    gameStartTime, or the time its question says the match was scheduled
+    for). Default 5400 s (90 min); tighten-only (<= 5400 s). Measured on the
+    29 Nov ATP Challenger slate: 19/19 US-Kalshi pairs within 25 min of one
+    US field (Kalshi occurrence time minus 3 h, see pmus_tennis_kalshi)."""
+    return min(5400.0, _f("PMUS_RN1_TENNIS_START_MATCH_TOL_S", "5400"))
+
+
+#: candidate window: EVERY same-player match within this many days of the
+#: US date is a candidate, and exactly one may exist
+CANDIDATE_DAYS = 2
+
+_Q_TIME = __import__("re").compile(
+    r"scheduled for ([A-Z][a-z]+ \d{1,2}, \d{4}) at (\d{1,2}):(\d{2}) "
+    r"([AP]M) UTC")
+
+
+def us_times(pm_market: Mapping[str, Any]) -> List[datetime]:
+    """US start fields: gameStartTime and the UTC time its question names."""
+    out = []
+    t = _when(pm_market.get("gameStartTime"))
+    if t is not None:
+        out.append(t)
+    m = _Q_TIME.search(str(pm_market.get("question") or ""))
+    if m:
+        try:
+            h = int(m.group(2)) % 12 + (12 if m.group(4) == "PM" else 0)
+            d = datetime.strptime(m.group(1), "%B %d, %Y")
+            out.append(d.replace(hour=h, minute=int(m.group(3)),
+                                 tzinfo=timezone.utc))
+        except ValueError:
+            pass
+    return out
+
+
+def start_ok(ref: Optional[datetime], us: List[datetime],
+             tol: Optional[float] = None) -> bool:
+    tol = start_match_tol_s() if tol is None else min(tol,
+                                                       start_match_tol_s())
+    return ref is not None and bool(us) and min(
+        abs((ref - t).total_seconds()) for t in us) <= tol
+
+
+#: competition classes
+MAIN, CHALLENGER, OTHER = "atp_main", "atp_challenger", "other"
+
+
+def _text(*vals: Any) -> str:
+    return " ".join(" ".join(str(v or "").split()).lower() for v in vals)
+
+
+def us_class(slug: Any, pm_market: Mapping[str, Any]) -> Optional[str]:
+    """Competition class from the US market's OWN fields (slug league,
+    title, question, description, eventSubcategory, series/event fields).
+    The US venue labels ATP Challenger matches "ATP" like main-tour ones,
+    so an `atp` market is CHALLENGER only when its text says "challenger",
+    and otherwise None (unknown, never assumed main). Contradictory text
+    -> "conflict" (refused)."""
+    lg = league_of(slug)
+    ev = pm_market.get("event") if isinstance(pm_market.get("event"),
+                                              Mapping) else {}
+    t = _text(pm_market.get("title"), pm_market.get("question"),
+              pm_market.get("description"), pm_market.get("eventSubcategory"),
+              pm_market.get("seriesSlug"), pm_market.get("eventTitle"),
+              pm_market.get("series") if isinstance(
+                  pm_market.get("series"), str) else "",
+              ev.get("title"), ev.get("seriesSlug"))
+    if lg in ("itfme", "itfwo", "wta"):
+        return "conflict" if "challenger" in t or "atp" in t.split() \
+            else OTHER
+    if lg != "atp":
+        return None
+    if "itf" in t.split() or "wta" in t.split():
+        return "conflict"
+    return CHALLENGER if "challenger" in t else None
+
+
+def intl_class(ev_slug: str, *texts: Any) -> Optional[str]:
+    """International class: ITF slugs are OTHER; an ATP slug is CHALLENGER
+    only if its text says so, MAIN only if it names a main-tour level, else
+    None (the venue lists both under `atp`)."""
+    t = _text(*texts)
+    if ev_slug.startswith(("itf-", "wta-")):
+        return OTHER
+    if not ev_slug.startswith("atp-"):
+        return None
+    ch = "challenger" in t
+    # NOT "atp tour": every international ATP text, Challenger included,
+    # names "the ATP Tour" as its resolution source
+    mn = any(w in t for w in ("atp 250", "atp 500", "masters 1000",
+                              "atp finals"))
+    return None if ch == mn else (CHALLENGER if ch else MAIN)
+
+
+def class_why(us: Optional[str], ref: Optional[str]) -> Optional[str]:
+    """Refusal unless the two classes establish one competition."""
+    if us == "conflict" or ref == "conflict":
+        return "class_conflict"
+    if ref is None:
+        return "class_missing_reference"
+    if us is None:
+        return None          # reference unambiguous; uniqueness by start
+    return None if us == ref else "class_mismatch"
+
+
 def league_of(slug: Any) -> str:
     parts = str(slug or "").split("-")
     return parts[1] if len(parts) > 2 and parts[0] == "aec" else ""
@@ -167,7 +274,7 @@ def _slug_date(slug: str) -> Optional[date]:
     try:
         y, mo, d = str(slug).rsplit("-", 3)[-3:]
         return date(int(y), int(mo), int(d))
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):
         return None
 
 
@@ -242,6 +349,7 @@ def resolve_strict(gamma_get: Callable[[str], Any], slug: str,
         return no("us_start_unknown")
     prefix = LEAGUE_PREFIX[lg] + "-"
     hits: List[Tuple[str, str]] = []
+    cands: List[Dict[str, Any]] = []
     seen = set()
     # search by each surname-like word; a market must be found identically
     # Review 30 Nov: a refusal that is NOT "no international market for
@@ -260,7 +368,7 @@ def resolve_strict(gamma_get: Callable[[str], Any], slug: str,
                 continue
             es = str(ev.get("slug") or "")
             d = _slug_date(es)
-            if d is None or abs((d - when).days) > 1:
+            if d is None or abs((d - when).days) > CANDIDATE_DAYS:
                 continue
             for x in ev.get("markets") or []:
                 if not isinstance(x, Mapping) or x.get("slug") != es or \
@@ -294,17 +402,32 @@ def resolve_strict(gamma_get: Callable[[str], Any], slug: str,
                     continue
                 st = _when(x.get("gameStartTime")) or \
                     _when(ev.get("startTime"))
-                if st is None or abs((st - us_start).total_seconds()) > \
-                        start_tol_s():
-                    near.append("intl_start_mismatch")
-                    continue
-                if not intl_settlement_ok(ev.get("description") or
-                                          x.get("description")):
-                    info["why"] = "intl_settlement_text_not_verified"
-                    continue
                 if es not in seen:
+                    # UNIQUE-MATCH GATE: every same-player match in the
+                    # +/- CANDIDATE_DAYS window is a candidate; the gates
+                    # below run on the single candidate only
                     seen.add(es)
-                    hits.append((es, str(toks[idx])))
+                    cands.append({
+                        "slug": es, "tok": str(toks[idx]), "st": st,
+                        "cls": intl_class(es, ev.get("title"),
+                                          ev.get("description"),
+                                          x.get("question"),
+                                          ev.get("seriesSlug")),
+                        "settle": intl_settlement_ok(
+                            ev.get("description") or x.get("description"))})
+    if len(cands) > 1:
+        return no("ambiguous_%d" % len(cands))
+    if len(cands) == 1:
+        c = cands[0]
+        if not start_ok(c["st"], us_times(pm_market),
+                        min(start_tol_s(), start_match_tol_s())):
+            return no("intl_start_mismatch")
+        if not c["settle"]:
+            return no("intl_settlement_text_not_verified")
+        cw = class_why(us_class(slug, pm_market), c["cls"])
+        if cw:
+            return no("intl_" + cw)
+        hits.append((c["slug"], c["tok"]))
     if len(hits) != 1:
         if len(hits) > 1:
             return no("ambiguous_%d" % len(hits))

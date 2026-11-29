@@ -9791,6 +9791,29 @@ class Engine:
         return {s_: self.fair_source_of(mk) for s_, mk in
                 (self.b.d.get("markets") or {}).items()}
 
+    def fair_fills_by_market(self) -> Dict[str, Any]:
+        """slug -> the book's filled orders [{side, qty, cost, source}] in
+        placement order: the per-fill input of the by_source split
+        (pmus_campaign_economics.ATTRIBUTION_RULE). Reporting only."""
+        out: Dict[str, Any] = {}
+        for s_, mk in (self.b.d.get("markets") or {}).items():
+            rows = []
+            for o in ((mk or {}).get("orders") or {}).values():
+                try:
+                    q = D(str(o.get("filled") or "0"))
+                    if q <= 0:
+                        continue
+                    c = D(str(o["fill_cost"])) if o.get("fill_cost") \
+                        is not None else q * D(str(o["px"]))
+                    rows.append({"side": o.get("side"), "qty": str(q),
+                                 "cost": str(c),
+                                 "source": o.get("fair_source") or "none"})
+                except Exception:                         # noqa: BLE001
+                    continue
+            if rows:
+                out[s_] = rows
+        return out
+
     def markout_by_source(self) -> Dict[str, Any]:
         from src import pmus_fill_markout as MK
         g: Dict[str, list] = {}
@@ -13872,7 +13895,8 @@ class Engine:
                          our_markets=list(self.b.d.get("markets") or {}),
                          campaign_id=camp.get("id"), rows_total=rr[3],
                          **({"fair_sources": self.fair_sources_by_market(),
-                             "markouts_by_source": self.markout_by_source()}
+                             "markouts_by_source": self.markout_by_source(),
+                             "fair_fills": self.fair_fills_by_market()}
                             if LOG_FAIR_SOURCE else {}))
         log("CAMPAIGN_ECONOMICS", ok=True, reward_ok=reward_ok,
             audit_ok=audit_ok,

@@ -161,10 +161,61 @@ def test_split_by_fair_source(tmp_path, capsys):
     assert r["kalshi"]["markets"] == 1
     assert r["kalshi"]["markets_source_changed"] == 1
     assert r["kalshi"]["pairs_locked_events"] == 1
-    assert r["kalshi"]["locked_pair_edge_usd"] == 0.1
+    # review 30 Nov: the locked edge is split by the matched legs (Kalshi
+    # YES 2, intl NO 2), never given whole to the opening source
+    assert r["kalshi"]["locked_pair_edge_usd"] == 0.05
+    assert r["intl"]["locked_pair_edge_usd"] == 0.05
     assert r["kalshi"]["markouts"]["30s"]["mean"] == -0.01
     assert r["kalshi"]["campaign_economics"]["settled_net_usd"] == "0.10"
     assert r["intl"]["completion_fills"] == 1 and r["intl"]["fills"] == 1
     assert r["none"]["orders"] == 1 and r["none"]["fills"] == 0
     assert W.main([str(p)]) == 0
     assert "By fair_source" in capsys.readouterr().out
+
+
+def test_mixed_source_market_sums_exactly(tmp_path):
+    """Review 30 Nov: a market whose source changed mid-life; every money
+    field summed over sources equals the window total, nothing counted
+    twice."""
+    rows = [
+        hb(0, [A, B], 0, 0, 0, 0),
+        row(10, "ORDER", slug=A, side="YES", px="0.40", qty="1",
+            stage="rn1_open", order_id="k1", fair_source="kalshi"),
+        row(11, "FILL", slug=A, side="YES", px="0.40", qty="1",
+            order_id="k1"),
+        row(12, "ORDER", slug=A, side="YES", px="0.42", qty="2",
+            stage="rn1_extend", order_id="k2", fair_source="kalshi"),
+        row(13, "FILL", slug=A, side="YES", px="0.42", qty="2",
+            order_id="k2"),
+        row(14, "ORDER", slug=A, side="NO", px="0.52", qty="2",
+            stage="two_sided_complete", order_id="i1", fair_source="intl"),
+        row(15, "FILL", slug=A, side="NO", px="0.52", qty="2",
+            order_id="i1"),
+        row(16, "PAIR_LOCKED", slug=A, pairs="2", avg_pair_cost="0.93",
+            locked_edge_per_pair="0.07", fair_source=["kalshi", "intl"]),
+        row(20, "ORDER", slug=B, side="YES", px="0.30", qty="1",
+            stage="rn1_open", order_id="i2", fair_source="intl"),
+        row(21, "FILL", slug=B, side="YES", px="0.30", qty="1",
+            order_id="i2"),
+        row(30, "PILOT_PNL", ok=True, by_market={
+            A: {"status": "settled", "net": "0.70", "pair_edge": "0.14",
+                "completed_pairs": "2", "fair_source": ["kalshi", "intl"]},
+            B: {"status": "settled", "net": "-0.30", "pair_edge": "0",
+                "completed_pairs": "0", "fair_source": "intl"}}),
+        hb(120, [A, B], 0, 0, 0, 0),
+    ]
+    p = tmp_path / "m.json"
+    p.write_text(json.dumps({"deploy": rows}))
+    r = W.build(W.load([str(p)])[0])["by_fair_source"]
+    tot = {"fills": 4, "contracts": 6.0, "spend_usd": 2.58,
+           "locked_pair_edge_usd": 0.14}
+    for k, v in tot.items():
+        assert round(sum(x[k] for x in r.values()), 6) == v, k
+    assert round(sum(x["pilot_pnl"]["net_usd"] for x in r.values()
+                     if "pilot_pnl" in x), 6) == 0.40
+    # pair edge 0.14: 2 Kalshi + 2 intl matched contracts -> 0.07 each;
+    # the residual Kalshi YES carries 0.70 - 0.14
+    assert r["kalshi"]["pilot_pnl"]["net_usd"] == 0.63          # .07+.56
+    assert r["intl"]["pilot_pnl"]["net_usd"] == -0.23           # .07-.30
+    assert r["kalshi"]["pilot_pnl"]["markets"] == 1   # opening source
+    assert r["intl"]["fills"] == 2 and r["kalshi"]["fills"] == 2
