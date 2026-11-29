@@ -1454,6 +1454,18 @@ RN1_PAUSE_MIN_SIZE = os.getenv("PMUS_RN1_PAUSE_MIN_SIZE", "1").strip() == "1"
 # seconds instead of max(120, RN1_PAUSED_RELEASE_S), so another eligible
 # market can be quoted; with RN1_RESELECT it may be selected again later.
 RN1_PAUSE_ROTATE_S = float(os.getenv("PMUS_RN1_PAUSE_ROTATE_S", "0"))
+# PAUSE ONLY THE THREATENED SIDE (29 Nov, default 0 = as before). A jump or
+# volatility pause withdraws the opening/extension bids of BOTH sides, yet a
+# resting maker bid can only be run over by a price FALLING onto it: when the
+# YES mid is falling the YES bid is threatened and the NO bid (whose price is
+# rising away from it) is not, and vice versa. With PMUS_RN1_PAUSE_SIDE=1 a
+# pause blocks (or, with RN1_PAUSE_DEPTH, deepens) only the threatened side,
+# decided by the sign of the venue mid move (the jump itself, else the
+# VOL_WINDOW_S move); an unknown or zero direction pauses both sides exactly
+# as before. The other side passes through every gate unchanged (trading-
+# first edge, guard, caps, final gate). Completions are unchanged.
+# THEORETICAL evidence: analysis/l5/sports/THROUGHPUT_20261129.md.
+RN1_PAUSE_SIDE = os.getenv("PMUS_RN1_PAUSE_SIDE", "0").strip() == "1"
 RN1_RESELECT = os.getenv("PMUS_RN1_RESELECT", "0").strip() == "1"
 RN1_RESELECT_COOLDOWN_S = float(os.getenv(
     "PMUS_RN1_RESELECT_COOLDOWN_S", "60"))
@@ -2505,6 +2517,32 @@ JUMP_PAUSE_S = float(os.getenv("PMUS_TWO_SIDED_JUMP_PAUSE_S", "15"))
 
 def ws_on() -> bool:
     return os.getenv(WS_ENV, "").strip().lower() in ("1", "yes", "true", "on")
+
+
+def move_direction(prev: Optional[Mapping[str, Any]],
+                   new: Optional[Mapping[str, Any]]) -> int:
+    """+1 / -1 / 0: sign of the venue YES-mid move from `prev` to `new`
+    (tops with bid/ask). Anything unreadable is 0 (= direction unknown)."""
+    try:
+        a = (D(str(prev["bid"])) + D(str(prev["ask"]))) / 2
+        b = (D(str(new["bid"])) + D(str(new["ask"]))) / 2
+    except Exception:                                     # noqa: BLE001
+        return 0
+    return 1 if b > a else -1 if b < a else 0
+
+
+def pause_threatened_sides(direction: Any) -> set:
+    """RN1_PAUSE_SIDE: the sides a move can run over. A falling YES mid
+    threatens the YES bid, a rising one the NO bid; unknown = both."""
+    try:
+        d = int(direction or 0)
+    except Exception:                                     # noqa: BLE001
+        d = 0
+    if d < 0:
+        return {"YES"}
+    if d > 0:
+        return {"NO"}
+    return {"YES", "NO"}
 
 
 def ticks_moved(prev: Mapping[str, D], new: Mapping[str, D], tick: D) -> int:
@@ -3579,14 +3617,27 @@ class Engine:
         new = moves[-1][1]
         if jump >= JUMP_TICKS and jump * tick >= JUMP_MIN_PX:
             mk["jump_pause_until"] = time.time() + JUMP_PAUSE_S
+            mk["jump_dir"] = move_direction(moves[0][0], new)
             self.jump_pauses += 1
             self.b.save()
+            threatened = pause_threatened_sides(mk["jump_dir"]) \
+                if RN1_PAUSE_SIDE else {"YES", "NO"}
             log("jump_pause", slug=slug, ticks=jump, prev=moves[0][0],
                 new=new, pause_s=JUMP_PAUSE_S,
                 pulls_opening_legs=bool(flat and open_legs),
-                completion_kept=bool(not flat and open_legs))
+                completion_kept=bool(not flat and open_legs),
+                threatened=sorted(threatened))
             if flat and open_legs:
-                self._pull(slug, f"jump_{jump}_ticks", t0)
+                if threatened == {"YES", "NO"}:
+                    self._pull(slug, f"jump_{jump}_ticks", t0)
+                else:
+                    self._cancel_legs(slug, [
+                        (oid, o) for oid, o in mk["orders"].items()
+                        if o.get("open") and o.get("side") in threatened])
+                    self.reactive_pulls += 1
+                    log("reactive_pull", slug=slug,
+                        reason=f"jump_{jump}_ticks", mode="threatened_side",
+                        sides=sorted(threatened), pos=mk["pos"])
             return
         if not flat or not open_legs:
             return                 # completion legs: re-evaluated as today
@@ -6652,6 +6703,21 @@ class Engine:
                       "ranked by listing edge (hint only)")
         return out
 
+    def rn1_vol_direction(self, slug: str, now: float) -> int:
+        """RN1_PAUSE_SIDE: sign of the venue YES-mid move over the last
+        VOL_WINDOW_S (latest reading vs the oldest in the window); 0 when
+        unknown."""
+        try:
+            h = [(t_, m_) for t_, m_ in
+                 (getattr(self, "_vol_hist", {}) or {}).get(slug) or ()
+                 if now - t_ <= VOL_WINDOW_S]
+            if len(h) < 2:
+                return 0
+            a, b = D(str(h[0][1])), D(str(h[-1][1]))
+            return 1 if b > a else -1 if b < a else 0
+        except Exception:                                 # noqa: BLE001
+            return 0
+
     def rn1_tf_hedge_price(self, mk: Dict[str, Any], side: str,
                            tg: Dict[str, Any], tick: Any,
                            prob: Optional[Mapping[str, Any]]
@@ -8072,6 +8138,7 @@ class Engine:
             return
         new_block = None
         pause_reason: Optional[str] = None   # see RN1_PAUSE_DEPTH
+        pause_sides: set = set()             # see RN1_PAUSE_SIDE
         if os.getenv(ENABLED_ENV, "").upper() != "YES":
             new_block = "not_enabled"
         elif submission_locked():
@@ -8108,7 +8175,10 @@ class Engine:
             new_block = "open_ev_gate"
         if not new_block and self.ws is not None and \
                 now < float(mk.get("jump_pause_until") or 0):
-            if RN1_PAUSE_DEPTH:
+            if RN1_PAUSE_SIDE:
+                pause_reason = "jump_pause"
+                pause_sides = pause_threatened_sides(mk.get("jump_dir"))
+            elif RN1_PAUSE_DEPTH:
                 pause_reason = "jump_pause"
             else:
                 new_block = "jump_pause"
@@ -8136,7 +8206,12 @@ class Engine:
                 label="price moving fast: opening and extension bids "
                       "pulled until it is calm")
         if not new_block and now < vp:
-            if RN1_PAUSE_DEPTH:
+            if RN1_PAUSE_SIDE:
+                if not pause_reason:
+                    pause_reason = "vol_pause"
+                    pause_sides = pause_threatened_sides(
+                        self.rn1_vol_direction(slug, now))
+            elif RN1_PAUSE_DEPTH:
                 pause_reason = pause_reason or "vol_pause"
             else:
                 new_block = "vol_pause"
@@ -8180,7 +8255,19 @@ class Engine:
             tev = self.rn1_touch_ev_quote(slug, mk, bbo, tick, rng, pq,
                                           qcfg, now)
             qcfg["depth_ticks_side"] = tev["depth_side"]
-        if pause_reason:
+        if pause_reason and RN1_PAUSE_SIDE and not RN1_PAUSE_DEPTH:
+            pass            # threatened sides are withheld per side below
+        elif pause_reason and RN1_PAUSE_SIDE and pause_sides != {"YES", "NO"}:
+            # RN1_PAUSE_SIDE + RN1_PAUSE_DEPTH: only the threatened side
+            # rests below where the move has already been
+            pdep = self.rn1_pause_depth(rng, tick)
+            base = qcfg.get("depth_ticks_side") or {}
+            dflt = int(qcfg.get("depth_ticks", RN1.DEPTH_TICKS))
+            qcfg["depth_ticks_side"] = {
+                sd: (max(int(base.get(sd, dflt)), pdep)
+                     if sd in pause_sides else int(base.get(sd, dflt)))
+                for sd in ("YES", "NO")}
+        elif pause_reason:
             # RN1_PAUSE_DEPTH: rest below where the move has already been
             pdep = self.rn1_pause_depth(rng, tick)
             base = qcfg.get("depth_ticks_side") or {}
@@ -8240,6 +8327,10 @@ class Engine:
             else:
                 ks.pop(side, None)
             if tg and tg["role"] != "complete" and new_block:
+                tg = None
+            if tg and tg["role"] != "complete" and RN1_PAUSE_SIDE and \
+                    not RN1_PAUSE_DEPTH and side in pause_sides:
+                q["why_" + side] = str(pause_reason) + ":threatened_side"
                 tg = None
             if tg and tg["role"] != "complete" and pin is not None and \
                     pin.get(slug) not in (None, side):
@@ -8456,7 +8547,9 @@ class Engine:
                    if RN1_TRADING_FIRST else {}),
                 pause_depth=(None if not pause_reason else
                              {"reason": pause_reason,
-                              "ticks": self.rn1_pause_depth(rng, tick)}),
+                              "ticks": self.rn1_pause_depth(rng, tick),
+                              **({"threatened_sides": sorted(pause_sides)}
+                                 if RN1_PAUSE_SIDE else {})}),
                 fair=(getattr(self, "_rn1_fair", {}) or {}).get(slug),
                 incentive=(getattr(self, "_rn1_inc", {}) or {}).get(slug),
                 reward=bool(self.rn1_reward(slug)),
