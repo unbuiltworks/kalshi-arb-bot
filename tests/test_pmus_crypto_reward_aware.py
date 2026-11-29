@@ -1092,8 +1092,12 @@ def test_window_and_day_results_are_read_from_the_book(monkeypatch):
                      "window_end": "old"},
                "aec-nba-x": {"pos": {"YES": "9", "NO": "0"},
                              "cost": {"YES": "9", "NO": "0"}, "orders": {}}}
-    # yesterday's market and the sports market are not in today's figure
+    # yesterday's SETTLED market and the sports market are not in today's
+    # figure; an unsettled market is, whatever date its window ends on
     assert CR.ra_day_pnl(markets, time.time()) == D("-1.24")
+    markets[XRP] = {**held("2", "0", "1.00", "0", mark="-0.50"),
+                    "window_end": "old"}
+    assert CR.ra_day_pnl(markets, time.time()) == D("-1.74")
 
 
 # ------------------------------------------------------------ engine
@@ -1867,8 +1871,10 @@ def test_window_and_day_stops_bind_after_fills(stage_a, monkeypatch):
         "ra_window_loss_stop", "ra_day_loss_stop")
     assert all(o["stage"] == "crypto_complete" for o in v.live(slug).values())
     other = next(s for s in (v.eth, v.sol, v.xrp) if s != slug)
-    assert e.crypto_block(other, e.b.m(other), time.time()) in (
-        "ra_day_loss_stop", "ra_not_focus")
+    # the day stop is lane-wide: a daily window spans two Eastern dates
+    # and its loss counts from the first hour
+    assert e.crypto_block(other, e.b.m(other), time.time()) == \
+        "ra_day_loss_stop"
     invariants(e)
 
 

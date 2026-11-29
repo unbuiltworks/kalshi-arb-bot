@@ -1218,13 +1218,9 @@ def ra_opened_day(markets: Mapping[str, Mapping[str, Any]], now: float,
     """ra_opened over the crypto markets whose window ends on the current
     Eastern date (an unreadable window end counts: fail closed)."""
     today = ra_day_key(now)
-    tot = ZERO
-    for mk in lane_markets(markets).values():
-        day = ra_day_key(mk.get("window_end")) if mk.get("window_end") \
-            else None
-        if day is None or today is None or day == today:
-            tot += ra_opened(mk, filled_only)
-    return tot
+    return sum((ra_opened(mk, filled_only)
+                for mk in lane_markets(markets).values()
+                if _counts_today(mk, today)), ZERO)
 
 
 def ra_campaign_block(markets: Mapping[str, Mapping[str, Any]], slug: str,
@@ -1280,18 +1276,26 @@ def ra_day_key(when: Any) -> Optional[str]:
 
 
 def ra_day_pnl(markets: Mapping[str, Mapping[str, Any]], now: float) -> D:
-    """The lane's result over crypto markets whose window ends on the
-    current Eastern date (settled at the venue's price, open ones at the
-    bot's mark, closed-and-unread ones with the lone leg at zero). A market
-    with no readable window end counts (fail closed)."""
+    """The lane's result for the current Eastern date: every crypto market
+    still unsettled (open ones at the bot's mark, closed-and-unread ones
+    with the lone leg at zero) plus those settled whose window ended today.
+    A market with no readable window end counts (fail closed)."""
     today = ra_day_key(now)
     pick = {}
     for s, mk in lane_markets(markets).items():
-        day = ra_day_key(mk.get("window_end")) if mk.get("window_end") \
-            else None
-        if day is None or today is None or day == today:
+        if _counts_today(mk, today):
             pick[s] = mk
     return book_pnl(pick)["usd"]
+
+
+def _counts_today(mk: Mapping[str, Any], today: Optional[str]) -> bool:
+    """A market belongs to today's figures while it is unsettled (whatever
+    date its window ends on: a daily window spans two Eastern dates) and,
+    once settled, if its window ended today. Unreadable dates count."""
+    if mk.get("settle_px") is None:
+        return True
+    day = ra_day_key(mk.get("window_end")) if mk.get("window_end") else None
+    return day is None or today is None or day == today
 
 
 def ra_score(*, book_md: Optional[Mapping[str, Any]],
