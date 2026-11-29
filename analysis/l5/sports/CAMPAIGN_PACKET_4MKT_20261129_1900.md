@@ -97,3 +97,15 @@ The owner asked for the earliest viable window. Two windows are proposed in plac
 - Stop: the lower of $6.50 and the lifetime room reconciled at Window A's close-out, rounded down to $0.25. Window B is not armed unless A is closed out and reconciled.
 
 Neither window repeats automatically. Shared risk: A and B are sequential, never concurrent; each is bounded by its own stop and by the lifetime room at its start.
+
+## 10. Revision 2 (04:20Z): release replaced — loss-stop valuation fix
+
+**`9311b543f` is withdrawn. The release for this packet is now `1c92611cf995ed2ffe14659baf31c9220c886360`** (`release/pmus-sports-4mkt-1c92611cf`, code `0536ec0fd`): `9311b543f`'s code plus the NFL tests and one fix.
+
+- **Defect (also in the releases that ran campaigns 87 and 89):** the campaign loss stop valued a resting bid at the blended average cost of the side it adds to, so a bid dearer than inventory already held was counted for less than it can lose. With pairs held and the 2¢ extension ceiling binding the gap is at most $0.04 per bid ($0.27 across four markets); if a balanced market's bid is treated as a fresh opening the envelope is up to $2.24 per market.
+- **Fix:** each market's resting increment is now the larger of the old figure and the exact worst case (every losing-side bid fills, no winning-side bid does), checked against brute force over fill subsets and outcomes. Default on (`PMUS_RN1_LOSS_STOP_EXACT`, 1); tighten-only; it feeds the final gate, the account-risk figure and the heartbeat. Completions stay exempt.
+- **Past campaigns:** neither came near its stop (largest worst case about −$1.9 against $6.50), so no limit was breached.
+- **Regression:** 6,497 passed, the same 26 known failures; 12 new tests; the four-market bound tests now also assert the true worst case. With the escape flag set the scenario is byte-identical to `c173371c9`; with the fix on, the same orders and book, differing only in refusal text by 1–2¢.
+- **Image:** clean build from the committed tree, `sha256:c390bfcf…`, 64/64 modules import, flag on by default.
+
+Windows (§9): Window A (tonight) is offered only if arming lands before 05:30Z; Window B is Sunday 18:00Z–00:00Z. Configuration (§3) is unchanged apart from the image.
