@@ -122,6 +122,9 @@ COPY src/pmus_sports_manual_study.py src/pmus_sports_manual_study.py
 COPY src/l5_completion_policy.py src/l5_completion_policy.py
 COPY src/l5_account_risk.py src/l5_account_risk.py
 COPY src/pmus_sports_sharp.py src/pmus_sports_sharp.py
+# in-play independent fair band (PMUS_LIVE_FAIR, default OFF): read-only
+# intl book + Kalshi public market data; no order path
+COPY src/pmus_sports_live_fair.py src/pmus_sports_live_fair.py
 COPY src/pmus_sports_line_fair.py src/pmus_sports_line_fair.py
 COPY src/pmus_sports_soccer_fair.py src/pmus_sports_soccer_fair.py
 # Market types (29 Nov, #251): classification + strict cross-venue resolution

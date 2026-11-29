@@ -2066,6 +2066,9 @@ RN1_DIR_PRICE_ADDS = os.getenv("PMUS_RN1_DIR_PRICE_ADDS", "0").strip() == "1"
 # no international fair value is settled. Refused past MAX_AGE_S; younger
 # readings widen the band by DRIFT per second of age.
 RN1_DIR_SHARP = os.getenv("PMUS_RN1_DIR_SHARP", "0").strip() == "1"
+# PMUS_LIVE_FAIR (default OFF): in-play independent fair band
+# (src/pmus_sports_live_fair.py) for markets in the LIVE phase.
+LIVE_FAIR = os.getenv("PMUS_LIVE_FAIR", "0").strip() == "1"
 RN1_DIR_SHARP_MAX_AGE_S = float(os.getenv("PMUS_RN1_DIR_SHARP_MAX_AGE_S",
                                           "900"))
 RN1_DIR_SHARP_DRIFT = os.getenv("PMUS_RN1_DIR_SHARP_DRIFT", "0.00002")
@@ -8798,6 +8801,9 @@ class Engine:
         try:
             if self.rn1_soccer_ok(slug):
                 return self.rn1_soccer_prob(slug)
+            if LIVE_FAIR and (getattr(self, "_lf_phase", None) or {}).get(
+                    slug) == PH.LIVE:
+                return self.rn1_live_fair(slug)   # None = fail closed
             band = self.intl_fair_band(slug)
             if band.get("settled") and band.get("mid") is not None:
                 lo_, hi_, src_ = band.get("lo"), band.get("hi"), "intl"
@@ -8826,6 +8832,16 @@ class Engine:
         except Exception:                                 # noqa: BLE001
             return None
         return None
+
+    def rn1_live_fair(self, slug: str) -> Optional[Dict[str, Any]]:
+        """PMUS_LIVE_FAIR: the in-play fair band (intl first, Kalshi as a
+        read-only confirming reference), or None. Built on first use."""
+        lf = getattr(self, "_live_fair", None)
+        if lf is None:
+            from src import pmus_sports_live_fair as LF
+            lf = self._live_fair = LF.build(
+                self.guard, getattr(self.v, "gget", None), log=log)
+        return None if lf is None else lf.band(slug)
 
     def rn1_fair_coverage(self, slug: str) -> Dict[str, Any]:
         """READ-ONLY (with PMUS_SHARP_COVERAGE_LOG): which independent
@@ -10521,6 +10537,8 @@ class Engine:
         ph = self.market_phase(slug, mk, bbo, now)
         self._phase_resting(mk, mk.get("phase_now") or ph["phase"], now)
         mk["phase_now"] = ph["phase"]
+        if LIVE_FAIR:
+            self.__dict__.setdefault("_lf_phase", {})[slug] = ph["phase"]
         if ph["phase"] == PH.KICKOFF:
             self._kickoff_hold(slug, mk, ph, now)
             return

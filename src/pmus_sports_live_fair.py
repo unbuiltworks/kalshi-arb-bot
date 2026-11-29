@@ -1,0 +1,362 @@
+"""IN-PLAY independent fair value for the sports lane (29 Nov 2026).
+
+Default OFF (PMUS_LIVE_FAIR=1 enables). With the flag off no caller reaches
+this module and the controller behaves exactly as before.
+
+WHY. Once a game starts the sportsbook fair disappears: the sharp shadow
+only takes markets whose start is >= PMUS_SHARP_CUTOFF_S in the FUTURE
+(pmus_sports_sharp.in_window), polls on a free-tier budget (8 calls/day,
+900 s odds ceiling) and so has no in-play row at all (sportsbook_age_s None
+-> tf_no_fair). The international mid is fresh in play but never "settled"
+(its 30 s range exceeds RN1_FAIR_MAX_RANGE_USD while the game moves), so
+trading-first had nothing to price against and NFL/NBA/NHL games got no
+quotes once live.
+
+SOURCES, in priority order (PMUS_LIVE_FAIR_SOURCES, default "intl,kalshi"):
+  intl    the international venue's public market socket (the guard's
+          IntlBook; already the leading venue, measured 2026-11-21).
+  kalshi  Kalshi's public market data for the same game (READ-ONLY
+          reference; this module has no order path to any venue).
+
+RULES (every one fails closed = None = no new exposure; completions and
+cancels never consult this module):
+  * a reading must be two-sided, spread <= PMUS_LIVE_FAIR_MAX_SPREAD and
+    younger than PMUS_LIVE_FAIR_MAX_AGE_S (the freshness ceiling);
+  * the FIRST usable source in priority order sets the point `p` (no
+    averaging: one fair, one source -- no double counting);
+  * every other usable source can only WIDEN the band by its disagreement
+    with `p`, and a disagreement above PMUS_LIVE_FAIR_MAX_DISAGREE refuses;
+  * half-width = half the primary spread + PMUS_LIVE_FAIR_BASE_HALF +
+    PMUS_LIVE_FAIR_DRIFT_PER_S x primary age + disagreement;
+  * with PMUS_LIVE_FAIR_REQUIRE_CONFIRM=1 a second source must agree.
+"""
+from __future__ import annotations
+
+import os
+import threading
+import time
+from decimal import Decimal as D
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional
+
+def _env(name: str, default: str) -> str:
+    return str(os.getenv(name, default)).strip()
+
+
+def _envd(name: str, default: str) -> D:
+    try:
+        return D(_env(name, default))
+    except Exception:                                     # noqa: BLE001
+        return D(default)
+
+
+def enabled() -> bool:
+    return _env("PMUS_LIVE_FAIR", "0") == "1"
+
+
+def sources() -> List[str]:
+    return [s.strip().lower() for s in _env(
+        "PMUS_LIVE_FAIR_SOURCES", "intl,kalshi").split(",") if s.strip()]
+
+
+def cfg() -> Dict[str, Any]:
+    return {"max_age_s": float(_env("PMUS_LIVE_FAIR_MAX_AGE_S", "15")),
+            "max_spread": _envd("PMUS_LIVE_FAIR_MAX_SPREAD", "0.06"),
+            "max_disagree": _envd("PMUS_LIVE_FAIR_MAX_DISAGREE", "0.04"),
+            "base_half": _envd("PMUS_LIVE_FAIR_BASE_HALF", "0.005"),
+            "drift_per_s": _envd("PMUS_LIVE_FAIR_DRIFT_PER_S", "0.001"),
+            "require_confirm":
+                _env("PMUS_LIVE_FAIR_REQUIRE_CONFIRM", "0") == "1"}
+
+
+def _reading_ok(r: Optional[Mapping[str, Any]], c: Mapping[str, Any]
+                ) -> Optional[Dict[str, Any]]:
+    """{'mid','spread','age_s'} of a usable reading, else None."""
+    if not r:
+        return None
+    try:
+        b, a = D(str(r["bid"])), D(str(r["ask"]))
+        age = float(r["age_s"])
+    except Exception:                                     # noqa: BLE001
+        return None
+    if not (D(0) < b < a < D(1)) or age < 0 or age > c["max_age_s"]:
+        return None
+    if a - b > c["max_spread"]:
+        return None
+    return {"mid": (a + b) / 2, "spread": a - b, "age_s": age}
+
+
+def combine(readings: Mapping[str, Optional[Mapping[str, Any]]],
+            order: Optional[Iterable[str]] = None,
+            c: Optional[Mapping[str, Any]] = None
+            ) -> Dict[str, Any]:
+    """PURE. readings: source -> {'bid','ask','age_s'} (YES side) or None.
+    Returns {'ok': True, 'p','lo','hi','source','by_source',...} or
+    {'ok': False, 'why', 'by_source'}."""
+    c = dict(cfg(), **(c or {}))
+    order = list(order if order is not None else sources())
+    by: Dict[str, Any] = {}
+    good: List[tuple] = []
+    for s in order:
+        g = _reading_ok(readings.get(s), c)
+        by[s] = None if g is None else {
+            "mid": str(g["mid"]), "spread": str(g["spread"]),
+            "age_s": round(g["age_s"], 1)}
+        if g is not None:
+            good.append((s, g))
+    if not good:
+        return {"ok": False, "why": "live_fair_no_fresh_source",
+                "by_source": by}
+    src, pg = good[0]
+    p = pg["mid"]
+    dis = max([abs(g["mid"] - p) for _s, g in good[1:]] or [D(0)])
+    if dis > c["max_disagree"]:
+        return {"ok": False, "why": "live_fair_disagree",
+                "disagree": str(dis), "by_source": by}
+    if c["require_confirm"] and len(good) < 2:
+        return {"ok": False, "why": "live_fair_unconfirmed", "by_source": by}
+    half = pg["spread"] / 2 + c["base_half"] + \
+        c["drift_per_s"] * D(str(pg["age_s"])) + dis
+    eps = D("0.0001")
+    lo, hi = max(eps, p - half), min(D(1) - eps, p + half)
+    if not (lo < p < hi):
+        return {"ok": False, "why": "live_fair_degenerate", "by_source": by}
+    return {"ok": True, "p": p, "lo": lo, "hi": hi,
+            "source": "live:%s" % src,
+            "confirmed_by": [s for s, _g in good[1:]],
+            "disagree": str(dis), "age_s": round(pg["age_s"], 1),
+            "by_source": by}
+
+
+# ------------------------------------------------------- intl reading
+def intl_reading(guard: Any, slug: str, now: Optional[float] = None
+                 ) -> Optional[Dict[str, Any]]:
+    """The international top of book for the US YES side, with its age
+    (since its last update). Read from the guard's IntlBook; None when the
+    guard does not map the market."""
+    if guard is None:
+        return None
+    try:
+        tok = guard.token(slug)
+        t = guard.intl.top.get(tok) if tok else None
+        if not t or t.get("bid") is None or t.get("ask") is None:
+            return None
+        now = guard.intl.clock() if now is None else now
+        return {"bid": t["bid"], "ask": t["ask"],
+                "age_s": max(0.0, now - float(t["t"]))}
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
+# ----------------------------------------------------- kalshi reference
+# Mapping and polling REUSE src/pmus_sports_kalshi.py (the existing
+# unique-match matcher and batched reader); this module adds only the
+# settlement check and the reading-with-age shape the combiner needs.
+def settlement_why(km: Mapping[str, Any]) -> Optional[str]:
+    """None when the Kalshi market is a plain full-game winner contract (the
+    event a US moneyline settles on); otherwise why not."""
+    if str(km.get("market_type") or "binary") != "binary":
+        return "not_binary"
+    rule = str(km.get("rules_primary") or "").lower()
+    if " wins the " not in rule or " game" not in rule:
+        return "rule_not_game_winner"
+    if any(w in rule for w in ("half", "quarter", "period", "spread",
+                               "points", "regulation")):
+        return "rule_not_full_game"
+    return None
+
+
+def kalshi_resolve(slug: str, pm_market: Mapping[str, Any],
+                   markets: Iterable[Mapping[str, Any]]) -> Dict[str, Any]:
+    """{'ticker'} of the Kalshi market for the US YES side (unique match by
+    pmus_sports_kalshi.match) whose rule is a full-game winner, or {'why'}."""
+    from src import pmus_sports_kalshi as KS
+    ms = list(markets)
+    tk = KS.match(slug, pm_market, ms)
+    if not tk:
+        return {"why": "no_unique_match"}
+    km = next((m for m in ms if str(m.get("ticker")) == tk), {})
+    sw = settlement_why(km)
+    return {"why": sw} if sw else {"ticker": tk}
+
+
+class KalshiRef:
+    """READ-ONLY Kalshi reference over pmus_sports_kalshi.KalshiFair: maps
+    noted US markets on a background thread and polls the mapped tickers
+    every PMUS_LIVE_FAIR_KALSHI_POLL_S. A reading's age is the time since
+    our last successful poll. No order path exists here."""
+
+    def __init__(self, get_json: Optional[Callable[[str], Any]] = None,
+                 clock: Callable[[], float] = time.time,
+                 pm_get: Optional[Callable[[str], Any]] = None):
+        from src import pmus_sports_kalshi as KS
+        self.KS = KS
+        self.clock, self.pm_get = clock, pm_get
+        self.poll_s = float(_env("PMUS_LIVE_FAIR_KALSHI_POLL_S", "2"))
+        self.retry_s = float(_env("PMUS_LIVE_FAIR_KALSHI_LIST_S", "300"))
+        self.kf = KS.KalshiFair(get_json or KS.kalshi_get, clock=clock,
+                                list_ttl_s=self.retry_s, poll_s=self.poll_s)
+        self._lock = threading.Lock()
+        self.want: Dict[str, Optional[Mapping[str, Any]]] = {}
+        self.map: Dict[str, Dict[str, Any]] = {}
+        self.stop = False
+        self._started = False
+        self.stats = {"errors": 0, "last_err": None}
+
+    def note(self, slug: str,
+             pm_market: Optional[Mapping[str, Any]] = None) -> None:
+        """Queue a US market for mapping (its market JSON is fetched on the
+        background thread through pm_get when not given)."""
+        with self._lock:
+            if slug not in self.want or isinstance(pm_market, Mapping):
+                self.want[slug] = pm_market
+
+    def ticker(self, slug: str) -> Optional[str]:
+        return (self.map.get(slug) or {}).get("ticker")
+
+    def reading(self, slug: str) -> Optional[Dict[str, Any]]:
+        tk = self.ticker(slug)
+        q = self.kf.top.get(tk) if tk else None
+        if not q:
+            return None
+        return {"bid": q["bid"], "ask": q["ask"],
+                "age_s": max(0.0, self.clock() - q["t"])}
+
+    def resolve_once(self) -> None:
+        with self._lock:
+            want = dict(self.want)
+        now = self.clock()
+        for slug, pm in want.items():
+            prev = self.map.get(slug)
+            if prev and (prev.get("ticker") or
+                         now - prev.get("t", 0) < self.retry_s):
+                continue
+            if pm is None and self.pm_get is not None:
+                md = self.pm_get("/v1/market/slug/%s" % slug) or {}
+                pm = md.get("market") if isinstance(md, Mapping) and \
+                    "market" in md else md
+                if isinstance(pm, Mapping):
+                    with self._lock:
+                        self.want[slug] = pm
+            if not isinstance(pm, Mapping):
+                self.map[slug] = {"why": "no_us_market", "t": now}
+                continue
+            p = self.KS.slug_parts(slug)
+            if not p or p["league"] not in self.KS.SERIES:
+                self.map[slug] = {"why": "league", "t": now}
+                continue
+            rows = self.kf.listing(self.KS.SERIES[p["league"]])
+            self.map[slug] = dict(kalshi_resolve(slug, pm, rows), t=now)
+        self.kf.set_want(v["ticker"] for v in self.map.values()
+                         if v.get("ticker"))
+
+    def poll_once(self) -> None:
+        self.kf.poll_once()
+
+    def _run(self) -> None:
+        while not self.stop:
+            try:
+                self.resolve_once()
+                self.poll_once()
+            except Exception as exc:                      # noqa: BLE001
+                self.stats["errors"] += 1
+                self.stats["last_err"] = type(exc).__name__
+            time.sleep(self.poll_s)
+
+    def start(self) -> None:
+        if self._started:
+            return
+        self._started = True
+        threading.Thread(target=self._run, daemon=True,
+                         name="live-fair-kalshi").start()
+
+    def status(self) -> Dict[str, Any]:
+        return {"mapped": sum(1 for v in self.map.values()
+                              if v.get("ticker")),
+                "unmapped": {k: v.get("why") for k, v in self.map.items()
+                             if not v.get("ticker")},
+                "quotes": len(self.kf.top), "kf": dict(self.kf.stats),
+                **self.stats}
+
+
+class LiveFair:
+    """The engine-facing object: band(slug) -> DA.probability()-shaped dict
+    or None, and the last attribution per slug for logging."""
+
+    def __init__(self, guard: Any, kalshi: Optional[KalshiRef] = None,
+                 log: Optional[Callable[..., Any]] = None,
+                 log_every_s: float = 30.0):
+        self.guard = guard
+        self.kalshi = kalshi
+        self.log = log
+        self.log_every_s = log_every_s
+        self._logged: Dict[str, float] = {}
+        self.last: Dict[str, Dict[str, Any]] = {}
+        self.stats = {"ok": 0, "refused": 0}
+
+    def readings(self, slug: str) -> Dict[str, Any]:
+        out: Dict[str, Any] = {}
+        for s in sources():
+            if s == "intl":
+                out[s] = intl_reading(self.guard, slug)
+            elif s == "kalshi" and self.kalshi is not None:
+                self.kalshi.note(slug)
+                out[s] = self.kalshi.reading(slug)
+        return out
+
+    def band(self, slug: str) -> Optional[Dict[str, Any]]:
+        from src import pmus_directional_alloc as DA
+        got = combine(self.readings(slug))
+        self.last[slug] = got
+        self._log(slug, got)
+        if not got.get("ok"):
+            self.stats["refused"] += 1
+            return None
+        pr = DA.probability(got["p"], got["lo"], got["hi"],
+                            source=got["source"], age_s=got["age_s"])
+        if pr is None:
+            self.stats["refused"] += 1
+            return None
+        self.stats["ok"] += 1
+        pr["by_source"] = got["by_source"]
+        pr["confirmed_by"] = got["confirmed_by"]
+        return pr
+
+    def _log(self, slug: str, got: Mapping[str, Any]) -> None:
+        """LIVE_FAIR attribution line, at most once per slug per
+        log_every_s and on every ok/refused flip."""
+        if self.log is None:
+            return
+        now = time.time()
+        key = slug + (":ok" if got.get("ok") else ":no")
+        if now - self._logged.get(key, 0.0) < self.log_every_s:
+            return
+        self._logged[key] = now
+        try:
+            self.log("LIVE_FAIR", slug=slug, ok=bool(got.get("ok")),
+                     why=got.get("why"), source=got.get("source"),
+                     p=None if got.get("p") is None else str(got["p"]),
+                     lo=None if got.get("lo") is None else str(got["lo"]),
+                     hi=None if got.get("hi") is None else str(got["hi"]),
+                     confirmed_by=got.get("confirmed_by"),
+                     disagree=got.get("disagree"),
+                     by_source=got.get("by_source"),
+                     label="independent in-play fair; reference only")
+        except Exception:                                 # noqa: BLE001
+            pass
+
+    def status(self) -> Dict[str, Any]:
+        return dict(self.stats, kalshi=None if self.kalshi is None
+                    else self.kalshi.status())
+
+
+def build(guard: Any, pm_get: Optional[Callable[[str], Any]],
+          log: Optional[Callable[..., Any]] = None) -> Optional[LiveFair]:
+    """The engine's LiveFair, or None with the flag off. Kalshi's reader is
+    started only when 'kalshi' is a listed source."""
+    if not enabled():
+        return None
+    kr = None
+    if "kalshi" in sources():
+        kr = KalshiRef(pm_get=pm_get)
+        kr.start()
+    return LiveFair(guard, kr, log=log)
