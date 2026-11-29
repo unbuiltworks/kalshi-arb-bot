@@ -3,7 +3,8 @@ No network, orders, or production integration."""
 from decimal import Decimal as D
 from src.pmus_sports_sharp import devig, norm, _ts, MAX_ODDS_AGE_S
 
-def line_fair(book, *, kind, selection, point, now, opponent=None):
+def line_fair(book, *, kind, selection, point, now, opponent=None,
+              devig_fn=None):
     """Return fair probability for an exact two-way half-point line.
     Integer lines can push and are deliberately unsupported."""
     try:
@@ -32,7 +33,8 @@ def line_fair(book, *, kind, selection, point, now, opponent=None):
             b = [o for o in outcomes if norm(o.get("name")) == other
                  and D(str(o.get("point"))) == (-p if kind == "spreads" else p)]
             if len(a) == len(b) == 1:
-                probs = devig([a[0].get("price"), b[0].get("price")])
+                probs = (devig_fn or devig)(
+                    [a[0].get("price"), b[0].get("price")])
                 if probs is not None:
                     matches.append(probs[0])
         return matches[0] if len(matches) == 1 else None
@@ -40,7 +42,8 @@ def line_fair(book, *, kind, selection, point, now, opponent=None):
         return None
 
 
-def prop_fair(book, *, market_key, player, selection, point, now):
+def prop_fair(book, *, market_key, player, selection, point, now,
+              devig_fn=None):
     """Price an already event-matched player prop. Exact provider stat key,
     player and half-point threshold required. Settlement equivalence is
     the caller's responsibility; no production integration."""
@@ -67,12 +70,26 @@ def prop_fair(book, *, market_key, player, selection, point, now):
             b = [o for o in outcomes if norm(o.get("name")) == other
                  and D(str(o.get("point"))) == p]
             if len(a) == len(b) == 1:
-                probs = devig([a[0].get("price"), b[0].get("price")])
+                probs = (devig_fn or devig)(
+                    [a[0].get("price"), b[0].get("price")])
                 if probs is not None and all(x.is_finite() for x in probs):
                     matches.append(probs[0])
         return matches[0] if len(matches) == 1 else None
     except (ValueError, TypeError, ArithmeticError, AttributeError):
         return None
+
+
+def fair_band(fn, book, **kw):
+    """(lo, hi) for the selection across the multiplicative and Shin
+    de-vig rules (src/pmus_devig.py), or None unless BOTH price it. `fn` is
+    line_fair or prop_fair. A buyer of the selection measures its edge
+    against lo; a buyer of the other side against 1 - hi."""
+    from src import pmus_devig as DV
+    a = fn(book, devig_fn=DV.multiplicative, **kw)
+    b = fn(book, devig_fn=DV.shin, **kw)
+    if a is None or b is None:
+        return None
+    return (min(a, b), max(a, b))
 
 
 # ------------------------------------------------- venue market adapter
@@ -186,13 +203,17 @@ def line_market_fair(market: _Mapping[str, _Any],
         if len(mine) != 1:
             return None, "spread_team_not_in_event"
         other = [k for k in pair if k != mine[0]][0]
-        p = line_fair(books[0], kind="spreads", selection=pair[mine[0]],
-                      opponent=pair[other], point=spec["point"], now=now)
+        kw = dict(kind="spreads", selection=pair[mine[0]],
+                  opponent=pair[other], point=spec["point"], now=now)
     else:
-        p = line_fair(books[0], kind="totals", selection="Over",
-                      point=spec["point"], now=now)
+        kw = dict(kind="totals", selection="Over", point=spec["point"],
+                  now=now)
+    p = line_fair(books[0], **kw)
     if p is None:
         return None, "line_not_offered_or_stale"
+    # conservative band across de-vig rules (29 Nov; additive keys: the
+    # shadow state and every existing reader use fair_yes, unchanged)
+    bd = fair_band(line_fair, books[0], **kw)
     age = None
     for mk in books[0].get("markets") or []:
         if isinstance(mk, _Mapping) and mk.get("key") == spec["kind"]:
@@ -200,4 +221,6 @@ def line_market_fair(market: _Mapping[str, _Any],
             age = None if ts is None else round(now - ts, 1)
     return {"fair_yes": p, "source": prefer, "kind": spec["kind"],
             "point": str(spec["point"]), "event_id": ev.get("id"),
-            "age_s": age}, "ok"
+            "age_s": age,
+            "fair_yes_lo": None if bd is None else bd[0],
+            "fair_yes_hi": None if bd is None else bd[1]}, "ok"

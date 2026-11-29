@@ -1,0 +1,441 @@
+{
+ "cbb|spread|fg": {
+  "t": {
+   "N": 1161,
+   "N_intl_event": 1036,
+   "structural_only": 664,
+   "verified": 347
+  },
+  "why": {
+   "orientation_unverified:no_two_sided_price": 457,
+   "price_sanity_failed": 186,
+   "no_intl_event": 125,
+   "orientation_price_reversed": 21,
+   "no_exact_line": 25
+  }
+ },
+ "cbb|total|fg": {
+  "t": {
+   "N": 1224,
+   "N_intl_event": 1091,
+   "structural_only": 626,
+   "verified": 464
+  },
+  "why": {
+   "orientation_unverified:no_two_sided_price": 45,
+   "price_sanity_failed": 548,
+   "no_intl_event": 133,
+   "orientation_price_reversed": 33,
+   "no_exact_line": 1
+  }
+ },
+ "cbb|team_total|fg": {
+  "t": {
+   "N": 270,
+   "N_intl_event": 240
+  },
+  "why": {
+   "no_intl_family_listed": 240,
+   "no_intl_event": 30
+  }
+ },
+ "cbb|spread|1h": {
+  "t": {
+   "N": 115,
+   "N_intl_event": 105
+  },
+  "why": {
+   "no_intl_family_listed": 105,
+   "no_intl_event": 10
+  }
+ },
+ "cbb|total|1h": {
+  "t": {
+   "N": 115,
+   "N_intl_event": 105
+  },
+  "why": {
+   "no_intl_family_listed": 105,
+   "no_intl_event": 10
+  }
+ },
+ "cbb|other|-": {
+  "t": {
+   "N": 390
+  },
+  "why": {}
+ },
+ "nba|spread|fg": {
+  "t": {
+   "N": 333,
+   "N_intl_event": 166,
+   "verified": 87,
+   "structural_only": 10
+  },
+  "why": {
+   "no_intl_event": 167,
+   "no_exact_line": 69,
+   "orientation_unverified:no_two_sided_price": 7,
+   "price_sanity_failed": 3
+  }
+ },
+ "nba|prop|fg": {
+  "t": {
+   "N": 597,
+   "N_intl_event": 283,
+   "structural_only": 154,
+   "verified": 87
+  },
+  "why": {
+   "no_intl_event": 314,
+   "orientation_unverified:no_two_sided_price": 69,
+   "price_sanity_failed": 58,
+   "orientation_price_reversed": 27,
+   "player_name_ambiguous": 42
+  }
+ },
+ "nba|total|fg": {
+  "t": {
+   "N": 305,
+   "N_intl_event": 153,
+   "verified": 125
+  },
+  "why": {
+   "no_intl_event": 152,
+   "no_exact_line": 28
+  }
+ },
+ "nba|other|-": {
+  "t": {
+   "N": 826
+  },
+  "why": {}
+ },
+ "nba|spread|1h": {
+  "t": {
+   "N": 19,
+   "N_intl_event": 19
+  },
+  "why": {
+   "no_intl_family_listed": 19
+  }
+ },
+ "nba|spread|other-period": {
+  "t": {
+   "N": 34,
+   "N_intl_event": 34
+  },
+  "why": {
+   "no_intl_family_listed": 22,
+   "classify:period_overtime_text_unexpected": 12
+  }
+ },
+ "nba|total|1h": {
+  "t": {
+   "N": 17,
+   "N_intl_event": 17
+  },
+  "why": {
+   "no_intl_family_listed": 17
+  }
+ },
+ "nba|total|other-period": {
+  "t": {
+   "N": 3,
+   "N_intl_event": 3
+  },
+  "why": {
+   "no_intl_family_listed": 3
+  }
+ },
+ "nfl|spread|other-period": {
+  "t": {
+   "N": 561,
+   "N_intl_event": 459,
+   "structural_only": 25,
+   "verified": 50
+  },
+  "why": {
+   "classify:period_overtime_text_unexpected": 396,
+   "price_sanity_failed": 11,
+   "orientation_unverified:no_two_sided_price": 10,
+   "no_exact_line": 60,
+   "orientation_price_reversed": 4,
+   "no_intl_event": 30
+  }
+ },
+ "nfl|spread|fg": {
+  "t": {
+   "N": 451,
+   "N_intl_event": 369,
+   "verified": 263,
+   "structural_only": 24
+  },
+  "why": {
+   "no_exact_line": 82,
+   "orientation_unverified:no_two_sided_price": 24,
+   "no_intl_event": 82
+  }
+ },
+ "nfl|total|fg": {
+  "t": {
+   "N": 319,
+   "N_intl_event": 261,
+   "verified": 123
+  },
+  "why": {
+   "no_exact_line": 138,
+   "no_intl_event": 58
+  }
+ },
+ "nfl|spread|1h": {
+  "t": {
+   "N": 341,
+   "N_intl_event": 279,
+   "structural_only": 71,
+   "verified": 188
+  },
+  "why": {
+   "no_exact_line": 20,
+   "orientation_unverified:no_two_sided_price": 65,
+   "price_sanity_failed": 5,
+   "orientation_price_reversed": 1,
+   "no_intl_event": 62
+  }
+ },
+ "nfl|other|-": {
+  "t": {
+   "N": 3867
+  },
+  "why": {}
+ },
+ "nfl|total|other-period": {
+  "t": {
+   "N": 779,
+   "N_intl_event": 637,
+   "structural_only": 18,
+   "verified": 106
+  },
+  "why": {
+   "classify:period_overtime_text_unexpected": 284,
+   "no_exact_line": 281,
+   "price_sanity_failed": 7,
+   "orientation_unverified:no_two_sided_price": 10,
+   "orientation_price_reversed": 1,
+   "no_intl_event": 90
+  }
+ },
+ "nfl|team_total|fg": {
+  "t": {
+   "N": 374,
+   "N_intl_event": 306,
+   "structural_only": 9,
+   "verified": 124
+  },
+  "why": {
+   "price_sanity_failed": 2,
+   "no_exact_line": 173,
+   "orientation_unverified:no_two_sided_price": 7,
+   "no_intl_event": 68
+  }
+ },
+ "nfl|team_total|other-period": {
+  "t": {
+   "N": 176,
+   "N_intl_event": 144
+  },
+  "why": {
+   "classify:period_overtime_text_unexpected": 176
+  }
+ },
+ "nfl|total|1h": {
+  "t": {
+   "N": 121,
+   "N_intl_event": 99,
+   "verified": 29,
+   "structural_only": 1
+  },
+  "why": {
+   "no_exact_line": 69,
+   "price_sanity_failed": 1,
+   "no_intl_event": 22
+  }
+ },
+ "nfl|team_total|1h": {
+  "t": {
+   "N": 176,
+   "N_intl_event": 144,
+   "structural_only": 15,
+   "verified": 47
+  },
+  "why": {
+   "price_sanity_failed": 13,
+   "no_exact_line": 82,
+   "orientation_price_reversed": 2,
+   "no_intl_event": 32
+  }
+ },
+ "cfb|other|-": {
+  "t": {
+   "N": 403
+  },
+  "why": {}
+ },
+ "cfb|spread|other-period": {
+  "t": {
+   "N": 186,
+   "N_intl_event": 186
+  },
+  "why": {
+   "classify:period_overtime_text_unexpected": 108,
+   "no_intl_family_listed": 78
+  }
+ },
+ "cfb|spread|fg": {
+  "t": {
+   "N": 369,
+   "N_intl_event": 369,
+   "verified": 138,
+   "structural_only": 102
+  },
+  "why": {
+   "orientation_unverified:no_two_sided_price": 80,
+   "no_exact_line": 129,
+   "price_sanity_failed": 21,
+   "orientation_price_reversed": 1
+  }
+ },
+ "cfb|total|other-period": {
+  "t": {
+   "N": 127,
+   "N_intl_event": 127
+  },
+  "why": {
+   "classify:period_overtime_text_unexpected": 70,
+   "no_intl_family_listed": 56,
+   "classify:outcomes_vs_sides_mismatch": 1
+  }
+ },
+ "cfb|total|fg": {
+  "t": {
+   "N": 225,
+   "N_intl_event": 225,
+   "structural_only": 42,
+   "verified": 46
+  },
+  "why": {
+   "no_exact_line": 128,
+   "price_sanity_failed": 21,
+   "orientation_unverified:no_two_sided_price": 20,
+   "intl_market_closed": 9,
+   "orientation_price_reversed": 1
+  }
+ },
+ "cfb|team_total|fg": {
+  "t": {
+   "N": 152,
+   "N_intl_event": 152
+  },
+  "why": {
+   "no_intl_family_listed": 152
+  }
+ },
+ "cfb|team_total|other-period": {
+  "t": {
+   "N": 47,
+   "N_intl_event": 47
+  },
+  "why": {
+   "classify:period_overtime_text_unexpected": 47
+  }
+ },
+ "cfb|spread|1h": {
+  "t": {
+   "N": 30,
+   "N_intl_event": 30
+  },
+  "why": {
+   "no_intl_family_listed": 30
+  }
+ },
+ "cfb|total|1h": {
+  "t": {
+   "N": 38,
+   "N_intl_event": 38
+  },
+  "why": {
+   "no_intl_family_listed": 38
+  }
+ },
+ "cfb|team_total|1h": {
+  "t": {
+   "N": 55,
+   "N_intl_event": 55
+  },
+  "why": {
+   "no_intl_family_listed": 55
+  }
+ },
+ "nhl|spread|other-period": {
+  "t": {
+   "N": 72,
+   "N_intl_event": 48
+  },
+  "why": {
+   "classify:period_type_vs_text_mismatch": 72
+  }
+ },
+ "nhl|other|-": {
+  "t": {
+   "N": 728
+  },
+  "why": {}
+ },
+ "nhl|spread|fg": {
+  "t": {
+   "N": 72,
+   "N_intl_event": 48,
+   "verified": 21,
+   "structural_only": 3
+  },
+  "why": {
+   "no_intl_event": 24,
+   "orientation_unverified:no_two_sided_price": 2,
+   "price_sanity_failed": 1,
+   "no_intl_family_listed": 24
+  }
+ },
+ "nhl|total|other-period": {
+  "t": {
+   "N": 144,
+   "N_intl_event": 96
+  },
+  "why": {
+   "classify:period_type_vs_text_mismatch": 144
+  }
+ },
+ "nhl|team_total|fg": {
+  "t": {
+   "N": 144,
+   "N_intl_event": 96
+  },
+  "why": {
+   "no_intl_event": 48,
+   "no_intl_family_listed": 96
+  }
+ },
+ "nhl|total|fg": {
+  "t": {
+   "N": 96,
+   "N_intl_event": 64,
+   "verified": 44,
+   "structural_only": 3
+  },
+  "why": {
+   "no_intl_event": 32,
+   "intl_market_closed": 1,
+   "orientation_unverified:no_two_sided_price": 3,
+   "no_exact_line": 16
+  }
+ }
+}

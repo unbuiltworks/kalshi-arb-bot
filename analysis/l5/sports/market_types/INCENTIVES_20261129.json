@@ -1,0 +1,901 @@
+{
+ "cbb|basketball_game_race_to_points": {
+  "programmes": [],
+  "queried": 10,
+  "with_programme": 0
+ },
+ "cbb|basketball_team_full_game_spread": {
+  "programmes": [],
+  "queried": 46,
+  "with_programme": 0
+ },
+ "cbb|basketball_team_full_game_total": {
+  "programmes": [],
+  "queried": 49,
+  "with_programme": 0
+ },
+ "cbb|basketball_team_full_game_winner": {
+  "programmes": [],
+  "queried": 2,
+  "with_programme": 0
+ },
+ "cbb|basketball_team_total_points": {
+  "programmes": [],
+  "queried": 12,
+  "with_programme": 0
+ },
+ "cfb|football_game_exact_margin": {
+  "programmes": [],
+  "queried": 20,
+  "with_programme": 0
+ },
+ "cfb|football_game_first_half_total": {
+  "programmes": [],
+  "queried": 11,
+  "with_programme": 0
+ },
+ "cfb|football_game_first_quarter_total": {
+  "programmes": [],
+  "queried": 5,
+  "with_programme": 0
+ },
+ "cfb|football_game_first_touchdown": {
+  "programmes": [],
+  "queried": 3,
+  "with_programme": 0
+ },
+ "cfb|football_game_fourth_quarter_total": {
+  "programmes": [],
+  "queried": 10,
+  "with_programme": 0
+ },
+ "cfb|football_game_overtime": {
+  "programmes": [],
+  "queried": 2,
+  "with_programme": 0
+ },
+ "cfb|football_game_second_half_total": {
+  "programmes": [],
+  "queried": 10,
+  "with_programme": 0
+ },
+ "cfb|football_game_second_quarter_total": {
+  "programmes": [],
+  "queried": 5,
+  "with_programme": 0
+ },
+ "cfb|football_game_third_quarter_total": {
+  "programmes": [],
+  "queried": 10,
+  "with_programme": 0
+ },
+ "cfb|football_game_total_defensive_special_teams_touchdowns": {
+  "programmes": [],
+  "queried": 2,
+  "with_programme": 0
+ },
+ "cfb|football_team_first_half_spread": {
+  "programmes": [],
+  "queried": 6,
+  "with_programme": 0
+ },
+ "cfb|football_team_first_half_total": {
+  "programmes": [],
+  "queried": 13,
+  "with_programme": 0
+ },
+ "cfb|football_team_first_half_winner": {
+  "programmes": [
+   "('cfb_t2_period_winners_live_20261118', 90, 'active', 'live')"
+  ],
+  "queried": 3,
+  "with_programme": 3
+ },
+ "cfb|football_team_first_quarter_spread": {
+  "programmes": [],
+  "queried": 6,
+  "with_programme": 0
+ },
+ "cfb|football_team_first_quarter_winner": {
+  "programmes": [
+   "('cfb_t2_period_winners_live_20261118', 90, 'active', 'live')"
+  ],
+  "queried": 3,
+  "with_programme": 3
+ },
+ "cfb|football_team_fourth_quarter_spread": {
+  "programmes": [],
+  "queried": 12,
+  "with_programme": 0
+ },
+ "cfb|football_team_fourth_quarter_winner": {
+  "programmes": [
+   "('cfb_t2_period_winners_live_20261118', 90, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "cfb|football_team_full_game_spread": {
+  "programmes": [
+   "('cfb_t2_spreads_day_of_20261118', 20, 'active', 'day_of')",
+   "('cfb_t2_spreads_live_20261125', 630, 'active', 'live')"
+  ],
+  "queried": 82,
+  "with_programme": 82
+ },
+ "cfb|football_team_full_game_total": {
+  "programmes": [
+   "('cfb_t2_totals_day_of_20261118', 15, 'active', 'day_of')",
+   "('cfb_t2_totals_live_20261125', 450, 'active', 'live')"
+  ],
+  "queried": 50,
+  "with_programme": 50
+ },
+ "cfb|football_team_full_game_winner": {
+  "programmes": [
+   "('cfb_t2_ml_live_20261125', 15, 'active', 'live')"
+  ],
+  "queried": 2,
+  "with_programme": 2
+ },
+ "cfb|football_team_points_full_game_total": {
+  "programmes": [],
+  "queried": 41,
+  "with_programme": 0
+ },
+ "cfb|football_team_second_half_spread": {
+  "programmes": [],
+  "queried": 12,
+  "with_programme": 0
+ },
+ "cfb|football_team_second_half_total": {
+  "programmes": [],
+  "queried": 12,
+  "with_programme": 0
+ },
+ "cfb|football_team_second_half_winner": {
+  "programmes": [
+   "('cfb_t2_period_winners_live_20261118', 90, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "cfb|football_team_second_quarter_spread": {
+  "programmes": [],
+  "queried": 6,
+  "with_programme": 0
+ },
+ "cfb|football_team_second_quarter_winner": {
+  "programmes": [
+   "('cfb_t2_period_winners_live_20261118', 90, 'active', 'live')"
+  ],
+  "queried": 3,
+  "with_programme": 3
+ },
+ "cfb|football_team_third_quarter_spread": {
+  "programmes": [],
+  "queried": 12,
+  "with_programme": 0
+ },
+ "cfb|football_team_third_quarter_winner": {
+  "programmes": [
+   "('cfb_t2_period_winners_live_20261118', 90, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "cfb|football_team_total_pass_touchdowns": {
+  "programmes": [],
+  "queried": 10,
+  "with_programme": 0
+ },
+ "cfb|football_team_total_pass_yards": {
+  "programmes": [],
+  "queried": 12,
+  "with_programme": 0
+ },
+ "cfb|football_team_total_touchdowns": {
+  "programmes": [],
+  "queried": 11,
+  "with_programme": 0
+ },
+ "nba|basketball_game_overtime": {
+  "programmes": [
+   "('nba_regular_game_props_day_of_20261125', 6, 'active', 'day_of')",
+   "('nba_regular_game_props_live_20261125', 150, 'active', 'live')"
+  ],
+  "queried": 2,
+  "with_programme": 2
+ },
+ "nba|basketball_game_race_to_points": {
+  "programmes": [
+   "('nba_regular_game_props_day_of_20261125', 6, 'active', 'day_of')",
+   "('nba_regular_game_props_live_20261125', 150, 'active', 'live')"
+  ],
+  "queried": 58,
+  "with_programme": 58
+ },
+ "nba|basketball_game_winning_margin": {
+  "programmes": [
+   "('nba_regular_game_props_day_of_20261125', 6, 'active', 'day_of')",
+   "('nba_regular_game_props_live_20261125', 150, 'active', 'live')"
+  ],
+  "queried": 20,
+  "with_programme": 20
+ },
+ "nba|basketball_player_assists": {
+  "programmes": [
+   "('nba_regular_player_props_day_of_20261125', 12, 'active', 'day_of')",
+   "('nba_regular_player_props_live_20261125', 500, 'active', 'live')"
+  ],
+  "queried": 69,
+  "with_programme": 69
+ },
+ "nba|basketball_player_blocks": {
+  "programmes": [
+   "('nba_regular_player_props_day_of_20261125', 12, 'active', 'day_of')",
+   "('nba_regular_player_props_live_20261125', 500, 'active', 'live')"
+  ],
+  "queried": 7,
+  "with_programme": 7
+ },
+ "nba|basketball_player_double_double": {
+  "programmes": [],
+  "queried": 14,
+  "with_programme": 0
+ },
+ "nba|basketball_player_points": {
+  "programmes": [
+   "('nba_regular_player_props_day_of_20261125', 12, 'active', 'day_of')",
+   "('nba_regular_player_props_live_20261125', 500, 'active', 'live')"
+  ],
+  "queried": 82,
+  "with_programme": 82
+ },
+ "nba|basketball_player_points_rebounds_assists": {
+  "programmes": [
+   "('nba_regular_player_props_day_of_20261125', 12, 'active', 'day_of')",
+   "('nba_regular_player_props_live_20261125', 500, 'active', 'live')"
+  ],
+  "queried": 80,
+  "with_programme": 80
+ },
+ "nba|basketball_player_rebounds": {
+  "programmes": [
+   "('nba_regular_player_props_day_of_20261125', 12, 'active', 'day_of')",
+   "('nba_regular_player_props_live_20261125', 500, 'active', 'live')"
+  ],
+  "queried": 83,
+  "with_programme": 83
+ },
+ "nba|basketball_player_steals": {
+  "programmes": [
+   "('nba_regular_player_props_day_of_20261125', 12, 'active', 'day_of')",
+   "('nba_regular_player_props_live_20261125', 500, 'active', 'live')"
+  ],
+  "queried": 3,
+  "with_programme": 3
+ },
+ "nba|basketball_player_threes": {
+  "programmes": [
+   "('nba_regular_player_props_day_of_20261125', 12, 'active', 'day_of')",
+   "('nba_regular_player_props_live_20261125', 500, 'active', 'live')"
+  ],
+  "queried": 58,
+  "with_programme": 58
+ },
+ "nba|basketball_player_triple_double": {
+  "programmes": [],
+  "queried": 2,
+  "with_programme": 0
+ },
+ "nba|basketball_team_first_half_winner": {
+  "programmes": [],
+  "queried": 6,
+  "with_programme": 0
+ },
+ "nba|basketball_team_first_quarter_winner": {
+  "programmes": [],
+  "queried": 6,
+  "with_programme": 0
+ },
+ "nba|basketball_team_fourth_quarter_winner": {
+  "programmes": [],
+  "queried": 6,
+  "with_programme": 0
+ },
+ "nba|basketball_team_full_game_spread": {
+  "programmes": [
+   "('nba_regular_spreads_day_of_20261125', 3, 'active', 'day_of')",
+   "('nba_regular_spreads_live_20261125', 450, 'active', 'live')"
+  ],
+  "queried": 66,
+  "with_programme": 66
+ },
+ "nba|basketball_team_full_game_total": {
+  "programmes": [
+   "('nba_regular_totals_day_of_20261125', 15, 'active', 'day_of')",
+   "('nba_regular_totals_live_20261125', 600, 'active', 'live')"
+  ],
+  "queried": 62,
+  "with_programme": 62
+ },
+ "nba|basketball_team_full_game_winner": {
+  "programmes": [
+   "('nba_regular_moneyline_live_20261125', 30, 'active', 'live')"
+  ],
+  "queried": 2,
+  "with_programme": 2
+ },
+ "nba|basketball_team_second_half_winner": {
+  "programmes": [],
+  "queried": 6,
+  "with_programme": 0
+ },
+ "nba|basketball_team_second_quarter_winner": {
+  "programmes": [],
+  "queried": 6,
+  "with_programme": 0
+ },
+ "nba|basketball_team_third_quarter_winner": {
+  "programmes": [],
+  "queried": 6,
+  "with_programme": 0
+ },
+ "nfl|football_game_double_result": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 18,
+  "with_programme": 18
+ },
+ "nfl|football_game_exact_margin": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 14,
+  "with_programme": 14
+ },
+ "nfl|football_game_first_half_total": {
+  "programmes": [
+   "('nfl_period_totals_day_of_20261125', 100, 'active', 'day_of')",
+   "('nfl_period_totals_live_20261125', 1500, 'active', 'live')"
+  ],
+  "queried": 22,
+  "with_programme": 22
+ },
+ "nfl|football_game_first_quarter_total": {
+  "programmes": [
+   "('nfl_period_totals_day_of_20261125', 100, 'active', 'day_of')",
+   "('nfl_period_totals_live_20261125', 1500, 'active', 'live')"
+  ],
+  "queried": 30,
+  "with_programme": 30
+ },
+ "nfl|football_game_first_score": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "nfl|football_game_first_touchdown": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "nfl|football_game_fourth_quarter_total": {
+  "programmes": [
+   "('nfl_period_totals_day_of_20261125', 100, 'active', 'day_of')",
+   "('nfl_period_totals_live_20261125', 1500, 'active', 'live')"
+  ],
+  "queried": 28,
+  "with_programme": 28
+ },
+ "nfl|football_game_overtime": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 2,
+  "with_programme": 2
+ },
+ "nfl|football_game_race_to_points": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 30,
+  "with_programme": 30
+ },
+ "nfl|football_game_safety": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 2,
+  "with_programme": 2
+ },
+ "nfl|football_game_second_half_total": {
+  "programmes": [
+   "('nfl_period_totals_day_of_20261125', 100, 'active', 'day_of')",
+   "('nfl_period_totals_live_20261125', 1500, 'active', 'live')"
+  ],
+  "queried": 22,
+  "with_programme": 22
+ },
+ "nfl|football_game_second_quarter_total": {
+  "programmes": [
+   "('nfl_period_totals_day_of_20261125', 100, 'active', 'day_of')",
+   "('nfl_period_totals_live_20261125', 1500, 'active', 'live')"
+  ],
+  "queried": 30,
+  "with_programme": 30
+ },
+ "nfl|football_game_third_quarter_total": {
+  "programmes": [
+   "('nfl_period_totals_day_of_20261125', 100, 'active', 'day_of')",
+   "('nfl_period_totals_live_20261125', 1500, 'active', 'live')"
+  ],
+  "queried": 30,
+  "with_programme": 30
+ },
+ "nfl|football_game_total_defensive_special_teams_touchdowns": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 2,
+  "with_programme": 2
+ },
+ "nfl|football_game_total_two_point_conversions": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 2,
+  "with_programme": 2
+ },
+ "nfl|football_player_fantasy_points_ppr": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 19,
+  "with_programme": 19
+ },
+ "nfl|football_player_first_touchdown": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 48,
+  "with_programme": 48
+ },
+ "nfl|football_player_interceptions_thrown": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 8,
+  "with_programme": 8
+ },
+ "nfl|football_player_longest_reception": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 8,
+  "with_programme": 8
+ },
+ "nfl|football_player_most_passing_yards": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 4,
+  "with_programme": 4
+ },
+ "nfl|football_player_passing_attempts": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 12,
+  "with_programme": 12
+ },
+ "nfl|football_player_passing_completions": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 12,
+  "with_programme": 12
+ },
+ "nfl|football_player_passing_touchdowns": {
+  "programmes": [
+   "('nfl_player_props_day_of_20261125', 150, 'active', 'day_of')",
+   "('nfl_player_props_live_20261125', 2800, 'active', 'live')"
+  ],
+  "queried": 16,
+  "with_programme": 16
+ },
+ "nfl|football_player_passing_yards": {
+  "programmes": [
+   "('nfl_player_props_day_of_20261125', 150, 'active', 'day_of')",
+   "('nfl_player_props_live_20261125', 2800, 'active', 'live')"
+  ],
+  "queried": 35,
+  "with_programme": 35
+ },
+ "nfl|football_player_receiving_yards": {
+  "programmes": [
+   "('nfl_player_props_day_of_20261125', 150, 'active', 'day_of')",
+   "('nfl_player_props_live_20261125', 2800, 'active', 'live')"
+  ],
+  "queried": 120,
+  "with_programme": 120
+ },
+ "nfl|football_player_receptions": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 78,
+  "with_programme": 78
+ },
+ "nfl|football_player_rushing_attempts": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 12,
+  "with_programme": 12
+ },
+ "nfl|football_player_rushing_yards": {
+  "programmes": [
+   "('nfl_player_props_day_of_20261125', 150, 'active', 'day_of')",
+   "('nfl_player_props_live_20261125', 2800, 'active', 'live')"
+  ],
+  "queried": 75,
+  "with_programme": 75
+ },
+ "nfl|football_player_scrimmage_yards": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 9,
+  "with_programme": 9
+ },
+ "nfl|football_player_team_first_touchdown": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 50,
+  "with_programme": 50
+ },
+ "nfl|football_player_touchdowns": {
+  "programmes": [
+   "('nfl_player_props_day_of_20261125', 150, 'active', 'day_of')",
+   "('nfl_player_props_live_20261125', 2800, 'active', 'live')"
+  ],
+  "queried": 88,
+  "with_programme": 88
+ },
+ "nfl|football_team_first_half_spread": {
+  "programmes": [
+   "('nfl_period_spreads_day_of_20261125', 100, 'active', 'day_of')",
+   "('nfl_period_spreads_live_20261125', 1500, 'active', 'live')"
+  ],
+  "queried": 62,
+  "with_programme": 62
+ },
+ "nfl|football_team_first_half_total": {
+  "programmes": [
+   "('nfl_team_totals_day_of_20261125', 75, 'active', 'day_of')",
+   "('nfl_team_totals_live_20261125', 650, 'active', 'live')"
+  ],
+  "queried": 32,
+  "with_programme": 32
+ },
+ "nfl|football_team_first_half_winner": {
+  "programmes": [
+   "('nfl_period_winners_day_of_20261125', 25, 'active', 'day_of')",
+   "('nfl_period_winners_live_20261118', 500, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "nfl|football_team_first_quarter_spread": {
+  "programmes": [
+   "('nfl_period_spreads_day_of_20261125', 100, 'active', 'day_of')",
+   "('nfl_period_spreads_live_20261125', 1500, 'active', 'live')"
+  ],
+  "queried": 10,
+  "with_programme": 10
+ },
+ "nfl|football_team_first_quarter_winner": {
+  "programmes": [
+   "('nfl_period_winners_day_of_20261125', 25, 'active', 'day_of')",
+   "('nfl_period_winners_live_20261118', 500, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "nfl|football_team_fourth_quarter_spread": {
+  "programmes": [
+   "('nfl_period_spreads_day_of_20261125', 100, 'active', 'day_of')",
+   "('nfl_period_spreads_live_20261125', 1500, 'active', 'live')"
+  ],
+  "queried": 10,
+  "with_programme": 10
+ },
+ "nfl|football_team_fourth_quarter_winner": {
+  "programmes": [
+   "('nfl_period_winners_day_of_20261125', 25, 'active', 'day_of')",
+   "('nfl_period_winners_live_20261118', 500, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "nfl|football_team_full_game_spread": {
+  "programmes": [
+   "('nfl_spreads_day_of_20261118', 7, 'active', 'day_of')",
+   "('nfl_spreads_live_20261125', 5500, 'active', 'live')"
+  ],
+  "queried": 82,
+  "with_programme": 82
+ },
+ "nfl|football_team_full_game_total": {
+  "programmes": [
+   "('nfl_totals_day_of_20261118', 7, 'active', 'day_of')",
+   "('nfl_totals_live_20261125', 4450, 'active', 'live')"
+  ],
+  "queried": 58,
+  "with_programme": 58
+ },
+ "nfl|football_team_full_game_winner": {
+  "programmes": [
+   "('nfl_moneyline_live_20261118', 45, 'active', 'live')"
+  ],
+  "queried": 2,
+  "with_programme": 2
+ },
+ "nfl|football_team_points_full_game_total": {
+  "programmes": [
+   "('nfl_team_totals_day_of_20261125', 75, 'active', 'day_of')",
+   "('nfl_team_totals_live_20261125', 650, 'active', 'live')"
+  ],
+  "queried": 68,
+  "with_programme": 68
+ },
+ "nfl|football_team_second_half_spread": {
+  "programmes": [
+   "('nfl_period_spreads_day_of_20261125', 100, 'active', 'day_of')",
+   "('nfl_period_spreads_live_20261125', 1500, 'active', 'live')"
+  ],
+  "queried": 62,
+  "with_programme": 62
+ },
+ "nfl|football_team_second_half_total": {
+  "programmes": [
+   "('nfl_team_totals_day_of_20261125', 75, 'active', 'day_of')",
+   "('nfl_team_totals_live_20261125', 650, 'active', 'live')"
+  ],
+  "queried": 32,
+  "with_programme": 32
+ },
+ "nfl|football_team_second_half_winner": {
+  "programmes": [
+   "('nfl_period_winners_day_of_20261125', 25, 'active', 'day_of')",
+   "('nfl_period_winners_live_20261118', 500, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "nfl|football_team_second_quarter_spread": {
+  "programmes": [
+   "('nfl_period_spreads_day_of_20261125', 100, 'active', 'day_of')",
+   "('nfl_period_spreads_live_20261125', 1500, 'active', 'live')"
+  ],
+  "queried": 10,
+  "with_programme": 10
+ },
+ "nfl|football_team_second_quarter_winner": {
+  "programmes": [
+   "('nfl_period_winners_day_of_20261125', 25, 'active', 'day_of')",
+   "('nfl_period_winners_live_20261118', 500, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "nfl|football_team_third_quarter_spread": {
+  "programmes": [
+   "('nfl_period_spreads_day_of_20261125', 100, 'active', 'day_of')",
+   "('nfl_period_spreads_live_20261125', 1500, 'active', 'live')"
+  ],
+  "queried": 10,
+  "with_programme": 10
+ },
+ "nfl|football_team_third_quarter_winner": {
+  "programmes": [
+   "('nfl_period_winners_day_of_20261125', 25, 'active', 'day_of')",
+   "('nfl_period_winners_live_20261118', 500, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "nfl|football_team_total_field_goals_made": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 12,
+  "with_programme": 12
+ },
+ "nfl|football_team_total_offensive_yards": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 12,
+  "with_programme": 12
+ },
+ "nfl|football_team_total_touchdowns": {
+  "programmes": [
+   "('nfl_team_props_day_of_20261125', 8, 'active', 'day_of')",
+   "('nfl_team_props_live_20261125', 300, 'active', 'live')"
+  ],
+  "queried": 12,
+  "with_programme": 12
+ },
+ "nhl|hockey_game_overtime": {
+  "programmes": [
+   "('nhl_regular_player_props_day_of_20261018', 26, 'active', 'day_of')",
+   "('nhl_regular_player_props_live_20261018', 26, 'active', 'live')"
+  ],
+  "queried": 2,
+  "with_programme": 2
+ },
+ "nhl|hockey_player_assists": {
+  "programmes": [
+   "('nhl_regular_player_props_day_of_20261018', 26, 'active', 'day_of')",
+   "('nhl_regular_player_props_live_20261018', 26, 'active', 'live')"
+  ],
+  "queried": 18,
+  "with_programme": 18
+ },
+ "nhl|hockey_player_goals": {
+  "programmes": [
+   "('nhl_regular_player_props_day_of_20261018', 26, 'active', 'day_of')",
+   "('nhl_regular_player_props_live_20261018', 26, 'active', 'live')"
+  ],
+  "queried": 74,
+  "with_programme": 74
+ },
+ "nhl|hockey_player_points": {
+  "programmes": [
+   "('nhl_regular_player_props_day_of_20261018', 26, 'active', 'day_of')",
+   "('nhl_regular_player_props_live_20261018', 26, 'active', 'live')"
+  ],
+  "queried": 24,
+  "with_programme": 24
+ },
+ "nhl|hockey_team_first_period_spread": {
+  "programmes": [
+   "('nhl_regular_spreads_dayof_20261018', 13, 'active', 'day_of')",
+   "('nhl_regular_spreads_live_20261018', 90, 'active', 'live')"
+  ],
+  "queried": 4,
+  "with_programme": 4
+ },
+ "nhl|hockey_team_first_period_total": {
+  "programmes": [
+   "('nhl_regular_totals_dayof_20261018', 16, 'active', 'day_of')",
+   "('nhl_regular_totals_live_20261018', 100, 'active', 'live')"
+  ],
+  "queried": 8,
+  "with_programme": 8
+ },
+ "nhl|hockey_team_first_period_winner": {
+  "programmes": [
+   "('nhl_regular_team_props_day_of_20261018', 26, 'active', 'day_of')",
+   "('nhl_regular_team_props_live_20261018', 26, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "nhl|hockey_team_full_game_spread": {
+  "programmes": [
+   "('nhl_regular_spreads_dayof_20261018', 13, 'active', 'day_of')",
+   "('nhl_regular_spreads_live_20261018', 90, 'active', 'live')"
+  ],
+  "queried": 12,
+  "with_programme": 12
+ },
+ "nhl|hockey_team_full_game_total": {
+  "programmes": [
+   "('nhl_regular_totals_dayof_20261018', 16, 'active', 'day_of')",
+   "('nhl_regular_totals_live_20261018', 100, 'active', 'live')"
+  ],
+  "queried": 16,
+  "with_programme": 16
+ },
+ "nhl|hockey_team_full_game_winner": {
+  "programmes": [
+   "('nhl_regular_moneyline_day_of_20261018', 33, 'active', 'day_of')",
+   "('nhl_regular_moneyline_live_20261018', 350, 'active', 'live')"
+  ],
+  "queried": 2,
+  "with_programme": 2
+ },
+ "nhl|hockey_team_regulation_winner": {
+  "programmes": [
+   "('nhl_regular_team_props_day_of_20261018', 26, 'active', 'day_of')",
+   "('nhl_regular_team_props_live_20261018', 26, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "nhl|hockey_team_second_period_spread": {
+  "programmes": [
+   "('nhl_regular_spreads_dayof_20261018', 13, 'active', 'day_of')",
+   "('nhl_regular_spreads_live_20261018', 90, 'active', 'live')"
+  ],
+  "queried": 4,
+  "with_programme": 4
+ },
+ "nhl|hockey_team_second_period_total": {
+  "programmes": [
+   "('nhl_regular_totals_dayof_20261018', 16, 'active', 'day_of')",
+   "('nhl_regular_totals_live_20261018', 100, 'active', 'live')"
+  ],
+  "queried": 8,
+  "with_programme": 8
+ },
+ "nhl|hockey_team_second_period_winner": {
+  "programmes": [
+   "('nhl_regular_team_props_day_of_20261018', 26, 'active', 'day_of')",
+   "('nhl_regular_team_props_live_20261018', 26, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "nhl|hockey_team_third_period_spread": {
+  "programmes": [
+   "('nhl_regular_spreads_dayof_20261018', 13, 'active', 'day_of')",
+   "('nhl_regular_spreads_live_20261018', 90, 'active', 'live')"
+  ],
+  "queried": 4,
+  "with_programme": 4
+ },
+ "nhl|hockey_team_third_period_total": {
+  "programmes": [
+   "('nhl_regular_totals_dayof_20261018', 16, 'active', 'day_of')",
+   "('nhl_regular_totals_live_20261018', 100, 'active', 'live')"
+  ],
+  "queried": 8,
+  "with_programme": 8
+ },
+ "nhl|hockey_team_third_period_winner": {
+  "programmes": [
+   "('nhl_regular_team_props_day_of_20261018', 26, 'active', 'day_of')",
+   "('nhl_regular_team_props_live_20261018', 26, 'active', 'live')"
+  ],
+  "queried": 6,
+  "with_programme": 6
+ },
+ "nhl|hockey_team_total_goals": {
+  "programmes": [],
+  "queried": 24,
+  "with_programme": 0
+ }
+}

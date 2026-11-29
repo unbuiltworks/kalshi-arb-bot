@@ -2018,6 +2018,11 @@ SHARP_LINES = os.getenv("PMUS_SHARP_LINES", "0").strip() == "1"
 SHARP_LINE_REFRESH_S = float(os.getenv("PMUS_SHARP_LINE_REFRESH_S", "600"))
 SHARP_LINE_GAP_S = float(os.getenv("PMUS_SHARP_LINE_GAP_S", "0.5"))
 RN1_LINE_MARKETS = os.getenv("PMUS_RN1_LINE_MARKETS", "0").strip() == "1"
+# MARKET-TYPES HOOK (29 Nov, #251): spreads / totals / team totals / props
+# with a strict cross-venue verification. PMUS_RN1_MARKET_TYPES defaults to
+# "moneyline": Engine.mkt is then None and every hook below is skipped.
+# All logic lives in src/pmus_market_hooks.py / src/pmus_market_types.py.
+from src import pmus_market_hooks as MH  # noqa: E402
 # SOCCER THREE-WAY (28 Nov; every flag default off = unchanged):
 #   PMUS_SHARP_SOCCER=1  a background thread prices pre-game soccer
 #                        full-time-winner outcomes (atc-...-<home|draw|away>)
@@ -3319,7 +3324,8 @@ class Venue:
         if st:
             keep = {k: v for k, v in self.states.items()
                     if (v or {}).get("type") == "crypto-1d"}
-            self.states = {**keep, **st}
+            # MARKET-TYPES HOOK: a game's line markets share its live state
+            self.states = MH.alias_states({**keep, **st})
         return [tg for tg in self.gw.live_event_targets(events)
                 if str(tg["slug"]).startswith(SPORTS_PREFIXES)]
 
@@ -3613,6 +3619,8 @@ class Engine:
         # realtime mode only (PMUS_TWO_SIDED_WS=1 -> venue.ws is set)
         self.ws = getattr(venue, "ws", None)
         self._game_start: Dict[str, float] = {}
+        # MARKET-TYPES HOOK: None unless PMUS_RN1_MARKET_TYPES adds a type
+        self.mkt = MH.start(venue, log) if RN1.ON else None
         self._wake = threading.Event()
         self._evq: "queue.Queue" = queue.Queue()
         self.reactive_pulls = 0
@@ -7853,6 +7861,13 @@ class Engine:
                 gw = self.rn1_soccer_group_why(slug, sd, p, q)
                 if gw:
                     return gw
+            if self.mkt is not None:
+                # MARKET-TYPES HOOK: the per-market caps applied to the
+                # whole GAME (all its markets added together), and the
+                # verification re-checked immediately before submission
+                ew = self.mkt_final_why(slug, sd, p, q)
+                if ew:
+                    return ew
             other = self.rn1_campaign_exposure(exclude=slug)
             if other["spend"] + c["spend"] > \
                     D(str(RN1.TOTAL_SPEND_USD)) + tol:
@@ -7866,6 +7881,90 @@ class Engine:
             return None
         except Exception as exc:                          # noqa: BLE001
             return "gate_error:%s" % type(exc).__name__
+
+    # ---------------------------------------------- MARKET-TYPES HOOKS
+    # Thin delegations to src/pmus_market_hooks.py. With self.mkt None
+    # (PMUS_RN1_MARKET_TYPES=moneyline, the default) each returns at once.
+    def mkt_admit_why(self, slug: str) -> Optional[str]:
+        mt = getattr(self, "mkt", None)
+        if mt is None:
+            return None
+        return mt.admit_why(
+            slug, guard=self.guard,
+            state=(getattr(self.v, "states", {}) or {}).get(slug))
+
+    def mkt_same_event_ok(self, slug: str, other: str) -> bool:
+        mt = getattr(self, "mkt", None)
+        return bool(mt is not None and mt.same_event_ok(slug, other))
+
+    def mkt_event_full(self, slug: str) -> bool:
+        """With several markets of one game allowed: at most
+        PMUS_RN1_EVENT_MAX_MARKETS of them at once."""
+        mt = getattr(self, "mkt", None)
+        if mt is None or not mt.multi:
+            return False
+        ek = event_key(slug)
+        held = [s_ for s_ in self.active()
+                if s_ != slug and event_key(s_) == ek]
+        return len(held) + 1 > max(1, mt.event_max)
+
+    def _mkt_resting_of(self, reserved: Mapping[str, list]):
+        def resting_of(s_: str, mk_: Mapping[str, Any]) -> list:
+            rest = [(o["side"], o["px"],
+                     D(o["qty"]) - D(o.get("filled") or "0"),
+                     is_completion_stage(o.get("stage")))
+                    for o in (mk_.get("orders") or {}).values()
+                    if o.get("open")]
+            rest += [(r["side"], r["px"], D(str(r["qty"])),
+                      is_completion_stage(r.get("stage")))
+                     for r in reserved.get(s_, [])]
+            return rest
+        return resting_of
+
+    def mkt_final_why(self, slug: str, side: str, px: Any, qty: Any
+                      ) -> Optional[str]:
+        mt = self.mkt
+        if MH.is_non_moneyline(slug):
+            why = mt.side_why(
+                slug, side, guard=self.guard,
+                state=(getattr(self.v, "states", {}) or {}).get(slug))
+            if why:
+                return "market_type:" + why
+        reserved: Dict[str, list] = {}
+        for r in self.reserved_orders():
+            reserved.setdefault(str(r.get("slug")), []).append(r)
+        why = MH.event_cap_why(
+            self.b.d.get("markets") or {}, slug, side, px, qty,
+            committed=RN1.committed, event_key=event_key,
+            resting_of=self._mkt_resting_of(reserved),
+            per_market_usd=RN1.PER_MARKET_USD,
+            residual_usd=RN1.RESIDUAL_CAP_USD)
+        if why:
+            mt.stats["event_cap_blocks"] += 1
+        return why
+
+    def mkt_event_figures(self) -> Dict[str, Any]:
+        """Committed spend / unpaired cost per GAME (all of its markets
+        together) for every game holding or resting anything."""
+        out: Dict[str, Any] = {}
+        try:
+            markets = self.b.d.get("markets") or {}
+            reserved: Dict[str, list] = {}
+            for r in self.reserved_orders():
+                reserved.setdefault(str(r.get("slug")), []).append(r)
+            for ek in sorted({event_key(s_) for s_, mk_ in markets.items()
+                              if not mk_.get("done")
+                              and not CR.is_crypto_market(s_, mk_)}):
+                e = MH.event_exposure(
+                    markets, ek, RN1.committed, event_key=event_key,
+                    resting_of=self._mkt_resting_of(reserved))
+                if e["spend"] > 0 or e["unmatched"] > 0:
+                    out[ek] = {"spend": str(e["spend"]),
+                               "unpaired": str(e["unmatched"]),
+                               "markets": e["markets"]}
+        except Exception as exc:                          # noqa: BLE001
+            out["error"] = type(exc).__name__
+        return out
 
     def rn1_campaign_exposure(self, exclude: Optional[str] = None
                               ) -> Dict[str, D]:
@@ -9836,6 +9935,16 @@ class Engine:
                     pin.get(slug) not in (None, side):
                 q["why_" + side] = "pinned_other_side"
                 tg = None
+            if tg and tg["role"] != "complete" and self.mkt is not None:
+                # MARKET-TYPES HOOK: a spread/total/prop bid needs a fresh
+                # strict verification, a priced side and (props) a tight
+                # fair; completions are never withheld here
+                mwhy = self.mkt.side_why(
+                    slug, side, guard=self.guard,
+                    state=(getattr(self.v, "states", {}) or {}).get(slug))
+                if mwhy:
+                    q["why_" + side] = "market_type:" + mwhy
+                    tg = None
             if tg and tg["role"] != "complete":
                 dwhy = self.depth_block(slug, side)
                 if dwhy:
@@ -10674,7 +10783,8 @@ class Engine:
                         now - float(st.get("t") or 0) > SHARP_SHADOW_EVERY_S * 2:
                     continue
                 out.append(tg)
-        return out
+        # MARKET-TYPES HOOK: verified line / prop candidates join the slate
+        return MH.slate(self.mkt, out, self.guard)
 
     def _slate_targets(self) -> list:
         sl = slate()
@@ -11316,8 +11426,11 @@ class Engine:
         # still blocks, as before.
         if any(s_ != slug and event_key(s_) == ek and not (
                 self.rn1_soccer_ok(slug) and self.rn1_soccer_ok(s_))
+               and not self.mkt_same_event_ok(slug, s_)  # MARKET-TYPES HOOK
                for s_ in self.active()):
             return False
+        if self.mkt_admit_why(slug) or self.mkt_event_full(slug):
+            return False                             # MARKET-TYPES HOOK
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug) if spec else None
         return bool(spec and bbo and open_prices(
@@ -11976,6 +12089,10 @@ class Engine:
             if self.scope_block(slug):
                 _pin_why[slug] = "competition_not_permitted"
                 continue         # outside the owner's scope: no slot
+            _mw = self.mkt_admit_why(slug)   # MARKET-TYPES HOOK
+            if _mw:
+                _pin_why[slug] = "market_type:" + _mw
+                continue
             if OPEN_EV_GATE and OPEN_GATE_ALLOW_SPORTS and \
                     not self.open_gate(slug)["allow"]:
                 _pin_why[slug] = "competition_not_permitted"
@@ -12166,8 +12283,11 @@ class Engine:
         # still blocks, as before.
         if any(s_ != slug and event_key(s_) == ek and not (
                 self.rn1_soccer_ok(slug) and self.rn1_soccer_ok(s_))
+               and not self.mkt_same_event_ok(slug, s_)  # MARKET-TYPES HOOK
                for s_ in self.active()):
             return False
+        if self.mkt_admit_why(slug) or self.mkt_event_full(slug):
+            return False                             # MARKET-TYPES HOOK
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug) if spec else None
         if not spec or not bbo or open_prices(bbo["bid"], bbo["ask"],
@@ -12858,6 +12978,9 @@ class Engine:
             "jump_pauses": self.jump_pauses}
         if self.guard is not None:
             extra["intl_guard"] = self.guard.status()
+        if self.mkt is not None:                     # MARKET-TYPES HOOK
+            extra["market_types"] = dict(
+                self.mkt.status(), events_at_risk=self.mkt_event_figures())
         if RN1_SLOT_ROTATE:
             extra["slot_rotate"] = {
                 "rotations": int(getattr(self, "rotations", 0)),

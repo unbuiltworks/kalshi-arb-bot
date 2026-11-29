@@ -1,0 +1,56 @@
+recorded: 28 markets, 9739 frames, 0.41 h wall clock, settled so far: 3
+
+### recorded books (RECORDED, both venues)
+| book | markets | frames | US spread c | US top bid qty | US top ask qty | intl spread c | intl book <= 3c wide | mean abs(US mid - intl mid) c | US mid moves >=1c | intl moved first (<=30s) | intl followed |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| cfb spread [in-play] | 13 | 4664 | 1.4 | 2311 | 2321 | 4.2 | 72% | 1.43 | 187 | 78% | 11% |
+| cfb total [in-play] | 13 | 4669 | 2.0 | 2325 | 2981 | 15.6 | 58% | 3.43 | 169 | 69% | 8% |
+| nba prop [in-play] | 1 | 38 | 10.6 | 3 | 396 | 0.0 | 0% | 0.00 | 0 | - | - |
+| nhl spread [in-play] | 1 | 368 | 1.2 | 1164 | 152 | 2.6 | 97% | 0.82 | 2 | 50% | 0% |
+
+### matched line / prop markets (this recording) -- where conservative fair - 2c sits vs the US touch (share of side-seconds with a settled fair; unlimited slots)
+| book | market-h | fair settled | side passing 2c (of valid mkt time) | crosses ask | inside | at touch | <=1c behind | 1-2c | 2-3c | >3c | opening orders | filled | median rest s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| cfb spread | 5.17 | 55% | 72.89% | 1.6% | 0.6% | 2.1% | 18.8% | 50.8% | 21.0% | 4.9% | 116 | 0 | 12 |
+| cfb total | 5.17 | 45% | 64.35% | 1.0% | 0.3% | 11.2% | 21.0% | 36.7% | 22.5% | 7.4% | 106 | 0 | 12 |
+| nba prop | 0.04 | 0% | 0.00% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0 | 0 | - |
+| nhl spread | 0.41 | 91% | 12.92% | 0.0% | 0.4% | 1.4% | 48.2% | 27.8% | 22.2% | 0.0% | 3 | 0 | 12 |
+
+### matched line / prop markets (this recording) -- trading-first replay (live policy, pauses on; THEORETICAL)
+| fill model | slots | markets | traded | orders | fills | spend $ | P&L $ settled markets (n) | P&L $ unsettled, MARKED at last intl mid (n) | peak unpaired $ |
+|---|---|---|---|---|---|---|---|---|---|
+| touch | 2 | 28 | 0 | 24 | 0 | 0.00 | +0.00 (0) | +0.00 (0) | 0.00 |
+| touch | all | 28 | 0 | 225 | 0 | 0.00 | +0.00 (0) | +0.00 (0) | 0.00 |
+| through | 2 | 28 | 0 | 24 | 0 | 0.00 | +0.00 (0) | +0.00 (0) | 0.00 |
+| through | all | 28 | 0 | 225 | 0 | 0.00 | +0.00 (0) | +0.00 (0) | 0.00 |
+
+by book (touch, unlimited slots): markets, fills, settled P&L $ (n), MARKED P&L $ (n)
+  cfb spread              13 mkts    0 fills  +0.00 (0)  +0.00 (0)
+  cfb total               13 mkts    0 fills  +0.00 (0)  +0.00 (0)
+  nba prop                 1 mkts    0 fills  +0.00 (0)  +0.00 (0)
+  nhl spread               1 mkts    0 fills  +0.00 (0)  +0.00 (0)
+
+by book (through, unlimited slots): markets, fills, settled P&L $ (n), MARKED P&L $ (n)
+  cfb spread              13 mkts    0 fills  +0.00 (0)  +0.00 (0)
+  cfb total               13 mkts    0 fills  +0.00 (0)  +0.00 (0)
+  nba prop                 1 mkts    0 fills  +0.00 (0)  +0.00 (0)
+  nhl spread               1 mkts    0 fills  +0.00 (0)  +0.00 (0)
+
+### CFB moneylines, 28 Nov tape (comparison) -- where conservative fair - 2c sits vs the US touch (share of side-seconds with a settled fair; unlimited slots)
+| book | market-h | fair settled | side passing 2c (of valid mkt time) | crosses ask | inside | at touch | <=1c behind | 1-2c | 2-3c | >3c | opening orders | filled | median rest s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| cfb moneyline | 108.51 | 88% | 47.39% | 1.0% | 1.4% | 1.2% | 8.8% | 71.0% | 14.2% | 2.3% | 1764 | 9 | 15 |
+
+### CFB moneylines, 28 Nov tape (comparison) -- trading-first replay (live policy, pauses on; THEORETICAL)
+| fill model | slots | markets | traded | orders | fills | spend $ | P&L $ settled markets (n) | P&L $ unsettled, MARKED at last intl mid (n) | peak unpaired $ |
+|---|---|---|---|---|---|---|---|---|---|
+| touch | 2 | 44 | 1 | 282 | 1 | 1.59 | -1.59 (1) | +0.00 (0) | 1.59 |
+| touch | all | 44 | 9 | 1813 | 20 | 16.21 | -0.61 (9) | +0.00 (0) | 5.19 |
+| through | 2 | 44 | 1 | 282 | 1 | 1.59 | -1.59 (1) | +0.00 (0) | 1.59 |
+| through | all | 44 | 8 | 1793 | 15 | 12.52 | -0.92 (8) | +0.00 (0) | 5.19 |
+
+by book (touch, unlimited slots): markets, fills, settled P&L $ (n), MARKED P&L $ (n)
+  cfb moneyline           44 mkts   20 fills  -0.61 (9)  +0.00 (0)
+
+by book (through, unlimited slots): markets, fills, settled P&L $ (n), MARKED P&L $ (n)
+  cfb moneyline           44 mkts   15 fills  -0.92 (8)  +0.00 (0)

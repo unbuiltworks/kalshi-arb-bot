@@ -124,6 +124,16 @@ COPY src/l5_account_risk.py src/l5_account_risk.py
 COPY src/pmus_sports_sharp.py src/pmus_sports_sharp.py
 COPY src/pmus_sports_line_fair.py src/pmus_sports_line_fair.py
 COPY src/pmus_sports_soccer_fair.py src/pmus_sports_soccer_fair.py
+# Market types (29 Nov, #251): classification + strict cross-venue resolution
+# of spreads / totals / props, and the controller hooks. pmus_market_hooks is
+# imported at module scope by pmus_sports_two_sided, so both must be in the
+# image or the engine cannot boot. Inert unless PMUS_RN1_MARKET_TYPES adds a
+# type (default "moneyline").
+# pmus_devig: Shin + multiplicative de-vig band, imported lazily by
+# pmus_sports_line_fair (sportsbook line fairs; shadow only).
+COPY src/pmus_devig.py src/pmus_devig.py
+COPY src/pmus_market_types.py src/pmus_market_types.py
+COPY src/pmus_market_hooks.py src/pmus_market_hooks.py
 COPY src/pmus_combo_maker.py src/pmus_combo_maker.py
 COPY src/pmus_rn1_replica.py src/pmus_rn1_replica.py
 # daily-crypto reward lane (2026-11-22): imported at module scope by
