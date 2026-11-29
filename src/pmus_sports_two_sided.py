@@ -8462,6 +8462,14 @@ class Engine:
     def mkt_final_why(self, slug: str, side: str, px: Any, qty: Any
                       ) -> Optional[str]:
         mt = self.mkt
+        if MH.is_non_moneyline(slug) and getattr(mt, "max_active", 0) and \
+                sum(1 for s_ in self.active() if s_ != slug and
+                    MH.is_non_moneyline(s_)) >= mt.max_active:
+            # PMUS_RN1_MKT_MAX_ACTIVE, again at the gate: selection is what
+            # enforces the probe bound; if more line markets than the bound
+            # are ever in the book (a restart with a lower bound, a path
+            # that skipped selection) none of them gets new exposure
+            return "market_type:max_active:%d" % mt.max_active
         if MH.is_non_moneyline(slug):
             why = mt.side_why(
                 slug, side, guard=self.guard,

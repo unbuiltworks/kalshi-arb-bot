@@ -2604,3 +2604,68 @@ def test_a_batch_whose_ids_do_not_match_books_nothing_and_latches(
         short = {x: y for x, y in body.items() if x != k}
         assert BO.record_matches(short, body) is not None
     assert BO.record_matches(None, body) == "unreadable"
+
+
+# =====================================================================
+# 12. market-types probe bound and book fair mode
+# =====================================================================
+def test_max_active_bounds_live_line_markets_at_selection_and_at_the_gate(
+        mkt_eng, monkeypatch):
+    e, v, mt, g = mkt_eng
+    assert MH.MarketTypes.__init__ and mt.max_active == 0     # default
+    acct = v.account()
+    mt.max_active = 1
+    for s in (SPREAD, TOTAL, ML):
+        e.b.d["markets"].pop(s, None)
+    others = [s for s in e.active() if MH.is_non_moneyline(s)]
+    for s in others:
+        e.b.d["markets"][s]["done"] = True
+    assert e.final_gate(SPREAD, "YES", "0.40", "1", OPEN) is None
+    assert SPREAD in e.active()
+    # a second line market: refused at selection ...
+    assert e.mkt_event_full(TOTAL) is True
+    assert e._try_select(TOTAL, acct, None) is False
+    # ... and, were it in the book anyway, at the gate (both of them)
+    e.b.m(TOTAL)
+    assert e.final_gate(TOTAL, "YES", "0.40", "1", OPEN) == \
+        "market_type:max_active:1"
+    assert e.final_gate(SPREAD, "YES", "0.40", "1", OPEN) == \
+        "market_type:max_active:1"
+    # a moneyline is not counted and not bounded by it
+    assert e.final_gate(ML, "YES", "0.40", "1", OPEN) is None
+    # completions are never refused
+    mk = e.b.m(TOTAL)
+    mk["pos"], mk["cost"] = {"YES": "2", "NO": "0"}, {"YES": "0.8", "NO": "0"}
+    assert e.final_gate(TOTAL, "NO", "0.50", "2",
+                        "two_sided_complete") is None
+    monkeypatch.setenv("PMUS_RN1_MKT_MAX_ACTIVE", "junk")
+    mt2, _g = mkt_make(monkeypatch, kinds="moneyline,spread,total")
+    assert mt2.max_active == 1                      # unreadable = tightest
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_book_fair_mode_only_widens_the_band(monkeypatch, seed):
+    """`book` mode never judges a bid against a better fair than `mid`
+    mode: the band can only widen (so the same bid is refused or lower).
+    It does admit a wider international book (up to BOOK_MAX_WIDTH) that
+    `mid` mode refuses outright -- priced against the book's own bid."""
+    monkeypatch.setenv("PMUS_RN1_MKT_FAIR_MODE", "book")
+    mt, g = mkt_make(monkeypatch, kinds="moneyline,spread,total")
+    assert mt.fair_mode == "book" and mt.max_intl_spread == 0.08
+    rng = random.Random(seed)
+    tok = mt.token(SPREAD)
+    for _ in range(300):
+        b = D(rng.randrange(20, 70)) / 100
+        a = b + D(rng.randrange(1, 9)) / 100
+        g.intl.q[tok] = {"bid": b, "ask": a, "t": mt.clock()}
+        lo = D(rng.randrange(15, 80)) / 100
+        hi = lo + D(rng.randrange(0, 6)) / 100
+        lo2, hi2, src = mt.widen_band(SPREAD, g, lo, hi, "intl")
+        assert lo2 <= lo and hi2 >= hi and lo2 <= b and hi2 >= a
+        assert mt.widen_band(ML, g, lo, hi, "intl") == (lo, hi, "intl")
+    g.intl.q.pop(tok)
+    assert mt.widen_band(SPREAD, g, D("0.4"), D("0.5"), "intl") == \
+        (D("0.4"), D("0.5"), "intl")
+    monkeypatch.setenv("PMUS_RN1_MKT_FAIR_MODE", "nonsense")
+    mt3, _g3 = mkt_make(monkeypatch, kinds="moneyline,spread,total")
+    assert mt3.fair_mode == "mid" and mt3.max_intl_spread == 0.03
