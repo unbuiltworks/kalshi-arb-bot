@@ -849,6 +849,10 @@ class IntlGuard(_IntlSocket):
         if it is None or it["bid"] is None or it["ask"] is None or \
                 it["ask"] <= it["bid"]:
             self.stats["no_intl"] += 1
+            if self.require and self.alt_fair is not None:
+                alt = self._alt_verdict(slug, prices, tick)
+                if alt is not None:
+                    return alt
             # matched=True while matching is still pending: the engine holds
             # the market; only a market intl CANNOT price is released
             return {"ok": not self.require, "why": "no_fresh_intl",
@@ -864,6 +868,45 @@ class IntlGuard(_IntlSocket):
                     "intl_age_s": round(self.intl.clock() - it["t"], 1)}
         self.stats["ok"] += 1
         return {"ok": True, "why": "intl_confirms", "intl_mid": round(mid, 4)}
+
+    #: PMUS_INTL_GUARD_SOURCE_AWARE (default off; set by the engine only
+    #: with that flag AND PMUS_LIVE_FAIR on): slug -> live_fair.combine()
+    #: result, or None. Consulted ONLY when this guard has no fresh intl
+    #: book for the market (missing or stale) in require mode.
+    alt_fair: Optional[Callable] = None
+
+    def _alt_verdict(self, slug: str, prices: Mapping[str, Any], tick: Any
+                     ) -> Optional[Dict[str, Any]]:
+        """The verdict from a fresh, independently matched KALSHI fair when
+        intl is missing/stale, else None (= the ordinary no_fresh_intl
+        refusal). The combined reading must pass live-fair's age, spread
+        and disagreement limits (combine()) and come from Kalshi: any other
+        source here means a fresh intl reading exists, which the ordinary
+        path judges. Same cheapness test and margin as intl. Any error:
+        None (fail closed)."""
+        try:
+            got = self.alt_fair(slug)
+            if not got or not got.get("ok") or \
+                    got.get("source") != "live:kalshi":
+                return None
+            mid = float(got["p"])
+            if not (0.0 < mid < 1.0):
+                return None
+        except Exception:                                 # noqa: BLE001
+            return None
+        margin = float(tick) * self.margin_ticks
+        fair = {"YES": mid, "NO": 1 - mid}
+        bad = {sd: round(fair[sd], 4) for sd, px in prices.items()
+               if px is not None and float(px) > fair[sd] - margin + 1e-9}
+        self.stats["kalshi_alt"] = self.stats.get("kalshi_alt", 0) + 1
+        if bad:
+            return {"ok": False, "why": "kalshi_says_not_cheap",
+                    "kalshi_mid": round(mid, 4), "unsafe": bad,
+                    "fair_source": "live:kalshi",
+                    "kalshi_age_s": got.get("age_s")}
+        return {"ok": True, "why": "kalshi_confirms_no_intl",
+                "kalshi_mid": round(mid, 4), "fair_source": "live:kalshi",
+                "kalshi_age_s": got.get("age_s")}
 
     def _notify(self, msg: Any) -> None:
         if self.on_change is None:

@@ -2070,6 +2070,28 @@ RN1_DIR_SHARP = os.getenv("PMUS_RN1_DIR_SHARP", "0").strip() == "1"
 # PMUS_LIVE_FAIR (default OFF): in-play independent fair band
 # (src/pmus_sports_live_fair.py) for markets in the LIVE phase.
 LIVE_FAIR = os.getenv("PMUS_LIVE_FAIR", "0").strip() == "1"
+# PMUS_INTL_GUARD_SOURCE_AWARE (default OFF; needs PMUS_LIVE_FAIR=1 and the
+# intl guard): when the guard has NO fresh intl book for a market (missing
+# or older than its max age) it may judge an opening/extension against a
+# fresh, independently matched Kalshi fair instead -- the same reading
+# PMUS_LIVE_FAIR uses (unique match + full-game-winner settlement rule,
+# PMUS_LIVE_FAIR_MAX_AGE_S / _MAX_SPREAD / _MAX_DISAGREE) and the same
+# cheapness margin. A fresh intl reading is always judged as before (a
+# conflicting intl still rejects); no fresh fair anywhere still rejects.
+# Phase-agnostic: every guard.verdict caller (RN1 LIVE and PREGAME, and the
+# two-sided openings/pulls) sees the same rule. Completions never consult
+# the guard.
+INTL_GUARD_SOURCE_AWARE = os.getenv("PMUS_INTL_GUARD_SOURCE_AWARE",
+                                    "0").strip() == "1"
+# PMUS_RN1_AE_EXEC_REGATE (default OFF): with PMUS_RN1_ADAPTIVE_EDGE and
+# trading-first on, every level-0 opening/extension is re-judged by
+# rn1_trading_first_why (hence rn1_tf_need) at the EXACT px/qty that will be
+# submitted, after every later step that may change them (RN1_DIRECTIONAL
+# resizing/deepening, the inside pair-cap revert). Previously the test ran
+# before those steps, so a bid RN1_DIRECTIONAL resized upward was submitted
+# with a larger unpaired quantity than its required edge was computed for.
+RN1_AE_EXEC_REGATE = os.getenv("PMUS_RN1_AE_EXEC_REGATE",
+                               "0").strip() == "1"
 RN1_DIR_SHARP_MAX_AGE_S = float(os.getenv("PMUS_RN1_DIR_SHARP_MAX_AGE_S",
                                           "900"))
 RN1_DIR_SHARP_DRIFT = os.getenv("PMUS_RN1_DIR_SHARP_DRIFT", "0.00002")
@@ -3917,6 +3939,8 @@ class Engine:
         self._intlq: "queue.Queue" = queue.Queue()
         if self.guard is not None:
             self.guard.on_change = self._on_intl_change
+            if INTL_GUARD_SOURCE_AWARE and LIVE_FAIR:
+                self.guard.alt_fair = self._guard_alt_fair
 
     # ------------------------------------------------ realtime (WS) mode
     def _on_ws_change(self, slug: str, prev: Mapping, new: Mapping,
@@ -8844,6 +8868,20 @@ class Engine:
                 self.guard, getattr(self.v, "gget", None), log=log)
         return None if lf is None else lf.band(slug)
 
+    def _guard_alt_fair(self, slug: str) -> Optional[Dict[str, Any]]:
+        """PMUS_INTL_GUARD_SOURCE_AWARE: live_fair.combine() over the same
+        readings PMUS_LIVE_FAIR uses (the shared LiveFair; Kalshi mapping
+        is queued on first sight), or None. Read-only."""
+        lf = getattr(self, "_live_fair", None)
+        if lf is None:
+            from src import pmus_sports_live_fair as LF
+            lf = self._live_fair = LF.build(
+                self.guard, getattr(self.v, "gget", None), log=log)
+        if lf is None:
+            return None
+        from src import pmus_sports_live_fair as LF
+        return LF.combine(lf.readings(slug))
+
     def rn1_fair_coverage(self, slug: str) -> Dict[str, Any]:
         """READ-ONLY (with PMUS_SHARP_COVERAGE_LOG): which independent
         probability sources this market has right now -- the international
@@ -10852,6 +10890,23 @@ class Engine:
                                             spec["min_qty"], dir_prob,
                                             priced=bool(qcfg.get(
                                                 "adds_priced_externally")))
+        if RN1_AE_EXEC_REGATE and RN1_ADAPTIVE_EDGE and RN1_TRADING_FIRST:
+            # the executable price/size of each level-0 opening/extension
+            # passes rn1_tf_need exactly as it will be submitted
+            for s_ in ("YES", "NO"):
+                tg_ = want.get(s_)
+                if tg_ is None or tg_.get("role") == "complete" or \
+                        tg_.get("held"):
+                    continue
+                if tf_prob is _TF_UNSET:
+                    tf_prob = self.rn1_directional_prob(slug)
+                    self.rn1_tf_note_fair(mk, tf_prob, now)
+                xw = self.rn1_trading_first_why(slug, mk, s_, tg_["px"],
+                                                tick, tf_prob,
+                                                tg_.get("qty", 0))
+                if xw:
+                    want[s_] = None
+                    q["why_" + s_] = xw + ":exec"
         self._gap_hold(slug, mk, q, want, bbo, new_block, now)
         mev_on = RN1_MARGINAL_EV and not new_block and not tf_net_bypass()
         mev_pass = False
