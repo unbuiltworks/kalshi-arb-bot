@@ -767,3 +767,144 @@ def test_budget_charges_the_exact_valuation_where_the_engine_has_it(
     SC.note_intent(e, M, mk[0], m_, want, [], v.bbo(mk[0]), D("0.01"),
                    time.time())
     assert e._scale["intent"][mk[0]]["cost"] == old
+
+
+# ---- the allocation FAILS CLOSED (owner, 29 Nov) ------------------------
+def _two_pass(e, mk, n=1):
+    for _ in range(n):
+        for s in mk:
+            e.step_market(s)
+
+
+def _break(monkeypatch, e, what):
+    boom = lambda *a, **k: (_ for _ in ()).throw(KeyError("unreadable"))
+    if what == "worst_case":
+        monkeypatch.setattr(SC, "_book_worst", boom)
+    elif what == "unpaired":
+        monkeypatch.setattr(SC, "_filled_unmatched", boom)
+    elif what == "soccer_adjust":
+        monkeypatch.setattr(M, "RN1_SOCCER", True)
+        monkeypatch.setattr(SC, "_soccer_adjust", boom)
+    elif what == "room":
+        monkeypatch.setattr(SC, "rest_room", boom)
+    elif what == "null_room":
+        monkeypatch.setattr(SC, "rest_room", lambda *a, **k: None)
+    elif what == "nan_room":
+        monkeypatch.setattr(SC, "rest_room", lambda *a, **k: D("NaN"))
+    elif what == "allocate":
+        monkeypatch.setattr(SC, "rest_allocation", boom)
+    elif what == "intent":
+        monkeypatch.setattr(SC, "features", boom)
+
+
+@pytest.mark.parametrize("what,step", [
+    ("worst_case", "worst_case"), ("unpaired", "unpaired"),
+    ("soccer_adjust", "soccer_adjust"), ("room", "room"),
+    ("null_room", "room"), ("nan_room", "room"),
+    ("allocate", "allocate")])
+def test_an_allocation_that_cannot_be_computed_withholds_every_opening(
+        eng, monkeypatch, capsys, what, step):
+    e, v = eng
+    mk = _cfg(e, v, monkeypatch, 8)[:8]
+    for s in mk:
+        e.b.m(s)
+    with monkeypatch.context() as mp:
+        _break(mp, e, what)
+        _two_pass(e, mk, 2)
+        assert _resting(e, mk) == []                 # nothing opened
+        rep = SC.report(e)
+        assert rep["fail_closed"] is True
+        assert rep["error"].startswith(step + ":")
+        assert rep["rest_room_usd"] is None and rep["rest_allowed"] == 0
+        rows = _rows(capsys)
+        assert [r["kind"] for r in rows].count("scale_error") == 1
+        assert any(r.get("why_YES") == "scale_error" or
+                   r.get("why_NO") == "scale_error" or
+                   "scale_error" in str(r) for r in rows)
+    # recovers by itself on the next successful calculation
+    _two_pass(e, mk, 2)
+    assert len(_resting(e, mk)) >= 1
+    rep = SC.report(e)
+    assert rep["error"] is None and rep["fail_closed"] is False
+    assert rep["rest_room_usd"] is not None and rep["errors"] == 1
+    assert [r["kind"] for r in _rows(capsys)].count("scale_recovered") == 1
+    _bounds(e)
+
+
+def test_an_intent_that_cannot_be_costed_withholds_that_market_only_of_it(
+        eng, monkeypatch, capsys):
+    e, v = eng
+    mk = _cfg(e, v, monkeypatch, 8)[:8]
+    for s in mk:
+        e.b.m(s)
+    real = SC.features
+    bad = mk[0]
+    monkeypatch.setattr(SC, "features", lambda e_, M_, slug, *a: (
+        (_ for _ in ()).throw(KeyError("x")) if slug == bad
+        else real(e_, M_, slug, *a)))
+    _two_pass(e, mk, 2)
+    rest = _resting(e, mk)
+    assert bad not in rest and len(rest) >= 1
+    rep = SC.report(e)
+    assert rep["intent_errors"] == {bad: "intent:KeyError"}
+    assert SC.deny_why(e, bad) == "scale_error"
+    monkeypatch.setattr(SC, "features", real)
+    _past_cooldown(e, mk)
+    _two_pass(e, mk, 2)
+    assert SC.report(e)["intent_errors"] == {}
+
+
+def test_an_error_pulls_resting_opening_bids_but_never_a_completion(
+        eng, monkeypatch, capsys):
+    e, v = eng
+    mk = _cfg(e, v, monkeypatch, 8)[:8]
+    for s in mk:
+        e.b.m(s)
+    _two_pass(e, mk, 2)
+    rest = _resting(e, mk)
+    assert rest
+    held = rest[0]
+    # one leg of `held` fills: it now works a completion
+    for oid, o in list(e.b.m(held)["orders"].items()):
+        if o.get("open") and o["side"] == "YES":
+            v.orders[oid].update(filled=D(str(o["qty"])), open=False)
+    _past_cooldown(e, mk)
+    _two_pass(e, mk, 1)
+    assert sum(D(str(x)) for x in e.b.m(held)["pos"].values()) > 0
+    _break(monkeypatch, e, "worst_case")
+    cancels_before = len(getattr(v, "cancelled", []))
+    _two_pass(e, mk, 2)
+    assert _resting(e, mk) == []          # opening / extension bids pulled
+    comp = [st for *_x, st in _open(e, held)]
+    assert comp and all(M.is_completion_stage(st) for st in comp)
+    assert SC.report(e)["fail_closed"] is True
+    assert len(getattr(v, "cancelled", [])) >= cancels_before
+    _bounds(e)
+
+
+def test_a_persistent_error_raises_one_scale_error_event(eng, monkeypatch,
+                                                         capsys):
+    e, v = eng
+    mk = _cfg(e, v, monkeypatch, 8)[:8]
+    for s in mk:
+        e.b.m(s)
+    _break(monkeypatch, e, "worst_case")
+    monkeypatch.setattr(SC, "ERROR_ALARM_S", 120.0)
+    _two_pass(e, mk, 1)
+    st = e._scale
+    assert not st.get("err_alarmed")
+    st["err_since"] -= 121
+    _two_pass(e, mk, 3)
+    rows = [r for r in _rows(capsys) if r["kind"] == "SCALE_ERROR"]
+    assert len(rows) == 1 and rows[0]["error"].startswith("worst_case:")
+    assert rows[0]["lasted_s"] >= 120 and SC.report(e)["error_s"] >= 120
+
+
+def test_may_rest_itself_never_raises_and_refuses(eng, monkeypatch):
+    e, v = eng
+    _cfg(e, v, monkeypatch, 8)
+    e._scale = {"intent": {}, "alloc": None, "alloc_t": -1e18,
+                "denied": 0, "armed_released": 0}
+    monkeypatch.setattr(SC, "allocation", lambda *a: (_ for _ in ()).throw(
+        RuntimeError("x")))
+    assert SC.may_rest(e, M, ALL[0], 1.0) is False

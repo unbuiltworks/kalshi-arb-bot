@@ -10513,7 +10513,7 @@ class Engine:
                     if want.get(sd) is not None and \
                             want[sd]["role"] != "complete":
                         want[sd] = None
-                        q["why_" + sd] = "resting_budget"
+                        q["why_" + sd] = SC.deny_why(self, slug)
                 ladder = [l_ for l_ in ladder
                           if l_.get("role") == "complete"]
         key = json.dumps({s: (None if t is None else
