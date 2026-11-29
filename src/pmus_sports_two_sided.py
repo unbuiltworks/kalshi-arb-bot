@@ -6265,6 +6265,12 @@ class Engine:
                 if isinstance(mk, dict):
                     mk["jump_pause_until"] = now + CR.RA_JUMP_PAUSE_S
                 return why
+            if CR.RA_MAX_OPENED_WINDOW > 0 and \
+                    CR.ra_opened(mk, True) >= CR.RA_MAX_OPENED_WINDOW:
+                return "ra_opened_window_cap"
+            if CR.RA_MAX_OPENED_DAY > 0 and CR.ra_opened_day(
+                    markets, now, True) >= CR.RA_MAX_OPENED_DAY:
+                return "ra_opened_day_cap"
             if CR.RA_CONCENTRATE and self.crypto_ra_focus(now) != slug:
                 return "ra_not_focus"
         except Exception as exc:                          # noqa: BLE001
@@ -6364,6 +6370,17 @@ class Engine:
                                 D(str(px)) * D(str(qty)),
                                 self.crypto_shared_room()):
                 return "crypto_loss_budget"
+            if CR.RA_ON:
+                # hard campaign bounds: closed losses + every unpaired leg
+                # worthless + every resting bid on the losing side + this
+                # order never passes the lane's remaining loss budget;
+                # lane-wide unpaired contracts; replenishment budget
+                mkts = self.b.d.get("markets") or {}
+                cw = CR.ra_campaign_block(
+                    mkts, slug, side, px, qty, time.time(),
+                    CR.unpaired_cap(mkts, self.crypto_shared_room()))
+                if cw:
+                    return cw
             ex = CR.exposure(self.b.d.get("markets") or {})
         except Exception as exc:                          # noqa: BLE001
             return "crypto_state_unreadable:" + type(exc).__name__
