@@ -247,6 +247,19 @@ def queue(engine: Any, slug: str, side: str, px: Any, qty: Any, stage: str,
                             "qty": qty, "stage": stage, "rid": rid})
 
 
+def _fence(ls: Any) -> Optional[str]:
+    """None = may send. A lease without fence() falls back to held()."""
+    if ls is None:
+        return None
+    f = getattr(ls, "fence", None)
+    try:
+        if callable(f):
+            return f()
+        return None if ls.held() else "not_held"
+    except Exception as exc:                              # noqa: BLE001
+        return "fence_error:%s" % type(exc).__name__
+
+
 def flush(engine: Any, log: Any) -> int:
     """Send what the step queued as one request and book each child.
     Returns the number of orders booked. Raises BatchAmbiguous after
@@ -305,6 +318,18 @@ def flush(engine: Any, log: Any) -> int:
                  "qty": str(c["qty"]), "stage": c["stage"]} for c in sent],
         label="one request; every child passed every gate and is "
               "reserved")
+    fw = _fence(ls)
+    if fw is not None:
+        # FENCE (2026-11-29): the lease is re-read right before the send;
+        # lost meanwhile (a stalled process woken after a takeover) ->
+        # nothing leaves, nothing is booked
+        for c in sent:
+            engine.release_reservation(c["rid"])
+        log("ORDER_NOT_SENT", children=len(sent),
+            why="writer_lease_fence:%s" % fw,
+            label="the writer lease was not ours on disk immediately "
+                  "before the send; no order left the bot")
+        return 0
     try:
         from src.pmus_request_scheduler import lane
         kind = "completion" if all(_is_completion(c["stage"])

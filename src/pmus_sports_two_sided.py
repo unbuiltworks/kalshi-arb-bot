@@ -1108,8 +1108,8 @@ def schedule_windows() -> Optional[list]:
     if not CC.chain_on():
         return None
     try:
-        return CC.parse_schedule(os.getenv(CC.SCHEDULE_ENV) or "",
-                                 WINDOW_MAX_S)
+        return CC.parse_schedule_scoped(os.getenv(CC.SCHEDULE_ENV) or "",
+                                        WINDOW_MAX_S)
     except Exception:                                     # noqa: BLE001
         return None
 
@@ -1125,6 +1125,21 @@ def schedule_lock_state(now: Optional[float] = None) -> Dict[str, Any]:
                 else "schedule_without_chain"}
     now = time.time() if now is None else now
     return CC.schedule_state(ws, now, WINDOW_COMPLETE_GRACE_S)
+
+
+#: international tennis refusals that let the Kalshi fallback be tried
+INTL_FALLBACK_WHY = ("not_listed", "intl_class_missing_reference")
+
+
+def window_scope(now: Optional[float] = None) -> Optional[frozenset]:
+    """The competition list of the schedule window open now, or None (no
+    schedule, no list, or not inside a window -- then lock_state already
+    refuses new exposure)."""
+    if (os.getenv(SUBMISSION_LOCK_ENV) or "").strip().lower() != \
+            CC.SCHEDULE_LOCK:
+        return None
+    sc = schedule_lock_state(now).get("scope")
+    return None if sc is None else frozenset(sc)
 
 
 def submission_locked(stage: Optional[str] = None,
@@ -4781,12 +4796,20 @@ class Engine:
 
     def scope_block(self, slug: str) -> Optional[str]:
         """"competition_not_permitted" when the strict scope is on and this
-        market's competition is not on the owner's list; else None."""
-        if not STRICT_SPORTS:
-            return None
+        market's competition is not on the owner's list;
+        "window_competition_not_permitted" when the current schedule window
+        names competitions and this one is not among them (the window list
+        only narrows the static one; crypto has its own lane authorization
+        and is not scoped by it); else None. Callers apply it to NEW
+        exposure only: completions, cancels and reconciliation never."""
         from src import pmus_sports_open_gate as G
-        return None if G.sport_of(slug) in OPEN_GATE_ALLOW_SPORTS \
-            else "competition_not_permitted"
+        if STRICT_SPORTS and G.sport_of(slug) not in OPEN_GATE_ALLOW_SPORTS:
+            return "competition_not_permitted"
+        sc = window_scope()
+        if sc is not None and not CR.is_crypto(slug) and \
+                not CC.competition_in_scope(G.sport_of(slug), sc):
+            return "window_competition_not_permitted"
+        return None
 
     def open_gate(self, slug: str) -> Dict[str, Any]:
         from src import pmus_sports_open_gate as G
@@ -7426,6 +7449,16 @@ class Engine:
                     label="the reservation could not be written to the "
                           "book; no order left the bot")
                 return
+        fw = BO._fence(getattr(self, "lease", None))
+        if fw is not None:
+            # FENCE (2026-11-29): writer.lease re-read immediately before
+            # the venue send; not ours on disk -> nothing leaves
+            self.release_reservation(rid)
+            log("ORDER_NOT_SENT", slug=slug, side=side, px=px, qty=qty,
+                stage=stage, why="writer_lease_fence:%s" % fw,
+                label="the writer lease was not ours on disk immediately "
+                      "before the send; no order left the bot")
+            return
         if hasattr(self.v, "last_order_post"):
             self.v.last_order_post = None        # never judge by an old send
         try:
@@ -8750,6 +8783,11 @@ class Engine:
                 # single writer per state volume (chain on): a second
                 # process -- e.g. an overlapping redeploy -- sends nothing
                 return "state_lease_not_held"
+            if not is_completion_stage(stage) and window_scope() is not None:
+                # per-window competition list: new exposure only
+                sb = self.scope_block(slug)
+                if sb:
+                    return sb
             if not RN1.ON:
                 # the older two-sided path keeps its own limits and its
                 # own, separately authorized, taker exits
@@ -9884,7 +9922,17 @@ class Engine:
             w = XV.TENNIS_WHY.get(str(slug))
         except Exception as exc:                          # noqa: BLE001
             return "intl_mapping_unreadable:%s" % type(exc).__name__
-        return None if w == "not_listed" else \
+        # 2026-11-29: "intl_class_missing_reference" -- the international
+        # match passed identity, uniqueness, start and settlement and was
+        # refused ONLY because its competition class could not be read --
+        # also falls back. The Kalshi mapping (pmus_tennis_kalshi.resolve)
+        # then independently requires full player identities, a unique
+        # match inside the start tolerance, a clear Kalshi class that does
+        # not conflict with the US one, and compatible settlement text;
+        # any of those failing leaves the market with no fair. A conflicting
+        # class, ambiguous names/matches, a start mismatch or incompatible
+        # settlement on the international side never fall back.
+        return None if w in INTL_FALLBACK_WHY else \
             "intl_mapping_refused:%s" % (w or "unknown")
 
     def _intl_quote_present(self, slug: str) -> bool:
@@ -14018,7 +14066,7 @@ class Engine:
         if ls is None:
             return True
         try:
-            return bool(ls.held())
+            return bool(ls.held()) and BO._fence(ls) is None
         except Exception:                                 # noqa: BLE001
             return False
 

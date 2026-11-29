@@ -110,7 +110,7 @@ def test_intl_mapped_without_fresh_two_sided_quote_falls_back(kal):
     "intl_market_shape_unverified", "intl_search_failed",
     "us_settlement_text_not_verified", "us_names_ambiguous",
     "doubles_refused", "league_not_enabled", "error:OSError",
-    "intl_class_missing_reference", "intl_class_mismatch",
+    "intl_class_mismatch",
     "intl_class_conflict", None])
 def test_refused_intl_mapping_means_no_fair_and_no_kalshi(kal, monkeypatch,
                                                           why):

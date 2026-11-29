@@ -22,11 +22,21 @@ Two independent, default-off pieces used by src/pmus_sports_two_sided.py:
    In a gap: completions only (held legs keep their maker completion bids).
    After the last end: completions only for the grace, then fully locked
    for good (no repeat). Malformed: fully locked. Requires a chain.
+
+   PER-WINDOW COMPETITIONS (2026-11-29): `window:A/B@tennis`,
+   `window:A/B@nba+nfl+nhl`. A window's list restricts NEW openings and
+   extensions to those competitions (a league code, or a category name:
+   tennis / soccer / ...), intersected with the static allowlist -- it
+   never widens it. No `@` = today's behaviour. Reconciliation, cancels and
+   risk-reducing completions of inventory carried from an earlier window
+   are never blocked by a scope change. A malformed list -> the whole
+   schedule is malformed -> fully locked.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from decimal import Decimal as D
 from pathlib import Path
@@ -65,33 +75,106 @@ def iso(ts: float) -> str:
 
 # ------------------------------------------------------------ schedule
 
+_TOKEN = re.compile(r"^[a-z0-9]+$")
+#: category names a window list may use besides plain league codes
+CATEGORIES = ("tennis", "soccer", "football", "baseball", "basketball",
+              "hockey", "esports")
+_CAT_STATIC: Dict[str, Tuple[str, ...]] = {
+    "basketball": ("nba", "wnba", "cbb", "ncaab", "euroleague"),
+    "hockey": ("nhl", "khl", "ahl"),
+    "football": ("nfl", "cfb"),
+    "baseball": ("mlb", "kbo", "npb"),
+}
+
+
+def category_codes(cat: str) -> frozenset:
+    """League codes known to belong to a category. Unknown codes never
+    match a category (fail closed: the scope only gets narrower)."""
+    out = set(_CAT_STATIC.get(cat, ()))
+    try:
+        from src.l5_economic_scoreboard import CATEGORY
+        out.update(k for k, v in CATEGORY.items() if v == cat)
+    except Exception:                                     # noqa: BLE001
+        pass
+    if cat == "tennis":
+        try:
+            from src.pmus_tennis import TENNIS_LEAGUES
+            out.update(TENNIS_LEAGUES)
+        except Exception:                                 # noqa: BLE001
+            pass
+    if cat == "soccer":
+        try:
+            from src import pmus_sports_xv as XV
+            out.update(XV.THREE_WAY_LEAGUES)
+            out.update(XV.SOCCER_LEAGUES)
+        except Exception:                                 # noqa: BLE001
+            pass
+    return frozenset(out)
+
+
+def parse_scope(raw: str) -> frozenset:
+    """`tennis+atp` -> frozenset; ValueError on anything malformed."""
+    toks = [t.strip().lower() for t in str(raw).split("+")]
+    if not toks or any(not t or not _TOKEN.match(t) for t in toks):
+        raise ValueError("schedule_scope_malformed")
+    return frozenset(toks)
+
+
+def competition_in_scope(code: str, scope: Optional[frozenset]) -> bool:
+    """None scope = unrestricted. Else the league code is listed itself or
+    belongs to a listed category."""
+    if scope is None:
+        return True
+    code = str(code or "").lower()
+    if not code or code == "?":
+        return False
+    if code in scope:
+        return True
+    return any(code in category_codes(t) for t in scope if t in CATEGORIES)
+
+
 def parse_schedule(raw: str, max_s: float) -> List[Tuple[float, float]]:
     """[(start, end), ...] or ValueError. Strict: every entry valid, in
     order, non-overlapping, each no longer than max_s."""
+    return [(s, e) for s, e, _ in parse_schedule_scoped(raw, max_s)]
+
+
+def parse_schedule_scoped(raw: str, max_s: float
+                          ) -> List[Tuple[float, float, Optional[frozenset]]]:
+    """Like parse_schedule, with each window's competition scope (None =
+    no `@`, unrestricted)."""
     raw = (raw or "").strip()
     if not raw:
         raise ValueError("schedule_empty")
-    out: List[Tuple[float, float]] = []
+    out: List[Tuple[float, float, Optional[frozenset]]] = []
     parts = [p.strip() for p in raw.split(",")]
     if len(parts) > MAX_WINDOWS:
         raise ValueError("schedule_too_many_windows")
     for p in parts:
         if not p.lower().startswith("window:"):
             raise ValueError("schedule_entry_not_window")
-        a, b = p[len("window:"):].split("/")
+        body, scope = p[len("window:"):], None
+        if "@" in body:
+            body, sc = body.split("@", 1)
+            scope = parse_scope(sc)
+        a, b = body.split("/")
         s, e = _instant(a), _instant(b)
         if not (0 < e - s <= max_s):
             raise ValueError("schedule_window_length")
         if out and s < out[-1][1]:
             raise ValueError("schedule_overlapping_or_unordered")
-        out.append((s, e))
+        out.append((s, e, scope))
     return out
 
 
-def schedule_state(windows: List[Tuple[float, float]], now: float,
+def schedule_state(windows: List[Tuple[float, ...]], now: float,
                    grace_s: float) -> Dict[str, Any]:
     """Same shape as lock_state: `new` / `all` / `why`, plus the current
-    (or next / last) window as start/end and its index."""
+    (or next / last) window as start/end and its index. Windows may carry a
+    third element (scope); an open window with one reports it as `scope`
+    (a sorted list)."""
+    scopes = [w[2] if len(w) > 2 else None for w in windows]
+    windows = [(w[0], w[1]) for w in windows]
     first, last = windows[0], windows[-1]
     base = {"schedule_n": len(windows)}
     if now < first[0]:
@@ -99,8 +182,11 @@ def schedule_state(windows: List[Tuple[float, float]], now: float,
                 "start": first[0], "end": first[1], "schedule_i": 0, **base}
     for i, (s, e) in enumerate(windows):
         if s <= now < e:
-            return {"new": False, "all": False, "why": None, "start": s,
-                    "end": e, "schedule_i": i, **base}
+            st = {"new": False, "all": False, "why": None, "start": s,
+                  "end": e, "schedule_i": i, **base}
+            if scopes[i] is not None:
+                st["scope"] = sorted(scopes[i])
+            return st
         if i + 1 < len(windows) and e <= now < windows[i + 1][0]:
             # a gap inside the chain: no new exposure, completions rest
             return {"new": True, "all": False, "why": "schedule_gap",

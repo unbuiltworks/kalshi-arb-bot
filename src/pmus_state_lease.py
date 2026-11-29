@@ -14,6 +14,19 @@ Two locks, both required:
     not be enforced). A stale lease (heartbeat older than TTL_S) is taken
     over.
 
+FENCING (2026-11-29): the TTL is asymmetric. The holder refuses itself at
+TTL_S (held() false), but a taker may only take a foreign lease over once
+its heartbeat is older than TTL_S + TAKEOVER_MARGIN_S, the margin being at
+least 2x the heartbeat period. So between the moment the old holder stops
+itself and the moment anyone else may start, there is a gap of at least
+two heartbeats. And fence() -- called immediately before every venue send
+(single place and batch flush) -- re-reads writer.lease from disk and
+requires our own boot_id with a heartbeat younger than TTL_S, so a process
+that stalled (frozen thread / clock) and woke after a takeover sends
+nothing. A holder whose own heartbeat went stale never silently renews
+it: it must re-acquire, which refuses a foreign lease, so a woken process
+never rewrites a lease someone else took.
+
 held() is False unless this process wrote the lease file, still finds its
 own boot_id in it, and wrote it less than TTL_S ago: a stalled heartbeat,
 a takeover or an unreadable file all mean "not held". Never blocks cancels:
@@ -37,16 +50,24 @@ except ImportError:                                       # pragma: no cover
 
 TTL_S = float(os.getenv("PMUS_WRITER_LEASE_TTL_S", "60"))
 HEARTBEAT_S = float(os.getenv("PMUS_WRITER_LEASE_HEARTBEAT_S", "10"))
+#: extra staleness a TAKER needs beyond the TTL; never below 2 heartbeats
+TAKEOVER_MARGIN_S = max(2.0 * HEARTBEAT_S, float(os.getenv(
+    "PMUS_WRITER_LEASE_TAKEOVER_MARGIN_S", "0") or 0))
 
 
 class WriterLease:
     def __init__(self, state_dir: Path, ttl_s: float = TTL_S,
                  clock: Callable[[], float] = time.time,
-                 log: Optional[Callable[..., None]] = None) -> None:
+                 log: Optional[Callable[..., None]] = None,
+                 heartbeat_s: float = HEARTBEAT_S,
+                 margin_s: Optional[float] = None) -> None:
         self.dir = Path(state_dir)
         self.lock_path = self.dir / "writer.lock"
         self.lease_path = self.dir / "writer.lease"
         self.ttl_s = float(ttl_s)
+        self.heartbeat_s = float(heartbeat_s)
+        m = TAKEOVER_MARGIN_S if margin_s is None else float(margin_s)
+        self.margin_s = max(2.0 * self.heartbeat_s, m)
         self.clock = clock
         self.log = log or (lambda *a, **k: None)
         self.boot_id = uuid.uuid4().hex
@@ -123,7 +144,8 @@ class WriterLease:
                     except Exception:                     # noqa: BLE001
                         hb = None
                     age = None if hb is None else self.clock() - hb
-                    if age is None or age < self.ttl_s:   # future = fresh
+                    takeover_s = self.ttl_s + self.margin_s
+                    if age is None or age < takeover_s:   # future = fresh
                         # an unreadable lease could be a live holder's
                         # torn write: it is left alone until it is stale
                         # by its file time
@@ -132,7 +154,7 @@ class WriterLease:
                             why = "lease_unreadable"
                             try:
                                 mt = self.lease_path.stat().st_mtime
-                                if self.clock() - mt >= self.ttl_s:
+                                if self.clock() - mt >= takeover_s:
                                     why = None
                             except Exception:             # noqa: BLE001
                                 pass
@@ -161,6 +183,12 @@ class WriterLease:
         with self._mu:
             if not self._held:
                 return self.try_acquire()
+            if self._wrote_at is None or \
+                    self.clock() - self._wrote_at >= self.ttl_s:
+                # stalled past our own TTL: never renew blindly, re-acquire
+                # (which refuses a lease someone else took meanwhile)
+                self._lose("own_heartbeat_stale")
+                return self.try_acquire()
             try:
                 doc = self._read()
                 if not doc or doc.get("boot_id") != self.boot_id:
@@ -181,6 +209,31 @@ class WriterLease:
                 self._lose("own_heartbeat_stale")
                 return False
             return True
+
+    def fence(self) -> Optional[str]:
+        """None = this process may send NOW. Re-reads writer.lease: our own
+        boot_id and a heartbeat younger than TTL_S, by the file. Never
+        writes anything. Call immediately before every venue send."""
+        with self._mu:
+            if not self.held():
+                return self.why or "not_held"
+            doc = self._read()
+            if not doc:
+                self._lose("fence_lease_missing" if doc is None
+                           else "fence_lease_unreadable")
+                return self.why
+            if doc.get("boot_id") != self.boot_id:
+                self._lose("fence_lease_taken_over")
+                return self.why
+            try:
+                age = self.clock() - float(doc.get("heartbeat"))
+            except Exception:                             # noqa: BLE001
+                self._lose("fence_heartbeat_unreadable")
+                return self.why
+            if not 0 <= age < self.ttl_s:
+                self._lose("fence_heartbeat_stale")
+                return self.why
+            return None
 
     def release(self) -> None:
         with self._mu:
