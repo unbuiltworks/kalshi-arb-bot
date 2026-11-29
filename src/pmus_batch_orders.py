@@ -208,7 +208,17 @@ def flush(engine: Any, log: Any) -> int:
                 label="no order left the bot; nothing is reserved")
     if not sent:
         return 0
-    engine.b.save()            # reservations durable + in the registry
+    try:
+        engine.b.save()        # reservations durable + in the registry
+    except Exception as exc:                              # noqa: BLE001
+        # write-ahead: children that cannot be written are not sent
+        for c in sent:
+            engine.release_reservation(c["rid"])
+        log("ORDER_NOT_SENT", children=len(sent),
+            why="reservation_not_durable", err=type(exc).__name__,
+            label="the reservations could not be written to the book; "
+                  "no order left the bot")
+        return 0
     log("BATCH_SUBMIT", children=len(sent),
         orders=[{"slug": c["slug"], "side": c["side"], "px": str(c["px"]),
                  "qty": str(c["qty"]), "stage": c["stage"]} for c in sent],

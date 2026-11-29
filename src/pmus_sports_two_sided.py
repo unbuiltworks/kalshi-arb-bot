@@ -227,6 +227,35 @@ def portfolio_loss_stop() -> Optional[D]:
     return v if v.is_finite() and v > 0 else None
 
 
+# DURABLE IN-FLIGHT RESERVATIONS (owner 2026-11-29). A reservation was kept
+# in the book's memory and written only when a send failed without an
+# answer; a process killed between "sent" and "answered" lost it. Now the
+# book is saved once more, BEFORE the request leaves (write-ahead). On boot
+# every reservation found is "uncertain" and "restored": counted at face
+# value in every cap and stop, shown to the watchdog, and it blocks new
+# openings in its own market until release_reconciled_reservations has
+# definitive venue evidence. With no reservation outstanding the book, the
+# registry document and every decision are exactly as before; the only
+# change is one extra book write per order sent. 0 restores the old order
+# of writes.
+RESERVATION_WAL = os.getenv("PMUS_TWO_SIDED_RESERVATION_WAL",
+                            "1").strip() != "0"
+
+
+def _registry_reservations(book: Any) -> Dict[str, Any]:
+    """{} when nothing is reserved (the document is then unchanged); else
+    the submissions whose outcome is not yet known, for the watchdog:
+    orders this bot may have resting that have no venue id yet."""
+    res = (getattr(book, "d", {}) or {}).get("acct_reservations") or {}
+    if not res:
+        return {}
+    return {"reservations": [
+        {"reservation_id": k, "market": r.get("slug"), "side": r.get("side"),
+         "price": r.get("px"), "qty": r.get("qty"), "stage": r.get("stage"),
+         "state": r.get("state"), "restored": bool(r.get("restored")),
+         "at": r.get("at")} for k, r in sorted(res.items())]}
+
+
 def taker_fee(px: D, qty: D, rate: Optional[D] = None) -> D:
     """Estimated taker fee for ONE order: rate * qty * p * (1 - p), rounded
     up to the cent. ESTIMATE from the published schedule, not a venue
@@ -5933,6 +5962,10 @@ class Engine:
             for r in res.values():
                 r["mono"] = time.monotonic()
                 r["state"] = "uncertain"
+                # written by an earlier process and never resolved: live
+                # exposure at face value, and no new opening in its market,
+                # until a reconciled account read proves it left nothing
+                r["restored"] = True
         return res
 
     def reserved_orders(self, slug: Optional[str] = None) -> list:
@@ -5943,6 +5976,9 @@ class Engine:
                       stage: str) -> str:
         self._res_seq = getattr(self, "_res_seq", 0) + 1
         rid = "res-%d-%d" % (int(time.time() * 1000), self._res_seq)
+        while rid in self._reservations():       # never reuse a live id
+            self._res_seq += 1
+            rid = "res-%d-%d" % (int(time.time() * 1000), self._res_seq)
         self._reservations()[rid] = {
             "slug": slug, "side": side, "px": str(px), "qty": str(qty),
             "stage": stage, "state": "in_flight", "at": time.time(),
@@ -6435,6 +6471,11 @@ class Engine:
                 d = self._crypto_top_depth(slug)
             except Exception:                             # noqa: BLE001
                 d = None
+            if d and CR.RA_ON and not CR.RA_TOUCH_GATE:
+                # crypto-lane setting (default: gate applied): the minimum
+                # size at the best price is not required of this lane's
+                # bids. Depth itself was just read and is valid.
+                return None
         else:
             fn = getattr(self.v, "top_depth", None)
             if fn is not None:
@@ -6569,6 +6610,21 @@ class Engine:
                      self.reserve_order(slug, side, px, qty, stage))
             return
         rid = self.reserve_order(slug, side, px, qty, stage)
+        if RESERVATION_WAL:
+            # WRITE-AHEAD (owner 2026-11-29: durable in-flight
+            # reservations). The reservation is on disk BEFORE the request
+            # leaves, so a process that dies between "sent" and "answered"
+            # finds it on boot. If it cannot be written, nothing is sent.
+            try:
+                self.b.save()
+            except Exception as exc:                      # noqa: BLE001
+                self.release_reservation(rid)
+                log("ORDER_NOT_SENT", slug=slug, side=side, px=px, qty=qty,
+                    stage=stage, why="reservation_not_durable",
+                    err=type(exc).__name__,
+                    label="the reservation could not be written to the "
+                          "book; no order left the bot")
+                return
         if hasattr(self.v, "last_order_post"):
             self.v.last_order_post = None        # never judge by an old send
         try:
@@ -6591,6 +6647,14 @@ class Engine:
                 self.reservation_uncertain(rid, exc)
             raise
         mk = self.b.m(slug)
+        if oid in mk["orders"]:
+            # the venue answered with an id the book already holds (a
+            # replayed acknowledgement): keep the record and its fills
+            self.release_reservation(rid)
+            self.b.save()
+            log("ORDER_ID_ALREADY_BOOKED", slug=slug, order_id=oid,
+                side=side, px=px, qty=qty, stage=stage)
+            return
         mk["orders"][oid] = {"side": side, "px": str(px), "qty": str(qty),
                              "filled": "0", "open": True, "stage": stage,
                              "placed_at": time.time()}
@@ -6741,11 +6805,30 @@ class Engine:
         return {"clip": self.crypto_clip(),
                 "pair_cap": D(str(RN1.PAIR_CAP))}
 
+    def per_market_unpaired_cap(self, slug: str, stage: Any) -> D:
+        """The per-market unpaired cap the final gate holds one order to:
+        the sports cap for everything; for the crypto lane's own stages on
+        a crypto market, the crypto-lane cap when one is set and valid
+        (CR.per_market_unpaired_cap). An invalid crypto cap never widens
+        anything: the sports cap stays in force (and crypto_ra_block
+        refuses the lane's openings with the reason)."""
+        try:
+            if stage in CR.STAGES and CR.is_crypto(slug) and \
+                    CR.tradable(slug):
+                cap, _why = CR.per_market_unpaired_cap()
+                if cap is not None:
+                    return cap
+        except Exception:                                 # noqa: BLE001
+            pass
+        return D(str(RN1.RESIDUAL_CAP_USD))
+
     def crypto_clip_caps(self) -> Dict[str, Any]:
         """The EXISTING caps a reward-aware clip is validated against."""
+        ccap, _why = CR.per_market_unpaired_cap()
         return {"per_market_usd": RN1.PER_MARKET_USD,
                 "campaign_usd": RN1.TOTAL_SPEND_USD,
-                "residual_usd": RN1.RESIDUAL_CAP_USD,
+                "residual_usd": RN1.RESIDUAL_CAP_USD if ccap is None
+                else ccap,
                 "unmatched_total_usd": RN1.TOTAL_UNMATCHED_USD,
                 "pair_cap": RN1.PAIR_CAP}
 
@@ -6975,6 +7058,9 @@ class Engine:
         here) is missing or has just moved. No fair value, no forecast:
         the hourly directional model takes no part."""
         try:
+            _cap, why = CR.per_market_unpaired_cap()
+            if why:
+                return why
             why = CR.ra_clip_block(**self.crypto_clip_caps())
             if why:
                 return why
@@ -7915,9 +8001,16 @@ class Engine:
             if c["spend"] > D(str(RN1.PER_MARKET_USD)) + tol:
                 return "per_market_spend:%s>%s" % (
                     c["spend"], RN1.PER_MARKET_USD)
-            if c["unmatched"] > D(str(RN1.RESIDUAL_CAP_USD)) + tol:
+            if any(r.get("restored") for r in self.reserved_orders(slug)):
+                # a submission from before a restart is still unresolved
+                # in THIS market: it is counted above at face value, and
+                # nothing new opens here until a reconciled account read
+                # proves what became of it
+                return "reservation_unresolved_after_restart"
+            ucap = self.per_market_unpaired_cap(slug, stage)
+            if c["unmatched"] > D(str(ucap)) + tol:
                 return "per_market_unpaired:%s>%s" % (
-                    c["unmatched"], RN1.RESIDUAL_CAP_USD)
+                    c["unmatched"], ucap)
             if self.rn1_soccer_ok(slug):
                 gw = self.rn1_soccer_group_why(slug, sd, p, q)
                 if gw:
@@ -13525,6 +13618,7 @@ def registry_doc(book: "Book", clock=None) -> Dict[str, Any]:
             "orders": rows,
             **({"pending_intents": BO.pending_intents(book)}
                if BO.ON else {}),
+            **_registry_reservations(book),
             "loop_last_progress_utc": (None if _LOOP["beat"] is None
                                        else _iso_precise(_LOOP["beat"])),
             "as_of_utc": now_iso(),

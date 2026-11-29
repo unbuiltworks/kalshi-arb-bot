@@ -654,6 +654,7 @@ class Sim:
         self.crypto = [self.new("crypto") for _ in range(3)]
         self.res = []
         self.sent = {"sports": 0, "crypto": 0}
+        self.restart, self.restarts = None, 0
         e.account_risk = lambda fresh=False: {
             "ok": True, "lane_cap_usd": "100000",
             "loss_room_usd": str(self.room_now())}
@@ -700,9 +701,16 @@ class Sim:
             self.sent[lane] += 1
             if rng.random() < 0.3:      # in flight, or outcome unknown
                 rid = e.reserve_order(slug, side, px, qty, stage)
+                e.b.save()              # write-ahead, as Engine.place does
                 if rng.random() < 0.5:
                     e.reservation_uncertain(rid, RuntimeError("timeout"))
                 self.res.append((rid, slug, side, px, qty, stage))
+                if self.restart is not None and rng.random() < 0.25:
+                    # the process dies between "sent" and "answered" and
+                    # comes back on the book it wrote
+                    e.b.save()
+                    self.e = self.restart(e)
+                    self.restarts += 1
             else:
                 self.book(slug, side, px, qty, stage)
         elif act == "resolve" and self.res:
@@ -1496,3 +1504,195 @@ def test_true_worst_case_holds_at_8_16_32_markets_with_crypto(
         sent += sim.sent["sports"]
     assert sent > 150 and low < -D("8")
     assert hit["unp"] > D("3")
+
+
+# =====================================================================
+# 6. durable (write-ahead) reservations, crypto unpaired cap, touch gate
+# =====================================================================
+def test_final_round_defaults():
+    assert M.RESERVATION_WAL is True
+    assert CR.RA_TOUCH_GATE is True and CR.PER_MARKET_UNPAIRED_USD == ""
+    assert CR.per_market_unpaired_cap() == (None, None)
+
+
+def _reboot(e, v):
+    """A new process on the book the old one wrote."""
+    e2 = M.Engine(v, M.Book(e.b.path))
+    _meter(e2, net="0", resid="0")
+    return e2
+
+
+def test_a_batch_killed_between_send_and_answer_is_found_on_restart(
+        bat, monkeypatch):
+    """Batch children are on disk before the one request leaves. The
+    process dies before the answer: on restart both children are restored
+    as uncertain, shown to the watchdog, counted at face value in the
+    sports and the portfolio stop (exact valuation), block new openings in
+    their markets, are not sent again, and other markets carry on."""
+    e, v = bat
+    _meter(e, net="0", resid="0")
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", D("6.50"))
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "5.00")
+    on_disk = {}
+
+    class Killed(BaseException):
+        pass
+
+    def die(method, path, body=None, **kw):
+        if path == BO.CREATE_PATH:
+            on_disk["res"] = dict(M.Book(e.b.path).d.get(
+                "acct_reservations") or {})
+            raise Killed()
+        raise AssertionError(path)
+    monkeypatch.setattr(v.t, "request", die)
+    BO.begin(e)
+    for s_ in BMK[:2]:
+        e.place(s_, "YES", D("0.48"), D("2"), "rn1_open")
+    with pytest.raises(Killed):
+        BO.flush(e, M.log)
+    assert len(on_disk["res"]) == 2          # written BEFORE the request
+    e2 = _reboot(e, v)
+    held = e2.reserved_orders()
+    assert len(held) == 2 and all(
+        r["state"] == "uncertain" and r["restored"] and r["batch"]
+        for r in held)
+    doc = M.registry_doc(e2.b)
+    assert len(doc["reservations"]) == 2 == len(doc["pending_intents"])
+    assert e2.own_resting_worst() == D("1.92")
+    assert e2.own_resting_worst(lane="sports") == D("1.92")
+    assert e2.portfolio_worst() == -D("1.92")
+    for s_ in BMK[:2]:
+        assert e2.final_gate(s_, "NO", D("0.40"), D("2"), "rn1_open") == \
+            "reservation_unresolved_after_restart"
+        assert BO.hold_why(e2, s_) == "batch_reservation_uncertain"
+    # a third market is judged with the two children counted
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "3.00")
+    assert str(e2.final_gate(BMK[2], "YES", D("0.60"), D("2"), "rn1_open")
+               ).startswith("portfolio_loss_stop_with_resting")   # 3.12
+    assert e2.final_gate(BMK[2], "YES", D("0.48"), D("2"), "rn1_open") \
+        is None                                                    # 2.88
+    # nothing is sent again for the held markets
+    sent = []
+    monkeypatch.setattr(v.t, "request", lambda *a, **k: sent.append(a) or {
+        "createdOrderIds": []})
+    BO.begin(e2)
+    for s_ in BMK[:2]:
+        e2.place(s_, "YES", D("0.48"), D("2"), "rn1_open")
+    assert e2._batch_q == [] and BO.flush(e2, M.log) == 0 and sent == []
+    # released only by the reconcile: a plain new boot keeps them
+    assert len(_reboot(e2, v).reserved_orders()) == 2
+
+
+def test_a_batch_whose_reservations_cannot_be_written_sends_nothing(
+        bat, monkeypatch):
+    """Review finding (fixed): the batch path saved its reservations before
+    the request but let a failed save escape with the children still
+    reserved in memory. Like the single-order path now: not durable, not
+    sent, nothing left reserved."""
+    e, v = bat
+    _meter(e, net="0", resid="0")
+    BO.begin(e)
+    for s_ in BMK[:2]:
+        e.place(s_, "YES", D("0.48"), D("2"), "rn1_open")
+    assert len(e.reserved_orders()) == 2
+
+    def boom():
+        raise OSError("disk full")
+    monkeypatch.setattr(e.b, "save", boom)
+    assert BO.flush(e, M.log) == 0
+    assert _posts(v) == [] and e.reserved_orders() == []
+
+
+def test_crypto_touch_gate_off_never_reaches_a_sports_market(conc,
+                                                              monkeypatch):
+    e, v = conc
+    monkeypatch.setattr(M, "MIN_TOUCH_QTY", D("10"))
+    monkeypatch.setattr(CR, "RA_TOUCH_GATE", False)
+    sel(e, v)
+    e.feed_sync()
+    thin = {"bid": D("0.48"), "bid_qty": D("3"), "ask": D("0.50"),
+            "ask_qty": D("3")}
+    # sports: the gate is exactly as it was, whatever the crypto setting
+    monkeypatch.setattr(v, "top_depth", lambda slug: dict(thin))
+    assert e.depth_block(SPORT, "YES") == "thin_touch:3<10"
+    monkeypatch.setattr(v, "top_depth", lambda slug: None)
+    assert e.depth_block(SPORT, "YES") == "depth_unknown"
+    # crypto: skipped only with FRESH, valid cached depth
+    monkeypatch.setattr(e, "_crypto_top_depth", lambda slug: dict(thin))
+    assert e.depth_block(v.eth, "YES") is None
+    monkeypatch.setattr(e, "_crypto_top_depth", lambda slug: None)
+    assert e.depth_block(v.eth, "YES") == "depth_unknown"
+    # ... and only in reward-aware mode with the setting off
+    monkeypatch.setattr(e, "_crypto_top_depth", lambda slug: dict(thin))
+    monkeypatch.setattr(CR, "RA_TOUCH_GATE", True)
+    assert e.depth_block(v.eth, "YES") == "thin_touch:3<10"
+    monkeypatch.setattr(CR, "RA_TOUCH_GATE", False)
+    monkeypatch.setattr(CR, "RA_ON", False)
+    assert e.depth_block(v.eth, "YES") == "thin_touch:3<10"
+
+
+def test_the_crypto_unpaired_cap_never_loosens_a_sports_cap(conc,
+                                                            monkeypatch):
+    e, v = conc
+    monkeypatch.setattr(CR, "LOSS_STOP_USD", D("7"))
+    monkeypatch.setattr(CR, "PER_MARKET_UNPAIRED_USD", "7")
+    assert CR.per_market_unpaired_cap() == (D("7"), None)
+    sports_cap = D(str(RN1.RESIDUAL_CAP_USD))
+    assert e.per_market_unpaired_cap(v.eth, "crypto_open") == D("7")
+    for slug, stage in ((SPORT, "rn1_open"), (SPORT, "crypto_open"),
+                        (v.eth, "rn1_open"), (v.btc, "crypto_open"),
+                        (SPORT, "two_sided_open")):
+        assert e.per_market_unpaired_cap(slug, stage) == sports_cap
+    mk = e.b.m(SPORT)
+    mk["pos"], mk["cost"] = {"YES": "6", "NO": "0"}, {"YES": "2.90", "NO": "0"}
+    assert str(e.final_gate(SPORT, "YES", D("0.40"), D("1"), "rn1_open")
+               ).startswith("per_market_unpaired:")
+    # above the crypto stop, zero, negative or junk: no cap, a reason, and
+    # the sports cap stays in force for the lane's own orders
+    for raw in ("7.01", "0", "-1", "junk", "NaN", "Infinity"):
+        monkeypatch.setattr(CR, "PER_MARKET_UNPAIRED_USD", raw)
+        cap, why = CR.per_market_unpaired_cap()
+        assert cap is None and why, raw
+        assert e.per_market_unpaired_cap(v.eth, "crypto_open") == sports_cap
+        sel(e, v)
+        assert e.crypto_ra_block(v.eth, e.b.m(v.eth), time.time()) == why
+    sel(e, v)
+    e.step_market(v.eth)
+    assert not v.orders                        # invalid value: no quote
+
+
+def test_crypto_alone_keeps_its_stop_through_restarts_and_reservations(
+        stops, monkeypatch):
+    """Stage A alone at 10 a side, stop 7, hard budget on, the crypto
+    per-market unpaired cap at 7, with write-ahead reservations and the
+    process restarting on its own book again and again while orders are in
+    flight: the lane's true worst case never passes -$7.00, and a market
+    with a restored reservation takes no new opening."""
+    monkeypatch.setattr(CR, "PER_MARKET_UNPAIRED_USD", "7")
+    assert M.RESERVATION_WAL and CR.HARD_LOSS_BUDGET
+    sent, low, restarts, blocked = 0, ZERO, 0, 0
+    for seed in range(21, 27):
+        e = stops(None, 0, 7, 1000)
+        sim = Sim(e, random.Random(seed), 1000, ["crypto"])
+
+        def restart(old, sim=sim):
+            n = M.Engine(FakeVenue(), M.Book(old.b.path))
+            n.since, n.pilot_block, n.daily_stopped = None, old.pilot_block, \
+                old.daily_stopped
+            n.account_risk = old.account_risk
+            return n
+        sim.restart = restart
+        for _ in range(2500):
+            sim.step()
+            w = sim.worst("crypto")
+            low = min(low, w)
+            assert w >= -D("7.000001"), w
+            for r in sim.e.reserved_orders():
+                if r.get("restored"):
+                    blocked += 1
+                    assert sim.e.final_gate(
+                        r["slug"], "YES", D("0.20"), D("1"),
+                        "crypto_open") is not None
+        sent += sim.sent["crypto"]
+        restarts += sim.restarts
+    assert sent > 80 and restarts > 10 and blocked > 10 and low < -D("6")
