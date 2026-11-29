@@ -112,7 +112,8 @@ def _ts(v: Any) -> Optional[float]:
         return None
 
 
-def _h2h(book: Mapping[str, Any]) -> Optional[Tuple[Dict[str, D], float]]:
+def _h2h(book: Mapping[str, Any], devig_fn: Any = None
+         ) -> Optional[Tuple[Dict[str, D], float]]:
     for mk in book.get("markets") or []:
         if not isinstance(mk, Mapping) or mk.get("key") != "h2h":
             continue
@@ -122,7 +123,7 @@ def _h2h(book: Mapping[str, Any]) -> Optional[Tuple[Dict[str, D], float]]:
         names = [norm(o.get("name")) for o in outs]
         if not all(names) or len(set(names)) != 2:
             return None
-        probs = devig(o.get("price") for o in outs)
+        probs = (devig_fn or devig)([o.get("price") for o in outs])
         if probs is None:
             return None
         upd = _ts(mk.get("last_update") or book.get("last_update"))
@@ -132,18 +133,19 @@ def _h2h(book: Mapping[str, Any]) -> Optional[Tuple[Dict[str, D], float]]:
 
 
 def fair_from_event(event: Mapping[str, Any], *, now: float,
-                    prefer: str = "pinnacle") -> Optional[Dict[str, Any]]:
+                    prefer: str = "pinnacle", devig_fn: Any = None
+                    ) -> Optional[Dict[str, Any]]:
     """{team(normalised): prob, ...} plus its source and age, or None."""
     books = [b for b in event.get("bookmakers") or [] if isinstance(b, Mapping)]
     pref = [b for b in books if b.get("key") == prefer]
     for b in pref:
-        got = _h2h(b)
+        got = _h2h(b, devig_fn)
         if got and 0 <= now - got[1] <= MAX_ODDS_AGE_S:
             return {"probs": got[0], "source": prefer,
                     "age_s": round(now - got[1], 1)}
     fresh = []
     for b in books:
-        got = _h2h(b)
+        got = _h2h(b, devig_fn)
         if got and 0 <= now - got[1] <= MAX_ODDS_AGE_S:
             fresh.append(got)
     if not fresh:
@@ -260,14 +262,15 @@ def is_moneyline(market: Mapping[str, Any]) -> bool:
 
 
 def fair_yes(market: Mapping[str, Any], events: Iterable[Mapping[str, Any]],
-             *, now: float) -> Optional[Dict[str, Any]]:
+             *, now: float, devig_fn: Any = None
+             ) -> Optional[Dict[str, Any]]:
     # Explicit non-moneyline contracts must never inherit h2h fair value.
     if not is_moneyline(market):
         return None
     ev = match_event(market, events)
     if ev is None:
         return None
-    f = fair_from_event(ev, now=now)
+    f = fair_from_event(ev, now=now, devig_fn=devig_fn)
     if f is None:
         return None
     yes, _no = market_teams(market)

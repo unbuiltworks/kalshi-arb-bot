@@ -2055,6 +2055,36 @@ SHARP_LINES = os.getenv("PMUS_SHARP_LINES", "0").strip() == "1"
 SHARP_LINE_REFRESH_S = float(os.getenv("PMUS_SHARP_LINE_REFRESH_S", "600"))
 SHARP_LINE_GAP_S = float(os.getenv("PMUS_SHARP_LINE_GAP_S", "0.5"))
 RN1_LINE_MARKETS = os.getenv("PMUS_RN1_LINE_MARKETS", "0").strip() == "1"
+# CONSERVATIVE DE-VIG BAND for every sportsbook fair (29 Nov; default 0 =
+# unchanged). PMUS_SHARP_DEVIG_BAND=1: each sportsbook fair is computed
+# under BOTH de-vig rules (multiplicative, as before, and Shin --
+# src/pmus_devig.py) and stored with fair_yes_lo / fair_yes_hi; the
+# trading-first gate then measures a YES bid against the LOWER figure and a
+# NO bid against one minus the HIGHER (age widening still applies on top).
+# A fair only one rule can price is refused. It can only make a bid harder
+# to justify. Moneylines, exact lines and soccer three-way alike.
+SHARP_DEVIG_BAND = os.getenv("PMUS_SHARP_DEVIG_BAND", "0").strip() == "1"
+
+
+def sharp_band_keys(band: Any) -> Dict[str, Any]:
+    """State keys for a de-vig band (lo, hi) -- {} when the flag is off, so
+    the shadow state is byte-identical to before."""
+    if not SHARP_DEVIG_BAND:
+        return {}
+    if not band or band[0] is None or band[1] is None:
+        return {"fair_yes_lo": None, "fair_yes_hi": None}
+    return {"fair_yes_lo": str(band[0]), "fair_yes_hi": str(band[1])}
+
+
+def sharp_band_of(st: Mapping[str, Any]) -> Optional[tuple]:
+    """(lo, hi, label) to pass to DA.probability for a sportsbook state
+    row: (None, None, "") with the flag off (the point fair, as before);
+    the stored band with it on; None = refuse (flag on, no band)."""
+    if not SHARP_DEVIG_BAND:
+        return None, None, ""
+    if st.get("fair_yes_lo") is None or st.get("fair_yes_hi") is None:
+        return None
+    return st["fair_yes_lo"], st["fair_yes_hi"], "+shin_band"
 # MARKET-TYPES HOOK (29 Nov, #251): spreads / totals / team totals / props
 # with a strict cross-venue verification. PMUS_RN1_MARKET_TYPES defaults to
 # "moneyline": Engine.mkt is then None and every hook below is skipped.
@@ -5582,6 +5612,8 @@ class Engine:
                     label="SHADOW: would-quote only; nothing placed")
                 rows += 1
                 state[slug] = {"t": now, "fair_yes": str(fy["fair_yes"]),
+                               **sharp_band_keys(self._sharp_band(
+                                   SH.fair_yes, m, events, now=now)),
                                "odds_age_s": fy.get("age_s"),
                                "source": fy.get("source"),
                                "q": {"YES": None if q["YES"] is None
@@ -5599,6 +5631,15 @@ class Engine:
                   modelled_fills=fills)
         log("SHARP_STATUS", **st)
         return st
+
+    @staticmethod
+    def _sharp_band(fn: Any, *args: Any, **kw: Any) -> Optional[tuple]:
+        """(lo, hi) of a sportsbook fair across the two de-vig rules, or
+        None. Not computed at all with PMUS_SHARP_DEVIG_BAND off."""
+        if not SHARP_DEVIG_BAND:
+            return None
+        from src import pmus_devig as DV
+        return DV.band_of(fn, *args, **kw)
 
     # ------------------------------------------------ line markets (shadow)
     def sharp_line_events(self, siblings: List[Mapping[str, Any]]) -> None:
@@ -5665,6 +5706,8 @@ class Engine:
                         continue
                     rows += 1
                     state[slug] = {"t": now, "fair_yes": str(f["fair_yes"]),
+                                   **sharp_band_keys((f.get("fair_yes_lo"),
+                                                      f.get("fair_yes_hi"))),
                                    "odds_age_s": f.get("age_s") or 0.0,
                                    "source": f["source"], "kind": f["kind"],
                                    "point": f["point"],
@@ -5732,6 +5775,10 @@ class Engine:
                             now=now)
                     except Exception as exc:              # noqa: BLE001
                         f, why = None, "error:%s" % type(exc).__name__
+                    if f is not None and SHARP_DEVIG_BAND:
+                        f = dict(f, band=self._sharp_band(
+                            SF.soccer_market_fair, m, v["markets"],
+                            odds.get(v["sport_key"]) or [], now=now))
                     res[str(m.get("slug"))] = {
                         "t": now, "why": why, "fair": f,
                         "game_start": m.get("gameStartTime")}
@@ -5759,6 +5806,7 @@ class Engine:
                 continue
             rows += 1
             state[slug] = {"t": float(r["t"]), "fair_yes": str(f["fair_yes"]),
+                           **sharp_band_keys(f.get("band")),
                            "odds_age_s": f.get("age_s") or 0.0,
                            "source": f["source"], "kind": "soccer3",
                            "outcome": f.get("outcome"),
@@ -5819,8 +5867,12 @@ class Engine:
             return None                    # sportsbook fair is pre-game only
         age = max(0.0, time.time() - float(st["t"])) + \
             float(st.get("odds_age_s") or 0.0)
-        return DA.probability(st["fair_yes"], source="sportsbook3:%s" % (
-            st.get("source") or "odds"), age_s=round(age, 1),
+        bd = sharp_band_of(st)
+        if bd is None:
+            return None                    # band required, none stored
+        return DA.probability(st["fair_yes"], bd[0], bd[1],
+                              source="sportsbook3:%s%s" % (
+            st.get("source") or "odds", bd[2]), age_s=round(age, 1),
             max_age_s=RN1_DIR_SHARP_MAX_AGE_S,
             drift_per_s=RN1_DIR_SHARP_DRIFT)
 
@@ -8317,9 +8369,13 @@ class Engine:
                 if st.get("fair_yes") is not None and st.get("t"):
                     age = max(0.0, time.time() - float(st["t"])) + \
                         float(st.get("odds_age_s") or 0.0)
+                    bd = sharp_band_of(st)
+                    if bd is None:
+                        return None        # band required, none stored
                     return DA.probability(
-                        st["fair_yes"], source="sportsbook:%s" % (
-                            st.get("source") or "odds"),
+                        st["fair_yes"], bd[0], bd[1],
+                        source="sportsbook:%s%s" % (
+                            st.get("source") or "odds", bd[2]),
                         age_s=round(age, 1),
                         max_age_s=RN1_DIR_SHARP_MAX_AGE_S,
                         drift_per_s=RN1_DIR_SHARP_DRIFT)

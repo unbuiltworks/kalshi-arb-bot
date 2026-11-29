@@ -75,7 +75,7 @@ def enabled() -> bool:
 
 
 # ------------------------------------------------------------ fair value
-def h2h3(book: Mapping[str, Any], *, now: float
+def h2h3(book: Mapping[str, Any], *, now: float, devig_fn: Any = None
          ) -> Optional[Tuple[Dict[str, D], float]]:
     """({norm(home), norm(away), "draw": prob}, last_update) from ONE book's
     h2h, or None. Exactly 3 distinct non-empty names, one of them "draw";
@@ -97,7 +97,7 @@ def h2h3(book: Mapping[str, Any], *, now: float
         prices = [o.get("price") for o in outs]
         if any(isinstance(p, bool) or p is None for p in prices):
             return None
-        probs = SH.devig(prices)
+        probs = (devig_fn or SH.devig)(prices)
         if probs is None or len(probs) != 3 or \
                 not all(p.is_finite() and 0 < p < 1 for p in probs):
             return None
@@ -110,7 +110,8 @@ def h2h3(book: Mapping[str, Any], *, now: float
 
 
 def fair3_from_event(event: Mapping[str, Any], *, now: float,
-                     prefer: str = "pinnacle") -> Optional[Dict[str, Any]]:
+                     prefer: str = "pinnacle", devig_fn: Any = None
+                     ) -> Optional[Dict[str, Any]]:
     """{probs: {home, away, "draw"}, source, age_s} for an Odds API soccer
     event: the preferred book if it has a fresh 3-way h2h, else the median of
     every fresh 3-way book (all must name the same three outcomes, and the
@@ -123,11 +124,12 @@ def fair3_from_event(event: Mapping[str, Any], *, now: float,
     for b in books:
         if b.get("key") != prefer:
             continue
-        got = h2h3(b, now=now)
+        got = h2h3(b, now=now, devig_fn=devig_fn)
         if got and set(got[0]) == want:
             return {"probs": got[0], "source": prefer,
                     "age_s": round(now - got[1], 1)}
-    fresh = [g for g in (h2h3(b, now=now) for b in books) if g]
+    fresh = [g for g in (h2h3(b, now=now, devig_fn=devig_fn)
+                         for b in books) if g]
     if not fresh or any(set(f[0]) != want for f in fresh):
         return None
     probs = {t: D(str(median(f[0][t] for f in fresh))) for t in want}
@@ -240,7 +242,8 @@ def event_teams(market: Mapping[str, Any],
 
 def soccer_market_fair(market: Mapping[str, Any], event_markets_or_teams: Any,
                        odds_events: Iterable[Mapping[str, Any]], *,
-                       now: float, prefer: str = "pinnacle"
+                       now: float, prefer: str = "pinnacle",
+                       devig_fn: Any = None
                        ) -> Tuple[Optional[Dict[str, Any]], str]:
     """({fair_yes, outcome, team, source, age_s, event_id}, "ok") or (None,
     reason). P(YES) = P(team wins in regulation) or P(draw), from the ONE
@@ -270,7 +273,7 @@ def soccer_market_fair(market: Mapping[str, Any], event_markets_or_teams: Any,
     if len(hits) != 1:
         return None, "no_event_match" if not hits else "ambiguous_event"
     ev, pair = hits[0]
-    f = fair3_from_event(ev, now=now, prefer=prefer)
+    f = fair3_from_event(ev, now=now, prefer=prefer, devig_fn=devig_fn)
     if f is None:
         return None, "no_fresh_3way_h2h"
     if spec["outcome"] == DRAW:

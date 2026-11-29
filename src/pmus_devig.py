@@ -103,6 +103,28 @@ def band(decimal_odds: Iterable[Any]) -> Optional[List[Tuple[D, D]]]:
     return [(min(x, y), max(x, y)) for x, y in zip(a, b)]
 
 
+def band_of(fn: Any, *args: Any, **kw: Any) -> Optional[Tuple[D, D]]:
+    """(lo, hi) of `fair_yes` from a sportsbook fair function called once
+    per rule (`fn(..., devig_fn=rule)`; it may return a dict or a
+    (dict, reason) pair). None unless BOTH rules price it: a fair only one
+    rule can read is not a conservative fair."""
+    vals = []
+    for rule in (multiplicative, shin):
+        try:
+            r = fn(*args, devig_fn=rule, **kw)
+        except Exception:                                # noqa: BLE001
+            return None
+        if isinstance(r, tuple):
+            r = r[0]
+        if not r or r.get("fair_yes") is None:
+            return None
+        v = D(str(r["fair_yes"]))
+        if not (v.is_finite() and D(0) < v < ONE):
+            return None
+        vals.append(v)
+    return min(vals), max(vals)
+
+
 def conservative(decimal_odds: Iterable[Any]) -> Optional[List[D]]:
     """The LOWER probability of each outcome across the two rules: what a
     buyer of that outcome should measure an edge against. Sums to < 1."""
