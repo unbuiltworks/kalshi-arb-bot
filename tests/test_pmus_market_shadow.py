@@ -194,6 +194,9 @@ def test_rows_carry_fair_edge_would_price_touch_and_queue(monkeypatch):
     assert r["us_bid"] == "0.47" and r["us_ask"] == "0.49"
     assert r["in_play"] is False and "nothing placed" in r["label"]
     M.log("MKT_SHADOW", **r)             # the engine's logger accepts it
+    # the book-edge rule is logged side by side and is never a higher bid
+    wb = r["would_book"]["YES"]
+    assert D(wb["fair"]) == D("0.50") and D(wb["max_px"]) <= D(y["max_px"])
     assert sh.status()["would_bid_at_touch"] >= 1
 
 

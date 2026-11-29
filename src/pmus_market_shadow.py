@@ -142,6 +142,8 @@ class MarketShadow:
         self.max_markets = int(os.getenv("PMUS_RN1_MKT_SHADOW_MAX", "16"))
         self.edge = D(os.getenv("PMUS_RN1_MKT_SHADOW_EDGE", "0.02"))
         self.lead_s = float(os.getenv("PMUS_RN1_MKT_SHADOW_LEAD_S", "3600"))
+        self.book_max_width = float(os.getenv(
+            "PMUS_RN1_MKT_BOOK_MAX_WIDTH", "0.08"))
         self.verifier = MH.MarketTypes(
             pm_get, gamma_get, log=None, clock=clock,
             kinds=("moneyline",) + self.kinds, register_siblings=False)
@@ -274,6 +276,14 @@ class MarketShadow:
                     row["fair_yes_lo"], row["fair_yes_hi"] = str(lo), str(hi)
         tick = D(str(r.get("us_tick") or "0.01"))
         q = would_quote(ub[0][0], ua[0][0], ub, ua, lo, hi, tick, self.edge)
+        # the alternative rule, logged side by side: the international BOOK
+        # as the conservative band (YES vs its best bid, NO vs one minus
+        # its best ask), any width up to book_max_width
+        if ib and ia and ia[0][0] > ib[0][0] and \
+                float(ia[0][0] - ib[0][0]) <= self.book_max_width + 1e-9:
+            row["would_book"] = would_quote(
+                ub[0][0], ua[0][0], ub, ua, ib[0][0], ia[0][0], tick,
+                self.edge)
         if why:
             row["no_fair"] = why
             self.stats["no_fair"] += 1

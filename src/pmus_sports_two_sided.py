@@ -2064,6 +2064,14 @@ RN1_LINE_MARKETS = os.getenv("PMUS_RN1_LINE_MARKETS", "0").strip() == "1"
 # A fair only one rule can price is refused. It can only make a bid harder
 # to justify. Moneylines, exact lines and soccer three-way alike.
 SHARP_DEVIG_BAND = os.getenv("PMUS_SHARP_DEVIG_BAND", "0").strip() == "1"
+# PMUS_SHARP_LOG_RAW_ODDS=1 (default 0; OBSERVATION ONLY): SHARP_SHADOW rows
+# also carry the raw decimal h2h prices of the fresh books ("raw_odds"), and
+# each priced soccer three-way outcome logs a SHARP_SOCCER_ROW with them, so
+# both de-vig rules can be recomputed offline
+# (analysis/l5/sports/market_types/shin_compare.py). It changes no fair, no
+# state and no decision.
+SHARP_LOG_RAW_ODDS = os.getenv("PMUS_SHARP_LOG_RAW_ODDS",
+                               "0").strip() == "1"
 
 
 def sharp_band_keys(band: Any) -> Dict[str, Any]:
@@ -5618,6 +5626,8 @@ class Engine:
                     mode=q["mode"], yes_px=q["YES"], no_px=q["NO"],
                     pair=q["pair"], why=q["why"],
                     **sharp_band_keys(_bd),
+                    **({"raw_odds": SH.raw_yes(m, events, now=now)}
+                       if SHARP_LOG_RAW_ODDS else {}),
                     label="SHADOW: would-quote only; nothing placed")
                 rows += 1
                 state[slug] = {"t": now, "fair_yes": str(fy["fair_yes"]),
@@ -5783,6 +5793,22 @@ class Engine:
                             now=now)
                     except Exception as exc:              # noqa: BLE001
                         f, why = None, "error:%s" % type(exc).__name__
+                    if f is not None and SHARP_LOG_RAW_ODDS:
+                        try:
+                            _oe = [x for x in odds.get(v["sport_key"]) or []
+                                   if isinstance(x, Mapping)
+                                   and x.get("id") == f.get("event_id")]
+                            log("SHARP_SOCCER_ROW", slug=str(m.get("slug")),
+                                outcome=f.get("outcome"), team=f.get("team"),
+                                fair_yes=str(f["fair_yes"]),
+                                source=f.get("source"),
+                                raw_odds=SH.raw_books(
+                                    _oe[0], now=now, outcomes=3)
+                                if len(_oe) == 1 else None,
+                                label="OBSERVATION: raw three-way prices; "
+                                      "nothing placed")
+                        except Exception:                 # noqa: BLE001
+                            pass
                     if f is not None and SHARP_DEVIG_BAND:
                         f = dict(f, band=self._sharp_band(
                             SF.soccer_market_fair, m, v["markets"],
@@ -8368,8 +8394,12 @@ class Engine:
                 return self.rn1_soccer_prob(slug)
             band = self.intl_fair_band(slug)
             if band.get("settled") and band.get("mid") is not None:
-                return DA.probability(band["mid"], band.get("lo"),
-                                      band.get("hi"), source="intl")
+                lo_, hi_, src_ = band.get("lo"), band.get("hi"), "intl"
+                if getattr(self, "mkt", None) is not None:
+                    # MARKET-TYPES HOOK: `book` fair mode can only widen
+                    lo_, hi_, src_ = self.mkt.widen_band(
+                        slug, self.guard, lo_, hi_, src_)
+                return DA.probability(band["mid"], lo_, hi_, source=src_)
             if RN1_DIR_SHARP:
                 st = ((self.b.d.get("sharp_shadow") or {}).get(slug) or {})
                 if st.get("kind") == "soccer3":

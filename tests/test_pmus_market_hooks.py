@@ -170,6 +170,37 @@ def test_prop_stat_allowlist(monkeypatch):
     assert mt.why.get("prop:prop_stat_not_enabled", 0) >= 1
 
 
+def test_book_fair_mode_only_widens_and_only_line_markets(monkeypatch):
+    mt, g = make(monkeypatch)
+    assert mt.fair_mode == "mid"
+    assert mt.widen_band(TOTAL, g, D("0.50"), D("0.51"), "intl") == (
+        D("0.50"), D("0.51"), "intl")
+    mt, g = make(monkeypatch, PMUS_RN1_MKT_FAIR_MODE="book")
+    assert mt.fair_mode == "book" and mt.max_intl_spread == 0.08
+    tok = mt.token(TOTAL)
+    g.intl.q[tok] = {"bid": 0.46, "ask": 0.56, "t": mt.clk()}
+    lo, hi, src = mt.widen_band(TOTAL, g, D("0.50"), D("0.51"), "intl")
+    assert (lo, hi, src) == (D("0.46"), D("0.56"), "intl_book")
+    # never narrower than the settled band
+    g.intl.q[tok] = {"bid": 0.505, "ask": 0.507, "t": mt.clk()}
+    assert mt.widen_band(TOTAL, g, D("0.50"), D("0.51"), "intl")[:2] == (
+        D("0.50"), D("0.51"))
+    # moneylines are never touched; no quote = unchanged (bid refused by
+    # side_why); the width limit is the book one
+    assert mt.widen_band(ML, g, D("0.5"), D("0.51"), "intl")[2] == "intl"
+    g.intl.q.pop(tok)
+    assert mt.widen_band(TOTAL, g, D("0.5"), D("0.51"), "intl")[2] == "intl"
+    assert mt.side_why(TOTAL, "YES", guard=g, state=None) == \
+        "no_fresh_intl_quote"
+    g.intl.q[tok] = {"bid": 0.40, "ask": 0.47, "t": mt.clk()}
+    assert mt.side_why(TOTAL, "YES", guard=g, state=None) is None
+    g.intl.q[tok] = {"bid": 0.40, "ask": 0.50, "t": mt.clk()}
+    assert mt.side_why(TOTAL, "YES", guard=g, state=None).startswith(
+        "intl_book_too_wide")
+    mt, g = make(monkeypatch, PMUS_RN1_MKT_FAIR_MODE="junk")
+    assert mt.fair_mode == "mid"
+
+
 def test_family_refuse_list_and_allowlist(monkeypatch):
     """Families whose international book is not independent are never
     admitted; an allowlist narrows further; a malformed one admits
