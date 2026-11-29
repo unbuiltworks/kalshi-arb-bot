@@ -291,6 +291,13 @@ def note_intent(e: Any, M: Any, slug: str, mk: Dict[str, Any],
         cost = max(ZERO, RN1.committed(mk["pos"], mk["cost"],
                                        opens + comp)["unmatched"] -
                    RN1.committed(mk["pos"], mk["cost"], comp)["unmatched"])
+        # the EXACT valuation (release 1c92611cf, PMUS_RN1_LOSS_STOP_EXACT):
+        # where the engine counts a resting bid for all it can take off
+        # the worst settlement result, the budget charges the same figure,
+        # so it never hands out room the final gate would refuse
+        exact = getattr(RN1, "resting_loss_add", None)
+        if exact is not None and getattr(M, "RN1_LOSS_STOP_EXACT", False):
+            cost = max(cost, exact(mk["pos"], opens))
     f = features(e, M, slug, bbo, tick, now)
     st = getattr(e, "_scale", None)
     if st is None:
