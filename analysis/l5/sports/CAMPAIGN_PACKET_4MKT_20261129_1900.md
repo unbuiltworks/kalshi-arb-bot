@@ -82,3 +82,18 @@ Reply with:
 - the §3 variables, saying whether NFL is included;
 - the window 29 Nov 19:00Z – 30 Nov 01:00Z with completions-only grace to 03:00Z;
 - the campaign stop $6.50.
+
+## 9. Revision 1 (03:45Z): earlier windows
+
+The owner asked for the earliest viable window. Two windows are proposed in place of §2; everything else in this packet stands.
+
+**Window A — tonight, late college football (earliest).** At 03:38Z the venue lists 9 college-football, 4 NHL, 2 college-basketball and 1 NBA moneyline markets in play; Sacramento State–Hawaii kicks off 04:00Z and the late games finish about 06:30–07:30Z. College football in play is the only book type that has filled live (17 of 18 fills).
+- Arm as soon as the disarmed deploy of `9311b543f` verifies (about 15 minutes after authorization) with `window:<arm time>/2026-11-29T07:30:00Z`; completions-only grace 7,200 s to 09:30Z; close-out 09:32Z.
+- Configuration as §3 (four markets, pause-depth, rotation, pace 3/min). NFL in the list has no effect tonight (no NFL game).
+- Stop $6.50 (room $7.2443).
+- The value of the window falls with every minute of delay; if arming would land after 05:30Z, skip A.
+
+**Window B — Sunday, 29 Nov 18:00Z – 30 Nov 00:00Z** (replaces 19:00Z–01:00Z). Completions-only grace to 02:00Z; close-out 02:02Z. It starts at the NFL early kick-offs (six games in play 18:00–21:15Z), covers the late NFL games, the 19:00Z and 21:00Z college-basketball blocks and the early NBA tips. A 17:00Z start adds only two college-basketball tips.
+- Stop: the lower of $6.50 and the lifetime room reconciled at Window A's close-out, rounded down to $0.25. Window B is not armed unless A is closed out and reconciled.
+
+Neither window repeats automatically. Shared risk: A and B are sequential, never concurrent; each is bounded by its own stop and by the lifetime room at its start.
