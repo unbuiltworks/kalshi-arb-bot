@@ -101,6 +101,18 @@ Unchanged from the live release (keep): `PMUS_RN1_TRADING_FIRST=1`,
 `PMUS_RN1_LOSS_STOP_COUNTS_RESTING=1`), the daily stop, the account limit and
 every other stop, exactly as deployed.
 
+Safety-accounting correction (2026-11-29, default ON, tighten-only):
+`PMUS_RN1_LOSS_STOP_EXACT=1`. The campaign stop "counting resting bids"
+valued a resting bid by what it adds to the unpaired cost at the heavier
+side's average cost; a bid dearer than the inventory held on its side was
+counted for less than it can lose (one same-side bid `q @ p`, `h` held on
+that side at average `a`, `m` pairs: short by `q*m*(p-a)/(h+q)`). Each
+market's resting figure is now the larger of that and the exact one,
+`max(NO bid $ - max(0, YES-NO), YES bid $ - max(0, NO-YES))`, so the stop
+figure is never above the true worst settlement result. The account limit's
+resting term uses the same figure. Completions stay exempt. `=0` restores
+the earlier arithmetic (byte-identical logs on the equivalence scenario).
+
 New for this candidate:
 
 ```

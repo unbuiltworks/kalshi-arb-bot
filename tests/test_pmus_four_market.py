@@ -108,6 +108,34 @@ def _fill_all(e, v):
                     v.orders[oid].update(filled=D(str(o["qty"])), open=False)
 
 
+def _true_worst(e):
+    """Independent of the code under test: the worst settlement result the
+    book can still reach. Per market, over both outcomes: what is held pays
+    $1 on the winning side, everything paid is spent, and every bid on the
+    LOSING side -- resting or reserved -- fills and is worthless."""
+    bids = {}
+    for r in e.reserved_orders():
+        bids.setdefault(r["slug"], {"YES": D(0), "NO": D(0)})[
+            r["side"]] += D(str(r["px"])) * D(str(r["qty"]))
+    tot = D(0)
+    pilot = set(PP.pilot_slugs(e.b.d["markets"], e.since))
+    for s_, mk in e.b.d["markets"].items():
+        b = bids.pop(s_, {"YES": D(0), "NO": D(0)})
+        for o in mk["orders"].values():
+            if o.get("open"):
+                b[o["side"]] += D(str(o["px"])) * (
+                    D(str(o["qty"])) - D(str(o.get("filled") or "0")))
+        y, n = D(str(mk["pos"]["YES"])), D(str(mk["pos"]["NO"]))
+        if s_ in pilot:
+            tot += min(y - b["NO"], n - b["YES"]) - D(str(
+                mk["cost"]["YES"])) - D(str(mk["cost"]["NO"]))
+        else:               # not in the campaign: only what its bids add
+            tot += min(y - b["NO"], n - b["YES"]) - min(y, n)
+    for b in bids.values():
+        tot -= max(b["YES"], b["NO"])
+    return tot
+
+
 def _bounds_ok(e):
     x = e.rn1_campaign_exposure()
     assert x["spend"] <= R.TOTAL_SPEND_USD + TOL
@@ -120,6 +148,8 @@ def _bounds_ok(e):
     worst = PP.book_worst_case(e.b.d["markets"], e.since) - \
         e.own_resting_worst()
     assert worst > -STOP, worst
+    # ... and so does the TRUE worst case (PMUS_RN1_LOSS_STOP_EXACT)
+    assert _true_worst(e) >= worst and _true_worst(e) > -STOP
 
 
 # ------------------------------------------------------------ the env knob
@@ -271,6 +301,7 @@ def test_loss_stop_counts_resting_and_reserved_bids_across_four_markets(
             worst = PP.book_worst_case(e.b.d["markets"], e.since) - \
                 e.own_resting_worst()
             assert worst > -STOP
+            assert _true_worst(e) >= worst and _true_worst(e) > -STOP
     assert sent > 0
     assert e.reserved_orders(E4)                      # counted, not dropped
     assert "campaign_loss_stop_with_resting" in capsys.readouterr().out
@@ -596,6 +627,7 @@ def test_loss_stop_with_resting_counts_deepened_bids(four, monkeypatch,
         worst = PP.book_worst_case(e.b.d["markets"], e.since) - \
             e.own_resting_worst()
         assert worst > -D("2.00")
+        assert _true_worst(e) >= worst and _true_worst(e) > -D("2.00")
     n = sum(len(_open(e, s)) for s in (A, B, C, E4))
     # each market rests YES 0.43 x 2 and NO 0.45 x 2 (worst 0.90): two
     # markets fit under a $2.00 stop, the third and fourth are refused
