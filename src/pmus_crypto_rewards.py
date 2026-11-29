@@ -291,6 +291,34 @@ RA_TOTAL_UNPAIRED_QTY = os.getenv("PMUS_CRYPTO_RA_TOTAL_UNPAIRED_QTY",
 #: 0 = no cap. Completions are never counted or capped.
 RA_MAX_OPENED_WINDOW = _d("PMUS_CRYPTO_RA_MAX_OPENED_WINDOW", "0")
 RA_MAX_OPENED_DAY = _d("PMUS_CRYPTO_RA_MAX_OPENED_DAY", "0")
+#: CRYPTO-LANE per-market unpaired cap, dollars, applied by the final gate
+#: to this lane's own orders on crypto markets IN PLACE OF the sports
+#: per-market unpaired cap (which is untouched and still governs every
+#: sports order). "" = unset = the sports cap applies to crypto as before.
+#: Valid only when it is a positive number no larger than the crypto loss
+#: stop; anything else is refused (the lane quotes nothing and says why).
+UNPAIRED_CAP_ENV = "PMUS_CRYPTO_PER_MARKET_UNPAIRED_USD"
+PER_MARKET_UNPAIRED_USD = os.getenv(UNPAIRED_CAP_ENV, "").strip()
+
+
+def per_market_unpaired_cap() -> Tuple[Optional[D], Optional[str]]:
+    """(cap, None) when set and valid; (None, None) when unset; (None, why)
+    when set but unusable."""
+    raw = PER_MARKET_UNPAIRED_USD
+    if raw == "":
+        return None, None
+    try:
+        v = D(raw)
+    except Exception:                                    # noqa: BLE001
+        return None, "crypto_unpaired_cap_unreadable"
+    if not v.is_finite() or v <= 0:
+        return None, "crypto_unpaired_cap_unreadable"
+    if v > LOSS_STOP_USD:
+        return None, "crypto_unpaired_cap_above_loss_stop:%s>%s" % (
+            v, LOSS_STOP_USD)
+    return v, None
+
+
 #: ADAPTIVE ACCUMULATION: 1 = the heavier side is topped up (inventory is
 #: ACCUMULATED past the first fill) only while the net estimate is positive
 #: on the named allocation basis -- even in a probe, which then keeps its
@@ -334,7 +362,8 @@ def ra_cfg() -> Optional[Dict[str, Any]]:
             "adaptive": RA_ADAPTIVE,
             "total_unpaired_qty": RA_TOTAL_UNPAIRED_QTY,
             "max_opened_window": str(RA_MAX_OPENED_WINDOW),
-            "max_opened_day": str(RA_MAX_OPENED_DAY)}
+            "max_opened_day": str(RA_MAX_OPENED_DAY),
+            "per_market_unpaired_usd": PER_MARKET_UNPAIRED_USD}
 
 
 def series_of(slug: str) -> Optional[str]:

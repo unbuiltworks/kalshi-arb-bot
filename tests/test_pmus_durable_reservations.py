@@ -1,0 +1,320 @@
+"""Durable in-flight reservations (owner 29 Nov): a submission is on disk
+before it leaves; a restart between "sent" and "answered" finds it, counts
+it at face value, shows it to the watchdog and holds new openings in that
+market until a reconciled account read resolves it. Plus the crypto lane's
+own per-market unpaired cap. No network, no orders."""
+import json
+import time
+from decimal import Decimal as D
+
+import pytest
+
+from src import pmus_crypto_rewards as CR
+from src import pmus_rn1_replica as RN1
+from src import pmus_sports_two_sided as M
+from tests.test_pmus_crypto_reward_aware import (RV, ra_arm, ra_on, sel,
+                                                 stage_a)   # noqa: F401
+from tests.test_pmus_crypto_rewards import fresh_meter, wire
+from tests.test_pmus_sports_two_sided import FakeVenue
+
+SPORT = "aec-nba-x"
+
+
+@pytest.fixture(autouse=True)
+def _clean():
+    yield
+    M._REGISTRY_SEEN.clear()
+
+
+class Died(BaseException):
+    """The process dies inside the send: nothing after it runs."""
+
+
+def sports_engine(tmp_path, v=None):
+    v = v or FakeVenue()
+    return M.Engine(v, M.Book(tmp_path / "s.json")), v
+
+
+def on_disk(tmp_path):
+    return json.loads((tmp_path / "s.json").read_text())
+
+
+def test_the_reservation_is_on_disk_before_the_request_leaves(tmp_path):
+    e, v = sports_engine(tmp_path)
+    seen = {}
+    real = v.place
+
+    def place(slug, side, px, qty, stage, post_only=True):
+        seen["disk"] = on_disk(tmp_path).get("acct_reservations") or {}
+        return real(slug, side, px, qty, stage, post_only)
+    v.place = place
+    e.place(SPORT, "YES", D("0.44"), D("2"), "open")
+    assert len(seen["disk"]) == 1
+    r = next(iter(seen["disk"].values()))
+    assert (r["slug"], r["side"], r["px"], r["qty"], r["state"]) == \
+        (SPORT, "YES", "0.44", "2", "in_flight")
+    # answered: the book holds the order and nothing stays reserved
+    assert not on_disk(tmp_path).get("acct_reservations")
+    assert len(e.b.m(SPORT)["orders"]) == 1
+
+
+def test_with_nothing_outstanding_the_registry_and_book_are_unchanged(
+        tmp_path):
+    """Sports behaviour with no reservation outstanding is as before: no
+    extra key in the watchdog document, nothing left in the book."""
+    e, v = sports_engine(tmp_path)
+    e.place(SPORT, "YES", D("0.44"), D("2"), "open")
+    doc = M.registry_doc(e.b)
+    assert "reservations" not in doc
+    assert e.b.d.get("acct_reservations") == {}
+    assert e.reserved_orders() == []
+
+
+def test_write_ahead_off_restores_the_old_order_of_writes(tmp_path,
+                                                          monkeypatch):
+    monkeypatch.setattr(M, "RESERVATION_WAL", False)
+    e, v = sports_engine(tmp_path)
+    seen = {}
+    real = v.place
+
+    def place(*a, **k):
+        p = tmp_path / "s.json"
+        seen["disk"] = json.loads(p.read_text()).get(
+            "acct_reservations") if p.exists() else None
+        return real(*a, **k)
+    v.place = place
+    e.place(SPORT, "YES", D("0.44"), D("2"), "open")
+    assert not seen["disk"]
+
+
+def test_a_reservation_that_cannot_be_written_sends_nothing(tmp_path,
+                                                            monkeypatch):
+    e, v = sports_engine(tmp_path)
+    monkeypatch.setattr(e.b, "save", lambda: (_ for _ in ()).throw(
+        OSError("disk full")))
+    e.place(SPORT, "YES", D("0.44"), D("2"), "open")
+    assert not v.orders and e.reserved_orders() == []
+
+
+def crash_mid_send(tmp_path, e, v, slug, side, px, qty, stage):
+    def place(*a, **k):
+        raise Died()
+    v.place = place
+    with pytest.raises(Died):
+        e.place(slug, side, px, qty, stage)
+
+
+def test_crash_after_send_before_ack_is_found_on_restart(tmp_path):
+    e, v = sports_engine(tmp_path)
+    crash_mid_send(tmp_path, e, v, SPORT, "YES", D("0.44"), D("2"), "open")
+    assert len(on_disk(tmp_path)["acct_reservations"]) == 1
+    # a new process on the same book
+    e2, v2 = sports_engine(tmp_path)
+    res = e2.reserved_orders()
+    assert len(res) == 1
+    assert res[0]["state"] == "uncertain" and res[0]["restored"] is True
+    # counted at face value in the resting worst case
+    assert e2.own_resting_worst() == D("0.88")
+    # shown to the watchdog
+    doc = M.registry_doc(e2.b)
+    assert doc["reservations"][0]["market"] == SPORT
+    assert doc["reservations"][0]["restored"] is True
+    assert doc["reservations"][0]["qty"] == "2"
+
+
+def test_no_new_opening_in_that_market_until_it_is_reconciled(tmp_path,
+                                                              monkeypatch):
+    monkeypatch.setattr(RN1, "ON", True)
+    e, v = sports_engine(tmp_path)
+    crash_mid_send(tmp_path, e, v, SPORT, "YES", D("0.44"), D("2"),
+                   "rn1_open")
+    e2, v2 = sports_engine(tmp_path)
+    assert e2.final_gate(SPORT, "NO", D("0.50"), D("2"), "rn1_open") == \
+        "reservation_unresolved_after_restart"
+    # another market is not held back by it
+    assert e2.final_gate("aec-nba-y", "YES", D("0.44"), D("2"),
+                         "rn1_open") is None
+    # an account read that is too young, or shows an order the book does
+    # not know, releases nothing
+    acct = {"positions": {}, "open_orders": []}
+    assert e2.release_reconciled_reservations(time.monotonic(), acct) == 0
+    late = time.monotonic() + M.RESERVATION_HOLD_S + 1
+    unknown = {"positions": {}, "open_orders": [
+        {"id": "ghost", "marketSlug": SPORT}]}
+    monkeypatch.setattr(e2, "_venue_net_complete", lambda slug: D(0))
+    assert e2.release_reconciled_reservations(late, unknown) == 0
+    assert e2.final_gate(SPORT, "NO", D("0.50"), D("2"), "rn1_open") == \
+        "reservation_unresolved_after_restart"
+    # incomplete positions: still held
+    monkeypatch.setattr(e2, "_venue_net_complete", lambda slug: None)
+    assert e2.release_reconciled_reservations(late, acct) == 0
+    # definitive: no unknown order, positions complete and equal the book
+    monkeypatch.setattr(e2, "_venue_net_complete", lambda slug: D(0))
+    assert e2.release_reconciled_reservations(late, acct) == 1
+    assert e2.reserved_orders() == []
+    assert e2.final_gate(SPORT, "NO", D("0.50"), D("2"),
+                         "rn1_open") is None
+    assert "reservations" not in M.registry_doc(e2.b)
+
+
+def test_a_timeout_is_held_and_survives_a_restart(tmp_path):
+    e, v = sports_engine(tmp_path)
+
+    def place(*a, **k):
+        raise TimeoutError("no answer")
+    v.place = place
+    with pytest.raises(TimeoutError):
+        e.place(SPORT, "YES", D("0.44"), D("2"), "open")
+    assert e.reserved_orders()[0]["state"] == "uncertain"
+    e2, _ = sports_engine(tmp_path)
+    assert len(e2.reserved_orders()) == 1
+    assert e2.reserved_orders()[0]["restored"] is True
+
+
+def test_reservation_ids_are_never_reused(tmp_path, monkeypatch):
+    e, v = sports_engine(tmp_path)
+    monkeypatch.setattr(time, "time", lambda: 1_800_000_000.0)
+    a = e.reserve_order(SPORT, "YES", D("0.44"), D("2"), "open")
+    e._res_seq = 0                       # as after a restart, same instant
+    b = e.reserve_order(SPORT, "NO", D("0.50"), D("2"), "open")
+    assert a != b and len(e.reserved_orders()) == 2
+
+
+def test_a_replayed_order_id_does_not_reset_the_booked_order(tmp_path):
+    e, v = sports_engine(tmp_path)
+    e.place(SPORT, "YES", D("0.44"), D("2"), "open")
+    oid = next(iter(e.b.m(SPORT)["orders"]))
+    e.b.m(SPORT)["orders"][oid]["filled"] = "2"
+    v.place = lambda *a, **k: oid        # the venue repeats the same id
+    e.place(SPORT, "YES", D("0.44"), D("2"), "open")
+    assert e.b.m(SPORT)["orders"][oid]["filled"] == "2"
+    assert len(e.b.m(SPORT)["orders"]) == 1 and e.reserved_orders() == []
+
+
+# ------------------------------------------------ crypto lane
+
+def test_a_crypto_reservation_survives_a_restart_and_binds_the_campaign(
+        stage_a, tmp_path, monkeypatch):
+    e, v = stage_a
+    sel(e, v)
+
+    def place(*a, **k):
+        raise Died()
+    monkeypatch.setattr(v, "place", place)
+    slug = None
+    for s_ in (v.eth, v.sol, v.xrp):     # the focus market sends first
+        try:
+            e.step_market(s_)
+        except Died:
+            slug = s_
+            break
+    assert slug == v.eth
+    e2 = wire(M.Engine(v, M.Book(tmp_path / "s.json")), v)
+    fresh_meter(e2)
+    res = e2.reserved_orders(v.eth)
+    assert len(res) == 1 and res[0]["restored"] is True
+    # counted in the crypto campaign bound at face value: $4.70 reserved
+    assert e2.crypto_reserved_usd() == D("4.70")
+    # nothing new opens in that market, and the lane's budget is reduced
+    assert e2.final_gate(v.eth, "NO", D("0.49"), D("10"), "crypto_open") == \
+        "reservation_unresolved_after_restart"
+    assert e2.crypto_campaign_block(v.sol, "YES", D("0.47"), D("10")) \
+        is not None                      # 4.70 + 4.70 > 7.00
+    doc = M.registry_doc(e2.b)
+    assert doc["reservations"][0]["stage"] == "crypto_open"
+
+
+# ------------------------------------------------ crypto unpaired cap
+
+def test_crypto_unpaired_cap_is_its_own_variable_and_bounded_by_the_stop(
+        monkeypatch):
+    assert CR.PER_MARKET_UNPAIRED_USD == ""
+    assert CR.per_market_unpaired_cap() == (None, None)
+    monkeypatch.setattr(CR, "LOSS_STOP_USD", D("7"))
+    monkeypatch.setattr(CR, "PER_MARKET_UNPAIRED_USD", "7")
+    assert CR.per_market_unpaired_cap() == (D("7"), None)
+    monkeypatch.setattr(CR, "PER_MARKET_UNPAIRED_USD", "7.01")
+    assert CR.per_market_unpaired_cap() == \
+        (None, "crypto_unpaired_cap_above_loss_stop:7.01>7")
+    for bad in ("abc", "0", "-1", "NaN"):
+        monkeypatch.setattr(CR, "PER_MARKET_UNPAIRED_USD", bad)
+        assert CR.per_market_unpaired_cap() == \
+            (None, "crypto_unpaired_cap_unreadable")
+
+
+@pytest.fixture
+def capped(tmp_path, monkeypatch):
+    """Stage A settings, but the SPORTS per-market unpaired cap left at its
+    $3 and the crypto lane given its own $7."""
+    monkeypatch.setattr(RN1, "ON", True)
+    for k, val in (("RESIDUAL_CAP_USD", D("3")), ("PER_MARKET_USD", D("12")),
+                   ("TOTAL_SPEND_USD", D("60")),
+                   ("TOTAL_UNMATCHED_USD", D("10"))):
+        monkeypatch.setattr(RN1, k, val)
+    ra_on(monkeypatch, RA_PROBE=True, RA_CLIP=D("10"), QTY=D("10"),
+          MIN_QTY=D("10"), RA_MAX_UNPAIRED_QTY=D("10"),
+          RA_MAX_UNPAIRED_USD="7.00", RA_PX_MIN=D("0.30"),
+          RA_PX_MAX=D("0.70"), LOSS_STOP_USD=D("7"), HARD_LOSS_BUDGET=True,
+          PER_MARKET_USD=D("12"), TOTAL_USD=D("12"),
+          PER_MARKET_UNPAIRED_USD="7")
+    ra_arm(monkeypatch)
+    monkeypatch.setattr(M, "ACCOUNT_RISK_ON", True)
+    monkeypatch.setattr(M, "rn1_paid_fraction", lambda now=None: 0.858)
+    v = RV()
+    e = wire(M.Engine(v, M.Book(tmp_path / "s.json")), v)
+    fresh_meter(e)
+    return e, v
+
+
+def test_ten_a_side_rests_under_the_crypto_cap_with_the_sports_cap_at_3(
+        capped):
+    e, v = capped
+    assert RN1.RESIDUAL_CAP_USD == D("3")
+    assert e.per_market_unpaired_cap(v.eth, "crypto_open") == D("7")
+    assert e.per_market_unpaired_cap(SPORT, "rn1_open") == D("3")
+    assert e.per_market_unpaired_cap(v.eth, "rn1_open") == D("3")
+    assert e.per_market_unpaired_cap(v.btc, "crypto_open") == D("3")
+    sel(e, v)
+    e.step_market(v.eth)
+    assert sorted(o["qty"] for o in v.live(v.eth).values()) == \
+        [D("10"), D("10")]
+    # the sports cap still refuses a sports order that would leave $3.60
+    assert e.final_gate(SPORT, "YES", D("0.90"), D("4"), "rn1_open") \
+        .startswith("size_above_maximum")
+    assert e.final_gate(SPORT, "YES", D("0.90"), D("2"), "rn1_open") is None
+    e.b.m(SPORT)["pos"]["YES"], e.b.m(SPORT)["cost"]["YES"] = "2", "1.80"
+    assert e.final_gate(SPORT, "YES", D("0.90"), D("2"), "rn1_open") \
+        .startswith("per_market_unpaired:3.60>3")
+    # and the crypto cap refuses crypto above $7
+    mk = e.b.m(v.sol)
+    mk["pos"]["YES"], mk["cost"]["YES"] = "10", "6.50"
+    assert e.final_gate(v.sol, "YES", D("0.60"), D("1"), "crypto_open") \
+        .startswith("per_market_unpaired:7.10>7")
+
+
+def test_without_the_crypto_cap_the_sports_cap_still_governs_crypto(
+        capped, monkeypatch):
+    e, v = capped
+    monkeypatch.setattr(CR, "PER_MARKET_UNPAIRED_USD", "")
+    ra_arm(monkeypatch)
+    sel(e, v)
+    e.step_market(v.eth)
+    assert not v.orders
+    assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()).startswith(
+        "qty_above_global_clip") or "ra_clip_above_caps" in str(
+        e.crypto_block(v.eth, e.b.m(v.eth), time.time()))
+
+
+def test_a_crypto_cap_above_the_loss_stop_quotes_nothing(capped,
+                                                         monkeypatch):
+    e, v = capped
+    monkeypatch.setattr(CR, "PER_MARKET_UNPAIRED_USD", "9")
+    ra_arm(monkeypatch)
+    sel(e, v)
+    e.step_market(v.eth)
+    assert not v.orders
+    assert e.per_market_unpaired_cap(v.eth, "crypto_open") == D("3")
+    monkeypatch.setattr(CR, "QTY", D("2"))
+    monkeypatch.setattr(CR, "RA_CLIP", D("2"))
+    assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()) == \
+        "crypto_unpaired_cap_above_loss_stop:9>7"
