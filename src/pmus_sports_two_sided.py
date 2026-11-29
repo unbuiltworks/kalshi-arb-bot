@@ -242,6 +242,22 @@ RESERVATION_WAL = os.getenv("PMUS_TWO_SIDED_RESERVATION_WAL",
                             "1").strip() != "0"
 
 
+#: set by the engine each pass: the crypto lane window is in force (the
+#: account lock is resting-locked, yet crypto-lane orders legitimately
+#: rest). Read by the watchdog document; a note older than 60 s is ignored.
+_CRYPTO_LANE_NOTE: Dict[str, Any] = {"on": False, "t": 0.0}
+
+
+def _note_crypto_lane(on: bool) -> None:
+    _CRYPTO_LANE_NOTE.update(on=bool(on), t=time.time())
+
+
+def crypto_lane_noted(now: Optional[float] = None) -> bool:
+    now = time.time() if now is None else now
+    return bool(_CRYPTO_LANE_NOTE["on"]) and \
+        0 <= now - float(_CRYPTO_LANE_NOTE["t"]) <= 60.0
+
+
 def _registry_reservations(book: Any) -> Dict[str, Any]:
     """{} when nothing is reserved (the document is then unchanged); else
     the submissions whose outcome is not yet known, for the watchdog:
@@ -5043,8 +5059,8 @@ class Engine:
                 name="sigterm-cancel", daemon=True)
             self._shutdown_thread.start()
 
-    def cancel_all_own(self, why: str, keep_completions: bool = False
-                       ) -> None:
+    def cancel_all_own(self, why: str, keep_completions: bool = False,
+                       sports_only: bool = False) -> None:
         """Cancel every own open order by exact id. Each order gets up to
         CANCEL_ATTEMPTS tries with backoff (429s at shutdown left orders
         resting until the watchdog's age limit), inside CANCEL_BUDGET_S.
@@ -5052,14 +5068,77 @@ class Engine:
         orders in that market. `keep_completions` leaves maker completion
         bids resting (the window's completions-only phase)."""
         with self._cancel_all_lock:
-            self._cancel_all_own(why, keep_completions)
+            self._cancel_all_own(why, keep_completions, sports_only)
 
-    def open_own_orders(self, new_exposure_only: bool = False) -> int:
-        return sum(1 for mk in self.b.d["markets"].values()
+    def open_own_orders(self, new_exposure_only: bool = False,
+                        sports_only: bool = False) -> int:
+        return sum(1 for s_, mk in self.b.d["markets"].items()
                    for o in (mk.get("orders") or {}).values()
                    if o.get("open") and not (
                        new_exposure_only and
-                       o.get("stage") == "two_sided_complete"))
+                       o.get("stage") == "two_sided_complete")
+                   and not (sports_only and self._crypto_lane_order(
+                       s_, o.get("stage"))))
+
+    # ------------------------------------------------ crypto lane window
+    def _crypto_lane_order(self, slug: str, stage: Any) -> bool:
+        return stage in CR.STAGES and CR.is_crypto(slug) and \
+            CR.tradable(slug)
+
+    def sports_flat(self) -> Optional[str]:
+        """None when the sports lane holds nothing that can still move:
+        no open sports order, no unpaired sports inventory in an unsettled
+        market, no sports reservation. Else the reason."""
+        try:
+            markets = self.b.d.get("markets") or {}
+            for s_, mk in markets.items():
+                if CR.is_crypto_market(s_, mk):
+                    continue
+                if any(o.get("open") and not self._crypto_lane_order(
+                        s_, o.get("stage"))
+                       for o in (mk.get("orders") or {}).values()):
+                    return "sports_order_open:" + s_
+                if mk.get("settle_px") is None and \
+                        D(str(mk["pos"]["YES"])) != D(str(mk["pos"]["NO"])):
+                    return "sports_inventory_unpaired:" + s_
+            for r in self.reserved_orders():
+                if not self._crypto_lane_order(str(r.get("slug") or ""),
+                                               r.get("stage")):
+                    return "sports_reservation:" + str(r.get("slug"))
+        except Exception as exc:                          # noqa: BLE001
+            return "sports_state_unreadable:" + type(exc).__name__
+        return None
+
+    def crypto_lane_permit(self, now: float) -> Optional[str]:
+        """With a crypto lane window SET: why the crypto lane may not open
+        right now, or None. Unset: None (the lane follows the account lock
+        as before). Fail closed on every doubt."""
+        try:
+            w = CR.lane_window(now)
+            if not w["set"]:
+                return None
+            if not (CR.ON and CR.RA_ON):
+                return "lane_window_needs_reward_aware_mode"
+            if not w["open"]:
+                return str(w["why"])
+            st = lock_state(now)
+            if not (st["all"] and st["why"] == "locked"):
+                # crypto ALONE: only while the account lock is in its
+                # resting locked state, never inside a sports window
+                return "sports_not_locked"
+            return self.sports_flat()
+        except Exception as exc:                          # noqa: BLE001
+            return "lane_window_unreadable:" + type(exc).__name__
+
+    def crypto_lane_active(self, now: float) -> bool:
+        """True only when a crypto lane window is set, open, the account
+        lock is resting-locked and sports is flat: the one state in which a
+        crypto-lane order may pass the account's submission lock."""
+        try:
+            return bool(CR.lane_window(now)["set"]) and \
+                self.crypto_lane_permit(now) is None
+        except Exception:                                 # noqa: BLE001
+            return False
 
     # ------------------------------------------------ autonomous safety latch
     def safety_latch(self) -> Optional[Dict[str, Any]]:
@@ -5520,15 +5599,23 @@ class Engine:
                          "complete_grace_s": WINDOW_COMPLETE_GRACE_S}
                         if "start" in st else None),
                 campaign_since=self.since)
-        if st["all"] and self.open_own_orders():
+        lane = st["all"] and self.crypto_lane_active(time.time())
+        _note_crypto_lane(lane)
+        if lane:
+            # the crypto lane window: the lock still cancels everything
+            # that is not the crypto lane's own order
+            if self.open_own_orders(sports_only=True):
+                self.cancel_all_own("submission_lock:" + str(st["why"]),
+                                    sports_only=True)
+        elif st["all"] and self.open_own_orders():
             self.cancel_all_own("submission_lock:" + str(st["why"]))
         elif st["new"] and self.open_own_orders(new_exposure_only=True):
             self.cancel_all_own("submission_lock:" + str(st["why"]),
                                 keep_completions=True)
         return st["why"]
 
-    def _cancel_all_own(self, why: str, keep_completions: bool = False
-                        ) -> None:
+    def _cancel_all_own(self, why: str, keep_completions: bool = False,
+                        sports_only: bool = False) -> None:
         t0 = time.monotonic()
         left = []
         for slug, mk in list(self.b.d["markets"].items()):
@@ -5538,6 +5625,9 @@ class Engine:
                 if keep_completions and \
                         o.get("stage") == "two_sided_complete":
                     continue
+                if sports_only and self._crypto_lane_order(
+                        slug, o.get("stage")):
+                    continue      # the crypto lane window keeps its own
                 err = None
                 for attempt in range(max(1, CANCEL_ATTEMPTS)):
                     try:
@@ -6715,7 +6805,9 @@ class Engine:
                               "portfolio budget")
                 return
         self.refresh_campaign_auth()
-        if submission_locked(stage, post_only):
+        if submission_locked(stage, post_only) and not (
+                post_only and self._crypto_lane_order(slug, stage)
+                and self.crypto_lane_active(time.time())):
             log("place_refused_submission_lock", slug=slug, side=side, px=px,
                 qty=qty, stage=stage, why=lock_state()["why"])
             return
@@ -7030,6 +7122,11 @@ class Engine:
             room = D(str(v["loss_room_usd"]))
             if not room.is_finite():
                 return D(0)
+            if self.crypto_lane_active(time.time()):
+                # sequential operation: the account lock is resting-locked
+                # and sports is flat, so sports cannot lose; its stop is
+                # not reserved against the room
+                return max(D(0), room)
             return max(D(0), room - max(D(0), D(str(PILOT_LOSS_USD))))
         except Exception:                                 # noqa: BLE001
             return D(0)
@@ -7176,7 +7273,10 @@ class Engine:
             return "crypto_loss_stop"
         if self.daily_stopped():
             return "daily_loss_stop"          # the account's daily halt
-        if submission_locked():
+        lw = self.crypto_lane_permit(now)
+        if lw is not None:
+            return lw                         # lane window set, not open
+        if submission_locked() and not self.crypto_lane_active(now):
             return "submission_lock"          # the sports lane's own lock
         if self.shared_halt() is not None:
             return "shared_halt"
@@ -13771,7 +13871,8 @@ def registry_doc(book: "Book", clock=None) -> Dict[str, Any]:
             # True ONLY under the lane's own independent lock (above); the
             # shared halt is deliberately NOT counted, since a reset that
             # proved "disabled" via the very latch it clears proves nothing
-            "submission_disabled": fully_locked() or bool(
+            "submission_disabled": (fully_locked() and
+                                    not crypto_lane_noted(now)) or bool(
                 book.d.get("safety_latch")),
             "safety_latch": book.d.get("safety_latch") or None,
             "loop_idle_s": (None if _idle is None else round(_idle, 1)),
