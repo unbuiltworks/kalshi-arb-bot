@@ -223,3 +223,12 @@ roughly $0.3–4.5/day. No fills or credits are venue-confirmed.
 - The halt watchdog's treatment of 100-contract orders resting for hours (they are in the registry).
 - Depth is polled (≤10 s, immediately on a top-of-book change); a fast move can fill a quote first.
 - Daily pools run midnight–midnight ET; the 2 h cutoff is measured from market end only.
+
+## Payout probe (off by default)
+
+`PMUS_CRYPTO_PROBE` (JSON: `id`, `since`, `days` = Eastern day → assets, `max_cum_fill_usd`)
+lets the lane quote the scheduled markets on the scheduled days although the pool scope is
+unverified. It waives only the reward-economics test; every other gate binds. It must be
+repeated exactly in `PMUS_CRYPTO_PILOT_APPROVAL` (`probe` field) or the lane disarms. Code
+limits: 3 days, $10 cumulative opening fills plus resting opening bids. Unset = no probe.
+See `analysis/l5/rewards/CRYPTO_24H_READINESS_20261129.md`.

@@ -191,6 +191,21 @@ SWITCH_GAIN = _d("PMUS_CRYPTO_SWITCH_GAIN", "1.25")
 #: is itself evidence the price is moving
 FILL_COOLDOWN_S = _f("PMUS_CRYPTO_FILL_COOLDOWN_S", "900")
 OPP_MAX_AGE_S = 120.0
+# ---- PAYOUT PROBE (owner 2026-11-29). The economics gate refuses every
+# opening on an unverified pool -- and the only way to verify the pool is to
+# rest a quote and read the venue's reward row. A probe is that one case,
+# and nothing else: a schedule of Eastern days and the markets to quote on
+# each, with a HARD cap on everything it may ever fill. It waives ONLY the
+# pool-scope / payout-floor test, for the scheduled markets on their day.
+# Every other gate (clip, final gate, touch gate, pair cap, shared loss
+# room, loss budget, daily halt, lock, latch, account state, feed
+# freshness, arming) binds as always. It is OFF unless PMUS_CRYPTO_PROBE is
+# set, readable, inside the constants below AND repeated exactly in the
+# signed approval document.
+PROBE_ENV = "PMUS_CRYPTO_PROBE"
+#: constants, not settings: the most a probe may ever be configured for
+HARD_PROBE_CUM_FILL_USD = D("10")
+HARD_PROBE_DAYS = 3
 MARKOUT_S = (60, 300, 1800)
 PAYOUT_FLOOR_USD = D("1.00")
 
@@ -219,6 +234,7 @@ def cfg() -> Dict[str, Any]:
                           "concentrate_k": CONCENTRATE_K,
                           "switch_gain": str(SWITCH_GAIN),
                           "fill_cooldown_s": FILL_COOLDOWN_S},
+            "probe": probe(),
             "taker": "none: this lane has no taker path"}
 
 
@@ -262,6 +278,110 @@ def pool_scope(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
     return {"verified": True, "why": None,
             "allocation": {a: str(x) for a, x in sorted(alloc.items())},
             "payout_scope": scope}
+
+
+def probe(env: Optional[Mapping[str, str]] = None) -> Dict[str, Any]:
+    """The configured payout probe: {"on": bool, "why", "id", "since",
+    "days": {ET day: [assets]}, "max_cum_fill_usd"}. Anything missing,
+    unreadable or outside the hard constants is NOT a probe (and the
+    economics gate then applies in full).
+
+    PMUS_CRYPTO_PROBE = {"id": "...", "since": "<ISO time the probe's fill
+    count starts>", "days": {"2026-11-30": ["sol"], ...},
+    "max_cum_fill_usd": "4.40"}
+
+    max_cum_fill_usd is the hard cumulative exposure: the dollars of ALL
+    crypto OPENING fills since `since` -- every re-quote after a fill
+    included -- plus everything resting opening bids could still fill may
+    never exceed it. An opening leg cannot lose more than it cost and a
+    completion cannot add loss, so the probe's total loss before fees is
+    bounded by it however often it replenishes."""
+    env = os.environ if env is None else env
+    raw = str(env.get(PROBE_ENV, "") or "").strip()
+    if not raw:
+        return {"on": False, "why": "probe_unset"}
+
+    def no(why: str) -> Dict[str, Any]:
+        return {"on": False, "why": why}
+    try:
+        d = json.loads(raw)
+        if not isinstance(d, Mapping):
+            return no("probe_unreadable")
+        pid = str(d.get("id") or "").strip()
+        since = _ts(d.get("since"))
+        cap = D(str(d.get("max_cum_fill_usd")))
+        days_in = d.get("days")
+        if not pid or since is None or isinstance(
+                d.get("max_cum_fill_usd"), bool) or not cap.is_finite() \
+                or not isinstance(days_in, Mapping) or not days_in:
+            return no("probe_unreadable")
+        if not ZERO < cap <= HARD_PROBE_CUM_FILL_USD:
+            return no("probe_cap_out_of_range")
+        if len(days_in) > HARD_PROBE_DAYS:
+            return no("probe_too_many_days")
+        days: Dict[str, List[str]] = {}
+        for day, assets in days_in.items():
+            dt.date.fromisoformat(str(day))
+            if not isinstance(assets, list) or not assets:
+                return no("probe_unreadable")
+            al = [str(a).lower() for a in assets]
+            if any(a not in ASSETS for a in al) or len(set(al)) != len(al):
+                return no("probe_asset_not_allowed")
+            days[str(day)] = sorted(al)
+    except Exception:                                    # noqa: BLE001
+        return no("probe_unreadable")
+    return {"on": True, "why": None, "id": pid, "since": since,
+            "days": dict(sorted(days.items())),
+            "max_cum_fill_usd": str(cap)}
+
+
+def probe_filled_usd(markets: Mapping[str, Mapping[str, Any]],
+                     since: float) -> D:
+    """Dollars of every crypto OPENING fill on orders placed at or after
+    `since` -- first quotes and every replenished quote alike. Completions
+    are not counted: one only turns a held leg into a pair that pays $1
+    for at most COMPLETE_MAX_PAIR, so it cannot add loss."""
+    out = ZERO
+    for mk in lane_markets(markets).values():
+        for o in (mk.get("orders") or {}).values():
+            if o.get("stage") == STAGE_OPEN and \
+                    float(o.get("placed_at") or 0) >= since:
+                out += D(str(o.get("filled") or "0")) * D(str(o["px"]))
+    return out
+
+
+def probe_resting_usd(markets: Mapping[str, Mapping[str, Any]]) -> D:
+    """Dollars every resting crypto OPENING bid could still fill, BOTH
+    sides of every market (both can fill)."""
+    return sum((max(ZERO, D(str(o["qty"])) - D(str(o.get("filled") or "0")))
+                * D(str(o["px"]))
+                for mk in lane_markets(markets).values()
+                for o in (mk.get("orders") or {}).values()
+                if o.get("open") and o.get("stage") == STAGE_OPEN), ZERO)
+
+
+def probe_block(p: Mapping[str, Any], markets: Mapping[str, Mapping[str, Any]],
+                slug: str, et_day: str, new_usd: Any = 0) -> Optional[str]:
+    """Why the probe does not allow a NEW opening in `slug` now, or None.
+    Scheduled market, scheduled day, and the hard cumulative cap:
+    opening dollars filled since the probe began + every resting opening
+    bid + `new_usd` (what is about to be ADDED) must fit inside it."""
+    today = (p.get("days") or {}).get(et_day)
+    if today is None:
+        return "probe_day_not_scheduled"
+    if asset_of(slug) not in today:
+        return "probe_market_not_scheduled"
+    try:
+        new = D(str(new_usd or 0))
+        if not new.is_finite() or new < ZERO:
+            return "probe_unreadable"
+        if probe_filled_usd(markets, float(p["since"])) + \
+                probe_resting_usd(markets) + new > \
+                D(str(p["max_cum_fill_usd"])):
+            return "probe_cum_exposure"
+    except Exception:                                    # noqa: BLE001
+        return "probe_unreadable"
+    return None
 
 
 def reward_period(program: Optional[Mapping[str, Any]], et_day: str,
@@ -986,7 +1106,18 @@ def approval_template(sha: str = "<release sha>") -> Dict[str, Any]:
             "alloc_mode": ALLOC_MODE,
             "pool_allocation": pool_scope().get("allocation") or {},
             "payout_scope": pool_scope().get("payout_scope"),
+            "probe": _probe_doc(),
             "combined_max_exposure_usd": "", "taker": False}
+
+
+def _probe_doc(env: Optional[Mapping[str, str]] = None
+               ) -> Optional[Dict[str, Any]]:
+    """The probe as the approval document must repeat it, or None."""
+    p = probe(env)
+    if not p.get("on"):
+        return None
+    return {"id": p["id"], "since": p["since"], "days": p["days"],
+            "max_cum_fill_usd": p["max_cum_fill_usd"]}
 
 
 def combined_cap(env: Optional[Mapping[str, str]] = None) -> Optional[D]:
@@ -1067,6 +1198,24 @@ def arm_state(now: float, env: Optional[Mapping[str, str]] = None
         return no("approval_mismatch:pool_allocation")
     if (a.get("payout_scope") or None) != (sc.get("payout_scope") or None):
         return no("approval_mismatch:payout_scope")
+    raw_probe = str(env.get(PROBE_ENV, "") or "").strip()
+    cfg_probe = _probe_doc(env)
+    if raw_probe and cfg_probe is None:
+        return no("probe_invalid:" + str(probe(env).get("why")))
+    try:
+        ap = a.get("probe")
+        if ap is not None:
+            ap = {"id": str(ap.get("id")), "since": _ts(ap.get("since")),
+                  "days": {str(k): sorted(str(x).lower() for x in v)
+                           for k, v in sorted((ap.get("days") or {}).items())},
+                  "max_cum_fill_usd": str(D(str(ap.get("max_cum_fill_usd"))))}
+        if cfg_probe is not None:
+            cfg_probe = dict(cfg_probe, max_cum_fill_usd=str(
+                D(cfg_probe["max_cum_fill_usd"])))
+    except Exception:                                    # noqa: BLE001
+        return no("approval_mismatch:probe")
+    if ap != cfg_probe:
+        return no("approval_mismatch:probe")
     cap = combined_cap(env)
     try:
         if cap is None or D(str(a.get("combined_max_exposure_usd"))) != cap:

@@ -2975,3 +2975,162 @@ def test_shared_room_binds_even_without_the_lane_hard_budget(lane,
     select(e, v)
     e.step_market(ETH)
     assert {o["qty"] for o in v.live(ETH).values()} == {D("61")}   # 30/0.49
+
+
+# ------------------------------------------------------- payout probe
+
+def probe_env(monkeypatch, days=None, cap="4.40", since=None, **over):
+    doc = {"id": "p1", "since": iso(-60) if since is None else since,
+           "days": {"2026-11-29": ["sol"]} if days is None else days,
+           "max_cum_fill_usd": cap}
+    doc.update(over)
+    monkeypatch.setenv(CR.PROBE_ENV, json.dumps(doc))
+    monkeypatch.setenv(CR.APPROVAL_ENV, json.dumps(approval()))
+    return doc
+
+
+def test_probe_is_off_by_default_and_fails_closed(monkeypatch):
+    assert CR.probe() == {"on": False, "why": "probe_unset"}
+    assert CR.approval_template("x")["probe"] is None
+    for raw, why in (
+            ("{not json", "probe_unreadable"), ("[1]", "probe_unreadable"),
+            (json.dumps({"id": "p", "since": iso(0), "days": {},
+                         "max_cum_fill_usd": "1"}), "probe_unreadable"),
+            (json.dumps({"id": "p", "since": iso(0),
+                         "days": {"2026-11-29": ["sol"]},
+                         "max_cum_fill_usd": "10.01"}),
+             "probe_cap_out_of_range"),
+            (json.dumps({"id": "p", "since": iso(0),
+                         "days": {"2026-11-29": ["sol"]},
+                         "max_cum_fill_usd": "0"}),
+             "probe_cap_out_of_range"),
+            (json.dumps({"id": "p", "since": iso(0),
+                         "days": {"2026-11-29": ["sol"]},
+                         "max_cum_fill_usd": "NaN"}), "probe_unreadable"),
+            (json.dumps({"id": "p", "since": iso(0),
+                         "days": {"not-a-day": ["sol"]},
+                         "max_cum_fill_usd": "1"}), "probe_unreadable"),
+            (json.dumps({"id": "p", "since": iso(0),
+                         "days": {"2026-11-29": ["btc"]},
+                         "max_cum_fill_usd": "1"}),
+             "probe_asset_not_allowed"),
+            (json.dumps({"id": "p", "since": iso(0), "days": {
+                "2026-11-%02d" % d: ["sol"] for d in (26, 27, 28, 29)},
+                "max_cum_fill_usd": "1"}), "probe_too_many_days")):
+        monkeypatch.setenv(CR.PROBE_ENV, raw)
+        assert CR.probe() == {"on": False, "why": why}, raw
+
+
+def test_probe_must_be_repeated_exactly_in_the_approval(monkeypatch):
+    arm_env(monkeypatch)
+    assert CR.arm_state(time.time())["armed"]
+    # configured, not approved
+    doc = {"id": "p1", "since": iso(-60), "days": {"2026-11-29": ["sol"]},
+           "max_cum_fill_usd": "4.40"}
+    monkeypatch.setenv(CR.PROBE_ENV, json.dumps(doc))
+    assert CR.arm_state(time.time())["why"] == "approval_mismatch:probe"
+    # approved as configured
+    monkeypatch.setenv(CR.APPROVAL_ENV, json.dumps(approval()))
+    assert CR.arm_state(time.time())["armed"]
+    # any term changed after approval: a wider cap, another market, a day
+    for k, val in (("max_cum_fill_usd", "9"),
+                   ("days", {"2026-11-29": ["sol", "xrp"]}),
+                   ("days", {"2026-11-30": ["sol"]}), ("id", "p2")):
+        monkeypatch.setenv(CR.PROBE_ENV, json.dumps(dict(doc, **{k: val})))
+        assert CR.arm_state(time.time())["why"] == \
+            "approval_mismatch:probe", k
+    # an unreadable probe disarms rather than silently running without it
+    monkeypatch.setenv(CR.PROBE_ENV, "{not json")
+    assert CR.arm_state(time.time())["why"] == \
+        "probe_invalid:probe_unreadable"
+    # approved, then removed from the configuration
+    monkeypatch.delenv(CR.PROBE_ENV)
+    assert CR.arm_state(time.time())["why"] == "approval_mismatch:probe"
+
+
+def test_probe_opens_only_the_scheduled_market_at_real_terms(
+        econ, monkeypatch):
+    """Real programme terms: the economics gate opens nothing (the blocker
+    test above). An approved probe for SOL today quotes SOL, both sides,
+    at the clip -- and nothing else."""
+    e, v = econ
+    probe_env(monkeypatch)
+    assert CR.arm_state(time.time())["armed"]
+    select(e, v)
+    step_all(e, 2)
+    assert sorted(o["side"] for o in v.live(SOL).values()) == ["NO", "YES"]
+    assert {o["qty"] for o in v.live(SOL).values()} == {D("2")}
+    assert not v.live(ETH) and not v.live(XRP)
+    assert e.crypto_economics_block(ETH) == "probe_market_not_scheduled"
+    assert e.crypto_place_block(ETH, "YES", D("0.47"), D("2"),
+                                "crypto_open", True) == \
+        "probe_market_not_scheduled"
+    assert e.crypto_status()["probe"]["on"] is True
+
+
+def test_probe_does_nothing_off_its_scheduled_day(econ, monkeypatch):
+    e, v = econ
+    probe_env(monkeypatch, days={"2026-11-30": ["sol"]})
+    select(e, v)
+    step_all(e, 2)
+    assert not v.orders
+    assert e.crypto_economics_block(SOL) == "probe_day_not_scheduled"
+
+
+def test_probe_cap_binds_before_the_first_quote(econ, monkeypatch):
+    e, v = econ
+    probe_env(monkeypatch, cap="1.50")      # two 2-lot legs cost ~$1.9
+    select(e, v)
+    step_all(e, 2)
+    assert not v.orders                     # never one side alone
+    assert e.crypto_economics_block(SOL, D("1.88")) == "probe_cum_exposure"
+
+
+def test_probe_cap_counts_every_replenished_fill_and_resting_bid():
+    t0 = 1_000_000.0
+    p = {"on": True, "since": t0, "days": {"2026-11-29": ["sol"]},
+         "max_cum_fill_usd": "4.40"}
+
+    def o(px, qty, filled, placed, stage=CR.STAGE_OPEN, open_=False):
+        return {"px": px, "qty": qty, "filled": filled, "placed_at": placed,
+                "stage": stage, "open": open_}
+    mk = {SOL: {"lane": CR.LANE, "orders": {
+        "old": o("0.50", "2", "2", t0 - 5),             # before the probe
+        "a": o("0.47", "2", "2", t0 + 1),               # 0.94
+        "b": o("0.48", "2", "2", t0 + 900),             # re-quote: 0.96
+        "c": o("0.52", "2", "2", t0 + 950, CR.STAGE_COMPLETE),  # no loss
+        "r1": o("0.47", "2", "1", t0 + 2000, open_=True),       # 0.47 left
+        "r2": o("0.51", "2", "0", t0 + 2000, open_=True)}}}     # 1.02 left
+    assert CR.probe_filled_usd(mk, t0) == D("2.37")     # .94 + .96 + .47
+    assert CR.probe_resting_usd(mk) == D("1.49")        # BOTH sides
+    day = "2026-11-29"
+    assert CR.probe_block(p, mk, SOL, day, D("0.54")) is None   # 4.40
+    assert CR.probe_block(p, mk, SOL, day, D("0.55")) == \
+        "probe_cum_exposure"
+    assert CR.probe_block(p, mk, XRP, day) == "probe_market_not_scheduled"
+    assert CR.probe_block(p, mk, SOL, "2026-11-30") == \
+        "probe_day_not_scheduled"
+    for bad in ("NaN", "-1", "x"):
+        assert CR.probe_block(p, mk, SOL, day, bad) == "probe_unreadable"
+    assert CR.probe_block(dict(p, since=None), mk, SOL, day) == \
+        "probe_unreadable"
+
+
+def test_probe_does_not_waive_the_shared_loss_room(econ, monkeypatch):
+    """Today's room: $7.24 less the $6.50 sports stop leaves $0.74, under
+    one 2-contract leg. The probe waives the reward-economics test only."""
+    e, v = econ
+    probe_env(monkeypatch)
+    room_engine(e, monkeypatch, "7.24")
+    select(e, v)
+    step_all(e, 2)
+    assert not v.orders
+
+
+def test_probe_does_not_waive_the_arming_keys(econ, monkeypatch):
+    e, v = econ
+    probe_env(monkeypatch)
+    monkeypatch.delenv(CR.ARM_ENV)
+    select(e, v)
+    step_all(e, 2)
+    assert not v.orders

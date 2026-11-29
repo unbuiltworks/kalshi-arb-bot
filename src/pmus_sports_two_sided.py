@@ -6117,6 +6117,9 @@ class Engine:
                 "book_estimate_usd": str(CR.book_pnl(markets)["usd"]),
                 "loss_stop": st["loss_stop"], "market_days": st["days"],
                 "modelled_reward_usd": str(self.crypto_modelled_usd()),
+                "probe": (dict(CR.probe(), filled_usd=str(
+                    CR.probe_filled_usd(markets, float(CR.probe()["since"]))))
+                    if CR.probe().get("on") else CR.probe()),
                 "economics": {
                     "scope": CR.pool_scope(), "mode": CR.ALLOC_MODE,
                     "chosen": self.crypto_chosen(),
@@ -6221,7 +6224,7 @@ class Engine:
             return "qty_above_global_clip:%s>%s" % (qty, gl["clip"])
         if time.time() < float(mk.get("crypto_cooldown_until") or 0):
             return "fill_cooldown"
-        eb = self.crypto_economics_block(slug)
+        eb = self.crypto_economics_block(slug, D(str(px)) * D(str(qty)))
         if eb:
             return eb
         try:
@@ -6539,11 +6542,18 @@ class Engine:
                           for o in (m_.get("orders") or {}).values())]
         return CR.choose(opps, holders)
 
-    def crypto_economics_block(self, slug: str) -> Optional[str]:
+    def crypto_economics_block(self, slug: str, new_leg_usd: Any = 0
+                               ) -> Optional[str]:
         """Why the reward economics forbid a NEW opening here, or None.
-        No fresh evaluation is a refusal."""
+        No fresh evaluation is a refusal. A configured, approved PAYOUT
+        PROBE replaces the pool-scope / floor test with its own schedule
+        and hard cumulative cap (CR.probe_block) -- and nothing else."""
         if not CR.ECON_GATE:
             return None
+        pr = CR.probe()
+        if pr.get("on"):
+            return CR.probe_block(pr, self.b.d.get("markets") or {}, slug,
+                                  et_clock(time.time())[0], new_leg_usd)
         o = (self.__dict__.get("_crypto_opps") or {}).get(slug)
         if o is None or time.monotonic() - float(o.get("t") or 0) > \
                 CR.OPP_MAX_AGE_S:
@@ -6702,7 +6712,14 @@ class Engine:
                              arm["armed"], rule, opp)
         want: Dict[str, Any] = {}
         why: Dict[str, Any] = {}
-        eb = None if block else self.crypto_economics_block(slug)
+        legs_ = [q[s_]["px"] * q[s_]["qty"] for s_ in ("YES", "NO")
+                 if q.get(s_) and q[s_]["role"] == "open"]
+        # what these quotes ADD to this market's resting openings
+        eb = None if block else self.crypto_economics_block(
+            slug, max(D(0), sum(legs_, D(0)) - sum(
+                (r_[1] * r_[2] for r_, o in zip(
+                    resting, open_orders.values())
+                 if o.get("stage") == CR.STAGE_OPEN), D(0))))
         for side in ("YES", "NO"):
             tg = q.get(side)
             why[side] = q.get("why_" + side) or q.get("why")
