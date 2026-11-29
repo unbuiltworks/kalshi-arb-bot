@@ -1,0 +1,180 @@
+"""Kalshi tennis fair (src/pmus_tennis_kalshi.py, default OFF)."""
+import json
+from decimal import Decimal as D
+
+import pytest
+
+from src import pmus_tennis_kalshi as K
+
+US_DESC = ("This market will settle to the winner of the Robert Guna vs Cem "
+           "Ilkel ATP match. If the match does not begin due to a walkover, "
+           "withdrawal, or cancellation, the market will settle to the last "
+           "fair market price. If a player retires or is disqualified during "
+           "the match, the market will settle to the official winner of the "
+           "match.")
+SLUG = "aec-atp-robgun-cemilk-2026-11-29"
+PRIM = ("If {y} wins the Guna vs Ilkel professional tennis match in the 2026 "
+        "ATP Challenger Chisinau after a ball has been played, then the "
+        "market resolves to Yes.")
+SEC_FAIR = ("If the match does not occur (signaled by a ball being played) "
+            "due to a player injury, walkover, forfeiture, or any other "
+            "cancellation (all before the match starts), the market will "
+            "resolve to a fair price in accordance with the rules.")
+SEC_HALF = ("If the match does not occur (signaled by a ball being played) "
+            "due to a player injury, walkover, forfeiture, or any other "
+            "cancellation (all before the match starts), all markets will "
+            "resolve to $0.50.")
+
+
+def pm(yes="Robert Guna", no="Cem Ilkel", start="2026-11-29T13:30:00Z",
+       desc=US_DESC):
+    return {"outcomes": json.dumps([yes, no]), "description": desc,
+            "gameStartTime": start, "sportsMarketType": "tennis_match_winner",
+            "marketSides": [{"long": True, "team": {"name": yes}},
+                            {"long": False, "team": {"name": no}}]}
+
+
+def kev(names=("Cem Ilkel", "Robert Guna"), ser="KXATPCHALLENGERMATCH",
+        day="26NOV29", sec=SEC_FAIR, status="active"):
+    evt = f"{ser}-{day}GUNILK"
+    return {"event_ticker": evt, "markets": [
+        {"ticker": f"{evt}-{n.split()[-1][:3].upper()}", "yes_sub_title": n,
+         "status": status, "rules_primary": PRIM.format(y=n),
+         "rules_secondary": sec} for n in names]}
+
+
+def test_maps_both_full_names_one_to_one_in_either_order():
+    assert K.resolve(SLUG, pm(), [kev()]) == \
+        "KXATPCHALLENGERMATCH-26NOV29GUNILK-GUN"
+    assert K.resolve(SLUG, pm(), [kev(("Robert Guna", "Cem Ilkel"))]) == \
+        "KXATPCHALLENGERMATCH-26NOV29GUNILK-GUN"
+
+
+@pytest.mark.parametrize("events,why", [
+    ([kev(("R. Guna", "Cem Ilkel"))], "kalshi_not_listed"),     # surname only
+    ([kev(("Robert Guna", "Other Player"))], "kalshi_not_listed"),
+    ([kev(day="26NOV27")], "kalshi_not_listed"),               # date
+    ([kev(ser="KXITFMATCH")], "kalshi_not_listed"),            # wrong series
+    ([kev(), kev(day="26NOV30")], "kalshi_ambiguous_2"),
+    ([kev(sec=SEC_HALF)], "kalshi_walkover_pays_otherwise"),
+    ([kev(sec="nothing")], "kalshi_walkover_clause_missing"),
+    ([kev(status="closed")], "kalshi_not_listed"),
+])
+def test_refuses_anything_not_exact(events, why):
+    info = {}
+    assert K.resolve(SLUG, pm(), events, info) is None
+    assert info["why"] == why
+
+
+def test_refuses_unverified_us_text_doubles_and_unmapped_leagues():
+    info = {}
+    assert K.resolve(SLUG, pm(desc="settles to the winner"), [kev()],
+                     info) is None and info["why"] == "us_settlement_unverified"
+    assert K.resolve("aec-utr-robgun-cemilk-2026-11-29", pm(), [kev()],
+                     info) is None
+    assert K.resolve("aec-atpdb-a-b-2026-11-29", pm(), [kev()], info) is None
+
+
+def test_itf_is_in_play_only():
+    slug = "aec-itfme-robgun-cemilk-2026-11-29"
+    info = {}
+    assert K.resolve(slug, pm(), [kev(ser="KXITFMATCH", sec=SEC_HALF)],
+                     info) and info["in_play_only"] is True
+    q = {"bid": .5, "ask": .51, "bid_size": 500, "ask_size": 500, "t": 100}
+    assert K.fair(q, 100, .5, .51, live=False, in_play_only=True)[1] == \
+        "kalshi_walkover_rule_differs_prematch"
+    assert K.fair(q, 100, .5, .51, live=True, in_play_only=True)[0]
+
+
+def test_fair_gates_and_band_at_least_half_the_spread():
+    q = {"bid": .60, "ask": .62, "bid_size": 500, "ask_size": 500, "t": 100}
+    f, why = K.fair(q, 101, .60, .62, live=True, in_play_only=False)
+    assert why is None and abs(f["lo"] - .60) < 1e-9 and \
+        abs(f["hi"] - .62) < 1e-9
+    q1 = dict(q, ask=.605)
+    f, _ = K.fair(q1, 101, .60, .62, live=True, in_play_only=False)
+    assert abs(f["hi"] - f["lo"] - 0.01) < 1e-9          # MIN_BAND floor
+    for qq, now, ub, ua, why in [
+            (None, 100, .6, .62, "kalshi_no_quote"),
+            (q, 106, .6, .62, "kalshi_stale"),
+            (dict(q, ask=.64), 100, .6, .62, "kalshi_wide"),
+            (dict(q, bid_size=50), 100, .6, .62, "kalshi_thin"),
+            (dict(q, bid=.0, ask=.02), 100, .0, .02, "kalshi_one_sided"),
+            (dict(q, bid=.96, ask=.97), 100, .96, .97,
+             "kalshi_fair_outside_band"),
+            (q, 100, None, None, "us_book_unreadable"),
+            (q, 100, .37, .39, "kalshi_venues_disagree")]:
+        assert K.fair(qq, now, ub, ua, live=True, in_play_only=False) == \
+            (None, why)
+
+
+def test_reader_maps_polls_and_prices_from_public_gets_only():
+    calls = []
+
+    def get(path):
+        calls.append(path)
+        if path.startswith("/events?series_ticker=KXATPCHALLENGERMATCH"):
+            return {"events": [kev()]}
+        if path.startswith("/events"):
+            return {"events": []}
+        return {"markets": [{"ticker": "KXATPCHALLENGERMATCH-26NOV29GUNILK-GUN",
+                             "status": "active", "yes_bid_dollars": "0.78",
+                             "yes_ask_dollars": "0.79",
+                             "yes_bid_size_fp": "900",
+                             "yes_ask_size_fp": "800"}]}
+    r = K.Reader(get, clock=lambda: 50.0)
+    r.note(SLUG, pm())
+    r.poll_once()
+    f, why = r.fair(SLUG, .78, .79, live=True)
+    assert why is None and abs(f["mid"] - .785) < 1e-9
+    assert all(c.startswith(("/events?", "/markets?tickers=")) for c in calls)
+    assert r.fair("aec-atp-x-y-2026-11-29", .5, .51, live=True)[1] == \
+        "kalshi_unmapped"
+
+
+def test_engine_hook_off_by_default_and_only_fills_a_missing_intl_fair(
+        monkeypatch):
+    from src import pmus_sports_two_sided as M
+
+    class R:
+        def fair(self, slug, ub, ua, live):
+            if not live:
+                return None, "kalshi_walkover_rule_differs_prematch"
+            return {"mid": .7, "lo": .69, "hi": .71, "spread": .02}, None
+
+    class WS:
+        def fresh_bbo(self, slug):
+            return {"bid": D("0.69"), "ask": D("0.71")}
+
+    class V:
+        ws = WS()
+        states = {SLUG: {"live": True, "period": "S1"}}
+
+    class E:
+        intl_fair = M.Engine.intl_fair
+        _intl_fair_core = M.Engine._intl_fair_core
+        _kalshi_tennis_fair = M.Engine._kalshi_tennis_fair
+        guard = None
+        v = V()
+
+    monkeypatch.setattr(K, "reader", lambda: R())
+    e = E()
+    monkeypatch.setattr(M, "RN1_TENNIS_KALSHI", False)
+    assert e.intl_fair(SLUG) is None
+    monkeypatch.setattr(M, "RN1_TENNIS_KALSHI", True)
+    assert e.intl_fair(SLUG) == D("0.7")
+    assert e._kalshi_band[SLUG] == (D("0.69"), D("0.71"))
+    assert e.intl_fair("aec-nba-a-b-2026-11-29") is None   # tennis only
+    e.v.states = {SLUG: {"live": True, "period": "NS"}}
+    assert e.intl_fair(SLUG) is None                     # not in play
+    assert SLUG not in e._kalshi_band
+
+
+def test_flags_default_off(monkeypatch):
+    monkeypatch.delenv("PMUS_RN1_TENNIS", raising=False)
+    monkeypatch.setenv("PMUS_RN1_TENNIS_KALSHI", "1")
+    assert K.enabled() is False
+    monkeypatch.setenv("PMUS_RN1_TENNIS", "1")
+    assert K.enabled() is True
+    monkeypatch.setenv("PMUS_RN1_TENNIS_KALSHI_MAX_AGE_S", "30")
+    assert K.max_age_s() == 5.0                          # never above 5 s

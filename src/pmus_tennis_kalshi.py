@@ -1,0 +1,357 @@
+"""Kalshi public order book as the independent tennis fair (29 Nov 2026).
+
+Default OFF. Active only with BOTH PMUS_RN1_TENNIS=1 and
+PMUS_RN1_TENNIS_KALSHI=1. With either flag off, no caller reaches this module
+and the controller behaves exactly as before.
+
+WHY (analysis/l5/sports/MORNING_COVERAGE_20261129.md). On 29 Nov the US venue
+listed no ATP or WTA main-tour matches, and the international venue listed
+few of the ATP Challenger and ITF matches. Kalshi listed 31 of 35 ATP
+Challenger matches, mapped one-to-one with names and price verified. Its
+spread was 1c at the median and its mid sat 0c from the US mid at the
+median.
+
+Kalshi does NOT lead the US venue: it had already moved for 59% of US moves,
+against 83.5% for the international venue. So it is used only as a
+CONSERVATIVE fair, never as a signal.
+
+Every function here can only REFUSE; nothing raises a limit, and the 2c edge
+rule is applied by the controller to the band this module returns.
+
+(a) mapping `resolve`: the Kalshi event of the US league's own series. Both
+    players must match one-to-one by their full order-free name words; a
+    surname alone never matches. The Kalshi event date must be within one
+    day of the US start, and EXACTLY ONE event must match across the
+    series. The ticker returned is that of the US YES player.
+(b) settlement `SETTLEMENT` plus `settlement_why`: read from the Kalshi
+    market's OWN rule text at resolve time, never assumed. The text must say
+    the market resolves on a win "after a ball has been played", and its
+    walkover clause must be the one the table expects. The US text must
+    carry the official-winner retirement clause (pmus_tennis.us_settlement_ok).
+    Kalshi ITF pays a walkover at $0.50 against the US last fair price, so it
+    is compatible in play only. pmus_tennis.open_why already refuses every
+    pre-match opening, and `fair` refuses an ITF fair before the match as a
+    second line.
+(c) quality `fair`: the quote must be two-sided, spread <= MAX_SPREAD
+    (0.03), size at both bests >= MIN_DEPTH contracts, read <= MAX_AGE_S (5 s)
+    ago, mid inside 5c..95c, and the mid within MAX_GAP (0.10) of the US mid
+    (an orientation check by price). The band is mid +/- max(half the spread,
+    MIN_BAND), so the YES side is priced from at most the Kalshi bid and the
+    NO side from at least the Kalshi ask.
+"""
+from __future__ import annotations
+
+import os
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+
+from src import pmus_tennis as TN
+
+#: US league -> Kalshi series that may list its singles matches.
+SERIES: Dict[str, Tuple[str, ...]] = {
+    "atp": ("KXATPMATCH", "KXATPCHALLENGERMATCH"),
+    "wta": ("KXWTAMATCH", "KXWTACHALLENGERMATCH"),
+    "itfme": ("KXITFMATCH",),
+    "itfwo": ("KXITFWMATCH",),
+}
+#: per-series settlement as read on 29 Nov; re-verified from each market's
+#: own text at resolve time. walkover: what a match that never starts pays.
+#: in_play_only: the walkover rule differs from the US (last fair price).
+SETTLEMENT: Dict[str, Dict[str, Any]] = {
+    "KXATPMATCH": {"walkover": "fair price", "in_play_only": False},
+    "KXATPCHALLENGERMATCH": {"walkover": "fair price", "in_play_only": False},
+    "KXWTAMATCH": {"walkover": "fair price", "in_play_only": False},
+    "KXWTACHALLENGERMATCH": {"walkover": "fair price",
+                             "in_play_only": False},
+    "KXITFMATCH": {"walkover": "$0.50", "in_play_only": True},
+    "KXITFWMATCH": {"walkover": "$0.50", "in_play_only": True},
+}
+WIN_CLAUSE = "after a ball has been played"
+WALKOVER_CLAUSE = "walkover, forfeiture, or any other cancellation"
+KALSHI = "https://api.elections.kalshi.com/trade-api/v2"
+
+
+def _f(name: str, default: str) -> float:
+    try:
+        return float(os.getenv(name, default))
+    except ValueError:
+        return float(default)
+
+
+def enabled() -> bool:
+    return os.getenv("PMUS_RN1_TENNIS", "0").strip() == "1" and \
+        os.getenv("PMUS_RN1_TENNIS_KALSHI", "0").strip() == "1"
+
+
+def max_spread() -> float:
+    return _f("PMUS_RN1_TENNIS_KALSHI_MAX_SPREAD", "0.03")
+
+
+def min_depth() -> float:
+    return _f("PMUS_RN1_TENNIS_KALSHI_MIN_DEPTH", "100")
+
+
+def max_age_s() -> float:
+    return min(5.0, _f("PMUS_RN1_TENNIS_KALSHI_MAX_AGE_S", "5"))
+
+
+def min_band() -> float:
+    return _f("PMUS_RN1_TENNIS_KALSHI_MIN_BAND", "0.005")
+
+
+def max_gap() -> float:
+    return _f("PMUS_RN1_TENNIS_KALSHI_MAX_GAP", "0.10")
+
+
+def series_of(ticker: Any) -> str:
+    return str(ticker or "").split("-", 1)[0]
+
+
+def kalshi_date(event_ticker: Any) -> Optional[datetime]:
+    """26NOV29 in SERIES-26NOV29GUNILK -> 2026-11-29 (UTC midnight)."""
+    try:
+        part = str(event_ticker).split("-")[1][:7]
+        return datetime.strptime(part, "%y%b%d").replace(tzinfo=timezone.utc)
+    except (IndexError, ValueError):
+        return None
+
+
+def settlement_why(km: Mapping[str, Any]) -> Optional[str]:
+    """Why this Kalshi market's own rule text is not the verified one."""
+    ser = series_of(km.get("ticker"))
+    row = SETTLEMENT.get(ser)
+    if row is None:
+        return "kalshi_series_settlement_unverified"
+    prim = " ".join(str(km.get("rules_primary") or "").split()).lower()
+    sec = " ".join(str(km.get("rules_secondary") or "").split()).lower()
+    if WIN_CLAUSE not in prim or "doubles" in prim + sec:
+        return "kalshi_win_clause_missing"
+    if WALKOVER_CLAUSE not in sec:
+        return "kalshi_walkover_clause_missing"
+    pays = sec.split(WALKOVER_CLAUSE, 1)[1][:120]
+    if row["walkover"] not in pays:
+        return "kalshi_walkover_pays_otherwise"
+    other = "$0.50" if row["walkover"] == "fair price" else "fair price"
+    if other in pays:
+        return "kalshi_walkover_ambiguous"
+    return None
+
+
+def resolve(slug: str, pm_market: Optional[Mapping[str, Any]],
+            events: List[Mapping[str, Any]],
+            info: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    """Kalshi ticker pricing the US YES player of `slug`, or None.
+    `events`: Kalshi events of this league's series with nested markets."""
+    info = {} if info is None else info
+    lg = TN.league_of(slug)
+    if lg not in SERIES:
+        info["why"] = "kalshi_no_series_for_league"
+        return None
+    if not pm_market or not TN.us_settlement_ok(pm_market):
+        info["why"] = "us_settlement_unverified"
+        return None
+    pl = TN.us_players(pm_market)
+    if not pl or any("/" in p for p in pl):
+        info["why"] = "us_players_unreadable"
+        return None
+    yes_w, no_w = TN.words(pl[0]), TN.words(pl[1])
+    if len(yes_w) < 2 or len(no_w) < 2 or yes_w == no_w:
+        info["why"] = "us_names_not_full"
+        return None
+    t0 = TN._when(pm_market.get("gameStartTime"))
+    hits = []
+    for ev in events or []:
+        evt = str(ev.get("event_ticker") or "")
+        if series_of(evt) not in SERIES[lg]:
+            continue
+        kd = kalshi_date(evt)
+        if t0 is None or kd is None or \
+                abs(kd - t0.replace(hour=0, minute=0, second=0,
+                                    microsecond=0)) > timedelta(days=1):
+            continue
+        ms = [m for m in ev.get("markets") or []
+              if m.get("status") in ("active", "open")]
+        if len(ms) != 2:
+            continue
+        wa, wb = TN.words(ms[0].get("yes_sub_title")), \
+            TN.words(ms[1].get("yes_sub_title"))
+        if wa == yes_w and wb == no_w:
+            hits.append(ms[0])
+        elif wb == yes_w and wa == no_w:
+            hits.append(ms[1])
+    if len(hits) != 1:
+        info["why"] = "kalshi_not_listed" if not hits else \
+            "kalshi_ambiguous_%d" % len(hits)
+        return None
+    why = settlement_why(hits[0])
+    if why:
+        info["why"] = why
+        return None
+    info["why"] = None
+    info["in_play_only"] = SETTLEMENT[series_of(hits[0]["ticker"])][
+        "in_play_only"]
+    return str(hits[0]["ticker"])
+
+
+def fair(q: Optional[Mapping[str, Any]], now: float, us_bid: Any,
+         us_ask: Any, *, live: bool, in_play_only: bool
+         ) -> Tuple[Optional[Dict[str, float]], Optional[str]]:
+    """({"mid","lo","hi","spread"}, None) or (None, why). Pure."""
+    if not q:
+        return None, "kalshi_no_quote"
+    if in_play_only and not live:
+        return None, "kalshi_walkover_rule_differs_prematch"
+    try:
+        b, a = float(q["bid"]), float(q["ask"])
+        bs, as_ = float(q["bid_size"]), float(q["ask_size"])
+        age = now - float(q["t"])
+    except (KeyError, TypeError, ValueError):
+        return None, "kalshi_quote_unreadable"
+    if age > max_age_s() or age < -1.0:
+        return None, "kalshi_stale"
+    if not (0 < b < a < 1):
+        return None, "kalshi_one_sided"
+    sp = a - b
+    if sp > max_spread() + 1e-9:
+        return None, "kalshi_wide"
+    if min(bs, as_) < min_depth():
+        return None, "kalshi_thin"
+    mid = (a + b) / 2
+    if not 0.05 <= mid <= 0.95:
+        return None, "kalshi_fair_outside_band"
+    try:
+        ub, ua = float(us_bid), float(us_ask)
+    except (TypeError, ValueError):
+        return None, "us_book_unreadable"
+    if not ua > ub:
+        return None, "us_book_unreadable"
+    if abs((ub + ua) / 2 - mid) > max_gap() + 1e-9:
+        return None, "kalshi_venues_disagree"
+    band = max(sp / 2, min_band())
+    return {"mid": mid, "lo": mid - band, "hi": mid + band,
+            "spread": sp}, None
+
+
+def _get(path: str, timeout: float = 8.0) -> Any:
+    import json
+    import urllib.request
+    req = urllib.request.Request(KALSHI + path,
+                                 headers={"Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode())
+
+
+class Reader:
+    """Read-only Kalshi poller: series listings (slow) and batched top of
+    book (fast) for the tickers of noted markets. No key, GETs only."""
+
+    def __init__(self, get_json: Callable[[str], Any] = _get, *,
+                 clock: Callable[[], float] = time.time,
+                 list_ttl_s: float = 600.0, poll_s: float = 1.0):
+        self.get, self.clock = get_json, clock
+        self.list_ttl, self.poll_s = list_ttl_s, poll_s
+        self._lists: Dict[str, Tuple[float, list]] = {}
+        self.pending: Dict[str, Mapping[str, Any]] = {}
+        self.mapped: Dict[str, Optional[Dict[str, Any]]] = {}
+        self.top: Dict[str, Dict[str, Any]] = {}
+        self.stats = {"polls": 0, "errors": 0, "last_err": None}
+        self._lock = threading.Lock()
+        self._th: Optional[threading.Thread] = None
+        self.stop = False
+
+    def note(self, slug: str, pm_market: Mapping[str, Any]) -> None:
+        with self._lock:
+            if slug not in self.mapped:
+                self.pending[slug] = pm_market
+
+    def events(self, series: str) -> list:
+        hit = self._lists.get(series)
+        if hit and self.clock() - hit[0] < self.list_ttl:
+            return hit[1]
+        rows: list = []
+        cursor = ""
+        for _ in range(10):
+            d = self.get(f"/events?series_ticker={series}&status=open"
+                         f"&with_nested_markets=true&limit=200"
+                         + (f"&cursor={cursor}" if cursor else "")) or {}
+            rows.extend(d.get("events") or [])
+            cursor = d.get("cursor") or ""
+            if not cursor:
+                break
+        self._lists[series] = (self.clock(), rows)
+        return rows
+
+    def resolve_pending(self) -> None:
+        with self._lock:
+            todo = list(self.pending.items())
+            self.pending.clear()
+        for slug, m in todo:
+            info: Dict[str, Any] = {}
+            try:
+                evs = [e for s in SERIES.get(TN.league_of(slug), ())
+                       for e in self.events(s)]
+                tk = resolve(slug, m, evs, info)
+            except Exception as exc:                      # noqa: BLE001
+                tk, info["why"] = None, f"error:{type(exc).__name__}"
+            self.mapped[slug] = {**info, "ticker": tk}
+
+    def poll_once(self) -> None:
+        self.resolve_pending()
+        want = sorted({v["ticker"] for v in self.mapped.values()
+                       if v and v.get("ticker")})
+        for i in range(0, len(want), 50):
+            chunk = want[i:i + 50]
+            try:
+                d = self.get("/markets?tickers=" + ",".join(chunk)) or {}
+                now = self.clock()
+                for km in d.get("markets") or []:
+                    if km.get("status") not in ("active", "open"):
+                        self.top.pop(str(km.get("ticker")), None)
+                        continue
+                    try:
+                        self.top[str(km["ticker"])] = {
+                            "bid": float(km["yes_bid_dollars"]),
+                            "ask": float(km["yes_ask_dollars"]),
+                            "bid_size": float(km["yes_bid_size_fp"]),
+                            "ask_size": float(km["yes_ask_size_fp"]),
+                            "t": now}
+                    except (KeyError, TypeError, ValueError):
+                        self.top.pop(str(km.get("ticker")), None)
+                self.stats["polls"] += 1
+            except Exception as exc:                      # noqa: BLE001
+                self.stats["errors"] += 1
+                self.stats["last_err"] = f"{type(exc).__name__}"[:60]
+
+    def fair(self, slug: str, us_bid: Any, us_ask: Any, *, live: bool
+             ) -> Tuple[Optional[Dict[str, float]], Optional[str]]:
+        mp = self.mapped.get(slug)
+        if not mp or not mp.get("ticker"):
+            return None, (mp or {}).get("why") or "kalshi_unmapped"
+        return fair(self.top.get(mp["ticker"]), self.clock(), us_bid,
+                    us_ask, live=live,
+                    in_play_only=bool(mp.get("in_play_only", True)))
+
+    def _run(self) -> None:
+        while not self.stop:
+            self.poll_once()
+            time.sleep(self.poll_s)
+
+    def start(self) -> None:
+        if self._th is None:
+            self._th = threading.Thread(target=self._run, daemon=True,
+                                        name="kalshi-tennis")
+            self._th.start()
+
+
+_READER: Optional[Reader] = None
+
+
+def reader() -> Reader:
+    """The process reader, started on first use (flag on only)."""
+    global _READER
+    if _READER is None:
+        _READER = Reader()
+        _READER.start()
+    return _READER
