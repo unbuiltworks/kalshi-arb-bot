@@ -20,6 +20,7 @@ short timers so it fires inside the scenario), AB_ROUNDS (default 40),
 AB_REPORT=1 (heartbeats), AB_SAFETY=1 (safety checks),
 AB_PILOT=<usd> (campaign loss stop in force, counting resting bids),
 AB_EXACT0=1 (PMUS_RN1_LOSS_STOP_EXACT off where the tree has it),
+AB_WAL0=1 (PMUS_TWO_SIDED_RESERVATION_WAL off where the tree has it),
 AB_STRIP_CRYPTO_HB=1 (drop the additive `"crypto":{"on":false}` heartbeat
 key before comparing against a tree that predates the crypto lane).
 29 Nov 2026: c173371c9 against the integrated sports + crypto tree --
@@ -82,6 +83,8 @@ if os.getenv("AB_GATE") == "1":
     M.FINAL_GATE = True
 if os.getenv("AB_EXACT0") == "1" and hasattr(M, "RN1_LOSS_STOP_EXACT"):
     M.RN1_LOSS_STOP_EXACT = False             # the earlier stop arithmetic
+if os.getenv("AB_WAL0") == "1" and hasattr(M, "RESERVATION_WAL"):
+    M.RESERVATION_WAL = False                 # the earlier order of writes
 if os.getenv("AB_PILOT"):
     M.PILOT_LOSS_USD = D(os.environ["AB_PILOT"])   # campaign stop in force
 NR = int(os.getenv("AB_ROUNDS", "40"))

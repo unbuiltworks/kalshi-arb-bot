@@ -646,13 +646,15 @@ class Sim:
     final gate for both lanes, plus the crypto lane's campaign bound at its
     own choke point."""
 
-    def __init__(self, e, rng, room, lanes):
+    def __init__(self, e, rng, room, lanes, n_sports=3, sizes=(1, 2, 5, 10)):
         self.e, self.rng, self.room, self.lanes = e, rng, room, lanes
         self.n = 0
-        self.sports = [self.new("sports") for _ in range(3)]
+        self.sizes = sizes
+        self.sports = [self.new("sports") for _ in range(n_sports)]
         self.crypto = [self.new("crypto") for _ in range(3)]
         self.res = []
         self.sent = {"sports": 0, "crypto": 0}
+        self.restart, self.restarts = None, 0
         e.account_risk = lambda fresh=False: {
             "ok": True, "lane_cap_usd": "100000",
             "loss_room_usd": str(self.room_now())}
@@ -692,16 +694,23 @@ class Sim:
         slug = rng.choice(self.slugs(lane))
         if act == "open":
             side, px = rng.choice(["YES", "NO"]), rng.choice(PX)
-            qty = D(rng.choice([1, 2, 5, 10]))
+            qty = D(rng.choice(self.sizes))
             stage = "rn1_open" if lane == "sports" else "crypto_open"
             if not self.allowed(lane, slug, side, px, qty, stage):
                 return
             self.sent[lane] += 1
             if rng.random() < 0.3:      # in flight, or outcome unknown
                 rid = e.reserve_order(slug, side, px, qty, stage)
+                e.b.save()              # write-ahead, as Engine.place does
                 if rng.random() < 0.5:
                     e.reservation_uncertain(rid, RuntimeError("timeout"))
                 self.res.append((rid, slug, side, px, qty, stage))
+                if self.restart is not None and rng.random() < 0.25:
+                    # the process dies between "sent" and "answered" and
+                    # comes back on the book it wrote
+                    e.b.save()
+                    self.e = self.restart(e)
+                    self.restarts += 1
             else:
                 self.book(slug, side, px, qty, stage)
         elif act == "resolve" and self.res:
@@ -794,12 +803,13 @@ def stops(tmp_path, monkeypatch):
     out of the way, so that the LOSS STOPS are what binds."""
     made = []
 
-    def make(pstop, pilot, cstop, room):
+    def make(pstop, pilot, cstop, room, real_caps=False):
         monkeypatch.setattr(RN1, "ON", True)
-        for k in ("PER_MARKET_USD", "RESIDUAL_CAP_USD", "TOTAL_SPEND_USD",
-                  "TOTAL_UNMATCHED_USD"):
-            monkeypatch.setattr(RN1, k, D("100000"))
-        monkeypatch.setattr(M, "rn1_max_clip", lambda: D("10"))
+        if not real_caps:
+            for k in ("PER_MARKET_USD", "RESIDUAL_CAP_USD",
+                      "TOTAL_SPEND_USD", "TOTAL_UNMATCHED_USD"):
+                monkeypatch.setattr(RN1, k, D("100000"))
+            monkeypatch.setattr(M, "rn1_max_clip", lambda: D("10"))
         monkeypatch.setattr(M, "PILOT_LOSS_USD", pilot)
         monkeypatch.setattr(M, "ACCOUNT_RISK_ON", True)
         monkeypatch.setattr(CR, "LOSS_STOP_USD", D(str(cstop)))
@@ -1235,3 +1245,630 @@ def test_the_late_cutoff_reads_the_games_state_for_a_line_market(
     mt.res[SPREAD]["game_start"] = mt.clock() - 60
     assert mt.admit_why(SPREAD, guard=g, state=st.get(SPREAD)) == \
         "in_play_without_event_state"
+
+
+# =====================================================================
+# 5. scaling round (scheduler, batch, private stream, 8 / 16 / 32 markets)
+# =====================================================================
+from src import pmus_batch_orders as BO  # noqa: E402
+from src import pmus_private_ws as PWS  # noqa: E402
+from src import pmus_request_budget as RB  # noqa: E402
+from src import pmus_request_scheduler as RS  # noqa: E402
+from src import pmus_sports_scale as SC  # noqa: E402
+from tests.test_pmus_batch_orders import (  # noqa: E402,F401
+    MK as BMK, _meter, _posts, bat, four)
+from tests.test_pmus_sports_continuous_controller import (  # noqa: E402,F401
+    eng)
+
+
+def test_scaling_flags_default_off_and_change_no_limit():
+    assert not (BO.ON or BO.CANCEL_ON or PWS.ON or SC.ON or SC.INSIDE
+                or SC.PAIR_REOPEN or RS.enabled())
+    assert type(RB.from_env()) is RB.RequestBudget
+    assert M.MAX_MARKETS == 3 and M.rn1_max_clip() == D("2")
+    assert (RN1.PER_MARKET_USD, RN1.RESIDUAL_CAP_USD, RN1.PAIR_CAP) == \
+        (D("8"), D("3"), D("0.97"))
+    assert M.RN1_LOSS_STOP_EXACT and M.RN1_LOSS_STOP_COUNTS_RESTING
+    assert M.portfolio_loss_stop() is None
+
+
+class _Clk:
+    def __init__(self):
+        self.t = 0.0
+
+    def clock(self):
+        return self.t
+
+    def sleep(self, d):
+        self.t += d
+
+
+def test_scheduler_never_refuses_a_cancel_or_exact_read_in_a_safety_context():
+    """Review finding (fixed): inside a safety context (the audit's orphan
+    cancel, a completion's read) the scheduler treated a cancel / exact
+    order read as a deferrable SAFETY read and could refuse it after the
+    safety wait. The plain budget always sends it; so does the scheduler
+    now, first in line and within the cancel bound, even in a 429
+    cool-down with the bucket deep in deficit."""
+    c = _Clk()
+    b = RS.PriorityBudget(clock=c.clock, sleep=c.sleep, cancel_wait_s=0.5,
+                          safety_wait_s=3.0)
+    for _ in range(12):                         # bucket far into deficit
+        b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+    b.note_429()
+    waits = []
+    with b.safety(max_wait_s=1.0):
+        for path, m in (("/v1/order/x/cancel", "POST"),
+                        ("/v1/orders/batched/cancel", "POST"),
+                        ("/v1/order/x", "GET"), ("/v1/orders/open", "GET")):
+            t0 = c.t
+            b.acquire_route("critical", m, path)        # never raises
+            waits.append(c.t - t0)
+        # a real safety READ in the same state is deferred, not overdrawn
+        with pytest.raises(RB.BudgetDeferred):
+            b.acquire_route("safety", "GET", "/v1/portfolio/positions")
+    assert max(waits) <= 0.5 + 0.11
+    # through the transport, as the engine calls it
+    sent = []
+    inner = type("I", (), {"request": lambda self, m, p, *a, **k:
+                           sent.append((m, p)) or {}})()
+    t = RB.GovernedTransport(inner, b)
+    with b.safety():
+        t.request("POST", "/v1/order/abc/cancel", {"marketSlug": "s"})
+    assert sent == [("POST", "/v1/order/abc/cancel")]
+
+
+def test_scheduler_under_exhaustion_orders_and_bounds_every_class():
+    """An opening flood with the bucket empty: every cancel goes within its
+    bound, completions are served before openings, status reads are never
+    refused and wait at most their cap, openings are refused (nothing
+    sent) and never take the cancel reserve."""
+    c = _Clk()
+    b = RS.PriorityBudget(clock=c.clock, sleep=c.sleep)
+    worst = {"cancel": 0.0, "status": 0.0, "completion": 0.0}
+    refused = {"opening": 0, "completion": 0}
+    for i in range(400):
+        for _ in range(3):
+            try:
+                with b.lane("opening", "m%d" % (i % 32)):
+                    b.acquire_route("normal", "POST", "/v1/orders")
+            except RB.BudgetDeferred:
+                refused["opening"] += 1
+        if i % 4 == 0:
+            t0 = c.t
+            with b.lane("cancel", "m1"):
+                b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+            worst["cancel"] = max(worst["cancel"], c.t - t0)
+        if i % 5 == 0:
+            t0 = c.t
+            b.acquire_route("critical", "GET", "/v1/order/x")
+            worst["status"] = max(worst["status"], c.t - t0)
+        if i % 7 == 0:
+            t0 = c.t
+            try:
+                with b.lane("completion", "m2"):
+                    b.acquire_route("normal", "POST", "/v1/orders")
+            except RB.BudgetDeferred:
+                refused["completion"] += 1
+            worst["completion"] = max(worst["completion"], c.t - t0)
+        c.t += 0.05
+    assert worst["cancel"] <= b.cancel_wait_s + 0.11
+    assert worst["status"] <= b.status_wait_s + 0.11
+    assert worst["completion"] <= b.normal_wait_s + 0.11
+    assert refused["opening"] > 500
+    st = b.stats["by_priority"]
+    assert st["cancel"] == 100 and st["status"] == 80
+    # completions got through far more often than openings did
+    done_c = st["completion"] / 58.0
+    done_o = st["opening"] / 1200.0
+    assert done_c > 3 * done_o
+
+
+def test_a_batch_cannot_pass_the_portfolio_stop_as_a_whole(bat, monkeypatch):
+    """Children are judged one after another with the earlier ones
+    reserved, under the EXACT valuation and the portfolio stop: the batch
+    as a whole (true worst case, reserved children included, crypto
+    included) stays inside it; a refused child is not in the request;
+    every child is post-only; the registry lists the children before the
+    request goes out."""
+    e, v = bat
+    _meter(e, net="0", resid="0")
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", D("6.50"))
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "5.00")
+    eth = "cpceth-eth-updown-1d-2027-01-01-2200z"
+    cm = e.b.m(eth)                       # crypto already holds -$1.50
+    cm["lane"] = CR.LANE
+    cm["pos"], cm["cost"] = {"YES": "3", "NO": "0"}, {"YES": "1.50", "NO": "0"}
+    seen = {}
+    real = v.t.request
+
+    def spy(method, path, body=None, **kw):
+        if path == BO.CREATE_PATH:
+            seen["intents"] = BO.pending_intents(e.b)
+            seen["registry"] = M.registry_doc(e.b).get("pending_intents")
+        return real(method, path, body, **kw)
+    monkeypatch.setattr(v.t, "request", spy)
+    BO.begin(e)
+    for s in BMK:
+        e.place(s, "YES", D("0.48"), D("2"), "rn1_open")
+        ws = sum((_true_worst(e, x) for x in set(e.b.d["markets"]) | {
+            r["slug"] for r in e.reserved_orders()} if not CR.is_crypto(x)),
+            ZERO)
+        assert ws + _true_worst(e, eth) > -D("5.00")
+    n = len(e._batch_q)
+    assert n == 3                         # 3 x $0.96 + $1.50 < $5 <= 4 x
+    assert BO.flush(e, M.log) == n
+    body = _posts(v)[0][2]["orders"]
+    assert len(body) == n and all(
+        b["participateDontInitiate"] is True for b in body)
+    assert len(seen["intents"]) == n == len(seen["registry"])
+    assert not e.reserved_orders()        # booked: reservations released
+    assert e.portfolio_worst() > -D("5.00")
+
+
+def test_an_ambiguous_batch_keeps_counting_in_every_stop_and_is_not_resent(
+        bat, monkeypatch):
+    e, v = bat
+    _meter(e, net="0", resid="0")
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", D("6.50"))
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "5.00")
+    v.t.mode = "timeout"
+    BO.begin(e)
+    for s in BMK[:2]:
+        e.place(s, "YES", D("0.48"), D("2"), "rn1_open")
+    with pytest.raises(BO.BatchAmbiguous):
+        BO.flush(e, M.log)
+    assert len(_posts(v)) == 1                       # sent once
+    held = e.reserved_orders()
+    assert len(held) == 2 and all(r["state"] == "uncertain" for r in held)
+    assert e.portfolio_worst() == -D("1.92")         # still counted
+    assert e.own_resting_worst() == D("1.92")
+    v.t.mode = "ok"
+    BO.begin(e)
+    for s in BMK[:2]:
+        e.place(s, "YES", D("0.48"), D("2"), "rn1_open")   # held: refused
+    assert e._batch_q == [] and BO.flush(e, M.log) == 0
+    assert len(_posts(v)) == 1                       # nothing re-sent
+    # the uncertain children survive a restart of the book
+    again = M.Book(e.b.path)
+    assert len(again.d.get("acct_reservations") or {}) == 2
+
+
+def test_private_stream_alone_never_changes_the_book(eng):
+    """The stream has no way to record a fill or close an order: the only
+    thing the engine asks it is `proves_unchanged`, and an event, silence,
+    staleness or an error all lead to the exact read / the polling path."""
+    import inspect as _i
+    src = _i.getsource(M)
+    uses = [ln.strip() for ln in src.splitlines() if "pws." in ln]
+    assert all(("proves_unchanged" in u or "on_event" in u or
+                "status()" in u or "stale_s" in u or "start()" in u or
+                "venue.pws" in u) for u in uses), uses
+    c = _Clk()
+    c.t = 100.0
+    s = PWS.OrderStream(clock=c.clock)
+    # nothing known, not connected: proves nothing -> polling as before
+    assert s.proves_unchanged("o1", "0", 50.0) is None
+    assert s.healthy() is False
+    for bad in (None, {}, {"x": 1}, "junk"):
+        try:
+            s.ingest(bad)
+        except Exception:                                # noqa: BLE001
+            pytest.fail("the stream must never raise into the engine")
+    assert s.proves_unchanged("o1", "0", 50.0) is None
+
+
+@pytest.mark.parametrize("slots", [8, 16, 32])
+def test_true_worst_case_holds_at_8_16_32_markets_with_crypto(
+        stops, monkeypatch, slots):
+    """N sports markets trading at once beside the crypto lane, the REAL
+    order caps and clip, the exact valuation and the portfolio stop: after
+    every one of 3 x 2,500 random steps the true worst case of sports, of
+    crypto and of both together is inside its stop, and the true cash and
+    unpaired cost are inside the per-market and campaign ceilings."""
+    monkeypatch.setattr(M, "MAX_MARKETS", slots)
+    monkeypatch.setattr(M, "MAX_TRACKED", 2 * slots)
+    tol = D("0.000001")
+    sent, low = 0, ZERO
+    hit = {"spend": ZERO, "unp": ZERO}
+    for seed in (1, 2, 3):
+        e = stops("10.00", 6.5, 7, 1000, real_caps=True)
+        assert M.rn1_max_clip() == D("2")
+        sim = Sim(e, random.Random(100 * slots + seed), 1000,
+                  ["sports"] * 6 + ["crypto"], n_sports=slots, sizes=(1, 2))
+        for _ in range(2500):
+            sim.step()
+            ws, wc = sim.worst("sports"), sim.worst("crypto")
+            assert ws > -D("6.5"), ws
+            assert wc >= -D("7") - tol, wc
+            assert ws + wc > -D("10.00"), (ws, wc)
+            low = min(low, ws + wc)
+            cash = unp = ZERO
+            for s_, mk in e.b.d["markets"].items():
+                if CR.is_crypto(s_) or mk.get("settle_px") is not None:
+                    continue
+                paid = D(mk["cost"]["YES"]) + D(mk["cost"]["NO"])
+                rest = sum(((D(o["qty"]) - D(o["filled"])) * D(o["px"])
+                            for o in mk["orders"].values() if o["open"]),
+                           ZERO) + sum((D(r["px"]) * D(r["qty"])
+                                        for r in e.reserved_orders(s_)), ZERO)
+                u = RN1.unmatched_usd(mk["pos"], mk["cost"])
+                assert paid + rest <= D(str(RN1.PER_MARKET_USD)) + tol
+                assert u <= D(str(RN1.RESIDUAL_CAP_USD)) + tol
+                cash += paid + rest
+                unp += u
+            assert cash <= D(str(RN1.TOTAL_SPEND_USD)) + tol
+            assert unp <= D(str(RN1.TOTAL_UNMATCHED_USD)) + tol
+            hit = {"spend": max(hit["spend"], cash),
+                   "unp": max(hit["unp"], unp)}
+        sent += sim.sent["sports"]
+    assert sent > 150 and low < -D("8")
+    assert hit["unp"] > D("3")
+
+
+# =====================================================================
+# 6. durable (write-ahead) reservations, crypto unpaired cap, touch gate
+# =====================================================================
+def test_final_round_defaults():
+    assert M.RESERVATION_WAL is True
+    assert CR.RA_TOUCH_GATE is True and CR.PER_MARKET_UNPAIRED_USD == ""
+    assert CR.per_market_unpaired_cap() == (None, None)
+
+
+def _reboot(e, v):
+    """A new process on the book the old one wrote."""
+    e2 = M.Engine(v, M.Book(e.b.path))
+    _meter(e2, net="0", resid="0")
+    return e2
+
+
+def test_a_batch_killed_between_send_and_answer_is_found_on_restart(
+        bat, monkeypatch):
+    """Batch children are on disk before the one request leaves. The
+    process dies before the answer: on restart both children are restored
+    as uncertain, shown to the watchdog, counted at face value in the
+    sports and the portfolio stop (exact valuation), block new openings in
+    their markets, are not sent again, and other markets carry on."""
+    e, v = bat
+    _meter(e, net="0", resid="0")
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", D("6.50"))
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "5.00")
+    on_disk = {}
+
+    class Killed(BaseException):
+        pass
+
+    def die(method, path, body=None, **kw):
+        if path == BO.CREATE_PATH:
+            on_disk["res"] = dict(M.Book(e.b.path).d.get(
+                "acct_reservations") or {})
+            raise Killed()
+        raise AssertionError(path)
+    monkeypatch.setattr(v.t, "request", die)
+    BO.begin(e)
+    for s_ in BMK[:2]:
+        e.place(s_, "YES", D("0.48"), D("2"), "rn1_open")
+    with pytest.raises(Killed):
+        BO.flush(e, M.log)
+    assert len(on_disk["res"]) == 2          # written BEFORE the request
+    e2 = _reboot(e, v)
+    held = e2.reserved_orders()
+    assert len(held) == 2 and all(
+        r["state"] == "uncertain" and r["restored"] and r["batch"]
+        for r in held)
+    doc = M.registry_doc(e2.b)
+    assert len(doc["reservations"]) == 2 == len(doc["pending_intents"])
+    assert e2.own_resting_worst() == D("1.92")
+    assert e2.own_resting_worst(lane="sports") == D("1.92")
+    assert e2.portfolio_worst() == -D("1.92")
+    for s_ in BMK[:2]:
+        assert e2.final_gate(s_, "NO", D("0.40"), D("2"), "rn1_open") == \
+            "reservation_unresolved_after_restart"
+        assert BO.hold_why(e2, s_) == "batch_reservation_uncertain"
+    # a third market is judged with the two children counted
+    monkeypatch.setenv(M.PORTFOLIO_STOP_ENV, "3.00")
+    assert str(e2.final_gate(BMK[2], "YES", D("0.60"), D("2"), "rn1_open")
+               ).startswith("portfolio_loss_stop_with_resting")   # 3.12
+    assert e2.final_gate(BMK[2], "YES", D("0.48"), D("2"), "rn1_open") \
+        is None                                                    # 2.88
+    # nothing is sent again for the held markets
+    sent = []
+    monkeypatch.setattr(v.t, "request", lambda *a, **k: sent.append(a) or {
+        "createdOrderIds": []})
+    BO.begin(e2)
+    for s_ in BMK[:2]:
+        e2.place(s_, "YES", D("0.48"), D("2"), "rn1_open")
+    assert e2._batch_q == [] and BO.flush(e2, M.log) == 0 and sent == []
+    # released only by the reconcile: a plain new boot keeps them
+    assert len(_reboot(e2, v).reserved_orders()) == 2
+
+
+def test_a_batch_whose_reservations_cannot_be_written_sends_nothing(
+        bat, monkeypatch):
+    """Review finding (fixed): the batch path saved its reservations before
+    the request but let a failed save escape with the children still
+    reserved in memory. Like the single-order path now: not durable, not
+    sent, nothing left reserved."""
+    e, v = bat
+    _meter(e, net="0", resid="0")
+    BO.begin(e)
+    for s_ in BMK[:2]:
+        e.place(s_, "YES", D("0.48"), D("2"), "rn1_open")
+    assert len(e.reserved_orders()) == 2
+
+    def boom():
+        raise OSError("disk full")
+    monkeypatch.setattr(e.b, "save", boom)
+    assert BO.flush(e, M.log) == 0
+    assert _posts(v) == [] and e.reserved_orders() == []
+
+
+def test_crypto_touch_gate_off_never_reaches_a_sports_market(conc,
+                                                              monkeypatch):
+    e, v = conc
+    monkeypatch.setattr(M, "MIN_TOUCH_QTY", D("10"))
+    monkeypatch.setattr(CR, "RA_TOUCH_GATE", False)
+    sel(e, v)
+    e.feed_sync()
+    thin = {"bid": D("0.48"), "bid_qty": D("3"), "ask": D("0.50"),
+            "ask_qty": D("3")}
+    # sports: the gate is exactly as it was, whatever the crypto setting
+    monkeypatch.setattr(v, "top_depth", lambda slug: dict(thin))
+    assert e.depth_block(SPORT, "YES") == "thin_touch:3<10"
+    monkeypatch.setattr(v, "top_depth", lambda slug: None)
+    assert e.depth_block(SPORT, "YES") == "depth_unknown"
+    # crypto: skipped only with FRESH, valid cached depth
+    monkeypatch.setattr(e, "_crypto_top_depth", lambda slug: dict(thin))
+    assert e.depth_block(v.eth, "YES") is None
+    monkeypatch.setattr(e, "_crypto_top_depth", lambda slug: None)
+    assert e.depth_block(v.eth, "YES") == "depth_unknown"
+    # ... and only in reward-aware mode with the setting off
+    monkeypatch.setattr(e, "_crypto_top_depth", lambda slug: dict(thin))
+    monkeypatch.setattr(CR, "RA_TOUCH_GATE", True)
+    assert e.depth_block(v.eth, "YES") == "thin_touch:3<10"
+    monkeypatch.setattr(CR, "RA_TOUCH_GATE", False)
+    monkeypatch.setattr(CR, "RA_ON", False)
+    assert e.depth_block(v.eth, "YES") == "thin_touch:3<10"
+
+
+def test_the_crypto_unpaired_cap_never_loosens_a_sports_cap(conc,
+                                                            monkeypatch):
+    e, v = conc
+    monkeypatch.setattr(CR, "LOSS_STOP_USD", D("7"))
+    monkeypatch.setattr(CR, "PER_MARKET_UNPAIRED_USD", "7")
+    assert CR.per_market_unpaired_cap() == (D("7"), None)
+    sports_cap = D(str(RN1.RESIDUAL_CAP_USD))
+    assert e.per_market_unpaired_cap(v.eth, "crypto_open") == D("7")
+    for slug, stage in ((SPORT, "rn1_open"), (SPORT, "crypto_open"),
+                        (v.eth, "rn1_open"), (v.btc, "crypto_open"),
+                        (SPORT, "two_sided_open")):
+        assert e.per_market_unpaired_cap(slug, stage) == sports_cap
+    mk = e.b.m(SPORT)
+    mk["pos"], mk["cost"] = {"YES": "6", "NO": "0"}, {"YES": "2.90", "NO": "0"}
+    assert str(e.final_gate(SPORT, "YES", D("0.40"), D("1"), "rn1_open")
+               ).startswith("per_market_unpaired:")
+    # above the crypto stop, zero, negative or junk: no cap, a reason, and
+    # the sports cap stays in force for the lane's own orders
+    for raw in ("7.01", "0", "-1", "junk", "NaN", "Infinity"):
+        monkeypatch.setattr(CR, "PER_MARKET_UNPAIRED_USD", raw)
+        cap, why = CR.per_market_unpaired_cap()
+        assert cap is None and why, raw
+        assert e.per_market_unpaired_cap(v.eth, "crypto_open") == sports_cap
+        sel(e, v)
+        assert e.crypto_ra_block(v.eth, e.b.m(v.eth), time.time()) == why
+    sel(e, v)
+    e.step_market(v.eth)
+    assert not v.orders                        # invalid value: no quote
+
+
+def test_crypto_alone_keeps_its_stop_through_restarts_and_reservations(
+        stops, monkeypatch):
+    """Stage A alone at 10 a side, stop 7, hard budget on, the crypto
+    per-market unpaired cap at 7, with write-ahead reservations and the
+    process restarting on its own book again and again while orders are in
+    flight: the lane's true worst case never passes -$7.00, and a market
+    with a restored reservation takes no new opening."""
+    monkeypatch.setattr(CR, "PER_MARKET_UNPAIRED_USD", "7")
+    assert M.RESERVATION_WAL and CR.HARD_LOSS_BUDGET
+    sent, low, restarts, blocked = 0, ZERO, 0, 0
+    for seed in range(21, 27):
+        e = stops(None, 0, 7, 1000)
+        sim = Sim(e, random.Random(seed), 1000, ["crypto"])
+
+        def restart(old, sim=sim):
+            n = M.Engine(FakeVenue(), M.Book(old.b.path))
+            n.since, n.pilot_block, n.daily_stopped = None, old.pilot_block, \
+                old.daily_stopped
+            n.account_risk = old.account_risk
+            return n
+        sim.restart = restart
+        for _ in range(2500):
+            sim.step()
+            w = sim.worst("crypto")
+            low = min(low, w)
+            assert w >= -D("7.000001"), w
+            for r in sim.e.reserved_orders():
+                if r.get("restored"):
+                    blocked += 1
+                    assert sim.e.final_gate(
+                        r["slug"], "YES", D("0.20"), D("1"),
+                        "crypto_open") is not None
+        sent += sim.sent["crypto"]
+        restarts += sim.restarts
+    assert sent > 80 and restarts > 10 and blocked > 10 and low < -D("6")
+
+
+# =====================================================================
+# 7. scheduler additions (emergency bucket, back-off, route caps, source
+#    IP bucket, cross-service state) -- all neutral unless set
+# =====================================================================
+def _sched(**kw):
+    c = _Clk()
+    return RS.PriorityBudget(clock=c.clock, sleep=c.sleep, **kw), c
+
+
+def test_scheduler_additions_are_neutral_unless_set(monkeypatch):
+    for k in ("EMERGENCY_RPS", "EMERGENCY_BURST", "BACKOFF_RPS", "BACKOFF_S",
+              "ROUTE_CAPS", "IP_RPS", "IP_BURST", "SHARED_URL"):
+        monkeypatch.delenv("PMUS_REQ_SCHED_" + k, raising=False)
+    b = RS.from_env()
+    assert (b.emergency_rps, b.emergency_burst, b._etok) == (0.0, 0.0, 0.0)
+    assert b.backoff_rps is None and b.route_caps == {} and b.ip_rps == 0.0
+    assert b.shared_required is False and b.slow() is None
+    assert b.rate() == b.rps == 1.0
+    b.note_429()
+    assert b.rate() == 1.0                     # no back-off rate set
+
+
+@pytest.mark.parametrize("rps", [2.0, 5.0, 10.0])
+def test_only_cancels_and_safety_reads_draw_the_emergency_bucket(rps):
+    """Review finding (fixed): an order PLACEMENT raised to class 0 -- a
+    completion sent in the safety class, a placement inside a cancel lane
+    -- drew the reserved bucket. Now nothing but a cancel, a read inside a
+    cancel lane and a safety read can; at 2, 5 and 10 requests a second a
+    flood of everything else leaves it full."""
+    b, c = _sched(rps=rps, emergency_rps=1.0, emergency_burst=4.0)
+    for i in range(600):
+        for cls, m, p, ln in (
+                ("normal", "POST", "/v1/orders", "opening"),
+                ("normal", "POST", "/v1/order/preview", "opening"),
+                ("normal", "POST", "/v1/orders", "completion"),
+                ("normal", "POST", "/v1/orders/batched", "completion"),
+                ("critical", "GET", "/v1/order/x", None),
+                ("critical", "GET", "/v1/orders/open", None),
+                ("research", "GET", "/v1/incentives/earnings", None)):
+            try:
+                if ln:
+                    with b.lane(ln, "m%d" % (i % 8)):
+                        b.acquire_route(cls, m, p)
+                else:
+                    b.acquire_route(cls, m, p)
+            except RB.BudgetDeferred:
+                pass
+        # a completion in the safety class, and a placement in a cancel lane
+        for ctx in (b.safety(max_wait_s=0.2), b.lane("cancel", "m1")):
+            try:
+                with ctx:
+                    b.acquire_route("normal", "POST", "/v1/orders")
+                    b.acquire_route("normal", "POST", "/v1/order/preview")
+            except RB.BudgetDeferred:
+                pass
+        c.t += 0.02
+        assert b.stats["emergency_used"] == 0 and b._etok == 4.0
+    # ... and the reserve is there for what it is for, at once
+    for _ in range(40):                              # drain the main bucket
+        b.acquire_route("critical", "GET", "/v1/order/x")
+    t0 = c.t
+    b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+    with b.lane("cancel", "m1"):
+        b.acquire_route("critical", "GET", "/v1/order/x")
+    with b.safety():
+        b.acquire_route("safety", "GET", "/v1/portfolio/positions")
+        b.acquire_route("critical", "POST", "/v1/order/y/cancel")
+    assert c.t == t0 and b.stats["emergency_used"] == 4
+
+
+def test_back_off_on_429_never_blocks_a_cancel():
+    b, c = _sched(rps=2.0, backoff_rps=0.5, backoff_s=900.0, cooldown_s=15.0)
+    for _ in range(4):
+        b.acquire_route("normal", "POST", "/v1/orders")
+    b.note_429()
+    assert b.cooling() and b.slow() == "http_429"
+    waits = []
+    for _ in range(30):                      # through cool-down and after
+        t0 = c.t
+        b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+        waits.append(c.t - t0)
+        with pytest.raises(RB.BudgetDeferred):
+            b.acquire_route("normal", "POST", "/v1/orders")
+        c.t += 0.2
+    assert max(waits) <= b.cancel_wait_s + 0.11
+    c.t += 20.0
+    assert not b.cooling() and b.rate() == 0.5      # slow, not stopped
+    b.note_429()                                    # every 429 restarts it
+    c.t += 900.0
+    assert b.rate() == 0.5
+    c.t += 20.0
+    assert b.rate() == 2.0 and b.slow() is None
+
+
+def test_route_caps_never_apply_to_a_cancel_or_its_read():
+    fam_c = RB.route_family("POST", "/v1/order/x/cancel")
+    fam_s = RB.route_family("GET", "/v1/order/x")
+    fam_o = RB.route_family("POST", "/v1/orders")
+    b, c = _sched(rps=10.0, burst=20.0, route_caps={
+        fam_c: 0.01, fam_s: 0.01, fam_o: 0.5})
+    waits = []
+    for _ in range(25):
+        t0 = c.t
+        b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+        with b.lane("cancel", "m1"):
+            b.acquire_route("critical", "GET", "/v1/order/x")
+        waits.append(c.t - t0)
+        c.t += 0.5
+    assert max(waits) <= 2 * (b.cancel_wait_s + 0.11)
+    assert fam_c not in b.stats["route_capped"]
+    # a capped status read outside a cancel is still never refused
+    t0 = c.t
+    for _ in range(3):
+        b.acquire_route("critical", "GET", "/v1/order/x")
+    assert c.t - t0 <= 3 * (b.status_wait_s + 0.11)
+    # a capped opening IS held
+    n_ok, t0 = 0, c.t
+    for _ in range(20):
+        try:
+            b.acquire_route("normal", "POST", "/v1/orders")
+            n_ok += 1
+        except RB.BudgetDeferred:
+            pass
+    assert 0 < n_ok <= 0.5 * (c.t - t0) + 1 and n_ok < 20   # 0.5 a second
+    assert b.stats["route_capped"].get(fam_o)
+
+
+def test_the_source_ip_bucket_holds_only_openings_and_research():
+    """Review finding (fixed): a COMPLETION was withheld while the
+    source-IP bucket was under its reserve (the module text says only
+    openings and research are). Public-read pressure can no longer delay a
+    completion, a cancel or a status read."""
+    b, c = _sched(rps=5.0, burst=10.0, ip_rps=1.0, ip_burst=4.0)
+    b.note_public(100)                               # far under water
+    assert b._iptok < 0
+    t0 = c.t
+    b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+    b.acquire_route("critical", "GET", "/v1/order/x")
+    with b.lane("completion", "m1"):
+        b.acquire_route("normal", "POST", "/v1/orders")
+    assert c.t == t0
+    with pytest.raises(RB.BudgetDeferred):
+        with b.lane("opening", "m1"):
+            b.acquire_route("normal", "POST", "/v1/orders")
+    with pytest.raises(RB.BudgetDeferred):
+        b.acquire_route("research", "GET", "/v1/incentives/earnings")
+    assert b.stats["ip_withheld"] >= 1
+
+
+def test_a_missing_or_stale_cross_service_document_means_the_slow_rate():
+    b, c = _sched(rps=2.0, backoff_rps=0.5, shared_required=True,
+                  shared_max_age_s=30.0)
+    assert b.slow() == "shared_state_stale" and b.rate() == 0.5   # never read
+    b.set_shared(RS.shared_state({"cooling_until_utc": None, "rps_cap": {}},
+                                 now_utc=1000.0))
+    assert b.slow() is None and b.rate() == 2.0
+    c.t += 31.0                                                   # stale
+    assert b.slow() == "shared_state_stale" and b.rate() == 0.5
+    b.set_shared(None)                                            # unreadable
+    assert b.rate() == 0.5
+    assert RS.shared_state("junk") is None and RS.shared_state(None) is None
+    b.set_shared(RS.shared_state({"cooling_until_utc": 2000.0}, now_utc=1000.0))
+    assert b.slow() == "shared_429" and b.rate() == 0.5
+    b.set_shared(RS.shared_state({"rps_cap": {"sports": 1.25}},
+                                 now_utc=1000.0))
+    assert b.rate() == 1.25
+    # a cancel is sent whatever the document says
+    b.set_shared(None)
+    t0 = c.t
+    b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+    assert c.t - t0 <= b.cancel_wait_s + 0.11
+    # with a URL but no back-off rate set, "slow" is the old 1 request/s
+    b2, _c2 = _sched(rps=2.0, shared_required=True)
+    assert b2.rate() == 1.0

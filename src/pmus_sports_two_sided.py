@@ -47,6 +47,14 @@ from src import pmus_rn1_replica as RN1  # noqa: E402  (default OFF)
 # limits and accounting; a crypto market never reaches RN1 or the sports path
 from src import pmus_crypto_rewards as CR  # noqa: E402
 from src import pmus_sports_phase as PH  # noqa: E402  (pure)
+# 29 Nov 2026 scaling work; every one of these is DEFAULT OFF and unused
+# unless its own flag is set (analysis/l5/sports/SCALING_20261129.md)
+from src import pmus_batch_orders as BO  # noqa: E402
+from src import pmus_private_ws as PWS  # noqa: E402
+from src import pmus_request_scheduler as RS  # noqa: E402
+from src import pmus_sports_scale as SC  # noqa: E402
+import sys as _sys  # noqa: E402
+_SELF = _sys.modules[__name__]
 
 
 def _env_d(name: str, default: str) -> D:
@@ -217,6 +225,35 @@ def portfolio_loss_stop() -> Optional[D]:
     except Exception:                                     # noqa: BLE001
         return None
     return v if v.is_finite() and v > 0 else None
+
+
+# DURABLE IN-FLIGHT RESERVATIONS (owner 2026-11-29). A reservation was kept
+# in the book's memory and written only when a send failed without an
+# answer; a process killed between "sent" and "answered" lost it. Now the
+# book is saved once more, BEFORE the request leaves (write-ahead). On boot
+# every reservation found is "uncertain" and "restored": counted at face
+# value in every cap and stop, shown to the watchdog, and it blocks new
+# openings in its own market until release_reconciled_reservations has
+# definitive venue evidence. With no reservation outstanding the book, the
+# registry document and every decision are exactly as before; the only
+# change is one extra book write per order sent. 0 restores the old order
+# of writes.
+RESERVATION_WAL = os.getenv("PMUS_TWO_SIDED_RESERVATION_WAL",
+                            "1").strip() != "0"
+
+
+def _registry_reservations(book: Any) -> Dict[str, Any]:
+    """{} when nothing is reserved (the document is then unchanged); else
+    the submissions whose outcome is not yet known, for the watchdog:
+    orders this bot may have resting that have no venue id yet."""
+    res = (getattr(book, "d", {}) or {}).get("acct_reservations") or {}
+    if not res:
+        return {}
+    return {"reservations": [
+        {"reservation_id": k, "market": r.get("slug"), "side": r.get("side"),
+         "price": r.get("px"), "qty": r.get("qty"), "stage": r.get("stage"),
+         "state": r.get("state"), "restored": bool(r.get("restored")),
+         "at": r.get("at")} for k, r in sorted(res.items())]}
 
 
 def taker_fee(px: D, qty: D, rate: Optional[D] = None) -> D:
@@ -3241,19 +3278,35 @@ class Venue:
         # every SIGNED call goes through one shared budget: cancels and
         # order-status first, research only from spare (2026-11-21 429s)
         from src import pmus_request_budget as RB
-        self.t = RB.GovernedTransport(q1.Transport(), RB.from_env())
+        self.t = RB.GovernedTransport(
+            q1.Transport(), RS.from_env() if RS.enabled() else RB.from_env())
+        _su = os.getenv("PMUS_REQ_SCHED_SHARED_URL", "").strip()
+        if RS.enabled() and _su:
+            # cross-service request state (read-only); see RS.set_shared
+            RS.start_shared_reader(self.t.budget, _su)
         self._spec: Dict[str, Any] = {}
 
     def gget(self, path: str) -> Any:
         """One public (keyless) gateway GET. Counted per route family for
         the heartbeat (`gateway_requests`); the count decides nothing."""
         self._gw_note("by_route", path)
+        # PMUS_REQ_SCHED_IP_RPS: a public read leaves from the same source
+        # IP as the signed ones; the scheduler counts it (never blocks it)
+        _bg = getattr(getattr(self, "t", None), "budget", None)
+        _np = getattr(_bg, "note_public", None) \
+            if getattr(_bg, "ip_rps", 0) > 0 else None
+        if _np is not None:
+            _np()
         try:
             return self.gw.http_get_json(path)
         except Exception as exc:                          # noqa: BLE001
             self._gw_note("errors_by_route", path)
             if getattr(exc, "code", None) == 429:
                 self._gw_note("http_429_by_route", path)
+                if _np is not None:
+                    # the venue limits per source IP: a refused public
+                    # read slows the signed bucket as well
+                    self.t.budget.note_429()
             raise
 
     def _gw_note(self, table: str, path: str) -> None:
@@ -3629,6 +3682,10 @@ class Engine:
             self.ws.on_change = self._on_ws_change
         # intl fair-value guard on OPENING quotes (PMUS_TWO_SIDED_INTL_GUARD)
         self.guard = getattr(venue, "guard", None)
+        # private order stream (PMUS_TWO_SIDED_PRIVATE_WS=1 -> venue.pws)
+        self.pws = getattr(venue, "pws", None)
+        if self.pws is not None:
+            self.pws.on_event = lambda _oid: self._wake.set()
         self._intlq: "queue.Queue" = queue.Queue()
         if self.guard is not None:
             self.guard.on_change = self._on_intl_change
@@ -3818,16 +3875,26 @@ class Engine:
         def _one(item):
             oid, _o = item
             try:
-                if fast is not None:
-                    st = fast(oid, slug)          # final state, one read
-                    if st is None:
-                        st = self.v.status(oid)
-                    return oid, st, None
-                self.v.cancel(oid)
-                return oid, self.v.status(oid), None
+                with RS.lane(getattr(self.v, "t", None), "cancel", slug):
+                    if fast is not None:
+                        st = fast(oid, slug)      # final state, one read
+                        if st is None:
+                            st = self.v.status(oid)
+                        return oid, st, None
+                    self.v.cancel(oid)
+                    return oid, self.v.status(oid), None
             except Exception as exc:                      # noqa: BLE001
                 return oid, None, exc
-        if len(legs) == 1:
+        results = None
+        if BO.CANCEL_ON and 1 < len(legs) <= BO.MAX_CHILDREN and \
+                fast is not None and hasattr(self.v, "t"):
+            # PMUS_TWO_SIDED_BATCH_CANCEL: one request for these legs, then
+            # the exact final state of each (None = could not be sent: each
+            # leg is cancelled singly below, as before)
+            results = BO.cancel_legs(self.v, slug, legs)
+        if results is not None:
+            pass
+        elif len(legs) == 1:
             results = [_one(legs[0])]
         else:
             with ThreadPoolExecutor(max_workers=len(legs)) as ex:
@@ -4994,6 +5061,26 @@ class Engine:
         """True only when the venue's open-order list proves this order is
         still resting with nothing filled beyond what the book holds (see
         FILL_LIST_POLL). Any doubt is False: the caller reads it exactly."""
+        pws = getattr(self, "pws", None) if PWS.ON else None
+        if pws is not None:
+            # PMUS_TWO_SIDED_PRIVATE_WS: the private order stream as the
+            # witness. True only while it is fresh, complete and agrees
+            # with the book; an event forces the exact read; a stream that
+            # proves nothing (None) leaves the polling path below unchanged
+            try:
+                last = (getattr(self, "_exact_at", None) or {}).get(oid)
+                every = FILL_EXACT_EVERY_S if PWS.EXACT_EVERY_S is None \
+                    else PWS.EXACT_EVERY_S
+                if last is not None and time.monotonic() - last <= every:
+                    got = pws.proves_unchanged(oid, o.get("filled") or "0",
+                                               last)
+                    if got is True:
+                        self._fill_stats()["skipped"] += 1
+                        return True
+                    if got is False:
+                        return False
+            except Exception:                             # noqa: BLE001
+                pass
         if not FILL_LIST_POLL:
             return False
         try:
@@ -5890,6 +5977,10 @@ class Engine:
             for r in res.values():
                 r["mono"] = time.monotonic()
                 r["state"] = "uncertain"
+                # written by an earlier process and never resolved: live
+                # exposure at face value, and no new opening in its market,
+                # until a reconciled account read proves it left nothing
+                r["restored"] = True
         return res
 
     def reserved_orders(self, slug: Optional[str] = None) -> list:
@@ -5900,6 +5991,9 @@ class Engine:
                       stage: str) -> str:
         self._res_seq = getattr(self, "_res_seq", 0) + 1
         rid = "res-%d-%d" % (int(time.time() * 1000), self._res_seq)
+        while rid in self._reservations():       # never reuse a live id
+            self._res_seq += 1
+            rid = "res-%d-%d" % (int(time.time() * 1000), self._res_seq)
         self._reservations()[rid] = {
             "slug": slug, "side": side, "px": str(px), "qty": str(qty),
             "stage": stage, "state": "in_flight", "at": time.time(),
@@ -6392,6 +6486,11 @@ class Engine:
                 d = self._crypto_top_depth(slug)
             except Exception:                             # noqa: BLE001
                 d = None
+            if d and CR.RA_ON and not CR.RA_TOUCH_GATE:
+                # crypto-lane setting (default: gate applied): the minimum
+                # size at the best price is not required of this lane's
+                # bids. Depth itself was just read and is valid.
+                return None
         else:
             fn = getattr(self.v, "top_depth", None)
             if fn is not None:
@@ -6510,13 +6609,46 @@ class Engine:
         if RN1_OPEN_PACE_PER_MIN > 0 and not is_completion_stage(stage) \
                 and not self.open_pace_take():
             return
+        if BO.ON and post_only and BO.collecting(self):
+            # PMUS_TWO_SIDED_BATCH: every gate above has passed for THIS
+            # order; it is reserved (so the next order of the batch is
+            # judged with it counted) and sent with the rest of the step
+            bw = BO.hold_why(self, slug)
+            if bw:
+                log("place_refused_batch_hold", slug=slug, side=side, px=px,
+                    qty=qty, stage=stage, reason=bw,
+                    label="an earlier batch in this market is unresolved; "
+                          "nothing new is sent until the venue's orders "
+                          "and positions reconcile")
+                return
+            BO.queue(self, slug, side, px, qty, stage,
+                     self.reserve_order(slug, side, px, qty, stage))
+            return
         rid = self.reserve_order(slug, side, px, qty, stage)
+        if RESERVATION_WAL:
+            # WRITE-AHEAD (owner 2026-11-29: durable in-flight
+            # reservations). The reservation is on disk BEFORE the request
+            # leaves, so a process that dies between "sent" and "answered"
+            # finds it on boot. If it cannot be written, nothing is sent.
+            try:
+                self.b.save()
+            except Exception as exc:                      # noqa: BLE001
+                self.release_reservation(rid)
+                log("ORDER_NOT_SENT", slug=slug, side=side, px=px, qty=qty,
+                    stage=stage, why="reservation_not_durable",
+                    err=type(exc).__name__,
+                    label="the reservation could not be written to the "
+                          "book; no order left the bot")
+                return
         if hasattr(self.v, "last_order_post"):
             self.v.last_order_post = None        # never judge by an old send
         try:
-            oid = (self.v.place(slug, side, px, qty, stage) if post_only
-                   else self.v.place(slug, side, px, qty, stage,
-                                     post_only=False))
+            with RS.lane(getattr(self.v, "t", None),
+                         "completion" if is_completion_stage(stage)
+                         else "opening", slug):
+                oid = (self.v.place(slug, side, px, qty, stage) if post_only
+                       else self.v.place(slug, side, px, qty, stage,
+                                         post_only=False))
         except BaseException as exc:
             why = send_never_left(self.v, exc)
             if type(exc).__name__ == "RejectedNoFill":
@@ -6530,6 +6662,14 @@ class Engine:
                 self.reservation_uncertain(rid, exc)
             raise
         mk = self.b.m(slug)
+        if oid in mk["orders"]:
+            # the venue answered with an id the book already holds (a
+            # replayed acknowledgement): keep the record and its fills
+            self.release_reservation(rid)
+            self.b.save()
+            log("ORDER_ID_ALREADY_BOOKED", slug=slug, order_id=oid,
+                side=side, px=px, qty=qty, stage=stage)
+            return
         mk["orders"][oid] = {"side": side, "px": str(px), "qty": str(qty),
                              "filled": "0", "open": True, "stage": stage,
                              "placed_at": time.time()}
@@ -6680,11 +6820,30 @@ class Engine:
         return {"clip": self.crypto_clip(),
                 "pair_cap": D(str(RN1.PAIR_CAP))}
 
+    def per_market_unpaired_cap(self, slug: str, stage: Any) -> D:
+        """The per-market unpaired cap the final gate holds one order to:
+        the sports cap for everything; for the crypto lane's own stages on
+        a crypto market, the crypto-lane cap when one is set and valid
+        (CR.per_market_unpaired_cap). An invalid crypto cap never widens
+        anything: the sports cap stays in force (and crypto_ra_block
+        refuses the lane's openings with the reason)."""
+        try:
+            if stage in CR.STAGES and CR.is_crypto(slug) and \
+                    CR.tradable(slug):
+                cap, _why = CR.per_market_unpaired_cap()
+                if cap is not None:
+                    return cap
+        except Exception:                                 # noqa: BLE001
+            pass
+        return D(str(RN1.RESIDUAL_CAP_USD))
+
     def crypto_clip_caps(self) -> Dict[str, Any]:
         """The EXISTING caps a reward-aware clip is validated against."""
+        ccap, _why = CR.per_market_unpaired_cap()
         return {"per_market_usd": RN1.PER_MARKET_USD,
                 "campaign_usd": RN1.TOTAL_SPEND_USD,
-                "residual_usd": RN1.RESIDUAL_CAP_USD,
+                "residual_usd": RN1.RESIDUAL_CAP_USD if ccap is None
+                else ccap,
                 "unmatched_total_usd": RN1.TOTAL_UNMATCHED_USD,
                 "pair_cap": RN1.PAIR_CAP}
 
@@ -6914,6 +7073,9 @@ class Engine:
         here) is missing or has just moved. No fair value, no forecast:
         the hourly directional model takes no part."""
         try:
+            _cap, why = CR.per_market_unpaired_cap()
+            if why:
+                return why
             why = CR.ra_clip_block(**self.crypto_clip_caps())
             if why:
                 return why
@@ -7854,9 +8016,16 @@ class Engine:
             if c["spend"] > D(str(RN1.PER_MARKET_USD)) + tol:
                 return "per_market_spend:%s>%s" % (
                     c["spend"], RN1.PER_MARKET_USD)
-            if c["unmatched"] > D(str(RN1.RESIDUAL_CAP_USD)) + tol:
+            if any(r.get("restored") for r in self.reserved_orders(slug)):
+                # a submission from before a restart is still unresolved
+                # in THIS market: it is counted above at face value, and
+                # nothing new opens here until a reconciled account read
+                # proves what became of it
+                return "reservation_unresolved_after_restart"
+            ucap = self.per_market_unpaired_cap(slug, stage)
+            if c["unmatched"] > D(str(ucap)) + tol:
                 return "per_market_unpaired:%s>%s" % (
-                    c["unmatched"], RN1.RESIDUAL_CAP_USD)
+                    c["unmatched"], ucap)
             if self.rn1_soccer_ok(slug):
                 gw = self.rn1_soccer_group_why(slug, sd, p, q)
                 if gw:
@@ -8323,6 +8492,53 @@ class Engine:
                     return None
                 return dict(tg, px=cap, hedge_capped=True)
             return tg
+        except Exception:                                 # noqa: BLE001
+            return tg
+
+    def rn1_tf_inside(self, mk: Dict[str, Any], side: str,
+                      tg: Dict[str, Any], q: Mapping[str, Any],
+                      bbo: Mapping[str, Any], tick: Any,
+                      prob: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+        """See PMUS_RN1_TF_INSIDE (src/pmus_sports_scale.py): the opening
+        or extension re-priced to floor(conservative fair - required edge)
+        when that is at or inside this side's touch. Never above it; never
+        with the other side's bid above the pair cap; never at the ask.
+        No fair or any error: unchanged."""
+        if prob is None:
+            return tg
+        try:
+            from src import pmus_directional_alloc as DA
+            fair_c = DA.fair_for(prob, side, conservative=True)
+            fair_m = DA.fair_for(prob, side, conservative=False)
+            other = "NO" if side == "YES" else "YES"
+            pos = mk.get("pos") or {}
+            unp = max(D(0), D(str(pos.get(side) or 0)) +
+                      D(str(tg.get("qty") or 0)) -
+                      D(str(pos.get(other) or 0)))
+            need = RN1_TF_EDGE_USD + RN1_TF_CONC_USD * unp + (
+                RN1_TF_DOG_EXTRA_USD if fair_m < D("0.5") else D(0))
+            px = SC.inside_price(side, bbo["bid"], bbo["ask"], tick,
+                                 fair_c, need)
+            if px is None or px <= D(str(tg["px"])):
+                return tg
+            # the other side's bid (wanted now or resting) + this one must
+            # stay inside the pair cap
+            others = [D(str(o["px"])) for o in mk["orders"].values()
+                      if o.get("open") and o.get("side") == other]
+            if pos.get(other) and D(str(pos[other])) > D(str(
+                    pos.get(side) or 0)):
+                others.append(D(str(mk["cost"][other])) /
+                              D(str(pos[other])))
+            t = D(str(tick))
+            if others:
+                room = ((D(str(RN1.PAIR_CAP)) - max(others)) / t
+                        ).to_integral_value(rounding="ROUND_FLOOR") * t
+                px = min(px, room)
+            if px <= D(str(tg["px"])) or px < RN1.PX_MIN or \
+                    px > RN1.PX_MAX:
+                return tg
+            return dict(tg, px=px, inside=True, px0=tg["px"],
+                        why="inside_fair_minus_edge")
         except Exception:                                 # noqa: BLE001
             return tg
 
@@ -9920,6 +10136,10 @@ class Engine:
             _qs = dict(qcfg.get("qty_side") or {})
             _qs[_sd] = min(D(str(_qs.get(_sd, _mq))), _mq)
             qcfg["qty_side"] = _qs
+        if SC.PAIR_REOPEN and RN1_TRADING_FIRST and y == n and y > 0:
+            # PMUS_RN1_PAIR_REOPEN: the pair is locked; the side that just
+            # completed it may open again without the refill cooldown
+            qcfg["refill_cooldown_s"] = SC.PAIR_REOPEN_COOLDOWN_S
         q = RN1.quotes(yes_bid=bbo["bid"], yes_ask=bbo["ask"], tick=tick,
                        pos=mk["pos"], cost=mk["cost"],
                        last_fill_t=mk.get("last_fill_t"), now=now,
@@ -9958,6 +10178,14 @@ class Engine:
                 if mwhy:
                     q["why_" + side] = "market_type:" + mwhy
                     tg = None
+            if tg and tg["role"] != "complete" and SC.INSIDE and \
+                    RN1_TRADING_FIRST and not pause_reason:
+                # PMUS_RN1_TF_INSIDE: fair - required edge at or inside
+                # the touch -> bid there (every test below sees that price)
+                if tf_prob is _TF_UNSET:
+                    tf_prob = self.rn1_directional_prob(slug)
+                    self.rn1_tf_note_fair(mk, tf_prob, now)
+                tg = self.rn1_tf_inside(mk, side, tg, q, bbo, tick, tf_prob)
             if tg and tg["role"] != "complete":
                 dwhy = self.depth_block(slug, side)
                 if dwhy:
@@ -9992,6 +10220,17 @@ class Engine:
                     q["why_" + side] = twhy
                     tg = None
             want[side] = tg
+        if SC.INSIDE and all(
+                want.get(s_) is not None and
+                want[s_].get("role") != "complete" for s_ in ("YES", "NO")) \
+                and D(str(want["YES"]["px"])) + D(str(want["NO"]["px"])) > \
+                D(str(RN1.PAIR_CAP)):
+            # two inside openings may not together exceed the pair cap:
+            # both go back to their ordinary (lower) prices
+            for s_ in ("YES", "NO"):
+                if want[s_].get("inside"):
+                    want[s_] = dict(want[s_], px=want[s_]["px0"],
+                                    inside=False, why="pair_cap_inside")
         if RN1_DIRECTIONAL:
             dir_prob = self.rn1_directional(slug, mk, q, want, bbo, tick,
                                             spec["min_qty"], dir_prob,
@@ -10133,6 +10372,20 @@ class Engine:
             # campaign loss stop in force two such opening bids rested
             # behind the completing bid.
             ladder = [l_ for l_ in ladder if l_.get("role") == "complete"]
+        if SC.ON and RN1_TRADING_FIRST and not new_block:
+            # PMUS_RN1_SCALE: the resting-exposure budget decides WHICH
+            # markets rest opening bids under the loss stop and the
+            # unpaired ceiling (completions are never withheld)
+            SC.note_intent(self, _SELF, slug, mk, want, ladder, bbo, tick,
+                           now)
+            if not SC.may_rest(self, _SELF, slug, now):
+                for sd in ("YES", "NO"):
+                    if want.get(sd) is not None and \
+                            want[sd]["role"] != "complete":
+                        want[sd] = None
+                        q["why_" + sd] = "resting_budget"
+                ladder = [l_ for l_ in ladder
+                          if l_.get("role") == "complete"]
         key = json.dumps({s: (None if t is None else
                               [str(t["px"]), str(t["qty"]), t["role"]])
                           for s, t in want.items()} |
@@ -10284,6 +10537,18 @@ class Engine:
                     self.b.save()
                     return
         balanced = RN1_RELEASE_BALANCED and y == n and y > 0
+        if SC.ON and RN1_TRADING_FIRST and flat and new_block is None and \
+                not any(want.values()):
+            # PMUS_RN1_SCALE: ARMED -- flat, nothing wanted right now,
+            # nothing blocking this market itself. It keeps its place and
+            # is watched on public data (no signed request); the allocator
+            # releases it only for a better-scoring candidate
+            # (SC.armed_release), not on the 120 s idle clock.
+            mk.setdefault("slot_since", now)
+            mk["armed_since"] = mk.get("armed_since") or now
+            return
+        if SC.ON:
+            mk.pop("armed_since", None)
         if (flat or balanced) and not any(want.values()) and \
                 not account_block:
             idle = mk.setdefault("idle_since", now)
@@ -10310,12 +10575,18 @@ class Engine:
                     reselectable=RN1_RESELECT)
             return
         mk.pop("idle_since", None)
-        for i, (side, tg, _lv) in enumerate(targets):
-            if i in matched or side in wait_sides:
-                continue
-            stage = {"complete": "two_sided_complete",
-                     "extend": "rn1_extend"}.get(tg["role"], "rn1_open")
-            self.place(slug, side, tg["px"], tg["qty"], stage)
+        if BO.ON and hasattr(self.v, "t"):
+            BO.begin(self)
+        try:
+            for i, (side, tg, _lv) in enumerate(targets):
+                if i in matched or side in wait_sides:
+                    continue
+                stage = {"complete": "two_sided_complete",
+                         "extend": "rn1_extend"}.get(tg["role"], "rn1_open")
+                self.place(slug, side, tg["px"], tg["qty"], stage)
+        finally:
+            if BO.ON and BO.collecting(self):
+                BO.flush(self, log)
 
     def step_market(self, slug: str) -> None:
         mk = self.b.m(slug)
@@ -11993,6 +12264,9 @@ class Engine:
         if RN1_SLOT_ROTATE:
             out += [s for s in getattr(self, "_rot_watch", ())
                     if s not in out]
+        if SC.ON:
+            out += [s for s in getattr(self, "_scale_watch", ())
+                    if s not in out]
         if RN1_SOCCER:
             # the three-way sum check needs every outcome's intl mid
             from src import pmus_sports_soccer_fair as SF
@@ -12049,7 +12323,8 @@ class Engine:
         if self.b.total_unmatched() >= TOTAL_CAP:
             return
         rot_on = RN1.ON and RN1_SLOT_ROTATE and RN1_TRADING_FIRST
-        if self.full() and not rot_on and not (
+        scale_on = RN1.ON and SC.ON and RN1_TRADING_FIRST
+        if self.full() and not rot_on and not scale_on and not (
                 RN1.ON and RN1_LIVE_FIRST and
                 len(self.sports_active()) < MAX_TRACKED):
             # RN1_LIVE_FIRST: full slots may still yield to a live or
@@ -12229,6 +12504,8 @@ class Engine:
             return
         if reward_first_on() and REWARD_ONLY:
             return                     # no rewarded market in band right now
+        if scale_on:
+            scored = SC.armed_release(self, _SELF, scored, log)
         if rot_on:
             scored = self.rn1_slot_rotate(scored, acct)
         for _sp, _c, slug in scored:
@@ -13003,6 +13280,14 @@ class Engine:
             extra["open_pace"] = {
                 "per_min": RN1_OPEN_PACE_PER_MIN,
                 "deferred": int(getattr(self, "open_paced", 0))}
+        if SC.ON or SC.INSIDE or SC.PAIR_REOPEN:
+            extra["scale"] = SC.report(self)
+        if BO.ON or BO.CANCEL_ON:
+            extra["batch"] = dict(getattr(self, "batch_stats", None) or {},
+                                  on=BO.ON, cancel_on=BO.CANCEL_ON)
+        if PWS.ON:
+            extra["private_ws"] = None if getattr(self, "pws", None) is \
+                None else self.pws.status()
         _bud = getattr(getattr(self.v, "t", None), "budget", None)
         if _bud is not None:
             extra = dict(extra, venue_requests=_bud.report())
@@ -13346,6 +13631,9 @@ def registry_doc(book: "Book", clock=None) -> Dict[str, Any]:
                 None if order_service_idle_s(now) is None
                 else round(order_service_idle_s(now), 1)),
             "orders": rows,
+            **({"pending_intents": BO.pending_intents(book)}
+               if BO.ON else {}),
+            **_registry_reservations(book),
             "loop_last_progress_utc": (None if _LOOP["beat"] is None
                                        else _iso_precise(_LOOP["beat"])),
             "as_of_utc": now_iso(),
@@ -13506,6 +13794,18 @@ def main() -> int:
             venue.ws = None
             log("ws_error", err=f"{type(exc).__name__}:{str(exc)[:160]}",
                 fallback="gateway_poll_only")
+    if PWS.ON:
+        try:
+            venue.pws = PWS.OrderStream(log=log)
+            venue.pws.start()
+            log("private_ws_enabled", stale_s=venue.pws.stale_s,
+                exact_every_s=PWS.EXACT_EVERY_S,
+                fallback="open-order list and exact reads, as without it")
+        except Exception as exc:                         # noqa: BLE001
+            venue.pws = None
+            log("private_ws_error",
+                err=f"{type(exc).__name__}:{str(exc)[:160]}",
+                fallback="polling_only")
     start_xv_paper(venue)
     start_intl_guard(venue)
     start_combo_study(venue)

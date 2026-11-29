@@ -514,15 +514,61 @@ def test_loader_carries_levels_and_volume_when_recorded(tmp_path):
     assert "bl" not in got[1] and "vol" not in got[1]
 
 
-def test_max_gap_cancels_resting_bids_at_a_recording_hole():
-    """Default off: an order placed before a hole fills at the first frame
-    after it. With max_gap_s nothing rests across unobserved time."""
+def test_missing_data_never_generates_a_fill():
+    """Owner 2026-11-29. The gap guard is ON BY DEFAULT: an order placed
+    before a hole in the recording is void at the hole, under every fill
+    model, whether the replay goes through run() or drives a Market
+    directly, and for a cancelled-but-not-yet-dead order too."""
+    assert B.SIM_DEFAULTS["max_gap_s"] == 60.0
     f1 = [fr(t, "0.40", "0.42", "0.49", "0.51") for t in range(0, 20)]
-    f2 = [fr(t, "0.30", "0.32", "0.49", "0.51") for t in range(9000, 9003)]
-    frames = {"aec-x-a-b": f1 + f2}
+    after = [fr(t, "0.30", "0.32", "0.49", "0.51")
+             for t in range(9000, 9003)]
+    frames = {"aec-x-a-b": f1 + after}
     meta = {"aec-x-a-b": {"tick": "0.01", "outcome_yes": 1, "flip": False}}
-    old = B.run(frames, meta, TF, {"ladder_levels": 1})
-    new = B.run(frames, meta, TF, {"ladder_levels": 1, "max_gap_s": 60.0})
-    assert old["fills"] == 1 and new["fills"] == 0
-    assert new["rows"][0]["decisions"]["gap_cancel"] == 1
-    assert B.SIM_DEFAULTS["max_gap_s"] is None
+    for fill in ("touch", "through", "queue"):
+        new = B.run(frames, meta, TF, {"ladder_levels": 1, "fill": fill})
+        assert new["fills"] == 0, fill
+        d = new["rows"][0]["decisions"]
+        assert d["gap_cancel"] == 1 and d["gap_voided_orders"] >= 1
+    # the old behaviour is reachable only by asking for it
+    old = B.run(frames, meta, TF, {"ladder_levels": 1, "max_gap_s": None})
+    assert old["fills"] == 1
+    # a Market driven directly is guarded as well
+    m = mk()
+    m.decide(fr(0, "0.48", "0.50", "0.49", "0.51"), flip=False)
+    m.fills_at(fr(3, "0.48", "0.50"))
+    m._replace({}, 3.0)                       # dying until t = 6
+    m.decide(fr(4, "0.48", "0.50", "0.49", "0.51"), flip=False)
+    assert m.orders and m.dying
+    m.fills_at(fr(500, "0.30", "0.31"))       # first frame after a hole
+    assert m.pos == {"YES": 0, "NO": 0} and not m.orders and not m.dying
+    assert m.gaps == [(3.0, 500.0)]
+    # exactly at the threshold is not a hole; just over it is
+    for dt, n in ((60.0, 2), (60.5, 0)):
+        k = mk()
+        k.decide(fr(0, "0.48", "0.50", "0.49", "0.51"), flip=False)
+        k.fills_at(fr(3, "0.48", "0.50"))
+        k.fills_at(fr(3 + dt, "0.40", "0.41"))
+        assert k.pos["YES"] == n, dt
+
+
+def test_no_fill_on_any_frame_after_a_hole_until_a_new_order_is_live():
+    """Property: across random books with one hole, no fill is ever made
+    by an order placed before the hole."""
+    import random
+    rnd = random.Random(7)
+    for _case in range(40):
+        hole = rnd.randint(61, 20000)
+        pre = [fr(t, "0.40", "0.42", "0.49", "0.51")
+               for t in range(0, rnd.randint(12, 40))]
+        t0 = pre[-1]["t"] + hole
+        b = rnd.choice(["0.20", "0.30", "0.36", "0.39"])
+        post = [fr(t0 + i, b, str(D(b) + D("0.02")), "0.49", "0.51")
+                for i in range(0, 30)]
+        m = mk(TF, fill=rnd.choice(["touch", "through", "queue"]))
+        for f in pre + post:
+            m.fills_at(f)
+            m.decide(f, flip=False)
+        for fl in m.fills:
+            assert fl["placed_t"] is not None and fl["placed_t"] >= t0, \
+                (hole, fl)

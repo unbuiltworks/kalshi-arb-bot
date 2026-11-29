@@ -313,3 +313,4 @@ release candidate for 646d591d3 (soccer three-way: intl + sportsbook 3-way fair,
 release candidate for 738af20f3 (trading-first eviction fix + reselection backoff + soccer three-way, on 9e6c2039f; soccer flags default off; not approved, not deployed)
 release candidate for 1fb87a179 (request audit counters + four default-off request reductions, on 97a22688d; not approved, not deployed)
 release candidate for d29cac4d4 (trading-first selection ranking corrected + request counters/reductions, on 97a22688d; not approved, not deployed)
+release candidate for cf20b88ff (integrated: four-market sports + exact loss-stop valuation + NFL tests + crypto reward-aware lane with hard campaign bounds and portfolio stop + market types; crypto, portfolio stop and market types default off; not approved, not deployed)
