@@ -2174,6 +2174,12 @@ RN1_SOCCER = os.getenv("PMUS_RN1_SOCCER", "0").strip() == "1"
 # international fair only while it is tight and agrees with the US book.
 # PMUS_RN1_TENNIS_LEAGUES names the leagues (default none).
 RN1_TENNIS = os.getenv("PMUS_RN1_TENNIS", "0").strip() == "1"
+# KALSHI TENNIS FAIR (src/pmus_tennis_kalshi.py, 29 Nov, default OFF; needs
+# RN1_TENNIS too). Where the international fair is missing, a tennis market
+# may be priced from Kalshi's public book: strict mapping, settlement text
+# re-read, spread/depth/freshness gates, band >= half the Kalshi spread.
+RN1_TENNIS_KALSHI = RN1_TENNIS and os.getenv(
+    "PMUS_RN1_TENNIS_KALSHI", "0").strip() == "1"
 RN1_SOCCER_LEAGUES = tuple(x.strip().lower() for x in os.getenv(
     "PMUS_RN1_SOCCER_LEAGUES", "").split(",") if x.strip())
 RN1_SOCCER_SUM_TOL = D(os.getenv("PMUS_RN1_SOCCER_SUM_TOL", "0.04"))
@@ -8694,6 +8700,13 @@ class Engine:
                     # MARKET-TYPES HOOK: `book` fair mode can only widen
                     lo_, hi_, src_ = self.mkt.widen_band(
                         slug, self.guard, lo_, hi_, src_)
+                if RN1_TENNIS_KALSHI:
+                    kb_ = (getattr(self, "_kalshi_band", None) or {}).get(
+                        slug)
+                    if kb_ is not None:
+                        # Kalshi band: can only widen (>= half its spread)
+                        lo_, hi_, src_ = min(D(str(lo_)), kb_[0]), \
+                            max(D(str(hi_)), kb_[1]), "kalshi"
                 return DA.probability(band["mid"], lo_, hi_, source=src_)
             if RN1_DIR_SHARP:
                 st = ((self.b.d.get("sharp_shadow") or {}).get(slug) or {})
@@ -9252,6 +9265,42 @@ class Engine:
     def intl_fair(self, slug: str) -> Optional[D]:
         """International mid for the market's YES side, or None when the
         guard has no fresh two-sided quote for it."""
+        mid = self._intl_fair_core(slug)
+        if RN1_TENNIS_KALSHI:
+            mid = self._kalshi_tennis_fair(slug, mid)
+        return mid
+
+    def _kalshi_tennis_fair(self, slug: str, intl_mid: Optional[D]
+                            ) -> Optional[D]:
+        """KALSHI TENNIS FAIR: with no international fair for a tennis
+        market, the Kalshi mid (its band kept for rn1_directional_prob).
+        Any doubt -> None (no fair value)."""
+        kb = getattr(self, "_kalshi_band", None)
+        if kb is None:
+            kb = self._kalshi_band = {}
+        kb.pop(slug, None)
+        if intl_mid is not None:
+            return intl_mid
+        try:
+            from src import pmus_tennis as TN
+            from src import pmus_tennis_kalshi as TK
+            if not TN.is_tennis_slug(slug):
+                return None
+            ws = getattr(self.v, "ws", None)
+            ub = (ws.fresh_bbo(slug) if ws is not None else None) or {}
+            st = (getattr(self.v, "states", {}) or {}).get(slug) or {}
+            live = bool(st.get("live")) and \
+                str(st.get("period") or "").upper() not in ("", "NS")
+            f, _why = TK.reader().fair(slug, ub.get("bid"), ub.get("ask"),
+                                       live=live)
+            if f is None:
+                return None
+            kb[slug] = (D(str(round(f["lo"], 4))), D(str(round(f["hi"], 4))))
+            return D(str(round(f["mid"], 4)))
+        except Exception:                                 # noqa: BLE001
+            return None
+
+    def _intl_fair_core(self, slug: str) -> Optional[D]:
         g = self.guard
         if g is None:
             return None

@@ -70,3 +70,74 @@ Reading:
 ## 4. Implementation, recorder and probe packet
 
 See the sections below, added after steps 1 to 3.
+
+### 4a. Kalshi fair adapter (default OFF)
+
+`src/pmus_tennis_kalshi.py` is active only when **both** `PMUS_RN1_TENNIS=1` and `PMUS_RN1_TENNIS_KALSHI=1` are set. It has two hooks:
+
+- **Resolver hook.** In the tennis branch of `pmus_sports_xv.resolve_market`, the strict international resolver is unchanged. When the flag is on, that branch also queues the US market for the Kalshi mapping.
+- **Fair hook.** `Engine.intl_fair` is now `_intl_fair_core` (byte-for-byte the old body) followed by `_kalshi_tennis_fair`. The Kalshi fair is used only when the international fair is **missing**, and only for a tennis slug. `rn1_directional_prob` widens the settled band to the Kalshi band; it can only widen. The 2c edge is still taken by the trading-first gate against band low (YES) and 1 − band high (NO).
+
+Gates (each refuses):
+
+| check | rule |
+|---|---|
+| mapping | US league → its own Kalshi series (`atp` → KXATPMATCH, KXATPCHALLENGERMATCH; `wta` → KXWTAMATCH, KXWTACHALLENGERMATCH; `itfme` → KXITFMATCH; `itfwo` → KXITFWMATCH). Both full names must match one-to-one as order-free word sets, with accents folded; a surname or an initial never matches. Kalshi event date within 1 day of the US start, exactly one hit across the series, and the YES ticker is the US YES player's. Doubles, UTR, Davis Cup and table tennis have no mapping. |
+| settlement | US text must carry the official-winner retirement clause and say `tennis_match_winner`. The Kalshi market's own text must say "after a ball has been played", and its walkover clause must pay what the per-series table says: fair price for ATP and WTA; $0.50 for ITF, which makes ITF **in play only**. |
+| quality | Two-sided, spread ≤ 0.03, size at each best ≥ 100 contracts, read ≤ 5 s ago (the cap cannot be raised above 5), mid inside 5–95c, and US mid within 10c of the Kalshi mid (orientation by price). |
+| band | mid ± max(half the Kalshi spread, 0.5c). |
+| opening | Unchanged `pmus_tennis.open_why`: in play only, sets 1–2, no tie-break, no best-of-five, league allowlist (`PMUS_RN1_TENNIS_LEAGUES`). |
+
+Reads are public GETs only: `/events?series_ticker=…&with_nested_markets=true` (cached 600 s) and one batched `/markets?tickers=…` per second.
+
+Verification:
+- `tests/test_pmus_tennis_kalshi.py` has 15 tests: mapping in either order; refusals for surname-only names, wrong date, wrong series, ambiguity, a changed walkover text, a missing clause, a closed market, unverified US text, doubles and UTR; ITF in play only; every quality gate; the band floor; the reader using public GETs only; the engine hook off by default, used only when the international fair is missing, tennis only, and not before play.
+- `tests/test_pmus_tennis.py` still passes (17); its engine stub gained the two new methods.
+- Flag-off equivalence (`throughput/flag_off_equivalence.py`, HEAD before against this tree): **byte-identical** for `AB_SLOTS=4 AB_PD=1 AB_ROT=1` (101 664 bytes) and `AB_SLOTS=2 AB_ROT=2 AB_SAFETY=1` (57 377 bytes).
+- Full suite: 7490 passed. The 26 failures are the same 26 as the baseline in `$S/fb_f.txt`. A 27th failure (the image-module check for the new file) was fixed by adding `COPY src/pmus_tennis_kalshi.py` to `deploy/pmus_spring_l5/Dockerfile`; the image-module check and the tennis tests pass after the fix.
+- Live smoke test, 14:45Z: aec-atp-robgun-cemilk maps to KXATPCHALLENGERMATCH-26NOV29GUNILK-GUN, ATP Challenger, before and in play. aec-itfme-danaug-grymin maps to KXITFMATCH-26NOV29AUGMIN-AUG, in play only, and was refused `kalshi_wide` (4c, 7 contracts). Two matches already in play were no longer open on Kalshi and were refused `kalshi_not_listed`.
+
+### 4b. Recorder
+
+`$S/rec_tennis/run.sh` is the supervised loop, started 14:02Z and running until epoch 1796068954.
+- It restarts `tri_venue_sampler.py`, which records US, international and Kalshi frames to `rec_tennis/frames/tri_<hour>.jsonl` with one read every 3 s per market.
+- Every 15 minutes it runs `funnel.py` into `rec_tennis/snapshots/`.
+- It is read-only and places nothing. It runs `pgrep` and relaunches the sampler if it dies.
+- To re-read it: `tri_analyze.py $S/rec_tennis/frames out.json`.
+
+### 4c. Bounded probe packet: tennis via Kalshi fair
+
+**Earliest window.** The first window after this branch is in a reviewed release. In that window, `funnel.py` must show at least 3 live ATP (Challenger) markets passing mapping, orientation, settlement and fair on the `kalshi` source.
+- Candidate: **2026-11-30 08:30Z–16:00Z** (the European Challenger day session). Confirm with a funnel run within 30 minutes of the start.
+- Today's late session is not proposed: the code is unreleased.
+
+**Families allowlist.** `atp` only, which covers ATP Challenger and the main tour once it is listed. ITF (in play only, thin Kalshi listing) stays off until one clean probe.
+- Excluded: WTA (no market today), doubles, UTR, Davis Cup (refused as best-of-five), table tennis, all esports and cricket.
+
+**Expectation, stated before the data (theoretical).**
+- At the 2c rule, the bid sat at, inside or across the US touch about 6% of in-play side-seconds.
+- The US ask traded down to the bid within 5 minutes about 45% of the time.
+- Expect few orders and few fills. The probe exists to audit mapping, settlement and fills, not to show profit.
+
+**Fail-closed conditions (all already in code).**
+- No fair, and so no order, on any of: Kalshi read error or 429; a quote older than 5 s; spread over 3c; under 100 contracts at either best; US socket book missing; venues more than 10c apart; mapping ambiguous or not exact; rule text changed; before the first ball; set 3 or later; any tie-break; best-of-five.
+- The guard's international fair takes precedence when present.
+
+**Stop conditions (operator).**
+- Any fill on a market whose Kalshi mapping or settlement later proves wrong.
+- The existing loss stop.
+- Any order priced from a fair whose source is not `intl` or `kalshi` in the tape.
+- Kalshi errors above 10% of polls for 5 minutes.
+
+No automatic repeat. Realized P&L is settlement-only.
+
+**Authorization block (paste-ready):**
+
+> AUTHORIZE bounded live probe: tennis (ATP) priced from the Kalshi public book where the international fair is missing.
+> Release: integrated release containing dev/l5-morning-coverage at `<commit>`.
+> Window: `2026-11-30 08:30Z–16:00Z` (or the first later window where the pre-condition holds). No automatic repeat.
+> Families: tennis `atp` (ATP Challenger and main tour), singles, in play, sets 1–2 only.
+> Variables: PMUS_RN1_TENNIS=1; PMUS_RN1_TENNIS_LEAGUES=atp; PMUS_RN1_TENNIS_KALSHI=1; PMUS_RN1_TENNIS_KALSHI_MAX_SPREAD=0.03; PMUS_RN1_TENNIS_KALSHI_MIN_DEPTH=100; PMUS_RN1_TENNIS_KALSHI_MAX_AGE_S=5; PMUS_RN1_TENNIS_KALSHI_MAX_GAP=0.10; PMUS_RN1_TENNIS_MAX_SPREAD=0.03; PMUS_RN1_TENNIS_MAX_GAP=0.10.
+> Limits unchanged: clip 2; $12 per market; $60 campaign; $10 unpaired; loss stop ≤ $6.50; maker-only; one market per game; 2c entry edge vs the conservative independent fair (international band, or the Kalshi band, which is at least half the Kalshi spread wide). Never the US venue's own price.
+> Pre-condition: funnel.py within 30 min of the start shows ≥ 3 live `atp` markets passing mapped, oriented, settlement and fair on the `kalshi` source, with zero `kalshi_ambiguous` results.
+> Stop and roll back (PMUS_RN1_TENNIS_KALSHI=0) on any stop condition above. Realized P&L is settlement-only.

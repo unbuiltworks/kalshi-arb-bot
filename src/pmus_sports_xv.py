@@ -482,6 +482,15 @@ def resolve_market(gamma_get: Callable[[str], Any], slug: str,
         # league resolves through the strict resolver or not at all
         from src import pmus_tennis as TN
         if TN.is_tennis_slug(slug):
+            if os.getenv("PMUS_RN1_TENNIS_KALSHI", "0").strip() == "1" \
+                    and pm_market:
+                # KALSHI TENNIS FAIR (src/pmus_tennis_kalshi.py, default
+                # OFF): queue the market for the strict Kalshi mapping
+                try:
+                    from src import pmus_tennis_kalshi as TK
+                    TK.reader().note(slug, pm_market)
+                except Exception:                         # noqa: BLE001
+                    pass
             return TN.resolve_strict(gamma_get, slug, pm_market)
     po = _json_list(pm_market.get("outcomes"))
     return resolve_token(gamma_get, slug, po, yes_names(pm_market))

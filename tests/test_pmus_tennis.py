@@ -203,6 +203,8 @@ def test_intl_fair_needs_a_tight_agreeing_book_for_tennis(monkeypatch):
 
     class E:
         intl_fair = M.Engine.intl_fair
+        _intl_fair_core = M.Engine._intl_fair_core
+        _kalshi_tennis_fair = M.Engine._kalshi_tennis_fair
 
     e = E()
     e.guard, e.v = G(0.56, 0.57), V()
