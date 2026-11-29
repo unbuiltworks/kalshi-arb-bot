@@ -1,56 +1,70 @@
-recorded: 28 markets, 9739 frames, 0.41 h wall clock, settled so far: 3
+recorded 29 Nov 03:39 .. 29 Nov 05:42 UTC: 92 markets, 50294 frames, 28 settled by the venue, gap guard 30s, width rule 3c
 
-### recorded books (RECORDED, both venues)
-| book | markets | frames | US spread c | US top bid qty | US top ask qty | intl spread c | intl book <= 3c wide | mean abs(US mid - intl mid) c | US mid moves >=1c | intl moved first (<=30s) | intl followed |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| cfb spread [in-play] | 13 | 4664 | 1.4 | 2311 | 2321 | 4.2 | 72% | 1.43 | 187 | 78% | 11% |
-| cfb total [in-play] | 13 | 4669 | 2.0 | 2325 | 2981 | 15.6 | 58% | 3.43 | 169 | 69% | 8% |
-| nba prop [in-play] | 1 | 38 | 10.6 | 3 | 396 | 0.0 | 0% | 0.00 | 0 | - | - |
-| nhl spread [in-play] | 1 | 368 | 1.2 | 1164 | 152 | 2.6 | 97% | 0.82 | 2 | 50% | 0% |
+### Recorded books per family (RECORDED; all recorded markets)
+| sport | type | markets | market-h | US spread c | intl spread c | intl book <= 3c (share of time) | US mid moves >= 1c | intl moved first |
+|---|---|---|---|---|---|---|---|---|
+| cbb | spread | 7 | 3.4 | 4.2 | 40.9 | 15% | 177 | 47% |
+| cbb | total | 6 | 3.9 | 4.6 | 32.8 | 18% | 229 | 55% |
+| cfb | spread | 34 | 19.7 | 1.1 | 10.3 | 60% | 711 | 74% |
+| cfb | total | 33 | 21.0 | 1.5 | 18.1 | 53% | 682 | 66% |
+| nba | prop | 1 | 0.0 | 10.6 | 0.0 | 0% | 0 | - |
+| nhl | spread | 5 | 4.2 | 2.3 | 4.2 | 64% | 163 | 68% |
+| nhl | total | 6 | 3.5 | 2.6 | 4.6 | 57% | 181 | 75% |
 
-### matched line / prop markets (this recording) -- where conservative fair - 2c sits vs the US touch (share of side-seconds with a settled fair; unlimited slots)
-| book | market-h | fair settled | side passing 2c (of valid mkt time) | crosses ask | inside | at touch | <=1c behind | 1-2c | 2-3c | >3c | opening orders | filled | median rest s |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| cfb spread | 5.17 | 55% | 72.89% | 1.6% | 0.6% | 2.1% | 18.8% | 50.8% | 21.0% | 4.9% | 116 | 0 | 12 |
-| cfb total | 5.17 | 45% | 64.35% | 1.0% | 0.3% | 11.2% | 21.0% | 36.7% | 22.5% | 7.4% | 106 | 0 | 12 |
-| nba prop | 0.04 | 0% | 0.00% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0 | 0 | - |
-| nhl spread | 0.41 | 91% | 12.92% | 0.0% | 0.4% | 1.4% | 48.2% | 27.8% | 22.2% | 0.0% | 3 | 0 | 12 |
-
-### matched line / prop markets (this recording) -- trading-first replay (live policy, pauses on; THEORETICAL)
-| fill model | slots | markets | traded | orders | fills | spend $ | P&L $ settled markets (n) | P&L $ unsettled, MARKED at last intl mid (n) | peak unpaired $ |
+### Where conservative fair - 2c sits vs the US touch (share of side-seconds with a settled fair)
+| sport | type | fair settled (share of open time) | crosses ask | inside | at touch | <=1c behind | 1-2c | 2-3c | >3c |
 |---|---|---|---|---|---|---|---|---|---|
-| touch | 2 | 28 | 0 | 24 | 0 | 0.00 | +0.00 (0) | +0.00 (0) | 0.00 |
-| touch | all | 28 | 0 | 225 | 0 | 0.00 | +0.00 (0) | +0.00 (0) | 0.00 |
-| through | 2 | 28 | 0 | 24 | 0 | 0.00 | +0.00 (0) | +0.00 (0) | 0.00 |
-| through | all | 28 | 0 | 225 | 0 | 0.00 | +0.00 (0) | +0.00 (0) | 0.00 |
+| cbb | spread | 20% | 0.0% | 3.1% | 13.7% | 39.9% | 30.7% | 7.1% | 5.4% |
+| cbb | total | 11% | 0.5% | 0.5% | 6.8% | 22.2% | 48.7% | 18.2% | 3.0% |
+| cfb | spread | 43% | 1.4% | 0.5% | 3.8% | 17.4% | 49.8% | 20.3% | 6.8% |
+| cfb | total | 37% | 0.9% | 0.2% | 6.5% | 21.0% | 45.1% | 21.9% | 4.3% |
+| nba | prop | 0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
+| nhl | spread | 53% | 5.9% | 1.7% | 4.0% | 31.9% | 27.6% | 20.3% | 8.7% |
+| nhl | total | 38% | 1.7% | 1.2% | 3.4% | 11.9% | 66.3% | 12.4% | 3.1% |
 
-by book (touch, unlimited slots): markets, fills, settled P&L $ (n), MARKED P&L $ (n)
-  cfb spread              13 mkts    0 fills  +0.00 (0)  +0.00 (0)
-  cfb total               13 mkts    0 fills  +0.00 (0)  +0.00 (0)
-  nba prop                 1 mkts    0 fills  +0.00 (0)  +0.00 (0)
-  nhl spread               1 mkts    0 fills  +0.00 (0)  +0.00 (0)
+### Replay by sport x type: one market per game and type, every game may quote (THEORETICAL)
+| sport | type | fill model | markets | traded | fills | contracts | settled P&L $ | SE | matched $ | residual $ | settled traded n | MARKED $ (n, unsettled) | markout +30s / +120s / +300s per contract c | gap cancels |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| cbb | spread | touch | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cbb | spread | through | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cbb | spread | queue | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cbb | total | touch | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cbb | total | through | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cbb | total | queue | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cfb | spread | touch | 16 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cfb | spread | through | 16 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cfb | spread | queue | 16 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| cfb | total | touch | 18 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 1 |
+| cfb | total | through | 18 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 1 |
+| cfb | total | queue | 18 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 1 |
+| nba | prop | touch | 1 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nba | prop | through | 1 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nba | prop | queue | 1 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nhl | spread | touch | 3 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nhl | spread | through | 3 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nhl | spread | queue | 3 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nhl | total | touch | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nhl | total | through | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
+| nhl | total | queue | 4 | 0 | 0 | 0 | +0.00 | - | +0.00 | +0.00 | 0 | +0.00 (0) | - / - / - | 0 |
 
-by book (through, unlimited slots): markets, fills, settled P&L $ (n), MARKED P&L $ (n)
-  cfb spread              13 mkts    0 fills  +0.00 (0)  +0.00 (0)
-  cfb total               13 mkts    0 fills  +0.00 (0)  +0.00 (0)
-  nba prop                 1 mkts    0 fills  +0.00 (0)  +0.00 (0)
-  nhl spread               1 mkts    0 fills  +0.00 (0)  +0.00 (0)
+### Interim verdict per sport x type (N = 30 settled traded markets, >= 2 slates, all of touch/through/queue)
+  cbb  spread       NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  cbb  total        NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  cfb  spread       NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  cfb  total        NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  nba  prop         NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  nhl  spread       NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
+  nhl  total        NEEDS-DATA (0/30 settled traded markets, 0/2 slates)
 
-### CFB moneylines, 28 Nov tape (comparison) -- where conservative fair - 2c sits vs the US touch (share of side-seconds with a settled fair; unlimited slots)
-| book | market-h | fair settled | side passing 2c (of valid mkt time) | crosses ask | inside | at touch | <=1c behind | 1-2c | 2-3c | >3c | opening orders | filled | median rest s |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| cfb moneyline | 108.51 | 88% | 47.39% | 1.0% | 1.4% | 1.2% | 8.8% | 71.0% | 14.2% | 2.3% | 1764 | 9 | 15 |
-
-### CFB moneylines, 28 Nov tape (comparison) -- trading-first replay (live policy, pauses on; THEORETICAL)
-| fill model | slots | markets | traded | orders | fills | spend $ | P&L $ settled markets (n) | P&L $ unsettled, MARKED at last intl mid (n) | peak unpaired $ |
+### Combined book: one market per game across types (per-event cap as deployed)
+| fill model | slots | markets | traded | orders | fills | settled P&L $ (n) | MARKED $ (n) | peak unpaired $ | gap cancels |
 |---|---|---|---|---|---|---|---|---|---|
-| touch | 2 | 44 | 1 | 282 | 1 | 1.59 | -1.59 (1) | +0.00 (0) | 1.59 |
-| touch | all | 44 | 9 | 1813 | 20 | 16.21 | -0.61 (9) | +0.00 (0) | 5.19 |
-| through | 2 | 44 | 1 | 282 | 1 | 1.59 | -1.59 (1) | +0.00 (0) | 1.59 |
-| through | all | 44 | 8 | 1793 | 15 | 12.52 | -0.92 (8) | +0.00 (0) | 5.19 |
-
-by book (touch, unlimited slots): markets, fills, settled P&L $ (n), MARKED P&L $ (n)
-  cfb moneyline           44 mkts   20 fills  -0.61 (9)  +0.00 (0)
-
-by book (through, unlimited slots): markets, fills, settled P&L $ (n), MARKED P&L $ (n)
-  cfb moneyline           44 mkts   15 fills  -0.92 (8)  +0.00 (0)
+| touch | 2 | 27 | 0 | 120 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| touch | 4 | 27 | 0 | 237 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| touch | all | 27 | 0 | 301 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| through | 2 | 27 | 0 | 120 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| through | 4 | 27 | 0 | 237 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| through | all | 27 | 0 | 301 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| queue | 2 | 27 | 0 | 120 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| queue | 4 | 27 | 0 | 237 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |
+| queue | all | 27 | 0 | 301 | 0 | +0.00 (0) | +0.00 (0) | 0.00 | 0 |

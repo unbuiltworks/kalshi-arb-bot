@@ -31,6 +31,17 @@ controller behaves exactly as before (flag_off_equivalence.py).
                           (default 0.03). Measured 29 Nov: international
                           moneylines are ~1c wide, but CFB totals averaged
                           15c -- the mid of such a book is not a fair.
+  PMUS_RN1_MKT_REFUSE     families (league:kind:period) never admitted
+                          because the international book failed the
+                          independence check (analysis/l5/sports/
+                          market_types/independence.py: the same top-of-book
+                          size on both venues = one market maker quoting
+                          both). Default empty: on 29 Nov no family failed
+                          (CFB spread/total and NHL total PASS; the rest
+                          are not yet recorded -- see PMUS_RN1_MKT_FAMILIES).
+  PMUS_RN1_MKT_FAMILIES   optional ALLOWLIST of families; empty = every
+                          family not refused. A malformed entry admits
+                          nothing.
   PMUS_RN1_PROP_YES_ONLY  1 = a player prop may be bid on its YES side only
                           (see settlement_equivalence); default 0 = props
                           are refused even when `prop` is listed.
@@ -219,6 +230,14 @@ class MarketTypes:
             "PMUS_RN1_PROP_MAX_FAIR_AGE_S", "5"))
         self.max_intl_spread = float(os.getenv(
             "PMUS_RN1_MKT_MAX_INTL_SPREAD", "0.03"))
+        self.refuse = set(_csv("PMUS_RN1_MKT_REFUSE", ""))
+        fams = _csv("PMUS_RN1_MKT_FAMILIES", "")
+        #: None = no allowlist; a malformed entry leaves an allowlist that
+        #: matches nothing (fail closed)
+        self.families = None if not fams else {
+            f for f in fams if len(f.split(":")) == 3}
+        if fams and len(self.families) != len(fams):
+            self.families = set()
         self.stop = False
         self._lock = threading.Lock()
         #: event -> {"sibling": aec slug, "game_start": epoch}
@@ -320,6 +339,12 @@ class MarketTypes:
                     raise MT.Refusal("event_mismatch")
                 if kind == "prop" and spec["stat"] not in self.prop_stats:
                     raise MT.Refusal("prop_stat_not_enabled")
+                family = "%s:%s:%s" % (spec["league"], kind, spec["period"])
+                if family in self.refuse:
+                    raise MT.Refusal("family_not_independent")
+                if self.families is not None and \
+                        family not in self.families:
+                    raise MT.Refusal("family_not_allowlisted")
                 r = MT.resolve(spec, m, ie, periods=self.periods,
                                prop_yes_only=self.prop_yes_only)
             except MT.Refusal as exc:

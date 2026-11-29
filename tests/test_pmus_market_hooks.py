@@ -170,6 +170,23 @@ def test_prop_stat_allowlist(monkeypatch):
     assert mt.why.get("prop:prop_stat_not_enabled", 0) >= 1
 
 
+def test_family_refuse_list_and_allowlist(monkeypatch):
+    """Families whose international book is not independent are never
+    admitted; an allowlist narrows further; a malformed one admits
+    nothing."""
+    mt, _g = make(monkeypatch)
+    assert mt.refuse == set() and mt.families is None
+    mt, _g = make(monkeypatch, PMUS_RN1_MKT_REFUSE="nba:spread:fg")
+    assert mt.verified(SPREAD) is None and mt.verified(TOTAL) is not None
+    assert mt.why.get("spread:family_not_independent", 0) >= 1
+    mt, _g = make(monkeypatch, PMUS_RN1_MKT_REFUSE="",
+                  PMUS_RN1_MKT_FAMILIES="nba:spread:fg")
+    assert mt.verified(SPREAD) is not None and mt.verified(TOTAL) is None
+    assert mt.why.get("total:family_not_allowlisted", 0) >= 1
+    mt, _g = make(monkeypatch, PMUS_RN1_MKT_FAMILIES="nba-spread")
+    assert mt.res == {}
+
+
 def test_kind_not_listed_is_never_read(monkeypatch):
     mt, _g = make(monkeypatch, kinds="moneyline,total")
     assert {r["kind"] for r in mt.res.values()} == {"total"}
