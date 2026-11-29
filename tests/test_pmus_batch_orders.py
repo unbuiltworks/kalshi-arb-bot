@@ -52,6 +52,14 @@ class T:
                     "qty": D(str(b["quantity"])), "filled": D(0),
                     "open": True}
                 ids.append(oid)
+            if self.mode == "swap":
+                return {"createdOrderIds": ids[::-1]}
+            if self.mode == "unknown":
+                return {"createdOrderIds": ids[:-1] + ["zz-not-ours"]}
+            if self.mode == "reject_first":
+                self.v.orders[ids[0]].update(rejected=True, open=False)
+            if self.mode == "read_timeout":
+                self.v.orders[ids[-1]]["read_fail"] = True
             if self.mode == "short":
                 return {"createdOrderIds": ids[:-1]}
             if self.mode == "dup":
@@ -78,13 +86,36 @@ class T:
         raise AssertionError("unexpected request %s %s" % (method, path))
 
 
+class Rejected(Exception):
+    pass
+
+
+def _record(v, oid):
+    """The venue's record of one order in the wire shape of the order body
+    (marketSlug, outcomeSide, price.value in YES terms, quantity), plus
+    the fake's own keys the fixture's status_from reads."""
+    o = v.orders[oid]
+    if o.get("rejected"):
+        raise Rejected(oid)
+    if o.get("read_fail"):
+        raise TimeoutError("status read timed out")
+    no = o["side"] == "NO"
+    return dict(o, id=oid, marketSlug=o["slug"],
+                outcomeSide="OUTCOME_SIDE_NO" if no else "OUTCOME_SIDE_YES",
+                price={"value": str((1 - o["px"]) if no else o["px"]),
+                       "currency": "USD"},
+                quantity=float(o["qty"]),
+                state="ORDER_STATE_NEW" if o["open"] else
+                "ORDER_STATE_CANCELED")
+
+
 @pytest.fixture
 def bat(four, monkeypatch):
     e, v = four
     v.t = T(v)
     v.q1 = SimpleNamespace(
-        _order_status=lambda t, oid: dict(v.orders[oid], id=oid),
-        RejectedNoFill=KeyError)
+        _order_status=lambda t, oid: _record(v, oid),
+        RejectedNoFill=Rejected)
     v.status_from = lambda o: {
         "qty": o["filled"], "px": o["px"] if o["filled"] else None,
         "open": o["open"], "state": ""}
@@ -444,3 +475,125 @@ def test_single_leg_cancel_is_unchanged(bat, monkeypatch):
     assert len(legs) == 1
     e._cancel_legs(A, legs)
     assert _posts(v, BO.CANCEL_PATH) == []
+
+
+# ---- id order is VERIFIED per child before anything is booked ----------
+def _two(bat):
+    e, v = bat
+    e.guard.mids[A] = "0.50"
+    v.books[A] = (D("0.46"), D("0.54"))
+    return e, v, e.b.m(A)
+
+
+def test_record_matches_needs_every_field_and_reads_the_wire_shape():
+    body = BO.child_body(A, "NO", D("0.46"), D("2"))
+    rec = {"id": "x", "marketSlug": A, "outcomeSide": body["outcomeSide"],
+           "price": {"value": body["price"]["value"]}, "quantity": 2}
+    assert BO.record_matches(rec, body) is None
+    assert BO.record_matches({"order": rec}, body) is None
+    assert BO.record_matches(dict(rec, price=body["price"]["value"]),
+                             body) is None           # bare-string price
+    assert BO.record_matches(None, body) == "unreadable"
+    for k, why in (("marketSlug", "no_market"), ("outcomeSide", "no_side"),
+                   ("price", "no_price"), ("quantity", "no_quantity")):
+        assert BO.record_matches({x: y for x, y in rec.items() if x != k},
+                                 body) == why
+    assert BO.record_matches(dict(rec, marketSlug=B), body).startswith(
+        "market:")
+    assert BO.record_matches(dict(rec, outcomeSide="OUTCOME_SIDE_YES"),
+                             body).startswith("outcomeSide:")
+    assert BO.record_matches(dict(rec, price={"value": "0.46"}),
+                             body).startswith("price:")
+    assert BO.record_matches(dict(rec, quantity=3), body).startswith(
+        "quantity:")
+
+
+def test_verified_children_are_booked_with_one_exact_read_each(bat, capsys):
+    e, v, mk = _two(bat)
+    reads = []
+    inner = v.q1._order_status
+    v.q1._order_status = lambda t, oid: (reads.append(oid), inner(t, oid))[1]
+    e._rn1_step(A, mk, v.spec(A), v.bbo(A), D("0.01"))
+    assert reads[:2] == ["b1", "b2"]            # before anything is booked
+    assert all(o["id_verified"] and o["open"] for o in mk["orders"].values())
+    assert e.batch_stats["verified"] == 2 and e.safety_latch() is None
+    # the book's side for each id is the venue's side for that id
+    for oid, o in mk["orders"].items():
+        assert v.orders[oid]["side"] == o["side"]
+        assert v.orders[oid]["px"] == D(o["px"])
+
+
+@pytest.mark.parametrize("mode,why", [
+    ("swap", "outcomeSide:"),          # ids returned in another order
+    ("unknown", "read_failed:"),       # an id that is not our order
+    ("read_timeout", "read_failed:TimeoutError"),
+])
+def test_unverified_id_order_cancels_latches_and_never_resends(
+        bat, capsys, mode, why):
+    e, v, mk = _two(bat)
+    v.t.mode = mode
+    cancels = []
+    inner = v.cancel_fast
+
+    def cf(oid, slug):
+        cancels.append(oid)
+        if oid not in v.orders:
+            raise KeyError(oid)
+        return inner(oid, slug)
+    v.cancel_fast = cf
+    with pytest.raises(BO.BatchAmbiguous) as ei:
+        e._rn1_step(A, mk, v.spec(A), v.bbo(A), D("0.01"))
+    assert "id_order_unverified" in str(ei.value)
+    rows = _rows(capsys)
+    bad = [r for r in rows if r["kind"] == "BATCH_ID_ORDER_UNVERIFIED"]
+    assert len(bad) == 1 and bad[0]["failed"][0]["why"].startswith(why)
+    # every id the venue returned got a cancel by id, whatever it matched
+    assert len(cancels) >= 2
+    # ... and every order that really rests at the venue is closed
+    assert all(not o["open"] for o in v.orders.values())
+    # nothing was booked from the answer (the sweep adopts by exact read)
+    assert not any(o.get("id_verified") for o in mk["orders"].values())
+    assert not any(o["open"] for o in mk["orders"].values())
+    assert len(e.reserved_orders(A)) == 2
+    assert all(r["state"] == "uncertain" for r in e.reserved_orders(A))
+    latch = e.safety_latch()
+    assert latch and latch["why"] == "BATCH_ID_ORDER_UNVERIFIED"
+    assert e.batch_stats["unverified"] == 1
+    assert not any(r["kind"] == "ORDER" for r in rows)
+    # never re-sent: one create request, and the latch refuses the next
+    assert len(_posts(v)) == 1
+    v.t.mode = "ok"
+    for _ in range(3):
+        try:
+            e.step_market(A)
+        except Exception:                                 # noqa: BLE001
+            pass
+    assert len(_posts(v)) == 1
+
+
+def test_a_child_the_exchange_rejected_is_verified_rejected_not_open(
+        bat, capsys):
+    e, v, mk = _two(bat)
+    v.t.mode = "reject_first"
+    e._rn1_step(A, mk, v.spec(A), v.bbo(A), D("0.01"))
+    assert mk["orders"]["b1"]["open"] is False
+    assert mk["orders"]["b1"]["rejected"] is True
+    assert mk["orders"]["b2"]["open"] is True
+    assert mk["orders"]["b2"]["id_verified"] is True
+    assert e.safety_latch() is None and e.reserved_orders(A) == []
+    assert D(str(mk["pos"]["YES"])) + D(str(mk["pos"]["NO"])) == 0
+    assert len(_posts(v)) == 1
+    _bounds_ok(e)
+
+
+def test_a_missing_id_is_ambiguous_before_any_read(bat, capsys):
+    e, v, mk = _two(bat)
+    v.t.mode = "short"
+    reads = []
+    inner = v.q1._order_status
+    v.q1._order_status = lambda t, oid: (reads.append(oid), inner(t, oid))[1]
+    with pytest.raises(BO.BatchAmbiguous):
+        e._rn1_step(A, mk, v.spec(A), v.bbo(A), D("0.01"))
+    assert not any(o.get("id_verified") for o in mk["orders"].values())
+    assert all(not o["open"] for o in v.orders.values())
+    assert len(e.reserved_orders(A)) == 2 and len(_posts(v)) == 1
