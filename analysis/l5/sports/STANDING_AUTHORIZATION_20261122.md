@@ -3243,3 +3243,30 @@ limit increases and crypto activation need separate approval.
 - **Four-market execution was not tested:** one market traded.
 - **Window B stop:** lower of $6.50 and $7.3943 rounded down to $7.25 = $6.50.
 - No automatic repeat. The service stays locked until the Window B preflight.
+
+## 91. Integrated release for Window B; production Stage 0 (owner, 29 Nov 2026, ~12:47Z)
+
+Owner authorization (verbatim key terms): "I authorize the disarmed
+deployment of integrated release 4a70bb96f1b06cf703cb98571962cd5e5e32fc74,
+with submission locked, followed by full production verification. I authorize
+Window B on this exact SHA from November 29 18:00Z through November 30 00:00Z,
+with completions-only grace until 02:00Z, subject to successful
+reconciliation of Window A and all existing preflight requirements. Keep the
+scheduler, batch execution, private WebSocket execution changes, crypto
+trading and new sports market types disabled for Window B. Preserve the
+previously authorized four-market sports configuration and recomputed
+campaign loss stop." Also: "Complete production Stage 0 for daily crypto
+without submitting orders." "No additional financial limits, crypto live
+activation, automatic rearming or weakened safeguards are authorized."
+
+- **Disarmed deploy:** source switched to `release/pmus-integrated-4a70bb96f`
+  12:48Z; deployment `71c34c2a` booted 12:49:32Z, `why: locked`,
+  `crypto: {"on": false}`, `max_markets` 4, `allow_sports`
+  cbb, cfb, nba, nfl, nhl, pace 3/min, guard connected, latch off.
+- **Production Stage 0 (no arm key, no approval):** crypto lane variables of
+  `CRYPTO_AUTH_PACKET_20261129.md` §5 set 12:52Z except
+  `PMUS_PORTFOLIO_LOSS_STOP_USD` and `PMUS_COMBINED_MAX_EXPOSURE_USD` (not
+  authorized). Lane booted 12:53:52Z: `arm.armed` false (`not_armed`); three
+  daily markets selected; 0 orders; shared room after the sports stop $0.8943;
+  feed alive, book and index ages under 10 s; signed requests 0.21/s, 0 429s.
+  Sports remains locked.
