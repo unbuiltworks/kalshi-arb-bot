@@ -60,6 +60,12 @@ SIM_DEFAULTS: Dict[str, Any] = {
     "pauses": False, "vol_window_s": 30.0, "vol_pause_usd": "0.03",
     "vol_calm_s": 60.0, "jump_ticks": 2, "jump_min_px": "0.02",
     "jump_pause_s": 15.0, "pause_extra_ticks": 1,
+    # market slots (engine PMUS_TWO_SIDED_MAX_MARKETS / campaign cap);
+    # None = every recorded market may quote at once (as before)
+    "max_markets": None, "campaign_usd": None, "release_idle_s": 120.0,
+    "release_balanced": False,
+    # time-weighted opportunity accounting (diagnostic only)
+    "decompose": False, "dt_cap_s": 5.0,
 }
 
 
@@ -136,6 +142,13 @@ class Market:
         self.fair_now: Optional[D] = None    # international YES fair
         self.vmid: deque = deque()           # (t, venue YES mid)
         self.tf_fh: deque = deque()          # (t, intl YES fair)
+        self.band_now: Optional[dict] = None
+        self.allow_new = True                # slot model (run())
+        self.campaign_room: Optional[D] = None
+        self.move_dir = 0                    # sign of the pausing move
+        self.dec_t: Dict[str, float] = defaultdict(float)
+        self.order_log: List[dict] = []       # ended orders (decompose)
+        self.stale_fills = 0
 
     # fair band exactly as Engine.intl_fair_band (on recorded samples)
     def band(self, t: float, mid: Optional[D]) -> Optional[dict]:
@@ -169,6 +182,9 @@ class Market:
         if q <= 0:
             return
         o["left"] -= q
+        o["filled"] = o.get("filled", ZERO) + q
+        if o.get("dies_t") is not None:
+            self.stale_fills += 1
         self.pos[side] += q
         self.cost[side] += px * q
         self.spend += px * q
@@ -177,6 +193,7 @@ class Market:
         fz = self.fair_now
         self.fills.append({"t": t, "side": side, "px": px, "qty": q,
                            "role": o["role"], "level": o["level"],
+                           "stale": o.get("dies_t") is not None,
                            "fair_side": None if fz is None else
                            (fz if side == "YES" else ONE - fz),
                            "bbo_side_mid": vm if side == "YES" else ONE - vm})
@@ -244,7 +261,10 @@ class Market:
             im = (f["ib"] + f["ia"]) / 2
             mid = (ONE - im) if flip else im
         band = self.band(t, mid)
+        self.band_now = band
         self.fair_now = mid
+        dt = 0.0 if self.last_t is None else min(
+            max(0.0, t - self.last_t), float(self.sim.get("dt_cap_s", 5.0)))
         ws = float(self.policy.get("weaken_s", 300))
         if mid is None:
             self.tf_fh.clear()
@@ -266,12 +286,15 @@ class Market:
                 if jump >= tick * int(self.sim["jump_ticks"]) and \
                         jump >= D(str(self.sim["jump_min_px"])):
                     self.jump_until = t + float(self.sim["jump_pause_s"])
+                    self.move_dir = 1 if m_now > mh[-1][1] else -1
             mh.append((t, m_now))
             while mh and t - mh[0][0] > float(self.sim["vol_window_s"]):
                 mh.popleft()
             rng = max(m for _t, m in mh) - min(m for _t, m in mh)
             if rng >= D(str(self.sim["vol_pause_usd"])):
                 self.vol_until = t + float(self.sim["vol_calm_s"])
+                if m_now != mh[0][1]:
+                    self.move_dir = 1 if m_now > mh[0][1] else -1
             if t < self.vol_until or t < self.jump_until:
                 if self.last_t is not None:
                     self.paused_s += t - self.last_t
@@ -306,11 +329,21 @@ class Market:
             if self.policy.get("price_adds"):
                 qc["adds_priced_externally"] = True
         self._extra = extra
-        if pause_ticks is not None and self.policy.get("pause_depth"):
-            qc["depth_ticks"] = max(int(qc.get("depth_ticks", 1)),
-                                    pause_ticks)
-            qc["depth_ticks_side"] = {"YES": qc["depth_ticks"],
-                                      "NO": qc["depth_ticks"]}
+        # sides the pausing move threatens (pause_side: only the side whose
+        # price is FALLING can be run over; otherwise both, as before)
+        p_sides = set()
+        if pause_ticks is not None:
+            if self.policy.get("pause_side") and self.move_dir:
+                p_sides = {"YES"} if self.move_dir < 0 else {"NO"}
+            else:
+                p_sides = {"YES", "NO"}
+        if p_sides and self.policy.get("pause_depth"):
+            d0 = int(qc.get("depth_ticks", 1))
+            qc["depth_ticks_side"] = {
+                sd: (max(d0, pause_ticks) if sd in p_sides else d0)
+                for sd in ("YES", "NO")}
+            if p_sides == {"YES", "NO"}:
+                qc["depth_ticks"] = max(d0, pause_ticks)
             if self.policy.get("pause_min_size"):
                 qc["qty"] = str(self.sim["min_qty"])
         hpc = self.policy.get("hedge_pair_cap")
@@ -321,12 +354,23 @@ class Market:
                        last_fill_t=self.last_fill_t, now=t,
                        min_qty=D(str(self.sim["min_qty"])),
                        c=qc)
+        self._q0 = q
+        pm = self.policy.get("price_mode")
+        se = self.policy.get("size_edge")
+        if (pm or se) and mid is not None:
+            q = self._reprice(f, q, qc, tick, p_sides, t)
         want = {s: q.get(s) for s in ("YES", "NO")}
-        if pause_ticks is not None and not self.policy.get("pause_depth"):
+        if p_sides and not self.policy.get("pause_depth"):
+            for s_ in ("YES", "NO"):
+                if s_ in p_sides and want[s_] is not None and \
+                        want[s_]["role"] != "complete":
+                    want[s_] = None
+                    self.decisions["paused"] += 1
+        if not self.allow_new:
             for s_ in ("YES", "NO"):
                 if want[s_] is not None and want[s_]["role"] != "complete":
                     want[s_] = None
-                    self.decisions["paused"] += 1
+                    self.decisions["no_slot"] += 1
         # production international guard (opening/extension only)
         margin = tick * int(self.sim["guard_margin_ticks"])
         for s in ("YES", "NO"):
@@ -444,21 +488,208 @@ class Market:
                 targets[(s, 0)] = dict(want[s], side=s, level=0)
         for l_ in ladder:
             targets[(l_["side"], l_["level"])] = dict(l_)
+        lem = self.policy.get("ladder_edge_min")
+        if lem is not None:
+            for k_ in [k_ for k_ in targets if k_[1] > 0 and
+                       targets[k_].get("role") != "complete"]:
+                fc = self._fair_side(k_[0])
+                if fc is None or fc - D(str(targets[k_]["px"])) < D(str(lem)):
+                    del targets[k_]
+                    self.decisions["ladder_edge"] += 1
+        if self.campaign_room is not None:
+            room = self.campaign_room
+            for k_ in sorted(targets, key=lambda k: (k[1], k[0])):
+                tg = targets[k_]
+                if tg.get("role") == "complete":
+                    continue
+                c_ = D(str(tg["px"])) * D(str(tg["qty"]))
+                if c_ > room:
+                    del targets[k_]
+                    self.decisions["campaign_cap"] += 1
+                else:
+                    room -= c_
+        if self.sim.get("decompose"):
+            self._decompose(f, tick, dt, pause_ticks is not None, p_sides,
+                            targets)
         self._replace(targets, t)
+
+    # ------------------------------------------------ throughput levers
+    def _fair_side(self, s: str, conservative: Optional[bool] = None
+                   ) -> Optional[D]:
+        """The independent fair for side s the trading-first test uses:
+        with policy tf_conservative the SETTLED band's least favourable
+        bound (engine DA.fair_for(conservative=True)), else the mid."""
+        cons = self.policy.get("tf_conservative") if conservative is None \
+            else conservative
+        b = self.band_now
+        if cons:
+            if not b or not b.get("settled"):
+                return None
+            return b["lo"] if s == "YES" else ONE - b["hi"]
+        mid = self.fair_now
+        if mid is None:
+            return None
+        return mid if s == "YES" else ONE - mid
+
+    def _tf_need(self, s: str, qty: Any = 0) -> D:
+        pol = self.policy
+        o = "NO" if s == "YES" else "YES"
+        unp = max(ZERO, self.pos[s] + D(str(qty or 0)) - self.pos[o])
+        fm = self._fair_side(s, conservative=False)
+        return D(str(pol.get("ev_fill_loss", "0"))) + \
+            D(str(pol.get("edge_min") or "0")) + \
+            D(str(pol.get("conc", "0"))) * unp + \
+            (D(str(pol.get("dog_extra", "0")))
+             if fm is not None and fm < D("0.5") else ZERO)
+
+    def _reprice(self, f: dict, q: dict, qc: dict, tick: D, p_sides: set,
+                 t: float) -> dict:
+        """price_mode / size_edge (offline levers; openings and extensions
+        only, completions untouched):
+          join         rest AT the touch when the edge holds there
+          anchor       rest at floor(fair - required edge) when the default
+                       price fails the edge (deeper, instead of refusing)
+          join_anchor  min(touch, floor(fair - required edge))
+          size_edge    [[edge, qty], ...]: the clip rises to qty when the
+                       bid's edge vs the fair is >= edge
+        A paused side is never joined. The new depths/sizes go back through
+        RN1.quotes, so every cap is applied to the new price exactly."""
+        pm = self.policy.get("price_mode")
+        se = sorted((D(str(a)), D(str(b))) for a, b in
+                    (self.policy.get("size_edge") or []))
+        amax = int(self.policy.get("anchor_max_ticks", 10))
+        d0 = int(qc.get("depth_ticks", 1))
+        dside = dict(qc.get("depth_ticks_side") or {})
+        touch = {"YES": f["yes_bid"], "NO": ONE - f["yes_ask"]}
+        new_d, new_q, px_new = {}, {}, {}
+        for s in ("YES", "NO"):
+            tg = q.get(s)
+            if tg is None or tg["role"] == "complete":
+                continue
+            fc = self._fair_side(s)
+            if fc is None:
+                continue
+            ds = int(dside.get(s, d0))
+            need = self._tf_need(s, tg.get("qty", 0))
+            tgt = ((fc - need) / tick).to_integral_value(
+                rounding="ROUND_FLOOR") * tick
+            px = tg["px"]
+            mind = ds if (s in p_sides or pm not in ("join", "join_anchor")
+                          ) else 0
+            if pm == "join" and mind == 0 and touch[s] <= tgt:
+                px = touch[s]
+            elif pm in ("anchor", "join_anchor"):
+                cap_px = touch[s] - mind * tick
+                px = min(cap_px, tgt) if tgt < cap_px else cap_px
+                if pm == "anchor" and tgt >= tg["px"]:
+                    px = tg["px"]
+            d = int(((touch[s] - px) / tick).to_integral_value())
+            if d > amax:
+                continue
+            new_d[s] = d
+            px_new[s] = px
+            for thr, qq in se:
+                if fc - px - need + D(str(self.policy.get("ev_fill_loss",
+                                                          "0"))) >= thr:
+                    new_q[s] = qq
+        if not new_d and not new_q:
+            return q
+        # two opening bids must not together exceed the pair cap
+        if len(px_new) == 2 and \
+                px_new["YES"] + px_new["NO"] > D(str(qc["pair_cap"])):
+            worse = min(("YES", "NO"), key=lambda s_: (
+                (self._fair_side(s_) or ZERO) - px_new[s_]))
+            new_d[worse] = int(dside.get(worse, d0))
+        qc2 = dict(qc)
+        qc2["depth_ticks_side"] = {s: new_d.get(s, int(dside.get(s, d0)))
+                                   for s in ("YES", "NO")}
+        if new_q:
+            base = dict(qc.get("qty_side") or {})
+            for s, qq in new_q.items():
+                base[s] = str(max(qq, D(str(base.get(s, qc["qty"])))))
+            qc2["qty_side"] = base
+        self.decisions["repriced"] += 1
+        return RN1.quotes(yes_bid=f["yes_bid"], yes_ask=f["yes_ask"],
+                          tick=tick, pos=self.pos, cost=self.cost,
+                          last_fill_t=self.last_fill_t, now=t,
+                          min_qty=D(str(self.sim["min_qty"])), c=qc2)
+
+    def _decompose(self, f: dict, tick: D, dt: float, paused: bool,
+                   p_sides: set, targets: Mapping[tuple, dict]) -> None:
+        """Time-weighted opportunity accounting (seconds; diagnostic)."""
+        if dt <= 0:
+            return
+        T = self.dec_t
+        T["open"] += dt
+        b = self.band_now
+        if self.fair_now is not None:
+            T["fair_any"] += dt
+        if not (b and b.get("settled")):
+            return
+        T["fair_settled"] += dt
+        if paused:
+            T["paused"] += dt
+        touch = {"YES": f["yes_bid"], "NO": ONE - f["yes_ask"]}
+        ask = {"YES": f["yes_ask"], "NO": ONE - f["yes_bid"]}
+        d0 = int(PRODUCTION_CFG.get("depth_ticks", 1))
+        anyp = False
+        for s in ("YES", "NO"):
+            fc = self._fair_side(s, conservative=True)
+            need = self._tf_need(s, PRODUCTION_CFG["qty"])
+            tgt = ((fc - need) / tick).to_integral_value(
+                rounding="ROUND_FLOOR") * tick
+            if tgt >= ask[s]:
+                loc = "cross"
+            elif tgt > touch[s]:
+                loc = "inside"
+            elif tgt == touch[s]:
+                loc = "at"
+            else:
+                gap = touch[s] - tgt          # cents behind the touch
+                loc = "behind_le1c" if gap <= D("0.01") else \
+                    "behind_le2c" if gap <= D("0.02") else \
+                    "behind_le3c" if gap <= D("0.03") else "behind_gt3c"
+            T["loc_" + loc] += dt
+            q0 = (getattr(self, "_q0", None) or {}).get(s)
+            live_ok = q0 is not None and q0["role"] != "complete" and \
+                fc - q0["px"] >= need
+            if q0 is not None and q0["role"] != "complete":
+                T["side_quoted"] += dt
+                gl = touch[s] - q0["px"]
+                T["qgap_sum"] += float(gl) * dt
+            if live_ok:
+                anyp = True
+                T["side_pass"] += dt
+                if s in p_sides:
+                    T["side_pass_paused"] += dt
+                if not self.allow_new:
+                    T["side_pass_noslot"] += dt
+            if any(k_[0] == s and tg.get("role") != "complete"
+                   for k_, tg in targets.items()):
+                T["side_bid_wanted"] += dt
+            if any(o["side"] == s and o["role"] != "complete" and
+                   o["active_t"] <= f["t"] for o in self.orders.values()):
+                T["side_resting"] += dt
+        if anyp:
+            T["mkt_pass"] += dt
 
     def _tf_why(self, s: str, px: D, mid: Optional[D], vm_now: D,
                 tick: D, qty: Any = 0) -> Optional[str]:
         pol = self.policy
         fair_s = None if mid is None else (mid if s == "YES" else ONE - mid)
+        if pol.get("tf_conservative"):
+            fair_s = self._fair_side(s, conservative=True)
         if pol.get("require_fair") and fair_s is None:
             return "tf_no_fair"
         if pol.get("edge_min") is not None and fair_s is not None:
             o = "NO" if s == "YES" else "YES"
             unp = max(ZERO, self.pos[s] + D(str(qty or 0)) - self.pos[o])
+            fm = fair_s if not pol.get("tf_conservative") else \
+                (mid if s == "YES" else ONE - mid)
             need = D(str(pol.get("ev_fill_loss", "0"))) + \
                 D(str(pol["edge_min"])) + \
                 D(str(pol.get("conc", "0"))) * unp + \
-                (D(str(pol.get("dog_extra", "0"))) if fair_s < D("0.5")
+                (D(str(pol.get("dog_extra", "0"))) if fm < D("0.5")
                  else ZERO)
             if fair_s - px < need:
                 return "tf_negative_ev"
@@ -501,7 +732,10 @@ class Market:
                               "left": D(str(tg["qty"])),
                               "role": tg.get("role"),
                               "level": tg.get("level", 0),
-                              "active_t": t + lat, "dies_t": None}
+                              "active_t": t + lat, "dies_t": None,
+                              "placed_t": t}
+            if self.sim.get("decompose"):
+                self.order_log.append(self.orders[k])
             self.decisions["placed"] += 1
 
     def result(self) -> Dict[str, Any]:
@@ -532,6 +766,7 @@ class Market:
                 "trading_pnl": None if resid_pnl is None and rs else
                 str(matched_pnl + (resid_pnl or ZERO)),
                 "decisions": dict(self.decisions),
+                "stale_fills": self.stale_fills,
                 **({"fill_list": list(self.fills)}
                    if self.sim.get("keep_fills") else {})}
 
@@ -561,38 +796,104 @@ def run(frames_by_slug: Mapping[str, List[dict]],
                           m["outcome_yes"], policy, s)
         events += [(f["t"], slug, f) for f in fr]
     events.sort(key=lambda e: e[0])
+    last_t = {sl: fr[-1]["t"] for sl, fr in frames_by_slug.items() if fr}
+    kmax = s.get("max_markets")
+    cu = None if s.get("campaign_usd") is None else D(str(s["campaign_usd"]))
+    holders: Dict[str, float] = {}      # slug -> idle since
+    slot_start: Dict[str, float] = {}
+    want_t: Dict[str, float] = {}
+    cool: Dict[str, float] = {}
+    rot = float(s.get("flat_rotate_s") or 0)
+    rotations = 0
+    slot_s = 0.0
     peak, out_cost = ZERO, {}
     rest_cost: Dict[str, D] = {}
+    unp_cost: Dict[str, D] = {}
     cap_int, rest_int, t_prev, t_first = 0.0, 0.0, None, None
+    unp_int, unp_peak, commit_peak = 0.0, ZERO, ZERO
     for t, slug, f in events:
         m = mk[slug]
         m.fills_at(f)
+        if kmax is not None:
+            for sl in [sl for sl in holders if last_t.get(sl, t) < t]:
+                del holders[sl]                # game over: slot freed
+            m.allow_new = (slug in holders or len(holders) < int(kmax)) \
+                and t >= cool.get(slug, 0.0)
+            ns0 = m.decisions.get("no_slot", 0)
+        if cu is not None:
+            m.campaign_room = cu - sum(out_cost.values(), ZERO) - (
+                sum(rest_cost.values(), ZERO) - rest_cost.get(slug, ZERO))
         m.decide(f, meta[slug]["flip"])
+        if kmax is not None:
+            y_, n_ = m.pos["YES"], m.pos["NO"]
+            settled_ok = y_ == n_ and (y_ == 0 or s.get("release_balanced"))
+            if m.decisions.get("no_slot", 0) > ns0:
+                want_t[slug] = t
+            if slug not in holders:
+                if any(o["role"] != "complete" for o in m.orders.values()):
+                    holders[slug] = t
+                    slot_start[slug] = t
+            elif rot and settled_ok and \
+                    t - max(slot_start.get(slug, t),
+                            max(m.last_fill_t.values(), default=0.0)) >= rot \
+                    and any(t - wt <= 30.0 for sl, wt in want_t.items()
+                            if sl != slug and sl not in holders):
+                # FLAT ROTATION: a flat market that has held a slot this
+                # long without a fill yields it to a waiting candidate
+                m._replace({}, t)
+                del holders[slug]
+                cool[slug] = t + float(s.get("rotate_cooldown_s", 60.0))
+                rotations += 1
+            elif m.orders or not settled_ok:
+                holders[slug] = t
+            elif t - holders[slug] >= float(s["release_idle_s"]):
+                del holders[slug]
         if t_prev is not None and t > t_prev:
             dt = t - t_prev
             cap_int += float(sum(out_cost.values(), ZERO) +
                              sum(rest_cost.values(), ZERO)) * dt
             rest_int += float(sum(rest_cost.values(), ZERO)) * dt
+            unp_int += float(sum(unp_cost.values(), ZERO)) * dt
+            slot_s += len(holders) * dt
         t_first = t if t_first is None else t_first
         t_prev = t
         out_cost[slug] = m.cost["YES"] + m.cost["NO"]
         rest_cost[slug] = sum((o["px"] * o["left"]
                                for o in m.orders.values()), ZERO)
+        y_, n_ = m.pos["YES"], m.pos["NO"]
+        hv = "YES" if y_ > n_ else "NO"
+        unp_cost[slug] = (abs(y_ - n_) * m.cost[hv] / m.pos[hv]) \
+            if y_ != n_ else ZERO
         tot = sum(out_cost.values(), ZERO)
         if tot > peak:
             peak = tot
-    span = (t_prev - t_first) if t_prev and t_first else 0.0
+        uu = sum(unp_cost.values(), ZERO)
+        if uu > unp_peak:
+            unp_peak = uu
+        cc = tot + sum(rest_cost.values(), ZERO)
+        if cc > commit_peak:
+            commit_peak = cc
+    span = (t_prev - t_first) if t_prev is not None and \
+        t_first is not None else 0.0
     capital = {"time_weighted_deployed_usd": round(cap_int / span, 4)
                if span else 0.0,
                "time_weighted_resting_usd": round(rest_int / span, 4)
                if span else 0.0, "span_s": round(span, 1),
                "paused_market_s": round(sum(m.paused_s
                                             for m in mk.values()), 1),
+               "time_weighted_unpaired_usd": round(unp_int / span, 4)
+               if span else 0.0,
+               "peak_unpaired_usd": str(unp_peak),
+               "peak_committed_usd": str(commit_peak),
+               "slot_occupancy": round(slot_s / span, 3) if span else 0.0,
+               "rotations": rotations,
                "label": "deployed = filled inventory cost + resting bid "
                         "value, summed over every market in the recording"}
     rows = [m.result() for m in mk.values()]
     out = summarise(rows, peak, skipped, policy, s)
     out["capital"] = capital
+    if s.get("decompose"):
+        out["markets_obj"] = mk
     return out
 
 

@@ -94,3 +94,65 @@ def test_run_reports_components_separately_and_labels_theoretical():
                   "6_matched_pnl_usd", "6_residual_pnl_usd",
                   "7_peak_capital_usd"):
             assert k in r
+
+
+# ---- 29 Nov throughput levers (offline keys; all default off)
+TF = {"directional": False, "require_fair": True, "edge_min": "0",
+      "ev_fill_loss": "0.02"}
+
+
+def test_conservative_fair_needs_a_settled_band():
+    m = mk(dict(TF, tf_conservative=True))
+    m.decide(fr(0, "0.40", "0.42", "0.49", "0.51"), flip=False)
+    assert not m.orders                         # band not settled yet
+    for t in range(1, 12):
+        m.decide(fr(t, "0.40", "0.42", "0.49", "0.51"), flip=False)
+    assert ("YES", 0) in m.orders               # 0.50 - 0.39 >= 0.02
+
+
+def test_join_rests_at_the_touch_only_when_the_edge_holds_there():
+    m = mk(dict(TF, price_mode="join"))
+    m.decide(fr(0, "0.40", "0.42", "0.49", "0.51"), flip=False)
+    assert m.orders[("YES", 0)]["px"] == D("0.40")
+    m2 = mk(dict(TF, price_mode="join"))
+    m2.decide(fr(0, "0.48", "0.50", "0.51", "0.52"), flip=False)
+    # touch 0.48 has 0.035 edge vs mid .515 -> joined; 0.47 default not used
+    assert m2.orders[("YES", 0)]["px"] == D("0.48")
+
+
+def test_pause_side_keeps_the_side_the_move_runs_away_from():
+    pol = dict(TF, pause_side=True)
+    m = mk(pol)
+    m.sim["pauses"] = True
+    m.decide(fr(0, "0.50", "0.52", "0.60", "0.62"), flip=False)
+    m.decide(fr(1, "0.46", "0.48", "0.60", "0.62"), flip=False)  # YES fell
+    assert m.move_dir == -1
+    assert ("YES", 0) not in m.orders
+    m0 = mk(TF)
+    m0.sim["pauses"] = True
+    m0.decide(fr(0, "0.50", "0.52", "0.40", "0.42"), flip=False)
+    m0.decide(fr(1, "0.54", "0.56", "0.40", "0.42"), flip=False)  # YES rose
+    assert not m0.orders                       # default: both pulled
+    m1 = mk(pol)
+    m1.sim["pauses"] = True
+    m1.decide(fr(0, "0.50", "0.52", "0.40", "0.42"), flip=False)
+    m1.decide(fr(1, "0.54", "0.56", "0.40", "0.42"), flip=False)
+    assert ("NO", 0) not in m1.orders          # NO threatened when YES rises
+
+
+def test_slot_limit_and_campaign_room():
+    f1 = [fr(t, "0.40", "0.42", "0.49", "0.51") for t in range(0, 40)]
+    frames = {"aec-x-a-b": f1, "aec-x-c-d": [dict(f, t=f["t"] + 0.1)
+                                             for f in f1]}
+    meta = {s: {"tick": "0.01", "outcome_yes": 1, "flip": False}
+            for s in frames}
+    one = B.run(frames, meta, TF, {"max_markets": 1, "ladder_levels": 1})
+    both = B.run(frames, meta, TF, {"ladder_levels": 1})
+    d1 = {x["slug"]: x["decisions"] for x in one["rows"]}
+    assert d1["aec-x-a-b"].get("placed") and d1["aec-x-c-d"].get("no_slot")
+    assert not any(x["decisions"].get("no_slot") for x in both["rows"])
+    assert one["capital"]["slot_occupancy"] > 0
+    none = B.run(frames, meta, TF, {"campaign_usd": "0.5",
+                                    "ladder_levels": 1})
+    assert all(not int(x["decisions"].get("placed", 0)) or
+               x["decisions"].get("campaign_cap") for x in none["rows"])
