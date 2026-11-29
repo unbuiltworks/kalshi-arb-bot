@@ -1,0 +1,298 @@
+{
+ "btc_1h": {
+  "n": 300,
+  "hours": 2.5,
+  "spread_med": 0.02,
+  "spread_p90": 0.03,
+  "bid_within_maxspread_med": 887.5,
+  "ask_within_maxspread_med": 824.585,
+  "walk_bid_raw_med": 5092.83,
+  "walk_ask_raw_med": 5076.575,
+  "qualifying_frac": 0.0,
+  "why_not": {
+   "max_spread": 275,
+   "target_size_not_met": 25
+  },
+  "share_touch": {
+   "2": 0.0,
+   "10": 0.0,
+   "50": 0.0,
+   "100": 0.0,
+   "500": 0.0,
+   "1000": 0.0
+  },
+  "share_1tick": {
+   "2": 0.0,
+   "10": 0.0,
+   "50": 0.0,
+   "100": 0.0,
+   "500": 0.0,
+   "1000": 0.0
+  },
+  "need_1pct_med": 4153.1105,
+  "need_5pct_med": 4153.1105,
+  "need_inf_frac": 0.0,
+  "by_time": {
+   "60-30": {
+    "n": 130,
+    "spread_med": 0.01,
+    "min_side_depth_in_maxspread_med": 832.28,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.07,
+    "share_2_touch": 0.0
+   },
+   "30-10": {
+    "n": 120,
+    "spread_med": 0.02,
+    "min_side_depth_in_maxspread_med": 580.0,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.34,
+    "share_2_touch": 0.0
+   },
+   "10-5": {
+    "n": 30,
+    "spread_med": 0.02,
+    "min_side_depth_in_maxspread_med": 300.28,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.3725,
+    "share_2_touch": 0.0
+   },
+   "5-1.5": {
+    "n": 15,
+    "spread_med": 0.02,
+    "min_side_depth_in_maxspread_med": 269.89,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.4,
+    "share_2_touch": 0.0
+   },
+   "last90s": {
+    "n": 5,
+    "spread_med": 0.02,
+    "min_side_depth_in_maxspread_med": 213.0,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.48,
+    "share_2_touch": 0.0
+   }
+  }
+ },
+ "eth_1h": {
+  "n": 283,
+  "hours": 2.51,
+  "spread_med": 0.06,
+  "spread_p90": 0.1,
+  "bid_within_maxspread_med": 56.0,
+  "ask_within_maxspread_med": 72.0,
+  "walk_bid_raw_med": 1223.6,
+  "walk_ask_raw_med": 1164.46,
+  "qualifying_frac": 0.0,
+  "why_not": {
+   "max_spread": 237,
+   "target_size_not_met": 46
+  },
+  "share_touch": {
+   "2": 0.0,
+   "10": 0.0,
+   "50": 0.0,
+   "100": 0.0,
+   "500": 0.0,
+   "1000": 0.928066
+  },
+  "share_1tick": {
+   "2": 0.0,
+   "10": 0.0,
+   "50": 0.0,
+   "100": 0.0,
+   "500": 0.0,
+   "1000": 0.675371
+  },
+  "need_1pct_med": 952.0002,
+  "need_5pct_med": 952.0002,
+  "need_inf_frac": 0.035,
+  "by_time": {
+   "60-30": {
+    "n": 128,
+    "spread_med": 0.08,
+    "min_side_depth_in_maxspread_med": 30.0,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.1025,
+    "share_2_touch": 0.0
+   },
+   "30-10": {
+    "n": 118,
+    "spread_med": 0.05,
+    "min_side_depth_in_maxspread_med": 66.5,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.415,
+    "share_2_touch": 0.0
+   },
+   "10-5": {
+    "n": 27,
+    "spread_med": 0.06,
+    "min_side_depth_in_maxspread_med": 11.0,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.44,
+    "share_2_touch": 0.0
+   },
+   "5-1.5": {
+    "n": 9,
+    "spread_med": 0.06,
+    "min_side_depth_in_maxspread_med": 25.0,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.45,
+    "share_2_touch": 0.0
+   },
+   "last90s": {
+    "n": 1,
+    "spread_med": 0.65,
+    "min_side_depth_in_maxspread_med": 0,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.015,
+    "share_2_touch": 0.0
+   }
+  }
+ },
+ "sol_1h": {
+  "n": 210,
+  "hours": 2.38,
+  "spread_med": 0.08,
+  "spread_p90": 0.12,
+  "bid_within_maxspread_med": 75.5,
+  "ask_within_maxspread_med": 54.5,
+  "walk_bid_raw_med": 1136.005,
+  "walk_ask_raw_med": 1099.0,
+  "qualifying_frac": 0.0,
+  "why_not": {
+   "max_spread": 184,
+   "target_size_not_met": 26
+  },
+  "share_touch": {
+   "2": 0.0,
+   "10": 0.0,
+   "50": 0.0,
+   "100": 0.0,
+   "500": 0.0,
+   "1000": 0.780979
+  },
+  "share_1tick": {
+   "2": 0.0,
+   "10": 0.0,
+   "50": 0.0,
+   "100": 0.0,
+   "500": 0.0,
+   "1000": 0.48245
+  },
+  "need_1pct_med": 944.0005,
+  "need_5pct_med": 944.0005,
+  "need_inf_frac": 0.167,
+  "by_time": {
+   "60-30": {
+    "n": 128,
+    "spread_med": 0.08,
+    "min_side_depth_in_maxspread_med": 37.455,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.1725,
+    "share_2_touch": 0.0
+   },
+   "30-10": {
+    "n": 68,
+    "spread_med": 0.08,
+    "min_side_depth_in_maxspread_med": 28.0,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.3675,
+    "share_2_touch": 0.0
+   },
+   "10-5": {
+    "n": 10,
+    "spread_med": 0.085,
+    "min_side_depth_in_maxspread_med": 16.5,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.3775,
+    "share_2_touch": 0.0
+   },
+   "5-1.5": {
+    "n": 4,
+    "spread_med": 0.08,
+    "min_side_depth_in_maxspread_med": 30.0,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.41,
+    "share_2_touch": 0.0
+   }
+  }
+ },
+ "xrp_1h": {
+  "n": 262,
+  "hours": 2.49,
+  "spread_med": 0.09,
+  "spread_p90": 0.12,
+  "bid_within_maxspread_med": 45.0,
+  "ask_within_maxspread_med": 42.5,
+  "walk_bid_raw_med": 1290.0,
+  "walk_ask_raw_med": 1110.615,
+  "qualifying_frac": 0.0,
+  "why_not": {
+   "max_spread": 237,
+   "target_size_not_met": 25
+  },
+  "share_touch": {
+   "2": 0.0,
+   "10": 0.0,
+   "50": 0.0,
+   "100": 0.0,
+   "500": 0.0,
+   "1000": 0.727748
+  },
+  "share_1tick": {
+   "2": 0.0,
+   "10": 0.0,
+   "50": 0.0,
+   "100": 0.0,
+   "500": 0.0,
+   "1000": 0.361878
+  },
+  "need_1pct_med": 958.0001,
+  "need_5pct_med": 958.0001,
+  "need_inf_frac": 0.24,
+  "by_time": {
+   "60-30": {
+    "n": 128,
+    "spread_med": 0.09,
+    "min_side_depth_in_maxspread_med": 42.0,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.225,
+    "share_2_touch": 0.0
+   },
+   "30-10": {
+    "n": 91,
+    "spread_med": 0.08,
+    "min_side_depth_in_maxspread_med": 30.0,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.365,
+    "share_2_touch": 0.0
+   },
+   "10-5": {
+    "n": 30,
+    "spread_med": 0.09,
+    "min_side_depth_in_maxspread_med": 1.56,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.36,
+    "share_2_touch": 0.0
+   },
+   "5-1.5": {
+    "n": 12,
+    "spread_med": 0.11,
+    "min_side_depth_in_maxspread_med": 0.0,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.3325,
+    "share_2_touch": 0.0
+   },
+   "last90s": {
+    "n": 1,
+    "spread_med": 0.11,
+    "min_side_depth_in_maxspread_med": 0,
+    "qualifying_frac": 0.0,
+    "abs_mid_minus_half_med": 0.205,
+    "share_2_touch": 0.0
+   }
+  }
+ }
+}

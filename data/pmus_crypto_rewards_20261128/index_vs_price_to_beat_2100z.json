@@ -1,0 +1,46 @@
+{
+ "btc": {
+  "live_capture_n": 60,
+  "live_capture_avg": 59258.109333333334,
+  "refetch_3min_later_n": 60,
+  "refetch_avg": 59258.109333333334,
+  "priceToBeat_2100z": "59255.09",
+  "settlementPrice_2000z": "59255.09",
+  "2000z_ptb": "59288.85",
+  "2000z_outcome": "[\"0\",\"1\"]",
+  "2000z_status": "MARKET_STATUS_RESOLVED"
+ },
+ "eth": {
+  "live_capture_n": 60,
+  "live_capture_avg": 1644.9275000000002,
+  "refetch_3min_later_n": 60,
+  "refetch_avg": 1644.9275000000002,
+  "priceToBeat_2100z": "1644.93",
+  "settlementPrice_2000z": "1644.93",
+  "2000z_ptb": "1645.68",
+  "2000z_outcome": "[\"0\",\"1\"]",
+  "2000z_status": "MARKET_STATUS_RESOLVED"
+ },
+ "sol": {
+  "live_capture_n": 60,
+  "live_capture_avg": 70.41875,
+  "refetch_3min_later_n": 60,
+  "refetch_avg": 70.41875,
+  "priceToBeat_2100z": "70.4185",
+  "settlementPrice_2000z": "70.4185",
+  "2000z_ptb": "70.4905",
+  "2000z_outcome": "[\"0\",\"1\"]",
+  "2000z_status": "MARKET_STATUS_RESOLVED"
+ },
+ "xrp": {
+  "live_capture_n": 60,
+  "live_capture_avg": 0.9366213333333333,
+  "refetch_3min_later_n": 60,
+  "refetch_avg": 0.9366213333333333,
+  "priceToBeat_2100z": "0.93663",
+  "settlementPrice_2000z": "0.93663",
+  "2000z_ptb": "0.93738",
+  "2000z_outcome": "[\"0\",\"1\"]",
+  "2000z_status": "MARKET_STATUS_RESOLVED"
+ }
+}
