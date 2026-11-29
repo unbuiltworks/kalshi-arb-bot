@@ -275,3 +275,22 @@ def test_reader_unreachable_drops_quotes_backs_off_and_retries_mapping():
     state["t"] += 601
     r.note(slug2, m2)
     assert slug2 in r.pending
+
+
+def test_strict_scope_still_blocks_tennis_unless_its_token_is_listed(
+        monkeypatch):
+    from src import pmus_sports_two_sided as M
+
+    class E:
+        scope_block = M.Engine.scope_block
+    monkeypatch.setattr(M, "STRICT_SPORTS", True)
+    monkeypatch.setattr(M, "OPEN_GATE_ALLOW_SPORTS", frozenset({"nba"}))
+    for lg in ("atp", "wta", "itfme", "itfwo", "atpdb", "utr"):
+        assert E().scope_block(f"aec-{lg}-a-b-2026-11-30") == \
+            "competition_not_permitted"
+    monkeypatch.setattr(M, "OPEN_GATE_ALLOW_SPORTS",
+                        frozenset({"nba", "atp"}))
+    assert E().scope_block("aec-atp-a-b-2026-11-30") is None
+    for lg in ("wta", "itfme", "itfwo", "atpdb", "utr"):
+        assert E().scope_block(f"aec-{lg}-a-b-2026-11-30") == \
+            "competition_not_permitted"
