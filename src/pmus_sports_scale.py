@@ -482,6 +482,7 @@ def report(e: Any) -> Dict[str, Any]:
             "rest_denied_now": len(al.get("denied") or ()),
             "denied_total": st.get("denied", 0),
             "armed_released": st.get("armed_released", 0),
+            **({"error": al["error"]} if al.get("error") else {}),
             "label": "allocation: which markets may rest opening bids "
                      "under the loss stop and the unpaired ceiling; the "
                      "engine's own gates still judge every order"}

@@ -100,6 +100,18 @@ BAND_LO = _env_d("PMUS_TWO_SIDED_BAND_LO", "0.25")
 BAND_HI = _env_d("PMUS_TWO_SIDED_BAND_HI", "0.75")
 MAX_SPREAD_TICKS = int(os.getenv("PMUS_TWO_SIDED_MAX_SPREAD_TICKS", "6"))
 LOOP_S = float(os.getenv("PMUS_TWO_SIDED_LOOP_S", "5"))
+# PUBLIC_RPS_MAX (default 0 = off, nothing measured or changed): the venue
+# limits per source IP (25 requests/s, public and signed together, shared
+# with whatever else leaves from that address), and this bot's keyless
+# gateway reads grow with the number of markets (production 29 Nov: about
+# 4.7/s at four markets, 7/s at eight). With a value > 0 the reads of the
+# last 60 s are metered (heartbeat gateway_requests.recent_rps /
+# recent_by_route) and, while the rate is above the value, SELECTION is
+# paused: no new market is ranked or taken into a slot. Markets already
+# tracked keep every read, step, completion and cancel. It only ever
+# removes requests.
+PUBLIC_RPS_MAX = float(os.getenv("PMUS_TWO_SIDED_PUBLIC_RPS_MAX", "0") or 0)
+PUBLIC_RPS_WINDOW_S = 60.0
 # 2026-11-21 rate-limit audit: a 429 on the account read threw out of the
 # loop and skipped EVERY market's management (fills, completions, cancels)
 # that pass, ~3 times a minute. The read is now isolated: management always
@@ -3335,17 +3347,52 @@ class Venue:
                     "t0": time.monotonic()})
             with st["lock"]:
                 RB.count_route(st[table], RB.route_family("GET", path))
+                if PUBLIC_RPS_MAX > 0 and table == "by_route":
+                    from collections import deque
+                    rec = st.setdefault("recent", deque())
+                    now = time.monotonic()
+                    rec.append((now, RB.route_family("GET", path)))
+                    while rec and now - rec[0][0] > PUBLIC_RPS_WINDOW_S:
+                        rec.popleft()
         except Exception:                                 # noqa: BLE001
             pass
+
+    def public_recent_rps(self) -> Optional[float]:
+        """Keyless gateway reads a second over the last 60 s (or since
+        start when shorter), or None when PUBLIC_RPS_MAX is off."""
+        if PUBLIC_RPS_MAX <= 0:
+            return None
+        st = self.__dict__.get("_gw_stats")
+        if st is None:
+            return 0.0
+        with st["lock"]:
+            rec = st.get("recent") or ()
+            now = time.monotonic()
+            n = sum(1 for t, _ in rec if now - t <= PUBLIC_RPS_WINDOW_S)
+            span = min(PUBLIC_RPS_WINDOW_S, max(1.0, now - st["t0"]))
+            return round(n / span, 3)
 
     def gateway_report(self) -> Dict[str, Any]:
         st = self.__dict__.get("_gw_stats")
         if st is None:
             return {"sent": 0, "by_route": {}}
+        extra: Dict[str, Any] = {}
+        if PUBLIC_RPS_MAX > 0:
+            by: Dict[str, int] = {}
+            with st["lock"]:
+                now = time.monotonic()
+                for t, fam in st.get("recent") or ():
+                    if now - t <= PUBLIC_RPS_WINDOW_S:
+                        by[fam] = by.get(fam, 0) + 1
+            extra = {"recent_rps": self.public_recent_rps(),
+                     "recent_by_route": by, "rps_max": PUBLIC_RPS_MAX,
+                     "select_paused": int(self.__dict__.get(
+                         "_pub_paused", 0))}
         with st["lock"]:
             up = max(1e-9, time.monotonic() - st["t0"])
             sent = sum(st["by_route"].values())
-            return {"sent": sent, "sent_rps": round(sent / up, 3),
+            return {**extra,
+                    "sent": sent, "sent_rps": round(sent / up, 3),
                     "by_route": dict(st["by_route"]),
                     "errors_by_route": dict(st["errors_by_route"]),
                     "http_429_by_route": dict(st["http_429_by_route"]),
@@ -12405,6 +12452,21 @@ class Engine:
             return
         if self.b.total_unmatched() >= TOTAL_CAP:
             return
+        if PUBLIC_RPS_MAX > 0:
+            _pr = getattr(self.v, "public_recent_rps", lambda: None)()
+            if _pr is not None and _pr > PUBLIC_RPS_MAX:
+                self.v.__dict__["_pub_paused"] = \
+                    self.v.__dict__.get("_pub_paused", 0) + 1
+                if time.monotonic() - getattr(self, "_pub_log_at",
+                                              -1e18) > 60:
+                    self._pub_log_at = time.monotonic()
+                    log("select_paused_public_read_rate", recent_rps=_pr,
+                        rps_max=PUBLIC_RPS_MAX,
+                        label="keyless gateway reads over the last 60 s "
+                              "are above PMUS_TWO_SIDED_PUBLIC_RPS_MAX: no "
+                              "new market is ranked or selected; tracked "
+                              "markets are unaffected")
+                return
         rot_on = RN1.ON and RN1_SLOT_ROTATE and RN1_TRADING_FIRST
         scale_on = RN1.ON and SC.ON and RN1_TRADING_FIRST
         if self.full() and not rot_on and not scale_on and not (
