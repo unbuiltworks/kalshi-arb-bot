@@ -1,0 +1,203 @@
+{
+ "IS_21nov": {
+  "coverage": {
+   "edge_passing_side_h": 57.4,
+   "share_in_markets_without_a_slot_at_2": 0.872
+  },
+  "fills": {
+   "queue": {
+    "2_slots": 0,
+    "orders_2_slots": 25,
+    "orders_unlimited": 1614,
+    "pnl_2_slots": 0.0,
+    "pnl_unlimited": 3.27,
+    "unlimited": 26
+   },
+   "through": {
+    "2_slots": 0,
+    "orders_2_slots": 25,
+    "orders_unlimited": 1573,
+    "pnl_2_slots": 0.0,
+    "pnl_unlimited": 0.06,
+    "unlimited": 2
+   },
+   "touch": {
+    "2_slots": 0,
+    "orders_2_slots": 25,
+    "orders_unlimited": 1573,
+    "pnl_2_slots": 0.0,
+    "pnl_unlimited": 0.06,
+    "unlimited": 2
+   }
+  },
+  "hours": 3.77,
+  "markets": 65,
+  "orders": {
+   "2_slots": {
+    "order_life_median_s": 75.0,
+    "orders": 25,
+    "queue_ahead_when_joined_median": 113590,
+    "same_px_replace_30s": 7,
+    "same_px_replace_cause": {
+     "None": 2,
+     "tf_negative_ev": 3,
+     "tf_no_fair": 2
+    },
+    "share_joined_with_nothing_ahead": 0.0
+   },
+   "unlimited": {
+    "order_life_median_s": 18.0,
+    "orders": 1550,
+    "queue_ahead_when_joined_median": 0,
+    "same_px_replace_30s": 359,
+    "same_px_replace_cause": {
+     "None": 9,
+     "paused": 13,
+     "tf_negative_ev": 35,
+     "tf_no_fair": 250,
+     "tf_weakening": 52
+    },
+    "share_joined_with_nothing_ahead": 0.503
+   }
+  },
+  "pauses": {
+   "share_of_edge_passing_time_paused": 0.152
+  },
+  "quote_depth": {
+   "share_of_side_time_fair_minus_2c_at_or_inside_touch": 0.0542
+  },
+  "slot_occupancy": {
+   "opening_bid_resting_side_h_2_slots": 7.2,
+   "resting_time_by_gap_behind_touch_2_slots": {
+    "gt2c": 0.001,
+    "le1c": 0.328,
+    "le2c": 0.671
+   },
+   "resting_time_by_gap_behind_touch_unlimited": {
+    "ahead": 0.0,
+    "at": 0.0,
+    "gt2c": 0.044,
+    "le1c": 0.502,
+    "le2c": 0.454
+   },
+   "slot_h_2_slots": 7.5
+  },
+  "volume": {
+   "live": {
+    "markets": 50,
+    "shares_per_market_hour_median": 73399,
+    "shares_per_market_hour_p25": 9079,
+    "touch_size_median": 1250
+   },
+   "pre": {
+    "markets": 27,
+    "shares_per_market_hour_median": 21252,
+    "shares_per_market_hour_p25": 2438,
+    "touch_size_median": 201276
+   }
+  }
+ },
+ "OOS_28nov": {
+  "coverage": {
+   "edge_passing_side_h": 81.3,
+   "share_in_markets_without_a_slot_at_2": 0.878
+  },
+  "fills": {
+   "queue": {
+    "2_slots": 2,
+    "orders_2_slots": 347,
+    "orders_unlimited": 3063,
+    "pnl_2_slots": 0.28,
+    "pnl_unlimited": -0.08,
+    "unlimited": 22
+   },
+   "through": {
+    "2_slots": 1,
+    "orders_2_slots": 302,
+    "orders_unlimited": 2912,
+    "pnl_2_slots": -1.59,
+    "pnl_unlimited": -2.005,
+    "unlimited": 7
+   },
+   "touch": {
+    "2_slots": 1,
+    "orders_2_slots": 302,
+    "orders_unlimited": 2952,
+    "pnl_2_slots": -1.59,
+    "pnl_unlimited": -0.8,
+    "unlimited": 13
+   }
+  },
+  "hours": 5.71,
+  "markets": 84,
+  "orders": {
+   "2_slots": {
+    "order_life_median_s": 18.0,
+    "orders": 317,
+    "queue_ahead_when_joined_median": 92,
+    "same_px_replace_30s": 64,
+    "same_px_replace_cause": {
+     "paused": 2,
+     "tf_negative_ev": 4,
+     "tf_no_fair": 43,
+     "tf_weakening": 15
+    },
+    "share_joined_with_nothing_ahead": 0.154
+   },
+   "unlimited": {
+    "order_life_median_s": 15.0,
+    "orders": 2973,
+    "queue_ahead_when_joined_median": 196,
+    "same_px_replace_30s": 600,
+    "same_px_replace_cause": {
+     "None": 1,
+     "guard": 3,
+     "paused": 33,
+     "price_band": 1,
+     "tf_negative_ev": 70,
+     "tf_no_fair": 384,
+     "tf_weakening": 108
+    },
+    "share_joined_with_nothing_ahead": 0.185
+   }
+  },
+  "pauses": {
+   "share_of_edge_passing_time_paused": 0.224
+  },
+  "quote_depth": {
+   "share_of_side_time_fair_minus_2c_at_or_inside_touch": 0.0381
+  },
+  "slot_occupancy": {
+   "opening_bid_resting_side_h_2_slots": 7.1,
+   "resting_time_by_gap_behind_touch_2_slots": {
+    "ahead": 0.0,
+    "at": 0.0,
+    "gt2c": 0.08,
+    "le1c": 0.317,
+    "le2c": 0.603
+   },
+   "resting_time_by_gap_behind_touch_unlimited": {
+    "ahead": 0.0,
+    "at": 0.0,
+    "gt2c": 0.134,
+    "le1c": 0.407,
+    "le2c": 0.458
+   },
+   "slot_h_2_slots": 11.4
+  },
+  "volume": {
+   "live": {
+    "markets": 84,
+    "shares_per_market_hour_median": 85791,
+    "shares_per_market_hour_p25": 38075,
+    "touch_size_median": 3974
+   },
+   "pre": {
+    "markets": 48,
+    "shares_per_market_hour_median": 990,
+    "shares_per_market_hour_p25": 81,
+    "touch_size_median": 9204
+   }
+  }
+ }
+}

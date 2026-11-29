@@ -277,3 +277,252 @@ def test_econ_rotation_needs_a_persistent_candidate_edge():
             fb[i] = dict(fr(i, "0.40", "0.42", "0.40", "0.42"), t=f["t"])
     r = B.run(frames, meta, TF, dict(base, rot_persist_s=60.0))
     assert r["capital"]["rotations"] == 0
+
+
+# ---- scaling study (29 Nov): queue fill model, inside quote, re-open,
+# ---- shared risk / allocator. All offline keys, default off. -------------
+def frq(t, bid, ask, bl, al, vol, ib="0.49", ia="0.51"):
+    f = fr(t, bid, ask, ib, ia)
+    f.update(bl=bl, al=al, vol=float(vol))
+    return f
+
+
+def _rest(m, side="YES", px="0.47", t0=0):
+    m.orders[(side, 0)] = {"side": side, "px": D(px), "left": D(2),
+                           "role": "open", "level": 0, "active_t": float(t0),
+                           "dies_t": None, "placed_t": float(t0)}
+    return m.orders[(side, 0)]
+
+
+def test_new_sim_keys_default_off_and_old_models_unchanged():
+    d = B.SIM_DEFAULTS
+    assert d["scale"] is None and d["keep_deeper_ticks"] == 0
+    assert d["fill"] == "touch"
+    m = mk()
+    m.decide(fr(0, "0.48", "0.50", "0.49", "0.51"), flip=False)
+    m.fills_at(fr(3, "0.46", "0.47"))
+    assert m.pos["YES"] == D(2) and m.risk is None
+
+
+def test_queue_order_joins_behind_the_displayed_size_and_needs_volume():
+    m = mk(fill="queue")
+    _rest(m)
+    bl = [["0.47", 1000], ["0.46", 500]]
+    al = [["0.49", 800]]
+    m.fills_at(frq(1, "0.47", "0.49", bl, al, 0))       # joins: 1000 ahead
+    assert m.orders[("YES", 0)]["front"] == 1000.0
+    m.fills_at(frq(2, "0.47", "0.49", bl, al, 600))     # 300 trade at bid
+    assert m.pos["YES"] == 0
+    assert m.orders[("YES", 0)]["front"] == 700.0
+    m.fills_at(frq(3, "0.47", "0.49", [["0.47", 700]], al, 1200))
+    assert m.pos["YES"] == 0                            # 400 still ahead
+    m.fills_at(frq(4, "0.47", "0.49", [["0.47", 400]], al, 2100))
+    assert m.pos["YES"] == D(2)                         # volume passed us
+    assert m.fills[-1]["px"] == D("0.47")
+
+
+def test_queue_a_bid_behind_the_touch_does_not_fill_on_volume():
+    m = mk(fill="queue")
+    _rest(m, px="0.46")
+    bl = [["0.47", 1000], ["0.46", 50]]
+    m.fills_at(frq(1, "0.47", "0.49", bl, [["0.49", 9]], 0))
+    m.fills_at(frq(2, "0.47", "0.49", bl, [["0.49", 9]], 1e6))
+    assert m.pos["YES"] == 0                            # not at the touch
+    m.fills_at(frq(3, "0.44", "0.45", [["0.44", 5]], [["0.45", 9]], 1e6))
+    assert m.pos["YES"] == D(2)                         # traded through
+
+
+def test_queue_a_bid_inside_the_spread_is_first_and_fills_on_any_sell():
+    m = mk(fill="queue")
+    _rest(m, px="0.48")
+    bl = [["0.47", 1000]]
+    al = [["0.50", 800]]
+    m.fills_at(frq(1, "0.47", "0.50", bl, al, 100))
+    assert m.orders[("YES", 0)]["front"] == 0.0
+    m.fills_at(frq(2, "0.47", "0.50", bl, al, 100))     # no volume
+    assert m.pos["YES"] == 0
+    m.fills_at(frq(3, "0.47", "0.50", bl, al, 103))     # 1.5 hits the bid
+    assert m.pos["YES"] == D(1)
+    m.fills_at(frq(4, "0.47", "0.50", bl, al, 200))
+    assert m.pos["YES"] == D(2)
+
+
+def test_queue_cancels_ahead_advance_the_order_and_no_side_is_no_ask_level():
+    m = mk(fill="queue")
+    _rest(m)
+    al = [["0.49", 800]]
+    m.fills_at(frq(1, "0.47", "0.49", [["0.47", 1000]], al, 0))
+    m.fills_at(frq(2, "0.47", "0.49", [["0.47", 400]], al, 0))   # cancels
+    f = m.orders[("YES", 0)]["front"]
+    assert 0 <= f <= 400                       # never more than displayed
+    n = mk(fill="queue")
+    _rest(n, side="NO", px="0.51")             # = YES ask level 0.49
+    n.fills_at(frq(1, "0.47", "0.49", [["0.47", 1]], [["0.49", 800]], 0))
+    assert n.orders[("NO", 0)]["front"] == 800.0
+
+
+def test_queue_without_levels_or_volume_only_fills_through():
+    m = mk(fill="queue")
+    _rest(m, px="0.46")
+    m.fills_at(fr(1, "0.47", "0.49"))
+    m.fills_at(fr(2, "0.47", "0.49"))
+    assert m.pos["YES"] == 0
+    m.fills_at(fr(3, "0.44", "0.45"))
+    assert m.pos["YES"] == D(2)
+
+
+TFC = dict(TF, tf_conservative=True)
+
+
+def _settle(m, bid, ask, ib, ia, t0=0, n=12):
+    for t in range(t0, t0 + n):
+        m.decide(fr(t, bid, ask, ib, ia), flip=False)
+    return t0 + n
+
+
+def test_inside_quotes_fair_minus_edge_when_it_is_at_or_inside_the_touch():
+    off = mk(TFC)
+    _settle(off, "0.40", "0.46", "0.495", "0.505")
+    assert off.orders[("YES", 0)]["px"] == D("0.39")    # touch - 1 tick
+    on = mk(dict(TFC, inside=True))
+    _settle(on, "0.40", "0.46", "0.495", "0.505")
+    o = on.orders[("YES", 0)]
+    assert o["px"] == D("0.44") and o["inside"]         # 4-tick cap
+    assert D("0.50") - o["px"] >= D("0.02")
+    one = mk(dict(TFC, inside=True, inside_max_ticks=1))
+    _settle(one, "0.40", "0.46", "0.495", "0.505")
+    assert one.orders[("YES", 0)]["px"] == D("0.41")
+    # behind the touch: nothing changes
+    b = mk(dict(TFC, inside=True))
+    _settle(b, "0.48", "0.50", "0.485", "0.495")
+    assert b.orders[("YES", 0)]["px"] == D("0.47")      # behind: as before
+    assert not b.orders[("YES", 0)]["inside"]
+    at = mk(dict(TFC, inside=True))
+    _settle(at, "0.48", "0.50", "0.495", "0.505")
+    assert at.orders[("YES", 0)]["px"] == D("0.48")     # AT the touch
+
+
+def test_inside_never_reaches_the_ask_and_keeps_the_pair_cap():
+    m = mk(dict(TFC, inside=True))
+    _settle(m, "0.44", "0.46", "0.545", "0.555")
+    assert m.orders[("YES", 0)]["px"] == D("0.45")      # ask - 1 tick
+    w = mk(dict(TFC, inside=True, inside_max_ticks=9))
+    _settle(w, "0.40", "0.60", "0.495", "0.505")
+    px = {k[0]: o["px"] for k, o in w.orders.items()}
+    assert sum(px.values()) <= D("0.97")
+    # 0.48 + 0.48 fits; fair 0.50 +- 2c on both sides
+    assert px == {"YES": D("0.48"), "NO": D("0.48")}
+
+
+def test_pair_reopen_skips_the_cooldown_only_once_the_pair_is_locked():
+    def after_fill(pol, pos):
+        m = mk(dict(TFC, **pol))
+        m.pos = {"YES": D(pos[0]), "NO": D(pos[1])}
+        m.cost = {"YES": D(pos[0]) * D("0.45"), "NO": D(pos[1]) * D("0.45")}
+        m.last_fill_t = {"YES": 0.0, "NO": 11.0}
+        _settle(m, "0.40", "0.46", "0.425", "0.435", t0=0, n=14)
+        return {k[0]: o["role"] for k, o in m.orders.items()}
+    # NO filled at t=11; cooldown 10 s -> NO may not open again at t=13
+    assert "NO" not in after_fill({}, (2, 2))
+    assert "NO" in after_fill({"pair_reopen": 0.0}, (2, 2))
+    # unbalanced: the cooldown stays whatever the flag
+    got = after_fill({"pair_reopen": 0.0}, (0, 2))
+    assert got.get("NO") is None and got.get("YES") == "complete"
+
+
+def test_keep_deeper_keeps_a_bid_below_its_target():
+    m = mk(TF)
+    m.sim["keep_deeper_ticks"] = 1
+    m.decide(fr(0, "0.40", "0.42", "0.49", "0.51"), flip=False)
+    m.decide(fr(1, "0.41", "0.43", "0.49", "0.51"), flip=False)
+    assert m.orders[("YES", 0)]["px"] == D("0.39")      # target 0.40: kept
+    assert m.decisions["kept_deeper"] == 1 and m.cancels == 0
+    m.decide(fr(2, "0.43", "0.45", "0.49", "0.51"), flip=False)
+    assert m.orders[("YES", 0)]["px"] == D("0.42")      # 3 ticks: replaced
+
+
+def _many(n, k=60, fairs=None):
+    frames, meta = {}, {}
+    for i in range(n):
+        s = "aec-x-m%02d-z" % i
+        ib, ia = (fairs or {}).get(i, ("0.49", "0.51"))
+        frames[s] = [fr(t, "0.40", "0.46", ib, ia) for t in range(0, k)]
+        meta[s] = {"tick": "0.01", "outcome_yes": 0, "flip": False}
+    return frames, meta
+
+
+def test_scale_risk_loss_stop_counts_resting_bids_across_markets():
+    frames, meta = _many(12)
+    free = B.run(frames, meta, TFC, {"ladder_levels": 1})
+    n_free = sum(1 for x in free["rows"] if x["decisions"].get("placed"))
+    assert n_free == 12
+    r = B.run(frames, meta, TFC, {"ladder_levels": 1, "scale": {
+        "slots": 12, "stop": "3.0", "unpaired": "10", "alloc": False}})
+    sc = r["capital"]["scale"]
+    # each market wants 2 x 0.39 on both sides: worst case $0.78 a market
+    assert D(sc["peak_worst_usd"]) < D("3.0")
+    assert sc["gate_refused"] > 0
+    assert r["capital"]["peak_resting_opening_orders"] == 3
+
+
+def test_scale_risk_unpaired_ceiling_binds_with_the_stop_off():
+    frames, meta = _many(12)
+    r = B.run(frames, meta, TFC, {"ladder_levels": 1, "scale": {
+        "slots": 12, "stop": "0", "unpaired": "2.0", "alloc": False}})
+    assert D(r["capital"]["scale"]["peak_worst_usd"]) <= D("2.0")
+    assert r["capital"]["scale"]["gate_refused"] > 0
+
+
+def test_scale_allocator_rests_the_best_scoring_markets():
+    # market 11 has the widest edge (fair 0.56): it must be among the
+    # markets that rest, though eleven others reach the gate first
+    frames, meta = _many(12, fairs={11: ("0.555", "0.565")})
+    cfg = {"slots": 12, "stop": "1.7", "unpaired": "10"}
+    fifo = B.run(frames, meta, TFC, {"ladder_levels": 1,
+                                     "scale": dict(cfg, alloc=False)})
+    alloc = B.run(frames, meta, TFC, {"ladder_levels": 1,
+                                      "scale": dict(cfg, alloc=True)})
+    pf = {x["slug"]: x["decisions"].get("placed", 0) for x in fifo["rows"]}
+    pa = {x["slug"]: x["decisions"].get("placed", 0) for x in alloc["rows"]}
+    assert not pf["aec-x-m11-z"] and pa["aec-x-m11-z"]
+    assert alloc["capital"]["scale"]["alloc_denied"] > 0
+    assert D(alloc["capital"]["scale"]["peak_worst_usd"]) < D("1.7")
+
+
+def test_scale_slots_bound_how_many_markets_are_tracked():
+    frames, meta = _many(12)
+    r = B.run(frames, meta, TFC, {"ladder_levels": 1, "scale": {
+        "slots": 4, "stop": "0", "unpaired": "1e9", "alloc": True}})
+    assert sum(1 for x in r["rows"] if x["decisions"].get("placed")) == 4
+    assert sum(1 for x in r["rows"]
+               if not x["decisions"].get("placed")) == 8
+
+
+def test_loader_carries_levels_and_volume_when_recorded(tmp_path):
+    import gzip
+    import json
+    p = tmp_path / "t.jsonl.gz"
+    with gzip.open(p, "wt") as fh:
+        fh.write(json.dumps({"games": [], "starts": {"x-a-b": 5}}) + "\n")
+        fh.write(json.dumps({"slug": "x-a-b", "tu": 1, "ub": 0.4,
+                             "ua": 0.42, "ub3": [[0.4, 10]],
+                             "ua3": [[0.42, 7]], "ush": 12}) + "\n")
+        fh.write(json.dumps({"slug": "x-a-b", "tu": 2, "ub": 0.4,
+                             "ua": 0.42}) + "\n")
+    got = B.load_cross_venue([str(p)])["aec-x-a-b"]
+    assert got[0]["bl"] == [[0.4, 10]] and got[0]["vol"] == 12.0
+    assert "bl" not in got[1] and "vol" not in got[1]
+
+
+def test_max_gap_cancels_resting_bids_at_a_recording_hole():
+    """Default off: an order placed before a hole fills at the first frame
+    after it. With max_gap_s nothing rests across unobserved time."""
+    f1 = [fr(t, "0.40", "0.42", "0.49", "0.51") for t in range(0, 20)]
+    f2 = [fr(t, "0.30", "0.32", "0.49", "0.51") for t in range(9000, 9003)]
+    frames = {"aec-x-a-b": f1 + f2}
+    meta = {"aec-x-a-b": {"tick": "0.01", "outcome_yes": 1, "flip": False}}
+    old = B.run(frames, meta, TF, {"ladder_levels": 1})
+    new = B.run(frames, meta, TF, {"ladder_levels": 1, "max_gap_s": 60.0})
+    assert old["fills"] == 1 and new["fills"] == 0
+    assert new["rows"][0]["decisions"]["gap_cancel"] == 1
+    assert B.SIM_DEFAULTS["max_gap_s"] is None
