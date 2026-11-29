@@ -75,7 +75,7 @@ rests nothing new. The combined $13.50 is never passed.
 
 **No-allowance alternative: crypto alone from ≈ 02:30Z 30 Nov** (after sports grace) to
 21:58:30Z. Rule: sports Window B losses ≤ $7.2743 − $7.00 = **$0.2743**, and the sports stop
-reservation released (`PMUS_TWO_SIDED_PILOT_LOSS_USD` no longer reserving $6.50), else the
+reservation released (`PMUS_RN1_PILOT_LOSS_USD` no longer reserving $6.50), else the
 lane rests nothing. It covers the informative 17-hour Eastern date whole. If sports loses
 more than $0.27, this alternative needs +(L − $0.2743) of lifetime room.
 
