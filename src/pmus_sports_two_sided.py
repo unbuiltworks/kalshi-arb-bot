@@ -8667,6 +8667,10 @@ class Engine:
             if not (p.is_finite() and q.is_finite()) or q <= 0 or \
                     not (D(0) < p < D(1)):
                 return "order_unreadable"
+            if CC.chain_on() and not self.lease_held():
+                # single writer per state volume (chain on): a second
+                # process -- e.g. an overlapping redeploy -- sends nothing
+                return "state_lease_not_held"
             if not RN1.ON:
                 # the older two-sided path keeps its own limits and its
                 # own, separately authorized, taker exits
@@ -8695,9 +8699,8 @@ class Engine:
             if partners and p + max(partners) > cap + D("0.0000001"):
                 return "pair_cost_above_cap:%s+%s>%s" % (
                     p, max(partners).quantize(D("0.0001")), cap)
-            if is_completion_stage(stage) and not (
-                    CC.chain_on() and self._completion_oversized(
-                        sd, ot, q, pos, rest)):
+            if is_completion_stage(stage) and \
+                    not self._completion_oversized(sd, ot, q, pos, rest):
                 # it reduces risk and its cost is already reserved; the
                 # pair-cost ceiling above is its limit
                 return None
@@ -13901,16 +13904,23 @@ class Engine:
     @staticmethod
     def _completion_oversized(sd: str, ot: str, q: D,
                               pos: Mapping[str, D], rest: list) -> bool:
-        """CAMPAIGN CHAIN (review 2026-11-29): a "completion" only reduces
+        """ALWAYS ON (review 2026-11-29): a "completion" only reduces
         risk up to the imbalance it completes. One that, with every other
         resting or reserved (in flight / outcome unknown) bid on its side,
-        would buy more than pos[ot] - pos[sd] adds unpaired exposure; with
-        the chain on it is not exempt and meets the loss stops like any
-        opening (found by the 3-window chain interleaving: an uncertain
+        would buy more than pos[ot] - pos[sd] adds unpaired exposure; it
+        is not exempt and meets the loss stops and caps like any opening
+        (found by the 3-window chain interleaving: an uncertain
         reserved opening plus a full-size completion on the same side)."""
         same = sum((rl for rs, _rp, rl in rest if rs == sd and rl > 0),
                    D(0))
         return q + same > max(D(0), pos[ot] - pos[sd]) + D("0.000001")
+
+    def lease_held(self) -> bool:
+        """The single-writer lease of this state directory (chain on)."""
+        ls = getattr(self, "_lease", None)
+        if ls is None:
+            ls = self._lease = CC.Lease(chain_ledger_path(self.b).parent)
+        return ls.held()
 
     def chain_block(self) -> Optional[str]:
         """Why the campaign chain forbids NEW exposure, or None (chain off
@@ -13918,6 +13928,8 @@ class Engine:
         cfg = CC.chain_config()
         if cfg is None:
             return None
+        if not self.lease_held():
+            return "state_lease_not_held"
         doc, err = CC.read_ledger(chain_ledger_path(self.b))
         why = CC.check_ledger(doc, err, cfg, time.time())
         if why is None and (self.since is None or
@@ -13995,6 +14007,8 @@ class Engine:
         cfg = CC.chain_config()
         if cfg is None:
             return
+        if not self.lease_held():
+            return                      # only the lease holder writes it
         path = chain_ledger_path(self.b)
         doc, err = CC.read_ledger(path)
         now = time.time()

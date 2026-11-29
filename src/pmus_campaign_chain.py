@@ -284,3 +284,90 @@ def carried(markets: Mapping[str, Mapping[str, Any]],
             out.append({"market": s_, "yes": str(y), "no": str(n),
                         "resting": len(rest)})
     return out
+
+
+# ------------------------------------------------------------ writer lease
+LEASE_NAME = "writer.lease"
+#: a lease not renewed for this long may be taken over by another process
+LEASE_TTL_S = float(os.getenv("PMUS_STATE_LEASE_TTL_S", "90"))
+LEASE_RENEW_S = 5.0
+#: one owner per PROCESS (a restart is a new process with a new owner)
+_PROCESS_OWNER: Dict[str, str] = {}
+
+
+def process_owner() -> str:
+    pid = os.getpid()
+    if _PROCESS_OWNER.get("pid") != str(pid):
+        import uuid
+        _PROCESS_OWNER.update(pid=str(pid), owner="%s-%d" % (
+            uuid.uuid4().hex[:12], pid))
+    return _PROCESS_OWNER["owner"]
+
+
+class Lease:
+    """Single writer per state directory (review 2026-11-29; in force
+    whenever the campaign chain is on). During an overlapping redeploy the
+    new process waits until the old one has stopped renewing for TTL
+    seconds; until then it may not trade (completions included) nor write
+    the chain ledger. Acquisition is serialized with flock where the
+    filesystem supports it; the content (owner + time) decides."""
+
+    def __init__(self, state_dir: Path, owner: Optional[str] = None):
+        self.path = Path(state_dir) / LEASE_NAME
+        self.owner = owner or process_owner()
+        self._ok_at: Optional[float] = None
+
+    def _read(self) -> Optional[Dict[str, Any]]:
+        try:
+            d = json.loads(self.path.read_text())
+            return d if isinstance(d, dict) and "owner" in d and \
+                "t" in d else {"owner": None, "t": float("inf")}
+        except FileNotFoundError:
+            return None
+        except Exception:                                 # noqa: BLE001
+            # unreadable: nobody holds it knowably; treated as fresh for
+            # LEASE_TTL_S from its mtime (never an instant takeover)
+            try:
+                return {"owner": None, "t": self.path.stat().st_mtime}
+            except OSError:
+                return None
+
+    def held(self, now: Optional[float] = None) -> bool:
+        now = time.time() if now is None else float(now)
+        if self._ok_at is not None and 0 <= now - self._ok_at < \
+                LEASE_RENEW_S:
+            return True
+        self._ok_at = None
+        lockf = None
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                import fcntl
+                lockf = open(str(self.path) + ".lock", "a")
+                fcntl.flock(lockf.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except (ImportError, OSError):
+                if lockf is not None:
+                    lockf.close()
+                    return False          # another process is acquiring
+            cur = self._read()
+            if cur is not None and cur.get("owner") != self.owner:
+                t = float(cur.get("t") or 0)
+                if now < t + LEASE_TTL_S and now >= t - LEASE_TTL_S:
+                    return False          # someone else's fresh lease
+                if now < t - LEASE_TTL_S:
+                    return False          # lease from the future: refuse
+            write_ledger(self.path, {"owner": self.owner,
+                                     "pid": os.getpid(), "t": now,
+                                     "utc": iso(now)})
+            if (self._read() or {}).get("owner") != self.owner:
+                return False
+            self._ok_at = now
+            return True
+        except Exception:                                 # noqa: BLE001
+            return False
+        finally:
+            if lockf is not None:
+                try:
+                    lockf.close()
+                except OSError:
+                    pass

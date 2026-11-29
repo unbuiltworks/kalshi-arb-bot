@@ -416,11 +416,170 @@ def test_registry_lists_every_resting_and_reserved_order_with_chain(
                                 "filled": "1", "open": True,
                                 "stage": "rn1_open", "placed_at": time.time()}
     rid = e.reserve_order(B, "NO", D("0.30"), D("2"), "rn1_open")
+    e.reservation_uncertain(rid, RuntimeError("timeout"))
     e.b.save()
-    doc = M.registry_doc(e.b)
-    ids = {r["venue_order_id"] for r in doc["orders"]}
-    assert {"c1", "o1"} <= ids
-    assert json.dumps(doc, default=str).count(str(rid)) >= 1 or \
-        doc.get("reservations")
-    assert doc["campaign_chain"]["lock_now"]["new"] is False
+    for book in (e.b, M.Book(e.b.path)):          # live, and as restored
+        doc = M.registry_doc(book)
+        ids = {r["venue_order_id"] for r in doc["orders"]}
+        assert {"c1", "o1"} <= ids
+        res = {r["reservation_id"]: r for r in doc["reservations"]}
+        assert str(rid) in res
+        r = res[str(rid)]
+        assert (r["market"], r["side"], D(str(r["price"])),
+                D(str(r["qty"])), r["stage"]) == (
+                    B, "NO", D("0.30"), D("2"), "rn1_open")
+        assert r["state"] == "uncertain"
+        assert doc["campaign_chain"]["lock_now"]["new"] is False
     e.release_reservation(rid)
+
+
+# ===================================================================== lease
+def test_two_processes_on_one_state_dir_only_one_trades_or_writes(
+        chained, monkeypatch):
+    """An overlapping redeploy: the new process (another owner) can send
+    nothing -- not even a completion -- and never writes the ledger while
+    the old one renews its lease; it takes over only after the old one has
+    stopped renewing for LEASE_TTL_S."""
+    e, v, w1, _w2 = chained
+    clk = FakeClock(time.time())
+    monkeypatch.setattr(time, "time", clk)
+    _hold(e, A, "2", "0", "0.80", "0", w1[0] + 60)
+    assert e.lease_held()
+    new = M.Engine(v, M.Book(e.b.path))
+    new._lease = CC.Lease(M.chain_ledger_path(new.b).parent, owner="new")
+    new._pilot, new._pilot_at = dict(e._pilot), e._pilot_at
+    path = M.chain_ledger_path(e.b)
+    before = path.read_text()
+    for stage, sd in (("rn1_open", "YES"), ("two_sided_complete", "NO")):
+        assert new.final_gate(A, sd, D("0.40"), D("1"), stage) == \
+            "state_lease_not_held"
+    assert new.pilot_block() == "state_lease_not_held"
+    new.chain_ledger_update({"realized_net_usd": "999"})
+    assert path.read_text() == before
+    # the old process keeps renewing: still the only writer
+    for _ in range(30):
+        clk.t += 10
+        assert e.lease_held()
+        assert not new.lease_held()
+    assert e.final_gate(A, "NO", D("0.40"), D("1"),
+                        "two_sided_complete") is None
+    # the old process is gone (no renewal): after the TTL the new one holds
+    clk.t += CC.LEASE_TTL_S + 1
+    assert new.lease_held()
+    e._lease._ok_at = None
+    assert not e.lease_held()
+    assert e.final_gate(A, "NO", D("0.40"), D("1"),
+                        "two_sided_complete") == "state_lease_not_held"
+    assert new.final_gate(A, "NO", D("0.40"), D("1"),
+                          "two_sided_complete") is None
+
+
+def test_lease_unreadable_or_from_the_future_is_never_taken_instantly(
+        tmp_path, monkeypatch):
+    a = CC.Lease(tmp_path, owner="a")
+    p = tmp_path / CC.LEASE_NAME
+    p.write_text("{garbage")
+    assert not a.held()                       # fresh mtime: wait the TTL
+    p.write_text(json.dumps({"owner": "b", "t": time.time() + 10 * H}))
+    assert not a.held(time.time())
+    p.unlink()
+    assert a.held()
+
+
+def test_lease_off_with_the_chain_off(four, monkeypatch):
+    e, _v = four
+    monkeypatch.delenv(CC.CHAIN_ENV, raising=False)
+    e.lease_held = lambda: False                         # never consulted
+    assert e.final_gate(A, "YES", D("0.40"), D("1"), "rn1_open") != \
+        "state_lease_not_held"
+    assert not (M.chain_ledger_path(e.b).parent / CC.LEASE_NAME).exists()
+
+
+# ===================================================================== realized
+def _trade(slug, q, fee="0"):
+    return {"trade": {"marketSlug": slug, "qtyDecimal": str(q),
+                      "state": "FILLED", "isAggressor": False,
+                      "passiveExecution": {
+                          "commissionNotionalCollected": fee}}}
+
+
+@pytest.mark.parametrize("seed", range(1, 9))
+def test_realized_is_venue_reconciled_never_reset_never_double_counted(
+        chained, seed):
+    """Property: across restarts and late settlement the chain's realized
+    figure is ALWAYS the venue-reconciled meter summed from the fixed chain
+    start -- equal to an independent recomputation of settled results and
+    completed-pair cash less fees; a restart never changes it; a
+    settlement price without the venue's resolution row realizes nothing;
+    a duplicated venue row makes the market unconfirmed (excluded and
+    blocking) instead of counting twice; markets opened before the chain
+    start never enter it."""
+    from src import pmus_pilot_pnl as PP
+    e, v, w1, _w2 = chained
+    rng = random.Random(seed)
+    rows, truth = [], {}
+    pre = "aec-nba-pre-chain-2026-11-22"
+    _hold(e, pre, "3", "0", "2.70", "0", w1[0] - 3600)   # before the start
+    e.b.m(pre)["settle_px"] = "0"
+    rows += [_trade(pre, 3), {"positionResolution": {"marketSlug": pre}}]
+    slugs = ["aec-nba-p%02d-q%02d-2026-11-23" % (i, i) for i in range(6)]
+    last = None
+    for step in range(60):
+        s_ = rng.choice(slugs)
+        mk = e.b.m(s_)
+        act = rng.random()
+        if act < 0.6 and mk.get("settle_px") is None:
+            sd = rng.choice(["YES", "NO"])
+            q, px = D(rng.choice([1, 2, 3])), D(rng.choice([30, 45, 60])) / 100
+            fee = D(rng.choice(["0", "0.01"]))
+            mk["pos"][sd] = str(D(mk["pos"][sd]) + q)
+            mk["cost"][sd] = str(D(mk["cost"][sd]) + q * px)
+            mk["orders"]["f%d" % step] = {
+                "side": sd, "px": str(px), "qty": str(q), "filled": str(q),
+                "open": False, "stage": "rn1_open",
+                "placed_at": w1[0] + 60 + step}
+            rows.append(_trade(s_, q, str(fee)))
+            truth.setdefault(s_, D(0))
+            truth[s_] += 0                      # fees summed below
+        elif act < 0.8 and s_ in truth and mk.get("settle_px") is None:
+            mk["settle_px"] = rng.choice(["0", "1"])    # price first ...
+        elif act < 0.9 and mk.get("settle_px") is not None and not any(
+                "positionResolution" in r and
+                r["positionResolution"]["marketSlug"] == s_ for r in rows):
+            rows.append({"positionResolution": {"marketSlug": s_}})  # late
+        if rng.random() < 0.2:                 # restart from the book
+            e.b.save()
+            e2 = M.Engine(v, M.Book(e.b.path))
+            assert e2.since == e.since == pytest.approx(int(w1[0]))
+            e = e2
+        r = PP.meter(e.b.d["markets"], rows, e.since)
+        # independent recomputation
+        exp = D(0)
+        for t in truth:
+            m = e.b.d["markets"][t]
+            y, n = D(m["pos"]["YES"]), D(m["pos"]["NO"])
+            cy, cn = D(m["cost"]["YES"]), D(m["cost"]["NO"])
+            fees = sum((D(x["trade"]["passiveExecution"][
+                "commissionNotionalCollected"]) for x in rows
+                if "trade" in x and x["trade"]["marketSlug"] == t), D(0))
+            resolved = any("positionResolution" in x and x[
+                "positionResolution"]["marketSlug"] == t for x in rows)
+            if resolved and m.get("settle_px") is not None:
+                px = D(m["settle_px"])
+                exp += y * px + n * (1 - px) - cy - cn - fees
+            else:
+                mt = min(y, n)
+                exp += (mt * (1 - cy / y - cn / n) if mt > 0 else 0) - fees
+        assert D(r["realized_net_usd"]) == exp
+        assert pre not in r["by_market"]
+        assert not r["unconfirmed"]
+        last = r
+    # a duplicated venue row is never counted twice
+    t = sorted(truth)[0]
+    dup = rows + [next(x for x in rows if "trade" in x and
+                       x["trade"]["marketSlug"] == t)]
+    r2 = PP.meter(e.b.d["markets"], dup, e.since)
+    assert t in r2["unconfirmed"]
+    e._pilot, e._pilot_at = r2, time.monotonic()
+    assert e.pilot_block() == "pilot_fills_unconfirmed"
+    assert last is not None
