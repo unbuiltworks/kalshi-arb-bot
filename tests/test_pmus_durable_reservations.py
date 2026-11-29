@@ -346,3 +346,173 @@ def test_crypto_touch_gate_setting_default_on_and_off_only_for_crypto(
     # stale or missing crypto depth still refuses
     e._cfeed._book.clear()
     assert e.depth_block(v.sol, "YES") is not None
+
+
+# ------------------------------------------------ crypto lane window
+
+def win(a, b):
+    from datetime import datetime, timedelta, timezone
+    n = datetime.now(timezone.utc)
+    f = lambda s: (n + timedelta(seconds=s)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return "window:%s/%s" % (f(a), f(b))
+
+
+def test_lane_window_parser_fails_closed(monkeypatch):
+    now = time.time()
+    assert CR.LANE_WINDOW == ""
+    assert CR.lane_window(now) == {"set": False, "open": False,
+                                   "why": "lane_window_unset"}
+    assert CR.lane_window(now, win(-60, 3600))["open"] is True
+    assert CR.lane_window(now, win(60, 3600))["why"] == \
+        "lane_window_not_started"
+    assert CR.lane_window(now, win(-3600, -60))["why"] == "lane_window_ended"
+    for bad in ("1", "window:x/y", win(3600, 60), win(0, 90000),
+                "2026-11-30T08:00:00Z/2026-11-30T22:00:00Z"):
+        w = CR.lane_window(now, bad)
+        assert w["set"] and not w["open"] and w["why"] == \
+            "lane_window_invalid", bad
+
+
+def test_without_a_lane_window_the_account_lock_stops_crypto_as_before(
+        capped, monkeypatch):
+    e, v = capped
+    sel(e, v)
+    e.step_market(v.eth)
+    assert len(v.live(v.eth)) == 2
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    assert e.crypto_lane_active(time.time()) is False
+    e.enforce_lock()
+    assert not v.live()
+    assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()) == \
+        "submission_lock"
+
+
+def test_crypto_alone_runs_while_sports_is_locked_and_flat(capped,
+                                                           monkeypatch):
+    e, v = capped
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(-60, 3600))
+    ra_arm(monkeypatch)
+    sel(e, v)
+    assert e.crypto_lane_permit(time.time()) is None
+    assert e.crypto_lane_active(time.time())
+    e.enforce_lock()
+    e.step_market(v.eth)
+    assert sorted(o["qty"] for o in v.live(v.eth).values()) == \
+        [D("10"), D("10")]
+    e.enforce_lock()                       # the lock does not cancel them
+    assert len(v.live(v.eth)) == 2
+    # sports stays locked: nothing of sports can be placed
+    n = len(v.orders)
+    e.place(SPORT, "YES", D("0.44"), D("2"), "rn1_open")
+    e.place(SPORT, "YES", D("0.44"), D("2"), "two_sided_complete")
+    assert len(v.orders) == n
+    assert M.submission_locked() and M.fully_locked()
+    # a crypto order of another stage, or a taker, is still refused
+    e.place(v.eth, "YES", D("0.47"), D("2"), "rn1_open")
+    assert len(v.orders) == n
+    # the watchdog document does not claim submission is disabled
+    assert M.registry_doc(e.b)["submission_disabled"] is False
+    assert {o["venue_order_id"] for o in M.registry_doc(e.b)["orders"]
+            if not o.get("closing")} == set(v.live())
+
+
+def test_the_lane_window_ends_and_everything_is_cancelled(capped,
+                                                          monkeypatch):
+    e, v = capped
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(-60, 3600))
+    ra_arm(monkeypatch)
+    sel(e, v)
+    e.enforce_lock()
+    e.step_market(v.eth)
+    assert len(v.live(v.eth)) == 2
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(-3600, -1))
+    e.enforce_lock()
+    assert not v.live()
+    assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()) == \
+        "lane_window_ended"
+    assert M.registry_doc(e.b)["submission_disabled"] is True
+    n = len(v.orders)
+    e.step_market(v.eth)
+    e.place(v.eth, "YES", D("0.47"), D("10"), "crypto_open")
+    assert len(v.orders) == n
+
+
+@pytest.mark.parametrize("lock", ["0", "", None])
+def test_with_a_lane_window_crypto_never_runs_beside_an_open_sports_lock(
+        capped, monkeypatch, lock):
+    """Sequential means sequential: with the window set, crypto opens only
+    while the account lock is resting-locked."""
+    e, v = capped
+    if lock is None:
+        monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, win(-60, 3600))
+    else:
+        monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, lock)
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(-60, 3600))
+    ra_arm(monkeypatch)
+    sel(e, v)
+    e.step_market(v.eth)
+    assert not v.orders
+    assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()) == \
+        "sports_not_locked"
+
+
+def test_crypto_does_not_open_until_sports_is_flat(capped, monkeypatch):
+    e, v = capped
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(-60, 3600))
+    ra_arm(monkeypatch)
+    sel(e, v)
+    mk = e.b.m(SPORT)
+    mk["pos"]["YES"], mk["cost"]["YES"] = "2", "0.90"      # a lone leg
+    assert e.sports_flat() == "sports_inventory_unpaired:" + SPORT
+    e.step_market(v.eth)
+    assert not v.orders
+    assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()) == \
+        "sports_inventory_unpaired:" + SPORT
+    mk["settle_px"] = "1"                                   # settled
+    assert e.sports_flat() is None
+    mk["orders"]["s1"] = {"side": "NO", "px": "0.5", "qty": "2",
+                          "filled": "0", "open": True, "stage": "rn1_open"}
+    assert e.sports_flat() == "sports_order_open:" + SPORT
+    mk["orders"]["s1"]["open"] = False
+    rid = e.reserve_order(SPORT, "YES", D("0.4"), D("2"), "rn1_open")
+    assert e.sports_flat() == "sports_reservation:" + SPORT
+    e.release_reservation(rid)
+    e.step_market(v.eth)
+    assert len(v.live(v.eth)) == 2
+
+
+def test_sequential_room_is_the_full_room_only_while_the_lane_is_active(
+        capped, monkeypatch):
+    """Lifetime room $7.3943 with $6.50 reserved for sports leaves $0.8943;
+    crypto alone, sports locked and flat, gets the whole room."""
+    e, v = capped
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", 6.5)
+    monkeypatch.setattr(e, "pilot_block", lambda: None)
+    monkeypatch.setattr(M, "RN1_LOSS_STOP_COUNTS_RESTING", False)
+    e.account_risk = lambda fresh=False: {"ok": True, "lane_cap_usd": "1000",
+                                          "loss_room_usd": "7.3943"}
+    assert e.crypto_shared_room() == D("0.8943")
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(-60, 3600))
+    ra_arm(monkeypatch)
+    assert e.crypto_shared_room() == D("7.3943")
+    sel(e, v)
+    e.enforce_lock()
+    e.step_market(v.eth)
+    assert len(v.live(v.eth)) == 2
+    # sports not flat: back to the reserved figure, and crypto is refused
+    e.b.m(SPORT)["pos"]["YES"] = "2"
+    assert e.crypto_shared_room() == D("0.8943")
+
+
+def test_approval_must_repeat_the_lane_window(monkeypatch):
+    ra_on(monkeypatch, RA_PROBE=True)
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(-60, 3600))
+    ra_arm(monkeypatch)
+    assert CR.arm_state(time.time())["armed"]
+    monkeypatch.setattr(CR, "LANE_WINDOW", win(-60, 7200))
+    assert CR.arm_state(time.time())["why"] == \
+        "approval_mismatch:reward_aware"

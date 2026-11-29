@@ -291,6 +291,43 @@ RA_TOTAL_UNPAIRED_QTY = os.getenv("PMUS_CRYPTO_RA_TOTAL_UNPAIRED_QTY",
 #: 0 = no cap. Completions are never counted or capped.
 RA_MAX_OPENED_WINDOW = _d("PMUS_CRYPTO_RA_MAX_OPENED_WINDOW", "0")
 RA_MAX_OPENED_DAY = _d("PMUS_CRYPTO_RA_MAX_OPENED_DAY", "0")
+# CRYPTO LANE WINDOW (owner 2026-11-29, sequential Stage A: "crypto alone
+# while sports is locked"). Unset = OFF = nothing changes: the account's
+# submission lock stops both lanes. Set to window:<start>/<end> (ISO-8601
+# UTC): the crypto lane -- and only it -- may place its own maker orders
+# while the account lock is in its resting LOCKED state ("1"), inside that
+# window, provided sports is flat (no open sports order, no unpaired sports
+# inventory, no sports reservation). Outside the window, with the account
+# lock in any other state, or with sports not flat, the crypto lane is
+# refused and its resting orders are cancelled like any locked order.
+# Sports is untouched: locked means locked. A window that is unparseable,
+# reversed or longer than LANE_WINDOW_MAX_S is closed. In the signed
+# approval like every other key.
+LANE_WINDOW_ENV = "PMUS_CRYPTO_LANE_WINDOW"
+LANE_WINDOW = os.getenv(LANE_WINDOW_ENV, "").strip()
+LANE_WINDOW_MAX_S = _f("PMUS_CRYPTO_LANE_WINDOW_MAX_S", "86400")
+
+
+def lane_window(now: float, raw: Optional[str] = None) -> Dict[str, Any]:
+    """{"set": bool, "open": bool, "why": reason when not open}."""
+    raw = LANE_WINDOW if raw is None else str(raw).strip()
+    if raw == "":
+        return {"set": False, "open": False, "why": "lane_window_unset"}
+    out = {"set": True, "open": False}
+    if not raw.lower().startswith("window:") or "/" not in raw:
+        return dict(out, why="lane_window_invalid")
+    a, _, b = raw[len("window:"):].partition("/")
+    lo, hi = _ts(a), _ts(b)
+    if lo is None or hi is None or hi <= lo or hi - lo > LANE_WINDOW_MAX_S:
+        return dict(out, why="lane_window_invalid")
+    out.update(start=lo, end=hi)
+    if now < lo:
+        return dict(out, why="lane_window_not_started")
+    if now >= hi:
+        return dict(out, why="lane_window_ended")
+    return dict(out, open=True, why=None)
+
+
 #: the account's minimum-liquidity ("touch") gate for THIS lane's openings in
 #: reward-aware mode: 1 (default) = as today, no new bid while a best price
 #: shows fewer than the account's minimum contracts; 0 = not applied to the
@@ -370,7 +407,8 @@ def ra_cfg() -> Optional[Dict[str, Any]]:
             "max_opened_window": str(RA_MAX_OPENED_WINDOW),
             "max_opened_day": str(RA_MAX_OPENED_DAY),
             "per_market_unpaired_usd": PER_MARKET_UNPAIRED_USD,
-            "touch_gate": RA_TOUCH_GATE}
+            "touch_gate": RA_TOUCH_GATE,
+            "lane_window": LANE_WINDOW}
 
 
 def series_of(slug: str) -> Optional[str]:
