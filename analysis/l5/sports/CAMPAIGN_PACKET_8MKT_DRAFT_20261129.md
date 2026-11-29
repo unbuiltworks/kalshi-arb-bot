@@ -1,5 +1,7 @@
 # DRAFT campaign packet: eight markets (29 Nov 2026)
 
+**Superseded by CAMPAIGN_PACKET_8MKT_FINAL_20261129.md (Option A, final).**
+
 **Draft for an owner decision. Not approved, not deployed, disarmed.** No
 limit is changed by this document; every value under "owner" is a choice to
 make. Replay figures are OFFLINE / THEORETICAL / PRE-REWARD and
