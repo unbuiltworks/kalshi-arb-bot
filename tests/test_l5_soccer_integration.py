@@ -530,7 +530,7 @@ def test_engine_hook_is_none_for_other_markets_and_when_off(monkeypatch):
 
 def test_guard_tracked_installs_the_hook_only_with_the_flag(monkeypatch):
     e = _engine(GOOD)
-    e.active = lambda: [H]
+    e.sports_active = lambda: [H]
     assert e.guard_tracked() == [H]
     assert e.guard.three_way_check is None
     monkeypatch.setattr(M, "RN1_SOCCER", True)

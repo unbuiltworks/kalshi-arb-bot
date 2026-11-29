@@ -43,7 +43,18 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional
 ONE = D("1")
 
 from src import pmus_rn1_replica as RN1  # noqa: E402  (default OFF)
+# daily-crypto reward lane (default OFF and disarmed): its own decisions,
+# limits and accounting; a crypto market never reaches RN1 or the sports path
+from src import pmus_crypto_rewards as CR  # noqa: E402
 from src import pmus_sports_phase as PH  # noqa: E402  (pure)
+# 29 Nov 2026 scaling work; every one of these is DEFAULT OFF and unused
+# unless its own flag is set (analysis/l5/sports/SCALING_20261129.md)
+from src import pmus_batch_orders as BO  # noqa: E402
+from src import pmus_private_ws as PWS  # noqa: E402
+from src import pmus_request_scheduler as RS  # noqa: E402
+from src import pmus_sports_scale as SC  # noqa: E402
+import sys as _sys  # noqa: E402
+_SELF = _sys.modules[__name__]
 
 
 def _env_d(name: str, default: str) -> D:
@@ -89,6 +100,18 @@ BAND_LO = _env_d("PMUS_TWO_SIDED_BAND_LO", "0.25")
 BAND_HI = _env_d("PMUS_TWO_SIDED_BAND_HI", "0.75")
 MAX_SPREAD_TICKS = int(os.getenv("PMUS_TWO_SIDED_MAX_SPREAD_TICKS", "6"))
 LOOP_S = float(os.getenv("PMUS_TWO_SIDED_LOOP_S", "5"))
+# PUBLIC_RPS_MAX (default 0 = off, nothing measured or changed): the venue
+# limits per source IP (25 requests/s, public and signed together, shared
+# with whatever else leaves from that address), and this bot's keyless
+# gateway reads grow with the number of markets (production 29 Nov: about
+# 4.7/s at four markets, 7/s at eight). With a value > 0 the reads of the
+# last 60 s are metered (heartbeat gateway_requests.recent_rps /
+# recent_by_route) and, while the rate is above the value, SELECTION is
+# paused: no new market is ranked or taken into a slot. Markets already
+# tracked keep every read, step, completion and cancel. It only ever
+# removes requests.
+PUBLIC_RPS_MAX = float(os.getenv("PMUS_TWO_SIDED_PUBLIC_RPS_MAX", "0") or 0)
+PUBLIC_RPS_WINDOW_S = 60.0
 # 2026-11-21 rate-limit audit: a 429 on the account read threw out of the
 # loop and skipped EVERY market's management (fills, completions, cancels)
 # that pass, ~3 times a minute. The read is now isolated: management always
@@ -191,6 +214,74 @@ CENT = D("0.01")
 # bid instead of paying the ask. The taker exit fires only at the deadline.
 COMPLETE_MAX_PAIR = _env_d("PMUS_TWO_SIDED_COMPLETE_MAX_PAIR", "1.00")
 MAKER_PHASE_FRAC = float(os.getenv("PMUS_TWO_SIDED_MAKER_PHASE_FRAC", "0.5"))
+
+
+# PORTFOLIO LOSS STOP (owner 2026-11-29; unset = OFF = today's behaviour,
+# in which every resting bid of the process, crypto included, counts in the
+# SPORTS campaign stop). Set to dollars: each lane keeps its own stop -- the
+# sports campaign stop counts sports bids only, the crypto lane its own --
+# and this ONE combined stop holds both: sports worst case + crypto worst
+# case + the order about to be sent never passes minus this. It must be at
+# least as large as the sum the owner means the two lanes to share; it is
+# never read as permission beyond the account's lifetime / daily limits,
+# which are checked separately. An unparseable value is OFF.
+PORTFOLIO_STOP_ENV = "PMUS_PORTFOLIO_LOSS_STOP_USD"
+
+
+def portfolio_loss_stop() -> Optional[D]:
+    raw = (os.getenv(PORTFOLIO_STOP_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        v = D(raw)
+    except Exception:                                     # noqa: BLE001
+        return None
+    return v if v.is_finite() and v > 0 else None
+
+
+# DURABLE IN-FLIGHT RESERVATIONS (owner 2026-11-29). A reservation was kept
+# in the book's memory and written only when a send failed without an
+# answer; a process killed between "sent" and "answered" lost it. Now the
+# book is saved once more, BEFORE the request leaves (write-ahead). On boot
+# every reservation found is "uncertain" and "restored": counted at face
+# value in every cap and stop, shown to the watchdog, and it blocks new
+# openings in its own market until release_reconciled_reservations has
+# definitive venue evidence. With no reservation outstanding the book, the
+# registry document and every decision are exactly as before; the only
+# change is one extra book write per order sent. 0 restores the old order
+# of writes.
+RESERVATION_WAL = os.getenv("PMUS_TWO_SIDED_RESERVATION_WAL",
+                            "1").strip() != "0"
+
+
+#: set by the engine each pass: the crypto lane window is in force (the
+#: account lock is resting-locked, yet crypto-lane orders legitimately
+#: rest). Read by the watchdog document; a note older than 60 s is ignored.
+_CRYPTO_LANE_NOTE: Dict[str, Any] = {"on": False, "t": 0.0}
+
+
+def _note_crypto_lane(on: bool) -> None:
+    _CRYPTO_LANE_NOTE.update(on=bool(on), t=time.time())
+
+
+def crypto_lane_noted(now: Optional[float] = None) -> bool:
+    now = time.time() if now is None else now
+    return bool(_CRYPTO_LANE_NOTE["on"]) and \
+        0 <= now - float(_CRYPTO_LANE_NOTE["t"]) <= 60.0
+
+
+def _registry_reservations(book: Any) -> Dict[str, Any]:
+    """{} when nothing is reserved (the document is then unchanged); else
+    the submissions whose outcome is not yet known, for the watchdog:
+    orders this bot may have resting that have no venue id yet."""
+    res = (getattr(book, "d", {}) or {}).get("acct_reservations") or {}
+    if not res:
+        return {}
+    return {"reservations": [
+        {"reservation_id": k, "market": r.get("slug"), "side": r.get("side"),
+         "price": r.get("px"), "qty": r.get("qty"), "stage": r.get("stage"),
+         "state": r.get("state"), "restored": bool(r.get("restored")),
+         "at": r.get("at")} for k, r in sorted(res.items())]}
 
 
 def taker_fee(px: D, qty: D, rate: Optional[D] = None) -> D:
@@ -392,7 +483,7 @@ ACCOUNT_RISK_SNAPSHOT_MAX_S = float(os.getenv(
 #: it) and are never refused by the account-wide limits. Everything else --
 #: two_sided_open, two_sided_open_rewarded, two_sided_extend -- adds risk.
 COMPLETION_STAGES = ("two_sided_complete", "two_sided_complete_taker",
-                     "two_sided_exit")
+                     "two_sided_exit", CR.STAGE_COMPLETE)
 
 
 def is_completion_stage(stage: str) -> bool:
@@ -1383,6 +1474,21 @@ RN1_SLOTS_COUNT_INVENTORY = os.getenv(
 # order missing from the list, changed, unreadable or too new is read
 # exactly at once, so detection is as fast as before. A failed list read
 # falls back to exact polls for every order. 0 = off (as before).
+# SKIP THE PREVIEW (29 Nov, default 0 = a preview before every order, as
+# before). The venue does not require POST /v1/order/preview. Today it gives
+# this lane, per order: (a) the venue's validation of the body before the
+# order is sent (no preview order -> nothing sent); (b) the venue echoing
+# OUR market; (c) with an order expiry, the venue echoing the time-in-force
+# we asked for (PREVIEW_EXPIRY_NOT_HONOURED otherwise); (d) an evidence line.
+# With "1" (post-only orders only): (a) the order POST validates itself --
+# a rejected order has no id and raises as now, nothing rests; (b) and (c)
+# are checked on the exact read-back of the first order of each
+# time-in-force kind the process places (Venue._place_no_preview), with an
+# expiry STRICTLY (the record must show it); a failure cancels that order
+# and restores previews for the process; (d) NO_PREVIEW_VERIFIED. What is
+# given up: orders after the first of a kind are not individually checked
+# for the echo. One signed request less per placement.
+SKIP_PREVIEW = os.getenv("PMUS_TWO_SIDED_SKIP_PREVIEW", "0").strip() == "1"
 FILL_LIST_POLL = os.getenv("PMUS_TWO_SIDED_FILL_LIST_POLL",
                            "0").strip() == "1"
 FILL_LIST_REFRESH_S = float(os.getenv(
@@ -1449,11 +1555,35 @@ RN1_PAUSE_DEPTH_EXTRA_TICKS = int(os.getenv(
     "PMUS_RN1_PAUSE_DEPTH_EXTRA_TICKS", "1"))
 #: with RN1_PAUSE_DEPTH, rest the venue minimum size while paused (1 = on)
 RN1_PAUSE_MIN_SIZE = os.getenv("PMUS_RN1_PAUSE_MIN_SIZE", "1").strip() == "1"
+# COMPLETIONS DURING A PAUSE (found 29 Nov by the four-market tests). The
+# pause depth and the pause minimum size were handed to the quoting core for
+# BOTH sides, so in a market holding an unpaired leg the COMPLETION bid was
+# also moved pause-depth ticks behind the touch and cut to the minimum size
+# -- although "completions are unchanged" above, and although with
+# RN1_PAUSE_DEPTH off a pause leaves the completion exactly where it is.
+# Default 0: the completing side keeps its ordinary price and size while
+# paused (as with the flag off); only opening/extension bids are deepened
+# and shrunk. 1 = the earlier behaviour (completion deepened too). Only
+# read when RN1_PAUSE_DEPTH is on.
+RN1_PAUSE_DEPTH_COMPLETIONS = os.getenv(
+    "PMUS_RN1_PAUSE_DEPTH_COMPLETIONS", "0").strip() == "1"
 # PAUSED-MARKET ROTATION (default 0 = as before). A flat market with nothing
 # resting that is only paused (jump/vol) releases its slot after this many
 # seconds instead of max(120, RN1_PAUSED_RELEASE_S), so another eligible
 # market can be quoted; with RN1_RESELECT it may be selected again later.
 RN1_PAUSE_ROTATE_S = float(os.getenv("PMUS_RN1_PAUSE_ROTATE_S", "0"))
+# PAUSE ONLY THE THREATENED SIDE (29 Nov, default 0 = as before). A jump or
+# volatility pause withdraws the opening/extension bids of BOTH sides, yet a
+# resting maker bid can only be run over by a price FALLING onto it: when the
+# YES mid is falling the YES bid is threatened and the NO bid (whose price is
+# rising away from it) is not, and vice versa. With PMUS_RN1_PAUSE_SIDE=1 a
+# pause blocks (or, with RN1_PAUSE_DEPTH, deepens) only the threatened side,
+# decided by the sign of the venue mid move (the jump itself, else the
+# VOL_WINDOW_S move); an unknown or zero direction pauses both sides exactly
+# as before. The other side passes through every gate unchanged (trading-
+# first edge, guard, caps, final gate). Completions are unchanged.
+# THEORETICAL evidence: analysis/l5/sports/THROUGHPUT_20261129.md.
+RN1_PAUSE_SIDE = os.getenv("PMUS_RN1_PAUSE_SIDE", "0").strip() == "1"
 RN1_RESELECT = os.getenv("PMUS_RN1_RESELECT", "0").strip() == "1"
 RN1_RESELECT_COOLDOWN_S = float(os.getenv(
     "PMUS_RN1_RESELECT_COOLDOWN_S", "60"))
@@ -1555,6 +1685,25 @@ RN1_LADDER_STEP_TICKS = max(1, int(os.getenv(
 # limit) would reach the stop. Completions are never refused by it.
 RN1_LOSS_STOP_COUNTS_RESTING = os.getenv(
     "PMUS_RN1_LOSS_STOP_COUNTS_RESTING", "1").strip() == "1"
+# A RESTING BID IS COUNTED FOR ALL IT CAN LOSE (review 2026-11-29). The
+# figure above valued a resting bid by what it adds to the UNPAIRED COST at
+# the heavier side's AVERAGE cost, while the book figure it is subtracted
+# from is settlement cash minus everything paid. The two bases differ: a
+# bid dearer than the inventory already held on its side was counted for
+# less than it can lose, by bid x paired x (bid price - side average) /
+# (side held + bid) (6 pairs for $4.30 and NO 5 @ 0.45 resting: figure
+# $0.00, true worst case -$0.55), so the stop could be overshot by that
+# much until the bid filled (after a fill the book figure is exact).
+# On (default), each market's resting figure is the LARGER of the old one
+# and the exact one: with YES/NO held y/n and resting/reserved bid dollars
+# by/bn, the worst settlement of held + any subset of bids filling is
+# min(y - bn, n - by) - paid, against min(y, n) - paid held alone, so the
+# bids can take away exactly max(bn - max(0, y - n), by - max(0, n - y)).
+# It can therefore only refuse more, never less. The same figure feeds the
+# account limit's resting term. Completions stay exempt as before. 0 = the
+# earlier arithmetic.
+RN1_LOSS_STOP_EXACT = os.getenv(
+    "PMUS_RN1_LOSS_STOP_EXACT", "1").strip() == "1"
 # REWARD-QUALIFIED QUOTING (owner 2026-11-25: "Determine whether we can
 # maintain reward-qualifying size at the best bid while accumulating at
 # deeper levels"; "Prioritize markets that currently satisfy reward
@@ -1706,6 +1855,68 @@ RN1_DISTANT_MAX_SLOTS = int(os.getenv("PMUS_RN1_DISTANT_MAX_SLOTS") or "1")
 # number MAX_MARKETS. Logged once per change.
 RN1_SELECT_NO_CHURN = os.getenv("PMUS_RN1_SELECT_NO_CHURN",
                                 "0").strip() == "1"
+# ECONOMIC SLOT ROTATION (29 Nov, default 0 = off: nothing below is read).
+# THROUGHPUT_20261129: 87-89% of edge-passing side-time belongs to markets
+# with no slot, because every slot is held by a market whose bid rests 1-2c
+# behind the touch and never fills; the idle release only fires after 120 s
+# with NO wanted bid. With PMUS_RN1_SLOT_ROTATE=1 (trading-first only), when
+# every slot is taken, ONE slot holder per selection pass may be released
+# for the best waiting candidate, only if ALL of:
+#   * the holder is completely flat: zero contracts on both sides, no cost,
+#     no completion bid, no in-flight or uncertain submission, no fill the
+#     meter has not confirmed;
+#   * new exposure is allowed account-wide (no submission lock, loss stop,
+#     daily stop, halt, account-risk block, audit failure): under any of
+#     them nothing rotates in;
+#   * the holder has held its slot >= RN1_SLOT_ROTATE_MIN_HOLD_S and is not
+#     inside its rotation backoff;
+#   * the candidate's edge at its touch, net of the required edge (the
+#     selection's read-only peek at the independent fair; it never touches
+#     the fair-stability history) is known, >= RN1_SLOT_ROTATE_MIN_EDGE_USD
+#     and exceeds the holder's same measure on its live book by
+#     RN1_SLOT_ROTATE_MARGIN_USD (hysteresis). A holder whose bid must rest
+#     1-2c behind the touch to keep its edge measures -1c to -2c;
+#   * that candidate edge has been known and >= the minimum at every
+#     selection pass for RN1_SLOT_ROTATE_PERSIST_S (in-sample 21 Nov:
+#     without it rotation chases books that are stale for a few seconds
+#     after the international price moves -- the adverse case);
+#   * no rotation in the last RN1_SLOT_ROTATE_GAP_S (account-wide).
+# The holder's opening bids are cancelled through the normal cancel path
+# (_cancel_legs: exact ids, final state read back); the slot is reused only
+# if the holder is then still flat with nothing open. A fill that raced the
+# cancel, or a cancel not yet confirmed, keeps the market (managed as any
+# market holding inventory) and starts its backoff. The released market is
+# marked released_flat (reselectable as any flat release) and cannot be
+# rotated IN again for RN1_SLOT_ROTATE_BACKOFF_S. A market with ANY
+# inventory or completion is never rotated out. To know a waiting
+# candidate's fair, the first RN1_SLOT_ROTATE_WATCH candidates are followed
+# on the international feed (public data; no signed request). Every cap,
+# stop, lock and gate is unchanged: rotation only cancels opening bids of a
+# flat market and reorders which market is selected next. Logged: ROTATED.
+RN1_SLOT_ROTATE = os.getenv("PMUS_RN1_SLOT_ROTATE", "0").strip() == "1"
+# Defaults = the values frozen on the in-sample tape only (21 Nov;
+# analysis/l5/sports/throughput/FOUR_MARKET_TUNE_20261129.txt).
+RN1_SLOT_ROTATE_MARGIN_USD = _env_d("PMUS_RN1_SLOT_ROTATE_MARGIN_USD", "0.02")
+RN1_SLOT_ROTATE_MIN_EDGE_USD = _env_d("PMUS_RN1_SLOT_ROTATE_MIN_EDGE_USD",
+                                      "0")
+RN1_SLOT_ROTATE_MIN_HOLD_S = float(os.getenv(
+    "PMUS_RN1_SLOT_ROTATE_MIN_HOLD_S") or "300")
+RN1_SLOT_ROTATE_BACKOFF_S = float(os.getenv(
+    "PMUS_RN1_SLOT_ROTATE_BACKOFF_S") or "600")
+RN1_SLOT_ROTATE_GAP_S = float(os.getenv(
+    "PMUS_RN1_SLOT_ROTATE_GAP_S") or "600")
+RN1_SLOT_ROTATE_PERSIST_S = float(os.getenv(
+    "PMUS_RN1_SLOT_ROTATE_PERSIST_S") or "600")
+RN1_SLOT_ROTATE_WATCH = int(os.getenv("PMUS_RN1_SLOT_ROTATE_WATCH") or "8")
+# OPENING PACE (29 Nov, default 0 = off). Four markets with RN1_PAUSE_DEPTH
+# are estimated at about the whole signed budget (FOUR_MARKET_RELEASE_
+# 20261129.md). With PMUS_RN1_OPEN_PACE_PER_MIN = n > 0 at most n NEW
+# opening/extension orders are submitted per rolling 60 s across the
+# account; one over the pace is not sent (nothing reserved, nothing on the
+# wire) and is retried on a later pass. Completions, cancels and every read
+# are never paced, so risk reduction is never delayed. It can only remove
+# opening submissions.
+RN1_OPEN_PACE_PER_MIN = int(os.getenv("PMUS_RN1_OPEN_PACE_PER_MIN") or "0")
 # MARGINAL NET EV PER BID (external review of 1b496656c, findings 1, 2, 4).
 # The market-level net estimate (RN1_NET_RANK) stops every opening and
 # extension in a market whose estimated reward does not exceed a fixed
@@ -1887,6 +2098,49 @@ SHARP_LINES = os.getenv("PMUS_SHARP_LINES", "0").strip() == "1"
 SHARP_LINE_REFRESH_S = float(os.getenv("PMUS_SHARP_LINE_REFRESH_S", "600"))
 SHARP_LINE_GAP_S = float(os.getenv("PMUS_SHARP_LINE_GAP_S", "0.5"))
 RN1_LINE_MARKETS = os.getenv("PMUS_RN1_LINE_MARKETS", "0").strip() == "1"
+# CONSERVATIVE DE-VIG BAND for every sportsbook fair (29 Nov; default 0 =
+# unchanged). PMUS_SHARP_DEVIG_BAND=1: each sportsbook fair is computed
+# under BOTH de-vig rules (multiplicative, as before, and Shin --
+# src/pmus_devig.py) and stored with fair_yes_lo / fair_yes_hi; the
+# trading-first gate then measures a YES bid against the LOWER figure and a
+# NO bid against one minus the HIGHER (age widening still applies on top).
+# A fair only one rule can price is refused. It can only make a bid harder
+# to justify. Moneylines, exact lines and soccer three-way alike.
+SHARP_DEVIG_BAND = os.getenv("PMUS_SHARP_DEVIG_BAND", "0").strip() == "1"
+# PMUS_SHARP_LOG_RAW_ODDS=1 (default 0; OBSERVATION ONLY): SHARP_SHADOW rows
+# also carry the raw decimal h2h prices of the fresh books ("raw_odds"), and
+# each priced soccer three-way outcome logs a SHARP_SOCCER_ROW with them, so
+# both de-vig rules can be recomputed offline
+# (analysis/l5/sports/market_types/shin_compare.py). It changes no fair, no
+# state and no decision.
+SHARP_LOG_RAW_ODDS = os.getenv("PMUS_SHARP_LOG_RAW_ODDS",
+                               "0").strip() == "1"
+
+
+def sharp_band_keys(band: Any) -> Dict[str, Any]:
+    """State keys for a de-vig band (lo, hi) -- {} when the flag is off, so
+    the shadow state is byte-identical to before."""
+    if not SHARP_DEVIG_BAND:
+        return {}
+    if not band or band[0] is None or band[1] is None:
+        return {"fair_yes_lo": None, "fair_yes_hi": None}
+    return {"fair_yes_lo": str(band[0]), "fair_yes_hi": str(band[1])}
+
+
+def sharp_band_of(st: Mapping[str, Any]) -> Optional[tuple]:
+    """(lo, hi, label) to pass to DA.probability for a sportsbook state
+    row: (None, None, "") with the flag off (the point fair, as before);
+    the stored band with it on; None = refuse (flag on, no band)."""
+    if not SHARP_DEVIG_BAND:
+        return None, None, ""
+    if st.get("fair_yes_lo") is None or st.get("fair_yes_hi") is None:
+        return None
+    return st["fair_yes_lo"], st["fair_yes_hi"], "+shin_band"
+# MARKET-TYPES HOOK (29 Nov, #251): spreads / totals / team totals / props
+# with a strict cross-venue verification. PMUS_RN1_MARKET_TYPES defaults to
+# "moneyline": Engine.mkt is then None and every hook below is skipped.
+# All logic lives in src/pmus_market_hooks.py / src/pmus_market_types.py.
+from src import pmus_market_hooks as MH  # noqa: E402
 # SOCCER THREE-WAY (28 Nov; every flag default off = unchanged):
 #   PMUS_SHARP_SOCCER=1  a background thread prices pre-game soccer
 #                        full-time-winner outcomes (atc-...-<home|draw|away>)
@@ -2531,6 +2785,32 @@ def ws_on() -> bool:
     return os.getenv(WS_ENV, "").strip().lower() in ("1", "yes", "true", "on")
 
 
+def move_direction(prev: Optional[Mapping[str, Any]],
+                   new: Optional[Mapping[str, Any]]) -> int:
+    """+1 / -1 / 0: sign of the venue YES-mid move from `prev` to `new`
+    (tops with bid/ask). Anything unreadable is 0 (= direction unknown)."""
+    try:
+        a = (D(str(prev["bid"])) + D(str(prev["ask"]))) / 2
+        b = (D(str(new["bid"])) + D(str(new["ask"]))) / 2
+    except Exception:                                     # noqa: BLE001
+        return 0
+    return 1 if b > a else -1 if b < a else 0
+
+
+def pause_threatened_sides(direction: Any) -> set:
+    """RN1_PAUSE_SIDE: the sides a move can run over. A falling YES mid
+    threatens the YES bid, a rising one the NO bid; unknown = both."""
+    try:
+        d = int(direction or 0)
+    except Exception:                                     # noqa: BLE001
+        d = 0
+    if d < 0:
+        return {"YES"}
+    if d > 0:
+        return {"NO"}
+    return {"YES", "NO"}
+
+
 def ticks_moved(prev: Mapping[str, D], new: Mapping[str, D], tick: D) -> int:
     """Largest best-bid / best-ask move between two tops, in whole ticks."""
     m = D(0)
@@ -3060,6 +3340,14 @@ class Book:
         longer at risk. Counting closed markets (LIVE 2026-11-15: 20+ settled
         legs) pinned the cap at 11.999/12 and stopped all new pairs."""
         return sum((self.unmatched_cost(s) for s, mk in
+                    self.d["markets"].items() if not mk.get("done")
+                    and not CR.is_crypto_market(s, mk)), D(0))
+
+    def total_unmatched_all(self) -> D:
+        """Every lane's open lone-leg cost (account-level exposure): the
+        sports figure above plus the crypto lane's. Sports caps read
+        total_unmatched() so neither lane can spend the other's room."""
+        return sum((self.unmatched_cost(s) for s, mk in
                     self.d["markets"].items() if not mk.get("done")), D(0))
 
     def resting_pair_exposure(self, slug: str) -> D:
@@ -3068,7 +3356,7 @@ class Book:
         When unbalanced the open order is the completion, which only
         reduces unmatched cost -> 0."""
         mk = self.d["markets"].get(slug)
-        if not mk or mk.get("done"):
+        if not mk or mk.get("done") or CR.is_crypto_market(slug, mk):
             return D(0)
         if D(mk["pos"]["YES"]) != D(mk["pos"]["NO"]):
             return D(0)
@@ -3095,19 +3383,35 @@ class Venue:
         # every SIGNED call goes through one shared budget: cancels and
         # order-status first, research only from spare (2026-11-21 429s)
         from src import pmus_request_budget as RB
-        self.t = RB.GovernedTransport(q1.Transport(), RB.from_env())
+        self.t = RB.GovernedTransport(
+            q1.Transport(), RS.from_env() if RS.enabled() else RB.from_env())
+        _su = os.getenv("PMUS_REQ_SCHED_SHARED_URL", "").strip()
+        if RS.enabled() and _su:
+            # cross-service request state (read-only); see RS.set_shared
+            RS.start_shared_reader(self.t.budget, _su)
         self._spec: Dict[str, Any] = {}
 
     def gget(self, path: str) -> Any:
         """One public (keyless) gateway GET. Counted per route family for
         the heartbeat (`gateway_requests`); the count decides nothing."""
         self._gw_note("by_route", path)
+        # PMUS_REQ_SCHED_IP_RPS: a public read leaves from the same source
+        # IP as the signed ones; the scheduler counts it (never blocks it)
+        _bg = getattr(getattr(self, "t", None), "budget", None)
+        _np = getattr(_bg, "note_public", None) \
+            if getattr(_bg, "ip_rps", 0) > 0 else None
+        if _np is not None:
+            _np()
         try:
             return self.gw.http_get_json(path)
         except Exception as exc:                          # noqa: BLE001
             self._gw_note("errors_by_route", path)
             if getattr(exc, "code", None) == 429:
                 self._gw_note("http_429_by_route", path)
+                if _np is not None:
+                    # the venue limits per source IP: a refused public
+                    # read slows the signed bucket as well
+                    self.t.budget.note_429()
             raise
 
     def _gw_note(self, table: str, path: str) -> None:
@@ -3121,17 +3425,52 @@ class Venue:
                     "t0": time.monotonic()})
             with st["lock"]:
                 RB.count_route(st[table], RB.route_family("GET", path))
+                if PUBLIC_RPS_MAX > 0 and table == "by_route":
+                    from collections import deque
+                    rec = st.setdefault("recent", deque())
+                    now = time.monotonic()
+                    rec.append((now, RB.route_family("GET", path)))
+                    while rec and now - rec[0][0] > PUBLIC_RPS_WINDOW_S:
+                        rec.popleft()
         except Exception:                                 # noqa: BLE001
             pass
+
+    def public_recent_rps(self) -> Optional[float]:
+        """Keyless gateway reads a second over the last 60 s (or since
+        start when shorter), or None when PUBLIC_RPS_MAX is off."""
+        if PUBLIC_RPS_MAX <= 0:
+            return None
+        st = self.__dict__.get("_gw_stats")
+        if st is None:
+            return 0.0
+        with st["lock"]:
+            rec = st.get("recent") or ()
+            now = time.monotonic()
+            n = sum(1 for t, _ in rec if now - t <= PUBLIC_RPS_WINDOW_S)
+            span = min(PUBLIC_RPS_WINDOW_S, max(1.0, now - st["t0"]))
+            return round(n / span, 3)
 
     def gateway_report(self) -> Dict[str, Any]:
         st = self.__dict__.get("_gw_stats")
         if st is None:
             return {"sent": 0, "by_route": {}}
+        extra: Dict[str, Any] = {}
+        if PUBLIC_RPS_MAX > 0:
+            by: Dict[str, int] = {}
+            with st["lock"]:
+                now = time.monotonic()
+                for t, fam in st.get("recent") or ():
+                    if now - t <= PUBLIC_RPS_WINDOW_S:
+                        by[fam] = by.get(fam, 0) + 1
+            extra = {"recent_rps": self.public_recent_rps(),
+                     "recent_by_route": by, "rps_max": PUBLIC_RPS_MAX,
+                     "select_paused": int(self.__dict__.get(
+                         "_pub_paused", 0))}
         with st["lock"]:
             up = max(1e-9, time.monotonic() - st["t0"])
             sent = sum(st["by_route"].values())
-            return {"sent": sent, "sent_rps": round(sent / up, 3),
+            return {**extra,
+                    "sent": sent, "sent_rps": round(sent / up, 3),
                     "by_route": dict(st["by_route"]),
                     "errors_by_route": dict(st["errors_by_route"]),
                     "http_429_by_route": dict(st["http_429_by_route"]),
@@ -3140,33 +3479,15 @@ class Venue:
 
     states: Dict[str, Any] = {}
 
-    def crypto_targets(self) -> list:
-        """OWNER 2026-11-15 SOL/ETH 1d reward trial: explicit prefixes only
-        (never cpc-btc-: the BTC5m/BTC15m lanes)."""
-        if not CRYPTO_PREFIXES:
-            return []
-        d = self.gget("/v1/events?active=true&closed=false&limit=200"
-                      "&categories=crypto") or {}
-        evs = d if isinstance(d, list) else d.get("events") or []
-        out = []
-        for ev in evs:
-            for m in (ev.get("markets") or []) if isinstance(ev, Mapping) else []:
-                slug = str((m or {}).get("slug") or "")
-                if not slug.startswith(CRYPTO_PREFIXES) or \
-                        slug.startswith("cpc-btc-"):
-                    continue
-                self.states[slug] = {"type": "crypto-1d",
-                                     "endDate": m.get("endDate")
-                                     or ev.get("endDate")}
-                out.append({"slug": slug, "league": "crypto",
-                            "why": "crypto_reward_trial",
-                            "event_state": self.states[slug],
-                            "market_meta": {k: m.get(k) for k in
-                                            ("bestBidQuote", "bestAskQuote")
-                                            if m.get(k) is not None}})
-        return out
-
     def live_sports(self) -> list:
+        if CRYPTO_PREFIXES and not getattr(self, "_legacy_crypto_logged",
+                                           False):
+            self._legacy_crypto_logged = True
+            log("legacy_crypto_prefixes_ignored", prefixes=CRYPTO_PREFIXES,
+                label="crypto is discovered and quoted only by the crypto "
+                      "reward lane (PMUS_CRYPTO_REWARDS, its own feed "
+                      "thread); it is never selected into the sports / "
+                      "RN1 path")
         if LIVE_EVENTS_TTL_S > 0:
             hit = self.__dict__.get("_live_cache")
             if hit and time.monotonic() - hit[0] < LIVE_EVENTS_TTL_S:
@@ -3178,12 +3499,9 @@ class Venue:
         return self._live_sports_read()
 
     def _live_sports_read(self) -> list:
-        crypto = []
-        try:
-            crypto = self.crypto_targets()
-        except Exception as exc:                          # noqa: BLE001
-            log("crypto_discovery_error", err=str(exc)[:160])
-        return self._live_sports() + crypto
+        # sports only: a crypto market is discovered by the crypto reward
+        # lane's own feed thread, never through the sports slate
+        return self._live_sports()
 
     def _live_sports(self) -> list:
         events, _ = self.gw.fetch_live_events(self.gget)
@@ -3199,7 +3517,8 @@ class Venue:
         if st:
             keep = {k: v for k, v in self.states.items()
                     if (v or {}).get("type") == "crypto-1d"}
-            self.states = {**keep, **st}
+            # MARKET-TYPES HOOK: a game's line markets share its live state
+            self.states = MH.alias_states({**keep, **st})
         return [tg for tg in self.gw.live_event_targets(events)
                 if str(tg["slug"]).startswith(SPORTS_PREFIXES)]
 
@@ -3395,12 +3714,75 @@ class Venue:
                 return self._place(slug, side, px, qty, stage, post_only)
         return self._place(slug, side, px, qty, stage, post_only)
 
+    def place_tokens(self) -> int:
+        """Signed requests one placement makes inside its budget
+        reservation (RS.placement): the preview and the order, or the
+        order alone with SKIP_PREVIEW once the read-back check has passed
+        or while it is pending."""
+        return 1 if (SKIP_PREVIEW and
+                     not getattr(self, "_preview_required", False)) else 2
+
+    def _place_no_preview(self, t: Any, slug: str, side: str, px: D,
+                          qty: D, stage: str, gt: Any) -> str:
+        """PMUS_TWO_SIDED_SKIP_PREVIEW: the order without the preview. The
+        preview's two checks (the venue echoes OUR market, and -- with an
+        expiry -- the time-in-force we asked for) are made instead on the
+        exact read-back of the FIRST order of each time-in-force kind this
+        process places. A mismatch cancels that order by its id, brings
+        the preview back for the rest of the process and raises (nothing
+        else is sent). An order the venue rejects outright has no id and
+        raises exactly as before."""
+        kw = {} if gt is None else {"good_till": gt}
+        oid = self.micro.place_limit_buy(t, slug, side, px, qty, stage,
+                                         post_only=True, preview=False,
+                                         **kw)
+        tk = "gtd" if gt is not None else "gtc"
+        seen = self.__dict__.setdefault("_no_preview_ok", set())
+        if tk in seen:
+            return oid
+        why = None
+        try:
+            o = self.q1._order_status(self.t, oid)
+            want = self.micro._body(slug, side, D(str(px)), D(str(qty)),
+                                    True, gt)["tif"]
+            if not isinstance(o, Mapping):
+                why = "unreadable"
+            elif o.get("marketSlug") not in (None, slug):
+                why = "market_mismatch:%s" % o.get("marketSlug")
+            elif gt is not None and o.get("tif") != want:
+                # stricter than the preview: an order that does not SHOW
+                # the expiry we asked for is not taken on trust
+                why = "expiry_not_honoured:tif=%s" % o.get("tif")
+        except Exception as exc:                          # noqa: BLE001
+            why = "readback_failed:%s" % type(exc).__name__
+        if why is None:
+            seen.add(tk)
+            log("NO_PREVIEW_VERIFIED", slug=slug, order_id=oid, tif_kind=tk,
+                label="first order of this kind placed without a preview: "
+                      "the venue's own record shows our market and "
+                      "time-in-force")
+            return oid
+        self._preview_required = True
+        try:
+            self.cancel_fast(oid, slug)
+        except Exception as exc:                          # noqa: BLE001
+            log("no_preview_cancel_error", slug=slug, order_id=oid,
+                err=str(exc)[:160])
+        log("NO_PREVIEW_REFUSED", slug=slug, order_id=oid, tif_kind=tk,
+            why=why, label="read-back check failed: order cancelled by "
+                           "id; previews resume for this process")
+        raise self.micro.Halt("NO_PREVIEW_CHECK_FAILED:%s:%s:%s" % (
+            stage, why, oid))
+
     def _place(self, slug: str, side: str, px: D, qty: D, stage: str,
                post_only: bool = True) -> str:
         gt = order_good_till()
         # records whether the order itself was handed to the venue, so a
         # failure BEFORE that point is known to have left nothing behind
         t = self.last_order_post = OrderPostWatch(self.t)
+        if SKIP_PREVIEW and post_only and \
+                not getattr(self, "_preview_required", False):
+            return self._place_no_preview(t, slug, side, px, qty, stage, gt)
         if gt is None:
             return self.micro.place_limit_buy(t, slug, side, px, qty,
                                               stage, post_only=post_only)
@@ -3493,6 +3875,14 @@ class Engine:
         # realtime mode only (PMUS_TWO_SIDED_WS=1 -> venue.ws is set)
         self.ws = getattr(venue, "ws", None)
         self._game_start: Dict[str, float] = {}
+        # MARKET-TYPES HOOK: None unless PMUS_RN1_MARKET_TYPES adds a type
+        self.mkt = MH.start(venue, log) if RN1.ON else None
+        # MARKET-TYPES HOOK (shadow): PMUS_RN1_MKT_SHADOW, default off. It
+        # is handed the public-gateway GET only -- never the venue, the
+        # engine or the book -- so it has no way to place an order.
+        from src import pmus_market_shadow as MSH
+        self.mkt_shadow = MSH.start(venue.gget, log) \
+            if os.getenv("PMUS_RN1_MKT_SHADOW", "").strip() else None
         self._wake = threading.Event()
         self._evq: "queue.Queue" = queue.Queue()
         self.reactive_pulls = 0
@@ -3501,6 +3891,10 @@ class Engine:
             self.ws.on_change = self._on_ws_change
         # intl fair-value guard on OPENING quotes (PMUS_TWO_SIDED_INTL_GUARD)
         self.guard = getattr(venue, "guard", None)
+        # private order stream (PMUS_TWO_SIDED_PRIVATE_WS=1 -> venue.pws)
+        self.pws = getattr(venue, "pws", None)
+        if self.pws is not None:
+            self.pws.on_event = lambda _oid: self._wake.set()
         self._intlq: "queue.Queue" = queue.Queue()
         if self.guard is not None:
             self.guard.on_change = self._on_intl_change
@@ -3540,7 +3934,7 @@ class Engine:
 
     def _intl_check(self, slug: str, t0: float) -> None:
         mk = self.b.d["markets"].get(slug)
-        if not mk or mk.get("done"):
+        if not mk or mk.get("done") or CR.is_crypto_market(slug, mk):
             return
         if D(mk["pos"]["YES"]) != D(mk["pos"]["NO"]):
             # unbalanced: completions are never guarded; an EXTEND is
@@ -3575,7 +3969,7 @@ class Engine:
         self.drain_intl_events()
         if self.ws is None:
             return
-        self.ws.set_slugs(self.active())
+        self.ws.set_slugs(self.sports_active())
         moves: Dict[str, list] = {}
         while True:
             try:
@@ -3594,6 +3988,8 @@ class Engine:
         mk = self.b.d["markets"].get(slug)
         if not mk or mk.get("done"):
             return
+        if CR.is_crypto_market(slug, mk):
+            return          # the crypto lane re-prices in its own step
         spec = self.v.spec(slug) or {}
         tick = spec.get("tick") or D("0.01")
         t0 = moves[0][2]
@@ -3603,14 +3999,27 @@ class Engine:
         new = moves[-1][1]
         if jump >= JUMP_TICKS and jump * tick >= JUMP_MIN_PX:
             mk["jump_pause_until"] = time.time() + JUMP_PAUSE_S
+            mk["jump_dir"] = move_direction(moves[0][0], new)
             self.jump_pauses += 1
             self.b.save()
+            threatened = pause_threatened_sides(mk["jump_dir"]) \
+                if RN1_PAUSE_SIDE else {"YES", "NO"}
             log("jump_pause", slug=slug, ticks=jump, prev=moves[0][0],
                 new=new, pause_s=JUMP_PAUSE_S,
                 pulls_opening_legs=bool(flat and open_legs),
-                completion_kept=bool(not flat and open_legs))
+                completion_kept=bool(not flat and open_legs),
+                threatened=sorted(threatened))
             if flat and open_legs:
-                self._pull(slug, f"jump_{jump}_ticks", t0)
+                if threatened == {"YES", "NO"}:
+                    self._pull(slug, f"jump_{jump}_ticks", t0)
+                else:
+                    self._cancel_legs(slug, [
+                        (oid, o) for oid, o in mk["orders"].items()
+                        if o.get("open") and o.get("side") in threatened])
+                    self.reactive_pulls += 1
+                    log("reactive_pull", slug=slug,
+                        reason=f"jump_{jump}_ticks", mode="threatened_side",
+                        sides=sorted(threatened), pos=mk["pos"])
             return
         if not flat or not open_legs:
             return                 # completion legs: re-evaluated as today
@@ -3675,16 +4084,26 @@ class Engine:
         def _one(item):
             oid, _o = item
             try:
-                if fast is not None:
-                    st = fast(oid, slug)          # final state, one read
-                    if st is None:
-                        st = self.v.status(oid)
-                    return oid, st, None
-                self.v.cancel(oid)
-                return oid, self.v.status(oid), None
+                with RS.lane(getattr(self.v, "t", None), "cancel", slug):
+                    if fast is not None:
+                        st = fast(oid, slug)      # final state, one read
+                        if st is None:
+                            st = self.v.status(oid)
+                        return oid, st, None
+                    self.v.cancel(oid)
+                    return oid, self.v.status(oid), None
             except Exception as exc:                      # noqa: BLE001
                 return oid, None, exc
-        if len(legs) == 1:
+        results = None
+        if BO.CANCEL_ON and 1 < len(legs) <= BO.MAX_CHILDREN and \
+                fast is not None and hasattr(self.v, "t"):
+            # PMUS_TWO_SIDED_BATCH_CANCEL: one request for these legs, then
+            # the exact final state of each (None = could not be sent: each
+            # leg is cancelled singly below, as before)
+            results = BO.cancel_legs(self.v, slug, legs)
+        if results is not None:
+            pass
+        elif len(legs) == 1:
             results = [_one(legs[0])]
         else:
             with ThreadPoolExecutor(max_workers=len(legs)) as ex:
@@ -3790,7 +4209,7 @@ class Engine:
     def refresh_active_rewards(self) -> None:
         """Keep each active market's paying period current (a period that
         stops paying drops the market back to normal quoting)."""
-        act = self.active()
+        act = self.sports_active()
         if not act:
             return
         try:
@@ -3800,6 +4219,8 @@ class Engine:
             return
         for s in act:
             mk = self.b.m(s)
+            if CR.is_crypto_market(s, mk):
+                continue             # the crypto lane keeps its own programme
             new = pp.get(s)
             if reward_first_on():
                 # only markets selected INTO a reward slot carry a program
@@ -4119,7 +4540,10 @@ class Engine:
     def day_change(self) -> D:
         today = self._today()
         out = D(0)
-        for mk in self.b.d["markets"].values():
+        # every market in the book, crypto included: the daily halt covers
+        # whatever shares the account (owner 2026-11-22). The crypto lane's
+        # own latched stop is in ADDITION to it, never instead of it.
+        for s_, mk in self.b.d["markets"].items():
             base = mk.get("mark0") or {}
             if base.get("date") == today and mk.get("mark") is not None:
                 out += D(mk["mark"]) - D(base["value"])
@@ -4490,6 +4914,12 @@ class Engine:
     def active(self) -> list:
         return [s for s, mk in self.b.d["markets"].items() if not mk["done"]]
 
+    def sports_active(self) -> list:
+        """Active markets of the sports lane (slots, caps, guard, rewards);
+        crypto-lane markets are stepped but hold no sports slot."""
+        return [s for s in self.active()
+                if not CR.is_crypto_market(s, self.b.d["markets"][s])]
+
     def slots_used(self) -> int:
         """Markets holding an OPENING slot. LIVE 2026-11-15: four lone-leg
         markets waiting to complete (one for 6h) plus cap-blocked rewarded
@@ -4497,11 +4927,12 @@ class Engine:
         be selected. A market with an unmatched leg keeps completing but no
         longer holds a slot; its exposure is still bounded by TOTAL_CAP and
         the whole book by MAX_TRACKED."""
-        return sum(1 for s in self.active() if self.b.unmatched_cost(s) == 0)
+        return sum(1 for s in self.sports_active()
+                   if self.b.unmatched_cost(s) == 0)
 
     def full(self) -> bool:
         return self.slots_used() >= MAX_MARKETS or \
-            len(self.active()) >= MAX_TRACKED
+            len(self.sports_active()) >= MAX_TRACKED
 
     def _record_fill(self, slug: str, side: str, oid: str, st: Dict) -> None:
         mk = self.b.m(slug)
@@ -4521,6 +4952,12 @@ class Engine:
             self._markout_open(slug, mk, side, oid, st["px"], new,
                                st.get("t"), o.get("stage"))
             mk.setdefault("last_fill_t", {})[side] = time.time()
+            if CR.is_crypto_market(slug, mk):
+                CR.record_fill(mk, side, st["px"], new, mk.get("crypto_mid"),
+                               time.time())
+                # adaptive inventory: a fill is evidence the price is
+                # moving -- no new opening here until the cool-down ends
+                mk["crypto_cooldown_until"] = time.time() + CR.FILL_COOLDOWN_S
             if RN1_NET_RANK:
                 self.rn1_net_forget(slug)
             late = None
@@ -4701,8 +5138,8 @@ class Engine:
                 name="sigterm-cancel", daemon=True)
             self._shutdown_thread.start()
 
-    def cancel_all_own(self, why: str, keep_completions: bool = False
-                       ) -> None:
+    def cancel_all_own(self, why: str, keep_completions: bool = False,
+                       sports_only: bool = False) -> None:
         """Cancel every own open order by exact id. Each order gets up to
         CANCEL_ATTEMPTS tries with backoff (429s at shutdown left orders
         resting until the watchdog's age limit), inside CANCEL_BUDGET_S.
@@ -4710,14 +5147,100 @@ class Engine:
         orders in that market. `keep_completions` leaves maker completion
         bids resting (the window's completions-only phase)."""
         with self._cancel_all_lock:
-            self._cancel_all_own(why, keep_completions)
+            self._cancel_all_own(why, keep_completions, sports_only)
 
-    def open_own_orders(self, new_exposure_only: bool = False) -> int:
-        return sum(1 for mk in self.b.d["markets"].values()
+    def open_own_orders(self, new_exposure_only: bool = False,
+                        sports_only: bool = False) -> int:
+        return sum(1 for s_, mk in self.b.d["markets"].items()
                    for o in (mk.get("orders") or {}).values()
                    if o.get("open") and not (
                        new_exposure_only and
-                       o.get("stage") == "two_sided_complete"))
+                       o.get("stage") == "two_sided_complete")
+                   and not (sports_only and self._crypto_lane_order(
+                       s_, o.get("stage"))))
+
+    # ------------------------------------------------ crypto lane window
+    def _crypto_lane_order(self, slug: str, stage: Any) -> bool:
+        return stage in CR.STAGES and CR.is_crypto(slug) and \
+            CR.tradable(slug)
+
+    def sports_flat(self) -> Optional[str]:
+        """None when the sports lane holds nothing that can still move:
+        no open sports order, no unpaired sports inventory in an unsettled
+        market, no sports reservation. Else the reason."""
+        try:
+            markets = self.b.d.get("markets") or {}
+            for s_, mk in markets.items():
+                if CR.is_crypto_market(s_, mk):
+                    continue
+                if any(o.get("open") and not self._crypto_lane_order(
+                        s_, o.get("stage"))
+                       for o in (mk.get("orders") or {}).values()):
+                    return "sports_order_open:" + s_
+                if mk.get("settle_px") is None and \
+                        D(str(mk["pos"]["YES"])) != D(str(mk["pos"]["NO"])):
+                    return "sports_inventory_unpaired:" + s_
+            for r in self.reserved_orders():
+                if not self._crypto_lane_order(str(r.get("slug") or ""),
+                                               r.get("stage")):
+                    return "sports_reservation:" + str(r.get("slug"))
+        except Exception as exc:                          # noqa: BLE001
+            return "sports_state_unreadable:" + type(exc).__name__
+        return None
+
+    def crypto_flat(self) -> Optional[str]:
+        """None when the crypto lane holds nothing that can still lose:
+        no open crypto order, no unpaired crypto inventory in an unsettled
+        market, no crypto reservation. Else the reason."""
+        try:
+            markets = self.b.d.get("markets") or {}
+            for s_, mk in markets.items():
+                if not CR.is_crypto_market(s_, mk):
+                    continue
+                if any(o.get("open") for o in
+                       (mk.get("orders") or {}).values()):
+                    return "crypto_order_open:" + s_
+                if mk.get("settle_px") is None and \
+                        D(str(mk["pos"]["YES"])) != D(str(mk["pos"]["NO"])):
+                    return "crypto_inventory_unpaired:" + s_
+            for r in self.reserved_orders():
+                s_ = str(r.get("slug") or "")
+                if CR.is_crypto_market(s_, markets.get(s_)):
+                    return "crypto_reservation:" + s_
+        except Exception as exc:                          # noqa: BLE001
+            return "crypto_state_unreadable:" + type(exc).__name__
+        return None
+
+    def crypto_lane_permit(self, now: float) -> Optional[str]:
+        """With a crypto lane window SET: why the crypto lane may not open
+        right now, or None. Unset: None (the lane follows the account lock
+        as before). Fail closed on every doubt."""
+        try:
+            w = CR.lane_window(now)
+            if not w["set"]:
+                return None
+            if not (CR.ON and CR.RA_ON):
+                return "lane_window_needs_reward_aware_mode"
+            if not w["open"]:
+                return str(w["why"])
+            st = lock_state(now)
+            if not (st["all"] and st["why"] == "locked"):
+                # crypto ALONE: only while the account lock is in its
+                # resting locked state, never inside a sports window
+                return "sports_not_locked"
+            return self.sports_flat()
+        except Exception as exc:                          # noqa: BLE001
+            return "lane_window_unreadable:" + type(exc).__name__
+
+    def crypto_lane_active(self, now: float) -> bool:
+        """True only when a crypto lane window is set, open, the account
+        lock is resting-locked and sports is flat: the one state in which a
+        crypto-lane order may pass the account's submission lock."""
+        try:
+            return bool(CR.lane_window(now)["set"]) and \
+                self.crypto_lane_permit(now) is None
+        except Exception:                                 # noqa: BLE001
+            return False
 
     # ------------------------------------------------ autonomous safety latch
     def safety_latch(self) -> Optional[Dict[str, Any]]:
@@ -4833,6 +5356,26 @@ class Engine:
         """True only when the venue's open-order list proves this order is
         still resting with nothing filled beyond what the book holds (see
         FILL_LIST_POLL). Any doubt is False: the caller reads it exactly."""
+        pws = getattr(self, "pws", None) if PWS.ON else None
+        if pws is not None:
+            # PMUS_TWO_SIDED_PRIVATE_WS: the private order stream as the
+            # witness. True only while it is fresh, complete and agrees
+            # with the book; an event forces the exact read; a stream that
+            # proves nothing (None) leaves the polling path below unchanged
+            try:
+                last = (getattr(self, "_exact_at", None) or {}).get(oid)
+                every = FILL_EXACT_EVERY_S if PWS.EXACT_EVERY_S is None \
+                    else PWS.EXACT_EVERY_S
+                if last is not None and time.monotonic() - last <= every:
+                    got = pws.proves_unchanged(oid, o.get("filled") or "0",
+                                               last)
+                    if got is True:
+                        self._fill_stats()["skipped"] += 1
+                        return True
+                    if got is False:
+                        return False
+            except Exception:                             # noqa: BLE001
+                pass
         if not FILL_LIST_POLL:
             return False
         try:
@@ -4920,7 +5463,8 @@ class Engine:
                                   unmatched=unm)
             for slug, mk in markets.items():
                 for oid, o in (mk.get("orders") or {}).items():
-                    if o.get("open") and D(str(o["qty"])) > rn1_max_clip():
+                    if o.get("open") and D(str(o["qty"])) > \
+                            self.order_clip(slug, o.get("stage")):
                         return self.latch("order_qty_exceeds_clip",
                                           slug=slug, order_id=oid,
                                           qty=o["qty"])
@@ -5157,15 +5701,23 @@ class Engine:
                          "complete_grace_s": WINDOW_COMPLETE_GRACE_S}
                         if "start" in st else None),
                 campaign_since=self.since)
-        if st["all"] and self.open_own_orders():
+        lane = st["all"] and self.crypto_lane_active(time.time())
+        _note_crypto_lane(lane)
+        if lane:
+            # the crypto lane window: the lock still cancels everything
+            # that is not the crypto lane's own order
+            if self.open_own_orders(sports_only=True):
+                self.cancel_all_own("submission_lock:" + str(st["why"]),
+                                    sports_only=True)
+        elif st["all"] and self.open_own_orders():
             self.cancel_all_own("submission_lock:" + str(st["why"]))
         elif st["new"] and self.open_own_orders(new_exposure_only=True):
             self.cancel_all_own("submission_lock:" + str(st["why"]),
                                 keep_completions=True)
         return st["why"]
 
-    def _cancel_all_own(self, why: str, keep_completions: bool = False
-                        ) -> None:
+    def _cancel_all_own(self, why: str, keep_completions: bool = False,
+                        sports_only: bool = False) -> None:
         t0 = time.monotonic()
         left = []
         for slug, mk in list(self.b.d["markets"].items()):
@@ -5175,6 +5727,9 @@ class Engine:
                 if keep_completions and \
                         o.get("stage") == "two_sided_complete":
                     continue
+                if sports_only and self._crypto_lane_order(
+                        slug, o.get("stage")):
+                    continue      # the crypto lane window keeps its own
                 err = None
                 for attempt in range(max(1, CANCEL_ATTEMPTS)):
                     try:
@@ -5320,6 +5875,8 @@ class Engine:
                     state.pop(slug, None)
                     continue
                 tick = (self.v.spec(slug) or {}).get("tick") or D("0.01")
+                # de-vig band (None, and never computed, with the flag off)
+                _bd = self._sharp_band(SH.fair_yes, m, events, now=now)
                 q = SH.quote(fy["fair_yes"], bbo["bid"], bbo["ask"], tick)
                 mid = (D(str(bbo["bid"])) + D(str(bbo["ask"]))) / 2
                 log("SHARP_SHADOW", slug=slug, sport=code,
@@ -5330,9 +5887,13 @@ class Engine:
                     mid_minus_fair=str(round(mid - fy["fair_yes"], 4)),
                     mode=q["mode"], yes_px=q["YES"], no_px=q["NO"],
                     pair=q["pair"], why=q["why"],
+                    **sharp_band_keys(_bd),
+                    **({"raw_odds": SH.raw_yes(m, events, now=now)}
+                       if SHARP_LOG_RAW_ODDS else {}),
                     label="SHADOW: would-quote only; nothing placed")
                 rows += 1
                 state[slug] = {"t": now, "fair_yes": str(fy["fair_yes"]),
+                               **sharp_band_keys(_bd),
                                "odds_age_s": fy.get("age_s"),
                                "source": fy.get("source"),
                                "q": {"YES": None if q["YES"] is None
@@ -5350,6 +5911,15 @@ class Engine:
                   modelled_fills=fills)
         log("SHARP_STATUS", **st)
         return st
+
+    @staticmethod
+    def _sharp_band(fn: Any, *args: Any, **kw: Any) -> Optional[tuple]:
+        """(lo, hi) of a sportsbook fair across the two de-vig rules, or
+        None. Not computed at all with PMUS_SHARP_DEVIG_BAND off."""
+        if not SHARP_DEVIG_BAND:
+            return None
+        from src import pmus_devig as DV
+        return DV.band_of(fn, *args, **kw)
 
     # ------------------------------------------------ line markets (shadow)
     def sharp_line_events(self, siblings: List[Mapping[str, Any]]) -> None:
@@ -5416,6 +5986,8 @@ class Engine:
                         continue
                     rows += 1
                     state[slug] = {"t": now, "fair_yes": str(f["fair_yes"]),
+                                   **sharp_band_keys((f.get("fair_yes_lo"),
+                                                      f.get("fair_yes_hi"))),
                                    "odds_age_s": f.get("age_s") or 0.0,
                                    "source": f["source"], "kind": f["kind"],
                                    "point": f["point"],
@@ -5483,6 +6055,26 @@ class Engine:
                             now=now)
                     except Exception as exc:              # noqa: BLE001
                         f, why = None, "error:%s" % type(exc).__name__
+                    if f is not None and SHARP_LOG_RAW_ODDS:
+                        try:
+                            _oe = [x for x in odds.get(v["sport_key"]) or []
+                                   if isinstance(x, Mapping)
+                                   and x.get("id") == f.get("event_id")]
+                            log("SHARP_SOCCER_ROW", slug=str(m.get("slug")),
+                                outcome=f.get("outcome"), team=f.get("team"),
+                                fair_yes=str(f["fair_yes"]),
+                                source=f.get("source"),
+                                raw_odds=SH.raw_books(
+                                    _oe[0], now=now, outcomes=3)
+                                if len(_oe) == 1 else None,
+                                label="OBSERVATION: raw three-way prices; "
+                                      "nothing placed")
+                        except Exception:                 # noqa: BLE001
+                            pass
+                    if f is not None and SHARP_DEVIG_BAND:
+                        f = dict(f, band=self._sharp_band(
+                            SF.soccer_market_fair, m, v["markets"],
+                            odds.get(v["sport_key"]) or [], now=now))
                     res[str(m.get("slug"))] = {
                         "t": now, "why": why, "fair": f,
                         "game_start": m.get("gameStartTime")}
@@ -5510,6 +6102,7 @@ class Engine:
                 continue
             rows += 1
             state[slug] = {"t": float(r["t"]), "fair_yes": str(f["fair_yes"]),
+                           **sharp_band_keys(f.get("band")),
                            "odds_age_s": f.get("age_s") or 0.0,
                            "source": f["source"], "kind": "soccer3",
                            "outcome": f.get("outcome"),
@@ -5675,8 +6268,12 @@ class Engine:
             return None                    # sportsbook fair is pre-game only
         age = max(0.0, time.time() - float(st["t"])) + \
             float(st.get("odds_age_s") or 0.0)
-        return DA.probability(st["fair_yes"], source="sportsbook3:%s" % (
-            st.get("source") or "odds"), age_s=round(age, 1),
+        bd = sharp_band_of(st)
+        if bd is None:
+            return None                    # band required, none stored
+        return DA.probability(st["fair_yes"], bd[0], bd[1],
+                              source="sportsbook3:%s%s" % (
+            st.get("source") or "odds", bd[2]), age_s=round(age, 1),
             max_age_s=RN1_DIR_SHARP_MAX_AGE_S,
             drift_per_s=RN1_DIR_SHARP_DRIFT)
 
@@ -5807,7 +6404,7 @@ class Engine:
     def own_exposure_usd(self) -> D:
         """This lane's at-risk dollars: unpaired filled cost plus the
         notional of every resting order it believes live."""
-        out = D(self.b.total_unmatched())
+        out = D(self.b.total_unmatched_all())
         for mk in (self.b.d.get("markets") or {}).values():
             for o in (mk.get("orders") or {}).values():
                 if o.get("open"):
@@ -5833,6 +6430,10 @@ class Engine:
             for r in res.values():
                 r["mono"] = time.monotonic()
                 r["state"] = "uncertain"
+                # written by an earlier process and never resolved: live
+                # exposure at face value, and no new opening in its market,
+                # until a reconciled account read proves it left nothing
+                r["restored"] = True
         return res
 
     def reserved_orders(self, slug: Optional[str] = None) -> list:
@@ -5843,6 +6444,9 @@ class Engine:
                       stage: str) -> str:
         self._res_seq = getattr(self, "_res_seq", 0) + 1
         rid = "res-%d-%d" % (int(time.time() * 1000), self._res_seq)
+        while rid in self._reservations():       # never reuse a live id
+            self._res_seq += 1
+            rid = "res-%d-%d" % (int(time.time() * 1000), self._res_seq)
         self._reservations()[rid] = {
             "slug": slug, "side": side, "px": str(px), "qty": str(qty),
             "stage": stage, "state": "in_flight", "at": time.time(),
@@ -5977,7 +6581,11 @@ class Engine:
             else:
                 # the ledger's figure moves on fills, not on resting bids:
                 # count every resting dollar, and only NEW unpaired fills
-                unp = D(self.b.total_unmatched())
+                # ACCOUNT-level figure: every lane's unpaired cost (a
+                # crypto-lane fill the ledger has not booked yet counts
+                # exactly like a sports one). Identical to the sports
+                # figure whenever the book holds no crypto market.
+                unp = D(self.b.total_unmatched_all())
                 rest = self.own_resting_worst()
                 added = self._own_added_since(unp)
             reader = getattr(self, "_risk_reader", None)
@@ -6094,9 +6702,12 @@ class Engine:
                     "ok": False, "reason": "STATUS_ERROR:%s"
                     % type(exc).__name__}
 
-    def own_resting_worst(self, extra: Optional[tuple] = None) -> D:
+    def own_resting_worst(self, extra: Optional[tuple] = None,
+                          lane: Optional[str] = None) -> D:
         """The most this bot's RESTING bids can add to its unpaired cost,
-        over every way they could fill, summed over markets. A bid on each
+        over every way they could fill, summed over markets; with
+        RN1_LOSS_STOP_EXACT (default) never less than the most they can
+        take off the book's worst settlement result. A bid on each
         side of one market is not the sum of the two: if both fill they
         are a pair bought under the pair cap, which the ledger values at
         $1. `extra` = (slug, side, px, qty) adds one hypothetical bid.
@@ -6113,7 +6724,12 @@ class Engine:
             for s_, legs in held.items():
                 if s_ not in markets:          # no book entry: face value
                     tot += sum(px_ * q_ for _sd, px_, q_, _c in legs)
+            if lane == "sports" and extra is not None and \
+                    CR.is_crypto_market(extra[0], markets.get(extra[0])):
+                extra = None
             for s_, mk_ in markets.items():
+                if lane == "sports" and CR.is_crypto_market(s_, mk_):
+                    continue      # the crypto lane's bids: its own stop
                 resting = [(o["side"], o["px"], D(str(o["qty"])) - D(str(
                     o.get("filled") or "0")), False)
                     for o in (mk_.get("orders") or {}).values()
@@ -6128,6 +6744,8 @@ class Engine:
                                       resting)["unmatched"]
                 inc = max(D(0), worst - RN1.unmatched_usd(
                     mk_["pos"], mk_["cost"]))
+                if RN1_LOSS_STOP_EXACT:
+                    inc = max(inc, RN1.resting_loss_add(mk_["pos"], resting))
                 tot += inc
                 contrib[s_] = inc
             if extra is not None and not seen:
@@ -6162,6 +6780,69 @@ class Engine:
             if ex is not None and not seen:
                 adj -= D(str(ex[2])) * D(str(ex[3]))
         return adj
+
+    def crypto_campaign_block(self, slug: str, side: str, px: Any,
+                              qty: Any) -> Optional[str]:
+        """The reward-aware lane's hard campaign bounds for one more
+        OPENING bid (CR.ra_campaign_block): closed losses + every unpaired
+        leg worthless + every resting bid on the losing side + this order
+        never passes the lane's remaining loss budget (its stop, capped by
+        the account's shared room); lane-wide unpaired contracts; the
+        replenishment budget. A submission still reserved (in flight, or
+        sent with an unknown outcome) may be resting at the venue: it uses
+        the budget too, at face value."""
+        mkts = self.b.d.get("markets") or {}
+        return CR.ra_campaign_block(
+            mkts, slug, side, px, qty, time.time(),
+            CR.unpaired_cap(mkts, self.crypto_shared_room())
+            - self.crypto_reserved_usd())
+
+    def crypto_reserved_usd(self, in_book_only: bool = False) -> D:
+        """Face value of crypto-lane submissions reserved but not yet in
+        the book (being sent, or sent with an unknown outcome): each may be
+        resting at the venue, so the crypto and portfolio worst cases count
+        them in full. Unreadable -> Infinity (refuse)."""
+        try:
+            markets = self.b.d.get("markets") or {}
+            tot = D(0)
+            for r in self.reserved_orders():
+                s_ = str(r.get("slug"))
+                if not CR.is_crypto_market(s_, markets.get(s_)):
+                    continue
+                if in_book_only and s_ not in markets:
+                    continue
+                tot += D(str(r["px"])) * D(str(r["qty"]))
+            return tot if tot.is_finite() else D("Infinity")
+        except Exception:                                 # noqa: BLE001
+            return D("Infinity")
+
+    def portfolio_worst(self, extra: Optional[tuple] = None) -> D:
+        """Sports + crypto worst reachable total (a number <= 0 when there
+        is risk): the sports campaign's own-book worst case with its
+        resting bids, plus the crypto lane's (closed losses, unpaired legs
+        worthless, every resting bid on the losing side). `extra` =
+        (slug, side, px, qty) is the order about to go, counted in its own
+        lane. Unreadable -> minus Infinity (refuse)."""
+        try:
+            from src import pmus_pilot_pnl as PP
+            markets = self.b.d.get("markets") or {}
+            is_c = extra is not None and CR.is_crypto_market(
+                extra[0], markets.get(extra[0]))
+            sports = PP.book_worst_case(markets, self.since) - \
+                self.own_resting_worst(
+                    extra=None if is_c else extra, lane="sports")
+            if RN1_SOCCER:
+                # the same match-level adjustment the sports stop applies
+                sports += self.rn1_soccer_book_adjust()
+            crypto = CR.ra_worst_case(markets, extra if is_c else None)
+            # in-flight / uncertain crypto submissions are not in the book
+            # yet: at face value (those on a market with no book entry are
+            # already counted, at face value, in the sports figure above)
+            crypto -= self.crypto_reserved_usd(in_book_only=True)
+            tot = sports + crypto
+            return tot if tot.is_finite() else D("-Infinity")
+        except Exception:                                 # noqa: BLE001
+            return D("-Infinity")
 
     def account_risk_blocks(self, px: Optional[D] = None,
                             qty: Optional[D] = None,
@@ -6248,13 +6929,28 @@ class Engine:
         None. Our own resting contracts at that touch do not count."""
         if MIN_TOUCH_QTY <= 0:
             return None
-        fn = getattr(self.v, "top_depth", None)
         d = None
-        if fn is not None:
+        if CR.is_crypto_market(slug, self.b.d["markets"].get(slug)):
+            # a crypto market's depth comes ONLY from the crypto feed's
+            # cache: Venue.top_depth is a gateway request and must never
+            # run on this loop for crypto. Missing, stale or invalid cached
+            # depth is unknown depth -> refused.
             try:
-                d = fn(slug)
+                d = self._crypto_top_depth(slug)
             except Exception:                             # noqa: BLE001
                 d = None
+            if d and CR.RA_ON and not CR.RA_TOUCH_GATE:
+                # crypto-lane setting (default: gate applied): the minimum
+                # size at the best price is not required of this lane's
+                # bids. Depth itself was just read and is valid.
+                return None
+        else:
+            fn = getattr(self.v, "top_depth", None)
+            if fn is not None:
+                try:
+                    d = fn(slug)
+                except Exception:                         # noqa: BLE001
+                    d = None
         if not d:
             return "depth_unknown"
         if side == "YES":
@@ -6298,11 +6994,26 @@ class Engine:
                       "management continues; completions need venue "
                       "confirmation")
             return
+        if CR.is_crypto_market(slug, self.b.d["markets"].get(slug)) or \
+                stage in CR.STAGES:
+            why = self.crypto_place_block(slug, side, px, qty, stage,
+                                          post_only)
+            if why:
+                log("place_refused_crypto", slug=slug, side=side, px=px,
+                    qty=qty, stage=stage, post_only=post_only, reason=why)
+                return
         if not is_completion_stage(stage):
             why = self.account_risk_blocks(px, qty, slug, side)
             if why:
                 log("place_refused_account_risk", slug=slug, side=side,
                     px=px, qty=qty, stage=stage, reason=why)
+                return
+            why = self.combined_block(px, qty)
+            if why:
+                log("place_refused_combined_exposure", slug=slug, side=side,
+                    px=px, qty=qty, stage=stage, reason=why,
+                    **{k: str(v) for k, v in
+                       self.combined_exposure().items()})
                 return
             cur = self.own_exposure_usd()
             if not PH.at_risk_allows(cur, D(str(px)) * D(str(qty)),
@@ -6319,7 +7030,9 @@ class Engine:
                               "portfolio budget")
                 return
         self.refresh_campaign_auth()
-        if submission_locked(stage, post_only):
+        if submission_locked(stage, post_only) and not (
+                post_only and self._crypto_lane_order(slug, stage)
+                and self.crypto_lane_active(time.time())):
             log("place_refused_submission_lock", slug=slug, side=side, px=px,
                 qty=qty, stage=stage, why=lock_state()["why"])
             return
@@ -6348,13 +7061,54 @@ class Engine:
                 label="refused immediately before submission; nothing "
                       "was sent")
             return
+        if RN1_OPEN_PACE_PER_MIN > 0 and not is_completion_stage(stage) \
+                and not self.open_pace_take():
+            return
+        if BO.ON and post_only and BO.collecting(self):
+            # PMUS_TWO_SIDED_BATCH: every gate above has passed for THIS
+            # order; it is reserved (so the next order of the batch is
+            # judged with it counted) and sent with the rest of the step
+            bw = BO.hold_why(self, slug)
+            if bw:
+                log("place_refused_batch_hold", slug=slug, side=side, px=px,
+                    qty=qty, stage=stage, reason=bw,
+                    label="an earlier batch in this market is unresolved; "
+                          "nothing new is sent until the venue's orders "
+                          "and positions reconcile")
+                return
+            BO.queue(self, slug, side, px, qty, stage,
+                     self.reserve_order(slug, side, px, qty, stage))
+            return
         rid = self.reserve_order(slug, side, px, qty, stage)
+        if RESERVATION_WAL:
+            # WRITE-AHEAD (owner 2026-11-29: durable in-flight
+            # reservations). The reservation is on disk BEFORE the request
+            # leaves, so a process that dies between "sent" and "answered"
+            # finds it on boot. If it cannot be written, nothing is sent.
+            try:
+                self.b.save()
+            except Exception as exc:                      # noqa: BLE001
+                self.release_reservation(rid)
+                log("ORDER_NOT_SENT", slug=slug, side=side, px=px, qty=qty,
+                    stage=stage, why="reservation_not_durable",
+                    err=type(exc).__name__,
+                    label="the reservation could not be written to the "
+                          "book; no order left the bot")
+                return
         if hasattr(self.v, "last_order_post"):
             self.v.last_order_post = None        # never judge by an old send
         try:
-            oid = (self.v.place(slug, side, px, qty, stage) if post_only
-                   else self.v.place(slug, side, px, qty, stage,
-                                     post_only=False))
+            # PMUS_REQ_SCHED_ATOMIC_PLACE: the tokens for the whole
+            # preview + order sequence are reserved before the preview is
+            # sent (refused here = nothing sent); otherwise a lane, as before
+            with RS.placement(getattr(self.v, "t", None),
+                              "completion" if is_completion_stage(stage)
+                              else "opening", slug,
+                              n=getattr(self.v, "place_tokens",
+                                        lambda: 2)()):
+                oid = (self.v.place(slug, side, px, qty, stage) if post_only
+                       else self.v.place(slug, side, px, qty, stage,
+                                         post_only=False))
         except BaseException as exc:
             why = send_never_left(self.v, exc)
             if type(exc).__name__ == "RejectedNoFill":
@@ -6368,6 +7122,14 @@ class Engine:
                 self.reservation_uncertain(rid, exc)
             raise
         mk = self.b.m(slug)
+        if oid in mk["orders"]:
+            # the venue answered with an id the book already holds (a
+            # replayed acknowledgement): keep the record and its fills
+            self.release_reservation(rid)
+            self.b.save()
+            log("ORDER_ID_ALREADY_BOOKED", slug=slug, order_id=oid,
+                side=side, px=px, qty=qty, stage=stage)
+            return
         mk["orders"][oid] = {"side": side, "px": str(px), "qty": str(qty),
                              "filled": "0", "open": True, "stage": stage,
                              "placed_at": time.time()}
@@ -6376,9 +7138,1261 @@ class Engine:
             mk["orders"][oid]["phase"] = mk["phase_now"]
             self._phase_count(mk, mk["phase_now"], "orders", 1)
         self.b.d["own_order_ids"].append(oid)
+        if stage == CR.STAGE_OPEN:
+            mk["lane"] = CR.LANE
+            days = self._crypto_state()["days"]
+            if CR.day_key(slug) not in days:
+                days.append(CR.day_key(slug))
         self.b.save()
         log("ORDER", slug=slug, side=side, px=px, qty=qty, stage=stage,
             order_id=oid, phase=mk.get("phase_now"))
+
+    # ------------------------------------------------ crypto reward lane
+    # Decisions, limits and accounting: src/pmus_crypto_rewards.py (pure).
+    # Everything below is the engine's side of that lane. DEFAULT OFF.
+    def _crypto_state(self) -> Dict[str, Any]:
+        st = self.b.d.setdefault("crypto", {})
+        st.setdefault("loss_stop", None)
+        st.setdefault("days", [])
+        return st
+
+    def combined_exposure(self) -> Dict[str, D]:
+        """At-risk dollars of BOTH lanes in this account book: sports =
+        unpaired filled cost + resting bids; crypto = deployed capital of
+        every unsettled crypto market + resting bids."""
+        markets = self.b.d.get("markets") or {}
+        sports = D(self.b.total_unmatched())
+        for s_, mk in markets.items():
+            if CR.is_crypto_market(s_, mk):
+                continue
+            for o in (mk.get("orders") or {}).values():
+                if o.get("open"):
+                    sports += max(D(0), D(str(o["qty"])) - D(str(
+                        o.get("filled") or "0"))) * D(str(o["px"]))
+        crypto = CR.exposure(markets)["capital"]
+        return {"sports_usd": sports, "crypto_usd": crypto,
+                "total_usd": sports + crypto}
+
+    def combined_block(self, px: Any, qty: Any) -> Optional[str]:
+        """Why a NEW opening/extension of EITHER lane would break the
+        explicit combined ceiling (PMUS_COMBINED_MAX_EXPOSURE_USD), or None.
+        Unset: sports is as it was (the crypto lane itself refuses without
+        it). Set but unreadable, or exposure unreadable: refuse."""
+        raw = (os.getenv(CR.COMBINED_CAP_ENV) or "").strip()
+        if not raw:
+            return None
+        cap = CR.combined_cap()
+        if cap is None:
+            return "COMBINED_CAP_UNREADABLE"
+        try:
+            if self.combined_exposure()["total_usd"] + \
+                    D(str(px)) * D(str(qty)) > cap:
+                return "COMBINED_EXPOSURE_CAP"
+        except Exception:                                # noqa: BLE001
+            return "COMBINED_EXPOSURE_UNREADABLE"
+        return None
+
+    def crypto_loss_stopped(self) -> bool:
+        """Latched crypto loss stop. Trips when EITHER the bot's own mark of
+        the lane (every loop) or the venue-reconciled settled net (hourly)
+        is at or below -LOSS_STOP_USD. Every open crypto order is cancelled
+        and none is placed again until the owner clears crypto.loss_stop in
+        the book. It bounds NEW risk only: a leg already held can still
+        lose more than the stop by settlement."""
+        st = self._crypto_state()
+        if st.get("loss_stop"):
+            return True
+        if CR.LOSS_STOP_USD <= 0:
+            return False                  # crypto_block refuses without one
+        markets = self.b.d.get("markets") or {}
+        est = CR.book_pnl(markets)["usd"]
+        r = getattr(self, "_crypto_meter", None)
+        venue = D(str(r["realized_net_usd"])) if r else None
+        if est > -CR.LOSS_STOP_USD and (
+                venue is None or venue > -CR.LOSS_STOP_USD):
+            return False
+        st["loss_stop"] = {"t": now_iso(), "book_estimate_usd": str(est),
+                           "venue_realized_net_usd":
+                               None if venue is None else str(venue),
+                           "limit_usd": str(CR.LOSS_STOP_USD)}
+        self.b.save()
+        log("CRYPTO_LOSS_STOP", **st["loss_stop"],
+            effect="every crypto order cancelled; none placed until the "
+                   "owner clears crypto.loss_stop",
+            label="bounds new risk; held legs can still lose more")
+        for s_, mk in markets.items():
+            if not CR.is_crypto_market(s_, mk):
+                continue
+            legs = [(oid, o) for oid, o in (mk.get("orders") or {}).items()
+                    if o.get("open")]
+            try:
+                self._cancel_legs(s_, legs)
+            except Exception as exc:                     # noqa: BLE001
+                log("cancel_error", slug=s_, at="crypto_loss_stop",
+                    err=str(exc)[:160])       # stays open: next step retries
+        return True
+
+    def crypto_meter(self, rows: list, markets: Mapping[str, Any],
+                     venue_net: Optional[Mapping[str, Any]] = None) -> None:
+        """Venue-reconciled CASH result of the crypto markets (same meter
+        as the RN1 pilot, src/pmus_pilot_pnl.py) from this audit's venue
+        rows and its complete positions walk (`venue_net`; None = no walk,
+        which blocks new crypto quotes)."""
+        if not (CR.ON or CR.lane_markets(markets)):
+            return
+        try:
+            from src import pmus_pilot_pnl as PP
+            r = PP.meter(CR.lane_markets(markets), rows,
+                         venue_net=venue_net, stages=(CR.STAGE_OPEN,))
+        except Exception as exc:                          # noqa: BLE001
+            self._crypto_meter = None
+            log("CRYPTO_PNL", ok=False,
+                err=f"{type(exc).__name__}:{str(exc)[:160]}")
+            return
+        self._crypto_meter = r
+        self._crypto_meter_at = time.monotonic()
+        self.crypto_loss_stopped()
+        self.crypto_report()
+
+    def crypto_meter_block(self) -> Optional[str]:
+        """Fail closed: no current venue-reconciled result, no complete
+        venue positions walk behind it, or fills / positions the venue does
+        not confirm, stop NEW crypto quotes."""
+        r = getattr(self, "_crypto_meter", None)
+        at = getattr(self, "_crypto_meter_at", None)
+        if r is None or at is None or \
+                time.monotonic() - at > CR.METER_MAX_AGE_S:
+            return "crypto_meter_unavailable"
+        if not r.get("positions_checked"):
+            return "crypto_positions_unchecked"
+        if r.get("unconfirmed"):
+            return "crypto_fills_unconfirmed"
+        return None
+
+    def crypto_global_limits(self) -> Optional[Dict[str, D]]:
+        """The account's global order limits as the final gate will apply
+        them to a crypto order: the largest clip any order may have and the
+        pair-cost ceiling. None when that gate is not in force. The crypto
+        lane sizes and prices INSIDE these; it never raises or bypasses
+        them (owner 2026-11-27)."""
+        if not (FINAL_GATE and RN1.ON):
+            return None
+        return {"clip": self.crypto_clip(),
+                "pair_cap": D(str(RN1.PAIR_CAP))}
+
+    def per_market_unpaired_cap(self, slug: str, stage: Any) -> D:
+        """The per-market unpaired cap the final gate holds one order to:
+        the sports cap for everything; for the crypto lane's own stages on
+        a crypto market, the crypto-lane cap when one is set and valid
+        (CR.per_market_unpaired_cap). An invalid crypto cap never widens
+        anything: the sports cap stays in force (and crypto_ra_block
+        refuses the lane's openings with the reason)."""
+        try:
+            if stage in CR.STAGES and CR.is_crypto(slug) and \
+                    CR.tradable(slug):
+                cap, _why = CR.per_market_unpaired_cap()
+                if cap is not None:
+                    return cap
+        except Exception:                                 # noqa: BLE001
+            pass
+        return D(str(RN1.RESIDUAL_CAP_USD))
+
+    def crypto_clip_caps(self) -> Dict[str, Any]:
+        """The EXISTING caps a reward-aware clip is validated against."""
+        ccap, _why = CR.per_market_unpaired_cap()
+        return {"per_market_usd": RN1.PER_MARKET_USD,
+                "campaign_usd": RN1.TOTAL_SPEND_USD,
+                "residual_usd": RN1.RESIDUAL_CAP_USD if ccap is None
+                else ccap,
+                "unmatched_total_usd": RN1.TOTAL_UNMATCHED_USD,
+                "pair_cap": RN1.PAIR_CAP}
+
+    def crypto_clip(self) -> D:
+        """The largest order a crypto-lane order may have. The account's
+        clip, unless reward-aware mode is on with a LARGER clip that the
+        existing caps allow (CR.ra_clip_block is None): then that clip, for
+        this lane's own stages on crypto markets only. Anything unreadable
+        or over a cap leaves the account's clip in force."""
+        base = D(str(rn1_max_clip()))
+        try:
+            if CR.RA_ON and CR.RA_CLIP > base and \
+                    CR.ra_clip_block(**self.crypto_clip_caps()) is None:
+                return D(str(CR.RA_CLIP))
+        except Exception:                                 # noqa: BLE001
+            pass
+        return base
+
+    def order_clip(self, slug: str, stage: Any) -> D:
+        """The clip the final gate and the safety latch hold one order to:
+        the account's clip for everything, the crypto lane's own clip for
+        its own stages on a crypto market (see crypto_clip)."""
+        if stage in CR.STAGES and CR.is_crypto(slug) and CR.tradable(slug):
+            return self.crypto_clip()
+        return D(str(rn1_max_clip()))
+
+    def crypto_shared_room(self) -> Optional[D]:
+        """Dollars of the ACCOUNT's remaining loss room that the crypto lane
+        may put at risk: the published room (the lower of the day's and the
+        lifetime's, src/l5_account_risk) minus the sports campaign's loss
+        stop, which is reserved in full. Owner 2026-11-29: a crypto stop is
+        never assumed to fit beside the sports stop. Unreadable room is 0
+        (nothing opens). None only when the account-risk gate is off -- and
+        then crypto_block refuses anyway."""
+        if not ACCOUNT_RISK_ON:
+            return None
+        try:
+            v = self.account_risk()
+            if not v.get("ok") or v.get("loss_room_usd") in (None, ""):
+                return D(0)
+            room = D(str(v["loss_room_usd"]))
+            if not room.is_finite():
+                return D(0)
+            if self.crypto_lane_active(time.time()):
+                # sequential operation: the account lock is resting-locked
+                # and sports is flat, so sports cannot lose; its stop is
+                # not reserved against the room
+                return max(D(0), room)
+            return max(D(0), room - max(D(0), D(str(PILOT_LOSS_USD))))
+        except Exception:                                 # noqa: BLE001
+            return D(0)
+
+    def crypto_account_view(self) -> Optional[Mapping[str, Any]]:
+        """The last account read if it is fresh enough to size risk on."""
+        if self._acct_cache is None or self._acct_ok_at is None or \
+                time.monotonic() - self._acct_ok_at > ACCOUNT_FRESH_S:
+            return None
+        return self._acct_cache
+
+    def crypto_account_block(self) -> Optional[str]:
+        """The loss budget is computed from the book, so the book must be
+        the whole truth. Refuse NEW crypto quotes (lane-wide) unless a fresh
+        account read shows, for every open crypto market, exactly the
+        book's net position and no resting order the book does not know.
+        A closed market is not compared: its leg is already counted lost
+        in full until the venue's settlement price is read."""
+        acc = self.crypto_account_view()
+        if acc is None:
+            return "account_state_unavailable"
+        markets = self.b.d.get("markets") or {}
+        try:
+            known = {oid for mk in markets.values()
+                     for oid in (mk.get("orders") or {})}
+            for o in acc.get("open_orders") or []:
+                s_ = str(o.get("marketSlug") or "")
+                if CR.is_crypto(s_) and CR.tradable(s_) and \
+                        str(o.get("id")) not in known:
+                    return "venue_order_unknown:" + s_
+            pos = acc.get("positions") or {}
+            for s_, mk in CR.lane_markets(markets).items():
+                if mk.get("done") or mk.get("settle_px") is not None:
+                    continue
+                net = D(str(mk["pos"]["YES"])) - D(str(mk["pos"]["NO"]))
+                if D(str(pos.get(s_) or 0)) != net:
+                    return "venue_inventory_mismatch:" + s_
+            for s_ in pos:
+                if CR.tradable(s_) and s_ not in markets:
+                    return "venue_inventory_unknown:" + s_
+        except Exception as exc:                          # noqa: BLE001
+            return "account_state_unreadable:" + type(exc).__name__
+        return None
+
+    def crypto_reward_credits(self, e: Mapping[str, Any]) -> None:
+        """Reward rows the venue lists for a crypto market, credited vs
+        pending. Kept apart from the modelled accrual and from P&L."""
+        if not (CR.ON or CR.lane_markets(self.b.d.get("markets") or {})):
+            return
+        if not e.get("ok"):
+            self._crypto_rewards = None
+            return
+        try:
+            from src import l5_realized_bridge as bridge
+            self._crypto_rewards = CR.venue_rewards(
+                e.get("rows_all") or e.get("rows_detail") or [],
+                bridge.CREDITED_REWARD_STATUSES)
+            self._crypto_rewards["rows_seen"] = e.get("rows")
+        except Exception as exc:                          # noqa: BLE001
+            self._crypto_rewards = None
+            log("CRYPTO_REWARD_CREDITS", ok=False,
+                err=f"{type(exc).__name__}:{str(exc)[:160]}")
+            return
+        log("CRYPTO_REWARD_CREDITS", ok=True, **self._crypto_rewards)
+
+    def crypto_modelled_usd(self) -> D:
+        return sum((D(str((mk.get("crypto_model") or {}).get("usd") or 0))
+                    for mk in CR.lane_markets(
+                        self.b.d.get("markets") or {}).values()), D(0))
+
+    def crypto_report(self) -> Dict[str, Any]:
+        markets = self.b.d.get("markets") or {}
+        rep = CR.net_report(getattr(self, "_crypto_meter", None),
+                            getattr(self, "_crypto_rewards", None),
+                            self.crypto_modelled_usd(),
+                            CR.book_pnl(markets),
+                            CR.markout_summary(markets))
+        r = getattr(self, "_crypto_meter", None) or {}
+        log("CRYPTO_PNL", ok=True, loss_stop=self._crypto_state()["loss_stop"],
+            loss_stop_usd=str(CR.LOSS_STOP_USD), **rep,
+            attribution=self.crypto_attribution(),
+            by_market=r.get("by_market"),
+            modelled_by_market={s: mk.get("crypto_model") for s, mk in
+                                CR.lane_markets(markets).items()
+                                if mk.get("crypto_model")})
+        return rep
+
+    def crypto_status(self) -> Dict[str, Any]:
+        """Heartbeat block: lane state at a glance."""
+        if not CR.ON:
+            return {"on": False}
+        markets = self.b.d.get("markets") or {}
+        ex = CR.exposure(markets)
+        st = self._crypto_state()
+        return {"on": True, "arm": CR.arm_state(time.time()),
+                "active": [s for s in self.active()
+                           if CR.is_crypto_market(s, markets[s])],
+                "capital_usd": str(ex["capital"]),
+                "unpaired_usd": str(ex["unpaired"]),
+                "resting_usd": str(ex["resting"]),
+                "open_orders": str(ex["open_orders"]),
+                "caps": {"total": str(CR.TOTAL_USD),
+                         "unpaired": str(CR.unpaired_cap(
+                             markets, self.crypto_shared_room())),
+                         "shared_loss_room_after_sports_stop":
+                             self.crypto_shared_room(),
+                         "hard_loss_budget": CR.HARD_LOSS_BUDGET,
+                         "open_orders": CR.MAX_OPEN_ORDERS,
+                         "combined": CR.combined_cap()},
+                "combined": {k: str(v) for k, v in
+                             self.combined_exposure().items()},
+                "book_estimate_usd": str(CR.book_pnl(markets)["usd"]),
+                "loss_stop": st["loss_stop"], "market_days": st["days"],
+                "modelled_reward_usd": str(self.crypto_modelled_usd()),
+                "economics": {
+                    "scope": CR.pool_scope(), "mode": CR.ALLOC_MODE,
+                    "chosen": self.crypto_chosen(),
+                    "by_market": {s_: {k: o.get(k) for k in (
+                        "eligible", "reason", "net_per_dollar_hour",
+                        "reward_lower_usd", "cost_upper_usd")}
+                        for s_, o in (self.__dict__.get("_crypto_opps")
+                                      or {}).items()}},
+                "step_ms": {k: round(v_, 1) for k, v_ in
+                            self.__dict__.pop("_crypto_ms", {}).items()},
+                "feed": self._crypto_feed().stats(),
+                "tape": (self._crypto_tape().stats()
+                         if self._crypto_tape() is not None else None),
+                "attribution": self.crypto_attribution(),
+                "label": "modelled reward is not money; see CRYPTO_PNL"}
+
+    def crypto_block(self, slug: str, mk: Mapping[str, Any],
+                     now: float) -> Optional[str]:
+        """Why this crypto market may not open NEW quotes, or None. Every
+        missing input refuses."""
+        if not CR.ON:
+            return "crypto_off"
+        if os.getenv(ENABLED_ENV, "").upper() != "YES":
+            return "not_enabled"
+        if not CR.tradable(slug):
+            return "not_a_pilot_market"
+        if CR.LOSS_STOP_USD <= 0:
+            return "crypto_loss_stop_unset"
+        if self.crypto_loss_stopped():
+            return "crypto_loss_stop"
+        if self.daily_stopped():
+            return "daily_loss_stop"          # the account's daily halt
+        lw = self.crypto_lane_permit(now)
+        if lw is not None:
+            return lw                         # lane window set, not open
+        if submission_locked() and not self.crypto_lane_active(now):
+            return "submission_lock"          # the sports lane's own lock
+        if self.shared_halt() is not None:
+            return "shared_halt"
+        if not ACCOUNT_RISK_ON:
+            return "account_risk_not_enforced"
+        why = self.account_risk_blocks()
+        if why is not None:
+            return "account_risk:" + str(why)
+        if CR.combined_cap() is None:
+            return "combined_cap_unset"
+        why = self.crypto_meter_block() or self.crypto_account_block()
+        if why:
+            return why
+        gl = self.crypto_global_limits()
+        if gl and CR.QTY > gl["clip"]:
+            # the lane is configured larger than the account's clip: it
+            # quotes nothing rather than send orders the final gate refuses
+            # (and that would trip the safety latch if one ever rested)
+            return "qty_above_global_clip:%s>%s" % (CR.QTY, gl["clip"])
+        days = self._crypto_state()["days"]
+        if CR.day_key(slug) not in days and len(days) >= CR.MARKET_DAYS:
+            return "pilot_market_days_used"
+        why = CR.late_for(slug, mk, now)
+        if why:
+            return "late:" + why
+        if not mk.get("reward"):
+            return "no_paying_program"
+        if CR.RA_ON:
+            return self.crypto_ra_block(slug, mk, now)
+        return None
+
+    def crypto_ra_block(self, slug: str, mk: Mapping[str, Any],
+                        now: float) -> Optional[str]:
+        """Reward-aware mode's own reasons to hold NEW quotes back: the
+        window has only just started, a jump pause is running, or the
+        venue's reference index (read by the feed thread; a cache lookup
+        here) is missing or has just moved. No fair value, no forecast:
+        the hourly directional model takes no part."""
+        try:
+            _cap, why = CR.per_market_unpaired_cap()
+            if why:
+                return why
+            why = CR.ra_clip_block(**self.crypto_clip_caps())
+            if why:
+                return why
+            st = self._crypto_state()
+            markets = self.b.d.get("markets") or {}
+            if CR.RA_WINDOW_LOSS_USD > 0:
+                if not mk.get("ra_window_stop") and \
+                        CR.ra_window_pnl(mk) <= -CR.RA_WINDOW_LOSS_USD:
+                    if isinstance(mk, dict):
+                        mk["ra_window_stop"] = now_iso()
+                    log("CRYPTO_WINDOW_LOSS_STOP", slug=slug,
+                        limit_usd=str(CR.RA_WINDOW_LOSS_USD),
+                        effect="no new opening in this market for the rest "
+                               "of its window; completions continue")
+                if mk.get("ra_window_stop"):
+                    return "ra_window_loss_stop"
+            if CR.RA_DAY_LOSS_USD > 0:
+                day = CR.ra_day_key(now)
+                if st.get("ra_day_stop") != day and \
+                        CR.ra_day_pnl(markets, now) <= -CR.RA_DAY_LOSS_USD:
+                    st["ra_day_stop"] = day
+                    log("CRYPTO_DAY_LOSS_STOP", day=day,
+                        limit_usd=str(CR.RA_DAY_LOSS_USD),
+                        effect="no new crypto opening until the next "
+                               "Eastern date; completions continue")
+                if day is None or st.get("ra_day_stop") == day:
+                    return "ra_day_loss_stop"
+            ws = CR._ts(mk.get("window_start"))
+            if ws is None:
+                return "crypto_window_start_unknown"
+            if now < ws + CR.RA_OPEN_DELAY_S:
+                return "ra_open_delay"
+            if now < float(mk.get("jump_pause_until") or 0):
+                return "jump_pause"
+            series, _age = self._crypto_feed().index(
+                CR.asset_of(slug) or "")
+            why = CR.index_jump(series, now)
+            if why == "index_stale":
+                return why if CR.RA_REQUIRE_INDEX else None
+            if why:
+                if isinstance(mk, dict):
+                    mk["jump_pause_until"] = now + CR.RA_JUMP_PAUSE_S
+                return why
+            if CR.RA_MAX_OPENED_WINDOW > 0 and \
+                    CR.ra_opened(mk, True) >= CR.RA_MAX_OPENED_WINDOW:
+                return "ra_opened_window_cap"
+            if CR.RA_MAX_OPENED_DAY > 0 and CR.ra_opened_day(
+                    markets, now, True) >= CR.RA_MAX_OPENED_DAY:
+                return "ra_opened_day_cap"
+            if CR.RA_CONCENTRATE and self.crypto_ra_focus(now) != slug:
+                return "ra_not_focus"
+        except Exception as exc:                          # noqa: BLE001
+            return "ra_state_unreadable:" + type(exc).__name__
+        return None
+
+    def crypto_ra_focus(self, now: float) -> Optional[str]:
+        """The one crypto market that may hold opening quotes (reward-aware
+        concentration): scored from the feed's cached books -- a lookup,
+        never a request -- and kept in the book so a restart keeps it."""
+        st = self._crypto_state()
+        hit = self.__dict__.get("_ra_focus_at")
+        if hit is not None and now - hit[0] < 5.0:
+            return hit[1]
+        feed = self._crypto_feed()
+        markets = self.b.d.get("markets") or {}
+        scores: Dict[str, float] = {}
+        for s_ in self.active():
+            mk = markets.get(s_) or {}
+            if not CR.is_crypto_market(s_, mk) or not CR.tradable(s_):
+                continue
+            score = 0.0
+            if feed.fresh(s_) is None and mk.get("reward") and \
+                    not mk.get("ra_window_stop") and \
+                    CR.late_for(s_, mk, now) is None:
+                spec, _a = feed.spec(s_)
+                book, _b = feed.book(s_)
+                score = CR.ra_score(book_md=book, program=mk.get("reward"),
+                                    tick=spec["tick"],
+                                    c=self._crypto_quote_cfg())
+                # the account's minimum-liquidity gate would refuse the
+                # opening anyway: a market it blocks cannot be the focus
+                if score > 0 and (self.depth_block(s_, "YES") or
+                                  self.depth_block(s_, "NO")):
+                    score = 0.0
+            scores[s_] = score
+        cur = (st.get("ra_focus") or {})
+        pick = CR.ra_focus(scores, cur.get("slug"), cur.get("since"), now)
+        if pick != cur.get("slug"):
+            st["ra_focus"] = {"slug": pick, "since": now}
+            log("CRYPTO_FOCUS", slug=pick, was=cur.get("slug"),
+                scores={k: round(v, 6) for k, v in scores.items()},
+                label="the one market that may hold opening quotes; "
+                      "modelled dollars per hour, not money")
+        self._ra_focus_at = (now, pick)
+        return pick
+
+    def crypto_place_block(self, slug: str, side: str, px: D, qty: D,
+                           stage: str, post_only: bool) -> Optional[str]:
+        """The crypto lane's last check, at the single placement choke
+        point: nothing but this lane's own maker stages reaches a crypto
+        market, and only while the pilot is armed and inside its limits."""
+        mk = self.b.d["markets"].get(slug) or {}
+        if stage not in CR.STAGES:
+            return "other_lane_stage_on_crypto_market"
+        if not CR.tradable(slug):
+            return "not_a_pilot_market"
+        if not post_only:
+            return "taker_not_authorized"
+        arm = CR.arm_state(time.time())
+        if not arm["armed"]:
+            return "disarmed:" + str(arm["why"])
+        if self._crypto_state().get("loss_stop"):
+            return "crypto_loss_stop"
+        try:
+            # no order of any kind on data the feed does not currently hold
+            why = self._crypto_feed().fresh(slug)
+        except Exception as exc:                          # noqa: BLE001
+            why = "feed_unreadable:" + type(exc).__name__
+        if why:
+            return why
+        y = D(str((mk.get("pos") or {}).get("YES") or 0))
+        n = D(str((mk.get("pos") or {}).get("NO") or 0))
+        if stage == CR.STAGE_COMPLETE:
+            need = (n - y) if side == "YES" else (y - n)
+            resting = sum((D(o["qty"]) - D(o.get("filled") or "0")
+                           for o in (mk.get("orders") or {}).values()
+                           if o.get("open") and o.get("side") == side), D(0))
+            if need <= 0 or resting + D(str(qty)) > need + D("0.01"):
+                return "completion_would_not_reduce"
+            return None
+        if CR.RA_ON and not CR.ra_extend_ok(
+                {"YES": y, "NO": n}, side, qty, px, mk.get("cost")):
+            return "ra_unpaired_cap"
+        if y != n and not CR.RA_ON:
+            return "opening_while_unpaired"
+        if D(str(qty)) > CR.QTY:
+            return "qty_over_cap"
+        gl = self.crypto_global_limits()
+        if gl and D(str(qty)) > gl["clip"]:
+            return "qty_above_global_clip:%s>%s" % (qty, gl["clip"])
+        if time.time() < float(mk.get("crypto_cooldown_until") or 0):
+            return "fill_cooldown"
+        eb = self.crypto_economics_block(slug)
+        if eb:
+            return eb
+        try:
+            why = self.crypto_block(slug, mk, time.time())
+            if why:
+                return why
+            if not CR.budget_ok(self.b.d.get("markets") or {}, slug,
+                                D(str(px)) * D(str(qty)),
+                                self.crypto_shared_room()):
+                return "crypto_loss_budget"
+            if CR.RA_ON:
+                cw = self.crypto_campaign_block(slug, side, px, qty)
+                if cw:
+                    return cw
+            ex = CR.exposure(self.b.d.get("markets") or {})
+        except Exception as exc:                          # noqa: BLE001
+            return "crypto_state_unreadable:" + type(exc).__name__
+        if ex["capital"] + D(str(px)) * D(str(qty)) > CR.TOTAL_USD:
+            return "crypto_total_cap"
+        if ex["open_orders"] + 1 > CR.MAX_OPEN_ORDERS:
+            return "crypto_open_order_cap"
+        return None
+
+    def _crypto_feed(self):
+        """The lane's background market-data reader
+        (src/pmus_crypto_feed.py). Every crypto gateway read happens on its
+        thread; this loop only reads its cache."""
+        if "_cfeed" not in self.__dict__:
+            from src import pmus_crypto_feed as CF
+            self._cfeed = CF.CryptoFeed(
+                self.v.gget, getattr(self.v, "_spec_fetch", None)
+                or self.v.spec, log)
+        if CR.ON and self.__dict__.get("_cfeed_autostart", True):
+            self._cfeed.start()        # no-op while alive; revives a dead one
+        return self._cfeed
+
+    def select_crypto(self, acct: Mapping[str, Any]) -> None:
+        """Bring the current daily market of each pilot asset into the book
+        under lane=crypto, from what the feed thread last read (no request
+        is made here). Selecting places nothing; with the lane on but not
+        armed the market is priced and modelled in SHADOW."""
+        if not CR.ON or os.getenv(ENABLED_ENV, "").upper() != "YES":
+            return
+        feed = self._crypto_feed()
+        feed.watch(s for s in self.active() if CR.tradable(s))
+        found, age = feed.targets()
+        progs, page = feed.programs()
+        if max(age, page) > 2 * CR.DISCOVER_S + 60:
+            if not self.__dict__.get("_crypto_disc_stale"):
+                self._crypto_disc_stale = True
+                log("crypto_discovery_stale", feed=feed.stats(),
+                    effect="no new crypto market selected; active markets "
+                           "keep their last programme until depth goes stale")
+            return
+        self._crypto_disc_stale = False
+        targets = CR.pick_targets(found, time.time())
+        markets = self.b.d["markets"]
+        for s in self.active():
+            if CR.is_crypto_market(s, markets[s]) and \
+                    (markets[s].get("reward") or None) != progs.get(s):
+                markets[s]["reward"] = progs.get(s)
+        days = self._crypto_state()["days"]
+        for tg in targets:
+            slug = tg["slug"]
+            if slug in markets:
+                continue
+            n_act = sum(1 for s in self.active()
+                        if CR.is_crypto_market(s, markets[s]))
+            why = None
+            if n_act >= CR.MAX_MARKETS:
+                why = "crypto_max_markets"
+            elif CR.day_key(slug) not in days and \
+                    len(days) >= CR.MARKET_DAYS:
+                why = "pilot_market_days_used"
+            elif self.foreign_exposure(slug, acct):
+                why = "foreign_exposure"
+            elif not progs.get(slug):
+                why = "no_paying_program"
+            elif CR.RA_ON:
+                why = CR.ra_identity_block(slug, tg.get("terms"))
+            if why:
+                seen = self.__dict__.setdefault("_crypto_skip", {})
+                if seen.get(slug) != why:
+                    seen[slug] = why
+                    log("crypto_skip", slug=slug, reason=why)
+                continue
+            mk = self.b.m(slug)
+            mk["lane"] = CR.LANE
+            mk["reward"] = progs[slug]
+            mk["end"] = tg.get("end")
+            mk["window_start"] = tg.get("window_start")
+            mk["window_end"] = tg.get("window_end")
+            log("CRYPTO_SELECTED", slug=slug, end=mk["end"],
+                window_end=mk["window_end"],
+                program=progs[slug], arm=CR.arm_state(time.time()),
+                label="selected into the crypto lane; orders only if armed "
+                      "and every gate allows")
+        feed.watch(s for s in self.active() if CR.tradable(s))
+        self.b.save()
+
+    def crypto_attribution(self) -> Dict[str, Any]:
+        """The crypto lane's own economics by series, apart from sports
+        (CR.attribution). Never raises."""
+        try:
+            return CR.attribution(self.b.d.get("markets") or {},
+                                  getattr(self, "_crypto_rewards", None))
+        except Exception as exc:                          # noqa: BLE001
+            return {"lane": CR.LANE, "error": type(exc).__name__}
+
+    def _crypto_quote_cfg(self) -> Optional[Dict[str, Any]]:
+        """Pair ceilings no looser than the account's global pair cap, so a
+        crypto opening pair or completion is never priced where the final
+        gate would refuse it."""
+        gl = self.crypto_global_limits()
+        if not gl:
+            return None
+        return {"pair_cap": str(min(CR.PAIR_CAP, gl["pair_cap"])),
+                "complete_max_pair": str(min(CR.COMPLETE_MAX_PAIR,
+                                             gl["pair_cap"])),
+                # reward-aware sizing reads the account's clip; the older
+                # mode ignores this key and refuses a QTY above the clip
+                "clip": str(gl["clip"])}
+
+    def _crypto_stale(self, slug: str, mk: Dict[str, Any], why: str,
+                      age: Optional[float] = None, pull_all: bool = False
+                      ) -> None:
+        """No current market data: nothing can be priced or shown to score.
+        Opening quotes are pulled by exact id; a resting completion is left
+        (it only reduces what is unpaired) unless `pull_all`."""
+        stale = [(oid, o) for oid, o in mk["orders"].items()
+                 if o.get("open") and (pull_all or
+                                       o.get("stage") != CR.STAGE_COMPLETE)]
+        if mk.get("crypto_logged") != why:
+            mk["crypto_logged"] = why
+            log("CRYPTO_QUOTE", slug=slug, block=why, pulled=len(stale),
+                age_s=None if age is None or age == float("inf")
+                else round(age, 1))
+        self._cancel_legs(slug, stale)
+        self.b.save()
+
+    def _crypto_pass(self, slug: str, mk: Dict[str, Any]) -> None:
+        """Everything the loop does for one crypto market. Any error fails
+        closed; the time taken is reported in the heartbeat."""
+        t0 = time.monotonic()
+        try:
+            self._crypto_pass_inner(slug, mk)
+        except Exception as exc:                          # noqa: BLE001
+            self._crypto_fail_closed(slug, mk, exc)
+        tm = self.__dict__.setdefault("_crypto_ms", {"n": 0, "sum": 0.0,
+                                                     "max": 0.0})
+        ms = (time.monotonic() - t0) * 1000
+        tm["n"] += 1
+        tm["sum"] += ms
+        tm["max"] = max(tm["max"], ms)
+
+    def _crypto_pass_inner(self, slug: str, mk: Dict[str, Any]) -> None:
+        # own orders: venue truth by exact id (signed reads, through the
+        # shared request budget; none while the lane has no order resting)
+        for oid, o in list(mk["orders"].items()):
+            if not o.get("open"):
+                continue
+            if not self._crypto_status_due(slug, oid):
+                continue
+            st = self.v.status(oid)
+            self._record_fill(slug, o["side"], oid, st)
+            o["open"] = st["open"]
+            if not st["open"] and D(o.get("filled") or "0") < D(o["qty"]):
+                log("order_closed_by_venue", slug=slug, side=o["side"],
+                    px=o["px"], qty=o["qty"], filled=o.get("filled"),
+                    state=st.get("state"), stage=o.get("stage"))
+            self.b.save()
+        if not CR.ON or abandoned(slug):
+            self._crypto_stale(slug, mk, "crypto_off" if not CR.ON
+                               else "abandoned", pull_all=True)
+            if abandoned(slug) and not any(
+                    o.get("open") for o in mk["orders"].values()):
+                mk["done"] = True
+                self.b.save()
+            return
+        from src import pmus_crypto_feed as CF
+        feed = self._crypto_feed()
+        spec, sage = feed.spec(slug)
+        if spec is CF.UNKNOWN or sage > CR.SPEC_MAX_AGE_S:
+            self._crypto_stale(slug, mk, "feed_stale:spec", sage)
+            return
+        if spec is None:
+            # the venue no longer lists the market as open: cancel what
+            # rests; closed in the book only once every order is terminal
+            self._crypto_stale(slug, mk, "market_closed", pull_all=True)
+            if any(o.get("open") for o in mk["orders"].values()):
+                return
+            mk["done"] = True
+            self.b.save()
+            log("market_closed", slug=slug, pos=mk["pos"], mode="crypto",
+                unmatched_cost=self.b.unmatched_cost(slug))
+            return
+        book, age = feed.book(slug)
+        bbo = CF.top_of_book(book) if book is not None else None
+        if bbo is None or age > CR.BOOK_MAX_AGE_S:
+            self._crypto_stale(slug, mk, "feed_stale:book", age,
+                               pull_all=bool(self._crypto_state().get(
+                                   "loss_stop")))
+            return
+        self._mark(slug, mk, bbo)
+        self._crypto_step(slug, mk, spec, bbo, spec["tick"])
+
+    def _crypto_status_due(self, slug: str, oid: str) -> bool:
+        """Pacing guard for the lane's signed order-status reads (shared
+        request budget; sports at four markets uses most of it). With
+        STATUS_MIN_S > 0 an order's exact status is read when it has never
+        been read, when STATUS_MIN_S has passed, or at once when the
+        venue's traded count for the market (from the feed's cached book,
+        a lookup) has changed since the last read -- the only way a resting
+        bid can have filled. An unreadable traded count reads every pass."""
+        if CR.STATUS_MIN_S <= 0:
+            return True
+        clock = self.__dict__.get("_cstat_clock") or time.monotonic
+        seen = self.__dict__.setdefault("_cstat", {})
+        traded = None
+        try:
+            book, age = self._crypto_feed().book(slug)
+            if book is not None and age <= CR.BOOK_MAX_AGE_S:
+                traded = ((book.get("stats") or {}).get("sharesTraded"))
+        except Exception:                                 # noqa: BLE001
+            traded = None
+        hit = seen.get(oid)
+        now = clock()
+        if hit is None or traded is None or traded != hit[1] or \
+                now - hit[0] >= CR.STATUS_MIN_S:
+            seen[oid] = (now, traded)
+            if len(seen) > 500:
+                for k in list(seen)[:250]:
+                    seen.pop(k, None)
+            self._cstat_reads = self.__dict__.get("_cstat_reads", 0) + 1
+            return True
+        return False
+
+    def _crypto_top_depth(self, slug: str) -> Optional[Dict[str, D]]:
+        """{'bid','bid_qty','ask','ask_qty'} for the minimum-liquidity gate,
+        from the feed thread's cached depth. NO request is made. None when
+        the feed holds no open-market spec, no recent depth, or depth that
+        is empty, one-sided or crossed."""
+        feed = self._crypto_feed()
+        if feed.fresh(slug) is not None:
+            return None
+        book, _age = feed.book(slug)
+        bids, asks = CR.book_levels(book, 0.0001)
+        if not bids or not asks:
+            return None
+        b, a = max(bids), min(asks)
+        if b >= a:
+            return None
+        return {"bid": D(b) / D(10000), "bid_qty": D(str(bids[b])),
+                "ask": D(a) / D(10000), "ask_qty": D(str(asks[a]))}
+
+    def _crypto_book(self, slug: str, bbo: Optional[Mapping] = None
+                     ) -> tuple:
+        """(public depth, age seconds) as the feed thread last read it.
+        No request is made here."""
+        return self._crypto_feed().book(slug)
+
+    def _crypto_accrue(self, mk: Dict[str, Any], now: float,
+                       slug: str = "") -> None:
+        """MODELLED reward for the interval just ended, at the rate of the
+        orders that rested through it. Gaps over two minutes accrue
+        nothing. Never money."""
+        cm = mk.setdefault("crypto_model", {"usd": "0", "rate_usd_s": 0.0,
+                                            "t": now, "resting_s": 0.0})
+        gap = now - float(cm.get("t") or now)
+        rate = float(cm.get("rate_usd_s") or 0.0)
+        if 0 < gap <= 120 and rate > 0:
+            cm["usd"] = str(D(str(cm["usd"])) + D(str(rate * gap)))
+            cm["resting_s"] = float(cm.get("resting_s") or 0.0) + gap
+        # share-seconds actually RESTED, booked to the programme period the
+        # interval began in (so a day's accrual follows the programme, not
+        # the market, across the daily rollover -- and is counted once)
+        rs, key = float(cm.get("rest_share") or 0.0), cm.get("rest_key")
+        if 0 < gap <= 120 and rs > 0 and key:
+            pm = self._crypto_periods().setdefault(key, {}).setdefault(
+                "markets", {}).setdefault(slug, {})
+            pm["rest_share_s"] = float(pm.get("rest_share_s") or 0.0) + \
+                rs * gap
+        cm["t"] = now
+
+    def _crypto_periods(self) -> Dict[str, Any]:
+        """{period key: {"markets": {slug: observation}}}; the last few
+        periods only."""
+        st = self._crypto_state()
+        per = st.setdefault("periods", {})
+        for old in sorted(per)[:-6]:
+            per.pop(old, None)
+        return per
+
+    def _crypto_period(self, mk: Mapping[str, Any], now: float
+                       ) -> Optional[Dict[str, Any]]:
+        day, _hour, left = et_clock(now)
+        return CR.reward_period(mk.get("reward"), day, left)
+
+    def crypto_accrued(self, key: str) -> Dict[str, D]:
+        """Lower-bound reward already accrued in one programme period, per
+        market and in total, from share-seconds the lane actually rested
+        and the VERIFIED allocation (nothing without one)."""
+        sc = CR.pool_scope()
+        out: Dict[str, D] = {}
+        if not sc.get("verified"):
+            return out
+        markets = self.b.d.get("markets") or {}
+        for slug, pm in ((self._crypto_periods().get(key) or {})
+                         .get("markets") or {}).items():
+            alloc = (sc["allocation"] or {}).get(CR.asset_of(slug) or "")
+            prog = (markets.get(slug) or {}).get("reward") or {}
+            if alloc is None or not prog.get("pool"):
+                continue
+            out[slug] = D(str(prog["pool"])) * D(str(alloc)) * \
+                D(str(float(pm.get("rest_share_s") or 0.0) / 86400.0))
+        return out
+
+    def _crypto_opportunity(self, slug: str, mk: Dict[str, Any],
+                            q: Mapping[str, Any], rule: Mapping[str, Any],
+                            now: float) -> Dict[str, Any]:
+        """Observe this market's period, then price the opening the lane
+        would make (CR.opportunity). Cached for the ranking and for the
+        placement choke point."""
+        per = self._crypto_period(mk, now)
+        model = rule.get("model") or {}
+        elig = bool(rule.get("YES") and rule.get("NO") and model.get("pays"))
+        hist = None
+        if per is not None:
+            ps = self._crypto_periods().setdefault(per["key"], {})
+            CR.observe(ps, slug, now, elig, float(model.get("share") or 0.0)
+                       if elig else 0.0)
+            hist = ps["markets"][slug]
+        legs = [q[s_]["px"] * q[s_]["qty"] for s_ in ("YES", "NO")
+                if q.get(s_) and q[s_]["role"] == "open"]
+        acc = self.crypto_accrued(per["key"]) if per is not None else {}
+        sized = (q.get("model") or {}).get("share") if legs else 0
+        qty_rule = (rule.get("YES") or {}).get("qty") if elig else None
+        qty_sized = (q.get("YES") or {}).get("qty") if legs else None
+        # the model's share is for the configured size; scale it down to the
+        # size the lane would actually rest (a smaller order scores less,
+        # so this never overstates it)
+        try:
+            share_now = float(model.get("share") or 0.0) * (
+                float(qty_sized) / float(qty_rule)) if (
+                    qty_rule and qty_sized) else float(sized or 0.0)
+        except Exception:                                 # noqa: BLE001
+            share_now = 0.0
+        opp = CR.opportunity(
+            program=mk.get("reward"), asset=CR.asset_of(slug), period=per,
+            hist=hist, share_now=share_now, legs_usd=legs,
+            accrued_market_usd=acc.get(slug, D(0)),
+            accrued_period_usd=sum(acc.values(), D(0)),
+            loss_frac=CR.measured_loss_frac(self.b.d.get("markets") or {}))
+        opp["t"] = time.monotonic()
+        opp["period"] = None if per is None else per["key"]
+        self.__dict__.setdefault("_crypto_opps", {})[slug] = opp
+        return opp
+
+    def crypto_chosen(self) -> List[str]:
+        """Markets the economics allow to open right now, best first."""
+        now = time.monotonic()
+        markets = self.b.d.get("markets") or {}
+        opps = {s_: o for s_, o in (self.__dict__.get("_crypto_opps")
+                                    or {}).items()
+                if now - float(o.get("t") or 0) <= CR.OPP_MAX_AGE_S
+                and not (markets.get(s_) or {}).get("done", True)}
+        holders = [s_ for s_, m_ in CR.lane_markets(markets).items()
+                   if any(o.get("open") and o.get("stage") == CR.STAGE_OPEN
+                          for o in (m_.get("orders") or {}).values())]
+        return CR.choose(opps, holders)
+
+    def crypto_economics_block(self, slug: str) -> Optional[str]:
+        """Why the reward economics forbid a NEW opening here, or None.
+        No fresh evaluation is a refusal."""
+        if not CR.ECON_GATE:
+            return None
+        if CR.RA_ON and CR.RA_PROBE:
+            # the explicitly authorized evidence probe (reward-aware mode,
+            # PMUS_CRYPTO_RA_PROBE=1, repeated in the signed approval): the
+            # gate cannot open until the allocation is venue evidence, and
+            # only a probe produces that evidence. The probe is bounded by
+            # the shared loss room, the loss stops and every cap instead;
+            # none of those is bypassed here.
+            return None
+        o = (self.__dict__.get("_crypto_opps") or {}).get(slug)
+        if o is None or time.monotonic() - float(o.get("t") or 0) > \
+                CR.OPP_MAX_AGE_S:
+            return "economics_not_evaluated"
+        if not o.get("eligible"):
+            return "economics:" + str(o.get("reason"))
+        if slug not in self.crypto_chosen():
+            return "not_best_opportunity"
+        return None
+
+    def _crypto_tape(self):
+        """The lane's bounded observation tape (src/pmus_crypto_tape.py),
+        beside the book on the existing state volume; None when off."""
+        if "_ctape" not in self.__dict__:
+            self._ctape = None
+            try:
+                from src import pmus_crypto_tape as CT
+                if CR.ON and CT.ON:
+                    self._ctape = CT.CryptoTape(
+                        self.b.path.parent / "crypto_tape")
+                    log("crypto_tape_enabled", **self._ctape.stats())
+            except Exception as exc:                      # noqa: BLE001
+                log("crypto_tape_error",
+                    err=f"{type(exc).__name__}:{str(exc)[:120]}")
+        return self._ctape
+
+    def _crypto_observe(self, slug: str, mk: Mapping, book: Mapping,
+                        tick: D, resting: list, sized: Mapping,
+                        block: Optional[str], armed: bool,
+                        rule: Optional[Mapping] = None,
+                        opp: Optional[Mapping] = None) -> None:
+        """Record the depth and what the venue rule ALONE would quote on a
+        flat market at the configured size -- before gates, the loss budget
+        and the caps -- plus what the lane actually decided (`sized`).
+        Writes a file only; never raises; places and cancels nothing."""
+        tape = self._crypto_tape()
+        if tape is None or not tape.due(slug):
+            return
+        try:
+            q = rule if rule else CR.quotes(
+                book_md=book, program=mk.get("reward"), tick=tick,
+                pos={"YES": 0, "NO": 0}, cost={"YES": 0, "NO": 0},
+                resting=resting)
+            m = q.get("model") or {}
+            obs = {"best": q.get("best"), "block": block, "armed": armed,
+                   "quote": {s_: (None if q.get(s_) is None else
+                                  [str(q[s_]["px"]), str(q[s_]["qty"]),
+                                   q[s_]["role"]]) for s_ in ("YES", "NO")},
+                   "why": {s_: q.get("why_" + s_) or q.get("why")
+                           for s_ in ("YES", "NO")},
+                   "elig": {k: m.get(k) for k in (
+                       "pays", "why_not", "yes_inside", "no_inside",
+                       "bid_adj_px", "ask_adj_px", "bid_raw", "ask_raw",
+                       "share", "usd_day")},
+                   "sized": {s_: (None if sized.get(s_) is None else
+                                  [str(sized[s_]["px"]),
+                                   str(sized[s_]["qty"]), sized[s_]["role"]])
+                             for s_ in ("YES", "NO")},
+                   "sized_why": {s_: sized.get("why_" + s_)
+                                 for s_ in ("YES", "NO")},
+                   "pos": dict(mk.get("pos") or {}),
+                   "econ": None if opp is None else {
+                       k: opp.get(k) for k in (
+                           "eligible", "reason", "basis", "share_lower",
+                           "qualifying_lower", "allocation_lower",
+                           "reward_lower_usd", "cost_upper_usd",
+                           "net_lower_usd", "net_per_dollar_hour",
+                           "period")},
+                   "label": "MODELLED observation; not a fill, not a "
+                            "reward"}
+        except Exception:                                 # noqa: BLE001
+            obs = None
+        tape.snapshot(slug, book, obs)
+
+    def _crypto_fail_closed(self, slug: str, mk: Dict[str, Any],
+                            exc: Exception) -> None:
+        """Anything the crypto step could not read or compute (a corrupt
+        book entry, an unreadable limit): pull this market's opening quotes
+        by exact id and place nothing. A resting completion is left: it
+        only reduces what is unpaired. The cancel's own failure propagates
+        to the loop's market_error and is retried next pass."""
+        log("CRYPTO_STEP_ERROR", slug=slug,
+            err=f"{type(exc).__name__}:{str(exc)[:200]}",
+            effect="opening quotes pulled; nothing placed")
+        legs = [(oid, o) for oid, o in (mk.get("orders") or {}).items()
+                if o.get("open") and o.get("stage") != CR.STAGE_COMPLETE]
+        self._cancel_legs(slug, legs)
+        self.b.save()
+
+    def _crypto_step(self, slug: str, mk: Dict[str, Any], spec: Mapping,
+                     bbo: Mapping, tick: D) -> None:
+        """One pass of the crypto reward lane for one market: price both
+        sides from the venue's own scoring rule, reconcile our resting
+        post-only bids to that, and keep the lane's accounts. Post-only BUYs
+        only; nothing here sells, takes or extends a held side."""
+        now = time.time()
+        mk.setdefault("lane", CR.LANE)
+        if mk.get("end") is None:
+            mk["end"] = ((getattr(self.v, "states", {}) or {}).get(slug)
+                         or {}).get("endDate")
+        y, n = D(mk["pos"]["YES"]), D(mk["pos"]["NO"])
+        if y == n and y > 0 and mk.get("pair_logged_at") != str(y):
+            cpair = (D(mk["cost"]["YES"]) + D(mk["cost"]["NO"])) / y
+            self.b.d["pairs"].append({"slug": slug, "qty": str(y),
+                                      "pair_cost": str(cpair),
+                                      "t": now_iso()})
+            mk["pair_logged_at"] = str(y)
+            log("PAIR_LOCKED", slug=slug, pairs=y, avg_pair_cost=cpair,
+                locked_edge_per_pair=ONE - cpair, mode="crypto",
+                label="locked pair economics; realized at settlement")
+        mid = (D(str(bbo["bid"])) + D(str(bbo["ask"]))) / 2
+        if CR.RA_ON and mk.get("crypto_mid") is not None:
+            # venue-mid jump, with the engine's existing jump thresholds
+            # and pause (crypto books do not pass through on_bbo)
+            moved = abs(mid - D(str(mk["crypto_mid"])))
+            if moved >= JUMP_TICKS * D(str(tick)) and moved >= JUMP_MIN_PX:
+                mk["jump_pause_until"] = now + JUMP_PAUSE_S
+                self.jump_pauses += 1
+                log("jump_pause", slug=slug, mode="crypto",
+                    prev=mk["crypto_mid"], new=str(mid),
+                    pause_s=JUMP_PAUSE_S)
+        mk["crypto_mid"] = str(mid)
+        CR.update_markouts(mk, mid, now)
+        self._crypto_accrue(mk, now, slug)
+        cm = mk["crypto_model"]
+        cm["rate_usd_s"] = 0.0          # set again below if quotes rest
+        cm["rest_share"], cm["rest_key"] = 0.0, None
+        arm = CR.arm_state(now)
+        stop = self.crypto_loss_stopped()
+        block = self.crypto_block(slug, mk, now)
+        open_orders = {oid: o for oid, o in mk["orders"].items()
+                       if o.get("open")}
+        book, age = self._crypto_book(slug, bbo)
+        if book is None or age > CR.BOOK_MAX_AGE_S:
+            self._crypto_stale(slug, mk, "feed_stale:book", age,
+                               pull_all=stop or not CR.ON)
+            return
+        resting = [(o["side"], D(o["px"]),
+                    D(o["qty"]) - D(o.get("filled") or "0"))
+                   for o in open_orders.values()]
+        try:
+            leg = CR.leg_budget(self.b.d["markets"], slug,
+                                self.crypto_shared_room())
+        except Exception as exc:                          # noqa: BLE001
+            # the budget cannot be computed from the book: no new risk
+            leg, block = D(0), block or (
+                "crypto_loss_budget_unreadable:" + type(exc).__name__)
+        qargs = dict(book_md=book, program=mk.get("reward"), tick=tick,
+                     pos=mk["pos"], cost=mk["cost"], resting=resting,
+                     min_qty=spec["min_qty"],
+                     capital_used=CR.market_capital(
+                         {**mk, "orders": {}})["filled"],
+                     max_leg_usd=leg, c=self._crypto_quote_cfg())
+        if CR.RA_ON:
+            # reward-aware mode: same controller, its own pricing rule.
+            # The paid fraction is the account's measured PAID share of
+            # resolved reward value; unknown credits nothing.
+            q = CR.ra_quotes(slug=slug, seconds_left=CR.seconds_left(
+                mk.get("window_end"), now),
+                paid_fraction=rn1_paid_fraction() or 0, **qargs)
+        else:
+            q = CR.quotes(**qargs)
+        if CR.RA_ON and CR.RA_REENTER_S > 0:
+            # re-entry: after any break (no quotable pair, a pause, a
+            # block) openings return only once the market has been
+            # quotable without interruption for RA_REENTER_S
+            quotable = block is None and any(
+                q.get(s_) and q[s_]["role"] == "open"
+                for s_ in ("YES", "NO"))
+            if not quotable:
+                mk["ra_ok_since"] = None
+            else:
+                if mk.get("ra_ok_since") is None:
+                    mk["ra_ok_since"] = now
+                if now - float(mk["ra_ok_since"]) < CR.RA_REENTER_S:
+                    block = "ra_reenter_wait"
+        # what the venue rule ALONE would quote on a flat market at the
+        # configured size: the period observation and the tape use it
+        try:
+            rule = CR.quotes(book_md=book, program=mk.get("reward"),
+                             tick=tick, pos={"YES": 0, "NO": 0},
+                             cost={"YES": 0, "NO": 0}, resting=resting)
+        except Exception:                                 # noqa: BLE001
+            rule = {}
+        opp = self._crypto_opportunity(slug, mk, q, rule, now)
+        if now < float(mk.get("crypto_cooldown_until") or 0):
+            block = block or "fill_cooldown"
+        self._crypto_observe(slug, mk, book, tick, resting, q, block,
+                             arm["armed"], rule, opp)
+        want: Dict[str, Any] = {}
+        why: Dict[str, Any] = {}
+        eb = None if block else self.crypto_economics_block(slug)
+        for side in ("YES", "NO"):
+            tg = q.get(side)
+            why[side] = q.get("why_" + side) or q.get("why")
+            if tg and tg["role"] == "open" and eb:
+                tg, why[side] = None, eb
+            if tg and (stop or not CR.ON):
+                tg, why[side] = None, ("crypto_loss_stop" if stop
+                                       else "crypto_off")
+            if tg and tg["role"] == "open" and block:
+                tg, why[side] = None, block
+            want[side] = tg
+        try:
+            CR.fit_caps(self.b.d["markets"], slug, want, why,
+                        self.crypto_shared_room())
+        except Exception as exc:                          # noqa: BLE001
+            for s_ in ("YES", "NO"):
+                if want[s_] and want[s_]["role"] == "open":
+                    want[s_] = None
+                    why[s_] = "crypto_caps_unreadable:" + type(exc).__name__
+        opens = [s_ for s_ in ("YES", "NO")
+                 if want[s_] and want[s_]["role"] == "open"]
+        if opens:
+            # the combined sports + crypto ceiling, on what these quotes
+            # ADD to this market's resting openings (place() checks again)
+            add = sum((want[s_]["px"] * want[s_]["qty"] for s_ in opens),
+                      D(0)) - sum((r_[1] * r_[2] for r_, o in zip(
+                          resting, open_orders.values())
+                          if o.get("stage") == CR.STAGE_OPEN), D(0))
+            cw = self.combined_block(ONE, max(D(0), add))
+            if cw:
+                for s_ in opens:
+                    want[s_], why[s_] = None, cw
+        for s_ in ("YES", "NO"):
+            # the engine's minimum-liquidity floor, decided here (from the
+            # feed's cached depth) so a thin side withholds BOTH quotes
+            # instead of place() refusing one and leaving the other alone
+            if want[s_] and want[s_]["role"] == "open":
+                dw = self.depth_block(slug, s_)
+                if dw:
+                    want[s_], why[s_] = None, "depth:" + dw
+        if CR.REQUIRE_BOTH and not (CR.RA_ON and y != n) and \
+                sum(1 for t_ in want.values() if t_ and
+                    t_["role"] == "open") == 1:
+            for side in ("YES", "NO"):
+                if want[side] and want[side]["role"] == "open":
+                    want[side] = None
+                    why[side] = why[side] or "other_side_not_placeable"
+        model = q.get("model") or {}
+        key = json.dumps({"want": {s: (None if t_ is None else
+                                       [str(t_["px"]), str(t_["qty"]),
+                                        t_["role"]])
+                                   for s, t_ in want.items()},
+                          "why": why, "armed": arm["armed"]}, sort_keys=True)
+        if mk.get("crypto_logged") != key:
+            mk["crypto_logged"] = key
+            log("CRYPTO_QUOTE", slug=slug, pos=mk["pos"], cost=mk["cost"],
+                best=q.get("best"), block=block, armed=arm["armed"],
+                arm_why=arm.get("why"),
+                want={s: (None if t_ is None else
+                          {"px": str(t_["px"]), "qty": str(t_["qty"]),
+                           "role": t_["role"]}) for s, t_ in want.items()},
+                why=why,
+                eligibility={k: model.get(k) for k in (
+                    "pays", "why_not", "yes_inside", "no_inside",
+                    "yes_ticks_from_best", "no_ticks_from_best",
+                    "bid_adj_px", "ask_adj_px", "bid_raw", "ask_raw")},
+                economics={k: opp.get(k) for k in (
+                    "eligible", "reason", "basis", "share_lower",
+                    "qualifying_lower", "reward_lower_usd",
+                    "cost_upper_usd", "net_lower_usd",
+                    "net_per_dollar_hour", "period")},
+                chosen=self.crypto_chosen(),
+                modelled={"share": model.get("share"),
+                          "usd_day": model.get("usd_day"),
+                          "markets_sharing_pool":
+                              model.get("markets_sharing_pool")},
+                reward_aware=q.get("ra") if CR.RA_ON else None,
+                label="crypto reward lane decision; orders only if armed "
+                      "and every gate allows. Modelled figures are not "
+                      "money")
+        stale, keep = [], {}
+        for oid, o in open_orders.items():
+            tg = want.get(o["side"])
+            left = D(o["qty"]) - D(o.get("filled") or "0")
+            role = "complete" if o.get("stage") == CR.STAGE_COMPLETE \
+                else "open"
+            if tg is not None and o["side"] not in keep and \
+                    arm["armed"] and role == tg["role"] and \
+                    D(o["px"]) == tg["px"] and left <= tg["qty"]:
+                keep[o["side"]] = oid
+            else:
+                stale.append((oid, o))
+        if stale:
+            before = (str(mk["pos"]["YES"]), str(mk["pos"]["NO"]))
+            self._cancel_legs(slug, stale)
+            self.b.save()
+            if (str(mk["pos"]["YES"]), str(mk["pos"]["NO"])) != before or \
+                    any(o.get("open") for _oid, o in stale):
+                return       # a fill raced the cancel, or still pending
+        if y == 0 and n == 0 and not keep and \
+                str(block or "").startswith("late:"):
+            mk["done"] = True
+            self.b.save()
+            log("released_flat_market", slug=slug, pos=mk["pos"],
+                mode="crypto", reason=block)
+            return
+        if arm["armed"]:
+            for side in ("YES", "NO"):
+                tg = want.get(side)
+                if tg is None or side in keep:
+                    continue
+                self.place(slug, side, tg["px"], tg["qty"],
+                           CR.STAGE_COMPLETE if tg["role"] == "complete"
+                           else CR.STAGE_OPEN)
+        live = [(o["side"], D(o["px"]),
+                 D(o["qty"]) - D(o.get("filled") or "0"))
+                for o in mk["orders"].values() if o.get("open")]
+        if live and mk.get("reward"):
+            was = [(o["side"], D(o["px"]),
+                    D(o["qty"]) - D(o.get("filled") or "0"))
+                   for oid, o in open_orders.items() if o.get("open")]
+            try:
+                am = CR.assess(book, mk["reward"], tick, live, was)
+                cm["rate_usd_s"] = am["rate_usd_s"]
+                cm["rest_share"] = float(am["share"] or 0.0)
+                cm["rest_key"] = opp.get("period")
+            except Exception as exc:                      # noqa: BLE001
+                log("crypto_model_error", slug=slug, err=str(exc)[:120])
+        self.b.save()
+
 
     # ------------------------------------------------ RN1 replica (default off)
     def final_gate(self, slug: str, side: str, px: Any, qty: Any,
@@ -6398,8 +8412,9 @@ class Engine:
                 return None
             if not post_only and not ALLOW_TAKER:
                 return "taker_not_authorized"
-            if q > rn1_max_clip():
-                return "size_above_maximum:%s>%s" % (q, rn1_max_clip())
+            clip = self.order_clip(slug, stage)
+            if q > clip:
+                return "size_above_maximum:%s>%s" % (q, clip)
             mk = self.b.m(slug)
             sd = "YES" if str(side).upper() == "YES" else "NO"
             ot = "NO" if sd == "YES" else "YES"
@@ -6430,21 +8445,48 @@ class Engine:
             # limit: the campaign stop and its fail-closed meter checks
             # (pilot_block) and the bot's UTC-day stop (daily_stopped).
             # Completions returned above and are never refused here.
+            if CR.LANE_WINDOW != "" and not self._crypto_lane_order(
+                    slug, stage):
+                # SEQUENTIAL operation is configured (a crypto lane window
+                # is set): while the window is in force the crypto lane is
+                # sized against the FULL loss room, with no sports stop
+                # reserved. So the reverse must hold as well -- no new
+                # sports exposure while the crypto lane still holds
+                # anything that can lose. Completions returned above.
+                cf = self.crypto_flat()
+                if cf:
+                    return "crypto_lane_not_flat:%s" % cf
             pb = self.pilot_block()
             if pb:
                 return "campaign_loss_stop:%s" % pb
             if self.daily_stopped():
                 return "daily_loss_stop"
-            if RN1_LOSS_STOP_COUNTS_RESTING and PILOT_LOSS_USD > 0:
+            pstop = portfolio_loss_stop()
+            is_c = CR.is_crypto_market(slug, mk)
+            if RN1_LOSS_STOP_COUNTS_RESTING and PILOT_LOSS_USD > 0 and \
+                    not (pstop is not None and is_c):
                 from src import pmus_pilot_pnl as PP
+                # PORTFOLIO STOP SPLIT (default off = exactly as before:
+                # every resting bid of the process counts in the sports
+                # stop). On: the sports stop counts sports bids only, the
+                # crypto lane keeps its own stop, and the combined stop
+                # below holds the two together.
                 worst = PP.book_worst_case(self.b.d.get("markets") or {},
                                            self.since) - \
-                    self.own_resting_worst(extra=(slug, sd, p, q))
+                    self.own_resting_worst(
+                        extra=(slug, sd, p, q),
+                        lane="sports" if pstop is not None else None)
                 if RN1_SOCCER:
                     worst += self.rn1_soccer_book_adjust()
                 if worst <= -D(str(PILOT_LOSS_USD)):
                     return "campaign_loss_stop_with_resting:%s<=-%s" % (
                         worst.quantize(D("0.01")), PILOT_LOSS_USD)
+            if pstop is not None:
+                pw = self.portfolio_worst(extra=(slug, sd, p, q))
+                if pw <= -pstop:
+                    return "portfolio_loss_stop_with_resting:%s<=-%s" % (
+                        pw if not pw.is_finite() else
+                        pw.quantize(D("0.01")), pstop)
             # ---- ceilings: everything recorded plus this order
             every = [(rs, rp, rl, False) for rs, rp, rl in rest] + \
                 [(sd, p, q, False)]
@@ -6453,13 +8495,40 @@ class Engine:
             if c["spend"] > D(str(RN1.PER_MARKET_USD)) + tol:
                 return "per_market_spend:%s>%s" % (
                     c["spend"], RN1.PER_MARKET_USD)
-            if c["unmatched"] > D(str(RN1.RESIDUAL_CAP_USD)) + tol:
+            if any(r.get("restored") for r in self.reserved_orders(slug)):
+                # a submission from before a restart is still unresolved
+                # in THIS market: it is counted above at face value, and
+                # nothing new opens here until a reconciled account read
+                # proves what became of it
+                return "reservation_unresolved_after_restart"
+            ucap = self.per_market_unpaired_cap(slug, stage)
+            if c["unmatched"] > D(str(ucap)) + tol:
                 return "per_market_unpaired:%s>%s" % (
-                    c["unmatched"], RN1.RESIDUAL_CAP_USD)
+                    c["unmatched"], ucap)
             if self.rn1_soccer_ok(slug):
                 gw = self.rn1_soccer_group_why(slug, sd, p, q)
                 if gw:
                     return gw
+            if self.mkt is not None:
+                # MARKET-TYPES HOOK: the per-market caps applied to the
+                # whole GAME (all its markets added together), and the
+                # verification re-checked immediately before submission
+                ew = self.mkt_final_why(slug, sd, p, q)
+                if ew:
+                    return ew
+                if MH.is_non_moneyline(slug) and not mk.get("mkt_kind"):
+                    # remembered in the book: this market was admitted
+                    # under the market-types verification (see below)
+                    mk["mkt_kind"] = str((self.mkt.verified(slug) or {}
+                                          ).get("kind") or "line")
+            elif mk.get("mkt_kind"):
+                # MARKET-TYPES HOOK, fail closed on roll-back: a market
+                # admitted under the market-types verification gets NO new
+                # exposure while that verification is not running (flag
+                # removed or misspelt after a restart) -- otherwise it
+                # would keep opening on the older, looser resolver.
+                # Completions returned above and continue.
+                return "market_type:disabled:%s" % mk.get("mkt_kind")
             other = self.rn1_campaign_exposure(exclude=slug)
             if other["spend"] + c["spend"] > \
                     D(str(RN1.TOTAL_SPEND_USD)) + tol:
@@ -6473,6 +8542,104 @@ class Engine:
             return None
         except Exception as exc:                          # noqa: BLE001
             return "gate_error:%s" % type(exc).__name__
+
+    # ---------------------------------------------- MARKET-TYPES HOOKS
+    # Thin delegations to src/pmus_market_hooks.py. With self.mkt None
+    # (PMUS_RN1_MARKET_TYPES=moneyline, the default) each returns at once.
+    def mkt_admit_why(self, slug: str) -> Optional[str]:
+        mt = getattr(self, "mkt", None)
+        if mt is None:
+            return None
+        return mt.admit_why(
+            slug, guard=self.guard,
+            state=(getattr(self.v, "states", {}) or {}).get(slug))
+
+    def mkt_same_event_ok(self, slug: str, other: str) -> bool:
+        mt = getattr(self, "mkt", None)
+        return bool(mt is not None and mt.same_event_ok(slug, other))
+
+    def mkt_event_full(self, slug: str) -> bool:
+        """With several markets of one game allowed: at most
+        PMUS_RN1_EVENT_MAX_MARKETS of them at once."""
+        mt = getattr(self, "mkt", None)
+        if mt is None:
+            return False
+        if mt.max_active and MH.is_non_moneyline(slug) and sum(
+                1 for s_ in self.active()
+                if s_ != slug and MH.is_non_moneyline(s_)) >= mt.max_active:
+            return True          # PMUS_RN1_MKT_MAX_ACTIVE (probe bound)
+        if not mt.multi:
+            return False
+        ek = event_key(slug)
+        held = [s_ for s_ in self.active()
+                if s_ != slug and event_key(s_) == ek]
+        return len(held) + 1 > max(1, mt.event_max)
+
+    def _mkt_resting_of(self, reserved: Mapping[str, list]):
+        def resting_of(s_: str, mk_: Mapping[str, Any]) -> list:
+            rest = [(o["side"], o["px"],
+                     D(o["qty"]) - D(o.get("filled") or "0"),
+                     is_completion_stage(o.get("stage")))
+                    for o in (mk_.get("orders") or {}).values()
+                    if o.get("open")]
+            rest += [(r["side"], r["px"], D(str(r["qty"])),
+                      is_completion_stage(r.get("stage")))
+                     for r in reserved.get(s_, [])]
+            return rest
+        return resting_of
+
+    def mkt_final_why(self, slug: str, side: str, px: Any, qty: Any
+                      ) -> Optional[str]:
+        mt = self.mkt
+        if MH.is_non_moneyline(slug) and getattr(mt, "max_active", 0) and \
+                sum(1 for s_ in self.active() if s_ != slug and
+                    MH.is_non_moneyline(s_)) >= mt.max_active:
+            # PMUS_RN1_MKT_MAX_ACTIVE, again at the gate: selection is what
+            # enforces the probe bound; if more line markets than the bound
+            # are ever in the book (a restart with a lower bound, a path
+            # that skipped selection) none of them gets new exposure
+            return "market_type:max_active:%d" % mt.max_active
+        if MH.is_non_moneyline(slug):
+            why = mt.side_why(
+                slug, side, guard=self.guard,
+                state=(getattr(self.v, "states", {}) or {}).get(slug))
+            if why:
+                return "market_type:" + why
+        reserved: Dict[str, list] = {}
+        for r in self.reserved_orders():
+            reserved.setdefault(str(r.get("slug")), []).append(r)
+        why = MH.event_cap_why(
+            self.b.d.get("markets") or {}, slug, side, px, qty,
+            committed=RN1.committed, event_key=event_key,
+            resting_of=self._mkt_resting_of(reserved),
+            per_market_usd=RN1.PER_MARKET_USD,
+            residual_usd=RN1.RESIDUAL_CAP_USD)
+        if why:
+            mt.stats["event_cap_blocks"] += 1
+        return why
+
+    def mkt_event_figures(self) -> Dict[str, Any]:
+        """Committed spend / unpaired cost per GAME (all of its markets
+        together) for every game holding or resting anything."""
+        out: Dict[str, Any] = {}
+        try:
+            markets = self.b.d.get("markets") or {}
+            reserved: Dict[str, list] = {}
+            for r in self.reserved_orders():
+                reserved.setdefault(str(r.get("slug")), []).append(r)
+            for ek in sorted({event_key(s_) for s_, mk_ in markets.items()
+                              if not mk_.get("done")
+                              and not CR.is_crypto_market(s_, mk_)}):
+                e = MH.event_exposure(
+                    markets, ek, RN1.committed, event_key=event_key,
+                    resting_of=self._mkt_resting_of(reserved))
+                if e["spend"] > 0 or e["unmatched"] > 0:
+                    out[ek] = {"spend": str(e["spend"]),
+                               "unpaired": str(e["unmatched"]),
+                               "markets": e["markets"]}
+        except Exception as exc:                          # noqa: BLE001
+            out["error"] = type(exc).__name__
+        return out
 
     def rn1_campaign_exposure(self, exclude: Optional[str] = None
                               ) -> Dict[str, D]:
@@ -6538,6 +8705,7 @@ class Engine:
         only complete until they drain. Completions are never blocked."""
         others = [s_ for s_, m_ in (self.b.d.get("markets") or {}).items()
                   if s_ != slug and not m_.get("done") and
+                  not CR.is_crypto_market(s_, m_) and
                   self._rn1_slot_holder(m_)]
         if len(others) >= MAX_MARKETS:
             return True
@@ -6633,8 +8801,12 @@ class Engine:
                 return self.rn1_soccer_prob(slug)
             band = self.intl_fair_band(slug)
             if band.get("settled") and band.get("mid") is not None:
-                return DA.probability(band["mid"], band.get("lo"),
-                                      band.get("hi"), source="intl")
+                lo_, hi_, src_ = band.get("lo"), band.get("hi"), "intl"
+                if getattr(self, "mkt", None) is not None:
+                    # MARKET-TYPES HOOK: `book` fair mode can only widen
+                    lo_, hi_, src_ = self.mkt.widen_band(
+                        slug, self.guard, lo_, hi_, src_)
+                return DA.probability(band["mid"], lo_, hi_, source=src_)
             if RN1_DIR_SHARP:
                 st = ((self.b.d.get("sharp_shadow") or {}).get(slug) or {})
                 if st.get("kind") == "soccer3":
@@ -6642,9 +8814,13 @@ class Engine:
                 if st.get("fair_yes") is not None and st.get("t"):
                     age = max(0.0, time.time() - float(st["t"])) + \
                         float(st.get("odds_age_s") or 0.0)
+                    bd = sharp_band_of(st)
+                    if bd is None:
+                        return None        # band required, none stored
                     return DA.probability(
-                        st["fair_yes"], source="sportsbook:%s" % (
-                            st.get("source") or "odds"),
+                        st["fair_yes"], bd[0], bd[1],
+                        source="sportsbook:%s%s" % (
+                            st.get("source") or "odds", bd[2]),
                         age_s=round(age, 1),
                         max_age_s=RN1_DIR_SHARP_MAX_AGE_S,
                         drift_per_s=RN1_DIR_SHARP_DRIFT)
@@ -6781,6 +8957,21 @@ class Engine:
                       "ranked by listing edge (hint only)")
         return out
 
+    def rn1_vol_direction(self, slug: str, now: float) -> int:
+        """RN1_PAUSE_SIDE: sign of the venue YES-mid move over the last
+        VOL_WINDOW_S (latest reading vs the oldest in the window); 0 when
+        unknown."""
+        try:
+            h = [(t_, m_) for t_, m_ in
+                 (getattr(self, "_vol_hist", {}) or {}).get(slug) or ()
+                 if now - t_ <= VOL_WINDOW_S]
+            if len(h) < 2:
+                return 0
+            a, b = D(str(h[0][1])), D(str(h[-1][1]))
+            return 1 if b > a else -1 if b < a else 0
+        except Exception:                                 # noqa: BLE001
+            return 0
+
     def rn1_tf_hedge_price(self, mk: Dict[str, Any], side: str,
                            tg: Dict[str, Any], tick: Any,
                            prob: Optional[Mapping[str, Any]]
@@ -6802,6 +8993,53 @@ class Engine:
                     return None
                 return dict(tg, px=cap, hedge_capped=True)
             return tg
+        except Exception:                                 # noqa: BLE001
+            return tg
+
+    def rn1_tf_inside(self, mk: Dict[str, Any], side: str,
+                      tg: Dict[str, Any], q: Mapping[str, Any],
+                      bbo: Mapping[str, Any], tick: Any,
+                      prob: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+        """See PMUS_RN1_TF_INSIDE (src/pmus_sports_scale.py): the opening
+        or extension re-priced to floor(conservative fair - required edge)
+        when that is at or inside this side's touch. Never above it; never
+        with the other side's bid above the pair cap; never at the ask.
+        No fair or any error: unchanged."""
+        if prob is None:
+            return tg
+        try:
+            from src import pmus_directional_alloc as DA
+            fair_c = DA.fair_for(prob, side, conservative=True)
+            fair_m = DA.fair_for(prob, side, conservative=False)
+            other = "NO" if side == "YES" else "YES"
+            pos = mk.get("pos") or {}
+            unp = max(D(0), D(str(pos.get(side) or 0)) +
+                      D(str(tg.get("qty") or 0)) -
+                      D(str(pos.get(other) or 0)))
+            need = RN1_TF_EDGE_USD + RN1_TF_CONC_USD * unp + (
+                RN1_TF_DOG_EXTRA_USD if fair_m < D("0.5") else D(0))
+            px = SC.inside_price(side, bbo["bid"], bbo["ask"], tick,
+                                 fair_c, need)
+            if px is None or px <= D(str(tg["px"])):
+                return tg
+            # the other side's bid (wanted now or resting) + this one must
+            # stay inside the pair cap
+            others = [D(str(o["px"])) for o in mk["orders"].values()
+                      if o.get("open") and o.get("side") == other]
+            if pos.get(other) and D(str(pos[other])) > D(str(
+                    pos.get(side) or 0)):
+                others.append(D(str(mk["cost"][other])) /
+                              D(str(pos[other])))
+            t = D(str(tick))
+            if others:
+                room = ((D(str(RN1.PAIR_CAP)) - max(others)) / t
+                        ).to_integral_value(rounding="ROUND_FLOOR") * t
+                px = min(px, room)
+            if px <= D(str(tg["px"])) or px < RN1.PX_MIN or \
+                    px > RN1.PX_MAX:
+                return tg
+            return dict(tg, px=px, inside=True, px0=tg["px"],
+                        why="inside_fair_minus_edge")
         except Exception:                                 # noqa: BLE001
             return tg
 
@@ -7822,7 +10060,7 @@ class Engine:
             rate = 0.0
             plan = getattr(self, "_net_choice", None) or {}
             seen = 0
-            for s_ in self.active():
+            for s_ in self.sports_active():
                 if s_ == slug and extra_usd_h:
                     continue
                 per = self.rn1_reward(s_)
@@ -7892,7 +10130,7 @@ class Engine:
                     acc += float(v_) * rn1_reward_cal(s_, per)
             rate, seen = 0.0, 0
             plan = getattr(self, "_net_choice", None) or {}
-            for s_ in self.active():
+            for s_ in self.sports_active():
                 if s_ == slug and extra_usd_h:
                     continue
                 per_s = self.rn1_reward(s_)
@@ -8043,7 +10281,7 @@ class Engine:
                 out.update(ticks=RN1_REWARD_CREDIT_TICKS, why="qualifies")
                 return out
             total = 0.0
-            for s in self.active():
+            for s in self.sports_active():
                 est = (self.b.m(s).get("rn1_reward_est") or {})
                 if time.time() - float(est.get("t") or 0) > \
                         4 * REWARD_WALK_CHECK_S:
@@ -8201,6 +10439,7 @@ class Engine:
             return
         new_block = None
         pause_reason: Optional[str] = None   # see RN1_PAUSE_DEPTH
+        pause_sides: set = set()             # see RN1_PAUSE_SIDE
         if os.getenv(ENABLED_ENV, "").upper() != "YES":
             new_block = "not_enabled"
         elif submission_locked():
@@ -8237,7 +10476,10 @@ class Engine:
             new_block = "open_ev_gate"
         if not new_block and self.ws is not None and \
                 now < float(mk.get("jump_pause_until") or 0):
-            if RN1_PAUSE_DEPTH:
+            if RN1_PAUSE_SIDE:
+                pause_reason = "jump_pause"
+                pause_sides = pause_threatened_sides(mk.get("jump_dir"))
+            elif RN1_PAUSE_DEPTH:
                 pause_reason = "jump_pause"
             else:
                 new_block = "jump_pause"
@@ -8265,7 +10507,12 @@ class Engine:
                 label="price moving fast: opening and extension bids "
                       "pulled until it is calm")
         if not new_block and now < vp:
-            if RN1_PAUSE_DEPTH:
+            if RN1_PAUSE_SIDE:
+                if not pause_reason:
+                    pause_reason = "vol_pause"
+                    pause_sides = pause_threatened_sides(
+                        self.rn1_vol_direction(slug, now))
+            elif RN1_PAUSE_DEPTH:
                 pause_reason = pause_reason or "vol_pause"
             else:
                 new_block = "vol_pause"
@@ -8309,7 +10556,23 @@ class Engine:
             tev = self.rn1_touch_ev_quote(slug, mk, bbo, tick, rng, pq,
                                           qcfg, now)
             qcfg["depth_ticks_side"] = tev["depth_side"]
-        if pause_reason:
+        _pd_side0 = dict(qcfg.get("depth_ticks_side") or {})
+        _pd_dflt0 = int(qcfg.get("depth_ticks", RN1.DEPTH_TICKS))
+        _pd_has_qty, _pd_qty0 = "qty" in qcfg, qcfg.get("qty")
+        _pd_min_side: Dict[str, D] = {}
+        if pause_reason and RN1_PAUSE_SIDE and not RN1_PAUSE_DEPTH:
+            pass            # threatened sides are withheld per side below
+        elif pause_reason and RN1_PAUSE_SIDE and pause_sides != {"YES", "NO"}:
+            # RN1_PAUSE_SIDE + RN1_PAUSE_DEPTH: only the threatened side
+            # rests below where the move has already been
+            pdep = self.rn1_pause_depth(rng, tick)
+            base = qcfg.get("depth_ticks_side") or {}
+            dflt = int(qcfg.get("depth_ticks", RN1.DEPTH_TICKS))
+            qcfg["depth_ticks_side"] = {
+                sd: (max(int(base.get(sd, dflt)), pdep)
+                     if sd in pause_sides else int(base.get(sd, dflt)))
+                for sd in ("YES", "NO")}
+        elif pause_reason:
             # RN1_PAUSE_DEPTH: rest below where the move has already been
             pdep = self.rn1_pause_depth(rng, tick)
             base = qcfg.get("depth_ticks_side") or {}
@@ -8322,6 +10585,25 @@ class Engine:
                 # volatility-adaptive size: the venue minimum while paused
                 qcfg["qty"] = min(D(str(qcfg.get("qty", RN1.QTY))),
                                   max(D(1), D(str(spec["min_qty"]))))
+        if pause_reason and RN1_PAUSE_DEPTH and \
+                not RN1_PAUSE_DEPTH_COMPLETIONS and y != n:
+            # the completing (lighter) side keeps its ordinary price and
+            # size; see RN1_PAUSE_DEPTH_COMPLETIONS
+            _cs = "YES" if n > y else "NO"
+            _os = "NO" if _cs == "YES" else "YES"
+            if "depth_ticks_side" in qcfg:
+                qcfg["depth_ticks_side"] = dict(
+                    qcfg["depth_ticks_side"],
+                    **{_cs: int(_pd_side0.get(_cs, _pd_dflt0))})
+            if RN1_PAUSE_MIN_SIZE and "qty" in qcfg and (
+                    not _pd_has_qty or qcfg["qty"] != _pd_qty0):
+                _pd_min_side[_os] = D(str(qcfg["qty"]))
+                if _pd_has_qty:
+                    qcfg["qty"] = _pd_qty0
+                else:
+                    qcfg.pop("qty", None)
+                qcfg["qty_side"] = dict(qcfg.get("qty_side") or {},
+                                        **{_os: _pd_min_side[_os]})
         if RN1_KEEP_TOL_USD > 0 and not new_block:
             qcfg["keep_tol_usd"] = RN1_KEEP_TOL_USD
             qcfg["keep_px"] = {o["side"]: o["px"]
@@ -8350,6 +10632,15 @@ class Engine:
                         qcfg["adds_priced_externally"] = True
                 except Exception:                         # noqa: BLE001
                     dir_prob = None
+        for _sd, _mq in _pd_min_side.items():
+            # the pause minimum size survives any later per-side sizing
+            _qs = dict(qcfg.get("qty_side") or {})
+            _qs[_sd] = min(D(str(_qs.get(_sd, _mq))), _mq)
+            qcfg["qty_side"] = _qs
+        if SC.PAIR_REOPEN and RN1_TRADING_FIRST and y == n and y > 0:
+            # PMUS_RN1_PAIR_REOPEN: the pair is locked; the side that just
+            # completed it may open again without the refill cooldown
+            qcfg["refill_cooldown_s"] = SC.PAIR_REOPEN_COOLDOWN_S
         self.soccer_note_book(slug, bbo)
         q = RN1.quotes(yes_bid=bbo["bid"], yes_ask=bbo["ask"], tick=tick,
                        pos=mk["pos"], cost=mk["cost"],
@@ -8371,10 +10662,32 @@ class Engine:
                 ks.pop(side, None)
             if tg and tg["role"] != "complete" and new_block:
                 tg = None
+            if tg and tg["role"] != "complete" and RN1_PAUSE_SIDE and \
+                    not RN1_PAUSE_DEPTH and side in pause_sides:
+                q["why_" + side] = str(pause_reason) + ":threatened_side"
+                tg = None
             if tg and tg["role"] != "complete" and pin is not None and \
                     pin.get(slug) not in (None, side):
                 q["why_" + side] = "pinned_other_side"
                 tg = None
+            if tg and tg["role"] != "complete" and self.mkt is not None:
+                # MARKET-TYPES HOOK: a spread/total/prop bid needs a fresh
+                # strict verification, a priced side and (props) a tight
+                # fair; completions are never withheld here
+                mwhy = self.mkt.side_why(
+                    slug, side, guard=self.guard,
+                    state=(getattr(self.v, "states", {}) or {}).get(slug))
+                if mwhy:
+                    q["why_" + side] = "market_type:" + mwhy
+                    tg = None
+            if tg and tg["role"] != "complete" and SC.INSIDE and \
+                    RN1_TRADING_FIRST and not pause_reason:
+                # PMUS_RN1_TF_INSIDE: fair - required edge at or inside
+                # the touch -> bid there (every test below sees that price)
+                if tf_prob is _TF_UNSET:
+                    tf_prob = self.rn1_directional_prob(slug)
+                    self.rn1_tf_note_fair(mk, tf_prob, now)
+                tg = self.rn1_tf_inside(mk, side, tg, q, bbo, tick, tf_prob)
             if tg and tg["role"] != "complete":
                 dwhy = self.depth_block(slug, side)
                 if dwhy:
@@ -8409,6 +10722,17 @@ class Engine:
                     q["why_" + side] = twhy
                     tg = None
             want[side] = tg
+        if SC.INSIDE and all(
+                want.get(s_) is not None and
+                want[s_].get("role") != "complete" for s_ in ("YES", "NO")) \
+                and D(str(want["YES"]["px"])) + D(str(want["NO"]["px"])) > \
+                D(str(RN1.PAIR_CAP)):
+            # two inside openings may not together exceed the pair cap:
+            # both go back to their ordinary (lower) prices
+            for s_ in ("YES", "NO"):
+                if want[s_].get("inside"):
+                    want[s_] = dict(want[s_], px=want[s_]["px0"],
+                                    inside=False, why="pair_cap_inside")
         if RN1_DIRECTIONAL:
             dir_prob = self.rn1_directional(slug, mk, q, want, bbo, tick,
                                             spec["min_qty"], dir_prob,
@@ -8550,6 +10874,20 @@ class Engine:
             # campaign loss stop in force two such opening bids rested
             # behind the completing bid.
             ladder = [l_ for l_ in ladder if l_.get("role") == "complete"]
+        if SC.ON and RN1_TRADING_FIRST and not new_block:
+            # PMUS_RN1_SCALE: the resting-exposure budget decides WHICH
+            # markets rest opening bids under the loss stop and the
+            # unpaired ceiling (completions are never withheld)
+            SC.note_intent(self, _SELF, slug, mk, want, ladder, bbo, tick,
+                           now)
+            if not SC.may_rest(self, _SELF, slug, now):
+                for sd in ("YES", "NO"):
+                    if want.get(sd) is not None and \
+                            want[sd]["role"] != "complete":
+                        want[sd] = None
+                        q["why_" + sd] = "resting_budget"
+                ladder = [l_ for l_ in ladder
+                          if l_.get("role") == "complete"]
         key = json.dumps({s: (None if t is None else
                               [str(t["px"]), str(t["qty"]), t["role"]])
                           for s, t in want.items()} |
@@ -8586,7 +10924,9 @@ class Engine:
                    if RN1_TRADING_FIRST else {}),
                 pause_depth=(None if not pause_reason else
                              {"reason": pause_reason,
-                              "ticks": self.rn1_pause_depth(rng, tick)}),
+                              "ticks": self.rn1_pause_depth(rng, tick),
+                              **({"threatened_sides": sorted(pause_sides)}
+                                 if RN1_PAUSE_SIDE else {})}),
                 fair=(getattr(self, "_rn1_fair", {}) or {}).get(slug),
                 incentive=(getattr(self, "_rn1_inc", {}) or {}).get(slug),
                 reward=bool(self.rn1_reward(slug)),
@@ -8699,6 +11039,18 @@ class Engine:
                     self.b.save()
                     return
         balanced = RN1_RELEASE_BALANCED and y == n and y > 0
+        if SC.ON and RN1_TRADING_FIRST and flat and new_block is None and \
+                not any(want.values()):
+            # PMUS_RN1_SCALE: ARMED -- flat, nothing wanted right now,
+            # nothing blocking this market itself. It keeps its place and
+            # is watched on public data (no signed request); the allocator
+            # releases it only for a better-scoring candidate
+            # (SC.armed_release), not on the 120 s idle clock.
+            mk.setdefault("slot_since", now)
+            mk["armed_since"] = mk.get("armed_since") or now
+            return
+        if SC.ON:
+            mk.pop("armed_since", None)
         if (flat or balanced) and not any(want.values()) and \
                 not account_block:
             idle = mk.setdefault("idle_since", now)
@@ -8725,15 +11077,28 @@ class Engine:
                     reselectable=RN1_RESELECT)
             return
         mk.pop("idle_since", None)
-        for i, (side, tg, _lv) in enumerate(targets):
-            if i in matched or side in wait_sides:
-                continue
-            stage = {"complete": "two_sided_complete",
-                     "extend": "rn1_extend"}.get(tg["role"], "rn1_open")
-            self.place(slug, side, tg["px"], tg["qty"], stage)
+        if BO.ON and hasattr(self.v, "t"):
+            BO.begin(self)
+        try:
+            for i, (side, tg, _lv) in enumerate(targets):
+                if i in matched or side in wait_sides:
+                    continue
+                stage = {"complete": "two_sided_complete",
+                         "extend": "rn1_extend"}.get(tg["role"], "rn1_open")
+                self.place(slug, side, tg["px"], tg["qty"], stage)
+        finally:
+            if BO.ON and BO.collecting(self):
+                BO.flush(self, log)
 
     def step_market(self, slug: str) -> None:
         mk = self.b.m(slug)
+        if CR.is_crypto_market(slug, mk):
+            # crypto reward lane: its own pass, decided BEFORE anything
+            # below runs, so a crypto market never reaches RN1 or the
+            # two-sided path and never makes a gateway read on this loop
+            # (its market data comes from the lane's feed thread).
+            self._crypto_pass(slug, mk)
+            return
         # 1. refresh own orders
         for oid, o in list(mk["orders"].items()):
             if not o.get("open"):
@@ -9216,7 +11581,8 @@ class Engine:
                         now - float(st.get("t") or 0) > SHARP_SHADOW_EVERY_S * 2:
                     continue
                 out.append(tg)
-        return out
+        # MARKET-TYPES HOOK: verified line / prop candidates join the slate
+        return MH.slate(self.mkt, out, self.guard)
 
     def _slate_targets(self) -> list:
         sl = slate()
@@ -9817,8 +12183,8 @@ class Engine:
         completed, audited and counted in every limit as before."""
         out = []
         for s_, m_ in (self.b.d.get("markets") or {}).items():
-            if m_.get("done"):
-                continue
+            if m_.get("done") or CR.is_crypto_market(s_, m_):
+                continue           # a crypto-lane market holds no sports slot
             try:
                 bal = D(str(m_["pos"]["YES"])) == D(str(m_["pos"]["NO"]))
             except Exception:                             # noqa: BLE001
@@ -9858,8 +12224,11 @@ class Engine:
         # still blocks, as before.
         if any(s_ != slug and event_key(s_) == ek and not (
                 self.rn1_soccer_ok(slug) and self.rn1_soccer_ok(s_))
+               and not self.mkt_same_event_ok(slug, s_)  # MARKET-TYPES HOOK
                for s_ in self.active()):
             return False
+        if self.mkt_admit_why(slug) or self.mkt_event_full(slug):
+            return False                             # MARKET-TYPES HOOK
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug) if spec else None
         return bool(spec and bbo and open_prices(
@@ -9951,6 +12320,297 @@ class Engine:
                                 "cannot be released: nothing selected")
             return False
         return True
+
+    # ------------------------------------------- economic slot rotation
+    def open_pace_take(self) -> bool:
+        """RN1_OPEN_PACE_PER_MIN: may one more opening/extension order be
+        submitted now? True records it. Never raises; an error refuses."""
+        try:
+            now = time.monotonic()
+            h = getattr(self, "_open_pace", None)
+            if h is None:
+                h = self._open_pace = []
+            while h and now - h[0] >= 60.0:
+                h.pop(0)
+            if len(h) >= RN1_OPEN_PACE_PER_MIN:
+                self.open_paced = int(getattr(self, "open_paced", 0)) + 1
+                if now - float(getattr(self, "_open_pace_logged", 0.0)) > 60:
+                    self._open_pace_logged = now
+                    log("OPEN_PACED", per_min=RN1_OPEN_PACE_PER_MIN,
+                        deferred_total=self.open_paced,
+                        label="opening/extension not sent: the opening "
+                              "pace is spent; retried on a later pass; "
+                              "completions and cancels are never paced")
+                return False
+            h.append(now)
+            return True
+        except Exception:                                 # noqa: BLE001
+            return False
+
+    def rn1_rotate_edge(self, slug: str, bid: Any, ask: Any) -> Optional[D]:
+        """Best-side pre-reward edge AT the touch (bid, ask) against the
+        READ-ONLY peeked fair, net of the required edge: the same measure
+        the selection ranks by (rn1_tf_listing_edge), on the quotes given.
+        Never calls intl_fair_band. None = no usable fair or quote."""
+        try:
+            fair = self.rn1_tf_peek_fair(slug)
+            if fair is None or bid is None or ask is None:
+                return None
+            bid, ask = D(str(bid)), D(str(ask))
+            if ask <= bid:
+                return None
+            out = []
+            for f_side, px in ((fair, bid), (ONE - fair, ONE - ask)):
+                need = RN1_TF_EDGE_USD + (
+                    RN1_TF_DOG_EXTRA_USD if f_side < D("0.5") else D(0))
+                out.append(f_side - px - need)
+            return max(out)
+        except Exception:                                 # noqa: BLE001
+            return None
+
+    def rn1_rotate_block(self) -> Optional[str]:
+        """Why nothing may rotate in right now: the account-wide blocks of
+        new exposure (the same list _rn1_step applies), else None."""
+        if os.getenv(ENABLED_ENV, "").upper() != "YES":
+            return "not_enabled"
+        if submission_locked():
+            return "submission_lock:" + str(lock_state()["why"])
+        if self.b.d.get("safety_latch"):
+            return "safety_latch"
+        if self.b.total_unmatched() >= TOTAL_CAP:
+            return "total_cap"
+        if self.daily_stopped():
+            return "daily_loss_stop"
+        if self.halt_new_exposure():
+            return "halt_new_exposure"
+        if self.shared_halt() is not None:
+            return "shared_halt"
+        if self.account_risk_blocks() is not None:
+            return "account_risk"
+        if self.pilot_block():
+            return str(self.pilot_block())
+        if self.campaign_marker_mismatch():
+            return "campaign_marker_mismatch"
+        if self.audit_blocks():
+            return str(self.audit_blocks())
+        if not self.account_fresh():
+            return "account_stale"
+        return None
+
+    def rn1_rotate_holder_why(self, slug: str, mk: Mapping[str, Any],
+                              now: float) -> Optional[str]:
+        """Why this tracked market may NOT be rotated out, else None. Only
+        a completely flat market with nothing but opening bids may be."""
+        try:
+            for sd in ("YES", "NO"):
+                if D(str(mk["pos"][sd])) != 0:
+                    return "inventory"
+                if D(str((mk.get("cost") or {}).get(sd) or "0")) != 0:
+                    return "inventory_cost"
+        except Exception:                                 # noqa: BLE001
+            return "position_unreadable"
+        for o in (mk.get("orders") or {}).values():
+            if not o.get("open"):
+                continue
+            if is_completion_stage(o.get("stage")):
+                return "open_completion"
+            try:
+                if D(str(o.get("filled") or "0")) != 0:
+                    return "partial_fill"
+            except Exception:                             # noqa: BLE001
+                return "order_unreadable"
+        if self.reserved_orders(slug):
+            return "in_flight_order"
+        unc = (getattr(self, "_pilot", None) or {}).get("unconfirmed") or ()
+        if slug in unc:
+            return "unconfirmed_fill"
+        if mk.get("phase_now") == PH.KICKOFF:
+            return "kickoff_hold"
+        since = mk.get("slot_since")
+        if since is None:
+            return "hold_unknown"
+        if now - float(since) < RN1_SLOT_ROTATE_MIN_HOLD_S:
+            return "min_hold"
+        if now < float(mk.get("rotate_backoff_until") or 0):
+            return "backoff"
+        return None
+
+    def _rot_note(self, why: str, **kw: Any) -> None:
+        if why != getattr(self, "_rot_logged", None):
+            self._rot_logged = why
+            log("ROTATE_NONE", why=why, **kw)
+
+    def rn1_slot_rotate(self, scored: list, acct: Mapping[str, Any]) -> list:
+        """See RN1_SLOT_ROTATE. Returns the candidate list, with the
+        candidate that was rotated in moved to the front (so the ordinary
+        selection loop takes the freed slot for it). Any error or refusal
+        returns the list unchanged; nothing here places an order."""
+        try:
+            return self._rn1_slot_rotate(scored, acct)
+        except Exception as exc:                          # noqa: BLE001
+            log("ROTATE_ERROR", err="%s:%s" % (type(exc).__name__,
+                                               str(exc)[:160]))
+            return scored
+
+    def _rn1_slot_rotate(self, scored: list,
+                         acct: Mapping[str, Any]) -> list:
+        now = time.time()
+        markets = self.b.d.get("markets") or {}
+        # follow the best-ranked waiting candidates so their fair is known
+        # next pass (public international feed; bounded)
+        cands = [r[2] for r in scored]
+        n_w = max(0, RN1_SLOT_ROTATE_WATCH)
+        known = []
+        for s_ in cands:
+            q_ = (getattr(self, "_tf_listing_quotes", None) or {}).get(s_)
+            e_ = None if q_ is None else self.rn1_rotate_edge(s_, *q_)
+            if e_ is not None:
+                known.append((e_, s_))
+        known.sort(key=lambda x: (-x[0], x[1]))
+        # how long each candidate's edge has been at or over the minimum,
+        # seen pass after pass (in memory only; no fair history is touched)
+        seen = getattr(self, "_rot_seen", None)
+        if seen is None:
+            seen = self._rot_seen = {}
+        ok_now = {s_ for e_, s_ in known
+                  if e_ >= RN1_SLOT_ROTATE_MIN_EDGE_USD}
+        for s_ in [s_ for s_ in seen if s_ not in ok_now]:
+            seen.pop(s_, None)
+        for s_ in ok_now:
+            seen.setdefault(s_, now)
+        keep = [s_ for _e, s_ in known[:max(1, n_w // 2)]] if n_w else []
+        rest = [s_ for s_ in cands if s_ not in keep]
+        k_ = n_w - len(keep)
+        if rest and k_ > 0:
+            i0 = int(getattr(self, "_rot_watch_i", 0)) % len(rest)
+            self._rot_watch_i = i0 + k_
+            keep += (rest[i0:] + rest[:i0])[:k_]
+        self._rot_watch = keep
+        for mk_ in markets.values():
+            # a market tracked before the flag was set starts its hold now
+            if not mk_.get("done") and mk_.get("slot_since") is None:
+                mk_["slot_since"] = now
+        if not scored:
+            return scored
+        claim = self.slot_claimants()
+        if len(claim) < MAX_MARKETS and not self.full():
+            return scored                     # a slot is free: no rotation
+        why = self.rn1_rotate_block()
+        if why:
+            self._rot_note("blocked:" + why)
+            return scored
+        if now - float(getattr(self, "_rot_last", 0.0)) < \
+                RN1_SLOT_ROTATE_GAP_S:
+            return scored
+        if not known:
+            self._rot_note("no_candidate_with_known_edge",
+                           candidates=len(cands))
+            return scored
+        # holders that may be released, worst edge first
+        pool, held = [], {}
+        for s_, m_ in markets.items():
+            if m_.get("done"):
+                continue
+            hw = self.rn1_rotate_holder_why(s_, m_, now)
+            if hw is None:
+                bbo = self.v.bbo(s_)
+                he = None if not bbo else self.rn1_rotate_edge(
+                    s_, bbo["bid"], bbo["ask"])
+                if he is None:
+                    hw = "edge_unknown"
+                else:
+                    pool.append((he, s_))
+            if hw:
+                held[s_] = hw
+        if not pool:
+            self._rot_note("no_rotatable_holder:" + json.dumps(
+                held, sort_keys=True), holders=held)
+            return scored
+        pool.sort(key=lambda x: (x[0], x[1]))
+        h_edge, holder = pool[0]
+        cand = c_edge = None
+        tried = 0
+        for e_, s_ in known:
+            if e_ < RN1_SLOT_ROTATE_MIN_EDGE_USD or \
+                    e_ - h_edge < RN1_SLOT_ROTATE_MARGIN_USD or tried >= 3:
+                break                         # sorted: no later one passes
+            if now - float(seen.get(s_, now)) < RN1_SLOT_ROTATE_PERSIST_S:
+                continue                      # edge not yet persistent
+            tried += 1
+            m_ = markets.get(s_) or {}
+            if now < float(m_.get("rotate_backoff_until") or 0):
+                continue
+            if self.rn1_live_slots_full(s_, [x for x in claim
+                                             if x != holder]):
+                continue
+            if not self._lf_could_select(s_, acct):
+                continue
+            # confirm on the candidate's live book (the listing is a hint)
+            cb = self.v.bbo(s_)
+            le = None if not cb else self.rn1_rotate_edge(
+                s_, cb["bid"], cb["ask"])
+            if le is None or le < RN1_SLOT_ROTATE_MIN_EDGE_USD or \
+                    le - h_edge < RN1_SLOT_ROTATE_MARGIN_USD:
+                continue
+            cand, c_edge = s_, le
+            break
+        if cand is None:
+            self._rot_note("no_candidate_beats_holder", holder=holder,
+                           holder_edge=str(h_edge),
+                           best_candidate=known[0][1],
+                           best_edge=str(known[0][0]),
+                           margin=str(RN1_SLOT_ROTATE_MARGIN_USD))
+            return scored
+        mk = self.b.m(holder)
+        opn = [(oid, o) for oid, o in mk["orders"].items() if o.get("open")]
+        self._rot_last = now
+        try:
+            self._cancel_legs(holder, opn)
+        except Exception as exc:                          # noqa: BLE001
+            mk["rotate_backoff_until"] = now + RN1_SLOT_ROTATE_BACKOFF_S
+            self.b.save()
+            log("ROTATE_KEPT", slug=holder, for_slug=cand,
+                why="cancel_error", err=str(exc)[:160],
+                label="cancel not confirmed: market kept; nothing "
+                      "rotated in")
+            return scored
+        # cancel CONFIRMED before the slot is reused: every leg read back
+        # closed, still flat, nothing in flight
+        kept = self.rn1_rotate_holder_why(holder, mk, now)
+        if kept is None and any(o.get("open")
+                                for o in mk["orders"].values()):
+            kept = "cancel_pending"
+        if kept:
+            mk["rotate_backoff_until"] = now + RN1_SLOT_ROTATE_BACKOFF_S
+            self.b.save()
+            log("ROTATE_KEPT", slug=holder, for_slug=cand, why=kept,
+                pos=mk["pos"],
+                label="a fill raced the cancel or an order is still "
+                      "open: market kept and managed as before; nothing "
+                      "rotated in")
+            return scored
+        held_s = now - float(mk.get("slot_since") or now)
+        mk["done"] = True
+        mk["released_flat"] = now
+        mk["rotated_out"] = now
+        mk["rotate_backoff_until"] = now + RN1_SLOT_ROTATE_BACKOFF_S
+        mk.pop("idle_since", None)
+        mk.pop("slot_since", None)
+        self.b.save()
+        self.rotations = int(getattr(self, "rotations", 0)) + 1
+        self._rot_logged = None
+        log("ROTATED", out=holder, into=cand, out_edge=str(h_edge),
+            in_edge=str(c_edge), margin=str(RN1_SLOT_ROTATE_MARGIN_USD),
+            held_s=round(held_s, 1), cancelled=len(opn),
+            out_tf_last=mk.get("_tf_last"), rotations=self.rotations,
+            backoff_s=RN1_SLOT_ROTATE_BACKOFF_S,
+            reselectable=RN1_RESELECT,
+            label="flat slot holder released for a waiting candidate "
+                  "with a better edge at the touch (pre-reward, net of "
+                  "the required edge; a ranking measure, not P&L). Its "
+                  "opening bids were cancelled and confirmed first.")
+        return [r for r in scored if r[2] == cand] + \
+            [r for r in scored if r[2] != cand]
 
     def rank_by_reward_share(self, scored: list,
                              rn1_rw: Mapping[str, Any]) -> list:
@@ -10112,9 +12772,15 @@ class Engine:
     def guard_tracked(self) -> list:
         """Markets the international feed should follow: the active ones,
         plus the few candidates the ranking is trying to price."""
-        act = list(self.active())
+        act = list(self.sports_active())      # never a crypto-lane market
         out = act + [s for s in getattr(self, "_rank_watch", ())
                      if s not in act]
+        if RN1_SLOT_ROTATE:
+            out += [s for s in getattr(self, "_rot_watch", ())
+                    if s not in out]
+        if SC.ON:
+            out += [s for s in getattr(self, "_scale_watch", ())
+                    if s not in out]
         if RN1_SOCCER:
             if self.guard is not None and getattr(
                     self.guard, "three_way_check", None) is None:
@@ -10154,7 +12820,7 @@ class Engine:
             per_h = usd_h / float(qty)
             active = sum(float((self.b.m(s).get("rn1_reward_est") or {}
                                 ).get("est_usd_per_hour") or 0.0)
-                         for s in self.active())
+                         for s in self.sports_active())
             pays = (active + usd_h) * RN1_REWARD_PROJECT_H + 1e-9 >= \
                 RN1_REWARD_MIN_DAY_USD
             if RN1_REWARD_QUAL_SCOPE in RN1_QUAL_UNIFIED:
@@ -10173,10 +12839,39 @@ class Engine:
             return
         if self.b.total_unmatched() >= TOTAL_CAP:
             return
-        if self.full() and not (RN1.ON and RN1_LIVE_FIRST and
-                                len(self.active()) < MAX_TRACKED):
+        if PUBLIC_RPS_MAX > 0:
+            _pr = getattr(self.v, "public_recent_rps", lambda: None)()
+            if _pr is not None and _pr > PUBLIC_RPS_MAX:
+                self.v.__dict__["_pub_paused"] = \
+                    self.v.__dict__.get("_pub_paused", 0) + 1
+                if time.monotonic() - getattr(self, "_pub_log_at",
+                                              -1e18) > 60:
+                    self._pub_log_at = time.monotonic()
+                    log("select_paused_public_read_rate", recent_rps=_pr,
+                        rps_max=PUBLIC_RPS_MAX,
+                        label="keyless gateway reads over the last 60 s "
+                              "are above PMUS_TWO_SIDED_PUBLIC_RPS_MAX: no "
+                              "new market is ranked or selected; tracked "
+                              "markets are unaffected")
+                if LATE_CUTOFF and self.sports_active() and not self.full():
+                    # selection is what normally reads the live list when
+                    # the slots are not full: a held market's game clock
+                    # (late cutoff, ended) must not go stale because
+                    # selection is paused. One read, as the loop already
+                    # makes when the slots are full.
+                    try:
+                        self.v.live_sports()
+                    except Exception:                     # noqa: BLE001
+                        pass
+                return
+        rot_on = RN1.ON and RN1_SLOT_ROTATE and RN1_TRADING_FIRST
+        scale_on = RN1.ON and SC.ON and RN1_TRADING_FIRST
+        if self.full() and not rot_on and not scale_on and not (
+                RN1.ON and RN1_LIVE_FIRST and
+                len(self.sports_active()) < MAX_TRACKED):
             # RN1_LIVE_FIRST: full slots may still yield to a live or
             # near-start candidate (slot_gate); the tracked bound holds
+            # RN1_SLOT_ROTATE: full slots may rotate (rn1_slot_rotate)
             return
         try:
             targets = self.slate_targets()
@@ -10224,6 +12919,10 @@ class Engine:
             if self.scope_block(slug):
                 _pin_why[slug] = "competition_not_permitted"
                 continue         # outside the owner's scope: no slot
+            _mw = self.mkt_admit_why(slug)   # MARKET-TYPES HOOK
+            if _mw:
+                _pin_why[slug] = "market_type:" + _mw
+                continue
             if OPEN_EV_GATE and OPEN_GATE_ALLOW_SPORTS and \
                     not self.open_gate(slug)["allow"]:
                 _pin_why[slug] = "competition_not_permitted"
@@ -10347,10 +13046,14 @@ class Engine:
             return
         if reward_first_on() and REWARD_ONLY:
             return                     # no rewarded market in band right now
+        if scale_on:
+            scored = SC.armed_release(self, _SELF, scored, log)
+        if rot_on:
+            scored = self.rn1_slot_rotate(scored, acct)
         for _sp, _c, slug in scored:
             if self.full():
                 if not (RN1.ON and RN1_LIVE_FIRST) or \
-                        len(self.active()) >= MAX_TRACKED:
+                        len(self.sports_active()) >= MAX_TRACKED:
                     break
                 # RN1_LIVE_FIRST: only a yield can make room
                 if self.slot_gate(slug, acct) and not self.full():
@@ -10364,7 +13067,8 @@ class Engine:
             self._try_select(slug, acct, rewarded.get(slug))
 
     def rewarded_active(self) -> int:
-        return sum(1 for s in self.active() if self.b.m(s).get("reward"))
+        return sum(1 for s in self.sports_active()
+                   if self.b.m(s).get("reward"))
 
     @staticmethod
     def reselectable(mk: Mapping[str, Any],
@@ -10411,8 +13115,11 @@ class Engine:
         # still blocks, as before.
         if any(s_ != slug and event_key(s_) == ek and not (
                 self.rn1_soccer_ok(slug) and self.rn1_soccer_ok(s_))
+               and not self.mkt_same_event_ok(slug, s_)  # MARKET-TYPES HOOK
                for s_ in self.active()):
             return False
+        if self.mkt_admit_why(slug) or self.mkt_event_full(slug):
+            return False                             # MARKET-TYPES HOOK
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug) if spec else None
         if not spec or not bbo or open_prices(bbo["bid"], bbo["ask"],
@@ -10431,6 +13138,8 @@ class Engine:
                       "record, so its orders, fills and costs carry on")
         if slug in self._game_start:
             mk["game_start"] = self._game_start[slug]
+        if RN1_SLOT_ROTATE:
+            mk["slot_since"] = time.time()
         if rp:
             mk["reward"] = rp
             if reward_first_on():
@@ -10815,6 +13524,8 @@ class Engine:
         bs = PNL.book_settled(mk_all)
         self.pilot_meter(mine, mk_all,
                          venue_net=getattr(self, "_venue_net", None))
+        self.crypto_meter(mine, mk_all,
+                          venue_net=getattr(self, "_venue_net", None))
         since = self.b.d.get("recovery_since")
         bs_new = PNL.book_settled(mk_all, since=since) if since else None
         settled_margin = D(PNL.book_economics(
@@ -11085,6 +13796,7 @@ class Engine:
                 (e.get("rows_detail") or [])[:50]],
             error=e.get("error"),
             label="venue /v1/incentives/earnings; ONLY credited_usd is money")
+        self.crypto_reward_credits(e)
         return bool(e.get("ok"))
 
     def report(self) -> None:
@@ -11098,6 +13810,28 @@ class Engine:
             "jump_pauses": self.jump_pauses}
         if self.guard is not None:
             extra["intl_guard"] = self.guard.status()
+        if getattr(self, "mkt_shadow", None) is not None:
+            extra["market_shadow"] = self.mkt_shadow.status()
+        if self.mkt is not None:                     # MARKET-TYPES HOOK
+            extra["market_types"] = dict(
+                self.mkt.status(), events_at_risk=self.mkt_event_figures())
+        if RN1_SLOT_ROTATE:
+            extra["slot_rotate"] = {
+                "rotations": int(getattr(self, "rotations", 0)),
+                "watched": list(getattr(self, "_rot_watch", ()) or ()),
+                "last_none": getattr(self, "_rot_logged", None)}
+        if RN1_OPEN_PACE_PER_MIN > 0:
+            extra["open_pace"] = {
+                "per_min": RN1_OPEN_PACE_PER_MIN,
+                "deferred": int(getattr(self, "open_paced", 0))}
+        if SC.ON or SC.INSIDE or SC.PAIR_REOPEN:
+            extra["scale"] = SC.report(self)
+        if BO.ON or BO.CANCEL_ON:
+            extra["batch"] = dict(getattr(self, "batch_stats", None) or {},
+                                  on=BO.ON, cancel_on=BO.CANCEL_ON)
+        if PWS.ON:
+            extra["private_ws"] = None if getattr(self, "pws", None) is \
+                None else self.pws.status()
         _bud = getattr(getattr(self.v, "t", None), "budget", None)
         if _bud is not None:
             extra = dict(extra, venue_requests=_bud.report())
@@ -11146,8 +13880,8 @@ class Engine:
             caps={"per_market": PER_MARKET_CAP, "total": TOTAL_CAP,
                   "markets": MAX_MARKETS, "pair_cap": PAIR_CAP, "qty": QTY},
             rewards_enabled=rewards_on(),
-            rewarded_active=sum(1 for s in self.active()
-                                if self.b.m(s).get("reward")),
+            rewarded_active=self.rewarded_active(),
+            crypto=self.crypto_status(),
             reward_caps={"qty": REWARD_QTY,
                          "per_market_lone_leg": REWARD_PER_MARKET_CAP},
             reward_first=reward_first_on(),
@@ -11189,6 +13923,9 @@ class Engine:
             log("drift_seed", **seed, label="measured completion drift "
                 "preloaded for sports with no live history")
         log("boot", rn1=({"on": True, **RN1.cfg()} if RN1.ON else {"on": False}),
+            crypto=({"on": True, **CR.cfg(), "arm": CR.arm_state(time.time()),
+                     "combined_max_exposure_usd": CR.combined_cap()}
+                    if CR.ON else {"on": False}),
             safeguards=safeguards_cfg(),
             recovery={"on": RECOVERY_ON, "taker": RECOVERY_TAKER, "lean": RECOVERY_LEAN,
                               "shared_policy": completion_policy_live(),
@@ -11282,6 +14019,7 @@ class Engine:
                         last_sel = time.monotonic()    # no new markets
                     elif acc is not None:
                         self.select(acc)
+                        self.select_crypto(acc)
                         last_sel = time.monotonic()
                     else:                          # retry sooner, not every pass
                         last_sel = time.monotonic() - 20 + ACCOUNT_RETRY_S
@@ -11428,8 +14166,18 @@ def registry_doc(book: "Book", clock=None) -> Dict[str, Any]:
             # True ONLY under the lane's own independent lock (above); the
             # shared halt is deliberately NOT counted, since a reset that
             # proved "disabled" via the very latch it clears proves nothing
-            "submission_disabled": fully_locked() or bool(
+            "submission_disabled": (fully_locked() and
+                                    not crypto_lane_noted(now)) or bool(
                 book.d.get("safety_latch")),
+            # only while the crypto lane window is in force (the document
+            # is unchanged otherwise): SPORTS is still fully locked, and a
+            # reader must not take "submission_disabled: false" to mean
+            # sports orders may rest
+            **({"crypto_lane_window": True,
+                "sports_submission_disabled": True,
+                "submission_enabled_for": ["crypto_open", "crypto_complete"]}
+               if fully_locked() and crypto_lane_noted(now)
+               and not book.d.get("safety_latch") else {}),
             "safety_latch": book.d.get("safety_latch") or None,
             "loop_idle_s": (None if _idle is None else round(_idle, 1)),
             "loop_stalled": _stalled,
@@ -11437,6 +14185,9 @@ def registry_doc(book: "Book", clock=None) -> Dict[str, Any]:
                 None if order_service_idle_s(now) is None
                 else round(order_service_idle_s(now), 1)),
             "orders": rows,
+            **({"pending_intents": BO.pending_intents(book)}
+               if BO.ON else {}),
+            **_registry_reservations(book),
             "loop_last_progress_utc": (None if _LOOP["beat"] is None
                                        else _iso_precise(_LOOP["beat"])),
             "as_of_utc": now_iso(),
@@ -11588,7 +14339,8 @@ def main() -> int:
             if TAPE is not None:
                 venue.ws.tape_fn = TAPE.book
             venue.ws.set_slugs([s for s, mk in book.d["markets"].items()
-                                if not mk.get("done")])
+                                if not mk.get("done")
+                                and not CR.is_crypto_market(s, mk)])
             venue.ws.start()
             log("ws_enabled", jump_ticks=JUMP_TICKS, jump_pause_s=JUMP_PAUSE_S,
                 fresh_s=venue.ws.fresh_s)
@@ -11596,6 +14348,18 @@ def main() -> int:
             venue.ws = None
             log("ws_error", err=f"{type(exc).__name__}:{str(exc)[:160]}",
                 fallback="gateway_poll_only")
+    if PWS.ON:
+        try:
+            venue.pws = PWS.OrderStream(log=log)
+            venue.pws.start()
+            log("private_ws_enabled", stale_s=venue.pws.stale_s,
+                exact_every_s=PWS.EXACT_EVERY_S,
+                fallback="open-order list and exact reads, as without it")
+        except Exception as exc:                         # noqa: BLE001
+            venue.pws = None
+            log("private_ws_error",
+                err=f"{type(exc).__name__}:{str(exc)[:160]}",
+                fallback="polling_only")
     start_xv_paper(venue)
     start_intl_guard(venue)
     start_combo_study(venue)

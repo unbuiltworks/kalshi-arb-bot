@@ -832,8 +832,21 @@ class IntlGuard(_IntlSocket):
             self.tokens = want
             self._asset_slug = {t: s for s, t in want.items()}
 
+    #: MARKET-TYPES HOOK (src/pmus_market_hooks.py): slug -> None (resolve
+    #: as before) or (True, token | None) for a market only it may resolve.
+    resolver_override: Optional[Callable] = None
+
     def _resolve_one(self, slug: str) -> None:
         tok = None
+        ov = self.resolver_override
+        if ov is not None:
+            try:
+                hit = ov(slug)
+            except Exception:                             # noqa: BLE001
+                hit = (True, None)
+            if hit is not None:
+                self.resolved[slug] = hit[1]
+                return
         try:
             md = self.pm_get(f"/v1/market/slug/{slug}") or {}
             m = md.get("market") if isinstance(md, Mapping) and \

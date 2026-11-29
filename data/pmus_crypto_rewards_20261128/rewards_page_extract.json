@@ -1,0 +1,95 @@
+{
+ "source": "https://polymarket.us/rewards (public page, fetched 2026-11-28 ~20:50Z, unsigned GET)",
+ "definitions_text": "Liquidity rewards Earn rewards for placing resting limit orders that add liquidity. Every second, each resting order is scored \u2014 score = discount factor ^ (ticks from best price) \u00d7 size \u2014 and each program's reward pool is split pro-rata by score. Programs with a max spread only pay a second when both sides of the book reach target size and each side's size-adjusted price is within that max spread of the midpoint. Choose a category, then narrow by subcategory; expand a program to see its markets. Reward pool The total amount paid out for a time period, shared across the program's markets \u2014 never summed per market. Discount factor How sharply orders away from the best price are penalized \u2014 at 0.30, each tick from the best price cuts an order's score to 30%. Target size The minimum contracts that must be resting on a side of the book for that side to qualify. Programs with a max spread need that on both sides in the same second. Max spread Where set, how far each side's size-adjusted price may sit from the midpoint for a second to pay. Shown in cents: 3.5\u00a2 from mid is a 7\u00a2 gap between the two sides. Programs without one show \u2014. Time period The window in the event's lifecycle (early, day-of, live, daily) with its own reward pool.",
+ "crypto_updown_programmes": [
+  {
+   "programId": "crypto_btc_updown_1d_20261110",
+   "name": "Crypto BTC Updown 1D",
+   "category": "CRY",
+   "subcategories": [
+    "BTC"
+   ],
+   "period": "daily_event",
+   "rewardPool": 400,
+   "discountFactor": 0.3,
+   "targetSize": 10000,
+   "maxSpread": "0.03",
+   "symbols": [
+    {
+     "slug": "cpc-btc-updown-1d-2026-11-27-2200z"
+    }
+   ]
+  },
+  {
+   "programId": "crypto_alt_updown_1d_20261110",
+   "name": "Crypto ALT Updown 1D",
+   "category": "CRY",
+   "subcategories": [
+    "ETH",
+    "SOL",
+    "XRP"
+   ],
+   "period": "daily_event",
+   "rewardPool": 150,
+   "discountFactor": 0.3,
+   "targetSize": 2000,
+   "maxSpread": "0.05",
+   "symbols": [
+    {
+     "slug": "cpceth-eth-updown-1d-2026-11-27-2200z"
+    },
+    {
+     "slug": "cpcsol-sol-updown-1d-2026-11-27-2200z"
+    },
+    {
+     "slug": "cpcxrp-xrp-updown-1d-2026-11-27-2200z"
+    }
+   ]
+  },
+  {
+   "programId": "crypto_btc_updown_1h_20261110",
+   "name": "Crypto BTC Updown 1H",
+   "category": "CRY",
+   "subcategories": [
+    "BTC"
+   ],
+   "period": "daily_event",
+   "rewardPool": 25,
+   "discountFactor": 0.3,
+   "targetSize": 5000,
+   "maxSpread": "0.03",
+   "symbols": [
+    {
+     "slug": "cpc-btc-updown-1h-2026-11-28-1900z"
+    }
+   ]
+  },
+  {
+   "programId": "crypto_alt_updown_1h_20261110",
+   "name": "Crypto ALT Updown 1H",
+   "category": "CRY",
+   "subcategories": [
+    "ETH",
+    "SOL",
+    "XRP"
+   ],
+   "period": "daily_event",
+   "rewardPool": 8,
+   "discountFactor": 0.3,
+   "targetSize": 1000,
+   "maxSpread": "0.05",
+   "symbols": [
+    {
+     "slug": "cpceth-eth-updown-1h-2026-11-28-1900z"
+    },
+    {
+     "slug": "cpcsol-sol-updown-1h-2026-11-28-1900z"
+    },
+    {
+     "slug": "cpcxrp-xrp-updown-1h-2026-11-28-1900z"
+    }
+   ]
+  }
+ ],
+ "note": "symbols listed for the hourly programmes were the 1900z window at 20:50Z: the page shows the same lagging snapshot as /v1/incentives"
+}

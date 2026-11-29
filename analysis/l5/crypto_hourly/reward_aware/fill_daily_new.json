@@ -1,0 +1,350 @@
+{
+ "res": {
+  "btc_1d_k0_through": {
+   "quote_hours": 0.91,
+   "fills": 4,
+   "contracts_per_hour_both_sides": 8.81,
+   "mo60_per_contract": -0.0063,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": -0.055,
+   "pair_completion_prob": 0.25,
+   "settle_se": null,
+   "windows": 0
+  },
+  "btc_1d_k0_vol_confirmed": {
+   "quote_hours": 0.91,
+   "fills": 18,
+   "contracts_per_hour_both_sides": 33.81,
+   "mo60_per_contract": 0.008,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": 0.27,
+   "pair_completion_prob": 0.556,
+   "settle_se": null,
+   "windows": 0
+  },
+  "btc_1d_k1_through": {
+   "quote_hours": 0.91,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "btc_1d_k1_vol_confirmed": {
+   "quote_hours": 0.91,
+   "fills": 9,
+   "contracts_per_hour_both_sides": 16.16,
+   "mo60_per_contract": 0.011,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": 0.177,
+   "pair_completion_prob": 0.667,
+   "settle_se": null,
+   "windows": 0
+  },
+  "btc_1d_k2_through": {
+   "quote_hours": 0.91,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "btc_1d_k2_vol_confirmed": {
+   "quote_hours": 0.91,
+   "fills": 2,
+   "contracts_per_hour_both_sides": 4.4,
+   "mo60_per_contract": 0.0125,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": 0.055,
+   "pair_completion_prob": 0.5,
+   "settle_se": null,
+   "windows": 0
+  },
+  "eth_1d_k0_through": {
+   "quote_hours": 0.91,
+   "fills": 2,
+   "contracts_per_hour_both_sides": 4.4,
+   "mo60_per_contract": -0.02,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": -0.088,
+   "pair_completion_prob": 0.0,
+   "settle_se": null,
+   "windows": 0
+  },
+  "eth_1d_k0_vol_confirmed": {
+   "quote_hours": 0.91,
+   "fills": 8,
+   "contracts_per_hour_both_sides": 16.85,
+   "mo60_per_contract": 0.0061,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": 0.103,
+   "pair_completion_prob": 0.75,
+   "settle_se": null,
+   "windows": 0
+  },
+  "eth_1d_k1_through": {
+   "quote_hours": 0.91,
+   "fills": 2,
+   "contracts_per_hour_both_sides": 4.4,
+   "mo60_per_contract": -0.01,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": -0.044,
+   "pair_completion_prob": 0.5,
+   "settle_se": null,
+   "windows": 0
+  },
+  "eth_1d_k1_vol_confirmed": {
+   "quote_hours": 0.91,
+   "fills": 4,
+   "contracts_per_hour_both_sides": 8.27,
+   "mo60_per_contract": 0.0097,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": 0.08,
+   "pair_completion_prob": 0.75,
+   "settle_se": null,
+   "windows": 0
+  },
+  "eth_1d_k2_through": {
+   "quote_hours": 0.91,
+   "fills": 1,
+   "contracts_per_hour_both_sides": 2.2,
+   "mo60_per_contract": -0.005,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": -0.011,
+   "pair_completion_prob": 0.0,
+   "settle_se": null,
+   "windows": 0
+  },
+  "eth_1d_k2_vol_confirmed": {
+   "quote_hours": 0.91,
+   "fills": 1,
+   "contracts_per_hour_both_sides": 2.2,
+   "mo60_per_contract": 0.005,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": 0.011,
+   "pair_completion_prob": 1.0,
+   "settle_se": null,
+   "windows": 0
+  },
+  "sol_1d_k0_through": {
+   "quote_hours": 0.88,
+   "fills": 1,
+   "contracts_per_hour_both_sides": 2.26,
+   "mo60_per_contract": -0.01,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": -0.023,
+   "pair_completion_prob": 0.0,
+   "settle_se": null,
+   "windows": 0
+  },
+  "sol_1d_k0_vol_confirmed": {
+   "quote_hours": 0.88,
+   "fills": 5,
+   "contracts_per_hour_both_sides": 8.58,
+   "mo60_per_contract": 0.0582,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": 0.499,
+   "pair_completion_prob": 0.8,
+   "settle_se": null,
+   "windows": 0
+  },
+  "sol_1d_k1_through": {
+   "quote_hours": 0.88,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "sol_1d_k1_vol_confirmed": {
+   "quote_hours": 0.88,
+   "fills": 2,
+   "contracts_per_hour_both_sides": 2.06,
+   "mo60_per_contract": 0.0149,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": 0.031,
+   "pair_completion_prob": 0.5,
+   "settle_se": null,
+   "windows": 0
+  },
+  "sol_1d_k2_through": {
+   "quote_hours": 0.88,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "sol_1d_k2_vol_confirmed": {
+   "quote_hours": 0.88,
+   "fills": 1,
+   "contracts_per_hour_both_sides": 2.0,
+   "mo60_per_contract": 0.025,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": 0.05,
+   "pair_completion_prob": 1.0,
+   "settle_se": null,
+   "windows": 0
+  },
+  "xrp_1d_k0_through": {
+   "quote_hours": 0.85,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "xrp_1d_k0_vol_confirmed": {
+   "quote_hours": 0.85,
+   "fills": 9,
+   "contracts_per_hour_both_sides": 10.29,
+   "mo60_per_contract": 0.0191,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": 0.196,
+   "pair_completion_prob": 0.667,
+   "settle_se": null,
+   "windows": 0
+  },
+  "xrp_1d_k1_through": {
+   "quote_hours": 0.85,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "xrp_1d_k1_vol_confirmed": {
+   "quote_hours": 0.85,
+   "fills": 5,
+   "contracts_per_hour_both_sides": 8.15,
+   "mo60_per_contract": 0.0117,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": 0.095,
+   "pair_completion_prob": 1.0,
+   "settle_se": null,
+   "windows": 0
+  },
+  "xrp_1d_k2_through": {
+   "quote_hours": 0.85,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "xrp_1d_k2_vol_confirmed": {
+   "quote_hours": 0.85,
+   "fills": 5,
+   "contracts_per_hour_both_sides": 8.15,
+   "mo60_per_contract": 0.0217,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": 0.177,
+   "pair_completion_prob": 1.0,
+   "settle_se": null,
+   "windows": 0
+  }
+ },
+ "windows": {
+  "cpceth-eth-updown-1d-2026-11-28-2200z": [
+   [
+    1795903200.0,
+    1795989600.0
+   ],
+   null,
+   111
+  ],
+  "cpc-btc-updown-1d-2026-11-28-2200z": [
+   [
+    1795903200.0,
+    1795989600.0
+   ],
+   null,
+   110
+  ],
+  "cpcsol-sol-updown-1d-2026-11-28-2200z": [
+   [
+    1795903200.0,
+    1795989600.0
+   ],
+   null,
+   107
+  ],
+  "cpcxrp-xrp-updown-1d-2026-11-28-2200z": [
+   [
+    1795903200.0,
+    1795989600.0
+   ],
+   null,
+   103
+  ]
+ }
+}

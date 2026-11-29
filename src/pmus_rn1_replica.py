@@ -662,6 +662,27 @@ def committed(pos: Mapping[str, Any], cost: Mapping[str, Any],
     return {"spend": worst_s, "unmatched": worst_u}
 
 
+def resting_loss_add(pos: Mapping[str, Any], resting: Any = ()) -> D:
+    """The most one market's resting bids can take off its worst SETTLEMENT
+    result, exactly. Held y YES / n NO for `paid`: the worst result is
+    min(y, n) - paid. Each bid fills or not; a bid on the winning side only
+    gains (price < $1), so the worst case for each outcome is every bid on
+    the LOSING side filling and none on the winning side:
+        min(y - no_bid_usd, n - yes_bid_usd) - paid.
+    The difference is
+        max(no_bid_usd - max(0, y - n), yes_bid_usd - max(0, n - y)) >= 0.
+    A 50-50 settlement is the mean of the two outcomes for any fill set, so
+    it is never worse than the worse of them. Independent of what was paid.
+    `resting` holds (side, px, qty_left, ...) tuples."""
+    y, n = D(str(pos.get("YES") or 0)), D(str(pos.get("NO") or 0))
+    usd = {"YES": ZERO, "NO": ZERO}
+    for r in resting:
+        sd = "YES" if str(r[0]).upper() == "YES" else "NO"
+        usd[sd] += D(str(r[1])) * D(str(r[2]))
+    return max(ZERO, usd["NO"] - max(ZERO, y - n),
+               usd["YES"] - max(ZERO, n - y))
+
+
 def unmatched_usd(pos: Mapping[str, Any], cost: Mapping[str, Any]) -> D:
     """Cost of the unpaired shares (heavier side at its average)."""
     y, n = D(str(pos.get("YES") or 0)), D(str(pos.get("NO") or 0))

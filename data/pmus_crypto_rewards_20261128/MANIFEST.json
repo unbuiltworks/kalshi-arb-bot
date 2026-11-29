@@ -1,0 +1,18 @@
+{
+ "labels": "RESEARCH DATA -- public venue facts, programme rows and BOOK STATE ONLY. Never a fill of ours, never P&L, never a reward. Nothing here is PAID evidence: no authenticated earnings row exists for a crypto market.",
+ "source": "https://gateway.polymarket.us, https://docs.polymarket.us and https://polymarket.us/rewards -- public unsigned GETs, no credentials, 2026-11-28 20:25Z to 22:55Z (follow-up daily sample 2026-11-29 00:52Z onward where present)",
+ "files": {
+  "books.jsonl.gz": "GET /v1/markets/<slug>/book every 30 s for the open hourly and the open daily up/down market of BTC, ETH, SOL, XRP: every level (bids, offers as [price, qty]), market state and the venue's stats (sharesTraded, lastTradePx, openInterest). Hourly windows 2000z (from 20:25Z), 2100z (whole), 2200z (to 22:55Z); daily window 2026-11-27-2200z (its last 95 minutes) and 2026-11-28-2200z (its first 55 minutes).",
+  "books_daily_followup.jsonl.gz": "same read, daily window 2026-11-28-2200z about three hours in (present only if the follow-up ran)",
+  "incent.jsonl.gz": "GET /v1/incentives?symbols=... every 60 s: one batch of 24 slugs (previous/current/next hourly and daily of each asset), one batch of the 4 open hourly, one of the 4 open daily, and each of those 8 alone (kind = batch_all / batch_hcur / batch_dcur / single)",
+  "qinc.jsonl.gz": "GET /v1/incentives?query=updown-1h and ?query=updown-1d (documented substring filter, page_size 200) every 15 s: each row [slug, instrumentState, eventStartTime, timePeriods]",
+  "mkt.jsonl.gz": "GET /v1/market/slug/<slug> every 60 s: status, outcomePrices, assetPriceTerms priceToBeat / settlementPrice / windowStart / windowEnd, feeCoefficient, minimumTradeQty",
+  "index_1s.jsonl.gz": "GET /v1/asset-prices/history?assets=crypto:{btc,eth,sol,xrp}&bucket=ASSET_PRICE_BUCKET_1S every 20 s: [unix second, close, tickCount]",
+  "incentives_symbol_sweep.json": "one sweep (20:36Z) of every hourly and daily up/down slug since 2026-11-09 through +30 h, 2,112 slugs: 8 rows came back",
+  "index_vs_price_to_beat_2000z.json / _2100z.json": "average of the 60 one-second closes in [T-60, T) against the venue's stamped priceToBeat",
+  "rewards_page_extract.json": "the definitions text and the four crypto up/down programme objects embedded in polymarket.us/rewards",
+  "venue_docs/": "docs.polymarket.us pages as served (.md): liquidity incentives, fees, incentives API, asset prices API, crypto schema, crypto FAQs"
+ },
+ "not_available": "authenticated /v1/incentives/earnings (not reachable from the research sandbox); CF Benchmarks' own feed (cfbenchmarks.com and exchange spot APIs are refused by the sandbox proxy); any crypto fill or reward of the account",
+ "analysis": "analysis/l5/crypto_hourly/reward_aware/ (scripts and result summaries); packet analysis/l5/crypto_hourly/CRYPTO_REWARD_PACKET_20261128.md"
+}

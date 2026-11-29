@@ -1,0 +1,264 @@
+{
+ "res": {
+  "eth_1d_k0_through": {
+   "quote_hours": 0.33,
+   "fills": 3,
+   "contracts_per_hour_both_sides": 18.01,
+   "mo60_per_contract": -0.005,
+   "settle_per_contract": 0.73,
+   "settled_contracts": 6.0,
+   "settle_usd_per_hour": 13.145,
+   "mo60_usd_per_hour": -0.06,
+   "pair_completion_prob": 0.0,
+   "settle_se": 0.0094,
+   "windows": 1
+  },
+  "eth_1d_k0_vol_confirmed": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "eth_1d_k1_through": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "eth_1d_k1_vol_confirmed": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "eth_1d_k2_through": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "eth_1d_k2_vol_confirmed": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "sol_1d_k0_through": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "sol_1d_k0_vol_confirmed": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "sol_1d_k1_through": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "sol_1d_k1_vol_confirmed": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "sol_1d_k2_through": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "sol_1d_k2_vol_confirmed": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "xrp_1d_k0_through": {
+   "quote_hours": 0.33,
+   "fills": 1,
+   "contracts_per_hour_both_sides": 6.0,
+   "mo60_per_contract": -0.035,
+   "settle_per_contract": -0.29,
+   "settled_contracts": 2.0,
+   "settle_usd_per_hour": -1.741,
+   "mo60_usd_per_hour": -0.21,
+   "pair_completion_prob": 0.0,
+   "settle_se": 0.0,
+   "windows": 1
+  },
+  "xrp_1d_k0_vol_confirmed": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "xrp_1d_k1_through": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "xrp_1d_k1_vol_confirmed": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "xrp_1d_k2_through": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  },
+  "xrp_1d_k2_vol_confirmed": {
+   "quote_hours": 0.33,
+   "fills": 0,
+   "contracts_per_hour_both_sides": 0.0,
+   "mo60_per_contract": null,
+   "settle_per_contract": null,
+   "settled_contracts": 0.0,
+   "settle_usd_per_hour": null,
+   "mo60_usd_per_hour": null,
+   "pair_completion_prob": null,
+   "settle_se": null,
+   "windows": 0
+  }
+ },
+ "windows": {
+  "cpceth-eth-updown-1d-2026-11-21-2200z": [
+   [
+    1795298400.0,
+    1795384800.0
+   ],
+   1.0,
+   115
+  ],
+  "cpcxrp-xrp-updown-1d-2026-11-21-2200z": [
+   [
+    1795298400.0,
+    1795384800.0
+   ],
+   0.0,
+   115
+  ],
+  "cpcsol-sol-updown-1d-2026-11-21-2200z": [
+   [
+    1795298400.0,
+    1795384800.0
+   ],
+   1.0,
+   115
+  ]
+ }
+}

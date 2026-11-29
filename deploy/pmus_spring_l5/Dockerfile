@@ -125,8 +125,29 @@ COPY src/pmus_sports_sharp.py src/pmus_sports_sharp.py
 COPY src/pmus_sports_line_fair.py src/pmus_sports_line_fair.py
 COPY src/pmus_sports_soccer_fair.py src/pmus_sports_soccer_fair.py
 COPY src/pmus_soccer_integration.py src/pmus_soccer_integration.py
+# Market types (29 Nov, #251): classification + strict cross-venue resolution
+# of spreads / totals / props, and the controller hooks. pmus_market_hooks is
+# imported at module scope by pmus_sports_two_sided, so both must be in the
+# image or the engine cannot boot. Inert unless PMUS_RN1_MARKET_TYPES adds a
+# type (default "moneyline").
+# pmus_devig: Shin + multiplicative de-vig band, imported lazily by
+# pmus_sports_line_fair (sportsbook line fairs; shadow only).
+COPY src/pmus_devig.py src/pmus_devig.py
+COPY src/pmus_market_types.py src/pmus_market_types.py
+COPY src/pmus_market_hooks.py src/pmus_market_hooks.py
+# Market shadow (PMUS_RN1_MKT_SHADOW, default off): would-quote logging for
+# spreads / totals with no order path. Imported by the engine at start-up.
+COPY src/pmus_market_shadow.py src/pmus_market_shadow.py
 COPY src/pmus_combo_maker.py src/pmus_combo_maker.py
 COPY src/pmus_rn1_replica.py src/pmus_rn1_replica.py
+# daily-crypto reward lane (2026-11-22): imported at module scope by
+# pmus_sports_two_sided, so the image must carry it. Default OFF, disarmed.
+COPY src/pmus_crypto_rewards.py src/pmus_crypto_rewards.py
+COPY src/pmus_crypto_tape.py src/pmus_crypto_tape.py
+COPY src/pmus_crypto_feed.py src/pmus_crypto_feed.py
+# reward economics evaluator, imported by pmus_crypto_rewards.opportunity
+COPY src/pmus_crypto_reward_economics.py src/pmus_crypto_reward_economics.py
+COPY src/pmus_crypto_period_identity.py src/pmus_crypto_period_identity.py
 # Imported lazily by pmus_sports_two_sided.py when PMUS_RN1_DURATION_RANK /
 # PMUS_RN1_LIVE_FIRST, PMUS_RN1_REWARD_CALIBRATION and PMUS_ECONOMICS_REPORT
 # are on. LIVE 2026-11-27 12:47Z: 1c1d546b6 shipped without them and the
@@ -137,6 +158,17 @@ COPY src/pmus_campaign_economics.py src/pmus_campaign_economics.py
 # Imported lazily when PMUS_RN1_DIRECTIONAL=1 (directional allocation).
 COPY src/pmus_directional_alloc.py src/pmus_directional_alloc.py
 COPY src/pmus_request_budget.py src/pmus_request_budget.py
+# 29 Nov 2026 scaling work (analysis/l5/sports/SCALING_20261129.md). All
+# four are imported at module scope by pmus_sports_two_sided, so the image
+# must carry them or the controller cannot boot. Each ships DARK: the
+# priority request scheduler (PMUS_TWO_SIDED_REQ_SCHED), batched order
+# entry / cancel (PMUS_TWO_SIDED_BATCH, _BATCH_CANCEL), the read-only
+# private order stream (PMUS_TWO_SIDED_PRIVATE_WS) and the scale allocator
+# (PMUS_RN1_SCALE, PMUS_RN1_TF_INSIDE, PMUS_RN1_PAIR_REOPEN).
+COPY src/pmus_request_scheduler.py src/pmus_request_scheduler.py
+COPY src/pmus_batch_orders.py src/pmus_batch_orders.py
+COPY src/pmus_private_ws.py src/pmus_private_ws.py
+COPY src/pmus_sports_scale.py src/pmus_sports_scale.py
 COPY src/pmus_pilot_pnl.py src/pmus_pilot_pnl.py
 COPY src/pmus_fill_markout.py src/pmus_fill_markout.py
 COPY src/pmus_sports_phase.py src/pmus_sports_phase.py

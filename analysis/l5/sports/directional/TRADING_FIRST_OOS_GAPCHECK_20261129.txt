@@ -1,0 +1,16 @@
+
+=== max_gap_s = None (UNCORRECTED, for reference only) ===
+[touch] A baseline (no trading-first)              settled   -9.19 (matched +11.89 residual  -21.08) fills 309 | vs A  +0.00 +/- 0.00 (n 54)
+[touch] edge>=2c, hedge repriced to fair+1c        settled   -2.48 (matched  +4.15 residual   -6.63) fills  66 | vs A  +6.71 +/- 7.86 (n 54)
+[touch] live policy (conservative band, weaken 2c) settled   -2.26 (matched  +2.72 residual   -4.98) fills  46 | vs A  +6.93 +/- 7.85 (n 54)
+[through] A baseline (no trading-first)              settled   -6.17 (matched  +7.92 residual  -14.09) fills 210 | vs A  +0.00 +/- 0.00 (n 40)
+[through] edge>=2c, hedge repriced to fair+1c        settled   +2.43 (matched  +3.88 residual   -1.45) fills  53 | vs A  +8.60 +/- 8.31 (n 40)
+[through] live policy (conservative band, weaken 2c) settled   -0.15 (matched  +2.39 residual   -2.54) fills  39 | vs A  +6.02 +/- 8.29 (n 40)
+
+=== max_gap_s = 60.0 (corrected: no fill across a recording hole) ===
+[touch] A baseline (no trading-first)              settled   -6.87 (matched +10.77 residual  -17.63) fills 259 | vs A  +0.00 +/- 0.00 (n 48)
+[touch] edge>=2c, hedge repriced to fair+1c        settled   -4.25 (matched  +1.67 residual   -5.92) fills  36 | vs A  +2.62 +/- 7.37 (n 48)
+[touch] live policy (conservative band, weaken 2c) settled   -4.45 (matched  +0.86 residual   -5.31) fills  20 | vs A  +2.42 +/- 7.40 (n 48)
+[through] A baseline (no trading-first)              settled   -9.44 (matched  +6.04 residual  -15.48) fills 158 | vs A  +0.00 +/- 0.00 (n 32)
+[through] edge>=2c, hedge repriced to fair+1c        settled   -1.64 (matched  +1.15 residual   -2.79) fills  19 | vs A  +7.80 +/- 8.23 (n 32)
+[through] live policy (conservative band, weaken 2c) settled   -3.37 (matched  +0.49 residual   -3.85) fills  10 | vs A  +6.07 +/- 8.09 (n 32)

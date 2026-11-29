@@ -1,0 +1,44 @@
+
+--- live | cfb_sat_21nov (K = $100; NEED = allowances off, NOW = today's limits) ---
+N | mode | orders/h replay -> live-scaled | fills/h replay [touch/through/queue] | fills/h live-scaled (orders x 5.2%) | req/s before | after WS+batch | after + 300 s refresh | paced 3/min (before) | req per fill (queue) before -> after | req per market-hour before -> after
+ 4 | NEED | 127 -> 127 | 0.00/0.00/2.65 | 6.6 | 0.61 | 0.30 | 0.27 | 0.61 | 830 -> 405 | 550 -> 268
+ 4 | NOW | 128 -> 128 | 0.00/0.00/2.65 | 6.6 | 0.61 | 0.30 | 0.27 | 0.61 | 832 -> 406 | 551 -> 269
+ 8 | NEED | 206 -> 206 | 0.00/0.00/4.51 | 10.7 | 0.78 | 0.43 | 0.36 | 0.74 | 626 -> 344 | 352 -> 194
+ 8 | NOW | 258 -> 258 | 0.00/0.00/4.51 | 13.4 | 0.85 | 0.47 | 0.42 | 0.72 | 676 -> 374 | 381 -> 211
+16 | NEED | 321 -> 321 | 0.00/0.00/4.77 | 16.7 | 1.03 | 0.62 | 0.50 | 0.80 | 775 -> 467 | 231 -> 139
+16 | NOW | 344 -> 344 | 0.00/0.00/5.57 | 17.9 | 0.99 | 0.58 | 0.52 | 0.73 | 643 -> 372 | 224 -> 130
+32 | NEED | 402 -> 402 | 0.53/0.53/6.89 | 20.9 | 1.19 | 0.75 | 0.60 | 0.84 | 623 -> 390 | 134 -> 84
+32 | NOW | 404 -> 404 | 0.53/0.53/5.57 | 21.0 | 1.09 | 0.64 | 0.58 | 0.74 | 706 -> 417 | 123 -> 72
+
+--- live | cfb_sat_28nov (K = $100; NEED = allowances off, NOW = today's limits) ---
+N | mode | orders/h replay -> live-scaled | fills/h replay [touch/through/queue] | fills/h live-scaled (orders x 5.2%) | req/s before | after WS+batch | after + 300 s refresh | paced 3/min (before) | req per fill (queue) before -> after | req per market-hour before -> after
+ 4 | NEED | 99 -> 99 | 0.18/0.00/1.05 | 5.2 | 0.55 | 0.25 | 0.24 | 0.55 | 1880 -> 860 | 494 -> 226
+ 4 | NOW | 99 -> 99 | 0.18/0.00/1.05 | 5.1 | 0.55 | 0.25 | 0.24 | 0.55 | 1878 -> 859 | 493 -> 226
+ 8 | NEED | 188 -> 188 | 0.88/0.53/1.75 | 9.8 | 0.71 | 0.37 | 0.34 | 0.70 | 1456 -> 756 | 319 -> 166
+ 8 | NOW | 190 -> 190 | 0.88/0.53/1.75 | 9.9 | 0.71 | 0.37 | 0.34 | 0.70 | 1462 -> 760 | 320 -> 166
+16 | NEED | 333 -> 333 | 1.05/0.70/2.63 | 17.3 | 0.98 | 0.57 | 0.51 | 0.74 | 1343 -> 780 | 221 -> 128
+16 | NOW | 363 -> 363 | 1.58/0.70/2.63 | 18.9 | 1.00 | 0.58 | 0.54 | 0.71 | 1376 -> 792 | 226 -> 130
+32 | NEED | 466 -> 466 | 1.93/0.88/3.15 | 24.2 | 1.24 | 0.77 | 0.66 | 0.79 | 1419 -> 878 | 140 -> 87
+32 | NOW | 502 -> 502 | 1.58/0.88/2.63 | 26.1 | 1.24 | 0.75 | 0.69 | 0.73 | 1696 -> 1022 | 139 -> 84
+
+--- live | sunday_proxy_21nov_nba_nhl (K = $100; NEED = allowances off, NOW = today's limits) ---
+N | mode | orders/h replay -> live-scaled | fills/h replay [touch/through/queue] | fills/h live-scaled (orders x 5.2%) | req/s before | after WS+batch | after + 300 s refresh | paced 3/min (before) | req per fill (queue) before -> after | req per market-hour before -> after
+ 4 | NEED | 7 -> 7 | 0.00/0.00/0.00 | 0.4 | 0.44 | 0.19 | 0.14 | 0.44 | n/a -> n/a | 397 -> 169
+ 4 | NOW | 7 -> 7 | 0.00/0.00/0.00 | 0.4 | 0.44 | 0.19 | 0.14 | 0.44 | n/a -> n/a | 397 -> 169
+ 8 | NEED | 10 -> 10 | 0.00/0.00/0.00 | 0.5 | 0.46 | 0.21 | 0.15 | 0.46 | n/a -> n/a | 208 -> 93
+ 8 | NOW | 11 -> 11 | 0.00/0.00/0.00 | 0.6 | 0.46 | 0.20 | 0.15 | 0.46 | n/a -> n/a | 206 -> 91
+16 | NEED | 11 -> 11 | 0.00/0.00/0.00 | 0.6 | 0.46 | 0.21 | 0.15 | 0.46 | n/a -> n/a | 104 -> 47
+16 | NOW | 12 -> 12 | 0.00/0.00/0.00 | 0.6 | 0.46 | 0.20 | 0.15 | 0.46 | n/a -> n/a | 103 -> 46
+32 | NEED | 11 -> 11 | 0.00/0.00/0.00 | 0.6 | 0.46 | 0.21 | 0.15 | 0.46 | n/a -> n/a | 52 -> 23
+32 | NOW | 12 -> 12 | 0.00/0.00/0.00 | 0.6 | 0.46 | 0.20 | 0.15 | 0.46 | n/a -> n/a | 52 -> 23
+
+--- live | sunday_proxy_28nov_cbb (K = $100; NEED = allowances off, NOW = today's limits) ---
+N | mode | orders/h replay -> live-scaled | fills/h replay [touch/through/queue] | fills/h live-scaled (orders x 5.2%) | req/s before | after WS+batch | after + 300 s refresh | paced 3/min (before) | req per fill (queue) before -> after | req per market-hour before -> after
+ 4 | NEED | 73 -> 73 | 0.00/0.00/0.70 | 3.8 | 0.50 | 0.22 | 0.21 | 0.50 | 2593 -> 1125 | 454 -> 197
+ 4 | NOW | 73 -> 73 | 0.00/0.00/0.70 | 3.8 | 0.50 | 0.22 | 0.21 | 0.50 | 2593 -> 1125 | 454 -> 197
+ 8 | NEED | 132 -> 132 | 0.00/0.00/1.05 | 6.9 | 0.61 | 0.30 | 0.28 | 0.61 | 2104 -> 1028 | 276 -> 135
+ 8 | NOW | 133 -> 133 | 0.00/0.00/1.05 | 6.9 | 0.61 | 0.30 | 0.28 | 0.61 | 2104 -> 1025 | 276 -> 135
+16 | NEED | 176 -> 176 | 0.00/0.00/1.05 | 9.1 | 0.71 | 0.38 | 0.33 | 0.71 | 2448 -> 1298 | 161 -> 85
+16 | NOW | 197 -> 197 | 0.00/0.00/1.05 | 10.2 | 0.73 | 0.39 | 0.35 | 0.71 | 2516 -> 1331 | 165 -> 87
+32 | NEED | 203 -> 203 | 0.35/0.35/1.40 | 10.6 | 0.76 | 0.41 | 0.36 | 0.73 | 1962 -> 1065 | 86 -> 47
+32 | NOW | 243 -> 243 | 0.35/0.35/1.40 | 12.6 | 0.81 | 0.44 | 0.40 | 0.71 | 2075 -> 1129 | 91 -> 49

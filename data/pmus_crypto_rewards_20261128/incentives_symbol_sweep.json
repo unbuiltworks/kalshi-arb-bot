@@ -1,0 +1,185 @@
+{
+ "t": 1795897615.3127735,
+ "label": "one /v1/incentives?symbols= sweep of every hourly and daily up/down slug of BTC/ETH/SOL/XRP from 2026-11-09T00Z to +30h (batches of 20)",
+ "slugs_queried": 2112,
+ "first": "cpc-btc-updown-1h-2026-11-09-0000z",
+ "last": "cpcxrp-xrp-updown-1h-2026-11-30-0200z",
+ "rows_returned": {
+  "cpc-btc-updown-1d-2026-11-27-2200z": {
+   "marketSlug": "cpc-btc-updown-1d-2026-11-27-2200z",
+   "timePeriods": [
+    {
+     "programId": "crypto_btc_updown_1d_20261110",
+     "programType": "liquidityProgram",
+     "start": "2026-11-10T16:00:00Z",
+     "rewardPool": 400,
+     "status": "active",
+     "discountFactor": 0.3,
+     "targetSize": 10000,
+     "period": "daily_event",
+     "createdAt": "2026-11-10T15:25:17Z",
+     "maxSpread": 0.03
+    }
+   ],
+   "instrumentState": "INSTRUMENT_STATE_OPEN",
+   "category": "CRY",
+   "subcategory": "BTC",
+   "eventStartTime": "2026-11-27 22:00:00+00",
+   "instrumentProduct": "cpc"
+  },
+  "cpceth-eth-updown-1d-2026-11-27-2200z": {
+   "marketSlug": "cpceth-eth-updown-1d-2026-11-27-2200z",
+   "timePeriods": [
+    {
+     "programId": "crypto_alt_updown_1d_20261110",
+     "programType": "liquidityProgram",
+     "start": "2026-11-10T16:00:00Z",
+     "rewardPool": 150,
+     "status": "active",
+     "discountFactor": 0.3,
+     "targetSize": 2000,
+     "period": "daily_event",
+     "createdAt": "2026-11-10T15:25:19Z",
+     "maxSpread": 0.05
+    }
+   ],
+   "instrumentState": "INSTRUMENT_STATE_OPEN",
+   "category": "CRY",
+   "subcategory": "ETH",
+   "eventStartTime": "2026-11-27 22:00:00+00",
+   "instrumentProduct": "cpceth"
+  },
+  "cpcsol-sol-updown-1d-2026-11-27-2200z": {
+   "marketSlug": "cpcsol-sol-updown-1d-2026-11-27-2200z",
+   "timePeriods": [
+    {
+     "programId": "crypto_alt_updown_1d_20261110",
+     "programType": "liquidityProgram",
+     "start": "2026-11-10T16:00:00Z",
+     "rewardPool": 150,
+     "status": "active",
+     "discountFactor": 0.3,
+     "targetSize": 2000,
+     "period": "daily_event",
+     "createdAt": "2026-11-10T15:25:19Z",
+     "maxSpread": 0.05
+    }
+   ],
+   "instrumentState": "INSTRUMENT_STATE_OPEN",
+   "category": "CRY",
+   "subcategory": "SOL",
+   "eventStartTime": "2026-11-27 22:00:00+00",
+   "instrumentProduct": "cpcsol"
+  },
+  "cpcxrp-xrp-updown-1d-2026-11-27-2200z": {
+   "marketSlug": "cpcxrp-xrp-updown-1d-2026-11-27-2200z",
+   "timePeriods": [
+    {
+     "programId": "crypto_alt_updown_1d_20261110",
+     "programType": "liquidityProgram",
+     "start": "2026-11-10T16:00:00Z",
+     "rewardPool": 150,
+     "status": "active",
+     "discountFactor": 0.3,
+     "targetSize": 2000,
+     "period": "daily_event",
+     "createdAt": "2026-11-10T15:25:19Z",
+     "maxSpread": 0.05
+    }
+   ],
+   "instrumentState": "INSTRUMENT_STATE_OPEN",
+   "category": "CRY",
+   "subcategory": "XRP",
+   "eventStartTime": "2026-11-27 22:00:00+00",
+   "instrumentProduct": "cpcxrp"
+  },
+  "cpc-btc-updown-1h-2026-11-28-1900z": {
+   "marketSlug": "cpc-btc-updown-1h-2026-11-28-1900z",
+   "timePeriods": [
+    {
+     "programId": "crypto_btc_updown_1h_20261110",
+     "programType": "liquidityProgram",
+     "start": "2026-11-10T16:00:00Z",
+     "rewardPool": 25,
+     "status": "active",
+     "discountFactor": 0.3,
+     "targetSize": 5000,
+     "period": "daily_event",
+     "createdAt": "2026-11-10T15:24:51Z",
+     "maxSpread": 0.03
+    }
+   ],
+   "instrumentState": "INSTRUMENT_STATE_CLOSED",
+   "category": "",
+   "subcategory": "",
+   "eventStartTime": "",
+   "instrumentProduct": ""
+  },
+  "cpceth-eth-updown-1h-2026-11-28-1900z": {
+   "marketSlug": "cpceth-eth-updown-1h-2026-11-28-1900z",
+   "timePeriods": [
+    {
+     "programId": "crypto_alt_updown_1h_20261110",
+     "programType": "liquidityProgram",
+     "start": "2026-11-10T16:00:00Z",
+     "rewardPool": 8,
+     "status": "active",
+     "discountFactor": 0.3,
+     "targetSize": 1000,
+     "period": "daily_event",
+     "createdAt": "2026-11-10T15:25:10Z",
+     "maxSpread": 0.05
+    }
+   ],
+   "instrumentState": "INSTRUMENT_STATE_CLOSED",
+   "category": "",
+   "subcategory": "",
+   "eventStartTime": "",
+   "instrumentProduct": ""
+  },
+  "cpcsol-sol-updown-1h-2026-11-28-1900z": {
+   "marketSlug": "cpcsol-sol-updown-1h-2026-11-28-1900z",
+   "timePeriods": [
+    {
+     "programId": "crypto_alt_updown_1h_20261110",
+     "programType": "liquidityProgram",
+     "start": "2026-11-10T16:00:00Z",
+     "rewardPool": 8,
+     "status": "active",
+     "discountFactor": 0.3,
+     "targetSize": 1000,
+     "period": "daily_event",
+     "createdAt": "2026-11-10T15:25:10Z",
+     "maxSpread": 0.05
+    }
+   ],
+   "instrumentState": "INSTRUMENT_STATE_CLOSED",
+   "category": "",
+   "subcategory": "",
+   "eventStartTime": "",
+   "instrumentProduct": ""
+  },
+  "cpcxrp-xrp-updown-1h-2026-11-28-1900z": {
+   "marketSlug": "cpcxrp-xrp-updown-1h-2026-11-28-1900z",
+   "timePeriods": [
+    {
+     "programId": "crypto_alt_updown_1h_20261110",
+     "programType": "liquidityProgram",
+     "start": "2026-11-10T16:00:00Z",
+     "rewardPool": 8,
+     "status": "active",
+     "discountFactor": 0.3,
+     "targetSize": 1000,
+     "period": "daily_event",
+     "createdAt": "2026-11-10T15:25:10Z",
+     "maxSpread": 0.05
+    }
+   ],
+   "instrumentState": "INSTRUMENT_STATE_CLOSED",
+   "category": "",
+   "subcategory": "",
+   "eventStartTime": "",
+   "instrumentProduct": ""
+  }
+ }
+}
