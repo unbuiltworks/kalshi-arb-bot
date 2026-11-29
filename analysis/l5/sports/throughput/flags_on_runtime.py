@@ -1,0 +1,363 @@
+"""FLAGS-ON RUNTIME-PATH harness for the sports controller (29 Nov 2026).
+
+Why: the reward-allocation advisory shipped with ``self.total_unmatched_all()``
+on the Engine (the method lives on the Book). Its unit tests passed because
+they never ran the engine's own loop. This harness builds the REAL Engine
+from the production-like environment (set BEFORE import, so every
+module-level flag/constant is derived exactly as in production) and drives
+the REAL ``Engine.run()`` main loop: account read, safety check, select()
+(reward rank -> reward-share rank -> allocation advisory), step_market ->
+_rn1_step -> place() -> batched create flush, fills, completions,
+reconcile_orders_now, audit_round, report. Only the outside world is fake:
+venue (orders, batch transport, status reads, incentives GET), the intl
+guard feed and the Kalshi reference feed. The single seam inside the engine
+is ``_sleep`` (the loop's wait), which advances the fake world one tick and
+stops the loop after AB_STEPS iterations.
+
+It FAILS (exit 1, reasons printed) on:
+  * any log kind ending in ``_error`` / ``_ERROR`` (and loop/market errors);
+  * any AttributeError / TypeError / NameError / UnboundLocalError raised in
+    src/ code during the run, INCLUDING ones a broad ``except`` swallowed
+    (observed with sys.monitoring RAISE events, so a silently-caught bug in
+    a fail-closed path still fails the run);
+  * an exception escaping run().
+Theoretical: no venue, no orders, no money.
+
+    AB_STEPS=400 python3 analysis/l5/sports/throughput/flags_on_runtime.py
+    AB_FLAGS=0 ... (production base only, every flag of today off)
+"""
+import io, json, os, re, sys, tempfile, contextlib, threading, traceback
+from decimal import Decimal as D
+from types import SimpleNamespace
+sys.path.insert(0, os.getcwd())
+
+for _k in [k for k in os.environ if k.startswith(("PMUS_", "RAILWAY_GIT"))]:
+    os.environ.pop(_k)
+# Effective production configuration (analysis/l5/sports packets:
+# SIXTEEN_MARKET_READINESS / SCALING / BEHAVIORAL_RESTORATION /
+# ACTIVATION_LADDER, 29 Nov 2026). No credential, no URL.
+PROD = {
+    "PMUS_TWO_SIDED_ENABLED": "YES",
+    "PMUS_TWO_SIDED_RN1": "1",
+    "PMUS_RN1_TRADING_FIRST": "1", "PMUS_RN1_DIRECTIONAL": "1",
+    "PMUS_RN1_REWARD_RANK": "1", "PMUS_TWO_SIDED_REWARDS": "1",
+    "PMUS_TWO_SIDED_INTL_GUARD": "1", "PMUS_TWO_SIDED_INTL_GUARD_REQUIRE": "1",
+    "PMUS_RN1_SCALE": "1",
+    "PMUS_TWO_SIDED_MAX_MARKETS": "16", "PMUS_TWO_SIDED_MAX_TRACKED": "32",
+    "PMUS_RN1_QTY": "2", "PMUS_RN1_PAIR_CAP": "0.97",
+    "PMUS_RN1_PER_MARKET_USD": "12", "PMUS_RN1_TOTAL_SPEND_USD": "60",
+    "PMUS_RN1_TF_EDGE_USD": "0.02", "PMUS_RN1_TF_HEDGE_GIVE_USD": "0.01",
+    "PMUS_RN1_TF_WEAKEN_USD": "0.02", "PMUS_RN1_TF_INSIDE": "1",
+    "PMUS_RN1_TF_CONC_USD": "0.005", "PMUS_RN1_RESELECT": "1",
+    "PMUS_RN1_PAIR_REOPEN": "1", "PMUS_RN1_SLOT_ROTATE": "1",
+    "PMUS_RN1_OPEN_PACE_PER_MIN": "3", "PMUS_RN1_PAUSE_DEPTH": "1",
+    "PMUS_RN1_LOSS_STOP_EXACT": "1", "PMUS_RN1_LOSS_STOP_COUNTS_RESTING": "1",
+    "PMUS_RN1_SLOTS_COUNT_INVENTORY": "0", "PMUS_RN1_SELECT_NO_CHURN": "1",
+    "PMUS_RN1_RELEASE_BALANCED": "1",
+    "PMUS_TWO_SIDED_BATCH": "1", "PMUS_TWO_SIDED_BATCH_CANCEL": "1",
+    "PMUS_TWO_SIDED_SLATE": "live", "PMUS_TWO_SIDED_STRICT_SPORTS": "1",
+    "PMUS_REWARD_UNKNOWN_TERMS": "fail_closed",
+    "PMUS_TWO_SIDED_OPEN_GATE_ALLOW_SPORTS": "nba,nhl,cbb,cfb,nfl",
+    "PMUS_TWO_SIDED_TOTAL_USD": "200", "PMUS_TWO_SIDED_PER_MARKET_USD": "12",
+}
+FLAGS = {
+    "PMUS_RN1_ADAPTIVE_EDGE": "1", "PMUS_RN1_LADDER_LEVELS": "2",
+    "PMUS_LIVE_FAIR": "1", "PMUS_INTL_GUARD_SOURCE_AWARE": "1",
+    "PMUS_RN1_AE_EXEC_REGATE": "1", "PMUS_RN1_REWARD_ALLOC_ADVISORY": "1",
+    "PMUS_RN1_TF_PREGAME_KALSHI_FAIR": "1", "PMUS_RN1_ADAPTIVE_SIZE": "1",
+}
+os.environ.update(PROD)
+if os.getenv("AB_FLAGS", "1") != "0":
+    os.environ.update(FLAGS)
+STEPS = int(os.getenv("AB_STEPS", "400"))
+SRC = os.path.join(os.getcwd(), "src") + os.sep
+
+# ---- every AttributeError/TypeError/NameError raised in src/, caught or not
+BAD = (AttributeError, TypeError, NameError)
+RAISED = []
+_mon = sys.monitoring
+_TOOL = 3
+_mon.use_tool_id(_TOOL, "flags_on_runtime")
+
+
+def _on_raise(code, offset, exc):
+    if isinstance(exc, BAD) and code.co_filename.startswith(SRC):
+        RAISED.append("%s:%s %s: %s" % (
+            code.co_filename[len(SRC):], code.co_qualname,
+            type(exc).__name__, str(exc)[:160]))
+
+
+_mon.register_callback(_TOOL, _mon.events.RAISE, _on_raise)
+_mon.set_events(_TOOL, _mon.events.RAISE)
+
+from src import pmus_rn1_replica as R          # noqa: E402
+from src import pmus_sports_two_sided as M     # noqa: E402
+from src import pmus_sports_live_fair as LF    # noqa: E402
+from src import pmus_reward_allocation_advisory as RA  # noqa: E402
+from src import pmus_batch_orders as BO        # noqa: E402
+from tests.test_pmus_sports_two_sided import FakeVenue  # noqa: E402
+from tests.test_pmus_batch_orders import T, Rejected, _record  # noqa: E402
+
+
+class Clock:
+    def __init__(self): self.t = 1_800_000_000.0
+    def time(self): self.t += 0.001; return self.t
+    def monotonic(self): self.t += 0.001; return self.t - 1_700_000_000.0
+    def sleep(self, s): self.t += s
+    def __getattr__(self, n):
+        import time as _t; return getattr(_t, n)
+
+
+CL = Clock()
+M.time = CL
+for _mod in (BO, LF, RA):
+    if hasattr(_mod, "time"):
+        _mod.time = CL
+
+LEAGUES = ("nba", "nhl", "cfb", "nfl")
+MK = ["aec-%s-t%02da-t%02db-2026-11-29" % (LEAGUES[i % 4], i, i)
+      for i in range(24)]
+
+
+class Intl:
+    def __init__(self, g): self.g, self.top = g, {}
+    def clock(self): return CL.t
+    def fresh(self, tok, age):
+        t = self.top.get(tok)
+        return None if t is None else dict(t)
+
+
+class Guard:
+    """The intl guard feed: a mid per market, refreshed every tick."""
+    require = True; max_age = 20.0
+    def __init__(self, mids):
+        self.mids = dict(mids); self.intl = Intl(self)
+        self.stats = {"blocked": 0, "ok": 0, "no_intl": 0}
+        self.on_change = None; self.alt_fair = None; self.tracked = []
+        self.refresh()
+    def refresh(self):
+        for s, m in self.mids.items():
+            m = D(str(m))
+            self.intl.top[s] = {"bid": m - D("0.005"), "ask": m + D("0.005"),
+                                "t": CL.t}
+    def token(self, slug): return slug if slug in self.mids else None
+    def prefetch(self, slugs): pass
+    def track(self, slugs): self.tracked = list(slugs)
+    def verdict(self, slug, prices, tick):
+        if self.alt_fair is not None:
+            self.alt_fair(slug)                   # source-aware path
+        return {"ok": True, "why": "x"}
+    def status(self): return {"tracked": len(self.tracked)}
+
+
+class FakeKalshiRef:
+    """The Kalshi reference feed (no thread, no network): every second
+    market maps; quotes are refreshed every tick."""
+    def __init__(self, *a, **k): self.map, self.top = {}, {}
+    def note(self, slug, pm_market=None): pass
+    def ticker(self, slug): return self.map.get(slug)
+    def reading(self, slug):
+        q = self.top.get(slug)
+        return None if q is None else {"bid": q[0], "ask": q[1],
+                                       "age_s": 0.5}
+    def start(self): pass
+    def status(self): return {"mapped": len(self.map)}
+
+
+KREF = FakeKalshiRef()
+LF.KalshiRef = lambda *a, **k: KREF
+
+
+class Transport(T):
+    """The signed transport: batch create/cancel and the open-order list as
+    in tests/test_pmus_batch_orders.T; every other read answers empty
+    (no earnings rows, no activities)."""
+    def request(self, method, path, body=None, **kw):
+        if path in (BO.CREATE_PATH, BO.CANCEL_PATH, "/v1/orders/open"):
+            return super().request(method, path, body, **kw)
+        self.calls.append((method, path, body))
+        if "earnings" in path:
+            return {"earnings": [], "rows": []}
+        if "activities" in path:
+            return {"activities": []}
+        return {}
+
+
+class Venue(FakeVenue):
+    def __init__(self):
+        super().__init__()
+        self.books = {s: (D("0.48"), D("0.50")) for s in MK}
+        self.t = Transport(self)
+        self.q1 = SimpleNamespace(_order_status=lambda t, oid: _record(self, oid),
+                                  RejectedNoFill=Rejected)
+        self.gets = 0
+    def live_sports(self):
+        return [{"slug": s, "market_meta": {"bestBidQuote": str(b),
+                                            "bestAskQuote": str(a)}}
+                for s, (b, a) in self.books.items()]
+    def bbo(self, slug):
+        b = self.books.get(slug)
+        return None if b is None else {"bid": b[0], "ask": b[1]}
+    def top_depth(self, slug):
+        b = self.books.get(slug)
+        return None if b is None else {"bid": b[0], "bid_qty": D("500"),
+                                       "ask": b[1], "ask_qty": D("500")}
+    def status_from(self, o):
+        return {"qty": o["filled"], "px": o["px"] if o["filled"] else None,
+                "open": o["open"], "state": ""}
+    def cancel_fast(self, oid, slug):
+        self.orders[oid]["open"] = False
+        return self.status(oid)
+    def positions_snapshot(self, max_pages=20):
+        net = {}
+        for o in self.orders.values():
+            f = D(str(o["filled"]))
+            if f:
+                net[o["slug"]] = net.get(o["slug"], D(0)) + (
+                    f if o["side"] == "YES" else -f)
+        rows = [{"marketSlug": s, "netPosition": str(n)}
+                for s, n in net.items() if n]
+        return {"rows": rows, "open_orders": self.t.request(
+            "GET", "/v1/orders/open")["orders"], "pages": 1,
+            "complete": True}
+
+    def account(self):
+        rows = self.positions_snapshot()["rows"]
+        return {"positions": {r["marketSlug"]: abs(D(r["netPosition"]))
+                              for r in rows},
+                "open_orders": [{"id": oid, **o} for oid, o in
+                                self.orders.items() if o["open"]]}
+
+    def gget(self, path):
+        self.gets += 1
+        if path.startswith("/v1/incentives"):
+            syms = re.findall(r"symbols=([^&]+)", path)
+            return {"programs": [
+                {"marketSlug": s, "instrumentState": "OPEN",
+                 "timePeriods": [{"programType": "liquidityProgram",
+                                  "programId": "LP-" + s, "rewardPool": "40",
+                                  "period": "daily", "discountFactor": "0.5",
+                                  "targetSize": "100", "maxSpread": "0.03",
+                                  "status": "active",
+                                  "start": "2026-01-01T00:00:00Z"}]}
+                for s in syms if int(s.split("-t")[1][:2]) % 3 != 2]}
+        if "/book" in path or path.startswith("/v1/markets/"):
+            slug = path.rstrip("/").split("/")[-2 if path.endswith("book") else -1]
+            b = self.books.get(slug) or (D("0.48"), D("0.50"))
+            return {"marketData": {
+                "bids": [{"px": {"value": str(b[0])}, "qty": "300"},
+                         {"px": {"value": str(b[0] - D("0.01"))}, "qty": "500"}],
+                "offers": [{"px": {"value": str(b[1])}, "qty": "300"},
+                           {"px": {"value": str(b[1] + D("0.01"))}, "qty": "500"}]}}
+        return {}
+
+
+def main() -> int:
+    buf = io.StringIO()
+    fail = []
+    rng = [12345]
+
+    def rnd(n):
+        rng[0] = (rng[0] * 1103515245 + 12345) % (2 ** 31)
+        return rng[0] % n
+
+    with tempfile.TemporaryDirectory() as td, contextlib.redirect_stdout(buf):
+        v = Venue()
+        v.guard = Guard({s: "0.53" for s in MK})   # wired by Engine.__init__
+        e = M.Engine(v, M.Book(__import__("pathlib").Path(td) / "s.json"))
+        e.since = None
+        from src.pmus_sports_rewards import SpacedGet   # same spacer, fake clock
+        e._rget = SpacedGet(v.gget, sleep=CL.sleep, clock=CL.monotonic)
+        for i, s in enumerate(MK):
+            if i % 2 == 0:
+                KREF.map[s] = "KX-" + s
+        it = [0]
+
+        def world_tick(seconds):
+            """The loop's wait: the outside world moves one tick."""
+            it[0] += 1
+            CL.t += max(float(seconds), 1.0) * 5
+            k = it[0]
+            # fills: one resting order fills (sometimes partly) most ticks
+            opn = [oid for oid, o in v.orders.items() if o["open"]]
+            if opn and k % 2 == 0:
+                oid = opn[rnd(len(opn))]
+                o = v.orders[oid]
+                q = D(str(o["qty"]))
+                o["filled"] = q if rnd(3) else min(q, D(1))
+                if o["filled"] >= q:
+                    o["open"] = False
+            # book drift (touch moves) and fair moves
+            if k % 3 == 0:
+                s = MK[rnd(len(MK))]
+                b, a = v.books[s]
+                d = D("0.01") if rnd(2) else D("-0.01")
+                if D("0.05") < b + d < D("0.93"):
+                    v.books[s] = (b + d, a + d)
+            if k % 11 == 0:
+                s = MK[rnd(len(MK))]
+                e.guard.mids[s] = str(D("0.45") + D(rnd(15)) / 100)
+            if k % 37 == 0:                       # a market leaves the slate
+                s = MK[rnd(len(MK))]
+                v.books.pop(s, None)
+            if k % 41 == 0:                       # and comes back
+                for s in MK:
+                    v.books.setdefault(s, (D("0.47"), D("0.49")))
+            e.guard.refresh()
+            for s, (b, a) in v.books.items():
+                KREF.top[s] = (b + D("0.02"), a + D("0.02"))
+            if k >= STEPS:
+                e.stop = True
+
+        e._sleep = world_tick
+        try:
+            rc = e.run()
+        except SystemExit:
+            rc = 0
+        except BaseException:
+            fail.append("exception escaped run():\n" + traceback.format_exc())
+            rc = 1
+    out = buf.getvalue()
+    kinds = {}
+    for ln in out.splitlines():
+        if ln.startswith("PMUS_TWO_SIDED "):
+            try:
+                k = json.loads(ln[len("PMUS_TWO_SIDED "):]).get("kind", "")
+            except ValueError:
+                continue
+            kinds[k] = kinds.get(k, 0) + 1
+            if k.lower().endswith("_error") or k in ("market_error",
+                                                    "loop_error"):
+                fail.append("log kind %s: %s" % (k, ln[:400]))
+            elif re.search(r'(AttributeError|TypeError|NameError)', ln):
+                fail.append("log line carries %s: %s" % (k, ln[:400]))
+    for r in sorted(set(RAISED)):
+        fail.append("raised in src: " + r)
+    _mon.set_events(_TOOL, 0)
+    _mon.register_callback(_TOOL, _mon.events.RAISE, None)
+    _mon.free_tool_id(_TOOL)
+    summ = {"steps": it[0], "rc": rc, "orders": len(v.orders),
+            "filled": sum(1 for o in v.orders.values() if o["filled"]),
+            "batch_posts": sum(1 for c in v.t.calls if c[1] == BO.CREATE_PATH),
+            "log_lines": len(out.splitlines()),
+            "flags_on": os.getenv("AB_FLAGS", "1") != "0",
+            "kinds_seen": {k: kinds[k] for k in sorted(kinds)}}
+    if os.getenv("AB_OUT"):
+        open(os.environ["AB_OUT"], "w").write(out)
+    print(json.dumps(summ, indent=1))
+    if fail:
+        print("FAIL (%d):" % len(fail))
+        seen = set()
+        for f in fail:
+            key = f[:160]
+            if key not in seen:
+                seen.add(key)
+                print("  " + f)
+        return 1
+    print("PASS: zero *_error log kinds, zero AttributeError/TypeError/"
+          "NameError raised in src/")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

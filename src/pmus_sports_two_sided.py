@@ -6110,6 +6110,7 @@ class Engine:
         """Background: fetch each wanted soccer league's odds (shared
         OddsClient: same cache, quota and lock) and price every outcome
         market. Results are handed to the loop through _soccer_fairs."""
+        from src import pmus_sports_sharp as SH  # noqa: F401 (raw_odds log)
         from src import pmus_sports_soccer_fair as SF
         while not getattr(self, "stop", False):
             want = dict(getattr(self, "_soccer_want", None) or {})
@@ -13082,7 +13083,7 @@ class Engine:
             adv = getattr(self, "_ra_advisor", None)
             if adv is None:
                 adv = self._ra_advisor = RA.Advisor()
-            rem = max(D(0), TOTAL_CAP - self.total_unmatched_all())
+            rem = max(D(0), TOTAL_CAP - self.b.total_unmatched_all())
             cache = getattr(self, "_share_cache", None) or {}
             now = time.time()
             cands = {}
