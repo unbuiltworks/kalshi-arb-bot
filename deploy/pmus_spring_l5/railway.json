@@ -58,6 +58,7 @@
       "src/pmus_sports_sharp.py",
       "src/pmus_sports_line_fair.py",
       "src/pmus_sports_soccer_fair.py",
+      "src/pmus_soccer_integration.py",
       "src/pmus_combo_maker.py",
       "src/pmus_rn1_replica.py",
       "src/pmus_request_budget.py",

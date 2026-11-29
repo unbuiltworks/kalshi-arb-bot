@@ -1,0 +1,368 @@
+{
+ "by_league": {
+  "acle": {
+   "matches": 8,
+   "none_resolved": 8,
+   "us_three_verified_legs": 8
+  },
+  "alsv": {
+   "all_three_resolved": 8,
+   "matches": 8,
+   "us_three_verified_legs": 8
+  },
+  "atbl": {
+   "all_three_resolved": 3,
+   "matches": 6,
+   "none_resolved": 3,
+   "us_three_verified_legs": 6
+  },
+  "bel1": {
+   "all_three_resolved": 4,
+   "matches": 4,
+   "us_three_verified_legs": 4
+  },
+  "bra": {
+   "all_three_resolved": 7,
+   "matches": 17,
+   "none_resolved": 10,
+   "us_three_verified_legs": 17
+  },
+  "btla": {
+   "all_three_resolved": 1,
+   "matches": 3,
+   "none_resolved": 2,
+   "us_three_verified_legs": 3
+  },
+  "bun": {
+   "all_three_resolved": 10,
+   "matches": 12,
+   "none_resolved": 2,
+   "us_three_verified_legs": 12
+  },
+  "bun2": {
+   "all_three_resolved": 7,
+   "matches": 9,
+   "none_resolved": 1,
+   "partial": 1,
+   "us_three_verified_legs": 9
+  },
+  "cop": {
+   "all_three_resolved": 1,
+   "matches": 2,
+   "none_resolved": 1,
+   "us_three_verified_legs": 2
+  },
+  "cyp1": {
+   "matches": 10,
+   "none_resolved": 10,
+   "us_three_verified_legs": 10
+  },
+  "den1": {
+   "matches": 5,
+   "none_resolved": 5,
+   "us_three_verified_legs": 5
+  },
+  "ecu1": {
+   "all_three_resolved": 1,
+   "matches": 1,
+   "us_three_verified_legs": 1
+  },
+  "efl1": {
+   "all_three_resolved": 12,
+   "matches": 13,
+   "none_resolved": 1,
+   "us_three_verified_legs": 13
+  },
+  "efl2": {
+   "all_three_resolved": 11,
+   "matches": 13,
+   "none_resolved": 2,
+   "us_three_verified_legs": 13
+  },
+  "eflch": {
+   "all_three_resolved": 1,
+   "matches": 1,
+   "us_three_verified_legs": 1
+  },
+  "ekst": {
+   "all_three_resolved": 4,
+   "matches": 9,
+   "none_resolved": 5,
+   "us_three_verified_legs": 9
+  },
+  "els": {
+   "all_three_resolved": 6,
+   "matches": 6,
+   "us_three_verified_legs": 6
+  },
+  "engnl": {
+   "all_three_resolved": 3,
+   "matches": 9,
+   "none_resolved": 6,
+   "us_three_verified_legs": 9
+  },
+  "epl": {
+   "all_three_resolved": 22,
+   "matches": 26,
+   "none_resolved": 3,
+   "us_legs_refused": 1,
+   "us_three_verified_legs": 25
+  },
+  "ere": {
+   "all_three_resolved": 4,
+   "matches": 5,
+   "us_legs_refused": 1,
+   "us_three_verified_legs": 4
+  },
+  "flc": {
+   "all_three_resolved": 4,
+   "matches": 5,
+   "none_resolved": 1,
+   "us_three_verified_legs": 5
+  },
+  "fnl": {
+   "matches": 4,
+   "none_resolved": 4,
+   "us_three_verified_legs": 4
+  },
+  "grcup": {
+   "all_three_resolved": 2,
+   "matches": 8,
+   "none_resolved": 5,
+   "partial": 1,
+   "us_three_verified_legs": 8
+  },
+  "grsl": {
+   "all_three_resolved": 4,
+   "matches": 4,
+   "us_three_verified_legs": 4
+  },
+  "hnl": {
+   "all_three_resolved": 3,
+   "matches": 5,
+   "none_resolved": 2,
+   "us_three_verified_legs": 5
+  },
+  "idnsl": {
+   "all_three_resolved": 4,
+   "matches": 10,
+   "none_resolved": 6,
+   "us_three_verified_legs": 10
+  },
+  "j1": {
+   "all_three_resolved": 9,
+   "matches": 11,
+   "none_resolved": 2,
+   "us_three_verified_legs": 11
+  },
+  "j2": {
+   "all_three_resolved": 15,
+   "matches": 15,
+   "us_three_verified_legs": 15
+  },
+  "kl1": {
+   "all_three_resolved": 2,
+   "matches": 2,
+   "us_three_verified_legs": 2
+  },
+  "lal": {
+   "all_three_resolved": 13,
+   "matches": 16,
+   "none_resolved": 3,
+   "us_three_verified_legs": 16
+  },
+  "lal2": {
+   "all_three_resolved": 5,
+   "matches": 5,
+   "us_three_verified_legs": 5
+  },
+  "lco": {
+   "all_three_resolved": 4,
+   "matches": 5,
+   "none_resolved": 1,
+   "us_three_verified_legs": 5
+  },
+  "lexp": {
+   "all_three_resolved": 1,
+   "matches": 1,
+   "us_three_verified_legs": 1
+  },
+  "lg1": {
+   "all_three_resolved": 9,
+   "matches": 12,
+   "none_resolved": 3,
+   "us_three_verified_legs": 12
+  },
+  "ligpor": {
+   "all_three_resolved": 8,
+   "matches": 12,
+   "none_resolved": 4,
+   "us_three_verified_legs": 12
+  },
+  "lmx": {
+   "all_three_resolved": 4,
+   "matches": 4,
+   "us_three_verified_legs": 4
+  },
+  "lpb": {
+   "all_three_resolved": 6,
+   "matches": 9,
+   "none_resolved": 3,
+   "us_three_verified_legs": 9
+  },
+  "lpc": {
+   "all_three_resolved": 4,
+   "matches": 4,
+   "us_three_verified_legs": 4
+  },
+  "mysl": {
+   "matches": 5,
+   "none_resolved": 5,
+   "us_three_verified_legs": 5
+  },
+  "nls": {
+   "all_three_resolved": 2,
+   "matches": 2,
+   "us_three_verified_legs": 2
+  },
+  "par1": {
+   "all_three_resolved": 6,
+   "matches": 9,
+   "none_resolved": 3,
+   "us_three_verified_legs": 9
+  },
+  "pl1": {
+   "all_three_resolved": 1,
+   "matches": 1,
+   "us_three_verified_legs": 1
+  },
+  "pvl": {
+   "all_three_resolved": 4,
+   "matches": 7,
+   "none_resolved": 3,
+   "us_three_verified_legs": 7
+  },
+  "rpl": {
+   "all_three_resolved": 5,
+   "matches": 5,
+   "us_three_verified_legs": 5
+  },
+  "scp": {
+   "all_three_resolved": 1,
+   "matches": 7,
+   "none_resolved": 6,
+   "us_three_verified_legs": 7
+  },
+  "sea": {
+   "all_three_resolved": 11,
+   "matches": 14,
+   "none_resolved": 3,
+   "us_three_verified_legs": 14
+  },
+  "serca": {
+   "all_three_resolved": 6,
+   "matches": 8,
+   "none_resolved": 2,
+   "us_three_verified_legs": 8
+  },
+  "sercb": {
+   "all_three_resolved": 8,
+   "matches": 13,
+   "none_resolved": 5,
+   "us_three_verified_legs": 13
+  },
+  "sercc": {
+   "all_three_resolved": 6,
+   "matches": 10,
+   "none_resolved": 4,
+   "us_three_verified_legs": 10
+  },
+  "sld": {
+   "all_three_resolved": 5,
+   "matches": 5,
+   "us_three_verified_legs": 5
+  },
+  "slr": {
+   "all_three_resolved": 3,
+   "matches": 3,
+   "us_three_verified_legs": 3
+  },
+  "srb": {
+   "all_three_resolved": 5,
+   "matches": 5,
+   "us_three_verified_legs": 5
+  },
+  "svnp": {
+   "all_three_resolved": 2,
+   "matches": 6,
+   "none_resolved": 4,
+   "us_three_verified_legs": 6
+  },
+  "swcl": {
+   "matches": 3,
+   "none_resolved": 3,
+   "us_three_verified_legs": 3
+  },
+  "swsl": {
+   "all_three_resolved": 3,
+   "matches": 6,
+   "none_resolved": 3,
+   "us_three_verified_legs": 6
+  },
+  "tff1": {
+   "all_three_resolved": 4,
+   "matches": 6,
+   "none_resolved": 2,
+   "us_three_verified_legs": 6
+  },
+  "thai1": {
+   "all_three_resolved": 3,
+   "matches": 7,
+   "none_resolved": 4,
+   "us_three_verified_legs": 7
+  },
+  "tsl": {
+   "all_three_resolved": 5,
+   "matches": 5,
+   "us_three_verified_legs": 5
+  },
+  "uaepl": {
+   "all_three_resolved": 3,
+   "matches": 7,
+   "none_resolved": 4,
+   "us_three_verified_legs": 7
+  },
+  "uwwcq": {
+   "all_three_resolved": 6,
+   "matches": 8,
+   "none_resolved": 2,
+   "us_three_verified_legs": 8
+  },
+  "uzb1": {
+   "all_three_resolved": 4,
+   "matches": 12,
+   "none_resolved": 8,
+   "us_three_verified_legs": 12
+  }
+ },
+ "distinct_tokens": 885,
+ "label": "strict resolver (pmus_soccer_integration.resolve_three_way_strict, every verified league allowed) over the live US slate 28 Nov - 7 Dec 2026 against the international catalogue read at 01:56Z 29 Nov; read-only",
+ "legs_resolved": 885,
+ "refusal_reasons_per_leg": {
+  "draw_teams_not_in_us_question": 3,
+  "intl_event_missing": 351,
+  "league_not_allowlisted": 105,
+  "start_time_mismatch": 3,
+  "team_name_mismatch": 2,
+  "us:leg_refused:outcomes_not_yes_no": 1,
+  "us:leg_refused:team_not_in_question": 1
+ },
+ "totals": {
+  "all_three_resolved": 295,
+  "matches": 453,
+  "none_resolved": 154,
+  "partial": 2,
+  "us_legs_refused": 2,
+  "us_three_verified_legs": 451
+ }
+}

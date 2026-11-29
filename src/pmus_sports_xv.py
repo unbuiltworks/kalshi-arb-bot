@@ -360,6 +360,17 @@ def _aliases(raw: str) -> dict:
 
 THREE_WAY_ALIASES = _aliases(os.getenv(
     "PMUS_TWO_SIDED_INTL_THREE_WAY_ALIAS", ""))
+#: PMUS_RN1_SOCCER=1 (default off): resolve_three_way goes through
+#: pmus_soccer_integration.resolve_three_way_strict. THREE_WAY_ALIASES is
+#: then unused: the verified code tables translate league and team codes.
+SOCCER_STRICT = os.getenv("PMUS_RN1_SOCCER", "0").strip() == "1"
+#: the owner's soccer allowlist (same variable the engine reads); in strict
+#: mode a league listed there is mapped without repeating it in
+#: PMUS_TWO_SIDED_INTL_THREE_WAY.
+SOCCER_LEAGUES = tuple(x.strip().lower() for x in os.getenv(
+    "PMUS_RN1_SOCCER_LEAGUES", "").split(",") if x.strip())
+#: slug -> reason of the last strict resolution ("ok" or the refusal).
+THREE_WAY_WHY: dict = {}
 
 
 def _words(x: Any) -> str:
@@ -415,6 +426,17 @@ def resolve_three_way(gamma_get: Callable[[str], Any], slug: str,
               market does not name it;
             draw market: both intl team names appear in the PMUS question,
               which says 'draw', and the intl question says 'draw'."""
+    if SOCCER_STRICT:
+        # PMUS_RN1_SOCCER=1: verified settlement basis, verified league /
+        # team code tables, name and kick-off checks (fail closed)
+        from src import pmus_soccer_integration as SI
+        tok, why = SI.resolve_three_way_strict(
+            gamma_get, slug, pm_market,
+            leagues=set(THREE_WAY_LEAGUES) | set(SOCCER_LEAGUES))
+        if len(THREE_WAY_WHY) > 5000:
+            THREE_WAY_WHY.clear()
+        THREE_WAY_WHY[str(slug)] = why
+        return tok
     parts = str(slug).split("-")
     if len(parts) != 8 or parts[0] != "atc" or \
             parts[1] not in THREE_WAY_LEAGUES or not pm_market:
@@ -780,6 +802,9 @@ class IntlGuard(_IntlSocket):
                          "last_err": None}
         self._asset_slug: Dict[str, str] = {}
         self.stats = {"blocked": 0, "pulled": 0, "no_intl": 0, "ok": 0}
+        #: optional (PMUS_RN1_SOCCER): slug -> reason to refuse, or None.
+        #: Set by the engine; None = no extra check (unchanged).
+        self.three_way_check: Optional[Callable[[str], Optional[str]]] = None
 
     # -- matching (background thread: never on the trading loop)
     def prefetch(self, slugs: Iterable[str]) -> None:
@@ -816,6 +841,11 @@ class IntlGuard(_IntlSocket):
             tok = resolve_market(self.gamma_get, slug, m)
         except Exception:                                 # noqa: BLE001
             tok = None
+        if tok is None and SOCCER_STRICT and str(slug).startswith("atc-"):
+            self.log("intl_three_way_refused", slug=slug,
+                     why=THREE_WAY_WHY.get(str(slug)),
+                     label="soccer leg not mapped: no international fair, "
+                           "no opening")
         self.resolved[slug] = tok
 
     def _resolver(self) -> None:
@@ -832,6 +862,17 @@ class IntlGuard(_IntlSocket):
     def verdict(self, slug: str, prices: Mapping[str, Any], tick: Any
                 ) -> Dict[str, Any]:
         tok = self.resolved.get(slug)
+        chk = getattr(self, "three_way_check", None)
+        if chk is not None:
+            try:
+                w3 = chk(slug)
+            except Exception as exc:                      # noqa: BLE001
+                w3 = "soccer_three_way:error:%s" % type(exc).__name__
+            if w3:
+                self.stats["three_way_refused"] = \
+                    self.stats.get("three_way_refused", 0) + 1
+                return {"ok": False, "why": w3,
+                        "matched": bool(tok) or slug not in self.resolved}
         it = self.intl.fresh(tok, self.max_age) if tok else None
         if it is None or it["bid"] is None or it["ask"] is None or \
                 it["ask"] <= it["bid"]:

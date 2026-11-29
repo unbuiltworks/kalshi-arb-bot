@@ -310,6 +310,9 @@ class Market:
             if self.policy.get("price_adds"):
                 qc["adds_priced_externally"] = True
         self._extra = extra
+        if self.policy.get("depth_ticks") is not None:
+            # offline knob (EXPLORATORY: production rests 1 tick behind)
+            qc["depth_ticks"] = int(self.policy["depth_ticks"])
         if pause_ticks is not None and self.policy.get("pause_depth"):
             qc["depth_ticks"] = max(int(qc.get("depth_ticks", 1)),
                                     pause_ticks)
@@ -331,6 +334,24 @@ class Market:
                 if want[s_] is not None and want[s_]["role"] != "complete":
                     want[s_] = None
                     self.decisions["paused"] += 1
+        # fair_peg (offline knob; openings/extensions only): rest the bid
+        # at the highest tick that still has the required edge against the
+        # independent fair (fair_side - ev_fill_loss - edge_min), never
+        # closer to the touch than production's depth. Only ever DEEPER.
+        if self.policy.get("fair_peg") and mid is not None:
+            need = D(str(self.policy.get("ev_fill_loss", "0"))) + \
+                D(str(self.policy.get("edge_min") or "0"))
+            for s in ("YES", "NO"):
+                tg = want[s]
+                if tg is None or tg["role"] == "complete":
+                    continue
+                fair_s = mid if s == "YES" else ONE - mid
+                capx = ((fair_s - need) / tick).to_integral_value(
+                    rounding="ROUND_FLOOR") * tick
+                if tg["px"] > capx and \
+                        capx >= D(str(PRODUCTION_CFG["px_min"])):
+                    want[s] = dict(tg, px=capx)
+                    self.decisions["tf_pegged"] += 1
         # production international guard (opening/extension only)
         margin = tick * int(self.sim["guard_margin_ticks"])
         for s in ("YES", "NO"):
@@ -338,6 +359,11 @@ class Market:
             if tg is None or tg["role"] == "complete":
                 continue
             if mid is None:
+                if self.sim.get("guard_require"):
+                    # production default (INTL_GUARD_REQUIRE=1): no fresh
+                    # international fair, no opening
+                    want[s] = None
+                    self.decisions["guard_no_fair"] += 1
                 continue                 # guard not requiring: no change
             fair_s = mid if s == "YES" else ONE - mid
             if tg["px"] > fair_s - margin:

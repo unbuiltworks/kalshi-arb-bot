@@ -1,0 +1,5733 @@
+{
+ "conflicts": [],
+ "intl_matches_with_three_legs": 502,
+ "label": "built from the live public slates of both venues; every pair = same kick-off, both team names matched one-to-one, three regulation-time legs on each venue",
+ "leagues": {
+  "alsv": {
+   "intl": "swe",
+   "matches": 8,
+   "same_code": false
+  },
+  "atbl": {
+   "intl": "aut",
+   "matches": 3,
+   "same_code": false
+  },
+  "bel1": {
+   "intl": "bel1",
+   "matches": 4,
+   "same_code": true
+  },
+  "bra": {
+   "intl": "bra",
+   "matches": 7,
+   "same_code": true
+  },
+  "btla": {
+   "intl": "mar1",
+   "matches": 1,
+   "same_code": false
+  },
+  "bun": {
+   "intl": "bun",
+   "matches": 10,
+   "same_code": true
+  },
+  "bun2": {
+   "intl": "bl2",
+   "matches": 8,
+   "same_code": false
+  },
+  "cop": {
+   "intl": "itc",
+   "matches": 1,
+   "same_code": false
+  },
+  "ecu1": {
+   "intl": "ecu1",
+   "matches": 1,
+   "same_code": true
+  },
+  "efl1": {
+   "intl": "el1",
+   "matches": 12,
+   "same_code": false
+  },
+  "efl2": {
+   "intl": "el2",
+   "matches": 12,
+   "same_code": false
+  },
+  "eflch": {
+   "intl": "elc",
+   "matches": 1,
+   "same_code": false
+  },
+  "ekst": {
+   "intl": "pol",
+   "matches": 4,
+   "same_code": false
+  },
+  "els": {
+   "intl": "nor",
+   "matches": 6,
+   "same_code": false
+  },
+  "engnl": {
+   "intl": "enl",
+   "matches": 3,
+   "same_code": false
+  },
+  "epl": {
+   "intl": "epl",
+   "matches": 22,
+   "same_code": true
+  },
+  "ere": {
+   "intl": "ere",
+   "matches": 4,
+   "same_code": true
+  },
+  "flc": {
+   "intl": "cze1",
+   "matches": 5,
+   "same_code": false
+  },
+  "grcup": {
+   "intl": "grc",
+   "matches": 3,
+   "same_code": false
+  },
+  "grsl": {
+   "intl": "gre1",
+   "matches": 4,
+   "same_code": false
+  },
+  "hnl": {
+   "intl": "hr1",
+   "matches": 3,
+   "same_code": false
+  },
+  "idnsl": {
+   "intl": "idn1",
+   "matches": 4,
+   "same_code": false
+  },
+  "j1": {
+   "intl": "jap",
+   "matches": 9,
+   "same_code": false
+  },
+  "j2": {
+   "intl": "ja2",
+   "matches": 15,
+   "same_code": false
+  },
+  "kl1": {
+   "intl": "kor",
+   "matches": 2,
+   "same_code": false
+  },
+  "lal": {
+   "intl": "lal",
+   "matches": 13,
+   "same_code": true
+  },
+  "lal2": {
+   "intl": "es2",
+   "matches": 5,
+   "same_code": false
+  },
+  "lco": {
+   "intl": "col1",
+   "matches": 4,
+   "same_code": false
+  },
+  "lexp": {
+   "intl": "mex2",
+   "matches": 1,
+   "same_code": false
+  },
+  "lg1": {
+   "intl": "fl1",
+   "matches": 9,
+   "same_code": false
+  },
+  "ligpor": {
+   "intl": "por",
+   "matches": 8,
+   "same_code": false
+  },
+  "lmx": {
+   "intl": "mex",
+   "matches": 4,
+   "same_code": false
+  },
+  "lpb": {
+   "intl": "bol1",
+   "matches": 6,
+   "same_code": false
+  },
+  "lpc": {
+   "intl": "fpd",
+   "matches": 4,
+   "same_code": false
+  },
+  "nls": {
+   "intl": "svk1",
+   "matches": 2,
+   "same_code": false
+  },
+  "par1": {
+   "intl": "par1",
+   "matches": 6,
+   "same_code": true
+  },
+  "pl1": {
+   "intl": "per1",
+   "matches": 1,
+   "same_code": false
+  },
+  "pvl": {
+   "intl": "bul",
+   "matches": 4,
+   "same_code": false
+  },
+  "rpl": {
+   "intl": "rus",
+   "matches": 5,
+   "same_code": false
+  },
+  "scp": {
+   "intl": "scop",
+   "matches": 1,
+   "same_code": false
+  },
+  "sea": {
+   "intl": "sea",
+   "matches": 11,
+   "same_code": true
+  },
+  "serca": {
+   "intl": "serc",
+   "matches": 6,
+   "same_code": false
+  },
+  "sercb": {
+   "intl": "serc",
+   "matches": 8,
+   "same_code": false
+  },
+  "sercc": {
+   "intl": "serc",
+   "matches": 6,
+   "same_code": false
+  },
+  "sld": {
+   "intl": "den",
+   "matches": 5,
+   "same_code": false
+  },
+  "slr": {
+   "intl": "rou1",
+   "matches": 3,
+   "same_code": false
+  },
+  "srb": {
+   "intl": "itsb",
+   "matches": 5,
+   "same_code": false
+  },
+  "svnp": {
+   "intl": "slo",
+   "matches": 2,
+   "same_code": false
+  },
+  "swsl": {
+   "intl": "sui",
+   "matches": 3,
+   "same_code": false
+  },
+  "tff1": {
+   "intl": "tur2",
+   "matches": 4,
+   "same_code": false
+  },
+  "thai1": {
+   "intl": "tha1",
+   "matches": 3,
+   "same_code": false
+  },
+  "tsl": {
+   "intl": "tur",
+   "matches": 5,
+   "same_code": false
+  },
+  "uaepl": {
+   "intl": "uae1",
+   "matches": 3,
+   "same_code": false
+  },
+  "uwwcq": {
+   "intl": "wwcquefa",
+   "matches": 6,
+   "same_code": false
+  },
+  "uzb1": {
+   "intl": "uzb1",
+   "matches": 4,
+   "same_code": true
+  }
+ },
+ "paired": 299,
+ "pairs": [
+  {
+   "intl": "epl-eve-liv-2026-11-29",
+   "us": "epl-eve-liv-2026-11-29"
+  },
+  {
+   "intl": "sea-udi-fio-2026-11-29",
+   "us": "sea-udi-fio-2026-11-29"
+  },
+  {
+   "intl": "lal-val-osa-2026-11-29",
+   "us": "lal-val-osa-2026-11-29"
+  },
+  {
+   "intl": "bul-bvr-lud-2026-11-28",
+   "us": "pvl-bvr-lud-2026-11-28"
+  },
+  {
+   "intl": "fl1-aja-olm-2026-11-29",
+   "us": "lg1-aja-olm-2026-11-29"
+  },
+  {
+   "intl": "sea-sas-nap-2026-11-29",
+   "us": "sea-sas-nap-2026-11-29"
+  },
+  {
+   "intl": "bun-fre-lei-2026-11-29",
+   "us": "bun-scf-rbl-2026-11-29"
+  },
+  {
+   "intl": "epl-bri-new-2026-11-29",
+   "us": "epl-bha-new-2026-11-29"
+  },
+  {
+   "intl": "epl-cry-hul-2026-11-29",
+   "us": "epl-cry-hul-2026-11-29"
+  },
+  {
+   "intl": "epl-sun-tot-2026-11-29",
+   "us": "epl-sun-tot-2026-11-29"
+  },
+  {
+   "intl": "enl-ht-yeo-2026-11-28",
+   "us": "engnl-hto-yeo-2026-11-28"
+  },
+  {
+   "intl": "lal-dep-bar-2026-11-29",
+   "us": "lal-dep-fcb-2026-11-29"
+  },
+  {
+   "intl": "bun-hof-aug-2026-11-29",
+   "us": "bun-hof-aug-2026-11-29"
+  },
+  {
+   "intl": "fl1-tou-ren-2026-11-29",
+   "us": "lg1-tou-ren-2026-11-29"
+  },
+  {
+   "intl": "epl-ars-mac-2026-11-29",
+   "us": "epl-ars-mnc-2026-11-29"
+  },
+  {
+   "intl": "sea-rom-mon-2026-11-29",
+   "us": "sea-rom-mon-2026-11-29"
+  },
+  {
+   "intl": "lal-cel-vil-2026-11-29",
+   "us": "lal-cel-vil-2026-11-29"
+  },
+  {
+   "intl": "bun-dor-b04-2026-11-29",
+   "us": "bun-bvb-lev-2026-11-29"
+  },
+  {
+   "intl": "por-gil-est-2026-11-29",
+   "us": "ligpor-gil-est-2026-11-29"
+  },
+  {
+   "intl": "fl1-lyo-asm-2026-11-29",
+   "us": "lg1-lyo-asm-2026-11-29"
+  },
+  {
+   "intl": "lal-rso-sev-2026-11-29",
+   "us": "lal-rso-sev-2026-11-29"
+  },
+  {
+   "intl": "sea-com-juv-2026-11-29",
+   "us": "sea-com-juv-2026-11-29"
+  },
+  {
+   "intl": "por-por-spo-2026-11-29",
+   "us": "ligpor-fcp-spo-2026-11-29"
+  },
+  {
+   "intl": "jap-yom-fct-2026-11-29",
+   "us": "j1-mar-tok-2026-11-29"
+  },
+  {
+   "intl": "jap-kaw-gam-2026-11-29",
+   "us": "j1-kaw-gam-2026-11-29"
+  },
+  {
+   "intl": "jap-ngr-avi-2026-11-29",
+   "us": "j1-nge-avi-2026-11-29"
+  },
+  {
+   "intl": "jap-zel-fct1-2026-11-29",
+   "us": "j1-mac-ver-2026-11-29"
+  },
+  {
+   "intl": "ja2-van-fuj-2026-11-28",
+   "us": "j2-vh-fjd-2026-11-28"
+  },
+  {
+   "intl": "ja2-veg-mon-2026-11-29",
+   "us": "j2-veg-mon-2026-11-29"
+  },
+  {
+   "intl": "ja2-bla-yok-2026-11-29",
+   "us": "j2-bla-yok-2026-11-29"
+  },
+  {
+   "intl": "ja2-sho-kat-2026-11-29",
+   "us": "j2-sho-kat-2026-11-29"
+  },
+  {
+   "intl": "ja2-alb-ven-2026-11-29",
+   "us": "j2-alb-ven-2026-11-29"
+  },
+  {
+   "intl": "ja2-jub-tct-2026-11-29",
+   "us": "j2-jub-toc-2026-11-29"
+  },
+  {
+   "intl": "ja2-oit-tok-2026-11-29",
+   "us": "j2-oit-vor-2026-11-29"
+  },
+  {
+   "intl": "ja2-teg-sag-2026-11-29",
+   "us": "j2-teg-tos-2026-11-29"
+  },
+  {
+   "intl": "ja2-iwa-con-2026-11-29",
+   "us": "j2-iwa-hcs-2026-11-29"
+  },
+  {
+   "intl": "mex2-clu-atm-2026-11-28",
+   "us": "lexp-clu-atm-2026-11-28"
+  },
+  {
+   "intl": "idn1-are-ps-2026-11-29",
+   "us": "idnsl-are-per-2026-11-29"
+  },
+  {
+   "intl": "idn1-per-pba-2026-11-29",
+   "us": "idnsl-pte-pba-2026-11-29"
+  },
+  {
+   "intl": "uzb1-fkt-lok-2026-11-29",
+   "us": "uzb1-fkt-lok-2026-11-29"
+  },
+  {
+   "intl": "tur2-pen-igd-2026-11-29",
+   "us": "tff1-pen-igd-2026-11-29"
+  },
+  {
+   "intl": "tha1-suk-bgk-2026-11-29",
+   "us": "thai1-suk-bgk-2026-11-29"
+  },
+  {
+   "intl": "tha1-ayu-ray-2026-11-29",
+   "us": "thai1-ayu-ray-2026-11-29"
+  },
+  {
+   "intl": "serc-arz-tren-2026-11-29",
+   "us": "serca-arz-atc-2026-11-29"
+  },
+  {
+   "intl": "serc-spe-pin-2026-11-29",
+   "us": "sercb-spe-pin-2026-11-29"
+  },
+  {
+   "intl": "serc-bc-int-2026-11-29",
+   "us": "sercc-bca-int-2026-11-29"
+  },
+  {
+   "intl": "bul-ard-csk-2026-11-29",
+   "us": "pvl-ard-fcc-2026-11-29"
+  },
+  {
+   "intl": "uzb1-nas-agm-2026-11-29",
+   "us": "uzb1-nas-agm-2026-11-29"
+  },
+  {
+   "intl": "uzb1-and-bun-2026-11-29",
+   "us": "uzb1-and-bun-2026-11-29"
+  },
+  {
+   "intl": "uzb1-sog-nav-2026-11-29",
+   "us": "uzb1-sog-nav-2026-11-29"
+  },
+  {
+   "intl": "bl2-fcm-fce-2026-11-29",
+   "us": "bun2-fcm-cot-2026-11-29"
+  },
+  {
+   "intl": "bl2-bra-wob-2026-11-29",
+   "us": "bun2-ebs-wob-2026-11-29"
+  },
+  {
+   "intl": "bl2-fur-bie-2026-11-29",
+   "us": "bun2-sgf-arm-2026-11-29"
+  },
+  {
+   "intl": "bel1-stt-gen-2026-11-29",
+   "us": "bel1-stt-gen-2026-11-29"
+  },
+  {
+   "intl": "idn1-sam-pke-2026-11-29",
+   "us": "idnsl-sam-pke-2026-11-29"
+  },
+  {
+   "intl": "tha1-por-pra-2026-11-29",
+   "us": "thai1-por-pra-2026-11-29"
+  },
+  {
+   "intl": "tur2-ant-kar-2026-11-29",
+   "us": "tff1-ant-kar-2026-11-29"
+  },
+  {
+   "intl": "tur2-bol-ese-2026-11-29",
+   "us": "tff1-bol-ese-2026-11-29"
+  },
+  {
+   "intl": "serc-cit-ver-2026-11-29",
+   "us": "serca-cit-ver-2026-11-29"
+  },
+  {
+   "intl": "serc-juv-acd-2026-11-29",
+   "us": "serca-juv-acd-2026-11-29"
+  },
+  {
+   "intl": "serc-pcs-liv-2026-11-29",
+   "us": "sercb-pcs-liv-2026-11-29"
+  },
+  {
+   "intl": "serc-rav-tor-2026-11-29",
+   "us": "sercb-rav-tor-2026-11-29"
+  },
+  {
+   "intl": "serc-cas-cat-2026-11-29",
+   "us": "sercc-cas-cat-2026-11-29"
+  },
+  {
+   "intl": "serc-pot-cer-2026-11-29",
+   "us": "sercc-pot-cer-2026-11-29"
+  },
+  {
+   "intl": "sui-luz-lug-2026-11-29",
+   "us": "swsl-luz-lug-2026-11-29"
+  },
+  {
+   "intl": "aut-stu-wsg-2026-11-29",
+   "us": "atbl-stu-wsg-2026-11-29"
+  },
+  {
+   "intl": "aut-svr-htb-2026-11-29",
+   "us": "atbl-svr-htb-2026-11-29"
+  },
+  {
+   "intl": "hr1-gor-din-2026-11-29",
+   "us": "hnl-gor-din-2026-11-29"
+  },
+  {
+   "intl": "pol-lpo-psz-2026-11-29",
+   "us": "ekst-lpo-psz-2026-11-29"
+  },
+  {
+   "intl": "bul-ses-lev-2026-11-29",
+   "us": "pvl-ses-lev-2026-11-29"
+  },
+  {
+   "intl": "slo-bri-oli-2026-11-29",
+   "us": "svnp-bri-oli-2026-11-29"
+  },
+  {
+   "intl": "swe-dju-hac-2026-11-29",
+   "us": "alsv-dju-hac-2026-11-29"
+  },
+  {
+   "intl": "swe-ifk-sir-2026-11-29",
+   "us": "alsv-ifk-sir-2026-11-29"
+  },
+  {
+   "intl": "swe-mal-bro-2026-11-29",
+   "us": "alsv-mal-bro-2026-11-29"
+  },
+  {
+   "intl": "swe-elf-gais-2026-11-29",
+   "us": "alsv-elf-gais-2026-11-29"
+  },
+  {
+   "intl": "swe-deg-org-2026-11-29",
+   "us": "alsv-deg-org-2026-11-29"
+  },
+  {
+   "intl": "swe-vas-hif-2026-11-29",
+   "us": "alsv-vas-hif-2026-11-29"
+  },
+  {
+   "intl": "swe-kal-aik-2026-11-29",
+   "us": "alsv-kal-aik-2026-11-29"
+  },
+  {
+   "intl": "swe-hal-mja-2026-11-29",
+   "us": "alsv-hal-mja-2026-11-29"
+  },
+  {
+   "intl": "bel1-rafc-rsc-2026-11-29",
+   "us": "bel1-rafc-rsc-2026-11-29"
+  },
+  {
+   "intl": "gre1-atr-pan-2026-11-29",
+   "us": "grsl-atr-pan-2026-11-29"
+  },
+  {
+   "intl": "gre1-ofi-lev-2026-11-29",
+   "us": "grsl-ofi-lev-2026-11-29"
+  },
+  {
+   "intl": "sui-thu-stg-2026-11-29",
+   "us": "swsl-thu-stg-2026-11-29"
+  },
+  {
+   "intl": "sui-sio-yb-2026-11-29",
+   "us": "swsl-sio-yb-2026-11-29"
+  },
+  {
+   "intl": "tur2-kec-kay-2026-11-29",
+   "us": "tff1-kec-kay-2026-11-29"
+  },
+  {
+   "intl": "serc-alb-tre-2026-11-29",
+   "us": "serca-alb-tre-2026-11-29"
+  },
+  {
+   "intl": "serc-acr-fol-2026-11-29",
+   "us": "serca-acr-fol-2026-11-29"
+  },
+  {
+   "intl": "serc-ata-for-2026-11-29",
+   "us": "sercb-ata-for-2026-11-29"
+  },
+  {
+   "intl": "serc-p98-sam-2026-11-29",
+   "us": "sercb-p98-sam-2026-11-29"
+  },
+  {
+   "intl": "serc-bar-sav-2026-11-29",
+   "us": "sercc-bar-sav-2026-11-29"
+  },
+  {
+   "intl": "serc-cor-azp-2026-11-29",
+   "us": "sercc-cor-azp-2026-11-29"
+  },
+  {
+   "intl": "pol-leg-wie-2026-11-29",
+   "us": "ekst-leg-wie-2026-11-29"
+  },
+  {
+   "intl": "slo-kop-cel-2026-11-29",
+   "us": "svnp-kop-cel-2026-11-29"
+  },
+  {
+   "intl": "aut-rbs-ask-2026-11-29",
+   "us": "atbl-rbs-ask-2026-11-29"
+  },
+  {
+   "intl": "bel1-sta-bru-2026-11-29",
+   "us": "bel1-sta-bru-2026-11-29"
+  },
+  {
+   "intl": "gre1-aris-oly-2026-11-29",
+   "us": "grsl-aris-oly-2026-11-29"
+  },
+  {
+   "intl": "hr1-haj-rud-2026-11-29",
+   "us": "hnl-haj-rud-2026-11-29"
+  },
+  {
+   "intl": "sea-lec-ata-2026-11-30",
+   "us": "sea-lec-ata-2026-11-30"
+  },
+  {
+   "intl": "bel1-usg-kaa-2026-11-29",
+   "us": "bel1-usg-kaa-2026-11-29"
+  },
+  {
+   "intl": "gre1-aek-paok-2026-11-29",
+   "us": "grsl-aek-paok-2026-11-29"
+  },
+  {
+   "intl": "pol-jag-rad-2026-11-29",
+   "us": "ekst-jag-rad-2026-11-29"
+  },
+  {
+   "intl": "lal-esp-get-2026-11-30",
+   "us": "lal-esp-get-2026-11-30"
+  },
+  {
+   "intl": "sea-cag-mil-2026-11-30",
+   "us": "sea-cag-mil-2026-11-30"
+  },
+  {
+   "intl": "por-cas-scb-2026-11-30",
+   "us": "ligpor-cas-bra-2026-11-30"
+  },
+  {
+   "intl": "por-ben-fam-2026-11-30",
+   "us": "ligpor-ben-fam-2026-11-30"
+  },
+  {
+   "intl": "ecu1-mur-tec-2026-11-29",
+   "us": "ecu1-mur-tec-2026-11-29"
+  },
+  {
+   "intl": "par1-rub-cpo-2026-11-29",
+   "us": "par1-rub-cpo-2026-11-29"
+  },
+  {
+   "intl": "par1-gua-tri-2026-11-29",
+   "us": "par1-gua-tri-2026-11-29"
+  },
+  {
+   "intl": "par1-rec-luq-2026-11-29",
+   "us": "par1-rec-luq-2026-11-29"
+  },
+  {
+   "intl": "par1-spo-lib-2026-11-29",
+   "us": "par1-spo-lib-2026-11-29"
+  },
+  {
+   "intl": "par1-oli-ssl-2026-11-29",
+   "us": "par1-oli-ssl-2026-11-29"
+  },
+  {
+   "intl": "par1-may-nac-2026-11-29",
+   "us": "par1-may-nac-2026-11-29"
+  },
+  {
+   "intl": "pol-kor-cra-2026-11-30",
+   "us": "ekst-kor-cra-2026-11-30"
+  },
+  {
+   "intl": "serc-lat-gro-2026-11-30",
+   "us": "sercb-lat-gro-2026-11-30"
+  },
+  {
+   "intl": "serc-reg-ost-2026-11-30",
+   "us": "sercb-reg-ost-2026-11-30"
+  },
+  {
+   "intl": "epl-cov-ips-2026-12-01",
+   "us": "epl-cov-ips-2026-12-01"
+  },
+  {
+   "intl": "mar1-uts-kaa-2026-11-29",
+   "us": "btla-tou-kam-2026-11-29"
+  },
+  {
+   "intl": "wwcquefa-fin-ita-2026-12-01",
+   "us": "uwwcq-fin-ita-2026-12-01"
+  },
+  {
+   "intl": "bul-dun-pcs-2026-12-01",
+   "us": "pvl-dun-csk-2026-12-01"
+  },
+  {
+   "intl": "wwcquefa-por-ice-2026-12-01",
+   "us": "uwwcq-por-isl-2026-12-01"
+  },
+  {
+   "intl": "wwcquefa-pol-ire-2026-12-01",
+   "us": "uwwcq-pol-irl-2026-12-01"
+  },
+  {
+   "intl": "lal-rso-rea-2026-12-02",
+   "us": "lal-rso-rma-2026-12-02"
+  },
+  {
+   "intl": "wwcquefa-swi-aus-2026-12-01",
+   "us": "uwwcq-sui-aut-2026-12-01"
+  },
+  {
+   "intl": "wwcquefa-wal-nor-2026-12-01",
+   "us": "uwwcq-wal-nor-2026-12-01"
+  },
+  {
+   "intl": "wwcquefa-sco-swe-2026-12-01",
+   "us": "uwwcq-sco-swe-2026-12-01"
+  },
+  {
+   "intl": "el1-ley-pet-2026-12-01",
+   "us": "efl1-ley-pet-2026-12-01"
+  },
+  {
+   "intl": "epl-che-cry-2026-12-02",
+   "us": "epl-cfc-cry-2026-12-02"
+  },
+  {
+   "intl": "epl-hul-not-2026-12-02",
+   "us": "epl-hul-not-2026-12-02"
+  },
+  {
+   "intl": "epl-liv-sun-2026-12-02",
+   "us": "epl-liv-sun-2026-12-02"
+  },
+  {
+   "intl": "epl-mac-lee-2026-12-02",
+   "us": "epl-mnc-lee-2026-12-02"
+  },
+  {
+   "intl": "el1-bar-wyc-2026-12-01",
+   "us": "efl1-bar-wyw-2026-12-01"
+  },
+  {
+   "intl": "el1-bla-lut-2026-12-01",
+   "us": "efl1-blp-lut-2026-12-01"
+  },
+  {
+   "intl": "el1-bra-mkd-2026-12-01",
+   "us": "efl1-bra-mkd-2026-12-01"
+  },
+  {
+   "intl": "el1-bur-wig-2026-12-01",
+   "us": "efl1-bur-wig-2026-12-01"
+  },
+  {
+   "intl": "el1-cam-lei-2026-12-01",
+   "us": "efl1-cam-lei-2026-12-01"
+  },
+  {
+   "intl": "el1-hud-ste-2026-12-01",
+   "us": "efl1-hud-ste-2026-12-01"
+  },
+  {
+   "intl": "el1-man-sto-2026-12-01",
+   "us": "efl1-mat-sto-2026-12-01"
+  },
+  {
+   "intl": "el1-not-wim-2026-12-01",
+   "us": "efl1-noc-wim-2026-12-01"
+  },
+  {
+   "intl": "el1-oxf-swe-2026-12-01",
+   "us": "efl1-oxu-shw-2026-12-01"
+  },
+  {
+   "intl": "el1-ply-bro-2026-12-01",
+   "us": "efl1-pa-bro-2026-12-01"
+  },
+  {
+   "intl": "el1-rea-don-2026-12-01",
+   "us": "efl1-rea-dr-2026-12-01"
+  },
+  {
+   "intl": "el2-ast-cre-2026-12-01",
+   "us": "efl2-acs-cre-2026-12-01"
+  },
+  {
+   "intl": "el2-bar-rot-2026-12-01",
+   "us": "efl2-bar-rot-2026-12-01"
+  },
+  {
+   "intl": "el2-che-roc-2026-12-01",
+   "us": "efl2-cht-roc-2026-12-01"
+  },
+  {
+   "intl": "el2-ches-exe-2026-12-01",
+   "us": "efl2-che-exc-2026-12-01"
+  },
+  {
+   "intl": "el2-cra-pvl-2026-12-01",
+   "us": "efl2-cra-pva-2026-12-01"
+  },
+  {
+   "intl": "el2-gil-swi-2026-12-01",
+   "us": "efl2-gil-swi-2026-12-01"
+  },
+  {
+   "intl": "el2-gri-col-2026-12-01",
+   "us": "efl2-gri-col-2026-12-01"
+  },
+  {
+   "intl": "el2-new-wal-2026-12-01",
+   "us": "efl2-nc-wal-2026-12-01"
+  },
+  {
+   "intl": "el2-nth-fle-2026-12-01",
+   "us": "efl2-not-fle-2026-12-01"
+  },
+  {
+   "intl": "el2-old-bri-2026-12-01",
+   "us": "efl2-old-br-2026-12-01"
+  },
+  {
+   "intl": "el2-yor-shr-2026-12-01",
+   "us": "efl2-yor-shr-2026-12-01"
+  },
+  {
+   "intl": "lal-bar-mad-2026-12-02",
+   "us": "lal-fcb-atm-2026-12-02"
+  },
+  {
+   "intl": "epl-bou-bri-2026-12-02",
+   "us": "epl-bor-bha-2026-12-02"
+  },
+  {
+   "intl": "epl-ast-eve-2026-12-02",
+   "us": "epl-ast-eve-2026-12-02"
+  },
+  {
+   "intl": "epl-bre-ars-2026-12-02",
+   "us": "epl-bre-ars-2026-12-02"
+  },
+  {
+   "intl": "epl-new-mun-2026-12-02",
+   "us": "epl-new-mnu-2026-12-02"
+  },
+  {
+   "intl": "bra-bot-bah-2026-11-28",
+   "us": "bra-bot-bah-2026-11-28"
+  },
+  {
+   "intl": "mex-atl-tol-2026-11-28",
+   "us": "lmx-atl-tol-2026-11-28"
+  },
+  {
+   "intl": "col1-isf-atn-2026-11-28",
+   "us": "lco-san-atl-2026-11-28"
+  },
+  {
+   "intl": "fpd-sca-ala-2026-11-28",
+   "us": "lpc-sca-ala-2026-11-28"
+  },
+  {
+   "intl": "fpd-car-per-2026-11-28",
+   "us": "lpc-ccs-per-2026-11-28"
+  },
+  {
+   "intl": "fpd-sap-int-2026-11-28",
+   "us": "lpc-sap-int-2026-11-28"
+  },
+  {
+   "intl": "fpd-spo-pun-2026-11-28",
+   "us": "lpc-spo-pun-2026-11-28"
+  },
+  {
+   "intl": "mex-ame-mon1-2026-11-28",
+   "us": "lmx-ame-cmf-2026-11-28"
+  },
+  {
+   "intl": "kor-uls-jeo-2026-11-29",
+   "us": "kl1-uls-jeo-2026-11-29"
+  },
+  {
+   "intl": "kor-inc-gwo-2026-11-29",
+   "us": "kl1-inc-gwo-2026-11-29"
+  },
+  {
+   "intl": "rus-ore-rod-2026-11-29",
+   "us": "rpl-ore-rod-2026-11-29"
+  },
+  {
+   "intl": "tur-cf-koc-2026-11-29",
+   "us": "tsl-or-koc-2026-11-29"
+  },
+  {
+   "intl": "cze1-ssp-fbo-2026-11-29",
+   "us": "flc-slp-ost-2026-11-29"
+  },
+  {
+   "intl": "elc-swa-car-2026-11-29",
+   "us": "eflch-swa-car-2026-11-29"
+  },
+  {
+   "intl": "ere-ado-utr-2026-11-29",
+   "us": "ere-ado-utr-2026-11-29"
+  },
+  {
+   "intl": "rou1-aog-fua-2026-11-29",
+   "us": "slr-ote-uta-2026-11-29"
+  },
+  {
+   "intl": "rus-ros-kra-2026-11-29",
+   "us": "rpl-ros-kra-2026-11-29"
+  },
+  {
+   "intl": "den-lyn-vib-2026-11-29",
+   "us": "sld-lyn-vib-2026-11-29"
+  },
+  {
+   "intl": "den-ran-hor-2026-11-29",
+   "us": "sld-ran-hor-2026-11-29"
+  },
+  {
+   "intl": "tur-eyu-iba-2026-11-29",
+   "us": "tsl-ey-iba-2026-11-29"
+  },
+  {
+   "intl": "es2-gra-ceu-2026-11-29",
+   "us": "lal2-gra-ceu-2026-11-29"
+  },
+  {
+   "intl": "nor-ffk-aal-2026-11-29",
+   "us": "els-ffk-aal-2026-11-29"
+  },
+  {
+   "intl": "cze1-zbr-fvp-2026-11-29",
+   "us": "flc-zbr-plz-2026-11-29"
+  },
+  {
+   "intl": "cze1-fkj-fkp-2026-11-29",
+   "us": "flc-jab-par-2026-11-29"
+  },
+  {
+   "intl": "itsb-sud-man-2026-11-29",
+   "us": "srb-sud-man-2026-11-29"
+  },
+  {
+   "intl": "itsb-mod-pad-2026-11-29",
+   "us": "srb-mod-pad-2026-11-29"
+  },
+  {
+   "intl": "ere-fey-aja-2026-11-29",
+   "us": "ere-fey-aja-2026-11-29"
+  },
+  {
+   "intl": "ere-sit-her1-2026-11-29",
+   "us": "ere-sit-shc-2026-11-29"
+  },
+  {
+   "intl": "rus-kss-din-2026-11-29",
+   "us": "rpl-kss-din-2026-11-29"
+  },
+  {
+   "intl": "svk1-ska-zem-2026-11-29",
+   "us": "nls-ska-zem-2026-11-29"
+  },
+  {
+   "intl": "den-kob-mid-2026-11-29",
+   "us": "sld-kob-mid-2026-11-29"
+  },
+  {
+   "intl": "scop-hmi-cel-2026-11-29",
+   "us": "scp-hmi-cel-2026-11-29"
+  },
+  {
+   "intl": "uae1-jaz-ain-2026-12-03",
+   "us": "uaepl-jaz-ain-2026-12-03"
+  },
+  {
+   "intl": "nor-ik-sar-2026-11-29",
+   "us": "els-sta-sar-2026-11-29"
+  },
+  {
+   "intl": "nor-san-tro-2026-11-29",
+   "us": "els-san-tro-2026-11-29"
+  },
+  {
+   "intl": "nor-bra-kbk-2026-11-29",
+   "us": "els-bra-kbk-2026-11-29"
+  },
+  {
+   "intl": "tur-fen-erz-2026-11-29",
+   "us": "tsl-fen-erz-2026-11-29"
+  },
+  {
+   "intl": "es2-rm-cas-2026-11-29",
+   "us": "lal2-rmc-cas-2026-11-29"
+  },
+  {
+   "intl": "cze1-fcz-asp-2026-11-29",
+   "us": "flc-zli-spp-2026-11-29"
+  },
+  {
+   "intl": "rus-lok-mak-2026-11-29",
+   "us": "rpl-lok-mak-2026-11-29"
+  },
+  {
+   "intl": "svk1-trn-tre-2026-11-29",
+   "us": "nls-trn-tre-2026-11-29"
+  },
+  {
+   "intl": "den-sif-agf-2026-11-29",
+   "us": "sld-sif-agf-2026-11-29"
+  },
+  {
+   "intl": "itsb-sam-cre-2026-11-29",
+   "us": "srb-sam-cre-2026-11-29"
+  },
+  {
+   "intl": "grc-pk-paok-2026-12-02",
+   "us": "grcup-kal-paok-2026-12-02"
+  },
+  {
+   "intl": "grc-ofi-vol-2026-12-02",
+   "us": "grcup-ofi-vol-2026-12-02"
+  },
+  {
+   "intl": "grc-aek-ast-2026-12-02",
+   "us": "grcup-aek-ast-2026-12-02"
+  },
+  {
+   "intl": "rou1-fcr-fcb-2026-11-29",
+   "us": "slr-rap-bot-2026-11-29"
+  },
+  {
+   "intl": "es2-cad-cor-2026-11-29",
+   "us": "lal2-cad-cor-2026-11-29"
+  },
+  {
+   "intl": "bra-cor-fla-2026-11-29",
+   "us": "bra-cor-fla-2026-11-29"
+  },
+  {
+   "intl": "bra-vit-san-2026-11-29",
+   "us": "bra-vit-san-2026-11-29"
+  },
+  {
+   "intl": "nor-vik-vif-2026-11-29",
+   "us": "els-vik-vif-2026-11-29"
+  },
+  {
+   "intl": "bol1-aur-str-2026-11-29",
+   "us": "lpb-aur-str-2026-11-29"
+  },
+  {
+   "intl": "itsb-are-pis-2026-11-29",
+   "us": "srb-are-pis-2026-11-29"
+  },
+  {
+   "intl": "ere-nec-twe-2026-11-29",
+   "us": "ere-nec-twe-2026-11-29"
+  },
+  {
+   "intl": "per1-csh-cud-2026-11-29",
+   "us": "pl1-hua-uni-2026-11-29"
+  },
+  {
+   "intl": "es2-alm-spo-2026-11-29",
+   "us": "lal2-alm-spo-2026-11-29"
+  },
+  {
+   "intl": "epl-tot-ful-2026-12-03",
+   "us": "epl-tot-ful-2026-12-03"
+  },
+  {
+   "intl": "bra-mir-cap-2026-11-29",
+   "us": "bra-mir-cap-2026-11-29"
+  },
+  {
+   "intl": "bra-cor1-gre-2026-11-29",
+   "us": "bra-scp-gre-2026-11-29"
+  },
+  {
+   "intl": "bra-int-bra-2026-11-29",
+   "us": "bra-int-bra-2026-11-29"
+  },
+  {
+   "intl": "bol1-bol-alw-2026-11-29",
+   "us": "lpb-bol-alw-2026-11-29"
+  },
+  {
+   "intl": "bra-cam-vas-2026-11-29",
+   "us": "bra-cam-vas-2026-11-29"
+  },
+  {
+   "intl": "col1-inm-onc-2026-11-29",
+   "us": "lco-dim-onc-2026-11-29"
+  },
+  {
+   "intl": "bol1-blo-ant-2026-11-29",
+   "us": "lpb-blo-ant-2026-11-29"
+  },
+  {
+   "intl": "mex-gua-pac-2026-11-29",
+   "us": "lmx-gua-pac-2026-11-29"
+  },
+  {
+   "intl": "mex-caz-leo-2026-11-29",
+   "us": "lmx-caz-leo-2026-11-29"
+  },
+  {
+   "intl": "uae1-ajm-dub-2026-12-04",
+   "us": "uaepl-ajm-dub-2026-12-04"
+  },
+  {
+   "intl": "uae1-and-sah-2026-12-04",
+   "us": "uaepl-and-sah-2026-12-04"
+  },
+  {
+   "intl": "tur-goz-tra-2026-11-30",
+   "us": "tsl-gz-tra-2026-11-30"
+  },
+  {
+   "intl": "rus-fak-spa-2026-11-30",
+   "us": "rpl-fak-spa-2026-11-30"
+  },
+  {
+   "intl": "hr1-rij-din-2026-12-03",
+   "us": "hnl-rij-din-2026-12-03"
+  },
+  {
+   "intl": "nor-lil-ham-2026-11-30",
+   "us": "els-lil-ham-2026-11-30"
+  },
+  {
+   "intl": "rou1-ucc-din-2026-11-30",
+   "us": "slr-ucr-din-2026-11-30"
+  },
+  {
+   "intl": "den-ode-nor-2026-11-30",
+   "us": "sld-ode-nor-2026-11-30"
+  },
+  {
+   "intl": "tur-bes-gal-2026-11-30",
+   "us": "tsl-bes-gal-2026-11-30"
+  },
+  {
+   "intl": "bun-bay-scp-2026-12-04",
+   "us": "bun-fcb-scp-2026-12-04"
+  },
+  {
+   "intl": "fl1-tou-psg-2026-12-04",
+   "us": "lg1-tou-psg-2026-12-04"
+  },
+  {
+   "intl": "lal-ala-esp-2026-12-04",
+   "us": "lal-ala-esp-2026-12-04"
+  },
+  {
+   "intl": "es2-ovi-cel-2026-11-30",
+   "us": "lal2-ovi-cel-2026-11-30"
+  },
+  {
+   "intl": "itsb-cat-ave-2026-11-30",
+   "us": "srb-cat-ave-2026-11-30"
+  },
+  {
+   "intl": "sea-bol-rom-2026-12-04",
+   "us": "sea-bol-rom-2026-12-04"
+  },
+  {
+   "intl": "por-spo-csm-2026-12-04",
+   "us": "ligpor-spo-csm-2026-12-04"
+  },
+  {
+   "intl": "idn1-bau-mak-2026-12-04",
+   "us": "idnsl-bau-mak-2026-12-04"
+  },
+  {
+   "intl": "jap-fct-kaw-2026-12-04",
+   "us": "j1-tok-kaw-2026-12-04"
+  },
+  {
+   "intl": "lal-rrc-dep-2026-12-05",
+   "us": "lal-rrc-dep-2026-12-05"
+  },
+  {
+   "intl": "epl-che-liv-2026-12-05",
+   "us": "epl-cfc-liv-2026-12-05"
+  },
+  {
+   "intl": "sea-mon-com-2026-12-05",
+   "us": "sea-mon-com-2026-12-05"
+  },
+  {
+   "intl": "bun-lei-mai-2026-12-05",
+   "us": "bun-rbl-mai-2026-12-05"
+  },
+  {
+   "intl": "bun-b04-moe-2026-12-05",
+   "us": "bun-lev-bmg-2026-12-05"
+  },
+  {
+   "intl": "bun-fre-hof-2026-12-05",
+   "us": "bun-scf-hof-2026-12-05"
+  },
+  {
+   "intl": "bun-aug-koe-2026-12-05",
+   "us": "bun-aug-koe-2026-12-05"
+  },
+  {
+   "intl": "bun-uni-hsv-2026-12-05",
+   "us": "bun-unb-hsv-2026-12-05"
+  },
+  {
+   "intl": "epl-bou-hul-2026-12-05",
+   "us": "epl-bor-hul-2026-12-05"
+  },
+  {
+   "intl": "epl-ast-cry-2026-12-05",
+   "us": "epl-ast-cry-2026-12-05"
+  },
+  {
+   "intl": "epl-lee-ips-2026-12-05",
+   "us": "epl-lee-ips-2026-12-05"
+  },
+  {
+   "intl": "epl-mun-cov-2026-12-05",
+   "us": "epl-mnu-cov-2026-12-05"
+  },
+  {
+   "intl": "por-nac-ben-2026-12-05",
+   "us": "ligpor-cdn-ben-2026-12-05"
+  },
+  {
+   "intl": "lal-ray-lev-2026-12-05",
+   "us": "lal-ray-lev-2026-12-05"
+  },
+  {
+   "intl": "fl1-lil-aja-2026-12-05",
+   "us": "lg1-lil-aja-2026-12-05"
+  },
+  {
+   "intl": "sea-fro-int-2026-12-05",
+   "us": "sea-fro-int-2026-12-05"
+  },
+  {
+   "intl": "bun-ein-wer-2026-12-05",
+   "us": "bun-fra-bre-2026-12-05"
+  },
+  {
+   "intl": "bl2-bie-dyn-2026-12-04",
+   "us": "bun2-arm-sgd-2026-12-04"
+  },
+  {
+   "intl": "bl2-fce-vfl-2026-12-04",
+   "us": "bun2-cot-osn-2026-12-04"
+  },
+  {
+   "intl": "lal-vil-rso-2026-12-05",
+   "us": "lal-vil-rso-2026-12-05"
+  },
+  {
+   "intl": "epl-not-bri-2026-12-05",
+   "us": "epl-not-bha-2026-12-05"
+  },
+  {
+   "intl": "por-cds-por-2026-12-05",
+   "us": "ligpor-scl-fcp-2026-12-05"
+  },
+  {
+   "intl": "bol1-oru-abb-2026-12-01",
+   "us": "lpb-oru-abb-2026-12-01"
+  },
+  {
+   "intl": "serc-ver-acl-2026-12-04",
+   "us": "serca-ver-acl-2026-12-04"
+  },
+  {
+   "intl": "serc-liv-p98-2026-12-04",
+   "us": "sercb-liv-p98-2026-12-04"
+  },
+  {
+   "intl": "serc-cer-sor-2026-12-04",
+   "us": "sercc-cer-sor-2026-12-04"
+  },
+  {
+   "intl": "itc-int-gen-2026-12-01",
+   "us": "cop-int-gen-2026-12-01"
+  },
+  {
+   "intl": "fl1-asm-ang-2026-12-05",
+   "us": "lg1-asm-ang-2026-12-05"
+  },
+  {
+   "intl": "fl1-pfc-lmf-2026-12-05",
+   "us": "lg1-pfc-lmf-2026-12-05"
+  },
+  {
+   "intl": "fl1-rcl-hac-2026-12-05",
+   "us": "lg1-rcl-hac-2026-12-05"
+  },
+  {
+   "intl": "fl1-str-lor-2026-12-05",
+   "us": "lg1-str-lor-2026-12-05"
+  },
+  {
+   "intl": "lal-bar-cel-2026-12-05",
+   "us": "lal-fcb-cel-2026-12-05"
+  },
+  {
+   "intl": "epl-bre-mac-2026-12-05",
+   "us": "epl-bre-mnc-2026-12-05"
+  },
+  {
+   "intl": "sea-nap-lec-2026-12-05",
+   "us": "sea-nap-lec-2026-12-05"
+  },
+  {
+   "intl": "enl-wea-wok-2026-12-04",
+   "us": "engnl-wea-wok-2026-12-04"
+  },
+  {
+   "intl": "por-scb-aro-2026-12-05",
+   "us": "ligpor-bra-aro-2026-12-05"
+  },
+  {
+   "intl": "bol1-tom-gua-2026-12-01",
+   "us": "lpb-tom-gua-2026-12-01"
+  },
+  {
+   "intl": "col1-cab-adc-2026-12-01",
+   "us": "lco-cab-cal-2026-12-01"
+  },
+  {
+   "intl": "bol1-pot-uvi-2026-12-01",
+   "us": "lpb-pot-uvi-2026-12-01"
+  },
+  {
+   "intl": "col1-ad1-mif-2026-12-01",
+   "us": "lco-ame-mil-2026-12-01"
+  },
+  {
+   "intl": "jap-jef-kas-2026-12-04",
+   "us": "j1-jef-kas-2026-12-04"
+  },
+  {
+   "intl": "jap-ura-ngr-2026-12-05",
+   "us": "j1-urd-nge-2026-12-05"
+  },
+  {
+   "intl": "jap-fct1-kyo-2026-12-05",
+   "us": "j1-ver-kyo-2026-12-05"
+  },
+  {
+   "intl": "jap-vva-ssp-2026-12-05",
+   "us": "j1-vvn-shi-2026-12-05"
+  },
+  {
+   "intl": "ja2-con-alb-2026-12-05",
+   "us": "j2-hcs-alb-2026-12-05"
+  },
+  {
+   "intl": "ja2-tct-teg-2026-12-05",
+   "us": "j2-toc-teg-2026-12-05"
+  },
+  {
+   "intl": "ja2-yok-van-2026-12-05",
+   "us": "j2-yok-vh-2026-12-05"
+  },
+  {
+   "intl": "ja2-ven-sag-2026-12-05",
+   "us": "j2-ven-tos-2026-12-05"
+  },
+  {
+   "intl": "ja2-fuj-bla-2026-12-05",
+   "us": "j2-fjd-bla-2026-12-05"
+  },
+  {
+   "intl": "ja2-tok-jub-2026-12-05",
+   "us": "j2-vor-jub-2026-12-05"
+  },
+  {
+   "intl": "sea-gen-tor-2026-12-06",
+   "us": "sea-gen-tor-2026-12-06"
+  },
+  {
+   "intl": "bl2-fck-fur-2026-12-05",
+   "us": "bun2-fck-sgf-2026-12-05"
+  },
+  {
+   "intl": "bl2-fcn-boc-2026-12-05",
+   "us": "bun2-fcn-boc-2026-12-05"
+  },
+  {
+   "intl": "bl2-ksc-ksv-2026-12-05",
+   "us": "bun2-ksc-hok-2026-12-05"
+  },
+  {
+   "intl": "enl-gat-hor-2026-12-05",
+   "us": "engnl-gat-hor-2026-12-05"
+  },
+  {
+   "intl": "lal-osa-elc-2026-12-06",
+   "us": "lal-osa-elc-2026-12-06"
+  },
+  {
+   "intl": "el2-wal-cra-2026-10-03",
+   "us": "efl2-wal-cra-2026-12-05"
+  },
+  {
+   "intl": "cze1-fsl-fbo-2026-10-24",
+   "us": "flc-lib-ost-2026-12-02"
+  }
+ ],
+ "team_codes": {
+  "bra": {
+   "scp": "cor1"
+  },
+  "btla": {
+   "kam": "kaa",
+   "tou": "uts"
+  },
+  "bun": {
+   "bmg": "moe",
+   "bre": "wer",
+   "bvb": "dor",
+   "fcb": "bay",
+   "fra": "ein",
+   "lev": "b04",
+   "rbl": "lei",
+   "scf": "fre",
+   "unb": "uni"
+  },
+  "bun2": {
+   "arm": "bie",
+   "cot": "fce",
+   "ebs": "bra",
+   "hok": "ksv",
+   "osn": "vfl",
+   "sgd": "dyn",
+   "sgf": "fur"
+  },
+  "efl1": {
+   "blp": "bla",
+   "dr": "don",
+   "mat": "man",
+   "noc": "not",
+   "oxu": "oxf",
+   "pa": "ply",
+   "shw": "swe",
+   "wyw": "wyc"
+  },
+  "efl2": {
+   "acs": "ast",
+   "br": "bri",
+   "che": "ches",
+   "cht": "che",
+   "exc": "exe",
+   "nc": "new",
+   "not": "nth",
+   "pva": "pvl"
+  },
+  "els": {
+   "sta": "ik"
+  },
+  "engnl": {
+   "hto": "ht"
+  },
+  "epl": {
+   "bha": "bri",
+   "bor": "bou",
+   "cfc": "che",
+   "mnc": "mac",
+   "mnu": "mun"
+  },
+  "ere": {
+   "shc": "her1"
+  },
+  "flc": {
+   "jab": "fkj",
+   "lib": "fsl",
+   "ost": "fbo",
+   "par": "fkp",
+   "plz": "fvp",
+   "slp": "ssp",
+   "spp": "asp",
+   "zli": "fcz"
+  },
+  "grcup": {
+   "kal": "pk"
+  },
+  "idnsl": {
+   "per": "ps",
+   "pte": "per"
+  },
+  "j1": {
+   "mac": "zel",
+   "mar": "yom",
+   "nge": "ngr",
+   "shi": "ssp",
+   "tok": "fct",
+   "urd": "ura",
+   "ver": "fct1",
+   "vvn": "vva"
+  },
+  "j2": {
+   "fjd": "fuj",
+   "hcs": "con",
+   "toc": "tct",
+   "tos": "sag",
+   "vh": "van",
+   "vor": "tok"
+  },
+  "lal": {
+   "atm": "mad",
+   "fcb": "bar",
+   "rma": "rea"
+  },
+  "lal2": {
+   "rmc": "rm"
+  },
+  "lco": {
+   "ame": "ad1",
+   "atl": "atn",
+   "cal": "adc",
+   "dim": "inm",
+   "mil": "mif",
+   "san": "isf"
+  },
+  "ligpor": {
+   "bra": "scb",
+   "cdn": "nac",
+   "fcp": "por",
+   "scl": "cds"
+  },
+  "lmx": {
+   "cmf": "mon1"
+  },
+  "lpc": {
+   "ccs": "car"
+  },
+  "pl1": {
+   "hua": "csh",
+   "uni": "cud"
+  },
+  "pvl": {
+   "csk": "pcs",
+   "fcc": "csk"
+  },
+  "serca": {
+   "atc": "tren"
+  },
+  "sercc": {
+   "bca": "bc"
+  },
+  "slr": {
+   "bot": "fcb",
+   "ote": "aog",
+   "rap": "fcr",
+   "ucr": "ucc",
+   "uta": "fua"
+  },
+  "tsl": {
+   "ey": "eyu",
+   "gz": "goz",
+   "or": "cf"
+  },
+  "uwwcq": {
+   "aut": "aus",
+   "irl": "ire",
+   "isl": "ice",
+   "sui": "swi"
+  }
+ },
+ "team_names": {
+  "alsv": {
+   "aik": {
+    "intl": "AIK",
+    "intl_code": "aik",
+    "us": "AIK"
+   },
+   "bro": {
+    "intl": "IF Brommapojkarna",
+    "intl_code": "bro",
+    "us": "IF Brommapojkarna"
+   },
+   "deg": {
+    "intl": "Degerfors IF",
+    "intl_code": "deg",
+    "us": "Degerfors IF"
+   },
+   "dju": {
+    "intl": "Djurgardens IF",
+    "intl_code": "dju",
+    "us": "Djurgardens IF"
+   },
+   "elf": {
+    "intl": "IF Elfsborg",
+    "intl_code": "elf",
+    "us": "IF Elfsborg"
+   },
+   "gais": {
+    "intl": "GAIS",
+    "intl_code": "gais",
+    "us": "GAIS"
+   },
+   "hac": {
+    "intl": "BK Hacken",
+    "intl_code": "hac",
+    "us": "BK Hacken"
+   },
+   "hal": {
+    "intl": "Halmstads BK",
+    "intl_code": "hal",
+    "us": "Halmstads BK"
+   },
+   "hif": {
+    "intl": "Hammarby IF",
+    "intl_code": "hif",
+    "us": "Hammarby IF"
+   },
+   "ifk": {
+    "intl": "IFK Goteborg",
+    "intl_code": "ifk",
+    "us": "IFK Goteborg"
+   },
+   "kal": {
+    "intl": "Kalmar FF",
+    "intl_code": "kal",
+    "us": "Kalmar FF"
+   },
+   "mal": {
+    "intl": "Malmo FF",
+    "intl_code": "mal",
+    "us": "Malmo FF"
+   },
+   "mja": {
+    "intl": "Mjallby AIF",
+    "intl_code": "mja",
+    "us": "Mjallby AIF"
+   },
+   "org": {
+    "intl": "Orgryte IS",
+    "intl_code": "org",
+    "us": "Orgryte IS"
+   },
+   "sir": {
+    "intl": "IK Sirius",
+    "intl_code": "sir",
+    "us": "IK Sirius"
+   },
+   "vas": {
+    "intl": "Vasteraas SK",
+    "intl_code": "vas",
+    "us": "Vasteraas SK"
+   }
+  },
+  "atbl": {
+   "ask": {
+    "intl": "LASK Linz",
+    "intl_code": "ask",
+    "us": "LASK Linz"
+   },
+   "htb": {
+    "intl": "TSV Hartberg",
+    "intl_code": "htb",
+    "us": "TSV Hartberg"
+   },
+   "rbs": {
+    "intl": "FC Salzburg",
+    "intl_code": "rbs",
+    "us": "FC Salzburg"
+   },
+   "stu": {
+    "intl": "SK Sturm Graz",
+    "intl_code": "stu",
+    "us": "SK Sturm Graz"
+   },
+   "svr": {
+    "intl": "SV Ried",
+    "intl_code": "svr",
+    "us": "SV Ried"
+   },
+   "wsg": {
+    "intl": "WSG Tirol",
+    "intl_code": "wsg",
+    "us": "WSG Tirol"
+   }
+  },
+  "bel1": {
+   "bru": {
+    "intl": "Club Brugge",
+    "intl_code": "bru",
+    "us": "Club Brugge"
+   },
+   "gen": {
+    "intl": "KRC Genk",
+    "intl_code": "gen",
+    "us": "KRC Genk"
+   },
+   "kaa": {
+    "intl": "KAA Gent",
+    "intl_code": "kaa",
+    "us": "KAA Gent"
+   },
+   "rafc": {
+    "intl": "Royal Antwerp FC",
+    "intl_code": "rafc",
+    "us": "Royal Antwerp FC"
+   },
+   "rsc": {
+    "intl": "RSC Anderlecht",
+    "intl_code": "rsc",
+    "us": "RSC Anderlecht"
+   },
+   "sta": {
+    "intl": "Standard Liege",
+    "intl_code": "sta",
+    "us": "Standard Liege"
+   },
+   "stt": {
+    "intl": "St. Truidense VV",
+    "intl_code": "stt",
+    "us": "St. Truidense VV"
+   },
+   "usg": {
+    "intl": "Union Saint-Gilloise",
+    "intl_code": "usg",
+    "us": "Union Saint-Gilloise"
+   }
+  },
+  "bra": {
+   "bah": {
+    "intl": "EC Bahia",
+    "intl_code": "bah",
+    "us": "EC Bahia"
+   },
+   "bot": {
+    "intl": "Botafogo FR",
+    "intl_code": "bot",
+    "us": "Botafogo FR"
+   },
+   "bra": {
+    "intl": "Red Bull Bragantino",
+    "intl_code": "bra",
+    "us": "Red Bull Bragantino"
+   },
+   "cam": {
+    "intl": "CA Mineiro",
+    "intl_code": "cam",
+    "us": "CA Mineiro"
+   },
+   "cap": {
+    "intl": "CA Paranaense",
+    "intl_code": "cap",
+    "us": "CA Paranaense"
+   },
+   "cor": {
+    "intl": "Coritiba FBC",
+    "intl_code": "cor",
+    "us": "Coritiba FBC"
+   },
+   "fla": {
+    "intl": "CR Flamengo",
+    "intl_code": "fla",
+    "us": "CR Flamengo"
+   },
+   "gre": {
+    "intl": "Grêmio FBPA",
+    "intl_code": "gre",
+    "us": "Grêmio FBPA"
+   },
+   "int": {
+    "intl": "SC Internacional",
+    "intl_code": "int",
+    "us": "SC Internacional"
+   },
+   "mir": {
+    "intl": "Mirassol FC",
+    "intl_code": "mir",
+    "us": "Mirassol FC"
+   },
+   "san": {
+    "intl": "Santos FC",
+    "intl_code": "san",
+    "us": "Santos FC"
+   },
+   "scp": {
+    "intl": "SC Corinthians Paulista",
+    "intl_code": "cor1",
+    "us": "SC Corinthians Paulista"
+   },
+   "vas": {
+    "intl": "CR Vasco da Gama",
+    "intl_code": "vas",
+    "us": "CR Vasco da Gama"
+   },
+   "vit": {
+    "intl": "EC Vitória",
+    "intl_code": "vit",
+    "us": "EC Vitória"
+   }
+  },
+  "btla": {
+   "kam": {
+    "intl": "Kawkab AC",
+    "intl_code": "kaa",
+    "us": "Kawkab Athletic Club of Marrakech"
+   },
+   "tou": {
+    "intl": "Union Touarga Sports",
+    "intl_code": "uts",
+    "us": "Union Touarga"
+   }
+  },
+  "bun": {
+   "aug": {
+    "intl": "FC Augsburg",
+    "intl_code": "aug",
+    "us": "FC Augsburg"
+   },
+   "bmg": {
+    "intl": "Borussia Mönchengladbach",
+    "intl_code": "moe",
+    "us": "Borussia Mönchengladbach"
+   },
+   "bre": {
+    "intl": "SV Werder Bremen",
+    "intl_code": "wer",
+    "us": "SV Werder Bremen"
+   },
+   "bvb": {
+    "intl": "BV Borussia 09 Dortmund",
+    "intl_code": "dor",
+    "us": "BV Borussia 09 Dortmund"
+   },
+   "fcb": {
+    "intl": "FC Bayern München",
+    "intl_code": "bay",
+    "us": "FC Bayern München"
+   },
+   "fra": {
+    "intl": "Eintracht Frankfurt",
+    "intl_code": "ein",
+    "us": "Eintracht Frankfurt"
+   },
+   "hof": {
+    "intl": "TSG 1899 Hoffenheim",
+    "intl_code": "hof",
+    "us": "TSG 1899 Hoffenheim"
+   },
+   "hsv": {
+    "intl": "Hamburger SV",
+    "intl_code": "hsv",
+    "us": "Hamburger SV"
+   },
+   "koe": {
+    "intl": "1. FC Köln",
+    "intl_code": "koe",
+    "us": "1. FC Köln"
+   },
+   "lev": {
+    "intl": "Bayer 04 Leverkusen",
+    "intl_code": "b04",
+    "us": "Bayer 04 Leverkusen"
+   },
+   "mai": {
+    "intl": "1. FSV Mainz 05",
+    "intl_code": "mai",
+    "us": "1. FSV Mainz 05"
+   },
+   "rbl": {
+    "intl": "RB Leipzig",
+    "intl_code": "lei",
+    "us": "RB Leipzig"
+   },
+   "scf": {
+    "intl": "SC Freiburg",
+    "intl_code": "fre",
+    "us": "SC Freiburg"
+   },
+   "scp": {
+    "intl": "SC Paderborn 07",
+    "intl_code": "scp",
+    "us": "SC Paderborn 07"
+   },
+   "unb": {
+    "intl": "1. FC Union Berlin",
+    "intl_code": "uni",
+    "us": "1. FC Union Berlin"
+   }
+  },
+  "bun2": {
+   "arm": {
+    "intl": "DSC Arminia Bielefeld",
+    "intl_code": "bie",
+    "us": "Arminia Bielefeld"
+   },
+   "boc": {
+    "intl": "VfL Bochum",
+    "intl_code": "boc",
+    "us": "VfL Bochum"
+   },
+   "cot": {
+    "intl": "FC Energie Cottbus",
+    "intl_code": "fce",
+    "us": "Energie Cottbus"
+   },
+   "ebs": {
+    "intl": "Eintracht Braunschweig",
+    "intl_code": "bra",
+    "us": "Eintracht Braunschweig"
+   },
+   "fck": {
+    "intl": "1. FC Kaiserslautern",
+    "intl_code": "fck",
+    "us": "1 FC Kaiserslautern"
+   },
+   "fcm": {
+    "intl": "1. FC Magdeburg",
+    "intl_code": "fcm",
+    "us": "1. FC Magdeburg"
+   },
+   "fcn": {
+    "intl": "1. FC Nürnberg",
+    "intl_code": "fcn",
+    "us": "1 FC Nuremberg"
+   },
+   "hok": {
+    "intl": "Holstein Kiel",
+    "intl_code": "ksv",
+    "us": "Holstein Kiel"
+   },
+   "ksc": {
+    "intl": "Karlsruher SC",
+    "intl_code": "ksc",
+    "us": "Karlsruher SC"
+   },
+   "osn": {
+    "intl": "VfL Osnabrück",
+    "intl_code": "vfl",
+    "us": "VfL 1899 Osnabruck"
+   },
+   "sgd": {
+    "intl": "SG Dynamo Dresden",
+    "intl_code": "dyn",
+    "us": "Dynamo Dresden"
+   },
+   "sgf": {
+    "intl": "SpVgg Greuther Fürth",
+    "intl_code": "fur",
+    "us": "Greuther Furth"
+   },
+   "wob": {
+    "intl": "VfL Wolfsburg",
+    "intl_code": "wob",
+    "us": "VFL Wolfsburg"
+   }
+  },
+  "cop": {
+   "gen": {
+    "intl": "Genoa CFC",
+    "intl_code": "gen",
+    "us": "Genoa CFC"
+   },
+   "int": {
+    "intl": "FC Internazionale Milano",
+    "intl_code": "int",
+    "us": "FC Internazionale Milano"
+   }
+  },
+  "ecu1": {
+   "mur": {
+    "intl": "Mushuc Runa SC",
+    "intl_code": "mur",
+    "us": "Mushuc Runa SC"
+   },
+   "tec": {
+    "intl": "CD Tecnico Universitario",
+    "intl_code": "tec",
+    "us": "CD Tecnico Universitario"
+   }
+  },
+  "efl1": {
+   "bar": {
+    "intl": "Barnsley FC",
+    "intl_code": "bar",
+    "us": "Barnsley FC"
+   },
+   "blp": {
+    "intl": "Blackpool FC",
+    "intl_code": "bla",
+    "us": "Blackpool FC"
+   },
+   "bra": {
+    "intl": "Bradford City AFC",
+    "intl_code": "bra",
+    "us": "Bradford City FC"
+   },
+   "bro": {
+    "intl": "Bromley FC",
+    "intl_code": "bro",
+    "us": "Bromley FC"
+   },
+   "bur": {
+    "intl": "Burton Albion FC",
+    "intl_code": "bur",
+    "us": "Burton Albion"
+   },
+   "cam": {
+    "intl": "Cambridge United FC",
+    "intl_code": "cam",
+    "us": "Cambridge United"
+   },
+   "dr": {
+    "intl": "Doncaster Rovers FC",
+    "intl_code": "don",
+    "us": "Doncaster Rovers"
+   },
+   "hud": {
+    "intl": "Huddersfield Town AFC",
+    "intl_code": "hud",
+    "us": "Huddersfield Town"
+   },
+   "lei": {
+    "intl": "Leicester City FC",
+    "intl_code": "lei",
+    "us": "Leicester City"
+   },
+   "ley": {
+    "intl": "Leyton Orient FC",
+    "intl_code": "ley",
+    "us": "Leyton Orient London"
+   },
+   "lut": {
+    "intl": "Luton Town FC",
+    "intl_code": "lut",
+    "us": "Luton Town"
+   },
+   "mat": {
+    "intl": "Mansfield Town FC",
+    "intl_code": "man",
+    "us": "Mansfield Town"
+   },
+   "mkd": {
+    "intl": "Milton Keynes Dons FC",
+    "intl_code": "mkd",
+    "us": "Milton Keynes Dons"
+   },
+   "noc": {
+    "intl": "Notts County FC",
+    "intl_code": "not",
+    "us": "Notts County"
+   },
+   "oxu": {
+    "intl": "Oxford United FC",
+    "intl_code": "oxf",
+    "us": "Oxford United"
+   },
+   "pa": {
+    "intl": "Plymouth Argyle FC",
+    "intl_code": "ply",
+    "us": "Plymouth Argyle"
+   },
+   "pet": {
+    "intl": "Peterborough United FC",
+    "intl_code": "pet",
+    "us": "Peterborough United"
+   },
+   "rea": {
+    "intl": "Reading FC",
+    "intl_code": "rea",
+    "us": "Reading FC"
+   },
+   "shw": {
+    "intl": "Sheffield Wednesday FC",
+    "intl_code": "swe",
+    "us": "Sheffield Wednesday"
+   },
+   "ste": {
+    "intl": "Stevenage FC",
+    "intl_code": "ste",
+    "us": "Stevenage FC"
+   },
+   "sto": {
+    "intl": "Stockport County FC",
+    "intl_code": "sto",
+    "us": "Stockport County FC"
+   },
+   "wig": {
+    "intl": "Wigan Athletic FC",
+    "intl_code": "wig",
+    "us": "Wigan Athletic"
+   },
+   "wim": {
+    "intl": "AFC Wimbledon",
+    "intl_code": "wim",
+    "us": "AFC Wimbledon"
+   },
+   "wyw": {
+    "intl": "Wycombe Wanderers FC",
+    "intl_code": "wyc",
+    "us": "Wycombe Wanderers"
+   }
+  },
+  "efl2": {
+   "acs": {
+    "intl": "Accrington Stanley FC",
+    "intl_code": "ast",
+    "us": "Accrington Stanley"
+   },
+   "bar": {
+    "intl": "Barnet FC",
+    "intl_code": "bar",
+    "us": "Barnet FC"
+   },
+   "br": {
+    "intl": "Bristol Rovers FC",
+    "intl_code": "bri",
+    "us": "Bristol Rovers"
+   },
+   "che": {
+    "intl": "Chesterfield FC",
+    "intl_code": "ches",
+    "us": "Chesterfield FC"
+   },
+   "cht": {
+    "intl": "Cheltenham Town FC",
+    "intl_code": "che",
+    "us": "Cheltenham Town"
+   },
+   "col": {
+    "intl": "Colchester United FC",
+    "intl_code": "col",
+    "us": "Colchester United"
+   },
+   "cra": {
+    "intl": "Crawley Town FC",
+    "intl_code": "cra",
+    "us": "Crawley Town"
+   },
+   "cre": {
+    "intl": "Crewe Alexandra FC",
+    "intl_code": "cre",
+    "us": "Crewe Alexandra"
+   },
+   "exc": {
+    "intl": "Exeter City FC",
+    "intl_code": "exe",
+    "us": "Exeter City"
+   },
+   "fle": {
+    "intl": "Fleetwood Town FC",
+    "intl_code": "fle",
+    "us": "Fleetwood Town"
+   },
+   "gil": {
+    "intl": "Gillingham FC",
+    "intl_code": "gil",
+    "us": "Gillingham FC"
+   },
+   "gri": {
+    "intl": "Grimsby Town FC",
+    "intl_code": "gri",
+    "us": "Grimsby Town"
+   },
+   "nc": {
+    "intl": "Newport County AFC",
+    "intl_code": "new",
+    "us": "Newport County"
+   },
+   "not": {
+    "intl": "Northampton Town FC",
+    "intl_code": "nth",
+    "us": "Northampton Town"
+   },
+   "old": {
+    "intl": "Oldham Athletic AFC",
+    "intl_code": "old",
+    "us": "Oldham Athletic"
+   },
+   "pva": {
+    "intl": "Port Vale FC",
+    "intl_code": "pvl",
+    "us": "Port Vale"
+   },
+   "roc": {
+    "intl": "Rochdale AFC",
+    "intl_code": "roc",
+    "us": "Rochdale AFC"
+   },
+   "rot": {
+    "intl": "Rotherham United FC",
+    "intl_code": "rot",
+    "us": "Rotherham United"
+   },
+   "shr": {
+    "intl": "Shrewsbury Town FC",
+    "intl_code": "shr",
+    "us": "Shrewsbury Town"
+   },
+   "swi": {
+    "intl": "Swindon Town FC",
+    "intl_code": "swi",
+    "us": "Swindon Town"
+   },
+   "wal": {
+    "intl": "Walsall FC",
+    "intl_code": "wal",
+    "us": "Walsall FC"
+   },
+   "yor": {
+    "intl": "York City FC",
+    "intl_code": "yor",
+    "us": "York City FC"
+   }
+  },
+  "eflch": {
+   "car": {
+    "intl": "Cardiff City FC",
+    "intl_code": "car",
+    "us": "Cardiff City FC"
+   },
+   "swa": {
+    "intl": "Swansea City AFC",
+    "intl_code": "swa",
+    "us": "Swansea City AFC"
+   }
+  },
+  "ekst": {
+   "cra": {
+    "intl": "KS Cracovia Krakow",
+    "intl_code": "cra",
+    "us": "KS Cracovia Krakow"
+   },
+   "jag": {
+    "intl": "Jagiellonia Bialystok",
+    "intl_code": "jag",
+    "us": "Jagiellonia Bialystok"
+   },
+   "kor": {
+    "intl": "Korona Kielce",
+    "intl_code": "kor",
+    "us": "Korona Kielce"
+   },
+   "leg": {
+    "intl": "Legia Warszawa",
+    "intl_code": "leg",
+    "us": "Legia Warszawa"
+   },
+   "lpo": {
+    "intl": "KKS Lech Poznan",
+    "intl_code": "lpo",
+    "us": "KKS Lech Poznan"
+   },
+   "psz": {
+    "intl": "Pogon Szczecin",
+    "intl_code": "psz",
+    "us": "Pogon Szczecin"
+   },
+   "rad": {
+    "intl": "RKS Radomiak Radom",
+    "intl_code": "rad",
+    "us": "RKS Radomiak Radom"
+   },
+   "wie": {
+    "intl": "Wieczysta Krakow",
+    "intl_code": "wie",
+    "us": "Wieczysta Krakow"
+   }
+  },
+  "els": {
+   "aal": {
+    "intl": "Aalesunds FK",
+    "intl_code": "aal",
+    "us": "Aalesunds FK"
+   },
+   "bra": {
+    "intl": "SK Brann",
+    "intl_code": "bra",
+    "us": "SK Brann"
+   },
+   "ffk": {
+    "intl": "Fredrikstad FK",
+    "intl_code": "ffk",
+    "us": "Fredrikstad FK"
+   },
+   "ham": {
+    "intl": "Hamarkameratene",
+    "intl_code": "ham",
+    "us": "Hamarkameratene"
+   },
+   "kbk": {
+    "intl": "Kristiansund BK",
+    "intl_code": "kbk",
+    "us": "Kristiansund BK"
+   },
+   "lil": {
+    "intl": "Lillestrøm SK",
+    "intl_code": "lil",
+    "us": "Lillestrøm SK"
+   },
+   "san": {
+    "intl": "Sandefjord Fotball",
+    "intl_code": "san",
+    "us": "Sandefjord Fotball"
+   },
+   "sar": {
+    "intl": "Sarpsborg 08 FF",
+    "intl_code": "sar",
+    "us": "Sarpsborg 08 FF"
+   },
+   "sta": {
+    "intl": "IK Start",
+    "intl_code": "ik",
+    "us": "IK Start"
+   },
+   "tro": {
+    "intl": "Tromsø IL",
+    "intl_code": "tro",
+    "us": "Tromsø IL"
+   },
+   "vif": {
+    "intl": "Vålerenga Fotball",
+    "intl_code": "vif",
+    "us": "Vålerenga Fotball"
+   },
+   "vik": {
+    "intl": "Viking FK",
+    "intl_code": "vik",
+    "us": "Viking FK"
+   }
+  },
+  "engnl": {
+   "gat": {
+    "intl": "Gateshead FC",
+    "intl_code": "gat",
+    "us": "Gateshead FC"
+   },
+   "hor": {
+    "intl": "Hornchurch FC",
+    "intl_code": "hor",
+    "us": "Hornchurch FC"
+   },
+   "hto": {
+    "intl": "Harrogate Town AFC",
+    "intl_code": "ht",
+    "us": "Harrogate Town"
+   },
+   "wea": {
+    "intl": "Wealdstone FC",
+    "intl_code": "wea",
+    "us": "Wealdstone FC"
+   },
+   "wok": {
+    "intl": "Woking FC",
+    "intl_code": "wok",
+    "us": "Woking FC"
+   },
+   "yeo": {
+    "intl": "Yeovil Town FC",
+    "intl_code": "yeo",
+    "us": "Yeovil Town"
+   }
+  },
+  "epl": {
+   "ars": {
+    "intl": "Arsenal FC",
+    "intl_code": "ars",
+    "us": "Arsenal FC"
+   },
+   "ast": {
+    "intl": "Aston Villa FC",
+    "intl_code": "ast",
+    "us": "Aston Villa FC"
+   },
+   "bha": {
+    "intl": "Brighton & Hove Albion FC",
+    "intl_code": "bri",
+    "us": "Brighton & Hove Albion FC"
+   },
+   "bor": {
+    "intl": "AFC Bournemouth",
+    "intl_code": "bou",
+    "us": "AFC Bournemouth"
+   },
+   "bre": {
+    "intl": "Brentford FC",
+    "intl_code": "bre",
+    "us": "Brentford FC"
+   },
+   "cfc": {
+    "intl": "Chelsea FC",
+    "intl_code": "che",
+    "us": "Chelsea FC"
+   },
+   "cov": {
+    "intl": "Coventry City FC",
+    "intl_code": "cov",
+    "us": "Coventry City FC"
+   },
+   "cry": {
+    "intl": "Crystal Palace FC",
+    "intl_code": "cry",
+    "us": "Crystal Palace FC"
+   },
+   "eve": {
+    "intl": "Everton FC",
+    "intl_code": "eve",
+    "us": "Everton FC"
+   },
+   "ful": {
+    "intl": "Fulham FC",
+    "intl_code": "ful",
+    "us": "Fulham FC"
+   },
+   "hul": {
+    "intl": "Hull City AFC",
+    "intl_code": "hul",
+    "us": "Hull City AFC"
+   },
+   "ips": {
+    "intl": "Ipswich Town FC",
+    "intl_code": "ips",
+    "us": "Ipswich Town FC"
+   },
+   "lee": {
+    "intl": "Leeds United FC",
+    "intl_code": "lee",
+    "us": "Leeds United FC"
+   },
+   "liv": {
+    "intl": "Liverpool FC",
+    "intl_code": "liv",
+    "us": "Liverpool FC"
+   },
+   "mnc": {
+    "intl": "Manchester City FC",
+    "intl_code": "mac",
+    "us": "Manchester City FC"
+   },
+   "mnu": {
+    "intl": "Manchester United FC",
+    "intl_code": "mun",
+    "us": "Manchester United FC"
+   },
+   "new": {
+    "intl": "Newcastle United FC",
+    "intl_code": "new",
+    "us": "Newcastle United FC"
+   },
+   "not": {
+    "intl": "Nottingham Forest FC",
+    "intl_code": "not",
+    "us": "Nottingham Forest FC"
+   },
+   "sun": {
+    "intl": "Sunderland AFC",
+    "intl_code": "sun",
+    "us": "Sunderland AFC"
+   },
+   "tot": {
+    "intl": "Tottenham Hotspur FC",
+    "intl_code": "tot",
+    "us": "Tottenham Hotspur FC"
+   }
+  },
+  "ere": {
+   "ado": {
+    "intl": "ADO Den Haag",
+    "intl_code": "ado",
+    "us": "ADO Den Haag"
+   },
+   "aja": {
+    "intl": "AFC Ajax",
+    "intl_code": "aja",
+    "us": "AFC Ajax"
+   },
+   "fey": {
+    "intl": "Feyenoord Rotterdam",
+    "intl_code": "fey",
+    "us": "Feyenoord Rotterdam"
+   },
+   "nec": {
+    "intl": "NEC",
+    "intl_code": "nec",
+    "us": "NEC"
+   },
+   "shc": {
+    "intl": "SC Heerenveen",
+    "intl_code": "her1",
+    "us": "SC Heerenveen"
+   },
+   "sit": {
+    "intl": "Fortuna Sittard",
+    "intl_code": "sit",
+    "us": "Fortuna Sittard"
+   },
+   "twe": {
+    "intl": "FC Twente",
+    "intl_code": "twe",
+    "us": "FC Twente"
+   },
+   "utr": {
+    "intl": "FC Utrecht",
+    "intl_code": "utr",
+    "us": "FC Utrecht"
+   }
+  },
+  "flc": {
+   "jab": {
+    "intl": "FK Jablonec",
+    "intl_code": "fkj",
+    "us": "FK Jablonec"
+   },
+   "lib": {
+    "intl": "FC Slovan Liberec",
+    "intl_code": "fsl",
+    "us": "FC Slovan Liberec"
+   },
+   "ost": {
+    "intl": "FC Baník Ostrava",
+    "intl_code": "fbo",
+    "us": "FC Baník Ostrava"
+   },
+   "par": {
+    "intl": "FK Pardubice",
+    "intl_code": "fkp",
+    "us": "FK Pardubice"
+   },
+   "plz": {
+    "intl": "FC Viktoria Plzeň",
+    "intl_code": "fvp",
+    "us": "FC Viktoria Plzeň"
+   },
+   "slp": {
+    "intl": "SK Slavia Praha",
+    "intl_code": "ssp",
+    "us": "SK Slavia Praha"
+   },
+   "spp": {
+    "intl": "AC Sparta Praha",
+    "intl_code": "asp",
+    "us": "AC Sparta Praha"
+   },
+   "zbr": {
+    "intl": "FC Zbrojovka Brno",
+    "intl_code": "zbr",
+    "us": "FC Zbrojovka Brno"
+   },
+   "zli": {
+    "intl": "FC Zlín",
+    "intl_code": "fcz",
+    "us": "FC Zlín"
+   }
+  },
+  "grcup": {
+   "aek": {
+    "intl": "AEK",
+    "intl_code": "aek",
+    "us": "AEK Athens"
+   },
+   "ast": {
+    "intl": "AGS Astéras Trípolis",
+    "intl_code": "ast",
+    "us": "Asteras Tripolis"
+   },
+   "kal": {
+    "intl": "PS Kalamáta",
+    "intl_code": "pk",
+    "us": "PAE PS Kalamata"
+   },
+   "ofi": {
+    "intl": "OFI",
+    "intl_code": "ofi",
+    "us": "OFI Crete"
+   },
+   "paok": {
+    "intl": "PAOK",
+    "intl_code": "paok",
+    "us": "PAOK Thessaloniki"
+   },
+   "vol": {
+    "intl": "Vólos NPS",
+    "intl_code": "vol",
+    "us": "Volos NPS"
+   }
+  },
+  "grsl": {
+   "aek": {
+    "intl": "AEK Athens",
+    "intl_code": "aek",
+    "us": "AEK Athens"
+   },
+   "aris": {
+    "intl": "Aris Thessaloniki",
+    "intl_code": "aris",
+    "us": "Aris Thessaloniki"
+   },
+   "atr": {
+    "intl": "Atromitos Athinon",
+    "intl_code": "atr",
+    "us": "Atromitos Athinon"
+   },
+   "lev": {
+    "intl": "APO Levadiakos FC",
+    "intl_code": "lev",
+    "us": "APO Levadiakos FC"
+   },
+   "ofi": {
+    "intl": "OFI Crete",
+    "intl_code": "ofi",
+    "us": "OFI Crete"
+   },
+   "oly": {
+    "intl": "Olympiacos Piraeus",
+    "intl_code": "oly",
+    "us": "Olympiacos Piraeus"
+   },
+   "pan": {
+    "intl": "Panathinaikos Athens",
+    "intl_code": "pan",
+    "us": "Panathinaikos Athens"
+   },
+   "paok": {
+    "intl": "PAOK Thessaloniki",
+    "intl_code": "paok",
+    "us": "PAOK Thessaloniki"
+   }
+  },
+  "hnl": {
+   "din": {
+    "intl": "GNK Dinamo Zagreb",
+    "intl_code": "din",
+    "us": "GNK Dinamo Zagreb"
+   },
+   "gor": {
+    "intl": "HNK Gorica",
+    "intl_code": "gor",
+    "us": "HNK Gorica"
+   },
+   "haj": {
+    "intl": "HNK Hajduk Split",
+    "intl_code": "haj",
+    "us": "HNK Hajduk Split"
+   },
+   "rij": {
+    "intl": "HNK Rijeka",
+    "intl_code": "rij",
+    "us": "HNK Rijeka"
+   },
+   "rud": {
+    "intl": "NK Rudeš",
+    "intl_code": "rud",
+    "us": "NK Rudes Zagreb"
+   }
+  },
+  "idnsl": {
+   "are": {
+    "intl": "Arema FC",
+    "intl_code": "are",
+    "us": "Arema FC"
+   },
+   "bau": {
+    "intl": "Bali United",
+    "intl_code": "bau",
+    "us": "Bali United"
+   },
+   "mak": {
+    "intl": "PSM Makassar",
+    "intl_code": "mak",
+    "us": "PSM Makassar"
+   },
+   "pba": {
+    "intl": "Persib Bandung",
+    "intl_code": "pba",
+    "us": "Persib Bandung"
+   },
+   "per": {
+    "intl": "Persebaya Surabaya",
+    "intl_code": "ps",
+    "us": "Persebaya Surabaya"
+   },
+   "pke": {
+    "intl": "Persik Kediri",
+    "intl_code": "pke",
+    "us": "Persik Kediri"
+   },
+   "pte": {
+    "intl": "Persita Tangerang",
+    "intl_code": "per",
+    "us": "Persita Tangerang"
+   },
+   "sam": {
+    "intl": "Borneo Samarinda",
+    "intl_code": "sam",
+    "us": "Borneo Samarinda"
+   }
+  },
+  "j1": {
+   "avi": {
+    "intl": "Avispa Fukuoka",
+    "intl_code": "avi",
+    "us": "Avispa Fukuoka"
+   },
+   "gam": {
+    "intl": "Gamba Ōsaka",
+    "intl_code": "gam",
+    "us": "Gamba Osaka"
+   },
+   "jef": {
+    "intl": "JEF United Ichihara Chiba",
+    "intl_code": "jef",
+    "us": "JEF United Chiba"
+   },
+   "kas": {
+    "intl": "Kashima Antlers",
+    "intl_code": "kas",
+    "us": "Kashima Antlers"
+   },
+   "kaw": {
+    "intl": "Kawasaki Frontale",
+    "intl_code": "kaw",
+    "us": "Kawasaki Frontale"
+   },
+   "kyo": {
+    "intl": "Kyōto Sanga FC",
+    "intl_code": "kyo",
+    "us": "Kyoto Sanga FC"
+   },
+   "mac": {
+    "intl": "FC Machida Zelvia",
+    "intl_code": "zel",
+    "us": "Machida Zelvia"
+   },
+   "mar": {
+    "intl": "Yokohama F·Marinos",
+    "intl_code": "yom",
+    "us": "Yokohama F Marinos"
+   },
+   "nge": {
+    "intl": "Nagoya Grampus",
+    "intl_code": "ngr",
+    "us": "Nagoya Grampus"
+   },
+   "shi": {
+    "intl": "Shimizu S-Pulse",
+    "intl_code": "ssp",
+    "us": "Shimizu S-Pulse"
+   },
+   "tok": {
+    "intl": "FC Tōkyō",
+    "intl_code": "fct",
+    "us": "FC Tokyo"
+   },
+   "urd": {
+    "intl": "Urawa Red Diamonds",
+    "intl_code": "ura",
+    "us": "Urawa Red Diamonds"
+   },
+   "ver": {
+    "intl": "Tōkyō Verdy",
+    "intl_code": "fct1",
+    "us": "Tokyo Verdy"
+   },
+   "vvn": {
+    "intl": "V-Varen Nagasaki",
+    "intl_code": "vva",
+    "us": "V-Varen Nagasaki"
+   }
+  },
+  "j2": {
+   "alb": {
+    "intl": "Albirex Niigata",
+    "intl_code": "alb",
+    "us": "Albirex Niigata"
+   },
+   "bla": {
+    "intl": "Blaublitz Akita",
+    "intl_code": "bla",
+    "us": "Blaublitz Akita"
+   },
+   "fjd": {
+    "intl": "Fujieda MYFC",
+    "intl_code": "fuj",
+    "us": "Fujieda MYFC"
+   },
+   "hcs": {
+    "intl": "Hokkaidō Consadole Sapporo",
+    "intl_code": "con",
+    "us": "Hokkaido Consadole Sapporo"
+   },
+   "iwa": {
+    "intl": "Iwaki FC",
+    "intl_code": "iwa",
+    "us": "Iwaki FC"
+   },
+   "jub": {
+    "intl": "Júbilo Iwata",
+    "intl_code": "jub",
+    "us": "Jubilo Iwata"
+   },
+   "kat": {
+    "intl": "Kataller Toyama",
+    "intl_code": "kat",
+    "us": "Kataller Toyama"
+   },
+   "mon": {
+    "intl": "Montedio Yamagata",
+    "intl_code": "mon",
+    "us": "Montedio Yamagata"
+   },
+   "oit": {
+    "intl": "Ōita Trinita",
+    "intl_code": "oit",
+    "us": "Oita Trinita"
+   },
+   "sho": {
+    "intl": "Shōnan Bellmāre",
+    "intl_code": "sho",
+    "us": "Shonan Bellmare"
+   },
+   "teg": {
+    "intl": "Tegevajaro Miyazaki",
+    "intl_code": "teg",
+    "us": "Tegevajaro Miyazaki"
+   },
+   "toc": {
+    "intl": "Tochigi City FC",
+    "intl_code": "tct",
+    "us": "Tochigi City FC"
+   },
+   "tos": {
+    "intl": "Sagan Tosu",
+    "intl_code": "sag",
+    "us": "Sagan Tosu"
+   },
+   "veg": {
+    "intl": "Vegalta Sendai",
+    "intl_code": "veg",
+    "us": "Vegalta Sendai"
+   },
+   "ven": {
+    "intl": "Ventforet Kōfu",
+    "intl_code": "ven",
+    "us": "Ventforet Kofu"
+   },
+   "vh": {
+    "intl": "Vanraure Hachinohe FC",
+    "intl_code": "van",
+    "us": "Vanraure Hachinohe FC"
+   },
+   "vor": {
+    "intl": "Tokushima Vortis",
+    "intl_code": "tok",
+    "us": "Tokushima Vortis"
+   },
+   "yok": {
+    "intl": "Yokohama FC",
+    "intl_code": "yok",
+    "us": "Yokohama FC"
+   }
+  },
+  "kl1": {
+   "gwo": {
+    "intl": "Gangwon FC",
+    "intl_code": "gwo",
+    "us": "Gangwon FC"
+   },
+   "inc": {
+    "intl": "Incheon United FC",
+    "intl_code": "inc",
+    "us": "Incheon United FC"
+   },
+   "jeo": {
+    "intl": "Jeonbuk Hyundai Motors FC",
+    "intl_code": "jeo",
+    "us": "Jeonbuk Hyundai Motors FC"
+   },
+   "uls": {
+    "intl": "Ulsan HD FC",
+    "intl_code": "uls",
+    "us": "Ulsan HD FC"
+   }
+  },
+  "lal": {
+   "ala": {
+    "intl": "Deportivo Alavés",
+    "intl_code": "ala",
+    "us": "Deportivo Alavés"
+   },
+   "atm": {
+    "intl": "Club Atlético de Madrid",
+    "intl_code": "mad",
+    "us": "Club Atlético de Madrid"
+   },
+   "cel": {
+    "intl": "RC Celta de Vigo",
+    "intl_code": "cel",
+    "us": "RC Celta de Vigo"
+   },
+   "dep": {
+    "intl": "RC Deportivo A Coruña",
+    "intl_code": "dep",
+    "us": "RC Deportivo A Coruña"
+   },
+   "elc": {
+    "intl": "Elche CF",
+    "intl_code": "elc",
+    "us": "Elche CF"
+   },
+   "esp": {
+    "intl": "RCD Espanyol de Barcelona",
+    "intl_code": "esp",
+    "us": "RCD Espanyol de Barcelona"
+   },
+   "fcb": {
+    "intl": "FC Barcelona",
+    "intl_code": "bar",
+    "us": "FC Barcelona"
+   },
+   "get": {
+    "intl": "Getafe CF",
+    "intl_code": "get",
+    "us": "Getafe CF"
+   },
+   "lev": {
+    "intl": "Levante UD",
+    "intl_code": "lev",
+    "us": "Levante UD"
+   },
+   "osa": {
+    "intl": "CA Osasuna",
+    "intl_code": "osa",
+    "us": "CA Osasuna"
+   },
+   "ray": {
+    "intl": "Rayo Vallecano de Madrid",
+    "intl_code": "ray",
+    "us": "Rayo Vallecano de Madrid"
+   },
+   "rma": {
+    "intl": "Real Madrid CF",
+    "intl_code": "rea",
+    "us": "Real Madrid CF"
+   },
+   "rrc": {
+    "intl": "Real Racing Club",
+    "intl_code": "rrc",
+    "us": "Real Racing Club"
+   },
+   "rso": {
+    "intl": "Real Sociedad de Fútbol",
+    "intl_code": "rso",
+    "us": "Real Sociedad de Fútbol"
+   },
+   "sev": {
+    "intl": "Sevilla FC",
+    "intl_code": "sev",
+    "us": "Sevilla FC"
+   },
+   "val": {
+    "intl": "Valencia CF",
+    "intl_code": "val",
+    "us": "Valencia CF"
+   },
+   "vil": {
+    "intl": "Villarreal CF",
+    "intl_code": "vil",
+    "us": "Villarreal CF"
+   }
+  },
+  "lal2": {
+   "alm": {
+    "intl": "UD Almería",
+    "intl_code": "alm",
+    "us": "UD Almería"
+   },
+   "cad": {
+    "intl": "Cádiz CF",
+    "intl_code": "cad",
+    "us": "Cádiz CF"
+   },
+   "cas": {
+    "intl": "CD Castellón",
+    "intl_code": "cas",
+    "us": "CD Castellón"
+   },
+   "cel": {
+    "intl": "Celta Fortuna",
+    "intl_code": "cel",
+    "us": "Celta Fortuna"
+   },
+   "ceu": {
+    "intl": "AD Ceuta FC",
+    "intl_code": "ceu",
+    "us": "AD Ceuta FC"
+   },
+   "cor": {
+    "intl": "Córdoba CF",
+    "intl_code": "cor",
+    "us": "Córdoba CF"
+   },
+   "gra": {
+    "intl": "Granada CF",
+    "intl_code": "gra",
+    "us": "Granada CF"
+   },
+   "ovi": {
+    "intl": "Real Oviedo",
+    "intl_code": "ovi",
+    "us": "Real Oviedo"
+   },
+   "rmc": {
+    "intl": "RCD Mallorca",
+    "intl_code": "rm",
+    "us": "RCD Mallorca"
+   },
+   "spo": {
+    "intl": "Real Sporting de Gijón",
+    "intl_code": "spo",
+    "us": "Real Sporting de Gijón"
+   }
+  },
+  "lco": {
+   "ame": {
+    "intl": "América de Cali",
+    "intl_code": "ad1",
+    "us": "América de Cali"
+   },
+   "atl": {
+    "intl": "Atlético Nacional",
+    "intl_code": "atn",
+    "us": "Atlético Nacional"
+   },
+   "cab": {
+    "intl": "CA Bucaramanga",
+    "intl_code": "cab",
+    "us": "CA Bucaramanga"
+   },
+   "cal": {
+    "intl": "AD Cali",
+    "intl_code": "adc",
+    "us": "AD Cali"
+   },
+   "dim": {
+    "intl": "Independiente Medellín",
+    "intl_code": "inm",
+    "us": "Independiente Medellín"
+   },
+   "mil": {
+    "intl": "Millonarios FC",
+    "intl_code": "mif",
+    "us": "Millonarios FC"
+   },
+   "onc": {
+    "intl": "Once Caldas",
+    "intl_code": "onc",
+    "us": "Once Caldas"
+   },
+   "san": {
+    "intl": "Independiente Santa Fe",
+    "intl_code": "isf",
+    "us": "Independiente Santa Fe"
+   }
+  },
+  "lexp": {
+   "atm": {
+    "intl": "Atletico Morelia",
+    "intl_code": "atm",
+    "us": "Atletico Morelia"
+   },
+   "clu": {
+    "intl": "Club Atletico La Paz",
+    "intl_code": "clu",
+    "us": "Club Atletico La Paz"
+   }
+  },
+  "lg1": {
+   "aja": {
+    "intl": "AJ Auxerre",
+    "intl_code": "aja",
+    "us": "AJ Auxerre"
+   },
+   "ang": {
+    "intl": "Angers SCO",
+    "intl_code": "ang",
+    "us": "Angers SCO"
+   },
+   "asm": {
+    "intl": "AS Monaco FC",
+    "intl_code": "asm",
+    "us": "AS Monaco FC"
+   },
+   "hac": {
+    "intl": "Le Havre AC",
+    "intl_code": "hac",
+    "us": "Le Havre AC"
+   },
+   "lil": {
+    "intl": "Lille OSC",
+    "intl_code": "lil",
+    "us": "Lille OSC"
+   },
+   "lmf": {
+    "intl": "Le Mans FC",
+    "intl_code": "lmf",
+    "us": "Le Mans FC"
+   },
+   "lor": {
+    "intl": "FC Lorient",
+    "intl_code": "lor",
+    "us": "FC Lorient"
+   },
+   "lyo": {
+    "intl": "Olympique Lyonnais",
+    "intl_code": "lyo",
+    "us": "Olympique Lyonnais"
+   },
+   "olm": {
+    "intl": "Olympique de Marseille",
+    "intl_code": "olm",
+    "us": "Olympique de Marseille"
+   },
+   "pfc": {
+    "intl": "Paris FC",
+    "intl_code": "pfc",
+    "us": "Paris FC"
+   },
+   "psg": {
+    "intl": "Paris Saint-Germain FC",
+    "intl_code": "psg",
+    "us": "Paris Saint-Germain FC"
+   },
+   "rcl": {
+    "intl": "Racing Club de Lens",
+    "intl_code": "rcl",
+    "us": "Racing Club de Lens"
+   },
+   "ren": {
+    "intl": "Stade Rennais FC 1901",
+    "intl_code": "ren",
+    "us": "Stade Rennais FC 1901"
+   },
+   "str": {
+    "intl": "RC Strasbourg Alsace",
+    "intl_code": "str",
+    "us": "RC Strasbourg Alsace"
+   },
+   "tou": {
+    "intl": "Toulouse FC",
+    "intl_code": "tou",
+    "us": "Toulouse FC"
+   }
+  },
+  "ligpor": {
+   "aro": {
+    "intl": "FC Arouca",
+    "intl_code": "aro",
+    "us": "FC Arouca"
+   },
+   "ben": {
+    "intl": "Sport Lisboa e Benfica",
+    "intl_code": "ben",
+    "us": "SL Benfica"
+   },
+   "bra": {
+    "intl": "SC Braga",
+    "intl_code": "scb",
+    "us": "SC Braga"
+   },
+   "cas": {
+    "intl": "Casa Pia AC",
+    "intl_code": "cas",
+    "us": "Casa Pia Lisbon"
+   },
+   "cdn": {
+    "intl": "CD Nacional",
+    "intl_code": "nac",
+    "us": "Nacional da Madeira"
+   },
+   "csm": {
+    "intl": "CS Marítimo",
+    "intl_code": "csm",
+    "us": "Maritimo Madeira"
+   },
+   "est": {
+    "intl": "Estoril Praia",
+    "intl_code": "est",
+    "us": "Estoril Praia"
+   },
+   "fam": {
+    "intl": "FC Famalicão",
+    "intl_code": "fam",
+    "us": "FC Famalicao"
+   },
+   "fcp": {
+    "intl": "FC Porto",
+    "intl_code": "por",
+    "us": "FC Porto"
+   },
+   "gil": {
+    "intl": "Gil Vicente FC",
+    "intl_code": "gil",
+    "us": "Gil Vicente Barcelos"
+   },
+   "scl": {
+    "intl": "CD Santa Clara",
+    "intl_code": "cds",
+    "us": "Santa Clara Azores"
+   },
+   "spo": {
+    "intl": "Sporting CP",
+    "intl_code": "spo",
+    "us": "Sporting CP"
+   }
+  },
+  "lmx": {
+   "ame": {
+    "intl": "CF América",
+    "intl_code": "ame",
+    "us": "CF América"
+   },
+   "atl": {
+    "intl": "Atlas FC",
+    "intl_code": "atl",
+    "us": "Atlas FC"
+   },
+   "caz": {
+    "intl": "CF Cruz Azul",
+    "intl_code": "caz",
+    "us": "CF Cruz Azul"
+   },
+   "cmf": {
+    "intl": "CF Monterrey",
+    "intl_code": "mon1",
+    "us": "CF Monterrey"
+   },
+   "gua": {
+    "intl": "CD Guadalajara",
+    "intl_code": "gua",
+    "us": "CD Guadalajara"
+   },
+   "leo": {
+    "intl": "Club León FC",
+    "intl_code": "leo",
+    "us": "Club León FC"
+   },
+   "pac": {
+    "intl": "CF Pachuca",
+    "intl_code": "pac",
+    "us": "CF Pachuca"
+   },
+   "tol": {
+    "intl": "Deportivo Toluca FC",
+    "intl_code": "tol",
+    "us": "Deportivo Toluca FC"
+   }
+  },
+  "lpb": {
+   "abb": {
+    "intl": "Club ABB",
+    "intl_code": "abb",
+    "us": "Club ABB"
+   },
+   "alw": {
+    "intl": "Club Always Ready",
+    "intl_code": "alw",
+    "us": "Club Always Ready"
+   },
+   "ant": {
+    "intl": "CD San Antonio Bulo Bulo",
+    "intl_code": "ant",
+    "us": "CD San Antonio Bulo Bulo"
+   },
+   "aur": {
+    "intl": "Club Aurora",
+    "intl_code": "aur",
+    "us": "Club Aurora"
+   },
+   "blo": {
+    "intl": "Club Blooming",
+    "intl_code": "blo",
+    "us": "Club Blooming"
+   },
+   "bol": {
+    "intl": "Club Bolívar",
+    "intl_code": "bol",
+    "us": "Club Bolívar"
+   },
+   "gua": {
+    "intl": "Club Guabirá",
+    "intl_code": "gua",
+    "us": "Club Guabirá"
+   },
+   "oru": {
+    "intl": "CDT Real Oruro",
+    "intl_code": "oru",
+    "us": "CDT Real Oruro"
+   },
+   "pot": {
+    "intl": "Bamin Real Potosí",
+    "intl_code": "pot",
+    "us": "Bamin Real Potosí"
+   },
+   "str": {
+    "intl": "Club The Strongest",
+    "intl_code": "str",
+    "us": "Club The Strongest"
+   },
+   "tom": {
+    "intl": "CD Real Tomayapo",
+    "intl_code": "tom",
+    "us": "CD Real Tomayapo"
+   },
+   "uvi": {
+    "intl": "FC Universitario",
+    "intl_code": "uvi",
+    "us": "FC Universitario"
+   }
+  },
+  "lpc": {
+   "ala": {
+    "intl": "LD Alajuelense",
+    "intl_code": "ala",
+    "us": "LD Alajuelense"
+   },
+   "ccs": {
+    "intl": "CS Cartaginés",
+    "intl_code": "car",
+    "us": "CS Cartaginés"
+   },
+   "int": {
+    "intl": "Inter San Carlos",
+    "intl_code": "int",
+    "us": "Inter San Carlos"
+   },
+   "per": {
+    "intl": "AD Municipal Pérez Zeledón",
+    "intl_code": "per",
+    "us": "AD Municipal Pérez Zeledón"
+   },
+   "pun": {
+    "intl": "Puntarenas FC",
+    "intl_code": "pun",
+    "us": "Puntarenas FC"
+   },
+   "sap": {
+    "intl": "Deportivo Saprissa",
+    "intl_code": "sap",
+    "us": "Deportivo Saprissa"
+   },
+   "sca": {
+    "intl": "AD San Carlos",
+    "intl_code": "sca",
+    "us": "AD San Carlos"
+   },
+   "spo": {
+    "intl": "Sporting FC",
+    "intl_code": "spo",
+    "us": "Sporting FC"
+   }
+  },
+  "nls": {
+   "ska": {
+    "intl": "MFK Skalica",
+    "intl_code": "ska",
+    "us": "MFK Skalica"
+   },
+   "tre": {
+    "intl": "AS Trenčín",
+    "intl_code": "tre",
+    "us": "AS Trenčín"
+   },
+   "trn": {
+    "intl": "FC Spartak Trnava",
+    "intl_code": "trn",
+    "us": "FC Spartak Trnava"
+   },
+   "zem": {
+    "intl": "MFK Zemplín Michalovce",
+    "intl_code": "zem",
+    "us": "MFK Zemplín Michalovce"
+   }
+  },
+  "par1": {
+   "cpo": {
+    "intl": "Cerro Porteno",
+    "intl_code": "cpo",
+    "us": "Cerro Porteno"
+   },
+   "gua": {
+    "intl": "Club Guarani Asuncion",
+    "intl_code": "gua",
+    "us": "Club Guarani Asuncion"
+   },
+   "lib": {
+    "intl": "Libertad Asuncion",
+    "intl_code": "lib",
+    "us": "Libertad Asuncion"
+   },
+   "luq": {
+    "intl": "Sportivo Luqueno",
+    "intl_code": "luq",
+    "us": "Sportivo Luqueno"
+   },
+   "may": {
+    "intl": "CS 2 de Mayo",
+    "intl_code": "may",
+    "us": "CS 2 de Mayo"
+   },
+   "nac": {
+    "intl": "Nacional Asuncion",
+    "intl_code": "nac",
+    "us": "Nacional Asuncion"
+   },
+   "oli": {
+    "intl": "Club Olimpia",
+    "intl_code": "oli",
+    "us": "Club Olimpia"
+   },
+   "rec": {
+    "intl": "Recoleta FC",
+    "intl_code": "rec",
+    "us": "Recoleta FC"
+   },
+   "rub": {
+    "intl": "Rubio Nu",
+    "intl_code": "rub",
+    "us": "Rubio Nu"
+   },
+   "spo": {
+    "intl": "Sportivo Ameliano",
+    "intl_code": "spo",
+    "us": "Sportivo Ameliano"
+   },
+   "ssl": {
+    "intl": "Sportivo San Lorenzo",
+    "intl_code": "ssl",
+    "us": "Sportivo San Lorenzo"
+   },
+   "tri": {
+    "intl": "Sportivo Trinidense",
+    "intl_code": "tri",
+    "us": "Sportivo Trinidense"
+   }
+  },
+  "pl1": {
+   "hua": {
+    "intl": "CS Huancayo",
+    "intl_code": "csh",
+    "us": "CS Huancayo"
+   },
+   "uni": {
+    "intl": "Club Universitario de Deportes",
+    "intl_code": "cud",
+    "us": "Club Universitario de Deportes"
+   }
+  },
+  "pvl": {
+   "ard": {
+    "intl": "FC Arda Kardzhali",
+    "intl_code": "ard",
+    "us": "FC Arda Kardzhali"
+   },
+   "bvr": {
+    "intl": "POFC Botev Vratsa",
+    "intl_code": "bvr",
+    "us": "POFC Botev Vratsa"
+   },
+   "csk": {
+    "intl": "PFC CSKA Sofia",
+    "intl_code": "pcs",
+    "us": "PFC CSKA Sofia"
+   },
+   "dun": {
+    "intl": "FC Dunav Ruse",
+    "intl_code": "dun",
+    "us": "FC Dunav Ruse"
+   },
+   "fcc": {
+    "intl": "FC CSKA 1948",
+    "intl_code": "csk",
+    "us": "FC CSKA 1948"
+   },
+   "lev": {
+    "intl": "PFC Levski Sofia",
+    "intl_code": "lev",
+    "us": "PFC Levski Sofia"
+   },
+   "lud": {
+    "intl": "PFC Ludogorets 1945 Razgrad",
+    "intl_code": "lud",
+    "us": "PFC Ludogorets 1945 Razgrad"
+   },
+   "ses": {
+    "intl": "FK Septemvri Sofia",
+    "intl_code": "ses",
+    "us": "FK Septemvri Sofia"
+   }
+  },
+  "rpl": {
+   "din": {
+    "intl": "FK Dinamo Moskva",
+    "intl_code": "din",
+    "us": "FK Dinamo Moskva"
+   },
+   "fak": {
+    "intl": "FK Fakel Voronezh",
+    "intl_code": "fak",
+    "us": "FK Fakel Voronezh"
+   },
+   "kra": {
+    "intl": "FK Krasnodar",
+    "intl_code": "kra",
+    "us": "FK Krasnodar"
+   },
+   "kss": {
+    "intl": "PFK Krylia Sovetov Samara",
+    "intl_code": "kss",
+    "us": "PFK Krylia Sovetov Samara"
+   },
+   "lok": {
+    "intl": "FK Lokomotiv Moskva",
+    "intl_code": "lok",
+    "us": "FK Lokomotiv Moskva"
+   },
+   "mak": {
+    "intl": "FK Dinamo Makhachkala",
+    "intl_code": "mak",
+    "us": "FK Dinamo Makhachkala"
+   },
+   "ore": {
+    "intl": "FK Orenburg",
+    "intl_code": "ore",
+    "us": "FK Orenburg"
+   },
+   "rod": {
+    "intl": "FK Rodina Moskva",
+    "intl_code": "rod",
+    "us": "FK Rodina Moskva"
+   },
+   "ros": {
+    "intl": "FK Rostov",
+    "intl_code": "ros",
+    "us": "FK Rostov"
+   },
+   "spa": {
+    "intl": "FK Spartak Moskva",
+    "intl_code": "spa",
+    "us": "FK Spartak Moskva"
+   }
+  },
+  "scp": {
+   "cel": {
+    "intl": "Celtic FC",
+    "intl_code": "cel",
+    "us": "Celtic FC"
+   },
+   "hmi": {
+    "intl": "Heart of Midlothian FC",
+    "intl_code": "hmi",
+    "us": "Heart of Midlothian FC"
+   }
+  },
+  "sea": {
+   "ata": {
+    "intl": "Atalanta BC",
+    "intl_code": "ata",
+    "us": "Atalanta BC"
+   },
+   "bol": {
+    "intl": "Bologna FC 1909",
+    "intl_code": "bol",
+    "us": "Bologna FC 1909"
+   },
+   "cag": {
+    "intl": "Cagliari Calcio",
+    "intl_code": "cag",
+    "us": "Cagliari Calcio"
+   },
+   "com": {
+    "intl": "Como 1907",
+    "intl_code": "com",
+    "us": "Como 1907"
+   },
+   "fio": {
+    "intl": "ACF Fiorentina",
+    "intl_code": "fio",
+    "us": "ACF Fiorentina"
+   },
+   "fro": {
+    "intl": "Frosinone Calcio",
+    "intl_code": "fro",
+    "us": "Frosinone Calcio"
+   },
+   "gen": {
+    "intl": "Genoa CFC",
+    "intl_code": "gen",
+    "us": "Genoa CFC"
+   },
+   "int": {
+    "intl": "FC Internazionale Milano",
+    "intl_code": "int",
+    "us": "FC Internazionale Milano"
+   },
+   "juv": {
+    "intl": "Juventus FC",
+    "intl_code": "juv",
+    "us": "Juventus FC"
+   },
+   "lec": {
+    "intl": "US Lecce",
+    "intl_code": "lec",
+    "us": "US Lecce"
+   },
+   "mil": {
+    "intl": "AC Milan",
+    "intl_code": "mil",
+    "us": "AC Milan"
+   },
+   "mon": {
+    "intl": "AC Monza",
+    "intl_code": "mon",
+    "us": "AC Monza"
+   },
+   "nap": {
+    "intl": "SSC Napoli",
+    "intl_code": "nap",
+    "us": "SSC Napoli"
+   },
+   "rom": {
+    "intl": "AS Roma",
+    "intl_code": "rom",
+    "us": "AS Roma"
+   },
+   "sas": {
+    "intl": "US Sassuolo Calcio",
+    "intl_code": "sas",
+    "us": "US Sassuolo Calcio"
+   },
+   "tor": {
+    "intl": "Torino FC",
+    "intl_code": "tor",
+    "us": "Torino FC"
+   },
+   "udi": {
+    "intl": "Udinese Calcio",
+    "intl_code": "udi",
+    "us": "Udinese Calcio"
+   }
+  },
+  "serca": {
+   "acd": {
+    "intl": "Dolomiti Bellunesi",
+    "intl_code": "acd",
+    "us": "Dolomiti Bellunesi"
+   },
+   "acl": {
+    "intl": "AC Lumezzane",
+    "intl_code": "acl",
+    "us": "AC Lumezzane"
+   },
+   "acr": {
+    "intl": "AC Renate",
+    "intl_code": "acr",
+    "us": "AC Renate"
+   },
+   "alb": {
+    "intl": "US Albinoleffe",
+    "intl_code": "alb",
+    "us": "US Albinoleffe"
+   },
+   "arz": {
+    "intl": "FC Arzignano Valchiampo",
+    "intl_code": "arz",
+    "us": "FC Arzignano Valchiampo"
+   },
+   "atc": {
+    "intl": "AC Trento",
+    "intl_code": "tren",
+    "us": "AC Trento"
+   },
+   "cit": {
+    "intl": "AS Cittadella",
+    "intl_code": "cit",
+    "us": "AS Cittadella"
+   },
+   "fol": {
+    "intl": "US Folgore Caratese",
+    "intl_code": "fol",
+    "us": "US Folgore Caratese"
+   },
+   "juv": {
+    "intl": "Juventus Next Gen",
+    "intl_code": "juv",
+    "us": "Juventus Next Gen"
+   },
+   "tre": {
+    "intl": "Treviso FBC 1993",
+    "intl_code": "tre",
+    "us": "Treviso FBC 1993"
+   },
+   "ver": {
+    "intl": "Pro Vercelli 1892",
+    "intl_code": "ver",
+    "us": "Pro Vercelli 1892"
+   }
+  },
+  "sercb": {
+   "ata": {
+    "intl": "Atalanta BC U23",
+    "intl_code": "ata",
+    "us": "Atalanta BC U23"
+   },
+   "for": {
+    "intl": "Forli FC",
+    "intl_code": "for",
+    "us": "Forli FC"
+   },
+   "gro": {
+    "intl": "US Grosseto",
+    "intl_code": "gro",
+    "us": "US Grosseto"
+   },
+   "lat": {
+    "intl": "Latina Calcio",
+    "intl_code": "lat",
+    "us": "Latina Calcio"
+   },
+   "liv": {
+    "intl": "US Livorno 1915",
+    "intl_code": "liv",
+    "us": "US Livorno 1915"
+   },
+   "ost": {
+    "intl": "AS Ostiamare",
+    "intl_code": "ost",
+    "us": "AS Ostiamare"
+   },
+   "p98": {
+    "intl": "Vis Pesaro 1898",
+    "intl_code": "p98",
+    "us": "Vis Pesaro 1898"
+   },
+   "pcs": {
+    "intl": "Perugia Calcio Spa",
+    "intl_code": "pcs",
+    "us": "Perugia Calcio Spa"
+   },
+   "pin": {
+    "intl": "ASD Pineto Calcio",
+    "intl_code": "pin",
+    "us": "ASD Pineto Calcio"
+   },
+   "rav": {
+    "intl": "Ravenna FC 1913",
+    "intl_code": "rav",
+    "us": "Ravenna FC 1913"
+   },
+   "reg": {
+    "intl": "Reggiana 1919",
+    "intl_code": "reg",
+    "us": "Reggiana 1919"
+   },
+   "sam": {
+    "intl": "US Sambenedettese",
+    "intl_code": "sam",
+    "us": "US Sambenedettese"
+   },
+   "spe": {
+    "intl": "Spezia Calcio",
+    "intl_code": "spe",
+    "us": "Spezia Calcio"
+   },
+   "tor": {
+    "intl": "SEF Torres Sassari",
+    "intl_code": "tor",
+    "us": "SEF Torres Sassari"
+   }
+  },
+  "sercc": {
+   "azp": {
+    "intl": "AZ Picerno",
+    "intl_code": "azp",
+    "us": "AZ Picerno"
+   },
+   "bar": {
+    "intl": "SSC Bari",
+    "intl_code": "bar",
+    "us": "SSC Bari"
+   },
+   "bca": {
+    "intl": "Barletta Calcio",
+    "intl_code": "bc",
+    "us": "Barletta Calcio"
+   },
+   "cas": {
+    "intl": "S.S.D. Casarano Calcio",
+    "intl_code": "cas",
+    "us": "S.S.D. Casarano Calcio"
+   },
+   "cat": {
+    "intl": "Catania FC",
+    "intl_code": "cat",
+    "us": "Catania FC"
+   },
+   "cer": {
+    "intl": "Audace Cerignola",
+    "intl_code": "cer",
+    "us": "Audace Cerignola"
+   },
+   "cor": {
+    "intl": "FC Crotone",
+    "intl_code": "cor",
+    "us": "FC Crotone"
+   },
+   "int": {
+    "intl": "Inter Milano U23",
+    "intl_code": "int",
+    "us": "Inter Milano U23"
+   },
+   "pot": {
+    "intl": "Potenza Calcio",
+    "intl_code": "pot",
+    "us": "Potenza Calcio"
+   },
+   "sav": {
+    "intl": "AC Savoia 1908",
+    "intl_code": "sav",
+    "us": "AC Savoia 1908"
+   },
+   "sor": {
+    "intl": "ASD Sorrento 1945",
+    "intl_code": "sor",
+    "us": "ASD Sorrento 1945"
+   }
+  },
+  "sld": {
+   "agf": {
+    "intl": "Aarhus GF",
+    "intl_code": "agf",
+    "us": "Aarhus GF"
+   },
+   "hor": {
+    "intl": "AC Horsens",
+    "intl_code": "hor",
+    "us": "AC Horsens"
+   },
+   "kob": {
+    "intl": "FC København",
+    "intl_code": "kob",
+    "us": "FC København"
+   },
+   "lyn": {
+    "intl": "Lyngby BK",
+    "intl_code": "lyn",
+    "us": "Lyngby BK"
+   },
+   "mid": {
+    "intl": "FC Midtjylland",
+    "intl_code": "mid",
+    "us": "FC Midtjylland"
+   },
+   "nor": {
+    "intl": "FC Nordsjælland",
+    "intl_code": "nor",
+    "us": "FC Nordsjælland"
+   },
+   "ode": {
+    "intl": "Odense BK",
+    "intl_code": "ode",
+    "us": "Odense BK"
+   },
+   "ran": {
+    "intl": "Randers FC",
+    "intl_code": "ran",
+    "us": "Randers FC"
+   },
+   "sif": {
+    "intl": "Silkeborg IF",
+    "intl_code": "sif",
+    "us": "Silkeborg IF"
+   },
+   "vib": {
+    "intl": "Viborg FF",
+    "intl_code": "vib",
+    "us": "Viborg FF"
+   }
+  },
+  "slr": {
+   "bot": {
+    "intl": "FC Botoşani",
+    "intl_code": "fcb",
+    "us": "FC Botoşani"
+   },
+   "din": {
+    "intl": "Dinamo 1948",
+    "intl_code": "din",
+    "us": "Dinamo 1948"
+   },
+   "ote": {
+    "intl": "ASC Oțelul Galați",
+    "intl_code": "aog",
+    "us": "ASC Oțelul Galați"
+   },
+   "rap": {
+    "intl": "FC Rapid 1923",
+    "intl_code": "fcr",
+    "us": "FC Rapid 1923"
+   },
+   "ucr": {
+    "intl": "Universitatea Craiova CS",
+    "intl_code": "ucc",
+    "us": "Universitatea Craiova CS"
+   },
+   "uta": {
+    "intl": "FC UTA Arad",
+    "intl_code": "fua",
+    "us": "FC UTA Arad"
+   }
+  },
+  "srb": {
+   "are": {
+    "intl": "SS Arezzo",
+    "intl_code": "are",
+    "us": "SS Arezzo"
+   },
+   "ave": {
+    "intl": "US Avellino 1912",
+    "intl_code": "ave",
+    "us": "US Avellino 1912"
+   },
+   "cat": {
+    "intl": "US Catanzaro 1929",
+    "intl_code": "cat",
+    "us": "US Catanzaro 1929"
+   },
+   "cre": {
+    "intl": "US Cremonese",
+    "intl_code": "cre",
+    "us": "US Cremonese"
+   },
+   "man": {
+    "intl": "Mantova 1911",
+    "intl_code": "man",
+    "us": "Mantova 1911"
+   },
+   "mod": {
+    "intl": "Modena FC 2018",
+    "intl_code": "mod",
+    "us": "Modena FC 2018"
+   },
+   "pad": {
+    "intl": "Calcio Padova",
+    "intl_code": "pad",
+    "us": "Calcio Padova"
+   },
+   "pis": {
+    "intl": "Pisa SC",
+    "intl_code": "pis",
+    "us": "Pisa SC"
+   },
+   "sam": {
+    "intl": "UC Sampdoria",
+    "intl_code": "sam",
+    "us": "UC Sampdoria"
+   },
+   "sud": {
+    "intl": "FC Südtirol",
+    "intl_code": "sud",
+    "us": "FC Südtirol"
+   }
+  },
+  "svnp": {
+   "bri": {
+    "intl": "NK Brinje Grosuplje",
+    "intl_code": "bri",
+    "us": "NK Brinje Grosuplje"
+   },
+   "cel": {
+    "intl": "NK Celje",
+    "intl_code": "cel",
+    "us": "NK Celje"
+   },
+   "kop": {
+    "intl": "FC Koper",
+    "intl_code": "kop",
+    "us": "FC Koper"
+   },
+   "oli": {
+    "intl": "Olimpija Ljubljana",
+    "intl_code": "oli",
+    "us": "Olimpija Ljubljana"
+   }
+  },
+  "swsl": {
+   "lug": {
+    "intl": "FC Lugano",
+    "intl_code": "lug",
+    "us": "FC Lugano"
+   },
+   "luz": {
+    "intl": "FC Luzern",
+    "intl_code": "luz",
+    "us": "FC Luzern"
+   },
+   "sio": {
+    "intl": "FC Sion",
+    "intl_code": "sio",
+    "us": "FC Sion"
+   },
+   "stg": {
+    "intl": "FC St. Gallen 1879",
+    "intl_code": "stg",
+    "us": "FC St. Gallen 1879"
+   },
+   "thu": {
+    "intl": "FC Thun",
+    "intl_code": "thu",
+    "us": "FC Thun"
+   },
+   "yb": {
+    "intl": "Young Boys Bern",
+    "intl_code": "yb",
+    "us": "Young Boys Bern"
+   }
+  },
+  "tff1": {
+   "ant": {
+    "intl": "Antalyaspor",
+    "intl_code": "ant",
+    "us": "Antalyaspor"
+   },
+   "bol": {
+    "intl": "Boluspor",
+    "intl_code": "bol",
+    "us": "Boluspor"
+   },
+   "ese": {
+    "intl": "Esenler Erokspor",
+    "intl_code": "ese",
+    "us": "Esenler Erokspor"
+   },
+   "igd": {
+    "intl": "Igdir FK",
+    "intl_code": "igd",
+    "us": "Igdir FK"
+   },
+   "kar": {
+    "intl": "Fatih Karagumruk Istanbul",
+    "intl_code": "kar",
+    "us": "Fatih Karagumruk Istanbul"
+   },
+   "kay": {
+    "intl": "Kayserispor",
+    "intl_code": "kay",
+    "us": "Kayserispor"
+   },
+   "kec": {
+    "intl": "Ankara Keciorengucu",
+    "intl_code": "kec",
+    "us": "Ankara Keciorengucu"
+   },
+   "pen": {
+    "intl": "Pendikspor",
+    "intl_code": "pen",
+    "us": "Pendikspor"
+   }
+  },
+  "thai1": {
+   "ayu": {
+    "intl": "Ayutthaya United FC",
+    "intl_code": "ayu",
+    "us": "Ayutthaya United FC"
+   },
+   "bgk": {
+    "intl": "Bangkok United FC",
+    "intl_code": "bgk",
+    "us": "Bangkok United FC"
+   },
+   "por": {
+    "intl": "Port FC",
+    "intl_code": "por",
+    "us": "Port FC"
+   },
+   "pra": {
+    "intl": "Prachuap FC",
+    "intl_code": "pra",
+    "us": "Prachuap FC"
+   },
+   "ray": {
+    "intl": "Rayong FC",
+    "intl_code": "ray",
+    "us": "Rayong FC"
+   },
+   "suk": {
+    "intl": "Sukhothai FC",
+    "intl_code": "suk",
+    "us": "Sukhothai FC"
+   }
+  },
+  "tsl": {
+   "bes": {
+    "intl": "Beşiktaş JK",
+    "intl_code": "bes",
+    "us": "Beşiktaş JK"
+   },
+   "erz": {
+    "intl": "Erzurumspor FK",
+    "intl_code": "erz",
+    "us": "Erzurumspor FK"
+   },
+   "ey": {
+    "intl": "Eyüpspor",
+    "intl_code": "eyu",
+    "us": "Eyüpspor"
+   },
+   "fen": {
+    "intl": "Fenerbahçe SK",
+    "intl_code": "fen",
+    "us": "Fenerbahçe SK"
+   },
+   "gal": {
+    "intl": "Galatasaray SK",
+    "intl_code": "gal",
+    "us": "Galatasaray SK"
+   },
+   "gz": {
+    "intl": "Göztepe SK",
+    "intl_code": "goz",
+    "us": "Göztepe SK"
+   },
+   "iba": {
+    "intl": "Rams Başakşehir FK",
+    "intl_code": "iba",
+    "us": "Rams Başakşehir FK"
+   },
+   "koc": {
+    "intl": "Kocaelispor",
+    "intl_code": "koc",
+    "us": "Kocaelispor"
+   },
+   "or": {
+    "intl": "Çorum FK",
+    "intl_code": "cf",
+    "us": "Çorum FK"
+   },
+   "tra": {
+    "intl": "Trabzonspor",
+    "intl_code": "tra",
+    "us": "Trabzonspor"
+   }
+  },
+  "uaepl": {
+   "ain": {
+    "intl": "Al Ain FC",
+    "intl_code": "ain",
+    "us": "Al Ain FC"
+   },
+   "ajm": {
+    "intl": "Ajman Club",
+    "intl_code": "ajm",
+    "us": "Ajman Club"
+   },
+   "and": {
+    "intl": "Al-Nasr Dubai CSC",
+    "intl_code": "and",
+    "us": "Al-Nasr Dubai CSC"
+   },
+   "dub": {
+    "intl": "Dubai United FC",
+    "intl_code": "dub",
+    "us": "Dubai United FC"
+   },
+   "jaz": {
+    "intl": "Al Jazira (UAE)",
+    "intl_code": "jaz",
+    "us": "Al Jazira (UAE)"
+   },
+   "sah": {
+    "intl": "Shabab Al Ahli Dubai",
+    "intl_code": "sah",
+    "us": "Shabab Al Ahli Dubai"
+   }
+  },
+  "uwwcq": {
+   "aut": {
+    "intl": "Austria",
+    "intl_code": "aus",
+    "us": "Austria"
+   },
+   "fin": {
+    "intl": "Finland",
+    "intl_code": "fin",
+    "us": "Finland"
+   },
+   "irl": {
+    "intl": "Ireland",
+    "intl_code": "ire",
+    "us": "Ireland"
+   },
+   "isl": {
+    "intl": "Iceland",
+    "intl_code": "ice",
+    "us": "Iceland"
+   },
+   "ita": {
+    "intl": "Italy",
+    "intl_code": "ita",
+    "us": "Italy"
+   },
+   "nor": {
+    "intl": "Norway",
+    "intl_code": "nor",
+    "us": "Norway"
+   },
+   "pol": {
+    "intl": "Poland",
+    "intl_code": "pol",
+    "us": "Poland"
+   },
+   "por": {
+    "intl": "Portugal",
+    "intl_code": "por",
+    "us": "Portugal"
+   },
+   "sco": {
+    "intl": "Scotland",
+    "intl_code": "sco",
+    "us": "Scotland"
+   },
+   "sui": {
+    "intl": "Switzerland",
+    "intl_code": "swi",
+    "us": "Switzerland"
+   },
+   "swe": {
+    "intl": "Sweden",
+    "intl_code": "swe",
+    "us": "Sweden"
+   },
+   "wal": {
+    "intl": "Wales",
+    "intl_code": "wal",
+    "us": "Wales"
+   }
+  },
+  "uzb1": {
+   "agm": {
+    "intl": "AGMK FC",
+    "intl_code": "agm",
+    "us": "AGMK FC"
+   },
+   "and": {
+    "intl": "FC Andijon",
+    "intl_code": "and",
+    "us": "FC Andijon"
+   },
+   "bun": {
+    "intl": "FC Bunyodkor",
+    "intl_code": "bun",
+    "us": "FC Bunyodkor"
+   },
+   "fkt": {
+    "intl": "FK Termez Surkhon",
+    "intl_code": "fkt",
+    "us": "FK Termez Surkhon"
+   },
+   "lok": {
+    "intl": "Lokomotiv Tashkent",
+    "intl_code": "lok",
+    "us": "Lokomotiv Tashkent"
+   },
+   "nas": {
+    "intl": "PFC Nasaf",
+    "intl_code": "nas",
+    "us": "PFC Nasaf"
+   },
+   "nav": {
+    "intl": "Navbahor",
+    "intl_code": "nav",
+    "us": "Navbahor"
+   },
+   "sog": {
+    "intl": "PFC Sogdiana",
+    "intl_code": "sog",
+    "us": "PFC Sogdiana"
+   }
+  }
+ },
+ "unpaired": [
+  {
+   "candidates_at_kickoff": 23,
+   "name_hits": [],
+   "teams": [
+    "Mito Hollyhock",
+    "V-Varen Nagasaki"
+   ],
+   "us": "j1-mit-vvn-2026-11-29"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "SK Slavia Prague B",
+    "FK Arsenal Ceska Lipa"
+   ],
+   "us": "fnl-sla-ces-2026-11-29"
+  },
+  {
+   "candidates_at_kickoff": 10,
+   "name_hits": [],
+   "teams": [
+    "FC Vlasim",
+    "MFK Karvina"
+   ],
+   "us": "fnl-vla-kar-2026-11-29"
+  },
+  {
+   "candidates_at_kickoff": 12,
+   "name_hits": [],
+   "teams": [
+    "FC Banik Ostrava B",
+    "SK Kladno"
+   ],
+   "us": "fnl-ban-kla-2026-11-29"
+  },
+  {
+   "candidates_at_kickoff": 12,
+   "name_hits": [],
+   "teams": [
+    "Star City FC",
+    "Kuala Lumpur City FC"
+   ],
+   "us": "mysl-imi-kua-2026-11-29"
+  },
+  {
+   "candidates_at_kickoff": 12,
+   "name_hits": [],
+   "teams": [
+    "Hobro IK",
+    "FC Fredericia"
+   ],
+   "us": "den1-hob-fre-2026-11-29"
+  },
+  {
+   "candidates_at_kickoff": 6,
+   "name_hits": [],
+   "teams": [
+    "Pafos FC",
+    "Aris Limassol FC"
+   ],
+   "us": "cyp1-paf-ali-2026-11-29"
+  },
+  {
+   "candidates_at_kickoff": 2,
+   "name_hits": [],
+   "teams": [
+    "SFC Opava",
+    "FK Pribram"
+   ],
+   "us": "fnl-opa-pri-2026-11-30"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Nea Salamina Famagusta",
+    "AC Omonia Nicosia"
+   ],
+   "us": "cyp1-nea-omo-2026-11-30"
+  },
+  {
+   "candidates_at_kickoff": 2,
+   "name_hits": [],
+   "teams": [
+    "Ittihad Tanger",
+    "Hassania Union Sport Agadir"
+   ],
+   "us": "btla-itt-husa-2026-11-30"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Libertad Asuncion",
+    "CS 2 de Mayo"
+   ],
+   "us": "par1-lib-may-2026-11-29"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "Cerro Porteno",
+    "Club Guarani Asuncion"
+   ],
+   "us": "par1-cpo-gua-2026-11-29"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Sportivo San Lorenzo",
+    "Sportivo Ameliano"
+   ],
+   "us": "par1-ssl-spo-2026-11-29"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Vissel Kobe",
+    "Newcastle United Jets"
+   ],
+   "us": "acle-vik-nuj-2026-12-01"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Kashiwa Reysol",
+    "Cong An Ha Noi FC"
+   ],
+   "us": "acle-rey-con-2026-12-01"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "FC Pohang Steelers",
+    "Shanghai Port FC"
+   ],
+   "us": "acle-poh-shp-2026-12-01"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Johor Darul Ta'zim",
+    "Daejeon Citizen FC"
+   ],
+   "us": "acle-joh-daj-2026-12-01"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Beijing Guoan",
+    "Ratchaburi FC"
+   ],
+   "us": "acle-bjg-rat-2026-12-01"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Buriram United",
+    "Kyoto Sanga FC"
+   ],
+   "us": "acle-bur-kyo-2026-12-01"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Slovenia",
+    "Netherlands"
+   ],
+   "us": "uwwcq-slo-ned-2026-12-01"
+  },
+  {
+   "candidates_at_kickoff": 4,
+   "name_hits": [],
+   "teams": [
+    "Ukraine",
+    "England"
+   ],
+   "us": "uwwcq-ukr-eng-2026-12-01"
+  },
+  {
+   "candidates_at_kickoff": 4,
+   "name_hits": [],
+   "teams": [
+    "AEK Larnaca",
+    "AEL Limassol"
+   ],
+   "us": "cyp1-ala-lim-2026-12-01"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Jeonbuk FC",
+    "Gamba Osaka"
+   ],
+   "us": "acle-jeo-gam-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Port FC",
+    "Kashima Antlers"
+   ],
+   "us": "acle-por-kas-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Al Wahda FC (UAE)",
+    "Al Wasl FC"
+   ],
+   "us": "uaepl-awfu-alw-2026-12-03"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "PFK Mash AL Mubarek",
+    "FK Neftchi Fargona"
+   ],
+   "us": "uzb1-mas-nef-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Lokomotiv Tashkent",
+    "FK Buxoro"
+   ],
+   "us": "uzb1-lok-bux-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "FC Bunyodkor",
+    "Qizilqum Zarafshon"
+   ],
+   "us": "uzb1-bun-qiz-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Xorazm Fk Urganch",
+    "PFC Nasaf"
+   ],
+   "us": "uzb1-xor-nas-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "PFK Dinamo Samarqand",
+    "FK Termez Surkhon"
+   ],
+   "us": "uzb1-din-fkt-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "AGMK FC",
+    "FC Andijon"
+   ],
+   "us": "uzb1-agm-and-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Pakhtakor",
+    "PFC Sogdiana"
+   ],
+   "us": "uzb1-pak-sog-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Navbahor",
+    "FK Kokand 1912"
+   ],
+   "us": "uzb1-nav-kkd-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Karmiotissa FC",
+    "APOEL Nikosia"
+   ],
+   "us": "cyp1-kpm-apo-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 9,
+   "name_hits": [],
+   "teams": [
+    "Aris Thessaloniki",
+    "Panserraikos FC"
+   ],
+   "us": "grcup-aris-pfa-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 9,
+   "name_hits": [],
+   "teams": [
+    "Atromitos Athinon",
+    "Nestos Chrysoupoli FC"
+   ],
+   "us": "grcup-atr-nch-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 9,
+   "name_hits": [],
+   "teams": [
+    "AE Kifisia FC",
+    "AE Larissa FC"
+   ],
+   "us": "grcup-kif-ael-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 9,
+   "name_hits": [],
+   "teams": [
+    "Olympiacos Piraeus",
+    "Panathinaikos Athens"
+   ],
+   "us": "grcup-oly-paa-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 9,
+   "name_hits": [],
+   "teams": [
+    "Niki Volou 1924 PAE",
+    "GS Marko"
+   ],
+   "us": "grcup-nvo-mar-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 9,
+   "name_hits": [],
+   "teams": [
+    "Olympiakos Nicosia",
+    "Anorthosis Famagusta"
+   ],
+   "us": "cyp1-oly-ano-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 9,
+   "name_hits": [],
+   "teams": [
+    "Apollon Limassol",
+    "Omonia Aradippou"
+   ],
+   "us": "cyp1-alp-oma-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Aris Limassol FC",
+    "Als Omonia"
+   ],
+   "us": "cyp1-ali-als-2026-12-03"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "NK Celje",
+    "NK Radomlje"
+   ],
+   "us": "svnp-cel-rad-2026-12-03"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "AC Omonia Nicosia",
+    "Pafos FC"
+   ],
+   "us": "cyp1-omo-paf-2026-12-03"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "Krasava ENY Ypsonas FC",
+    "Nea Salamina Famagusta"
+   ],
+   "us": "cyp1-yps-nea-2026-12-03"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "Persik Kediri",
+    "Isenmulang Kalteng FC"
+   ],
+   "us": "idnsl-pke-adb-2026-12-04"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Dewa United",
+    "Madura United"
+   ],
+   "us": "idnsl-dew-mau-2026-12-04"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Bhayangkara Presisi Lampung FC",
+    "Persija Jakarta"
+   ],
+   "us": "idnsl-bpi-pej-2026-12-04"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Rayong FC",
+    "Sukhothai FC"
+   ],
+   "us": "thai1-ray-suk-2026-12-04"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Hatta SC",
+    "Ittihad Kalba FC"
+   ],
+   "us": "uaepl-hat-itt-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Kelantan Red Warrior FC",
+    "Negeri Sembilan"
+   ],
+   "us": "mysl-kel-neg-2026-12-04"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "Al Dhafra SSC",
+    "Baniyas Club"
+   ],
+   "us": "uaepl-ald-bny-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "Sharjah FC",
+    "Khor Fakkan Club"
+   ],
+   "us": "uaepl-shj-khf-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "PFC Slavia Sofia",
+    "POFC Botev Vratsa"
+   ],
+   "us": "pvl-sla-bvr-2026-12-04"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Aluminij Kidricevo",
+    "Mura Murska Sobota"
+   ],
+   "us": "svnp-alu-mur-2026-12-04"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Wieczysta Krakow",
+    "Korona Kielce"
+   ],
+   "us": "ekst-wie-kor-2026-12-04"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "SCR Altach",
+    "FC Salzburg"
+   ],
+   "us": "atbl-alt-rbs-2026-12-04"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "Kolding IF",
+    "Esbjerg FB"
+   ],
+   "us": "den1-kif-esb-2026-12-04"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "Aarhus Fremad",
+    "AB Gladsaxe"
+   ],
+   "us": "den1-afr-abg-2026-12-04"
+  },
+  {
+   "candidates_at_kickoff": 5,
+   "name_hits": [],
+   "teams": [
+    "Zaglebie Lubin",
+    "Wisla Krakow"
+   ],
+   "us": "ekst-zag-wis-2026-12-04"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "FC Stade Nyonnais",
+    "SC Kriens"
+   ],
+   "us": "swcl-sny-sck-2026-12-04"
+  },
+  {
+   "candidates_at_kickoff": 2,
+   "name_hits": [],
+   "teams": [
+    "Cerezo Osaka",
+    "Mito Hollyhock"
+   ],
+   "us": "j1-cer-mit-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Persijap Jepara",
+    "Arema FC"
+   ],
+   "us": "idnsl-pje-are-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "Penang FA",
+    "Star City FC"
+   ],
+   "us": "mysl-pen-imi-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Sabah FC",
+    "Melaka FC"
+   ],
+   "us": "mysl-sab-mel-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 3,
+   "name_hits": [],
+   "teams": [
+    "Chonburi FC",
+    "Rasisalai United"
+   ],
+   "us": "thai1-cho-ras-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "Sisaket United FC",
+    "Lamphun Warriors FC"
+   ],
+   "us": "thai1-sis-lam-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 3,
+   "name_hits": [],
+   "teams": [
+    "Garuda Yaksa",
+    "Borneo Samarinda"
+   ],
+   "us": "idnsl-gar-sam-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 3,
+   "name_hits": [],
+   "teams": [
+    "Java United FC",
+    "Psim Yogyakarta"
+   ],
+   "us": "idnsl-mal-yog-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 3,
+   "name_hits": [],
+   "teams": [
+    "Bangkok United FC",
+    "Pattani FC"
+   ],
+   "us": "thai1-bgk-pat-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 3,
+   "name_hits": [],
+   "teams": [
+    "Hillerod Fodbold",
+    "HB Koege"
+   ],
+   "us": "den1-hil-kog-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 2,
+   "name_hits": [],
+   "teams": [
+    "Vendsyssel FF",
+    "Aalborg BK"
+   ],
+   "us": "den1-ven-aab-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 2,
+   "name_hits": [],
+   "teams": [
+    "Manisa Futbol Kulubu",
+    "Bandirmaspor"
+   ],
+   "us": "tff1-man-bas-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 2,
+   "name_hits": [],
+   "teams": [
+    "Selangor FC",
+    "Brunei DPMM FC"
+   ],
+   "us": "mysl-sel-bru-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Calcio Desenzano",
+    "AC Carpi"
+   ],
+   "us": "serca-des-acc-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Dolomiti Bellunesi",
+    "AS Cittadella"
+   ],
+   "us": "serca-acd-cit-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Campobasso FC",
+    "Delfino Pescara"
+   ],
+   "us": "sercb-cam-pes-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "US Sambenedettese",
+    "Ravenna FC 1913"
+   ],
+   "us": "sercb-sam-rav-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "SEF Torres Sassari",
+    "AS Gubbio"
+   ],
+   "us": "sercb-tor-gub-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Inter Milano U23",
+    "SSC Bari"
+   ],
+   "us": "sercc-int-bar-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 2,
+   "name_hits": [],
+   "teams": [
+    "FC CSKA 1948",
+    "FC Lokomotiv 1929 Sofia"
+   ],
+   "us": "pvl-fcc-lso-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "ES Troyes AC",
+    "Olympique Lyonnais"
+   ],
+   "us": "lg1-tro-lyo-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "Everton FC",
+    "Fulham FC"
+   ],
+   "us": "epl-eve-ful-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "Newcastle United FC",
+    "Sunderland AFC"
+   ],
+   "us": "epl-new-sun-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "SS Lazio",
+    "Atalanta BC"
+   ],
+   "us": "sea-laz-ata-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "FC Schalke 04",
+    "BV Borussia 09 Dortmund"
+   ],
+   "us": "bun-s04-bvb-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 2,
+   "name_hits": [],
+   "teams": [
+    "NK Rudes Zagreb",
+    "NK Istra 1961"
+   ],
+   "us": "hnl-rud-ist-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "KS Cracovia Krakow",
+    "Widzew Lodz"
+   ],
+   "us": "ekst-cra-wlo-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 2,
+   "name_hits": [],
+   "teams": [
+    "Olimpija Ljubljana",
+    "FC Koper"
+   ],
+   "us": "svnp-oli-kop-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 16,
+   "name_hits": [],
+   "teams": [
+    "Peterborough United",
+    "Oxford United"
+   ],
+   "us": "efl1-pet-oxu-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 16,
+   "name_hits": [],
+   "teams": [
+    "Tranmere Rovers FC",
+    "Salford City"
+   ],
+   "us": "efl2-tra-sal-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 16,
+   "name_hits": [],
+   "teams": [
+    "Aldershot Town FC",
+    "Forest Green Rovers"
+   ],
+   "us": "engnl-ald-fgr-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 16,
+   "name_hits": [],
+   "teams": [
+    "Solihull Moors FC",
+    "Eastleigh FC"
+   ],
+   "us": "engnl-sol-efc-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 16,
+   "name_hits": [],
+   "teams": [
+    "Southend United",
+    "Harrogate Town"
+   ],
+   "us": "engnl-sou-hto-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 16,
+   "name_hits": [],
+   "teams": [
+    "Tamworth FC",
+    "Altrincham FC"
+   ],
+   "us": "engnl-tam-alt-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 16,
+   "name_hits": [],
+   "teams": [
+    "Worthing FC",
+    "Boston United FC"
+   ],
+   "us": "engnl-wor-bos-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 16,
+   "name_hits": [],
+   "teams": [
+    "Yeovil Town",
+    "Hartlepool United"
+   ],
+   "us": "engnl-yeo-har-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Estrela Amadora",
+    "Gil Vicente Barcelos"
+   ],
+   "us": "ligpor-esa-gil-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Rio Ave FC",
+    "Casa Pia Lisbon"
+   ],
+   "us": "ligpor-rav-cas-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "PFC CSKA Sofia",
+    "FK Septemvri Sofia"
+   ],
+   "us": "pvl-csk-ses-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "Athletic Club",
+    "Real Madrid CF"
+   ],
+   "us": "lal-ath-rma-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "SV 07 Elversberg",
+    "VfB Stuttgart"
+   ],
+   "us": "bun-elv-stu-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Istanbulspor AS",
+    "Umraniyespor"
+   ],
+   "us": "tff1-ias-umr-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Forli FC",
+    "Spezia Calcio"
+   ],
+   "us": "sercb-for-spe-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Perugia Calcio Spa",
+    "Latina Calcio"
+   ],
+   "us": "sercb-pcs-lat-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Altamura Societa' Sportiva SRL",
+    "FC Crotone"
+   ],
+   "us": "sercc-alt-cor-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Casertana FC",
+    "Potenza Calcio"
+   ],
+   "us": "sercc-cfc-pot-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "AC Savoia 1908",
+    "Barletta Calcio"
+   ],
+   "us": "sercc-sav-bca-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "APOEL Nikosia",
+    "Olympiakos Nicosia"
+   ],
+   "us": "cyp1-apo-oly-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "LKP Motor Lublin",
+    "KKS Lech Poznan"
+   ],
+   "us": "ekst-mot-lpo-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Nafta 1903 Lendava",
+    "NK Brinje Grosuplje"
+   ],
+   "us": "svnp-naf-bri-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "TSV Hartberg",
+    "Grazer AK 1902"
+   ],
+   "us": "atbl-htb-gak-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Hassania Union Sport Agadir",
+    "Wydad Temara"
+   ],
+   "us": "btla-husa-wyt-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Stade Rennais FC 1901",
+    "Stade Brestois 29"
+   ],
+   "us": "lg1-ren-sbr-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Tottenham Hotspur FC",
+    "Arsenal FC"
+   ],
+   "us": "epl-tot-ars-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Juventus FC",
+    "Udinese Calcio"
+   ],
+   "us": "sea-juv-udi-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "NK Slaven Belupo",
+    "HNK Hajduk Split"
+   ],
+   "us": "hnl-sla-haj-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "FC Vaduz",
+    "Young Boys Bern"
+   ],
+   "us": "swsl-vad-yb-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "FC Thun",
+    "FC Luzern"
+   ],
+   "us": "swsl-thu-luz-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "FC Aarau",
+    "Yverdon-Sport"
+   ],
+   "us": "swcl-aar-yvs-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "Stade Lausanne Ouchy",
+    "FC Winterthur"
+   ],
+   "us": "swcl-slo-win-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 1,
+   "name_hits": [],
+   "teams": [
+    "Getafe CF",
+    "Valencia CF"
+   ],
+   "us": "lal-get-val-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Estoril Praia",
+    "Vitoria SC Guimaraes"
+   ],
+   "us": "ligpor-est-vit-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "SK Rapid",
+    "LASK Linz"
+   ],
+   "us": "atbl-scr-ask-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 7,
+   "name_hits": [],
+   "teams": [
+    "Club Always Ready",
+    "Club Blooming"
+   ],
+   "us": "lpb-alw-blo-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Hannover 96",
+    "Hertha BSC"
+   ],
+   "us": "bun2-h96-bsc-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "FC Zurich",
+    "FC Lugano"
+   ],
+   "us": "swsl-fcz-lug-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "GKS Katowice",
+    "Legia Warszawa"
+   ],
+   "us": "ekst-kat-leg-2026-12-05"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Dundee FC",
+    "Celtic FC"
+   ],
+   "us": "scp-dfc-cel-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Falkirk FC",
+    "Motherwell FC"
+   ],
+   "us": "scp-fal-mot-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Heart of Midlothian FC",
+    "Aberdeen FC"
+   ],
+   "us": "scp-hmi-abe-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Kilmarnock FC",
+    "Hibernian FC"
+   ],
+   "us": "scp-kil-hib-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Rangers FC",
+    "Dundee United FC"
+   ],
+   "us": "scp-ran-dun-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "St Johnstone FC",
+    "St Mirren FC"
+   ],
+   "us": "scp-joh-stm-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 4,
+   "name_hits": [],
+   "teams": [
+    "Como 1907",
+    "US Cremonese"
+   ],
+   "us": "cop-com-cre-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Olympique de Marseille",
+    "OGC Nice"
+   ],
+   "us": "lg1-olm-ogc-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Club Atlético de Madrid",
+    "Real Betis Balompié"
+   ],
+   "us": "lal-atm-bet-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "AC Milan",
+    "Parma Calcio 1913"
+   ],
+   "us": "sea-mil-par-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "FC Famalicao",
+    "Academico de Viseu FC"
+   ],
+   "us": "ligpor-fam-acv-2026-12-06"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Club The Strongest",
+    "CA Nacional Potosí"
+   ],
+   "us": "lpb-str-nap-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Once Caldas",
+    "Independiente Medellín"
+   ],
+   "us": "lco-onc-dim-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "CA Paranaense",
+    "São Paulo FC"
+   ],
+   "us": "bra-cap-sao-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Clube do Remo",
+    "SC Corinthians Paulista"
+   ],
+   "us": "bra-cre-scp-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "CR Flamengo",
+    "Associação Chapecoense de Futebol"
+   ],
+   "us": "bra-fla-cha-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "CR Vasco da Gama",
+    "EC Vitória"
+   ],
+   "us": "bra-vas-vit-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Cruzeiro EC",
+    "SC Internacional"
+   ],
+   "us": "bra-cru-int-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "EC Bahia",
+    "CA Mineiro"
+   ],
+   "us": "bra-bah-cam-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Grêmio FBPA",
+    "Mirassol FC"
+   ],
+   "us": "bra-gre-mir-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Red Bull Bragantino",
+    "Fluminense FC"
+   ],
+   "us": "bra-bra-flu-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "Santos FC",
+    "Botafogo FR"
+   ],
+   "us": "bra-san-bot-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "SE Palmeiras",
+    "Coritiba FBC"
+   ],
+   "us": "bra-pal-cor-2026-12-02"
+  },
+  {
+   "candidates_at_kickoff": 0,
+   "name_hits": [],
+   "teams": [
+    "CD Oriente Petrolero",
+    "Club Bolívar"
+   ],
+   "us": "lpb-ori-bol-2026-12-02"
+  }
+ ],
+ "us_events_refused": {
+  "leg_refused:outcomes_not_yes_no": 1,
+  "leg_refused:team_not_in_question": 1
+ },
+ "us_matches_with_three_verified_legs": 451
+}

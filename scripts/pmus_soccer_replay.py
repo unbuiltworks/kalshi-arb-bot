@@ -220,7 +220,7 @@ def _mid(f):
 
 
 def three_way_gate(frames, tol=TOL, max_age_s=None, stable_s=None,
-                   max_range=None):
+                   max_range=None, max_spread=None, hold_s=0.0):
     """Frames with the international fair REMOVED (ib = ia = None) wherever
     the engine's rn1_soccer_prob would return no international fair:
       siblings_missing  fewer than three outcome markets of the match
@@ -230,6 +230,11 @@ def three_way_gate(frames, tol=TOL, max_age_s=None, stable_s=None,
       sum_inconsistent  the three mids do not sum to 1 within tol
       unsettled         this outcome's own mid moved more than max_range
                         within stable_s, or its unbroken history is shorter
+    With max_spread / hold_s (the 29 Nov integration guard,
+    pmus_soccer_integration.three_way_guard + BreakHold) also:
+      leg_wide          a leg's international spread exceeds max_spread
+      break_hold        a guard failure (any of the above except
+                        unsettled) happened less than hold_s ago
     (the sportsbook 3-way fallback is pre-game only and is not recorded, so
     it is never granted here). Returns (gated frames, per-match stats)."""
     sim = B.SIM_DEFAULTS
@@ -253,6 +258,8 @@ def three_way_gate(frames, tol=TOL, max_age_s=None, stable_s=None,
         ev = sorted(((f["t"], s, i) for s, (_mo, fr) in legs.items()
                      for i, f in enumerate(fr)), key=lambda e: e[0])
         last = {}                               # slug -> (t, mid | None)
+        spr = {}                                # slug -> last intl spread
+        bad_t = None                            # last guard failure
         hist = {s: [] for s in legs}
         res = {s: [None] * len(fr) for s, (_mo, fr) in legs.items()}
         for t, s, i in ev:
@@ -262,6 +269,8 @@ def three_way_gate(frames, tol=TOL, max_age_s=None, stable_s=None,
                     abs(t - float(f["ti"])) > max_age_s:
                 m = None
             last[s] = (t, m)
+            if m is not None:
+                spr[s] = f["ia"] - f["ib"]
             h = hist[s]
             if m is None:
                 del h[:]
@@ -280,13 +289,21 @@ def three_way_gate(frames, tol=TOL, max_age_s=None, stable_s=None,
                                 else lm)
                 if any(x is None for x in mids):
                     why = "leg_missing"
+                elif max_spread is not None and any(
+                        spr.get(x) is not None and
+                        spr[x] > D(str(max_spread)) for x in sib):
+                    why = "leg_wide"
                 elif not SF.three_way_consistent(mids, tol)[0]:
                     why = "sum_inconsistent"
-                else:
-                    vals = [v for _t, v in h]
-                    if t - h[0][0] < stable_s or \
-                            max(vals) - min(vals) > max_range:
-                        why = "unsettled"
+            if why is not None:
+                bad_t = t
+            elif hold_s and bad_t is not None and t - bad_t < hold_s:
+                why = "break_hold"
+            if why is None:
+                vals = [v for _t, v in h]
+                if t - h[0][0] < stable_s or \
+                        max(vals) - min(vals) > max_range:
+                    why = "unsettled"
             why_n[why or "fair_ok"] += 1
             res[s][i] = f if why is None else dict(f, ib=None, ia=None,
                                                    gate=why)

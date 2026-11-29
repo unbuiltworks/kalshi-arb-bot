@@ -217,3 +217,60 @@ def test_replay_fills_when_the_ask_trades_through_a_resting_bid():
             assert row["fill_list"][0]["px"] == D("0.49")
             port = R.match_portfolio(r["rows"], meta)
             assert port["lal-bet-ray-2026-11-28"]["result"] == "bet"
+
+
+# ------------------------------------- 29 Nov integration gate and knobs
+def test_integration_gate_refuses_wide_legs_and_holds_after_a_break():
+    tp = tape(n=30)
+    # t=18: one leg 0.20/0.38 (18c wide). 0.51 + 0.29 + 0.24 = 1.04 passes
+    # the sum check; only the per-leg cap refuses it.
+    tp[DR][6] = fr(18, 0.24, 0.26, 0.20, 0.38)
+    old, _ = R.three_way_gate(tp, stable_s=0.0, max_range="1")
+    assert old[A][6].get("gate") is None       # the 28 Nov gate granted it
+    g, st = R.three_way_gate(tp, max_spread="0.05", hold_s=30.0,
+                             stable_s=0.0, max_range="1")
+    assert g[A][6]["gate"] == "leg_wide" and g[A][6]["ib"] is None
+    # the draw leg is tight again from its t=21 sample, but the home leg is
+    # read first in each pass and at t=21 still sees the wide t=18 sample:
+    # last failure t=21, so the hold lasts until 21 + 30 = 51
+    assert [x.get("gate") for x in g[A][7:17]] == ["break_hold"] * 10
+    assert g[A][17].get("gate") is None and g[A][17]["ib"] is not None
+    assert st["lal-bet-ray-2026-11-28"]["leg_wide"] >= 2
+    assert st["lal-bet-ray-2026-11-28"]["break_hold"] >= 27
+
+
+def _one(frames, policy, sim):
+    meta = {s: {"tick": "0.01", "outcome_yes": 1, "flip": False}
+            for s in frames}
+    return B.run(frames, meta, dict(policy, directional=False),
+                 dict({"keep_fills": True}, **sim))
+
+
+def test_guard_require_blocks_openings_without_a_fair():
+    fs = {H: [fr(i * 3, 0.50, 0.52, None, None) for i in range(10)]}
+    free = _one(fs, {}, {})
+    held = _one(fs, {}, {"guard_require": True})
+    assert free["rows"][0]["decisions"].get("placed", 0) > 0
+    assert held["rows"][0]["decisions"].get("placed", 0) == 0
+    assert held["rows"][0]["decisions"]["guard_no_fair"] > 0
+
+
+def test_fair_peg_rests_deeper_and_never_closer_than_production():
+    # US 0.50/0.51, fair 0.505: production bids 0.49 (edge 0.015 < 0.02 ->
+    # refused); fair-peg bids floor(0.505 - 0.02) = 0.48 (edge 0.025)
+    fs = {H: [fr(i * 3, 0.50, 0.51, 0.50, 0.51) for i in range(12)] +
+          [fr(36, 0.46, 0.47, 0.50, 0.51)]}      # ask falls through 0.48
+    tf = {"require_fair": True, "edge_min": "0", "ev_fill_loss": "0.02"}
+    plain = _one(fs, tf, {"ladder_levels": 1})
+    peg = _one(fs, dict(tf, fair_peg=True), {"ladder_levels": 1})
+    assert plain["fills"] == 0
+    assert plain["rows"][0]["decisions"]["tf_negative_ev"] > 0
+    fl = [f for f in peg["rows"][0]["fill_list"] if f["side"] == "YES"]
+    assert fl and all(f["px"] <= D("0.48") for f in fl)
+    # fair far above the touch: the peg never lifts the bid above
+    # production's one-tick-behind price
+    fs2 = {H: [fr(i * 3, 0.40, 0.41, 0.50, 0.51) for i in range(12)] +
+           [fr(36, 0.30, 0.31, 0.50, 0.51)]}
+    p2 = _one(fs2, dict(tf, fair_peg=True), {"ladder_levels": 1})
+    assert max(f["px"] for f in p2["rows"][0]["fill_list"]
+               if f["side"] == "YES") == D("0.39")

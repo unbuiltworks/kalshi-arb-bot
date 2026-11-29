@@ -1910,6 +1910,21 @@ RN1_LINE_MARKETS = os.getenv("PMUS_RN1_LINE_MARKETS", "0").strip() == "1"
 #                        at <= fair + RN1_TF_HEDGE_GIVE_USD when it lowers the
 #                        match worst case. Without the flag, or outside the
 #                        allowlist, soccer behaves exactly as before.
+#                        29 Nov (pmus_soccer_integration, same flag): the
+#                        three-way check also requires every leg FRESH and
+#                        no wider than PMUS_RN1_SOCCER_MAX_LEG_SPREAD (0.05),
+#                        holds the refusal PMUS_RN1_SOCCER_BREAK_HOLD_S (30)
+#                        after the last failure, and binds the per-market
+#                        guard too (baseline openings and resting bids of an
+#                        allowlisted match are refused / pulled while it
+#                        fails); the international mapping is made only for
+#                        a market whose own record states regulation-time
+#                        settlement, through verified league / team code
+#                        tables, with name and kick-off checks; an
+#                        allowlisted soccer market never opens without the
+#                        international guard. The sportsbook 3-way fair
+#                        stays optional (PMUS_SHARP_SOCCER, default off):
+#                        the international book alone is a sufficient fair.
 SHARP_SOCCER = os.getenv("PMUS_SHARP_SOCCER", "0").strip() == "1"
 SHARP_SOCCER_REFRESH_S = float(os.getenv("PMUS_SHARP_SOCCER_REFRESH_S",
                                          "600"))
@@ -5507,32 +5522,97 @@ class Engine:
         mo = SF.match_of(slug)
         return bool(mo and mo["league"] in RN1_SOCCER_LEAGUES)
 
+    def intl_leg(self, slug: str) -> Optional[Dict[str, Any]]:
+        """The international top of book for one soccer leg as the
+        three-way guard reads it: {"bid", "ask", "t"} from the guard's
+        book (stale readings included, so the guard can name them), or
+        None when the market is not mapped / never quoted. Without a guard
+        object only a mid that intl_fair already age-checked is known."""
+        g = self.guard
+        if g is None:
+            mid = self.intl_fair(slug)
+            return None if mid is None else {"mid": mid, "fresh": True}
+        try:
+            tok = g.token(slug)
+            top = g.intl.top.get(tok) if tok else None
+            if not top:
+                return None
+            return {"bid": top.get("bid"), "ask": top.get("ask"),
+                    "t": top.get("t")}
+        except Exception:                                 # noqa: BLE001
+            return None
+
+    def rn1_soccer_three_way(self, slug: str) -> Optional[Dict[str, Any]]:
+        """The three-way guard verdict for an allowlisted soccer outcome
+        (None when the market is not one): every leg of the match present,
+        fresh, two-sided and no wider than the per-leg cap, the three mids
+        summing to 1 within RN1_SOCCER_SUM_TOL, and no failure within the
+        hold period. A refusal applies to all three legs."""
+        if not self.rn1_soccer_ok(slug):
+            return None
+        from src import pmus_soccer_integration as SI
+        from src import pmus_sports_soccer_fair as SF
+        try:
+            mo = SF.match_of(slug)
+            g = self.guard
+            now = g.intl.clock() if g is not None else time.time()
+            legs = [self.intl_leg(s_) for s_ in mo["siblings"]]
+            v = SI.three_way_guard(
+                legs, now=now, tol=RN1_SOCCER_SUM_TOL,
+                max_age_s=float(g.max_age) if g is not None else 20.0,
+                max_spread=SI.MAX_LEG_SPREAD)
+            hold = getattr(self, "_soccer_hold", None)
+            if hold is None:
+                hold = self._soccer_hold = SI.BreakHold()
+            if not hold.update(mo["match"], bool(v["ok"]), now) and v["ok"]:
+                v = dict(v, ok=False, why="break_hold")
+            v["match"] = mo["match"]
+            return v
+        except Exception as exc:                          # noqa: BLE001
+            return {"ok": False, "why": "guard_error:%s" % type(exc).__name__,
+                    "sum": None, "mids": None, "dev": None}
+
+    def rn1_soccer_guard_why(self, slug: str) -> Optional[str]:
+        """Hook for the per-market international guard: a reason to refuse
+        / pull this market's opening bids, or None (not an allowlisted
+        soccer outcome, or its match passes the three-way guard)."""
+        v = self.rn1_soccer_three_way(slug)
+        if v is None or v["ok"]:
+            return None
+        return "soccer_three_way:%s" % v["why"]
+
     def rn1_soccer_prob(self, slug: str) -> Optional[Dict[str, Any]]:
         """Independent fair for an allowlisted soccer outcome: the settled
-        international band when all three outcome mids are fresh and sum to
-        1 within RN1_SOCCER_SUM_TOL (an inconsistent set refuses every
-        outcome of the match, sportsbook included); otherwise, PRE-GAME
-        only, the sportsbook 3-way fair (kind soccer3) within
-        RN1_DIR_SHARP_MAX_AGE_S. None = no fair (fail closed)."""
+        international band when the three-way guard passes (all three legs
+        fresh, tight, summing to 1 within RN1_SOCCER_SUM_TOL, no recent
+        break; any failure refuses every outcome of the match, sportsbook
+        included); only when a leg is simply MISSING, PRE-GAME, the
+        optional sportsbook 3-way fair (kind soccer3, present only with
+        PMUS_SHARP_SOCCER=1) within RN1_DIR_SHARP_MAX_AGE_S. None = no
+        fair (fail closed)."""
         from src import pmus_directional_alloc as DA
         from src import pmus_sports_soccer_fair as SF
         mo = SF.match_of(slug)
         if mo is None:
             return None
-        mids = [self.intl_fair(s_) for s_ in mo["siblings"]]
-        if all(m is not None for m in mids):
-            ok, tot = SF.three_way_consistent(mids, RN1_SOCCER_SUM_TOL)
-            if not ok:
-                key = (mo["match"], None if tot is None else str(tot))
-                if getattr(self, "_soccer_sum_logged", None) != key:
-                    self._soccer_sum_logged = key
-                    log("RN1_SOCCER_SUM_REFUSED", match=mo["match"],
-                        mids=[str(m) for m in mids],
-                        sum=None if tot is None else str(tot),
-                        tol=str(RN1_SOCCER_SUM_TOL),
-                        label="three outcome mids inconsistent: no fair for "
-                              "any outcome of this match")
-                return None
+        v = self.rn1_soccer_three_way(slug)
+        if v is None:
+            return None
+        if not v["ok"] and v["why"] != "leg_missing":
+            key = (mo["match"], v["why"],
+                   None if v.get("sum") is None else str(v["sum"]))
+            if getattr(self, "_soccer_sum_logged", None) != key:
+                self._soccer_sum_logged = key
+                log("RN1_SOCCER_SUM_REFUSED", match=mo["match"],
+                    why=v["why"],
+                    mids=None if v.get("mids") is None else
+                    [str(m) for m in v["mids"]],
+                    sum=None if v.get("sum") is None else str(v["sum"]),
+                    tol=str(RN1_SOCCER_SUM_TOL),
+                    label="three-way guard failed: no fair for any "
+                          "outcome of this match")
+            return None
+        if v["ok"]:
             band = self.intl_fair_band(slug)
             if band.get("settled") and band.get("mid") is not None:
                 return DA.probability(band["mid"], band.get("lo"),
@@ -8780,6 +8860,16 @@ class Engine:
                                   "SETTLED results <= min; no new pair")
                     want = None
             guard_hold = False
+            if self.guard is None and want is not None and not blocked \
+                    and self.rn1_soccer_ok(slug):
+                # an allowlisted soccer outcome never opens unguarded
+                if mk.get("guard_logged") != "soccer_no_intl_guard":
+                    mk["guard_logged"] = "soccer_no_intl_guard"
+                    log("intl_guard_block", slug=slug,
+                        why="soccer_no_intl_guard",
+                        label="soccer opening withheld: no international "
+                              "guard to verify the three-way fair")
+                want = None
             if self.guard is not None and want is not None and not blocked:
                 gv = self.guard.verdict(slug, want, tick)
                 if not gv["ok"]:
@@ -9974,6 +10064,9 @@ class Engine:
         out = act + [s for s in getattr(self, "_rank_watch", ())
                      if s not in act]
         if RN1_SOCCER:
+            if self.guard is not None and getattr(
+                    self.guard, "three_way_check", None) is None:
+                self.guard.three_way_check = self.rn1_soccer_guard_why
             # the three-way sum check needs every outcome's intl mid
             from src import pmus_sports_soccer_fair as SF
             for s_ in list(out):
