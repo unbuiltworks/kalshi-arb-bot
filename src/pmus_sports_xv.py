@@ -477,6 +477,12 @@ def resolve_market(gamma_get: Callable[[str], Any], slug: str,
         return None
     if str(slug).startswith("atc-"):
         return resolve_three_way(gamma_get, slug, pm_market)
+    if os.getenv("PMUS_RN1_TENNIS", "0").strip() == "1":
+        # TENNIS HOOK (src/pmus_tennis.py, default OFF): every tennis
+        # league resolves through the strict resolver or not at all
+        from src import pmus_tennis as TN
+        if TN.is_tennis_slug(slug):
+            return TN.resolve_strict(gamma_get, slug, pm_market)
     po = _json_list(pm_market.get("outcomes"))
     return resolve_token(gamma_get, slug, po, yes_names(pm_market))
 

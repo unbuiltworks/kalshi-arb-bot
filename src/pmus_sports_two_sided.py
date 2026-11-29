@@ -2168,6 +2168,12 @@ SHARP_SOCCER = os.getenv("PMUS_SHARP_SOCCER", "0").strip() == "1"
 SHARP_SOCCER_REFRESH_S = float(os.getenv("PMUS_SHARP_SOCCER_REFRESH_S",
                                          "600"))
 RN1_SOCCER = os.getenv("PMUS_RN1_SOCCER", "0").strip() == "1"
+# TENNIS (src/pmus_tennis.py, 29 Nov, default OFF). With the flag on, tennis
+# leagues resolve only through the strict name/start/settlement resolver,
+# open only in play in sets 1-2 outside tie-breaks, and take the
+# international fair only while it is tight and agrees with the US book.
+# PMUS_RN1_TENNIS_LEAGUES names the leagues (default none).
+RN1_TENNIS = os.getenv("PMUS_RN1_TENNIS", "0").strip() == "1"
 RN1_SOCCER_LEAGUES = tuple(x.strip().lower() for x in os.getenv(
     "PMUS_RN1_SOCCER_LEAGUES", "").split(",") if x.strip())
 RN1_SOCCER_SUM_TOL = D(os.getenv("PMUS_RN1_SOCCER_SUM_TOL", "0.04"))
@@ -3081,6 +3087,11 @@ def safeguards_cfg() -> Dict[str, Any]:
             "esports_leagues": sorted(ESPORTS_LEAGUES),
             "intl_name_match": list(XV.NAME_MATCH_LEAGUES),
             "intl_three_way": list(XV.THREE_WAY_LEAGUES),
+            **({"rn1_tennis": {
+                "leagues": list(__import__(
+                    "src.pmus_tennis", fromlist=["x"]).leagues()),
+                "rule": "in_play_sets_1_2_no_tiebreak_strict_names"}}
+               if RN1_TENNIS else {}),
             "one_market_per_game": True,
             "loop_stall_s": LOOP_STALL_S,
             "rn1_reward_rank": RN1_REWARD_RANK,
@@ -3131,6 +3142,12 @@ def late_for(slug: str, state: Optional[Mapping[str, Any]]
     -- with the late cutoff switched off, and with no match state at all
     (a missing state is an unknown format: blocked) -- because its rule is
     a safety floor, not a tuning choice."""
+    if RN1_TENNIS:
+        from src import pmus_tennis as TN
+        if TN.is_tennis_slug(slug):
+            why = TN.open_why(slug, state)
+            if why:
+                return why
     if is_esports(slug, state):
         why = esports_late(state or {})
         if why:
@@ -9244,6 +9261,17 @@ class Engine:
             if not it or it.get("bid") is None or it.get("ask") is None \
                     or it["ask"] <= it["bid"]:
                 return None
+            if RN1_TENNIS:
+                from src import pmus_tennis as TN
+                if TN.is_tennis_slug(slug):
+                    # US book from the market-data socket only (no request
+                    # is spent here); none -> no fair (fail closed)
+                    ws = getattr(self.v, "ws", None)
+                    ub = ws.fresh_bbo(slug) if ws is not None else None
+                    if TN.fair_why(it["bid"], it["ask"],
+                                   (ub or {}).get("bid"),
+                                   (ub or {}).get("ask")):
+                        return None
             return (D(str(it["bid"])) + D(str(it["ask"]))) / 2
         except Exception:                                 # noqa: BLE001
             return None            # unreadable fair value = no fair value

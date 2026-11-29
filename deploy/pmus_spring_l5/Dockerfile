@@ -134,6 +134,8 @@ COPY src/pmus_sports_soccer_fair.py src/pmus_sports_soccer_fair.py
 COPY src/pmus_devig.py src/pmus_devig.py
 COPY src/pmus_market_types.py src/pmus_market_types.py
 COPY src/pmus_market_hooks.py src/pmus_market_hooks.py
+# strict tennis resolution / refusals (PMUS_RN1_TENNIS, default OFF); pure
+COPY src/pmus_tennis.py src/pmus_tennis.py
 # Market shadow (PMUS_RN1_MKT_SHADOW, default off): would-quote logging for
 # spreads / totals with no order path. Imported by the engine at start-up.
 COPY src/pmus_market_shadow.py src/pmus_market_shadow.py
