@@ -119,9 +119,10 @@ def one_per_event(fr, kind, by_type):
             for s, fs in fr.items() if keep.get(s)}
 
 
-def width_rule(fr):
+def width_rule(fr, width=None):
+    w = MAX_INTL if width is None else width
     return {s: [dict(f, ib=None, ia=None) if f["ib"] is not None and
-                f["ia"] is not None and float(f["ia"] - f["ib"]) > MAX_INTL
+                f["ia"] is not None and float(f["ia"] - f["ib"]) > w
                 + 1e-9 else f for f in fs] for s, fs in fr.items()}
 
 
@@ -337,6 +338,22 @@ def main():
         v = verdict({f: res[f][g] for f in FILLS})
         out["|".join(g)]["verdict"] = v
         print("  %-4s %-12s %s" % (g + (v,)))
+    # pooled across sports per type (reaches N sooner; a pooled pass does
+    # NOT enable a sport whose own figures are negative)
+    for typ in sorted({g[1] for g in fams}):
+        pooled = {}
+        for f in FILLS:
+            sp, sl = [], set()
+            for g in fams:
+                if g[1] == typ:
+                    sp += res[f][g]["settled_pnl"]
+                    sl |= res[f][g]["slates"]
+            pooled[f] = {"settled_pnl": sp, "slates": sl}
+        v = verdict(pooled)
+        out["ALL|" + typ] = {"verdict": v, **{
+            f: {"settled_pnl": sum(pooled[f]["settled_pnl"]),
+                "settled_n": len(pooled[f]["settled_pnl"])} for f in FILLS}}
+        print("  %-4s %-12s %s" % ("ALL", typ, v))
     # ---- combined: one market per game across types, production slots
     print("\n### Combined book: one market per game across types (per-event cap as deployed)")
     print("| fill model | slots | markets | traded | orders | fills | settled P&L $ (n) | MARKED $ (n) | peak unpaired $ | gap cancels |")
@@ -356,6 +373,24 @@ def main():
                 sum(a["marked_n"] for a in ag.values()),
                 float(r["capital"]["peak_unpaired_usd"]),
                 sum(a["gap_cancel"] for a in ag.values())))
+    # ---- sensitivity: how the width rule decides the result
+    print("\n### Sensitivity to the international width rule (one market per game and type, all sports; diagnostic)")
+    print("| max intl width | fill model | orders | fills | traded | settled P&L $ (n) | SE | MARKED $ (n) |")
+    print("|---|---|---|---|---|---|---|---|")
+    one = one_per_event(raw, kind, by_type=True)
+    for w in (0.03, 0.05, 0.08, 9.0):
+        frw = width_rule(one, w)
+        for fill in ("touch", "queue"):
+            r = run(frw, meta, fill)
+            ag = by_family(r, frw, kind, marks)
+            sp = [v for a in ag.values() for v in a["settled_pnl"]]
+            print("| %s | %s | %d | %s | %d | %+.2f (%d) | %s | %+.2f (%d) |" % (
+                "none" if w > 1 else "%.0fc" % (w * 100), fill,
+                sum(int(x["decisions"].get("placed", 0)) for x in r["rows"]),
+                r["fills"], r["markets_traded"], sum(sp), len(sp),
+                "%.2f" % se_total(sp) if len(sp) > 1 else "-",
+                sum(a["marked_pnl"] for a in ag.values()),
+                sum(a["marked_n"] for a in ag.values())))
     if jout:
         json.dump(out, open(jout, "w"), indent=1, sort_keys=True)
 

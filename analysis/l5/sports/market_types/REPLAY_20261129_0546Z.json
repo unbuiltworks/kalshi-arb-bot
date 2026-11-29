@@ -1,4 +1,49 @@
 {
+ "ALL|prop": {
+  "queue": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "through": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "touch": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "verdict": "NEEDS-DATA (0/30 settled traded markets, 0/2 slates)"
+ },
+ "ALL|spread": {
+  "queue": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "through": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "touch": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "verdict": "NEEDS-DATA (0/30 settled traded markets, 0/2 slates)"
+ },
+ "ALL|total": {
+  "queue": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "through": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "touch": {
+   "settled_n": 0,
+   "settled_pnl": 0
+  },
+  "verdict": "NEEDS-DATA (0/30 settled traded markets, 0/2 slates)"
+ },
  "cbb|spread": {
   "queue": {
    "fills": 0,
