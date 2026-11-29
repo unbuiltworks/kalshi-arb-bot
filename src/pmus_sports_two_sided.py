@@ -1579,6 +1579,25 @@ RN1_LADDER_STEP_TICKS = max(1, int(os.getenv(
 # limit) would reach the stop. Completions are never refused by it.
 RN1_LOSS_STOP_COUNTS_RESTING = os.getenv(
     "PMUS_RN1_LOSS_STOP_COUNTS_RESTING", "1").strip() == "1"
+# A RESTING BID IS COUNTED FOR ALL IT CAN LOSE (review 2026-11-29). The
+# figure above valued a resting bid by what it adds to the UNPAIRED COST at
+# the heavier side's AVERAGE cost, while the book figure it is subtracted
+# from is settlement cash minus everything paid. The two bases differ: a
+# bid dearer than the inventory already held on its side was counted for
+# less than it can lose, by bid x paired x (bid price - side average) /
+# (side held + bid) (6 pairs for $4.30 and NO 5 @ 0.45 resting: figure
+# $0.00, true worst case -$0.55), so the stop could be overshot by that
+# much until the bid filled (after a fill the book figure is exact).
+# On (default), each market's resting figure is the LARGER of the old one
+# and the exact one: with YES/NO held y/n and resting/reserved bid dollars
+# by/bn, the worst settlement of held + any subset of bids filling is
+# min(y - bn, n - by) - paid, against min(y, n) - paid held alone, so the
+# bids can take away exactly max(bn - max(0, y - n), by - max(0, n - y)).
+# It can therefore only refuse more, never less. The same figure feeds the
+# account limit's resting term. Completions stay exempt as before. 0 = the
+# earlier arithmetic.
+RN1_LOSS_STOP_EXACT = os.getenv(
+    "PMUS_RN1_LOSS_STOP_EXACT", "1").strip() == "1"
 # REWARD-QUALIFIED QUOTING (owner 2026-11-25: "Determine whether we can
 # maintain reward-qualifying size at the best bid while accumulating at
 # deeper levels"; "Prioritize markets that currently satisfy reward
@@ -6092,7 +6111,9 @@ class Engine:
 
     def own_resting_worst(self, extra: Optional[tuple] = None) -> D:
         """The most this bot's RESTING bids can add to its unpaired cost,
-        over every way they could fill, summed over markets. A bid on each
+        over every way they could fill, summed over markets; with
+        RN1_LOSS_STOP_EXACT (default) never less than the most they can
+        take off the book's worst settlement result. A bid on each
         side of one market is not the sum of the two: if both fill they
         are a pair bought under the pair cap, which the ledger values at
         $1. `extra` = (slug, side, px, qty) adds one hypothetical bid.
@@ -6124,6 +6145,8 @@ class Engine:
                                       resting)["unmatched"]
                 inc = max(D(0), worst - RN1.unmatched_usd(
                     mk_["pos"], mk_["cost"]))
+                if RN1_LOSS_STOP_EXACT:
+                    inc = max(inc, RN1.resting_loss_add(mk_["pos"], resting))
                 tot += inc
                 contrib[s_] = inc
             if extra is not None and not seen:
