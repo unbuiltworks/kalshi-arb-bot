@@ -211,7 +211,9 @@ def test_pair_of_bids_is_stepped_back_until_it_fits_the_pair_cap(
     assert (q["YES"]["px"], q["NO"]["px"]) == (D("0.48"), D("0.49"))
     q = RQ(bk, c={"clip": "2", "pair_cap": "0.96",
                   "complete_max_pair": "0.96"})
-    assert (q["YES"]["px"], q["NO"]["px"]) == (D("0.47"), D("0.48"))
+    # one side one tick back, the other two: 0.48 + 0.48 = 0.96
+    assert q["YES"]["px"] + q["NO"]["px"] == D("0.96")
+    assert q["depth_by_side"] == {"YES": 1, "NO": 2}
     assert q["depth_ticks"] == 2
     old = CR.quotes(book_md=bk, program=PROG, tick=T,
                     pos={"YES": "0", "NO": "0"}, cost={"YES": "0", "NO": "0"},
@@ -1565,3 +1567,19 @@ def test_the_fill_cooldown_holds_back_new_openings_in_this_mode(ra,
     e.step_market(v.eth)
     assert sorted(o["stage"] for o in v.live(v.eth).values()) == \
         ["crypto_complete", "crypto_open"]
+
+
+def test_each_side_has_its_own_depth_when_one_best_level_holds_the_target(
+        monkeypatch):
+    """Seen live 29 Nov (XRP daily): 2,125 at the best bid -- Target Size on
+    that level alone, so a bid one tick back scores nothing -- and a 1c
+    spread, so both bids at the best price cost 0.99. The pair fits the cap
+    with the YES bid AT the best price and the NO bid two ticks back."""
+    ra_on(monkeypatch, RA_PROBE=True, DEPTH_TICKS=0)
+    bk = book([(0.50, 2125), (0.49, 50)],
+              [(0.51, 300), (0.52, 900), (0.53, 1500)])
+    q = RQ(bk)
+    assert q["YES"]["px"] == D("0.50") and q["NO"]["px"] == D("0.47")
+    assert q["depth_by_side"] == {"YES": 0, "NO": 2}
+    assert q["model"]["yes_inside"] and q["model"]["no_inside"]
+    assert q["YES"]["px"] + q["NO"]["px"] <= D("0.97")

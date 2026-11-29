@@ -1397,11 +1397,22 @@ def ra_quotes(*, book_md: Optional[Mapping[str, Any]],
     order = list(range(depth, max(depth, RA_DEPTH_MAX) + 1))
     if touch_ok:
         order += list(range(depth - 1, -1, -1))
+    # each side has its OWN depth: where one best level already holds
+    # Target Size only that level scores, and the pair cap is then met by
+    # resting the other side deeper. Shallowest total first, the even
+    # split before a lopsided one.
+    if len(open_sides) == 2:
+        combos = sorted(((a, b) for a in order for b in order),
+                        key=lambda ab: (ab[0] + ab[1], abs(ab[0] - ab[1]),
+                                        ab[0]))
+    else:
+        combos = [(d, d) for d in order]
     chosen: Optional[Dict[str, D]] = None
     m: Dict[str, Any] = {}
     first_why: Dict[str, str] = {}
-    for d in order:
-        want = {s: _floor(touch[s] - d * t, t) for s in open_sides}
+    for dy, dn in combos:
+        dd = {"YES": dy, "NO": dn}
+        want = {s: _floor(touch[s] - dd[s] * t, t) for s in open_sides}
         qs = [(s, want[s], qty0) for s in open_sides]
         if comp:
             qs.append(comp)
@@ -1425,7 +1436,8 @@ def ra_quotes(*, book_md: Optional[Mapping[str, Any]],
                 why = {s: "pair_cap" for s in open_sides}
         if not why:
             chosen = want
-            out["depth_ticks"] = d
+            out["depth_ticks"] = max(dd[s] for s in open_sides)
+            out["depth_by_side"] = {s: dd[s] for s in open_sides}
             break
         for s, w in why.items():
             first_why.setdefault(s, w)
