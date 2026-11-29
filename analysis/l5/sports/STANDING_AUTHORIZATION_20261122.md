@@ -3216,3 +3216,30 @@ limit increases and crypto activation need separate approval.
   05:28:03Z, grace 7,200 s, `campaign_since` 05:28Z. Before the 05:30Z cutoff.
 - **Checks scheduled:** 06:15Z, 07:35Z; close-out 09:32Z (earlier if flat
   after 07:30Z).
+
+### 90b. Window A close-out (29 Nov 2026)
+
+- **Window:** 05:28:03Z–07:30Z on release `1c92611cf` (deployment `04bea8bc`).
+  Flat from 06:01:54Z; the only traded market settled 07:20:54Z.
+- **Locked:** `PMUS_TWO_SIDED_SUBMISSION_LOCK=1` set 12:39Z (the 07:35Z and
+  09:32Z close-out runs were interrupted by worker restarts; the service was
+  in `window_completions_only` then `window_ended`, flat, with 0 orders
+  throughout). Deployment `09dd5de3` booted 12:40:54Z, `why: locked`.
+  Watchdog 0 open orders. `INVENTORY_RECONCILE` 12:44:44Z: reconciled,
+  0 positions, 0 mismatches.
+- **Venue-confirmed fills:** 5 fills, 6 contracts, $2.88 spent, all on
+  `cfb-sacst-hawaii`; 46 orders submitted, all post-only; 0 signed 429s.
+- **Pairs:** 3 completed at 0.960. Residual 0.
+- **Realized trading P&L (cash basis): +$0.12.** Account cash $305.3716
+  against the 05:31Z baseline $305.2516: +$0.1200, unexplained $0.00.
+- **Fees $0. Rebates $0. Rewards paid $0, pending $0.**
+- **Ledger:** all-time realized −$67.6057; lifetime room **$7.3943**;
+  drawdown room $12.96; UTC-day realized +$0.31.
+- **Runtime confirmation:** pause-depth seen (deeper one-contract bids during
+  volatility pauses, completions unchanged); opening pace deferred 94
+  openings; rotation 0 (never more candidates than slots); five order-path
+  requests deferred by the 1/s budget, completions among them. The exact
+  loss-stop valuation was not exercised by any state in this window.
+- **Four-market execution was not tested:** one market traded.
+- **Window B stop:** lower of $6.50 and $7.3943 rounded down to $7.25 = $6.50.
+- No automatic repeat. The service stays locked until the Window B preflight.
