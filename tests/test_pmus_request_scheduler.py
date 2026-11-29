@@ -679,3 +679,71 @@ def test_simulation_reproduces_the_starvation_and_the_fix():
     assert atom["cancel_wait_s_max"] == 0
     assert atom["completion_latency_s_p90"] <= 3.5
     assert atom["sent_rps"] <= 1.01
+
+
+# ---- adaptive ceiling (PMUS_REQ_SCHED_ADAPTIVE, default off): a source
+# address that may be shared with unknown tenants
+def test_adaptive_is_off_by_default_and_a_429_then_changes_no_rate(
+        monkeypatch):
+    for k in ("PMUS_REQ_SCHED_ADAPTIVE", "PMUS_REQ_SCHED_BACKOFF_RPS"):
+        monkeypatch.delenv(k, raising=False)
+    b = RS.from_env()
+    assert b.adaptive is False
+    b.note_429()
+    assert b.rate() == b.rps == 1.0 and b.stats["adaptive_cuts"] == 0
+    assert "adaptive_ceiling_rps" not in b.report()
+    monkeypatch.setenv("PMUS_REQ_SCHED_ADAPTIVE", "1")
+    assert RS.from_env().adaptive is True
+
+
+def test_adaptive_halves_on_a_429_once_per_cooldown_down_to_the_floor():
+    b, c = mk(rps=2.0, adaptive=True, cooldown_s=15.0)
+    b.note_429()
+    b.note_429()                      # same burst of refusals: one cut
+    assert b.rate() == 1.0 and b.stats["adaptive_cuts"] == 1
+    c.t += 15
+    b.note_429()
+    assert b.rate() == 0.5
+    for _ in range(6):
+        c.t += 15
+        b.note_429()
+    assert b.rate() == 0.25 == b.adaptive_floor_rps
+    assert b.report()["adaptive_ceiling_rps"] == 0.25
+
+
+def test_adaptive_steps_back_up_only_after_quiet_and_never_above_the_rate():
+    b, c = mk(rps=1.0, adaptive=True, cooldown_s=15.0,
+              adaptive_recover_s=300.0, adaptive_step_rps=0.25)
+    b.note_429()
+    assert b.rate() == 0.5
+    c.t += 299
+    assert b.rate() == 0.5
+    c.t += 1
+    assert b.rate() == 0.75
+    c.t += 200
+    b.note_429()                      # a refusal restarts the quiet clock
+    assert b.rate() == 0.375
+    c.t += 299
+    assert b.rate() == 0.375
+    c.t += 10_000
+    assert b.rate() == 1.0 and b.ceiling() is None
+    assert b.stats["adaptive_steps_up"] >= 3
+
+
+def test_adaptive_never_slows_a_cancel_and_drops_saved_tokens():
+    b, c = mk(rps=2.0, burst=8.0, adaptive=True, emergency_rps=1.0,
+              emergency_burst=4.0, cooldown_s=15.0)
+    c.t += 60
+    b.note_429()
+    assert b.report()["tokens"] <= 1.0
+    t0 = c.t
+    for _ in range(4):
+        b.acquire_route("normal", "POST", "/v1/order/abc/cancel")
+    assert c.t - t0 <= 0.5 * 4        # each within its own wait cap
+    assert b.stats["by_priority"]["cancel"] == 4
+
+
+def test_adaptive_with_a_floor_above_the_rate_never_raises_it():
+    b, c = mk(rps=0.2, adaptive=True, adaptive_floor_rps=0.25)
+    b.note_429()
+    assert b.rate() <= 0.2

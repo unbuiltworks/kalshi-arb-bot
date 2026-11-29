@@ -68,6 +68,16 @@ itself stays PMUS_TWO_SIDED_SIGNED_RPS, default 1.0, an owner setting):
     here too. With a URL configured, a missing or stale document means
     BACKOFF_RPS (fail closed to the slow rate), never the full one.
 
+  * ADAPTIVE RATE (PMUS_REQ_SCHED_ADAPTIVE=1, default off; for a source
+    address that may be shared with unknown tenants, where a 429 can be
+    caused by traffic that is not ours and no fixed rate is known safe):
+    every 429 -- at most once per cool-down -- HALVES the main bucket's
+    ceiling (never below ADAPTIVE_FLOOR_RPS, default 0.25); every
+    ADAPTIVE_RECOVER_S (default 300) without one raises it by
+    ADAPTIVE_STEP_RPS (default 0.25) until it is back at the configured
+    rate. The ceiling can only LOWER the rate; cancels and safety reads
+    keep the emergency bucket and their overdraft exactly as before.
+
 ATOMIC PLACEMENT (PMUS_REQ_SCHED_ATOMIC_PLACE=1; 29 Nov review finding).
 A placement is a SEQUENCE of signed requests: the venue's preview, then the
 order. Taken one token at a time, each needing the bucket above the cancel
@@ -143,6 +153,9 @@ class PriorityBudget(RequestBudget):
                  shared_required: bool = False,
                  shared_max_age_s: float = 30.0,
                  sequence_wait_s: float = 2.0,
+                 adaptive: bool = False, adaptive_floor_rps: float = 0.25,
+                 adaptive_recover_s: float = 300.0,
+                 adaptive_step_rps: float = 0.25,
                  clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep):
         super().__init__(rps=rps, burst=burst, cooldown_s=cooldown_s,
@@ -165,6 +178,13 @@ class PriorityBudget(RequestBudget):
             max(0.01, float(backoff_rps))
         self.backoff_s = float(backoff_s)
         self._slow_until = 0.0
+        self.adaptive = bool(adaptive)
+        self.adaptive_floor_rps = max(0.01, float(adaptive_floor_rps))
+        self.adaptive_recover_s = max(1.0, float(adaptive_recover_s))
+        self.adaptive_step_rps = max(0.01, float(adaptive_step_rps))
+        self._ceil: Optional[float] = None      # None = configured rate
+        self._ceil_t = -1e18                    # last cut or last step up
+        self._cut_t = -1e18
         self.route_caps = {str(k): float(v)
                            for k, v in (route_caps or {}).items() if v > 0}
         self._rtok: Dict[str, float] = {
@@ -191,6 +211,7 @@ class PriorityBudget(RequestBudget):
             "sequences": 0, "sequence_deferred": 0, "sequence_tokens": 0,
             "sequence_returned": 0,
             "emergency_used": 0, "backoffs": 0, "route_capped": {},
+            "adaptive_cuts": 0, "adaptive_steps_up": 0,
             "ip_public": 0, "ip_withheld": 0, "shared_slow": 0})
 
     # ------------------------------------------------- rate and buckets
@@ -209,9 +230,27 @@ class PriorityBudget(RequestBudget):
             return "shared_429"
         return None
 
+    def ceiling(self) -> Optional[float]:
+        """The adaptive ceiling right now (None = the configured rate),
+        after any step up that has come due."""
+        if self._ceil is None:
+            return None
+        now = self.clock()
+        while self._ceil is not None and \
+                now - self._ceil_t >= self.adaptive_recover_s:
+            self._ceil_t += self.adaptive_recover_s
+            self._ceil += self.adaptive_step_rps
+            self.stats["adaptive_steps_up"] += 1
+            if self._ceil >= self.rps - 1e-9:
+                self._ceil = None
+        return self._ceil
+
     def rate(self) -> float:
         """The main bucket's refill rate right now."""
         r = self.rps
+        c = self.ceiling()
+        if c is not None:
+            r = min(r, c)
         why = self.slow()
         if why is not None:
             r = min(r, self.backoff_rps if self.backoff_rps is not None
@@ -237,6 +276,21 @@ class PriorityBudget(RequestBudget):
         self._last = now
 
     def note_429(self) -> None:
+        if self.adaptive:
+            with self._lock:
+                self._refill()                 # settle at the old rate
+                now = self.clock()
+                if now - self._cut_t >= self.cooldown_s:
+                    cur = self.ceiling()
+                    cur = self.rps if cur is None else cur
+                    new = max(min(self.adaptive_floor_rps, self.rps),
+                              cur / 2.0)
+                    if new < self.rps:
+                        self._ceil = new
+                        self.stats["adaptive_cuts"] += 1
+                    self._cut_t = now
+                self._ceil_t = now             # the quiet period restarts
+                self._tokens = min(self._tokens, 1.0)
         super().note_429()
         if self.backoff_rps is not None:
             with self._lock:
@@ -538,6 +592,8 @@ class PriorityBudget(RequestBudget):
             out["tokens"] = round(self._tokens, 2)
             out["rate_now"] = self.rate()
             out["slow"] = self.slow()
+            if self.adaptive:
+                out["adaptive_ceiling_rps"] = self.ceiling()
             if self.emergency_rps > 0:
                 out["emergency_tokens"] = round(self._etok, 2)
             if self.ip_rps > 0:
@@ -717,6 +773,10 @@ def from_env() -> PriorityBudget:
                                        "").strip()),
         shared_max_age_s=f("PMUS_REQ_SCHED_SHARED_MAX_AGE_S", "30"),
         sequence_wait_s=f("PMUS_REQ_SCHED_SEQUENCE_WAIT_S", "2"),
+        adaptive=os.getenv("PMUS_REQ_SCHED_ADAPTIVE", "0") == "1",
+        adaptive_floor_rps=f("PMUS_REQ_SCHED_ADAPTIVE_FLOOR_RPS", "0.25"),
+        adaptive_recover_s=f("PMUS_REQ_SCHED_ADAPTIVE_RECOVER_S", "300"),
+        adaptive_step_rps=f("PMUS_REQ_SCHED_ADAPTIVE_STEP_RPS", "0.25"),
         rps=f("PMUS_TWO_SIDED_SIGNED_RPS", "1.0"),
         burst=f("PMUS_TWO_SIDED_SIGNED_BURST", "4"),
         cooldown_s=f("PMUS_TWO_SIDED_429_COOLDOWN_S", "15"),
