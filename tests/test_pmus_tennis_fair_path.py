@@ -224,6 +224,9 @@ def test_order_carries_fair_source_only_with_the_flag(g, capsys,  # noqa: F811
     assert "fair_sources" not in e.b.m(T1)
     monkeypatch.setattr(M, "LOG_FAIR_SOURCE", True)
     e._fair_src_note(T1, "kalshi")
+    # a completion needs a held imbalance (always-on completion sizing
+    # safety, merged from dev/l5-completion-fix): the YES leg has filled
+    e.b.m(T1)["pos"]["YES"], e.b.m(T1)["cost"]["YES"] = "1", "0.47"
     e.place(T1, "NO", D("0.45"), D("1"), "two_sided_complete")
     assert _lines(capsys, "ORDER")[-1]["fair_source"] == "kalshi"
     e._fair_src_note(T1, "intl")
