@@ -1,0 +1,184 @@
+LIVE soccer funnel 2026-11-29T13:51:16Z (snapshot; read-only). Outcome markets live or kicking off within the window: 342 (matches 114; in play 111, pre-game 231)
+  fail league         15   remaining  327   {'not_in_verified_table': 15}
+  fail settlement      0   remaining  327   {}
+  fail orientation     0   remaining  327   {}
+  fail mapped          3   remaining  324   {'start_time_mismatch': 3}
+  fail guard          36   remaining  288   {'leg_wide': 24, 'leg_missing': 12}
+  fail us_book         2   remaining  286   {'one_sided': 2}
+  fail band           10   remaining  276   {'both_sides_out_of_band': 10}
+  fail edge          145   remaining  131   {'best_edge_1.5c': 137, 'best_edge_0.5c': 5, 'best_edge_1.0c': 3}
+  PASS 131: 2c-edge bid position vs US touch {'1': 114, '<=0': 17}; US spread >= 3c on 16
+  edge failures: where fair-2c sits (ticks behind the US bid) {'2': 140, '3': 5}
+  league       league  settlement orientation      mapped       guard     us_book        band        edge        PASS
+  alsv              0           0           0           0           0           0           0          16           8
+  epl               0           0           0           0           0           1           2          12           3
+  els               0           0           0           0           0           0           0           9           6
+  bel1              0           0           0           0           3           0           0           4           5
+  serca             0           0           0           0           3           0           0           0           9
+  sercb             0           0           0           0           0           0           0           2          10
+  sercc             0           0           0           0           6           0           0           1           5
+  grsl              0           0           0           0           0           0           0           6           6
+  flc               0           0           0           0           3           0           0           4           5
+  sld               0           0           0           0           0           0           0           5           7
+  srb               0           0           0           0           0           0           0           6           6
+  ere               0           0           0           0           0           0           0           4           8
+  lal               0           0           0           0           0           0           0           7           2
+  pvl               0           0           0           3           3           0           1           0           2
+  lg1               0           0           0           0           0           0           0           8           1
+  sea               0           0           0           0           0           0           0           7           2
+  bun               0           0           0           0           0           0           0           7           2
+  bun2              0           0           0           0           0           0           1           2           6
+  tff1              0           0           0           0           0           0           2           4           3
+  swsl              0           0           0           0           0           0           1           6           2
+  atbl              0           0           0           0           6           0           0           1           2
+  ekst              0           0           0           0           0           0           0           8           1
+  rpl               0           0           0           0           3           0           0           0           6
+  lal2              0           0           0           0           0           0           1           5           3
+  fnl               6           0           0           0           0           0           0           0           0
+  hnl               0           0           0           0           0           0           0           5           1
+  svnp              0           0           0           0           0           0           0           0           6
+  slr               0           0           0           0           0           0           0           3           3
+  tsl               0           0           0           0           0           1           2           2           1
+  nls               0           0           0           0           0           0           0           3           3
+  bra               0           0           0           0           0           0           0           3           3
+  ligpor            0           0           0           0           0           0           0           1           2
+  idnsl             0           0           0           0           3           0           0           0           0
+  thai1             0           0           0           0           3           0           0           0           0
+  mysl              3           0           0           0           0           0           0           0           0
+  den1              3           0           0           0           0           0           0           0           0
+  cyp1              3           0           0           0           0           0           0           0           0
+  eflch             0           0           0           0           3           0           0           0           0
+  scp               0           0           0           0           0           0           0           2           1
+  lpb               0           0           0           0           0           0           0           2           1
+  pass atc-epl-cry-hul-2026-11-29-draw YES px 0.2400 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-epl-ful-bor-2026-11-29-bor NO px 0.5900 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-bun-hof-aug-2026-11-29-hof YES px 0.5100 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-epl-ars-mnc-2026-11-29-mnc YES px 0.2400 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-lal-cel-vil-2026-11-29-cel NO px 0.6000 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-lal-cel-vil-2026-11-29-vil YES px 0.3200 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-bun-bvb-lev-2026-11-29-draw NO px 0.7400 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-ligpor-gil-est-2026-11-29-gil NO px 0.4300 edge 0.0200 k 1 us_spread 0.0100 pregame
+  pass atc-ligpor-gil-est-2026-11-29-draw NO px 0.7300 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-lg1-lyo-asm-2026-11-29-lyo YES px 0.4000 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-sea-com-juv-2026-11-29-com NO px 0.4800 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-sea-com-juv-2026-11-29-juv NO px 0.7500 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-pvl-ard-fcc-2026-11-29-ard YES px 0.8000 edge 0.0200 k 1 us_spread 0.0100 inplay
+  pass atc-pvl-ard-fcc-2026-11-29-draw NO px 0.8200 edge 0.0200 k 1 us_spread 0.0100 inplay
+  pass atc-bun2-fcm-cot-2026-11-29-fcm YES px 0.8200 edge 0.0250 k 1 us_spread 0.0100 inplay
+  pass atc-bun2-fcm-cot-2026-11-29-draw NO px 0.8500 edge 0.0250 k 1 us_spread 0.0200 inplay
+  pass atc-bun2-ebs-wob-2026-11-29-ebs NO px 0.7800 edge 0.0550 k -2 us_spread 0.0400 inplay
+  pass atc-bun2-ebs-wob-2026-11-29-draw YES px 0.3700 edge 0.0650 k -3 us_spread 0.0700 inplay
+  pass atc-bun2-ebs-wob-2026-11-29-wob YES px 0.3700 edge 0.0250 k 1 us_spread 0.0200 inplay
+  pass atc-bun2-sgf-arm-2026-11-29-arm YES px 0.2400 edge 0.0250 k 1 us_spread 0.0200 inplay
+  pass atc-serca-cit-ver-2026-11-29-cit NO px 0.3300 edge 0.0400 k -1 us_spread 0.0300 inplay
+  pass atc-serca-cit-ver-2026-11-29-draw YES px 0.2100 edge 0.0250 k 1 us_spread 0.0200 inplay
+  pass atc-serca-cit-ver-2026-11-29-ver NO px 0.8500 edge 0.0250 k 1 us_spread 0.0200 inplay
+  pass atc-sercb-pcs-liv-2026-11-29-pcs YES px 0.4200 edge 0.0350 k 0 us_spread 0.0200 inplay
+  pass atc-sercb-pcs-liv-2026-11-29-draw YES px 0.2000 edge 0.1100 k -8 us_spread 0.1100 inplay
+  pass atc-sercb-rav-tor-2026-11-29-rav NO px 0.2400 edge 0.1050 k -7 us_spread 0.1000 inplay
+  pass atc-sercb-rav-tor-2026-11-29-draw YES px 0.2000 edge 0.0200 k 1 us_spread 0.0200 inplay
+  pass atc-hnl-gor-din-2026-11-29-din NO px 0.2100 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-svnp-bri-oli-2026-11-29-bri NO px 0.7700 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-svnp-bri-oli-2026-11-29-draw YES px 0.2700 edge 0.0200 k 1 us_spread 0.0100 pregame
+  pass atc-svnp-bri-oli-2026-11-29-oli NO px 0.4700 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-alsv-dju-hac-2026-11-29-hac NO px 0.6500 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-alsv-ifk-sir-2026-11-29-ifk NO px 0.7300 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-alsv-ifk-sir-2026-11-29-sir NO px 0.4600 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-alsv-mal-bro-2026-11-29-mal YES px 0.6500 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-alsv-elf-gais-2026-11-29-elf NO px 0.4800 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-alsv-deg-org-2026-11-29-deg YES px 0.4600 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-alsv-deg-org-2026-11-29-org NO px 0.6900 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-alsv-kal-aik-2026-11-29-draw YES px 0.2200 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-bel1-rafc-rsc-2026-11-29-rafc YES px 0.2100 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-bel1-rafc-rsc-2026-11-29-draw YES px 0.2200 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-bel1-rafc-rsc-2026-11-29-rsc NO px 0.4600 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-grsl-atr-pan-2026-11-29-atr NO px 0.8500 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-grsl-atr-pan-2026-11-29-draw YES px 0.2000 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-grsl-ofi-lev-2026-11-29-draw YES px 0.2900 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-grsl-ofi-lev-2026-11-29-lev NO px 0.7000 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-swsl-thu-stg-2026-11-29-stg YES px 0.4500 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-swsl-sio-yb-2026-11-29-yb NO px 0.6200 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-tff1-kec-kay-2026-11-29-kec NO px 0.7100 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-tff1-kec-kay-2026-11-29-draw YES px 0.2200 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-tff1-kec-kay-2026-11-29-kay YES px 0.4700 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-serca-alb-tre-2026-11-29-alb YES px 0.2900 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-serca-alb-tre-2026-11-29-draw YES px 0.2900 edge 0.0250 k 1 us_spread 0.0300 pregame
+  pass atc-serca-alb-tre-2026-11-29-tre YES px 0.3500 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-serca-acr-fol-2026-11-29-acr YES px 0.4600 edge 0.0250 k 1 us_spread 0.0300 pregame
+  pass atc-serca-acr-fol-2026-11-29-draw YES px 0.2600 edge 0.0300 k 0 us_spread 0.0200 pregame
+  pass atc-serca-acr-fol-2026-11-29-fol YES px 0.2100 edge 0.0250 k 1 us_spread 0.0300 pregame
+  pass atc-sercb-ata-for-2026-11-29-ata YES px 0.4500 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-sercb-ata-for-2026-11-29-draw YES px 0.2400 edge 0.0400 k -1 us_spread 0.0300 pregame
+  pass atc-sercb-ata-for-2026-11-29-for NO px 0.7200 edge 0.0300 k 0 us_spread 0.0200 pregame
+  pass atc-sercb-p98-sam-2026-11-29-p98 NO px 0.6300 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-sercb-p98-sam-2026-11-29-draw YES px 0.2500 edge 0.0250 k 1 us_spread 0.0300 pregame
+  pass atc-sercb-p98-sam-2026-11-29-sam YES px 0.3500 edge 0.0200 k 1 us_spread 0.0200 pregame
+  pass atc-sercc-bar-sav-2026-11-29-bar YES px 0.6000 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-sercc-bar-sav-2026-11-29-draw YES px 0.2000 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-sercc-cor-azp-2026-11-29-cor YES px 0.4900 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-sercc-cor-azp-2026-11-29-draw YES px 0.2400 edge 0.0350 k 0 us_spread 0.0200 pregame
+  pass atc-sercc-cor-azp-2026-11-29-azp NO px 0.7500 edge 0.0200 k 1 us_spread 0.0100 pregame
+  pass atc-ekst-leg-wie-2026-11-29-leg NO px 0.3700 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-svnp-kop-cel-2026-11-29-kop YES px 0.3100 edge 0.0200 k 1 us_spread 0.0200 pregame
+  pass atc-svnp-kop-cel-2026-11-29-draw YES px 0.2500 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-svnp-kop-cel-2026-11-29-cel YES px 0.3800 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-atbl-rbs-ask-2026-11-29-rbs NO px 0.5900 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-atbl-rbs-ask-2026-11-29-ask YES px 0.3400 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-bel1-usg-kaa-2026-11-29-usg YES px 0.6400 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-bel1-usg-kaa-2026-11-29-kaa NO px 0.8500 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-grsl-aek-paok-2026-11-29-aek NO px 0.3900 edge 0.0350 k 0 us_spread 0.0100 pregame
+  pass atc-grsl-aek-paok-2026-11-29-draw YES px 0.2100 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-slr-ote-uta-2026-11-29-ote YES px 0.6500 edge 0.0250 k 1 us_spread 0.0200 inplay
+  pass atc-sld-lyn-vib-2026-11-29-vib NO px 0.5900 edge 0.0250 k 1 us_spread 0.0100 inplay
+  pass atc-sld-ran-hor-2026-11-29-ran NO px 0.4600 edge 0.2250 k -19 us_spread 0.2200 inplay
+  pass atc-sld-ran-hor-2026-11-29-draw YES px 0.3600 edge 0.0250 k 1 us_spread 0.0200 inplay
+  pass atc-els-ffk-aal-2026-11-29-aal YES px 0.4200 edge 0.0250 k 1 us_spread 0.0200 inplay
+  pass atc-flc-zbr-plz-2026-11-29-draw NO px 0.7400 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-flc-zbr-plz-2026-11-29-plz NO px 0.4000 edge 0.0350 k 0 us_spread 0.0200 pregame
+  pass atc-flc-jab-par-2026-11-29-jab NO px 0.5600 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-flc-jab-par-2026-11-29-par YES px 0.2900 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-srb-sud-man-2026-11-29-man NO px 0.6100 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-srb-mod-pad-2026-11-29-mod YES px 0.6100 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-ere-fey-aja-2026-11-29-fey NO px 0.5300 edge 0.0250 k 1 us_spread 0.0100 inplay
+  pass atc-ere-fey-aja-2026-11-29-aja YES px 0.2700 edge 0.0450 k -1 us_spread 0.0400 inplay
+  pass atc-ere-sit-shc-2026-11-29-draw YES px 0.2400 edge 0.0250 k 1 us_spread 0.0200 inplay
+  pass atc-ere-sit-shc-2026-11-29-shc NO px 0.4800 edge 0.0250 k 1 us_spread 0.0100 inplay
+  pass atc-rpl-kss-din-2026-11-29-kss YES px 0.2100 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-rpl-kss-din-2026-11-29-draw YES px 0.2300 edge 0.0250 k 1 us_spread 0.0300 pregame
+  pass atc-rpl-kss-din-2026-11-29-din YES px 0.4800 edge 0.0300 k 0 us_spread 0.0400 pregame
+  pass atc-nls-ska-zem-2026-11-29-draw YES px 0.2400 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-nls-ska-zem-2026-11-29-zem YES px 0.2400 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-sld-kob-mid-2026-11-29-kob NO px 0.5300 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-sld-kob-mid-2026-11-29-draw YES px 0.2500 edge 0.0350 k 0 us_spread 0.0200 pregame
+  pass atc-scp-hmi-cel-2026-11-29-draw YES px 0.2200 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-els-sta-sar-2026-11-29-sta YES px 0.3400 edge 0.0200 k 1 us_spread 0.0200 pregame
+  pass atc-els-san-tro-2026-11-29-san YES px 0.3600 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-els-bra-kbk-2026-11-29-bra NO px 0.3900 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-els-bra-kbk-2026-11-29-draw NO px 0.7800 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-tsl-fen-erz-2026-11-29-draw NO px 0.8400 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-ere-zwo-az-2026-11-29-az NO px 0.3300 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-flc-zli-spp-2026-11-29-draw NO px 0.7800 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-rpl-lok-mak-2026-11-29-lok YES px 0.4200 edge 0.0250 k 1 us_spread 0.0300 pregame
+  pass atc-rpl-lok-mak-2026-11-29-draw YES px 0.2600 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-rpl-lok-mak-2026-11-29-mak YES px 0.2500 edge 0.0350 k 0 us_spread 0.0300 pregame
+  pass atc-nls-trn-tre-2026-11-29-trn NO px 0.3200 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-sld-sif-agf-2026-11-29-sif YES px 0.2000 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-sld-sif-agf-2026-11-29-agf YES px 0.5100 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-srb-sam-cre-2026-11-29-draw YES px 0.3000 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-srb-sam-cre-2026-11-29-cre YES px 0.3400 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-slr-rap-bot-2026-11-29-draw NO px 0.7800 edge 0.0200 k 1 us_spread 0.0200 pregame
+  pass atc-slr-rap-bot-2026-11-29-bot NO px 0.8400 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-lal2-cad-cor-2026-11-29-cad YES px 0.2800 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-lal2-cad-cor-2026-11-29-draw YES px 0.2400 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-lal2-cad-cor-2026-11-29-cor YES px 0.4200 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-bra-vit-san-2026-11-29-vit YES px 0.3100 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-bra-vit-san-2026-11-29-draw NO px 0.7200 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-bra-vit-san-2026-11-29-san YES px 0.3900 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-els-vik-vif-2026-11-29-vik YES px 0.7300 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-lpb-aur-str-2026-11-29-str YES px 0.3000 edge 0.0200 k 1 us_spread 0.0100 pregame
+  pass atc-srb-are-pis-2026-11-29-draw NO px 0.7000 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-srb-are-pis-2026-11-29-pis YES px 0.4900 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-ere-nec-twe-2026-11-29-nec NO px 0.7300 edge 0.0250 k 1 us_spread 0.0200 pregame
+  pass atc-ere-nec-twe-2026-11-29-draw NO px 0.7500 edge 0.0250 k 1 us_spread 0.0100 pregame
+  pass atc-ere-nec-twe-2026-11-29-twe YES px 0.5000 edge 0.0200 k 1 us_spread 0.0200 pregame
+
