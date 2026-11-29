@@ -2164,6 +2164,21 @@ from src import pmus_market_hooks as MH  # noqa: E402
 #                        at <= fair + RN1_TF_HEDGE_GIVE_USD when it lowers the
 #                        match worst case. Without the flag, or outside the
 #                        allowlist, soccer behaves exactly as before.
+#                        29 Nov (pmus_soccer_integration, same flag): the
+#                        three-way check also requires every leg FRESH and
+#                        no wider than PMUS_RN1_SOCCER_MAX_LEG_SPREAD (0.05),
+#                        holds the refusal PMUS_RN1_SOCCER_BREAK_HOLD_S (30)
+#                        after the last failure, and binds the per-market
+#                        guard too (baseline openings and resting bids of an
+#                        allowlisted match are refused / pulled while it
+#                        fails); the international mapping is made only for
+#                        a market whose own record states regulation-time
+#                        settlement, through verified league / team code
+#                        tables, with name and kick-off checks; an
+#                        allowlisted soccer market never opens without the
+#                        international guard. The sportsbook 3-way fair
+#                        stays optional (PMUS_SHARP_SOCCER, default off):
+#                        the international book alone is a sufficient fair.
 SHARP_SOCCER = os.getenv("PMUS_SHARP_SOCCER", "0").strip() == "1"
 SHARP_SOCCER_REFRESH_S = float(os.getenv("PMUS_SHARP_SOCCER_REFRESH_S",
                                          "600"))
@@ -2171,6 +2186,20 @@ RN1_SOCCER = os.getenv("PMUS_RN1_SOCCER", "0").strip() == "1"
 RN1_SOCCER_LEAGUES = tuple(x.strip().lower() for x in os.getenv(
     "PMUS_RN1_SOCCER_LEAGUES", "").split(",") if x.strip())
 RN1_SOCCER_SUM_TOL = D(os.getenv("PMUS_RN1_SOCCER_SUM_TOL", "0.04"))
+#   PMUS_RN1_SOCCER_OPPORTUNISTIC=1 (default off; needs PMUS_RN1_SOCCER):
+#                        an allowlisted soccer market may OPEN only while
+#                        its own venue spread is at least
+#                        PMUS_RN1_SOCCER_MIN_US_SPREAD (0.03) and the
+#                        three-way guard is clean; otherwise the per-market
+#                        guard refuses / pulls its opening bids. Removes
+#                        openings only: no price, size or cap changes.
+RN1_SOCCER_OPPORTUNISTIC = os.getenv("PMUS_RN1_SOCCER_OPPORTUNISTIC",
+                                     "0").strip() == "1"
+#   PMUS_RN1_SOCCER_MAX_MATCHES=N (default 0 = no bound): probe bound. At
+#                        most N allowlisted soccer MATCHES may hold a
+#                        position or an open order at once; a market of any
+#                        other match is refused at the per-market guard.
+RN1_SOCCER_MAX_MATCHES = int(os.getenv("PMUS_RN1_SOCCER_MAX_MATCHES", "0"))
 RN1_TRADING_FIRST = os.getenv("PMUS_RN1_TRADING_FIRST", "0").strip() == "1"
 RN1_TF_EDGE_USD = D(os.getenv("PMUS_RN1_TF_EDGE_USD", "0.02"))
 RN1_TF_FAV_ONLY = os.getenv("PMUS_RN1_TF_FAV_ONLY", "0").strip() == "1"
@@ -6100,32 +6129,155 @@ class Engine:
         mo = SF.match_of(slug)
         return bool(mo and mo["league"] in RN1_SOCCER_LEAGUES)
 
+    def intl_leg(self, slug: str) -> Optional[Dict[str, Any]]:
+        """The international top of book for one soccer leg as the
+        three-way guard reads it: {"bid", "ask", "t"} from the guard's
+        book (stale readings included, so the guard can name them), or
+        None when the market is not mapped / never quoted. Without a guard
+        object only a mid that intl_fair already age-checked is known."""
+        g = self.guard
+        if g is None:
+            mid = self.intl_fair(slug)
+            return None if mid is None else {"mid": mid, "fresh": True}
+        try:
+            tok = g.token(slug)
+            top = g.intl.top.get(tok) if tok else None
+            if not top:
+                return None
+            return {"bid": top.get("bid"), "ask": top.get("ask"),
+                    "t": top.get("t")}
+        except Exception:                                 # noqa: BLE001
+            return None
+
+    def rn1_soccer_three_way(self, slug: str) -> Optional[Dict[str, Any]]:
+        """The three-way guard verdict for an allowlisted soccer outcome
+        (None when the market is not one): every leg of the match present,
+        fresh, two-sided and no wider than the per-leg cap, the three mids
+        summing to 1 within RN1_SOCCER_SUM_TOL, and no failure within the
+        hold period. A refusal applies to all three legs."""
+        if not self.rn1_soccer_ok(slug):
+            return None
+        from src import pmus_soccer_integration as SI
+        from src import pmus_sports_soccer_fair as SF
+        try:
+            mo = SF.match_of(slug)
+            g = self.guard
+            now = g.intl.clock() if g is not None else time.time()
+            legs = [self.intl_leg(s_) for s_ in mo["siblings"]]
+            v = SI.three_way_guard(
+                legs, now=now, tol=RN1_SOCCER_SUM_TOL,
+                max_age_s=float(g.max_age) if g is not None else 20.0,
+                max_spread=SI.MAX_LEG_SPREAD)
+            hold = getattr(self, "_soccer_hold", None)
+            if hold is None:
+                hold = self._soccer_hold = SI.BreakHold()
+            if not hold.update(mo["match"], bool(v["ok"]), now) and v["ok"]:
+                v = dict(v, ok=False, why="break_hold")
+            v["match"] = mo["match"]
+            return v
+        except Exception as exc:                          # noqa: BLE001
+            return {"ok": False, "why": "guard_error:%s" % type(exc).__name__,
+                    "sum": None, "mids": None, "dev": None}
+
+    def rn1_soccer_guard_why(self, slug: str) -> Optional[str]:
+        """Hook for the per-market international guard: a reason to refuse
+        / pull this market's opening bids, or None (not an allowlisted
+        soccer outcome, or its match passes the three-way guard)."""
+        v = self.rn1_soccer_three_way(slug)
+        if v is None:
+            return None
+        if not v["ok"]:
+            return "soccer_three_way:%s" % v["why"]
+        if RN1_SOCCER_MAX_MATCHES > 0:
+            try:
+                from src import pmus_sports_soccer_fair as SF
+                mine = SF.match_of(slug)["match"]
+                busy = set()
+                for s_, mk_ in (self.b.d.get("markets") or {}).items():
+                    if mk_.get("done") or not self.rn1_soccer_ok(s_):
+                        continue
+                    pos = mk_.get("pos") or {}
+                    if any(D(str(pos.get(k) or 0)) > 0
+                           for k in ("YES", "NO")) or any(
+                            o.get("open") for o in
+                            (mk_.get("orders") or {}).values()):
+                        busy.add(SF.match_of(s_)["match"])
+                if mine not in busy and len(busy) >= RN1_SOCCER_MAX_MATCHES:
+                    return "soccer_probe_bound:%d_matches" % len(busy)
+            except Exception as exc:                      # noqa: BLE001
+                return "soccer_probe_bound:error:%s" % type(exc).__name__
+        if RN1_SOCCER_OPPORTUNISTIC:
+            from src import pmus_soccer_integration as SI
+            seen = (getattr(self, "_soccer_us_book", None) or {}).get(slug)
+            ok, why = SI.opportunity(
+                None if seen is None else seen[1],
+                None if seen is None else seen[2],
+                age_s=None if seen is None else time.time() - seen[0],
+                guard_ok=True)
+            st = getattr(self, "_soccer_opp_stats", None)
+            if st is None:
+                st = self._soccer_opp_stats = {}
+            st[why] = st.get(why, 0) + 1
+            logged = getattr(self, "_soccer_opp_logged", None)
+            if logged is None:
+                logged = self._soccer_opp_logged = {}
+            if logged.get(slug) != why:
+                logged[slug] = why
+                log("SOCCER_OPPORTUNITY", slug=slug, admit=ok, why=why,
+                    us_bid=None if seen is None else str(seen[1]),
+                    us_ask=None if seen is None else str(seen[2]),
+                    min_spread=str(SI.MIN_US_SPREAD), counts=dict(st),
+                    label="soccer admitted only while the venue spread "
+                          "is wide and the three-way guard is clean")
+            if not ok:
+                return "soccer_opportunity:%s" % why
+        return None
+
+    def soccer_note_book(self, slug: str, bbo: Any) -> None:
+        """Remember the venue top of book the loop just read (no request):
+        the opportunistic soccer filter reads it."""
+        if not RN1_SOCCER_OPPORTUNISTIC or not self.rn1_soccer_ok(slug):
+            return
+        try:
+            m = getattr(self, "_soccer_us_book", None)
+            if m is None:
+                m = self._soccer_us_book = {}
+            m[slug] = (time.time(), D(str(bbo["bid"])), D(str(bbo["ask"])))
+        except Exception:                                 # noqa: BLE001
+            (getattr(self, "_soccer_us_book", None) or {}).pop(slug, None)
+
     def rn1_soccer_prob(self, slug: str) -> Optional[Dict[str, Any]]:
         """Independent fair for an allowlisted soccer outcome: the settled
-        international band when all three outcome mids are fresh and sum to
-        1 within RN1_SOCCER_SUM_TOL (an inconsistent set refuses every
-        outcome of the match, sportsbook included); otherwise, PRE-GAME
-        only, the sportsbook 3-way fair (kind soccer3) within
-        RN1_DIR_SHARP_MAX_AGE_S. None = no fair (fail closed)."""
+        international band when the three-way guard passes (all three legs
+        fresh, tight, summing to 1 within RN1_SOCCER_SUM_TOL, no recent
+        break; any failure refuses every outcome of the match, sportsbook
+        included); only when a leg is simply MISSING, PRE-GAME, the
+        optional sportsbook 3-way fair (kind soccer3, present only with
+        PMUS_SHARP_SOCCER=1) within RN1_DIR_SHARP_MAX_AGE_S. None = no
+        fair (fail closed)."""
         from src import pmus_directional_alloc as DA
         from src import pmus_sports_soccer_fair as SF
         mo = SF.match_of(slug)
         if mo is None:
             return None
-        mids = [self.intl_fair(s_) for s_ in mo["siblings"]]
-        if all(m is not None for m in mids):
-            ok, tot = SF.three_way_consistent(mids, RN1_SOCCER_SUM_TOL)
-            if not ok:
-                key = (mo["match"], None if tot is None else str(tot))
-                if getattr(self, "_soccer_sum_logged", None) != key:
-                    self._soccer_sum_logged = key
-                    log("RN1_SOCCER_SUM_REFUSED", match=mo["match"],
-                        mids=[str(m) for m in mids],
-                        sum=None if tot is None else str(tot),
-                        tol=str(RN1_SOCCER_SUM_TOL),
-                        label="three outcome mids inconsistent: no fair for "
-                              "any outcome of this match")
-                return None
+        v = self.rn1_soccer_three_way(slug)
+        if v is None:
+            return None
+        if not v["ok"] and v["why"] != "leg_missing":
+            key = (mo["match"], v["why"],
+                   None if v.get("sum") is None else str(v["sum"]))
+            if getattr(self, "_soccer_sum_logged", None) != key:
+                self._soccer_sum_logged = key
+                log("RN1_SOCCER_SUM_REFUSED", match=mo["match"],
+                    why=v["why"],
+                    mids=None if v.get("mids") is None else
+                    [str(m) for m in v["mids"]],
+                    sum=None if v.get("sum") is None else str(v["sum"]),
+                    tol=str(RN1_SOCCER_SUM_TOL),
+                    label="three-way guard failed: no fair for any "
+                          "outcome of this match")
+            return None
+        if v["ok"]:
             band = self.intl_fair_band(slug)
             if band.get("settled") and band.get("mid") is not None:
                 return DA.probability(band["mid"], band.get("lo"),
@@ -10512,6 +10664,7 @@ class Engine:
             # PMUS_RN1_PAIR_REOPEN: the pair is locked; the side that just
             # completed it may open again without the refill cooldown
             qcfg["refill_cooldown_s"] = SC.PAIR_REOPEN_COOLDOWN_S
+        self.soccer_note_book(slug, bbo)
         q = RN1.quotes(yes_bid=bbo["bid"], yes_ask=bbo["ask"], tick=tick,
                        pos=mk["pos"], cost=mk["cost"],
                        last_fill_t=mk.get("last_fill_t"), now=now,
@@ -11145,6 +11298,18 @@ class Engine:
                                   "SETTLED results <= min; no new pair")
                     want = None
             guard_hold = False
+            if want is not None:
+                self.soccer_note_book(slug, bbo)
+            if self.guard is None and want is not None and not blocked \
+                    and self.rn1_soccer_ok(slug):
+                # an allowlisted soccer outcome never opens unguarded
+                if mk.get("guard_logged") != "soccer_no_intl_guard":
+                    mk["guard_logged"] = "soccer_no_intl_guard"
+                    log("intl_guard_block", slug=slug,
+                        why="soccer_no_intl_guard",
+                        label="soccer opening withheld: no international "
+                              "guard to verify the three-way fair")
+                want = None
             if self.guard is not None and want is not None and not blocked:
                 gv = self.guard.verdict(slug, want, tick)
                 if not gv["ok"]:
@@ -12640,6 +12805,9 @@ class Engine:
             out += [s for s in getattr(self, "_scale_watch", ())
                     if s not in out]
         if RN1_SOCCER:
+            if self.guard is not None and getattr(
+                    self.guard, "three_way_check", None) is None:
+                self.guard.three_way_check = self.rn1_soccer_guard_why
             # the three-way sum check needs every outcome's intl mid
             from src import pmus_sports_soccer_fair as SF
             for s_ in list(out):

@@ -1,0 +1,6199 @@
+{
+ "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+ "runs": {
+  "touch | A0 baseline, per-market guard only (28 Nov rules)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 2,
+   "fills": 3,
+   "contracts": "6",
+   "spend": "2.62",
+   "pnl": "-2.620",
+   "matched": "0.000",
+   "residual": "-2.620",
+   "peak_capital": "2.62",
+   "resting_usd": 75.6833,
+   "markout_60s_mean": -0.1083,
+   "decisions": {
+    "placed": 7080,
+    "guard": 8692,
+    "paused": 21140
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "0.52",
+     "pnl": "-0.52",
+     "matched": "0.00",
+     "residual": "-0.52"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 2,
+     "contracts": "4",
+     "spend": "2.10",
+     "pnl": "-2.100",
+     "matched": "0.000",
+     "residual": "-2.100"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-bel1-cer-yrm-2026-11-28-cer",
+     "league": "bel1",
+     "leg": "team",
+     "t": 1795890743.41,
+     "side": "NO",
+     "px": "0.26",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": false,
+     "markout_60s": "0.005"
+    },
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.70",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.325"
+    },
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795892087.5,
+     "side": "YES",
+     "px": "0.35",
+     "qty": "2",
+     "role": "extend",
+     "phase": "inplay",
+     "near_jump": false,
+     "markout_60s": "-0.005"
+    }
+   ],
+   "match_portfolio": {
+    "bel1-cer-yrm-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "cer": {
+       "pos": {
+        "YES": "0",
+        "NO": "2"
+       },
+       "cost": {
+        "YES": "0",
+        "NO": "0.52"
+       }
+      }
+     },
+     "by_result": {
+      "cer": "-0.52",
+      "draw": "1.48",
+      "yrm": "1.48"
+     },
+     "worst": "-0.52",
+     "peak_loss": "0.52",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "cer",
+     "pnl_at_result": "-0.52",
+     "sum_of_markets": "-0.52",
+     "label": "THEORETICAL, PRE-REWARD"
+    },
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 2,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "4",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "2.10",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-2.10",
+      "draw": "-2.10",
+      "ast": "1.90"
+     },
+     "worst": "-2.10",
+     "peak_loss": "2.10",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-2.10",
+     "sum_of_markets": "-2.100",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "touch | A1 baseline + integration guard (three-way, require)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 2,
+   "fills": 3,
+   "contracts": "6",
+   "spend": "2.62",
+   "pnl": "-2.620",
+   "matched": "0.000",
+   "residual": "-2.620",
+   "peak_capital": "2.62",
+   "resting_usd": 65.8532,
+   "markout_60s_mean": -0.1083,
+   "decisions": {
+    "guard_no_fair": 11713,
+    "placed": 5741,
+    "guard": 6490,
+    "paused": 21140
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "0.52",
+     "pnl": "-0.52",
+     "matched": "0.00",
+     "residual": "-0.52"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 2,
+     "contracts": "4",
+     "spend": "2.10",
+     "pnl": "-2.100",
+     "matched": "0.000",
+     "residual": "-2.100"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-bel1-cer-yrm-2026-11-28-cer",
+     "league": "bel1",
+     "leg": "team",
+     "t": 1795890743.41,
+     "side": "NO",
+     "px": "0.26",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": false,
+     "markout_60s": "0.005"
+    },
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.70",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.325"
+    },
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795892087.5,
+     "side": "YES",
+     "px": "0.35",
+     "qty": "2",
+     "role": "extend",
+     "phase": "inplay",
+     "near_jump": false,
+     "markout_60s": "-0.005"
+    }
+   ],
+   "match_portfolio": {
+    "bel1-cer-yrm-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "cer": {
+       "pos": {
+        "YES": "0",
+        "NO": "2"
+       },
+       "cost": {
+        "YES": "0",
+        "NO": "0.52"
+       }
+      }
+     },
+     "by_result": {
+      "cer": "-0.52",
+      "draw": "1.48",
+      "yrm": "1.48"
+     },
+     "worst": "-0.52",
+     "peak_loss": "0.52",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "cer",
+     "pnl_at_result": "-0.52",
+     "sum_of_markets": "-0.52",
+     "label": "THEORETICAL, PRE-REWARD"
+    },
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 2,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "4",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "2.10",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-2.10",
+      "draw": "-2.10",
+      "ast": "1.90"
+     },
+     "worst": "-2.10",
+     "peak_loss": "2.10",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-2.10",
+     "sum_of_markets": "-2.100",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "touch | B0 trading-first 2c, 28 Nov gate": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 9.2651,
+   "markout_60s_mean": null,
+   "decisions": {
+    "tf_no_fair": 8728,
+    "tf_negative_ev": 55846,
+    "guard": 6307,
+    "placed": 5003,
+    "paused": 21663
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "touch | B1 trading-first 2c, integration gate": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 8.7432,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 14286,
+    "tf_negative_ev": 53216,
+    "guard": 5777,
+    "placed": 3693,
+    "paused": 21663
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "touch | C1 B1 + fair-peg (rest at fair-2c, any depth)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 1,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "1.38",
+   "pnl": "-1.38",
+   "matched": "0.00",
+   "residual": "-1.38",
+   "peak_capital": "1.38",
+   "resting_usd": 70.6743,
+   "markout_60s_mean": -0.315,
+   "decisions": {
+    "guard_no_fair": 14169,
+    "tf_pegged": 57692,
+    "placed": 8499,
+    "paused": 21414,
+    "tf_negative_ev": 825,
+    "guard": 222,
+    "tf_no_fair": 404
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "1.38",
+     "pnl": "-1.38",
+     "matched": "0.00",
+     "residual": "-1.38"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.69",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.315"
+    }
+   ],
+   "match_portfolio": {
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "2",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "1.38",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-1.38",
+      "draw": "-1.38",
+      "ast": "0.62"
+     },
+     "worst": "-1.38",
+     "peak_loss": "1.38",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-1.38",
+     "sum_of_markets": "-1.38",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "touch | C2 B1 + deeper-in-pause (no pull)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 16.6375,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 25498,
+    "tf_negative_ev": 53278,
+    "guard": 5783,
+    "placed": 7914
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "touch | C3 B1 + fair-peg + deeper-in-pause": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 1,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "1.38",
+   "pnl": "-1.38",
+   "matched": "0.00",
+   "residual": "-1.38",
+   "peak_capital": "1.38",
+   "resting_usd": 78.5303,
+   "markout_60s_mean": -0.315,
+   "decisions": {
+    "guard_no_fair": 25306,
+    "tf_pegged": 57757,
+    "placed": 12566,
+    "guard": 224,
+    "tf_negative_ev": 826,
+    "tf_no_fair": 404
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "1.38",
+     "pnl": "-1.38",
+     "matched": "0.00",
+     "residual": "-1.38"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.69",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.315"
+    }
+   ],
+   "match_portfolio": {
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "2",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "1.38",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-1.38",
+      "draw": "-1.38",
+      "ast": "0.62"
+     },
+     "worst": "-1.38",
+     "peak_loss": "1.38",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-1.38",
+     "sum_of_markets": "-1.38",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "touch | C4 C1 no pauses at all": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 1,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "1.38",
+   "pnl": "-1.38",
+   "matched": "0.00",
+   "residual": "-1.38",
+   "peak_capital": "1.38",
+   "resting_usd": 78.9021,
+   "markout_60s_mean": -0.315,
+   "decisions": {
+    "guard_no_fair": 26390,
+    "tf_pegged": 63561,
+    "placed": 11587,
+    "guard": 286,
+    "tf_negative_ev": 874,
+    "tf_no_fair": 404
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "1.38",
+     "pnl": "-1.38",
+     "matched": "0.00",
+     "residual": "-1.38"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.69",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.315"
+    }
+   ],
+   "match_portfolio": {
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "2",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "1.38",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-1.38",
+      "draw": "-1.38",
+      "ast": "0.62"
+     },
+     "worst": "-1.38",
+     "peak_loss": "1.38",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-1.38",
+     "sum_of_markets": "-1.38",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "touch | D1 C1 draw legs only": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 17,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 25.1499,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 5156,
+    "tf_pegged": 20242,
+    "placed": 2895,
+    "paused": 6688,
+    "guard": 44,
+    "tf_negative_ev": 223
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 1,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 1,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 1,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 1,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "touch | D2 C1 team legs only": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 33,
+   "markets_traded": 1,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "1.38",
+   "pnl": "-1.38",
+   "matched": "0.00",
+   "residual": "-1.38",
+   "peak_capital": "1.38",
+   "resting_usd": 45.5245,
+   "markout_60s_mean": -0.315,
+   "decisions": {
+    "guard_no_fair": 9013,
+    "tf_pegged": 37450,
+    "placed": 5604,
+    "paused": 14726,
+    "tf_negative_ev": 602,
+    "guard": 178,
+    "tf_no_fair": 404
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 1,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 4,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 2,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "1.38",
+     "pnl": "-1.38",
+     "matched": "0.00",
+     "residual": "-1.38"
+    },
+    "ere": {
+     "markets": 4,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.69",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.315"
+    }
+   ],
+   "match_portfolio": {
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 2,
+     "fills": 1,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "2",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "1.38",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-1.38",
+      "draw": "-1.38",
+      "ast": "0.62"
+     },
+     "worst": "-1.38",
+     "peak_loss": "1.38",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": null,
+     "pnl_at_result": null,
+     "sum_of_markets": "-1.38",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "touch | E1 C1 pre-game frames only": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 30,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 83.2244,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 607,
+    "tf_pegged": 28426,
+    "placed": 338,
+    "tf_negative_ev": 346,
+    "guard": 2
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "touch | E2 C1 in-play frames only": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 44,
+   "markets_traded": 1,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "1.38",
+   "pnl": "-1.38",
+   "matched": "0.00",
+   "residual": "-1.38",
+   "peak_capital": "1.38",
+   "resting_usd": 33.2444,
+   "markout_60s_mean": -0.315,
+   "decisions": {
+    "guard_no_fair": 13562,
+    "tf_pegged": 29266,
+    "placed": 8252,
+    "paused": 21414,
+    "tf_negative_ev": 479,
+    "guard": 220,
+    "tf_no_fair": 404
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "1.38",
+     "pnl": "-1.38",
+     "matched": "0.00",
+     "residual": "-1.38"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.69",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.315"
+    }
+   ],
+   "match_portfolio": {
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "2",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "1.38",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-1.38",
+      "draw": "-1.38",
+      "ast": "0.62"
+     },
+     "worst": "-1.38",
+     "peak_loss": "1.38",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-1.38",
+     "sum_of_markets": "-1.38",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "touch | F1 C1 favourite side only": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 1,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "1.38",
+   "pnl": "-1.38",
+   "matched": "0.00",
+   "residual": "-1.38",
+   "peak_capital": "1.38",
+   "resting_usd": 55.2315,
+   "markout_60s_mean": -0.315,
+   "decisions": {
+    "guard_no_fair": 14169,
+    "tf_pegged": 57692,
+    "tf_side": 27562,
+    "placed": 5708,
+    "paused": 21414,
+    "tf_negative_ev": 825,
+    "guard": 222,
+    "tf_no_fair": 404
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "1.38",
+     "pnl": "-1.38",
+     "matched": "0.00",
+     "residual": "-1.38"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.69",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.315"
+    }
+   ],
+   "match_portfolio": {
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "2",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "1.38",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-1.38",
+      "draw": "-1.38",
+      "ast": "0.62"
+     },
+     "worst": "-1.38",
+     "peak_loss": "1.38",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-1.38",
+     "sum_of_markets": "-1.38",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "touch | F2 C1 no bid into a falling side (60 s, 2 ticks)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 1,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "1.38",
+   "pnl": "-1.38",
+   "matched": "0.00",
+   "residual": "-1.38",
+   "peak_capital": "1.38",
+   "resting_usd": 70.4611,
+   "markout_60s_mean": -0.315,
+   "decisions": {
+    "guard_no_fair": 14169,
+    "tf_pegged": 57692,
+    "placed": 8293,
+    "tf_falling": 1137,
+    "paused": 21414,
+    "tf_negative_ev": 825,
+    "guard": 222,
+    "tf_no_fair": 404
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "1.38",
+     "pnl": "-1.38",
+     "matched": "0.00",
+     "residual": "-1.38"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.69",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.315"
+    }
+   ],
+   "match_portfolio": {
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "2",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "1.38",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-1.38",
+      "draw": "-1.38",
+      "ast": "0.62"
+     },
+     "worst": "-1.38",
+     "peak_loss": "1.38",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-1.38",
+     "sum_of_markets": "-1.38",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "touch | G1 B1 at the touch, depth 0 (EXPLORATORY, not production)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 2,
+   "fills": 2,
+   "contracts": "4",
+   "spend": "2.98",
+   "pnl": "-0.98",
+   "matched": "0.00",
+   "residual": "-0.98",
+   "peak_capital": "2.98",
+   "resting_usd": 32.9636,
+   "markout_60s_mean": -0.1425,
+   "decisions": {
+    "guard_no_fair": 14639,
+    "guard": 34892,
+    "placed": 3045,
+    "tf_negative_ev": 13468,
+    "paused": 21900,
+    "tf_no_fair": 404
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "1.60",
+     "pnl": "0.40",
+     "matched": "0.00",
+     "residual": "0.40"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "1.38",
+     "pnl": "-1.38",
+     "matched": "0.00",
+     "residual": "-1.38"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.69",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.315"
+    },
+    {
+     "slug": "atc-bel1-rch-bev-2026-11-28-rch",
+     "league": "bel1",
+     "leg": "team",
+     "t": 1795901253.85,
+     "side": "NO",
+     "px": "0.80",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": false,
+     "markout_60s": "0.03"
+    }
+   ],
+   "match_portfolio": {
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "2",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "1.38",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-1.38",
+      "draw": "-1.38",
+      "ast": "0.62"
+     },
+     "worst": "-1.38",
+     "peak_loss": "1.38",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-1.38",
+     "sum_of_markets": "-1.38",
+     "label": "THEORETICAL, PRE-REWARD"
+    },
+    "bel1-rch-bev-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "rch": {
+       "pos": {
+        "YES": "0",
+        "NO": "2"
+       },
+       "cost": {
+        "YES": "0",
+        "NO": "1.60"
+       }
+      }
+     },
+     "by_result": {
+      "rch": "-1.60",
+      "draw": "0.40",
+      "bev": "0.40"
+     },
+     "worst": "-1.60",
+     "peak_loss": "1.60",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "0.40",
+     "sum_of_markets": "0.40",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "touch | X1 edge 1c (EXPLORATORY, not a recommendation)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 2,
+   "fills": 3,
+   "contracts": "6",
+   "spend": "2.62",
+   "pnl": "-2.620",
+   "matched": "0.000",
+   "residual": "-2.620",
+   "peak_capital": "2.62",
+   "resting_usd": 62.9577,
+   "markout_60s_mean": -0.1083,
+   "decisions": {
+    "guard_no_fair": 14123,
+    "placed": 6254,
+    "guard": 5735,
+    "paused": 21140,
+    "tf_no_fair": 1064
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "0.52",
+     "pnl": "-0.52",
+     "matched": "0.00",
+     "residual": "-0.52"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 2,
+     "contracts": "4",
+     "spend": "2.10",
+     "pnl": "-2.100",
+     "matched": "0.000",
+     "residual": "-2.100"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-bel1-cer-yrm-2026-11-28-cer",
+     "league": "bel1",
+     "leg": "team",
+     "t": 1795890743.41,
+     "side": "NO",
+     "px": "0.26",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": false,
+     "markout_60s": "0.005"
+    },
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.70",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.325"
+    },
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795892087.5,
+     "side": "YES",
+     "px": "0.35",
+     "qty": "2",
+     "role": "extend",
+     "phase": "inplay",
+     "near_jump": false,
+     "markout_60s": "-0.005"
+    }
+   ],
+   "match_portfolio": {
+    "bel1-cer-yrm-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "cer": {
+       "pos": {
+        "YES": "0",
+        "NO": "2"
+       },
+       "cost": {
+        "YES": "0",
+        "NO": "0.52"
+       }
+      }
+     },
+     "by_result": {
+      "cer": "-0.52",
+      "draw": "1.48",
+      "yrm": "1.48"
+     },
+     "worst": "-0.52",
+     "peak_loss": "0.52",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "cer",
+     "pnl_at_result": "-0.52",
+     "sum_of_markets": "-0.52",
+     "label": "THEORETICAL, PRE-REWARD"
+    },
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 2,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "4",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "2.10",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-2.10",
+      "draw": "-2.10",
+      "ast": "1.90"
+     },
+     "worst": "-2.10",
+     "peak_loss": "2.10",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-2.10",
+     "sum_of_markets": "-2.100",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "touch | X0 edge 0c (EXPLORATORY, not a recommendation)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 2,
+   "fills": 3,
+   "contracts": "6",
+   "spend": "2.62",
+   "pnl": "-2.620",
+   "matched": "0.000",
+   "residual": "-2.620",
+   "peak_capital": "2.62",
+   "resting_usd": 62.9577,
+   "markout_60s_mean": -0.1083,
+   "decisions": {
+    "guard_no_fair": 14123,
+    "placed": 6254,
+    "guard": 5735,
+    "paused": 21140,
+    "tf_no_fair": 1064
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "0.52",
+     "pnl": "-0.52",
+     "matched": "0.00",
+     "residual": "-0.52"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 2,
+     "contracts": "4",
+     "spend": "2.10",
+     "pnl": "-2.100",
+     "matched": "0.000",
+     "residual": "-2.100"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-bel1-cer-yrm-2026-11-28-cer",
+     "league": "bel1",
+     "leg": "team",
+     "t": 1795890743.41,
+     "side": "NO",
+     "px": "0.26",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": false,
+     "markout_60s": "0.005"
+    },
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.70",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.325"
+    },
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795892087.5,
+     "side": "YES",
+     "px": "0.35",
+     "qty": "2",
+     "role": "extend",
+     "phase": "inplay",
+     "near_jump": false,
+     "markout_60s": "-0.005"
+    }
+   ],
+   "match_portfolio": {
+    "bel1-cer-yrm-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "cer": {
+       "pos": {
+        "YES": "0",
+        "NO": "2"
+       },
+       "cost": {
+        "YES": "0",
+        "NO": "0.52"
+       }
+      }
+     },
+     "by_result": {
+      "cer": "-0.52",
+      "draw": "1.48",
+      "yrm": "1.48"
+     },
+     "worst": "-0.52",
+     "peak_loss": "0.52",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "cer",
+     "pnl_at_result": "-0.52",
+     "sum_of_markets": "-0.52",
+     "label": "THEORETICAL, PRE-REWARD"
+    },
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 2,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "4",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "2.10",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-2.10",
+      "draw": "-2.10",
+      "ast": "1.90"
+     },
+     "worst": "-2.10",
+     "peak_loss": "2.10",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-2.10",
+     "sum_of_markets": "-2.100",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "through | A0 baseline, per-market guard only (28 Nov rules)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 1,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "1.40",
+   "pnl": "-1.40",
+   "matched": "0.00",
+   "residual": "-1.40",
+   "peak_capital": "1.40",
+   "resting_usd": 72.6262,
+   "markout_60s_mean": -0.325,
+   "decisions": {
+    "placed": 7079,
+    "guard": 8713,
+    "paused": 21414
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "1.40",
+     "pnl": "-1.40",
+     "matched": "0.00",
+     "residual": "-1.40"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.70",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.325"
+    }
+   ],
+   "match_portfolio": {
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "2",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "1.40",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-1.40",
+      "draw": "-1.40",
+      "ast": "0.60"
+     },
+     "worst": "-1.40",
+     "peak_loss": "1.40",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-1.40",
+     "sum_of_markets": "-1.40",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "through | A1 baseline + integration guard (three-way, require)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 1,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "1.40",
+   "pnl": "-1.40",
+   "matched": "0.00",
+   "residual": "-1.40",
+   "peak_capital": "1.40",
+   "resting_usd": 62.7879,
+   "markout_60s_mean": -0.325,
+   "decisions": {
+    "guard_no_fair": 11757,
+    "placed": 5731,
+    "guard": 6495,
+    "paused": 21414
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "1.40",
+     "pnl": "-1.40",
+     "matched": "0.00",
+     "residual": "-1.40"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.70",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.325"
+    }
+   ],
+   "match_portfolio": {
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "2",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "1.40",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-1.40",
+      "draw": "-1.40",
+      "ast": "0.60"
+     },
+     "worst": "-1.40",
+     "peak_loss": "1.40",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-1.40",
+     "sum_of_markets": "-1.40",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "through | B0 trading-first 2c, 28 Nov gate": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 9.2651,
+   "markout_60s_mean": null,
+   "decisions": {
+    "tf_no_fair": 8728,
+    "tf_negative_ev": 55846,
+    "guard": 6307,
+    "placed": 5003,
+    "paused": 21663
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "through | B1 trading-first 2c, integration gate": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 8.7432,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 14286,
+    "tf_negative_ev": 53216,
+    "guard": 5777,
+    "placed": 3693,
+    "paused": 21663
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "through | C1 B1 + fair-peg (rest at fair-2c, any depth)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 70.3984,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 14286,
+    "tf_pegged": 57946,
+    "placed": 8594,
+    "paused": 21663,
+    "tf_negative_ev": 825,
+    "guard": 222
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "through | C2 B1 + deeper-in-pause (no pull)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 16.6375,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 25498,
+    "tf_negative_ev": 53278,
+    "guard": 5783,
+    "placed": 7914
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "through | C3 B1 + fair-peg + deeper-in-pause": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 78.3037,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 25498,
+    "tf_pegged": 58011,
+    "placed": 12734,
+    "guard": 224,
+    "tf_negative_ev": 826
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "through | C4 C1 no pauses at all": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 78.6755,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 26574,
+    "tf_pegged": 63933,
+    "placed": 11748,
+    "guard": 286,
+    "tf_negative_ev": 874
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "through | D1 C1 draw legs only": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 17,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 25.1499,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 5156,
+    "tf_pegged": 20242,
+    "placed": 2895,
+    "paused": 6688,
+    "guard": 44,
+    "tf_negative_ev": 223
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 1,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 1,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 1,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 1,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "through | D2 C1 team legs only": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 33,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 45.2486,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 9130,
+    "tf_pegged": 37704,
+    "placed": 5699,
+    "paused": 14975,
+    "tf_negative_ev": 602,
+    "guard": 178
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 1,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 4,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 4,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "through | E1 C1 pre-game frames only": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 30,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 83.2244,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 607,
+    "tf_pegged": 28426,
+    "placed": 338,
+    "tf_negative_ev": 346,
+    "guard": 2
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "through | E2 C1 in-play frames only": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 44,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 32.9685,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 13679,
+    "tf_pegged": 29520,
+    "placed": 8347,
+    "paused": 21663,
+    "tf_negative_ev": 479,
+    "guard": 220
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "through | F1 C1 favourite side only": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 54.9557,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 14286,
+    "tf_pegged": 57946,
+    "tf_side": 27558,
+    "placed": 5805,
+    "paused": 21663,
+    "tf_negative_ev": 825,
+    "guard": 222
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "through | F2 C1 no bid into a falling side (60 s, 2 ticks)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 70.1836,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 14286,
+    "tf_pegged": 57946,
+    "placed": 8373,
+    "tf_falling": 1076,
+    "paused": 21663,
+    "tf_negative_ev": 825,
+    "guard": 222
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "through | G1 B1 at the touch, depth 0 (EXPLORATORY, not production)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 0,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "matched": "0",
+   "residual": "0",
+   "peak_capital": "0",
+   "resting_usd": 32.6583,
+   "markout_60s_mean": null,
+   "decisions": {
+    "guard_no_fair": 14711,
+    "guard": 34946,
+    "placed": 3047,
+    "tf_negative_ev": 13510,
+    "paused": 22144
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [],
+   "match_portfolio": {}
+  },
+  "through | X1 edge 1c (EXPLORATORY, not a recommendation)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 1,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "1.40",
+   "pnl": "-1.40",
+   "matched": "0.00",
+   "residual": "-1.40",
+   "peak_capital": "1.40",
+   "resting_usd": 61.8713,
+   "markout_60s_mean": -0.325,
+   "decisions": {
+    "guard_no_fair": 14169,
+    "placed": 6242,
+    "guard": 5740,
+    "paused": 21414,
+    "tf_no_fair": 404
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "1.40",
+     "pnl": "-1.40",
+     "matched": "0.00",
+     "residual": "-1.40"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.70",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.325"
+    }
+   ],
+   "match_portfolio": {
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "2",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "1.40",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-1.40",
+      "draw": "-1.40",
+      "ast": "0.60"
+     },
+     "worst": "-1.40",
+     "peak_loss": "1.40",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-1.40",
+     "sum_of_markets": "-1.40",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  },
+  "through | X0 edge 0c (EXPLORATORY, not a recommendation)": {
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills",
+   "markets": 50,
+   "markets_traded": 1,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "1.40",
+   "pnl": "-1.40",
+   "matched": "0.00",
+   "residual": "-1.40",
+   "peak_capital": "1.40",
+   "resting_usd": 61.8713,
+   "markout_60s_mean": -0.325,
+   "decisions": {
+    "guard_no_fair": 14169,
+    "placed": 6242,
+    "guard": 5740,
+    "paused": 21414,
+    "tf_no_fair": 404
+   },
+   "by_league": {
+    "bel1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bra": {
+     "markets": 2,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "bun": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "ecu1": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "epl": {
+     "markets": 3,
+     "traded": 1,
+     "fills": 1,
+     "contracts": "2",
+     "spend": "1.40",
+     "pnl": "-1.40",
+     "matched": "0.00",
+     "residual": "-1.40"
+    },
+    "ere": {
+     "markets": 6,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "lal": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "sea": {
+     "markets": 9,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    },
+    "swe2": {
+     "markets": 3,
+     "traded": 0,
+     "fills": 0,
+     "contracts": "0",
+     "spend": "0",
+     "pnl": "0",
+     "matched": "0",
+     "residual": "0"
+    }
+   },
+   "fill_list": [
+    {
+     "slug": "atc-epl-ips-ast-2026-11-28-ast",
+     "league": "epl",
+     "leg": "team",
+     "t": 1795891451.47,
+     "side": "YES",
+     "px": "0.70",
+     "qty": "2",
+     "role": "open",
+     "phase": "inplay",
+     "near_jump": true,
+     "markout_60s": "-0.325"
+    }
+   ],
+   "match_portfolio": {
+    "epl-ips-ast-2026-11-28": {
+     "legs_replayed": 3,
+     "fills": 1,
+     "holdings": {
+      "ast": {
+       "pos": {
+        "YES": "2",
+        "NO": "0"
+       },
+       "cost": {
+        "YES": "1.40",
+        "NO": "0"
+       }
+      }
+     },
+     "by_result": {
+      "ips": "-1.40",
+      "draw": "-1.40",
+      "ast": "0.60"
+     },
+     "worst": "-1.40",
+     "peak_loss": "1.40",
+     "dutch_sets": "0",
+     "dutch_locked_pnl": "0",
+     "result": "draw",
+     "pnl_at_result": "-1.40",
+     "sum_of_markets": "-1.40",
+     "label": "THEORETICAL, PRE-REWARD"
+    }
+   }
+  }
+ },
+ "oos": {
+  "touch | edge2c | half A": {
+   "markets": 27,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "markout_60s_mean": null
+  },
+  "touch | edge2c | half B": {
+   "markets": 23,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "markout_60s_mean": null
+  },
+  "through | edge2c | half A": {
+   "markets": 27,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "markout_60s_mean": null
+  },
+  "through | edge2c | half B": {
+   "markets": 23,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "markout_60s_mean": null
+  },
+  "touch | edge1c | half A": {
+   "markets": 27,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "0.52",
+   "pnl": "-0.52",
+   "markout_60s_mean": 0.005
+  },
+  "touch | edge1c | half B": {
+   "markets": 23,
+   "fills": 2,
+   "contracts": "4",
+   "spend": "2.10",
+   "pnl": "-2.100",
+   "markout_60s_mean": -0.165
+  },
+  "through | edge1c | half A": {
+   "markets": 27,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "markout_60s_mean": null
+  },
+  "through | edge1c | half B": {
+   "markets": 23,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "1.40",
+   "pnl": "-1.40",
+   "markout_60s_mean": -0.325
+  },
+  "touch | edge0c | half A": {
+   "markets": 27,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "0.52",
+   "pnl": "-0.52",
+   "markout_60s_mean": 0.005
+  },
+  "touch | edge0c | half B": {
+   "markets": 23,
+   "fills": 2,
+   "contracts": "4",
+   "spend": "2.10",
+   "pnl": "-2.100",
+   "markout_60s_mean": -0.165
+  },
+  "through | edge0c | half A": {
+   "markets": 27,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "markout_60s_mean": null
+  },
+  "through | edge0c | half B": {
+   "markets": 23,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "1.40",
+   "pnl": "-1.40",
+   "markout_60s_mean": -0.325
+  },
+  "touch | edge2c_fair_peg | half A": {
+   "markets": 27,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "markout_60s_mean": null
+  },
+  "touch | edge2c_fair_peg | half B": {
+   "markets": 23,
+   "fills": 1,
+   "contracts": "2",
+   "spend": "1.38",
+   "pnl": "-1.38",
+   "markout_60s_mean": -0.315
+  },
+  "through | edge2c_fair_peg | half A": {
+   "markets": 27,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "markout_60s_mean": null
+  },
+  "through | edge2c_fair_peg | half B": {
+   "markets": 23,
+   "fills": 0,
+   "contracts": "0",
+   "spend": "0",
+   "pnl": "0",
+   "markout_60s_mean": null
+  }
+ },
+ "depth": {
+  "bel1": {
+   "frame_sides": 25737,
+   "k_share": {
+    "1": 0.194,
+    "2": 0.7365,
+    "3": 0.0557,
+    "4-5": 0.0015,
+    "<=0": 0.0124
+   },
+   "tf_slot_share": 0.2063,
+   "queue_at_touch_median": 2329.0,
+   "reach60_touch": 0.00307,
+   "reach60_through": 0.00113,
+   "reach300_touch": 0.05218,
+   "reach300_through": 0.03116,
+   "reach300_touch_n": 1343,
+   "reach300_still_resting_n": 8,
+   "reach300_still_resting_share_of_reaches": 0.006,
+   "reach_markout_60s_mean": -0.0451,
+   "reach_markout_60s_share_negative": 0.77,
+   "by_phase": {
+    "inplay": {
+     "n": 15661,
+     "tf_slot": 3636,
+     "reach300_touch": 1343
+    },
+    "pregame": {
+     "n": 10076,
+     "tf_slot": 1674,
+     "reach300_touch": 0
+    }
+   },
+   "by_leg": {
+    "team": {
+     "n": 16496,
+     "tf_slot": 2927,
+     "reach300_touch": 782
+    },
+    "draw": {
+     "n": 9241,
+     "tf_slot": 2383,
+     "reach300_touch": 561
+    }
+   },
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills"
+  },
+  "bra": {
+   "frame_sides": 0,
+   "k_share": {},
+   "tf_slot_share": 0.0,
+   "queue_at_touch_median": null,
+   "reach60_touch": 0.0,
+   "reach60_through": 0.0,
+   "reach300_touch": 0.0,
+   "reach300_through": 0.0,
+   "reach300_touch_n": 0,
+   "reach300_still_resting_n": 0,
+   "reach300_still_resting_share_of_reaches": null,
+   "reach_markout_60s_mean": null,
+   "reach_markout_60s_share_negative": null,
+   "by_phase": {},
+   "by_leg": {},
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills"
+  },
+  "bun": {
+   "frame_sides": 6776,
+   "k_share": {
+    "1": 0.084,
+    "2": 0.8321,
+    "3": 0.084
+   },
+   "tf_slot_share": 0.084,
+   "queue_at_touch_median": 36424.0,
+   "reach60_touch": 0.0,
+   "reach60_through": 0.0,
+   "reach300_touch": 0.0,
+   "reach300_through": 0.0,
+   "reach300_touch_n": 0,
+   "reach300_still_resting_n": 0,
+   "reach300_still_resting_share_of_reaches": null,
+   "reach_markout_60s_mean": null,
+   "reach_markout_60s_share_negative": null,
+   "by_phase": {
+    "pregame": {
+     "n": 6776,
+     "tf_slot": 569,
+     "reach300_touch": 0
+    }
+   },
+   "by_leg": {
+    "team": {
+     "n": 4518,
+     "tf_slot": 569,
+     "reach300_touch": 0
+    },
+    "draw": {
+     "n": 2258,
+     "tf_slot": 0,
+     "reach300_touch": 0
+    }
+   },
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills"
+  },
+  "ecu1": {
+   "frame_sides": 18310,
+   "k_share": {
+    "1": 0.2762,
+    "2": 0.5792,
+    "3": 0.0707,
+    "4-5": 0.0076,
+    "<=0": 0.0662
+   },
+   "tf_slot_share": 0.3424,
+   "queue_at_touch_median": 2192.0,
+   "reach60_touch": 0.01163,
+   "reach60_through": 0.00481,
+   "reach300_touch": 0.06865,
+   "reach300_through": 0.03719,
+   "reach300_touch_n": 1257,
+   "reach300_still_resting_n": 32,
+   "reach300_still_resting_share_of_reaches": 0.0255,
+   "reach_markout_60s_mean": -0.0411,
+   "reach_markout_60s_share_negative": 0.604,
+   "by_phase": {
+    "inplay": {
+     "n": 10938,
+     "tf_slot": 4754,
+     "reach300_touch": 1257
+    },
+    "pregame": {
+     "n": 7372,
+     "tf_slot": 1516,
+     "reach300_touch": 0
+    }
+   },
+   "by_leg": {
+    "team": {
+     "n": 12095,
+     "tf_slot": 4250,
+     "reach300_touch": 1057
+    },
+    "draw": {
+     "n": 6215,
+     "tf_slot": 2020,
+     "reach300_touch": 200
+    }
+   },
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills"
+  },
+  "epl": {
+   "frame_sides": 6515,
+   "k_share": {
+    "1": 0.13,
+    "2": 0.6893,
+    "3": 0.1294,
+    "4-5": 0.0212,
+    "6+": 0.0009,
+    "<=0": 0.0292
+   },
+   "tf_slot_share": 0.1592,
+   "queue_at_touch_median": 17331.1,
+   "reach60_touch": 0.0462,
+   "reach60_through": 0.02087,
+   "reach300_touch": 0.26032,
+   "reach300_through": 0.16946,
+   "reach300_touch_n": 1696,
+   "reach300_still_resting_n": 104,
+   "reach300_still_resting_share_of_reaches": 0.0613,
+   "reach_markout_60s_mean": -0.0315,
+   "reach_markout_60s_share_negative": 0.638,
+   "by_phase": {
+    "inplay": {
+     "n": 6515,
+     "tf_slot": 1037,
+     "reach300_touch": 1696
+    }
+   },
+   "by_leg": {
+    "team": {
+     "n": 4243,
+     "tf_slot": 660,
+     "reach300_touch": 1011
+    },
+    "draw": {
+     "n": 2272,
+     "tf_slot": 377,
+     "reach300_touch": 685
+    }
+   },
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills"
+  },
+  "ere": {
+   "frame_sides": 11062,
+   "k_share": {
+    "1": 0.1405,
+    "2": 0.7234,
+    "3": 0.1059,
+    "4-5": 0.0028,
+    "6+": 0.0001,
+    "<=0": 0.0273
+   },
+   "tf_slot_share": 0.1678,
+   "queue_at_touch_median": 2664.0,
+   "reach60_touch": 0.01455,
+   "reach60_through": 0.01139,
+   "reach300_touch": 0.11634,
+   "reach300_through": 0.0998,
+   "reach300_touch_n": 1287,
+   "reach300_still_resting_n": 7,
+   "reach300_still_resting_share_of_reaches": 0.0054,
+   "reach_markout_60s_mean": -0.079,
+   "reach_markout_60s_share_negative": 0.904,
+   "by_phase": {
+    "inplay": {
+     "n": 7362,
+     "tf_slot": 1561,
+     "reach300_touch": 1287
+    },
+    "pregame": {
+     "n": 3700,
+     "tf_slot": 295,
+     "reach300_touch": 0
+    }
+   },
+   "by_leg": {
+    "team": {
+     "n": 7585,
+     "tf_slot": 1376,
+     "reach300_touch": 821
+    },
+    "draw": {
+     "n": 3477,
+     "tf_slot": 480,
+     "reach300_touch": 466
+    }
+   },
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills"
+  },
+  "lal": {
+   "frame_sides": 2795,
+   "k_share": {
+    "1": 0.1306,
+    "2": 0.7116,
+    "3": 0.1463,
+    "4-5": 0.0057,
+    "<=0": 0.0057
+   },
+   "tf_slot_share": 0.1363,
+   "queue_at_touch_median": 29358.8,
+   "reach60_touch": 0.00465,
+   "reach60_through": 0.00465,
+   "reach300_touch": 0.0644,
+   "reach300_through": 0.03041,
+   "reach300_touch_n": 180,
+   "reach300_still_resting_n": 0,
+   "reach300_still_resting_share_of_reaches": 0.0,
+   "reach_markout_60s_mean": -0.0114,
+   "reach_markout_60s_share_negative": 1.0,
+   "by_phase": {
+    "inplay": {
+     "n": 2795,
+     "tf_slot": 381,
+     "reach300_touch": 180
+    }
+   },
+   "by_leg": {
+    "team": {
+     "n": 1675,
+     "tf_slot": 283,
+     "reach300_touch": 147
+    },
+    "draw": {
+     "n": 1120,
+     "tf_slot": 98,
+     "reach300_touch": 33
+    }
+   },
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills"
+  },
+  "sea": {
+   "frame_sides": 9677,
+   "k_share": {
+    "1": 0.1455,
+    "2": 0.7444,
+    "3": 0.0894,
+    "4-5": 0.0054,
+    "<=0": 0.0153
+   },
+   "tf_slot_share": 0.1608,
+   "queue_at_touch_median": 16574.8,
+   "reach60_touch": 0.00496,
+   "reach60_through": 0.00176,
+   "reach300_touch": 0.05157,
+   "reach300_through": 0.02418,
+   "reach300_touch_n": 499,
+   "reach300_still_resting_n": 4,
+   "reach300_still_resting_share_of_reaches": 0.008,
+   "reach_markout_60s_mean": -0.0173,
+   "reach_markout_60s_share_negative": 0.629,
+   "by_phase": {
+    "pregame": {
+     "n": 4407,
+     "tf_slot": 483,
+     "reach300_touch": 0
+    },
+    "inplay": {
+     "n": 5270,
+     "tf_slot": 1073,
+     "reach300_touch": 499
+    }
+   },
+   "by_leg": {
+    "team": {
+     "n": 6673,
+     "tf_slot": 1150,
+     "reach300_touch": 424
+    },
+    "draw": {
+     "n": 3004,
+     "tf_slot": 406,
+     "reach300_touch": 75
+    }
+   },
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills"
+  },
+  "swe2": {
+   "frame_sides": 1906,
+   "k_share": {
+    "1": 0.3295,
+    "2": 0.6086,
+    "3": 0.021,
+    "<=0": 0.0409
+   },
+   "tf_slot_share": 0.3704,
+   "queue_at_touch_median": 881.0,
+   "reach60_touch": 0.0,
+   "reach60_through": 0.0,
+   "reach300_touch": 0.03043,
+   "reach300_through": 0.02308,
+   "reach300_touch_n": 58,
+   "reach300_still_resting_n": 0,
+   "reach300_still_resting_share_of_reaches": 0.0,
+   "reach_markout_60s_mean": -0.1112,
+   "reach_markout_60s_share_negative": 1.0,
+   "by_phase": {
+    "pregame": {
+     "n": 1474,
+     "tf_slot": 494,
+     "reach300_touch": 0
+    },
+    "inplay": {
+     "n": 432,
+     "tf_slot": 212,
+     "reach300_touch": 58
+    }
+   },
+   "by_leg": {
+    "team": {
+     "n": 1171,
+     "tf_slot": 601,
+     "reach300_touch": 33
+    },
+    "draw": {
+     "n": 735,
+     "tf_slot": 105,
+     "reach300_touch": 25
+    }
+   },
+   "label": "THEORETICAL, PRE-REWARD: recorded books, modelled fills"
+  }
+ },
+ "gate": {
+  "legacy_28nov": {
+   "swe2-osk-esk-2026-11-28": {
+    "siblings_missing": 142,
+    "frames": 142,
+    "fair_ok_share": 0.0
+   },
+   "lal-bet-ray-2026-11-28": {
+    "fair_ok": 1699,
+    "leg_missing": 2,
+    "unsettled": 24,
+    "frames": 1725,
+    "fair_ok_share": 0.9849
+   },
+   "sea-fro-par-2026-11-28": {
+    "fair_ok": 1705,
+    "leg_missing": 2,
+    "unsettled": 18,
+    "frames": 1725,
+    "fair_ok_share": 0.9884
+   },
+   "swe2-nor-lbk-2026-11-28": {
+    "fair_ok": 1407,
+    "leg_missing": 2,
+    "sum_inconsistent": 128,
+    "unsettled": 189,
+    "frames": 1726,
+    "fair_ok_share": 0.8152
+   },
+   "bun-koe-elv-2026-11-28": {
+    "fair_ok": 1714,
+    "leg_missing": 2,
+    "unsettled": 10,
+    "frames": 1726,
+    "fair_ok_share": 0.993
+   },
+   "bun-scp-s04-2026-11-28": {
+    "fair_ok": 1714,
+    "leg_missing": 2,
+    "unsettled": 10,
+    "frames": 1726,
+    "fair_ok_share": 0.993
+   },
+   "ecu1-uni-ind-2026-11-28": {
+    "fair_ok": 813,
+    "leg_missing": 72,
+    "sum_inconsistent": 83,
+    "unsettled": 731,
+    "frames": 1699,
+    "fair_ok_share": 0.4785
+   },
+   "sea-tor-laz-2026-11-28": {
+    "fair_ok": 2635,
+    "leg_missing": 338,
+    "sum_inconsistent": 2,
+    "unsettled": 169,
+    "frames": 3144,
+    "fair_ok_share": 0.8381
+   },
+   "bel1-cer-yrm-2026-11-28": {
+    "fair_ok": 2716,
+    "leg_missing": 262,
+    "sum_inconsistent": 133,
+    "unsettled": 464,
+    "frames": 3575,
+    "fair_ok_share": 0.7597
+   },
+   "epl-ips-ast-2026-11-28": {
+    "fair_ok": 4354,
+    "leg_missing": 10,
+    "sum_inconsistent": 6,
+    "unsettled": 595,
+    "frames": 4965,
+    "fair_ok_share": 0.8769
+   },
+   "ere-psv-goa-2026-11-28": {
+    "fair_ok": 1312,
+    "leg_missing": 2469,
+    "sum_inconsistent": 8,
+    "unsettled": 175,
+    "frames": 3964,
+    "fair_ok_share": 0.331
+   },
+   "ecu1-mac-ldu-2026-11-28": {
+    "fair_ok": 6385,
+    "leg_missing": 266,
+    "sum_inconsistent": 160,
+    "unsettled": 1262,
+    "frames": 8073,
+    "fair_ok_share": 0.7909
+   },
+   "bel1-lom-zul-2026-11-28": {
+    "fair_ok": 7388,
+    "leg_missing": 322,
+    "sum_inconsistent": 510,
+    "unsettled": 1114,
+    "frames": 9334,
+    "fair_ok_share": 0.7915
+   },
+   "bel1-rch-bev-2026-11-28": {
+    "fair_ok": 7896,
+    "leg_missing": 133,
+    "sum_inconsistent": 369,
+    "unsettled": 1162,
+    "frames": 9560,
+    "fair_ok_share": 0.8259
+   },
+   "sea-int-gen-2026-11-28": {
+    "fair_ok": 5099,
+    "leg_missing": 244,
+    "sum_inconsistent": 3,
+    "unsettled": 272,
+    "frames": 5618,
+    "fair_ok_share": 0.9076
+   },
+   "ere-cam-spa-2026-11-28": {
+    "fair_ok": 7165,
+    "leg_missing": 37,
+    "sum_inconsistent": 241,
+    "unsettled": 1218,
+    "frames": 8661,
+    "fair_ok_share": 0.8273
+   },
+   "ecu1-bsc-sda-2026-11-29": {
+    "fair_ok": 6016,
+    "leg_missing": 2,
+    "sum_inconsistent": 36,
+    "unsettled": 972,
+    "frames": 7026,
+    "fair_ok_share": 0.8562
+   },
+   "bra-bot-bah-2026-11-28": {
+    "siblings_missing": 140,
+    "frames": 140,
+    "fair_ok_share": 0.0
+   }
+  },
+  "integration_tf": {
+   "swe2-osk-esk-2026-11-28": {
+    "siblings_missing": 142,
+    "frames": 142,
+    "fair_ok_share": 0.0
+   },
+   "lal-bet-ray-2026-11-28": {
+    "break_hold": 29,
+    "fair_ok": 1680,
+    "leg_missing": 2,
+    "unsettled": 14,
+    "frames": 1725,
+    "fair_ok_share": 0.9739
+   },
+   "sea-fro-par-2026-11-28": {
+    "break_hold": 31,
+    "fair_ok": 1684,
+    "leg_missing": 2,
+    "unsettled": 8,
+    "frames": 1725,
+    "fair_ok_share": 0.9762
+   },
+   "swe2-nor-lbk-2026-11-28": {
+    "break_hold": 330,
+    "fair_ok": 1168,
+    "leg_missing": 2,
+    "leg_wide": 214,
+    "unsettled": 12,
+    "frames": 1726,
+    "fair_ok_share": 0.6767
+   },
+   "bun-koe-elv-2026-11-28": {
+    "break_hold": 30,
+    "fair_ok": 1694,
+    "leg_missing": 2,
+    "frames": 1726,
+    "fair_ok_share": 0.9815
+   },
+   "bun-scp-s04-2026-11-28": {
+    "break_hold": 30,
+    "fair_ok": 1694,
+    "leg_missing": 2,
+    "frames": 1726,
+    "fair_ok_share": 0.9815
+   },
+   "ecu1-uni-ind-2026-11-28": {
+    "break_hold": 93,
+    "fair_ok": 25,
+    "leg_missing": 72,
+    "leg_wide": 1496,
+    "sum_inconsistent": 2,
+    "unsettled": 11,
+    "frames": 1699,
+    "fair_ok_share": 0.0147
+   },
+   "sea-tor-laz-2026-11-28": {
+    "break_hold": 117,
+    "fair_ok": 2552,
+    "leg_missing": 338,
+    "leg_wide": 11,
+    "unsettled": 126,
+    "frames": 3144,
+    "fair_ok_share": 0.8117
+   },
+   "bel1-cer-yrm-2026-11-28": {
+    "break_hold": 724,
+    "fair_ok": 2248,
+    "leg_missing": 262,
+    "leg_wide": 299,
+    "unsettled": 42,
+    "frames": 3575,
+    "fair_ok_share": 0.6288
+   },
+   "epl-ips-ast-2026-11-28": {
+    "break_hold": 124,
+    "fair_ok": 4277,
+    "leg_missing": 10,
+    "leg_wide": 18,
+    "sum_inconsistent": 2,
+    "unsettled": 534,
+    "frames": 4965,
+    "fair_ok_share": 0.8614
+   },
+   "ere-psv-goa-2026-11-28": {
+    "break_hold": 239,
+    "fair_ok": 1132,
+    "leg_missing": 2469,
+    "leg_wide": 42,
+    "sum_inconsistent": 2,
+    "unsettled": 80,
+    "frames": 3964,
+    "fair_ok_share": 0.2856
+   },
+   "ecu1-mac-ldu-2026-11-28": {
+    "break_hold": 1189,
+    "fair_ok": 5530,
+    "leg_missing": 266,
+    "leg_wide": 480,
+    "sum_inconsistent": 11,
+    "unsettled": 597,
+    "frames": 8073,
+    "fair_ok_share": 0.685
+   },
+   "bel1-lom-zul-2026-11-28": {
+    "break_hold": 1733,
+    "fair_ok": 6165,
+    "leg_missing": 322,
+    "leg_wide": 1022,
+    "sum_inconsistent": 2,
+    "unsettled": 90,
+    "frames": 9334,
+    "fair_ok_share": 0.6605
+   },
+   "bel1-rch-bev-2026-11-28": {
+    "break_hold": 1619,
+    "fair_ok": 6830,
+    "leg_missing": 133,
+    "leg_wide": 819,
+    "sum_inconsistent": 1,
+    "unsettled": 158,
+    "frames": 9560,
+    "fair_ok_share": 0.7144
+   },
+   "sea-int-gen-2026-11-28": {
+    "break_hold": 88,
+    "fair_ok": 5045,
+    "leg_missing": 244,
+    "sum_inconsistent": 3,
+    "unsettled": 238,
+    "frames": 5618,
+    "fair_ok_share": 0.898
+   },
+   "ere-cam-spa-2026-11-28": {
+    "break_hold": 1850,
+    "fair_ok": 5944,
+    "leg_missing": 37,
+    "leg_wide": 619,
+    "sum_inconsistent": 17,
+    "unsettled": 194,
+    "frames": 8661,
+    "fair_ok_share": 0.6863
+   },
+   "ecu1-bsc-sda-2026-11-29": {
+    "break_hold": 1054,
+    "fair_ok": 5144,
+    "leg_missing": 2,
+    "leg_wide": 344,
+    "sum_inconsistent": 6,
+    "unsettled": 476,
+    "frames": 7026,
+    "fair_ok_share": 0.7321
+   },
+   "bra-bot-bah-2026-11-28": {
+    "siblings_missing": 140,
+    "frames": 140,
+    "fair_ok_share": 0.0
+   }
+  },
+  "integration_baseline": {
+   "swe2-osk-esk-2026-11-28": {
+    "siblings_missing": 142,
+    "frames": 142,
+    "fair_ok_share": 0.0
+   },
+   "lal-bet-ray-2026-11-28": {
+    "break_hold": 29,
+    "fair_ok": 1694,
+    "leg_missing": 2,
+    "frames": 1725,
+    "fair_ok_share": 0.982
+   },
+   "sea-fro-par-2026-11-28": {
+    "break_hold": 31,
+    "fair_ok": 1692,
+    "leg_missing": 2,
+    "frames": 1725,
+    "fair_ok_share": 0.9809
+   },
+   "swe2-nor-lbk-2026-11-28": {
+    "break_hold": 330,
+    "fair_ok": 1180,
+    "leg_missing": 2,
+    "leg_wide": 214,
+    "frames": 1726,
+    "fair_ok_share": 0.6837
+   },
+   "bun-koe-elv-2026-11-28": {
+    "break_hold": 30,
+    "fair_ok": 1694,
+    "leg_missing": 2,
+    "frames": 1726,
+    "fair_ok_share": 0.9815
+   },
+   "bun-scp-s04-2026-11-28": {
+    "break_hold": 30,
+    "fair_ok": 1694,
+    "leg_missing": 2,
+    "frames": 1726,
+    "fair_ok_share": 0.9815
+   },
+   "ecu1-uni-ind-2026-11-28": {
+    "break_hold": 93,
+    "fair_ok": 36,
+    "leg_missing": 72,
+    "leg_wide": 1496,
+    "sum_inconsistent": 2,
+    "frames": 1699,
+    "fair_ok_share": 0.0212
+   },
+   "sea-tor-laz-2026-11-28": {
+    "break_hold": 117,
+    "fair_ok": 2678,
+    "leg_missing": 338,
+    "leg_wide": 11,
+    "frames": 3144,
+    "fair_ok_share": 0.8518
+   },
+   "bel1-cer-yrm-2026-11-28": {
+    "break_hold": 724,
+    "fair_ok": 2290,
+    "leg_missing": 262,
+    "leg_wide": 299,
+    "frames": 3575,
+    "fair_ok_share": 0.6406
+   },
+   "epl-ips-ast-2026-11-28": {
+    "break_hold": 124,
+    "fair_ok": 4811,
+    "leg_missing": 10,
+    "leg_wide": 18,
+    "sum_inconsistent": 2,
+    "frames": 4965,
+    "fair_ok_share": 0.969
+   },
+   "ere-psv-goa-2026-11-28": {
+    "break_hold": 239,
+    "fair_ok": 1212,
+    "leg_missing": 2469,
+    "leg_wide": 42,
+    "sum_inconsistent": 2,
+    "frames": 3964,
+    "fair_ok_share": 0.3058
+   },
+   "ecu1-mac-ldu-2026-11-28": {
+    "break_hold": 1189,
+    "fair_ok": 6127,
+    "leg_missing": 266,
+    "leg_wide": 480,
+    "sum_inconsistent": 11,
+    "frames": 8073,
+    "fair_ok_share": 0.7589
+   },
+   "bel1-lom-zul-2026-11-28": {
+    "break_hold": 1733,
+    "fair_ok": 6255,
+    "leg_missing": 322,
+    "leg_wide": 1022,
+    "sum_inconsistent": 2,
+    "frames": 9334,
+    "fair_ok_share": 0.6701
+   },
+   "bel1-rch-bev-2026-11-28": {
+    "break_hold": 1619,
+    "fair_ok": 6988,
+    "leg_missing": 133,
+    "leg_wide": 819,
+    "sum_inconsistent": 1,
+    "frames": 9560,
+    "fair_ok_share": 0.731
+   },
+   "sea-int-gen-2026-11-28": {
+    "break_hold": 88,
+    "fair_ok": 5283,
+    "leg_missing": 244,
+    "sum_inconsistent": 3,
+    "frames": 5618,
+    "fair_ok_share": 0.9404
+   },
+   "ere-cam-spa-2026-11-28": {
+    "break_hold": 1850,
+    "fair_ok": 6138,
+    "leg_missing": 37,
+    "leg_wide": 619,
+    "sum_inconsistent": 17,
+    "frames": 8661,
+    "fair_ok_share": 0.7087
+   },
+   "ecu1-bsc-sda-2026-11-29": {
+    "break_hold": 1054,
+    "fair_ok": 5620,
+    "leg_missing": 2,
+    "leg_wide": 344,
+    "sum_inconsistent": 6,
+    "frames": 7026,
+    "fair_ok_share": 0.7999
+   },
+   "bra-bot-bah-2026-11-28": {
+    "siblings_missing": 140,
+    "frames": 140,
+    "fair_ok_share": 0.0
+   }
+  }
+ },
+ "gate_totals": {
+  "legacy_28nov": {
+   "siblings_missing": 282,
+   "frames": 74529,
+   "fair_ok": 60018,
+   "leg_missing": 4165,
+   "unsettled": 8385,
+   "sum_inconsistent": 1679
+  },
+  "integration_tf": {
+   "siblings_missing": 282,
+   "frames": 74529,
+   "break_hold": 9280,
+   "fair_ok": 52812,
+   "leg_missing": 4165,
+   "unsettled": 2580,
+   "leg_wide": 5364,
+   "sum_inconsistent": 46
+  },
+  "integration_baseline": {
+   "siblings_missing": 282,
+   "frames": 74529,
+   "break_hold": 9280,
+   "fair_ok": 55392,
+   "leg_missing": 4165,
+   "leg_wide": 5364,
+   "sum_inconsistent": 46
+  }
+ },
+ "sum_consistency": {
+  "swe2-osk-esk-2026-11-28": {
+   "outcomes_recorded": 2
+  },
+  "lal-bet-ray-2026-11-28": {
+   "buckets_all_three": 346,
+   "share_within_tol": 1.0,
+   "median_abs_dev": 0.005,
+   "max_abs_dev": 0.025
+  },
+  "sea-fro-par-2026-11-28": {
+   "buckets_all_three": 346,
+   "share_within_tol": 1.0,
+   "median_abs_dev": 0.005,
+   "max_abs_dev": 0.015
+  },
+  "swe2-nor-lbk-2026-11-28": {
+   "buckets_all_three": 346,
+   "share_within_tol": 0.9393,
+   "median_abs_dev": 0.0025,
+   "max_abs_dev": 0.48
+  },
+  "bun-koe-elv-2026-11-28": {
+   "buckets_all_three": 346,
+   "share_within_tol": 1.0,
+   "median_abs_dev": 0.005,
+   "max_abs_dev": 0.005
+  },
+  "bun-scp-s04-2026-11-28": {
+   "buckets_all_three": 346,
+   "share_within_tol": 1.0,
+   "median_abs_dev": 0.005,
+   "max_abs_dev": 0.015
+  },
+  "ecu1-uni-ind-2026-11-28": {
+   "buckets_all_three": 327,
+   "share_within_tol": 0.9541,
+   "median_abs_dev": 0.01,
+   "max_abs_dev": 0.39
+  },
+  "sea-tor-laz-2026-11-28": {
+   "buckets_all_three": 559,
+   "share_within_tol": 1.0,
+   "median_abs_dev": 0.003,
+   "max_abs_dev": 0.0275
+  },
+  "bel1-cer-yrm-2026-11-28": {
+   "buckets_all_three": 662,
+   "share_within_tol": 0.9728,
+   "median_abs_dev": 0.005,
+   "max_abs_dev": 0.18
+  },
+  "epl-ips-ast-2026-11-28": {
+   "buckets_all_three": 992,
+   "share_within_tol": 1.0,
+   "median_abs_dev": 0.005,
+   "max_abs_dev": 0.035
+  },
+  "ere-psv-goa-2026-11-28": {
+   "buckets_all_three": 298,
+   "share_within_tol": 0.9933,
+   "median_abs_dev": 0.005,
+   "max_abs_dev": 0.06
+  },
+  "ecu1-mac-ldu-2026-11-28": {
+   "buckets_all_three": 1561,
+   "share_within_tol": 0.9808,
+   "median_abs_dev": 0.005,
+   "max_abs_dev": 0.165
+  },
+  "bel1-lom-zul-2026-11-28": {
+   "buckets_all_three": 1803,
+   "share_within_tol": 0.954,
+   "median_abs_dev": 0.005,
+   "max_abs_dev": 0.2665
+  },
+  "bel1-rch-bev-2026-11-28": {
+   "buckets_all_three": 1890,
+   "share_within_tol": 0.9646,
+   "median_abs_dev": 0.005,
+   "max_abs_dev": 0.265
+  },
+  "sea-int-gen-2026-11-28": {
+   "buckets_all_three": 1074,
+   "share_within_tol": 1.0,
+   "median_abs_dev": 0.005,
+   "max_abs_dev": 0.035
+  },
+  "ere-cam-spa-2026-11-28": {
+   "buckets_all_three": 1727,
+   "share_within_tol": 0.9803,
+   "median_abs_dev": 0.005,
+   "max_abs_dev": 0.155
+  },
+  "ecu1-bsc-sda-2026-11-29": {
+   "buckets_all_three": 1406,
+   "share_within_tol": 0.9957,
+   "median_abs_dev": 0.005,
+   "max_abs_dev": 0.145
+  },
+  "bra-bot-bah-2026-11-28": {
+   "outcomes_recorded": 2
+  }
+ },
+ "gate_audit": {
+  "legacy_28nov": {
+   "swe2-osk-esk-2026-11-28": {
+    "far": 29,
+    "far_with_fair": 0,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 0,
+    "far_other": 29
+   },
+   "swe2-nor-lbk-2026-11-28": {
+    "far": 172,
+    "far_with_fair": 28,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 81,
+    "far_other": 63
+   },
+   "ecu1-uni-ind-2026-11-28": {
+    "far": 144,
+    "far_with_fair": 39,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 30,
+    "far_other": 75
+   },
+   "sea-tor-laz-2026-11-28": {
+    "far": 28,
+    "far_with_fair": 1,
+    "far_with_fair_us_tight": 1,
+    "far_sum_inconsistent": 2,
+    "far_other": 25
+   },
+   "bel1-cer-yrm-2026-11-28": {
+    "far": 178,
+    "far_with_fair": 42,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 56,
+    "far_other": 80
+   },
+   "epl-ips-ast-2026-11-28": {
+    "far": 56,
+    "far_with_fair": 21,
+    "far_with_fair_us_tight": 3,
+    "far_sum_inconsistent": 2,
+    "far_other": 33
+   },
+   "ere-psv-goa-2026-11-28": {
+    "far": 38,
+    "far_with_fair": 14,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 4,
+    "far_other": 20
+   },
+   "ecu1-mac-ldu-2026-11-28": {
+    "far": 121,
+    "far_with_fair": 17,
+    "far_with_fair_us_tight": 3,
+    "far_sum_inconsistent": 44,
+    "far_other": 60
+   },
+   "bel1-lom-zul-2026-11-28": {
+    "far": 581,
+    "far_with_fair": 92,
+    "far_with_fair_us_tight": 2,
+    "far_sum_inconsistent": 242,
+    "far_other": 247
+   },
+   "bel1-rch-bev-2026-11-28": {
+    "far": 514,
+    "far_with_fair": 123,
+    "far_with_fair_us_tight": 1,
+    "far_sum_inconsistent": 166,
+    "far_other": 225
+   },
+   "sea-int-gen-2026-11-28": {
+    "far": 22,
+    "far_with_fair": 4,
+    "far_with_fair_us_tight": 4,
+    "far_sum_inconsistent": 2,
+    "far_other": 16
+   },
+   "ere-cam-spa-2026-11-28": {
+    "far": 413,
+    "far_with_fair": 106,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 84,
+    "far_other": 223
+   },
+   "ecu1-bsc-sda-2026-11-29": {
+    "far": 177,
+    "far_with_fair": 68,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 12,
+    "far_other": 97
+   }
+  },
+  "integration_tf": {
+   "swe2-osk-esk-2026-11-28": {
+    "far": 29,
+    "far_with_fair": 0,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 0,
+    "far_other": 29
+   },
+   "swe2-nor-lbk-2026-11-28": {
+    "far": 172,
+    "far_with_fair": 0,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 0,
+    "far_other": 172
+   },
+   "ecu1-uni-ind-2026-11-28": {
+    "far": 144,
+    "far_with_fair": 0,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 0,
+    "far_other": 144
+   },
+   "sea-tor-laz-2026-11-28": {
+    "far": 28,
+    "far_with_fair": 0,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 0,
+    "far_other": 28
+   },
+   "bel1-cer-yrm-2026-11-28": {
+    "far": 178,
+    "far_with_fair": 0,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 0,
+    "far_other": 178
+   },
+   "epl-ips-ast-2026-11-28": {
+    "far": 56,
+    "far_with_fair": 13,
+    "far_with_fair_us_tight": 1,
+    "far_sum_inconsistent": 1,
+    "far_other": 42
+   },
+   "ere-psv-goa-2026-11-28": {
+    "far": 38,
+    "far_with_fair": 6,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 1,
+    "far_other": 31
+   },
+   "ecu1-mac-ldu-2026-11-28": {
+    "far": 121,
+    "far_with_fair": 5,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 3,
+    "far_other": 113
+   },
+   "bel1-lom-zul-2026-11-28": {
+    "far": 581,
+    "far_with_fair": 5,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 1,
+    "far_other": 575
+   },
+   "bel1-rch-bev-2026-11-28": {
+    "far": 514,
+    "far_with_fair": 28,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 0,
+    "far_other": 486
+   },
+   "sea-int-gen-2026-11-28": {
+    "far": 22,
+    "far_with_fair": 0,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 2,
+    "far_other": 20
+   },
+   "ere-cam-spa-2026-11-28": {
+    "far": 413,
+    "far_with_fair": 33,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 4,
+    "far_other": 376
+   },
+   "ecu1-bsc-sda-2026-11-29": {
+    "far": 177,
+    "far_with_fair": 37,
+    "far_with_fair_us_tight": 0,
+    "far_sum_inconsistent": 1,
+    "far_other": 139
+   }
+  }
+ },
+ "largest_gap_with_fair": {
+  "legacy_28nov": "0.41",
+  "integration_tf": "0.135"
+ },
+ "coverage": {
+  "bel1": {
+   "market_hours": 18.8,
+   "inplay_market_hours": 14.1,
+   "matches": 3
+  },
+  "bra": {
+   "market_hours": 0.1,
+   "inplay_market_hours": 0.1,
+   "matches": 1
+  },
+  "bun": {
+   "market_hours": 2.9,
+   "inplay_market_hours": 0.0,
+   "matches": 2
+  },
+  "ecu1": {
+   "market_hours": 14.0,
+   "inplay_market_hours": 10.9,
+   "matches": 3
+  },
+  "epl": {
+   "market_hours": 4.1,
+   "inplay_market_hours": 4.1,
+   "matches": 1
+  },
+  "ere": {
+   "market_hours": 10.5,
+   "inplay_market_hours": 9.0,
+   "matches": 2
+  },
+  "lal": {
+   "market_hours": 1.4,
+   "inplay_market_hours": 1.4,
+   "matches": 1
+  },
+  "sea": {
+   "market_hours": 8.8,
+   "inplay_market_hours": 5.7,
+   "matches": 3
+  },
+  "swe2": {
+   "market_hours": 1.6,
+   "inplay_market_hours": 0.8,
+   "matches": 2
+  }
+ },
+ "closed": [
+  "atc-bel1-cer-yrm-2026-11-28-cer",
+  "atc-bel1-cer-yrm-2026-11-28-draw",
+  "atc-bel1-cer-yrm-2026-11-28-yrm",
+  "atc-bel1-lom-zul-2026-11-28-draw",
+  "atc-bel1-lom-zul-2026-11-28-lom",
+  "atc-bel1-lom-zul-2026-11-28-zul",
+  "atc-bel1-rch-bev-2026-11-28-bev",
+  "atc-bel1-rch-bev-2026-11-28-draw",
+  "atc-bel1-rch-bev-2026-11-28-rch",
+  "atc-bra-bot-bah-2026-11-28-bah",
+  "atc-bra-bot-bah-2026-11-28-draw",
+  "atc-bun-koe-elv-2026-11-28-draw",
+  "atc-bun-koe-elv-2026-11-28-elv",
+  "atc-bun-koe-elv-2026-11-28-koe",
+  "atc-bun-scp-s04-2026-11-28-draw",
+  "atc-bun-scp-s04-2026-11-28-s04",
+  "atc-bun-scp-s04-2026-11-28-scp",
+  "atc-ecu1-bsc-sda-2026-11-29-bsc",
+  "atc-ecu1-bsc-sda-2026-11-29-draw",
+  "atc-ecu1-bsc-sda-2026-11-29-sda",
+  "atc-ecu1-mac-ldu-2026-11-28-draw",
+  "atc-ecu1-mac-ldu-2026-11-28-ldu",
+  "atc-ecu1-mac-ldu-2026-11-28-mac",
+  "atc-ecu1-uni-ind-2026-11-28-draw",
+  "atc-ecu1-uni-ind-2026-11-28-ind",
+  "atc-ecu1-uni-ind-2026-11-28-uni",
+  "atc-epl-ips-ast-2026-11-28-ast",
+  "atc-epl-ips-ast-2026-11-28-draw",
+  "atc-epl-ips-ast-2026-11-28-ips",
+  "atc-ere-cam-spa-2026-11-28-cam",
+  "atc-ere-cam-spa-2026-11-28-draw",
+  "atc-ere-cam-spa-2026-11-28-spa",
+  "atc-ere-psv-goa-2026-11-28-draw",
+  "atc-ere-psv-goa-2026-11-28-goa",
+  "atc-ere-psv-goa-2026-11-28-psv",
+  "atc-lal-bet-ray-2026-11-28-bet",
+  "atc-lal-bet-ray-2026-11-28-draw",
+  "atc-lal-bet-ray-2026-11-28-ray",
+  "atc-sea-fro-par-2026-11-28-draw",
+  "atc-sea-fro-par-2026-11-28-fro",
+  "atc-sea-fro-par-2026-11-28-par",
+  "atc-sea-int-gen-2026-11-28-draw",
+  "atc-sea-int-gen-2026-11-28-gen",
+  "atc-sea-int-gen-2026-11-28-int",
+  "atc-sea-tor-laz-2026-11-28-draw",
+  "atc-sea-tor-laz-2026-11-28-laz",
+  "atc-sea-tor-laz-2026-11-28-tor",
+  "atc-swe2-nor-lbk-2026-11-28-draw",
+  "atc-swe2-nor-lbk-2026-11-28-lbk",
+  "atc-swe2-nor-lbk-2026-11-28-nor",
+  "atc-swe2-osk-esk-2026-11-28-draw",
+  "atc-swe2-osk-esk-2026-11-28-osk"
+ ],
+ "tapes": [
+  "cross_venue_20261128_1344.jsonl",
+  "cross_venue_20261128_1758.jsonl",
+  "cross_venue_20261128_1828.jsonl",
+  "cross_venue_20261128_1858.jsonl",
+  "cross_venue_20261128_1928.jsonl",
+  "cross_venue_20261128_1958.jsonl",
+  "cross_venue_20261128_2028.jsonl",
+  "cross_venue_20261128_2058.jsonl",
+  "cross_venue_20261128_2128.jsonl",
+  "cross_venue_20261128_2158.jsonl",
+  "cross_venue_20261128_2228.jsonl",
+  "cross_venue_20261129_0153.jsonl"
+ ]
+}

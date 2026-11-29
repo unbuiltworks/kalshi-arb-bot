@@ -1,0 +1,650 @@
+{
+ "by_league": {
+  "acle": {
+   "league_not_in_table": 8,
+   "matches": 8
+  },
+  "alsv": {
+   "mapped": 8,
+   "matches": 8
+  },
+  "atbl": {
+   "mapped": 3,
+   "matches": 6,
+   "not_listed_internationally": 3
+  },
+  "bel1": {
+   "mapped": 4,
+   "matches": 4
+  },
+  "bra": {
+   "mapped": 17,
+   "matches": 17
+  },
+  "btla": {
+   "mapped": 3,
+   "matches": 3
+  },
+  "bun": {
+   "mapped": 12,
+   "matches": 12
+  },
+  "bun2": {
+   "mapped": 9,
+   "matches": 9
+  },
+  "cop": {
+   "mapped": 2,
+   "matches": 2
+  },
+  "cyp1": {
+   "league_not_in_table": 10,
+   "matches": 10
+  },
+  "den1": {
+   "league_not_in_table": 5,
+   "matches": 5
+  },
+  "ecu1": {
+   "mapped": 1,
+   "matches": 1
+  },
+  "efl1": {
+   "mapped": 12,
+   "matches": 13,
+   "not_listed_internationally": 1
+  },
+  "efl2": {
+   "mapped": 12,
+   "matches": 13,
+   "rescheduled_fixture": 1
+  },
+  "eflch": {
+   "mapped": 1,
+   "matches": 1
+  },
+  "ekst": {
+   "mapped": 4,
+   "matches": 9,
+   "not_listed_internationally": 5
+  },
+  "els": {
+   "mapped": 6,
+   "matches": 6
+  },
+  "engnl": {
+   "mapped": 9,
+   "matches": 9
+  },
+  "epl": {
+   "mapped": 26,
+   "matches": 26
+  },
+  "ere": {
+   "mapped": 5,
+   "matches": 5
+  },
+  "flc": {
+   "mapped": 4,
+   "matches": 5,
+   "rescheduled_fixture": 1
+  },
+  "fnl": {
+   "league_not_in_table": 4,
+   "matches": 4
+  },
+  "grcup": {
+   "mapped": 8,
+   "matches": 8
+  },
+  "grsl": {
+   "mapped": 4,
+   "matches": 4
+  },
+  "hnl": {
+   "mapped": 5,
+   "matches": 5
+  },
+  "idnsl": {
+   "mapped": 7,
+   "matches": 10,
+   "not_listed_internationally": 3
+  },
+  "j1": {
+   "mapped": 11,
+   "matches": 11
+  },
+  "j2": {
+   "mapped": 15,
+   "matches": 15
+  },
+  "kl1": {
+   "mapped": 2,
+   "matches": 2
+  },
+  "lal": {
+   "mapped": 16,
+   "matches": 16
+  },
+  "lal2": {
+   "mapped": 5,
+   "matches": 5
+  },
+  "lco": {
+   "mapped": 5,
+   "matches": 5
+  },
+  "lexp": {
+   "mapped": 1,
+   "matches": 1
+  },
+  "lg1": {
+   "mapped": 12,
+   "matches": 12
+  },
+  "ligpor": {
+   "mapped": 12,
+   "matches": 12
+  },
+  "lmx": {
+   "mapped": 4,
+   "matches": 4
+  },
+  "lpb": {
+   "mapped": 9,
+   "matches": 9
+  },
+  "lpc": {
+   "mapped": 4,
+   "matches": 4
+  },
+  "mysl": {
+   "league_not_in_table": 5,
+   "matches": 5
+  },
+  "nls": {
+   "mapped": 2,
+   "matches": 2
+  },
+  "par1": {
+   "mapped": 6,
+   "matches": 9,
+   "not_listed_internationally": 3
+  },
+  "pl1": {
+   "mapped": 1,
+   "matches": 1
+  },
+  "pvl": {
+   "mapped": 5,
+   "matches": 7,
+   "not_listed_internationally": 2
+  },
+  "rpl": {
+   "mapped": 5,
+   "matches": 5
+  },
+  "scp": {
+   "mapped": 7,
+   "matches": 7
+  },
+  "sea": {
+   "mapped": 14,
+   "matches": 14
+  },
+  "serca": {
+   "mapped": 8,
+   "matches": 8
+  },
+  "sercb": {
+   "mapped": 13,
+   "matches": 13
+  },
+  "sercc": {
+   "mapped": 10,
+   "matches": 10
+  },
+  "sld": {
+   "mapped": 5,
+   "matches": 5
+  },
+  "slr": {
+   "mapped": 3,
+   "matches": 3
+  },
+  "srb": {
+   "mapped": 5,
+   "matches": 5
+  },
+  "svnp": {
+   "mapped": 3,
+   "matches": 6,
+   "not_listed_internationally": 3
+  },
+  "swcl": {
+   "league_not_in_table": 3,
+   "matches": 3
+  },
+  "swsl": {
+   "mapped": 3,
+   "matches": 6,
+   "not_listed_internationally": 3
+  },
+  "tff1": {
+   "mapped": 6,
+   "matches": 6
+  },
+  "thai1": {
+   "mapped": 3,
+   "matches": 7,
+   "not_listed_internationally": 4
+  },
+  "tsl": {
+   "mapped": 5,
+   "matches": 5
+  },
+  "uaepl": {
+   "mapped": 6,
+   "matches": 7,
+   "not_listed_internationally": 1
+  },
+  "uwwcq": {
+   "kickoff_mismatch": 1,
+   "mapped": 6,
+   "matches": 8,
+   "not_listed_internationally": 1
+  },
+  "uzb1": {
+   "mapped": 4,
+   "matches": 12,
+   "not_listed_internationally": 8
+  }
+ },
+ "distinct_tokens": 1134,
+ "legs_mapped": 1134,
+ "totals": {
+  "kickoff_mismatch": 1,
+  "league_not_in_table": 35,
+  "mapped": 378,
+  "matches": 453,
+  "not_listed_internationally": 37,
+  "rescheduled_fixture": 2
+ },
+ "unmapped": [
+  {
+   "cause": "league_not_in_table",
+   "match": "fnl-sla-ces-2026-11-29",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "fnl-vla-kar-2026-11-29",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "fnl-ban-kla-2026-11-29",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "mysl-imi-kua-2026-11-29",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "den1-hob-fre-2026-11-29",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "cyp1-paf-ali-2026-11-29",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "fnl-opa-pri-2026-11-30",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "cyp1-nea-omo-2026-11-30",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "par1-lib-may-2026-11-29",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "par1-cpo-gua-2026-11-29",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "par1-ssl-spo-2026-11-29",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "acle-vik-nuj-2026-12-01",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "acle-rey-con-2026-12-01",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "acle-poh-shp-2026-12-01",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "acle-joh-daj-2026-12-01",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "acle-bjg-rat-2026-12-01",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "acle-bur-kyo-2026-12-01",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "uwwcq-slo-ned-2026-12-01",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "kickoff_mismatch",
+   "match": "uwwcq-ukr-eng-2026-12-01",
+   "why": "start_time_mismatch"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "cyp1-ala-lim-2026-12-01",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "acle-jeo-gam-2026-12-02",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "acle-por-kas-2026-12-02",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "uzb1-mas-nef-2026-12-02",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "uzb1-lok-bux-2026-12-02",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "uzb1-bun-qiz-2026-12-02",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "uzb1-xor-nas-2026-12-02",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "uzb1-din-fkt-2026-12-02",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "uzb1-agm-and-2026-12-02",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "uzb1-pak-sog-2026-12-02",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "uzb1-nav-kkd-2026-12-02",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "cyp1-kpm-apo-2026-12-02",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "cyp1-oly-ano-2026-12-02",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "cyp1-alp-oma-2026-12-02",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "cyp1-ali-als-2026-12-03",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "svnp-cel-rad-2026-12-03",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "cyp1-omo-paf-2026-12-03",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "cyp1-yps-nea-2026-12-03",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "idnsl-pke-adb-2026-12-04",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "thai1-ray-suk-2026-12-04",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "mysl-kel-neg-2026-12-04",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "uaepl-shj-khf-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "ekst-wie-kor-2026-12-04",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "atbl-alt-rbs-2026-12-04",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "den1-kif-esb-2026-12-04",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "den1-afr-abg-2026-12-04",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "ekst-zag-wis-2026-12-04",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "swcl-sny-sck-2026-12-04",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "idnsl-pje-are-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "mysl-pen-imi-2026-12-05",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "mysl-sab-mel-2026-12-05",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "thai1-cho-ras-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "thai1-sis-lam-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "idnsl-gar-sam-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "thai1-bgk-pat-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "den1-hil-kog-2026-12-05",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "den1-ven-aab-2026-12-05",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "mysl-sel-bru-2026-12-05",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "pvl-fcc-lso-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "ekst-cra-wlo-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "svnp-oli-kop-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "efl1-pet-oxu-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "rescheduled_fixture",
+   "match": "efl2-wal-cra-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "pvl-csk-ses-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "cyp1-apo-oly-2026-12-05",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "ekst-mot-lpo-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "svnp-naf-bri-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "atbl-htb-gak-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "rescheduled_fixture",
+   "match": "flc-lib-ost-2026-12-02",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "swsl-vad-yb-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "swsl-thu-luz-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "swcl-aar-yvs-2026-12-05",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "league_not_in_table",
+   "match": "swcl-slo-win-2026-12-05",
+   "why": "league_not_allowlisted"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "atbl-scr-ask-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "swsl-fcz-lug-2026-12-05",
+   "why": "intl_event_missing"
+  },
+  {
+   "cause": "not_listed_internationally",
+   "match": "ekst-kat-leg-2026-12-05",
+   "why": "intl_event_missing"
+  }
+ ]
+}

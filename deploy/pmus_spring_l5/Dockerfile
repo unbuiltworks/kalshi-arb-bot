@@ -124,6 +124,7 @@ COPY src/l5_account_risk.py src/l5_account_risk.py
 COPY src/pmus_sports_sharp.py src/pmus_sports_sharp.py
 COPY src/pmus_sports_line_fair.py src/pmus_sports_line_fair.py
 COPY src/pmus_sports_soccer_fair.py src/pmus_sports_soccer_fair.py
+COPY src/pmus_soccer_integration.py src/pmus_soccer_integration.py
 # Market types (29 Nov, #251): classification + strict cross-venue resolution
 # of spreads / totals / props, and the controller hooks. pmus_market_hooks is
 # imported at module scope by pmus_sports_two_sided, so both must be in the
