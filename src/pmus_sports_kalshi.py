@@ -37,6 +37,15 @@ MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP",
           "OCT", "NOV", "DEC")
 
 
+def series_of(league: str) -> Optional[str]:
+    """The Kalshi series for a PMUS league: SERIES, then (only with
+    PMUS_RN1_REWARD_LED_FAIR=1) the reward-led ITF series."""
+    if league in SERIES:
+        return SERIES[league]
+    from src import pmus_reward_led as RL
+    return RL.kalshi_series(league)
+
+
 def kalshi_get(path: str, timeout: float = 10.0) -> Any:
     with urllib.request.urlopen(KALSHI + path, timeout=timeout) as r:  # noqa: S310
         return json.loads(r.read())
@@ -110,7 +119,7 @@ def match(slug: str, pm_market: Mapping[str, Any],
           kalshi_markets: Iterable[Mapping[str, Any]]) -> Optional[str]:
     """Kalshi ticker that prices PMUS YES for `slug`, or None."""
     p = slug_parts(slug)
-    if not p or p["league"] not in SERIES:
+    if not p or not series_of(p["league"]):
         return None
     # the slug carries the LISTING date; the game can be the next day (live
     # 2026-11-16: aec-atp-caralc-fratia-2026-11-15 starts 11-16T13:00Z and
@@ -124,7 +133,7 @@ def match(slug: str, pm_market: Mapping[str, Any],
         dates.add((t0 - timedelta(hours=5)).strftime("%Y-%m-%d"))
     except ValueError:
         pass
-    prefixes = tuple(f"{SERIES[p['league']]}-{kalshi_date(d)}" for d in dates)
+    prefixes = tuple(f"{series_of(p['league'])}-{kalshi_date(d)}" for d in dates)
     sides = pm_sides(pm_market)
     if len(sides) != 2 or sum(s["long"] for s in sides) != 1:
         return None
@@ -183,9 +192,9 @@ class KalshiFair:
     def resolve(self, slug: str, pm_market: Mapping[str, Any]
                 ) -> Optional[str]:
         p = slug_parts(slug)
-        if not p or p["league"] not in SERIES:
+        if not p or not series_of(p["league"]):
             return None
-        return match(slug, pm_market, self.listing(SERIES[p["league"]]))
+        return match(slug, pm_market, self.listing(series_of(p["league"])))
 
     def ingest(self, markets: Iterable[Mapping[str, Any]],
                now: Optional[float] = None) -> None:

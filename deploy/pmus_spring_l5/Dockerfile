@@ -177,6 +177,7 @@ COPY src/pmus_sports_scale.py src/pmus_sports_scale.py
 # reward allocation ADVISORY (PMUS_RN1_REWARD_ALLOC_ADVISORY, default OFF):
 # imported at module scope by pmus_sports_two_sided; pure, no order path.
 COPY src/pmus_reward_allocation_advisory.py src/pmus_reward_allocation_advisory.py
+COPY src/pmus_reward_led.py src/pmus_reward_led.py
 COPY src/l5_reward_allocation_frontier.py src/l5_reward_allocation_frontier.py
 COPY src/pmus_pilot_pnl.py src/pmus_pilot_pnl.py
 COPY src/pmus_fill_markout.py src/pmus_fill_markout.py

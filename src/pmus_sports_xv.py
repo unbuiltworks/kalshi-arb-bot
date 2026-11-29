@@ -234,7 +234,13 @@ def resolve_token(gamma_get: Callable[[str], Any], slug: str,
         rows = [x for e in (evs if isinstance(evs, list) else [])
                 for x in (e.get("markets") or []) if x.get("slug") == base]
     if not rows:
-        return resolve_by_names(gamma_get, slug, pm_outcomes)
+        tok = resolve_by_names(gamma_get, slug, pm_outcomes)
+        if tok is None:
+            # PMUS_RN1_REWARD_LED_FAIR (default off: returns None at once):
+            # table tennis / ATP doubles, unique name match
+            from src import pmus_reward_led as RL
+            tok = RL.resolve_intl(gamma_get, slug, pm_outcomes)
+        return tok
     m = rows[0]
     try:
         io = json.loads(m.get("outcomes") or "[]")

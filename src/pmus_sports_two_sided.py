@@ -54,6 +54,7 @@ from src import pmus_private_ws as PWS  # noqa: E402
 from src import pmus_request_scheduler as RS  # noqa: E402
 from src import pmus_sports_scale as SC  # noqa: E402
 from src import pmus_reward_allocation_advisory as RA  # noqa: E402  (default OFF)
+from src import pmus_reward_led as RL  # noqa: E402  (default OFF)
 import sys as _sys  # noqa: E402
 _SELF = _sys.modules[__name__]
 
@@ -3201,6 +3202,7 @@ def safeguards_cfg() -> Dict[str, Any]:
             **({"economics_report": {"min_interval_s": ECONOMICS_MIN_S}}
                if ECONOMICS_REPORT else {}),
             "rn1_reward_only": RN1_REWARD_ONLY,
+            **({"reward_led": RL.cfg()} if RL.ON else {}),
             "rn1_edge_gate": {"on": RN1.EDGE_GATE,
                               "adverse_ticks": RN1.ADVERSE_TICKS,
                               "risk_step_ticks": RN1.RISK_STEP_TICKS,
@@ -4272,6 +4274,330 @@ class Engine:
             if per:
                 out[s] = per
         return out
+
+    # ------------------------------------------------ reward-led lane
+    # PMUS_RN1_REWARD_LED (default off; src/pmus_reward_led.py). Nothing
+    # below runs with the flag off. Reward is THEORETICAL throughout.
+    def rl_disc(self) -> Any:
+        d = getattr(self, "_rl_disc", None)
+        if d is None:
+            d = self._rl_disc = RL.Discovery(self._reward_get())
+        return d
+
+    def rl_band(self, slug: str) -> Optional[Dict[str, Any]]:
+        """The conservative independent fair band for a reward-led market,
+        or None (= do not quote): live_fair when on, else the settled intl
+        band widened by RL_BAND_HALF. Never the market's own price."""
+        try:
+            if LIVE_FAIR:
+                b = self.rn1_live_fair(slug)
+                if b:
+                    return b
+            ib = self.intl_fair_band(slug)
+            if ib.get("settled") and ib.get("mid") is not None:
+                h = D(str(RL.BAND_HALF))
+                return {"p": ib["mid"], "lo": D(str(ib["lo"])) - h,
+                        "hi": D(str(ib["hi"])) + h, "source": "intl"}
+        except Exception:                                 # noqa: BLE001
+            return None
+        return None
+
+    def rl_is(self, slug: str) -> bool:
+        mk = (self.b.d.get("markets") or {}).get(slug) or {}
+        return bool(mk.get("reward_led"))
+
+    def rl_active(self) -> list:
+        return [s for s in self.sports_active() if self.rl_is(s)]
+
+    def rl_room_ok(self, slug: str, side: str, px: Any, qty: Any) -> bool:
+        """One more opening bid of qty at px fits every existing limit:
+        campaign/daily stops (incl. resting + reserved orders, as the final
+        gate counts them), the campaign unpaired ceiling and the market
+        spend ceiling. Unreadable = False."""
+        try:
+            p, q = D(str(px)), D(str(qty))
+            if self.pilot_block() or self.daily_stopped():
+                return False
+            if RN1_LOSS_STOP_COUNTS_RESTING and PILOT_LOSS_USD > 0:
+                from src import pmus_pilot_pnl as PP
+                worst = PP.book_worst_case(self.b.d.get("markets") or {},
+                                           self.since) - \
+                    self.own_resting_worst(extra=(slug, side, p, q))
+                if worst <= -D(str(PILOT_LOSS_USD)):
+                    return False
+            if self.b.total_unmatched() + p * q > \
+                    D(str(RN1.TOTAL_UNMATCHED_USD)):
+                return False
+            return p * q <= D(str(RN1.PER_MARKET_USD))
+        except Exception:                                 # noqa: BLE001
+            return False
+
+    def rl_score(self, slug: str, per: Mapping[str, Any]) -> Dict[str, Any]:
+        """Re-estimated NOW from the current public book (competing depth);
+        cached RL.SCORE_TTL_S."""
+        cache = self.__dict__.setdefault("_rl_scores", {})
+        hit = cache.get(slug)
+        now = time.monotonic()
+        if hit and now - hit[0] < RL.SCORE_TTL_S:
+            return hit[1]
+        spec = self.v.spec(slug)
+        if not spec:
+            return {"why": "no_spec"}
+        book = (self._reward_get()(f"/v1/markets/{slug}/book") or {}
+                ).get("marketData") or {}
+        sc = RL.score(book, per, RL.QTY, float(spec["tick"]),
+                      self.event_live(slug))
+        cache[slug] = (now, sc)
+        return sc
+
+    def rl_qualify(self, slug: str, per: Mapping[str, Any]
+                   ) -> Dict[str, Any]:
+        """{score...} for a reward-led candidate that may take capital now,
+        else {"why"}. Order: phase rules, independent fair, live-book
+        score, trading EV >= 0 at the touch for QTY, risk room."""
+        why = late_for(slug, (getattr(self.v, "states", {}) or {}).get(slug))
+        if why:
+            return {"why": "late:%s" % why}
+        if excluded(slug) or self.scope_block(slug):
+            return {"why": "not_permitted"}
+        band = self.rl_band(slug)
+        if band is None:
+            return {"why": "no_independent_fair"}
+        sc = self.rl_score(slug, per)
+        if "why" in sc:
+            return sc
+        if sc["score"] <= RL.MIN_SCORE:
+            return dict(sc, why="score_not_positive")
+        ok_sides = []
+        for side, px in (("YES", sc["best_bid"]),
+                         ("NO", 1.0 - sc["best_ask"])):
+            ev = RL.side_ev(band, side, px, RL.QTY)
+            if ev is not None and ev >= 0 and \
+                    self.rl_room_ok(slug, side, px, RL.QTY):
+                ok_sides.append(side)
+        if not ok_sides:
+            return dict(sc, why="no_side_with_ev_and_room")
+        return dict(sc, sides=ok_sides)
+
+    def rl_trading_score(self, slug: str) -> float:
+        """A trading-led market's conservative net USD/h per $ at risk from
+        the selection's own estimate (0 when unknown)."""
+        nc = (getattr(self, "_net_choice", None) or {}).get(slug) or {}
+        try:
+            q = max(1.0, float(nc.get("qty") or 1))
+            return float(nc.get("net_usd_per_hour") or 0.0) / (2.0 * q)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def rl_cycle(self, acct: Mapping[str, Any],
+                 targets: Optional[list] = None) -> None:
+        """One reward-led pass: discovery step (every cycle, slots full or
+        not), rotation away from markets whose estimate went bad, then
+        SOFT-reserved selection. Failures are logged and never stop the
+        trading-led path."""
+        if not (RL.ON and RN1.ON):
+            return
+        try:
+            self._rl_cycle(acct, targets)
+        except Exception as exc:                          # noqa: BLE001
+            log("reward_led_error", err=str(exc)[:160])
+
+    def _rl_cycle(self, acct: Mapping[str, Any],
+                  targets: Optional[list]) -> None:
+        now = time.time()
+        if targets is None:
+            last = getattr(self, "_rl_targets", None)
+            if last is None or now - last[0] >= RL.DISC_EVERY_S:
+                self._rl_targets = (now, self.slate_targets())
+            targets = self._rl_targets[1]
+        else:
+            self._rl_targets = (now, targets)
+        disc = self.rl_disc()
+        disc.feed(t["slug"] for t in targets)
+        st = disc.step()
+        cov = disc.coverage()
+        key = (cov["universe"], cov["with_programme"], st.get("requests"))
+        if key != getattr(self, "_rl_cov_logged", None):
+            self._rl_cov_logged = key
+            log("REWARD_LED_DISCOVERY", **cov, step=st, label=RL.LABEL)
+        from src import pmus_sports_rewards as R
+        pers: Dict[str, Any] = {}
+        for s in sorted(disc.universe):
+            if not RL.is_reward_led_league(s) or not reward_allowed(s):
+                continue
+            prog = disc.prog.get(s)
+            if not prog:
+                continue
+            per = R.paying_period(prog, now, event_live=self.event_live(s))
+            if per:
+                pers[s] = per
+        # rotate away: a held reward-led market whose fresh estimate is no
+        # longer acceptable frees its capital after RL.ROTATE_S
+        for s in self.rl_active():
+            mk = self.b.m(s)
+            per = pers.get(s) or mk.get("reward")
+            q = self.rl_qualify(s, per) if per else {"why": "no_paying_period"}
+            if "why" not in q:
+                mk.pop("rl_bad_since", None)
+                continue
+            since = float(mk.setdefault("rl_bad_since", now))
+            if now - since < RL.ROTATE_S:
+                continue
+            opn = [(oid, o) for oid, o in mk["orders"].items()
+                   if o.get("open") and not is_completion_stage(
+                       o.get("stage"))]
+            if opn:
+                self._cancel_legs(s, opn)
+            flat = D(str(mk["pos"]["YES"])) == 0 and \
+                D(str(mk["pos"]["NO"])) == 0
+            if flat and not any(o.get("open")
+                                for o in mk["orders"].values()):
+                mk["done"] = True
+                mk["released_flat"] = now
+                log("released_flat_market", slug=s, mode="rn1",
+                    why="reward_led_estimate:%s" % q["why"],
+                    reselectable=RN1_RESELECT)
+            self.b.save()
+        # ranking: best reward-per-risk first, at most RL.BOOKS_PER_CYCLE
+        # fresh book reads per cycle (highest pool rate first)
+        held = set(self.b.d["markets"])
+        cands = [s for s in pers if s not in held or
+                 self.reselectable(self.b.d["markets"][s])]
+        cands.sort(key=lambda s: (-pers[s]["pool_rate_usd_s"], s))
+        cache = self.__dict__.setdefault("_rl_scores", {})
+        fresh_left = RL.BOOKS_PER_CYCLE
+        ranked = []
+        rejected: Dict[str, int] = {}
+        for s in cands:
+            hit = cache.get(s)
+            if not (hit and time.monotonic() - hit[0] < RL.SCORE_TTL_S):
+                if fresh_left <= 0:
+                    continue
+                fresh_left -= 1
+            q = self.rl_qualify(s, pers[s])
+            if "why" not in q:
+                ranked.append((-q["score"], s, q))
+            else:
+                w_ = str(q["why"]).split(":")[0]
+                rejected[w_] = rejected.get(w_, 0) + 1
+        ranked.sort(key=lambda x: (x[0], x[1]))
+        n_rl = len(self.rl_active())
+        lk = (len(pers), len(ranked), n_rl,
+              ranked[0][1] if ranked else None,
+              json.dumps(rejected, sort_keys=True))
+        if lk != getattr(self, "_rl_rank_logged", None):
+            self._rl_rank_logged = lk
+            log("REWARD_LED_RANK", with_paying_programme=len(pers),
+                qualifying=len(ranked), reward_led_active=n_rl,
+                rejected=rejected,
+                reserve_soft=RL.RESERVE, markets_max=RL.MARKETS,
+                first=[{"slug": s, "score": round(-ns, 6),
+                        "usd_per_hour": q["usd_per_hour"],
+                        "cons_share": q["cons_share"],
+                        "capital_usd": q["capital_usd"],
+                        "worst_one_leg_usd": q["worst_one_leg_usd"],
+                        "category": RL.category(s)}
+                       for ns, s, q in ranked[:4]],
+                label=RL.LABEL)
+        for ns, s, q in ranked:
+            n_rl = len(self.rl_active())
+            if n_rl >= RL.MARKETS:
+                break
+            reserved = n_rl < RL.RESERVE
+            if self.full():
+                if not reserved:
+                    break
+                # soft reservation: a qualifying reward-led market may take
+                # the slot of a FLAT trading-led market with nothing resting
+                # whose own estimate per $ is lower
+                if not self.rl_make_room(-ns):
+                    break
+            elif not reserved:
+                # beyond the reservation: only if it beats the best
+                # trading-led estimate per $ at risk
+                best_t = max((self.rl_trading_score(x) for x in
+                              (getattr(self, "_net_choice", None) or {})
+                              if x not in held), default=0.0)
+                if -ns <= best_t:
+                    continue
+            if self._try_select(s, acct, pers[s]):
+                mk = self.b.m(s)
+                tg = RL.tag(s, pers[s], q, now)
+                mk["reward_led"] = tg
+                self.b.d.setdefault("reward_led_tags", {}).setdefault(
+                    s, []).append(tg)
+                self.b.save()
+                log("REWARD_LED_SELECTED", slug=s, reserved=reserved,
+                    sides=q.get("sides"), **{k: tg[k] for k in (
+                        "programId", "period", "category", "day",
+                        "est_usd_per_hour", "cons_share", "qty")},
+                    label=RL.LABEL)
+
+    def rl_make_room(self, rl_score: float) -> bool:
+        pool = []
+        for s in self.sports_active():
+            if self.rl_is(s):
+                continue
+            mk = self.b.m(s)
+            if D(str(mk["pos"]["YES"])) != 0 or \
+                    D(str(mk["pos"]["NO"])) != 0 or \
+                    any(o.get("open") for o in mk["orders"].values()):
+                continue
+            ts = self.rl_trading_score(s)
+            if ts < rl_score:
+                pool.append((ts, s))
+        if not pool:
+            return False
+        pool.sort()
+        s = pool[0][1]
+        mk = self.b.m(s)
+        mk["done"] = True
+        mk["released_flat"] = time.time()
+        mk.pop("idle_since", None)
+        self.b.save()
+        log("released_flat_market", slug=s, mode="rn1",
+            why="reward_led_soft_reserve", reselectable=RN1_RESELECT)
+        return not self.full()
+
+    def rl_qty(self, slug: str, mk: Mapping[str, Any], bbo: Mapping[str, Any],
+               pq: D) -> D:
+        """RL.QTY on a reward-led market when BOTH touch bids of that size
+        fit every limit; otherwise the size already chosen."""
+        if not (RL.ON and mk.get("reward_led")):
+            return pq
+        try:
+            b, a = D(str(bbo["bid"])), D(str(bbo["ask"]))
+            if all(self.rl_room_ok(slug, sd, px, RL.QTY)
+                   for sd, px in (("YES", b), ("NO", D(1) - a))):
+                return D(str(RL.QTY))
+        except Exception:                                 # noqa: BLE001
+            pass
+        return pq
+
+    def rl_gate(self, slug: str, side: str, px: D, qty: D) -> Optional[str]:
+        """Final-gate check for a reward-led market's opening/extension bid:
+        trading EV at the FINAL quantity >= 0 against the conservative
+        independent fair. No fair = no quote. Reward never enters."""
+        if not (RL.ON and self.rl_is(slug)):
+            return None
+        ev = RL.side_ev(self.rl_band(slug), side, px, qty)
+        if ev is None:
+            return "reward_led_no_fair"
+        if ev < 0:
+            return "reward_led_trading_ev_negative:%s" % ev.quantize(
+                D("0.0001"))
+        return None
+
+    def rl_reconcile(self) -> Optional[Dict[str, Any]]:
+        """Tagged reward-led markets vs the venue's earnings rows (the
+        audit's read); logged next to CAMPAIGN_ECONOMICS."""
+        tags = self.b.d.get("reward_led_tags") or {}
+        rr = getattr(self, "_reward_rows", None)
+        if not tags or rr is None or not rr[1]:
+            return None
+        r = RL.reconcile(tags, rr[2])
+        log("REWARD_LED_RECONCILE", **r)
+        return r
 
     def event_live(self, slug: str) -> bool:
         """Is this market's game on? Decides which reward period can be
@@ -7398,6 +7724,9 @@ class Engine:
         its own stages on a crypto market (see crypto_clip)."""
         if stage in CR.STAGES and CR.is_crypto(slug) and CR.tradable(slug):
             return self.crypto_clip()
+        if RL.ON and self.rl_is(slug):
+            # PMUS_RN1_REWARD_LED: reward-led markets only
+            return max(D(str(rn1_max_clip())), D(str(RL.QTY)))
         return D(str(rn1_max_clip()))
 
     def crypto_shared_room(self) -> Optional[D]:
@@ -8513,6 +8842,10 @@ class Engine:
                 # true imbalance) adds risk: the whole order falls through
                 # to every loss gate below, like an opening.
                 return None
+            if RL.ON:
+                _rlw = self.rl_gate(slug, sd, p, q)  # PMUS_RN1_REWARD_LED
+                if _rlw:
+                    return _rlw
             # LOSS STOPS, again, immediately before submission (owner
             # 2026-11-26). The decision layer (step_market) already refuses
             # new exposure under either stop; this backstop holds even if a
@@ -10917,6 +11250,8 @@ class Engine:
         if (RN1_NET_RANK or RN1_TOUCH_EV) and nc_ and \
                 nc_.get("qty") is not None:
             pq = max(min(pq, D(str(nc_["qty"]))), D(str(spec["min_qty"])))
+        if RL.ON:
+            pq = self.rl_qty(slug, mk, bbo, pq)  # PMUS_RN1_REWARD_LED
         if pq != D(str(RN1.QTY)):
             qcfg["qty"] = pq
         if RN1_TOUCH_EV:
@@ -13332,6 +13667,10 @@ class Engine:
                 except Exception:                         # noqa: BLE001
                     pass
                 return
+        if RL.ON:
+            # PMUS_RN1_REWARD_LED: discovery + soft-reserved reward-led
+            # selection, every cycle (slots full or not)
+            self.rl_cycle(acct)
         rot_on = RN1.ON and RN1_SLOT_ROTATE and RN1_TRADING_FIRST
         scale_on = RN1.ON and SC.ON and RN1_TRADING_FIRST
         if self.full() and not rot_on and not scale_on and not (
@@ -13791,6 +14130,8 @@ class Engine:
             audit_ok=audit_ok,
             pilot_age_s=None if pat is None else round(nowm - pat, 1),
             reward_rows_age_s=round(nowm - rr[0], 1), **r)
+        if RL.ON:
+            self.rl_reconcile()
         return r
 
     def pilot_block(self) -> Optional[str]:

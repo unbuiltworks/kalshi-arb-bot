@@ -176,6 +176,12 @@ def kalshi_resolve(slug: str, pm_market: Mapping[str, Any],
         return {"why": "no_unique_match"}
     km = next((m for m in ms if str(m.get("ticker")) == tk), {})
     sw = settlement_why(km)
+    p = KS.slug_parts(slug) or {}
+    if sw and p.get("league") not in KS.SERIES and \
+            KS.series_of(p.get("league") or ""):
+        # reward-led ITF series (flag on): a full-MATCH winner rule
+        from src import pmus_reward_led as RL
+        sw = RL.kalshi_settlement_ok(km)
     return {"why": sw} if sw else {"ticker": tk}
 
 
@@ -241,10 +247,10 @@ class KalshiRef:
                 self.map[slug] = {"why": "no_us_market", "t": now}
                 continue
             p = self.KS.slug_parts(slug)
-            if not p or p["league"] not in self.KS.SERIES:
+            if not p or not self.KS.series_of(p["league"]):
                 self.map[slug] = {"why": "league", "t": now}
                 continue
-            rows = self.kf.listing(self.KS.SERIES[p["league"]])
+            rows = self.kf.listing(self.KS.series_of(p["league"]))
             self.map[slug] = dict(kalshi_resolve(slug, pm, rows), t=now)
         self.kf.set_want(v["ticker"] for v in self.map.values()
                          if v.get("ticker"))
