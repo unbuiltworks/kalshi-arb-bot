@@ -99,11 +99,15 @@ SIM_DEFAULTS: Dict[str, Any] = {
     # engine PMUS_RN1_KEEP_DEEPER_TICKS: an opening bid resting up to this
     # many ticks BELOW its target is kept (queue priority) -- 0 = off
     "keep_deeper_ticks": 0,
-    # a recording hole longer than this cancels a market's resting bids at
-    # the hole (None = off, as before: an order placed before the hole
-    # "rests" through it and can fill at the first frame after, on prices
-    # nobody saw move -- 28 Nov has a 3 h 45 min hole, 14:13-17:58Z)
-    "max_gap_s": None,
+    # MISSING DATA NEVER GENERATES A FILL. A hole in a market's recording
+    # longer than this voids its resting bids at the hole (Market.
+    # _gap_guard). DEFAULT ON since 2026-11-29: before, an order placed
+    # ahead of a hole "rested" through it and filled at the first frame
+    # after, on prices nobody saw move (28 Nov has a 3 h 45 min hole,
+    # 14:13-17:58Z; results published before this date were corrected).
+    # The recorder samples every ~3 s; 60 s is 20 missed samples. None =
+    # the old behaviour, for reproducing an uncorrected number only.
+    "max_gap_s": 60.0,
     # scale allocator / shared risk (engine PMUS_RN1_SCALE; None = off):
     # {"slots": N, "stop": usd, "unpaired": usd, "alloc": bool,
     #  "sel_s": 20, "margin": 0.25, "fraction": 0.9, "armed_hold_s": 60}
@@ -203,6 +207,8 @@ class Market:
         self.touch_edge: Optional[D] = None   # econ_rotate (run())
         self.touch_t = 0.0
         self.pace: Optional[list] = None      # shared opening pace (run())
+        self._seen_t: Optional[float] = None  # last frame (gap guard)
+        self.gaps: List[tuple] = []           # recording holes met
         self.risk: Any = None                 # shared risk / allocator
         self.start_t: Optional[float] = None  # kick-off (live_only etc.)
         self.last_want_t = 0.0
@@ -337,8 +343,32 @@ class Market:
                            (fz if side == "YES" else ONE - fz),
                            "bbo_side_mid": vm if side == "YES" else ONE - vm})
 
+    def _gap_guard(self, t: float) -> None:
+        """MISSING DATA NEVER GENERATES A FILL (owner 2026-11-29). When the
+        recording of this market has a hole longer than max_gap_s, every
+        resting and dying order is voided AT the hole -- before the first
+        frame after it can fill anything -- and every history that needs
+        an unbroken series starts again. It lives here, in the only place
+        a fill can be made, so no caller can bypass it."""
+        gap = self.sim.get("max_gap_s")
+        prev, self._seen_t = self._seen_t, t
+        if not gap or prev is None or t - prev <= float(gap):
+            return
+        if self.orders or self.dying:
+            self.decisions["gap_cancel"] += 1
+            self.decisions["gap_voided_orders"] += \
+                len(self.orders) + len(self.dying)
+        self.orders.clear()
+        self.dying = []
+        self.fair_hist.clear()
+        self.tf_fh.clear()
+        self.mid_hist.clear()
+        self.vmid.clear()
+        self.gaps.append((prev, t))
+
     def fills_at(self, f: dict) -> None:
         t = f["t"]
+        self._gap_guard(t)
         for o in list(self.orders.values()) + self.dying:
             if o["active_t"] <= t and (o.get("dies_t") is None or
                                        t < o["dies_t"]):
@@ -1312,20 +1342,9 @@ def run(frames_by_slug: Mapping[str, List[dict]],
     restn_int, restn_peak, restm_int = 0.0, 0, 0.0
     unp_int, unp_peak, commit_peak = 0.0, ZERO, ZERO
     gap_s = s.get("max_gap_s")
+    hole_s = 0.0
     for t, slug, f in events:
         m = mk[slug]
-        if gap_s and m.last_t is not None and t - m.last_t > float(gap_s):
-            # a hole in the recording: nothing is assumed to have rested
-            # (or filled) across unobserved time, and every history that
-            # needs an unbroken series starts again
-            if m.orders or m.dying:
-                m.decisions["gap_cancel"] += 1
-            m.orders.clear()
-            m.dying = []
-            m.fair_hist.clear()
-            m.tf_fh.clear()
-            m.mid_hist.clear()
-            m.vmid.clear()
         m.fills_at(f)
         if kmax is not None:
             for sl in [sl for sl in holders if last_t.get(sl, t) < t]:
@@ -1477,7 +1496,10 @@ def run(frames_by_slug: Mapping[str, List[dict]],
                 holders[slug] = t
             elif t - holders[slug] >= float(s["release_idle_s"]):
                 del holders[slug]
-        if t_prev is not None and t > t_prev:
+        if t_prev is not None and t > t_prev and gap_s and \
+                t - t_prev > float(gap_s):
+            hole_s += t - t_prev     # nothing recorded: not in any average
+        elif t_prev is not None and t > t_prev:
             dt = t - t_prev
             cap_int += float(sum(out_cost.values(), ZERO) +
                              sum(rest_cost.values(), ZERO)) * dt
@@ -1507,12 +1529,15 @@ def run(frames_by_slug: Mapping[str, List[dict]],
         cc = tot + sum(rest_cost.values(), ZERO)
         if cc > commit_peak:
             commit_peak = cc
-    span = (t_prev - t_first) if t_prev is not None and \
+    # RECORDED seconds: holes in the recording are in no average and no
+    # per-hour rate
+    span = (t_prev - t_first - hole_s) if t_prev is not None and \
         t_first is not None else 0.0
     capital = {"time_weighted_deployed_usd": round(cap_int / span, 4)
                if span else 0.0,
                "time_weighted_resting_usd": round(rest_int / span, 4)
                if span else 0.0, "span_s": round(span, 1),
+               "hole_s": round(hole_s, 1),
                "paused_market_s": round(sum(m.paused_s
                                             for m in mk.values()), 1),
                "time_weighted_unpaired_usd": round(unp_int / span, 4)
