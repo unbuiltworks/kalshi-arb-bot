@@ -80,6 +80,7 @@
       "src/pmus_sports_phase.py",
       "src/pmus_campaign_auth.py",
       "src/pmus_campaign_chain.py",
+      "src/pmus_state_lease.py",
       "src/pmus_sports_completion.py",
       "src/pmus_sports_completion_replay.py",
       "src/l5_halt_gate.py",
