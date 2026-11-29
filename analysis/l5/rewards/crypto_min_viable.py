@@ -18,6 +18,11 @@ sizes, one tick back and at the best price, and reports per market:
              FILL_LOSS_FRAC_UPPER x leg)
   net        reward (zero under the $1.00 floor) - cost
 
+TOUCH_GATE=1 in the environment applies the account's minimum-liquidity
+gate as the lane does (sports d76224fa5): no new bid on a side whose best
+price shows fewer than 10 contracts. A "best price" made of dust orders is
+then not quoted against at all.
+
 Then the smallest size whose net is positive, with its resting capital and
 worst-case leg. Everything is MODELLED from displayed books; the allocation
 is NOT known and neither hypothesis is treated as verified.
@@ -37,7 +42,18 @@ _replay = runpy.run_path(str(Path(__file__).with_name(
     "crypto_policy_replay.py")), run_name="replay")
 book_of, PROG = _replay["book_of"], dict(_replay["PROG"], M_program=1)
 T = D("0.01")
-SIZES = (2, 5, 10, 25, 50, 100, 200, 400)
+import os  # noqa: E402
+TOUCH_GATE = os.getenv("TOUCH_GATE", "0") == "1"
+MIN_TOUCH = 10.0
+
+
+def touch_ok(book):
+    bids, asks = CR.book_levels(book, 0.01)
+    return bool(bids and asks and bids[max(bids)] >= MIN_TOUCH and
+                asks[min(asks)] >= MIN_TOUCH)
+
+
+SIZES = (1, 2, 5, 10, 25, 50, 100, 200, 400)
 POLICIES = (("1 tick back", {"allow_touch": False}),
             ("best price", {"depth_ticks": 0}))
 POOL = D(150)
@@ -78,7 +94,7 @@ def measure(rows, cfg, qty):
                 if best is not None and best < px - 1e-9 and got > 0:
                     fills += got
         prev = None
-        if q["YES"] and q["NO"]:
+        if q["YES"] and q["NO"] and (not TOUCH_GATE or touch_ok(b)):
             ok += 1
             share += q["model"]["share"]
             prev = {s: float(q[s]["px"]) for s in ("YES", "NO")}
@@ -92,7 +108,8 @@ def measure(rows, cfg, qty):
 def main(paths):
     for path in paths:
         by = load(path)
-        print("\nsample:", Path(path).name)
+        print("\nsample:", Path(path).name,
+              "(with the 10-contract touch gate)" if TOUCH_GATE else "")
         table = {}
         for slug, rows in sorted(by.items()):
             a = CR.asset_of(slug)
