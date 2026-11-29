@@ -1,0 +1,312 @@
+"""Priority token-bucket scheduler (PMUS_TWO_SIDED_REQ_SCHED, default off):
+hard for every class that can wait, cancels and safety reads first, then
+completions, openings, status; per-market fairness; no starvation."""
+import threading
+
+import pytest
+
+from src import pmus_request_budget as RB
+from src import pmus_request_scheduler as RS
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+        self._l = threading.Lock()
+
+    def clock(self):
+        return self.t
+
+    def sleep(self, d):
+        with self._l:
+            self.t += d
+
+
+def mk(**kw):
+    c = Clock()
+    return RS.PriorityBudget(clock=c.clock, sleep=c.sleep, **kw), c
+
+
+def test_default_off_and_the_plain_budget_is_what_from_env_gives(
+        monkeypatch):
+    monkeypatch.delenv("PMUS_TWO_SIDED_REQ_SCHED", raising=False)
+    assert RS.enabled() is False
+    assert type(RB.from_env()) is RB.RequestBudget
+    monkeypatch.setenv("PMUS_TWO_SIDED_REQ_SCHED", "1")
+    assert RS.enabled() and isinstance(RS.from_env(), RS.PriorityBudget)
+    # the signed rate itself is the unchanged env limit
+    assert RS.from_env().rps == RB.from_env().rps == 1.0
+
+
+@pytest.mark.parametrize("method,path,prio", [
+    ("POST", "/v1/order/abc/cancel", RS.CANCEL),
+    ("POST", "/v1/orders/open/cancel", RS.CANCEL),
+    ("POST", "/v1/orders/batched/cancel", RS.CANCEL),
+    ("POST", "/v1/orders", RS.OPENING),
+    ("POST", "/v1/orders/batched", RS.OPENING),
+    ("POST", "/v1/order/preview", RS.OPENING),
+    ("GET", "/v1/order/abc", RS.STATUS),
+    ("GET", "/v1/orders/open", RS.STATUS),
+    ("GET", "/v1/portfolio/positions?cursor=x", RS.STATUS),
+    ("GET", "/v1/rfqs?status=OPEN", RS.RESEARCH),
+])
+def test_route_priorities(method, path, prio):
+    assert RS.priority_of(method, path) == prio
+
+
+def test_bucket_is_hard_for_openings_and_status():
+    b, c = mk(rps=1.0, burst=4.0)
+    sent = 0
+    for _ in range(40):
+        try:
+            b.acquire_route("normal", "POST", "/v1/orders")
+            sent += 1
+        except RB.BudgetDeferred:
+            c.sleep(0.25)
+    # over ~10 s at 1/s with a burst of 4 (one token held for cancels)
+    assert sent <= 4 + c.t * 1.0 + 1e-6
+    assert b.stats["overdraft"] == {"cancel": 0, "status": 0}
+    assert b.report()["tokens"] >= 0
+
+
+def test_one_token_is_held_back_so_a_cancel_never_waits():
+    b, c = mk()
+    for _ in range(3):
+        b.acquire_route("normal", "POST", "/v1/orders")
+    with pytest.raises(RB.BudgetDeferred):
+        b.acquire_route("normal", "POST", "/v1/orders")   # reserve kept
+    t0 = c.t
+    b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+    assert c.t == t0 and b.stats["overdraft"]["cancel"] == 0
+
+
+def test_a_cancel_is_never_refused_and_waits_at_most_its_cap():
+    b, c = mk(cancel_wait_s=0.5)
+    for _ in range(3):
+        b.acquire_route("normal", "POST", "/v1/orders")
+    waits = []
+    for _ in range(6):                       # a burst of six cancels
+        t0 = c.t
+        b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+        waits.append(c.t - t0)
+    assert max(waits) <= 0.5 + 0.11
+    assert b.stats["by_priority"]["cancel"] == 6
+    assert b.stats["overdraft"]["cancel"] >= 1
+    # the debt is repaid before any opening is sent
+    with pytest.raises(RB.BudgetDeferred):
+        b.acquire_route("normal", "POST", "/v1/orders")
+
+
+def test_status_read_is_never_refused():
+    b, c = mk(status_wait_s=2.0)
+    for _ in range(40):
+        b.acquire_route("critical", "GET", "/v1/order/abc")
+    assert b.stats["by_priority"]["status"] == 40
+    assert b.stats["deferred_by_priority"]["status"] == 0
+    # it waited for tokens instead of overdrawing (rate about 1/s)
+    assert c.t >= 30
+
+
+def test_lane_raises_a_request_but_never_lowers_it():
+    b, _c = mk()
+    with b.lane("completion", "m1"):
+        b.acquire_route("normal", "POST", "/v1/orders")
+    with b.lane("cancel", "m1"):
+        b.acquire_route("critical", "GET", "/v1/order/abc")
+    with b.lane("status", "m1"):
+        b.acquire_route("critical", "POST", "/v1/order/abc/cancel")
+    assert b.stats["by_priority"]["completion"] == 1
+    assert b.stats["by_priority"]["cancel"] == 2
+    assert b.stats["by_priority"]["status"] == 0
+
+
+def _threads(b, c, jobs):
+    """Run blocking acquires concurrently on a real clock; returns the
+    order in which they were granted."""
+    order, lk = [], threading.Lock()
+
+    def run(name, cls, method, path, lane, market):
+        try:
+            if lane:
+                with b.lane(lane, market):
+                    b.acquire_route(cls, method, path)
+            else:
+                b.acquire_route(cls, method, path)
+            with lk:
+                order.append(name)
+        except RB.BudgetDeferred:
+            with lk:
+                order.append("deferred:" + name)
+    ts = [threading.Thread(target=run, args=j) for j in jobs]
+    for t in ts:
+        t.start()
+        import time as _t
+        _t.sleep(0.02)                       # arrival order = list order
+    for t in ts:
+        t.join(10)
+    return order
+
+
+def test_waiting_requests_are_served_by_priority_not_arrival():
+    b = RS.PriorityBudget(rps=20.0, burst=1.0, cancel_reserve=0.0,
+                          normal_wait_s=5.0, status_wait_s=5.0,
+                          opening_wait_s=5.0, cancel_wait_s=5.0,
+                          age_step_s=60.0)
+    b._tokens = -0.6                         # everyone has to queue
+    got = _threads(b, None, [
+        ("status", "critical", "GET", "/v1/order/a", None, None),
+        ("opening", "normal", "POST", "/v1/orders", "opening", "m1"),
+        ("completion", "normal", "POST", "/v1/orders", "completion", "m2"),
+        ("cancel", "critical", "POST", "/v1/order/a/cancel", None, None)])
+    assert got == ["cancel", "completion", "opening", "status"]
+
+
+def test_per_market_fairness_among_waiting_openings():
+    b = RS.PriorityBudget(rps=20.0, burst=1.0, cancel_reserve=0.0,
+                          opening_wait_s=5.0, age_step_s=60.0,
+                          fair_min_share=1e9)
+    for _ in range(5):                       # market A has used the bucket
+        b._used.append((b.clock(), "A", RS.OPENING))
+    b._tokens = -0.4
+    got = _threads(b, None, [
+        ("A", "normal", "POST", "/v1/orders", "opening", "A"),
+        ("B", "normal", "POST", "/v1/orders", "opening", "B")])
+    assert got == ["B", "A"]
+
+
+def test_a_market_over_its_share_is_refused_when_the_bucket_is_contended():
+    b, c = mk(rps=1.0, burst=4.0, fair_window_s=60.0, fair_min_share=2.0)
+    for m in ("B", "C", "D"):                # four markets active
+        b._used.append((c.t, m, RS.STATUS))
+    for _ in range(16):                      # A is over 60 s x 1/s / 4
+        b._used.append((c.t, "A", RS.OPENING))
+    b._tokens = 1.9                          # contended (under half full)
+    t0 = c.t
+    with pytest.raises(RB.BudgetDeferred):
+        with b.lane("opening", "A"):
+            b.acquire_route("normal", "POST", "/v1/orders")
+    assert c.t == t0 and b.stats["fair_deferred"] == 1   # refused at once
+    with b.lane("opening", "B"):             # another market: not refused
+        b.acquire_route("normal", "POST", "/v1/orders")
+    # A's completion and cancel are never subject to the share
+    c.sleep(2.0)
+    with b.lane("completion", "A"):
+        b.acquire_route("normal", "POST", "/v1/orders")
+    b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+    # with a full bucket nobody is waiting for A: it is not refused
+    c.sleep(10.0)
+    with b.lane("opening", "A"):
+        b.acquire_route("normal", "POST", "/v1/orders")
+
+
+def test_opening_flood_cannot_starve_completions_cancels_or_status():
+    """One market floods openings; over two simulated minutes every cancel
+    is sent at once, every completion within its wait, every status read
+    within its bound."""
+    b, c = mk(rps=1.0, burst=4.0)
+    worst = {"cancel": 0.0, "completion": 0.0, "status": 0.0}
+    n = {"cancel": 0, "completion": 0, "status": 0, "opening": 0}
+    step = 0
+    while c.t < 120.0:
+        step += 1
+        for _ in range(3):
+            try:
+                with b.lane("opening", "FLOOD"):
+                    b.acquire_route("normal", "POST", "/v1/orders")
+                n["opening"] += 1
+            except RB.BudgetDeferred:
+                pass
+        t0 = c.t
+        if step % 8 == 0:
+            b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+            worst["cancel"] = max(worst["cancel"], c.t - t0)
+            n["cancel"] += 1
+        elif step % 8 == 4:
+            with b.lane("completion", "OTHER"):
+                b.acquire_route("normal", "POST", "/v1/orders")
+            worst["completion"] = max(worst["completion"], c.t - t0)
+            n["completion"] += 1
+        elif step % 2 == 1:
+            b.acquire_route("critical", "GET", "/v1/order/y")
+            worst["status"] = max(worst["status"], c.t - t0)
+            n["status"] += 1
+        c.sleep(0.4)
+    assert n["cancel"] >= 5 and n["completion"] >= 5 and n["status"] >= 20
+    assert worst["cancel"] <= b.cancel_wait_s + 0.11
+    assert worst["completion"] <= b.normal_wait_s + 0.11
+    assert worst["status"] <= b.status_wait_s + 0.11
+    assert b.stats["deferred_by_priority"]["completion"] == 0
+    assert b.stats["deferred_by_priority"]["status"] == 0
+    assert n["opening"] > 0                  # openings are not starved either
+    total = sum(b.stats["by_priority"].values())
+    assert total <= 4 + 120.0 * 1.0 + 12     # the bucket held (small debt)
+
+
+def test_ageing_lifts_a_waiting_status_read_above_newer_openings():
+    b = RS.PriorityBudget(rps=20.0, burst=1.0, cancel_reserve=0.0,
+                          status_wait_s=5.0, opening_wait_s=5.0,
+                          age_step_s=0.05)
+    b._tokens = -4.0                         # 0.2 s before anything is sent
+    got = _threads(b, None, [
+        ("status", "critical", "GET", "/v1/order/a", None, None),
+        ("o1", "normal", "POST", "/v1/orders", "opening", "m1"),
+        ("o2", "normal", "POST", "/v1/orders", "opening", "m2")])
+    assert got[0] == "status" and b.stats["aged"] >= 1
+
+
+def test_safety_reads_come_first_and_are_deferred_not_overdrawn():
+    b, c = mk(safety_wait_s=3.0)
+    for _ in range(4):
+        b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+    t0 = c.t
+    with b.safety():
+        b.acquire_route("normal", "GET", "/v1/portfolio/activities")
+    assert 0.5 <= c.t - t0 <= 3.0
+    assert b.stats["by_priority"]["cancel"] == 5      # counted in class 0
+
+
+def test_research_only_from_spare_budget():
+    b, c = mk()
+    b.acquire_route("research", "GET", "/v1/rfqs")
+    b.acquire_route("research", "GET", "/v1/rfqs")
+    with pytest.raises(RB.BudgetDeferred):
+        b.acquire_route("research", "GET", "/v1/rfqs")   # reserve reached
+
+
+def test_cooldown_after_429_lets_only_cancels_and_status_through():
+    b, c = mk(cooldown_s=15.0)
+    b.note_429()
+    b.acquire_route("critical", "POST", "/v1/order/x/cancel")
+    b.acquire_route("critical", "GET", "/v1/order/x")
+    with pytest.raises(RB.BudgetDeferred):
+        b.acquire_route("normal", "POST", "/v1/orders")
+    assert b.stats["critical_in_cooldown"] == 2
+
+
+def test_governed_transport_tells_the_scheduler_the_route():
+    class T:
+        def __init__(self):
+            self.calls = []
+
+        def request(self, method, path, *a, **k):
+            self.calls.append((method, path))
+            return {}
+    b, _c = mk()
+    g = RB.GovernedTransport(T(), b)
+    g.request("POST", "/v1/order/abc/cancel", {"marketSlug": "m"})
+    with RS.lane(g, "completion", "m"):
+        g.request("POST", "/v1/orders", {})
+    g.request("GET", "/v1/orders/open", budget_class="critical")
+    assert b.stats["by_priority"] == {"cancel": 1, "completion": 1,
+                                      "opening": 0, "status": 1,
+                                      "research": 0}
+    # the plain budget is driven exactly as before (no route argument)
+    seen = []
+
+    class Plain(RB.RequestBudget):
+        def acquire(self, cls):
+            seen.append(cls)
+    RB.GovernedTransport(T(), Plain()).request("GET", "/v1/order/abc")
+    assert seen == ["critical"]
+    with RS.lane(RB.GovernedTransport(T(), Plain()), "cancel", "m"):
+        pass                                 # a no-op context

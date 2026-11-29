@@ -295,7 +295,14 @@ class GovernedTransport:
             cls = "safety"
         note = getattr(self.budget, "note_route", None)
         try:
-            self.budget.acquire(cls)
+            # a scheduler that orders requests by route
+            # (pmus_request_scheduler.PriorityBudget) is told the route;
+            # the plain budget has no such method and is called as before
+            by_route = getattr(self.budget, "acquire_route", None)
+            if by_route is not None:
+                by_route(cls, method, path)
+            else:
+                self.budget.acquire(cls)
         except BudgetDeferred:
             if note is not None:
                 note("deferred_by_route", method, path)
