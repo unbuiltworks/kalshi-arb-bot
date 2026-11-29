@@ -84,6 +84,10 @@ _CAT_STATIC: Dict[str, Tuple[str, ...]] = {
     "hockey": ("nhl", "khl", "ahl"),
     "football": ("nfl", "cfb"),
     "baseball": ("mlb", "kbo", "npb"),
+    "tennis": ("atp", "atpcq", "wta", "itfme", "itfwo", "setkamecz",
+               "setkameua", "setkawoua"),
+    "soccer": ("lal", "epl", "tsl", "bra", "lgscup", "lmx", "sea"),
+    "esports": ("cs2", "lol", "r6", "dota2"),
 }
 
 
@@ -91,11 +95,6 @@ def category_codes(cat: str) -> frozenset:
     """League codes known to belong to a category. Unknown codes never
     match a category (fail closed: the scope only gets narrower)."""
     out = set(_CAT_STATIC.get(cat, ()))
-    try:
-        from src.l5_economic_scoreboard import CATEGORY
-        out.update(k for k, v in CATEGORY.items() if v == cat)
-    except Exception:                                     # noqa: BLE001
-        pass
     if cat == "tennis":
         try:
             from src.pmus_tennis import TENNIS_LEAGUES
