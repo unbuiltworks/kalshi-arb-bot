@@ -55,7 +55,8 @@ PROD = {
     "PMUS_RN1_SLOTS_COUNT_INVENTORY": "0", "PMUS_RN1_SELECT_NO_CHURN": "1",
     "PMUS_RN1_RELEASE_BALANCED": "1",
     "PMUS_TWO_SIDED_BATCH": "1", "PMUS_TWO_SIDED_BATCH_CANCEL": "1",
-    "PMUS_TWO_SIDED_SLATE": "live", "PMUS_TWO_SIDED_STRICT_SPORTS": "1",
+    "PMUS_TWO_SIDED_SLATE": os.getenv("AB_SLATE", "both"),
+    "PMUS_TWO_SIDED_PREGAME": "1", "PMUS_TWO_SIDED_STRICT_SPORTS": "1",
     "PMUS_REWARD_UNKNOWN_TERMS": "fail_closed",
     "PMUS_TWO_SIDED_OPEN_GATE_ALLOW_SPORTS": "nba,nhl,cbb,cfb,nfl",
     "PMUS_TWO_SIDED_VOL_PAUSE_USD": "0.03",  # a pause occurs (29 Nov: every opening paused)
@@ -68,9 +69,23 @@ FLAGS = {
     "PMUS_RN1_TF_PREGAME_KALSHI_FAIR": "1", "PMUS_RN1_ADAPTIVE_SIZE": "1",
     "PMUS_RN1_NO_DOUBLE_DISCOUNT": "1",
 }
+STRESS = os.getenv("AB_STRESS") == "1"
 os.environ.update(PROD)
 if os.getenv("AB_FLAGS", "1") != "0":
     os.environ.update(FLAGS)
+if os.getenv("AB_ADAPTIVE_SIZE") == "0":
+    os.environ.pop("PMUS_RN1_ADAPTIVE_SIZE", None)
+if STRESS:
+    # AB_STRESS=1: campaign stop $6.50 counting resting bids, $10 unpaired,
+    # $10 daily; every resting bid fills each tick and the price then moves
+    # against the filled side. Meter age unbounded so the binding refusal is
+    # the at-risk stop, not a stale meter.
+    os.environ.update({
+        "PMUS_RN1_PILOT_LOSS_USD": "6.50",
+        "PMUS_RN1_LOSS_STOP_COUNTS_RESTING": "1",
+        "PMUS_RN1_TOTAL_UNMATCHED_USD": "10",
+        "PMUS_TWO_SIDED_DAILY_LOSS_USD": "10",
+        "PMUS_RN1_PILOT_METER_MAX_AGE_S": "1e12"})
 STEPS = int(os.getenv("AB_STEPS", "400"))
 SRC = os.path.join(os.getcwd(), "src") + os.sep
 
@@ -208,10 +223,22 @@ class Venue(FakeVenue):
         self.q1 = SimpleNamespace(_order_status=lambda t, oid: _record(self, oid),
                                   RejectedNoFill=Rejected)
         self.gets = 0
+    PRE = set(MK[12:])                        # pregame half (slate both)
+    START = CL.t + 7200.0
+
+    def _tg(self, s, pre):
+        b, a = self.books[s]
+        t = {"slug": s, "market_meta": {"bestBidQuote": str(b),
+                                        "bestAskQuote": str(a)}}
+        if pre:
+            t["game_start"] = self.START
+        return t
+
     def live_sports(self):
-        return [{"slug": s, "market_meta": {"bestBidQuote": str(b),
-                                            "bestAskQuote": str(a)}}
-                for s, (b, a) in self.books.items()]
+        return [self._tg(s, False) for s in self.books if s not in self.PRE]
+
+    def pregame_sports(self):
+        return [self._tg(s, True) for s in self.books if s in self.PRE]
     def bbo(self, slug):
         b = self.books.get(slug)
         return None if b is None else {"bid": b[0], "ask": b[1]}
@@ -289,6 +316,30 @@ def main() -> int:
             if i % 2 == 0:
                 KREF.map[s] = "KX-" + s
         it = [0]
+        from src import pmus_pilot_pnl as PP
+        ST = {"worst_min": D(0), "breach_ticks": 0, "opens_after_breach": 0,
+              "max_open_notional": D(0), "n_seen": 0, "prev_breach": False}
+
+        def measure():
+            """The ENGINE's own worst case (book worst + resting bids, the
+            stop's arithmetic) and what was placed after a breach."""
+            w = PP.book_worst_case(e.b.d.get("markets") or {}, e.since) - \
+                e.own_resting_worst()
+            ST["worst_min"] = min(ST["worst_min"], w)
+            new = list(v.orders.items())[ST["n_seen"]:]
+            ST["n_seen"] = len(v.orders)
+            for _oid, o in new:
+                st = next((r.get("stage") for m in e.b.d["markets"].values()
+                           for i, r in m["orders"].items() if i == _oid), "")
+                if not M.is_completion_stage(st or ""):
+                    ST["max_open_notional"] = max(
+                        ST["max_open_notional"],
+                        D(str(o["px"])) * D(str(o["qty"])))
+                    if ST["prev_breach"]:
+                        ST["opens_after_breach"] += 1
+            br = w <= -M.PILOT_LOSS_USD
+            ST["breach_ticks"] += int(br)
+            ST["prev_breach"] = br
 
         def world_tick(seconds):
             """The loop's wait: the outside world moves one tick."""
@@ -297,6 +348,17 @@ def main() -> int:
             k = it[0]
             # fills: one resting order fills (sometimes partly) most ticks
             opn = [oid for oid, o in v.orders.items() if o["open"]]
+            if STRESS:
+                measure()
+                for oid in opn:                   # every resting bid fills
+                    o = v.orders[oid]
+                    o["filled"], o["open"] = o["qty"], False
+                    if o["slug"] in v.books:      # then moves against us
+                        b, a = v.books[o["slug"]]
+                        d = D("-0.02") if o["side"] == "YES" else D("0.02")
+                        if D("0.06") < b + d < D("0.92"):
+                            v.books[o["slug"]] = (b + d, a + d)
+                opn = []
             if opn and k % 2 == 0:
                 oid = opn[rnd(len(opn))]
                 o = v.orders[oid]
@@ -367,7 +429,26 @@ def main() -> int:
             "batch_posts": sum(1 for c in v.t.calls if c[1] == BO.CREATE_PATH),
             "log_lines": len(out.splitlines()),
             "flags_on": os.getenv("AB_FLAGS", "1") != "0",
+            "slate": M.slate(), "adaptive_size": M.RN1_ADAPTIVE_SIZE,
             "kinds_seen": {k: kinds[k] for k in sorted(kinds)}}
+    if STRESS:
+        refused = sum(1 for ln in out.splitlines()
+                      if "campaign_loss_stop" in ln or "pilot_loss" in ln)
+        lim = M.PILOT_LOSS_USD + ST["max_open_notional"]
+        summ["stress"] = {"worst_case_min_usd": str(ST["worst_min"]),
+                          "stop_usd": str(M.PILOT_LOSS_USD),
+                          "max_one_opening_usd": str(ST["max_open_notional"]),
+                          "breach_ticks": ST["breach_ticks"],
+                          "openings_after_breach": ST["opens_after_breach"],
+                          "stop_refusal_lines": refused}
+        if ST["worst_min"] < -lim:
+            fail.append("worst case %s beyond stop + one order (%s)" % (
+                ST["worst_min"], lim))
+        if ST["opens_after_breach"]:
+            fail.append("%d openings placed while the stop was breached"
+                        % ST["opens_after_breach"])
+        if ST["breach_ticks"] and not refused:
+            fail.append("stop breached but no stop refusal logged")
     if os.getenv("AB_OUT"):
         open(os.environ["AB_OUT"], "w").write(out)
     print(json.dumps(summ, indent=1))

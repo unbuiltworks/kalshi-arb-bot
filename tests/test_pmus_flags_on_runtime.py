@@ -24,7 +24,7 @@ def _run(flags: str, steps: int):
 
 @pytest.mark.parametrize("flags", ["1", "0"])
 def test_real_main_loop_has_no_runtime_errors(flags):
-    r = _run(flags, 250)
+    r = _run(flags, 250)          # slate "both" (production): pregame too
     assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-2000:]
     assert "PASS" in r.stdout
     # the loop really traded: batched orders, fills, completions, advisory
@@ -33,3 +33,17 @@ def test_real_main_loop_has_no_runtime_errors(flags):
     if flags == "1":
         assert '"RN1_REWARD_ALLOC_ADVISORY"' in r.stdout
         assert '"LIVE_FAIR"' in r.stdout
+
+
+@pytest.mark.parametrize("adaptive", ["0", "1"])
+def test_stress_campaign_stop_holds_in_the_real_loop(adaptive):
+    """$6.50 stop counting resting bids, $10 unpaired, $10 daily; every
+    resting bid fills and the price moves against it. The engine's own
+    worst case never passes the stop by more than one opening, nothing
+    opens while it is breached, and the stop's refusal is logged."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PMUS_")}
+    env.update(AB_STRESS="1", AB_ADAPTIVE_SIZE=adaptive, AB_STEPS="250")
+    r = subprocess.run([sys.executable, str(HARNESS)], cwd=ROOT, env=env,
+                       capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-2000:]
+    assert '"stress"' in r.stdout and '"stop_refusal_lines": 0' not in r.stdout
