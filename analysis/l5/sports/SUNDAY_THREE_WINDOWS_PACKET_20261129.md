@@ -16,20 +16,20 @@
 
 - Consecutive: S2 is set at 21:00Z and S3 at 01:00Z without locking in between; each window change restarts the service (resting bids are cancelled by exact id; inventory, reservations, spend and the loss meter carry over; completions resume after the first account read, openings after the post-boot audit, about 5 minutes).
 - **No forced liquidation at a boundary:** unpaired inventory is held across the boundary and keeps its completion working in the next window.
-- After S3: completions-only grace to 07:00Z, then lock = 1 and close-out. No automatic repeat.
+- After S3: completions-only grace to 07:00Z (2 AM ET), then lock = 1 and close-out. No automatic repeat.
 - The six-hour window guard is not changed; each window is four hours.
 
 ## Configuration
 
 Unchanged from authorization 92: `PMUS_TWO_SIDED_MAX_MARKETS=8`, `PMUS_TWO_SIDED_MAX_TRACKED=12`, `PMUS_RN1_SCALE=1`, pause-depth, rotation, pace 3/min, NFL included, exact loss stop, 2c edge vs the conservative independent fair, 2-contract orders, pair cap 0.97, $12 per market, $60 campaign spend, $10 aggregate unpaired, $10 daily stop, $20 drawdown, maker-only, watchdog, plain request budget (1/s).
 
-**Loss stop across the three windows.** The code makes each window's start the campaign marker (a later `PMUS_RN1_PILOT_SINCE` is overridden upward by the window start), so a new window does not count markets opened in an earlier one. To keep cumulative accounting without a code change, each window's stop is set at its start from reconciled figures:
+**One cumulative $6.50 sports allowance across S1–S3.** Each window's campaign stop is set at its start:
 
-- S1 stop = lower of $6.50 and lifetime room ($7.3943), rounded down to $0.25 = **$6.50**.
-- S2 and S3 stop = lower of $6.50 and (reconciled lifetime room − worst case of any inventory carried from earlier windows, unpaired legs as worthless), rounded down to $0.25. If that is under $1.00 the next window is not armed and the carried inventory only completes.
-- Carried inventory keeps its completion working in the next window, and remains counted by the account-wide ledger and drawdown limit throughout.
-
-A one-marker-across-windows setting (campaign chain) is a small code change; it is not in this release.
+- S1 stop = min($6.50, lifetime room, daily-stop headroom, drawdown room) = **$6.50**.
+- S2 stop = min($6.50 − sports realized loss since 17:00Z − worst case of inventory carried into S2 (unpaired legs as worthless), lifetime room − carried worst case, daily headroom − carried worst case, drawdown room − carried worst case), rounded down to $0.25.
+- S3 stop = the same formula with realized loss since 17:00Z and inventory carried into S3.
+- Realized gains do not raise the allowance above $6.50. If a window's stop is under $1.00 it is not armed; carried inventory only completes.
+- This is applied by the operator from reconciled figures at each boundary, because the code resets the campaign marker at each window start (a chain marker is a later code change). Carried inventory stays counted by the account ledger and drawdown limit throughout, and its completion keeps working.
 
 ## Preflight (16:30Z) and gates — any failure keeps the lock at 1
 
@@ -41,6 +41,6 @@ Measured at each boundary and at close-out (`window_report.py`): capital use, el
 
 ## Authorization block
 
-> I authorize the disarmed deployment of `9ca74a1bb87ec4c583a9aeed3d581599b9fed72b` with the submission lock held, production preflight, and three consecutive sports windows on it: 29 Nov 17:00Z–21:00Z, 21:00Z–30 Nov 01:00Z and 01:00Z–05:00Z, completions-only grace to 07:00Z, with the eight-market configuration and all limits of authorization 92, and a campaign stop for each window equal to the lower of $6.50 and reconciled lifetime room less the worst case of inventory carried from earlier windows, rounded down to $0.25 (a window is not armed if that is under $1.00). This supersedes Window B (18:00Z–00:00Z). Fail closed; no automatic repeat.
+> I authorize the disarmed deployment of `9ca74a1bb87ec4c583a9aeed3d581599b9fed72b` with the submission lock held, production preflight, and three consecutive sports windows on it: 29 Nov 17:00Z–21:00Z, 21:00Z–30 Nov 01:00Z and 01:00Z–05:00Z, completions-only grace to 07:00Z, with the eight-market configuration and all limits of authorization 92, and one cumulative sports loss allowance of $6.50 across the three windows: each window's campaign stop is $6.50 less sports realized losses since 17:00Z less the worst case of inventory carried into it, and no higher than remaining lifetime room, daily-stop headroom or drawdown room less that carried worst case, rounded down to $0.25 (a window is not armed if that is under $1.00). This supersedes Window B (18:00Z–00:00Z). Fail closed; no automatic repeat.
 
 If not authorized, Window B runs as already authorized: `4a70bb96f`, 18:00Z–00:00Z, grace to 02:00Z.
