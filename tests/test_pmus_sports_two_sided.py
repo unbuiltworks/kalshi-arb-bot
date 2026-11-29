@@ -1672,6 +1672,9 @@ def test_shared_halt_unreadable_blocks_openings_not_recovery(eng, monkeypatch):
     e.b.m("aec-x")
     e.step_market("aec-x")
     assert v.orders == {}                       # no new first legs
+    # a real completion: 1 YES held (2026-11-29 completion sizing safety)
+    e.b.m("aec-x")["pos"] = {"YES": "1", "NO": "0"}
+    e.b.m("aec-x")["cost"] = {"YES": "0.45", "NO": "0"}
     e.place("aec-x", "NO", D("0.50"), D("1"), "two_sided_complete")
     assert len(v.orders) == 1                   # risk-reducing still allowed
 
@@ -2375,6 +2378,14 @@ def test_breach_never_blocks_a_completion(eng, risk_on):
     live = _opened(v)
     assert len(live) == 1 and live[0]["side"] == "NO"      # still completing
     n = v.n
+    # 2026-11-29 completion sizing safety: the resting NO already covers
+    # the 1 YES held, so a further NO "completion" would add risk and is
+    # not sent; once that bid is gone an exactly-sized one is
+    e.place("aec-x", "NO", D("0.50"), D("1"), "two_sided_complete")
+    assert v.n == n
+    for o in e.b.m("aec-x")["orders"].values():
+        if o.get("open") and o["side"] == "NO":
+            o["open"] = False
     e.place("aec-x", "NO", D("0.50"), D("1"), "two_sided_complete")
     assert v.n == n + 1                                    # completion sent
     e.place("aec-x", "YES", D("0.40"), D("1"), "two_sided_open")

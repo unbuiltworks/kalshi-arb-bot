@@ -166,6 +166,8 @@ COPY src/pmus_request_budget.py src/pmus_request_budget.py
 # (PMUS_RN1_SCALE, PMUS_RN1_TF_INSIDE, PMUS_RN1_PAIR_REOPEN).
 COPY src/pmus_request_scheduler.py src/pmus_request_scheduler.py
 COPY src/pmus_batch_orders.py src/pmus_batch_orders.py
+# single-writer lease on the state volume (2026-11-29), imported by main()
+COPY src/pmus_state_lease.py src/pmus_state_lease.py
 COPY src/pmus_private_ws.py src/pmus_private_ws.py
 COPY src/pmus_sports_scale.py src/pmus_sports_scale.py
 COPY src/pmus_pilot_pnl.py src/pmus_pilot_pnl.py

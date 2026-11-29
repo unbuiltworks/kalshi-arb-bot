@@ -46,7 +46,11 @@ def test_off_a_one_tick_rise_replaces_the_completion(en, monkeypatch):
     first = _setup(e, v)
     assert first, "a completion bid rests"
     before, after = _run(e, v)
-    assert set(after) != set(before)                   # cancelled + re-placed
+    # 2026-11-29 completion sizing safety: the NO ladder bids resting
+    # beside it already cover the 2 YES held, so a replacement would buy
+    # beyond the true imbalance and is not sent; the resting completion
+    # stays (never more than one completion bid)
+    assert len(after) <= 1
 
 
 def test_on_a_one_tick_rise_keeps_the_resting_completion(en, monkeypatch):

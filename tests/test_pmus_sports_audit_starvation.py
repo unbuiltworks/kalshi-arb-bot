@@ -475,6 +475,9 @@ def test_strict_scope_never_blocks_a_completion(eng, monkeypatch):
     monkeypatch.setattr(M, "OPEN_GATE_ALLOW_SPORTS", frozenset({"nba"}))
     out = "aec-atp-a-b-2026-11-24"
     n = len(eng.v.orders)
+    # a real completion: 1 YES held (2026-11-29 completion sizing safety)
+    eng.b.m(out)["pos"] = {"YES": "1", "NO": "0"}
+    eng.b.m(out)["cost"] = {"YES": "0.55", "NO": "0"}
     eng.place(out, "NO", D("0.40"), D("1"), "two_sided_complete")
     assert len(eng.v.orders) == n + 1
 
