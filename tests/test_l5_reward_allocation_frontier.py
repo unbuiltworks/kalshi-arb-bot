@@ -138,3 +138,12 @@ def test_invalid_inputs():
         frontier([replace(A, capital=D(-1))], D(1), D(1))
     with pytest.raises(ValueError):
         frontier([A], D(-1), D(1))
+
+
+def test_direct_portfolio_rejects_duplicate_pool():
+    x = small("s:1", "sports", "0.70")
+    with pytest.raises(ValueError, match="duplicate reward pool"):
+        portfolio_reward((x, replace(x, capital=D(2))))
+    with pytest.raises(ValueError, match="duplicate reward pool"):
+        portfolio_net((x, x))
+    assert frontier([x, x], D(10), D(10))[3] == ()
