@@ -31,6 +31,18 @@ controller behaves exactly as before (flag_off_equivalence.py).
                           (default 0.03). Measured 29 Nov: international
                           moneylines are ~1c wide, but CFB totals averaged
                           15c -- the mid of such a book is not a fair.
+  PMUS_RN1_MKT_FAIR_MODE  mid (default) | book. `book`: for a line market the
+                          conservative fair is the international BOOK
+                          itself -- a YES bid is measured against the
+                          international best bid, a NO bid against one minus
+                          the best ask (the engine's settled band is widened
+                          to them) -- and the width limit becomes
+                          PMUS_RN1_MKT_BOOK_MAX_WIDTH (default 0.08). A wide
+                          book then LOWERS the bid instead of refusing it.
+                          Never a higher bid than `mid` mode gives.
+  PMUS_RN1_MKT_MAX_ACTIVE at most this many line / prop markets held at once
+                          across all games (default 0 = no extra bound; a
+                          probe sets 2). It only refuses selections.
   PMUS_RN1_MKT_REFUSE     families (league:kind:period) never admitted
                           because the international book failed the
                           independence check (analysis/l5/sports/
@@ -234,6 +246,18 @@ class MarketTypes:
             "PMUS_RN1_PROP_MAX_FAIR_AGE_S", "5"))
         self.max_intl_spread = float(os.getenv(
             "PMUS_RN1_MKT_MAX_INTL_SPREAD", "0.03"))
+        self.fair_mode = os.getenv("PMUS_RN1_MKT_FAIR_MODE",
+                                   "mid").strip().lower()
+        if self.fair_mode not in ("mid", "book"):
+            self.fair_mode = "mid"
+        if self.fair_mode == "book":
+            self.max_intl_spread = float(os.getenv(
+                "PMUS_RN1_MKT_BOOK_MAX_WIDTH", "0.08"))
+        try:
+            self.max_active = max(0, int(os.getenv(
+                "PMUS_RN1_MKT_MAX_ACTIVE", "0")))
+        except ValueError:
+            self.max_active = 1            # unreadable bound = tightest
         self.refuse = set(_csv("PMUS_RN1_MKT_REFUSE", ""))
         fams = _csv("PMUS_RN1_MKT_FAMILIES", "")
         #: None = no allowlist; a malformed entry leaves an allowlist that
@@ -517,6 +541,24 @@ class MarketTypes:
         if why:
             self.stats["side_blocks"] += 1
         return why
+
+    def widen_band(self, slug: str, guard: Any, lo: Any, hi: Any,
+                   source: str) -> Tuple[Any, Any, str]:
+        """MARKET-TYPES HOOK (rn1_directional_prob). In `book` mode a line
+        market's settled band is widened to the international best bid /
+        best ask; it can only widen. Moneylines and `mid` mode: unchanged.
+        No fresh two-sided quote: unchanged (side_why refuses the bid)."""
+        if self.fair_mode != "book" or not is_non_moneyline(slug) or \
+                lo is None or hi is None:
+            return lo, hi, source
+        try:
+            it = guard.intl.fresh(self.token(slug), guard.max_age)
+            b, a = D(str(it["bid"])), D(str(it["ask"]))
+            if not (D(0) < b < a < D(1)):
+                return lo, hi, source
+            return min(D(str(lo)), b), max(D(str(hi)), a), source + "_book"
+        except Exception:                                # noqa: BLE001
+            return lo, hi, source
 
     @staticmethod
     def _fair_quote(guard: Any, tok: Any) -> Tuple[Optional[float],

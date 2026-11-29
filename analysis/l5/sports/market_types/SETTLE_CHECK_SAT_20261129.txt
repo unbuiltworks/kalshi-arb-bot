@@ -1,0 +1,12 @@
+| sport | type | period | recorded pairs | US settled | both settled | settled the same way |
+|---|---|---|---|---|---|---|
+| cbb | spread | fg | 7 | 7 | 7 | 7 |
+| cbb | total | fg | 6 | 6 | 6 | 6 |
+| cfb | spread | fg | 35 | 35 | 35 | 35 |
+| cfb | total | fg | 33 | 33 | 33 | 33 |
+| nba | prop | fg | 1 | 1 | 1 | 1 |
+| nba | total | fg | 1 | 1 | 1 | 1 |
+| nhl | spread | fg | 5 | 5 | 5 | 5 |
+| nhl | total | fg | 6 | 6 | 6 | 6 |
+
+TOTAL both settled 94, same way 94, DISAGREEMENTS 0

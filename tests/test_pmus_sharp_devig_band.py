@@ -142,3 +142,56 @@ def test_consumer_reads_the_band_and_refuses_without_one(
     # an inverted / malformed band is refused by DA.probability
     e.b.d["sharp_shadow"][SLUG].update(fair_yes_lo="0.70")
     assert e.rn1_directional_prob(SLUG) is None
+
+
+# ------------------------------------------- raw odds for offline comparison
+def test_raw_books_and_raw_yes_carry_untouched_prices():
+    ev = [event(pin=(1.25, 4.20), others=(("dk", (1.28, 3.9)),))]
+    r = SH.raw_yes(MARKET, ev, now=NOW)
+    assert r["books"][0]["book"] == "pinnacle"
+    assert set(r["books"][0]["prices"].values()) == {"1.25", "4.2"}
+    assert r["yes"] in r["books"][0]["prices"] and len(r["books"]) == 2
+    assert SH.raw_yes(MARKET, [], now=NOW) is None
+    assert SH.raw_yes(MARKET, ev, now=NOW + SH.MAX_ODDS_AGE_S + 600) is None
+    three = _event(_book("pinnacle", (1.45, 4.6, 7.5)))
+    rb = SH.raw_books(three, now=SNOW, outcomes=3)
+    assert len(rb) == 1 and len(rb[0]["prices"]) == 3
+    assert SH.raw_books(three, now=SNOW, outcomes=2) == []
+
+
+def test_raw_odds_flag_is_off_by_default():
+    assert M.SHARP_LOG_RAW_ODDS is False and M.SHARP_DEVIG_BAND is False
+
+
+def test_offline_comparison_recomputes_both_rules_from_log_rows(tmp_path):
+    import importlib.util
+    import json
+    import pathlib
+    p = pathlib.Path(__file__).parent.parent / "analysis" / "l5" / \
+        "sports" / "market_types" / "shin_compare.py"
+    spec = importlib.util.spec_from_file_location("shin_compare", p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    ev = [event(pin=(1.25, 4.20))]
+    raw = SH.raw_yes(MARKET, ev, now=NOW)
+    yes_price = raw["books"][0]["prices"][raw["yes"]]
+    m, s = mod.both(raw["books"][0]["prices"], raw["yes"])
+    assert m == SH.fair_yes(MARKET, ev, now=NOW)["fair_yes"] and s != m
+    lo = min(m, s)
+    px_band = str((lo - D("0.03")).quantize(D("0.01")))
+    px_point = str((max(m, s) - D("0.021")).quantize(D("0.001")))
+    log = tmp_path / "prod.log"
+    lines = ["noise", "PMUS_TWO_SIDED " + json.dumps({
+        "kind": "SHARP_SHADOW", "slug": "aec-a", "sport": "nba",
+        "bid": px_band, "ask": "0.99", "raw_odds": raw})]
+    for px, now_ in ((px_band, str(m)), (px_point, str(m - D("0.05")))):
+        lines.append("PMUS_TWO_SIDED " + json.dumps({
+            "kind": "SHARP_SHADOW_FILL", "slug": "aec-a", "side": "YES",
+            "px": px, "fair_yes_now": now_}))
+    log.write_text("\n".join(lines))
+    out = mod.analyse([str(log)])["nba"]
+    assert out["quotes"] == 1 and out["mean_band_width"] > 0.005
+    assert (out["fills_band"], out["fills_point_only"]) == (1, 1)
+    assert out["markout_band"] > out["markout_point_only"]
+    assert out["verdict"].startswith("leave off (fewer than 200")
+    assert yes_price in ("1.25", "4.2")
