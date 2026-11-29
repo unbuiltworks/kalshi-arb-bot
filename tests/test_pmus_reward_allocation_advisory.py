@@ -88,7 +88,9 @@ def test_controller_hook_orders_only_and_fails_safe(monkeypatch):
 
     class Fake:
         _share_cache = {"b": (0, {"capital_usd": "1", "share": "0.5"})}
-        def total_unmatched_all(self): return D("0")
+        class b:                    # the method lives on the Book
+            @staticmethod
+            def total_unmatched_all(): return D("0")
     f = Fake()
     rw = {"b": {"pool_rate_usd_s": "0.002", "period": "pb"}}
     scored = [(0, 0, "a"), (1, 0, "b")]
@@ -102,5 +104,7 @@ def test_controller_hook_orders_only_and_fails_safe(monkeypatch):
     assert any(e == "RN1_REWARD_ALLOC_ADVISORY" and "staleness_s" in k
                for e, k in logs)
     class Bad:
-        def total_unmatched_all(self): raise RuntimeError
+        class b:
+            @staticmethod
+            def total_unmatched_all(): raise RuntimeError
     assert cls.reward_alloc_advise(Bad(), scored, rw) == scored
