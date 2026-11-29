@@ -6428,6 +6428,11 @@ class Engine:
                 d = self._crypto_top_depth(slug)
             except Exception:                             # noqa: BLE001
                 d = None
+            if d and CR.RA_ON and not CR.RA_TOUCH_GATE:
+                # crypto-lane setting (default: gate applied): the minimum
+                # size at the best price is not required of this lane's
+                # bids. Depth itself was just read and is valid.
+                return None
         else:
             fn = getattr(self.v, "top_depth", None)
             if fn is not None:

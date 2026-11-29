@@ -291,6 +291,12 @@ RA_TOTAL_UNPAIRED_QTY = os.getenv("PMUS_CRYPTO_RA_TOTAL_UNPAIRED_QTY",
 #: 0 = no cap. Completions are never counted or capped.
 RA_MAX_OPENED_WINDOW = _d("PMUS_CRYPTO_RA_MAX_OPENED_WINDOW", "0")
 RA_MAX_OPENED_DAY = _d("PMUS_CRYPTO_RA_MAX_OPENED_DAY", "0")
+#: the account's minimum-liquidity ("touch") gate for THIS lane's openings in
+#: reward-aware mode: 1 (default) = as today, no new bid while a best price
+#: shows fewer than the account's minimum contracts; 0 = not applied to the
+#: crypto lane (depth must still be fresh, two-sided and uncrossed). The
+#: sports gate is untouched. In the signed approval like every other key.
+RA_TOUCH_GATE = os.getenv("PMUS_CRYPTO_RA_TOUCH_GATE", "1").strip() != "0"
 #: CRYPTO-LANE per-market unpaired cap, dollars, applied by the final gate
 #: to this lane's own orders on crypto markets IN PLACE OF the sports
 #: per-market unpaired cap (which is untouched and still governs every
@@ -363,7 +369,8 @@ def ra_cfg() -> Optional[Dict[str, Any]]:
             "total_unpaired_qty": RA_TOTAL_UNPAIRED_QTY,
             "max_opened_window": str(RA_MAX_OPENED_WINDOW),
             "max_opened_day": str(RA_MAX_OPENED_DAY),
-            "per_market_unpaired_usd": PER_MARKET_UNPAIRED_USD}
+            "per_market_unpaired_usd": PER_MARKET_UNPAIRED_USD,
+            "touch_gate": RA_TOUCH_GATE}
 
 
 def series_of(slug: str) -> Optional[str]:

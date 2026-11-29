@@ -318,3 +318,31 @@ def test_a_crypto_cap_above_the_loss_stop_quotes_nothing(capped,
     monkeypatch.setattr(CR, "RA_CLIP", D("2"))
     assert e.crypto_block(v.eth, e.b.m(v.eth), time.time()) == \
         "crypto_unpaired_cap_above_loss_stop:9>7"
+
+
+# ------------------------------------------------ crypto touch gate setting
+
+def test_crypto_touch_gate_setting_default_on_and_off_only_for_crypto(
+        capped, monkeypatch):
+    from tests.test_pmus_crypto_rewards import book
+    e, v = capped
+    assert CR.RA_TOUCH_GATE is True
+    dust = book([(0.48, 300), (0.47, 900), (0.46, 1500)],
+                [(0.50, 0.05), (0.51, 900), (0.52, 1500)])
+    for s_ in (v.eth, v.sol, v.xrp):
+        v.books[s_] = dust
+    sel(e, v)
+    e.step_market(v.eth)
+    assert not v.orders                       # 0.05 at the best offer
+    assert e.depth_block(v.eth, "NO") is not None
+    monkeypatch.setattr(CR, "RA_TOUCH_GATE", False)
+    ra_arm(monkeypatch)
+    assert e.depth_block(v.eth, "NO") is None
+    e.step_market(v.eth)
+    assert len(v.live(v.eth)) == 2
+    # the sports gate is untouched
+    v.depth = (D("1000"), D("1"))
+    assert e.depth_block(SPORT, "NO") is not None
+    # stale or missing crypto depth still refuses
+    e._cfeed._book.clear()
+    assert e.depth_block(v.sol, "YES") is not None
