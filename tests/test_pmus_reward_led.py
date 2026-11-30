@@ -538,3 +538,26 @@ def test_runtime_discovery_runs_24_7_across_simulated_hours(rt, monkeypatch):
         clk[0] += 3600.0
     assert all(seen_by_hour), seen_by_hour
     assert disc.coverage()["with_programme"] >= 48
+
+
+def test_league_order_default_off_and_on(monkeypatch):
+    from src import pmus_reward_led as RL_
+    assert RL_.league_rank("aec-itfwo-a-b-2026-11-29") == 0
+    monkeypatch.setattr(RL_, "LEAGUE_ORDER", True)
+    monkeypatch.setattr(RL_, "LEAGUE_LIST", ("setkamecz", "itfwo"))
+    monkeypatch.setattr(RL_, "LEAGUES", frozenset(("setkamecz", "itfwo")))
+    assert RL_.league_rank("aec-setkamecz-a-b-2026-11-29") == 0
+    assert RL_.league_rank("aec-itfwo-a-b-2026-11-29") == 1
+    assert RL_.league_rank("aec-nba-a-b-2026-11-29") == 2
+
+
+def test_qualifying_two_sided_within_max_spread():
+    from src import pmus_reward_led as RL_
+    bbo = {"bid": "0.46", "ask": "0.52"}
+    yes = {"side": "YES", "px": "0.46", "open": True}
+    no = {"side": "NO", "px": "0.48", "open": True}
+    assert RL_.qualifying({"a": yes, "b": no}, bbo, 0.045)
+    assert not RL_.qualifying({"a": yes}, bbo, 0.045)          # one-sided
+    assert not RL_.qualifying({"a": yes, "b": no}, bbo, 0.02)  # too wide
+    assert not RL_.qualifying({"a": dict(yes, open=False), "b": no}, bbo,
+                              None)

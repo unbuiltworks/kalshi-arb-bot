@@ -69,10 +69,23 @@ FLAGS = {
     "PMUS_RN1_TF_PREGAME_KALSHI_FAIR": "1", "PMUS_RN1_ADAPTIVE_SIZE": "1",
     "PMUS_RN1_NO_DOUBLE_DISCOUNT": "1",
 }
+# Reward-led lane (dev/l5-reward-discovery + league order), table tennis
+# first. AB_RL=0 leaves it out (the pre-merge flag set).
+RL_FLAGS = {
+    "PMUS_RN1_REWARD_LED": "1", "PMUS_RN1_REWARD_LED_FAIR": "1",
+    "PMUS_RN1_REWARD_LED_LEAGUE_ORDER": "1",
+    "PMUS_RN1_REWARD_LED_LEAGUES": "setkamecz,itfwo,itfme,atpdb",
+    "PMUS_RN1_REWARD_LED_MARKETS": "2", "PMUS_RN1_REWARD_LED_RESERVE": "2",
+    "PMUS_RN1_REWARD_LED_QTY": "5",
+}
 STRESS = os.getenv("AB_STRESS") == "1"
 os.environ.update(PROD)
 if os.getenv("AB_FLAGS", "1") != "0":
     os.environ.update(FLAGS)
+    if os.getenv("AB_RL", "1") != "0":
+        os.environ.update(RL_FLAGS)
+        # the owner's strict scope must list table tennis explicitly
+        os.environ["PMUS_TWO_SIDED_OPEN_GATE_ALLOW_SPORTS"] += ",setkamecz"
 if os.getenv("AB_ADAPTIVE_SIZE") == "0":
     os.environ.pop("PMUS_RN1_ADAPTIVE_SIZE", None)
 if STRESS:
@@ -86,7 +99,17 @@ if STRESS:
         "PMUS_RN1_TOTAL_UNMATCHED_USD": "10",
         "PMUS_TWO_SIDED_DAILY_LOSS_USD": "10",
         "PMUS_RN1_PILOT_METER_MAX_AGE_S": "1e12"})
+    if os.getenv("AB_STRESS_MARKETS"):
+        # AB_STRESS_MARKETS=4 with the reward-led lane: 2 reserved TT slots
+        # + 2 trading-led, so 5-contract reward-led bids and trading-led
+        # bids rest TOGETHER under the one $6.50 stop (with 16 slots the
+        # trading-led resting bids alone reach it before a TT fair settles)
+        os.environ["PMUS_TWO_SIDED_MAX_MARKETS"] = os.environ[
+            "AB_STRESS_MARKETS"]
 STEPS = int(os.getenv("AB_STEPS", "400"))
+#: AB_STRESS_AFTER=N: the adverse all-fill world starts at tick N (both
+#: lanes' books rest first); 0 = from the first tick, as before
+STRESS_AFTER = int(os.getenv("AB_STRESS_AFTER", "0"))
 SRC = os.path.join(os.getcwd(), "src") + os.sep
 
 # ---- every AttributeError/TypeError/NameError raised in src/, caught or not
@@ -149,6 +172,15 @@ for _mod in (BO, LF, RA):
 LEAGUES = ("nba", "nhl", "cfb", "nfl")
 MK = ["aec-%s-t%02da-t%02db-2026-11-29" % (LEAGUES[i % 4], i, i)
       for i in range(24)]
+#: consecutive Czech table-tennis matches (setkamecz): two on at a time;
+#: every TT_EVERY ticks the oldest ends (leaves the slate) and the next
+#: one starts, so the lane must roll its capital match to match
+TT = ["aec-setkamecz-t%02da-t%02db-2026-11-29" % (i, i) for i in range(30, 42)]
+TT_EVERY = int(os.getenv("AB_TT_EVERY", "40"))
+#: a wide TT book around an independent fair inside it (programme
+#: maxSpread 4.5c): both touch bids carry trading EV >= 0 against live
+#: fair's conservative band (~ +-3c) and clear the 2c trading-first edge
+TT_BOOK, TT_FAIR = (D("0.46"), D("0.52")), "0.49"
 
 
 class Intl:
@@ -219,6 +251,7 @@ class Venue(FakeVenue):
     def __init__(self):
         super().__init__()
         self.books = {s: (D("0.48"), D("0.50")) for s in MK}
+        self.books.update({s: TT_BOOK for s in TT[:2]})
         self.t = Transport(self)
         self.q1 = SimpleNamespace(_order_status=lambda t, oid: _record(self, oid),
                                   RejectedNoFill=Rejected)
@@ -281,10 +314,13 @@ class Venue(FakeVenue):
                  "timePeriods": [{"programType": "liquidityProgram",
                                   "programId": "LP-" + s, "rewardPool": "40",
                                   "period": "daily", "discountFactor": "0.5",
-                                  "targetSize": "100", "maxSpread": "0.03",
+                                  "targetSize": "100",
+                                  "maxSpread": "0.045" if "setkamecz" in s
+                                  else "0.03",
                                   "status": "active",
                                   "start": "2026-01-01T00:00:00Z"}]}
-                for s in syms if int(s.split("-t")[1][:2]) % 3 != 2]}
+                for s in syms
+                if "setkamecz" in s or int(s.split("-t")[1][:2]) % 3 != 2]}
         if "/book" in path or path.startswith("/v1/markets/"):
             slug = path.rstrip("/").split("/")[-2 if path.endswith("book") else -1]
             b = self.books.get(slug) or (D("0.48"), D("0.50"))
@@ -300,6 +336,7 @@ def main() -> int:
     buf = io.StringIO()
     fail = []
     rng = [12345]
+    TT_ENDED = []
 
     def rnd(n):
         rng[0] = (rng[0] * 1103515245 + 12345) % (2 ** 31)
@@ -307,7 +344,8 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as td, contextlib.redirect_stdout(buf):
         v = Venue()
-        v.guard = Guard({s: "0.53" for s in MK})   # wired by Engine.__init__
+        v.guard = Guard(dict({s: "0.53" for s in MK},   # wired by Engine
+                             **{s: TT_FAIR for s in TT}))
         e = M.Engine(v, M.Book(__import__("pathlib").Path(td) / "s.json"))
         e.since = None
         from src.pmus_sports_rewards import SpacedGet   # same spacer, fake clock
@@ -350,6 +388,7 @@ def main() -> int:
             opn = [oid for oid, o in v.orders.items() if o["open"]]
             if STRESS:
                 measure()
+            if STRESS and k >= STRESS_AFTER:
                 for oid in opn:                   # every resting bid fills
                     o = v.orders[oid]
                     o["filled"], o["open"] = o["qty"], False
@@ -388,9 +427,19 @@ def main() -> int:
             if k % 41 == 0:                       # and comes back
                 for s in MK:
                     v.books.setdefault(s, (D("0.47"), D("0.49")))
+            if k % TT_EVERY == 0:                 # a TT match ends, next on
+                live_tt = [s for s in TT if s in v.books]
+                if live_tt:
+                    v.books.pop(live_tt[0], None)
+                    TT_ENDED.append(live_tt[0])
+                nxt = [s for s in TT if s not in v.books and
+                       s not in TT_ENDED]
+                for s in nxt[:2 - (len(live_tt) - 1)]:
+                    v.books[s] = TT_BOOK
             e.guard.refresh()
             for s, (b, a) in v.books.items():
-                KREF.top[s] = (b + D("0.02"), a + D("0.02"))
+                if s not in TT:                   # setkamecz: intl only
+                    KREF.top[s] = (b + D("0.02"), a + D("0.02"))
             if k >= STEPS:
                 e.stop = True
 
@@ -435,7 +484,22 @@ def main() -> int:
         refused = sum(1 for ln in out.splitlines()
                       if "campaign_loss_stop" in ln or "pilot_loss" in ln)
         lim = M.PILOT_LOSS_USD + ST["max_open_notional"]
+        rl_open = [json.loads(ln[15:]) for ln in out.splitlines()
+                   if '"kind":"ORDER"' in ln and '"lane":"reward_led"' in ln]
+        rl_open = [d for d in rl_open if d["stage"] == "rn1_open"]
+        rl_side = {}
+        for d in rl_open:
+            k_ = (d["slug"], d["side"])
+            rl_side[k_] = rl_side.get(k_, D(0)) + D(str(d["qty"]))
         summ["stress"] = {"worst_case_min_usd": str(ST["worst_min"]),
+                          "reward_led_openings": len(rl_open),
+                          "reward_led_max_contracts_per_side": str(max(
+                              rl_side.values(), default=D(0))),
+                          "trading_led_openings": sum(
+                              1 for ln in out.splitlines()
+                              if '"kind":"ORDER"' in ln and
+                              '"lane":"trading_led"' in ln and
+                              '"rn1_open"' in ln),
                           "stop_usd": str(M.PILOT_LOSS_USD),
                           "max_one_opening_usd": str(ST["max_open_notional"]),
                           "breach_ticks": ST["breach_ticks"],
@@ -447,6 +511,11 @@ def main() -> int:
         if ST["opens_after_breach"]:
             fail.append("%d openings placed while the stop was breached"
                         % ST["opens_after_breach"])
+        if os.getenv("AB_STRESS_RL") == "1" and not (
+                summ["stress"]["trading_led_openings"] and
+                rl_side and max(rl_side.values()) >= D(5)):
+            fail.append("AB_STRESS_RL: no 5-contract reward-led side "
+                        "resting with trading-led openings")
         if ST["breach_ticks"] and not refused:
             fail.append("stop breached but no stop refusal logged")
     if os.getenv("AB_OUT"):

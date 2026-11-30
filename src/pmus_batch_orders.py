@@ -407,7 +407,9 @@ def flush(engine: Any, log: Any) -> int:
         log("ORDER", slug=c["slug"], side=c["side"], px=c["px"],
             qty=c["qty"], stage=c["stage"], order_id=oid,
             phase=mk.get("phase_now"), batch=len(sent),
-            id_verified=True, rejected=chk["rejected"] or None)
+            id_verified=True, rejected=chk["rejected"] or None,
+            **(engine.rl_order_meta(c["slug"], c["side"], c["px"])
+               if hasattr(engine, "rl_order_meta") else {}))
         n += 1
     engine.b.save()
     engine.batch_stats = dict(getattr(engine, "batch_stats", None) or {})

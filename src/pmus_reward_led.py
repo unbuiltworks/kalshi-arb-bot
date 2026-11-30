@@ -75,10 +75,17 @@ MIN_SCORE = _f("PMUS_RN1_REWARD_LED_MIN_SCORE", "0")
 MAKER_FEE = D(_env("PMUS_RN1_REWARD_LED_MAKER_FEE", "0"))
 BAND_HALF = _f("PMUS_RN1_REWARD_LED_BAND_HALF", "0.01")
 ROTATE_S = _f("PMUS_RN1_REWARD_LED_ROTATE_S", "120")
-LEAGUES = frozenset(x.strip().lower() for x in _env(
+LEAGUE_LIST = tuple(dict.fromkeys(x.strip().lower() for x in _env(
     "PMUS_RN1_REWARD_LED_LEAGUES",
     "setkamecz,itfwo,itfme,atpdb,dota2,valorant,cs2").split(",")
-    if x.strip())
+    if x.strip()))
+LEAGUES = frozenset(LEAGUE_LIST)
+#: PMUS_RN1_REWARD_LED_LEAGUE_ORDER=1 (default off): the LEAGUES list order
+#: is a strict preference -- every qualifying market of an earlier league
+#: ranks (and has its book read) before any of a later one; score orders
+#: within a league. Owner 29 Nov: table tennis (setkamecz) first, rolling
+#: from one match to the next. Off = pool rate / score only, as before.
+LEAGUE_ORDER = _env("PMUS_RN1_REWARD_LED_LEAGUE_ORDER", "0") == "1"
 ESPORTS = frozenset(("dota2", "valorant", "cs2", "lol", "val"))
 #: intl event-slug prefix per PMUS league (name-matched, unique)
 INTL_PREFIX = {"setkamecz": "setkamecz-", "atpdb": "atp-doubles-"}
@@ -89,6 +96,39 @@ KALSHI_SERIES = {"itfwo": "KXITFWMATCH", "itfme": "KXITFMATCH"}
 def league(slug: str) -> str:
     p = str(slug or "").split("-")
     return p[1].lower() if len(p) > 2 and p[0] == "aec" else ""
+
+
+def league_rank(slug: str) -> int:
+    """0 for every league unless LEAGUE_ORDER: then its position in
+    PMUS_RN1_REWARD_LED_LEAGUES (unlisted = after all listed)."""
+    if not LEAGUE_ORDER:
+        return 0
+    lg = league(slug)
+    return LEAGUE_LIST.index(lg) if lg in LEAGUES else len(LEAGUE_LIST)
+
+
+def qualifying(orders: Mapping[str, Any], bbo: Mapping[str, Any],
+               max_spread: Any) -> bool:
+    """Qualifying presence NOW (metrics only, never a decision): an open
+    YES bid AND an open NO bid, the best of each within the programme's
+    maxSpread of the current mid (the venue's two-sided rule;
+    src.pmus_sports_rewards.legs_within_max_spread). Target size is not
+    checked here: the share estimate already discounts for it."""
+    from src import pmus_sports_rewards as R
+    best: Dict[str, float] = {}
+    try:
+        for o in (orders or {}).values():
+            if o.get("open"):
+                sd = str(o.get("side")).upper()
+                best[sd] = max(best.get(sd, 0.0), float(o["px"]))
+        if "YES" not in best or "NO" not in best:
+            return False
+        ms = None if max_spread is None else float(max_spread)
+        return R.legs_within_max_spread(best["YES"], best["NO"],
+                                        float(bbo["bid"]), float(bbo["ask"]),
+                                        ms)
+    except Exception:                                     # noqa: BLE001
+        return False
 
 
 def is_reward_led_league(slug: str) -> bool:
@@ -454,6 +494,7 @@ def cfg() -> Dict[str, Any]:
             "reserve_soft": RESERVE, "discovery_reqs": DISC_REQS,
             "refresh_s": DISC_REFRESH_S, "books_per_cycle": BOOKS_PER_CYCLE,
             "cons_factor": CONS_FACTOR, "pregame_factor": PREGAME_FACTOR,
-            "min_score": MIN_SCORE, "leagues": sorted(LEAGUES),
+            "min_score": MIN_SCORE, "leagues": list(LEAGUE_LIST),
+            "league_order": LEAGUE_ORDER,
             "esports": "fail_closed_without_format",
             "fair": _env("PMUS_RN1_REWARD_LED_FAIR", "0") == "1"}

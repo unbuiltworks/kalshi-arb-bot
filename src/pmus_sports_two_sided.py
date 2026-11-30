@@ -4454,6 +4454,11 @@ class Engine:
                                 for o in mk["orders"].values()):
                 mk["done"] = True
                 mk["released_flat"] = now
+                # the live tag goes (reward_led_tags keep it for the
+                # earnings reconcile): a later trading-led reselect of this
+                # record is trading-led, not released again by this loop
+                mk.pop("reward_led", None)
+                mk.pop("rl_bad_since", None)
                 log("released_flat_market", slug=s, mode="rn1",
                     why="reward_led_estimate:%s" % q["why"],
                     reselectable=RN1_RESELECT)
@@ -4463,7 +4468,10 @@ class Engine:
         held = set(self.b.d["markets"])
         cands = [s for s in pers if s not in held or
                  self.reselectable(self.b.d["markets"][s])]
-        cands.sort(key=lambda s: (-pers[s]["pool_rate_usd_s"], s))
+        # LEAGUE_ORDER (default off: rank 0 for all) puts an earlier
+        # league's markets first, so their books are read first too
+        cands.sort(key=lambda s: (RL.league_rank(s),
+                                  -pers[s]["pool_rate_usd_s"], s))
         cache = self.__dict__.setdefault("_rl_scores", {})
         fresh_left = RL.BOOKS_PER_CYCLE
         ranked = []
@@ -4476,11 +4484,13 @@ class Engine:
                 fresh_left -= 1
             q = self.rl_qualify(s, pers[s])
             if "why" not in q:
-                ranked.append((-q["score"], s, q))
+                ranked.append((RL.league_rank(s), -q["score"], s, q))
             else:
                 w_ = str(q["why"]).split(":")[0]
                 rejected[w_] = rejected.get(w_, 0) + 1
-        ranked.sort(key=lambda x: (x[0], x[1]))
+        ranked.sort(key=lambda x: (x[0], x[1], x[2]))
+        ranked = [x[1:] for x in ranked]
+        self._rl_lane_presence(now)
         n_rl = len(self.rl_active())
         lk = (len(pers), len(ranked), n_rl,
               ranked[0][1] if ranked else None,
@@ -4532,6 +4542,167 @@ class Engine:
                         "programId", "period", "category", "day",
                         "est_usd_per_hour", "cons_share", "qty")},
                     label=RL.LABEL)
+
+    # -------- reward-led metrics (logs only; never a trading decision)
+    #: longest interval credited to one observation (a restart or a stalled
+    #: loop is not counted as resting / qualifying time)
+    RL_DT_CAP_S = 120.0
+
+    def rl_observe(self, slug: str, mk: Dict[str, Any], bbo: Mapping,
+                   tick: D, now: float) -> None:
+        """Per-market metrics, kept PER LANE (reward_led / trading_led; a
+        record released by one lane and reselected by the other never mixes
+        them): resting contract-hours, qualifying two-sided presence within
+        maxSpread (duration, gaps). Each order is stamped with the lane it
+        was placed under at its first observation, so fills are attributed
+        by order. Updated once per _rn1_step; reported on the heartbeat."""
+        try:
+            self.__dict__.setdefault("_rl_touch", {})[slug] = (
+                dict(bbo), D(str(tick)), now)
+            m = mk.setdefault("rl_metrics", {"since": now, "t": now,
+                                             "qual": False, "lanes": {}})
+            lane = "reward_led" if mk.get("reward_led") else "trading_led"
+            prev = m.get("lane", lane)
+            ln = m["lanes"].setdefault(lane, {
+                "since": now, "resting_ch": 0.0, "qual_s": 0.0, "gaps": 0,
+                "gap_max_s": 0.0, "gap_last_s": None, "unqual_since": None})
+            dt = min(max(0.0, now - float(m["t"])), self.RL_DT_CAP_S)
+            orders = mk.get("orders") or {}
+            rest = D(0)
+            for o in orders.values():
+                o.setdefault("lane", lane)
+                if o.get("open") and o["lane"] == lane:
+                    rest += max(D(0), D(str(o["qty"])) -
+                                D(str(o["filled"])))
+            if prev == lane:
+                ln["resting_ch"] += float(rest) * dt / 3600.0
+                if m["qual"]:
+                    ln["qual_s"] += dt
+            ms = (mk.get("reward") or {}).get("maxSpread")
+            q = RL.qualifying({k: o for k, o in orders.items()
+                               if o["lane"] == lane}, bbo, ms)
+            was = m["qual"] and prev == lane
+            if q and not was and ln["unqual_since"] is not None:
+                g = round(now - float(ln["unqual_since"]), 1)
+                ln["gaps"] += 1
+                ln["gap_last_s"] = g
+                ln["gap_max_s"] = max(ln["gap_max_s"], g)
+            if not q and was:
+                ln["unqual_since"] = now
+            m["qual"], m["t"], m["lane"] = bool(q), now, lane
+        except Exception as exc:                          # noqa: BLE001
+            log("reward_led_metrics_error", slug=slug, err=str(exc)[:160])
+
+    def _rl_lane_presence(self, now: float) -> None:
+        """Lane-level qualifying presence across markets: the reward-led
+        lane counts as present while ANY reward-led market qualifies, so a
+        roll from one match to the next shows up as one gap."""
+        ln = self.__dict__.setdefault("_rl_lane", {
+            "t": now, "qual": False, "qual_s": 0.0, "since": now,
+            "unqual_since": None, "gaps": 0, "gap_max_s": 0.0,
+            "gap_last_s": None})
+        dt = min(max(0.0, now - ln["t"]), self.RL_DT_CAP_S)
+        if ln["qual"]:
+            ln["qual_s"] += dt
+        mks = self.b.d.get("markets") or {}
+        q = any((mks[s].get("rl_metrics") or {}).get("qual") and
+                (mks[s].get("rl_metrics") or {}).get("lane") == "reward_led"
+                for s in self.rl_active() if s in mks)
+        if q and not ln["qual"] and ln["unqual_since"] is not None:
+            g = round(now - ln["unqual_since"], 1)
+            ln["gaps"] += 1
+            ln["gap_last_s"] = g
+            ln["gap_max_s"] = max(ln["gap_max_s"], g)
+        if not q and ln["qual"]:
+            ln["unqual_since"] = now
+        ln["qual"], ln["t"] = q, now
+
+    def rl_order_meta(self, slug: str, side: str, px: Any) -> Dict[str, Any]:
+        """Extra ORDER-line fields with PMUS_RN1_REWARD_LED on ({} off, so
+        the line is unchanged): lane, ticks behind our side's best bid at
+        this cycle's touch, and for a reward-led market the estimated share
+        at quote time (the live-book score, with its age)."""
+        if not RL.ON:
+            return {}
+        try:
+            mk = (self.b.d.get("markets") or {}).get(slug) or {}
+            lane = "reward_led" if mk.get("reward_led") else "trading_led"
+            out: Dict[str, Any] = {"lane": lane}
+            t = (getattr(self, "_rl_touch", None) or {}).get(slug)
+            if t:
+                bbo, tick, _ = t
+                best = D(str(bbo["bid"])) if str(side).upper() == "YES" \
+                    else D(1) - D(str(bbo["ask"]))
+                if tick > 0:
+                    out["ticks_behind_best_bid"] = float(
+                        ((best - D(str(px))) / tick).quantize(D("0.1")))
+            if lane == "reward_led":
+                hit = (getattr(self, "_rl_scores", None) or {}).get(slug)
+                if hit:
+                    sc = hit[1]
+                    out.update(est_share_at_quote=sc.get("cons_share"),
+                               est_raw_share=sc.get("raw_share"),
+                               est_usd_per_hour=sc.get("usd_per_hour"),
+                               est_age_s=round(time.monotonic() - hit[0], 1),
+                               reward_label=RL.LABEL)
+            return out
+        except Exception:                                 # noqa: BLE001
+            return {}
+
+    def rl_metrics(self) -> Dict[str, Any]:
+        """Heartbeat block: per reward-led market and per-lane totals.
+        Reward-led and trading-led are never summed together."""
+        lanes = {ln: {"markets": 0, "resting_contract_hours": 0.0,
+                      "filled_contracts": D(0), "qualifying_s": 0.0}
+                 for ln in ("reward_led", "trading_led")}
+        per = []
+        for s, mk in (self.b.d.get("markets") or {}).items():
+            m = mk.get("rl_metrics")
+            if not m:
+                continue
+            fl = {"reward_led": D(0), "trading_led": D(0)}
+            for o in (mk.get("orders") or {}).values():
+                fl[o.get("lane", "trading_led")] += D(str(
+                    o.get("filled") or 0))
+            for name, ln in (m.get("lanes") or {}).items():
+                tot = lanes[name]
+                tot["markets"] += 1
+                tot["resting_contract_hours"] += ln["resting_ch"]
+                tot["filled_contracts"] += fl[name]
+                tot["qualifying_s"] += ln["qual_s"]
+                if name != "reward_led":
+                    continue
+                rch = ln["resting_ch"]
+                now_q = bool(m["qual"]) and m.get("lane") == name
+                per.append({
+                    "slug": s, "category": RL.category(s),
+                    "held_now": bool(mk.get("reward_led")) and
+                    not mk.get("done"),
+                    "qualifying_s": round(ln["qual_s"], 1),
+                    "qualifying_now": now_q,
+                    "observed_s": round(float(m["t"]) - ln["since"], 1),
+                    "gaps": ln["gaps"], "gap_max_s": ln["gap_max_s"],
+                    "gap_last_s": ln["gap_last_s"],
+                    "resting_contract_hours": round(rch, 4),
+                    "filled_contracts": str(fl[name]),
+                    "fills_per_resting_contract_hour":
+                        round(float(fl[name]) / rch, 4) if rch > 0
+                        else None})
+        for ln in lanes.values():
+            r = ln["resting_contract_hours"]
+            ln["fills_per_resting_contract_hour"] = round(
+                float(ln["filled_contracts"]) / r, 4) if r > 0 else None
+            ln["resting_contract_hours"] = round(r, 4)
+            ln["qualifying_s"] = round(ln["qualifying_s"], 1)
+            ln["filled_contracts"] = str(ln["filled_contracts"])
+        lp = dict(getattr(self, "_rl_lane", None) or {})
+        per.sort(key=lambda x: (not x["held_now"], x["slug"]))
+        return {"lanes": lanes, "markets": per[:16],
+                "lane_presence": {k: (round(v, 1) if isinstance(v, float)
+                                      else v) for k, v in lp.items()
+                                  if k in ("qual", "qual_s", "gaps",
+                                           "gap_max_s", "gap_last_s")},
+                "label": RL.LABEL}
 
     def rl_make_room(self, rl_score: float) -> bool:
         pool = []
@@ -7541,7 +7712,8 @@ class Engine:
                 days.append(CR.day_key(slug))
         self.b.save()
         log("ORDER", slug=slug, side=side, px=px, qty=qty, stage=stage,
-            order_id=oid, phase=mk.get("phase_now"))
+            order_id=oid, phase=mk.get("phase_now"),
+            **self.rl_order_meta(slug, side, px))
 
     # ------------------------------------------------ crypto reward lane
     # Decisions, limits and accounting: src/pmus_crypto_rewards.py (pure).
@@ -11128,6 +11300,8 @@ class Engine:
             log("PAIR_LOCKED", slug=slug, pairs=y, avg_pair_cost=cpair,
                 locked_edge_per_pair=ONE - cpair, mode="rn1",
                 label="locked pair economics; realized at settlement")
+        if RL.ON:
+            self.rl_observe(slug, mk, bbo, tick, now)  # metrics only
         rng = self._vol(slug, bbo, now)
         if RN1_REWARD_CALIBRATION:
             self._rn1_theo_accrue(slug, mk, now)
@@ -13163,6 +13337,10 @@ class Engine:
                               now: float) -> Optional[str]:
         """Why this tracked market may NOT be rotated out, else None. Only
         a completely flat market with nothing but opening bids may be."""
+        if RL.ON and mk.get("reward_led"):
+            # PMUS_RN1_REWARD_LED: the lane rotates its own markets on its
+            # own estimate (rl_cycle); trading-led rotation never evicts one
+            return "reward_led"
         try:
             for sd in ("YES", "NO"):
                 if D(str(mk["pos"][sd])) != 0:
@@ -14652,6 +14830,11 @@ class Engine:
                 extra = dict(extra, gateway_requests=_gwr())
             except Exception:                             # noqa: BLE001
                 pass
+        if RL.ON:
+            try:
+                extra["reward_led"] = self.rl_metrics()
+            except Exception as exc:                      # noqa: BLE001
+                log("reward_led_metrics_error", err=str(exc)[:160])
         _ls = lock_state()
         extra = dict(extra, safety_latch=self.b.d.get("safety_latch") or None)
         extra = dict(extra, loop=loop_report())
