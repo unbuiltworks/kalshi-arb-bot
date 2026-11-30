@@ -317,3 +317,4 @@ release candidate for cf20b88ff (integrated: four-market sports + exact loss-sto
 release candidate for 906a3f77e (integrated: 4a70bb96f contents + crypto lane window, scheduler atomic placement and adaptive rate, private stream subscribe fix, batch read-back, allocator fail-closed, public-read meter, spreads/totals shadow and probe controls, de-vig band; every new flag default off; decisions identical to the deployed tree with flags unset; not approved, not deployed)
 release candidate 2400c6cdc: source-aware intl guard (flag off; locked; not approved, not deployed)
 release candidate 5559d024d: integrated + restart tf fix (flags off; locked; not approved, not deployed)
+release candidate 48616a113: coherent pass + fail-closed state + joint exposure (flags off; locked; not approved, not deployed)
