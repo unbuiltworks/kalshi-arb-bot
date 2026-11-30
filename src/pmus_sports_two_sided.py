@@ -15799,10 +15799,7 @@ def start_intl_guard(venue: "Venue") -> Optional[Any]:
     if INTL_SNAPSHOT_REFRESH:
         # bounded REST book snapshots for quiet-but-healthy intl books
         # (the same public CLOB read discovery uses); default off
-        from src import pmus_sports_discovery as _DISC
-        _clob = _DISC._http("https://clob.polymarket.com")
-        g.snapshot_get = lambda tok: _clob("/book?token_id=%s" % tok,
-                                           timeout=4.0)
+        g.snapshot_get = lambda tok: XV.clob_book(tok, timeout=4.0)
         g.snap_cfg = dict(g.snap_cfg, per_cycle=int(os.getenv(
             "PMUS_INTL_SNAPSHOT_PER_CYCLE", "3")), every_s=float(os.getenv(
                 "PMUS_INTL_SNAPSHOT_EVERY_S", "2")))

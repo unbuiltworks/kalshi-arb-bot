@@ -922,7 +922,7 @@ class IntlGuard(_IntlSocket):
     #: heartbeat never refreshes the age; a failed/invalid snapshot leaves
     #: the book stale (fail closed).
     snapshot_get: Optional[Callable] = None
-    snap_cfg = {"stale_after_s": 8.0, "every_s": 2.0, "per_cycle": 3,
+    snap_cfg = {"stale_after_s": 5.0, "every_s": 2.0, "per_cycle": 3,
                 "min_gap_s": 6.0, "max_spread": 0.10, "max_jump": 0.15,
                 "max_ts_age_s": 15.0}
 
@@ -959,7 +959,7 @@ class IntlGuard(_IntlSocket):
                 abs((bb + ba) / 2 - (prev["bid"] + prev["ask"]) / 2) > \
                 c["max_jump"]:
             return None
-        return {"bids": bids, "asks": asks, "bid": bb, "ask": ba}
+        return {"bids": bids, "asks": asks, "bid": bb, "ask": ba, "ts": ts}
 
     def snapshot_once(self) -> int:
         """One bounded refresh pass over the tracked tokens whose top is
@@ -998,6 +998,10 @@ class IntlGuard(_IntlSocket):
             self.intl.levels[tok] = {"bids": dict(got["bids"]),
                                      "asks": dict(got["asks"])}
             self.intl._set_top(tok)
+            # the book's age is the SNAPSHOT's own timestamp (never the
+            # fetch time, never older than what we already held)
+            self.intl.top[tok]["t"] = max(float(prev.get("t") or 0.0),
+                                          min(self.intl.clock(), got["ts"]))
             self.intl.top[tok]["src"] = "snapshot"
             st["snap_ok"] = st.get("snap_ok", 0) + 1
             if same:
@@ -1052,4 +1056,21 @@ class IntlGuard(_IntlSocket):
 def gamma_get(path: str, timeout: float = 10.0) -> Any:
     import urllib.request
     with urllib.request.urlopen(GAMMA + path, timeout=timeout) as r:  # noqa: S310
+        return json.loads(r.read())
+
+
+CLOB = "https://clob.polymarket.com"
+
+
+def clob_book(token: str, timeout: float = 4.0) -> Any:
+    """PMUS_INTL_SNAPSHOT_REFRESH: one public, unauthenticated CLOB book
+    snapshot (the same read and client identity src/pmus_sports_discovery
+    uses). The caller validates it (IntlGuard.snapshot_validate)."""
+    import urllib.parse
+    import urllib.request
+    req = urllib.request.Request(
+        CLOB + "/book?token_id=" + urllib.parse.quote(str(token), safe=""),
+        headers={"User-Agent": "research-client",
+                 "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310
         return json.loads(r.read())

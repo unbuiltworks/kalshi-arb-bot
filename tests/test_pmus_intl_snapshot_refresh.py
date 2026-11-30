@@ -104,3 +104,14 @@ def test_moved_book_snapshot_updates_and_guard_judges_it():
 def test_flag_off_no_thread_no_snapshot():
     g, ck = _g(None)
     assert g.snapshot_once() == 0
+
+
+def test_snapshot_age_is_its_own_timestamp():
+    g, ck = _g()
+    _ws(g, ck)
+    ck.t += 25
+    g.snapshot_get = lambda tok: _bk(ts=ck.t - 12)     # served 12 s ago
+    assert g.snapshot_once() == 1
+    assert abs((ck.t - g.intl.top["tok"]["t"]) - 12) < 1e-6
+    ck.t += 9                                         # 21 s: stale again
+    assert g.intl.fresh("tok", 20) is None
