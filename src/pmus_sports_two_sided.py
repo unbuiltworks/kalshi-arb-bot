@@ -14782,7 +14782,8 @@ class Engine:
                    "capital_usd": ch.get("capital_usd"),
                    "risk_fits_caps": ch.get("fits_caps"),
                    "reward_in_acting_choice": bool(
-                       act and act.get("reward_in_choice")),
+                       L5_BRAIN_ACT and act and
+                       act.get("reward_in_choice")),
                    "units": "trading = all-fill edge proxy; reward = "
                             "ledger marginal over its projection horizon"},
             rejected=dec["rejected"][:24], best_seen=dec["best_seen"],

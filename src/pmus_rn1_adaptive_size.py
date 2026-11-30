@@ -436,8 +436,11 @@ def tactic_verdict(rec: dict, now: float, *, min_orders: int, dwell_s: float,
     next tactic in TACTICS; `hold` ends after `hold_s` (back to normal).
     Nothing changes before the dwell: no thrashing."""
     mode = rec.get("mode") if rec.get("mode") in TACTICS else "normal"
-    age = now - float(rec.get("since") or now)
-    n = int(rec.get("n") or 0)
+    try:
+        age = now - float(rec["since"])
+        n = max(0, int(rec.get("n") or 0))
+    except (KeyError, TypeError, ValueError):
+        age, n = 0.0, 0
     out = {"mode": mode, "to": mode, "why": "dwell" if age < dwell_s
            else "not_enough_orders", "age_s": round(age, 1), "n": n}
     if mode == "hold":

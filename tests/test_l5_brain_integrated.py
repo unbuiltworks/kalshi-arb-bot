@@ -323,8 +323,9 @@ def test_reward_terms_and_alternatives_change_the_log_not_the_orders(
     box["feed"]()
     assert _scenario(e, v, box) == base
     dec = _lines(capsys, "L5_BRAIN_DECISION")
-    assert dec and all(d["act_on"] is False and d["act"] is None and
-                       d["wider_set_executed"] is False for d in dec)
+    assert dec and all(d["act_on"] is False and
+                       (d["act"] is None or d["act"]["executed"] is False)
+                       and d["wider_set_executed"] is False for d in dec)
     alts = [r for d in dec for r in d["rejected"]
             if r["kind"] == "other_market"]
     assert alts and alts[0]["market"] == "aec-nba-alt-one-2026-11-30"
@@ -402,11 +403,18 @@ def act(bb, monkeypatch):
     return e, v, box
 
 
-def _markouts(e, n, value, slug="aec-x-old-game"):
+def _markouts(e, values, slug="aec-x-old-game", t0=1_000_000.0, gap=1000.0,
+              h="120"):
+    """Fills of the same sport as SLUG, `gap` s apart (one cluster each)."""
     mk = e.b.m(slug)
     mk["done"] = True
-    mk["markouts"] = [{"qty": "2", "side": "YES", "phase": None,
-                       "h": {"30": {"markout": value}}} for _ in range(n)]
+    base = len(mk.setdefault("markouts", []))
+    for i, v_ in enumerate(values):
+        mk["markouts"].append({
+            "qty": "2", "side": "YES", "phase": None, "px": "0.40",
+            "order_id": "old%d" % (base + i), "t": t0 + (base + i) * gap,
+            "h": {h: {"markout": v_}}})
+    return mk
 
 
 def test_act_plans_are_only_sub_plans_of_the_admitted_set():
@@ -465,35 +473,37 @@ def test_act_with_nothing_measured_sends_exactly_the_admitted_set(
     assert _scenario(e, v, box) == base and box["sent"] == sent_base
     dec = _lines(capsys, "L5_BRAIN_DECISION")
     acts = [d["act"] for d in dec if d["act"]]
-    assert acts and all(a["why"] == "admitted_set" and
-                        a["reward_in_choice"] is False and
-                        a["adverse_selection"]["basis"] ==
-                        "configured_allowance" for a in acts)
+    assert acts and all(
+        a["why"] == "admitted_set" and a["reward_in_choice"] is False and
+        a["executed"] is True and all(
+            x["basis"] == "configured_allowance" and x["weight"] == 0.0
+            for x in a["learned_estimates_used"]["adverse_selection"])
+        for a in acts)
     assert e._brain_act["invalid"] == 0 and e._brain_act["errors"] == 0
 
 
-def test_act_drops_levels_whose_measured_adverse_selection_eats_the_edge(
+def test_act_drops_levels_whose_learned_adverse_selection_eats_the_edge(
         act, capsys):
     e, v, box = act
-    # 25 fills of this sport lost 6.5c in 30 s: the touch (edge 6c) no
-    # longer pays; one tick back (7c) and deeper still do
-    _markouts(e, 25, -0.065)
+    # 40 separate fills of this sport lost 12c within the horizon: the
+    # learned cost (shrunk, stepped, bounded) rises to about 7.3c. The
+    # touch (edge 6c) and the next level (7c) no longer pay; deeper do.
+    _markouts(e, [-0.12] * 40)
+    e._l5_brain_learn(time.time())
+    asd = e.l5_brain_as_usd(SLUG, 0)
+    assert asd["basis"].startswith("learned_markout") and asd["n_eff"] == 40
+    assert 0.07 < asd["usd"] < 0.076 and asd["weight"] == pytest.approx(
+        40 / 70, abs=1e-3)
     e.step_market(SLUG)
-    assert resting(v) == [("YES", "0.45", "2"), ("YES", "0.46", "2"),
-                          ("YES", "0.47", "2")]
+    assert resting(v) == [("YES", "0.45", "2"), ("YES", "0.46", "2")]
     d = _lines(capsys, "L5_BRAIN_DECISION")[-1]
-    assert d["act"]["why"] == "sub_plan"
-    assert d["act"]["adverse_selection"]["basis"] == "measured_markout_30s"
-    assert d["act"]["adverse_selection"]["n"] == 25
+    assert d["act"]["why"] == "sub_plan" and d["decision_id"]
+    used = d["act"]["learned_estimates_used"]["adverse_selection"]
+    assert used and all(x["n_eff"] == 40 and x["weight"] > 0.5 and
+                        x["bucket"].startswith("x") for x in used)
     lv = {x["px"]: x for x in d["act"]["per_level"]}
-    assert lv["0.48"]["sent_qty"] == "0" and lv["0.47"]["sent_qty"] == "2"
-    assert len(d["admitted"]) == 4 and len(d["chosen"]) == 3
-    # too few fills: the configured allowance stands, nothing is dropped
-    _reset(e, v)
-    e.b.m("aec-x-old-game")["markouts"] = \
-        e.b.m("aec-x-old-game")["markouts"][:19]
-    e.step_market(SLUG)
-    assert len(resting(v)) == 4
+    assert lv["0.48"]["sent_qty"] == "0" and lv["0.46"]["sent_qty"] == "2"
+    assert len(d["admitted"]) == 4 and len(d["chosen"]) == 2
 
 
 def test_act_holds_when_the_priced_risk_exceeds_the_edge(act, monkeypatch,
@@ -617,3 +627,407 @@ def test_act_releases_a_flat_empty_slot_sooner_for_a_better_candidate(
     e.b.m(SLUG)["idle_since"] = time.time() - 60
     e.step_market(SLUG)
     assert not e.b.m(SLUG)["done"] and len(resting(v)) == 4
+
+
+# ================================== learning: observe -> ... -> adapt
+AS_CFG = dict(k=30, min_n=8, step=0.002, lo=0.005, hi=0.10, down_min_n=40)
+
+
+def test_three_bad_fills_do_not_move_the_estimate():
+    """Production today: 3 fills, 5-minute markouts -8.5c / -2.5c / -1.5c.
+    Below the minimum sample the estimate IS the prior: it moves by 0."""
+    b = None
+    for x in (0.085, 0.025, 0.015):
+        b = AS.learn_update(b, x, 0.01, **AS_CFG)
+    assert b["n"] == 3 and b["w"] == 0.0 and b["est"] == 0.01
+    assert abs(b["est"] - 0.01) < 0.0005          # the stated bound
+    # and once the sample exists it moves slowly: shrunk and stepped
+    for _ in range(5):
+        b = AS.learn_update(b, 0.085, 0.01, **AS_CFG)
+    assert b["n"] == 8 and 0.01 < b["est"] <= 0.01 + 0.002
+    assert b["w"] == pytest.approx(8 / 38)
+
+
+def test_cost_rises_with_the_sample_but_falls_below_prior_only_with_more():
+    up = down = None
+    for _ in range(12):
+        up = AS.learn_update(up, 0.05, 0.01, **AS_CFG)
+        down = AS.learn_update(down, 0.0, 0.01, **AS_CFG)
+    assert up["est"] > 0.01                       # worse: may rise at n >= 8
+    assert down["est"] == 0.01 and down["w"] == 0.0   # better: not yet
+    for _ in range(28):
+        down = AS.learn_update(down, 0.0, 0.01, **AS_CFG)
+    assert down["n"] == 40 and 0.005 <= down["est"] < 0.01
+    # hard bounds, whatever the data says
+    hi = None
+    for _ in range(500):
+        hi = AS.learn_update(hi, 5.0, 0.01, **AS_CFG)
+    assert hi["est"] == 0.10
+
+
+def test_adversarial_stored_values_are_clamped_on_read():
+    for bad in ({"n": 1e12, "mean": -9, "est": -5},
+                {"n": "x", "mean": None, "est": float("nan")},
+                {"n": -3, "est": float("inf")}, "junk", None, [1, 2]):
+        c = AS.learn_clean(bad, 0.01, 0.005, 0.10, 40)
+        assert 0.005 <= c["est"] <= 0.10 and c["n"] >= 0
+    # below the prior without the sample: the prior
+    assert AS.learn_clean({"n": 3, "est": 0.005}, 0.01, 0.005, 0.10, 40)[
+        "est"] == 0.01
+    assert AS.learn_clean({"n": 50, "est": 0.006}, 0.01, 0.005, 0.10, 40)[
+        "est"] == 0.006
+
+
+def test_rate_estimate_never_rises_without_events():
+    kw = dict(prior_exposure=20, min_exposure=5, lo=0.005, hi=2.0)
+    assert AS.rate_estimate(0, 2, 0.1, **kw)["est"] == 0.1      # too little
+    prev = 0.1
+    for hours in (5, 50, 500, 5000):
+        r = AS.rate_estimate(0, hours, 0.1, **kw)
+        assert r["est"] <= prev and r["est"] >= 0.005
+        prev = r["est"]
+    assert AS.rate_estimate(30, 100, 0.1, **kw)["est"] == pytest.approx(
+        (2 + 30) / 120)
+
+
+def test_cancel_classes():
+    for w in ("safety:intl_guard:not_cheap", "safety:bb_no_fair",
+              "safety:vol_pause", "safety:submission_lock",
+              "best_bid:safety:pilot_loss_stop", "anything_unknown"):
+        assert AS.cancel_class(w) == "mandatory_safety", w
+    assert AS.cancel_class("economic:admission_fails") == \
+        "mandatory_admission"
+    for w in ("level_excess", "economic:progressive_step",
+              "brain:edge_below_learned_adverse_selection"):
+        assert AS.cancel_class(w) == "discretionary", w
+
+
+def test_tactic_switch_needs_evidence_and_dwell_and_does_not_thrash():
+    kw = dict(min_orders=8, dwell_s=600, rest_min_s=20, mandatory_share=0.7,
+              hold_s=300)
+    bad = {"mode": "normal", "since": 0.0, "n": 10, "rest_s": 100.0,
+           "mand": 9, "disc": 1, "fills": 0}
+    assert AS.tactic_verdict(bad, 599.0, **kw)["to"] == "normal"    # dwell
+    assert AS.tactic_verdict(dict(bad, n=7), 900.0, **kw)["to"] == "normal"
+    assert AS.tactic_verdict(bad, 900.0, **kw)["to"] == "deep_only"
+    assert AS.tactic_verdict(dict(bad, fills=1), 900.0, **kw)["to"] == \
+        "normal"                                   # it filled: productive
+    assert AS.tactic_verdict(dict(bad, rest_s=900.0), 900.0, **kw)["to"] \
+        == "normal"                                # it rested: productive
+    assert AS.tactic_verdict(dict(bad, mode="deep_only"), 900.0, **kw)[
+        "to"] == "hold"
+    hold = {"mode": "hold", "since": 1000.0}
+    assert AS.tactic_verdict(hold, 1299.0, **kw)["to"] == "hold"
+    assert AS.tactic_verdict(hold, 1300.0, **kw)["to"] == "normal"
+
+
+@pytest.fixture
+def learn(act, monkeypatch):
+    e, v, box = act
+    monkeypatch.setattr(M, "L5_BRAIN_OUTCOME_S", 0.0)
+    return e, v, box
+
+
+def test_correlated_fills_are_one_observation_and_never_learned_twice(
+        learn):
+    e, v, box = learn
+    # two fills of one market 12 s apart (aec-atp-willei-dieflo 17:00:22),
+    # one elsewhere: 2 effective observations, not 3
+    mk = _markouts(e, [-0.085], slug="aec-x-a-b", t0=6000.0)
+    mk["markouts"].append(dict(mk["markouts"][0], order_id="twin",
+                               t=6012.0,
+                               h={"120": {"markout": -0.025}}))
+    _markouts(e, [-0.015], slug="aec-x-c-d", t0=9000.0)
+    e._l5_brain_learn(1e6)
+    b = e.b.d["l5_brain"]["as"]["x"]
+    assert b["n"] == 2 and e._brain_learn["correlated_skipped"] == 1
+    assert b["est"] == 0.01                        # n = 2: the prior
+    # the same outcomes again (a replay, a restart): nothing is added
+    for _ in range(3):
+        e._l5_brain_learn(1e6 + 1)
+    assert e.b.d["l5_brain"]["as"]["x"]["n"] == 2
+    assert e._brain_learn["observations"] == 2
+
+
+def test_learned_state_survives_restart_is_bounded_and_dedups(learn,
+                                                              tmp_path):
+    e, v, box = learn
+    _markouts(e, [-0.12] * 40)
+    e._l5_brain_learn(time.time())
+    est = e.l5_brain_as_usd(SLUG, 0)["usd"]
+    assert est > 0.07
+    e.b.save()
+    e2 = M.Engine(v, M.Book(e.b.path))
+    assert e2.l5_brain_as_usd(SLUG, 0)["usd"] == est
+    e2._l5_brain_learn(time.time())                # replay after restart
+    assert e2.b.d["l5_brain"]["as"]["x"]["n"] == 40
+    # bounded
+    st = e2.l5_brain_store()
+    for i in range(5000):
+        AS.ring_add(st["seen"], "k%d" % i, M.L5_BRAIN_MAX_SEEN)
+        st["as"]["b%d" % i] = {"n": 1, "mean": 0.0, "est": 0.01, "t": i}
+    e2._l5_brain_learn(time.time())
+    assert len(st["seen"]) <= M.L5_BRAIN_MAX_SEEN
+    assert len(st["as"]) <= M.L5_BRAIN_MAX_BUCKETS
+    mk = e2.b.m(SLUG)
+    for i in range(300):
+        mk["orders"]["zz%d" % i] = {"side": "YES", "px": "0.40",
+                                    "qty": "2", "open": True}
+        e2.l5_brain_track(SLUG, mk, "d%07d" % i, set(mk["orders"]) -
+                          {"zz%d" % i}, {"YES": D("0.48"), "NO": D("0.50")},
+                          D("0.01"), 1.0, None)
+    assert len(st["dec"]) <= M.L5_BRAIN_MAX_DECISIONS
+
+
+def test_outcome_of_decision_n_changes_the_inputs_of_a_later_decision(
+        learn, monkeypatch, capsys):
+    e, v, box = learn
+    monkeypatch.setattr(M, "L5_BRAIN_MIN_N", 1.0)
+    monkeypatch.setattr(M, "L5_BRAIN_ACT", False)       # logs only here
+    e.step_market(SLUG)
+    d1 = _lines(capsys, "L5_BRAIN_DECISION")[-1]
+    did = d1["decision_id"]
+    assert did and all(x["basis"] == "configured_allowance" for x in
+                       d1["act"]["learned_estimates_used"][
+                           "adverse_selection"])
+    mk = e.b.m(SLUG)
+    oid = next(k for k, o in mk["orders"].items() if o["px"] == "0.48"
+               or str(o["px"]) == "0.48")
+    assert mk["orders"][oid]["brain"] == did
+    assert mk["orders"][oid]["brain_ticks"] == 0
+    # the touch order fills and is marked 6c against us 2 minutes later
+    now = time.time()
+    v.orders[oid].update(filled=v.orders[oid]["qty"], open=False)
+    mk["orders"][oid].update(open=False, filled="2")
+    mk.setdefault("markouts", []).append({
+        "qty": "2", "side": "YES", "px": "0.48", "order_id": oid,
+        "t": now, "phase": None,
+        "h": {"30": {"markout": -0.03}, "120": {"markout": -0.06},
+              "300": {"missed": True}}})
+    for o_id, o in mk["orders"].items():                # the rest: pulled
+        if o.get("open"):
+            v.orders[o_id]["open"] = False
+            o["open"] = False
+    e.l5_brain_outcomes(now + 500)
+    out, = _lines(capsys, "L5_BRAIN_OUTCOME")
+    assert out["decision_id"] == did and D(out["filled_contracts"]) == 2
+    rows = {r["order_id"]: r for r in out["orders"]}
+    assert rows[oid]["markout"] == {"30": -0.03, "120": -0.06}
+    assert rows[oid]["cancel_class"] is None and rows[oid]["rested_s"] >= 0
+    assert all(r["cancel_class"] == "mandatory_safety:outside_ladder"
+               for k, r in rows.items() if k != oid)
+    assert "reward_qualifying_contract_s" in out and out["forecast"]
+    # scored once, whatever happens next
+    e.l5_brain_outcomes(now + 600)
+    assert _lines(capsys, "L5_BRAIN_OUTCOME") == []
+    # ... and decision N+1 uses the estimate that outcome produced
+    e.step_market(SLUG)
+    d2 = _lines(capsys, "L5_BRAIN_DECISION")[-1]
+    used = d2["act"]["learned_estimates_used"]["adverse_selection"]
+    l0 = [x for x in used if x["bucket"].endswith("L0")]
+    assert l0 and l0[0]["basis"] == "learned_markout_120s" and \
+        l0[0]["n_eff"] == 1 and 0.01 < l0[0]["usd"] <= 0.012
+    assert d2["decision_id"] != did
+
+
+def test_no_fills_for_a_long_time_loosens_nothing(learn, monkeypatch):
+    e, v, box = learn
+    monkeypatch.setattr(M, "REWARD_LEDGER", True)
+    e.b.d["reward_ledger"] = {"mk": {SLUG: {"rest_cs": 3600.0 * 2000,
+                                            "fills_c": 0.0}},
+                              "periods": {}, "rows": {}}
+    fr = e.l5_brain_fill_rate(SLUG)
+    assert fr["est"] < M.L5_BRAIN_FILL_PRIOR_PER_H      # lower, not higher
+    assert fr["est"] >= M.L5_BRAIN_FILL_PRIOR_PER_H / 20
+    e.l5_brain_outcomes(time.time())
+    a = e.l5_brain_as_usd(SLUG, 0)
+    assert a["usd"] == float(M.BEST_BID_AS_USD) and a["weight"] == 0.0
+    assert e.l5_brain_tactic(SLUG) == "normal"
+    # and what is sent is still exactly the admitted set
+    e.step_market(SLUG)
+    assert len(resting(v)) == 4
+
+
+def test_scorecards_are_separate(learn, monkeypatch):
+    e, v, box = learn
+    _markouts(e, [-0.12] * 40)                          # execution only
+    e._l5_brain_learn(time.time())
+    assert e.l5_brain_econ() == {}
+    assert e.b.d["l5_brain"]["as"]["x"]["n"] == 40
+    # settled results and PAID rewards: economics only
+    for i in range(6):
+        mk = e.b.m("aec-x-s%d-t-2026-11-2%d" % (i, i))
+        mk.update(done=True, settle_px="1", pos={"YES": "2", "NO": "0"},
+                  cost={"YES": "0.80", "NO": "0"})
+    e.b.d.setdefault("reward_ledger", {"periods": {}, "mk": {}})["rows"] = {
+        "k": {"bucket": "paid", "usd": "0.60", "slug": "aec-x-s0-t"},
+        "p": {"bucket": "pending", "usd": "9", "slug": "aec-x-s0-t"}}
+    e._l5_brain_learn(time.time())
+    e._l5_brain_learn(time.time())                      # once per market
+    ec = e.l5_brain_econ()["x"]
+    assert ec["settled_markets"] == 6
+    assert ec["settled_trading_usd"] == pytest.approx(6 * 1.2)
+    assert D(ec["paid_rewards_usd"]) == D("0.60")       # PENDING is not in
+    assert ec["per_market_usd_shrunk"] == pytest.approx(
+        (6 / 16) * (7.2 + 0.6) / 6, abs=1e-3)
+    assert e.b.d["l5_brain"]["as"]["x"]["n"] == 40      # untouched
+
+
+def test_with_act_off_learning_changes_the_log_not_the_orders(
+        learn, monkeypatch, capsys):
+    e, v, box = learn
+    monkeypatch.delenv("PMUS_L5_BRAIN")
+    off = _scenario(e, v, box)
+    _reset(e, v)
+    box["sent"].clear()
+    monkeypatch.setenv("PMUS_L5_BRAIN", "1")
+    monkeypatch.setattr(M, "L5_BRAIN_ACT", False)
+    _markouts(e, [-0.12] * 40)
+    e._l5_brain_learn(time.time())
+    capsys.readouterr()
+    assert _scenario(e, v, box) == off
+    dec = _lines(capsys, "L5_BRAIN_DECISION")
+    acts = [d["act"] for d in dec if d["act"]]
+    assert acts and all(a["executed"] is False for a in acts)
+    assert any(a["why"] == "sub_plan" for a in acts)    # it WOULD differ
+    assert all(len(d["chosen"]) == len(d["admitted"]) for d in dec)
+
+
+def test_every_gate_holds_with_an_adversarial_learned_state(
+        learn, monkeypatch, capsys):
+    """The state file edited to extremes: values are clamped, the brain
+    still only sends sub-plans of the admitted set (the `act` fixture
+    asserts admission, size and price band on every order placed)."""
+    e, v, box = learn
+    monkeypatch.delenv("PMUS_L5_BRAIN")
+    off = _scenario(e, v, box)
+    _reset(e, v)
+    monkeypatch.setenv("PMUS_L5_BRAIN", "1")
+    for bad in ({"n": 1e12, "mean": -99, "est": -99},       # "free money"
+                {"n": "NaN", "mean": "x", "est": None},
+                {"n": 5, "mean": 0.0, "est": 0.0}):
+        _reset(e, v)
+        box["sent"].clear()
+        e.b.d["l5_brain"] = {
+            "as": {"x": dict(bad), "x|None": dict(bad),
+                   "x|None|L0": dict(bad)},
+            "tactic": {SLUG: {"mode": "everything", "since": "soon",
+                              "n": -5}},
+            "seq": "abc", "seen": {"not": "a list"}, "dec": [],
+            "econ": {"x": {"markets": 1e9, "settled_pnl_usd": 1e12}}}
+        a = e.l5_brain_as_usd(SLUG, 0)
+        assert float(M.BEST_BID_AS_USD) / 2 <= a["usd"] <= \
+            M.L5_BRAIN_AS_MAX_USD
+        # a learned cost of ~0 admits NOTHING the gates did not admit
+        assert _scenario(e, v, box) == off
+        assert all(sd == "YES" and D(p) <= D("0.48") for sd, p, q in
+                   box["sent"])
+    # the other extreme: a huge learned cost can only remove orders
+    _reset(e, v)
+    box["sent"].clear()
+    e.b.d["l5_brain"] = {"as": {"x": {"n": 1e9, "mean": 9, "est": 9}}}
+    e.step_market(SLUG)
+    assert resting(v) == [] and box["sent"] == []
+
+
+def test_mandatory_cancels_fire_identically_with_act_and_learning(
+        learn, monkeypatch, capsys):
+    e, v, box = learn
+
+    def run():
+        box["prob"] = dict(PROB)
+        e.step_market(SLUG)
+        box["prob"] = dict(PROB, lo=D("0.495"))     # 0.48 fails admission
+        e.step_market(SLUG)
+        mid = resting(v)
+        box["prob"] = None                          # no fair: everything
+        e.step_market(SLUG)
+        return mid, resting(v)
+    monkeypatch.setattr(M, "L5_BRAIN_ACT", False)
+    base = run()
+    c0 = _lines(capsys, "BEST_BID_CANCEL")
+    _reset(e, v)
+    e.__dict__.pop("_brain_cancels", None)
+    monkeypatch.setattr(M, "L5_BRAIN_ACT", True)
+    # learned state that would love to keep everything
+    e.b.d["l5_brain"] = {"as": {"x": {"n": 1e6, "mean": -1, "est": 0.0}}}
+    assert run() == base and base[1] == []
+    c1 = _lines(capsys, "BEST_BID_CANCEL")
+    strip = lambda rows: [(r["side"], r["px"], r["reason"],   # noqa: E731
+                           r["cancel_class"]) for r in rows]
+    assert strip(c1) == strip(c0)
+    assert [c for _s, _p, _r, c in strip(c1)] == \
+        ["mandatory_admission"] + ["mandatory_safety"] * 3
+    e.report()
+    hb = _lines(capsys, "heartbeat")[-1]["l5_brain"]
+    assert hb["cancels"] == {"mandatory_safety": 3,
+                             "mandatory_admission": 1, "discretionary": 0}
+    assert hb["on"] and hb["act"] and hb["learn"]
+
+
+def test_act_manages_resting_orders_with_a_discretionary_cancel(
+        learn, capsys):
+    e, v, box = learn
+    e.step_market(SLUG)
+    assert len(resting(v)) == 4
+    capsys.readouterr()
+    # the sport's fills then turn out badly: the learned cost passes the
+    # touch order's edge (6c) by more than the hysteresis
+    _markouts(e, [-0.14] * 60)
+    e._l5_brain_learn(time.time())
+    assert e.l5_brain_as_usd(SLUG, 0)["usd"] > 0.07
+    e.step_market(SLUG)
+    c = _lines(capsys, "BEST_BID_CANCEL")
+    assert c and all(r["cancel_class"] == "discretionary" and
+                     r["reason"].startswith("brain:") for r in c)
+    assert {r["px"] for r in c} >= {"0.48"}
+    assert all(D(p) < D("0.48") for _s, p, _q in resting(v))
+    assert e._brain_cancels["discretionary"] == len(c)
+    assert e._brain_cancels["mandatory_safety"] == 0
+
+
+def test_unproductive_tactic_switches_with_act_and_only_logs_without(
+        learn, monkeypatch, capsys):
+    e, v, box = learn
+    now = time.time()
+    rec = {"mode": "normal", "since": now - 700, "n": 10, "rest_s": 80.0,
+           "mand": 9, "disc": 1, "fills": 0}
+    e.b.m(SLUG)
+    # ACT off: the would-be switch is logged, nothing changes
+    monkeypatch.setattr(M, "L5_BRAIN_ACT", False)
+    e.l5_brain_store()["tactic"][SLUG] = dict(rec)
+    e.l5_brain_outcomes(now)
+    assert e._brain_out.get("last_error") is None, e._brain_out
+    t, = _lines(capsys, "L5_BRAIN_TACTIC")
+    assert t["executed"] is False and t["to"] == "deep_only"
+    assert e.l5_brain_tactic(SLUG) == "normal"
+    e.step_market(SLUG)
+    assert len(resting(v)) == 4
+    # ACT on: the touch is no longer replenished
+    _reset(e, v)
+    e.b.m(SLUG)
+    monkeypatch.setattr(M, "L5_BRAIN_ACT", True)
+    e.l5_brain_store()["tactic"][SLUG] = dict(rec)
+    e.l5_brain_outcomes(now + 1)
+    t, = _lines(capsys, "L5_BRAIN_TACTIC")
+    assert t["executed"] is True and t["from"] == "normal"
+    assert e.l5_brain_tactic(SLUG) == "deep_only"
+    e.step_market(SLUG)
+    assert [p for _s, p, _q in resting(v)] == ["0.45", "0.46", "0.47"]
+    d = _lines(capsys, "L5_BRAIN_DECISION")[-1]
+    assert d["act"]["why"] == "tactic_deep_only"
+    # no thrash: an immediate second review changes nothing
+    e.l5_brain_outcomes(now + 2)
+    assert _lines(capsys, "L5_BRAIN_TACTIC") == []
+    assert e.l5_brain_tactic(SLUG) == "deep_only"
+    # still unproductive after another dwell: hold (nothing new is sent)
+    e.l5_brain_store()["tactic"][SLUG].update(rec, mode="deep_only",
+                                              since=now - 700)
+    e.l5_brain_outcomes(now + 3)
+    assert e.l5_brain_tactic(SLUG) == "hold"
+    _reset_orders = [o.update(open=False) for o in v.orders.values()]
+    for o in e.b.m(SLUG)["orders"].values():
+        o["open"] = False
+    box["sent"].clear()
+    e.step_market(SLUG)
+    assert box["sent"] == []
