@@ -155,3 +155,40 @@ def choose_plan(plans, evaluate, fits, max_plans=256):
             continue
     return {"plan": best, "net_lower": best_score,
             "label": "advisory only; modeled incremental economics"}
+
+
+def supervise(state):
+    """Pure supervisory policy. Missing safety evidence blocks additions.
+    Actions are requests to existing execution, never authorization.
+    No clock, IO, persistent state or configuration mutation.
+    """
+    def result(action, reason, levels=(), qty=0):
+        return {"action": action, "reason": reason,
+                "levels": levels, "qty_cap": qty}
+    for gate in ("authorized", "reconciled", "watchdog_ok", "risk_ok",
+                 "ownership_ok", "market_allowed", "settlement_valid"):
+        if state.get(gate) is not True:
+            return result("block_new", gate)
+    if state.get("fair_fresh") is not True:
+        return result("refresh_or_rotate", "fair_unavailable")
+    if state.get("request_pressure") is True:
+        return result("retain_valid", "request_budget")
+    if state.get("jump_pause") is True:
+        return result("retain_valid", "volatility")
+    if state.get("marginal_positive") is not True:
+        return result("stop_add", "marginal_economics")
+    if state.get("inventory_room") is not True:
+        return result("rotate", "inventory_capacity")
+    if state.get("negative_markouts") is True:
+        return result("reduce", "adverse_selection", (1, 2, 3), 1)
+    if state.get("churn") is True:
+        return result("retain_valid", "churn")
+    if state.get("eligible_candidates") is not True:
+        return result("discover", "no_candidates")
+    if state.get("reward_increment_verified") is True:
+        return result("prioritize_reward", "payable_increment", (0, 1, 2, 3), 2)
+    if state.get("strong_edge_verified") is True:
+        return result("accumulate", "strong_edge", (0, 1, 2, 3), 2)
+    if state.get("low_fill_flow") is True:
+        return result("test_competitive", "low_flow", (0, 1), 1)
+    return result("baseline", "normal", (0, 1, 2, 3), 2)
