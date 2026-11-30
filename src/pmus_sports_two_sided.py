@@ -4010,6 +4010,24 @@ class Engine:
             self.guard.on_change = self._on_intl_change
             if INTL_GUARD_SOURCE_AWARE and LIVE_FAIR:
                 self.guard.alt_fair = self._guard_alt_fair
+            if INTL_SNAPSHOT_REFRESH and \
+                    getattr(self.guard, "snapshot_get", None) is not None:
+                self._snap_want: Dict[str, float] = {}
+                self.guard.snap_priority = self._snap_priority
+
+    def _snap_priority(self) -> tuple:
+        """INTL SNAPSHOT THREAD (PMUS_INTL_SNAPSHOT_REFRESH): (markets with
+        a resting order, markets with an actionable want in the last 60 s),
+        refreshed first. Read-only copies; any error -> the guard's plain
+        age order."""
+        resting = [s_ for s_, mk in list(self.b.d["markets"].items())
+                   if not mk.get("done") and any(
+                       o.get("open") for o in list(
+                           (mk.get("orders") or {}).values()))]
+        now = time.time()
+        wants = [s_ for s_, t_ in list(self._snap_want.items())
+                 if now - t_ <= 60.0]
+        return resting, wants
 
     # ------------------------------------------------ realtime (WS) mode
     def _on_ws_change(self, slug: str, prev: Mapping, new: Mapping,
@@ -12002,6 +12020,9 @@ class Engine:
                          {"block": new_block, "phase": ph["phase"],
                           "why": {s: q.get("why_" + s) for s in ("YES", "NO")}},
                          sort_keys=True)
+        if INTL_SNAPSHOT_REFRESH and hasattr(self, "_snap_want") and \
+                any(t is not None for t in want.values()):
+            self._snap_want[slug] = time.time()
         if mk.get("rn1_logged") != key:
             mk["rn1_logged"] = key
             log("RN1_QUOTE", slug=slug, pos=mk["pos"], cost=mk["cost"],

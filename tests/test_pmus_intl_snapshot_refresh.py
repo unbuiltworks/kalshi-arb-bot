@@ -68,7 +68,8 @@ def test_failures_fail_closed():
                 lambda tok: _bk(ts=T0 + 25, asks=[]),               # one-sided
                 lambda tok: _bk(bid="0.60", ask="0.55", ts=T0 + 25),  # crossed
                 lambda tok: _bk(bid="0.30", ask="0.50", ts=T0 + 25),  # spread
-                lambda tok: _bk(ts=T0 - 100),                         # old ts
+                lambda tok: _bk(bid="0.51", ask="0.54",
+                                ts=T0 - 100),            # CHANGED, old ts
                 lambda tok: {k: v for k, v in _bk(ts=T0 + 25).items()
                              if k != "timestamp"},                 # no ts
                 lambda tok: _bk(bid="0.82", ask="0.84", ts=T0 + 25)):  # jump
@@ -106,11 +107,11 @@ def test_flag_off_no_thread_no_snapshot():
     assert g.snapshot_once() == 0
 
 
-def test_snapshot_age_is_its_own_timestamp():
+def test_changed_snapshot_age_is_its_own_timestamp():
     g, ck = _g()
     _ws(g, ck)
     ck.t += 25
-    g.snapshot_get = lambda tok: _bk(ts=ck.t - 12)     # served 12 s ago
+    g.snapshot_get = lambda tok: _bk(bid="0.51", ts=ck.t - 12)  # moved
     assert g.snapshot_once() == 1
     assert abs((ck.t - g.intl.top["tok"]["t"]) - 12) < 1e-6
     ck.t += 9                                         # 21 s: stale again

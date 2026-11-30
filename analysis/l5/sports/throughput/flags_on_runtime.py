@@ -266,8 +266,15 @@ KREF = FakeKalshiRef()
 #   conflict   after tick FC_AT the snapshot disagrees (jump > max_jump)
 #   wrongid    after tick FC_AT the snapshot carries another asset id
 #   nomap      a third of the markets never map (token None)
+#   placeholder after tick FC_AT the snapshot is a 0.03/0.97 placeholder
+#   crossed    after tick FC_AT the snapshot is crossed (bid > ask)
+# AB_FC_TS_AGE=<s> (production shape, default 0): the /book `timestamp` is
+# the book's LAST-CHANGE time, so a quiet book's snapshot carries a
+# timestamp this many seconds old (setkamecz: 13,000-17,000 s).
 FC = os.getenv("AB_FC", "")
 FC_AT = int(os.getenv("AB_FC_AT", "120"))
+FC_TS_AGE = float(os.getenv("AB_FC_TS_AGE", "0"))
+FC_BAD = ("disconnect", "conflict", "wrongid", "placeholder", "crossed")
 if FC:
     os.environ["PMUS_INTL_SNAPSHOT_REFRESH"] = "0" if FC == "quiet_off" \
         else "1"
@@ -280,7 +287,7 @@ if FC:
     class RealGuard(_XV.IntlGuard):
         def __init__(self, mids):
             super().__init__(lambda p: {}, lambda p: {}, max_age_s=20.0,
-                             require=True)
+                             require=True, log=M.log)
             self.intl = _XV.IntlBook(clock=lambda: CL.t)
             self.mids = dict(mids)
             self.k = 0
@@ -301,7 +308,15 @@ if FC:
 
         def _book(self, s_, jump=0):
             m = D(str(self.mids[s_])) + D(jump)
-            return {"asset_id": s_, "timestamp": str(int(CL.t * 1000)),
+            # the exchange timestamp is the LAST CHANGE: FC_TS_AGE old
+            # while the mid is unchanged, the move time once it moves
+            lc = self.__dict__.setdefault("_last_change", {})
+            if s_ not in lc:
+                lc[s_] = (self.mids[s_], CL.t - FC_TS_AGE)
+            elif lc[s_][0] != self.mids[s_]:
+                lc[s_] = (self.mids[s_], CL.t)
+            return {"asset_id": s_,
+                    "timestamp": str(int(lc[s_][1] * 1000)),
                     "bids": [{"price": str(m - D("0.005")), "size": "50"}],
                     "asks": [{"price": str(m + D("0.005")), "size": "50"}]}
 
@@ -315,6 +330,14 @@ if FC:
                 b = self._book(tok)
                 b["asset_id"] = "other"
                 return b
+            if self.fail_k is not None and FC == "placeholder":
+                return dict(self._book(tok),
+                            bids=[{"price": "0.03", "size": "500"}],
+                            asks=[{"price": "0.97", "size": "500"}])
+            if self.fail_k is not None and FC == "crossed":
+                return dict(self._book(tok),
+                            bids=[{"price": "0.60", "size": "50"}],
+                            asks=[{"price": "0.50", "size": "50"}])
             return self._book(tok)
 
         def refresh(self):
@@ -1255,9 +1278,16 @@ def main() -> int:
                 fail.append("no unchanged-book snapshot confirmation")
             if not v.orders:
                 fail.append("no order placed")
+            rej = {k: x for k, x in st.items()
+                   if k.startswith("snap_reject_")}
+            if rej:
+                fail.append("quiet valid book snapshots rejected: %s" % rej)
+            summ["fc"]["open_at_end"] = sum(1 for o in v.orders.values()
+                                            if o["open"])
+            summ["fc"]["exchange_ts_age_s"] = FC_TS_AGE
         if FC == "quiet_off" and v.orders and not (stale or gpull):
             fail.append("control: stale book never refused")
-        if FC in ("disconnect", "conflict", "wrongid"):
+        if FC in FC_BAD:
             oaf = v.guard.open_at_fail or []
             left = [oid for oid in oaf if v.orders[oid]["open"]]
             late = [c for c in canc if c["order_id"] in oaf]

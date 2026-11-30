@@ -33,7 +33,8 @@ import math
 import os
 import threading
 import time
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional
+from typing import (Any, Callable, Dict, Iterable, List, Mapping, Optional,
+                    Tuple)
 
 INTL_WS = "wss://ws-subscriptions-clob.polymarket.com/ws/market"
 GAMMA = "https://gamma-api.polymarket.com"
@@ -924,46 +925,117 @@ class IntlGuard(_IntlSocket):
     snapshot_get: Optional[Callable] = None
     snap_cfg = {"stale_after_s": 5.0, "every_s": 2.0, "per_cycle": 3,
                 "min_gap_s": 6.0, "max_spread": 0.10, "max_jump": 0.15,
-                "max_ts_age_s": 15.0}
+                "max_ts_age_s": 15.0, "placeholder_bid": 0.05,
+                "placeholder_ask": 0.95, "reject_log_every_s": 60.0}
+    #: snap_priority() -> (slugs with resting orders, slugs with an
+    #: actionable want). Set by the engine with the flag on; those markets'
+    #: tokens are refreshed first. The per-cycle budget is unchanged.
+    snap_priority: Optional[Callable] = None
 
-    def snapshot_validate(self, tok: str, bk: Any, now: float
-                          ) -> Optional[Dict[str, Any]]:
-        """(bid, ask) from a CLOB book snapshot, or None. Identity: the
-        snapshot's asset_id must equal tok. Integrity: two-sided, bid<ask,
-        spread <= max_spread. Timestamp: present and within max_ts_age_s.
-        Consistency: mid within max_jump of the last mid we held."""
+    def snapshot_check(self, tok: str, bk: Any, observed_ts: float
+                       ) -> Tuple[Optional[Dict[str, Any]], str]:
+        """(book, "ok") from a CLOB /book snapshot, or (None, reason).
+
+        The /book `timestamp` is the book's LAST-CHANGE time (exchange_ts),
+        not server time: a quiet book reads hours old. observed_ts is when
+        the fetch completed. Identity: exact asset_id. Integrity: two-sided,
+        not crossed, not a placeholder, spread <= max_spread, mid within
+        max_jump of the book we hold. Freshness:
+          * UNCHANGED (best bid AND best ask exactly equal the book we hold)
+            -> the book is verified current at observed_ts;
+          * CHANGED -> accepted only if exchange_ts is within max_ts_age_s
+            of observed_ts, and dated exchange_ts (never the fetch time)."""
         c = self.snap_cfg
-        if not isinstance(bk, Mapping) or str(bk.get("asset_id") or "") \
-                != str(tok):
-            return None
+        if not isinstance(bk, Mapping):
+            return None, "bad_shape"
+        if str(bk.get("asset_id") or "") != str(tok):
+            return None, "wrong_asset"
         try:
             bids = [(float(x["price"]), float(x["size"]))
                     for x in bk.get("bids") or [] if float(x["size"]) > 0]
             asks = [(float(x["price"]), float(x["size"]))
                     for x in bk.get("asks") or [] if float(x["size"]) > 0]
-            ts = float(bk.get("timestamp"))
         except (KeyError, TypeError, ValueError):
-            return None
+            return None, "bad_levels"
         if not bids or not asks:
-            return None
+            return None, "one_sided"
         bb, ba = max(p for p, _ in bids), min(p for p, _ in asks)
-        if not (0.0 < bb < ba < 1.0) or ba - bb > c["max_spread"] + 1e-9:
-            return None
+        if not (0.0 < bb < ba < 1.0):
+            return None, "crossed"
+        if bb <= c["placeholder_bid"] + 1e-9 and \
+                ba >= c["placeholder_ask"] - 1e-9:
+            return None, "placeholder"
+        if ba - bb > c["max_spread"] + 1e-9:
+            return None, "wide_spread"
+        try:
+            ts = float(bk.get("timestamp"))
+        except (TypeError, ValueError):
+            return None, "no_ts"
         if ts > 1e11:
             ts /= 1000.0                                # ms epoch
-        if abs(now - ts) > c["max_ts_age_s"]:
-            return None
+        if ts - observed_ts > c["max_ts_age_s"]:
+            return None, "ts_future"
         prev = self.intl.top.get(tok)
-        if prev and prev.get("bid") is not None and \
-                prev.get("ask") is not None and \
-                abs((bb + ba) / 2 - (prev["bid"] + prev["ask"]) / 2) > \
+        held = bool(prev) and prev.get("bid") is not None and \
+            prev.get("ask") is not None
+        if held and abs((bb + ba) / 2 - (prev["bid"] + prev["ask"]) / 2) > \
                 c["max_jump"]:
-            return None
-        return {"bids": bids, "asks": asks, "bid": bb, "ask": ba, "ts": ts}
+            return None, "conflict"
+        same = held and prev["bid"] == bb and prev["ask"] == ba
+        if not same and observed_ts - ts > c["max_ts_age_s"]:
+            return None, "changed_stale_ts"
+        return {"bids": bids, "asks": asks, "bid": bb, "ask": ba,
+                "exchange_ts": ts, "observed_ts": observed_ts,
+                "same": same}, "ok"
+
+    def snapshot_validate(self, tok: str, bk: Any, now: float
+                          ) -> Optional[Dict[str, Any]]:
+        """snapshot_check without the reason (None = rejected)."""
+        return self.snapshot_check(tok, bk, now)[0]
+
+    def _snap_reject(self, tok: str, why: str, invalid: bool = True
+                     ) -> None:
+        st = self.stats
+        if invalid:
+            st["snap_invalid"] = st.get("snap_invalid", 0) + 1
+        k = "snap_reject_" + why
+        st[k] = st.get(k, 0) + 1
+        seen = self.__dict__.setdefault("_snap_rej_log", {})
+        now = self.intl.clock()
+        if now - seen.get((tok, why), -1e18) < \
+                float(self.snap_cfg["reject_log_every_s"]):
+            return
+        seen[(tok, why)] = now
+        try:
+            self.log("INTL_SNAPSHOT_REJECT", token=tok,
+                     slug=self._asset_slug.get(tok), reason=why,
+                     count=st[k], label="intl book snapshot refused; "
+                     "the book stays stale (fail closed)")
+        except Exception:                                 # noqa: BLE001
+            pass
+
+    def _snap_rank(self) -> Dict[str, int]:
+        """token -> 0 (resting orders), 1 (actionable want); others absent.
+        Any error: no priority (the old age order)."""
+        if self.snap_priority is None:
+            return {}
+        try:
+            resting, wants = self.snap_priority()
+            out: Dict[str, int] = {}
+            for rank, slugs in ((1, wants), (0, resting)):
+                for s_ in slugs or ():
+                    t_ = self.tokens.get(s_)
+                    if t_:
+                        out[t_] = rank
+            return out
+        except Exception:                                 # noqa: BLE001
+            return {}
 
     def snapshot_once(self) -> int:
         """One bounded refresh pass over the tracked tokens whose top is
-        older than stale_after_s. Returns how many books were refreshed."""
+        older than stale_after_s: markets with resting orders first, then
+        those with an actionable want, then the oldest. Returns how many
+        books were refreshed."""
         if self.snapshot_get is None:
             return 0
         c = self.snap_cfg
@@ -971,6 +1043,7 @@ class IntlGuard(_IntlSocket):
         now = self.intl.clock()
         with self._lock:
             toks = sorted(set(self.tokens.values()))
+        rank = self._snap_rank()
         last = self.__dict__.setdefault("_snap_last", {})
         due = []
         for tok in toks:
@@ -978,34 +1051,46 @@ class IntlGuard(_IntlSocket):
             age = (now - t["t"]) if t else 1e9
             if age >= c["stale_after_s"] and \
                     now - last.get(tok, -1e9) >= c["min_gap_s"]:
-                due.append((-age, tok))
+                due.append((rank.get(tok, 2), -age, tok))
         n = 0
-        for _a, tok in sorted(due)[:int(c["per_cycle"])]:
+        for _r, _a, tok in sorted(due)[:int(c["per_cycle"])]:
             last[tok] = now
             st["snap_req"] = st.get("snap_req", 0) + 1
+            if _r < 2:
+                st["snap_req_priority"] = st.get("snap_req_priority", 0) + 1
             try:
                 bk = self.snapshot_get(tok)
-            except Exception:                             # noqa: BLE001
+            except Exception as exc:                      # noqa: BLE001
+                if isinstance(exc, SnapshotCached):
+                    self._snap_reject(tok, "cached")
+                    continue
                 st["snap_err"] = st.get("snap_err", 0) + 1
+                self._snap_reject(tok, "fetch_failed", invalid=False)
                 continue
-            got = self.snapshot_validate(tok, bk, self.intl.clock())
+            observed = self.intl.clock()        # the fetch completed
+            got, why = self.snapshot_check(tok, bk, observed)
             if got is None:
-                st["snap_invalid"] = st.get("snap_invalid", 0) + 1
+                self._snap_reject(tok, why)
                 continue
             prev = self.intl.top.get(tok) or {}
-            same = prev.get("bid") == got["bid"] and \
-                prev.get("ask") == got["ask"]
             self.intl.levels[tok] = {"bids": dict(got["bids"]),
                                      "asks": dict(got["asks"])}
             self.intl._set_top(tok)
-            # the book's age is the SNAPSHOT's own timestamp (never the
-            # fetch time, never older than what we already held)
-            self.intl.top[tok]["t"] = max(float(prev.get("t") or 0.0),
-                                          min(self.intl.clock(), got["ts"]))
-            self.intl.top[tok]["src"] = "snapshot"
+            # UNCHANGED book: verified current when the fetch completed.
+            # CHANGED book: its own exchange timestamp (<= max_ts_age_s
+            # old), never the fetch time. Never older than what we held.
+            seen_at = observed if got["same"] else \
+                min(observed, got["exchange_ts"])
+            top = self.intl.top[tok]
+            top["t"] = max(float(prev.get("t") or 0.0), seen_at)
+            top["src"] = "snapshot"
+            top["exchange_ts"] = got["exchange_ts"]
+            top["observed_ts"] = observed
             st["snap_ok"] = st.get("snap_ok", 0) + 1
-            if same:
+            if got["same"]:
                 st["snap_unchanged"] = st.get("snap_unchanged", 0) + 1
+            else:
+                st["snap_changed"] = st.get("snap_changed", 0) + 1
             n += 1
         return n
 
@@ -1062,10 +1147,32 @@ def gamma_get(path: str, timeout: float = 10.0) -> Any:
 CLOB = "https://clob.polymarket.com"
 
 
+class SnapshotCached(Exception):
+    """A CDN/proxy-cached /book response: never a current book."""
+
+
+#: cf-cache-status values that mean the origin answered (not a cache copy)
+_ORIGIN_CACHE_STATUS = ("", "dynamic", "miss", "bypass", "none")
+
+
+def snapshot_cached(headers: Mapping[str, Any]) -> bool:
+    """True when the response headers say it came from a cache: a positive
+    Age, or a cf-cache-status other than an origin answer (HIT, STALE,
+    UPDATING, REVALIDATED, EXPIRED ...)."""
+    h = {str(k).lower(): str(v).strip() for k, v in dict(headers).items()}
+    try:
+        if float(h.get("age") or 0) > 0:
+            return True
+    except ValueError:
+        return True
+    return h.get("cf-cache-status", "").lower() not in _ORIGIN_CACHE_STATUS
+
+
 def clob_book(token: str, timeout: float = 4.0) -> Any:
     """PMUS_INTL_SNAPSHOT_REFRESH: one public, unauthenticated CLOB book
     snapshot (the same read and client identity src/pmus_sports_discovery
-    uses). The caller validates it (IntlGuard.snapshot_validate)."""
+    uses). A cached response is refused (SnapshotCached). The caller
+    validates it (IntlGuard.snapshot_check)."""
     import urllib.parse
     import urllib.request
     req = urllib.request.Request(
@@ -1073,4 +1180,6 @@ def clob_book(token: str, timeout: float = 4.0) -> Any:
         headers={"User-Agent": "research-client",
                  "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310
+        if snapshot_cached(r.headers):
+            raise SnapshotCached(str(token))
         return json.loads(r.read())
