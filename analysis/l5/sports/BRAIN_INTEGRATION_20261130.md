@@ -200,3 +200,32 @@ the estimates.
   no candidate waits (`L5_BRAIN_ALLOC_RESUME`).
 - Shadow prices (request cost, risk cost, queue value) are owner settings,
   not measured.
+
+## Ready to act (30 Nov, later; all flags still off by default)
+
+Tests: `tests/test_l5_brain_act_ready.py`. Counterfactual on the day's
+tape: `BRAIN_COUNTERFACTUAL_20261130.md`.
+
+| Flag | Default | Effect |
+|---|---|---|
+| `PMUS_L5_BRAIN_ACT_SCOPE` | unset = all | comma list of `plan, cancel, release, alloc, inventory`: the parts of ACT that are executed (the rest is logged as a shadow). A list with no known word executes nothing |
+| `PMUS_L5_BRAIN_SWEEP` | on with the brain | sweep risk in the SCORE: a level's adverse selection is a mixture of normal flow and a jump that fills every level it passes (`AS.sweep_adverse`); jump sizes and jumps per observed hour come from the engine's own `jump_pause` record (market, then sport and phase), stored in the book key `l5_brain.jumps`. No gate reads it |
+| `PMUS_L5_BRAIN_SWEEP_LEVEL_K` | 0.25 | extra cost per further level of the side one jump fills |
+| `PMUS_L5_BRAIN_PAIR_MAX` | 1 | markets left to settle that may rest ONE pairing bid |
+| `PMUS_L5_BRAIN_ALLOC_OBSERVE_S` | 60 | with `_OBSERVE_SELECT`: the selection pass (public reads) runs at most this often while the slots are full |
+| `PMUS_L5_BRAIN_ALLOC_REQ_COST_USD` | 0.00002 (was 0.0005) | measured, see the counterfactual note |
+
+- Replace / resize: the venue path has no amend request, so a replace is
+  cancel -> read back closed and unfilled -> place through `place()` /
+  `final_gate`, all in ONE pass, logged as one `L5_BRAIN_REPLACE`. A fill
+  that races the cancel, or a cancel still pending, ends the pass before
+  anything is placed; a reserved submission occupies its level.
+- One-sided inventory (`AS.inventory_action`, scope `inventory`):
+  COMPLETE, HOLD and ADD are compared on the same marginal economics and
+  the best is sent; HOLD wins when neither bid is worth its cost. Nothing
+  is forced and there is no timer.
+- A market left to settle may rest one pairing bid on the side it does not
+  hold (never more than the unpaired quantity): an ordinary best-bid
+  order through admission, the pair cap, caps and `final_gate`. It is
+  tagged `brain_pair`, holds no slot, and `max_markets` is lifted for that
+  side only.

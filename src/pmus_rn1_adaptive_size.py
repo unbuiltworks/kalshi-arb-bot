@@ -384,6 +384,10 @@ def act_evaluate(plan: Iterable, ctx: dict) -> tuple:
     rw = ctx["reward"](plan) if ctx.get("reward") else None
     cost = D(str(ctx["risk"](plan))) if ctx.get("risk") else D(0)
     cost += D(str(ctx.get("req_cost_per_order") or 0)) * len(plan)
+    if ctx.get("sweep"):
+        # SWEEP RISK (brain score only): the extra expected loss of the
+        # plan's levels being filled TOGETHER by one price jump
+        cost += D(str(ctx["sweep"](plan)))
     return tr, rw, cost
 
 
@@ -802,3 +806,156 @@ def alloc_switch(holder: Optional[dict], cand: Optional[dict], *,
     else:
         out.update(switch=True, why="better_candidate_after_costs")
     return out
+
+
+# ------------------------------------------------ brain: sweep risk (pure)
+# A resting ladder is not n independent bids. In a market whose price moves
+# several ticks at a time (jump pauses), one move fills every level it
+# passes in the same second (production 30 Nov: four levels filled within
+# one second, 5-minute markouts -8.5c .. -11.5c). The brain therefore
+# scores a level's adverse selection as a MIXTURE of two ways of filling:
+#   normal flow   -> the level's adverse-selection cost (learned / allowance)
+#   a jump (sweep)-> the mean size of the jumps that reach the level, in
+#                    ticks x tick (the fair moves with the jump; the depth
+#                    of the level is already in its edge), x (1 + level_k x
+#                    (levels on the side that the same jump fills - 1)):
+#                    the fills of one event are ONE position taken with no
+#                    reassessment in between
+# with the share of jump fills = competing rates: (jumps/h against the side
+# that reach the level) / (that + the level's normal fill rate per hour).
+# Everything is an observation the engine had BEFORE the decision (the
+# market's own jump record, its sport/phase record, the learned fill rate).
+# It enters the brain's SCORE only: no gate, no admission, no cap reads it.
+def sweep_adverse(k: int, as_usd: Any, fill_rate_h: Any, jump_rate_h: Any,
+                  jump_sizes: Iterable, tick: Any, *, prior_ticks: float = 2.0,
+                  n_side: int = 1, level_k: float = 0.0,
+                  max_usd: float = 0.15) -> dict:
+    """Adverse-selection cost per contract (USD) of a level `k` ticks
+    behind the best bid, sweep risk included. Never below `as_usd`.
+    `jump_sizes`: sizes in ticks of the jumps observed (any direction);
+    one pseudo-observation of `prior_ticks` is added so a single jump does
+    not define the distribution. No jumps observed (rate 0) -> `as_usd`."""
+    a0 = max(0.0, _fnum(as_usd, 0.0))
+    out = {"as_usd": a0, "share": 0.0, "jump_ticks": None, "p_reach": 0.0,
+           "n_side": int(max(1, n_side))}
+    lam = max(0.0, _fnum(jump_rate_h, 0.0))
+    tk = _fnum(tick, 0.0)
+    if lam <= 0 or tk <= 0:
+        return out
+    sizes = [float(x) for x in jump_sizes
+             if isinstance(x, (int, float)) and not isinstance(x, bool)
+             and 1 <= x <= 99][-64:]
+    sizes.append(max(1.0, _fnum(prior_ticks, 2.0)))
+    reach = max(1, int(k))
+    hit = [x for x in sizes if x >= reach]
+    if not hit:
+        return out
+    p = len(hit) / len(sizes)
+    jbar = sum(hit) / len(hit)
+    lam_adv = 0.5 * lam * p
+    r = max(0.0, _fnum(fill_rate_h, 0.0))
+    share = lam_adv / (lam_adv + r) if lam_adv + r > 0 else 0.0
+    n = max(1, int(n_side))
+    loss = jbar * tk * (1.0 + max(0.0, _fnum(level_k, 0.0)) * (n - 1))
+    a = (1.0 - share) * a0 + share * max(a0, loss)
+    out.update(as_usd=max(a0, min(max(a0, _fnum(max_usd, 0.15)), a)),
+               share=round(share, 4), jump_ticks=round(jbar, 3),
+               p_reach=round(p, 4))
+    return out
+
+
+# -------------------------------------- brain: one-sided inventory (pure)
+# A market holding one side has three actions; none is forced and there is
+# no timer. All three are judged on the SAME marginal economics, relative
+# to holding (0):
+#   COMPLETE  bid the other side: each contract that fills is worth its own
+#             edge after adverse selection (conservative fair of that side
+#             - price - fee: locking 1 - pair cost instead of carrying the
+#             held contract at its fair) PLUS the risk cost of the unpaired
+#             dollars it retires, minus the request cost
+#   ADD       bid the held side again: edge after adverse selection MINUS
+#             the risk cost of the unpaired dollars it adds, minus requests
+#   HOLD      send nothing: the inventory settles; its own value
+#             (conservative fair - cost - risk cost of the residual) is
+#             reported, and is the baseline both others are measured from
+# The best one wins; a tie or nothing positive is HOLD.
+def inventory_action(inp: dict) -> dict:
+    """{"action": "complete" | "add" | "hold", "values": {...}}.
+
+    `inp`: {"unpaired_qty", "avg_cost", "fair_c_held" (None unknown),
+    "risk_rate" (USD per unpaired USD over the scoring horizon),
+    "req_cost_per_order", "pair_cap" (optional),
+    "complete": [{"qty", "px", "fill", "edge", "as"}], "add": [...],
+    "reward_complete", "reward_add" (payable USD, default 0)}.
+    A completion level whose price + average cost held is above `pair_cap`
+    is not counted. Missing / non-finite numbers -> hold."""
+    out = {"action": "hold", "why": "nothing_better_than_holding",
+           "values": {"hold_usd": 0.0, "complete_gain_usd": None,
+                      "add_gain_usd": None, "hold_ev_usd": None}}
+    try:
+        uq = max(0.0, float(inp.get("unpaired_qty") or 0.0))
+        avg = float(inp.get("avg_cost") or 0.0)
+        rr = max(0.0, float(inp.get("risk_rate") or 0.0))
+        req = max(0.0, float(inp.get("req_cost_per_order") or 0.0))
+        cap = inp.get("pair_cap")
+        fair = inp.get("fair_c_held")
+        if fair is not None:
+            out["values"]["hold_ev_usd"] = round(
+                uq * (float(fair) - avg) - rr * uq * avg, 6)
+
+        def gain(rows: Any, completing: bool) -> Optional[float]:
+            g, left, n = 0.0, uq, 0
+            for r in rows or ():
+                q, px, f = float(r["qty"]), float(r["px"]), float(r["fill"])
+                e, a = float(r["edge"]), float(r["as"])
+                if not all(x == x and abs(x) != float("inf")
+                           for x in (q, px, f, e, a)) or q <= 0:
+                    raise ValueError("level")
+                if completing and cap is not None and \
+                        px + avg > float(cap) + 1e-9:
+                    continue
+                n += 1
+                g += q * f * (e - a)
+                if completing:
+                    pair = min(q, left)
+                    left -= pair
+                    g += pair * f * rr * avg      # unpaired dollars retired
+                else:
+                    g -= q * f * rr * px          # unpaired dollars added
+            return None if n == 0 else g - req * n
+        gc = gain(inp.get("complete"), True) if uq > 0 else None
+        ga = gain(inp.get("add"), False)
+        if gc is not None:
+            gc += float(inp.get("reward_complete") or 0.0)
+        if ga is not None:
+            ga += float(inp.get("reward_add") or 0.0)
+        out["values"].update(
+            complete_gain_usd=None if gc is None else round(gc, 6),
+            add_gain_usd=None if ga is None else round(ga, 6))
+        best = max((v, k) for v, k in ((gc, "complete"), (ga, "add"))
+                   if v is not None) if (gc is not None or ga is not None) \
+            else None
+        if best is not None and best[0] > 1e-12:
+            out.update(action=best[1],
+                       why="best_marginal_value_after_costs")
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        return {"action": "hold", "why": "inputs_unknown",
+                "values": {"hold_usd": 0.0, "complete_gain_usd": None,
+                           "add_gain_usd": None, "hold_ev_usd": None}}
+    return out
+
+
+#: what PMUS_L5_BRAIN_ACT may do, by part (PMUS_L5_BRAIN_ACT_SCOPE)
+ACT_SCOPES = ("plan", "cancel", "release", "alloc", "inventory")
+
+
+def parse_act_scope(raw: Any) -> frozenset:
+    """PMUS_L5_BRAIN_ACT_SCOPE: comma list of ACT_SCOPES. Empty / unset =
+    all (the behaviour of PMUS_L5_BRAIN_ACT=1 before the scope existed).
+    Unknown words are ignored; a list with no known word acts on NOTHING
+    (fail closed: a typo never widens what the brain does)."""
+    parts = [p.strip().lower() for p in str(raw or "").split(",")
+             if p.strip()]
+    if not parts:
+        return frozenset(ACT_SCOPES)
+    return frozenset(p for p in parts if p in ACT_SCOPES)

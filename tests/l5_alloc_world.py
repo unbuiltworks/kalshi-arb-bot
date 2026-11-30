@@ -73,6 +73,10 @@ def build(monkeypatch, tmp_path, books, fairs, slots=3, flags=(),
                   ("L5_BRAIN_ACT", "act" in flags),
                   ("L5_BRAIN_ALLOC", "alloc" in flags),
                   ("L5_BRAIN_ALLOC_OBSERVE_SELECT", True),
+                  ("L5_BRAIN_ALLOC_OBSERVE_S", 0.0),   # every pass
+                  # the scenarios were written at the ASSUMED request
+                  # price; the measured default is tested on its own
+                  ("L5_BRAIN_ALLOC_REQ_COST_USD", 0.0005),
                   ("L5_BRAIN_ALLOC_S", 0.0), ("L5_BRAIN_LOG_S", 0.0)):
         monkeypatch.setattr(M, k, v_, raising=False)
     for k, v_ in (("ON", True), ("EDGE_GATE", False), ("QTY", D("2")),

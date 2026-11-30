@@ -652,7 +652,8 @@ def test_flags_default_off_and_are_read_from_the_environment():
     if os.getenv("PMUS_L5_BRAIN_ALLOC_OBSERVE_SELECT") is None:
         assert M.L5_BRAIN_ALLOC_OBSERVE_SELECT is False
     # acting needs all three: the selector hook says so in one place
-    assert "alloc_live = alloc_on and L5_BRAIN_ACT and L5_BRAIN_ALLOC" in src
+    assert 'alloc_live = alloc_on and l5_act("alloc") and L5_BRAIN_ALLOC' \
+        in src
 
 
 def test_flags_off_never_reaches_the_allocation_code(monkeypatch, tmp_path):
