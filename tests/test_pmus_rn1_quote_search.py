@@ -151,3 +151,15 @@ def test_default_off():
                           "print(M.RN1_QUOTE_SEARCH)"],
                          env=env, capture_output=True, text=True, timeout=120)
     assert out.stdout.strip() == "False"
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_no_opening_laddered_behind_a_completion(prod, monkeypatch, on):
+    """AB_STRESS_LOTS: a deeper opening behind a completion filled first and
+    left the completion above the remaining gap (over-completion)."""
+    e, v = prod
+    monkeypatch.setattr(M, "RN1_QUOTE_SEARCH", on)
+    want = {"YES": {"px": D("0.39"), "qty": D(5), "role": "complete"},
+            "NO": None}
+    lad = e.rn1_ladder(SLUG, e.b.m(SLUG), want, D("0.01"))
+    assert (lad == []) is on

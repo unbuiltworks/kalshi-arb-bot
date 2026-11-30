@@ -10431,6 +10431,12 @@ class Engine:
             if tg is None or tg.get("kept"):
                 continue
             behind_completion = tg["role"] == "complete"
+            if behind_completion and RN1_QUOTE_SEARCH:
+                # PMUS_RN1_QUOTE_SEARCH: no opening behind a completion. A
+                # deeper same-side opening filling first left the completion
+                # resting above the remaining gap (stress run, AB_STRESS_LOTS
+                # over-completion); the completion stays exact
+                continue
             qty = D(str(clip)) if (behind_completion and clip is not None) \
                 else D(str(tg["qty"]))
             if RN1_LADDER_QTY is not None and RN1_LADDER_QTY > 0:
