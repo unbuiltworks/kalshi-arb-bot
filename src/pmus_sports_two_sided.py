@@ -13206,7 +13206,7 @@ class Engine:
         # additions. Existing admission, pair, reservation and submit gates
         # remain authoritative. No reward or fill-rate assumptions here.
         if os.getenv("PMUS_L5_BRAIN", "0").strip() == "1" and new:
-            from src.pmus_rn1_adaptive_size import choose_plan
+            from src.pmus_rn1_adaptive_size import choose_plan, strategy_action
             from itertools import combinations
             base = planned[:-len(new)]
             def brain_fits(plan):
@@ -13221,11 +13221,30 @@ class Engine:
                 edge = sum((q * D(self.best_bid_admit(prob, s, p, 0)["net"])
                             for s, p, q in plan), D(0))
                 return edge, None, D(0)
-            candidates = (p for k in range(len(new), 0, -1)
-                          for p in combinations(new, k))
-            decision = choose_plan(candidates, brain_evaluate, brain_fits)
-            new = list(decision["plan"])
-            why_s["brain"] = "all_fill_edge_proxy_no_reward"
+            # Only use observed facts. Unknown telemetry is not evidence
+            # of strong edge, low flow, or a verified reward opportunity.
+            policy = strategy_action({
+                "fair_fresh": prob is not None and not all(safety.values()),
+                "jump_pause": bool(pause),
+                "marginal_positive": bool(new),
+                "inventory_room": brain_fits(tuple(new)),
+                "eligible_candidates": bool(new),
+            })
+            if new_block or account_block or not policy["qty_cap"]:
+                new = []
+            else:
+                # Restrictive overlay: cannot add a level or increase size.
+                eligible = [(s, p, min(q, D(policy["qty_cap"])))
+                            for s, p, q in new
+                            if any(p == touch[s] - k * tick
+                                   for k in policy["levels"])
+                            and min(q, D(policy["qty_cap"])) >=
+                                D(str(spec.get("min_qty") or 1))]
+                candidates = (p for k in range(len(eligible), 0, -1)
+                              for p in combinations(eligible, k))
+                decision = choose_plan(candidates, brain_evaluate, brain_fits)
+                new = list(decision["plan"])
+            why_s["brain"] = policy["action"] + ":" + policy["reason"]
         key = json.dumps({"new": [[s_, str(p_), str(q_)]
                                   for s_, p_, q_ in new],
                           "kept": {s_: [str(p_) for p_ in v_]
