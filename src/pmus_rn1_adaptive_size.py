@@ -236,6 +236,7 @@ def fill_economics(fills, minimum=20):
 #: price). Every other reason, known or unknown, is HARD SAFETY: fail closed.
 TACTICAL_REASONS = (
     "bb_negative_edge", "bb_admission", "bb_price_band", "max_markets",
+    "brain",
     "net_not_positive", "open_ev_gate", "level_excess", "not_selected",
     "rank", "not_priced_yet")
 # HARD by decision of the owner (30 Nov), although economic in nature: any
@@ -463,6 +464,68 @@ def learn_update(b: Any, x: float, prior: float, *, k: float, min_n: float,
     return {"n": n, "mean": mean, "est": max(lo, min(hi, est)), "w": w}
 
 
+# ERA-AWARE estimates. The stored history mixes controllers: fills of the
+# CURRENT strategy count fully, fills of an EARLIER controller count with
+# the weight `w` (a small discount). A bucket keeps the weighted effective
+# n (`n`), the part of it that came from the current strategy (`n_cur`) and
+# the RAW counts (`raw`, `raw_old`). An estimate may fall BELOW its prior
+# (the loosening direction of a cost) only on `down_min_n` effective
+# observations of the CURRENT strategy: earlier-era data alone never
+# loosens. Recency: when a new observation arrives, the evidence already in
+# the bucket is halved per `half_life_s` of time between them (nothing
+# decays while no observation arrives: low activity changes nothing).
+def learn_clean_era(b: Any, prior: float, lo: float, hi: float,
+                    down_min_n: Optional[float] = None) -> dict:
+    c = learn_clean(b, prior, lo, hi, None)
+    b = b if isinstance(b, dict) else {}
+    n_cur = max(0.0, min(c["n"], _fnum(b.get("n_cur"), 0.0)))
+    raw = max(0.0, min(1e9, _fnum(b.get("raw"), 0.0)))
+    raw_old = max(0.0, min(raw, _fnum(b.get("raw_old"), 0.0)))
+    est = c["est"]
+    if down_min_n is not None and est < prior and n_cur < down_min_n:
+        est = max(lo, min(hi, prior))
+    return {"n": c["n"], "mean": c["mean"], "est": est, "n_cur": n_cur,
+            "raw": raw, "raw_old": raw_old,
+            "t": max(0.0, _fnum(b.get("t"), 0.0))}
+
+
+def learn_update_era(b: Any, x: float, prior: float, *, w: float,
+                     current: bool, t: float, half_life_s: float, k: float,
+                     min_n: float, step: float, lo: float, hi: float,
+                     down_min_n: Optional[float] = None) -> dict:
+    """One observation `x` of weight `w` (1 = current strategy) seen at
+    time `t` into bucket `b`. Returns the new bucket (with "w", the
+    shrinkage weight on the data)."""
+    c = learn_clean_era(b, prior, lo, hi, down_min_n)
+    x, t = float(x), _fnum(t, c["t"])
+    w = max(0.0, min(1.0, _fnum(w, 0.0)))
+    if x != x or abs(x) == float("inf"):
+        return dict(c, w=0.0)
+    n, n_cur = c["n"], c["n_cur"]
+    if half_life_s and half_life_s > 0 and c["t"] > 0 and t > c["t"]:
+        f = 0.5 ** ((t - c["t"]) / float(half_life_s))
+        n, n_cur = n * f, n_cur * f
+    out = dict(c, raw=c["raw"] + 1.0,
+               raw_old=c["raw_old"] + (0.0 if current else 1.0),
+               t=max(c["t"], t), w=0.0)
+    if w <= 0:
+        return out
+    n2 = n + w
+    mean = c["mean"] + w * (x - c["mean"]) / n2 if n > 0 else x
+    n_cur2 = n_cur + (w if current else 0.0)
+    target, wt = prior, 0.0
+    if n2 >= min_n:
+        wt = n2 / (n2 + k)
+        target = (k * prior + n2 * mean) / (k + n2)
+        if down_min_n is not None and target < prior and \
+                n_cur2 < down_min_n:
+            target, wt = prior, 0.0
+    est = max(c["est"] - step, min(c["est"] + step, target))
+    out.update(n=n2, mean=mean, est=max(lo, min(hi, est)), w=wt,
+               n_cur=n_cur2)
+    return out
+
+
 def learn_weight(b: Any, *, k: float, min_n: float) -> float:
     n = _fnum(b.get("n") if isinstance(b, dict) else None, 0.0)
     return n / (n + k) if n >= min_n else 0.0
@@ -551,3 +614,191 @@ def cancel_class(reason: Any) -> str:
     if w == "economic:admission_fails":
         return "mandatory_admission"
     return "mandatory_safety"
+
+
+# --------------------------------------- brain: market allocation (pure)
+# PMUS_L5_BRAIN_ALLOC. Which markets deserve the quoting slots. Everything
+# here ranks markets the selection already found ELIGIBLE; nothing here
+# knows a gate, a venue or a clock. All amounts are USD per slot-hour.
+def alloc_market_score(inp: dict) -> dict:
+    """Marginal economics of giving ONE quoting slot to a market, reward
+    excluded (the reward is a property of the SET of markets held: see
+    alloc_values).
+
+      trading   = sum over the ladder levels the admission inequality
+                  admits of qty x fill rate (per contract-hour) x edge
+      adverse   = the same sum with the learned adverse-selection cost
+      execution = expected mandatory cancels per hour x requests per
+                  cancel-and-replace x request cost
+      inventory = risk cost x worst-case unpaired dollars (the inventory
+                  already held in the market included)
+      learned   = the sport's settled record (0 until the sample is met)
+
+    `inp`: {"levels": [{"qty", "edge", "as", "fill_h"}], "churn_per_h",
+    "req_cost_usd", "reqs_per_churn", "risk_unpaired_usd",
+    "risk_cost_per_usd_h", "econ_usd_h", "capital_usd"}. A value that is
+    missing or not a finite number makes the score unknown (None): an
+    unknown market is never preferred."""
+    out = {"known": False, "base_usd_h": None}
+    try:
+        tr = adv = 0.0
+        for lv in inp.get("levels") or ():
+            q, e, a, f = (float(lv["qty"]), float(lv["edge"]),
+                          float(lv["as"]), float(lv["fill_h"]))
+            if not all(x == x and abs(x) != float("inf")
+                       for x in (q, e, a, f)) or q < 0 or f < 0:
+                return out
+            tr += q * f * e
+            adv += q * f * a
+        churn = max(0.0, float(inp.get("churn_per_h") or 0.0))
+        ex = churn * max(0.0, float(inp.get("reqs_per_churn") or 0.0)) * \
+            max(0.0, float(inp.get("req_cost_usd") or 0.0))
+        inv = max(0.0, float(inp.get("risk_unpaired_usd") or 0.0)) * \
+            max(0.0, float(inp.get("risk_cost_per_usd_h") or 0.0))
+        econ = float(inp.get("econ_usd_h") or 0.0)
+        cap = max(0.0, float(inp.get("capital_usd") or 0.0))
+        base = tr - adv - ex - inv + econ
+        if base != base or abs(base) == float("inf"):
+            return out
+        out.update(known=True, trading_usd_h=round(tr, 6),
+                   adverse_usd_h=round(adv, 6), exec_cost_usd_h=round(ex, 6),
+                   inventory_cost_usd_h=round(inv, 6),
+                   learned_usd_h=round(econ, 6), base_usd_h=round(base, 6),
+                   capital_usd=round(cap, 4))
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        return {"known": False, "base_usd_h": None}
+    return out
+
+
+def alloc_set_value(held: Iterable[str], base: dict, deltas: dict,
+                    payable: Callable[[list], float], horizon_h: float
+                    ) -> tuple:
+    """(value, payable reward) in USD/h of holding the set `held`: the sum
+    of its members' known base scores plus the payable reward of the SET
+    (see alloc_values)."""
+    held = list(held)
+    d = [x for s in held for x in (deltas.get(s) or ())]
+    rw = max(0.0, float(payable(d))) / max(1e-9, float(horizon_h)) \
+        if d else 0.0
+    return sum(float(base[s]) for s in held
+               if base.get(s) is not None) + rw, rw
+
+
+def alloc_values(held: Iterable[str], base: dict, deltas: dict,
+                 payable: Callable[[list], float], horizon_h: float
+                 ) -> dict:
+    """Value of holding the set `held`, and what each member adds to it.
+
+    `base` {slug: USD/h without reward}; `deltas` {slug: [(minimum-payout
+    group, USD the market adds to that group's projection)]}; `payable`
+    turns the summed additions of a SET into payable USD (the ledger's
+    minimum scope and calibration: 0 below the minimum, 0 uncalibrated).
+    The reward of a member is the set's payable reward minus the set's
+    without it, so a group that only crosses the minimum because two
+    markets of it are held together is credited to that pair, once."""
+    held = list(held)
+    val, tot = alloc_set_value(held, base, deltas, payable, horizon_h)
+    rw = {s: round(tot - alloc_set_value(
+        [x for x in held if x != s], base, deltas, payable, horizon_h)[1],
+        6) if deltas.get(s) else 0.0 for s in held}
+    return {"reward_usd_h": rw,
+            "value_usd_h": {s: None if base.get(s) is None
+                            else round(float(base[s]) + rw[s], 6)
+                            for s in held},
+            "set_reward_usd_h": round(tot, 6),
+            "set_value_usd_h": round(val, 6)}
+
+
+def alloc_fill(held: Iterable[str], cands: Iterable[str], free: int,
+               base: dict, deltas: dict, payable: Callable[[list], float],
+               horizon_h: float, max_cands: int = 8, max_sets: int = 256
+               ) -> list:
+    """The order in which candidates should take `free` slots: the subset
+    of that size (among the first `max_cands` candidates by stand-alone
+    value, unknown scores excluded) that adds the most to the held set,
+    its members first (best first), then every other candidate by what it
+    alone would add. Searching SETS is what lets two markets of one
+    programme-period group be preferred together where each alone stays
+    under the payout minimum. Candidates with an unknown score keep their
+    given order, after the known ones."""
+    from itertools import combinations
+    held = list(held)
+    cands = list(dict.fromkeys(cands))
+    known = [c for c in cands if base.get(c) is not None]
+
+    def value(ss: list) -> float:
+        return alloc_set_value(ss, base, deltas, payable, horizon_h)[0]
+    v0 = value(held)
+    alone = {c: value(held + [c]) - v0 for c in known}
+    idx = {c: i for i, c in enumerate(cands)}
+    rank = sorted(known, key=lambda c: (-alone[c], idx[c]))
+    top = rank[:max(0, int(max_cands))]
+    best: tuple = ()
+    k = max(0, min(int(free), len(top)))
+    if k >= 2 and any(deltas.get(c) for c in top):
+        best_v, n = value(held + top[:k]), 0
+        for sub in combinations(top, k):
+            n += 1
+            if n > max_sets:
+                break
+            v = value(held + list(sub))
+            # a set is preferred to the k best stand-alone picks only
+            # when it is worth more than they are together
+            if v > best_v + 1e-12:
+                best, best_v = sub, v
+    first = sorted(best, key=lambda c: (-alone[c], idx[c]))
+    rest = [c for c in rank if c not in first]
+    return first + rest + [c for c in cands if c not in known]
+
+
+def alloc_switch(holder: Optional[dict], cand: Optional[dict], *,
+                 gain_usd_h: Optional[float], switch_cost_usd_h: float,
+                 margin_usd_h: float, now: float, dwell_s: float,
+                 switch_times: Iterable[float], max_per_hour: int,
+                 gap_s: float, persist_since: Optional[float],
+                 persist_s: float) -> dict:
+    """Should the slot of `holder` go to `cand`? Pure; the caller executes
+    nothing unless "switch" is True. Refusals, in this order:
+
+      no_candidate / no_releasable_holder / score_unknown
+      holder_blocked:<why>      the holder may not be released
+      min_dwell                 the holder has not had its slot long enough
+      max_switches_per_hour     the hourly switch budget is spent
+      switch_gap                too soon after the last switch
+      below_switching_cost      gain < cost of the switch + margin
+      not_persistent            the advantage has not lasted persist_s
+
+    `gain_usd_h` is the value of the held set with the candidate in the
+    holder's place minus its value now."""
+    out = {"switch": False, "why": None,
+           "out": (holder or {}).get("slug"), "into": (cand or {}).get("slug"),
+           "gain_usd_h": None if gain_usd_h is None else round(gain_usd_h, 6),
+           "switch_cost_usd_h": round(float(switch_cost_usd_h), 6),
+           "margin_usd_h": round(float(margin_usd_h), 6),
+           "needed_usd_h": round(float(switch_cost_usd_h) +
+                                 float(margin_usd_h), 6)}
+    recent = [t for t in switch_times
+              if isinstance(t, (int, float)) and 0 <= now - t < 3600.0]
+    out["switches_last_hour"] = len(recent)
+    if cand is None:
+        out["why"] = "no_candidate"
+    elif holder is None:
+        out["why"] = "no_releasable_holder"
+    elif gain_usd_h is None or gain_usd_h != gain_usd_h:
+        out["why"] = "score_unknown"
+    elif holder.get("blocked"):
+        out["why"] = "holder_blocked:%s" % holder["blocked"]
+    elif now - _fnum(holder.get("since"), now) < dwell_s:
+        out["why"] = "min_dwell"
+        out["held_s"] = round(now - _fnum(holder.get("since"), now), 1)
+    elif len(recent) >= max(0, int(max_per_hour)):
+        out["why"] = "max_switches_per_hour"
+    elif recent and now - max(recent) < gap_s:
+        out["why"] = "switch_gap"
+    elif gain_usd_h < float(switch_cost_usd_h) + float(margin_usd_h):
+        out["why"] = "below_switching_cost"
+    elif persist_since is None or now - float(persist_since) < persist_s:
+        out["why"] = "not_persistent"
+    else:
+        out.update(switch=True, why="better_candidate_after_costs")
+    return out

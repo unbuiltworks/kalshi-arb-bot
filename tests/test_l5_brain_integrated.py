@@ -21,6 +21,16 @@ PER = {"programId": "P1", "period": "daily", "df": 0.5, "targetSize": 100.0,
        "maxSpread": None, "pool_rate_usd_s": 1.0}
 
 
+@pytest.fixture(autouse=True)
+def _one_era(monkeypatch):
+    """These tests predate controller eras: every stored observation is
+    taken as the current strategy's and nothing decays with time. Era and
+    recency weighting are tested in tests/test_l5_brain_allocation.py."""
+    monkeypatch.setattr(M.Engine, "_l5_era",
+                        staticmethod(lambda mk, o, t: "ladder"))
+    monkeypatch.setattr(M, "L5_BRAIN_HALF_LIFE_S", 0.0)
+
+
 # ------------------------------------------------ marginal reward (pure)
 def test_hypothetical_orders_are_added_to_the_book_not_carved_from_it():
     s = SR.own_side_detail([(0.48, 300)], [], 0.01, 0.5, 100.0, True,
