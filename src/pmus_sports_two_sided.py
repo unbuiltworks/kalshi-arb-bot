@@ -2049,6 +2049,27 @@ RN1_JOINT_MAX_ORDERS = int(os.getenv("PMUS_RN1_JOINT_MAX_ORDERS") or "12")
 # worst case, resting-order exposure, uncertain/reserved exposure and the
 # remaining campaign loss capacity. Log only.
 RN1_RISK_REPORT = os.getenv("PMUS_RN1_RISK_REPORT", "0").strip() == "1"
+# PMUS_BEST_BID_MODE=1 (default off): RN1 openings/extensions are one
+# post-only bid per side AT the current best bid, admitted per side by ONE
+# inequality (Engine.best_bid_admit):
+#   fair_conservative - bid - maker_fee - BEST_BID_AS_USD
+#       + confirmed_reward_per_contract (0: projected rewards never count)
+#   >= BEST_BID_MIN_EDGE_USD
+# It replaces, for this mode only, the adaptive inventory/uncertainty/vol
+# terms, pause depth / pause minimum size and the phase quantity. The
+# independent fair (fresh, settled) and the international guard are still
+# required; every hard limit (campaign caps, per-market and unpaired caps,
+# final_gate incl. joint worst case and the loss stop, reservations,
+# writer lease, fail-closed book, pace) is unchanged. A resting bid keeps
+# its queue place unless admission fails at its own price, the touch moved
+# >= 1 tick away and re-joining is admissible, or a safety block applies
+# (BEST_BID_CANCEL logs the reason). No completion urgency in this mode.
+# Selection is activity-ranked (RN1_ACTIVITY_SELECT is implied).
+BEST_BID_MODE = os.getenv("PMUS_BEST_BID_MODE", "0").strip() == "1"
+BEST_BID_AS_USD = _env_d("PMUS_BEST_BID_AS_USD", "0.01")
+BEST_BID_MIN_EDGE_USD = _env_d("PMUS_BEST_BID_MIN_EDGE_USD", "0.01")
+if BEST_BID_MODE:
+    RN1_ACTIVITY_SELECT = True
 # Defaults = the values frozen on the in-sample tape only (21 Nov;
 # analysis/l5/sports/throughput/FOUR_MARKET_TUNE_20261129.txt).
 RN1_SLOT_ROTATE_MARGIN_USD = _env_d("PMUS_RN1_SLOT_ROTATE_MARGIN_USD", "0.02")
@@ -12108,6 +12129,12 @@ class Engine:
                 net_neg = True
             else:
                 new_block = "net_not_positive"
+        if BEST_BID_MODE:
+            if RN1_ACTIVITY_SELECT:
+                self.act_note(slug, bbo.get("bid"), bbo.get("ask"))
+            self._rn1_best_bid(slug, mk, spec, bbo, tick, new_block,
+                               account_block, pin, now)
+            return
         qcfg = dict(self.rn1_quote_cfg(slug, mk, tick))
         if RN1_MARGINAL_EV:
             qcfg["ev_priority"] = True
@@ -12814,6 +12841,195 @@ class Engine:
         finally:
             if BO.ON and BO.collecting(self):
                 BO.flush(self, log)
+
+    # ------------------------------------------- PMUS_BEST_BID_MODE
+    @staticmethod
+    def best_bid_admit(prob: Optional[Mapping[str, Any]], side: str,
+                       px: Any) -> Dict[str, Any]:
+        """The one admission inequality of PMUS_BEST_BID_MODE (see there).
+        No fair -> not admitted. Rewards: only a source-credited amount per
+        contract may enter; none exists, so it is 0 (projections never)."""
+        if prob is None:
+            return {"ok": False, "why": "bb_no_fair"}
+        from src import pmus_directional_alloc as DA
+        px = D(str(px))
+        fair_c = D(str(DA.fair_for(prob, side, conservative=True)))
+        fee = RN1.fee(px, RN1.MAKER_FEE_RATE)
+        reward = D(0)          # confirmed_reward_per_contract
+        net = fair_c - px - fee - BEST_BID_AS_USD + reward
+        ok = net >= BEST_BID_MIN_EDGE_USD
+        return {"ok": ok, "why": None if ok else "bb_negative_edge",
+                "fair_c": str(fair_c), "px": str(px), "fee": str(fee),
+                "as": str(BEST_BID_AS_USD), "reward": "0",
+                "net": str(net), "min_edge": str(BEST_BID_MIN_EDGE_USD)}
+
+    def best_bid_qty(self, mk: Mapping[str, Any], side: str, px: D,
+                     planned: list, min_qty: Any) -> D:
+        """Largest whole contract count <= PMUS_RN1_QTY that keeps this
+        market inside the per-market spend and unpaired caps with `planned`
+        (the other side's bid) counted; 0 = none fits."""
+        mq = max(D(1), D(str(min_qty or 1)))
+        if mq != mq.to_integral_value(rounding="ROUND_CEILING"):
+            mq = mq.to_integral_value(rounding="ROUND_CEILING")
+        qty = D(str(RN1.QTY)).to_integral_value(rounding="ROUND_FLOOR")
+        while qty >= mq:
+            c = RN1.committed(mk["pos"], mk["cost"],
+                              planned + [(side, px, qty, False)])
+            if c["spend"] <= RN1.PER_MARKET_USD and \
+                    c["unmatched"] <= RN1.RESIDUAL_CAP_USD:
+                return qty
+            qty -= 1
+        return D(0)
+
+    def _rn1_best_bid(self, slug: str, mk: Dict[str, Any], spec: Mapping,
+                      bbo: Mapping, tick: Any, new_block: Optional[str],
+                      account_block: Optional[str], pin: Any,
+                      now: float) -> None:
+        """One PMUS_BEST_BID_MODE pass: per side, keep / cancel / join the
+        best bid. Post-only BUYs only; every order goes through place()."""
+        tick = D(str(tick))
+        bid, ask = D(str(bbo["bid"])), D(str(bbo["ask"]))
+        touch = {"YES": bid, "NO": ONE - ask}
+        cross = {"YES": ask, "NO": ONE - bid}
+        prob = self.rn1_directional_prob(slug)
+        y, n = D(mk["pos"]["YES"]), D(mk["pos"]["NO"])
+        safety: Dict[str, Optional[str]] = {}
+        join: Dict[str, Dict[str, Any]] = {}
+        for side in ("YES", "NO"):
+            w = new_block
+            px = touch[side]
+            if not w and prob is None:
+                w = "bb_no_fair"
+            if not w and pin is not None and pin.get(slug) not in (None,
+                                                                   side):
+                w = "pinned_other_side"
+            if not w and self.mkt is not None:
+                mw = self.mkt.side_why(
+                    slug, side, guard=self.guard,
+                    state=(getattr(self.v, "states", {}) or {}).get(slug))
+                w = ("market_type:" + mw) if mw else None
+            if not w and self.depth_block(slug, side):
+                w = "depth:" + str(self.depth_block(slug, side))
+            if not w and self.guard is not None:
+                gv = self.guard.verdict(slug, {side: px}, tick)
+                if not gv["ok"]:
+                    self.guard.stats["blocked"] += 1
+                    w = "intl_guard:" + str(gv.get("why"))
+            safety[side] = w
+            join[side] = self.best_bid_admit(prob, side, px)
+            if not (RN1.PX_MIN <= px <= RN1.PX_MAX) or px <= 0 or \
+                    px >= cross[side]:
+                join[side] = dict(join[side], ok=False, why="bb_price_band")
+        # reconcile: one resting bid per side keeps its queue place
+        stale, keep = [], {}
+        opens = sorted(((oid, o) for oid, o in mk["orders"].items()
+                        if o.get("open")),
+                       key=lambda it: -D(str(it[1]["px"])))
+        for oid, o in opens:
+            side, opx = o["side"], D(str(o["px"]))
+            if safety.get(side):
+                why = "safety:" + str(safety[side])
+            elif side in keep:
+                why = "one_per_side"
+            elif not self.best_bid_admit(prob, side, opx)["ok"]:
+                why = "economic:admission_fails"
+            elif touch[side] - opx >= tick and join[side]["ok"]:
+                why = "economic:touch_moved_rejoin"
+            else:
+                keep[side] = oid
+                continue
+            stale.append((oid, o, why))
+        if stale:
+            before = (str(mk["pos"]["YES"]), str(mk["pos"]["NO"]))
+            for oid_, o_, why in stale:
+                log("BEST_BID_CANCEL", slug=slug, id=oid_, side=o_["side"],
+                    px=o_["px"], touch=str(touch[o_["side"]]), reason=why)
+                if RN1_CANCEL_LOG:
+                    self._rn1_cancel_log(slug, oid_, o_,
+                                         reason="best_bid:" + why)
+            self._cancel_prelogged = True
+            try:
+                self._cancel_legs(slug, [(a_, b_) for a_, b_, _w in stale])
+            finally:
+                self._cancel_prelogged = False
+            self.b.save()
+            if (str(mk["pos"]["YES"]), str(mk["pos"]["NO"])) != before or \
+                    any(o_.get("open") for _a, o_, _w in stale):
+                return       # a fill raced the cancel, or still pending
+        want: Dict[str, Any] = {"YES": None, "NO": None}
+        q: Dict[str, Any] = {}
+        for side in ("YES", "NO"):
+            if side in keep:
+                continue
+            if safety[side] or not join[side]["ok"]:
+                q["why_" + side] = safety[side] or join[side]["why"]
+                continue
+            other = "NO" if side == "YES" else "YES"
+            planned = [(o["side"], D(str(o["px"])),
+                        D(o["qty"]) - D(o.get("filled") or "0"), False)
+                       for o in mk["orders"].values() if o.get("open")]
+            if want.get(other) is not None:
+                planned.append((other, want[other]["px"],
+                                want[other]["qty"], False))
+            # the pair-cost ceiling final_gate applies (checked here so
+            # the refusal is a recorded reason, not a refused submission)
+            partners = [p_ for s_, p_, l_, _c in planned
+                        if s_ == other and l_ > 0]
+            if D(mk["pos"][other]) > D(mk["pos"][side]):
+                partners.append(D(mk["cost"][other]) / D(mk["pos"][other]))
+            if partners and touch[side] + max(partners) > \
+                    D(str(RN1.PAIR_CAP)) + D("0.0000001"):
+                q["why_" + side] = "bb_pair_cap"
+                continue
+            qty = self.best_bid_qty(mk, side, touch[side], planned,
+                                    spec.get("min_qty", 1))
+            if qty <= 0:
+                q["why_" + side] = "bb_market_caps"
+                continue
+            mine = D(mk["pos"][side])
+            want[side] = {"px": touch[side], "qty": qty,
+                          "role": "extend" if mine > D(mk["pos"][other])
+                          else "open"}
+        self.rn1_campaign_caps(slug, mk, want, q, min_qty=spec["min_qty"])
+        key = json.dumps({"want": {s: (None if t is None else
+                                       [str(t["px"]), str(t["qty"])])
+                                   for s, t in want.items()},
+                          "keep": sorted(keep),
+                          "why": {s: q.get("why_" + s)
+                                  for s in ("YES", "NO")}}, sort_keys=True)
+        if mk.get("bb_logged") != key:
+            mk["bb_logged"] = key
+            log("BEST_BID_QUOTE", slug=slug, pos=mk["pos"], cost=mk["cost"],
+                bid=bid, ask=ask, block=new_block, keep=sorted(keep),
+                want={s: (None if t is None else
+                          {"px": str(t["px"]), "qty": str(t["qty"]),
+                           "role": t["role"]}) for s, t in want.items()},
+                why={s: q.get("why_" + s) for s in ("YES", "NO")},
+                admission=join, source=(prob or {}).get("source"),
+                label="best-bid mode decision; orders only if every gate "
+                      "and the submission lock allow")
+        flat = y == 0 and n == 0
+        if flat and not keep and not any(want.values()) and \
+                not account_block:
+            idle = mk.setdefault("idle_since", now)
+            if now - float(idle) > 120.0 and \
+                    not any(o.get("open") for o in mk["orders"].values()):
+                mk["done"] = True
+                mk["released_flat"] = now
+                self.b.save()
+                log("released_flat_market", slug=slug, pos=mk["pos"],
+                    bid=bbo["bid"], ask=bbo["ask"], mode="best_bid",
+                    idle_s=round(now - float(idle), 1),
+                    reselectable=RN1_RESELECT)
+            return
+        mk.pop("idle_since", None)
+        for side in ("YES", "NO"):
+            tg = want.get(side)
+            if tg is None:
+                continue
+            self.place(slug, side, tg["px"], tg["qty"],
+                       "rn1_extend" if tg["role"] == "extend"
+                       else "rn1_open")
 
     def step_market(self, slug: str) -> None:
         mk = self.b.m(slug)

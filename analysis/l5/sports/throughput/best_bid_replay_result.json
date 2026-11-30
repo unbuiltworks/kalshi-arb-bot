@@ -1,0 +1,776 @@
+{
+ "label": "REPLAY / SIMULATED fills; settled = recorded settlement of simulated fills; rewards 0; NOT realized",
+ "rows": [
+  {
+   "set": "IS_21nov",
+   "fill": "queue",
+   "variant": "PROD",
+   "pnl": 0.0,
+   "matched": 0.0,
+   "residual": 0.0,
+   "fills": 0,
+   "spend": 0.0,
+   "orders": 108,
+   "traded": 0,
+   "worst": 0.0,
+   "cap_tw": 8.4179,
+   "unp_tw": 0.0,
+   "unp_peak": 0.0,
+   "commit_peak": 14.74,
+   "slots": 2.983,
+   "stale": 0,
+   "cancels": 92,
+   "cancel_reasons": {
+    "gap_cancel": 3
+   },
+   "limit_hits": {
+    "no_slot": 163624,
+    "paced": 1976
+   },
+   "refusals": {
+    "tf_no_fair": 374,
+    "tf_negative_ev": 8949,
+    "guard": 6488,
+    "paused": 31670,
+    "tf_weakening": 108
+   },
+   "markets": [],
+   "hours": 3.77
+  },
+  {
+   "set": "IS_21nov",
+   "fill": "queue",
+   "variant": "PROD_ACT",
+   "pnl": 0.13,
+   "matched": 0.13,
+   "residual": 0.0,
+   "fills": 4,
+   "spend": 3.87,
+   "orders": 224,
+   "traded": 1,
+   "worst": 0.13,
+   "cap_tw": 9.1747,
+   "unp_tw": 0.0937,
+   "unp_peak": 1.12,
+   "commit_peak": 16.71,
+   "slots": 2.985,
+   "stale": 0,
+   "cancels": 206,
+   "cancel_reasons": {
+    "gap_cancel": 3
+   },
+   "limit_hits": {
+    "no_slot": 164927,
+    "paced": 1901
+   },
+   "refusals": {
+    "tf_no_fair": 659,
+    "tf_negative_ev": 8603,
+    "guard": 5777,
+    "paused": 31598,
+    "tf_weakening": 339
+   },
+   "markets": [
+    {
+     "slug": "aec-cfb-idaho-idhst-2026-11-21",
+     "fills": 4,
+     "pos": {
+      "YES": "4",
+      "NO": "4"
+     },
+     "matched_qty": "4",
+     "matched_pnl": "0.1300",
+     "residual_side": null,
+     "residual_qty": "0",
+     "residual_pnl": null,
+     "path": [
+      [
+       1795302537,
+       "NO",
+       "0.560",
+       "2"
+      ],
+      [
+       1795302690,
+       "YES",
+       "0.410",
+       "2"
+      ],
+      [
+       1795302690,
+       "YES",
+       "0.400",
+       "2"
+      ],
+      [
+       1795304049,
+       "NO",
+       "0.565",
+       "2"
+      ]
+     ]
+    }
+   ],
+   "hours": 3.77
+  },
+  {
+   "set": "IS_21nov",
+   "fill": "queue",
+   "variant": "BEST_BID",
+   "pnl": 5.37,
+   "matched": 3.062307692307692,
+   "residual": 2.3076923076923075,
+   "fills": 22,
+   "spend": 40.63,
+   "orders": 391,
+   "traded": 4,
+   "worst": -0.495,
+   "cap_tw": 14.1613,
+   "unp_tw": 1.749,
+   "unp_peak": 6.908974358974359,
+   "commit_peak": 45.98,
+   "slots": 2.659,
+   "stale": 0,
+   "cancels": 370,
+   "cancel_reasons": {
+    "bb_cancel:safety:guard": 88,
+    "bb_cancel:safety:no_fair": 185,
+    "bb_cancel:economic:admission_fails": 35,
+    "bb_cancel:economic:touch_moved_rejoin": 62
+   },
+   "limit_hits": {
+    "paced": 1666,
+    "bb_market_caps": 1403,
+    "bb_pair_cap": 353
+   },
+   "refusals": {
+    "bb_refused:no_fair": 22914,
+    "bb_refused:guard": 150620,
+    "bb_refused:edge": 28602,
+    "bb_refused:no_slot": 94044
+   },
+   "markets": [
+    {
+     "slug": "aec-cfb-yale-harv-2026-11-21",
+     "fills": 5,
+     "pos": {
+      "YES": "10",
+      "NO": "12"
+     },
+     "matched_qty": "10",
+     "matched_pnl": "0.591666666666666666666666667",
+     "residual_side": "NO",
+     "residual_qty": "2",
+     "residual_pnl": "-1.086666666666666666666666667",
+     "path": [
+      [
+       1795300230,
+       "YES",
+       "0.39",
+       "5"
+      ],
+      [
+       1795300230,
+       "NO",
+       "0.56",
+       "5"
+      ],
+      [
+       1795300413,
+       "YES",
+       "0.405",
+       "5"
+      ],
+      [
+       1795300686,
+       "NO",
+       "0.5",
+       "5"
+      ],
+      [
+       1795301499,
+       "NO",
+       "0.61",
+       "2"
+      ]
+     ]
+    },
+    {
+     "slug": "aec-cfb-calpol-ucdv-2026-11-21",
+     "fills": 6,
+     "pos": {
+      "YES": "12",
+      "NO": "12"
+     },
+     "matched_qty": "12",
+     "matched_pnl": "0.75000000000000000000000000",
+     "residual_side": null,
+     "residual_qty": "0",
+     "residual_pnl": null,
+     "path": [
+      [
+       1795300209,
+       "NO",
+       "0.47",
+       "5"
+      ],
+      [
+       1795301595,
+       "NO",
+       "0.405",
+       "5"
+      ],
+      [
+       1795302168,
+       "YES",
+       "0.505",
+       "5"
+      ],
+      [
+       1795302228,
+       "YES",
+       "0.51",
+       "5"
+      ],
+      [
+       1795302984,
+       "YES",
+       "0.52",
+       "2"
+      ],
+      [
+       1795303014,
+       "NO",
+       "0.38",
+       "2"
+      ]
+     ]
+    },
+    {
+     "slug": "aec-cfb-portst-ewash-2026-11-21",
+     "fills": 7,
+     "pos": {
+      "YES": "12",
+      "NO": "13"
+     },
+     "matched_qty": "12",
+     "matched_pnl": "1.01230769230769230769230769",
+     "residual_side": "NO",
+     "residual_qty": "1",
+     "residual_pnl": "-0.5023076923076923076923076923",
+     "path": [
+      [
+       1795301076,
+       "YES",
+       "0.425",
+       "2"
+      ],
+      [
+       1795302225,
+       "YES",
+       "0.4",
+       "4"
+      ],
+      [
+       1795302225,
+       "NO",
+       "0.515",
+       "5"
+      ],
+      [
+       1795302465,
+       "YES",
+       "0.4",
+       "5"
+      ],
+      [
+       1795303041,
+       "NO",
+       "0.545",
+       "5"
+      ],
+      [
+       1795303254,
+       "YES",
+       "0.51",
+       "1"
+      ],
+      [
+       1795303917,
+       "NO",
+       "0.41",
+       "3"
+      ]
+     ]
+    },
+    {
+     "slug": "aec-cfb-ausp-cark-2026-11-21",
+     "fills": 4,
+     "pos": {
+      "YES": "5",
+      "NO": "12"
+     },
+     "matched_qty": "5",
+     "matched_pnl": "0.708333333333333333333333334",
+     "residual_side": "NO",
+     "residual_qty": "7",
+     "residual_pnl": "3.896666666666666666666666667",
+     "path": [
+      [
+       1795304467,
+       "NO",
+       "0.325",
+       "5"
+      ],
+      [
+       1795305220,
+       "NO",
+       "0.515",
+       "5"
+      ],
+      [
+       1795305733,
+       "NO",
+       "0.56",
+       "2"
+      ],
+      [
+       1795306457,
+       "YES",
+       "0.415",
+       "5"
+      ]
+     ]
+    }
+   ],
+   "hours": 3.77
+  },
+  {
+   "set": "OOS_28nov",
+   "fill": "queue",
+   "variant": "PROD",
+   "pnl": -1.44,
+   "matched": 0.15,
+   "residual": -1.59,
+   "fills": 3,
+   "spend": 3.44,
+   "orders": 448,
+   "traded": 2,
+   "worst": -1.59,
+   "cap_tw": 5.1669,
+   "unp_tw": 0.4255,
+   "unp_peak": 2.89,
+   "commit_peak": 9.96,
+   "slots": 2.949,
+   "stale": 1,
+   "cancels": 438,
+   "cancel_reasons": {
+    "gap_cancel": 3
+   },
+   "limit_hits": {
+    "paced": 4420,
+    "no_slot": 200307
+   },
+   "refusals": {
+    "tf_no_fair": 1910,
+    "tf_negative_ev": 13998,
+    "guard": 5789,
+    "paused": 87396,
+    "tf_weakening": 826
+   },
+   "markets": [
+    {
+     "slug": "aec-cfb-tulane-sfl-2026-11-28",
+     "fills": 2,
+     "pos": {
+      "YES": "2",
+      "NO": "2"
+     },
+     "matched_qty": "2",
+     "matched_pnl": "0.150",
+     "residual_side": null,
+     "residual_qty": "0",
+     "residual_pnl": null,
+     "path": [
+      [
+       1795902599,
+       "NO",
+       "0.650",
+       "2"
+      ],
+      [
+       1795902689,
+       "YES",
+       "0.275",
+       "2"
+      ]
+     ]
+    },
+    {
+     "slug": "aec-cfb-umass-bowlgr-2026-11-28",
+     "fills": 1,
+     "pos": {
+      "YES": "0",
+      "NO": "2"
+     },
+     "matched_qty": "0",
+     "matched_pnl": "0.000",
+     "residual_side": "NO",
+     "residual_qty": "2",
+     "residual_pnl": "-1.590",
+     "path": [
+      [
+       1795901126,
+       "NO",
+       "0.795",
+       "2"
+      ]
+     ]
+    }
+   ],
+   "hours": 5.71
+  },
+  {
+   "set": "OOS_28nov",
+   "fill": "queue",
+   "variant": "PROD_ACT",
+   "pnl": -1.44,
+   "matched": 0.15,
+   "residual": -1.59,
+   "fills": 3,
+   "spend": 3.44,
+   "orders": 510,
+   "traded": 2,
+   "worst": -1.59,
+   "cap_tw": 4.9853,
+   "unp_tw": 0.4255,
+   "unp_peak": 2.89,
+   "commit_peak": 9.96,
+   "slots": 2.955,
+   "stale": 1,
+   "cancels": 500,
+   "cancel_reasons": {
+    "gap_cancel": 3
+   },
+   "limit_hits": {
+    "paced": 4727,
+    "no_slot": 200200
+   },
+   "refusals": {
+    "tf_no_fair": 2083,
+    "tf_negative_ev": 14166,
+    "guard": 5676,
+    "paused": 87396,
+    "tf_weakening": 932
+   },
+   "markets": [
+    {
+     "slug": "aec-cfb-tulane-sfl-2026-11-28",
+     "fills": 2,
+     "pos": {
+      "YES": "2",
+      "NO": "2"
+     },
+     "matched_qty": "2",
+     "matched_pnl": "0.150",
+     "residual_side": null,
+     "residual_qty": "0",
+     "residual_pnl": null,
+     "path": [
+      [
+       1795902599,
+       "NO",
+       "0.650",
+       "2"
+      ],
+      [
+       1795902689,
+       "YES",
+       "0.275",
+       "2"
+      ]
+     ]
+    },
+    {
+     "slug": "aec-cfb-umass-bowlgr-2026-11-28",
+     "fills": 1,
+     "pos": {
+      "YES": "0",
+      "NO": "2"
+     },
+     "matched_qty": "0",
+     "matched_pnl": "0.000",
+     "residual_side": "NO",
+     "residual_qty": "2",
+     "residual_pnl": "-1.590",
+     "path": [
+      [
+       1795901126,
+       "NO",
+       "0.795",
+       "2"
+      ]
+     ]
+    }
+   ],
+   "hours": 5.71
+  },
+  {
+   "set": "OOS_28nov",
+   "fill": "queue",
+   "variant": "BEST_BID",
+   "pnl": 1.65,
+   "matched": 0.0,
+   "residual": 1.65,
+   "fills": 2,
+   "spend": 3.35,
+   "orders": 510,
+   "traded": 2,
+   "worst": -1.475,
+   "cap_tw": 3.8809,
+   "unp_tw": 2.2566,
+   "unp_peak": 3.35,
+   "commit_peak": 14.9,
+   "slots": 2.56,
+   "stale": 0,
+   "cancels": 508,
+   "cancel_reasons": {
+    "bb_cancel:safety:no_fair": 270,
+    "bb_cancel:safety:guard": 157,
+    "bb_cancel:economic:touch_moved_rejoin": 39,
+    "bb_cancel:economic:admission_fails": 42
+   },
+   "limit_hits": {
+    "paced": 589,
+    "bb_pair_cap": 689
+   },
+   "refusals": {
+    "bb_refused:no_fair": 62790,
+    "bb_refused:guard": 249356,
+    "bb_refused:no_slot": 133834,
+    "bb_refused:edge": 26114
+   },
+   "markets": [
+    {
+     "slug": "aec-cfb-uconn-wyom-2026-11-28",
+     "fills": 1,
+     "pos": {
+      "YES": "5",
+      "NO": "0"
+     },
+     "matched_qty": "0",
+     "matched_pnl": "0.000",
+     "residual_side": "YES",
+     "residual_qty": "5",
+     "residual_pnl": "3.125",
+     "path": [
+      [
+       1795889450,
+       "YES",
+       "0.375",
+       "5"
+      ]
+     ]
+    },
+    {
+     "slug": "aec-cfb-grmbst-south-2026-11-28",
+     "fills": 1,
+     "pos": {
+      "YES": "5",
+      "NO": "0"
+     },
+     "matched_qty": "0",
+     "matched_pnl": "0.000",
+     "residual_side": "YES",
+     "residual_qty": "5",
+     "residual_pnl": "-1.475",
+     "path": [
+      [
+       1795896853,
+       "YES",
+       "0.295",
+       "5"
+      ]
+     ]
+    }
+   ],
+   "hours": 5.71
+  },
+  {
+   "set": "OOS_28nov",
+   "fill": "touch",
+   "variant": "PROD",
+   "pnl": -1.59,
+   "matched": 0.0,
+   "residual": -1.59,
+   "fills": 1,
+   "spend": 1.59,
+   "orders": 454,
+   "traded": 1,
+   "worst": -1.59,
+   "cap_tw": 4.8921,
+   "unp_tw": 0.4198,
+   "unp_peak": 1.59,
+   "commit_peak": 8.6,
+   "slots": 2.944,
+   "stale": 1,
+   "cancels": 446,
+   "cancel_reasons": {
+    "gap_cancel": 3
+   },
+   "limit_hits": {
+    "paced": 4526,
+    "no_slot": 199816
+   },
+   "refusals": {
+    "tf_no_fair": 1940,
+    "tf_negative_ev": 14307,
+    "guard": 5949,
+    "paused": 87406,
+    "tf_weakening": 855
+   },
+   "markets": [
+    {
+     "slug": "aec-cfb-umass-bowlgr-2026-11-28",
+     "fills": 1,
+     "pos": {
+      "YES": "0",
+      "NO": "2"
+     },
+     "matched_qty": "0",
+     "matched_pnl": "0.000",
+     "residual_side": "NO",
+     "residual_qty": "2",
+     "residual_pnl": "-1.590",
+     "path": [
+      [
+       1795901126,
+       "NO",
+       "0.795",
+       "2"
+      ]
+     ]
+    }
+   ],
+   "hours": 5.71
+  },
+  {
+   "set": "OOS_28nov",
+   "fill": "touch",
+   "variant": "PROD_ACT",
+   "pnl": -1.59,
+   "matched": 0.0,
+   "residual": -1.59,
+   "fills": 1,
+   "spend": 1.59,
+   "orders": 519,
+   "traded": 1,
+   "worst": -1.59,
+   "cap_tw": 4.6906,
+   "unp_tw": 0.4198,
+   "unp_peak": 1.59,
+   "commit_peak": 8.96,
+   "slots": 2.949,
+   "stale": 1,
+   "cancels": 511,
+   "cancel_reasons": {
+    "gap_cancel": 3
+   },
+   "limit_hits": {
+    "paced": 4934,
+    "no_slot": 199663
+   },
+   "refusals": {
+    "tf_no_fair": 2133,
+    "tf_negative_ev": 14479,
+    "guard": 5859,
+    "paused": 87406,
+    "tf_weakening": 970
+   },
+   "markets": [
+    {
+     "slug": "aec-cfb-umass-bowlgr-2026-11-28",
+     "fills": 1,
+     "pos": {
+      "YES": "0",
+      "NO": "2"
+     },
+     "matched_qty": "0",
+     "matched_pnl": "0.000",
+     "residual_side": "NO",
+     "residual_qty": "2",
+     "residual_pnl": "-1.590",
+     "path": [
+      [
+       1795901126,
+       "NO",
+       "0.795",
+       "2"
+      ]
+     ]
+    }
+   ],
+   "hours": 5.71
+  },
+  {
+   "set": "OOS_28nov",
+   "fill": "touch",
+   "variant": "BEST_BID",
+   "pnl": -1.525,
+   "matched": 0.0,
+   "residual": -1.525,
+   "fills": 1,
+   "spend": 1.525,
+   "orders": 545,
+   "traded": 1,
+   "worst": -1.525,
+   "cap_tw": 2.5962,
+   "unp_tw": 0.416,
+   "unp_peak": 1.525,
+   "commit_peak": 11.55,
+   "slots": 2.545,
+   "stale": 0,
+   "cancels": 543,
+   "cancel_reasons": {
+    "bb_cancel:safety:no_fair": 287,
+    "bb_cancel:safety:guard": 166,
+    "bb_cancel:economic:touch_moved_rejoin": 36,
+    "bb_cancel:economic:admission_fails": 54
+   },
+   "limit_hits": {
+    "paced": 770,
+    "bb_pair_cap": 10
+   },
+   "refusals": {
+    "bb_refused:no_fair": 62790,
+    "bb_refused:guard": 249356,
+    "bb_refused:edge": 27776,
+    "bb_refused:no_slot": 131517
+   },
+   "markets": [
+    {
+     "slug": "aec-cfb-duke-wake-2026-11-28",
+     "fills": 1,
+     "pos": {
+      "YES": "5",
+      "NO": "0"
+     },
+     "matched_qty": "0",
+     "matched_pnl": "0.000",
+     "residual_side": "YES",
+     "residual_qty": "5",
+     "residual_pnl": "-1.525",
+     "path": [
+      [
+       1795900946,
+       "YES",
+       "0.305",
+       "5"
+      ]
+     ]
+    }
+   ],
+   "hours": 5.71
+  }
+ ]
+}

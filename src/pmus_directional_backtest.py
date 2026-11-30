@@ -485,6 +485,9 @@ class Market:
             self._replace({}, t)
             self.decisions["not_open"] += 1
             return
+        if self.policy.get("best_bid"):
+            self._best_bid(f, t, tick, mid)
+            return
         if mid is not None:
             need0 = D(str(self.policy.get("ev_fill_loss", "0"))) + \
                 D(str(self.policy.get("edge_min") or "0"))
@@ -797,6 +800,100 @@ class Market:
         if self.sim.get("decompose"):
             self._decompose(f, tick, dt, pause_ticks is not None, p_sides,
                             targets)
+        if self.risk is not None:
+            targets = self.risk.filter(self, targets, t)
+        self._replace(targets, t)
+
+    # ------------------------------------------------ PMUS_BEST_BID_MODE
+    def _bb_admit(self, s: str, px: D) -> bool:
+        """engine Engine.best_bid_admit: conservative settled fair - px -
+        maker fee (0 here) - AS allowance + confirmed reward (0) >= min."""
+        fc = self._fair_side(s, conservative=True)
+        if fc is None:
+            return False
+        pol = self.policy
+        return fc - px - D(str(pol.get("bb_as_usd", "0.01"))) >= \
+            D(str(pol.get("bb_min_edge_usd", "0.01")))
+
+    def _best_bid(self, f: dict, t: float, tick: D,
+                  mid: Optional[D]) -> None:
+        """Engine PMUS_BEST_BID_MODE on a recorded frame: one bid per side
+        at the touch, kept in the queue unless admission fails at its own
+        price, the touch moved >= 1 tick away and re-joining is admissible,
+        or a safety reason (no fair, guard, no slot). No pauses, no phase
+        qty, no completion logic; caps as the engine."""
+        touch = {"YES": f["yes_bid"], "NO": ONE - f["yes_ask"]}
+        cross = {"YES": f["yes_ask"], "NO": ONE - f["yes_bid"]}
+        margin = tick * int(self.sim["guard_margin_ticks"])
+        cap_s = D(str(self.policy.get("bb_per_market_usd", "12")))
+        cap_u = D(str(self.policy.get("bb_unpaired_usd", "10")))
+        qmax = int(self.policy.get("bb_qty", 5))
+        pmin = D(str(PRODUCTION_CFG["px_min"]))
+        pmax = D(str(PRODUCTION_CFG["px_max"]))
+        targets: Dict[tuple, dict] = {}
+        self._why = {}
+        for s in ("YES", "NO"):
+            px = touch[s]
+            safety = None
+            if mid is None or self._fair_side(s, True) is None:
+                safety = "no_fair"
+            elif px > (mid if s == "YES" else ONE - mid) - margin:
+                safety = "guard"
+            elif not self.allow_new:
+                safety = "no_slot"
+            join = safety is None and pmin <= px <= pmax and \
+                px < cross[s] and self._bb_admit(s, px)
+            o = self.orders.get((s, 0))
+            if o is not None:
+                why = None
+                if safety:
+                    why = "safety:" + safety
+                elif not self._bb_admit(s, o["px"]):
+                    why = "economic:admission_fails"
+                elif touch[s] - o["px"] >= tick and join:
+                    why = "economic:touch_moved_rejoin"
+                if why is None:
+                    targets[(s, 0)] = {"side": s, "px": o["px"],
+                                       "qty": o["left"], "role": o["role"],
+                                       "level": 0}
+                    continue
+                self.decisions["bb_cancel:" + why] += 1
+                self._why[s] = why
+            if not join:
+                self.decisions["bb_refused:" + (safety or "edge")] += 1
+                continue
+            o_ = "NO" if s == "YES" else "YES"
+            planned = [(tg["side"], tg["px"], D(str(tg["qty"])), False)
+                       for tg in targets.values()]
+            partners = [p_ for s_, p_, _q, _c in planned if s_ == o_]
+            if self.pos[o_] > self.pos[s]:
+                partners.append(self.cost[o_] / self.pos[o_])
+            if partners and px + max(partners) > \
+                    D(str(self.policy.get("bb_pair_cap", "0.97"))):
+                self.decisions["bb_pair_cap"] += 1
+                continue
+            q = D(qmax)
+            while q >= 1:
+                c = RN1.committed(self.pos, self.cost,
+                                  planned + [(s, px, q, False)])
+                if c["spend"] <= cap_s and c["unmatched"] <= cap_u:
+                    break
+                q -= 1
+            if q < 1:
+                self.decisions["bb_market_caps"] += 1
+                continue
+            targets[(s, 0)] = {"side": s, "px": px, "qty": q,
+                               "role": "extend" if self.pos[s] >
+                               self.pos[o_] else "open", "level": 0}
+        if self.campaign_room is not None:
+            room = self.campaign_room
+            for k_ in sorted(targets):
+                c_ = D(str(targets[k_]["px"])) * D(str(targets[k_]["qty"]))
+                if k_ not in self.orders and c_ > room:
+                    del targets[k_]
+                    self.decisions["campaign_cap"] += 1
+                else:
+                    room -= c_
         if self.risk is not None:
             targets = self.risk.filter(self, targets, t)
         self._replace(targets, t)
