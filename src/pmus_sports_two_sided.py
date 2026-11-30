@@ -13008,8 +13008,15 @@ class Engine:
                 return       # a fill raced the cancel, or still pending
         want: Dict[str, Any] = {"YES": None, "NO": None}
         q: Dict[str, Any] = {}
+        # an unresolved (in-flight / uncertain / restored) submission on a
+        # side may already rest at the venue: never send a second one
+        pend = {str(r_.get("side")).upper()
+                for r_ in self.reserved_orders(slug)}
         for side in ("YES", "NO"):
             if side in keep:
+                continue
+            if side in pend:
+                q["why_" + side] = "bb_reservation_pending"
                 continue
             if safety[side] or not join[side]["ok"]:
                 q["why_" + side] = safety[side] or join[side]["why"]
@@ -13145,6 +13152,12 @@ class Engine:
         planned = [(o["side"], D(str(o["px"])),
                     D(o["qty"]) - D(o.get("filled") or "0"), False)
                    for o in mk["orders"].values() if o.get("open")]
+        for r_ in self.reserved_orders(slug):
+            # an unresolved submission may already rest at the venue: it
+            # occupies its level (no duplicate) and counts in every cap
+            sd_ = "YES" if str(r_.get("side")).upper() == "YES" else "NO"
+            kept[sd_].append(D(str(r_["px"])))
+            planned.append((sd_, D(str(r_["px"])), D(str(r_["qty"])), False))
         other_x = self.rn1_campaign_exposure(exclude=slug)
         new: list = []
         why_s: Dict[str, Any] = {}

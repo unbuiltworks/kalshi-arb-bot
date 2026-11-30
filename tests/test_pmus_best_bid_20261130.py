@@ -503,3 +503,87 @@ def test_stress_ladder_d_never_exceeds_caps(bb, monkeypatch):
         for o in mk["orders"].values():
             assert D(str(o["qty"])) <= 2
     assert crashed and placed >= 10, (crashed, placed)
+
+
+# --------------------------------------- unresolved submissions (no dup)
+def _lose_answer(v, n_ok=0):
+    real = v.place
+    cnt = [0]
+
+    def lost(*a, **k):
+        oid = real(*a, **k)
+        cnt[0] += 1
+        if cnt[0] > n_ok:
+            v.place = real
+            raise TimeoutError("answer lost after the venue accepted")
+        return oid
+    v.place = lost
+
+
+def test_single_no_duplicate_after_lost_answer(bb, monkeypatch):
+    e, v, _ = bb
+    _lose_answer(v)
+    with pytest.raises(TimeoutError):
+        e.step_market(SLUG)
+    assert e.reserved_orders(SLUG)
+    n = v.n
+    e.step_market(SLUG)
+    e.step_market(SLUG)
+    assert v.n == n                     # the YES level is not re-sent
+
+
+def test_ladder_no_duplicate_after_lost_answer(bb, monkeypatch):
+    e, v, _ = bb
+    monkeypatch.setattr(M, "BEST_BID_LEVELS", (0, 1, 2, 3))
+    _lose_answer(v, n_ok=1)             # level 0 acked, level 1 lost
+    with pytest.raises(TimeoutError):
+        e.step_market(SLUG)
+    e.step_market(SLUG)
+    e.step_market(SLUG)
+    px = [str(o["px"]) for o in v.orders.values() if o["open"]]
+    assert len(px) == len(set(px)) == 4, px
+
+
+# ------------------------------------------- watchdog compatibility (D)
+def _ladder_d(e, v, monkeypatch):
+    monkeypatch.setattr(M, "BEST_BID_LEVELS", (0, 1, 2, 3))
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", D("15"))
+    monkeypatch.setattr(e, "pilot_block", lambda: None)   # meter stand-in
+    v.bid, v.ask = D("0.46"), D("0.52")
+    e.step_market(SLUG)
+
+
+def test_registry_lists_every_ladder_level_and_after_restart(
+        bb, monkeypatch, tmp_path):
+    e, v, box = bb
+    box["prob"] = dict(PROB, lo=D("0.49"), hi=D("0.49"))
+    _ladder_d(e, v, monkeypatch)
+    live = {k for k, o in v.orders.items() if o["open"]}
+    assert len(live) == 8               # 4 levels x 2 sides
+    doc = M.registry_doc(e.b)
+    assert {r["venue_order_id"] for r in doc["orders"]} >= live
+    assert doc["manages_own_resting"] is True
+    e2 = M.Engine(v, M.Book(e.b.path))  # restart on the durable book
+    doc2 = M.registry_doc(e2.b)
+    assert {r["venue_order_id"] for r in doc2["orders"]} >= live
+
+
+def test_emergency_cancel_takes_every_level(bb, monkeypatch):
+    e, v, box = bb
+    box["prob"] = dict(PROB, lo=D("0.49"), hi=D("0.49"))
+    _ladder_d(e, v, monkeypatch)
+    assert sum(o["open"] for o in v.orders.values()) == 8
+    e.cancel_all_own("test_emergency")
+    assert not any(o["open"] for o in v.orders.values())
+
+
+def test_halt_cancels_levels_and_blocks_new(bb, monkeypatch):
+    e, v, box = bb
+    box["prob"] = dict(PROB, lo=D("0.49"), hi=D("0.49"))
+    _ladder_d(e, v, monkeypatch)
+    monkeypatch.setattr(e, "halt_new_exposure", lambda: True)
+    n = v.n
+    e.step_market(SLUG)
+    e.step_market(SLUG)
+    assert not any(o["open"] for o in v.orders.values())
+    assert v.n == n

@@ -85,7 +85,19 @@ RL_FLAGS = {
 # a CRASH mid-flight (a create POST the venue accepted, the process dies)
 # followed by a fresh Engine on the same state dir: restored reservations,
 # orphan adoption, reconciliation, no duplicate order.
-SAME = os.getenv("AB_STRESS_SAME") == "1"
+# AB_STRESS_LADDER=1 (implies AB_STRESS_SAME): best-bid config D -- a
+# 2-contract persistent ladder at 0,1,2,3 ticks on BOTH sides of a market
+# (PMUS_BEST_BID_MODE=1, MAX_QTY=2, LEVELS=0,1,2,3, joint exposure on), 3
+# markets. It asserts: all four levels resting on both sides at once; all 8
+# filling in ONE tick; uncertain submissions on several levels and both
+# sides; crash mid-send + restart (durable book, venue reconcile, no
+# duplicate, reservations restored); partial fills of 2-lots; replenished
+# levels; and every tick filled + resting + reserved/uncertain inside the
+# per-market, unpaired and campaign caps with loss capacity >= 0.
+# AB_LIMITS=expanded: stop 15, campaign spend 150, total unpaired 20
+# (default "current": stop 6.50, spend 60, unpaired 10); per-market 12.
+LADDER = os.getenv("AB_STRESS_LADDER") == "1"
+SAME = os.getenv("AB_STRESS_SAME") == "1" or LADDER
 LOTS = os.getenv("AB_STRESS_LOTS") == "1" or SAME   # implies AB_STRESS=1
 STRESS = os.getenv("AB_STRESS") == "1" or LOTS
 os.environ.update(PROD)
@@ -118,6 +130,22 @@ if LOTS:
     os.environ["PMUS_RN1_QTY"] = os.getenv("AB_LOTS_CLIP", "5")
     # the account audit (pilot meter) every minute of fake time
     os.environ["PMUS_TWO_SIDED_REWARD_CHECK_S"] = "60"
+if LADDER:
+    EXP = os.getenv("AB_LIMITS", "current") == "expanded"
+    os.environ.update({
+        "PMUS_BEST_BID_MODE": "1", "PMUS_BEST_BID_MAX_QTY": "2",
+        "PMUS_BEST_BID_LEVELS": "0,1,2,3", "PMUS_BEST_BID_PROGRESSIVE": "0",
+        "PMUS_RN1_JOINT_EXPOSURE": "1", "PMUS_RN1_QTY": "2",
+        "PMUS_TWO_SIDED_MAX_MARKETS": "3",
+        "PMUS_RN1_PER_MARKET_USD": "12",
+        "PMUS_RN1_RESIDUAL_CAP_USD": os.getenv("AB_RESIDUAL", "10"),
+        "PMUS_RN1_PILOT_LOSS_USD": "15" if EXP else "6.50",
+        "PMUS_RN1_TOTAL_SPEND_USD": "150" if EXP else "60",
+        "PMUS_RN1_TOTAL_UNMATCHED_USD": "20" if EXP else "10"})
+    for _k in RL_FLAGS:                      # trading-led ladder only
+        os.environ.pop(_k, None)
+    if os.getenv("AB_PACE"):
+        os.environ["PMUS_RN1_OPEN_PACE_PER_MIN"] = os.environ["AB_PACE"]
 if STRESS and os.getenv("AB_STRESS_MARKETS"):
     # AB_STRESS_MARKETS=4 with the reward-led lane: 2 reserved TT slots
     # + 2 trading-led, so 5-contract reward-led bids and trading-led
@@ -471,6 +499,32 @@ class Venue(FakeVenue):
     def spec(self, slug):
         return None if slug in SETTLED else super().spec(slug)
 
+    n_single = 0
+
+    def place(self, slug, side, px, qty, stage, post_only=True):
+        """AB_STRESS_LADDER: best-bid orders go out one by one. Every
+        AB_LADDER_LOST-th send (and, while a market already has the other
+        side in flight, every 2nd) is ACCEPTED but its answer is lost; an
+        armed crash kills the process right after the venue accepted."""
+        oid = super().place(slug, side, px, qty, stage, post_only)
+        if not LADDER:
+            return oid
+        self.n_single += 1
+        if self.t.crash_armed and any(
+                o["open"] and o["slug"] == slug and o["side"] != side
+                for o in self.orders.values()):
+            self.t.crash_armed = False
+            raise Crash("process killed after the venue accepted")
+        other = any(r_["slug"] == slug and str(r_["side"]).upper() != side
+                    and r_.get("state") == "uncertain"
+                    for r_ in getattr(self, "_eng", None).reserved_orders()) \
+            if getattr(self, "_eng", None) is not None else False
+        every = int(os.getenv("AB_LADDER_LOST", "5"))
+        if self.n_single % every == 0 or (other and self.n_single % 2 == 0):
+            self.t.n_uncertain += 1
+            raise TimeoutError("answer lost after the venue accepted")
+        return oid
+
     def bbo(self, slug):
         b = self.books.get(slug)
         return None if b is None else {"bid": b[0], "ask": b[1]}
@@ -576,7 +630,13 @@ def main() -> int:
                 # YES ~0.41 and NO ~0.41 BOTH have ~9c of edge, so one
                 # market carries a YES and a NO bid at once (pair ~0.82)
                 REG["W"] = ((D("0.40"), D("0.60")), D("0.50"))
-            CYC = ["W", "A", "W", "B"] if SAME else ["A", "B"]
+            if LADDER:
+                # 6-tick book (the engine's MAX_SPREAD_TICKS) around the
+                # fair: both touches clear the best-bid admission, so all
+                # four levels of BOTH sides are admissible
+                REG["W"] = ((D("0.46"), D("0.52")), D("0.49"))
+            CYC = ["W"] if LADDER else \
+                ["W", "A", "W", "B"] if SAME else ["A", "B"]
             PH = {s: CYC[i % len(CYC)] for i, s in enumerate(MK)}
             BASE = {}
             for s in MK:
@@ -584,11 +644,17 @@ def main() -> int:
                 v.books[s], v.guard.mids[s] = BASE[s][0], str(BASE[s][1])
             v.guard.refresh()
             v.t.uncertain_every = int(os.getenv("AB_UNCERTAIN_EVERY", "7"))
+            if LADDER:
+                # trading-led sports only: no table-tennis books (their wide
+                # TT book keeps level 0 inadmissible)
+                for s_ in TT:
+                    v.books.pop(s_, None)
         SPATH = __import__("pathlib").Path(td) / "s.json"
         from src.pmus_sports_rewards import SpacedGet   # same spacer, fake clock
 
         def new_engine():
             e_ = M.Engine(v, M.Book(SPATH))
+            v._eng = e_
             e_.since = None
             e_._rget = SpacedGet(v.gget, sleep=CL.sleep, clock=CL.monotonic)
             return e_
@@ -713,6 +779,105 @@ def main() -> int:
         if SAME:
             v.t.on_body = on_body
 
+        LD = {"all4_both_ticks": 0, "all8_filled_ticks": 0,
+              "multi_level_uncertain": 0, "both_sides_uncertain": 0,
+              "partial_2lots": 0, "replenished": 0, "max_open": 0,
+              "max_open_market_side": 0, "peak_committed": D(0),
+              "peak_unpaired": D(0), "min_capacity": None,
+              "violations": [], "big_orders": [], "filled_levels": set()}
+
+        def ladder_check(k):
+            """Config D invariants at every tick, from the engine's book
+            and reservations (filled + resting + reserved/uncertain, the
+            joint worst case: everything fills)."""
+            if not LADDER:
+                return
+            from src import pmus_rn1_replica as RN
+            per, cnt = {}, {}
+            for oid, o in v.orders.items():
+                if o["open"]:
+                    per.setdefault(o["slug"], {}).setdefault(
+                        o["side"], []).append(o)
+                if D(str(o["qty"])) > 2:
+                    LD["big_orders"].append(oid)
+            LD["max_open"] = max(LD["max_open"], sum(
+                len(x) for p_ in per.values() for x in p_.values()))
+            for sl, sd in per.items():
+                LD["max_open_market_side"] = max(
+                    [LD["max_open_market_side"]] +
+                    [len(x) for x in sd.values()])
+                if all(len({str(o["px"]) for o in sd.get(x, [])}) >= 4
+                       for x in ("YES", "NO")):
+                    LD["all4_both_ticks"] += 1
+                    if LD["all8_filled_ticks"] < 3:
+                        # the adverse all-fill: every resting order of the
+                        # market fills in THIS tick
+                        for x in sd.values():
+                            for o in x:
+                                o["filled"], o["open"] = o["qty"], False
+                                LD["filled_levels"].add(
+                                    (o["slug"], o["side"], str(o["px"])))
+                        LD["all8_filled_ticks"] += 1
+            res = {}
+            for r_ in e.reserved_orders():
+                res.setdefault(r_["slug"], []).append(r_)
+            for sl, rs in res.items():
+                unc = [r_ for r_ in rs if r_.get("state") == "uncertain"]
+                if len(unc) >= 2:
+                    LD["multi_level_uncertain"] += 1
+                if len({str(r_["side"]).upper() for r_ in unc}) == 2:
+                    LD["both_sides_uncertain"] += 1
+            tot_s, tot_u, tot_c = D(0), D(0), D(0)
+            from src import pmus_pilot_pnl as PP_
+            mks_ = e.b.d.get("markets") or {}
+            camp = set(PP_.pilot_slugs(mks_, e.since))
+            for sl, mk_ in mks_.items():
+                if sl not in camp or mk_.get("settle_px") is not None:
+                    continue
+                legs = [(o["side"], D(str(o["px"])), D(str(o["qty"])) -
+                         D(str(o.get("filled") or "0")))
+                        for o in (mk_.get("orders") or {}).values()
+                        if o.get("open")]
+                legs += [(r_["side"], D(str(r_["px"])), D(str(r_["qty"])))
+                         for r_ in res.get(sl, [])]
+                jw = RN.joint_worst(mk_["pos"], mk_["cost"], legs)
+                tot_s += jw["spend"]
+                tot_c += RN.committed(mk_["pos"], mk_["cost"],
+                                      [l_ + (False,) for l_ in legs])["spend"]
+                tot_u += RN.unmatched_usd(mk_["pos"], mk_["cost"])
+                if jw["spend"] > RN.PER_MARKET_USD + D("0.000001"):
+                    LD["violations"].append(("per_market_spend", k, sl,
+                                             str(jw["spend"])))
+                ucap = e.per_market_unpaired_cap(sl, "rn1_open")
+                if ucap is not None and RN.unmatched_usd(
+                        mk_["pos"], mk_["cost"]) > D(str(ucap)) + \
+                        D("0.000001"):
+                    LD["violations"].append(("per_market_unpaired", k, sl))
+            LD["peak_committed"] = max(LD["peak_committed"], tot_s)
+            LD["peak_committed_side_agg"] = max(
+                LD.get("peak_committed_side_agg", D(0)), tot_c)
+            LD["peak_unpaired"] = max(LD["peak_unpaired"], tot_u)
+            if tot_s > RN.TOTAL_SPEND_USD + D("0.000001"):
+                LD["violations"].append(("campaign_spend", k, str(tot_s)))
+            if tot_u > RN.TOTAL_UNMATCHED_USD + D("0.000001"):
+                LD["violations"].append(("campaign_unpaired", k,
+                                         str(tot_u)))
+            try:
+                cap = D(e.risk_report()["campaign_loss_capacity_usd"])
+            except Exception:                         # noqa: BLE001
+                cap = None
+            if cap is not None:
+                LD["min_capacity"] = cap if LD["min_capacity"] is None \
+                    else min(LD["min_capacity"], cap)
+                if cap < 0:
+                    LD["violations"].append(("loss_capacity", k, str(cap)))
+            for o in v.orders.values():
+                if o["open"] and D(str(o["filled"])) == 0 and \
+                        (o["slug"], o["side"], str(o["px"])) in \
+                        LD["filled_levels"] and not o.get("_rp"):
+                    o["_rp"] = True
+                    LD["replenished"] += 1
+
         def stage_of(oid):
             return next((r.get("stage") for m in e.b.d["markets"].values()
                          for i, r in m["orders"].items() if i == oid), "")
@@ -820,6 +985,7 @@ def main() -> int:
                 measure()
                 inflight_check()
                 same_check("tick")
+                ladder_check(k)
                 if SAME and k == RESTART_AT and ST["restart"] is None:
                     v.t.crash_armed = True    # a create POST dies
                 if SAME and k == RESTART_AT + 15:
@@ -842,6 +1008,9 @@ def main() -> int:
                             by.setdefault(o["slug"], {}).setdefault(
                                 o["side"], oid)
                     for s_, sd in by.items():
+                        if LADDER and k < int(os.getenv("AB_LADDER_QUIET",
+                                                        "30")):
+                            continue
                         if len(sd) == 2 and rnd(2) == 0:
                             ST["same_both_partial"] += 1
                             for oid in sd.values():
@@ -861,13 +1030,21 @@ def main() -> int:
                     r = rnd(10)
                     if r < 3:                     # nothing this tick
                         continue
+                    if LADDER and (k < int(os.getenv(
+                            "AB_LADDER_QUIET", "30")) or rnd(6)):
+                        continue                  # ladders build first
                     if r < 6 and left > 1:        # partial fill
                         o["filled"] = D(str(o["filled"])) + 1 + rnd(
                             int(left) - 1)
                         ST["partial_any"] += 1
                         ST["partial_5"] += int(q == 5)
+                        if LADDER and q == 2:
+                            LD["partial_2lots"] += 1
                     else:
                         o["filled"], o["open"] = q, False
+                        if LADDER:
+                            LD["filled_levels"].add(
+                                (o["slug"], o["side"], str(o["px"])))
                     if o["slug"] in v.books:      # adversarial: the book
                         b, a = v.books[o["slug"]]  # AND the fair move
                         d = D("-0.02") if o["side"] == "YES" else D("0.02")
@@ -943,7 +1120,7 @@ def main() -> int:
                         continue
                     v.books.setdefault(s, BASE[s][0] if LOTS else
                                        (D("0.47"), D("0.49")))
-            if k % TT_EVERY == 0:                 # a TT match ends, next on
+            if k % TT_EVERY == 0 and not LADDER:  # a TT match ends, next on
                 live_tt = [s for s in TT if s in v.books]
                 if live_tt:
                     v.books.pop(live_tt[0], None)
@@ -1045,6 +1222,13 @@ def main() -> int:
                 # read-back) and then RE-RAISES by design; the loop logs it
                 kinds["_ambiguous_reraise"] = kinds.get(
                     "_ambiguous_reraise", 0) + 1
+                continue
+            if LADDER and k == "market_error" and \
+                    '"err":"TimeoutError:answer lost' in ln:
+                # a single send whose answer was lost: the reservation is
+                # held (uncertain) and place() re-raises by design
+                kinds["_lost_answer_reraise"] = kinds.get(
+                    "_lost_answer_reraise", 0) + 1
                 continue
             if k.lower().endswith("_error") or k in ("market_error",
                                                     "loop_error"):
@@ -1152,11 +1336,13 @@ def main() -> int:
             "max_overshoot_usd": str(over),
             "over_completions": len(ST["over_complete"]),
             "final_gate_refusals": reasons}
-        if n3 < need3:
+        if LADDER:
+            pass             # 2-contract ladder: see summ["ladder"] checks
+        elif n3 < need3:
             fail.append("only %d orders with qty>=3 (need %d)" % (n3, need3))
-        if not hist.get(5):
+        if not LADDER and not hist.get(5):
             fail.append("no 5-contract order placed")
-        if not ST["partial_5"]:
+        if not LADDER and not ST["partial_5"]:
             fail.append("no partial fill of a 5-lot")
         if not v.t.n_uncertain:
             fail.append("no uncertain submission exercised")
@@ -1196,16 +1382,16 @@ def main() -> int:
             "post_ticks": ST.get("post_ticks", [])[-12:],
             "restart": {k: (len(x) if isinstance(x, list) else x)
                         for k, x in rs.items()}}
-        if not ST["same_both_resting_5"]:
+        if not LADDER and not ST["same_both_resting_5"]:
             fail.append("no tick with 5-lot YES and NO resting in one market")
-        if not summ["same"]["markets_with_5lot_yes_and_no"]:
+        if not LADDER and not summ["same"]["markets_with_5lot_yes_and_no"]:
             fail.append("no market with actual 5-contract orders both sides")
         if not ST["same_both_partial"]:
             fail.append("no tick with partial fills on both orders of one "
                         "market")
         if not ST["same_both_uncertain"]:
             fail.append("never both sides of one market uncertain at once")
-        if not ST["same_comp_vs_opp"]:
+        if not LADDER and not ST["same_comp_vs_opp"]:
             fail.append("no completion resting with the opposite side "
                         "resting")
         if not ST["settled"] or not n_rec:
@@ -1242,6 +1428,72 @@ def main() -> int:
                 fail.append("no orphan adopted after the restart")
             if n_boot != 2:
                 fail.append("expected 2 boots, saw %d" % n_boot)
+    if LADDER:
+        reasons = {}
+        for ln in out.splitlines():
+            m_ = re.search(r'"kind":"(place_refused_[a-z_]+)".*?'
+                           r'"reason":"([a-z_]+)', ln)
+            if m_:
+                key = m_.group(1) + ":" + m_.group(2)
+                reasons[key] = reasons.get(key, 0) + 1
+            elif '"kind":"place_refused' in ln:
+                k_ = re.search(r'"kind":"([a-z_]+)"', ln).group(1)
+                reasons[k_] = reasons.get(k_, 0) + 1
+        bbw = {}
+        for ln in out.splitlines():
+            if '"kind":"BEST_BID_QUOTE"' in ln:
+                j = json.loads(ln[len("PMUS_TWO_SIDED "):])
+                for w_ in (j.get("why") or {}).values():
+                    bbw[str(w_).split(":")[0]] = \
+                        bbw.get(str(w_).split(":")[0], 0) + 1
+        n_bb_orders = sum(1 for ln in out.splitlines()
+                          if ln.startswith('PMUS_TWO_SIDED {"kind":"ORDER"')
+                          or '"kind":"BATCH_ORDER"' in ln)
+        summ["ladder"] = {
+            "limits": {"stop": str(M.PILOT_LOSS_USD),
+                       "campaign_spend": str(R.TOTAL_SPEND_USD),
+                       "total_unpaired": str(R.TOTAL_UNMATCHED_USD),
+                       "per_market": str(R.PER_MARKET_USD),
+                       "max_markets": M.MAX_MARKETS,
+                       "pace_per_min": M.RN1_OPEN_PACE_PER_MIN},
+            "orders_sent": len(v.orders),
+            "max_open_orders": LD["max_open"],
+            "max_open_one_market_side": LD["max_open_market_side"],
+            "ticks_all4_levels_both_sides": LD["all4_both_ticks"],
+            "ticks_all8_filled_at_once": LD["all8_filled_ticks"],
+            "checks_multi_level_uncertain": LD["multi_level_uncertain"],
+            "checks_both_sides_uncertain": LD["both_sides_uncertain"],
+            "partial_fills_2lots": LD["partial_2lots"],
+            "replenished_levels": LD["replenished"],
+            "peak_committed_usd": str(LD["peak_committed"]),
+            "peak_committed_side_aggregate_usd": str(
+                LD.get("peak_committed_side_agg")),
+            "peak_unpaired_usd": str(LD["peak_unpaired"]),
+            "min_loss_capacity_usd": str(LD["min_capacity"]),
+            "worst_case_min_usd": str(min(ST["worst_min"],
+                                          ST["send_worst_min"])),
+            "violations": LD["violations"][:10],
+            "orders_over_2": len(LD["big_orders"]),
+            "refusals_by_reason": dict(sorted(reasons.items(),
+                                              key=lambda x: -x[1])),
+            "best_bid_why": dict(sorted(bbw.items(), key=lambda x: -x[1])),
+            "open_paced": int(getattr(e, "open_paced", 0))}
+        for cond, msg in (
+                (LD["all4_both_ticks"], "never all 4 levels on both sides"),
+                (LD["all8_filled_ticks"], "never all 8 filled in one tick"),
+                (LD["multi_level_uncertain"],
+                 "never several levels uncertain at once"),
+                (LD["both_sides_uncertain"],
+                 "never both sides uncertain at once"),
+                (LD["partial_2lots"], "no partial fill of a 2-lot"),
+                (LD["replenished"], "no level replenished after a fill"),
+                (not LD["violations"], "cap violations: %s"
+                 % LD["violations"][:5]),
+                (not LD["big_orders"], "orders above 2 contracts"),
+                (LD["min_capacity"] is not None,
+                 "loss capacity never read")):
+            if not cond:
+                fail.append("ladder: " + msg)
     if FC:
         lines = out.splitlines()
         canc = [json.loads(ln.split(" ", 1)[1]) for ln in lines
