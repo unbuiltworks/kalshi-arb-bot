@@ -71,6 +71,9 @@ FLAGS = {
 os.environ.update(PROD)
 if os.getenv("AB_FLAGS", "1") != "0":
     os.environ.update(FLAGS)
+if os.getenv("AB_RETAIN") == "1":            # PMUS_RN1_RETAIN (#251)
+    os.environ["PMUS_RN1_RETAIN"] = "1"
+JITTER = os.getenv("AB_JITTER") == "1"       # small quote jitter only
 STEPS = int(os.getenv("AB_STEPS", "400"))
 SRC = os.path.join(os.getcwd(), "src") + os.sep
 
@@ -289,12 +292,38 @@ def main() -> int:
             if i % 2 == 0:
                 KREF.map[s] = "KX-" + s
         it = [0]
+        life, cancelled, base = {}, set(), {}
 
         def world_tick(seconds):
             """The loop's wait: the outside world moves one tick."""
             it[0] += 1
             CL.t += max(float(seconds), 1.0) * 5
             k = it[0]
+            for oid, o in v.orders.items():       # resting-time ledger
+                life.setdefault(oid, [CL.t, None])
+                if not o["open"] and life[oid][1] is None:
+                    life[oid][1] = CL.t
+                    if not o["filled"]:
+                        cancelled.add(oid)
+            if JITTER:
+                # +-1 tick quote jitter around each market's base, rare
+                # fills, no jumps: every cancel here is a requote
+                for s in list(v.books):
+                    b0 = base.setdefault(s, v.books[s][0])
+                    d = D("0.01") * (rnd(3) - 1)
+                    v.books[s] = (b0 + d, b0 + d + D("0.02"))
+                if k % 25 == 0:
+                    opn = [oid for oid, o in v.orders.items() if o["open"]]
+                    if opn:
+                        o = v.orders[opn[rnd(len(opn))]]
+                        o["filled"] = D(str(o["qty"]))
+                        o["open"] = False
+                e.guard.refresh()
+                for s, (b, a) in v.books.items():
+                    KREF.top[s] = (b + D("0.02"), a + D("0.02"))
+                if k >= STEPS:
+                    e.stop = True
+                return
             # fills: one resting order fills (sometimes partly) most ticks
             opn = [oid for oid, o in v.orders.items() if o["open"]]
             if opn and k % 2 == 0:
@@ -366,6 +395,15 @@ def main() -> int:
             "filled": sum(1 for o in v.orders.values() if o["filled"]),
             "batch_posts": sum(1 for c in v.t.calls if c[1] == BO.CREATE_PATH),
             "log_lines": len(out.splitlines()),
+            "cancelled_unfilled": len(cancelled),
+            "cancels_per_order": round(len(cancelled) / max(1, len(v.orders)), 3),
+            "median_rest_s": (sorted(b_ - a_ for a_, b_ in life.values()
+                                     if b_ is not None) or [0])[
+                len([1 for a_, b_ in life.values() if b_ is not None]) // 2],
+            "resting_s_total": round(sum((b_ or CL.t) - a_ for a_, b_ in life.values())),
+            "retained_passes": int(getattr(e, "_retained", 0)),
+            "retain_why": dict(getattr(e, "_retain_why", {})),
+            "open_paced": int(getattr(e, "open_paced", 0)),
             "flags_on": os.getenv("AB_FLAGS", "1") != "0",
             "kinds_seen": {k: kinds[k] for k in sorted(kinds)}}
     if os.getenv("AB_OUT"):

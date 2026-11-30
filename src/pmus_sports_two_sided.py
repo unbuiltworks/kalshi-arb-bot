@@ -1634,6 +1634,26 @@ ALLOW_TAKER = os.getenv("PMUS_TWO_SIDED_ALLOW_TAKER", "0").strip() == "1"
 # came toward us) is re-priced or pulled exactly as now, and so is a
 # completion. 0 = off (today).
 RN1_KEEP_DEEPER_TICKS = int(os.getenv("PMUS_RN1_KEEP_DEEPER_TICKS", "0"))
+# ORDER RETENTION (#251, 29 Nov, default OFF). Production 29 Nov: 203 of
+# 204 opening bids were cancelled, median life 7.6 s, 0 fills; 79% were
+# requotes (the side's new desired price failed the trading-first edge, or
+# moved 1-2 ticks), not risk. PMUS_RN1_RETAIN=1 keeps a resting
+# opening/extension bid that the reconcile would otherwise cancel while it
+# is still valid AT ITS OWN PRICE: fresh fair, rn1_trading_first_why passes
+# (conservative EV, adaptive need at the current inventory, its remaining
+# size), the intl guard passes, it does not cross, it stays competitive
+# (within RETAIN_COMPETE_TICKS of its side's touch) and no market block or
+# pause threatens its side. A desired quote cheaper than it replaces it only
+# when the saving (old - new) x remaining exceeds RETAIN_GAIN_USD (the value
+# of the lost queue position); a more aggressive desired quote never moves
+# it while it is competitive. Every other cancel (reactive/jump pull, block,
+# halt, lock, stop, kickoff, rotation, guard, no fair, EV<0) is unchanged;
+# completions are never retained here; replacements stay paced.
+RN1_RETAIN = os.getenv("PMUS_RN1_RETAIN", "0").strip() == "1"
+RN1_RETAIN_GAIN_USD = D(os.getenv("PMUS_RN1_RETAIN_GAIN_USD") or "0.02")
+RN1_RETAIN_COMPETE_TICKS = int(os.getenv("PMUS_RN1_RETAIN_COMPETE_TICKS")
+                               or "3")
+RN1_RETAIN_WHY = ("tf_negative_ev", "tf_negative_ev:exec")
 # COMPLETION HOLD (28 Nov, default 0 = off). LIVE 28 Nov 00:16-03:15Z
 # (6e6cc2d5d): 76 completion orders for 8 completion fills, re-placed a
 # median 20 s apart; 49 re-places only moved the price (mostly 1 tick as the
@@ -9269,6 +9289,58 @@ class Engine:
             return {"qty": D(str(base)), "why": "error:%s"
                     % type(exc).__name__, "rows": []}
 
+    def rn1_retain_ok(self, slug: str, mk: Dict[str, Any],
+                      o: Mapping[str, Any], left: D,
+                      tg: Optional[Mapping[str, Any]], why: Optional[str],
+                      bbo: Mapping[str, Any], tick: Any, prob: Any) -> bool:
+        """PMUS_RN1_RETAIN: may this resting opening/extension bid stay
+        (see RN1_RETAIN)? Any doubt or error: False (it is cancelled)."""
+        why_r = self.rn1_retain_why(slug, mk, o, left, tg, why, bbo, tick,
+                                    prob)
+        c = self.__dict__.setdefault("_retain_why", {})
+        c[why_r or "kept"] = c.get(why_r or "kept", 0) + 1
+        return why_r is None
+
+    def rn1_retain_why(self, slug, mk, o, left, tg, why, bbo, tick, prob):
+        """None = retain; else why the bid is cancelled."""
+        try:
+            sd = o["side"]
+            px, t = D(str(o["px"])), D(str(tick))
+            if is_completion_stage(o.get("stage")) or left <= 0:
+                return "completion_or_empty"
+            if prob is None:
+                return "no_fair"
+            if tg is None:
+                if why not in RN1_RETAIN_WHY:
+                    return "side_refused:" + str(why)
+            else:
+                if tg.get("role") == "complete":
+                    return "target_completes"
+                if left > D(str(tg["qty"])):
+                    return "size_above_target"
+                if (px - D(str(tg["px"]))) * left > RN1_RETAIN_GAIN_USD:
+                    return "better_quote"    # a materially better quote
+            bid, ask = D(str(bbo["bid"])), D(str(bbo["ask"]))
+            touch, cross = (bid, ask) if sd == "YES" else (ONE - ask,
+                                                           ONE - bid)
+            if px >= cross:
+                return "crossing"
+            if touch - px > RN1_RETAIN_COMPETE_TICKS * t:
+                return "not_competitive"
+            if self.guard is not None and \
+                    not self.guard.verdict(slug, {sd: px}, tick)["ok"]:
+                return "guard"
+            rec = mk.get("_tf_last")
+            keep = dict(rec.get(sd) or {}) if isinstance(rec, dict) \
+                else None
+            w = self.rn1_trading_first_why(slug, mk, sd, px, tick, prob,
+                                           left)
+            if keep is not None:
+                mk["_tf_last"][sd] = keep     # the logged edge is the quote's
+            return None if w is None else "own_price:" + str(w)
+        except Exception:                                 # noqa: BLE001
+            return "error"
+
     def rn1_ae_regate_cooling(self, slug: str, mk: Dict[str, Any],
                               cooling: set, tick: Any, tf_prob: Any,
                               now: float, q: Dict[str, Any]) -> set:
@@ -11435,6 +11507,25 @@ class Engine:
                         self._kept_deeper = int(getattr(
                             self, "_kept_deeper", 0)) + 1
                     break
+            if hit is None and RN1_RETAIN and RN1_TRADING_FIRST and \
+                    not new_block and not (
+                    pause_reason and (not RN1_PAUSE_SIDE or
+                                      o["side"] in pause_sides)):
+                if tf_prob is _TF_UNSET:
+                    tf_prob = self.rn1_directional_prob(slug)
+                    self.rn1_tf_note_fair(mk, tf_prob, now)
+                cand = [i for i, (sd, _tg, _lv) in enumerate(targets)
+                        if i not in matched and sd == o["side"]]
+                cand.sort(key=lambda i: abs(targets[i][1]["px"] -
+                                            D(o["px"])))
+                tg_r = targets[cand[0]][1] if cand else None
+                if self.rn1_retain_ok(slug, mk, o, left, tg_r,
+                                      q.get("why_" + o["side"]), bbo, tick,
+                                      tf_prob):
+                    self._retained = int(getattr(self, "_retained", 0)) + 1
+                    if cand:
+                        matched.add(cand[0])
+                    continue
             if hit is None:
                 stale.append((oid, o))
             else:
