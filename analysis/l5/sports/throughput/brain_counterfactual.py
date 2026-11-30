@@ -113,6 +113,18 @@ VARIANTS = {
     "sweep_k0": {"L5_BRAIN_SWEEP": True, "inventory": True,
                  "L5_BRAIN_SWEEP_LEVEL_K": 0.0},
     "no_inventory": {"L5_BRAIN_SWEEP": True, "inventory": False},
+    # INVENTORY SELECTION (added later on 30 Nov; evaluated on this tape
+    # as OUT-OF-SAMPLE: nothing below was fitted on it). The complete
+    # brain + price-range scorecard + side state + independent same-side
+    # add, at the defaults (no prior difference by side state: a cost by
+    # state exists only once the brain's own fills have taught it)
+    "selection": {"L5_BRAIN_SWEEP": True, "inventory": True,
+                  "selection": True},
+    # SENSITIVITY, NOT THE DEFAULT: the same with a configured prior cost
+    # for a deteriorating side (PMUS_L5_BRAIN_STATE_AS_USD)
+    "selection_state_prior": {"L5_BRAIN_SWEEP": True, "inventory": True,
+                              "selection": True, "state_as": float(
+                                  os.getenv("CF_STATE_AS") or "0.02")},
 }
 
 
@@ -134,6 +146,10 @@ def build(variant):
                  ("L5_BRAIN_SWEEP_LEVEL_K", float(os.getenv(
                      "CF_LEVEL_K") or cfg.get("L5_BRAIN_SWEEP_LEVEL_K",
                                                0.25))),
+                 ("L5_BRAIN_PRICE_SCORE", bool(cfg.get("selection"))),
+                 ("L5_BRAIN_SIDE_STATE", bool(cfg.get("selection"))),
+                 ("L5_BRAIN_ACCUMULATE", bool(cfg.get("selection"))),
+                 ("L5_BRAIN_STATE_AS_USD", float(cfg.get("state_as", 0.0))),
                  ("L5_BRAIN_ACT_SCOPE", frozenset(
                      AS.ACT_SCOPES if cfg["inventory"] else
                      [s for s in AS.ACT_SCOPES if s != "inventory"]))):
@@ -229,6 +245,8 @@ def run(variant, rows, edge_mode="mid"):
           "inventory": Counter(), "ambiguous_fills": [],
           "cf_closed_sync": 0}
     plan_now = {}           # slug -> {(side, px): (qty, status, why)}
+    cf_qty = {}             # (order id, fill time) -> the brain's quantity
+    fill_rows = []
     per_mkt = defaultdict(lambda: {"d": [], "cf": [], "notes": []})
     alloc_rows = []
     pend_mo = []            # (t_available, oid)
@@ -266,6 +284,7 @@ def run(variant, rows, edge_mode="mid"):
             bo["open"] = o["open"] = False
         per_mkt[o["slug"]]["cf"].append((j["t"][11:19], o["side"], o["px"],
                                          str(q)))
+        cf_qty[(oid, j["ts"])] = str(q)
         pend_mo.append((j["ts"] + 125.0, oid, j["ts"]))
 
     def decide(j):
@@ -401,12 +420,33 @@ def run(variant, rows, edge_mode="mid"):
         except Exception:                                 # noqa: BLE001
             pass
 
+    def note_px(j):
+        """The venue mid the engine read at this line (its markout mid
+        history is what the side state reads). Venue path only: the tape
+        carries no fair-value path."""
+        try:
+            if j["kind"] == "jump_pause" and isinstance(j.get("new"), dict):
+                e._mids().add(j["slug"], j["ts"] - 0.5, j["prev"]["bid"],
+                              j["prev"]["ask"])
+                e._mids().add(j["slug"], j["ts"], j["new"]["bid"],
+                              j["new"]["ask"])
+            elif j.get("bid") and j.get("ask"):
+                e._mids().add(j["slug"], j["ts"], j["bid"], j["ask"])
+            e.__dict__.setdefault("_brain_path", {}).setdefault(
+                j["slug"], {"t": j["ts"], "f": [], "tick": 0.01})
+        except Exception:                                 # noqa: BLE001
+            pass
+
     for j in rows:
         t = j["ts"]
         if t < ERA:
+            if j["kind"] in ("BEST_BID_QUOTE", "SELECTED", "jump_pause"):
+                note_px(j)
             continue
         cl.t = t
         observe(t)
+        if j["kind"] in ("BEST_BID_QUOTE", "SELECTED", "jump_pause"):
+            note_px(j)
         while pend_mo and pend_mo[0][0] <= t:
             _ta, oid, tf = pend_mo.pop(0)
             m_ = mo.get(oid)
@@ -416,6 +456,7 @@ def run(variant, rows, edge_mode="mid"):
                 mk = e.b.m(o["slug"])
                 mk.setdefault("markouts", []).append({
                     "t": tf, "order_id": oid, "phase": m_.get("phase"),
+                    "side": o["side"],
                     "px": o["px"], "h": {"120": {
                         "markout": m_["h"]["120"]["markout"]}}})
                 e._l5_brain_learn(t)
@@ -483,6 +524,9 @@ def run(variant, rows, edge_mode="mid"):
                 "side": j["side"], "px": j["px"], "qty": str(q),
                 "filled": "0", "open": True, "stage": j["stage"],
                 "placed_at": t, "brain": "cf", "brain_ticks": lvl}
+            if M.L5_BRAIN_SIDE_STATE:
+                mk["orders"][j["order_id"]]["brain_state"] = \
+                    e.l5_brain_side_state(slug, j["side"], t, TICK)["state"]
             cf[j["order_id"]] = {"slug": slug, "side": j["side"], "t": t,
                                  "px": j["px"], "qty": str(q), "open": True}
         elif k == "BEST_BID_CANCEL":
@@ -496,6 +540,10 @@ def run(variant, rows, edge_mode="mid"):
             per_mkt[slug]["d"].append((j["t"][11:19], j["side"], j["px"],
                                        j["qty"]))
             cf_fill(j["order_id"], j)
+            fill_rows.append({
+                "order_id": j["order_id"], "slug": slug, "t": j["t"],
+                "side": j["side"], "px": j["px"], "d_qty": j["qty"],
+                "cf_qty": cf_qty.get((j["order_id"], j["ts"]), "0")})
         elif k == "SETTLEMENT_RECORDED":
             SETTLE_PUBLIC.setdefault(slug, str(j["px"]))
             mk = e.b.m(slug)
@@ -543,6 +591,10 @@ def run(variant, rows, edge_mode="mid"):
     jr = e.l5_brain_store().get("jumps") or {}
     return {"variant": variant, "edge_mode": edge_mode, "table": table,
             "totals": {k: str(v) for k, v in tot.items()},
+            "fills": fill_rows,
+            "learned_state": {k: v for k, v in e.l5_brain_store()[
+                "as"].items() if k.startswith("st|")},
+            "learned_px": dict(e.l5_brain_store().get("px") or {}),
             "stats": {k: (dict(v) if isinstance(v, Counter) else v)
                       for k, v in st.items()},
             "learned_as_current_era": lrn,

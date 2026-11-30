@@ -95,6 +95,16 @@ class Mids:
         b, a = self._q[slug][i]
         return ts[i], b, a
 
+    def series(self, slug: str, since: float = 0.0
+               ) -> List[Tuple[float, float]]:
+        """[(t, YES mid)] recorded at or after `since`, oldest first (a
+        copy; read-only use by the brain's side state)."""
+        ts = self._t.get(slug) or []
+        i = bisect.bisect_left(ts, float(since))
+        qs = self._q.get(slug) or []
+        return [(ts[j], (qs[j][0] + qs[j][1]) / 2.0)
+                for j in range(i, len(ts))]
+
     def drop(self, slug: str) -> None:
         self._t.pop(slug, None)
         self._q.pop(slug, None)

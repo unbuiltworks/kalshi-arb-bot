@@ -880,7 +880,8 @@ def sweep_adverse(k: int, as_usd: Any, fill_rate_h: Any, jump_rate_h: Any,
 #             reported, and is the baseline both others are measured from
 # The best one wins; a tie or nothing positive is HOLD.
 def inventory_action(inp: dict) -> dict:
-    """{"action": "complete" | "add" | "hold", "values": {...}}.
+    """{"action": "complete" | "add" | "hold" (| "both" with
+    `independent_add`: each of the two is positive on its own), "values"}.
 
     `inp`: {"unpaired_qty", "avg_cost", "fair_c_held" (None unknown),
     "risk_rate" (USD per unpaired USD over the scoring horizon),
@@ -935,7 +936,13 @@ def inventory_action(inp: dict) -> dict:
         best = max((v, k) for v, k in ((gc, "complete"), (ga, "add"))
                    if v is not None) if (gc is not None or ga is not None) \
             else None
-        if best is not None and best[0] > 1e-12:
+        if inp.get("independent_add") is True and gc is not None and \
+                ga is not None and gc > 1e-12 and ga > 1e-12:
+            # ASYMMETRIC BUILD: adding to the side held is its own
+            # decision; both bids are worth their cost, so both are sent
+            out.update(action="both",
+                       why="complete_and_add_each_positive_after_costs")
+        elif best is not None and best[0] > 1e-12:
             out.update(action=best[1],
                        why="best_marginal_value_after_costs")
     except (KeyError, TypeError, ValueError, ArithmeticError):
@@ -959,3 +966,128 @@ def parse_act_scope(raw: Any) -> frozenset:
     if not parts:
         return frozenset(ACT_SCOPES)
     return frozenset(p for p in parts if p in ACT_SCOPES)
+
+
+# ---------------------------------- brain: inventory selection (pure)
+# Which inventory a resting bid would acquire. Three inputs to the brain's
+# SCORE, none of them a gate and none of them a preference for a price:
+#   price_bucket   the settled-results scorecard's key (sport x price range)
+#   side_state     is the side this bid buys strengthening, stable or
+#                  deteriorating, from the fair / venue-mid path the engine
+#                  already read BEFORE the decision
+#   state_cost     the learned adverse-selection bucket for (price range,
+#                  side state); the prior is the same for every price range
+PRICE_BUCKETS = ("lt35", "35to65", "gt65")
+SIDE_STATES = ("strengthening", "stable", "deteriorating", "unknown")
+#: horizons (seconds) a side's move is measured over
+SIDE_HORIZONS_S = (30.0, 120.0, 600.0)
+
+
+def price_bucket(px: Any) -> str:
+    """"lt35" (< 0.35), "35to65", "gt65" (> 0.65) or "?"."""
+    p = _fnum(px, float("nan"))
+    if p != p or not 0.0 < p < 1.0:
+        return "?"
+    return "lt35" if p < 0.35 else "35to65" if p <= 0.65 else "gt65"
+
+
+def _path_at(path: list, t: float) -> Optional[tuple]:
+    """Last (t, v) of the ascending `path` with time <= t, or None."""
+    lo, hi = 0, len(path)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if path[mid][0] <= t:
+            lo = mid + 1
+        else:
+            hi = mid
+    return path[lo - 1] if lo else None
+
+
+def side_state(path: Iterable, now: float, side: str, tick: Any, *,
+               horizons: Iterable[float] = SIDE_HORIZONS_S,
+               min_ticks: float = 2.0, z: float = 1.5, grid_s: float = 10.0,
+               stale_s: float = 30.0) -> dict:
+    """Is `side` strengthening, stable or deteriorating at `now`?
+
+    `path`: [(time, value of YES)], readings taken at or before `now`
+    (later ones are ignored: nothing after the decision is used). For each
+    horizon h whose start the path covers:
+        move_h = (value now - value h ago) in ticks, signed for the side
+        thr_h  = max(min_ticks, z x noise x sqrt(h / grid_s))
+    where noise is the robust size (median absolute change / 0.6745, in
+    ticks) of the path's changes on a `grid_s` grid: a move counts only
+    when it is at least `min_ticks` (the engine's own jump size) AND larger
+    than what the path's recent noise explains. Each horizon votes +1 / 0
+    / -1; the state is the sign of the sum. No horizon covered, a last
+    reading older than `stale_s`, or bad inputs -> "unknown" (the caller
+    treats it exactly as it treats no information). Pure; never raises."""
+    out = {"state": "unknown", "moves": {}, "thr": {}, "noise_ticks": None,
+           "votes": 0, "horizons": 0}
+    try:
+        tk = _fnum(tick, 0.0)
+        now = float(now)
+        if tk <= 0 or side not in ("YES", "NO"):
+            return out
+        pts = []
+        for it in path or ():
+            t_, v_ = _fnum(it[0], float("nan")), _fnum(it[1], float("nan"))
+            if t_ == t_ and v_ == v_ and t_ <= now and 0.0 <= v_ <= 1.0:
+                pts.append((t_, v_))
+        if len(pts) < 2:
+            return out
+        pts.sort(key=lambda x: x[0])
+        hs = sorted({float(h) for h in horizons if float(h) > 0})
+        cur = pts[-1]
+        if not hs or now - cur[0] > stale_s:
+            return out
+        sgn = 1.0 if side == "YES" else -1.0
+        # noise: changes on a regular grid over the longest horizon
+        g = max(1.0, float(grid_s))
+        t0 = max(pts[0][0], now - hs[-1])
+        vals, t_ = [], now
+        while t_ >= t0 and len(vals) < 256:
+            p_ = _path_at(pts, t_)
+            if p_ is None:
+                break
+            vals.append(p_[1])
+            t_ -= g
+        difs = sorted(abs(a - b) / tk for a, b in zip(vals, vals[1:]))
+        noise = 0.0
+        if len(difs) >= 3:
+            m_ = len(difs) // 2
+            med = difs[m_] if len(difs) % 2 else (difs[m_ - 1] +
+                                                  difs[m_]) / 2.0
+            noise = med / 0.6745
+        votes = known = 0
+        for h in hs:
+            if pts[0][0] > now - h:
+                continue                      # the path does not cover h
+            ref = _path_at(pts, now - h)
+            if ref is None:
+                continue
+            mv = sgn * (cur[1] - ref[1]) / tk
+            thr = max(float(min_ticks), float(z) * noise * (h / g) ** 0.5)
+            known += 1
+            votes += 1 if mv >= thr else -1 if mv <= -thr else 0
+            out["moves"]["%d" % h] = round(mv, 3)
+            out["thr"]["%d" % h] = round(thr, 3)
+        out.update(noise_ticks=round(noise, 4), votes=votes, horizons=known)
+        if known:
+            out["state"] = "strengthening" if votes > 0 else \
+                "deteriorating" if votes < 0 else "stable"
+    except (TypeError, ValueError, ArithmeticError, IndexError, KeyError):
+        return {"state": "unknown", "moves": {}, "thr": {},
+                "noise_ticks": None, "votes": 0, "horizons": 0}
+    return out
+
+
+def side_state_merge(*states: Any) -> str:
+    """One state from several paths (fair, venue mid): deteriorating if any
+    path says so and none says strengthening, strengthening likewise, a
+    conflict or all stable -> stable, all unknown -> unknown."""
+    ss = [s for s in states if s in SIDE_STATES and s != "unknown"]
+    if not ss:
+        return "unknown"
+    det, stg = "deteriorating" in ss, "strengthening" in ss
+    return "deteriorating" if det and not stg else \
+        "strengthening" if stg and not det else "stable"

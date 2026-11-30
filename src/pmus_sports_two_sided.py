@@ -2233,6 +2233,48 @@ L5_BRAIN_SWEEP_MAX_USD = float(os.getenv("PMUS_L5_BRAIN_SWEEP_MAX_USD")
                                or "0.15")
 #: markets left to settle that may rest ONE pairing bid at a time
 L5_BRAIN_PAIR_MAX = int(os.getenv("PMUS_L5_BRAIN_PAIR_MAX") or "1")
+# INVENTORY SELECTION (all default OFF; each needs PMUS_L5_BRAIN=1 and
+# changes an order only with PMUS_L5_BRAIN_ACT). Brain SCORE inputs only:
+# no gate, admission, cap or fair-value guard reads any of them, and none
+# of them prefers a price range by construction (see
+# analysis/l5/sports/INVENTORY_SELECTION_20261130.md).
+#   PMUS_L5_BRAIN_PRICE_SCORE  settled result per contract by sport x price
+#       range (lt35 / 35to65 / gt65) of the inventory actually bought: one
+#       observation per game and range, era-weighted, shrunk to 0, bounded
+#       steps and bounds; a CREDIT needs L5_BRAIN_DOWN_MIN_N current games
+#   PMUS_L5_BRAIN_SIDE_STATE   each side strengthening / stable /
+#       deteriorating from the fair and venue-mid readings of the passes
+#       before the decision (kept in memory, no request); the learned
+#       adverse-selection cost may then differ by side state (buckets
+#       "st|<state>" against "st|all", same shrinkage and sample rules)
+#   PMUS_L5_BRAIN_ACCUMULATE   one-sided inventory: ADD to the side held
+#       is its own decision next to COMPLETE (both when each is positive)
+L5_BRAIN_PRICE_SCORE = os.getenv("PMUS_L5_BRAIN_PRICE_SCORE",
+                                 "0").strip() == "1"
+L5_BRAIN_SIDE_STATE = os.getenv("PMUS_L5_BRAIN_SIDE_STATE",
+                                "0").strip() == "1"
+L5_BRAIN_ACCUMULATE = os.getenv("PMUS_L5_BRAIN_ACCUMULATE",
+                                "0").strip() == "1"
+#: settled loss per contract of a sport x price range: step and bound
+L5_BRAIN_PX_STEP_USD = float(os.getenv("PMUS_L5_BRAIN_PX_STEP_USD")
+                             or "0.005")
+L5_BRAIN_PX_MAX_USD = float(os.getenv("PMUS_L5_BRAIN_PX_MAX_USD") or "0.05")
+#: side state: a move counts from this many ticks (the engine's jump size)
+#: and this many sizes of the path's own noise; readings older than
+#: L5_BRAIN_STATE_PATH_S are dropped; a fill's state is taken
+#: L5_BRAIN_STATE_LAG_S before it (the last decision before the fill)
+L5_BRAIN_STATE_MIN_TICKS = float(os.getenv("PMUS_L5_BRAIN_STATE_MIN_TICKS")
+                                 or "2")
+L5_BRAIN_STATE_Z = float(os.getenv("PMUS_L5_BRAIN_STATE_Z") or "1.5")
+L5_BRAIN_STATE_PATH_S = float(os.getenv("PMUS_L5_BRAIN_STATE_PATH_S")
+                              or "660")
+L5_BRAIN_STATE_LAG_S = float(os.getenv("PMUS_L5_BRAIN_STATE_LAG_S") or "5")
+#: PRIOR extra adverse-selection cost per contract of a DETERIORATING side
+#: before any of the brain's own fills is learned. 0 = no difference by
+#: side state until the data shows one (the default: the history before
+#: 30 Nov 16:30Z does not settle it, see the evidence note). Never < 0.
+L5_BRAIN_STATE_AS_USD = max(0.0, float(os.getenv(
+    "PMUS_L5_BRAIN_STATE_AS_USD") or "0"))
 # ASSUMPTIONS, all configurable, none measured yet in production:
 #: fills per resting contract-hour at the touch when the ledger has no
 #: observation of our own
@@ -14403,6 +14445,8 @@ class Engine:
         except (TypeError, ValueError):
             st["seq"] = 0
         st["v"] = 1
+        if L5_BRAIN_PRICE_SCORE and not isinstance(st.get("px"), dict):
+            st["px"] = {}
         if st.get("era_v") != 2 and not st["as"] and not st["seen"]:
             st["era_v"] = 2            # a new store: nothing to rebuild
         return st
@@ -14423,13 +14467,183 @@ class Engine:
                 "lo": prior / 2.0, "hi": max(prior, L5_BRAIN_AS_MAX_USD),
                 "down_min_n": L5_BRAIN_DOWN_MIN_N}
 
-    def l5_brain_as_usd(self, slug: str, ticks: Optional[int] = None
-                        ) -> Dict[str, Any]:
+    def l5_brain_as_usd(self, slug: str, ticks: Optional[int] = None,
+                        state: Optional[str] = None) -> Dict[str, Any]:
         """Adverse-selection cost per contract the brain SCORES with for
         this market's sport, phase and level: the learned estimate of the
         most specific bucket that has enough effective observations, else
         the configured allowance. Stored values are cleaned on every read
-        (bounds, no fall below the allowance without the sample)."""
+        (bounds, no fall below the allowance without the sample).
+        `state` (PMUS_L5_BRAIN_SIDE_STATE only): the side's state; the
+        learned difference of that state's fills is added (see
+        l5_brain_state_delta)."""
+        out = self._l5_brain_as_base(slug, ticks)
+        if not L5_BRAIN_SIDE_STATE or state is None:
+            return out
+        try:
+            cfg = self._l5_as_cfg()
+            d = self.l5_brain_state_delta(state)
+            out = dict(out, usd=max(cfg["lo"], min(cfg["hi"], float(
+                out["usd"]) + d["usd"])), base_usd=out["usd"],
+                side_state=state, state_delta=d)
+        except Exception:                                 # noqa: BLE001
+            pass
+        return out
+
+    def l5_brain_state_delta(self, state: Any) -> Dict[str, Any]:
+        """How much dearer (USD per contract) a fill is on a side in
+        `state` than a fill in general: the learned bucket "st|<state>"
+        minus "st|all" (every fill with a known state), both shrunk to
+        their priors. Before the state's bucket has its sample: the prior
+        (L5_BRAIN_STATE_AS_USD for a deteriorating side, else 0). A
+        NEGATIVE difference (a cheaper state) needs L5_BRAIN_DOWN_MIN_N
+        current-strategy observations of that state. Never raises."""
+        out = {"usd": 0.0, "basis": "none", "n_eff": 0.0}
+        try:
+            from src import pmus_rn1_adaptive_size as AS
+            if state not in ("strengthening", "stable", "deteriorating"):
+                return out
+            cfg = self._l5_as_cfg()
+            p_s = cfg["prior"] + (L5_BRAIN_STATE_AS_USD
+                                  if state == "deteriorating" else 0.0)
+            hi = max(cfg["hi"], p_s)
+            out = {"usd": round(p_s - cfg["prior"], 6), "basis": "prior",
+                   "n_eff": 0.0}
+            if not L5_BRAIN_LEARN:
+                return out
+            tab = (self.b.d.get("l5_brain") or {}).get("as") or {}
+            if "st|" + state not in tab:
+                return out
+            c = AS.learn_clean_era(tab["st|" + state], p_s, cfg["lo"], hi,
+                                   cfg["down_min_n"])
+            if AS.learn_weight(c, k=cfg["k"], min_n=cfg["min_n"]) <= 0:
+                return out
+            a = AS.learn_clean_era(tab.get("st|all"), cfg["prior"],
+                                   cfg["lo"], cfg["hi"], cfg["down_min_n"])
+            ref = a["est"] if AS.learn_weight(
+                a, k=cfg["k"], min_n=cfg["min_n"]) > 0 else cfg["prior"]
+            d = c["est"] - ref
+            if d < 0 and c["n_cur"] < cfg["down_min_n"]:
+                d = 0.0
+            out = {"usd": round(max(-cfg["hi"], min(cfg["hi"], d)), 6),
+                   "basis": "learned_markout_%ss" % L5_BRAIN_MARKOUT_H,
+                   "n_eff": round(c["n"], 3),
+                   "n_eff_current_strategy": round(c["n_cur"], 3),
+                   "n_eff_all_states": round(a["n"], 3),
+                   "est_state": round(c["est"], 6), "est_all": round(ref, 6)}
+        except Exception:                                 # noqa: BLE001
+            return {"usd": 0.0, "basis": "none", "n_eff": 0.0}
+        return out
+
+    # ---- side state: the paths the engine already holds
+    def l5_brain_path_note(self, slug: str, now: float, tick: Any,
+                           prob: Any) -> None:
+        """PMUS_L5_BRAIN_SIDE_STATE: remember this pass's fair value of
+        YES (read for the pass anyway; the engine's own fair history is
+        only RN1_FAIR_STABLE_S long). The venue mid needs nothing new: the
+        markout history (`_mids`, 720 s) already has it. Bounded, in
+        memory, never persisted; no request; never raises."""
+        try:
+            pm = self.__dict__.setdefault("_brain_path", {})
+            r = pm.get(slug)
+            if r is None:
+                if len(pm) >= 64:
+                    for k_ in sorted(pm, key=lambda k_: pm[k_]["t"])[:16]:
+                        pm.pop(k_, None)
+                r = pm[slug] = {"t": now, "f": [], "tick": float(tick)}
+            r["t"], r["tick"] = now, float(tick)
+            x = None if not prob or prob.get("p") is None \
+                else float(prob["p"])
+            h = r["f"]
+            if x is None or x != x:
+                return
+            if h and now - h[-1][0] < 2.0 and h[-1][1] == x:
+                return
+            h.append((now, x))
+            i = 0
+            while i < len(h) - 1 and \
+                    now - h[i + 1][0] >= L5_BRAIN_STATE_PATH_S:
+                i += 1
+            if i:
+                del h[:i]
+            if len(h) > 720:
+                del h[:len(h) - 720]
+        except Exception:                                 # noqa: BLE001
+            return
+
+    def l5_brain_side_state(self, slug: str, side: str, now: float,
+                            tick: Any = None) -> Dict[str, Any]:
+        """{"state", "fair", "venue"}: the side's state at `now` from the
+        readings taken at or before `now` (AS.side_state on the fair path
+        and on the venue-mid path, merged). "unknown" with the flag off,
+        without readings, or on any error: scored exactly as no
+        information. Never raises."""
+        out = {"state": "unknown"}
+        try:
+            if not L5_BRAIN_SIDE_STATE:
+                return out
+            from src import pmus_rn1_adaptive_size as AS
+            r = (self.__dict__.get("_brain_path") or {}).get(slug) or {}
+            tk = tick if tick is not None else r.get("tick")
+            if tk is None:
+                return out
+            kw = {"min_ticks": L5_BRAIN_STATE_MIN_TICKS,
+                  "z": L5_BRAIN_STATE_Z}
+            f = AS.side_state(r.get("f") or (), now, side, tk, **kw)
+            v = AS.side_state(self._mids().series(
+                slug, now - L5_BRAIN_STATE_PATH_S), now, side, tk, **kw)
+            out = {"state": AS.side_state_merge(f["state"], v["state"]),
+                   "fair": {"state": f["state"], "moves": f["moves"]},
+                   "venue": {"state": v["state"], "moves": v["moves"]}}
+        except Exception:                                 # noqa: BLE001
+            return {"state": "unknown"}
+        return out
+
+    # ---- settled-results scorecard by sport x price range
+    @staticmethod
+    def _l5_px_cfg() -> Dict[str, float]:
+        return {"k": L5_BRAIN_SHRINK_K, "min_n": L5_BRAIN_MIN_N,
+                "step": L5_BRAIN_PX_STEP_USD, "lo": -L5_BRAIN_PX_MAX_USD,
+                "hi": L5_BRAIN_PX_MAX_USD, "down_min_n": L5_BRAIN_DOWN_MIN_N}
+
+    def l5_brain_px_cost(self, slug: str, px: Any) -> Dict[str, Any]:
+        """PMUS_L5_BRAIN_PRICE_SCORE: the settled LOSS per contract (USD;
+        negative = a profit) the brain scores a bid at `px` with: the
+        sport x price-range bucket once it has its sample, else the
+        all-sports bucket of that range, else 0. Cleaned on every read
+        (bounds; a profit only on L5_BRAIN_DOWN_MIN_N current-strategy
+        games). Never raises."""
+        out = {"usd": 0.0, "bucket": "prior", "n_eff": 0.0, "weight": 0.0}
+        try:
+            if not (L5_BRAIN_PRICE_SCORE and L5_BRAIN_LEARN):
+                return out
+            from src import pmus_campaign_economics as CE
+            from src import pmus_rn1_adaptive_size as AS
+            b = AS.price_bucket(px)
+            tab = (self.b.d.get("l5_brain") or {}).get("px")
+            if b == "?" or not isinstance(tab, dict):
+                return out
+            cfg = self._l5_px_cfg()
+            for k in ("%s|%s" % (CE.sport_of(slug), b), "*|%s" % b):
+                if k not in tab:
+                    continue
+                c = AS.learn_clean_era(tab[k], 0.0, cfg["lo"], cfg["hi"],
+                                       cfg["down_min_n"])
+                w = AS.learn_weight(c, k=cfg["k"], min_n=cfg["min_n"])
+                if w > 0:
+                    return {"usd": c["est"], "bucket": k,
+                            "n_eff": round(c["n"], 3),
+                            "n_eff_current_strategy": round(c["n_cur"], 3),
+                            "n_raw": int(c["raw"]), "weight": round(w, 4),
+                            "mean_obs": round(c["mean"], 6),
+                            "basis": "settled_result_per_contract"}
+        except Exception:                                 # noqa: BLE001
+            return {"usd": 0.0, "bucket": "prior", "n_eff": 0.0,
+                    "weight": 0.0}
+        return out
+
+    def _l5_brain_as_base(self, slug: str, ticks: Optional[int] = None
+                          ) -> Dict[str, Any]:
         cfg = self._l5_as_cfg()
         out = {"usd": cfg["prior"], "basis": "configured_allowance",
                "bucket": "prior", "n_eff": 0.0, "weight": 0.0}
@@ -14713,6 +14927,18 @@ class Engine:
             asd = self.l5_brain_as_usd(slug, ticks)
             a_ = self.best_bid_admit(prob, o["side"], px, 0)
             edge = D(a_["net"]) + D(a_["as"])
+            if L5_BRAIN_PRICE_SCORE:
+                edge -= D(str(self.l5_brain_px_cost(slug, px)["usd"]))
+            if L5_BRAIN_SIDE_STATE:
+                # a resting bid on a side that has turned: the same
+                # state-conditioned cost the plan is scored with (only a
+                # LEARNED or configured difference can cancel)
+                _st = self.l5_brain_side_state(slug, o["side"], now, tick)
+                asd = self.l5_brain_as_usd(slug, ticks, _st["state"])
+                _d = asd.get("state_delta") or {}
+                if _d.get("usd", 0.0) > 0 and edge - D(str(asd["usd"])) \
+                        < -L5_BRAIN_CANCEL_HYST_USD:
+                    return "brain:side_" + str(_st["state"])
             if asd["weight"] > 0 and \
                     edge - D(str(asd["usd"])) < -L5_BRAIN_CANCEL_HYST_USD:
                 return "brain:edge_below_learned_adverse_selection"
@@ -14777,6 +15003,9 @@ class Engine:
                 tk_ = max(0, int(((touch[o["side"]] - D(str(o["px"]))) / tick
                                   ).to_integral_value()))
                 o["brain_ticks"] = tk_
+                if L5_BRAIN_SIDE_STATE:
+                    o["brain_state"] = self.l5_brain_side_state(
+                        slug, o["side"], now, tick)["state"]
                 oids.append(oid)
             if not oids:
                 return
@@ -14963,13 +15192,29 @@ class Engine:
             if o.get("brain_ticks") is not None:
                 bks.insert(0, "%s|%s|L%d" % (sp, ph, min(9, int(
                     o["brain_ticks"]))))
+            pri = {}
+            if L5_BRAIN_SIDE_STATE:
+                # the side's state at the last decision before the fill
+                # (readings up to L5_BRAIN_STATE_LAG_S before it), else
+                # the state tagged when the order was placed
+                s_ = self.l5_brain_side_state(
+                    slug, str(r.get("side") or o.get("side")),
+                    t_ - L5_BRAIN_STATE_LAG_S)["state"]
+                if s_ == "unknown":
+                    s_ = o.get("brain_state")
+                if s_ in ("strengthening", "stable", "deteriorating"):
+                    bks += ["st|all", "st|" + s_]
+                    if s_ == "deteriorating":
+                        pri["st|" + s_] = cfg["prior"] + \
+                            L5_BRAIN_STATE_AS_USD
             for b_ in dict.fromkeys(bks):
                 nb = AS.learn_update_era(
-                    st["as"].get(b_), x, cfg["prior"],
+                    st["as"].get(b_), x, pri.get(b_, cfg["prior"]),
                     w=1.0 if cur else L5_BRAIN_ERA_DISCOUNT, current=cur,
                     t=t_, half_life_s=L5_BRAIN_HALF_LIFE_S, k=cfg["k"],
                     min_n=cfg["min_n"], step=cfg["step"], lo=cfg["lo"],
-                    hi=cfg["hi"], down_min_n=cfg["down_min_n"])
+                    hi=max(cfg["hi"], pri.get(b_, 0.0)),
+                    down_min_n=cfg["down_min_n"])
                 st["as"][b_] = {"n": round(nb["n"], 6),
                                 "mean": round(nb["mean"], 6),
                                 "est": round(nb["est"], 6),
@@ -15024,10 +15269,67 @@ class Engine:
                               "raw": int(nb["raw"]),
                               "raw_old": int(nb["raw_old"]),
                               "t": round(nb["t"], 3)}
+        if L5_BRAIN_PRICE_SCORE:
+            self._l5_brain_learn_px(st, markets)
         if len(st["as"]) > L5_BRAIN_MAX_BUCKETS:
             for k in sorted(st["as"], key=lambda k_: st["as"][k_].get(
                     "t") or 0)[:len(st["as"]) - L5_BRAIN_MAX_BUCKETS]:
                 st["as"].pop(k, None)
+
+    def _l5_brain_learn_px(self, st: Dict[str, Any],
+                           markets: Mapping[str, Any]) -> None:
+        """PMUS_L5_BRAIN_PRICE_SCORE: settled result per contract of the
+        inventory bought in each price range. ONE observation per game and
+        range (a game's markets and fills are correlated), learned once,
+        with its controller era and time; shrunk to 0, bounded steps."""
+        from src import pmus_campaign_economics as CE
+        from src import pmus_rn1_adaptive_size as AS
+        cfg = self._l5_px_cfg()
+        seen, tab = st["seen"], st["px"]
+        ev: Dict[tuple, list] = {}
+        for slug, mk in markets.items():
+            px = mk.get("settle_px")
+            if px is None:
+                continue
+            try:
+                yv = float(D(str(px)))
+                for o in (mk.get("orders") or {}).values():
+                    q = float(D(str(o.get("filled") or "0")))
+                    p = float(D(str(o.get("px"))))
+                    b = AS.price_bucket(p)
+                    if q <= 0 or b == "?" or o.get("side") not in (
+                            "YES", "NO") or not 0.0 <= yv <= 1.0:
+                        continue
+                    val = yv if o["side"] == "YES" else 1.0 - yv
+                    a = ev.setdefault((CE.sport_of(slug), event_key(slug),
+                                       b), [0.0, 0.0, False, 0.0])
+                    a[0] += q * (val - p)
+                    a[1] += q
+                    a[2] = a[2] or self._l5_era(
+                        mk, o, o.get("placed_at")) == "ladder"
+                    a[3] = max(a[3], AS._fnum(o.get("placed_at"), 0.0))
+            except Exception:                             # noqa: BLE001
+                continue
+        for (sp, evk, b), (pnl, q, cur, t_) in sorted(ev.items()):
+            if q <= 0 or not AS.ring_add(seen, "settle_px|%s|%s" % (evk, b),
+                                         L5_BRAIN_MAX_SEEN):
+                continue
+            for k in ("%s|%s" % (sp, b), "*|%s" % b):
+                nb = AS.learn_update_era(
+                    tab.get(k), -pnl / q, 0.0,
+                    w=1.0 if cur else L5_BRAIN_ERA_DISCOUNT, current=cur,
+                    t=t_, half_life_s=L5_BRAIN_HALF_LIFE_S, **cfg)
+                tab[k] = {"n": round(nb["n"], 6),
+                          "mean": round(nb["mean"], 6),
+                          "est": round(nb["est"], 6),
+                          "n_cur": round(nb["n_cur"], 6),
+                          "raw": int(nb["raw"]),
+                          "raw_old": int(nb["raw_old"]),
+                          "t": round(nb["t"], 3)}
+        if len(tab) > 200:
+            for k in sorted(tab, key=lambda k_: tab[k_].get("t") or 0)[
+                    :len(tab) - 200]:
+                tab.pop(k, None)
 
     def l5_brain_history(self, now: float, emit: bool = True
                          ) -> Dict[str, Any]:
@@ -15292,6 +15594,27 @@ class Engine:
                         "start": L5_BRAIN_ERA_START,
                         "half_life_h": L5_BRAIN_HALF_LIFE_S / 3600.0},
                 "buckets": self._l5_bucket_brief(st),
+                **({"selection": {
+                    "price_score": bool(L5_BRAIN_PRICE_SCORE),
+                    "side_state": bool(L5_BRAIN_SIDE_STATE),
+                    "accumulate": bool(L5_BRAIN_ACCUMULATE),
+                    "state_prior_usd": L5_BRAIN_STATE_AS_USD,
+                    "price_ranges": {
+                        k: {"n_raw": int(b.get("raw") or 0),
+                            "n_eff": b.get("n"), "n_eff_current": b.get(
+                                "n_cur"), "mean_loss": b.get("mean"),
+                            "cost_usd": self.l5_brain_px_cost(
+                                "aec-%s-x-y-2000-01-01" % k.split("|")[0],
+                                {"lt35": 0.2, "35to65": 0.5, "gt65": 0.8
+                                 }.get(k.split("|")[-1]))["usd"]
+                            if not k.startswith("*") else None}
+                        for k, b in sorted((st.get("px") or {}).items())
+                        if isinstance(b, dict)},
+                    "side_states": {s_: self.l5_brain_state_delta(s_)
+                                    for s_ in ("strengthening", "stable",
+                                               "deteriorating")}}}
+                   if (L5_BRAIN_PRICE_SCORE or L5_BRAIN_SIDE_STATE or
+                       L5_BRAIN_ACCUMULATE) else {}),
                 "alloc": {"live": bool(L5_BRAIN_ACT and L5_BRAIN_ALLOC),
                           **{k: v for k, v in (self.__dict__.get(
                               "_brain_alloc") or {}).items() if k in (
@@ -15325,14 +15648,33 @@ class Engine:
             hz = max(0.0, RN1_REWARD_PROJECT_H)
             tac = self.l5_brain_tactic(slug)
             edge, fill, asx, cited = {}, {}, {}, {}
+            # INVENTORY SELECTION inputs (flags; else exactly as before):
+            # the side's state (score input of the adverse-selection cost)
+            # and the settled-results cost of the level's price range
+            _sst = {s_: self.l5_brain_side_state(slug, s_, now, tk)
+                    for s_ in ("YES", "NO")} if L5_BRAIN_SIDE_STATE else {}
+            _stq = {s_: v_["state"] for s_, v_ in _sst.items()}
+            _pxc: Dict[tuple, Any] = {}
+
+            def _lvl(k_: tuple, ticks_: int) -> Dict[str, Any]:
+                asd_ = self.l5_brain_as_usd(slug, ticks_, _stq.get(k_[0]))
+                if L5_BRAIN_PRICE_SCORE:
+                    _pxc[k_] = self.l5_brain_px_cost(slug, k_[1])
+                return asd_
+
+            def _net(k_: tuple, e_: D) -> D:
+                # the level's edge after the settled-results cost of its
+                # price range (0 until that range has its sample)
+                c_ = _pxc.get(k_)
+                return e_ if not c_ else e_ - D(str(c_["usd"]))
             for s_, p_, _q in admitted:
                 a_ = self.best_bid_admit(prob, s_, p_, 0)
                 k = (s_, D(str(p_)))
                 ticks = max(0, int(((touch[s_] - D(str(p_))) / tk
                                     ).to_integral_value()))
-                asd = self.l5_brain_as_usd(slug, ticks)
+                asd = _lvl(k, ticks)
                 cited[asd["bucket"]] = asd
-                edge[k] = D(a_["net"]) + D(a_["as"])
+                edge[k] = _net(k, D(a_["net"]) + D(a_["as"]))
                 asx[k] = D(str(asd["usd"]))
                 fill[k] = min(1.0, max(1e-6, rate * hz) *
                               (L5_BRAIN_FILL_DECAY ** ticks))
@@ -15464,8 +15806,8 @@ class Engine:
                     a_ = self.best_bid_admit(prob, s_, p_, 0)
                     tkk[k_] = max(0, int(((touch[s_] - k_[1]) / tk
                                           ).to_integral_value()))
-                    asd = self.l5_brain_as_usd(slug, tkk[k_])
-                    edge[k_] = D(a_["net"]) + D(a_["as"])
+                    asd = _lvl(k_, tkk[k_])
+                    edge[k_] = _net(k_, D(a_["net"]) + D(a_["as"]))
                     asx[k_] = D(str(asd["usd"]))
                     fill[k_] = min(1.0, max(1e-6, rate * hz) *
                                    (L5_BRAIN_FILL_DECAY ** tkk[k_]))
@@ -15488,11 +15830,12 @@ class Engine:
                     "unpaired_qty": _uq, "avg_cost": _avg,
                     "fair_c_held": _fh, "risk_rate": _rr,
                     "req_cost_per_order": req, "pair_cap": RN1.PAIR_CAP,
+                    "independent_add": bool(L5_BRAIN_ACCUMULATE),
                     "complete": _rows(_hs, False), "add": _rows(_hs, True)})
                 _inv.update(held_side=_hs, unpaired_qty=str(_uq),
                             avg_cost=str(_avg.quantize(D("0.0001"))),
                             applied="inventory" in _sc)
-                if "inventory" in _sc:
+                if "inventory" in _sc and _inv["action"] != "both":
                     plan = [] if _inv["action"] == "hold" else [
                         it for it in plan
                         if (it[0] == _hs) == (_inv["action"] == "add")]
@@ -15537,6 +15880,10 @@ class Engine:
                 horizon_h=hz, calibration_applied=cal,
                 risk_cost_per_usd=str(L5_BRAIN_RISK_COST_PER_USD),
                 req_cost_per_order_usd=str(req),
+                **({"side_state": _sst} if L5_BRAIN_SIDE_STATE else {}),
+                **({"price_score": {"%s@%s" % k_: v_ for k_, v_ in
+                                    _pxc.items()}}
+                   if L5_BRAIN_PRICE_SCORE else {}),
                 per_level=[{"side": s_, "px": str(p_),
                             "edge_usd": str(edge[(s_, D(str(p_)))]),
                             "as_usd": str(asx[(s_, D(str(p_)))]),
@@ -16673,6 +17020,8 @@ class Engine:
                 for k_ in sorted(_bp, key=lambda k_: _bp[k_][0])[:16]:
                     _bp.pop(k_, None)
             self.l5_brain_jump_note(slug, None, now)     # observed time
+            if L5_BRAIN_SIDE_STATE:
+                self.l5_brain_path_note(slug, now, tick, prob)
         y, n = D(mk["pos"]["YES"]), D(mk["pos"]["NO"])
         safety: Dict[str, Optional[str]] = {}
         join: Dict[str, Dict[str, Any]] = {}

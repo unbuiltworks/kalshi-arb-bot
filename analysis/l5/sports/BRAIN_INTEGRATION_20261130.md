@@ -229,3 +229,19 @@ tape: `BRAIN_COUNTERFACTUAL_20261130.md`.
   order through admission, the pair cap, caps and `final_gate`. It is
   tagged `brain_pair`, holds no slot, and `max_markets` is lifted for that
   side only.
+
+## Inventory selection (30 Nov, evening; all flags off by default)
+
+Evidence, tables and verdict: `INVENTORY_SELECTION_20261130.md`. Tests:
+`tests/test_l5_brain_inventory_selection.py`.
+
+| Flag | Default | Effect |
+|---|---|---|
+| `PMUS_L5_BRAIN_PRICE_SCORE` | off | settled loss per contract by sport x price range (lt35 / 35to65 / gt65), one observation per game and range, prior 0, bounds +-5c; subtracted from a level's edge in the brain's score. Book key `l5_brain.px` |
+| `PMUS_L5_BRAIN_SIDE_STATE` | off | side strengthening / stable / deteriorating from the fair ring (memory) and the markout mid history; learned adverse-selection cost by state (`st|<state>` against `st|all` in `l5_brain.as`); `brain:side_<state>` discretionary cancel (scope `cancel`) |
+| `PMUS_L5_BRAIN_ACCUMULATE` | off | one-sided inventory: ADD next to COMPLETE when each is positive after costs (scope `inventory`) |
+| `PMUS_L5_BRAIN_STATE_AS_USD` | 0 | prior cost of a deteriorating side; 0 because the history does not establish one |
+
+None of them is read by admission, the fair-value guard, `final_gate`, a
+cap or a limit. With `PMUS_L5_BRAIN=1` and none of them, the order /
+cancel / selection streams and the logs are those of `275f5b074`.

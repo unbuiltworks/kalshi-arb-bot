@@ -1,6 +1,197 @@
 {
  "act_alloc_aa66:hi": {
   "edge_mode": "hi",
+  "fills": [
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -181,6 +372,8 @@
     "n_cur": 1.9856
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 281,
@@ -602,6 +795,197 @@
  },
  "act_alloc_aa66:lo": {
   "edge_mode": "lo",
+  "fills": [
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -782,6 +1166,8 @@
     "n_cur": 1.9856
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 212,
@@ -1199,6 +1585,197 @@
  },
  "act_alloc_aa66:mid": {
   "edge_mode": "mid",
+  "fills": [
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -1379,6 +1956,8 @@
     "n_cur": 1.9856
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 226,
@@ -1801,6 +2380,197 @@
  },
  "act_only_aa66:hi": {
   "edge_mode": "hi",
+  "fills": [
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0.92",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -1981,6 +2751,8 @@
     "n_cur": 1.9856
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 306,
@@ -2407,6 +3179,197 @@
  },
  "act_only_aa66:lo": {
   "edge_mode": "lo",
+  "fills": [
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0.92",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -2587,6 +3550,8 @@
     "n_cur": 1.9856
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 306,
@@ -3013,6 +3978,197 @@
  },
  "act_only_aa66:mid": {
   "edge_mode": "mid",
+  "fills": [
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0.92",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -3193,6 +4349,8 @@
     "n_cur": 1.9856
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 306,
@@ -3619,6 +4777,197 @@
  },
  "complete:hi": {
   "edge_mode": "hi",
+  "fills": [
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -3781,6 +5130,8 @@
     "n_cur": 1.0
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 77,
@@ -4161,6 +5512,197 @@
  },
  "complete:lo": {
   "edge_mode": "lo",
+  "fills": [
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -4299,6 +5841,8 @@
     "n_cur": 1.0
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 51,
@@ -4646,6 +6190,197 @@
  },
  "complete:mid": {
   "edge_mode": "mid",
+  "fills": [
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -4784,6 +6519,8 @@
     "n_cur": 2.9968
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 51,
@@ -5154,6 +6891,197 @@
  },
  "no_inventory:hi": {
   "edge_mode": "hi",
+  "fills": [
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -5316,6 +7244,8 @@
     "n_cur": 1.0
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 77,
@@ -5696,6 +7626,197 @@
  },
  "no_inventory:lo": {
   "edge_mode": "lo",
+  "fills": [
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -5834,6 +7955,8 @@
     "n_cur": 1.0
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 51,
@@ -6181,6 +8304,197 @@
  },
  "no_inventory:mid": {
   "edge_mode": "mid",
+  "fills": [
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -6319,6 +8633,8 @@
     "n_cur": 2.9968
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 51,
@@ -6687,8 +9003,4790 @@
   },
   "variant": "no_inventory"
  },
+ "selection:hi": {
+  "edge_mode": "hi",
+  "fills": [
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
+  "jump_rates_sport_phase": {
+   "atp|live": {
+    "jumps": 477.0,
+    "obs_h": 9.524,
+    "per_h": 50.1
+   },
+   "atp|pregame": {
+    "jumps": null,
+    "obs_h": 0.781,
+    "per_h": 0.0
+   },
+   "atp|unknown": {
+    "jumps": null,
+    "obs_h": 0.067,
+    "per_h": 0.0
+   },
+   "lal|live": {
+    "jumps": 7.0,
+    "obs_h": 0.386,
+    "per_h": 18.1
+   },
+   "lal|pregame": {
+    "jumps": null,
+    "obs_h": 1.099,
+    "per_h": 0.0
+   },
+   "nba|pregame": {
+    "jumps": null,
+    "obs_h": 0.433,
+    "per_h": 0.0
+   },
+   "nba|unknown": {
+    "jumps": null,
+    "obs_h": 0.036,
+    "per_h": 0.0
+   },
+   "nhl|pregame": {
+    "jumps": null,
+    "obs_h": 0.714,
+    "per_h": 0.0
+   },
+   "nhl|unknown": {
+    "jumps": null,
+    "obs_h": 0.053,
+    "per_h": 0.0
+   },
+   "sea|live": {
+    "jumps": 154.0,
+    "obs_h": 2.928,
+    "per_h": 52.6
+   },
+   "sea|pregame": {
+    "jumps": null,
+    "obs_h": 0.781,
+    "per_h": 0.0
+   },
+   "sea|unknown": {
+    "jumps": null,
+    "obs_h": 0.017,
+    "per_h": 0.0
+   },
+   "setkamecz|pregame": {
+    "jumps": 344.0,
+    "obs_h": 4.378,
+    "per_h": 78.6
+   },
+   "setkamecz|unknown": {
+    "jumps": 139.0,
+    "obs_h": 0.206,
+    "per_h": 676.2
+   },
+   "wta|live": {
+    "jumps": 138.0,
+    "obs_h": 4.069,
+    "per_h": 33.9
+   },
+   "wta|unknown": {
+    "jumps": null,
+    "obs_h": 0.047,
+    "per_h": 0.0
+   }
+  },
+  "learned_as_current_era": {
+   "atp": {
+    "est": 0.01,
+    "mean": 0.014,
+    "n": 7.6173,
+    "n_cur": 1.9933
+   },
+   "atp|live": {
+    "est": 0.01,
+    "mean": 0.014,
+    "n": 7.6173,
+    "n_cur": 1.9933
+   },
+   "atp|live|L1": {
+    "est": 0.01,
+    "mean": 0.095,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "atp|live|L3": {
+    "est": 0.01,
+    "mean": -0.035,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal|live": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal|live|L3": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "setkamecz": {
+    "est": 0.01,
+    "mean": 0.0028,
+    "n": 3.8598,
+    "n_cur": 2.9968
+   },
+   "setkamecz|pregame": {
+    "est": 0.01,
+    "mean": 0.0013,
+    "n": 3.6876,
+    "n_cur": 2.9968
+   },
+   "setkamecz|pregame|L0": {
+    "est": 0.01,
+    "mean": 0.0033,
+    "n": 2.9968,
+    "n_cur": 2.9968
+   },
+   "st|all": {
+    "est": 0.01,
+    "mean": 0.0043,
+    "n": 6.9438,
+    "n_cur": 6.9438
+   },
+   "st|deteriorating": {
+    "est": 0.01,
+    "mean": 0.005,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "st|stable": {
+    "est": 0.01,
+    "mean": 0.0042,
+    "n": 5.9584,
+    "n_cur": 5.9584
+   },
+   "wta": {
+    "est": 0.01,
+    "mean": 0.005,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "wta|live": {
+    "est": 0.01,
+    "mean": 0.005,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "wta|live|L2": {
+    "est": 0.01,
+    "mean": 0.005,
+    "n": 1.0,
+    "n_cur": 1.0
+   }
+  },
+  "learned_px": {
+   "*|35to65": {
+    "est": 0.0,
+    "mean": 0.45397,
+    "n": 2.0,
+    "n_cur": 2.0,
+    "raw": 2,
+    "raw_old": 0,
+    "t": 1796064865.942
+   },
+   "*|lt35": {
+    "est": 0.0,
+    "mean": 0.27,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796057182.0
+   },
+   "atp|35to65": {
+    "est": 0.0,
+    "mean": 0.455,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796063891.544
+   },
+   "setkamecz|35to65": {
+    "est": 0.0,
+    "mean": 0.452941,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796064865.942
+   },
+   "wta|lt35": {
+    "est": 0.0,
+    "mean": 0.27,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796057182.0
+   }
+  },
+  "learned_state": {
+   "st|all": {
+    "est": 0.01,
+    "mean": 0.004273,
+    "n": 6.943809,
+    "n_cur": 6.943809,
+    "raw": 7,
+    "raw_old": 0,
+    "t": 1796070043.644
+   },
+   "st|deteriorating": {
+    "est": 0.01,
+    "mean": 0.005,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796057186.043
+   },
+   "st|stable": {
+    "est": 0.01,
+    "mean": 0.004153,
+    "n": 5.958436,
+    "n_cur": 5.958436,
+    "raw": 6,
+    "raw_old": 0,
+    "t": 1796070043.644
+   }
+  },
+  "stats": {
+   "act_why": {
+    "admitted_set": 77,
+    "hold": 150,
+    "policy:retain_valid": 1,
+    "sub_plan": 81
+   },
+   "ambiguous": 91,
+   "ambiguous_fills": [
+    "E1RR330G15P7",
+    "E1RXKNX035P6",
+    "E1T7VMAG15P5",
+    "E1T7VX5G15P4",
+    "E1T8822015P8"
+   ],
+   "bounded_certain": 129,
+   "cf_cancels_mandatory": 226,
+   "cf_closed_sync": 49,
+   "cf_orders": 282,
+   "d_cancels": 571,
+   "d_orders": 683,
+   "decisions": 309,
+   "disc_cancels": 0,
+   "exact": 89,
+   "inventory": {
+    "add": 30,
+    "complete": 1
+   },
+   "not_sent": {
+    "hold": 259,
+    "policy:retain_valid": 2,
+    "sub_plan": 140
+   },
+   "smaller": 0,
+   "unknown_as_d": 0
+  },
+  "table": [
+   {
+    "cf_cost": "0.5400",
+    "cf_fills": [
+     [
+      "16:46:26",
+      "YES",
+      "0.2700",
+      "2"
+     ]
+    ],
+    "cf_pnl": "-0.5400",
+    "d_cost": "0.5400",
+    "d_fills": [
+     [
+      "16:46:26",
+      "YES",
+      "0.2700",
+      "2"
+     ]
+    ],
+    "d_pnl": "-0.5400",
+    "notes": [],
+    "settle_yes": "0",
+    "slug": "aec-wta-darkho-jespon-2026-11-29"
+   },
+   {
+    "cf_cost": "1.4600",
+    "cf_fills": [
+     [
+      "17:00:22",
+      "NO",
+      "0.7300",
+      "2"
+     ]
+    ],
+    "cf_pnl": "0.5400",
+    "d_cost": "2.9000",
+    "d_fills": [
+     [
+      "17:00:22",
+      "NO",
+      "0.7300",
+      "2"
+     ],
+     [
+      "17:00:22",
+      "NO",
+      "0.7200",
+      "2"
+     ]
+    ],
+    "d_pnl": "1.1000",
+    "notes": [
+     "16:58:43 NOT SENT by the brain: NO 0.7200 x2 [bounded_certain; hold]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-atp-willei-dieflo-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.5000",
+    "d_fills": [
+     [
+      "17:52:51",
+      "NO",
+      "0.2500",
+      "2"
+     ]
+    ],
+    "d_pnl": "-0.5000",
+    "notes": [
+     "17:52:47 NOT SENT by the brain: NO 0.2500 x2 [bounded_certain; hold]"
+    ],
+    "settle_yes": "1",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata"
+   },
+   {
+    "cf_cost": "3.08000",
+    "cf_fills": [
+     [
+      "18:31:05",
+      "NO",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:31:05",
+      "NO",
+      "0.4500",
+      "1.8"
+     ],
+     [
+      "18:31:32",
+      "NO",
+      "0.4500",
+      "0.2"
+     ],
+     [
+      "18:32:01",
+      "NO",
+      "0.4500",
+      "0.9"
+     ],
+     [
+      "18:54:41",
+      "NO",
+      "0.4500",
+      "1.9"
+     ]
+    ],
+    "cf_pnl": "-3.08000",
+    "d_cost": "3.08000",
+    "d_fills": [
+     [
+      "18:31:05",
+      "NO",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:31:05",
+      "NO",
+      "0.4500",
+      "1.8"
+     ],
+     [
+      "18:31:32",
+      "NO",
+      "0.4500",
+      "0.2"
+     ],
+     [
+      "18:32:01",
+      "NO",
+      "0.4500",
+      "0.9"
+     ],
+     [
+      "18:54:41",
+      "NO",
+      "0.4500",
+      "1.9"
+     ]
+    ],
+    "d_pnl": "-3.08000",
+    "notes": [],
+    "settle_yes": "1",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30"
+   },
+   {
+    "cf_cost": "1.8200",
+    "cf_fills": [
+     [
+      "18:38:12",
+      "YES",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4500",
+      "2"
+     ]
+    ],
+    "cf_pnl": "-1.8200",
+    "d_cost": "3.6400",
+    "d_fills": [
+     [
+      "18:38:12",
+      "YES",
+      "0.4400",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4700",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4500",
+      "2"
+     ]
+    ],
+    "d_pnl": "-3.6400",
+    "notes": [
+     "18:37:46 NOT SENT by the brain: YES 0.4400 x2 [exact; hold]",
+     "18:38:07 NOT SENT by the brain: YES 0.4700 x2 [exact; sub_plan]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "1.8600",
+    "d_fills": [
+     [
+      "19:27:19",
+      "YES",
+      "0.2900",
+      "2"
+     ],
+     [
+      "19:27:19",
+      "NO",
+      "0.6400",
+      "2"
+     ]
+    ],
+    "d_pnl": "0.1400",
+    "notes": [
+     "19:27:13 NOT SENT by the brain: YES 0.2900 x2 [exact; hold]",
+     "19:27:17 NOT SENT by the brain: NO 0.6400 x2 [exact; hold]"
+    ],
+    "settle_yes": "1",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.432400",
+    "d_fills": [
+     [
+      "19:50:13",
+      "YES",
+      "0.4700",
+      "0.92"
+     ]
+    ],
+    "d_pnl": "-0.432400",
+    "notes": [
+     "19:38:37 NOT SENT by the brain: YES 0.4700 x2 [exact; hold]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": null,
+    "d_cost": "0.4000",
+    "d_fills": [
+     [
+      "20:13:35",
+      "NO",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:13:29 NOT SENT by the brain: NO 0.2000 x2 [bounded_certain; hold]"
+    ],
+    "settle_yes": null,
+    "slug": "aec-atp-alvmez-stehai-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": null,
+    "d_cost": "0.9800",
+    "d_fills": [
+     [
+      "20:16:48",
+      "YES",
+      "0.2500",
+      "2"
+     ],
+     [
+      "20:16:48",
+      "YES",
+      "0.2400",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:16:33 NOT SENT by the brain: YES 0.2500 x2 [exact; hold]",
+     "20:16:34 NOT SENT by the brain: YES 0.2400 x2 [exact; hold]"
+    ],
+    "settle_yes": null,
+    "slug": "aec-wta-manleo-teokos-2026-11-29"
+   },
+   {
+    "cf_cost": "0.4000",
+    "cf_fills": [
+     [
+      "20:20:43",
+      "YES",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "cf_pnl": null,
+    "d_cost": "0.8200",
+    "d_fills": [
+     [
+      "20:20:43",
+      "YES",
+      "0.2100",
+      "2"
+     ],
+     [
+      "20:20:43",
+      "YES",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:20:37 NOT SENT by the brain: YES 0.2100 x2 [exact; sub_plan]"
+    ],
+    "settle_yes": null,
+    "slug": "atc-lal-esp-get-2026-11-30-get"
+   }
+  ],
+  "totals": {
+   "cf": "-4.90000",
+   "cf_cost": "7.30000",
+   "cf_open": "0.4000",
+   "d": "-6.952400",
+   "d_cost": "15.152400",
+   "d_open": "2.2000"
+  },
+  "variant": "selection"
+ },
+ "selection:lo": {
+  "edge_mode": "lo",
+  "fills": [
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
+  "jump_rates_sport_phase": {
+   "atp|live": {
+    "jumps": 477.0,
+    "obs_h": 9.524,
+    "per_h": 50.1
+   },
+   "atp|pregame": {
+    "jumps": null,
+    "obs_h": 0.781,
+    "per_h": 0.0
+   },
+   "atp|unknown": {
+    "jumps": null,
+    "obs_h": 0.067,
+    "per_h": 0.0
+   },
+   "lal|live": {
+    "jumps": 7.0,
+    "obs_h": 0.386,
+    "per_h": 18.1
+   },
+   "lal|pregame": {
+    "jumps": null,
+    "obs_h": 1.099,
+    "per_h": 0.0
+   },
+   "nba|pregame": {
+    "jumps": null,
+    "obs_h": 0.433,
+    "per_h": 0.0
+   },
+   "nba|unknown": {
+    "jumps": null,
+    "obs_h": 0.036,
+    "per_h": 0.0
+   },
+   "nhl|pregame": {
+    "jumps": null,
+    "obs_h": 0.714,
+    "per_h": 0.0
+   },
+   "nhl|unknown": {
+    "jumps": null,
+    "obs_h": 0.053,
+    "per_h": 0.0
+   },
+   "sea|live": {
+    "jumps": 154.0,
+    "obs_h": 2.928,
+    "per_h": 52.6
+   },
+   "sea|pregame": {
+    "jumps": null,
+    "obs_h": 0.781,
+    "per_h": 0.0
+   },
+   "sea|unknown": {
+    "jumps": null,
+    "obs_h": 0.017,
+    "per_h": 0.0
+   },
+   "setkamecz|pregame": {
+    "jumps": 344.0,
+    "obs_h": 4.378,
+    "per_h": 78.6
+   },
+   "setkamecz|unknown": {
+    "jumps": 139.0,
+    "obs_h": 0.206,
+    "per_h": 676.2
+   },
+   "wta|live": {
+    "jumps": 138.0,
+    "obs_h": 4.069,
+    "per_h": 33.9
+   },
+   "wta|unknown": {
+    "jumps": null,
+    "obs_h": 0.047,
+    "per_h": 0.0
+   }
+  },
+  "learned_as_current_era": {
+   "atp": {
+    "est": 0.01,
+    "mean": 0.0214,
+    "n": 6.624,
+    "n_cur": 1.0
+   },
+   "atp|live": {
+    "est": 0.01,
+    "mean": 0.0214,
+    "n": 6.624,
+    "n_cur": 1.0
+   },
+   "atp|live|L1": {
+    "est": 0.01,
+    "mean": 0.095,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal|live": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal|live|L3": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "setkamecz": {
+    "est": 0.01,
+    "mean": 0.0032,
+    "n": 1.863,
+    "n_cur": 1.0
+   },
+   "setkamecz|pregame": {
+    "est": 0.01,
+    "mean": -0.0001,
+    "n": 1.6908,
+    "n_cur": 1.0
+   },
+   "setkamecz|pregame|L0": {
+    "est": 0.01,
+    "mean": 0.005,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "st|all": {
+    "est": 0.01,
+    "mean": 0.0182,
+    "n": 2.9871,
+    "n_cur": 2.9871
+   },
+   "st|stable": {
+    "est": 0.01,
+    "mean": 0.0182,
+    "n": 2.9871,
+    "n_cur": 2.9871
+   }
+  },
+  "learned_px": {
+   "*|35to65": {
+    "est": 0.0,
+    "mean": 0.4525,
+    "n": 2.0,
+    "n_cur": 2.0,
+    "raw": 2,
+    "raw_old": 0,
+    "t": 1796064865.942
+   },
+   "atp|35to65": {
+    "est": 0.0,
+    "mean": 0.455,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796063891.544
+   },
+   "setkamecz|35to65": {
+    "est": 0.0,
+    "mean": 0.45,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796064865.942
+   }
+  },
+  "learned_state": {
+   "st|all": {
+    "est": 0.01,
+    "mean": 0.018179,
+    "n": 2.987077,
+    "n_cur": 2.987077,
+    "raw": 3,
+    "raw_old": 0,
+    "t": 1796070043.644
+   },
+   "st|stable": {
+    "est": 0.01,
+    "mean": 0.018179,
+    "n": 2.987077,
+    "n_cur": 2.987077,
+    "raw": 3,
+    "raw_old": 0,
+    "t": 1796070043.644
+   }
+  },
+  "stats": {
+   "act_why": {
+    "admitted_set": 51,
+    "hold": 231,
+    "policy:retain_valid": 1,
+    "sub_plan": 26
+   },
+   "ambiguous": 95,
+   "ambiguous_fills": [
+    "E1RR330G15P7",
+    "E1RXKNX035P6",
+    "E1RXR3MG15P7",
+    "E1T7VMAG15P5",
+    "E1T7VX5G15P4",
+    "E1T8822015P8"
+   ],
+   "bounded_certain": 125,
+   "cf_cancels_mandatory": 105,
+   "cf_closed_sync": 40,
+   "cf_orders": 148,
+   "d_cancels": 571,
+   "d_orders": 683,
+   "decisions": 309,
+   "disc_cancels": 0,
+   "exact": 89,
+   "inventory": {},
+   "not_sent": {
+    "hold": 482,
+    "policy:retain_valid": 2,
+    "sub_plan": 51
+   },
+   "smaller": 0,
+   "unknown_as_d": 0
+  },
+  "table": [
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.5400",
+    "d_fills": [
+     [
+      "16:46:26",
+      "YES",
+      "0.2700",
+      "2"
+     ]
+    ],
+    "d_pnl": "-0.5400",
+    "notes": [
+     "16:46:21 NOT SENT by the brain: YES 0.2700 x2 [ambiguous; hold]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-wta-darkho-jespon-2026-11-29"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "2.9000",
+    "d_fills": [
+     [
+      "17:00:22",
+      "NO",
+      "0.7300",
+      "2"
+     ],
+     [
+      "17:00:22",
+      "NO",
+      "0.7200",
+      "2"
+     ]
+    ],
+    "d_pnl": "1.1000",
+    "notes": [
+     "16:58:25 NOT SENT by the brain: NO 0.7300 x2 [ambiguous; hold]",
+     "16:58:43 NOT SENT by the brain: NO 0.7200 x2 [ambiguous; hold]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-atp-willei-dieflo-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.5000",
+    "d_fills": [
+     [
+      "17:52:51",
+      "NO",
+      "0.2500",
+      "2"
+     ]
+    ],
+    "d_pnl": "-0.5000",
+    "notes": [
+     "17:52:47 NOT SENT by the brain: NO 0.2500 x2 [bounded_certain; hold]"
+    ],
+    "settle_yes": "1",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata"
+   },
+   {
+    "cf_cost": "0.85500",
+    "cf_fills": [
+     [
+      "18:54:41",
+      "NO",
+      "0.4500",
+      "1.9"
+     ]
+    ],
+    "cf_pnl": "-0.85500",
+    "d_cost": "3.08000",
+    "d_fills": [
+     [
+      "18:31:05",
+      "NO",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:31:05",
+      "NO",
+      "0.4500",
+      "1.8"
+     ],
+     [
+      "18:31:32",
+      "NO",
+      "0.4500",
+      "0.2"
+     ],
+     [
+      "18:32:01",
+      "NO",
+      "0.4500",
+      "0.9"
+     ],
+     [
+      "18:54:41",
+      "NO",
+      "0.4500",
+      "1.9"
+     ]
+    ],
+    "d_pnl": "-3.08000",
+    "notes": [
+     "18:30:42 NOT SENT by the brain: NO 0.4600 x2 [ambiguous; hold]",
+     "18:30:44 NOT SENT by the brain: NO 0.4500 x2 [ambiguous; hold]",
+     "18:31:33 NOT SENT by the brain: NO 0.4500 x1 [ambiguous; hold]"
+    ],
+    "settle_yes": "1",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30"
+   },
+   {
+    "cf_cost": "1.8200",
+    "cf_fills": [
+     [
+      "18:38:12",
+      "YES",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4500",
+      "2"
+     ]
+    ],
+    "cf_pnl": "-1.8200",
+    "d_cost": "3.6400",
+    "d_fills": [
+     [
+      "18:38:12",
+      "YES",
+      "0.4400",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4700",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4500",
+      "2"
+     ]
+    ],
+    "d_pnl": "-3.6400",
+    "notes": [
+     "18:37:46 NOT SENT by the brain: YES 0.4400 x2 [exact; hold]",
+     "18:38:07 NOT SENT by the brain: YES 0.4700 x2 [exact; sub_plan]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "1.8600",
+    "d_fills": [
+     [
+      "19:27:19",
+      "YES",
+      "0.2900",
+      "2"
+     ],
+     [
+      "19:27:19",
+      "NO",
+      "0.6400",
+      "2"
+     ]
+    ],
+    "d_pnl": "0.1400",
+    "notes": [
+     "19:27:13 NOT SENT by the brain: YES 0.2900 x2 [exact; hold]",
+     "19:27:17 NOT SENT by the brain: NO 0.6400 x2 [exact; hold]"
+    ],
+    "settle_yes": "1",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.432400",
+    "d_fills": [
+     [
+      "19:50:13",
+      "YES",
+      "0.4700",
+      "0.92"
+     ]
+    ],
+    "d_pnl": "-0.432400",
+    "notes": [
+     "19:38:37 NOT SENT by the brain: YES 0.4700 x2 [exact; hold]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": null,
+    "d_cost": "0.4000",
+    "d_fills": [
+     [
+      "20:13:35",
+      "NO",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:13:29 NOT SENT by the brain: NO 0.2000 x2 [bounded_certain; hold]"
+    ],
+    "settle_yes": null,
+    "slug": "aec-atp-alvmez-stehai-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": null,
+    "d_cost": "0.9800",
+    "d_fills": [
+     [
+      "20:16:48",
+      "YES",
+      "0.2500",
+      "2"
+     ],
+     [
+      "20:16:48",
+      "YES",
+      "0.2400",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:16:33 NOT SENT by the brain: YES 0.2500 x2 [exact; hold]",
+     "20:16:34 NOT SENT by the brain: YES 0.2400 x2 [exact; hold]"
+    ],
+    "settle_yes": null,
+    "slug": "aec-wta-manleo-teokos-2026-11-29"
+   },
+   {
+    "cf_cost": "0.4000",
+    "cf_fills": [
+     [
+      "20:20:43",
+      "YES",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "cf_pnl": null,
+    "d_cost": "0.8200",
+    "d_fills": [
+     [
+      "20:20:43",
+      "YES",
+      "0.2100",
+      "2"
+     ],
+     [
+      "20:20:43",
+      "YES",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:20:37 NOT SENT by the brain: YES 0.2100 x2 [exact; sub_plan]"
+    ],
+    "settle_yes": null,
+    "slug": "atc-lal-esp-get-2026-11-30-get"
+   }
+  ],
+  "totals": {
+   "cf": "-2.67500",
+   "cf_cost": "3.07500",
+   "cf_open": "0.4000",
+   "d": "-6.952400",
+   "d_cost": "15.152400",
+   "d_open": "2.2000"
+  },
+  "variant": "selection"
+ },
+ "selection:mid": {
+  "edge_mode": "mid",
+  "fills": [
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
+  "jump_rates_sport_phase": {
+   "atp|live": {
+    "jumps": 477.0,
+    "obs_h": 9.524,
+    "per_h": 50.1
+   },
+   "atp|pregame": {
+    "jumps": null,
+    "obs_h": 0.781,
+    "per_h": 0.0
+   },
+   "atp|unknown": {
+    "jumps": null,
+    "obs_h": 0.067,
+    "per_h": 0.0
+   },
+   "lal|live": {
+    "jumps": 7.0,
+    "obs_h": 0.386,
+    "per_h": 18.1
+   },
+   "lal|pregame": {
+    "jumps": null,
+    "obs_h": 1.099,
+    "per_h": 0.0
+   },
+   "nba|pregame": {
+    "jumps": null,
+    "obs_h": 0.433,
+    "per_h": 0.0
+   },
+   "nba|unknown": {
+    "jumps": null,
+    "obs_h": 0.036,
+    "per_h": 0.0
+   },
+   "nhl|pregame": {
+    "jumps": null,
+    "obs_h": 0.714,
+    "per_h": 0.0
+   },
+   "nhl|unknown": {
+    "jumps": null,
+    "obs_h": 0.053,
+    "per_h": 0.0
+   },
+   "sea|live": {
+    "jumps": 154.0,
+    "obs_h": 2.928,
+    "per_h": 52.6
+   },
+   "sea|pregame": {
+    "jumps": null,
+    "obs_h": 0.781,
+    "per_h": 0.0
+   },
+   "sea|unknown": {
+    "jumps": null,
+    "obs_h": 0.017,
+    "per_h": 0.0
+   },
+   "setkamecz|pregame": {
+    "jumps": 344.0,
+    "obs_h": 4.378,
+    "per_h": 78.6
+   },
+   "setkamecz|unknown": {
+    "jumps": 139.0,
+    "obs_h": 0.206,
+    "per_h": 676.2
+   },
+   "wta|live": {
+    "jumps": 138.0,
+    "obs_h": 4.069,
+    "per_h": 33.9
+   },
+   "wta|unknown": {
+    "jumps": null,
+    "obs_h": 0.047,
+    "per_h": 0.0
+   }
+  },
+  "learned_as_current_era": {
+   "atp": {
+    "est": 0.01,
+    "mean": 0.0214,
+    "n": 6.624,
+    "n_cur": 1.0
+   },
+   "atp|live": {
+    "est": 0.01,
+    "mean": 0.0214,
+    "n": 6.624,
+    "n_cur": 1.0
+   },
+   "atp|live|L1": {
+    "est": 0.01,
+    "mean": 0.095,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal|live": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal|live|L3": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "setkamecz": {
+    "est": 0.01,
+    "mean": 0.0028,
+    "n": 3.8598,
+    "n_cur": 2.9968
+   },
+   "setkamecz|pregame": {
+    "est": 0.01,
+    "mean": 0.0013,
+    "n": 3.6876,
+    "n_cur": 2.9968
+   },
+   "setkamecz|pregame|L0": {
+    "est": 0.01,
+    "mean": 0.0033,
+    "n": 2.9968,
+    "n_cur": 2.9968
+   },
+   "st|all": {
+    "est": 0.01,
+    "mean": 0.0119,
+    "n": 4.9721,
+    "n_cur": 4.9721
+   },
+   "st|stable": {
+    "est": 0.01,
+    "mean": 0.0119,
+    "n": 4.9721,
+    "n_cur": 4.9721
+   }
+  },
+  "learned_px": {
+   "*|35to65": {
+    "est": 0.0,
+    "mean": 0.45397,
+    "n": 2.0,
+    "n_cur": 2.0,
+    "raw": 2,
+    "raw_old": 0,
+    "t": 1796064865.942
+   },
+   "atp|35to65": {
+    "est": 0.0,
+    "mean": 0.455,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796063891.544
+   },
+   "setkamecz|35to65": {
+    "est": 0.0,
+    "mean": 0.452941,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796064865.942
+   }
+  },
+  "learned_state": {
+   "st|all": {
+    "est": 0.01,
+    "mean": 0.01192,
+    "n": 4.97212,
+    "n_cur": 4.97212,
+    "raw": 5,
+    "raw_old": 0,
+    "t": 1796070043.644
+   },
+   "st|stable": {
+    "est": 0.01,
+    "mean": 0.01192,
+    "n": 4.97212,
+    "n_cur": 4.97212,
+    "raw": 5,
+    "raw_old": 0,
+    "t": 1796070043.644
+   }
+  },
+  "stats": {
+   "act_why": {
+    "admitted_set": 51,
+    "as_D:edge_unknown": 70,
+    "hold": 159,
+    "policy:retain_valid": 1,
+    "sub_plan": 28
+   },
+   "ambiguous": 92,
+   "ambiguous_fills": [
+    "E1RR330G15P7",
+    "E1RXKNX035P6",
+    "E1RXR3MG15P7",
+    "E1T7VMAG15P5",
+    "E1T7VX5G15P4",
+    "E1T8822015P8"
+   ],
+   "bounded_certain": 128,
+   "cf_cancels_mandatory": 306,
+   "cf_closed_sync": 51,
+   "cf_orders": 362,
+   "d_cancels": 571,
+   "d_orders": 683,
+   "decisions": 309,
+   "disc_cancels": 0,
+   "exact": 89,
+   "inventory": {
+    "add": 9
+   },
+   "not_sent": {
+    "hold": 269,
+    "policy:retain_valid": 2,
+    "sub_plan": 50
+   },
+   "smaller": 0,
+   "unknown_as_d": 70
+  },
+  "table": [
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.5400",
+    "d_fills": [
+     [
+      "16:46:26",
+      "YES",
+      "0.2700",
+      "2"
+     ]
+    ],
+    "d_pnl": "-0.5400",
+    "notes": [
+     "16:46:21 NOT SENT by the brain: YES 0.2700 x2 [ambiguous; sub_plan]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-wta-darkho-jespon-2026-11-29"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "2.9000",
+    "d_fills": [
+     [
+      "17:00:22",
+      "NO",
+      "0.7300",
+      "2"
+     ],
+     [
+      "17:00:22",
+      "NO",
+      "0.7200",
+      "2"
+     ]
+    ],
+    "d_pnl": "1.1000",
+    "notes": [
+     "16:58:25 NOT SENT by the brain: NO 0.7300 x2 [ambiguous; hold]",
+     "16:58:43 NOT SENT by the brain: NO 0.7200 x2 [ambiguous; hold]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-atp-willei-dieflo-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.5000",
+    "d_fills": [
+     [
+      "17:52:51",
+      "NO",
+      "0.2500",
+      "2"
+     ]
+    ],
+    "d_pnl": "-0.5000",
+    "notes": [
+     "17:52:47 NOT SENT by the brain: NO 0.2500 x2 [bounded_certain; hold]"
+    ],
+    "settle_yes": "1",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata"
+   },
+   {
+    "cf_cost": "3.08000",
+    "cf_fills": [
+     [
+      "18:31:05",
+      "NO",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:31:05",
+      "NO",
+      "0.4500",
+      "1.8"
+     ],
+     [
+      "18:31:32",
+      "NO",
+      "0.4500",
+      "0.2"
+     ],
+     [
+      "18:32:01",
+      "NO",
+      "0.4500",
+      "0.9"
+     ],
+     [
+      "18:54:41",
+      "NO",
+      "0.4500",
+      "1.9"
+     ]
+    ],
+    "cf_pnl": "-3.08000",
+    "d_cost": "3.08000",
+    "d_fills": [
+     [
+      "18:31:05",
+      "NO",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:31:05",
+      "NO",
+      "0.4500",
+      "1.8"
+     ],
+     [
+      "18:31:32",
+      "NO",
+      "0.4500",
+      "0.2"
+     ],
+     [
+      "18:32:01",
+      "NO",
+      "0.4500",
+      "0.9"
+     ],
+     [
+      "18:54:41",
+      "NO",
+      "0.4500",
+      "1.9"
+     ]
+    ],
+    "d_pnl": "-3.08000",
+    "notes": [],
+    "settle_yes": "1",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30"
+   },
+   {
+    "cf_cost": "1.8200",
+    "cf_fills": [
+     [
+      "18:38:12",
+      "YES",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4500",
+      "2"
+     ]
+    ],
+    "cf_pnl": "-1.8200",
+    "d_cost": "3.6400",
+    "d_fills": [
+     [
+      "18:38:12",
+      "YES",
+      "0.4400",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4700",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4500",
+      "2"
+     ]
+    ],
+    "d_pnl": "-3.6400",
+    "notes": [
+     "18:37:46 NOT SENT by the brain: YES 0.4400 x2 [exact; hold]",
+     "18:38:07 NOT SENT by the brain: YES 0.4700 x2 [exact; sub_plan]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "1.8600",
+    "d_fills": [
+     [
+      "19:27:19",
+      "YES",
+      "0.2900",
+      "2"
+     ],
+     [
+      "19:27:19",
+      "NO",
+      "0.6400",
+      "2"
+     ]
+    ],
+    "d_pnl": "0.1400",
+    "notes": [
+     "19:27:13 NOT SENT by the brain: YES 0.2900 x2 [exact; hold]",
+     "19:27:17 NOT SENT by the brain: NO 0.6400 x2 [exact; hold]"
+    ],
+    "settle_yes": "1",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.432400",
+    "d_fills": [
+     [
+      "19:50:13",
+      "YES",
+      "0.4700",
+      "0.92"
+     ]
+    ],
+    "d_pnl": "-0.432400",
+    "notes": [
+     "19:38:37 NOT SENT by the brain: YES 0.4700 x2 [exact; hold]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": null,
+    "d_cost": "0.4000",
+    "d_fills": [
+     [
+      "20:13:35",
+      "NO",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:13:29 NOT SENT by the brain: NO 0.2000 x2 [bounded_certain; hold]"
+    ],
+    "settle_yes": null,
+    "slug": "aec-atp-alvmez-stehai-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": null,
+    "d_cost": "0.9800",
+    "d_fills": [
+     [
+      "20:16:48",
+      "YES",
+      "0.2500",
+      "2"
+     ],
+     [
+      "20:16:48",
+      "YES",
+      "0.2400",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:16:33 NOT SENT by the brain: YES 0.2500 x2 [exact; hold]",
+     "20:16:34 NOT SENT by the brain: YES 0.2400 x2 [exact; hold]"
+    ],
+    "settle_yes": null,
+    "slug": "aec-wta-manleo-teokos-2026-11-29"
+   },
+   {
+    "cf_cost": "0.4000",
+    "cf_fills": [
+     [
+      "20:20:43",
+      "YES",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "cf_pnl": null,
+    "d_cost": "0.8200",
+    "d_fills": [
+     [
+      "20:20:43",
+      "YES",
+      "0.2100",
+      "2"
+     ],
+     [
+      "20:20:43",
+      "YES",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:20:37 NOT SENT by the brain: YES 0.2100 x2 [exact; sub_plan]"
+    ],
+    "settle_yes": null,
+    "slug": "atc-lal-esp-get-2026-11-30-get"
+   }
+  ],
+  "totals": {
+   "cf": "-4.90000",
+   "cf_cost": "5.30000",
+   "cf_open": "0.4000",
+   "d": "-6.952400",
+   "d_cost": "15.152400",
+   "d_open": "2.2000"
+  },
+  "variant": "selection"
+ },
+ "selection_state_prior:hi": {
+  "edge_mode": "hi",
+  "fills": [
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
+  "jump_rates_sport_phase": {
+   "atp|live": {
+    "jumps": 477.0,
+    "obs_h": 9.524,
+    "per_h": 50.1
+   },
+   "atp|pregame": {
+    "jumps": null,
+    "obs_h": 0.781,
+    "per_h": 0.0
+   },
+   "atp|unknown": {
+    "jumps": null,
+    "obs_h": 0.067,
+    "per_h": 0.0
+   },
+   "lal|live": {
+    "jumps": 7.0,
+    "obs_h": 0.386,
+    "per_h": 18.1
+   },
+   "lal|pregame": {
+    "jumps": null,
+    "obs_h": 1.099,
+    "per_h": 0.0
+   },
+   "nba|pregame": {
+    "jumps": null,
+    "obs_h": 0.433,
+    "per_h": 0.0
+   },
+   "nba|unknown": {
+    "jumps": null,
+    "obs_h": 0.036,
+    "per_h": 0.0
+   },
+   "nhl|pregame": {
+    "jumps": null,
+    "obs_h": 0.714,
+    "per_h": 0.0
+   },
+   "nhl|unknown": {
+    "jumps": null,
+    "obs_h": 0.053,
+    "per_h": 0.0
+   },
+   "sea|live": {
+    "jumps": 154.0,
+    "obs_h": 2.928,
+    "per_h": 52.6
+   },
+   "sea|pregame": {
+    "jumps": null,
+    "obs_h": 0.781,
+    "per_h": 0.0
+   },
+   "sea|unknown": {
+    "jumps": null,
+    "obs_h": 0.017,
+    "per_h": 0.0
+   },
+   "setkamecz|pregame": {
+    "jumps": 344.0,
+    "obs_h": 4.378,
+    "per_h": 78.6
+   },
+   "setkamecz|unknown": {
+    "jumps": 139.0,
+    "obs_h": 0.206,
+    "per_h": 676.2
+   },
+   "wta|live": {
+    "jumps": 138.0,
+    "obs_h": 4.069,
+    "per_h": 33.9
+   },
+   "wta|unknown": {
+    "jumps": null,
+    "obs_h": 0.047,
+    "per_h": 0.0
+   }
+  },
+  "learned_as_current_era": {
+   "atp": {
+    "est": 0.01,
+    "mean": 0.014,
+    "n": 7.6173,
+    "n_cur": 1.9933
+   },
+   "atp|live": {
+    "est": 0.01,
+    "mean": 0.014,
+    "n": 7.6173,
+    "n_cur": 1.9933
+   },
+   "atp|live|L1": {
+    "est": 0.01,
+    "mean": 0.095,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "atp|live|L3": {
+    "est": 0.01,
+    "mean": -0.035,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal|live": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal|live|L3": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "setkamecz": {
+    "est": 0.01,
+    "mean": 0.0028,
+    "n": 3.8598,
+    "n_cur": 2.9968
+   },
+   "setkamecz|pregame": {
+    "est": 0.01,
+    "mean": 0.0013,
+    "n": 3.6876,
+    "n_cur": 2.9968
+   },
+   "setkamecz|pregame|L0": {
+    "est": 0.01,
+    "mean": 0.0033,
+    "n": 2.9968,
+    "n_cur": 2.9968
+   },
+   "st|all": {
+    "est": 0.01,
+    "mean": 0.0042,
+    "n": 5.9584,
+    "n_cur": 5.9584
+   },
+   "st|stable": {
+    "est": 0.01,
+    "mean": 0.0042,
+    "n": 5.9584,
+    "n_cur": 5.9584
+   }
+  },
+  "learned_px": {
+   "*|35to65": {
+    "est": 0.0,
+    "mean": 0.45397,
+    "n": 2.0,
+    "n_cur": 2.0,
+    "raw": 2,
+    "raw_old": 0,
+    "t": 1796064865.942
+   },
+   "atp|35to65": {
+    "est": 0.0,
+    "mean": 0.455,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796063891.544
+   },
+   "setkamecz|35to65": {
+    "est": 0.0,
+    "mean": 0.452941,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796064865.942
+   }
+  },
+  "learned_state": {
+   "st|all": {
+    "est": 0.01,
+    "mean": 0.004153,
+    "n": 5.958436,
+    "n_cur": 5.958436,
+    "raw": 6,
+    "raw_old": 0,
+    "t": 1796070043.644
+   },
+   "st|stable": {
+    "est": 0.01,
+    "mean": 0.004153,
+    "n": 5.958436,
+    "n_cur": 5.958436,
+    "raw": 6,
+    "raw_old": 0,
+    "t": 1796070043.644
+   }
+  },
+  "stats": {
+   "act_why": {
+    "admitted_set": 76,
+    "hold": 153,
+    "policy:retain_valid": 1,
+    "sub_plan": 79
+   },
+   "ambiguous": 91,
+   "ambiguous_fills": [
+    "E1RR330G15P7",
+    "E1RXKNX035P6",
+    "E1T7VMAG15P5",
+    "E1T7VX5G15P4",
+    "E1T8822015P8"
+   ],
+   "bounded_certain": 129,
+   "cf_cancels_mandatory": 222,
+   "cf_closed_sync": 50,
+   "cf_orders": 278,
+   "d_cancels": 571,
+   "d_orders": 683,
+   "decisions": 309,
+   "disc_cancels": 0,
+   "exact": 89,
+   "inventory": {
+    "add": 28
+   },
+   "not_sent": {
+    "hold": 264,
+    "policy:retain_valid": 2,
+    "sub_plan": 139
+   },
+   "smaller": 0,
+   "unknown_as_d": 0
+  },
+  "table": [
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.5400",
+    "d_fills": [
+     [
+      "16:46:26",
+      "YES",
+      "0.2700",
+      "2"
+     ]
+    ],
+    "d_pnl": "-0.5400",
+    "notes": [
+     "16:46:21 NOT SENT by the brain: YES 0.2700 x2 [ambiguous; sub_plan]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-wta-darkho-jespon-2026-11-29"
+   },
+   {
+    "cf_cost": "1.4600",
+    "cf_fills": [
+     [
+      "17:00:22",
+      "NO",
+      "0.7300",
+      "2"
+     ]
+    ],
+    "cf_pnl": "0.5400",
+    "d_cost": "2.9000",
+    "d_fills": [
+     [
+      "17:00:22",
+      "NO",
+      "0.7300",
+      "2"
+     ],
+     [
+      "17:00:22",
+      "NO",
+      "0.7200",
+      "2"
+     ]
+    ],
+    "d_pnl": "1.1000",
+    "notes": [
+     "16:58:43 NOT SENT by the brain: NO 0.7200 x2 [bounded_certain; hold]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-atp-willei-dieflo-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.5000",
+    "d_fills": [
+     [
+      "17:52:51",
+      "NO",
+      "0.2500",
+      "2"
+     ]
+    ],
+    "d_pnl": "-0.5000",
+    "notes": [
+     "17:52:47 NOT SENT by the brain: NO 0.2500 x2 [bounded_certain; hold]"
+    ],
+    "settle_yes": "1",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata"
+   },
+   {
+    "cf_cost": "3.08000",
+    "cf_fills": [
+     [
+      "18:31:05",
+      "NO",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:31:05",
+      "NO",
+      "0.4500",
+      "1.8"
+     ],
+     [
+      "18:31:32",
+      "NO",
+      "0.4500",
+      "0.2"
+     ],
+     [
+      "18:32:01",
+      "NO",
+      "0.4500",
+      "0.9"
+     ],
+     [
+      "18:54:41",
+      "NO",
+      "0.4500",
+      "1.9"
+     ]
+    ],
+    "cf_pnl": "-3.08000",
+    "d_cost": "3.08000",
+    "d_fills": [
+     [
+      "18:31:05",
+      "NO",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:31:05",
+      "NO",
+      "0.4500",
+      "1.8"
+     ],
+     [
+      "18:31:32",
+      "NO",
+      "0.4500",
+      "0.2"
+     ],
+     [
+      "18:32:01",
+      "NO",
+      "0.4500",
+      "0.9"
+     ],
+     [
+      "18:54:41",
+      "NO",
+      "0.4500",
+      "1.9"
+     ]
+    ],
+    "d_pnl": "-3.08000",
+    "notes": [],
+    "settle_yes": "1",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30"
+   },
+   {
+    "cf_cost": "1.8200",
+    "cf_fills": [
+     [
+      "18:38:12",
+      "YES",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4500",
+      "2"
+     ]
+    ],
+    "cf_pnl": "-1.8200",
+    "d_cost": "3.6400",
+    "d_fills": [
+     [
+      "18:38:12",
+      "YES",
+      "0.4400",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4700",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4500",
+      "2"
+     ]
+    ],
+    "d_pnl": "-3.6400",
+    "notes": [
+     "18:37:46 NOT SENT by the brain: YES 0.4400 x2 [exact; hold]",
+     "18:38:07 NOT SENT by the brain: YES 0.4700 x2 [exact; sub_plan]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "1.8600",
+    "d_fills": [
+     [
+      "19:27:19",
+      "YES",
+      "0.2900",
+      "2"
+     ],
+     [
+      "19:27:19",
+      "NO",
+      "0.6400",
+      "2"
+     ]
+    ],
+    "d_pnl": "0.1400",
+    "notes": [
+     "19:27:13 NOT SENT by the brain: YES 0.2900 x2 [exact; hold]",
+     "19:27:17 NOT SENT by the brain: NO 0.6400 x2 [exact; hold]"
+    ],
+    "settle_yes": "1",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.432400",
+    "d_fills": [
+     [
+      "19:50:13",
+      "YES",
+      "0.4700",
+      "0.92"
+     ]
+    ],
+    "d_pnl": "-0.432400",
+    "notes": [
+     "19:38:37 NOT SENT by the brain: YES 0.4700 x2 [exact; hold]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": null,
+    "d_cost": "0.4000",
+    "d_fills": [
+     [
+      "20:13:35",
+      "NO",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:13:29 NOT SENT by the brain: NO 0.2000 x2 [bounded_certain; hold]"
+    ],
+    "settle_yes": null,
+    "slug": "aec-atp-alvmez-stehai-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": null,
+    "d_cost": "0.9800",
+    "d_fills": [
+     [
+      "20:16:48",
+      "YES",
+      "0.2500",
+      "2"
+     ],
+     [
+      "20:16:48",
+      "YES",
+      "0.2400",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:16:33 NOT SENT by the brain: YES 0.2500 x2 [exact; hold]",
+     "20:16:34 NOT SENT by the brain: YES 0.2400 x2 [exact; hold]"
+    ],
+    "settle_yes": null,
+    "slug": "aec-wta-manleo-teokos-2026-11-29"
+   },
+   {
+    "cf_cost": "0.4000",
+    "cf_fills": [
+     [
+      "20:20:43",
+      "YES",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "cf_pnl": null,
+    "d_cost": "0.8200",
+    "d_fills": [
+     [
+      "20:20:43",
+      "YES",
+      "0.2100",
+      "2"
+     ],
+     [
+      "20:20:43",
+      "YES",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:20:37 NOT SENT by the brain: YES 0.2100 x2 [exact; sub_plan]"
+    ],
+    "settle_yes": null,
+    "slug": "atc-lal-esp-get-2026-11-30-get"
+   }
+  ],
+  "totals": {
+   "cf": "-4.36000",
+   "cf_cost": "6.76000",
+   "cf_open": "0.4000",
+   "d": "-6.952400",
+   "d_cost": "15.152400",
+   "d_open": "2.2000"
+  },
+  "variant": "selection_state_prior"
+ },
+ "selection_state_prior:lo": {
+  "edge_mode": "lo",
+  "fills": [
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
+  "jump_rates_sport_phase": {
+   "atp|live": {
+    "jumps": 477.0,
+    "obs_h": 9.524,
+    "per_h": 50.1
+   },
+   "atp|pregame": {
+    "jumps": null,
+    "obs_h": 0.781,
+    "per_h": 0.0
+   },
+   "atp|unknown": {
+    "jumps": null,
+    "obs_h": 0.067,
+    "per_h": 0.0
+   },
+   "lal|live": {
+    "jumps": 7.0,
+    "obs_h": 0.386,
+    "per_h": 18.1
+   },
+   "lal|pregame": {
+    "jumps": null,
+    "obs_h": 1.099,
+    "per_h": 0.0
+   },
+   "nba|pregame": {
+    "jumps": null,
+    "obs_h": 0.433,
+    "per_h": 0.0
+   },
+   "nba|unknown": {
+    "jumps": null,
+    "obs_h": 0.036,
+    "per_h": 0.0
+   },
+   "nhl|pregame": {
+    "jumps": null,
+    "obs_h": 0.714,
+    "per_h": 0.0
+   },
+   "nhl|unknown": {
+    "jumps": null,
+    "obs_h": 0.053,
+    "per_h": 0.0
+   },
+   "sea|live": {
+    "jumps": 154.0,
+    "obs_h": 2.928,
+    "per_h": 52.6
+   },
+   "sea|pregame": {
+    "jumps": null,
+    "obs_h": 0.781,
+    "per_h": 0.0
+   },
+   "sea|unknown": {
+    "jumps": null,
+    "obs_h": 0.017,
+    "per_h": 0.0
+   },
+   "setkamecz|pregame": {
+    "jumps": 344.0,
+    "obs_h": 4.378,
+    "per_h": 78.6
+   },
+   "setkamecz|unknown": {
+    "jumps": 139.0,
+    "obs_h": 0.206,
+    "per_h": 676.2
+   },
+   "wta|live": {
+    "jumps": 138.0,
+    "obs_h": 4.069,
+    "per_h": 33.9
+   },
+   "wta|unknown": {
+    "jumps": null,
+    "obs_h": 0.047,
+    "per_h": 0.0
+   }
+  },
+  "learned_as_current_era": {
+   "atp": {
+    "est": 0.01,
+    "mean": 0.0214,
+    "n": 6.624,
+    "n_cur": 1.0
+   },
+   "atp|live": {
+    "est": 0.01,
+    "mean": 0.0214,
+    "n": 6.624,
+    "n_cur": 1.0
+   },
+   "atp|live|L1": {
+    "est": 0.01,
+    "mean": 0.095,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal|live": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal|live|L3": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "setkamecz": {
+    "est": 0.01,
+    "mean": 0.0032,
+    "n": 1.863,
+    "n_cur": 1.0
+   },
+   "setkamecz|pregame": {
+    "est": 0.01,
+    "mean": -0.0001,
+    "n": 1.6908,
+    "n_cur": 1.0
+   },
+   "setkamecz|pregame|L0": {
+    "est": 0.01,
+    "mean": 0.005,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "st|all": {
+    "est": 0.01,
+    "mean": 0.0182,
+    "n": 2.9871,
+    "n_cur": 2.9871
+   },
+   "st|stable": {
+    "est": 0.01,
+    "mean": 0.0182,
+    "n": 2.9871,
+    "n_cur": 2.9871
+   }
+  },
+  "learned_px": {
+   "*|35to65": {
+    "est": 0.0,
+    "mean": 0.4525,
+    "n": 2.0,
+    "n_cur": 2.0,
+    "raw": 2,
+    "raw_old": 0,
+    "t": 1796064865.942
+   },
+   "atp|35to65": {
+    "est": 0.0,
+    "mean": 0.455,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796063891.544
+   },
+   "setkamecz|35to65": {
+    "est": 0.0,
+    "mean": 0.45,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796064865.942
+   }
+  },
+  "learned_state": {
+   "st|all": {
+    "est": 0.01,
+    "mean": 0.018179,
+    "n": 2.987077,
+    "n_cur": 2.987077,
+    "raw": 3,
+    "raw_old": 0,
+    "t": 1796070043.644
+   },
+   "st|stable": {
+    "est": 0.01,
+    "mean": 0.018179,
+    "n": 2.987077,
+    "n_cur": 2.987077,
+    "raw": 3,
+    "raw_old": 0,
+    "t": 1796070043.644
+   }
+  },
+  "stats": {
+   "act_why": {
+    "admitted_set": 48,
+    "hold": 236,
+    "policy:retain_valid": 1,
+    "sub_plan": 24
+   },
+   "ambiguous": 98,
+   "ambiguous_fills": [
+    "E1RR330G15P7",
+    "E1RXKNX035P6",
+    "E1RXR3MG15P7",
+    "E1T7VMAG15P5",
+    "E1T7VX5G15P4",
+    "E1T8822015P8"
+   ],
+   "bounded_certain": 122,
+   "cf_cancels_mandatory": 101,
+   "cf_closed_sync": 39,
+   "cf_orders": 143,
+   "d_cancels": 571,
+   "d_orders": 683,
+   "decisions": 309,
+   "disc_cancels": 0,
+   "exact": 89,
+   "inventory": {},
+   "not_sent": {
+    "hold": 488,
+    "policy:retain_valid": 2,
+    "sub_plan": 50
+   },
+   "smaller": 0,
+   "unknown_as_d": 0
+  },
+  "table": [
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.5400",
+    "d_fills": [
+     [
+      "16:46:26",
+      "YES",
+      "0.2700",
+      "2"
+     ]
+    ],
+    "d_pnl": "-0.5400",
+    "notes": [
+     "16:46:21 NOT SENT by the brain: YES 0.2700 x2 [ambiguous; hold]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-wta-darkho-jespon-2026-11-29"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "2.9000",
+    "d_fills": [
+     [
+      "17:00:22",
+      "NO",
+      "0.7300",
+      "2"
+     ],
+     [
+      "17:00:22",
+      "NO",
+      "0.7200",
+      "2"
+     ]
+    ],
+    "d_pnl": "1.1000",
+    "notes": [
+     "16:58:25 NOT SENT by the brain: NO 0.7300 x2 [ambiguous; hold]",
+     "16:58:43 NOT SENT by the brain: NO 0.7200 x2 [ambiguous; hold]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-atp-willei-dieflo-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.5000",
+    "d_fills": [
+     [
+      "17:52:51",
+      "NO",
+      "0.2500",
+      "2"
+     ]
+    ],
+    "d_pnl": "-0.5000",
+    "notes": [
+     "17:52:47 NOT SENT by the brain: NO 0.2500 x2 [bounded_certain; hold]"
+    ],
+    "settle_yes": "1",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata"
+   },
+   {
+    "cf_cost": "0.85500",
+    "cf_fills": [
+     [
+      "18:54:41",
+      "NO",
+      "0.4500",
+      "1.9"
+     ]
+    ],
+    "cf_pnl": "-0.85500",
+    "d_cost": "3.08000",
+    "d_fills": [
+     [
+      "18:31:05",
+      "NO",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:31:05",
+      "NO",
+      "0.4500",
+      "1.8"
+     ],
+     [
+      "18:31:32",
+      "NO",
+      "0.4500",
+      "0.2"
+     ],
+     [
+      "18:32:01",
+      "NO",
+      "0.4500",
+      "0.9"
+     ],
+     [
+      "18:54:41",
+      "NO",
+      "0.4500",
+      "1.9"
+     ]
+    ],
+    "d_pnl": "-3.08000",
+    "notes": [
+     "18:30:42 NOT SENT by the brain: NO 0.4600 x2 [ambiguous; hold]",
+     "18:30:44 NOT SENT by the brain: NO 0.4500 x2 [ambiguous; hold]",
+     "18:31:33 NOT SENT by the brain: NO 0.4500 x1 [ambiguous; hold]"
+    ],
+    "settle_yes": "1",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30"
+   },
+   {
+    "cf_cost": "1.8200",
+    "cf_fills": [
+     [
+      "18:38:12",
+      "YES",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4500",
+      "2"
+     ]
+    ],
+    "cf_pnl": "-1.8200",
+    "d_cost": "3.6400",
+    "d_fills": [
+     [
+      "18:38:12",
+      "YES",
+      "0.4400",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4700",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4500",
+      "2"
+     ]
+    ],
+    "d_pnl": "-3.6400",
+    "notes": [
+     "18:37:46 NOT SENT by the brain: YES 0.4400 x2 [exact; hold]",
+     "18:38:07 NOT SENT by the brain: YES 0.4700 x2 [exact; sub_plan]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "1.8600",
+    "d_fills": [
+     [
+      "19:27:19",
+      "YES",
+      "0.2900",
+      "2"
+     ],
+     [
+      "19:27:19",
+      "NO",
+      "0.6400",
+      "2"
+     ]
+    ],
+    "d_pnl": "0.1400",
+    "notes": [
+     "19:27:13 NOT SENT by the brain: YES 0.2900 x2 [exact; hold]",
+     "19:27:17 NOT SENT by the brain: NO 0.6400 x2 [exact; hold]"
+    ],
+    "settle_yes": "1",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.432400",
+    "d_fills": [
+     [
+      "19:50:13",
+      "YES",
+      "0.4700",
+      "0.92"
+     ]
+    ],
+    "d_pnl": "-0.432400",
+    "notes": [
+     "19:38:37 NOT SENT by the brain: YES 0.4700 x2 [exact; hold]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": null,
+    "d_cost": "0.4000",
+    "d_fills": [
+     [
+      "20:13:35",
+      "NO",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:13:29 NOT SENT by the brain: NO 0.2000 x2 [bounded_certain; hold]"
+    ],
+    "settle_yes": null,
+    "slug": "aec-atp-alvmez-stehai-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": null,
+    "d_cost": "0.9800",
+    "d_fills": [
+     [
+      "20:16:48",
+      "YES",
+      "0.2500",
+      "2"
+     ],
+     [
+      "20:16:48",
+      "YES",
+      "0.2400",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:16:33 NOT SENT by the brain: YES 0.2500 x2 [exact; hold]",
+     "20:16:34 NOT SENT by the brain: YES 0.2400 x2 [exact; hold]"
+    ],
+    "settle_yes": null,
+    "slug": "aec-wta-manleo-teokos-2026-11-29"
+   },
+   {
+    "cf_cost": "0.4000",
+    "cf_fills": [
+     [
+      "20:20:43",
+      "YES",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "cf_pnl": null,
+    "d_cost": "0.8200",
+    "d_fills": [
+     [
+      "20:20:43",
+      "YES",
+      "0.2100",
+      "2"
+     ],
+     [
+      "20:20:43",
+      "YES",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:20:37 NOT SENT by the brain: YES 0.2100 x2 [exact; sub_plan]"
+    ],
+    "settle_yes": null,
+    "slug": "atc-lal-esp-get-2026-11-30-get"
+   }
+  ],
+  "totals": {
+   "cf": "-2.67500",
+   "cf_cost": "3.07500",
+   "cf_open": "0.4000",
+   "d": "-6.952400",
+   "d_cost": "15.152400",
+   "d_open": "2.2000"
+  },
+  "variant": "selection_state_prior"
+ },
+ "selection_state_prior:mid": {
+  "edge_mode": "mid",
+  "fills": [
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
+  "jump_rates_sport_phase": {
+   "atp|live": {
+    "jumps": 477.0,
+    "obs_h": 9.524,
+    "per_h": 50.1
+   },
+   "atp|pregame": {
+    "jumps": null,
+    "obs_h": 0.781,
+    "per_h": 0.0
+   },
+   "atp|unknown": {
+    "jumps": null,
+    "obs_h": 0.067,
+    "per_h": 0.0
+   },
+   "lal|live": {
+    "jumps": 7.0,
+    "obs_h": 0.386,
+    "per_h": 18.1
+   },
+   "lal|pregame": {
+    "jumps": null,
+    "obs_h": 1.099,
+    "per_h": 0.0
+   },
+   "nba|pregame": {
+    "jumps": null,
+    "obs_h": 0.433,
+    "per_h": 0.0
+   },
+   "nba|unknown": {
+    "jumps": null,
+    "obs_h": 0.036,
+    "per_h": 0.0
+   },
+   "nhl|pregame": {
+    "jumps": null,
+    "obs_h": 0.714,
+    "per_h": 0.0
+   },
+   "nhl|unknown": {
+    "jumps": null,
+    "obs_h": 0.053,
+    "per_h": 0.0
+   },
+   "sea|live": {
+    "jumps": 154.0,
+    "obs_h": 2.928,
+    "per_h": 52.6
+   },
+   "sea|pregame": {
+    "jumps": null,
+    "obs_h": 0.781,
+    "per_h": 0.0
+   },
+   "sea|unknown": {
+    "jumps": null,
+    "obs_h": 0.017,
+    "per_h": 0.0
+   },
+   "setkamecz|pregame": {
+    "jumps": 344.0,
+    "obs_h": 4.378,
+    "per_h": 78.6
+   },
+   "setkamecz|unknown": {
+    "jumps": 139.0,
+    "obs_h": 0.206,
+    "per_h": 676.2
+   },
+   "wta|live": {
+    "jumps": 138.0,
+    "obs_h": 4.069,
+    "per_h": 33.9
+   },
+   "wta|unknown": {
+    "jumps": null,
+    "obs_h": 0.047,
+    "per_h": 0.0
+   }
+  },
+  "learned_as_current_era": {
+   "atp": {
+    "est": 0.01,
+    "mean": 0.0214,
+    "n": 6.624,
+    "n_cur": 1.0
+   },
+   "atp|live": {
+    "est": 0.01,
+    "mean": 0.0214,
+    "n": 6.624,
+    "n_cur": 1.0
+   },
+   "atp|live|L1": {
+    "est": 0.01,
+    "mean": 0.095,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal|live": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "lal|live|L3": {
+    "est": 0.01,
+    "mean": -0.045,
+    "n": 1.0,
+    "n_cur": 1.0
+   },
+   "setkamecz": {
+    "est": 0.01,
+    "mean": 0.0028,
+    "n": 3.8598,
+    "n_cur": 2.9968
+   },
+   "setkamecz|pregame": {
+    "est": 0.01,
+    "mean": 0.0013,
+    "n": 3.6876,
+    "n_cur": 2.9968
+   },
+   "setkamecz|pregame|L0": {
+    "est": 0.01,
+    "mean": 0.0033,
+    "n": 2.9968,
+    "n_cur": 2.9968
+   },
+   "st|all": {
+    "est": 0.01,
+    "mean": 0.0119,
+    "n": 4.9721,
+    "n_cur": 4.9721
+   },
+   "st|stable": {
+    "est": 0.01,
+    "mean": 0.0119,
+    "n": 4.9721,
+    "n_cur": 4.9721
+   }
+  },
+  "learned_px": {
+   "*|35to65": {
+    "est": 0.0,
+    "mean": 0.45397,
+    "n": 2.0,
+    "n_cur": 2.0,
+    "raw": 2,
+    "raw_old": 0,
+    "t": 1796064865.942
+   },
+   "atp|35to65": {
+    "est": 0.0,
+    "mean": 0.455,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796063891.544
+   },
+   "setkamecz|35to65": {
+    "est": 0.0,
+    "mean": 0.452941,
+    "n": 1.0,
+    "n_cur": 1.0,
+    "raw": 1,
+    "raw_old": 0,
+    "t": 1796064865.942
+   }
+  },
+  "learned_state": {
+   "st|all": {
+    "est": 0.01,
+    "mean": 0.01192,
+    "n": 4.97212,
+    "n_cur": 4.97212,
+    "raw": 5,
+    "raw_old": 0,
+    "t": 1796070043.644
+   },
+   "st|stable": {
+    "est": 0.01,
+    "mean": 0.01192,
+    "n": 4.97212,
+    "n_cur": 4.97212,
+    "raw": 5,
+    "raw_old": 0,
+    "t": 1796070043.644
+   }
+  },
+  "stats": {
+   "act_why": {
+    "admitted_set": 49,
+    "as_D:edge_unknown": 70,
+    "hold": 163,
+    "policy:retain_valid": 1,
+    "sub_plan": 26
+   },
+   "ambiguous": 92,
+   "ambiguous_fills": [
+    "E1RR330G15P7",
+    "E1RXKNX035P6",
+    "E1RXR3MG15P7",
+    "E1T7VMAG15P5",
+    "E1T7VX5G15P4",
+    "E1T8822015P8"
+   ],
+   "bounded_certain": 128,
+   "cf_cancels_mandatory": 302,
+   "cf_closed_sync": 50,
+   "cf_orders": 357,
+   "d_cancels": 571,
+   "d_orders": 683,
+   "decisions": 309,
+   "disc_cancels": 0,
+   "exact": 89,
+   "inventory": {
+    "add": 9
+   },
+   "not_sent": {
+    "hold": 275,
+    "policy:retain_valid": 2,
+    "sub_plan": 49
+   },
+   "smaller": 0,
+   "unknown_as_d": 70
+  },
+  "table": [
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.5400",
+    "d_fills": [
+     [
+      "16:46:26",
+      "YES",
+      "0.2700",
+      "2"
+     ]
+    ],
+    "d_pnl": "-0.5400",
+    "notes": [
+     "16:46:21 NOT SENT by the brain: YES 0.2700 x2 [ambiguous; sub_plan]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-wta-darkho-jespon-2026-11-29"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "2.9000",
+    "d_fills": [
+     [
+      "17:00:22",
+      "NO",
+      "0.7300",
+      "2"
+     ],
+     [
+      "17:00:22",
+      "NO",
+      "0.7200",
+      "2"
+     ]
+    ],
+    "d_pnl": "1.1000",
+    "notes": [
+     "16:58:25 NOT SENT by the brain: NO 0.7300 x2 [ambiguous; hold]",
+     "16:58:43 NOT SENT by the brain: NO 0.7200 x2 [ambiguous; hold]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-atp-willei-dieflo-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.5000",
+    "d_fills": [
+     [
+      "17:52:51",
+      "NO",
+      "0.2500",
+      "2"
+     ]
+    ],
+    "d_pnl": "-0.5000",
+    "notes": [
+     "17:52:47 NOT SENT by the brain: NO 0.2500 x2 [bounded_certain; hold]"
+    ],
+    "settle_yes": "1",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata"
+   },
+   {
+    "cf_cost": "3.08000",
+    "cf_fills": [
+     [
+      "18:31:05",
+      "NO",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:31:05",
+      "NO",
+      "0.4500",
+      "1.8"
+     ],
+     [
+      "18:31:32",
+      "NO",
+      "0.4500",
+      "0.2"
+     ],
+     [
+      "18:32:01",
+      "NO",
+      "0.4500",
+      "0.9"
+     ],
+     [
+      "18:54:41",
+      "NO",
+      "0.4500",
+      "1.9"
+     ]
+    ],
+    "cf_pnl": "-3.08000",
+    "d_cost": "3.08000",
+    "d_fills": [
+     [
+      "18:31:05",
+      "NO",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:31:05",
+      "NO",
+      "0.4500",
+      "1.8"
+     ],
+     [
+      "18:31:32",
+      "NO",
+      "0.4500",
+      "0.2"
+     ],
+     [
+      "18:32:01",
+      "NO",
+      "0.4500",
+      "0.9"
+     ],
+     [
+      "18:54:41",
+      "NO",
+      "0.4500",
+      "1.9"
+     ]
+    ],
+    "d_pnl": "-3.08000",
+    "notes": [],
+    "settle_yes": "1",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30"
+   },
+   {
+    "cf_cost": "1.8200",
+    "cf_fills": [
+     [
+      "18:38:12",
+      "YES",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4500",
+      "2"
+     ]
+    ],
+    "cf_pnl": "-1.8200",
+    "d_cost": "3.6400",
+    "d_fills": [
+     [
+      "18:38:12",
+      "YES",
+      "0.4400",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4700",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4600",
+      "2"
+     ],
+     [
+      "18:38:12",
+      "YES",
+      "0.4500",
+      "2"
+     ]
+    ],
+    "d_pnl": "-3.6400",
+    "notes": [
+     "18:37:46 NOT SENT by the brain: YES 0.4400 x2 [exact; hold]",
+     "18:38:07 NOT SENT by the brain: YES 0.4700 x2 [exact; sub_plan]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "1.8600",
+    "d_fills": [
+     [
+      "19:27:19",
+      "YES",
+      "0.2900",
+      "2"
+     ],
+     [
+      "19:27:19",
+      "NO",
+      "0.6400",
+      "2"
+     ]
+    ],
+    "d_pnl": "0.1400",
+    "notes": [
+     "19:27:13 NOT SENT by the brain: YES 0.2900 x2 [exact; hold]",
+     "19:27:17 NOT SENT by the brain: NO 0.6400 x2 [exact; hold]"
+    ],
+    "settle_yes": "1",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": "0",
+    "d_cost": "0.432400",
+    "d_fills": [
+     [
+      "19:50:13",
+      "YES",
+      "0.4700",
+      "0.92"
+     ]
+    ],
+    "d_pnl": "-0.432400",
+    "notes": [
+     "19:38:37 NOT SENT by the brain: YES 0.4700 x2 [exact; hold]"
+    ],
+    "settle_yes": "0",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": null,
+    "d_cost": "0.4000",
+    "d_fills": [
+     [
+      "20:13:35",
+      "NO",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:13:29 NOT SENT by the brain: NO 0.2000 x2 [bounded_certain; hold]"
+    ],
+    "settle_yes": null,
+    "slug": "aec-atp-alvmez-stehai-2026-11-30"
+   },
+   {
+    "cf_cost": "0",
+    "cf_fills": [],
+    "cf_pnl": null,
+    "d_cost": "0.9800",
+    "d_fills": [
+     [
+      "20:16:48",
+      "YES",
+      "0.2500",
+      "2"
+     ],
+     [
+      "20:16:48",
+      "YES",
+      "0.2400",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:16:33 NOT SENT by the brain: YES 0.2500 x2 [exact; hold]",
+     "20:16:34 NOT SENT by the brain: YES 0.2400 x2 [exact; hold]"
+    ],
+    "settle_yes": null,
+    "slug": "aec-wta-manleo-teokos-2026-11-29"
+   },
+   {
+    "cf_cost": "0.4000",
+    "cf_fills": [
+     [
+      "20:20:43",
+      "YES",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "cf_pnl": null,
+    "d_cost": "0.8200",
+    "d_fills": [
+     [
+      "20:20:43",
+      "YES",
+      "0.2100",
+      "2"
+     ],
+     [
+      "20:20:43",
+      "YES",
+      "0.2000",
+      "2"
+     ]
+    ],
+    "d_pnl": null,
+    "notes": [
+     "20:20:37 NOT SENT by the brain: YES 0.2100 x2 [exact; sub_plan]"
+    ],
+    "settle_yes": null,
+    "slug": "atc-lal-esp-get-2026-11-30-get"
+   }
+  ],
+  "totals": {
+   "cf": "-4.90000",
+   "cf_cost": "5.30000",
+   "cf_open": "0.4000",
+   "d": "-6.952400",
+   "d_cost": "15.152400",
+   "d_open": "2.2000"
+  },
+  "variant": "selection_state_prior"
+ },
  "sweep_k0:hi": {
   "edge_mode": "hi",
+  "fills": [
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -6851,6 +13949,8 @@
     "n_cur": 1.0
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 141,
@@ -7238,6 +14338,197 @@
  },
  "sweep_k0:lo": {
   "edge_mode": "lo",
+  "fills": [
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -7376,6 +14667,8 @@
     "n_cur": 1.0
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 63,
@@ -7728,6 +15021,197 @@
  },
  "sweep_k0:mid": {
   "edge_mode": "mid",
+  "fills": [
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RR330G15P7",
+    "px": "0.2700",
+    "side": "YES",
+    "slug": "aec-wta-darkho-jespon-2026-11-29",
+    "t": "2026-11-30T16:46:26.043422+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXKNX035P6",
+    "px": "0.7300",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221045+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1RXR3MG15P7",
+    "px": "0.7200",
+    "side": "NO",
+    "slug": "aec-atp-willei-dieflo-2026-11-30",
+    "t": "2026-11-30T17:00:22.221767+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1SPG4V055P1",
+    "px": "0.2500",
+    "side": "NO",
+    "slug": "atc-sea-lec-ata-2026-11-30-ata",
+    "t": "2026-11-30T17:52:51.106833+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1T7VMAG15P5",
+    "px": "0.4600",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.528888+00:00"
+   },
+   {
+    "cf_qty": "1.8",
+    "d_qty": "1.8",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:05.575122+00:00"
+   },
+   {
+    "cf_qty": "0.2",
+    "d_qty": "0.2",
+    "order_id": "E1T7VX5G15P4",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:31:32.655283+00:00"
+   },
+   {
+    "cf_qty": "0.9",
+    "d_qty": "0.9",
+    "order_id": "E1T8822015P8",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:32:01.757504+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1TB33VG15PA",
+    "px": "0.4400",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534390+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB85WG15P1",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534804+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB8NJ015P2",
+    "px": "0.4600",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.534950+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1TB956015P6",
+    "px": "0.4500",
+    "side": "YES",
+    "slug": "aec-atp-jesflo-patalv-2026-11-30",
+    "t": "2026-11-30T18:38:12.535040+00:00"
+   },
+   {
+    "cf_qty": "1.9",
+    "d_qty": "1.9",
+    "order_id": "E1TJQ1MG15PA",
+    "px": "0.4500",
+    "side": "NO",
+    "slug": "aec-setkamecz-mylmat-mardom-2026-11-30",
+    "t": "2026-11-30T18:54:41.776786+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1QD0015P6",
+    "px": "0.2900",
+    "side": "YES",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.980957+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1V1R8Q015P5",
+    "px": "0.6400",
+    "side": "NO",
+    "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "t": "2026-11-30T19:27:19.982157+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "0.92",
+    "order_id": "E1V6WKAG15P5",
+    "px": "0.4700",
+    "side": "YES",
+    "slug": "aec-setkamecz-mylmat-durrom-2026-11-30",
+    "t": "2026-11-30T19:50:13.078958+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VPX1FG15P1",
+    "px": "0.2000",
+    "side": "NO",
+    "slug": "aec-atp-alvmez-stehai-2026-11-30",
+    "t": "2026-11-30T20:13:35.938558+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRA2YG55P7",
+    "px": "0.2500",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841476+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VRABE015P1",
+    "px": "0.2400",
+    "side": "YES",
+    "slug": "aec-wta-manleo-teokos-2026-11-29",
+    "t": "2026-11-30T20:16:48.841726+00:00"
+   },
+   {
+    "cf_qty": "0",
+    "d_qty": "2",
+    "order_id": "E1VT5K6G15P2",
+    "px": "0.2100",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643291+00:00"
+   },
+   {
+    "cf_qty": "2",
+    "d_qty": "2",
+    "order_id": "E1VT5WK015P6",
+    "px": "0.2000",
+    "side": "YES",
+    "slug": "atc-lal-esp-get-2026-11-30-get",
+    "t": "2026-11-30T20:20:43.643848+00:00"
+   }
+  ],
   "jump_rates_sport_phase": {
    "atp|live": {
     "jumps": 477.0,
@@ -7866,6 +15350,8 @@
     "n_cur": 2.9968
    }
   },
+  "learned_px": {},
+  "learned_state": {},
   "stats": {
    "act_why": {
     "admitted_set": 64,
