@@ -530,6 +530,12 @@ class Venue(FakeVenue):
         return None if b is None else {"bid": b[0], "ask": b[1]}
     def top_depth(self, slug):
         b = self.books.get(slug)
+        if b is not None and os.getenv("AB_BOOK_OWN") == "1" and \
+                getattr(M, "REWARD_LEDGER", False):
+            # as the real Venue.top_depth: the book this depth read
+            # fetched is kept for the reward ledger (no second request)
+            self.__dict__.setdefault("_depth_md", {})[slug] = self.gget(
+                "/v1/markets/%s/book" % slug)["marketData"]
         return None if b is None else {"bid": b[0], "bid_qty": D("500"),
                                        "ask": b[1], "ask_qty": D("500")}
     def status_from(self, o):

@@ -2103,10 +2103,17 @@ if BEST_BID_MODE:
 # the programme minimum) and reconciles venue reward rows PAID / PENDING /
 # SKIPPED exact-once. It reads; it places, cancels, sizes, ranks and blocks
 # nothing, and no gate reads what it writes (book key "reward_ledger").
-# Cost when on: at most one public book read per market per
-# PMUS_REWARD_LEDGER_BOOK_S and one public programme read per
-# PMUS_TWO_SIDED_REWARD_REFRESH_S, never closer than
-# PMUS_REWARD_LEDGER_MIN_GAP_S, skipped (never waited for) otherwise.
+# REQUESTS. Signed: none (the earnings rows are the ones reward_check
+# already reads). Public: the ledger REUSES the book the depth gate already
+# reads (Venue.top_depth, every PMUS_TWO_SIDED_DEPTH_TTL_S per quoted
+# market) and the engine's programme cache; only when neither is fresh
+# enough does it ask for one itself, and then (PMUS_REWARD_LEDGER_FETCH,
+# default 1; 0 = cache only) on ONE short-lived background read at a time,
+# never closer than PMUS_REWARD_LEDGER_MIN_GAP_S apart, through the same
+# public gateway path (route counts, source-IP accounting). The loop never
+# waits for it: no network call is made on the order / cancel path.
+# TIME. A measurement that takes longer than PMUS_REWARD_LEDGER_BUDGET_MS
+# switches the ledger off for PMUS_REWARD_LEDGER_BACKOFF_S (counted).
 # Everything not PAID is labelled THEORETICAL. Lines: REWARD_LEDGER,
 # REWARD_LEDGER_RANK (a report; see PMUS_REWARD_LEDGER_SELECT).
 REWARD_LEDGER = os.getenv("PMUS_REWARD_LEDGER", "0").strip() == "1"
@@ -2118,7 +2125,13 @@ REWARD_LEDGER_SELECT = os.getenv("PMUS_REWARD_LEDGER_SELECT",
 REWARD_LEDGER_LOG_S = float(os.getenv("PMUS_REWARD_LEDGER_LOG_S") or "600")
 REWARD_LEDGER_BOOK_S = float(os.getenv("PMUS_REWARD_LEDGER_BOOK_S") or "30")
 REWARD_LEDGER_MIN_GAP_S = float(os.getenv("PMUS_REWARD_LEDGER_MIN_GAP_S")
-                                or "1")
+                                or "10")
+REWARD_LEDGER_FETCH = os.getenv("PMUS_REWARD_LEDGER_FETCH",
+                                "1").strip() != "0"
+REWARD_LEDGER_BUDGET_MS = float(os.getenv("PMUS_REWARD_LEDGER_BUDGET_MS")
+                                or "25")
+REWARD_LEDGER_BACKOFF_S = float(os.getenv("PMUS_REWARD_LEDGER_BACKOFF_S")
+                                or "60")
 REWARD_LEDGER_MAX_DT_S = float(os.getenv("PMUS_REWARD_LEDGER_MAX_DT_S")
                                or "120")
 REWARD_LEDGER_KEEP_DAYS = int(os.getenv("PMUS_REWARD_LEDGER_KEEP_DAYS")
@@ -3953,6 +3966,9 @@ class Venue:
         try:
             md = (self.gget(f"/v1/markets/{slug}/book") or {}
                   ).get("marketData") or {}
+            if REWARD_LEDGER and md:
+                # the reward ledger reuses this read (no request of its own)
+                self.__dict__.setdefault("_depth_md", {})[slug] = md
 
             def top(rows, best):
                 lv = []
@@ -12951,8 +12967,9 @@ class Engine:
 
     # ---------------------------------------------- PMUS_REWARD_LEDGER
     # Measurement only (see REWARD_LEDGER). Nothing below is reached with
-    # the flag off; nothing below calls the clock (the pass's own `now` is
-    # used), places, cancels or is read by a gate.
+    # the flag off; nothing below reads the engine clock (the pass's own
+    # `now` is used; perf_counter only times the ledger itself), makes a
+    # network call on this loop, places, cancels or is read by a gate.
     @staticmethod
     def _rl_day(now: float) -> tuple:
         """(venue reward date, seconds left in it) at `now`."""
@@ -12967,9 +12984,14 @@ class Engine:
         if m is None:
             m = self.__dict__["_rl"] = {
                 "last": {}, "book": {}, "prog": {}, "req_t": -1e18,
-                "log_t": None, "stats": {"samples": 0, "book_reads": 0,
-                                         "prog_reads": 0, "skipped_reads": 0,
-                                         "errors": 0}}
+                "log_t": None, "inbox": {}, "worker": None,
+                "skip_until": -1e18, "lock": threading.Lock(),
+                "stats": {"samples": 0, "book_cache_hits": 0,
+                          "book_fetches": 0, "prog_cache_hits": 0,
+                          "prog_fetches": 0, "fetch_skipped": 0,
+                          "fetch_errors": 0, "errors": 0,
+                          "budget_overruns": 0, "budget_skips": 0,
+                          "note_ms_max": 0.0, "note_ms_total": 0.0}}
         return m
 
     def _rl_store(self) -> Dict[str, Any]:
@@ -12982,59 +13004,89 @@ class Engine:
         st["v"] = 1
         return st
 
-    def _rl_get(self, path: str, now: float) -> Any:
-        """One public read for the ledger, or None when another ledger read
-        left less than REWARD_LEDGER_MIN_GAP_S ago (skipped, never waited
-        for) or the read failed."""
+    def _rl_fetch(self, kind: str, slug: str, now: float) -> None:
+        """Ask for one public read in the BACKGROUND (never on this loop):
+        at most one at a time, never closer than REWARD_LEDGER_MIN_GAP_S;
+        otherwise skipped and counted. The answer is picked up by a later
+        pass (see _rl_take)."""
         m = self._rl_mem()
-        if now - m["req_t"] < REWARD_LEDGER_MIN_GAP_S:
-            m["stats"]["skipped_reads"] += 1
-            return None
+        w = m["worker"]
+        if not REWARD_LEDGER_FETCH or (w is not None and w.is_alive()) or \
+                now - m["req_t"] < REWARD_LEDGER_MIN_GAP_S:
+            m["stats"]["fetch_skipped"] += 1
+            return
         m["req_t"] = now
+        m["stats"]["book_fetches" if kind == "book" else
+                   "prog_fetches"] += 1
+        path = f"/v1/markets/{slug}/book" if kind == "book" else \
+            "/v1/incentives?symbols=" + __import__(
+                "urllib.parse").parse.quote(slug, safe="")
+
+        def work() -> None:
+            try:
+                d = self.v.gget(path)
+                with m["lock"]:
+                    m["inbox"][(kind, slug)] = d
+            except Exception:                             # noqa: BLE001
+                with m["lock"]:
+                    m["stats"]["fetch_errors"] += 1
+        t = threading.Thread(target=work, daemon=True,
+                             name="reward-ledger-read")
+        m["worker"] = t
         try:
-            return self.v.gget(path)
+            t.start()
         except Exception:                                 # noqa: BLE001
-            m["stats"]["errors"] += 1
-            return None
+            m["worker"] = None
+            m["stats"]["fetch_errors"] += 1
+
+    def _rl_take(self, kind: str, slug: str) -> Any:
+        m = self._rl_mem()
+        with m["lock"]:
+            return m["inbox"].pop((kind, slug), None)
 
     def _rl_programme(self, slug: str, now: float) -> Optional[Dict]:
         """The market's programme for the ledger: the engine's cached read
-        when it has a newer one (no request), else the ledger's own read.
-        The engine's cache is never written here."""
+        whenever it has a newer one (no request), else the answer of the
+        ledger's own background read. The engine's cache is never written
+        here. Known programmes are kept for two missed refreshes."""
         from src import pmus_sports_rewards as R
         m = self._rl_mem()
         ent = m["prog"].get(slug)
         eng = self._prog.get(slug)
         if eng is not None and (ent is None or ent[2] != eng[0]):
             ent = m["prog"][slug] = (now, eng[1], eng[0])
-        if ent is not None and now - ent[0] <= REWARD_REFRESH_S:
-            return ent[1]
-        got = None
-
-        def get(path: str) -> Any:
-            nonlocal got
-            got = self._rl_get(path, now)
-            return got
-        found, _diag = R.fetch_programs(get, [slug])
-        if got is None:
-            # no read: keep what is known up to two missed refreshes
-            return ent[1] if ent is not None and \
-                now - ent[0] <= 2 * REWARD_REFRESH_S else None
-        m["stats"]["prog_reads"] += 1
-        prog = R.build_program_map(found).get(slug)
-        m["prog"][slug] = (now, prog, ent[2] if ent is not None else None)
-        return prog
+            m["stats"]["prog_cache_hits"] += 1
+        d = self._rl_take("prog", slug)
+        if isinstance(d, Mapping):
+            found = {str(p_["marketSlug"]): dict(p_)
+                     for p_ in (d.get("programs") or ())
+                     if isinstance(p_, Mapping) and p_.get("marketSlug")}
+            ent = m["prog"][slug] = (
+                now, R.build_program_map(found).get(slug),
+                ent[2] if ent is not None else None)
+        if ent is None or now - ent[0] > REWARD_REFRESH_S:
+            self._rl_fetch("prog", slug, now)
+        if ent is None or now - ent[0] > 2 * REWARD_REFRESH_S:
+            return None
+        return ent[1]
 
     def _rl_book(self, slug: str, now: float) -> Optional[Mapping]:
+        """The public book for the ledger: the one the depth gate just read
+        (Venue.top_depth keeps it) whenever that is newer, else the answer
+        of the ledger's own background read; None when older than
+        2 x REWARD_LEDGER_BOOK_S."""
         m = self._rl_mem()
         ent = m["book"].get(slug)
+        md = (getattr(self.v, "_depth_md", None) or {}).get(slug)
+        if md and (ent is None or ent[2] is not md):
+            ent = m["book"][slug] = (now, md, md)
+            m["stats"]["book_cache_hits"] += 1
+        d = self._rl_take("book", slug)
+        if isinstance(d, Mapping) and d.get("marketData"):
+            ent = m["book"][slug] = (now, d["marketData"],
+                                     ent[2] if ent is not None else None)
         if ent is None or now - ent[0] >= REWARD_LEDGER_BOOK_S:
-            d = self._rl_get(f"/v1/markets/{slug}/book", now)
-            md = (d or {}).get("marketData") if isinstance(d, Mapping) \
-                else None
-            if md:
-                m["stats"]["book_reads"] += 1
-                ent = m["book"][slug] = (now, md)
+            self._rl_fetch("book", slug, now)
         if ent is None or now - ent[0] > 2 * REWARD_LEDGER_BOOK_S:
             return None
         return ent[1]
@@ -13043,24 +13095,44 @@ class Engine:
                            bbo: Mapping, tick: Any, now: float,
                            join: Optional[Mapping] = None) -> None:
         """One measurement of this market's resting orders (see
-        REWARD_LEDGER). Never raises; never changes an order."""
+        REWARD_LEDGER). Never raises, never changes an order, never makes
+        a network call, and switches itself off for
+        REWARD_LEDGER_BACKOFF_S after a pass over REWARD_LEDGER_BUDGET_MS."""
+        try:
+            m = self._rl_mem()
+            if now < m["skip_until"]:
+                m["stats"]["budget_skips"] += 1
+                return
+        except Exception:                                 # noqa: BLE001
+            return
+        t0 = time.perf_counter()
         try:
             self._reward_ledger_note(slug, mk, bbo, tick, now, join)
         except Exception as exc:                          # noqa: BLE001
-            m = self._rl_mem()
             m["stats"]["errors"] += 1
             m["stats"]["last_error"] = "%s:%s" % (type(exc).__name__,
                                                   str(exc)[:120])
         try:
-            m = self._rl_mem()
             if m["log_t"] is None:
                 m["log_t"] = now
             elif now - m["log_t"] >= REWARD_LEDGER_LOG_S:
                 self.reward_ledger_report(now)
         except Exception as exc:                          # noqa: BLE001
-            self._rl_mem()["stats"]["errors"] += 1
+            m["stats"]["errors"] += 1
+            m["log_t"] = now
             log("REWARD_LEDGER", ok=False,
                 err="%s:%s" % (type(exc).__name__, str(exc)[:160]))
+        try:
+            ms = (time.perf_counter() - t0) * 1000.0
+            st_ = m["stats"]
+            st_["note_ms_max"] = round(max(st_["note_ms_max"], ms), 3)
+            st_["note_ms_total"] = round(st_["note_ms_total"] + ms, 3)
+            if ms > REWARD_LEDGER_BUDGET_MS:
+                st_["budget_overruns"] += 1
+                m["skip_until"] = now + REWARD_LEDGER_BACKOFF_S
+                m["last"].clear()      # nothing accrues across the gap
+        except Exception:                                 # noqa: BLE001
+            pass
 
     def _reward_ledger_note(self, slug: str, mk: Dict[str, Any],
                             bbo: Mapping, tick: Any, now: float,
@@ -13208,19 +13280,23 @@ class Engine:
         self._rl_mem()["stats"]["rows_last"] = n
         self.reward_ledger_report(now)
 
-    def reward_ledger_report(self, now: float) -> Dict[str, Any]:
-        """Log REWARD_LEDGER and REWARD_LEDGER_RANK. Report only."""
+    def reward_ledger_report(self, now: float, emit: bool = True
+                             ) -> Dict[str, Any]:
+        """Log REWARD_LEDGER and REWARD_LEDGER_RANK. Report only. With
+        `emit` False nothing is logged, pruned or stored (the snapshot)."""
         from src import pmus_reward_calibration as RC
         m = self._rl_mem()
         st = self._rl_store()
-        m["log_t"] = now
         day, day_left = self._rl_day(now)
-        keep = sorted(st["periods"])[-max(1, REWARD_LEDGER_KEEP_DAYS):]
-        for d_ in [d_ for d_ in st["periods"] if d_ not in keep]:
-            st["periods"].pop(d_, None)
-        if len(st["rows"]) > 5000:
-            for k in sorted(st["rows"])[:len(st["rows"]) - 5000]:
-                st["rows"].pop(k, None)
+        _log = log if emit else (lambda *a, **k: None)
+        if emit:
+            m["log_t"] = now
+            keep = sorted(st["periods"])[-max(1, REWARD_LEDGER_KEEP_DAYS):]
+            for d_ in [d_ for d_ in st["periods"] if d_ not in keep]:
+                st["periods"].pop(d_, None)
+            if len(st["rows"]) > 5000:
+                for k in sorted(st["rows"])[:len(st["rows"]) - 5000]:
+                    st["rows"].pop(k, None)
         horizon = max(0.0, RN1_REWARD_PROJECT_H) * 3600.0
         w = lock_window()
         if w is not None and float(w[1]) > now:
@@ -13309,7 +13385,7 @@ class Engine:
                     for v in g_.values()), 6),
                 "basis": RA.MIN_SCOPE_BASIS[sc]}
             for sc, g_ in minimum.items()}
-        m["brief"] = {
+        brief = {
             "on": True, "reward_day": day, "periods": len(lines),
             "qualifying_contract_s": round(sum(
                 ln["qualifying_contract_s"] for ln in lines), 1),
@@ -13324,10 +13400,18 @@ class Engine:
             "skipped_usd": rec_["skipped_usd"],
             "calibration_applied": cal["applied"],
             "label": "only paid_usd is money; the rest is THEORETICAL"}
+        if emit:
+            m["brief"] = brief
+        stats = dict(m["stats"])
+        n_ = max(1, stats.get("samples", 0))
+        stats["note_ms_avg"] = round(stats.pop("note_ms_total", 0.0) / n_, 3)
+        stats["public_requests_by_ledger"] = stats["book_fetches"] + \
+            stats["prog_fetches"]
+        stats["signed_requests_by_ledger"] = 0
         shown = sorted(lines, key=lambda ln: (
             -ln["qualifying_contract_s"], -ln["resting_contract_s"],
             ln["slug"]))[:16]
-        log("REWARD_LEDGER", ok=True, reward_day=day,
+        _log("REWARD_LEDGER", ok=True, reward_day=day,
             day_left_h=round(day_left / 3600.0, 3),
             periods=shown, periods_total=len(lines),
             totals={k: round(sum(float(ln[k] or 0.0) for ln in lines), 6)
@@ -13352,7 +13436,7 @@ class Engine:
                 rec_["by_market_day"].items())[-20:]),
             conservative_factor=REWARD_LEDGER_CONS,
             day_offset_h=RN1_REWARD_CAL_DAY_OFFSET_H,
-            stats=dict(m["stats"]),
+            stats=stats,
             unverified=["minimum_aggregation_scope",
                         "reward_row_to_programme_period_mapping",
                         "reward_date_boundary",
@@ -13397,7 +13481,7 @@ class Engine:
                 "rewards": by_mkt.get(slug) or []})
         rk = RA.rank_report(mkts, REWARD_LEDGER_MIN_SCOPE, floor,
                             cal["applied"], buf, groups=chosen)
-        log("REWARD_LEDGER_RANK", reward_day=day, ranked=rk["ranked"][:20],
+        _log("REWARD_LEDGER_RANK", reward_day=day, ranked=rk["ranked"][:20],
             markets=len(rk["ranked"]), concentration=rk["concentration"],
             concentration_by_scope={
                 sc: RA.concentration(
@@ -13414,7 +13498,72 @@ class Engine:
                   "total_unmatched_usd": str(RN1.TOTAL_UNMATCHED_USD)},
             label=rk["label"])
         return {"periods": lines, "minimum": minimum, "reconcile": rec_,
-                "rank": rk}
+                "rank": rk, "reward_day": day, "stats": stats}
+
+    def reward_ledger_snapshot(self, now: Optional[float] = None
+                               ) -> Dict[str, Any]:
+        """THE read-only reward input for any other component (schema v1;
+        analysis/l5/sports/REWARD_LEDGER_ACCESSOR_20261130.md). Per market
+        and programme period of the current reward date: measured
+        qualifying contract-seconds and pool share, the conservative
+        projection, what is PAYABLE under the configured minimum scope
+        (0 below the minimum, 0 for an ineligible period, 0 until the
+        calibration is complete), and the venue's paid / pending / skipped
+        rows. Reads only: no request, no log, no state change; never
+        raises. Flag off or nothing measured: {"on": False/True,
+        "markets": {}}. Only `paid_usd` is money."""
+        out: Dict[str, Any] = {
+            "v": 1, "on": bool(REWARD_LEDGER), "markets": {},
+            "min_scope_assumed": REWARD_LEDGER_MIN_SCOPE,
+            "calibration": {"calibrated": False, "applied": 0.0},
+            "label": "THEORETICAL except paid_usd (venue PAID rows)"}
+        try:
+            if not REWARD_LEDGER or not isinstance(
+                    self.b.d.get("reward_ledger"), dict):
+                return out
+            now = time.time() if now is None else now
+            r = self.reward_ledger_report(now, emit=False)
+            cal = r["reconcile"]["calibration"]
+            day = r["reward_day"]
+            md = r["reconcile"]["by_market_day"]
+            hourly = {x["slug"]: x for x in r["rank"]["ranked"]}
+            out.update(as_of=now, reward_day=day, calibration=cal,
+                       min_scope_basis=RA.MIN_SCOPE_BASIS[
+                           REWARD_LEDGER_MIN_SCOPE],
+                       venue_rows={k: r["reconcile"][k] for k in (
+                           "paid_usd", "pending_usd", "skipped_usd")})
+            for ln in r["periods"]:
+                ok = not ln["below_minimum"] and bool(ln["eligible"])
+                row = md.get("%s|%s" % (day, ln["slug"])) or {}
+                mk_ = out["markets"].setdefault(ln["slug"], {
+                    "periods": [],
+                    "paid_usd": row.get("paid_usd", "0"),
+                    "pending_usd": row.get("pending_usd", "0"),
+                    "skipped_usd": row.get("skipped_usd", "0"),
+                    "payable_usd_per_hour": (hourly.get(ln["slug"]) or {}
+                                             ).get("reward_payable_usd_h",
+                                                   0.0),
+                    "theoretical_usd_per_hour": 0.0})
+                mk_["theoretical_usd_per_hour"] = round(
+                    mk_["theoretical_usd_per_hour"] +
+                    ln["rate_conservative_usd_h"], 6)
+                mk_["periods"].append({
+                    "programId": ln["programId"], "period": ln["period"],
+                    "eligible": bool(ln["eligible"]),
+                    "qualifying_contract_s": ln["qualifying_contract_s"],
+                    "resting_contract_s": ln["resting_contract_s"],
+                    "measured_s": ln["measured_s"],
+                    "avg_pool_share": ln["avg_pool_share"],
+                    "projected_usd": ln["projected_period_usd"],
+                    "below_minimum": ln["below_minimum"],
+                    "minimum_shortfall_usd": ln["minimum_shortfall_usd"],
+                    "payable_usd": round(ln["projected_period_usd"] *
+                                         cal["applied"], 6) if ok else 0.0,
+                    "label": "THEORETICAL"})
+        except Exception as exc:                          # noqa: BLE001
+            out["markets"] = {}
+            out["error"] = "%s:%s" % (type(exc).__name__, str(exc)[:120])
+        return out
 
     def best_bid_qty(self, mk: Mapping[str, Any], side: str, px: D,
                      planned: list, min_qty: Any) -> D:

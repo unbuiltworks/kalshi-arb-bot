@@ -361,12 +361,7 @@ def bb(eng, monkeypatch):
     box = {"prob": dict(PROB), "gets": [], "fail": False}
     monkeypatch.setattr(e, "rn1_directional_prob", lambda slug: box["prob"])
 
-    def gget(path):
-        box["gets"].append(path)
-        if box["fail"]:
-            raise ConnectionError("down")
-        if path.startswith("/v1/incentives"):
-            return PROG
+    def book():
         own = {}
         for o in v.orders.values():
             if o["open"] and o["side"] == "YES":
@@ -374,9 +369,33 @@ def bb(eng, monkeypatch):
         bids = [(D("0.48") - k * D("0.01"),
                  150 + own.get(str(D("0.48") - k * D("0.01")), 0))
                 for k in range(4)]
-        return {"marketData": _book(bids, [(0.50, 300), (0.51, 500)])}
+        return _book(bids, [(0.50, 300), (0.51, 500)])
+
+    def gget(path):
+        box["gets"].append(path)
+        if box["fail"]:
+            raise ConnectionError("down")
+        if path.startswith("/v1/incentives"):
+            return PROG
+        return {"marketData": book()}
+
+    def feed():
+        """What Venue.top_depth does on the depth gate's own book read."""
+        v.__dict__.setdefault("_depth_md", {})[SLUG] = book()
     v.gget = gget
+    box["feed"] = feed
+    box["book"] = book
+    # the engine's own programme cache (select() fills it in production)
+    e._prog[SLUG] = (time.monotonic(), SR.build_program_map(
+        {SLUG: PROG["programs"][0]})[SLUG])
     return e, v, box
+
+
+def _join(e):
+    w = e._rl["worker"]
+    if w is not None:
+        w.join(5)
+        assert not w.is_alive()
 
 
 def _lines(capsys, kind):
@@ -460,7 +479,10 @@ def test_measures_actual_resting_ladder_and_projects_below_minimum(
     mk = e.b.m(SLUG)
     bbo = {"bid": D("0.48"), "ask": D("0.50")}
     t0 = time.time() + 30                    # orders are in the public book
+    prog_before = e._prog[SLUG]
+    box["feed"]()
     e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0)
+    box["feed"]()
     e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0 + 60)
     capsys.readouterr()
     rep = e.reward_ledger_report(t0 + 60)
@@ -492,11 +514,17 @@ def test_measures_actual_resting_ladder_and_projects_below_minimum(
     assert set(led["minimum_by_scope"]) == set(RA.MIN_SCOPES)
     assert D(led["venue_rows"]["paid_usd"]) == 0
     assert led["calibration"]["applied"] == 0.0
-    # one programme read and one book read per note, nothing else
-    assert sum(1 for p in box["gets"] if "incentives" in p) == 1
-    assert sum(1 for p in box["gets"] if p.endswith("/book")) == 2
+    # every book and the programme came from what the engine had already
+    # read: the ledger made NO request of its own, public or signed
+    assert box["gets"] == []
+    st = led["stats"]
+    assert st["book_cache_hits"] == 2 and st["prog_cache_hits"] == 1
+    assert st["book_fetches"] == 0 and st["prog_fetches"] == 0
+    assert st["public_requests_by_ledger"] == 0
+    assert st["signed_requests_by_ledger"] == 0
+    assert st["note_ms_max"] < M.REWARD_LEDGER_BUDGET_MS
     # the engine's own programme cache was not written by the ledger
-    assert SLUG not in e._prog
+    assert e._prog[SLUG] is prog_before
 
 
 def test_book_unavailable_is_unmeasured_never_qualifying(bb, monkeypatch):
@@ -507,11 +535,14 @@ def test_book_unavailable_is_unmeasured_never_qualifying(bb, monkeypatch):
     mk = e.b.m(SLUG)
     bbo = {"bid": D("0.48"), "ask": D("0.50")}
     t0 = time.time() + 30
-    e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0)
     box["fail"] = True
-    e._rl["book"].clear()
+    e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0)
+    _join(e)
     e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0 + 100)
+    _join(e)
     e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0 + 200)
+    _join(e)
+    assert e._rl["stats"]["fetch_errors"] == 3
     (ln,) = e.reward_ledger_report(t0 + 200)["periods"]
     assert ln["qualifying_contract_s"] == 0.0
     assert ln["unmeasured_s"] == pytest.approx(200)
@@ -530,7 +561,9 @@ def test_rank_report_line_and_reward_rows_through_the_engine(
     join = {"YES": M.Engine.best_bid_admit(PROB, "YES", D("0.48")),
             "NO": M.Engine.best_bid_admit(PROB, "NO", D("0.50"))}
     t0 = time.time() + 30
+    box["feed"]()
     e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0, join)
+    box["feed"]()
     e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0 + 60, join)
     before = resting(v)
     day = e._rl_day(t0 + 60)[0]
@@ -569,6 +602,218 @@ def test_rank_report_line_and_reward_rows_through_the_engine(
           if '"kind":"heartbeat"' in ln][-1]
     assert D(hb["reward_ledger"]["paid_usd"]) == D("0.02")
     assert hb["reward_ledger"]["min_scope_assumed"] == "program_period_day"
+
+
+def _reset(e, v):
+    for o in v.orders.values():
+        o["open"] = False
+    e.b.d["markets"].pop(SLUG, None)
+    e.b.d.pop("reward_ledger", None)
+    e.__dict__.pop("_rl", None)
+    v.orders.clear()
+    v.n = 0
+
+
+def _scenario(e, v, box):
+    """Open the ladder, keep it, then admission fails (cancels)."""
+    box["prob"] = dict(PROB)
+    a = _run(e, v, 3)
+    box["prob"] = dict(PROB, lo=D("0.44"))
+    b = _run(e, v, 2)
+    assert a[0][0] and b[0][-1] == []
+    return a, b
+
+
+def test_select_flag_with_incomplete_calibration_changes_no_order(
+        bb, monkeypatch):
+    """Reward-based decisions stay disabled: the reserved flag set, venue
+    rows present, calibration NOT complete -> exactly the orders and
+    cancels of a run with the ledger off."""
+    e, v, box = bb
+    monkeypatch.setattr(M, "REWARD_LEDGER", False)
+    off = _scenario(e, v, box)
+    _reset(e, v)
+    monkeypatch.setattr(M, "REWARD_LEDGER", True)
+    monkeypatch.setattr(M, "REWARD_LEDGER_SELECT", True)
+    monkeypatch.setattr(M, "REWARD_LEDGER_LOG_S", 0.0)
+    day = e._rl_day(time.time())[0]
+    e.reward_ledger_rows([{"marketSlug": SLUG, "date": day,
+                           "status": "PAID", "reward": 5.0,
+                           "programType": "liquidityProgram"}], time.time())
+    box["feed"]()
+    assert _scenario(e, v, box) == off
+    snap = e.reward_ledger_snapshot()
+    assert snap["calibration"]["calibrated"] is False
+    assert snap["calibration"]["applied"] == 0.0
+    assert all(p["payable_usd"] == 0.0 for mk in snap["markets"].values()
+               for p in mk["periods"])
+    # and with a (hypothetically) complete calibration: still no change
+    _reset(e, v)
+    monkeypatch.setattr(M, "REWARD_LEDGER_CAL_MIN_ROWS", 0)
+    assert _scenario(e, v, box) == off
+
+
+# ------------------------------------ requests, non-blocking, time budget
+def test_venue_depth_read_is_kept_for_the_ledger_only_with_the_flag(
+        monkeypatch):
+    from types import SimpleNamespace as NS
+    md = _book([(0.48, 20)], [(0.50, 30)])
+    calls = []
+
+    def d(x):
+        x = x.get("value") if isinstance(x, dict) else x
+        return None if x is None else D(str(x))
+    stub = NS(q1=NS(_d=d),
+              gget=lambda path: calls.append(path) or {"marketData": md})
+    monkeypatch.setattr(M, "REWARD_LEDGER", False)
+    want = M.Venue.top_depth(stub, "s")
+    assert want == {"bid": D("0.48"), "bid_qty": D("20"),
+                    "ask": D("0.5"), "ask_qty": D("30")}
+    assert "_depth_md" not in stub.__dict__
+    monkeypatch.setattr(M, "REWARD_LEDGER", True)
+    stub2 = NS(q1=NS(_d=d),
+               gget=lambda path: calls.append(path) or {"marketData": md})
+    assert M.Venue.top_depth(stub2, "s") == want
+    assert stub2._depth_md["s"] is md
+    assert len(calls) == 2                   # one read each, none added
+
+
+def test_without_a_cached_book_one_background_read_fills_it(
+        bb, monkeypatch):
+    e, v, box = bb
+    monkeypatch.setattr(M, "REWARD_LEDGER", True)
+    monkeypatch.setattr(M, "REWARD_LEDGER_LOG_S", 1e9)
+    e.step_market(SLUG)
+    _join(e)
+    box["gets"].clear()
+    e.__dict__.pop("_rl", None)
+    mk = e.b.m(SLUG)
+    bbo = {"bid": D("0.48"), "ask": D("0.50")}
+    t0 = time.time() + 30
+    e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0)     # asks, no wait
+    _join(e)
+    e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0 + 1)  # picks it up
+    e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0 + 21)
+    _join(e)
+    assert box["gets"] == ["/v1/markets/%s/book" % SLUG]
+    st = e._rl["stats"]
+    assert st["book_fetches"] == 1 and st["book_cache_hits"] == 0
+    (ln,) = e.reward_ledger_report(t0 + 21)["periods"]
+    assert ln["measured_s"] == pytest.approx(20)
+    assert ln["qualifying_contract_s"] == pytest.approx(40)
+    # cache only (PMUS_REWARD_LEDGER_FETCH=0): never a request
+    monkeypatch.setattr(M, "REWARD_LEDGER_FETCH", False)
+    box["gets"].clear()
+    e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0 + 500)
+    assert box["gets"] == [] and e._rl["worker"] is not None
+    assert not e._rl["worker"].is_alive()
+
+
+def test_hanging_book_read_never_delays_orders_or_cancels(bb, monkeypatch):
+    import threading
+    e, v, box = bb
+    monkeypatch.setattr(M, "REWARD_LEDGER", True)
+    gate, started = threading.Event(), threading.Event()
+
+    def hang(path):
+        box["gets"].append(path)
+        started.set()
+        gate.wait(30)
+        raise TimeoutError("venue never answered")
+    v.gget = hang
+    try:
+        t = time.perf_counter()
+        e.step_market(SLUG)                        # places the ladder
+        assert len(resting(v)) == 4
+        e.step_market(SLUG)                        # asks for a book: hangs
+        e.step_market(SLUG)
+        assert started.wait(5) and e._rl["worker"].is_alive()
+        box["prob"] = dict(PROB, lo=D("0.44"))     # admission fails
+        e.step_market(SLUG)                        # cancels go out
+        took = time.perf_counter() - t
+        assert resting(v) == []
+        assert took < 1.0
+        st = e._rl["stats"]
+        assert st["note_ms_max"] < M.REWARD_LEDGER_BUDGET_MS
+        # one read in flight at most; the others were skipped, not queued
+        assert len(box["gets"]) == 1 and st["fetch_skipped"] >= 1
+        import threading as th
+        assert sum(1 for x in th.enumerate()
+                   if x.name == "reward-ledger-read") == 1
+    finally:
+        gate.set()
+    _join(e)
+    assert e._rl["stats"]["fetch_errors"] == 1
+
+
+def test_a_slow_ledger_pass_switches_itself_off(bb, monkeypatch):
+    e, v, box = bb
+    monkeypatch.setattr(M, "REWARD_LEDGER", False)
+    off = _scenario(e, v, box)
+    _reset(e, v)
+    monkeypatch.setattr(M, "REWARD_LEDGER", True)
+    monkeypatch.setattr(M, "REWARD_LEDGER_BUDGET_MS", 5.0)
+    monkeypatch.setattr(M, "REWARD_LEDGER_BACKOFF_S", 3600.0)
+    calls = []
+
+    def slow(*a, **k):
+        calls.append(1)
+        time.sleep(0.03)
+    monkeypatch.setattr(e, "_reward_ledger_note", slow)
+    t = time.perf_counter()
+    assert _scenario(e, v, box) == off
+    took = time.perf_counter() - t
+    st = e._rl["stats"]
+    assert len(calls) == 1 and st["budget_overruns"] == 1
+    assert st["budget_skips"] == 4 and took < 1.0
+
+
+# ------------------------------------------------- the read-only accessor
+def test_snapshot_is_read_only_and_empty_with_the_flag_off(bb, monkeypatch):
+    e, v, box = bb
+    monkeypatch.setattr(M, "REWARD_LEDGER", False)
+    e.step_market(SLUG)
+    snap = e.reward_ledger_snapshot()
+    assert snap["on"] is False and snap["markets"] == {} and snap["v"] == 1
+    assert snap["calibration"]["applied"] == 0.0
+    assert "reward_ledger" not in e.b.d and "_rl" not in e.__dict__
+
+
+def test_snapshot_gives_the_brain_its_reward_input(bb, monkeypatch, capsys):
+    import copy
+    e, v, box = bb
+    monkeypatch.setattr(M, "REWARD_LEDGER", True)
+    monkeypatch.setattr(M, "REWARD_LEDGER_LOG_S", 1e9)
+    e.step_market(SLUG)
+    mk = e.b.m(SLUG)
+    bbo = {"bid": D("0.48"), "ask": D("0.50")}
+    t0 = time.time() + 30
+    for dt in (0, 60):
+        box["feed"]()
+        e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0 + dt)
+    day = e._rl_day(t0)[0]
+    e.reward_ledger_rows([{"marketSlug": SLUG, "date": day,
+                           "status": "PENDING", "reward": 0.02,
+                           "programType": "liquidityProgram"}], t0 + 60)
+    capsys.readouterr()
+    before = copy.deepcopy(e.b.d)
+    gets = list(box["gets"])
+    snap = e.reward_ledger_snapshot(t0 + 60)
+    assert e.b.d == before and box["gets"] == gets
+    assert "REWARD_LEDGER" not in capsys.readouterr().out
+    assert snap["on"] and snap["v"] == 1 and snap["reward_day"] == day
+    assert snap["min_scope_assumed"] == "program_period_day"
+    m_ = snap["markets"][SLUG]
+    assert D(m_["pending_usd"]) == D("0.02") and D(m_["paid_usd"]) == 0
+    assert m_["payable_usd_per_hour"] == 0.0
+    assert m_["theoretical_usd_per_hour"] > 0
+    (p,) = m_["periods"]
+    assert p["programId"] == "LP1" and p["period"] == "daily"
+    assert p["qualifying_contract_s"] == pytest.approx(120)
+    assert p["avg_pool_share"] == pytest.approx(0.5 * 2 / 152, rel=1e-4)
+    assert p["projected_usd"] > 0 and p["below_minimum"] is True
+    assert p["payable_usd"] == 0.0 and p["label"] == "THEORETICAL"
+    assert "paid_usd" in snap["label"]
 
 
 def test_reserved_select_flag_changes_no_order(bb, monkeypatch):
