@@ -916,6 +916,8 @@ class Market:
                                       "level": slot}
                 planned.append((s, px, q, False))
                 free -= 1
+        if self.policy.get("bb_brain_act"):
+            self._bb_brain_act(targets, planned, touch, tick, cap_s, cap_u)
         if self.campaign_room is not None:
             room = self.campaign_room
             for k_ in sorted(targets, key=lambda k: (k not in self.orders,
@@ -929,6 +931,64 @@ class Market:
         if self.risk is not None:
             targets = self.risk.filter(self, targets, t)
         self._replace(targets, t)
+
+    def _bb_brain_act(self, targets: Dict[tuple, dict], planned: list,
+                      touch: Mapping[str, D], tick: D, cap_s: D,
+                      cap_u: D) -> None:
+        """Engine l5_brain_act (PMUS_L5_BRAIN_ACT) on a recorded frame: the
+        same pure chooser over sub-plans of the NEW admitted levels. Policy:
+        bb_brain_as {sport: USD} (measured adverse selection, else
+        bb_as_usd), bb_brain_fill_per_h, bb_brain_fill_decay,
+        bb_brain_horizon_h, bb_brain_risk_per_usd, bb_brain_req_cost_usd.
+        Reward 0 (none calibrated). SIMULATED."""
+        from src import pmus_rn1_adaptive_size as AS
+        pol = self.policy
+        newk = [k for k in targets if k not in self.orders]
+        if not newk:
+            return
+        adm = [(targets[k]["side"], targets[k]["px"], targets[k]["qty"])
+               for k in newk]
+        sport = self.slug.split("-")[1] if self.slug.count("-") else ""
+        as_usd = D(str((pol.get("bb_brain_as") or {}).get(
+            sport, pol.get("bb_as_usd", "0.01"))))
+        rate = float(pol.get("bb_brain_fill_per_h", 0.1)) * \
+            float(pol.get("bb_brain_horizon_h", 3.0))
+        decay = float(pol.get("bb_brain_fill_decay", 0.5))
+        edge, fill, asx = {}, {}, {}
+        for s_, p_, _q in adm:
+            k = (s_, D(str(p_)))
+            edge[k] = self._fair_side(s_, conservative=True) - p_
+            asx[k] = as_usd
+            fill[k] = min(1.0, rate * decay ** max(0, int(
+                (touch[s_] - p_) / tick)))
+        base = [x for x in planned if not any(
+            x[0] == a_[0] and x[1] == a_[1] for a_ in adm)]
+        c0 = RN1.committed(self.pos, self.cost, base)
+        rk = D(str(pol.get("bb_brain_risk_per_usd", "0")))
+
+        def com(plan):
+            return RN1.committed(self.pos, self.cost, base + [
+                (s_, p_, q_, False) for s_, p_, q_ in plan])
+        ctx = {"edge": edge, "as": asx, "fill": fill, "reward": None,
+               "risk": lambda pl: rk * max(ZERO, com(pl)["unmatched"]
+                                           - c0["unmatched"]),
+               "req_cost_per_order": pol.get("bb_brain_req_cost_usd", "0")}
+        dec = AS.choose_plan(
+            AS.act_plans(adm), lambda pl: AS.act_evaluate(pl, ctx),
+            lambda pl: com(pl)["spend"] <= cap_s and
+            com(pl)["unmatched"] <= cap_u)
+        plan = list(dec["plan"])
+        if not AS.act_valid(plan, adm):
+            return
+        keep = {(s_, D(str(p_))): q_ for s_, p_, q_ in plan}
+        for k in newk:
+            q_ = keep.get((targets[k]["side"], D(str(targets[k]["px"]))))
+            if q_ is None:
+                del targets[k]
+                self.decisions["brain_act_dropped"] += 1
+            elif q_ != targets[k]["qty"]:
+                targets[k]["qty"] = q_
+                self.decisions["brain_act_shrunk"] += 1
 
     def _bb_admit(self, s: str, px: D) -> bool:
         """engine Engine.best_bid_admit: conservative settled fair - px -

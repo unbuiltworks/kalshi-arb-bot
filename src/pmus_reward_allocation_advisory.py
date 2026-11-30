@@ -380,3 +380,53 @@ def rank_report(markets: List[Mapping[str, Any]], scope: str, floor: Any,
             "wired_into_selection": False,
             "label": "REPORT ONLY; reward terms THEORETICAL until PAID; "
                      "selection, sizing and every gate are unchanged"}
+
+
+def marginal_payable(group_projected: Mapping[str, Any],
+                     deltas: List[Any], floor: Any, calibration: Any,
+                     buffer: Any = 0) -> Dict[str, Any]:
+    """What a set of additions is worth in PAYABLE reward: the payable
+    total WITH them minus the payable total WITHOUT them, the minimum
+    applied to each group's WHOLE total, once.
+
+    ``group_projected`` {group: USD the ledger already projects for the
+    group, every market in it included}. ``deltas`` [(group, USD the
+    additions add to that group's projection)]; several entries may name
+    the same group (other levels, the other side, another market of the
+    same programme period): they are summed into the group BEFORE the
+    minimum test, so nothing is counted twice and a group that crosses the
+    minimum is credited once. A group that was already payable is credited
+    only the increment; one that stays below the minimum is credited 0.
+    x calibration (0 until calibrated, never above 1). Pure."""
+    floor, buffer = D(str(floor)), D(str(buffer))
+    need = floor + buffer
+    cal = D(str(max(0.0, min(1.0, float(calibration or 0.0)))))
+    add: Dict[str, D] = {}
+    for g, v in deltas or ():
+        try:
+            d = D(str(v or 0))
+        except Exception:                               # noqa: BLE001
+            continue
+        if d.is_finite() and g:
+            add[str(g)] = add.get(str(g), D(0)) + d
+    tot = theo = D(0)
+    by = {}
+    for g, d in sorted(add.items()):
+        try:
+            p0 = D(str((group_projected or {}).get(g) or 0))
+        except Exception:                               # noqa: BLE001
+            p0 = D(0)
+        p1 = max(D(0), p0 + d)
+        pay0 = p0 if p0 >= need else D(0)
+        pay1 = p1 if p1 >= need else D(0)
+        inc = (pay1 - pay0) * cal
+        tot += inc
+        theo += d
+        by[g] = {"without_usd": str(round(p0, 6)),
+                 "with_usd": str(round(p1, 6)),
+                 "crosses_minimum": pay0 == 0 and pay1 > 0,
+                 "below_minimum_with": pay1 == 0,
+                 "payable_increment_usd": str(round(inc, 6))}
+    return {"payable_usd": float(tot), "theoretical_usd": float(theo),
+            "calibration_applied": float(cal), "groups": by,
+            "label": "THEORETICAL marginal reward of the additions"}

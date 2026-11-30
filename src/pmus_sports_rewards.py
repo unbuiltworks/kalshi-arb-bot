@@ -555,7 +555,8 @@ def paying_periods(prog: Mapping[str, Any], now: float,
 
 
 def own_side_detail(levels: list, own: list, tick: float, df: float,
-                    target: float, is_bid: bool) -> dict:
+                    target: float, is_bid: bool, add: Iterable = ()
+                    ) -> dict:
     """One book side as the venue scores it, split into OUR orders and
     everyone else's.
 
@@ -566,7 +567,9 @@ def own_side_detail(levels: list, own: list, tick: float, df: float,
     level = public size - our size, so our orders are never counted in the
     competitor denominator. The walk is the venue's: from the best price
     outward, level by level, until cumulative RAW size reaches Target Size;
-    levels beyond score nothing."""
+    levels beyond score nothing. ``add``: [(px, qty)] of our orders that
+    are NOT in that public book (not shown yet, or hypothetical): their
+    size is added to the book and counted as ours."""
     if tick <= 0:
         raise ValueError("tick must be > 0")
     lv: dict = {}
@@ -580,6 +583,12 @@ def own_side_detail(levels: list, own: list, tick: float, df: float,
         if q > 0:
             mine[k] = mine.get(k, 0.0) + q
             lv[k] = max(lv.get(k, 0.0), mine[k])
+    for px, q in add:
+        k = int(round(px / tick))
+        q = max(0.0, float(q))
+        if q > 0:
+            mine[k] = mine.get(k, 0.0) + q
+            lv[k] = lv.get(k, 0.0) + q
     keys = sorted((k for k, q in lv.items() if q > EPS), reverse=is_bid)
     out = {"qualifies": False, "best": (keys[0] * tick) if keys else None,
            "own_levels": [], "own_qty": sum(mine.values()),
@@ -626,7 +635,9 @@ def own_side_detail(levels: list, own: list, tick: float, df: float,
 
 def resting_qualification(book_md: Mapping[str, Any],
                           period: Mapping[str, Any], own_yes: list,
-                          own_no: list, tick: float) -> dict:
+                          own_no: list, tick: float,
+                          add_yes: Iterable = (), add_no: Iterable = ()
+                          ) -> dict:
     """What our RESTING orders score right now in one programme period.
 
     ``own_yes`` / ``own_no``: [(contract px, qty)] of our visible resting
@@ -635,12 +646,14 @@ def resting_qualification(book_md: Mapping[str, Any],
     (our size excluded) and, per own level, whether it is inside the
     Target Size walk and inside maxSpread of the mid. With maxSpread both
     sides must reach Target Size with a size-adjusted price within
-    maxSpread of the mid, or NOTHING scores that second."""
+    maxSpread of the mid, or NOTHING scores that second. ``add_yes`` /
+    ``add_no``: our orders NOT in that book (see own_side_detail)."""
     bids, asks = book_sides(book_md or {})
     df, target = float(period["df"]), float(period["targetSize"])
-    b = own_side_detail(bids, list(own_yes), tick, df, target, True)
+    b = own_side_detail(bids, list(own_yes), tick, df, target, True,
+                        list(add_yes))
     a = own_side_detail(asks, [(1.0 - p, q) for p, q in own_no], tick, df,
-                        target, False)
+                        target, False, [(1.0 - p, q) for p, q in add_no])
     mid = ((b["best"] + a["best"]) / 2.0) if (
         b["best"] is not None and a["best"] is not None) else None
     ms = period.get("maxSpread")

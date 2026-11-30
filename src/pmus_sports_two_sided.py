@@ -2144,6 +2144,7 @@ REWARD_LEDGER_MAX_PER_MIN = 6            # hard cap, whatever MIN_GAP_S says
 # passed to the signed request budget (see Engine._rl_public_get)
 REWARD_LEDGER_429_BACKOFF_S = float(os.getenv(
     "PMUS_REWARD_LEDGER_429_BACKOFF_S") or "600")
+REWARD_LEDGER_SNAP_S = float(os.getenv("PMUS_REWARD_LEDGER_SNAP_S") or "30")
 REWARD_LEDGER_BUDGET_MS = float(os.getenv("PMUS_REWARD_LEDGER_BUDGET_MS")
                                 or "25")
 REWARD_LEDGER_BACKOFF_S = float(os.getenv("PMUS_REWARD_LEDGER_BACKOFF_S")
@@ -2161,6 +2162,111 @@ REWARD_LEDGER_CONS = float(os.getenv("PMUS_REWARD_LEDGER_CONS")
 # (default, the documented reading), account_day (inferred from our rows
 # only) or contract_period. All three are reported; this one decides
 # `below_minimum` and the payable column of the ranking report.
+# L5 BRAIN (PR #254; PMUS_L5_BRAIN=1, default off, read at run time as in
+# that PR). With it on the brain may ONLY drop some of the additions the
+# best-bid ladder already admitted (its all-fill trading edge, no reward).
+# This branch adds VISIBILITY, not authority: Engine.l5_brain_shadow builds
+# a read-only state (inventory, pending exposure, room under every cap,
+# markouts, the reward ledger's marginal plan value, competitiveness,
+# other candidates) and logs L5_BRAIN_DECISION with every evaluated option,
+# including tactically refused ones. Nothing in that line is executed.
+# PMUS_L5_BRAIN_ACT=1 (default off; needs PMUS_L5_BRAIN=1): the brain ACTS,
+# inside the set the existing gates admitted and nowhere else:
+#   prices     any ladder level 0..3 (the configured level set is widened
+#              to 0..3) whose price passes the ONE admission inequality and
+#              every safety gate, any subset of them;
+#   sizes      each level at any whole size from the venue minimum to the
+#              size the caps admitted (never above PMUS_BEST_BID_MAX_QTY);
+#   inventory  add either side, hold (send nothing), stop replenishing a
+#              side, or give a FLAT, EMPTY market's slot back sooner when
+#              another ranked candidate has a positive estimate.
+# Score per plan (src.pmus_rn1_adaptive_size.act_evaluate, chosen by the
+# PR's choose_plan): fill-weighted trading edge after measured (else
+# configured) adverse selection + marginal PAYABLE reward from the ledger
+# (0 until calibrated) - risk cost of added worst-case unpaired exposure
+# - request cost of the orders. It can only LEAVE OUT or SHRINK admitted
+# additions: every order still goes through place() and final_gate, and
+# submission lock, fair / intl guard, caps, joint worst case, loss stops,
+# pauses, pace, request budget, cricket and the 2-contract cap are
+# untouched and above it. Any error keeps the admitted set (as flag off).
+L5_BRAIN_ACT = os.getenv("PMUS_L5_BRAIN_ACT", "0").strip() == "1"
+L5_BRAIN_ACT_LEVELS = (0, 1, 2, 3)
+# ASSUMPTIONS, all configurable, none measured yet in production:
+#: fills per resting contract-hour at the touch when the ledger has no
+#: observation of our own
+L5_BRAIN_FILL_PRIOR_PER_H = float(os.getenv(
+    "PMUS_L5_BRAIN_FILL_PRIOR_PER_H") or "0.1")
+#: fill proxy multiplier per tick behind the best bid
+L5_BRAIN_FILL_DECAY = float(os.getenv("PMUS_L5_BRAIN_FILL_DECAY") or "0.5")
+# LEARNING (PMUS_L5_BRAIN_LEARN, default on WHEN the brain is on; 0 =
+# priors only). Outcomes feed the next decisions' SCORE inputs, never a
+# gate: Observe (state) -> Decide -> Execute (existing place/cancel) ->
+# Measure (L5_BRAIN_OUTCOME) -> Adapt (src.pmus_rn1_adaptive_size
+# learn_update / rate_estimate). Rules:
+#   * an estimate is its configured PRIOR (adverse selection:
+#     PMUS_BEST_BID_AS_USD; fill rate: PMUS_L5_BRAIN_FILL_PRIOR_PER_H) until
+#     L5_BRAIN_MIN_N EFFECTIVE observations exist, then shrunk toward the
+#     prior with weight n / (n + L5_BRAIN_SHRINK_K), moved at most
+#     L5_BRAIN_AS_STEP_USD per observation, inside hard bounds;
+#   * fills of one market inside L5_BRAIN_CLUSTER_S are ONE observation;
+#   * the adverse-selection cost may rise as soon as MIN_N is met; it may
+#     fall BELOW the configured allowance only with L5_BRAIN_DOWN_MIN_N;
+#   * no fill for a long time lowers the fill-rate estimate (fewer plans
+#     score positive); it loosens nothing;
+#   * every outcome is learned from once (bounded ring of keys, persisted
+#     with the estimates in the book key "l5_brain");
+#   * short-term markouts feed EXECUTION estimates only; settled trading
+#     results and PAID rewards feed the separate ECONOMIC scorecard.
+L5_BRAIN_LEARN = os.getenv("PMUS_L5_BRAIN_LEARN", "1").strip() != "0"
+L5_BRAIN_MARKOUT_H = (os.getenv("PMUS_L5_BRAIN_MARKOUT_H") or "120").strip()
+L5_BRAIN_SHRINK_K = float(os.getenv("PMUS_L5_BRAIN_SHRINK_K") or "30")
+L5_BRAIN_MIN_N = float(os.getenv("PMUS_L5_BRAIN_MIN_N") or "8")
+L5_BRAIN_DOWN_MIN_N = float(os.getenv("PMUS_L5_BRAIN_DOWN_MIN_N") or "40")
+L5_BRAIN_AS_STEP_USD = float(os.getenv("PMUS_L5_BRAIN_AS_STEP_USD")
+                             or "0.002")
+L5_BRAIN_AS_MAX_USD = float(os.getenv("PMUS_L5_BRAIN_AS_MAX_USD") or "0.10")
+L5_BRAIN_CLUSTER_S = float(os.getenv("PMUS_L5_BRAIN_CLUSTER_S") or "120")
+#: prior weight of the fill-rate estimate, in resting contract-hours, and
+#: the exposure below which the prior stands
+L5_BRAIN_FILL_PRIOR_EXPOSURE_H = float(os.getenv(
+    "PMUS_L5_BRAIN_FILL_PRIOR_EXPOSURE_H") or "20")
+L5_BRAIN_FILL_MIN_EXPOSURE_H = float(os.getenv(
+    "PMUS_L5_BRAIN_FILL_MIN_EXPOSURE_H") or "5")
+#: a resting order is cancelled by the brain (ACT, discretionary) only when
+#: its edge is below the learned adverse-selection cost by more than this
+L5_BRAIN_CANCEL_HYST_USD = _env_d("PMUS_L5_BRAIN_CANCEL_HYST_USD", "0.005")
+#: tactic switching (see src.pmus_rn1_adaptive_size.tactic_verdict)
+L5_BRAIN_TACTIC_MIN_ORDERS = int(os.getenv(
+    "PMUS_L5_BRAIN_TACTIC_MIN_ORDERS") or "8")
+L5_BRAIN_TACTIC_DWELL_S = float(os.getenv("PMUS_L5_BRAIN_TACTIC_DWELL_S")
+                                or "600")
+L5_BRAIN_TACTIC_REST_MIN_S = float(os.getenv(
+    "PMUS_L5_BRAIN_TACTIC_REST_MIN_S") or "20")
+L5_BRAIN_TACTIC_MAND_SHARE = float(os.getenv(
+    "PMUS_L5_BRAIN_TACTIC_MAND_SHARE") or "0.7")
+L5_BRAIN_TACTIC_HOLD_S = float(os.getenv("PMUS_L5_BRAIN_TACTIC_HOLD_S")
+                               or "300")
+L5_BRAIN_OUTCOME_S = float(os.getenv("PMUS_L5_BRAIN_OUTCOME_S") or "30")
+L5_BRAIN_MAX_DECISIONS = 200
+L5_BRAIN_MAX_SEEN = 3000
+L5_BRAIN_MAX_BUCKETS = 400
+#: USD charged per USD of worst-case unpaired exposure a plan adds (0 = not
+#: priced) and per signed request an order is expected to cost (0 = not
+#: priced): owner settings, default unpriced
+L5_BRAIN_RISK_COST_PER_USD = _env_d("PMUS_L5_BRAIN_RISK_COST_PER_USD", "0")
+L5_BRAIN_REQ_COST_USD = _env_d("PMUS_L5_BRAIN_REQ_COST_USD", "0")
+#: a flat, empty market is released after this long (instead of 120 s) when
+#: a ranked candidate without a slot has a positive estimate
+L5_BRAIN_RELEASE_S = float(os.getenv("PMUS_L5_BRAIN_RELEASE_S") or "30")
+L5_BRAIN_LOG_S = float(os.getenv("PMUS_L5_BRAIN_LOG_S") or "300")
+L5_BRAIN_BUDGET_MS = float(os.getenv("PMUS_L5_BRAIN_BUDGET_MS") or "25")
+L5_BRAIN_BACKOFF_S = float(os.getenv("PMUS_L5_BRAIN_BACKOFF_S") or "60")
+
+
+def l5_brain_on() -> bool:
+    return os.getenv("PMUS_L5_BRAIN", "0").strip() == "1"
+
+
 REWARD_LEDGER_MIN_SCOPE = RA.min_scope(os.getenv(
     "PMUS_REWARD_LEDGER_MIN_SCOPE"))
 REWARD_LEDGER_MIN_BUFFER_USD = float(os.getenv(
@@ -13035,7 +13141,7 @@ class Engine:
                 "last": {}, "book": {}, "prog": {}, "req_t": -1e18,
                 "log_t": None, "inbox": {}, "worker": None,
                 "worker_t": -1e18, "worker_late": False, "reqs": [],
-                "no_fetch_until": -1e18,
+                "no_fetch_until": -1e18, "snap": None,
                 "skip_until": -1e18, "lock": threading.Lock(),
                 "stats": {"samples": 0, "book_cache_hits": 0,
                           "book_fetches": 0, "prog_cache_hits": 0,
@@ -13657,6 +13763,1039 @@ class Engine:
             out["error"] = "%s:%s" % (type(exc).__name__, str(exc)[:120])
         return out
 
+    def _rl_cached(self, now: float) -> Dict[str, Any]:
+        """The ledger's own report (no log), at most REWARD_LEDGER_SNAP_S
+        old: what the brain's reward terms are read from."""
+        m = self._rl_mem()
+        sn = m["snap"]
+        if sn is None or not (0 <= now - sn[0] <= REWARD_LEDGER_SNAP_S):
+            sn = m["snap"] = (now, self.reward_ledger_report(now,
+                                                             emit=False))
+        return sn[1]
+
+    def reward_ledger_plan_value(self, slug: str, mk: Mapping[str, Any],
+                                 plan: Any, tick: Any, now: float
+                                 ) -> Dict[str, Any]:
+        """MARGINAL reward of a candidate plan [(side, px, qty), ...] for
+        this market: the ledger's projection WITH the plan resting minus
+        WITHOUT it, scored by the ledger's own functions
+        (resting_qualification) on the cached public book, then passed
+        through the minimum-payout scope and the calibration
+        (RA.marginal_payable): 0 payable below the minimum, 0 until
+        calibrated. The plan is scored as ONE set (levels and sides
+        together, never order by order), against everything of ours that
+        already rests or is reserved, and against the group total that
+        already contains every other market of the programme period.
+        Reads only: no request, no state change; never raises."""
+        out: Dict[str, Any] = {"payable_usd": 0.0, "theoretical_usd": 0.0,
+                               "why": None, "label": "THEORETICAL"}
+        try:
+            from src import pmus_sports_rewards as R
+            if not REWARD_LEDGER:
+                out["why"] = "ledger_off"
+                return out
+            m = self._rl_mem()
+            ent, last = m["book"].get(slug), m["last"].get(slug)
+            if ent is None or now - ent[0] > 2 * REWARD_LEDGER_BOOK_S:
+                out["why"] = "no_cached_book"
+                return out
+            if last is None or not last["pools"]:
+                out["why"] = "no_paying_programme"
+                return out
+            book, tk = ent[1], D(str(tick))
+            y, n = self._rn1_visible_own(
+                book, self._rn1_mature_own(mk, now), tk)
+            vis = {"YES": {}, "NO": {}}
+            for sd, lv in (("YES", y), ("NO", n)):
+                for p_, q_ in lv:
+                    k = D(str(p_)).quantize(tk)
+                    vis[sd][k] = vis[sd].get(k, 0.0) + float(q_)
+            owned = set(self.b.d.get("own_order_ids", []))
+            allo: Dict[str, Dict[D, float]] = {"YES": {}, "NO": {}}
+            for oid, o in (mk.get("orders") or {}).items():
+                if oid in owned and o.get("open") and \
+                        o.get("stage") != "orphan" and o.get("side") in allo:
+                    left = float(D(o["qty"]) - D(o.get("filled") or "0"))
+                    if left > 0:
+                        k = D(str(o["px"])).quantize(tk)
+                        allo[o["side"]][k] = allo[o["side"]].get(k, 0.0) \
+                            + left
+            for r_ in self.reserved_orders(slug):
+                sd = "YES" if str(r_.get("side")).upper() == "YES" else "NO"
+                k = D(str(r_["px"])).quantize(tk)
+                allo[sd][k] = allo[sd].get(k, 0.0) + float(r_["qty"])
+            hid = {sd: [(float(k), q - vis[sd].get(k, 0.0))
+                        for k, q in allo[sd].items()
+                        if q - vis[sd].get(k, 0.0) > 1e-9]
+                   for sd in allo}
+            add = {"YES": list(hid["YES"]), "NO": list(hid["NO"])}
+            for sd, p_, q_ in plan or ():
+                add["YES" if str(sd).upper() == "YES" else "NO"].append(
+                    (float(p_), float(q_)))
+            rep = self._rl_cached(now)
+            day = rep["reward_day"]
+            groups = rep["minimum"][REWARD_LEDGER_MIN_SCOPE]
+            hz = {(ln["programId"], ln["period"]): ln["horizon_h"]
+                  for ln in rep["periods"] if ln["slug"] == slug}
+            deltas, rate = [], 0.0
+            for pk, p in last["pools"].items():
+                per = p["per"]
+                if not per.get("eligible", True):
+                    continue
+                q0 = R.resting_qualification(book, per, y, n, float(tk),
+                                             hid["YES"], hid["NO"])
+                q1 = R.resting_qualification(book, per, y, n, float(tk),
+                                             add["YES"], add["NO"])
+                d_ = (q1["rate_usd_s"] - q0["rate_usd_s"]) * \
+                    REWARD_LEDGER_CONS
+                h_ = float(hz.get((per["programId"], per["period"]),
+                                  RN1_REWARD_PROJECT_H))
+                rate += d_
+                deltas.append((RA.min_group(
+                    REWARD_LEDGER_MIN_SCOPE, day, slug, per["programId"],
+                    per["period"]), d_ * h_ * 3600.0))
+            mp = RA.marginal_payable(
+                {g: v["projected_usd"] for g, v in groups.items()}, deltas,
+                RN1_REWARD_MIN_DAY_USD,
+                rep["reconcile"]["calibration"]["applied"],
+                REWARD_LEDGER_MIN_BUFFER_USD)
+            out.update(payable_usd=round(mp["payable_usd"], 8),
+                       theoretical_usd=round(mp["theoretical_usd"], 8),
+                       theoretical_usd_per_hour=round(rate * 3600.0, 8),
+                       calibration_applied=mp["calibration_applied"],
+                       min_scope=REWARD_LEDGER_MIN_SCOPE,
+                       groups=mp["groups"])
+        except Exception as exc:                          # noqa: BLE001
+            out.update(payable_usd=0.0, theoretical_usd=0.0,
+                       why="error:%s" % type(exc).__name__)
+        return out
+
+    # --------------------------------------------------- PMUS_L5_BRAIN
+    # Visibility only (see L5_BRAIN_ACT). Nothing below places, cancels,
+    # sizes or gates; nothing below makes a request.
+    def l5_brain_state(self, slug: str, mk: Mapping[str, Any], base: list,
+                       other_x: Mapping[str, Any], tick: Any,
+                       touch: Mapping[str, D], now: float) -> Dict[str, Any]:
+        """Read-only view of what the brain should know before choosing a
+        plan, from state the engine already holds. Each part is optional:
+        a part that cannot be read is reported as unavailable."""
+        st: Dict[str, Any] = {"slug": slug, "as_of": round(now, 3)}
+
+        def part(name: str, fn: Callable[[], Any]) -> None:
+            try:
+                st[name] = fn()
+            except Exception as exc:                      # noqa: BLE001
+                st[name] = {"unavailable": type(exc).__name__}
+        tk = D(str(tick))
+        part("inventory", lambda: {
+            "pos": dict(mk["pos"]), "cost": dict(mk["cost"]),
+            "other_markets": {
+                s_: {"pos": dict(self.b.m(s_)["pos"]),
+                     "cost": dict(self.b.m(s_)["cost"])}
+                for s_ in self.sports_active()[:12] if s_ != slug and any(
+                    D(str(v_)) > 0 for v_ in self.b.m(s_)["pos"].values())}})
+
+        def pending() -> Dict[str, Any]:
+            c = RN1.committed(mk["pos"], mk["cost"], base)
+            legs = [(s_, p_, l_) for s_, p_, l_, _c in base if l_ > 0]
+            jw = RN1.joint_worst(mk["pos"], mk["cost"], legs) \
+                if len(legs) <= RN1_JOINT_MAX_ORDERS else None
+            return {"resting_and_reserved": [[s_, str(p_), str(l_)]
+                                             for s_, p_, l_ in legs],
+                    "reserved": len(self.reserved_orders(slug)),
+                    "committed_spend_usd": str(c["spend"]),
+                    "committed_unpaired_usd": str(c["unmatched"]),
+                    "joint_worst_spend_usd": None if jw is None
+                    else str(jw["spend"]),
+                    "joint_worst_unpaired_usd": None if jw is None
+                    else str(jw["unmatched"])}
+        part("pending", pending)
+
+        def capital() -> Dict[str, Any]:
+            c = RN1.committed(mk["pos"], mk["cost"], base)
+            out = {"per_market_room_usd": str(
+                       D(str(RN1.PER_MARKET_USD)) - c["spend"]),
+                   "one_sided_room_usd": str(
+                       D(str(RN1.RESIDUAL_CAP_USD)) - c["unmatched"]),
+                   "campaign_spend_room_usd": str(
+                       D(str(RN1.TOTAL_SPEND_USD)) - other_x["spend"]
+                       - c["spend"]),
+                   "total_unpaired_room_usd": str(
+                       D(str(RN1.TOTAL_UNMATCHED_USD))
+                       - other_x["unmatched"] - c["unmatched"]),
+                   "campaign_loss_stop_usd": str(PILOT_LOSS_USD)}
+            pl = getattr(self, "_pilot", None)
+            if pl:
+                out["loss_capacity_usd"] = str(
+                    D(str(PILOT_LOSS_USD)) + D(str(pl["realized_net_usd"]))
+                    + D(str(pl["open_residual_worst_usd"])))
+            ar = getattr(self, "_acct_risk", None)
+            if ar:
+                out["account"] = {k: ar[1].get(k) for k in (
+                    "ok", "reason", "loss_room_usd", "lane_cap_usd",
+                    "own_exposure_usd", "drawdown", "daily_halt_usd",
+                    "utc_day_realized_usd")}
+            return out
+        part("capital", capital)
+
+        def markouts() -> Any:
+            from src import pmus_fill_markout as MK
+            return MK.summary([r for m_ in (self.b.d.get("markets") or {}
+                                            ).values()
+                               for r in (m_.get("markouts") or ())])
+        part("adverse_selection", markouts)
+
+        def reward() -> Dict[str, Any]:
+            if not REWARD_LEDGER:
+                return {"on": False}
+            rep = self._rl_cached(now)
+            return {"on": True, "reward_day": rep["reward_day"],
+                    "min_scope_assumed": REWARD_LEDGER_MIN_SCOPE,
+                    "calibration": rep["reconcile"]["calibration"],
+                    "periods": [{k: ln[k] for k in (
+                        "programId", "period", "eligible",
+                        "qualifying_contract_s", "resting_contract_s",
+                        "avg_pool_share", "projected_period_usd",
+                        "below_minimum", "minimum_shortfall_usd")}
+                        for ln in rep["periods"] if ln["slug"] == slug],
+                    "label": "THEORETICAL"}
+        part("reward", reward)
+
+        def competitiveness() -> Dict[str, Any]:
+            ent = (self.__dict__.get("_rl") or {}).get("book", {}).get(slug)
+            pub: Dict[str, Dict[D, D]] = {"YES": {}, "NO": {}}
+            if ent is not None and now - ent[0] <= 2 * REWARD_LEDGER_BOOK_S:
+                from src import pmus_sports_rewards as R
+                bids, asks = R.book_sides(ent[1])
+                for p_, q_ in bids:
+                    k = D(str(p_)).quantize(tk)
+                    pub["YES"][k] = pub["YES"].get(k, D(0)) + D(str(q_))
+                for p_, q_ in asks:
+                    k = (D(1) - D(str(p_))).quantize(tk)
+                    pub["NO"][k] = pub["NO"].get(k, D(0)) + D(str(q_))
+            lv = []
+            for s_, p_, l_, _c in base:
+                k = D(str(p_)).quantize(tk)
+                size = pub[s_].get(k)
+                lv.append({"side": s_, "px": str(p_), "qty": str(l_),
+                           "ticks_behind_best": str(
+                               ((touch[s_] - D(str(p_))) / tk).quantize(
+                                   D(1))),
+                           "size_at_level_incl_own": None if size is None
+                           else str(size)})
+            r_ = ((self.b.d.get("reward_ledger") or {}).get("mk") or {}
+                  ).get(slug) or {}
+            cs = float(r_.get("rest_cs") or 0.0)
+            return {"levels": lv,
+                    "fills_per_resting_contract_hour": round(
+                        float(r_.get("fills_c") or 0.0) / (cs / 3600.0), 4)
+                    if cs > 0 else None,
+                    "book_cached": ent is not None}
+        part("competitiveness", competitiveness)
+
+        def alternatives() -> list:
+            act = set(self.active())
+            rc = getattr(self, "_rank_cache", None) or {}
+            out = []
+            for s_ in (getattr(self, "_rank_watch", None) or []):
+                if s_ in act or len(out) >= 8:
+                    continue
+                o = (rc.get(s_) or (None, {}))[1] or {}
+                out.append({"slug": s_, "net": None if o.get("net") is None
+                            else str(o.get("net")), "why": o.get("why"),
+                            "activity": self.act_state(s_, now),
+                            "slot": "not_held"})
+            return out
+        part("alternatives", alternatives)
+
+        def request_cost() -> Dict[str, Any]:
+            sent = unfilled = 0
+            for m_ in (self.b.d.get("markets") or {}).values():
+                for o in (m_.get("orders") or {}).values():
+                    if str(o.get("stage") or "").startswith("rn1"):
+                        sent += 1
+                        if not o.get("open") and D(str(
+                                o.get("filled") or "0")) <= 0:
+                            unfilled += 1
+            cpo = (unfilled / sent) if sent else None
+            out = {"orders_on_book_record": sent,
+                   "closed_unfilled": unfilled,
+                   "expected_cancels_per_order": None if cpo is None
+                   else round(cpo, 4),
+                   "expected_signed_requests_per_order": None
+                   if cpo is None else round(1.0 + cpo, 4),
+                   "cost_usd_per_signed_request": str(L5_BRAIN_REQ_COST_USD),
+                   "note": "status polls (GET /v1/order/:id) are not "
+                           "attributed per order here"}
+            b_ = getattr(getattr(self.v, "t", None), "budget", None)
+            if b_ is not None and hasattr(b_, "stats"):
+                out["signed_budget"] = {k: b_.stats.get(k) for k in (
+                    "http_429", "cooldowns", "deferred", "sent")
+                    if k in b_.stats}
+            return out
+        part("request_cost", request_cost)
+        return st
+
+    def l5_brain_better_market(self, slug: str) -> Optional[Dict[str, Any]]:
+        """A ranked selection candidate that holds no slot and has a
+        positive estimate (the selection's own cached ranking; no request),
+        or None. Never raises."""
+        try:
+            from src import pmus_campaign_economics as CE
+            act = set(self.active())
+            rc = getattr(self, "_rank_cache", None) or {}
+            econ = self.l5_brain_econ() if L5_BRAIN_LEARN else {}
+            mine = econ.get(CE.sport_of(slug)) or {}
+            for s_ in (getattr(self, "_rank_watch", None) or []):
+                if s_ in act or s_ == slug:
+                    continue
+                o = (rc.get(s_) or (None, {}))[1] or {}
+                if o.get("net") is not None and D(str(o["net"])) > 0:
+                    # ECONOMIC scorecard (settled results + PAID rewards):
+                    # a sport with a worse proven record is not preferred
+                    a_ = econ.get(CE.sport_of(s_)) or {}
+                    if mine.get("weight") and a_.get("weight") and \
+                            a_["per_market_usd_shrunk"] < \
+                            mine["per_market_usd_shrunk"]:
+                        continue
+                    return {"slug": s_, "net": str(o["net"])}
+        except Exception:                                 # noqa: BLE001
+            return None
+        return None
+
+    # ---- learned state (book key "l5_brain"; bounded; survives restart)
+    def l5_brain_store(self) -> Dict[str, Any]:
+        st = self.b.d.get("l5_brain")
+        if not isinstance(st, dict):
+            st = self.b.d["l5_brain"] = {}
+        for k, t_ in (("as", dict), ("econ", dict), ("dec", dict),
+                      ("tactic", dict), ("seen", list)):
+            if not isinstance(st.get(k), t_):
+                st[k] = t_()
+        try:
+            st["seq"] = max(0, int(st.get("seq") or 0))
+        except (TypeError, ValueError):
+            st["seq"] = 0
+        st["v"] = 1
+        return st
+
+    def l5_brain_next_id(self) -> Optional[str]:
+        try:
+            st = self.l5_brain_store()
+            st["seq"] += 1
+            return "d%07d" % st["seq"]
+        except Exception:                                 # noqa: BLE001
+            return None
+
+    @staticmethod
+    def _l5_as_cfg() -> Dict[str, float]:
+        prior = float(BEST_BID_AS_USD)
+        return {"prior": prior, "k": L5_BRAIN_SHRINK_K,
+                "min_n": L5_BRAIN_MIN_N, "step": L5_BRAIN_AS_STEP_USD,
+                "lo": prior / 2.0, "hi": max(prior, L5_BRAIN_AS_MAX_USD),
+                "down_min_n": L5_BRAIN_DOWN_MIN_N}
+
+    def l5_brain_as_usd(self, slug: str, ticks: Optional[int] = None
+                        ) -> Dict[str, Any]:
+        """Adverse-selection cost per contract the brain SCORES with for
+        this market's sport, phase and level: the learned estimate of the
+        most specific bucket that has enough effective observations, else
+        the configured allowance. Stored values are cleaned on every read
+        (bounds, no fall below the allowance without the sample)."""
+        cfg = self._l5_as_cfg()
+        out = {"usd": cfg["prior"], "basis": "configured_allowance",
+               "bucket": "prior", "n_eff": 0.0, "weight": 0.0}
+        try:
+            from src import pmus_campaign_economics as CE
+            from src import pmus_rn1_adaptive_size as AS
+            if not L5_BRAIN_LEARN:
+                return out
+            sp, ph = CE.sport_of(slug), RN1_PHASE.get(slug)
+            tab = (self.b.d.get("l5_brain") or {}).get("as") or {}
+            keys = ["%s|%s" % (sp, ph), sp]
+            if ticks is not None:
+                keys.insert(0, "%s|%s|L%d" % (sp, ph, min(9, int(ticks))))
+            for k in keys:
+                if k not in tab:
+                    continue
+                c = AS.learn_clean(tab[k], cfg["prior"], cfg["lo"],
+                                   cfg["hi"], cfg["down_min_n"])
+                w = AS.learn_weight(c, k=cfg["k"], min_n=cfg["min_n"])
+                if w > 0:
+                    return {"usd": c["est"], "bucket": k,
+                            "basis": "learned_markout_%ss" %
+                            L5_BRAIN_MARKOUT_H, "n_eff": c["n"],
+                            "weight": round(w, 4),
+                            "mean_obs": round(c["mean"], 6),
+                            "prior": cfg["prior"]}
+        except Exception:                                 # noqa: BLE001
+            pass
+        return out
+
+    def l5_brain_fill_rate(self, slug: str) -> Dict[str, Any]:
+        """Fills per resting contract-hour at the touch the brain scores
+        with: the ledger's cumulative own fills and resting time for the
+        sport, shrunk to the configured prior (rate_estimate)."""
+        prior = L5_BRAIN_FILL_PRIOR_PER_H
+        out = {"est": prior, "basis": "configured_prior", "weight": 0.0}
+        try:
+            from src import pmus_campaign_economics as CE
+            from src import pmus_rn1_adaptive_size as AS
+            if not L5_BRAIN_LEARN:
+                return out
+            sp = CE.sport_of(slug)
+            f_c = cs = 0.0
+            for s_, r_ in ((self.b.d.get("reward_ledger") or {}).get("mk")
+                           or {}).items():
+                if CE.sport_of(s_) == sp:
+                    f_c += float(r_.get("fills_c") or 0.0)
+                    cs += float(r_.get("rest_cs") or 0.0)
+            r = AS.rate_estimate(
+                f_c, cs / 3600.0, prior,
+                prior_exposure=L5_BRAIN_FILL_PRIOR_EXPOSURE_H,
+                min_exposure=L5_BRAIN_FILL_MIN_EXPOSURE_H,
+                lo=prior / 20.0, hi=prior * 20.0)
+            if r["w"] > 0:
+                out = {"est": r["est"], "weight": round(r["w"], 4),
+                       "basis": "learned_own_fills:%s" % sp,
+                       "exposure_contract_h": round(r["exposure"], 2),
+                       "fills_contracts": f_c, "prior": prior}
+        except Exception:                                 # noqa: BLE001
+            pass
+        return out
+
+    def l5_brain_tactic(self, slug: str) -> str:
+        """The tactic in force for this market (ACT). "normal" unless the
+        outcome record switched it (l5_brain_outcomes)."""
+        try:
+            from src import pmus_rn1_adaptive_size as AS
+            m_ = ((self.b.d.get("l5_brain") or {}).get("tactic") or {}
+                  ).get(slug) or {}
+            mode = m_.get("mode")
+            return mode if (L5_BRAIN_ACT and L5_BRAIN_LEARN and
+                            mode in AS.TACTICS) else "normal"
+        except Exception:                                 # noqa: BLE001
+            return "normal"
+
+    def l5_brain_keep(self, slug: str, oid: str, o: Mapping[str, Any],
+                      prob: Any, touch: Mapping[str, D], tick: D,
+                      now: float) -> Optional[str]:
+        """ACT only: a DISCRETIONARY reason to cancel a resting order that
+        every gate still admits, or None (keep, the default). Only when the
+        order's edge is below the LEARNED adverse-selection cost of its
+        level by more than L5_BRAIN_CANCEL_HYST_USD. Never raises."""
+        try:
+            if not (L5_BRAIN_ACT and L5_BRAIN_LEARN) or prob is None:
+                return None
+            px = D(str(o["px"]))
+            ticks = max(0, int(((touch[o["side"]] - px) / tick
+                                ).to_integral_value()))
+            asd = self.l5_brain_as_usd(slug, ticks)
+            if asd["weight"] <= 0:
+                return None                    # nothing learned: keep
+            a_ = self.best_bid_admit(prob, o["side"], px, 0)
+            edge = D(a_["net"]) + D(a_["as"])
+            if edge - D(str(asd["usd"])) < -L5_BRAIN_CANCEL_HYST_USD:
+                return "brain:edge_below_learned_adverse_selection"
+        except Exception:                                 # noqa: BLE001
+            return None
+        return None
+
+    def l5_brain_cancel_note(self, o: Dict[str, Any], why: str,
+                             now: float) -> Dict[str, Any]:
+        """Tag and count a ladder cancel by class (brain on). Returns the
+        extra fields of the BEST_BID_CANCEL line. Never raises."""
+        try:
+            from src import pmus_rn1_adaptive_size as AS
+            cls = AS.cancel_class(why)
+            c = self.__dict__.setdefault("_brain_cancels", {
+                "mandatory_safety": 0, "mandatory_admission": 0,
+                "discretionary": 0})
+            c[cls] = c.get(cls, 0) + 1
+            o["brain_cancel"] = cls
+            o["brain_closed_at"] = round(now, 3)
+            return {"cancel_class": cls}
+        except Exception:                                 # noqa: BLE001
+            return {}
+
+    def l5_brain_track(self, slug: str, mk: Dict[str, Any], did: str,
+                       before: Any, touch: Mapping[str, D], tick: D,
+                       now: float, act: Any) -> None:
+        """Remember which orders a decision sent, with its forecast, so
+        l5_brain_outcomes can score it later. Bookkeeping; never raises."""
+        try:
+            st = self.l5_brain_store()
+            oids = []
+            for oid, o in mk["orders"].items():
+                if oid in before:
+                    continue
+                o["brain"] = did
+                tk_ = max(0, int(((touch[o["side"]] - D(str(o["px"]))) / tick
+                                  ).to_integral_value()))
+                o["brain_ticks"] = tk_
+                oids.append(oid)
+            if not oids:
+                return
+            led = ((self.b.d.get("reward_ledger") or {}).get("periods")
+                   or {})
+            st["dec"][did] = {
+                "slug": slug, "t": round(now, 3), "oids": oids,
+                "forecast": None if not act else {
+                    "net_lower": act.get("net_lower"),
+                    "per_level": act.get("per_level"),
+                    "executed": act.get("executed")},
+                "qual_cs": self._l5_qual_cs(led, slug)}
+            if len(st["dec"]) > L5_BRAIN_MAX_DECISIONS:
+                for k in sorted(st["dec"])[:len(st["dec"]) -
+                                           L5_BRAIN_MAX_DECISIONS]:
+                    st["dec"].pop(k, None)
+        except Exception:                                 # noqa: BLE001
+            return
+
+    @staticmethod
+    def _l5_qual_cs(periods: Mapping[str, Any], slug: str) -> float:
+        return round(sum(float(r_.get("qual_cs") or 0.0)
+                         for d_ in periods.values()
+                         for r_ in (d_.get(slug) or {}).values()), 3)
+
+    def l5_brain_outcomes(self, now: float) -> None:
+        """Measure -> Adapt. Called from report() (never from the order
+        path), at most every L5_BRAIN_OUTCOME_S, time-bounded: resolves
+        open decisions into L5_BRAIN_OUTCOME lines, learns from each new
+        outcome exactly once, updates the tactic record. Never raises."""
+        try:
+            bm = self.__dict__.setdefault("_brain_out", {"t": -1e18,
+                                                         "errors": 0})
+            if now - bm["t"] < L5_BRAIN_OUTCOME_S:
+                return
+            bm["t"] = now
+            t0 = time.perf_counter()
+            self._l5_brain_learn(now)
+            self._l5_brain_resolve(now, t0)
+            bm["ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
+        except Exception as exc:                          # noqa: BLE001
+            self.__dict__.setdefault("_brain_out", {})["errors"] = \
+                self.__dict__["_brain_out"].get("errors", 0) + 1
+            self.__dict__["_brain_out"]["last_error"] = "%s:%s" % (
+                type(exc).__name__, str(exc)[:120])
+
+    def _l5_brain_learn(self, now: float) -> None:
+        """Markouts -> EXECUTION estimates (adverse selection by sport /
+        phase / level); settled markets -> ECONOMIC scorecard by sport.
+        Each fill and each settled market is learned from once; fills of
+        one market inside L5_BRAIN_CLUSTER_S are one observation."""
+        from src import pmus_campaign_economics as CE
+        from src import pmus_rn1_adaptive_size as AS
+        if not L5_BRAIN_LEARN:
+            return
+        st = self.l5_brain_store()
+        cfg = self._l5_as_cfg()
+        seen, H = st["seen"], L5_BRAIN_MARKOUT_H
+        stats = self.__dict__.setdefault("_brain_learn", {
+            "observations": 0, "correlated_skipped": 0, "duplicates": 0,
+            "settled_markets": 0})
+        for slug, mk in (self.b.d.get("markets") or {}).items():
+            sp = CE.sport_of(slug)
+            for r in mk.get("markouts") or ():
+                cell = (r.get("h") or {}).get(H)
+                if not cell or cell.get("missed") or \
+                        cell.get("markout") is None:
+                    continue
+                key = "mo|%s|%s|%s|%s" % (slug, r.get("order_id"),
+                                          r.get("t"), H)
+                if key in seen:
+                    continue
+                AS.ring_add(seen, key, L5_BRAIN_MAX_SEEN)
+                ck = "cl|%s|%d|%s" % (slug, int(float(r.get("t") or 0)
+                                               // L5_BRAIN_CLUSTER_S), H)
+                if not AS.ring_add(seen, ck, L5_BRAIN_MAX_SEEN):
+                    stats["correlated_skipped"] += 1
+                    continue
+                x = -float(cell["markout"])
+                o = (mk.get("orders") or {}).get(str(r.get("order_id"))) \
+                    or {}
+                ph = r.get("phase")
+                bks = ["%s|%s" % (sp, ph), sp]
+                if o.get("brain_ticks") is not None:
+                    bks.insert(0, "%s|%s|L%d" % (sp, ph, min(9, int(
+                        o["brain_ticks"]))))
+                for b_ in dict.fromkeys(bks):
+                    nb = AS.learn_update(
+                        st["as"].get(b_), x, cfg["prior"], k=cfg["k"],
+                        min_n=cfg["min_n"], step=cfg["step"], lo=cfg["lo"],
+                        hi=cfg["hi"], down_min_n=cfg["down_min_n"])
+                    st["as"][b_] = {"n": nb["n"], "mean": round(nb["mean"],
+                                                               6),
+                                    "est": round(nb["est"], 6),
+                                    "t": round(now)}
+                stats["observations"] += 1
+            px = mk.get("settle_px")
+            if px is not None and AS.ring_add(seen, "settle|%s" % slug,
+                                              L5_BRAIN_MAX_SEEN):
+                y, n = D(str(mk["pos"]["YES"])), D(str(mk["pos"]["NO"]))
+                c = D(str(mk["cost"]["YES"])) + D(str(mk["cost"]["NO"]))
+                if y > 0 or n > 0:
+                    pnl = float(y * D(str(px)) + n * (1 - D(str(px))) - c)
+                    e_ = st["econ"].setdefault(sp, {"markets": 0,
+                                                    "settled_pnl_usd": 0.0})
+                    e_["markets"] = int(e_.get("markets") or 0) + 1
+                    e_["settled_pnl_usd"] = round(float(
+                        e_.get("settled_pnl_usd") or 0.0) + pnl, 6)
+                    stats["settled_markets"] += 1
+        if len(st["as"]) > L5_BRAIN_MAX_BUCKETS:
+            for k in sorted(st["as"], key=lambda k_: st["as"][k_].get(
+                    "t") or 0)[:len(st["as"]) - L5_BRAIN_MAX_BUCKETS]:
+                st["as"].pop(k, None)
+
+    def l5_brain_econ(self) -> Dict[str, Any]:
+        """ECONOMIC scorecard by sport: settled trading result of the
+        markets that have settled plus PAID rewards (the ledger's rows).
+        Markouts are NOT in it. Per-market mean shrunk toward 0."""
+        from src import pmus_campaign_economics as CE
+        out: Dict[str, Any] = {}
+        try:
+            paid: Dict[str, D] = {}
+            for r in ((self.b.d.get("reward_ledger") or {}).get("rows")
+                      or {}).values():
+                if r.get("bucket") == "paid":
+                    sp = CE.sport_of(str(r.get("slug")))
+                    paid[sp] = paid.get(sp, D(0)) + D(str(r.get("usd")))
+            ec = (self.b.d.get("l5_brain") or {}).get("econ") or {}
+            for sp in set(ec) | set(paid):
+                e_ = ec.get(sp) or {}
+                n = max(0, int(e_.get("markets") or 0))
+                pnl = float(e_.get("settled_pnl_usd") or 0.0)
+                tot = pnl + float(paid.get(sp, 0))
+                w = n / (n + 10.0) if n >= 5 else 0.0
+                out[sp] = {"settled_markets": n,
+                           "settled_trading_usd": round(pnl, 4),
+                           "paid_rewards_usd": str(paid.get(sp, D(0))),
+                           "per_market_usd_shrunk": round(
+                               max(-5.0, min(5.0, w * tot / n)), 4)
+                           if n else 0.0, "weight": round(w, 3)}
+        except Exception:                                 # noqa: BLE001
+            pass
+        return out
+
+    def _l5_brain_resolve(self, now: float, t0: float) -> None:
+        from src import pmus_rn1_adaptive_size as AS
+        st = self.l5_brain_store()
+        markets = self.b.d.get("markets") or {}
+        led = ((self.b.d.get("reward_ledger") or {}).get("periods") or {})
+        for did in sorted(st["dec"]):
+            if (time.perf_counter() - t0) * 1000.0 > L5_BRAIN_BUDGET_MS:
+                break
+            d = st["dec"][did]
+            mk = markets.get(d["slug"]) or {}
+            age = now - float(d["t"])
+            rows, pending = [], False
+            for oid in d["oids"]:
+                o = (mk.get("orders") or {}).get(oid)
+                if o is None:
+                    rows.append({"order_id": oid, "state": "unknown"})
+                    continue
+                if o.get("open"):
+                    pending = True
+                    continue
+                closed = float(o.setdefault("brain_seen_closed",
+                                            o.get("brain_closed_at") or
+                                            round(now, 3)))
+                filled = D(str(o.get("filled") or "0"))
+                mo = {}
+                for r in mk.get("markouts") or ():
+                    if str(r.get("order_id")) != str(oid):
+                        continue
+                    for h in ("30", "120", "300"):
+                        c_ = (r.get("h") or {}).get(h)
+                        if c_ is None:
+                            if age < 400.0:
+                                pending = True
+                        elif not c_.get("missed"):
+                            mo[h] = c_.get("markout")
+                cls = o.get("brain_cancel")
+                if cls is None and filled < D(str(o["qty"])):
+                    cls = "mandatory_safety:outside_ladder"
+                rows.append({
+                    "order_id": oid, "side": o["side"], "px": str(o["px"]),
+                    "qty": str(o["qty"]), "filled": str(filled),
+                    "ticks_at_send": o.get("brain_ticks"),
+                    "rested_s": round(max(0.0, closed - float(
+                        o.get("placed_at") or d["t"])), 1),
+                    "cancel_class": cls, "markout": mo})
+            if pending and age < 3600.0:
+                continue
+            st["dec"].pop(did, None)
+            if not AS.ring_add(st["seen"], "out|%s" % did,
+                               L5_BRAIN_MAX_SEEN):
+                continue                      # already scored: never twice
+            tr = st["tactic"].setdefault(d["slug"], {
+                "mode": "normal", "since": d["t"], "n": 0, "rest_s": 0.0,
+                "mand": 0, "disc": 0, "fills": 0})
+            for r in rows:
+                if "rested_s" not in r:
+                    continue
+                tr["n"] = int(tr.get("n") or 0) + 1
+                tr["rest_s"] = round(float(tr.get("rest_s") or 0.0) +
+                                     r["rested_s"], 1)
+                if D(r["filled"]) > 0:
+                    tr["fills"] = int(tr.get("fills") or 0) + 1
+                elif str(r["cancel_class"]).startswith("mandatory"):
+                    tr["mand"] = int(tr.get("mand") or 0) + 1
+                else:
+                    tr["disc"] = int(tr.get("disc") or 0) + 1
+            fq = sum((D(r["filled"]) for r in rows if "filled" in r), D(0))
+            log("L5_BRAIN_OUTCOME", decision_id=did, slug=d["slug"],
+                age_s=round(age, 1), orders=rows,
+                filled_contracts=str(fq),
+                reward_qualifying_contract_s=round(
+                    self._l5_qual_cs(led, d["slug"]) - float(
+                        d.get("qual_cs") or 0.0), 3),
+                forecast=d.get("forecast"),
+                expired=bool(pending),
+                label="what happened to a brain decision's orders; "
+                      "markouts are marks, reward seconds THEORETICAL; "
+                      "feeds the brain's estimates, never a gate")
+        # tactic review (hysteresis: nothing before the dwell)
+        for slug, tr in list(st["tactic"].items()):
+            if slug not in markets or markets[slug].get("done"):
+                if now - float(tr.get("since") or now) > 86400.0:
+                    st["tactic"].pop(slug, None)
+                continue
+            v = AS.tactic_verdict(
+                tr, now, min_orders=L5_BRAIN_TACTIC_MIN_ORDERS,
+                dwell_s=L5_BRAIN_TACTIC_DWELL_S,
+                rest_min_s=L5_BRAIN_TACTIC_REST_MIN_S,
+                mandatory_share=L5_BRAIN_TACTIC_MAND_SHARE,
+                hold_s=L5_BRAIN_TACTIC_HOLD_S)
+            if v["to"] == v["mode"]:
+                if v["why"] == "productive_or_inconclusive":
+                    tr.update(since=round(now, 3), n=0, rest_s=0.0, mand=0,
+                              disc=0, fills=0)
+                continue
+            log("L5_BRAIN_TACTIC", slug=slug, executed=bool(L5_BRAIN_ACT),
+                **{("from" if k == "mode" else k): x for k, x in v.items()},
+                label="tactic switch from the market's own outcome record"
+                      + ("" if L5_BRAIN_ACT else
+                         " (ACT off: logged only, nothing changes)"))
+            tr.update(mode=v["to"] if L5_BRAIN_ACT else "normal",
+                      would=v["to"], since=round(now, 3), n=0, rest_s=0.0,
+                      mand=0, disc=0, fills=0)
+
+    def l5_brain_learned_brief(self, slug: str) -> Dict[str, Any]:
+        try:
+            return {"learning": bool(L5_BRAIN_LEARN),
+                    "adverse_selection": [self.l5_brain_as_usd(slug, k)
+                                          for k in (0, 1, 2, 3)][:1] +
+                    [self.l5_brain_as_usd(slug)],
+                    "fill_rate": self.l5_brain_fill_rate(slug),
+                    "tactic": dict(((self.b.d.get("l5_brain") or {}).get(
+                        "tactic") or {}).get(slug) or {"mode": "normal"}),
+                    "economic_scorecard": self.l5_brain_econ()}
+        except Exception:                                 # noqa: BLE001
+            return {}
+
+    def l5_brain_brief(self) -> Dict[str, Any]:
+        st = self.b.d.get("l5_brain") or {}
+        return {"on": True, "act": bool(L5_BRAIN_ACT),
+                "learn": bool(L5_BRAIN_LEARN),
+                "cancels": dict(self.__dict__.get("_brain_cancels") or {}),
+                "decisions_open": len(st.get("dec") or {}),
+                "learned_buckets": len(st.get("as") or {}),
+                "outcome_keys": len(st.get("seen") or []),
+                "learn_stats": dict(self.__dict__.get("_brain_learn") or {}),
+                "act_stats": {k: v for k, v in (self.__dict__.get(
+                    "_brain_act") or {}).items() if k != "skip_until"},
+                "outcomes": dict(self.__dict__.get("_brain_out") or {})}
+
+    def l5_brain_act(self, slug: str, mk: Dict[str, Any], spec: Mapping,
+                     tick: D, now: float, prob: Any,
+                     touch: Mapping[str, D], base: list,
+                     other_x: Mapping[str, Any], admitted: list
+                     ) -> Dict[str, Any]:
+        """PMUS_L5_BRAIN_ACT: choose a SUB-PLAN of `admitted` (see
+        L5_BRAIN_ACT). Returns {"plan", "why", ...}; on any doubt or error
+        the plan is `admitted` unchanged. Never raises, no request."""
+        out: Dict[str, Any] = {"plan": list(admitted), "why": "kept_admitted",
+                               "reward_in_choice": False}
+        bm = self.__dict__.setdefault("_brain_act", {
+            "n": 0, "changed": 0, "errors": 0, "invalid": 0, "ms_max": 0.0,
+            "budget_overruns": 0, "skip_until": -1e18})
+        bm["n"] += 1
+        if now < bm["skip_until"]:
+            out["why"] = "kept_admitted:time_budget_backoff"
+            return out
+        t0 = time.perf_counter()
+        try:
+            from src import pmus_rn1_adaptive_size as AS
+            tk = D(str(tick))
+            fr = self.l5_brain_fill_rate(slug)
+            rate, fbasis = fr["est"], fr["basis"]
+            hz = max(0.0, RN1_REWARD_PROJECT_H)
+            tac = self.l5_brain_tactic(slug)
+            edge, fill, asx, cited = {}, {}, {}, {}
+            for s_, p_, _q in admitted:
+                a_ = self.best_bid_admit(prob, s_, p_, 0)
+                k = (s_, D(str(p_)))
+                ticks = max(0, int(((touch[s_] - D(str(p_))) / tk
+                                    ).to_integral_value()))
+                asd = self.l5_brain_as_usd(slug, ticks)
+                cited[asd["bucket"]] = asd
+                edge[k] = D(a_["net"]) + D(a_["as"])
+                asx[k] = D(str(asd["usd"]))
+                fill[k] = min(1.0, max(1e-6, rate * hz) *
+                              (L5_BRAIN_FILL_DECAY ** ticks))
+            cand = list(admitted)
+            if tac == "deep_only":
+                cand = [(s_, p_, q_) for s_, p_, q_ in admitted
+                        if D(str(p_)) < touch[s_]]
+            elif tac == "hold":
+                cand = []
+            cal = 0.0
+            if REWARD_LEDGER:
+                cal = float(self._rl_cached(now)["reconcile"][
+                    "calibration"]["applied"] or 0.0)
+            c0 = RN1.committed(mk["pos"], mk["cost"], base)
+
+            def fits(plan: Any) -> bool:
+                c = RN1.committed(mk["pos"], mk["cost"], base + [
+                    (s_, p_, q_, False) for s_, p_, q_ in plan])
+                return bool(
+                    c["spend"] <= RN1.PER_MARKET_USD
+                    and c["unmatched"] <= RN1.RESIDUAL_CAP_USD
+                    and other_x["spend"] + c["spend"]
+                    <= RN1.TOTAL_SPEND_USD
+                    and other_x["unmatched"] + c["unmatched"]
+                    <= RN1.TOTAL_UNMATCHED_USD)
+
+            def risk(plan: Any) -> D:
+                if L5_BRAIN_RISK_COST_PER_USD <= 0:
+                    return D(0)
+                c = RN1.committed(mk["pos"], mk["cost"], base + [
+                    (s_, p_, q_, False) for s_, p_, q_ in plan])
+                return L5_BRAIN_RISK_COST_PER_USD * max(
+                    D(0), c["unmatched"] - c0["unmatched"])
+
+            def reward(plan: Any) -> Any:
+                # inert until the ledger is calibrated (payable is 0), and
+                # never computed past the time budget
+                if cal <= 0 or (time.perf_counter() - t0) * 1000.0 > \
+                        L5_BRAIN_BUDGET_MS:
+                    return None
+                return D(str(self.reward_ledger_plan_value(
+                    slug, mk, plan, tick, now)["payable_usd"]))
+            sent = closed = 0
+            for o in (mk.get("orders") or {}).values():
+                sent += 1
+                if not o.get("open") and D(str(o.get("filled") or "0")) <= 0:
+                    closed += 1
+            req = L5_BRAIN_REQ_COST_USD * (D(1) + (
+                D(closed) / D(sent) if sent else D(0)))
+            ctx = {"edge": edge, "as": asx, "fill": fill, "reward": reward,
+                   "risk": risk, "req_cost_per_order": req}
+            mq = spec.get("min_qty", 1)
+            dec = AS.choose_plan(AS.act_plans(cand, mq),
+                                 lambda pl: AS.act_evaluate(pl, ctx), fits)
+            plan = list(dec["plan"])
+            if not AS.act_valid(plan, admitted, mq, BEST_BID_MAX_QTY):
+                bm["invalid"] += 1
+                out["why"] = "kept_admitted:invalid_plan_refused"
+                return out
+            key = lambda pl: sorted((s_, str(D(str(p_))), str(D(str(q_))))
+                                    for s_, p_, q_ in pl)   # noqa: E731
+            same = key(plan) == key(admitted)
+            if not same:
+                bm["changed"] += 1
+            out.update(
+                plan=plan, reward_in_choice=cal > 0,
+                why="admitted_set" if same else (
+                    ("tactic_" + tac) if tac != "normal" and
+                    len(cand) < len(admitted) else
+                    "hold" if not plan else "sub_plan"),
+                net_lower=str(dec["net_lower"]), tactic=tac,
+                executed=bool(L5_BRAIN_ACT),
+                learned_estimates_used={
+                    "adverse_selection": list(cited.values()),
+                    "fill_rate": fr},
+                fill_basis=fbasis, fill_rate_per_contract_hour=round(rate, 6),
+                horizon_h=hz, calibration_applied=cal,
+                risk_cost_per_usd=str(L5_BRAIN_RISK_COST_PER_USD),
+                req_cost_per_order_usd=str(req),
+                per_level=[{"side": s_, "px": str(p_),
+                            "edge_usd": str(edge[(s_, D(str(p_)))]),
+                            "as_usd": str(asx[(s_, D(str(p_)))]),
+                            "fill_prob": round(fill[(s_, D(str(p_)))], 6),
+                            "admitted_qty": str(q_),
+                            "sent_qty": str(next(
+                                (q2 for s2, p2, q2 in plan if s2 == s_
+                                 and D(str(p2)) == D(str(p_))), 0))}
+                           for s_, p_, q_ in admitted])
+        except Exception as exc:                          # noqa: BLE001
+            bm["errors"] += 1
+            out = {"plan": list(admitted), "reward_in_choice": False,
+                   "why": "kept_admitted:error:%s" % type(exc).__name__}
+        ms = (time.perf_counter() - t0) * 1000.0
+        bm["ms_max"] = round(max(bm["ms_max"], ms), 3)
+        if ms > 4 * L5_BRAIN_BUDGET_MS:
+            bm["budget_overruns"] += 1
+            bm["skip_until"] = now + L5_BRAIN_BACKOFF_S
+        out["stats"] = {k: v_ for k, v_ in bm.items() if k != "skip_until"}
+        return out
+
+    def l5_brain_shadow(self, slug: str, mk: Dict[str, Any], spec: Mapping,
+                        tick: D, now: float, prob: Any,
+                        touch: Mapping[str, D], cross: Mapping[str, D],
+                        levels: Any, kept: Mapping[str, list], base: list,
+                        other_x: Mapping[str, Any], admitted: list,
+                        chosen: list, refused: list,
+                        new_block: Any, account_block: Any, pause: Any,
+                        act: Any = None, did: Any = None) -> None:
+        """Log L5_BRAIN_DECISION when the decision changes (or every
+        L5_BRAIN_LOG_S): the plan executed, its score breakdown, every
+        option evaluated and why it was not chosen. Never raises; changes
+        no order; over L5_BRAIN_BUDGET_MS it switches itself off for
+        L5_BRAIN_BACKOFF_S."""
+        try:
+            bm = self.__dict__.get("_brain")
+            if bm is None:
+                bm = self.__dict__["_brain"] = {
+                    "key": {}, "skip_until": -1e18,
+                    "stats": {"decisions": 0, "logged": 0, "errors": 0,
+                              "budget_overruns": 0, "budget_skips": 0,
+                              "ms_max": 0.0, "ms_total": 0.0}}
+            bm["stats"]["decisions"] += 1
+            if now < bm["skip_until"]:
+                bm["stats"]["budget_skips"] += 1
+                return
+            key = json.dumps([[list(map(str, x)) for x in admitted],
+                              [list(map(str, x)) for x in chosen],
+                              [list(map(str, x)) for x in refused],
+                              None if act is None else act.get("why"),
+                              {s_: [str(p_) for p_ in v_]
+                               for s_, v_ in kept.items()}], sort_keys=True)
+            last = bm["key"].get(slug)
+            if did is None and last is not None and last[0] == key and \
+                    now - last[1] < L5_BRAIN_LOG_S:
+                return
+            bm["key"][slug] = (key, now)
+        except Exception:                                 # noqa: BLE001
+            return
+        t0 = time.perf_counter()
+        try:
+            self._l5_brain_shadow(slug, mk, spec, tick, now, prob, touch,
+                                  levels, base, other_x, admitted, chosen,
+                                  refused, new_block, account_block, pause,
+                                  act, did)
+            bm["stats"]["logged"] += 1
+        except Exception as exc:                          # noqa: BLE001
+            bm["stats"]["errors"] += 1
+            bm["stats"]["last_error"] = "%s:%s" % (type(exc).__name__,
+                                                   str(exc)[:120])
+        ms = (time.perf_counter() - t0) * 1000.0
+        bm["stats"]["ms_max"] = round(max(bm["stats"]["ms_max"], ms), 3)
+        bm["stats"]["ms_total"] = round(bm["stats"]["ms_total"] + ms, 3)
+        if ms > L5_BRAIN_BUDGET_MS:
+            bm["stats"]["budget_overruns"] += 1
+            bm["skip_until"] = now + L5_BRAIN_BACKOFF_S
+
+    def _l5_brain_shadow(self, slug: str, mk: Dict[str, Any], spec: Mapping,
+                         tick: D, now: float, prob: Any,
+                         touch: Mapping[str, D], levels: Any, base: list,
+                         other_x: Mapping[str, Any], admitted: list,
+                         chosen: list, refused: list, new_block: Any,
+                         account_block: Any, pause: Any,
+                         act: Any = None, did: Any = None) -> None:
+        from itertools import combinations
+        from src import pmus_rn1_adaptive_size as AS
+        state = self.l5_brain_state(slug, mk, base, other_x, tick, touch,
+                                    now)
+
+        def fits(plan: Any) -> bool:
+            c = RN1.committed(mk["pos"], mk["cost"], base + [
+                (s_, p_, q_, False) for s_, p_, q_ in plan])
+            return bool(
+                c["spend"] <= RN1.PER_MARKET_USD
+                and c["unmatched"] <= RN1.RESIDUAL_CAP_USD
+                and other_x["spend"] + c["spend"] <= RN1.TOTAL_SPEND_USD
+                and other_x["unmatched"] + c["unmatched"]
+                <= RN1.TOTAL_UNMATCHED_USD)
+
+        def option(oid: str, kind: str, plan: Any, executable: bool,
+                   why: Any = ()) -> Dict[str, Any]:
+            tr = None
+            if prob is not None:
+                # the PR's all-fill trading edge proxy (not an hourly EV)
+                tr = sum((D(str(q_)) * D(self.best_bid_admit(
+                    prob, s_, p_, 0)["net"]) for s_, p_, q_ in plan), D(0))
+            rw = self.reward_ledger_plan_value(slug, mk, plan, tick, now)
+            return {"id": oid, "kind": kind, "plan": tuple(plan),
+                    "executable": executable, "refused_by": list(why),
+                    "trading": tr, "reward_payable": rw["payable_usd"],
+                    "reward_theoretical": rw["theoretical_usd"],
+                    "reward_why": rw.get("why"), "cost": D(0),
+                    "capital_usd": str(sum((D(str(p_)) * D(str(q_))
+                                            for _s, p_, q_ in plan), D(0))),
+                    "fits_caps": fits(plan)}
+        opts = []
+        subsets = [c_ for k in range(len(admitted), 0, -1)
+                   for c_ in combinations(admitted, k)] \
+            if len(admitted) <= 4 else \
+            [tuple(admitted)] + [(a_,) for a_ in admitted]
+        for i, pl in enumerate(subsets[:24]):
+            opts.append(option("admitted:%d" % i, "admitted_subset", pl,
+                               True))
+        q_alt = min(D(str(RN1.QTY)), D(BEST_BID_MAX_QTY))
+        for i, (sd, px, why) in enumerate(refused[:16]):
+            opts.append(option("refused:%d" % i, "refused_level",
+                               ((sd, px, q_alt),), False, [why]))
+        for i, a_ in enumerate(state.get("alternatives") or ()
+                               if isinstance(state.get("alternatives"),
+                                             list) else ()):
+            opts.append({"id": "market:%d" % i, "kind": "other_market",
+                         "plan": None, "executable": False,
+                         "refused_by": ["not_selected"],
+                         "trading": None if a_.get("net") is None else
+                         D(str(a_["net"])) * q_alt,
+                         "reward_payable": 0.0, "reward_theoretical": None,
+                         "cost": D(0), "fits_caps": None,
+                         "market": a_["slug"], "market_why": a_.get("why")})
+        dec = AS.decide(opts, chosen)
+        extra = {o["id"]: {k: o.get(k) for k in (
+            "capital_usd", "reward_why", "market", "market_why")
+            if o.get(k) is not None} for o in opts}
+        for r_ in ([dec["chosen"]] if dec["chosen"] else []) + \
+                dec["rejected"]:
+            r_.update(extra.get(r_["id"]) or {})
+        ch = dec["chosen"] or {}
+        log("L5_BRAIN_DECISION", slug=slug, decision_id=did,
+            learned=self.l5_brain_learned_brief(slug),
+            cancels=dict(self.__dict__.get("_brain_cancels") or {}),
+            chosen=[list(map(str, x)) for x in chosen],
+            admitted=[list(map(str, x)) for x in admitted],
+            executed="chosen_only",
+            act=None if act is None else {k: v_ for k, v_ in act.items()
+                                          if k != "plan"},
+            score={"trading_usd": ch.get("trading_usd"),
+                   "reward_payable_usd": ch.get("reward_payable_usd"),
+                   "reward_theoretical_usd": ch.get(
+                       "reward_theoretical_usd"),
+                   "cost_usd": ch.get("cost_usd"),
+                   "capital_usd": ch.get("capital_usd"),
+                   "risk_fits_caps": ch.get("fits_caps"),
+                   "reward_in_acting_choice": bool(
+                       act and act.get("reward_in_choice")),
+                   "units": "trading = all-fill edge proxy; reward = "
+                            "ledger marginal over its projection horizon"},
+            rejected=dec["rejected"][:24], best_seen=dec["best_seen"],
+            best_seen_differs=dec["best_seen_differs"],
+            blocks={"new_block": new_block, "account_block": account_block,
+                    "pause": pause}, levels=list(levels), state=state,
+            act_on=L5_BRAIN_ACT, wider_set_executed=False,
+            stats=dict(self.__dict__["_brain"]["stats"]),
+            label="brain decision log; only `chosen` (a subset of the "
+                  "additions every existing gate admitted) is sent to "
+                  "place(); reward and alternatives are THEORETICAL "
+                  "information and change no order")
+
     def best_bid_qty(self, mk: Mapping[str, Any], side: str, px: D,
                      planned: list, min_qty: Any) -> D:
         """Largest whole contract count <= PMUS_RN1_QTY that keeps this
@@ -13718,7 +14857,8 @@ class Engine:
                 join[side] = dict(join[side], ok=False, why="bb_price_band")
         if REWARD_LEDGER:
             self.reward_ledger_note(slug, mk, bbo, tick, now, join)
-        if BEST_BID_PROGRESSIVE or BEST_BID_LEVELS != (0,):
+        if BEST_BID_PROGRESSIVE or BEST_BID_LEVELS != (0,) or (
+                L5_BRAIN_ACT and l5_brain_on()):
             self._rn1_best_bid_ladder(slug, mk, spec, bbo, tick, new_block,
                                       account_block, now, pause, prob,
                                       safety, touch, cross)
@@ -13862,8 +15002,12 @@ class Engine:
         one progressive bid) per side, each judged at its own price."""
         prog = BEST_BID_PROGRESSIVE
         levels = (2,) if prog else BEST_BID_LEVELS
+        if L5_BRAIN_ACT and not prog and l5_brain_on():
+            # ACT: every ladder level 0..3 is a candidate price
+            levels = tuple(sorted(set(levels) | set(L5_BRAIN_ACT_LEVELS)))
         stale, kept = [], {"YES": [], "NO": []}
         step_to: Dict[str, D] = {}
+        _bon = l5_brain_on()
         opens = sorted(((oid, o) for oid, o in mk["orders"].items()
                         if o.get("open")),
                        key=lambda it: -D(str(it[1]["px"])))
@@ -13881,6 +15025,12 @@ class Engine:
                                    cross[side]):
                 why = "economic:progressive_step"
                 step_to[side] = opx + tick
+            if why is None and _bon and not prog:
+                # the brain may only ADD a discretionary cancel (ACT). The
+                # mandatory reasons above were decided first and are never
+                # reconsidered, suppressed or delayed here.
+                why = self.l5_brain_keep(slug, oid, o, prob, touch, tick,
+                                         now)
             if why is None:
                 kept[side].append(opx)
                 continue
@@ -13889,7 +15039,9 @@ class Engine:
             before = (str(mk["pos"]["YES"]), str(mk["pos"]["NO"]))
             for oid_, o_, why in stale:
                 log("BEST_BID_CANCEL", slug=slug, id=oid_, side=o_["side"],
-                    px=o_["px"], touch=str(touch[o_["side"]]), reason=why)
+                    px=o_["px"], touch=str(touch[o_["side"]]), reason=why,
+                    **(self.l5_brain_cancel_note(o_, why, now)
+                       if _bon else {}))
                 if RN1_CANCEL_LOG:
                     self._rn1_cancel_log(slug, oid_, o_,
                                          reason="best_bid:" + why)
@@ -13914,10 +15066,17 @@ class Engine:
         other_x = self.rn1_campaign_exposure(exclude=slug)
         new: list = []
         why_s: Dict[str, Any] = {}
+        # PMUS_L5_BRAIN: what each gate below refuses is noted for the
+        # decision log (None with the flag off: nothing is recorded)
+        _br: Optional[list] = [] if _bon else None
+        _base_n = len(planned)
         for side in ("YES", "NO"):
             other = "NO" if side == "YES" else "YES"
             if safety[side] or pause:
                 why_s[side] = safety[side] or "bb_pause:" + str(pause)
+                if _br is not None:
+                    _br.append((side, touch[side], ("safety:" + str(
+                        safety[side])) if safety[side] else why_s[side]))
                 continue
             free = len(levels) - len(kept[side])
             if side in step_to:
@@ -13929,6 +15088,11 @@ class Engine:
                     break
                 if px in kept[side] or \
                         not self._bb_ok_px(slug, prob, side, px, cross[side]):
+                    if _br is not None and px not in kept[side]:
+                        _br.append((side, px, "bb_would_cross" if not (
+                            D(0) < px < cross[side]) else "bb_price_band"
+                            if not (RN1.PX_MIN <= px <= RN1.PX_MAX) else
+                            "bb_negative_edge"))
                     continue
                 partners = [p_ for s_, p_, l_, _c in planned
                             if s_ == other and l_ > 0]
@@ -13938,6 +15102,8 @@ class Engine:
                 if partners and px + max(partners) > \
                         D(str(RN1.PAIR_CAP)) + D("0.0000001"):
                     why_s[side] = "bb_pair_cap"
+                    if _br is not None:
+                        _br.append((side, px, "bb_pair_cap"))
                     continue
                 qty = self.best_bid_qty(mk, side, px, planned,
                                         spec.get("min_qty", 1))
@@ -13951,10 +15117,13 @@ class Engine:
                     qty -= 1
                 if qty < 1:
                     why_s[side] = "bb_caps"
+                    if _br is not None:
+                        _br.append((side, px, "bb_caps"))
                     continue
                 planned.append((side, px, qty, False))
                 new.append((side, px, qty))
                 free -= 1
+        _admitted = list(new)
         # Optional brain: only select a subset of the already admitted D
         # additions. Existing admission, pair, reservation and submit gates
         # remain authoritative. No reward or fill-rate assumptions here.
@@ -13979,6 +15148,30 @@ class Engine:
             decision = choose_plan(candidates, brain_evaluate, brain_fits)
             new = list(decision["plan"])
             why_s["brain"] = "all_fill_edge_proxy_no_reward"
+            from src.pmus_rn1_adaptive_size import act_valid
+            if not act_valid(new, _admitted, 1, BEST_BID_MAX_QTY):
+                # invariant: the brain only ever returns a sub-plan of
+                # what the gates admitted; anything else is not sent
+                new = list(_admitted)
+                why_s["brain"] = "invalid_plan_refused_kept_admitted"
+        _act = _did = None
+        if _br is not None and new:
+            # ACT off: the same evaluation runs as a SHADOW (logged in the
+            # decision line as `act`); only with ACT on is its plan sent
+            _act = self.l5_brain_act(slug, mk, spec, tick, now, prob, touch,
+                                     planned[:_base_n], other_x, list(new))
+            if L5_BRAIN_ACT:
+                new = list(_act["plan"])
+                why_s["brain"] = "act:" + str(_act["why"])
+        if _br is not None and new:
+            _did = self.l5_brain_next_id()
+        if _br is not None:
+            # visibility only: evaluates and LOGS (reward from the ledger,
+            # refused alternatives, capital, inventory); `new` is final
+            self.l5_brain_shadow(
+                slug, mk, spec, tick, now, prob, touch, cross, levels, kept,
+                planned[:_base_n], other_x, _admitted, list(new), _br,
+                new_block, account_block, pause, _act, _did)
         key = json.dumps({"new": [[s_, str(p_), str(q_)]
                                   for s_, p_, q_ in new],
                           "kept": {s_: [str(p_) for p_ in v_]
@@ -13999,8 +15192,21 @@ class Engine:
         if y == 0 and n == 0 and not new and \
                 not any(kept.values()) and not account_block:
             idle = mk.setdefault("idle_since", now)
-            if now - float(idle) > 120.0 and \
+            _lim, _alt = 120.0, None
+            if _br is not None and L5_BRAIN_ACT:
+                # ACT: a flat, empty market gives its slot back sooner when
+                # a ranked candidate without one has a positive estimate
+                _alt = self.l5_brain_better_market(slug)
+                if _alt is not None:
+                    _lim = min(_lim, max(0.0, L5_BRAIN_RELEASE_S))
+            if now - float(idle) > _lim and \
                     not any(o.get("open") for o in mk["orders"].values()):
+                if _alt is not None and now - float(idle) <= 120.0:
+                    log("L5_BRAIN_RELEASE", slug=slug, alternative=_alt,
+                        idle_s=round(now - float(idle), 1),
+                        label="flat market with nothing resting released "
+                              "early; selection and its gates choose the "
+                              "next market")
                 mk["done"] = True
                 mk["released_flat"] = now
                 self.b.save()
@@ -14010,11 +15216,16 @@ class Engine:
                     reselectable=RN1_RESELECT)
             return
         mk.pop("idle_since", None)
+        _oids = set(mk["orders"]) if _did else None
         for side, px, qty in new:
             o_ = "NO" if side == "YES" else "YES"
             self.place(slug, side, px, qty,
                        "rn1_extend" if D(mk["pos"][side]) > D(mk["pos"][o_])
                        else "rn1_open")
+        if _did:
+            # bookkeeping only, after every order of the pass has gone out
+            self.l5_brain_track(slug, mk, _did, _oids, touch, tick, now,
+                                _act)
 
     def step_market(self, slug: str) -> None:
         mk = self.b.m(slug)
@@ -17011,6 +18222,10 @@ class Engine:
         if REWARD_LEDGER:
             extra = dict(extra, reward_ledger=self.__dict__.get(
                 "_rl", {}).get("brief") or {"on": True, "periods": 0})
+        if l5_brain_on():
+            # outside the order path: measure outcomes, adapt estimates
+            self.l5_brain_outcomes(time.time())
+            extra = dict(extra, l5_brain=self.l5_brain_brief())
         log("heartbeat", **extra, active=self.active(),
             unmatched_cost_total=self.b.total_unmatched(),
             recovery=dict(self.recovery_metrics(), on=RECOVERY_ON,
