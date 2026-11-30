@@ -125,6 +125,11 @@ if STRESS and os.getenv("AB_STRESS_MARKETS"):
     # trading-led resting bids alone reach it before a TT fair settles)
     os.environ["PMUS_TWO_SIDED_MAX_MARKETS"] = os.environ[
         "AB_STRESS_MARKETS"]
+# AB_ENV_JSON='{"PMUS_...": "..."}': an exact packet configuration applied
+# LAST (after every AB_* preset), so a proposed deployment env is run as-is.
+if os.getenv("AB_ENV_JSON"):
+    os.environ.update({str(k): str(v) for k, v in
+                       json.loads(os.environ["AB_ENV_JSON"]).items()})
 STEPS = int(os.getenv("AB_STEPS", "400"))
 #: AB_STRESS_AFTER=N: the adverse all-fill world starts at tick N (both
 #: lanes' books rest first); 0 = from the first tick, as before

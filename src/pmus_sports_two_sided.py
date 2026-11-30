@@ -10066,6 +10066,9 @@ class Engine:
                     return "tf_falling"
             return None
         except Exception as exc:                          # noqa: BLE001
+            # monitoring: refusals by tf_error, reported in the heartbeat
+            # (key present only once nonzero, so flag-off output is unchanged)
+            self._tf_error_n = int(getattr(self, "_tf_error_n", 0)) + 1
             return "tf_error:%s" % type(exc).__name__   # fail closed
 
     def rn1_soccer_hedge_ok(self, slug: str, side: str, px: Any, qty: Any,
@@ -14952,6 +14955,8 @@ class Engine:
                                         self, "_audit_incomplete", 0))})
             except Exception:                             # noqa: BLE001
                 pass
+        if getattr(self, "_tf_error_n", 0):
+            extra = dict(extra, tf_error_refusals=int(self._tf_error_n))
         extra = dict(extra, submission_lock={
             "new_exposure_locked": _ls["new"], "completions_locked":
             _ls["all"], "why": _ls["why"],
