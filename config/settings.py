@@ -40,6 +40,14 @@ MAKER_FIRST = True               # post maker leg first to save fees
 MAX_POSITION_PER_MARKET = 100    # max contracts held per market
 MAX_TOTAL_POSITION = 500         # max contracts across all markets
 
+# --- RN1 Profit-First / Bonereaper Inventory Controller ---
+PROFIT_FIRST_OPTIMIZATION = True
+CRICKET_EXCLUSION = True
+SUPPORTED_SPORT_PREFIXES = ("KX", "NFL", "NBA", "MLB", "NHL", "SOC", "TEN", "GOL", "UFC")
+EXCLUDED_SPORT_PREFIXES = ("CRICKET",)
+REWARD_REBATE_ACCOUNTING_EXACT_ONCE = True
+MARKOUT_WINDOWS_S = (5, 30, 120, 300)
+
 # --- Risk ---
 MAX_FILL_WAIT_MS = 5000          # cancel maker if not filled in this window
 MAX_CONCURRENT_ARBS = 1          # only one pending arb at a time
