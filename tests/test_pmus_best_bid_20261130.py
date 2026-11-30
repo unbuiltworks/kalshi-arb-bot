@@ -61,7 +61,7 @@ def test_admission_inequality_exact():
     a = M.Engine.best_bid_admit(PROB, "YES", D("0.48"))
     fee = R.fee(D("0.48"), R.MAKER_FEE_RATE)
     assert D(a["net"]) == D("0.54") - D("0.48") - fee - M.BEST_BID_AS_USD
-    assert a["ok"] and a["reward"] == "0"
+    assert a["ok"] and a["reward_verified_incremental"] == "0"
     assert not M.Engine.best_bid_admit(PROB, "NO", D("0.50"))["ok"]
     assert M.Engine.best_bid_admit(None, "YES", D("0.1"))["why"] == \
         "bb_no_fair"
@@ -71,8 +71,8 @@ def test_joins_best_bid_one_side_whole_qty(bb):
     e, v, _ = bb
     e.step_market(SLUG)
     # YES: 0.54 - 0.48 - 0.01 >= 0.01 -> joins 0.48; NO 0.50 vs fair 0.44
-    # refused. Integer quantity = PMUS_RN1_QTY, no phase cap.
-    assert resting(v) == [("YES", "0.48", "3")]
+    # refused. min(PMUS_RN1_QTY=3, BEST_BID_MAX_QTY=2), whole.
+    assert resting(v) == [("YES", "0.48", "2")]
 
 
 def test_queue_kept_across_steps(bb):
@@ -97,24 +97,25 @@ def test_cancel_when_admission_fails(bb, capsys):
     assert rows and rows[-1]["reason"] == "economic:admission_fails"
 
 
-def test_rejoin_when_touch_moves_away(bb, capsys):
+def test_one_tick_move_away_keeps_admissible_order(bb, capsys):
     e, v, _ = bb
     e.step_market(SLUG)
-    v.bid = D("0.49")              # someone bids above us
-    e.step_market(SLUG)            # cancel (touch moved, rejoin admissible)
-    e.step_market(SLUG)            # re-join at the new touch
-    assert resting(v) == [("YES", "0.49", "3")]
-    out = capsys.readouterr().out
-    assert "economic:touch_moved_rejoin" in out
+    ids = {k for k, o in v.orders.items() if o["open"]}
+    v.bid = D("0.49")              # someone bids above us: we are behind
+    e.step_market(SLUG)
+    e.step_market(SLUG)
+    assert {k for k, o in v.orders.items() if o["open"]} == ids
+    assert resting(v) == [("YES", "0.48", "2")]
+    assert "BEST_BID_CANCEL" not in capsys.readouterr().out
 
 
-def test_kept_behind_touch_when_rejoin_not_admissible(bb):
+def test_two_tick_move_still_kept_while_admissible(bb):
     e, v, box = bb
     e.step_market(SLUG)
     box["prob"] = dict(PROB, lo=D("0.505"))
-    v.bid = D("0.49")              # .505-.49-.01 < .01: no re-join
-    e.step_market(SLUG)            # .505-.48-.01 >= .01: keep queue
-    assert resting(v) == [("YES", "0.48", "3")]
+    v.bid, v.ask = D("0.50"), D("0.52")
+    e.step_market(SLUG)
+    assert resting(v) == [("YES", "0.48", "2")]
 
 
 def test_safety_cancels_no_fair(bb, capsys):
@@ -208,3 +209,146 @@ def test_pair_cap_recorded_not_spammed(bb, monkeypatch, capsys):
     assert resting(v) == []                            # 0.48+0.50 > 0.97
     out = capsys.readouterr().out
     assert "bb_pair_cap" in out and "place_refused_final_gate" not in out
+
+
+@pytest.mark.parametrize("rq, cap, want", [("3", 2, "2"), ("1", 2, "1"),
+                                           ("5", 4, "4"), ("2.7", 2, "2")])
+def test_max_qty_clamp(bb, monkeypatch, rq, cap, want):
+    e, v, _ = bb
+    monkeypatch.setattr(R, "QTY", D(rq))
+    monkeypatch.setattr(M, "BEST_BID_MAX_QTY", cap)
+    e.step_market(SLUG)
+    assert resting(v) == [("YES", "0.48", want)]
+
+
+def test_default_max_qty_is_two():
+    import os
+    if os.getenv("PMUS_BEST_BID_MAX_QTY") is None:
+        assert M.BEST_BID_MAX_QTY == 2
+
+
+@pytest.mark.parametrize("pd, ps", [(False, False), (True, False),
+                                    (False, True), (True, True)])
+@pytest.mark.parametrize("kind", ["vol", "jump"])
+def test_any_pause_blocks_new_keeps_resting(bb, monkeypatch, pd, ps, kind):
+    e, v, _ = bb
+    monkeypatch.setattr(M, "RN1_PAUSE_DEPTH", pd)
+    monkeypatch.setattr(M, "RN1_PAUSE_SIDE", ps)
+    e.step_market(SLUG)
+    assert resting(v) == [("YES", "0.48", "2")]
+    _fill(v, "YES")                  # the side is now empty
+    mk = e.b.m(SLUG)
+    if kind == "vol":
+        monkeypatch.setattr(M.PH, "pause_until",
+                            lambda *a, **k: time.time() + 60)
+    else:
+        e.ws = object()
+        mk["jump_pause_until"] = time.time() + 60
+        mk["jump_dir"] = -1
+    e.step_market(SLUG)
+    assert D(str(mk["pos"]["YES"])) == 2     # fill reconciled
+    assert resting(v) == []                  # no new bid while paused
+
+
+def test_pause_does_not_cancel_resting(bb, monkeypatch, capsys):
+    e, v, _ = bb
+    e.step_market(SLUG)
+    monkeypatch.setattr(M.PH, "pause_until",
+                        lambda *a, **k: time.time() + 60)
+    e.step_market(SLUG)
+    assert resting(v) == [("YES", "0.48", "2")]
+    assert "BEST_BID_CANCEL" not in capsys.readouterr().out
+
+
+def test_admission_cancel_still_works_while_paused(bb, monkeypatch):
+    e, v, box = bb
+    e.step_market(SLUG)
+    monkeypatch.setattr(M.PH, "pause_until",
+                        lambda *a, **k: time.time() + 60)
+    box["prob"] = dict(PROB, lo=D("0.49"))
+    e.step_market(SLUG)
+    assert resting(v) == []
+
+
+def test_paid_rewards_never_change_admission(bb, monkeypatch):
+    e, v, _ = bb
+    base = M.Engine.best_bid_admit(PROB, "YES", D("0.53"))
+    assert not base["ok"]               # 0.54-0.53-0.01 < 0.01
+    # large credited/paid reward history and paid fraction
+    monkeypatch.setattr(M, "RN1_AE_REWARD_USD", D("5"))
+    monkeypatch.setattr(M, "rn1_paid_fraction", lambda now=None: 1.0)
+    e.b.d["rewards"] = {"credited_usd": "1000", "paid_usd": "1000"}
+    e.b.d["reward_paid_usd"] = "1000"
+    assert e.best_bid_reward_verified(SLUG, "YES", D("0.53")) == 0
+    again = M.Engine.best_bid_admit(
+        PROB, "YES", D("0.53"),
+        e.best_bid_reward_verified(SLUG, "YES", D("0.53")))
+    assert again == base
+
+
+# ---------------------------------------------------- reservation stress
+def test_stress_fills_cancels_uncertain_never_exceed_caps(bb, monkeypatch):
+    """Best-bid on, joint exposure on: random full/partial fills, price
+    moves, fair changes and an uncertain (crashed) submission. After every
+    step: filled + resting + reserved never exceeds the per-market spend
+    and unpaired caps, and the campaign loss capacity never goes negative.
+    """
+    import random
+    from tests.test_pmus_durable_reservations import Died
+    e, v, box = bb
+    monkeypatch.setattr(M, "RN1_JOINT_EXPOSURE", True)
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", D("6.50"))
+    cap_s, cap_u = D("12"), D("4")
+    monkeypatch.setattr(R, "PER_MARKET_USD", cap_s)
+    monkeypatch.setattr(R, "RESIDUAL_CAP_USD", cap_u)
+    e.since = 0
+    # the account meter is fail-closed without a venue read; stand in a
+    # fresh one at realized 0 so the stop is in force and openings happen
+    monkeypatch.setattr(e, "pilot_block", lambda: None)
+    rnd = random.Random(11)
+    placed = 0
+    crashed = False
+    for i in range(120):
+        r = rnd.random()
+        if r < 0.25:
+            for o in v.orders.values():
+                if o["open"]:
+                    if rnd.random() < 0.5:
+                        o["filled"], o["open"] = o["qty"], False
+                    else:
+                        o["filled"] = D(1)
+                    break
+        elif r < 0.45:
+            b = D(rnd.choice(["0.44", "0.46", "0.48", "0.50"]))
+            v.bid, v.ask = b, b + D("0.02")
+        elif r < 0.55:
+            lo_ = D(rnd.choice(["0.38", "0.43", "0.47", "0.54", "0.58"]))
+            box["prob"] = dict(PROB, lo=lo_, hi=lo_ + D("0.02"))
+        if i == 60:
+            real = v.place
+
+            def die(*a, **k):
+                v.place = real
+                raise Died()
+            v.place = die
+        n0 = v.n
+        try:
+            e.step_market(SLUG)
+        except Died:
+            crashed = True
+        placed += v.n - n0
+        mk = e.b.m(SLUG)
+        legs = [(o["side"], D(str(o["px"])),
+                 D(str(o["qty"])) - D(str(o.get("filled") or 0)))
+                for o in mk["orders"].values() if o.get("open")]
+        legs += [(x["side"], D(str(x["px"])), D(str(x["qty"])))
+                 for x in e.reserved_orders(SLUG)]
+        c = R.committed(mk["pos"], mk["cost"], [l + (False,) for l in legs])
+        assert c["spend"] <= cap_s + D("0.0001"), (i, c)
+        assert R.unmatched_usd(mk["pos"], mk["cost"]) <= cap_u, i
+        rr = e.risk_report()
+        assert D(rr["campaign_loss_capacity_usd"]) >= 0, (i, rr)
+    mk = e.b.m(SLUG)
+    assert crashed, placed
+    assert placed >= 5, placed
+    assert D(str(mk["pos"]["YES"])) + D(str(mk["pos"]["NO"])) > 0

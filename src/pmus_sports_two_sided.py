@@ -2061,13 +2061,17 @@ RN1_RISK_REPORT = os.getenv("PMUS_RN1_RISK_REPORT", "0").strip() == "1"
 # required; every hard limit (campaign caps, per-market and unpaired caps,
 # final_gate incl. joint worst case and the loss stop, reservations,
 # writer lease, fail-closed book, pace) is unchanged. A resting bid keeps
-# its queue place unless admission fails at its own price, the touch moved
-# >= 1 tick away and re-joining is admissible, or a safety block applies
-# (BEST_BID_CANCEL logs the reason). No completion urgency in this mode.
+# its queue place unless admission fails at its own price or a safety block
+# applies (BEST_BID_CANCEL logs the reason); a moved touch alone never
+# cancels it. Any vol/jump pause holds NEW bids only. Order size is
+# min(PMUS_RN1_QTY, PMUS_BEST_BID_MAX_QTY=2), whole contracts. No
+# completion urgency in this mode.
 # Selection is activity-ranked (RN1_ACTIVITY_SELECT is implied).
 BEST_BID_MODE = os.getenv("PMUS_BEST_BID_MODE", "0").strip() == "1"
 BEST_BID_AS_USD = _env_d("PMUS_BEST_BID_AS_USD", "0.01")
 BEST_BID_MIN_EDGE_USD = _env_d("PMUS_BEST_BID_MIN_EDGE_USD", "0.01")
+# hard ceiling on a best-bid order: min(PMUS_RN1_QTY, this), whole contracts
+BEST_BID_MAX_QTY = max(1, int(os.getenv("PMUS_BEST_BID_MAX_QTY") or "2"))
 if BEST_BID_MODE:
     RN1_ACTIVITY_SELECT = True
 # Defaults = the values frozen on the in-sample tape only (21 Nov;
@@ -12132,8 +12136,13 @@ class Engine:
         if BEST_BID_MODE:
             if RN1_ACTIVITY_SELECT:
                 self.act_note(slug, bbo.get("bid"), bbo.get("ask"))
-            self._rn1_best_bid(slug, mk, spec, bbo, tick, new_block,
-                               account_block, pin, now)
+            # ANY vol/jump pause (whatever PAUSE_DEPTH/SIDE say) holds new
+            # openings/extensions only; resting bids are still managed
+            pz = new_block if new_block in ("vol_pause", "jump_pause") \
+                else None
+            self._rn1_best_bid(slug, mk, spec, bbo, tick,
+                               None if pz else new_block, account_block,
+                               pin, now, pause=pz or pause_reason)
             return
         qcfg = dict(self.rn1_quote_cfg(slug, mk, tick))
         if RN1_MARGINAL_EV:
@@ -12845,23 +12854,35 @@ class Engine:
     # ------------------------------------------- PMUS_BEST_BID_MODE
     @staticmethod
     def best_bid_admit(prob: Optional[Mapping[str, Any]], side: str,
-                       px: Any) -> Dict[str, Any]:
+                       px: Any, reward_verified: Any = 0
+                       ) -> Dict[str, Any]:
         """The one admission inequality of PMUS_BEST_BID_MODE (see there).
-        No fair -> not admitted. Rewards: only a source-credited amount per
-        contract may enter; none exists, so it is 0 (projections never)."""
+        No fair -> not admitted. `reward_verified` is ONLY a verified
+        incremental reward per contract for THIS order (default 0). Paid /
+        credited history, projections and paid fractions never enter; the
+        caller passes best_bid_reward_verified(), which is 0 today."""
         if prob is None:
             return {"ok": False, "why": "bb_no_fair"}
         from src import pmus_directional_alloc as DA
         px = D(str(px))
         fair_c = D(str(DA.fair_for(prob, side, conservative=True)))
         fee = RN1.fee(px, RN1.MAKER_FEE_RATE)
-        reward = D(0)          # confirmed_reward_per_contract
+        reward = D(str(reward_verified or 0))
         net = fair_c - px - fee - BEST_BID_AS_USD + reward
         ok = net >= BEST_BID_MIN_EDGE_USD
         return {"ok": ok, "why": None if ok else "bb_negative_edge",
                 "fair_c": str(fair_c), "px": str(px), "fee": str(fee),
-                "as": str(BEST_BID_AS_USD), "reward": "0",
+                "as": str(BEST_BID_AS_USD),
+                "reward_verified_incremental": str(reward),
                 "net": str(net), "min_edge": str(BEST_BID_MIN_EDGE_USD)}
+
+    def best_bid_reward_verified(self, slug: str, side: str,
+                                 px: Any) -> D:
+        """Verified incremental reward per contract for a new best-bid
+        order. No venue source verifies a per-order increment, so 0.
+        Credited/paid reward balances are accounting only (heartbeat,
+        PILOT_PNL) and are deliberately not read here."""
+        return D(0)
 
     def best_bid_qty(self, mk: Mapping[str, Any], side: str, px: D,
                      planned: list, min_qty: Any) -> D:
@@ -12871,7 +12892,8 @@ class Engine:
         mq = max(D(1), D(str(min_qty or 1)))
         if mq != mq.to_integral_value(rounding="ROUND_CEILING"):
             mq = mq.to_integral_value(rounding="ROUND_CEILING")
-        qty = D(str(RN1.QTY)).to_integral_value(rounding="ROUND_FLOOR")
+        qty = min(D(str(RN1.QTY)), D(BEST_BID_MAX_QTY)).to_integral_value(
+            rounding="ROUND_FLOOR")
         while qty >= mq:
             c = RN1.committed(mk["pos"], mk["cost"],
                               planned + [(side, px, qty, False)])
@@ -12884,7 +12906,7 @@ class Engine:
     def _rn1_best_bid(self, slug: str, mk: Dict[str, Any], spec: Mapping,
                       bbo: Mapping, tick: Any, new_block: Optional[str],
                       account_block: Optional[str], pin: Any,
-                      now: float) -> None:
+                      now: float, pause: Optional[str] = None) -> None:
         """One PMUS_BEST_BID_MODE pass: per side, keep / cancel / join the
         best bid. Post-only BUYs only; every order goes through place()."""
         tick = D(str(tick))
@@ -12916,7 +12938,8 @@ class Engine:
                     self.guard.stats["blocked"] += 1
                     w = "intl_guard:" + str(gv.get("why"))
             safety[side] = w
-            join[side] = self.best_bid_admit(prob, side, px)
+            join[side] = self.best_bid_admit(
+                prob, side, px, self.best_bid_reward_verified(slug, side, px))
             if not (RN1.PX_MIN <= px <= RN1.PX_MAX) or px <= 0 or \
                     px >= cross[side]:
                 join[side] = dict(join[side], ok=False, why="bb_price_band")
@@ -12931,10 +12954,10 @@ class Engine:
                 why = "safety:" + str(safety[side])
             elif side in keep:
                 why = "one_per_side"
-            elif not self.best_bid_admit(prob, side, opx)["ok"]:
+            elif not self.best_bid_admit(
+                    prob, side, opx,
+                    self.best_bid_reward_verified(slug, side, opx))["ok"]:
                 why = "economic:admission_fails"
-            elif touch[side] - opx >= tick and join[side]["ok"]:
-                why = "economic:touch_moved_rejoin"
             else:
                 keep[side] = oid
                 continue
@@ -12963,6 +12986,9 @@ class Engine:
                 continue
             if safety[side] or not join[side]["ok"]:
                 q["why_" + side] = safety[side] or join[side]["why"]
+                continue
+            if pause:
+                q["why_" + side] = "bb_pause:" + str(pause)
                 continue
             other = "NO" if side == "YES" else "YES"
             planned = [(o["side"], D(str(o["px"])),

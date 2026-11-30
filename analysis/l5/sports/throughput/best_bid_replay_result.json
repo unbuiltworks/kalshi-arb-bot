@@ -117,75 +117,105 @@
    "set": "IS_21nov",
    "fill": "queue",
    "variant": "BEST_BID",
-   "pnl": 5.37,
-   "matched": 3.062307692307692,
-   "residual": 2.3076923076923075,
-   "fills": 22,
-   "spend": 40.63,
-   "orders": 391,
+   "pnl": 4.96,
+   "matched": 1.3716666666666666,
+   "residual": 3.5883333333333334,
+   "fills": 28,
+   "spend": 25.04,
+   "orders": 284,
    "traded": 4,
-   "worst": -0.495,
-   "cap_tw": 14.1613,
-   "unp_tw": 1.749,
-   "unp_peak": 6.908974358974359,
-   "commit_peak": 45.98,
-   "slots": 2.659,
+   "worst": -1.77,
+   "cap_tw": 8.1567,
+   "unp_tw": 2.0701,
+   "unp_peak": 7.422666666666666,
+   "commit_peak": 27.2,
+   "slots": 2.472,
    "stale": 0,
-   "cancels": 370,
+   "cancels": 256,
    "cancel_reasons": {
-    "bb_cancel:safety:guard": 88,
-    "bb_cancel:safety:no_fair": 185,
-    "bb_cancel:economic:admission_fails": 35,
-    "bb_cancel:economic:touch_moved_rejoin": 62
+    "bb_cancel:safety:guard": 78,
+    "bb_cancel:safety:no_fair": 155,
+    "bb_cancel:economic:admission_fails": 23
    },
    "limit_hits": {
-    "paced": 1666,
-    "bb_market_caps": 1403,
-    "bb_pair_cap": 353
+    "paced": 565,
+    "bb_market_caps": 53,
+    "bb_pair_cap": 272
    },
    "refusals": {
     "bb_refused:no_fair": 22914,
     "bb_refused:guard": 150620,
-    "bb_refused:edge": 28602,
-    "bb_refused:no_slot": 94044
+    "bb_refused:edge": 36615,
+    "bb_refused:no_slot": 85588,
+    "bb_refused:pause": 1905
    },
    "markets": [
     {
      "slug": "aec-cfb-yale-harv-2026-11-21",
-     "fills": 5,
+     "fills": 10,
      "pos": {
-      "YES": "10",
+      "YES": "8",
       "NO": "12"
      },
-     "matched_qty": "10",
-     "matched_pnl": "0.591666666666666666666666667",
+     "matched_qty": "8",
+     "matched_pnl": "0.39000",
      "residual_side": "NO",
-     "residual_qty": "2",
-     "residual_pnl": "-1.086666666666666666666666667",
+     "residual_qty": "4",
+     "residual_pnl": "-2.16",
      "path": [
       [
        1795300230,
        "YES",
        "0.39",
-       "5"
+       "2"
       ],
       [
        1795300230,
        "NO",
        "0.56",
-       "5"
+       "2"
       ],
       [
        1795300413,
        "YES",
-       "0.405",
-       "5"
+       "0.4",
+       "2"
+      ],
+      [
+       1795300473,
+       "NO",
+       "0.53",
+       "2"
+      ],
+      [
+       1795300593,
+       "NO",
+       "0.51",
+       "2"
       ],
       [
        1795300686,
        "NO",
        "0.5",
-       "5"
+       "2"
+      ],
+      [
+       1795300716,
+       "YES",
+       "0.43",
+       "2"
+      ],
+      [
+       1795300806,
+       "YES",
+       "0.425",
+       "2"
+      ],
+      [
+       1795300866,
+       "NO",
+       "0.53",
+       "2"
       ],
       [
        1795301499,
@@ -196,137 +226,92 @@
      ]
     },
     {
-     "slug": "aec-cfb-calpol-ucdv-2026-11-21",
-     "fills": 6,
-     "pos": {
-      "YES": "12",
-      "NO": "12"
-     },
-     "matched_qty": "12",
-     "matched_pnl": "0.75000000000000000000000000",
-     "residual_side": null,
-     "residual_qty": "0",
-     "residual_pnl": null,
-     "path": [
-      [
-       1795300209,
-       "NO",
-       "0.47",
-       "5"
-      ],
-      [
-       1795301595,
-       "NO",
-       "0.405",
-       "5"
-      ],
-      [
-       1795302168,
-       "YES",
-       "0.505",
-       "5"
-      ],
-      [
-       1795302228,
-       "YES",
-       "0.51",
-       "5"
-      ],
-      [
-       1795302984,
-       "YES",
-       "0.52",
-       "2"
-      ],
-      [
-       1795303014,
-       "NO",
-       "0.38",
-       "2"
-      ]
-     ]
-    },
-    {
      "slug": "aec-cfb-portst-ewash-2026-11-21",
-     "fills": 7,
+     "fills": 4,
      "pos": {
-      "YES": "12",
-      "NO": "13"
+      "YES": "6",
+      "NO": "2"
      },
-     "matched_qty": "12",
-     "matched_pnl": "1.01230769230769230769230769",
-     "residual_side": "NO",
-     "residual_qty": "1",
-     "residual_pnl": "-0.5023076923076923076923076923",
+     "matched_qty": "2",
+     "matched_pnl": "0.096666666666666666666666667",
+     "residual_side": "YES",
+     "residual_qty": "4",
+     "residual_pnl": "2.253333333333333333333333333",
      "path": [
-      [
-       1795301076,
-       "YES",
-       "0.425",
-       "2"
-      ],
       [
        1795302225,
        "YES",
        "0.4",
-       "4"
+       "2"
       ],
       [
        1795302225,
        "NO",
        "0.515",
-       "5"
+       "2"
       ],
       [
        1795302465,
        "YES",
        "0.4",
-       "5"
-      ],
-      [
-       1795303041,
-       "NO",
-       "0.545",
-       "5"
+       "2"
       ],
       [
        1795303254,
        "YES",
        "0.51",
-       "1"
-      ],
-      [
-       1795303917,
-       "NO",
-       "0.41",
-       "3"
+       "2"
       ]
      ]
     },
     {
      "slug": "aec-cfb-ausp-cark-2026-11-21",
-     "fills": 4,
+     "fills": 9,
      "pos": {
-      "YES": "5",
+      "YES": "6",
       "NO": "12"
      },
-     "matched_qty": "5",
-     "matched_pnl": "0.708333333333333333333333334",
+     "matched_qty": "6",
+     "matched_pnl": "0.625000000000000000000000000",
      "residual_side": "NO",
-     "residual_qty": "7",
-     "residual_pnl": "3.896666666666666666666666667",
+     "residual_qty": "6",
+     "residual_pnl": "3.4950",
      "path": [
+      [
+       1795300875,
+       "NO",
+       "0.385",
+       "2"
+      ],
+      [
+       1795301238,
+       "NO",
+       "0.355",
+       "2"
+      ],
+      [
+       1795301298,
+       "YES",
+       "0.59",
+       "2"
+      ],
+      [
+       1795301298,
+       "NO",
+       "0.355",
+       "2"
+      ],
       [
        1795304467,
        "NO",
        "0.325",
-       "5"
+       "2"
       ],
       [
-       1795305220,
-       "NO",
-       "0.515",
-       "5"
+       1795305250,
+       "YES",
+       "0.43",
+       "2"
       ],
       [
        1795305733,
@@ -338,7 +323,58 @@
        1795306457,
        "YES",
        "0.415",
-       "5"
+       "2"
+      ],
+      [
+       1795306457,
+       "NO",
+       "0.525",
+       "2"
+      ]
+     ]
+    },
+    {
+     "slug": "aec-cfb-utrgv-houbap-2026-11-21",
+     "fills": 5,
+     "pos": {
+      "YES": "4",
+      "NO": "4"
+     },
+     "matched_qty": "4",
+     "matched_pnl": "0.260",
+     "residual_side": null,
+     "residual_qty": "0",
+     "residual_pnl": null,
+     "path": [
+      [
+       1795305159,
+       "NO",
+       "0.32",
+       "2"
+      ],
+      [
+       1795305523,
+       "NO",
+       "0.25",
+       "2"
+      ],
+      [
+       1795305914,
+       "YES",
+       "0.65",
+       "1"
+      ],
+      [
+       1795305944,
+       "YES",
+       "0.65",
+       "1"
+      ],
+      [
+       1795306034,
+       "YES",
+       "0.65",
+       "2"
       ]
      ]
     }
@@ -519,77 +555,116 @@
    "set": "OOS_28nov",
    "fill": "queue",
    "variant": "BEST_BID",
-   "pnl": 1.65,
-   "matched": 0.0,
-   "residual": 1.65,
-   "fills": 2,
-   "spend": 3.35,
-   "orders": 510,
-   "traded": 2,
-   "worst": -1.475,
-   "cap_tw": 3.8809,
-   "unp_tw": 2.2566,
-   "unp_peak": 3.35,
-   "commit_peak": 14.9,
-   "slots": 2.56,
-   "stale": 0,
-   "cancels": 508,
+   "pnl": -0.61,
+   "matched": -0.0025,
+   "residual": -0.6075,
+   "fills": 6,
+   "spend": 4.61,
+   "orders": 310,
+   "traded": 3,
+   "worst": -0.94,
+   "cap_tw": 2.972,
+   "unp_tw": 1.7565,
+   "unp_peak": 3.6075,
+   "commit_peak": 8.11,
+   "slots": 2.502,
+   "stale": 1,
+   "cancels": 305,
    "cancel_reasons": {
-    "bb_cancel:safety:no_fair": 270,
-    "bb_cancel:safety:guard": 157,
-    "bb_cancel:economic:touch_moved_rejoin": 39,
-    "bb_cancel:economic:admission_fails": 42
+    "bb_cancel:safety:no_fair": 167,
+    "bb_cancel:safety:guard": 109,
+    "bb_cancel:economic:admission_fails": 29
    },
    "limit_hits": {
-    "paced": 589,
-    "bb_pair_cap": 689
+    "paced": 116,
+    "bb_pair_cap": 85
    },
    "refusals": {
     "bb_refused:no_fair": 62790,
     "bb_refused:guard": 249356,
-    "bb_refused:no_slot": 133834,
-    "bb_refused:edge": 26114
+    "bb_refused:no_slot": 125595,
+    "bb_refused:edge": 34115,
+    "bb_refused:pause": 1571
    },
    "markets": [
     {
-     "slug": "aec-cfb-uconn-wyom-2026-11-28",
+     "slug": "aec-cfb-flatl-ecar-2026-11-28",
      "fills": 1,
      "pos": {
-      "YES": "5",
-      "NO": "0"
+      "YES": "0",
+      "NO": "2"
      },
      "matched_qty": "0",
-     "matched_pnl": "0.000",
-     "residual_side": "YES",
-     "residual_qty": "5",
-     "residual_pnl": "3.125",
+     "matched_pnl": "0.00",
+     "residual_side": "NO",
+     "residual_qty": "2",
+     "residual_pnl": "-0.86",
      "path": [
       [
-       1795889450,
-       "YES",
-       "0.375",
-       "5"
+       1795889963,
+       "NO",
+       "0.43",
+       "2"
       ]
      ]
     },
     {
      "slug": "aec-cfb-grmbst-south-2026-11-28",
-     "fills": 1,
+     "fills": 3,
      "pos": {
-      "YES": "5",
+      "YES": "1",
+      "NO": "4"
+     },
+     "matched_qty": "1",
+     "matched_pnl": "-0.0025",
+     "residual_side": "NO",
+     "residual_qty": "3",
+     "residual_pnl": "1.1925",
+     "path": [
+      [
+       1795892987,
+       "YES",
+       "0.4",
+       "1"
+      ],
+      [
+       1795894045,
+       "NO",
+       "0.435",
+       "2"
+      ],
+      [
+       1795898994,
+       "NO",
+       "0.77",
+       "2"
+      ]
+     ]
+    },
+    {
+     "slug": "aec-cfb-duke-wake-2026-11-28",
+     "fills": 2,
+     "pos": {
+      "YES": "4",
       "NO": "0"
      },
      "matched_qty": "0",
      "matched_pnl": "0.000",
      "residual_side": "YES",
-     "residual_qty": "5",
-     "residual_pnl": "-1.475",
+     "residual_qty": "4",
+     "residual_pnl": "-0.940",
      "path": [
       [
-       1795896853,
+       1795900586,
        "YES",
-       "0.295",
-       "5"
+       "0.235",
+       "2"
+      ],
+      [
+       1795900616,
+       "YES",
+       "0.235",
+       "2"
       ]
      ]
     }
@@ -716,56 +791,77 @@
    "set": "OOS_28nov",
    "fill": "touch",
    "variant": "BEST_BID",
-   "pnl": -1.525,
+   "pnl": -1.47,
    "matched": 0.0,
-   "residual": -1.525,
-   "fills": 1,
-   "spend": 1.525,
-   "orders": 545,
-   "traded": 1,
-   "worst": -1.525,
-   "cap_tw": 2.5962,
-   "unp_tw": 0.416,
-   "unp_peak": 1.525,
-   "commit_peak": 11.55,
-   "slots": 2.545,
-   "stale": 0,
-   "cancels": 543,
+   "residual": -1.47,
+   "fills": 2,
+   "spend": 1.47,
+   "orders": 338,
+   "traded": 2,
+   "worst": -0.86,
+   "cap_tw": 1.5579,
+   "unp_tw": 0.8606,
+   "unp_peak": 1.47,
+   "commit_peak": 5.7,
+   "slots": 2.462,
+   "stale": 1,
+   "cancels": 336,
    "cancel_reasons": {
-    "bb_cancel:safety:no_fair": 287,
-    "bb_cancel:safety:guard": 166,
-    "bb_cancel:economic:touch_moved_rejoin": 36,
-    "bb_cancel:economic:admission_fails": 54
+    "bb_cancel:safety:no_fair": 190,
+    "bb_cancel:safety:guard": 116,
+    "bb_cancel:economic:admission_fails": 30
    },
    "limit_hits": {
-    "paced": 770,
-    "bb_pair_cap": 10
+    "paced": 134,
+    "bb_pair_cap": 42
    },
    "refusals": {
     "bb_refused:no_fair": 62790,
     "bb_refused:guard": 249356,
-    "bb_refused:edge": 27776,
-    "bb_refused:no_slot": 131517
+    "bb_refused:no_slot": 122159,
+    "bb_refused:edge": 37178,
+    "bb_refused:pause": 1657
    },
    "markets": [
+    {
+     "slug": "aec-cfb-flatl-ecar-2026-11-28",
+     "fills": 1,
+     "pos": {
+      "YES": "0",
+      "NO": "2"
+     },
+     "matched_qty": "0",
+     "matched_pnl": "0.00",
+     "residual_side": "NO",
+     "residual_qty": "2",
+     "residual_pnl": "-0.86",
+     "path": [
+      [
+       1795889963,
+       "NO",
+       "0.43",
+       "2"
+      ]
+     ]
+    },
     {
      "slug": "aec-cfb-duke-wake-2026-11-28",
      "fills": 1,
      "pos": {
-      "YES": "5",
+      "YES": "2",
       "NO": "0"
      },
      "matched_qty": "0",
      "matched_pnl": "0.000",
      "residual_side": "YES",
-     "residual_qty": "5",
-     "residual_pnl": "-1.525",
+     "residual_qty": "2",
+     "residual_pnl": "-0.610",
      "path": [
       [
        1795900946,
        "YES",
        "0.305",
-       "5"
+       "2"
       ]
      ]
     }

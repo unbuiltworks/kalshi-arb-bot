@@ -11,9 +11,10 @@ here is realized.
             $60 campaign, pauses on, open pace 3/min, 120 s idle release
   PROD_ACT  PROD + activity-aware slots (activity_s=900)
   BEST_BID  best-bid mode: one bid per side at the touch, admission
-            fair_c - px - fee - 0.01 >= 0.01, queue kept, qty 5 (whole) fit
+            fair_c - px - fee - 0.01 >= 0.01, queue kept (no touch-move
+            cancel), any pause holds new bids, qty min(5, max 2) fit
             to $12/market and $10 unpaired, activity slots, same 3 slots /
-            $60 / pace 3/min, no pauses, no ladder
+            $60 / pace 3/min, no ladder
 
     python3 analysis/l5/sports/throughput/best_bid_replay.py
 """
@@ -28,11 +29,11 @@ OUT = "analysis/l5/sports/throughput/best_bid_replay_result.json"
 BASE = dict(SCM.LIVE_SIM, max_markets=3, ladder_levels=2,
             campaign_usd="60", open_pace_per_min=3)
 BB_POL = {"best_bid": True, "tf_conservative": True, "bb_as_usd": "0.01",
-          "bb_min_edge_usd": "0.01", "bb_qty": 5, "bb_per_market_usd": "12",
+          "bb_min_edge_usd": "0.01", "bb_qty": 5, "bb_max_qty": 2, "bb_per_market_usd": "12",
           "bb_unpaired_usd": "10"}
 VARIANTS = {"PROD": (SCM.LIVE_POL, BASE),
             "PROD_ACT": (SCM.LIVE_POL, dict(BASE, activity_s=900.0)),
-            "BEST_BID": (BB_POL, dict(BASE, activity_s=900.0, pauses=False,
+            "BEST_BID": (BB_POL, dict(BASE, activity_s=900.0, pauses=True,
                                       ladder_levels=1))}
 JOBS = [("IS_21nov", "queue"), ("OOS_28nov", "queue"),
         ("OOS_28nov", "touch")]

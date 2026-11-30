@@ -486,7 +486,7 @@ class Market:
             self.decisions["not_open"] += 1
             return
         if self.policy.get("best_bid"):
-            self._best_bid(f, t, tick, mid)
+            self._best_bid(f, t, tick, mid, pause_ticks is not None)
             return
         if mid is not None:
             need0 = D(str(self.policy.get("ev_fill_loss", "0"))) + \
@@ -816,7 +816,7 @@ class Market:
             D(str(pol.get("bb_min_edge_usd", "0.01")))
 
     def _best_bid(self, f: dict, t: float, tick: D,
-                  mid: Optional[D]) -> None:
+                  mid: Optional[D], paused: bool = False) -> None:
         """Engine PMUS_BEST_BID_MODE on a recorded frame: one bid per side
         at the touch, kept in the queue unless admission fails at its own
         price, the touch moved >= 1 tick away and re-joining is admissible,
@@ -827,7 +827,8 @@ class Market:
         margin = tick * int(self.sim["guard_margin_ticks"])
         cap_s = D(str(self.policy.get("bb_per_market_usd", "12")))
         cap_u = D(str(self.policy.get("bb_unpaired_usd", "10")))
-        qmax = int(self.policy.get("bb_qty", 5))
+        qmax = min(int(self.policy.get("bb_qty", 2)),
+                   int(self.policy.get("bb_max_qty", 2)))
         pmin = D(str(PRODUCTION_CFG["px_min"]))
         pmax = D(str(PRODUCTION_CFG["px_max"]))
         targets: Dict[tuple, dict] = {}
@@ -850,8 +851,6 @@ class Market:
                     why = "safety:" + safety
                 elif not self._bb_admit(s, o["px"]):
                     why = "economic:admission_fails"
-                elif touch[s] - o["px"] >= tick and join:
-                    why = "economic:touch_moved_rejoin"
                 if why is None:
                     targets[(s, 0)] = {"side": s, "px": o["px"],
                                        "qty": o["left"], "role": o["role"],
@@ -861,6 +860,9 @@ class Market:
                 self._why[s] = why
             if not join:
                 self.decisions["bb_refused:" + (safety or "edge")] += 1
+                continue
+            if paused:
+                self.decisions["bb_refused:pause"] += 1
                 continue
             o_ = "NO" if s == "YES" else "YES"
             planned = [(tg["side"], tg["px"], D(str(tg["qty"])), False)
