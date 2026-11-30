@@ -97,6 +97,10 @@ RL_FLAGS = {
 # AB_LIMITS=expanded: stop 15, campaign spend 150, total unpaired 20
 # (default "current": stop 6.50, spend 60, unpaired 10); per-market 12.
 LADDER = os.getenv("AB_STRESS_LADDER") == "1"
+#: AB_STRESS_LADDER: every SIGNED request the engine makes in the fake
+#: world, (fake time, method, route, budget class), for a replay through
+#: src.pmus_request_scheduler.PriorityBudget (see ladder_request_report)
+REQ_TRACE: list = []
 SAME = os.getenv("AB_STRESS_SAME") == "1" or LADDER
 LOTS = os.getenv("AB_STRESS_LOTS") == "1" or SAME   # implies AB_STRESS=1
 STRESS = os.getenv("AB_STRESS") == "1" or LOTS
@@ -412,6 +416,10 @@ class Transport(T):
     n_both_posts = 0
 
     def request(self, method, path, body=None, **kw):
+        if LADDER:
+            REQ_TRACE.append((CL.t, method, str(path).split("?")[0],
+                              "research" if "earnings" in str(path) else
+                              "safety"))
         if path == BO.CREATE_PATH and SAME:
             if self.on_body:
                 self.on_body(body)
@@ -501,7 +509,18 @@ class Venue(FakeVenue):
 
     n_single = 0
 
+    def _rq(self, method, path, cls):
+        if LADDER:
+            REQ_TRACE.append((CL.t, method, path, cls))
+
+    def status(self, oid):
+        self._rq("GET", "/v1/order/x", "critical")
+        return super().status(oid)
+
     def place(self, slug, side, px, qty, stage, post_only=True):
+        if LADDER and not M.SKIP_PREVIEW:
+            self._rq("POST", "/v1/order/preview", "normal")
+        self._rq("POST", "/v1/orders", "normal")
         """AB_STRESS_LADDER: best-bid orders go out one by one. Every
         AB_LADDER_LOST-th send (and, while a market already has the other
         side in flight, every 2nd) is ACCEPTED but its answer is lost; an
@@ -536,9 +555,12 @@ class Venue(FakeVenue):
         return {"qty": o["filled"], "px": o["px"] if o["filled"] else None,
                 "open": o["open"], "state": ""}
     def cancel_fast(self, oid, slug):
+        self._rq("POST", "/v1/order/x/cancel", "critical")
         self.orders[oid]["open"] = False
         return self.status(oid)
     def positions_snapshot(self, max_pages=20):
+        self._rq("GET", "/v1/portfolio/positions", "safety")
+        self._rq("GET", "/v1/orders/open", "safety")
         net = {}
         for o in self.orders.values():
             f = D(str(o["filled"]))
@@ -594,6 +616,86 @@ class Venue(FakeVenue):
                 "offers": [{"px": {"value": str(b[1])}, "qty": "300"},
                            {"px": {"value": str(b[1] + D("0.01"))}, "qty": "500"}]}}
         return {}
+
+
+def cancels_by_reason(out, n_orders):
+    rs = {}
+    for ln in out.splitlines():
+        if '"kind":"BEST_BID_CANCEL"' in ln:
+            w = json.loads(ln[len("PMUS_TWO_SIDED "):]).get("reason", "")
+            rs[w] = rs.get(w, 0) + 1
+    n = sum(rs.values())
+    return {"total": n, "per_order": round(n / max(1, n_orders), 3),
+            "by_reason": rs}
+
+
+def ladder_request_report():
+    """The engine's signed requests in fake time, replayed through the
+    production scheduler (PMUS_TWO_SIDED_REQ_SCHED, rps 1.0, burst 4) with
+    its own fake clock: what it would send, defer and overdraw, by class
+    and route; AB_429_AT=<fraction>: a 429 at that point of the run."""
+    from src import pmus_request_scheduler as PS
+    from src import pmus_request_budget as PB
+    if not REQ_TRACE:
+        return None
+    t0, t1 = REQ_TRACE[0][0], REQ_TRACE[-1][0]
+    span = max(1.0, (t1 - t0) / float(os.getenv("AB_REQ_TIME_DIV", "5")))
+    clk = [0.0]
+    b = PS.PriorityBudget(rps=float(os.getenv("AB_RPS", "1.0")), burst=4.0,
+                          clock=lambda: clk[0],
+                          sleep=lambda s_: clk.__setitem__(0, clk[0] + s_))
+    by_route, deferred, sent = {}, {}, {}
+    hit = float(os.getenv("AB_429_AT", "0") or 0)
+    hit_t = t0 + hit * (t1 - t0) if hit else None
+    cool_end = None
+    after_429 = {"sent": {}, "deferred": {}}
+    n_place = 2 if not M.SKIP_PREVIEW else 1
+    k_ = 0
+    while k_ < len(REQ_TRACE):
+        t_, m_, p_, c_ = REQ_TRACE[k_]
+        k_ += 1
+        # the harness advances fake time 5x the loop's own wait (world
+        # tick = 5 x LOOP_S); the real loop issues one pass per LOOP_S, so
+        # requests are replayed on the loop's real time scale
+        rel = (t_ - t0) / float(os.getenv("AB_REQ_TIME_DIV", "5"))
+        if clk[0] < rel:
+            clk[0] = rel
+        if hit_t is not None and t_ >= hit_t:
+            b.note_429()
+            hit_t = None
+            cool_end = clk[0] + 15.0
+        if p_ == "/v1/order/preview":
+            continue                       # counted with its order below
+        key = "%s %s" % (m_, p_)
+        by_route[key] = by_route.get(key, 0) + 1
+        in_cool = cool_end is not None and clk[0] <= cool_end
+        try:
+            if p_ == "/v1/orders" and m_ == "POST":
+                # one placement = preview + order, reserved together as
+                # the engine does (RS.placement -> sequence)
+                with b.sequence(n_place, "opening"):
+                    pass
+            else:
+                b.acquire_route(c_, m_, p_)
+            sent[key] = sent.get(key, 0) + 1
+            if in_cool:
+                after_429["sent"][key] = after_429["sent"].get(key, 0) + 1
+        except PB.BudgetDeferred:
+            deferred[key] = deferred.get(key, 0) + 1
+            if in_cool:
+                after_429["deferred"][key] = \
+                    after_429["deferred"].get(key, 0) + 1
+    rep = b.report()
+    return {"fake_span_s": round(span), "requests": len(REQ_TRACE),
+            "offered_rps": round(len(REQ_TRACE) / span, 3),
+            "by_route": by_route, "deferred": deferred,
+            "scheduler_wait_s_total": round(clk[0] - span, 1),
+            "scheduler_report": {k: rep.get(k) for k in rep
+                                 if k in ("sent", "deferred", "overdraft",
+                                          "by_class", "waited_s",
+                                          "cooldowns", "rate_rps",
+                                          "sent_rps")},
+            "during_429_cooldown": after_429 if hit else None}
 
 
 def main() -> int:
@@ -802,6 +904,14 @@ def main() -> int:
                     LD["big_orders"].append(oid)
             LD["max_open"] = max(LD["max_open"], sum(
                 len(x) for p_ in per.values() for x in p_.values()))
+            full_m = sum(1 for sd in per.values() if all(
+                len({str(o["px"]) for o in sd.get(x, [])}) >= 4
+                for x in ("YES", "NO")))
+            LD.setdefault("t0", CL.t)
+            for n_ in (1, 2, 3):
+                if full_m >= n_ and ("full_%d" % n_) not in LD:
+                    LD["full_%d" % n_] = {"tick": k, "sim_s": round(
+                        CL.t - LD["t0"])}
             for sl, sd in per.items():
                 LD["max_open_market_side"] = max(
                     [LD["max_open_market_side"]] +
@@ -1477,7 +1587,11 @@ def main() -> int:
             "refusals_by_reason": dict(sorted(reasons.items(),
                                               key=lambda x: -x[1])),
             "best_bid_why": dict(sorted(bbw.items(), key=lambda x: -x[1])),
-            "open_paced": int(getattr(e, "open_paced", 0))}
+            "open_paced": int(getattr(e, "open_paced", 0)),
+            "time_to_full_ladders": {n_: LD.get("full_%d" % n_)
+                                     for n_ in (1, 2, 3)},
+            "cancels": cancels_by_reason(out, len(v.orders)),
+            "requests": ladder_request_report()}
         for cond, msg in (
                 (LD["all4_both_ticks"], "never all 4 levels on both sides"),
                 (LD["all8_filled_ticks"], "never all 8 filled in one tick"),
