@@ -654,28 +654,44 @@ def test_select_flag_with_incomplete_calibration_changes_no_order(
 
 
 # ------------------------------------ requests, non-blocking, time budget
-def test_venue_depth_read_is_kept_for_the_ledger_only_with_the_flag(
-        monkeypatch):
+def _venue_stub(md, calls, exc=None):
     from types import SimpleNamespace as NS
+
+    def http_get_json(path, timeout=10.0):
+        calls.append((path, timeout))
+        if exc is not None:
+            raise exc
+        return {"marketData": md}
+    budget = NS(n429=0, npub=0, ip_rps=1.0)
+    budget.note_429 = lambda: setattr(budget, "n429", budget.n429 + 1)
+    budget.note_public = lambda: setattr(budget, "npub", budget.npub + 1)
+    stub = NS(gw=NS(http_get_json=http_get_json), t=NS(budget=budget))
+    stub._gw_note = lambda table, path: M.Venue._gw_note(stub, table, path)
+    stub._rl_keep_book = lambda path, r: M.Venue._rl_keep_book(
+        stub, path, r)
+    stub.gget_quiet = lambda path, timeout: M.Venue.gget_quiet(
+        stub, path, timeout)
+    return stub
+
+
+def test_every_book_read_by_the_engine_is_kept_whatever_min_touch_is(
+        monkeypatch):
+    """Production runs with min_touch_qty 0 (the depth gate never reads a
+    book). The ledger therefore reuses ANY /book read made through
+    Venue.gget (selection ranking, marginal-EV book, reward share ...)."""
     md = _book([(0.48, 20)], [(0.50, 30)])
     calls = []
-
-    def d(x):
-        x = x.get("value") if isinstance(x, dict) else x
-        return None if x is None else D(str(x))
-    stub = NS(q1=NS(_d=d),
-              gget=lambda path: calls.append(path) or {"marketData": md})
+    monkeypatch.setattr(M, "MIN_TOUCH_QTY", D("0"))
     monkeypatch.setattr(M, "REWARD_LEDGER", False)
-    want = M.Venue.top_depth(stub, "s")
-    assert want == {"bid": D("0.48"), "bid_qty": D("20"),
-                    "ask": D("0.5"), "ask_qty": D("30")}
-    assert "_depth_md" not in stub.__dict__
+    stub = _venue_stub(md, calls)
+    assert M.Venue.gget(stub, "/v1/markets/s-1/book") == {"marketData": md}
+    assert "_depth_md" not in stub.__dict__          # flag off: nothing
     monkeypatch.setattr(M, "REWARD_LEDGER", True)
-    stub2 = NS(q1=NS(_d=d),
-               gget=lambda path: calls.append(path) or {"marketData": md})
-    assert M.Venue.top_depth(stub2, "s") == want
-    assert stub2._depth_md["s"] is md
-    assert len(calls) == 2                   # one read each, none added
+    stub = _venue_stub(md, calls)
+    assert M.Venue.gget(stub, "/v1/markets/s-1/book") == {"marketData": md}
+    assert M.Venue.gget(stub, "/v1/markets/s-1/bbo") == {"marketData": md}
+    assert list(stub._depth_md) == ["s-1"] and stub._depth_md["s-1"] is md
+    assert len(calls) == 3                           # no request added
 
 
 def test_without_a_cached_book_one_background_read_fills_it(
@@ -827,3 +843,122 @@ def test_reserved_select_flag_changes_no_order(bb, monkeypatch):
     v.n = 0
     monkeypatch.setattr(M, "REWARD_LEDGER_SELECT", True)
     assert _run(e, v, 3) == a
+
+
+# --------------------------- background reads: single flight, decoupled
+def test_ledger_read_never_touches_the_signed_budget_even_on_429(
+        bb, monkeypatch):
+    """Venue.gget passes a public 429 to the signed budget (note_429) and
+    draws the source-IP bucket (note_public). The ledger's own read does
+    neither: a 429 only stops LEDGER reads."""
+    e, v, box = bb
+    monkeypatch.setattr(M, "REWARD_LEDGER", True)
+
+    class E429(Exception):
+        code = 429
+    calls = []
+    stub = _venue_stub({}, calls, exc=E429("too many"))
+    e2v = e.v
+    try:
+        e.v = stub
+        with pytest.raises(E429):
+            e._rl_public_get("/v1/markets/x/book")
+        assert stub.t.budget.n429 == 0 and stub.t.budget.npub == 0
+        assert calls == [("/v1/markets/x/book",
+                          M.REWARD_LEDGER_FETCH_TIMEOUT_S)]
+        # the engine's own gget DOES couple them (unchanged behaviour)
+        with pytest.raises(E429):
+            M.Venue.gget(stub, "/v1/markets/x/book")
+        assert stub.t.budget.n429 == 1 and stub.t.budget.npub == 1
+        # through the ledger: counted, backs the LEDGER off, budget intact
+        t0 = 1_000_000.0
+        e._rl_fetch("book", "x", t0)
+        _join(e)
+        st = e._rl["stats"]
+        assert st["fetch_429"] == 1 and stub.t.budget.n429 == 1
+        e._rl_fetch("book", "x", t0 + 100)
+        e._rl_fetch("book", "x", t0 + M.REWARD_LEDGER_429_BACKOFF_S - 1)
+        assert st["book_fetches"] == 1 and st["fetch_skipped"] == 2
+        assert len(calls) == 3
+    finally:
+        e.v = e2v
+
+
+def test_no_ledger_read_while_the_signed_budget_is_cooling(bb, monkeypatch):
+    from types import SimpleNamespace as NS
+    e, v, box = bb
+    monkeypatch.setattr(M, "REWARD_LEDGER", True)
+    v.t = NS(budget=NS(cooling=lambda: True))
+    e._rl_fetch("book", SLUG, 1_000_000.0)
+    assert e._rl["worker"] is None and box["gets"] == []
+    assert e._rl["stats"]["fetch_held_signed_pressure"] == 1
+    v.t.budget.cooling = lambda: False
+    e._rl_fetch("book", SLUG, 1_000_001.0)
+    _join(e)
+    assert len(box["gets"]) == 1
+
+
+def test_hanging_reads_never_accumulate_threads_and_are_capped(
+        bb, monkeypatch):
+    import threading
+    e, v, box = bb
+    monkeypatch.setattr(M, "REWARD_LEDGER", True)
+    gate = threading.Event()
+    before = threading.active_count()
+
+    def hang(path):
+        box["gets"].append(path)
+        gate.wait(30)
+        return {}
+    v.gget = hang
+    t0 = 1_000_000.0
+    try:
+        for i in range(200):                 # 200 asks over 2000 s
+            e._rl_fetch("book", SLUG, t0 + 10 * i)
+            assert threading.active_count() <= before + 1
+        st = e._rl["stats"]
+        assert len(box["gets"]) == 1 and st["book_fetches"] == 1
+        assert st["fetch_timeouts"] == 1 and st["fetch_skipped"] == 199
+        assert sum(1 for x in threading.enumerate()
+                   if x.name == "reward-ledger-read") == 1
+    finally:
+        gate.set()
+    _join(e)
+    assert ("book", SLUG) not in e._rl["inbox"]      # a late answer: dropped
+    # answering venue: never more than 6 a minute, whatever MIN_GAP_S is
+    v.gget = lambda path: box["gets"].append(path) or {}
+    box["gets"].clear()
+    t1 = t0 + 10_000
+    for i in range(600):                     # an ask every 0.1 s for 60 s
+        e._rl_fetch("book", SLUG, t1 + 0.1 * i)
+        _join(e)
+    assert len(box["gets"]) == M.REWARD_LEDGER_MAX_PER_MIN == 6
+    assert e._rl["stats"]["fetch_capped"] > 0
+
+
+def test_the_ledger_makes_no_signed_request_at_all(bb, monkeypatch):
+    """Counted on the signed transport itself: measuring, a background
+    read, the report, the snapshot and storing venue rows send nothing
+    signed (the rows are handed over by the existing reward_check)."""
+    from types import SimpleNamespace as NS
+    e, v, box = bb
+    monkeypatch.setattr(M, "REWARD_LEDGER", True)
+    monkeypatch.setattr(M, "REWARD_LEDGER_LOG_S", 0.0)
+    e.step_market(SLUG)
+    signed = []
+    v.t = NS(request=lambda *a, **k: signed.append(a) or {},
+             budget=NS(cooling=lambda: False))
+    mk = e.b.m(SLUG)
+    bbo = {"bid": D("0.48"), "ask": D("0.50")}
+    t0 = time.time() + 30
+    e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0)       # asks a book
+    _join(e)
+    box["feed"]()
+    e.reward_ledger_note(SLUG, mk, bbo, D("0.01"), t0 + 40)
+    _join(e)
+    e.reward_ledger_rows([{"marketSlug": SLUG, "date": e._rl_day(t0)[0],
+                           "status": "PENDING", "reward": 0.01,
+                           "programType": "liquidityProgram"}], t0 + 41)
+    e.reward_ledger_snapshot(t0 + 42)
+    assert signed == []
+    assert e._rl["stats"]["book_fetches"] >= 1               # public only

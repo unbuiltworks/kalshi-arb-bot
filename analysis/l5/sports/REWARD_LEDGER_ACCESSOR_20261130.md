@@ -71,17 +71,26 @@ call); no textual conflict is expected.
 ## Requests and timing
 
 - Signed requests added: 0 (the rows come from the `reward_check` earnings
-  read that already runs).
-- Public requests: the ledger reuses the book the depth gate reads
-  (`Venue.top_depth`, every `PMUS_TWO_SIDED_DEPTH_TTL_S` = 10 s per quoted
-  market) and the engine's programme cache. The websocket carries best
-  bid/ask only and the international snapshots are another venue's book, so
-  neither can score a programme.
+  read that already runs; asserted on the signed transport in the tests).
+- Public requests: the ledger reuses EVERY full book any engine caller
+  reads through `Venue.gget` (selection ranking, marginal-EV book, reward
+  share, the depth gate when `PMUS_TWO_SIDED_MIN_TOUCH_QTY` > 0), kept by
+  `Venue.gget` itself, and the engine's programme cache. It does not depend
+  on the depth gate (production runs with min_touch_qty 0). The websocket
+  carries best bid/ask only and the international snapshots are another
+  venue's book, so neither can score a programme.
 - Only when no cached book is younger than `PMUS_REWARD_LEDGER_BOOK_S` does
-  it ask for one: one background read at a time, at least
-  `PMUS_REWARD_LEDGER_MIN_GAP_S` (10 s) apart, so at most 6 a minute in
-  total whatever the number of markets. `PMUS_REWARD_LEDGER_FETCH=0` makes
-  it cache-only.
+  it ask for one, in the background:
+  - single flight: none is started while one is in flight, however long it
+    hangs (one extra thread at most); HTTP timeout
+    `PMUS_REWARD_LEDGER_FETCH_TIMEOUT_S` (5 s); a late answer is dropped;
+  - at least `PMUS_REWARD_LEDGER_MIN_GAP_S` (10 s) apart and never more
+    than 6 a minute whatever that setting is;
+  - through `Venue.gget_quiet`: no draw on the request scheduler's
+    source-IP bucket and a 429 is NOT passed to the signed budget; a 429
+    stops ledger reads for `PMUS_REWARD_LEDGER_429_BACKOFF_S` (600 s);
+  - none while the signed budget is cooling down;
+  - `PMUS_REWARD_LEDGER_FETCH=0` makes it cache-only.
 - No network call on the order / cancel path. A measurement slower than
   `PMUS_REWARD_LEDGER_BUDGET_MS` (25 ms) switches the ledger off for
   `PMUS_REWARD_LEDGER_BACKOFF_S` (60 s). Counters are in

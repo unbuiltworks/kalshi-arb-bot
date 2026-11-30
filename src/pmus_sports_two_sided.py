@@ -2104,14 +2104,20 @@ if BEST_BID_MODE:
 # SKIPPED exact-once. It reads; it places, cancels, sizes, ranks and blocks
 # nothing, and no gate reads what it writes (book key "reward_ledger").
 # REQUESTS. Signed: none (the earnings rows are the ones reward_check
-# already reads). Public: the ledger REUSES the book the depth gate already
-# reads (Venue.top_depth, every PMUS_TWO_SIDED_DEPTH_TTL_S per quoted
-# market) and the engine's programme cache; only when neither is fresh
+# already reads). Public: the ledger REUSES every full book any part of the
+# engine reads through Venue.gget (selection ranking, marginal-EV book,
+# reward share, the depth gate when PMUS_TWO_SIDED_MIN_TOUCH_QTY > 0 ...;
+# kept by Venue.gget itself, so it does not depend on any gate being on)
+# and the engine's programme cache; only when neither is fresh
 # enough does it ask for one itself, and then (PMUS_REWARD_LEDGER_FETCH,
 # default 1; 0 = cache only) on ONE short-lived background read at a time,
 # never closer than PMUS_REWARD_LEDGER_MIN_GAP_S apart, through the same
-# public gateway path (route counts, source-IP accounting). The loop never
-# waits for it: no network call is made on the order / cancel path.
+# public gateway, DECOUPLED from the request scheduler (Venue.gget_quiet:
+# no source-IP draw, a 429 is never passed to the signed budget and only
+# backs LEDGER reads off), hard HTTP timeout, at most
+# REWARD_LEDGER_MAX_PER_MIN a minute, none while the signed budget is
+# cooling down. The loop never waits for it: no network call is made on
+# the order / cancel path.
 # TIME. A measurement that takes longer than PMUS_REWARD_LEDGER_BUDGET_MS
 # switches the ledger off for PMUS_REWARD_LEDGER_BACKOFF_S (counted).
 # Everything not PAID is labelled THEORETICAL. Lines: REWARD_LEDGER,
@@ -2128,6 +2134,16 @@ REWARD_LEDGER_MIN_GAP_S = float(os.getenv("PMUS_REWARD_LEDGER_MIN_GAP_S")
                                 or "10")
 REWARD_LEDGER_FETCH = os.getenv("PMUS_REWARD_LEDGER_FETCH",
                                 "1").strip() != "0"
+# a background read is abandoned after this (the HTTP timeout it is given);
+# while one is in flight no other is started, so at most ONE extra thread
+# exists however long the venue hangs
+REWARD_LEDGER_FETCH_TIMEOUT_S = float(os.getenv(
+    "PMUS_REWARD_LEDGER_FETCH_TIMEOUT_S") or "5")
+REWARD_LEDGER_MAX_PER_MIN = 6            # hard cap, whatever MIN_GAP_S says
+# a 429 on a ledger read stops LEDGER reads for this long; it is never
+# passed to the signed request budget (see Engine._rl_public_get)
+REWARD_LEDGER_429_BACKOFF_S = float(os.getenv(
+    "PMUS_REWARD_LEDGER_429_BACKOFF_S") or "600")
 REWARD_LEDGER_BUDGET_MS = float(os.getenv("PMUS_REWARD_LEDGER_BUDGET_MS")
                                 or "25")
 REWARD_LEDGER_BACKOFF_S = float(os.getenv("PMUS_REWARD_LEDGER_BACKOFF_S")
@@ -3799,6 +3815,10 @@ class Venue:
         if _np is not None:
             _np()
         try:
+            if REWARD_LEDGER:
+                r_ = self.gw.http_get_json(path)
+                self._rl_keep_book(path, r_)
+                return r_
             return self.gw.http_get_json(path)
         except Exception as exc:                          # noqa: BLE001
             self._gw_note("errors_by_route", path)
@@ -3809,6 +3829,38 @@ class Venue:
                     # read slows the signed bucket as well
                     self.t.budget.note_429()
             raise
+
+    def gget_quiet(self, path: str, timeout: float) -> Any:
+        """A public read for MEASUREMENT (the reward ledger's background
+        read). Unlike gget it draws nothing from the request scheduler's
+        source-IP bucket (note_public) and a 429 is never passed to the
+        signed budget (note_429): it cannot slow or hold an order, a
+        cancel or a status read. Counted in the gateway route table; hard
+        HTTP timeout. The caller rate-limits and backs off."""
+        self._gw_note("by_route", path)
+        try:
+            r_ = self.gw.http_get_json(path, timeout=timeout)
+        except Exception as exc:                          # noqa: BLE001
+            self._gw_note("errors_by_route", path)
+            if getattr(exc, "code", None) == 429:
+                self._gw_note("http_429_by_route", path)
+            raise
+        self._rl_keep_book(path, r_)
+        return r_
+
+    def _rl_keep_book(self, path: str, resp: Any) -> None:
+        """PMUS_REWARD_LEDGER: keep the full public book ANY caller just
+        read, for the reward ledger to reuse (no request of its own).
+        Never raises; changes nothing the caller sees."""
+        try:
+            if path.startswith("/v1/markets/") and path.endswith("/book"):
+                md = resp.get("marketData") if isinstance(
+                    resp, Mapping) else None
+                if md:
+                    self.__dict__.setdefault("_depth_md", {})[
+                        path.split("/")[3]] = md
+        except Exception:                                 # noqa: BLE001
+            pass
 
     def _gw_note(self, table: str, path: str) -> None:
         try:
@@ -3966,9 +4018,6 @@ class Venue:
         try:
             md = (self.gget(f"/v1/markets/{slug}/book") or {}
                   ).get("marketData") or {}
-            if REWARD_LEDGER and md:
-                # the reward ledger reuses this read (no request of its own)
-                self.__dict__.setdefault("_depth_md", {})[slug] = md
 
             def top(rows, best):
                 lv = []
@@ -12985,11 +13034,15 @@ class Engine:
             m = self.__dict__["_rl"] = {
                 "last": {}, "book": {}, "prog": {}, "req_t": -1e18,
                 "log_t": None, "inbox": {}, "worker": None,
+                "worker_t": -1e18, "worker_late": False, "reqs": [],
+                "no_fetch_until": -1e18,
                 "skip_until": -1e18, "lock": threading.Lock(),
                 "stats": {"samples": 0, "book_cache_hits": 0,
                           "book_fetches": 0, "prog_cache_hits": 0,
                           "prog_fetches": 0, "fetch_skipped": 0,
-                          "fetch_errors": 0, "errors": 0,
+                          "fetch_errors": 0, "fetch_timeouts": 0,
+                          "fetch_429": 0, "fetch_capped": 0,
+                          "fetch_held_signed_pressure": 0, "errors": 0,
                           "budget_overruns": 0, "budget_skips": 0,
                           "note_ms_max": 0.0, "note_ms_total": 0.0}}
         return m
@@ -13004,32 +13057,71 @@ class Engine:
         st["v"] = 1
         return st
 
+    def _rl_public_get(self, path: str) -> Any:
+        """The ledger's own public read: Venue.gget_quiet (decoupled from
+        the request scheduler and the signed budget, hard HTTP timeout).
+        A venue double without it is read through its gget."""
+        fn = getattr(self.v, "gget_quiet", None)
+        if fn is None:
+            return self.v.gget(path)
+        return fn(path, REWARD_LEDGER_FETCH_TIMEOUT_S)
+
     def _rl_fetch(self, kind: str, slug: str, now: float) -> None:
-        """Ask for one public read in the BACKGROUND (never on this loop):
-        at most one at a time, never closer than REWARD_LEDGER_MIN_GAP_S;
-        otherwise skipped and counted. The answer is picked up by a later
-        pass (see _rl_take)."""
+        """Ask for one public read in the BACKGROUND (never on this loop).
+        SINGLE FLIGHT: none is started while one is in flight, however
+        long it hangs (one extra thread at most; a read older than
+        REWARD_LEDGER_FETCH_TIMEOUT_S is counted once as timed out and its
+        answer dropped). Never closer than REWARD_LEDGER_MIN_GAP_S, never
+        more than REWARD_LEDGER_MAX_PER_MIN a minute, none for
+        REWARD_LEDGER_429_BACKOFF_S after a 429 on one, none while the
+        signed request budget is cooling down. Skips are counted, never
+        queued. The answer is picked up by a later pass (_rl_take)."""
         m = self._rl_mem()
+        st_ = m["stats"]
         w = m["worker"]
-        if not REWARD_LEDGER_FETCH or (w is not None and w.is_alive()) or \
-                now - m["req_t"] < REWARD_LEDGER_MIN_GAP_S:
-            m["stats"]["fetch_skipped"] += 1
+        if w is not None and w.is_alive():
+            if not m["worker_late"] and \
+                    now - m["worker_t"] > REWARD_LEDGER_FETCH_TIMEOUT_S:
+                m["worker_late"] = True
+                st_["fetch_timeouts"] += 1
+            st_["fetch_skipped"] += 1
             return
-        m["req_t"] = now
-        m["stats"]["book_fetches" if kind == "book" else
-                   "prog_fetches"] += 1
+        if not REWARD_LEDGER_FETCH or now < m["no_fetch_until"] or \
+                now - m["req_t"] < REWARD_LEDGER_MIN_GAP_S:
+            st_["fetch_skipped"] += 1
+            return
+        m["reqs"] = [t_ for t_ in m["reqs"] if now - t_ < 60.0]
+        if len(m["reqs"]) >= REWARD_LEDGER_MAX_PER_MIN:
+            st_["fetch_capped"] += 1
+            return
+        try:
+            b_ = getattr(getattr(self.v, "t", None), "budget", None)
+            if b_ is not None and hasattr(b_, "cooling") and b_.cooling():
+                st_["fetch_held_signed_pressure"] += 1
+                return
+        except Exception:                                 # noqa: BLE001
+            pass
+        m["req_t"] = m["worker_t"] = now
+        m["worker_late"] = False
+        m["reqs"].append(now)
+        st_["book_fetches" if kind == "book" else "prog_fetches"] += 1
         path = f"/v1/markets/{slug}/book" if kind == "book" else \
             "/v1/incentives?symbols=" + __import__(
                 "urllib.parse").parse.quote(slug, safe="")
 
         def work() -> None:
             try:
-                d = self.v.gget(path)
+                d = self._rl_public_get(path)
                 with m["lock"]:
-                    m["inbox"][(kind, slug)] = d
-            except Exception:                             # noqa: BLE001
+                    if not m["worker_late"]:
+                        m["inbox"][(kind, slug)] = d
+            except Exception as exc:                      # noqa: BLE001
                 with m["lock"]:
-                    m["stats"]["fetch_errors"] += 1
+                    st_["fetch_errors"] += 1
+                    if getattr(exc, "code", None) == 429:
+                        st_["fetch_429"] += 1
+                        m["no_fetch_until"] = now + \
+                            REWARD_LEDGER_429_BACKOFF_S
         t = threading.Thread(target=work, daemon=True,
                              name="reward-ledger-read")
         m["worker"] = t
@@ -13037,7 +13129,7 @@ class Engine:
             t.start()
         except Exception:                                 # noqa: BLE001
             m["worker"] = None
-            m["stats"]["fetch_errors"] += 1
+            st_["fetch_errors"] += 1
 
     def _rl_take(self, kind: str, slug: str) -> Any:
         m = self._rl_mem()
