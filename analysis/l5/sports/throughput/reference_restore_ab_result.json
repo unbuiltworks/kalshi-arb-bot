@@ -1,0 +1,246 @@
+{
+ "label": "OFFLINE THEORETICAL modelled fills; settled = recorded settlement of modelled fills; rewards not modelled; NOT realized",
+ "rows": [
+  {
+   "set": "IS_21nov",
+   "fill": "touch",
+   "variant": "PROD 48616a113",
+   "pnl": 0.17,
+   "matched": 0.17,
+   "residual": 0.0,
+   "fills": 3,
+   "spend": 1.83,
+   "orders": 433,
+   "traded": 1,
+   "worst": 0.17,
+   "cap_tw": 0.9865,
+   "unp_tw": 0.1744,
+   "unp_peak": 1.38,
+   "commit_peak": 8.23,
+   "slots": 2.067,
+   "stale": 2,
+   "comp_res_s": 3,
+   "rest_s": 4340,
+   "behind_s": 4009,
+   "markouts": {
+    "rest_complete_300s": {
+     "mean_c": -1.0,
+     "n": 1
+    },
+    "rest_complete_60s": {
+     "mean_c": 0.5,
+     "n": 1
+    },
+    "rest_open_300s": {
+     "mean_c": -31.5,
+     "n": 2
+    },
+    "rest_open_60s": {
+     "mean_c": -17.5,
+     "n": 2
+    }
+   },
+   "paired_vs_prod": 0.0,
+   "paired_se": 0.0,
+   "open_markout300_c": -31.5
+  },
+  {
+   "set": "IS_21nov",
+   "fill": "touch",
+   "variant": "REF_ECON restored",
+   "pnl": 0.0,
+   "matched": 0.0,
+   "residual": 0.0,
+   "fills": 0,
+   "spend": 0.0,
+   "orders": 260,
+   "traded": 0,
+   "worst": 0.0,
+   "cap_tw": 13.0196,
+   "unp_tw": 0.0,
+   "unp_peak": 0.0,
+   "commit_peak": 19.295,
+   "slots": 2.97,
+   "stale": 0,
+   "comp_res_s": 3,
+   "rest_s": 32665,
+   "behind_s": 32662,
+   "markouts": {},
+   "paired_vs_prod": -0.17,
+   "paired_se": 0.0,
+   "open_markout300_c": 0.0
+  },
+  {
+   "set": "OOS_28nov",
+   "fill": "touch",
+   "variant": "PROD 48616a113",
+   "pnl": -0.115,
+   "matched": 0.31,
+   "residual": -0.425,
+   "fills": 3,
+   "spend": 4.115,
+   "orders": 677,
+   "traded": 1,
+   "worst": -0.115,
+   "cap_tw": 5.0091,
+   "unp_tw": 0.3657,
+   "unp_peak": 2.125,
+   "commit_peak": 14.67,
+   "slots": 2.344,
+   "stale": 1,
+   "comp_res_s": 0,
+   "rest_s": 8949,
+   "behind_s": 4130,
+   "markouts": {
+    "rest_complete_300s": {
+     "mean_c": 5.25,
+     "n": 2
+    },
+    "rest_complete_60s": {
+     "mean_c": -2.5,
+     "n": 2
+    },
+    "rest_open_300s": {
+     "mean_c": 9.5,
+     "n": 1
+    },
+    "rest_open_60s": {
+     "mean_c": 0.0,
+     "n": 1
+    }
+   },
+   "paired_vs_prod": 0.0,
+   "paired_se": 0.0,
+   "open_markout300_c": 9.5
+  },
+  {
+   "set": "OOS_28nov",
+   "fill": "touch",
+   "variant": "REF_ECON restored",
+   "pnl": 0.27,
+   "matched": 0.695,
+   "residual": -0.425,
+   "fills": 8,
+   "spend": 8.73,
+   "orders": 812,
+   "traded": 2,
+   "worst": -0.115,
+   "cap_tw": 12.8186,
+   "unp_tw": 0.5891,
+   "unp_peak": 3.775,
+   "commit_peak": 24.42,
+   "slots": 2.946,
+   "stale": 3,
+   "comp_res_s": 12,
+   "rest_s": 31621,
+   "behind_s": 26741,
+   "markouts": {
+    "rest_complete_300s": {
+     "mean_c": 5.42,
+     "n": 6
+    },
+    "rest_complete_60s": {
+     "mean_c": -1.42,
+     "n": 6
+    },
+    "rest_open_300s": {
+     "mean_c": 6.5,
+     "n": 2
+    },
+    "rest_open_60s": {
+     "mean_c": -4.25,
+     "n": 2
+    }
+   },
+   "paired_vs_prod": 0.385,
+   "paired_se": 0.385,
+   "open_markout300_c": 6.5
+  },
+  {
+   "set": "OOS_28nov",
+   "fill": "queue",
+   "variant": "PROD 48616a113",
+   "pnl": -0.115,
+   "matched": 0.31,
+   "residual": -0.425,
+   "fills": 3,
+   "spend": 4.115,
+   "orders": 677,
+   "traded": 1,
+   "worst": -0.115,
+   "cap_tw": 5.0091,
+   "unp_tw": 0.3657,
+   "unp_peak": 2.125,
+   "commit_peak": 14.67,
+   "slots": 2.344,
+   "stale": 1,
+   "comp_res_s": 0,
+   "rest_s": 8949,
+   "behind_s": 4130,
+   "markouts": {
+    "rest_complete_300s": {
+     "mean_c": 5.25,
+     "n": 2
+    },
+    "rest_complete_60s": {
+     "mean_c": -2.5,
+     "n": 2
+    },
+    "rest_open_300s": {
+     "mean_c": 9.5,
+     "n": 1
+    },
+    "rest_open_60s": {
+     "mean_c": 0.0,
+     "n": 1
+    }
+   },
+   "paired_vs_prod": 0.0,
+   "paired_se": 0.0,
+   "open_markout300_c": 9.5
+  },
+  {
+   "set": "OOS_28nov",
+   "fill": "queue",
+   "variant": "REF_ECON restored",
+   "pnl": 2.26,
+   "matched": 1.31,
+   "residual": 0.95,
+   "fills": 8,
+   "spend": 11.74,
+   "orders": 809,
+   "traded": 3,
+   "worst": -0.115,
+   "cap_tw": 13.1478,
+   "unp_tw": 1.6023,
+   "unp_peak": 4.05,
+   "commit_peak": 25.58,
+   "slots": 2.961,
+   "stale": 1,
+   "comp_res_s": 9,
+   "rest_s": 33860,
+   "behind_s": 29063,
+   "markouts": {
+    "rest_complete_300s": {
+     "mean_c": -0.6,
+     "n": 5
+    },
+    "rest_complete_60s": {
+     "mean_c": -4.7,
+     "n": 5
+    },
+    "rest_open_300s": {
+     "mean_c": 9.33,
+     "n": 3
+    },
+    "rest_open_60s": {
+     "mean_c": 2.0,
+     "n": 3
+    }
+   },
+   "paired_vs_prod": 2.375,
+   "paired_se": 1.231,
+   "open_markout300_c": 9.33
+  }
+ ]
+}

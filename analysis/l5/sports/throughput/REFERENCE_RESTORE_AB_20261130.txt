@@ -1,0 +1,7 @@
+SIMULATED / OFFLINE / PRE-REWARD (tape harness, modelled maker fills, 3 s latency; NOT realized). PROD = 48616a113 live flags as harness proxy (ae base .01 inv .01 unc 1 vol 1, adaptive size, ladder 2, 3 slots). REF_ECON = same with PMUS_RN1_REFERENCE_ECON=1 (adaptive edge replaced by fixed 2c on conservative fair). comp = s at/ahead of touch; rest = s resting. Tapes too thin for significance (d within ~2 SE).
+IS_21nov  touch PROD 48616a113                     comp      3 rest   4340 fills    3 pnl    0.17 worst   0.17 mo300  -31.5 d   0.00+-0.00
+IS_21nov  touch REF_ECON restored                  comp      3 rest  32665 fills    0 pnl    0.00 worst   0.00 mo300    0.0 d  -0.17+-0.00
+OOS_28nov touch PROD 48616a113                     comp      0 rest   8949 fills    3 pnl   -0.12 worst  -0.12 mo300    9.5 d   0.00+-0.00
+OOS_28nov touch REF_ECON restored                  comp     12 rest  31621 fills    8 pnl    0.27 worst  -0.12 mo300    6.5 d   0.39+-0.39
+OOS_28nov queue PROD 48616a113                     comp      0 rest   8949 fills    3 pnl   -0.12 worst  -0.12 mo300    9.5 d   0.00+-0.00
+OOS_28nov queue REF_ECON restored                  comp      9 rest  33860 fills    8 pnl    2.26 worst  -0.12 mo300   9.33 d   2.38+-1.23

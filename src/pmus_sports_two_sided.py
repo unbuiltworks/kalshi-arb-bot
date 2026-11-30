@@ -2422,6 +2422,20 @@ RN1_TF_WEAKEN_S = float(os.getenv("PMUS_RN1_TF_WEAKEN_S", "300"))
 # the touch (the PMUS_RN1_TF_INSIDE pricing) even when TF_INSIDE is off.
 # Every loss gate, cap, pair cap, completion path and lease is unchanged.
 RN1_ADAPTIVE_EDGE = os.getenv("PMUS_RN1_ADAPTIVE_EDGE", "0").strip() == "1"
+# PMUS_RN1_REFERENCE_ECON (30 Nov, default OFF => unchanged). Restores the
+# entry economics of the positive campaigns 87 / 89 / A (releases 97a22688d,
+# 010af7729, 1c92611cf): the exposure-adding bid is judged against the
+# conservative fair with the fixed RN1_TF_* edge (PMUS_RN1_TF_EDGE_USD,
+# default 2c, + TF_CONC per unpaired contract, default 0). It REPLACES the
+# adaptive edge (base + inventory-on-own-qty + uncertainty + volatility
+# penalties and everything gated on it: touch re-pricing, exec regate,
+# no-double-discount, single-unc sizing) rather than adding a term. Every
+# cap, loss stop, reservation-aware completion, joint exposure check,
+# fail-closed book, lease and watchdog path is untouched.
+RN1_REFERENCE_ECON = os.getenv(
+    "PMUS_RN1_REFERENCE_ECON", "0").strip() == "1"
+if RN1_REFERENCE_ECON:
+    RN1_ADAPTIVE_EDGE = False
 RN1_AE_BASE_USD = D(os.getenv("PMUS_RN1_AE_BASE_USD", "0.005"))
 RN1_AE_INV_USD = D(os.getenv("PMUS_RN1_AE_INV_USD", "0.005"))
 RN1_AE_UNC_K = D(os.getenv("PMUS_RN1_AE_UNC_K", "1"))
