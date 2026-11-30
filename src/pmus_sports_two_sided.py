@@ -1655,6 +1655,26 @@ RN1_RETAIN_GAIN_USD = D(os.getenv("PMUS_RN1_RETAIN_GAIN_USD") or "0.02")
 RN1_RETAIN_COMPETE_TICKS = int(os.getenv("PMUS_RN1_RETAIN_COMPETE_TICKS")
                                or "3")
 RN1_RETAIN_WHY = ("tf_negative_ev", "tf_negative_ev:exec")
+# QUOTE SEARCH + PER-LEVEL RETENTION (#251, 30 Nov, default OFF).
+# Production 30 Nov (min-sac): a level-0 candidate was judged at the
+# pre-adaptive base size (unpaired 2 for a 1-lot bid), so a valid 1-lot bid
+# was refused; a resting .81 (edge .045 >= its own need) was cancelled
+# because retention never runs during a volatility pause; the 2nd ladder
+# level (5 ticks back) was cancelled 6 s later as "not competitive" (3).
+# PMUS_RN1_QUOTE_SEARCH=1: each new opening/extension takes the HIGHEST
+# maker price within QS_TICKS of its side's touch (never crossing, never
+# above the pause-depth price while paused, inside the pair cap and price
+# band) whose conservative edge >= the adaptive need AT THAT PRICE AND
+# SIZE (sizes tried from the target size down to the venue minimum; the
+# need counts only filled inventory + this bid, never the bid's own
+# resting quantity). The intl guard is re-checked at the chosen price.
+# Retention then judges each resting level at its own price/inventory,
+# also during a pause (only at or behind the pause-depth price), with a
+# competitiveness tolerance equal to the deepest level the search+ladder
+# can place. Mandatory cancels (blocks, halts, jump/reactive pulls, lock,
+# kickoff, guard, no fair) are unchanged.
+RN1_QUOTE_SEARCH = os.getenv("PMUS_RN1_QUOTE_SEARCH", "0").strip() == "1"
+RN1_QS_TICKS = max(0, int(os.getenv("PMUS_RN1_QS_TICKS") or "5"))
 # COMPLETION HOLD (28 Nov, default 0 = off). LIVE 28 Nov 00:16-03:15Z
 # (6e6cc2d5d): 76 completion orders for 8 completion fills, re-placed a
 # median 20 s apart; 49 re-places only moved the price (mostly 1 tick as the
@@ -2699,6 +2719,16 @@ RANK_NEW_PER_ROUND = int(os.getenv("PMUS_RN1_RANK_NEW_PER_ROUND", "3"))
 # ranking number yet is not selected: it could not bid anyway.
 RANK_WATCH_MAX = int(os.getenv("PMUS_RN1_RANK_WATCH_MAX", "8"))
 RANK_NO_FAIR_TTL_S = float(os.getenv("PMUS_RN1_RANK_NO_FAIR_TTL_S", "30"))
+
+
+def rn1_retain_compete_ticks() -> int:
+    """Retention competitiveness tolerance. Flag off: RETAIN_COMPETE_TICKS.
+    PMUS_RN1_QUOTE_SEARCH: the deepest level the search + ladder can place
+    (so a level is never placed and then cancelled as not competitive)."""
+    if not RN1_QUOTE_SEARCH:
+        return RN1_RETAIN_COMPETE_TICKS
+    return max(RN1_RETAIN_COMPETE_TICKS, RN1_QS_TICKS +
+               (RN1_LADDER_LEVELS - 1) * RN1_LADDER_STEP_TICKS)
 
 
 def rn1_pregame_qty() -> D:
@@ -9912,6 +9942,28 @@ class Engine:
         c[why_r or "kept"] = c.get(why_r or "kept", 0) + 1
         return why_r is None
 
+    def rn1_retain_in_pause(self, o: Mapping[str, Any],
+                            bbo: Mapping[str, Any], tick: Any,
+                            qcfg: Mapping[str, Any], pause_reason: Any
+                            ) -> bool:
+        """PMUS_RN1_QUOTE_SEARCH: during a volatility pause a resting
+        opening/extension may be judged for retention when it sits at or
+        behind the pause-depth price (the price a new bid would get now).
+        A jump pause (reactive pull) is never retained. Flag off: False."""
+        if not RN1_QUOTE_SEARCH or pause_reason != "vol_pause" or \
+                not RN1_PAUSE_DEPTH:
+            return False
+        try:
+            t = D(str(tick))
+            sd = o["side"]
+            touch = D(str(bbo["bid"])) if sd == "YES" else \
+                ONE - D(str(bbo["ask"]))
+            dep = (qcfg.get("depth_ticks_side") or {}).get(
+                sd, qcfg.get("depth_ticks", RN1.DEPTH_TICKS))
+            return D(str(o["px"])) <= touch - int(dep) * t
+        except Exception:                                 # noqa: BLE001
+            return False
+
     def rn1_retain_why(self, slug, mk, o, left, tg, why, bbo, tick, prob):
         """None = retain; else why the bid is cancelled."""
         try:
@@ -9927,7 +9979,7 @@ class Engine:
             else:
                 if tg.get("role") == "complete":
                     return "target_completes"
-                if left > D(str(tg["qty"])):
+                if left > D(str(tg["qty"])) and not RN1_QUOTE_SEARCH:
                     return "size_above_target"
                 if (px - D(str(tg["px"]))) * left > RN1_RETAIN_GAIN_USD:
                     return "better_quote"    # a materially better quote
@@ -9936,7 +9988,7 @@ class Engine:
                                                            ONE - bid)
             if px >= cross:
                 return "crossing"
-            if touch - px > RN1_RETAIN_COMPETE_TICKS * t:
+            if touch - px > rn1_retain_compete_ticks() * t:
                 return "not_competitive"
             if self.guard is not None and \
                     not self.guard.verdict(slug, {sd: px}, tick)["ok"]:
@@ -9951,6 +10003,71 @@ class Engine:
             return None if w is None else "own_price:" + str(w)
         except Exception:                                 # noqa: BLE001
             return "error"
+
+    def rn1_quote_search(self, slug: str, mk: Dict[str, Any], side: str,
+                         tg: Dict[str, Any], bbo: Mapping[str, Any],
+                         tick: Any, prob: Any, min_qty: Any = 1,
+                         cap_px: Any = None) -> Optional[Dict[str, Any]]:
+        """PMUS_RN1_QUOTE_SEARCH: the highest maker price (and the largest
+        size at it) within RN1_QS_TICKS of this side's touch whose
+        conservative edge clears the need at that price and size. `cap_px`
+        = the highest price allowed (the pause-depth price while paused).
+        None = nothing in the window clears (the side stays refused). Never
+        crosses, never above the pair cap with the other side's resting
+        bids / held average, never outside the price band; the intl guard
+        is re-checked at the chosen price. Any error: None (fail closed)."""
+        if prob is None:
+            return None
+        try:
+            t = D(str(tick))
+            b, a = D(str(bbo["bid"])), D(str(bbo["ask"]))
+            touch = b if side == "YES" else ONE - a
+            s_ask = a if side == "YES" else ONE - b
+            hi = min(touch, s_ask - t)
+            if cap_px is not None:
+                hi = min(hi, D(str(cap_px)))
+            other = "NO" if side == "YES" else "YES"
+            pos = mk.get("pos") or {}
+            others = [D(str(o["px"])) for o in mk["orders"].values()
+                      if o.get("open") and o.get("side") == other]
+            if pos.get(other) and D(str(pos[other])) > D(str(
+                    pos.get(side) or 0)):
+                others.append(D(str(mk["cost"][other])) /
+                              D(str(pos[other])))
+            if others:
+                room = ((D(str(RN1.PAIR_CAP)) - max(others)) / t
+                        ).to_integral_value(rounding="ROUND_FLOOR") * t
+                hi = min(hi, room)
+            hi = (hi / t).to_integral_value(rounding="ROUND_FLOOR") * t
+            q0 = int(D(str(tg.get("qty") or 0)))
+            mq = max(1, int(D(str(min_qty or 1))))
+            sizes = list(range(q0, mq - 1, -1)) or [q0]
+            saved = (mk.get("_tf_last") or {}).get(side)
+            for k in range(0, RN1_QS_TICKS + 1):
+                px = hi - k * t
+                if touch - px > RN1_QS_TICKS * t:
+                    break
+                if px < D(str(RN1.PX_MIN)) or px > D(str(RN1.PX_MAX)) or \
+                        px <= 0 or px >= s_ask:
+                    continue
+                for qq in sizes:
+                    if qq <= 0:
+                        continue
+                    if self.rn1_trading_first_why(slug, mk, side, px, t,
+                                                  prob, D(qq)):
+                        continue
+                    if self.guard is not None and not self.guard.verdict(
+                            slug, {side: px}, tick)["ok"]:
+                        break
+                    self._qs_n = int(getattr(self, "_qs_n", 0)) + 1
+                    return dict(tg, px=px, qty=D(qq), qs=True,
+                                qs_from=str(tg.get("px")),
+                                qs_depth=int((touch - px) / t))
+            if saved is not None:
+                mk.setdefault("_tf_last", {})[side] = saved
+            return None
+        except Exception:                                 # noqa: BLE001
+            return None
 
     def rn1_ae_regate_cooling(self, slug: str, mk: Dict[str, Any],
                               cooling: set, tick: Any, tf_prob: Any,
@@ -11792,6 +11909,22 @@ class Engine:
                 twhy = self.rn1_trading_first_why(slug, mk, side, tg["px"],
                                                   tick, tf_prob,
                                                   tg.get("qty", 0))
+                if RN1_QUOTE_SEARCH and not tg.get("kept") and \
+                        not tg.get("held") and \
+                        twhy in (None, "tf_negative_ev"):
+                    # the highest clearing maker price near the touch (the
+                    # pause-depth price is the ceiling while paused)
+                    cap_ = tg["px"] if pause_reason else None
+                    got_qs = self.rn1_quote_search(
+                        slug, mk, side, tg, bbo, tick, tf_prob,
+                        spec["min_qty"], cap_)
+                    if got_qs is not None:
+                        tg, twhy = got_qs, None
+                    elif twhy is None:
+                        # restore the record of the passing original
+                        self.rn1_trading_first_why(slug, mk, side, tg["px"],
+                                                   tick, tf_prob,
+                                                   tg.get("qty", 0))
                 if twhy:
                     q["why_" + side] = twhy
                     tg = None
@@ -12131,9 +12264,11 @@ class Engine:
                             self, "_kept_deeper", 0)) + 1
                     break
             if hit is None and RN1_RETAIN and RN1_TRADING_FIRST and \
-                    not new_block and not (
+                    not new_block and (not (
                     pause_reason and (not RN1_PAUSE_SIDE or
-                                      o["side"] in pause_sides)):
+                                      o["side"] in pause_sides)) or
+                    self.rn1_retain_in_pause(o, bbo, tick, qcfg,
+                                             pause_reason)):
                 if tf_prob is _TF_UNSET:
                     tf_prob = self.rn1_directional_prob(slug)
                     self.rn1_tf_note_fair(mk, tf_prob, now)
