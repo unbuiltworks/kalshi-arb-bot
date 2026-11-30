@@ -750,6 +750,44 @@ class Market:
                                     "qty": o["left"], "role": o["role"],
                                     "level": 0}
                 self.decisions["kept_hold"] += 1
+        if self.policy.get("retain") and self.allow_new:
+            # PMUS_RN1_RETAIN (engine, #251): a resting opening bid valid AT
+            # ITS OWN PRICE (conservative fair - px >= need at its size, not
+            # crossing, within retain_compete ticks of its touch, side not
+            # paused) is kept unless the new target is cheaper by more than
+            # retain_gain_usd over its remaining size, or the side was
+            # refused for a non-economic reason.
+            gain = D(str(self.policy.get("retain_gain_usd", "0.02")))
+            comp = tick * int(self.policy.get("retain_compete", 3))
+            for (sd, lv), o in list(self.orders.items()):
+                if o["role"] == "complete" or sd in p_sides:
+                    continue
+                tg = targets.get((sd, lv))
+                if tg is not None and (tg.get("role") == "complete" or
+                                       abs(tg["px"] - o["px"]) < self.tick
+                                       * int(self.sim["reprice_ticks"])):
+                    continue
+                if tg is None and not str((getattr(self, "_why", None) or
+                                           {}).get(sd) or "").startswith(
+                                               "tf_negative"):
+                    continue
+                if tg is not None and (o["left"] > D(str(tg["qty"])) or
+                                       (o["px"] - tg["px"]) * o["left"] >
+                                       gain):
+                    continue
+                fc = self._fair_side(sd, conservative=True)
+                tch = f["yes_bid"] if sd == "YES" else ONE - f["yes_ask"]
+                crs = f["yes_ask"] if sd == "YES" else ONE - f["yes_bid"]
+                if fc is None or mid is None or o["px"] >= crs or \
+                        tch - o["px"] > comp or \
+                        fc - o["px"] < self._tf_need(sd, o["left"]) or \
+                        o["px"] > (mid if sd == "YES" else ONE - mid) - \
+                        margin:
+                    continue
+                targets[(sd, lv)] = {"side": sd, "px": o["px"],
+                                     "qty": o["left"], "role": o["role"],
+                                     "level": lv}
+                self.decisions["retained"] += 1
         if self.sim.get("decompose"):
             self._decompose(f, tick, dt, pause_ticks is not None, p_sides,
                             targets)
