@@ -4190,6 +4190,9 @@ class Engine:
         after all legs were attempted (fail closed, market_error path)."""
         if not legs:
             return
+        if RN1_CANCEL_LOG and not getattr(self, "_cancel_prelogged", False):
+            for oid_, o_ in legs:
+                self._rn1_cancel_log(slug, oid_, o_)
         from concurrent.futures import ThreadPoolExecutor
         fast = getattr(self.v, "cancel_fast", None)
 
@@ -4233,13 +4236,91 @@ class Engine:
         if first_err is not None:
             raise first_err
 
+    #: reasons that force a cancel regardless of the order's own merit
+    _MANDATORY_CANCEL = ("intl_guard", "no_fresh", "no_fair", "fair_unav",
+                         "stop", "latch",
+                         "risk", "halt", "shutdown", "lock", "limit",
+                         "jump", "settle", "close", "kill", "deadman",
+                         "error", "orphan")
+
+    def _vcancel(self, oid: str):
+        """self.v.cancel with the PMUS_RN1_CANCEL_LOG attribution line."""
+        if RN1_CANCEL_LOG:
+            try:
+                for slug_, mk_ in list(self.b.d.get("markets", {}).items()):
+                    o_ = (mk_.get("orders") or {}).get(oid)
+                    if o_ is not None:
+                        self._rn1_cancel_log(slug_, oid, o_)
+                        break
+                else:
+                    self._rn1_cancel_log(None, oid, {})
+            except Exception:                             # noqa: BLE001
+                pass
+        return self.v.cancel(oid)
+
+    def _rn1_cancel_log(self, slug: Optional[str], oid: str,
+                        o: Mapping[str, Any],
+                        reason: Optional[str] = None) -> None:
+        """One RN1_CANCEL line: market, order id, age, remaining qty, fair
+        source/age, trading edge at the resting price, reason (explicit,
+        else the calling site), mandatory/discretionary. Never raises."""
+        try:
+            import sys as _sys
+            if reason is None:
+                f = _sys._getframe(1)
+                while f is not None and f.f_code.co_name in (
+                        "_cancel_legs", "_vcancel", "_rn1_cancel_log",
+                        "_one"):
+                    f = f.f_back
+                reason = getattr(self, "_cancel_reason", None) or (
+                    "site:%s" % f.f_code.co_name if f else "site:?")
+            side = o.get("side")
+            px = o.get("px") if o.get("px") is not None else o.get("price")
+            placed = o.get("placed_at") or o.get("t")
+            age = None
+            try:
+                age = round(time.time() - float(placed), 1) if placed \
+                    else None
+            except (TypeError, ValueError):
+                age = None
+            rem = None
+            if o.get("qty") is not None:
+                rem = D(str(o["qty"])) - D(str(o.get("filled") or "0"))
+            fsrc = fage = edge = mid = None
+            g = getattr(self, "guard", None)
+            tok = g.token(slug) if (g is not None and slug) else None
+            t_ = g.intl.top.get(tok) if tok else None
+            if t_ and t_.get("bid") is not None and \
+                    t_.get("ask") is not None:
+                mid = (t_["bid"] + t_["ask"]) / 2
+                fage = round(g.intl.clock() - t_["t"], 1)
+                fsrc = "intl:" + str(t_.get("src") or "ws")
+                if px is not None and side in ("YES", "NO"):
+                    fair = mid if side == "YES" else 1 - mid
+                    edge = round(fair - float(px), 4)
+            low = str(reason).lower()
+            log("RN1_CANCEL", slug=slug, order_id=oid, side=side,
+                px=None if px is None else str(px), age_s=age,
+                remaining=None if rem is None else str(rem),
+                fair_source=fsrc, fair_age_s=fage,
+                fair_mid=None if mid is None else round(mid, 4),
+                trading_edge=edge, reason=reason,
+                mandatory=any(k in low for k in self._MANDATORY_CANCEL),
+                label="cancel attribution; diagnostic only")
+        except Exception:                                 # noqa: BLE001
+            pass
+
     def _pull(self, slug: str, reason: str, t0: float) -> None:
         mk = self.b.m(slug)
         open_legs = [(oid, o) for oid, o in mk["orders"].items()
                      if o.get("open")]
         legs = len(open_legs)
         c0 = time.monotonic()
-        self._cancel_legs(slug, open_legs)
+        self._cancel_reason = reason
+        try:
+            self._cancel_legs(slug, open_legs)
+        finally:
+            self._cancel_reason = None
         cancel_ms = round((time.monotonic() - c0) * 1000)
         queue_ms = round((c0 - t0) * 1000) if t0 else None
         self.reactive_pulls += 1
@@ -5378,7 +5459,7 @@ class Engine:
                     tg["px"] - tick <= D(o["px"]) <= tg["px"])
             if keep:
                 return
-            self.v.cancel(oid)
+            self._vcancel(oid)
             st = self.v.status(oid)
             self._record_fill(slug, lead, oid, st)
             o["open"] = st["open"]
@@ -5448,7 +5529,7 @@ class Engine:
         if cur:
             # anything else replaces or removes the resting order first:
             # exact-id cancel, then book what the venue says it filled
-            self.v.cancel(cur[0])
+            self._vcancel(cur[0])
             st = self.v.status(cur[0])
             self._record_fill(slug, lag, cur[0], st)
             cur[1]["open"] = st["open"]
@@ -5502,7 +5583,7 @@ class Engine:
         if act == "KEEP":
             return
         if cur:
-            self.v.cancel(cur[0])
+            self._vcancel(cur[0])
             st = self.v.status(cur[0])
             self._record_fill(slug, lag, cur[0], st)
             cur[1]["open"] = st["open"]
@@ -6340,7 +6421,7 @@ class Engine:
                 err = None
                 for attempt in range(max(1, CANCEL_ATTEMPTS)):
                     try:
-                        self.v.cancel(oid)
+                        self._vcancel(oid)
                         st = self.v.status(oid)
                         self._record_fill(slug, o["side"], oid, st)
                         o["open"] = st["open"]
@@ -12054,7 +12135,17 @@ class Engine:
         wait_sides: set = set()
         if stale:
             before = (str(mk["pos"]["YES"]), str(mk["pos"]["NO"]))
-            self._cancel_legs(slug, stale)
+            if RN1_CANCEL_LOG:
+                for oid_, o_ in stale:
+                    w_ = q.get("why_" + str(o_.get("side")))
+                    self._rn1_cancel_log(
+                        slug, oid_, o_, reason="rn1_target:%s" % (
+                            w_ if w_ else "reprice"))
+                self._cancel_prelogged = True
+            try:
+                self._cancel_legs(slug, stale)
+            finally:
+                self._cancel_prelogged = False
             self.b.save()
             raced = (str(mk["pos"]["YES"]), str(mk["pos"]["NO"])) != before
             pending = {o["side"] for _oid, o in stale if o.get("open")}
@@ -12173,7 +12264,7 @@ class Engine:
             for oid, o in mk["orders"].items():
                 if o.get("open"):
                     try:
-                        self.v.cancel(oid)
+                        self._vcancel(oid)
                         st = self.v.status(oid)
                         self._record_fill(slug, o["side"], oid, st)
                         o["open"] = st["open"]
@@ -12202,7 +12293,7 @@ class Engine:
                 for oid, o in mk["orders"].items():
                     if o.get("open"):
                         try:
-                            self.v.cancel(oid)
+                            self._vcancel(oid)
                             st = self.v.status(oid)
                             self._record_fill(slug, o["side"], oid, st)
                             o["open"] = st["open"]
@@ -12453,7 +12544,7 @@ class Engine:
                 EXTEND_ON and RECOVERY_ON and
                 open_by_side[lead][1].get("stage") == "two_sided_extend"):
             oid, o = open_by_side[lead]
-            self.v.cancel(oid)
+            self._vcancel(oid)
             st = self.v.status(oid)
             self._record_fill(slug, lead, oid, st)
             # LIVE 2026-11-15: this was `False` unconditionally -- a cancel
@@ -12516,7 +12607,7 @@ class Engine:
                                 exit_max_pair=exit_max)
         if exit_ok:
             if cur:                          # pull the resting maker first
-                self.v.cancel(cur[0])
+                self._vcancel(cur[0])
                 st = self.v.status(cur[0])
                 self._record_fill(slug, lag, cur[0], st)
                 cur[1]["open"] = st["open"]
@@ -12560,7 +12651,7 @@ class Engine:
                         label="post-only completion at the bid; no fee")
                 if rem_open == need:
                     mk["complete_px"] = str(closer)
-                    self.v.cancel(cur[0])
+                    self._vcancel(cur[0])
                     st = self.v.status(cur[0])
                     self._record_fill(slug, lag, cur[0], st)
                     cur[1]["open"] = st["open"]
@@ -12575,7 +12666,7 @@ class Engine:
                 mk["complete_px"] = str(closer)
                 log("tighten_complete", slug=slug, side=lag,
                     from_px=cur[1]["px"], to_px=closer, age_s=round(age))
-            self.v.cancel(cur[0])
+            self._vcancel(cur[0])
             st = self.v.status(cur[0])
             self._record_fill(slug, lag, cur[0], st)
             cur[1]["open"] = st["open"]
@@ -13874,6 +13965,18 @@ class Engine:
                 if self.rn1_soccer_ok(s_):
                     out += [x for x in SF.match_of(s_)["siblings"]
                             if x not in out]
+        if LIVE_FAIR_PREMAP and LIVE_FAIR:
+            try:
+                lf = getattr(self, "_live_fair", None)
+                if lf is None:
+                    from src import pmus_sports_live_fair as LF
+                    lf = self._live_fair = LF.build(
+                        self.guard, getattr(self.v, "gget", None), log=log)
+                if lf is not None and lf.kalshi is not None:
+                    for s_ in out:
+                        lf.kalshi.note(s_)
+            except Exception:                             # noqa: BLE001
+                pass
         return out
 
     def _opportunity(self, slug: str, R: Any) -> Dict[str, Any]:
@@ -15663,6 +15766,16 @@ def start_combo_study(venue: "Venue") -> Optional[Any]:
         log("combo_study_error", err=f"{type(exc).__name__}:{str(exc)[:160]}")
         return None
 INTL_GUARD_ENV = "PMUS_TWO_SIDED_INTL_GUARD"
+# PMUS_INTL_SNAPSHOT_REFRESH (default OFF): see IntlGuard.snapshot_once
+INTL_SNAPSHOT_REFRESH = os.getenv("PMUS_INTL_SNAPSHOT_REFRESH",
+                                  "0").strip() == "1"
+# PMUS_LIVE_FAIR_PREMAP (default OFF; needs PMUS_LIVE_FAIR=1): queue every
+# guard-tracked market (active + ranking/rotation candidates) for Kalshi
+# mapping, so a live candidate has its independent reference BEFORE it is
+# selected (previously mapped only on first band() of an active market)
+LIVE_FAIR_PREMAP = os.getenv("PMUS_LIVE_FAIR_PREMAP", "0").strip() == "1"
+# PMUS_RN1_CANCEL_LOG (default OFF): one RN1_CANCEL line per cancel
+RN1_CANCEL_LOG = os.getenv("PMUS_RN1_CANCEL_LOG", "0").strip() == "1"
 
 
 def start_intl_guard(venue: "Venue") -> Optional[Any]:
@@ -15683,6 +15796,16 @@ def start_intl_guard(venue: "Venue") -> Optional[Any]:
                           "1").strip() != "0",
         log=log)
     venue.guard = g
+    if INTL_SNAPSHOT_REFRESH:
+        # bounded REST book snapshots for quiet-but-healthy intl books
+        # (the same public CLOB read discovery uses); default off
+        from src import pmus_sports_discovery as _DISC
+        _clob = _DISC._http("https://clob.polymarket.com")
+        g.snapshot_get = lambda tok: _clob("/book?token_id=%s" % tok,
+                                           timeout=4.0)
+        g.snap_cfg = dict(g.snap_cfg, per_cycle=int(os.getenv(
+            "PMUS_INTL_SNAPSHOT_PER_CYCLE", "3")), every_s=float(os.getenv(
+                "PMUS_INTL_SNAPSHOT_EVERY_S", "2")))
     try:
         g.start()
         log("intl_guard_enabled", margin_ticks=g.margin_ticks,

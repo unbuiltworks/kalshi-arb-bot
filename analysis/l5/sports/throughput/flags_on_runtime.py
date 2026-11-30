@@ -253,6 +253,88 @@ class FakeKalshiRef:
 
 
 KREF = FakeKalshiRef()
+
+
+# AB_FC=<scenario> (fair continuity, dev/l5-fair-continuity): the REAL
+# src.pmus_sports_xv.IntlGuard (verdict, IntlBook, snapshot_once/validate)
+# replaces the fake Guard; only its ws feed and the CLOB snapshot GET are
+# fake. Scenarios:
+#   quiet      healthy ws that sends ONE book and then nothing (no trades);
+#              snapshots of the unchanged book every tick (refresh on)
+#   quiet_off  the same world with the snapshot refresh off (control)
+#   disconnect after tick FC_AT the snapshot GET fails and ws is silent
+#   conflict   after tick FC_AT the snapshot disagrees (jump > max_jump)
+#   wrongid    after tick FC_AT the snapshot carries another asset id
+#   nomap      a third of the markets never map (token None)
+FC = os.getenv("AB_FC", "")
+FC_AT = int(os.getenv("AB_FC_AT", "120"))
+if FC:
+    os.environ["PMUS_INTL_SNAPSHOT_REFRESH"] = "0" if FC == "quiet_off" \
+        else "1"
+    os.environ["PMUS_RN1_CANCEL_LOG"] = "1"
+    os.environ["PMUS_LIVE_FAIR_PREMAP"] = "1"
+    M.INTL_SNAPSHOT_REFRESH = FC != "quiet_off"
+    M.RN1_CANCEL_LOG = M.LIVE_FAIR_PREMAP = True
+    from src import pmus_sports_xv as _XV         # noqa: E402
+
+    class RealGuard(_XV.IntlGuard):
+        def __init__(self, mids):
+            super().__init__(lambda p: {}, lambda p: {}, max_age_s=20.0,
+                             require=True)
+            self.intl = _XV.IntlBook(clock=lambda: CL.t)
+            self.mids = dict(mids)
+            self.k = 0
+            self.sent_ws = set()
+            self.tracked = []
+            self.snap_calls = 0
+            self.fail_k = None
+            for s_ in self.mids:
+                bad = FC == "nomap" and (hash(s_) % 3 == 0)
+                self.resolved[s_] = None if bad else s_
+            if M.INTL_SNAPSHOT_REFRESH:
+                self.snapshot_get = self._snap
+            self.refresh()
+
+        def track(self, slugs):
+            super().track(slugs)
+            self.tracked = list(slugs)
+
+        def _book(self, s_, jump=0):
+            m = D(str(self.mids[s_])) + D(jump)
+            return {"asset_id": s_, "timestamp": str(int(CL.t * 1000)),
+                    "bids": [{"price": str(m - D("0.005")), "size": "50"}],
+                    "asks": [{"price": str(m + D("0.005")), "size": "50"}]}
+
+        def _snap(self, tok):
+            self.snap_calls += 1
+            if self.fail_k is not None and FC == "disconnect":
+                raise ConnectionError("intl unreachable")
+            if self.fail_k is not None and FC == "conflict":
+                return self._book(tok, "0.30")
+            if self.fail_k is not None and FC == "wrongid":
+                b = self._book(tok)
+                b["asset_id"] = "other"
+                return b
+            return self._book(tok)
+
+        def refresh(self):
+            """One fake tick of the ws: a market's book is sent once (on
+            subscribe) and then never again, i.e. the book is unchanged."""
+            self.k += 1
+            vv = getattr(self, "venue", None)
+            if vv is not None and self.fail_k is None and \
+                    self.k >= FC_AT:
+                opn = sorted(oid for oid, o in vv.orders.items()
+                             if o["open"])
+                if opn:          # fail while something is resting
+                    self.open_at_fail, self.fail_k = opn, self.k
+            for s_ in self.mids:
+                if self.resolved.get(s_) and s_ not in self.sent_ws:
+                    b = self._book(s_)
+                    self.intl.ingest(dict(b, event_type="book"))
+                    self.sent_ws.add(s_)
+            if self.snapshot_get is not None:
+                self.snapshot_once()
 LF.KalshiRef = lambda *a, **k: KREF
 
 
@@ -449,8 +531,14 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as td, contextlib.redirect_stdout(buf):
         v = Venue()
-        v.guard = Guard(dict({s: "0.53" for s in MK},   # wired by Engine
-                             **{s: TT_FAIR for s in TT}))
+        v.guard = (RealGuard if FC else Guard)(dict(
+            {s: "0.53" for s in MK},                      # wired by Engine
+            **{s: TT_FAIR for s in TT}))
+        if FC:
+            v.guard.venue = v
+            v.guard.open_at_fail = None
+            v.guard.snap_cfg = dict(v.guard.snap_cfg, per_cycle=64,
+                                    min_gap_s=0.0, stale_after_s=8.0)
         if LOTS:
             # a LARGE fair edge so 3-5 contracts are EV-optimal. Each
             # market alternates (staggered, every REGIME_TICKS) between
@@ -1131,6 +1219,74 @@ def main() -> int:
                 fail.append("no orphan adopted after the restart")
             if n_boot != 2:
                 fail.append("expected 2 boots, saw %d" % n_boot)
+    if FC:
+        lines = out.splitlines()
+        canc = [json.loads(ln.split(" ", 1)[1]) for ln in lines
+                if '"kind":"RN1_CANCEL"' in ln]
+        stale = [c for c in canc if "no_fresh_intl" in str(c.get("reason"))]
+        gpull = sum(1 for ln in lines if '"intl_guard_pull"' in ln)
+        pre = [ln for ln in lines if '"kind":"order_placed"' in ln or
+               '"kind":"placed"' in ln]
+        st = v.guard.stats
+        summ["fc"] = {"scenario": FC, "cancels": len(canc),
+                      "cancels_no_fresh_intl": len(stale),
+                      "mandatory": sum(1 for c in canc if c["mandatory"]),
+                      "discretionary": sum(1 for c in canc
+                                           if not c["mandatory"]),
+                      "intl_guard_pulls": gpull,
+                      "snap": {k: x for k, x in st.items()
+                               if k.startswith("snap")},
+                      "no_intl": st.get("no_intl"), "ok": st.get("ok"),
+                      "orders": len(v.orders),
+                      "reasons": sorted({str(c["reason"]) for c in canc})}
+        need = {"RN1_CANCEL": canc} if FC != "nomap" else {}
+        for c in canc:
+            for f_ in ("slug", "order_id", "age_s", "remaining",
+                       "fair_source", "fair_age_s", "trading_edge",
+                       "reason", "mandatory"):
+                if f_ not in c:
+                    fail.append("RN1_CANCEL missing %s" % f_)
+        if FC == "quiet":
+            if stale or gpull:
+                fail.append("quiet book with snapshots still pulled: "
+                            "%d no_fresh_intl cancels, %d pulls"
+                            % (len(stale), gpull))
+            if not st.get("snap_unchanged"):
+                fail.append("no unchanged-book snapshot confirmation")
+            if not v.orders:
+                fail.append("no order placed")
+        if FC == "quiet_off" and v.orders and not (stale or gpull):
+            fail.append("control: stale book never refused")
+        if FC in ("disconnect", "conflict", "wrongid"):
+            oaf = v.guard.open_at_fail or []
+            left = [oid for oid in oaf if v.orders[oid]["open"]]
+            late = [c for c in canc if c["order_id"] in oaf]
+            summ["fc"]["open_at_failure"] = len(oaf)
+            summ["fc"]["still_open_at_end"] = len(left)
+            summ["fc"]["late_reasons"] = sorted({c["reason"] for c in late})
+            if not oaf:
+                fail.append("%s: nothing resting when the feed failed "
+                            "(test did not exercise the cancel)" % FC)
+            if left:
+                fail.append("%s: %d orders resting on an invalid fair "
+                            "never cancelled" % (FC, len(left)))
+            if any(not c["mandatory"] for c in late):
+                fail.append("stale-fair cancel marked discretionary: %s"
+                            % [c["reason"] for c in late])
+            if FC != "disconnect" and not st.get("snap_invalid"):
+                fail.append("%s: invalid snapshot not rejected" % FC)
+            if FC == "disconnect" and not st.get("snap_err"):
+                fail.append("disconnect: snapshot error not counted")
+            # after the feed is gone (FC_AT + 20s of stale), no NEW opening
+            # may be placed
+            t_cut = None
+        if FC == "nomap":
+            un = {s_ for s_, t_ in v.guard.resolved.items() if not t_}
+            bad = [o for o in v.orders.values() if o["slug"] in un and
+                   o.get("kind", "open") != "complete" and
+                   o["slug"] in MK]
+            summ["fc"]["unmapped"] = len(un)
+            summ["fc"]["orders_on_unmapped"] = len(bad)
     if os.getenv("AB_OUT"):
         open(os.environ["AB_OUT"], "w").write(out)
     print(json.dumps(summ, indent=1))

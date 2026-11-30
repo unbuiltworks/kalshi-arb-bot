@@ -914,6 +914,105 @@ class IntlGuard(_IntlSocket):
                 "kalshi_mid": round(mid, 4), "fair_source": "live:kalshi",
                 "kalshi_age_s": got.get("age_s")}
 
+    # -- PMUS_INTL_SNAPSHOT_REFRESH (default off): bounded book snapshots
+    #: snapshot_get(token) -> CLOB /book JSON. Set only by the engine with
+    #: the flag on. A quiet intl book sends no ws frames (healthy socket,
+    #: nothing changed), so its top ages past max_age; a validated REST
+    #: snapshot of the SAME book re-confirms it. A cached price or a ws
+    #: heartbeat never refreshes the age; a failed/invalid snapshot leaves
+    #: the book stale (fail closed).
+    snapshot_get: Optional[Callable] = None
+    snap_cfg = {"stale_after_s": 8.0, "every_s": 2.0, "per_cycle": 3,
+                "min_gap_s": 6.0, "max_spread": 0.10, "max_jump": 0.15,
+                "max_ts_age_s": 15.0}
+
+    def snapshot_validate(self, tok: str, bk: Any, now: float
+                          ) -> Optional[Dict[str, Any]]:
+        """(bid, ask) from a CLOB book snapshot, or None. Identity: the
+        snapshot's asset_id must equal tok. Integrity: two-sided, bid<ask,
+        spread <= max_spread. Timestamp: present and within max_ts_age_s.
+        Consistency: mid within max_jump of the last mid we held."""
+        c = self.snap_cfg
+        if not isinstance(bk, Mapping) or str(bk.get("asset_id") or "") \
+                != str(tok):
+            return None
+        try:
+            bids = [(float(x["price"]), float(x["size"]))
+                    for x in bk.get("bids") or [] if float(x["size"]) > 0]
+            asks = [(float(x["price"]), float(x["size"]))
+                    for x in bk.get("asks") or [] if float(x["size"]) > 0]
+            ts = float(bk.get("timestamp"))
+        except (KeyError, TypeError, ValueError):
+            return None
+        if not bids or not asks:
+            return None
+        bb, ba = max(p for p, _ in bids), min(p for p, _ in asks)
+        if not (0.0 < bb < ba < 1.0) or ba - bb > c["max_spread"] + 1e-9:
+            return None
+        if ts > 1e11:
+            ts /= 1000.0                                # ms epoch
+        if abs(now - ts) > c["max_ts_age_s"]:
+            return None
+        prev = self.intl.top.get(tok)
+        if prev and prev.get("bid") is not None and \
+                prev.get("ask") is not None and \
+                abs((bb + ba) / 2 - (prev["bid"] + prev["ask"]) / 2) > \
+                c["max_jump"]:
+            return None
+        return {"bids": bids, "asks": asks, "bid": bb, "ask": ba}
+
+    def snapshot_once(self) -> int:
+        """One bounded refresh pass over the tracked tokens whose top is
+        older than stale_after_s. Returns how many books were refreshed."""
+        if self.snapshot_get is None:
+            return 0
+        c = self.snap_cfg
+        st = self.stats
+        now = self.intl.clock()
+        with self._lock:
+            toks = sorted(set(self.tokens.values()))
+        last = self.__dict__.setdefault("_snap_last", {})
+        due = []
+        for tok in toks:
+            t = self.intl.top.get(tok)
+            age = (now - t["t"]) if t else 1e9
+            if age >= c["stale_after_s"] and \
+                    now - last.get(tok, -1e9) >= c["min_gap_s"]:
+                due.append((-age, tok))
+        n = 0
+        for _a, tok in sorted(due)[:int(c["per_cycle"])]:
+            last[tok] = now
+            st["snap_req"] = st.get("snap_req", 0) + 1
+            try:
+                bk = self.snapshot_get(tok)
+            except Exception:                             # noqa: BLE001
+                st["snap_err"] = st.get("snap_err", 0) + 1
+                continue
+            got = self.snapshot_validate(tok, bk, self.intl.clock())
+            if got is None:
+                st["snap_invalid"] = st.get("snap_invalid", 0) + 1
+                continue
+            prev = self.intl.top.get(tok) or {}
+            same = prev.get("bid") == got["bid"] and \
+                prev.get("ask") == got["ask"]
+            self.intl.levels[tok] = {"bids": dict(got["bids"]),
+                                     "asks": dict(got["asks"])}
+            self.intl._set_top(tok)
+            self.intl.top[tok]["src"] = "snapshot"
+            st["snap_ok"] = st.get("snap_ok", 0) + 1
+            if same:
+                st["snap_unchanged"] = st.get("snap_unchanged", 0) + 1
+            n += 1
+        return n
+
+    def _snapshot_loop(self) -> None:
+        while not self.stop:
+            try:
+                self.snapshot_once()
+            except Exception:                             # noqa: BLE001
+                self.stats["snap_err"] = self.stats.get("snap_err", 0) + 1
+            time.sleep(float(self.snap_cfg["every_s"]))
+
     def _notify(self, msg: Any) -> None:
         if self.on_change is None:
             return
@@ -939,6 +1038,9 @@ class IntlGuard(_IntlSocket):
                          name="intl-guard-resolve").start()
         threading.Thread(target=self._ws_thread, daemon=True,
                          name="intl-guard-ws").start()
+        if self.snapshot_get is not None:
+            threading.Thread(target=self._snapshot_loop, daemon=True,
+                             name="intl-guard-snapshot").start()
 
     def status(self) -> Dict[str, Any]:
         return {"ws": dict(self.ws_state), "matched": len(self.tokens),
