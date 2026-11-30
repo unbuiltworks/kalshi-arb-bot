@@ -94,11 +94,13 @@ def test_marginal_payable_is_zero_until_calibrated_and_capped():
 
 # ------------------------------------------------------ decision (pure)
 def test_unknown_gate_reasons_are_hard_safety():
-    for w in ("bb_negative_edge", "bb_pair_cap", "bb_pause:vol_pause",
+    for w in ("bb_negative_edge", "net_not_positive", "open_ev_gate",
               "safety:max_markets", "bb_price_band", "economic:level_excess"):
         assert AS.gate_class(w) == "TACTICAL_ECONOMIC", w
     for w in ("safety:intl_guard:stale", "safety:submission_lock",
               "bb_caps", "bb_would_cross", "safety:bb_no_fair",
+              "bb_pair_cap", "bb_pause:vol_pause", "safety:jump_pause",
+              "open_pace",
               "safety:pilot_loss_stop", "something_new", None, ""):
         assert AS.gate_class(w) == "HARD_SAFETY", w
 
@@ -113,13 +115,13 @@ def test_decide_explains_and_never_lets_reward_rescue_a_bad_trade():
          "executable": False, "refused_by": ["bb_negative_edge"],
          "trading": "-0.02", "reward_payable": 5.0, "fits_caps": True},
         {"id": "t", "kind": "refused_level", "plan": (("NO", "0.45", 2),),
-         "executable": False, "refused_by": ["bb_pair_cap"],
+         "executable": False, "refused_by": ["max_markets"],
          "trading": "0.20", "reward_payable": 0.5, "fits_caps": True},
         {"id": "h", "kind": "refused_level", "plan": (("NO", "0.44", 2),),
          "executable": False, "refused_by": ["safety:intl_guard:x"],
          "trading": "9", "reward_payable": 9.0, "fits_caps": True},
         {"id": "c", "kind": "refused_level", "plan": (("NO", "0.43", 2),),
-         "executable": False, "refused_by": ["bb_pause:vol_pause"],
+         "executable": False, "refused_by": ["net_not_positive"],
          "trading": "9", "reward_payable": 0.0, "fits_caps": False}]
     d = AS.decide(opts, A)
     assert d["chosen"]["id"] == "a" and d["chosen"]["verdict"] == "chosen"
@@ -1030,3 +1032,57 @@ def test_unproductive_tactic_switches_with_act_and_only_logs_without(
     assert e.l5_brain_tactic(SLUG) == "normal"
     e.step_market(SLUG)
     assert len(resting(v)) == 4
+
+
+# ================== the real Engine.run() loop, D ladder stress harness
+@pytest.mark.parametrize("limits", ["current", "expanded"])
+def test_real_loop_d_ladder_stress_holds_with_brain_act_and_learning(
+        limits, tmp_path):
+    """Config D ladder on the real main loop (all-fill world, lost answers,
+    crash and restart, caps and the loss stop) with the ledger, the brain,
+    ACT and learning ON. The harness's own invariants must pass, no order
+    exceeds 2 contracts, the brain never returned a plan outside the
+    admitted set, and decisions, outcomes and cancel classes are logged."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(M.__file__).resolve().parents[1]
+    out = tmp_path / "log.txt"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PMUS_")}
+    env.update(AB_STRESS_LADDER="1", AB_LIMITS=limits, AB_PACE="30",
+               AB_STEPS="300", AB_BOOK_OWN="1", AB_OUT=str(out),
+               AB_ENV_JSON=json.dumps({
+                   "PMUS_REWARD_LEDGER": "1", "PMUS_L5_BRAIN": "1",
+                   "PMUS_L5_BRAIN_ACT": "1"}))
+    r = subprocess.run(
+        [sys.executable, str(root / "analysis/l5/sports/throughput/"
+                             "flags_on_runtime.py")],
+        cwd=root, env=env, capture_output=True, text=True, timeout=900)
+    assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-2000:]
+    assert "PASS" in r.stdout
+    rows = []
+    for ln in out.read_text().splitlines():
+        i = ln.find("{")
+        if i >= 0:
+            try:
+                rows.append(json.loads(ln[i:]))
+            except ValueError:
+                pass
+    orders = [x for x in rows if x.get("kind") == "ORDER"]
+    assert orders and all(D(str(x["qty"])) <= 2 for x in orders)
+    dec = [x for x in rows if x.get("kind") == "L5_BRAIN_DECISION"]
+    assert dec and all(x["act_on"] is True for x in dec)
+    assert all(len(x["chosen"]) <= len(x["admitted"]) for x in dec)
+    adm = [{(a[0], a[1]) for a in x["admitted"]} for x in dec]
+    assert all({(c[0], c[1]) for c in x["chosen"]} <= a_
+               for x, a_ in zip(dec, adm))
+    hb = [x["l5_brain"] for x in rows if x.get("kind") == "heartbeat"
+          and x.get("l5_brain")][-1]
+    assert hb["act_stats"]["invalid"] == 0 and hb["act_stats"]["errors"] == 0
+    assert hb["outcomes"].get("errors", 0) == 0
+    assert any(x.get("kind") == "L5_BRAIN_OUTCOME" for x in rows)
+    canc = [x for x in rows if x.get("kind") == "BEST_BID_CANCEL"]
+    assert canc and all(x["cancel_class"] in (
+        "mandatory_safety", "mandatory_admission", "discretionary")
+        for x in canc)

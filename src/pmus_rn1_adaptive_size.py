@@ -235,10 +235,11 @@ def fill_economics(fills, minimum=20):
 #: gate reasons that are TACTICAL ECONOMIC (a cost the brain should see and
 #: price). Every other reason, known or unknown, is HARD SAFETY: fail closed.
 TACTICAL_REASONS = (
-    "bb_negative_edge", "bb_admission", "bb_pair_cap", "bb_price_band",
-    "bb_pause", "vol_pause", "jump_pause", "max_markets",
-    "net_not_positive", "open_pace", "level_excess", "not_selected",
+    "bb_negative_edge", "bb_admission", "bb_price_band", "max_markets",
+    "net_not_positive", "open_ev_gate", "level_excess", "not_selected",
     "rank", "not_priced_yet")
+# HARD by decision of the owner (30 Nov), although economic in nature: any
+# pause (vol / jump), the pair cap (final_gate enforces it), pace, caps.
 
 
 def gate_class(why: Any) -> str:
@@ -414,17 +415,24 @@ def act_valid(plan: Iterable, admitted: Iterable, min_qty: Any = 1,
 # loosening direction of a cost) is used only once n >= down_min_n; above
 # the prior it may rise as soon as min_n is met. These estimates only enter
 # the brain's SCORE inside the admissible set; no gate reads them.
+def _fnum(v: Any, default: float) -> float:
+    """float(v) for a finite number or numeric string, else `default`.
+    Checks the type first: no exception is raised for None / lists."""
+    if isinstance(v, bool) or not isinstance(v, (int, float, str, D)):
+        return default
+    try:
+        f = float(v)
+    except ValueError:
+        return default
+    return f if f == f and abs(f) != float("inf") else default
+
+
 def learn_clean(b: Any, prior: float, lo: float, hi: float,
                 down_min_n: Optional[float] = None) -> dict:
     """A stored bucket made safe to use: non-finite, missing or out-of-range
     values are reset or clamped (a hand-edited state file cannot push an
     estimate outside [lo, hi] or below the prior without the sample)."""
-    def num(v, default):
-        try:
-            f = float(v)
-            return f if f == f and abs(f) != float("inf") else default
-        except (TypeError, ValueError):
-            return default
+    num = _fnum
     b = b if isinstance(b, dict) else {}
     n = max(0.0, min(1e6, num(b.get("n"), 0.0)))
     mean = max(-1e3, min(1e3, num(b.get("mean"), prior)))
@@ -456,11 +464,8 @@ def learn_update(b: Any, x: float, prior: float, *, k: float, min_n: float,
 
 
 def learn_weight(b: Any, *, k: float, min_n: float) -> float:
-    try:
-        n = float((b or {}).get("n") or 0.0)
-    except (TypeError, ValueError):
-        return 0.0
-    return n / (n + k) if n >= min_n and n == n else 0.0
+    n = _fnum(b.get("n") if isinstance(b, dict) else None, 0.0)
+    return n / (n + k) if n >= min_n else 0.0
 
 
 def rate_estimate(events: float, exposure: float, prior: float, *,
@@ -471,11 +476,8 @@ def rate_estimate(events: float, exposure: float, prior: float, *,
     prior itself below `min_exposure`. Computed from cumulative counters,
     so reading it twice learns nothing twice. No events over a long
     exposure LOWERS the rate; it never raises anything."""
-    try:
-        ev, ex = max(0.0, float(events)), max(0.0, float(exposure))
-    except (TypeError, ValueError):
-        ev, ex = 0.0, 0.0
-    if ev != ev or ex != ex or ex < min_exposure:
+    ev, ex = max(0.0, _fnum(events, 0.0)), max(0.0, _fnum(exposure, 0.0))
+    if ex < min_exposure:
         return {"est": max(lo, min(hi, prior)), "w": 0.0, "exposure": ex}
     est = (prior * prior_exposure + ev) / (prior_exposure + ex)
     return {"est": max(lo, min(hi, est)),
@@ -511,11 +513,8 @@ def tactic_verdict(rec: dict, now: float, *, min_orders: int, dwell_s: float,
     next tactic in TACTICS; `hold` ends after `hold_s` (back to normal).
     Nothing changes before the dwell: no thrashing."""
     mode = rec.get("mode") if rec.get("mode") in TACTICS else "normal"
-    try:
-        age = now - float(rec["since"])
-        n = max(0, int(rec.get("n") or 0))
-    except (KeyError, TypeError, ValueError):
-        age, n = 0.0, 0
+    age = now - _fnum(rec.get("since"), now)
+    n = max(0, int(_fnum(rec.get("n"), 0.0)))
     out = {"mode": mode, "to": mode, "why": "dwell" if age < dwell_s
            else "not_enough_orders", "age_s": round(age, 1), "n": n}
     if mode == "hold":
@@ -524,11 +523,12 @@ def tactic_verdict(rec: dict, now: float, *, min_orders: int, dwell_s: float,
         return out
     if age < dwell_s or n < min_orders:
         return out
-    rest = float(rec.get("rest_s") or 0.0) / n
-    mand = float(rec.get("mand") or 0) / n
+    rest = _fnum(rec.get("rest_s"), 0.0) / n
+    mand = _fnum(rec.get("mand"), 0.0) / n
+    fills = int(_fnum(rec.get("fills"), 0.0))
     out.update(mean_rest_s=round(rest, 1), mandatory_share=round(mand, 3),
-               fills=int(rec.get("fills") or 0))
-    if int(rec.get("fills") or 0) == 0 and rest < rest_min_s and \
+               fills=fills)
+    if fills == 0 and rest < rest_min_s and \
             mand >= mandatory_share:
         out.update(to=TACTICS[TACTICS.index(mode) + 1],
                    why="unproductive:no_fill_short_rest_mandatory_churn")

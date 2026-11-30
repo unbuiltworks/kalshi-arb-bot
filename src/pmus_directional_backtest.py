@@ -949,8 +949,13 @@ class Market:
         adm = [(targets[k]["side"], targets[k]["px"], targets[k]["qty"])
                for k in newk]
         sport = self.slug.split("-")[1] if self.slug.count("-") else ""
-        as_usd = D(str((pol.get("bb_brain_as") or {}).get(
-            sport, pol.get("bb_as_usd", "0.01"))))
+        prior = D(str(pol.get("bb_as_usd", "0.01")))
+        as_usd = D(str((pol.get("bb_brain_as") or {}).get(sport, prior)))
+        if as_usd > prior:
+            # PR #254 strategy_action "reduce" on learned negative
+            # markouts: levels 1-3 only, one contract
+            adm = [(s_, p_, min(q_, ONE)) for s_, p_, q_ in adm
+                   if p_ < touch[s_]]
         rate = float(pol.get("bb_brain_fill_per_h", 0.1)) * \
             float(pol.get("bb_brain_horizon_h", 3.0))
         decay = float(pol.get("bb_brain_fill_decay", 0.5))
@@ -979,7 +984,7 @@ class Market:
             com(pl)["unmatched"] <= cap_u)
         plan = list(dec["plan"])
         if not AS.act_valid(plan, adm):
-            return
+            plan = []
         keep = {(s_, D(str(p_))): q_ for s_, p_, q_ in plan}
         for k in newk:
             q_ = keep.get((targets[k]["side"], D(str(targets[k]["px"]))))
