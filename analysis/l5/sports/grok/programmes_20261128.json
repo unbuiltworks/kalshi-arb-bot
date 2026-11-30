@@ -1,0 +1,709 @@
+{
+"label": "public PMUS incentive programme rows for the slugs on the 28 Nov depth tape, fetched 28 Nov (scratchpad programs_by_symbol_20261128.json)",
+"rows": {
+"aec-cfb-albny-lehi-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t3_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 12,
+"status": "active",
+"discountFactor": 0.2,
+"targetSize": 4500,
+"period": "live",
+"createdAt": "2026-11-24T23:04:21Z"
+}
+],
+"eventStartTime": "2026-11-28 17:00:00+00"
+},
+"aec-cfb-boscol-mia-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t1_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 30,
+"status": "active",
+"discountFactor": 0.1,
+"targetSize": 103000,
+"period": "live",
+"createdAt": "2026-11-24T22:59:43Z"
+}
+],
+"eventStartTime": "2026-11-28 17:00:00+00"
+},
+"aec-cfb-cmich-ballst-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 17:00:00+00"
+},
+"aec-cfb-harv-monm-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t3_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 12,
+"status": "active",
+"discountFactor": 0.2,
+"targetSize": 4500,
+"period": "live",
+"createdAt": "2026-11-24T23:04:21Z"
+}
+],
+"eventStartTime": "2026-11-28 17:00:00+00"
+},
+"aec-cfb-lou-uk-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t1_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 30,
+"status": "active",
+"discountFactor": 0.1,
+"targetSize": 103000,
+"period": "live",
+"createdAt": "2026-11-24T22:59:43Z"
+}
+],
+"eventStartTime": "2026-11-28 17:00:00+00"
+},
+"aec-cfb-loutch-gas-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 17:00:00+00"
+},
+"aec-cfb-mich-ohiost-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t1_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 30,
+"status": "active",
+"discountFactor": 0.1,
+"targetSize": 103000,
+"period": "live",
+"createdAt": "2026-11-24T22:59:43Z"
+}
+],
+"eventStartTime": "2026-11-28 17:00:00+00"
+},
+"aec-cfb-navy-charlt-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 17:00:00+00"
+},
+"aec-cfb-ncst-ncar-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 17:00:00+00"
+},
+"aec-cfb-nd-syra-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t1_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 30,
+"status": "active",
+"discountFactor": 0.1,
+"targetSize": 103000,
+"period": "live",
+"createdAt": "2026-11-24T22:59:43Z"
+}
+],
+"eventStartTime": "2026-11-28 17:00:00+00"
+},
+"aec-cfb-uconn-wyom-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 17:00:00+00"
+},
+"aec-cfb-ill-nw-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 17:30:00+00"
+},
+"aec-cfb-lsu-ark-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t1_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 30,
+"status": "active",
+"discountFactor": 0.1,
+"targetSize": 103000,
+"period": "live",
+"createdAt": "2026-11-24T22:59:43Z"
+}
+],
+"eventStartTime": "2026-11-28 17:45:00+00"
+},
+"aec-cfb-flatl-ecar-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 18:00:00+00"
+},
+"aec-cfb-idhst-ndak-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t3_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 12,
+"status": "active",
+"discountFactor": 0.2,
+"targetSize": 4500,
+"period": "live",
+"createdAt": "2026-11-24T23:04:21Z"
+}
+],
+"eventStartTime": "2026-11-28 18:00:00+00"
+},
+"aec-cfb-kenest-wkent-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 18:00:00+00"
+},
+"aec-cfb-marsh-lamon-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 18:00:00+00"
+},
+"aec-cfb-soumis-old-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 18:00:00+00"
+},
+"aec-cfb-army-rice-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 19:00:00+00"
+},
+"aec-cfb-coast-jmad-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 19:00:00+00"
+},
+"aec-cfb-grmbst-south-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t3_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 12,
+"status": "active",
+"discountFactor": 0.2,
+"targetSize": 4500,
+"period": "live",
+"createdAt": "2026-11-24T23:04:21Z"
+}
+],
+"eventStartTime": "2026-11-28 19:00:00+00"
+},
+"aec-cfb-kanst-iowast-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 19:00:00+00"
+},
+"aec-cfb-librty-msrst-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 19:00:00+00"
+},
+"aec-cfb-loulaf-gast-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 19:00:00+00"
+},
+"aec-cfb-nmxst-mtnst-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 19:00:00+00"
+},
+"aec-cfb-smho-flint-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 19:00:00+00"
+},
+"aec-cfb-ucf-col-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t1_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 30,
+"status": "active",
+"discountFactor": 0.1,
+"targetSize": 103000,
+"period": "live",
+"createdAt": "2026-11-24T22:59:43Z"
+}
+],
+"eventStartTime": "2026-11-28 19:00:00+00"
+},
+"aec-cfb-sc-clmsn-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t1_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 30,
+"status": "active",
+"discountFactor": 0.1,
+"targetSize": 103000,
+"period": "live",
+"createdAt": "2026-11-24T22:59:43Z"
+}
+],
+"eventStartTime": "2026-11-28 20:00:00+00"
+},
+"aec-cfb-troy-arkst-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 20:00:00+00"
+},
+"aec-cfb-vir-vtech-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 20:00:00+00"
+},
+"aec-cfb-cin-byu-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t1_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 30,
+"status": "active",
+"discountFactor": 0.1,
+"targetSize": 103000,
+"period": "live",
+"createdAt": "2026-11-24T22:59:43Z"
+}
+],
+"eventStartTime": "2026-11-28 20:30:00+00"
+},
+"aec-cfb-duke-wake-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 20:30:00+00"
+},
+"aec-cfb-jaxst-del-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 20:30:00+00"
+},
+"aec-cfb-pennst-mary-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t1_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 30,
+"status": "active",
+"discountFactor": 0.1,
+"targetSize": 103000,
+"period": "live",
+"createdAt": "2026-11-24T22:59:43Z"
+}
+],
+"eventStartTime": "2026-11-28 20:30:00+00"
+},
+"aec-cfb-smu-stan-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t1_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 30,
+"status": "active",
+"discountFactor": 0.1,
+"targetSize": 103000,
+"period": "live",
+"createdAt": "2026-11-24T22:59:43Z"
+}
+],
+"eventStartTime": "2026-11-28 20:30:00+00"
+},
+"aec-cfb-tulane-sfl-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 20:30:00+00"
+},
+"aec-cfb-umass-bowlgr-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 20:30:00+00"
+},
+"aec-cfb-usc-ucla-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t1_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 30,
+"status": "active",
+"discountFactor": 0.1,
+"targetSize": 103000,
+"period": "live",
+"createdAt": "2026-11-24T22:59:43Z"
+}
+],
+"eventStartTime": "2026-11-28 20:30:00+00"
+},
+"aec-cfb-gtech-ga-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t1_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 30,
+"status": "active",
+"discountFactor": 0.1,
+"targetSize": 103000,
+"period": "live",
+"createdAt": "2026-11-24T22:59:43Z"
+}
+],
+"eventStartTime": "2026-11-28 20:30:00+00"
+},
+"aec-cfb-utep-nill-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 20:30:00+00"
+},
+"aec-cfb-illst-ausp-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t3_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 12,
+"status": "active",
+"discountFactor": 0.2,
+"targetSize": 4500,
+"period": "live",
+"createdAt": "2026-11-24T23:04:21Z"
+}
+],
+"eventStartTime": "2026-11-28 21:00:00+00"
+},
+"aec-cfb-uab-ntx-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 21:00:00+00"
+},
+"aec-cfb-mst-rutger-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t2_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 15,
+"status": "active",
+"discountFactor": 0.15,
+"targetSize": 86000,
+"period": "live",
+"createdAt": "2026-11-24T23:00:20Z"
+}
+],
+"eventStartTime": "2026-11-28 21:15:00+00"
+},
+"aec-cfb-okl-missr-2026-11-28": {
+"timePeriods": [
+{
+"programId": "cfb_t1_ml_live_20261125",
+"programType": "liquidityProgram",
+"start": "2026-11-25T05:00:00Z",
+"rewardPool": 30,
+"status": "active",
+"discountFactor": 0.1,
+"targetSize": 103000,
+"period": "live",
+"createdAt": "2026-11-24T22:59:43Z"
+}
+],
+"eventStartTime": "2026-11-28 21:15:00+00"
+}
+}
+}

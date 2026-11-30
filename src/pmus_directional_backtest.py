@@ -567,6 +567,11 @@ class Market:
                     self.decisions["phase"] += 1
         if self.policy.get("inside") and pause_ticks is None:
             want = self._inside(f, want, tick)
+        if self.policy.get("grok") and self.allow_new:
+            # engine PMUS_GROK_ENGINE: the Grok step proposes every non-
+            # completion side; the gates below (slot, guard, campaign, risk)
+            # judge it as they judge the replica's
+            want = self._grok(f, want, qc, p_sides, t)
         if p_sides and not self.policy.get("pause_depth"):
             for s_ in ("YES", "NO"):
                 if s_ in p_sides and want[s_] is not None and \
@@ -639,6 +644,8 @@ class Market:
             tg = want[s]
             if tg is None or tg["role"] == "complete":
                 continue
+            if tg.get("grok"):
+                continue                 # Grok's own economics decided it
             why = self._tf_why(s, tg["px"], mid, vm_now, tick,
                                tg.get("qty", 0))
             if why:
@@ -672,6 +679,8 @@ class Market:
                     self.decisions["directional_refused"] += 1
                 want[s] = res.get(s) if want.get(s) is not None else None
         ladder = self._ladder(want)
+        if self.policy.get("grok"):
+            ladder = [l_ for l_ in ladder if l_["role"] == "complete"]
         kept = []
         lq = {sd: (D(str(want[sd]["qty"])) if want.get(sd) is not None and
                    want[sd]["role"] != "complete" else ZERO)
@@ -750,7 +759,8 @@ class Market:
                                     "qty": o["left"], "role": o["role"],
                                     "level": 0}
                 self.decisions["kept_hold"] += 1
-        if self.policy.get("retain") and self.allow_new:
+        if self.policy.get("retain") and self.allow_new and \
+                not self.policy.get("grok"):
             # PMUS_RN1_RETAIN (engine, #251): a resting opening bid valid AT
             # ITS OWN PRICE (conservative fair - px >= need at its size, not
             # crossing, within retain_compete ticks of its touch, side not
@@ -794,6 +804,78 @@ class Market:
         if self.risk is not None:
             targets = self.risk.filter(self, targets, t)
         self._replace(targets, t)
+
+    def _grok(self, f: dict, want: dict, qc: dict, p_sides: set,
+              t: float) -> dict:
+        """PMUS_GROK_ENGINE in the replay: the same context the engine
+        builds (book position, resting orders, cancelled-but-fillable
+        orders as uncertain reservations, the settled fair band, displayed
+        depth, traded flow over 300 s)."""
+        from src import pmus_grok_controller as G
+        vh = self.__dict__.setdefault("_vol_hist", deque())
+        if f.get("vol") is not None:
+            vh.append((t, float(f["vol"])))
+            while len(vh) > 1 and t - vh[0][0] > 300.0:
+                vh.popleft()
+        flow = None if len(vh) < 2 else max(0.0, vh[-1][1] - vh[0][1])
+        b = self.band_now
+        fair = None if not b or not b.get("settled") else {
+            "lo": b["lo"], "p": b["mid"], "hi": b["hi"]}
+        rest = [{"side": o["side"], "px": o["px"], "qty": o["left"]}
+                for o in self.orders.values() if o["left"] > 0]
+        resv = [{"side": o["side"], "px": o["px"], "qty": o["left"]}
+                for o in self.dying if o["left"] > 0]
+        fixed = [{"side": s_, "px": tg["px"], "qty": tg["qty"]}
+                 for s_, tg in want.items()
+                 if tg is not None and tg["role"] == "complete"]
+        spent = self.cost["YES"] + self.cost["NO"] + sum(
+            (D(str(r["px"])) * D(str(r["qty"])) for r in rest + resv + fixed),
+            ZERO)
+        room = max(ZERO, D(str(PRODUCTION_CFG["per_market_usd"])) - spent)
+        qa: Dict[str, Dict[D, D]] = {"YES": {}, "NO": {}}
+        for p_, q_ in f.get("bl") or []:
+            qa["YES"][D(str(p_))] = D(str(q_))
+        for p_, q_ in f.get("al") or []:
+            qa["NO"][ONE - D(str(p_))] = D(str(q_))
+        if not f.get("bl") and f.get("bid_q") is not None:
+            qa["YES"][f["yes_bid"]] = D(str(f["bid_q"]))
+        if not f.get("al") and f.get("ask_q") is not None:
+            qa["NO"][ONE - f["yes_ask"]] = D(str(f["ask_q"]))
+        mt = {}
+        if p_sides:
+            dts = qc.get("depth_ticks_side") or {}
+            mt = {sd: int(dts.get(sd, qc.get("depth_ticks", 1)))
+                  for sd in p_sides}
+        sides = tuple(s_ for s_ in ("YES", "NO")
+                      if not (want.get(s_) or {}).get("role") == "complete")
+        live = self.start_t is not None and t >= self.start_t
+        ctx = {"yes_bid": f["yes_bid"], "yes_ask": f["yes_ask"],
+               "tick": self.tick, "fair": fair,
+               "pos": dict(self.pos), "cost": dict(self.cost),
+               "resting": rest, "reserved": resv, "fixed": fixed,
+               "resting_s": float(self.policy.get("grok_resting_s", 120)),
+               "max_new_usd": room,
+               "max_unpaired_usd": PRODUCTION_CFG["residual_cap_usd"],
+               "min_qty": self.sim["min_qty"],
+               "max_qty": self.policy.get("grok_max_qty", "5"),
+               "inventory_aversion": self.policy.get("grok_aversion",
+                                                     "0.002"),
+               "capital_cost_usd_per_usd_h": self.policy.get(
+                   "grok_hurdle", "0.001"),
+               "phase": "live" if live else "pregame",
+               "queue_ahead": qa if (qa["YES"] or qa["NO"]) else None,
+               "flow_300s": flow, "sides": sides, "min_ticks": mt}
+        got = G.propose(ctx)
+        out = {s_: (tg if tg is not None and tg["role"] == "complete"
+                    else None) for s_, tg in want.items()}
+        for r in got["quotes"]:
+            sd = r["side"]
+            out[sd] = {"px": r["px"], "qty": r["qty"], "grok": True,
+                       "role": "open" if self.pos[sd] == 0 else "extend",
+                       "why": "grok"}
+        if not got["quotes"]:
+            self.decisions["grok:" + str(got["why"])] += 1
+        return out
 
     # ------------------------------------------------ throughput levers
     def _inside(self, f: dict, want: dict, tick: D) -> dict:

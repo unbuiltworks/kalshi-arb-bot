@@ -1674,6 +1674,14 @@ RN1_RETAIN_WHY = ("tf_negative_ev", "tf_negative_ev:exec")
 # can place. Mandatory cancels (blocks, halts, jump/reactive pulls, lock,
 # kickoff, guard, no fair) are unchanged.
 RN1_QUOTE_SEARCH = os.getenv("PMUS_RN1_QUOTE_SEARCH", "0").strip() == "1"
+#: PMUS_GROK_ENGINE=1 (default off): the opening/extension price and size of
+#: each side come from the Grok decision step (src/pmus_grok_controller,
+#: joint quote-set economics on a calibrated fill model) instead of the
+#: replica + trading-first chain. It only PROPOSES: completions stay the
+#: replica's; new_block, pause sides, pin, market types, depth, the intl
+#: guard, campaign caps, final_gate, loss stops and the lease judge every
+#: proposal exactly as they judge the production ones. No new execution path.
+GROK_ENGINE = os.getenv("PMUS_GROK_ENGINE", "0").strip() == "1"
 RN1_QS_TICKS = max(0, int(os.getenv("PMUS_RN1_QS_TICKS") or "5"))
 # COMPLETION HOLD (28 Nov, default 0 = off). LIVE 28 Nov 00:16-03:15Z
 # (6e6cc2d5d): 76 completion orders for 8 completion fills, re-placed a
@@ -3452,11 +3460,15 @@ class Book:
         self.path = path
         self.d: Dict[str, Any] = {"markets": {}, "own_order_ids": [],
                                   "pairs": [], "lone": {}}
+        #: the durable file existed but could not be read (the book above
+        #: then starts empty). Only the Grok step reads it: it refuses new
+        #: exposure rather than treating unreadable inventory as flat.
+        self.load_failed = False
         if path.exists():
             try:
                 self.d = json.loads(path.read_text())
             except Exception:
-                pass
+                self.load_failed = True
 
     _save_lock = threading.RLock()
 
@@ -11616,6 +11628,73 @@ class Engine:
             q["why_" + side] = "held_fair_gap"
             self._gap_holds = int(getattr(self, "_gap_holds", 0)) + 1
 
+    def grok_proposal(self, slug: str, mk: Dict[str, Any], q: Mapping,
+                      qcfg: Mapping, bbo: Mapping, tick: D, spec: Mapping,
+                      phase: str, prob: Any, pause_reason: Any
+                      ) -> Dict[str, Any]:
+        """PMUS_GROK_ENGINE: the Grok step's quote set for this market's
+        non-completion sides, from the durable book, the reservation ledger
+        and the independent fair band. {'want': {side: tg}, 'why': str}.
+        Unreadable state -> no proposal (refuse new exposure)."""
+        from src import pmus_grok_adapter as GA
+        try:
+            inv = GA.inventory(self.b, slug)
+            try:
+                resv = [{"side": r["side"], "px": r["px"], "qty": r["qty"]}
+                        for r in self.reserved_orders(slug)]
+            except Exception:                         # noqa: BLE001
+                resv = None
+            fixed = [{"side": sd, "px": t["px"], "qty": t["qty"]}
+                     for sd, t in ((s_, q.get(s_)) for s_ in ("YES", "NO"))
+                     if t and t.get("role") == "complete"]
+            sides = tuple(s_ for s_ in ("YES", "NO")
+                          if not (q.get(s_) or {}).get("role") == "complete")
+            room = None
+            if inv is not None and resv is not None:
+                spent = inv["cost"]["YES"] + inv["cost"]["NO"] + sum(
+                    (D(str(r["px"])) * D(str(r["qty"]))
+                     for r in inv["resting"] + resv + fixed), D(0))
+                room = max(D(0), D(str(RN1.PER_MARKET_USD)) - spent)
+            mt = {}
+            if pause_reason:
+                dts = qcfg.get("depth_ticks_side") or {}
+                d0 = int(qcfg.get("depth_ticks", RN1.DEPTH_TICKS))
+                mt = {sd: int(dts.get(sd, d0)) for sd in ("YES", "NO")}
+            mq = D(str(qcfg.get("qty", RN1.QTY)))
+            if RN1_ADAPTIVE_SIZE and not pause_reason:
+                mq = max(mq, rn1_max_clip())
+            depth = None
+            fn_ = getattr(self.v, "top_depth", None)
+            if fn_ is not None and not CR.is_crypto_market(slug, mk):
+                try:
+                    depth = fn_(slug)     # cached public book (DEPTH_TTL_S)
+                except Exception:                         # noqa: BLE001
+                    depth = None          # unknown queue: worst bin
+            ctx = GA.context(
+                inv=inv, reserved=resv, bbo=bbo, tick=tick, prob=prob,
+                phase="live" if phase == PH.LIVE else "pregame",
+                max_new_usd=room if room is not None else D(0),
+                max_unpaired_usd=RN1.RESIDUAL_CAP_USD,
+                min_qty=spec["min_qty"], max_qty=mq, fixed=fixed,
+                depth=depth, sides=sides, min_ticks=mt)
+            got = GA.GrokAdapter().propose(ctx)
+        except Exception as exc:                          # noqa: BLE001
+            got = {"quotes": [], "why": "grok_error:" + type(exc).__name__}
+        want: Dict[str, Any] = {}
+        y, n = D(str(mk["pos"]["YES"])), D(str(mk["pos"]["NO"]))
+        for r in got.get("quotes") or []:
+            sd = r["side"]
+            held = y if sd == "YES" else n
+            want[sd] = {"px": D(str(r["px"])), "qty": D(str(r["qty"])),
+                        "role": "open" if held == 0 else "extend",
+                        "why": "grok", "grok": True,
+                        "grok_fill_prob": r.get("fill_prob")}
+        mk["grok_last"] = {"why": got.get("why"),
+                           "set": got.get("set"),
+                           "quotes": [{k: str(v) for k, v in r.items()}
+                                      for r in got.get("quotes") or []]}
+        return {"want": want, "why": got.get("why")}
+
     def _rn1_step(self, slug: str, mk: Dict[str, Any], spec: Mapping,
                   bbo: Mapping, tick: D) -> None:
         """One RN1-replica pass for one market: compute RN1's resting maker
@@ -11874,6 +11953,13 @@ class Engine:
         tf_prob: Any = _TF_UNSET
         if RN1_TRADING_FIRST:
             self.rn1_tf_note_mid(slug, mk, bbo, now)
+        grok_q = None
+        if GROK_ENGINE and not new_block:
+            tf_prob = self.rn1_directional_prob(slug)
+            if RN1_TRADING_FIRST:
+                self.rn1_tf_note_fair(mk, tf_prob, now)
+            grok_q = self.grok_proposal(slug, mk, q, qcfg, bbo, tick, spec,
+                                        ph["phase"], tf_prob, pause_reason)
         ks = mk.setdefault("keep_since", {})
         for side in ("YES", "NO"):
             tg = q.get(side)
@@ -11884,6 +11970,11 @@ class Engine:
                     tg = None
             else:
                 ks.pop(side, None)
+            if grok_q is not None and not (tg and tg["role"] == "complete"):
+                tg = grok_q["want"].get(side)
+                if tg is None:
+                    q["why_" + side] = "grok:" + str(
+                        grok_q["why"] or "not_in_set")
             if tg and tg["role"] != "complete" and new_block:
                 tg = None
             if tg and tg["role"] != "complete" and RN1_PAUSE_SIDE and \
@@ -11904,7 +11995,7 @@ class Engine:
                 if mwhy:
                     q["why_" + side] = "market_type:" + mwhy
                     tg = None
-            if tg and tg["role"] != "complete" and (
+            if tg and tg["role"] != "complete" and not tg.get("grok") and (
                     SC.INSIDE or self.rn1_ae_touch_ok(
                         mk, side, tg.get("qty") or 0)) and \
                     RN1_TRADING_FIRST and not pause_reason:
@@ -11938,7 +12029,8 @@ class Engine:
                     tf_prob = self.rn1_directional_prob(slug)
                     self.rn1_tf_note_fair(mk, tf_prob, now)
                 tg = self.rn1_tf_hedge_price(mk, side, tg, tick, tf_prob)
-            if tg and tg["role"] != "complete" and RN1_TRADING_FIRST:
+            if tg and tg["role"] != "complete" and RN1_TRADING_FIRST and \
+                    not tg.get("grok"):
                 if tf_prob is _TF_UNSET:
                     tf_prob = self.rn1_directional_prob(slug)
                     self.rn1_tf_note_fair(mk, tf_prob, now)
@@ -11987,7 +12079,7 @@ class Engine:
             for s_ in ("YES", "NO"):
                 tg_ = want.get(s_)
                 if tg_ is None or tg_.get("role") == "complete" or \
-                        tg_.get("held"):
+                        tg_.get("held") or tg_.get("grok"):
                     continue
                 if tf_prob is _TF_UNSET:
                     tf_prob = self.rn1_directional_prob(slug)
@@ -12006,7 +12098,8 @@ class Engine:
             for s_ in ("YES", "NO"):
                 tg_ = want.get(s_)
                 if tg_ is None or tg_.get("role") == "complete" or \
-                        tg_.get("kept") or tg_.get("held"):
+                        tg_.get("kept") or tg_.get("held") or \
+                        tg_.get("grok"):
                     continue
                 if tf_prob is _TF_UNSET:
                     tf_prob = self.rn1_directional_prob(slug)
@@ -12046,6 +12139,10 @@ class Engine:
                                      slug, mk, tf_prob, now)}
                                     if RN1_ADAPTIVE_SIZE and
                                     RN1_TRADING_FIRST else {}))
+        if grok_q is not None:
+            # the Grok step proposes one quote a side: no deeper levels
+            # beyond the replica's completion ladder
+            ladder = [l_ for l_ in ladder if l_.get("role") == "complete"]
         if RN1_DIRECTIONAL and dir_prob is not None and ladder:
             ladder = self.rn1_directional_ladder(slug, mk, q, want, ladder,
                                                  bbo, tick, spec["min_qty"],

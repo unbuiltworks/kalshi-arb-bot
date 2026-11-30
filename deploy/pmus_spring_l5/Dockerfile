@@ -160,6 +160,13 @@ COPY src/pmus_campaign_economics.py src/pmus_campaign_economics.py
 # Imported lazily when PMUS_RN1_DIRECTIONAL=1 (directional allocation).
 COPY src/pmus_directional_alloc.py src/pmus_directional_alloc.py
 COPY src/pmus_rn1_adaptive_size.py src/pmus_rn1_adaptive_size.py
+# Grok decision step (PMUS_GROK_ENGINE, default OFF): imported lazily by
+# pmus_sports_two_sided when the flag is on; pure, no order path. Without
+# its fill calibration it proposes nothing (fails closed).
+COPY src/pmus_grok_controller.py src/pmus_grok_controller.py
+COPY src/pmus_grok_adapter.py src/pmus_grok_adapter.py
+COPY src/pmus_fees.py src/pmus_fees.py
+COPY analysis/l5/sports/grok/fill_calibration_21nov.json analysis/l5/sports/grok/fill_calibration_21nov.json
 COPY src/pmus_request_budget.py src/pmus_request_budget.py
 # 29 Nov 2026 scaling work (analysis/l5/sports/SCALING_20261129.md). All
 # four are imported at module scope by pmus_sports_two_sided, so the image
