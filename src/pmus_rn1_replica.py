@@ -662,6 +662,28 @@ def committed(pos: Mapping[str, Any], cost: Mapping[str, Any],
     return {"spend": worst_s, "unmatched": worst_u}
 
 
+def joint_worst(pos: Mapping[str, Any], cost: Mapping[str, Any],
+                orders: Any = (), pcap: Optional[D] = None) -> Dict[str, D]:
+    """committed() over EVERY fill subset of the individual orders (side,
+    px, qty_left): the worst spend and unpaired cost any one subset of
+    them filling could leave. Caller bounds len(orders)."""
+    base_q = {s: D(str(pos.get(s) or 0)) for s in ("YES", "NO")}
+    base_c = {s: D(str(cost.get(s) or 0)) for s in ("YES", "NO")}
+    legs = [("YES" if str(o[0]).upper() == "YES" else "NO", D(str(o[1])),
+             D(str(o[2]))) for o in orders]
+    worst_s = worst_u = ZERO
+    for mask in range(1 << len(legs)):
+        q, c = dict(base_q), dict(base_c)
+        for i, (sd, px, left) in enumerate(legs):
+            if mask >> i & 1:
+                q[sd] += left
+                c[sd] += px * left
+        w = committed(q, c, (), pcap)
+        worst_s = max(worst_s, w["spend"])
+        worst_u = max(worst_u, w["unmatched"])
+    return {"spend": worst_s, "unmatched": worst_u}
+
+
 def resting_loss_add(pos: Mapping[str, Any], resting: Any = ()) -> D:
     """The most one market's resting bids can take off its worst SETTLEMENT
     result, exactly. Held y YES / n NO for `paid`: the worst result is

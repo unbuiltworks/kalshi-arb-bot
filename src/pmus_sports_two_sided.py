@@ -2024,6 +2024,31 @@ RN1_RL_FAIR_FIRST = os.getenv("PMUS_RN1_RL_FAIR_FIRST", "0").strip() == "1"
 # qualifying time, not a credit).
 RN1_RL_ATTRIB_ALL_LANES = os.getenv("PMUS_RN1_RL_ATTRIB_ALL_LANES",
                                     "0").strip() == "1"
+# PMUS_BOOK_FAIL_CLOSED (default ON; =0 restores the old behaviour): a
+# durable state file that exists but cannot be parsed or validated no
+# longer starts the engine on an EMPTY book (which reads as flat). The
+# file is copied aside, a durable `book_load_failed` marker is written, and
+# every placement is refused (BOOK_LOAD_FAILED) while cancels, the orphan
+# sweep (any AUTOMATIC venue order is then adopted and cancelled) and
+# account reads continue. It clears only on reconciliation against the
+# venue: a fresh account read with no open automatic order, no reserved
+# submission and every venue position flat -- or the owner restoring a
+# valid state file. A readable file behaves exactly as before.
+BOOK_FAIL_CLOSED = os.getenv("PMUS_BOOK_FAIL_CLOSED", "1").strip() != "0"
+# PMUS_RN1_JOINT_EXPOSURE=1 (default off): final_gate also refuses an
+# opening/extension when the worst case over EVERY fill subset of this
+# market's resting, in-flight, uncertain and reserved orders (completions
+# included) plus this order exceeds the per-market spend room or the
+# per-market unpaired cap -- unless the order does not raise that worst
+# case (a set that only reduces unpaired exposure stays allowed).
+RN1_JOINT_EXPOSURE = os.getenv("PMUS_RN1_JOINT_EXPOSURE",
+                               "0").strip() == "1"
+RN1_JOINT_MAX_ORDERS = int(os.getenv("PMUS_RN1_JOINT_MAX_ORDERS") or "12")
+# PMUS_RN1_RISK_REPORT=1 (default off): heartbeat and PILOT_PNL carry a
+# `risk` block -- realized since the campaign marker, filled-inventory
+# worst case, resting-order exposure, uncertain/reserved exposure and the
+# remaining campaign loss capacity. Log only.
+RN1_RISK_REPORT = os.getenv("PMUS_RN1_RISK_REPORT", "0").strip() == "1"
 # Defaults = the values frozen on the in-sample tape only (21 Nov;
 # analysis/l5/sports/throughput/FOUR_MARKET_TUNE_20261129.txt).
 RN1_SLOT_ROTATE_MARGIN_USD = _env_d("PMUS_RN1_SLOT_ROTATE_MARGIN_USD", "0.02")
@@ -3497,6 +3522,33 @@ def completion_price(side: str, current: D, filled_other_px: D,
 
 # ------------------------------------------------------------- state
 
+def book_validate(d: Any) -> None:
+    """Raise ValueError unless `d` is a usable durable book: an object
+    whose markets are objects with readable, finite YES/NO positions and
+    costs. Structure only; values are judged by the engine's own gates."""
+    if not isinstance(d, dict):
+        raise ValueError("book_not_object")
+    mks = d.get("markets")
+    if not isinstance(mks, dict):
+        raise ValueError("markets_not_object")
+    for k in ("own_order_ids", "pairs"):
+        if k in d and not isinstance(d[k], list):
+            raise ValueError("%s_not_list" % k)
+    for slug, mk in mks.items():
+        if not isinstance(mk, dict):
+            raise ValueError("market_not_object:%s" % slug)
+        for k in ("pos", "cost"):
+            v = mk.get(k)
+            if not isinstance(v, dict):
+                raise ValueError("%s_missing:%s" % (k, slug))
+            for sd in ("YES", "NO"):
+                x = D(str(v.get(sd)))
+                if not x.is_finite():
+                    raise ValueError("%s_unreadable:%s" % (k, slug))
+        if "orders" in mk and not isinstance(mk["orders"], dict):
+            raise ValueError("orders_not_object:%s" % slug)
+
+
 class Book:
     """Durable per-market state: own orders, fills, locked pairs."""
 
@@ -3504,11 +3556,41 @@ class Book:
         self.path = path
         self.d: Dict[str, Any] = {"markets": {}, "own_order_ids": [],
                                   "pairs": [], "lone": {}}
+        #: PMUS_BOOK_FAIL_CLOSED: the durable file existed but could not be
+        #: read or validated. The book is then empty and must NOT be taken
+        #: as flat: the engine refuses every placement until reconciled.
+        self.load_failed = False
         if path.exists():
             try:
-                self.d = json.loads(path.read_text())
-            except Exception:
-                pass
+                d = json.loads(path.read_text())
+                if BOOK_FAIL_CLOSED:
+                    book_validate(d)
+                self.d = d
+            except Exception as exc:
+                if BOOK_FAIL_CLOSED:
+                    self._mark_load_failed(exc)
+        if BOOK_FAIL_CLOSED and isinstance(self.d, dict) and \
+                self.d.get("book_load_failed"):
+            self.load_failed = True     # durable: survives a restart
+
+    def _mark_load_failed(self, exc: BaseException) -> None:
+        import shutil
+        q = self.path.with_name("%s.corrupt-%d" % (self.path.name,
+                                                   int(time.time())))
+        try:
+            shutil.copy2(self.path, q)
+        except Exception:                                 # noqa: BLE001
+            q = None
+        self.load_failed = True
+        self.d = {"markets": {}, "own_order_ids": [], "pairs": [],
+                  "lone": {}, "book_load_failed": {
+                      "t": datetime.now(timezone.utc).isoformat(),
+                      "err": "%s:%s" % (type(exc).__name__, str(exc)[:120]),
+                      "quarantine": None if q is None else str(q)}}
+        try:
+            self.save()     # the marker is durable before anything runs
+        except Exception:                                 # noqa: BLE001
+            pass
 
     _save_lock = threading.RLock()
 
@@ -7796,6 +7878,10 @@ class Engine:
             log("place_refused_safety_latch", slug=slug, side=side, px=px,
                 qty=qty, stage=stage, why=lt.get("why"), id=lt.get("id"))
             return
+        if self.book_load_failed():
+            self.log_book_load_failed(at="place", slug=slug, side=side,
+                                      stage=stage)
+            return
         if is_completion_stage(stage) and not self.account_fresh():
             why = self.stale_completion_block(slug, side, qty)
             if why:
@@ -9263,10 +9349,157 @@ class Engine:
 
 
     # ------------------------------------------------ RN1 replica (default off)
+    # ------------------------------------------ PMUS_BOOK_FAIL_CLOSED
+    def book_load_failed(self) -> bool:
+        return bool(BOOK_FAIL_CLOSED and getattr(self.b, "load_failed",
+                                                 False))
+
+    def log_book_load_failed(self, **detail: Any) -> None:
+        """BOOK_LOAD_FAILED, at most once a minute."""
+        now = time.monotonic()
+        if now - float(getattr(self, "_blf_logged", -1e9)) < 60:
+            return
+        self._blf_logged = now
+        log("BOOK_LOAD_FAILED", marker=self.b.d.get("book_load_failed"),
+            **detail,
+            effect="every placement refused; cancels, the orphan sweep and "
+                   "account reads continue; clears only when a fresh venue "
+                   "read shows no open automatic order, no reserved "
+                   "submission and every position flat (or a valid state "
+                   "file is restored)")
+
+    def book_reconcile_recover(self, acct: Optional[Mapping[str, Any]]
+                               ) -> bool:
+        """Clear the fail-closed state only against the venue: `acct` is a
+        fresh, reconciled account read. True when cleared."""
+        if not self.book_load_failed() or not isinstance(acct, Mapping):
+            return False
+        try:
+            oo = [o for o in (acct.get("open_orders") or [])
+                  if isinstance(o, Mapping) and "AUTOMATIC" in str(
+                      o.get("manualOrderIndicator") or "AUTOMATIC")]
+            pos = {str(k): D(str(v)) for k, v in
+                   (acct.get("positions") or {}).items()}
+            held = sorted(k for k, v in pos.items() if v != 0)
+            res = list(self.reserved_orders())
+        except Exception as exc:                          # noqa: BLE001
+            self.log_book_load_failed(at="reconcile",
+                                      err=type(exc).__name__)
+            return False
+        if oo or held or res or acct.get("positions") is None:
+            self.log_book_load_failed(
+                at="reconcile", venue_open_automatic=len(oo),
+                venue_positions=held[:20], reserved=len(res))
+            return False
+        cur = self.b.d.pop("book_load_failed", None)
+        self.b.d.setdefault("book_load_failed_history", []).append(
+            dict(cur or {}, cleared_at=now_iso(), cleared_by="venue_flat"))
+        self.b.load_failed = False
+        self.b.save()
+        log("BOOK_LOAD_RECOVERED", marker=cur,
+            label="fresh venue read: no open automatic order, no reserved "
+                  "submission, every position flat")
+        return True
+
+    # ------------------------------------------ PMUS_RN1_JOINT_EXPOSURE
+    def joint_exposure_why(self, mk: Mapping[str, Any], rest: list,
+                           sd: str, p: D, q: D, ucap: Any
+                           ) -> Optional[str]:
+        """Worst case over every fill subset of `rest` (this market's
+        resting + in-flight/uncertain/reserved orders) with and without
+        this order. Refuses only when the order raises a worst case above
+        the per-market spend room or the unpaired cap."""
+        legs = [(s_, D(str(px_)), D(str(l_))) for s_, px_, l_ in rest
+                if D(str(l_)) > 0]
+        if len(legs) + 1 > RN1_JOINT_MAX_ORDERS:
+            return "joint_exposure_too_many_orders:%d" % (len(legs) + 1)
+        base = RN1.joint_worst(mk["pos"], mk["cost"], legs)
+        withn = RN1.joint_worst(mk["pos"], mk["cost"],
+                                legs + [(sd, p, q)])
+        tol = D("0.000001")
+        room = D(str(RN1.PER_MARKET_USD))
+        if withn["spend"] > room + tol and withn["spend"] > base["spend"]:
+            return "joint_spend:%s>%s" % (
+                withn["spend"].quantize(D("0.0001")), room)
+        if withn["unmatched"] > D(str(ucap)) + tol and \
+                withn["unmatched"] > base["unmatched"]:
+            return "joint_unpaired:%s>%s" % (
+                withn["unmatched"].quantize(D("0.0001")), ucap)
+        return None
+
+    # ------------------------------------------ PMUS_RN1_RISK_REPORT
+    def risk_report(self) -> Dict[str, Any]:
+        """Log only. Book figures for the campaign (since the marker):
+        settled results, filled-inventory worst case (unpaired worthless),
+        what open orders and reserved submissions can add to the worst
+        case, and the room left under the campaign loss stop."""
+        try:
+            from src import pmus_pilot_pnl as PP
+            markets = self.b.d.get("markets") or {}
+            slugs = set(PP.pilot_slugs(markets, self.since))
+            settled = filled = D(0)
+            for s_ in slugs:
+                mk = markets[s_]
+                y, n = D(str(mk["pos"]["YES"])), D(str(mk["pos"]["NO"]))
+                c = D(str(mk["cost"]["YES"])) + D(str(mk["cost"]["NO"]))
+                px = mk.get("settle_px")
+                if px is not None:
+                    settled += y * D(str(px)) + n * (1 - D(str(px))) - c
+                else:
+                    filled += min(y, n) - c
+            held: Dict[str, list] = {}
+            for r in self.reserved_orders():
+                held.setdefault(str(r["slug"]), []).append(
+                    (r["side"], D(str(r["px"])), D(str(r["qty"])), False))
+
+            def add(mk_: Mapping[str, Any], legs: list) -> D:
+                if not legs:
+                    return D(0)
+                w = RN1.committed(mk_["pos"], mk_["cost"], legs)
+                inc = max(D(0), w["unmatched"] - RN1.unmatched_usd(
+                    mk_["pos"], mk_["cost"]))
+                return max(inc, RN1.resting_loss_add(mk_["pos"], legs))
+            resting = both = D(0)
+            for s_, mk_ in markets.items():
+                if CR.is_crypto_market(s_, mk_):
+                    continue
+                legs = [(o["side"], D(str(o["px"])), D(str(o["qty"])) -
+                         D(str(o.get("filled") or "0")), False)
+                        for o in (mk_.get("orders") or {}).values()
+                        if o.get("open")]
+                r1 = add(mk_, legs)
+                resting += r1
+                both += add(mk_, legs + held.get(s_, []))
+            reserved = both - resting + sum(
+                (px_ * q_ for s_, legs in held.items() if s_ not in markets
+                 for _sd, px_, q_, _c in legs), D(0))
+            pr = getattr(self, "_pilot", None) or {}
+            stop = D(str(PILOT_LOSS_USD))
+            cap = stop + settled + filled - resting - reserved
+            q4 = D("0.0001")
+            return {
+                "since": self.since,
+                "realized_settled_usd": str(settled.quantize(q4)),
+                "realized_meter_net_usd": pr.get("realized_net_usd"),
+                "filled_inventory_worst_usd": str(filled.quantize(q4)),
+                "resting_orders_worst_add_usd": str(resting.quantize(q4)),
+                "uncertain_reserved_worst_add_usd":
+                    str(reserved.quantize(q4)),
+                "campaign_stop_usd": str(stop),
+                "campaign_loss_capacity_usd":
+                    str(cap.quantize(q4)) if stop > 0 else None,
+                "label": "book figures; capacity = stop + settled + "
+                         "filled worst - resting - reserved; log only, "
+                         "not realized P&L"}
+        except Exception as exc:                          # noqa: BLE001
+            return {"error": type(exc).__name__}
+
     def final_gate(self, slug: str, side: str, px: Any, qty: Any,
                    stage: str, post_only: bool = True) -> Optional[str]:
         """Why this order may not be sent, or None. Independent of whatever
         built the order. Unknown or unreadable figures refuse."""
+        if self.book_load_failed():
+            return "book_load_failed"
         if not FINAL_GATE:
             return None
         try:
@@ -9382,6 +9615,10 @@ class Engine:
             if c["unmatched"] > D(str(ucap)) + tol:
                 return "per_market_unpaired:%s>%s" % (
                     c["unmatched"], ucap)
+            if RN1_JOINT_EXPOSURE:
+                jw = self.joint_exposure_why(mk, rest, sd, p, q, ucap)
+                if jw:
+                    return jw
             if self.rn1_soccer_ok(slug):
                 gw = self.rn1_soccer_group_why(slug, sd, p, q)
                 if gw:
@@ -14872,6 +15109,7 @@ class Engine:
         self.audit_result("fills_unconfirmed", bool(r.get("unconfirmed")),
                           unconfirmed=r.get("unconfirmed"))
         log("PILOT_PNL", ok=True, since=self.since,
+            **({"risk": self.risk_report()} if RN1_RISK_REPORT else {}),
             loss_stop_usd=str(PILOT_LOSS_USD),
             new_openings_block=self.pilot_block(),
             cash=self.pilot_cash(r), **r)
@@ -15080,6 +15318,8 @@ class Engine:
             # only over a fresh account read: its order list is the one
             # the sweep has just reconciled
             self.release_reconciled_reservations(read_at, self._acct_cache)
+            if self.book_load_failed():
+                self.book_reconcile_recover(self._acct_cache)
 
     def service_pass(self) -> None:
         """Order management in the middle of a long read-only job (the
@@ -15398,7 +15638,8 @@ class Engine:
             slug = str(o.get("marketSlug") or "")
             oid = str(o.get("id") or "")
             ind = str(o.get("manualOrderIndicator") or "")
-            if not oid or slug not in mine or oid in tracked:
+            if not oid or oid in tracked or (
+                    slug not in mine and not self.book_load_failed()):
                 continue
             if ind and "AUTOMATIC" not in ind:
                 continue                      # a human's order: never ours
@@ -15553,6 +15794,11 @@ class Engine:
             "new_exposure_locked": _ls["new"], "completions_locked":
             _ls["all"], "why": _ls["why"],
             "window_end": _iso(_ls["end"]) if "end" in _ls else None})
+        if self.book_load_failed():
+            extra = dict(extra, book_load_failed=self.b.d.get(
+                "book_load_failed") or True)
+        if RN1_RISK_REPORT and RN1.ON:
+            extra = dict(extra, risk=self.risk_report())
         log("heartbeat", **extra, active=self.active(),
             unmatched_cost_total=self.b.total_unmatched(),
             recovery=dict(self.recovery_metrics(), on=RECOVERY_ON,
