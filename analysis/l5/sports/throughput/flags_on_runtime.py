@@ -78,7 +78,15 @@ RL_FLAGS = {
     "PMUS_RN1_REWARD_LED_MARKETS": "2", "PMUS_RN1_REWARD_LED_RESERVE": "2",
     "PMUS_RN1_REWARD_LED_QTY": "5",
 }
-LOTS = os.getenv("AB_STRESS_LOTS") == "1"   # implies AB_STRESS=1
+# AB_STRESS_SAME=1 (implies AB_STRESS_LOTS=1): ONE market with YES and NO in
+# flight at once -- both accepted and resting, both uncertain (answers lost),
+# partial fills on both, an adverse settlement, reservation accounting for
+# both sides, completion sizing with the opposite side resting/reserved, and
+# a CRASH mid-flight (a create POST the venue accepted, the process dies)
+# followed by a fresh Engine on the same state dir: restored reservations,
+# orphan adoption, reconciliation, no duplicate order.
+SAME = os.getenv("AB_STRESS_SAME") == "1"
+LOTS = os.getenv("AB_STRESS_LOTS") == "1" or SAME   # implies AB_STRESS=1
 STRESS = os.getenv("AB_STRESS") == "1" or LOTS
 os.environ.update(PROD)
 if os.getenv("AB_FLAGS", "1") != "0":
@@ -243,6 +251,14 @@ KREF = FakeKalshiRef()
 LF.KalshiRef = lambda *a, **k: KREF
 
 
+class Crash(BaseException):
+    """The process dies (not an Exception: nothing in src/ swallows it)."""
+
+
+BOTH_LOST_EVERY = int(os.getenv("AB_BOTH_LOST_EVERY", "3"))
+SETTLED = {}                  # AB_STRESS_SAME: slug -> public YES settle px
+
+
 class Transport(T):
     """The signed transport: batch create/cancel and the open-order list as
     in tests/test_pmus_batch_orders.T; every other read answers empty
@@ -251,7 +267,42 @@ class Transport(T):
     n_posts = 0
     n_uncertain = 0
 
+    crash_armed = False           # AB_STRESS_SAME: die after this POST
+    crash_any = False
+    on_body = None
+    n_both_uncertain_posts = 0
+    n_both_posts = 0
+
     def request(self, method, path, body=None, **kw):
+        if path == BO.CREATE_PATH and SAME:
+            if self.on_body:
+                self.on_body(body)
+            sides = {}
+            for b in body.get("orders") or []:
+                sides.setdefault(b["marketSlug"], set()).add(
+                    "NO" if "NO" in b["outcomeSide"] else "YES")
+            # armed: die on a POST carrying BOTH sides of one market (or,
+            # after a grace, on any POST)
+            if self.crash_armed and (self.crash_any or any(
+                    len(x) == 2 for x in sides.values())):
+                self.crash_armed = False
+                super().request(method, path, body, **kw)
+                raise Crash("process killed after the venue accepted")
+            if any(len(x) == 2 for x in sides.values()):
+                self.n_both_posts += 1
+            if any(len(x) == 2 for x in sides.values()) and \
+                    self.n_both_posts % BOTH_LOST_EVERY == 0:
+                # BOTH SIDES of one market in one POST, answer lost
+                super().request(method, path, body, **kw)
+                self.n_uncertain += 1
+                self.n_both_uncertain_posts += 1
+                raise TimeoutError("answer lost after the venue accepted")
+        m_ = re.match(r"^/v1/markets/([^/?]+)/bbo", path or "")
+        if m_ and m_.group(1) in SETTLED:
+            self.calls.append((method, path, body))
+            return {"marketData": {"marketSlug": m_.group(1),
+                                   "state": "MARKET_STATE_RESOLVED",
+                                   "settlementPx": SETTLED[m_.group(1)]}}
         if path == BO.CREATE_PATH and self.uncertain_every:
             self.n_posts += 1
             if self.n_posts % self.uncertain_every == 0:
@@ -307,6 +358,9 @@ class Venue(FakeVenue):
 
     def pregame_sports(self):
         return [self._tg(s, True) for s in self.books if s in self.PRE]
+    def spec(self, slug):
+        return None if slug in SETTLED else super().spec(slug)
+
     def bbo(self, slug):
         b = self.books.get(slug)
         return None if b is None else {"bid": b[0], "ask": b[1]}
@@ -335,13 +389,23 @@ class Venue(FakeVenue):
 
     def account(self):
         rows = self.positions_snapshot()["rows"]
+        # the venue's WIRE shape (marketSlug, outcomeSide, indicator), as
+        # Venue.account() returns it live: orphan_sweep and the reservation
+        # release key on marketSlug (the fake's own "slug" key made every
+        # venue-open order invisible to both)
         return {"positions": {r["marketSlug"]: abs(D(r["netPosition"]))
                               for r in rows},
-                "open_orders": [{"id": oid, **o} for oid, o in
-                                self.orders.items() if o["open"]]}
+                "open_orders": [dict(w, slug=w["marketSlug"]) for w in
+                                self.t.request("GET", "/v1/orders/open")
+                                ["orders"]]}
 
     def gget(self, path):
         self.gets += 1
+        m_ = re.match(r"^/v1/markets/([^/?]+)/bbo", path)
+        if m_ and m_.group(1) in SETTLED:
+            return {"marketData": {"marketSlug": m_.group(1),
+                                   "state": "MARKET_STATE_RESOLVED",
+                                   "settlementPx": SETTLED[m_.group(1)]}}
         if path.startswith("/v1/incentives"):
             syms = re.findall(r"symbols=([^&]+)", path)
             return {"programs": [
@@ -391,17 +455,28 @@ def main() -> int:
             # (pair ~0.85) and both sides / many markets are in flight.
             REG = {"A": ((D("0.40"), D("0.42")), D("0.55")),
                    "B": ((D("0.55"), D("0.57")), D("0.40"))}
-            PH = {s: ("A" if i % 2 == 0 else "B") for i, s in enumerate(MK)}
+            if SAME:
+                # W: a wide book around the fair (0.40/0.60, fair 0.50):
+                # YES ~0.41 and NO ~0.41 BOTH have ~9c of edge, so one
+                # market carries a YES and a NO bid at once (pair ~0.82)
+                REG["W"] = ((D("0.40"), D("0.60")), D("0.50"))
+            CYC = ["W", "A", "W", "B"] if SAME else ["A", "B"]
+            PH = {s: CYC[i % len(CYC)] for i, s in enumerate(MK)}
             BASE = {}
             for s in MK:
                 BASE[s] = REG[PH[s]]
                 v.books[s], v.guard.mids[s] = BASE[s][0], str(BASE[s][1])
             v.guard.refresh()
             v.t.uncertain_every = int(os.getenv("AB_UNCERTAIN_EVERY", "7"))
-        e = M.Engine(v, M.Book(__import__("pathlib").Path(td) / "s.json"))
-        e.since = None
+        SPATH = __import__("pathlib").Path(td) / "s.json"
         from src.pmus_sports_rewards import SpacedGet   # same spacer, fake clock
-        e._rget = SpacedGet(v.gget, sleep=CL.sleep, clock=CL.monotonic)
+
+        def new_engine():
+            e_ = M.Engine(v, M.Book(SPATH))
+            e_.since = None
+            e_._rget = SpacedGet(v.gget, sleep=CL.sleep, clock=CL.monotonic)
+            return e_
+        e = new_engine()
         for i, s in enumerate(MK):
             if i % 2 == 0:
                 KREF.map[s] = "KX-" + s
@@ -414,7 +489,13 @@ def main() -> int:
               "adverse_moves": 0, "both_sides_ticks": 0,
               "multi_market_ticks": 0,
               "multi_both_ticks": 0, "max_markets_in_flight": 0,
-              "over_complete": [], "uncertain_seen": 0}
+              "over_complete": [], "uncertain_seen": 0,
+              # AB_STRESS_SAME (per ONE market, venue/engine truth)
+              "same_both_resting": 0, "same_both_resting_5": 0,
+              "same_both_partial": 0, "same_both_uncertain": 0,
+              "same_both_reserved": 0, "same_comp_vs_opp": 0,
+              "resv_undercount": [], "dup_orders": [], "restored_open": [],
+              "restart": None, "settled": [], "slugs_both": set()}
 
         def engine_worst():
             return PP.book_worst_case(e.b.d.get("markets") or {}, e.since) \
@@ -429,6 +510,92 @@ def main() -> int:
                 if r.get("state") == "uncertain"))
         if LOTS:
             v.t.on_send = on_send
+
+        def same_check(where):
+            """ONE market, both sides: venue truth + the engine's
+            reservations; the stop's resting arithmetic with every
+            reservation (any state, restored included) counted."""
+            if not SAME:
+                return
+            from src import pmus_rn1_replica as RN
+            per = {}
+            for oid, o in v.orders.items():
+                if o["open"]:
+                    per.setdefault(o["slug"], []).append((oid, o))
+            for s, os_ in per.items():
+                sides = {o["side"] for _i, o in os_}
+                if len(sides) == 2:
+                    ST["same_both_resting"] += 1
+                    ST["slugs_both"].add(s)
+                    by = {sd: [o for _i, o in os_ if o["side"] == sd]
+                          for sd in sides}
+                    if all(any(D(str(o["qty"])) == 5 for o in by[sd])
+                           for sd in by):
+                        ST["same_both_resting_5"] += 1
+                    if all(any(0 < D(str(o["filled"])) < D(str(o["qty"]))
+                               for o in by[sd]) for sd in by):
+                        ST["same_both_partial"] += 1
+                    comp = [o for i, o in os_
+                            if M.is_completion_stage(stage_of(i) or "")]
+                    if comp and len(comp) < len(os_):
+                        ST["same_comp_vs_opp"] += 1
+                seen = {}
+                for i, o in os_:
+                    key = (o["side"], str(o["px"]), str(o["qty"]),
+                           stage_of(i))
+                    if key in seen:
+                        ST["dup_orders"].append({"where": where, "slug": s,
+                                                 "key": list(key),
+                                                 "ids": [seen[key], i]})
+                    seen[key] = i
+            res = {}
+            for r in e.reserved_orders():
+                res.setdefault(r["slug"], []).append(r)
+            for s, rs in res.items():
+                if len({str(r["side"]).upper() for r in rs}) == 2:
+                    ST["same_both_reserved"] += 1
+                    if all(r.get("state") == "uncertain" for r in rs):
+                        ST["same_both_uncertain"] += 1
+            # independent floor of the engine's resting worst: every open
+            # book leg AND every reservation of the market, both sides
+            mks = e.b.d.get("markets") or {}
+            floor = D(0)
+            for s, mk_ in mks.items():
+                legs = [(o["side"], o["px"], D(str(o["qty"])) - D(str(
+                    o.get("filled") or "0")), False)
+                    for o in (mk_.get("orders") or {}).values()
+                    if o.get("open")]
+                legs += [(r["side"], D(str(r["px"])), D(str(r["qty"])),
+                          False) for r in res.get(s, [])]
+                if legs:
+                    floor += RN.resting_loss_add(mk_["pos"], legs)
+            for s, rs in res.items():
+                if s not in mks:
+                    floor += sum(D(str(r["px"])) * D(str(r["qty"]))
+                                 for r in rs)
+            got = e.own_resting_worst()
+            if got + D("0.000001") < floor:
+                ST["resv_undercount"].append({"where": where,
+                                              "engine": str(got),
+                                              "floor": str(floor)})
+
+        def on_body(body):
+            """At every create POST: the reservations for THIS body are in
+            place; no opening may be sent into a market that still holds a
+            RESTORED (pre-crash, unresolved) reservation."""
+            same_check("send")
+            ST.setdefault("post_ticks", []).append(it[0])
+            if ST["restart"] is not None:
+                rest = {r["slug"] for r in e.reserved_orders()
+                        if r.get("restored")}
+                for b in body.get("orders") or []:
+                    st = str(b.get("clientOrderId") or "")
+                    if b["marketSlug"] in rest:
+                        ST["restart"]["sends_into_restored"].append(
+                            {"slug": b["marketSlug"],
+                             "side": b["outcomeSide"], "coid": st})
+        if SAME:
+            v.t.on_body = on_body
 
         def stage_of(oid):
             return next((r.get("stage") for m in e.b.d["markets"].values()
@@ -536,8 +703,43 @@ def main() -> int:
             if LOTS:
                 measure()
                 inflight_check()
+                same_check("tick")
+                if SAME and k == RESTART_AT and ST["restart"] is None:
+                    v.t.crash_armed = True    # a create POST dies
+                if SAME and k == RESTART_AT + 15:
+                    v.t.crash_any = True
+                if SAME and k >= SETTLE_AT and not ST["settled"]:
+                    settle_adverse()
+                known = {i for m in e.b.d["markets"].values()
+                         for i in m["orders"]} if SAME and \
+                    os.getenv("AB_RESTART_FILL") != "1" else None
+                skip = set()
+                if SAME:
+                    # BOTH sides of one market partly fill in the same tick
+                    # (each 1 contract), so both orders rest part-filled
+                    by = {}
+                    for oid in opn:
+                        o = v.orders[oid]
+                        if (known is None or oid in known) and \
+                                D(str(o["filled"])) == 0 and \
+                                D(str(o["qty"])) >= 2:
+                            by.setdefault(o["slug"], {}).setdefault(
+                                o["side"], oid)
+                    for s_, sd in by.items():
+                        if len(sd) == 2 and rnd(2) == 0:
+                            ST["same_both_partial"] += 1
+                            for oid in sd.values():
+                                v.orders[oid]["filled"] = D(1)
+                                skip.add(oid)
+                                ST["partial_any"] += 1
+                                ST["partial_5"] += int(
+                                    D(str(v.orders[oid]["qty"])) == 5)
                 for oid in opn:
                     o = v.orders[oid]
+                    if oid in skip:
+                        continue
+                    if known is not None and oid not in known:
+                        continue     # rests untouched until the book has it
                     q = D(str(o["qty"]))
                     left = q - D(str(o["filled"]))
                     r = rnd(10)
@@ -566,7 +768,7 @@ def main() -> int:
                 RT = int(os.getenv("AB_REGIME_TICKS", "30"))
                 for i, s in enumerate(MK):
                     if (k + 3 * i) % RT == 0:
-                        PH[s] = "B" if PH[s] == "A" else "A"
+                        PH[s] = CYC[(CYC.index(PH[s]) + 1) % len(CYC)]
                         BASE[s] = REG[PH[s]]
                         if s in v.books:
                             v.books[s] = BASE[s][0]
@@ -621,6 +823,8 @@ def main() -> int:
                 v.books.pop(s, None)
             if k % 41 == 0:                       # and comes back
                 for s in MK:
+                    if s in SETTLED:
+                        continue
                     v.books.setdefault(s, BASE[s][0] if LOTS else
                                        (D("0.47"), D("0.49")))
             if k % TT_EVERY == 0:                 # a TT match ends, next on
@@ -639,14 +843,77 @@ def main() -> int:
             if k >= STEPS:
                 e.stop = True
 
-        e._sleep = world_tick
-        try:
-            rc = e.run()
-        except SystemExit:
-            rc = 0
-        except BaseException:
-            fail.append("exception escaped run():\n" + traceback.format_exc())
-            rc = 1
+        RESTART_AT = int(os.getenv("AB_RESTART_AT", str(STEPS // 10)))
+        SETTLE_AT = int(os.getenv("AB_SETTLE_AT", str(STEPS // 8)))
+
+        def settle_adverse():
+            """The market with the largest VENUE imbalance settles AGAINST
+            its heavier side; it leaves the slate for good and its resting
+            orders are closed by the venue."""
+            net = {}
+            for o in v.orders.values():
+                f = D(str(o["filled"]))
+                net[o["slug"]] = net.get(o["slug"], D(0)) + (
+                    f if o["side"] == "YES" else -f)
+            cand = sorted((abs(n), s) for s, n in net.items()
+                          if n and s not in SETTLED)
+            if not cand:
+                return
+            s = cand[-1][1]
+            SETTLED[s] = "0" if net[s] > 0 else "1"
+            v.books.pop(s, None)
+            for o in v.orders.values():
+                if o["slug"] == s:
+                    o["open"] = False
+            ST["settled"].append({"tick": it[0], "slug": s,
+                                  "venue_net_yes": str(net[s]),
+                                  "settle_yes_px": SETTLED[s]})
+
+        def run_engine():
+            e._sleep = world_tick
+            try:
+                return e.run(), False
+            except SystemExit:
+                return 0, False
+            except Crash:
+                return None, True
+            except BaseException:
+                fail.append("exception escaped run():\n"
+                            + traceback.format_exc())
+                return 1, False
+        rc, crashed = run_engine()
+        if crashed:
+            # A FRESH process on the same state dir, with the venue as the
+            # crash left it (the accepted children rest; no answer reached
+            # the book)
+            book_ids = {oid for mk in e.b.d["markets"].values()
+                        for oid in mk["orders"]}
+            unknown = [oid for oid, o in v.orders.items()
+                       if o["open"] and oid not in book_ids]
+            old = e
+            old.stop = True
+            e = new_engine()
+            restored = [dict(r) for r in e.reserved_orders()]
+            ST["restart"] = {
+                "tick": it[0], "venue_open_unknown_to_book": unknown,
+                "venue_open_at_crash": sum(1 for o in v.orders.values()
+                                           if o["open"]),
+                "restored_reservations": len(restored),
+                "restored_both_sides_markets": sorted(
+                    s for s in {r["slug"] for r in restored}
+                    if len({r["side"] for r in restored
+                            if r["slug"] == s}) == 2),
+                "orders_before": len(v.orders), "sends_into_restored": [],
+                "adopted": 0, "unknown_left_open": None,
+                "restored_left": None}
+            same_check("restart")
+            rc, crashed2 = run_engine()
+            if crashed2:
+                fail.append("second crash (harness)")
+            ST["restart"]["unknown_left_open"] = [
+                oid for oid in unknown if v.orders[oid]["open"]]
+            ST["restart"]["restored_left"] = sum(
+                1 for r in e.reserved_orders() if r.get("restored"))
     out = buf.getvalue()
     kinds = {}
     for ln in out.splitlines():
@@ -784,6 +1051,81 @@ def main() -> int:
                 over, ST["max_open_notional"]))
         for oc in ST["over_complete"][:5]:
             fail.append("over-completion: %s" % json.dumps(oc))
+    if SAME:
+        n_adopt = sum(1 for ln in out.splitlines() if '"ORPHAN_ADOPTED"' in ln)
+        n_rec = [ln for ln in out.splitlines() if "SETTLEMENT_RECORDED" in ln]
+        n_boot = sum(1 for ln in out.splitlines()
+                     if ln.startswith('PMUS_TWO_SIDED {"kind":"boot"'))
+        both5 = {}
+        for oid, o in v.orders.items():
+            if D(str(o["qty"])) == 5:
+                both5.setdefault(o["slug"], set()).add(o["side"])
+        rs = ST["restart"] or {}
+        summ["same"] = {
+            "ticks_one_market_both_resting": ST["same_both_resting"],
+            "ticks_one_market_both_resting_5lots": ST["same_both_resting_5"],
+            "ticks_one_market_both_partial": ST["same_both_partial"],
+            "checks_one_market_both_reserved": ST["same_both_reserved"],
+            "checks_one_market_both_uncertain": ST["same_both_uncertain"],
+            "posts_both_sides_answer_lost": v.t.n_both_uncertain_posts,
+            "ticks_completion_with_opposite_resting": ST["same_comp_vs_opp"],
+            "markets_with_5lot_yes_and_no": sorted(
+                s for s, x in both5.items() if len(x) == 2),
+            "markets_both_sides_at_once": len(ST["slugs_both"]),
+            "reservation_undercounts": len(ST["resv_undercount"]),
+            "duplicate_orders": len(ST["dup_orders"]),
+            "adverse_settlements": ST["settled"],
+            "settlements_recorded": len(n_rec),
+            "boots": n_boot, "orphans_adopted": n_adopt,
+            "post_ticks": ST.get("post_ticks", [])[-12:],
+            "restart": {k: (len(x) if isinstance(x, list) else x)
+                        for k, x in rs.items()}}
+        if not ST["same_both_resting_5"]:
+            fail.append("no tick with 5-lot YES and NO resting in one market")
+        if not summ["same"]["markets_with_5lot_yes_and_no"]:
+            fail.append("no market with actual 5-contract orders both sides")
+        if not ST["same_both_partial"]:
+            fail.append("no tick with partial fills on both orders of one "
+                        "market")
+        if not ST["same_both_uncertain"]:
+            fail.append("never both sides of one market uncertain at once")
+        if not ST["same_comp_vs_opp"]:
+            fail.append("no completion resting with the opposite side "
+                        "resting")
+        if not ST["settled"] or not n_rec:
+            fail.append("no adverse settlement recorded by the engine")
+        for x in ST["resv_undercount"][:5]:
+            fail.append("reservation undercount: %s" % json.dumps(x))
+        for x in ST["dup_orders"][:5]:
+            fail.append("duplicate order: %s" % json.dumps(x))
+        if not rs:
+            fail.append("restart never happened")
+        else:
+            if not rs["restored_reservations"]:
+                fail.append("restart restored no reservation")
+            if not rs["venue_open_unknown_to_book"]:
+                fail.append("crash left nothing in flight")
+            if rs["unknown_left_open"]:
+                fail.append("crash orders never adopted/closed: %s"
+                            % rs["unknown_left_open"])
+            latched = '"kind":"SAFETY_LATCH"' in out and \
+                '"why":"position_mismatch"' in out
+            if rs["restored_left"] and os.getenv("AB_RESTART_FILL") == "1" \
+                    and latched:
+                # a crashed child FILLED before the new process could see
+                # it: the book cannot attribute the fill, so the engine
+                # holds the reservation and latches (fail closed, owner ack)
+                summ["same"]["restart"]["fail_closed_latch"] = True
+            elif rs["restored_left"]:
+                fail.append("%d restored reservations never reconciled"
+                            % rs["restored_left"])
+            if rs["sends_into_restored"]:
+                fail.append("order sent into a market with a restored "
+                            "reservation: %s" % rs["sends_into_restored"][:3])
+            if not n_adopt:
+                fail.append("no orphan adopted after the restart")
+            if n_boot != 2:
+                fail.append("expected 2 boots, saw %d" % n_boot)
     if os.getenv("AB_OUT"):
         open(os.environ["AB_OUT"], "w").write(out)
     print(json.dumps(summ, indent=1))

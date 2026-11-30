@@ -10046,7 +10046,9 @@ class Engine:
                 return None
             fh = mk.get("_tf_fair") or []
             if RN1_TF_WEAKEN_USD > 0 and len(fh) > 1:
-                d = fh[-1][1] - fh[0][1]
+                # D(str()): after a restart the book's JSON holds these as
+                # strings (json default=str), not Decimals
+                d = D(str(fh[-1][1])) - D(str(fh[0][1]))
                 if side == "NO":
                     d = -d
                 if d <= -RN1_TF_WEAKEN_USD:
@@ -10057,7 +10059,7 @@ class Engine:
                 return "tf_not_favourite"
             h = mk.get("_tf_mid") or []
             if RN1_TF_FALLING_S > 0 and h:
-                d = h[-1][1] - h[0][1]
+                d = D(str(h[-1][1])) - D(str(h[0][1]))
                 if side == "NO":
                     d = -d
                 if d <= -D(str(tick)) * RN1_TF_FALLING_TICKS:
