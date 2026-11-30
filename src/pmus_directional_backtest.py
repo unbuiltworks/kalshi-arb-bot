@@ -903,8 +903,35 @@ class Market:
             return None
         return mid if s == "YES" else ONE - mid
 
+    def _ae_need(self, s: str, qty: Any = 0) -> Optional[tuple]:
+        """(mid fair of side s, required edge) under policy "ae" (the
+        engine's adaptive edge), or None without a settled band."""
+        ae = self.policy["ae"]
+        fc = self._fair_side(s, conservative=True)
+        fm = self._fair_side(s, conservative=False)
+        b = self.band_now
+        if fc is None or fm is None or not b:
+            return None
+        o = "NO" if s == "YES" else "YES"
+        unp = max(ZERO, self.pos[s] + D(str(qty or 0)) - self.pos[o])
+        unc = max(ZERO, fm - fc)
+        vol = max(ZERO, D(str(b["hi"])) - D(str(b["lo"])))
+        dog = D(str(self.policy.get("dog_extra", "0"))) \
+            if fm < D("0.5") else ZERO
+        need = D(str(ae.get("base", "0.005"))) + \
+            D(str(ae.get("inv", "0.005"))) * unp + \
+            D(str(ae.get("unc_k", "1"))) * unc + \
+            D(str(ae.get("vol_k", "1"))) * vol + dog
+        return fm, max(D(str(ae.get("min", "0"))), need)
+
     def _tf_need(self, s: str, qty: Any = 0) -> D:
         pol = self.policy
+        if pol.get("ae") is not None:
+            # expressed against the conservative fair, as decompose uses it
+            got = self._ae_need(s, qty)
+            fc = self._fair_side(s, conservative=True)
+            if got is not None and fc is not None:
+                return got[1] - (got[0] - fc)
         o = "NO" if s == "YES" else "YES"
         unp = max(ZERO, self.pos[s] + D(str(qty or 0)) - self.pos[o])
         fm = self._fair_side(s, conservative=False)
@@ -1069,7 +1096,17 @@ class Market:
             fair_s = self._fair_side(s, conservative=True)
         if pol.get("require_fair") and fair_s is None:
             return "tf_no_fair"
-        if pol.get("edge_min") is not None and fair_s is not None:
+        if pol.get("ae") is not None:
+            # engine PMUS_RN1_ADAPTIVE_EDGE (offline knob): ref = mid,
+            # need = base + inv*unp + unc_k*(mid - conservative)
+            # + vol_k*(band hi - lo) + dog; no settled band -> refused
+            got = self._ae_need(s, qty)
+            if got is None:
+                return "tf_no_fair" if pol.get("require_fair") else None
+            fm_, need_ = got
+            if fm_ - px < need_:
+                return "tf_negative_ev"
+        elif pol.get("edge_min") is not None and fair_s is not None:
             o = "NO" if s == "YES" else "YES"
             unp = max(ZERO, self.pos[s] + D(str(qty or 0)) - self.pos[o])
             fm = fair_s if not pol.get("tf_conservative") else \
