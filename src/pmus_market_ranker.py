@@ -1,24 +1,15 @@
-"""Market opportunity ranker for L5 Polymarket US.
+"""Market opportunity ranker for L5 using real venue observations.
 
-Scores markets by conservative expected net profit per capital-hour.
-
-Prioritizes:
-- Actual recent trading activity (volume/trades), not displayed depth
-- Estimated executable fill probability
-- Independent fair-value confidence
-- Expected trading edge after adverse selection
-- Modeled incremental liquidity rewards (not credited)
-- Verified rebate eligibility
-- Capital requirements and marginal inventory risk
-- Time until settlement
-
-Supports trading-led and reward-led opportunities.
-Does not place orders, modify production, or assume unverified rewards.
+All economics in dollars. Rewards computed from actual program parameters
+(conservative incremental share). Rebate defaults to zero. Inventory risk
+from supplied portfolio exposure. No unsupported hourly assumptions.
 """
 from __future__ import annotations
 
 from decimal import Decimal as D
 from typing import Any, Dict, List, Mapping, Optional
+
+from .pmus_market_discovery import VenueObservation
 
 
 def _d(v: Any, default: D = D("0")) -> D:
@@ -28,222 +19,206 @@ def _d(v: Any, default: D = D("0")) -> D:
         return default
 
 
-def rank_market(
-    slug: str,
-    *,
-    recent_volume: Any = 0,
-    recent_trades: Any = 0,
-    touch_depth: Any = 0,
-    fair_confidence: float = 0.5,
-    expected_edge: Any = 0,
-    reward_usd_per_hour: Any = 0,
-    rebate_eligible: bool = False,
-    adverse_ticks: Any = D("0.015"),
-    capital_per_contract: Any = D("0.5"),
-    inventory_aversion: Any = D("0.002"),
-    hours_to_settlement: Any = 24,
-    max_spread_ticks: int = 2,
-    category: str = "unknown",
-) -> Dict[str, Any]:
-    """Return a ranking row. Higher score = better opportunity.
+def estimate_fill_probability(
+    shares_traded: D,
+    touch_depth: D,
+    proposed_size: D,
+    resting_hours: D = D("1"),
+) -> float:
+    """Calibrated proxy from activity and queue.
 
-    All economic terms are conservative. Modeled rewards are never treated as credited.
+    Higher recent traded volume and smaller queue ahead raise fill probability.
+    Capped conservatively. Not a fitted model; uses observed volume as proxy
+    for flow intensity.
     """
-    vol = _d(recent_volume)
-    trades = _d(recent_trades)
-    depth = _d(touch_depth)
-    edge = _d(expected_edge)
-    reward_h = _d(reward_usd_per_hour)
-    adv = _d(adverse_ticks)
-    cap = max(_d(capital_per_contract), D("0.01"))
-    hrs = max(_d(hours_to_settlement), D("0.1"))
-    conf = max(0.0, min(1.0, float(fair_confidence)))
+    if shares_traded <= 0 or proposed_size <= 0:
+        return 0.0
+    # Rough intensity: trades per hour proxy (assume recent is ~24h window)
+    intensity = float(shares_traded / D("24"))
+    queue_factor = float(min(D("1"), proposed_size / max(touch_depth, D("1"))))
+    # Base fill chance scales with intensity relative to typical NBA game volume
+    base = min(0.35, intensity / 5000.0)
+    p = base * (0.3 + 0.7 * (1.0 - queue_factor)) * float(min(resting_hours, D("4")))
+    return max(0.0, min(0.45, p))
 
-    # Activity factor: prefer markets with real trades, not just depth.
-    # Normalize so that $5k volume or 100 trades approaches 1.0.
-    activity = min(D("1"), (vol / D("5000") + trades / D("100")) / D("2"))
 
-    # Fill probability proxy: higher with activity, lower with deep queue.
-    # Cap at 0.4 for conservatism (queue uncertainty).
-    fill_p = min(0.4, float(activity) * (1.0 - min(0.7, float(depth) / 200.0)))
+def incremental_reward_usd(
+    reward_pool: D,
+    target_size: D,
+    discount_factor: D,
+    our_size: D,
+    ticks_from_best: int = 0,
+    competing_size_estimate: Optional[D] = None,
+    qualification_fraction: float = 0.5,
+) -> D:
+    """Conservative expected reward for our resting size over the period.
 
-    # Expected trading value per capital-hour.
-    # Scale by fill rate and inverse of hours (faster turnover preferred).
-    trading_per_h = edge * D(str(fill_p)) * (D("1") / max(hrs, D("1")))
+    Score = DF^ticks * size. Share of pool ≈ our_score / total_score.
+    Total score approximated by target_size (or competing if larger).
+    qualification_fraction accounts for time the book qualifies.
+    Pool is treated as the period pool for this market; may be shared — hence conservative.
+    """
+    if reward_pool <= 0 or our_size <= 0 or target_size <= 0:
+        return D("0")
+    our_score = (discount_factor ** ticks_from_best) * our_size
+    total_score = max(target_size, competing_size_estimate or target_size)
+    share = our_score / total_score
+    # Cap share at 20% to avoid over-optimism when we are large relative to target
+    share = min(share, D("0.20"))
+    expected = reward_pool * share * D(str(qualification_fraction))
+    # Minimum payout $1; if below, zero
+    return expected if expected >= D("1") else D("0")
 
-    # Reward per capital-hour (modeled only; not credited).
-    # Scale down by competition proxy (higher activity = more competition for rewards).
-    reward_per_h = (reward_h / cap) * (D("1") - activity * D("0.5")) if reward_h > 0 else D("0")
 
-    # Adverse selection drag (once, scaled by fill probability).
-    adverse_drag = adv * D(str(fill_p))
+def marginal_inventory_risk(
+    proposed_size: D,
+    price: D,
+    current_yes_exposure: D = D("0"),
+    current_no_exposure: D = D("0"),
+    aversion: D = D("0.001"),
+) -> D:
+    """Quadratic-style marginal risk from actual portfolio exposure.
 
-    # Marginal inventory risk charge (quadratic-ish placeholder).
-    inv_charge = _d(inventory_aversion) * (D("1") + activity)
+    Risk increases with net residual already held on the side being added.
+    """
+    side_exposure = max(current_yes_exposure, current_no_exposure)
+    marginal = aversion * (side_exposure + proposed_size) * proposed_size * price
+    return marginal
 
-    # Net per capital-hour, scaled by fair confidence.
-    net_per_capital_hour = (
-        trading_per_h + reward_per_h - adverse_drag - inv_charge
-    ) * D(str(conf))
 
-    # Fail closed: zero if no activity and no verified reward path.
-    if activity == 0 and reward_h == 0:
-        net_per_capital_hour = D("0")
+def rank_observation(
+    obs: VenueObservation,
+    *,
+    proposed_size: D = D("10"),
+    ticks_from_best: int = 0,
+    current_yes_exposure: D = D("0"),
+    current_no_exposure: D = D("0"),
+    rebate_eligible: bool = False,
+    max_capital_usd: D = D("12"),
+    resting_hours: D = D("1"),
+) -> Dict[str, Any]:
+    """Produce a ranking row from a real observation.
 
-    # Opportunity type.
-    if reward_h > 0 and edge <= 0:
-        opp_type = "reward-led"
-    elif edge > 0 and reward_h == 0:
-        opp_type = "trading-led"
-    else:
-        opp_type = "hybrid"
+    All components in dollars. Score is expected net per capital-hour
+    within existing limits.
+    """
+    if obs.best_bid is None or obs.best_ask is None:
+        return {"slug": obs.slug, "score": "0", "viable": False, "reason": "no book"}
+
+    # Propose competitive maker: join best bid (or improve by 1 tick if room)
+    proposed_px = obs.best_bid
+    capital_req = proposed_px * proposed_size
+    if capital_req > max_capital_usd:
+        # Scale size down to fit capital limit
+        proposed_size = (max_capital_usd / proposed_px).quantize(D("0.01"))
+        capital_req = proposed_px * proposed_size
+
+    fill_p = estimate_fill_probability(
+        obs.shares_traded, obs.bid_shares_at_touch, proposed_size, resting_hours
+    )
+
+    # Trading economics: fair-relative edge (proxy)
+    fair = obs.fair_proxy or obs.mid or proposed_px
+    edge_per_contract = fair - proposed_px  # positive if bidding below fair
+    trading_value = edge_per_contract * proposed_size * D(str(fill_p))
+    # Adverse selection drag (conservative 1.5c per fill)
+    adverse_drag = D("0.015") * proposed_size * D(str(fill_p))
+
+    # Reward (incremental, conservative)
+    reward = incremental_reward_usd(
+        obs.reward_pool,
+        obs.target_size,
+        obs.discount_factor,
+        proposed_size,
+        ticks_from_best,
+        competing_size_estimate=obs.bid_shares_at_touch,
+        qualification_fraction=0.4,
+    )
+
+    # Rebate only if verified
+    rebate = D("0")
+    if rebate_eligible:
+        # Would apply maker rebate formula; default off
+        rebate = D("0")
+
+    inv_risk = marginal_inventory_risk(
+        proposed_size, proposed_px, current_yes_exposure, current_no_exposure
+    )
+
+    # Net expected over the resting window
+    net_expected = trading_value + reward + rebate - adverse_drag - inv_risk
+    # Per capital-hour
+    capital_hours = capital_req * resting_hours
+    score = net_expected / max(capital_hours, D("0.01")) if capital_hours > 0 else D("0")
+
+    # Scale by fair confidence
+    score = score * D(str(obs.fair_confidence))
+
+    viable = net_expected > D("0.5") and capital_req <= max_capital_usd and fill_p > 0.01
 
     return {
-        "slug": slug,
-        "score": str(net_per_capital_hour.quantize(D("0.0001"))),
-        "activity": str(activity.quantize(D("0.01"))),
-        "fill_prob_proxy": round(fill_p, 3),
-        "trading_per_h": str(trading_per_h.quantize(D("0.0001"))),
-        "reward_per_h": str(reward_per_h.quantize(D("0.0001"))),
-        "adverse_drag": str(adverse_drag.quantize(D("0.0001"))),
-        "fair_confidence": conf,
-        "rebate_eligible": rebate_eligible,
-        "hours_to_settlement": str(hrs),
-        "category": category,
-        "opportunity_type": opp_type,
-        "notes": (
-            "Modeled rewards are not credited. Activity uses recent volume/trades "
-            "not displayed depth. Score is conservative expected net per capital-hour."
-        ),
+        "slug": obs.slug,
+        "score": f"{score:.4f}",
+        "viable": viable,
+        "category": obs.category,
+        "period": obs.period,
+        "best_bid": str(obs.best_bid),
+        "best_ask": str(obs.best_ask),
+        "last_trade": str(obs.last_trade) if obs.last_trade else None,
+        "fair_proxy": str(fair),
+        "fair_confidence": obs.fair_confidence,
+        "observation_ts": obs.observation_ts,
+        "shares_traded": str(obs.shares_traded),
+        "open_interest": str(obs.open_interest),
+        "proposed_px": str(proposed_px),
+        "proposed_size": str(proposed_size),
+        "fill_prob": round(fill_p, 4),
+        "trading_value_usd": f"{trading_value:.2f}",
+        "adverse_drag_usd": f"{adverse_drag:.2f}",
+        "incremental_reward_usd": f"{reward:.2f}",
+        "rebate_usd": str(rebate),
+        "inventory_risk_usd": f"{inv_risk:.2f}",
+        "net_expected_usd": f"{net_expected:.2f}",
+        "capital_req_usd": f"{capital_req:.2f}",
+        "worst_case_exposure_usd": f"{capital_req:.2f}",  # full loss of capital if wrong
+        "reward_pool": str(obs.reward_pool),
+        "target_size": str(obs.target_size),
+        "discount_factor": str(obs.discount_factor),
+        "notes": obs.notes + " Rebate defaulted to 0 (eligibility unverified). Fair is last/mid proxy.",
     }
 
 
-def rank_markets(rows: List[Mapping[str, Any]]) -> List[Dict[str, Any]]:
-    """Rank a list of market dicts. Each dict must contain 'slug'."""
-    scored = []
-    for r in rows:
-        slug = str(r.get("slug") or "")
-        if not slug:
-            continue
-        kwargs = {k: v for k, v in r.items() if k != "slug"}
-        scored.append(rank_market(slug, **kwargs))
-    return sorted(scored, key=lambda x: -D(x["score"]))
+def rank_observations(
+    observations: List[VenueObservation],
+    **kwargs: Any,
+) -> List[Dict[str, Any]]:
+    rows = [rank_observation(o, **kwargs) for o in observations]
+    return sorted(rows, key=lambda r: -D(r.get("score") or "0"))
 
 
-def realistic_target_assessment(
+def corrected_turnover_assessment(
     target_daily: D = D("480"),
-    avg_edge_bps: D = D("15"),
-    reward_share: D = D("0.4"),
-    fill_rate: D = D("0.15"),
+    incentive_share: D = D("0.4"),
+    realized_edge_bps: D = D("15"),
 ) -> Dict[str, Any]:
-    """Conservative estimate of turnover and capital needed for $480/day.
+    """Correct turnover math.
 
-    Assumes a fraction of profit comes from verified incentives.
-    Current campaign had zero fills, so realized edge is unmeasured.
+    At 15 bps realized trading edge, trading PnL of $288 requires
+    $192,000 of executed turnover (not proposed notional).
     """
-    trading_edge = avg_edge_bps / D("10000")
-    trading_needed = target_daily * (D("1") - reward_share)
-    # Effective edge after fill probability.
-    effective_edge = trading_edge * fill_rate
-    turnover_needed = trading_needed / max(effective_edge, D("0.00001"))
-    # Rough capital: assume 2-hour average hold, 50% utilization.
-    capital_estimate = (turnover_needed / D("12")) * D("0.5")
+    trading_needed = target_daily * (D("1") - incentive_share)
+    edge = realized_edge_bps / D("10000")
+    executed_turnover = trading_needed / edge
     return {
         "target_daily_usd": str(target_daily),
-        "assumed_trading_edge_bps": str(avg_edge_bps),
-        "assumed_incentive_share": str(reward_share),
-        "assumed_fill_rate": str(fill_rate),
-        "trading_pnl_needed_daily": str(trading_needed.quantize(D("0.01"))),
-        "approximate_turnover_needed_daily": str(turnover_needed.quantize(D("1"))),
-        "rough_capital_estimate_usd": str(capital_estimate.quantize(D("1"))),
-        "notes": (
-            "Illustrative only. Actual required turnover depends on realized edge "
-            "after adverse selection, queue position, and verified (not modeled) "
-            "incentives. Current campaign produced zero fills across 44.84 resting "
-            "contract-hours, so realized edge is unmeasured. Reward capture requires "
-            "qualifying resting time on high-activity markets."
+        "incentive_share_assumed": str(incentive_share),
+        "trading_pnl_needed_daily": str(trading_needed),
+        "realized_edge_bps": str(realized_edge_bps),
+        "executed_turnover_required_daily": str(executed_turnover),
+        "note": (
+            "Executed turnover is the volume that must actually fill at the "
+            "realized edge. Proposed order notional is larger by 1/fill_rate. "
+            "Current campaign had zero fills, so realized edge is unmeasured. "
+            "Prioritize within existing ~$12 resting capital limits."
         ),
     }
-
-
-# Sample ranking using publicly observable activity proxies (Nov 2026).
-# Volumes are approximate 24h or recent from public reports; not live feeds.
-SAMPLE_MARKETS = [
-    {
-        "slug": "nba-lakers-rockets-2026-11-30",
-        "recent_volume": 22000,
-        "recent_trades": 450,
-        "touch_depth": 80,
-        "fair_confidence": 0.75,
-        "expected_edge": 0.012,
-        "reward_usd_per_hour": 8,
-        "rebate_eligible": True,
-        "hours_to_settlement": 6,
-        "category": "NBA",
-    },
-    {
-        "slug": "nba-celtics-mavericks-2026-11-30",
-        "recent_volume": 18000,
-        "recent_trades": 380,
-        "touch_depth": 60,
-        "fair_confidence": 0.72,
-        "expected_edge": 0.010,
-        "reward_usd_per_hour": 7,
-        "rebate_eligible": True,
-        "hours_to_settlement": 8,
-        "category": "NBA",
-    },
-    {
-        "slug": "nfl-panthers-buccaneers-2026-11-30",
-        "recent_volume": 35000,
-        "recent_trades": 620,
-        "touch_depth": 120,
-        "fair_confidence": 0.80,
-        "expected_edge": 0.008,
-        "reward_usd_per_hour": 12,
-        "rebate_eligible": True,
-        "hours_to_settlement": 12,
-        "category": "NFL",
-    },
-    {
-        "slug": "nba-futures-2027-champion",
-        "recent_volume": 530000,
-        "recent_trades": 1200,
-        "touch_depth": 400,
-        "fair_confidence": 0.65,
-        "expected_edge": 0.005,
-        "reward_usd_per_hour": 15,
-        "rebate_eligible": False,
-        "hours_to_settlement": 7200,
-        "category": "NBA-futures",
-    },
-    {
-        "slug": "wta-iliev-lim-2026-11-30",
-        "recent_volume": 800,
-        "recent_trades": 45,
-        "touch_depth": 25,
-        "fair_confidence": 0.55,
-        "expected_edge": 0.018,
-        "reward_usd_per_hour": 3,
-        "rebate_eligible": True,
-        "hours_to_settlement": 2,
-        "category": "WTA",
-    },
-    {
-        "slug": "czech-table-tennis-example",
-        "recent_volume": 50,
-        "recent_trades": 3,
-        "touch_depth": 15,
-        "fair_confidence": 0.40,
-        "expected_edge": 0.005,
-        "reward_usd_per_hour": 0,
-        "rebate_eligible": False,
-        "hours_to_settlement": 4,
-        "category": "table-tennis",
-    },
-]
-
-
-def sample_ranked_list() -> List[Dict[str, Any]]:
-    """Produce a ranked list from the sample set for comparison."""
-    return rank_markets(SAMPLE_MARKETS)
