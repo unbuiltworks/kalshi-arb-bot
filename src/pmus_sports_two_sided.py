@@ -9718,8 +9718,15 @@ class Engine:
             other = self.rn1_campaign_exposure(exclude=slug)
             tol = D("0.000001")
             saved = copy.deepcopy(mk.get("_tf_last"))
+            # the final gate / safety latch clip: a size above it is
+            # refused at submission (size_above_maximum) and the opening
+            # is lost, so it never fits (29 Nov stress: every 3-5 lot was
+            # refused with PMUS_RN1_QTY=2)
+            clip = D(str(self.order_clip(slug, "rn1_open")))
 
             def fits(q: int) -> bool:
+                if D(q) > clip:
+                    return False
                 c = RN1.committed(mk["pos"], mk["cost"],
                                   list(planned) + [(side, pxd, D(q), False)])
                 return not (
