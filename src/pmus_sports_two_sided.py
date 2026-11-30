@@ -13955,6 +13955,30 @@ class Engine:
                 planned.append((side, px, qty, False))
                 new.append((side, px, qty))
                 free -= 1
+        # Optional brain: only select a subset of the already admitted D
+        # additions. Existing admission, pair, reservation and submit gates
+        # remain authoritative. No reward or fill-rate assumptions here.
+        if os.getenv("PMUS_L5_BRAIN", "0").strip() == "1" and new:
+            from src.pmus_rn1_adaptive_size import choose_plan
+            from itertools import combinations
+            base = planned[:-len(new)]
+            def brain_fits(plan):
+                c = RN1.committed(mk["pos"], mk["cost"],
+                                  base + [(s, p, q, False) for s, p, q in plan])
+                return (c["spend"] <= RN1.PER_MARKET_USD
+                        and c["unmatched"] <= RN1.RESIDUAL_CAP_USD
+                        and other_x["spend"] + c["spend"] <= RN1.TOTAL_SPEND_USD
+                        and other_x["unmatched"] + c["unmatched"] <= RN1.TOTAL_UNMATCHED_USD)
+            def brain_evaluate(plan):
+                # All-fill trading edge proxy, NOT expected hourly profit.
+                edge = sum((q * D(self.best_bid_admit(prob, s, p, 0)["net"])
+                            for s, p, q in plan), D(0))
+                return edge, None, D(0)
+            candidates = (p for k in range(len(new), 0, -1)
+                          for p in combinations(new, k))
+            decision = choose_plan(candidates, brain_evaluate, brain_fits)
+            new = list(decision["plan"])
+            why_s["brain"] = "all_fill_edge_proxy_no_reward"
         key = json.dumps({"new": [[s_, str(p_), str(q_)]
                                   for s_, p_, q_ in new],
                           "kept": {s_: [str(p_) for p_ in v_]
