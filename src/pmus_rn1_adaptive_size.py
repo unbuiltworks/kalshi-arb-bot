@@ -157,6 +157,78 @@ def choose_plan(plans, evaluate, fits, max_plans=256):
             "label": "advisory only; modeled incremental economics"}
 
 
+def supervise(state):
+    """Pure supervisory policy. Missing safety evidence blocks additions.
+    Actions are requests to existing execution, never authorization.
+    No clock, IO, persistent state or configuration mutation.
+    """
+    def result(action, reason, levels=(), qty=0):
+        return {"action": action, "reason": reason,
+                "levels": levels, "qty_cap": qty}
+    for gate in ("authorized", "reconciled", "watchdog_ok", "risk_ok",
+                 "ownership_ok", "market_allowed", "settlement_valid"):
+        if state.get(gate) is not True:
+            return result("block_new", gate)
+    return strategy_action(state)
+
+
+def strategy_action(state):
+    """Strategy preferences only. Caller retains all execution gates.
+    Never use this function as proof of authorization or safety.
+    """
+    def result(action, reason, levels=(), qty=0):
+        return {"action": action, "reason": reason,
+                "levels": levels, "qty_cap": qty}
+    if state.get("fair_fresh") is not True:
+        return result("refresh_or_rotate", "fair_unavailable")
+    if state.get("request_pressure") is True:
+        return result("retain_valid", "request_budget")
+    if state.get("jump_pause") is True:
+        return result("retain_valid", "volatility")
+    if state.get("marginal_positive") is not True:
+        return result("stop_add", "marginal_economics")
+    if state.get("inventory_room") is not True:
+        return result("rotate", "inventory_capacity")
+    if state.get("negative_markouts") is True:
+        return result("reduce", "adverse_selection", (1, 2, 3), 1)
+    if state.get("churn") is True:
+        return result("retain_valid", "churn")
+    if state.get("eligible_candidates") is not True:
+        return result("discover", "no_candidates")
+    if state.get("reward_increment_verified") is True:
+        return result("prioritize_reward", "payable_increment", (0, 1, 2, 3), 2)
+    if state.get("strong_edge_verified") is True:
+        return result("accumulate", "strong_edge", (0, 1, 2, 3), 2)
+    if state.get("low_fill_flow") is True:
+        return result("test_competitive", "low_flow", (0, 1), 1)
+    return result("baseline", "normal", (0, 1, 2, 3), 2)
+
+
+def fill_economics(fills, minimum=20):
+    """Bounded empirical adverse-selection estimate from mature markouts.
+    Input: most recent same-regime per-contract markouts in USD, net of
+    acquisition price. Unknown or insufficient observations -> None.
+    This is descriptive, not a settlement EV or independent fair model.
+    """
+    from collections import deque
+    rows = []
+    for raw in deque(fills, maxlen=128):
+        try:
+            v = D(str(raw))
+            if v.is_finite() and -1 <= v <= 1:
+                rows.append(v)
+        except (ArithmeticError, ValueError, TypeError):
+            continue
+    if len(rows) < max(20, minimum):
+        return None
+    mean = sum(rows, D(0)) / len(rows)
+    variance = sum(((v - mean) ** 2 for v in rows), D(0)) / (len(rows) - 1)
+    lower = mean - D("2") * (variance / len(rows)).sqrt()
+    return {"n": len(rows), "mean": mean, "lower_diagnostic": lower,
+            "negative_markouts": mean < 0,
+            "label": "descriptive markouts; correlated fills limit inference"}
+
+
 # ------------------------------------------------ brain: visibility (log)
 # Pure helpers for the L5_BRAIN_DECISION line. They rank and explain what
 # the engine evaluated; they select nothing that is executed.
@@ -421,8 +493,11 @@ def ring_add(ring: list, key: str, cap: int) -> bool:
     return True
 
 
-#: tactic ladder for a market whose current tactic is unproductive
-TACTICS = ("normal", "deep_only", "hold")
+#: a market whose quoting is unproductive is put on hold (strategy_action's
+#: "churn" fact: nothing new is added) and returns to normal after hold_s.
+#: Level and size changes come from strategy_action ("reduce" on learned
+#: negative markouts), not from a second tactic table.
+TACTICS = ("normal", "hold")
 
 
 def tactic_verdict(rec: dict, now: float, *, min_orders: int, dwell_s: float,

@@ -14177,6 +14177,28 @@ class Engine:
         except Exception:                                 # noqa: BLE001
             return "normal"
 
+    def l5_brain_facts(self, slug: str) -> Dict[str, Any]:
+        """ACT: the learned facts PR #254's strategy_action understands,
+        from the brain's one outcome store. Only facts that are TRUE are
+        returned (unknown is not evidence): negative_markouts (a learned
+        adverse-selection cost above the configured allowance, sample
+        met), churn (the market's outcome record put it on hold),
+        request_pressure (the signed budget is cooling down). Each can
+        only restrict what is added. Never raises."""
+        out: Dict[str, Any] = {}
+        try:
+            a = self.l5_brain_as_usd(slug)
+            if a["weight"] > 0 and a["usd"] > float(BEST_BID_AS_USD):
+                out["negative_markouts"] = True
+            if self.l5_brain_tactic(slug) == "hold":
+                out["churn"] = True
+            b_ = getattr(getattr(self.v, "t", None), "budget", None)
+            if b_ is not None and hasattr(b_, "cooling") and b_.cooling():
+                out["request_pressure"] = True
+        except Exception:                                 # noqa: BLE001
+            pass
+        return out
+
     def l5_brain_keep(self, slug: str, oid: str, o: Mapping[str, Any],
                       prob: Any, touch: Mapping[str, D], tick: D,
                       now: float) -> Optional[str]:
@@ -14544,12 +14566,7 @@ class Engine:
                 asx[k] = D(str(asd["usd"]))
                 fill[k] = min(1.0, max(1e-6, rate * hz) *
                               (L5_BRAIN_FILL_DECAY ** ticks))
-            cand = list(admitted)
-            if tac == "deep_only":
-                cand = [(s_, p_, q_) for s_, p_, q_ in admitted
-                        if D(str(p_)) < touch[s_]]
-            elif tac == "hold":
-                cand = []
+            cand = [] if tac == "hold" else list(admitted)
             cal = 0.0
             if REWARD_LEDGER:
                 cal = float(self._rl_cached(now)["reconcile"][
@@ -15129,7 +15146,7 @@ class Engine:
         # additions. Existing admission, pair, reservation and submit gates
         # remain authoritative. No reward or fill-rate assumptions here.
         if os.getenv("PMUS_L5_BRAIN", "0").strip() == "1" and new:
-            from src.pmus_rn1_adaptive_size import choose_plan
+            from src.pmus_rn1_adaptive_size import choose_plan, strategy_action
             from itertools import combinations
             base = planned[:-len(new)]
             def brain_fits(plan):
@@ -15144,11 +15161,34 @@ class Engine:
                 edge = sum((q * D(self.best_bid_admit(prob, s, p, 0)["net"])
                             for s, p, q in plan), D(0))
                 return edge, None, D(0)
-            candidates = (p for k in range(len(new), 0, -1)
-                          for p in combinations(new, k))
-            decision = choose_plan(candidates, brain_evaluate, brain_fits)
-            new = list(decision["plan"])
-            why_s["brain"] = "all_fill_edge_proxy_no_reward"
+            # Only use observed facts. Unknown telemetry is not evidence
+            # of strong edge, low flow, or a verified reward opportunity.
+            policy = strategy_action({
+                "fair_fresh": prob is not None and not all(safety.values()),
+                "jump_pause": bool(pause),
+                "marginal_positive": bool(new),
+                "inventory_room": brain_fits(tuple(new)),
+                "eligible_candidates": bool(new),
+                # ACT only: facts from the brain's ONE learned store (the
+                # outcome record); with ACT off the policy sees exactly
+                # the facts above, as in PR #254
+                **(self.l5_brain_facts(slug) if L5_BRAIN_ACT else {}),
+            })
+            if new_block or account_block or not policy["qty_cap"]:
+                new = []
+            else:
+                # Restrictive overlay: cannot add a level or increase size.
+                eligible = [(s, p, min(q, D(policy["qty_cap"])))
+                            for s, p, q in new
+                            if any(p == touch[s] - k * tick
+                                   for k in policy["levels"])
+                            and min(q, D(policy["qty_cap"])) >=
+                                D(str(spec.get("min_qty") or 1))]
+                candidates = (p for k in range(len(eligible), 0, -1)
+                              for p in combinations(eligible, k))
+                decision = choose_plan(candidates, brain_evaluate, brain_fits)
+                new = list(decision["plan"])
+            why_s["brain"] = policy["action"] + ":" + policy["reason"]
             from src.pmus_rn1_adaptive_size import act_valid
             if not act_valid(new, _admitted, 1, BEST_BID_MAX_QTY):
                 # invariant: the brain only ever returns a sub-plan of

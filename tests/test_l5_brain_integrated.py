@@ -494,15 +494,19 @@ def test_act_drops_levels_whose_learned_adverse_selection_eats_the_edge(
     assert asd["basis"].startswith("learned_markout") and asd["n_eff"] == 40
     assert 0.07 < asd["usd"] < 0.076 and asd["weight"] == pytest.approx(
         40 / 70, abs=1e-3)
+    # PR #254's policy gets the fact "negative_markouts" -> "reduce":
+    # levels 1-3, one contract; the chooser then drops what still loses
+    assert e.l5_brain_facts(SLUG) == {"negative_markouts": True}
     e.step_market(SLUG)
-    assert resting(v) == [("YES", "0.45", "2"), ("YES", "0.46", "2")]
+    assert resting(v) == [("YES", "0.45", "1"), ("YES", "0.46", "1")]
     d = _lines(capsys, "L5_BRAIN_DECISION")[-1]
     assert d["act"]["why"] == "sub_plan" and d["decision_id"]
     used = d["act"]["learned_estimates_used"]["adverse_selection"]
     assert used and all(x["n_eff"] == 40 and x["weight"] > 0.5 and
                         x["bucket"].startswith("x") for x in used)
     lv = {x["px"]: x for x in d["act"]["per_level"]}
-    assert lv["0.48"]["sent_qty"] == "0" and lv["0.46"]["sent_qty"] == "2"
+    assert "0.48" not in lv                       # the policy removed it
+    assert lv["0.47"]["sent_qty"] == "0" and lv["0.46"]["sent_qty"] == "1"
     assert len(d["admitted"]) == 4 and len(d["chosen"]) == 2
 
 
@@ -709,13 +713,11 @@ def test_tactic_switch_needs_evidence_and_dwell_and_does_not_thrash():
            "mand": 9, "disc": 1, "fills": 0}
     assert AS.tactic_verdict(bad, 599.0, **kw)["to"] == "normal"    # dwell
     assert AS.tactic_verdict(dict(bad, n=7), 900.0, **kw)["to"] == "normal"
-    assert AS.tactic_verdict(bad, 900.0, **kw)["to"] == "deep_only"
+    assert AS.tactic_verdict(bad, 900.0, **kw)["to"] == "hold"
     assert AS.tactic_verdict(dict(bad, fills=1), 900.0, **kw)["to"] == \
         "normal"                                   # it filled: productive
     assert AS.tactic_verdict(dict(bad, rest_s=900.0), 900.0, **kw)["to"] \
         == "normal"                                # it rested: productive
-    assert AS.tactic_verdict(dict(bad, mode="deep_only"), 900.0, **kw)[
-        "to"] == "hold"
     hold = {"mode": "hold", "since": 1000.0}
     assert AS.tactic_verdict(hold, 1299.0, **kw)["to"] == "hold"
     assert AS.tactic_verdict(hold, 1300.0, **kw)["to"] == "normal"
@@ -999,35 +1001,32 @@ def test_unproductive_tactic_switches_with_act_and_only_logs_without(
     e.l5_brain_outcomes(now)
     assert e._brain_out.get("last_error") is None, e._brain_out
     t, = _lines(capsys, "L5_BRAIN_TACTIC")
-    assert t["executed"] is False and t["to"] == "deep_only"
+    assert t["executed"] is False and t["to"] == "hold"
     assert e.l5_brain_tactic(SLUG) == "normal"
     e.step_market(SLUG)
     assert len(resting(v)) == 4
-    # ACT on: the touch is no longer replenished
-    _reset(e, v)
-    e.b.m(SLUG)
+    # ACT on: the market is put on hold -- PR #254's policy gets the
+    # "churn" fact and adds nothing; what rests is kept, not replaced
+    for o in list(v.orders.values())[:1]:
+        o["open"] = False
+    for o in list(e.b.m(SLUG)["orders"].values())[:1]:
+        o["open"] = False
     monkeypatch.setattr(M, "L5_BRAIN_ACT", True)
     e.l5_brain_store()["tactic"][SLUG] = dict(rec)
     e.l5_brain_outcomes(now + 1)
     t, = _lines(capsys, "L5_BRAIN_TACTIC")
     assert t["executed"] is True and t["from"] == "normal"
-    assert e.l5_brain_tactic(SLUG) == "deep_only"
+    assert e.l5_brain_tactic(SLUG) == "hold"
+    assert e.l5_brain_facts(SLUG) == {"churn": True}
+    box["sent"].clear()
     e.step_market(SLUG)
-    assert [p for _s, p, _q in resting(v)] == ["0.45", "0.46", "0.47"]
-    d = _lines(capsys, "L5_BRAIN_DECISION")[-1]
-    assert d["act"]["why"] == "tactic_deep_only"
+    assert box["sent"] == [] and len(resting(v)) == 3     # kept, not refilled
     # no thrash: an immediate second review changes nothing
     e.l5_brain_outcomes(now + 2)
     assert _lines(capsys, "L5_BRAIN_TACTIC") == []
-    assert e.l5_brain_tactic(SLUG) == "deep_only"
-    # still unproductive after another dwell: hold (nothing new is sent)
-    e.l5_brain_store()["tactic"][SLUG].update(rec, mode="deep_only",
-                                              since=now - 700)
-    e.l5_brain_outcomes(now + 3)
     assert e.l5_brain_tactic(SLUG) == "hold"
-    _reset_orders = [o.update(open=False) for o in v.orders.values()]
-    for o in e.b.m(SLUG)["orders"].values():
-        o["open"] = False
-    box["sent"].clear()
+    # the hold ends by itself after L5_BRAIN_TACTIC_HOLD_S
+    e.l5_brain_outcomes(now + 2 + M.L5_BRAIN_TACTIC_HOLD_S)
+    assert e.l5_brain_tactic(SLUG) == "normal"
     e.step_market(SLUG)
-    assert box["sent"] == []
+    assert len(resting(v)) == 4
