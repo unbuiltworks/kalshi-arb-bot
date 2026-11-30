@@ -169,6 +169,16 @@ def supervise(state):
                  "ownership_ok", "market_allowed", "settlement_valid"):
         if state.get(gate) is not True:
             return result("block_new", gate)
+    return strategy_action(state)
+
+
+def strategy_action(state):
+    """Strategy preferences only. Caller retains all execution gates.
+    Never use this function as proof of authorization or safety.
+    """
+    def result(action, reason, levels=(), qty=0):
+        return {"action": action, "reason": reason,
+                "levels": levels, "qty_cap": qty}
     if state.get("fair_fresh") is not True:
         return result("refresh_or_rotate", "fair_unavailable")
     if state.get("request_pressure") is True:
