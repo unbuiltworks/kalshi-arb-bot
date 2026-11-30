@@ -109,3 +109,49 @@ def choose(sizes: Iterable[int], base: Any,
             r_["reward_usd_h_theoretical"] = round(rw[r_["qty"]], 6)
     return {"qty": D(pick), "why": "ev" if pick == q_ev else "reward_larger",
             "rows": rows, "label": LABEL}
+
+
+def choose_plan(plans, evaluate, fits, max_plans=256):
+    """Bounded, pure advisory for mutually exclusive joint quote plans.
+
+    Each plan is a tuple of (side, price, whole quantity) additions.
+    The caller supplies a coherent snapshot including held, resting and
+    uncertain inventory. fits(plan) must check the entire joint plan.
+    evaluate(plan) returns (trading_net_lower, payable_reward_increment,
+    capital_cost), all USD over the SAME horizon. Trading net includes
+    fill-conditioned adverse selection and fees. Unknown reward is None;
+    unknown trading economics or capital cost refuses the plan.
+    No order submission, cancellation, network access or state mutation.
+    Empty plan is the zero-increment baseline. Never rescue negative
+    trading economics with projected rewards in this initial policy.
+    """
+    from itertools import islice
+    best, best_score = (), D(0)
+    for raw in islice(plans, max(0, min(int(max_plans), 256))):
+        try:
+            plan = tuple((s, D(str(p)), D(str(q))) for s, p, q in raw)
+            if not plan or len(plan) > 8:
+                continue
+            if any(s not in ("YES", "NO") or not p.is_finite()
+                   or not q.is_finite() or not 0 < p < 1
+                   or q < 1 or q != q.to_integral_value()
+                   for s, p, q in plan):
+                continue
+            if len({(s, p) for s, p, q in plan}) != len(plan):
+                continue
+            if not fits(plan):
+                continue
+            trading, reward, capital = evaluate(plan)
+            trading, capital = D(str(trading)), D(str(capital))
+            reward = D(0) if reward is None else D(str(reward))
+            if not all(v.is_finite() for v in (trading, reward, capital)):
+                continue
+            if trading <= 0 or capital < 0 or trading - capital <= 0:
+                continue
+            score = trading + reward - capital
+            if score > best_score:
+                best, best_score = plan, score
+        except (ArithmeticError, ValueError, TypeError, KeyError):
+            continue
+    return {"plan": best, "net_lower": best_score,
+            "label": "advisory only; modeled incremental economics"}
