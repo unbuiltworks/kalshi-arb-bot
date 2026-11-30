@@ -168,6 +168,13 @@ tennis, so the TT activity effect is not replayable here.
   stress, lots and same are all identical in ORDER/FILL/CANCEL/release
   sequence and log-kind counts.
 - Unit tests: `tests/test_pmus_coherent_20261130.py`, 18 tests.
+- Full pytest: 7666 passed, 26 failed. The 26 failures are exactly the
+  known pre-existing set, with 0 new and 0 gone.
+- Clean image built from `deploy/pmus_spring_l5/Dockerfile`, with a CA-bundle
+  build variant that is not committed. The harness was run inside it, from a
+  throwaway pytest layer with harness and tests mounted read-only and no
+  network. AB_STRESS, AB_STRESS_LOTS and AB_STRESS_SAME all PASS, with the
+  same worst cases as on the host.
 
 ## 9. Remaining blockers
 
