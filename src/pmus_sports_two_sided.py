@@ -2072,6 +2072,27 @@ BEST_BID_AS_USD = _env_d("PMUS_BEST_BID_AS_USD", "0.01")
 BEST_BID_MIN_EDGE_USD = _env_d("PMUS_BEST_BID_MIN_EDGE_USD", "0.01")
 # hard ceiling on a best-bid order: min(PMUS_RN1_QTY, this), whole contracts
 BEST_BID_MAX_QTY = max(1, int(os.getenv("PMUS_BEST_BID_MAX_QTY") or "2"))
+# PMUS_BEST_BID_LEVELS: comma list of tick offsets behind the best bid at
+# which a bid rests per side ("0" = touch only, the single-bid behaviour;
+# "1,2,3" or "0,1,2,3" = a persistent ladder). Every level is admitted by
+# best_bid_admit at its OWN price and kept while admissible and safe; a
+# touch change never cancels a level. PMUS_BEST_BID_PROGRESSIVE=1: one bid
+# per side starting 2 ticks behind, stepping 1 tick toward the touch only
+# when that price is admissible (economics, not time); never crosses.
+# Either one forces the joint worst-case check (all resting + reserved +
+# uncertain filled, both sides) in final_gate.
+def _bb_levels(raw: Optional[str]) -> tuple:
+    try:
+        lv = sorted({max(0, int(x)) for x in str(raw or "0").split(",")
+                     if x.strip()})
+    except ValueError:
+        lv = [0]
+    return tuple(lv or [0])
+
+
+BEST_BID_LEVELS = _bb_levels(os.getenv("PMUS_BEST_BID_LEVELS"))
+BEST_BID_PROGRESSIVE = os.getenv("PMUS_BEST_BID_PROGRESSIVE",
+                                 "0").strip() == "1"
 if BEST_BID_MODE:
     RN1_ACTIVITY_SELECT = True
 # Defaults = the values frozen on the in-sample tape only (21 Nov;
@@ -9640,7 +9661,8 @@ class Engine:
             if c["unmatched"] > D(str(ucap)) + tol:
                 return "per_market_unpaired:%s>%s" % (
                     c["unmatched"], ucap)
-            if RN1_JOINT_EXPOSURE:
+            if RN1_JOINT_EXPOSURE or (BEST_BID_MODE and (
+                    BEST_BID_PROGRESSIVE or BEST_BID_LEVELS != (0,))):
                 jw = self.joint_exposure_why(mk, rest, sd, p, q, ucap)
                 if jw:
                     return jw
@@ -12943,6 +12965,11 @@ class Engine:
             if not (RN1.PX_MIN <= px <= RN1.PX_MAX) or px <= 0 or \
                     px >= cross[side]:
                 join[side] = dict(join[side], ok=False, why="bb_price_band")
+        if BEST_BID_PROGRESSIVE or BEST_BID_LEVELS != (0,):
+            self._rn1_best_bid_ladder(slug, mk, spec, bbo, tick, new_block,
+                                      account_block, now, pause, prob,
+                                      safety, touch, cross)
+            return
         # reconcile: one resting bid per side keeps its queue place
         stale, keep = [], {}
         opens = sorted(((oid, o) for oid, o in mk["orders"].items()
@@ -13055,6 +13082,148 @@ class Engine:
                 continue
             self.place(slug, side, tg["px"], tg["qty"],
                        "rn1_extend" if tg["role"] == "extend"
+                       else "rn1_open")
+
+    def _bb_ok_px(self, slug: str, prob: Any, side: str, px: D,
+                  cross: D) -> bool:
+        return RN1.PX_MIN <= px <= RN1.PX_MAX and D(0) < px < cross and \
+            self.best_bid_admit(prob, side, px, self.best_bid_reward_verified(
+                slug, side, px))["ok"]
+
+    def _rn1_best_bid_ladder(self, slug: str, mk: Dict[str, Any],
+                             spec: Mapping, bbo: Mapping, tick: D,
+                             new_block: Optional[str],
+                             account_block: Optional[str], now: float,
+                             pause: Optional[str], prob: Any,
+                             safety: Mapping[str, Optional[str]],
+                             touch: Mapping[str, D],
+                             cross: Mapping[str, D]) -> None:
+        """PMUS_BEST_BID_LEVELS / _PROGRESSIVE: several resting levels (or
+        one progressive bid) per side, each judged at its own price."""
+        prog = BEST_BID_PROGRESSIVE
+        levels = (2,) if prog else BEST_BID_LEVELS
+        stale, kept = [], {"YES": [], "NO": []}
+        step_to: Dict[str, D] = {}
+        opens = sorted(((oid, o) for oid, o in mk["orders"].items()
+                        if o.get("open")),
+                       key=lambda it: -D(str(it[1]["px"])))
+        for oid, o in opens:
+            side, opx = o["side"], D(str(o["px"]))
+            why = None
+            if safety.get(side):
+                why = "safety:" + str(safety[side])
+            elif len(kept[side]) >= len(levels):
+                why = "level_excess"
+            elif not self._bb_ok_px(slug, prob, side, opx, ONE + ONE):
+                why = "economic:admission_fails"
+            elif prog and not pause and opx + tick <= touch[side] and \
+                    self._bb_ok_px(slug, prob, side, opx + tick,
+                                   cross[side]):
+                why = "economic:progressive_step"
+                step_to[side] = opx + tick
+            if why is None:
+                kept[side].append(opx)
+                continue
+            stale.append((oid, o, why))
+        if stale:
+            before = (str(mk["pos"]["YES"]), str(mk["pos"]["NO"]))
+            for oid_, o_, why in stale:
+                log("BEST_BID_CANCEL", slug=slug, id=oid_, side=o_["side"],
+                    px=o_["px"], touch=str(touch[o_["side"]]), reason=why)
+                if RN1_CANCEL_LOG:
+                    self._rn1_cancel_log(slug, oid_, o_,
+                                         reason="best_bid:" + why)
+            self._cancel_prelogged = True
+            try:
+                self._cancel_legs(slug, [(a_, b_) for a_, b_, _w in stale])
+            finally:
+                self._cancel_prelogged = False
+            self.b.save()
+            if (str(mk["pos"]["YES"]), str(mk["pos"]["NO"])) != before or \
+                    any(o_.get("open") for _a, o_, _w in stale):
+                return
+        planned = [(o["side"], D(str(o["px"])),
+                    D(o["qty"]) - D(o.get("filled") or "0"), False)
+                   for o in mk["orders"].values() if o.get("open")]
+        other_x = self.rn1_campaign_exposure(exclude=slug)
+        new: list = []
+        why_s: Dict[str, Any] = {}
+        for side in ("YES", "NO"):
+            other = "NO" if side == "YES" else "YES"
+            if safety[side] or pause:
+                why_s[side] = safety[side] or "bb_pause:" + str(pause)
+                continue
+            free = len(levels) - len(kept[side])
+            if side in step_to:
+                cands = [step_to[side]]
+            else:
+                cands = [touch[side] - k * tick for k in levels]
+            for px in cands:
+                if free <= 0:
+                    break
+                if px in kept[side] or \
+                        not self._bb_ok_px(slug, prob, side, px, cross[side]):
+                    continue
+                partners = [p_ for s_, p_, l_, _c in planned
+                            if s_ == other and l_ > 0]
+                if D(mk["pos"][other]) > D(mk["pos"][side]):
+                    partners.append(D(mk["cost"][other]) /
+                                    D(mk["pos"][other]))
+                if partners and px + max(partners) > \
+                        D(str(RN1.PAIR_CAP)) + D("0.0000001"):
+                    why_s[side] = "bb_pair_cap"
+                    continue
+                qty = self.best_bid_qty(mk, side, px, planned,
+                                        spec.get("min_qty", 1))
+                while qty >= 1:
+                    c = RN1.committed(mk["pos"], mk["cost"],
+                                      planned + [(side, px, qty, False)])
+                    if other_x["spend"] + c["spend"] <= \
+                            RN1.TOTAL_SPEND_USD and other_x["unmatched"] + \
+                            c["unmatched"] <= RN1.TOTAL_UNMATCHED_USD:
+                        break
+                    qty -= 1
+                if qty < 1:
+                    why_s[side] = "bb_caps"
+                    continue
+                planned.append((side, px, qty, False))
+                new.append((side, px, qty))
+                free -= 1
+        key = json.dumps({"new": [[s_, str(p_), str(q_)]
+                                  for s_, p_, q_ in new],
+                          "kept": {s_: [str(p_) for p_ in v_]
+                                   for s_, v_ in kept.items()},
+                          "why": why_s}, sort_keys=True, default=str)
+        if mk.get("bb_logged") != key:
+            mk["bb_logged"] = key
+            log("BEST_BID_QUOTE", slug=slug, pos=mk["pos"], cost=mk["cost"],
+                bid=bbo["bid"], ask=bbo["ask"], block=new_block,
+                levels=list(levels), progressive=prog,
+                kept={s_: [str(p_) for p_ in v_] for s_, v_ in kept.items()},
+                new=[{"side": s_, "px": str(p_), "qty": str(q_)}
+                     for s_, p_, q_ in new], why=why_s,
+                source=(prob or {}).get("source"),
+                label="best-bid ladder decision; orders only if every gate "
+                      "and the submission lock allow")
+        y, n = D(mk["pos"]["YES"]), D(mk["pos"]["NO"])
+        if y == 0 and n == 0 and not new and \
+                not any(kept.values()) and not account_block:
+            idle = mk.setdefault("idle_since", now)
+            if now - float(idle) > 120.0 and \
+                    not any(o.get("open") for o in mk["orders"].values()):
+                mk["done"] = True
+                mk["released_flat"] = now
+                self.b.save()
+                log("released_flat_market", slug=slug, pos=mk["pos"],
+                    bid=bbo["bid"], ask=bbo["ask"], mode="best_bid",
+                    idle_s=round(now - float(idle), 1),
+                    reselectable=RN1_RESELECT)
+            return
+        mk.pop("idle_since", None)
+        for side, px, qty in new:
+            o_ = "NO" if side == "YES" else "YES"
+            self.place(slug, side, px, qty,
+                       "rn1_extend" if D(mk["pos"][side]) > D(mk["pos"][o_])
                        else "rn1_open")
 
     def step_market(self, slug: str) -> None:

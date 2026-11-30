@@ -352,3 +352,154 @@ def test_stress_fills_cancels_uncertain_never_exceed_caps(bb, monkeypatch):
     assert crashed, placed
     assert placed >= 5, placed
     assert D(str(mk["pos"]["YES"])) + D(str(mk["pos"]["NO"])) > 0
+
+
+# ------------------------------------------------- ladder / progressive
+def test_levels_parse():
+    assert M._bb_levels(None) == (0,)
+    assert M._bb_levels("0") == (0,)
+    assert M._bb_levels("3,1,2") == (1, 2, 3)
+    assert M._bb_levels("x") == (0,)
+    import os
+    if os.getenv("PMUS_BEST_BID_LEVELS") is None:
+        assert M.BEST_BID_LEVELS == (0,) and not M.BEST_BID_PROGRESSIVE
+
+
+def test_ladder_c_places_each_level(bb, monkeypatch):
+    e, v, _ = bb
+    monkeypatch.setattr(M, "BEST_BID_LEVELS", (1, 2, 3))
+    e.step_market(SLUG)
+    assert resting(v) == [("YES", "0.45", "2"), ("YES", "0.46", "2"),
+                          ("YES", "0.47", "2")]
+
+
+def test_ladder_touch_change_keeps_levels(bb, monkeypatch, capsys):
+    e, v, _ = bb
+    monkeypatch.setattr(M, "BEST_BID_LEVELS", (0, 1, 2, 3))
+    e.step_market(SLUG)
+    ids = {k for k, o in v.orders.items() if o["open"]}
+    assert len(ids) == 4
+    v.bid, v.ask = D("0.46"), D("0.48")        # touch drops 2 ticks
+    e.step_market(SLUG)
+    assert ids <= {k for k, o in v.orders.items() if o["open"]} or \
+        all(v.orders[k]["open"] for k in ids)
+    assert "BEST_BID_CANCEL" not in capsys.readouterr().out
+
+
+def test_ladder_cancels_only_inadmissible_level(bb, monkeypatch):
+    e, v, box = bb
+    monkeypatch.setattr(M, "BEST_BID_LEVELS", (0, 1, 2, 3))
+    e.step_market(SLUG)
+    box["prob"] = dict(PROB, lo=D("0.49"))     # .47 and below still ok
+    e.step_market(SLUG)
+    px = sorted(p for s, p, _q in resting(v))
+    assert "0.48" not in px and {"0.45", "0.46", "0.47"} <= set(px)
+
+
+def test_ladder_replenishes_a_filled_level(bb, monkeypatch):
+    e, v, _ = bb
+    monkeypatch.setattr(M, "BEST_BID_LEVELS", (1, 2))
+    e.step_market(SLUG)
+    for o in v.orders.values():
+        if o["open"] and str(o["px"]) == "0.47":
+            o["filled"], o["open"] = o["qty"], False
+    e.step_market(SLUG)
+    e.step_market(SLUG)
+    assert ("YES", "0.47", "2") in resting(v)
+
+
+def test_progressive_steps_only_when_admissible(bb, monkeypatch, capsys):
+    e, v, box = bb
+    monkeypatch.setattr(M, "BEST_BID_PROGRESSIVE", True)
+    box["prob"] = dict(PROB, lo=D("0.49"))     # .46 ok, .47 ok, .48 not
+    e.step_market(SLUG)
+    assert resting(v) == [("YES", "0.46", "2")]
+    e.step_market(SLUG)
+    e.step_market(SLUG)
+    assert resting(v) == [("YES", "0.47", "2")]
+    e.step_market(SLUG)
+    assert resting(v) == [("YES", "0.47", "2")]      # .48 not admissible
+    assert "economic:progressive_step" in capsys.readouterr().out
+
+
+def test_progressive_never_crosses(bb, monkeypatch):
+    e, v, box = bb
+    monkeypatch.setattr(M, "BEST_BID_PROGRESSIVE", True)
+    box["prob"] = dict(PROB, lo=D("0.70"), hi=D("0.72"))
+    for _ in range(8):
+        e.step_market(SLUG)
+    for s, p, _q in resting(v):
+        assert s != "YES" or D(p) <= v.bid
+
+
+def test_ladder_forces_joint_check(bb, monkeypatch):
+    e, v, _ = bb
+    monkeypatch.setattr(M, "BEST_BID_LEVELS", (0, 1))
+    monkeypatch.setattr(M, "RN1_JOINT_EXPOSURE", False)
+    called = []
+    real = e.joint_exposure_why
+    monkeypatch.setattr(e, "joint_exposure_why",
+                        lambda *a, **k: called.append(1) or real(*a, **k))
+    e.step_market(SLUG)
+    assert called
+
+
+def test_stress_ladder_d_never_exceeds_caps(bb, monkeypatch):
+    """Config D (0,1,2,3): random fills/partials, touch and fair moves, a
+    crash mid-send. Filled + every resting level + reserved stays inside
+    the per-market spend and unpaired caps and the joint worst case inside
+    the loss capacity after every step."""
+    import random
+    from tests.test_pmus_durable_reservations import Died
+    e, v, box = bb
+    monkeypatch.setattr(M, "BEST_BID_LEVELS", (0, 1, 2, 3))
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", D("6.50"))
+    cap_s, cap_u = D("12"), D("4")
+    monkeypatch.setattr(R, "PER_MARKET_USD", cap_s)
+    monkeypatch.setattr(R, "RESIDUAL_CAP_USD", cap_u)
+    monkeypatch.setattr(e, "pilot_block", lambda: None)
+    e.since = 0
+    rnd = random.Random(5)
+    placed, crashed = 0, False
+    for i in range(150):
+        r = rnd.random()
+        if r < 0.3:
+            op = [o for o in v.orders.values() if o["open"]]
+            for o in rnd.sample(op, min(len(op), rnd.randint(1, 3))):
+                if rnd.random() < 0.6:
+                    o["filled"], o["open"] = o["qty"], False
+                else:
+                    o["filled"] = D(1)
+        elif r < 0.5:
+            b = D(rnd.choice(["0.42", "0.44", "0.46", "0.48", "0.50"]))
+            v.bid, v.ask = b, b + D("0.02")
+        elif r < 0.6:
+            lo_ = D(rnd.choice(["0.38", "0.43", "0.47", "0.54", "0.58"]))
+            box["prob"] = dict(PROB, lo=lo_, hi=lo_ + D("0.02"))
+        if i == 90:
+            real = v.place
+
+            def die(*a, **k):
+                v.place = real
+                raise Died()
+            v.place = die
+        n0 = v.n
+        try:
+            e.step_market(SLUG)
+        except Died:
+            crashed = True
+        placed += v.n - n0
+        mk = e.b.m(SLUG)
+        legs = [(o["side"], D(str(o["px"])),
+                 D(str(o["qty"])) - D(str(o.get("filled") or 0)))
+                for o in mk["orders"].values() if o.get("open")]
+        legs += [(x["side"], D(str(x["px"])), D(str(x["qty"])))
+                 for x in e.reserved_orders(SLUG)]
+        jw = R.joint_worst(mk["pos"], mk["cost"], legs)
+        assert jw["spend"] <= cap_s + D("0.0001"), (i, jw)
+        assert R.unmatched_usd(mk["pos"], mk["cost"]) <= cap_u, i
+        assert D(e.risk_report()["campaign_loss_capacity_usd"]) >= 0, i
+        assert sum(1 for o in mk["orders"].values() if o.get("open")) <= 8
+        for o in mk["orders"].values():
+            assert D(str(o["qty"])) <= 2
+    assert crashed and placed >= 10, (crashed, placed)

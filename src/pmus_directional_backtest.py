@@ -486,7 +486,13 @@ class Market:
             self.decisions["not_open"] += 1
             return
         if self.policy.get("best_bid"):
-            self._best_bid(f, t, tick, mid, pause_ticks is not None)
+            self._bb_reward_time(f, dt)
+            if self.policy.get("bb_levels") or \
+                    self.policy.get("bb_progressive"):
+                self._best_bid_ladder(f, t, tick, mid,
+                                      pause_ticks is not None)
+            else:
+                self._best_bid(f, t, tick, mid, pause_ticks is not None)
             return
         if mid is not None:
             need0 = D(str(self.policy.get("ev_fill_loss", "0"))) + \
@@ -805,6 +811,125 @@ class Market:
         self._replace(targets, t)
 
     # ------------------------------------------------ PMUS_BEST_BID_MODE
+    def _bb_reward_time(self, f: dict, dt: float) -> None:
+        """THEORETICAL qualifying time: resting contract-seconds within
+        bb_reward_band of the venue mid (no reward dollars: none are
+        verified)."""
+        band = D(str(self.policy.get("bb_reward_band", "0.03")))
+        vm = (f["yes_bid"] + f["yes_ask"]) / 2
+        q = ZERO
+        for o in self.orders.values():
+            m_ = vm if o["side"] == "YES" else ONE - vm
+            if m_ - o["px"] <= band:
+                q += o["left"]
+        self.decisions["bb_qual_contract_s"] += int(float(q) * dt)
+
+    def _best_bid_ladder(self, f: dict, t: float, tick: D,
+                         mid: Optional[D], paused: bool) -> None:
+        """Engine _rn1_best_bid_ladder on a recorded frame."""
+        prog = bool(self.policy.get("bb_progressive"))
+        levels = (2,) if prog else tuple(self.policy["bb_levels"])
+        touch = {"YES": f["yes_bid"], "NO": ONE - f["yes_ask"]}
+        cross = {"YES": f["yes_ask"], "NO": ONE - f["yes_bid"]}
+        margin = tick * int(self.sim["guard_margin_ticks"])
+        cap_s = D(str(self.policy.get("bb_per_market_usd", "12")))
+        cap_u = D(str(self.policy.get("bb_unpaired_usd", "10")))
+        qmax = min(int(self.policy.get("bb_qty", 2)),
+                   int(self.policy.get("bb_max_qty", 2)))
+        pmin = D(str(PRODUCTION_CFG["px_min"]))
+        pmax = D(str(PRODUCTION_CFG["px_max"]))
+
+        def ok(s_, px, cr=ONE + ONE):
+            return pmin <= px <= pmax and ZERO < px < cr and \
+                self._bb_admit(s_, px)
+        targets: Dict[tuple, dict] = {}
+        self._why = {}
+        planned: list = []
+        for s in ("YES", "NO"):
+            safety = None
+            if mid is None or self._fair_side(s, True) is None:
+                safety = "no_fair"
+            elif touch[s] > (mid if s == "YES" else ONE - mid) - margin:
+                safety = "guard"
+            elif not self.allow_new:
+                safety = "no_slot"
+            mine = sorted(((k, o) for k, o in self.orders.items()
+                           if k[0] == s), key=lambda it: -it[1]["px"])
+            kept_px, used = [], set()
+            step_to = None
+            for k, o in mine:
+                why = None
+                if safety:
+                    why = "safety:" + safety
+                elif len(kept_px) >= len(levels):
+                    why = "level_excess"
+                elif not ok(s, o["px"]):
+                    why = "economic:admission_fails"
+                elif prog and not paused and o["px"] + tick <= touch[s] \
+                        and ok(s, o["px"] + tick, cross[s]):
+                    why = "economic:progressive_step"
+                    step_to = o["px"] + tick
+                if why:
+                    self.decisions["bb_cancel:" + why] += 1
+                    continue
+                kept_px.append(o["px"])
+                used.add(k[1])
+                targets[k] = {"side": s, "px": o["px"], "qty": o["left"],
+                              "role": o["role"], "level": k[1]}
+                planned.append((s, o["px"], o["left"], False))
+            if safety or paused:
+                self.decisions["bb_refused:" + (safety or "pause")] += 1
+                continue
+            free = len(levels) - len(kept_px)
+            cands = [step_to] if step_to is not None else \
+                [touch[s] - k_ * tick for k_ in levels]
+            o_ = "NO" if s == "YES" else "YES"
+            slot = 0
+            for px in cands:
+                if free <= 0:
+                    break
+                if px in kept_px or not ok(s, px, cross[s]):
+                    continue
+                partners = [p_ for s_, p_, _q, _c in planned if s_ == o_]
+                if self.pos[o_] > self.pos[s]:
+                    partners.append(self.cost[o_] / self.pos[o_])
+                if partners and px + max(partners) > \
+                        D(str(self.policy.get("bb_pair_cap", "0.97"))):
+                    self.decisions["bb_pair_cap"] += 1
+                    continue
+                q = D(qmax)
+                while q >= 1:
+                    c = RN1.committed(self.pos, self.cost,
+                                      planned + [(s, px, q, False)])
+                    if c["spend"] <= cap_s and c["unmatched"] <= cap_u:
+                        break
+                    q -= 1
+                if q < 1:
+                    self.decisions["bb_market_caps"] += 1
+                    continue
+                while slot in used:
+                    slot += 1
+                used.add(slot)
+                targets[(s, slot)] = {"side": s, "px": px, "qty": q,
+                                      "role": "extend" if self.pos[s] >
+                                      self.pos[o_] else "open",
+                                      "level": slot}
+                planned.append((s, px, q, False))
+                free -= 1
+        if self.campaign_room is not None:
+            room = self.campaign_room
+            for k_ in sorted(targets, key=lambda k: (k not in self.orders,
+                                                     k)):
+                c_ = D(str(targets[k_]["px"])) * D(str(targets[k_]["qty"]))
+                if k_ not in self.orders and c_ > room:
+                    del targets[k_]
+                    self.decisions["campaign_cap"] += 1
+                else:
+                    room -= c_
+        if self.risk is not None:
+            targets = self.risk.filter(self, targets, t)
+        self._replace(targets, t)
+
     def _bb_admit(self, s: str, px: D) -> bool:
         """engine Engine.best_bid_admit: conservative settled fair - px -
         maker fee (0 here) - AS allowance + confirmed reward (0) >= min."""
