@@ -202,3 +202,28 @@ def strategy_action(state):
     if state.get("low_fill_flow") is True:
         return result("test_competitive", "low_flow", (0, 1), 1)
     return result("baseline", "normal", (0, 1, 2, 3), 2)
+
+
+def fill_economics(fills, minimum=20):
+    """Bounded empirical adverse-selection estimate from mature markouts.
+    Input: most recent same-regime per-contract markouts in USD, net of
+    acquisition price. Unknown or insufficient observations -> None.
+    This is descriptive, not a settlement EV or independent fair model.
+    """
+    from collections import deque
+    rows = []
+    for raw in deque(fills, maxlen=128):
+        try:
+            v = D(str(raw))
+            if v.is_finite() and -1 <= v <= 1:
+                rows.append(v)
+        except (ArithmeticError, ValueError, TypeError):
+            continue
+    if len(rows) < max(20, minimum):
+        return None
+    mean = sum(rows, D(0)) / len(rows)
+    variance = sum(((v - mean) ** 2 for v in rows), D(0)) / (len(rows) - 1)
+    lower = mean - D("2") * (variance / len(rows)).sqrt()
+    return {"n": len(rows), "mean": mean, "lower_diagnostic": lower,
+            "negative_markouts": mean < 0,
+            "label": "descriptive markouts; correlated fills limit inference"}
