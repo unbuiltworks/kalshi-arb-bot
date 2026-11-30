@@ -409,7 +409,10 @@ def flush(engine: Any, log: Any) -> int:
             phase=mk.get("phase_now"), batch=len(sent),
             id_verified=True, rejected=chk["rejected"] or None,
             **(engine.rl_order_meta(c["slug"], c["side"], c["px"])
-               if hasattr(engine, "rl_order_meta") else {}))
+               if hasattr(engine, "rl_order_meta") else {}),
+            **(engine.rn1_size_meta(mk, c["side"], c["px"], c["qty"],
+                                    c["stage"])
+               if hasattr(engine, "rn1_size_meta") else {}))
         n += 1
     engine.b.save()
     engine.batch_stats = dict(getattr(engine, "batch_stats", None) or {})

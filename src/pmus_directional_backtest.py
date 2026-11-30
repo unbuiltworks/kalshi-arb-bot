@@ -112,6 +112,12 @@ SIM_DEFAULTS: Dict[str, Any] = {
     # {"slots": N, "stop": usd, "unpaired": usd, "alloc": bool,
     #  "sel_s": 20, "margin": 0.25, "fraction": 0.9, "armed_hold_s": 60}
     "scale": None,
+    # ACTIVITY-AWARE SLOTS (engine PMUS_RN1_ACTIVITY_SELECT; None = off):
+    # a market whose recorded book showed neither a traded-volume increase
+    # nor a BBO change for activity_s may not TAKE a free slot, and a flat
+    # holder with nothing filled-and-unpaired that is inactive that long
+    # yields its slot when an active market is waiting (its bids die).
+    "activity_s": None,
 }
 
 
@@ -1381,14 +1387,38 @@ def run(frames_by_slug: Mapping[str, List[dict]],
     unp_int, unp_peak, commit_peak = 0.0, ZERO, ZERO
     gap_s = s.get("max_gap_s")
     hole_s = 0.0
+    act_s = s.get("activity_s")
+    act_first: Dict[str, float] = {}
+    act_chg: Dict[str, float] = {}
+    act_prev: Dict[str, tuple] = {}
+    act_yields = 0
+
+    def _active(sl: str, now: float) -> bool:
+        c_ = act_chg.get(sl)
+        if c_ is not None and now - c_ <= float(act_s):
+            return True
+        # unknown (observed for less than act_s) counts as active
+        return now - act_first.get(sl, now) < float(act_s) and c_ is None
     for t, slug, f in events:
         m = mk[slug]
+        if act_s:
+            k_ = (f.get("yes_bid"), f.get("yes_ask"))
+            v_ = f.get("vol")
+            pv = act_prev.get(slug)
+            act_first.setdefault(slug, t)
+            if pv is not None and (pv[0] != k_ or (
+                    v_ is not None and pv[1] is not None and v_ > pv[1])):
+                act_chg[slug] = t
+            act_prev[slug] = (k_, v_ if v_ is not None else
+                              (pv[1] if pv else None))
         m.fills_at(f)
         if kmax is not None:
             for sl in [sl for sl in holders if last_t.get(sl, t) < t]:
                 del holders[sl]                # game over: slot freed
             m.allow_new = (slug in holders or len(holders) < int(kmax)) \
                 and t >= cool.get(slug, 0.0)
+            if act_s and slug not in holders and not _active(slug, t):
+                m.allow_new = False
             ns0 = m.decisions.get("no_slot", 0)
         if cu is not None:
             m.campaign_room = cu - sum(out_cost.values(), ZERO) - (
@@ -1530,6 +1560,19 @@ def run(frames_by_slug: Mapping[str, List[dict]],
                 del holders[slug]
                 cool[slug] = t + float(s.get("rotate_cooldown_s", 60.0))
                 rotations += 1
+            elif act_s and y_ == 0 and n_ == 0 and \
+                    not _active(slug, t) and \
+                    not any(o["role"] == "complete" for o in
+                            m.orders.values()) and \
+                    any(t - wt <= 30.0 and _active(sl, t)
+                        for sl, wt in want_t.items()
+                        if sl != slug and sl not in holders):
+                # ACTIVITY: a flat, inactive holder yields to an active
+                # waiting market
+                m._replace({}, t)
+                del holders[slug]
+                cool[slug] = t + float(s.get("rotate_cooldown_s", 60.0))
+                act_yields += 1
             elif m.orders or not settled_ok:
                 holders[slug] = t
             elif t - holders[slug] >= float(s["release_idle_s"]):
@@ -1588,7 +1631,7 @@ def run(frames_by_slug: Mapping[str, List[dict]],
                "peak_resting_opening_orders": restn_peak,
                "peak_committed_usd": str(commit_peak),
                "slot_occupancy": round(slot_s / span, 3) if span else 0.0,
-               "rotations": rotations,
+               "rotations": rotations, "activity_yields": act_yields,
                **({"scale": {"swaps": sc_swaps, **dict(risk.stats),
                              "realized": str(risk.realized),
                              "peak_worst_usd": str(risk.peak_worst),

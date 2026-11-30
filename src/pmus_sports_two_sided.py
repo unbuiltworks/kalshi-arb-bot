@@ -1972,6 +1972,58 @@ RN1_ARMED_BAND_RELEASE = os.getenv("PMUS_RN1_ARMED_BAND_RELEASE",
 # directional ladder is judged with a minimum and step of one contract
 # (and any non-integral result is floored; < 1 drops the level).
 RN1_WHOLE_QTY = os.getenv("PMUS_RN1_WHOLE_QTY", "0").strip() == "1"
+# ---- COHERENT CONTROLLER PASS (30 Nov; every flag default 0 = off) ----
+# analysis/l5/sports/COHERENT_CONTROLLER_20261130.md has the evidence.
+# PMUS_RN1_AS_SINGLE_UNC: PMUS_RN1_ADAPTIVE_SIZE judged each size against
+# min(fair_conservative, ref) - need, while with PMUS_RN1_ADAPTIVE_EDGE the
+# need ALREADY contains AE_UNC_K * (mid - fair_conservative) and the gate
+# (rn1_trading_first_why) judges against the mid. The band width was charged
+# twice in sizing only (prod 30 Nov 00:50-04:27Z: 23 of 794 side
+# evaluations admitted by the gate had no EV-positive size because of it).
+# With the flag the size EV uses the gate's own reference (ref - need):
+# one uncertainty charge, the same test the gate applies.
+RN1_AS_SINGLE_UNC = os.getenv("PMUS_RN1_AS_SINGLE_UNC", "0").strip() == "1"
+# PMUS_RN1_SIZE_TRACE: the ORDER line of an RN1 opening/extension carries
+# size_trace = the economic size chain for that side (RN1 QTY, phase qty,
+# pause minimum, adaptive-size pick and why, after the campaign caps, the
+# ladder level) next to the submitted qty, so decision vs submission is
+# auditable. Logging only.
+RN1_SIZE_TRACE = os.getenv("PMUS_RN1_SIZE_TRACE", "0").strip() == "1"
+# PMUS_RN1_ACTIVITY_SELECT: selection prefers markets whose venue book
+# shows ACTIVITY -- the venue's sharesTraded rose, or the BBO moved, within
+# PMUS_RN1_ACTIVITY_S (default 900 s) -- over markets observed that long
+# with neither (inactive), unknown in between. Observations are the listing
+# BBO selection already reads and any /bbo read the engine already makes
+# (no extra request). With every slot taken, an ACTIVE candidate that could
+# take a slot makes ONE flat, inactive slot holder (no contracts, no
+# completion resting) yield through the ordinary cancel path (as the
+# live-first yield does). A market holding contracts is never preempted.
+# Selection only: every bid still passes every gate and cap.
+RN1_ACTIVITY_SELECT = os.getenv("PMUS_RN1_ACTIVITY_SELECT",
+                                "0").strip() == "1"
+RN1_ACTIVITY_S = float(os.getenv("PMUS_RN1_ACTIVITY_S") or "900")
+# PMUS_RN1_DISTANT_ELASTIC (needs PMUS_RN1_LIVE_FIRST): the distant cap
+# (PMUS_RN1_DISTANT_MAX_SLOTS) becomes a priority rule instead of a hard
+# floor on idle capacity: a distant candidate beyond the cap may take a
+# FREE slot when no live/near candidate in this selection pass could take
+# it; and a live/near candidate that could take a slot makes a flat
+# distant market BEYOND the cap yield (no positive reward estimate needed
+# for that excess slot). Within the cap the existing rules are unchanged.
+RN1_DISTANT_ELASTIC = os.getenv("PMUS_RN1_DISTANT_ELASTIC",
+                                "0").strip() == "1"
+# PMUS_RN1_RL_FAIR_FIRST: a reward-led candidate without an independent
+# fair (rl_band None) is rejected BEFORE it consumes one of the cycle's
+# PMUS_RN1_REWARD_LED_BOOKS fresh book reads, so candidates that can be
+# priced are reached. The fair rule itself is unchanged (never lowered).
+RN1_RL_FAIR_FIRST = os.getenv("PMUS_RN1_RL_FAIR_FIRST", "0").strip() == "1"
+# PMUS_RN1_RL_ATTRIB_ALL_LANES: a reward-programme market selected by the
+# TRADING-LED lane counts its qualifying two-sided presence: its programme
+# (maxSpread) is taken from reward-led discovery when the market record has
+# none, its trading_led lane appears in the per-market report, and lane
+# presence is reported for both lanes separately (never summed; THEORETICAL
+# qualifying time, not a credit).
+RN1_RL_ATTRIB_ALL_LANES = os.getenv("PMUS_RN1_RL_ATTRIB_ALL_LANES",
+                                    "0").strip() == "1"
 # Defaults = the values frozen on the in-sample tape only (21 Nov;
 # analysis/l5/sports/throughput/FOUR_MARKET_TUNE_20261129.txt).
 RN1_SLOT_ROTATE_MARGIN_USD = _env_d("PMUS_RN1_SLOT_ROTATE_MARGIN_USD", "0.02")
@@ -3710,6 +3762,10 @@ class Venue:
             if hit is not None:
                 return hit
         md = (self.gget(f"/v1/markets/{slug}/bbo") or {}).get("marketData") or {}
+        if md.get("sharesTraded") is not None:
+            # PMUS_RN1_ACTIVITY_SELECT reads it; nothing else does
+            self.__dict__.setdefault("_traded", {})[slug] = (
+                time.time(), md.get("sharesTraded"))
         b, a = self.q1._d(md.get("bestBid")), self.q1._d(md.get("bestAsk"))
         if b is None or a is None:
             return None
@@ -4649,7 +4705,15 @@ class Engine:
         fresh_left = RL.BOOKS_PER_CYCLE
         ranked = []
         rejected: Dict[str, int] = {}
+        if RN1_RL_ATTRIB_ALL_LANES:
+            self._rl_pers = dict(pers)
         for s in cands:
+            if RN1_RL_FAIR_FIRST and self.rl_band(s) is None:
+                # PMUS_RN1_RL_FAIR_FIRST: no fresh book read is spent on a
+                # market that cannot be priced (same rule as rl_qualify)
+                rejected["no_independent_fair"] = \
+                    rejected.get("no_independent_fair", 0) + 1
+                continue
             hit = cache.get(s)
             if not (hit and time.monotonic() - hit[0] < RL.SCORE_TTL_S):
                 if fresh_left <= 0:
@@ -4752,6 +4816,13 @@ class Engine:
                 if m["qual"]:
                     ln["qual_s"] += dt
             ms = (mk.get("reward") or {}).get("maxSpread")
+            if ms is None and RN1_RL_ATTRIB_ALL_LANES:
+                # a programme market held by the trading-led lane: its
+                # programme comes from reward-led discovery
+                ms = ((getattr(self, "_rl_pers", None) or {}).get(slug)
+                      or {}).get("maxSpread")
+            if ms is not None and RN1_RL_ATTRIB_ALL_LANES:
+                m["programme"] = True
             q = RL.qualifying({k: o for k, o in orders.items()
                                if o["lane"] == lane}, bbo, ms)
             was = m["qual"] and prev == lane
@@ -4770,6 +4841,22 @@ class Engine:
         """Lane-level qualifying presence across markets: the reward-led
         lane counts as present while ANY reward-led market qualifies, so a
         roll from one match to the next shows up as one gap."""
+        if RN1_RL_ATTRIB_ALL_LANES:
+            # trading-led programme markets: their own record, never summed
+            # with the reward-led lane
+            lt = self.__dict__.setdefault("_rl_lane_tl", {
+                "t": now, "qual": False, "qual_s": 0.0})
+            dt_ = min(max(0.0, now - lt["t"]), self.RL_DT_CAP_S)
+            if lt["qual"]:
+                lt["qual_s"] += dt_
+            mks_ = self.b.d.get("markets") or {}
+            lt["qual"] = any(
+                (m_.get("rl_metrics") or {}).get("qual") and
+                (m_.get("rl_metrics") or {}).get("lane") == "trading_led"
+                and (m_.get("rl_metrics") or {}).get("programme")
+                for s_, m_ in mks_.items()
+                if s_ in set(self.sports_active()))
+            lt["t"] = now
         ln = self.__dict__.setdefault("_rl_lane", {
             "t": now, "qual": False, "qual_s": 0.0, "since": now,
             "unqual_since": None, "gaps": 0, "gap_max_s": 0.0,
@@ -4789,6 +4876,34 @@ class Engine:
         if not q and ln["qual"]:
             ln["unqual_since"] = now
         ln["qual"], ln["t"] = q, now
+
+    def rn1_size_meta(self, mk: Mapping[str, Any], side: str, px: Any,
+                      qty: Any, stage: Any) -> Dict[str, Any]:
+        """PMUS_RN1_SIZE_TRACE: {} off (the ORDER line is unchanged); else
+        the side's economic size chain beside the submitted qty. Openings
+        and extensions only; never raises."""
+        if not RN1_SIZE_TRACE or is_completion_stage(stage) or \
+                str(stage or "") not in ("rn1_open", "rn1_extend"):
+            return {}
+        try:
+            sz = dict(mk.get("_sz") or {})
+            ad = (sz.get("adaptive") or {}).get(side) or {}
+            dec = (sz.get("after_caps") or {}).get(side)
+            lv = [str(l_.get("qty")) for l_ in (mk.get("_sz_ladder") or [])
+                  if l_.get("side") == side and str(l_.get("px")) == str(px)]
+            return {"size_trace": {
+                "rn1_qty": sz.get("rn1_qty"),
+                "phase_qty": sz.get("phase_qty"),
+                "quote_qty": sz.get("quote_qty"),
+                "qty_side": (sz.get("qty_side") or {}).get(side),
+                "paused": sz.get("paused"),
+                "adaptive_base": ad.get("base"),
+                "adaptive_qty": ad.get("qty"), "adaptive_why": ad.get("why"),
+                "decision_qty": dec, "ladder_qty": lv[0] if lv else None,
+                "submitted_qty": str(qty),
+                "label": "size chain; diagnostic only"}}
+        except Exception:                                 # noqa: BLE001
+            return {}
 
     def rl_order_meta(self, slug: str, side: str, px: Any) -> Dict[str, Any]:
         """Extra ORDER-line fields with PMUS_RN1_REWARD_LED on ({} off, so
@@ -4843,12 +4958,14 @@ class Engine:
                 tot["resting_contract_hours"] += ln["resting_ch"]
                 tot["filled_contracts"] += fl[name]
                 tot["qualifying_s"] += ln["qual_s"]
-                if name != "reward_led":
+                if name != "reward_led" and not (
+                        RN1_RL_ATTRIB_ALL_LANES and m.get("programme")):
                     continue
                 rch = ln["resting_ch"]
                 now_q = bool(m["qual"]) and m.get("lane") == name
                 per.append({
                     "slug": s, "category": RL.category(s),
+                    **({"lane": name} if RN1_RL_ATTRIB_ALL_LANES else {}),
                     "held_now": bool(mk.get("reward_led")) and
                     not mk.get("done"),
                     "qualifying_s": round(ln["qual_s"], 1),
@@ -4875,6 +4992,12 @@ class Engine:
                                       else v) for k, v in lp.items()
                                   if k in ("qual", "qual_s", "gaps",
                                            "gap_max_s", "gap_last_s")},
+                **({"trading_led_programme_presence": {
+                    k: (round(v, 1) if isinstance(v, float) else v)
+                    for k, v in dict(getattr(self, "_rl_lane_tl", None)
+                                     or {}).items() if k in ("qual",
+                                                             "qual_s")}}
+                   if RN1_RL_ATTRIB_ALL_LANES else {}),
                 "label": RL.LABEL}
 
     def rl_make_room(self, rl_score: float) -> bool:
@@ -7886,7 +8009,8 @@ class Engine:
         self.b.save()
         log("ORDER", slug=slug, side=side, px=px, qty=qty, stage=stage,
             order_id=oid, phase=mk.get("phase_now"),
-            **self.rl_order_meta(slug, side, px))
+            **self.rl_order_meta(slug, side, px),
+            **self.rn1_size_meta(mk, side, px, qty, stage))
 
     # ------------------------------------------------ crypto reward lane
     # Decisions, limits and accounting: src/pmus_crypto_rewards.py (pure).
@@ -9919,7 +10043,11 @@ class Engine:
                 nd = self.rn1_tf_need(mk, side, pri + q, prob, slug)
                 rew = D(str((nd.get("adaptive") or {}).get(
                     "reward_credit") or 0))
-                ref = min(D(str(nd["fair_c"])), D(str(nd["ref"])))
+                if RN1_AS_SINGLE_UNC and RN1_ADAPTIVE_EDGE:
+                    # the gate's own test: ref (mid) - need (unc once)
+                    ref = D(str(nd["ref"]))
+                else:
+                    ref = min(D(str(nd["fair_c"])), D(str(nd["ref"])))
                 return D(q) * (ref - pxd - (D(str(nd["need"])) + rew))
 
             per = self.rn1_reward(slug)
@@ -11764,6 +11892,11 @@ class Engine:
             pq = self.rl_qty(slug, mk, bbo, pq)  # PMUS_RN1_REWARD_LED
         if pq != D(str(RN1.QTY)):
             qcfg["qty"] = pq
+        if RN1_ACTIVITY_SELECT:
+            self.act_note(slug, bbo.get("bid"), bbo.get("ask"))
+        if RN1_SIZE_TRACE:
+            mk["_sz"] = {"rn1_qty": str(RN1.QTY), "phase_qty": str(pq),
+                         "phase": ph.get("phase")}
         if RN1_TOUCH_EV:
             # per-side placement by reward-adjusted marginal EV, on the
             # same function the selection used (see RN1_TOUCH_EV)
@@ -11856,6 +11989,13 @@ class Engine:
             _qs = dict(qcfg.get("qty_side") or {})
             _qs[_sd] = min(D(str(_qs.get(_sd, _mq))), _mq)
             qcfg["qty_side"] = _qs
+        if RN1_SIZE_TRACE:
+            _sz = mk.setdefault("_sz", {})
+            _sz["quote_qty"] = str(qcfg.get("qty", RN1.QTY))
+            _sz["paused"] = bool(pause_reason)
+            if qcfg.get("qty_side"):
+                _sz["qty_side"] = {k_: str(v_) for k_, v_ in
+                                   dict(qcfg["qty_side"]).items()}
         if RN1_ADAPTIVE_EDGE and RN1_TRADING_FIRST:
             # ADAPTIVE ENTRY: a same-side addition is priced by the adaptive
             # need (its inventory term rises with every unpaired contract),
@@ -12036,6 +12176,12 @@ class Engine:
             for c_, r_ in zip(lv0, got or ()):
                 want[c_["side"]] = dict(want[c_["side"]], mev=r_)
         self.rn1_campaign_caps(slug, mk, want, q, min_qty=spec["min_qty"])
+        if RN1_SIZE_TRACE:
+            _sz = mk.setdefault("_sz", {})
+            _sz["adaptive"] = q.get("adaptive_size")
+            _sz["after_caps"] = {s_: (None if t_ is None else
+                                      str(t_.get("qty")))
+                                 for s_, t_ in want.items()}
         ladder = self.rn1_ladder(slug, mk, want, tick,
                                  clip=qcfg.get("qty", RN1.QTY),
                                  min_qty=spec["min_qty"],
@@ -12079,6 +12225,11 @@ class Engine:
             if ref_l:
                 q["tf_ladder_refused"] = ref_l
             ladder = kept_l
+        if RN1_SIZE_TRACE:
+            mk["_sz_ladder"] = [{"side": l_.get("side"),
+                                 "px": str(l_.get("px")),
+                                 "qty": str(l_.get("qty"))}
+                                for l_ in (ladder or [])]
         mev_log = None
         if mev_on:
             # MARGINAL NET EV PER BID (finding 1): level-0 targets and every
@@ -13559,7 +13710,12 @@ class Engine:
         return bool(spec and bbo and open_prices(
             bbo["bid"], bbo["ask"], spec["tick"]) is not None)
 
-    def _lf_yield_one(self, cand: str) -> Optional[str]:
+    def _lf_yield_one(self, cand: str, pick: Optional[Callable] = None,
+                      why: str = "live_first_yield",
+                      label: str = "flat distant pre-game market yields "
+                                   "its slot to a live/near-start market "
+                                   "with a positive estimate"
+                      ) -> Optional[str]:
         """Release ONE flat distant market for a live/near candidate (see
         RN1_LIVE_FIRST). Flat = no contracts on either side and no
         completion bid resting. Its opening/extension bids are cancelled
@@ -13570,7 +13726,13 @@ class Engine:
         now = time.time()
         pool = []
         for s_, m_ in (self.b.d.get("markets") or {}).items():
-            if m_.get("done") or self.live_first_class(s_, now) != "distant":
+            if m_.get("done"):
+                continue
+            if pick is None:
+                if self.live_first_class(s_, now) != "distant":
+                    continue
+            elif s_ == cand or CR.is_crypto_market(s_, m_) or \
+                    not pick(s_):
                 continue
             try:
                 if D(str(m_["pos"]["YES"])) != 0 or \
@@ -13609,11 +13771,100 @@ class Engine:
         mk.pop("idle_since", None)
         self.b.save()
         log("released_flat_market", slug=slug, pos=mk["pos"], mode="rn1",
-            why="live_first_yield", for_slug=cand,
-            cancelled=len(opn), reselectable=RN1_RESELECT,
-            label="flat distant pre-game market yields its slot to a "
-                  "live/near-start market with a positive estimate")
+            why=why, for_slug=cand,
+            cancelled=len(opn), reselectable=RN1_RESELECT, label=label)
         return slug
+
+    # ------------------------------ PMUS_RN1_ACTIVITY_SELECT / ELASTIC
+    def act_note(self, slug: str, bid: Any, ask: Any,
+                 now: Optional[float] = None) -> None:
+        """Record one venue observation (BBO; the traded count when a /bbo
+        read already brought it). Never raises."""
+        try:
+            now = time.time() if now is None else now
+            a = self.__dict__.setdefault("_act", {})
+            tr = ((getattr(self.v, "_traded", None) or {}).get(slug) or
+                  (None, None))[1]
+            key = (str(bid), str(ask))
+            r = a.get(slug)
+            if r is None:
+                a[slug] = {"first": now, "chg": None, "bbo": key,
+                           "traded": tr}
+                return
+            if key != r["bbo"]:
+                r["chg"], r["bbo"] = now, key
+                r["why"] = "bbo_moved"
+            if tr is not None and r.get("traded") is not None and \
+                    str(tr) != str(r["traded"]):
+                r["chg"], r["why"] = now, "traded"
+            if tr is not None:
+                r["traded"] = tr
+            if len(a) > 2000:
+                for k in sorted(a, key=lambda k_: a[k_]["first"])[:500]:
+                    a.pop(k, None)
+        except Exception:                                 # noqa: BLE001
+            pass
+
+    def act_state(self, slug: str, now: Optional[float] = None) -> str:
+        """active (traded / BBO moved within RN1_ACTIVITY_S), inactive
+        (observed at least that long with neither) or unknown."""
+        r = (self.__dict__.get("_act") or {}).get(slug)
+        if not r:
+            return "unknown"
+        now = time.time() if now is None else now
+        if r.get("chg") is not None and now - r["chg"] <= RN1_ACTIVITY_S:
+            return "active"
+        if now - max(r["first"], r.get("chg") or 0.0) >= RN1_ACTIVITY_S:
+            return "inactive"
+        return "unknown"
+
+    def act_rank(self, scored: list) -> list:
+        """Stable partition: active, unknown, inactive (order otherwise
+        kept). Logged when the partition changes."""
+        now = time.time()
+        st = {r[2]: self.act_state(r[2], now) for r in scored}
+        rank = {"active": 0, "unknown": 1, "inactive": 2}
+        out = sorted(scored, key=lambda r: rank[st[r[2]]])
+        n = {k: sum(1 for v in st.values() if v == k) for k in rank}
+        key = (n["active"], n["unknown"], n["inactive"],
+               out[0][2] if out else None)
+        if key != getattr(self, "_act_logged", None):
+            self._act_logged = key
+            log("RN1_ACTIVITY_RANK", window_s=RN1_ACTIVITY_S, **n,
+                first=[{"slug": r[2], "state": st[r[2]]} for r in out[:4]],
+                label="venue activity (traded count / BBO movement); "
+                      "selection order only")
+        return out
+
+    def act_yield_one(self, cand: str) -> Optional[str]:
+        """Release ONE flat slot holder whose book is INACTIVE for an
+        active candidate (see RN1_ACTIVITY_SELECT); else None."""
+        now = time.time()
+        return self._lf_yield_one(
+            cand, pick=lambda s_: self.act_state(s_, now) == "inactive",
+            why="activity_yield",
+            label="flat market with no venue trading or BBO movement "
+                  "yields its slot to an active candidate")
+
+    def near_candidate_waiting(self, acct: Mapping[str, Any]) -> bool:
+        """PMUS_RN1_DISTANT_ELASTIC: could a live/near candidate of this
+        selection pass take a slot? Cached per pass. Error: True (the cap
+        stays as before)."""
+        try:
+            sp = getattr(self, "_sel_pass", None)
+            if not sp:
+                return True
+            hit = getattr(self, "_near_wait", None)
+            if hit and hit[0] == sp[0]:
+                return hit[1]
+            act = set(self.sports_active())
+            got = any(s_ not in act and
+                      self.live_first_class(s_) in ("live", "near") and
+                      self._lf_could_select(s_, acct) for s_ in sp[1])
+            self._near_wait = (sp[0], got)
+            return got
+        except Exception:                                 # noqa: BLE001
+            return True
 
     def slot_gate(self, slug: str, acct: Mapping[str, Any]) -> bool:
         """RN1_LIVE_FIRST / RN1_SELECT_NO_CHURN: may `slug` be selected
@@ -13623,6 +13874,18 @@ class Engine:
         if RN1_LIVE_FIRST and cls_ == "distant":
             dist = [s_ for s_ in claim
                     if self.live_first_class(s_) == "distant"]
+            if len(dist) >= max(0, RN1_DISTANT_MAX_SLOTS) and \
+                    RN1_DISTANT_ELASTIC and len(claim) < MAX_MARKETS and \
+                    not self.near_candidate_waiting(acct):
+                # PMUS_RN1_DISTANT_ELASTIC: a free slot no live/near
+                # candidate can use is not left idle
+                self._lf_note("RN1_DISTANT_ELASTIC", [slug, sorted(dist)],
+                              slug=slug, distant=sorted(dist),
+                              max_slots=RN1_DISTANT_MAX_SLOTS,
+                              label="distant market beyond the cap takes a "
+                                    "free slot: no live/near candidate can "
+                                    "use it; it yields when one can")
+                return True
             if len(dist) >= max(0, RN1_DISTANT_MAX_SLOTS):
                 self._lf_note("RN1_LIVE_FIRST_DISTANT_CAP", sorted(dist),
                               distant=sorted(dist),
@@ -13635,6 +13898,16 @@ class Engine:
         if RN1_LIVE_FIRST and cls_ in ("live", "near") and \
                 self._lf_positive(slug) and \
                 self._lf_could_select(slug, acct):
+            if self._lf_yield_one(slug) is not None and \
+                    len(self.slot_claimants()) < MAX_MARKETS:
+                return True
+        elif RN1_LIVE_FIRST and RN1_DISTANT_ELASTIC and \
+                cls_ in ("live", "near") and \
+                len([s_ for s_ in claim if self.live_first_class(s_) ==
+                     "distant"]) > max(0, RN1_DISTANT_MAX_SLOTS) and \
+                self._lf_could_select(slug, acct):
+            # PMUS_RN1_DISTANT_ELASTIC: a distant market beyond the cap
+            # holds its slot only until a live/near candidate can use it
             if self._lf_yield_one(slug) is not None and \
                     len(self.slot_claimants()) < MAX_MARKETS:
                 return True
@@ -14254,7 +14527,8 @@ class Engine:
         scale_on = RN1.ON and SC.ON and RN1_TRADING_FIRST
         if self.full() and not rot_on and not scale_on and not (
                 RN1.ON and RN1_LIVE_FIRST and
-                len(self.sports_active()) < MAX_TRACKED):
+                len(self.sports_active()) < MAX_TRACKED) and not (
+                RN1.ON and RN1_ACTIVITY_SELECT):
             # RN1_LIVE_FIRST: full slots may still yield to a live or
             # near-start candidate (slot_gate); the tracked bound holds
             # RN1_SLOT_ROTATE: full slots may rotate (rn1_slot_rotate)
@@ -14321,6 +14595,8 @@ class Engine:
                     _dur_out.append((slug, int(_di["remaining_s"])))
                     continue     # about to end: no slot
             self._tf_listing_quotes[slug] = (b, a)
+            if RN1_ACTIVITY_SELECT:
+                self.act_note(slug, b, a)
             scored.append((a - b, abs(b - D("0.5")), slug))
         if RN1_DURATION_RANK:
             _dk = json.dumps(sorted(s_ for s_, _r in _dur_out))
@@ -14438,7 +14714,25 @@ class Engine:
             scored = SC.armed_release(self, _SELF, scored, log)
         if rot_on:
             scored = self.rn1_slot_rotate(scored, acct)
+        if RN1.ON and RN1_ACTIVITY_SELECT and scored:
+            scored = self.act_rank(scored)
+        self._sel_pass = (time.monotonic(), [r[2] for r in scored])
+        _act_yielded = False
         for _sp, _c, slug in scored:
+            if self.full() and RN1.ON and RN1_ACTIVITY_SELECT and \
+                    not _act_yielded and \
+                    slug not in self.sports_active() and \
+                    self.act_state(slug) == "active" and \
+                    self._lf_could_select(slug, acct):
+                # PMUS_RN1_ACTIVITY_SELECT: an active candidate displaces
+                # ONE flat, inactive slot holder (at most one per pass)
+                _act_yielded = True
+                if self.act_yield_one(slug) is not None and \
+                        not self.full():
+                    if not (RN1_LIVE_FIRST or RN1_SELECT_NO_CHURN) or \
+                            self.slot_gate(slug, acct):
+                        self._try_select(slug, acct, rewarded.get(slug))
+                    continue
             if self.full():
                 if not (RN1.ON and RN1_LIVE_FIRST) or \
                         len(self.sports_active()) >= MAX_TRACKED:
