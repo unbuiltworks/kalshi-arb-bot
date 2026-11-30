@@ -109,3 +109,121 @@ def choose(sizes: Iterable[int], base: Any,
             r_["reward_usd_h_theoretical"] = round(rw[r_["qty"]], 6)
     return {"qty": D(pick), "why": "ev" if pick == q_ev else "reward_larger",
             "rows": rows, "label": LABEL}
+
+
+def choose_plan(plans, evaluate, fits, max_plans=256):
+    """Bounded, pure advisory for mutually exclusive joint quote plans.
+
+    Each plan is a tuple of (side, price, whole quantity) additions.
+    The caller supplies a coherent snapshot including held, resting and
+    uncertain inventory. fits(plan) must check the entire joint plan.
+    evaluate(plan) returns (trading_net_lower, payable_reward_increment,
+    capital_cost), all USD over the SAME horizon. Trading net includes
+    fill-conditioned adverse selection and fees. Unknown reward is None;
+    unknown trading economics or capital cost refuses the plan.
+    No order submission, cancellation, network access or state mutation.
+    Empty plan is the zero-increment baseline. Never rescue negative
+    trading economics with projected rewards in this initial policy.
+    """
+    from itertools import islice
+    best, best_score = (), D(0)
+    for raw in islice(plans, max(0, min(int(max_plans), 256))):
+        try:
+            plan = tuple((s, D(str(p)), D(str(q))) for s, p, q in raw)
+            if not plan or len(plan) > 8:
+                continue
+            if any(s not in ("YES", "NO") or not p.is_finite()
+                   or not q.is_finite() or not 0 < p < 1
+                   or q < 1 or q != q.to_integral_value()
+                   for s, p, q in plan):
+                continue
+            if len({(s, p) for s, p, q in plan}) != len(plan):
+                continue
+            if not fits(plan):
+                continue
+            trading, reward, capital = evaluate(plan)
+            trading, capital = D(str(trading)), D(str(capital))
+            reward = D(0) if reward is None else D(str(reward))
+            if not all(v.is_finite() for v in (trading, reward, capital)):
+                continue
+            if trading <= 0 or capital < 0 or trading - capital <= 0:
+                continue
+            score = trading + reward - capital
+            if score > best_score:
+                best, best_score = plan, score
+        except (ArithmeticError, ValueError, TypeError, KeyError):
+            continue
+    return {"plan": best, "net_lower": best_score,
+            "label": "advisory only; modeled incremental economics"}
+
+
+def supervise(state):
+    """Pure supervisory policy. Missing safety evidence blocks additions.
+    Actions are requests to existing execution, never authorization.
+    No clock, IO, persistent state or configuration mutation.
+    """
+    def result(action, reason, levels=(), qty=0):
+        return {"action": action, "reason": reason,
+                "levels": levels, "qty_cap": qty}
+    for gate in ("authorized", "reconciled", "watchdog_ok", "risk_ok",
+                 "ownership_ok", "market_allowed", "settlement_valid"):
+        if state.get(gate) is not True:
+            return result("block_new", gate)
+    return strategy_action(state)
+
+
+def strategy_action(state):
+    """Strategy preferences only. Caller retains all execution gates.
+    Never use this function as proof of authorization or safety.
+    """
+    def result(action, reason, levels=(), qty=0):
+        return {"action": action, "reason": reason,
+                "levels": levels, "qty_cap": qty}
+    if state.get("fair_fresh") is not True:
+        return result("refresh_or_rotate", "fair_unavailable")
+    if state.get("request_pressure") is True:
+        return result("retain_valid", "request_budget")
+    if state.get("jump_pause") is True:
+        return result("retain_valid", "volatility")
+    if state.get("marginal_positive") is not True:
+        return result("stop_add", "marginal_economics")
+    if state.get("inventory_room") is not True:
+        return result("rotate", "inventory_capacity")
+    if state.get("negative_markouts") is True:
+        return result("reduce", "adverse_selection", (1, 2, 3), 1)
+    if state.get("churn") is True:
+        return result("retain_valid", "churn")
+    if state.get("eligible_candidates") is not True:
+        return result("discover", "no_candidates")
+    if state.get("reward_increment_verified") is True:
+        return result("prioritize_reward", "payable_increment", (0, 1, 2, 3), 2)
+    if state.get("strong_edge_verified") is True:
+        return result("accumulate", "strong_edge", (0, 1, 2, 3), 2)
+    if state.get("low_fill_flow") is True:
+        return result("test_competitive", "low_flow", (0, 1), 1)
+    return result("baseline", "normal", (0, 1, 2, 3), 2)
+
+
+def fill_economics(fills, minimum=20):
+    """Bounded empirical adverse-selection estimate from mature markouts.
+    Input: most recent same-regime per-contract markouts in USD, net of
+    acquisition price. Unknown or insufficient observations -> None.
+    This is descriptive, not a settlement EV or independent fair model.
+    """
+    from collections import deque
+    rows = []
+    for raw in deque(fills, maxlen=128):
+        try:
+            v = D(str(raw))
+            if v.is_finite() and -1 <= v <= 1:
+                rows.append(v)
+        except (ArithmeticError, ValueError, TypeError):
+            continue
+    if len(rows) < max(20, minimum):
+        return None
+    mean = sum(rows, D(0)) / len(rows)
+    variance = sum(((v - mean) ** 2 for v in rows), D(0)) / (len(rows) - 1)
+    lower = mean - D("2") * (variance / len(rows)).sqrt()
+    return {"n": len(rows), "mean": mean, "lower_diagnostic": lower,
+            "negative_markouts": mean < 0,
+            "label": "descriptive markouts; correlated fills limit inference"}
