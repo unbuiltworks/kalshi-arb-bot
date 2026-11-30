@@ -171,3 +171,212 @@ def prefer(scored: list, slugs: List[str]) -> list:
     s = set(slugs)
     return [r for r in scored if r[2] in s] + \
         [r for r in scored if r[2] not in s]
+
+
+# ---------------------------------- reward ledger: minimum, ranking report
+# PMUS_REWARD_LEDGER (engine flag, default off). Pure report functions; no
+# caller feeds a result into selection, sizing or any gate.
+#
+# MINIMUM-PAYOUT AGGREGATION IS AN ASSUMPTION, NOT A VERIFIED VENUE RULE.
+# The venue says "Rewards under $1.00 are not paid out" for a programme
+# time period; whether our rows are summed per contract, per programme and
+# period, or per account and reward date before that test is NOT published.
+#   program_period_day  (default; the documented reading, strictest that the
+#                        docs support): one total per programme id + period
+#                        + reward date, over every market paying from it.
+#                        Programmes never pool.
+#   account_day         INFERRED from our own rows only (125 of 135 resolved
+#                        rows follow the account's total for the reward
+#                        date); reported next to the default, never used to
+#                        call anything payable unless selected explicitly.
+#   contract_period     one total per market + programme + period + date.
+MIN_SCOPES = ("program_period_day", "account_day", "contract_period")
+MIN_SCOPE_DEFAULT = "program_period_day"
+MIN_SCOPE_BASIS = {
+    "program_period_day": "venue_documented_per_time_period;"
+                          "aggregation_across_markets_unverified",
+    "account_day": "inferred_from_own_rows_125_of_135;not_a_venue_rule",
+    "contract_period": "strictest;contradicted_by_paid_rows_of_0.01"}
+
+
+def min_scope(raw: Any) -> str:
+    s = str(raw or "").strip().lower()
+    return s if s in MIN_SCOPES else MIN_SCOPE_DEFAULT
+
+
+def min_group(scope: str, day: str, slug: str, program_id: Any,
+              period: Any) -> str:
+    """The total a projected reward is added to before the minimum test."""
+    if scope == "account_day":
+        return "account|%s" % day
+    if scope == "contract_period":
+        return "%s|%s|%s|%s" % (slug, program_id, period, day)
+    return "%s|%s|%s" % (program_id, period, day)
+
+
+def payable_by_group(items: List[Mapping[str, Any]], scope: str,
+                     floor: Any, buffer: Any = 0) -> Dict[str, Any]:
+    """Apply the minimum under ``scope`` with the allocation frontier's own
+    floor arithmetic (F.portfolio_reward: a group is counted only when its
+    TOTAL reaches floor + buffer; groups never pool). ``items``: {"day",
+    "slug", "programId", "period", "usd", "eligible"}; an ineligible or
+    unknown-scope item projects nothing."""
+    floor, buffer = D(str(floor)), D(str(buffer))
+    groups: Dict[str, Dict[str, Any]] = {}
+    for it in items:
+        g = min_group(scope, str(it.get("day")), str(it.get("slug")),
+                      it.get("programId"), it.get("period"))
+        try:
+            usd = D(str(it.get("usd") or 0))
+        except Exception:                               # noqa: BLE001
+            usd = D(0)
+        ok = bool(it.get("eligible", True)) and bool(it.get("programId")) \
+            and bool(it.get("period")) and usd.is_finite() and usd > 0
+        r = groups.setdefault(g, {"cands": [], "projected_usd": D(0),
+                                  "ineligible_usd": D(0), "markets": set()})
+        r["markets"].add(str(it.get("slug")))
+        if not ok:
+            r["ineligible_usd"] += max(D(0), usd) if usd.is_finite() else D(0)
+            continue
+        r["projected_usd"] += usd
+        # family = the group, so F never pools two groups
+        r["cands"].append(F.Candidate(
+            program_period="%s|%s" % (g, it.get("slug")), capital=D(0),
+            worst_loss=D(0), pool=usd, own_score_lower=D(1),
+            competing_score_upper=D(0), trading_net_lower=D(0),
+            verified=True, family=g, reward_date=str(it.get("day"))))
+    out = {}
+    for g, r in sorted(groups.items()):
+        pay = F.portfolio_reward(r["cands"], floor, buffer)
+        out[g] = {"projected_usd": str(round(r["projected_usd"], 6)),
+                  "ineligible_usd": str(round(r["ineligible_usd"], 6)),
+                  "minimum_usd": str(floor + buffer),
+                  "below_minimum": pay <= 0,
+                  "shortfall_usd": str(max(D(0), floor + buffer -
+                                           r["projected_usd"]).quantize(
+                                               D("0.000001"))),
+                  "payable_if_paid_as_projected_usd": str(round(pay, 6)),
+                  "markets": len(r["markets"])}
+        n_ok = len({c.program_period for c in r["cands"]})
+        if n_ok and r["projected_usd"] > 0:
+            mean = r["projected_usd"] / n_ok
+            out[g]["mean_projected_per_market_usd"] = str(round(mean, 6))
+            # markets like these the group would need to reach the minimum
+            out[g]["markets_needed_at_this_rate"] = int(
+                ((floor + buffer) / mean).to_integral_value(
+                    rounding="ROUND_CEILING"))
+    return out
+
+
+def concentration(amounts: Mapping[str, Any], floor: Any, buffer: Any = 0
+                  ) -> Dict[str, Any]:
+    """What-if on the minimum only: the same total projected reward spread
+    over its groups as it is, against all of it earned in ONE group. E.g.
+    $0.20 in each of five programmes with a $1 minimum pays nothing; the
+    same $1.00 in one programme reaches the minimum. Reward arithmetic
+    only: it says nothing about whether one programme can absorb the
+    quoting (competing depth, caps and trading EV are not modelled here)."""
+    floor, buffer = D(str(floor)), D(str(buffer))
+    need = floor + buffer
+    amt = {}
+    for k, v in (amounts or {}).items():
+        try:
+            d = D(str(v or 0))
+        except Exception:                               # noqa: BLE001
+            continue
+        if d.is_finite() and d > 0:
+            amt[str(k)] = d
+    total = sum(amt.values(), D(0))
+    spread = sum((v for v in amt.values() if v >= need), D(0))
+    conc = total if total >= need else D(0)
+    return {"groups": len(amt), "total_projected_usd": str(total),
+            "minimum_usd": str(need),
+            "spread_payable_usd": str(spread),
+            "groups_below_minimum": sorted(k for k, v in amt.items()
+                                           if v < need),
+            "concentrated_payable_usd": str(conc),
+            "concentration_crosses_minimum": conc > 0 and spread < conc,
+            "lost_to_minimum_when_spread_usd": str(total - spread),
+            "label": "THEORETICAL what-if on the minimum payout only"}
+
+
+def rank_report(markets: List[Mapping[str, Any]], scope: str, floor: Any,
+                calibration: Any, buffer: Any = 0,
+                groups: Optional[Mapping[str, Any]] = None
+                ) -> Dict[str, Any]:
+    """REPORT ONLY. Per market, in USD per hour:
+
+      trading_edge   admitted best-bid edge per contract (fair - price, the
+                     existing admission inequality, BEFORE fee and the
+                     adverse-selection allowance) x fill-rate proxy
+      + reward       expected PAYABLE reward: the conservative projection,
+                     0 when its group is below the minimum under ``scope``,
+                     x the calibration ratio (0 until calibrated), and 0
+                     when the trading edge after costs is negative (a
+                     reward never rescues a losing trade)
+      + rebates      0 (none credited)
+      - costs        (fee + adverse-selection allowance) x fill-rate proxy
+
+    ``markets``: {"slug", "day", "fills_per_hour", "edge_gross_usd",
+    "cost_usd" (per contract), "admitted", "rewards": [{"programId",
+    "period", "usd_per_hour", "projected_usd", "eligible"}]}. ``groups``:
+    the minimum groups already computed over EVERY projection of the reward
+    date (payable_by_group); default = over these markets only."""
+    cal = max(0.0, min(1.0, float(calibration or 0.0)))
+    items = []
+    for m in markets:
+        for r in m.get("rewards") or ():
+            items.append({"day": m.get("day"), "slug": m.get("slug"),
+                          "programId": r.get("programId"),
+                          "period": r.get("period"),
+                          "usd": r.get("projected_usd"),
+                          "eligible": r.get("eligible", True)})
+    if groups is None:
+        groups = payable_by_group(items, scope, floor, buffer)
+    rows = []
+    for m in markets:
+        fph = max(0.0, float(m.get("fills_per_hour") or 0.0))
+        adm = bool(m.get("admitted"))
+        gross = float(m.get("edge_gross_usd") or 0.0) if adm else 0.0
+        cost = float(m.get("cost_usd") or 0.0) if adm else 0.0
+        trade = gross * fph
+        costs = cost * fph
+        theo = pay = 0.0
+        below = []
+        for r in m.get("rewards") or ():
+            g = min_group(scope, str(m.get("day")), str(m.get("slug")),
+                          r.get("programId"), r.get("period"))
+            usd_h = max(0.0, float(r.get("usd_per_hour") or 0.0))
+            theo += usd_h
+            gi = groups.get(g) or {}
+            if gi.get("below_minimum", True) or not r.get("eligible", True):
+                below.append(g)
+                continue
+            pay += usd_h * cal
+        net_trade = trade - costs
+        counted = pay if (adm and gross - cost >= 0) else 0.0
+        rows.append({
+            "slug": m.get("slug"), "admitted": adm,
+            "fills_per_hour": round(fph, 4),
+            "fill_basis": m.get("fill_basis"),
+            "trading_edge_usd_h": round(trade, 6),
+            "execution_cost_usd_h": round(costs, 6),
+            "trading_net_usd_h": round(net_trade, 6),
+            "reward_payable_usd_h": round(counted, 6),
+            "reward_theoretical_usd_h": round(theo, 6),
+            "rebates_usd_h": 0.0,
+            "total_usd_h": round(net_trade + counted, 6),
+            "below_minimum_groups": sorted(set(below)),
+            "capital_usd": m.get("capital_usd"),
+            "worst_loss_usd": m.get("worst_loss_usd")})
+    rows.sort(key=lambda r: (-r["total_usd_h"], str(r["slug"])))
+    for i, r in enumerate(rows):
+        r["rank"] = i + 1
+    conc = concentration({g: v["projected_usd"] for g, v in groups.items()},
+                         floor, buffer)
+    return {"ranked": rows, "groups": groups, "concentration": conc,
+            "min_scope": scope, "min_scope_basis": MIN_SCOPE_BASIS[scope],
+            "calibration_applied": cal, "rebates": "0_none_credited",
+            "wired_into_selection": False,
+            "label": "REPORT ONLY; reward terms THEORETICAL until PAID; "
+                     "selection, sizing and every gate are unchanged"}

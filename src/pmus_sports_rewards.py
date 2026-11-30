@@ -519,3 +519,180 @@ def marginal_ladder_reward(book_md: Mapping[str, Any],
             "incremental_reward_usd_per_hour": delta * 3600,
             "incremental_notional_usd": price * quantity,
             "label": LABEL}
+
+
+# ------------------------------------------- reward ledger (measurement)
+# PMUS_REWARD_LEDGER (engine flag, default off). Pure functions: what OUR
+# resting orders actually score in one book snapshot. Nothing here decides
+# an order. THEORETICAL throughout.
+
+def paying_periods(prog: Mapping[str, Any], now: float,
+                   event_live: bool = True) -> list:
+    """EVERY liquidity period of the programme that is paying now (not only
+    the richest one, see paying_period). A period carrying a field this
+    module does not understand is returned with ``eligible`` False: it is
+    measured, never projected as payable."""
+    est = _ts(prog.get("eventStartTime"))
+    out = []
+    for p in prog.get("periods") or ():
+        try:
+            paying, secs, basis = period_pacing(p, est, now, event_live)
+            if not paying or not secs:
+                continue
+            out.append({"programId": p["programId"], "pool": p["pool"],
+                        "period": p["period"], "df": p["df"],
+                        "targetSize": p["target"],
+                        "maxSpread": p.get("maxSpread"),
+                        "period_s": secs, "pacing": basis,
+                        "start": p.get("start"),
+                        "pool_rate_usd_s": p["pool"] / secs,
+                        "unknown_terms": list(p.get("unknown_terms") or ()),
+                        "eligible": not (UNKNOWN_TERMS_FAIL_CLOSED and
+                                         p.get("unknown_terms"))})
+        except Exception:                                 # noqa: BLE001
+            continue
+    return out
+
+
+def own_side_detail(levels: list, own: list, tick: float, df: float,
+                    target: float, is_bid: bool) -> dict:
+    """One book side as the venue scores it, split into OUR orders and
+    everyone else's.
+
+    ``levels`` is the public side best-first [(px, qty)], our own size
+    INCLUDED (it rests in that book). ``own`` is [(px, qty)] of our orders
+    on this side in the same price terms, each already capped at the size
+    the public book shows at that price by the caller. Competing size at a
+    level = public size - our size, so our orders are never counted in the
+    competitor denominator. The walk is the venue's: from the best price
+    outward, level by level, until cumulative RAW size reaches Target Size;
+    levels beyond score nothing."""
+    if tick <= 0:
+        raise ValueError("tick must be > 0")
+    lv: dict = {}
+    for px, q in levels:
+        k = int(round(px / tick))
+        lv[k] = lv.get(k, 0.0) + float(q)
+    mine: dict = {}
+    for px, q in own:
+        k = int(round(px / tick))
+        q = max(0.0, float(q))
+        if q > 0:
+            mine[k] = mine.get(k, 0.0) + q
+            lv[k] = max(lv.get(k, 0.0), mine[k])
+    keys = sorted((k for k, q in lv.items() if q > EPS), reverse=is_bid)
+    out = {"qualifies": False, "best": (keys[0] * tick) if keys else None,
+           "own_levels": [], "own_qty": sum(mine.values()),
+           "own_qty_inside": 0.0, "own_score": 0.0, "competing_score": 0.0,
+           "competing_size_in_range": 0.0, "in_range_size": 0.0,
+           "levels_in_range": 0, "size_adj_px": None, "share": 0.0}
+    if not keys:
+        return out
+    best = keys[0]
+    cum = notional = ours = comp = comp_sz = 0.0
+    inside = set()
+    used = 0
+    for i, k in enumerate(keys):
+        if i > 0 and cum >= target - EPS:
+            break
+        t = abs(k - best)
+        q = lv[k]
+        o = min(q, mine.get(k, 0.0))
+        w = df ** t
+        ours += w * o
+        comp += w * (q - o)
+        comp_sz += q - o
+        notional += k * tick * q
+        cum += q
+        used += 1
+        inside.add(k)
+    qual = cum >= target - EPS
+    for k in sorted(mine, reverse=is_bid):
+        t = abs(k - best)
+        ins = k in inside
+        out["own_levels"].append({
+            "px": round(k * tick, 6), "qty": mine[k], "ticks_from_best": t,
+            "inside_walk": ins,
+            "score": (df ** t) * mine[k] if (ins and qual) else 0.0})
+    out.update(qualifies=qual, own_score=ours if qual else 0.0,
+               competing_score=comp, competing_size_in_range=comp_sz,
+               in_range_size=cum, levels_in_range=used,
+               size_adj_px=(notional / cum) if cum > 0 else None,
+               own_qty_inside=sum(mine[k] for k in mine if k in inside),
+               share=(ours / (ours + comp)) if (qual and ours + comp > 0)
+               else 0.0)
+    return out
+
+
+def resting_qualification(book_md: Mapping[str, Any],
+                          period: Mapping[str, Any], own_yes: list,
+                          own_no: list, tick: float) -> dict:
+    """What our RESTING orders score right now in one programme period.
+
+    ``own_yes`` / ``own_no``: [(contract px, qty)] of our visible resting
+    YES bids and NO bids (a NO bid at n is a YES offer at 1 - n). Returns
+    the pool share, the size that qualifies, the competing eligible depth
+    (our size excluded) and, per own level, whether it is inside the
+    Target Size walk and inside maxSpread of the mid. With maxSpread both
+    sides must reach Target Size with a size-adjusted price within
+    maxSpread of the mid, or NOTHING scores that second."""
+    bids, asks = book_sides(book_md or {})
+    df, target = float(period["df"]), float(period["targetSize"])
+    b = own_side_detail(bids, list(own_yes), tick, df, target, True)
+    a = own_side_detail(asks, [(1.0 - p, q) for p, q in own_no], tick, df,
+                        target, False)
+    mid = ((b["best"] + a["best"]) / 2.0) if (
+        b["best"] is not None and a["best"] is not None) else None
+    ms = period.get("maxSpread")
+    ms = float(ms) if ms is not None else None
+    ms_ok = None
+    if ms is not None:
+        ms_ok = bool(mid is not None and b["qualifies"] and a["qualifies"]
+                     and b["size_adj_px"] is not None
+                     and a["size_adj_px"] is not None
+                     and abs(b["size_adj_px"] - mid) <= ms + EPS
+                     and abs(a["size_adj_px"] - mid) <= ms + EPS)
+    scoring = ms_ok in (None, True)
+    why = None
+    if not bids or not asks:
+        why = "no_two_sided_book"
+    elif ms is not None and not ms_ok:
+        why = "max_spread_or_target_not_met"
+    sides = {}
+    qual_qty = score = 0.0
+    for name, s, to_contract in (("YES", b, lambda p: p),
+                                 ("NO", a, lambda p: 1.0 - p)):
+        ok = scoring and s["qualifies"]
+        lv = []
+        for o in s["own_levels"]:
+            q_ok = ok and o["inside_walk"]
+            lv.append({"px": round(to_contract(o["px"]), 6), "qty": o["qty"],
+                       "ticks_from_best": o["ticks_from_best"],
+                       "inside_walk": o["inside_walk"],
+                       "within_max_spread": None if (ms is None or
+                                                     mid is None) else
+                       bool(abs(o["px"] - mid) <= ms + EPS),
+                       "qualifying": q_ok,
+                       "score": o["score"] if q_ok else 0.0})
+            if q_ok:
+                qual_qty += o["qty"]
+                score += o["score"]
+        sides[name] = {"share": s["share"] if ok else 0.0,
+                       "side_reaches_target": s["qualifies"],
+                       "own_qty": s["own_qty"],
+                       "own_score": s["own_score"] if ok else 0.0,
+                       "competing_score": s["competing_score"],
+                       "competing_size_in_range":
+                           s["competing_size_in_range"],
+                       "in_range_size": s["in_range_size"],
+                       "size_adj_px": s["size_adj_px"], "levels": lv}
+    share = 0.5 * (sides["YES"]["share"] + sides["NO"]["share"])
+    return {"share": share, "sides": sides, "mid": mid,
+            "max_spread": ms, "max_spread_ok": ms_ok, "why": why,
+            "resting_qty": b["own_qty"] + a["own_qty"],
+            "qualifying_qty": qual_qty, "own_score": score,
+            "competing_score": b["competing_score"] + a["competing_score"],
+            "competing_size_in_range": b["competing_size_in_range"] +
+            a["competing_size_in_range"],
+            "rate_usd_s": float(period.get("pool_rate_usd_s") or 0.0) * share,
+            "label": LABEL}

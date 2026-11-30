@@ -588,6 +588,31 @@ class Venue(FakeVenue):
         if "/book" in path or path.startswith("/v1/markets/"):
             slug = path.rstrip("/").split("/")[-2 if path.endswith("book") else -1]
             b = self.books.get(slug) or (D("0.48"), D("0.50"))
+            if os.getenv("AB_BOOK_OWN") == "1":
+                # reward ledger (30 Nov): as at the venue, the public book
+                # also shows OUR resting orders (a NO bid at n is an offer
+                # at 1 - n); competing size as below (AB_BOOK_DEPTH at the
+                # touch, default 300, and 500 one tick behind)
+                dq = D(os.getenv("AB_BOOK_DEPTH", "300"))
+                bids = {b[0]: dq, b[0] - D("0.01"): D(500)}
+                offs = {b[1]: dq, b[1] + D("0.01"): D(500)}
+                for o in self.orders.values():
+                    if not o.get("open") or o.get("slug") != slug:
+                        continue
+                    left = D(str(o["qty"])) - D(str(o.get("filled") or 0))
+                    if left <= 0:
+                        continue
+                    px = D(str(o["px"]))
+                    if str(o["side"]).upper() == "YES":
+                        bids[px] = bids.get(px, D(0)) + left
+                    else:
+                        offs[D(1) - px] = offs.get(D(1) - px, D(0)) + left
+                return {"marketData": {
+                    "bids": [{"px": {"value": str(p_)}, "qty": str(q_)}
+                             for p_, q_ in sorted(bids.items(),
+                                                  reverse=True)],
+                    "offers": [{"px": {"value": str(p_)}, "qty": str(q_)}
+                               for p_, q_ in sorted(offs.items())]}}
             return {"marketData": {
                 "bids": [{"px": {"value": str(b[0])}, "qty": "300"},
                          {"px": {"value": str(b[0] - D("0.01"))}, "qty": "500"}],
