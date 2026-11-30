@@ -1,0 +1,43 @@
+set       fill    q   variant           orders  negEV fills   ctrs  settled   worst  mo60c  mo300
+OOS_28nov touch   2   a_linear             342   6061     1      2    -1.70   -1.70   -7.5   -5.5
+OOS_28nov touch   2   b_marginal           303   1051     5     10     0.52    0.06   3.67   4.17
+OOS_28nov touch   2   b_marginal_sig2x     337   2346     2      4     0.06    0.06   -5.0   -8.5
+OOS_28nov touch   5   a_linear             275  34825     0      0     0.00    0.00   None   None
+OOS_28nov touch   5   b_marginal           279   1189     7     25     1.32    0.17   4.13   4.75
+OOS_28nov touch   5   b_marginal_sig2x     336   2355     2     10     0.15    0.15   -5.0   -8.5
+OOS_28nov through 2   a_linear             342   6061     1      2    -1.70   -1.70   -7.5   -5.5
+OOS_28nov through 2   b_marginal           367   1213     0      0     0.00    0.00   None   None
+OOS_28nov through 2   b_marginal_sig2x     371   2188     1      2    -1.70   -1.70   -7.5   -5.5
+OOS_28nov through 5   a_linear             275  34825     0      0     0.00    0.00   None   None
+OOS_28nov through 5   b_marginal           367   1213     0      0     0.00    0.00   None   None
+OOS_28nov through 5   b_marginal_sig2x     370   2194     1      5    -4.25   -4.25   -7.5   -5.5
+OOS_28nov queue   2   a_linear             342   6061     1      2    -1.70   -1.70   -7.5   -5.5
+OOS_28nov queue   2   b_marginal           299   1254     3      6    -0.31   -0.40   1.25   1.75
+OOS_28nov queue   2   b_marginal_sig2x     357   1585     3      6    -0.24   -0.40    5.0    7.5
+OOS_28nov queue   5   a_linear             267  32424     1      5     1.38    1.38    3.5   10.0
+OOS_28nov queue   5   b_marginal           290   1433     3     15    -0.78   -1.00   1.25   1.75
+OOS_28nov queue   5   b_marginal_sig2x     353   1628     3     15    -0.60   -1.00    5.0    7.5
+IS_21nov  touch   2   a_linear              83   1822     0      0     0.00    0.00   None   None
+IS_21nov  touch   2   b_marginal            39    192     0      0     0.00    0.00   None   None
+IS_21nov  touch   2   b_marginal_sig2x      43    212     0      0     0.00    0.00   None   None
+IS_21nov  touch   5   a_linear             298  32819     0      0     0.00    0.00   None   None
+IS_21nov  touch   5   b_marginal            39    192     0      0     0.00    0.00   None   None
+IS_21nov  touch   5   b_marginal_sig2x      43    212     0      0     0.00    0.00   None   None
+IS_21nov  through 2   a_linear              83   1822     0      0     0.00    0.00   None   None
+IS_21nov  through 2   b_marginal            39    192     0      0     0.00    0.00   None   None
+IS_21nov  through 2   b_marginal_sig2x      43    212     0      0     0.00    0.00   None   None
+IS_21nov  through 5   a_linear             298  32819     0      0     0.00    0.00   None   None
+IS_21nov  through 5   b_marginal            39    192     0      0     0.00    0.00   None   None
+IS_21nov  through 5   b_marginal_sig2x      43    212     0      0     0.00    0.00   None   None
+
+OFFLINE / THEORETICAL / PRE-REWARD. orders = placed bids, negEV = refusals
+by the edge gate, settled = recorded settlement of MODELLED fills. a_linear =
+base .005 + .005*unpaired-after-fill; b_marginal = base .005 + .01*dSigma/q +
+.005*4p(1-p)*u_before (book = all markets held+resting). Samples are 0-7
+fills per cell: no P&L difference is distinguishable from noise.
+
+Production RN1_QUOTE counterfactual (30 Nov 00:00-00:40Z, 187 quotes, 374
+side-evaluations, 364 flat; prod base .01, AE_INV .01; scripts in commit msg):
+executable (trading_edge >= required): qty2 a=116 b=240; qty5 a=4 b=240.
+Mean required: qty2 a .0506 b .0354; qty5 a .0806 b .0355. Quote-level only;
+no fills / markouts / settlement are in these logs.

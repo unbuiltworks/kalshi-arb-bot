@@ -2308,6 +2308,19 @@ RN1_AE_VOL_K = D(os.getenv("PMUS_RN1_AE_VOL_K", "1"))
 RN1_AE_REWARD_USD = D(os.getenv("PMUS_RN1_AE_REWARD_USD", "0"))
 RN1_AE_MIN_USD = D(os.getenv("PMUS_RN1_AE_MIN_USD", "0"))
 RN1_AE_TOUCH_MAX_UNP = D(os.getenv("PMUS_RN1_AE_TOUCH_MAX_UNP", "-1"))
+# PMUS_RN1_AE_MARGINAL_INV=1 (30 Nov, default OFF; owner #251; needs
+# RN1_ADAPTIVE_EDGE): the AE_INV_USD * unpaired_after_fill term is replaced
+# by the order's marginal whole-book risk (src/pmus_rn1_marginal_inv):
+#   MI_SIG_K * (book sigma after - before) / qty      initial inventory
+#   + MI_CONC_K * 4p(1-p) * same-side unpaired BEFORE  concentration
+# The book is every market's held + resting + reserved residual. Base,
+# uncertainty, volatility, reward credit, the independent-fair requirement,
+# every cap and loss stop are unchanged. Any error: the linear term.
+RN1_AE_MARGINAL_INV = os.getenv("PMUS_RN1_AE_MARGINAL_INV",
+                                "0").strip() == "1"
+RN1_AE_MI_SIG_K = D(os.getenv("PMUS_RN1_AE_MI_SIG_K", "0.01"))
+_mck = os.getenv("PMUS_RN1_AE_MI_CONC_K", "").strip()
+RN1_AE_MI_CONC_K = D(_mck) if _mck else RN1_AE_INV_USD
 # ADAPTIVE SIZE (29 Nov, default OFF; src/pmus_rn1_adaptive_size.py). With
 # PMUS_RN1_ADAPTIVE_SIZE=1 (trading-first only) each NEW opening, extension
 # and ladder level picks its quantity from PMUS_RN1_AS_SIZES (2-5) by the
@@ -9701,14 +9714,62 @@ class Engine:
             pf = rn1_paid_fraction()
             if pf is not None and pf > 0:
                 rew = RN1_AE_REWARD_USD * D(str(pf))
-        need = (RN1_AE_BASE_USD + RN1_AE_INV_USD * unp +
+        inv = RN1_AE_INV_USD * unp
+        mi = None
+        if RN1_AE_MARGINAL_INV:
+            try:
+                mi = self.rn1_marginal_inv(slug, mk, side, qty, prob)
+                inv = mi["charge"]
+            except Exception as exc:                      # noqa: BLE001
+                mi = {"error": type(exc).__name__}
+        need = (RN1_AE_BASE_USD + inv +
                 RN1_AE_UNC_K * unc + RN1_AE_VOL_K * vol + dog - rew)
         need = max(RN1_AE_MIN_USD, need)
+        ad = {"base": str(RN1_AE_BASE_USD), "unp": str(unp),
+              "unc": str(unc), "vol": str(vol), "reward_credit": str(rew)}
+        if mi is not None:
+            ad["marginal_inv"] = {k: str(v) for k, v in mi.items()}
         return {"ref": fair_m, "need": need, "unp": unp, "fair_c": fair_c,
-                "fair_m": fair_m,
-                "adaptive": {"base": str(RN1_AE_BASE_USD), "unp": str(unp),
-                             "unc": str(unc), "vol": str(vol),
-                             "reward_credit": str(rew)}}
+                "fair_m": fair_m, "adaptive": ad}
+
+    def rn1_marginal_inv(self, slug: str, mk: Dict[str, Any], side: str,
+                         qty: Any, prob: Mapping[str, Any]
+                         ) -> Dict[str, Any]:
+        """PMUS_RN1_AE_MARGINAL_INV: this order's marginal book risk.
+        Other markets: held + open orders + reservations (any state), their
+        last independent fair (0.5 when unknown). Raises on bad data (the
+        caller then keeps the linear term)."""
+        from src import pmus_rn1_marginal_inv as MI
+        p = D(str(prob.get("p"))) if prob.get("p") is not None else None
+        rest: Dict[str, Dict[str, D]] = {}
+        markets = self.b.d.get("markets") or {}
+        for s_, m_ in markets.items():
+            r_ = rest.setdefault(s_, {"YES": D(0), "NO": D(0)})
+            for o in (m_.get("orders") or {}).values():
+                if o.get("open") and o.get("side") in r_:
+                    r_[o["side"]] += max(D(0), D(str(o.get("qty"))) -
+                                         D(str(o.get("filled") or "0")))
+        for r in self.reserved_orders():
+            r_ = rest.setdefault(r.get("slug"), {"YES": D(0), "NO": D(0)})
+            if r.get("side") in r_:
+                r_[r["side"]] += D(str(r["qty"]))
+        hist = getattr(self, "_fair_hist", None) or {}
+        others = []
+        for s_, r_ in rest.items():
+            if s_ == slug:
+                continue
+            pos_ = (markets.get(s_) or {}).get("pos") or {}
+            d_ = MI.conservative_net(D(str(pos_.get("YES") or 0)),
+                                     D(str(pos_.get("NO") or 0)),
+                                     r_["YES"], r_["NO"])
+            if d_ > 0:
+                h_ = hist.get(s_) or []
+                others.append((D(str(h_[-1][1])) if h_ else None, d_))
+        pos = mk.get("pos") or {}
+        return dict(MI.charge(side, D(str(qty or 0)),
+                              {k: D(str(pos.get(k) or 0))
+                               for k in ("YES", "NO")}, p, others,
+                              RN1_AE_MI_SIG_K, RN1_AE_MI_CONC_K))
 
     def rn1_as_prob(self, slug: str, mk: Dict[str, Any], tf_prob: Any,
                     now: float) -> Any:

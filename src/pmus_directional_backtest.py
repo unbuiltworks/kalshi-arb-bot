@@ -174,6 +174,9 @@ def align_intl(frames: List[dict]) -> Optional[bool]:
 
 
 # ------------------------------------------------------------ simulator
+_BOOK: Optional[dict] = None   # run()'s markets (marg_inv book)
+
+
 class Market:
     def __init__(self, slug: str, tick: D, outcome_yes: Optional[int],
                  policy: Mapping[str, Any], sim: Mapping[str, Any]):
@@ -897,6 +900,28 @@ class Market:
             return None
         return mid if s == "YES" else ONE - mid
 
+    def _inv_term(self, s: str, qty: Any, unp: D) -> D:
+        """Inventory part of the required edge. Default: the linear
+        conc * unpaired-after-fill. policy["marg_inv"] = [sig_k, conc_k]:
+        src/pmus_rn1_marginal_inv (book = every market in this run)."""
+        mi = self.policy.get("marg_inv")
+        if not mi:
+            return D(str(self.policy.get("conc", "0"))) * unp
+        from src import pmus_rn1_marginal_inv as MI
+        others = []
+        for m_ in (_BOOK or {}).values():
+            if m_ is self:
+                continue
+            r = {"YES": ZERO, "NO": ZERO}
+            for o in m_.orders.values():
+                r[o["side"]] += D(str(o.get("left", 0)))
+            d = MI.conservative_net(m_.pos["YES"], m_.pos["NO"],
+                                    r["YES"], r["NO"])
+            if d > 0:
+                others.append((m_.fair_now, d))
+        return MI.charge(s, D(str(qty or 0)), self.pos, self.fair_now,
+                         others, D(str(mi[0])), D(str(mi[1])))["charge"]
+
     def _tf_need(self, s: str, qty: Any = 0) -> D:
         pol = self.policy
         o = "NO" if s == "YES" else "YES"
@@ -904,7 +929,7 @@ class Market:
         fm = self._fair_side(s, conservative=False)
         return D(str(pol.get("ev_fill_loss", "0"))) + \
             D(str(pol.get("edge_min") or "0")) + \
-            D(str(pol.get("conc", "0"))) * unp + \
+            self._inv_term(s, qty, unp) + \
             (D(str(pol.get("dog_extra", "0")))
              if fm is not None and fm < D("0.5") else ZERO)
 
@@ -1070,7 +1095,7 @@ class Market:
                 (mid if s == "YES" else ONE - mid)
             need = D(str(pol.get("ev_fill_loss", "0"))) + \
                 D(str(pol["edge_min"])) + \
-                D(str(pol.get("conc", "0"))) * unp + \
+                self._inv_term(s, qty, unp) + \
                 (D(str(pol.get("dog_extra", "0"))) if fm < D("0.5")
                  else ZERO)
             if fair_s - px < need:
@@ -1322,6 +1347,8 @@ def run(frames_by_slug: Mapping[str, List[dict]],
     s = dict(SIM_DEFAULTS)
     s.update(sim or {})
     mk: Dict[str, Market] = {}
+    global _BOOK
+    _BOOK = mk
     skipped = {}
     events = []
     for slug, fr in frames_by_slug.items():
