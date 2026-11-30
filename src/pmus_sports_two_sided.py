@@ -1948,6 +1948,30 @@ RN1_SELECT_NO_CHURN = os.getenv("PMUS_RN1_SELECT_NO_CHURN",
 # stop, lock and gate is unchanged: rotation only cancels opening bids of a
 # flat market and reorders which market is selected next. Logged: ROTATED.
 RN1_SLOT_ROTATE = os.getenv("PMUS_RN1_SLOT_ROTATE", "0").strip() == "1"
+# OUT-OF-BAND ARMED RELEASE (30 Nov, default 0 = off: unchanged). LIVE 30
+# Nov 03:59-04:13Z: aec-nba-min-sac (live, fair 0.9865, book 0.98/0.99)
+# was flat with BOTH sides refused `price_band` yet held its slot: with
+# PMUS_RN1_SCALE on a flat market with no block is ARMED, which exempts it
+# from the 120 s idle release, and SC.armed_release / slot rotation only
+# act when every slot is taken -- so a market that can never quote again
+# (a finished/near-settled game outside PX_MIN..PX_MAX) kept a slot and a
+# tracked entry indefinitely. With PMUS_RN1_ARMED_BAND_RELEASE=1 a flat
+# market whose every side is refused `price_band` is not ARMED: the
+# ordinary idle clock (flat, nothing wanted, nothing resting, no account
+# block) releases it flat after 120 s. A market holding contracts or a
+# resting order is never released by this. Selection only.
+RN1_ARMED_BAND_RELEASE = os.getenv("PMUS_RN1_ARMED_BAND_RELEASE",
+                                   "0").strip() == "1"
+# WHOLE-CONTRACT DIRECTIONAL LADDER (30 Nov, default 0 = off: unchanged).
+# LIVE 30 Nov 04:03Z: order E1DTT0FG15P7 NO 0.40 x 0.42 (and 0.89 lots).
+# DA.allocate_ladder -> assess() steps a level's size down by the market's
+# min_qty (0.01 on the US venue) until its marginal EV clears min_ev, so a
+# 2-lot ladder level became 0.42. Every other sizer (rn1_ladder with
+# RN1_FIT_ALL_LEVELS, adaptive size, campaign caps) works in whole
+# contracts (min max(1, min_qty)). With PMUS_RN1_WHOLE_QTY=1 the
+# directional ladder is judged with a minimum and step of one contract
+# (and any non-integral result is floored; < 1 drops the level).
+RN1_WHOLE_QTY = os.getenv("PMUS_RN1_WHOLE_QTY", "0").strip() == "1"
 # Defaults = the values frozen on the in-sample tape only (21 Nov;
 # analysis/l5/sports/throughput/FOUR_MARKET_TUNE_20261129.txt).
 RN1_SLOT_ROTATE_MARGIN_USD = _env_d("PMUS_RN1_SLOT_ROTATE_MARGIN_USD", "0.02")
@@ -4345,13 +4369,13 @@ class Engine:
                 fsrc = "intl:" + str(t_.get("src") or "ws")
                 if px is not None and side in ("YES", "NO"):
                     fair = mid if side == "YES" else 1 - mid
-                    edge = round(fair - float(px), 4)
+                    edge = round(float(fair) - float(px), 4)
             low = str(reason).lower()
             log("RN1_CANCEL", slug=slug, order_id=oid, side=side,
                 px=None if px is None else str(px), age_s=age,
                 remaining=None if rem is None else str(rem),
                 fair_source=fsrc, fair_age_s=fage,
-                fair_mid=None if mid is None else round(mid, 4),
+                fair_mid=None if mid is None else round(float(mid), 4),
                 trading_edge=edge, reason=reason,
                 mandatory=any(k in low for k in self._MANDATORY_CANCEL),
                 label="cancel attribution; diagnostic only")
@@ -10387,9 +10411,15 @@ class Engine:
             from src import pmus_directional_alloc as DA
             fl = {sd: rn1_fill_param(RN1_FILL_LOSS, 1, slug)
                   for sd in ("YES", "NO")}       # deeper = behind the touch
+            mq_ = max(D(1), D(str(min_qty or 1))) if RN1_WHOLE_QTY \
+                else min_qty
             kept, refused = DA.allocate_ladder(
                 prob=prob, ladder=ladder, front=want, pos=mk["pos"],
-                min_qty=min_qty, fill_loss=fl, cfg=RN1_DIR_CFG)
+                min_qty=mq_, fill_loss=fl, cfg=RN1_DIR_CFG)
+            if RN1_WHOLE_QTY:
+                kept = [dict(l_, qty=D(str(l_["qty"])).to_integral_value(
+                    rounding=ROUND_DOWN)) for l_ in kept]
+                kept = [l_ for l_ in kept if l_["qty"] >= 1]
             if refused:
                 rec = q.setdefault("directional", {})
                 rec["ladder_refused"] = refused
@@ -12343,8 +12373,11 @@ class Engine:
                     self.b.save()
                     return
         balanced = RN1_RELEASE_BALANCED and y == n and y > 0
+        band_out = RN1_ARMED_BAND_RELEASE and all(
+            str(q.get("why_" + s_) or "").startswith("price_band")
+            for s_ in ("YES", "NO"))
         if SC.ON and RN1_TRADING_FIRST and flat and new_block is None and \
-                not any(want.values()):
+                not any(want.values()) and not band_out:
             # PMUS_RN1_SCALE: ARMED -- flat, nothing wanted right now,
             # nothing blocking this market itself. It keeps its place and
             # is watched on public data (no signed request); the allocator
