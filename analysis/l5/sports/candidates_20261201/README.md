@@ -93,8 +93,8 @@ Where the $0.45 came from (flag on minus off):
 
 | Source | Amount | Markets |
 |---|---|---|
-| Pair edge | −$0.15 | Worse pair prices in alvmez (−0.11), darkho (−0.12), sea-lec (−0.06); better in den-tor, lal, fedcar, willei |
-| Settlement of single legs | −$0.30 | Off-arm lone legs that happened to win and were paired instead: fedcar (−0.24), lal (−0.21). On-arm lone leg that lost: darkho (−0.47 incl. its pair edge). Off-arm lone loser that the on-arm paired: den-tor (+0.63). jesflo −0.01 |
+| Pair edge | −$0.15 | Worse pair prices in alvmez (−0.11), darkho (−0.12), sea-lec (−0.06); better in lal (+0.06), den-tor (+0.04), fedcar (+0.02), willei (+0.02) |
+| Settlement of single legs | −$0.30 | Off-arm lone legs that won, paired in the on-arm: fedcar (−0.26), lal (−0.27). Off-arm lone leg that lost, paired in the on-arm: den-tor (+0.59). On-arm lone leg that lost: darkho (−0.35). jesflo (−0.01) |
 
 Two thirds of the difference is which single legs won at settlement, on five markets. The rest is
 entry timing. Neither is a judgement the brain made with information: its fill and adverse-selection
