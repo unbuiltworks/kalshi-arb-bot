@@ -10,9 +10,25 @@ orders, or touches live services.
 Labels are strict: SIMULATED (tape replay), settled/realized (venue), PAID
 (venue reward rows). Nothing below is deployed or armed.
 
-* **Production state**: `pmus-spring-l5-probe` runs `703f39f8ddf8` (brain
-  observe-only), **all submissions locked** (`window_ended`), flat, no open
-  orders. Live trading paused by owner decision (30 Nov).
+* **Production state (1 Dec 12:35Z)**: `pmus-spring-l5-probe` runs release
+  `3e2c7ccbdb93a291ca0b25de837418b5e9f0b40d`
+  (`release/pmus-integrated-e215a3c49`) = the frozen Route B candidate plus
+  the campaign-loss-latch acknowledgement (below), Route B settings,
+  **locked** (`PMUS_TWO_SIDED_SUBMISSION_LOCK=1`), flat, no open orders,
+  brain observing. Not armed.
+* **Campaign loss latch incident and fix**: the first locked Route B deploy
+  (05:22Z, `$3` stop, lock `1`) left the campaign marker on the closed
+  Configuration D window, whose -$7.152400 latched `pilot_loss_stop`
+  (stored 05:26:30.236276Z). The latch survives restarts and windows and had
+  no clearing path. `e215a3c49` adds `PMUS_RN1_PILOT_LOSS_STOP_ACK`
+  (`<latch t>|<campaign start>`): exact latch and campaign, plain lock only,
+  single use and persisted, loss record kept, the acknowledged campaign is
+  closed for good (never re-latched, never reopened, no budget refilled);
+  daily, lifetime, drawdown and the safety latch untouched; no clearing on a
+  window change. 22 new tests; full regression identical failing set (26);
+  flag-off and Route B harness output byte-identical to `23275eee8`. Owner
+  acknowledged the Configuration D latch 06:11:07Z; reuse rejected
+  `already_consumed` 07:11:13Z.
 * **Frozen release candidate**: `23275eee876841039d69a85a8fa1739b16dcbd72`
   on `release/pmus-integrated-47a5de592` (code `47a5de592`,
   `dev/l5-brain-integrated`). Route B = selected development baseline, brain
@@ -83,6 +99,20 @@ Labels are strict: SIMULATED (tape replay), settled/realized (venue), PAID
   of $25; lifetime realized about -$74.96 against the $85 ceiling (derived;
   a fresh account-risk line is a precondition of arming). 29 reward rows
   PENDING ($1.92) - daily check running.
+* **Taker-completion research (accepted 1 Dec; research only)**: branch
+  `research/l5-taker-completion@45aa9269a`. Immediate taker completion after
+  a maker fill loses against maker-only in NBA/NHL/CFB/CBB (about -8c per
+  opening contract, simulated taker leg vs settled maker); the 70% API taker
+  rebate (docs: 21 Nov - 31 Dec) is unconfirmed for this account and does
+  not change the result. Route B stays maker-only. Not tested: selective
+  taker use for inventory accumulation (RN1/Bonereaper review in progress).
+* **DEFERRED ISSUE - stale taker fee coefficient**: the engine's taker fee
+  default (`src/pmus_sports_two_sided.py:207`, boot `exit.taker_fee_rate`)
+  is `0.095`; the current Polymarket US API taker coefficient is `0.0695`
+  (fee = coefficient x contracts x p x (1-p), banker's rounding to the cent,
+  docs.polymarket.us/fees). It affects only taker paths, which are disabled
+  in Route B (`max_taker_qty` 0, recovery taker off). No change made by owner
+  decision; fix before any taker execution is ever considered.
 * **Preserved separately, not in the candidate**: latency changes
   `dev/l5-latency@4979d3398` (evidence does not support latency work for
   profitability); integrated brain history `release/pmus-integrated-995de01fc`.
