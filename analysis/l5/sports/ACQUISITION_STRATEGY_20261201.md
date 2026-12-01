@@ -103,8 +103,11 @@ What the runs show:
 
 Real engine, ladder stress harness (`flags_on_runtime.py`,
 `AB_STRESS_LADDER=1`): the pair-admit flag on, alone and with the $1 cap,
-ran with no error kind and no cap breach (92 and 116 fills). That world
-admits both sides on fair, so it tests safety, not the refusal.
+ran with no cap breach (92 and 116 fills). The only error kind is the
+harness's own injected submission failure, present with the flag off as
+well, and the only failed checks are its scenario-coverage checks, which
+also fail with the flag off. That world admits both sides on fair, so it
+tests safety, not the refusal.
 
 Today's production tape: the opposite-side trace below.
 
