@@ -1,0 +1,5924 @@
+{
+ "RN1_filter": {
+  "rule": "gamma gameStartTime >= 2026-10-23T12:00Z and winner known",
+  "fills_before": 274695,
+  "fills_after": 264977,
+  "usd_before": 64110547.079098,
+  "usd_after": 61555453.633359,
+  "conditions_after": 35748
+ },
+ "RN1": {
+  "trader": "RN1",
+  "n_fills": 264977,
+  "n_taker": 26574,
+  "n_maker": 238403,
+  "usd_taker": 7413869.555149,
+  "usd_all": 61555453.633359,
+  "conditions": 35748,
+  "conditions_with_taker": 7734,
+  "ts_range": [
+   1792754135,
+   1795295977
+  ],
+  "winner_known_share_of_taker_fills": 1.0,
+  "function_taker": {
+   "OPEN": {
+    "n": 4238,
+    "share_n": 0.15947919018589599,
+    "usd": 1007231.479717,
+    "share_usd": 0.1358577288451843
+   },
+   "EXTEND": {
+    "n": 4318,
+    "share_n": 0.16248965153909836,
+    "usd": 1432787.676977,
+    "share_usd": 0.19325774028245693
+   },
+   "ADD_HEAVY": {
+    "n": 8427,
+    "share_n": 0.3171144727929555,
+    "usd": 2587892.159222,
+    "share_usd": 0.34906092425441787
+   },
+   "REDUCE": {
+    "n": 7636,
+    "share_n": 0.287348536163167,
+    "usd": 1362758.588656,
+    "share_usd": 0.18381205368113765
+   },
+   "COMPLETE": {
+    "n": 52,
+    "share_n": 0.001956799879581546,
+    "usd": 1300.67146,
+    "share_usd": 0.00017543759710429108
+   },
+   "OVERSHOOT": {
+    "n": 1903,
+    "share_n": 0.07161134943930157,
+    "usd": 1021898.979117,
+    "share_usd": 0.13783611533969894
+   }
+  },
+  "function_maker": {
+   "OPEN": {
+    "n": 31510,
+    "share_n": 0.13217115556431755,
+    "usd": 6573189.871114,
+    "share_usd": 0.12140741692409157
+   },
+   "EXTEND": {
+    "n": 53173,
+    "share_n": 0.22303830069252484,
+    "usd": 10177954.689155,
+    "share_usd": 0.18798775215834979
+   },
+   "ADD_HEAVY": {
+    "n": 70604,
+    "share_n": 0.29615399135077997,
+    "usd": 17441287.132547,
+    "share_usd": 0.3221421653890337
+   },
+   "REDUCE": {
+    "n": 71993,
+    "share_n": 0.30198026031551617,
+    "usd": 13563354.35216,
+    "share_usd": 0.25051639295531347
+   },
+   "COMPLETE": {
+    "n": 660,
+    "share_n": 0.0027684215383195683,
+    "usd": 235848.111985,
+    "share_usd": 0.004356136156716556
+   },
+   "OVERSHOOT": {
+    "n": 10463,
+    "share_n": 0.04388787053854188,
+    "usd": 6149949.921249,
+    "share_usd": 0.11359013641649486
+   }
+  },
+  "taker_share_within_function": {
+   "OPEN": {
+    "n": 0.11855208683003245,
+    "usd": 0.13287275642093202
+   },
+   "EXTEND": {
+    "n": 0.07510740811605295,
+    "usd": 0.1234019007394717
+   },
+   "ADD_HEAVY": {
+    "n": 0.10662904429907251,
+    "usd": 0.1292061008353695
+   },
+   "REDUCE": {
+    "n": 0.0958947117256276,
+    "usd": 0.09130029995481859
+   },
+   "COMPLETE": {
+    "n": 0.07303370786516854,
+    "usd": 0.005484622105605927
+   },
+   "OVERSHOOT": {
+    "n": 0.15388969755781984,
+    "usd": 0.14248752215971108
+   }
+  },
+  "residual_effect_taker": {
+   "increases_residual": {
+    "n": 18149,
+    "share": 0.6829607887408745
+   },
+   "reduces_residual": {
+    "n": 8417,
+    "share": 0.3167381651238052
+   },
+   "unchanged": {
+    "n": 8,
+    "share": 0.00030104613532023783
+   }
+  },
+  "residual_effect_maker": {
+   "increases_residual": {
+    "n": 162107,
+    "share": 0.6799704701702579
+   },
+   "reduces_residual": {
+    "n": 76291,
+    "share": 0.32000855693930025
+   },
+   "unchanged": {
+    "n": 5,
+    "share": 2.097289044181491e-05
+   }
+  },
+  "fav_now_taker": {
+   "False": {
+    "n": 13300,
+    "share": 0.5004891999698954
+   },
+   "None": {
+    "n": 417,
+    "share": 0.015692029803567396
+   },
+   "True": {
+    "n": 12857,
+    "share": 0.48381877022653724
+   }
+  },
+  "fav_final_taker": {
+   "False": {
+    "n": 13038,
+    "share": 0.4906299390381576
+   },
+   "True": {
+    "n": 13536,
+    "share": 0.5093700609618425
+   }
+  },
+  "momentum_taker": {
+   "AGAINST": {
+    "n": 1870,
+    "share": 0.0703695341311056
+   },
+   "FLAT": {
+    "n": 715,
+    "share": 0.026905998344246257
+   },
+   "None": {
+    "n": 21985,
+    "share": 0.8273124106269286
+   },
+   "WITH": {
+    "n": 2004,
+    "share": 0.07541205689771957
+   }
+  },
+  "fav_now_maker": {
+   "False": {
+    "n": 128965,
+    "share": 0.540953763165732
+   },
+   "None": {
+    "n": 4218,
+    "share": 0.01769273037671506
+   },
+   "True": {
+    "n": 105220,
+    "share": 0.44135350645755295
+   }
+  },
+  "fav_final_maker": {
+   "False": {
+    "n": 126228,
+    "share": 0.5294732029378825
+   },
+   "True": {
+    "n": 112175,
+    "share": 0.47052679706211753
+   }
+  },
+  "momentum_maker": {
+   "AGAINST": {
+    "n": 4520,
+    "share": 0.01895949295940068
+   },
+   "FLAT": {
+    "n": 1050,
+    "share": 0.004404306992781131
+   },
+   "None": {
+    "n": 228668,
+    "share": 0.9591657823097863
+   },
+   "WITH": {
+    "n": 4165,
+    "share": 0.01747041773803182
+   }
+  },
+  "taker_fn_x": {
+   "OPEN": {
+    "n": 4238,
+    "usd": 1007231.479717,
+    "fav_now_true": 0.4780556866446437,
+    "fav_final_true": 0.5016517225106182,
+    "fav_final_known": 4238,
+    "mom_with": 0.05615856536101935,
+    "mom_against": 0.05875412930627655,
+    "mom_flat": 0.05214723926380368,
+    "mom_unknown": 0.8329400660689005,
+    "avg_price": 0.4954101427713575,
+    "paid_vs_ref_c_mean": 0.7187511901229509,
+    "paid_vs_ref_n": 732,
+    "markout": {
+     "60": {
+      "n": 630,
+      "c_per_share": 0.9625034919488528
+     },
+     "600": {
+      "n": 741,
+      "c_per_share": 0.41733367238703173
+     },
+     "3600": {
+      "n": 702,
+      "c_per_share": 1.917543094986659
+     }
+    },
+    "settle_c_per_share_after_fee": 1.6194397114816215,
+    "settle_pnl_usd": 32348.96678100001,
+    "settle_ci_per_usd": [
+     -0.030373331370718508,
+     0.09617183001130279
+    ],
+    "fee_usd": 17629.573708473104,
+    "pre_res_median": 0.0,
+    "elapsed_median_s": 0
+   },
+   "EXTEND": {
+    "n": 4318,
+    "usd": 1432787.676977,
+    "fav_now_true": 0.5074108383510885,
+    "fav_final_true": 0.5264011116257526,
+    "fav_final_known": 4318,
+    "mom_with": 0.0761926817971283,
+    "mom_against": 0.05974988420565076,
+    "mom_flat": 0.03265400648448356,
+    "mom_unknown": 0.8314034275127373,
+    "avg_price": 0.47923273047417353,
+    "paid_vs_ref_c_mean": 0.7035278743565682,
+    "paid_vs_ref_n": 746,
+    "markout": {
+     "60": {
+      "n": 635,
+      "c_per_share": 0.22938288118104988
+     },
+     "600": {
+      "n": 742,
+      "c_per_share": 0.8617916681102252
+     },
+     "3600": {
+      "n": 701,
+      "c_per_share": 5.216733542089062
+     }
+    },
+    "settle_c_per_share_after_fee": 0.17026361480349206,
+    "settle_pnl_usd": 4991.736659000006,
+    "settle_ci_per_usd": [
+     -0.08857709326969113,
+     0.11122498807900487
+    ],
+    "fee_usd": 27787.793906540403,
+    "pre_res_median": 419.293475,
+    "elapsed_median_s": 658
+   },
+   "ADD_HEAVY": {
+    "n": 8427,
+    "usd": 2587892.159222,
+    "fav_now_true": 0.4809540761836953,
+    "fav_final_true": 0.515248605672244,
+    "fav_final_known": 8427,
+    "mom_with": 0.08128634152130058,
+    "mom_against": 0.07831968672125311,
+    "mom_flat": 0.017087931648273408,
+    "mom_unknown": 0.8233060401091729,
+    "avg_price": 0.46329042810644877,
+    "paid_vs_ref_c_mean": 1.7878484574769433,
+    "paid_vs_ref_n": 1518,
+    "markout": {
+     "60": {
+      "n": 1328,
+      "c_per_share": 0.704594094674337
+     },
+     "600": {
+      "n": 1518,
+      "c_per_share": 2.704364987036465
+     },
+     "3600": {
+      "n": 1076,
+      "c_per_share": 1.7354969589568014
+     }
+    },
+    "settle_c_per_share_after_fee": -0.1464584438292461,
+    "settle_pnl_usd": -8031.074134999997,
+    "settle_ci_per_usd": [
+     -0.08061579256458756,
+     0.08493936449018186
+    ],
+    "fee_usd": 47431.07218715999,
+    "pre_res_median": 1040.6313899999986,
+    "elapsed_median_s": 3804
+   },
+   "REDUCE": {
+    "n": 7636,
+    "usd": 1362758.588656,
+    "fav_now_true": 0.48009429020429545,
+    "fav_final_true": 0.49803562074384494,
+    "fav_final_known": 7636,
+    "mom_with": 0.07792037716081718,
+    "mom_against": 0.07451545311681508,
+    "mom_flat": 0.02069146149816658,
+    "mom_unknown": 0.8268727082242011,
+    "avg_price": 0.4686058072416136,
+    "paid_vs_ref_c_mean": 1.821361767680945,
+    "paid_vs_ref_n": 1354,
+    "markout": {
+     "60": {
+      "n": 1185,
+      "c_per_share": 1.1400012572981513
+     },
+     "600": {
+      "n": 1347,
+      "c_per_share": 0.6336325810611677
+     },
+     "3600": {
+      "n": 1020,
+      "c_per_share": -3.9928661753230736
+     }
+    },
+    "settle_c_per_share_after_fee": 0.015743626326752375,
+    "settle_pnl_usd": 449.6401260000062,
+    "settle_ci_per_usd": [
+     -0.07679107145006979,
+     0.06716450853188688
+    ],
+    "fee_usd": 24413.979609894963,
+    "pre_res_median": 1202.0904540000001,
+    "elapsed_median_s": 3488
+   },
+   "COMPLETE": {
+    "n": 52,
+    "usd": 1300.67146,
+    "fav_now_true": 0.38461538461538464,
+    "fav_final_true": 0.46153846153846156,
+    "fav_final_known": 52,
+    "mom_with": 0.07692307692307693,
+    "mom_against": 0.07692307692307693,
+    "mom_flat": 0.038461538461538464,
+    "mom_unknown": 0.8076923076923077,
+    "avg_price": 0.4295787016701533,
+    "paid_vs_ref_c_mean": 1.3772727272727268,
+    "paid_vs_ref_n": 11,
+    "markout": {
+     "60": {
+      "n": 10,
+      "c_per_share": -2.822576739117268
+     },
+     "600": {
+      "n": 10,
+      "c_per_share": 1.2819519283162837
+     },
+     "3600": {
+      "n": 9,
+      "c_per_share": 3.189002690013533
+     }
+    },
+    "settle_c_per_share_after_fee": 9.02332600385643,
+    "settle_pnl_usd": 266.73853999999994,
+    "settle_ci_per_usd": [
+     -0.3617247068159595,
+     0.7301528436346783
+    ],
+    "fee_usd": 30.793859992860053,
+    "pre_res_median": 10.0,
+    "elapsed_median_s": 751
+   },
+   "OVERSHOOT": {
+    "n": 1903,
+    "usd": 1021898.979117,
+    "fav_now_true": 0.47346295323173937,
+    "fav_final_true": 0.5086705202312138,
+    "fav_final_known": 1903,
+    "mom_with": 0.08039936941671046,
+    "mom_against": 0.06831318970047294,
+    "mom_flat": 0.025748817656332107,
+    "mom_unknown": 0.8255386232264845,
+    "avg_price": 0.47816631807412385,
+    "paid_vs_ref_c_mean": 1.2810911194658752,
+    "paid_vs_ref_n": 337,
+    "markout": {
+     "60": {
+      "n": 289,
+      "c_per_share": 1.0299428282778427
+     },
+     "600": {
+      "n": 338,
+      "c_per_share": 1.8595724887808875
+     },
+     "3600": {
+      "n": 282,
+      "c_per_share": -6.454027368834488
+     }
+    },
+    "settle_c_per_share_after_fee": -1.1468229285651614,
+    "settle_pnl_usd": -24068.422519999996,
+    "settle_ci_per_usd": [
+     -0.10328133345889942,
+     0.04725183267714139
+    ],
+    "fee_usd": 18369.254380875624,
+    "pre_res_median": 133.04,
+    "elapsed_median_s": 1911
+   }
+  },
+  "maker_fn_summary": {
+   "OPEN": {
+    "n": 31510,
+    "usd": 6573189.871114,
+    "fav_now_true": 0.4294192319898445,
+    "fav_final_true": 0.46315455410980644,
+    "mom_with": 0.001904157410345922,
+    "mom_against": 0.0019676293240241194,
+    "settle_c_per_share": 0.6540954774386413
+   },
+   "EXTEND": {
+    "n": 53173,
+    "usd": 10177954.689155,
+    "fav_now_true": 0.418464258176142,
+    "fav_final_true": 0.45491132717732685,
+    "mom_with": 0.009271622816090874,
+    "mom_against": 0.008180843661256652,
+    "settle_c_per_share": 0.7227699029021496
+   },
+   "ADD_HEAVY": {
+    "n": 70604,
+    "usd": 17441287.132547,
+    "fav_now_true": 0.4452438955299983,
+    "fav_final_true": 0.4787547447736672,
+    "mom_with": 0.028567786527675484,
+    "mom_against": 0.02768964931165373,
+    "settle_c_per_share": 0.5116181114741102
+   },
+   "REDUCE": {
+    "n": 71993,
+    "usd": 13563354.35216,
+    "fav_now_true": 0.45589154501132056,
+    "fav_final_true": 0.4752128679177142,
+    "mom_with": 0.02018251774478074,
+    "mom_against": 0.026697039989999026,
+    "settle_c_per_share": 0.11731685643142194
+   },
+   "COMPLETE": {
+    "n": 660,
+    "usd": 235848.111985,
+    "fav_now_true": 0.4954545454545455,
+    "fav_final_true": 0.5151515151515151,
+    "mom_with": 0.0030303030303030303,
+    "mom_against": 0.004545454545454545,
+    "settle_c_per_share": 3.283163140779328
+   },
+   "OVERSHOOT": {
+    "n": 10463,
+    "usd": 6149949.921249,
+    "fav_now_true": 0.4639204816974099,
+    "fav_final_true": 0.48150626015483133,
+    "mom_with": 0.01338048360890758,
+    "mom_against": 0.013667208257669884,
+    "settle_c_per_share": -0.041298158936489936
+   }
+  },
+  "taker_settle_pnl_usd": 5957.585451000025,
+  "taker_settle_usd_basis": 7413869.555149,
+  "taker_fee_usd": 135662.46765293693,
+  "taker_by_category": {
+   "nba": {
+    "n": 14293,
+    "usd": 2193871.430548,
+    "fn": {
+     "OPEN": 0.16301686140068564,
+     "EXTEND": 0.14356678094171973,
+     "ADD_HEAVY": 0.3081928216609529,
+     "REDUCE": 0.2955292800671657,
+     "COMPLETE": 0.002938501364304205,
+     "OVERSHOOT": 0.08675575456517176
+    },
+    "settle_pct_of_usd": 1.4094908590097273
+   },
+   "cs2": {
+    "n": 2689,
+    "usd": 1135740.684795,
+    "fn": {
+     "OPEN": 0.03904797322424693,
+     "EXTEND": 0.15284492376348086,
+     "ADD_HEAVY": 0.48121978430643364,
+     "REDUCE": 0.2986240238006694,
+     "COMPLETE": 0.0003718854592785422,
+     "OVERSHOOT": 0.027891409445890667
+    },
+    "settle_pct_of_usd": 10.397207927997604
+   },
+   "wta": {
+    "n": 1930,
+    "usd": 966677.413374,
+    "fn": {
+     "OPEN": 0.058031088082901555,
+     "EXTEND": 0.06321243523316063,
+     "ADD_HEAVY": 0.36373056994818653,
+     "REDUCE": 0.47150259067357514,
+     "COMPLETE": 0.0025906735751295338,
+     "OVERSHOOT": 0.04093264248704663
+    },
+    "settle_pct_of_usd": -15.691785684901763
+   },
+   "itf": {
+    "n": 999,
+    "usd": 59256.878600000004,
+    "fn": {
+     "OPEN": 0.13113113113113112,
+     "EXTEND": 0.14114114114114115,
+     "ADD_HEAVY": 0.33933933933933935,
+     "REDUCE": 0.32732732732732733,
+     "COMPLETE": 0.001001001001001001,
+     "OVERSHOOT": 0.06006006006006006
+    },
+    "settle_pct_of_usd": 12.082549012293061
+   },
+   "nfl": {
+    "n": 796,
+    "usd": 413608.930672,
+    "fn": {
+     "OPEN": 0.14321608040201006,
+     "EXTEND": 0.21231155778894473,
+     "ADD_HEAVY": 0.2876884422110553,
+     "REDUCE": 0.27638190954773867,
+     "OVERSHOOT": 0.08040201005025126
+    },
+    "settle_pct_of_usd": -0.2736742944986467
+   },
+   "cfb": {
+    "n": 543,
+    "usd": 277803.705766,
+    "fn": {
+     "OPEN": 0.3572744014732965,
+     "EXTEND": 0.22283609576427257,
+     "ADD_HEAVY": 0.1860036832412523,
+     "REDUCE": 0.17679558011049723,
+     "OVERSHOOT": 0.0570902394106814
+    },
+    "settle_pct_of_usd": 5.2301248033885095
+   },
+   "lal": {
+    "n": 311,
+    "usd": 198297.956948,
+    "fn": {
+     "OPEN": 0.10289389067524116,
+     "EXTEND": 0.16720257234726688,
+     "ADD_HEAVY": 0.38263665594855306,
+     "REDUCE": 0.2797427652733119,
+     "OVERSHOOT": 0.06752411575562701
+    },
+    "settle_pct_of_usd": 1.6496129956890058
+   },
+   "epl": {
+    "n": 299,
+    "usd": 205986.117436,
+    "fn": {
+     "OPEN": 0.12374581939799331,
+     "EXTEND": 0.21739130434782608,
+     "ADD_HEAVY": 0.2909698996655518,
+     "REDUCE": 0.3110367892976589,
+     "OVERSHOOT": 0.056856187290969896
+    },
+    "settle_pct_of_usd": -10.92852450553822
+   },
+   "sea": {
+    "n": 293,
+    "usd": 173872.509549,
+    "fn": {
+     "OPEN": 0.09897610921501707,
+     "EXTEND": 0.19795221843003413,
+     "ADD_HEAVY": 0.35494880546075086,
+     "REDUCE": 0.3037542662116041,
+     "OVERSHOOT": 0.04436860068259386
+    },
+    "settle_pct_of_usd": 5.708693704799114
+   },
+   "arg": {
+    "n": 271,
+    "usd": 110673.246658,
+    "fn": {
+     "OPEN": 0.17712177121771217,
+     "EXTEND": 0.23247232472324722,
+     "ADD_HEAVY": 0.2730627306273063,
+     "REDUCE": 0.2177121771217712,
+     "OVERSHOOT": 0.0996309963099631
+    },
+    "settle_pct_of_usd": -25.82635039823682
+   },
+   "acle": {
+    "n": 204,
+    "usd": 74713.020802,
+    "fn": {
+     "OPEN": 0.2107843137254902,
+     "EXTEND": 0.35294117647058826,
+     "ADD_HEAVY": 0.27941176470588236,
+     "REDUCE": 0.10784313725490197,
+     "COMPLETE": 0.004901960784313725,
+     "OVERSHOOT": 0.04411764705882353
+    },
+    "settle_pct_of_usd": -4.941481817184362
+   },
+   "ucl": {
+    "n": 180,
+    "usd": 87264.29528,
+    "fn": {
+     "OPEN": 0.1388888888888889,
+     "EXTEND": 0.24444444444444444,
+     "ADD_HEAVY": 0.3055555555555556,
+     "REDUCE": 0.2388888888888889,
+     "OVERSHOOT": 0.07222222222222222
+    },
+    "settle_pct_of_usd": -15.30890942983617
+   }
+  },
+  "taker_momentum_outcome": {
+   "WITH": {
+    "n": 2004,
+    "markout_c": {
+     "60": 0.7640261290546974,
+     "600": 2.8971720809156443,
+     "3600": -0.6808959261642578
+    },
+    "settle_c_per_share": 2.6592923978091996
+   },
+   "FLAT": {
+    "n": 715,
+    "markout_c": {
+     "60": 0.53110431479083,
+     "600": 0.39364843185287807,
+     "3600": 3.029101990232839
+    },
+    "settle_c_per_share": 3.0051429468293054
+   },
+   "AGAINST": {
+    "n": 1870,
+    "markout_c": {
+     "60": 0.7838132789263974,
+     "600": 0.44935579459564173,
+     "3600": 0.39512972849888317
+    },
+    "settle_c_per_share": 0.27164125804319816
+   },
+   "None": {
+    "n": 21985,
+    "markout_c": {
+     "60": 2.17437554028206,
+     "600": 3.737762553657945,
+     "3600": -3.685526795223439
+    },
+    "settle_c_per_share": -0.3436835086053479
+   }
+  },
+  "lots": {
+   "spread_0.00": {
+    "ALL": {
+     "lots": 184782,
+     "shares": 91924417.80422105,
+     "leg1_usd": 43651761.39891622,
+     "ACTUAL_pair_rate": 0.4045844838901282,
+     "ACTUAL_unpaired_share": 0.5954155161098675,
+     "ACTUAL_avg_pair_cost": 0.9826286657149614,
+     "ACTUAL_paired_by_taker_share": 0.09875438792826731,
+     "ACTUAL_mean_wait_to_pair_s": 2419.2638767561416,
+     "ACTUAL_unpaired_won_share": 0.45402527983325963,
+     "ACTUAL_settled_pnl_usd": 486007.14783799235,
+     "ACTUAL_c_per_lot_share": 0.5287029925749234,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0101679896139728,
+     "SIM_IMMEDIATE_settled_pnl_usd": -934686.5254984938,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.0167989613914903,
+     "SIM_IMMEDIATE_completion_fees_usd": 830660.6250040795,
+     "completed_later_by_TAKER": {
+      "shares": 3672793.5142920003,
+      "ACTUAL_avg_pair_cost": 0.9911238032893166,
+      "ACTUAL_mean_wait_s": 2007.3454914513627,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0150851735529731
+     },
+     "completed_later_by_MAKER": {
+      "shares": 33518399.61992808,
+      "ACTUAL_avg_pair_cost": 0.9816978072450262,
+      "ACTUAL_mean_wait_s": 2464.4000166411874,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0111857883148099
+     }
+    },
+    "lot_maker": {
+     "lots": 165888,
+     "shares": 80226709.73052198,
+     "leg1_usd": 38006047.95364782,
+     "ACTUAL_pair_rate": 0.4013012910376635,
+     "ACTUAL_unpaired_share": 0.5986987089623522,
+     "ACTUAL_avg_pair_cost": 0.9818194327165745,
+     "ACTUAL_paired_by_taker_share": 0.05871046055605627,
+     "ACTUAL_mean_wait_to_pair_s": 2441.187884490621,
+     "ACTUAL_unpaired_won_share": 0.45064426763455534,
+     "ACTUAL_settled_pnl_usd": 352084.94140969065,
+     "ACTUAL_c_per_lot_share": 0.43886249678234174,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0089984146941768,
+     "SIM_IMMEDIATE_settled_pnl_usd": -721913.2036974807,
+     "SIM_IMMEDIATE_c_per_lot_share": -0.8998414694088237,
+     "SIM_IMMEDIATE_completion_fees_usd": 721913.2036542833,
+     "completed_later_by_TAKER": {
+      "shares": 1890188.1030480005,
+      "ACTUAL_avg_pair_cost": 0.9792483935761185,
+      "ACTUAL_mean_wait_s": 2415.8907600332227,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0104258502551162
+     },
+     "completed_later_by_MAKER": {
+      "shares": 30304894.087513503,
+      "ACTUAL_avg_pair_cost": 0.9819797945242288,
+      "ACTUAL_mean_wait_s": 2442.7657261275294,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0102424355748423
+     }
+    },
+    "lot_taker": {
+     "lots": 18894,
+     "shares": 11697708.07369795,
+     "leg1_usd": 5645713.445268771,
+     "ACTUAL_pair_rate": 0.4271016948091445,
+     "ACTUAL_unpaired_share": 0.5728983051908585,
+     "ACTUAL_avg_pair_cost": 0.9878433863623369,
+     "ACTUAL_paired_by_taker_share": 0.35679860422364273,
+     "ACTUAL_mean_wait_to_pair_s": 2277.984942217147,
+     "ACTUAL_unpaired_won_share": 0.47825764049074637,
+     "ACTUAL_settled_pnl_usd": 133922.20642829678,
+     "ACTUAL_c_per_lot_share": 1.1448585106121603,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.018189317126101,
+     "SIM_IMMEDIATE_settled_pnl_usd": -212773.32180102737,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.8189317126099571,
+     "SIM_IMMEDIATE_completion_fees_usd": 108747.42134980879,
+     "completed_later_by_TAKER": {
+      "shares": 1782605.4112440005,
+      "ACTUAL_avg_pair_cost": 1.003715910335067,
+      "ACTUAL_mean_wait_s": 1574.143953209057,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0200256934292637
+     },
+     "completed_later_by_MAKER": {
+      "shares": 3213505.5324149844,
+      "ACTUAL_avg_pair_cost": 0.9790385323365676,
+      "ACTUAL_mean_wait_s": 2668.421723173373,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.020082055827933
+     }
+    }
+   },
+   "spread_0.01": {
+    "ALL": {
+     "lots": 184782,
+     "shares": 91924417.80422105,
+     "leg1_usd": 43651761.39891622,
+     "ACTUAL_pair_rate": 0.4045844838901282,
+     "ACTUAL_unpaired_share": 0.5954155161098675,
+     "ACTUAL_avg_pair_cost": 0.9826286657149614,
+     "ACTUAL_paired_by_taker_share": 0.09875438792826731,
+     "ACTUAL_mean_wait_to_pair_s": 2419.2638767561416,
+     "ACTUAL_unpaired_won_share": 0.45402527983325963,
+     "ACTUAL_settled_pnl_usd": 486007.14783799235,
+     "ACTUAL_c_per_lot_share": 0.5287029925749234,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0199449160990048,
+     "SIM_IMMEDIATE_settled_pnl_usd": -1833424.800553504,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.9944916098987961,
+     "SIM_IMMEDIATE_completion_fees_usd": 828721.7233882473,
+     "completed_later_by_TAKER": {
+      "shares": 3672793.5142920003,
+      "ACTUAL_avg_pair_cost": 0.9911238032893166,
+      "ACTUAL_mean_wait_s": 2007.3454914513627,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0250846428760667
+     },
+     "completed_later_by_MAKER": {
+      "shares": 33518399.61992808,
+      "ACTUAL_avg_pair_cost": 0.9816978072450262,
+      "ACTUAL_mean_wait_s": 2464.4000166411874,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0211742615612605
+     }
+    },
+    "lot_maker": {
+     "lots": 165888,
+     "shares": 80226709.73052198,
+     "leg1_usd": 38006047.95364782,
+     "ACTUAL_pair_rate": 0.4013012910376635,
+     "ACTUAL_unpaired_share": 0.5986987089623522,
+     "ACTUAL_avg_pair_cost": 0.9818194327165745,
+     "ACTUAL_paired_by_taker_share": 0.05871046055605627,
+     "ACTUAL_mean_wait_to_pair_s": 2441.187884490621,
+     "ACTUAL_unpaired_won_share": 0.45064426763455534,
+     "ACTUAL_settled_pnl_usd": 352084.94140969065,
+     "ACTUAL_c_per_lot_share": 0.43886249678234174,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0187530798336333,
+     "SIM_IMMEDIATE_settled_pnl_usd": -1504497.8923619008,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.875307983357966,
+     "SIM_IMMEDIATE_completion_fees_usd": 720315.7876152714,
+     "completed_later_by_TAKER": {
+      "shares": 1890188.1030480005,
+      "ACTUAL_avg_pair_cost": 0.9792483935761185,
+      "ACTUAL_mean_wait_s": 2415.8907600332227,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.020431924720382
+     },
+     "completed_later_by_MAKER": {
+      "shares": 30304894.087513503,
+      "ACTUAL_avg_pair_cost": 0.9819797945242288,
+      "ACTUAL_mean_wait_s": 2442.7657261275294,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0202314827454513
+     }
+    },
+    "lot_taker": {
+     "lots": 18894,
+     "shares": 11697708.07369795,
+     "leg1_usd": 5645713.445268771,
+     "ACTUAL_pair_rate": 0.4271016948091445,
+     "ACTUAL_unpaired_share": 0.5728983051908585,
+     "ACTUAL_avg_pair_cost": 0.9878433863623369,
+     "ACTUAL_paired_by_taker_share": 0.35679860422364273,
+     "ACTUAL_mean_wait_to_pair_s": 2277.984942217147,
+     "ACTUAL_unpaired_won_share": 0.47825764049074637,
+     "ACTUAL_settled_pnl_usd": 133922.20642829678,
+     "ACTUAL_c_per_lot_share": 1.1448585106121603,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0281189192035913,
+     "SIM_IMMEDIATE_settled_pnl_usd": -328926.9081915517,
+     "SIM_IMMEDIATE_c_per_lot_share": -2.811891920359484,
+     "SIM_IMMEDIATE_completion_fees_usd": 108405.93577297627,
+     "completed_later_by_TAKER": {
+      "shares": 1782605.4112440005,
+      "ACTUAL_avg_pair_cost": 1.003715910335067,
+      "ACTUAL_mean_wait_s": 1574.143953209057,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0300181589807689
+     },
+     "completed_later_by_MAKER": {
+      "shares": 3213505.5324149844,
+      "ACTUAL_avg_pair_cost": 0.9790385323365676,
+      "ACTUAL_mean_wait_s": 2668.421723173373,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0300651166952561
+     }
+    }
+   },
+   "spread_0.02": {
+    "ALL": {
+     "lots": 184782,
+     "shares": 91924417.80422105,
+     "leg1_usd": 43651761.39891622,
+     "ACTUAL_pair_rate": 0.4045844838901282,
+     "ACTUAL_unpaired_share": 0.5954155161098675,
+     "ACTUAL_avg_pair_cost": 0.9826286657149614,
+     "ACTUAL_paired_by_taker_share": 0.09875438792826731,
+     "ACTUAL_mean_wait_to_pair_s": 2419.2638767561416,
+     "ACTUAL_unpaired_won_share": 0.45402527983325963,
+     "ACTUAL_settled_pnl_usd": 486007.14783799235,
+     "ACTUAL_c_per_lot_share": 0.5287029925749234,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.029610838788691,
+     "SIM_IMMEDIATE_settled_pnl_usd": -2721959.1163411443,
+     "SIM_IMMEDIATE_c_per_lot_share": -2.9610838788648337,
+     "SIM_IMMEDIATE_completion_fees_usd": 826375.9773671813,
+     "completed_later_by_TAKER": {
+      "shares": 3672793.5142920003,
+      "ACTUAL_avg_pair_cost": 0.9911238032893166,
+      "ACTUAL_mean_wait_s": 2007.3454914513627,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0350725864989117
+     },
+     "completed_later_by_MAKER": {
+      "shares": 33518399.61992808,
+      "ACTUAL_avg_pair_cost": 0.9816978072450262,
+      "ACTUAL_mean_wait_s": 2464.4000166411874,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0311339004648137
+     }
+    },
+    "lot_maker": {
+     "lots": 165888,
+     "shares": 80226709.73052198,
+     "leg1_usd": 38006047.95364782,
+     "ACTUAL_pair_rate": 0.4013012910376635,
+     "ACTUAL_unpaired_share": 0.5986987089623522,
+     "ACTUAL_avg_pair_cost": 0.9818194327165745,
+     "ACTUAL_paired_by_taker_share": 0.05871046055605627,
+     "ACTUAL_mean_wait_to_pair_s": 2441.187884490621,
+     "ACTUAL_unpaired_won_share": 0.45064426763455534,
+     "ACTUAL_settled_pnl_usd": 352084.94140969065,
+     "ACTUAL_c_per_lot_share": 0.43886249678234174,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0283999773110701,
+     "SIM_IMMEDIATE_settled_pnl_usd": -2278436.736082233,
+     "SIM_IMMEDIATE_c_per_lot_share": -2.839997731099035,
+     "SIM_IMMEDIATE_completion_fees_usd": 718351.4382791017,
+     "completed_later_by_TAKER": {
+      "shares": 1890188.1030480005,
+      "ACTUAL_avg_pair_cost": 0.9792483935761185,
+      "ACTUAL_mean_wait_s": 2415.8907600332227,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.030425039146101
+     },
+     "completed_later_by_MAKER": {
+      "shares": 30304894.087513503,
+      "ACTUAL_avg_pair_cost": 0.9819797945242288,
+      "ACTUAL_mean_wait_s": 2442.7657261275294,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.030191502047283
+     }
+    },
+    "lot_taker": {
+     "lots": 18894,
+     "shares": 11697708.07369795,
+     "leg1_usd": 5645713.445268771,
+     "ACTUAL_pair_rate": 0.4271016948091445,
+     "ACTUAL_unpaired_share": 0.5728983051908585,
+     "ACTUAL_avg_pair_cost": 0.9878433863623369,
+     "ACTUAL_paired_by_taker_share": 0.35679860422364273,
+     "ACTUAL_mean_wait_to_pair_s": 2277.984942217147,
+     "ACTUAL_unpaired_won_share": 0.47825764049074637,
+     "ACTUAL_settled_pnl_usd": 133922.20642829678,
+     "ACTUAL_c_per_lot_share": 1.1448585106121603,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0379153230243667,
+     "SIM_IMMEDIATE_settled_pnl_usd": -443522.38025897497,
+     "SIM_IMMEDIATE_c_per_lot_share": -3.7915323024364547,
+     "SIM_IMMEDIATE_completion_fees_usd": 108024.5390881059,
+     "completed_later_by_TAKER": {
+      "shares": 1782605.4112440005,
+      "ACTUAL_avg_pair_cost": 1.003715910335067,
+      "ACTUAL_mean_wait_s": 1574.143953209057,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0400006197356704
+     },
+     "completed_later_by_MAKER": {
+      "shares": 3213505.5324149844,
+      "ACTUAL_avg_pair_cost": 0.9790385323365676,
+      "ACTUAL_mean_wait_s": 2668.421723173373,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0400211682610556
+     }
+    }
+   }
+  },
+  "fee_coefficient_empirical": {
+   "median": 0.04999999999999953,
+   "n": 26890
+  },
+  "winner_source": {
+   "gamma": 36730,
+   "null": 5,
+   "redeem": 18
+  },
+  "price_history_sample_conditions": 1500,
+  "price_history_tokens_loaded": 2008,
+  "sample_taker_fills": 4851,
+  "sample_taker_ref_coverage": 0.9684601113172542,
+  "taker_by_market_type": {
+   "moneyline": {
+    "n": 9454,
+    "usd": 4170752.752588024
+   },
+   "totals": {
+    "n": 8007,
+    "usd": 1456595.4453600158
+   },
+   "spreads": {
+    "n": 6769,
+    "usd": 966135.9666530021
+   },
+   "child_moneyline": {
+    "n": 1473,
+    "usd": 501542.33511399926
+   },
+   "first_half_totals": {
+    "n": 288,
+    "usd": 101221.70469400001
+   },
+   "map_handicap": {
+    "n": 253,
+    "usd": 113326.84521000013
+   },
+   "soccer_exact_score": {
+    "n": 118,
+    "usd": 48808.02339
+   },
+   "soccer_halftime_result": {
+    "n": 114,
+    "usd": 23869.274150999998
+   }
+  },
+  "taker_timing": {
+   "in_game": 25983,
+   "pre_game": 591
+  },
+  "taker_fills_in_pmus_scope_leagues": 14891,
+  "taker_fills_in_pmus_scope_by_fn": {
+   "REDUCE": 4325,
+   "ADD_HEAVY": 4507,
+   "EXTEND": 2201,
+   "OPEN": 2541,
+   "OVERSHOOT": 1275,
+   "COMPLETE": 42
+  }
+ },
+ "RN1_price_history_sample": {
+  "trader": "RN1_price_history_sample",
+  "n_fills": 22061,
+  "n_taker": 4851,
+  "n_maker": 17210,
+  "usd_taker": 1383536.690209,
+  "usd_all": 5687875.993918,
+  "conditions": 1456,
+  "conditions_with_taker": 1456,
+  "ts_range": [
+   1792763796,
+   1795291453
+  ],
+  "winner_known_share_of_taker_fills": 1.0,
+  "function_taker": {
+   "OPEN": {
+    "n": 766,
+    "share_n": 0.15790558647701505,
+    "usd": 184998.390008,
+    "share_usd": 0.1337141192692575
+   },
+   "EXTEND": {
+    "n": 772,
+    "share_n": 0.15914244485673057,
+    "usd": 280268.582483,
+    "share_usd": 0.20257401517892673
+   },
+   "ADD_HEAVY": {
+    "n": 1569,
+    "share_n": 0.32343846629560913,
+    "usd": 460783.497258,
+    "share_usd": 0.33304754439753465
+   },
+   "REDUCE": {
+    "n": 1386,
+    "share_n": 0.2857142857142857,
+    "usd": 241106.293715,
+    "share_usd": 0.17426808802488497
+   },
+   "COMPLETE": {
+    "n": 11,
+    "share_n": 0.0022675736961451248,
+    "usd": 672.42467,
+    "share_usd": 0.0004860186757305454
+   },
+   "OVERSHOOT": {
+    "n": 347,
+    "share_n": 0.07153164296021439,
+    "usd": 215707.502075,
+    "share_usd": 0.15591021445366568
+   }
+  },
+  "function_maker": {
+   "OPEN": {
+    "n": 690,
+    "share_n": 0.04009296920395119,
+    "usd": 250785.321334,
+    "share_usd": 0.058263371829888305
+   },
+   "EXTEND": {
+    "n": 2358,
+    "share_n": 0.137013364323068,
+    "usd": 581001.195316,
+    "share_usd": 0.13498034293331798
+   },
+   "ADD_HEAVY": {
+    "n": 6578,
+    "share_n": 0.3822196397443347,
+    "usd": 1563656.099934,
+    "share_usd": 0.36327435864236246
+   },
+   "REDUCE": {
+    "n": 6940,
+    "share_n": 0.4032539221382917,
+    "usd": 1435884.028259,
+    "share_usd": 0.33358987917651267
+   },
+   "COMPLETE": {
+    "n": 23,
+    "share_n": 0.001336432306798373,
+    "usd": 14068.014869,
+    "share_usd": 0.003268333157861824
+   },
+   "OVERSHOOT": {
+    "n": 621,
+    "share_n": 0.03608367228355607,
+    "usd": 458944.643997,
+    "share_usd": 0.10662371426005673
+   }
+  },
+  "taker_share_within_function": {
+   "OPEN": {
+    "n": 0.5260989010989011,
+    "usd": 0.4245188270995621
+   },
+   "EXTEND": {
+    "n": 0.24664536741214058,
+    "usd": 0.3254132325404875
+   },
+   "ADD_HEAVY": {
+    "n": 0.19258622805940837,
+    "usd": 0.22761039543838701
+   },
+   "REDUCE": {
+    "n": 0.16646649051165024,
+    "usd": 0.14377321714724728
+   },
+   "COMPLETE": {
+    "n": 0.3235294117647059,
+    "usd": 0.04561768108887869
+   },
+   "OVERSHOOT": {
+    "n": 0.3584710743801653,
+    "usd": 0.31973143987002056
+   }
+  },
+  "residual_effect_taker": {
+   "increases_residual": {
+    "n": 3321,
+    "share": 0.6846011131725418
+   },
+   "reduces_residual": {
+    "n": 1528,
+    "share": 0.3149866007008864
+   },
+   "unchanged": {
+    "n": 2,
+    "share": 0.00041228612657184083
+   }
+  },
+  "residual_effect_maker": {
+   "increases_residual": {
+    "n": 10005,
+    "share": 0.5813480534572922
+   },
+   "reduces_residual": {
+    "n": 7205,
+    "share": 0.4186519465427077
+   }
+  },
+  "fav_now_taker": {
+   "False": {
+    "n": 2585,
+    "share": 0.5328798185941043
+   },
+   "None": {
+    "n": 29,
+    "share": 0.0059781488352916926
+   },
+   "True": {
+    "n": 2237,
+    "share": 0.461142032570604
+   }
+  },
+  "fav_final_taker": {
+   "False": {
+    "n": 2393,
+    "share": 0.4933003504432076
+   },
+   "True": {
+    "n": 2458,
+    "share": 0.5066996495567924
+   }
+  },
+  "momentum_taker": {
+   "AGAINST": {
+    "n": 1870,
+    "share": 0.3854875283446712
+   },
+   "FLAT": {
+    "n": 715,
+    "share": 0.1473922902494331
+   },
+   "None": {
+    "n": 262,
+    "share": 0.05400948258091115
+   },
+   "WITH": {
+    "n": 2004,
+    "share": 0.4131106988249845
+   }
+  },
+  "fav_now_maker": {
+   "False": {
+    "n": 9083,
+    "share": 0.5277745496804184
+   },
+   "None": {
+    "n": 158,
+    "share": 0.009180708890180128
+   },
+   "True": {
+    "n": 7969,
+    "share": 0.4630447414294015
+   }
+  },
+  "fav_final_maker": {
+   "False": {
+    "n": 8983,
+    "share": 0.5219639744334689
+   },
+   "True": {
+    "n": 8227,
+    "share": 0.4780360255665311
+   }
+  },
+  "momentum_maker": {
+   "AGAINST": {
+    "n": 4520,
+    "share": 0.26263800116211505
+   },
+   "FLAT": {
+    "n": 1050,
+    "share": 0.061011040092969204
+   },
+   "None": {
+    "n": 7475,
+    "share": 0.43434049970947125
+   },
+   "WITH": {
+    "n": 4165,
+    "share": 0.24201045903544452
+   }
+  },
+  "taker_fn_x": {
+   "OPEN": {
+    "n": 766,
+    "usd": 184998.390008,
+    "fav_now_true": 0.48825065274151436,
+    "fav_final_true": 0.5130548302872062,
+    "fav_final_known": 766,
+    "mom_with": 0.31070496083550914,
+    "mom_against": 0.32506527415143605,
+    "mom_flat": 0.2885117493472585,
+    "mom_unknown": 0.07571801566579635,
+    "avg_price": 0.5015877737207246,
+    "paid_vs_ref_c_mean": 0.7187511901229509,
+    "paid_vs_ref_n": 732,
+    "markout": {
+     "60": {
+      "n": 630,
+      "c_per_share": 0.9625034919488528
+     },
+     "600": {
+      "n": 741,
+      "c_per_share": 0.41733367238703173
+     },
+     "3600": {
+      "n": 702,
+      "c_per_share": 1.917543094986659
+     }
+    },
+    "settle_c_per_share_after_fee": 4.696074954438149,
+    "settle_pnl_usd": 17024.985370000002,
+    "settle_ci_per_usd": [
+     -0.0762432511812643,
+     0.2657631655835525
+    ],
+    "fee_usd": 3154.518429764124,
+    "pre_res_median": 0.0,
+    "elapsed_median_s": 0
+   },
+   "EXTEND": {
+    "n": 772,
+    "usd": 280268.582483,
+    "fav_now_true": 0.4585492227979275,
+    "fav_final_true": 0.5284974093264249,
+    "fav_final_known": 772,
+    "mom_with": 0.4261658031088083,
+    "mom_against": 0.33419689119170987,
+    "mom_flat": 0.18264248704663213,
+    "mom_unknown": 0.05699481865284974,
+    "avg_price": 0.471523368344894,
+    "paid_vs_ref_c_mean": 0.7035278743565682,
+    "paid_vs_ref_n": 746,
+    "markout": {
+     "60": {
+      "n": 635,
+      "c_per_share": 0.22938288118104988
+     },
+     "600": {
+      "n": 742,
+      "c_per_share": 0.8617916681102252
+     },
+     "3600": {
+      "n": 701,
+      "c_per_share": 5.216733542089062
+     }
+    },
+    "settle_c_per_share_after_fee": 5.226847115429462,
+    "settle_pnl_usd": 30452.308829000005,
+    "settle_ci_per_usd": [
+     -0.11766305913179481,
+     0.3248977000629314
+    ],
+    "fee_usd": 5552.775499821402,
+    "pre_res_median": 463.240394,
+    "elapsed_median_s": 684
+   },
+   "ADD_HEAVY": {
+    "n": 1569,
+    "usd": 460783.497258,
+    "fav_now_true": 0.47418738049713194,
+    "fav_final_true": 0.5124282982791587,
+    "fav_final_known": 1569,
+    "mom_with": 0.4365838113448056,
+    "mom_against": 0.42065009560229444,
+    "mom_flat": 0.09177820267686425,
+    "mom_unknown": 0.05098789037603569,
+    "avg_price": 0.4633552684993096,
+    "paid_vs_ref_c_mean": 1.7878484574769433,
+    "paid_vs_ref_n": 1518,
+    "markout": {
+     "60": {
+      "n": 1328,
+      "c_per_share": 0.704594094674337
+     },
+     "600": {
+      "n": 1518,
+      "c_per_share": 2.704364987036465
+     },
+     "3600": {
+      "n": 1076,
+      "c_per_share": 1.7354969589568014
+     }
+    },
+    "settle_c_per_share_after_fee": 5.659464532529608,
+    "settle_pnl_usd": 55223.572359,
+    "settle_ci_per_usd": [
+     -0.06956367022670075,
+     0.32648107242244884
+    ],
+    "fee_usd": 8653.564279015884,
+    "pre_res_median": 976.09,
+    "elapsed_median_s": 3891
+   },
+   "REDUCE": {
+    "n": 1386,
+    "usd": 241106.293715,
+    "fav_now_true": 0.43434343434343436,
+    "fav_final_true": 0.4898989898989899,
+    "fav_final_known": 1386,
+    "mom_with": 0.4292929292929293,
+    "mom_against": 0.41053391053391053,
+    "mom_flat": 0.113997113997114,
+    "mom_unknown": 0.046176046176046176,
+    "avg_price": 0.4751596229332006,
+    "paid_vs_ref_c_mean": 1.821361767680945,
+    "paid_vs_ref_n": 1354,
+    "markout": {
+     "60": {
+      "n": 1185,
+      "c_per_share": 1.1400012572981513
+     },
+     "600": {
+      "n": 1347,
+      "c_per_share": 0.6336325810611677
+     },
+     "3600": {
+      "n": 1020,
+      "c_per_share": -3.9928661753230736
+     }
+    },
+    "settle_c_per_share_after_fee": -5.240397786690679,
+    "settle_pnl_usd": -26105.694762,
+    "settle_ci_per_usd": [
+     -0.2702348215346923,
+     0.029783318189813522
+    ],
+    "fee_usd": 4399.604939861502,
+    "pre_res_median": 1103.3798499999998,
+    "elapsed_median_s": 3442
+   },
+   "COMPLETE": {
+    "n": 11,
+    "usd": 672.42467,
+    "fav_now_true": 0.2727272727272727,
+    "fav_final_true": 0.45454545454545453,
+    "fav_final_known": 11,
+    "mom_with": 0.36363636363636365,
+    "mom_against": 0.36363636363636365,
+    "mom_flat": 0.18181818181818182,
+    "mom_unknown": 0.09090909090909091,
+    "avg_price": 0.5458895461549933,
+    "paid_vs_ref_c_mean": 1.3772727272727268,
+    "paid_vs_ref_n": 11,
+    "markout": {
+     "60": {
+      "n": 10,
+      "c_per_share": -2.822576739117268
+     },
+     "600": {
+      "n": 10,
+      "c_per_share": 1.2819519283162837
+     },
+     "3600": {
+      "n": 9,
+      "c_per_share": 3.189002690013533
+     }
+    },
+    "settle_c_per_share_after_fee": 5.8470721280508995,
+    "settle_pnl_usd": 70.57532999999997,
+    "settle_ci_per_usd": [
+     -0.9496923865514267,
+     0.6041271659146615
+    ],
+    "fee_usd": 13.525070000000053,
+    "pre_res_median": 20.0,
+    "elapsed_median_s": 2268
+   },
+   "OVERSHOOT": {
+    "n": 347,
+    "usd": 215707.502075,
+    "fav_now_true": 0.4610951008645533,
+    "fav_final_true": 0.48703170028818443,
+    "fav_final_known": 347,
+    "mom_with": 0.4409221902017291,
+    "mom_against": 0.3746397694524496,
+    "mom_flat": 0.14121037463976946,
+    "mom_unknown": 0.043227665706051875,
+    "avg_price": 0.4778705031654094,
+    "paid_vs_ref_c_mean": 1.2810911194658752,
+    "paid_vs_ref_n": 337,
+    "markout": {
+     "60": {
+      "n": 289,
+      "c_per_share": 1.0299428282778427
+     },
+     "600": {
+      "n": 338,
+      "c_per_share": 1.8595724887808875
+     },
+     "3600": {
+      "n": 282,
+      "c_per_share": -6.454027368834488
+     }
+    },
+    "settle_c_per_share_after_fee": -8.83102194116694,
+    "settle_pnl_usd": -39087.466644,
+    "settle_ci_per_usd": [
+     -0.38433201086609997,
+     0.03540859768889202
+    ],
+    "fee_usd": 4194.638931086084,
+    "pre_res_median": 133.8576919999996,
+    "elapsed_median_s": 1956
+   }
+  },
+  "maker_fn_summary": {
+   "OPEN": {
+    "n": 690,
+    "usd": 250785.321334,
+    "fav_now_true": 0.47246376811594204,
+    "fav_final_true": 0.5231884057971015,
+    "mom_with": 0.08695652173913043,
+    "mom_against": 0.08985507246376812,
+    "settle_c_per_share": 6.119405211515383
+   },
+   "EXTEND": {
+    "n": 2358,
+    "usd": 581001.195316,
+    "fav_now_true": 0.4037319762510602,
+    "fav_final_true": 0.48430873621713316,
+    "mom_with": 0.2090754877014419,
+    "mom_against": 0.18447837150127228,
+    "settle_c_per_share": 1.9046135626846763
+   },
+   "ADD_HEAVY": {
+    "n": 6578,
+    "usd": 1563656.099934,
+    "fav_now_true": 0.47385223472179994,
+    "fav_final_true": 0.492550927333536,
+    "mom_with": 0.3066281544542414,
+    "mom_against": 0.2972027972027972,
+    "settle_c_per_share": 0.19748618571812468
+   },
+   "REDUCE": {
+    "n": 6940,
+    "usd": 1435884.028259,
+    "fav_now_true": 0.47046109510086453,
+    "fav_final_true": 0.4563400576368876,
+    "mom_with": 0.20936599423631125,
+    "mom_against": 0.2769452449567723,
+    "settle_c_per_share": -6.182102035124048
+   },
+   "COMPLETE": {
+    "n": 23,
+    "usd": 14068.014869,
+    "fav_now_true": 0.34782608695652173,
+    "fav_final_true": 0.5217391304347826,
+    "mom_with": 0.08695652173913043,
+    "mom_against": 0.13043478260869565,
+    "settle_c_per_share": 7.462292487406088
+   },
+   "OVERSHOOT": {
+    "n": 621,
+    "usd": 458944.643997,
+    "fav_now_true": 0.48470209339774556,
+    "fav_final_true": 0.49114331723027377,
+    "mom_with": 0.22544283413848631,
+    "mom_against": 0.23027375201288244,
+    "settle_c_per_share": 1.552370699099295
+   }
+  },
+  "taker_settle_pnl_usd": 37578.28048200001,
+  "taker_settle_usd_basis": 1383536.690209,
+  "taker_fee_usd": 25968.627149548996,
+  "taker_by_category": {
+   "nba": {
+    "n": 2398,
+    "usd": 325828.882119,
+    "fn": {
+     "OPEN": 0.17055879899916598,
+     "EXTEND": 0.13678065054211844,
+     "ADD_HEAVY": 0.30400333611342784,
+     "REDUCE": 0.2964970809007506,
+     "COMPLETE": 0.004170141784820684,
+     "OVERSHOOT": 0.08798999165971642
+    },
+    "settle_pct_of_usd": 1.3659736500506083
+   },
+   "cs2": {
+    "n": 573,
+    "usd": 245752.560207,
+    "fn": {
+     "OPEN": 0.041884816753926704,
+     "EXTEND": 0.16404886561954624,
+     "ADD_HEAVY": 0.506108202443281,
+     "REDUCE": 0.25654450261780104,
+     "OVERSHOOT": 0.031413612565445025
+    },
+    "settle_pct_of_usd": 9.18804318782305
+   },
+   "wta": {
+    "n": 430,
+    "usd": 226932.74709,
+    "fn": {
+     "OPEN": 0.04186046511627907,
+     "EXTEND": 0.06046511627906977,
+     "ADD_HEAVY": 0.38372093023255816,
+     "REDUCE": 0.46744186046511627,
+     "OVERSHOOT": 0.046511627906976744
+    },
+    "settle_pct_of_usd": 0.7794226957903625
+   },
+   "itf": {
+    "n": 210,
+    "usd": 28907.36756,
+    "fn": {
+     "OPEN": 0.12380952380952381,
+     "EXTEND": 0.14285714285714285,
+     "ADD_HEAVY": 0.38571428571428573,
+     "REDUCE": 0.28095238095238095,
+     "OVERSHOOT": 0.06666666666666667
+    },
+    "settle_pct_of_usd": 24.57547345068594
+   },
+   "nfl": {
+    "n": 195,
+    "usd": 83972.840081,
+    "fn": {
+     "OPEN": 0.12307692307692308,
+     "EXTEND": 0.2205128205128205,
+     "ADD_HEAVY": 0.3487179487179487,
+     "REDUCE": 0.24102564102564103,
+     "OVERSHOOT": 0.06666666666666667
+    },
+    "settle_pct_of_usd": -7.293845854316687
+   },
+   "cfb": {
+    "n": 129,
+    "usd": 86172.758605,
+    "fn": {
+     "OPEN": 0.34108527131782945,
+     "EXTEND": 0.1937984496124031,
+     "ADD_HEAVY": 0.2248062015503876,
+     "REDUCE": 0.17054263565891473,
+     "OVERSHOOT": 0.06976744186046512
+    },
+    "settle_pct_of_usd": -13.097912634707162
+   },
+   "epl": {
+    "n": 65,
+    "usd": 25916.652983,
+    "fn": {
+     "OPEN": 0.13846153846153847,
+     "EXTEND": 0.2923076923076923,
+     "ADD_HEAVY": 0.23076923076923078,
+     "REDUCE": 0.3230769230769231,
+     "OVERSHOOT": 0.015384615384615385
+    },
+    "settle_pct_of_usd": 9.143150419748784
+   },
+   "lal": {
+    "n": 59,
+    "usd": 45217.844450000004,
+    "fn": {
+     "OPEN": 0.1016949152542373,
+     "EXTEND": 0.22033898305084745,
+     "ADD_HEAVY": 0.3728813559322034,
+     "REDUCE": 0.22033898305084745,
+     "OVERSHOOT": 0.0847457627118644
+    },
+    "settle_pct_of_usd": 43.98200708570043
+   },
+   "arg": {
+    "n": 53,
+    "usd": 16741.09313,
+    "fn": {
+     "OPEN": 0.22641509433962265,
+     "EXTEND": 0.22641509433962265,
+     "ADD_HEAVY": 0.16981132075471697,
+     "REDUCE": 0.24528301886792453,
+     "OVERSHOOT": 0.1320754716981132
+    },
+    "settle_pct_of_usd": -41.19093703410991
+   },
+   "fl1": {
+    "n": 39,
+    "usd": 38306.575425,
+    "fn": {
+     "OPEN": 0.10256410256410256,
+     "EXTEND": 0.10256410256410256,
+     "ADD_HEAVY": 0.20512820512820512,
+     "REDUCE": 0.5384615384615384,
+     "OVERSHOOT": 0.05128205128205128
+    },
+    "settle_pct_of_usd": 2.039844507974575
+   },
+   "bun": {
+    "n": 38,
+    "usd": 28169.70929,
+    "fn": {
+     "OPEN": 0.18421052631578946,
+     "EXTEND": 0.18421052631578946,
+     "ADD_HEAVY": 0.39473684210526316,
+     "REDUCE": 0.21052631578947367,
+     "OVERSHOOT": 0.02631578947368421
+    },
+    "settle_pct_of_usd": 45.53909512496783
+   },
+   "sea": {
+    "n": 38,
+    "usd": 18956.505443000002,
+    "fn": {
+     "OPEN": 0.10526315789473684,
+     "EXTEND": 0.13157894736842105,
+     "ADD_HEAVY": 0.34210526315789475,
+     "REDUCE": 0.3157894736842105,
+     "OVERSHOOT": 0.10526315789473684
+    },
+    "settle_pct_of_usd": -24.89831570060231
+   }
+  },
+  "taker_momentum_outcome": {
+   "WITH": {
+    "n": 2004,
+    "markout_c": {
+     "60": 0.7640261290546974,
+     "600": 2.8971720809156443,
+     "3600": -0.6808959261642578
+    },
+    "settle_c_per_share": 2.6592923978091996
+   },
+   "FLAT": {
+    "n": 715,
+    "markout_c": {
+     "60": 0.53110431479083,
+     "600": 0.39364843185287807,
+     "3600": 3.029101990232839
+    },
+    "settle_c_per_share": 3.0051429468293054
+   },
+   "AGAINST": {
+    "n": 1870,
+    "markout_c": {
+     "60": 0.7838132789263974,
+     "600": 0.44935579459564173,
+     "3600": 0.39512972849888317
+    },
+    "settle_c_per_share": 0.27164125804319816
+   },
+   "None": {
+    "n": 262,
+    "markout_c": {
+     "60": 2.17437554028206,
+     "600": 3.737762553657945,
+     "3600": -3.685526795223439
+    },
+    "settle_c_per_share": -8.113194778338322
+   }
+  }
+ },
+ "Bonereaper_filter": {
+  "rule": "btc-updown-5m windows fully inside the activity file, winner known",
+  "fills_before": 60662,
+  "fills_after": 60493,
+  "conditions_after": 1102
+ },
+ "Bonereaper": {
+  "trader": "Bonereaper",
+  "n_fills": 60493,
+  "n_taker": 53913,
+  "n_maker": 6580,
+  "usd_taker": 2318097.771286,
+  "usd_all": 2687442.186393,
+  "conditions": 1102,
+  "conditions_with_taker": 1091,
+  "ts_range": [
+   1794870263,
+   1795203280
+  ],
+  "winner_known_share_of_taker_fills": 1.0,
+  "function_taker": {
+   "OPEN": {
+    "n": 1081,
+    "share_n": 0.020050822621631145,
+    "usd": 19925.935958000002,
+    "share_usd": 0.008595813431521392
+   },
+   "EXTEND": {
+    "n": 3266,
+    "share_n": 0.06057908111216219,
+    "usd": 83340.664291,
+    "share_usd": 0.035952178257246455
+   },
+   "ADD_HEAVY": {
+    "n": 25596,
+    "share_n": 0.4747648990039508,
+    "usd": 1494784.471305,
+    "share_usd": 0.6448323663568968
+   },
+   "REDUCE": {
+    "n": 21287,
+    "share_n": 0.39483983454825367,
+    "usd": 549926.634432,
+    "share_usd": 0.2372318550338452
+   },
+   "COMPLETE": {
+    "n": 130,
+    "share_n": 0.0024112922671711834,
+    "usd": 3360.8619009999998,
+    "share_usd": 0.0014498361297053965
+   },
+   "OVERSHOOT": {
+    "n": 2553,
+    "share_n": 0.04735407044683101,
+    "usd": 166759.203399,
+    "share_usd": 0.07193795079078472
+   }
+  },
+  "function_maker": {
+   "OPEN": {
+    "n": 21,
+    "share_n": 0.0031914893617021275,
+    "usd": 205.664167,
+    "share_usd": 0.0005568357299796142
+   },
+   "EXTEND": {
+    "n": 112,
+    "share_n": 0.01702127659574468,
+    "usd": 2260.982971,
+    "share_usd": 0.0061216113700947325
+   },
+   "ADD_HEAVY": {
+    "n": 5428,
+    "share_n": 0.8249240121580547,
+    "usd": 316270.496647,
+    "share_usd": 0.8563023663302873
+   },
+   "REDUCE": {
+    "n": 914,
+    "share_n": 0.13890577507598784,
+    "usd": 31838.958562,
+    "share_usd": 0.08620397997022962
+   },
+   "COMPLETE": {
+    "n": 3,
+    "share_n": 0.0004559270516717325,
+    "usd": 26.200993999999998,
+    "share_usd": 7.093919097818091e-05
+   },
+   "OVERSHOOT": {
+    "n": 102,
+    "share_n": 0.015501519756838906,
+    "usd": 18742.111765999998,
+    "share_usd": 0.05074426740843059
+   }
+  },
+  "taker_share_within_function": {
+   "OPEN": {
+    "n": 0.9809437386569873,
+    "usd": 0.9897840129089094
+   },
+   "EXTEND": {
+    "n": 0.9668442865600947,
+    "usd": 0.9735871558162913
+   },
+   "ADD_HEAVY": {
+    "n": 0.8250386797318205,
+    "usd": 0.825366704907555
+   },
+   "REDUCE": {
+    "n": 0.9588306833025539,
+    "usd": 0.9452718432553843
+   },
+   "COMPLETE": {
+    "n": 0.9774436090225563,
+    "usd": 0.9922643910632193
+   },
+   "OVERSHOOT": {
+    "n": 0.9615819209039548,
+    "usd": 0.8989650733778936
+   }
+  },
+  "residual_effect_taker": {
+   "increases_residual": {
+    "n": 31329,
+    "share": 0.5811028879862
+   },
+   "reduces_residual": {
+    "n": 22581,
+    "share": 0.4188414668076345
+   },
+   "unchanged": {
+    "n": 3,
+    "share": 5.564520616548884e-05
+   }
+  },
+  "residual_effect_maker": {
+   "increases_residual": {
+    "n": 5617,
+    "share": 0.8536474164133738
+   },
+   "reduces_residual": {
+    "n": 963,
+    "share": 0.14635258358662614
+   }
+  },
+  "fav_now_taker": {
+   "False": {
+    "n": 26169,
+    "share": 0.4853931333815592
+   },
+   "None": {
+    "n": 980,
+    "share": 0.01817743401405969
+   },
+   "True": {
+    "n": 26764,
+    "share": 0.49642943260438116
+   }
+  },
+  "fav_final_taker": {
+   "False": {
+    "n": 24839,
+    "share": 0.4607237586481925
+   },
+   "True": {
+    "n": 29074,
+    "share": 0.5392762413518075
+   }
+  },
+  "momentum_taker": {
+   "AGAINST": {
+    "n": 20389,
+    "share": 0.37818336950271736
+   },
+   "FLAT": {
+    "n": 2246,
+    "share": 0.04165971101589598
+   },
+   "None": {
+    "n": 8376,
+    "share": 0.15536141561404485
+   },
+   "WITH": {
+    "n": 22902,
+    "share": 0.42479550386734183
+   }
+  },
+  "fav_now_maker": {
+   "False": {
+    "n": 352,
+    "share": 0.053495440729483285
+   },
+   "None": {
+    "n": 21,
+    "share": 0.0031914893617021275
+   },
+   "True": {
+    "n": 6207,
+    "share": 0.9433130699088146
+   }
+  },
+  "fav_final_maker": {
+   "False": {
+    "n": 372,
+    "share": 0.056534954407294835
+   },
+   "True": {
+    "n": 6208,
+    "share": 0.9434650455927052
+   }
+  },
+  "momentum_maker": {
+   "AGAINST": {
+    "n": 359,
+    "share": 0.05455927051671733
+   },
+   "FLAT": {
+    "n": 199,
+    "share": 0.030243161094224924
+   },
+   "None": {
+    "n": 668,
+    "share": 0.10151975683890578
+   },
+   "WITH": {
+    "n": 5354,
+    "share": 0.813677811550152
+   }
+  },
+  "taker_fn_x": {
+   "OPEN": {
+    "n": 1081,
+    "usd": 19925.935958000002,
+    "fav_now_true": 0.3617021276595745,
+    "fav_final_true": 0.4967622571692877,
+    "fav_final_known": 1081,
+    "mom_with": 0.0,
+    "mom_against": 0.0,
+    "mom_flat": 0.0,
+    "mom_unknown": 1.0,
+    "avg_price": 0.48711828592400896,
+    "paid_vs_ref_c_mean": null,
+    "paid_vs_ref_n": 0,
+    "markout": {
+     "10": {
+      "n": 753,
+      "c_per_share": 1.13085969966029
+     },
+     "60": {
+      "n": 1079,
+      "c_per_share": 1.0605241986642024
+     }
+    },
+    "settle_c_per_share_after_fee": -1.1684866876643658,
+    "settle_pnl_usd": -461.861863,
+    "settle_ci_per_usd": [
+     -0.09776511568989497,
+     0.04506508507671037
+    ],
+    "fee_usd": 671.8561799980524,
+    "pre_res_median": 0.0,
+    "elapsed_median_s": 0
+   },
+   "EXTEND": {
+    "n": 3266,
+    "usd": 83340.664291,
+    "fav_now_true": 0.3668095529699939,
+    "fav_final_true": 0.5036742192284139,
+    "fav_final_known": 3266,
+    "mom_with": 0.13380281690140844,
+    "mom_against": 0.06307409675443969,
+    "mom_flat": 0.021432945499081445,
+    "mom_unknown": 0.7816901408450704,
+    "avg_price": 0.5455735889195353,
+    "paid_vs_ref_c_mean": 1.5132633717147495,
+    "paid_vs_ref_n": 3085,
+    "markout": {
+     "10": {
+      "n": 2641,
+      "c_per_share": 1.4483115379377338
+     },
+     "60": {
+      "n": 3260,
+      "c_per_share": 2.1655472906914746
+     }
+    },
+    "settle_c_per_share_after_fee": -4.466347306652505,
+    "settle_pnl_usd": -6632.560289,
+    "settle_ci_per_usd": [
+     -0.17348911918359192,
+     0.004782287850237675
+    ],
+    "fee_usd": 2322.564440028096,
+    "pre_res_median": 116.0,
+    "elapsed_median_s": 16
+   },
+   "ADD_HEAVY": {
+    "n": 25596,
+    "usd": 1494784.471305,
+    "fav_now_true": 0.5798952961400219,
+    "fav_final_true": 0.5895452414439756,
+    "fav_final_known": 25596,
+    "mom_with": 0.49812470698546646,
+    "mom_against": 0.3708001250195343,
+    "mom_flat": 0.04215502422253477,
+    "mom_unknown": 0.08892014377246445,
+    "avg_price": 0.6939397951838258,
+    "paid_vs_ref_c_mean": 1.350800902796063,
+    "paid_vs_ref_n": 25400,
+    "markout": {
+     "10": {
+      "n": 22641,
+      "c_per_share": 0.4715500287978638
+     },
+     "60": {
+      "n": 25079,
+      "c_per_share": 0.057386704581449496
+     }
+    },
+    "settle_c_per_share_after_fee": 0.003106736070980703,
+    "settle_pnl_usd": 66.02580299999818,
+    "settle_ci_per_usd": [
+     -0.026553058879937246,
+     0.022222947695912154
+    ],
+    "fee_usd": 19991.27472029538,
+    "pre_res_median": 368.89,
+    "elapsed_median_s": 118
+   },
+   "REDUCE": {
+    "n": 21287,
+    "usd": 549926.634432,
+    "fav_now_true": 0.4220885986752478,
+    "fav_final_true": 0.4861652651853244,
+    "fav_final_known": 21287,
+    "mom_with": 0.40898200779818666,
+    "mom_against": 0.46084464696763283,
+    "mom_flat": 0.047399821487292715,
+    "mom_unknown": 0.08277352374688778,
+    "avg_price": 0.4919130429489194,
+    "paid_vs_ref_c_mean": 1.4008888865154385,
+    "paid_vs_ref_n": 21116,
+    "markout": {
+     "10": {
+      "n": 18898,
+      "c_per_share": 1.1309929829020875
+     },
+     "60": {
+      "n": 20978,
+      "c_per_share": 0.8294180404610012
+     }
+    },
+    "settle_c_per_share_after_fee": -0.9769132532359401,
+    "settle_pnl_usd": -10653.472523,
+    "settle_ci_per_usd": [
+     -0.06334632624561866,
+     0.03125569283252108
+    ],
+    "fee_usd": 13483.703659727245,
+    "pre_res_median": 409.94197899999995,
+    "elapsed_median_s": 126
+   },
+   "COMPLETE": {
+    "n": 130,
+    "usd": 3360.8619009999998,
+    "fav_now_true": 0.43846153846153846,
+    "fav_final_true": 0.49230769230769234,
+    "fav_final_known": 130,
+    "mom_with": 0.25384615384615383,
+    "mom_against": 0.24615384615384617,
+    "mom_flat": 0.03076923076923077,
+    "mom_unknown": 0.46923076923076923,
+    "avg_price": 0.5285764923444722,
+    "paid_vs_ref_c_mean": 1.4514888148780487,
+    "paid_vs_ref_n": 123,
+    "markout": {
+     "10": {
+      "n": 111,
+      "c_per_share": 2.1247910558372176
+     },
+     "60": {
+      "n": 130,
+      "c_per_share": 0.8084742918633772
+     }
+    },
+    "settle_c_per_share_after_fee": -3.2888309978029238,
+    "settle_pnl_usd": -203.72000899999998,
+    "settle_ci_per_usd": [
+     -0.22849828282363205,
+     0.0954449133037693
+    ],
+    "fee_usd": 86.70132997825637,
+    "pre_res_median": 60.0,
+    "elapsed_median_s": 37
+   },
+   "OVERSHOOT": {
+    "n": 2553,
+    "usd": 166759.203399,
+    "fav_now_true": 0.5052878965922444,
+    "fav_final_true": 0.5440658049353702,
+    "fav_final_known": 2553,
+    "mom_with": 0.38229533881707795,
+    "mom_against": 0.33294163728946335,
+    "mom_flat": 0.03290246768507638,
+    "mom_unknown": 0.25186055620838227,
+    "avg_price": 0.6500547980623129,
+    "paid_vs_ref_c_mean": 0.7957471215551102,
+    "paid_vs_ref_n": 2495,
+    "markout": {
+     "10": {
+      "n": 2237,
+      "c_per_share": 0.3907209392206354
+     },
+     "60": {
+      "n": 2514,
+      "c_per_share": -0.29324610955403274
+     }
+    },
+    "settle_c_per_share_after_fee": -0.05179052930604923,
+    "settle_pnl_usd": -130.74141900000205,
+    "settle_ci_per_usd": [
+     -0.016864964808212257,
+     0.014022790222342226
+    ],
+    "fee_usd": 2657.604390048212,
+    "pre_res_median": 30.32532500000002,
+    "elapsed_median_s": 70
+   }
+  },
+  "maker_fn_summary": {
+   "OPEN": {
+    "n": 21,
+    "usd": 205.664167,
+    "fav_now_true": 0.2857142857142857,
+    "fav_final_true": 0.5714285714285714,
+    "mom_with": 0.0,
+    "mom_against": 0.0,
+    "settle_c_per_share": 8.333937049156365
+   },
+   "EXTEND": {
+    "n": 112,
+    "usd": 2260.982971,
+    "fav_now_true": 0.42857142857142855,
+    "fav_final_true": 0.6785714285714286,
+    "mom_with": 0.20535714285714285,
+    "mom_against": 0.0,
+    "settle_c_per_share": 8.162258359182587
+   },
+   "ADD_HEAVY": {
+    "n": 5428,
+    "usd": 316270.496647,
+    "fav_now_true": 0.9668386145910096,
+    "fav_final_true": 0.9657332350773765,
+    "mom_with": 0.8327192336035372,
+    "mom_against": 0.044399410464259395,
+    "settle_c_per_share": 1.7520983554606873
+   },
+   "REDUCE": {
+    "n": 914,
+    "usd": 31838.958562,
+    "fav_now_true": 0.8971553610503282,
+    "fav_final_true": 0.8665207877461707,
+    "mom_with": 0.8063457330415755,
+    "mom_against": 0.11269146608315099,
+    "settle_c_per_share": -2.255783509972426
+   },
+   "COMPLETE": {
+    "n": 3,
+    "usd": 26.200993999999998,
+    "fav_now_true": 0.6666666666666666,
+    "fav_final_true": 0.6666666666666666,
+    "mom_with": 0.6666666666666666,
+    "mom_against": 0.3333333333333333,
+    "settle_c_per_share": -4.24861495689807
+   },
+   "OVERSHOOT": {
+    "n": 102,
+    "usd": 18742.111765999998,
+    "fav_now_true": 0.8137254901960784,
+    "fav_final_true": 0.8235294117647058,
+    "mom_with": 0.7058823529411765,
+    "mom_against": 0.13725490196078433,
+    "settle_c_per_share": -0.5046998180174194
+   }
+  },
+  "taker_settle_pnl_usd": -18016.330300000005,
+  "taker_settle_usd_basis": 2318097.771286,
+  "taker_fee_usd": 39213.70472007524,
+  "taker_by_category": {
+   "btc-5m": {
+    "n": 53913,
+    "usd": 2318097.771286,
+    "fn": {
+     "OPEN": 0.020050822621631145,
+     "EXTEND": 0.06057908111216219,
+     "ADD_HEAVY": 0.4747648990039508,
+     "REDUCE": 0.39483983454825367,
+     "COMPLETE": 0.0024112922671711834,
+     "OVERSHOOT": 0.04735407044683101
+    },
+    "settle_pct_of_usd": -0.7772032104584257
+   }
+  },
+  "taker_momentum_outcome": {
+   "WITH": {
+    "n": 22902,
+    "markout_c": {
+     "10": 0.4718332343274862,
+     "60": -0.2815574742972044
+    },
+    "settle_c_per_share": -0.3347292451588182
+   },
+   "FLAT": {
+    "n": 2246,
+    "markout_c": {
+     "10": 0.7935632562927821,
+     "60": 0.6485797694273302
+    },
+    "settle_c_per_share": 0.7404078906488784
+   },
+   "AGAINST": {
+    "n": 20389,
+    "markout_c": {
+     "10": 1.1474658473279933,
+     "60": 1.2006105935795557
+    },
+    "settle_c_per_share": -0.8452982074832242
+   },
+   "None": {
+    "n": 8376,
+    "markout_c": {
+     "10": 0.641505629397139,
+     "60": 0.8355218588347567
+    },
+    "settle_c_per_share": -0.6490356796191997
+   }
+  },
+  "lots": {
+   "spread_0.00": {
+    "ALL": {
+     "lots": 38209,
+     "shares": 2801127.1213439824,
+     "leg1_usd": 2025773.6206774446,
+     "ACTUAL_pair_rate": 0.4463825393565393,
+     "ACTUAL_unpaired_share": 0.5536174606434732,
+     "ACTUAL_avg_pair_cost": 1.0621670608883822,
+     "ACTUAL_paired_by_taker_share": 0.9643692732828728,
+     "ACTUAL_mean_wait_to_pair_s": 54.93922555132558,
+     "ACTUAL_unpaired_won_share": 0.9183999607969857,
+     "ACTUAL_settled_pnl_usd": -12856.561165999932,
+     "ACTUAL_c_per_lot_share": -0.45897814019348565,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0177403015269566,
+     "SIM_IMMEDIATE_settled_pnl_usd": -49692.83974795455,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.774030152694816,
+     "SIM_IMMEDIATE_completion_fees_usd": 25073.866157256856,
+     "completed_later_by_TAKER": {
+      "shares": 1205822.494736,
+      "ACTUAL_avg_pair_cost": 1.053922486542416,
+      "ACTUAL_mean_wait_s": 54.18507661368107,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0288172822892923
+     },
+     "completed_later_by_MAKER": {
+      "shares": 44551.742749999976,
+      "ACTUAL_avg_pair_cost": 1.285311939006358,
+      "ACTUAL_mean_wait_s": 75.35076721639587,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0265046387619805
+     }
+    },
+    "lot_maker": {
+     "lots": 5663,
+     "shares": 344514.8197919982,
+     "leg1_usd": 329871.0741421074,
+     "ACTUAL_pair_rate": 0.047655235780313825,
+     "ACTUAL_unpaired_share": 0.9523447642196867,
+     "ACTUAL_avg_pair_cost": 1.07955726205566,
+     "ACTUAL_paired_by_taker_share": 0.4753010887596365,
+     "ACTUAL_mean_wait_to_pair_s": 43.18857990668267,
+     "ACTUAL_unpaired_won_share": 0.9917978010018746,
+     "ACTUAL_settled_pnl_usd": 4923.560404025106,
+     "ACTUAL_c_per_lot_share": 1.429128769263894,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0025206846877828,
+     "SIM_IMMEDIATE_settled_pnl_usd": -868.4132309631684,
+     "SIM_IMMEDIATE_c_per_lot_share": -0.2520684687780559,
+     "SIM_IMMEDIATE_completion_fees_usd": 661.6396779908451,
+     "completed_later_by_TAKER": {
+      "shares": 7803.462365000008,
+      "ACTUAL_avg_pair_cost": 1.138261535509747,
+      "ACTUAL_mean_wait_s": 34.968597049420104,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0065908556232548
+     },
+     "completed_later_by_MAKER": {
+      "shares": 8614.472601999998,
+      "ACTUAL_avg_pair_cost": 1.0263797072907532,
+      "ACTUAL_mean_wait_s": 50.63469179665516,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0301694150359857
+     }
+    },
+    "lot_taker": {
+     "lots": 32546,
+     "shares": 2456612.3015519883,
+     "leg1_usd": 1695902.5465353571,
+     "ACTUAL_pair_rate": 0.5022999769802657,
+     "ACTUAL_unpaired_share": 0.49770002301974214,
+     "ACTUAL_avg_pair_cost": 1.061935682199165,
+     "ACTUAL_paired_by_taker_share": 0.9708763834872948,
+     "ACTUAL_mean_wait_to_pair_s": 55.09556928539463,
+     "ACTUAL_unpaired_won_share": 0.8987038216187075,
+     "ACTUAL_settled_pnl_usd": -17780.12157002499,
+     "ACTUAL_c_per_lot_share": -0.7237658770491472,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0198746975606012,
+     "SIM_IMMEDIATE_settled_pnl_usd": -48824.42651699152,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.9874697560598482,
+     "SIM_IMMEDIATE_completion_fees_usd": 24412.22647926602,
+     "completed_later_by_TAKER": {
+      "shares": 1198019.0323710022,
+      "ACTUAL_avg_pair_cost": 1.0533731325031732,
+      "ACTUAL_mean_wait_s": 54.310245806336255,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0289620571879454
+     },
+     "completed_later_by_MAKER": {
+      "shares": 35937.270148,
+      "ACTUAL_avg_pair_cost": 1.3473802209516124,
+      "ACTUAL_mean_wait_s": 81.2754229750406,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0256261603835533
+     }
+    }
+   },
+   "spread_0.01": {
+    "ALL": {
+     "lots": 38209,
+     "shares": 2801127.1213439824,
+     "leg1_usd": 2025773.6206774446,
+     "ACTUAL_pair_rate": 0.4463825393565393,
+     "ACTUAL_unpaired_share": 0.5536174606434732,
+     "ACTUAL_avg_pair_cost": 1.0621670608883822,
+     "ACTUAL_paired_by_taker_share": 0.9643692732828728,
+     "ACTUAL_mean_wait_to_pair_s": 54.93922555132558,
+     "ACTUAL_unpaired_won_share": 0.9183999607969857,
+     "ACTUAL_settled_pnl_usd": -12856.561165999932,
+     "ACTUAL_c_per_lot_share": -0.45897814019348565,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.02803347524707,
+     "SIM_IMMEDIATE_settled_pnl_usd": -78525.32782004953,
+     "SIM_IMMEDIATE_c_per_lot_share": -2.803347524705449,
+     "SIM_IMMEDIATE_completion_fees_usd": 25895.083015910765,
+     "completed_later_by_TAKER": {
+      "shares": 1205822.494736,
+      "ACTUAL_avg_pair_cost": 1.053922486542416,
+      "ACTUAL_mean_wait_s": 54.18507661368107,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0388432356290371
+     },
+     "completed_later_by_MAKER": {
+      "shares": 44551.742749999976,
+      "ACTUAL_avg_pair_cost": 1.285311939006358,
+      "ACTUAL_mean_wait_s": 75.35076721639587,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.036338123822727
+     }
+    },
+    "lot_maker": {
+     "lots": 5663,
+     "shares": 344514.8197919982,
+     "leg1_usd": 329871.0741421074,
+     "ACTUAL_pair_rate": 0.047655235780313825,
+     "ACTUAL_unpaired_share": 0.9523447642196867,
+     "ACTUAL_avg_pair_cost": 1.07955726205566,
+     "ACTUAL_paired_by_taker_share": 0.4753010887596365,
+     "ACTUAL_mean_wait_to_pair_s": 43.18857990668267,
+     "ACTUAL_unpaired_won_share": 0.9917978010018746,
+     "ACTUAL_settled_pnl_usd": 4923.560404025106,
+     "ACTUAL_c_per_lot_share": 1.429128769263894,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0131533347070947,
+     "SIM_IMMEDIATE_settled_pnl_usd": -4531.518736278128,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.315333470709343,
+     "SIM_IMMEDIATE_completion_fees_usd": 879.5969853857791,
+     "completed_later_by_TAKER": {
+      "shares": 7803.462365000008,
+      "ACTUAL_avg_pair_cost": 1.138261535509747,
+      "ACTUAL_mean_wait_s": 34.968597049420104,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0170696290505075
+     },
+     "completed_later_by_MAKER": {
+      "shares": 8614.472601999998,
+      "ACTUAL_avg_pair_cost": 1.0263797072907532,
+      "ACTUAL_mean_wait_s": 50.63469179665516,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0401044621995996
+     }
+    },
+    "lot_taker": {
+     "lots": 32546,
+     "shares": 2456612.3015519883,
+     "leg1_usd": 1695902.5465353571,
+     "ACTUAL_pair_rate": 0.5022999769802657,
+     "ACTUAL_unpaired_share": 0.49770002301974214,
+     "ACTUAL_avg_pair_cost": 1.061935682199165,
+     "ACTUAL_paired_by_taker_share": 0.9708763834872948,
+     "ACTUAL_mean_wait_to_pair_s": 55.09556928539463,
+     "ACTUAL_unpaired_won_share": 0.8987038216187075,
+     "ACTUAL_settled_pnl_usd": -17780.12157002499,
+     "ACTUAL_c_per_lot_share": -0.7237658770491472,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0301202631921476,
+     "SIM_IMMEDIATE_settled_pnl_usd": -73993.80908377173,
+     "SIM_IMMEDIATE_c_per_lot_share": -3.012026319213066,
+     "SIM_IMMEDIATE_completion_fees_usd": 25015.486030524757,
+     "completed_later_by_TAKER": {
+      "shares": 1198019.0323710022,
+      "ACTUAL_avg_pair_cost": 1.0533731325031732,
+      "ACTUAL_mean_wait_s": 54.310245806336255,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0389850610215325
+     },
+     "completed_later_by_MAKER": {
+      "shares": 35937.270148,
+      "ACTUAL_avg_pair_cost": 1.3473802209516124,
+      "ACTUAL_mean_wait_s": 81.2754229750406,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0354353001351222
+     }
+    }
+   },
+   "spread_0.02": {
+    "ALL": {
+     "lots": 38209,
+     "shares": 2801127.1213439824,
+     "leg1_usd": 2025773.6206774446,
+     "ACTUAL_pair_rate": 0.4463825393565393,
+     "ACTUAL_unpaired_share": 0.5536174606434732,
+     "ACTUAL_avg_pair_cost": 1.0621670608883822,
+     "ACTUAL_paired_by_taker_share": 0.9643692732828728,
+     "ACTUAL_mean_wait_to_pair_s": 54.93922555132558,
+     "ACTUAL_unpaired_won_share": 0.9183999607969857,
+     "ACTUAL_settled_pnl_usd": -12856.561165999932,
+     "ACTUAL_c_per_lot_share": -0.45897814019348565,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.038312649014451,
+     "SIM_IMMEDIATE_settled_pnl_usd": -107318.6002448384,
+     "SIM_IMMEDIATE_c_per_lot_share": -3.83126490144249,
+     "SIM_IMMEDIATE_completion_fees_usd": 26677.08422726068,
+     "completed_later_by_TAKER": {
+      "shares": 1205822.494736,
+      "ACTUAL_avg_pair_cost": 1.053922486542416,
+      "ACTUAL_mean_wait_s": 54.18507661368107,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0488551890160491
+     },
+     "completed_later_by_MAKER": {
+      "shares": 44551.742749999976,
+      "ACTUAL_avg_pair_cost": 1.285311939006358,
+      "ACTUAL_mean_wait_s": 75.35076721639587,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.046157608930731
+     }
+    },
+    "lot_maker": {
+     "lots": 5663,
+     "shares": 344514.8197919982,
+     "leg1_usd": 329871.0741421074,
+     "ACTUAL_pair_rate": 0.047655235780313825,
+     "ACTUAL_unpaired_share": 0.9523447642196867,
+     "ACTUAL_avg_pair_cost": 1.07955726205566,
+     "ACTUAL_paired_by_taker_share": 0.4753010887596365,
+     "ACTUAL_mean_wait_to_pair_s": 43.18857990668267,
+     "ACTUAL_unpaired_won_share": 0.9917978010018746,
+     "ACTUAL_settled_pnl_usd": 4923.560404025106,
+     "ACTUAL_c_per_lot_share": 1.429128769263894,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.023771984773672,
+     "SIM_IMMEDIATE_settled_pnl_usd": -8189.801050399427,
+     "SIM_IMMEDIATE_c_per_lot_share": -2.377198477367111,
+     "SIM_IMMEDIATE_completion_fees_usd": 1092.7311015869916,
+     "completed_later_by_TAKER": {
+      "shares": 7803.462365000008,
+      "ACTUAL_avg_pair_cost": 1.138261535509747,
+      "ACTUAL_mean_wait_s": 34.968597049420104,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0275344025250264
+     },
+     "completed_later_by_MAKER": {
+      "shares": 8614.472601999998,
+      "ACTUAL_avg_pair_cost": 1.0263797072907532,
+      "ACTUAL_mean_wait_s": 50.63469179665516,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.050025509410477
+     }
+    },
+    "lot_taker": {
+     "lots": 32546,
+     "shares": 2456612.3015519883,
+     "leg1_usd": 1695902.5465353571,
+     "ACTUAL_pair_rate": 0.5022999769802657,
+     "ACTUAL_unpaired_share": 0.49770002301974214,
+     "ACTUAL_avg_pair_cost": 1.061935682199165,
+     "ACTUAL_paired_by_taker_share": 0.9708763834872948,
+     "ACTUAL_mean_wait_to_pair_s": 55.09556928539463,
+     "ACTUAL_unpaired_won_share": 0.8987038216187075,
+     "ACTUAL_settled_pnl_usd": -17780.12157002499,
+     "ACTUAL_c_per_lot_share": -0.7237658770491472,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.040351828870937,
+     "SIM_IMMEDIATE_settled_pnl_usd": -99128.79919443892,
+     "SIM_IMMEDIATE_c_per_lot_share": -4.035182887092658,
+     "SIM_IMMEDIATE_completion_fees_usd": 25584.35312567342,
+     "completed_later_by_TAKER": {
+      "shares": 1198019.0323710022,
+      "ACTUAL_avg_pair_cost": 1.0533731325031732,
+      "ACTUAL_mean_wait_s": 54.310245806336255,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.048994064902388
+     },
+     "completed_later_by_MAKER": {
+      "shares": 35937.270148,
+      "ACTUAL_avg_pair_cost": 1.3473802209516124,
+      "ACTUAL_mean_wait_s": 81.2754229750406,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0452304399339536
+     }
+    }
+   }
+  },
+  "fee_embedded_usdc_minus_size_x_price": {
+   "taker_sum": 39213.70472007524,
+   "maker_sum": 316.86826992168085,
+   "taker_n": 53913,
+   "maker_n": 6580,
+   "maker_abs_max": 2.802679999999995
+  },
+  "fee_coefficient_empirical": {
+   "median": 0.06999976367660692,
+   "n": 52808
+  },
+  "winner_source": {
+   "gamma": 1145
+  }
+ },
+ "L5": {
+  "trader": "L5",
+  "n_fills": 66715,
+  "n_taker": 11068,
+  "n_maker": 55647,
+  "usd_taker": 194713.259362,
+  "usd_all": 698523.454314,
+  "conditions": 2000,
+  "conditions_with_taker": 1991,
+  "ts_range": [
+   1787903127,
+   1788217879
+  ],
+  "winner_known_share_of_taker_fills": 1.0,
+  "function_taker": {
+   "OPEN": {
+    "n": 1731,
+    "share_n": 0.1563968196602819,
+    "usd": 30917.571382,
+    "share_usd": 0.15878513606779998
+   },
+   "EXTEND": {
+    "n": 1804,
+    "share_n": 0.16299241055294542,
+    "usd": 36272.18178,
+    "share_usd": 0.18628511432066774
+   },
+   "ADD_HEAVY": {
+    "n": 3320,
+    "share_n": 0.2999638597759306,
+    "usd": 57478.944635,
+    "share_usd": 0.2951978967602733
+   },
+   "REDUCE": {
+    "n": 3099,
+    "share_n": 0.2799963859775931,
+    "usd": 45932.852536,
+    "share_usd": 0.23589997253656056
+   },
+   "COMPLETE": {
+    "n": 216,
+    "share_n": 0.019515720997470183,
+    "usd": 4872.161209,
+    "share_usd": 0.025022236415558893
+   },
+   "OVERSHOOT": {
+    "n": 898,
+    "share_n": 0.08113480303577882,
+    "usd": 19239.54782,
+    "share_usd": 0.09880964389913945
+   }
+  },
+  "function_maker": {
+   "OPEN": {
+    "n": 269,
+    "share_n": 0.004834043164950491,
+    "usd": 3203.945737,
+    "share_usd": 0.006359430136790409
+   },
+   "EXTEND": {
+    "n": 949,
+    "share_n": 0.017053929232483334,
+    "usd": 9739.921021,
+    "share_usd": 0.019332520696465783
+   },
+   "ADD_HEAVY": {
+    "n": 27411,
+    "share_n": 0.49258720146638635,
+    "usd": 232640.331213,
+    "share_usd": 0.46176185703261635
+   },
+   "REDUCE": {
+    "n": 24946,
+    "share_n": 0.4482901144715798,
+    "usd": 221025.211726,
+    "share_usd": 0.43870730275130293
+   },
+   "COMPLETE": {
+    "n": 219,
+    "share_n": 0.003935522130573077,
+    "usd": 2169.752892,
+    "share_usd": 0.004306687148732115
+   },
+   "OVERSHOOT": {
+    "n": 1853,
+    "share_n": 0.03329918953402699,
+    "usd": 35031.032363,
+    "share_usd": 0.06953220223409243
+   }
+  },
+  "taker_share_within_function": {
+   "OPEN": {
+    "n": 0.8655,
+    "usd": 0.906101896764258
+   },
+   "EXTEND": {
+    "n": 0.6552851434798401,
+    "usd": 0.7883182808852561
+   },
+   "ADD_HEAVY": {
+    "n": 0.1080342325339234,
+    "usd": 0.19812177066481618
+   },
+   "REDUCE": {
+    "n": 0.11050098056694597,
+    "usd": 0.17206017980007615
+   },
+   "COMPLETE": {
+    "n": 0.496551724137931,
+    "usd": 0.691880238685121
+   },
+   "OVERSHOOT": {
+    "n": 0.32642675390766995,
+    "usd": 0.3545115558950058
+   }
+  },
+  "residual_effect_taker": {
+   "increases_residual": {
+    "n": 7318,
+    "share": 0.661185399349476
+   },
+   "reduces_residual": {
+    "n": 3737,
+    "share": 0.33764004336826886
+   },
+   "unchanged": {
+    "n": 13,
+    "share": 0.00117455728225515
+   }
+  },
+  "residual_effect_maker": {
+   "increases_residual": {
+    "n": 29569,
+    "share": 0.5313673693101155
+   },
+   "reduces_residual": {
+    "n": 26077,
+    "share": 0.4686146602691969
+   },
+   "unchanged": {
+    "n": 1,
+    "share": 1.7970420687548296e-05
+   }
+  },
+  "fav_now_taker": {
+   "False": {
+    "n": 4511,
+    "share": 0.40757137694253703
+   },
+   "None": {
+    "n": 106,
+    "share": 0.009577159378388145
+   },
+   "True": {
+    "n": 6451,
+    "share": 0.5828514636790748
+   }
+  },
+  "fav_final_taker": {
+   "False": {
+    "n": 5032,
+    "share": 0.4546440187929165
+   },
+   "True": {
+    "n": 6036,
+    "share": 0.5453559812070835
+   }
+  },
+  "momentum_taker": {
+   "AGAINST": {
+    "n": 2139,
+    "share": 0.1932598482110589
+   },
+   "FLAT": {
+    "n": 314,
+    "share": 0.028370075894470544
+   },
+   "None": {
+    "n": 6716,
+    "share": 0.6067943621250452
+   },
+   "WITH": {
+    "n": 1899,
+    "share": 0.17157571376942538
+   }
+  },
+  "fav_now_maker": {
+   "False": {
+    "n": 33217,
+    "share": 0.5969234639782918
+   },
+   "None": {
+    "n": 516,
+    "share": 0.00927273707477492
+   },
+   "True": {
+    "n": 21914,
+    "share": 0.39380379894693335
+   }
+  },
+  "fav_final_maker": {
+   "False": {
+    "n": 32368,
+    "share": 0.5816665768145632
+   },
+   "True": {
+    "n": 23279,
+    "share": 0.41833342318543676
+   }
+  },
+  "momentum_maker": {
+   "AGAINST": {
+    "n": 27352,
+    "share": 0.491526946645821
+   },
+   "FLAT": {
+    "n": 4696,
+    "share": 0.0843890955487268
+   },
+   "None": {
+    "n": 5897,
+    "share": 0.1059715707944723
+   },
+   "WITH": {
+    "n": 17702,
+    "share": 0.31811238701097994
+   }
+  },
+  "taker_fn_x": {
+   "OPEN": {
+    "n": 1731,
+    "usd": 30917.571382,
+    "fav_now_true": 0.6672443674176777,
+    "fav_final_true": 0.5661467359907568,
+    "fav_final_known": 1731,
+    "mom_with": 0.0,
+    "mom_against": 0.0,
+    "mom_flat": 0.0,
+    "mom_unknown": 1.0,
+    "avg_price": 0.5383675703096095,
+    "paid_vs_ref_c_mean": null,
+    "paid_vs_ref_n": 0,
+    "markout": {
+     "10": {
+      "n": 338,
+      "c_per_share": 0.6121305003585619
+     },
+     "60": {
+      "n": 952,
+      "c_per_share": 0.9024806460666699
+     }
+    },
+    "settle_c_per_share_after_fee": 0.49313820774883327,
+    "settle_pnl_usd": 276.44599102648215,
+    "settle_ci_per_usd": [
+     -0.03348023104355085,
+     0.055078230849890955
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 0.0,
+    "elapsed_median_s": 0
+   },
+   "EXTEND": {
+    "n": 1804,
+    "usd": 36272.18178,
+    "fav_now_true": 0.7189578713968958,
+    "fav_final_true": 0.6014412416851441,
+    "fav_final_known": 1804,
+    "mom_with": 0.04933481152993348,
+    "mom_against": 0.03270509977827051,
+    "mom_flat": 0.0033259423503325942,
+    "mom_unknown": 0.9146341463414634,
+    "avg_price": 0.584897406293643,
+    "paid_vs_ref_c_mean": 1.1215659749347566,
+    "paid_vs_ref_n": 843,
+    "markout": {
+     "10": {
+      "n": 365,
+      "c_per_share": 0.1980938160839971
+     },
+     "60": {
+      "n": 1157,
+      "c_per_share": -0.07077756299963495
+     }
+    },
+    "settle_c_per_share_after_fee": -1.1388312985651412,
+    "settle_pnl_usd": -692.7606889337001,
+    "settle_ci_per_usd": [
+     -0.08132036392990846,
+     0.037665695634379256
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 50.0,
+    "elapsed_median_s": 43
+   },
+   "ADD_HEAVY": {
+    "n": 3320,
+    "usd": 57478.944635,
+    "fav_now_true": 0.5662650602409639,
+    "fav_final_true": 0.5289156626506024,
+    "fav_final_known": 3320,
+    "mom_with": 0.2560240963855422,
+    "mom_against": 0.3265060240963855,
+    "mom_flat": 0.05150602409638554,
+    "mom_unknown": 0.36596385542168675,
+    "avg_price": 0.49292755137229516,
+    "paid_vs_ref_c_mean": -0.9580700203260075,
+    "paid_vs_ref_n": 2730,
+    "markout": {
+     "10": {
+      "n": 1566,
+      "c_per_share": 0.9831987804819197
+     },
+     "60": {
+      "n": 2662,
+      "c_per_share": 1.2753579692420636
+     }
+    },
+    "settle_c_per_share_after_fee": 0.920502198216809,
+    "settle_pnl_usd": 1054.7179690380774,
+    "settle_ci_per_usd": [
+     -0.02673075504472923,
+     0.05680489456025422
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 73.47,
+    "elapsed_median_s": 200
+   },
+   "REDUCE": {
+    "n": 3099,
+    "usd": 45932.852536,
+    "fav_now_true": 0.5098418844788641,
+    "fav_final_true": 0.5366247176508551,
+    "fav_final_known": 3099,
+    "mom_with": 0.2610519522426589,
+    "mom_against": 0.2620200064536947,
+    "mom_flat": 0.03872216844143272,
+    "mom_unknown": 0.43820587286221363,
+    "avg_price": 0.4781005960593166,
+    "paid_vs_ref_c_mean": -0.7792179223695285,
+    "paid_vs_ref_n": 2376,
+    "markout": {
+     "10": {
+      "n": 1538,
+      "c_per_share": 1.6368945416953815
+     },
+     "60": {
+      "n": 2514,
+      "c_per_share": 2.228589451491494
+     }
+    },
+    "settle_c_per_share_after_fee": 3.3072963170477516,
+    "settle_pnl_usd": 3117.417058032437,
+    "settle_ci_per_usd": [
+     0.02940618271321666,
+     0.10697108772778113
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 101.79,
+    "elapsed_median_s": 179
+   },
+   "COMPLETE": {
+    "n": 216,
+    "usd": 4872.161209,
+    "fav_now_true": 0.48148148148148145,
+    "fav_final_true": 0.4861111111111111,
+    "fav_final_known": 216,
+    "mom_with": 0.06944444444444445,
+    "mom_against": 0.05092592592592592,
+    "mom_flat": 0.004629629629629629,
+    "mom_unknown": 0.875,
+    "avg_price": 0.5064994760940659,
+    "paid_vs_ref_c_mean": 3.512058449380532,
+    "paid_vs_ref_n": 113,
+    "markout": {
+     "10": {
+      "n": 54,
+      "c_per_share": -1.0736103783848276
+     },
+     "60": {
+      "n": 155,
+      "c_per_share": 1.2626946258352323
+     }
+    },
+    "settle_c_per_share_after_fee": 0.05371399365222998,
+    "settle_pnl_usd": 5.065246992922152,
+    "settle_ci_per_usd": [
+     -0.10328920989255157,
+     0.11614227005662792
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 50.0,
+    "elapsed_median_s": 65
+   },
+   "OVERSHOOT": {
+    "n": 898,
+    "usd": 19239.54782,
+    "fav_now_true": 0.4844097995545657,
+    "fav_final_true": 0.4977728285077951,
+    "fav_final_known": 898,
+    "mom_with": 0.1514476614699332,
+    "mom_against": 0.19265033407572382,
+    "mom_flat": 0.017817371937639197,
+    "mom_unknown": 0.6380846325167038,
+    "avg_price": 0.4356370849805345,
+    "paid_vs_ref_c_mean": -0.3266430465979382,
+    "paid_vs_ref_n": 582,
+    "markout": {
+     "10": {
+      "n": 281,
+      "c_per_share": 0.9961687474128684
+     },
+     "60": {
+      "n": 620,
+      "c_per_share": 1.638182361851157
+     }
+    },
+    "settle_c_per_share_after_fee": 1.6988704874637548,
+    "settle_pnl_usd": 734.9007850364789,
+    "settle_ci_per_usd": [
+     -0.0038521756941469107,
+     0.0819263580447268
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 19.57,
+    "elapsed_median_s": 126
+   }
+  },
+  "maker_fn_summary": {
+   "OPEN": {
+    "n": 269,
+    "usd": 3203.945737,
+    "fav_now_true": 0.516728624535316,
+    "fav_final_true": 0.4795539033457249,
+    "mom_with": 0.0,
+    "mom_against": 0.0,
+    "settle_c_per_share": -4.367032362116131
+   },
+   "EXTEND": {
+    "n": 949,
+    "usd": 9739.921021,
+    "fav_now_true": 0.6322444678609063,
+    "fav_final_true": 0.5163329820864068,
+    "mom_with": 0.04636459430979979,
+    "mom_against": 0.07586933614330875,
+    "settle_c_per_share": -3.2002618981635793
+   },
+   "ADD_HEAVY": {
+    "n": 27411,
+    "usd": 232640.331213,
+    "fav_now_true": 0.4037065411696034,
+    "fav_final_true": 0.3888220057641093,
+    "mom_with": 0.29254678778592536,
+    "mom_against": 0.5453285177483492,
+    "settle_c_per_share": -1.7359622490687778
+   },
+   "REDUCE": {
+    "n": 24946,
+    "usd": 221025.211726,
+    "fav_now_true": 0.36667201154493706,
+    "fav_final_true": 0.44151366952617654,
+    "mom_with": 0.3575723562895855,
+    "mom_against": 0.4597931532109356,
+    "settle_c_per_share": 1.56710639664618
+   },
+   "COMPLETE": {
+    "n": 219,
+    "usd": 2169.752892,
+    "fav_now_true": 0.3744292237442922,
+    "fav_final_true": 0.4063926940639269,
+    "mom_with": 0.2602739726027397,
+    "mom_against": 0.4657534246575342,
+    "settle_c_per_share": -1.5329728995638086
+   },
+   "OVERSHOOT": {
+    "n": 1853,
+    "usd": 35031.032363,
+    "fav_now_true": 0.4749055585536967,
+    "fav_final_true": 0.48515920129519696,
+    "mom_with": 0.3572584997301673,
+    "mom_against": 0.4101457096600108,
+    "settle_c_per_share": 0.9496080486714287
+   }
+  },
+  "taker_settle_pnl_usd": 4495.786361192698,
+  "taker_settle_usd_basis": 194713.259362,
+  "taker_fee_usd": 0.0,
+  "taker_by_category": {
+   "BTC-5m": {
+    "n": 6222,
+    "usd": 129031.389093,
+    "fn": {
+     "OPEN": 0.15348762455801992,
+     "EXTEND": 0.17727418836387013,
+     "ADD_HEAVY": 0.28624236579877854,
+     "REDUCE": 0.2549019607843137,
+     "COMPLETE": 0.027483124397299902,
+     "OVERSHOOT": 0.10061073609771777
+    },
+    "settle_pct_of_usd": 1.9585763665209661
+   },
+   "BTC-15m": {
+    "n": 2665,
+    "usd": 39992.696817,
+    "fn": {
+     "OPEN": 0.01651031894934334,
+     "EXTEND": 0.02776735459662289,
+     "ADD_HEAVY": 0.474671669793621,
+     "REDUCE": 0.43602251407129455,
+     "COMPLETE": 0.00375234521575985,
+     "OVERSHOOT": 0.04127579737335835
+    },
+    "settle_pct_of_usd": 3.4832099329747512
+   },
+   "ETH-5m": {
+    "n": 2064,
+    "usd": 24647.414074,
+    "fn": {
+     "OPEN": 0.34060077519379844,
+     "EXTEND": 0.2873062015503876,
+     "ADD_HEAVY": 0.12160852713178294,
+     "REDUCE": 0.15891472868217055,
+     "COMPLETE": 0.015019379844961241,
+     "OVERSHOOT": 0.07655038759689922
+    },
+    "settle_pct_of_usd": 2.2225198853896493
+   },
+   "ETH-15m": {
+    "n": 117,
+    "usd": 1041.759378,
+    "fn": {
+     "OPEN": 0.24786324786324787,
+     "EXTEND": 0.2905982905982906,
+     "ADD_HEAVY": 0.19658119658119658,
+     "REDUCE": 0.19658119658119658,
+     "COMPLETE": 0.03418803418803419,
+     "OVERSHOOT": 0.03418803418803419
+    },
+    "settle_pct_of_usd": 2.667103612125099
+   }
+  },
+  "taker_momentum_outcome": {
+   "WITH": {
+    "n": 1899,
+    "markout_c": {
+     "10": 1.2263118755045197,
+     "60": 1.6518409579656006
+    },
+    "settle_c_per_share": 3.203246613776881
+   },
+   "FLAT": {
+    "n": 314,
+    "markout_c": {
+     "10": 0.10540579251828859,
+     "60": 0.550521980979454
+    },
+    "settle_c_per_share": 0.16440038320156888
+   },
+   "AGAINST": {
+    "n": 2139,
+    "markout_c": {
+     "10": 0.8613051696578758,
+     "60": 0.9208887203451407
+    },
+    "settle_c_per_share": 0.530161235983405
+   },
+   "None": {
+    "n": 6716,
+    "markout_c": {
+     "10": 1.2228498466884088,
+     "60": 1.418320068611322
+    },
+    "settle_c_per_share": 0.9086927445021897
+   }
+  },
+  "lots": {
+   "spread_0.00": {
+    "ALL": {
+     "lots": 38385,
+     "shares": 837485.9213490046,
+     "leg1_usd": 395376.7904962411,
+     "ACTUAL_pair_rate": 0.7410134161603265,
+     "ACTUAL_unpaired_share": 0.25898658383967404,
+     "ACTUAL_avg_pair_cost": 0.9906591907123206,
+     "ACTUAL_paired_by_taker_share": 0.2008293145794763,
+     "ACTUAL_mean_wait_to_pair_s": 59.9858403406525,
+     "ACTUAL_unpaired_won_share": 0.3526187925870417,
+     "ACTUAL_settled_pnl_usd": 2336.378219136081,
+     "ACTUAL_c_per_lot_share": 0.2789752232936277,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0,
+     "SIM_IMMEDIATE_settled_pnl_usd": 0.0,
+     "SIM_IMMEDIATE_c_per_lot_share": 0.0,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 124632.3236409998,
+      "ACTUAL_avg_pair_cost": 0.9934731169437915,
+      "ACTUAL_mean_wait_s": 71.47336955956108,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     },
+     "completed_later_by_MAKER": {
+      "shares": 495955.97992401087,
+      "ACTUAL_avg_pair_cost": 0.9899520590736615,
+      "ACTUAL_mean_wait_s": 57.09905700220745,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     }
+    },
+    "lot_maker": {
+     "lots": 30584,
+     "shares": 583701.1586370069,
+     "leg1_usd": 263498.1231200447,
+     "ACTUAL_pair_rate": 0.8556074861050367,
+     "ACTUAL_unpaired_share": 0.14439251389496266,
+     "ACTUAL_avg_pair_cost": 0.9919092493001914,
+     "ACTUAL_paired_by_taker_share": 0.06065102112975524,
+     "ACTUAL_mean_wait_to_pair_s": 57.416582853424465,
+     "ACTUAL_unpaired_won_share": 0.12196262776754606,
+     "ACTUAL_settled_pnl_usd": -1526.1234158369014,
+     "ACTUAL_c_per_lot_share": -0.2614562937309449,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0,
+     "SIM_IMMEDIATE_settled_pnl_usd": 0.0,
+     "SIM_IMMEDIATE_c_per_lot_share": 0.0,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 30290.27723300003,
+      "ACTUAL_avg_pair_cost": 1.0029425933408889,
+      "ACTUAL_mean_wait_s": 65.6985570587629,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     },
+     "completed_later_by_MAKER": {
+      "shares": 469128.8037450103,
+      "ACTUAL_avg_pair_cost": 0.9911968584874036,
+      "ACTUAL_mean_wait_s": 56.88183995826679,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     }
+    },
+    "lot_taker": {
+     "lots": 7801,
+     "shares": 253784.7627120007,
+     "leg1_usd": 131878.66737620087,
+     "ACTUAL_pair_rate": 0.47744876915445456,
+     "ACTUAL_unpaired_share": 0.5225512308455431,
+     "ACTUAL_avg_pair_cost": 0.9855068665676702,
+     "ACTUAL_paired_by_taker_share": 0.7785974391332087,
+     "ACTUAL_mean_wait_to_pair_s": 70.57546191015567,
+     "ACTUAL_unpaired_won_share": 0.49920931114557854,
+     "ACTUAL_settled_pnl_usd": 3862.5016349730163,
+     "ACTUAL_c_per_lot_share": 1.521959629765578,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0,
+     "SIM_IMMEDIATE_settled_pnl_usd": 0.0,
+     "SIM_IMMEDIATE_c_per_lot_share": 0.0,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 94342.04640799998,
+      "ACTUAL_avg_pair_cost": 0.9904327645639055,
+      "ACTUAL_mean_wait_s": 73.32748104301649,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     },
+     "completed_later_by_MAKER": {
+      "shares": 26827.176179,
+      "ACTUAL_avg_pair_cost": 0.9681841601351545,
+      "ACTUAL_mean_wait_s": 60.897547432101696,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     }
+    }
+   },
+   "spread_0.01": {
+    "ALL": {
+     "lots": 38385,
+     "shares": 837485.9213490046,
+     "leg1_usd": 395376.7904962411,
+     "ACTUAL_pair_rate": 0.7410134161603265,
+     "ACTUAL_unpaired_share": 0.25898658383967404,
+     "ACTUAL_avg_pair_cost": 0.9906591907123206,
+     "ACTUAL_paired_by_taker_share": 0.2008293145794763,
+     "ACTUAL_mean_wait_to_pair_s": 59.9858403406525,
+     "ACTUAL_unpaired_won_share": 0.3526187925870417,
+     "ACTUAL_settled_pnl_usd": 2336.378219136081,
+     "ACTUAL_c_per_lot_share": 0.2789752232936277,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0099712756422439,
+     "SIM_IMMEDIATE_settled_pnl_usd": -8350.802968249014,
+     "SIM_IMMEDIATE_c_per_lot_share": -0.9971275642219414,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 124632.3236409998,
+      "ACTUAL_avg_pair_cost": 0.9934731169437915,
+      "ACTUAL_mean_wait_s": 71.47336955956108,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099936470725952
+     },
+     "completed_later_by_MAKER": {
+      "shares": 495955.97992401087,
+      "ACTUAL_avg_pair_cost": 0.9899520590736615,
+      "ACTUAL_mean_wait_s": 57.09905700220745,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099969852714832
+     }
+    },
+    "lot_maker": {
+     "lots": 30584,
+     "shares": 583701.1586370069,
+     "leg1_usd": 263498.1231200447,
+     "ACTUAL_pair_rate": 0.8556074861050367,
+     "ACTUAL_unpaired_share": 0.14439251389496266,
+     "ACTUAL_avg_pair_cost": 0.9919092493001914,
+     "ACTUAL_paired_by_taker_share": 0.06065102112975524,
+     "ACTUAL_mean_wait_to_pair_s": 57.416582853424465,
+     "ACTUAL_unpaired_won_share": 0.12196262776754606,
+     "ACTUAL_settled_pnl_usd": -1526.1234158369014,
+     "ACTUAL_c_per_lot_share": -0.2614562937309449,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0099814976833033,
+     "SIM_IMMEDIATE_settled_pnl_usd": -5826.211762675319,
+     "SIM_IMMEDIATE_c_per_lot_share": -0.9981497683300873,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 30290.27723300003,
+      "ACTUAL_avg_pair_cost": 1.0029425933408889,
+      "ACTUAL_mean_wait_s": 65.6985570587629,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099949619020334
+     },
+     "completed_later_by_MAKER": {
+      "shares": 469128.8037450103,
+      "ACTUAL_avg_pair_cost": 0.9911968584874036,
+      "ACTUAL_mean_wait_s": 56.88183995826679,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099972827994734
+     }
+    },
+    "lot_taker": {
+     "lots": 7801,
+     "shares": 253784.7627120007,
+     "leg1_usd": 131878.66737620087,
+     "ACTUAL_pair_rate": 0.47744876915445456,
+     "ACTUAL_unpaired_share": 0.5225512308455431,
+     "ACTUAL_avg_pair_cost": 0.9855068665676702,
+     "ACTUAL_paired_by_taker_share": 0.7785974391332087,
+     "ACTUAL_mean_wait_to_pair_s": 70.57546191015567,
+     "ACTUAL_unpaired_won_share": 0.49920931114557854,
+     "ACTUAL_settled_pnl_usd": 3862.5016349730163,
+     "ACTUAL_c_per_lot_share": 1.521959629765578,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.009947765100601,
+     "SIM_IMMEDIATE_settled_pnl_usd": -2524.5912055733806,
+     "SIM_IMMEDIATE_c_per_lot_share": -0.9947765100611379,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 94342.04640799998,
+      "ACTUAL_avg_pair_cost": 0.9904327645639055,
+      "ACTUAL_mean_wait_s": 73.32748104301649,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099932249220183
+     },
+     "completed_later_by_MAKER": {
+      "shares": 26827.176179,
+      "ACTUAL_avg_pair_cost": 0.9681841601351545,
+      "ACTUAL_mean_wait_s": 60.897547432101696,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099917823775568
+     }
+    }
+   },
+   "spread_0.02": {
+    "ALL": {
+     "lots": 38385,
+     "shares": 837485.9213490046,
+     "leg1_usd": 395376.7904962411,
+     "ACTUAL_pair_rate": 0.7410134161603265,
+     "ACTUAL_unpaired_share": 0.25898658383967404,
+     "ACTUAL_avg_pair_cost": 0.9906591907123206,
+     "ACTUAL_paired_by_taker_share": 0.2008293145794763,
+     "ACTUAL_mean_wait_to_pair_s": 59.9858403406525,
+     "ACTUAL_unpaired_won_share": 0.3526187925870417,
+     "ACTUAL_settled_pnl_usd": 2336.378219136081,
+     "ACTUAL_c_per_lot_share": 0.2789752232936277,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0196608317386426,
+     "SIM_IMMEDIATE_settled_pnl_usd": -16465.669783154113,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.9660831738677542,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 124632.3236409998,
+      "ACTUAL_avg_pair_cost": 0.9934731169437915,
+      "ACTUAL_mean_wait_s": 71.47336955956108,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0199217410735857
+     },
+     "completed_later_by_MAKER": {
+      "shares": 495955.97992401087,
+      "ACTUAL_avg_pair_cost": 0.9899520590736615,
+      "ACTUAL_mean_wait_s": 57.09905700220745,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0199619051143247
+     }
+    },
+    "lot_maker": {
+     "lots": 30584,
+     "shares": 583701.1586370069,
+     "leg1_usd": 263498.1231200447,
+     "ACTUAL_pair_rate": 0.8556074861050367,
+     "ACTUAL_unpaired_share": 0.14439251389496266,
+     "ACTUAL_avg_pair_cost": 0.9919092493001914,
+     "ACTUAL_paired_by_taker_share": 0.06065102112975524,
+     "ACTUAL_mean_wait_to_pair_s": 57.416582853424465,
+     "ACTUAL_unpaired_won_share": 0.12196262776754606,
+     "ACTUAL_settled_pnl_usd": -1526.1234158369014,
+     "ACTUAL_c_per_lot_share": -0.2614562937309449,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.019777617347687,
+     "SIM_IMMEDIATE_settled_pnl_usd": -11544.218160955645,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.9777617347740755,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 30290.27723300003,
+      "ACTUAL_avg_pair_cost": 1.0029425933408889,
+      "ACTUAL_mean_wait_s": 65.6985570587629,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.019930727572519
+     },
+     "completed_later_by_MAKER": {
+      "shares": 469128.8037450103,
+      "ACTUAL_avg_pair_cost": 0.9911968584874036,
+      "ACTUAL_mean_wait_s": 56.88183995826679,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0199654709881596
+     }
+    },
+    "lot_taker": {
+     "lots": 7801,
+     "shares": 253784.7627120007,
+     "leg1_usd": 131878.66737620087,
+     "ACTUAL_pair_rate": 0.47744876915445456,
+     "ACTUAL_unpaired_share": 0.5225512308455431,
+     "ACTUAL_avg_pair_cost": 0.9855068665676702,
+     "ACTUAL_paired_by_taker_share": 0.7785974391332087,
+     "ACTUAL_mean_wait_to_pair_s": 70.57546191015567,
+     "ACTUAL_unpaired_won_share": 0.49920931114557854,
+     "ACTUAL_settled_pnl_usd": 3862.5016349730163,
+     "ACTUAL_c_per_lot_share": 1.521959629765578,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0193922265844775,
+     "SIM_IMMEDIATE_settled_pnl_usd": -4921.451622197704,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.9392226584472494,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 94342.04640799998,
+      "ACTUAL_avg_pair_cost": 0.9904327645639055,
+      "ACTUAL_mean_wait_s": 73.32748104301649,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0199188557901435
+     },
+     "completed_later_by_MAKER": {
+      "shares": 26827.176179,
+      "ACTUAL_avg_pair_cost": 0.9681841601351545,
+      "ACTUAL_mean_wait_s": 60.897547432101696,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0198995484165407
+     }
+    }
+   }
+  },
+  "fees": "not in data (dollars = price x quantity); immediate-completion simulation uses fee 0 (lower bound on cost)"
+ },
+ "L5_15m_only": {
+  "trader": "L5_15m_only",
+  "n_fills": 58421,
+  "n_taker": 2782,
+  "n_maker": 55639,
+  "usd_taker": 41034.456195,
+  "usd_all": 544769.862988,
+  "conditions": 342,
+  "conditions_with_taker": 333,
+  "ts_range": [
+   1787903127,
+   1788217875
+  ],
+  "winner_known_share_of_taker_fills": 1.0,
+  "function_taker": {
+   "OPEN": {
+    "n": 73,
+    "share_n": 0.026240115025161753,
+    "usd": 971.10049,
+    "share_usd": 0.023665489445875185
+   },
+   "EXTEND": {
+    "n": 108,
+    "share_n": 0.038820992092020126,
+    "usd": 1617.0703,
+    "share_usd": 0.03940762105669231
+   },
+   "ADD_HEAVY": {
+    "n": 1288,
+    "share_n": 0.4629762760603882,
+    "usd": 17144.258911,
+    "share_usd": 0.41780153804229064
+   },
+   "REDUCE": {
+    "n": 1185,
+    "share_n": 0.42595255212077643,
+    "usd": 18401.369789,
+    "share_usd": 0.448437033052291
+   },
+   "COMPLETE": {
+    "n": 14,
+    "share_n": 0.0050323508267433505,
+    "usd": 161.05424,
+    "share_usd": 0.003924853767639895
+   },
+   "OVERSHOOT": {
+    "n": 114,
+    "share_n": 0.040977713874910136,
+    "usd": 2739.602465,
+    "share_usd": 0.06676346463521106
+   }
+  },
+  "function_maker": {
+   "OPEN": {
+    "n": 269,
+    "share_n": 0.00483473822318877,
+    "usd": 3203.945737,
+    "share_usd": 0.006360374303243285
+   },
+   "EXTEND": {
+    "n": 945,
+    "share_n": 0.016984489297075793,
+    "usd": 9694.178692,
+    "share_usd": 0.019244584679320803
+   },
+   "ADD_HEAVY": {
+    "n": 27410,
+    "share_n": 0.4926400546379338,
+    "usd": 232639.262613,
+    "share_usd": 0.46182829214663174
+   },
+   "REDUCE": {
+    "n": 24943,
+    "share_n": 0.44830065242006506,
+    "usd": 220997.234496,
+    "share_usd": 0.43871689683868975
+   },
+   "COMPLETE": {
+    "n": 219,
+    "share_n": 0.003936087995830263,
+    "usd": 2169.752892,
+    "share_usd": 0.004307326550288764
+   },
+   "OVERSHOOT": {
+    "n": 1853,
+    "share_n": 0.03330397742590629,
+    "usd": 35031.032363,
+    "share_usd": 0.06954252548182563
+   }
+  },
+  "taker_share_within_function": {
+   "OPEN": {
+    "n": 0.2134502923976608,
+    "usd": 0.23259634437575774
+   },
+   "EXTEND": {
+    "n": 0.10256410256410256,
+    "usd": 0.14296125044578986
+   },
+   "ADD_HEAVY": {
+    "n": 0.04488117638859851,
+    "usd": 0.06863646891675648
+   },
+   "REDUCE": {
+    "n": 0.04535364360073484,
+    "usd": 0.0768649835865103
+   },
+   "COMPLETE": {
+    "n": 0.060085836909871244,
+    "usd": 0.06909805525685168
+   },
+   "OVERSHOOT": {
+    "n": 0.057956278596847995,
+    "usd": 0.0725326031049149
+   }
+  },
+  "residual_effect_taker": {
+   "increases_residual": {
+    "n": 1525,
+    "share": 0.5481667864845435
+   },
+   "reduces_residual": {
+    "n": 1257,
+    "share": 0.4518332135154565
+   }
+  },
+  "residual_effect_maker": {
+   "increases_residual": {
+    "n": 29564,
+    "share": 0.5313539064325383
+   },
+   "reduces_residual": {
+    "n": 26074,
+    "share": 0.46862812056291453
+   },
+   "unchanged": {
+    "n": 1,
+    "share": 1.797300454717015e-05
+   }
+  },
+  "fav_now_taker": {
+   "False": {
+    "n": 1077,
+    "share": 0.3871315600287563
+   },
+   "None": {
+    "n": 30,
+    "share": 0.010783608914450037
+   },
+   "True": {
+    "n": 1675,
+    "share": 0.6020848310567937
+   }
+  },
+  "fav_final_taker": {
+   "False": {
+    "n": 1191,
+    "share": 0.42810927390366643
+   },
+   "True": {
+    "n": 1591,
+    "share": 0.5718907260963336
+   }
+  },
+  "momentum_taker": {
+   "AGAINST": {
+    "n": 1131,
+    "share": 0.40654205607476634
+   },
+   "FLAT": {
+    "n": 220,
+    "share": 0.07907979870596693
+   },
+   "None": {
+    "n": 497,
+    "share": 0.17864845434938892
+   },
+   "WITH": {
+    "n": 934,
+    "share": 0.3357296908698778
+   }
+  },
+  "fav_now_maker": {
+   "False": {
+    "n": 33212,
+    "share": 0.5969194270206151
+   },
+   "None": {
+    "n": 516,
+    "share": 0.009274070346339798
+   },
+   "True": {
+    "n": 21911,
+    "share": 0.3938065026330452
+   }
+  },
+  "fav_final_maker": {
+   "False": {
+    "n": 32362,
+    "share": 0.5816423731555204
+   },
+   "True": {
+    "n": 23277,
+    "share": 0.4183576268444796
+   }
+  },
+  "momentum_maker": {
+   "AGAINST": {
+    "n": 27352,
+    "share": 0.49159762037419796
+   },
+   "FLAT": {
+    "n": 4696,
+    "share": 0.08440122935351102
+   },
+   "None": {
+    "n": 5889,
+    "share": 0.10584302377828501
+   },
+   "WITH": {
+    "n": 17702,
+    "share": 0.318158126494006
+   }
+  },
+  "taker_fn_x": {
+   "OPEN": {
+    "n": 73,
+    "usd": 971.10049,
+    "fav_now_true": 0.7808219178082192,
+    "fav_final_true": 0.6712328767123288,
+    "fav_final_known": 73,
+    "mom_with": 0.0,
+    "mom_against": 0.0,
+    "mom_flat": 0.0,
+    "mom_unknown": 1.0,
+    "avg_price": 0.5721886049891015,
+    "paid_vs_ref_c_mean": null,
+    "paid_vs_ref_n": 0,
+    "markout": {
+     "10": {
+      "n": 42,
+      "c_per_share": 1.2205264805418932
+     },
+     "60": {
+      "n": 54,
+      "c_per_share": 1.1978249457075378
+     }
+    },
+    "settle_c_per_share_after_fee": 0.916281181884233,
+    "settle_pnl_usd": 15.133299999999993,
+    "settle_ci_per_usd": [
+     -0.19680079791413085,
+     0.2720396054752491
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 0.0,
+    "elapsed_median_s": 0
+   },
+   "EXTEND": {
+    "n": 108,
+    "usd": 1617.0703,
+    "fav_now_true": 0.8333333333333334,
+    "fav_final_true": 0.6388888888888888,
+    "fav_final_known": 108,
+    "mom_with": 0.09259259259259259,
+    "mom_against": 0.0,
+    "mom_flat": 0.0,
+    "mom_unknown": 0.9074074074074074,
+    "avg_price": 0.6365159355057655,
+    "paid_vs_ref_c_mean": 2.664926103239436,
+    "paid_vs_ref_n": 71,
+    "markout": {
+     "10": {
+      "n": 65,
+      "c_per_share": 1.3146561545236894
+     },
+     "60": {
+      "n": 86,
+      "c_per_share": -0.8719180156985652
+     }
+    },
+    "settle_c_per_share_after_fee": -3.627663714150586,
+    "settle_pnl_usd": -90.04532300319332,
+    "settle_ci_per_usd": [
+     -0.2404903730928146,
+     0.13858508448056323
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 31.0,
+    "elapsed_median_s": 14
+   },
+   "ADD_HEAVY": {
+    "n": 1288,
+    "usd": 17144.258911,
+    "fav_now_true": 0.5543478260869565,
+    "fav_final_true": 0.5170807453416149,
+    "fav_final_known": 1288,
+    "mom_with": 0.327639751552795,
+    "mom_against": 0.46040372670807456,
+    "mom_flat": 0.09394409937888198,
+    "mom_unknown": 0.11801242236024845,
+    "avg_price": 0.46739336086241207,
+    "paid_vs_ref_c_mean": -0.003289501724979795,
+    "paid_vs_ref_n": 1229,
+    "markout": {
+     "10": {
+      "n": 1010,
+      "c_per_share": 1.4667518620634394
+     },
+     "60": {
+      "n": 1225,
+      "c_per_share": 2.0918678410914344
+     }
+    },
+    "settle_c_per_share_after_fee": 0.9210339588054516,
+    "settle_pnl_usd": 331.58717198535624,
+    "settle_ci_per_usd": [
+     -0.06004471390149147,
+     0.09850715080425827
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 147.10845600000016,
+    "elapsed_median_s": 630
+   },
+   "REDUCE": {
+    "n": 1185,
+    "usd": 18401.369789,
+    "fav_now_true": 0.6160337552742616,
+    "fav_final_true": 0.6185654008438819,
+    "fav_final_known": 1185,
+    "mom_with": 0.3881856540084388,
+    "mom_against": 0.4109704641350211,
+    "mom_flat": 0.07679324894514768,
+    "mom_unknown": 0.1240506329113924,
+    "avg_price": 0.5930635989773995,
+    "paid_vs_ref_c_mean": -0.27523799633273716,
+    "paid_vs_ref_n": 1118,
+    "markout": {
+     "10": {
+      "n": 967,
+      "c_per_share": 1.3467211957904892
+     },
+     "60": {
+      "n": 1164,
+      "c_per_share": 1.6550641603938985
+     }
+    },
+    "settle_c_per_share_after_fee": 4.244477511025778,
+    "settle_pnl_usd": 1294.7785820126683,
+    "settle_ci_per_usd": [
+     0.01174832612170968,
+     0.12960241855216176
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 163.98422400000015,
+    "elapsed_median_s": 606
+   },
+   "COMPLETE": {
+    "n": 14,
+    "usd": 161.05424,
+    "fav_now_true": 0.7857142857142857,
+    "fav_final_true": 0.5,
+    "fav_final_known": 14,
+    "mom_with": 0.42857142857142855,
+    "mom_against": 0.07142857142857142,
+    "mom_flat": 0.07142857142857142,
+    "mom_unknown": 0.42857142857142855,
+    "avg_price": 0.6654262847514744,
+    "paid_vs_ref_c_mean": 1.4166660241666686,
+    "paid_vs_ref_n": 12,
+    "markout": {
+     "10": {
+      "n": 10,
+      "c_per_share": 0.6156903073639235
+     },
+     "60": {
+      "n": 12,
+      "c_per_share": -8.774638642237223
+     }
+    },
+    "settle_c_per_share_after_fee": -10.013563605728729,
+    "settle_pnl_usd": -23.7722,
+    "settle_ci_per_usd": [
+     -0.6404341594055297,
+     0.20280591114000465
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 10.0,
+    "elapsed_median_s": 460
+   },
+   "OVERSHOOT": {
+    "n": 114,
+    "usd": 2739.602465,
+    "fav_now_true": 0.6403508771929824,
+    "fav_final_true": 0.5877192982456141,
+    "fav_final_known": 114,
+    "mom_with": 0.3157894736842105,
+    "mom_against": 0.43859649122807015,
+    "mom_flat": 0.06140350877192982,
+    "mom_unknown": 0.18421052631578946,
+    "avg_price": 0.5768869289199823,
+    "paid_vs_ref_c_mean": 0.817194719339622,
+    "paid_vs_ref_n": 106,
+    "markout": {
+     "10": {
+      "n": 91,
+      "c_per_share": 1.6860045995092068
+     },
+     "60": {
+      "n": 110,
+      "c_per_share": 1.1212891882299183
+     }
+    },
+    "settle_c_per_share_after_fee": -2.2934863602861113,
+    "settle_pnl_usd": -106.8671410003204,
+    "settle_ci_per_usd": [
+     -0.17008396239714282,
+     0.1042222892586237
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 18.107342999999958,
+    "elapsed_median_s": 532
+   }
+  },
+  "maker_fn_summary": {
+   "OPEN": {
+    "n": 269,
+    "usd": 3203.945737,
+    "fav_now_true": 0.516728624535316,
+    "fav_final_true": 0.4795539033457249,
+    "mom_with": 0.0,
+    "mom_against": 0.0,
+    "settle_c_per_share": -4.367032362116131
+   },
+   "EXTEND": {
+    "n": 945,
+    "usd": 9694.178692,
+    "fav_now_true": 0.6317460317460317,
+    "fav_final_true": 0.5185185185185185,
+    "mom_with": 0.04656084656084656,
+    "mom_against": 0.0761904761904762,
+    "settle_c_per_share": -2.9633343670867665
+   },
+   "ADD_HEAVY": {
+    "n": 27410,
+    "usd": 232639.262613,
+    "fav_now_true": 0.4037212696096315,
+    "fav_final_true": 0.3887997081357169,
+    "mom_with": 0.29255746078073697,
+    "mom_against": 0.5453484129879606,
+    "settle_c_per_share": -1.7454977585850904
+   },
+   "REDUCE": {
+    "n": 24943,
+    "usd": 220997.234496,
+    "fav_now_true": 0.36671611273704047,
+    "fav_final_true": 0.4415266808322976,
+    "mom_with": 0.35761536302770314,
+    "mom_against": 0.45984845447620576,
+    "settle_c_per_share": 1.5630890697391764
+   },
+   "COMPLETE": {
+    "n": 219,
+    "usd": 2169.752892,
+    "fav_now_true": 0.3744292237442922,
+    "fav_final_true": 0.4063926940639269,
+    "mom_with": 0.2602739726027397,
+    "mom_against": 0.4657534246575342,
+    "settle_c_per_share": -1.5329728995638086
+   },
+   "OVERSHOOT": {
+    "n": 1853,
+    "usd": 35031.032363,
+    "fav_now_true": 0.4749055585536967,
+    "fav_final_true": 0.48515920129519696,
+    "mom_with": 0.3572584997301673,
+    "mom_against": 0.4101457096600108,
+    "settle_c_per_share": 0.9496080486714287
+   }
+  },
+  "taker_settle_pnl_usd": 1420.8143899945107,
+  "taker_settle_usd_basis": 41034.456195,
+  "taker_fee_usd": 0.0,
+  "taker_by_category": {
+   "BTC-15m": {
+    "n": 2665,
+    "usd": 39992.696817,
+    "fn": {
+     "OPEN": 0.01651031894934334,
+     "EXTEND": 0.02776735459662289,
+     "ADD_HEAVY": 0.474671669793621,
+     "REDUCE": 0.43602251407129455,
+     "COMPLETE": 0.00375234521575985,
+     "OVERSHOOT": 0.04127579737335835
+    },
+    "settle_pct_of_usd": 3.4832099329747512
+   },
+   "ETH-15m": {
+    "n": 117,
+    "usd": 1041.759378,
+    "fn": {
+     "OPEN": 0.24786324786324787,
+     "EXTEND": 0.2905982905982906,
+     "ADD_HEAVY": 0.19658119658119658,
+     "REDUCE": 0.19658119658119658,
+     "COMPLETE": 0.03418803418803419,
+     "OVERSHOOT": 0.03418803418803419
+    },
+    "settle_pct_of_usd": 2.667103612125099
+   }
+  },
+  "taker_momentum_outcome": {
+   "WITH": {
+    "n": 934,
+    "markout_c": {
+     "10": 1.9288683581509218,
+     "60": 2.367326529178524
+    },
+    "settle_c_per_share": 3.744956495451247
+   },
+   "FLAT": {
+    "n": 220,
+    "markout_c": {
+     "10": 0.3884645053977535,
+     "60": 0.1998822692842422
+    },
+    "settle_c_per_share": -0.36330442735722424
+   },
+   "AGAINST": {
+    "n": 1131,
+    "markout_c": {
+     "10": 0.7983690747398755,
+     "60": 1.3688442866768402
+    },
+    "settle_c_per_share": 1.6352385417765294
+   },
+   "None": {
+    "n": 497,
+    "markout_c": {
+     "10": 2.4551031427963705,
+     "60": 1.9370572589314115
+    },
+    "settle_c_per_share": -0.10449175151910547
+   }
+  },
+  "lots": {
+   "spread_0.00": {
+    "ALL": {
+     "lots": 32171,
+     "shares": 625984.3189520059,
+     "leg1_usd": 284150.7303771716,
+     "ACTUAL_pair_rate": 0.8451078723739827,
+     "ACTUAL_unpaired_share": 0.1548921276260176,
+     "ACTUAL_avg_pair_cost": 0.9907785640594302,
+     "ACTUAL_paired_by_taker_share": 0.06261437803932697,
+     "ACTUAL_mean_wait_to_pair_s": 57.710199078674904,
+     "ACTUAL_unpaired_won_share": 0.14684504175212243,
+     "ACTUAL_settled_pnl_usd": -762.3716530649772,
+     "ACTUAL_c_per_lot_share": -0.12178765984766274,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0,
+     "SIM_IMMEDIATE_settled_pnl_usd": 0.0,
+     "SIM_IMMEDIATE_c_per_lot_share": 0.0,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 33124.52600500002,
+      "ACTUAL_avg_pair_cost": 1.002530732570725,
+      "ACTUAL_mean_wait_s": 66.9759649606192,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     },
+     "completed_later_by_MAKER": {
+      "shares": 495899.74992401095,
+      "ACTUAL_avg_pair_cost": 0.989993556582556,
+      "ACTUAL_mean_wait_s": 57.09127538903793,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     }
+    },
+    "lot_maker": {
+     "lots": 30579,
+     "shares": 583571.4267870069,
+     "leg1_usd": 263452.69832104596,
+     "ACTUAL_pair_rate": 0.8555985232639624,
+     "ACTUAL_unpaired_share": 0.14440147673603684,
+     "ACTUAL_avg_pair_cost": 0.9919666009035149,
+     "ACTUAL_paired_by_taker_share": 0.06045238310551842,
+     "ACTUAL_mean_wait_to_pair_s": 57.41946716726773,
+     "ACTUAL_unpaired_won_share": 0.12198216911009177,
+     "ACTUAL_settled_pnl_usd": -1545.338216838218,
+     "ACTUAL_c_per_lot_share": -0.2648070391908065,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0,
+     "SIM_IMMEDIATE_settled_pnl_usd": 0.0,
+     "SIM_IMMEDIATE_c_per_lot_share": 0.0,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 30184.047233000027,
+      "ACTUAL_avg_pair_cost": 1.0037025576529925,
+      "ACTUAL_mean_wait_s": 65.76699633731313,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     },
+     "completed_later_by_MAKER": {
+      "shares": 469118.8037450103,
+      "ACTUAL_avg_pair_cost": 0.9912114858451861,
+      "ACTUAL_mean_wait_s": 56.88237035354747,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     }
+    },
+    "lot_taker": {
+     "lots": 1592,
+     "shares": 42412.89216500001,
+     "leg1_usd": 20698.032056126533,
+     "ACTUAL_pair_rate": 0.7007639289340115,
+     "ACTUAL_unpaired_share": 0.2992360710659874,
+     "ACTUAL_avg_pair_cost": 0.9708202281352465,
+     "ACTUAL_paired_by_taker_share": 0.09893464989810553,
+     "ACTUAL_mean_wait_to_pair_s": 62.59432803531882,
+     "ACTUAL_unpaired_won_share": 0.3119290964745976,
+     "ACTUAL_settled_pnl_usd": 782.9665637732487,
+     "ACTUAL_c_per_lot_share": 1.8460579408903615,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0,
+     "SIM_IMMEDIATE_settled_pnl_usd": 0.0,
+     "SIM_IMMEDIATE_c_per_lot_share": 0.0,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 2940.478772,
+      "ACTUAL_avg_pair_cost": 0.9905019350943504,
+      "ACTUAL_mean_wait_s": 79.38604129803939,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     },
+     "completed_later_by_MAKER": {
+      "shares": 26780.946179,
+      "ACTUAL_avg_pair_cost": 0.9686592275072926,
+      "ACTUAL_mean_wait_s": 60.750641256497694,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     }
+    }
+   },
+   "spread_0.01": {
+    "ALL": {
+     "lots": 32171,
+     "shares": 625984.3189520059,
+     "leg1_usd": 284150.7303771716,
+     "ACTUAL_pair_rate": 0.8451078723739827,
+     "ACTUAL_unpaired_share": 0.1548921276260176,
+     "ACTUAL_avg_pair_cost": 0.9907785640594302,
+     "ACTUAL_paired_by_taker_share": 0.06261437803932697,
+     "ACTUAL_mean_wait_to_pair_s": 57.710199078674904,
+     "ACTUAL_unpaired_won_share": 0.14684504175212243,
+     "ACTUAL_settled_pnl_usd": -762.3716530649772,
+     "ACTUAL_c_per_lot_share": -0.12178765984766274,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0099769888409618,
+     "SIM_IMMEDIATE_settled_pnl_usd": -6245.438564794357,
+     "SIM_IMMEDIATE_c_per_lot_share": -0.9976988840950811,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 33124.52600500002,
+      "ACTUAL_avg_pair_cost": 1.002530732570725,
+      "ACTUAL_mean_wait_s": 66.9759649606192,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099937325779669
+     },
+     "completed_later_by_MAKER": {
+      "shares": 495899.74992401095,
+      "ACTUAL_avg_pair_cost": 0.989993556582556,
+      "ACTUAL_mean_wait_s": 57.09127538903793,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099969849296433
+     }
+    },
+    "lot_maker": {
+     "lots": 30579,
+     "shares": 583571.4267870069,
+     "leg1_usd": 263452.69832104596,
+     "ACTUAL_pair_rate": 0.8555985232639624,
+     "ACTUAL_unpaired_share": 0.14440147673603684,
+     "ACTUAL_avg_pair_cost": 0.9919666009035149,
+     "ACTUAL_paired_by_taker_share": 0.06045238310551842,
+     "ACTUAL_mean_wait_to_pair_s": 57.41946716726773,
+     "ACTUAL_unpaired_won_share": 0.12198216911009177,
+     "ACTUAL_settled_pnl_usd": -1545.338216838218,
+     "ACTUAL_c_per_lot_share": -0.2648070391908065,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.009981493570114,
+     "SIM_IMMEDIATE_settled_pnl_usd": -5824.914444175319,
+     "SIM_IMMEDIATE_c_per_lot_share": -0.9981493570111526,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 30184.047233000027,
+      "ACTUAL_avg_pair_cost": 1.0037025576529925,
+      "ACTUAL_mean_wait_s": 65.76699633731313,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099949441709075
+     },
+     "completed_later_by_MAKER": {
+      "shares": 469118.8037450103,
+      "ACTUAL_avg_pair_cost": 0.9912114858451861,
+      "ACTUAL_mean_wait_s": 56.88237035354747,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099972827415522
+     }
+    },
+    "lot_taker": {
+     "lots": 1592,
+     "shares": 42412.89216500001,
+     "leg1_usd": 20698.032056126533,
+     "ACTUAL_pair_rate": 0.7007639289340115,
+     "ACTUAL_unpaired_share": 0.2992360710659874,
+     "ACTUAL_avg_pair_cost": 0.9708202281352465,
+     "ACTUAL_paired_by_taker_share": 0.09893464989810553,
+     "ACTUAL_mean_wait_to_pair_s": 62.59432803531882,
+     "ACTUAL_unpaired_won_share": 0.3119290964745976,
+     "ACTUAL_settled_pnl_usd": 782.9665637732487,
+     "ACTUAL_c_per_lot_share": 1.8460579408903615,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0099150069507858,
+     "SIM_IMMEDIATE_settled_pnl_usd": -420.5241206190004,
+     "SIM_IMMEDIATE_c_per_lot_share": -0.9915006950788081,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 2940.478772,
+      "ACTUAL_avg_pair_cost": 0.9905019350943504,
+      "ACTUAL_mean_wait_s": 79.38604129803939,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099812955629788
+     },
+     "completed_later_by_MAKER": {
+      "shares": 26780.946179,
+      "ACTUAL_avg_pair_cost": 0.9686592275072926,
+      "ACTUAL_mean_wait_s": 60.750641256497694,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099917681920727
+     }
+    }
+   },
+   "spread_0.02": {
+    "ALL": {
+     "lots": 32171,
+     "shares": 625984.3189520059,
+     "leg1_usd": 284150.7303771716,
+     "ACTUAL_pair_rate": 0.8451078723739827,
+     "ACTUAL_unpaired_share": 0.1548921276260176,
+     "ACTUAL_avg_pair_cost": 0.9907785640594302,
+     "ACTUAL_paired_by_taker_share": 0.06261437803932697,
+     "ACTUAL_mean_wait_to_pair_s": 57.710199078674904,
+     "ACTUAL_unpaired_won_share": 0.14684504175212243,
+     "ACTUAL_settled_pnl_usd": -762.3716530649772,
+     "ACTUAL_c_per_lot_share": -0.12178765984766274,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.019727146820423,
+     "SIM_IMMEDIATE_settled_pnl_usd": -12348.884567277979,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.9727146820469739,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 33124.52600500002,
+      "ACTUAL_avg_pair_cost": 1.002530732570725,
+      "ACTUAL_mean_wait_s": 66.9759649606192,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.019918985849227
+     },
+     "completed_later_by_MAKER": {
+      "shares": 495899.74992401095,
+      "ACTUAL_avg_pair_cost": 0.989993556582556,
+      "ACTUAL_mean_wait_s": 57.09127538903793,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0199619209601172
+     }
+    },
+    "lot_maker": {
+     "lots": 30579,
+     "shares": 583571.4267870069,
+     "leg1_usd": 263452.69832104596,
+     "ACTUAL_pair_rate": 0.8555985232639624,
+     "ACTUAL_unpaired_share": 0.14440147673603684,
+     "ACTUAL_avg_pair_cost": 0.9919666009035149,
+     "ACTUAL_paired_by_taker_share": 0.06045238310551842,
+     "ACTUAL_mean_wait_to_pair_s": 57.41946716726773,
+     "ACTUAL_unpaired_won_share": 0.12198216911009177,
+     "ACTUAL_settled_pnl_usd": -1545.338216838218,
+     "ACTUAL_c_per_lot_share": -0.2648070391908065,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0197776535898435,
+     "SIM_IMMEDIATE_settled_pnl_usd": -11541.673523955646,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.9777653589897486,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 30184.047233000027,
+      "ACTUAL_avg_pair_cost": 1.0037025576529925,
+      "ACTUAL_mean_wait_s": 65.76699633731313,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0199318089778646
+     },
+     "completed_later_by_MAKER": {
+      "shares": 469118.8037450103,
+      "ACTUAL_avg_pair_cost": 0.9912114858451861,
+      "ACTUAL_mean_wait_s": 56.88237035354747,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0199654915686818
+     }
+    },
+    "lot_taker": {
+     "lots": 1592,
+     "shares": 42412.89216500001,
+     "leg1_usd": 20698.032056126533,
+     "ACTUAL_pair_rate": 0.7007639289340115,
+     "ACTUAL_unpaired_share": 0.2992360710659874,
+     "ACTUAL_avg_pair_cost": 0.9708202281352465,
+     "ACTUAL_paired_by_taker_share": 0.09893464989810553,
+     "ACTUAL_mean_wait_to_pair_s": 62.59432803531882,
+     "ACTUAL_unpaired_won_share": 0.3119290964745976,
+     "ACTUAL_settled_pnl_usd": 782.9665637732487,
+     "ACTUAL_c_per_lot_share": 1.8460579408903615,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0190322093617639,
+     "SIM_IMMEDIATE_settled_pnl_usd": -807.2110433222416,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.9032209361764976,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 2940.478772,
+      "ACTUAL_avg_pair_cost": 0.9905019350943504,
+      "ACTUAL_mean_wait_s": 79.38604129803939,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0197873562914466
+     },
+     "completed_later_by_MAKER": {
+      "shares": 26780.946179,
+      "ACTUAL_avg_pair_cost": 0.9686592275072926,
+      "ACTUAL_mean_wait_s": 60.750641256497694,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0198993750142769
+     }
+    }
+   }
+  }
+ },
+ "L5_5m_only": {
+  "trader": "L5_5m_only",
+  "n_fills": 8294,
+  "n_taker": 8286,
+  "n_maker": 8,
+  "usd_taker": 153678.803167,
+  "usd_all": 153753.591326,
+  "conditions": 1658,
+  "conditions_with_taker": 1658,
+  "ts_range": [
+   1787903259,
+   1788217879
+  ],
+  "winner_known_share_of_taker_fills": 1.0,
+  "function_taker": {
+   "OPEN": {
+    "n": 1658,
+    "share_n": 0.20009654839488294,
+    "usd": 29946.470892,
+    "share_usd": 0.19486402987832815
+   },
+   "EXTEND": {
+    "n": 1696,
+    "share_n": 0.20468259715182235,
+    "usd": 34655.11148,
+    "share_usd": 0.22550352270990107
+   },
+   "ADD_HEAVY": {
+    "n": 2032,
+    "share_n": 0.2452329230026551,
+    "usd": 40334.685724,
+    "share_usd": 0.26246095683195175
+   },
+   "REDUCE": {
+    "n": 1914,
+    "share_n": 0.23099203475742217,
+    "usd": 27531.482747,
+    "share_usd": 0.17914951300786763
+   },
+   "COMPLETE": {
+    "n": 202,
+    "share_n": 0.024378469707941105,
+    "usd": 4711.106969,
+    "share_usd": 0.030655541765773155
+   },
+   "OVERSHOOT": {
+    "n": 784,
+    "share_n": 0.09461742698527636,
+    "usd": 16499.945355,
+    "share_usd": 0.10736643580617819
+   }
+  },
+  "function_maker": {
+   "EXTEND": {
+    "n": 4,
+    "share_n": 0.5,
+    "usd": 45.742329,
+    "share_usd": 0.6116252841576164
+   },
+   "ADD_HEAVY": {
+    "n": 1,
+    "share_n": 0.125,
+    "usd": 1.0686,
+    "share_usd": 0.01428835813434049
+   },
+   "REDUCE": {
+    "n": 3,
+    "share_n": 0.375,
+    "usd": 27.97723,
+    "share_usd": 0.374086357708043
+   }
+  },
+  "taker_share_within_function": {
+   "OPEN": {
+    "n": 1.0,
+    "usd": 1.0
+   },
+   "EXTEND": {
+    "n": 0.9976470588235294,
+    "usd": 0.998681809696909
+   },
+   "ADD_HEAVY": {
+    "n": 0.999508116084604,
+    "usd": 0.9999735073753322
+   },
+   "REDUCE": {
+    "n": 0.9984350547730829,
+    "usd": 0.998984841139001
+   },
+   "COMPLETE": {
+    "n": 1.0,
+    "usd": 1.0
+   },
+   "OVERSHOOT": {
+    "n": 1.0,
+    "usd": 1.0
+   }
+  },
+  "residual_effect_taker": {
+   "increases_residual": {
+    "n": 5793,
+    "share": 0.6991310644460536
+   },
+   "reduces_residual": {
+    "n": 2480,
+    "share": 0.2993000241370987
+   },
+   "unchanged": {
+    "n": 13,
+    "share": 0.001568911416847695
+   }
+  },
+  "residual_effect_maker": {
+   "increases_residual": {
+    "n": 5,
+    "share": 0.625
+   },
+   "reduces_residual": {
+    "n": 3,
+    "share": 0.375
+   }
+  },
+  "fav_now_taker": {
+   "False": {
+    "n": 3434,
+    "share": 0.4144339850349988
+   },
+   "None": {
+    "n": 76,
+    "share": 0.009172097513878832
+   },
+   "True": {
+    "n": 4776,
+    "share": 0.5763939174511223
+   }
+  },
+  "fav_final_taker": {
+   "False": {
+    "n": 3841,
+    "share": 0.463552980931692
+   },
+   "True": {
+    "n": 4445,
+    "share": 0.5364470190683079
+   }
+  },
+  "momentum_taker": {
+   "AGAINST": {
+    "n": 1008,
+    "share": 0.1216509775524982
+   },
+   "FLAT": {
+    "n": 94,
+    "share": 0.011344436398744872
+   },
+   "None": {
+    "n": 6219,
+    "share": 0.7505430847212166
+   },
+   "WITH": {
+    "n": 965,
+    "share": 0.11646150132754043
+   }
+  },
+  "fav_now_maker": {
+   "False": {
+    "n": 5,
+    "share": 0.625
+   },
+   "True": {
+    "n": 3,
+    "share": 0.375
+   }
+  },
+  "fav_final_maker": {
+   "False": {
+    "n": 6,
+    "share": 0.75
+   },
+   "True": {
+    "n": 2,
+    "share": 0.25
+   }
+  },
+  "momentum_maker": {
+   "None": {
+    "n": 8,
+    "share": 1.0
+   }
+  },
+  "taker_fn_x": {
+   "OPEN": {
+    "n": 1658,
+    "usd": 29946.470892,
+    "fav_now_true": 0.6622436670687576,
+    "fav_final_true": 0.5615199034981906,
+    "fav_final_known": 1658,
+    "mom_with": 0.0,
+    "mom_against": 0.0,
+    "mom_flat": 0.0,
+    "mom_unknown": 1.0,
+    "avg_price": 0.5373408843889322,
+    "paid_vs_ref_c_mean": null,
+    "paid_vs_ref_n": 0,
+    "markout": {
+     "10": {
+      "n": 296,
+      "c_per_share": 0.5299176884067517
+     },
+     "60": {
+      "n": 898,
+      "c_per_share": 0.8883407134307547
+     }
+    },
+    "settle_c_per_share_after_fee": 0.48029309706268075,
+    "settle_pnl_usd": 261.3126910264822,
+    "settle_ci_per_usd": [
+     -0.028110197646908048,
+     0.053592333345841785
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 0.0,
+    "elapsed_median_s": 0
+   },
+   "EXTEND": {
+    "n": 1696,
+    "usd": 34655.11148,
+    "fav_now_true": 0.7116745283018868,
+    "fav_final_true": 0.5990566037735849,
+    "fav_final_known": 1696,
+    "mom_with": 0.04658018867924528,
+    "mom_against": 0.0347877358490566,
+    "mom_flat": 0.003537735849056604,
+    "mom_unknown": 0.9150943396226415,
+    "avg_price": 0.5827015248604475,
+    "paid_vs_ref_c_mean": 0.9796248232383417,
+    "paid_vs_ref_n": 772,
+    "markout": {
+     "10": {
+      "n": 300,
+      "c_per_share": 0.000176569521535576
+     },
+     "60": {
+      "n": 1071,
+      "c_per_share": -0.026165707166956455
+     }
+    },
+    "settle_c_per_share_after_fee": -1.0329549596779906,
+    "settle_pnl_usd": -602.7153659305068,
+    "settle_ci_per_usd": [
+     -0.08050830074929329,
+     0.0460330608703062
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 50.0,
+    "elapsed_median_s": 45
+   },
+   "ADD_HEAVY": {
+    "n": 2032,
+    "usd": 40334.685724,
+    "fav_now_true": 0.5738188976377953,
+    "fav_final_true": 0.5364173228346457,
+    "fav_final_known": 2032,
+    "mom_with": 0.2106299212598425,
+    "mom_against": 0.24163385826771652,
+    "mom_flat": 0.024606299212598427,
+    "mom_unknown": 0.5231299212598425,
+    "avg_price": 0.5046262400483854,
+    "paid_vs_ref_c_mean": -1.7398323503464357,
+    "paid_vs_ref_n": 1501,
+    "markout": {
+     "10": {
+      "n": 556,
+      "c_per_share": 0.32942592939467025
+     },
+     "60": {
+      "n": 1437,
+      "c_per_share": 0.7686287331415884
+     }
+    },
+    "settle_c_per_share_after_fee": 0.9202585679527391,
+    "settle_pnl_usd": 723.1307970527213,
+    "settle_ci_per_usd": [
+     -0.02924454710291329,
+     0.07158977820746638
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 50.0,
+    "elapsed_median_s": 145
+   },
+   "REDUCE": {
+    "n": 1914,
+    "usd": 27531.482747,
+    "fav_now_true": 0.4440961337513062,
+    "fav_final_true": 0.48589341692789967,
+    "fav_final_known": 1914,
+    "mom_with": 0.18234064785788923,
+    "mom_against": 0.1698014629049112,
+    "mom_flat": 0.015151515151515152,
+    "mom_unknown": 0.6327063740856844,
+    "avg_price": 0.4230928860065976,
+    "paid_vs_ref_c_mean": -1.2271110521860096,
+    "paid_vs_ref_n": 1258,
+    "markout": {
+     "10": {
+      "n": 571,
+      "c_per_share": 2.0279972828229718
+     },
+     "60": {
+      "n": 1350,
+      "c_per_share": 2.6112947033055804
+     }
+    },
+    "settle_c_per_share_after_fee": 2.85887212772888,
+    "settle_pnl_usd": 1822.6384760197689,
+    "settle_ci_per_usd": [
+     0.014178222078555668,
+     0.11805820255058287
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 84.57,
+    "elapsed_median_s": 126
+   },
+   "COMPLETE": {
+    "n": 202,
+    "usd": 4711.106969,
+    "fav_now_true": 0.4603960396039604,
+    "fav_final_true": 0.48514851485148514,
+    "fav_final_known": 202,
+    "mom_with": 0.04455445544554455,
+    "mom_against": 0.04950495049504951,
+    "mom_flat": 0.0,
+    "mom_unknown": 0.905940594059406,
+    "avg_price": 0.5023951866126803,
+    "paid_vs_ref_c_mean": 3.761015965247525,
+    "paid_vs_ref_n": 101,
+    "markout": {
+     "10": {
+      "n": 44,
+      "c_per_share": -1.2352780553149163
+     },
+     "60": {
+      "n": 143,
+      "c_per_share": 1.5783460961878713
+     }
+    },
+    "settle_c_per_share_after_fee": 0.3137017320733562,
+    "settle_pnl_usd": 28.837446992922153,
+    "settle_ci_per_usd": [
+     -0.10911075416199843,
+     0.1159352897832349
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 50.0,
+    "elapsed_median_s": 60
+   },
+   "OVERSHOOT": {
+    "n": 784,
+    "usd": 16499.945355,
+    "fav_now_true": 0.461734693877551,
+    "fav_final_true": 0.4846938775510204,
+    "fav_final_known": 784,
+    "mom_with": 0.12755102040816327,
+    "mom_against": 0.1568877551020408,
+    "mom_flat": 0.011479591836734694,
+    "mom_unknown": 0.7040816326530612,
+    "avg_price": 0.41858551446942693,
+    "paid_vs_ref_c_mean": -0.5813632213655462,
+    "paid_vs_ref_n": 476,
+    "markout": {
+     "10": {
+      "n": 190,
+      "c_per_share": 0.7226079454514893
+     },
+     "60": {
+      "n": 510,
+      "c_per_share": 1.7329043309789962
+     }
+    },
+    "settle_c_per_share_after_fee": 2.180824678677543,
+    "settle_pnl_usd": 841.7679260367993,
+    "settle_ci_per_usd": [
+     0.007889981648579007,
+     0.09648770617825192
+    ],
+    "fee_usd": 0.0,
+    "pre_res_median": 19.96,
+    "elapsed_median_s": 116
+   }
+  },
+  "maker_fn_summary": {
+   "EXTEND": {
+    "n": 4,
+    "usd": 45.742329,
+    "fav_now_true": 0.75,
+    "fav_final_true": 0.0,
+    "mom_with": 0.0,
+    "mom_against": 0.0,
+    "settle_c_per_share": -55.71775770746227
+   },
+   "ADD_HEAVY": {
+    "n": 1,
+    "usd": 1.0686,
+    "fav_now_true": 0.0,
+    "fav_final_true": 1.0,
+    "mom_with": 0.0,
+    "mom_against": 0.0,
+    "settle_c_per_share": 98.0
+   },
+   "REDUCE": {
+    "n": 3,
+    "usd": 27.97723,
+    "fav_now_true": 0.0,
+    "fav_final_true": 0.3333333333333333,
+    "mom_with": 0.0,
+    "mom_against": 0.0,
+    "settle_c_per_share": 34.15027565637738
+   }
+  },
+  "taker_settle_pnl_usd": 3074.971971198187,
+  "taker_settle_usd_basis": 153678.803167,
+  "taker_fee_usd": 0.0,
+  "taker_by_category": {
+   "BTC-5m": {
+    "n": 6222,
+    "usd": 129031.389093,
+    "fn": {
+     "OPEN": 0.15348762455801992,
+     "EXTEND": 0.17727418836387013,
+     "ADD_HEAVY": 0.28624236579877854,
+     "REDUCE": 0.2549019607843137,
+     "COMPLETE": 0.027483124397299902,
+     "OVERSHOOT": 0.10061073609771777
+    },
+    "settle_pct_of_usd": 1.9585763665209661
+   },
+   "ETH-5m": {
+    "n": 2064,
+    "usd": 24647.414074,
+    "fn": {
+     "OPEN": 0.34060077519379844,
+     "EXTEND": 0.2873062015503876,
+     "ADD_HEAVY": 0.12160852713178294,
+     "REDUCE": 0.15891472868217055,
+     "COMPLETE": 0.015019379844961241,
+     "OVERSHOOT": 0.07655038759689922
+    },
+    "settle_pct_of_usd": 2.2225198853896493
+   }
+  },
+  "taker_momentum_outcome": {
+   "WITH": {
+    "n": 965,
+    "markout_c": {
+     "10": -0.09531897061221146,
+     "60": 0.9881359468649699
+    },
+    "settle_c_per_share": 2.830299490809265
+   },
+   "FLAT": {
+    "n": 94,
+    "markout_c": {
+     "10": -1.341982989777117,
+     "60": 1.436741721387587
+    },
+    "settle_c_per_share": 0.9947829588739824
+   },
+   "AGAINST": {
+    "n": 1008,
+    "markout_c": {
+     "10": 0.9935232082871829,
+     "60": 0.41360641672470244
+    },
+    "settle_c_per_share": -0.31326132969371023
+   },
+   "None": {
+    "n": 6219,
+    "markout_c": {
+     "10": 0.9792550206521896,
+     "60": 1.3771953863312976
+    },
+    "settle_c_per_share": 0.9673727043755419
+   }
+  },
+  "lots": {
+   "spread_0.00": {
+    "ALL": {
+     "lots": 6214,
+     "shares": 211501.60239700068,
+     "leg1_usd": 111226.06011907278,
+     "ACTUAL_pair_rate": 0.43292356463630505,
+     "ACTUAL_unpaired_share": 0.5670764353636928,
+     "ACTUAL_avg_pair_cost": 0.9899694941125552,
+     "ACTUAL_paired_by_taker_share": 0.9993858942048343,
+     "ACTUAL_mean_wait_to_pair_s": 73.13368346172646,
+     "ACTUAL_unpaired_won_share": 0.5189705949618701,
+     "ACTUAL_settled_pnl_usd": 3098.749872201087,
+     "ACTUAL_c_per_lot_share": 1.4651188629694423,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0,
+     "SIM_IMMEDIATE_settled_pnl_usd": 0.0,
+     "SIM_IMMEDIATE_c_per_lot_share": 0.0,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 91507.79763600003,
+      "ACTUAL_avg_pair_cost": 0.9901943884405486,
+      "ACTUAL_mean_wait_s": 73.10136629253054,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     },
+     "completed_later_by_MAKER": {
+      "shares": 56.23,
+      "ACTUAL_avg_pair_cost": 0.623980081778748,
+      "ACTUAL_mean_wait_s": 125.72612484438912,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     }
+    },
+    "lot_taker": {
+     "lots": 6209,
+     "shares": 211371.87054700067,
+     "leg1_usd": 111180.6353200741,
+     "ACTUAL_pair_rate": 0.43263939236259763,
+     "ACTUAL_unpaired_share": 0.5673606076374003,
+     "ACTUAL_avg_pair_cost": 0.9902801671089143,
+     "ACTUAL_paired_by_taker_share": 0.9994944656821152,
+     "ACTUAL_mean_wait_to_pair_s": 73.16940815727091,
+     "ACTUAL_unpaired_won_share": 0.5190290241242351,
+     "ACTUAL_settled_pnl_usd": 3079.5350711997644,
+     "ACTUAL_c_per_lot_share": 1.4569275766119498,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0,
+     "SIM_IMMEDIATE_settled_pnl_usd": 0.0,
+     "SIM_IMMEDIATE_c_per_lot_share": 0.0,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 91401.56763600004,
+      "ACTUAL_avg_pair_cost": 0.9904305392795726,
+      "ACTUAL_mean_wait_s": 73.13257117134195,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     },
+     "completed_later_by_MAKER": {
+      "shares": 46.23,
+      "ACTUAL_avg_pair_cost": 0.6929785853,
+      "ACTUAL_mean_wait_s": 146.0,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     }
+    },
+    "lot_maker": {
+     "lots": 5,
+     "shares": 129.73185,
+     "leg1_usd": 45.424798998677254,
+     "ACTUAL_pair_rate": 0.8959249405600859,
+     "ACTUAL_unpaired_share": 0.10407505943991398,
+     "ACTUAL_avg_pair_cost": 0.7455372365024284,
+     "ACTUAL_paired_by_taker_share": 0.9139636926783103,
+     "ACTUAL_mean_wait_to_pair_s": 45.02609739309989,
+     "ACTUAL_unpaired_won_share": 0.0,
+     "ACTUAL_settled_pnl_usd": 19.21480100132274,
+     "ACTUAL_c_per_lot_share": 14.811167035175046,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0,
+     "SIM_IMMEDIATE_settled_pnl_usd": 0.0,
+     "SIM_IMMEDIATE_c_per_lot_share": 0.0,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 106.23,
+      "ACTUAL_avg_pair_cost": 0.7870073707867574,
+      "ACTUAL_mean_wait_s": 46.25231384731243,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     },
+     "completed_later_by_MAKER": {
+      "shares": 10.0,
+      "ACTUAL_avg_pair_cost": 0.30500000000000005,
+      "ACTUAL_mean_wait_s": 32.0,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0
+     }
+    }
+   },
+   "spread_0.01": {
+    "ALL": {
+     "lots": 6214,
+     "shares": 211501.60239700068,
+     "leg1_usd": 111226.06011907278,
+     "ACTUAL_pair_rate": 0.43292356463630505,
+     "ACTUAL_unpaired_share": 0.5670764353636928,
+     "ACTUAL_avg_pair_cost": 0.9899694941125552,
+     "ACTUAL_paired_by_taker_share": 0.9993858942048343,
+     "ACTUAL_mean_wait_to_pair_s": 73.13368346172646,
+     "ACTUAL_unpaired_won_share": 0.5189705949618701,
+     "ACTUAL_settled_pnl_usd": 3098.749872201087,
+     "ACTUAL_c_per_lot_share": 1.4651188629694423,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0099543662061732,
+     "SIM_IMMEDIATE_settled_pnl_usd": -2105.36440345438,
+     "SIM_IMMEDIATE_c_per_lot_share": -0.9954366206183581,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 91507.79763600003,
+      "ACTUAL_avg_pair_cost": 0.9901943884405486,
+      "ACTUAL_mean_wait_s": 73.10136629253054,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099936161208483
+     },
+     "completed_later_by_MAKER": {
+      "shares": 56.23,
+      "ACTUAL_avg_pair_cost": 0.623980081778748,
+      "ACTUAL_mean_wait_s": 125.72612484438912,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099999999999998
+     }
+    },
+    "lot_taker": {
+     "lots": 6209,
+     "shares": 211371.87054700067,
+     "leg1_usd": 111180.6353200741,
+     "ACTUAL_pair_rate": 0.43263939236259763,
+     "ACTUAL_unpaired_share": 0.5673606076374003,
+     "ACTUAL_avg_pair_cost": 0.9902801671089143,
+     "ACTUAL_paired_by_taker_share": 0.9994944656821152,
+     "ACTUAL_mean_wait_to_pair_s": 73.16940815727091,
+     "ACTUAL_unpaired_won_share": 0.5190290241242351,
+     "ACTUAL_settled_pnl_usd": 3079.5350711997644,
+     "ACTUAL_c_per_lot_share": 1.4569275766119498,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.009954338197922,
+     "SIM_IMMEDIATE_settled_pnl_usd": -2104.06708495438,
+     "SIM_IMMEDIATE_c_per_lot_share": -0.9954338197932157,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 91401.56763600004,
+      "ACTUAL_avg_pair_cost": 0.9904305392795726,
+      "ACTUAL_mean_wait_s": 73.13257117134195,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0099936087012875
+     },
+     "completed_later_by_MAKER": {
+      "shares": 46.23,
+      "ACTUAL_avg_pair_cost": 0.6929785853,
+      "ACTUAL_mean_wait_s": 146.0,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.01
+     }
+    },
+    "lot_maker": {
+     "lots": 5,
+     "shares": 129.73185,
+     "leg1_usd": 45.424798998677254,
+     "ACTUAL_pair_rate": 0.8959249405600859,
+     "ACTUAL_unpaired_share": 0.10407505943991398,
+     "ACTUAL_avg_pair_cost": 0.7455372365024284,
+     "ACTUAL_paired_by_taker_share": 0.9139636926783103,
+     "ACTUAL_mean_wait_to_pair_s": 45.02609739309989,
+     "ACTUAL_unpaired_won_share": 0.0,
+     "ACTUAL_settled_pnl_usd": 19.21480100132274,
+     "ACTUAL_c_per_lot_share": 14.811167035175046,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0099999999999998,
+     "SIM_IMMEDIATE_settled_pnl_usd": -1.2973185000000012,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.0000000000000009,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 106.23,
+      "ACTUAL_avg_pair_cost": 0.7870073707867574,
+      "ACTUAL_mean_wait_s": 46.25231384731243,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.01
+     },
+     "completed_later_by_MAKER": {
+      "shares": 10.0,
+      "ACTUAL_avg_pair_cost": 0.30500000000000005,
+      "ACTUAL_mean_wait_s": 32.0,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.01
+     }
+    }
+   },
+   "spread_0.02": {
+    "ALL": {
+     "lots": 6214,
+     "shares": 211501.60239700068,
+     "leg1_usd": 111226.06011907278,
+     "ACTUAL_pair_rate": 0.43292356463630505,
+     "ACTUAL_unpaired_share": 0.5670764353636928,
+     "ACTUAL_avg_pair_cost": 0.9899694941125552,
+     "ACTUAL_paired_by_taker_share": 0.9993858942048343,
+     "ACTUAL_mean_wait_to_pair_s": 73.13368346172646,
+     "ACTUAL_unpaired_won_share": 0.5189705949618701,
+     "ACTUAL_settled_pnl_usd": 3098.749872201087,
+     "ACTUAL_c_per_lot_share": 1.4651188629694423,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0194645580422061,
+     "SIM_IMMEDIATE_settled_pnl_usd": -4116.785215875467,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.9464558042203501,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 91507.79763600003,
+      "ACTUAL_avg_pair_cost": 0.9901943884405486,
+      "ACTUAL_mean_wait_s": 73.10136629253054,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0199227384257545
+     },
+     "completed_later_by_MAKER": {
+      "shares": 56.23,
+      "ACTUAL_avg_pair_cost": 0.623980081778748,
+      "ACTUAL_mean_wait_s": 125.72612484438912,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.019822158989863
+     }
+    },
+    "lot_taker": {
+     "lots": 6209,
+     "shares": 211371.87054700067,
+     "leg1_usd": 111180.6353200741,
+     "ACTUAL_pair_rate": 0.43263939236259763,
+     "ACTUAL_unpaired_share": 0.5673606076374003,
+     "ACTUAL_avg_pair_cost": 0.9902801671089143,
+     "ACTUAL_paired_by_taker_share": 0.9994944656821152,
+     "ACTUAL_mean_wait_to_pair_s": 73.16940815727091,
+     "ACTUAL_unpaired_won_share": 0.5190290241242351,
+     "ACTUAL_settled_pnl_usd": 3079.5350711997644,
+     "ACTUAL_c_per_lot_share": 1.4569275766119498,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0194644659586392,
+     "SIM_IMMEDIATE_settled_pnl_usd": -4114.240578875467,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.946446595863674,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 91401.56763600004,
+      "ACTUAL_avg_pair_cost": 0.9904305392795726,
+      "ACTUAL_mean_wait_s": 73.13257117134195,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0199230862589896
+     },
+     "completed_later_by_MAKER": {
+      "shares": 46.23,
+      "ACTUAL_avg_pair_cost": 0.6929785853,
+      "ACTUAL_mean_wait_s": 146.0,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.02
+     }
+    },
+    "lot_maker": {
+     "lots": 5,
+     "shares": 129.73185,
+     "leg1_usd": 45.424798998677254,
+     "ACTUAL_pair_rate": 0.8959249405600859,
+     "ACTUAL_unpaired_share": 0.10407505943991398,
+     "ACTUAL_avg_pair_cost": 0.7455372365024284,
+     "ACTUAL_paired_by_taker_share": 0.9139636926783103,
+     "ACTUAL_mean_wait_to_pair_s": 45.02609739309989,
+     "ACTUAL_unpaired_won_share": 0.0,
+     "ACTUAL_settled_pnl_usd": 19.21480100132274,
+     "ACTUAL_c_per_lot_share": 14.811167035175046,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.019614589632384,
+     "SIM_IMMEDIATE_settled_pnl_usd": -2.5446369999999967,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.9614589632384003,
+     "SIM_IMMEDIATE_completion_fees_usd": 0.0,
+     "completed_later_by_TAKER": {
+      "shares": 106.23,
+      "ACTUAL_avg_pair_cost": 0.7870073707867574,
+      "ACTUAL_mean_wait_s": 46.25231384731243,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0196234585333708
+     },
+     "completed_later_by_MAKER": {
+      "shares": 10.0,
+      "ACTUAL_avg_pair_cost": 0.30500000000000005,
+      "ACTUAL_mean_wait_s": 32.0,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.019
+     }
+    }
+   }
+  }
+ },
+ "L5_fee_assumed_0.07": {
+  "trader": "L5_fee_assumed_0.07",
+  "n_fills": 66715,
+  "n_taker": 11068,
+  "n_maker": 55647,
+  "usd_taker": 198500.30300958085,
+  "usd_all": 702310.4979615809,
+  "conditions": 2000,
+  "conditions_with_taker": 1991,
+  "ts_range": [
+   1787903127,
+   1788217879
+  ],
+  "winner_known_share_of_taker_fills": 1.0,
+  "function_taker": {
+   "OPEN": {
+    "n": 1731,
+    "share_n": 0.1563968196602819,
+    "usd": 31655.056758948347,
+    "share_usd": 0.15947107525281953
+   },
+   "EXTEND": {
+    "n": 1804,
+    "share_n": 0.16299241055294542,
+    "usd": 36964.5656526783,
+    "share_usd": 0.1862191900578316
+   },
+   "ADD_HEAVY": {
+    "n": 3320,
+    "share_n": 0.2999638597759306,
+    "usd": 58477.907702216384,
+    "share_usd": 0.29459858154168095
+   },
+   "REDUCE": {
+    "n": 3099,
+    "share_n": 0.2799963859775931,
+    "usd": 46800.53523590956,
+    "share_usd": 0.2357705984642788
+   },
+   "COMPLETE": {
+    "n": 216,
+    "share_n": 0.019515720997470183,
+    "usd": 4968.016204563386,
+    "share_usd": 0.025027751238866365
+   },
+   "OVERSHOOT": {
+    "n": 898,
+    "share_n": 0.08113480303577882,
+    "usd": 19634.221455264866,
+    "share_usd": 0.09891280344452269
+   }
+  },
+  "function_maker": {
+   "OPEN": {
+    "n": 269,
+    "share_n": 0.004834043164950491,
+    "usd": 3203.945737,
+    "share_usd": 0.006359430136790409
+   },
+   "EXTEND": {
+    "n": 949,
+    "share_n": 0.017053929232483334,
+    "usd": 9739.921021,
+    "share_usd": 0.019332520696465783
+   },
+   "ADD_HEAVY": {
+    "n": 27411,
+    "share_n": 0.49258720146638635,
+    "usd": 232640.331213,
+    "share_usd": 0.46176185703261635
+   },
+   "REDUCE": {
+    "n": 24946,
+    "share_n": 0.4482901144715798,
+    "usd": 221025.211726,
+    "share_usd": 0.43870730275130293
+   },
+   "COMPLETE": {
+    "n": 219,
+    "share_n": 0.003935522130573077,
+    "usd": 2169.752892,
+    "share_usd": 0.004306687148732115
+   },
+   "OVERSHOOT": {
+    "n": 1853,
+    "share_n": 0.03329918953402699,
+    "usd": 35031.032363,
+    "share_usd": 0.06953220223409243
+   }
+  },
+  "taker_share_within_function": {
+   "OPEN": {
+    "n": 0.8655,
+    "usd": 0.9080884274479054
+   },
+   "EXTEND": {
+    "n": 0.6552851434798401,
+    "usd": 0.791456416402726
+   },
+   "ADD_HEAVY": {
+    "n": 0.1080342325339234,
+    "usd": 0.2008733905512775
+   },
+   "REDUCE": {
+    "n": 0.11050098056694597,
+    "usd": 0.17474248001468498
+   },
+   "COMPLETE": {
+    "n": 0.496551724137931,
+    "usd": 0.6960180607348774
+   },
+   "OVERSHOOT": {
+    "n": 0.32642675390766995,
+    "usd": 0.3591718703170942
+   }
+  },
+  "residual_effect_taker": {
+   "increases_residual": {
+    "n": 7318,
+    "share": 0.661185399349476
+   },
+   "reduces_residual": {
+    "n": 3737,
+    "share": 0.33764004336826886
+   },
+   "unchanged": {
+    "n": 13,
+    "share": 0.00117455728225515
+   }
+  },
+  "residual_effect_maker": {
+   "increases_residual": {
+    "n": 29569,
+    "share": 0.5313673693101155
+   },
+   "reduces_residual": {
+    "n": 26077,
+    "share": 0.4686146602691969
+   },
+   "unchanged": {
+    "n": 1,
+    "share": 1.7970420687548296e-05
+   }
+  },
+  "fav_now_taker": {
+   "False": {
+    "n": 4511,
+    "share": 0.40757137694253703
+   },
+   "None": {
+    "n": 106,
+    "share": 0.009577159378388145
+   },
+   "True": {
+    "n": 6451,
+    "share": 0.5828514636790748
+   }
+  },
+  "fav_final_taker": {
+   "False": {
+    "n": 5032,
+    "share": 0.4546440187929165
+   },
+   "True": {
+    "n": 6036,
+    "share": 0.5453559812070835
+   }
+  },
+  "momentum_taker": {
+   "AGAINST": {
+    "n": 2139,
+    "share": 0.1932598482110589
+   },
+   "FLAT": {
+    "n": 314,
+    "share": 0.028370075894470544
+   },
+   "None": {
+    "n": 6716,
+    "share": 0.6067943621250452
+   },
+   "WITH": {
+    "n": 1899,
+    "share": 0.17157571376942538
+   }
+  },
+  "fav_now_maker": {
+   "False": {
+    "n": 33217,
+    "share": 0.5969234639782918
+   },
+   "None": {
+    "n": 516,
+    "share": 0.00927273707477492
+   },
+   "True": {
+    "n": 21914,
+    "share": 0.39380379894693335
+   }
+  },
+  "fav_final_maker": {
+   "False": {
+    "n": 32368,
+    "share": 0.5816665768145632
+   },
+   "True": {
+    "n": 23279,
+    "share": 0.41833342318543676
+   }
+  },
+  "momentum_maker": {
+   "AGAINST": {
+    "n": 27352,
+    "share": 0.491526946645821
+   },
+   "FLAT": {
+    "n": 4696,
+    "share": 0.0843890955487268
+   },
+   "None": {
+    "n": 5897,
+    "share": 0.1059715707944723
+   },
+   "WITH": {
+    "n": 17702,
+    "share": 0.31811238701097994
+   }
+  },
+  "taker_fn_x": {
+   "OPEN": {
+    "n": 1731,
+    "usd": 31655.056758948347,
+    "fav_now_true": 0.6672443674176777,
+    "fav_final_true": 0.5661467359907568,
+    "fav_final_known": 1731,
+    "mom_with": 0.0,
+    "mom_against": 0.0,
+    "mom_flat": 0.0,
+    "mom_unknown": 1.0,
+    "avg_price": 0.5383675703096095,
+    "paid_vs_ref_c_mean": null,
+    "paid_vs_ref_n": 0,
+    "markout": {
+     "10": {
+      "n": 338,
+      "c_per_share": 0.6121305003585619
+     },
+     "60": {
+      "n": 952,
+      "c_per_share": 0.9024806460666699
+     }
+    },
+    "settle_c_per_share_after_fee": -0.8224251530323401,
+    "settle_pnl_usd": -461.03938592186563,
+    "settle_ci_per_usd": [
+     -0.05565061276506872,
+     0.03055861707807399
+    ],
+    "fee_usd": 737.4853769483478,
+    "pre_res_median": 0.0,
+    "elapsed_median_s": 0
+   },
+   "EXTEND": {
+    "n": 1804,
+    "usd": 36964.5656526783,
+    "fav_now_true": 0.7189578713968958,
+    "fav_final_true": 0.6014412416851441,
+    "fav_final_known": 1804,
+    "mom_with": 0.04933481152993348,
+    "mom_against": 0.03270509977827051,
+    "mom_flat": 0.0033259423503325942,
+    "mom_unknown": 0.9146341463414634,
+    "avg_price": 0.584897406293643,
+    "paid_vs_ref_c_mean": 1.1215659749347566,
+    "paid_vs_ref_n": 843,
+    "markout": {
+     "10": {
+      "n": 365,
+      "c_per_share": 0.1980938160839971
+     },
+     "60": {
+      "n": 1157,
+      "c_per_share": -0.07077756299963495
+     }
+    },
+    "settle_c_per_share_after_fee": -2.2770431477990587,
+    "settle_pnl_usd": -1385.1445616119995,
+    "settle_ci_per_usd": [
+     -0.09867566956508285,
+     0.018307250569307577
+    ],
+    "fee_usd": 692.3838726782994,
+    "pre_res_median": 50.0,
+    "elapsed_median_s": 43
+   },
+   "ADD_HEAVY": {
+    "n": 3320,
+    "usd": 58477.907702216384,
+    "fav_now_true": 0.5662650602409639,
+    "fav_final_true": 0.5289156626506024,
+    "fav_final_known": 3320,
+    "mom_with": 0.2560240963855422,
+    "mom_against": 0.3265060240963855,
+    "mom_flat": 0.05150602409638554,
+    "mom_unknown": 0.36596385542168675,
+    "avg_price": 0.49292755137229516,
+    "paid_vs_ref_c_mean": -0.9580700203260075,
+    "paid_vs_ref_n": 2730,
+    "markout": {
+     "10": {
+      "n": 1566,
+      "c_per_share": 0.9831987804819197
+     },
+     "60": {
+      "n": 2662,
+      "c_per_share": 1.2753579692420636
+     }
+    },
+    "settle_c_per_share_after_fee": 0.04865993677441483,
+    "settle_pnl_usd": 55.7549018216944,
+    "settle_ci_per_usd": [
+     -0.042915851507522265,
+     0.038548994523824424
+    ],
+    "fee_usd": 998.963067216383,
+    "pre_res_median": 73.47,
+    "elapsed_median_s": 200
+   },
+   "REDUCE": {
+    "n": 3099,
+    "usd": 46800.53523590956,
+    "fav_now_true": 0.5098418844788641,
+    "fav_final_true": 0.5366247176508551,
+    "fav_final_known": 3099,
+    "mom_with": 0.2610519522426589,
+    "mom_against": 0.2620200064536947,
+    "mom_flat": 0.03872216844143272,
+    "mom_unknown": 0.43820587286221363,
+    "avg_price": 0.4781005960593166,
+    "paid_vs_ref_c_mean": -0.7792179223695285,
+    "paid_vs_ref_n": 2376,
+    "markout": {
+     "10": {
+      "n": 1538,
+      "c_per_share": 1.6368945416953815
+     },
+     "60": {
+      "n": 2514,
+      "c_per_share": 2.228589451491494
+     }
+    },
+    "settle_c_per_share_after_fee": 2.386763791448447,
+    "settle_pnl_usd": 2249.7343581228724,
+    "settle_ci_per_usd": [
+     0.010155355426285703,
+     0.0871536895187499
+    ],
+    "fee_usd": 867.6826999095646,
+    "pre_res_median": 101.79,
+    "elapsed_median_s": 179
+   },
+   "COMPLETE": {
+    "n": 216,
+    "usd": 4968.016204563386,
+    "fav_now_true": 0.48148148148148145,
+    "fav_final_true": 0.4861111111111111,
+    "fav_final_known": 216,
+    "mom_with": 0.06944444444444445,
+    "mom_against": 0.05092592592592592,
+    "mom_flat": 0.004629629629629629,
+    "mom_unknown": 0.875,
+    "avg_price": 0.5064994760940659,
+    "paid_vs_ref_c_mean": 3.512058449380532,
+    "paid_vs_ref_n": 113,
+    "markout": {
+     "10": {
+      "n": 54,
+      "c_per_share": -1.0736103783848276
+     },
+     "60": {
+      "n": 155,
+      "c_per_share": 1.2626946258352323
+     }
+    },
+    "settle_c_per_share_after_fee": -0.9627723949524735,
+    "settle_pnl_usd": -90.7897485704643,
+    "settle_ci_per_usd": [
+     -0.12160618958013482,
+     0.09246854435510478
+    ],
+    "fee_usd": 95.85499556338644,
+    "pre_res_median": 50.0,
+    "elapsed_median_s": 65
+   },
+   "OVERSHOOT": {
+    "n": 898,
+    "usd": 19634.221455264866,
+    "fav_now_true": 0.4844097995545657,
+    "fav_final_true": 0.4977728285077951,
+    "fav_final_known": 898,
+    "mom_with": 0.1514476614699332,
+    "mom_against": 0.19265033407572382,
+    "mom_flat": 0.017817371937639197,
+    "mom_unknown": 0.6380846325167038,
+    "avg_price": 0.4356370849805345,
+    "paid_vs_ref_c_mean": -0.3266430465979382,
+    "paid_vs_ref_n": 582,
+    "markout": {
+     "10": {
+      "n": 281,
+      "c_per_share": 0.9961687474128684
+     },
+     "60": {
+      "n": 620,
+      "c_per_share": 1.638182361851157
+     }
+    },
+    "settle_c_per_share_after_fee": 0.7865032607799078,
+    "settle_pnl_usd": 340.22714977161337,
+    "settle_ci_per_usd": [
+     -0.023833790968963077,
+     0.060241528309548924
+    ],
+    "fee_usd": 394.6736352648655,
+    "pre_res_median": 19.57,
+    "elapsed_median_s": 126
+   }
+  },
+  "maker_fn_summary": {
+   "OPEN": {
+    "n": 269,
+    "usd": 3203.945737,
+    "fav_now_true": 0.516728624535316,
+    "fav_final_true": 0.4795539033457249,
+    "mom_with": 0.0,
+    "mom_against": 0.0,
+    "settle_c_per_share": -4.367032362116131
+   },
+   "EXTEND": {
+    "n": 949,
+    "usd": 9739.921021,
+    "fav_now_true": 0.6322444678609063,
+    "fav_final_true": 0.5163329820864068,
+    "mom_with": 0.04636459430979979,
+    "mom_against": 0.07586933614330875,
+    "settle_c_per_share": -3.2002618981635793
+   },
+   "ADD_HEAVY": {
+    "n": 27411,
+    "usd": 232640.331213,
+    "fav_now_true": 0.4037065411696034,
+    "fav_final_true": 0.3888220057641093,
+    "mom_with": 0.29254678778592536,
+    "mom_against": 0.5453285177483492,
+    "settle_c_per_share": -1.7359622490687778
+   },
+   "REDUCE": {
+    "n": 24946,
+    "usd": 221025.211726,
+    "fav_now_true": 0.36667201154493706,
+    "fav_final_true": 0.44151366952617654,
+    "mom_with": 0.3575723562895855,
+    "mom_against": 0.4597931532109356,
+    "settle_c_per_share": 1.56710639664618
+   },
+   "COMPLETE": {
+    "n": 219,
+    "usd": 2169.752892,
+    "fav_now_true": 0.3744292237442922,
+    "fav_final_true": 0.4063926940639269,
+    "mom_with": 0.2602739726027397,
+    "mom_against": 0.4657534246575342,
+    "settle_c_per_share": -1.5329728995638086
+   },
+   "OVERSHOOT": {
+    "n": 1853,
+    "usd": 35031.032363,
+    "fav_now_true": 0.4749055585536967,
+    "fav_final_true": 0.48515920129519696,
+    "mom_with": 0.3572584997301673,
+    "mom_against": 0.4101457096600108,
+    "settle_c_per_share": 0.9496080486714287
+   }
+  },
+  "taker_settle_pnl_usd": 708.7427136118508,
+  "taker_settle_usd_basis": 198500.30300958085,
+  "taker_fee_usd": 3787.043647580847,
+  "taker_by_category": {
+   "BTC-5m": {
+    "n": 6222,
+    "usd": 131546.92840084096,
+    "fn": {
+     "OPEN": 0.15348762455801992,
+     "EXTEND": 0.17727418836387013,
+     "ADD_HEAVY": 0.28624236579877854,
+     "REDUCE": 0.2549019607843137,
+     "COMPLETE": 0.027483124397299902,
+     "OVERSHOOT": 0.10061073609771777
+    },
+    "settle_pct_of_usd": 0.008847781145277504
+   },
+   "BTC-15m": {
+    "n": 2665,
+    "usd": 40719.582289732345,
+    "fn": {
+     "OPEN": 0.01651031894934334,
+     "EXTEND": 0.02776735459662289,
+     "ADD_HEAVY": 0.474671669793621,
+     "REDUCE": 0.43602251407129455,
+     "COMPLETE": 0.00375234521575985,
+     "OVERSHOOT": 0.04127579737335835
+    },
+    "settle_pct_of_usd": 1.635930620609164
+   },
+   "ETH-5m": {
+    "n": 2064,
+    "usd": 25173.79785283228,
+    "fn": {
+     "OPEN": 0.34060077519379844,
+     "EXTEND": 0.2873062015503876,
+     "ADD_HEAVY": 0.12160852713178294,
+     "REDUCE": 0.15891472868217055,
+     "COMPLETE": 0.015019379844961241,
+     "OVERSHOOT": 0.07655038759689922
+    },
+    "settle_pct_of_usd": 0.08504835194856834
+   },
+   "ETH-15m": {
+    "n": 117,
+    "usd": 1059.9944661752559,
+    "fn": {
+     "OPEN": 0.24786324786324787,
+     "EXTEND": 0.2905982905982906,
+     "ADD_HEAVY": 0.19658119658119658,
+     "REDUCE": 0.19658119658119658,
+     "COMPLETE": 0.03418803418803419,
+     "OVERSHOOT": 0.03418803418803419
+    },
+    "settle_pct_of_usd": 0.9009211019272566
+   }
+  },
+  "taker_momentum_outcome": {
+   "WITH": {
+    "n": 1899,
+    "markout_c": {
+     "10": 1.2263118755045197,
+     "60": 1.6518409579656006
+    },
+    "settle_c_per_share": 2.2442046953701866
+   },
+   "FLAT": {
+    "n": 314,
+    "markout_c": {
+     "10": 0.10540579251828859,
+     "60": 0.550521980979454
+    },
+    "settle_c_per_share": -0.5464754591372355
+   },
+   "AGAINST": {
+    "n": 2139,
+    "markout_c": {
+     "10": 0.8613051696578758,
+     "60": 0.9208887203451407
+    },
+    "settle_c_per_share": -0.2978934150453339
+   },
+   "None": {
+    "n": 6716,
+    "markout_c": {
+     "10": 1.2228498466884088,
+     "60": 1.418320068611322
+    },
+    "settle_c_per_share": -0.16924079734838937
+   }
+  },
+  "lots": {
+   "spread_0.00": {
+    "ALL": {
+     "lots": 38385,
+     "shares": 837485.9213490046,
+     "leg1_usd": 398006.63955054723,
+     "ACTUAL_pair_rate": 0.7410134161603265,
+     "ACTUAL_unpaired_share": 0.25898658383967404,
+     "ACTUAL_avg_pair_cost": 0.9949764523131062,
+     "ACTUAL_paired_by_taker_share": 0.2008293145794763,
+     "ACTUAL_mean_wait_to_pair_s": 59.9858403406525,
+     "ACTUAL_unpaired_won_share": 0.3526187925870417,
+     "ACTUAL_settled_pnl_usd": -1450.6654284447766,
+     "ACTUAL_c_per_lot_share": -0.17321669433058354,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0143745202528698,
+     "SIM_IMMEDIATE_settled_pnl_usd": -12038.45833793545,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.4374520252882765,
+     "SIM_IMMEDIATE_completion_fees_usd": 9408.609283630249,
+     "completed_later_by_TAKER": {
+      "shares": 124632.3236409998,
+      "ACTUAL_avg_pair_cost": 1.0123338113867297,
+      "ACTUAL_mean_wait_s": 71.47336955956108,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0218851551087258
+     },
+     "completed_later_by_MAKER": {
+      "shares": 495955.97992401087,
+      "ACTUAL_avg_pair_cost": 0.9906145974687515,
+      "ACTUAL_mean_wait_s": 57.09905700220745,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.013377126418321
+     }
+    },
+    "lot_maker": {
+     "lots": 30584,
+     "shares": 583701.1586370069,
+     "leg1_usd": 263498.1231200447,
+     "ACTUAL_pair_rate": 0.8556074861050367,
+     "ACTUAL_unpaired_share": 0.14439251389496266,
+     "ACTUAL_avg_pair_cost": 0.9925303375175968,
+     "ACTUAL_paired_by_taker_share": 0.06065102112975524,
+     "ACTUAL_mean_wait_to_pair_s": 57.416582853424465,
+     "ACTUAL_unpaired_won_share": 0.12196262776754606,
+     "ACTUAL_settled_pnl_usd": -1836.3067225804477,
+     "ACTUAL_c_per_lot_share": -0.31459706656542946,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0116134088977045,
+     "SIM_IMMEDIATE_settled_pnl_usd": -6778.760229324716,
+     "SIM_IMMEDIATE_c_per_lot_share": -1.161340889772039,
+     "SIM_IMMEDIATE_completion_fees_usd": 6778.760229324743,
+     "completed_later_by_TAKER": {
+      "shares": 30290.27723300003,
+      "ACTUAL_avg_pair_cost": 1.01318295213185,
+      "ACTUAL_mean_wait_s": 65.6985570587629,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0112472583384096
+     },
+     "completed_later_by_MAKER": {
+      "shares": 469128.8037450103,
+      "ACTUAL_avg_pair_cost": 0.9911968584874036,
+      "ACTUAL_mean_wait_s": 56.88183995826679,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0127412472559836
+     }
+    },
+    "lot_taker": {
+     "lots": 7801,
+     "shares": 253784.7627120007,
+     "leg1_usd": 134508.51643050645,
+     "ACTUAL_pair_rate": 0.47744876915445456,
+     "ACTUAL_unpaired_share": 0.5225512308455431,
+     "ACTUAL_avg_pair_cost": 1.0050585208207596,
+     "ACTUAL_paired_by_taker_share": 0.7785974391332087,
+     "ACTUAL_mean_wait_to_pair_s": 70.57546191015567,
+     "ACTUAL_unpaired_won_share": 0.49920931114557854,
+     "ACTUAL_settled_pnl_usd": 385.6412941357018,
+     "ACTUAL_c_per_lot_share": 0.15195604732713375,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0207250350746184,
+     "SIM_IMMEDIATE_settled_pnl_usd": -5259.69810861085,
+     "SIM_IMMEDIATE_c_per_lot_share": -2.0725035074622054,
+     "SIM_IMMEDIATE_completion_fees_usd": 2629.8490543054254,
+     "completed_later_by_TAKER": {
+      "shares": 94342.04640799998,
+      "ACTUAL_avg_pair_cost": 1.0120611788802378,
+      "ACTUAL_mean_wait_s": 73.32748104301649,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0253006506869664
+     },
+     "completed_later_by_MAKER": {
+      "shares": 26827.176179,
+      "ACTUAL_avg_pair_cost": 0.9804325561937416,
+      "ACTUAL_mean_wait_s": 60.897547432101696,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.024496792117171
+     }
+    }
+   },
+   "spread_0.01": {
+    "ALL": {
+     "lots": 38385,
+     "shares": 837485.9213490046,
+     "leg1_usd": 398006.63955054723,
+     "ACTUAL_pair_rate": 0.7410134161603265,
+     "ACTUAL_unpaired_share": 0.25898658383967404,
+     "ACTUAL_avg_pair_cost": 0.9949764523131062,
+     "ACTUAL_paired_by_taker_share": 0.2008293145794763,
+     "ACTUAL_mean_wait_to_pair_s": 59.9858403406525,
+     "ACTUAL_unpaired_won_share": 0.3526187925870417,
+     "ACTUAL_settled_pnl_usd": -1450.6654284447766,
+     "ACTUAL_c_per_lot_share": -0.17321669433058354,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.024301744080031,
+     "SIM_IMMEDIATE_settled_pnl_usd": -20352.368531262386,
+     "SIM_IMMEDIATE_c_per_lot_share": -2.430174408004283,
+     "SIM_IMMEDIATE_completion_fees_usd": 9371.716508708987,
+     "completed_later_by_TAKER": {
+      "shares": 124632.3236409998,
+      "ACTUAL_avg_pair_cost": 1.0123338113867297,
+      "ACTUAL_mean_wait_s": 71.47336955956108,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.031899824972998
+     },
+     "completed_later_by_MAKER": {
+      "shares": 495955.97992401087,
+      "ACTUAL_avg_pair_cost": 0.9906145974687515,
+      "ACTUAL_mean_wait_s": 57.09905700220745,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0233749015794744
+     }
+    },
+    "lot_maker": {
+     "lots": 30584,
+     "shares": 583701.1586370069,
+     "leg1_usd": 263498.1231200447,
+     "ACTUAL_pair_rate": 0.8556074861050367,
+     "ACTUAL_unpaired_share": 0.14439251389496266,
+     "ACTUAL_avg_pair_cost": 0.9925303375175968,
+     "ACTUAL_paired_by_taker_share": 0.06065102112975524,
+     "ACTUAL_mean_wait_to_pair_s": 57.416582853424465,
+     "ACTUAL_unpaired_won_share": 0.12196262776754606,
+     "ACTUAL_settled_pnl_usd": -1836.3067225804477,
+     "ACTUAL_c_per_lot_share": -0.31459706656542946,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0215211974329732,
+     "SIM_IMMEDIATE_settled_pnl_usd": -12561.947876882314,
+     "SIM_IMMEDIATE_c_per_lot_share": -2.1521197432973334,
+     "SIM_IMMEDIATE_completion_fees_usd": 6735.736114207444,
+     "completed_later_by_TAKER": {
+      "shares": 30290.27723300003,
+      "ACTUAL_avg_pair_cost": 1.01318295213185,
+      "ACTUAL_mean_wait_s": 65.6985570587629,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0210979233951318
+     },
+     "completed_later_by_MAKER": {
+      "shares": 469128.8037450103,
+      "ACTUAL_avg_pair_cost": 0.9911968584874036,
+      "ACTUAL_mean_wait_s": 56.88183995826679,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0227344676294365
+     }
+    },
+    "lot_taker": {
+     "lots": 7801,
+     "shares": 253784.7627120007,
+     "leg1_usd": 134508.51643050645,
+     "ACTUAL_pair_rate": 0.47744876915445456,
+     "ACTUAL_unpaired_share": 0.5225512308455431,
+     "ACTUAL_avg_pair_cost": 1.0050585208207596,
+     "ACTUAL_paired_by_taker_share": 0.7785974391332087,
+     "ACTUAL_mean_wait_to_pair_s": 70.57546191015567,
+     "ACTUAL_unpaired_won_share": 0.49920931114557854,
+     "ACTUAL_settled_pnl_usd": 385.6412941357018,
+     "ACTUAL_c_per_lot_share": 0.15195604732713375,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.030696959782485,
+     "SIM_IMMEDIATE_settled_pnl_usd": -7790.420654380352,
+     "SIM_IMMEDIATE_c_per_lot_share": -3.069695978249512,
+     "SIM_IMMEDIATE_completion_fees_usd": 2635.9803945015574,
+     "completed_later_by_TAKER": {
+      "shares": 94342.04640799998,
+      "ACTUAL_avg_pair_cost": 1.0120611788802378,
+      "ACTUAL_mean_wait_s": 73.32748104301649,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0353679773599216
+     },
+     "completed_later_by_MAKER": {
+      "shares": 26827.176179,
+      "ACTUAL_avg_pair_cost": 0.9804325561937416,
+      "ACTUAL_mean_wait_s": 60.897547432101696,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.034574217186011
+     }
+    }
+   },
+   "spread_0.02": {
+    "ALL": {
+     "lots": 38385,
+     "shares": 837485.9213490046,
+     "leg1_usd": 398006.63955054723,
+     "ACTUAL_pair_rate": 0.7410134161603265,
+     "ACTUAL_unpaired_share": 0.25898658383967404,
+     "ACTUAL_avg_pair_cost": 0.9949764523131062,
+     "ACTUAL_paired_by_taker_share": 0.2008293145794763,
+     "ACTUAL_mean_wait_to_pair_s": 59.9858403406525,
+     "ACTUAL_unpaired_won_share": 0.3526187925870417,
+     "ACTUAL_settled_pnl_usd": -1450.6654284447766,
+     "ACTUAL_c_per_lot_share": -0.17321669433058354,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0339531698553608,
+     "SIM_IMMEDIATE_settled_pnl_usd": -28435.3017390316,
+     "SIM_IMMEDIATE_c_per_lot_share": -3.3953169855355445,
+     "SIM_IMMEDIATE_completion_fees_usd": 9339.7829015735,
+     "completed_later_by_TAKER": {
+      "shares": 124632.3236409998,
+      "ACTUAL_avg_pair_cost": 1.0123338113867297,
+      "ACTUAL_mean_wait_s": 71.47336955956108,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.041839574809539
+     },
+     "completed_later_by_MAKER": {
+      "shares": 495955.97992401087,
+      "ACTUAL_avg_pair_cost": 0.9906145974687515,
+      "ACTUAL_mean_wait_s": 57.09905700220745,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0333288768608575
+     }
+    },
+    "lot_maker": {
+     "lots": 30584,
+     "shares": 583701.1586370069,
+     "leg1_usd": 263498.1231200447,
+     "ACTUAL_pair_rate": 0.8556074861050367,
+     "ACTUAL_unpaired_share": 0.14439251389496266,
+     "ACTUAL_avg_pair_cost": 0.9925303375175968,
+     "ACTUAL_paired_by_taker_share": 0.06065102112975524,
+     "ACTUAL_mean_wait_to_pair_s": 57.416582853424465,
+     "ACTUAL_unpaired_won_share": 0.12196262776754606,
+     "ACTUAL_settled_pnl_usd": -1836.3067225804477,
+     "ACTUAL_c_per_lot_share": -0.31459706656542946,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0312427139020546,
+     "SIM_IMMEDIATE_settled_pnl_usd": -18236.408303598775,
+     "SIM_IMMEDIATE_c_per_lot_share": -3.1242713902063137,
+     "SIM_IMMEDIATE_completion_fees_usd": 6692.190142643848,
+     "completed_later_by_TAKER": {
+      "shares": 30290.27723300003,
+      "ACTUAL_avg_pair_cost": 1.01318295213185,
+      "ACTUAL_mean_wait_s": 65.6985570587629,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.030879570606125
+     },
+     "completed_later_by_MAKER": {
+      "shares": 469128.8037450103,
+      "ACTUAL_avg_pair_cost": 0.9911968584874036,
+      "ACTUAL_mean_wait_s": 56.88183995826679,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.0326866489006874
+     }
+    },
+    "lot_taker": {
+     "lots": 7801,
+     "shares": 253784.7627120007,
+     "leg1_usd": 134508.51643050645,
+     "ACTUAL_pair_rate": 0.47744876915445456,
+     "ACTUAL_unpaired_share": 0.5225512308455431,
+     "ACTUAL_avg_pair_cost": 1.0050585208207596,
+     "ACTUAL_paired_by_taker_share": 0.7785974391332087,
+     "ACTUAL_mean_wait_to_pair_s": 70.57546191015567,
+     "ACTUAL_unpaired_won_share": 0.49920931114557854,
+     "ACTUAL_settled_pnl_usd": 385.6412941357018,
+     "ACTUAL_c_per_lot_share": 0.15195604732713375,
+     "SIM_IMMEDIATE_pair_rate": 1.0,
+     "SIM_IMMEDIATE_residual": 0.0,
+     "SIM_IMMEDIATE_avg_pair_cost": 1.0401871780103977,
+     "SIM_IMMEDIATE_settled_pnl_usd": -10198.893435432778,
+     "SIM_IMMEDIATE_c_per_lot_share": -4.018717801039402,
+     "SIM_IMMEDIATE_completion_fees_usd": 2647.592758929649,
+     "completed_later_by_TAKER": {
+      "shares": 94342.04640799998,
+      "ACTUAL_avg_pair_cost": 1.0120611788802378,
+      "ACTUAL_mean_wait_s": 73.32748104301649,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.04535848899929
+     },
+     "completed_later_by_MAKER": {
+      "shares": 26827.176179,
+      "ACTUAL_avg_pair_cost": 0.9804325561937416,
+      "ACTUAL_mean_wait_s": 60.897547432101696,
+      "SIM_IMMEDIATE_avg_pair_cost_same_shares": 1.044559564454523
+     }
+    }
+   }
+  },
+  "fees": "ASSUMED 0.07*p*(1-p) per taker share (Bonereaper Nov 2026 crypto coefficient); L5 Aug fees not in data"
+ }
+}
