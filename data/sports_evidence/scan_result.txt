@@ -1,0 +1,15 @@
+Sanitization scan 2026-12-01T16:40:56Z (scripts/scan_output.py patterns)
+pattern | hits in data files (events/csv/books/recordings/account/json) | hits in scripts+README (pattern definitions, prose)
+key= | 0 | 16
+token | 4271 | 8
+secret | 0 | 5
+Bearer | 0 | 3
+@ | 0 | 3
+0x+40 hex | 0 | 0
+railway.internal | 0 | 1
+http(s):// | 0 | 0
+raw 12-char venue order id | 0 | 0
+uuid | 0 | 0
+email | 0 | 0
+signature/password/api_key | 0 | 11
+token hits in data files are all the key: {'"intl_token"': 4271} (boolean fair-coverage flag 'intl_token', not a credential)

@@ -1,0 +1,4 @@
+marketSlug,sport,date,reward_usd,status,programType,seen,source
+aec-setkamecz-vanmir-dvoada-2026-11-30,setkamecz,2026-11-29,0.01,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkamecz-skyant-akoart-2026-11-30,setkamecz,2026-11-30,0.1,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+atc-sea-lec-ata-2026-11-30-ata,sea,2026-11-30,0.01,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours

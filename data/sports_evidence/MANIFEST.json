@@ -1,0 +1,859 @@
+{
+ "generated": "2026-12-01T16:37:45Z",
+ "files": [
+  {
+   "path": "account/account_audit_latest.jsonl.gz",
+   "sha256": "4619e8d7c8a5d6b576741e89626b4371bce4e6b3941d164f4c645c4be7260530",
+   "bytes": 4374,
+   "rows": 1,
+   "t_min": "2026-12-01T16:11:55.050877977Z",
+   "t_max": "2026-12-01T16:11:55.050877977Z",
+   "source": "Railway ACCOUNT_AUDIT (latest, 1 Dec)",
+   "campaign": "all"
+  },
+  {
+   "path": "account/reward_ledger_1dec.jsonl.gz",
+   "sha256": "9218247fdb3a13fea3ab90b89ec2552f9e0e32958c1448099319f5c87ae1ea04",
+   "bytes": 4190,
+   "rows": 23,
+   "t_min": "2026-12-01T11:09:39.133176333Z",
+   "t_max": "2026-12-01T16:10:01.144823455Z",
+   "source": "Railway REWARD_LEDGER/_RANK 1 Dec",
+   "campaign": "all"
+  },
+  {
+   "path": "account/reward_rows.csv",
+   "sha256": "88ce2afb505464c61d33604a710507b0dccb387a2361020c2ab3cfc9d69aa32f",
+   "bytes": 12634,
+   "rows": 85,
+   "t_min": null,
+   "t_max": null,
+   "source": "REWARD_CHECK rows (PAID/PENDING/SKIPPED), venue /v1/incentives/earnings",
+   "campaign": "all"
+  },
+  {
+   "path": "account/reward_check_summaries.jsonl.gz",
+   "sha256": "b512f6bdbbbb2bbd372a32558683581cd68e1e45159e9d89ece591b2635ff40a",
+   "bytes": 1193,
+   "rows": 73,
+   "t_min": "2026-11-22T01:19:55.359995827Z",
+   "t_max": "2026-12-01T16:10:01.146395753Z",
+   "source": "Railway REWARD_CHECK headline totals",
+   "campaign": "all"
+  },
+  {
+   "path": "campaigns/c02_20261122T0125-0132/events.jsonl.gz",
+   "sha256": "1640ee67cfc4fafcbf5f49ed866627d3bd398d45accd1d58c29245fdfcdb54ce",
+   "bytes": 41589,
+   "rows": 789,
+   "t_min": "2026-11-22T00:55:03.402784613Z",
+   "t_max": "2026-11-22T01:59:54.936753490Z",
+   "source": "railway",
+   "campaign": "c02"
+  },
+  {
+   "path": "campaigns/c02_20261122T0125-0132/fills.csv",
+   "sha256": "d8782de39b74a2000d7ba726d82769b9008bcddf2c2988d8c7d37077d826c67a",
+   "bytes": 1400,
+   "rows": 4,
+   "t_min": "2026-11-22T01:25:20.204238Z",
+   "t_max": "2026-11-22T01:31:50.920495Z",
+   "source": "railway",
+   "campaign": "c02"
+  },
+  {
+   "path": "campaigns/c02_20261122T0125-0132/orders.csv",
+   "sha256": "4ce6b9675ca8f04efe07c2d11121bc03e4cd6126777109affdd0bdd2d578575a",
+   "bytes": 6327,
+   "rows": 35,
+   "t_min": "2026-11-22T01:21:14.882534Z",
+   "t_max": "2026-11-22T01:30:09.574729Z",
+   "source": "railway",
+   "campaign": "c02"
+  },
+  {
+   "path": "campaigns/c02_20261122T0125-0132/markets.csv",
+   "sha256": "8fe0e2f8f5a6a82e1041dc94fbd1ea937e400511dd43a4fc72f2f3794ea5f04f",
+   "bytes": 1703,
+   "rows": 4,
+   "t_min": null,
+   "t_max": null,
+   "source": "railway",
+   "campaign": "c02"
+  },
+  {
+   "path": "campaigns/c02_20261122T0125-0132/rewards.csv",
+   "sha256": "2348a70a50cabd88210edd9facfd873b3515dd961af3c5b171273850846b750d",
+   "bytes": 65,
+   "rows": 0,
+   "t_min": null,
+   "t_max": null,
+   "source": "REWARD_CHECK rows filtered to campaign markets",
+   "campaign": "c02"
+  },
+  {
+   "path": "campaigns/c04_20261122T2135-2241/events.jsonl.gz",
+   "sha256": "85d3c0357a7a3b00d95d459e3dc3495dc4a45f57530512461a6e6ce2d8c9fe1c",
+   "bytes": 47691,
+   "rows": 768,
+   "t_min": "2026-11-22T21:05:02.938517241Z",
+   "t_max": "2026-11-23T16:37:38.430734528Z",
+   "source": "railway",
+   "campaign": "c04"
+  },
+  {
+   "path": "campaigns/c04_20261122T2135-2241/fills.csv",
+   "sha256": "cdd949eeccc0e5713a5debf3322802c29bf0ed3b55f57ff396c593674e34e9a5",
+   "bytes": 2860,
+   "rows": 8,
+   "t_min": "2026-11-22T21:36:23.502533Z",
+   "t_max": "2026-11-22T22:26:39.570845Z",
+   "source": "railway",
+   "campaign": "c04"
+  },
+  {
+   "path": "campaigns/c04_20261122T2135-2241/orders.csv",
+   "sha256": "0a336f35593ef880d80e26af4cf19adc7fcf13fab205d96cf6293606dc2e3461",
+   "bytes": 7693,
+   "rows": 45,
+   "t_min": "2026-11-22T21:35:18.372783Z",
+   "t_max": "2026-11-22T22:10:31.787120Z",
+   "source": "railway",
+   "campaign": "c04"
+  },
+  {
+   "path": "campaigns/c04_20261122T2135-2241/markets.csv",
+   "sha256": "b7a949e5aae56b1c88576704d9e10e15d46819f49524698c6f4d45237e646251",
+   "bytes": 1071,
+   "rows": 2,
+   "t_min": null,
+   "t_max": null,
+   "source": "railway",
+   "campaign": "c04"
+  },
+  {
+   "path": "campaigns/c04_20261122T2135-2241/rewards.csv",
+   "sha256": "2348a70a50cabd88210edd9facfd873b3515dd961af3c5b171273850846b750d",
+   "bytes": 65,
+   "rows": 0,
+   "t_min": null,
+   "t_max": null,
+   "source": "REWARD_CHECK rows filtered to campaign markets",
+   "campaign": "c04"
+  },
+  {
+   "path": "campaigns/c05_20261123T1715-1907/events.jsonl.gz",
+   "sha256": "cc4a83e9c7c0990be0d878e4b486191bff6e97bd8dbc5f7876a2aaa4a175b5c0",
+   "bytes": 193258,
+   "rows": 4588,
+   "t_min": "2026-11-23T16:45:35.001977569Z",
+   "t_max": "2026-11-23T19:34:54.872656956Z",
+   "source": "railway",
+   "campaign": "c05"
+  },
+  {
+   "path": "campaigns/c05_20261123T1715-1907/fills.csv",
+   "sha256": "6f6aeaa9e8bc8e6238ca4bc5905a3080d311e6086d0006e4d2b94e2d340506a8",
+   "bytes": 3306,
+   "rows": 9,
+   "t_min": "2026-11-23T17:15:26.084211Z",
+   "t_max": "2026-11-23T18:31:48.613067Z",
+   "source": "railway",
+   "campaign": "c05"
+  },
+  {
+   "path": "campaigns/c05_20261123T1715-1907/orders.csv",
+   "sha256": "2b093be17270e0b66f5f819703fdbddda412a77ec7781d622c0ff93f075d3dbd",
+   "bytes": 44890,
+   "rows": 261,
+   "t_min": "2026-11-23T17:15:04.949582Z",
+   "t_max": "2026-11-23T18:56:56.554150Z",
+   "source": "railway",
+   "campaign": "c05"
+  },
+  {
+   "path": "campaigns/c05_20261123T1715-1907/markets.csv",
+   "sha256": "cbc2b7645bc6191ba9537a7dd2d5f18541bda9d5399089b3936edef5e09b427e",
+   "bytes": 3829,
+   "rows": 11,
+   "t_min": null,
+   "t_max": null,
+   "source": "railway",
+   "campaign": "c05"
+  },
+  {
+   "path": "campaigns/c05_20261123T1715-1907/rewards.csv",
+   "sha256": "2348a70a50cabd88210edd9facfd873b3515dd961af3c5b171273850846b750d",
+   "bytes": 65,
+   "rows": 0,
+   "t_min": null,
+   "t_max": null,
+   "source": "REWARD_CHECK rows filtered to campaign markets",
+   "campaign": "c05"
+  },
+  {
+   "path": "campaigns/c06_20261124T0120-0220/events.jsonl.gz",
+   "sha256": "91f30c3faea559b2a4f541016b61b4ceb822d3cd18e079bae4b59cb10a124152",
+   "bytes": 71636,
+   "rows": 1616,
+   "t_min": "2026-11-24T00:50:15.636570898Z",
+   "t_max": "2026-11-24T04:17:25.906189+00:00",
+   "source": "railway",
+   "campaign": "c06"
+  },
+  {
+   "path": "campaigns/c06_20261124T0120-0220/fills.csv",
+   "sha256": "e31cc11ac9939f82e8317f34d5dc473571def360066d611b5e23dc49fe997877",
+   "bytes": 998,
+   "rows": 2,
+   "t_min": "2026-11-24T02:14:09.528810Z",
+   "t_max": "2026-11-24T02:14:54.817943Z",
+   "source": "railway",
+   "campaign": "c06"
+  },
+  {
+   "path": "campaigns/c06_20261124T0120-0220/orders.csv",
+   "sha256": "9476119698eee3ecc64455490784235d04b4c43b3e9d96367e2e401ce8b5cc99",
+   "bytes": 5146,
+   "rows": 29,
+   "t_min": "2026-11-24T01:20:03.755583Z",
+   "t_max": "2026-11-24T02:14:49.635775Z",
+   "source": "railway",
+   "campaign": "c06"
+  },
+  {
+   "path": "campaigns/c06_20261124T0120-0220/markets.csv",
+   "sha256": "6dab3a0697524ad63d0df78f93e38d77fc09f193f5228954c7b74c8f48f35e04",
+   "bytes": 1604,
+   "rows": 4,
+   "t_min": null,
+   "t_max": null,
+   "source": "railway",
+   "campaign": "c06"
+  },
+  {
+   "path": "campaigns/c06_20261124T0120-0220/rewards.csv",
+   "sha256": "2348a70a50cabd88210edd9facfd873b3515dd961af3c5b171273850846b750d",
+   "bytes": 65,
+   "rows": 0,
+   "t_min": null,
+   "t_max": null,
+   "source": "REWARD_CHECK rows filtered to campaign markets",
+   "campaign": "c06"
+  },
+  {
+   "path": "campaigns/c07_20261124T1700-20261127T2353/events.jsonl.gz",
+   "sha256": "37b55a2e9af5e007687c25620010abb14ca15fc195d299842cd849883af165c9",
+   "bytes": 35982,
+   "rows": 1345,
+   "t_min": "2026-11-24T17:00:01.707020+00:00",
+   "t_max": "2026-11-27T22:22:53.914437+00:00",
+   "source": "of_json",
+   "campaign": "c07"
+  },
+  {
+   "path": "campaigns/c07_20261124T1700-20261127T2353/fills.csv",
+   "sha256": "558cb6f3ea3620a95cb547e638f9adcdf493d382edb197eb3e89c228053e77d8",
+   "bytes": 31339,
+   "rows": 103,
+   "t_min": "2026-11-24T17:02:40.101515Z",
+   "t_max": "2026-11-27T21:32:28.646891Z",
+   "source": "of_json",
+   "campaign": "c07"
+  },
+  {
+   "path": "campaigns/c07_20261124T1700-20261127T2353/orders.csv",
+   "sha256": "3b5ca62d28363dd531da7807cd2c0d9520a5a85f0b795b746b48039f0fb05b3e",
+   "bytes": 260331,
+   "rows": 1242,
+   "t_min": "2026-11-24T17:00:01.707020Z",
+   "t_max": "2026-11-27T22:22:53.914437Z",
+   "source": "of_json",
+   "campaign": "c07"
+  },
+  {
+   "path": "campaigns/c07_20261124T1700-20261127T2353/markets.csv",
+   "sha256": "973be74edcc3f7d067e0f8fb2617953a5507367bbfa34aff0804e114eac2e2d7",
+   "bytes": 17273,
+   "rows": 59,
+   "t_min": null,
+   "t_max": null,
+   "source": "of_json",
+   "campaign": "c07"
+  },
+  {
+   "path": "campaigns/c07_20261124T1700-20261127T2353/rewards.csv",
+   "sha256": "661b886015151ec24691749935da8966ec3cd1b3d8a37d247996a92804cfd9cf",
+   "bytes": 3129,
+   "rows": 20,
+   "t_min": null,
+   "t_max": null,
+   "source": "REWARD_CHECK rows filtered to campaign markets",
+   "campaign": "c07"
+  },
+  {
+   "path": "campaigns/c08_20261128T0025-0515/events.jsonl.gz",
+   "sha256": "31aec1243022c54519a31d300e8c5252e7d48775c72ab34497732f678837755a",
+   "bytes": 82436,
+   "rows": 1002,
+   "t_min": "2026-11-28T00:16:33.081315979Z",
+   "t_max": "2026-11-28T05:01:34.622587Z",
+   "source": "raw3+extract",
+   "campaign": "c08"
+  },
+  {
+   "path": "campaigns/c08_20261128T0025-0515/fills.csv",
+   "sha256": "50c46a22fc598a8bdc0fd971231a9a3a7769cb132cbc9aa52403627c59006b6f",
+   "bytes": 11067,
+   "rows": 29,
+   "t_min": "2026-11-28T01:45:57.454856Z",
+   "t_max": "2026-11-28T05:01:34.622587Z",
+   "source": "raw3+extract",
+   "campaign": "c08"
+  },
+  {
+   "path": "campaigns/c08_20261128T0025-0515/orders.csv",
+   "sha256": "44fe5f0cf197d520768efc1098fc7eda90ccf897d4193f4fbf949545cf575188",
+   "bytes": 32651,
+   "rows": 138,
+   "t_min": "2026-11-28T00:20:23.834817Z",
+   "t_max": "2026-11-28T03:12:20.552260Z",
+   "source": "raw3+extract",
+   "campaign": "c08"
+  },
+  {
+   "path": "campaigns/c08_20261128T0025-0515/markets.csv",
+   "sha256": "683d684dac44d8e77823d8443bdbcd6dbc8208bda7e84db9f406d265d90e69b6",
+   "bytes": 5079,
+   "rows": 14,
+   "t_min": null,
+   "t_max": null,
+   "source": "raw3+extract",
+   "campaign": "c08"
+  },
+  {
+   "path": "campaigns/c08_20261128T0025-0515/rewards.csv",
+   "sha256": "2d45ee003975cb62c58b69ab33934612053c572b6940130c51bc4ee39566993b",
+   "bytes": 1153,
+   "rows": 7,
+   "t_min": null,
+   "t_max": null,
+   "source": "REWARD_CHECK rows filtered to campaign markets",
+   "campaign": "c08"
+  },
+  {
+   "path": "campaigns/c09_20261128T1615-1915/events.jsonl.gz",
+   "sha256": "17d7b6775bcf5d5d06dbce075ede708552a83e3fc2f75cd0ba6abc547ea6cf64",
+   "bytes": 328563,
+   "rows": 7627,
+   "t_min": "2026-11-28T15:44:32.356372366Z",
+   "t_max": "2026-11-28T20:14:48.897017+00:00",
+   "source": "railway",
+   "campaign": "c09"
+  },
+  {
+   "path": "campaigns/c09_20261128T1615-1915/fills.csv",
+   "sha256": "52fa2546ae0420257fa81e651f1a58f0dfaed1e1bbd800799ac930ba23b233f8",
+   "bytes": 2592,
+   "rows": 8,
+   "t_min": "2026-11-28T17:12:01.528668Z",
+   "t_max": "2026-11-28T18:09:34.887742Z",
+   "source": "railway",
+   "campaign": "c09"
+  },
+  {
+   "path": "campaigns/c09_20261128T1615-1915/orders.csv",
+   "sha256": "0fba66a9b0e1b917440433fac2ef83db270c1b8070cd73827889b589d8507920",
+   "bytes": 36470,
+   "rows": 217,
+   "t_min": "2026-11-28T16:15:02.826780Z",
+   "t_max": "2026-11-28T19:14:39.697684Z",
+   "source": "railway",
+   "campaign": "c09"
+  },
+  {
+   "path": "campaigns/c09_20261128T1615-1915/markets.csv",
+   "sha256": "97c6ef2bbda23be4b10a7aacde504200e6b84b6257a67456a90ecaf6c0560609",
+   "bytes": 4671,
+   "rows": 15,
+   "t_min": null,
+   "t_max": null,
+   "source": "railway",
+   "campaign": "c09"
+  },
+  {
+   "path": "campaigns/c09_20261128T1615-1915/rewards.csv",
+   "sha256": "2348a70a50cabd88210edd9facfd873b3515dd961af3c5b171273850846b750d",
+   "bytes": 65,
+   "rows": 0,
+   "t_min": null,
+   "t_max": null,
+   "source": "REWARD_CHECK rows filtered to campaign markets",
+   "campaign": "c09"
+  },
+  {
+   "path": "campaigns/c10_20261128T2215-20261129T0315/events.jsonl.gz",
+   "sha256": "e5cbdf1fa70faf30057d5c12cb216d80e5d3ed1211b57e41549c4b96dfa260a7",
+   "bytes": 484257,
+   "rows": 11522,
+   "t_min": "2026-11-28T21:30:43.084560308Z",
+   "t_max": "2026-11-29T03:44:55.657739782Z",
+   "source": "railway",
+   "campaign": "c10"
+  },
+  {
+   "path": "campaigns/c10_20261128T2215-20261129T0315/fills.csv",
+   "sha256": "7049384a669621237a630fbea91fc9aca91ec5c1f2ae5e8829be51e0abfe9098",
+   "bytes": 3353,
+   "rows": 10,
+   "t_min": "2026-11-28T23:07:37.173077Z",
+   "t_max": "2026-11-29T02:42:01.017084Z",
+   "source": "railway",
+   "campaign": "c10"
+  },
+  {
+   "path": "campaigns/c10_20261128T2215-20261129T0315/orders.csv",
+   "sha256": "59bf9b8454fbafec106528c2a10100bc7627b3666a9587bd4328ff3676dec305",
+   "bytes": 32040,
+   "rows": 192,
+   "t_min": "2026-11-28T22:21:25.243010Z",
+   "t_max": "2026-11-29T02:41:01.299208Z",
+   "source": "railway",
+   "campaign": "c10"
+  },
+  {
+   "path": "campaigns/c10_20261128T2215-20261129T0315/markets.csv",
+   "sha256": "e67393462007c27a4e4471e38d4b5098194bb4ec98c08fa66ba0a8ac2e457fb9",
+   "bytes": 4725,
+   "rows": 14,
+   "t_min": null,
+   "t_max": null,
+   "source": "railway",
+   "campaign": "c10"
+  },
+  {
+   "path": "campaigns/c10_20261128T2215-20261129T0315/rewards.csv",
+   "sha256": "2348a70a50cabd88210edd9facfd873b3515dd961af3c5b171273850846b750d",
+   "bytes": 65,
+   "rows": 0,
+   "t_min": null,
+   "t_max": null,
+   "source": "REWARD_CHECK rows filtered to campaign markets",
+   "campaign": "c10"
+  },
+  {
+   "path": "campaigns/c11_20261129T0528-0730/events.jsonl.gz",
+   "sha256": "ecb4d65d6a871abb3f00f45a18fe8fd716897cf0839f5102b9e4446a03457de4",
+   "bytes": 112470,
+   "rows": 2002,
+   "t_min": "2026-11-29T04:55:32.993253165Z",
+   "t_max": "2026-11-29T07:58:38.953413330Z",
+   "source": "railway",
+   "campaign": "c11"
+  },
+  {
+   "path": "campaigns/c11_20261129T0528-0730/fills.csv",
+   "sha256": "3a23521edb59fd60d8eccf38cdd8361bec6fe2b67bec3eb35fca0bcf4c93844e",
+   "bytes": 2000,
+   "rows": 5,
+   "t_min": "2026-11-29T05:31:56.801117Z",
+   "t_max": "2026-11-29T06:01:54.198101Z",
+   "source": "railway",
+   "campaign": "c11"
+  },
+  {
+   "path": "campaigns/c11_20261129T0528-0730/orders.csv",
+   "sha256": "524e0c1d0a6282c8c6e716a27768a52ad5e1740cf76a4a9ff15eaf62de6532c4",
+   "bytes": 8151,
+   "rows": 46,
+   "t_min": "2026-11-29T05:31:43.126787Z",
+   "t_max": "2026-11-29T06:04:22.677129Z",
+   "source": "railway",
+   "campaign": "c11"
+  },
+  {
+   "path": "campaigns/c11_20261129T0528-0730/markets.csv",
+   "sha256": "817662e02b21b1ff27ce94b35ccbefba9fd7531e00b58b26452ef2f18d8e161e",
+   "bytes": 5447,
+   "rows": 16,
+   "t_min": null,
+   "t_max": null,
+   "source": "railway",
+   "campaign": "c11"
+  },
+  {
+   "path": "campaigns/c11_20261129T0528-0730/rewards.csv",
+   "sha256": "2348a70a50cabd88210edd9facfd873b3515dd961af3c5b171273850846b750d",
+   "bytes": 65,
+   "rows": 0,
+   "t_min": null,
+   "t_max": null,
+   "source": "REWARD_CHECK rows filtered to campaign markets",
+   "campaign": "c11"
+  },
+  {
+   "path": "campaigns/c12_20261129T1745-20261130T0055/events.jsonl.gz",
+   "sha256": "34395487d79a4b94c1bbb7771d708e53a2abc81d19300252d4bfe8ecc66e793c",
+   "bytes": 847633,
+   "rows": 14561,
+   "t_min": "2026-11-29T16:15:11.943964248Z",
+   "t_max": "2026-11-30T01:24:59.272300242Z",
+   "source": "railway",
+   "campaign": "c12"
+  },
+  {
+   "path": "campaigns/c12_20261129T1745-20261130T0055/fills.csv",
+   "sha256": "aa450a9c4192de2789ac7280e1807d6cbcdaaa46b4a90b98f13057df821ef91d",
+   "bytes": 2062,
+   "rows": 6,
+   "t_min": "2026-11-29T18:14:07.640481Z",
+   "t_max": "2026-11-30T00:27:12.743029Z",
+   "source": "railway",
+   "campaign": "c12"
+  },
+  {
+   "path": "campaigns/c12_20261129T1745-20261130T0055/orders.csv",
+   "sha256": "ef61b45ff812b464fa26aaea6421f7ccb024240a087c99afbc3c75ce661f05a1",
+   "bytes": 98698,
+   "rows": 605,
+   "t_min": "2026-11-29T17:45:50.853962Z",
+   "t_max": "2026-11-30T01:24:53.309926Z",
+   "source": "railway",
+   "campaign": "c12"
+  },
+  {
+   "path": "campaigns/c12_20261129T1745-20261130T0055/markets.csv",
+   "sha256": "956a264e6570e24b1080aebad572ae7f63f318d5810d299ed6cbe76d7b2ef2eb",
+   "bytes": 4264,
+   "rows": 12,
+   "t_min": null,
+   "t_max": null,
+   "source": "railway",
+   "campaign": "c12"
+  },
+  {
+   "path": "campaigns/c12_20261129T1745-20261130T0055/rewards.csv",
+   "sha256": "18f74b0e0773ad673316ef049f82e6fb17ec91dcde376fbf21d3d3c60463459d",
+   "bytes": 202,
+   "rows": 1,
+   "t_min": null,
+   "t_max": null,
+   "source": "REWARD_CHECK rows filtered to campaign markets",
+   "campaign": "c12"
+  },
+  {
+   "path": "campaigns/c13_20261130T0055-1550/events.jsonl.gz",
+   "sha256": "6203af68b29e21b86f9b22cfd310ca63cd6dff392211014146c26a3a3ef22b65",
+   "bytes": 192208,
+   "rows": 3453,
+   "t_min": "2026-11-30T00:25:05.100544+00:00",
+   "t_max": "2026-11-30T14:06:07.000519+00:00",
+   "source": "acq_export",
+   "campaign": "c13"
+  },
+  {
+   "path": "campaigns/c13_20261130T0055-1550/fills.csv",
+   "sha256": "11b075553b1992a5eecd85f594bb53f3ddbe9f9c848a11ed78b13b9708271fdb",
+   "bytes": 2253,
+   "rows": 6,
+   "t_min": "2026-11-30T00:27:12.743029Z",
+   "t_max": "2026-11-30T12:32:42.481021Z",
+   "source": "acq_export",
+   "campaign": "c13"
+  },
+  {
+   "path": "campaigns/c13_20261130T0055-1550/orders.csv",
+   "sha256": "a4efcad7412b3f7fd6aeed64514ed3649cda9e769e8fbe6424ec4e74ce4623ee",
+   "bytes": 202524,
+   "rows": 664,
+   "t_min": "2026-11-30T01:17:19.896858Z",
+   "t_max": "2026-11-30T14:00:24.980526Z",
+   "source": "acq_export",
+   "campaign": "c13"
+  },
+  {
+   "path": "campaigns/c13_20261130T0055-1550/markets.csv",
+   "sha256": "2160aff2a3fe3a179d17ebf6dc4d02c2191ba304f181777c540c39c56c35cb36",
+   "bytes": 10502,
+   "rows": 33,
+   "t_min": null,
+   "t_max": null,
+   "source": "acq_export",
+   "campaign": "c13"
+  },
+  {
+   "path": "campaigns/c13_20261130T0055-1550/rewards.csv",
+   "sha256": "51f9c936c73783d090bc9162784a38e2022c69cb443d7c58f82b32d09d04ec3f",
+   "bytes": 374,
+   "rows": 2,
+   "t_min": null,
+   "t_max": null,
+   "source": "REWARD_CHECK rows filtered to campaign markets",
+   "campaign": "c13"
+  },
+  {
+   "path": "campaigns/c14_20261130T1630-2023/events.jsonl.gz",
+   "sha256": "d54bbd38496253556dd369605c49ed35e82840f21a0c18234fc8fa5058ea57ed",
+   "bytes": 1470389,
+   "rows": 16492,
+   "t_min": "2026-11-30T15:00:10.310161313Z",
+   "t_max": "2026-12-01T04:29:24.074108661Z",
+   "source": "railway",
+   "campaign": "c14"
+  },
+  {
+   "path": "campaigns/c14_20261130T1630-2023/fills.csv",
+   "sha256": "b208276227d39f45835bfa194e66ecb46f6e0a12d91d5a0a35f64047d3550670",
+   "bytes": 7248,
+   "rows": 21,
+   "t_min": "2026-11-30T16:46:26.043422Z",
+   "t_max": "2026-11-30T20:20:43.643848Z",
+   "source": "railway",
+   "campaign": "c14"
+  },
+  {
+   "path": "campaigns/c14_20261130T1630-2023/orders.csv",
+   "sha256": "15fa33f33322cde75ffb4b9e97679ff06e58b1a3a51c1a6069a4ed00ff9f67cc",
+   "bytes": 190948,
+   "rows": 684,
+   "t_min": "2026-11-30T15:45:50.150435Z",
+   "t_max": "2026-11-30T20:23:32.761581Z",
+   "source": "railway",
+   "campaign": "c14"
+  },
+  {
+   "path": "campaigns/c14_20261130T1630-2023/markets.csv",
+   "sha256": "77a3e198ae83a09421a44df2abd27d44f6dfc1ab7774fbcb2ebd1c90f07811b7",
+   "bytes": 20161,
+   "rows": 64,
+   "t_min": null,
+   "t_max": null,
+   "source": "railway",
+   "campaign": "c14"
+  },
+  {
+   "path": "campaigns/c14_20261130T1630-2023/rewards.csv",
+   "sha256": "0fb20203f0105faa8b1b4751cdbb58e05e3f9d4d4d1264ef208819827e82c11c",
+   "bytes": 515,
+   "rows": 3,
+   "t_min": null,
+   "t_max": null,
+   "source": "REWARD_CHECK rows filtered to campaign markets",
+   "campaign": "c14"
+  },
+  {
+   "path": "coverage_summary.json",
+   "sha256": "121834b04402e2776aef3dfa72386b2ca8f0eff0e32009343bd0008c7507d942",
+   "bytes": 18713,
+   "rows": 12,
+   "t_min": null,
+   "t_max": null,
+   "source": "derived",
+   "campaign": "all"
+  },
+  {
+   "path": "markets_all_campaigns.csv",
+   "sha256": "e31858d7f033db096e5f2b25eb38b20f4c40520d9464fa5b9ae8238d5fb6d755",
+   "bytes": 75830,
+   "rows": 248,
+   "t_min": null,
+   "t_max": null,
+   "source": "derived from campaign markets.csv",
+   "campaign": "all"
+  },
+  {
+   "path": "campaigns/c04_20261122T2135-2241/books.jsonl.gz",
+   "sha256": "1cedd7c4075df1869bd830f325ede2b99ef1bed402a5c485a0637db9f22c4402",
+   "bytes": 47534,
+   "rows": 2537,
+   "t_min": "2026-11-22T21:05:00.120435Z",
+   "t_max": "2026-11-22T23:10:57.295593Z",
+   "source": "local public tape (see README)",
+   "campaign": "c04"
+  },
+  {
+   "path": "campaigns/c09_20261128T1615-1915/books.jsonl.gz",
+   "sha256": "5291c31b6a8abd9cbd49c301c259460246b95d1f91474e73f52d85bb1464c126",
+   "bytes": 607516,
+   "rows": 29876,
+   "t_min": "2026-11-28T17:58:37.580000Z",
+   "t_max": "2026-11-28T19:45:57.810000Z",
+   "source": "local public tape (see README)",
+   "campaign": "c09"
+  },
+  {
+   "path": "campaigns/c10_20261128T2215-20261129T0315/books.jsonl.gz",
+   "sha256": "7c2272b738f5f2cc6ad26d6588f1de4b8242f0a12feb218a8bf77a8fd10fd95b",
+   "bytes": 114950,
+   "rows": 5909,
+   "t_min": "2026-11-28T21:45:02.170000Z",
+   "t_max": "2026-11-28T22:55:51.800000Z",
+   "source": "local public tape (see README)",
+   "campaign": "c10"
+  },
+  {
+   "path": "books_cadence.json",
+   "sha256": "885f56c7e952fb27929defdc053266b896ef7b2f6b8c34018464ad1dced63ea2",
+   "bytes": 392,
+   "rows": 3,
+   "t_min": null,
+   "t_max": null,
+   "source": "derived",
+   "campaign": "all"
+  },
+  {
+   "path": "recordings/tonight_quotes_20261122.jsonl.gz",
+   "sha256": "4d200a734955b1f235a57cc90415019868cb3f07f08fdc91335b2d798254a5c6",
+   "bytes": 478517,
+   "rows": 25623,
+   "t_min": "2026-11-22T19:22:56.765106Z",
+   "t_max": "2026-11-22T23:14:57.310208Z",
+   "source": "local scratchpad tonight/quotes_[ab].jsonl (T1 sampler, ~3 s frames, 22 Nov NFL/NBA)",
+   "campaign": "c04 (and 22 Nov slate)"
+  },
+  {
+   "path": "recordings/cross_venue_20261129_1305-1605.jsonl.gz",
+   "sha256": "3e734ed0108ede2ed1caa29fc260221e82ec8833fdac5cb101aca930d26b6554",
+   "bytes": 389495,
+   "rows": 32355,
+   "t_min": "2026-11-29T13:05:29.250000Z",
+   "t_max": "2026-11-29T15:45:33.300000Z",
+   "source": "local scratchpad rec/cross_venue_20261129_*.jsonl (cross-venue sampler, 3 displayed levels)",
+   "campaign": "none (29 Nov daytime, no campaign)"
+  },
+  {
+   "path": "README.md",
+   "sha256": "b78b6b0edd3602a8b7951de68eaab41c88cdf0699535ebac6f5aaebfdc66d06f",
+   "bytes": 16778,
+   "rows": 220,
+   "t_min": null,
+   "t_max": null,
+   "source": "documentation/script",
+   "campaign": "all"
+  },
+  {
+   "path": "scan_result.txt",
+   "sha256": "eff27744b028eea92583bbf2c05db30cc1a3133b13a07014659c67f21c6acb8d",
+   "bytes": 555,
+   "rows": 15,
+   "t_min": null,
+   "t_max": null,
+   "source": "documentation/script",
+   "campaign": "all"
+  },
+  {
+   "path": "scripts/sanitize.py",
+   "sha256": "3644a31c6a60f332b019840560e3bea297b4b6b9aa82d6ed5132f90277af539e",
+   "bytes": 5361,
+   "rows": 124,
+   "t_min": null,
+   "t_max": null,
+   "source": "documentation/script",
+   "campaign": "all"
+  },
+  {
+   "path": "scripts/scan_output.py",
+   "sha256": "08818a7b711896964e2a31fe079bb3d9822e1b38258941d38da2ee4ac8891bbb",
+   "bytes": 1690,
+   "rows": 28,
+   "t_min": null,
+   "t_max": null,
+   "source": "documentation/script",
+   "campaign": "all"
+  },
+  {
+   "path": "scripts/build_evidence.py",
+   "sha256": "7e0dcf932d9ecdfc5b0505d41eda6bfa2618f642f14d778a667c7d2974049f87",
+   "bytes": 31316,
+   "rows": 529,
+   "t_min": null,
+   "t_max": null,
+   "source": "documentation/script",
+   "campaign": "all"
+  },
+  {
+   "path": "scripts/fetch/ing4.py",
+   "sha256": "b5c8d050c22f622f48244dff89a8737e8f9d044f7e6e93903fbffa4c18af9d8a",
+   "bytes": 782,
+   "rows": 16,
+   "t_min": null,
+   "t_max": null,
+   "source": "documentation/script",
+   "campaign": "all"
+  },
+  {
+   "path": "scripts/fetch/plan.py",
+   "sha256": "d895f2f0e7cdb84a2d7d9da6b429424fe4f8b339788f987d26d4fdd8a3524985",
+   "bytes": 1424,
+   "rows": 25,
+   "t_min": null,
+   "t_max": null,
+   "source": "documentation/script",
+   "campaign": "all"
+  },
+  {
+   "path": "scripts/fetch/ing3.py",
+   "sha256": "378901884aafd30257eb640decda30e58236ab97508927a08c5698da613f1f1b",
+   "bytes": 1198,
+   "rows": 27,
+   "t_min": null,
+   "t_max": null,
+   "source": "documentation/script",
+   "campaign": "all"
+  },
+  {
+   "path": "scripts/fetch/win.py",
+   "sha256": "064c719481ab1896de69d3d16c22140734d1ed93233e8368f3a175d52e25bf08",
+   "bytes": 1203,
+   "rows": 23,
+   "t_min": null,
+   "t_max": null,
+   "source": "documentation/script",
+   "campaign": "all"
+  }
+ ],
+ "referenced_not_copied": [
+  {
+   "path": "analysis/l5/sports_wallets/cross_venue_20261128_1328_2255_slim.jsonl.gz",
+   "branch": "origin/research/l5-taker-completion",
+   "commit": "45aa9269a8e22cc69e1e5dc7964abec7a371b89a",
+   "blob": "59aaa6dd43072ee1e9b1eaa7d1f75a5df74ea825",
+   "note": "28 Nov 13:28-22:55Z public tape (slim); c09/c10 books.jsonl.gz are subsets of the raw files behind it"
+  },
+  {
+   "path": "analysis/l5/sports_wallets/cross_venue_20261128_1328_2255_depth.jsonl.gz",
+   "branch": "origin/research/l5-taker-completion",
+   "blob": "3f50e3128e767766a5613323d7aa2299571aeba9"
+  },
+  {
+   "path": "analysis/l5/sports_wallets/cross_venue_20261121_2027_2217.jsonl.gz",
+   "branch": "origin/research/l5-taker-completion",
+   "blob": "a7b93781526b8aa09c32d72d570d69604766cf80"
+  },
+  {
+   "path": "analysis/l5/sports_wallets/cross_venue_20261121_2218_0015_sizes.jsonl.gz",
+   "branch": "origin/research/l5-taker-completion",
+   "blob": "206b289ccb0ffbc1e2ed67ac3b1f03ecefda3c4d"
+  },
+  {
+   "path": "analysis/l5/sports/throughput/brain_counterfactual_20261130_tape.jsonl.gz",
+   "branch": "origin/research/l5-taker-completion",
+   "note": "bot events 30 Nov 16:32-20:28Z (BEST_BID_QUOTE, ORDER, L5_BRAIN_*); not a public book tape"
+  },
+  {
+   "path": "analysis/l5/sports/taker_completion/railway_extract_20261201.json",
+   "branch": "origin/research/l5-taker-completion",
+   "note": "FILL rows 27 Nov 21:30Z-1 Dec, FILL_MARKOUT, book_obs; used for c08 fills"
+  },
+  {
+   "path": "analysis/l5/sports/taker_completion/settle_cache.json",
+   "branch": "origin/research/l5-taker-completion",
+   "note": "71 public settlement prices; used for markets.csv settle_px_yes"
+  },
+  {
+   "path": "analysis/l5/sports/reward_economics_20261127/orders_fills_22_27nov.json",
+   "branch": "origin/dev/l5-coherent",
+   "note": "ORDER/FILL 22-27 Nov; used for c07"
+  }
+ ]
+}

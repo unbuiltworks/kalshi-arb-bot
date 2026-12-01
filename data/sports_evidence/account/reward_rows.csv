@@ -1,0 +1,86 @@
+marketSlug,sport,date,reward_usd,status,programType,seen,source
+aec-atp-alecan-robcat-2026-11-15,atp,2026-11-15,0.02,PAID,liquidityProgram,2026-11-26T11:22:53,"reward_rows_union.json (REWARD_CHECK union, 27 Nov)"
+aec-atp-filmor-elicou-2026-11-15,atp,2026-11-15,0.01,PAID,liquidityProgram,2026-11-26T10:22:50,"reward_rows_union.json (REWARD_CHECK union, 27 Nov)"
+aec-atp-fralla-brufer-2026-11-15,atp,2026-11-15,0.01,PAID,liquidityProgram,2026-11-26T10:22:50,"reward_rows_union.json (REWARD_CHECK union, 27 Nov)"
+aec-atp-frarib-thicig-2026-11-15,atp,2026-11-15,0.01,PAID,liquidityProgram,2026-11-26T09:22:45,"reward_rows_union.json (REWARD_CHECK union, 27 Nov)"
+aec-atp-fraron-nikizq-2026-11-15,atp,2026-11-15,0.06,PAID,liquidityProgram,2026-11-23T10:44:43,"reward_rows_union.json (REWARD_CHECK union, 27 Nov)"
+aec-atpdb-liutarpieczo-paulvocel-2026-11-15,atpdb,2026-11-15,0.01,PAID,liquidityProgram,2026-11-23T08:44:36,"reward_rows_union.json (REWARD_CHECK union, 27 Nov)"
+aec-cs2-bar-eyx-2026-11-15,cs2,2026-11-15,0.04,PAID,liquidityProgram,2026-11-22T10:12:32,"reward_rows_union.json (REWARD_CHECK union, 27 Nov)"
+aec-cs2-brute-eid-2026-11-15,cs2,2026-11-15,0.56,PAID,liquidityProgram,2026-11-22T09:12:33,"reward_rows_union.json (REWARD_CHECK union, 27 Nov)"
+aec-cs2-ep-ytigeres-2026-11-16,cs2,2026-11-16,0.91,PAID,liquidityProgram,2026-11-28T16:50:24,Railway REWARD_CHECK rows_brief/sample_ours
+aec-cs2-hec-jumbo-2026-11-16,cs2,2026-11-16,0.02,PAID,liquidityProgram,2026-11-26T11:22:53,"reward_rows_union.json (REWARD_CHECK union, 27 Nov)"
+aec-cs2-hero-prv-2026-11-16,cs2,2026-11-16,0.02,PAID,liquidityProgram,2026-11-26T11:22:53,"reward_rows_union.json (REWARD_CHECK union, 27 Nov)"
+aec-cs2-vp-priv-2026-11-16,cs2,2026-11-16,0.03,PAID,liquidityProgram,2026-11-26T11:22:53,"reward_rows_union.json (REWARD_CHECK union, 27 Nov)"
+aec-cs2-ytigeres-jumbo-2026-11-16,cs2,2026-11-16,0.14,PAID,liquidityProgram,2026-11-26T11:22:53,"reward_rows_union.json (REWARD_CHECK union, 27 Nov)"
+aec-dota2-gl-lgd-2026-11-16,dota2,2026-11-16,0.01,PAID,liquidityProgram,2026-11-26T11:22:53,"reward_rows_union.json (REWARD_CHECK union, 27 Nov)"
+aec-nhl-mon-nyr-2026-11-16,nhl,2026-11-16,0.01,SKIPPED,liquidityProgram,2026-11-26T11:22:53,"reward_rows_union.json (REWARD_CHECK union, 27 Nov)"
+aec-atp-aidmch-jerzha-2026-11-16,atp,2026-11-17,0.02,PAID,liquidityProgram,2026-11-28T17:50:27,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atp-edwwin-enzagu-2026-11-17,atp,2026-11-17,0.23,PAID,liquidityProgram,2026-11-28T17:50:27,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atp-maxgur-oribat-2026-11-17,atp,2026-11-17,0.06,PAID,liquidityProgram,2026-11-28T17:50:27,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atp-zacvii-geobla-2026-11-17,atp,2026-11-17,0.07,PAID,liquidityProgram,2026-11-28T17:50:27,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atpdb-barryingild-dominkplanin-2026-11-15,atpdb,2026-11-17,0.01,SKIPPED,liquidityProgram,2026-11-28T17:50:27,Railway REWARD_CHECK rows_brief/sample_ours
+aec-cs2-envy-mzp-2026-11-17,cs2,2026-11-17,0.02,SKIPPED,liquidityProgram,2026-11-28T17:50:27,Railway REWARD_CHECK rows_brief/sample_ours
+aec-cs2-xi-jumbo-2026-11-17,cs2,2026-11-17,0.05,SKIPPED,liquidityProgram,2026-11-28T17:50:27,Railway REWARD_CHECK rows_brief/sample_ours
+aec-dota2-xe-ch-2026-11-17,dota2,2026-11-17,0.4,SKIPPED,liquidityProgram,2026-11-28T16:50:24,Railway REWARD_CHECK rows_brief/sample_ours
+aec-itfwo-vikmor-enakoi-2026-11-17,itfwo,2026-11-17,0.01,PAID,liquidityProgram,2026-11-28T16:50:24,Railway REWARD_CHECK rows_brief/sample_ours
+aec-utr-gaskan-hanbra-2026-11-17,utr,2026-11-17,0.01,PAID,liquidityProgram,2026-11-28T16:50:24,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atp-jurrod-nickja-2026-11-18,atp,2026-11-18,0.03,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atp-lasdje-jacfea-2026-11-18,atp,2026-11-18,0.01,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-cs2-bca-big-2026-11-18,cs2,2026-11-18,0.01,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-cs2-forzer-g2a-2026-11-18,cs2,2026-11-18,0.02,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-cs2-sta-ttbs-2026-11-18,cs2,2026-11-18,0.08,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-cs2-unity-gl-2026-11-18,cs2,2026-11-18,0.01,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-dota2-aur-pari-2026-11-18,dota2,2026-11-18,0.03,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-dota2-hul-nemiga-2026-11-18,dota2,2026-11-18,0.02,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-itfwo-eliyan-elemal-2026-11-18,itfwo,2026-11-18,0.01,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-itfwo-julmya-madhag-2026-11-18,itfwo,2026-11-18,0.01,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkamemd-ciumir-melvla-2026-11-18,setkamemd,2026-11-18,1.88,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkamemd-cojdor-ursser-2026-11-18,setkamemd,2026-11-18,0.01,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-hreiur-chaboh-2026-11-18,setkameua,2026-11-18,0.16,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-khevse-helval-2026-11-18,setkameua,2026-11-18,3.4,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-kotand-lipole-2026-11-18,setkameua,2026-11-18,0.47,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-lukval-serrus-2026-11-18,setkameua,2026-11-18,0.07,PAID,liquidityProgram,2026-12-01T11:09:39,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-selole-leyyur-2026-11-18,setkameua,2026-11-18,0.02,PAID,liquidityProgram,2026-11-30T20:27:15,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-soprus-zozart-2026-11-18,setkameua,2026-11-18,0.05,PAID,liquidityProgram,2026-11-30T01:14:50,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-stemak-yakste-2026-11-18,setkameua,2026-11-18,0.37,PAID,liquidityProgram,2026-11-30T01:14:50,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-zaiboh-popedu-2026-11-18,setkameua,2026-11-18,0.25,PAID,liquidityProgram,2026-11-28T18:50:30,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-zhavit-sukiho-2026-11-18,setkameua,2026-11-18,0.74,PAID,liquidityProgram,2026-11-28T18:50:30,Railway REWARD_CHECK rows_brief/sample_ours
+aec-valorant-xjg-ur-2026-11-18,valorant,2026-11-18,0.05,PAID,liquidityProgram,2026-11-28T18:50:30,Railway REWARD_CHECK rows_brief/sample_ours
+aec-wtt-andber-yirtan-2026-11-18,wtt,2026-11-18,0.01,PAID,liquidityProgram,2026-11-28T18:50:30,Railway REWARD_CHECK rows_brief/sample_ours
+aec-wtt-elezah-chalut-2026-11-18,wtt,2026-11-18,0.12,PAID,liquidityProgram,2026-11-28T18:50:30,Railway REWARD_CHECK rows_brief/sample_ours
+aec-wtt-ricwal-joesey-2026-11-18,wtt,2026-11-18,0.43,PAID,liquidityProgram,2026-11-28T17:50:27,Railway REWARD_CHECK rows_brief/sample_ours
+aec-valorant-ele-tse-2026-11-21,valorant,2026-11-21,0.02,SKIPPED,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-valorant-w7m-man-2026-11-21,valorant,2026-11-21,0.02,SKIPPED,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+atc-sea-bol-udi-2026-11-22-bol,sea,2026-11-22,0.52,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+atc-sea-sas-gen-2026-11-22-gen,sea,2026-11-22,0.78,PAID,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atp-jaskub-carove-2026-11-25,atp,2026-11-25,0.01,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atpdb-delanedelane-falcksuarez-2026-11-25,atpdb,2026-11-25,0.5900000000000001,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-shyole-tymole-2026-11-25,setkameua,2026-11-25,0.01,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-slomyk-fasiva-2026-11-26,setkameua,2026-11-25,0.1,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-tebyar-paryur-2026-11-26,setkameua,2026-11-25,0.01,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-utr-boymel-gobvic-2026-11-24,utr,2026-11-25,0.02,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-utr-dolhey-monmic-2026-11-24,utr,2026-11-25,0.02,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-utr-feragu-tistom-2026-11-24,utr,2026-11-25,0.05,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-utr-kawgab-duadan-2026-11-24,utr,2026-11-25,0.01,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-utr-measof-markat-2026-11-24,utr,2026-11-25,0.04,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atpdb-alvvalflores-alvesperez-2026-11-26,atpdb,2026-11-26,0.3,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-hnorom-abaspa-2026-11-27,setkameua,2026-11-26,0.01,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-kolval-volyur-2026-11-27,setkameua,2026-11-26,0.04,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-paryur-stoole-2026-11-27,setkameua,2026-11-26,0.02,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atpdb-alvvalflores-covatovoelzk-2026-11-27,atpdb,2026-11-27,0.15,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atpdb-aregonreyvar-ambroggomez-2026-11-27,atpdb,2026-11-27,0.11,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atpdb-barcamforapa-mansouneuchr-2026-11-27,atpdb,2026-11-27,0.08,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atpdb-fominkrutyk-ovcharwhiteh-2026-11-27,atpdb,2026-11-27,0.05,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atpdb-kalendpereir-martinnedunc-2026-11-27,atpdb,2026-11-27,0.04,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-atpdb-sakamosarsan-zeballzorman-2026-11-27,atpdb,2026-11-27,0.04,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-bokrom-priser-2026-11-28,setkameua,2026-11-27,0.02,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-hairus-romiva-2026-11-28,setkameua,2026-11-27,0.04,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-kanden-kotand-2026-11-28,setkameua,2026-11-27,0.04,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-lobval-gomole-2026-11-28,setkameua,2026-11-27,0.06,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-makyar-karole-2026-11-28,setkameua,2026-11-27,0.01,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkameua-masyev-cherom-2026-11-28,setkameua,2026-11-27,0.02,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-wtadb-brancaoz-mcgiffosborn-2026-11-27,wtadb,2026-11-27,0.01,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-nhl-min-chi-2026-11-29,nhl,2026-11-29,0.01,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkamecz-vanmir-dvoada-2026-11-30,setkamecz,2026-11-29,0.01,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+aec-setkamecz-skyant-akoart-2026-11-30,setkamecz,2026-11-30,0.1,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours
+atc-sea-lec-ata-2026-11-30-ata,sea,2026-11-30,0.01,PENDING,liquidityProgram,2026-12-01T16:10:01,Railway REWARD_CHECK rows_brief/sample_ours

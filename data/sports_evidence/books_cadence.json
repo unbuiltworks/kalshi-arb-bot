@@ -1,0 +1,20 @@
+{
+ "c04": {
+  "rows": 2537,
+  "markets": 1,
+  "median_sample_interval_s": 3.000165,
+  "median_us_state_change_interval_s": 30.0017855
+ },
+ "c09": {
+  "rows": 29876,
+  "markets": 14,
+  "median_sample_interval_s": 3.0,
+  "median_us_state_change_interval_s": 30.01
+ },
+ "c10": {
+  "rows": 5909,
+  "markets": 5,
+  "median_sample_interval_s": 3.0,
+  "median_us_state_change_interval_s": 30.01
+ }
+}
