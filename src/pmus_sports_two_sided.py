@@ -909,6 +909,17 @@ class ServicedTransport:
 SAFETY_LATCH_ON = os.getenv("PMUS_TWO_SIDED_SAFETY_LATCH",
                             "1").strip() != "0"
 SAFETY_LATCH_ACK_ENV = "PMUS_TWO_SIDED_SAFETY_LATCH_ACK"
+# CAMPAIGN LOSS LATCH ACKNOWLEDGEMENT (owner 2026-12-01). The campaign loss
+# stop (`pilot_loss_stop` in the book) is cleared ONLY by the owner setting
+# this variable to "<latch t>|<campaign start, epoch seconds>" naming that
+# exact latch and the campaign it was recorded in, while the submission lock
+# is plainly "1". The acknowledgement is consumed (stored in the book, never
+# reusable) and CLOSES that campaign for good: no opening or extension under
+# its marker ever again, and it is never re-latched -- so clearing replenishes
+# no budget. Only a different, later-authorized window (a new marker) trades,
+# under its own meter and stop. Daily, lifetime and drawdown losses and the
+# safety latch are untouched. A window change never clears anything.
+PILOT_LOSS_STOP_ACK_ENV = "PMUS_RN1_PILOT_LOSS_STOP_ACK"
 MISMATCH_GRACE_S = float(os.getenv("PMUS_TWO_SIDED_MISMATCH_GRACE_S", "45"))
 MISMATCH_CONFIRMED_TTL_S = float(os.getenv(
     "PMUS_TWO_SIDED_MISMATCH_CONFIRMED_TTL_S", "600"))
@@ -20407,7 +20418,8 @@ class Engine:
         if PILOT_LOSS_USD <= 0:
             return None
         if self.pilot_loss_stopped():
-            return "pilot_loss_stop"
+            return "pilot_loss_stop" if self.b.d.get("pilot_loss_stop") \
+                else "pilot_campaign_closed_by_ack"
         # every step, from the book: the hourly audit is too slow to be the
         # only at-risk check inside a 60-90 minute window
         from src import pmus_pilot_pnl as PP
@@ -20437,12 +20449,19 @@ class Engine:
         `pilot_loss_stop` explicitly."""
         if PILOT_LOSS_USD <= 0:
             return False
+        self.pilot_loss_ack()
         if self.b.d.get("pilot_loss_stop"):
+            return True
+        if self.pilot_campaign_closed():
+            # an acknowledged campaign never trades again and is never
+            # re-latched (its loss record is kept with the acknowledgement)
             return True
         r = getattr(self, "_pilot", None)
         if r and D(r["realized_net_usd"]) <= -PILOT_LOSS_USD:
             self.b.d["pilot_loss_stop"] = {"t": now_iso(),
-                                           "net": r["realized_net_usd"]}
+                                           "net": r["realized_net_usd"],
+                                           "since": self.since,
+                                           "limit": str(PILOT_LOSS_USD)}
             self.b.save()
             log("PILOT_LOSS_STOP", net=r["realized_net_usd"],
                 limit=str(PILOT_LOSS_USD),
@@ -20450,6 +20469,65 @@ class Engine:
                        "clears pilot_loss_stop")
             return True
         return False
+
+    def pilot_campaign_closed(self) -> bool:
+        """True when the campaign in force was closed by an owner
+        acknowledgement of its loss latch."""
+        if self.since is None:
+            return False
+        return any(abs(float(c["campaign_since"]) - float(self.since))
+                   < 1e-6 for c in self.b.d.get("pilot_loss_stop_acks") or [])
+
+    def pilot_loss_ack(self) -> None:
+        """Apply PMUS_RN1_PILOT_LOSS_STOP_ACK if, and only if, it names the
+        current latch's exact timestamp and originating campaign, was never
+        consumed, and submissions are plainly locked. Anything else is
+        refused (logged once per value and reason) and changes nothing."""
+        ack = (os.getenv(PILOT_LOSS_STOP_ACK_ENV) or "").strip()
+        if not ack:
+            return
+        cur = self.b.d.get("pilot_loss_stop")
+        done = self.b.d.get("pilot_loss_stop_acks") or []
+
+        def no(why: str) -> None:
+            key = (ack, why, None if not cur else str(cur.get("t")))
+            if getattr(self, "_pls_ack_logged", None) != key:
+                self._pls_ack_logged = key
+                log("PILOT_LOSS_STOP_ACK_REJECTED", ack=ack, reason=why,
+                    latch=cur, label="nothing was cleared")
+
+        if any(c.get("ack") == ack for c in done):
+            return no("already_consumed")
+        if not cur:
+            return no("no_latch")
+        parts = ack.split("|")
+        if len(parts) != 2 or not parts[0] or not parts[1]:
+            return no("malformed")
+        try:
+            since = float(parts[1])
+        except ValueError:
+            return no("malformed")
+        if parts[0] != str(cur.get("t")):
+            return no("latch_timestamp_mismatch")
+        legacy = cur.get("since") is None
+        # a latch written before this release has no campaign field: its
+        # campaign is the marker still in force, which a plain lock keeps
+        origin = self.since if legacy else cur.get("since")
+        if origin is None or abs(float(origin) - since) > 1e-6:
+            return no("campaign_mismatch")
+        if lock_state().get("why") != "locked":
+            return no("submissions_not_locked")
+        rec = {"ack": ack, "campaign_since": since, "latch": dict(cur),
+               "legacy_latch_without_campaign": legacy,
+               "acknowledged_at": now_iso()}
+        self.b.d.setdefault("pilot_loss_stop_acks", []).append(rec)
+        self.b.d["pilot_loss_stop"] = None
+        self.b.save()
+        log("PILOT_LOSS_STOP_ACKNOWLEDGED", **rec,
+            effect="latch cleared; campaign %s is closed for good (no "
+                   "opening or extension under it, never re-latched); a "
+                   "new authorized window trades under its own meter; "
+                   "daily, lifetime and drawdown losses unchanged" % since)
 
     def reconcile_orders_now(self) -> None:
         """The 30-second orphan sweep and, over a fresh account read, the
