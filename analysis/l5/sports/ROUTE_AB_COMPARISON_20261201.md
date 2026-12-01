@@ -7,6 +7,129 @@ residuals lost 32c a contract, so every table also values unpaired
 contracts at -32c. Pair completion is evaluated as one action among
 others; it is not the objective.
 
+## Update, later on 1 Dec: release readiness (commit `5a561699a`)
+
+Route B with the brain OBSERVING is the development baseline; Route A is
+kept as the historical reference. This section supersedes what the rest
+of the document says about the acting brain's fair-value model and its
+level set. Offline only; nothing deployed.
+
+**The acting brain can no longer undo the pairing admission.**
+
+- The value of an unpaired contract is never built in. It is the
+  operator setting `PMUS_L5_BRAIN_UNPAIRED_VALUE_USD`, else the value
+  LEARNED from settled results (book key `l5_brain.unp`: one observation
+  per game, by sport then all sports, era- and recency-weighted, shrunk
+  to 0, steps of 2c and a bound of 50c, used from 8 effective
+  observations; a POSITIVE value, the direction that holds, only on 40
+  games of the current strategy).
+- With no valid value the acting brain does not judge an engine-admitted
+  pairing bid: it passes through, logged
+  `pairing_passthrough:no_unpaired_value`. Only a valid value can decline
+  one (HOLD, or ADD when adding scores higher). The policy overlay, a
+  tactic hold, the loss-capacity filter and discretionary cancels never
+  drop a pairing bid.
+- The acting level set is the engine's `PMUS_BEST_BID_LEVELS`;
+  `PMUS_L5_BRAIN_ACT_LEVELS` can only narrow it.
+- Configuration check (`L5_BRAIN_CONFIG` at boot, `config` in the
+  heartbeat brief): with the pairing admission on, allocation is
+  downgraded to observe unless scope `inventory` is on,
+  `PMUS_L5_BRAIN_PAIR_MAX >= 1` and an operator value is set. It warns on
+  an unusable value, on levels the engine does not quote, on ACT without
+  the brain, and when there is no value source. The engine keeps running.
+
+**Replay rows, "B + acting brain" (SIMULATED,
+`throughput/route_b_brain_replay.py`):**
+
+| Row | Three slots: fills / pairs / unpaired / settled / at -32c | No slot limit | Markets that differ from B |
+|---|---|---|---|
+| B, brain off or observing | 35 / 26 / 3 / +$3.22 [+1.94, +4.93] / +$0.85 [-0.48, +2.05] | 40 / 27 / 11 / +$2.67 [-0.30, +5.29] / -$0.92 [-3.49, +1.47] | |
+| B + act, no value | same | same | 0 (123 and 291 pairing bids passed through) |
+| B + act, learned before each tape | same | same | 0 |
+| B + act, operator -0.32 | same | same | 0 |
+
+- Learned value before the 21 Nov tape: none (no settled game of ours is
+  dated earlier). Before the 28 Nov tape: 17 games with unpaired
+  inventory out of 41 settled markets, all from the earlier controller,
+  so 3.2 effective observations at the era discount of 0.2: below the
+  sample of 8, not used. Both tapes therefore pass through.
+- Sensitivity, the same 17 games at full weight: mean -36c per unpaired
+  contract, learned value -12.8c (16.2 effective observations, weight
+  0.35). The result is again identical to B.
+- The earlier "fair model" row (751 declined pairing bids, -$1.96) can no
+  longer occur.
+
+**Loop harness for this configuration**
+(`flags_on_runtime.py`, `AB_STRESS_ROUTE_B=1`, 400 ticks): exit 0 with the
+brain off, observing and acting; brain off and observing give identical
+order, cancel and fill streams.
+
+| | Off / observing | Acting, no value | Acting, -0.32 |
+|---|---|---|---|
+| Orders sent, all at the touch | 84 | 84 | 77 |
+| Most bids open on one market side | 1 | 1 | 1 |
+| Pairing bids admitted while the fair refused / filled | 14 / 8 | 7 / 6 | 5 / 3 |
+| Pairs completed / both sides quoted again | 14 / 9 | 17 / 13 | 11 / 10 |
+| Ticks with both sides filled at once | 4 | 4 | 4 |
+| Lost answers injected | 18 | 16 | 16 |
+| Cancels during a pause / during the halt | 6 / 2 | 14 / 4 | 12 / 2 |
+| Orders sent during the halt | 0 | 0 | 0 |
+| Campaign-stop refusals | 92 | 56 left out by the brain's filter | 4 left out |
+| Peak unpaired, filled + resting + reserved + uncertain | $0.96 | $0.98 | $0.98 |
+| Lowest campaign loss capacity | $0.16 | $0.05 | $0.05 |
+| Violations / error kinds not injected | 0 / 0 | 0 / 0 | 0 / 0 |
+
+Checked every tick: unpaired cost of filled + resting + reserved +
+uncertain at most $1.00 per market on the engine's book and on the
+venue's own record, $12 per market, campaign caps, loss capacity not
+negative, no order above 2 contracts, no second bid on a side, no bid
+during a pause or the halt. Also covered: crash in the middle of a send
+and restart, partial fills, 3 slots in use.
+
+**Regression, complete checkouts, serial run
+(`python -m pytest -q -p no:cacheprovider`):**
+
+| | Failed | Passed | Skipped | xfailed |
+|---|---|---|---|---|
+| Baseline `33c88f338` | 26 | 7,727 | 28 | 1 |
+| Candidate `5a561699a` | 26 | 7,964 | 28 | 1 |
+
+The failing sets are identical (26 names, none only on one side). One
+test added after the baseline failed once under machine load, because
+the brain's time budget is measured in real time; it now sets that
+budget aside and checks the same decision.
+
+- Flag-off equivalence against `33c88f338`: byte-identical in the 4
+  configurations (68,805 / 101,625 / 63,238 / 77,634 bytes).
+- Best-bid mode against `33c88f338`, new flags off: identical order,
+  fill, quote and cancel streams in 4 modes (D ladder; D ladder with the
+  $1 cap; same-market; lots).
+- $1 residual cap: the 6 stress cases pass, plus 6 with the brain
+  observing or acting; with the asserted bound at $0.60 all 12 fail.
+
+**Route B, brain observing: settings for a release candidate.** These
+are the settings the harness and tests ran; the rest of the production
+environment is unchanged and was not read here.
+
+```
+PMUS_TWO_SIDED_RN1=1             PMUS_BEST_BID_MODE=1
+PMUS_BEST_BID_LEVELS=0           PMUS_BEST_BID_PROGRESSIVE=0
+PMUS_BEST_BID_MAX_QTY=2          PMUS_RN1_QTY=2
+PMUS_BEST_BID_PAIR_ADMIT=1       PMUS_RN1_PAIR_CAP=0.97
+PMUS_RN1_RESIDUAL_CAP_USD=1.00   PMUS_RN1_PER_MARKET_USD=12
+PMUS_RN1_JOINT_EXPOSURE=1        PMUS_TWO_SIDED_MAX_MARKETS=3
+PMUS_RN1_PILOT_LOSS_USD=3        PMUS_RN1_LOSS_STOP_COUNTS_RESTING=1
+PMUS_TWO_SIDED_STRICT_SPORTS=1
+PMUS_TWO_SIDED_OPEN_GATE_ALLOW_SPORTS=nba,nhl,cfb,cbb
+PMUS_L5_BRAIN=1
+# unset: PMUS_L5_BRAIN_ACT, PMUS_L5_BRAIN_ALLOC, PMUS_L5_BRAIN_ACT_LEVELS,
+#        PMUS_L5_BRAIN_ACT_SCOPE, PMUS_L5_BRAIN_UNPAIRED_VALUE_USD
+```
+
+`PMUS_RN1_JOINT_EXPOSURE=1` is listed because a single-level
+configuration does not switch the joint worst-case check on by itself
+and every test here ran with it.
+
 ## Verdict
 
 - **Route B's corrected execution mechanism is what carries the result.**
@@ -70,16 +193,17 @@ PMUS_L5_BRAIN_REQ_COST_USD=0.0005
 ```
 
 `PMUS_BEST_BID_LEVELS=1` gives one tick behind instead of the touch.
-Without `PMUS_L5_BRAIN_ACT_LEVELS` the acting brain chooses from levels
-0-3, which is not one bid per side.
+When this comparison was run, the acting brain without
+`PMUS_L5_BRAIN_ACT_LEVELS` chose from levels 0-3; it now uses the
+engine's levels (see the update above).
 
 ## What changed in the code (all default off)
 
 | Flag | Effect |
 |---|---|
 | `PMUS_BEST_BID_PAIR_ADMIT` (earlier commit) | One bid at the touch on the side a market does not hold, no larger than the unpaired whole contracts, admitted on pair cost when only the fair value refuses it |
-| `PMUS_L5_BRAIN_UNPAIRED_VALUE_USD` (new) | How the acting brain values that pairing bid. Unset: its fair-value model, so it may decline. Set to the measured result of an unpaired contract: edge = pair value locked, `1 - (price + held average)`, minus that value; no adverse-selection cost on a locked pair. COMPLETE / HOLD / ADD is then decided by `inventory_action`; with a positive measured value it holds |
-| `PMUS_L5_BRAIN_ACT_LEVELS` (new) | The candidate levels of the acting brain (unset = 0,1,2,3 as before) |
+| `PMUS_L5_BRAIN_UNPAIRED_VALUE_USD` (new) | The operator's value of an unpaired contract for the acting brain. Edge of a pairing bid = pair value locked, `1 - (price + held average)`, minus that value; no adverse-selection cost on a locked pair. COMPLETE / HOLD / ADD is then decided by `inventory_action`; with a positive value it holds. Unset: the learned value, else the pairing bid passes through (see the update above; no longer the fair-value model) |
+| `PMUS_L5_BRAIN_ACT_LEVELS` (new) | Narrows the levels of the acting brain (unset = the engine's `PMUS_BEST_BID_LEVELS`; it can no longer widen them) |
 
 - **The pairing candidate now reaches the brain.** Before, the side was
   skipped ahead of it. One further point had to change: with
