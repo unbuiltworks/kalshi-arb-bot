@@ -1,0 +1,1072 @@
+[
+ {
+  "slug": "aec-atp-alvmez-stehai-2026-11-30",
+  "settle_yes": "0",
+  "off": {
+   "orders": 3,
+   "cancels": 1,
+   "fills": 2,
+   "yes": "1",
+   "no": "1",
+   "pair_edge": "0.1800",
+   "residual": "0.0000",
+   "net": "0.1800"
+  },
+  "on": {
+   "orders": 4,
+   "cancels": 2,
+   "fills": 2,
+   "yes": "1",
+   "no": "1",
+   "pair_edge": "0.0700",
+   "residual": "0.0000",
+   "net": "0.0700"
+  },
+  "off_orders": [
+   [
+    "YES",
+    "0.6100",
+    "1"
+   ],
+   [
+    "NO",
+    "0.2600",
+    "1"
+   ],
+   [
+    "NO",
+    "0.2100",
+    "1"
+   ]
+  ],
+  "off_fills": [
+   [
+    "YES",
+    "0.6100",
+    "1"
+   ],
+   [
+    "NO",
+    "0.2100",
+    "1"
+   ]
+  ],
+  "on_orders": [
+   [
+    "NO",
+    "0.2800",
+    "1"
+   ],
+   [
+    "YES",
+    "0.6400",
+    "1"
+   ],
+   [
+    "YES",
+    "0.6100",
+    "1"
+   ],
+   [
+    "NO",
+    "0.3200",
+    "1"
+   ]
+  ],
+  "on_fills": [
+   [
+    "YES",
+    "0.6100",
+    "1"
+   ],
+   [
+    "NO",
+    "0.3200",
+    "1"
+   ]
+  ],
+  "decisions_beyond_engine": 4,
+  "first_beyond": {
+   "engine_additions": [],
+   "sent": [
+    [
+     "NO",
+     "0.2800",
+     "1"
+    ]
+   ],
+   "per_level": [
+    {
+     "side": "NO",
+     "px": "0.2800",
+     "edge_usd": "0.02500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.15,
+     "sent_qty": "1"
+    },
+    {
+     "side": "NO",
+     "px": "0.2700",
+     "edge_usd": "0.03500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.075,
+     "sent_qty": "0"
+    }
+   ],
+   "fill_basis": "configured_prior",
+   "as_basis": [
+    "configured_allowance"
+   ],
+   "reward_in_choice": false,
+   "inventory_action": null,
+   "pos": {
+    "YES": "0",
+    "NO": "0"
+   }
+  }
+ },
+ {
+  "slug": "aec-atp-fedcar-fedzeb-2026-11-30",
+  "settle_yes": "1",
+  "off": {
+   "orders": 3,
+   "cancels": 1,
+   "fills": 1,
+   "yes": "1",
+   "no": "0",
+   "pair_edge": "0",
+   "residual": "0.2600",
+   "net": "0.2600"
+  },
+  "on": {
+   "orders": 5,
+   "cancels": 3,
+   "fills": 2,
+   "yes": "1",
+   "no": "1",
+   "pair_edge": "0.0200",
+   "residual": "0.0000",
+   "net": "0.0200"
+  },
+  "off_orders": [
+   [
+    "YES",
+    "0.7400",
+    "1"
+   ],
+   [
+    "NO",
+    "0.2200",
+    "1"
+   ],
+   [
+    "NO",
+    "0.2400",
+    "1"
+   ]
+  ],
+  "off_fills": [
+   [
+    "YES",
+    "0.7400",
+    "1"
+   ]
+  ],
+  "on_orders": [
+   [
+    "YES",
+    "0.7300",
+    "1"
+   ],
+   [
+    "NO",
+    "0.2600",
+    "1"
+   ],
+   [
+    "YES",
+    "0.7000",
+    "1"
+   ],
+   [
+    "NO",
+    "0.2300",
+    "1"
+   ],
+   [
+    "YES",
+    "0.7500",
+    "1"
+   ]
+  ],
+  "on_fills": [
+   [
+    "NO",
+    "0.2300",
+    "1"
+   ],
+   [
+    "YES",
+    "0.7500",
+    "1"
+   ]
+  ],
+  "decisions_beyond_engine": 5,
+  "first_beyond": {
+   "engine_additions": [],
+   "sent": [
+    [
+     "YES",
+     "0.7300",
+     "1"
+    ]
+   ],
+   "per_level": [
+    {
+     "side": "YES",
+     "px": "0.7300",
+     "edge_usd": "0.02500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.15,
+     "sent_qty": "1"
+    },
+    {
+     "side": "YES",
+     "px": "0.7200",
+     "edge_usd": "0.03500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.075,
+     "sent_qty": "0"
+    }
+   ],
+   "fill_basis": "configured_prior",
+   "as_basis": [
+    "configured_allowance"
+   ],
+   "reward_in_choice": false,
+   "inventory_action": null,
+   "pos": {
+    "YES": "0",
+    "NO": "0"
+   }
+  }
+ },
+ {
+  "slug": "aec-atp-jesflo-patalv-2026-11-30",
+  "settle_yes": "0",
+  "off": {
+   "orders": 1,
+   "cancels": 0,
+   "fills": 1,
+   "yes": "1",
+   "no": "0",
+   "pair_edge": "0",
+   "residual": "-0.7100",
+   "net": "-0.7100"
+  },
+  "on": {
+   "orders": 1,
+   "cancels": 0,
+   "fills": 1,
+   "yes": "1",
+   "no": "0",
+   "pair_edge": "0",
+   "residual": "-0.7200",
+   "net": "-0.7200"
+  },
+  "off_orders": [
+   [
+    "YES",
+    "0.7100",
+    "1"
+   ]
+  ],
+  "off_fills": [
+   [
+    "YES",
+    "0.7100",
+    "1"
+   ]
+  ],
+  "on_orders": [
+   [
+    "YES",
+    "0.7200",
+    "1"
+   ]
+  ],
+  "on_fills": [
+   [
+    "YES",
+    "0.7200",
+    "1"
+   ]
+  ],
+  "decisions_beyond_engine": 1,
+  "first_beyond": {
+   "engine_additions": [],
+   "sent": [
+    [
+     "YES",
+     "0.7200",
+     "1"
+    ]
+   ],
+   "per_level": [
+    {
+     "side": "YES",
+     "px": "0.7200",
+     "edge_usd": "0.02500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.075,
+     "sent_qty": "1"
+    }
+   ],
+   "fill_basis": "configured_prior",
+   "as_basis": [
+    "configured_allowance"
+   ],
+   "reward_in_choice": false,
+   "inventory_action": null,
+   "pos": {
+    "YES": "0",
+    "NO": "0"
+   }
+  }
+ },
+ {
+  "slug": "aec-atp-willei-dieflo-2026-11-30",
+  "settle_yes": "0",
+  "off": {
+   "orders": 2,
+   "cancels": 0,
+   "fills": 2,
+   "yes": "1",
+   "no": "1",
+   "pair_edge": "0.0200",
+   "residual": "0.0000",
+   "net": "0.0200"
+  },
+  "on": {
+   "orders": 5,
+   "cancels": 3,
+   "fills": 2,
+   "yes": "1",
+   "no": "1",
+   "pair_edge": "0.0400",
+   "residual": "0.0000",
+   "net": "0.0400"
+  },
+  "off_orders": [
+   [
+    "YES",
+    "0.2700",
+    "1"
+   ],
+   [
+    "NO",
+    "0.7100",
+    "1"
+   ]
+  ],
+  "off_fills": [
+   [
+    "YES",
+    "0.2700",
+    "1"
+   ],
+   [
+    "NO",
+    "0.7100",
+    "1"
+   ]
+  ],
+  "on_orders": [
+   [
+    "YES",
+    "0.3000",
+    "1"
+   ],
+   [
+    "NO",
+    "0.6600",
+    "1"
+   ],
+   [
+    "NO",
+    "0.6800",
+    "1"
+   ],
+   [
+    "NO",
+    "0.6800",
+    "1"
+   ],
+   [
+    "NO",
+    "0.6600",
+    "1"
+   ]
+  ],
+  "on_fills": [
+   [
+    "YES",
+    "0.3000",
+    "1"
+   ],
+   [
+    "NO",
+    "0.6600",
+    "1"
+   ]
+  ],
+  "decisions_beyond_engine": 4,
+  "first_beyond": {
+   "engine_additions": [],
+   "sent": [
+    [
+     "YES",
+     "0.3000",
+     "1"
+    ]
+   ],
+   "per_level": [
+    {
+     "side": "YES",
+     "px": "0.3000",
+     "edge_usd": "0.02500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.15,
+     "sent_qty": "1"
+    },
+    {
+     "side": "YES",
+     "px": "0.2900",
+     "edge_usd": "0.03500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.075,
+     "sent_qty": "0"
+    }
+   ],
+   "fill_basis": "configured_prior",
+   "as_basis": [
+    "configured_allowance"
+   ],
+   "reward_in_choice": false,
+   "inventory_action": null,
+   "pos": {
+    "YES": "0",
+    "NO": "0"
+   }
+  }
+ },
+ {
+  "slug": "aec-nba-den-tor-2026-11-29",
+  "settle_yes": "0",
+  "off": {
+   "orders": 2,
+   "cancels": 1,
+   "fills": 1,
+   "yes": "1",
+   "no": "0",
+   "pair_edge": "0",
+   "residual": "-0.5900",
+   "net": "-0.5900"
+  },
+  "on": {
+   "orders": 4,
+   "cancels": 2,
+   "fills": 2,
+   "yes": "1",
+   "no": "1",
+   "pair_edge": "0.0400",
+   "residual": "0.0000",
+   "net": "0.0400"
+  },
+  "off_orders": [
+   [
+    "YES",
+    "0.5900",
+    "1"
+   ],
+   [
+    "NO",
+    "0.3900",
+    "1"
+   ]
+  ],
+  "off_fills": [
+   [
+    "YES",
+    "0.5900",
+    "1"
+   ]
+  ],
+  "on_orders": [
+   [
+    "NO",
+    "0.3400",
+    "1"
+   ],
+   [
+    "YES",
+    "0.6000",
+    "1"
+   ],
+   [
+    "NO",
+    "0.3800",
+    "1"
+   ],
+   [
+    "NO",
+    "0.3600",
+    "1"
+   ]
+  ],
+  "on_fills": [
+   [
+    "YES",
+    "0.6000",
+    "1"
+   ],
+   [
+    "NO",
+    "0.3600",
+    "1"
+   ]
+  ],
+  "decisions_beyond_engine": 4,
+  "first_beyond": {
+   "engine_additions": [],
+   "sent": [
+    [
+     "NO",
+     "0.3400",
+     "1"
+    ]
+   ],
+   "per_level": [
+    {
+     "side": "NO",
+     "px": "0.3400",
+     "edge_usd": "0.02500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.075,
+     "sent_qty": "1"
+    }
+   ],
+   "fill_basis": "configured_prior",
+   "as_basis": [
+    "configured_allowance"
+   ],
+   "reward_in_choice": false,
+   "inventory_action": null,
+   "pos": {
+    "YES": "0",
+    "NO": "0"
+   }
+  }
+ },
+ {
+  "slug": "aec-wta-darkho-jespon-2026-11-29",
+  "settle_yes": "0",
+  "off": {
+   "orders": 5,
+   "cancels": 3,
+   "fills": 2,
+   "yes": "1",
+   "no": "1",
+   "pair_edge": "0.1200",
+   "residual": "0.0000",
+   "net": "0.1200"
+  },
+  "on": {
+   "orders": 2,
+   "cancels": 0,
+   "fills": 1,
+   "yes": "1",
+   "no": "0",
+   "pair_edge": "0",
+   "residual": "-0.3500",
+   "net": "-0.3500"
+  },
+  "off_orders": [
+   [
+    "YES",
+    "0.3300",
+    "1"
+   ],
+   [
+    "YES",
+    "0.2900",
+    "1"
+   ],
+   [
+    "YES",
+    "0.2600",
+    "1"
+   ],
+   [
+    "NO",
+    "0.6500",
+    "1"
+   ],
+   [
+    "NO",
+    "0.6200",
+    "1"
+   ]
+  ],
+  "off_fills": [
+   [
+    "YES",
+    "0.2600",
+    "1"
+   ],
+   [
+    "NO",
+    "0.6200",
+    "1"
+   ]
+  ],
+  "on_orders": [
+   [
+    "NO",
+    "0.5800",
+    "1"
+   ],
+   [
+    "YES",
+    "0.3500",
+    "1"
+   ]
+  ],
+  "on_fills": [
+   [
+    "YES",
+    "0.3500",
+    "1"
+   ]
+  ],
+  "decisions_beyond_engine": 2,
+  "first_beyond": {
+   "engine_additions": [],
+   "sent": [
+    [
+     "NO",
+     "0.5800",
+     "1"
+    ]
+   ],
+   "per_level": [
+    {
+     "side": "NO",
+     "px": "0.5800",
+     "edge_usd": "0.02500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.075,
+     "sent_qty": "1"
+    }
+   ],
+   "fill_basis": "configured_prior",
+   "as_basis": [
+    "configured_allowance"
+   ],
+   "reward_in_choice": false,
+   "inventory_action": null,
+   "pos": {
+    "YES": "0",
+    "NO": "0"
+   }
+  }
+ },
+ {
+  "slug": "aec-wta-manleo-teokos-2026-11-29",
+  "settle_yes": "0",
+  "off": {
+   "orders": 5,
+   "cancels": 3,
+   "fills": 2,
+   "yes": "1",
+   "no": "1",
+   "pair_edge": "0.0200",
+   "residual": "0.0000",
+   "net": "0.0200"
+  },
+  "on": {
+   "orders": 7,
+   "cancels": 5,
+   "fills": 2,
+   "yes": "1",
+   "no": "1",
+   "pair_edge": "0.0200",
+   "residual": "0.0000",
+   "net": "0.0200"
+  },
+  "off_orders": [
+   [
+    "NO",
+    "0.6700",
+    "1"
+   ],
+   [
+    "NO",
+    "0.7000",
+    "1"
+   ],
+   [
+    "NO",
+    "0.6700",
+    "1"
+   ],
+   [
+    "NO",
+    "0.6500",
+    "1"
+   ],
+   [
+    "YES",
+    "0.3300",
+    "1"
+   ]
+  ],
+  "off_fills": [
+   [
+    "NO",
+    "0.6500",
+    "1"
+   ],
+   [
+    "YES",
+    "0.3300",
+    "1"
+   ]
+  ],
+  "on_orders": [
+   [
+    "NO",
+    "0.6700",
+    "1"
+   ],
+   [
+    "YES",
+    "0.2600",
+    "1"
+   ],
+   [
+    "YES",
+    "0.2300",
+    "1"
+   ],
+   [
+    "NO",
+    "0.7000",
+    "1"
+   ],
+   [
+    "NO",
+    "0.6700",
+    "1"
+   ],
+   [
+    "NO",
+    "0.6500",
+    "1"
+   ],
+   [
+    "YES",
+    "0.3300",
+    "1"
+   ]
+  ],
+  "on_fills": [
+   [
+    "NO",
+    "0.6500",
+    "1"
+   ],
+   [
+    "YES",
+    "0.3300",
+    "1"
+   ]
+  ],
+  "decisions_beyond_engine": 5,
+  "first_beyond": {
+   "engine_additions": [],
+   "sent": [
+    [
+     "NO",
+     "0.6700",
+     "1"
+    ]
+   ],
+   "per_level": [
+    {
+     "side": "NO",
+     "px": "0.6700",
+     "edge_usd": "0.02500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.15,
+     "sent_qty": "1"
+    },
+    {
+     "side": "NO",
+     "px": "0.6600",
+     "edge_usd": "0.03500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.075,
+     "sent_qty": "0"
+    }
+   ],
+   "fill_basis": "configured_prior",
+   "as_basis": [
+    "configured_allowance"
+   ],
+   "reward_in_choice": false,
+   "inventory_action": null,
+   "pos": {
+    "YES": "0",
+    "NO": "0"
+   }
+  }
+ },
+ {
+  "slug": "atc-lal-esp-get-2026-11-30-get",
+  "settle_yes": "0",
+  "off": {
+   "orders": 1,
+   "cancels": 0,
+   "fills": 1,
+   "yes": "0",
+   "no": "1",
+   "pair_edge": "0",
+   "residual": "0.2700",
+   "net": "0.2700"
+  },
+  "on": {
+   "orders": 4,
+   "cancels": 2,
+   "fills": 2,
+   "yes": "1",
+   "no": "1",
+   "pair_edge": "0.0600",
+   "residual": "0.0000",
+   "net": "0.0600"
+  },
+  "off_orders": [
+   [
+    "NO",
+    "0.7300",
+    "1"
+   ]
+  ],
+  "off_fills": [
+   [
+    "NO",
+    "0.7300",
+    "1"
+   ]
+  ],
+  "on_orders": [
+   [
+    "NO",
+    "0.7300",
+    "1"
+   ],
+   [
+    "NO",
+    "0.7400",
+    "1"
+   ],
+   [
+    "YES",
+    "0.2100",
+    "1"
+   ],
+   [
+    "NO",
+    "0.7300",
+    "1"
+   ]
+  ],
+  "on_fills": [
+   [
+    "YES",
+    "0.2100",
+    "1"
+   ],
+   [
+    "NO",
+    "0.7300",
+    "1"
+   ]
+  ],
+  "decisions_beyond_engine": 3,
+  "first_beyond": {
+   "engine_additions": [],
+   "sent": [
+    [
+     "NO",
+     "0.7300",
+     "1"
+    ]
+   ],
+   "per_level": [
+    {
+     "side": "NO",
+     "px": "0.7300",
+     "edge_usd": "0.02500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.15,
+     "sent_qty": "1"
+    },
+    {
+     "side": "NO",
+     "px": "0.7200",
+     "edge_usd": "0.03500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.075,
+     "sent_qty": "0"
+    }
+   ],
+   "fill_basis": "configured_prior",
+   "as_basis": [
+    "configured_allowance"
+   ],
+   "reward_in_choice": false,
+   "inventory_action": null,
+   "pos": {
+    "YES": "0",
+    "NO": "0"
+   }
+  }
+ },
+ {
+  "slug": "atc-sea-lec-ata-2026-11-30-ata",
+  "settle_yes": "1",
+  "off": {
+   "orders": 3,
+   "cancels": 1,
+   "fills": 2,
+   "yes": "1",
+   "no": "1",
+   "pair_edge": "0.0800",
+   "residual": "0.0000",
+   "net": "0.0800"
+  },
+  "on": {
+   "orders": 4,
+   "cancels": 2,
+   "fills": 2,
+   "yes": "1",
+   "no": "1",
+   "pair_edge": "0.0200",
+   "residual": "0.0000",
+   "net": "0.0200"
+  },
+  "off_orders": [
+   [
+    "NO",
+    "0.3300",
+    "1"
+   ],
+   [
+    "YES",
+    "0.5700",
+    "1"
+   ],
+   [
+    "YES",
+    "0.5900",
+    "1"
+   ]
+  ],
+  "off_fills": [
+   [
+    "NO",
+    "0.3300",
+    "1"
+   ],
+   [
+    "YES",
+    "0.5900",
+    "1"
+   ]
+  ],
+  "on_orders": [
+   [
+    "NO",
+    "0.4000",
+    "1"
+   ],
+   [
+    "YES",
+    "0.5400",
+    "1"
+   ],
+   [
+    "YES",
+    "0.5700",
+    "1"
+   ],
+   [
+    "YES",
+    "0.5800",
+    "1"
+   ]
+  ],
+  "on_fills": [
+   [
+    "NO",
+    "0.4000",
+    "1"
+   ],
+   [
+    "YES",
+    "0.5800",
+    "1"
+   ]
+  ],
+  "decisions_beyond_engine": 3,
+  "first_beyond": {
+   "engine_additions": [],
+   "sent": [
+    [
+     "NO",
+     "0.4000",
+     "1"
+    ]
+   ],
+   "per_level": [
+    {
+     "side": "NO",
+     "px": "0.4000",
+     "edge_usd": "0.02500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.15,
+     "sent_qty": "1"
+    },
+    {
+     "side": "NO",
+     "px": "0.3900",
+     "edge_usd": "0.03500000",
+     "as_usd": "0.01",
+     "fill_prob": 0.075,
+     "sent_qty": "0"
+    }
+   ],
+   "fill_basis": "configured_prior",
+   "as_basis": [
+    "configured_allowance"
+   ],
+   "reward_in_choice": false,
+   "inventory_action": null,
+   "pos": {
+    "YES": "0",
+    "NO": "0"
+   }
+  }
+ }
+]
