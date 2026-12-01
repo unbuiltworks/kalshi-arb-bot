@@ -1,0 +1,9170 @@
+{
+ "labels": {
+  "maker_only": "SETTLED/REALIZED: real fills valued at public settlement (FIFO-attributed to opening fills)",
+  "taker": "SIMULATED taker leg on recorded tape (T1) or bot-logged book (T2); fee from published formula; not a fill"
+ },
+ "inputs": {
+  "fills": 218,
+  "units": 126,
+  "units_settled": 126,
+  "tape_markets": [
+   "cfb-cmich-ballst-2026-11-28",
+   "cfb-ncst-ncar-2026-11-28",
+   "cfb-okl-missr-2026-11-28",
+   "cfb-tulane-sfl-2026-11-28",
+   "nba-det-atl-2026-11-22",
+   "nfl-nyg-ind-2026-11-29",
+   "nhl-min-chi-2026-11-29"
+  ],
+  "tape_orientation_flipped": {
+   "nba-det-atl-2026-11-22": false,
+   "cfb-cmich-ballst-2026-11-28": null,
+   "cfb-ncst-ncar-2026-11-28": null,
+   "cfb-tulane-sfl-2026-11-28": null,
+   "cfb-okl-missr-2026-11-28": null,
+   "nfl-nyg-ind-2026-11-29": null,
+   "nhl-min-chi-2026-11-29": null
+  }
+ },
+ "reconciliation": {
+  "fills_settled_pnl": -21.6251,
+  "units_maker_pnl": -21.6251
+ },
+ "by_latency": {
+  "0.5": {
+   "four_sport": {
+    "units_settled": 18,
+    "contracts_settled": 34.0,
+    "units_with_book": 15,
+    "contracts_with_book": 27.0,
+    "tiers": {
+     "T2_botlog": 14,
+     "T1_tape": 1
+    },
+    "maker_only_all_settled": {
+     "per_contract": 0.0457,
+     "ci95": [
+      0.0334,
+      0.0564
+     ],
+     "total_usd": 1.555,
+     "contracts": 34.0,
+     "units": 18,
+     "markets": 12
+    },
+    "maker_only_covered": {
+     "per_contract": 0.0456,
+     "ci95": [
+      0.0326,
+      0.0569
+     ],
+     "total_usd": 1.23,
+     "contracts": 27.0,
+     "units": 15,
+     "markets": 11
+    },
+    "maker_only_covered_per_unit": 0.082,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 15,
+      "result": {
+       "per_contract": -0.0391,
+       "ci95": [
+        -0.0532,
+        -0.0159
+       ],
+       "total_usd": -1.055,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": -0.0703,
+      "diff_vs_maker": {
+       "per_contract": -0.0846,
+       "ci95": [
+        -0.1083,
+        -0.0507
+       ],
+       "total_usd": -2.285,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.43,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 15,
+      "result": {
+       "per_contract": -0.0279,
+       "ci95": [
+        -0.0425,
+        -0.0046
+       ],
+       "total_usd": -0.754,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": -0.0503,
+      "diff_vs_maker": {
+       "per_contract": -0.0735,
+       "ci95": [
+        -0.0981,
+        -0.0393
+       ],
+       "total_usd": -1.984,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.43,
+      "rebate_usd_assumed": 0.301
+     },
+     "m00_norebate": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": 0.0435,
+       "ci95": [
+        0.027,
+        0.0561
+       ],
+       "total_usd": 1.175,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.0783,
+      "diff_vs_maker": {
+       "per_contract": -0.002,
+       "ci95": [
+        -0.0068,
+        0.0
+       ],
+       "total_usd": -0.055,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.05,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 3,
+      "result": {
+       "per_contract": 0.043,
+       "ci95": [
+        0.0255,
+        0.056
+       ],
+       "total_usd": 1.161,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.0774,
+      "diff_vs_maker": {
+       "per_contract": -0.0026,
+       "ci95": [
+        -0.0082,
+        0.0
+       ],
+       "total_usd": -0.069,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.08,
+      "rebate_usd_assumed": 0.056
+     },
+     "m01_norebate": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": 0.0435,
+       "ci95": [
+        0.027,
+        0.0561
+       ],
+       "total_usd": 1.175,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.0783,
+      "diff_vs_maker": {
+       "per_contract": -0.002,
+       "ci95": [
+        -0.0068,
+        0.0
+       ],
+       "total_usd": -0.055,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.05,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": 0.0448,
+       "ci95": [
+        0.0306,
+        0.0567
+       ],
+       "total_usd": 1.21,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.0807,
+      "diff_vs_maker": {
+       "per_contract": -0.0007,
+       "ci95": [
+        -0.0029,
+        0.0
+       ],
+       "total_usd": -0.02,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.05,
+      "rebate_usd_assumed": 0.035
+     },
+     "m03_norebate": {
+      "taken_units": 0,
+      "result": {
+       "per_contract": 0.0456,
+       "ci95": [
+        0.0326,
+        0.0569
+       ],
+       "total_usd": 1.23,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.082,
+      "diff_vs_maker": {
+       "per_contract": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "total_usd": 0.0,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.0,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 0,
+      "result": {
+       "per_contract": 0.0456,
+       "ci95": [
+        0.0326,
+        0.0569
+       ],
+       "total_usd": 1.23,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.082,
+      "diff_vs_maker": {
+       "per_contract": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "total_usd": 0.0,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.0,
+      "rebate_usd_assumed": 0.0
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 15,
+      "lt_1.00": 2,
+      "le_0.99": 2,
+      "le_0.97": 0,
+      "median_pair_cost": 1.0350000000000001,
+      "median_gross_pair_before_fee": 1.0150000000000001,
+      "fully_filled_at_recorded_depth": 15
+     },
+     "rebate": {
+      "n": 15,
+      "lt_1.00": 3,
+      "le_0.99": 2,
+      "le_0.97": 0,
+      "median_pair_cost": 1.021,
+      "median_gross_pair_before_fee": 1.0150000000000001,
+      "fully_filled_at_recorded_depth": 15
+     }
+    },
+    "residual_units": {
+     "units": 0,
+     "maker_resid_pnl_usd": 0,
+     "maker_pair_pnl_usd_all_covered": 1.23
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": -0.042,
+      "ci95": [
+       -0.0563,
+       -0.0197
+      ],
+      "total_usd": -1.135,
+      "contracts": 27.0,
+      "units": 15,
+      "markets": 11
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.0454,
+      "ci95": [
+       -0.0596,
+       -0.0226
+      ],
+      "total_usd": -1.225,
+      "contracts": 27.0,
+      "units": 15,
+      "markets": 11
+     }
+    }
+   },
+   "other": {
+    "units_settled": 108,
+    "contracts_settled": 150.34,
+    "units_with_book": 38,
+    "contracts_with_book": 59.2,
+    "tiers": {
+     "T2_botlog": 38
+    },
+    "maker_only_all_settled": {
+     "per_contract": -0.1542,
+     "ci95": [
+      -0.2374,
+      -0.0572
+     ],
+     "total_usd": -23.18,
+     "contracts": 150.34,
+     "units": 108,
+     "markets": 59
+    },
+    "maker_only_covered": {
+     "per_contract": -0.1305,
+     "ci95": [
+      -0.263,
+      0.0341
+     ],
+     "total_usd": -7.726,
+     "contracts": 59.2,
+     "units": 38,
+     "markets": 22
+    },
+    "maker_only_covered_per_unit": -0.2033,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 38,
+      "result": {
+       "per_contract": -0.0277,
+       "ci95": [
+        -0.0429,
+        -0.0085
+       ],
+       "total_usd": -1.642,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "per_unit": -0.0432,
+      "diff_vs_maker": {
+       "per_contract": 0.1028,
+       "ci95": [
+        -0.0586,
+        0.2334
+       ],
+       "total_usd": 6.084,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "fees_usd": 0.88,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 38,
+      "result": {
+       "per_contract": -0.0173,
+       "ci95": [
+        -0.0328,
+        0.002
+       ],
+       "total_usd": -1.026,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "per_unit": -0.027,
+      "diff_vs_maker": {
+       "per_contract": 0.1132,
+       "ci95": [
+        -0.0492,
+        0.2441
+       ],
+       "total_usd": 6.7,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "fees_usd": 0.88,
+      "rebate_usd_assumed": 0.616
+     },
+     "m00_norebate": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": -0.1251,
+       "ci95": [
+        -0.2566,
+        0.0386
+       ],
+       "total_usd": -7.404,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "per_unit": -0.1949,
+      "diff_vs_maker": {
+       "per_contract": 0.0054,
+       "ci95": [
+        0.0,
+        0.0149
+       ],
+       "total_usd": 0.322,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 6,
+      "result": {
+       "per_contract": -0.1112,
+       "ci95": [
+        -0.2409,
+        0.0475
+       ],
+       "total_usd": -6.581,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "per_unit": -0.1732,
+      "diff_vs_maker": {
+       "per_contract": 0.0193,
+       "ci95": [
+        -0.0049,
+        0.0611
+       ],
+       "total_usd": 1.146,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "fees_usd": 0.13,
+      "rebate_usd_assumed": 0.091
+     },
+     "m01_norebate": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": -0.1251,
+       "ci95": [
+        -0.2566,
+        0.0386
+       ],
+       "total_usd": -7.404,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "per_unit": -0.1949,
+      "diff_vs_maker": {
+       "per_contract": 0.0054,
+       "ci95": [
+        0.0,
+        0.0149
+       ],
+       "total_usd": 0.322,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": -0.1247,
+       "ci95": [
+        -0.2564,
+        0.039
+       ],
+       "total_usd": -7.383,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "per_unit": -0.1943,
+      "diff_vs_maker": {
+       "per_contract": 0.0058,
+       "ci95": [
+        0.0,
+        0.0161
+       ],
+       "total_usd": 0.343,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.021
+     },
+     "m03_norebate": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.1266,
+       "ci95": [
+        -0.2598,
+        0.0386
+       ],
+       "total_usd": -7.496,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "per_unit": -0.1973,
+      "diff_vs_maker": {
+       "per_contract": 0.0039,
+       "ci95": [
+        0.0,
+        0.0133
+       ],
+       "total_usd": 0.23,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.1263,
+       "ci95": [
+        -0.2594,
+        0.039
+       ],
+       "total_usd": -7.475,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "per_unit": -0.1967,
+      "diff_vs_maker": {
+       "per_contract": 0.0042,
+       "ci95": [
+        0.0,
+        0.0146
+       ],
+       "total_usd": 0.251,
+       "contracts": 59.2,
+       "units": 38,
+       "markets": 22
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.021
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 38,
+      "lt_1.00": 2,
+      "le_0.99": 2,
+      "le_0.97": 1,
+      "median_pair_cost": 1.025,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 38
+     },
+     "rebate": {
+      "n": 38,
+      "lt_1.00": 6,
+      "le_0.99": 2,
+      "le_0.97": 1,
+      "median_pair_cost": 1.0145,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 38
+     }
+    },
+    "residual_units": {
+     "units": 24,
+     "maker_resid_pnl_usd": -8.825,
+     "maker_pair_pnl_usd_all_covered": 1.098
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": -0.0311,
+      "ci95": [
+       -0.0459,
+       -0.0118
+      ],
+      "total_usd": -1.842,
+      "contracts": 59.2,
+      "units": 38,
+      "markets": 22
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.0335,
+      "ci95": [
+       -0.0482,
+       -0.014
+      ],
+      "total_usd": -1.982,
+      "contracts": 59.2,
+      "units": 38,
+      "markets": 22
+     }
+    }
+   },
+   "all": {
+    "units_settled": 126,
+    "contracts_settled": 184.34,
+    "units_with_book": 53,
+    "contracts_with_book": 86.2,
+    "tiers": {
+     "T2_botlog": 52,
+     "T1_tape": 1
+    },
+    "maker_only_all_settled": {
+     "per_contract": -0.1173,
+     "ci95": [
+      -0.1948,
+      -0.036
+     ],
+     "total_usd": -21.625,
+     "contracts": 184.34,
+     "units": 126,
+     "markets": 71
+    },
+    "maker_only_covered": {
+     "per_contract": -0.0754,
+     "ci95": [
+      -0.183,
+      0.0396
+     ],
+     "total_usd": -6.496,
+     "contracts": 86.2,
+     "units": 53,
+     "markets": 33
+    },
+    "maker_only_covered_per_unit": -0.1226,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 53,
+      "result": {
+       "per_contract": -0.0313,
+       "ci95": [
+        -0.0434,
+        -0.0158
+       ],
+       "total_usd": -2.697,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "per_unit": -0.0509,
+      "diff_vs_maker": {
+       "per_contract": 0.0441,
+       "ci95": [
+        -0.0719,
+        0.1519
+       ],
+       "total_usd": 3.799,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "fees_usd": 1.31,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 53,
+      "result": {
+       "per_contract": -0.0206,
+       "ci95": [
+        -0.033,
+        -0.0051
+       ],
+       "total_usd": -1.78,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "per_unit": -0.0336,
+      "diff_vs_maker": {
+       "per_contract": 0.0547,
+       "ci95": [
+        -0.0615,
+        0.1626
+       ],
+       "total_usd": 4.716,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "fees_usd": 1.31,
+      "rebate_usd_assumed": 0.917
+     },
+     "m00_norebate": {
+      "taken_units": 4,
+      "result": {
+       "per_contract": -0.0723,
+       "ci95": [
+        -0.1789,
+        0.043
+       ],
+       "total_usd": -6.229,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "per_unit": -0.1175,
+      "diff_vs_maker": {
+       "per_contract": 0.0031,
+       "ci95": [
+        -0.0012,
+        0.0098
+       ],
+       "total_usd": 0.267,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "fees_usd": 0.08,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 9,
+      "result": {
+       "per_contract": -0.0629,
+       "ci95": [
+        -0.1696,
+        0.0495
+       ],
+       "total_usd": -5.42,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "per_unit": -0.1023,
+      "diff_vs_maker": {
+       "per_contract": 0.0125,
+       "ci95": [
+        -0.0046,
+        0.0408
+       ],
+       "total_usd": 1.077,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "fees_usd": 0.21,
+      "rebate_usd_assumed": 0.147
+     },
+     "m01_norebate": {
+      "taken_units": 4,
+      "result": {
+       "per_contract": -0.0723,
+       "ci95": [
+        -0.1789,
+        0.043
+       ],
+       "total_usd": -6.229,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "per_unit": -0.1175,
+      "diff_vs_maker": {
+       "per_contract": 0.0031,
+       "ci95": [
+        -0.0012,
+        0.0098
+       ],
+       "total_usd": 0.267,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "fees_usd": 0.08,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 4,
+      "result": {
+       "per_contract": -0.0716,
+       "ci95": [
+        -0.1785,
+        0.0436
+       ],
+       "total_usd": -6.173,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "per_unit": -0.1165,
+      "diff_vs_maker": {
+       "per_contract": 0.0037,
+       "ci95": [
+        -0.0005,
+        0.0111
+       ],
+       "total_usd": 0.323,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "fees_usd": 0.08,
+      "rebate_usd_assumed": 0.056
+     },
+     "m03_norebate": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.0727,
+       "ci95": [
+        -0.1809,
+        0.0433
+       ],
+       "total_usd": -6.266,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "per_unit": -0.1182,
+      "diff_vs_maker": {
+       "per_contract": 0.0027,
+       "ci95": [
+        0.0,
+        0.0094
+       ],
+       "total_usd": 0.23,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.0725,
+       "ci95": [
+        -0.1805,
+        0.0436
+       ],
+       "total_usd": -6.245,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "per_unit": -0.1178,
+      "diff_vs_maker": {
+       "per_contract": 0.0029,
+       "ci95": [
+        0.0,
+        0.0103
+       ],
+       "total_usd": 0.251,
+       "contracts": 86.2,
+       "units": 53,
+       "markets": 33
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.021
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 53,
+      "lt_1.00": 4,
+      "le_0.99": 4,
+      "le_0.97": 1,
+      "median_pair_cost": 1.025,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 53
+     },
+     "rebate": {
+      "n": 53,
+      "lt_1.00": 9,
+      "le_0.99": 4,
+      "le_0.97": 1,
+      "median_pair_cost": 1.0145,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 53
+     }
+    },
+    "residual_units": {
+     "units": 24,
+     "maker_resid_pnl_usd": -8.825,
+     "maker_pair_pnl_usd_all_covered": 2.328
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": -0.0345,
+      "ci95": [
+       -0.0463,
+       -0.0194
+      ],
+      "total_usd": -2.977,
+      "contracts": 86.2,
+      "units": 53,
+      "markets": 33
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.0372,
+      "ci95": [
+       -0.0491,
+       -0.0221
+      ],
+      "total_usd": -3.207,
+      "contracts": 86.2,
+      "units": 53,
+      "markets": 33
+     }
+    }
+   }
+  },
+  "2.0": {
+   "four_sport": {
+    "units_settled": 18,
+    "contracts_settled": 34.0,
+    "units_with_book": 15,
+    "contracts_with_book": 27.0,
+    "tiers": {
+     "T2_botlog": 14,
+     "T1_tape": 1
+    },
+    "maker_only_all_settled": {
+     "per_contract": 0.0457,
+     "ci95": [
+      0.0334,
+      0.0564
+     ],
+     "total_usd": 1.555,
+     "contracts": 34.0,
+     "units": 18,
+     "markets": 12
+    },
+    "maker_only_covered": {
+     "per_contract": 0.0456,
+     "ci95": [
+      0.0326,
+      0.0569
+     ],
+     "total_usd": 1.23,
+     "contracts": 27.0,
+     "units": 15,
+     "markets": 11
+    },
+    "maker_only_covered_per_unit": 0.082,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 15,
+      "result": {
+       "per_contract": -0.0385,
+       "ci95": [
+        -0.0527,
+        -0.0147
+       ],
+       "total_usd": -1.04,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": -0.0693,
+      "diff_vs_maker": {
+       "per_contract": -0.0841,
+       "ci95": [
+        -0.1079,
+        -0.049
+       ],
+       "total_usd": -2.27,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.43,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 15,
+      "result": {
+       "per_contract": -0.0274,
+       "ci95": [
+        -0.0419,
+        -0.0034
+       ],
+       "total_usd": -0.739,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": -0.0493,
+      "diff_vs_maker": {
+       "per_contract": -0.0729,
+       "ci95": [
+        -0.0975,
+        -0.0379
+       ],
+       "total_usd": -1.969,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.43,
+      "rebate_usd_assumed": 0.301
+     },
+     "m00_norebate": {
+      "taken_units": 3,
+      "result": {
+       "per_contract": 0.0424,
+       "ci95": [
+        0.0244,
+        0.0553
+       ],
+       "total_usd": 1.145,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.0763,
+      "diff_vs_maker": {
+       "per_contract": -0.0031,
+       "ci95": [
+        -0.0093,
+        0.0
+       ],
+       "total_usd": -0.085,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.06,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 4,
+      "result": {
+       "per_contract": 0.0421,
+       "ci95": [
+        0.0237,
+        0.0554
+       ],
+       "total_usd": 1.138,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.0759,
+      "diff_vs_maker": {
+       "per_contract": -0.0034,
+       "ci95": [
+        -0.0098,
+        -0.0001
+       ],
+       "total_usd": -0.092,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.09,
+      "rebate_usd_assumed": 0.063
+     },
+     "m01_norebate": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": 0.0435,
+       "ci95": [
+        0.027,
+        0.0561
+       ],
+       "total_usd": 1.175,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.0783,
+      "diff_vs_maker": {
+       "per_contract": -0.002,
+       "ci95": [
+        -0.0068,
+        0.0
+       ],
+       "total_usd": -0.055,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.05,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": 0.0448,
+       "ci95": [
+        0.0306,
+        0.0567
+       ],
+       "total_usd": 1.21,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.0807,
+      "diff_vs_maker": {
+       "per_contract": -0.0007,
+       "ci95": [
+        -0.0029,
+        0.0
+       ],
+       "total_usd": -0.02,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.05,
+      "rebate_usd_assumed": 0.035
+     },
+     "m03_norebate": {
+      "taken_units": 0,
+      "result": {
+       "per_contract": 0.0456,
+       "ci95": [
+        0.0326,
+        0.0569
+       ],
+       "total_usd": 1.23,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.082,
+      "diff_vs_maker": {
+       "per_contract": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "total_usd": 0.0,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.0,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 0,
+      "result": {
+       "per_contract": 0.0456,
+       "ci95": [
+        0.0326,
+        0.0569
+       ],
+       "total_usd": 1.23,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.082,
+      "diff_vs_maker": {
+       "per_contract": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "total_usd": 0.0,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.0,
+      "rebate_usd_assumed": 0.0
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 15,
+      "lt_1.00": 2,
+      "le_0.99": 2,
+      "le_0.97": 0,
+      "median_pair_cost": 1.0350000000000001,
+      "median_gross_pair_before_fee": 1.0150000000000001,
+      "fully_filled_at_recorded_depth": 15
+     },
+     "rebate": {
+      "n": 15,
+      "lt_1.00": 4,
+      "le_0.99": 2,
+      "le_0.97": 0,
+      "median_pair_cost": 1.021,
+      "median_gross_pair_before_fee": 1.0150000000000001,
+      "fully_filled_at_recorded_depth": 15
+     }
+    },
+    "residual_units": {
+     "units": 0,
+     "maker_resid_pnl_usd": 0,
+     "maker_pair_pnl_usd_all_covered": 1.23
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": -0.0415,
+      "ci95": [
+       -0.0557,
+       -0.0186
+      ],
+      "total_usd": -1.12,
+      "contracts": 27.0,
+      "units": 15,
+      "markets": 11
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.0448,
+      "ci95": [
+       -0.0589,
+       -0.0214
+      ],
+      "total_usd": -1.21,
+      "contracts": 27.0,
+      "units": 15,
+      "markets": 11
+     }
+    }
+   },
+   "other": {
+    "units_settled": 108,
+    "contracts_settled": 150.34,
+    "units_with_book": 37,
+    "contracts_with_book": 57.43,
+    "tiers": {
+     "T2_botlog": 37
+    },
+    "maker_only_all_settled": {
+     "per_contract": -0.1542,
+     "ci95": [
+      -0.2374,
+      -0.0572
+     ],
+     "total_usd": -23.18,
+     "contracts": 150.34,
+     "units": 108,
+     "markets": 59
+    },
+    "maker_only_covered": {
+     "per_contract": -0.145,
+     "ci95": [
+      -0.2702,
+      0.0208
+     ],
+     "total_usd": -8.325,
+     "contracts": 57.43,
+     "units": 37,
+     "markets": 24
+    },
+    "maker_only_covered_per_unit": -0.225,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 37,
+      "result": {
+       "per_contract": -0.0244,
+       "ci95": [
+        -0.0369,
+        -0.0058
+       ],
+       "total_usd": -1.399,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "per_unit": -0.0378,
+      "diff_vs_maker": {
+       "per_contract": 0.1206,
+       "ci95": [
+        -0.0428,
+        0.246
+       ],
+       "total_usd": 6.926,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "fees_usd": 0.86,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 37,
+      "result": {
+       "per_contract": -0.0139,
+       "ci95": [
+        -0.0264,
+        0.0048
+       ],
+       "total_usd": -0.797,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "per_unit": -0.0215,
+      "diff_vs_maker": {
+       "per_contract": 0.1311,
+       "ci95": [
+        -0.0328,
+        0.2566
+       ],
+       "total_usd": 7.528,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "fees_usd": 0.86,
+      "rebate_usd_assumed": 0.602
+     },
+     "m00_norebate": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": -0.1394,
+       "ci95": [
+        -0.264,
+        0.0298
+       ],
+       "total_usd": -8.003,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "per_unit": -0.2163,
+      "diff_vs_maker": {
+       "per_contract": 0.0056,
+       "ci95": [
+        0.0,
+        0.0149
+       ],
+       "total_usd": 0.322,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 5,
+      "result": {
+       "per_contract": -0.1225,
+       "ci95": [
+        -0.2467,
+        0.0405
+       ],
+       "total_usd": -7.033,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "per_unit": -0.1901,
+      "diff_vs_maker": {
+       "per_contract": 0.0225,
+       "ci95": [
+        -0.001,
+        0.0639
+       ],
+       "total_usd": 1.292,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "fees_usd": 0.1,
+      "rebate_usd_assumed": 0.07
+     },
+     "m01_norebate": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": -0.1394,
+       "ci95": [
+        -0.264,
+        0.0298
+       ],
+       "total_usd": -8.003,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "per_unit": -0.2163,
+      "diff_vs_maker": {
+       "per_contract": 0.0056,
+       "ci95": [
+        0.0,
+        0.0149
+       ],
+       "total_usd": 0.322,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": -0.139,
+       "ci95": [
+        -0.2638,
+        0.0309
+       ],
+       "total_usd": -7.982,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "per_unit": -0.2157,
+      "diff_vs_maker": {
+       "per_contract": 0.006,
+       "ci95": [
+        0.0,
+        0.0161
+       ],
+       "total_usd": 0.343,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.021
+     },
+     "m03_norebate": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.141,
+       "ci95": [
+        -0.2669,
+        0.0287
+       ],
+       "total_usd": -8.095,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "per_unit": -0.2188,
+      "diff_vs_maker": {
+       "per_contract": 0.004,
+       "ci95": [
+        0.0,
+        0.0136
+       ],
+       "total_usd": 0.23,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.1406,
+       "ci95": [
+        -0.2666,
+        0.0293
+       ],
+       "total_usd": -8.074,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "per_unit": -0.2182,
+      "diff_vs_maker": {
+       "per_contract": 0.0044,
+       "ci95": [
+        0.0,
+        0.0148
+       ],
+       "total_usd": 0.251,
+       "contracts": 57.43,
+       "units": 37,
+       "markets": 24
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.021
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 37,
+      "lt_1.00": 2,
+      "le_0.99": 2,
+      "le_0.97": 1,
+      "median_pair_cost": 1.0250000000000001,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 37
+     },
+     "rebate": {
+      "n": 37,
+      "lt_1.00": 5,
+      "le_0.99": 2,
+      "le_0.97": 1,
+      "median_pair_cost": 1.0145,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 37
+     }
+    },
+    "residual_units": {
+     "units": 25,
+     "maker_resid_pnl_usd": -9.3,
+     "maker_pair_pnl_usd_all_covered": 0.975
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": -0.0278,
+      "ci95": [
+       -0.0401,
+       -0.0094
+      ],
+      "total_usd": -1.599,
+      "contracts": 57.43,
+      "units": 37,
+      "markets": 24
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.0301,
+      "ci95": [
+       -0.0427,
+       -0.0113
+      ],
+      "total_usd": -1.729,
+      "contracts": 57.43,
+      "units": 37,
+      "markets": 24
+     }
+    }
+   },
+   "all": {
+    "units_settled": 126,
+    "contracts_settled": 184.34,
+    "units_with_book": 52,
+    "contracts_with_book": 84.43,
+    "tiers": {
+     "T2_botlog": 51,
+     "T1_tape": 1
+    },
+    "maker_only_all_settled": {
+     "per_contract": -0.1173,
+     "ci95": [
+      -0.1948,
+      -0.036
+     ],
+     "total_usd": -21.625,
+     "contracts": 184.34,
+     "units": 126,
+     "markets": 71
+    },
+    "maker_only_covered": {
+     "per_contract": -0.084,
+     "ci95": [
+      -0.1957,
+      0.0307
+     ],
+     "total_usd": -7.095,
+     "contracts": 84.43,
+     "units": 52,
+     "markets": 35
+    },
+    "maker_only_covered_per_unit": -0.1364,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 52,
+      "result": {
+       "per_contract": -0.0289,
+       "ci95": [
+        -0.0398,
+        -0.013
+       ],
+       "total_usd": -2.439,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "per_unit": -0.0469,
+      "diff_vs_maker": {
+       "per_contract": 0.0551,
+       "ci95": [
+        -0.0609,
+        0.1682
+       ],
+       "total_usd": 4.656,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "fees_usd": 1.29,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 52,
+      "result": {
+       "per_contract": -0.0182,
+       "ci95": [
+        -0.0293,
+        -0.0025
+       ],
+       "total_usd": -1.536,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "per_unit": -0.0295,
+      "diff_vs_maker": {
+       "per_contract": 0.0658,
+       "ci95": [
+        -0.0504,
+        0.1785
+       ],
+       "total_usd": 5.559,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "fees_usd": 1.29,
+      "rebate_usd_assumed": 0.903
+     },
+     "m00_norebate": {
+      "taken_units": 5,
+      "result": {
+       "per_contract": -0.0812,
+       "ci95": [
+        -0.1935,
+        0.0325
+       ],
+       "total_usd": -6.858,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "per_unit": -0.1319,
+      "diff_vs_maker": {
+       "per_contract": 0.0028,
+       "ci95": [
+        -0.0017,
+        0.0096
+       ],
+       "total_usd": 0.237,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "fees_usd": 0.09,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 9,
+      "result": {
+       "per_contract": -0.0698,
+       "ci95": [
+        -0.1789,
+        0.041
+       ],
+       "total_usd": -5.895,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "per_unit": -0.1134,
+      "diff_vs_maker": {
+       "per_contract": 0.0142,
+       "ci95": [
+        -0.002,
+        0.0448
+       ],
+       "total_usd": 1.2,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "fees_usd": 0.19,
+      "rebate_usd_assumed": 0.133
+     },
+     "m01_norebate": {
+      "taken_units": 4,
+      "result": {
+       "per_contract": -0.0809,
+       "ci95": [
+        -0.1932,
+        0.0329
+       ],
+       "total_usd": -6.828,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "per_unit": -0.1313,
+      "diff_vs_maker": {
+       "per_contract": 0.0032,
+       "ci95": [
+        -0.0012,
+        0.0101
+       ],
+       "total_usd": 0.267,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "fees_usd": 0.08,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 4,
+      "result": {
+       "per_contract": -0.0802,
+       "ci95": [
+        -0.193,
+        0.0338
+       ],
+       "total_usd": -6.772,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "per_unit": -0.1302,
+      "diff_vs_maker": {
+       "per_contract": 0.0038,
+       "ci95": [
+        -0.0005,
+        0.0112
+       ],
+       "total_usd": 0.323,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "fees_usd": 0.08,
+      "rebate_usd_assumed": 0.056
+     },
+     "m03_norebate": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.0813,
+       "ci95": [
+        -0.1945,
+        0.0338
+       ],
+       "total_usd": -6.865,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "per_unit": -0.132,
+      "diff_vs_maker": {
+       "per_contract": 0.0027,
+       "ci95": [
+        0.0,
+        0.0094
+       ],
+       "total_usd": 0.23,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.0811,
+       "ci95": [
+        -0.1943,
+        0.0338
+       ],
+       "total_usd": -6.844,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "per_unit": -0.1316,
+      "diff_vs_maker": {
+       "per_contract": 0.003,
+       "ci95": [
+        0.0,
+        0.0103
+       ],
+       "total_usd": 0.251,
+       "contracts": 84.43,
+       "units": 52,
+       "markets": 35
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.021
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 52,
+      "lt_1.00": 4,
+      "le_0.99": 4,
+      "le_0.97": 1,
+      "median_pair_cost": 1.0281818181818183,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 52
+     },
+     "rebate": {
+      "n": 52,
+      "lt_1.00": 9,
+      "le_0.99": 4,
+      "le_0.97": 1,
+      "median_pair_cost": 1.0154545454545456,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 52
+     }
+    },
+    "residual_units": {
+     "units": 25,
+     "maker_resid_pnl_usd": -9.3,
+     "maker_pair_pnl_usd_all_covered": 2.205
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": -0.0322,
+      "ci95": [
+       -0.043,
+       -0.0165
+      ],
+      "total_usd": -2.719,
+      "contracts": 84.43,
+      "units": 52,
+      "markets": 35
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.0348,
+      "ci95": [
+       -0.0459,
+       -0.019
+      ],
+      "total_usd": -2.939,
+      "contracts": 84.43,
+      "units": 52,
+      "markets": 35
+     }
+    }
+   }
+  },
+  "5.0": {
+   "four_sport": {
+    "units_settled": 18,
+    "contracts_settled": 34.0,
+    "units_with_book": 15,
+    "contracts_with_book": 27.0,
+    "tiers": {
+     "T2_botlog": 14,
+     "T1_tape": 1
+    },
+    "maker_only_all_settled": {
+     "per_contract": 0.0457,
+     "ci95": [
+      0.0334,
+      0.0564
+     ],
+     "total_usd": 1.555,
+     "contracts": 34.0,
+     "units": 18,
+     "markets": 12
+    },
+    "maker_only_covered": {
+     "per_contract": 0.0456,
+     "ci95": [
+      0.0326,
+      0.0569
+     ],
+     "total_usd": 1.23,
+     "contracts": 27.0,
+     "units": 15,
+     "markets": 11
+    },
+    "maker_only_covered_per_unit": 0.082,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 15,
+      "result": {
+       "per_contract": -0.0348,
+       "ci95": [
+        -0.0509,
+        -0.009
+       ],
+       "total_usd": -0.94,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": -0.0627,
+      "diff_vs_maker": {
+       "per_contract": -0.0804,
+       "ci95": [
+        -0.106,
+        -0.0434
+       ],
+       "total_usd": -2.17,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.43,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 15,
+      "result": {
+       "per_contract": -0.0237,
+       "ci95": [
+        -0.0401,
+        0.0026
+       ],
+       "total_usd": -0.639,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": -0.0426,
+      "diff_vs_maker": {
+       "per_contract": -0.0692,
+       "ci95": [
+        -0.0957,
+        -0.0319
+       ],
+       "total_usd": -1.869,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.43,
+      "rebate_usd_assumed": 0.301
+     },
+     "m00_norebate": {
+      "taken_units": 3,
+      "result": {
+       "per_contract": 0.0433,
+       "ci95": [
+        0.0266,
+        0.0559
+       ],
+       "total_usd": 1.17,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.078,
+      "diff_vs_maker": {
+       "per_contract": -0.0022,
+       "ci95": [
+        -0.0072,
+        0.0
+       ],
+       "total_usd": -0.06,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.06,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 5,
+      "result": {
+       "per_contract": 0.0416,
+       "ci95": [
+        0.024,
+        0.0554
+       ],
+       "total_usd": 1.124,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.0749,
+      "diff_vs_maker": {
+       "per_contract": -0.0039,
+       "ci95": [
+        -0.0102,
+        -0.0002
+       ],
+       "total_usd": -0.106,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.12,
+      "rebate_usd_assumed": 0.084
+     },
+     "m01_norebate": {
+      "taken_units": 3,
+      "result": {
+       "per_contract": 0.0433,
+       "ci95": [
+        0.0266,
+        0.0559
+       ],
+       "total_usd": 1.17,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.078,
+      "diff_vs_maker": {
+       "per_contract": -0.0022,
+       "ci95": [
+        -0.0072,
+        0.0
+       ],
+       "total_usd": -0.06,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.06,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 3,
+      "result": {
+       "per_contract": 0.0449,
+       "ci95": [
+        0.0307,
+        0.0567
+       ],
+       "total_usd": 1.212,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.0808,
+      "diff_vs_maker": {
+       "per_contract": -0.0007,
+       "ci95": [
+        -0.003,
+        0.0008
+       ],
+       "total_usd": -0.018,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.06,
+      "rebate_usd_assumed": 0.042
+     },
+     "m03_norebate": {
+      "taken_units": 0,
+      "result": {
+       "per_contract": 0.0456,
+       "ci95": [
+        0.0326,
+        0.0569
+       ],
+       "total_usd": 1.23,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.082,
+      "diff_vs_maker": {
+       "per_contract": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "total_usd": 0.0,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.0,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": 0.0459,
+       "ci95": [
+        0.0333,
+        0.0573
+       ],
+       "total_usd": 1.239,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "per_unit": 0.0826,
+      "diff_vs_maker": {
+       "per_contract": 0.0003,
+       "ci95": [
+        0.0,
+        0.0014
+       ],
+       "total_usd": 0.009,
+       "contracts": 27.0,
+       "units": 15,
+       "markets": 11
+      },
+      "fees_usd": 0.02,
+      "rebate_usd_assumed": 0.014
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 15,
+      "lt_1.00": 3,
+      "le_0.99": 3,
+      "le_0.97": 0,
+      "median_pair_cost": 1.025,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 15
+     },
+     "rebate": {
+      "n": 15,
+      "lt_1.00": 5,
+      "le_0.99": 3,
+      "le_0.97": 1,
+      "median_pair_cost": 1.0145,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 15
+     }
+    },
+    "residual_units": {
+     "units": 0,
+     "maker_resid_pnl_usd": 0,
+     "maker_pair_pnl_usd_all_covered": 1.23
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": -0.0378,
+      "ci95": [
+       -0.0538,
+       -0.0125
+      ],
+      "total_usd": -1.02,
+      "contracts": 27.0,
+      "units": 15,
+      "markets": 11
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.0411,
+      "ci95": [
+       -0.0573,
+       -0.0153
+      ],
+      "total_usd": -1.11,
+      "contracts": 27.0,
+      "units": 15,
+      "markets": 11
+     }
+    }
+   },
+   "other": {
+    "units_settled": 108,
+    "contracts_settled": 150.34,
+    "units_with_book": 44,
+    "contracts_with_book": 65.83,
+    "tiers": {
+     "T2_botlog": 44
+    },
+    "maker_only_all_settled": {
+     "per_contract": -0.1542,
+     "ci95": [
+      -0.2374,
+      -0.0572
+     ],
+     "total_usd": -23.18,
+     "contracts": 150.34,
+     "units": 108,
+     "markets": 59
+    },
+    "maker_only_covered": {
+     "per_contract": -0.1176,
+     "ci95": [
+      -0.2471,
+      0.0322
+     ],
+     "total_usd": -7.745,
+     "contracts": 65.83,
+     "units": 44,
+     "markets": 26
+    },
+    "maker_only_covered_per_unit": -0.176,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 44,
+      "result": {
+       "per_contract": -0.0263,
+       "ci95": [
+        -0.0392,
+        -0.0084
+       ],
+       "total_usd": -1.729,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "per_unit": -0.0393,
+      "diff_vs_maker": {
+       "per_contract": 0.0914,
+       "ci95": [
+        -0.0604,
+        0.2182
+       ],
+       "total_usd": 6.016,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "fees_usd": 1.0,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 44,
+      "result": {
+       "per_contract": -0.0156,
+       "ci95": [
+        -0.0284,
+        0.002
+       ],
+       "total_usd": -1.029,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "per_unit": -0.0234,
+      "diff_vs_maker": {
+       "per_contract": 0.102,
+       "ci95": [
+        -0.0497,
+        0.229
+       ],
+       "total_usd": 6.716,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "fees_usd": 1.0,
+      "rebate_usd_assumed": 0.7
+     },
+     "m00_norebate": {
+      "taken_units": 4,
+      "result": {
+       "per_contract": -0.1076,
+       "ci95": [
+        -0.2386,
+        0.0425
+       ],
+       "total_usd": -7.082,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "per_unit": -0.1609,
+      "diff_vs_maker": {
+       "per_contract": 0.0101,
+       "ci95": [
+        -0.001,
+        0.025
+       ],
+       "total_usd": 0.663,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "fees_usd": 0.05,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 8,
+      "result": {
+       "per_contract": -0.0937,
+       "ci95": [
+        -0.2207,
+        0.0568
+       ],
+       "total_usd": -6.171,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "per_unit": -0.1403,
+      "diff_vs_maker": {
+       "per_contract": 0.0239,
+       "ci95": [
+        0.0022,
+        0.0516
+       ],
+       "total_usd": 1.573,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "fees_usd": 0.16,
+      "rebate_usd_assumed": 0.112
+     },
+     "m01_norebate": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": -0.1128,
+       "ci95": [
+        -0.2419,
+        0.0383
+       ],
+       "total_usd": -7.423,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "per_unit": -0.1687,
+      "diff_vs_maker": {
+       "per_contract": 0.0049,
+       "ci95": [
+        0.0,
+        0.0135
+       ],
+       "total_usd": 0.322,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": -0.1124,
+       "ci95": [
+        -0.2418,
+        0.0396
+       ],
+       "total_usd": -7.402,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "per_unit": -0.1682,
+      "diff_vs_maker": {
+       "per_contract": 0.0052,
+       "ci95": [
+        0.0,
+        0.0146
+       ],
+       "total_usd": 0.343,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.021
+     },
+     "m03_norebate": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.1142,
+       "ci95": [
+        -0.2445,
+        0.0373
+       ],
+       "total_usd": -7.515,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "per_unit": -0.1708,
+      "diff_vs_maker": {
+       "per_contract": 0.0035,
+       "ci95": [
+        0.0,
+        0.012
+       ],
+       "total_usd": 0.23,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.1138,
+       "ci95": [
+        -0.2441,
+        0.0384
+       ],
+       "total_usd": -7.494,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "per_unit": -0.1703,
+      "diff_vs_maker": {
+       "per_contract": 0.0038,
+       "ci95": [
+        0.0,
+        0.0131
+       ],
+       "total_usd": 0.251,
+       "contracts": 65.83,
+       "units": 44,
+       "markets": 26
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.021
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 44,
+      "lt_1.00": 2,
+      "le_0.99": 2,
+      "le_0.97": 1,
+      "median_pair_cost": 1.025,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 44
+     },
+     "rebate": {
+      "n": 44,
+      "lt_1.00": 7,
+      "le_0.99": 2,
+      "le_0.97": 1,
+      "median_pair_cost": 1.0145,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 44
+     }
+    },
+    "residual_units": {
+     "units": 28,
+     "maker_resid_pnl_usd": -8.963,
+     "maker_pair_pnl_usd_all_covered": 1.218
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": -0.0299,
+      "ci95": [
+       -0.0428,
+       -0.0124
+      ],
+      "total_usd": -1.969,
+      "contracts": 65.83,
+      "units": 44,
+      "markets": 26
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.032,
+      "ci95": [
+       -0.0448,
+       -0.0145
+      ],
+      "total_usd": -2.109,
+      "contracts": 65.83,
+      "units": 44,
+      "markets": 26
+     }
+    }
+   },
+   "all": {
+    "units_settled": 126,
+    "contracts_settled": 184.34,
+    "units_with_book": 59,
+    "contracts_with_book": 92.83,
+    "tiers": {
+     "T2_botlog": 58,
+     "T1_tape": 1
+    },
+    "maker_only_all_settled": {
+     "per_contract": -0.1173,
+     "ci95": [
+      -0.1948,
+      -0.036
+     ],
+     "total_usd": -21.625,
+     "contracts": 184.34,
+     "units": 126,
+     "markets": 71
+    },
+    "maker_only_covered": {
+     "per_contract": -0.0702,
+     "ci95": [
+      -0.178,
+      0.0385
+     ],
+     "total_usd": -6.515,
+     "contracts": 92.83,
+     "units": 59,
+     "markets": 37
+    },
+    "maker_only_covered_per_unit": -0.1104,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 59,
+      "result": {
+       "per_contract": -0.0288,
+       "ci95": [
+        -0.0395,
+        -0.0139
+       ],
+       "total_usd": -2.669,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "per_unit": -0.0452,
+      "diff_vs_maker": {
+       "per_contract": 0.0414,
+       "ci95": [
+        -0.0673,
+        0.1488
+       ],
+       "total_usd": 3.846,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "fees_usd": 1.43,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 59,
+      "result": {
+       "per_contract": -0.018,
+       "ci95": [
+        -0.0288,
+        -0.0031
+       ],
+       "total_usd": -1.668,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "per_unit": -0.0283,
+      "diff_vs_maker": {
+       "per_contract": 0.0522,
+       "ci95": [
+        -0.0566,
+        0.1598
+       ],
+       "total_usd": 4.847,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "fees_usd": 1.43,
+      "rebate_usd_assumed": 1.001
+     },
+     "m00_norebate": {
+      "taken_units": 7,
+      "result": {
+       "per_contract": -0.0637,
+       "ci95": [
+        -0.1702,
+        0.0439
+       ],
+       "total_usd": -5.912,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "per_unit": -0.1002,
+      "diff_vs_maker": {
+       "per_contract": 0.0065,
+       "ci95": [
+        -0.0015,
+        0.0181
+       ],
+       "total_usd": 0.603,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "fees_usd": 0.11,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 13,
+      "result": {
+       "per_contract": -0.0544,
+       "ci95": [
+        -0.1575,
+        0.0499
+       ],
+       "total_usd": -5.047,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "per_unit": -0.0855,
+      "diff_vs_maker": {
+       "per_contract": 0.0158,
+       "ci95": [
+        0.0,
+        0.0356
+       ],
+       "total_usd": 1.467,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "fees_usd": 0.28,
+      "rebate_usd_assumed": 0.196
+     },
+     "m01_norebate": {
+      "taken_units": 5,
+      "result": {
+       "per_contract": -0.0674,
+       "ci95": [
+        -0.1747,
+        0.041
+       ],
+       "total_usd": -6.253,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "per_unit": -0.106,
+      "diff_vs_maker": {
+       "per_contract": 0.0028,
+       "ci95": [
+        -0.0012,
+        0.0092
+       ],
+       "total_usd": 0.262,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "fees_usd": 0.09,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 5,
+      "result": {
+       "per_contract": -0.0667,
+       "ci95": [
+        -0.1741,
+        0.0415
+       ],
+       "total_usd": -6.19,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "per_unit": -0.1049,
+      "diff_vs_maker": {
+       "per_contract": 0.0035,
+       "ci95": [
+        -0.0004,
+        0.0103
+       ],
+       "total_usd": 0.325,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "fees_usd": 0.09,
+      "rebate_usd_assumed": 0.063
+     },
+     "m03_norebate": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.0677,
+       "ci95": [
+        -0.1761,
+        0.041
+       ],
+       "total_usd": -6.285,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "per_unit": -0.1065,
+      "diff_vs_maker": {
+       "per_contract": 0.0025,
+       "ci95": [
+        0.0,
+        0.0087
+       ],
+       "total_usd": 0.23,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": -0.0674,
+       "ci95": [
+        -0.1758,
+        0.0415
+       ],
+       "total_usd": -6.255,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "per_unit": -0.106,
+      "diff_vs_maker": {
+       "per_contract": 0.0028,
+       "ci95": [
+        0.0,
+        0.0096
+       ],
+       "total_usd": 0.26,
+       "contracts": 92.83,
+       "units": 59,
+       "markets": 37
+      },
+      "fees_usd": 0.05,
+      "rebate_usd_assumed": 0.035
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 59,
+      "lt_1.00": 5,
+      "le_0.99": 5,
+      "le_0.97": 1,
+      "median_pair_cost": 1.025,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 59
+     },
+     "rebate": {
+      "n": 59,
+      "lt_1.00": 12,
+      "le_0.99": 5,
+      "le_0.97": 2,
+      "median_pair_cost": 1.0145,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 59
+     }
+    },
+    "residual_units": {
+     "units": 28,
+     "maker_resid_pnl_usd": -8.963,
+     "maker_pair_pnl_usd_all_covered": 2.448
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": -0.0322,
+      "ci95": [
+       -0.0429,
+       -0.0173
+      ],
+      "total_usd": -2.989,
+      "contracts": 92.83,
+      "units": 59,
+      "markets": 37
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.0347,
+      "ci95": [
+       -0.0454,
+       -0.0198
+      ],
+      "total_usd": -3.219,
+      "contracts": 92.83,
+      "units": 59,
+      "markets": 37
+     }
+    }
+   }
+  },
+  "real": {
+   "four_sport": {
+    "units_settled": 18,
+    "contracts_settled": 34.0,
+    "units_with_book": 10,
+    "contracts_with_book": 14.0,
+    "tiers": {
+     "T2_botlog": 10
+    },
+    "maker_only_all_settled": {
+     "per_contract": 0.0457,
+     "ci95": [
+      0.0334,
+      0.0564
+     ],
+     "total_usd": 1.555,
+     "contracts": 34.0,
+     "units": 18,
+     "markets": 12
+    },
+    "maker_only_covered": {
+     "per_contract": 0.035,
+     "ci95": [
+      0.03,
+      0.04
+     ],
+     "total_usd": 0.49,
+     "contracts": 14.0,
+     "units": 10,
+     "markets": 9
+    },
+    "maker_only_covered_per_unit": 0.049,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 10,
+      "result": {
+       "per_contract": -0.0221,
+       "ci95": [
+        -0.045,
+        -0.0036
+       ],
+       "total_usd": -0.31,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "per_unit": -0.031,
+      "diff_vs_maker": {
+       "per_contract": -0.0571,
+       "ci95": [
+        -0.0792,
+        -0.0362
+       ],
+       "total_usd": -0.8,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "fees_usd": 0.23,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 10,
+      "result": {
+       "per_contract": -0.0106,
+       "ci95": [
+        -0.033,
+        0.0075
+       ],
+       "total_usd": -0.149,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "per_unit": -0.0149,
+      "diff_vs_maker": {
+       "per_contract": -0.0456,
+       "ci95": [
+        -0.0671,
+        -0.0251
+       ],
+       "total_usd": -0.639,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "fees_usd": 0.23,
+      "rebate_usd_assumed": 0.161
+     },
+     "m00_norebate": {
+      "taken_units": 3,
+      "result": {
+       "per_contract": 0.0289,
+       "ci95": [
+        0.0175,
+        0.0379
+       ],
+       "total_usd": 0.405,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "per_unit": 0.0405,
+      "diff_vs_maker": {
+       "per_contract": -0.0061,
+       "ci95": [
+        -0.0136,
+        0.0
+       ],
+       "total_usd": -0.085,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "fees_usd": 0.06,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 4,
+      "result": {
+       "per_contract": 0.0284,
+       "ci95": [
+        0.017,
+        0.0382
+       ],
+       "total_usd": 0.398,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "per_unit": 0.0398,
+      "diff_vs_maker": {
+       "per_contract": -0.0066,
+       "ci95": [
+        -0.0139,
+        -0.0002
+       ],
+       "total_usd": -0.092,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "fees_usd": 0.09,
+      "rebate_usd_assumed": 0.063
+     },
+     "m01_norebate": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": 0.0311,
+       "ci95": [
+        0.0214,
+        0.0393
+       ],
+       "total_usd": 0.435,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "per_unit": 0.0435,
+      "diff_vs_maker": {
+       "per_contract": -0.0039,
+       "ci95": [
+        -0.01,
+        0.0
+       ],
+       "total_usd": -0.055,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "fees_usd": 0.05,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": 0.0336,
+       "ci95": [
+        0.0267,
+        0.0399
+       ],
+       "total_usd": 0.47,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "per_unit": 0.047,
+      "diff_vs_maker": {
+       "per_contract": -0.0014,
+       "ci95": [
+        -0.0041,
+        0.0
+       ],
+       "total_usd": -0.02,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "fees_usd": 0.05,
+      "rebate_usd_assumed": 0.035
+     },
+     "m03_norebate": {
+      "taken_units": 0,
+      "result": {
+       "per_contract": 0.035,
+       "ci95": [
+        0.03,
+        0.04
+       ],
+       "total_usd": 0.49,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "per_unit": 0.049,
+      "diff_vs_maker": {
+       "per_contract": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "total_usd": 0.0,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "fees_usd": 0.0,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 0,
+      "result": {
+       "per_contract": 0.035,
+       "ci95": [
+        0.03,
+        0.04
+       ],
+       "total_usd": 0.49,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "per_unit": 0.049,
+      "diff_vs_maker": {
+       "per_contract": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "total_usd": 0.0,
+       "contracts": 14.0,
+       "units": 10,
+       "markets": 9
+      },
+      "fees_usd": 0.0,
+      "rebate_usd_assumed": 0.0
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 10,
+      "lt_1.00": 2,
+      "le_0.99": 2,
+      "le_0.97": 0,
+      "median_pair_cost": 1.02,
+      "median_gross_pair_before_fee": 1.0,
+      "fully_filled_at_recorded_depth": 10
+     },
+     "rebate": {
+      "n": 10,
+      "lt_1.00": 4,
+      "le_0.99": 2,
+      "le_0.97": 0,
+      "median_pair_cost": 1.006,
+      "median_gross_pair_before_fee": 1.0,
+      "fully_filled_at_recorded_depth": 10
+     }
+    },
+    "residual_units": {
+     "units": 0,
+     "maker_resid_pnl_usd": 0,
+     "maker_pair_pnl_usd_all_covered": 0.49
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": -0.0257,
+      "ci95": [
+       -0.0477,
+       -0.0077
+      ],
+      "total_usd": -0.36,
+      "contracts": 14.0,
+      "units": 10,
+      "markets": 9
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.0279,
+      "ci95": [
+       -0.0486,
+       -0.0108
+      ],
+      "total_usd": -0.39,
+      "contracts": 14.0,
+      "units": 10,
+      "markets": 9
+     }
+    }
+   },
+   "other": {
+    "units_settled": 108,
+    "contracts_settled": 150.34,
+    "units_with_book": 42,
+    "contracts_with_book": 65.2,
+    "tiers": {
+     "T2_botlog": 42
+    },
+    "maker_only_all_settled": {
+     "per_contract": -0.1542,
+     "ci95": [
+      -0.2374,
+      -0.0572
+     ],
+     "total_usd": -23.18,
+     "contracts": 150.34,
+     "units": 108,
+     "markets": 59
+    },
+    "maker_only_covered": {
+     "per_contract": -0.1164,
+     "ci95": [
+      -0.2457,
+      0.0355
+     ],
+     "total_usd": -7.586,
+     "contracts": 65.2,
+     "units": 42,
+     "markets": 24
+    },
+    "maker_only_covered_per_unit": -0.1806,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 42,
+      "result": {
+       "per_contract": -0.0321,
+       "ci95": [
+        -0.0449,
+        -0.0152
+       ],
+       "total_usd": -2.092,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "per_unit": -0.0498,
+      "diff_vs_maker": {
+       "per_contract": 0.0843,
+       "ci95": [
+        -0.0668,
+        0.2128
+       ],
+       "total_usd": 5.494,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "fees_usd": 0.98,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 42,
+      "result": {
+       "per_contract": -0.0216,
+       "ci95": [
+        -0.0342,
+        -0.0048
+       ],
+       "total_usd": -1.406,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "per_unit": -0.0335,
+      "diff_vs_maker": {
+       "per_contract": 0.0948,
+       "ci95": [
+        -0.0566,
+        0.2234
+       ],
+       "total_usd": 6.18,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "fees_usd": 0.98,
+      "rebate_usd_assumed": 0.686
+     },
+     "m00_norebate": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": -0.1114,
+       "ci95": [
+        -0.2416,
+        0.0406
+       ],
+       "total_usd": -7.264,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "per_unit": -0.173,
+      "diff_vs_maker": {
+       "per_contract": 0.0049,
+       "ci95": [
+        0.0,
+        0.0133
+       ],
+       "total_usd": 0.322,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 3,
+      "result": {
+       "per_contract": -0.1032,
+       "ci95": [
+        -0.2298,
+        0.046
+       ],
+       "total_usd": -6.729,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "per_unit": -0.1602,
+      "diff_vs_maker": {
+       "per_contract": 0.0131,
+       "ci95": [
+        0.0,
+        0.0324
+       ],
+       "total_usd": 0.857,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "fees_usd": 0.05,
+      "rebate_usd_assumed": 0.035
+     },
+     "m01_norebate": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": -0.1114,
+       "ci95": [
+        -0.2416,
+        0.0406
+       ],
+       "total_usd": -7.264,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "per_unit": -0.173,
+      "diff_vs_maker": {
+       "per_contract": 0.0049,
+       "ci95": [
+        0.0,
+        0.0133
+       ],
+       "total_usd": 0.322,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": -0.1111,
+       "ci95": [
+        -0.2416,
+        0.0409
+       ],
+       "total_usd": -7.243,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "per_unit": -0.1725,
+      "diff_vs_maker": {
+       "per_contract": 0.0053,
+       "ci95": [
+        0.0,
+        0.0144
+       ],
+       "total_usd": 0.343,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.021
+     },
+     "m03_norebate": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.1128,
+       "ci95": [
+        -0.2444,
+        0.0403
+       ],
+       "total_usd": -7.356,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "per_unit": -0.1752,
+      "diff_vs_maker": {
+       "per_contract": 0.0035,
+       "ci95": [
+        0.0,
+        0.012
+       ],
+       "total_usd": 0.23,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.1125,
+       "ci95": [
+        -0.2439,
+        0.0407
+       ],
+       "total_usd": -7.335,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "per_unit": -0.1747,
+      "diff_vs_maker": {
+       "per_contract": 0.0038,
+       "ci95": [
+        0.0,
+        0.0131
+       ],
+       "total_usd": 0.251,
+       "contracts": 65.2,
+       "units": 42,
+       "markets": 24
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.021
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 42,
+      "lt_1.00": 2,
+      "le_0.99": 2,
+      "le_0.97": 1,
+      "median_pair_cost": 1.03,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 42
+     },
+     "rebate": {
+      "n": 42,
+      "lt_1.00": 3,
+      "le_0.99": 2,
+      "le_0.97": 1,
+      "median_pair_cost": 1.016,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 42
+     }
+    },
+    "residual_units": {
+     "units": 26,
+     "maker_resid_pnl_usd": -8.805,
+     "maker_pair_pnl_usd_all_covered": 1.218
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": -0.0358,
+      "ci95": [
+       -0.0483,
+       -0.0187
+      ],
+      "total_usd": -2.332,
+      "contracts": 65.2,
+      "units": 42,
+      "markets": 24
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.0378,
+      "ci95": [
+       -0.0503,
+       -0.0209
+      ],
+      "total_usd": -2.462,
+      "contracts": 65.2,
+      "units": 42,
+      "markets": 24
+     }
+    }
+   },
+   "all": {
+    "units_settled": 126,
+    "contracts_settled": 184.34,
+    "units_with_book": 52,
+    "contracts_with_book": 79.2,
+    "tiers": {
+     "T2_botlog": 52
+    },
+    "maker_only_all_settled": {
+     "per_contract": -0.1173,
+     "ci95": [
+      -0.1948,
+      -0.036
+     ],
+     "total_usd": -21.625,
+     "contracts": 184.34,
+     "units": 126,
+     "markets": 71
+    },
+    "maker_only_covered": {
+     "per_contract": -0.0896,
+     "ci95": [
+      -0.2023,
+      0.0343
+     ],
+     "total_usd": -7.096,
+     "contracts": 79.2,
+     "units": 52,
+     "markets": 33
+    },
+    "maker_only_covered_per_unit": -0.1365,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 52,
+      "result": {
+       "per_contract": -0.0303,
+       "ci95": [
+        -0.0417,
+        -0.0148
+       ],
+       "total_usd": -2.402,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "per_unit": -0.0462,
+      "diff_vs_maker": {
+       "per_contract": 0.0593,
+       "ci95": [
+        -0.0643,
+        0.1734
+       ],
+       "total_usd": 4.694,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "fees_usd": 1.21,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 52,
+      "result": {
+       "per_contract": -0.0196,
+       "ci95": [
+        -0.0307,
+        -0.0042
+       ],
+       "total_usd": -1.555,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "per_unit": -0.0299,
+      "diff_vs_maker": {
+       "per_contract": 0.07,
+       "ci95": [
+        -0.0539,
+        0.1838
+       ],
+       "total_usd": 5.541,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "fees_usd": 1.21,
+      "rebate_usd_assumed": 0.847
+     },
+     "m00_norebate": {
+      "taken_units": 5,
+      "result": {
+       "per_contract": -0.0866,
+       "ci95": [
+        -0.1995,
+        0.0369
+       ],
+       "total_usd": -6.859,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "per_unit": -0.1319,
+      "diff_vs_maker": {
+       "per_contract": 0.003,
+       "ci95": [
+        -0.0018,
+        0.0103
+       ],
+       "total_usd": 0.237,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "fees_usd": 0.09,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 7,
+      "result": {
+       "per_contract": -0.0799,
+       "ci95": [
+        -0.1912,
+        0.0414
+       ],
+       "total_usd": -6.331,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "per_unit": -0.1218,
+      "diff_vs_maker": {
+       "per_contract": 0.0097,
+       "ci95": [
+        -0.0011,
+        0.0254
+       ],
+       "total_usd": 0.765,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "fees_usd": 0.14,
+      "rebate_usd_assumed": 0.098
+     },
+     "m01_norebate": {
+      "taken_units": 4,
+      "result": {
+       "per_contract": -0.0862,
+       "ci95": [
+        -0.1992,
+        0.0371
+       ],
+       "total_usd": -6.829,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "per_unit": -0.1313,
+      "diff_vs_maker": {
+       "per_contract": 0.0034,
+       "ci95": [
+        -0.0013,
+        0.0108
+       ],
+       "total_usd": 0.267,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "fees_usd": 0.08,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 4,
+      "result": {
+       "per_contract": -0.0855,
+       "ci95": [
+        -0.1987,
+        0.038
+       ],
+       "total_usd": -6.773,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "per_unit": -0.1303,
+      "diff_vs_maker": {
+       "per_contract": 0.0041,
+       "ci95": [
+        -0.0005,
+        0.012
+       ],
+       "total_usd": 0.323,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "fees_usd": 0.08,
+      "rebate_usd_assumed": 0.056
+     },
+     "m03_norebate": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.0867,
+       "ci95": [
+        -0.2007,
+        0.0376
+       ],
+       "total_usd": -6.866,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "per_unit": -0.132,
+      "diff_vs_maker": {
+       "per_contract": 0.0029,
+       "ci95": [
+        0.0,
+        0.01
+       ],
+       "total_usd": 0.23,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 1,
+      "result": {
+       "per_contract": -0.0864,
+       "ci95": [
+        -0.2003,
+        0.0385
+       ],
+       "total_usd": -6.845,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "per_unit": -0.1316,
+      "diff_vs_maker": {
+       "per_contract": 0.0032,
+       "ci95": [
+        0.0,
+        0.0109
+       ],
+       "total_usd": 0.251,
+       "contracts": 79.2,
+       "units": 52,
+       "markets": 33
+      },
+      "fees_usd": 0.03,
+      "rebate_usd_assumed": 0.021
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 52,
+      "lt_1.00": 4,
+      "le_0.99": 4,
+      "le_0.97": 1,
+      "median_pair_cost": 1.0281818181818183,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 52
+     },
+     "rebate": {
+      "n": 52,
+      "lt_1.00": 7,
+      "le_0.99": 4,
+      "le_0.97": 1,
+      "median_pair_cost": 1.0154545454545456,
+      "median_gross_pair_before_fee": 1.01,
+      "fully_filled_at_recorded_depth": 52
+     }
+    },
+    "residual_units": {
+     "units": 26,
+     "maker_resid_pnl_usd": -8.805,
+     "maker_pair_pnl_usd_all_covered": 1.708
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": -0.034,
+      "ci95": [
+       -0.0451,
+       -0.0187
+      ],
+      "total_usd": -2.692,
+      "contracts": 79.2,
+      "units": 52,
+      "markets": 33
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.036,
+      "ci95": [
+       -0.047,
+       -0.0208
+      ],
+      "total_usd": -2.852,
+      "contracts": 79.2,
+      "units": 52,
+      "markets": 33
+     }
+    }
+   }
+  },
+  "prefill_bound": {
+   "four_sport": {
+    "units_settled": 18,
+    "contracts_settled": 34.0,
+    "units_with_book": 12,
+    "contracts_with_book": 19.0,
+    "tiers": {
+     "T2_prefill_bound": 12
+    },
+    "maker_only_all_settled": {
+     "per_contract": 0.0457,
+     "ci95": [
+      0.0334,
+      0.0564
+     ],
+     "total_usd": 1.555,
+     "contracts": 34.0,
+     "units": 18,
+     "markets": 12
+    },
+    "maker_only_covered": {
+     "per_contract": 0.0495,
+     "ci95": [
+      0.0321,
+      0.0606
+     ],
+     "total_usd": 0.94,
+     "contracts": 19.0,
+     "units": 12,
+     "markets": 8
+    },
+    "maker_only_covered_per_unit": 0.0783,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 12,
+      "result": {
+       "per_contract": 0.0053,
+       "ci95": [
+        0.0025,
+        0.0095
+       ],
+       "total_usd": 0.1,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "per_unit": 0.0083,
+      "diff_vs_maker": {
+       "per_contract": -0.0442,
+       "ci95": [
+        -0.0572,
+        -0.0256
+       ],
+       "total_usd": -0.84,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "fees_usd": 0.31,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 12,
+      "result": {
+       "per_contract": 0.0167,
+       "ci95": [
+        0.0138,
+        0.0215
+       ],
+       "total_usd": 0.317,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "per_unit": 0.0264,
+      "diff_vs_maker": {
+       "per_contract": -0.0328,
+       "ci95": [
+        -0.0463,
+        -0.013
+       ],
+       "total_usd": -0.623,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "fees_usd": 0.31,
+      "rebate_usd_assumed": 0.217
+     },
+     "m00_norebate": {
+      "taken_units": 8,
+      "result": {
+       "per_contract": 0.035,
+       "ci95": [
+        0.0073,
+        0.0561
+       ],
+       "total_usd": 0.665,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "per_unit": 0.0554,
+      "diff_vs_maker": {
+       "per_contract": -0.0145,
+       "ci95": [
+        -0.0304,
+        -0.0037
+       ],
+       "total_usd": -0.275,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "fees_usd": 0.2,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 12,
+      "result": {
+       "per_contract": 0.0167,
+       "ci95": [
+        0.0138,
+        0.0215
+       ],
+       "total_usd": 0.317,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "per_unit": 0.0264,
+      "diff_vs_maker": {
+       "per_contract": -0.0328,
+       "ci95": [
+        -0.0463,
+        -0.013
+       ],
+       "total_usd": -0.623,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "fees_usd": 0.31,
+      "rebate_usd_assumed": 0.217
+     },
+     "m01_norebate": {
+      "taken_units": 5,
+      "result": {
+       "per_contract": 0.0408,
+       "ci95": [
+        0.0162,
+        0.0583
+       ],
+       "total_usd": 0.775,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "per_unit": 0.0646,
+      "diff_vs_maker": {
+       "per_contract": -0.0087,
+       "ci95": [
+        -0.0231,
+        -0.0008
+       ],
+       "total_usd": -0.165,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "fees_usd": 0.12,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 8,
+      "result": {
+       "per_contract": 0.0424,
+       "ci95": [
+        0.0189,
+        0.0605
+       ],
+       "total_usd": 0.805,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "per_unit": 0.0671,
+      "diff_vs_maker": {
+       "per_contract": -0.0071,
+       "ci95": [
+        -0.0192,
+        0.0006
+       ],
+       "total_usd": -0.135,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "fees_usd": 0.2,
+      "rebate_usd_assumed": 0.14
+     },
+     "m03_norebate": {
+      "taken_units": 0,
+      "result": {
+       "per_contract": 0.0495,
+       "ci95": [
+        0.0321,
+        0.0606
+       ],
+       "total_usd": 0.94,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "per_unit": 0.0783,
+      "diff_vs_maker": {
+       "per_contract": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "total_usd": 0.0,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "fees_usd": 0.0,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": 0.0489,
+       "ci95": [
+        0.0282,
+        0.0633
+       ],
+       "total_usd": 0.93,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "per_unit": 0.0775,
+      "diff_vs_maker": {
+       "per_contract": -0.0005,
+       "ci95": [
+        -0.0077,
+        0.003
+       ],
+       "total_usd": -0.01,
+       "contracts": 19.0,
+       "units": 12,
+       "markets": 8
+      },
+      "fees_usd": 0.05,
+      "rebate_usd_assumed": 0.035
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 12,
+      "lt_1.00": 7,
+      "le_0.99": 5,
+      "le_0.97": 0,
+      "median_pair_cost": 0.9950000000000001,
+      "median_gross_pair_before_fee": 0.98,
+      "fully_filled_at_recorded_depth": 12
+     },
+     "rebate": {
+      "n": 12,
+      "lt_1.00": 12,
+      "le_0.99": 8,
+      "le_0.97": 2,
+      "median_pair_cost": 0.9845,
+      "median_gross_pair_before_fee": 0.98,
+      "fully_filled_at_recorded_depth": 12
+     }
+    },
+    "residual_units": {
+     "units": 0,
+     "maker_resid_pnl_usd": 0,
+     "maker_pair_pnl_usd_all_covered": 0.94
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": 0.0021,
+      "ci95": [
+       -0.0006,
+       0.0067
+      ],
+      "total_usd": 0.04,
+      "contracts": 19.0,
+      "units": 12,
+      "markets": 8
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.0,
+      "ci95": [
+       -0.0032,
+       0.0058
+      ],
+      "total_usd": -0.0,
+      "contracts": 19.0,
+      "units": 12,
+      "markets": 8
+     }
+    }
+   },
+   "other": {
+    "units_settled": 108,
+    "contracts_settled": 150.34,
+    "units_with_book": 45,
+    "contracts_with_book": 66.73,
+    "tiers": {
+     "T2_prefill_bound": 45
+    },
+    "maker_only_all_settled": {
+     "per_contract": -0.1542,
+     "ci95": [
+      -0.2374,
+      -0.0572
+     ],
+     "total_usd": -23.18,
+     "contracts": 150.34,
+     "units": 108,
+     "markets": 59
+    },
+    "maker_only_covered": {
+     "per_contract": -0.1221,
+     "ci95": [
+      -0.2517,
+      0.0308
+     ],
+     "total_usd": -8.15,
+     "contracts": 66.73,
+     "units": 45,
+     "markets": 26
+    },
+    "maker_only_covered_per_unit": -0.1811,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 45,
+      "result": {
+       "per_contract": -0.002,
+       "ci95": [
+        -0.0063,
+        0.0026
+       ],
+       "total_usd": -0.131,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "per_unit": -0.0029,
+      "diff_vs_maker": {
+       "per_contract": 0.1202,
+       "ci95": [
+        -0.0314,
+        0.2484
+       ],
+       "total_usd": 8.018,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "fees_usd": 1.04,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 45,
+      "result": {
+       "per_contract": 0.0089,
+       "ci95": [
+        0.005,
+        0.013
+       ],
+       "total_usd": 0.597,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "per_unit": 0.0133,
+      "diff_vs_maker": {
+       "per_contract": 0.1311,
+       "ci95": [
+        -0.0205,
+        0.2596
+       ],
+       "total_usd": 8.746,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "fees_usd": 1.04,
+      "rebate_usd_assumed": 0.728
+     },
+     "m00_norebate": {
+      "taken_units": 14,
+      "result": {
+       "per_contract": -0.0857,
+       "ci95": [
+        -0.1859,
+        0.0166
+       ],
+       "total_usd": -5.719,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "per_unit": -0.1271,
+      "diff_vs_maker": {
+       "per_contract": 0.0364,
+       "ci95": [
+        -0.0568,
+        0.1133
+       ],
+       "total_usd": 2.431,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "fees_usd": 0.31,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 39,
+      "result": {
+       "per_contract": -0.0486,
+       "ci95": [
+        -0.1244,
+        0.0115
+       ],
+       "total_usd": -3.245,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "per_unit": -0.0721,
+      "diff_vs_maker": {
+       "per_contract": 0.0735,
+       "ci95": [
+        -0.0471,
+        0.1788
+       ],
+       "total_usd": 4.905,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "fees_usd": 0.87,
+      "rebate_usd_assumed": 0.609
+     },
+     "m01_norebate": {
+      "taken_units": 8,
+      "result": {
+       "per_contract": -0.1119,
+       "ci95": [
+        -0.2209,
+        0.0072
+       ],
+       "total_usd": -7.467,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "per_unit": -0.1659,
+      "diff_vs_maker": {
+       "per_contract": 0.0102,
+       "ci95": [
+        -0.0624,
+        0.0647
+       ],
+       "total_usd": 0.683,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "fees_usd": 0.18,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 13,
+      "result": {
+       "per_contract": -0.0838,
+       "ci95": [
+        -0.1869,
+        0.0198
+       ],
+       "total_usd": -5.592,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "per_unit": -0.1243,
+      "diff_vs_maker": {
+       "per_contract": 0.0383,
+       "ci95": [
+        -0.0547,
+        0.1166
+       ],
+       "total_usd": 2.558,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "fees_usd": 0.31,
+      "rebate_usd_assumed": 0.217
+     },
+     "m03_norebate": {
+      "taken_units": 0,
+      "result": {
+       "per_contract": -0.1221,
+       "ci95": [
+        -0.2517,
+        0.0308
+       ],
+       "total_usd": -8.15,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "per_unit": -0.1811,
+      "diff_vs_maker": {
+       "per_contract": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "total_usd": 0.0,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "fees_usd": 0.0,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 0,
+      "result": {
+       "per_contract": -0.1221,
+       "ci95": [
+        -0.2517,
+        0.0308
+       ],
+       "total_usd": -8.15,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "per_unit": -0.1811,
+      "diff_vs_maker": {
+       "per_contract": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "total_usd": 0.0,
+       "contracts": 66.73,
+       "units": 45,
+       "markets": 26
+      },
+      "fees_usd": 0.0,
+      "rebate_usd_assumed": 0.0
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 45,
+      "lt_1.00": 13,
+      "le_0.99": 8,
+      "le_0.97": 0,
+      "median_pair_cost": 1.0050000000000001,
+      "median_gross_pair_before_fee": 0.99,
+      "fully_filled_at_recorded_depth": 45
+     },
+     "rebate": {
+      "n": 45,
+      "lt_1.00": 38,
+      "le_0.99": 13,
+      "le_0.97": 0,
+      "median_pair_cost": 0.9945,
+      "median_gross_pair_before_fee": 0.99,
+      "fully_filled_at_recorded_depth": 45
+     }
+    },
+    "residual_units": {
+     "units": 29,
+     "maker_resid_pnl_usd": -9.368,
+     "maker_pair_pnl_usd_all_covered": 1.218
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": -0.0051,
+      "ci95": [
+       -0.0099,
+       -0.0001
+      ],
+      "total_usd": -0.341,
+      "contracts": 66.73,
+      "units": 45,
+      "markets": 26
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.0075,
+      "ci95": [
+       -0.0118,
+       -0.0028
+      ],
+      "total_usd": -0.501,
+      "contracts": 66.73,
+      "units": 45,
+      "markets": 26
+     }
+    }
+   },
+   "all": {
+    "units_settled": 126,
+    "contracts_settled": 184.34,
+    "units_with_book": 57,
+    "contracts_with_book": 85.73,
+    "tiers": {
+     "T2_prefill_bound": 57
+    },
+    "maker_only_all_settled": {
+     "per_contract": -0.1173,
+     "ci95": [
+      -0.1948,
+      -0.036
+     ],
+     "total_usd": -21.625,
+     "contracts": 184.34,
+     "units": 126,
+     "markets": 71
+    },
+    "maker_only_covered": {
+     "per_contract": -0.0841,
+     "ci95": [
+      -0.1997,
+      0.0355
+     ],
+     "total_usd": -7.21,
+     "contracts": 85.73,
+     "units": 57,
+     "markets": 34
+    },
+    "maker_only_covered_per_unit": -0.1265,
+    "policies": {
+     "always_norebate": {
+      "taken_units": 57,
+      "result": {
+       "per_contract": -0.0004,
+       "ci95": [
+        -0.0041,
+        0.0034
+       ],
+       "total_usd": -0.031,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "per_unit": -0.0006,
+      "diff_vs_maker": {
+       "per_contract": 0.0837,
+       "ci95": [
+        -0.0341,
+        0.1971
+       ],
+       "total_usd": 7.178,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "fees_usd": 1.35,
+      "rebate_usd_assumed": 0.0
+     },
+     "always_rebate70": {
+      "taken_units": 57,
+      "result": {
+       "per_contract": 0.0107,
+       "ci95": [
+        0.0072,
+        0.0141
+       ],
+       "total_usd": 0.914,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "per_unit": 0.016,
+      "diff_vs_maker": {
+       "per_contract": 0.0948,
+       "ci95": [
+        -0.023,
+        0.2083
+       ],
+       "total_usd": 8.123,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "fees_usd": 1.35,
+      "rebate_usd_assumed": 0.945
+     },
+     "m00_norebate": {
+      "taken_units": 22,
+      "result": {
+       "per_contract": -0.059,
+       "ci95": [
+        -0.1451,
+        0.0218
+       ],
+       "total_usd": -5.054,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "per_unit": -0.0887,
+      "diff_vs_maker": {
+       "per_contract": 0.0251,
+       "ci95": [
+        -0.0454,
+        0.0869
+       ],
+       "total_usd": 2.156,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "fees_usd": 0.51,
+      "rebate_usd_assumed": 0.0
+     },
+     "m00_rebate70": {
+      "taken_units": 51,
+      "result": {
+       "per_contract": -0.0342,
+       "ci95": [
+        -0.0972,
+        0.0129
+       ],
+       "total_usd": -2.928,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "per_unit": -0.0514,
+      "diff_vs_maker": {
+       "per_contract": 0.0499,
+       "ci95": [
+        -0.0445,
+        0.1372
+       ],
+       "total_usd": 4.282,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "fees_usd": 1.18,
+      "rebate_usd_assumed": 0.826
+     },
+     "m01_norebate": {
+      "taken_units": 13,
+      "result": {
+       "per_contract": -0.0781,
+       "ci95": [
+        -0.1736,
+        0.0142
+       ],
+       "total_usd": -6.692,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "per_unit": -0.1174,
+      "diff_vs_maker": {
+       "per_contract": 0.006,
+       "ci95": [
+        -0.0493,
+        0.0504
+       ],
+       "total_usd": 0.518,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "fees_usd": 0.3,
+      "rebate_usd_assumed": 0.0
+     },
+     "m01_rebate70": {
+      "taken_units": 21,
+      "result": {
+       "per_contract": -0.0558,
+       "ci95": [
+        -0.1439,
+        0.0258
+       ],
+       "total_usd": -4.787,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "per_unit": -0.084,
+      "diff_vs_maker": {
+       "per_contract": 0.0283,
+       "ci95": [
+        -0.0422,
+        0.0906
+       ],
+       "total_usd": 2.423,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "fees_usd": 0.51,
+      "rebate_usd_assumed": 0.357
+     },
+     "m03_norebate": {
+      "taken_units": 0,
+      "result": {
+       "per_contract": -0.0841,
+       "ci95": [
+        -0.1997,
+        0.0355
+       ],
+       "total_usd": -7.21,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "per_unit": -0.1265,
+      "diff_vs_maker": {
+       "per_contract": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "total_usd": 0.0,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "fees_usd": 0.0,
+      "rebate_usd_assumed": 0.0
+     },
+     "m03_rebate70": {
+      "taken_units": 2,
+      "result": {
+       "per_contract": -0.0842,
+       "ci95": [
+        -0.1999,
+        0.0356
+       ],
+       "total_usd": -7.22,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "per_unit": -0.1267,
+      "diff_vs_maker": {
+       "per_contract": -0.0001,
+       "ci95": [
+        -0.0015,
+        0.0009
+       ],
+       "total_usd": -0.01,
+       "contracts": 85.73,
+       "units": 57,
+       "markets": 34
+      },
+      "fees_usd": 0.05,
+      "rebate_usd_assumed": 0.035
+     }
+    },
+    "fee_safe_frequency": {
+     "no_rebate": {
+      "n": 57,
+      "lt_1.00": 20,
+      "le_0.99": 13,
+      "le_0.97": 0,
+      "median_pair_cost": 1.005,
+      "median_gross_pair_before_fee": 0.99,
+      "fully_filled_at_recorded_depth": 57
+     },
+     "rebate": {
+      "n": 57,
+      "lt_1.00": 50,
+      "le_0.99": 21,
+      "le_0.97": 2,
+      "median_pair_cost": 0.9944999999999999,
+      "median_gross_pair_before_fee": 0.99,
+      "fully_filled_at_recorded_depth": 57
+     }
+    },
+    "residual_units": {
+     "units": 29,
+     "maker_resid_pnl_usd": -9.368,
+     "maker_pair_pnl_usd_all_covered": 2.158
+    },
+    "sensitivity_always_norebate": {
+     "ceil_0.0695": {
+      "per_contract": -0.0035,
+      "ci95": [
+       -0.0076,
+       0.0006
+      ],
+      "total_usd": -0.301,
+      "contracts": 85.73,
+      "units": 57,
+      "markets": 34
+     },
+     "halfeven_0.095": {
+      "per_contract": -0.0058,
+      "ci95": [
+       -0.0096,
+       -0.0018
+      ],
+      "total_usd": -0.501,
+      "contracts": 85.73,
+      "units": 57,
+      "markets": 34
+     }
+    }
+   }
+  }
+ },
+ "maker_decomposition_settled": {
+  "four_sport": {
+   "opening_contracts": 34.0,
+   "paired_contracts": 34.0,
+   "unpaired_contracts": 0.0,
+   "unpaired_share": 0.0,
+   "pair_pnl_usd": 1.555,
+   "pair_pnl_per_pair": 0.0457,
+   "resid_pnl_usd": 0.0,
+   "resid_pnl_per_unpaired_contract": null,
+   "resid_ci95": null,
+   "taker_cost_per_contract_L2_norebate": -0.0385,
+   "taker_cost_per_contract_L2_rebate70": -0.0274,
+   "breakeven_unpaired_share_norebate": null,
+   "breakeven_unpaired_share_rebate70": null
+  },
+  "other": {
+   "opening_contracts": 150.34,
+   "paired_contracts": 66.74,
+   "unpaired_contracts": 83.6,
+   "unpaired_share": 0.556,
+   "pair_pnl_usd": 3.445,
+   "pair_pnl_per_pair": 0.0516,
+   "resid_pnl_usd": -26.625,
+   "resid_pnl_per_unpaired_contract": -0.3185,
+   "resid_ci95": [
+    -0.4174,
+    -0.1813
+   ],
+   "taker_cost_per_contract_L2_norebate": -0.0244,
+   "taker_cost_per_contract_L2_rebate70": -0.0139,
+   "breakeven_unpaired_share_norebate": 0.205,
+   "breakeven_unpaired_share_rebate70": 0.177
+  },
+  "all": {
+   "opening_contracts": 184.34,
+   "paired_contracts": 100.74,
+   "unpaired_contracts": 83.6,
+   "unpaired_share": 0.454,
+   "pair_pnl_usd": 5.0,
+   "pair_pnl_per_pair": 0.0496,
+   "resid_pnl_usd": -26.625,
+   "resid_pnl_per_unpaired_contract": -0.3185,
+   "resid_ci95": [
+    -0.4174,
+    -0.1813
+   ],
+   "taker_cost_per_contract_L2_norebate": -0.0289,
+   "taker_cost_per_contract_L2_rebate70": -0.0182,
+   "breakeven_unpaired_share_norebate": 0.213,
+   "breakeven_unpaired_share_rebate70": 0.184
+  }
+ },
+ "four_sport_units": [
+  {
+   "t": "2026-11-22T01:25:20Z",
+   "slug": "aec-cfb-utsa-uab-2026-11-21",
+   "side": "NO",
+   "px": 0.35,
+   "qty": 5.0,
+   "paired_q": 5.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 1.0,
+   "maker_pnl_settled": 0.15,
+   "completers": [
+    {
+     "t": 1795311110.920495,
+     "px": 0.62,
+     "q": 5.0,
+     "dt_s": 390.7
+    }
+   ],
+   "seen_late_s": null,
+   "L0.5": null,
+   "L2.0": null,
+   "L5.0": null,
+   "Lreal": null,
+   "Lprefill_bound": null
+  },
+  {
+   "t": "2026-11-22T01:26:37Z",
+   "slug": "aec-nba-lac-dal-2026-11-21",
+   "side": "NO",
+   "px": 0.57,
+   "qty": 5.0,
+   "paired_q": 5.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 0.0,
+   "maker_pnl_settled": 0.2,
+   "completers": [
+    {
+     "t": 1795311076.290577,
+     "px": 0.39,
+     "q": 5.0,
+     "dt_s": 278.6
+    }
+   ],
+   "seen_late_s": null,
+   "L0.5": {
+    "tier": "T2_botlog",
+    "obs_after_s": 9.73,
+    "opp_levels": [
+     [
+      0.46,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.048,
+    "taker_pnl": -0.24,
+    "taker_pnl_rebate70": -0.177,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 9.73,
+    "opp_levels": [
+     [
+      0.46,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.048,
+    "taker_pnl": -0.24,
+    "taker_pnl_rebate70": -0.177,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 9.73,
+    "opp_levels": [
+     [
+      0.46,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.048,
+    "taker_pnl": -0.24,
+    "taker_pnl_rebate70": -0.177,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": null,
+   "Lprefill_bound": null
+  },
+  {
+   "t": "2026-11-22T21:36:23Z",
+   "slug": "aec-nba-det-atl-2026-11-22",
+   "side": "YES",
+   "px": 0.57,
+   "qty": 2.0,
+   "paired_q": 2.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 0.0,
+   "maker_pnl_settled": 0.1,
+   "completers": [
+    {
+     "t": 1795384524.633899,
+     "px": 0.38,
+     "q": 2.0,
+     "dt_s": 1141.1
+    }
+   ],
+   "seen_late_s": null,
+   "L0.5": {
+    "tier": "T2_botlog",
+    "obs_after_s": 2.64,
+    "opp_levels": [
+     [
+      0.47,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.055,
+    "taker_pnl": -0.11,
+    "taker_pnl_rebate70": -0.089,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 2.64,
+    "opp_levels": [
+     [
+      0.47,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.055,
+    "taker_pnl": -0.11,
+    "taker_pnl_rebate70": -0.089,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 7.73,
+    "opp_levels": [
+     [
+      0.47,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.055,
+    "taker_pnl": -0.11,
+    "taker_pnl_rebate70": -0.089,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": null,
+   "Lprefill_bound": {
+    "tier": "T2_prefill_bound",
+    "obs_after_s": -1.67,
+    "opp_levels": [
+     [
+      0.42,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.005,
+    "taker_pnl": -0.01,
+    "taker_pnl_rebate70": 0.011,
+    "unfilled_at_depth": 0.0
+   }
+  },
+  {
+   "t": "2026-11-22T21:57:03Z",
+   "slug": "aec-nba-det-atl-2026-11-22",
+   "side": "YES",
+   "px": 0.55,
+   "qty": 2.0,
+   "paired_q": 2.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 0.0,
+   "maker_pnl_settled": 0.08,
+   "completers": [
+    {
+     "t": 1795384785.411583,
+     "px": 0.41,
+     "q": 2.0,
+     "dt_s": 161.9
+    }
+   ],
+   "seen_late_s": null,
+   "L0.5": {
+    "tier": "T1_tape",
+    "obs_after_s": 5.47,
+    "opp_levels": [
+     [
+      0.51,
+      2503.54
+     ]
+    ],
+    "pair_cost_incl_fee": 1.075,
+    "taker_pnl": -0.15,
+    "taker_pnl_rebate70": -0.129,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T1_tape",
+    "obs_after_s": 5.47,
+    "opp_levels": [
+     [
+      0.51,
+      2503.54
+     ]
+    ],
+    "pair_cost_incl_fee": 1.075,
+    "taker_pnl": -0.15,
+    "taker_pnl_rebate70": -0.129,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T1_tape",
+    "obs_after_s": 5.47,
+    "opp_levels": [
+     [
+      0.51,
+      2503.54
+     ]
+    ],
+    "pair_cost_incl_fee": 1.075,
+    "taker_pnl": -0.15,
+    "taker_pnl_rebate70": -0.129,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": null,
+   "Lprefill_bound": {
+    "tier": "T2_prefill_bound",
+    "obs_after_s": -4.69,
+    "opp_levels": [
+     [
+      0.44,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.005,
+    "taker_pnl": -0.01,
+    "taker_pnl_rebate70": 0.011,
+    "unfilled_at_depth": 0.0
+   }
+  },
+  {
+   "t": "2026-11-22T22:00:02Z",
+   "slug": "aec-nba-det-atl-2026-11-22",
+   "side": "YES",
+   "px": 0.58,
+   "qty": 2.0,
+   "paired_q": 2.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 0.0,
+   "maker_pnl_settled": 0.04,
+   "completers": [
+    {
+     "t": 1795384876.034084,
+     "px": 0.4,
+     "q": 2.0,
+     "dt_s": 73.6
+    }
+   ],
+   "seen_late_s": null,
+   "L0.5": {
+    "tier": "T2_botlog",
+    "obs_after_s": 5.71,
+    "opp_levels": [
+     [
+      0.43,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.025,
+    "taker_pnl": -0.05,
+    "taker_pnl_rebate70": -0.029,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 5.71,
+    "opp_levels": [
+     [
+      0.43,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.025,
+    "taker_pnl": -0.05,
+    "taker_pnl_rebate70": -0.029,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 5.71,
+    "opp_levels": [
+     [
+      0.43,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.025,
+    "taker_pnl": -0.05,
+    "taker_pnl_rebate70": -0.029,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": null,
+   "Lprefill_bound": {
+    "tier": "T2_prefill_bound",
+    "obs_after_s": -0.89,
+    "opp_levels": [
+     [
+      0.38,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.975,
+    "taker_pnl": 0.05,
+    "taker_pnl_rebate70": 0.071,
+    "unfilled_at_depth": 0.0
+   }
+  },
+  {
+   "t": "2026-11-22T22:10:23Z",
+   "slug": "aec-nba-det-atl-2026-11-22",
+   "side": "NO",
+   "px": 0.23,
+   "qty": 2.0,
+   "paired_q": 2.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 0.0,
+   "maker_pnl_settled": 0.32,
+   "completers": [
+    {
+     "t": 1795386399.570845,
+     "px": 0.61,
+     "q": 2.0,
+     "dt_s": 976.1
+    }
+   ],
+   "seen_late_s": null,
+   "L0.5": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.43,
+    "opp_levels": [
+     [
+      0.85,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.09,
+    "taker_pnl": -0.18,
+    "taker_pnl_rebate70": -0.166,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.43,
+    "opp_levels": [
+     [
+      0.85,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.09,
+    "taker_pnl": -0.18,
+    "taker_pnl_rebate70": -0.166,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.43,
+    "opp_levels": [
+     [
+      0.85,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.09,
+    "taker_pnl": -0.18,
+    "taker_pnl_rebate70": -0.166,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": null,
+   "Lprefill_bound": {
+    "tier": "T2_prefill_bound",
+    "obs_after_s": -4.94,
+    "opp_levels": [
+     [
+      0.76,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.005,
+    "taker_pnl": -0.01,
+    "taker_pnl_rebate70": 0.011,
+    "unfilled_at_depth": 0.0
+   }
+  },
+  {
+   "t": "2026-11-28T17:12:01Z",
+   "slug": "aec-cfb-ncst-ncar-2026-11-28",
+   "side": "NO",
+   "px": 0.705,
+   "qty": 1.0,
+   "paired_q": 1.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 0.0,
+   "maker_pnl_settled": 0.03,
+   "completers": [
+    {
+     "t": 1795885961.768489,
+     "px": 0.265,
+     "q": 1.0,
+     "dt_s": 40.2
+    }
+   ],
+   "seen_late_s": 0.4,
+   "L0.5": {
+    "tier": "T2_botlog",
+    "obs_after_s": 1.22,
+    "opp_levels": [
+     [
+      0.3,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.015,
+    "taker_pnl": -0.015,
+    "taker_pnl_rebate70": -0.008,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 2.68,
+    "opp_levels": [
+     [
+      0.285,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.0,
+    "taker_pnl": 0.0,
+    "taker_pnl_rebate70": 0.007,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 8.95,
+    "opp_levels": [
+     [
+      0.27,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.985,
+    "taker_pnl": 0.015,
+    "taker_pnl_rebate70": 0.022,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": {
+    "tier": "T2_botlog",
+    "obs_after_s": 2.68,
+    "opp_levels": [
+     [
+      0.285,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.0,
+    "taker_pnl": 0.0,
+    "taker_pnl_rebate70": 0.007,
+    "unfilled_at_depth": 0.0
+   },
+   "Lprefill_bound": null
+  },
+  {
+   "t": "2026-11-28T17:29:28Z",
+   "slug": "aec-cfb-cmich-ballst-2026-11-28",
+   "side": "YES",
+   "px": 0.54,
+   "qty": 1.0,
+   "paired_q": 1.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 1.0,
+   "maker_pnl_settled": 0.03,
+   "completers": [
+    {
+     "t": 1795889313.04691,
+     "px": 0.43,
+     "q": 1.0,
+     "dt_s": 2344.6
+    }
+   ],
+   "seen_late_s": 0.7,
+   "L0.5": {
+    "tier": "T2_botlog",
+    "obs_after_s": 2.74,
+    "opp_levels": [
+     [
+      0.425,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.985,
+    "taker_pnl": 0.015,
+    "taker_pnl_rebate70": 0.029,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 2.74,
+    "opp_levels": [
+     [
+      0.425,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.985,
+    "taker_pnl": 0.015,
+    "taker_pnl_rebate70": 0.029,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 11.72,
+    "opp_levels": [
+     [
+      0.415,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.975,
+    "taker_pnl": 0.025,
+    "taker_pnl_rebate70": 0.039,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": {
+    "tier": "T2_botlog",
+    "obs_after_s": 2.74,
+    "opp_levels": [
+     [
+      0.425,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.985,
+    "taker_pnl": 0.015,
+    "taker_pnl_rebate70": 0.029,
+    "unfilled_at_depth": 0.0
+   },
+   "Lprefill_bound": {
+    "tier": "T2_prefill_bound",
+    "obs_after_s": -4.12,
+    "opp_levels": [
+     [
+      0.44,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.0,
+    "taker_pnl": -0.0,
+    "taker_pnl_rebate70": 0.014,
+    "unfilled_at_depth": 0.0
+   }
+  },
+  {
+   "t": "2026-11-28T18:08:33Z",
+   "slug": "aec-cfb-cmich-ballst-2026-11-28",
+   "side": "NO",
+   "px": 0.42,
+   "qty": 1.0,
+   "paired_q": 1.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 1.0,
+   "maker_pnl_settled": 0.05,
+   "completers": [
+    {
+     "t": 1795889324.878642,
+     "px": 0.53,
+     "q": 1.0,
+     "dt_s": 11.7
+    }
+   ],
+   "seen_late_s": 4.7,
+   "L0.5": null,
+   "L2.0": null,
+   "L5.0": null,
+   "Lreal": null,
+   "Lprefill_bound": null
+  },
+  {
+   "t": "2026-11-28T18:08:33Z",
+   "slug": "aec-cfb-cmich-ballst-2026-11-28",
+   "side": "NO",
+   "px": 0.41,
+   "qty": 1.0,
+   "paired_q": 1.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 1.0,
+   "maker_pnl_settled": 0.125,
+   "completers": [
+    {
+     "t": 1795889374.887742,
+     "px": 0.465,
+     "q": 1.0,
+     "dt_s": 61.4
+    }
+   ],
+   "seen_late_s": 4.9,
+   "L0.5": null,
+   "L2.0": null,
+   "L5.0": null,
+   "Lreal": null,
+   "Lprefill_bound": null
+  },
+  {
+   "t": "2026-11-28T23:07:37Z",
+   "slug": "aec-cfb-tulane-sfl-2026-11-28",
+   "side": "NO",
+   "px": 0.575,
+   "qty": 2.0,
+   "paired_q": 2.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 0.0,
+   "maker_pnl_settled": 0.1,
+   "completers": [
+    {
+     "t": 1795907553.144962,
+     "px": 0.39,
+     "q": 1.0,
+     "dt_s": 296.0
+    },
+    {
+     "t": 1795907591.144206,
+     "px": 0.36,
+     "q": 1.0,
+     "dt_s": 334.0
+    }
+   ],
+   "seen_late_s": 1.0,
+   "L0.5": {
+    "tier": "T2_botlog",
+    "obs_after_s": 3.52,
+    "opp_levels": [
+     [
+      0.425,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.015,
+    "taker_pnl": -0.03,
+    "taker_pnl_rebate70": -0.009,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 3.52,
+    "opp_levels": [
+     [
+      0.425,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.015,
+    "taker_pnl": -0.03,
+    "taker_pnl_rebate70": -0.009,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 7.81,
+    "opp_levels": [
+     [
+      0.425,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.015,
+    "taker_pnl": -0.03,
+    "taker_pnl_rebate70": -0.009,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": {
+    "tier": "T2_botlog",
+    "obs_after_s": 3.52,
+    "opp_levels": [
+     [
+      0.425,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.015,
+    "taker_pnl": -0.03,
+    "taker_pnl_rebate70": -0.009,
+    "unfilled_at_depth": 0.0
+   },
+   "Lprefill_bound": {
+    "tier": "T2_prefill_bound",
+    "obs_after_s": -2.55,
+    "opp_levels": [
+     [
+      0.4,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.99,
+    "taker_pnl": 0.02,
+    "taker_pnl_rebate70": 0.041,
+    "unfilled_at_depth": 0.0
+   }
+  },
+  {
+   "t": "2026-11-28T23:21:44Z",
+   "slug": "aec-cfb-okl-missr-2026-11-28",
+   "side": "NO",
+   "px": 0.535,
+   "qty": 2.0,
+   "paired_q": 2.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 1.0,
+   "maker_pnl_settled": 0.06,
+   "completers": [
+    {
+     "t": 1795909822.157938,
+     "px": 0.435,
+     "q": 1.0,
+     "dt_s": 1717.4
+    },
+    {
+     "t": 1795911461.600999,
+     "px": 0.435,
+     "q": 1.0,
+     "dt_s": 3356.8
+    }
+   ],
+   "seen_late_s": 2.9,
+   "L0.5": {
+    "tier": "T2_botlog",
+    "obs_after_s": 0.91,
+    "opp_levels": [
+     [
+      0.455,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.005,
+    "taker_pnl": -0.01,
+    "taker_pnl_rebate70": 0.011,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 11.48,
+    "opp_levels": [
+     [
+      0.455,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.005,
+    "taker_pnl": -0.01,
+    "taker_pnl_rebate70": 0.011,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 11.48,
+    "opp_levels": [
+     [
+      0.455,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.005,
+    "taker_pnl": -0.01,
+    "taker_pnl_rebate70": 0.011,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": {
+    "tier": "T2_botlog",
+    "obs_after_s": 11.48,
+    "opp_levels": [
+     [
+      0.455,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.005,
+    "taker_pnl": -0.01,
+    "taker_pnl_rebate70": 0.011,
+    "unfilled_at_depth": 0.0
+   },
+   "Lprefill_bound": {
+    "tier": "T2_prefill_bound",
+    "obs_after_s": -2.92,
+    "opp_levels": [
+     [
+      0.445,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.995,
+    "taker_pnl": 0.01,
+    "taker_pnl_rebate70": 0.031,
+    "unfilled_at_depth": 0.0
+   }
+  },
+  {
+   "t": "2026-11-29T00:19:36Z",
+   "slug": "aec-cfb-sdst-washst-2026-11-28",
+   "side": "NO",
+   "px": 0.51,
+   "qty": 2.0,
+   "paired_q": 2.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 0.0,
+   "maker_pnl_settled": 0.06,
+   "completers": [
+    {
+     "t": 1795911586.536784,
+     "px": 0.46,
+     "q": 2.0,
+     "dt_s": 10.2
+    }
+   ],
+   "seen_late_s": 1.3,
+   "L0.5": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.49,
+    "opp_levels": [
+     [
+      0.465,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.99,
+    "taker_pnl": 0.02,
+    "taker_pnl_rebate70": 0.041,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.49,
+    "opp_levels": [
+     [
+      0.465,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.99,
+    "taker_pnl": 0.02,
+    "taker_pnl_rebate70": 0.041,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.49,
+    "opp_levels": [
+     [
+      0.465,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.99,
+    "taker_pnl": 0.02,
+    "taker_pnl_rebate70": 0.041,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.49,
+    "opp_levels": [
+     [
+      0.465,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.99,
+    "taker_pnl": 0.02,
+    "taker_pnl_rebate70": 0.041,
+    "unfilled_at_depth": 0.0
+   },
+   "Lprefill_bound": null
+  },
+  {
+   "t": "2026-11-29T00:55:27Z",
+   "slug": "aec-cfb-kan-okst-2026-11-28",
+   "side": "YES",
+   "px": 0.485,
+   "qty": 1.0,
+   "paired_q": 1.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 0.0,
+   "maker_pnl_settled": 0.03,
+   "completers": [
+    {
+     "t": 1795920121.017084,
+     "px": 0.485,
+     "q": 1.0,
+     "dt_s": 6393.4
+    }
+   ],
+   "seen_late_s": 0.4,
+   "L0.5": {
+    "tier": "T2_botlog",
+    "obs_after_s": 2.17,
+    "opp_levels": [
+     [
+      0.53,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.035,
+    "taker_pnl": -0.035,
+    "taker_pnl_rebate70": -0.021,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 2.17,
+    "opp_levels": [
+     [
+      0.53,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.035,
+    "taker_pnl": -0.035,
+    "taker_pnl_rebate70": -0.021,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 12.91,
+    "opp_levels": [
+     [
+      0.525,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.03,
+    "taker_pnl": -0.03,
+    "taker_pnl_rebate70": -0.016,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": {
+    "tier": "T2_botlog",
+    "obs_after_s": 2.17,
+    "opp_levels": [
+     [
+      0.53,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.035,
+    "taker_pnl": -0.035,
+    "taker_pnl_rebate70": -0.021,
+    "unfilled_at_depth": 0.0
+   },
+   "Lprefill_bound": {
+    "tier": "T2_prefill_bound",
+    "obs_after_s": -4.46,
+    "opp_levels": [
+     [
+      0.5,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.005,
+    "taker_pnl": -0.005,
+    "taker_pnl_rebate70": 0.009,
+    "unfilled_at_depth": 0.0
+   }
+  },
+  {
+   "t": "2026-11-29T05:31:56Z",
+   "slug": "aec-cfb-sacst-hawaii-2026-11-28",
+   "side": "NO",
+   "px": 0.655,
+   "qty": 2.0,
+   "paired_q": 2.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 0.0,
+   "maker_pnl_settled": 0.04,
+   "completers": [
+    {
+     "t": 1795931850.509093,
+     "px": 0.315,
+     "q": 1.0,
+     "dt_s": 1533.7
+    },
+    {
+     "t": 1795931972.531399,
+     "px": 0.335,
+     "q": 1.0,
+     "dt_s": 1655.7
+    }
+   ],
+   "seen_late_s": 0.5,
+   "L0.5": {
+    "tier": "T2_botlog",
+    "obs_after_s": 3.79,
+    "opp_levels": [
+     [
+      0.375,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.045,
+    "taker_pnl": -0.09,
+    "taker_pnl_rebate70": -0.069,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 3.79,
+    "opp_levels": [
+     [
+      0.375,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.045,
+    "taker_pnl": -0.09,
+    "taker_pnl_rebate70": -0.069,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 5.8,
+    "opp_levels": [
+     [
+      0.34,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.01,
+    "taker_pnl": -0.02,
+    "taker_pnl_rebate70": 0.001,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": {
+    "tier": "T2_botlog",
+    "obs_after_s": 3.79,
+    "opp_levels": [
+     [
+      0.375,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.045,
+    "taker_pnl": -0.09,
+    "taker_pnl_rebate70": -0.069,
+    "unfilled_at_depth": 0.0
+   },
+   "Lprefill_bound": {
+    "tier": "T2_prefill_bound",
+    "obs_after_s": -2.65,
+    "opp_levels": [
+     [
+      0.325,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.995,
+    "taker_pnl": 0.01,
+    "taker_pnl_rebate70": 0.031,
+    "unfilled_at_depth": 0.0
+   }
+  },
+  {
+   "t": "2026-11-29T05:59:12Z",
+   "slug": "aec-cfb-sacst-hawaii-2026-11-28",
+   "side": "NO",
+   "px": 0.585,
+   "qty": 1.0,
+   "paired_q": 1.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 0.0,
+   "maker_pnl_settled": 0.08,
+   "completers": [
+    {
+     "t": 1795932114.198101,
+     "px": 0.335,
+     "q": 1.0,
+     "dt_s": 161.3
+    }
+   ],
+   "seen_late_s": 0.8,
+   "L0.5": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.31,
+    "opp_levels": [
+     [
+      0.415,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.02,
+    "taker_pnl": -0.02,
+    "taker_pnl_rebate70": -0.006,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.31,
+    "opp_levels": [
+     [
+      0.415,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.02,
+    "taker_pnl": -0.02,
+    "taker_pnl_rebate70": -0.006,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.31,
+    "opp_levels": [
+     [
+      0.415,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.02,
+    "taker_pnl": -0.02,
+    "taker_pnl_rebate70": -0.006,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.31,
+    "opp_levels": [
+     [
+      0.415,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.02,
+    "taker_pnl": -0.02,
+    "taker_pnl_rebate70": -0.006,
+    "unfilled_at_depth": 0.0
+   },
+   "Lprefill_bound": {
+    "tier": "T2_prefill_bound",
+    "obs_after_s": -8.26,
+    "opp_levels": [
+     [
+      0.37,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.975,
+    "taker_pnl": 0.025,
+    "taker_pnl_rebate70": 0.039,
+    "unfilled_at_depth": 0.0
+   }
+  },
+  {
+   "t": "2026-11-29T19:16:19Z",
+   "slug": "aec-nhl-min-chi-2026-11-29",
+   "side": "YES",
+   "px": 0.64,
+   "qty": 1.0,
+   "paired_q": 1.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 0.0,
+   "maker_pnl_settled": 0.03,
+   "completers": [
+    {
+     "t": 1795986786.480468,
+     "px": 0.33,
+     "q": 1.0,
+     "dt_s": 7007.4
+    }
+   ],
+   "seen_late_s": 4.0,
+   "L0.5": {
+    "tier": "T2_botlog",
+    "obs_after_s": 5.59,
+    "opp_levels": [
+     [
+      0.46,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.12,
+    "taker_pnl": -0.12,
+    "taker_pnl_rebate70": -0.106,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 5.59,
+    "opp_levels": [
+     [
+      0.46,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.12,
+    "taker_pnl": -0.12,
+    "taker_pnl_rebate70": -0.106,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 5.59,
+    "opp_levels": [
+     [
+      0.46,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.12,
+    "taker_pnl": -0.12,
+    "taker_pnl_rebate70": -0.106,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": {
+    "tier": "T2_botlog",
+    "obs_after_s": 5.59,
+    "opp_levels": [
+     [
+      0.46,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.12,
+    "taker_pnl": -0.12,
+    "taker_pnl_rebate70": -0.106,
+    "unfilled_at_depth": 0.0
+   },
+   "Lprefill_bound": {
+    "tier": "T2_prefill_bound",
+    "obs_after_s": -4.77,
+    "opp_levels": [
+     [
+      0.33,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.99,
+    "taker_pnl": 0.01,
+    "taker_pnl_rebate70": 0.024,
+    "unfilled_at_depth": 0.0
+   }
+  },
+  {
+   "t": "2026-11-30T00:24:43Z",
+   "slug": "aec-nba-den-tor-2026-11-29",
+   "side": "YES",
+   "px": 0.55,
+   "qty": 1.0,
+   "paired_q": 1.0,
+   "unpaired_q": 0.0,
+   "settle_yes": 0.0,
+   "maker_pnl_settled": 0.03,
+   "completers": [
+    {
+     "t": 1795998432.743029,
+     "px": 0.42,
+     "q": 1.0,
+     "dt_s": 149.5
+    }
+   ],
+   "seen_late_s": 0.9,
+   "L0.5": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.29,
+    "opp_levels": [
+     [
+      0.47,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.04,
+    "taker_pnl": -0.04,
+    "taker_pnl_rebate70": -0.026,
+    "unfilled_at_depth": 0.0
+   },
+   "L2.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.29,
+    "opp_levels": [
+     [
+      0.47,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.04,
+    "taker_pnl": -0.04,
+    "taker_pnl_rebate70": -0.026,
+    "unfilled_at_depth": 0.0
+   },
+   "L5.0": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.29,
+    "opp_levels": [
+     [
+      0.47,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.04,
+    "taker_pnl": -0.04,
+    "taker_pnl_rebate70": -0.026,
+    "unfilled_at_depth": 0.0
+   },
+   "Lreal": {
+    "tier": "T2_botlog",
+    "obs_after_s": 6.29,
+    "opp_levels": [
+     [
+      0.47,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 1.04,
+    "taker_pnl": -0.04,
+    "taker_pnl_rebate70": -0.026,
+    "unfilled_at_depth": 0.0
+   },
+   "Lprefill_bound": {
+    "tier": "T2_prefill_bound",
+    "obs_after_s": -3.72,
+    "opp_levels": [
+     [
+      0.42,
+      null
+     ]
+    ],
+    "pair_cost_incl_fee": 0.99,
+    "taker_pnl": 0.01,
+    "taker_pnl_rebate70": 0.024,
+    "unfilled_at_depth": 0.0
+   }
+  }
+ ],
+ "all_units_compact": [
+  [
+   "2026-11-22T01:25:20Z",
+   "aec-cfb-utsa-uab-2026-11-21",
+   "NO",
+   0.35,
+   5.0,
+   5.0,
+   0.15,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-22T01:26:37Z",
+   "aec-nba-lac-dal-2026-11-21",
+   "NO",
+   0.57,
+   5.0,
+   5.0,
+   0.2,
+   {
+    "0.5": [
+     "T2_botlog",
+     9.73,
+     0.46
+    ],
+    "2.0": [
+     "T2_botlog",
+     9.73,
+     0.46
+    ],
+    "5.0": [
+     "T2_botlog",
+     9.73,
+     0.46
+    ],
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-22T14:09:27Z",
+   "atc-sea-bol-udi-2026-11-22-bol",
+   "NO",
+   0.47,
+   2.0,
+   2.0,
+   0.08,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-22T14:12:31Z",
+   "atc-sea-sas-gen-2026-11-22-gen",
+   "NO",
+   0.66,
+   2.0,
+   0.0,
+   -1.32,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-22T14:24:26Z",
+   "atc-sea-bol-udi-2026-11-22-bol",
+   "YES",
+   0.45,
+   2.0,
+   2.0,
+   0.08,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-22T14:28:39Z",
+   "atc-sea-bol-udi-2026-11-22-bol",
+   "YES",
+   0.43,
+   2.0,
+   2.0,
+   0.12,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-22T14:28:43Z",
+   "atc-sea-sas-gen-2026-11-22-gen",
+   "NO",
+   0.68,
+   2.0,
+   0.0,
+   -1.36,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-22T21:36:23Z",
+   "aec-nba-det-atl-2026-11-22",
+   "YES",
+   0.57,
+   2.0,
+   2.0,
+   0.1,
+   {
+    "0.5": [
+     "T2_botlog",
+     2.64,
+     0.47
+    ],
+    "2.0": [
+     "T2_botlog",
+     2.64,
+     0.47
+    ],
+    "5.0": [
+     "T2_botlog",
+     7.73,
+     0.47
+    ],
+    "real": null,
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -1.67,
+     0.42
+    ]
+   }
+  ],
+  [
+   "2026-11-22T21:57:03Z",
+   "aec-nba-det-atl-2026-11-22",
+   "YES",
+   0.55,
+   2.0,
+   2.0,
+   0.08,
+   {
+    "0.5": [
+     "T1_tape",
+     5.47,
+     0.51
+    ],
+    "2.0": [
+     "T1_tape",
+     5.47,
+     0.51
+    ],
+    "5.0": [
+     "T1_tape",
+     5.47,
+     0.51
+    ],
+    "real": null,
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -4.69,
+     0.44
+    ]
+   }
+  ],
+  [
+   "2026-11-22T22:00:02Z",
+   "aec-nba-det-atl-2026-11-22",
+   "YES",
+   0.58,
+   2.0,
+   2.0,
+   0.04,
+   {
+    "0.5": [
+     "T2_botlog",
+     5.71,
+     0.43
+    ],
+    "2.0": [
+     "T2_botlog",
+     5.71,
+     0.43
+    ],
+    "5.0": [
+     "T2_botlog",
+     5.71,
+     0.43
+    ],
+    "real": null,
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -0.89,
+     0.38
+    ]
+   }
+  ],
+  [
+   "2026-11-22T22:10:23Z",
+   "aec-nba-det-atl-2026-11-22",
+   "NO",
+   0.23,
+   2.0,
+   2.0,
+   0.32,
+   {
+    "0.5": [
+     "T2_botlog",
+     6.43,
+     0.85
+    ],
+    "2.0": [
+     "T2_botlog",
+     6.43,
+     0.85
+    ],
+    "5.0": [
+     "T2_botlog",
+     6.43,
+     0.85
+    ],
+    "real": null,
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -4.94,
+     0.76
+    ]
+   }
+  ],
+  [
+   "2026-11-23T17:15:26Z",
+   "aec-atp-robstr-tiaper-2026-11-23",
+   "YES",
+   0.66,
+   2.0,
+   2.0,
+   0.1,
+   {
+    "0.5": [
+     "T2_botlog",
+     5.01,
+     0.36
+    ],
+    "2.0": [
+     "T2_botlog",
+     5.01,
+     0.36
+    ],
+    "5.0": [
+     "T2_botlog",
+     5.01,
+     0.36
+    ],
+    "real": [
+     "T2_botlog",
+     5.01,
+     0.36
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -6.68,
+     0.33
+    ]
+   }
+  ],
+  [
+   "2026-11-23T17:33:54Z",
+   "aec-atp-karpol-benwei-2026-11-23",
+   "YES",
+   0.65,
+   1.0,
+   1.0,
+   0.04,
+   {
+    "0.5": [
+     "T2_botlog",
+     6.27,
+     0.36
+    ],
+    "2.0": [
+     "T2_botlog",
+     6.27,
+     0.36
+    ],
+    "5.0": [
+     "T2_botlog",
+     6.27,
+     0.36
+    ],
+    "real": [
+     "T2_botlog",
+     6.27,
+     0.36
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -6.26,
+     0.34
+    ]
+   }
+  ],
+  [
+   "2026-11-23T17:54:10Z",
+   "aec-atp-gabdeb-sankop-2026-11-23",
+   "YES",
+   0.66,
+   2.0,
+   2.0,
+   0.06,
+   {
+    "0.5": [
+     "T2_botlog",
+     1.9,
+     0.35
+    ],
+    "2.0": null,
+    "5.0": [
+     "T2_botlog",
+     12.63,
+     0.35
+    ],
+    "real": [
+     "T2_botlog",
+     1.9,
+     0.35
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -7.75,
+     0.33
+    ]
+   }
+  ],
+  [
+   "2026-11-23T18:10:03Z",
+   "aec-atp-gabdeb-sankop-2026-11-23",
+   "YES",
+   0.61,
+   2.0,
+   2.0,
+   0.13,
+   {
+    "0.5": [
+     "T2_botlog",
+     7.23,
+     0.4
+    ],
+    "2.0": [
+     "T2_botlog",
+     7.23,
+     0.4
+    ],
+    "5.0": [
+     "T2_botlog",
+     7.23,
+     0.4
+    ],
+    "real": [
+     "T2_botlog",
+     7.23,
+     0.4
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -10.59,
+     0.38
+    ]
+   }
+  ],
+  [
+   "2026-11-24T02:14:09Z",
+   "aec-atp-cescru-joagui-2026-11-23",
+   "YES",
+   0.31,
+   1.0,
+   1.0,
+   0.03,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-24T17:02:40Z",
+   "aec-atp-matsca-wisabd-2026-11-24",
+   "YES",
+   0.55,
+   1.0,
+   1.0,
+   0.06,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-24T17:11:43Z",
+   "aec-atp-juaoso-olibon-2026-11-23",
+   "YES",
+   0.57,
+   1.0,
+   1.0,
+   0.04,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-24T18:25:59Z",
+   "aec-atp-juagom-bengeo-2026-11-23",
+   "NO",
+   0.44,
+   1.0,
+   0.0,
+   -0.44,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-24T18:29:22Z",
+   "aec-atp-samher-yanale-2026-11-23",
+   "NO",
+   0.61,
+   1.0,
+   0.0,
+   -0.61,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-24T21:46:27Z",
+   "aec-atp-axenef-alarub-2026-11-24",
+   "NO",
+   0.45,
+   1.0,
+   0.0,
+   -0.45,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-24T21:55:49Z",
+   "aec-atp-jiecui-benhas-2026-11-22",
+   "YES",
+   0.51,
+   1.0,
+   1.0,
+   0.03,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T00:32:36Z",
+   "aec-setkameua-korvol-kozden-2026-11-25",
+   "YES",
+   0.63,
+   1.0,
+   0.0,
+   -0.63,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T00:45:17Z",
+   "aec-utr-traemm-zylame-2026-11-23",
+   "NO",
+   0.51,
+   1.0,
+   1.0,
+   0.04,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T01:32:10Z",
+   "aec-utr-traemm-zylame-2026-11-23",
+   "NO",
+   0.44,
+   1.0,
+   1.0,
+   0.07,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T01:44:29Z",
+   "aec-utr-traemm-zylame-2026-11-23",
+   "YES",
+   0.39,
+   1.0,
+   1.0,
+   0.09,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T02:14:01Z",
+   "aec-utr-traemm-zylame-2026-11-23",
+   "NO",
+   0.41,
+   1.0,
+   1.0,
+   0.08,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T02:16:53Z",
+   "aec-utr-traemm-zylame-2026-11-23",
+   "NO",
+   0.39,
+   1.0,
+   1.0,
+   0.1,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T03:22:30Z",
+   "aec-utr-carjem-caltes-2026-11-23",
+   "NO",
+   0.45,
+   1.0,
+   0.0,
+   -0.45,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T03:26:39Z",
+   "aec-utr-carjem-caltes-2026-11-23",
+   "NO",
+   0.45,
+   1.0,
+   0.0,
+   -0.45,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T14:06:24Z",
+   "aec-utr-gubtri-mcdcia-2026-11-23",
+   "NO",
+   0.3,
+   1.0,
+   0.97,
+   0.0201,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T14:15:47Z",
+   "aec-setkameua-shyole-tymole-2026-11-25",
+   "NO",
+   0.36,
+   1.0,
+   0.0,
+   -0.36,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T14:17:19Z",
+   "aec-utr-gubtri-mcdcia-2026-11-23",
+   "NO",
+   0.3,
+   1.0,
+   0.0,
+   -0.3,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T14:23:39Z",
+   "aec-utr-viebru-jarnic-2026-11-24",
+   "NO",
+   0.62,
+   1.0,
+   1.0,
+   0.04,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T14:24:02Z",
+   "aec-utr-dolhey-monmic-2026-11-24",
+   "YES",
+   0.28,
+   1.0,
+   1.0,
+   0.04,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T14:32:43Z",
+   "aec-utr-dolhey-monmic-2026-11-24",
+   "YES",
+   0.3,
+   1.0,
+   0.0,
+   -0.3,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T16:32:51Z",
+   "aec-atp-joagui-lucamb-2026-11-25",
+   "YES",
+   0.42,
+   2.0,
+   0.0,
+   -0.84,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T16:37:24Z",
+   "aec-atp-matalm-carzar-2026-11-22",
+   "NO",
+   0.39,
+   1.0,
+   1.0,
+   0.03,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T18:33:00Z",
+   "aec-utr-ciugab-mentad-2026-11-24",
+   "NO",
+   0.89,
+   2.0,
+   0.0,
+   0.22,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T18:40:57Z",
+   "aec-utr-garcar-borvic-2026-11-23",
+   "YES",
+   0.66,
+   2.0,
+   0.0,
+   -1.32,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T18:40:57Z",
+   "aec-utr-garcar-borvic-2026-11-23",
+   "YES",
+   0.64,
+   2.0,
+   0.0,
+   -1.28,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T23:47:07Z",
+   "aec-utr-quioli-kimeli-2026-11-23",
+   "YES",
+   0.46,
+   1.0,
+   1.0,
+   0.05,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-25T23:47:07Z",
+   "aec-utr-quioli-kimeli-2026-11-23",
+   "YES",
+   0.45,
+   1.0,
+   1.0,
+   0.09,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-26T00:41:03Z",
+   "aec-setkameua-slomyk-fasiva-2026-11-26",
+   "YES",
+   0.5,
+   1.68,
+   1.0,
+   0.37,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-26T00:41:32Z",
+   "aec-setkameua-slomyk-fasiva-2026-11-26",
+   "YES",
+   0.5,
+   1.5,
+   0.0,
+   0.75,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-26T01:05:10Z",
+   "aec-atp-jaskub-carove-2026-11-25",
+   "YES",
+   0.43,
+   2.0,
+   1.0,
+   -0.41,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-26T01:05:10Z",
+   "aec-atp-jaskub-carove-2026-11-25",
+   "YES",
+   0.41,
+   2.0,
+   0.0,
+   -0.82,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-26T01:50:03Z",
+   "aec-atpdb-delanedelane-falcksuarez-2026-11-25",
+   "NO",
+   0.54,
+   0.34,
+   0.34,
+   0.0476,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-26T21:17:45Z",
+   "aec-atpdb-alvvalflores-alvesperez-2026-11-26",
+   "NO",
+   0.3,
+   2.0,
+   2.0,
+   0.05,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-26T21:17:45Z",
+   "aec-atpdb-alvvalflores-alvesperez-2026-11-26",
+   "NO",
+   0.28,
+   2.0,
+   2.0,
+   0.12,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-26T21:17:45Z",
+   "aec-atpdb-alvvalflores-alvesperez-2026-11-26",
+   "NO",
+   0.26,
+   2.0,
+   0.0,
+   -0.52,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-26T23:51:56Z",
+   "aec-setkameua-kobvit-khaser-2026-11-27",
+   "YES",
+   0.48,
+   1.0,
+   1.0,
+   0.28,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T00:46:34Z",
+   "aec-setkameua-paryur-stoole-2026-11-27",
+   "NO",
+   0.47,
+   2.0,
+   0.0,
+   -0.94,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T00:46:34Z",
+   "aec-setkameua-paryur-stoole-2026-11-27",
+   "NO",
+   0.45,
+   1.72,
+   0.0,
+   -0.774,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T00:47:52Z",
+   "aec-atp-timleg-karpol-2026-11-25",
+   "YES",
+   0.49,
+   2.0,
+   2.0,
+   0.07,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T00:47:52Z",
+   "aec-atp-timleg-karpol-2026-11-25",
+   "YES",
+   0.48,
+   2.0,
+   2.0,
+   0.11,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T00:48:15Z",
+   "aec-setkameua-paryur-stoole-2026-11-27",
+   "NO",
+   0.47,
+   1.73,
+   0.0,
+   -0.8131,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T00:48:35Z",
+   "aec-setkameua-paryur-stoole-2026-11-27",
+   "NO",
+   0.45,
+   1.75,
+   0.0,
+   -0.7875,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T00:57:03Z",
+   "aec-setkameua-savvol-hryevh-2026-11-27",
+   "NO",
+   0.49,
+   2.0,
+   1.0,
+   -0.49,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T00:57:03Z",
+   "aec-setkameua-savvol-hryevh-2026-11-27",
+   "NO",
+   0.47,
+   2.0,
+   0.0,
+   -0.94,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T00:57:03Z",
+   "aec-setkameua-savvol-hryevh-2026-11-27",
+   "NO",
+   0.45,
+   1.19,
+   0.0,
+   -0.5355,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T00:57:33Z",
+   "aec-setkameua-kuzdmy-kurole-2026-11-27",
+   "YES",
+   0.47,
+   1.0,
+   1.0,
+   0.06,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T01:00:07Z",
+   "aec-setkameua-kuzdmy-kurole-2026-11-27",
+   "YES",
+   0.46,
+   1.0,
+   1.0,
+   0.13,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T02:30:37Z",
+   "aec-setkameua-sydvik-dunvol-2026-11-27",
+   "YES",
+   0.47,
+   1.0,
+   1.0,
+   0.01,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T02:30:37Z",
+   "aec-setkameua-sydvik-dunvol-2026-11-27",
+   "YES",
+   0.45,
+   1.0,
+   1.0,
+   0.032,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T02:30:37Z",
+   "aec-setkameua-sydvik-dunvol-2026-11-27",
+   "YES",
+   0.43,
+   0.45,
+   0.45,
+   0.0225,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T02:31:38Z",
+   "aec-setkameua-paryur-stoole-2026-11-27",
+   "NO",
+   0.47,
+   1.0,
+   0.0,
+   -0.47,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T02:31:38Z",
+   "aec-setkameua-paryur-stoole-2026-11-27",
+   "NO",
+   0.45,
+   0.75,
+   0.0,
+   -0.3375,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T03:55:05Z",
+   "aec-setkameua-sydvik-dunvol-2026-11-27",
+   "YES",
+   0.41,
+   1.0,
+   1.0,
+   0.07,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T03:55:37Z",
+   "aec-setkameua-savvol-hryevh-2026-11-27",
+   "NO",
+   0.4,
+   0.5,
+   0.0,
+   -0.2,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T04:01:47Z",
+   "aec-setkameua-kolval-volyur-2026-11-27",
+   "YES",
+   0.47,
+   1.0,
+   1.0,
+   0.03,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T05:42:44Z",
+   "aec-setkameua-savvol-hryevh-2026-11-27",
+   "NO",
+   0.39,
+   1.0,
+   0.0,
+   -0.39,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-27T14:01:03Z",
+   "aec-setkameua-kohboh-zendmy-2026-11-27",
+   "NO",
+   0.3,
+   2.0,
+   2.0,
+   0.1575,
+   {
+    "0.5": [
+     "T2_botlog",
+     1.29,
+     0.69
+    ],
+    "2.0": [
+     "T2_botlog",
+     9.04,
+     0.73
+    ],
+    "5.0": [
+     "T2_botlog",
+     9.04,
+     0.73
+    ],
+    "real": [
+     "T2_botlog",
+     9.04,
+     0.73
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -5.53,
+     0.69
+    ]
+   }
+  ],
+  [
+   "2026-11-27T14:24:26Z",
+   "aec-atpdb-fominkrutyk-ovcharwhiteh-2026-11-27",
+   "YES",
+   0.4,
+   2.0,
+   2.0,
+   0.07,
+   {
+    "0.5": [
+     "T2_botlog",
+     0.83,
+     0.59
+    ],
+    "2.0": [
+     "T2_botlog",
+     6.47,
+     0.59
+    ],
+    "5.0": [
+     "T2_botlog",
+     6.47,
+     0.59
+    ],
+    "real": [
+     "T2_botlog",
+     7.49,
+     0.65
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -1.65,
+     0.59
+    ]
+   }
+  ],
+  [
+   "2026-11-27T21:14:52Z",
+   "aec-wtadb-brancaoz-mcgiffosborn-2026-11-27",
+   "NO",
+   0.36,
+   2.0,
+   2.0,
+   0.06,
+   {
+    "0.5": null,
+    "2.0": [
+     "T2_botlog",
+     10.86,
+     0.67
+    ],
+    "5.0": [
+     "T2_botlog",
+     10.86,
+     0.67
+    ],
+    "real": [
+     "T2_botlog",
+     10.86,
+     0.67
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -5.22,
+     0.63
+    ]
+   }
+  ],
+  [
+   "2026-11-28T01:45:57Z",
+   "aec-atpdb-aregonreyvar-ambroggomez-2026-11-27",
+   "NO",
+   0.38,
+   1.0,
+   1.0,
+   0.03,
+   {
+    "0.5": [
+     "T2_botlog",
+     1.34,
+     0.68
+    ],
+    "2.0": [
+     "T2_botlog",
+     8.98,
+     0.68
+    ],
+    "5.0": [
+     "T2_botlog",
+     8.98,
+     0.68
+    ],
+    "real": [
+     "T2_botlog",
+     8.98,
+     0.68
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -2.82,
+     0.61
+    ]
+   }
+  ],
+  [
+   "2026-11-28T02:03:27Z",
+   "aec-setkameua-bokrom-priser-2026-11-28",
+   "YES",
+   0.46,
+   1.55,
+   1.55,
+   0.052,
+   {
+    "0.5": [
+     "T2_botlog",
+     9.57,
+     0.61
+    ],
+    "2.0": [
+     "T2_botlog",
+     9.57,
+     0.61
+    ],
+    "5.0": [
+     "T2_botlog",
+     9.57,
+     0.61
+    ],
+    "real": [
+     "T2_botlog",
+     9.57,
+     0.61
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -3.59,
+     0.53
+    ]
+   }
+  ],
+  [
+   "2026-11-28T02:11:09Z",
+   "aec-setkameua-masyev-cherom-2026-11-28",
+   "YES",
+   0.53,
+   2.0,
+   2.0,
+   0.1016,
+   {
+    "0.5": [
+     "T2_botlog",
+     1.95,
+     0.53
+    ],
+    "2.0": null,
+    "5.0": [
+     "T2_botlog",
+     13.21,
+     0.46
+    ],
+    "real": [
+     "T2_botlog",
+     1.95,
+     0.53
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -2.85,
+     0.46
+    ]
+   }
+  ],
+  [
+   "2026-11-28T02:13:57Z",
+   "aec-setkameua-masyev-cherom-2026-11-28",
+   "YES",
+   0.53,
+   1.0,
+   1.0,
+   0.1008,
+   {
+    "0.5": [
+     "T2_botlog",
+     7.65,
+     0.5
+    ],
+    "2.0": [
+     "T2_botlog",
+     7.65,
+     0.5
+    ],
+    "5.0": [
+     "T2_botlog",
+     7.65,
+     0.5
+    ],
+    "real": [
+     "T2_botlog",
+     7.65,
+     0.5
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -4.5,
+     0.46
+    ]
+   }
+  ],
+  [
+   "2026-11-28T02:16:33Z",
+   "aec-setkameua-plivol-kovnaz-2026-11-28",
+   "YES",
+   0.41,
+   2.0,
+   2.0,
+   0.06,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": [
+     "T2_botlog",
+     12.33,
+     0.67
+    ],
+    "real": [
+     "T2_botlog",
+     12.33,
+     0.67
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -4.46,
+     0.58
+    ]
+   }
+  ],
+  [
+   "2026-11-28T02:26:27Z",
+   "aec-setkameua-beldmy-kvaiho-2026-11-28",
+   "YES",
+   0.39,
+   0.55,
+   0.0,
+   -0.2145,
+   {
+    "0.5": [
+     "T2_botlog",
+     6.49,
+     0.62
+    ],
+    "2.0": [
+     "T2_botlog",
+     6.49,
+     0.62
+    ],
+    "5.0": [
+     "T2_botlog",
+     6.49,
+     0.62
+    ],
+    "real": [
+     "T2_botlog",
+     6.49,
+     0.62
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -1.78,
+     0.6
+    ]
+   }
+  ],
+  [
+   "2026-11-28T02:27:32Z",
+   "aec-setkameua-beldmy-kvaiho-2026-11-28",
+   "YES",
+   0.37,
+   0.75,
+   0.0,
+   -0.2775,
+   {
+    "0.5": [
+     "T2_botlog",
+     0.64,
+     0.63
+    ],
+    "2.0": [
+     "T2_botlog",
+     5.03,
+     0.63
+    ],
+    "5.0": [
+     "T2_botlog",
+     5.03,
+     0.63
+    ],
+    "real": [
+     "T2_botlog",
+     12.01,
+     0.63
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -0.42,
+     0.62
+    ]
+   }
+  ],
+  [
+   "2026-11-28T02:36:09Z",
+   "aec-setkameua-makyar-karole-2026-11-28",
+   "NO",
+   0.51,
+   1.0,
+   0.0,
+   -0.51,
+   {
+    "0.5": [
+     "T2_botlog",
+     6.01,
+     0.48
+    ],
+    "2.0": [
+     "T2_botlog",
+     6.01,
+     0.48
+    ],
+    "5.0": [
+     "T2_botlog",
+     6.01,
+     0.48
+    ],
+    "real": [
+     "T2_botlog",
+     12.5,
+     0.48
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -0.28,
+     0.48
+    ]
+   }
+  ],
+  [
+   "2026-11-28T02:37:08Z",
+   "aec-setkameua-makyar-karole-2026-11-28",
+   "NO",
+   0.5,
+   1.0,
+   0.0,
+   -0.5,
+   {
+    "0.5": null,
+    "2.0": [
+     "T2_botlog",
+     11.61,
+     0.5
+    ],
+    "5.0": [
+     "T2_botlog",
+     11.61,
+     0.5
+    ],
+    "real": [
+     "T2_botlog",
+     11.61,
+     0.5
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -1.1,
+     0.49
+    ]
+   }
+  ],
+  [
+   "2026-11-28T02:37:34Z",
+   "aec-setkameua-makyar-karole-2026-11-28",
+   "NO",
+   0.49,
+   1.0,
+   0.0,
+   -0.49,
+   {
+    "0.5": [
+     "T2_botlog",
+     2.25,
+     0.5
+    ],
+    "2.0": [
+     "T2_botlog",
+     2.25,
+     0.5
+    ],
+    "5.0": [
+     "T2_botlog",
+     9.16,
+     0.65
+    ],
+    "real": [
+     "T2_botlog",
+     9.16,
+     0.65
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -4.18,
+     0.5
+    ]
+   }
+  ],
+  [
+   "2026-11-28T02:39:59Z",
+   "aec-setkameua-beldmy-kvaiho-2026-11-28",
+   "YES",
+   0.37,
+   0.55,
+   0.0,
+   -0.2035,
+   {
+    "0.5": [
+     "T2_botlog",
+     3.04,
+     0.63
+    ],
+    "2.0": [
+     "T2_botlog",
+     3.04,
+     0.63
+    ],
+    "5.0": [
+     "T2_botlog",
+     11.49,
+     0.63
+    ],
+    "real": [
+     "T2_botlog",
+     11.49,
+     0.63
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -3.51,
+     0.62
+    ]
+   }
+  ],
+  [
+   "2026-11-28T02:45:37Z",
+   "aec-setkameua-makyar-karole-2026-11-28",
+   "NO",
+   0.44,
+   0.55,
+   0.0,
+   -0.242,
+   {
+    "0.5": [
+     "T2_botlog",
+     0.94,
+     0.56
+    ],
+    "2.0": null,
+    "5.0": [
+     "T2_botlog",
+     13.95,
+     0.56
+    ],
+    "real": [
+     "T2_botlog",
+     13.95,
+     0.56
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -3.06,
+     0.55
+    ]
+   }
+  ],
+  [
+   "2026-11-28T02:46:32Z",
+   "aec-setkameua-bokrom-priser-2026-11-28",
+   "YES",
+   0.48,
+   0.75,
+   0.75,
+   0.0218,
+   {
+    "0.5": [
+     "T2_botlog",
+     0.94,
+     0.52
+    ],
+    "2.0": null,
+    "5.0": [
+     "T2_botlog",
+     12.22,
+     0.52
+    ],
+    "real": [
+     "T2_botlog",
+     12.22,
+     0.52
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -2.65,
+     0.51
+    ]
+   }
+  ],
+  [
+   "2026-11-28T03:09:32Z",
+   "aec-setkameua-kanden-kotand-2026-11-28",
+   "NO",
+   0.38,
+   1.0,
+   1.0,
+   0.03,
+   {
+    "0.5": [
+     "T2_botlog",
+     0.8,
+     0.65
+    ],
+    "2.0": [
+     "T2_botlog",
+     7.84,
+     0.63
+    ],
+    "5.0": [
+     "T2_botlog",
+     7.84,
+     0.63
+    ],
+    "real": [
+     "T2_botlog",
+     7.84,
+     0.63
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -5.78,
+     0.61
+    ]
+   }
+  ],
+  [
+   "2026-11-28T03:11:02Z",
+   "aec-setkameua-bokrom-priser-2026-11-28",
+   "YES",
+   0.48,
+   1.0,
+   0.0,
+   0.52,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": [
+     "T2_botlog",
+     12.54,
+     0.56
+    ],
+    "real": [
+     "T2_botlog",
+     12.54,
+     0.56
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -3.42,
+     0.51
+    ]
+   }
+  ],
+  [
+   "2026-11-28T17:12:01Z",
+   "aec-cfb-ncst-ncar-2026-11-28",
+   "NO",
+   0.705,
+   1.0,
+   1.0,
+   0.03,
+   {
+    "0.5": [
+     "T2_botlog",
+     1.22,
+     0.3
+    ],
+    "2.0": [
+     "T2_botlog",
+     2.68,
+     0.285
+    ],
+    "5.0": [
+     "T2_botlog",
+     8.95,
+     0.27
+    ],
+    "real": [
+     "T2_botlog",
+     2.68,
+     0.285
+    ],
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-28T17:29:28Z",
+   "aec-cfb-cmich-ballst-2026-11-28",
+   "YES",
+   0.54,
+   1.0,
+   1.0,
+   0.03,
+   {
+    "0.5": [
+     "T2_botlog",
+     2.74,
+     0.425
+    ],
+    "2.0": [
+     "T2_botlog",
+     2.74,
+     0.425
+    ],
+    "5.0": [
+     "T2_botlog",
+     11.72,
+     0.415
+    ],
+    "real": [
+     "T2_botlog",
+     2.74,
+     0.425
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -4.12,
+     0.44
+    ]
+   }
+  ],
+  [
+   "2026-11-28T18:08:33Z",
+   "aec-cfb-cmich-ballst-2026-11-28",
+   "NO",
+   0.42,
+   1.0,
+   1.0,
+   0.05,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-28T18:08:33Z",
+   "aec-cfb-cmich-ballst-2026-11-28",
+   "NO",
+   0.41,
+   1.0,
+   1.0,
+   0.125,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-28T23:07:37Z",
+   "aec-cfb-tulane-sfl-2026-11-28",
+   "NO",
+   0.575,
+   2.0,
+   2.0,
+   0.1,
+   {
+    "0.5": [
+     "T2_botlog",
+     3.52,
+     0.425
+    ],
+    "2.0": [
+     "T2_botlog",
+     3.52,
+     0.425
+    ],
+    "5.0": [
+     "T2_botlog",
+     7.81,
+     0.425
+    ],
+    "real": [
+     "T2_botlog",
+     3.52,
+     0.425
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -2.55,
+     0.4
+    ]
+   }
+  ],
+  [
+   "2026-11-28T23:21:44Z",
+   "aec-cfb-okl-missr-2026-11-28",
+   "NO",
+   0.535,
+   2.0,
+   2.0,
+   0.06,
+   {
+    "0.5": [
+     "T2_botlog",
+     0.91,
+     0.455
+    ],
+    "2.0": [
+     "T2_botlog",
+     11.48,
+     0.455
+    ],
+    "5.0": [
+     "T2_botlog",
+     11.48,
+     0.455
+    ],
+    "real": [
+     "T2_botlog",
+     11.48,
+     0.455
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -2.92,
+     0.445
+    ]
+   }
+  ],
+  [
+   "2026-11-29T00:19:36Z",
+   "aec-cfb-sdst-washst-2026-11-28",
+   "NO",
+   0.51,
+   2.0,
+   2.0,
+   0.06,
+   {
+    "0.5": [
+     "T2_botlog",
+     6.49,
+     0.465
+    ],
+    "2.0": [
+     "T2_botlog",
+     6.49,
+     0.465
+    ],
+    "5.0": [
+     "T2_botlog",
+     6.49,
+     0.465
+    ],
+    "real": [
+     "T2_botlog",
+     6.49,
+     0.465
+    ],
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-29T00:55:27Z",
+   "aec-cfb-kan-okst-2026-11-28",
+   "YES",
+   0.485,
+   1.0,
+   1.0,
+   0.03,
+   {
+    "0.5": [
+     "T2_botlog",
+     2.17,
+     0.53
+    ],
+    "2.0": [
+     "T2_botlog",
+     2.17,
+     0.53
+    ],
+    "5.0": [
+     "T2_botlog",
+     12.91,
+     0.525
+    ],
+    "real": [
+     "T2_botlog",
+     2.17,
+     0.53
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -4.46,
+     0.5
+    ]
+   }
+  ],
+  [
+   "2026-11-29T05:31:56Z",
+   "aec-cfb-sacst-hawaii-2026-11-28",
+   "NO",
+   0.655,
+   2.0,
+   2.0,
+   0.04,
+   {
+    "0.5": [
+     "T2_botlog",
+     3.79,
+     0.375
+    ],
+    "2.0": [
+     "T2_botlog",
+     3.79,
+     0.375
+    ],
+    "5.0": [
+     "T2_botlog",
+     5.8,
+     0.34
+    ],
+    "real": [
+     "T2_botlog",
+     3.79,
+     0.375
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -2.65,
+     0.325
+    ]
+   }
+  ],
+  [
+   "2026-11-29T05:59:12Z",
+   "aec-cfb-sacst-hawaii-2026-11-28",
+   "NO",
+   0.585,
+   1.0,
+   1.0,
+   0.08,
+   {
+    "0.5": [
+     "T2_botlog",
+     6.31,
+     0.415
+    ],
+    "2.0": [
+     "T2_botlog",
+     6.31,
+     0.415
+    ],
+    "5.0": [
+     "T2_botlog",
+     6.31,
+     0.415
+    ],
+    "real": [
+     "T2_botlog",
+     6.31,
+     0.415
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -8.26,
+     0.37
+    ]
+   }
+  ],
+  [
+   "2026-11-29T18:14:07Z",
+   "aec-nfl-nyg-ind-2026-11-29",
+   "NO",
+   0.4825,
+   1.0,
+   1.0,
+   0.045,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": null
+   }
+  ],
+  [
+   "2026-11-29T19:16:19Z",
+   "aec-nhl-min-chi-2026-11-29",
+   "YES",
+   0.64,
+   1.0,
+   1.0,
+   0.03,
+   {
+    "0.5": [
+     "T2_botlog",
+     5.59,
+     0.46
+    ],
+    "2.0": [
+     "T2_botlog",
+     5.59,
+     0.46
+    ],
+    "5.0": [
+     "T2_botlog",
+     5.59,
+     0.46
+    ],
+    "real": [
+     "T2_botlog",
+     5.59,
+     0.46
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -4.77,
+     0.33
+    ]
+   }
+  ],
+  [
+   "2026-11-30T00:24:43Z",
+   "aec-nba-den-tor-2026-11-29",
+   "YES",
+   0.55,
+   1.0,
+   1.0,
+   0.03,
+   {
+    "0.5": [
+     "T2_botlog",
+     6.29,
+     0.47
+    ],
+    "2.0": [
+     "T2_botlog",
+     6.29,
+     0.47
+    ],
+    "5.0": [
+     "T2_botlog",
+     6.29,
+     0.47
+    ],
+    "real": [
+     "T2_botlog",
+     6.29,
+     0.47
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -3.72,
+     0.42
+    ]
+   }
+  ],
+  [
+   "2026-11-30T11:29:09Z",
+   "aec-setkamecz-vysmar-burvol-2026-11-30",
+   "YES",
+   0.41,
+   0.1,
+   0.0,
+   0.059,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": [
+     "T2_botlog",
+     14.26,
+     0.59
+    ],
+    "real": null,
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -4.21,
+     0.57
+    ]
+   }
+  ],
+  [
+   "2026-11-30T11:32:25Z",
+   "aec-setkamecz-dufjak-sabdav-2026-11-30",
+   "YES",
+   0.41,
+   0.53,
+   0.0,
+   -0.2173,
+   {
+    "0.5": null,
+    "2.0": [
+     "T2_botlog",
+     11.77,
+     0.66
+    ],
+    "5.0": [
+     "T2_botlog",
+     11.77,
+     0.66
+    ],
+    "real": null,
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -4.95,
+     0.57
+    ]
+   }
+  ],
+  [
+   "2026-11-30T12:10:32Z",
+   "aec-setkamecz-kucvik-skyant-2026-11-30",
+   "YES",
+   0.63,
+   1.68,
+   1.68,
+   0.0648,
+   {
+    "0.5": [
+     "T2_botlog",
+     9.86,
+     0.37
+    ],
+    "2.0": [
+     "T2_botlog",
+     9.86,
+     0.37
+    ],
+    "5.0": [
+     "T2_botlog",
+     9.86,
+     0.37
+    ],
+    "real": [
+     "T2_botlog",
+     9.86,
+     0.37
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -5.79,
+     0.37
+    ]
+   }
+  ],
+  [
+   "2026-11-30T16:46:26Z",
+   "aec-wta-darkho-jespon-2026-11-29",
+   "YES",
+   0.27,
+   2.0,
+   0.0,
+   -0.54,
+   {
+    "0.5": [
+     "T2_botlog",
+     3.13,
+     0.74
+    ],
+    "2.0": [
+     "T2_botlog",
+     3.13,
+     0.74
+    ],
+    "5.0": [
+     "T2_botlog",
+     9.82,
+     0.74
+    ],
+    "real": [
+     "T2_botlog",
+     3.13,
+     0.74
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -3.91,
+     0.71
+    ]
+   }
+  ],
+  [
+   "2026-11-30T17:00:22Z",
+   "aec-atp-willei-dieflo-2026-11-30",
+   "NO",
+   0.73,
+   2.0,
+   0.0,
+   0.54,
+   {
+    "0.5": [
+     "T2_botlog",
+     6.35,
+     0.29
+    ],
+    "2.0": [
+     "T2_botlog",
+     6.35,
+     0.29
+    ],
+    "5.0": [
+     "T2_botlog",
+     6.35,
+     0.29
+    ],
+    "real": [
+     "T2_botlog",
+     6.35,
+     0.29
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -3.43,
+     0.25
+    ]
+   }
+  ],
+  [
+   "2026-11-30T17:00:22Z",
+   "aec-atp-willei-dieflo-2026-11-30",
+   "NO",
+   0.72,
+   2.0,
+   0.0,
+   0.56,
+   {
+    "0.5": [
+     "T2_botlog",
+     6.35,
+     0.29
+    ],
+    "2.0": [
+     "T2_botlog",
+     6.35,
+     0.29
+    ],
+    "5.0": [
+     "T2_botlog",
+     6.35,
+     0.29
+    ],
+    "real": [
+     "T2_botlog",
+     6.35,
+     0.29
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -3.52,
+     0.25
+    ]
+   }
+  ],
+  [
+   "2026-11-30T17:52:51Z",
+   "atc-sea-lec-ata-2026-11-30-ata",
+   "NO",
+   0.25,
+   2.0,
+   0.0,
+   -0.5,
+   {
+    "0.5": [
+     "T2_botlog",
+     1.62,
+     0.78
+    ],
+    "2.0": [
+     "T2_botlog",
+     2.14,
+     0.78
+    ],
+    "5.0": [
+     "T2_botlog",
+     6.95,
+     0.74
+    ],
+    "real": [
+     "T2_botlog",
+     1.62,
+     0.78
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -4.21,
+     0.72
+    ]
+   }
+  ],
+  [
+   "2026-11-30T18:31:05Z",
+   "aec-setkamecz-mylmat-mardom-2026-11-30",
+   "NO",
+   0.46,
+   2.0,
+   0.0,
+   -0.92,
+   {
+    "0.5": [
+     "T2_botlog",
+     5.39,
+     0.55
+    ],
+    "2.0": [
+     "T2_botlog",
+     5.39,
+     0.55
+    ],
+    "5.0": [
+     "T2_botlog",
+     5.39,
+     0.55
+    ],
+    "real": [
+     "T2_botlog",
+     7.27,
+     0.55
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -0.49,
+     0.54
+    ]
+   }
+  ],
+  [
+   "2026-11-30T18:31:05Z",
+   "aec-setkamecz-mylmat-mardom-2026-11-30",
+   "NO",
+   0.45,
+   1.8,
+   0.0,
+   -0.81,
+   {
+    "0.5": [
+     "T2_botlog",
+     7.23,
+     0.55
+    ],
+    "2.0": [
+     "T2_botlog",
+     7.23,
+     0.55
+    ],
+    "5.0": [
+     "T2_botlog",
+     7.23,
+     0.55
+    ],
+    "real": [
+     "T2_botlog",
+     7.23,
+     0.55
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -3.5,
+     0.55
+    ]
+   }
+  ],
+  [
+   "2026-11-30T18:31:32Z",
+   "aec-setkamecz-mylmat-mardom-2026-11-30",
+   "NO",
+   0.45,
+   0.2,
+   0.0,
+   -0.09,
+   {
+    "0.5": [
+     "T2_botlog",
+     6.99,
+     0.54
+    ],
+    "2.0": [
+     "T2_botlog",
+     6.99,
+     0.54
+    ],
+    "5.0": [
+     "T2_botlog",
+     6.99,
+     0.54
+    ],
+    "real": [
+     "T2_botlog",
+     6.99,
+     0.54
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -3.5,
+     0.55
+    ]
+   }
+  ],
+  [
+   "2026-11-30T18:32:01Z",
+   "aec-setkamecz-mylmat-mardom-2026-11-30",
+   "NO",
+   0.45,
+   0.9,
+   0.0,
+   -0.405,
+   {
+    "0.5": null,
+    "2.0": null,
+    "5.0": null,
+    "real": null,
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -4.21,
+     0.54
+    ]
+   }
+  ],
+  [
+   "2026-11-30T18:38:12Z",
+   "aec-atp-jesflo-patalv-2026-11-30",
+   "YES",
+   0.44,
+   2.0,
+   0.0,
+   -0.88,
+   {
+    "0.5": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "2.0": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "5.0": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "real": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -5.37,
+     0.53
+    ]
+   }
+  ],
+  [
+   "2026-11-30T18:38:12Z",
+   "aec-atp-jesflo-patalv-2026-11-30",
+   "YES",
+   0.47,
+   2.0,
+   0.0,
+   -0.94,
+   {
+    "0.5": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "2.0": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "5.0": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "real": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -5.31,
+     0.53
+    ]
+   }
+  ],
+  [
+   "2026-11-30T18:38:12Z",
+   "aec-atp-jesflo-patalv-2026-11-30",
+   "YES",
+   0.46,
+   2.0,
+   0.0,
+   -0.92,
+   {
+    "0.5": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "2.0": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "5.0": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "real": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -5.31,
+     0.53
+    ]
+   }
+  ],
+  [
+   "2026-11-30T18:38:12Z",
+   "aec-atp-jesflo-patalv-2026-11-30",
+   "YES",
+   0.45,
+   2.0,
+   0.0,
+   -0.9,
+   {
+    "0.5": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "2.0": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "5.0": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "real": [
+     "T2_botlog",
+     7.9,
+     0.57
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -5.31,
+     0.53
+    ]
+   }
+  ],
+  [
+   "2026-11-30T18:54:41Z",
+   "aec-setkamecz-mylmat-mardom-2026-11-30",
+   "NO",
+   0.45,
+   1.9,
+   0.0,
+   -0.855,
+   {
+    "0.5": [
+     "T2_botlog",
+     4.2,
+     0.55
+    ],
+    "2.0": [
+     "T2_botlog",
+     4.2,
+     0.55
+    ],
+    "5.0": [
+     "T2_botlog",
+     12.16,
+     0.55
+    ],
+    "real": [
+     "T2_botlog",
+     18.75,
+     0.55
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -0.92,
+     0.55
+    ]
+   }
+  ],
+  [
+   "2026-11-30T19:27:19Z",
+   "aec-atp-fedcar-fedzeb-2026-11-30",
+   "YES",
+   0.29,
+   2.0,
+   2.0,
+   0.14,
+   {
+    "0.5": [
+     "T2_botlog",
+     8.84,
+     0.51
+    ],
+    "2.0": [
+     "T2_botlog",
+     8.84,
+     0.51
+    ],
+    "5.0": [
+     "T2_botlog",
+     8.84,
+     0.51
+    ],
+    "real": [
+     "T2_botlog",
+     8.84,
+     0.51
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -3.36,
+     0.7
+    ]
+   }
+  ],
+  [
+   "2026-11-30T19:50:13Z",
+   "aec-setkamecz-mylmat-durrom-2026-11-30",
+   "YES",
+   0.47,
+   0.92,
+   0.0,
+   -0.4324,
+   {
+    "0.5": [
+     "T2_botlog",
+     10.45,
+     0.53
+    ],
+    "2.0": [
+     "T2_botlog",
+     10.45,
+     0.53
+    ],
+    "5.0": [
+     "T2_botlog",
+     10.45,
+     0.53
+    ],
+    "real": [
+     "T2_botlog",
+     10.45,
+     0.53
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -2.49,
+     0.53
+    ]
+   }
+  ],
+  [
+   "2026-11-30T20:13:35Z",
+   "aec-atp-alvmez-stehai-2026-11-30",
+   "NO",
+   0.2,
+   2.0,
+   0.0,
+   1.6,
+   {
+    "0.5": [
+     "T2_botlog",
+     10.45,
+     0.81
+    ],
+    "2.0": [
+     "T2_botlog",
+     10.45,
+     0.81
+    ],
+    "5.0": [
+     "T2_botlog",
+     10.45,
+     0.81
+    ],
+    "real": [
+     "T2_botlog",
+     10.45,
+     0.81
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -7.12,
+     0.77
+    ]
+   }
+  ],
+  [
+   "2026-11-30T20:16:48Z",
+   "aec-wta-manleo-teokos-2026-11-29",
+   "YES",
+   0.25,
+   2.0,
+   0.0,
+   -0.5,
+   {
+    "0.5": [
+     "T2_botlog",
+     4.37,
+     0.78
+    ],
+    "2.0": [
+     "T2_botlog",
+     4.37,
+     0.78
+    ],
+    "5.0": [
+     "T2_botlog",
+     5.14,
+     0.78
+    ],
+    "real": [
+     "T2_botlog",
+     4.37,
+     0.78
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -0.56,
+     0.73
+    ]
+   }
+  ],
+  [
+   "2026-11-30T20:16:48Z",
+   "aec-wta-manleo-teokos-2026-11-29",
+   "YES",
+   0.24,
+   2.0,
+   0.0,
+   -0.48,
+   {
+    "0.5": [
+     "T2_botlog",
+     4.37,
+     0.78
+    ],
+    "2.0": [
+     "T2_botlog",
+     4.37,
+     0.78
+    ],
+    "5.0": [
+     "T2_botlog",
+     5.14,
+     0.78
+    ],
+    "real": [
+     "T2_botlog",
+     4.37,
+     0.78
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -0.56,
+     0.73
+    ]
+   }
+  ],
+  [
+   "2026-11-30T20:20:43Z",
+   "atc-lal-esp-get-2026-11-30-get",
+   "YES",
+   0.21,
+   2.0,
+   0.0,
+   -0.42,
+   {
+    "0.5": [
+     "T2_botlog",
+     1.0,
+     0.87
+    ],
+    "2.0": [
+     "T2_botlog",
+     2.79,
+     0.81
+    ],
+    "5.0": [
+     "T2_botlog",
+     7.29,
+     0.79
+    ],
+    "real": [
+     "T2_botlog",
+     2.79,
+     0.81
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -6.85,
+     0.77
+    ]
+   }
+  ],
+  [
+   "2026-11-30T20:20:43Z",
+   "atc-lal-esp-get-2026-11-30-get",
+   "YES",
+   0.2,
+   2.0,
+   0.0,
+   -0.4,
+   {
+    "0.5": [
+     "T2_botlog",
+     1.0,
+     0.87
+    ],
+    "2.0": [
+     "T2_botlog",
+     2.79,
+     0.81
+    ],
+    "5.0": [
+     "T2_botlog",
+     7.29,
+     0.79
+    ],
+    "real": [
+     "T2_botlog",
+     2.79,
+     0.81
+    ],
+    "prefill_bound": [
+     "T2_prefill_bound",
+     -6.85,
+     0.77
+    ]
+   }
+  ]
+ ],
+ "all_units_fields": [
+  "t",
+  "slug",
+  "side",
+  "px",
+  "unit_qty",
+  "paired_q",
+  "maker_pnl_settled",
+  "opp_quote_by_latency[tier, s_after, top_px]"
+ ]
+}
