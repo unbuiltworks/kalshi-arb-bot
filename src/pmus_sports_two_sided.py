@@ -2072,6 +2072,19 @@ BEST_BID_AS_USD = _env_d("PMUS_BEST_BID_AS_USD", "0.01")
 BEST_BID_MIN_EDGE_USD = _env_d("PMUS_BEST_BID_MIN_EDGE_USD", "0.01")
 # hard ceiling on a best-bid order: min(PMUS_RN1_QTY, this), whole contracts
 BEST_BID_MAX_QTY = max(1, int(os.getenv("PMUS_BEST_BID_MAX_QTY") or "2"))
+# PMUS_BEST_BID_PAIR_ADMIT (default 0 = unchanged). Best-bid mode judges
+# every bid as new exposure: a bid on the side a market does NOT hold is
+# refused when the fair value says it is not cheap, although it would pair
+# held inventory. With 1, ONE bid at the touch on the lighter side, for no
+# more than the unpaired whole contracts, is admitted on pair economics
+# (its price + the held side's average cost <= PMUS_RN1_PAIR_CAP) when the
+# fair-value guard, a missing fair or the admission inequality alone refuse
+# it: the exemption the RN1 path already gives a completion. New exposure
+# (the held side, a flat market, any size beyond the unpaired quantity)
+# stays behind every one of those checks; pauses, caps, the pair cap, the
+# price band and final_gate are unchanged.
+BEST_BID_PAIR_ADMIT = os.getenv("PMUS_BEST_BID_PAIR_ADMIT",
+                                "0").strip() == "1"
 # PMUS_BEST_BID_LEVELS: comma list of tick offsets behind the best bid at
 # which a bid rests per side ("0" = touch only, the single-bid behaviour;
 # "1,2,3" or "0,1,2,3" = a persistent ladder). Every level is admitted by
@@ -17025,6 +17038,8 @@ class Engine:
         y, n = D(mk["pos"]["YES"]), D(mk["pos"]["NO"])
         safety: Dict[str, Optional[str]] = {}
         join: Dict[str, Dict[str, Any]] = {}
+        pairing: set = set()
+        self._bb_pair_sides = pairing
         _pair0 = self.l5_brain_pair_side(slug, mk) \
             if new_block == "max_markets" and l5_brain_on() else None
         for side in ("YES", "NO"):
@@ -17051,9 +17066,17 @@ class Engine:
                 if not gv["ok"]:
                     self.guard.stats["blocked"] += 1
                     w = "intl_guard:" + str(gv.get("why"))
-            safety[side] = w
-            join[side] = self.best_bid_admit(
+            _jn = self.best_bid_admit(
                 prob, side, px, self.best_bid_reward_verified(slug, side, px))
+            if BEST_BID_PAIR_ADMIT and (
+                    w == "bb_no_fair" or str(w or "").startswith(
+                        "intl_guard:") or (w is None and not _jn["ok"])) \
+                    and self._bb_pairing(mk, side, px, cross[side]):
+                w = None
+                _jn = dict(_jn, ok=True, why="bb_pairing")
+                pairing.add(side)
+            safety[side] = w
+            join[side] = _jn
             if not (RN1.PX_MIN <= px <= RN1.PX_MAX) or px <= 0 or \
                     px >= cross[side]:
                 join[side] = dict(join[side], ok=False, why="bb_price_band")
@@ -17076,9 +17099,14 @@ class Engine:
                 why = "safety:" + str(safety[side])
             elif side in keep:
                 why = "one_per_side"
+            elif side in pairing and D(o["qty"]) - D(
+                    o.get("filled") or "0") > self._bb_unpaired(mk, side):
+                why = "economic:pairing_excess"
             elif not self.best_bid_admit(
                     prob, side, opx,
-                    self.best_bid_reward_verified(slug, side, opx))["ok"]:
+                    self.best_bid_reward_verified(slug, side, opx))["ok"] \
+                    and not (side in pairing and self._bb_pairing(
+                        mk, side, opx, ONE)):
                 why = "economic:admission_fails"
             else:
                 keep[side] = oid
@@ -17107,7 +17135,10 @@ class Engine:
         # side may already rest at the venue: never send a second one
         pend = {str(r_.get("side")).upper()
                 for r_ in self.reserved_orders(slug)}
-        for side in ("YES", "NO"):
+        # a pairing side (PMUS_BEST_BID_PAIR_ADMIT) is planned first, so
+        # the held side's new bid is the one the pair cap refuses; with
+        # the flag off the set is empty and the order is YES, NO
+        for side in sorted(("YES", "NO"), key=lambda s_: s_ not in pairing):
             if side in keep:
                 continue
             if side in pend:
@@ -17138,6 +17169,8 @@ class Engine:
                 continue
             qty = self.best_bid_qty(mk, side, touch[side], planned,
                                     spec.get("min_qty", 1))
+            if side in pairing:
+                qty = min(qty, self._bb_unpaired(mk, side))
             if qty <= 0:
                 q["why_" + side] = "bb_market_caps"
                 continue
@@ -17186,6 +17219,24 @@ class Engine:
                        "rn1_extend" if tg["role"] == "extend"
                        else "rn1_open")
 
+    @staticmethod
+    def _bb_unpaired(mk: Mapping[str, Any], side: str) -> D:
+        """Whole contracts the OTHER side holds unpaired against ``side``."""
+        other = "NO" if side == "YES" else "YES"
+        return max(D(0), D(str(mk["pos"][other])) - D(str(
+            mk["pos"][side]))).to_integral_value(rounding="ROUND_FLOOR")
+
+    def _bb_pairing(self, mk: Mapping[str, Any], side: str, px: D,
+                    cross: D) -> bool:
+        """PMUS_BEST_BID_PAIR_ADMIT: a bid at ``px`` on ``side`` pairs held
+        inventory inside the pair cap (see the flag's comment)."""
+        if not BEST_BID_PAIR_ADMIT or self._bb_unpaired(mk, side) < 1:
+            return False
+        other = "NO" if side == "YES" else "YES"
+        avg = D(str(mk["cost"][other])) / D(str(mk["pos"][other]))
+        return RN1.PX_MIN <= px <= RN1.PX_MAX and D(0) < px < cross and \
+            px + avg <= D(str(RN1.PAIR_CAP)) + D("0.0000001")
+
     def _bb_ok_px(self, slug: str, prob: Any, side: str, px: D,
                   cross: D) -> bool:
         return RN1.PX_MIN <= px <= RN1.PX_MAX and D(0) < px < cross and \
@@ -17209,6 +17260,7 @@ class Engine:
             levels = tuple(sorted(set(levels) | set(L5_BRAIN_ACT_LEVELS)))
         stale, kept = [], {"YES": [], "NO": []}
         step_to: Dict[str, D] = {}
+        _pairing = getattr(self, "_bb_pair_sides", None) or ()
         _bon = l5_brain_on()
         # ALLOC (all three flags): this market's slot was handed on while
         # it holds inventory. It is left to settle: nothing new is added
@@ -17237,7 +17289,12 @@ class Engine:
                 why = "safety:" + str(safety[side])
             elif len(kept[side]) >= len(levels):
                 why = "level_excess"
-            elif not self._bb_ok_px(slug, prob, side, opx, ONE + ONE):
+            elif side in _pairing and (kept[side] or D(o["qty"]) - D(
+                    o.get("filled") or "0") > self._bb_unpaired(mk, side)):
+                why = "economic:pairing_excess"
+            elif not self._bb_ok_px(slug, prob, side, opx, ONE + ONE) \
+                    and not (side in _pairing and self._bb_pairing(
+                        mk, side, opx, ONE)):
                 why = "economic:admission_fails"
             elif prog and not pause and opx + tick <= touch[side] and \
                     self._bb_ok_px(slug, prob, side, opx + tick,
@@ -17293,7 +17350,7 @@ class Engine:
         # decision log (None with the flag off: nothing is recorded)
         _br: Optional[list] = [] if _bon else None
         _base_n = len(planned)
-        for side in ("YES", "NO"):
+        for side in sorted(("YES", "NO"), key=lambda s_: s_ not in _pairing):
             other = "NO" if side == "YES" else "YES"
             if safety[side] or pause:
                 why_s[side] = safety[side] or "bb_pause:" + str(pause)
@@ -17314,11 +17371,18 @@ class Engine:
                 cands = [step_to[side]]
             else:
                 cands = [touch[side] - k * tick for k in levels]
+            _pb = side in _pairing
+            if _pb:
+                # ONE pairing bid at the touch, judged on pair economics
+                cands = [touch[side]]
+                free = min(free, 1 - len(kept[side]))
             for px in cands:
                 if free <= 0:
                     break
-                if px in kept[side] or \
-                        not self._bb_ok_px(slug, prob, side, px, cross[side]):
+                if px in kept[side] or not (
+                        self._bb_pairing(mk, side, px, cross[side]) if _pb
+                        else self._bb_ok_px(slug, prob, side, px,
+                                            cross[side])):
                     if _br is not None and px not in kept[side]:
                         _br.append((side, px, "bb_would_cross" if not (
                             D(0) < px < cross[side]) else "bb_price_band"
@@ -17346,7 +17410,7 @@ class Engine:
                             c["unmatched"] <= RN1.TOTAL_UNMATCHED_USD:
                         break
                     qty -= 1
-                if _settle and qty >= 1:
+                if (_settle or _pb) and qty >= 1:
                     _unp = abs(D(str(mk["pos"]["YES"])) -
                                D(str(mk["pos"]["NO"])))
                     qty = min(qty, _unp.to_integral_value(

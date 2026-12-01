@@ -824,6 +824,21 @@ class Market:
                 q += o["left"]
         self.decisions["bb_qual_contract_s"] += int(float(q) * dt)
 
+    def _bb_unp(self, s: str) -> D:
+        o_ = "NO" if s == "YES" else "YES"
+        return max(ZERO, self.pos[o_] - self.pos[s]).to_integral_value(
+            rounding="ROUND_FLOOR")
+
+    def _bb_pairing(self, s: str, px: D, cr: D) -> bool:
+        """Engine PMUS_BEST_BID_PAIR_ADMIT (policy bb_pair_admit)."""
+        if not self.policy.get("bb_pair_admit") or self._bb_unp(s) < 1:
+            return False
+        o_ = "NO" if s == "YES" else "YES"
+        return D(str(PRODUCTION_CFG["px_min"])) <= px <= \
+            D(str(PRODUCTION_CFG["px_max"])) and ZERO < px < cr and \
+            px + self.cost[o_] / self.pos[o_] <= \
+            D(str(self.policy.get("bb_pair_cap", "0.97")))
+
     def _best_bid_ladder(self, f: dict, t: float, tick: D,
                          mid: Optional[D], paused: bool) -> None:
         """Engine _rn1_best_bid_ladder on a recorded frame."""
@@ -845,14 +860,20 @@ class Market:
         targets: Dict[tuple, dict] = {}
         self._why = {}
         planned: list = []
-        for s in ("YES", "NO"):
-            safety = None
-            if mid is None or self._fair_side(s, True) is None:
-                safety = "no_fair"
-            elif touch[s] > (mid if s == "YES" else ONE - mid) - margin:
-                safety = "guard"
-            elif not self.allow_new:
-                safety = "no_slot"
+
+        def _saf(s_):
+            if mid is None or self._fair_side(s_, True) is None:
+                return "no_fair"
+            if touch[s_] > (mid if s_ == "YES" else ONE - mid) - margin:
+                return "guard"
+            return None if self.allow_new else "no_slot"
+        pairing = {s_ for s_ in ("YES", "NO")
+                   if (_saf(s_) in ("no_fair", "guard") or (
+                       _saf(s_) is None and not ok(s_, touch[s_],
+                                                   cross[s_])))
+                   and self._bb_pairing(s_, touch[s_], cross[s_])}
+        for s in sorted(("YES", "NO"), key=lambda s_: s_ not in pairing):
+            safety = None if s in pairing else _saf(s)
             mine = sorted(((k, o) for k, o in self.orders.items()
                            if k[0] == s), key=lambda it: -it[1]["px"])
             kept_px, used = [], set()
@@ -863,7 +884,11 @@ class Market:
                     why = "safety:" + safety
                 elif len(kept_px) >= len(levels):
                     why = "level_excess"
-                elif not ok(s, o["px"]):
+                elif s in pairing and (kept_px or D(str(o["left"])) >
+                                       self._bb_unp(s)):
+                    why = "economic:pairing_excess"
+                elif not ok(s, o["px"]) and not (
+                        s in pairing and self._bb_pairing(s, o["px"], ONE)):
                     why = "economic:admission_fails"
                 elif prog and not paused and o["px"] + tick <= touch[s] \
                         and ok(s, o["px"] + tick, cross[s]):
@@ -885,10 +910,15 @@ class Market:
                 [touch[s] - k_ * tick for k_ in levels]
             o_ = "NO" if s == "YES" else "YES"
             slot = 0
+            if s in pairing:
+                cands = [touch[s]]
+                free = min(free, 1 - len(kept_px))
             for px in cands:
                 if free <= 0:
                     break
-                if px in kept_px or not ok(s, px, cross[s]):
+                if px in kept_px or not (
+                        self._bb_pairing(s, px, cross[s]) if s in pairing
+                        else ok(s, px, cross[s])):
                     continue
                 partners = [p_ for s_, p_, _q, _c in planned if s_ == o_]
                 if self.pos[o_] > self.pos[s]:
@@ -904,6 +934,8 @@ class Market:
                     if c["spend"] <= cap_s and c["unmatched"] <= cap_u:
                         break
                     q -= 1
+                if s in pairing:
+                    q = min(q, self._bb_unp(s))
                 if q < 1:
                     self.decisions["bb_market_caps"] += 1
                     continue
@@ -1023,23 +1055,32 @@ class Market:
         pmax = D(str(PRODUCTION_CFG["px_max"]))
         targets: Dict[tuple, dict] = {}
         self._why = {}
-        for s in ("YES", "NO"):
+
+        def _saf(s_):
+            if mid is None or self._fair_side(s_, True) is None:
+                return "no_fair"
+            if touch[s_] > (mid if s_ == "YES" else ONE - mid) - margin:
+                return "guard"
+            return None if self.allow_new else "no_slot"
+        pairing = {s_ for s_ in ("YES", "NO")
+                   if (_saf(s_) in ("no_fair", "guard") or (
+                       _saf(s_) is None and not self._bb_admit(
+                           s_, touch[s_])))
+                   and self._bb_pairing(s_, touch[s_], cross[s_])}
+        for s in sorted(("YES", "NO"), key=lambda s_: s_ not in pairing):
             px = touch[s]
-            safety = None
-            if mid is None or self._fair_side(s, True) is None:
-                safety = "no_fair"
-            elif px > (mid if s == "YES" else ONE - mid) - margin:
-                safety = "guard"
-            elif not self.allow_new:
-                safety = "no_slot"
+            safety = None if s in pairing else _saf(s)
             join = safety is None and pmin <= px <= pmax and \
-                px < cross[s] and self._bb_admit(s, px)
+                px < cross[s] and (s in pairing or self._bb_admit(s, px))
             o = self.orders.get((s, 0))
             if o is not None:
                 why = None
                 if safety:
                     why = "safety:" + safety
-                elif not self._bb_admit(s, o["px"]):
+                elif s in pairing and D(str(o["left"])) > self._bb_unp(s):
+                    why = "economic:pairing_excess"
+                elif not self._bb_admit(s, o["px"]) and not (
+                        s in pairing and self._bb_pairing(s, o["px"], ONE)):
                     why = "economic:admission_fails"
                 if why is None:
                     targets[(s, 0)] = {"side": s, "px": o["px"],
@@ -1071,6 +1112,8 @@ class Market:
                 if c["spend"] <= cap_s and c["unmatched"] <= cap_u:
                     break
                 q -= 1
+            if s in pairing:
+                q = min(q, self._bb_unp(s))
             if q < 1:
                 self.decisions["bb_market_caps"] += 1
                 continue

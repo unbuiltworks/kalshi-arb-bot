@@ -16,10 +16,190 @@ Configuration D, final: 21 fills, 37.7 contracts, **realized -$7.15**
 only: pair-first, one clip unpaired, touch only, on deep-book US team
 sports.** That is close to zero, not materially positive: about +$0.3 a
 day [-$0.9, +$0.7] against D's -$7.15 in four hours. No reward programme
-adds more than cents to it. No code change is required.
+adds more than cents to it. In best-bid mode it needs one small
+default-off change (see the correction below).
 
 It merits a small bounded validation (stop $3) only as a check that the
 loss mechanism is removed, not as a profit source.
+
+## Correction after the offline check (1 Dec, later)
+
+The offline check below changes two statements of the first version.
+
+- **Best-bid mode has no completion logic.** It judges every bid as new
+  exposure, so the residual cap alone does not give "one clip unpaired,
+  opposite side still quoted": it stops the additions, and the opposite
+  side stays refused. The settings list is corrected accordingly.
+- **A small default-off change supplies it:** `PMUS_BEST_BID_PAIR_ADMIT`
+  (commit on `dev/l5-brain-integrated`), described below. This is a
+  diagnostic comparison, not a return to forced pairing: the bid is
+  admitted only when it pairs held inventory inside the pair cap, it is
+  never repriced toward a fill, and nothing is added to make a pair.
+
+## Offline check: what each configuration really does
+
+### 1. Replay on the 21 Nov and 28 Nov tapes
+
+SIMULATED: `best_bid_ladder_replay` harness settings (production quoting
+function for B; the harness model of best-bid mode for the others),
+queue-position fills, 3 s latency, pauses on, NBA/NHL/CFB/CBB, 13.3 h of
+tape, settled at recorded settlement. Fills are few; read the behaviour
+columns, not the P&L.
+
+Three slots:
+
+| Configuration | Fills | Contracts | Markets | Two-sided | Pairs | Unpaired | Unpaired per pair | Settled | of which pairs | Cancels per order | Requests per hour | Median s to opposite fill |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| B earlier controller as run (RN1 trading-first, cap $5) | 3 | 6 | 2 | 1 | 2 | 2 | 1.00 | -$1.44 | +$0.15 | 0.95 | 115 | 90 |
+| B with cap $1 | 4 | 6 | 2 | 2 | 3 | 0 | 0.00 | +$0.17 | +$0.17 | 0.97 | 125 | 90 |
+| A best-bid touch, cap $5 | 34 | 65 | 7 | 5 | 21 | 23 | 1.10 | +$4.35 | +$1.37 | 0.94 | 122 | 423 |
+| A with cap $1 (proposed first) | 26 | 41 | 7 | 5 | 15 | 11 | 0.73 | +$0.89 | +$1.12 | 0.95 | 104 | 754 |
+| **A with cap $1 and pair admit** | 35 | 55 | 7 | **7** | 26 | 3 | **0.12** | +$3.22 | +$1.81 | 0.94 | 115 | 453 |
+| C Configuration D as run (ladder 0-3, cap $5) | 5 | 10 | 2 | 1 | 2 | 6 | 3.00 | +$1.19 | -$0.02 | 0.96 | 127 | 1,634 |
+| D' = D with pair admit | 7 | 14 | 2 | 1 | 4 | 6 | 1.50 | +$1.30 | +$0.04 | 0.96 | 125 | 1,391 |
+| D with cap $1 and pair admit | 8 | 10 | 4 | 2 | 4 | 2 | 0.50 | +$0.65 | +$0.29 | 0.96 | 87 | 1,269 |
+
+No slot limit (more markets, same tapes):
+
+| Configuration | Fills | Markets | Two-sided | Pairs | Unpaired | Unpaired per pair | Settled | of which pairs |
+|---|---|---|---|---|---|---|---|---|
+| B as run | 15 | 7 | 6 (86%) | 14 | 2 | 0.14 | +$1.34 | +$0.79 |
+| B with cap $1 | 19 | 10 | 8 (80%) | 12 | 5 | 0.42 | -$0.47 | +$0.66 |
+| A, cap $5 | 38 | 16 | 5 (31%) | 16 | 42 | 2.62 | +$6.65 | +$1.00 |
+| A, cap $1 | 26 | 17 | 3 (18%) | 8 | 25 | 3.12 | +$1.84 | +$0.84 |
+| **A, cap $1, pair admit** | 40 | 16 | 10 (62%) | 27 | 11 | 0.41 | +$2.67 | +$2.60 |
+| C = D as run | 26 | 14 | 0 (0%) | 0 | 49 | none paired | +$3.37 | $0.00 |
+| D' | 34 | 13 | 7 (54%) | 15 | 34 | 2.27 | +$3.67 | +$1.38 |
+| D, cap $1, pair admit | 23 | 15 | 7 (47%) | 11 | 13 | 1.18 | +$2.67 | +$1.38 |
+
+What the runs show:
+
+- **Does it quote both sides?** B does: its fills carry the `complete`
+  role and the opposite side fills a median 63-90 s after the first on
+  three slots. Best-bid mode (A, C) never emits a completion; every fill
+  is `open` or `extend`, and D paired nothing in 14 markets.
+- **Does it stop adding after one clip?** With the $1 cap, yes: the
+  largest unpaired position falls from 6 contracts to 2-3 (the cap is in
+  dollars, so 3 fit under 0.33). B as run already stops at 2.
+- **Opposite side after a fill.** In best-bid mode the refusals are the
+  fair-value guard and missing fair (150,620 and 22,914 side-decisions on
+  21 Nov against 272 pair-cap refusals), the same reasons as for a flat
+  market. With pair admit the two-sided share rises from 18% to 62%
+  (A, cap $1) and from 0% to 54% (D).
+- **Which settings express "one clip unpaired, opposite side still
+  quoted"?** Either the RN1 path as it ran in the CFB campaigns
+  (`PMUS_BEST_BID_MODE=0`, `PMUS_RN1_TRADING_FIRST=1`,
+  `PMUS_RN1_TF_EDGE_USD=0.02`, `PMUS_RN1_TF_WEAKEN_USD=0.02`,
+  `PMUS_RN1_TF_HEDGE_GIVE_USD=0.01`, `PMUS_RN1_TF_PREGAME_KALSHI_FAIR=1`),
+  which fills about one tenth as often; or best-bid touch with
+  `PMUS_RN1_RESIDUAL_CAP_USD=1.00` **and** `PMUS_BEST_BID_PAIR_ADMIT=1`.
+  The residual cap alone does not.
+- The residual P&L in these replays is positive for every best-bid
+  variant; real one-sided residuals lost 32c a contract. The replay's
+  residual figures are not evidence for holding unpaired inventory.
+- The $1 cap does not help B in replay (-$0.47 against +$1.34, no slot
+  limit): above 0.50 it cuts clips to one contract and leaves odd lots.
+  For B the cap as run is the better setting.
+
+Real engine, ladder stress harness (`flags_on_runtime.py`,
+`AB_STRESS_LADDER=1`): the pair-admit flag on, alone and with the $1 cap,
+ran with no error kind and no cap breach (92 and 116 fills). That world
+admits both sides on fair, so it tests safety, not the refusal.
+
+Today's production tape: the opposite-side trace below.
+
+### 2. The opposite-side refusals in Configuration D
+
+Production decisions 16:30-20:24Z, 1,798 best-bid decisions. With
+unpaired inventory there were **892 decisions; the opposite side was
+quoted in 12 (1.3%)**.
+
+| Reason the lighter side was refused | Decisions | Markets | Pair cost at the touch, median | Within 0.97 at the touch |
+|---|---|---|---|---|
+| Fair-value guard (`intl_says_not_cheap`) | 575 | 8 | 1.000 | 35% |
+| Jump pause | 99 | 6 | 1.050 | 26% |
+| No slot (`max_markets`) | 65 | 7 | 0.993 | 37% |
+| Volatility pause | 42 | 5 | 1.140 | 24% |
+| No fair | 41 | 7 | 0.994 | 37% |
+| Account risk | 19 | 10 | 0.994 | 32% |
+| Pair cap | 18 | 3 | 1.085 | 0% |
+| Late cutoff, meter, other | 21 | | | |
+
+(The 1,056 figure in the earlier text counted both sides of ATP markets
+with and without inventory; across ATP and WTA it is 1,325.)
+
+- Of the 616 guard and no-fair refusals, **122 (20%) in 5 markets** had
+  an opposite bid at the touch inside the pair cap and the price band,
+  locking a median 4c a pair. The rest had no pair inside the cap: the
+  held side had fallen and not come back.
+- **What the controller evaluated:** the opposite bid as a new position,
+  `fair - price - 0.01 >= 0.01`, with the guard applied to the whole
+  side at the touch price.
+- **What the marginal value is:** completing locks `1 - (p + q)` and
+  removes the residual. Completing minus holding equals
+  `(1 - q) - E[held side pays]`. If the fair is unbiased for the held
+  contract, that is exactly the standalone edge of the opposite bid, so
+  on its own model the controller was consistent. The model is wrong for
+  held inventory: an unpaired contract settled at -32c on average in our
+  record, not at fair minus cost. At that measured value, completing
+  inside the cap (+4c locked) beats holding by about 36c a contract.
+- **The brain.** COMPLETE / HOLD / ADD exists, but the engine's side
+  check runs first: when `safety[side]` is set the side is skipped before
+  any level or brain decision, and each level must still pass the fair
+  inequality. With `PMUS_L5_BRAIN_ACT` the brain would not have placed
+  these completions. Its pairing bid exists only for a market left to
+  settle and is explicitly subject to the same checks.
+- **The RN1 path already has the exemption** ("a profitable completion
+  locks its pair whatever fair says, so it is exempt"). Best-bid mode
+  did not carry it over.
+
+SIMULATED effect on today's result (the opposite bid at the touch,
+filled only if the later logged book shows the lighter side's ask at or
+through it; outcome from settlement):
+
+| | Completions | Change | Configuration D result |
+|---|---|---|---|
+| As run | | | -$7.15 |
+| Pair admit, fill at the price | 5 | +$1.84 | -$5.31 |
+| Pair admit, fill only through the price | 4 | +$0.92 | -$6.23 |
+| Pair admit, one clip per completion | 4-5 | +$1.02 to +$1.50 | -$6.13 to -$5.65 |
+
+Four completions help and one hurts (the held side won). The day's
+largest loss (8 contracts, -$3.64) never had a pair inside the cap, so
+this change does not reach it; the residual cap does.
+
+### 3. The change (default off)
+
+`PMUS_BEST_BID_PAIR_ADMIT=1`, in `Engine._rn1_best_bid` and
+`_rn1_best_bid_ladder`:
+
+- **Condition.** The side holds fewer contracts than the other by at
+  least one whole contract, and the bid at the touch plus the held
+  side's average cost is at or under `PMUS_RN1_PAIR_CAP`, inside the
+  price band and not crossing.
+- **What it lifts, for that one bid only:** the fair-value guard verdict,
+  the missing-fair refusal and the admission inequality.
+- **What it leaves:** pauses, slot and account blocks, market-type and
+  depth checks, the pair-cost ceiling against resting bids, every cap,
+  `final_gate`. One bid, at the touch, never larger than the unpaired
+  whole contracts; a resting pairing bid larger than the unpaired
+  quantity is cancelled.
+- **Priority.** The pairing side is planned first, so in the same pass
+  the held side's new bid is the one the pair cap refuses.
+- New exposure is untouched: a flat market, the held side, and the
+  opposite side once paired are judged exactly as before.
+- The replay harness mirrors it as policy key `bb_pair_admit`.
+
+Checks:
+
+- 9 new tests (`tests/test_pmus_best_bid_pair_admit.py`).
+- Flag off: `flag_off_equivalence.py` byte-identical against `33c88f338`
+  in 5 configurations; the real-engine stress harness gives identical
+  order, fill, quote and cancel streams before and after in three modes
+  (its raw log carries wall-clock times and is not byte-comparable); the
+  replay rows of every flag-off configuration are unchanged.
+- Sports and brain test files: 4,395 passed and the same 8 failures as
+  before the change (4,386 passed).
 
 ## What drives the result
 
@@ -187,6 +367,8 @@ Existing settings that express it:
 - `PMUS_RN1_RESIDUAL_CAP_USD=1.00` (production runs 5). In best-bid mode
   `best_bid_qty` already counts position plus resting bids against it,
   so it also limits the side to one level.
+- `PMUS_BEST_BID_PAIR_ADMIT=1` (new, default off). Without it best-bid
+  mode keeps refusing the opposite side; see the offline check.
 - `PMUS_RN1_PAIR_CAP=0.97` (unchanged)
 - `PMUS_TWO_SIDED_STRICT_SPORTS=1`,
   `PMUS_TWO_SIDED_OPEN_GATE_ALLOW_SPORTS=nba,nhl,cfb,cbb`
@@ -196,9 +378,9 @@ Existing settings that express it:
 At $1.00 a 2-contract clip fits up to 0.50; above that the engine sizes
 down to 1 contract.
 
-**Code change: none.** A per-phase fill prior for the brain and a
-quantity-based unpaired cap would be small, but neither is needed to run
-this, and the record does not yet justify them.
+**Code change: one, default off** (`PMUS_BEST_BID_PAIR_ADMIT`, above).
+The first version of this document said none was needed; the offline
+check showed the residual cap alone leaves the opposite side refused.
 
 ### Expected economics per day (one US evening, about 6 h)
 
