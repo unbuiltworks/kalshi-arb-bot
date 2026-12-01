@@ -2264,6 +2264,30 @@ if (os.getenv("PMUS_L5_BRAIN_ACT_LEVELS") or "").strip():
     L5_BRAIN_ACT_LEVELS = _bb_levels(os.getenv("PMUS_L5_BRAIN_ACT_LEVELS"))
 
 
+# PMUS_L5_BRAIN_CANDIDATES=1 (issue #251, 1 Dec 2026; default OFF; needs
+# PMUS_L5_BRAIN=1, PMUS_L5_BRAIN_ACT=1 and scope "plan"). Without it the
+# acting brain can only drop or shrink the additions the ladder's greedy
+# pass admitted. With it the brain chooses among a wider set: every price
+# touch - k ticks for k in PMUS_L5_BRAIN_CANDIDATE_DEPTHS (default 0,1,2)
+# on either side that passes the SAME admission inequality on its own
+# (Engine._bb_ok_px: price band, no cross, best_bid_admit), at any whole
+# size up to the size the engine itself would send. The joint rules are
+# unchanged and are checked on the whole plan: levels per side, the pair
+# cap between the two sides, the per-market and campaign caps
+# (RN1.committed, resting and unresolved orders counted). Unchanged and
+# never decided here: safety blocks, pauses, the submission lock, the
+# policy overlay's level and size limits, pairing bids (engine decision),
+# a market left to settle, and every resting order (a candidate is never a
+# price already resting, and nothing is cancelled to move it, so queue
+# position is kept). Every order still goes through place() / final_gate.
+# Any error, an invalid plan or the time budget sends the engine's own
+# additions, exactly as with the flag off.
+L5_BRAIN_CANDIDATES = os.getenv("PMUS_L5_BRAIN_CANDIDATES",
+                                "0").strip() == "1"
+L5_BRAIN_CANDIDATE_DEPTHS = _bb_levels(
+    os.getenv("PMUS_L5_BRAIN_CANDIDATE_DEPTHS") or "0,1,2")[:4]
+
+
 def l5_act_levels(engine_levels: Any) -> tuple:
     """The levels the acting brain may place a new bid at: always a subset
     of the levels the engine quotes."""
@@ -2319,6 +2343,10 @@ def l5_brain_config() -> Dict[str, Any]:
                     "CONFIG: PMUS_L5_BRAIN_ACT_LEVELS %s not in "
                     "PMUS_BEST_BID_LEVELS %s; ignored (the brain never adds "
                     "a level)" % (extra, list(BEST_BID_LEVELS)))
+        if L5_BRAIN_CANDIDATES and "plan" not in scope:
+            warn.append("CONFIG: PMUS_L5_BRAIN_CANDIDATES=1 needs "
+                        "PMUS_L5_BRAIN=1, PMUS_L5_BRAIN_ACT=1 and scope "
+                        "plan; ignored (the engine's own additions)")
         if "alloc" in scope and L5_BRAIN_ALLOC and BEST_BID_PAIR_ADMIT:
             # allocation leaves a market's inventory TO SETTLE: that is a
             # HOLD decision over its pairing bid
@@ -2356,6 +2384,9 @@ def l5_brain_config() -> Dict[str, Any]:
             "downgraded": down, "warnings": warn,
             "levels": list(l5_act_levels(BEST_BID_LEVELS)),
             "engine_levels": list(BEST_BID_LEVELS),
+            "candidates": {"on": bool(L5_BRAIN_CANDIDATES and l5_brain_on()
+                                      and "plan" in scope),
+                           "depths": list(L5_BRAIN_CANDIDATE_DEPTHS)},
             "pair_admit": bool(BEST_BID_PAIR_ADMIT),
             "unpaired_value": {
                 "operator_usd": None if opv is None else str(opv),
@@ -15912,12 +15943,19 @@ class Engine:
     def l5_brain_act(self, slug: str, mk: Dict[str, Any], spec: Mapping,
                      tick: D, now: float, prob: Any,
                      touch: Mapping[str, D], base: list,
-                     other_x: Mapping[str, Any], admitted: list
-                     ) -> Dict[str, Any]:
+                     other_x: Mapping[str, Any], admitted: list,
+                     fallback: Optional[list] = None,
+                     joint_ok: Any = None) -> Dict[str, Any]:
         """PMUS_L5_BRAIN_ACT: choose a SUB-PLAN of `admitted` (see
         L5_BRAIN_ACT). Returns {"plan", "why", ...}; on any doubt or error
-        the plan is `admitted` unchanged. Never raises, no request."""
-        out: Dict[str, Any] = {"plan": list(admitted), "why": "kept_admitted",
+        the plan is `admitted` unchanged. Never raises, no request.
+
+        PMUS_L5_BRAIN_CANDIDATES: `admitted` is then the candidate set,
+        `fallback` the engine's own additions (returned on any doubt or
+        error instead) and `joint_ok(plan)` the ladder's joint rules,
+        required of every plan in addition to the caps."""
+        _ref = list(admitted if fallback is None else fallback)
+        out: Dict[str, Any] = {"plan": list(_ref), "why": "kept_admitted",
                                "reward_in_choice": False}
         bm = self.__dict__.setdefault("_brain_act", {
             "n": 0, "changed": 0, "errors": 0, "invalid": 0, "ms_max": 0.0,
@@ -16049,7 +16087,8 @@ class Engine:
                     and other_x["spend"] + c["spend"]
                     <= RN1.TOTAL_SPEND_USD
                     and other_x["unmatched"] + c["unmatched"]
-                    <= RN1.TOTAL_UNMATCHED_USD)
+                    <= RN1.TOTAL_UNMATCHED_USD
+                    and (joint_ok is None or joint_ok(plan) is True))
 
             # ALLOC: an addition that would be UNPAIRED if it filled is
             # charged for the exposure it is expected to add (size x fill
@@ -16206,9 +16245,18 @@ class Engine:
                 return out
             key = lambda pl: sorted((s_, str(D(str(p_))), str(D(str(q_))))
                                     for s_, p_, q_ in pl)   # noqa: E731
-            same = key(plan) == key(admitted)
+            same = key(plan) == key(_ref)
             if not same:
                 bm["changed"] += 1
+            if fallback is not None:
+                _fk = {(s_, D(str(p_))) for s_, p_, _q in fallback}
+                out["candidates"] = {
+                    "offered": [list(map(str, x)) for x in admitted],
+                    "engine_additions": [list(map(str, x))
+                                         for x in fallback],
+                    "beyond_engine": [[s_, str(p_), str(q_)]
+                                      for s_, p_, q_ in plan
+                                      if (s_, D(str(p_))) not in _fk]}
             out.update(
                 plan=plan, reward_in_choice=cal > 0,
                 inventory_filter=dict(
@@ -17608,6 +17656,99 @@ class Engine:
             self.best_bid_admit(prob, side, px, self.best_bid_reward_verified(
                 slug, side, px))["ok"]
 
+    def _l5_candidates(self, slug: str, mk: Mapping[str, Any],
+                       spec: Mapping, tick: D, prob: Any,
+                       safety: Mapping[str, Optional[str]],
+                       touch: Mapping[str, D], cross: Mapping[str, D],
+                       levels: Any, kept: Mapping[str, list], base: list,
+                       engine_new: list, pairing: Any,
+                       policy: Optional[Mapping[str, Any]]
+                       ) -> Optional[Dict[str, Any]]:
+        """PMUS_L5_BRAIN_CANDIDATES: the set the brain may choose from and
+        the ladder's joint rules for it. None on any error (the engine's
+        own additions then stand). Pure of side effects; no request."""
+        try:
+            from src import pmus_rn1_adaptive_size as AS
+            tk = D(str(tick))
+            mq = spec.get("min_qty", 1)
+            if policy is None:
+                # the overlay did not run (the greedy pass admitted
+                # nothing): the same policy, on the same observed facts
+                policy = AS.strategy_action({
+                    "fair_fresh": prob is not None and not all(
+                        safety.values()),
+                    "jump_pause": False, "marginal_positive": True,
+                    "inventory_room": True, "eligible_candidates": True,
+                    **self.l5_brain_facts(slug)})
+            qcap = D(str(policy.get("qty_cap") or 0))
+            plv = {int(k) for k in (policy.get("levels") or ())}
+            eng = {(s_, D(str(p_))) for s_, p_, _q in engine_new}
+
+            def admit(s_: str, px: D) -> bool:
+                if safety.get(s_) or s_ in pairing or qcap < 1:
+                    return False
+                if not any(px == touch[s_] - k * tk for k in plv):
+                    return False          # the policy's level limit
+                if self._bb_pairing(mk, s_, px, ONE):
+                    return False          # pairing bids: engine decision
+                return bool(self._bb_ok_px(slug, prob, s_, px, cross[s_]))
+
+            def max_qty(s_: str, px: D) -> D:
+                return min(self.best_bid_qty(mk, s_, px, base, mq), qcap)
+            uni = AS.candidate_universe(
+                [s_ for s_ in ("YES", "NO") if not safety.get(s_)], touch,
+                tk, L5_BRAIN_CANDIDATE_DEPTHS, kept, admit, max_qty, mq,
+                seed=engine_new)
+            pos = {s_: D(str(mk["pos"][s_])) for s_ in ("YES", "NO")}
+            partners: Dict[str, list] = {"YES": [], "NO": []}
+            for s_ in ("YES", "NO"):
+                o_ = "NO" if s_ == "YES" else "YES"
+                partners[s_] = [D(str(p_)) for s2, p_, l_, _c in base
+                                if s2 == o_ and l_ > 0]
+                if pos[o_] > pos[s_]:
+                    partners[s_].append(D(str(mk["cost"][o_])) / pos[o_])
+            free = {s_: len(levels) - len(kept[s_]) for s_ in ("YES", "NO")}
+            cap = RN1.PAIR_CAP
+
+            def joint_ok(plan: Any) -> bool:
+                return AS.candidate_joint_ok(plan, partners, cap, free)
+            return {"universe": uni, "engine": eng, "admit": admit,
+                    "joint_ok": joint_ok, "min_qty": mq}
+        except Exception as exc:                          # noqa: BLE001
+            log("L5_BRAIN_CANDIDATES_ERROR", slug=slug,
+                err=type(exc).__name__, label="the engine's own additions "
+                                              "stand, as with the flag off")
+            return None
+
+    def _l5_candidates_valid(self, mk: Mapping[str, Any], spec: Mapping,
+                             cu: Mapping[str, Any], plan: list, base: list,
+                             other_x: Mapping[str, Any]) -> bool:
+        """The plan the brain returned from the candidate set is sent only
+        if it is a sub-plan of that set, every bid the engine did not
+        itself add passes the admission again, and the WHOLE plan is
+        inside the ladder's joint rules and every cap. False on doubt."""
+        try:
+            from src import pmus_rn1_adaptive_size as AS
+            if not AS.act_valid(plan, cu["universe"], cu["min_qty"],
+                                BEST_BID_MAX_QTY):
+                return False
+            for s_, p_, _q in plan:
+                if (s_, D(str(p_))) not in cu["engine"] and \
+                        cu["admit"](s_, D(str(p_))) is not True:
+                    return False
+            if cu["joint_ok"](plan) is not True:
+                return False
+            c = RN1.committed(mk["pos"], mk["cost"], list(base) + [
+                (s_, p_, q_, False) for s_, p_, q_ in plan])
+            return bool(
+                c["spend"] <= RN1.PER_MARKET_USD
+                and c["unmatched"] <= RN1.RESIDUAL_CAP_USD
+                and other_x["spend"] + c["spend"] <= RN1.TOTAL_SPEND_USD
+                and other_x["unmatched"] + c["unmatched"]
+                <= RN1.TOTAL_UNMATCHED_USD)
+        except Exception:                                 # noqa: BLE001
+            return False
+
     def _rn1_best_bid_ladder(self, slug: str, mk: Dict[str, Any],
                              spec: Mapping, bbo: Mapping, tick: D,
                              new_block: Optional[str],
@@ -17796,6 +17937,7 @@ class Engine:
                 new.append((side, px, qty))
                 free -= 1
         _admitted = list(new)
+        _policy: Optional[Mapping[str, Any]] = None
         # the pairing bids the ENGINE admitted on pair economics: the
         # policy overlay below scores bids against the fair value and
         # never judges these (hard blocks still drop everything)
@@ -17839,6 +17981,7 @@ class Engine:
                 # the facts above, as in PR #254
                 **(self.l5_brain_facts(slug) if l5_act("plan") else {}),
             })
+            _policy = policy
             if new_block or account_block:
                 new = []
             elif not policy["qty_cap"]:
@@ -17865,7 +18008,37 @@ class Engine:
                 new = list(_admitted)
                 why_s["brain"] = "invalid_plan_refused_kept_admitted"
         _act = _did = None
-        if _br is not None and new:
+        # PMUS_L5_BRAIN_CANDIDATES: the wider set the brain may choose from
+        # (None with the flag off, or when any block forbids new exposure)
+        _cu = None
+        if _br is not None and L5_BRAIN_CANDIDATES and l5_act("plan") and \
+                not prog and not _settle and not new_block and \
+                not account_block and not pause:
+            _cu = self._l5_candidates(slug, mk, spec, tick, prob, safety,
+                                      touch, cross, levels, kept,
+                                      planned[:_base_n], list(new), _pairing,
+                                      _policy)
+        if _br is not None and _cu is not None and \
+                len(_cu["universe"]) > len(new):
+            _eng = list(new)
+            _act = self.l5_brain_act(slug, mk, spec, tick, now, prob, touch,
+                                     planned[:_base_n], other_x,
+                                     list(_cu["universe"]), fallback=_eng,
+                                     joint_ok=_cu["joint_ok"])
+            new = list(_act["plan"])
+            why_s["brain"] = "act:" + str(_act["why"])
+            # invariant: only offered candidates, each still admitted, and
+            # the whole plan inside the ladder's joint rules and the caps;
+            # anything else is not sent (the engine's own additions are)
+            if not self._l5_candidates_valid(mk, spec, _cu, new,
+                                             planned[:_base_n], other_x):
+                new = _eng
+                why_s["brain"] = "candidates_invalid_refused_kept_engine"
+                _act = dict(_act, plan=list(_eng),
+                            why="kept_engine:candidate_plan_refused")
+            else:
+                _admitted = list(_cu["universe"])
+        elif _br is not None and new:
             # ACT off: the same evaluation runs as a SHADOW (logged in the
             # decision line as `act`); only with ACT on is its plan sent
             _act = self.l5_brain_act(slug, mk, spec, tick, now, prob, touch,

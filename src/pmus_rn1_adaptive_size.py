@@ -411,6 +411,92 @@ def act_valid(plan: Iterable, admitted: Iterable, min_qty: Any = 1,
         return False
 
 
+# ------------------------------------------- brain: CANDIDATES (default off)
+# PMUS_L5_BRAIN_CANDIDATES (issue #251, 1 Dec 2026). act_plans() can only
+# drop or shrink the additions the engine's greedy pass admitted. The two
+# pure helpers below let the engine offer the brain a WIDER set to choose
+# from: every price within the configured depths that passes the SAME
+# economic admission on its own, at any whole size up to the existing size
+# limit, on either side. The joint rules the greedy pass applied in order
+# (levels per side, pair cap between the two sides) are then checked on the
+# WHOLE plan. Nothing here admits, sends or cancels: the caller supplies
+# the admission and the caps, and every order still goes through place().
+def candidate_universe(sides: Iterable[str], touch: Any, tick: Any,
+                       depths: Iterable[int], kept: Any, admit: Any,
+                       max_qty: Any, min_qty: Any = 1, seed: Iterable = (),
+                       max_items: int = 8) -> list:
+    """[(side, px, max whole qty)]: `seed` (the additions the engine already
+    admitted, kept first so a bound never drops them), then every
+    touch - k x tick for k in `depths` on each of `sides` that is not
+    already resting (`kept[side]`), for which admit(side, px) is True and
+    max_qty(side, px) >= min_qty. Never more than `max_items` (<= 8, the
+    plan bound of choose_plan). Any doubt about an item leaves it out."""
+    out, seen = [], set()
+    cap = max(0, min(int(max_items), 8))
+    mq = max(D(1), D(str(min_qty or 1))).to_integral_value(
+        rounding="ROUND_CEILING")
+    for s, p, q in seed or ():
+        k = (s, D(str(p)))
+        if k not in seen and len(out) < cap:
+            seen.add(k)
+            out.append((s, k[1], D(str(q))))
+    tk = D(str(tick))
+    try:
+        ks = sorted({int(k) for k in depths if int(k) >= 0})
+    except (TypeError, ValueError):
+        ks = []
+    for k in ks:
+        for s in sides:
+            if len(out) >= cap:
+                return out
+            try:
+                if s not in ("YES", "NO"):
+                    continue
+                px = D(str(touch[s])) - k * tk
+                if (s, px) in seen or not px.is_finite() or \
+                        not 0 < px < 1 or \
+                        px in {D(str(x)) for x in (kept or {}).get(s, ())}:
+                    continue
+                if admit(s, px) is not True:
+                    continue
+                q = D(str(max_qty(s, px))).to_integral_value(
+                    rounding="ROUND_FLOOR")
+                if not q.is_finite() or q < mq:
+                    continue
+            except Exception:                             # noqa: BLE001
+                continue                  # any doubt: not offered
+            seen.add((s, px))
+            out.append((s, px, q))
+    return out
+
+
+def candidate_joint_ok(plan: Iterable, partners: Any, pair_cap: Any,
+                       free: Any) -> bool:
+    """The joint rules of the engine's ladder, on a whole plan:
+
+      * at most free[side] new levels on a side;
+      * a bid plus the DEAREST price it could pair with stays inside the
+        pair cap. It could pair with partners[side] (the other side's
+        resting bids, and its held average when that side holds more) and
+        with the plan's own bids on the other side.
+
+    False on any doubt."""
+    try:
+        plan = [(s, D(str(p))) for s, p, _q in plan]
+        cap = D(str(pair_cap)) + D("0.0000001")
+        for side in ("YES", "NO"):
+            if sum(1 for s, _p in plan if s == side) > int(free[side]):
+                return False
+        for s, p in plan:
+            opp = [D(str(x)) for x in (partners or {}).get(s, ())] + [
+                p2 for s2, p2 in plan if s2 != s]
+            if opp and p + max(opp) > cap:
+                return False
+        return True
+    except (ArithmeticError, ValueError, TypeError, KeyError):
+        return False
+
+
 # ------------------------------------------------- brain: learning (pure)
 # Outcome -> estimate, statistically disciplined. An estimate is the
 # configured PRIOR until `min_n` EFFECTIVE observations exist (correlated
