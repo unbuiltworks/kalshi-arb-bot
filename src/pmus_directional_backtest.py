@@ -992,8 +992,24 @@ class Market:
             float(pol.get("bb_brain_horizon_h", 3.0))
         decay = float(pol.get("bb_brain_fill_decay", 0.5))
         edge, fill, asx = {}, {}, {}
+        upv = pol.get("bb_brain_unpaired_value")
         for s_, p_, _q in adm:
             k = (s_, D(str(p_)))
+            if self._bb_pairing(s_, D(str(p_)), ONE):
+                # engine PMUS_L5_BRAIN_UNPAIRED_VALUE_USD: a pairing bid
+                # on its marginal portfolio value; unset = the fair model
+                o_ = "NO" if s_ == "YES" else "YES"
+                fs_ = self._fair_side(s_, conservative=True)
+                if upv is not None:
+                    edge[k] = ONE - self.cost[o_] / self.pos[o_] - p_ - \
+                        D(str(upv))
+                    asx[k] = ZERO
+                else:
+                    edge[k] = (fs_ - p_) if fs_ is not None else -ONE
+                    asx[k] = as_usd
+                fill[k] = min(1.0, rate * decay ** max(0, int(
+                    (touch[s_] - p_) / tick)))
+                continue
             edge[k] = self._fair_side(s_, conservative=True) - p_
             asx[k] = as_usd
             fill[k] = min(1.0, rate * decay ** max(0, int(

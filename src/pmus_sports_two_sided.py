@@ -2085,6 +2085,21 @@ BEST_BID_MAX_QTY = max(1, int(os.getenv("PMUS_BEST_BID_MAX_QTY") or "2"))
 # price band and final_gate are unchanged.
 BEST_BID_PAIR_ADMIT = os.getenv("PMUS_BEST_BID_PAIR_ADMIT",
                                 "0").strip() == "1"
+# PMUS_L5_BRAIN_UNPAIRED_VALUE_USD (default unset = unchanged). How the
+# ACTING brain values a pairing bid (PMUS_BEST_BID_PAIR_ADMIT). Unset, it
+# uses the fair value like any bid, and declines a pairing bid the fair
+# says is not cheap. Set to the MEASURED settled result of one unpaired
+# contract (USD, e.g. -0.32), the pairing bid's edge is its marginal
+# portfolio value: the pair value it locks, 1 - (price + held average
+# cost), minus that measured value of continuing to hold; no adverse-
+# selection cost is charged on a locked pair. COMPLETE / HOLD / ADD is then
+# decided by inventory_action on those numbers; the brain may still hold.
+# Brain off or observing: no effect (the admitted pairing bid stands).
+_upv = (os.getenv("PMUS_L5_BRAIN_UNPAIRED_VALUE_USD") or "").strip()
+try:
+    L5_BRAIN_UNPAIRED_VALUE_USD: Optional[D] = D(_upv) if _upv else None
+except Exception:                                         # noqa: BLE001
+    L5_BRAIN_UNPAIRED_VALUE_USD = None
 # PMUS_BEST_BID_LEVELS: comma list of tick offsets behind the best bid at
 # which a bid rests per side ("0" = touch only, the single-bid behaviour;
 # "1,2,3" or "0,1,2,3" = a persistent ladder). Every level is admitted by
@@ -2204,6 +2219,10 @@ REWARD_LEDGER_CONS = float(os.getenv("PMUS_REWARD_LEDGER_CONS")
 # untouched and above it. Any error keeps the admitted set (as flag off).
 L5_BRAIN_ACT = os.getenv("PMUS_L5_BRAIN_ACT", "0").strip() == "1"
 L5_BRAIN_ACT_LEVELS = (0, 1, 2, 3)
+if (os.getenv("PMUS_L5_BRAIN_ACT_LEVELS") or "").strip():
+    # optional: the candidate levels the acting brain may choose from
+    # (unset = 0,1,2,3 as before), e.g. "0" or "1" for one bid per side
+    L5_BRAIN_ACT_LEVELS = _bb_levels(os.getenv("PMUS_L5_BRAIN_ACT_LEVELS"))
 # PMUS_L5_BRAIN_ACT_SCOPE (comma list; unset = all, exactly as ACT=1 before
 # the scope existed): which PARTS of ACT are executed. The rest is still
 # computed and logged as a shadow.
@@ -15680,11 +15699,30 @@ class Engine:
                 # price range (0 until that range has its sample)
                 c_ = _pxc.get(k_)
                 return e_ if not c_ else e_ - D(str(c_["usd"]))
+            _prs = getattr(self, "_bb_pair_sides", None) or ()
+
+            def _pair_edge(s_: str, p_: Any) -> Optional[D]:
+                # a pairing bid's marginal portfolio value (see
+                # PMUS_L5_BRAIN_UNPAIRED_VALUE_USD); None = not one
+                if L5_BRAIN_UNPAIRED_VALUE_USD is None or s_ not in _prs:
+                    return None
+                o_ = "NO" if s_ == "YES" else "YES"
+                po_ = D(str(mk["pos"][o_]))
+                if po_ <= D(str(mk["pos"][s_])):
+                    return None
+                return D(1) - D(str(mk["cost"][o_])) / po_ - D(str(p_)) - \
+                    L5_BRAIN_UNPAIRED_VALUE_USD
             for s_, p_, _q in admitted:
-                a_ = self.best_bid_admit(prob, s_, p_, 0)
                 k = (s_, D(str(p_)))
                 ticks = max(0, int(((touch[s_] - D(str(p_))) / tk
                                     ).to_integral_value()))
+                pe_ = _pair_edge(s_, p_)
+                if pe_ is not None:
+                    edge[k], asx[k] = pe_, D(0)
+                    fill[k] = min(1.0, max(1e-6, rate * hz) *
+                                  (L5_BRAIN_FILL_DECAY ** ticks))
+                    continue
+                a_ = self.best_bid_admit(prob, s_, p_, 0)
                 asd = _lvl(k, ticks)
                 cited[asd["bucket"]] = asd
                 edge[k] = _net(k, D(a_["net"]) + D(a_["as"]))
@@ -15816,9 +15854,15 @@ class Engine:
                     k_ = (s_, D(str(p_)))
                     if l_ <= 0 or k_ in edge:
                         continue
-                    a_ = self.best_bid_admit(prob, s_, p_, 0)
                     tkk[k_] = max(0, int(((touch[s_] - k_[1]) / tk
                                           ).to_integral_value()))
+                    pe_ = _pair_edge(s_, p_)
+                    if pe_ is not None:
+                        edge[k_], asx[k_] = pe_, D(0)
+                        fill[k_] = min(1.0, max(1e-6, rate * hz) *
+                                       (L5_BRAIN_FILL_DECAY ** tkk[k_]))
+                        continue
+                    a_ = self.best_bid_admit(prob, s_, p_, 0)
                     asd = _lvl(k_, tkk[k_])
                     edge[k_] = _net(k_, D(a_["net"]) + D(a_["as"]))
                     asx[k_] = D(str(asd["usd"]))
@@ -17442,8 +17486,15 @@ class Engine:
                         and other_x["unmatched"] + c["unmatched"] <= RN1.TOTAL_UNMATCHED_USD)
             def brain_evaluate(plan):
                 # All-fill trading edge proxy, NOT expected hourly profit.
-                edge = sum((q * D(self.best_bid_admit(prob, s, p, 0)["net"])
-                            for s, p, q in plan), D(0))
+                def _e(s, p):
+                    if s in _pairing and self._bb_pairing(mk, s, p, ONE):
+                        # a pairing bid's all-fill value is the pair it
+                        # locks, not an edge against the fair value
+                        o_ = "NO" if s == "YES" else "YES"
+                        return ONE - D(str(mk["cost"][o_])) / D(str(
+                            mk["pos"][o_])) - p
+                    return D(self.best_bid_admit(prob, s, p, 0)["net"])
+                edge = sum((q * _e(s, p) for s, p, q in plan), D(0))
                 return edge, None, D(0)
             # Only use observed facts. Unknown telemetry is not evidence
             # of strong edge, low flow, or a verified reward opportunity.

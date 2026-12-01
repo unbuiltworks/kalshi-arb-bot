@@ -138,6 +138,10 @@ out = buf.getvalue()
 norm = re.sub(r'"t":"[^"]*",?', '', out)
 ISO = r'20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(\+00:00|Z)?'
 norm = re.sub(ISO, 'TS', norm); book = re.sub(ISO, 'TS', book)
+# the book's day counters carry the wall-clock UTC date ("day": {"date":
+# ...}); without this a baseline written yesterday differs from today's
+DAY = r'("date": ?)"20\d\d-\d\d-\d\d"'
+norm = re.sub(DAY, r'\1"DATE"', norm); book = re.sub(DAY, r'\1"DATE"', book)
 if os.getenv("AB_STRIP_CRYPTO_HB"): norm = norm.replace('"crypto":{"on":false},', '')
 print(len(out.splitlines()), "log lines;", len(v.orders), "orders;",
       "log", hashlib.sha256(norm.encode()).hexdigest()[:16],

@@ -120,3 +120,130 @@ def test_ladder_one_pairing_bid_only(bb, monkeypatch):
         e.step_market(SLUG)
     no = [(s, p, q) for s, p, q in resting(v) if s == "NO"]
     assert no == [("NO", "0.47", "2")]
+
+
+# ------------------------------------------- $1 residual cap, real engine
+@pytest.mark.parametrize("levels,pair,seed", [
+    ((0,), False, 3), ((0,), True, 3), ((1,), True, 7),
+    ((0, 1, 2, 3), False, 5), ((0, 1, 2, 3), True, 5), ((0,), True, 19)])
+def test_one_dollar_residual_cap_holds_under_stress(bb, monkeypatch, levels,
+                                                    pair, seed):
+    """PMUS_RN1_RESIDUAL_CAP_USD=1.00. EXACT invariant, after every step:
+    the unpaired cost of what is FILLED, plus every bid that is resting,
+    reserved or uncertain filling on its side (RN1.committed), is <= $1.00.
+    No clip tolerance: a 2-contract bid is sent only when it fits, i.e. at
+    a price <= 0.50 from flat; above that the engine sizes down to 1.
+    World: every open order of BOTH sides fills in the same tick (and
+    partial fills), touch and fair moves, replenishment, a lost answer
+    (uncertain submission) and a crash in the middle of a send."""
+    import random
+    from tests.test_pmus_durable_reservations import Died
+    e, v, box = bb
+    monkeypatch.setattr(M, "BEST_BID_LEVELS", levels)
+    monkeypatch.setattr(M, "BEST_BID_PAIR_ADMIT", pair)
+    monkeypatch.setattr(M, "RN1_JOINT_EXPOSURE", True)
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", D("3"))
+    cap_s, cap_u = D("12"), D("1.00")
+    monkeypatch.setattr(R, "PER_MARKET_USD", cap_s)
+    monkeypatch.setattr(R, "RESIDUAL_CAP_USD", cap_u)
+    monkeypatch.setattr(e, "pilot_block", lambda: None)
+    e.since = 0
+    rnd = random.Random(seed)
+    placed, crashed, lost, both, peak = 0, False, False, 0, D(0)
+    for i in range(160):
+        r = rnd.random()
+        op = [o for o in v.orders.values() if o["open"]]
+        if r < 0.30 and op:
+            if rnd.random() < 0.5:
+                # simultaneous: everything resting fills in one tick
+                if len({o["side"] for o in op}) == 2:
+                    both += 1
+                for o in op:
+                    o["filled"], o["open"] = o["qty"], False
+            else:
+                o = rnd.choice(op)
+                if rnd.random() < 0.6:
+                    o["filled"], o["open"] = o["qty"], False
+                elif D(str(o["qty"])) > 1:
+                    o["filled"] = D(1)
+        elif r < 0.55:
+            b = D(rnd.choice(["0.30", "0.44", "0.47", "0.48", "0.50",
+                              "0.53", "0.62"]))
+            v.bid, v.ask = b, b + D(rnd.choice(["0.01", "0.02", "0.03"]))
+        elif r < 0.75:
+            lo_ = D(rnd.choice(["0.30", "0.38", "0.43", "0.47", "0.50",
+                                "0.54", "0.58", "0.66"]))
+            box["prob"] = dict(PROB, p=lo_ + D("0.01"), lo=lo_,
+                               hi=lo_ + D("0.02"))
+        real = v.place
+        if i == 70:
+            def die(*a, **k):
+                v.place = real
+                raise Died()
+            v.place = die
+        elif i == 110:
+            def lose(*a, **k):
+                oid = real(*a, **k)
+                v.place = real
+                raise TimeoutError("answer lost after the venue accepted")
+            v.place = lose
+        n0 = v.n
+        try:
+            e.step_market(SLUG)
+        except Died:
+            crashed = True
+        except TimeoutError:
+            lost = True
+        if v.place is not real and i in (70, 110):
+            pass
+        placed += v.n - n0
+        mk = e.b.m(SLUG)
+        legs = [(o["side"], D(str(o["px"])),
+                 D(str(o["qty"])) - D(str(o.get("filled") or 0)))
+                for o in mk["orders"].values() if o.get("open")]
+        legs += [(x["side"], D(str(x["px"])), D(str(x["qty"])))
+                 for x in e.reserved_orders(SLUG)]
+        c = R.committed(mk["pos"], mk["cost"], [l + (False,) for l in legs])
+        un = R.unmatched_usd(mk["pos"], mk["cost"])
+        peak = max(peak, un)
+        assert un <= cap_u + D("0.0000001"), (i, un, mk["pos"])
+        assert c["unmatched"] <= cap_u + D("0.0000001"), (i, c, legs)
+        assert c["spend"] <= cap_s + D("0.0001"), (i, c)
+        assert D(e.risk_report()["campaign_loss_capacity_usd"]) >= 0, i
+        for o in mk["orders"].values():
+            assert D(str(o["qty"])) <= 2
+    assert placed >= 8, placed
+    assert peak > 0                      # the cap was actually exercised
+
+
+def test_restart_keeps_the_cap(bb, monkeypatch):
+    """Crash/restart: a new Engine on the durable book still counts the
+    filled position and the resting bids against the $1.00 cap."""
+    e, v, box = bb
+    monkeypatch.setattr(M, "BEST_BID_PAIR_ADMIT", True)
+    monkeypatch.setattr(R, "RESIDUAL_CAP_USD", D("1.00"))
+    e.step_market(SLUG)
+    assert resting(v) == [("YES", "0.48", "2")]      # 0.96 <= 1.00
+    _fill(v, "YES")
+    e.step_market(SLUG)
+    e2 = M.Engine(v, M.Book(e.b.path))
+    monkeypatch.setattr(e2, "rn1_directional_prob", lambda slug: box["prob"])
+    e2.guard = None
+    for _ in range(3):
+        e2.step_market(SLUG)
+    mk = e2.b.m(SLUG)
+    legs = [(o["side"], D(str(o["px"])),
+             D(str(o["qty"])) - D(str(o.get("filled") or 0)), False)
+            for o in mk["orders"].values() if o.get("open")]
+    assert R.committed(mk["pos"], mk["cost"], legs)["unmatched"] <= D("1")
+    # nothing more on the held side: 2 x 0.48 already uses the cap
+    assert all(s != "YES" for s, _p, _q in resting(v))
+
+
+def test_two_contract_clip_above_half_is_sized_down(bb, monkeypatch):
+    e, v, box = bb
+    monkeypatch.setattr(R, "RESIDUAL_CAP_USD", D("1.00"))
+    v.bid, v.ask = D("0.62"), D("0.64")
+    box["prob"] = dict(PROB, p=D("0.70"), lo=D("0.69"), hi=D("0.71"))
+    e.step_market(SLUG)
+    assert resting(v) == [("YES", "0.62", "1")]      # 2 x 0.62 > 1.00

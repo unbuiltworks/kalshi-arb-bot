@@ -218,8 +218,12 @@ def test_plan_reward_respects_calibration_and_the_minimum(bb, monkeypatch):
     assert v1["payable_usd"] == 0.0          # still below the $1 minimum
     monkeypatch.setattr(M, "RN1_REWARD_MIN_DAY_USD", 1e-7)
     v2 = e.reward_ledger_plan_value(SLUG, mk, plan, D("0.01"), now)
+    # both figures are reported rounded to 8 decimals; the projection
+    # covers the rest of the reward day, so late in the day it is small and
+    # that rounding exceeds a relative 1e-6. Exact to the output quantum:
     assert v2["payable_usd"] == pytest.approx(
-        v2["theoretical_usd"] * v2["calibration_applied"], rel=1e-6)
+        v2["theoretical_usd"] * v2["calibration_applied"], rel=1e-6,
+        abs=1e-8)
     assert 0 < v2["payable_usd"] < v2["theoretical_usd"]
 
 
