@@ -43,7 +43,7 @@ Real fills, 22-27 Nov and 30 Nov: 51 settled markets, 222.1 contracts,
 | First fill live | 36 | 56% | -8.6c [-15.8, -2.2] |
 | First fill under 0.35 / 0.35-0.65 / over 0.65 | 11 / 33 / 7 | 55% / 67% / 43% | -4.5c / -9.9c / -13.0c |
 | NBA, CFB (1-tick spread, deep book, two references) | 3 | 100% | +2.5c |
-| ATP/WTA singles | 20 | 55% | -7.9c [-18.1, +6.3 for ATP] |
+| ATP/WTA singles | 20 | 55% | -7.9c [-20.3, +2.7] |
 | Doubles | 4 | 100% | -0.9c |
 | UTR / table tennis / soccer | 8 / 12 / 4 | 62% / 58% / 25% | -10.9c / -18.7c / -16.9c |
 
