@@ -42,7 +42,7 @@ The offline check below changes two statements of the first version.
 
 SIMULATED: `best_bid_ladder_replay` harness settings (production quoting
 function for B; the harness model of best-bid mode for the others),
-queue-position fills, 3 s latency, pauses on, NBA/NHL/CFB/CBB, 13.3 h of
+queue-position fills, 3 s latency, pauses on, NBA/NHL/CFB/CBB, 9.5 h of
 tape, settled at recorded settlement. Fills are few; read the behaviour
 columns, not the P&L.
 

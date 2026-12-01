@@ -155,8 +155,8 @@ contract (tested at 0.62).
 
 ## Comparison
 
-Identical data and limits: 21 Nov and 28 Nov two-venue tapes, 13.3 h in
-total (9.5 h with markets in scope), NBA/NHL/CFB/CBB, queue-position
+Identical data and limits: 21 Nov and 28 Nov two-venue tapes, 9.5 h in
+total, NBA/NHL/CFB/CBB, queue-position
 fills, 3 s latency, pauses on, 2 contracts, $12 per market, pair cap
 0.97. Route A runs the production quoting function; Route B runs the
 harness model of best-bid mode, to which the pairing admission and the
