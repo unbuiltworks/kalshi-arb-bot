@@ -2085,21 +2085,46 @@ BEST_BID_MAX_QTY = max(1, int(os.getenv("PMUS_BEST_BID_MAX_QTY") or "2"))
 # price band and final_gate are unchanged.
 BEST_BID_PAIR_ADMIT = os.getenv("PMUS_BEST_BID_PAIR_ADMIT",
                                 "0").strip() == "1"
-# PMUS_L5_BRAIN_UNPAIRED_VALUE_USD (default unset = unchanged). How the
-# ACTING brain values a pairing bid (PMUS_BEST_BID_PAIR_ADMIT). Unset, it
-# uses the fair value like any bid, and declines a pairing bid the fair
-# says is not cheap. Set to the MEASURED settled result of one unpaired
-# contract (USD, e.g. -0.32), the pairing bid's edge is its marginal
-# portfolio value: the pair value it locks, 1 - (price + held average
-# cost), minus that measured value of continuing to hold; no adverse-
-# selection cost is charged on a locked pair. COMPLETE / HOLD / ADD is then
-# decided by inventory_action on those numbers; the brain may still hold.
+# THE VALUE OF AN UNPAIRED CONTRACT (acting brain only). The ACTING brain
+# weighs a pairing bid the engine admitted (PMUS_BEST_BID_PAIR_ADMIT) as
+# COMPLETE against HOLD / ADD: its edge is the pair value it locks,
+# 1 - (price + held average cost), minus the settled value of continuing
+# to hold one unpaired contract; no adverse-selection cost on a locked
+# pair. That value is never an assumption built into the code:
+#   1. PMUS_L5_BRAIN_UNPAIRED_VALUE_USD (unset by default): an explicit
+#      OPERATOR setting, USD per contract in [-1, 1]; anything else is
+#      ignored with a CONFIG warning.
+#   2. else the LEARNED settled result per unpaired contract of the sport
+#      (then of all sports) from the brain's settled-results store (book
+#      key l5_brain.unp): one observation per game, era-weighted, recency-
+#      weighted, shrunk to 0, bounded steps and bounds, used only from
+#      L5_BRAIN_MIN_N effective observations; a POSITIVE value (holding
+#      pays) only on L5_BRAIN_DOWN_MIN_N games of the current strategy.
+#   3. else NONE: the brain does not judge the pairing bid at all. The
+#      engine's pair-admit decision stands (pass-through, logged
+#      "pairing_passthrough:no_unpaired_value"), exactly as with the brain
+#      observing. It may decline a pairing bid only on a valid value.
 # Brain off or observing: no effect (the admitted pairing bid stands).
-_upv = (os.getenv("PMUS_L5_BRAIN_UNPAIRED_VALUE_USD") or "").strip()
-try:
-    L5_BRAIN_UNPAIRED_VALUE_USD: Optional[D] = D(_upv) if _upv else None
-except Exception:                                         # noqa: BLE001
-    L5_BRAIN_UNPAIRED_VALUE_USD = None
+def _unpaired_value(raw: Any) -> Optional[D]:
+    """A finite USD value in [-1, 1], else None (never raises)."""
+    try:
+        if raw is None or isinstance(raw, bool) or str(raw).strip() == "":
+            return None
+        v = D(str(raw).strip())
+        return v if v.is_finite() and D(-1) <= v <= D(1) else None
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
+L5_BRAIN_UNPAIRED_VALUE_RAW = (os.getenv("PMUS_L5_BRAIN_UNPAIRED_VALUE_USD")
+                               or "").strip()
+L5_BRAIN_UNPAIRED_VALUE_USD: Optional[D] = _unpaired_value(
+    L5_BRAIN_UNPAIRED_VALUE_RAW)
+#: learned settled LOSS per unpaired contract: step per game and bound
+L5_BRAIN_UNPAIRED_STEP_USD = float(os.getenv(
+    "PMUS_L5_BRAIN_UNPAIRED_STEP_USD") or "0.02")
+L5_BRAIN_UNPAIRED_MAX_USD = max(0.0, min(1.0, float(os.getenv(
+    "PMUS_L5_BRAIN_UNPAIRED_MAX_USD") or "0.50")))
 # PMUS_BEST_BID_LEVELS: comma list of tick offsets behind the best bid at
 # which a bid rests per side ("0" = touch only, the single-bid behaviour;
 # "1,2,3" or "0,1,2,3" = a persistent ladder). Every level is admitted by
@@ -2200,9 +2225,10 @@ REWARD_LEDGER_CONS = float(os.getenv("PMUS_REWARD_LEDGER_CONS")
 # including tactically refused ones. Nothing in that line is executed.
 # PMUS_L5_BRAIN_ACT=1 (default off; needs PMUS_L5_BRAIN=1): the brain ACTS,
 # inside the set the existing gates admitted and nowhere else:
-#   prices     any ladder level 0..3 (the configured level set is widened
-#              to 0..3) whose price passes the ONE admission inequality and
-#              every safety gate, any subset of them;
+#   prices     any level the ENGINE quotes (PMUS_BEST_BID_LEVELS; never a
+#              level outside it, so a single-level configuration stays
+#              single-level) whose price passes the ONE admission
+#              inequality and every safety gate, any subset of them;
 #   sizes      each level at any whole size from the venue minimum to the
 #              size the caps admitted (never above PMUS_BEST_BID_MAX_QTY);
 #   inventory  add either side, hold (send nothing), stop replenishing a
@@ -2218,16 +2244,31 @@ REWARD_LEDGER_CONS = float(os.getenv("PMUS_REWARD_LEDGER_CONS")
 # pauses, pace, request budget, cricket and the 2-contract cap are
 # untouched and above it. Any error keeps the admitted set (as flag off).
 L5_BRAIN_ACT = os.getenv("PMUS_L5_BRAIN_ACT", "0").strip() == "1"
-L5_BRAIN_ACT_LEVELS = (0, 1, 2, 3)
+# PMUS_L5_BRAIN_ACT_LEVELS (optional): NARROWS the levels the acting brain
+# may send a new bid at. Unset (None) = the engine's PMUS_BEST_BID_LEVELS.
+# A level the engine does not quote is ignored (CONFIG warning); a list
+# with no engine level leaves the engine's set.
+L5_BRAIN_ACT_LEVELS: Optional[tuple] = None
 if (os.getenv("PMUS_L5_BRAIN_ACT_LEVELS") or "").strip():
-    # optional: the candidate levels the acting brain may choose from
-    # (unset = 0,1,2,3 as before), e.g. "0" or "1" for one bid per side
     L5_BRAIN_ACT_LEVELS = _bb_levels(os.getenv("PMUS_L5_BRAIN_ACT_LEVELS"))
+
+
+def l5_act_levels(engine_levels: Any) -> tuple:
+    """The levels the acting brain may place a new bid at: always a subset
+    of the levels the engine quotes."""
+    lv = tuple(engine_levels)
+    if L5_BRAIN_ACT_LEVELS is None:
+        return lv
+    want = set(L5_BRAIN_ACT_LEVELS)
+    return tuple(k for k in lv if k in want) or lv
+
+
 # PMUS_L5_BRAIN_ACT_SCOPE (comma list; unset = all, exactly as ACT=1 before
 # the scope existed): which PARTS of ACT are executed. The rest is still
 # computed and logged as a shadow.
-#   plan       the sub-plan of the admitted additions (levels 0..3 as
-#              candidates, sizes, tactic hold, learned facts to the policy)
+#   plan       the sub-plan of the admitted additions (the engine's
+#              levels as candidates, sizes, tactic hold, learned facts to
+#              the policy)
 #   cancel     discretionary cancels / replace of a resting order
 #   release    a flat, empty market gives its slot back sooner
 #   alloc      market allocation (also needs PMUS_L5_BRAIN_ALLOC=1)
@@ -2238,9 +2279,85 @@ from src.pmus_rn1_adaptive_size import parse_act_scope as _parse_act_scope
 L5_BRAIN_ACT_SCOPE = _parse_act_scope(os.getenv("PMUS_L5_BRAIN_ACT_SCOPE"))
 
 
+def l5_brain_config() -> Dict[str, Any]:
+    """CONFIGURATION CHECK of the acting brain (read at every use, so it
+    always describes the settings in force; logged once at boot as
+    L5_BRAIN_CONFIG). A combination that could undo the engine's inventory
+    management (the pairing admission, the single-level configuration)
+    never stops the engine: the affected decision class is DOWNGRADED TO
+    OBSERVE (computed and logged, not executed) and a CONFIG warning says
+    why. Fail safe = the engine's own decisions, as with the brain
+    observing. Returns {"act", "scope" (effective), "downgraded" {class:
+    why}, "warnings", "levels", "unpaired_value"}. Never raises."""
+    scope = set(L5_BRAIN_ACT_SCOPE) if L5_BRAIN_ACT else set()
+    down: Dict[str, str] = {}
+    warn: list = []
+    opv = _unpaired_value(L5_BRAIN_UNPAIRED_VALUE_USD)
+    try:
+        if L5_BRAIN_UNPAIRED_VALUE_RAW and _unpaired_value(
+                L5_BRAIN_UNPAIRED_VALUE_RAW) is None:
+            warn.append("CONFIG: PMUS_L5_BRAIN_UNPAIRED_VALUE_USD is not a "
+                        "number in [-1, 1]; ignored (no operator value)")
+        if L5_BRAIN_ACT and not l5_brain_on():
+            warn.append("CONFIG: PMUS_L5_BRAIN_ACT=1 without PMUS_L5_BRAIN=1;"
+                        " the brain is off and nothing acts")
+        if L5_BRAIN_ACT and L5_BRAIN_ACT_LEVELS is not None:
+            extra = sorted(set(L5_BRAIN_ACT_LEVELS) - set(BEST_BID_LEVELS))
+            if extra:
+                warn.append(
+                    "CONFIG: PMUS_L5_BRAIN_ACT_LEVELS %s not in "
+                    "PMUS_BEST_BID_LEVELS %s; ignored (the brain never adds "
+                    "a level)" % (extra, list(BEST_BID_LEVELS)))
+        if "alloc" in scope and L5_BRAIN_ALLOC and BEST_BID_PAIR_ADMIT:
+            # allocation leaves a market's inventory TO SETTLE: that is a
+            # HOLD decision over its pairing bid
+            why = None
+            if "inventory" not in scope or L5_BRAIN_PAIR_MAX < 1:
+                why = "a market left to settle could not rest its pairing " \
+                      "bid (scope inventory off or PMUS_L5_BRAIN_PAIR_MAX<1)"
+            elif opv is None:
+                why = "leaving inventory to settle needs an operator value " \
+                      "of an unpaired contract " \
+                      "(PMUS_L5_BRAIN_UNPAIRED_VALUE_USD)"
+            if why:
+                down["alloc"] = why
+                scope.discard("alloc")
+                warn.append("CONFIG: allocation downgraded to observe with "
+                            "PMUS_BEST_BID_PAIR_ADMIT=1: " + why)
+        if (scope & {"plan", "inventory"}) and BEST_BID_PAIR_ADMIT and \
+                opv is None:
+            if L5_BRAIN_LEARN:
+                warn.append(
+                    "CONFIG: no operator value of an unpaired contract; "
+                    "pairing bids pass through (engine decision) until the "
+                    "settled-results store has its sample")
+            else:
+                down["pairing"] = "no value source (no operator value and " \
+                                  "PMUS_L5_BRAIN_LEARN=0)"
+                warn.append("CONFIG: pairing decisions downgraded to "
+                            "observe: " + down["pairing"])
+    except Exception as exc:                              # noqa: BLE001
+        # any doubt: nothing acts
+        scope, down = set(), {"all": "config_check_error:%s" % type(
+            exc).__name__}
+        warn.append("CONFIG: check failed; the brain observes")
+    return {"act": bool(L5_BRAIN_ACT), "scope": frozenset(scope),
+            "downgraded": down, "warnings": warn,
+            "levels": list(l5_act_levels(BEST_BID_LEVELS)),
+            "engine_levels": list(BEST_BID_LEVELS),
+            "pair_admit": bool(BEST_BID_PAIR_ADMIT),
+            "unpaired_value": {
+                "operator_usd": None if opv is None else str(opv),
+                "learned": bool(L5_BRAIN_LEARN),
+                "else": "pairing_passthrough:no_unpaired_value"}}
+
+
 def l5_act(scope: str) -> bool:
-    """PMUS_L5_BRAIN_ACT is on AND `scope` is in PMUS_L5_BRAIN_ACT_SCOPE."""
-    return bool(L5_BRAIN_ACT) and scope in L5_BRAIN_ACT_SCOPE
+    """PMUS_L5_BRAIN_ACT is on AND `scope` is in PMUS_L5_BRAIN_ACT_SCOPE
+    AND the configuration check has not downgraded it to observe."""
+    if not L5_BRAIN_ACT or scope not in L5_BRAIN_ACT_SCOPE:
+        return False
+    return scope in l5_brain_config()["scope"]
 
 
 # SWEEP RISK (brain score only; see src.pmus_rn1_adaptive_size
@@ -14674,6 +14791,122 @@ class Engine:
                     "weight": 0.0}
         return out
 
+    # ---- settled result per UNPAIRED contract (see the flag comment of
+    # PMUS_L5_BRAIN_UNPAIRED_VALUE_USD)
+    @staticmethod
+    def _l5_unp_cfg() -> Dict[str, float]:
+        return {"k": L5_BRAIN_SHRINK_K, "min_n": L5_BRAIN_MIN_N,
+                "step": L5_BRAIN_UNPAIRED_STEP_USD,
+                "lo": -L5_BRAIN_UNPAIRED_MAX_USD,
+                "hi": L5_BRAIN_UNPAIRED_MAX_USD,
+                "down_min_n": L5_BRAIN_DOWN_MIN_N}
+
+    def l5_brain_unpaired_value(self, slug: str) -> Dict[str, Any]:
+        """The settled value (USD, negative = a loss) of holding ONE
+        unpaired contract of this market's sport, and where it comes from:
+        "operator" (PMUS_L5_BRAIN_UNPAIRED_VALUE_USD), "learned" (the
+        settled-results store, cleaned on every read: bounds; a positive
+        value only on L5_BRAIN_DOWN_MIN_N current-strategy games) or
+        "none" ("usd" None: no valid estimate; the brain then passes an
+        engine-admitted pairing bid through). Never raises."""
+        none = {"usd": None, "source": "none", "n_eff": 0.0, "weight": 0.0}
+        try:
+            opv = _unpaired_value(L5_BRAIN_UNPAIRED_VALUE_USD)
+            if opv is not None:
+                return {"usd": opv, "source": "operator", "n_eff": None,
+                        "weight": None}
+            if not L5_BRAIN_LEARN:
+                return none
+            from src import pmus_campaign_economics as CE
+            from src import pmus_rn1_adaptive_size as AS
+            tab = (self.b.d.get("l5_brain") or {}).get("unp")
+            if not isinstance(tab, dict):
+                return none
+            cfg = self._l5_unp_cfg()
+            seen_ = []
+            for k in (CE.sport_of(slug), "*"):
+                if k not in tab:
+                    continue
+                c = AS.learn_clean_era(tab[k], 0.0, cfg["lo"], cfg["hi"],
+                                       cfg["down_min_n"])
+                w = AS.learn_weight(c, k=cfg["k"], min_n=cfg["min_n"])
+                if w > 0:
+                    return {"usd": D(str(round(-c["est"], 6))),
+                            "source": "learned", "bucket": k,
+                            "n_eff": round(c["n"], 3),
+                            "n_eff_current_strategy": round(c["n_cur"], 3),
+                            "n_raw": int(c["raw"]), "weight": round(w, 4),
+                            "mean_obs_usd": round(-c["mean"], 6),
+                            "basis": "settled_result_per_unpaired_contract"}
+                seen_.append({"bucket": k, "n_eff": round(c["n"], 3),
+                              "n_raw": int(c["raw"])})
+            return dict(none, below_sample=seen_, min_n=cfg["min_n"])
+        except Exception:                                 # noqa: BLE001
+            return dict(none)
+
+    def _l5_brain_learn_unpaired(self, st: Dict[str, Any],
+                                 markets: Mapping[str, Any]) -> None:
+        """Settled result per UNPAIRED contract by sport, from what the
+        book already records for a settled market (positions, costs,
+        settle price). ONE observation per game (its markets are
+        correlated), learned once, with its controller era and time;
+        stored as a LOSS (positive = holding lost), shrunk to 0, bounded
+        steps and bounds."""
+        from src import pmus_campaign_economics as CE
+        from src import pmus_rn1_adaptive_size as AS
+        cfg = self._l5_unp_cfg()
+        seen = st["seen"]
+        ev: Dict[tuple, list] = {}
+        for slug, mk in markets.items():
+            px = mk.get("settle_px")
+            if px is None:
+                continue
+            try:
+                yv = float(D(str(px)))
+                y, n = D(str(mk["pos"]["YES"])), D(str(mk["pos"]["NO"]))
+                q = abs(y - n)
+                if q < 1 or not 0.0 <= yv <= 1.0:
+                    continue
+                hs = "YES" if y > n else "NO"
+                avg = float(D(str(mk["cost"][hs])) / D(str(mk["pos"][hs])))
+                val = yv if hs == "YES" else 1.0 - yv
+                if not 0.0 <= avg <= 1.0:
+                    continue
+                orders = (mk.get("orders") or {}).values()
+                a = ev.setdefault((CE.sport_of(slug), event_key(slug)),
+                                  [0.0, 0.0, False, 0.0])
+                a[0] += float(q) * (val - avg)
+                a[1] += float(q)
+                a[2] = a[2] or any(self._l5_era(
+                    mk, o, o.get("placed_at")) == "ladder" for o in orders)
+                a[3] = max([a[3]] + [AS._fnum(o.get("placed_at"), 0.0)
+                                     for o in orders])
+            except Exception:                             # noqa: BLE001
+                continue
+        for (sp, evk), (pnl, q, cur, t_) in sorted(ev.items()):
+            if q <= 0 or not AS.ring_add(seen, "settle_unp|%s" % evk,
+                                         L5_BRAIN_MAX_SEEN):
+                continue
+            tab = st.get("unp")
+            if not isinstance(tab, dict):
+                tab = st["unp"] = {}
+            for k in (sp, "*"):
+                nb = AS.learn_update_era(
+                    tab.get(k), -pnl / q, 0.0,
+                    w=1.0 if cur else L5_BRAIN_ERA_DISCOUNT, current=cur,
+                    t=t_, half_life_s=L5_BRAIN_HALF_LIFE_S, **cfg)
+                tab[k] = {"n": round(nb["n"], 6),
+                          "mean": round(nb["mean"], 6),
+                          "est": round(nb["est"], 6),
+                          "n_cur": round(nb["n_cur"], 6),
+                          "raw": int(nb["raw"]),
+                          "raw_old": int(nb["raw_old"]),
+                          "t": round(nb["t"], 3)}
+            if len(tab) > 200:
+                for k in sorted(tab, key=lambda k_: tab[k_].get("t") or 0)[
+                        :len(tab) - 200]:
+                    tab.pop(k, None)
+
     def _l5_brain_as_base(self, slug: str, ticks: Optional[int] = None
                           ) -> Dict[str, Any]:
         cfg = self._l5_as_cfg()
@@ -14904,7 +15137,8 @@ class Engine:
         raises."""
         try:
             if not (l5_brain_on() and l5_act("inventory") and L5_BRAIN_ALLOC
-                    and mk.get("alloc_settle")) or L5_BRAIN_PAIR_MAX <= 0:
+                    and mk.get("alloc_settle")) or L5_BRAIN_PAIR_MAX <= 0 \
+                    or "alloc" in l5_brain_config()["downgraded"]:
                 return None
             y, n = D(str(mk["pos"]["YES"])), D(str(mk["pos"]["NO"]))
             if y == n:
@@ -15303,6 +15537,10 @@ class Engine:
                               "t": round(nb["t"], 3)}
         if L5_BRAIN_PRICE_SCORE:
             self._l5_brain_learn_px(st, markets)
+        try:
+            self._l5_brain_learn_unpaired(st, markets)
+        except Exception:                                 # noqa: BLE001
+            pass                         # an estimate only; never the loop
         if len(st["as"]) > L5_BRAIN_MAX_BUCKETS:
             for k in sorted(st["as"], key=lambda k_: st["as"][k_].get(
                     "t") or 0)[:len(st["as"]) - L5_BRAIN_MAX_BUCKETS]:
@@ -15608,8 +15846,14 @@ class Engine:
 
     def l5_brain_brief(self) -> Dict[str, Any]:
         st = self.b.d.get("l5_brain") or {}
+        _cfg = l5_brain_config()
         return {"on": True, "act": bool(L5_BRAIN_ACT),
                 "act_scope": sorted(L5_BRAIN_ACT_SCOPE),
+                **({"config": {"scope_effective": sorted(_cfg["scope"]),
+                               "downgraded": _cfg["downgraded"],
+                               "warnings": _cfg["warnings"],
+                               "levels": _cfg["levels"]}}
+                   if L5_BRAIN_ACT else {}),
                 "sweep": bool(L5_BRAIN_SWEEP),
                 "learn": bool(L5_BRAIN_LEARN),
                 "cancels": dict(self.__dict__.get("_brain_cancels") or {}),
@@ -15699,19 +15943,37 @@ class Engine:
                 # price range (0 until that range has its sample)
                 c_ = _pxc.get(k_)
                 return e_ if not c_ else e_ - D(str(c_["usd"]))
-            _prs = getattr(self, "_bb_pair_sides", None) or ()
+            # the value of an unpaired contract: operator setting, else
+            # learned from settled results, else NONE (see the flag)
+            _uv = self.l5_brain_unpaired_value(slug)
+            _upv = _uv.get("usd")
+
+            def _is_pair(s_: str, p_: Any) -> bool:
+                return self._bb_pairing(mk, s_, D(str(p_)), ONE)
+            # the pairing bids the ENGINE admitted. Without a valid value
+            # the brain does not judge them: they PASS THROUGH (the
+            # engine's decision, as with the brain observing) and only the
+            # other additions are evaluated, with them counted in the caps
+            _pp = self._bb_pair_items(mk, admitted)
+            _ppk = {(s_, D(str(p_))) for s_, p_, _q in _pp}
+
+            def _in_pp(it: Any) -> bool:
+                return (it[0], D(str(it[1]))) in _ppk
+            _pass = bool(_pp) and _upv is None
+            _eval = [it for it in admitted if not _in_pp(it)] if _pass \
+                else list(admitted)
+            _fixed = [(s_, p_, q_, False) for s_, p_, q_ in _pp] \
+                if _pass else []
 
             def _pair_edge(s_: str, p_: Any) -> Optional[D]:
-                # a pairing bid's marginal portfolio value (see
-                # PMUS_L5_BRAIN_UNPAIRED_VALUE_USD); None = not one
-                if L5_BRAIN_UNPAIRED_VALUE_USD is None or s_ not in _prs:
+                # a pairing bid's marginal portfolio value; None = not a
+                # pairing bid, or no valid value of an unpaired contract
+                if _upv is None or not _is_pair(s_, p_):
                     return None
                 o_ = "NO" if s_ == "YES" else "YES"
                 po_ = D(str(mk["pos"][o_]))
-                if po_ <= D(str(mk["pos"][s_])):
-                    return None
                 return D(1) - D(str(mk["cost"][o_])) / po_ - D(str(p_)) - \
-                    L5_BRAIN_UNPAIRED_VALUE_USD
+                    D(str(_upv))
             for s_, p_, _q in admitted:
                 k = (s_, D(str(p_)))
                 ticks = max(0, int(((touch[s_] - D(str(p_))) / tk
@@ -15729,7 +15991,9 @@ class Engine:
                 asx[k] = D(str(asd["usd"]))
                 fill[k] = min(1.0, max(1e-6, rate * hz) *
                               (L5_BRAIN_FILL_DECAY ** ticks))
-            cand = [] if tac == "hold" else list(admitted)
+            # a tactic hold stops NEW exposure; a pairing bid is not that
+            cand = [it for it in _eval if _in_pp(it)] if tac == "hold" \
+                else list(_eval)
             # SWEEP RISK: levels of one side fill together when the price
             # jumps; the extra expected loss is a cost of the plan
             sw = self.l5_brain_sweep(slug)
@@ -15763,10 +16027,10 @@ class Engine:
             if REWARD_LEDGER:
                 cal = float(self._rl_cached(now)["reconcile"][
                     "calibration"]["applied"] or 0.0)
-            c0 = RN1.committed(mk["pos"], mk["cost"], base)
+            c0 = RN1.committed(mk["pos"], mk["cost"], base + _fixed)
 
             def fits(plan: Any) -> bool:
-                c = RN1.committed(mk["pos"], mk["cost"], base + [
+                c = RN1.committed(mk["pos"], mk["cost"], base + _fixed + [
                     (s_, p_, q_, False) for s_, p_, q_ in plan])
                 return bool(
                     c["spend"] <= RN1.PER_MARKET_USD
@@ -15791,7 +16055,7 @@ class Engine:
             def risk(plan: Any) -> D:
                 out_ = D(0)
                 if L5_BRAIN_RISK_COST_PER_USD > 0:
-                    c = RN1.committed(mk["pos"], mk["cost"], base + [
+                    c = RN1.committed(mk["pos"], mk["cost"], base + _fixed + [
                         (s_, p_, q_, False) for s_, p_, q_ in plan])
                     out_ = L5_BRAIN_RISK_COST_PER_USD * max(
                         D(0), c["unmatched"] - c0["unmatched"])
@@ -15827,12 +16091,16 @@ class Engine:
             _sc = L5_BRAIN_ACT_SCOPE
             # scope "plan" off: the admitted set stands (the choice is
             # still logged as net_lower / per_level)
-            plan = list(dec["plan"]) if "plan" in _sc else list(admitted)
+            plan = list(dec["plan"]) if "plan" in _sc else list(_eval)
             _plan_choice = list(dec["plan"])
             # ALLOC: inventory-aware filter (shadow unless ALLOC is on)
             _af = self._l5_alloc_plan_filter(slug, mk, plan, _lr)
             if L5_BRAIN_ALLOC and "inventory" in _sc:
-                plan = list(_af["plan"])
+                # a pairing bid is declined on its VALUE only (the plan
+                # choice above, the inventory action below): the loss stop
+                # itself decides it at place(), as for the engine
+                _afp = list(_af["plan"])
+                plan = [it for it in plan if it in _afp or _in_pp(it)]
             # ONE-SIDED INVENTORY: complete / hold / add, each on its own
             # marginal economics; none is forced (scope "inventory")
             _inv = None
@@ -15878,11 +16146,14 @@ class Engine:
                         if sw["rate_h"] > 0 else asx[(s_, D(str(p_)))]}
                         for s_, p_, q_ in list(plan) + _rest
                         if (s_ == sd_) == same]
-                try:
-                    from src import pmus_directional_alloc as DA
-                    _fh = float(DA.fair_for(prob, _hs, conservative=True))
-                except Exception:                         # noqa: BLE001
-                    _fh = None
+                _fh = None
+                if prob is not None:      # a pairing bid needs no fair
+                    try:
+                        from src import pmus_directional_alloc as DA
+                        _fh = float(DA.fair_for(prob, _hs,
+                                                conservative=True))
+                    except Exception:                     # noqa: BLE001
+                        _fh = None
                 _inv = AS.inventory_action({
                     "unpaired_qty": _uq, "avg_cost": _avg,
                     "fair_c_held": _fh, "risk_rate": _rr,
@@ -15893,9 +16164,31 @@ class Engine:
                             avg_cost=str(_avg.quantize(D("0.0001"))),
                             applied="inventory" in _sc)
                 if "inventory" in _sc and _inv["action"] != "both":
+                    _pre = list(plan)
                     plan = [] if _inv["action"] == "hold" else [
                         it for it in plan
                         if (it[0] == _hs) == (_inv["action"] == "add")]
+                    if _inv.get("why") == "inputs_unknown":
+                        # not a judgement of value: a pairing bid stays
+                        plan = [it for it in _pre if _in_pp(it)]
+            if _pass:
+                # pairing first, as the engine planned it
+                plan = list(_pp) + list(plan)
+            _pair_log = None
+            if _pp:
+                _kp = {(s_, D(str(p_))) for s_, p_, _q in plan}
+                _pair_log = {
+                    "candidates": [[s_, str(p_), str(q_)]
+                                   for s_, p_, q_ in _pp],
+                    "decision": "passthrough" if _pass else "evaluated",
+                    "why": "pairing_passthrough:no_unpaired_value"
+                    if _pass else "evaluated:%s_unpaired_value" % _uv.get(
+                        "source"),
+                    "sent": [[s_, str(p_)] for s_, p_, _q in _pp
+                             if (s_, D(str(p_))) in _kp],
+                    "unpaired_value": {
+                        k_: (str(v_) if isinstance(v_, D) else v_)
+                        for k_, v_ in _uv.items()}}
             if not AS.act_valid(plan, admitted, mq, BEST_BID_MAX_QTY):
                 bm["invalid"] += 1
                 out["why"] = "kept_admitted:invalid_plan_refused"
@@ -15911,13 +16204,14 @@ class Engine:
                     {k: v_ for k, v_ in _af.items() if k != "plan"},
                     applied=bool(L5_BRAIN_ALLOC)),
                 inventory_action=_inv, scope=sorted(_sc),
+                **({"pairing": _pair_log} if _pair_log else {}),
                 plan_choice=[list(map(str, x)) for x in _plan_choice],
                 sweep={"on": bool(L5_BRAIN_SWEEP), **{
                     k_: v_ for k_, v_ in sw.items() if k_ != "sizes"},
                     "sizes": list(sw["sizes"])[-8:],
                     "level_k": L5_BRAIN_SWEEP_LEVEL_K,
                     "cost_usd": str(sweep(plan))},
-                why="admitted_set" if same else (
+                why=("admitted_set" if same else (
                     ("inventory:" + _inv["action"]) if _inv is not None and
                     "inventory" in _sc and key(plan) != key(_plan_choice
                                                            if "plan" in _sc
@@ -15927,7 +16221,9 @@ class Engine:
                     and len(cand) == len(admitted) else
                     ("tactic_" + tac) if tac != "normal" and
                     len(cand) < len(admitted) else
-                    "hold" if not plan else "sub_plan"),
+                    "hold" if not plan else "sub_plan")) + (
+                    "|pairing_passthrough:no_unpaired_value" if _pass
+                    else ""),
                 net_lower=str(dec["net_lower"]), tactic=tac,
                 executed=bool(L5_BRAIN_ACT),
                 learned_estimates_used={
@@ -16443,8 +16739,8 @@ class Engine:
         touch = {"YES": bid, "NO": ONE - ask}
         cross = {"YES": ask, "NO": ONE - bid}
         lvls = (0,) if BEST_BID_PROGRESSIVE else tuple(sorted(
-            set(BEST_BID_LEVELS) | (set(L5_BRAIN_ACT_LEVELS)
-                                    if l5_act("plan") else set())))
+            l5_act_levels(BEST_BID_LEVELS) if l5_act("plan")
+            else BEST_BID_LEVELS))
         qty = max(D(1), min(D(str(RN1.QTY)), D(BEST_BID_MAX_QTY)
                             ).to_integral_value(rounding="ROUND_FLOOR"))
         fr = self._l5_alloc_fill(slug, held)
@@ -17281,6 +17577,20 @@ class Engine:
         return RN1.PX_MIN <= px <= RN1.PX_MAX and D(0) < px < cross and \
             px + avg <= D(str(RN1.PAIR_CAP)) + D("0.0000001")
 
+    def _bb_pair_items(self, mk: Mapping[str, Any], items: Any) -> list:
+        """Of the additions [(side, px, qty)] the engine admitted, the
+        PAIRING bids: on the side the market holds less of, the highest
+        bid that locks a pair inside the pair cap (at most one a side;
+        [] with PMUS_BEST_BID_PAIR_ADMIT off). These are the bids the
+        brain may decline only on a valid value of an unpaired contract."""
+        out: Dict[str, Any] = {}
+        for it in items or ():
+            s_, p_ = it[0], D(str(it[1]))
+            if self._bb_pairing(mk, s_, p_, ONE) and (
+                    s_ not in out or p_ > D(str(out[s_][1]))):
+                out[s_] = it
+        return list(out.values())
+
     def _bb_ok_px(self, slug: str, prob: Any, side: str, px: D,
                   cross: D) -> bool:
         return RN1.PX_MIN <= px <= RN1.PX_MAX and D(0) < px < cross and \
@@ -17299,9 +17609,10 @@ class Engine:
         one progressive bid) per side, each judged at its own price."""
         prog = BEST_BID_PROGRESSIVE
         levels = (2,) if prog else BEST_BID_LEVELS
-        if l5_act("plan") and not prog and l5_brain_on():
-            # ACT: every ladder level 0..3 is a candidate price
-            levels = tuple(sorted(set(levels) | set(L5_BRAIN_ACT_LEVELS)))
+        # ACT: a new bid may go to any level the ENGINE quotes (optionally
+        # narrowed by PMUS_L5_BRAIN_ACT_LEVELS); the brain never adds one
+        _cl = l5_act_levels(levels) if (
+            l5_act("plan") and not prog and l5_brain_on()) else levels
         stale, kept = [], {"YES": [], "NO": []}
         step_to: Dict[str, D] = {}
         _pairing = getattr(self, "_bb_pair_sides", None) or ()
@@ -17310,7 +17621,8 @@ class Engine:
         # it holds inventory. It is left to settle: nothing new is added
         # and its resting bids are cancelled as discretionary cancels.
         _settle = bool(_bon and L5_BRAIN_ACT and L5_BRAIN_ALLOC and
-                       mk.get("alloc_settle") and not prog)
+                       mk.get("alloc_settle") and not prog and
+                       "alloc" not in l5_brain_config()["downgraded"])
         # a market left to settle may still rest ONE pairing bid on the
         # side it does not hold (see l5_brain_pair_side); None = no
         _pair = self.l5_brain_pair_side(slug, mk) if _settle else None
@@ -17345,10 +17657,13 @@ class Engine:
                                    cross[side]):
                 why = "economic:progressive_step"
                 step_to[side] = opx + tick
-            if why is None and _bon and not prog:
+            if why is None and _bon and not prog and \
+                    not self._bb_pairing(mk, side, opx, ONE):
                 # the brain may only ADD a discretionary cancel (ACT). The
                 # mandatory reasons above were decided first and are never
-                # reconsidered, suppressed or delayed here.
+                # reconsidered, suppressed or delayed here. A resting
+                # pairing bid (PMUS_BEST_BID_PAIR_ADMIT) has no
+                # discretionary cancel: mandatory reasons only.
                 why = self.l5_brain_keep(slug, oid, o, prob, touch, tick,
                                          now)
             if why is None and _settle and \
@@ -17414,7 +17729,7 @@ class Engine:
             if side in step_to:
                 cands = [step_to[side]]
             else:
-                cands = [touch[side] - k * tick for k in levels]
+                cands = [touch[side] - k * tick for k in _cl]
             _pb = side in _pairing
             if _pb:
                 # ONE pairing bid at the touch, judged on pair economics
@@ -17470,6 +17785,10 @@ class Engine:
                 new.append((side, px, qty))
                 free -= 1
         _admitted = list(new)
+        # the pairing bids the ENGINE admitted on pair economics: the
+        # policy overlay below scores bids against the fair value and
+        # never judges these (hard blocks still drop everything)
+        _pp = self._bb_pair_items(mk, new)
         # Optional brain: only select a subset of the already admitted D
         # additions. Existing admission, pair, reservation and submit gates
         # remain authoritative. No reward or fill-rate assumptions here.
@@ -17509,20 +17828,24 @@ class Engine:
                 # the facts above, as in PR #254
                 **(self.l5_brain_facts(slug) if l5_act("plan") else {}),
             })
-            if new_block or account_block or not policy["qty_cap"]:
+            if new_block or account_block:
                 new = []
+            elif not policy["qty_cap"]:
+                new = list(_pp)
             else:
                 # Restrictive overlay: cannot add a level or increase size.
+                base = base + [(s, p, q, False) for s, p, q in _pp]
                 eligible = [(s, p, min(q, D(policy["qty_cap"])))
                             for s, p, q in new
-                            if any(p == touch[s] - k * tick
-                                   for k in policy["levels"])
+                            if (s, p, q) not in _pp
+                            and any(p == touch[s] - k * tick
+                                    for k in policy["levels"])
                             and min(q, D(policy["qty_cap"])) >=
                                 D(str(spec.get("min_qty") or 1))]
                 candidates = (p for k in range(len(eligible), 0, -1)
                               for p in combinations(eligible, k))
                 decision = choose_plan(candidates, brain_evaluate, brain_fits)
-                new = list(decision["plan"])
+                new = list(_pp) + list(decision["plan"])
             why_s["brain"] = policy["action"] + ":" + policy["reason"]
             from src.pmus_rn1_adaptive_size import act_valid
             if not act_valid(new, _admitted, 1, BEST_BID_MAX_QTY):
@@ -20704,6 +21027,18 @@ class Engine:
             self.b.save()
             log("drift_seed", **seed, label="measured completion drift "
                 "preloaded for sports with no live history")
+        if l5_brain_on() or L5_BRAIN_ACT:
+            _bc = l5_brain_config()
+            log("L5_BRAIN_CONFIG", act=_bc["act"],
+                scope_requested=sorted(L5_BRAIN_ACT_SCOPE)
+                if L5_BRAIN_ACT else [],
+                scope_effective=sorted(_bc["scope"]),
+                downgraded=_bc["downgraded"], warnings=_bc["warnings"],
+                levels=_bc["levels"], engine_levels=_bc["engine_levels"],
+                pair_admit=_bc["pair_admit"],
+                unpaired_value=_bc["unpaired_value"],
+                label="acting-brain configuration check; a downgraded "
+                      "class is computed and logged, not executed")
         log("boot", rn1=({"on": True, **RN1.cfg()} if RN1.ON else {"on": False}),
             crypto=({"on": True, **CR.cfg(), "arm": CR.arm_state(time.time()),
                      "combined_max_exposure_usd": CR.combined_cap()}

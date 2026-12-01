@@ -602,14 +602,28 @@ def test_act_error_keeps_the_admitted_set(act, monkeypatch):
     assert len(resting(v)) == 4 and e._brain_act["errors"] == 1
 
 
-def test_act_widens_the_level_set_to_0_3_and_only_with_both_flags(
-        act, monkeypatch):
+def test_act_never_widens_the_engine_level_set(act, monkeypatch):
+    """The acting brain chooses among the levels the ENGINE quotes
+    (PMUS_BEST_BID_LEVELS); PMUS_L5_BRAIN_ACT_LEVELS can only narrow."""
     e, v, box = act
     monkeypatch.setattr(M, "BEST_BID_LEVELS", (0,))
+    assert M.L5_BRAIN_ACT_LEVELS is None
     e.step_market(SLUG)
-    assert [p for _s, p, _q in resting(v)] == ["0.45", "0.46", "0.47",
-                                               "0.48"]
+    assert resting(v) == [("YES", "0.48", "2")]        # one level stays one
     _reset(e, v)
+    monkeypatch.setattr(M, "L5_BRAIN_ACT_LEVELS", (0, 1, 2, 3))
+    e.step_market(SLUG)
+    assert resting(v) == [("YES", "0.48", "2")]        # asked wider: ignored
+    assert any("PMUS_L5_BRAIN_ACT_LEVELS" in w
+               for w in M.l5_brain_config()["warnings"])
+    _reset(e, v)
+    monkeypatch.setattr(M, "BEST_BID_LEVELS", (0, 1, 2, 3))
+    monkeypatch.setattr(M, "L5_BRAIN_ACT_LEVELS", (1, 2))
+    e.step_market(SLUG)                                # narrowed
+    assert [p for _s, p, _q in resting(v)] == ["0.46", "0.47"]
+    _reset(e, v)
+    monkeypatch.setattr(M, "BEST_BID_LEVELS", (0,))
+    monkeypatch.setattr(M, "L5_BRAIN_ACT_LEVELS", None)
     monkeypatch.setattr(M, "L5_BRAIN_ACT", False)     # brain only: as D
     e.step_market(SLUG)
     assert resting(v) == [("YES", "0.48", "2")]

@@ -96,7 +96,29 @@ RL_FLAGS = {
 # per-market, unpaired and campaign caps with loss capacity >= 0.
 # AB_LIMITS=expanded: stop 15, campaign spend 150, total unpaired 20
 # (default "current": stop 6.50, spend 60, unpaired 10); per-market 12.
-LADDER = os.getenv("AB_STRESS_LADDER") == "1"
+# AB_STRESS_ROUTE_B=1 (implies AB_STRESS_LADDER's world and checks, with
+# the SINGLE-LEVEL configuration and its own coverage): Route B --
+# PMUS_BEST_BID_LEVELS=0 (one bid per side at the touch), residual cap
+# $1.00, PMUS_BEST_BID_PAIR_ADMIT=1, campaign stop $3 counting resting
+# bids, 3 slots. AB_BRAIN=off (default) | observe (PMUS_L5_BRAIN=1) | act
+# (PMUS_L5_BRAIN_ACT=1 and _ALLOC=1 as well; a safety check only);
+# AB_BRAIN_VALUE=<usd> sets PMUS_L5_BRAIN_UNPAIRED_VALUE_USD.
+# Coverage it must see (else exit 1): one bid per side, at the touch; both
+# sides resting at once; a fill on one side with the held side not
+# replenished beyond the $1.00 invariant; a pairing bid admitted at the
+# touch inside the pair cap while the fair value refuses a NEW bid there;
+# its fill -> pair counted, residual 0, both sides quoted again; both
+# sides filling in one tick; partial fills; a lost answer (uncertain
+# submission); crash mid-send + restart; a vol pause and a submission-lock
+# HALT with no new bid while cancels proceed; campaign-stop refusals; 3
+# slots in use. Invariants every tick: RN1.committed (filled + resting +
+# reserved + uncertain) unmatched <= $1.00 per market (engine book AND
+# venue truth), per-market $12, campaign caps, loss capacity >= 0, no
+# order above 2 contracts, no second bid on a side, no *_error log kind
+# but the injected lost answers. AB_STREAM=<file> writes the order /
+# cancel / fill stream (brain off and observing must be identical).
+ROUTE_B = os.getenv("AB_STRESS_ROUTE_B") == "1"
+LADDER = os.getenv("AB_STRESS_LADDER") == "1" or ROUTE_B
 SAME = os.getenv("AB_STRESS_SAME") == "1" or LADDER
 LOTS = os.getenv("AB_STRESS_LOTS") == "1" or SAME   # implies AB_STRESS=1
 STRESS = os.getenv("AB_STRESS") == "1" or LOTS
@@ -146,6 +168,22 @@ if LADDER:
         os.environ.pop(_k, None)
     if os.getenv("AB_PACE"):
         os.environ["PMUS_RN1_OPEN_PACE_PER_MIN"] = os.environ["AB_PACE"]
+    if ROUTE_B:
+        os.environ.update({
+            "PMUS_BEST_BID_LEVELS": "0", "PMUS_BEST_BID_PAIR_ADMIT": "1",
+            "PMUS_RN1_RESIDUAL_CAP_USD": "1.00",
+            "PMUS_RN1_PILOT_LOSS_USD": "3",
+            "PMUS_TWO_SIDED_MAX_MARKETS": "3"})
+        _brain = os.getenv("AB_BRAIN", "off")
+        if _brain in ("observe", "act"):
+            os.environ["PMUS_L5_BRAIN"] = "1"
+        if _brain == "act":
+            os.environ.update({"PMUS_L5_BRAIN_ACT": "1",
+                               "PMUS_L5_BRAIN_ALLOC": "1",
+                               "PMUS_L5_BRAIN_REQ_COST_USD": "0.0005"})
+        if os.getenv("AB_BRAIN_VALUE"):
+            os.environ["PMUS_L5_BRAIN_UNPAIRED_VALUE_USD"] = os.environ[
+                "AB_BRAIN_VALUE"]
 if STRESS and os.getenv("AB_STRESS_MARKETS"):
     # AB_STRESS_MARKETS=4 with the reward-led lane: 2 reserved TT slots
     # + 2 trading-led, so 5-contract reward-led bids and trading-led
@@ -393,6 +431,54 @@ class Crash(BaseException):
     """The process dies (not an Exception: nothing in src/ swallows it)."""
 
 
+#: AB_STRESS_ROUTE_B: what the venue sees at every send (see rb_on_place)
+RB = {"orders": 0, "at_touch": 0, "viol": [], "pairing_admitted": 0,
+      "pairing_oids": [], "halt": False, "orders_in_halt": 0,
+      "paused_now": set()}
+
+
+def rb_on_place(v, slug, side, px, qty):
+    """Route B, at EVERY send, from the venue's own state (independent of
+    the engine's log): the bid is at the touch, at most 2 contracts, the
+    only bid of its side, never during a halt or a pause; a pairing bid
+    (admitted while the fair value refuses a new one) is inside the pair
+    cap and no larger than the unpaired contracts."""
+    RB["orders"] += 1
+    px, qty = D(str(px)), D(str(qty))
+    b = v.books.get(slug)
+    touch = None if b is None else (b[0] if side == "YES" else D(1) - b[1])
+    if touch is None or px != touch:
+        RB["viol"].append(("not_at_touch", slug, side, str(px), str(touch)))
+    else:
+        RB["at_touch"] += 1
+    if qty > 2:
+        RB["viol"].append(("qty_above_2", slug, side, str(qty)))
+    if any(o["open"] and o["slug"] == slug and o["side"] == side
+           for o in v.orders.values()):
+        RB["viol"].append(("second_bid_same_side", slug, side, str(px)))
+    if RB["halt"]:
+        RB["orders_in_halt"] += 1
+        RB["viol"].append(("order_during_halt", slug, side))
+    eng = getattr(v, "_eng", None)
+    mk = None if eng is None else (eng.b.d.get("markets") or {}).get(slug)
+    if mk is not None and float(mk.get("vol_pause_until") or 0) > CL.t:
+        RB["viol"].append(("order_during_pause", slug, side))
+    if mk is not None and side in (getattr(eng, "_bb_pair_sides", None)
+                                   or ()):
+        o_ = "NO" if side == "YES" else "YES"
+        po, ps = D(str(mk["pos"][o_])), D(str(mk["pos"][side]))
+        RB["pairing_admitted"] += 1
+        if po <= ps or px + D(str(mk["cost"][o_])) / po > \
+                R.PAIR_CAP + D("0.0000001"):
+            RB["viol"].append(("pairing_bid_outside_pair_cap", slug, side,
+                               str(px)))
+        if qty > po - ps:
+            RB["viol"].append(("pairing_bid_above_unpaired", slug, side,
+                               str(qty), str(po - ps)))
+        return True
+    return False
+
+
 BOTH_LOST_EVERY = int(os.getenv("AB_BOTH_LOST_EVERY", "3"))
 SETTLED = {}                  # AB_STRESS_SAME: slug -> public YES settle px
 
@@ -506,9 +592,12 @@ class Venue(FakeVenue):
         AB_LADDER_LOST-th send (and, while a market already has the other
         side in flight, every 2nd) is ACCEPTED but its answer is lost; an
         armed crash kills the process right after the venue accepted."""
+        _pb = rb_on_place(self, slug, side, px, qty) if ROUTE_B else False
         oid = super().place(slug, side, px, qty, stage, post_only)
         if not LADDER:
             return oid
+        if _pb:
+            RB["pairing_oids"].append(oid)
         self.n_single += 1
         if self.t.crash_armed and any(
                 o["open"] and o["slug"] == slug and o["side"] != side
@@ -695,6 +784,7 @@ def main() -> int:
                 KREF.map[s] = "KX-" + s
         it = [0]
         life, cancelled, base = {}, set(), {}
+        otick = {}                     # oid -> [seen, closed, first fill]
         from src import pmus_pilot_pnl as PP
         ST = {"worst_min": D(0), "breach_ticks": 0, "opens_after_breach": 0,
               "max_open_notional": D(0), "n_seen": 0, "prev_breach": False,
@@ -909,6 +999,181 @@ def main() -> int:
                     o["_rp"] = True
                     LD["replenished"] += 1
 
+        RBT = {"both_resting_ticks": 0, "both_fill_ticks": 0,
+               "one_sided_ticks": 0, "held_not_replenished_ticks": 0,
+               "held_resting_inside_cap_ticks": 0, "pair_completed": 0,
+               "requoted_after_pair": 0, "await": {}, "prev_un": {},
+               "pause_ticks": 0, "cancels_in_pause": 0, "prev_open": {},
+               "max_slots": 0, "peak_committed_unmatched": D(0),
+               "peak_venue_unmatched": D(0), "peak_filled_unmatched": D(0),
+               "max_open_side": 0, "halt_ticks": 0, "cancels_in_halt": 0,
+               "orders_after_halt": 0, "halt_done": False,
+               "halt_open_at_start": 0, "pairing_filled": 0}
+
+        def rb_check(k):
+            """Route B, every tick: the $1.00 residual invariant on the
+            engine's book (filled + resting + reserved + uncertain) and on
+            the venue's truth, one bid per side, and the coverage events."""
+            if not ROUTE_B:
+                return
+            from src import pmus_rn1_replica as RN
+            cap = RN.RESIDUAL_CAP_USD + D("0.0000001")
+            res = {}
+            for r_ in e.reserved_orders():
+                res.setdefault(r_["slug"], []).append(r_)
+            mks_ = e.b.d.get("markets") or {}
+            # an order rests untouched until the engine's book has it
+            known_ = {i_ for m_ in mks_.values() for i_ in m_["orders"]}
+            ven = {}
+            for oid, o in v.orders.items():
+                vm = ven.setdefault(o["slug"], {
+                    "pos": {"YES": D(0), "NO": D(0)},
+                    "cost": {"YES": D(0), "NO": D(0)}, "open": []})
+                fq = D(str(o["filled"]))
+                vm["pos"][o["side"]] += fq
+                vm["cost"][o["side"]] += fq * D(str(o["px"]))
+                if o["open"]:
+                    vm["open"].append((oid, o))
+            now_open = {}
+            for sl, vm in ven.items():
+                if sl in SETTLED:
+                    continue
+                legs = [(o["side"], D(str(o["px"])), D(str(o["qty"])) -
+                         D(str(o["filled"])), False) for _i, o in vm["open"]]
+                pos_ = {a: str(b_) for a, b_ in vm["pos"].items()}
+                cost_ = {a: str(b_) for a, b_ in vm["cost"].items()}
+                cu = RN.committed(pos_, cost_, legs)["unmatched"]
+                RBT["peak_venue_unmatched"] = max(
+                    RBT["peak_venue_unmatched"], cu)
+                if cu > cap:
+                    RB["viol"].append(("residual_cap_venue_truth", k, sl,
+                                       str(cu)))
+                by = {}
+                for oid, o in vm["open"]:
+                    by.setdefault(o["side"], []).append(oid)
+                    now_open[oid] = sl
+                RBT["max_open_side"] = max([RBT["max_open_side"]] + [
+                    len(x) for x in by.values()])
+                if any(len(x) > 1 for x in by.values()):
+                    RB["viol"].append(("two_bids_one_side", k, sl))
+                both = len(by) == 2
+                RBT["both_resting_ticks"] += int(both)
+                un = vm["pos"]["YES"] - vm["pos"]["NO"]
+                if un != 0:
+                    RBT["one_sided_ticks"] += 1
+                    hs = "YES" if un > 0 else "NO"
+                    if hs in by:
+                        RBT["held_resting_inside_cap_ticks"] += 1
+                    else:
+                        RBT["held_not_replenished_ticks"] += 1
+                pu = RBT["prev_un"].get(sl, D(0))
+                if pu != 0 and un == 0 and vm["pos"]["YES"] > 0:
+                    RBT["pair_completed"] += 1
+                    RBT["await"][sl] = k
+                if sl in RBT["await"] and un != 0:
+                    RBT["await"].pop(sl, None)
+                if sl in RBT["await"] and un == 0 and both:
+                    RBT["requoted_after_pair"] += 1
+                    RBT["await"].pop(sl, None)
+                RBT["prev_un"][sl] = un
+                if both and k >= int(os.getenv("AB_LADDER_QUIET", "30")) \
+                        and not RB["halt"] and k < STOP_AT and \
+                        RBT["both_fill_ticks"] < 3 + k // 100 and all(
+                            D(str(o["filled"])) == 0 and _i in known_
+                            for _i, o in vm["open"]):
+                    # BOTH sides of one market fill completely in this tick
+                    for _i, o in vm["open"]:
+                        o["filled"], o["open"] = o["qty"], False
+                    RBT["both_fill_ticks"] += 1
+            for sl, mk_ in mks_.items():
+                if mk_.get("settle_px") is not None or sl in SETTLED:
+                    continue
+                legs = [(o["side"], D(str(o["px"])), D(str(o["qty"])) -
+                         D(str(o.get("filled") or "0")), False)
+                        for o in (mk_.get("orders") or {}).values()
+                        if o.get("open")]
+                legs += [(r_["side"], D(str(r_["px"])), D(str(r_["qty"])),
+                          False) for r_ in res.get(sl, [])]
+                cu = RN.committed(mk_["pos"], mk_["cost"], legs)["unmatched"]
+                fu = RN.unmatched_usd(mk_["pos"], mk_["cost"])
+                RBT["peak_committed_unmatched"] = max(
+                    RBT["peak_committed_unmatched"], cu)
+                RBT["peak_filled_unmatched"] = max(
+                    RBT["peak_filled_unmatched"], fu)
+                if cu > cap:
+                    RB["viol"].append(("residual_cap_committed", k, sl,
+                                       str(cu)))
+                if fu > cap:
+                    RB["viol"].append(("residual_cap_filled", k, sl,
+                                       str(fu)))
+            # pause: a market the engine holds in a vol pause
+            paused = {sl for sl, mk_ in mks_.items()
+                      if float(mk_.get("vol_pause_until") or 0) > CL.t}
+            gone = [oid for oid, sl in RBT["prev_open"].items()
+                    if oid not in now_open and
+                    D(str(v.orders[oid]["filled"])) < D(str(
+                        v.orders[oid]["qty"])) and oid not in RBT.get(
+                        "world_closed", ())]
+            RBT["cancels_in_pause"] += sum(
+                1 for oid in gone if RBT["prev_open"][oid] in
+                (RB["paused_now"] | paused))
+            if RB["halt"]:
+                RBT["halt_ticks"] += 1
+                RBT["cancels_in_halt"] += len(gone)
+            elif RBT["halt_done"]:
+                RBT["orders_after_halt"] = RB["orders"] - RBT.get(
+                    "orders_at_halt_end", RB["orders"])
+            RBT["pause_ticks"] += len(paused)
+            RB["paused_now"] = paused
+            RBT["prev_open"] = now_open
+            RBT["max_slots"] = max(RBT["max_slots"], e.slots_used())
+            RBT["max_flat_quoting"] = max(
+                RBT.get("max_flat_quoting", 0), sum(
+                    1 for sl, vm in ven.items() if sl not in SETTLED and
+                    vm["open"] and vm["pos"]["YES"] == vm["pos"]["NO"]))
+            RBT["max_quoting"] = max(RBT.get("max_quoting", 0), sum(
+                1 for sl, vm in ven.items() if sl not in SETTLED and
+                vm["open"]))
+            # PAIRING drill: a market holds one side; the fair moves 5c
+            # TOWARD the held side, so the fair value refuses a new bid on
+            # the other side while its touch still locks a pair inside the
+            # pair cap. The pairing bid the engine then sends is filled.
+            for oid in RB["pairing_oids"]:
+                o = v.orders[oid]
+                if o["open"] and oid in known_ and not RB["halt"] and \
+                        k < STOP_AT and \
+                        RBT.get("pairing_fills_forced", 0) < 4 and \
+                        D(str(o["filled"])) == 0:
+                    o["filled"], o["open"] = o["qty"], False
+                    RBT["pairing_fills_forced"] = RBT.get(
+                        "pairing_fills_forced", 0) + 1
+            if k >= int(os.getenv("AB_LADDER_QUIET", "30")) and \
+                    not RB["halt"] and k < STOP_AT and \
+                    RBT.get("drills", 0) < 8 and \
+                    k - RBT.get("drill_k", -99) >= 12:
+                for sl, vm in sorted(ven.items()):
+                    un = vm["pos"]["YES"] - vm["pos"]["NO"]
+                    if un == 0 or sl in SETTLED or sl not in v.books or \
+                            sl in paused or sl in RBT.get("drilled", ()):
+                        continue
+                    hs = "YES" if un > 0 else "NO"
+                    if any(o["side"] != hs for _i, o in vm["open"]):
+                        continue           # the other side already rests
+                    b_, a_ = v.books[sl]
+                    ls_px = (D(1) - a_) if hs == "YES" else b_
+                    if ls_px + vm["cost"][hs] / vm["pos"][hs] > \
+                            RN.PAIR_CAP:
+                        continue           # the pair cap would refuse it
+                    d_ = D("0.05") if hs == "YES" else D("-0.05")
+                    e.guard.mids[sl] = str(D(str(e.guard.mids[sl])) + d_)
+                    RBT["drills"] = RBT.get("drills", 0) + 1
+                    RBT["drill_k"] = k
+                    RBT.setdefault("drilled", set()).add(sl)
+                    break
+            RBT["pairing_filled"] = sum(
+                1 for oid in RB["pairing_oids"]
+                if D(str(v.orders[oid]["filled"])) > 0)
+
         def stage_of(oid):
             return next((r.get("stage") for m in e.b.d["markets"].values()
                          for i, r in m["orders"].items() if i == oid), "")
@@ -986,6 +1251,11 @@ def main() -> int:
             CL.t += max(float(seconds), 1.0) * 5
             k = it[0]
             for oid, o in v.orders.items():       # resting-time ledger
+                otick.setdefault(oid, [k, None, None])
+                if not o["open"] and otick[oid][1] is None:
+                    otick[oid][1] = k
+                if o["filled"] and otick[oid][2] is None:
+                    otick[oid][2] = k
                 life.setdefault(oid, [CL.t, None])
                 if not o["open"] and life[oid][1] is None:
                     life[oid][1] = CL.t
@@ -1017,12 +1287,76 @@ def main() -> int:
                 inflight_check()
                 same_check("tick")
                 ladder_check(k)
+                rb_check(k)
+                if ROUTE_B:
+                    # HALT drill (submission lock): from HALT_AT for HALT_N
+                    # ticks nothing may be sent; the fair of every quoted
+                    # market moves 5c first, so resting bids fail their
+                    # admission and must still be cancelled
+                    _kn = {i_ for m_ in e.b.d["markets"].values()
+                           for i_ in m_["orders"]}
+                    if RBT.get("halt_at") is None and k >= HALT_AT and \
+                            ST["restart"] is not None and sum(
+                                1 for i_, o in v.orders.items()
+                                if o["open"] and i_ in _kn) >= 2:
+                        # the first tick from HALT_AT with bids resting
+                        RBT["halt_at"] = k
+                        os.environ[M.SUBMISSION_LOCK_ENV] = "1"
+                        RB["halt"] = True
+                        RBT["halt_open_at_start"] = sum(
+                            1 for o in v.orders.values() if o["open"])
+                        for s_ in {o["slug"] for o in v.orders.values()
+                                   if o["open"]}:
+                            if s_ in v.books:
+                                b_, a_ = v.books[s_]
+                                v.books[s_] = (b_ + D("0.05"), a_ + D("0.05"))
+                                e.guard.mids[s_] = str(D(str(
+                                    e.guard.mids[s_])) + D("0.05"))
+                    elif RBT.get("halt_at") is not None and \
+                            k == RBT["halt_at"] + HALT_N:
+                        os.environ.pop(M.SUBMISSION_LOCK_ENV, None)
+                        RB["halt"] = False
+                        RBT["halt_done"] = True
+                        RBT["orders_at_halt_end"] = RB["orders"]
                 if SAME and k == RESTART_AT and ST["restart"] is None:
                     v.t.crash_armed = True    # a create POST dies
                 if SAME and k == RESTART_AT + 15:
                     v.t.crash_any = True
                 if SAME and k >= SETTLE_AT and not ST["settled"]:
                     settle_adverse()
+                _net = {}
+                if ROUTE_B and k >= STOP_AT:
+                    # STOP drill (from STOP_AT to the end): every 2 ticks
+                    # ONE resting bid of a market without unpaired
+                    # inventory fills (a new one-sided position), a bid
+                    # that would pair one never fills, and every 9 ticks a
+                    # one-sided market settles AGAINST the side held. The
+                    # $3 campaign stop (realized + worst case of what is
+                    # held and resting) then has to refuse new bids, and
+                    # loss capacity stays >= 0
+                    if (k - STOP_AT) % 9 == 0 and len(ST["settled"]) < 14:
+                        settle_adverse()
+                    if k == STOP_AT:
+                        # every book one tick lower around the same fair,
+                        # so a YES bid at the touch stays admissible
+                        # without the random fills that moved the books
+                        REG["W"] = ((D("0.45"), D("0.51")), D("0.49"))
+                        for s_ in MK:
+                            BASE[s_] = REG["W"]
+                    for o in v.orders.values():
+                        _net[o["slug"]] = _net.get(o["slug"], D(0)) + (
+                            D(str(o["filled"])) if o["side"] == "YES"
+                            else -D(str(o["filled"])))
+                if ROUTE_B and k >= STOP_AT and (k - STOP_AT) % 2 == 0:
+                    _kn = {i_ for m_ in e.b.d["markets"].values()
+                           for i_ in m_["orders"]}
+                    for oid in opn:
+                        o = v.orders[oid]
+                        if o["open"] and oid in _kn and \
+                                D(str(o["filled"])) == 0 and \
+                                not _net.get(o["slug"]):
+                            o["filled"], o["open"] = o["qty"], False
+                            break
                 known = {i for m in e.b.d["markets"].values()
                          for i in m["orders"]} if SAME and \
                     os.getenv("AB_RESTART_FILL") != "1" else None
@@ -1042,6 +1376,8 @@ def main() -> int:
                         if LADDER and k < int(os.getenv("AB_LADDER_QUIET",
                                                         "30")):
                             continue
+                        if ROUTE_B and k >= STOP_AT:
+                            continue
                         if len(sd) == 2 and rnd(2) == 0:
                             ST["same_both_partial"] += 1
                             for oid in sd.values():
@@ -1056,6 +1392,8 @@ def main() -> int:
                         continue
                     if known is not None and oid not in known:
                         continue     # rests untouched until the book has it
+                    if ROUTE_B and k >= STOP_AT:
+                        continue     # the stop drill decides every fill
                     q = D(str(o["qty"]))
                     left = q - D(str(o["filled"]))
                     r = rnd(10)
@@ -1135,10 +1473,23 @@ def main() -> int:
                     v.books[s] = (b + d, a + d)
             if k % 17 == 0:                       # a volatile jump (pause)
                 s = MK[rnd(len(MK))]
+                if ROUTE_B:
+                    # ... of a market with a resting NO bid, when there is
+                    # one: the jump (book and fair +5c) invalidates it
+                    _c = sorted({o["slug"] for o in v.orders.values()
+                                 if o["open"] and o["side"] == "NO" and
+                                 o["slug"] in v.books and
+                                 v.books[o["slug"]][0] < D("0.5")})
+                    if _c:
+                        s = _c[rnd(len(_c))]
                 if s in v.books:
                     b, a = v.books[s]
                     d = D("0.05") if b < D("0.5") else D("-0.05")
                     v.books[s] = (b + d, a + d)
+                    if ROUTE_B:
+                        # the fair moves with the jump: a resting side now
+                        # fails its admission while the market is paused
+                        e.guard.mids[s] = str(D(str(e.guard.mids[s])) + d)
             if k % 11 == 0 and not LOTS:
                 s = MK[rnd(len(MK))]
                 e.guard.mids[s] = str(D("0.45") + D(rnd(15)) / 100)
@@ -1167,6 +1518,13 @@ def main() -> int:
             if k >= STEPS:
                 e.stop = True
 
+        # the world is busiest in its first ~200 ticks (pregame markets
+        # reach kick-off, per-market caps fill): the drills run inside it
+        HALT_AT = int(os.getenv("AB_HALT_AT",
+                                str(min(100, STEPS * 2 // 5))))
+        HALT_N = int(os.getenv("AB_HALT_N", "12"))
+        STOP_AT = int(os.getenv("AB_STOP_AT",
+                                str(min(140, STEPS * 11 // 20))))
         RESTART_AT = int(os.getenv("AB_RESTART_AT", str(STEPS // 10)))
         SETTLE_AT = int(os.getenv("AB_SETTLE_AT", str(STEPS // 8)))
 
@@ -1186,8 +1544,10 @@ def main() -> int:
             s = cand[-1][1]
             SETTLED[s] = "0" if net[s] > 0 else "1"
             v.books.pop(s, None)
-            for o in v.orders.values():
+            for oid_, o in v.orders.items():
                 if o["slug"] == s:
+                    if o["open"] and ROUTE_B:
+                        RBT.setdefault("world_closed", set()).add(oid_)
                     o["open"] = False
             ST["settled"].append({"tick": it[0], "slug": s,
                                   "venue_net_yes": str(net[s]),
@@ -1420,7 +1780,7 @@ def main() -> int:
         if not ST["same_both_partial"]:
             fail.append("no tick with partial fills on both orders of one "
                         "market")
-        if not ST["same_both_uncertain"]:
+        if not ST["same_both_uncertain"] and not ROUTE_B:
             fail.append("never both sides of one market uncertain at once")
         if not LADDER and not ST["same_comp_vs_opp"]:
             fail.append("no completion resting with the opposite side "
@@ -1510,11 +1870,13 @@ def main() -> int:
             "best_bid_why": dict(sorted(bbw.items(), key=lambda x: -x[1])),
             "open_paced": int(getattr(e, "open_paced", 0))}
         for cond, msg in (
-                (LD["all4_both_ticks"], "never all 4 levels on both sides"),
-                (LD["all8_filled_ticks"], "never all 8 filled in one tick"),
-                (LD["multi_level_uncertain"],
+                (LD["all4_both_ticks"] or ROUTE_B,
+                 "never all 4 levels on both sides"),
+                (LD["all8_filled_ticks"] or ROUTE_B,
+                 "never all 8 filled in one tick"),
+                (LD["multi_level_uncertain"] or ROUTE_B,
                  "never several levels uncertain at once"),
-                (LD["both_sides_uncertain"],
+                (LD["both_sides_uncertain"] or ROUTE_B,
                  "never both sides uncertain at once"),
                 (LD["partial_2lots"], "no partial fill of a 2-lot"),
                 (LD["replenished"], "no level replenished after a fill"),
@@ -1525,6 +1887,135 @@ def main() -> int:
                  "loss capacity never read")):
             if not cond:
                 fail.append("ladder: " + msg)
+    if ROUTE_B:
+        n_pair_locked = kinds.get("PAIR_LOCKED", 0)
+        n_stop = sum(1 for ln in out.splitlines()
+                     if '"place_refused' in ln and
+                     "campaign_loss_stop" in ln)
+        n_lock = sum(1 for ln in out.splitlines()
+                     if '"place_refused' in ln and "submission_lock" in ln)
+        # the acting brain leaves out what the stop would refuse
+        n_brain_stop = sum(1 for ln in out.splitlines()
+                           if '"kind":"L5_BRAIN_DECISION"' in ln and
+                           ("loss_stop_would_refuse" in ln or
+                            "loss_capacity_scarce" in ln))
+        injected = kinds.get("_lost_answer_reraise", 0)
+        other_err = {k_: c_ for k_, c_ in kinds.items()
+                     if (k_.lower().endswith("_error") or k_ in (
+                         "market_error", "loop_error"))}
+        other_err["market_error"] = other_err.get("market_error", 0) - \
+            injected
+        other_err = {k_: c_ for k_, c_ in other_err.items() if c_}
+        rs = ST["restart"] or {}
+        summ["route_b"] = {
+            "config": {"levels": list(M.BEST_BID_LEVELS),
+                       "residual_cap_usd": str(R.RESIDUAL_CAP_USD),
+                       "pair_admit": bool(M.BEST_BID_PAIR_ADMIT),
+                       "pair_cap": str(R.PAIR_CAP),
+                       "per_market_usd": str(R.PER_MARKET_USD),
+                       "stop_usd": str(M.PILOT_LOSS_USD),
+                       "max_markets": M.MAX_MARKETS,
+                       "brain": os.getenv("AB_BRAIN", "off"),
+                       "brain_on": M.l5_brain_on(),
+                       "brain_act": bool(M.L5_BRAIN_ACT),
+                       "brain_config": {
+                           k_: (sorted(x_) if isinstance(x_, frozenset)
+                                else x_) for k_, x_ in
+                           M.l5_brain_config().items()}
+                       if M.L5_BRAIN_ACT else None},
+            "orders_sent": RB["orders"], "orders_at_touch": RB["at_touch"],
+            "max_open_bids_one_market_side": RBT["max_open_side"],
+            "ticks_both_sides_resting": RBT["both_resting_ticks"],
+            "ticks_one_sided_inventory": RBT["one_sided_ticks"],
+            "ticks_held_side_not_replenished":
+                RBT["held_not_replenished_ticks"],
+            "ticks_held_side_resting_inside_cap":
+                RBT["held_resting_inside_cap_ticks"],
+            "pairing_bids_admitted_fair_refusing": RB["pairing_admitted"],
+            "pairing_bids_filled": RBT["pairing_filled"],
+            "pairs_completed": RBT["pair_completed"],
+            "pair_locked_lines": n_pair_locked,
+            "requoted_both_sides_after_pair": RBT["requoted_after_pair"],
+            "ticks_both_sides_filled_at_once": RBT["both_fill_ticks"],
+            "partial_fills_2lots": LD["partial_2lots"],
+            "lost_answers_injected": v.t.n_uncertain,
+            "lost_answer_reraises_logged": injected,
+            "crash_restart": bool(rs),
+            "pause_market_ticks": RBT["pause_ticks"],
+            "cancels_during_pause": RBT["cancels_in_pause"],
+            "halt": {"at_tick": RBT.get("halt_at"),
+                     "ticks": RBT["halt_ticks"],
+                     "open_at_start": RBT["halt_open_at_start"],
+                     "orders_sent_in_halt": RB["orders_in_halt"],
+                     "cancels_in_halt": RBT["cancels_in_halt"],
+                     "lock_refusal_lines": n_lock,
+                     "orders_after_halt": RBT["orders_after_halt"]},
+            "campaign_stop_refusals": n_stop,
+            "adverse_settlements": len(ST["settled"]),
+            "min_loss_capacity_usd": str(LD["min_capacity"]),
+            "max_slots_used": RBT["max_slots"],
+            "max_markets_quoting_without_unpaired_inventory":
+                RBT.get("max_flat_quoting"),
+            "max_markets_quoting": RBT.get("max_quoting"),
+            "pairing_drills": RBT.get("drills", 0),
+            "brain_loss_capacity_drops": n_brain_stop,
+            "peak_unmatched_committed_usd": str(
+                RBT["peak_committed_unmatched"]),
+            "peak_unmatched_venue_truth_usd": str(
+                RBT["peak_venue_unmatched"]),
+            "peak_unmatched_filled_usd": str(RBT["peak_filled_unmatched"]),
+            "error_kinds_not_injected": other_err,
+            "violations": RB["viol"][:10], "violations_n": len(RB["viol"])}
+        for cond, msg in (
+                (tuple(M.BEST_BID_LEVELS) == (0,) and
+                 R.RESIDUAL_CAP_USD == D("1.00") and M.BEST_BID_PAIR_ADMIT
+                 and M.MAX_MARKETS == 3 and M.PILOT_LOSS_USD == D("3"),
+                 "not the Route B configuration"),
+                (RB["orders"] and RB["at_touch"] == RB["orders"],
+                 "a bid was not at the touch"),
+                (RBT["max_open_side"] == 1, "not one bid per side"),
+                (RBT["both_resting_ticks"], "never both sides resting"),
+                (RBT["one_sided_ticks"] and
+                 RBT["held_not_replenished_ticks"],
+                 "never a one-sided fill with the held side left alone"),
+                (RB["pairing_admitted"],
+                 "no pairing bid admitted while the fair refused a new bid"),
+                (RBT["pairing_filled"], "no pairing bid filled"),
+                (RBT["pair_completed"] and n_pair_locked,
+                 "no pair completed and counted"),
+                (RBT["requoted_after_pair"],
+                 "never both sides quoted again after a pair"),
+                (RBT["both_fill_ticks"],
+                 "never both sides filled in one tick"),
+                (LD["partial_2lots"], "no partial fill"),
+                (v.t.n_uncertain and injected,
+                 "no lost answer / uncertain submission"),
+                (bool(rs), "no crash and restart"),
+                (RBT["pause_ticks"], "no vol pause"),
+                (RBT["cancels_in_pause"],
+                 "no cancel proceeded during a pause"),
+                (RBT["halt_ticks"] and not RB["orders_in_halt"],
+                 "the halt did not block new bids"),
+                (RBT["cancels_in_halt"],
+                 "no cancel proceeded during the halt"),
+                (RBT["orders_after_halt"],
+                 "quoting did not resume after the halt"),
+                (n_stop or (M.L5_BRAIN_ACT and n_brain_stop),
+                 "the $3 campaign stop never refused a bid"),
+                (RBT["max_slots"] >= 3, "3 slots never in use"),
+                (not other_err, "error kinds other than the injected lost "
+                 "answers: %s" % other_err),
+                (not RB["viol"], "violations: %s" % RB["viol"][:5])):
+            if not cond:
+                fail.append("route_b: " + msg)
+    if os.getenv("AB_STREAM"):
+        # the order / cancel / fill stream, in venue order
+        with open(os.environ["AB_STREAM"], "w") as fh:
+            for oid, o in v.orders.items():
+                fh.write(json.dumps([oid, o["slug"], o["side"], str(o["px"]),
+                                     str(o["qty"]), str(o["filled"]),
+                                     bool(o["open"]), oid in cancelled,
+                                     otick.get(oid)], default=str) + "\n")
     if FC:
         lines = out.splitlines()
         canc = [json.loads(ln.split(" ", 1)[1]) for ln in lines

@@ -983,30 +983,42 @@ class Market:
         sport = self.slug.split("-")[1] if self.slug.count("-") else ""
         prior = D(str(pol.get("bb_as_usd", "0.01")))
         as_usd = D(str((pol.get("bb_brain_as") or {}).get(sport, prior)))
+        upv = pol.get("bb_brain_unpaired_value")
+        if isinstance(upv, dict):
+            # by sport (the engine's learned store), else all sports
+            upv = upv.get(sport, upv.get("*"))
+        # the pairing bids the engine admitted: never judged by the policy
+        # overlay, and without a valid value of an unpaired contract
+        # (operator or learned) not judged by the brain at all (engine
+        # "pairing_passthrough:no_unpaired_value")
+        ppk = set()
+        for sd_ in ("YES", "NO"):
+            pr_ = [D(str(p_)) for s_, p_, _q in adm if s_ == sd_ and
+                   self._bb_pairing(s_, D(str(p_)), ONE)]
+            if pr_:
+                ppk.add((sd_, max(pr_)))
         if as_usd > prior:
             # PR #254 strategy_action "reduce" on learned negative
             # markouts: levels 1-3 only, one contract
-            adm = [(s_, p_, min(q_, ONE)) for s_, p_, q_ in adm
-                   if p_ < touch[s_]]
+            adm = [(s_, p_, q_) if (s_, D(str(p_))) in ppk else
+                   (s_, p_, min(q_, ONE)) for s_, p_, q_ in adm
+                   if p_ < touch[s_] or (s_, D(str(p_))) in ppk]
+        if upv is None and ppk:
+            adm = [a_ for a_ in adm if (a_[0], D(str(a_[1]))) not in ppk]
+            self.decisions["brain_pair_passthrough"] += len(ppk)
         rate = float(pol.get("bb_brain_fill_per_h", 0.1)) * \
             float(pol.get("bb_brain_horizon_h", 3.0))
         decay = float(pol.get("bb_brain_fill_decay", 0.5))
         edge, fill, asx = {}, {}, {}
-        upv = pol.get("bb_brain_unpaired_value")
         for s_, p_, _q in adm:
             k = (s_, D(str(p_)))
             if self._bb_pairing(s_, D(str(p_)), ONE):
-                # engine PMUS_L5_BRAIN_UNPAIRED_VALUE_USD: a pairing bid
-                # on its marginal portfolio value; unset = the fair model
+                # a pairing bid on its marginal portfolio value: the pair
+                # it locks minus the value of holding (operator / learned)
                 o_ = "NO" if s_ == "YES" else "YES"
-                fs_ = self._fair_side(s_, conservative=True)
-                if upv is not None:
-                    edge[k] = ONE - self.cost[o_] / self.pos[o_] - p_ - \
-                        D(str(upv))
-                    asx[k] = ZERO
-                else:
-                    edge[k] = (fs_ - p_) if fs_ is not None else -ONE
-                    asx[k] = as_usd
+                edge[k] = ONE - self.cost[o_] / self.pos[o_] - p_ - \
+                    D(str(upv))
+                asx[k] = ZERO
                 fill[k] = min(1.0, rate * decay ** max(0, int(
                     (touch[s_] - p_) / tick)))
                 continue
@@ -1035,7 +1047,10 @@ class Market:
             plan = []
         keep = {(s_, D(str(p_))): q_ for s_, p_, q_ in plan}
         for k in newk:
-            q_ = keep.get((targets[k]["side"], D(str(targets[k]["px"]))))
+            kk = (targets[k]["side"], D(str(targets[k]["px"])))
+            if upv is None and kk in ppk:
+                continue                         # passed through
+            q_ = keep.get(kk)
             if q_ is None:
                 del targets[k]
                 self.decisions["brain_act_dropped"] += 1

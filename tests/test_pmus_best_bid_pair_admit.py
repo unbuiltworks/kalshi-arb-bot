@@ -216,6 +216,24 @@ def test_one_dollar_residual_cap_holds_under_stress(bb, monkeypatch, levels,
     assert peak > 0                      # the cap was actually exercised
 
 
+@pytest.mark.parametrize("mode,value,levels,seed", [
+    ("observe", None, (0,), 3), ("act", None, (0,), 3),
+    ("act", "-0.32", (0,), 19), ("act", "0.10", (0,), 7),
+    ("act", None, (0, 1, 2, 3), 5), ("act", "-0.32", (0, 1, 2, 3), 5)])
+def test_one_dollar_residual_cap_holds_with_the_brain(bb, monkeypatch, mode,
+                                                      value, levels, seed):
+    """The same stress with the brain observing and ACTING (no value of an
+    unpaired contract = pairing pass-through; an operator value = COMPLETE /
+    HOLD / ADD evaluated): the brain is below the cap, never above it."""
+    monkeypatch.setenv("PMUS_L5_BRAIN", "1")
+    monkeypatch.setattr(M, "L5_BRAIN_ACT", mode == "act")
+    monkeypatch.setattr(M, "L5_BRAIN_ALLOC", mode == "act")
+    monkeypatch.setattr(M, "L5_BRAIN_UNPAIRED_VALUE_USD",
+                        None if value is None else D(value))
+    test_one_dollar_residual_cap_holds_under_stress(
+        bb, monkeypatch, levels, True, seed)
+
+
 def test_restart_keeps_the_cap(bb, monkeypatch):
     """Crash/restart: a new Engine on the durable book still counts the
     filled position and the resting bids against the $1.00 cap."""

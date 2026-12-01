@@ -331,6 +331,11 @@ def test_b_inventory_action_is_pure_and_none_is_forced():
 def _one_sided(monkeypatch, tmp_path, fair, half="0"):
     e, v, cl, w = W.build(monkeypatch, tmp_path, {ATP: WIDE}, {ATP: fair},
                           flags=ALL)
+    # these tests check WHAT the brain decides. Its wall-clock time budget
+    # (over it the admitted set is kept, by design) is measured in real
+    # time and has its own tests; a stalled test machine must not turn a
+    # decision test into a budget test
+    monkeypatch.setattr(M, "L5_BRAIN_BUDGET_MS", 1e9)
     w["fairs"][ATP] = W.prob(fair, half)
     M.RN1_PHASE[ATP] = "live"
     W.hold(e, v, ATP, "YES", 2, "0.45", cl.t - 60)
