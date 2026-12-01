@@ -1,0 +1,127 @@
+{
+ "label": "ACTUAL settled (A) and SIMULATED hypothetical touch purchases (B); causal features only",
+ "actual_fills": {
+  "market_favourite_px_gt_0.5": {
+   "contracts": 68.66,
+   "markets": 29,
+   "settled_per_contract": 0.0309,
+   "ci90": [
+    -0.1563,
+    0.2225
+   ]
+  },
+  "market_underdog_px_le_0.5": {
+   "contracts": 115.71,
+   "markets": 36,
+   "settled_per_contract": -0.1356,
+   "ci90": [
+    -0.2505,
+    -0.0143
+   ]
+  },
+  "difference_fav_minus_dog": {
+   "value": 0.1665,
+   "ci90": [
+    -0.1218,
+    0.4366
+   ]
+  },
+  "note": "all real fills 22-27 Nov whose market settled 0/1; per-contract, quantity-weighted; this includes completions and extensions, not only first legs"
+ },
+ "tape": {
+  "fav": {
+   "in_sample_slope": -0.1373,
+   "in_sample_slope_ci90": [
+    -0.4761,
+    0.1565
+   ],
+   "out_of_sample_tertile": {
+    "cut_low": -0.12,
+    "cut_high": 0.135,
+    "top_minus_bottom": 0.0374,
+    "ci90": [
+     -0.0919,
+     0.159
+    ],
+    "n_points": 4779,
+    "markets": 83
+   }
+  },
+  "edge": {
+   "in_sample_slope": 0.036,
+   "in_sample_slope_ci90": [
+    -2.2943,
+    1.9862
+   ],
+   "out_of_sample_tertile": {
+    "cut_low": 0.0,
+    "cut_high": 0.005,
+    "top_minus_bottom": -0.0288,
+    "ci90": [
+     -0.0729,
+     0.0145
+    ],
+    "n_points": 4779,
+    "markets": 83
+   }
+  },
+  "imb": {
+   "in_sample_slope": 0.023,
+   "in_sample_slope_ci90": [
+    -0.0302,
+    0.071
+   ],
+   "out_of_sample_tertile": {
+    "cut_low": -0.2037,
+    "cut_high": 0.2094,
+    "top_minus_bottom": 0.0279,
+    "ci90": [
+     -0.0364,
+     0.0939
+    ],
+    "n_points": 4769,
+    "markets": 83
+   }
+  },
+  "flow2": {
+   "in_sample_slope": 0.005,
+   "in_sample_slope_ci90": [
+    -0.0048,
+    0.016
+   ],
+   "out_of_sample_tertile": {
+    "cut_low": 0.0,
+    "cut_high": 0.0025,
+    "top_minus_bottom": 0.0005,
+    "ci90": [
+     -0.0001,
+     0.001
+    ],
+    "n_points": 4779,
+    "markets": 83
+   }
+  },
+  "fav_minus_dog_IS_21nov": {
+   "value": -0.072,
+   "ci90": [
+    -0.2776,
+    0.116
+   ],
+   "markets": 63,
+   "points": 2970,
+   "fav_mean": -0.0316,
+   "dog_mean": 0.0404
+  },
+  "fav_minus_dog_OOS_28nov": {
+   "value": 0.0809,
+   "ci90": [
+    -0.037,
+    0.1897
+   ],
+   "markets": 83,
+   "points": 4779,
+   "fav_mean": 0.045,
+   "dog_mean": -0.0359
+  }
+ }
+}
