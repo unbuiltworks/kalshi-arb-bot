@@ -2127,6 +2127,30 @@ BEST_BID_ACQ: Optional[str] = _BB_ACQ_RAW if _BB_ACQ_RAW in (
     "balanced", "favorite", "hold", "underdog") else None
 BEST_BID_ACQ_HYST = _env_d("PMUS_BEST_BID_ACQ_HYST", "0.02")
 BEST_BID_ACQ_CLIP = max(1, int(os.getenv("PMUS_BEST_BID_ACQ_CLIP") or "1"))
+# BELOW-TOUCH CANDIDATES for PMUS_BEST_BID_ACQ (both default 0 = off:
+# unchanged, the touch is the only candidate and a refused touch rests
+# nothing). Only with PMUS_BEST_BID_ACQ set, on the single-level path.
+# PMUS_BEST_BID_ACQ_DEPTH=1: when the FAVOURED side's touch fails the EV
+#   admission (bb_negative_edge) -- or only the intl guard refuses it --
+#   rest the highest bid one tick or more BELOW the touch that passes
+#   best_bid_admit (and the intl guard, re-checked at that price), at most
+#   PMUS_BEST_BID_ACQ_DEPTH_MAX_TICKS (default 10) ticks below. Live 1 Dec
+#   (aec-nba-ind-cle): the favoured NO touch 0.54-0.58 sat above the
+#   conservative fair 0.515-0.585, so every pass rested nothing.
+# PMUS_BEST_BID_ACQ_HEDGE_DEPTH=1 (needs PMUS_BEST_BID_PAIR_ADMIT=1): when
+#   the unfavoured side's touch is too dear to pair held inventory inside
+#   PMUS_RN1_PAIR_CAP, rest the hedge at the highest price below the touch
+#   (same tick limit) that does: price + max(held average, the favoured
+#   side's resting bid) <= pair cap, sized to the unpaired contracts. It
+#   can only pair held inventory, so the joint worst unpaired never rises.
+# Nothing else changes: the clip, every cap, the joint worst case, the
+# campaign stop, final_gate, pauses, halts and the lock all still apply.
+BEST_BID_ACQ_DEPTH = os.getenv("PMUS_BEST_BID_ACQ_DEPTH",
+                               "0").strip() == "1"
+BEST_BID_ACQ_HEDGE_DEPTH = os.getenv("PMUS_BEST_BID_ACQ_HEDGE_DEPTH",
+                                     "0").strip() == "1"
+BEST_BID_ACQ_DEPTH_MAX_TICKS = max(1, int(os.getenv(
+    "PMUS_BEST_BID_ACQ_DEPTH_MAX_TICKS") or "10"))
 # THE VALUE OF AN UNPAIRED CONTRACT (acting brain only). The ACTING brain
 # weighs a pairing bid the engine admitted (PMUS_BEST_BID_PAIR_ADMIT) as
 # COMPLETE against HOLD / ADD: its edge is the pair value it locks,
@@ -17471,9 +17495,13 @@ class Engine:
                                       safety, touch, cross)
             return
         acq: Dict[str, str] = {}
+        depth: Dict[str, D] = {}
         if BEST_BID_ACQ:
             acq = self._bb_acquisition(slug, mk, prob, touch, cross, safety,
                                        join, pairing)
+            if BEST_BID_ACQ_DEPTH or BEST_BID_ACQ_HEDGE_DEPTH:
+                depth = self._bb_acq_depth(slug, mk, prob, touch, cross,
+                                           tick, safety, join, pairing, acq)
         # reconcile: one resting bid per side keeps its queue place
         stale, keep = [], {}
         opens = sorted(((oid, o) for oid, o in mk["orders"].items()
@@ -17485,6 +17513,8 @@ class Engine:
                 why = "safety:" + str(safety[side])
             elif side in acq:
                 why = "acquisition:" + acq[side]
+            elif side in depth and opx > depth[side]:
+                why = "acq_depth:above_admissible"
             elif side in keep:
                 why = "one_per_side"
             elif side in pairing and D(o["qty"]) - D(
@@ -17551,11 +17581,12 @@ class Engine:
                         if s_ == other and l_ > 0]
             if D(mk["pos"][other]) > D(mk["pos"][side]):
                 partners.append(D(mk["cost"][other]) / D(mk["pos"][other]))
-            if partners and touch[side] + max(partners) > \
+            bpx = depth.get(side, touch[side])
+            if partners and bpx + max(partners) > \
                     D(str(RN1.PAIR_CAP)) + D("0.0000001"):
                 q["why_" + side] = "bb_pair_cap"
                 continue
-            qty = self.best_bid_qty(mk, side, touch[side], planned,
+            qty = self.best_bid_qty(mk, side, bpx, planned,
                                     spec.get("min_qty", 1))
             if side in pairing:
                 qty = min(qty, self._bb_unpaired(mk, side))
@@ -17565,7 +17596,7 @@ class Engine:
                 q["why_" + side] = "bb_market_caps"
                 continue
             mine = D(mk["pos"][side])
-            want[side] = {"px": touch[side], "qty": qty,
+            want[side] = {"px": bpx, "qty": qty,
                           "role": "extend" if mine > D(mk["pos"][other])
                           else "open"}
         self.rn1_campaign_caps(slug, mk, want, q, min_qty=spec["min_qty"])
@@ -17584,8 +17615,11 @@ class Engine:
                            "role": t["role"]}) for s, t in want.items()},
                 why={s: q.get("why_" + s) for s in ("YES", "NO")},
                 admission=join, source=(prob or {}).get("source"),
-                **({"acq": self._bb_acq_note(prob, bid, ask, acq, pairing,
-                                             mk.get("acq_fav"))}
+                **({"acq": dict(self._bb_acq_note(prob, bid, ask, acq,
+                                                  pairing, mk.get("acq_fav")),
+                                **({"depth": {s_: str(p_) for s_, p_ in
+                                              sorted(depth.items())}}
+                                   if depth else {}))}
                    if BEST_BID_ACQ else {}),
                 label="best-bid mode decision; orders only if every gate "
                       "and the submission lock allow")
@@ -17645,6 +17679,88 @@ class Engine:
                 continue
             out[side] = why
             join[side] = dict(join[side], ok=False, why=why)
+        return out
+
+    def _bb_acq_depth(self, slug: str, mk: Dict[str, Any], prob: Any,
+                      touch: Mapping[str, D], cross: Mapping[str, D],
+                      tick: D, safety: Dict[str, Optional[str]],
+                      join: Dict[str, Dict[str, Any]], pairing: set,
+                      acq: Dict[str, str]) -> Dict[str, D]:
+        """PMUS_BEST_BID_ACQ_DEPTH / _HEDGE_DEPTH on one pass: {side:
+        price} below the touch for a refused touch (see the flags). A side
+        it prices has its admission marked ok at that price (with
+        depth_from = the touch), its intl-guard refusal cleared only when
+        the guard passes at that price, and -- for a hedge -- joins
+        `pairing` and leaves `acq`. Only these refusals are lifted: the EV
+        admission (favoured) / the pair cap at the touch (hedge) and the
+        intl guard; any other safety reason keeps the side refused."""
+        out: Dict[str, D] = {}
+        t = D(str(tick))
+        if t <= 0:
+            return out
+        tol = D("0.0000001")
+        cap = D(str(RN1.PAIR_CAP))
+        for side in ("YES", "NO"):
+            w = safety.get(side)
+            if side in acq:
+                if not (BEST_BID_ACQ_HEDGE_DEPTH and BEST_BID_PAIR_ADMIT) \
+                        or self._bb_unpaired(mk, side) < 1 or not (
+                            w is None or w == "bb_no_fair" or
+                            str(w).startswith("intl_guard:")):
+                    continue
+                other = "NO" if side == "YES" else "YES"
+                ref = D(str(mk["cost"][other])) / D(str(mk["pos"][other]))
+                for o in mk["orders"].values():
+                    if o.get("open") and o["side"] == other and \
+                            D(str(o["qty"])) - D(str(o.get("filled") or
+                                                     "0")) > 0:
+                        ref = max(ref, D(str(o["px"])))
+                for k in range(1, BEST_BID_ACQ_DEPTH_MAX_TICKS + 1):
+                    px = touch[side] - k * t
+                    if px < RN1.PX_MIN or px <= 0:
+                        break
+                    if px > RN1.PX_MAX or px >= cross[side] or \
+                            px + ref > cap + tol or \
+                            not self._bb_pairing(mk, side, px, cross[side]):
+                        continue
+                    out[side] = px
+                    acq.pop(side, None)
+                    pairing.add(side)
+                    safety[side] = None
+                    join[side] = dict(join[side], ok=True,
+                                      why="bb_pairing_depth",
+                                      depth_from=str(touch[side]))
+                    break
+                continue
+            if not BEST_BID_ACQ_DEPTH or side in pairing:
+                continue
+            guarded = w is not None and str(w).startswith("intl_guard:")
+            if w is not None and not guarded:
+                continue
+            # eligible: the touch failed the EV admission, or the touch
+            # passed it and only the intl guard refused (live 22:00Z)
+            edge_fail = not join[side].get("ok") and \
+                join[side].get("why") == "bb_negative_edge"
+            if not (edge_fail or (guarded and join[side].get("ok"))):
+                continue
+            for k in range(1, BEST_BID_ACQ_DEPTH_MAX_TICKS + 1):
+                px = touch[side] - k * t
+                if px < RN1.PX_MIN or px <= 0:
+                    break
+                if px > RN1.PX_MAX or px >= cross[side]:
+                    continue
+                jn = self.best_bid_admit(
+                    prob, side, px,
+                    self.best_bid_reward_verified(slug, side, px))
+                if not jn["ok"]:
+                    continue
+                if guarded and not (self.guard is not None and self.guard
+                                    .verdict(slug, {side: px}, t)["ok"]):
+                    continue
+                out[side] = px
+                safety[side] = None
+                join[side] = dict(jn, depth_from=str(touch[side]))
+                break
         return out
 
     @staticmethod
