@@ -485,7 +485,124 @@ def resolve_market(gamma_get: Callable[[str], Any], slug: str,
     if str(slug).startswith("atc-"):
         return resolve_three_way(gamma_get, slug, pm_market)
     po = _json_list(pm_market.get("outcomes"))
-    return resolve_token(gamma_get, slug, po, yes_names(pm_market))
+    tok = resolve_token(gamma_get, slug, po, yes_names(pm_market))
+    if tok is None:
+        tok = resolve_two_sided(gamma_get, slug, pm_market)
+    return tok
+
+
+#: Words that never identify a school on their own ("Kansas State" and
+#: "Kansas" share "kansas", never "state").
+_SCHOOL_STOP = frozenset((
+    "state", "st", "university", "univ", "u", "college", "of", "the", "at",
+    "and", "a", "m", "tech", "saint", "san", "north", "south", "east",
+    "west", "northern", "southern", "eastern", "western", "central"))
+
+
+def _side_ids(sd: Mapping[str, Any], label: Any) -> Optional[Dict[str, Any]]:
+    """One PMUS side's identities: nicknames (alias / description / outcome
+    label) and school forms (name / safeName / displayAbbreviation /
+    abbreviation), all as _words."""
+    tm = sd.get("team") if isinstance(sd.get("team"), Mapping) else {}
+    nicks = {_words(x) for x in (tm.get("alias"), sd.get("description"),
+                                 label)} - {""}
+    schools = {_words(tm.get(k)) for k in (
+        "name", "safeName", "displayAbbreviation", "abbreviation")} - {""}
+    schools -= nicks
+    if not nicks or not schools:
+        return None
+    full = nicks | schools | {"%s %s" % (s, n) for s in schools
+                              for n in nicks}
+    toks = {t for s in schools for t in s.split()} - _SCHOOL_STOP
+    return {"nicks": nicks, "full": full, "toks": toks}
+
+
+def _names_team(intl: str, me: Mapping[str, Any],
+                other: Mapping[str, Any]) -> bool:
+    """Intl outcome `intl` (already _words) names team `me`: equal to one of
+    its identities or "<school> <nickname>", or "<prefix> <its nickname>"
+    whose prefix carries one of ITS distinctive school words and none of
+    the other team's."""
+    if intl in me["full"]:
+        return True
+    for n in me["nicks"]:
+        if intl.endswith(" " + n):
+            pre = set(intl[:-len(n) - 1].split())
+            if pre & me["toks"] and not pre & other["toks"]:
+                return True
+    return False
+
+
+def resolve_two_sided(gamma_get: Callable[[str], Any], slug: str,
+                      pm_market: Optional[Mapping[str, Any]]
+                      ) -> Optional[str]:
+    """LIVE 2026-12-01 19:37Z: college basketball never got an intl price.
+    PMUS names CBB outcomes by nickname (["Spartans","Keydets"], teams
+    "UNC Greensboro"/"VMI") while intl uses "School Nickname" (["UNCG
+    Spartans","VMI Keydets"]), which neither the exact first-outcome rule
+    nor the YES-alias rule of resolve_token accepts. Called only after
+    resolve_token refused, so every market it already matched (NBA/NHL
+    exact) is unchanged. Returns the intl token for PMUS YES (outcome[0] =
+    the long side) only when EVERY check holds:
+
+      * aec- slug; the intl market is the ONE row whose slug is exactly the
+        PMUS slug minus 'aec-' (same teams, same date); a moneyline if
+        typed; neither venue's market closed;
+      * both venues have exactly two distinct outcomes, intl two tokens;
+        PMUS has one long and one short side, labelled outcome[0] and
+        outcome[1] respectively;
+      * intl outcome[0] names the long team and NOT the short team, intl
+        outcome[1] names the short team and NOT the long team (so a
+        reversed intl market is refused);
+      * no shared nickname: the two PMUS teams' nicknames are disjoint,
+        and no nickname ends both intl outcomes."""
+    if not str(slug).startswith("aec-") or \
+            not isinstance(pm_market, Mapping) or pm_market.get("closed"):
+        return None
+    base = slug[4:]
+    po = _json_list(pm_market.get("outcomes"))
+    if not po or len(po) != 2 or _words(po[0]) == _words(po[1]):
+        return None
+    sides = [s for s in pm_market.get("marketSides") or []
+             if isinstance(s, Mapping)]
+    longs = [s for s in sides if s.get("long") is True]
+    shorts = [s for s in sides if s.get("long") is False]
+    if len(sides) != 2 or len(longs) != 1 or len(shorts) != 1:
+        return None
+    if _words(longs[0].get("description")) != _words(po[0]) or \
+            _words(shorts[0].get("description")) != _words(po[1]):
+        return None
+    yes, no = _side_ids(longs[0], po[0]), _side_ids(shorts[0], po[1])
+    if yes is None or no is None or yes["nicks"] & no["nicks"]:
+        return None
+    rows = gamma_get(f"/markets?slug={base}") or []
+    if not rows or not isinstance(rows, list):
+        evs = gamma_get(f"/events?slug={base}") or []
+        rows = [x for e in (evs if isinstance(evs, list) else [])
+                if isinstance(e, Mapping)
+                for x in (e.get("markets") or [])]
+    rows = [r for r in rows if isinstance(r, Mapping)
+            and r.get("slug") == base]
+    if len(rows) != 1:
+        return None
+    m = rows[0]
+    if m.get("closed") or str(m.get("sportsMarketType") or "moneyline") \
+            != "moneyline":
+        return None
+    io, toks = _json_list(m.get("outcomes")), _json_list(m.get("clobTokenIds"))
+    if not io or not toks or len(io) != 2 or len(toks) != 2:
+        return None
+    i0, i1 = _words(io[0]), _words(io[1])
+    if not i0 or not i1 or i0 == i1:
+        return None
+    for n in yes["nicks"] | no["nicks"]:
+        if (i0 == n or i0.endswith(" " + n)) and \
+                (i1 == n or i1.endswith(" " + n)):
+            return None
+    if _names_team(i0, yes, no) and not _names_team(i0, no, yes) and \
+            _names_team(i1, no, yes) and not _names_team(i1, yes, no):
+        return str(toks[0])
+    return None
 
 
 class _IntlSocket:
@@ -616,10 +733,9 @@ class XvPaper(_IntlSocket):
                 found[slug] = self.tokens[slug]
             elif isinstance(m, Mapping):
                 try:
-                    po = m.get("outcomes")
-                    if isinstance(po, str):
-                        po = json.loads(po)
-                    tok = resolve_token(self.gamma_get, slug, po)
+                    # same matcher as the guard: exact, YES aliases, then
+                    # the two-sided school/nickname check (CBB)
+                    tok = resolve_market(self.gamma_get, slug, m)
                 except Exception:                         # noqa: BLE001
                     tok = None
                 if tok:
