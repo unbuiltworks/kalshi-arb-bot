@@ -1,0 +1,97 @@
+fills 1234 settle px 63
+first tagged 2026-11-23T17:15
+
+== by era (all)
+group                               mk fills    ctr pair% pairedge  resid$     net unres rescost
+A 14-17Nov legacy                  124   900   1410    95     4.83  -28.92  -24.09     0   32.84
+B 17-21Nov reward                   49   116    491    98    -9.30   -3.41  -12.71     0    3.41
+C 22Nov+ RN1                        71   218    285    71     5.07  -26.69  -21.63     0   37.97
+
+== era x phase class
+group                               mk fills    ctr pair% pairedge  resid$     net unres rescost
+('A', 'untagged')                  124   900   1410    95     4.83  -28.92  -24.09     0   32.84
+('B', 'untagged')                   49   116    491    98    -9.30   -3.41  -12.71     0    3.41
+('C', 'live')                       47   127    162    70     2.73  -12.81  -10.08     0   20.81
+('C', 'mixed')                       9    38     37    84     1.04   -2.59   -1.55     0    2.59
+('C', 'pregame')                    10    33     34    25     0.12   -8.61   -8.49     0   11.89
+('C', 'untagged')                    5    20     52    92     1.17   -2.68   -1.51     0    2.68
+
+== tagged markets by phase class
+group                               mk fills    ctr pair% pairedge  resid$     net unres rescost
+live                                47   127    162    70     2.73  -12.81  -10.08     0   20.81
+mixed                                9    38     37    84     1.04   -2.59   -1.55     0    2.59
+pregame                             10    33     34    25     0.12   -8.61   -8.49     0   11.89
+
+== tagged: phase x sport
+group                               mk fills    ctr pair% pairedge  resid$     net unres rescost
+('live', 'atp')                     18    41     60    63     0.87   -4.54   -3.67     0   10.54
+('live', 'atpdb')                    3    14     16    88     0.31   -0.56   -0.25     0    0.56
+('live', 'cfb')                      7    23     28   100     0.60    0.00    0.60     0    0.00
+('live', 'lal')                      1     2      4     0     0.00   -0.82   -0.82     0    0.82
+('live', 'nba')                      1     2      2   100     0.03    0.00    0.03     0    0.00
+('live', 'nfl')                      1     2      2   100     0.04    0.00    0.04     0    0.00
+('live', 'nhl')                      1     2      2   100     0.03    0.00    0.03     0    0.00
+('live', 'sea')                      1     1      2     0     0.00   -0.50   -0.50     0    0.50
+('live', 'setkameua')                3     6      6    67     0.16   -0.99   -0.83     0    0.99
+('live', 'utr')                      8    28     30    67     0.62   -3.88   -3.26     0    5.88
+('live', 'wta')                      2     3      6     0     0.00   -1.52   -1.52     0    1.52
+('live', 'wtadb')                    1     3      4   100     0.06    0.00    0.06     0    0.00
+('mixed', 'atpdb')                   1     2      1   100     0.05    0.00    0.05     0    0.00
+('mixed', 'setkamecz')               1     3      3   100     0.06    0.00    0.06     0    0.00
+('mixed', 'setkameua')               7    33     33    83     0.93   -2.59   -1.66     0    2.59
+('pregame', 'setkamecz')             4     8      8     0     0.00   -3.67   -3.67     0    3.77
+('pregame', 'setkameua')             6    25     26    33     0.12   -4.94   -4.82     0    8.12
+
+== residual P&L attributed pro rata to phase of heavy-side fills (tagged-era markets)
+{'live': -12.81, 'pregame': -11.2} residual cost {'live': 20.81, 'pregame': 14.48}
+
+== two-way flow vs outcome (all markets with result)
+profit 96 avg fills 4.8 both-sides 96% avg alternations 2.6 pair% 98 net 21.91
+loss 142 avg fills 5.3 both-sides 73% avg alternations 3.0 pair% 89 net -80.33
+flat0 6 avg fills 4.3 both-sides 100% avg alternations 2.7 pair% 100 net 0.00
+
+== by side alternations (two-way flow)
+group                               mk fills    ctr pair% pairedge  resid$     net unres rescost
+alt1-2                             129   357    849    97    -4.44   -7.24  -11.68     0    9.50
+alt>=3                              72   811   1227    98     5.04   -8.38   -3.34     0   12.95
+one-sided                           43    66    110     0     0.00  -43.41  -43.41     0   51.77
+
+== era x alternations
+group                               mk fills    ctr pair% pairedge  resid$     net unres rescost
+('A', 'alt1-2')                     43   121    231    97     0.10   -3.05   -2.95     0    3.13
+('A', 'alt>=3')                     64   762   1146    98     4.74   -8.91   -4.17     0   12.48
+('A', 'one-sided')                  17    17     33     0     0.00  -16.96  -16.96     0   17.22
+('B', 'alt1-2')                     44   101    447   100    -8.31   -0.27   -8.58     0    0.27
+('B', 'alt>=3')                      3    13     35   100    -0.99    0.00   -0.99     0    0.00
+('B', 'one-sided')                   2     2      9     0     0.00   -3.14   -3.14     0    3.14
+('C', 'alt1-2')                     42   135    172    91     3.77   -3.92   -0.15     0    6.10
+('C', 'alt>=3')                      5    36     46    98     1.29    0.53    1.82     0    0.47
+('C', 'one-sided')                  24    47     68     0     0.00  -23.30  -23.30     0   31.40
+
+== by sport (all eras)
+group                               mk fills    ctr pair% pairedge  resid$     net unres rescost
+acb                                  1     3      3    67     0.00   -0.49   -0.48     0    0.48
+atp                                 34   147    309    93    -1.27   -4.92   -6.19     0   10.99
+atpdb                                7    21     29    86     0.51   -1.57   -1.06     0    1.57
+cbb                                  1     5      5    80     0.07   -0.26   -0.19     0    0.29
+cfb                                 41   465    447    96     2.07   -7.57   -5.51     0    7.87
+cs2                                 21    96    310    95     2.85   -9.13   -6.28     0    9.13
+dota2                                8    46    113   100     0.10    0.00    0.10     0    0.00
+engnl                                1     3      3    67    -0.01   -0.60   -0.61     0    0.57
+itfme                               14    54    153    98    -1.69   -1.19   -2.88     0    1.38
+itfwo                               24    74    254    97    -5.03   -3.76   -8.79     0    4.40
+lal                                  1     2      4     0     0.00   -0.82   -0.82     0    0.82
+ligaf                                1     1      1     0     0.00   -0.28   -0.28     0    0.39
+nba                                 10    57     77    96     0.77    0.97    1.74     0    1.43
+nfl                                  1     2      2   100     0.04    0.00    0.04     0    0.00
+nhl                                  5    17     17    94     0.30   -0.37   -0.07     0    0.42
+sea                                  3     9     18    67     0.28   -3.18   -2.90     0    3.18
+setkamecz                            8    27     44    81     0.24   -3.67   -3.43     0    3.77
+setkamemd                            7    20     64   100    -0.33    0.00   -0.33     0    0.00
+setkameua                           36   116    231    82     0.10  -15.41  -15.31     0   18.65
+testcr                               1     1      1     0     0.00   -0.21   -0.21     0    0.36
+utr                                 11    33     43    74     2.21   -4.32   -2.11     0    6.32
+wta                                  4    15     26    77    -0.13   -1.52   -1.65     0    1.52
+wtadb                                2    11     10    90     0.12   -0.72   -0.60     0    0.68
+wtt                                  2     9     23   100    -0.60    0.00   -0.60     0    0.00
+src Counter({'flat': 166, 'venue': 48, 'settle_px': 30})

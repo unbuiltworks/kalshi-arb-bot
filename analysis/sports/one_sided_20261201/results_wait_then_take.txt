@@ -1,0 +1,26 @@
+era A two-way markets 107 minutes to first opposite fill: median 1.5 p75 4.6 p90 24.3 | paired within 1/5/15/30 min: [34, 82, 92, 99]
+era C two-way markets 47 minutes to first opposite fill: median 7.1 p75 41.2 p90 166.7 | paired within 1/5/15/30 min: [7, 20, 28, 33]
+
+wait-then-take on one-sided markets (take at first quote >= T min after the last fill, any price; pnl incl fee)
+T=  0m era A: taken 16 policy   -4.49 vs actual  -14.48 | median pair cost 1.115 | two-way markets that had NOT paired by T (would also be taken): 107
+T=  0m era C: taken 24 policy   -4.00 vs actual  -23.30 | median pair cost 1.049 | two-way markets that had NOT paired by T (would also be taken): 47
+T=  1m era A: taken 15 policy   -6.22 vs actual  -14.48 | median pair cost 1.150 | two-way markets that had NOT paired by T (would also be taken): 73
+T=  1m era C: taken 24 policy   -5.45 vs actual  -23.30 | median pair cost 1.076 | two-way markets that had NOT paired by T (would also be taken): 40
+T=  5m era A: taken 15 policy   -6.84 vs actual  -14.48 | median pair cost 1.210 | two-way markets that had NOT paired by T (would also be taken): 25
+T=  5m era C: taken 24 policy   -7.15 vs actual  -23.30 | median pair cost 1.105 | two-way markets that had NOT paired by T (would also be taken): 27
+T= 15m era A: taken 13 policy   -7.38 vs actual  -14.48 | median pair cost 1.270 | two-way markets that had NOT paired by T (would also be taken): 15
+T= 15m era C: taken 21 policy   -6.97 vs actual  -23.30 | median pair cost 1.080 | two-way markets that had NOT paired by T (would also be taken): 19
+T= 30m era A: taken 12 policy   -8.05 vs actual  -14.48 | median pair cost 1.320 | two-way markets that had NOT paired by T (would also be taken): 8
+T= 30m era C: taken 21 policy   -8.34 vs actual  -23.30 | median pair cost 1.096 | two-way markets that had NOT paired by T (would also be taken): 14
+T= 60m era A: taken  7 policy  -11.09 vs actual  -14.48 | median pair cost 1.345 | two-way markets that had NOT paired by T (would also be taken): 4
+T= 60m era C: taken 14 policy  -14.32 vs actual  -23.30 | median pair cost 1.065 | two-way markets that had NOT paired by T (would also be taken): 9
+
+completion bids refused by the submission lock, one-sided markets:
+atc-sea-sas-gen-2026-11-22-gen 667 -2.6800
+aec-atp-juagom-bengeo-2026-11-23 518 -0.4400
+aec-atp-samher-yanale-2026-11-23 258 -0.6100
+aec-atp-axenef-alarub-2026-11-24 63 -0.4500
+aec-utr-carjem-caltes-2026-11-23 1755 -0.9000
+aec-utr-garcar-borvic-2026-11-23 3157 -2.6000
+aec-setkameua-beldmy-kvaiho-2026-11-28 234 -0.6954999999999999999999999999
+aec-setkameua-makyar-karole-2026-11-28 1999 -1.742000000000000000000000000

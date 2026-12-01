@@ -1,0 +1,113 @@
+TASK1 markets with pre-entry data: 116 Counter({('C', 'two-way profit'): 42, ('C', 'one-sided'): 24, ('A', 'two-way loss/flat'): 22, ('A', 'two-way profit'): 15, ('A', 'one-sided'): 7, ('C', 'two-way loss/flat'): 5, ('B', 'one-sided'): 1})
+
+-- era A: n={'two-way loss/flat': 22, 'one-sided': 7, 'two-way profit': 15}   (median; AUC = P(one-sided > two-way), 0.5 = no separation)
+obs_min              one-sided  42.452 (n  7) | two-way  10.700 (n 37) | two-way-profit  16.997 | AUC 0.8
+bbo_age_s            one-sided   0.788 (n  7) | two-way   0.836 (n 37) | two-way-profit   0.674 | AUC 0.47
+spread               one-sided   0.050 (n  7) | two-way   0.010 (n 37) | two-way-profit   0.020 | AUC 0.89
+avg_spread_30m       one-sided   0.048 (n  6) | two-way   0.025 (n 37) | two-way-profit   0.025 | AUC 0.87
+extremity            one-sided   0.095 (n  7) | two-way   0.045 (n 37) | two-way-profit   0.040 | AUC 0.59
+jumps_10m            one-sided  20.000 (n  7) | two-way   5.000 (n 37) | two-way-profit   4.000 | AUC 0.62
+jumps_30m            one-sided  29.000 (n  7) | two-way   6.000 (n 37) | two-way-profit   9.000 | AUC 0.63
+volp_30m             one-sided   0.000 (n  7) | two-way   0.000 (n 37) | two-way-profit   0.000 | AUC 0.5
+range_10m            one-sided   0.260 (n  5) | two-way   0.065 (n 33) | two-way-profit   0.052 | AUC 0.85
+range_30m            one-sided   0.277 (n  6) | two-way   0.090 (n 37) | two-way-profit   0.070 | AUC 0.91
+revs_30m             one-sided  21.500 (n  6) | two-way   2.000 (n 37) | two-way-profit   4.000 | AUC 0.72
+adverse_drift_10m    one-sided   0.060 (n  5) | two-way   0.030 (n 33) | two-way-profit   0.030 | AUC 0.58
+orders_pre           one-sided  10.000 (n  7) | two-way   8.000 (n 37) | two-way-profit   6.000 | AUC 0.46
+fill_qty             one-sided   1.000 (n  7) | two-way   1.000 (n 37) | two-way-profit   5.000 | AUC 0.35
+phase: {'two-way loss/flat': {None: 22}, 'one-sided': {None: 7}, 'two-way profit': {None: 15}}
+
+-- era C: n={'two-way profit': 42, 'one-sided': 24, 'two-way loss/flat': 5}   (median; AUC = P(one-sided > two-way), 0.5 = no separation)
+obs_min              one-sided  16.434 (n 24) | two-way  16.680 (n 47) | two-way-profit  13.645 | AUC 0.54
+bbo_age_s            one-sided   0.793 (n 24) | two-way   1.104 (n 47) | two-way-profit   2.389 | AUC 0.46
+spread               one-sided   0.015 (n 24) | two-way   0.010 (n 47) | two-way-profit   0.010 | AUC 0.58
+avg_spread_30m       one-sided   0.012 (n 24) | two-way   0.014 (n 46) | two-way-profit   0.014 | AUC 0.51
+extremity            one-sided   0.102 (n 24) | two-way   0.085 (n 47) | two-way-profit   0.075 | AUC 0.6
+jumps_10m            one-sided   2.000 (n 24) | two-way   1.000 (n 47) | two-way-profit   1.000 | AUC 0.47
+jumps_30m            one-sided   2.500 (n 24) | two-way   3.000 (n 47) | two-way-profit   2.000 | AUC 0.46
+volp_30m             one-sided   3.500 (n 24) | two-way   0.000 (n 47) | two-way-profit   0.000 | AUC 0.53
+range_10m            one-sided   0.070 (n 23) | two-way   0.063 (n 46) | two-way-profit   0.053 | AUC 0.53
+range_30m            one-sided   0.075 (n 24) | two-way   0.080 (n 46) | two-way-profit   0.065 | AUC 0.52
+revs_30m             one-sided   2.500 (n 24) | two-way   3.500 (n 46) | two-way-profit   3.000 | AUC 0.45
+adverse_drift_10m    one-sided   0.030 (n 23) | two-way  -0.000 (n 46) | two-way-profit   0.000 | AUC 0.66
+orders_pre           one-sided   6.500 (n 24) | two-way   5.000 (n 47) | two-way-profit   5.000 | AUC 0.56
+fill_qty             one-sided   2.000 (n 24) | two-way   1.000 (n 47) | two-way-profit   1.000 | AUC 0.5
+phase: {'two-way profit': {None: 4, 'live': 27, 'pregame': 11}, 'one-sided': {None: 1, 'live': 16, 'pregame': 7}, 'two-way loss/flat': {'live': 4, 'pregame': 1}}
+
+-- era AC: n={'two-way loss/flat': 27, 'one-sided': 31, 'two-way profit': 57}   (median; AUC = P(one-sided > two-way), 0.5 = no separation)
+obs_min              one-sided  26.574 (n 31) | two-way  10.997 (n 84) | two-way-profit  16.997 | AUC 0.6
+bbo_age_s            one-sided   0.788 (n 31) | two-way   0.907 (n 84) | two-way-profit   0.991 | AUC 0.48
+spread               one-sided   0.020 (n 31) | two-way   0.010 (n 84) | two-way-profit   0.010 | AUC 0.63
+avg_spread_30m       one-sided   0.014 (n 30) | two-way   0.015 (n 83) | two-way-profit   0.014 | AUC 0.56
+extremity            one-sided   0.100 (n 31) | two-way   0.065 (n 84) | two-way-profit   0.065 | AUC 0.61
+jumps_10m            one-sided   2.000 (n 31) | two-way   4.000 (n 84) | two-way-profit   3.000 | AUC 0.47
+jumps_30m            one-sided   3.000 (n 31) | two-way   5.000 (n 84) | two-way-profit   4.000 | AUC 0.47
+volp_30m             one-sided   0.000 (n 31) | two-way   0.000 (n 84) | two-way-profit   0.000 | AUC 0.58
+range_10m            one-sided   0.082 (n 28) | two-way   0.065 (n 79) | two-way-profit   0.053 | AUC 0.56
+range_30m            one-sided   0.115 (n 30) | two-way   0.080 (n 83) | two-way-profit   0.068 | AUC 0.56
+revs_30m             one-sided   3.000 (n 30) | two-way   3.000 (n 83) | two-way-profit   3.500 | AUC 0.5
+adverse_drift_10m    one-sided   0.038 (n 28) | two-way   0.015 (n 79) | two-way-profit  -0.000 | AUC 0.62
+orders_pre           one-sided   8.000 (n 31) | two-way   6.000 (n 84) | two-way-profit   5.000 | AUC 0.51
+fill_qty             one-sided   1.000 (n 31) | two-way   1.000 (n 84) | two-way-profit   1.000 | AUC 0.43
+phase: {'two-way loss/flat': {None: 22, 'live': 4, 'pregame': 1}, 'one-sided': {None: 8, 'live': 16, 'pregame': 7}, 'two-way profit': {None: 19, 'live': 27, 'pregame': 11}}
+
+
+TASK2 selective taker replay on one-sided markets
+one-sided markets: 43 with post-fill BBO: 41 | actual total all: -43.40910000000000000000000000 | actual total covered: -39.08530000000000000000000000
+not covered: [('aec-setkameua-tremyk-helval-2026-11-15', '-2.4800'), ('aec-setkameua-zhavit-sukiho-2026-11-18', '-1.8438')]
+policy                       trig policy net vs actual
+hold (actual)                   0     -39.09     +0.00
+immediate taker                41      -9.38    +29.71
+first pair cost <= 0.97        14     -30.80     +8.29
+first pair cost <= 0.99        14     -31.68     +7.41
+first pair cost <= 1.00        16     -31.06     +8.02
+first pair cost <= 1.02        18     -29.36     +9.72
+first pair cost <= 1.05        24     -16.05    +23.03
+first pair cost <= 1.10        34     -10.78    +28.31
+hindsight best (upper bound)   37       3.51    +42.60
+era A n 16 actual -14.4850 rule<=1.00 -14.0350 rule<=1.05 -5.6450 immediate -4.4900
+era B n 1 actual -1.3000 rule<=1.00 -1.3000 rule<=1.05 -1.3000 immediate -0.8900
+era C n 24 actual -23.30030000000000000000000000 rule<=1.00 -15.72980000000000000000000000 rule<=1.05 -9.106000000000000000000000000 immediate -3.999900000000000000000000000
+
+per market: slug qty cost actual | first pc (delay s) | best pc (after min) | pts life_min
+aec-cs2-brute-eid-2026-11-15                    10 0.60  -6.00 | 1.124 (  1811) | 1.044 (  32.4) |  119     129
+aec-setkameua-paryur-stoole-2026-11-27        8.95 0.46  -4.12 | 1.035 (     1) | 1.035 (   0.0) |  135     230
+aec-atp-jesflo-patalv-2026-11-30                 8 0.46  -3.64 | 1.049 (     0) | 1.049 (   0.0) |  297      61
+aec-setkamecz-mylmat-mardom-2026-11-30         6.8 0.45  -3.08 | 1.026 (     4) | 0.583 (  18.8) |  196      38
+atc-sea-sas-gen-2026-11-22-gen                   4 0.67  -2.68 | 1.235 (     0) | 1.225 (   5.3) |   80      75
+aec-utr-garcar-borvic-2026-11-23                 4 0.65  -2.60 | 1.075 (     4) | 1.075 (   0.1) |  302     888
+aec-cs2-arr-reda-2026-11-17                      5 0.42  -2.10 | 1.208 (     0) | 1.004 (   0.6) |   19       1
+aec-setkameua-makyar-karole-2026-11-28        3.55 0.49  -1.74 | 1.076 (     1) | 0.906 ( 327.7) |  306     344
+aec-setkameua-stemak-yakste-2026-11-18           5 0.26  -1.30 | 1.178 (     0) | 1.178 (   0.0) |    7       1
+aec-wta-manleo-teokos-2026-11-29                 4 0.24  -0.98 | 1.042 (     4) | 0.730 (  59.2) |  150      82
+aec-utr-carjem-caltes-2026-11-23                 2 0.45  -0.90 | 1.045 (     6) | 0.690 (  86.2) |  472     162
+aec-atp-joagui-lucamb-2026-11-25                 2 0.42  -0.84 | 1.055 (     1) | 1.055 (   0.0) |  188      48
+atc-lal-esp-get-2026-11-30-get                   4 0.20  -0.82 | 1.115 (     0) | 0.955 (  21.3) |   96      93
+aec-setkameua-beldmy-kvaiho-2026-11-28        1.85 0.38  -0.70 | 1.033 (     3) | 1.023 ( 166.1) |  132     183
+aec-setkameua-korvol-kozden-2026-11-25           1 0.63  -0.63 | 1.070 (     5) | 1.070 (   0.1) |   93       6
+aec-atp-samher-yanale-2026-11-23                 1 0.61  -0.61 | 1.040 (     0) | 1.040 (   0.0) |  260      53
+aec-atpdb-arevalpavic-arribaolivet-2026-11-1     1 0.59  -0.59 | 1.230 (    69) | 1.120 (   5.5) |  121      45
+aec-cfb-ntx-utsa-2026-11-14                      1 0.58  -0.58 | 1.115 (  1820) | 1.115 (  30.3) |  248     173
+aec-cs2-forzer-nxs-2026-11-15                    1 0.55  -0.55 | 1.020 (     2) | 1.020 (   0.0) |   79      32
+aec-wta-darkho-jespon-2026-11-29                 2 0.27  -0.54 | 1.030 (     3) | 0.915 (  29.9) |  304      56
+aec-itfme-jesrui-thomir-2026-11-15               1 0.52  -0.52 | 1.490 (  1211) | 1.490 (  20.2) |    8      24
+aec-cfb-aubrn-mspst-2026-11-14                   1 0.51  -0.51 | 1.065 (    37) | 1.060 (   0.6) |   63      70
+atc-sea-lec-ata-2026-11-30-ata                   2 0.25  -0.50 | 1.040 (     0) | 0.925 (  52.0) |  312      99
+aec-itfwo-aneolm-aliokt-2026-11-15               1 0.48  -0.48 | 1.060 (    36) | 1.060 (   0.6) |  105      85
+aec-cs2-yl-bang-2026-11-15                       1 0.48  -0.48 | 1.060 (     0) | 1.060 (   0.0) |   27      12
+aec-cfb-presb-more-2026-11-14                    1 0.46  -0.46 | 1.390 (  6329) | 1.185 ( 166.3) |  349     172
+aec-setkameua-vivmyk-helval-2026-11-15           1 0.45  -0.45 | 1.060 (     0) | 1.000 (   0.3) |   49       7
+aec-atp-axenef-alarub-2026-11-24                 1 0.45  -0.45 | 1.040 (     0) | 1.000 (   0.2) |  247      53
+aec-utr-timand-binmad-2026-11-15                 1 0.44  -0.44 | 1.120 (    51) | 1.100 (   2.7) |   45      48
+aec-atp-juagom-bengeo-2026-11-23                 1 0.44  -0.44 | 1.060 (     0) | 1.060 (   0.0) |  359      85
+aec-setkamecz-mylmat-durrom-2026-11-30        0.92 0.47  -0.43 | 1.053 (   999) | 0.551 (  27.2) |  196      41
+aec-atpdb-liutarpieczo-paulvocel-2026-11-15      1 0.42  -0.42 | 1.050 (     0) | 1.050 (   0.0) |   45      43
+aec-cfb-cin-iowast-2026-11-14                    1 0.41  -0.41 | 1.390 (  6596) | 1.375 ( 115.4) |   10     134
+aec-setkameua-shyole-tymole-2026-11-25           1 0.36  -0.36 | 1.060 (     0) | 0.970 (   0.1) |   99      12
+atc-ligaf-mad-cde-2026-11-15-cde                 1 0.39  -0.28 | 1.070 (    96) | 1.070 (   1.6) |  137      37
+aec-setkamecz-dufjak-sabdav-2026-11-30        0.53 0.41  -0.22 | 1.068 (     0) | 0.878 (  15.8) |  121      30
+aec-testcr-afg-zim-2026-11-13                    1 0.36  -0.21 | 1.090 (   652) | 1.060 ( 521.5) |  305     562
+aec-setkamecz-vysmar-burvol-2026-11-30         0.1 0.41   0.06 | 1.100 (     0) | 0.570 ( 322.6) |  202     327
+aec-utr-ciugab-mentad-2026-11-24                 2 0.89   0.22 | 1.010 (     0) | 0.925 (   6.8) |   28      14
+aec-atp-willei-dieflo-2026-11-30                 4 0.72   1.10 | 1.035 (     6) | 0.792 ( 101.9) |  512     102
+aec-atp-alvmez-stehai-2026-11-30                 2 0.20   1.60 | 1.025 (     0) | 0.280 ( 124.9) |  765     133
