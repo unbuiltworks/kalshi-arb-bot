@@ -2096,6 +2096,37 @@ BEST_BID_MAX_QTY = max(1, int(os.getenv("PMUS_BEST_BID_MAX_QTY") or "2"))
 # price band and final_gate are unchanged.
 BEST_BID_PAIR_ADMIT = os.getenv("PMUS_BEST_BID_PAIR_ADMIT",
                                 "0").strip() == "1"
+# PMUS_BEST_BID_ACQ (default unset = Route B, unchanged). An ACQUISITION
+# POLICY for the single-level best-bid path (PMUS_BEST_BID_LEVELS=0, no
+# progressive ladder, no acting brain plan; the ladder path ignores it).
+# "favorite" = accumulate the favoured side, hedge on the other:
+#   - favoured side = higher FRESH INDEPENDENT fair probability (the band
+#     rn1_directional_prob gives; never the traded price), re-evaluated on
+#     every pass with hysteresis PMUS_BEST_BID_ACQ_HYST (default 0.02):
+#     from none it needs |p - 0.5| > hyst; a held favourite changes only
+#     when the other side leads by more than hyst. Kept in the book
+#     (mk["acq_fav"]); a change is logged BEST_BID_ACQ_FAVORITE.
+#   - only the favoured side gets NEW exposure (open / extend), replenished
+#     after each fill while best_bid_admit (conservative fair - px - fee -
+#     AS haircut >= min edge), the caps and the joint worst case allow, in
+#     clips of at most PMUS_BEST_BID_ACQ_CLIP contracts (default 1);
+#   - the unfavoured side is bid ONLY as a hedge: a pairing bid (its price
+#     + the held side's average cost <= PMUS_RN1_PAIR_CAP), sized to the
+#     unpaired contracts (needs PMUS_BEST_BID_PAIR_ADMIT=1);
+#   - reversal: the old favourite gets nothing new (its resting new-
+#     exposure bid is cancelled, "acquisition:<why>"); its held inventory
+#     is then hedged by the same pairing rule.
+# "balanced" (never add to the heavier side), "hold" (nothing new once the
+# market holds inventory) and "underdog" (the mirror control) exist for the
+# offline comparison. The policy can only REFUSE or SHRINK a bid: every
+# bid still needs the EV admission, the $ caps (RN1.committed: filled +
+# resting + reserved + uncertain), the campaign stop, final_gate, pauses,
+# halts and the submission lock, all unchanged. Unknown values = unset.
+_BB_ACQ_RAW = (os.getenv("PMUS_BEST_BID_ACQ") or "").strip().lower()
+BEST_BID_ACQ: Optional[str] = _BB_ACQ_RAW if _BB_ACQ_RAW in (
+    "balanced", "favorite", "hold", "underdog") else None
+BEST_BID_ACQ_HYST = _env_d("PMUS_BEST_BID_ACQ_HYST", "0.02")
+BEST_BID_ACQ_CLIP = max(1, int(os.getenv("PMUS_BEST_BID_ACQ_CLIP") or "1"))
 # THE VALUE OF AN UNPAIRED CONTRACT (acting brain only). The ACTING brain
 # weighs a pairing bid the engine admitted (PMUS_BEST_BID_PAIR_ADMIT) as
 # COMPLETE against HOLD / ADD: its edge is the pair value it locks,
@@ -17439,6 +17470,10 @@ class Engine:
                                       account_block, now, pause, prob,
                                       safety, touch, cross)
             return
+        acq: Dict[str, str] = {}
+        if BEST_BID_ACQ:
+            acq = self._bb_acquisition(slug, mk, prob, touch, cross, safety,
+                                       join, pairing)
         # reconcile: one resting bid per side keeps its queue place
         stale, keep = [], {}
         opens = sorted(((oid, o) for oid, o in mk["orders"].items()
@@ -17448,6 +17483,8 @@ class Engine:
             side, opx = o["side"], D(str(o["px"]))
             if safety.get(side):
                 why = "safety:" + str(safety[side])
+            elif side in acq:
+                why = "acquisition:" + acq[side]
             elif side in keep:
                 why = "one_per_side"
             elif side in pairing and D(o["qty"]) - D(
@@ -17522,6 +17559,8 @@ class Engine:
                                     spec.get("min_qty", 1))
             if side in pairing:
                 qty = min(qty, self._bb_unpaired(mk, side))
+            elif BEST_BID_ACQ:
+                qty = min(qty, D(BEST_BID_ACQ_CLIP))
             if qty <= 0:
                 q["why_" + side] = "bb_market_caps"
                 continue
@@ -17545,6 +17584,9 @@ class Engine:
                            "role": t["role"]}) for s, t in want.items()},
                 why={s: q.get("why_" + s) for s in ("YES", "NO")},
                 admission=join, source=(prob or {}).get("source"),
+                **({"acq": self._bb_acq_note(prob, bid, ask, acq, pairing,
+                                             mk.get("acq_fav"))}
+                   if BEST_BID_ACQ else {}),
                 label="best-bid mode decision; orders only if every gate "
                       "and the submission lock allow")
         flat = y == 0 and n == 0
@@ -17569,6 +17611,55 @@ class Engine:
             self.place(slug, side, tg["px"], tg["qty"],
                        "rn1_extend" if tg["role"] == "extend"
                        else "rn1_open")
+
+    def _bb_acquisition(self, slug: str, mk: Dict[str, Any], prob: Any,
+                        touch: Mapping[str, D], cross: Mapping[str, D],
+                        safety: Mapping[str, Optional[str]],
+                        join: Dict[str, Dict[str, Any]],
+                        pairing: set) -> Dict[str, str]:
+        """PMUS_BEST_BID_ACQ on one pass: {side: why} for the sides whose
+        NEW-exposure bid the acquisition policy refuses (their admission
+        is marked refused). A refused side whose admitted bid would pair
+        held inventory inside the pair cap becomes a pairing bid instead
+        (sized to the unpaired contracts). Never admits anything the
+        engine refused."""
+        from src import pmus_directional_alloc as DA
+        out: Dict[str, str] = {}
+        prev = mk.get("acq_fav")
+        fav = DA.favorite_side(prob, prev, BEST_BID_ACQ_HYST)
+        if fav is not None and fav != prev:
+            mk["acq_fav"] = fav
+            log("BEST_BID_ACQ_FAVORITE", slug=slug, was=prev,
+                now=fav, p=None if prob is None else str(prob.get("p")),
+                hyst=str(BEST_BID_ACQ_HYST), mode=BEST_BID_ACQ)
+        for side in ("YES", "NO"):
+            if side in pairing:
+                continue
+            why = DA.acquisition_why(BEST_BID_ACQ, side, mk["pos"], prob,
+                                     BEST_BID_ACQ_HYST, prev)
+            if why is None:
+                continue
+            if safety.get(side) is None and join[side].get("ok") and \
+                    self._bb_pairing(mk, side, touch[side], cross[side]):
+                pairing.add(side)
+                continue
+            out[side] = why
+            join[side] = dict(join[side], ok=False, why=why)
+        return out
+
+    @staticmethod
+    def _bb_acq_note(prob: Any, bid: D, ask: D, acq: Mapping[str, str],
+                     pairing: set, fav_held: Any = None) -> Dict[str, Any]:
+        """Log detail: the favourite held by the policy (independent fair,
+        hysteresis) next to the traded market's favourite (venue mid),
+        which can differ; EV admission is separate (`admission`)."""
+        vm = (bid + ask) / 2
+        return {"mode": BEST_BID_ACQ, "refused": dict(acq),
+                "favorite": fav_held,
+                "fair_p": None if prob is None else str(prob.get("p")),
+                "pairing": sorted(pairing),
+                "market_favorite": "YES" if vm > D("0.5") else
+                "NO" if vm < D("0.5") else None}
 
     @staticmethod
     def _bb_unpaired(mk: Mapping[str, Any], side: str) -> D:

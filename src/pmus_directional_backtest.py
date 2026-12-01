@@ -872,6 +872,8 @@ class Market:
                        _saf(s_) is None and not ok(s_, touch[s_],
                                                    cross[s_])))
                    and self._bb_pairing(s_, touch[s_], cross[s_])}
+        acq = self._bb_acquisition(touch, cross, pairing, _saf)
+        acq_on = DA.acq_mode(self.policy.get("bb_acq")) is not None
         for s in sorted(("YES", "NO"), key=lambda s_: s_ not in pairing):
             safety = None if s in pairing else _saf(s)
             mine = sorted(((k, o) for k, o in self.orders.items()
@@ -882,6 +884,8 @@ class Market:
                 why = None
                 if safety:
                     why = "safety:" + safety
+                elif s in acq:
+                    why = "acquisition:" + acq[s]
                 elif len(kept_px) >= len(levels):
                     why = "level_excess"
                 elif s in pairing and (kept_px or D(str(o["left"])) >
@@ -904,6 +908,9 @@ class Market:
                 planned.append((s, o["px"], o["left"], False))
             if safety or paused:
                 self.decisions["bb_refused:" + (safety or "pause")] += 1
+                continue
+            if s in acq:
+                self.decisions["bb_refused:acq"] += 1
                 continue
             free = len(levels) - len(kept_px)
             cands = [step_to] if step_to is not None else \
@@ -936,6 +943,8 @@ class Market:
                     q -= 1
                 if s in pairing:
                     q = min(q, self._bb_unp(s))
+                elif acq_on:
+                    q = min(q, D(int(self.policy.get("bb_acq_clip", 1))))
                 if q < 1:
                     self.decisions["bb_market_caps"] += 1
                     continue
@@ -1058,6 +1067,44 @@ class Market:
                 targets[k]["qty"] = q_
                 self.decisions["brain_act_shrunk"] += 1
 
+    def _bb_acquisition(self, touch: Mapping[str, D], cross: Mapping[str, D],
+                        pairing: set, saf: Any) -> Dict[str, str]:
+        """Engine Engine._bb_acquisition (PMUS_BEST_BID_ACQ, policy bb_acq,
+        bb_acq_hyst, bb_acq_clip): {side: why} refused new-exposure sides; a refused
+        side whose admitted bid would pair held inventory joins `pairing`.
+        Empty with bb_acq unset."""
+        mode = DA.acq_mode(self.policy.get("bb_acq"))
+        if mode is None:
+            return {}
+        b = self.band_now
+        prob = None if not b or not b.get("settled") else \
+            {"p": b["mid"], "lo": b["lo"], "hi": b["hi"]}
+        pmin = D(str(PRODUCTION_CFG["px_min"]))
+        pmax = D(str(PRODUCTION_CFG["px_max"]))
+        out: Dict[str, str] = {}
+        hyst = self.policy.get("bb_acq_hyst", "0.02")
+        prev = getattr(self, "acq_fav", None)
+        fav = DA.favorite_side(prob, prev, hyst)
+        if fav is not None and fav != prev:
+            self.acq_fav = fav
+            self.decisions["bb_acq_favorite_set" if prev is None
+                           else "bb_acq_favorite_flip"] += 1
+        for s in ("YES", "NO"):
+            if s in pairing:
+                continue
+            why = DA.acquisition_why(mode, s, self.pos, prob, hyst, prev)
+            if why is None:
+                continue
+            px = touch[s]
+            if saf(s) is None and pmin <= px <= pmax and px < cross[s] and \
+                    self._bb_admit(s, px) and self._bb_pairing(s, px,
+                                                               cross[s]):
+                pairing.add(s)
+                continue
+            out[s] = why
+            self.decisions["bb_acq:" + why] += 1
+        return out
+
     def _bb_admit(self, s: str, px: D) -> bool:
         """engine Engine.best_bid_admit: conservative settled fair - px -
         maker fee (0 here) - AS allowance + confirmed reward (0) >= min."""
@@ -1098,16 +1145,20 @@ class Market:
                        _saf(s_) is None and not self._bb_admit(
                            s_, touch[s_])))
                    and self._bb_pairing(s_, touch[s_], cross[s_])}
+        acq = self._bb_acquisition(touch, cross, pairing, _saf)
         for s in sorted(("YES", "NO"), key=lambda s_: s_ not in pairing):
             px = touch[s]
             safety = None if s in pairing else _saf(s)
             join = safety is None and pmin <= px <= pmax and \
-                px < cross[s] and (s in pairing or self._bb_admit(s, px))
+                px < cross[s] and (s in pairing or self._bb_admit(s, px)) \
+                and s not in acq
             o = self.orders.get((s, 0))
             if o is not None:
                 why = None
                 if safety:
                     why = "safety:" + safety
+                elif s in acq:
+                    why = "acquisition:" + acq[s]
                 elif s in pairing and D(str(o["left"])) > self._bb_unp(s):
                     why = "economic:pairing_excess"
                 elif not self._bb_admit(s, o["px"]) and not (
@@ -1121,7 +1172,8 @@ class Market:
                 self.decisions["bb_cancel:" + why] += 1
                 self._why[s] = why
             if not join:
-                self.decisions["bb_refused:" + (safety or "edge")] += 1
+                self.decisions["bb_refused:" + (
+                    safety or ("acq" if s in acq else "edge"))] += 1
                 continue
             if paused:
                 self.decisions["bb_refused:pause"] += 1
@@ -1145,6 +1197,8 @@ class Market:
                 q -= 1
             if s in pairing:
                 q = min(q, self._bb_unp(s))
+            elif DA.acq_mode(self.policy.get("bb_acq")):
+                q = min(q, D(int(self.policy.get("bb_acq_clip", 1))))
             if q < 1:
                 self.decisions["bb_market_caps"] += 1
                 continue

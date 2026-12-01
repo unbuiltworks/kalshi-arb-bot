@@ -129,6 +129,69 @@ def fair_for(prob: Mapping[str, Any], side: str, conservative: bool = True
     return ONE - (prob["hi"] if conservative else prob["p"])
 
 
+#: acquisition policies of acquisition_why (PMUS_BEST_BID_ACQ)
+ACQ_MODES = ("balanced", "favorite", "hold", "underdog")
+
+
+def acq_mode(raw: Any) -> Optional[str]:
+    """A valid acquisition mode, else None (unset / unknown = Route B)."""
+    m = str(raw or "").strip().lower()
+    return m if m in ACQ_MODES else None
+
+
+def favorite_side(prob: Optional[Mapping[str, Any]], prev: Optional[str] = None,
+                  hyst: Any = 0) -> Optional[str]:
+    """The side the INDEPENDENT fair favours (higher probability, YES iff
+    p > 0.5), with hysteresis: from no favourite it takes |p - 0.5| > hyst;
+    a held favourite `prev` changes only when the other side leads by more
+    than hyst (p < 0.5 - hyst for YES -> NO). No probability -> None (no
+    favourite this pass). The traded venue's price never enters."""
+    if prob is None:
+        return None
+    p, h, half = _d(prob["p"]), _d(hyst or 0), D("0.5")
+    if prev == "YES":
+        return "NO" if p < half - h else "YES"
+    if prev == "NO":
+        return "YES" if p > half + h else "NO"
+    return "YES" if p > half + h else "NO" if p < half - h else None
+
+
+def acquisition_why(mode: Optional[str], side: str, pos: Mapping[str, Any],
+                    prob: Optional[Mapping[str, Any]], hyst: Any = 0,
+                    prev: Optional[str] = None) -> Optional[str]:
+    """Whether a NEW-EXPOSURE best-bid on `side` (not a pairing bid: those
+    are decided by the engine's pair admission and never reach here) is
+    allowed by the acquisition policy; None = allowed, else the reason.
+    Pure; re-evaluated on every pass, so a resting bid whose side stops
+    qualifying is cancelled by the caller. It can only REFUSE: the bid
+    still needs the caller's own EV admission (conservative fair, adverse-
+    selection haircut, min edge), every cap and the final gate.
+
+      balanced  never add to the heavier side
+      hold      nothing new once the market holds any inventory
+      favorite  only favorite_side(prob, prev, hyst)
+      underdog  only the other side (the complementary control)
+    No probability / no favourite -> refused in favorite / underdog."""
+    if mode is None:
+        return None
+    other = "NO" if side == "YES" else "YES"
+    mine, theirs = _d(pos.get(side) or 0), _d(pos.get(other) or 0)
+    if mode == "balanced":
+        return "acq_balanced:heavier_side" if mine > theirs else None
+    if mode == "hold":
+        return "acq_hold:after_first_leg" if mine + theirs > 0 else None
+    if mode not in ("favorite", "underdog"):
+        return "acq_unknown_mode"
+    if prob is None:
+        return "acq_%s:no_fair" % mode
+    fav = favorite_side(prob, prev, hyst)
+    if fav is None:
+        return "acq_%s:no_favorite" % mode
+    if mode == "favorite":
+        return None if side == fav else "acq_favorite:not_favored"
+    return None if side != fav else "acq_underdog:not_underdog"
+
+
 def assess(*, prob: Mapping[str, Any], side: str, px: Any, qty: Any,
            pos: Mapping[str, Any], fill_loss: Any = 0, reward: Any = 0,
            min_qty: Any = 1, step: Any = None,

@@ -1,0 +1,2373 @@
+{
+ "label": "SIMULATED replay; settled = venue settlement of the simulated inventory; nothing here is realized",
+ "slots": {
+  "1": {
+   "Route B": {
+    "markets": 3,
+    "fills": 11,
+    "contracts": 17.0,
+    "orders": 203,
+    "fill_rate": 0.054,
+    "two_sided": 2,
+    "pairs": 7.0,
+    "unpaired": 3.0,
+    "pair_pnl": 0.67,
+    "residual_pnl": 1.345,
+    "residual_losing_markets": 0,
+    "settled": 2.015,
+    "settled_ci90": [
+     0.875,
+     3.1550000000000002
+    ],
+    "diff_vs_B": 0.0,
+    "diff_ci90": [
+     0.0,
+     0.0
+    ],
+    "max_drawdown": 0.0,
+    "peak_unpaired_committed": 0.885,
+    "hours": 9.48,
+    "acq": {}
+   },
+   "favorite (clip 1, hyst 0.02)": {
+    "markets": 4,
+    "fills": 12,
+    "contracts": 12.0,
+    "orders": 124,
+    "fill_rate": 0.097,
+    "two_sided": 2,
+    "pairs": 5.0,
+    "unpaired": 2.0,
+    "pair_pnl": 0.325,
+    "residual_pnl": 0.605,
+    "residual_losing_markets": 0,
+    "settled": 0.93,
+    "settled_ci90": [
+     0.6749999999999999,
+     1.21
+    ],
+    "diff_vs_B": -1.085,
+    "diff_ci90": [
+     -3.5850000000000004,
+     0.9
+    ],
+    "max_drawdown": 0.0,
+    "peak_unpaired_committed": 0.77,
+    "hours": 9.48,
+    "acq": {
+     "bb_acq:acq_favorite:no_fair": 4730,
+     "bb_acq_favorite_set": 4,
+     "bb_acq:acq_favorite:not_favored": 9337,
+     "bb_acq_favorite_flip": 15
+    }
+   },
+   "favorite, clip 2": {
+    "markets": 4,
+    "fills": 12,
+    "contracts": 12.0,
+    "orders": 124,
+    "fill_rate": 0.097,
+    "two_sided": 2,
+    "pairs": 5.0,
+    "unpaired": 2.0,
+    "pair_pnl": 0.325,
+    "residual_pnl": 0.605,
+    "residual_losing_markets": 0,
+    "settled": 0.93,
+    "settled_ci90": [
+     0.6749999999999999,
+     1.21
+    ],
+    "diff_vs_B": -1.085,
+    "diff_ci90": [
+     -3.5850000000000004,
+     0.9
+    ],
+    "max_drawdown": 0.0,
+    "peak_unpaired_committed": 0.77,
+    "hours": 9.48,
+    "acq": {
+     "bb_acq:acq_favorite:no_fair": 4730,
+     "bb_acq_favorite_set": 4,
+     "bb_acq:acq_favorite:not_favored": 9337,
+     "bb_acq_favorite_flip": 15
+    }
+   },
+   "favorite, hyst 0": {
+    "markets": 4,
+    "fills": 12,
+    "contracts": 12.0,
+    "orders": 124,
+    "fill_rate": 0.097,
+    "two_sided": 2,
+    "pairs": 5.0,
+    "unpaired": 2.0,
+    "pair_pnl": 0.325,
+    "residual_pnl": 0.605,
+    "residual_losing_markets": 0,
+    "settled": 0.93,
+    "settled_ci90": [
+     0.6749999999999999,
+     1.21
+    ],
+    "diff_vs_B": -1.085,
+    "diff_ci90": [
+     -3.5850000000000004,
+     0.9
+    ],
+    "max_drawdown": 0.0,
+    "peak_unpaired_committed": 0.77,
+    "hours": 9.48,
+    "acq": {
+     "bb_acq:acq_favorite:no_fair": 4730,
+     "bb_acq_favorite_set": 4,
+     "bb_acq:acq_favorite:not_favored": 9337,
+     "bb_acq_favorite_flip": 23
+    }
+   },
+   "favorite, economical hedge (pair cap 0.95)": {
+    "markets": 4,
+    "fills": 10,
+    "contracts": 10.0,
+    "orders": 120,
+    "fill_rate": 0.083,
+    "two_sided": 2,
+    "pairs": 4.0,
+    "unpaired": 2.0,
+    "pair_pnl": 0.305,
+    "residual_pnl": 0.605,
+    "residual_losing_markets": 0,
+    "settled": 0.91,
+    "settled_ci90": [
+     0.615,
+     1.21
+    ],
+    "diff_vs_B": -1.105,
+    "diff_ci90": [
+     -3.5850000000000004,
+     0.9
+    ],
+    "max_drawdown": 0.0,
+    "peak_unpaired_committed": 0.77,
+    "hours": 9.48,
+    "acq": {
+     "bb_acq:acq_favorite:no_fair": 4761,
+     "bb_acq_favorite_set": 4,
+     "bb_acq:acq_favorite:not_favored": 9494,
+     "bb_acq_favorite_flip": 15
+    }
+   },
+   "balanced": {
+    "markets": 3,
+    "fills": 12,
+    "contracts": 12.0,
+    "orders": 210,
+    "fill_rate": 0.057,
+    "two_sided": 2,
+    "pairs": 5.0,
+    "unpaired": 2.0,
+    "pair_pnl": 0.3225,
+    "residual_pnl": 0.7875,
+    "residual_losing_markets": 0,
+    "settled": 1.11,
+    "settled_ci90": [
+     0.62,
+     1.6
+    ],
+    "diff_vs_B": -0.905,
+    "diff_ci90": [
+     -1.59,
+     -0.21999999999999997
+    ],
+    "max_drawdown": 0.0,
+    "peak_unpaired_committed": 0.77,
+    "hours": 9.48,
+    "acq": {
+     "bb_acq_favorite_set": 3,
+     "bb_acq:acq_balanced:heavier_side": 2924,
+     "bb_acq_favorite_flip": 6
+    }
+   },
+   "hold (no adds after first leg)": {
+    "markets": 3,
+    "fills": 5,
+    "contracts": 5.0,
+    "orders": 159,
+    "fill_rate": 0.031,
+    "two_sided": 2,
+    "pairs": 2.0,
+    "unpaired": 1.0,
+    "pair_pnl": 0.285,
+    "residual_pnl": 0.23,
+    "residual_losing_markets": 0,
+    "settled": 0.515,
+    "settled_ci90": [
+     0.355,
+     0.675
+    ],
+    "diff_vs_B": -1.5,
+    "diff_ci90": [
+     -2.6550000000000002,
+     -0.345
+    ],
+    "max_drawdown": 0.0,
+    "peak_unpaired_committed": 0.77,
+    "hours": 9.48,
+    "acq": {
+     "bb_acq_favorite_set": 3,
+     "bb_acq:acq_hold:after_first_leg": 8268,
+     "bb_acq_favorite_flip": 6
+    }
+   },
+   "underdog / complementary": {
+    "markets": 4,
+    "fills": 13,
+    "contracts": 14.0,
+    "orders": 113,
+    "fill_rate": 0.115,
+    "two_sided": 3,
+    "pairs": 6.0,
+    "unpaired": 2.0,
+    "pair_pnl": 0.7475,
+    "residual_pnl": -0.8375,
+    "residual_losing_markets": 2,
+    "settled": -0.09,
+    "settled_ci90": [
+     -1.17,
+     0.99
+    ],
+    "diff_vs_B": -2.105,
+    "diff_ci90": [
+     -4.54,
+     -0.25499999999999995
+    ],
+    "max_drawdown": -0.585,
+    "peak_unpaired_committed": 0.84,
+    "hours": 9.48,
+    "acq": {
+     "bb_acq:acq_underdog:no_fair": 2669,
+     "bb_acq_favorite_set": 4,
+     "bb_acq:acq_underdog:not_underdog": 7638,
+     "bb_acq_favorite_flip": 2
+    }
+   }
+  },
+  "3": {
+   "Route B": {
+    "markets": 7,
+    "fills": 35,
+    "contracts": 55.0,
+    "orders": 561,
+    "fill_rate": 0.062,
+    "two_sided": 7,
+    "pairs": 26.0,
+    "unpaired": 3.0,
+    "pair_pnl": 1.815,
+    "residual_pnl": 1.405,
+    "residual_losing_markets": 0,
+    "settled": 3.22,
+    "settled_ci90": [
+     1.94,
+     4.91
+    ],
+    "diff_vs_B": 0.0,
+    "diff_ci90": [
+     0.0,
+     0.0
+    ],
+    "max_drawdown": 0.0,
+    "peak_unpaired_committed": 1.9808333333333332,
+    "hours": 9.48,
+    "acq": {}
+   },
+   "favorite (clip 1, hyst 0.02)": {
+    "markets": 7,
+    "fills": 18,
+    "contracts": 18.0,
+    "orders": 409,
+    "fill_rate": 0.044,
+    "two_sided": 3,
+    "pairs": 7.0,
+    "unpaired": 4.0,
+    "pair_pnl": 0.49,
+    "residual_pnl": 0.24,
+    "residual_losing_markets": 1,
+    "settled": 0.73,
+    "settled_ci90": [
+     -1.0699999999999998,
+     1.96
+    ],
+    "diff_vs_B": -2.49,
+    "diff_ci90": [
+     -6.04,
+     0.27
+    ],
+    "max_drawdown": -0.71,
+    "peak_unpaired_committed": 1.425,
+    "hours": 9.48,
+    "acq": {
+     "bb_acq:acq_favorite:no_fair": 9269,
+     "bb_acq_favorite_set": 7,
+     "bb_acq:acq_favorite:not_favored": 15598,
+     "bb_acq_favorite_flip": 23
+    }
+   },
+   "favorite, clip 2": {
+    "markets": 7,
+    "fills": 18,
+    "contracts": 20.0,
+    "orders": 407,
+    "fill_rate": 0.044,
+    "two_sided": 3,
+    "pairs": 8.0,
+    "unpaired": 4.0,
+    "pair_pnl": 0.57,
+    "residual_pnl": 0.24,
+    "residual_losing_markets": 1,
+    "settled": 0.81,
+    "settled_ci90": [
+     -1.015,
+     2.035
+    ],
+    "diff_vs_B": -2.41,
+    "diff_ci90": [
+     -5.93,
+     0.3399999999999999
+    ],
+    "max_drawdown": -0.71,
+    "peak_unpaired_committed": 1.6566666666666667,
+    "hours": 9.48,
+    "acq": {
+     "bb_acq:acq_favorite:no_fair": 9269,
+     "bb_acq_favorite_set": 7,
+     "bb_acq:acq_favorite:not_favored": 15598,
+     "bb_acq_favorite_flip": 23
+    }
+   },
+   "favorite, hyst 0": {
+    "markets": 8,
+    "fills": 20,
+    "contracts": 20.0,
+    "orders": 394,
+    "fill_rate": 0.051,
+    "two_sided": 4,
+    "pairs": 8.0,
+    "unpaired": 4.0,
+    "pair_pnl": 0.56,
+    "residual_pnl": 0.24,
+    "residual_losing_markets": 1,
+    "settled": 0.8,
+    "settled_ci90": [
+     -0.9149999999999998,
+     2.04
+    ],
+    "diff_vs_B": -2.42,
+    "diff_ci90": [
+     -5.96,
+     0.405
+    ],
+    "max_drawdown": -0.71,
+    "peak_unpaired_committed": 1.895,
+    "hours": 9.48,
+    "acq": {
+     "bb_acq:acq_favorite:no_fair": 10453,
+     "bb_acq_favorite_set": 8,
+     "bb_acq:acq_favorite:not_favored": 16716,
+     "bb_acq_favorite_flip": 39
+    }
+   },
+   "favorite, economical hedge (pair cap 0.95)": {
+    "markets": 7,
+    "fills": 16,
+    "contracts": 16.0,
+    "orders": 401,
+    "fill_rate": 0.04,
+    "two_sided": 3,
+    "pairs": 6.0,
+    "unpaired": 4.0,
+    "pair_pnl": 0.47,
+    "residual_pnl": 0.24,
+    "residual_losing_markets": 1,
+    "settled": 0.71,
+    "settled_ci90": [
+     -1.0799999999999998,
+     1.94
+    ],
+    "diff_vs_B": -2.51,
+    "diff_ci90": [
+     -6.06,
+     0.2549999999999999
+    ],
+    "max_drawdown": -0.71,
+    "peak_unpaired_committed": 1.425,
+    "hours": 9.48,
+    "acq": {
+     "bb_acq:acq_favorite:no_fair": 9320,
+     "bb_acq_favorite_set": 7,
+     "bb_acq:acq_favorite:not_favored": 15836,
+     "bb_acq_favorite_flip": 23
+    }
+   },
+   "balanced": {
+    "markets": 7,
+    "fills": 32,
+    "contracts": 32.0,
+    "orders": 563,
+    "fill_rate": 0.057,
+    "two_sided": 7,
+    "pairs": 15.0,
+    "unpaired": 2.0,
+    "pair_pnl": 0.9075,
+    "residual_pnl": 0.8775,
+    "residual_losing_markets": 0,
+    "settled": 1.785,
+    "settled_ci90": [
+     1.055,
+     2.63
+    ],
+    "diff_vs_B": -1.435,
+    "diff_ci90": [
+     -2.375,
+     -0.835
+    ],
+    "max_drawdown": 0.0,
+    "peak_unpaired_committed": 1.1225,
+    "hours": 9.48,
+    "acq": {
+     "bb_acq_favorite_set": 7,
+     "bb_acq:acq_balanced:heavier_side": 3513,
+     "bb_acq_favorite_flip": 18
+    }
+   },
+   "hold (no adds after first leg)": {
+    "markets": 7,
+    "fills": 14,
+    "contracts": 14.0,
+    "orders": 421,
+    "fill_rate": 0.033,
+    "two_sided": 7,
+    "pairs": 7.0,
+    "unpaired": 0.0,
+    "pair_pnl": 0.515,
+    "residual_pnl": 0.0,
+    "residual_losing_markets": 0,
+    "settled": 0.515,
+    "settled_ci90": [
+     0.35,
+     0.7
+    ],
+    "diff_vs_B": -2.705,
+    "diff_ci90": [
+     -4.265,
+     -1.47
+    ],
+    "max_drawdown": 0.0,
+    "peak_unpaired_committed": 0.705,
+    "hours": 9.48,
+    "acq": {
+     "bb_acq_favorite_set": 7,
+     "bb_acq:acq_hold:after_first_leg": 26791,
+     "bb_acq_favorite_flip": 18
+    }
+   },
+   "underdog / complementary": {
+    "markets": 8,
+    "fills": 31,
+    "contracts": 34.0,
+    "orders": 408,
+    "fill_rate": 0.076,
+    "two_sided": 7,
+    "pairs": 16.0,
+    "unpaired": 2.0,
+    "pair_pnl": 1.2063,
+    "residual_pnl": -0.9212,
+    "residual_losing_markets": 2,
+    "settled": 0.285,
+    "settled_ci90": [
+     -0.715,
+     1.095
+    ],
+    "diff_vs_B": -2.935,
+    "diff_ci90": [
+     -5.1850000000000005,
+     -1.13
+    ],
+    "max_drawdown": -0.505,
+    "peak_unpaired_committed": 1.37,
+    "hours": 9.48,
+    "acq": {
+     "bb_acq:acq_underdog:no_fair": 8081,
+     "bb_acq_favorite_set": 8,
+     "bb_acq:acq_underdog:not_underdog": 16603,
+     "bb_acq_favorite_flip": 22
+    }
+   }
+  }
+ },
+ "fills": {
+  "1|Route B|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.4,
+     2.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     2.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795300716.12
+    ],
+    [
+     "YES",
+     0.425,
+     2.0,
+     1795300806.18
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "NO",
+     0.425,
+     1.0,
+     1795302918.21
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "NO",
+     0.325,
+     2.0,
+     1795304466.55
+    ],
+    [
+     "YES",
+     0.43,
+     2.0,
+     1795305279.52
+    ],
+    [
+     "NO",
+     0.56,
+     2.0,
+     1795305732.62
+    ]
+   ]
+  },
+  "1|favorite (clip 1, hyst 0.02)|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.405,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.44,
+     1.0,
+     1795300656.15
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795301199.22
+    ],
+    [
+     "NO",
+     0.61,
+     1.0,
+     1795301499.18
+    ],
+    [
+     "YES",
+     0.37,
+     1.0,
+     1795301529.28
+    ]
+   ],
+   "IS_21nov|aec-cfb-idaho-idhst-2026-11-21": [
+    [
+     "NO",
+     0.625,
+     1.0,
+     1795304349.45
+    ]
+   ]
+  },
+  "1|favorite, clip 2|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.405,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.44,
+     1.0,
+     1795300656.15
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795301199.22
+    ],
+    [
+     "NO",
+     0.61,
+     1.0,
+     1795301499.18
+    ],
+    [
+     "YES",
+     0.37,
+     1.0,
+     1795301529.28
+    ]
+   ],
+   "IS_21nov|aec-cfb-idaho-idhst-2026-11-21": [
+    [
+     "NO",
+     0.625,
+     1.0,
+     1795304349.45
+    ]
+   ]
+  },
+  "1|favorite, hyst 0|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.405,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.44,
+     1.0,
+     1795300656.15
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795301199.22
+    ],
+    [
+     "NO",
+     0.61,
+     1.0,
+     1795301499.18
+    ],
+    [
+     "YES",
+     0.37,
+     1.0,
+     1795301529.28
+    ]
+   ],
+   "IS_21nov|aec-cfb-idaho-idhst-2026-11-21": [
+    [
+     "NO",
+     0.625,
+     1.0,
+     1795304349.45
+    ]
+   ]
+  },
+  "1|favorite, economical hedge (pair cap 0.95)|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.405,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.42,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "NO",
+     0.61,
+     1.0,
+     1795301499.18
+    ],
+    [
+     "YES",
+     0.37,
+     1.0,
+     1795301529.28
+    ]
+   ],
+   "IS_21nov|aec-cfb-idaho-idhst-2026-11-21": [
+    [
+     "NO",
+     0.625,
+     1.0,
+     1795304349.45
+    ]
+   ]
+  },
+  "1|balanced|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795300716.12
+    ],
+    [
+     "YES",
+     0.425,
+     1.0,
+     1795300806.18
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "NO",
+     0.61,
+     1.0,
+     1795301499.18
+    ],
+    [
+     "YES",
+     0.37,
+     1.0,
+     1795301529.28
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "NO",
+     0.325,
+     1.0,
+     1795304466.55
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795305279.52
+    ],
+    [
+     "NO",
+     0.56,
+     1.0,
+     1795305732.62
+    ]
+   ]
+  },
+  "1|hold (no adds after first leg)|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795300413.12
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "NO",
+     0.325,
+     1.0,
+     1795304466.55
+    ],
+    [
+     "YES",
+     0.46,
+     1.0,
+     1795305219.56
+    ]
+   ]
+  },
+  "1|underdog / complementary|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.525,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795300716.12
+    ],
+    [
+     "NO",
+     0.52,
+     1.0,
+     1795300806.18
+    ],
+    [
+     "YES",
+     0.425,
+     1.0,
+     1795300806.18
+    ],
+    [
+     "YES",
+     0.425,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "NO",
+     0.425,
+     2.0,
+     1795302918.21
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "NO",
+     0.325,
+     1.0,
+     1795304466.55
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795305279.52
+    ],
+    [
+     "YES",
+     0.415,
+     1.0,
+     1795306456.96
+    ]
+   ]
+  },
+  "1|Route B|OOS_28nov": {
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "1|favorite (clip 1, hyst 0.02)|OOS_28nov": {
+   "OOS_28nov|aec-cbb-woff-ipfw-2026-11-28": [
+    [
+     "NO",
+     0.55,
+     1.0,
+     1795890464.25
+    ],
+    [
+     "YES",
+     0.3,
+     1.0,
+     1795894296.59
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "1|favorite, clip 2|OOS_28nov": {
+   "OOS_28nov|aec-cbb-woff-ipfw-2026-11-28": [
+    [
+     "NO",
+     0.55,
+     1.0,
+     1795890464.25
+    ],
+    [
+     "YES",
+     0.3,
+     1.0,
+     1795894296.59
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "1|favorite, hyst 0|OOS_28nov": {
+   "OOS_28nov|aec-cbb-woff-ipfw-2026-11-28": [
+    [
+     "NO",
+     0.55,
+     1.0,
+     1795890464.25
+    ],
+    [
+     "YES",
+     0.3,
+     1.0,
+     1795894296.59
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "1|favorite, economical hedge (pair cap 0.95)|OOS_28nov": {
+   "OOS_28nov|aec-cbb-woff-ipfw-2026-11-28": [
+    [
+     "NO",
+     0.55,
+     1.0,
+     1795890464.25
+    ],
+    [
+     "YES",
+     0.3,
+     1.0,
+     1795894296.59
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "1|balanced|OOS_28nov": {
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "1|hold (no adds after first leg)|OOS_28nov": {
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "1|underdog / complementary|OOS_28nov": {
+   "OOS_28nov|aec-cfb-navy-charlt-2026-11-28": [
+    [
+     "NO",
+     0.415,
+     1.0,
+     1795889728.7
+    ]
+   ],
+   "OOS_28nov|aec-cfb-duke-wake-2026-11-28": [
+    [
+     "YES",
+     0.235,
+     1.0,
+     1795900616.17
+    ],
+    [
+     "NO",
+     0.695,
+     1.0,
+     1795900886.25
+    ]
+   ]
+  },
+  "3|Route B|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "YES",
+     0.39,
+     2.0,
+     1795300230.14
+    ],
+    [
+     "NO",
+     0.56,
+     1.0,
+     1795300230.14
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.53,
+     2.0,
+     1795300473.02
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.43,
+     2.0,
+     1795300716.12
+    ],
+    [
+     "YES",
+     0.425,
+     1.0,
+     1795300806.18
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "NO",
+     0.425,
+     1.0,
+     1795302918.21
+    ]
+   ],
+   "IS_21nov|aec-cfb-portst-ewash-2026-11-21": [
+    [
+     "YES",
+     0.4,
+     2.0,
+     1795302225.38
+    ],
+    [
+     "NO",
+     0.515,
+     1.0,
+     1795302225.38
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795302465.34
+    ],
+    [
+     "NO",
+     0.53,
+     2.0,
+     1795303101.35
+    ],
+    [
+     "YES",
+     0.51,
+     2.0,
+     1795303254.24
+    ],
+    [
+     "NO",
+     0.41,
+     2.0,
+     1795303314.36
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "NO",
+     0.385,
+     2.0,
+     1795300875.18
+    ],
+    [
+     "YES",
+     0.43,
+     2.0,
+     1795305249.55
+    ],
+    [
+     "NO",
+     0.56,
+     2.0,
+     1795305732.62
+    ]
+   ],
+   "IS_21nov|aec-cfb-utrgv-houbap-2026-11-21": [
+    [
+     "NO",
+     0.32,
+     2.0,
+     1795305159.49
+    ],
+    [
+     "NO",
+     0.25,
+     1.0,
+     1795305522.52
+    ],
+    [
+     "YES",
+     0.65,
+     1.0,
+     1795305913.87
+    ],
+    [
+     "YES",
+     0.65,
+     1.0,
+     1795305943.87
+    ],
+    [
+     "YES",
+     0.65,
+     2.0,
+     1795306033.93
+    ]
+   ]
+  },
+  "3|favorite (clip 1, hyst 0.02)|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.405,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.44,
+     1.0,
+     1795300656.15
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795301199.22
+    ],
+    [
+     "NO",
+     0.61,
+     1.0,
+     1795301499.18
+    ],
+    [
+     "YES",
+     0.37,
+     1.0,
+     1795301529.28
+    ]
+   ],
+   "IS_21nov|aec-cfb-portst-ewash-2026-11-21": [
+    [
+     "NO",
+     0.515,
+     1.0,
+     1795302225.38
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795302465.34
+    ],
+    [
+     "YES",
+     0.51,
+     1.0,
+     1795303254.24
+    ],
+    [
+     "NO",
+     0.41,
+     1.0,
+     1795303314.36
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "YES",
+     0.71,
+     1.0,
+     1795300512.03
+    ]
+   ],
+   "IS_21nov|aec-cfb-idaho-idhst-2026-11-21": [
+    [
+     "NO",
+     0.625,
+     1.0,
+     1795304349.45
+    ]
+   ]
+  },
+  "3|favorite, clip 2|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.405,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.44,
+     1.0,
+     1795300656.15
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795301199.22
+    ],
+    [
+     "NO",
+     0.61,
+     1.0,
+     1795301499.18
+    ],
+    [
+     "YES",
+     0.37,
+     1.0,
+     1795301529.28
+    ]
+   ],
+   "IS_21nov|aec-cfb-portst-ewash-2026-11-21": [
+    [
+     "NO",
+     0.515,
+     1.0,
+     1795302225.38
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795302465.34
+    ],
+    [
+     "YES",
+     0.51,
+     2.0,
+     1795303254.24
+    ],
+    [
+     "NO",
+     0.41,
+     2.0,
+     1795303314.36
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "YES",
+     0.71,
+     1.0,
+     1795300512.03
+    ]
+   ],
+   "IS_21nov|aec-cfb-idaho-idhst-2026-11-21": [
+    [
+     "NO",
+     0.625,
+     1.0,
+     1795304349.45
+    ]
+   ]
+  },
+  "3|favorite, hyst 0|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.405,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.44,
+     1.0,
+     1795300656.15
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795301199.22
+    ],
+    [
+     "NO",
+     0.61,
+     1.0,
+     1795301499.18
+    ],
+    [
+     "YES",
+     0.37,
+     1.0,
+     1795301529.28
+    ]
+   ],
+   "IS_21nov|aec-cfb-portst-ewash-2026-11-21": [
+    [
+     "NO",
+     0.515,
+     1.0,
+     1795302225.38
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795302465.34
+    ],
+    [
+     "YES",
+     0.51,
+     1.0,
+     1795303254.24
+    ],
+    [
+     "NO",
+     0.41,
+     1.0,
+     1795303314.36
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "YES",
+     0.71,
+     1.0,
+     1795300512.03
+    ]
+   ],
+   "IS_21nov|aec-cfb-idaho-idhst-2026-11-21": [
+    [
+     "NO",
+     0.625,
+     1.0,
+     1795304349.45
+    ]
+   ]
+  },
+  "3|favorite, economical hedge (pair cap 0.95)|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.405,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.42,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "NO",
+     0.61,
+     1.0,
+     1795301499.18
+    ],
+    [
+     "YES",
+     0.37,
+     1.0,
+     1795301529.28
+    ]
+   ],
+   "IS_21nov|aec-cfb-portst-ewash-2026-11-21": [
+    [
+     "NO",
+     0.515,
+     1.0,
+     1795302225.38
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795302465.34
+    ],
+    [
+     "YES",
+     0.51,
+     1.0,
+     1795303254.24
+    ],
+    [
+     "NO",
+     0.41,
+     1.0,
+     1795303314.36
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "YES",
+     0.71,
+     1.0,
+     1795300512.03
+    ]
+   ],
+   "IS_21nov|aec-cfb-idaho-idhst-2026-11-21": [
+    [
+     "NO",
+     0.625,
+     1.0,
+     1795304349.45
+    ]
+   ]
+  },
+  "3|balanced|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "YES",
+     0.39,
+     1.0,
+     1795300230.14
+    ],
+    [
+     "NO",
+     0.56,
+     1.0,
+     1795300230.14
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300473.02
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795300716.12
+    ],
+    [
+     "YES",
+     0.425,
+     1.0,
+     1795300806.18
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "NO",
+     0.61,
+     1.0,
+     1795301499.18
+    ],
+    [
+     "YES",
+     0.37,
+     1.0,
+     1795301529.28
+    ]
+   ],
+   "IS_21nov|aec-cfb-portst-ewash-2026-11-21": [
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795302225.38
+    ],
+    [
+     "NO",
+     0.515,
+     1.0,
+     1795302225.38
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795302465.34
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795303101.35
+    ],
+    [
+     "YES",
+     0.51,
+     1.0,
+     1795303254.24
+    ],
+    [
+     "NO",
+     0.41,
+     1.0,
+     1795303314.36
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "NO",
+     0.385,
+     1.0,
+     1795300875.18
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795305279.52
+    ],
+    [
+     "NO",
+     0.56,
+     1.0,
+     1795305732.62
+    ]
+   ],
+   "IS_21nov|aec-cfb-utrgv-houbap-2026-11-21": [
+    [
+     "NO",
+     0.32,
+     1.0,
+     1795305159.49
+    ],
+    [
+     "YES",
+     0.65,
+     1.0,
+     1795305913.87
+    ],
+    [
+     "YES",
+     0.65,
+     1.0,
+     1795306033.93
+    ]
+   ]
+  },
+  "3|hold (no adds after first leg)|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "YES",
+     0.39,
+     1.0,
+     1795300230.14
+    ],
+    [
+     "NO",
+     0.56,
+     1.0,
+     1795300230.14
+    ]
+   ],
+   "IS_21nov|aec-cfb-portst-ewash-2026-11-21": [
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795302225.38
+    ],
+    [
+     "NO",
+     0.515,
+     1.0,
+     1795302225.38
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "NO",
+     0.385,
+     1.0,
+     1795300875.18
+    ],
+    [
+     "YES",
+     0.46,
+     1.0,
+     1795305219.56
+    ]
+   ],
+   "IS_21nov|aec-cfb-utrgv-houbap-2026-11-21": [
+    [
+     "NO",
+     0.32,
+     1.0,
+     1795305159.49
+    ],
+    [
+     "YES",
+     0.65,
+     1.0,
+     1795305943.87
+    ]
+   ]
+  },
+  "3|underdog / complementary|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "YES",
+     0.39,
+     1.0,
+     1795300230.14
+    ],
+    [
+     "NO",
+     0.56,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.525,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795300716.12
+    ],
+    [
+     "NO",
+     0.52,
+     1.0,
+     1795300806.18
+    ],
+    [
+     "YES",
+     0.425,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "NO",
+     0.525,
+     1.0,
+     1795301076.22
+    ]
+   ],
+   "IS_21nov|aec-cfb-calpol-ucdv-2026-11-21": [
+    [
+     "NO",
+     0.38,
+     1.0,
+     1795303194.24
+    ],
+    [
+     "NO",
+     0.315,
+     1.0,
+     1795303377.45
+    ],
+    [
+     "YES",
+     0.61,
+     2.0,
+     1795306330.99
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "NO",
+     0.385,
+     1.0,
+     1795300875.18
+    ],
+    [
+     "NO",
+     0.355,
+     1.0,
+     1795301238.17
+    ],
+    [
+     "YES",
+     0.59,
+     2.0,
+     1795301298.16
+    ],
+    [
+     "NO",
+     0.325,
+     1.0,
+     1795304466.55
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795305249.55
+    ],
+    [
+     "YES",
+     0.415,
+     1.0,
+     1795306456.96
+    ]
+   ],
+   "IS_21nov|aec-cfb-utrgv-houbap-2026-11-21": [
+    [
+     "NO",
+     0.32,
+     1.0,
+     1795305159.49
+    ],
+    [
+     "NO",
+     0.25,
+     1.0,
+     1795305522.52
+    ],
+    [
+     "YES",
+     0.65,
+     1.0,
+     1795305913.87
+    ],
+    [
+     "YES",
+     0.65,
+     1.0,
+     1795305943.87
+    ]
+   ]
+  },
+  "3|Route B|OOS_28nov": {
+   "OOS_28nov|aec-cfb-flatl-ecar-2026-11-28": [
+    [
+     "NO",
+     0.43,
+     2.0,
+     1795889963.24
+    ],
+    [
+     "YES",
+     0.48,
+     2.0,
+     1795890416.25
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795892986.93
+    ],
+    [
+     "NO",
+     0.565,
+     1.0,
+     1795893741.63
+    ],
+    [
+     "NO",
+     0.435,
+     2.0,
+     1795894044.54
+    ],
+    [
+     "YES",
+     0.47,
+     2.0,
+     1795895283.7
+    ],
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ],
+    [
+     "YES",
+     0.22,
+     1.0,
+     1795899417.39
+    ]
+   ],
+   "OOS_28nov|aec-cfb-duke-wake-2026-11-28": [
+    [
+     "YES",
+     0.235,
+     2.0,
+     1795900586.15
+    ],
+    [
+     "YES",
+     0.235,
+     2.0,
+     1795900616.17
+    ],
+    [
+     "NO",
+     0.695,
+     2.0,
+     1795900886.25
+    ],
+    [
+     "NO",
+     0.73,
+     2.0,
+     1795901489.06
+    ]
+   ]
+  },
+  "3|favorite (clip 1, hyst 0.02)|OOS_28nov": {
+   "OOS_28nov|aec-cbb-woff-ipfw-2026-11-28": [
+    [
+     "NO",
+     0.55,
+     1.0,
+     1795890464.25
+    ],
+    [
+     "YES",
+     0.3,
+     1.0,
+     1795894296.59
+    ]
+   ],
+   "OOS_28nov|aec-cfb-idhst-ndak-2026-11-28": [
+    [
+     "NO",
+     0.655,
+     1.0,
+     1795895424.73
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "3|favorite, clip 2|OOS_28nov": {
+   "OOS_28nov|aec-cbb-woff-ipfw-2026-11-28": [
+    [
+     "NO",
+     0.55,
+     1.0,
+     1795890464.25
+    ],
+    [
+     "YES",
+     0.3,
+     1.0,
+     1795894296.59
+    ]
+   ],
+   "OOS_28nov|aec-cfb-idhst-ndak-2026-11-28": [
+    [
+     "NO",
+     0.655,
+     1.0,
+     1795895424.73
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "3|favorite, hyst 0|OOS_28nov": {
+   "OOS_28nov|aec-cbb-woff-ipfw-2026-11-28": [
+    [
+     "NO",
+     0.55,
+     1.0,
+     1795890464.25
+    ],
+    [
+     "YES",
+     0.3,
+     1.0,
+     1795894296.59
+    ]
+   ],
+   "OOS_28nov|aec-cfb-idhst-ndak-2026-11-28": [
+    [
+     "NO",
+     0.655,
+     1.0,
+     1795895424.73
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ],
+   "OOS_28nov|aec-cbb-ausp-furman-2026-11-28": [
+    [
+     "YES",
+     0.47,
+     1.0,
+     1795902119.08
+    ],
+    [
+     "NO",
+     0.46,
+     1.0,
+     1795902455.18
+    ]
+   ]
+  },
+  "3|favorite, economical hedge (pair cap 0.95)|OOS_28nov": {
+   "OOS_28nov|aec-cbb-woff-ipfw-2026-11-28": [
+    [
+     "NO",
+     0.55,
+     1.0,
+     1795890464.25
+    ],
+    [
+     "YES",
+     0.3,
+     1.0,
+     1795894296.59
+    ]
+   ],
+   "OOS_28nov|aec-cfb-idhst-ndak-2026-11-28": [
+    [
+     "NO",
+     0.655,
+     1.0,
+     1795895424.73
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "3|balanced|OOS_28nov": {
+   "OOS_28nov|aec-cfb-flatl-ecar-2026-11-28": [
+    [
+     "NO",
+     0.43,
+     1.0,
+     1795889963.24
+    ],
+    [
+     "YES",
+     0.48,
+     1.0,
+     1795890416.25
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795892986.93
+    ],
+    [
+     "NO",
+     0.565,
+     1.0,
+     1795893741.63
+    ],
+    [
+     "NO",
+     0.435,
+     1.0,
+     1795894044.54
+    ],
+    [
+     "YES",
+     0.47,
+     1.0,
+     1795895283.7
+    ],
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ],
+    [
+     "YES",
+     0.22,
+     1.0,
+     1795899417.39
+    ]
+   ],
+   "OOS_28nov|aec-cfb-duke-wake-2026-11-28": [
+    [
+     "YES",
+     0.235,
+     1.0,
+     1795900586.15
+    ],
+    [
+     "NO",
+     0.695,
+     1.0,
+     1795900886.25
+    ]
+   ]
+  },
+  "3|hold (no adds after first leg)|OOS_28nov": {
+   "OOS_28nov|aec-cfb-flatl-ecar-2026-11-28": [
+    [
+     "NO",
+     0.43,
+     1.0,
+     1795889963.24
+    ],
+    [
+     "YES",
+     0.48,
+     1.0,
+     1795890416.25
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795892986.93
+    ],
+    [
+     "NO",
+     0.565,
+     1.0,
+     1795893741.63
+    ]
+   ],
+   "OOS_28nov|aec-cfb-duke-wake-2026-11-28": [
+    [
+     "YES",
+     0.235,
+     1.0,
+     1795900586.15
+    ],
+    [
+     "NO",
+     0.695,
+     1.0,
+     1795900886.25
+    ]
+   ]
+  },
+  "3|underdog / complementary|OOS_28nov": {
+   "OOS_28nov|aec-cfb-navy-charlt-2026-11-28": [
+    [
+     "NO",
+     0.415,
+     1.0,
+     1795889728.7
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795892836.95
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795892986.93
+    ],
+    [
+     "NO",
+     0.565,
+     2.0,
+     1795893741.63
+    ],
+    [
+     "NO",
+     0.435,
+     1.0,
+     1795894044.54
+    ],
+    [
+     "YES",
+     0.41,
+     1.0,
+     1795895586.8
+    ]
+   ],
+   "OOS_28nov|aec-cfb-umass-bowlgr-2026-11-28": [
+    [
+     "YES",
+     0.325,
+     1.0,
+     1795901549.11
+    ],
+    [
+     "NO",
+     0.62,
+     1.0,
+     1795901942.15
+    ]
+   ],
+   "OOS_28nov|aec-cbb-ausp-furman-2026-11-28": [
+    [
+     "YES",
+     0.47,
+     1.0,
+     1795902119.08
+    ],
+    [
+     "NO",
+     0.46,
+     1.0,
+     1795902455.18
+    ]
+   ]
+  }
+ }
+}
