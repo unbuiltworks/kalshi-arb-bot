@@ -5,6 +5,93 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## PMUS sports — Route B release candidate (2026-12-01)
+
+Labels are strict: SIMULATED (tape replay), settled/realized (venue), PAID
+(venue reward rows). Nothing below is deployed or armed.
+
+* **Production state**: `pmus-spring-l5-probe` runs `703f39f8ddf8` (brain
+  observe-only), **all submissions locked** (`window_ended`), flat, no open
+  orders. Live trading paused by owner decision (30 Nov).
+* **Frozen release candidate**: `23275eee876841039d69a85a8fa1739b16dcbd72`
+  on `release/pmus-integrated-47a5de592` (code `47a5de592`,
+  `dev/l5-brain-integrated`). Route B = selected development baseline, brain
+  OBSERVING. Route A (campaign 89 settings on the RN1 trading-first path,
+  same code, best-bid mode off) is the historical reference only.
+* **Why Route B**: Configuration D (30 Nov 16:30-20:23Z, best-bid ladder
+  0-3 x 2, all sports except cricket) realized **-$7.15** on $15.15 bought:
+  10 one-sided positions (2 won, 8 lost), 1 pair +$0.14, PAID rewards $0.
+  Across all real fills, completed pairs earn about +5.4c each and unpaired
+  contracts settle at about -32c each. D quoted the opposite side of held
+  inventory in 12 of 892 decisions because best-bid mode judged it on a
+  standalone fair-value edge. The profitable November windows (about 42
+  pairs, 0 unpaired, about +$1.95 settled, mostly US team sports) priced the
+  completing bid on pair economics.
+* **Correction in the candidate** (all default off): one bid per side at the
+  touch; `PMUS_BEST_BID_PAIR_ADMIT` admits one pairing bid, no larger than
+  the unpaired quantity, inside the pair cap, when only the fair-value test
+  refuses it; `$1` residual cap (filled + resting + reserved + uncertain,
+  no tolerance); US team sports with an independent fair. Completion stays
+  an evaluated option, not an objective. The acting brain cannot decline an
+  engine-admitted pairing bid without a valid unpaired-value estimate
+  (settled-results store, >= 8 effective games, or an explicit operator
+  setting; nothing hardcoded), cannot add levels, and incompatible
+  configurations are downgraded to observe.
+* **Regression evidence** (complete checkouts, same command): baseline
+  `33c88f338` 26 failed / 7,727 passed; candidate 26 failed / 7,964 passed;
+  identical failing set (pre-existing, none in the sports engine or brain).
+  Flag-off output byte-identical to `33c88f338` in 4 replay setups; best-bid
+  streams identical with new flags off. Route B loop harness
+  (`AB_STRESS_ROUTE_B=1`) exits 0 with brain off / observing / acting; off
+  and observing give identical order, cancel and fill streams; peak
+  unpaired $0.96 against the $1 cap; 12 cap stress cases pass and all fail
+  under a mutated bound.
+* **SIMULATED economics** (21 + 28 Nov tapes, 9.5 h, 3 slots, unpaired
+  valued at the measured -32c): Route B +$0.85 [-0.48, +2.05] (35 fills, 26
+  pairs, 3 unpaired, 7 of 7 markets two-sided); Route A +$0.49 (6 fills);
+  Configuration D -$1.94. The pairing admission is worth +$3.26 [+0.08,
+  +6.05]. The acting brain adds $0.00 beyond the corrected mechanism.
+  Expected value is near zero: this removes a loss mechanism, it is not a
+  profit source. PAYABLE reward is $0 for every route (calibration 0).
+* **Effective Route B settings**: `PMUS_TWO_SIDED_RN1=1`,
+  `PMUS_BEST_BID_MODE=1`, `PMUS_BEST_BID_LEVELS=0`,
+  `PMUS_BEST_BID_PROGRESSIVE=0`, `PMUS_BEST_BID_MAX_QTY=2`, `PMUS_RN1_QTY=2`,
+  `PMUS_BEST_BID_PAIR_ADMIT=1`, `PMUS_RN1_PAIR_CAP=0.97`,
+  `PMUS_RN1_RESIDUAL_CAP_USD=1.00`, `PMUS_RN1_PER_MARKET_USD=12`,
+  `PMUS_RN1_JOINT_EXPOSURE=1`, `PMUS_TWO_SIDED_MAX_MARKETS=3`,
+  `PMUS_TWO_SIDED_STRICT_SPORTS=1`,
+  `PMUS_TWO_SIDED_OPEN_GATE_ALLOW_SPORTS=nba,nhl,cfb,cbb`,
+  `PMUS_RN1_PILOT_LOSS_USD=3` (cumulative; see below),
+  `PMUS_RN1_LOSS_STOP_COUNTS_RESTING=1`, `PMUS_L5_BRAIN=1`,
+  `PMUS_REWARD_LEDGER=1`; `PMUS_L5_BRAIN_ACT`, `PMUS_L5_BRAIN_ALLOC` and
+  `PMUS_L5_BRAIN_UNPAIRED_VALUE_USD` off / unset. Order previews, cancel
+  read-backs, account limits (lifetime ceiling $85, drawdown $25), watchdog
+  unchanged.
+* **Validation plan (not authorized)**: up to three US-evening windows,
+  each armed separately, no automatic repeat; one cumulative $3 campaign
+  stop across all windows and restarts (the loss meter restarts at each
+  window start, so each later window's stop is set to $3 minus the
+  cumulative realized loss and worst-case open inventory of the earlier
+  windows; never reset upward). Execution validation is confirmed at 60
+  filled contracts if >= 70% of filled markets end two-sided and settled is
+  no worse than -1c per contract; refuted if > 40% end one-sided, or
+  settled is worse than -5c per contract, or the stop is reached.
+  Profitability is reported separately and is not a success criterion:
+  venue-confirmed fills, residual inventory, settled trading P&L, PAID
+  rewards, rebates, total realized net.
+* **Account** (1 Dec 04:24Z): flat; cash $298.23; drawdown capacity $10.82
+  of $25; lifetime realized about -$74.96 against the $85 ceiling (derived;
+  a fresh account-risk line is a precondition of arming). 29 reward rows
+  PENDING ($1.92) - daily check running.
+* **Preserved separately, not in the candidate**: latency changes
+  `dev/l5-latency@4979d3398` (evidence does not support latency work for
+  profitability); integrated brain history `release/pmus-integrated-995de01fc`.
+* **Evidence documents** (`analysis/l5/sports/`):
+  `ROUTE_AB_COMPARISON_20261201.md`, `ACQUISITION_STRATEGY_20261201.md`,
+  `ACQUISITION_REWARD_ECONOMICS_20261130.md`,
+  `INVENTORY_SELECTION_20261130.md`, `BRAIN_COUNTERFACTUAL_20261130.md`,
+  `BRAIN_INTEGRATION_20261130.md`; coordination: issue #251.
+
 ## Current Live Transfer / Handoff (2026-09-02, for fresh sessions)
 
 Exact state to re-establish from GitHub alone. Labels are strict:
