@@ -1528,6 +1528,51 @@ FILL_EXACT_EVERY_S = float(os.getenv(
 # seeds nothing (the fill poll reads the list itself, as before).
 ACCT_SEEDS_FILL_LIST = os.getenv(
     "PMUS_TWO_SIDED_ACCT_SEEDS_FILL_LIST", "0").strip() == "1"
+# LATENCY AUDIT 2026-12-01 (dev/l5-latency). Both default OFF = exactly the
+# requests and the order of work as before. Neither adds a request, delays
+# a cancel POST, or weakens a check.
+#
+# CANCEL_READBACK="<first_s>,<step_s>" (unset = read at once, then every
+# 0.1 s, up to 12 reads, as before). Measured 30 Nov: the venue takes about
+# 0.9 s to show a cancel as final, so cancel_fast re-read the order about
+# 5.4 times per cancel -- about a third of ALL signed requests, in the
+# never-delayed class, which is what ran the bucket into deficit and made
+# placements wait. With a value, the cancel POST goes out exactly as now;
+# the FIRST read-back is made first_s later and the following ones step_s
+# apart, for at least the same 1.2 s in total. The final state is still
+# read exactly and a fill that raced the cancel is still recorded from it.
+# An unreadable value is ignored (old cadence).
+#
+# PLACE_EVENT_ABORT=1: a ladder is priced from ONE book and its orders go
+# out one after another (measured 1.1-2.0 s each, 5 s median for four).
+# LIVE 30 Nov 18:38:07Z: a six-tick move arrived on the market socket
+# 0.7 s into a three-order ladder; the two remaining orders were still
+# sent, 2 s and 4 s after it, and all were filled 4.5 s later. With the
+# flag, before each order of a pass the engine looks (no request) for a
+# touch change of THIS market already waiting in the socket queue; if one
+# is there, the rest of the pass's new orders are not sent
+# (ORDER_NOT_SENT why=price_event_pending) and the pass returns, so the
+# queued change is handled at once by the ordinary react() path (jump
+# pause, pull, re-quote from the new book). It can only remove orders.
+def _cancel_readback(raw: Optional[str] = None) -> Optional[tuple]:
+    """(first_s, step_s, reads) from PMUS_TWO_SIDED_CANCEL_READBACK, or
+    None (= the old cadence). Bounds: 0 <= first_s <= 1.0,
+    0.05 <= step_s <= 0.5; `reads` covers at least 1.2 s."""
+    raw = os.getenv("PMUS_TWO_SIDED_CANCEL_READBACK", "") if raw is None \
+        else raw
+    try:
+        a_, b_ = [float(x) for x in str(raw).split(",")]
+    except (TypeError, ValueError):
+        return None
+    if not (0.0 <= a_ <= 1.0 and 0.05 <= b_ <= 0.5):
+        return None
+    import math
+    return a_, b_, max(2, int(math.ceil(max(0.0, 1.2 - a_) / b_)) + 1)
+
+
+CANCEL_READBACK = _cancel_readback()
+PLACE_EVENT_ABORT = os.getenv("PMUS_RN1_PLACE_EVENT_ABORT",
+                              "0").strip() == "1"
 # LIVE_EVENTS_TTL_S: Venue.live_sports() (one 500-row public events page,
 # plus the crypto page when configured) is read by selection every 20 s, a
 # second time in the SAME pass to keep game clocks fresh when the slots are
@@ -4597,7 +4642,11 @@ class Venue:
         (short polls). Same venue route and body as cancel_exact."""
         self.t.request("POST", f"/v1/order/{oid}/cancel", {"marketSlug": slug})
         last = None
-        for _ in range(12):
+        rb = CANCEL_READBACK       # None = at once, every 0.1 s, 12 reads
+        first_s, step_s, reads = (0.0, 0.1, 12) if rb is None else rb
+        if first_s > 0:
+            time.sleep(first_s)    # the cancel is already at the venue
+        for _ in range(reads):
             try:
                 o = self.q1._order_status(self.t, oid)
             except self.q1.RejectedNoFill:
@@ -4607,7 +4656,7 @@ class Venue:
             last = st
             if not st["open"]:
                 return st          # terminal: this read IS the final state
-            time.sleep(0.1)
+            time.sleep(step_s)
         return last                # still open after ~1.2s: caller sees open
 
 
@@ -4894,6 +4943,20 @@ class Engine:
         elif why:
             self._pull(slug, ",".join(why), t0)
             self.step_market(slug)          # re-set both legs at the new touch
+
+    def price_event_pending(self, slug: str) -> bool:
+        """PMUS_RN1_PLACE_EVENT_ABORT: True when a touch change of THIS
+        market is waiting in the market-socket queue (received, not yet
+        handled by react()). Read-only: nothing is taken off the queue and
+        no request is made. Any error: False (the pass goes on as before)."""
+        if not PLACE_EVENT_ABORT:
+            return False
+        try:
+            q_ = self._evq
+            with q_.mutex:
+                return any(it[0] == slug for it in q_.queue)
+        except Exception:                                 # noqa: BLE001
+            return False
 
     def _cancel_legs(self, slug: str, legs: list) -> None:
         """OWNER 2026-11-15 'be quicker with cancellations': cancel every
@@ -17594,11 +17657,20 @@ class Engine:
             return
         mk.pop("idle_since", None)
         _oids = set(mk["orders"]) if (_did or _bon) else None
-        for side, px, qty in new:
+        for _n, (side, px, qty) in enumerate(new):
             o_ = "NO" if side == "YES" else "YES"
-            self.place(slug, side, px, qty,
-                       "rn1_extend" if D(mk["pos"][side]) > D(mk["pos"][o_])
-                       else "rn1_open")
+            _stage = "rn1_extend" if D(mk["pos"][side]) > D(mk["pos"][o_]) \
+                else "rn1_open"
+            if self.price_event_pending(slug):
+                # the book this ladder was priced from has changed: this
+                # order and the rest of the pass are not sent; the queued
+                # change is handled next (react), from the new book
+                for s2, p2, q2 in new[_n:]:
+                    log("ORDER_NOT_SENT", slug=slug, side=s2, px=p2, qty=q2,
+                        stage=_stage, why="price_event_pending",
+                        label="no order left the bot; nothing is reserved")
+                break
+            self.place(slug, side, px, qty, _stage)
         if _bon and (_settle or any(str(w_).startswith("brain:")
                                     for _a, _b, w_ in stale)):
             _newo = [(i_, o_) for i_, o_ in mk["orders"].items()
