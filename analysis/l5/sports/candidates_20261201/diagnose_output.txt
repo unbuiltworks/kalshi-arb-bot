@@ -1,0 +1,89 @@
+
+== aec-atp-alvmez-stehai-2026-11-30  settle YES=0
+ off orders [('YES', '0.6100', '1'), ('NO', '0.2600', '1'), ('NO', '0.2100', '1')]
+     fills [('YES', '0.6100', '1'), ('NO', '0.2100', '1')] -> pos YES 1 NO 1 | pair 0.18 resid 0.00 net 0.18
+ on  orders [('NO', '0.2800', '1'), ('YES', '0.6400', '1'), ('YES', '0.6100', '1'), ('NO', '0.3200', '1')]
+     fills [('YES', '0.6100', '1'), ('NO', '0.3200', '1')] -> pos YES 1 NO 1 | pair 0.07 resid 0.00 net 0.07
+  first decision beyond the engine: engine=[] sent=[['NO', '0.2800', '1']] pos={'YES': '0', 'NO': '0'}
+    {'side': 'NO', 'px': '0.2800', 'edge_usd': '0.02500000', 'as_usd': '0.01', 'fill_prob': 0.15, 'sent_qty': '1'}
+    {'side': 'NO', 'px': '0.2700', 'edge_usd': '0.03500000', 'as_usd': '0.01', 'fill_prob': 0.075, 'sent_qty': '0'}
+    fill_basis=configured_prior as_basis=['configured_allowance'] reward_in_choice=False inventory_action=None
+
+== aec-atp-fedcar-fedzeb-2026-11-30  settle YES=1
+ off orders [('YES', '0.7400', '1'), ('NO', '0.2200', '1'), ('NO', '0.2400', '1')]
+     fills [('YES', '0.7400', '1')] -> pos YES 1 NO 0 | pair 0.00 resid 0.26 net 0.26
+ on  orders [('YES', '0.7300', '1'), ('NO', '0.2600', '1'), ('YES', '0.7000', '1'), ('NO', '0.2300', '1'), ('YES', '0.7500', '1')]
+     fills [('NO', '0.2300', '1'), ('YES', '0.7500', '1')] -> pos YES 1 NO 1 | pair 0.02 resid 0.00 net 0.02
+  first decision beyond the engine: engine=[] sent=[['YES', '0.7300', '1']] pos={'YES': '0', 'NO': '0'}
+    {'side': 'YES', 'px': '0.7300', 'edge_usd': '0.02500000', 'as_usd': '0.01', 'fill_prob': 0.15, 'sent_qty': '1'}
+    {'side': 'YES', 'px': '0.7200', 'edge_usd': '0.03500000', 'as_usd': '0.01', 'fill_prob': 0.075, 'sent_qty': '0'}
+    fill_basis=configured_prior as_basis=['configured_allowance'] reward_in_choice=False inventory_action=None
+
+== aec-atp-jesflo-patalv-2026-11-30  settle YES=0
+ off orders [('YES', '0.7100', '1')]
+     fills [('YES', '0.7100', '1')] -> pos YES 1 NO 0 | pair 0.00 resid -0.71 net -0.71
+ on  orders [('YES', '0.7200', '1')]
+     fills [('YES', '0.7200', '1')] -> pos YES 1 NO 0 | pair 0.00 resid -0.72 net -0.72
+  first decision beyond the engine: engine=[] sent=[['YES', '0.7200', '1']] pos={'YES': '0', 'NO': '0'}
+    {'side': 'YES', 'px': '0.7200', 'edge_usd': '0.02500000', 'as_usd': '0.01', 'fill_prob': 0.075, 'sent_qty': '1'}
+    fill_basis=configured_prior as_basis=['configured_allowance'] reward_in_choice=False inventory_action=None
+
+== aec-atp-willei-dieflo-2026-11-30  settle YES=0
+ off orders [('YES', '0.2700', '1'), ('NO', '0.7100', '1')]
+     fills [('YES', '0.2700', '1'), ('NO', '0.7100', '1')] -> pos YES 1 NO 1 | pair 0.02 resid 0.00 net 0.02
+ on  orders [('YES', '0.3000', '1'), ('NO', '0.6600', '1'), ('NO', '0.6800', '1'), ('NO', '0.6800', '1'), ('NO', '0.6600', '1')]
+     fills [('YES', '0.3000', '1'), ('NO', '0.6600', '1')] -> pos YES 1 NO 1 | pair 0.04 resid 0.00 net 0.04
+  first decision beyond the engine: engine=[] sent=[['YES', '0.3000', '1']] pos={'YES': '0', 'NO': '0'}
+    {'side': 'YES', 'px': '0.3000', 'edge_usd': '0.02500000', 'as_usd': '0.01', 'fill_prob': 0.15, 'sent_qty': '1'}
+    {'side': 'YES', 'px': '0.2900', 'edge_usd': '0.03500000', 'as_usd': '0.01', 'fill_prob': 0.075, 'sent_qty': '0'}
+    fill_basis=configured_prior as_basis=['configured_allowance'] reward_in_choice=False inventory_action=None
+
+== aec-nba-den-tor-2026-11-29  settle YES=0
+ off orders [('YES', '0.5900', '1'), ('NO', '0.3900', '1')]
+     fills [('YES', '0.5900', '1')] -> pos YES 1 NO 0 | pair 0.00 resid -0.59 net -0.59
+ on  orders [('NO', '0.3400', '1'), ('YES', '0.6000', '1'), ('NO', '0.3800', '1'), ('NO', '0.3600', '1')]
+     fills [('YES', '0.6000', '1'), ('NO', '0.3600', '1')] -> pos YES 1 NO 1 | pair 0.04 resid 0.00 net 0.04
+  first decision beyond the engine: engine=[] sent=[['NO', '0.3400', '1']] pos={'YES': '0', 'NO': '0'}
+    {'side': 'NO', 'px': '0.3400', 'edge_usd': '0.02500000', 'as_usd': '0.01', 'fill_prob': 0.075, 'sent_qty': '1'}
+    fill_basis=configured_prior as_basis=['configured_allowance'] reward_in_choice=False inventory_action=None
+
+== aec-wta-darkho-jespon-2026-11-29  settle YES=0
+ off orders [('YES', '0.3300', '1'), ('YES', '0.2900', '1'), ('YES', '0.2600', '1'), ('NO', '0.6500', '1'), ('NO', '0.6200', '1')]
+     fills [('YES', '0.2600', '1'), ('NO', '0.6200', '1')] -> pos YES 1 NO 1 | pair 0.12 resid 0.00 net 0.12
+ on  orders [('NO', '0.5800', '1'), ('YES', '0.3500', '1')]
+     fills [('YES', '0.3500', '1')] -> pos YES 1 NO 0 | pair 0.00 resid -0.35 net -0.35
+  first decision beyond the engine: engine=[] sent=[['NO', '0.5800', '1']] pos={'YES': '0', 'NO': '0'}
+    {'side': 'NO', 'px': '0.5800', 'edge_usd': '0.02500000', 'as_usd': '0.01', 'fill_prob': 0.075, 'sent_qty': '1'}
+    fill_basis=configured_prior as_basis=['configured_allowance'] reward_in_choice=False inventory_action=None
+
+== aec-wta-manleo-teokos-2026-11-29  settle YES=0
+ off orders [('NO', '0.6700', '1'), ('NO', '0.7000', '1'), ('NO', '0.6700', '1'), ('NO', '0.6500', '1'), ('YES', '0.3300', '1')]
+     fills [('NO', '0.6500', '1'), ('YES', '0.3300', '1')] -> pos YES 1 NO 1 | pair 0.02 resid 0.00 net 0.02
+ on  orders [('NO', '0.6700', '1'), ('YES', '0.2600', '1'), ('YES', '0.2300', '1'), ('NO', '0.7000', '1'), ('NO', '0.6700', '1'), ('NO', '0.6500', '1'), ('YES', '0.3300', '1')]
+     fills [('NO', '0.6500', '1'), ('YES', '0.3300', '1')] -> pos YES 1 NO 1 | pair 0.02 resid 0.00 net 0.02
+  first decision beyond the engine: engine=[] sent=[['NO', '0.6700', '1']] pos={'YES': '0', 'NO': '0'}
+    {'side': 'NO', 'px': '0.6700', 'edge_usd': '0.02500000', 'as_usd': '0.01', 'fill_prob': 0.15, 'sent_qty': '1'}
+    {'side': 'NO', 'px': '0.6600', 'edge_usd': '0.03500000', 'as_usd': '0.01', 'fill_prob': 0.075, 'sent_qty': '0'}
+    fill_basis=configured_prior as_basis=['configured_allowance'] reward_in_choice=False inventory_action=None
+
+== atc-lal-esp-get-2026-11-30-get  settle YES=0
+ off orders [('NO', '0.7300', '1')]
+     fills [('NO', '0.7300', '1')] -> pos YES 0 NO 1 | pair 0.00 resid 0.27 net 0.27
+ on  orders [('NO', '0.7300', '1'), ('NO', '0.7400', '1'), ('YES', '0.2100', '1'), ('NO', '0.7300', '1')]
+     fills [('YES', '0.2100', '1'), ('NO', '0.7300', '1')] -> pos YES 1 NO 1 | pair 0.06 resid 0.00 net 0.06
+  first decision beyond the engine: engine=[] sent=[['NO', '0.7300', '1']] pos={'YES': '0', 'NO': '0'}
+    {'side': 'NO', 'px': '0.7300', 'edge_usd': '0.02500000', 'as_usd': '0.01', 'fill_prob': 0.15, 'sent_qty': '1'}
+    {'side': 'NO', 'px': '0.7200', 'edge_usd': '0.03500000', 'as_usd': '0.01', 'fill_prob': 0.075, 'sent_qty': '0'}
+    fill_basis=configured_prior as_basis=['configured_allowance'] reward_in_choice=False inventory_action=None
+
+== atc-sea-lec-ata-2026-11-30-ata  settle YES=1
+ off orders [('NO', '0.3300', '1'), ('YES', '0.5700', '1'), ('YES', '0.5900', '1')]
+     fills [('NO', '0.3300', '1'), ('YES', '0.5900', '1')] -> pos YES 1 NO 1 | pair 0.08 resid 0.00 net 0.08
+ on  orders [('NO', '0.4000', '1'), ('YES', '0.5400', '1'), ('YES', '0.5700', '1'), ('YES', '0.5800', '1')]
+     fills [('NO', '0.4000', '1'), ('YES', '0.5800', '1')] -> pos YES 1 NO 1 | pair 0.02 resid 0.00 net 0.02
+  first decision beyond the engine: engine=[] sent=[['NO', '0.4000', '1']] pos={'YES': '0', 'NO': '0'}
+    {'side': 'NO', 'px': '0.4000', 'edge_usd': '0.02500000', 'as_usd': '0.01', 'fill_prob': 0.15, 'sent_qty': '1'}
+    {'side': 'NO', 'px': '0.3900', 'edge_usd': '0.03500000', 'as_usd': '0.01', 'fill_prob': 0.075, 'sent_qty': '0'}
+    fill_basis=configured_prior as_basis=['configured_allowance'] reward_in_choice=False inventory_action=None
+
+markets that differ: 9 | pair edge on-off -0.15 | residual on-off -0.30 | net -0.45

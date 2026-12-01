@@ -29,8 +29,23 @@ Not included (deliberately): taker execution, sizes above the engine's limit, ca
 orders to re-price them, any new service or second brain.
 
 ## Regression parity
-Full suite, baseline `e215a3c49` vs this branch: 225 failed / 11 errors on both, the same 236 test
-ids; passes 7,634 -> 7,654 (the 20 new tests). The pre-existing failures are not from this change.
+Full suite, baseline `e215a3c49` vs this branch, on a COMPLETE checkout:
+
+| Checkout | Baseline | This branch | Failing ids |
+|---|---|---|---|
+| Complete (all 1,819 files) | 12 failed, 8,001 passed | 12 failed, 8,021 passed | identical |
+| Sparse (828 files; first run) | 225 failed + 11 errors, 7,634 passed | 225 failed + 11 errors, 7,654 passed | identical |
+
+- **The 236 was an artefact of my working copy.** It was a sparse checkout (only `src/`, `tests/`,
+  `scripts/`, `analysis/sports/`, `deploy/pmus_spring_l5/`), so 224 tests could not find the files
+  they read (`analysis/l5`, other `deploy/` folders, `.github/workflows`, `data/`, `config`).
+- **On a complete checkout 12 tests fail**, none in the sports engine or the brain:
+  `test_pmus_spring_probe_readiness` (6), `test_shutdown_settlement_liveness` (2),
+  `test_deploy_fallthrough_guard` (2), `test_probe_image_completeness` (1),
+  `test_pmus_spring_l5_deploy` (1).
+- **The 26 reported in `L5_STATUS.md`** was measured by the production session on `33c88f338` in its
+  own environment. I do not have its list of failing ids, so I cannot say which 14 differ; a
+  different commit and environment are the likely causes. Not reconciled.
 
 ## Comparative replay (`replay.py`, `replay_results.json`)
 Historical replay only. Real engine, flag off vs on, identical recorded inputs: 14 markets from the
@@ -53,3 +68,34 @@ production's.
 
 **This is not evidence that the extension improves settled economics.** It shows the mechanism
 works and stays inside the limits. A fair test needs the production tape across all markets.
+
+## Why the nine touch-only markets differed (`diagnose.py`, `diagnose_output.txt`)
+Same replay, logs kept; no new inputs.
+
+In all nine the first divergence is the same: the engine's touch failed admission, so it added
+nothing, and the brain rested a bid one or two ticks behind the touch that passed. From there the
+two arms hold different orders at different times.
+
+What the brain's choice was based on at those decisions:
+
+| Input | Value used | Market-specific? |
+|---|---|---|
+| Fill probability | Configured prior: 0.1 per contract-hour x 3 h, halved per tick behind the touch | No |
+| Adverse selection | Configured allowance, $0.01 per contract | No (no learned sample) |
+| Inventory valuation | Not involved: every first divergence was from a flat position | — |
+| Reward | Not in the choice (ledger off; payable 0) | — |
+| Edge | Fair minus price: $0.025 at the first admitted level | Yes (the recorded fair) |
+
+So the brain always took the admitted level nearest the touch (0.15 x $0.015 beats 0.075 x $0.025).
+It had no information about whether the other side would fill.
+
+Where the $0.45 came from (flag on minus off):
+
+| Source | Amount | Markets |
+|---|---|---|
+| Pair edge | −$0.15 | Worse pair prices in alvmez (−0.11), darkho (−0.12), sea-lec (−0.06); better in den-tor, lal, fedcar, willei |
+| Settlement of single legs | −$0.30 | Off-arm lone legs that happened to win and were paired instead: fedcar (−0.24), lal (−0.21). On-arm lone leg that lost: darkho (−0.47 incl. its pair edge). Off-arm lone loser that the on-arm paired: den-tor (+0.63). jesflo −0.01 |
+
+Two thirds of the difference is which single legs won at settlement, on five markets. The rest is
+entry timing. Neither is a judgement the brain made with information: its fill and adverse-selection
+inputs were defaults. Better candidates do not help until those estimates carry market information.
