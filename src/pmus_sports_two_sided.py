@@ -154,6 +154,13 @@ OPEN_LADDER = os.getenv("PMUS_TWO_SIDED_OPEN_LADDER", "1").strip() != "0"
 # OWNER 2026-11-14 "set up the daily reward credit check": the venue's own
 # /v1/incentives/earnings (credited vs pending split) every REWARD_CHECK_S.
 REWARD_CHECK_S = float(os.getenv("PMUS_TWO_SIDED_REWARD_CHECK_S", "3600"))
+# RELIABILITY 2026-12-02: the first audit round (reward read + activity walk
+# + position reconciliation) is due this long after boot. Until it completes,
+# AUDIT_MAX_AGE_S (when set) and the pilot meter block new exposure, so the
+# wait is part of every restart's dead time (production: first complete
+# audit 227-248 s after boot, 120 s of it this wait). Default unchanged.
+FIRST_AUDIT_DELAY_S = float(os.getenv("PMUS_TWO_SIDED_FIRST_AUDIT_DELAY_S",
+                                      "120"))
 # CAMPAIGN ECONOMICS REPORT (owner 2026-11-26, default OFF; read-only,
 # logging only; see src/pmus_campaign_economics.py). After each audit round
 # (REWARD_CHECK then PILOT_PNL), at most once per ECONOMICS_MIN_S, one
@@ -5005,7 +5012,9 @@ class Engine:
         self._cancel_all_lock = threading.Lock()
         self.orphan_stale = 0
         self._shutdown_thread: Optional[threading.Thread] = None
-        self._last_reward = time.monotonic() - REWARD_CHECK_S + 120  # first ~2min after boot
+        # first audit round FIRST_AUDIT_DELAY_S after boot (default ~2 min)
+        self._last_reward = time.monotonic() - REWARD_CHECK_S + \
+            max(0.0, FIRST_AUDIT_DELAY_S)
         self.stop = False
         # reward mode only: {slug: (fetched_monotonic, program_row | None)}
         self._prog: Dict[str, Any] = {}
@@ -8368,10 +8377,16 @@ class Engine:
         except Exception as exc:                         # noqa: BLE001
             v = {"ok": False, "reason": "ACCOUNT_RISK_ERROR:%s"
                  % type(exc).__name__}
-        prev = (hit[1] if hit else {}).get("reason", "init")
-        if v.get("reason") != prev:
+        # RELIABILITY 2026-12-02: `why` (the PUBLISHER's own reason behind
+        # ACCOUNT_RISK_SAYS_UNREADABLE, e.g. UNRESOLVED_COST_BASIS:2) and
+        # `last_error` are logged, and a change of either is a new line.
+        # Reporting only: the verdict is untouched.
+        _p = hit[1] if hit else {}
+        prev = (_p.get("reason", "init"), _p.get("why"))
+        if (v.get("reason"), v.get("why")) != prev:
             log("ACCOUNT_RISK", **{k: v.get(k) for k in (
-                "ok", "reason", "utc_day_realized_usd", "daily_halt_usd",
+                "ok", "reason", "why", "last_error",
+                "utc_day_realized_usd", "daily_halt_usd",
                 "lifetime_realized_usd", "cumulative_loss_ceiling_usd",
                 "own_losses_not_yet_in_account_ledger_usd", "loss_room_usd",
                 "lane_cap_usd", "own_exposure_usd", "age_s", "drawdown")},
@@ -8428,6 +8443,8 @@ class Engine:
                                                  Mapping) else {}
             return {"mode": "enforce" if ACCOUNT_RISK_ON else "observe",
                     "ok": bool(v.get("ok")), "reason": v.get("reason"),
+                    # the publisher's reason / the reader's last fetch error
+                    "why": v.get("why"), "last_error": v.get("last_error"),
                     "would_block_new": self.account_risk_blocks(),
                     "ledger_figure_usd": dd.get("committed_and_realized_usd"),
                     "limit_usd": dd.get("max_drawdown_usd"),
