@@ -3114,6 +3114,13 @@ RN1_DIR_PRICE_ADDS = os.getenv("PMUS_RN1_DIR_PRICE_ADDS", "0").strip() == "1"
 # no international fair value is settled. Refused past MAX_AGE_S; younger
 # readings widen the band by DRIFT per second of age.
 RN1_DIR_SHARP = os.getenv("PMUS_RN1_DIR_SHARP", "0").strip() == "1"
+# PMUS_MARKET_FAIR / PMUS_MARKET_FAIR_HYBRID (default 0 = OFF): the
+# market-derived fair band (src/pmus_market_fair.py) as a fallback for a
+# market with NO mapped independent source, and/or an inverse-variance
+# hybrid with the external band. Off -> the module is never imported and
+# rn1_directional_prob returns exactly the external chain's result.
+MARKET_FAIR = os.getenv("PMUS_MARKET_FAIR", "0").strip() == "1" or \
+    os.getenv("PMUS_MARKET_FAIR_HYBRID", "0").strip() == "1"
 # PMUS_LIVE_FAIR (default OFF): in-play independent fair band
 # (src/pmus_sports_live_fair.py) for markets in the LIVE phase.
 LIVE_FAIR = os.getenv("PMUS_LIVE_FAIR", "0").strip() == "1"
@@ -10962,6 +10969,17 @@ class Engine:
         return max(ticks, JUMP_TICKS) + max(0, RN1_PAUSE_DEPTH_EXTRA_TICKS)
 
     def rn1_directional_prob(self, slug: str) -> Optional[Dict[str, Any]]:
+        """The external chain below, then (only with PMUS_MARKET_FAIR /
+        PMUS_MARKET_FAIR_HYBRID) the market-derived fallback / hybrid hook
+        (src/pmus_market_fair.engine_prob; fails closed)."""
+        prob = self._rn1_directional_prob_ext(slug)
+        if not MARKET_FAIR:
+            return prob
+        from src import pmus_market_fair as MF
+        return MF.engine_prob(self, slug, prob)
+
+    def _rn1_directional_prob_ext(self, slug: str
+                                  ) -> Optional[Dict[str, Any]]:
         """The probability band for RN1_DIRECTIONAL, or None (= no change):
         the international fair band once settled; otherwise, with
         RN1_DIR_SHARP, the sportsbook fair value from the sharp shadow
