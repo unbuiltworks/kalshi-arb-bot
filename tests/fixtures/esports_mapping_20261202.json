@@ -1,0 +1,530 @@
+{
+ "_source": "read-only public GETs 2026-12-02 ~18:00-18:40Z: gateway.polymarket.us /v1/events (active), gamma /public-search, Kalshi /markets?series_ticker=KXCS2GAME|KXVALORANTGAME; trimmed to used fields",
+ "pmus": {
+  "aec-valorant-krx-tgo-2026-12-03": {
+   "slug": "aec-valorant-krx-tgo-2026-12-03",
+   "question": "Who will win in the upcoming esports event Kiwoom DRX vs ToBe Gaming scheduled for December 3, 2026 at 8:00 AM UTC?",
+   "outcomes": "[\"Kiwoom DRX\",\"ToBe Gaming\"]",
+   "marketSides": [
+    {
+     "description": "Kiwoom DRX",
+     "long": true,
+     "team": {
+      "name": "Kiwoom DRX",
+      "abbreviation": "krx",
+      "displayAbbreviation": "KRX",
+      "alias": "",
+      "safeName": "Kiwoom DRX",
+      "league": "valorant",
+      "providerIds": [
+       {
+        "provider": "PROVIDER_PANDASCORE",
+        "providerId": "130137"
+       }
+      ]
+     }
+    },
+    {
+     "description": "ToBe Gaming",
+     "long": false,
+     "team": {
+      "name": "ToBe Gaming",
+      "abbreviation": "tgo",
+      "displayAbbreviation": "TGO",
+      "alias": "",
+      "safeName": "ToBe Gaming",
+      "league": "valorant",
+      "providerIds": [
+       {
+        "provider": "PROVIDER_PANDASCORE",
+        "providerId": "139689"
+       }
+      ]
+     }
+    }
+   ],
+   "gameStartTime": "2026-12-03T08:00:00Z",
+   "sportsMarketType": "esports_match_winner",
+   "closed": false,
+   "active": true
+  },
+  "aec-cs2-envy-nxs-2026-12-02": {
+   "slug": "aec-cs2-envy-nxs-2026-12-02",
+   "question": "Who will win in the upcoming esports event Envy vs Nexus scheduled for December 2, 2026 at 2:15 PM UTC?",
+   "outcomes": "[\"Envy\",\"Nexus\"]",
+   "marketSides": [
+    {
+     "description": "Envy",
+     "long": true,
+     "team": {
+      "name": "Envy",
+      "abbreviation": "envy",
+      "displayAbbreviation": "ENVY",
+      "alias": "",
+      "safeName": "Envy",
+      "league": "cs2",
+      "providerIds": [
+       {
+        "provider": "PROVIDER_PANDASCORE",
+        "providerId": "3222"
+       }
+      ]
+     }
+    },
+    {
+     "description": "Nexus",
+     "long": false,
+     "team": {
+      "name": "Nexus",
+      "abbreviation": "nxs",
+      "displayAbbreviation": "NXS",
+      "alias": "",
+      "safeName": "",
+      "league": "cs2",
+      "providerIds": [
+       {
+        "provider": "PROVIDER_PANDASCORE",
+        "providerId": "126699"
+       }
+      ]
+     }
+    }
+   ],
+   "gameStartTime": "2026-12-02T14:15:00Z",
+   "sportsMarketType": "esports_match_winner",
+   "closed": false,
+   "active": true
+  },
+  "aec-cs2-ger-mibrf-2026-12-02": {
+   "slug": "aec-cs2-ger-mibrf-2026-12-02",
+   "question": "Who will win in the upcoming esports event Gremio Esports vs MIBR fe scheduled for December 2, 2026 at 7:00 PM UTC?",
+   "outcomes": "[\"Grêmio Esports\",\"MIBR fe\"]",
+   "marketSides": [
+    {
+     "description": "Grêmio Esports",
+     "long": true,
+     "team": {
+      "name": "Grêmio Esports",
+      "abbreviation": "ger",
+      "displayAbbreviation": "GER",
+      "alias": "",
+      "safeName": "",
+      "league": "cs2",
+      "providerIds": [
+       {
+        "provider": "PROVIDER_PANDASCORE",
+        "providerId": "138942"
+       }
+      ]
+     }
+    },
+    {
+     "description": "MIBR fe",
+     "long": false,
+     "team": {
+      "name": "MIBR fe",
+      "abbreviation": "mibrf",
+      "displayAbbreviation": "MIBRF",
+      "alias": "",
+      "safeName": "",
+      "league": "cs2",
+      "providerIds": [
+       {
+        "provider": "PROVIDER_PANDASCORE",
+        "providerId": "130196"
+       }
+      ]
+     }
+    }
+   ],
+   "gameStartTime": "2026-12-02T19:00:00Z",
+   "sportsMarketType": "esports_match_winner",
+   "closed": false,
+   "active": true
+  },
+  "aec-cs2-aur-nip-2026-12-03": {
+   "slug": "aec-cs2-aur-nip-2026-12-03",
+   "question": "Who will win in the upcoming esports event Aurora Gaming vs NIP scheduled for December 3, 2026 at 11:30 AM UTC?",
+   "outcomes": "[\"Aurora Gaming\",\"NIP\"]",
+   "marketSides": [
+    {
+     "description": "Aurora Gaming",
+     "long": true,
+     "team": {
+      "name": "Aurora Gaming",
+      "abbreviation": "aur",
+      "displayAbbreviation": "AUR",
+      "alias": "",
+      "safeName": "Aurora Gaming",
+      "league": "cs2",
+      "providerIds": [
+       {
+        "provider": "PROVIDER_PANDASCORE",
+        "providerId": "131505"
+       }
+      ]
+     }
+    },
+    {
+     "description": "NIP",
+     "long": false,
+     "team": {
+      "name": "NIP",
+      "abbreviation": "nip",
+      "displayAbbreviation": "NIP",
+      "alias": "",
+      "safeName": "NIP",
+      "league": "cs2",
+      "providerIds": [
+       {
+        "provider": "PROVIDER_PANDASCORE",
+        "providerId": "3218"
+       }
+      ]
+     }
+    }
+   ],
+   "gameStartTime": "2026-12-03T11:30:00Z",
+   "sportsMarketType": "esports_match_winner",
+   "closed": false,
+   "active": true
+  }
+ },
+ "search": {
+  "/public-search?q=Kiwoom+DRX&limit_per_type=40&events_status=active": {
+   "events": []
+  },
+  "/public-search?q=ToBe+Gaming&limit_per_type=40&events_status=active": {
+   "events": [
+    {
+     "slug": "val-drx1-tobega-2026-12-03",
+     "title": "Valorant: DRX vs ToBe Gaming (BO3) - VCT Pacific Kickoff: Korea Closed Qualifier Playoffs",
+     "startTime": "2026-12-03T08:00:00Z",
+     "closed": false,
+     "teams": [
+      {
+       "name": "DRX",
+       "providerId": 130137,
+       "abbreviation": "drx1"
+      },
+      {
+       "name": "ToBe Gaming",
+       "providerId": 139689,
+       "abbreviation": "tobega"
+      }
+     ],
+     "markets": [
+      {
+       "slug": "val-drx1-tobega-2026-12-03-game1",
+       "sportsMarketType": "child_moneyline",
+       "groupItemTitle": "Map 1 Winner",
+       "outcomes": "[\"DRX\", \"ToBe Gaming\"]",
+       "clobTokenIds": "[\"96164163964575806274610347159698617497658452421817137586840316444334874005683\", \"57558220296660346473662580152709498320529365347857681281932893017115466591194\"]",
+       "gameStartTime": "2026-12-03 08:00:00+00",
+       "closed": false,
+       "question": "Valorant: DRX vs ToBe Gaming - Map 1 Winner"
+      },
+      {
+       "slug": "val-drx1-tobega-2026-12-03-game2",
+       "sportsMarketType": "child_moneyline",
+       "groupItemTitle": "Map 2 Winner",
+       "outcomes": "[\"DRX\", \"ToBe Gaming\"]",
+       "clobTokenIds": "[\"97608229429136182241622919332044637138194505432706245262547060228671533729565\", \"11245555431392717506768825424789823367418569162053133064998191739793663018673\"]",
+       "gameStartTime": "2026-12-03 08:00:00+00",
+       "closed": false,
+       "question": "Valorant: DRX vs ToBe Gaming - Map 2 Winner"
+      },
+      {
+       "slug": "val-drx1-tobega-2026-12-03",
+       "sportsMarketType": "moneyline",
+       "groupItemTitle": "Match Winner",
+       "outcomes": "[\"DRX\", \"ToBe Gaming\"]",
+       "clobTokenIds": "[\"59652684302274800862477671190070375084493258322787142473453615323541880138082\", \"28901937645536314209162819156733706732894905060868691565755279062221927698753\"]",
+       "gameStartTime": "2026-12-03 08:00:00+00",
+       "closed": false,
+       "question": "Valorant: DRX vs ToBe Gaming (BO3) - VCT Pacific Kickoff: Korea Closed Qualifier Playoffs"
+      }
+     ]
+    }
+   ]
+  },
+  "/public-search?q=Envy&limit_per_type=40&events_status=active": {
+   "events": [
+    {
+     "slug": "cs2-envy-nxs1-2026-12-02",
+     "title": "Counter-Strike: Envy vs Nexus (BO3) - ROG Journey Group C",
+     "startTime": "2026-12-02T14:25:00Z",
+     "closed": false,
+     "teams": [
+      {
+       "name": "Envy",
+       "providerId": 3222,
+       "abbreviation": "envy"
+      },
+      {
+       "name": "Nexus",
+       "providerId": 126699,
+       "abbreviation": "nxs1"
+      }
+     ],
+     "markets": [
+      {
+       "slug": "cs2-envy-nxs1-2026-12-02-game1",
+       "sportsMarketType": "child_moneyline",
+       "groupItemTitle": "Map 1 Winner",
+       "outcomes": "[\"Envy\", \"Nexus\"]",
+       "clobTokenIds": "[\"79678205463911907972578213994007396966326282568475012616321063803092953158289\", \"115171487280087471696021699006739963453190811154514024127808956447194095140884\"]",
+       "gameStartTime": "2026-12-02 14:25:00+00",
+       "closed": false,
+       "question": "Counter-Strike: Envy vs Nexus - Map 1 Winner"
+      },
+      {
+       "slug": "cs2-envy-nxs1-2026-12-02-game2",
+       "sportsMarketType": "child_moneyline",
+       "groupItemTitle": "Map 2 Winner",
+       "outcomes": "[\"Envy\", \"Nexus\"]",
+       "clobTokenIds": "[\"85648633229780017976017549390268423911184235746056252945485872299279006677940\", \"14223842687194386286204043520953508538418693052518568061910171996767209199190\"]",
+       "gameStartTime": "2026-12-02 14:25:00+00",
+       "closed": false,
+       "question": "Counter-Strike: Envy vs Nexus - Map 2 Winner"
+      },
+      {
+       "slug": "cs2-envy-nxs1-2026-12-02",
+       "sportsMarketType": "moneyline",
+       "groupItemTitle": "Match Winner",
+       "outcomes": "[\"Envy\", \"Nexus\"]",
+       "clobTokenIds": "[\"8976925805275645229843890805736052052776745863252866182303554270594096989335\", \"56339569328558594255589515793769688499174865730259549153148613408657486640622\"]",
+       "gameStartTime": "2026-12-02 14:25:00+00",
+       "closed": false,
+       "question": "Counter-Strike: Envy vs Nexus (BO3) - ROG Journey Group C"
+      }
+     ]
+    },
+    {
+     "slug": "val-nv2-counte-2026-12-02",
+     "title": "Valorant: Team Envy vs counterfeit (BO3) - VCT Americas Kickoff: North America Qualifier Playoffs",
+     "startTime": "2026-12-03T00:30:00Z",
+     "closed": false,
+     "teams": [
+      {
+       "name": "Team Envy",
+       "providerId": 128470,
+       "abbreviation": "nv2"
+      },
+      {
+       "name": "counterfeit",
+       "providerId": 139613,
+       "abbreviation": "counte"
+      }
+     ],
+     "markets": [
+      {
+       "slug": "val-nv2-counte-2026-12-02-game1",
+       "sportsMarketType": "child_moneyline",
+       "groupItemTitle": "Map 1 Winner",
+       "outcomes": "[\"Team Envy\", \"counterfeit\"]",
+       "clobTokenIds": "[\"93040143948410743044840021670070101579426736642741222041647305981372808775477\", \"60354305239348348828312805118633383420378651007550423369019886136170045868277\"]",
+       "gameStartTime": "2026-12-03 00:30:00+00",
+       "closed": false,
+       "question": "Valorant: Team Envy vs counterfeit - Map 1 Winner"
+      },
+      {
+       "slug": "val-nv2-counte-2026-12-02-game2",
+       "sportsMarketType": "child_moneyline",
+       "groupItemTitle": "Map 2 Winner",
+       "outcomes": "[\"Team Envy\", \"counterfeit\"]",
+       "clobTokenIds": "[\"109018708748446722284248645487826813959528164402083810050590577662599064501735\", \"2680211372834661909984576909316031657344427273472223080538755036599743853192\"]",
+       "gameStartTime": "2026-12-03 00:30:00+00",
+       "closed": false,
+       "question": "Valorant: Team Envy vs counterfeit - Map 2 Winner"
+      },
+      {
+       "slug": "val-nv2-counte-2026-12-02",
+       "sportsMarketType": "moneyline",
+       "groupItemTitle": "Match Winner",
+       "outcomes": "[\"Team Envy\", \"counterfeit\"]",
+       "clobTokenIds": "[\"39744623871189279193415409226743793601976726437421101779470152209238202881278\", \"61197671764377555522149841368073893621723167434580949302952339609791415212806\"]",
+       "gameStartTime": "2026-12-03 00:30:00+00",
+       "closed": false,
+       "question": "Valorant: Team Envy vs counterfeit (BO3) - VCT Americas Kickoff: North America Qualifier Playoffs"
+      }
+     ]
+    }
+   ]
+  },
+  "/public-search?q=Gr%C3%AAmio+Esports&limit_per_type=40&events_status=active": {
+   "events": [
+    {
+     "slug": "cs2-grmioe-mibrf-2026-12-02",
+     "title": "Counter-Strike: Grêmio Esports vs MIBR fe (BO1) - Gamers Club Liga Série A Group B",
+     "startTime": "2026-12-02T19:00:00Z",
+     "closed": false,
+     "teams": [
+      {
+       "name": "Grêmio Esports",
+       "providerId": 138942,
+       "abbreviation": "grmioe"
+      },
+      {
+       "name": "MIBR fe",
+       "providerId": 130196,
+       "abbreviation": "mibrf"
+      }
+     ],
+     "markets": [
+      {
+       "slug": "cs2-grmioe-mibrf-2026-12-02",
+       "sportsMarketType": "moneyline",
+       "groupItemTitle": "Match Winner",
+       "outcomes": "[\"Grêmio Esports\", \"MIBR fe\"]",
+       "clobTokenIds": "[\"50250659154243977812396347551595702534120529923959510870380048748257785167651\", \"73366213057670234871354988531435978300492198526194061170991016546747103194186\"]",
+       "gameStartTime": "2026-12-02 19:00:00+00",
+       "closed": false,
+       "question": "Counter-Strike: Grêmio Esports vs MIBR fe (BO1) - Gamers Club Liga Série A Group B"
+      }
+     ]
+    }
+   ]
+  },
+  "/public-search?q=Aurora+Gaming&limit_per_type=40&events_status=active": {
+   "events": [
+    {
+     "slug": "cs2-aur1-nip-2026-12-03",
+     "title": "Counter-Strike: Aurora Gaming vs NIP (BO3) - PGL Major Singapore Stage 3",
+     "startTime": "2026-12-03T11:30:00Z",
+     "closed": false,
+     "teams": [
+      {
+       "name": "Aurora Gaming",
+       "providerId": 131505,
+       "abbreviation": "aur1"
+      },
+      {
+       "name": "NIP",
+       "providerId": 3218,
+       "abbreviation": "nip"
+      }
+     ],
+     "markets": [
+      {
+       "slug": "cs2-aur1-nip-2026-12-03-game1",
+       "sportsMarketType": "child_moneyline",
+       "groupItemTitle": "Map 1 Winner",
+       "outcomes": "[\"Aurora Gaming\", \"NIP\"]",
+       "clobTokenIds": "[\"101260927317905403007295433571525452570890134293600371761323122708159831710720\", \"195311934991411893727871047829216774262490378127454769305580747603855986372\"]",
+       "gameStartTime": "2026-12-03 11:30:00+00",
+       "closed": false,
+       "question": "Counter-Strike: Aurora Gaming vs NIP - Map 1 Winner"
+      },
+      {
+       "slug": "cs2-aur1-nip-2026-12-03-game2",
+       "sportsMarketType": "child_moneyline",
+       "groupItemTitle": "Map 2 Winner",
+       "outcomes": "[\"Aurora Gaming\", \"NIP\"]",
+       "clobTokenIds": "[\"91417814603769048960569603592654018293768773480260244808111853234961753261282\", \"27203300548213529454274312188876060778215515389359889100884553336883443756314\"]",
+       "gameStartTime": "2026-12-03 11:30:00+00",
+       "closed": false,
+       "question": "Counter-Strike: Aurora Gaming vs NIP - Map 2 Winner"
+      },
+      {
+       "slug": "cs2-aur1-nip-2026-12-03",
+       "sportsMarketType": "moneyline",
+       "groupItemTitle": "Match Winner",
+       "outcomes": "[\"Aurora Gaming\", \"NIP\"]",
+       "clobTokenIds": "[\"50184484078152442471357031519518419021529972230450506127902692707567201785202\", \"64369765498441953970963107797246022741141325675663112072159728203808528028431\"]",
+       "gameStartTime": "2026-12-03 11:30:00+00",
+       "closed": false,
+       "question": "Counter-Strike: Aurora Gaming vs NIP (BO3) - PGL Major Singapore Stage 3"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "kalshi": {
+  "KXCS2GAME": [
+   {
+    "ticker": "KXCS2GAME-26DEC030630NIPAUR-NIP",
+    "event_ticker": "KXCS2GAME-26DEC030630NIPAUR",
+    "yes_sub_title": "NIP",
+    "rules_primary": "If NIP wins the PGL Major Singapore 2026: NIP vs. Aurora Gaming CS2 match originally scheduled for Dec 3, 2026 at 6:30 AM EST, then the market resolves to Yes.",
+    "market_type": "binary",
+    "yes_bid_dollars": "0.4300",
+    "yes_ask_dollars": "0.4400",
+    "status": "active"
+   },
+   {
+    "ticker": "KXCS2GAME-26DEC030630NIPAUR-AUR",
+    "event_ticker": "KXCS2GAME-26DEC030630NIPAUR",
+    "yes_sub_title": "Aurora Gaming",
+    "rules_primary": "If Aurora Gaming wins the PGL Major Singapore 2026: NIP vs. Aurora Gaming CS2 match originally scheduled for Dec 3, 2026 at 6:30 AM EST, then the market resolves to Yes.",
+    "market_type": "binary",
+    "yes_bid_dollars": "0.5600",
+    "yes_ask_dollars": "0.5700",
+    "status": "active"
+   },
+   {
+    "ticker": "KXCS2GAME-26DEC020925NXSENVY-NXS",
+    "event_ticker": "KXCS2GAME-26DEC020925NXSENVY",
+    "yes_sub_title": "Nexus",
+    "rules_primary": "If Nexus wins the ROG Journey 2026: Nexus vs. Envy CS2 match originally scheduled for Dec 2, 2026 at 9:25 AM EST, then the market resolves to Yes.",
+    "market_type": "binary",
+    "yes_bid_dollars": "0.0000",
+    "yes_ask_dollars": "0.0100",
+    "status": "active"
+   },
+   {
+    "ticker": "KXCS2GAME-26DEC020925NXSENVY-ENVY",
+    "event_ticker": "KXCS2GAME-26DEC020925NXSENVY",
+    "yes_sub_title": "Envy",
+    "rules_primary": "If Envy wins the ROG Journey 2026: Nexus vs. Envy CS2 match originally scheduled for Dec 2, 2026 at 9:25 AM EST, then the market resolves to Yes.",
+    "market_type": "binary",
+    "yes_bid_dollars": "0.9900",
+    "yes_ask_dollars": "1.0000",
+    "status": "active"
+   },
+   {
+    "ticker": "KXCS2GAME-26DEC021400MIBRGRE-MIBR",
+    "event_ticker": "KXCS2GAME-26DEC021400MIBRGRE",
+    "yes_sub_title": "MIBR fe",
+    "rules_primary": "If MIBR fe wins the Gamers Club Liga Série A 2026: MIBR fe vs. Gremio Esports CS2 match originally scheduled for Dec 2, 2026 at 2:00 PM EST, then the market resolves to Yes.",
+    "market_type": "binary",
+    "yes_bid_dollars": "0.2600",
+    "yes_ask_dollars": "0.3100",
+    "status": "active"
+   },
+   {
+    "ticker": "KXCS2GAME-26DEC021400MIBRGRE-GRE",
+    "event_ticker": "KXCS2GAME-26DEC021400MIBRGRE",
+    "yes_sub_title": "Gremio Esports",
+    "rules_primary": "If Gremio Esports wins the Gamers Club Liga Série A 2026: MIBR fe vs. Gremio Esports CS2 match originally scheduled for Dec 2, 2026 at 2:00 PM EST, then the market resolves to Yes.",
+    "market_type": "binary",
+    "yes_bid_dollars": "0.7000",
+    "yes_ask_dollars": "0.7500",
+    "status": "active"
+   }
+  ],
+  "KXVALORANTGAME": [
+   {
+    "ticker": "KXVALORANTGAME-26DEC030300TOBDRX-TOB",
+    "event_ticker": "KXVALORANTGAME-26DEC030300TOBDRX",
+    "yes_sub_title": "ToBe Gaming",
+    "rules_primary": "If ToBe Gaming wins the VCT Pacific Kickoff: Korea Closed Qualifier 2027: ToBe Gaming vs. DRX Valorant match originally scheduled for Dec 3, 2026 at 3:00 AM EST, then the market resolves to Yes.",
+    "market_type": "binary",
+    "yes_bid_dollars": "0.1900",
+    "yes_ask_dollars": "0.3300",
+    "status": "active"
+   },
+   {
+    "ticker": "KXVALORANTGAME-26DEC030300TOBDRX-DRX",
+    "event_ticker": "KXVALORANTGAME-26DEC030300TOBDRX",
+    "yes_sub_title": "DRX",
+    "rules_primary": "If DRX wins the VCT Pacific Kickoff: Korea Closed Qualifier 2027: ToBe Gaming vs. DRX Valorant match originally scheduled for Dec 3, 2026 at 3:00 AM EST, then the market resolves to Yes.",
+    "market_type": "binary",
+    "yes_bid_dollars": "0.6700",
+    "yes_ask_dollars": "0.8100",
+    "status": "active"
+   }
+  ]
+ }
+}

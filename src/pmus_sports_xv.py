@@ -508,6 +508,18 @@ def resolve_market(gamma_get: Callable[[str], Any], slug: str,
         tok = resolve_two_sided(gamma_get, slug, pm_market)
     if tok is None and participant_match_on():
         tok = resolve_by_participants(gamma_get, slug, pm_market)
+    if esports_fair_map_on() and \
+            str(slug).split("-")[1:2] and \
+            str(slug).split("-")[1].lower() in esports_leagues():
+        # PMUS_ESPORTS_FAIR_MAP (mapping + fair logging only): the esports
+        # matcher also checks a token the exact-slug path found (some intl
+        # esports slugs equal PMUS's); a disagreement maps nothing
+        got = resolve_esports(gamma_get, slug, pm_market)
+        if tok is None:
+            tok = got["token"] if got else None
+        elif got is not None and got["token"] != tok:
+            ESPORTS_META.pop(str(slug), None)
+            tok = None
     return tok
 
 
@@ -529,7 +541,12 @@ PARTICIPANT_PREFIX = {"setkamecz": "setkamecz-", "setkameua": "setkameua-",
 #: Table tennis plays the same pair repeatedly in a day (PMUS "-dh2"), so
 #: its start-time tolerance is tight; tennis order-of-play times slip.
 _PARTICIPANT_TOL_DEFAULT = {"setkamecz": 600.0, "setkameua": 600.0,
-                            "setkamemd": 600.0, "wtt": 600.0}
+                            "setkamemd": 600.0, "wtt": 600.0,
+                            # doubles follow singles on the order of play:
+                            # LIVE 2026-12-02 aec-atpdb-ariascarou-... is
+                            # 15:00Z on PMUS, 13:00Z on intl (one pair can
+                            # not play twice within 3 h)
+                            "atpdb": 10800.0, "wtadb": 10800.0}
 
 
 def participant_match_on() -> bool:
@@ -590,40 +607,90 @@ def _person_key(name: Any) -> Optional[Tuple[str, ...]]:
 
 
 def _pair_key(team: Any) -> Optional[Tuple[str, str]]:
-    """A doubles team as its two surnames: initials (one letter) and
-    disambiguators dropped, a multi-word surname joined: "Ambrogi L E /
-    Farjat T" -> ("ambrogi","farjat"); "Oliveira B (2002) / Rodrigues N"
-    -> ("oliveira","rodrigues"); intl "Ambrogi/Farjat" -> the same."""
+    """A doubles team as its two surnames, a multi-word surname joined:
+    "Ambrogi L E / Farjat T" -> ("ambrogi","farjat"); "Oliveira B (2002) /
+    Rodrigues N" -> ("oliveira","rodrigues"); intl "Ambrogi/Farjat" -> the
+    same. (Matching uses _pair_words, which keeps the word boundaries.)"""
+    w = _pair_words(team)
+    return None if w is None else ("".join(w[0]), "".join(w[1]))
+
+
+def _pair_words(team: Any
+                ) -> Optional[Tuple[Tuple[str, ...], Tuple[str, ...]]]:
+    """A doubles team as its two surnames, each a tuple of words: initials
+    and disambiguators dropped. "Couto Loureiro J V / Leite W" ->
+    (("couto","loureiro"), ("leite",)). An initial is a
+    token after the first that is one letter, or written in capitals and
+    at most two letters (LIVE 2026-12-02: "Tsitsipas PE"); "Dutra Da Silva"
+    keeps "da" (not capitals)."""
     parts = str(team or "").split("/")
     if len(parts) != 2:
         return None
     out = []
     for p in parts:
-        w = [x for x in _words(_strip_paren(p)).split()
-             if len(x) > 1 and not x.isdigit()]
+        toks = _strip_paren(p).split()
+        keep = [t for i, t in enumerate(toks)
+                if i == 0 or not (len(_words(t)) <= 1 or
+                                  (t.isupper() and len(_words(t)) <= 2))]
+        w = tuple(x for x in _words(" ".join(keep)).split()
+                  if len(x) > 1 and not x.isdigit())
         if not w:
             return None
-        out.append("".join(w))
+        out.append(w)
     return (out[0], out[1])
 
 
-def _surname_same(a: str, b: str) -> bool:
-    """Equal, or a compound surname whose last part is the other one
-    ('larrayaguidi' / 'guidi'), the shorter at least 4 letters."""
+def _edit1(a: str, b: str) -> bool:
+    """Levenshtein distance <= 1."""
     if a == b:
         return True
-    s_, l_ = sorted((a, b), key=len)
-    return len(s_) >= 4 and l_.endswith(s_)
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) > len(b):
+        a, b = b, a
+    i = 0
+    while i < len(a) and a[i] == b[i]:
+        i += 1
+    return a[i:] == b[i + 1:] if len(a) < len(b) else a[i + 1:] == b[i + 1:]
+
+
+def _surname_level(a: Any, b: Any) -> int:
+    """2: the same surname -- equal; or one a whole-word prefix or suffix
+    of the other's compound ("couto" / "couto loureiro", "diez" /
+    "mansilla diez", "reyes" / "reyes-varela"); or the joined compound
+    ending in the other ('larrayaguidi' / 'guidi'); the shorter at least 4
+    letters. 1: one letter apart, both at least 7 letters (transliteration:
+    "Belozertsev" / "Bilozertsev", "Uzhylovskyi" / "Uzhylovsky"). 0: not."""
+    a = (a,) if isinstance(a, str) else tuple(a)
+    b = (b,) if isinstance(b, str) else tuple(b)
+    ja, jb = "".join(a), "".join(b)
+    if ja == jb:
+        return 2
+    (s_, js), (l_, jl) = sorted(((a, ja), (b, jb)), key=lambda x: len(x[1]))
+    if len(js) >= 4 and (jl.endswith(js) or
+                         l_[:len(s_)] == s_ or l_[-len(s_):] == s_):
+        return 2
+    if len(js) >= 7 and _edit1(ja, jb):
+        return 1
+    return 0
+
+
+def _surname_same(a: Any, b: Any) -> bool:
+    return _surname_level(a, b) == 2
 
 
 def _same_side(got: Any, want: Any, doubles: bool) -> bool:
+    """Singles: the same name key. Doubles: both partners the same surname
+    (any order), at most one of the two by the one-letter rule."""
     if got is None or want is None:
         return False
     if not doubles:
         return got == want
-    return (_surname_same(got[0], want[0]) and
-            _surname_same(got[1], want[1])) or \
-        (_surname_same(got[0], want[1]) and _surname_same(got[1], want[0]))
+    for x, y in ((got[0], got[1]), (got[1], got[0])):
+        la, lb = _surname_level(x, want[0]), _surname_level(y, want[1])
+        if la and lb and la + lb >= 3:
+            return True
+    return False
 
 
 def resolve_by_participants(gamma_get: Callable[[str], Any], slug: str,
@@ -659,7 +726,7 @@ def resolve_by_participants(gamma_get: Callable[[str], Any], slug: str,
         return None
     pre = PARTICIPANT_PREFIX[lg]
     doubles = lg in ("atpdb", "wtadb")
-    key = _pair_key if doubles else _person_key
+    key = _pair_words if doubles else _person_key
     po = _json_list(pm_market.get("outcomes"))
     if not po or len(po) != 2:
         return None
@@ -720,6 +787,203 @@ def resolve_by_participants(gamma_get: Callable[[str], Any], slug: str,
                 continue
             hits.add(str(toks[0] if fwd else toks[1]))
     return hits.pop() if len(hits) == 1 else None
+
+
+# ------------------------------------------------- PMUS_ESPORTS_FAIR_MAP
+#: OWNER 2026-12-02: "development and read-only validation of CS2, Dota 2
+#: and Valorant market mapping to international Polymarket and Kalshi. This
+#: is not authorization for live esports trading." Default OFF. With it on,
+#: PMUS esports MATCH-winner markets are mapped to the international
+#: match-winner market and a live fair is computed and LOGGED. Trading
+#: stays blocked twice over: (1) the existing esports fail-closed rule
+#: (pmus_sports_two_sided.esports_late) is untouched and is never fed the
+#: format found here; (2) esports_order_block() refuses every esports
+#: order at Engine.place while this flag is on. There is no setting in this
+#: module that allows an esports order.
+#:
+#: LIVE 2026-12-02 (analysis/l5/sports/ESPORTS_DOUBLES_TT_COVERAGE_20261202
+#: .md): intl lists each match as an event whose own market (slug == event
+#: slug, sportsMarketType 'moneyline', groupItemTitle 'Match Winner') is
+#: the series winner; map winners are separate 'child_moneyline' markets
+#: (-game1, -game2) and are never used. Intl slugs carry their own team
+#: codes ("cs2-envy-nxs1" for PMUS "aec-cs2-envy-nxs"), event dates are not
+#: PMUS's ("val-9z-uw1-2026-12-03" for "aec-valorant-9z-uw-2026-12-04") and
+#: start times differ by up to ~10 min. Both venues carry the PandaScore
+#: team id (PMUS marketSides[].team.providerIds, intl event teams[].
+#: providerId): 181 of 182 PMUS sides found their intl team by that id.
+ESPORTS_INTL_PREFIX = {"cs2": "cs2-", "dota2": "dota2-", "valorant": "val-"}
+#: Leagues refused at order admission while the mapping flag is on: the
+#: three mapped ones plus every other esports code (belt and braces; the
+#: engine also passes its own is_esports verdict).
+ESPORTS_GATE_LEAGUES = frozenset((
+    "cs2", "cs", "csgo", "dota2", "dota", "valorant", "val", "lol", "ow",
+    "cod", "r6", "rl", "sc2", "mlbb", "kog", "hok", "apex", "pubg", "ff",
+    "esports"))
+#: The only PMUS market type mapped: the match (series) winner.
+ESPORTS_PM_TYPE = "esports_match_winner"
+#: Per-slug mapping evidence (intl slug, format, how matched) for logging.
+ESPORTS_META: Dict[str, Dict[str, Any]] = {}
+
+
+def esports_fair_map_on() -> bool:
+    return os.getenv("PMUS_ESPORTS_FAIR_MAP", "0").strip() == "1"
+
+
+def esports_leagues() -> Tuple[str, ...]:
+    raw = os.getenv("PMUS_ESPORTS_FAIR_LEAGUES", "")
+    got = [x.strip().lower() for x in raw.split(",") if x.strip()] or \
+        list(ESPORTS_INTL_PREFIX)
+    return tuple(x for x in got if x in ESPORTS_INTL_PREFIX)
+
+
+def esports_order_block(slug: str, is_esports: bool = False
+                        ) -> Optional[str]:
+    """Why an order in `slug` must not be admitted, else None. While
+    PMUS_ESPORTS_FAIR_MAP is on, EVERY esports order (opening, extend,
+    completion) is refused: the flag authorises mapping and fair logging,
+    never trading. With the flag off this returns None and the engine is
+    exactly as before (esports stays closed by its own fail-closed rule)."""
+    if not esports_fair_map_on():
+        return None
+    parts = str(slug or "").split("-")
+    lg = parts[1].lower() if len(parts) > 1 else ""
+    if is_esports or lg in ESPORTS_GATE_LEAGUES:
+        return "esports_trading_blocked"
+    return None
+
+
+def esports_format(text: Any) -> Optional[int]:
+    """Best-of from an intl title/question: "... vs NIP (BO3) - ..." -> 3.
+    None unless exactly one "(BOn)" with 1 <= n <= 7."""
+    import re
+    got = re.findall(r"\(\s*bo\s*(\d+)\s*\)", str(text or ""), re.I)
+    if len(set(got)) != 1:
+        return None
+    n = int(got[0])
+    return n if 1 <= n <= 7 else None
+
+
+def _pandascore_id(side: Mapping[str, Any]) -> Optional[str]:
+    tm = side.get("team") if isinstance(side.get("team"), Mapping) else {}
+    ids = {str(p.get("providerId")) for p in tm.get("providerIds") or []
+           if isinstance(p, Mapping) and
+           str(p.get("provider") or "").upper() == "PROVIDER_PANDASCORE" and
+           str(p.get("providerId") or "").strip()}
+    return ids.pop() if len(ids) == 1 else None
+
+
+def _intl_team_id(ev: Mapping[str, Any], outcome: Any) -> Optional[str]:
+    """PandaScore id of the intl event team NAMED exactly as `outcome`."""
+    ids = {str(t.get("providerId")) for t in ev.get("teams") or []
+           if isinstance(t, Mapping) and t.get("providerId") not in
+           (None, "") and _words(t.get("name")) == _words(outcome)}
+    return ids.pop() if len(ids) == 1 else None
+
+
+def resolve_esports(gamma_get: Callable[[str], Any], slug: str,
+                    pm_market: Optional[Mapping[str, Any]]
+                    ) -> Optional[Dict[str, Any]]:
+    """PMUS_ESPORTS_FAIR_MAP: {'token', 'intl_slug', 'bo', 'how',
+    'start_diff_s'} for the intl MATCH-winner token that pays when PMUS YES
+    wins, or None (fail closed) unless EVERY check holds and exactly one
+    intl market qualifies:
+
+      PMUS  aec-<cs2|dota2|valorant>- slug in esports_leagues(); open;
+            sportsMarketType 'esports_match_winner' (map, handicap and
+            total markets are never mapped); exactly two distinct outcomes
+            labelled by one long + one short side; a gameStartTime.
+      intl  event slug with the game's intl prefix (cs2-, dota2-, val-);
+            event and market open; the event's OWN market (slug == event
+            slug) typed 'moneyline' with two outcomes and two tokens
+            (child_moneyline map winners are refused); start within
+            PMUS_ESPORTS_START_TOL_S (default 7200 s) of PMUS's.
+      teams when PMUS and intl both carry PandaScore ids for both sides,
+            the ids decide (a disagreement refuses; names are not tried);
+            otherwise the normalised full names must be equal. No
+            abbreviation, prefix or subset matching.
+      side  intl in PMUS order -> its first token; swapped -> its second."""
+    if not str(slug).startswith("aec-") or \
+            not isinstance(pm_market, Mapping) or pm_market.get("closed"):
+        return None
+    parts = str(slug).split("-")
+    if len(parts) < 3 or parts[1].lower() not in esports_leagues():
+        return None
+    pre = ESPORTS_INTL_PREFIX[parts[1].lower()]
+    if str(pm_market.get("sportsMarketType") or "") != ESPORTS_PM_TYPE:
+        return None
+    po = _json_list(pm_market.get("outcomes"))
+    if not po or len(po) != 2 or _words(po[0]) == _words(po[1]):
+        return None
+    sides = [s for s in pm_market.get("marketSides") or []
+             if isinstance(s, Mapping)]
+    longs = [s for s in sides if s.get("long") is True]
+    shorts = [s for s in sides if s.get("long") is False]
+    if len(sides) != 2 or len(longs) != 1 or len(shorts) != 1 or \
+            _words(longs[0].get("description")) != _words(po[0]) or \
+            _words(shorts[0].get("description")) != _words(po[1]):
+        return None
+    want_ids = [_pandascore_id(longs[0]), _pandascore_id(shorts[0])]
+    want_nm = [_words(po[0]), _words(po[1])]
+    t0 = _ts(pm_market.get("gameStartTime"))
+    if t0 is None:
+        return None
+    try:
+        tol = float(os.getenv("PMUS_ESPORTS_START_TOL_S", "") or 7200.0)
+    except ValueError:
+        tol = 7200.0
+    import urllib.parse
+    hits: Dict[str, Dict[str, Any]] = {}
+    seen = set()
+    for q in (po[0], po[1]):
+        res = gamma_get("/public-search?" + urllib.parse.urlencode(
+            {"q": str(q).strip(), "limit_per_type": 40,
+             "events_status": "active"})) or {}
+        for ev in (res.get("events") or []) \
+                if isinstance(res, Mapping) else []:
+            if not isinstance(ev, Mapping) or ev.get("closed"):
+                continue
+            es = str(ev.get("slug") or "")
+            if not es.startswith(pre) or es in seen:
+                continue
+            seen.add(es)
+            for x in ev.get("markets") or []:
+                if not isinstance(x, Mapping) or x.get("slug") != es or \
+                        x.get("closed") or \
+                        str(x.get("sportsMarketType") or "") != "moneyline":
+                    continue
+                io, toks = _json_list(x.get("outcomes")), \
+                    _json_list(x.get("clobTokenIds"))
+                if not io or not toks or len(io) != 2 or len(toks) != 2:
+                    continue
+                ti = _ts(x.get("gameStartTime")) or _ts(ev.get("startTime"))
+                if ti is None or abs(ti - t0) > tol:
+                    continue
+                got_ids = [_intl_team_id(ev, io[0]), _intl_team_id(ev, io[1])]
+                if None not in want_ids and None not in got_ids:
+                    how = "pandascore_id"
+                    fwd = got_ids == want_ids
+                    rev = got_ids == want_ids[::-1]
+                else:
+                    how = "name"
+                    got_nm = [_words(io[0]), _words(io[1])]
+                    fwd = got_nm == want_nm
+                    rev = got_nm == want_nm[::-1]
+                if fwd == rev:                 # neither, or ambiguous
+                    continue
+                tok = str(toks[0] if fwd else toks[1])
+                hits[tok] = {
+                    "token": tok, "intl_slug": es, "how": how,
+                    "bo": esports_format(ev.get("title")) or
+                    esports_format(x.get("question")),
+                    "start_diff_s": round(ti - t0),
+                    "swapped": bool(rev)}
+        if hits:
+            break
+    if len(hits) != 1:
+        return None
+    got = next(iter(hits.values()))
+    ESPORTS_META[str(slug)] = dict(got)
+    return got
 
 
 #: Words that never identify a school on their own ("Kansas State" and

@@ -46,7 +46,148 @@ def series_of(league: str) -> Optional[str]:
     got = RL.kalshi_series(league)
     if got is None and doubles_on():
         got = DOUBLES_SERIES.get(league)
+    if got is None and esports_on():
+        got = ESPORTS_SERIES.get(league)
     return got
+
+
+#: PMUS_ESPORTS_FAIR_MAP (default off; mapping + fair logging only, never
+#: trading): PMUS esports match winners against Kalshi's match series.
+#: LIVE 2026-12-02: KXCS2GAME 128 open, KXDOTA2GAME 14, KXVALORANTGAME 50;
+#: event KXCS2GAME-26DEC030630NIPAUR (06:30 US Eastern) = PMUS
+#: aec-cs2-aur-nip-2026-12-03 (11:30Z); rule "If NIP wins the PGL Major
+#: Singapore 2026: NIP vs. Aurora Gaming CS2 match originally scheduled for
+#: Dec 3, 2026 at 6:30 AM EST ...". Map series (KXCS2MAP, KXDOTA2MAP,
+#: KXVALORANTMAP) and three-way series are never used.
+ESPORTS_SERIES = {"cs2": "KXCS2GAME", "dota2": "KXDOTA2GAME",
+                  "valorant": "KXVALORANTGAME"}
+ESPORTS_GAME_WORD = {"cs2": "cs2", "dota2": "dota 2", "valorant": "valorant"}
+
+
+def esports_on() -> bool:
+    import os
+    return os.getenv("PMUS_ESPORTS_FAIR_MAP", "0").strip() == "1"
+
+
+def _kalshi_event_utc(event_ticker: str) -> Optional[float]:
+    """Start (epoch s) from an esports event ticker's YYMONDDHHMM, which
+    is US Eastern time: KXCS2GAME-26DEC030630NIPAUR -> 2026-12-03 11:30Z."""
+    m = re.match(r"^[A-Z0-9]+-(\d{2})([A-Z]{3})(\d{2})(\d{2})(\d{2})",
+                 str(event_ticker or ""))
+    if not m or m.group(2) not in MONTHS:
+        return None
+    try:
+        from zoneinfo import ZoneInfo
+        dt = datetime(2000 + int(m.group(1)), MONTHS.index(m.group(2)) + 1,
+                      int(m.group(3)), int(m.group(4)), int(m.group(5)),
+                      tzinfo=ZoneInfo("America/New_York"))
+    except Exception:                                     # noqa: BLE001
+        return None
+    return dt.timestamp()
+
+
+def esports_settlement_why(km: Mapping[str, Any], league: str
+                           ) -> Optional[str]:
+    """None when the Kalshi market is a binary MATCH-winner contract for
+    this game (not a map, not a total/spread), else why not."""
+    if str(km.get("market_type") or "binary") != "binary":
+        return "not_binary"
+    rule = " ".join(str(km.get("rules_primary") or "").lower().split())
+    if not rule.startswith("if ") or " wins the " not in rule or \
+            " match " not in rule + " ":
+        return "rule_not_match_winner"
+    if ESPORTS_GAME_WORD.get(league, "\x00") not in rule:
+        return "rule_other_game"
+    if any(w in rule for w in (" map ", " map:", " game 1", " game 2",
+                               " game 3", "total", "spread", "handicap",
+                               "rounds")):
+        return "rule_not_full_match"
+    return None
+
+
+def _fold(s: Any) -> str:
+    """_norm after dropping accents: PMUS "Grêmio Esports" == Kalshi
+    "Gremio Esports" (LIVE 2026-12-02)."""
+    import unicodedata
+    return _norm("".join(ch for ch in unicodedata.normalize(
+        "NFKD", str(s or "")) if not unicodedata.combining(ch)))
+
+
+def esports_match(slug: str, pm_market: Mapping[str, Any],
+                  kalshi_markets: Iterable[Mapping[str, Any]]
+                  ) -> Optional[str]:
+    """Kalshi ticker for PMUS YES of an esports match winner, or None.
+    A Kalshi event qualifies only when it has exactly two markets, its
+    ticker time is within PMUS_ESPORTS_START_TOL_S (default 7200 s) of
+    PMUS's gameStartTime, and each PMUS side names exactly one of its
+    markets one-to-one: the full normalised team name equals Kalshi's
+    yes_sub_title, or PMUS's team abbreviation equals the ticker's side
+    code. Exactly one event may qualify. Nothing is matched by prefix."""
+    import os
+    p = slug_parts(slug)
+    if not p or p["league"] not in ESPORTS_SERIES:
+        return None
+    if str(pm_market.get("sportsMarketType") or "") != \
+            "esports_match_winner":
+        return None
+    try:
+        t0 = datetime.fromisoformat(str(pm_market.get("gameStartTime") or "")
+                                    .replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+    try:
+        tol = float(os.getenv("PMUS_ESPORTS_START_TOL_S", "") or 7200.0)
+    except ValueError:
+        tol = 7200.0
+    sides = []
+    raw = pm_market.get("marketSides")
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            raw = []
+    for sd in raw or []:
+        if not isinstance(sd, Mapping):
+            continue
+        tm = sd.get("team") if isinstance(sd.get("team"), Mapping) else {}
+        sides.append({"long": sd.get("long") is True,
+                      "names": {_fold(x) for x in (tm.get("name"),
+                                                   sd.get("description"))
+                                if _fold(x)},
+                      "codes": {str(x).upper() for x in (
+                          tm.get("abbreviation"),
+                          tm.get("displayAbbreviation")) if x}})
+    if len(sides) != 2 or sum(s["long"] for s in sides) != 1:
+        return None
+
+    def names(side: Mapping[str, Any], km: Mapping[str, Any]) -> bool:
+        code = str(km.get("ticker") or "").rsplit("-", 1)[-1].upper()
+        return _fold(km.get("yes_sub_title")) in side["names"] or \
+            (bool(code) and code in side["codes"])
+    pre = ESPORTS_SERIES[p["league"]] + "-"
+    events: Dict[str, List[Mapping[str, Any]]] = {}
+    for km in kalshi_markets:
+        ev = str(km.get("event_ticker") or "")
+        if ev.startswith(pre):
+            events.setdefault(ev, []).append(km)
+    hits = set()
+    for ev, kms in events.items():
+        if len(kms) != 2:
+            continue
+        te = _kalshi_event_utc(ev)
+        if te is None or abs(te - t0) > tol:
+            continue
+        a, b = kms
+        fwd = names(sides[0], a) and names(sides[1], b) and \
+            not names(sides[0], b) and not names(sides[1], a)
+        rev = names(sides[0], b) and names(sides[1], a) and \
+            not names(sides[0], a) and not names(sides[1], b)
+        if fwd == rev:
+            continue
+        s0_km = a if fwd else b
+        long_km = s0_km if sides[0]["long"] else (b if fwd else a)
+        hits.add(str(long_km["ticker"]))
+    return hits.pop() if len(hits) == 1 else None
 
 
 #: PMUS_KALSHI_DOUBLES (default off): PMUS ATP doubles (atpdb) against
@@ -185,6 +326,10 @@ def match(slug: str, pm_market: Mapping[str, Any],
     p = slug_parts(slug)
     if not p or not series_of(p["league"]):
         return None
+    if p["league"] in ESPORTS_SERIES:
+        # reached only with PMUS_ESPORTS_FAIR_MAP on (series_of is None
+        # for esports otherwise)
+        return esports_match(slug, pm_market, kalshi_markets)
     # the slug carries the LISTING date; the game can be the next day (live
     # 2026-11-16: aec-atp-caralc-fratia-2026-11-15 starts 11-16T13:00Z and
     # Kalshi files it under 26NOV16). Try slug date and the start date in
@@ -195,6 +340,13 @@ def match(slug: str, pm_market: Mapping[str, Any],
         t0 = datetime.fromisoformat(st.replace("Z", "+00:00"))
         dates.add(t0.strftime("%Y-%m-%d"))
         dates.add((t0 - timedelta(hours=5)).strftime("%Y-%m-%d"))
+        if p["league"] in DOUBLES_SERIES:
+            # PMUS_KALSHI_DOUBLES only (series_of is None otherwise). LIVE
+            # 2026-12-02: Kalshi keeps a match postponed to the next day
+            # under its ORIGINAL date (KXATPCHALLENGERDOUBLES-26DEC02
+            # KAJMASJONJON for PMUS aec-atpdb-kajinmashta-jonesjones-...
+            # starting 2026-12-03T10:20Z). Both sides must still match.
+            dates.add((t0 - timedelta(days=1)).strftime("%Y-%m-%d"))
     except ValueError:
         pass
     prefixes = tuple(f"{series_of(p['league'])}-{kalshi_date(d)}" for d in dates)

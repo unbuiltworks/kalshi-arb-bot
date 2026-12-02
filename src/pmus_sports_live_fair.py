@@ -149,6 +149,42 @@ def combine(readings: Mapping[str, Optional[Mapping[str, Any]]],
             "by_source": by}
 
 
+# --------------------------------------------- esports (logging only)
+def esports_slug(slug: str) -> bool:
+    """True for a PMUS esports market while PMUS_ESPORTS_FAIR_MAP is on
+    (always False with it off, so nothing changes then)."""
+    from src import pmus_sports_xv as XV
+    if not XV.esports_fair_map_on():
+        return False
+    parts = str(slug or "").split("-")
+    return len(parts) > 1 and parts[1].lower() in XV.ESPORTS_GATE_LEAGUES
+
+
+def esports_combine(readings: Mapping[str, Optional[Mapping[str, Any]]],
+                    bo: Optional[int],
+                    c: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    """PURE. The live esports fair from the same rules as combine(), with
+    the format decided first:
+      * format unknown (no "(BOn)" on the intl match) -> refused
+        (esports_format_unknown): the band is logged, never guessed;
+      * an even best-of (BO2) can end level; PMUS and intl both settle a
+        tie at 0.50 but a Kalshi binary "X wins" pays NO on a tie, so
+        Kalshi is not comparable and is dropped (kalshi_bo_even);
+      * otherwise intl is primary and Kalshi can only widen or refuse."""
+    if bo is None:
+        return {"ok": False, "why": "esports_format_unknown",
+                "by_source": {}}
+    order = [s for s in sources() if s in ("intl", "kalshi")]
+    dropped = None
+    if bo % 2 == 0 and "kalshi" in order:
+        order.remove("kalshi")
+        dropped = "kalshi_bo_even"
+    got = combine(readings, order=order, c=c)
+    if dropped:
+        got = dict(got, dropped=dropped)
+    return got
+
+
 # ------------------------------------------------------- intl reading
 def intl_reading(guard: Any, slug: str, now: Optional[float] = None
                  ) -> Optional[Dict[str, Any]]:
@@ -197,8 +233,12 @@ def kalshi_resolve(slug: str, pm_market: Mapping[str, Any],
     if not tk:
         return {"why": "no_unique_match"}
     km = next((m for m in ms if str(m.get("ticker")) == tk), {})
-    sw = settlement_why(km)
     p = KS.slug_parts(slug) or {}
+    if p.get("league") in KS.ESPORTS_SERIES:
+        # PMUS_ESPORTS_FAIR_MAP only (series_of maps esports only then)
+        sw = KS.esports_settlement_why(km, p["league"])
+        return {"why": sw} if sw else {"ticker": tk}
+    sw = settlement_why(km)
     if sw and p.get("league") not in KS.SERIES and \
             KS.series_of(p.get("league") or ""):
         # reward-led ITF series (flag on): a full-MATCH winner rule
@@ -372,6 +412,12 @@ class LiveFair:
 
     def band(self, slug: str) -> Optional[Dict[str, Any]]:
         from src import pmus_directional_alloc as DA
+        if esports_slug(slug):
+            # PMUS_ESPORTS_FAIR_MAP: mapping + fair LOGGING only. An esports
+            # market never receives a fair from here (None = fail closed),
+            # whatever the readings say; the band is logged for validation.
+            self.esports_band(slug)
+            return None
         rd = self.readings(slug)
         stale = self._kalshi_stale(slug, rd, time.time())
         got = combine(rd, stale=stale)
@@ -400,6 +446,21 @@ class LiveFair:
         pr["confirmed_by"] = got["confirmed_by"]
         return pr
 
+    def esports_band(self, slug: str) -> Dict[str, Any]:
+        """The esports fair (esports_combine) for logging and validation;
+        never returned to a trading caller."""
+        from src import pmus_sports_xv as XV
+        meta = XV.ESPORTS_META.get(slug) or {}
+        got = esports_combine(self.readings(slug), meta.get("bo"))
+        got = dict(got, esports_format=meta.get("bo"),
+                   intl_slug=meta.get("intl_slug"),
+                   map_how=meta.get("how"), trading="blocked")
+        self.last[slug] = got
+        self.last_t[slug] = time.time()
+        self.stats["esports_logged"] = self.stats.get("esports_logged", 0) + 1
+        self._log(slug, got)
+        return got
+
     def _log(self, slug: str, got: Mapping[str, Any]) -> None:
         """LIVE_FAIR attribution line, at most once per slug per
         log_every_s and on every ok/refused flip."""
@@ -419,6 +480,9 @@ class LiveFair:
                      confirmed_by=got.get("confirmed_by"),
                      disagree=got.get("disagree"),
                      by_source=got.get("by_source"),
+                     **({k: got.get(k) for k in (
+                         "esports_format", "intl_slug", "map_how",
+                         "trading") if k in got}),
                      label="independent in-play fair; reference only")
         except Exception:                                 # noqa: BLE001
             pass

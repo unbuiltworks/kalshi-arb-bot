@@ -1,0 +1,2340 @@
+{
+ "kalshi_listing": {
+  "KXCS2GAME": 128,
+  "KXDOTA2GAME": 14,
+  "KXVALORANTGAME": 50
+ },
+ "rows": [
+  {
+   "slug": "aec-cs2-abt-sag-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T11:30:00Z",
+   "outcomes": "[\"ABT Esports\",\"Spirit Academy Green\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "8708371698552390557866984534040281828171777441014776487944807996814195487277",
+   "intl_meta": {
+    "token": "8708371698552390557866984534040281828171777441014776487944807996814195487277",
+    "intl_slug": "cs2-abt-spi-2026-12-04",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-cs2-ace-bal-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T14:00:00Z",
+   "outcomes": "[\"Acend\",\"Balkan Outlaws\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "73548648656437090329409660143150387082966065497407404397206518006483299008775",
+   "intl_meta": {
+    "token": "73548648656437090329409660143150387082966065497407404397206518006483299008775",
+    "intl_slug": "cs2-ace1-bal2-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030900BALACE-ACE"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.7600",
+    "yes_ask_dollars": "0.7700",
+    "yes_sub_title": "Acend",
+    "event_ticker": "KXCS2GAME-26DEC030900BALACE",
+    "rules_primary": "If Acend wins the ESL Challenger League Europe Cup #13 2026: Balkan Outlaws vs. Acend CS2 match originally scheduled for Dec 3, 2026 at 9:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-ae-wxm-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T14:00:00Z",
+   "outcomes": "[\"Alter Ego\",\"Wept Xyloid Melancholy\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "85884936604726289152862424062503554574943466511598461665080790294581349404019",
+   "intl_meta": {
+    "token": "85884936604726289152862424062503554574943466511598461665080790294581349404019",
+    "intl_slug": "cs2-ae2-wxm-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030900WXMAE-AE"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.6900",
+    "yes_ask_dollars": "0.7900",
+    "yes_sub_title": "Alter Ego",
+    "event_ticker": "KXCS2GAME-26DEC030900WXMAE",
+    "rules_primary": "If Alter Ego wins the ESL Challenger League Asia Cup #4 2026: Wept Xyloid Melancholy vs. Alter Ego CS2 match originally scheduled for Dec 3, 2026 at 9:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-agx-pcy-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T22:00:00Z",
+   "outcomes": "[\"Axorfy Gaming\",\"Procyon Gaming\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "77843508747439055060760984755062698300061460905000727391519916633871847476499",
+   "intl_meta": {
+    "token": "77843508747439055060760984755062698300061460905000727391519916633871847476499",
+    "intl_slug": "cs2-axorfy-pcy-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC031700PROAXO-AXO"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.5500",
+    "yes_ask_dollars": "0.6000",
+    "yes_sub_title": "Axorfy Gaming",
+    "event_ticker": "KXCS2GAME-26DEC031700PROAXO",
+    "rules_primary": "If Axorfy Gaming wins the ESL Challenger League South America Cup #4 2026: Procyon Gaming vs. Axorfy Gaming CS2 match originally scheduled for Dec 3, 2026 at 5:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-alka-bar-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T22:00:00Z",
+   "outcomes": "[\"ALKA GAMING\",\"BARCA\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "102255855027472641745316035669139404272865735598167452086595631780269041007881",
+   "intl_meta": {
+    "token": "102255855027472641745316035669139404272865735598167452086595631780269041007881",
+    "intl_slug": "cs2-alkaa-bar2-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-cs2-alka-urn-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T22:30:00Z",
+   "outcomes": "[\"ALKA GAMING\",\"underw0rld\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "74502064995468720181333809163229510506072123202912602647823195171848629993144",
+   "intl_meta": {
+    "token": "74502064995468720181333809163229510506072123202912602647823195171848629993144",
+    "intl_slug": "cs2-alkaa-underw-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 1,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-cs2-aur-nip-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T11:30:00Z",
+   "outcomes": "[\"Aurora Gaming\",\"NIP\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "50184484078152442471357031519518419021529972230450506127902692707567201785202",
+   "intl_meta": {
+    "token": "50184484078152442471357031519518419021529972230450506127902692707567201785202",
+    "intl_slug": "cs2-aur1-nip-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030630NIPAUR-AUR"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.5600",
+    "yes_ask_dollars": "0.5700",
+    "yes_sub_title": "Aurora Gaming",
+    "event_ticker": "KXCS2GAME-26DEC030630NIPAUR",
+    "rules_primary": "If Aurora Gaming wins the PGL Major Singapore 2026: NIP vs. Aurora Gaming CS2 match originally scheduled for Dec 3, 2026 at 6:30 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-bb-lgc-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T06:30:00Z",
+   "outcomes": "[\"BetBoom Team\",\"Legacy\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "237516888681682419363661221890540274440560418161583982018526626399820057715",
+   "intl_meta": {
+    "token": "237516888681682419363661221890540274440560418161583982018526626399820057715",
+    "intl_slug": "cs2-bb3-lgc-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030130LGCBB-BB"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.6100",
+    "yes_ask_dollars": "0.6200",
+    "yes_sub_title": "BetBoom Team",
+    "event_ticker": "KXCS2GAME-26DEC030130LGCBB",
+    "rules_primary": "If BetBoom Team wins the PGL Major Singapore 2026: Legacy vs. BetBoom Team CS2 match originally scheduled for Dec 3, 2026 at 1:30 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-bbp-tlpr-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T09:00:00Z",
+   "outcomes": "[\"Bebop\",\"Tulpar\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "58000141363640165076468078156828694569528523873292854535276168814041286570319",
+   "intl_meta": {
+    "token": "58000141363640165076468078156828694569528523873292854535276168814041286570319",
+    "intl_slug": "cs2-bbp-tlpr-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-cs2-big-eye-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T11:00:00Z",
+   "outcomes": "[\"BIG\",\"EYEBALLERS\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "29066759706202460075847986482750861467083651235592310857536796054189191193201",
+   "intl_meta": {
+    "token": "29066759706202460075847986482750861467083651235592310857536796054189191193201",
+    "intl_slug": "cs2-big5-eye-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030600EYEBIG-BIG"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.7000",
+    "yes_ask_dollars": "0.7100",
+    "yes_sub_title": "BIG",
+    "event_ticker": "KXCS2GAME-26DEC030600EYEBIG",
+    "rules_primary": "If BIG wins the ROG Journey 2026: EYEBALLERS vs. BIG CS2 match originally scheduled for Dec 3, 2026 at 6:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-bnl-nexv-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T14:00:00Z",
+   "outcomes": "[\"bLight NV\",\"NEXVOID\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "6167984335356401930030634118081179587201390969603414663909276039069594776347",
+   "intl_meta": {
+    "token": "6167984335356401930030634118081179587201390969603414663909276039069594776347",
+    "intl_slug": "cs2-blight1-nexvoi-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030900NEXBLI-BLI"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.2200",
+    "yes_ask_dollars": "0.8000",
+    "yes_sub_title": "bLight NV",
+    "event_ticker": "KXCS2GAME-26DEC030900NEXBLI",
+    "rules_primary": "If bLight NV wins the ESL Challenger League Asia Cup #4 2026: NEXVOID vs. bLight NV CS2 match originally scheduled for Dec 3, 2026 at 9:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-btf-mouzn-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T18:00:00Z",
+   "outcomes": "[\"Butterfly\",\"MOUZ NXT\"]",
+   "period": "",
+   "score": "0-0",
+   "intl_token": "34689401180540403652588108202944335498019931985835753066545039152284071373957",
+   "intl_meta": {
+    "token": "34689401180540403652588108202944335498019931985835753066545039152284071373957",
+    "intl_slug": "cs2-btf-mouzn-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC021300MOUZNBTF-BTF"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.5700",
+    "yes_ask_dollars": "0.5800",
+    "yes_sub_title": "Butterfly",
+    "event_ticker": "KXCS2GAME-26DEC021300MOUZNBTF",
+    "rules_primary": "If Butterfly wins the CCT Europe 2026: MOUZ NXT vs. Butterfly CS2 match originally scheduled for Dec 2, 2026 at 1:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-c333-war-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T02:00:00Z",
+   "outcomes": "[\"Club 333\",\"Without a Roof\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "112626279632488918735407636048555583386204735303919411749669248849639221331071",
+   "intl_meta": {
+    "token": "112626279632488918735407636048555583386204735303919411749669248849639221331071",
+    "intl_slug": "cs2-club33-withou-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC032100WITCLU-CLU"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.1400",
+    "yes_ask_dollars": "0.2500",
+    "yes_sub_title": "Club 333",
+    "event_ticker": "KXCS2GAME-26DEC032100WITCLU",
+    "rules_primary": "If Club 333 wins the ESL Challenger League North America Cup #4 2026: Without a Roof vs. Club 333 CS2 match originally scheduled for Dec 3, 2026 at 9:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-db-emp-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T02:00:00Z",
+   "outcomes": "[\"Desi Boyz\",\"EMPIRE\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "6495425698153882536042343281537912915330815338474938891864364077925339477801",
+   "intl_meta": {
+    "token": "6495425698153882536042343281537912915330815338474938891864364077925339477801",
+    "intl_slug": "cs2-db-emp2-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC032100EMPDB-DB"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.4400",
+    "yes_ask_dollars": "0.4800",
+    "yes_sub_title": "Desi Boyz",
+    "event_ticker": "KXCS2GAME-26DEC032100EMPDB",
+    "rules_primary": "If Desi Boyz wins the ESL Challenger League North America Cup #4 2026: EMPIRE vs. Desi Boyz CS2 match originally scheduled for Dec 3, 2026 at 9:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-dce-bth-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T22:00:00Z",
+   "outcomes": "[\"DENDELE CS\",\"BTH\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "97936806601581779546467866425973862659326816886182662497237516707205136015063",
+   "intl_meta": {
+    "token": "97936806601581779546467866425973862659326816886182662497237516707205136015063",
+    "intl_slug": "cs2-dendel-bth-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC031700BTHDEN-DEN"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.9100",
+    "yes_ask_dollars": "0.9300",
+    "yes_sub_title": "DENDELE CS",
+    "event_ticker": "KXCS2GAME-26DEC031700BTHDEN",
+    "rules_primary": "If DENDELE CS wins the ESL Challenger League South America Cup #4 2026: BTH vs. DENDELE CS CS2 match originally scheduled for Dec 3, 2026 at 5:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-dnt-ryvex-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T11:30:00Z",
+   "outcomes": "[\"Donstu Esports\",\"Ryvex\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "16724107237552643270546373470571850326965800727493795545919372817968255044339",
+   "intl_meta": {
+    "token": "16724107237552643270546373470571850326965800727493795545919372817968255044339",
+    "intl_slug": "cs2-don-ryvex-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-cs2-dtn-iowa-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T02:00:00Z",
+   "outcomes": "[\"Detonate\",\"Iowa Stormboar\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "48823764188422482060841124286347025846716736335351873752543179220087324373173",
+   "intl_meta": {
+    "token": "48823764188422482060841124286347025846716736335351873752543179220087324373173",
+    "intl_slug": "cs2-dtn1-iowast-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC032100IOWDTN-DTN"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.4100",
+    "yes_ask_dollars": "0.8300",
+    "yes_sub_title": "Detonate",
+    "event_ticker": "KXCS2GAME-26DEC032100IOWDTN",
+    "rules_primary": "If Detonate wins the ESL Challenger League North America Cup #4 2026: Iowa Stormboar vs. Detonate CS2 match originally scheduled for Dec 3, 2026 at 9:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-envy-nxs-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T14:15:00Z",
+   "outcomes": "[\"Envy\",\"Nexus\"]",
+   "period": "Map 3",
+   "score": "1-1",
+   "intl_token": "8976925805275645229843890805736052052776745863252866182303554270594096989335",
+   "intl_meta": {
+    "token": "8976925805275645229843890805736052052776745863252866182303554270594096989335",
+    "intl_slug": "cs2-envy-nxs1-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 600,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC020925NXSENVY-ENVY"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.9900",
+    "yes_ask_dollars": "1.0000",
+    "yes_sub_title": "Envy",
+    "event_ticker": "KXCS2GAME-26DEC020925NXSENVY",
+    "rules_primary": "If Envy wins the ROG Journey 2026: Nexus vs. Envy CS2 match originally scheduled for Dec 2, 2026 at 9:25 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-esb-b8a-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T19:00:00Z",
+   "outcomes": "[\"eSuba\",\"B8 Academy\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "74219850953319308729794829883228626857351164524612812854639455844572258264948",
+   "intl_meta": {
+    "token": "74219850953319308729794829883228626857351164524612812854639455844572258264948",
+    "intl_slug": "cs2-esb-b8acad-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC021400ESBB8A-ESB"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.3300",
+    "yes_ask_dollars": "0.3400",
+    "yes_sub_title": "eSuba",
+    "event_ticker": "KXCS2GAME-26DEC021400ESBB8A",
+    "rules_primary": "If eSuba wins the ESEA Advanced Europe 2026: eSuba vs. B8 Academy CS2 match originally scheduled for Dec 2, 2026 at 2:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-fal-1win-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T09:00:00Z",
+   "outcomes": "[\"Team Falcons\",\"1WIN\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "92176141013484921381260582856025342819250932326882721943639826496558446542744",
+   "intl_meta": {
+    "token": "92176141013484921381260582856025342819250932326882721943639826496558446542744",
+    "intl_slug": "cs2-fal2-1win-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC0304001WINFAL-FAL"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.7400",
+    "yes_ask_dollars": "0.7500",
+    "yes_sub_title": "Team Falcons",
+    "event_ticker": "KXCS2GAME-26DEC0304001WINFAL",
+    "rules_primary": "If Team Falcons wins the PGL Major Singapore 2026: 1WIN vs. Team Falcons CS2 match originally scheduled for Dec 3, 2026 at 4:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-ff-psna-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T09:00:00Z",
+   "outcomes": "[\"Fire Flux Esports\",\"Passion Academy\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "54871534546976356389276831187560550065065339717598244607913770687525155652392",
+   "intl_meta": {
+    "token": "54871534546976356389276831187560550065065339717598244607913770687525155652392",
+    "intl_slug": "cs2-ff-psna-2026-12-04",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-cs2-for-vita-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T17:30:00Z",
+   "outcomes": "[\"Fortress\",\"Vitality Academy\"]",
+   "period": "Map 1",
+   "score": "0-0",
+   "intl_token": "39489807635507176986619891859713884454517589569710150460227075587286678772440",
+   "intl_meta": {
+    "token": "39489807635507176986619891859713884454517589569710150460227075587286678772440",
+    "intl_slug": "cs2-for10-vita-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 600,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC021400VITAFOR-FOR"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.1100",
+    "yes_ask_dollars": "0.1500",
+    "yes_sub_title": "Fortress",
+    "event_ticker": "KXCS2GAME-26DEC021400VITAFOR",
+    "rules_primary": "If Fortress wins the ESEA Advanced Europe 2026: Vitality Academy vs. Fortress CS2 match originally scheduled for Dec 2, 2026 at 2:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-furia-navi-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T11:30:00Z",
+   "outcomes": "[\"FURIA\",\"Natus Vincere\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "83234091825857406301972724680053963182526022798969892449811969770291372945764",
+   "intl_meta": {
+    "token": "83234091825857406301972724680053963182526022798969892449811969770291372945764",
+    "intl_slug": "cs2-furia-navi-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030630NAVIFURIA-FURIA"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.5600",
+    "yes_ask_dollars": "0.5700",
+    "yes_sub_title": "FURIA",
+    "event_ticker": "KXCS2GAME-26DEC030630NAVIFURIA",
+    "rules_primary": "If FURIA wins the PGL Major Singapore 2026: Natus Vincere vs. FURIA CS2 match originally scheduled for Dec 3, 2026 at 6:30 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-fut-g2-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T06:30:00Z",
+   "outcomes": "[\"FUT Esports\",\"G2\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "77599879736078471044917144434183068490854663905326798721073299000694833299811",
+   "intl_meta": {
+    "token": "77599879736078471044917144434183068490854663905326798721073299000694833299811",
+    "intl_slug": "cs2-fut-g2-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030130G2FUT-FUT"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.5900",
+    "yes_ask_dollars": "0.6000",
+    "yes_sub_title": "FUT Esports",
+    "event_ticker": "KXCS2GAME-26DEC030130G2FUT",
+    "rules_primary": "If FUT Esports wins the PGL Major Singapore 2026: G2 vs. FUT Esports CS2 match originally scheduled for Dec 3, 2026 at 1:30 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-fv-mars-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T02:00:00Z",
+   "outcomes": "[\"FarmVille\",\"Marsborne\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "58689566890805002354906514085071398839012670059955628849127148299801857345776",
+   "intl_meta": {
+    "token": "58689566890805002354906514085071398839012670059955628849127148299801857345776",
+    "intl_slug": "cs2-farmvi-mars-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC032100MARFAR-FAR"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.1200",
+    "yes_ask_dollars": "0.3600",
+    "yes_sub_title": "FarmVille",
+    "event_ticker": "KXCS2GAME-26DEC032100MARFAR",
+    "rules_primary": "If FarmVille wins the ESL Challenger League North America Cup #4 2026: Marsborne vs. FarmVille CS2 match originally scheduled for Dec 3, 2026 at 9:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-ger-mibrf-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T19:00:00Z",
+   "outcomes": "[\"Gr\u00eamio Esports\",\"MIBR fe\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "50250659154243977812396347551595702534120529923959510870380048748257785167651",
+   "intl_meta": {
+    "token": "50250659154243977812396347551595702534120529923959510870380048748257785167651",
+    "intl_slug": "cs2-grmioe-mibrf-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 1,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC021400MIBRGRE-GRE"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.7000",
+    "yes_ask_dollars": "0.7500",
+    "yes_sub_title": "Gremio Esports",
+    "event_ticker": "KXCS2GAME-26DEC021400MIBRGRE",
+    "rules_primary": "If Gremio Esports wins the Gamers Club Liga S\u00e9rie A 2026: MIBR fe vs. Gremio Esports CS2 match originally scheduled for Dec 2, 2026 at 2:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-gl-saw-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T11:00:00Z",
+   "outcomes": "[\"GamerLegion\",\"SAW\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "108525167490330901167507348325260578568035122720537142927500097470799990804046",
+   "intl_meta": {
+    "token": "108525167490330901167507348325260578568035122720537142927500097470799990804046",
+    "intl_slug": "cs2-gl1-saw2-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030600SAWGL-GL"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.7400",
+    "yes_ask_dollars": "0.7600",
+    "yes_sub_title": "GamerLegion",
+    "event_ticker": "KXCS2GAME-26DEC030600SAWGL",
+    "rules_primary": "If GamerLegion wins the ROG Journey 2026: SAW vs. GamerLegion CS2 match originally scheduled for Dec 3, 2026 at 6:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-glt-msc-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T09:00:00Z",
+   "outcomes": "[\"GLITCH\",\"MASONIC\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "25473107090889954505558686430344128729240716944839632929116722315119230623826",
+   "intl_meta": {
+    "token": "25473107090889954505558686430344128729240716944839632929116722315119230623826",
+    "intl_slug": "cs2-glt-msc-2026-12-04",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-cs2-ica-eac-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T11:30:00Z",
+   "outcomes": "[\"Inner Circle Academy\",\"Esport Academy Copenhagen\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "33078633519421500382040143792766383558080443538693358164010638043782231645609",
+   "intl_meta": {
+    "token": "33078633519421500382040143792766383558080443538693358164010638043782231645609",
+    "intl_slug": "cs2-innerc-eac-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-cs2-ica-lav-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T14:00:00Z",
+   "outcomes": "[\"Inner Circle Academy\",\"Lavked\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "99585342743449580467270310484184367133033757894696117219333217311706926154209",
+   "intl_meta": {
+    "token": "99585342743449580467270310484184367133033757894696117219333217311706926154209",
+    "intl_slug": "cs2-innerc-lavked-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030900LAVINN-INN"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.6000",
+    "yes_ask_dollars": "0.6100",
+    "yes_sub_title": "Inner Circle Academy",
+    "event_ticker": "KXCS2GAME-26DEC030900LAVINN",
+    "rules_primary": "If Inner Circle Academy wins the ESL Challenger League Europe Cup #13 2026: Lavked vs. Inner Circle Academy CS2 match originally scheduled for Dec 3, 2026 at 9:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-inf-vlq-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T14:00:00Z",
+   "outcomes": "[\"Infinite\",\"VELQOR\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "31803959097052866712641257882570301205654704015206067683621090738641530397286",
+   "intl_meta": {
+    "token": "31803959097052866712641257882570301205654704015206067683621090738641530397286",
+    "intl_slug": "cs2-inf6-vlq-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030900VLQINF-INF"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.7600",
+    "yes_ask_dollars": "0.8500",
+    "yes_sub_title": "Infinite",
+    "event_ticker": "KXCS2GAME-26DEC030900VLQINF",
+    "rules_primary": "If Infinite wins the ESL Challenger League Europe Cup #13 2026: VELQOR vs. Infinite CS2 match originally scheduled for Dec 3, 2026 at 9:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-isg-gls-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T22:00:00Z",
+   "outcomes": "[\"Isurus\",\"Galorys\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "53825270935510419474548278024994118460842359328348341662754297430045380839152",
+   "intl_meta": {
+    "token": "53825270935510419474548278024994118460842359328348341662754297430045380839152",
+    "intl_slug": "cs2-isg-gls1-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC031700GLSISG-ISG"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.1900",
+    "yes_ask_dollars": "0.2300",
+    "yes_sub_title": "Isurus",
+    "event_ticker": "KXCS2GAME-26DEC031700GLSISG",
+    "rules_primary": "If Isurus wins the ESL Challenger League South America Cup #4 2026: Galorys vs. Isurus CS2 match originally scheduled for Dec 3, 2026 at 5:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-js-pcific-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T14:00:00Z",
+   "outcomes": "[\"Johnny Speeds\",\"WRAITH PCIFIC\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "82701992606819796860743928245735355003704974693575650429636214866096355771542",
+   "intl_meta": {
+    "token": "82701992606819796860743928245735355003704974693575650429636214866096355771542",
+    "intl_slug": "cs2-js1-wraith-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030900WRAJS-JS"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.3800",
+    "yes_ask_dollars": "0.4000",
+    "yes_sub_title": "Johnny Speeds",
+    "event_ticker": "KXCS2GAME-26DEC030900WRAJS",
+    "rules_primary": "If Johnny Speeds wins the ESL Challenger League Europe Cup #13 2026: WRAITH PCIFIC vs. Johnny Speeds CS2 match originally scheduled for Dec 3, 2026 at 9:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-keo-regain-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T02:00:00Z",
+   "outcomes": "[\"Kodex Esports\",\"regain\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "56487037773248994178595489402622066250589928524737064003600055325844031324728",
+   "intl_meta": {
+    "token": "56487037773248994178595489402622066250589928524737064003600055325844031324728",
+    "intl_slug": "cs2-kodexe-regain-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC032100REGAINKOD-KOD"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.2300",
+    "yes_ask_dollars": "0.2900",
+    "yes_sub_title": "Kodex Esports",
+    "event_ticker": "KXCS2GAME-26DEC032100REGAINKOD",
+    "rules_primary": "If Kodex Esports wins the ESL Challenger League North America Cup #4 2026: regain vs. Kodex Esports CS2 match originally scheduled for Dec 3, 2026 at 9:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-kg-tcg-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T14:00:00Z",
+   "outcomes": "[\"Kaleido Gaming\",\"Xi'anTaiChangGui\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "18360237498270388484391068795259871828521702939829171379482313854781511069093",
+   "intl_meta": {
+    "token": "18360237498270388484391068795259871828521702939829171379482313854781511069093",
+    "intl_slug": "cs2-kg-tcg-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-cs2-kzg-gz-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T10:00:00Z",
+   "outcomes": "[\"KZG\",\"Ground Zero\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "96375913100649275532473293081267068473494668614881691246296998443503308705680",
+   "intl_meta": {
+    "token": "96375913100649275532473293081267068473494668614881691246296998443503308705680",
+    "intl_slug": "cs2-kzg-gz1-2026-12-04",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC040500GROKZG-KZG"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.2300",
+    "yes_ask_dollars": "0.2700",
+    "yes_sub_title": "KZG",
+    "event_ticker": "KXCS2GAME-26DEC040500GROKZG",
+    "rules_primary": "If KZG wins the ESL Challenger League Oceania Cup#4 2026: Ground Zero vs. KZG CS2 match originally scheduled for Dec 4, 2026 at 5:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-lag-nt-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T02:00:00Z",
+   "outcomes": "[\"LAG Gaming\",\"NuTorious\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "88018740574007121178596870234263451865794634786639988214069512680521284585744",
+   "intl_meta": {
+    "token": "88018740574007121178596870234263451865794634786639988214069512680521284585744",
+    "intl_slug": "cs2-lag-nt-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC032100NTLAG-LAG"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.8500",
+    "yes_ask_dollars": "0.8800",
+    "yes_sub_title": "LAG Gaming",
+    "event_ticker": "KXCS2GAME-26DEC032100NTLAG",
+    "rules_primary": "If LAG Gaming wins the ESL Challenger League North America Cup #4 2026: NuTorious vs. LAG Gaming CS2 match originally scheduled for Dec 3, 2026 at 9:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-legion-ave-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T14:00:00Z",
+   "outcomes": "[\"Legion\",\"Avengers\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "51933438359188396951236314622852861669496310527222775948641174052989834750172",
+   "intl_meta": {
+    "token": "51933438359188396951236314622852861669496310527222775948641174052989834750172",
+    "intl_slug": "cs2-legion-avg1-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030900AVGLEG-LEG"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.0800",
+    "yes_ask_dollars": "0.3300",
+    "yes_sub_title": "Legion",
+    "event_ticker": "KXCS2GAME-26DEC030900AVGLEG",
+    "rules_primary": "If Legion wins the ESL Challenger League Asia Cup #4 2026: Avengers vs. Legion CS2 match originally scheduled for Dec 3, 2026 at 9:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-leo-lt-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T18:00:00Z",
+   "outcomes": "[\"Leo Team\",\"Lunacy Team\"]",
+   "period": "",
+   "score": "0-0",
+   "intl_token": "83098497092156931347696898509505380376096571127836490140054568140879128954289",
+   "intl_meta": {
+    "token": "83098497092156931347696898509505380376096571127836490140054568140879128954289",
+    "intl_slug": "cs2-leo2-lt-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 900,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC021300LTLEO-LEO"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.5200",
+    "yes_ask_dollars": "0.5300",
+    "yes_sub_title": "Leo Team",
+    "event_ticker": "KXCS2GAME-26DEC021300LTLEO",
+    "rules_primary": "If Leo Team wins the CCT Europe Series #15 2026: Lunacy Team vs. Leo Team CS2 match originally scheduled for Dec 2, 2026 at 1:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-ln-rvsk-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T22:30:00Z",
+   "outcomes": "[\"Los Ni\u00f1os\",\"Ryvask\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "36450195727049059974356488958404252869308909554559174194496857283321742100534",
+   "intl_meta": {
+    "token": "36450195727049059974356488958404252869308909554559174194496857283321742100534",
+    "intl_slug": "cs2-ln-rvsk-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 1,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC021730RVSKLN-LN"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.5700",
+    "yes_ask_dollars": "0.6300",
+    "yes_sub_title": "Los Ninos",
+    "event_ticker": "KXCS2GAME-26DEC021730RVSKLN",
+    "rules_primary": "If Los Ninos wins the Gamers Club Liga S\u00e9rie A 2026: Ryvask vs. Los Ninos CS2 match originally scheduled for Dec 2, 2026 at 5:30 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-mandl-5dad-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T10:00:00Z",
+   "outcomes": "[\"MARKandLARRY\",\"5dads\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "90587743342772861597059022076355625439500188807564637851052906719399752712530",
+   "intl_meta": {
+    "token": "90587743342772861597059022076355625439500188807564637851052906719399752712530",
+    "intl_slug": "cs2-mandl-5dad-2026-12-04",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC0405005DADMANDL-MANDL"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.3300",
+    "yes_ask_dollars": "0.3700",
+    "yes_sub_title": "MARKandLARRY",
+    "event_ticker": "KXCS2GAME-26DEC0405005DADMANDL",
+    "rules_primary": "If MARKandLARRY wins the ESL Challenger League Oceania Cup#4 2026: 5dads vs. MARKandLARRY CS2 match originally scheduled for Dec 4, 2026 at 5:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-mgc-sawy-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T14:00:00Z",
+   "outcomes": "[\"magic\",\"SAW Youngsters\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "109685173630292059224990405604036719814729927813804706140095436726455188160872",
+   "intl_meta": {
+    "token": "109685173630292059224990405604036719814729927813804706140095436726455188160872",
+    "intl_slug": "cs2-mgc-sawy-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030900SAWYMGC-MGC"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.9100",
+    "yes_ask_dollars": "0.9300",
+    "yes_sub_title": "magic",
+    "event_ticker": "KXCS2GAME-26DEC030900SAWYMGC",
+    "rules_primary": "If magic wins the ESL Challenger League Europe Cup #13 2026: SAW Youngsters vs. magic CS2 match originally scheduled for Dec 3, 2026 at 9:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-mira-bsta-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T20:00:00Z",
+   "outcomes": "[\"Mira\",\"BESTIA Academy\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "6503750803100369644971591392229401413485598452577705845476953137495618893603",
+   "intl_meta": {
+    "token": "6503750803100369644971591392229401413485598452577705845476953137495618893603",
+    "intl_slug": "cs2-mira-bsta-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 1,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-cs2-mne-bst-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T22:00:00Z",
+   "outcomes": "[\"MEIA NOITE\",\"BESTIA\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "77503604044679778105483818876632067982041761710085434862340053966431382504225",
+   "intl_meta": {
+    "token": "77503604044679778105483818876632067982041761710085434862340053966431382504225",
+    "intl_slug": "cs2-meiano-bst-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC031700BSTMEI-MEI"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.1500",
+    "yes_ask_dollars": "0.1600",
+    "yes_sub_title": "MEIA NOITE",
+    "event_ticker": "KXCS2GAME-26DEC031700BSTMEI",
+    "rules_primary": "If MEIA NOITE wins the ESL Challenger League South America Cup #4 2026: BESTIA Academy vs. MEIA NOITE CS2 match originally scheduled for Dec 3, 2026 at 5:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-mouz-100t-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T04:00:00Z",
+   "outcomes": "[\"MOUZ\",\"100 Thieves\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "40679649273535113318148444042418716394194854586541521118443117947755328531685",
+   "intl_meta": {
+    "token": "40679649273535113318148444042418716394194854586541521118443117947755328531685",
+    "intl_slug": "cs2-mouz-100t-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC022300100TMOUZ-MOUZ"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.8000",
+    "yes_ask_dollars": "0.8100",
+    "yes_sub_title": "MOUZ",
+    "event_ticker": "KXCS2GAME-26DEC022300100TMOUZ",
+    "rules_primary": "If MOUZ wins the PGL Major Singapore 2026: 100 Thieves vs. MOUZ CS2 match originally scheduled for Dec 2, 2026 at 11:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-mstar-reven-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T14:00:00Z",
+   "outcomes": "[\"Morningstar\",\"Revenge\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "26208028051600892190763687044650014614668740398472641462496116906570723112146",
+   "intl_meta": {
+    "token": "26208028051600892190763687044650014614668740398472641462496116906570723112146",
+    "intl_slug": "cs2-mornin-rev-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030900REVMOR-MOR"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.3100",
+    "yes_ask_dollars": "0.8300",
+    "yes_sub_title": "Morningstar",
+    "event_ticker": "KXCS2GAME-26DEC030900REVMOR",
+    "rules_primary": "If Morningstar wins the ESL Challenger League Asia Cup #4 2026: Revenge vs. Morningstar CS2 match originally scheduled for Dec 3, 2026 at 9:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-nase-tghe-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T14:00:00Z",
+   "outcomes": "[\"Not A Squad Esports\",\"THE GRIT\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "15076126683537293053743615372327683610815797546420472013892582082127894434971",
+   "intl_meta": {
+    "token": "15076126683537293053743615372327683610815797546420472013892582082127894434971",
+    "intl_slug": "cs2-nas-thegri-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030900THENOT-NOT"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.0900",
+    "yes_ask_dollars": "0.6800",
+    "yes_sub_title": "Not A Squad Esports",
+    "event_ticker": "KXCS2GAME-26DEC030900THENOT",
+    "rules_primary": "If Not A Squad Esports wins the ESL Challenger League Asia Cup #4 2026: THE GRIT vs. Not A Squad Esports CS2 match originally scheduled for Dec 3, 2026 at 9:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-noorg-quin-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T19:00:00Z",
+   "outcomes": "[\"NOORG\",\"QUINTESS\u00caNCIA\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "59515980854059703826745233791455155153041143086081285483925192233484400614768",
+   "intl_meta": {
+    "token": "59515980854059703826745233791455155153041143086081285483925192233484400614768",
+    "intl_slug": "cs2-noo-quin-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 1,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC031400QUINNOO-NOO"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.3800",
+    "yes_ask_dollars": "0.4000",
+    "yes_sub_title": "NOORG",
+    "event_ticker": "KXCS2GAME-26DEC031400QUINNOO",
+    "rules_primary": "If NOORG wins the Gamers Club Liga S\u00e9rie A 2026: QUINTESSENCIA vs. NOORG CS2 match originally scheduled for Dec 3, 2026 at 2:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-ot-vil-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T02:00:00Z",
+   "outcomes": "[\"Overtake\",\"Villainous\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "14341727727197566067897304094493223046840480792301360323365249015850898022808",
+   "intl_meta": {
+    "token": "14341727727197566067897304094493223046840480792301360323365249015850898022808",
+    "intl_slug": "cs2-ot2-vil1-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC032100VILOT-OT"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.6300",
+    "yes_ask_dollars": "0.6500",
+    "yes_sub_title": "Overtake",
+    "event_ticker": "KXCS2GAME-26DEC032100VILOT",
+    "rules_primary": "If Overtake wins the ESL Challenger League North America Cup #4 2026: Villainous vs. Overtake CS2 match originally scheduled for Dec 3, 2026 at 9:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-pain-reda-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T22:00:00Z",
+   "outcomes": "[\"paiN\",\"RED Canids Academy\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "71568479621594646097217206623369509016458611707377036714349204576827401453804",
+   "intl_meta": {
+    "token": "71568479621594646097217206623369509016458611707377036714349204576827401453804",
+    "intl_slug": "cs2-pain-reda-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC031700REDAPAIN-PAIN"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.8100",
+    "yes_ask_dollars": "0.8400",
+    "yes_sub_title": "paiN",
+    "event_ticker": "KXCS2GAME-26DEC031700REDAPAIN",
+    "rules_primary": "If paiN wins the ESL Challenger League South America Cup #4 2026: RED Canids Academy vs. paiN CS2 match originally scheduled for Dec 3, 2026 at 5:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-pcific-ecw-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T11:30:00Z",
+   "outcomes": "[\"WRAITH PCIFIC\",\"ex-Copenhagen Wolves\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "101102188936830797482408985710093167241905050237629431521058245154511094837177",
+   "intl_meta": {
+    "token": "101102188936830797482408985710093167241905050237629431521058245154511094837177",
+    "intl_slug": "cs2-wraith-copenh1-2026-12-04",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-cs2-priv-mouzn-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T14:00:00Z",
+   "outcomes": "[\"PRIVATE\",\"MOUZ NXT\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "90207981574183354906570526130163583627250462648843112570679268726161221111027",
+   "intl_meta": {
+    "token": "90207981574183354906570526130163583627250462648843112570679268726161221111027",
+    "intl_slug": "cs2-priv-mouzn-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030900MOUZNPRIV-PRIV"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.7500",
+    "yes_ask_dollars": "0.7600",
+    "yes_sub_title": "PRIVATE",
+    "event_ticker": "KXCS2GAME-26DEC030900MOUZNPRIV",
+    "rules_primary": "If PRIVATE wins the ESL Challenger League Europe Cup #13 2026: MOUZ NXT vs. PRIVATE CS2 match originally scheduled for Dec 3, 2026 at 9:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-prtzn-sag-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T19:00:00Z",
+   "outcomes": "[\"PARTIZAN\",\"Spirit Academy Green\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "83600441413805215150587277532111245204281136956094712205491359283761179201349",
+   "intl_meta": {
+    "token": "83600441413805215150587277532111245204281136956094712205491359283761179201349",
+    "intl_slug": "cs2-prtzn-spi-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC021400SPIPRTZN-PRTZN"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.2400",
+    "yes_ask_dollars": "0.2600",
+    "yes_sub_title": "PARTIZAN",
+    "event_ticker": "KXCS2GAME-26DEC021400SPIPRTZN",
+    "rules_primary": "If PARTIZAN wins the ESEA Advanced Europe 2026: Spirit Academy Green vs. PARTIZAN CS2 match originally scheduled for Dec 2, 2026 at 2:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-rstr-staq-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T10:00:00Z",
+   "outcomes": "[\"Rooster\",\"Staqued\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "5966109401054998997766252120511505750428659574072349548296463820554172219620",
+   "intl_meta": {
+    "token": "5966109401054998997766252120511505750428659574072349548296463820554172219620",
+    "intl_slug": "cs2-rstr-staque-2026-12-04",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC040500STARSTR-RSTR"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.8800",
+    "yes_ask_dollars": "0.9000",
+    "yes_sub_title": "Rooster",
+    "event_ticker": "KXCS2GAME-26DEC040500STARSTR",
+    "rules_primary": "If Rooster wins the ESL Challenger League Oceania Cup#4 2026: Staqued vs. Rooster CS2 match originally scheduled for Dec 4, 2026 at 5:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-shin-chama-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T22:00:00Z",
+   "outcomes": "[\"ShindeN\",\"BORRACHEIROS\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "70248463374568912317882649172678953949025497976603608631917973974468756466792",
+   "intl_meta": {
+    "token": "70248463374568912317882649172678953949025497976603608631917973974468756466792",
+    "intl_slug": "cs2-shin-chama-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC031700CHAMASHIN-SHIN"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.8600",
+    "yes_ask_dollars": "0.8900",
+    "yes_sub_title": "ShindeN",
+    "event_ticker": "KXCS2GAME-26DEC031700CHAMASHIN",
+    "rules_primary": "If ShindeN wins the ESL Challenger League South America Cup #4 2026: BORRACHEIROS vs. ShindeN CS2 match originally scheduled for Dec 3, 2026 at 5:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-sinqu-aal-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T19:00:00Z",
+   "outcomes": "[\"SINQU\",\"Al Ahli\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "49995899107593825233880115797166517677455180028374639413077632123034336229841",
+   "intl_meta": {
+    "token": "49995899107593825233880115797166517677455180028374639413077632123034336229841",
+    "intl_slug": "cs2-sinqu-alahli-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC021400ALASIN-SIN"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.4600",
+    "yes_ask_dollars": "0.4700",
+    "yes_sub_title": "SINQU",
+    "event_ticker": "KXCS2GAME-26DEC021400ALASIN",
+    "rules_primary": "If SINQU wins the ESEA Advanced Europe 2026: Al Ahli vs. SINQU CS2 match originally scheduled for Dec 2, 2026 at 2:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-tdm-chama-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T22:30:00Z",
+   "outcomes": "[\"TROPA DO MICHA\",\"BORRACHEIROS\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "72898611832062630896538820507868127817075576383178301318913636739234977473386",
+   "intl_meta": {
+    "token": "72898611832062630896538820507868127817075576383178301318913636739234977473386",
+    "intl_slug": "cs2-tdm-chama-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 1,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC021730CHAMATDM-TDM"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.3400",
+    "yes_ask_dollars": "0.3700",
+    "yes_sub_title": "TROPA DO MICHA",
+    "event_ticker": "KXCS2GAME-26DEC021730CHAMATDM",
+    "rules_primary": "If TROPA DO MICHA wins the Gamers Club Liga S\u00e9rie A 2026: BORRACHEIROS vs. TROPA DO MICHA CS2 match originally scheduled for Dec 2, 2026 at 5:30 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-tdp-lco-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T22:00:00Z",
+   "outcomes": "[\"Turma do Pagode\",\"Low Cortisol\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "45565366010108251843781922462621621679221575611003373358281580205700605879781",
+   "intl_meta": {
+    "token": "45565366010108251843781922462621621679221575611003373358281580205700605879781",
+    "intl_slug": "cs2-tdp-lowcor1-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC031700LOWTDP-TDP"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.5400",
+    "yes_ask_dollars": "0.5800",
+    "yes_sub_title": "Turma do Pagode",
+    "event_ticker": "KXCS2GAME-26DEC031700LOWTDP",
+    "rules_primary": "If Turma do Pagode wins the ESL Challenger League South America Cup #4 2026: Low Cortisol vs. Turma do Pagode CS2 match originally scheduled for Dec 3, 2026 at 5:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-ts-nemi-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T04:00:00Z",
+   "outcomes": "[\"Spirit\",\"Nemiga\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "113206882024927120336252111023379136260837033044633251145534349955532238327533",
+   "intl_meta": {
+    "token": "113206882024927120336252111023379136260837033044633251145534349955532238327533",
+    "intl_slug": "cs2-ts7-nemi1-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC022300NEMITS-TS"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.7300",
+    "yes_ask_dollars": "0.7400",
+    "yes_sub_title": "Spirit",
+    "event_ticker": "KXCS2GAME-26DEC022300NEMITS",
+    "rules_primary": "If Spirit wins the PGL Major Singapore 2026: Nemiga vs. Spirit CS2 match originally scheduled for Dec 2, 2026 at 11:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-ttbs-sta-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T09:00:00Z",
+   "outcomes": "[\"Teletubisie\",\"STATE\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "93498827685195211663967240143870804456053627287544821286367234951164004450260",
+   "intl_meta": {
+    "token": "93498827685195211663967240143870804456053627287544821286367234951164004450260",
+    "intl_slug": "cs2-ttbs-sta6-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-cs2-vit-ast-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T09:00:00Z",
+   "outcomes": "[\"Vitality\",\"Astralis\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "19771273382943805323764445930340782872490195827744633429369113194228458465141",
+   "intl_meta": {
+    "token": "19771273382943805323764445930340782872490195827744633429369113194228458465141",
+    "intl_slug": "cs2-vit-ast10-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030400ASTVIT-VIT"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.8400",
+    "yes_ask_dollars": "0.8500",
+    "yes_sub_title": "Vitality",
+    "event_ticker": "KXCS2GAME-26DEC030400ASTVIT",
+    "rules_primary": "If Vitality wins the PGL Major Singapore 2026: Astralis vs. Vitality CS2 match originally scheduled for Dec 3, 2026 at 4:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-voca-wg-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T02:00:00Z",
+   "outcomes": "[\"Voca\",\"Wanted Goons\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "114447866889773676114988038835053731550485290197075290120546318324226039801448",
+   "intl_meta": {
+    "token": "114447866889773676114988038835053731550485290197075290120546318324226039801448",
+    "intl_slug": "cs2-voc-wg-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC032100WGVOC-VOC"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.9200",
+    "yes_ask_dollars": "0.9400",
+    "yes_sub_title": "Voca",
+    "event_ticker": "KXCS2GAME-26DEC032100WGVOC",
+    "rules_primary": "If Voca wins the ESL Challenger League North America Cup #4 2026: Wanted Goons vs. Voca CS2 match originally scheduled for Dec 3, 2026 at 9:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-yota-the-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T14:00:00Z",
+   "outcomes": "[\"YOTA\",\"The Huns Esports\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "7737615338289165639886885116375234395246749319603000686440198001271365962409",
+   "intl_meta": {
+    "token": "7737615338289165639886885116375234395246749319603000686440198001271365962409",
+    "intl_slug": "cs2-yota-the9-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030900THEYOTA-YOTA"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.2400",
+    "yes_ask_dollars": "0.8600",
+    "yes_sub_title": "YOTA",
+    "event_ticker": "KXCS2GAME-26DEC030900THEYOTA",
+    "rules_primary": "If YOTA wins the ESL Challenger League Asia Cup #4 2026: The Huns Esports vs. YOTA CS2 match originally scheduled for Dec 3, 2026 at 9:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-zotix-bang-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T19:00:00Z",
+   "outcomes": "[\"ZOTIX\",\"BANGARANGA\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "72275513730479890992910822188365410135431170689621960471341730982255922923023",
+   "intl_meta": {
+    "token": "72275513730479890992910822188365410135431170689621960471341730982255922923023",
+    "intl_slug": "cs2-zotix-bangar-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC021400BANZOTIX-ZOTIX"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.5100",
+    "yes_ask_dollars": "0.5300",
+    "yes_sub_title": "ZOTIX",
+    "event_ticker": "KXCS2GAME-26DEC021400BANZOTIX",
+    "rules_primary": "If ZOTIX wins the ESEA Advanced Europe 2026: BANGARANGA vs. ZOTIX CS2 match originally scheduled for Dec 2, 2026 at 2:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-cs2-zyl-anv-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T10:00:00Z",
+   "outcomes": "[\"Zylic Gaming\",\"Animus Victoria\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "66963507259907814231336260266428823576441289910265789245708002031004363592301",
+   "intl_meta": {
+    "token": "66963507259907814231336260266428823576441289910265789245708002031004363592301",
+    "intl_slug": "cs2-zyl-anv-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXCS2GAME-26DEC030500ANIZYL-ZYL"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.2500",
+    "yes_ask_dollars": "0.7500",
+    "yes_sub_title": "Zylic Gaming",
+    "event_ticker": "KXCS2GAME-26DEC030500ANIZYL",
+    "rules_primary": "If Zylic Gaming wins the ESL Challenger League Oceania Cup#4 2026: Animus Victoria vs. Zylic Gaming CS2 match originally scheduled for Dec 3, 2026 at 5:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-dota2-1win-fro-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T14:30:00Z",
+   "outcomes": "[\"1win\",\"Froglings\"]",
+   "period": "Game 3",
+   "score": "1-1",
+   "intl_token": "27906577191263939246873079395978549567369922471854708552149671538114870104879",
+   "intl_meta": {
+    "token": "27906577191263939246873079395978549567369922471854708552149671538114870104879",
+    "intl_slug": "dota2-1win-frogli-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXDOTA2GAME-26DEC020930FRO1WIN-1WIN"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.6800",
+    "yes_ask_dollars": "0.7000",
+    "yes_sub_title": "1win",
+    "event_ticker": "KXDOTA2GAME-26DEC020930FRO1WIN",
+    "rules_primary": "If 1win wins the DreamLeague 2026: Froglings vs. 1win Dota 2 match originally scheduled for Dec 2, 2026 at 9:30 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-dota2-4iki-tsea-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T15:00:00Z",
+   "outcomes": "[\"4ikibamboni\",\"Team Synapse\"]",
+   "period": "",
+   "score": "0-0",
+   "intl_token": "53760405331890738115077270410898002173162532364793785951103634210786452478269",
+   "intl_meta": {
+    "token": "53760405331890738115077270410898002173162532364793785951103634210786452478269",
+    "intl_slug": "dota2-4iki-synaps-2026-11-28",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-dota2-aur-pla-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T19:00:00Z",
+   "outcomes": "[\"Aurora\",\"PlayTime\"]",
+   "period": "",
+   "score": "0-0",
+   "intl_token": "72824538604941352991124458004672439430456868192055154749031540066604865063696",
+   "intl_meta": {
+    "token": "72824538604941352991124458004672439430456868192055154749031540066604865063696",
+    "intl_slug": "dota2-aur1-playti-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXDOTA2GAME-26DEC021300PLATAUR-AUR"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.9000",
+    "yes_ask_dollars": "0.9100",
+    "yes_sub_title": "Aurora",
+    "event_ticker": "KXDOTA2GAME-26DEC021300PLATAUR",
+    "rules_primary": "If Aurora wins the DreamLeague 2026: PlayTime vs. Aurora Dota 2 match originally scheduled for Dec 2, 2026 at 1:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-dota2-liquid-ch-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T18:00:00Z",
+   "outcomes": "[\"Team Liquid\",\"CyberHero\"]",
+   "period": "Game 1",
+   "score": "0-0",
+   "intl_token": "38338836815377956935064561473751218130971735406489946171153609401172305963362",
+   "intl_meta": {
+    "token": "38338836815377956935064561473751218130971735406489946171153609401172305963362",
+    "intl_slug": "dota2-liquid-ch1-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXDOTA2GAME-26DEC021300CHLIQUID-LIQUID"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.9100",
+    "yes_ask_dollars": "0.9300",
+    "yes_sub_title": "Team Liquid",
+    "event_ticker": "KXDOTA2GAME-26DEC021300CHLIQUID",
+    "rules_primary": "If Team Liquid wins the DreamLeague 2026: CyberHero vs. Team Liquid Dota 2 match originally scheduled for Dec 2, 2026 at 1:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-dota2-navi-yes-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T18:00:00Z",
+   "outcomes": "[\"Natus Vincere\",\"Yellow Submarine\"]",
+   "period": "Game 1",
+   "score": "0-0",
+   "intl_token": "96679909188840908172535045721255362136911507088594861675086984592152544194319",
+   "intl_meta": {
+    "token": "96679909188840908172535045721255362136911507088594861675086984592152544194319",
+    "intl_slug": "dota2-navi-yes-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXDOTA2GAME-26DEC021300YESNAVI-NAVI"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.8700",
+    "yes_ask_dollars": "0.8800",
+    "yes_sub_title": "Natus Vincere",
+    "event_ticker": "KXDOTA2GAME-26DEC021300YESNAVI",
+    "rules_primary": "If Natus Vincere wins the DreamLeague 2026: Yellow Submarine vs. Natus Vincere Dota 2 match originally scheduled for Dec 2, 2026 at 1:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-dota2-pari-lynx-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T18:15:00Z",
+   "outcomes": "[\"PARIVISION\",\"Team Lynx\"]",
+   "period": "",
+   "score": "0-0",
+   "intl_token": "86187227132050758094856141546196597313411285455638117692175824656777460199299",
+   "intl_meta": {
+    "token": "86187227132050758094856141546196597313411285455638117692175824656777460199299",
+    "intl_slug": "dota2-pari-lynx-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXDOTA2GAME-26DEC021300LYNXPARI-PARI"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.9600",
+    "yes_ask_dollars": "0.9900",
+    "yes_sub_title": "PARIVISION",
+    "event_ticker": "KXDOTA2GAME-26DEC021300LYNXPARI",
+    "rules_primary": "If PARIVISION wins the DreamLeague 2026: Team Lynx vs. PARIVISION Dota 2 match originally scheduled for Dec 2, 2026 at 1:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-dota2-z10-tsea-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T18:00:00Z",
+   "outcomes": "[\"Zero Tenacity\",\"Team Synapse\"]",
+   "period": "Game 1",
+   "score": "0-0",
+   "intl_token": "49537416679018846408263249496931502385616281045023455511755559205096557896510",
+   "intl_meta": {
+    "token": "49537416679018846408263249496931502385616281045023455511755559205096557896510",
+    "intl_slug": "dota2-z10-synaps-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXDOTA2GAME-26DEC021300SYNZ10-Z10"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.4100",
+    "yes_ask_dollars": "0.4700",
+    "yes_sub_title": "Zero Tenacity",
+    "event_ticker": "KXDOTA2GAME-26DEC021300SYNZ10",
+    "rules_primary": "If Zero Tenacity wins the Esports Pro Circuit  2026: Team Synapse vs. Zero Tenacity Dota 2 match originally scheduled for Dec 2, 2026 at 1:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-valorant-9z-uw-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T19:00:00Z",
+   "outcomes": "[\"9z Team\",\"University War\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "21661452262162296190854309111229646817905179951505233192333481042678275827539",
+   "intl_meta": {
+    "token": "21661452262162296190854309111229646817905179951505233192333481042678275827539",
+    "intl_slug": "val-9z-uw1-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-valorant-bbb-che-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T22:00:00Z",
+   "outcomes": "[\"Contra\",\"Chivas Esports\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "96251061931529796936759895795034279368558307479174732216082884392202023773568",
+   "intl_meta": {
+    "token": "96251061931529796936759895795034279368558307479174732216082884392202023773568",
+    "intl_slug": "val-bbb-che1-2026-12-04",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXVALORANTGAME-26DEC041700CHEBBB-BBB"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.5600",
+    "yes_ask_dollars": "0.6200",
+    "yes_sub_title": "Contra",
+    "event_ticker": "KXVALORANTGAME-26DEC041700CHEBBB",
+    "rules_primary": "If Contra wins the VCT Americas Kickoff: LATAM North - Qualifier 2027: Chivas Esports vs. Contra Valorant match originally scheduled for Dec 4, 2026 at 5:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-valorant-ele-2game-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T20:00:00Z",
+   "outcomes": "[\"Elevate\",\"2GAME Esports\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "33706667808525427660662410699236830103479562880931885129532035908774651191202",
+   "intl_meta": {
+    "token": "33706667808525427660662410699236830103479562880931885129532035908774651191202",
+    "intl_slug": "val-ele-2game-2026-12-04",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXVALORANTGAME-26DEC0415002GAMEELE-ELE"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.2900",
+    "yes_ask_dollars": "0.3300",
+    "yes_sub_title": "Elevate",
+    "event_ticker": "KXVALORANTGAME-26DEC0415002GAMEELE",
+    "rules_primary": "If Elevate wins the VCT Americas Kickoff: Brazil Qualifier 2027: 2GAME Esports vs. Elevate Valorant match originally scheduled for Dec 4, 2026 at 3:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-valorant-ell-amr-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T22:00:00Z",
+   "outcomes": "[\"EL LEGADO\",\"ARG.MIX\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "33116810760197932977606467867827735731436993886813552609032717309007579872528",
+   "intl_meta": {
+    "token": "33116810760197932977606467867827735731436993886813552609032717309007579872528",
+    "intl_slug": "val-ell-argmix-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXVALORANTGAME-26DEC031700ARGELL-ELL"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.7100",
+    "yes_ask_dollars": "0.7400",
+    "yes_sub_title": "EL LEGADO",
+    "event_ticker": "KXVALORANTGAME-26DEC031700ARGELL",
+    "rules_primary": "If EL LEGADO wins the VCT Americas Kickoff: LATAM South - Qualifier 2027: ARG.MIX vs. EL LEGADO Valorant match originally scheduled for Dec 3, 2026 at 5:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-valorant-gs-ff-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T17:00:00Z",
+   "outcomes": "[\"Galatasaray Esports\",\"Fire Flux Esports\"]",
+   "period": "Map 2",
+   "score": "1-0",
+   "intl_token": "31914934040365453230895207838462692544548260004104079581885146245464985054656",
+   "intl_meta": {
+    "token": "31914934040365453230895207838462692544548260004104079581885146245464985054656",
+    "intl_slug": "val-gs4-ff3-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": -600,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXVALORANTGAME-26DEC021230FIREGS-GS"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.9900",
+    "yes_ask_dollars": "1.0000",
+    "yes_sub_title": "Galatasaray Esports",
+    "event_ticker": "KXVALORANTGAME-26DEC021230FIREGS",
+    "rules_primary": "If Galatasaray Esports wins the VCT EMEA Kickoff: T\u00fcrkiye - Qualifier 2027: Fire Flux Esports vs. Galatasaray Esports Valorant match originally scheduled for Dec 2, 2026 at 12:30 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-valorant-krx-tgo-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T08:00:00Z",
+   "outcomes": "[\"Kiwoom DRX\",\"ToBe Gaming\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "59652684302274800862477671190070375084493258322787142473453615323541880138082",
+   "intl_meta": {
+    "token": "59652684302274800862477671190070375084493258322787142473453615323541880138082",
+    "intl_slug": "val-drx1-tobega-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-valorant-leo-feo-2026-12-05",
+   "type": "esports_match_winner",
+   "start": "2026-12-05T01:00:00Z",
+   "outcomes": "[\"Leones\",\"Fuego\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "46316182258687166786712047977923149923056278257421514934374927840598940466440",
+   "intl_meta": {
+    "token": "46316182258687166786712047977923149923056278257421514934374927840598940466440",
+    "intl_slug": "val-leones-feo-2026-12-04",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXVALORANTGAME-26DEC042000FEOLEO-LEO"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.6300",
+    "yes_ask_dollars": "0.7800",
+    "yes_sub_title": "Leones",
+    "event_ticker": "KXVALORANTGAME-26DEC042000FEOLEO",
+    "rules_primary": "If Leones wins the VCT Americas Kickoff: LATAM North - Qualifier 2027: Fuego vs. Leones Valorant match originally scheduled for Dec 4, 2026 at 8:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-valorant-mir-cgn-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T18:30:00Z",
+   "outcomes": "[\"MIR\",\"CGN Esports\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "23599433396907450062524302056977792072658782034279265281544652768916534459492",
+   "intl_meta": {
+    "token": "23599433396907450062524302056977792072658782034279265281544652768916534459492",
+    "intl_slug": "val-mir-cgn-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXVALORANTGAME-26DEC031330CGNMIR-MIR"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.2600",
+    "yes_ask_dollars": "0.2800",
+    "yes_sub_title": "MIR",
+    "event_ticker": "KXVALORANTGAME-26DEC031330CGNMIR",
+    "rules_primary": "If MIR wins the VCT EMEA Kickoff: Europe - Qualifier 2027: CGN Esports vs. MIR Valorant match originally scheduled for Dec 3, 2026 at 1:30 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-valorant-navij-f9-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T16:00:00Z",
+   "outcomes": "[\"NAVI Junior\",\"F9 EICAR\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "91581963567656034103175622386704729515521129535676165176161198487471494038741",
+   "intl_meta": {
+    "token": "91581963567656034103175622386704729515521129535676165176161198487471494038741",
+    "intl_slug": "val-navij-f9-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-valorant-next-maf-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T23:00:00Z",
+   "outcomes": "[\"NEXT \",\"Mafiosos\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "104087124057128396054163468728685991759763291697021203762590097963145796517449",
+   "intl_meta": {
+    "token": "104087124057128396054163468728685991759763291697021203762590097963145796517449",
+    "intl_slug": "val-next-mafios-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXVALORANTGAME-26DEC031800NEXTMAF-NEXT"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.5200",
+    "yes_ask_dollars": "0.5500",
+    "yes_sub_title": "NEXT",
+    "event_ticker": "KXVALORANTGAME-26DEC031800NEXTMAF",
+    "rules_primary": "If NEXT wins the VCT Americas Kickoff: Brazil Qualifier 2027: NEXT vs. Mafiosos Valorant match originally scheduled for Dec 3, 2026 at 6:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-valorant-noa-att-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T10:00:00Z",
+   "outcomes": "[\"Not Outdone Anywhere\",\"30 Attack\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "90297397365307451528709428308361013672289205736816536575946216035292429607625",
+   "intl_meta": {
+    "token": "90297397365307451528709428308361013672289205736816536575946216035292429607625",
+    "intl_slug": "val-notout-30atta-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXVALORANTGAME-26DEC030500ATTNOT-NOT"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.6000",
+    "yes_ask_dollars": "0.6600",
+    "yes_sub_title": "Not Outdone Anywhere",
+    "event_ticker": "KXVALORANTGAME-26DEC030500ATTNOT",
+    "rules_primary": "If Not Outdone Anywhere wins the VCT Pacific Kickoff: Korea Closed Qualifier 2027: 30 Attack vs. Not Outdone Anywhere Valorant match originally scheduled for Dec 3, 2026 at 5:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-valorant-ns-var-2026-12-04",
+   "type": "esports_match_winner",
+   "start": "2026-12-04T08:00:00Z",
+   "outcomes": "[\"Nongshim RedForce\",\"VARREL\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "1392236483458294279936446290577211752245981366752300466861205580307679701853",
+   "intl_meta": {
+    "token": "1392236483458294279936446290577211752245981366752300466861205580307679701853",
+    "intl_slug": "val-ns1-var-2026-12-04",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXVALORANTGAME-26DEC040300VARNS-NS"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.5000",
+    "yes_ask_dollars": "0.6800",
+    "yes_sub_title": "Nongshim RedForce",
+    "event_ticker": "KXVALORANTGAME-26DEC040300VARNS",
+    "rules_primary": "If Nongshim RedForce wins the VCT Pacific Kickoff: Korea Closed Qualifier 2027: VARREL vs. Nongshim RedForce Valorant match originally scheduled for Dec 4, 2026 at 3:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-valorant-nv-cou-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T00:30:00Z",
+   "outcomes": "[\"Team Envy\",\"counterfeit\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "39744623871189279193415409226743793601976726437421101779470152209238202881278",
+   "intl_meta": {
+    "token": "39744623871189279193415409226743793601976726437421101779470152209238202881278",
+    "intl_slug": "val-nv2-counte-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXVALORANTGAME-26DEC021930NVCOU-NV"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.6500",
+    "yes_ask_dollars": "0.6600",
+    "yes_sub_title": "Team Envy",
+    "event_ticker": "KXVALORANTGAME-26DEC021930NVCOU",
+    "rules_primary": "If Team Envy wins the VCT Americas Kickoff: North America Qualifier 2027: Team Envy vs. counterfeit Valorant match originally scheduled for Dec 2, 2026 at 7:30 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-valorant-oafs-qor-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T22:00:00Z",
+   "outcomes": "[\"Oafs\",\"QoR\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "72133690890889164184858396189761212247041981871518204052717277955086336998346",
+   "intl_meta": {
+    "token": "72133690890889164184858396189761212247041981871518204052717277955086336998346",
+    "intl_slug": "val-oafs-qor-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXVALORANTGAME-26DEC021700QOROAFS-OAFS"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.6600",
+    "yes_ask_dollars": "0.6900",
+    "yes_sub_title": "Oafs",
+    "event_ticker": "KXVALORANTGAME-26DEC021700QOROAFS",
+    "rules_primary": "If Oafs wins the VCT Americas Kickoff: North America Qualifier 2027: QoR vs. Oafs Valorant match originally scheduled for Dec 2, 2026 at 5:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-valorant-sge-mdr-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T16:00:00Z",
+   "outcomes": "[\"Eintracht Frankfurt\",\"Mandatory\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "41383189426946603278599661853302832783676091426211309758161109905550635421287",
+   "intl_meta": {
+    "token": "41383189426946603278599661853302832783676091426211309758161109905550635421287",
+    "intl_slug": "val-sge-mdr-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXVALORANTGAME-26DEC031100MDRSGE-SGE"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.5300",
+    "yes_ask_dollars": "0.5400",
+    "yes_sub_title": "Eintracht Frankfurt",
+    "event_ticker": "KXVALORANTGAME-26DEC031100MDRSGE",
+    "rules_primary": "If Eintracht Frankfurt wins the VCT EMEA Kickoff: Europe - Qualifier 2027: Mandatory vs. Eintracht Frankfurt Valorant match originally scheduled for Dec 3, 2026 at 11:00 AM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-valorant-srb-wld-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T00:30:00Z",
+   "outcomes": "[\"Shopify Rebellion Black\",\"Wildcard\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "93154573862240671336870004244692084761974269967401207647284831409355154429307",
+   "intl_meta": {
+    "token": "93154573862240671336870004244692084761974269967401207647284831409355154429307",
+    "intl_slug": "val-srb-wld-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-valorant-tse-w7m-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T20:00:00Z",
+   "outcomes": "[\"Team Solid\",\"Fluxo W7M\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "69304801144234621010499575527009011888249893651192665237022059956475922069338",
+   "intl_meta": {
+    "token": "69304801144234621010499575527009011888249893651192665237022059956475922069338",
+    "intl_slug": "val-ts-w7m-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXVALORANTGAME-26DEC031500TSW7M-TS"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.5900",
+    "yes_ask_dollars": "0.6300",
+    "yes_sub_title": "Team Solid",
+    "event_ticker": "KXVALORANTGAME-26DEC031500TSW7M",
+    "rules_primary": "If Team Solid wins the VCT Americas Kickoff: Brazil Qualifier 2027: Team Solid vs. Fluxo W7M Valorant match originally scheduled for Dec 3, 2026 at 3:00 PM EST, then the market resolves to Yes."
+   }
+  },
+  {
+   "slug": "aec-valorant-ucam-bar-2026-12-03",
+   "type": "esports_match_winner",
+   "start": "2026-12-03T18:30:00Z",
+   "outcomes": "[\"UCAM Esports Club\",\"Bar\u00e7a eSports\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "33627259954083079733619545047433395537923716664043184914539837977178379508575",
+   "intl_meta": {
+    "token": "33627259954083079733619545047433395537923716664043184914539837977178379508575",
+    "intl_slug": "val-ucam-bar-2026-12-03",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "why": "no_unique_match"
+   }
+  },
+  {
+   "slug": "aec-valorant-yfp-c9-2026-12-02",
+   "type": "esports_match_winner",
+   "start": "2026-12-02T22:00:00Z",
+   "outcomes": "[\"YFP Gaming\",\"Cloud9\"]",
+   "period": "NS",
+   "score": null,
+   "intl_token": "22775510751219297638636096724029969704217448742060212010176152062249366932948",
+   "intl_meta": {
+    "token": "22775510751219297638636096724029969704217448742060212010176152062249366932948",
+    "intl_slug": "val-yfp-c9-2026-12-02",
+    "how": "pandascore_id",
+    "bo": 3,
+    "start_diff_s": 0,
+    "swapped": false
+   },
+   "kalshi": {
+    "ticker": "KXVALORANTGAME-26DEC021700C9YFP-YFP"
+   },
+   "kalshi_quote": {
+    "yes_bid_dollars": "0.3800",
+    "yes_ask_dollars": "0.4100",
+    "yes_sub_title": "YFP Gaming",
+    "event_ticker": "KXVALORANTGAME-26DEC021700C9YFP",
+    "rules_primary": "If YFP Gaming wins the VCT Americas Kickoff: North America Qualifier 2027: Cloud9 vs. YFP Gaming Valorant match originally scheduled for Dec 2, 2026 at 5:00 PM EST, then the market resolves to Yes."
+   }
+  }
+ ]
+}

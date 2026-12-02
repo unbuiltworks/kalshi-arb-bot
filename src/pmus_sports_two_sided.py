@@ -8927,6 +8927,17 @@ class Engine:
             log("place_refused_shutdown", slug=slug, side=side, px=px,
                 qty=qty, stage=stage)
             return
+        # PMUS_ESPORTS_FAIR_MAP (mapping + fair logging only): no esports
+        # order of any stage is admitted while it is on (None when off)
+        from src import pmus_sports_xv as _XV
+        _eb = _XV.esports_order_block(slug, is_esports(
+            slug, (getattr(self.v, "states", {}) or {}).get(slug)))
+        if _eb:
+            log("place_refused_esports", slug=slug, side=side, px=px,
+                qty=qty, stage=stage, why=_eb,
+                label="esports mapping/fair is logging only: nothing was "
+                      "sent")
+            return
         ls = getattr(self, "lease", None)
         if ls is not None and not ls.held():
             log("place_refused_writer_lease", slug=slug, side=side, px=px,
