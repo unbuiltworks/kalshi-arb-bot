@@ -167,6 +167,9 @@ class KalshiFair:
         self.list_ttl, self.poll_s, self.batch = list_ttl_s, poll_s, batch
         self._lists: Dict[str, Any] = {}
         self.top: Dict[str, Dict[str, Any]] = {}
+        #: ticker -> clock time its (bid, ask) last CHANGED (first seen
+        #: counts as a change). top[...]["t"] is the time of our last poll.
+        self.chg: Dict[str, float] = {}
         self.want: set = set()
         self.stop = False
         self.stats = {"polls": 0, "errors": 0, "last_err": None}
@@ -207,7 +210,12 @@ class KalshiFair:
                 continue
             if km.get("status") not in (None, "active", "open"):
                 continue
-            self.top[str(km["ticker"])] = {"bid": b, "ask": a, "t": now}
+            tk = str(km["ticker"])
+            prev = self.top.get(tk)
+            if not prev or prev["bid"] != b or prev["ask"] != a or \
+                    tk not in self.chg:
+                self.chg[tk] = now
+            self.top[tk] = {"bid": b, "ask": a, "t": now}
 
     def poll_once(self) -> None:
         with self._lock:

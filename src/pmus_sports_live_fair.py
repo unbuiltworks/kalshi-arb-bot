@@ -29,6 +29,14 @@ cancels never consult this module):
   * half-width = half the primary spread + PMUS_LIVE_FAIR_BASE_HALF +
     PMUS_LIVE_FAIR_DRIFT_PER_S x primary age + disagreement;
   * with PMUS_LIVE_FAIR_REQUIRE_CONFIRM=1 a second source must agree.
+
+KALSHI FRESHNESS (2 Dec 2026). A Kalshi reading's `age_s` is the time since
+our last successful POLL; `chg_age_s` (logged in by_source) is the time
+since its price last CHANGED. Default unchanged: a Kalshi disagreement
+refuses. Only with PMUS_LIVE_FAIR_KALSHI_STALE_S=N (default 0 = off): a
+Kalshi CONFIRMING reading unchanged for >= N s while the intl mid moved
+>= PMUS_LIVE_FAIR_KALSHI_STALE_MOVE (default 0.01) over that period is
+marked stale_ignored and neither widens nor refuses the intl fair.
 """
 from __future__ import annotations
 
@@ -87,11 +95,15 @@ def _reading_ok(r: Optional[Mapping[str, Any]], c: Mapping[str, Any]
 
 def combine(readings: Mapping[str, Optional[Mapping[str, Any]]],
             order: Optional[Iterable[str]] = None,
-            c: Optional[Mapping[str, Any]] = None
+            c: Optional[Mapping[str, Any]] = None,
+            stale: Optional[Iterable[str]] = None
             ) -> Dict[str, Any]:
     """PURE. readings: source -> {'bid','ask','age_s'} (YES side) or None.
     Returns {'ok': True, 'p','lo','hi','source','by_source',...} or
-    {'ok': False, 'why', 'by_source'}."""
+    {'ok': False, 'why', 'by_source'}. `stale` (default none): CONFIRMING
+    sources whose content is judged stale (PMUS_LIVE_FAIR_KALSHI_STALE_S);
+    they neither widen nor refuse. A stale source that is the primary is
+    used as before."""
     c = dict(cfg(), **(c or {}))
     order = list(order if order is not None else sources())
     by: Dict[str, Any] = {}
@@ -102,12 +114,22 @@ def combine(readings: Mapping[str, Optional[Mapping[str, Any]]],
             "mid": str(g["mid"]), "spread": str(g["spread"]),
             "age_s": round(g["age_s"], 1)}
         if g is not None:
+            ca = (readings.get(s) or {}).get("chg_age_s")
+            if ca is not None:
+                by[s]["chg_age_s"] = round(float(ca), 1)
             good.append((s, g))
     if not good:
         return {"ok": False, "why": "live_fair_no_fresh_source",
                 "by_source": by}
     src, pg = good[0]
     p = pg["mid"]
+    if stale:
+        stale = set(stale)
+        for s_, _g in good[1:]:
+            if s_ in stale:
+                by[s_]["stale_ignored"] = True
+        good = [good[0]] + [(s_, g_) for s_, g_ in good[1:]
+                            if s_ not in stale]
     dis = max([abs(g["mid"] - p) for _s, g in good[1:]] or [D(0)])
     if dis > c["max_disagree"]:
         return {"ok": False, "why": "live_fair_disagree",
@@ -224,8 +246,13 @@ class KalshiRef:
         q = self.kf.top.get(tk) if tk else None
         if not q:
             return None
-        return {"bid": q["bid"], "ask": q["ask"],
-                "age_s": max(0.0, self.clock() - q["t"])}
+        out = {"bid": q["bid"], "ask": q["ask"],
+               "age_s": max(0.0, self.clock() - q["t"])}
+        tc = getattr(self.kf, "chg", {}).get(tk)
+        if tc is not None:
+            # since the price last CHANGED (age_s is since our last poll)
+            out["chg_age_s"] = max(0.0, self.clock() - tc)
+        return out
 
     def resolve_once(self) -> None:
         with self._lock:
@@ -301,6 +328,8 @@ class LiveFair:
         #: fair an order was priced from is when the order leaves)
         self.last_t: Dict[str, float] = {}
         self.stats = {"ok": 0, "refused": 0}
+        #: PMUS_LIVE_FAIR_KALSHI_STALE_S only: slug -> [(wall t, intl mid)]
+        self._ihist: Dict[str, List[tuple]] = {}
 
     def readings(self, slug: str) -> Dict[str, Any]:
         out: Dict[str, Any] = {}
@@ -312,9 +341,44 @@ class LiveFair:
                 out[s] = self.kalshi.reading(slug)
         return out
 
+    def _kalshi_stale(self, slug: str, rd: Mapping[str, Any],
+                      now: float) -> Optional[set]:
+        """PMUS_LIVE_FAIR_KALSHI_STALE_S=N (default 0 = off): {'kalshi'}
+        when the Kalshi price has not CHANGED for >= N s while the intl mid
+        moved >= PMUS_LIVE_FAIR_KALSHI_STALE_MOVE (default 0.01) over that
+        same period (measured on this object's own per-step intl history);
+        else None. Off -> None and no history is kept."""
+        n = float(_envd("PMUS_LIVE_FAIR_KALSHI_STALE_S", "0"))
+        if n <= 0:
+            return None
+        h = self._ihist.setdefault(slug, [])
+        g = _reading_ok(rd.get("intl"), cfg())
+        if g is not None:
+            h.append((now, g["mid"]))
+        keep = max(n, 600.0)
+        while h and now - h[0][0] > keep:
+            h.pop(0)
+        if len(h) > 2000:
+            del h[:len(h) - 2000]
+        k = rd.get("kalshi") or {}
+        ca = k.get("chg_age_s")
+        if g is None or ca is None or float(ca) < n:
+            return None
+        win = [m for t_, m in h if now - t_ <= float(ca)]
+        if not win or max(win) - min(win) < _envd(
+                "PMUS_LIVE_FAIR_KALSHI_STALE_MOVE", "0.01"):
+            return None
+        return {"kalshi"}
+
     def band(self, slug: str) -> Optional[Dict[str, Any]]:
         from src import pmus_directional_alloc as DA
-        got = combine(self.readings(slug))
+        rd = self.readings(slug)
+        stale = self._kalshi_stale(slug, rd, time.time())
+        got = combine(rd, stale=stale)
+        if stale and (got.get("by_source") or {}).get("kalshi", {}) and \
+                got["by_source"]["kalshi"].get("stale_ignored"):
+            self.stats["kalshi_stale_ignored"] = \
+                self.stats.get("kalshi_stale_ignored", 0) + 1
         self.last[slug] = got
         self.last_t[slug] = time.time()
         self._log(slug, got)

@@ -111,7 +111,8 @@ def test_kalshi_ref_reading_and_age():
     kr.poll_once()
     clock[0] += 4
     rd = kr.reading("aec-nfl-ten-jax-2026-11-29")
-    assert rd == {"bid": 0.10, "ask": 0.11, "age_s": 4.0}
+    # chg_age_s: since the Kalshi price last changed (2 Dec freshness)
+    assert rd == {"bid": 0.10, "ask": 0.11, "age_s": 4.0, "chg_age_s": 4.0}
 
 
 def test_flag_off_builds_nothing(monkeypatch):

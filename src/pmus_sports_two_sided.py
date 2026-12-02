@@ -2181,6 +2181,22 @@ BEST_BID_ACQ_FRESH_FAIR = os.getenv("PMUS_BEST_BID_ACQ_FRESH_FAIR",
                                     "0").strip() == "1"
 BEST_BID_ACQ_SKIP_NOT_CHEAP = os.getenv("PMUS_BEST_BID_ACQ_SKIP_NOT_CHEAP",
                                         "0").strip() == "1"
+# PMUS_BEST_BID_INTL_RECHECK (default 0 = OFF; favourite simple profile
+# only; fair freshness review 2 Dec 2026). The intl socket's move hook
+# (drain_intl_events -> _intl_check) re-judged only `two_sided_extend`
+# orders when inventory was unbalanced, so a resting best-bid / ladder bid
+# waited for the next engine step (~5.5 s) to be re-checked against the
+# moved fair (none of the 79 MIN-POR ladder bids were covered). With this
+# flag, every intl move re-computes the fair FROM MEMORY (the same
+# rn1_directional_prob the step uses; no request) and each resting bid in
+# the market is re-run through the unchanged admission (_bb_admit). A bid
+# that now fails is CANCELLED through the existing _cancel_legs path --
+# never replaced, never a taker; the next step decides as before. Kept: a
+# bid that pairs held inventory inside the pair cap (risk-reducing, the
+# same exemption as the step's reconcile), and everything when there is no
+# fair now (the step's fail-closed reconcile handles that).
+BEST_BID_INTL_RECHECK = os.getenv("PMUS_BEST_BID_INTL_RECHECK",
+                                  "0").strip() == "1"
 # PMUS_BEST_BID_ACQ_AVGDOWN_EDGE (default unset = OFF, simple profile only;
 # MIN-POR 2 Dec reconstruction): a same-side bid priced BELOW the average
 # cost already held on that side (averaging down) is admitted only when the
@@ -5188,6 +5204,8 @@ class Engine:
         mk = self.b.d["markets"].get(slug)
         if not mk or mk.get("done") or CR.is_crypto_market(slug, mk):
             return
+        if BEST_BID_INTL_RECHECK:
+            self._bb_intl_recheck(slug, mk, t0)
         if D(mk["pos"]["YES"]) != D(mk["pos"]["NO"]):
             # unbalanced: completions are never guarded; an EXTEND is
             ext = [(oid, o) for oid, o in mk["orders"].items()
@@ -5223,6 +5241,57 @@ class Engine:
         log("intl_guard_pull", slug=slug, legs={k: str(x) for k, x in
                                                legs.items()}, **v)
         self._pull(slug, "intl_guard:" + v["why"], t0)
+
+    def _bb_intl_recheck(self, slug: str, mk: Dict[str, Any],
+                         t0: float) -> int:
+        """PMUS_BEST_BID_INTL_RECHECK (see the flag): cancel the resting
+        best-bid bids whose admission fails on the fair recomputed now from
+        memory. Returns the number cancelled. Never places anything."""
+        if not (BEST_BID_MODE and _bb_simple()):
+            return 0
+        opens = [(oid, o) for oid, o in mk["orders"].items()
+                 if o.get("open")]
+        if not opens:
+            return 0
+        st = self.__dict__.setdefault("_bb_irc_stats", {
+            "checks": 0, "no_fair": 0, "cancelled": 0, "kept_pairing": 0})
+        st["checks"] += 1
+        prob = self.rn1_directional_prob(slug)
+        if prob is None:
+            st["no_fair"] += 1
+            return 0
+        hit = []
+        for oid, o in opens:
+            side, opx = o["side"], D(str(o["px"]))
+            adm = self._bb_admit(slug, prob, side, opx)
+            if adm.get("ok"):
+                continue
+            if self._bb_pairing(mk, side, opx, ONE):
+                st["kept_pairing"] += 1
+                continue
+            hit.append((oid, o, adm))
+        if not hit:
+            return 0
+        lat = round((time.monotonic() - t0) * 1000) if t0 else None
+        for oid, o, adm in hit:
+            log("BEST_BID_INTL_RECHECK_CANCEL", slug=slug, id=oid,
+                side=o["side"], px=o["px"], stage=o.get("stage"),
+                reason="intl_recheck:" + str(adm.get("why")),
+                net=adm.get("net"), fair=adm.get("fair", adm.get("fair_c")),
+                fair_p=str(prob.get("p")), fair_src=prob.get("source"),
+                fair_age_s=prob.get("age_s"), latency_ms=lat,
+                pos=mk["pos"])
+            if RN1_CANCEL_LOG:
+                self._rn1_cancel_log(slug, oid, o,
+                                     reason="best_bid:intl_recheck")
+        self._cancel_prelogged = True
+        try:
+            self._cancel_legs(slug, [(a_, b_) for a_, b_, _w in hit])
+        finally:
+            self._cancel_prelogged = False
+        st["cancelled"] += len(hit)
+        self.b.save()
+        return len(hit)
 
     def drain_ws_events(self) -> None:
         """MAIN THREAD: act on every queued touch change, one pass per slug."""
