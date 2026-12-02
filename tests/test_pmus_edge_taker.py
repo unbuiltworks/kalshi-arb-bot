@@ -286,3 +286,28 @@ def test_emergency_halt_and_latch_prevent_entries(bb, monkeypatch):  # noqa
     for _ in range(3):
         e.step_market(SLUG)
     assert _taker_sends(v) == []
+
+
+def test_taker_only_places_no_maker_orders(bb, monkeypatch):  # noqa: F811
+    """PMUS_EDGE_TAKER_ONLY: below threshold nothing is placed at all (no
+    maker bids); above threshold only the taker entry is sent."""
+    e, v, box = _setup(bb, monkeypatch, thr="0.50")     # never enters
+    monkeypatch.setattr(M, "EDGE_TAKER_ONLY", True)
+    for _ in range(4):
+        e.step_market(SLUG)
+    assert [o for o in v.orders.values() if o["open"]] == []
+    assert _taker_sends(v) == []
+    e2, v2, box2 = _setup(bb, monkeypatch)              # enters
+    e2.step_market(SLUG)          # taker-only: no maker bid to clear first
+    assert [o for o in v2.orders.values() if o["open"]] and all(
+        o["px"] == D("0.56") for o in v2.orders.values() if o["open"])
+    assert _taker_sends(v2) == [("YES", D("0.56"), "BUY")]
+
+
+def test_taker_only_off_keeps_maker_quoting(bb, monkeypatch):  # noqa: F811
+    e, v, box = _setup(bb, monkeypatch, thr="0.50")
+    monkeypatch.setattr(M, "EDGE_TAKER_ONLY", False)
+    for _ in range(2):
+        e.step_market(SLUG)
+    assert [o for o in v.orders.values() if o["open"]], \
+        "without the switch the maker ladder still quotes"

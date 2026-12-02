@@ -2371,6 +2371,9 @@ EDGE_CFG = _DA_EDGE.edge_cfg(os.environ, json.loads)
 #          expected round trip, fair age (latency fair -> send), fill, net.
 EDGE_TAKER = os.getenv("PMUS_EDGE_TAKER", "0").strip() == "1"
 EDGE_TAKER_MAX_TRADES = int(_env_d("PMUS_EDGE_TAKER_MAX_TRADES", "20"))
+# PMUS_EDGE_TAKER_ONLY (default 0): with the taker on, the best-bid pass
+# places NO maker order at all (a clean taker-only round-trip test).
+EDGE_TAKER_ONLY = os.getenv("PMUS_EDGE_TAKER_ONLY", "0").strip() == "1"
 EDGE_TAKER_CFG = {
     "max_spread": _env_d("PMUS_EDGE_TAKER_MAX_SPREAD", "0.05"),
     "max_age_s": _env_d("PMUS_EDGE_TAKER_MAX_AGE_S", "10"),
@@ -18807,6 +18810,16 @@ class Engine:
                 slug, mk, spec, bid, ask, prob, new_block, account_block,
                 pause, now):
             return          # the market's taker position owns this pass
+        if EDGE_TAKER and EDGE_TAKER_ONLY:
+            # taker-only test: no maker quoting at all; any resting
+            # non-taker order is cancelled, nothing else is placed
+            rest = [(oid, o) for oid, o in mk["orders"].items()
+                    if o.get("open") and not str(o.get("stage") or "")
+                    .startswith("edge_taker_")]
+            if rest:
+                self._cancel_legs(slug, rest)
+                self.b.save()
+            return
         if l5_brain_on():
             # allocation ranking reads this pass's own quotes and band
             _bp = self.__dict__.setdefault("_brain_px", {})
