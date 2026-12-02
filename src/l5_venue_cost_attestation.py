@@ -34,6 +34,19 @@ were retired, so their fills cannot be newer than its first page. A walk
 that stops short can only MISS fills, and a missed fill makes the quantity
 fall short of what the ledger held, which refuses: truncation fails closed.
 
+INCREMENTAL (OFF unless `L5_INCREMENTAL_ATTESTATION` is exactly "1"). On the
+live feed the time-floor proof never holds (`monotonic: false`), so every
+walk reads to the end of the feed -- ~261 pages, ~16 minutes. With the
+switch on, `l5_activity_index` keeps a durable index of the feed (a full
+base read, then a chain of head reads each closing on the previous read's
+boundary rows, verified by periodic full reads that latch it off on any
+sign the feed changes below the head). A market at the bound is then read
+from the index after a head walk of a page or two (`IndexWalk`,
+`INCREMENTAL_PROOF`). Only a CORRECTION is taken from the index: any other
+outcome spends no attempt and hands the market to the full walk, which
+decides it exactly as without the switch. A full walk in flight is parked
+while a new settlement is read from the head. Off, nothing here changes.
+
 BOUNDED. A few pages per step, a minimum interval between steps, a few
 corrections per step, a bounded number of attempts per market (recorded
 durably, so a restart does not re-run a market forever), and a hard floor
@@ -51,6 +64,7 @@ import re
 from decimal import Decimal as D
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
+from src import l5_activity_index as AIX
 from src import l5_cost_basis_audit as CBA
 
 UPPER_BOUND = "UNKNOWN_COST_UPPER_BOUND"
@@ -395,6 +409,11 @@ class Walk:
         self.sufficient = False
         self.by: Optional[str] = None
         self.evaluated: set = set()
+        #: with `L5_INCREMENTAL_ATTESTATION` on, every row this walk reads
+        #: is also handed to a durable-index read, so a walk that reaches
+        #: the venue's `eof` builds or verifies the index at no extra cost.
+        #: None (the default) changes nothing.
+        self.tap: Optional[AIX.FeedWalk] = None
 
     def step(self, transport: Any, pages: int) -> None:
         for _ in range(max(1, int(pages))):
@@ -411,6 +430,12 @@ class Walk:
                 self.ended = ended
                 return
             self.pages = int(got.get("pages") or self.pages + 1)
+            if self.tap is not None:
+                self.tap.pages = self.pages
+                for r in got.get("rows") or ():
+                    self.tap.add(r)
+                if ended == "eof":
+                    self.tap.ended = "eof"
             for r in got.get("rows") or ():
                 if not isinstance(r, Mapping):
                     continue
@@ -450,6 +475,63 @@ class Walk:
                 "monotonic": self.monotonic,
                 "oldest_dated_row": (None if self.last_t is None
                                      else self.last_t.isoformat())}
+
+
+INCREMENTAL_PROOF = "INCREMENTAL_HEAD_TO_DURABLE_BOUNDARY"
+
+
+class _NoAttempts:
+    """The store, with its two attempt-recording verbs made no-ops: an
+    evaluation on the index's rows can correct a market but can never spend
+    or exhaust its attempts. Every other attribute is the store's own."""
+
+    def __init__(self, store: Any) -> None:
+        self._store = store
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._store, name)
+
+    def note_venue_cost_attempt(self, market: str, **_kw: Any
+                                ) -> Dict[str, Any]:
+        return {}
+
+    def note_sibling_feed_confirm_attempt(self, market: str, **_kw: Any
+                                          ) -> Dict[str, Any]:
+        return {}
+
+
+class IndexWalk:
+    """The rows of a set of markets as the DURABLE ACTIVITY INDEX holds them
+    once a head walk -- started after every one of them was retired -- has
+    met the index's boundary (see `l5_activity_index`). Same surface as
+    `Walk` for the evaluation below; the quantity rule is unchanged."""
+
+    def __init__(self, markets: List[str], *, started_at: dt.datetime,
+                 rows: List[Dict[str, Any]], head: Mapping[str, Any],
+                 index: Mapping[str, Any]) -> None:
+        self.markets = list(markets)
+        self.mset = set(self.markets)
+        self.started_at = started_at
+        self.rows = list(rows)
+        self.evaluated: set = set()
+        self.sufficient = True
+        self.by = INCREMENTAL_PROOF
+        self.ended = "boundary"
+        self.pages = int(head.get("pages") or 0)
+        self._head = dict(head)
+        self._index = dict(index)
+
+    def proof(self) -> Dict[str, Any]:
+        base = self._index.get("base") or {}
+        return {"sufficient": True, "by": self.by, "pages": self.pages,
+                "ended": self.ended,
+                "started_at": self.started_at.isoformat(), "floor": None,
+                "monotonic": None, "oldest_dated_row": None,
+                "base_started_at": base.get("started_at"),
+                "base_pages": base.get("pages"),
+                "chain": self._index.get("chain"),
+                "verified": self._index.get("verified"),
+                "head_rows_read": self._head.get("rows_read")}
 
 
 def legs_from_rows(rows: List[Mapping[str, Any]], market: str
@@ -692,6 +774,14 @@ class Attestor:
         self.last_error: Optional[str] = None
         self.steps = 0
         self.last_result: List[Dict[str, Any]] = []
+        #: incremental mode only (`l5_activity_index`, OFF by default)
+        self._idx: Optional[AIX.ActivityIndex] = None
+        self._bg: Optional[AIX.FeedWalk] = None
+        self.last_incremental: Optional[Dict[str, Any]] = None
+        #: markets the index could not attest: the FULL walk decides them,
+        #: and only the full walk spends their attempts
+        self._defer: set = set()
+        self._parked: Optional[Walk] = None
 
     def step(self, store: Any, transport: Any, now: float) -> Dict[str, Any]:
         fix = getattr(store, "repair_round_trips_inside_cash_anchor", None)
@@ -704,6 +794,12 @@ class Attestor:
         if now < self.next_allowed or now - self.last_step < STEP_INTERVAL_S:
             return {"idle": "PACED"}
         self.last_step = now
+        if AIX.enabled():
+            got = self._step_incremental(store, transport, now)
+            if got is not None:
+                return got
+        elif self.walk is not None and not isinstance(self.walk, Walk):
+            self.walk = None            # the switch went off mid-read
         if self.walk is None:
             cands = candidates(store)
             if not cands:
@@ -712,10 +808,19 @@ class Attestor:
             # with the rows' retirement stamps, which are wall-clock.
             self.walk = Walk([m for _t, m in cands[:MAX_MARKETS_PER_WALK]],
                              started_at=dt.datetime.now(dt.timezone.utc))
+            if AIX.enabled():
+                idx = self._index(store)
+                if idx is not None and not idx.latched():
+                    # it reads from the head; if it reaches `eof` it also
+                    # builds (or verifies) the durable index
+                    self.walk.tap = idx.new_walk(
+                        "full", started_at=self.walk.started_at)
+                self._defer.difference_update(self.walk.markets)
         w = self.walk
         self.steps += 1
         if not w.sufficient and w.ended is None:
             w.step(transport, PAGES_PER_STEP)
+            self._tap_done(w)
         if not w.sufficient:
             if w.ended is None:
                 return {"walking": w.proof()}
@@ -736,6 +841,9 @@ class Attestor:
             self.walk = None
             self.last_result = out
             return {"refused": out}
+        return self._evaluate_walk(store, w)
+
+    def _evaluate_walk(self, store: Any, w: Any) -> Dict[str, Any]:
         out = []
         for m in w.markets:
             if m in w.evaluated:
@@ -743,11 +851,180 @@ class Attestor:
             if len(out) >= MAX_CORRECTIONS_PER_STEP:
                 break
             w.evaluated.add(m)
-            out.append(self._evaluate(store, w, m))
+            if isinstance(w, IndexWalk):
+                out.append(self._evaluate_from_index(store, w, m))
+            else:
+                out.append(self._evaluate(store, w, m))
         if all(m in w.evaluated for m in w.markets):
             self.walk = None
         self.last_result = out
         return {"evaluated": out}
+
+    # ------------------------------------------------- incremental (flagged)
+    def _index(self, store: Any) -> Optional[AIX.ActivityIndex]:
+        if self._idx is None:
+            p = AIX.path_for(store)
+            if p is None:
+                return None
+            self._idx = AIX.ActivityIndex(p)
+        return self._idx
+
+    def _evaluate_from_index(self, store: Any, w: "IndexWalk",
+                             market: str) -> Dict[str, Any]:
+        """The ordinary evaluation, on the index's rows. Only a CORRECTION
+        is taken from it: any other outcome writes nothing -- no attempt,
+        no ruling-out -- and the market is handed to the full walk, which
+        decides it exactly as without the switch."""
+        proxy = _NoAttempts(store)
+        got = self._evaluate(proxy, w, market)
+        if got.get("attested") or got.get("skipped"):
+            return got
+        self._defer.add(market)
+        return dict(got, deferred_to_full_walk=True,
+                    attempt_not_spent=True)
+
+    def _tap_done(self, w: Any) -> None:
+        """A legacy walk that reached the venue's `eof` from the head is a
+        full read: it builds the index, or verifies the one there is."""
+        tap = getattr(w, "tap", None)
+        if tap is None or w.ended is None:
+            return
+        w.tap = None
+        if tap.ended != "eof" or self._idx is None:
+            return
+        self.last_incremental = {"tap": self._idx.verify(tap)}
+        self._idx.save()
+
+    def _step_incremental(self, store: Any, transport: Any, now: float
+                          ) -> Optional[Dict[str, Any]]:
+        """None hands the tick to the full walk (the default path).
+
+        A full walk in flight (the index was unusable when it began, or it
+        decides markets the index deferred) is PARKED while a settlement the
+        index can serve is read from the head, and resumed afterwards -- a
+        sixteen-minute walk never makes a new settlement wait behind it."""
+        idx = self._index(store)
+        if idx is None:
+            return None
+        w = self.walk
+        if isinstance(w, IndexWalk):
+            return self._evaluate_walk(store, w)
+        if isinstance(w, AIX.FeedWalk):
+            return self._advance_head(store, transport, now, idx, w)
+        busy = w.mset if isinstance(w, Walk) else (
+            self._parked.mset if self._parked is not None else set())
+        cands = candidates(store) if (idx.usable() or w is None) else []
+        bound: List[str] = []
+        if idx.usable():
+            # only rows AT THE BOUND are read from the index; a row settled
+            # from the sports feed, one the index could not attest, or one a
+            # full walk already holds, is left to the full walk
+            retired = (getattr(store, "state", {}) or {}).get(
+                "retired_markets") or {}
+            bound = [m for _t, m in cands if m not in self._defer
+                     and m not in busy
+                     and (retired.get(m) or {}).get("pnl_provenance")
+                     == UPPER_BOUND]
+        if bound:
+            if isinstance(w, Walk):
+                self._parked, self.walk = w, None
+            if self._bg is not None and self._bg.mode == "head":
+                self._bg = None         # one head walk at a time
+            self.walk = idx.new_walk(
+                "head", markets=bound[:MAX_MARKETS_PER_WALK],
+                started_at=dt.datetime.now(dt.timezone.utc))
+            return self._advance_head(store, transport, now, idx, self.walk)
+        if isinstance(w, Walk):
+            return None                 # the full walk continues
+        if self._parked is not None:
+            self.walk, self._parked = self._parked, None
+            return None                 # resume it
+        if cands:
+            self._bg = None             # the full walk will build/verify
+            return None
+        return self._maintain(transport, now, idx)
+
+    def _advance_head(self, store: Any, transport: Any, now: float,
+                      idx: AIX.ActivityIndex, w: AIX.FeedWalk
+                      ) -> Dict[str, Any]:
+        self.steps += 1
+        w.step(transport, PAGES_PER_STEP)
+        if w.ended is not None and str(w.ended).startswith("error"):
+            # a transport fault is not evidence about any market
+            self.last_error = w.ended
+            self.walk = None
+            self.next_allowed = now + ERROR_BACKOFF_S
+            return {"walk_failed": w.ended, "incremental": True}
+        if w.broken is not None:
+            # NOT evidence about any market either: no attempt is spent. The
+            # index is unusable until a new base; the full walk serves.
+            idx.break_chain(w.broken)
+            idx.save()
+            self.walk = None
+            self.last_incremental = {"chain_broken": w.proof()}
+            return {"incremental_chain_broken": w.broken,
+                    "walk": w.proof()}
+        if w.closed_at is None:
+            return {"walking": w.proof()}
+        merged = idx.merge_head(w)
+        if merged["added"] or merged["superseded"] or idx.latched():
+            idx.save()
+        self.last_incremental = {"head": merged, "walk": w.proof()}
+        if idx.latched():
+            self.walk = None
+            return {"incremental_latched": idx.data.get("anomaly")}
+        iw = IndexWalk(w.markets, started_at=w.started_at,
+                       rows=idx.rows_for(w.markets), head=w.proof(),
+                       index={k: idx.data.get(k) for k in
+                              ("base", "chain", "verified")})
+        self.walk = iw
+        return self._evaluate_walk(store, iw)
+
+    def _maintain(self, transport: Any, now: float,
+                  idx: AIX.ActivityIndex) -> Dict[str, Any]:
+        """Idle only: build the base, verify it, keep the head fresh."""
+        idle: Dict[str, Any] = {"idle": "NO_CANDIDATES"}
+        if idx.latched():
+            return idle
+        bg = self._bg
+        if bg is None:
+            wall = dt.datetime.now(dt.timezone.utc)
+            last_v = parse_time(idx.data.get("last_verified_at"))
+            last_h = parse_time(idx.data.get("last_head_at"))
+            if not idx.has_base() or \
+                    int(idx.data.get("verified") or 0) < AIX.MIN_VERIFICATIONS \
+                    or last_v is None \
+                    or (wall - last_v).total_seconds() >= AIX.REBASE_S:
+                bg = idx.new_walk("full")
+            elif last_h is None or \
+                    (wall - last_h).total_seconds() >= AIX.HEAD_REFRESH_S:
+                bg = idx.new_walk("head")
+            else:
+                return idle
+            self._bg = bg
+        bg.step(transport, PAGES_PER_STEP)
+        if bg.ended is not None and str(bg.ended).startswith("error"):
+            self._bg = None
+            self.next_allowed = now + ERROR_BACKOFF_S
+            return dict(idle, maintenance_failed=bg.ended)
+        if bg.mode == "head":
+            if bg.broken is not None:
+                idx.break_chain(bg.broken)
+                idx.save()
+                self._bg = None
+            elif bg.closed_at is not None:
+                merged = idx.merge_head(bg)
+                self.last_incremental = {"head": merged}
+                if merged["added"] or merged["superseded"] or idx.latched():
+                    idx.save()
+                self._bg = None
+        elif bg.ended == "eof":
+            self.last_incremental = {"verify": idx.verify(bg)}
+            idx.save()
+            self._bg = None
+        elif bg.ended is not None:
+            self._bg = None             # incomplete: nothing learned
+        return dict(idle, maintenance=bg.proof())
 
     def _refuse(self, store: Any, market: str, reason: str) -> Dict[str, Any]:
         row = (((getattr(store, "state", {}) or {}).get("retired_markets")
@@ -812,6 +1089,7 @@ class Attestor:
                         "new_pnl": out.get("new_pnl"),
                         "delta": out.get("delta")}
             if str(out.get("reason")) == QTY_REASON and sibling_enabled() \
+                    and not isinstance(store, _NoAttempts) \
                     and _strategy_of(market) is not None \
                     and sibling_in_scope(market, row.get("t")):
                 return self._evaluate_sibling(store, w, market, got)
@@ -963,6 +1241,10 @@ class Attestor:
             "retro_floor_utc_day": floor,
             "walk": None if self.walk is None else self.walk.proof(),
             "last_error": self.last_error,
+            **({"incremental": dict(
+                (self._idx.summary() if self._idx is not None
+                 else {"enabled": True, "usable": False}),
+                last=self.last_incremental)} if AIX.enabled() else {}),
             "labels": ("venue-attested cost basis for settled positions this "
                        "ledger did not open. A correction replaces the $1/"
                        "share bound only where the venue's fills reconcile "
