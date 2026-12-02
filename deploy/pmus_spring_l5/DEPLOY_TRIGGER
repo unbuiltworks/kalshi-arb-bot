@@ -318,3 +318,4 @@ release candidate for 906a3f77e (integrated: 4a70bb96f contents + crypto lane wi
 release candidate 2400c6cdc: source-aware intl guard (flag off; locked; not approved, not deployed)
 release candidate 5559d024d: integrated + restart tf fix (flags off; locked; not approved, not deployed)
 release candidate 47a5de592: Route B baseline, brain observing (all flags off; locked; not approved, not deployed)
+release candidate 62c80a237: hybrid integration (avg-down gate, trend, taker fee + shadow, evidence capture, freshness, reward scoring fixes, verified UTC-day grouping, reward-adjusted rank/alloc/redistribute, campaign tracker/guard/recycle/econ split, settle-while-latched, market fair, fair-coverage fixes); behaviour flags off; evidence logging on; DISARMED; not approved, not deployed
