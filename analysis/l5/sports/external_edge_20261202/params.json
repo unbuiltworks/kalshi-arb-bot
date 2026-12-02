@@ -1,0 +1,38 @@
+{
+ "taker": {
+  "us_sports": [
+   0.06,
+   300
+  ],
+  "tennis_singles": [
+   0.04,
+   30
+  ],
+  "esports": [
+   0.03,
+   60
+  ],
+  "pooled": [
+   0.06,
+   300
+  ]
+ },
+ "maker": {
+  "us_sports": [
+   0.04,
+   0,
+   30
+  ],
+  "tennis_singles": [
+   0.01,
+   1,
+   300
+  ],
+  "pooled": [
+   0.04,
+   0,
+   30
+  ]
+ },
+ "note": "chosen on FIT only; category falls back to pooled"
+}

@@ -39,3 +39,14 @@ The original 0.70 / +1.09 claim used ALL fills, so the "fills" rows are only par
 * Maker fill models: (P) pessimistic = only when the opposite touch trades THROUGH our price; (O) optimistic queue = also when displayed size at our level, ahead of us, is depleted while cumulative `sharesTraded` rises (depletion capped by Δ sharesTraded).
 
 Categories without FIT data (tennis doubles; esports has only 6 FIT markets) use the pooled FIT parameters.
+
+## Amendment (2026-12-02 18:50Z, still before any TEST number was computed)
+
+* Secondary parameter rule B: per category, maximise FIT **$ per market-hour** (>= 30 trades), because rule A
+  (max net per contract) picks the highest threshold and the fewest trades. Both rules are evaluated on TEST.
+* The "pessimistic" maker model P is better described as **level-cleared**: a resting order counts as filled when
+  the opposite touch reaches it or our price level disappears from its side of the book. It is optimistic on
+  fill COUNT when market makers merely requote (our order would then sit alone at the touch) and is the
+  adverse-selection-heavy case by construction. Model O adds queue depletion at an unchanged level.
+* FIT settlement: venue `settlementPx` (fetched by the capture inside its request budget) where available,
+  else resolved-in-tape; FIT is re-run once the look-ups complete (FIT-only data; no TEST access).

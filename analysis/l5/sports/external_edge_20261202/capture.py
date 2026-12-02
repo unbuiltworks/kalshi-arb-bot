@@ -227,7 +227,8 @@ def pmus_book(slug):
     st = d.get("stats") or {}
     return t0, {"ub": lv(d.get("bids"), "px", "qty", True), "ua": lv(d.get("offers"), "px", "qty", False),
                 "us": d.get("state"), "ush": st.get("sharesTraded"), "ulp": (st.get("lastTradePx") or {}).get("value")
-                if isinstance(st.get("lastTradePx"), dict) else st.get("lastTradePx")}
+                if isinstance(st.get("lastTradePx"), dict) else st.get("lastTradePx"),
+                "utt": d.get("transactTime"), "ult": st.get("lastTradeSetTime"), "ulq": st.get("lastTradeQty")}
 
 
 class Out:
@@ -239,7 +240,9 @@ class Out:
         if h != self.h:
             if self.fh:
                 self.fh.close()
-            self.fh = gzip.open(os.path.join(self.d, "ee_%s.jsonl.gz" % h), "at")
+            # one gzip file per process and hour: a killed process never
+            # leaves a truncated member in front of another process's data
+            self.fh = gzip.open(os.path.join(self.d, "ee_%s_%d.jsonl.gz" % (h, os.getpid())), "at")
             self.h = h
         self.fh.write(json.dumps(obj, separators=(",", ":")) + "\n")
 
@@ -250,17 +253,39 @@ class Out:
 
 def main():
     global LOG
+    import signal
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(SystemExit(0)))
     out_dir, until = sys.argv[1], float(sys.argv[2])
     os.makedirs(out_dir, exist_ok=True)
     LOG = open(os.path.join(out_dir, "capture_log.jsonl"), "a")
     out = Out(out_dir)
+    import atexit
+    atexit.register(lambda: out.fh and out.fh.close())
     rng = random.Random(20261202)
     slots, t_rot, last_mid, recent, bad = [], 0.0, {}, {}, {}
+    t_sq, settle_q = 0.0, []
     log({"kind": "start", "K": K, "until": until})
     while time.time() < until:
         if not DISC_STATE["running"] and time.time() - DISC_STATE["last"] > DISC_S:
             threading.Thread(target=discovery, daemon=True).start()
             time.sleep(0.2)
+        if time.time() - t_sq > 120:
+            # optional settlement look-ups (one GET per cycle, inside the budget)
+            t_sq = time.time()
+            done = set()
+            try:
+                for line in open(os.path.join(out_dir, "settle.jsonl")):
+                    r = json.loads(line)
+                    if r.get("state") == "MARKET_STATE_EXPIRED" or r.get("settlementPx") is not None or \
+                            time.time() - r["t"] < 1800:
+                        done.add(r["slug"])
+            except (OSError, ValueError):
+                pass
+            try:
+                want = [x.strip() for x in open(os.path.join(out_dir, "settle_queue.txt")) if x.strip()]
+            except OSError:
+                want = []
+            settle_q = [x for x in want if x not in done][:200]
         with MAP_LOCK:
             live = {s: r for s, r in MAP.items() if r.get("live", True)}
         # rotate slots
@@ -298,6 +323,8 @@ def main():
         steps += [("us", s) for s in list(slots)]
         if DISC_STATE["running"]:
             steps.append(("disc", None))
+        elif settle_q:
+            steps.append(("settle", settle_q.pop()))
         if not steps:
             time.sleep(5)
             continue
@@ -326,6 +353,12 @@ def main():
                     if bad[s] >= 3 and s in slots:
                         slots.remove(s)          # resolved / one-sided: refill this slot
                         log({"kind": "drop", "slug": s, "mid": last_mid[s]})
+                elif kind == "settle":
+                    d = raw_get("%s/v1/markets/%s/bbo" % (US, s))["marketData"]
+                    sp = d.get("settlementPx")
+                    with open(os.path.join(out_dir, "settle.jsonl"), "a") as fh:
+                        fh.write(json.dumps({"slug": s, "t": round(time.time(), 1), "state": d.get("state"),
+                                             "settlementPx": (sp or {}).get("value") if isinstance(sp, dict) else sp}) + "\n")
                 elif kind == "disc":
                     try:
                         TOK.put_nowait(1)
@@ -342,6 +375,8 @@ def main():
                     pass
         out.flush()
     log({"kind": "stop", "n_req": N_REQ[0]})
+    if out.fh:
+        out.fh.close()
 
 
 if __name__ == "__main__":
