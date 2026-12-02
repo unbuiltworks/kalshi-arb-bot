@@ -963,6 +963,10 @@ SUBMISSION_LOCK_ENV = "PMUS_TWO_SIDED_SUBMISSION_LOCK"
 WINDOW_MAX_S = float(os.getenv("PMUS_TWO_SIDED_WINDOW_MAX_S", "21600"))
 WINDOW_COMPLETE_GRACE_S = float(os.getenv(
     "PMUS_TWO_SIDED_WINDOW_COMPLETE_GRACE_S", "0"))
+# PMUS_EDGE_TAKER: seconds after a timed window's end during which the
+# taker's position-reducing SELL exit may still be sent (max hold is 300 s).
+EDGE_TAKER_EXIT_GRACE_S = float(os.getenv(
+    "PMUS_EDGE_TAKER_EXIT_GRACE_S", "600"))
 
 
 def _utc_instant(raw: str) -> float:
@@ -1105,6 +1109,19 @@ def submission_locked(stage: Optional[str] = None,
     st = lock_state()
     if stage is not None and post_only and stage == "two_sided_complete":
         return st["all"]
+    if stage == "edge_taker_exit" and not post_only:
+        # PMUS_EDGE_TAKER's position-reducing SELL (final gate: held qty
+        # only) stays allowed while a TIMED window is open and for
+        # EDGE_TAKER_EXIT_GRACE_S after it ends, so a position entered near
+        # the end is still exited; never before a window starts, never under
+        # a plain lock, a runtime refusal or an invalid value
+        if not st["new"]:
+            return False
+        if st.get("why") in ("window_ended", "window_completions_only") \
+                and st.get("end") is not None and \
+                time.time() < float(st["end"]) + EDGE_TAKER_EXIT_GRACE_S:
+            return False
+        return True
     return st["new"]
 
 
@@ -14662,6 +14679,14 @@ class Engine:
                                  else str(rem), "age_s": round(age, 1),
                                  "fair_ok": fr is not None})
             if why is None:
+                return True
+            if submission_locked("edge_taker_exit", post_only=False):
+                # the lock (not the venue) blocks the exit: hold inside the
+                # caps, never latch the campaign for it
+                if st.get("lock_logged") != why:
+                    st["lock_logged"] = why
+                    self._et_log(slug, st, "exit_held_locked", why=why,
+                                 lock=lock_state().get("why"))
                 return True
             xp = sell                           # SELL the held side at its bid
             q = q.quantize(D("0.01"), rounding=ROUND_DOWN)

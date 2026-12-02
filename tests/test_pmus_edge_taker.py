@@ -444,3 +444,44 @@ def test_uncertain_entry_send_keeps_inventory_tracked(bb, monkeypatch):  # noqa
     e.step_market(SLUG)
     assert e.b.m(SLUG)["edge_taker"]["state"] == "open"
     assert len([t for t in _taker_sends(v)[n:] if t[2] == "BUY"]) == 0
+
+
+# ------------------------------------------- exits across the window boundary
+def _win(monkeypatch, start, end):
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "window:%s/%s" % (
+        M.datetime.fromtimestamp(start, M.timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"),
+        M.datetime.fromtimestamp(end, M.timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ")))
+
+
+def test_exit_allowed_in_grace_after_window_end_entries_not(monkeypatch):
+    import time as _t
+    now = _t.time()
+    _win(monkeypatch, now - 3600, now - 60)            # ended 60 s ago
+    assert M.submission_locked("edge_taker_exit", post_only=False) is False
+    assert M.submission_locked("edge_taker_open", post_only=False) is True
+    assert M.submission_locked() is True
+    _win(monkeypatch, now - 3600, now - 700)           # past the grace
+    assert M.submission_locked("edge_taker_exit", post_only=False) is True
+    _win(monkeypatch, now + 60, now + 3600)            # not started
+    assert M.submission_locked("edge_taker_exit", post_only=False) is True
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")      # plain lock
+    assert M.submission_locked("edge_taker_exit", post_only=False) is True
+
+
+def test_lock_blocked_exit_holds_without_latching(bb, monkeypatch,  # noqa
+                                                  capsys):
+    c = _clock(monkeypatch)
+    e, v, box = _setup(bb, monkeypatch)
+    _enter(e, v, box)
+    monkeypatch.setattr(M, "submission_locked",
+                        lambda stage=None, post_only=True: True)
+    box["prob"] = _prob("0.54")
+    for _ in range(3):
+        c["t"] += 5
+        e.step_market(SLUG)
+    assert not (e.b.d.get("edge_taker") or {}).get("halt")
+    assert [r for r in logged(capsys, "TAKER_TRADE")
+            if r["status"] == "exit_held_locked"]
+    assert all(t[2] != "SELL" for t in _taker_sends(v))
