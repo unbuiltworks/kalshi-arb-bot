@@ -2177,6 +2177,22 @@ BEST_BID_ACQ_FRESH_FAIR = os.getenv("PMUS_BEST_BID_ACQ_FRESH_FAIR",
                                     "0").strip() == "1"
 BEST_BID_ACQ_SKIP_NOT_CHEAP = os.getenv("PMUS_BEST_BID_ACQ_SKIP_NOT_CHEAP",
                                         "0").strip() == "1"
+# PMUS_BEST_BID_ACQ_AVGDOWN_EDGE (default unset = OFF, simple profile only;
+# MIN-POR 2 Dec reconstruction): a same-side bid priced BELOW the average
+# cost already held on that side (averaging down) is admitted only when the
+# fair it is judged on is FRESH (age <= PMUS_BEST_BID_ACQ_AVGDOWN_MAX_AGE_S,
+# default 5 s; an unknown age is not fresh) AND its admission net clears the
+# minimum edge by this extra risk allowance (USD per contract, e.g. 0.01).
+# All 11 averaging-down fills of that run were admitted at net 0.00-0.014
+# with no age check below the 15 s live-fair ceiling. Hedges (the pairing
+# rule) and bids at or above the held average are judged exactly as before;
+# a resting averaging-down bid that stops passing is cancelled by the same
+# admission re-check (no replenishment), held inventory is never sold.
+BEST_BID_ACQ_AVGDOWN_EDGE = (
+    _env_d("PMUS_BEST_BID_ACQ_AVGDOWN_EDGE", "0")
+    if (os.getenv("PMUS_BEST_BID_ACQ_AVGDOWN_EDGE") or "").strip() else None)
+BEST_BID_ACQ_AVGDOWN_MAX_AGE_S = _env_d(
+    "PMUS_BEST_BID_ACQ_AVGDOWN_MAX_AGE_S", "5")
 BEST_BID_ACQ_PAIR_CAP = min(_env_d("PMUS_BEST_BID_ACQ_PAIR_CAP",
                                    str(RN1.PAIR_CAP)), D(str(RN1.PAIR_CAP)))
 #: venue quantity step of the simple profile's fractional sizing
@@ -13744,13 +13760,40 @@ class Engine:
                 "reward_verified_incremental": str(reward),
                 "net": str(net), "min_edge": str(BEST_BID_ACQ_MIN_EDGE)}
 
+    def _bb_avgdown_gate(self, slug: str, prob: Any, side: str, px: Any,
+                         adm: Dict[str, Any]) -> Dict[str, Any]:
+        """PMUS_BEST_BID_ACQ_AVGDOWN_EDGE: an admitted bid that would
+        average DOWN the held side must also be judged on a fresh fair and
+        clear the extra risk allowance; anything else passes unchanged."""
+        mk = (self.b.d.get("markets") or {}).get(slug) or {}
+        q = D(str((mk.get("pos") or {}).get(side) or 0))
+        if q <= 0:
+            return adm
+        avg = D(str((mk.get("cost") or {}).get(side) or 0)) / q
+        if D(str(px)) >= avg:
+            return adm
+        age = (prob or {}).get("age_s")
+        age_d = None if age in (None, "") else D(str(age))
+        extra = {"avgdown": True, "held_avg": str(avg),
+                 "fair_age_s": None if age_d is None else str(age_d),
+                 "avgdown_edge": str(BEST_BID_ACQ_AVGDOWN_EDGE)}
+        if age_d is None or age_d > BEST_BID_ACQ_AVGDOWN_MAX_AGE_S:
+            return dict(adm, ok=False, why="acq_avgdown:stale_fair", **extra)
+        need = D(str(adm.get("min_edge") or 0)) + BEST_BID_ACQ_AVGDOWN_EDGE
+        if D(str(adm.get("net"))) < need:
+            return dict(adm, ok=False, why="acq_avgdown:edge", **extra)
+        return dict(adm, **extra)
+
     def _bb_admit(self, slug: str, prob: Any, side: str, px: Any
                   ) -> Dict[str, Any]:
         """The single-level path's admission: best_bid_admit, or the simple
         profile's when PMUS_BEST_BID_ACQ_SIMPLE is in force."""
         rv = self.best_bid_reward_verified(slug, side, px)
         if _bb_simple():
-            return self.best_bid_admit_simple(prob, side, px, rv)
+            out = self.best_bid_admit_simple(prob, side, px, rv)
+            if out.get("ok") and BEST_BID_ACQ_AVGDOWN_EDGE is not None:
+                out = self._bb_avgdown_gate(slug, prob, side, px, out)
+            return out
         return self.best_bid_admit(prob, side, px, rv)
 
     def best_bid_reward_verified(self, slug: str, side: str,
