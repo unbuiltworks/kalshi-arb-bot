@@ -318,3 +318,4 @@ release candidate for 906a3f77e (integrated: 4a70bb96f contents + crypto lane wi
 release candidate 2400c6cdc: source-aware intl guard (flag off; locked; not approved, not deployed)
 release candidate 5559d024d: integrated + restart tf fix (flags off; locked; not approved, not deployed)
 release candidate 47a5de592: Route B baseline, brain observing (all flags off; locked; not approved, not deployed)
+release candidate ab3a1f0ea: edge-taker round trips (IOC BUY entry, position-reducing IOC SELL exit, taker-only switch) on the full hybrid integration; all behaviour flags off; taker requires PMUS_EDGE_TAKER=1 AND PMUS_TWO_SIDED_ALLOW_TAKER=1; DISARMED; not approved, not deployed
