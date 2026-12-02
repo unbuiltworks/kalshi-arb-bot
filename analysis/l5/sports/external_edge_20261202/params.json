@@ -1,8 +1,8 @@
 {
  "taker": {
   "us_sports": [
-   0.06,
-   300
+   0.03,
+   "settle"
   ],
   "tennis_singles": [
    0.04,
@@ -18,6 +18,41 @@
   ]
  },
  "maker": {
+  "us_sports": [
+   0.04,
+   1,
+   "settle"
+  ],
+  "tennis_singles": [
+   0.01,
+   1,
+   300
+  ],
+  "pooled": [
+   0.04,
+   1,
+   "settle"
+  ]
+ },
+ "taker_ph": {
+  "us_sports": [
+   0.03,
+   30
+  ],
+  "tennis_singles": [
+   0.02,
+   30
+  ],
+  "esports": [
+   0.03,
+   60
+  ],
+  "pooled": [
+   0.03,
+   30
+  ]
+ },
+ "maker_ph": {
   "us_sports": [
    0.04,
    0,
