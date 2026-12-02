@@ -1,0 +1,6 @@
+{"kind":"FILL","t":"2026-12-02T01:30:25.920308+00:00","slug":"aec-nba-ind-cle-2026-12-01","side":"NO","px":"0.5500","qty":"1","order_id":"E2MTNT3G35P7","seen_late_s":1.1}
+{"kind":"FILL","t":"2026-12-02T01:54:35.120766+00:00","slug":"aec-nba-ind-cle-2026-12-01","side":"NO","px":"0.4400","qty":"1","order_id":"E2N5DGB015P8","seen_late_s":1.1}
+{"kind":"FILL","t":"2026-12-02T01:54:41.070071+00:00","slug":"aec-nba-ind-cle-2026-12-01","side":"NO","px":"0.4300","qty":"1","order_id":"E2N5BNP015P8","seen_late_s":6.2}
+{"kind":"FILL_MARKOUT","order_id":"E2MTNT3G35P7","unpaired_before":"0","book_before":{"age_s":2.29,"bid":0.41,"ask":0.42,"entry_vs_mid":0.035},"fair_before":0.005,"h":{"5":{"markout":-0.015},"30":{"markout":-0.045},"120":{"markout":-0.025},"300":{"markout":-0.015}}}
+{"kind":"FILL_MARKOUT","order_id":"E2N5DGB015P8","unpaired_before":"1","book_before":{"age_s":4.45,"bid":0.52,"ask":0.53,"entry_vs_mid":0.035},"fair_before":0.005,"h":{"5":{"markout":0.005},"30":{"markout":0.005},"120":{"markout":0.015},"300":{"markout":-0.01}}}
+{"kind":"FILL_MARKOUT","order_id":"E2N5BNP015P8","unpaired_before":"2","book_before":{"age_s":5.34,"bid":0.52,"ask":0.53,"entry_vs_mid":0.045},"fair_before":0.015,"h":{"5":{"markout":0.015},"30":{"markout":0.005},"120":{"markout":0.025},"300":{"markout":-0.0}}}
