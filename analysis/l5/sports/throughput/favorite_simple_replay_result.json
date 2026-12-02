@@ -1,0 +1,3276 @@
+{
+ "label": "SIMULATED replay; settled = venue settlement of the simulated inventory; nothing here is realized",
+ "slots": {
+  "1": {
+   "Route B": {
+    "markets": 3,
+    "fills": 11,
+    "contracts": 17.0,
+    "orders": 203,
+    "fill_rate": 0.054,
+    "pairs": 7.0,
+    "unpaired": 3.0,
+    "pair_pnl": 0.67,
+    "residual_pnl": 1.345,
+    "settled": 2.015,
+    "settled_ci90": [
+     0.875,
+     3.1550000000000002
+    ],
+    "diff_vs_B": 0.0,
+    "diff_vs_B_ci90": [
+     0.0,
+     0.0
+    ],
+    "diff_vs_fav": 1.085,
+    "diff_vs_fav_ci90": [
+     -0.9,
+     3.5850000000000004
+    ],
+    "max_drawdown": 0.0,
+    "avg_cost": 0.4697,
+    "avg_settle_value": 0.5882,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 0.885,
+    "hours": 9.48,
+    "decisions": {
+     "bb_refused:no_fair": 85533,
+     "bb_refused:guard": 399853,
+     "bb_refused:no_slot": 262518,
+     "bb_refused:pause": 4452
+    }
+   },
+   "favorite (production)": {
+    "markets": 4,
+    "fills": 12,
+    "contracts": 12.0,
+    "orders": 124,
+    "fill_rate": 0.097,
+    "pairs": 5.0,
+    "unpaired": 2.0,
+    "pair_pnl": 0.325,
+    "residual_pnl": 0.605,
+    "settled": 0.93,
+    "settled_ci90": [
+     0.6749999999999999,
+     1.21
+    ],
+    "diff_vs_B": -1.085,
+    "diff_vs_B_ci90": [
+     -3.5850000000000004,
+     0.9
+    ],
+    "diff_vs_fav": 0.0,
+    "diff_vs_fav_ci90": [
+     0.0,
+     0.0
+    ],
+    "max_drawdown": 0.0,
+    "avg_cost": 0.5058,
+    "avg_settle_value": 0.5833,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 0.77,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85594,
+     "bb_refused:no_fair": 85594,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 341813,
+     "bb_refused:guard": 399876,
+     "bb_refused:no_slot": 255194,
+     "bb_refused:acq": 20593,
+     "bb_refused:pause": 4923,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_cancel:acquisition:acq_favorite:not_favored": 2
+    }
+   },
+   "favorite (production), single-level model": {
+    "markets": 4,
+    "fills": 12,
+    "contracts": 12.0,
+    "orders": 124,
+    "fill_rate": 0.097,
+    "pairs": 5.0,
+    "unpaired": 2.0,
+    "pair_pnl": 0.325,
+    "residual_pnl": 0.605,
+    "settled": 0.93,
+    "settled_ci90": [
+     0.6749999999999999,
+     1.21
+    ],
+    "diff_vs_B": -1.085,
+    "diff_vs_B_ci90": [
+     -3.5850000000000004,
+     0.9
+    ],
+    "diff_vs_fav": 0.0,
+    "diff_vs_fav_ci90": [
+     0.0,
+     0.0
+    ],
+    "max_drawdown": 0.0,
+    "avg_cost": 0.5058,
+    "avg_settle_value": 0.5833,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 0.77,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85594,
+     "bb_refused:no_fair": 85594,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 341813,
+     "bb_refused:guard": 399876,
+     "bb_refused:edge": 14537,
+     "bb_refused:no_slot": 255194,
+     "bb_refused:acq": 22816,
+     "bb_acq_favorite_flip": 204,
+     "bb_refused:pause": 960,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_cancel:acquisition:acq_favorite:not_favored": 2
+    }
+   },
+   "favorite + depth + hedge depth": {
+    "markets": 0,
+    "fills": 0,
+    "contracts": 0,
+    "orders": 114,
+    "fill_rate": 0.0,
+    "pairs": 0,
+    "unpaired": 0,
+    "pair_pnl": 0,
+    "residual_pnl": 0,
+    "settled": 0,
+    "settled_ci90": [
+     NaN,
+     NaN
+    ],
+    "diff_vs_B": -2.015,
+    "diff_vs_B_ci90": [
+     -3.1550000000000002,
+     -0.875
+    ],
+    "diff_vs_fav": -0.93,
+    "diff_vs_fav_ci90": [
+     -1.21,
+     -0.6749999999999999
+    ],
+    "max_drawdown": 0.0,
+    "avg_cost": null,
+    "avg_settle_value": null,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 0.0,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85704,
+     "bb_refused:no_fair": 85704,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342200,
+     "bb_refused:guard": 399976,
+     "bb_refused:no_slot": 284103,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq_depth": 8919,
+     "bb_refused:acq": 1357,
+     "bb_refused:pause": 364,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_refused:edge": 20,
+     "bb_cancel:acq_depth:above_admissible": 2
+    }
+   },
+   "simple (gates unchanged), clip 1": {
+    "markets": 1,
+    "fills": 2,
+    "contracts": 2.0,
+    "orders": 156,
+    "fill_rate": 0.013,
+    "pairs": 1.0,
+    "unpaired": 0.0,
+    "pair_pnl": 0.05,
+    "residual_pnl": 0.0,
+    "settled": 0.05,
+    "settled_ci90": [
+     NaN,
+     NaN
+    ],
+    "diff_vs_B": -1.965,
+    "diff_vs_B_ci90": [
+     -3.1550000000000002,
+     -0.7749999999999999
+    ],
+    "diff_vs_fav": -0.88,
+    "diff_vs_fav_ci90": [
+     -1.1099999999999999,
+     -0.6499999999999999
+    ],
+    "max_drawdown": 0.0,
+    "avg_cost": 0.475,
+    "avg_settle_value": 0.5,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 0.73,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85695,
+     "bb_refused:no_fair": 85695,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342159,
+     "bb_refused:guard": 399976,
+     "bb_refused:no_slot": 283894,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq_depth": 8303,
+     "bb_refused:acq": 1737,
+     "bb_cancel:acq_simple:reprice_up": 48,
+     "bb_refused:pause": 492,
+     "bb_cancel:acq_depth:above_admissible": 13,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_refused:edge": 215
+    }
+   },
+   "simple (gates unchanged), clip 0.2": {
+    "markets": 1,
+    "fills": 2,
+    "contracts": 0.4,
+    "orders": 156,
+    "fill_rate": 0.013,
+    "pairs": 0.2,
+    "unpaired": 0.0,
+    "pair_pnl": 0.01,
+    "residual_pnl": 0.0,
+    "settled": 0.01,
+    "settled_ci90": [
+     NaN,
+     NaN
+    ],
+    "diff_vs_B": -2.005,
+    "diff_vs_B_ci90": [
+     -3.1550000000000002,
+     -0.855
+    ],
+    "diff_vs_fav": -0.92,
+    "diff_vs_fav_ci90": [
+     -1.19,
+     -0.6699999999999999
+    ],
+    "max_drawdown": 0.0,
+    "avg_cost": 0.475,
+    "avg_settle_value": 0.5,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 0.146,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85695,
+     "bb_refused:no_fair": 85695,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342159,
+     "bb_refused:guard": 399976,
+     "bb_refused:no_slot": 283894,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq_depth": 8303,
+     "bb_refused:acq": 1737,
+     "bb_cancel:acq_simple:reprice_up": 48,
+     "bb_refused:pause": 492,
+     "bb_cancel:acq_depth:above_admissible": 13,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_refused:edge": 215
+    }
+   },
+   "simple (gates unchanged), $0.20 notional": {
+    "markets": 1,
+    "fills": 2,
+    "contracts": 0.54,
+    "orders": 156,
+    "fill_rate": 0.013,
+    "pairs": 0.27,
+    "unpaired": 0.0,
+    "pair_pnl": 0.0135,
+    "residual_pnl": 0.0,
+    "settled": 0.0135,
+    "settled_ci90": [
+     NaN,
+     NaN
+    ],
+    "diff_vs_B": -2.0015,
+    "diff_vs_B_ci90": [
+     -3.1550000000000002,
+     -0.848
+    ],
+    "diff_vs_fav": -0.9165,
+    "diff_vs_fav_ci90": [
+     -1.183,
+     -0.6665
+    ],
+    "max_drawdown": 0.0,
+    "avg_cost": 0.475,
+    "avg_settle_value": 0.5,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 0.1971,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85695,
+     "bb_refused:no_fair": 85695,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342159,
+     "bb_refused:guard": 399976,
+     "bb_refused:no_slot": 283894,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq_depth": 8303,
+     "bb_refused:acq": 1737,
+     "bb_cancel:acq_simple:reprice_up": 48,
+     "bb_refused:pause": 492,
+     "bb_cancel:acq_depth:above_admissible": 13,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_refused:edge": 215
+    }
+   },
+   "relaxed: fresh fair, no AS, no not-cheap, min edge 0.01": {
+    "markets": 1,
+    "fills": 1,
+    "contracts": 1.0,
+    "orders": 233,
+    "fill_rate": 0.004,
+    "pairs": 0.0,
+    "unpaired": 1.0,
+    "pair_pnl": 0.0,
+    "residual_pnl": -0.49,
+    "settled": -0.49,
+    "settled_ci90": [
+     NaN,
+     NaN
+    ],
+    "diff_vs_B": -2.505,
+    "diff_vs_B_ci90": [
+     -3.72,
+     -1.29
+    ],
+    "diff_vs_fav": -1.42,
+    "diff_vs_fav_ci90": [
+     -1.905,
+     -0.935
+    ],
+    "max_drawdown": -0.49,
+    "avg_cost": 0.49,
+    "avg_settle_value": 0.0,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 0.49,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85687,
+     "bb_refused:no_fair": 85476,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342182,
+     "bb_refused:no_slot": 675420,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq_depth": 7775,
+     "bb_refused:acq": 9914,
+     "bb_cancel:acq_depth:above_admissible": 71,
+     "bb_cancel:acq_simple:reprice_up": 76,
+     "bb_refused:pause": 1070,
+     "bb_refused:edge": 209,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_pairing_depth": 229
+    }
+   },
+   "relaxed, min edge 0.005": {
+    "markets": 3,
+    "fills": 7,
+    "contracts": 5.47,
+    "orders": 184,
+    "fill_rate": 0.038,
+    "pairs": 1.0,
+    "unpaired": 3.47,
+    "pair_pnl": -0.0957,
+    "residual_pnl": -0.693,
+    "settled": -0.7887,
+    "settled_ci90": [
+     -2.052,
+     0.4746
+    ],
+    "diff_vs_B": -2.8037,
+    "diff_vs_B_ci90": [
+     -5.058,
+     -0.6457999999999999
+    ],
+    "diff_vs_fav": -1.7187,
+    "diff_vs_fav_ci90": [
+     -3.4461,
+     -0.29769999999999996
+    ],
+    "max_drawdown": -1.091,
+    "avg_cost": 0.7237,
+    "avg_settle_value": 0.5795,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 2.8630478260869565,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85703,
+     "bb_refused:no_fair": 85640,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342191,
+     "bb_refused:no_slot": 675634,
+     "bb_acq_favorite_flip": 204,
+     "bb_refused:acq": 9749,
+     "bb_acq_depth": 2633,
+     "bb_cancel:acq_depth:above_admissible": 49,
+     "bb_cancel:acq_simple:reprice_up": 49,
+     "bb_refused:pause": 1271,
+     "bb_refused:edge": 854,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_pairing_depth": 148
+    }
+   },
+   "relaxed, min edge 0": {
+    "markets": 5,
+    "fills": 21,
+    "contracts": 20.17,
+    "orders": 206,
+    "fill_rate": 0.102,
+    "pairs": 7.41,
+    "unpaired": 5.35,
+    "pair_pnl": 0.1053,
+    "residual_pnl": -0.3812,
+    "settled": -0.276,
+    "settled_ci90": [
+     -1.6008499999999999,
+     1.01
+    ],
+    "diff_vs_B": -2.291,
+    "diff_vs_B_ci90": [
+     -4.707450000000001,
+     -0.06595000000000001
+    ],
+    "diff_vs_fav": -1.206,
+    "diff_vs_fav_ci90": [
+     -2.49585,
+     0.17650000000000002
+    ],
+    "max_drawdown": -0.9124,
+    "avg_cost": 0.5471,
+    "avg_settle_value": 0.5335,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 3.057968085106383,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85630,
+     "bb_refused:no_fair": 85390,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342041,
+     "bb_refused:no_slot": 677018,
+     "bb_acq_favorite_flip": 204,
+     "bb_refused:acq": 8427,
+     "bb_acq_depth": 1283,
+     "bb_cancel:acq_depth:above_admissible": 40,
+     "bb_cancel:acq_simple:reprice_up": 48,
+     "bb_refused:pause": 2104,
+     "bb_pairing_depth": 805,
+     "bb_cancel:acquisition:acq_favorite:not_favored": 4,
+     "bb_refused:edge": 1115,
+     "bb_acq:acq_favorite:no_favorite": 10920
+    }
+   },
+   "relaxed, min edge 0.01, clip 0.2": {
+    "markets": 1,
+    "fills": 1,
+    "contracts": 0.2,
+    "orders": 233,
+    "fill_rate": 0.004,
+    "pairs": 0.0,
+    "unpaired": 0.2,
+    "pair_pnl": 0.0,
+    "residual_pnl": -0.098,
+    "settled": -0.098,
+    "settled_ci90": [
+     NaN,
+     NaN
+    ],
+    "diff_vs_B": -2.113,
+    "diff_vs_B_ci90": [
+     -3.5700000000000003,
+     -0.709
+    ],
+    "diff_vs_fav": -1.028,
+    "diff_vs_fav_ci90": [
+     -1.385,
+     -0.698
+    ],
+    "max_drawdown": -0.098,
+    "avg_cost": 0.49,
+    "avg_settle_value": 0.0,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 0.098,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85687,
+     "bb_refused:no_fair": 85476,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342182,
+     "bb_refused:no_slot": 675420,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq_depth": 7775,
+     "bb_refused:acq": 9914,
+     "bb_cancel:acq_depth:above_admissible": 71,
+     "bb_cancel:acq_simple:reprice_up": 76,
+     "bb_refused:pause": 1070,
+     "bb_refused:edge": 209,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_pairing_depth": 229
+    }
+   },
+   "relaxed, min edge 0, clip 0.2": {
+    "markets": 5,
+    "fills": 24,
+    "contracts": 5.0,
+    "orders": 280,
+    "fill_rate": 0.086,
+    "pairs": 1.6,
+    "unpaired": 1.8,
+    "pair_pnl": 0.009,
+    "residual_pnl": 0.042,
+    "settled": 0.051,
+    "settled_ci90": [
+     -0.30600000000000005,
+     0.424
+    ],
+    "diff_vs_B": -1.964,
+    "diff_vs_B_ci90": [
+     -4.325,
+     -0.12100000000000002
+    ],
+    "diff_vs_fav": -0.879,
+    "diff_vs_fav_ci90": [
+     -1.615,
+     -0.126
+    ],
+    "max_drawdown": -0.18,
+    "avg_cost": 0.5898,
+    "avg_settle_value": 0.6,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 1.223,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85622,
+     "bb_refused:no_fair": 85402,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342007,
+     "bb_refused:no_slot": 677018,
+     "bb_acq_favorite_flip": 204,
+     "bb_refused:acq": 8370,
+     "bb_acq_depth": 1283,
+     "bb_cancel:acq_depth:above_admissible": 47,
+     "bb_cancel:acq_simple:reprice_up": 65,
+     "bb_refused:pause": 1934,
+     "bb_pairing_depth": 808,
+     "bb_refused:edge": 1096,
+     "bb_cancel:acquisition:acq_favorite:not_favored": 3,
+     "bb_acq:acq_favorite:no_favorite": 10920
+    }
+   }
+  },
+  "3": {
+   "Route B": {
+    "markets": 7,
+    "fills": 35,
+    "contracts": 55.0,
+    "orders": 561,
+    "fill_rate": 0.062,
+    "pairs": 26.0,
+    "unpaired": 3.0,
+    "pair_pnl": 1.815,
+    "residual_pnl": 1.405,
+    "settled": 3.22,
+    "settled_ci90": [
+     1.94,
+     4.91
+    ],
+    "diff_vs_B": 0.0,
+    "diff_vs_B_ci90": [
+     0.0,
+     0.0
+    ],
+    "diff_vs_fav": 2.49,
+    "diff_vs_fav_ci90": [
+     -0.27,
+     6.04
+    ],
+    "max_drawdown": 0.0,
+    "avg_cost": 0.4687,
+    "avg_settle_value": 0.5273,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 1.9808333333333332,
+    "hours": 9.48,
+    "decisions": {
+     "bb_refused:no_fair": 85368,
+     "bb_refused:guard": 399474,
+     "bb_refused:no_slot": 211737,
+     "bb_refused:pause": 13179
+    }
+   },
+   "favorite (production)": {
+    "markets": 7,
+    "fills": 18,
+    "contracts": 18.0,
+    "orders": 409,
+    "fill_rate": 0.044,
+    "pairs": 7.0,
+    "unpaired": 4.0,
+    "pair_pnl": 0.49,
+    "residual_pnl": 0.24,
+    "settled": 0.73,
+    "settled_ci90": [
+     -1.0699999999999998,
+     1.96
+    ],
+    "diff_vs_B": -2.49,
+    "diff_vs_B_ci90": [
+     -6.04,
+     0.27
+    ],
+    "diff_vs_fav": 0.0,
+    "diff_vs_fav_ci90": [
+     0.0,
+     0.0
+    ],
+    "max_drawdown": -0.71,
+    "avg_cost": 0.515,
+    "avg_settle_value": 0.5556,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 1.425,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85497,
+     "bb_refused:no_fair": 85497,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 341578,
+     "bb_refused:guard": 399839,
+     "bb_refused:acq": 48420,
+     "bb_refused:no_slot": 190628,
+     "bb_refused:pause": 16884,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_cancel:acquisition:acq_favorite:not_favored": 3
+    }
+   },
+   "favorite (production), single-level model": {
+    "markets": 7,
+    "fills": 18,
+    "contracts": 18.0,
+    "orders": 409,
+    "fill_rate": 0.044,
+    "pairs": 7.0,
+    "unpaired": 4.0,
+    "pair_pnl": 0.49,
+    "residual_pnl": 0.24,
+    "settled": 0.73,
+    "settled_ci90": [
+     -1.0699999999999998,
+     1.96
+    ],
+    "diff_vs_B": -2.49,
+    "diff_vs_B_ci90": [
+     -6.04,
+     0.27
+    ],
+    "diff_vs_fav": 0.0,
+    "diff_vs_fav_ci90": [
+     0.0,
+     0.0
+    ],
+    "max_drawdown": -0.71,
+    "avg_cost": 0.515,
+    "avg_settle_value": 0.5556,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 1.425,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85497,
+     "bb_refused:no_fair": 85497,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 341578,
+     "bb_refused:guard": 399839,
+     "bb_refused:edge": 38890,
+     "bb_refused:acq": 56352,
+     "bb_refused:no_slot": 190628,
+     "bb_acq_favorite_flip": 204,
+     "bb_refused:pause": 2845,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_cancel:acquisition:acq_favorite:not_favored": 3
+    }
+   },
+   "favorite + depth + hedge depth": {
+    "markets": 1,
+    "fills": 1,
+    "contracts": 1.0,
+    "orders": 405,
+    "fill_rate": 0.002,
+    "pairs": 0.0,
+    "unpaired": 1.0,
+    "pair_pnl": 0.0,
+    "residual_pnl": 0.16,
+    "settled": 0.16,
+    "settled_ci90": [
+     NaN,
+     NaN
+    ],
+    "diff_vs_B": -3.06,
+    "diff_vs_B_ci90": [
+     -4.915,
+     -1.475
+    ],
+    "diff_vs_fav": -0.57,
+    "diff_vs_fav_ci90": [
+     -1.925,
+     1.105
+    ],
+    "max_drawdown": 0.0,
+    "avg_cost": 0.84,
+    "avg_settle_value": 1.0,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 0.84,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85704,
+     "bb_refused:no_fair": 85704,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342200,
+     "bb_refused:guard": 399976,
+     "bb_refused:no_slot": 255879,
+     "bb_refused:acq": 11069,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq_depth": 26033,
+     "bb_refused:pause": 1383,
+     "bb_refused:edge": 845,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_cancel:acq_depth:above_admissible": 12
+    }
+   },
+   "simple (gates unchanged), clip 1": {
+    "markets": 2,
+    "fills": 3,
+    "contracts": 3.0,
+    "orders": 479,
+    "fill_rate": 0.006,
+    "pairs": 1.0,
+    "unpaired": 1.0,
+    "pair_pnl": 0.03,
+    "residual_pnl": 0.16,
+    "settled": 0.19,
+    "settled_ci90": [
+     0.06,
+     0.32
+    ],
+    "diff_vs_B": -3.03,
+    "diff_vs_B_ci90": [
+     -5.01,
+     -1.33
+    ],
+    "diff_vs_fav": -0.54,
+    "diff_vs_fav_ci90": [
+     -1.905,
+     1.075
+    ],
+    "max_drawdown": 0.0,
+    "avg_cost": 0.6033,
+    "avg_settle_value": 0.6667,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 0.84,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85704,
+     "bb_refused:no_fair": 85676,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342200,
+     "bb_refused:guard": 399948,
+     "bb_refused:no_slot": 255241,
+     "bb_refused:acq": 11565,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq_depth": 26281,
+     "bb_refused:pause": 1376,
+     "bb_cancel:acq_simple:reprice_up": 124,
+     "bb_refused:edge": 1028,
+     "bb_cancel:acq_depth:above_admissible": 16,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_pairing_depth": 70
+    }
+   },
+   "simple (gates unchanged), clip 0.2": {
+    "markets": 2,
+    "fills": 3,
+    "contracts": 0.6,
+    "orders": 479,
+    "fill_rate": 0.006,
+    "pairs": 0.2,
+    "unpaired": 0.2,
+    "pair_pnl": 0.006,
+    "residual_pnl": 0.032,
+    "settled": 0.038,
+    "settled_ci90": [
+     0.012,
+     0.064
+    ],
+    "diff_vs_B": -3.182,
+    "diff_vs_B_ci90": [
+     -5.062,
+     -1.627
+    ],
+    "diff_vs_fav": -0.692,
+    "diff_vs_fav_ci90": [
+     -1.9749999999999999,
+     0.9059999999999999
+    ],
+    "max_drawdown": 0.0,
+    "avg_cost": 0.6033,
+    "avg_settle_value": 0.6667,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 0.168,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85704,
+     "bb_refused:no_fair": 85676,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342200,
+     "bb_refused:guard": 399948,
+     "bb_refused:no_slot": 255241,
+     "bb_refused:acq": 11565,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq_depth": 26281,
+     "bb_refused:pause": 1376,
+     "bb_cancel:acq_simple:reprice_up": 124,
+     "bb_refused:edge": 1028,
+     "bb_cancel:acq_depth:above_admissible": 16,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_pairing_depth": 70
+    }
+   },
+   "simple (gates unchanged), $0.20 notional": {
+    "markets": 2,
+    "fills": 3,
+    "contracts": 0.99,
+    "orders": 479,
+    "fill_rate": 0.006,
+    "pairs": 0.38,
+    "unpaired": 0.23,
+    "pair_pnl": 0.0114,
+    "residual_pnl": 0.0368,
+    "settled": 0.0482,
+    "settled_ci90": [
+     0.0228,
+     0.0736
+    ],
+    "diff_vs_B": -3.1718,
+    "diff_vs_B_ci90": [
+     -5.06,
+     -1.6128
+    ],
+    "diff_vs_fav": -0.6818,
+    "diff_vs_fav_ci90": [
+     -1.9686,
+     0.9181999999999999
+    ],
+    "max_drawdown": 0.0,
+    "avg_cost": 0.5675,
+    "avg_settle_value": 0.6162,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 0.1957,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85704,
+     "bb_refused:no_fair": 85676,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342200,
+     "bb_refused:guard": 399948,
+     "bb_refused:no_slot": 255241,
+     "bb_refused:acq": 11565,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq_depth": 26281,
+     "bb_refused:pause": 1376,
+     "bb_cancel:acq_simple:reprice_up": 124,
+     "bb_refused:edge": 1028,
+     "bb_cancel:acq_depth:above_admissible": 16,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_pairing_depth": 70
+    }
+   },
+   "relaxed: fresh fair, no AS, no not-cheap, min edge 0.01": {
+    "markets": 5,
+    "fills": 12,
+    "contracts": 11.35,
+    "orders": 625,
+    "fill_rate": 0.019,
+    "pairs": 4.0,
+    "unpaired": 3.35,
+    "pair_pnl": 0.24,
+    "residual_pnl": -0.2142,
+    "settled": 0.0257,
+    "settled_ci90": [
+     -1.7942500000000001,
+     1.1965000000000001
+    ],
+    "diff_vs_B": -3.1942,
+    "diff_vs_B_ci90": [
+     -5.74,
+     -0.85775
+    ],
+    "diff_vs_fav": -0.7043,
+    "diff_vs_fav_ci90": [
+     -2.75425,
+     1.3715
+    ],
+    "max_drawdown": -0.765,
+    "avg_cost": 0.5572,
+    "avg_settle_value": 0.5595,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 3.69425,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85647,
+     "bb_refused:no_fair": 85585,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 341976,
+     "bb_refused:no_slot": 628582,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq_depth": 24260,
+     "bb_refused:acq": 32846,
+     "bb_cancel:acq_depth:above_admissible": 202,
+     "bb_cancel:acq_simple:reprice_up": 227,
+     "bb_refused:pause": 3164,
+     "bb_refused:edge": 1913,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_cancel:acquisition:acq_favorite:not_favored": 5,
+     "bb_pairing_depth": 361
+    }
+   },
+   "relaxed, min edge 0.005": {
+    "markets": 8,
+    "fills": 15,
+    "contracts": 12.47,
+    "orders": 400,
+    "fill_rate": 0.037,
+    "pairs": 2.0,
+    "unpaired": 8.47,
+    "pair_pnl": 0.1,
+    "residual_pnl": -3.6364,
+    "settled": -3.5364,
+    "settled_ci90": [
+     -5.849,
+     -1.1654
+    ],
+    "diff_vs_B": -6.7564,
+    "diff_vs_B_ci90": [
+     -9.5584,
+     -3.9737999999999998
+    ],
+    "diff_vs_fav": -4.2664,
+    "diff_vs_fav_ci90": [
+     -7.318,
+     -1.1874
+    ],
+    "max_drawdown": -3.5364,
+    "avg_cost": 0.6413,
+    "avg_settle_value": 0.3577,
+    "loss_stop_steps": 693,
+    "peak_unpaired_committed": 5.1004,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85650,
+     "bb_refused:no_fair": 85378,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342128,
+     "bb_refused:no_slot": 633842,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq_depth": 10993,
+     "bb_refused:acq": 30035,
+     "bb_cancel:acq_depth:above_admissible": 104,
+     "bb_cancel:acq_simple:reprice_up": 129,
+     "bb_refused:pause": 3276,
+     "bb_refused:edge": 1565,
+     "bb_pairing_depth": 904,
+     "bb_cancel:acquisition:acq_favorite:not_favored": 4,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_refused:loss_stop": 5
+    }
+   },
+   "relaxed, min edge 0": {
+    "markets": 11,
+    "fills": 35,
+    "contracts": 30.59,
+    "orders": 345,
+    "fill_rate": 0.101,
+    "pairs": 8.77,
+    "unpaired": 13.05,
+    "pair_pnl": 0.0229,
+    "residual_pnl": -3.7044,
+    "settled": -3.6815,
+    "settled_ci90": [
+     -6.5771500000000005,
+     -0.6910000000000001
+    ],
+    "diff_vs_B": -6.9015,
+    "diff_vs_B_ci90": [
+     -10.2624,
+     -3.5667
+    ],
+    "diff_vs_fav": -4.4115,
+    "diff_vs_fav_ci90": [
+     -7.68975,
+     -1.1945999999999999
+    ],
+    "max_drawdown": -3.6815,
+    "avg_cost": 0.6006,
+    "avg_settle_value": 0.4802,
+    "loss_stop_steps": 58487,
+    "peak_unpaired_committed": 7.041143023255814,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85482,
+     "bb_refused:no_fair": 84954,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 341672,
+     "bb_refused:no_slot": 635682,
+     "bb_acq_favorite_flip": 204,
+     "bb_refused:acq": 27519,
+     "bb_acq_depth": 3921,
+     "bb_cancel:acq_depth:above_admissible": 63,
+     "bb_cancel:acq_simple:reprice_up": 90,
+     "bb_refused:pause": 4646,
+     "bb_refused:edge": 1925,
+     "bb_pairing_depth": 2300,
+     "bb_cancel:acquisition:acq_favorite:not_favored": 8,
+     "bb_refused:loss_stop": 2022,
+     "bb_acq:acq_favorite:no_favorite": 10920
+    }
+   },
+   "relaxed, min edge 0.01, clip 0.2": {
+    "markets": 5,
+    "fills": 10,
+    "contracts": 2.2,
+    "orders": 672,
+    "fill_rate": 0.015,
+    "pairs": 0.6,
+    "unpaired": 1.0,
+    "pair_pnl": 0.02,
+    "residual_pnl": 0.075,
+    "settled": 0.095,
+    "settled_ci90": [
+     -0.279,
+     0.389
+    ],
+    "diff_vs_B": -3.125,
+    "diff_vs_B_ci90": [
+     -5.322,
+     -1.291
+    ],
+    "diff_vs_fav": -0.635,
+    "diff_vs_fav_ci90": [
+     -2.021,
+     1.023
+    ],
+    "max_drawdown": -0.153,
+    "avg_cost": 0.5932,
+    "avg_settle_value": 0.6364,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 0.945,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85672,
+     "bb_refused:no_fair": 85596,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 342132,
+     "bb_refused:no_slot": 628382,
+     "bb_acq_favorite_flip": 204,
+     "bb_acq_depth": 24256,
+     "bb_refused:acq": 32950,
+     "bb_cancel:acq_depth:above_admissible": 212,
+     "bb_cancel:acq_simple:reprice_up": 253,
+     "bb_refused:pause": 3164,
+     "bb_refused:edge": 1668,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_cancel:acquisition:acq_favorite:not_favored": 4,
+     "bb_pairing_depth": 527
+    }
+   },
+   "relaxed, min edge 0, clip 0.2": {
+    "markets": 11,
+    "fills": 61,
+    "contracts": 12.61,
+    "orders": 562,
+    "fill_rate": 0.109,
+    "pairs": 2.4,
+    "unpaired": 7.81,
+    "pair_pnl": 0.0617,
+    "residual_pnl": -1.5966,
+    "settled": -1.5349,
+    "settled_ci90": [
+     -3.9992,
+     0.6992
+    ],
+    "diff_vs_B": -4.7549,
+    "diff_vs_B_ci90": [
+     -7.7999,
+     -1.976
+    ],
+    "diff_vs_fav": -2.2649,
+    "diff_vs_fav_ci90": [
+     -4.9707,
+     0.39440000000000003
+    ],
+    "max_drawdown": -1.6359,
+    "avg_cost": 0.6443,
+    "avg_settle_value": 0.5226,
+    "loss_stop_steps": 0,
+    "peak_unpaired_committed": 3.928344680851064,
+    "hours": 9.48,
+    "decisions": {
+     "bb_acq:acq_favorite:no_fair": 85585,
+     "bb_refused:no_fair": 85141,
+     "bb_acq_favorite_set": 148,
+     "bb_acq:acq_favorite:not_favored": 341776,
+     "bb_refused:no_slot": 635224,
+     "bb_acq_favorite_flip": 204,
+     "bb_refused:acq": 27976,
+     "bb_acq_depth": 3939,
+     "bb_cancel:acq_depth:above_admissible": 102,
+     "bb_cancel:acq_simple:reprice_up": 144,
+     "bb_refused:pause": 4137,
+     "bb_refused:edge": 1944,
+     "bb_pairing_depth": 2092,
+     "bb_cancel:acquisition:acq_favorite:not_favored": 10,
+     "bb_acq:acq_favorite:no_favorite": 10920
+    }
+   }
+  }
+ },
+ "fills": {
+  "1|Route B|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.4,
+     2.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     2.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795300716.12
+    ],
+    [
+     "YES",
+     0.425,
+     2.0,
+     1795300806.18
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "NO",
+     0.425,
+     1.0,
+     1795302918.21
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "NO",
+     0.325,
+     2.0,
+     1795304466.55
+    ],
+    [
+     "YES",
+     0.43,
+     2.0,
+     1795305279.52
+    ],
+    [
+     "NO",
+     0.56,
+     2.0,
+     1795305732.62
+    ]
+   ]
+  },
+  "1|favorite (production)|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.405,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.44,
+     1.0,
+     1795300656.15
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795301199.22
+    ],
+    [
+     "NO",
+     0.61,
+     1.0,
+     1795301499.18
+    ],
+    [
+     "YES",
+     0.37,
+     1.0,
+     1795301529.28
+    ]
+   ],
+   "IS_21nov|aec-cfb-idaho-idhst-2026-11-21": [
+    [
+     "NO",
+     0.625,
+     1.0,
+     1795304349.45
+    ]
+   ]
+  },
+  "1|favorite (production), single-level model|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.405,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.44,
+     1.0,
+     1795300656.15
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795301199.22
+    ],
+    [
+     "NO",
+     0.61,
+     1.0,
+     1795301499.18
+    ],
+    [
+     "YES",
+     0.37,
+     1.0,
+     1795301529.28
+    ]
+   ],
+   "IS_21nov|aec-cfb-idaho-idhst-2026-11-21": [
+    [
+     "NO",
+     0.625,
+     1.0,
+     1795304349.45
+    ]
+   ]
+  },
+  "1|favorite + depth + hedge depth|IS_21nov": {},
+  "1|simple (gates unchanged), clip 1|IS_21nov": {},
+  "1|simple (gates unchanged), clip 0.2|IS_21nov": {},
+  "1|simple (gates unchanged), $0.20 notional|IS_21nov": {},
+  "1|relaxed: fresh fair, no AS, no not-cheap, min edge 0.01|IS_21nov": {},
+  "1|relaxed, min edge 0.005|IS_21nov": {},
+  "1|relaxed, min edge 0|IS_21nov": {
+   "IS_21nov|aec-cfb-ncst-flst-2026-11-21": [
+    [
+     "NO",
+     0.715,
+     1.0,
+     1795295917.63
+    ],
+    [
+     "NO",
+     0.685,
+     0.41,
+     1795296829.52
+    ],
+    [
+     "YES",
+     0.26,
+     1.41,
+     1795298755.69
+    ],
+    [
+     "NO",
+     0.76,
+     1.0,
+     1795300980.1
+    ],
+    [
+     "YES",
+     0.235,
+     1.0,
+     1795301163.21
+    ],
+    [
+     "NO",
+     0.54,
+     1.0,
+     1795301796.21
+    ]
+   ]
+  },
+  "1|relaxed, min edge 0.01, clip 0.2|IS_21nov": {},
+  "1|relaxed, min edge 0, clip 0.2|IS_21nov": {
+   "IS_21nov|aec-cfb-ncst-flst-2026-11-21": [
+    [
+     "NO",
+     0.715,
+     0.2,
+     1795295917.63
+    ],
+    [
+     "NO",
+     0.685,
+     0.2,
+     1795296829.52
+    ],
+    [
+     "YES",
+     0.27,
+     0.4,
+     1795298755.69
+    ],
+    [
+     "NO",
+     0.76,
+     0.2,
+     1795300980.1
+    ],
+    [
+     "YES",
+     0.235,
+     0.2,
+     1795301163.21
+    ],
+    [
+     "NO",
+     0.54,
+     0.2,
+     1795301796.21
+    ]
+   ]
+  },
+  "1|Route B|OOS_28nov": {
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "1|favorite (production)|OOS_28nov": {
+   "OOS_28nov|aec-cbb-woff-ipfw-2026-11-28": [
+    [
+     "NO",
+     0.55,
+     1.0,
+     1795890464.25
+    ],
+    [
+     "YES",
+     0.3,
+     1.0,
+     1795894296.59
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "1|favorite (production), single-level model|OOS_28nov": {
+   "OOS_28nov|aec-cbb-woff-ipfw-2026-11-28": [
+    [
+     "NO",
+     0.55,
+     1.0,
+     1795890464.25
+    ],
+    [
+     "YES",
+     0.3,
+     1.0,
+     1795894296.59
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "1|favorite + depth + hedge depth|OOS_28nov": {},
+  "1|simple (gates unchanged), clip 1|OOS_28nov": {
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.73,
+     1.0,
+     1795900175.12
+    ],
+    [
+     "YES",
+     0.22,
+     1.0,
+     1795900325.22
+    ]
+   ]
+  },
+  "1|simple (gates unchanged), clip 0.2|OOS_28nov": {
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.73,
+     0.2,
+     1795900175.12
+    ],
+    [
+     "YES",
+     0.22,
+     0.2,
+     1795900325.22
+    ]
+   ]
+  },
+  "1|simple (gates unchanged), $0.20 notional|OOS_28nov": {
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.73,
+     0.27,
+     1795900175.12
+    ],
+    [
+     "YES",
+     0.22,
+     0.27,
+     1795900325.22
+    ]
+   ]
+  },
+  "1|relaxed: fresh fair, no AS, no not-cheap, min edge 0.01|OOS_28nov": {
+   "OOS_28nov|aec-cbb-semst-umkc-2026-11-28": [
+    [
+     "YES",
+     0.49,
+     1.0,
+     1795897455.75
+    ]
+   ]
+  },
+  "1|relaxed, min edge 0.005|OOS_28nov": {
+   "OOS_28nov|aec-cbb-ncc-gardwb-2026-11-28": [
+    [
+     "NO",
+     0.87,
+     1.0,
+     1795893882.5
+    ]
+   ],
+   "OOS_28nov|aec-cbb-fordm-harvrd-2026-11-28": [
+    [
+     "NO",
+     0.64,
+     1.0,
+     1795895898.75
+    ],
+    [
+     "YES",
+     0.33,
+     1.0,
+     1795896201.62
+    ],
+    [
+     "NO",
+     0.86,
+     1.0,
+     1795896501.81
+    ],
+    [
+     "NO",
+     0.87,
+     0.3,
+     1795896804.56
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.86,
+     1.0,
+     1795900898.16
+    ],
+    [
+     "NO",
+     0.81,
+     0.17,
+     1795901111.2
+    ]
+   ]
+  },
+  "1|relaxed, min edge 0|OOS_28nov": {
+   "OOS_28nov|aec-cfb-cmich-ballst-2026-11-28": [
+    [
+     "NO",
+     0.495,
+     1.0,
+     1795889287.66
+    ],
+    [
+     "YES",
+     0.45,
+     1.0,
+     1795889440.83
+    ],
+    [
+     "NO",
+     0.525,
+     1.0,
+     1795889620.69
+    ],
+    [
+     "YES",
+     0.46,
+     1.0,
+     1795889770.75
+    ],
+    [
+     "YES",
+     0.515,
+     1.0,
+     1795890374.25
+    ],
+    [
+     "NO",
+     0.495,
+     1.0,
+     1795890616.11
+    ],
+    [
+     "NO",
+     0.485,
+     1.0,
+     1795891969.09
+    ]
+   ],
+   "OOS_28nov|aec-cfb-idhst-ndak-2026-11-28": [
+    [
+     "NO",
+     0.635,
+     1.0,
+     1795896420.64
+    ],
+    [
+     "YES",
+     0.335,
+     1.0,
+     1795896450.64
+    ],
+    [
+     "NO",
+     0.81,
+     1.0,
+     1795896873.76
+    ],
+    [
+     "NO",
+     0.81,
+     0.35,
+     1795896903.64
+    ]
+   ],
+   "OOS_28nov|aec-cbb-semst-umkc-2026-11-28": [
+    [
+     "NO",
+     0.54,
+     1.0,
+     1795902590.17
+    ],
+    [
+     "YES",
+     0.39,
+     1.0,
+     1795902830.28
+    ],
+    [
+     "NO",
+     0.85,
+     1.0,
+     1795903192.73
+    ]
+   ],
+   "OOS_28nov|aec-cfb-cin-byu-2026-11-28": [
+    [
+     "NO",
+     0.87,
+     1.0,
+     1795905012.5
+    ]
+   ]
+  },
+  "1|relaxed, min edge 0.01, clip 0.2|OOS_28nov": {
+   "OOS_28nov|aec-cbb-semst-umkc-2026-11-28": [
+    [
+     "YES",
+     0.49,
+     0.2,
+     1795897455.75
+    ]
+   ]
+  },
+  "1|relaxed, min edge 0, clip 0.2|OOS_28nov": {
+   "OOS_28nov|aec-cfb-cmich-ballst-2026-11-28": [
+    [
+     "NO",
+     0.495,
+     0.2,
+     1795889287.66
+    ],
+    [
+     "YES",
+     0.45,
+     0.2,
+     1795889440.83
+    ],
+    [
+     "NO",
+     0.525,
+     0.2,
+     1795889620.69
+    ],
+    [
+     "YES",
+     0.46,
+     0.2,
+     1795889770.75
+    ],
+    [
+     "YES",
+     0.515,
+     0.2,
+     1795890374.25
+    ],
+    [
+     "NO",
+     0.495,
+     0.2,
+     1795890616.11
+    ],
+    [
+     "NO",
+     0.485,
+     0.2,
+     1795891969.09
+    ]
+   ],
+   "OOS_28nov|aec-cfb-idhst-ndak-2026-11-28": [
+    [
+     "NO",
+     0.635,
+     0.2,
+     1795896420.64
+    ],
+    [
+     "YES",
+     0.335,
+     0.2,
+     1795896450.64
+    ],
+    [
+     "NO",
+     0.81,
+     0.2,
+     1795896873.76
+    ],
+    [
+     "NO",
+     0.81,
+     0.2,
+     1795896903.64
+    ],
+    [
+     "NO",
+     0.865,
+     0.2,
+     1795897506.73
+    ],
+    [
+     "NO",
+     0.85,
+     0.2,
+     1795898412.3
+    ],
+    [
+     "NO",
+     0.89,
+     0.2,
+     1795898925.29
+    ]
+   ],
+   "OOS_28nov|aec-cbb-semst-umkc-2026-11-28": [
+    [
+     "NO",
+     0.54,
+     0.2,
+     1795902590.17
+    ],
+    [
+     "YES",
+     0.39,
+     0.2,
+     1795902830.28
+    ],
+    [
+     "NO",
+     0.85,
+     0.2,
+     1795903192.73
+    ]
+   ],
+   "OOS_28nov|aec-cfb-cin-byu-2026-11-28": [
+    [
+     "NO",
+     0.87,
+     0.2,
+     1795905012.5
+    ]
+   ]
+  },
+  "3|Route B|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "YES",
+     0.39,
+     2.0,
+     1795300230.14
+    ],
+    [
+     "NO",
+     0.56,
+     1.0,
+     1795300230.14
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.53,
+     2.0,
+     1795300473.02
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.43,
+     2.0,
+     1795300716.12
+    ],
+    [
+     "YES",
+     0.425,
+     1.0,
+     1795300806.18
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "NO",
+     0.425,
+     1.0,
+     1795302918.21
+    ]
+   ],
+   "IS_21nov|aec-cfb-portst-ewash-2026-11-21": [
+    [
+     "YES",
+     0.4,
+     2.0,
+     1795302225.38
+    ],
+    [
+     "NO",
+     0.515,
+     1.0,
+     1795302225.38
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795302465.34
+    ],
+    [
+     "NO",
+     0.53,
+     2.0,
+     1795303101.35
+    ],
+    [
+     "YES",
+     0.51,
+     2.0,
+     1795303254.24
+    ],
+    [
+     "NO",
+     0.41,
+     2.0,
+     1795303314.36
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "NO",
+     0.385,
+     2.0,
+     1795300875.18
+    ],
+    [
+     "YES",
+     0.43,
+     2.0,
+     1795305249.55
+    ],
+    [
+     "NO",
+     0.56,
+     2.0,
+     1795305732.62
+    ]
+   ],
+   "IS_21nov|aec-cfb-utrgv-houbap-2026-11-21": [
+    [
+     "NO",
+     0.32,
+     2.0,
+     1795305159.49
+    ],
+    [
+     "NO",
+     0.25,
+     1.0,
+     1795305522.52
+    ],
+    [
+     "YES",
+     0.65,
+     1.0,
+     1795305913.87
+    ],
+    [
+     "YES",
+     0.65,
+     1.0,
+     1795305943.87
+    ],
+    [
+     "YES",
+     0.65,
+     2.0,
+     1795306033.93
+    ]
+   ]
+  },
+  "3|favorite (production)|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.405,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.44,
+     1.0,
+     1795300656.15
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795301199.22
+    ],
+    [
+     "NO",
+     0.61,
+     1.0,
+     1795301499.18
+    ],
+    [
+     "YES",
+     0.37,
+     1.0,
+     1795301529.28
+    ]
+   ],
+   "IS_21nov|aec-cfb-portst-ewash-2026-11-21": [
+    [
+     "NO",
+     0.515,
+     1.0,
+     1795302225.38
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795302465.34
+    ],
+    [
+     "YES",
+     0.51,
+     1.0,
+     1795303254.24
+    ],
+    [
+     "NO",
+     0.41,
+     1.0,
+     1795303314.36
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "YES",
+     0.71,
+     1.0,
+     1795300512.03
+    ]
+   ],
+   "IS_21nov|aec-cfb-idaho-idhst-2026-11-21": [
+    [
+     "NO",
+     0.625,
+     1.0,
+     1795304349.45
+    ]
+   ]
+  },
+  "3|favorite (production), single-level model|IS_21nov": {
+   "IS_21nov|aec-cfb-yale-harv-2026-11-21": [
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300383.12
+    ],
+    [
+     "YES",
+     0.405,
+     1.0,
+     1795300413.12
+    ],
+    [
+     "NO",
+     0.51,
+     1.0,
+     1795300593.19
+    ],
+    [
+     "YES",
+     0.44,
+     1.0,
+     1795300656.15
+    ],
+    [
+     "NO",
+     0.53,
+     1.0,
+     1795300866.2
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795301199.22
+    ],
+    [
+     "NO",
+     0.61,
+     1.0,
+     1795301499.18
+    ],
+    [
+     "YES",
+     0.37,
+     1.0,
+     1795301529.28
+    ]
+   ],
+   "IS_21nov|aec-cfb-portst-ewash-2026-11-21": [
+    [
+     "NO",
+     0.515,
+     1.0,
+     1795302225.38
+    ],
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795302465.34
+    ],
+    [
+     "YES",
+     0.51,
+     1.0,
+     1795303254.24
+    ],
+    [
+     "NO",
+     0.41,
+     1.0,
+     1795303314.36
+    ]
+   ],
+   "IS_21nov|aec-cfb-ausp-cark-2026-11-21": [
+    [
+     "YES",
+     0.71,
+     1.0,
+     1795300512.03
+    ]
+   ],
+   "IS_21nov|aec-cfb-idaho-idhst-2026-11-21": [
+    [
+     "NO",
+     0.625,
+     1.0,
+     1795304349.45
+    ]
+   ]
+  },
+  "3|favorite + depth + hedge depth|IS_21nov": {
+   "IS_21nov|aec-cfb-lamar-mcnst-2026-11-21": [
+    [
+     "YES",
+     0.84,
+     1.0,
+     1795306073.0
+    ]
+   ]
+  },
+  "3|simple (gates unchanged), clip 1|IS_21nov": {
+   "IS_21nov|aec-cfb-lamar-mcnst-2026-11-21": [
+    [
+     "YES",
+     0.84,
+     1.0,
+     1795306073.0
+    ]
+   ]
+  },
+  "3|simple (gates unchanged), clip 0.2|IS_21nov": {
+   "IS_21nov|aec-cfb-lamar-mcnst-2026-11-21": [
+    [
+     "YES",
+     0.84,
+     0.2,
+     1795306073.0
+    ]
+   ]
+  },
+  "3|simple (gates unchanged), $0.20 notional|IS_21nov": {
+   "IS_21nov|aec-cfb-lamar-mcnst-2026-11-21": [
+    [
+     "YES",
+     0.84,
+     0.23,
+     1795306073.0
+    ]
+   ]
+  },
+  "3|relaxed: fresh fair, no AS, no not-cheap, min edge 0.01|IS_21nov": {},
+  "3|relaxed, min edge 0.005|IS_21nov": {
+   "IS_21nov|aec-cfb-ucla-mich-2026-11-21": [
+    [
+     "YES",
+     0.6,
+     1.0,
+     1795300206.09
+    ],
+    [
+     "YES",
+     0.6,
+     0.66,
+     1795300326.17
+    ]
+   ]
+  },
+  "3|relaxed, min edge 0|IS_21nov": {
+   "IS_21nov|aec-cfb-ncst-flst-2026-11-21": [
+    [
+     "NO",
+     0.715,
+     1.0,
+     1795295917.63
+    ],
+    [
+     "NO",
+     0.685,
+     0.41,
+     1795296829.52
+    ],
+    [
+     "YES",
+     0.26,
+     1.41,
+     1795298755.69
+    ],
+    [
+     "NO",
+     0.76,
+     1.0,
+     1795300980.1
+    ],
+    [
+     "YES",
+     0.235,
+     1.0,
+     1795301163.21
+    ],
+    [
+     "NO",
+     0.54,
+     1.0,
+     1795301796.21
+    ]
+   ],
+   "IS_21nov|aec-cfb-ucla-mich-2026-11-21": [
+    [
+     "YES",
+     0.605,
+     1.0,
+     1795300206.09
+    ],
+    [
+     "YES",
+     0.6,
+     0.65,
+     1795300326.17
+    ]
+   ],
+   "IS_21nov|aec-cfb-vtech-mia-2026-11-21": [
+    [
+     "NO",
+     0.915,
+     1.0,
+     1795306198.82
+    ]
+   ]
+  },
+  "3|relaxed, min edge 0.01, clip 0.2|IS_21nov": {},
+  "3|relaxed, min edge 0, clip 0.2|IS_21nov": {
+   "IS_21nov|aec-cfb-ncst-flst-2026-11-21": [
+    [
+     "NO",
+     0.715,
+     0.2,
+     1795295917.63
+    ],
+    [
+     "NO",
+     0.685,
+     0.2,
+     1795296829.52
+    ],
+    [
+     "YES",
+     0.27,
+     0.4,
+     1795298755.69
+    ],
+    [
+     "NO",
+     0.76,
+     0.2,
+     1795300980.1
+    ],
+    [
+     "YES",
+     0.235,
+     0.2,
+     1795301163.21
+    ],
+    [
+     "NO",
+     0.54,
+     0.2,
+     1795301796.21
+    ]
+   ],
+   "IS_21nov|aec-cfb-ucla-mich-2026-11-21": [
+    [
+     "YES",
+     0.605,
+     0.2,
+     1795300206.09
+    ],
+    [
+     "YES",
+     0.6,
+     0.2,
+     1795300326.17
+    ],
+    [
+     "YES",
+     0.575,
+     0.2,
+     1795300446.01
+    ],
+    [
+     "YES",
+     0.545,
+     0.2,
+     1795300596.12
+    ],
+    [
+     "YES",
+     0.565,
+     0.2,
+     1795301442.28
+    ],
+    [
+     "YES",
+     0.535,
+     0.2,
+     1795301472.32
+    ],
+    [
+     "YES",
+     0.605,
+     0.2,
+     1795301622.09
+    ],
+    [
+     "YES",
+     0.575,
+     0.2,
+     1795301772.34
+    ],
+    [
+     "YES",
+     0.545,
+     0.14,
+     1795305207.5
+    ]
+   ],
+   "IS_21nov|aec-cfb-vtech-mia-2026-11-21": [
+    [
+     "NO",
+     0.915,
+     0.2,
+     1795306198.82
+    ],
+    [
+     "NO",
+     0.915,
+     0.2,
+     1795306258.92
+    ],
+    [
+     "NO",
+     0.905,
+     0.2,
+     1795306378.98
+    ],
+    [
+     "NO",
+     0.895,
+     0.2,
+     1795306499.01
+    ]
+   ]
+  },
+  "3|Route B|OOS_28nov": {
+   "OOS_28nov|aec-cfb-flatl-ecar-2026-11-28": [
+    [
+     "NO",
+     0.43,
+     2.0,
+     1795889963.24
+    ],
+    [
+     "YES",
+     0.48,
+     2.0,
+     1795890416.25
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "YES",
+     0.4,
+     1.0,
+     1795892986.93
+    ],
+    [
+     "NO",
+     0.565,
+     1.0,
+     1795893741.63
+    ],
+    [
+     "NO",
+     0.435,
+     2.0,
+     1795894044.54
+    ],
+    [
+     "YES",
+     0.47,
+     2.0,
+     1795895283.7
+    ],
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ],
+    [
+     "YES",
+     0.22,
+     1.0,
+     1795899417.39
+    ]
+   ],
+   "OOS_28nov|aec-cfb-duke-wake-2026-11-28": [
+    [
+     "YES",
+     0.235,
+     2.0,
+     1795900586.15
+    ],
+    [
+     "YES",
+     0.235,
+     2.0,
+     1795900616.17
+    ],
+    [
+     "NO",
+     0.695,
+     2.0,
+     1795900886.25
+    ],
+    [
+     "NO",
+     0.73,
+     2.0,
+     1795901489.06
+    ]
+   ]
+  },
+  "3|favorite (production)|OOS_28nov": {
+   "OOS_28nov|aec-cbb-woff-ipfw-2026-11-28": [
+    [
+     "NO",
+     0.55,
+     1.0,
+     1795890464.25
+    ],
+    [
+     "YES",
+     0.3,
+     1.0,
+     1795894296.59
+    ]
+   ],
+   "OOS_28nov|aec-cfb-idhst-ndak-2026-11-28": [
+    [
+     "NO",
+     0.655,
+     1.0,
+     1795895424.73
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "3|favorite (production), single-level model|OOS_28nov": {
+   "OOS_28nov|aec-cbb-woff-ipfw-2026-11-28": [
+    [
+     "NO",
+     0.55,
+     1.0,
+     1795890464.25
+    ],
+    [
+     "YES",
+     0.3,
+     1.0,
+     1795894296.59
+    ]
+   ],
+   "OOS_28nov|aec-cfb-idhst-ndak-2026-11-28": [
+    [
+     "NO",
+     0.655,
+     1.0,
+     1795895424.73
+    ]
+   ],
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795898994.28
+    ]
+   ]
+  },
+  "3|favorite + depth + hedge depth|OOS_28nov": {},
+  "3|simple (gates unchanged), clip 1|OOS_28nov": {
+   "OOS_28nov|aec-cfb-sc-clmsn-2026-11-28": [
+    [
+     "YES",
+     0.515,
+     1.0,
+     1795900421.05
+    ],
+    [
+     "NO",
+     0.455,
+     1.0,
+     1795901054.18
+    ]
+   ]
+  },
+  "3|simple (gates unchanged), clip 0.2|OOS_28nov": {
+   "OOS_28nov|aec-cfb-sc-clmsn-2026-11-28": [
+    [
+     "YES",
+     0.515,
+     0.2,
+     1795900421.05
+    ],
+    [
+     "NO",
+     0.455,
+     0.2,
+     1795901054.18
+    ]
+   ]
+  },
+  "3|simple (gates unchanged), $0.20 notional|OOS_28nov": {
+   "OOS_28nov|aec-cfb-sc-clmsn-2026-11-28": [
+    [
+     "YES",
+     0.515,
+     0.38,
+     1795900421.05
+    ],
+    [
+     "NO",
+     0.455,
+     0.38,
+     1795901054.18
+    ]
+   ]
+  },
+  "3|relaxed: fresh fair, no AS, no not-cheap, min edge 0.01|OOS_28nov": {
+   "OOS_28nov|aec-cfb-kanst-iowast-2026-11-28": [
+    [
+     "NO",
+     0.695,
+     1.0,
+     1795894089.51
+    ],
+    [
+     "NO",
+     0.855,
+     0.35,
+     1795899066.34
+    ]
+   ],
+   "OOS_28nov|aec-cfb-librty-msrst-2026-11-28": [
+    [
+     "YES",
+     0.805,
+     1.0,
+     1795895109.71
+    ]
+   ],
+   "OOS_28nov|aec-cfb-loulaf-gast-2026-11-28": [
+    [
+     "NO",
+     0.765,
+     1.0,
+     1795898769.28
+    ]
+   ],
+   "OOS_28nov|aec-cfb-troy-arkst-2026-11-28": [
+    [
+     "NO",
+     0.535,
+     1.0,
+     1795901479.94
+    ],
+    [
+     "YES",
+     0.435,
+     1.0,
+     1795901630.14
+    ],
+    [
+     "NO",
+     0.545,
+     1.0,
+     1795901873.13
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795901933.05
+    ],
+    [
+     "NO",
+     0.525,
+     1.0,
+     1795902263.12
+    ],
+    [
+     "YES",
+     0.435,
+     1.0,
+     1795902386.1
+    ]
+   ],
+   "OOS_28nov|aec-cfb-vir-vtech-2026-11-28": [
+    [
+     "YES",
+     0.595,
+     1.0,
+     1795902245.13
+    ],
+    [
+     "NO",
+     0.26,
+     1.0,
+     1795904629.94
+    ]
+   ]
+  },
+  "3|relaxed, min edge 0.005|OOS_28nov": {
+   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+    [
+     "YES",
+     0.6,
+     1.0,
+     1795895070.75
+    ]
+   ],
+   "OOS_28nov|aec-cfb-kanst-iowast-2026-11-28": [
+    [
+     "NO",
+     0.77,
+     1.0,
+     1795893969.54
+    ],
+    [
+     "NO",
+     0.7,
+     0.32,
+     1795894089.51
+    ]
+   ],
+   "OOS_28nov|aec-cbb-semst-umkc-2026-11-28": [
+    [
+     "NO",
+     0.54,
+     1.0,
+     1795896189.62
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795897728.26
+    ],
+    [
+     "NO",
+     0.54,
+     1.0,
+     1795902590.17
+    ],
+    [
+     "YES",
+     0.39,
+     1.0,
+     1795902830.28
+    ]
+   ],
+   "OOS_28nov|aec-cfb-sc-clmsn-2026-11-28": [
+    [
+     "YES",
+     0.74,
+     1.0,
+     1795905666.66
+    ],
+    [
+     "YES",
+     0.74,
+     0.35,
+     1795905696.62
+    ]
+   ],
+   "OOS_28nov|aec-cbb-ntx-boise-2026-11-28": [
+    [
+     "NO",
+     0.87,
+     1.0,
+     1795902977.2
+    ],
+    [
+     "NO",
+     0.91,
+     0.14,
+     1795903309.73
+    ]
+   ],
+   "OOS_28nov|aec-cfb-tulane-sfl-2026-11-28": [
+    [
+     "YES",
+     0.65,
+     1.0,
+     1795906248.58
+    ]
+   ],
+   "OOS_28nov|aec-cfb-okl-missr-2026-11-28": [
+    [
+     "NO",
+     0.86,
+     1.0,
+     1795906167.57
+    ]
+   ]
+  },
+  "3|relaxed, min edge 0|OOS_28nov": {
+   "OOS_28nov|aec-cfb-cmich-ballst-2026-11-28": [
+    [
+     "NO",
+     0.495,
+     1.0,
+     1795889287.66
+    ],
+    [
+     "YES",
+     0.45,
+     1.0,
+     1795889440.83
+    ],
+    [
+     "NO",
+     0.525,
+     1.0,
+     1795889620.69
+    ],
+    [
+     "YES",
+     0.46,
+     1.0,
+     1795889770.75
+    ],
+    [
+     "YES",
+     0.515,
+     1.0,
+     1795890374.25
+    ],
+    [
+     "NO",
+     0.495,
+     1.0,
+     1795890616.11
+    ],
+    [
+     "NO",
+     0.485,
+     1.0,
+     1795891969.09
+    ]
+   ],
+   "OOS_28nov|aec-cfb-idhst-ndak-2026-11-28": [
+    [
+     "NO",
+     0.635,
+     1.0,
+     1795896420.64
+    ],
+    [
+     "NO",
+     0.81,
+     0.45,
+     1795896873.76
+    ]
+   ],
+   "OOS_28nov|aec-cfb-kanst-iowast-2026-11-28": [
+    [
+     "NO",
+     0.765,
+     1.0,
+     1795893004.96
+    ],
+    [
+     "NO",
+     0.705,
+     0.33,
+     1795894059.58
+    ]
+   ],
+   "OOS_28nov|aec-cbb-semst-umkc-2026-11-28": [
+    [
+     "NO",
+     0.54,
+     1.0,
+     1795896189.62
+    ],
+    [
+     "YES",
+     0.43,
+     1.0,
+     1795897728.26
+    ],
+    [
+     "NO",
+     0.7,
+     1.0,
+     1795898967.27
+    ],
+    [
+     "YES",
+     0.35,
+     1.0,
+     1795901774.04
+    ],
+    [
+     "NO",
+     0.85,
+     1.0,
+     1795903192.73
+    ]
+   ],
+   "OOS_28nov|aec-cfb-sc-clmsn-2026-11-28": [
+    [
+     "YES",
+     0.735,
+     1.0,
+     1795902503.17
+    ],
+    [
+     "YES",
+     0.73,
+     0.36,
+     1795902923.2
+    ],
+    [
+     "NO",
+     0.23,
+     1.36,
+     1795903918.85
+    ],
+    [
+     "YES",
+     0.91,
+     1.0,
+     1795905003.43
+    ],
+    [
+     "YES",
+     0.915,
+     0.22,
+     1795905243.58
+    ]
+   ],
+   "OOS_28nov|aec-cbb-ntx-boise-2026-11-28": [
+    [
+     "NO",
+     0.87,
+     1.0,
+     1795902977.2
+    ],
+    [
+     "NO",
+     0.91,
+     0.14,
+     1795903309.73
+    ]
+   ],
+   "OOS_28nov|aec-cfb-smu-stan-2026-11-28": [
+    [
+     "YES",
+     0.795,
+     1.0,
+     1795905705.65
+    ],
+    [
+     "YES",
+     0.76,
+     0.26,
+     1795905885.6
+    ]
+   ],
+   "OOS_28nov|aec-cfb-okl-missr-2026-11-28": [
+    [
+     "NO",
+     0.86,
+     1.0,
+     1795906167.57
+    ]
+   ]
+  },
+  "3|relaxed, min edge 0.01, clip 0.2|OOS_28nov": {
+   "OOS_28nov|aec-cfb-kanst-iowast-2026-11-28": [
+    [
+     "NO",
+     0.695,
+     0.2,
+     1795894089.51
+    ],
+    [
+     "NO",
+     0.855,
+     0.2,
+     1795899066.34
+    ]
+   ],
+   "OOS_28nov|aec-cfb-librty-msrst-2026-11-28": [
+    [
+     "YES",
+     0.805,
+     0.2,
+     1795895109.71
+    ]
+   ],
+   "OOS_28nov|aec-cfb-loulaf-gast-2026-11-28": [
+    [
+     "NO",
+     0.765,
+     0.2,
+     1795898769.28
+    ]
+   ],
+   "OOS_28nov|aec-cfb-troy-arkst-2026-11-28": [
+    [
+     "NO",
+     0.545,
+     0.2,
+     1795901873.13
+    ],
+    [
+     "NO",
+     0.535,
+     0.2,
+     1795902083.27
+    ],
+    [
+     "NO",
+     0.525,
+     0.2,
+     1795902263.12
+    ],
+    [
+     "YES",
+     0.425,
+     0.2,
+     1795902386.1
+    ],
+    [
+     "YES",
+     0.435,
+     0.4,
+     1795902929.25
+    ]
+   ],
+   "OOS_28nov|aec-cfb-illst-ausp-2026-11-28": [
+    [
+     "NO",
+     0.505,
+     0.2,
+     1795906356.64
+    ]
+   ]
+  },
+  "3|relaxed, min edge 0, clip 0.2|OOS_28nov": {
+   "OOS_28nov|aec-cfb-cmich-ballst-2026-11-28": [
+    [
+     "NO",
+     0.495,
+     0.2,
+     1795889287.66
+    ],
+    [
+     "YES",
+     0.45,
+     0.2,
+     1795889440.83
+    ],
+    [
+     "NO",
+     0.525,
+     0.2,
+     1795889620.69
+    ],
+    [
+     "YES",
+     0.46,
+     0.2,
+     1795889770.75
+    ],
+    [
+     "YES",
+     0.515,
+     0.2,
+     1795890374.25
+    ],
+    [
+     "NO",
+     0.495,
+     0.2,
+     1795890616.11
+    ],
+    [
+     "NO",
+     0.485,
+     0.2,
+     1795891969.09
+    ]
+   ],
+   "OOS_28nov|aec-cfb-idhst-ndak-2026-11-28": [
+    [
+     "NO",
+     0.635,
+     0.2,
+     1795896420.64
+    ],
+    [
+     "NO",
+     0.81,
+     0.2,
+     1795896873.76
+    ],
+    [
+     "NO",
+     0.865,
+     0.2,
+     1795897506.73
+    ],
+    [
+     "NO",
+     0.85,
+     0.2,
+     1795898412.3
+    ],
+    [
+     "NO",
+     0.89,
+     0.2,
+     1795898925.29
+    ]
+   ],
+   "OOS_28nov|aec-cfb-kanst-iowast-2026-11-28": [
+    [
+     "NO",
+     0.765,
+     0.2,
+     1795893004.96
+    ],
+    [
+     "NO",
+     0.705,
+     0.2,
+     1795894059.58
+    ],
+    [
+     "NO",
+     0.7,
+     0.2,
+     1795894089.51
+    ],
+    [
+     "NO",
+     0.695,
+     0.2,
+     1795894212.63
+    ],
+    [
+     "NO",
+     0.675,
+     0.2,
+     1795894302.62
+    ],
+    [
+     "NO",
+     0.675,
+     0.2,
+     1795894362.98
+    ],
+    [
+     "NO",
+     0.82,
+     0.19,
+     1795896987.65
+    ]
+   ],
+   "OOS_28nov|aec-cbb-semst-umkc-2026-11-28": [
+    [
+     "NO",
+     0.54,
+     0.2,
+     1795896189.62
+    ],
+    [
+     "YES",
+     0.43,
+     0.2,
+     1795897728.26
+    ],
+    [
+     "NO",
+     0.7,
+     0.2,
+     1795898967.27
+    ],
+    [
+     "YES",
+     0.31,
+     0.2,
+     1795898997.28
+    ],
+    [
+     "NO",
+     0.63,
+     0.2,
+     1795900418.19
+    ],
+    [
+     "YES",
+     0.34,
+     0.2,
+     1795900508.18
+    ]
+   ],
+   "OOS_28nov|aec-cfb-sc-clmsn-2026-11-28": [
+    [
+     "YES",
+     0.735,
+     0.2,
+     1795902503.17
+    ],
+    [
+     "YES",
+     0.73,
+     0.2,
+     1795902923.2
+    ],
+    [
+     "YES",
+     0.73,
+     0.2,
+     1795902953.23
+    ],
+    [
+     "NO",
+     0.23,
+     0.6,
+     1795903918.85
+    ],
+    [
+     "YES",
+     0.91,
+     0.2,
+     1795905003.43
+    ],
+    [
+     "YES",
+     0.915,
+     0.2,
+     1795905243.58
+    ],
+    [
+     "YES",
+     0.765,
+     0.2,
+     1795905576.64
+    ],
+    [
+     "YES",
+     0.745,
+     0.2,
+     1795905666.66
+    ],
+    [
+     "YES",
+     0.74,
+     0.2,
+     1795905696.62
+    ],
+    [
+     "YES",
+     0.725,
+     0.2,
+     1795905726.56
+    ],
+    [
+     "YES",
+     0.735,
+     0.08,
+     1795905936.64
+    ]
+   ],
+   "OOS_28nov|aec-cbb-ntx-boise-2026-11-28": [
+    [
+     "NO",
+     0.87,
+     0.2,
+     1795902977.2
+    ],
+    [
+     "NO",
+     0.91,
+     0.2,
+     1795903309.73
+    ]
+   ],
+   "OOS_28nov|aec-cfb-uab-ntx-2026-11-28": [
+    [
+     "NO",
+     0.835,
+     0.2,
+     1795906140.61
+    ],
+    [
+     "NO",
+     0.835,
+     0.2,
+     1795906170.67
+    ],
+    [
+     "NO",
+     0.825,
+     0.2,
+     1795906350.59
+    ]
+   ],
+   "OOS_28nov|aec-cfb-okl-missr-2026-11-28": [
+    [
+     "NO",
+     0.86,
+     0.2,
+     1795906167.57
+    ]
+   ]
+  }
+ }
+}

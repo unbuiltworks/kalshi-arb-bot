@@ -2126,7 +2126,102 @@ _BB_ACQ_RAW = (os.getenv("PMUS_BEST_BID_ACQ") or "").strip().lower()
 BEST_BID_ACQ: Optional[str] = _BB_ACQ_RAW if _BB_ACQ_RAW in (
     "balanced", "favorite", "hold", "underdog") else None
 BEST_BID_ACQ_HYST = _env_d("PMUS_BEST_BID_ACQ_HYST", "0.02")
-BEST_BID_ACQ_CLIP = max(1, int(os.getenv("PMUS_BEST_BID_ACQ_CLIP") or "1"))
+# PMUS_BEST_BID_ACQ_SIMPLE (2 Dec 2026, default 0 = off: unchanged). A
+# SIMPLIFIED ACQUISITION PROFILE for PMUS_BEST_BID_ACQ=favorite on the
+# single-level path only (ignored for any other mode, with
+# PMUS_BEST_BID_LEVELS / _PROGRESSIVE set, and on the ladder path):
+#   (1) identify the favourite (unchanged favorite_side);
+#   (2) rest one small maker bid at or below the best bid: the touch when
+#       it passes the admission, else the highest admissible tick below it
+#       (the PMUS_BEST_BID_ACQ_DEPTH logic, implied); a resting favoured bid
+#       below that price is re-posted at it (acq_simple:reprice_up) when the
+#       new price fits the pair cap and every cap;
+#   (3) repeat after every fill (replenishment, unchanged).
+#   Economical hedge against held inventory: the HEDGE_DEPTH logic, implied
+#   (needs PMUS_BEST_BID_PAIR_ADMIT=1): opposite-side bid <= the held
+#   unpaired quantity, price + held average (and the favoured resting bid)
+#   <= PMUS_BEST_BID_ACQ_PAIR_CAP (default = PMUS_RN1_PAIR_CAP 0.97; can
+#   only be set LOWER; final_gate keeps the RN1 pair cap).
+#   Fractional sizing in 0.01 steps: PMUS_BEST_BID_ACQ_CLIP (contracts, e.g.
+#   0.2) or PMUS_BEST_BID_ACQ_CLIP_USD (a NOTIONAL per clip, e.g. 0.20:
+#   qty = floor(notional / price, 0.01)); never below the market's
+#   minimumTradeQty; an invalid value (non-numeric, zero, negative) or a
+#   notional below the venue minimum at the bid's price refuses the quote
+#   (bb_acq_config_invalid / bb_notional_below_min) -- it never crashes.
+#   The hedge's unpaired quantity is fractional too.
+# THE FAIR-VALUE GATES ARE UNCHANGED BY DEFAULT: admission is
+#   conservative fair - px - fee - PMUS_BEST_BID_AS_USD
+#     >= PMUS_BEST_BID_ACQ_MIN_EDGE (default = PMUS_BEST_BID_MIN_EDGE_USD)
+# and the intl guard refuses / pulls as before. Two separate default-off
+# economic switches exist ONLY for offline measurement / an explicit owner
+# decision: PMUS_BEST_BID_ACQ_FRESH_FAIR=1 (the band's fresh p instead of
+# the conservative bound, and no AS allowance) and
+# PMUS_BEST_BID_ACQ_SKIP_NOT_CHEAP=1 (the guard's intl/kalshi_says_not_cheap
+# leg neither refuses nor pulls; its no-fresh-intl leg still does).
+# Unchanged always: no fair -> nothing new, the $1 joint residual cap, $12
+# per market, campaign caps and loss stop counting resting, account limits,
+# final_gate, maker-only, scope/pin, lock, latch, halts, pauses, price band,
+# reconciliation.
+BEST_BID_ACQ_SIMPLE = os.getenv("PMUS_BEST_BID_ACQ_SIMPLE",
+                                "0").strip() == "1"
+BEST_BID_ACQ_MIN_EDGE = _env_d("PMUS_BEST_BID_ACQ_MIN_EDGE",
+                               str(BEST_BID_MIN_EDGE_USD))
+BEST_BID_ACQ_FRESH_FAIR = os.getenv("PMUS_BEST_BID_ACQ_FRESH_FAIR",
+                                    "0").strip() == "1"
+BEST_BID_ACQ_SKIP_NOT_CHEAP = os.getenv("PMUS_BEST_BID_ACQ_SKIP_NOT_CHEAP",
+                                        "0").strip() == "1"
+BEST_BID_ACQ_PAIR_CAP = min(_env_d("PMUS_BEST_BID_ACQ_PAIR_CAP",
+                                   str(RN1.PAIR_CAP)), D(str(RN1.PAIR_CAP)))
+#: venue quantity step of the simple profile's fractional sizing
+BB_QTY_STEP = D("0.01")
+
+
+def _bb_pos_dec(raw: Optional[str]) -> Optional[D]:
+    """A finite positive Decimal, else None (unreadable / zero / negative)."""
+    try:
+        v = D(str(raw).strip())
+    except Exception:                                     # noqa: BLE001
+        return None
+    return v if v.is_finite() and v > 0 else None
+
+
+def _bb_acq_clip(raw: Optional[str], fractional: bool) -> Any:
+    """PMUS_BEST_BID_ACQ_CLIP. Whole contracts (an int >= 1, as before;
+    an unreadable value is 1 instead of a crash at import) unless the
+    simple profile is on; then a Decimal in 0.01 steps, or None when the
+    value is invalid or rounds to 0 (FAIL CLOSED: the profile refuses to
+    quote, bb_acq_config_invalid). Never raises."""
+    v = _bb_pos_dec(raw or "1")
+    if fractional:
+        if v is None:
+            return None
+        q = v.quantize(BB_QTY_STEP, rounding=ROUND_DOWN)
+        return q if q > 0 else None
+    return 1 if v is None else max(1, int(v))
+
+
+def _bb_acq_usd(raw: Optional[str]) -> Any:
+    """PMUS_BEST_BID_ACQ_CLIP_USD (simple profile): None = unset (the
+    contract clip applies), a positive Decimal, or "invalid" (fail closed)."""
+    if raw is None or not str(raw).strip():
+        return None
+    v = _bb_pos_dec(raw)
+    return "invalid" if v is None else v
+
+
+_BB_SIMPLE_ENV = BEST_BID_ACQ_SIMPLE and BEST_BID_ACQ == "favorite"
+BEST_BID_ACQ_CLIP = _bb_acq_clip(os.getenv("PMUS_BEST_BID_ACQ_CLIP"),
+                                 _BB_SIMPLE_ENV)
+BEST_BID_ACQ_CLIP_USD = _bb_acq_usd(os.getenv("PMUS_BEST_BID_ACQ_CLIP_USD"))
+if _BB_SIMPLE_ENV and (BEST_BID_ACQ_CLIP is None or
+                       BEST_BID_ACQ_CLIP_USD == "invalid"):
+    print("PMUS_TWO_SIDED " + json.dumps({
+        "kind": "BEST_BID_ACQ_CONFIG_INVALID",
+        "clip": os.getenv("PMUS_BEST_BID_ACQ_CLIP"),
+        "clip_usd": os.getenv("PMUS_BEST_BID_ACQ_CLIP_USD"),
+        "label": "the simple profile refuses every new-exposure quote "
+                 "(bb_acq_config_invalid); nothing else changes"}),
+        flush=True)
 # BELOW-TOUCH CANDIDATES for PMUS_BEST_BID_ACQ (both default 0 = off:
 # unchanged, the touch is the only candidate and a refused touch rests
 # nothing). Only with PMUS_BEST_BID_ACQ set, on the single-level path.
@@ -2212,6 +2307,21 @@ def _bb_levels(raw: Optional[str]) -> tuple:
 BEST_BID_LEVELS = _bb_levels(os.getenv("PMUS_BEST_BID_LEVELS"))
 BEST_BID_PROGRESSIVE = os.getenv("PMUS_BEST_BID_PROGRESSIVE",
                                  "0").strip() == "1"
+#: the intl guard legs the simple profile does not treat as a refusal
+_GUARD_NOT_CHEAP = ("intl_says_not_cheap", "kalshi_says_not_cheap")
+
+
+def _bb_simple() -> bool:
+    """PMUS_BEST_BID_ACQ_SIMPLE in force: favorite mode, single-level path
+    (read at call time, so the module flags stay the only switches)."""
+    return bool(BEST_BID_ACQ_SIMPLE and BEST_BID_ACQ == "favorite" and
+                BEST_BID_LEVELS == (0,) and not BEST_BID_PROGRESSIVE)
+
+
+def _bb_unp_min() -> D:
+    """Smallest unpaired quantity a pairing bid is sized to: one whole
+    contract, or one 0.01 step under the simple profile."""
+    return BB_QTY_STEP if _bb_simple() else D(1)
 if BEST_BID_MODE:
     RN1_ACTIVITY_SELECT = True
 # REWARD LEDGER (30 Nov 2026, issue #251; default OFF). MEASUREMENT ONLY:
@@ -4964,6 +5074,14 @@ class Engine:
         tick = (self.v.spec(slug) or {}).get("tick") or D("0.01")
         v = self.guard.verdict(slug, legs, tick)
         if v["ok"]:
+            return
+        if _bb_simple() and BEST_BID_ACQ_SKIP_NOT_CHEAP and \
+                v.get("why") in _GUARD_NOT_CHEAP:
+            # PMUS_BEST_BID_ACQ_SKIP_NOT_CHEAP: the "not cheap" leg does not
+            # pull;
+            # the next pass re-judges each bid on the fresh fair
+            self.guard.stats["simple_not_cheap_ignored"] = \
+                self.guard.stats.get("simple_not_cheap_ignored", 0) + 1
             return
         self.guard.stats["pulled"] += 1
         log("intl_guard_pull", slug=slug, legs={k: str(x) for k, x in
@@ -13540,6 +13658,42 @@ class Engine:
                 "reward_verified_incremental": str(reward),
                 "net": str(net), "min_edge": str(BEST_BID_MIN_EDGE_USD)}
 
+    @staticmethod
+    def best_bid_admit_simple(prob: Optional[Mapping[str, Any]], side: str,
+                              px: Any, reward_verified: Any = 0
+                              ) -> Dict[str, Any]:
+        """PMUS_BEST_BID_ACQ_SIMPLE admission. By default the production
+        inequality (conservative fair - px - fee - PMUS_BEST_BID_AS_USD +
+        verified reward >= PMUS_BEST_BID_ACQ_MIN_EDGE, whose default is
+        PMUS_BEST_BID_MIN_EDGE_USD). Only with PMUS_BEST_BID_ACQ_FRESH_FAIR=1:
+        the band's FRESH p and no AS allowance. No fair -> refused."""
+        if prob is None:
+            return {"ok": False, "why": "bb_no_fair"}
+        from src import pmus_directional_alloc as DA
+        px = D(str(px))
+        fresh = bool(BEST_BID_ACQ_FRESH_FAIR)
+        fair = D(str(DA.fair_for(prob, side, conservative=not fresh)))
+        as_ = D(0) if fresh else BEST_BID_AS_USD
+        fee = RN1.fee(px, RN1.MAKER_FEE_RATE)
+        reward = D(str(reward_verified or 0))
+        net = fair - px - fee - as_ + reward
+        ok = net >= BEST_BID_ACQ_MIN_EDGE
+        return {"ok": ok, "why": None if ok else "bb_negative_edge",
+                "profile": "simple", "fair": str(fair),
+                "fair_kind": "fresh" if fresh else "conservative",
+                "px": str(px), "fee": str(fee), "as": str(as_),
+                "reward_verified_incremental": str(reward),
+                "net": str(net), "min_edge": str(BEST_BID_ACQ_MIN_EDGE)}
+
+    def _bb_admit(self, slug: str, prob: Any, side: str, px: Any
+                  ) -> Dict[str, Any]:
+        """The single-level path's admission: best_bid_admit, or the simple
+        profile's when PMUS_BEST_BID_ACQ_SIMPLE is in force."""
+        rv = self.best_bid_reward_verified(slug, side, px)
+        if _bb_simple():
+            return self.best_bid_admit_simple(prob, side, px, rv)
+        return self.best_bid_admit(prob, side, px, rv)
+
     def best_bid_reward_verified(self, slug: str, side: str,
                                  px: Any) -> D:
         """Verified incremental reward per contract for a new best-bid
@@ -17469,11 +17623,19 @@ class Engine:
                 w = "depth:" + str(self.depth_block(slug, side))
             if not w and self.guard is not None:
                 gv = self.guard.verdict(slug, {side: px}, tick)
-                if not gv["ok"]:
+                if not gv["ok"] and _bb_simple() and \
+                        BEST_BID_ACQ_SKIP_NOT_CHEAP and \
+                        gv.get("why") in _GUARD_NOT_CHEAP:
+                    # simple profile: the guard's "not cheap" leg is not a
+                    # refusal (the fresh-fair admission below judges the
+                    # price); its no-fresh-intl leg still refuses
+                    self.guard.stats["simple_not_cheap_ignored"] = \
+                        self.guard.stats.get("simple_not_cheap_ignored",
+                                             0) + 1
+                elif not gv["ok"]:
                     self.guard.stats["blocked"] += 1
                     w = "intl_guard:" + str(gv.get("why"))
-            _jn = self.best_bid_admit(
-                prob, side, px, self.best_bid_reward_verified(slug, side, px))
+            _jn = self._bb_admit(slug, prob, side, px)
             if BEST_BID_PAIR_ADMIT and (
                     w == "bb_no_fair" or str(w or "").startswith(
                         "intl_guard:") or (w is None and not _jn["ok"])) \
@@ -17499,7 +17661,8 @@ class Engine:
         if BEST_BID_ACQ:
             acq = self._bb_acquisition(slug, mk, prob, touch, cross, safety,
                                        join, pairing)
-            if BEST_BID_ACQ_DEPTH or BEST_BID_ACQ_HEDGE_DEPTH:
+            if BEST_BID_ACQ_DEPTH or BEST_BID_ACQ_HEDGE_DEPTH or \
+                    _bb_simple():
                 depth = self._bb_acq_depth(slug, mk, prob, touch, cross,
                                            tick, safety, join, pairing, acq)
         # reconcile: one resting bid per side keeps its queue place
@@ -17520,12 +17683,14 @@ class Engine:
             elif side in pairing and D(o["qty"]) - D(
                     o.get("filled") or "0") > self._bb_unpaired(mk, side):
                 why = "economic:pairing_excess"
-            elif not self.best_bid_admit(
-                    prob, side, opx,
-                    self.best_bid_reward_verified(slug, side, opx))["ok"] \
+            elif not self._bb_admit(slug, prob, side, opx)["ok"] \
                     and not (side in pairing and self._bb_pairing(
                         mk, side, opx, ONE)):
                 why = "economic:admission_fails"
+            elif _bb_simple() and self._bb_simple_raise(
+                    mk, side, oid, opx, depth.get(side, touch[side]), tick,
+                    safety, join, pairing, acq, spec):
+                why = "acq_simple:reprice_up"
             else:
                 keep[side] = oid
                 continue
@@ -17586,8 +17751,19 @@ class Engine:
                     D(str(RN1.PAIR_CAP)) + D("0.0000001"):
                 q["why_" + side] = "bb_pair_cap"
                 continue
-            qty = self.best_bid_qty(mk, side, bpx, planned,
-                                    spec.get("min_qty", 1))
+            if _bb_simple():
+                if side in pairing:
+                    cq, cw = self._bb_unpaired(mk, side), None
+                else:
+                    cq, cw = self._bb_clip_qty(bpx, spec)
+                if cq is None:
+                    q["why_" + side] = cw
+                    continue
+                qty = self.best_bid_qty_frac(
+                    mk, side, bpx, planned, spec.get("min_qty", 1), cq)
+            else:
+                qty = self.best_bid_qty(mk, side, bpx, planned,
+                                        spec.get("min_qty", 1))
             if side in pairing:
                 qty = min(qty, self._bb_unpaired(mk, side))
             elif BEST_BID_ACQ:
@@ -17619,7 +17795,18 @@ class Engine:
                                                   pairing, mk.get("acq_fav")),
                                 **({"depth": {s_: str(p_) for s_, p_ in
                                               sorted(depth.items())}}
-                                   if depth else {}))}
+                                   if depth else {}),
+                                **({"simple": {
+                                    "min_edge": str(BEST_BID_ACQ_MIN_EDGE),
+                                    "clip": str(BEST_BID_ACQ_CLIP),
+                                    "clip_usd": None if
+                                    BEST_BID_ACQ_CLIP_USD is None else
+                                    str(BEST_BID_ACQ_CLIP_USD),
+                                    "fresh_fair": BEST_BID_ACQ_FRESH_FAIR,
+                                    "skip_not_cheap":
+                                    BEST_BID_ACQ_SKIP_NOT_CHEAP,
+                                    "pair_cap": str(BEST_BID_ACQ_PAIR_CAP)}}
+                                   if _bb_simple() else {}))}
                    if BEST_BID_ACQ else {}),
                 label="best-bid mode decision; orders only if every gate "
                       "and the submission lock allow")
@@ -17699,12 +17886,14 @@ class Engine:
         if t <= 0:
             return out
         tol = D("0.0000001")
-        cap = D(str(RN1.PAIR_CAP))
+        cap = self._bb_pair_cap()
+        simple = _bb_simple()
         for side in ("YES", "NO"):
             w = safety.get(side)
             if side in acq:
-                if not (BEST_BID_ACQ_HEDGE_DEPTH and BEST_BID_PAIR_ADMIT) \
-                        or self._bb_unpaired(mk, side) < 1 or not (
+                if not ((BEST_BID_ACQ_HEDGE_DEPTH or simple) and
+                        BEST_BID_PAIR_ADMIT) \
+                        or self._bb_unpaired(mk, side) < _bb_unp_min() or not (
                             w is None or w == "bb_no_fair" or
                             str(w).startswith("intl_guard:")):
                     continue
@@ -17732,7 +17921,7 @@ class Engine:
                                       depth_from=str(touch[side]))
                     break
                 continue
-            if not BEST_BID_ACQ_DEPTH or side in pairing:
+            if not (BEST_BID_ACQ_DEPTH or simple) or side in pairing:
                 continue
             guarded = w is not None and str(w).startswith("intl_guard:")
             if w is not None and not guarded:
@@ -17743,15 +17932,15 @@ class Engine:
                 join[side].get("why") == "bb_negative_edge"
             if not (edge_fail or (guarded and join[side].get("ok"))):
                 continue
+            tried = 0
             for k in range(1, BEST_BID_ACQ_DEPTH_MAX_TICKS + 1):
                 px = touch[side] - k * t
                 if px < RN1.PX_MIN or px <= 0:
                     break
                 if px > RN1.PX_MAX or px >= cross[side]:
                     continue
-                jn = self.best_bid_admit(
-                    prob, side, px,
-                    self.best_bid_reward_verified(slug, side, px))
+                tried += 1
+                jn = self._bb_admit(slug, prob, side, px)
                 if not jn["ok"]:
                     continue
                 if guarded and not (self.guard is not None and self.guard
@@ -17761,6 +17950,14 @@ class Engine:
                 safety[side] = None
                 join[side] = dict(jn, depth_from=str(touch[side]))
                 break
+            if simple and side not in out and edge_fail:
+                # the reason a favoured bid is missing: every generated
+                # cheaper price was refused by the price admission, or no
+                # cheaper price could be generated (band / cross / ticks)
+                join[side] = dict(
+                    join[side], depth_tried=tried, why=(
+                        "bb_price_admission_refused" if tried
+                        else "bb_no_cheaper_candidate"))
         return out
 
     @staticmethod
@@ -17779,21 +17976,123 @@ class Engine:
 
     @staticmethod
     def _bb_unpaired(mk: Mapping[str, Any], side: str) -> D:
-        """Whole contracts the OTHER side holds unpaired against ``side``."""
+        """Whole contracts the OTHER side holds unpaired against ``side``
+        (0.01 steps under PMUS_BEST_BID_ACQ_SIMPLE)."""
         other = "NO" if side == "YES" else "YES"
-        return max(D(0), D(str(mk["pos"][other])) - D(str(
-            mk["pos"][side]))).to_integral_value(rounding="ROUND_FLOOR")
+        u = max(D(0), D(str(mk["pos"][other])) - D(str(mk["pos"][side])))
+        if _bb_simple():
+            return u.quantize(BB_QTY_STEP, rounding=ROUND_DOWN)
+        return u.to_integral_value(rounding="ROUND_FLOOR")
+
+    @staticmethod
+    def _bb_pair_cap() -> D:
+        """The pair cap a pairing bid is priced against: PMUS_RN1_PAIR_CAP,
+        or PMUS_BEST_BID_ACQ_PAIR_CAP (never above it) under the simple
+        profile. final_gate keeps PMUS_RN1_PAIR_CAP regardless."""
+        if _bb_simple():
+            return D(str(BEST_BID_ACQ_PAIR_CAP))
+        return D(str(RN1.PAIR_CAP))
+
+    def best_bid_qty_frac(self, mk: Mapping[str, Any], side: str, px: D,
+                          planned: list, min_qty: Any, want: Any) -> D:
+        """best_bid_qty in 0.01 steps for the simple profile: the largest
+        quantity <= min(want, PMUS_RN1_QTY, PMUS_BEST_BID_MAX_QTY) that keeps
+        this market inside the per-market spend and unpaired caps with
+        `planned` counted; 0 when it is below the market's
+        minimumTradeQty. Both worst-case figures only grow with the size,
+        so the search is a bisection."""
+        st = BB_QTY_STEP
+        mq = max(st, D(str(min_qty or st)))
+        top = min(D(str(want)), D(str(RN1.QTY)), D(BEST_BID_MAX_QTY))
+        hi = int((top / st).to_integral_value(rounding="ROUND_FLOOR"))
+        lo = int((mq / st).to_integral_value(rounding="ROUND_CEILING"))
+
+        def fits(n: int) -> bool:
+            c = RN1.committed(mk["pos"], mk["cost"],
+                              planned + [(side, px, n * st, False)])
+            return c["spend"] <= RN1.PER_MARKET_USD and \
+                c["unmatched"] <= RN1.RESIDUAL_CAP_USD
+        if hi < lo or not fits(lo):
+            return D(0)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if fits(mid):
+                lo = mid
+            else:
+                hi = mid - 1
+        q = lo * st
+        # a whole quantity is sent as a whole number ("1", not "1.00")
+        return q.to_integral_value() if q == q.to_integral_value() else q
+
+    @staticmethod
+    def _bb_clip_qty(px: Any, spec: Mapping) -> tuple:
+        """The simple profile's new-exposure clip at `px`: (qty, None), or
+        (None, why) -- FAIL CLOSED, nothing is quoted. Contract clip
+        PMUS_BEST_BID_ACQ_CLIP, or with PMUS_BEST_BID_ACQ_CLIP_USD the
+        notional / px floored to 0.01; refused below the market's
+        minimumTradeQty (bb_notional_below_min) or on an invalid value
+        (bb_acq_config_invalid)."""
+        usd = BEST_BID_ACQ_CLIP_USD
+        if BEST_BID_ACQ_CLIP is None or usd == "invalid":
+            return None, "bb_acq_config_invalid"
+        try:
+            mq = max(BB_QTY_STEP, D(str(spec.get("min_qty") or BB_QTY_STEP)))
+            p = D(str(px))
+            if not (mq.is_finite() and p.is_finite()) or p <= 0:
+                return None, "bb_acq_config_invalid"
+        except Exception:                                 # noqa: BLE001
+            return None, "bb_acq_config_invalid"
+        if usd is None:
+            q = D(str(BEST_BID_ACQ_CLIP))
+            if q < mq:
+                return None, "bb_clip_below_min"
+            return q, None
+        q = (D(str(usd)) / p).quantize(BB_QTY_STEP, rounding=ROUND_DOWN)
+        if q < mq:
+            return None, "bb_notional_below_min"
+        return q, None
+
+    def _bb_simple_raise(self, mk: Dict[str, Any], side: str, oid: str,
+                         opx: D, target: D, tick: Any,
+                         safety: Mapping[str, Optional[str]],
+                         join: Mapping[str, Dict[str, Any]], pairing: set,
+                         acq: Mapping[str, str], spec: Mapping) -> bool:
+        """Simple profile, adaptive price: re-post the resting FAVOURED
+        new-exposure bid `oid` (at `opx`) at the higher admissible price
+        `target` -- only when that bid would pass the same pair-cost
+        pre-check and size to >= the venue minimum with the other resting
+        bids counted (else the resting bid keeps its queue place)."""
+        t = D(str(tick))
+        if side in pairing or side in acq or safety.get(side) or \
+                not join[side].get("ok") or t <= 0 or opx + t > target:
+            return False
+        other = "NO" if side == "YES" else "YES"
+        planned = [(o["side"], D(str(o["px"])),
+                    D(str(o["qty"])) - D(str(o.get("filled") or "0")), False)
+                   for k, o in mk["orders"].items()
+                   if o.get("open") and k != oid]
+        partners = [p_ for s_, p_, l_, _c in planned
+                    if s_ == other and l_ > 0]
+        if D(mk["pos"][other]) > D(mk["pos"][side]):
+            partners.append(D(mk["cost"][other]) / D(mk["pos"][other]))
+        if partners and target + max(partners) > \
+                D(str(RN1.PAIR_CAP)) + D("0.0000001"):
+            return False
+        cq, _cw = self._bb_clip_qty(target, spec)
+        return cq is not None and self.best_bid_qty_frac(
+            mk, side, target, planned, spec.get("min_qty", 1), cq) > 0
 
     def _bb_pairing(self, mk: Mapping[str, Any], side: str, px: D,
                     cross: D) -> bool:
         """PMUS_BEST_BID_PAIR_ADMIT: a bid at ``px`` on ``side`` pairs held
         inventory inside the pair cap (see the flag's comment)."""
-        if not BEST_BID_PAIR_ADMIT or self._bb_unpaired(mk, side) < 1:
+        if not BEST_BID_PAIR_ADMIT or \
+                self._bb_unpaired(mk, side) < _bb_unp_min():
             return False
         other = "NO" if side == "YES" else "YES"
         avg = D(str(mk["cost"][other])) / D(str(mk["pos"][other]))
         return RN1.PX_MIN <= px <= RN1.PX_MAX and D(0) < px < cross and \
-            px + avg <= D(str(RN1.PAIR_CAP)) + D("0.0000001")
+            px + avg <= self._bb_pair_cap() + D("0.0000001")
 
     def _bb_pair_items(self, mk: Mapping[str, Any], items: Any) -> list:
         """Of the additions [(side, px, qty)] the engine admitted, the

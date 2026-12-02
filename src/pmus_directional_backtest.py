@@ -33,7 +33,7 @@ import gzip
 import json
 import os
 from collections import defaultdict, deque
-from decimal import Decimal as D
+from decimal import ROUND_DOWN, Decimal as D
 from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional
 
 from src import pmus_directional_alloc as DA
@@ -118,6 +118,14 @@ SIM_DEFAULTS: Dict[str, Any] = {
     # holder with nothing filled-and-unpaired that is inactive that long
     # yields its slot when an active market is waiting (its bids die).
     "activity_s": None,
+    # CAMPAIGN LOSS STOP counting resting bids (engine PILOT_LOSS_USD with
+    # PMUS_RN1_LOSS_STOP_COUNTS_RESTING; None = off): settled results of
+    # finished games + every open market's filled worst case (unpaired
+    # worthless) - its resting bids' worst add (RN1.resting_loss_add); at
+    # or below -stop no NEW bid (opening, extension or pairing) is placed.
+    # Judged before the new bid (the engine includes it): looser by at most
+    # one bid's worst add.
+    "loss_stop_usd": None,
 }
 
 
@@ -303,6 +311,11 @@ class Market:
         if front < 0 and traded > 0:
             got = min(float(o["left"]), -front)
             o["front"] = 0.0
+            if self.policy.get("bb_simple"):
+                # fractional sizing (engine PMUS_BEST_BID_ACQ_SIMPLE): the
+                # venue fills in 0.01 steps
+                return min(o["left"], D(repr(got)).quantize(
+                    D("0.01"), rounding=ROUND_DOWN))
             q = D(int(got)) if got >= 1 else ZERO
             return q
         o["front"] = max(front, 0.0)
@@ -487,8 +500,12 @@ class Market:
             return
         if self.policy.get("best_bid"):
             self._bb_reward_time(f, dt)
-            if self.policy.get("bb_levels") or \
-                    self.policy.get("bb_progressive"):
+            sl_only = any(self.policy.get(k_) for k_ in (
+                "bb_simple", "bb_acq_depth", "bb_acq_hedge_depth"))
+            if (self.policy.get("bb_levels") or
+                    self.policy.get("bb_progressive")) and not sl_only:
+                # (the depth / simple profiles are single-level only, as
+                # in the engine: they always take _best_bid)
                 self._best_bid_ladder(f, t, tick, mid,
                                       pause_ticks is not None)
             else:
@@ -824,20 +841,37 @@ class Market:
                 q += o["left"]
         self.decisions["bb_qual_contract_s"] += int(float(q) * dt)
 
+    def _bb_simple(self) -> bool:
+        """Engine PMUS_BEST_BID_ACQ_SIMPLE (policy bb_simple; favorite
+        mode, single-level path only)."""
+        return bool(self.policy.get("bb_simple")) and \
+            DA.acq_mode(self.policy.get("bb_acq")) == "favorite"
+
     def _bb_unp(self, s: str) -> D:
         o_ = "NO" if s == "YES" else "YES"
-        return max(ZERO, self.pos[o_] - self.pos[s]).to_integral_value(
-            rounding="ROUND_FLOOR")
+        u = max(ZERO, self.pos[o_] - self.pos[s])
+        if self._bb_simple():
+            return u.quantize(D("0.01"), rounding=ROUND_DOWN)
+        return u.to_integral_value(rounding="ROUND_FLOOR")
+
+    def _bb_unp_min(self) -> D:
+        return D("0.01") if self._bb_simple() else ONE
+
+    def _bb_pcap(self) -> D:
+        cap = D(str(self.policy.get("bb_pair_cap", "0.97")))
+        if self._bb_simple():
+            return min(cap, D(str(self.policy.get("bb_acq_pair_cap", cap))))
+        return cap
 
     def _bb_pairing(self, s: str, px: D, cr: D) -> bool:
         """Engine PMUS_BEST_BID_PAIR_ADMIT (policy bb_pair_admit)."""
-        if not self.policy.get("bb_pair_admit") or self._bb_unp(s) < 1:
+        if not self.policy.get("bb_pair_admit") or \
+                self._bb_unp(s) < self._bb_unp_min():
             return False
         o_ = "NO" if s == "YES" else "YES"
         return D(str(PRODUCTION_CFG["px_min"])) <= px <= \
             D(str(PRODUCTION_CFG["px_max"])) and ZERO < px < cr and \
-            px + self.cost[o_] / self.pos[o_] <= \
-            D(str(self.policy.get("bb_pair_cap", "0.97")))
+            px + self.cost[o_] / self.pos[o_] <= self._bb_pcap()
 
     def _best_bid_ladder(self, f: dict, t: float, tick: D,
                          mid: Optional[D], paused: bool) -> None:
@@ -1107,13 +1141,135 @@ class Market:
 
     def _bb_admit(self, s: str, px: D) -> bool:
         """engine Engine.best_bid_admit: conservative settled fair - px -
-        maker fee (0 here) - AS allowance + confirmed reward (0) >= min."""
+        maker fee (0 here) - AS allowance + confirmed reward (0) >= min.
+        Simple profile (Engine.best_bid_admit_simple): the same with
+        bb_acq_min_edge (default bb_min_edge_usd); with bb_acq_fresh_fair
+        the settled band's FRESH fair (its mid) and no AS allowance."""
         fc = self._fair_side(s, conservative=True)
         if fc is None:
             return False
         pol = self.policy
+        if self._bb_simple():
+            me = D(str(pol.get("bb_acq_min_edge",
+                               pol.get("bb_min_edge_usd", "0.01"))))
+            if pol.get("bb_acq_fresh_fair"):
+                fr = self._fair_side(s, conservative=False)
+                return fr is not None and fr - px >= me
+            return fc - px - D(str(pol.get("bb_as_usd", "0.01"))) >= me
         return fc - px - D(str(pol.get("bb_as_usd", "0.01"))) >= \
             D(str(pol.get("bb_min_edge_usd", "0.01")))
+
+    def _bb_size(self, s: str, px: D, planned: list, pairing: set,
+                 cap_s: D, cap_u: D, qmax: int, check_pair: bool = False
+                 ) -> D:
+        """Engine best_bid_qty_frac (simple profile): the largest 0.01-step
+        quantity <= min(want, qmax) inside the spend and unpaired caps
+        (want = the unpaired quantity for a pairing bid, else the clip);
+        0 below the venue minimum. check_pair: also the pair-cost
+        pre-check (the reprice-up feasibility test)."""
+        o_ = "NO" if s == "YES" else "YES"
+        if check_pair:
+            partners = [p_ for s_, p_, _q, _c in planned if s_ == o_]
+            if self.pos[o_] > self.pos[s]:
+                partners.append(self.cost[o_] / self.pos[o_])
+            if partners and px + max(partners) > \
+                    D(str(self.policy.get("bb_pair_cap", "0.97"))):
+                return ZERO
+        st = D("0.01")
+        mq = max(st, D(str(self.sim.get("bb_min_qty", "0.01"))))
+        usd = self.policy.get("bb_acq_clip_usd")
+        if s in pairing:
+            want = self._bb_unp(s)
+        elif usd is not None:
+            # notional clip (Engine._bb_clip_qty): floor(usd / px, 0.01)
+            want = (D(str(usd)) / px).quantize(st, rounding=ROUND_DOWN)
+            if want < mq:
+                self.decisions["bb_notional_below_min"] += 1
+                return ZERO
+        else:
+            want = D(str(self.policy.get("bb_acq_clip", 1)))
+        top = min(want, D(qmax))
+        hi = int((top / st).to_integral_value(rounding="ROUND_FLOOR"))
+        lo = int((mq / st).to_integral_value(rounding="ROUND_CEILING"))
+
+        def fits(n: int) -> bool:
+            c = RN1.committed(self.pos, self.cost,
+                              planned + [(s, px, n * st, False)])
+            return c["spend"] <= cap_s and c["unmatched"] <= cap_u
+        if hi < lo or not fits(lo):
+            return ZERO
+        while lo < hi:
+            m_ = (lo + hi + 1) // 2
+            if fits(m_):
+                lo = m_
+            else:
+                hi = m_ - 1
+        return lo * st
+
+    def _bb_acq_depth(self, touch: Mapping[str, D], cross: Mapping[str, D],
+                      pairing: set, acq: Dict[str, str], saf: Any,
+                      mid: Optional[D], margin: D) -> Dict[str, D]:
+        """Engine Engine._bb_acq_depth (policy bb_acq_depth /
+        bb_acq_hedge_depth / bb_acq_depth_ticks; both implied by
+        bb_simple): {side: price} below a refused touch."""
+        pol = self.policy
+        simple = self._bb_simple()
+        ticks = int(pol.get("bb_acq_depth_ticks", 10))
+        t = self.tick
+        pmin = D(str(PRODUCTION_CFG["px_min"]))
+        pmax = D(str(PRODUCTION_CFG["px_max"]))
+        cap = self._bb_pcap()
+        out: Dict[str, D] = {}
+        for s in ("YES", "NO"):
+            w = saf(s)
+            if s in acq:
+                if not ((pol.get("bb_acq_hedge_depth") or simple) and
+                        pol.get("bb_pair_admit")) or \
+                        self._bb_unp(s) < self._bb_unp_min() or \
+                        w not in (None, "no_fair", "guard"):
+                    continue
+                o_ = "NO" if s == "YES" else "YES"
+                ref = self.cost[o_] / self.pos[o_]
+                ro = self.orders.get((o_, 0))
+                if ro is not None and ro["left"] > 0:
+                    ref = max(ref, ro["px"])
+                for k in range(1, ticks + 1):
+                    px = touch[s] - k * t
+                    if px < pmin or px <= 0:
+                        break
+                    if px > pmax or px >= cross[s] or px + ref > cap or \
+                            not self._bb_pairing(s, px, cross[s]):
+                        continue
+                    out[s] = px
+                    acq.pop(s, None)
+                    pairing.add(s)
+                    self.decisions["bb_pairing_depth"] += 1
+                    break
+                continue
+            if not (pol.get("bb_acq_depth") or simple) or s in pairing:
+                continue
+            guarded = w == "guard"
+            if w is not None and not guarded:
+                continue
+            tp = touch[s]
+            in_band = pmin <= tp <= pmax and tp < cross[s]
+            edge_fail = w is None and in_band and not self._bb_admit(s, tp)
+            if not (edge_fail or (guarded and in_band and
+                                  self._bb_admit(s, tp))):
+                continue
+            fs = None if mid is None else (mid if s == "YES" else ONE - mid)
+            for k in range(1, ticks + 1):
+                px = tp - k * t
+                if px < pmin or px <= 0:
+                    break
+                if px > pmax or px >= cross[s] or not self._bb_admit(s, px):
+                    continue
+                if guarded and (fs is None or px > fs - margin):
+                    continue
+                out[s] = px
+                self.decisions["bb_acq_depth"] += 1
+                break
+        return out
 
     def _best_bid(self, f: dict, t: float, tick: D,
                   mid: Optional[D], paused: bool = False) -> None:
@@ -1140,15 +1296,32 @@ class Market:
             if touch[s_] > (mid if s_ == "YES" else ONE - mid) - margin:
                 return "guard"
             return None if self.allow_new else "no_slot"
+        simple = self._bb_simple()
+        if simple and self.policy.get("bb_acq_skip_not_cheap"):
+            _saf0 = _saf
+
+            def _saf(s_):           # noqa: F811
+                # the guard's "not cheap" leg is not a refusal; no fair
+                # (stale / missing intl) still is
+                w_ = _saf0(s_)
+                if w_ == "guard":
+                    return None if self.allow_new else "no_slot"
+                return w_
         pairing = {s_ for s_ in ("YES", "NO")
                    if (_saf(s_) in ("no_fair", "guard") or (
                        _saf(s_) is None and not self._bb_admit(
                            s_, touch[s_])))
                    and self._bb_pairing(s_, touch[s_], cross[s_])}
         acq = self._bb_acquisition(touch, cross, pairing, _saf)
+        depth = self._bb_acq_depth(touch, cross, pairing, acq, _saf, mid,
+                                   margin) if (
+            simple or self.policy.get("bb_acq_depth") or
+            self.policy.get("bb_acq_hedge_depth")) and acq is not None \
+            and DA.acq_mode(self.policy.get("bb_acq")) else {}
+        stopped = bool(getattr(self, "loss_stopped", False))
         for s in sorted(("YES", "NO"), key=lambda s_: s_ not in pairing):
-            px = touch[s]
-            safety = None if s in pairing else _saf(s)
+            px = depth.get(s, touch[s])
+            safety = None if s in pairing or s in depth else _saf(s)
             join = safety is None and pmin <= px <= pmax and \
                 px < cross[s] and (s in pairing or self._bb_admit(s, px)) \
                 and s not in acq
@@ -1159,11 +1332,20 @@ class Market:
                     why = "safety:" + safety
                 elif s in acq:
                     why = "acquisition:" + acq[s]
+                elif s in depth and o["px"] > depth[s]:
+                    why = "acq_depth:above_admissible"
                 elif s in pairing and D(str(o["left"])) > self._bb_unp(s):
                     why = "economic:pairing_excess"
                 elif not self._bb_admit(s, o["px"]) and not (
                         s in pairing and self._bb_pairing(s, o["px"], ONE)):
                     why = "economic:admission_fails"
+                elif simple and join and s not in pairing and not stopped \
+                        and not paused and o["px"] + tick <= px and \
+                        self._bb_size(s, px, [
+                            (tg["side"], tg["px"], D(str(tg["qty"])), False)
+                            for tg in targets.values()], pairing, cap_s,
+                            cap_u, qmax, check_pair=True) > 0:
+                    why = "acq_simple:reprice_up"
                 if why is None:
                     targets[(s, 0)] = {"side": s, "px": o["px"],
                                        "qty": o["left"], "role": o["role"],
@@ -1178,6 +1360,9 @@ class Market:
             if paused:
                 self.decisions["bb_refused:pause"] += 1
                 continue
+            if stopped:
+                self.decisions["bb_refused:loss_stop"] += 1
+                continue
             o_ = "NO" if s == "YES" else "YES"
             planned = [(tg["side"], tg["px"], D(str(tg["qty"])), False)
                        for tg in targets.values()]
@@ -1187,6 +1372,16 @@ class Market:
             if partners and px + max(partners) > \
                     D(str(self.policy.get("bb_pair_cap", "0.97"))):
                 self.decisions["bb_pair_cap"] += 1
+                continue
+            if simple:
+                q = self._bb_size(s, px, planned, pairing, cap_s, cap_u,
+                                  qmax)
+                if q <= 0:
+                    self.decisions["bb_market_caps"] += 1
+                    continue
+                targets[(s, 0)] = {"side": s, "px": px, "qty": q,
+                                   "role": "extend" if self.pos[s] >
+                                   self.pos[o_] else "open", "level": 0}
                 continue
             q = D(qmax)
             while q >= 1:
@@ -1810,6 +2005,18 @@ def run(frames_by_slug: Mapping[str, List[dict]],
     act_prev: Dict[str, tuple] = {}
     act_yields = 0
 
+    stop_usd = None if s.get("loss_stop_usd") is None else \
+        D(str(s["loss_stop_usd"]))
+    fin = sorted((lt_, sl) for sl, lt_ in last_t.items() if sl in mk)
+    fin_i, stop_real = 0, ZERO
+    stop_open: Dict[str, D] = {}
+
+    def _worst_of(x: "Market") -> D:
+        legs = [(o["side"], o["px"], o["left"]) for o in x.orders.values()
+                if o["left"] > 0]
+        return min(x.pos["YES"], x.pos["NO"]) - x.cost["YES"] - \
+            x.cost["NO"] - RN1.resting_loss_add(x.pos, legs)
+
     def _active(sl: str, now: float) -> bool:
         c_ = act_chg.get(sl)
         if c_ is not None and now - c_ <= float(act_s):
@@ -1900,7 +2107,20 @@ def run(frames_by_slug: Mapping[str, List[dict]],
                               float(s["release_idle_s"])]:
                         del tracked[a]
             m.allow_new = (slug in tracked) if n_sl else True
+        if stop_usd is not None:
+            while fin_i < len(fin) and fin[fin_i][0] < t:
+                sl_ = fin[fin_i][1]
+                fin_i += 1
+                stop_real += D(mk[sl_].result()["trading_pnl"] or "0")
+                stop_open.pop(sl_, None)
+            stop_open[slug] = _worst_of(m)
+            m.loss_stopped = stop_real + sum(stop_open.values(), ZERO) <= \
+                -stop_usd
+            if m.loss_stopped:
+                m.decisions["loss_stop_steps"] += 1
         m.decide(f, meta[slug]["flip"])
+        if stop_usd is not None:
+            stop_open[slug] = _worst_of(m)
         if risk is not None:
             risk.note(m)
             if any(o["role"] != "complete" for o in m.orders.values()):
