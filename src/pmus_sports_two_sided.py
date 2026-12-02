@@ -55,6 +55,7 @@ from src import pmus_request_scheduler as RS  # noqa: E402
 from src import pmus_sports_scale as SC  # noqa: E402
 from src import pmus_reward_allocation_advisory as RA  # noqa: E402  (default OFF)
 from src import pmus_reward_led as RL  # noqa: E402  (default OFF)
+from src import pmus_evidence_capture as EVC  # noqa: E402  (logging only)
 import sys as _sys  # noqa: E402
 _SELF = _sys.modules[__name__]
 
@@ -6808,12 +6809,25 @@ class Engine:
             log("FILL", slug=slug, side=side, px=st["px"], qty=new,
                 order_id=oid, pos=mk["pos"], seen_late_s=late,
                 phase=o.get("phase"),
-                label="venue-reported fill; not realized until settlement")
+                label="venue-reported fill; not realized until settlement",
+                **self._evidence_fields(slug))
             if late is not None and FILL_LATE_LATCH_S > 0 and \
                     late > FILL_LATE_LATCH_S:
                 self.latch("fill_seen_late", slug=slug, order_id=oid,
                            side=side, late_s=late,
                            limit_s=FILL_LATE_LATCH_S)
+
+    def _evidence_fields(self, slug: str) -> Dict[str, Any]:
+        """EVIDENCE (src/pmus_evidence_capture.py; PMUS_EVIDENCE_ORDER=0
+        off): {'ev': fair snapshot + per-source ages + book touch with
+        sizes} from memory only, or {} when nothing is known. Logging
+        only: never read by any decision, never raises."""
+        try:
+            return EVC.order_fields(
+                slug, self.__dict__.get("_live_fair"),
+                self.__dict__.get("guard"), self.__dict__.get("ws"))
+        except Exception:                                 # noqa: BLE001
+            return {}
 
     # ------------------------------------------------ post-fill markout
     #: fills kept per market in the durable book (newest last)
@@ -8976,7 +8990,8 @@ class Engine:
         log("ORDER", slug=slug, side=side, px=px, qty=qty, stage=stage,
             order_id=oid, phase=mk.get("phase_now"),
             **self.rl_order_meta(slug, side, px),
-            **self.rn1_size_meta(mk, side, px, qty, stage))
+            **self.rn1_size_meta(mk, side, px, qty, stage),
+            **self._evidence_fields(slug))
 
     # ------------------------------------------------ crypto reward lane
     # Decisions, limits and accounting: src/pmus_crypto_rewards.py (pure).
@@ -22197,6 +22212,7 @@ class Engine:
                         self.refresh_active_rewards()
                 if latched:
                     self.enforce_lock()             # cancel what rests, now
+                EVC.set_active(self.active())       # evidence scope only
                 for slug in ([] if latched else self.active()):
                     if self.stop:
                         break
@@ -22497,7 +22513,11 @@ def main() -> int:
                 # replica replay; 0 = never prune. Default unchanged (7).
                 keep_days=int(os.getenv("PMUS_TWO_SIDED_TAPE_KEEP_DAYS",
                                         "7")))
-            log("tape_enabled", dir=str(STATE_DIR / "tape"))
+            EVC.bind_tape(TAPE)
+            log("tape_enabled", dir=str(STATE_DIR / "tape"),
+                evidence={k: v for k, v in EVC.stats().items()
+                          if k in ("order", "tape", "log", "depth",
+                                   "min_gap_s")})
         except Exception as exc:                         # noqa: BLE001
             log("tape_error", err=f"{type(exc).__name__}:{str(exc)[:120]}")
     if ws_on():

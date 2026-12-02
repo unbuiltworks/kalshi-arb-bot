@@ -98,6 +98,7 @@ class IntlBook:
                 "asks": {float(x["price"]): float(x["size"])
                          for x in msg.get("asks") or [] if float(x["size"])}}
             self._set_top(aid)
+            self._stamp(aid, msg)
             return 1
         if et == "price_change":
             n = 0
@@ -118,9 +119,22 @@ class IntlBook:
                 else:
                     book.pop(px, None)
                 self._set_top(aid, c.get("best_bid"), c.get("best_ask"))
+                self._stamp(aid, msg)
                 n += 1
             return n
         return 0
+
+    def _stamp(self, aid: str, msg: Mapping[str, Any]) -> None:
+        """EVIDENCE: the venue's own message time (epoch s) on the top, when
+        the frame carries one, so receipt lag can be measured. Never used
+        for any decision; never raises."""
+        try:
+            ts = msg.get("timestamp")
+            if isinstance(ts, (int, float, str)) and ts != "":
+                ts = float(ts)
+                self.top[aid]["xts"] = ts / 1000.0 if ts > 1e11 else ts
+        except Exception:                                 # noqa: BLE001
+            pass
 
     def fresh(self, aid: str, max_age_s: float) -> Optional[Dict[str, Any]]:
         t = self.top.get(aid)

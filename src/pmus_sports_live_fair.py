@@ -297,6 +297,9 @@ class LiveFair:
         self.log_every_s = log_every_s
         self._logged: Dict[str, float] = {}
         self.last: Dict[str, Dict[str, Any]] = {}
+        #: wall time each `last` entry was computed (evidence: how old the
+        #: fair an order was priced from is when the order leaves)
+        self.last_t: Dict[str, float] = {}
         self.stats = {"ok": 0, "refused": 0}
 
     def readings(self, slug: str) -> Dict[str, Any]:
@@ -313,7 +316,13 @@ class LiveFair:
         from src import pmus_directional_alloc as DA
         got = combine(self.readings(slug))
         self.last[slug] = got
+        self.last_t[slug] = time.time()
         self._log(slug, got)
+        try:                         # evidence tape: measurement only
+            from src import pmus_evidence_capture as EVC
+            EVC.on_fair(slug, got, self.last_t[slug])
+        except Exception:                                 # noqa: BLE001
+            pass
         if not got.get("ok"):
             self.stats["refused"] += 1
             return None

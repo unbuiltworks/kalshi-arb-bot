@@ -57,6 +57,7 @@
       "src/l5_account_risk.py",
       "src/pmus_sports_sharp.py",
       "src/pmus_sports_live_fair.py",
+      "src/pmus_evidence_capture.py",
       "src/pmus_sports_line_fair.py",
       "src/pmus_sports_soccer_fair.py",
       "src/pmus_devig.py",

@@ -76,6 +76,12 @@ class Tape:
         #: are what a stranded-leg replay needs, so they are ESSENTIAL.
         self.priority: set = set()
         self.dropped_events = 0
+        #: EVIDENCE (src/pmus_evidence_capture.py): the engine's ACTIVE
+        #: markets. Their book records keep PMUS_EVIDENCE_DEPTH levels and
+        #: the venue timestamp; their latest depth is kept in memory for the
+        #: ORDER/FILL evidence fields. Empty = exactly the old behaviour.
+        self.active: frozenset = frozenset()
+        self.depth: Dict[str, Dict[str, Any]] = {}
 
     def _path(self, now: float) -> Path:
         day = datetime.fromtimestamp(now, timezone.utc).strftime("%Y%m%d")
@@ -132,15 +138,45 @@ class Tape:
         except Exception:                                 # noqa: BLE001
             self.errors += 1
             return
+        deep = self._deep(msg, now) if self.active else {}
         for slug, bids, asks in levels:
+            ext: Dict[str, Any] = {}
+            if slug in deep:
+                bids, asks, vts = deep[slug]
+                ext = {"vts": vts, "deep": len(bids) + len(asks)}
             sig = json.dumps([bids, asks], default=str, sort_keys=True)
             last = self._last_book.get(slug)
             if last and (last[1] == sig or now - last[0] < self.gap):
                 continue
             self._last_book[slug] = (now, sig)
             self._write({"k": "book", "t": round(now, 3), "slug": slug,
-                         "bids": bids, "asks": asks}, now,
+                         "bids": bids, "asks": asks, **ext}, now,
                         essential=slug in self.priority)
+
+    def _deep(self, msg: Any, now: float) -> Dict[str, tuple]:
+        """ACTIVE markets in this frame -> (bids, asks, venue ts), deeper
+        than the 3 kept for the rest; remembered for the order evidence and
+        echoed (optional, rate-limited) as a BOOK_TAPE line. Never raises."""
+        out: Dict[str, tuple] = {}
+        try:
+            from src import pmus_evidence_capture as EVC
+            if not EVC.TAPE_ON:
+                return out
+            for slug, bids, asks, vts in EVC.frames(msg, EVC.DEPTH):
+                if slug not in self.active:
+                    continue
+                out[slug] = (bids, asks, vts)
+                prev = self.depth.get(slug) or {}
+                self.depth[slug] = {
+                    "rt": now, "vts": vts,
+                    "bids": bids if bids else prev.get("bids"),
+                    "asks": asks if asks else prev.get("asks")}
+                EVC.on_book(slug, bids, asks, vts, now)
+            for s_ in [s_ for s_ in self.depth if s_ not in self.active]:
+                self.depth.pop(s_, None)
+        except Exception:                                 # noqa: BLE001
+            self.errors += 1
+        return out
 
     def event(self, kind: str, payload: Mapping[str, Any]) -> None:
         if kind not in EVENT_KINDS:
@@ -150,7 +186,14 @@ class Tape:
                      **payload}, now, essential=True, is_event=True)
 
     def stats(self) -> Dict[str, int]:
-        return {"written": self.written, "dropped": self.dropped,
-                "dropped_events": self.dropped_events,
-                "priority_markets": len(self.priority),
-                "errors": self.errors}
+        out = {"written": self.written, "dropped": self.dropped,
+               "dropped_events": self.dropped_events,
+               "priority_markets": len(self.priority),
+               "errors": self.errors}
+        if self.active:
+            try:
+                from src import pmus_evidence_capture as EVC
+                out["evidence"] = EVC.stats()
+            except Exception:                             # noqa: BLE001
+                pass
+        return out
