@@ -154,6 +154,13 @@ OPEN_LADDER = os.getenv("PMUS_TWO_SIDED_OPEN_LADDER", "1").strip() != "0"
 # OWNER 2026-11-14 "set up the daily reward credit check": the venue's own
 # /v1/incentives/earnings (credited vs pending split) every REWARD_CHECK_S.
 REWARD_CHECK_S = float(os.getenv("PMUS_TWO_SIDED_REWARD_CHECK_S", "3600"))
+# RELIABILITY 2026-12-02: the first audit round (reward read + activity walk
+# + position reconciliation) is due this long after boot. Until it completes,
+# AUDIT_MAX_AGE_S (when set) and the pilot meter block new exposure, so the
+# wait is part of every restart's dead time (production: first complete
+# audit 227-248 s after boot, 120 s of it this wait). Default unchanged.
+FIRST_AUDIT_DELAY_S = float(os.getenv("PMUS_TWO_SIDED_FIRST_AUDIT_DELAY_S",
+                                      "120"))
 # CAMPAIGN ECONOMICS REPORT (owner 2026-11-26, default OFF; read-only,
 # logging only; see src/pmus_campaign_economics.py). After each audit round
 # (REWARD_CHECK then PILOT_PNL), at most once per ECONOMICS_MIN_S, one
@@ -5005,7 +5012,9 @@ class Engine:
         self._cancel_all_lock = threading.Lock()
         self.orphan_stale = 0
         self._shutdown_thread: Optional[threading.Thread] = None
-        self._last_reward = time.monotonic() - REWARD_CHECK_S + 120  # first ~2min after boot
+        # first audit round FIRST_AUDIT_DELAY_S after boot (default ~2 min)
+        self._last_reward = time.monotonic() - REWARD_CHECK_S + \
+            max(0.0, FIRST_AUDIT_DELAY_S)
         self.stop = False
         # reward mode only: {slug: (fetched_monotonic, program_row | None)}
         self._prog: Dict[str, Any] = {}
