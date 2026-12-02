@@ -17642,6 +17642,7 @@ class Engine:
         join: Dict[str, Dict[str, Any]] = {}
         pairing: set = set()
         self._bb_pair_sides = pairing
+        late_sides: set = set()      # late block lifted for the hedge only
         _pair0 = self.l5_brain_pair_side(slug, mk) \
             if new_block == "max_markets" and l5_brain_on() else None
         for side in ("YES", "NO"):
@@ -17654,8 +17655,14 @@ class Engine:
             late_pair = False
             if _bb_simple() and w is not None and w == new_block and \
                     str(w).startswith("late:") and w != "late:excluded" \
-                    and account_block is None and \
-                    self._bb_pairing(mk, side, px, cross[side]):
+                    and account_block is None and (
+                        self._bb_pairing(mk, side, px, cross[side]) or
+                        any(o_.get("open") and o_["side"] == side and
+                            self._bb_pairing(mk, side, D(str(o_["px"])),
+                                             cross[side])
+                            for o_ in mk["orders"].values())):
+                # (a hedge already resting below a too-dear touch counts:
+                # it is kept, never a new order above the pair cap)
                 # LATE GAME, RISK-REDUCING ONLY (owner 2 Dec): the late
                 # cutoff stops new exposure, not a hedge of what is held.
                 # The ONE pairing bid (sized to the unpaired quantity,
@@ -17663,6 +17670,7 @@ class Engine:
                 # path lets completions continue; every other check below
                 # still applies, and the favoured side stays blocked.
                 late_pair, w = True, None
+                late_sides.add(side)
             if not w and prob is None:
                 w = "bb_no_fair"
             if not w and pin is not None and pin.get(slug) is not None \
@@ -17751,8 +17759,11 @@ class Engine:
         flipk = None
         if _bb_simple():
             fav_ = mk.get("acq_fav")
-            flipk = {s_: self._bb_flip_keep(mk, s_, slug, prob,
-                                            cross[s_])
+            # after the late cutoff a side is open for its hedge ONLY: the
+            # second (admission) retention test would keep new exposure
+            flipk = {s_: self._bb_flip_keep(
+                         mk, s_, slug, None if s_ in late_sides else prob,
+                         cross[s_])
                      for s_ in ("YES", "NO")
                      if s_ != fav_ and (s_ in acq or s_ in pairing)}
         # reconcile: one resting bid per side keeps its queue place
@@ -17783,6 +17794,11 @@ class Engine:
             elif side in pairing and D(o["qty"]) - D(
                     o.get("filled") or "0") > self._bb_unpaired(mk, side):
                 why = "economic:pairing_excess"
+            elif side in late_sides and not self._bb_pairing(
+                    mk, side, opx, ONE):
+                # after the late cutoff only a bid pairing held inventory
+                # inside the pair cap may rest on a side opened for it
+                why = "late:not_pairing"
             elif not self._bb_admit(slug, prob, side, opx)["ok"] \
                     and not (side in pairing and self._bb_pairing(
                         mk, side, opx, ONE)):

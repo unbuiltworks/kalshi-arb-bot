@@ -899,3 +899,61 @@ See §5a. The −$3.68 total was the sum of two independently stopped tapes, and
 ### 13.5 Preservation
 
 `39731f1ec` is kept unchanged: this work is committed on top of it with no history rewritten, and `preserve/l5-favorite-simple-39731f1ec` points at it.
+
+## 14. Overnight review (development only, 2 Dec)
+
+Scope: the favorite simple profile under the prepared single-game configuration (game pin only, 1 market, ladder 3, offset 1, clip 0.2, min edge 0, $1 residual, $12 per market, pair cap 0.97, $3 campaign stop, pace 12/min, late cutoff on). This is a code review with targeted fixes. Nothing was deployed and no configuration was touched. With the profile off, the fixes are unreachable.
+
+Tests: `tests/test_pmus_best_bid_acq_review.py`. The three defect tests failed on b18e54838 and pass after the fix. All three defects sit in the §12.1 late-cutoff exception. Each fix touches only the set of sides that exception opens (`late_sides`), which is empty unless the profile is on and a late block is lifted for a hedge.
+
+### 14.1 Defects
+
+| # | Defect | Evidence | Fix | Test |
+|---|---|---|---|---|
+| 1 | After the late cutoff, the side opened for the hedge (§12.1) still applied the flip rule's second retention test (§12.2, admission + ceilings). That test keeps resting bids that are **not** hedges, so bids beyond the unpaired quantity (new exposure) stayed resting after the cutoff. | Held NO 0.40 @ 0.435; YES bids 0.30 / 0.29 / 0.28 × 0.2 (0.6 > 0.4), admissible at fair YES 0.40. After `late:Q4` all 0.6 stayed resting. | On a side whose late block is lifted only for the hedge, `_bb_flip_keep` runs the hedge test only (`prob` not passed). Orders beyond the unpaired quantity are cancelled `acq_flip:not_justified`. | `test_late_cutoff_keeps_no_non_hedge_bid_on_the_hedge_side` |
+| 2 | A hedge resting **below** a too-dear touch (the hedge-depth price, inside the pair cap) was cancelled `safety:late:…` when the cutoff arrived. The exception looked only at the touch price, and the touch did not pair inside the cap. The cutoff thus removed a risk-reducing order. | Held NO 0.40 @ 0.435; YES touch 0.55 (0.985 > 0.97); hedge rests at 0.53 × 0.40. After `late:Q4` the hedge was cancelled. | The late exception also opens the side when a resting order on it already pairs inside the cap. That order is kept by the hedge-only test (fix 1). No order is ever sent above the pair cap: the pre-check `bb_pair_cap` and `final_gate` still refuse one at the touch. | `test_late_cutoff_keeps_a_resting_below_touch_hedge` |
+| 3 | After the cutoff, a resting bid on a side opened for the hedge was kept by the generic keep rule because it passed the price **admission**, even though it did not pair inside the cap. One case: the favourite has flipped to the lighter side and an older favoured bid rests above the cap. That bid is not the "pairing bid inside the cap" that the exception allows. | Held NO 0.40 @ 0.435, favourite YES, YES 0.55 × 0.2 resting (0.985 > 0.97, admissible at fair 0.60), YES touch 0.50 pairs. After `late:Q4` the 0.55 bid stayed resting. | On such a side, a bid that does not pair inside the cap is cancelled `late:not_pairing`. | `test_late_cutoff_keeps_only_bids_that_pair_inside_the_cap` |
+
+### 14.2 End-to-end trace (`test_trace_favourite_no_ladder_fill_replenish_flip_late`)
+
+The trace runs under the prepared configuration with conservative fair, AS 0.01 and the joint check off. It does not model the campaign stop, which needs the meter fixture.
+
+1. **Favourite NO, touch refused, ladder below it.**
+   - NO touch 0.65, conservative NO fair 0.62.
+   - The touch is refused with `bb_negative_edge`: 0.62 − 0.65 − 0 − 0.01 < 0. This is intended.
+   - The ladder is **not** refused. Its anchor is the highest admissible tick at or below touch − 1 (within 10 ticks), here 0.61. Levels 0.61 / 0.60 / 0.59 × 0.2 are placed, each admitted at its own price. The log shows `admission.NO.depth_from = 0.65`.
+2. **Fair moves above the touch.** At conservative 0.70 the target is 0.64, 3 ticks away from 0.61, which is more than N − 1. The ladder re-centres to 0.64 / 0.63 / 0.62. That makes 6 sends, within the pace of 12.
+3. **Two levels fill, then replenish.**
+   - Held NO 0.40 @ 0.635.
+   - Both levels are re-posted at the same ticks.
+   - A YES hedge is placed at the touch, 0.33 × 0.40 (0.965 ≤ 0.97). It is admitted on pair economics although the YES fair refuses it, and it is sent before the replenishment.
+4. **Flip to YES.**
+   - The NO ladder is cancelled `acq_flip:not_justified` (no hedge, no NO admission).
+   - Inventory is never sold.
+   - The YES ladder is placed at 0.32 / 0.31 / 0.30, inside the cap against held NO 0.635.
+   - The at-touch YES hedge (our own bid was the touch) is replaced one tick lower (`acq_ladder:off_ladder`).
+5. **Late cutoff.**
+   - Nothing new is sent.
+   - One YES bid (0.32 × 0.2) is kept under one-per-side, inside the cap and within the unpaired quantity.
+   - The other YES levels are cancelled.
+
+### 14.3 Observations (not defects; nothing changed)
+
+- **Reward term.** `best_bid_reward_verified` always returns 0, so the reward term in both admission formulas and in the flip retention test is inert. The code runs, but it can never change a decision.
+  - Credited / PAID reward rows are daily, per-programme aggregates. They are not a per-order increment, so turning a PAID history into a per-contract credit for a new order is itself a projection.
+  - A verified source would need venue attribution of reward to specific orders, or a reward the venue guarantees in advance for a specific resting order. Neither exists in the code today. PAID amounts stay accounting-only (Net = trading + PAID).
+- **Joint worst case.** Under `LEVELS=0` with `PMUS_RN1_JOINT_EXPOSURE` unset, `final_gate` does not run `joint_exposure_why`; only the aggregate `committed()` applies. A 20,000-case random search over books consistent with the pair cap found the unpaired figure of `committed()` equal to the every-subset worst case (`joint_worst`). Spend differed by less than $0.01. The $1 residual bound therefore holds without the joint check, but §11's wording "joint_worst in … final_gate" does not describe this configuration.
+- **Hedges are opening-stage orders.** A best-bid hedge is sent as `rn1_open`, not as a completion stage. As a result:
+  - it shares the 12/min opening pace with the ladder;
+  - it is refused by the campaign stop, daily stop and account blocks;
+  - it is held by a vol/jump pause.
+
+  This is unchanged Route B behaviour. Changing it would be a policy decision.
+- **Late cutoff on the favoured lighter side.** One-per-side keeps a single bid. The hedge can therefore be smaller than the unpaired quantity (0.2 of 0.4 in the trace). This is safe but under-hedged.
+- **Idle release.** A flat best-bid market with nothing resting or wanted for 120 s is marked done. This covers no fair, no favourite inside the hysteresis band, a refused ladder and pauses. A pinned single game comes back only with `PMUS_RN1_RESELECT=1` (a 60–300 s back-off). The live value was not verified here.
+- **Replenishment rule.** Under `RECENTRE=move` a filled level is re-posted at the SAME tick, even when that tick is now above our remaining bids. That matches "reopen as they fill at the same ticks", not "re-open 1 tick below the then-best bid". The `fill` mode implements the latter.
+- **Favourite logic.** Favourite identification, hysteresis and no-fair handling, side-pin fail-closed, fractional sizing (0.01 steps, notional floor, partial top-ups) and the fractional average-cost netting were reviewed. No defects were found.
+
+### 14.4 Regression
+
+Acquisition and best-bid test files: 215 passed (211 existing + 4 new: 3 defect tests and the trace). The full suite was run sequentially; see the commit message for the comparison against the 26 known failures.
