@@ -306,7 +306,8 @@ def outcome_price(order: Mapping[str, Any], venue_px: D) -> D:
 
 
 def _body(slug: str, outcome_side: str, price: D, qty: D,
-          post_only: bool, good_till: Any = None) -> dict[str, Any]:
+          post_only: bool, good_till: Any = None,
+          action: str = "BUY") -> dict[str, Any]:
     """The proven order body. DELEGATES to src.l5_order_body, which holds the
     single implementation so the L5 transport can share it without importing
     an executor into the GET-only observer image. Behaviour is unchanged:
@@ -314,11 +315,12 @@ def _body(slug: str, outcome_side: str, price: D, qty: D,
     from src import l5_order_body as OB
     if D(str(qty)) <= 0:                 # preserved: this exact Halt code
         raise Halt("MICRO_NONPOSITIVE_QTY")
+    kw = {} if action == "BUY" else {"action": action}
     if good_till is None:
         return OB.build(slug=slug, side=outcome_side, price=price, qty=qty,
-                        post_only=post_only)
+                        post_only=post_only, **kw)
     return OB.build(slug=slug, side=outcome_side, price=price, qty=qty,
-                    post_only=post_only, good_till=good_till)
+                    post_only=post_only, good_till=good_till, **kw)
 
 
 def authoritative_fill(order: Mapping[str, Any], requested_qty: D,
@@ -353,7 +355,8 @@ def authoritative_fill(order: Mapping[str, Any], requested_qty: D,
 def place_limit_buy(t: Transport, slug: str, outcome_side: str,
                     price: D, qty: D, stage: str,
                     *, post_only: bool = True,
-                    good_till: Any = None, preview: bool = True) -> str:
+                    good_till: Any = None, preview: bool = True,
+                    action: str = "BUY") -> str:
     """`good_till` (default None: exactly as before) asks the venue to
     cancel the order itself at that time. The venue's own preview must not
     contradict it: a preview that echoes a different time-in-force means
@@ -364,7 +367,11 @@ def place_limit_buy(t: Transport, slug: str, outcome_side: str,
     and it then checks the same two things on the order it reads back
     (see pmus_sports_two_sided.Venue._place)."""
     price = D(str(price)); qty = D(str(qty))
-    body = _body(slug, outcome_side, price, qty, post_only, good_till)
+    body = _body(slug, outcome_side, price, qty, post_only, good_till,
+                 action)
+    if action != "BUY" and (post_only or not preview):
+        # a SELL (PMUS_EDGE_TAKER exit only) is always a previewed taker
+        raise Halt(f"SELL_REQUIRES_PREVIEWED_TAKER:{stage}")
     if preview:
         pv = t.request("POST", "/v1/order/preview", {"request": body})
         po = pv.get("order") if isinstance(pv, Mapping) else None
@@ -389,9 +396,13 @@ def place_limit_buy(t: Transport, slug: str, outcome_side: str,
             separators=(",", ":"), default=str), flush=True)
 
     fresh = q1.outcome_bbo(t, slug, outcome_side)
-    if post_only and price >= fresh["ask"]:
+    if action == "SELL":
+        if price > fresh["bid"]:
+            raise Halt(f"TAKER_SELL_PRICE_STALE:{stage}:limit={price}:"
+                       f"bid={fresh['bid']}")
+    elif post_only and price >= fresh["ask"]:
         raise Halt(f"POST_ONLY_STALE_REFUSE:{stage}:price={price}:ask={fresh['ask']}")
-    if not post_only and price < fresh["ask"]:
+    if action != "SELL" and not post_only and price < fresh["ask"]:
         raise Halt(f"TAKER_PRICE_STALE:{stage}:limit={price}:ask={fresh['ask']}")
 
     q1.persist_intent({
@@ -399,6 +410,7 @@ def place_limit_buy(t: Transport, slug: str, outcome_side: str,
         "price": str(price), "qty": str(qty), "micro": True,
         "post_only": bool(post_only),
         "submitted_utc": datetime.now(timezone.utc).isoformat(),
+        **({"action": action} if action != "BUY" else {}),
     })
     # Exactly one order mutation. Never replay on ambiguity.
     resp = t.request("POST", "/v1/orders", body)
@@ -414,7 +426,8 @@ def place_limit_buy(t: Transport, slug: str, outcome_side: str,
     q1.ledger_append({"kind": "submitted", "stage": stage, "slug": slug,
                       "side": outcome_side, "price": str(price),
                       "qty": str(qty), "micro": True,
-                      "post_only": bool(post_only), "order_id": order_id})
+                      "post_only": bool(post_only), "order_id": order_id,
+                      **({"action": action} if action != "BUY" else {})})
     return order_id
 
 

@@ -2342,6 +2342,55 @@ CANDIDATE_LOG_MIN_S = float(_env_d("PMUS_CANDIDATE_LOG_MIN_S", "30"))
 CANDIDATE_LOG_PER_MIN = int(_env_d("PMUS_CANDIDATE_LOG_PER_MIN", "120"))
 from src import pmus_directional_alloc as _DA_EDGE  # noqa: E402
 EDGE_CFG = _DA_EDGE.edge_cfg(os.environ, json.loads)
+# EDGE TAKER (2 Dec 2026, dev, DEFAULT OFF; external-edge signal result,
+# analysis/l5/sports/EXTERNAL_EDGE_SIGNAL_20261202.md: the edge pays as a
+# TAKER). PMUS_EDGE_TAKER=1 AND the existing final-gate authorization
+# PMUS_TWO_SIDED_ALLOW_TAKER=1 (neither alone sends anything non-post-only;
+# the final gate is not bypassed). Best-bid path, one position per market:
+#   ENTRY  usable fair = an intl CLOB band (source contains "intl"; spread
+#          hi - lo <= MAX_SPREAD; age known and <= MAX_AGE_S). Both must
+#          hold: (1) edge = side fair - side ask - taker fee/contract
+#          (0.0695 p(1-p), banker's per fill, src/pmus_fees) >= the class
+#          threshold: US sports (nba nfl nhl mlb cfb cbb wnba) 3c, tennis
+#          singles (atp wta itfme itfwo) 2c; esports / doubles / anything
+#          else: never; (2) EXPECTED ROUND TRIP on the executable exit leg:
+#          exp exit bid = bid + CATCHUP x (fair - mid) - SLIP; round trip =
+#          exp exit bid - ask - entry fee - exit fee (at the exit price)
+#          >= MIN_RT. A limit BUY at the ask (post_only=False, stage
+#          edge_taker_open), size min(2, $1 / px, clip, displayed ask AND
+#          displayed bid size); the remainder is cancelled on the next pass
+#          (IOC emulation). Every final-gate check applies.
+#   EXIT   a position-reducing SELL of the held side at its bid
+#          (ORDER_ACTION_SELL, stage edge_taker_exit, always previewed) when
+#          the remaining edge (fair - bid) is <= 0, at 30 s unless it is
+#          >= +1c, at 5 min at the latest. No pair-cap exception: the final
+#          gate bounds a SELL to the held quantity; the buy-side ceilings
+#          do not apply to it because it cannot add exposure.
+#   LOG    TAKER_TRADE lines (submitted / filled / no_fill / refused /
+#          exit_submitted / exit_filled / exit_refused) with edge, fees,
+#          expected round trip, fair age (latency fair -> send), fill, net.
+EDGE_TAKER = os.getenv("PMUS_EDGE_TAKER", "0").strip() == "1"
+EDGE_TAKER_MAX_TRADES = int(_env_d("PMUS_EDGE_TAKER_MAX_TRADES", "20"))
+EDGE_TAKER_CFG = {
+    "max_spread": _env_d("PMUS_EDGE_TAKER_MAX_SPREAD", "0.05"),
+    "max_age_s": _env_d("PMUS_EDGE_TAKER_MAX_AGE_S", "10"),
+    "thr_us": _env_d("PMUS_EDGE_TAKER_THR_US", "0.03"),
+    "thr_tennis": _env_d("PMUS_EDGE_TAKER_THR_TENNIS", "0.02"),
+    "max_qty": _env_d("PMUS_EDGE_TAKER_MAX_QTY", "2"),
+    "max_usd": _env_d("PMUS_EDGE_TAKER_MAX_USD", "1"),
+    "exit_s": float(_env_d("PMUS_EDGE_TAKER_EXIT_S", "30")),
+    "hold_edge": _env_d("PMUS_EDGE_TAKER_HOLD_EDGE", "0.01"),
+    "max_hold_s": float(_env_d("PMUS_EDGE_TAKER_MAX_HOLD_S", "300")),
+    # ROUND-TRIP rule (owner): expected exit bid = bid + catchup x (fair -
+    # mid) - slip; round trip = that - ask - entry fee - exit fee must be
+    # >= min_rt. catchup 0.6 < the signal's 30 s slope lower CI 0.64
+    # (pooled +0.85); slip 0.005 = half a tick of latency; min_rt 0.005
+    "catchup": _env_d("PMUS_EDGE_TAKER_CATCHUP", "0.6"),
+    "slip": _env_d("PMUS_EDGE_TAKER_SLIP", "0.005"),
+    "min_rt": _env_d("PMUS_EDGE_TAKER_MIN_RT", "0.005"),
+}
+EDGE_TAKER_US = ("nba", "nfl", "nhl", "mlb", "cfb", "cbb", "wnba")
+EDGE_TAKER_TENNIS = ("atp", "wta", "itfme", "itfwo")
 
 
 def _bb_pos_dec(raw: Optional[str]) -> Optional[D]:
@@ -5032,7 +5081,13 @@ class Venue:
                 "open": is_open, "state": state, "t": order_time(o)}
 
     def place(self, slug: str, side: str, px: D, qty: D, stage: str,
-              post_only: bool = True) -> str:
+              post_only: bool = True, action: str = "BUY") -> str:
+        if action != "BUY":
+            # PMUS_EDGE_TAKER's SELL exit: always previewed, never batched
+            self.last_order_post = OrderPostWatch(self.t)
+            return self.micro.place_limit_buy(
+                self.last_order_post, slug, side, px, qty, stage,
+                post_only=False, action=action)
         b = getattr(self.t, "budget", None)
         if RN1_COMPLETION_SAFETY_CLASS and b is not None and \
                 hasattr(b, "safety") and is_completion_stage(stage):
@@ -7006,7 +7061,22 @@ class Engine:
         mk = self.b.m(slug)
         o = mk["orders"][oid]
         new = st["qty"] - D(o.get("filled", "0"))
-        if new > 0 and st["px"] is not None:
+        if new > 0 and st["px"] is not None and o.get("action") == "SELL":
+            # PMUS_EDGE_TAKER exit: a SELL reduces the held side; its
+            # proceeds come off the side's cost, so cost - pos x payout
+            # stays the market's true worst case (a closed position keeps
+            # its realised loss as cost, or a gain as negative cost)
+            mk["pos"][side] = str(D(mk["pos"][side]) - new)
+            mk["cost"][side] = str(D(mk["cost"][side]) - new * st["px"])
+            o["fill_cost"] = str(D(str(o.get("fill_cost") or 0)) +
+                                 new * st["px"])
+            o["filled"] = str(st["qty"])
+            mk.setdefault("last_fill_t", {})[side] = time.time()
+            log("FILL", slug=slug, side=side, px=st["px"], qty=new,
+                order_id=oid, pos=mk["pos"], action="SELL",
+                label="venue-reported SELL fill (position reduced); "
+                      "realized only after settlement reconciliation")
+        elif new > 0 and st["px"] is not None:
             mk["pos"][side] = str(D(mk["pos"][side]) + new)
             mk["cost"][side] = str(D(mk["cost"][side]) + new * st["px"])
             # PER-ORDER COST, for the ownership feed (`fills_doc`). An order
@@ -8985,7 +9055,12 @@ class Engine:
         return None
 
     def place(self, slug: str, side: str, px: D, qty: D, stage: str,
-              post_only: bool = True) -> None:
+              post_only: bool = True, action: str = "BUY") -> None:
+        # action "SELL": PMUS_EDGE_TAKER's position-reducing exit only. It
+        # skips the NEW-EXPOSURE checks (account risk, combined, at-risk,
+        # depth, scope, open pace), never the lease, latch, halt, lock or
+        # the final gate (which bounds it to the held quantity).
+        sell = action == "SELL"
         if self.stop:
             log("place_refused_shutdown", slug=slug, side=side, px=px,
                 qty=qty, stage=stage)
@@ -9042,7 +9117,7 @@ class Engine:
                 log("place_refused_crypto", slug=slug, side=side, px=px,
                     qty=qty, stage=stage, post_only=post_only, reason=why)
                 return
-        if not is_completion_stage(stage):
+        if not is_completion_stage(stage) and not sell:
             why = self.account_risk_blocks(px, qty, slug, side)
             if why:
                 log("place_refused_account_risk", slug=slug, side=side,
@@ -9076,7 +9151,7 @@ class Engine:
             log("place_refused_submission_lock", slug=slug, side=side, px=px,
                 qty=qty, stage=stage, why=lock_state()["why"])
             return
-        if not is_completion_stage(stage):
+        if not is_completion_stage(stage) and not sell:
             # universal backstop for every opening path (RN1 withholds the
             # side earlier, so this normally never fires there)
             why = self.depth_block(slug, side)
@@ -9085,7 +9160,8 @@ class Engine:
                     qty=qty, stage=stage, reason=why,
                     min_touch_qty=str(MIN_TOUCH_QTY))
                 return
-        if not is_completion_stage(stage) and self.scope_block(slug):
+        if not is_completion_stage(stage) and not sell and \
+                self.scope_block(slug):
             log("place_refused_scope", slug=slug, side=side, px=px, qty=qty,
                 stage=stage, reason=self.scope_block(slug),
                 allow_sports=sorted(OPEN_GATE_ALLOW_SPORTS))
@@ -9124,7 +9200,8 @@ class Engine:
                 log("completion_clamped", slug=slug, side=side, px=px,
                     qty=qty, to=str(q1), stage=stage, room=str(room))
                 qty = q1
-        why = self.final_gate(slug, side, px, qty, stage, post_only)
+        why = self.final_gate(slug, side, px, qty, stage, post_only,
+                              **({"action": "SELL"} if sell else {}))
         if why:
             log("place_refused_final_gate", slug=slug, side=side, px=px,
                 qty=qty, stage=stage, post_only=post_only, reason=why,
@@ -9132,9 +9209,9 @@ class Engine:
                       "was sent")
             return
         if RN1_OPEN_PACE_PER_MIN > 0 and not is_completion_stage(stage) \
-                and not self.open_pace_take():
+                and not sell and not self.open_pace_take():
             return
-        if BO.ON and post_only and BO.collecting(self):
+        if BO.ON and post_only and not sell and BO.collecting(self):
             # PMUS_TWO_SIDED_BATCH: every gate above has passed for THIS
             # order; it is reserved (so the next order of the batch is
             # judged with it counted) and sent with the rest of the step
@@ -9192,7 +9269,9 @@ class Engine:
                                         lambda: 2)()):
                 oid = (self.v.place(slug, side, px, qty, stage) if post_only
                        else self.v.place(slug, side, px, qty, stage,
-                                         post_only=False))
+                                         post_only=False) if not sell
+                       else self.v.place(slug, side, px, qty, stage,
+                                         post_only=False, action="SELL"))
         except BaseException as exc:
             why = send_never_left(self.v, exc)
             if type(exc).__name__ == "RejectedNoFill":
@@ -9218,6 +9297,8 @@ class Engine:
         mk["orders"][oid] = {"side": side, "px": str(px), "qty": str(qty),
                              "filled": "0", "open": True, "stage": stage,
                              "placed_at": time.time()}
+        if sell:
+            mk["orders"][oid]["action"] = "SELL"
         self.release_reservation(rid)            # the book holds it now
         if mk.get("phase_now"):
             mk["orders"][oid]["phase"] = mk["phase_now"]
@@ -9231,6 +9312,7 @@ class Engine:
         self.b.save()
         log("ORDER", slug=slug, side=side, px=px, qty=qty, stage=stage,
             order_id=oid, phase=mk.get("phase_now"),
+            **({"action": "SELL", "post_only": False} if sell else {}),
             **self.rl_order_meta(slug, side, px),
             **self.rn1_size_meta(mk, side, px, qty, stage),
             **self._evidence_fields(slug))
@@ -10632,7 +10714,8 @@ class Engine:
             return {"error": type(exc).__name__}
 
     def final_gate(self, slug: str, side: str, px: Any, qty: Any,
-                   stage: str, post_only: bool = True) -> Optional[str]:
+                   stage: str, post_only: bool = True,
+                   action: str = "BUY") -> Optional[str]:
         """Why this order may not be sent, or None. Independent of whatever
         built the order. Unknown or unreadable figures refuse."""
         if self.book_load_failed():
@@ -10664,6 +10747,22 @@ class Engine:
                     if o.get("open")]
             rest += [(r["side"], D(str(r["px"])), D(str(r["qty"])))
                      for r in self.reserved_orders(slug)]
+            if action == "SELL":
+                # a SELL (PMUS_EDGE_TAKER exit only) can only REDUCE a held
+                # position: it must not exceed what is held minus every
+                # same-side SELL still open. Authorization, size and the
+                # book checks above applied; the buy-side ceilings below
+                # (pair cost, spend, unpaired, loss stops) concern new
+                # exposure, which a sell cannot add.
+                if not (EDGE_TAKER and stage == "edge_taker_exit"):
+                    return "sell_not_authorized"
+                sold = sum((D(str(o["qty"])) - D(str(o.get("filled") or 0))
+                            for o in (mk.get("orders") or {}).values()
+                            if o.get("open") and o.get("action") == "SELL"
+                            and o["side"] == sd), D(0))
+                if q + sold > pos[sd] + D("0.000001"):
+                    return "sell_above_held:%s+%s>%s" % (q, sold, pos[sd])
+                return None
             # ---- pair cost: against what this bid could pair with
             cap = D(str(RN1.PAIR_CAP))
             partners = [rp for rs, rp, rl in rest if rs == ot and rl > 0]
@@ -14383,6 +14482,259 @@ class Engine:
             else:
                 depth.pop(side, None)
 
+    # ------------------------------------------ PMUS_EDGE_TAKER (dev)
+    @staticmethod
+    def _et_class(slug: str) -> Optional[D]:
+        """The entry threshold of this market's class, or None (never)."""
+        parts = str(slug).split("-")
+        sp = parts[1] if len(parts) > 2 else ""
+        if sp in EDGE_TAKER_US:
+            return D(str(EDGE_TAKER_CFG["thr_us"]))
+        if sp in EDGE_TAKER_TENNIS:
+            return D(str(EDGE_TAKER_CFG["thr_tennis"]))
+        return None
+
+    @staticmethod
+    def _et_fair(prob: Any) -> Optional[Dict[str, Any]]:
+        """The intl CLOB fair the taker may use, or None (fail closed)."""
+        try:
+            if prob is None or "intl" not in str(prob.get("source") or ""):
+                return None
+            age = prob.get("age_s")
+            if age in (None, ""):
+                return None
+            a = D(str(age))
+            lo, hi, p = D(str(prob["lo"])), D(str(prob["hi"])), \
+                D(str(prob["p"]))
+            if a < 0 or a > EDGE_TAKER_CFG["max_age_s"] or \
+                    hi - lo > EDGE_TAKER_CFG["max_spread"]:
+                return None
+            return {"p": p, "age_s": a, "spread": hi - lo,
+                    "source": prob.get("source")}
+        except Exception:                                 # noqa: BLE001
+            return None
+
+    @staticmethod
+    def _et_fee_pc(px: D, q: D) -> D:
+        from src import pmus_fees as FEES
+        if q <= 0:
+            return D(0)
+        return sum(FEES.taker_fee_order([(px, q)]), D(0)) / q
+
+    def _et_log(self, slug: str, st: Mapping[str, Any], status: str,
+                **kw: Any) -> None:
+        log("TAKER_TRADE", slug=slug, status=status,
+            side=st.get("side"), entry_px=st.get("entry_px"),
+            qty=st.get("qty"), edge=st.get("edge"),
+            fee_pc=st.get("fee_pc"), threshold=st.get("thr"),
+            fair_p=st.get("fair_p"), fair_age_s=st.get("fair_age_s"),
+            send_latency_s=st.get("send_s"),
+            fair_to_send_s=st.get("fair_to_send_s"),
+            trades=(self.b.d.get("edge_taker") or {}).get("trades", 0),
+            label="TAKER (PMUS_EDGE_TAKER + PMUS_TWO_SIDED_ALLOW_TAKER): "
+                  "submitted / filled per the venue; a locked pair is "
+                  "realized only at redemption; fees per the documented "
+                  "schedule (not venue-confirmed per fill)", **kw)
+
+    def _et_pass(self, slug: str, mk: Dict[str, Any], spec: Mapping,
+                 bid: D, ask: D, prob: Any, new_block: Optional[str],
+                 account_block: Optional[str], pause: Optional[str],
+                 now: float) -> bool:
+        """One PMUS_EDGE_TAKER pass (see EDGE_TAKER). True = a taker
+        position (or its entry / exit) owns the market this pass."""
+        st = mk.get("edge_taker")
+        tot = self.b.d.setdefault("edge_taker", {"trades": 0})
+        pos = {k: D(str(mk["pos"][k])) for k in ("YES", "NO")}
+        # IOC emulation: a taker order still open one pass later is
+        # cancelled (its fills, if any, are read back by the cancel)
+        left = [(oid, o) for oid, o in mk["orders"].items()
+                if o.get("open") and o.get("stage") in (
+                    "edge_taker_open", "edge_taker_exit") and
+                (st or {}).get("sent_t") is not None and
+                now - float(st["sent_t"]) > 0]
+        if left:
+            self._cancel_legs(slug, left)
+            self.b.save()
+            pos = {k: D(str(mk["pos"][k])) for k in ("YES", "NO")}
+        fr = self._et_fair(prob)
+        if st and st.get("state") == "entry":
+            h = st["side"]
+            got = pos[h] - D(str(st["pos0"]))
+            if any(o.get("open") for o in mk["orders"].values()
+                   if o.get("stage") == "edge_taker_open"):
+                return True
+            if got <= 0:
+                st["state"] = "done"
+                self._et_log(slug, st, "no_fill")
+                return False
+            st.update(state="open", qty=str(got), fill_t=now)
+            self._et_log(slug, st, "filled", filled_qty=str(got))
+        if st and st.get("state") == "exiting":
+            h = st["side"]
+            if any(o.get("open") for o in mk["orders"].values()
+                   if o.get("stage") == "edge_taker_exit"):
+                return True
+            got = D(str(st["hpos0"])) - pos[h]
+            q = D(str(st["qty"]))
+            if got > 0:
+                xp = D(str(st["exit_px"]))
+                ep = D(str(st["entry_px"]))
+                fees = self._et_fee_pc(ep, got) * got + \
+                    self._et_fee_pc(xp, got) * got
+                net = got * (xp - ep) - fees
+                st["net"] = str(D(str(st.get("net") or 0)) + net)
+                self._et_log(slug, st, "exit_filled", exit_px=str(xp),
+                             exit_qty=str(got),
+                             net_usd=str(net.quantize(D("0.0001"))),
+                             fees_usd=str(fees.quantize(D("0.0001"))),
+                             status_label="filled (sold); realized once the "
+                                          "venue's cash rows reconcile")
+            rem = q - max(D(0), got)
+            if rem <= D("0.005"):
+                st["state"] = "done"
+                return False
+            st.update(state="open", qty=str(rem))
+        if st and st.get("state") == "open":
+            h = st["side"]
+            o_ = "NO" if h == "YES" else "YES"
+            q = min(D(str(st["qty"])), pos[h])
+            if q <= 0:
+                st["state"] = "done"
+                return False
+            sell = bid if h == "YES" else ONE - ask    # what selling gets
+            rem = None if fr is None else \
+                (fr["p"] if h == "YES" else ONE - fr["p"]) - sell
+            age = now - float(st.get("fill_t") or now)
+            why = None
+            if rem is not None and rem <= 0:
+                why = "edge_gone"
+            elif age >= EDGE_TAKER_CFG["max_hold_s"]:
+                why = "max_hold"
+            elif age >= EDGE_TAKER_CFG["exit_s"] and (
+                    rem is None or rem < EDGE_TAKER_CFG["hold_edge"]):
+                why = "exit_timer"
+            self._cand_log(now, "taker_exit", slug, h,
+                           [why, None if rem is None else str(rem)],
+                           decision="exit" if why else "hold",
+                           reason=why or "edge_holds",
+                           edge={"remaining": None if rem is None
+                                 else str(rem), "age_s": round(age, 1),
+                                 "fair_ok": fr is not None})
+            if why is None:
+                return True
+            xp = sell                           # SELL the held side at its bid
+            q = q.quantize(D("0.01"), rounding=ROUND_DOWN)
+            n0 = set(mk["orders"])
+            st.update(hpos0=str(pos[h]), exit_px=str(xp),
+                      exit_why=why, sent_t=now)
+            self.place(slug, h, xp, q, "edge_taker_exit", post_only=False,
+                       action="SELL")
+            if set(mk["orders"]) - n0:
+                st["state"] = "exiting"
+                self._et_log(slug, st, "exit_submitted", exit_px=str(xp),
+                             exit_qty=str(q), why=why,
+                             remaining_edge=None if rem is None
+                             else str(rem))
+            elif st.get("refused_logged") != why:
+                st["refused_logged"] = why
+                self._et_log(slug, st, "exit_refused", exit_px=str(xp),
+                             why=why, label2="held inside the existing "
+                             "caps; retried every pass")
+            return True
+        # ---- entry
+        thr = self._et_class(slug)
+        if thr is None or fr is None or new_block or account_block or \
+                pause or tot.get("trades", 0) >= EDGE_TAKER_MAX_TRADES or \
+                pos["YES"] != 0 or pos["NO"] != 0:
+            return False
+        best = None
+        c = EDGE_TAKER_CFG
+        for side in ("YES", "NO"):
+            ax = ask if side == "YES" else ONE - bid
+            bx = bid if side == "YES" else ONE - ask
+            if not (D(0) < bx < ax < ONE):
+                continue
+            f = fr["p"] if side == "YES" else ONE - fr["p"]
+            q0 = min(D(str(c["max_qty"])), D(str(c["max_usd"])) / ax,
+                     D(str(rn1_max_clip()))).quantize(
+                         D("0.01"), rounding=ROUND_DOWN)
+            if q0 <= 0:
+                continue
+            fee = self._et_fee_pc(ax, q0)
+            e = f - ax - fee                       # gross edge after fee
+            # EXPECTED ROUND TRIP (executable exit leg): the side's BID
+            # moves by catchup x (fair - mid) (signal: 30 s slope 0.85,
+            # lower CI 0.64), less the latency slippage; we SELL there and
+            # pay the exit fee at that price
+            mid = (ax + bx) / 2
+            xb = min(ONE - D("0.01"), bx + c["catchup"] * (f - mid) -
+                     c["slip"])
+            xfee = self._et_fee_pc(xb, q0) if xb > 0 else D(0)
+            rt = xb - ax - fee - xfee
+            if best is None or rt > best[6]:
+                best = (side, e, ax, fee, q0, f, rt, xb, xfee)
+        if best is None:
+            return False
+        side, e, ax, fee, q0, f, rt, xb, xfee = best
+        ok = e >= thr and rt >= c["min_rt"]
+        self._cand_log(now, "taker_entry", slug, side,
+                       [ok, str(e), str(rt)],
+                       decision="enter" if ok else "rejected",
+                       reason="round_trip_ok" if ok else
+                       "edge_below_threshold" if e < thr
+                       else "round_trip_below_min",
+                       edge={"edge": str(e), "fee_pc": str(fee),
+                             "exit_fee_pc": str(xfee),
+                             "exp_exit_bid": str(xb),
+                             "round_trip_pc": str(rt),
+                             "fair": str(f), "ask": str(ax),
+                             "threshold": str(thr),
+                             "source": fr["source"],
+                             "age_s": str(fr["age_s"]),
+                             "spread": str(fr["spread"])})
+        if not ok:
+            return False
+        dep = None
+        try:
+            d_ = self.v.top_depth(slug)
+            if d_:
+                # displayed size to ENTER (the side's ask) and to EXIT
+                # (the side's bid): the smaller bounds the trade
+                dep = min(D(str(d_["ask_qty"])), D(str(d_["bid_qty"])))
+        except Exception:                                 # noqa: BLE001
+            dep = None
+        if dep is None or dep <= 0:
+            return False                     # displayed size unknown
+        q = min(q0, dep).quantize(D("0.01"), rounding=ROUND_DOWN)
+        if q < max(D("0.01"), D(str(spec.get("min_qty") or "0.01"))):
+            return False
+        rest = [(oid, o) for oid, o in mk["orders"].items() if o.get("open")]
+        if rest:
+            # one position per market: clear our resting maker bids first
+            self._cancel_legs(slug, rest)
+            self.b.save()
+            return True
+        n0 = set(mk["orders"])
+        t0 = time.time()
+        st = {"state": "entry", "side": side, "entry_px": str(ax),
+              "qty": str(q), "edge": str(e), "fee_pc": str(fee),
+              "round_trip_pc": str(rt), "exp_exit_bid": str(xb),
+              "exit_fee_pc": str(xfee),
+              "thr": str(thr), "fair_p": str(f),
+              "fair_age_s": str(fr["age_s"]), "pos0": str(pos[side]),
+              "sent_t": now}
+        mk["edge_taker"] = st
+        self.place(slug, side, ax, q, "edge_taker_open", post_only=False)
+        st["send_s"] = round(time.time() - t0, 3)
+        st["fair_to_send_s"] = str(fr["age_s"] + D(str(st["send_s"])))
+        if not (set(mk["orders"]) - n0):
+            st["state"] = "done"
+            self._et_log(slug, st, "refused")
+            return False
+        tot["trades"] = int(tot.get("trades", 0)) + 1
+        self._et_log(slug, st, "submitted")
+        return True
+
     def _ea_row(self, slug: str) -> Optional[Dict[str, Any]]:
         """The reward allocator's CACHED row for `slug` (no recompute)."""
         st = self.__dict__.get("_rwadj") or {}
@@ -14484,7 +14836,7 @@ class Engine:
     def _cand_log(self, now: float, stage: str, slug: str,
                   side: Optional[str], sig: Any, **fields: Any) -> None:
         """PMUS_CANDIDATE_LOG: one bounded-rate CANDIDATE_EVAL line."""
-        if not CANDIDATE_LOG:
+        if not (CANDIDATE_LOG or EDGE_TAKER):
             return
         try:
             cl = self.__dict__.get("_cand_logger")
@@ -18450,6 +18802,10 @@ class Engine:
         touch = {"YES": bid, "NO": ONE - ask}
         cross = {"YES": ask, "NO": ONE - bid}
         prob = self.rn1_directional_prob(slug)
+        if EDGE_TAKER and ALLOW_TAKER and self._et_pass(
+                slug, mk, spec, bid, ask, prob, new_block, account_block,
+                pause, now):
+            return          # the market's taker position owns this pass
         if l5_brain_on():
             # allocation ranking reads this pass's own quotes and band
             _bp = self.__dict__.setdefault("_brain_px", {})

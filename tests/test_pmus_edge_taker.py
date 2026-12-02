@@ -1,0 +1,288 @@
+"""PMUS_EDGE_TAKER (2 Dec 2026, dev, default OFF): taker entry + crossing
+exit inside the best-bid brain, ONLY with PMUS_TWO_SIDED_ALLOW_TAKER=1 as
+well; the final gate is not bypassed. Entry when the fresh intl CLOB fair
+minus the ask minus the taker fee clears the class threshold (US 3c, tennis
+singles 2c; esports / doubles never), size <= min(2, $1/px, displayed,
+clip, displayed bid) AND the expected round trip on the executable bid
+(catch-up 0.6 x (fair - mid) - slip - both fees) clears 0.5c; exit is a
+position-reducing SELL at the bid when the remaining edge <= 0, at 30 s
+unless >= +1c, at 5 min at the latest. No pair-cap exception.
+No network, no orders, no money."""
+from decimal import Decimal as D
+
+import pytest
+
+from src import pmus_rn1_replica as R
+from src import pmus_sports_two_sided as M
+from tests.test_pmus_best_bid_20261130 import bb  # noqa: F401
+from tests.test_pmus_best_bid_acq_ladder import _ladder
+from tests.test_pmus_sports_continuous_controller import (  # noqa: F401
+    SLUG, eng, logged)
+
+
+def _prob(p, age="1", source="live:intl", half="0.01"):
+    p, h = D(p), D(half)
+    return {"p": p, "lo": p - h, "hi": p + h, "source": source,
+            "age_s": None if age is None else str(age)}
+
+
+class Clock:
+    def __init__(self, t):
+        self.t = t
+
+    def __call__(self):
+        return self.t
+
+
+def _setup(bb, monkeypatch, taker=True, allow=True,  # noqa: F811
+           thr="0.03", latch=False):
+    e, v, box = bb
+    _ladder(monkeypatch, v, n=1, clip="0.2", edge="0")
+    monkeypatch.setattr(M, "EDGE_TAKER", taker)
+    monkeypatch.setattr(M, "ALLOW_TAKER", allow)
+    monkeypatch.setattr(R, "QTY", D("3"))
+    monkeypatch.setattr(M.Engine, "_et_class",
+                        staticmethod(lambda slug: None if thr is None
+                                     else D(thr)))
+    v.bid, v.ask = D("0.55"), D("0.56")
+    box["prob"] = _prob("0.70")
+
+    def place(slug, side, px, qty, stage, post_only=True, action="BUY"):
+        v.n += 1
+        oid = "o%d" % v.n
+        v.orders[oid] = {"slug": slug, "side": side, "px": px, "qty": qty,
+                         "filled": D(0), "open": True, "action": action}
+        if not post_only:
+            v.taker = getattr(v, "taker", []) + [(side, px, action)]
+        return oid
+    monkeypatch.setattr(v, "place", place)
+    return e, v, box
+
+
+def _taker_sends(v):
+    return list(getattr(v, "taker", []))
+
+
+def _orders(v, stage=None):
+    return [o for o in v.orders.values()]
+
+
+def _fill_last(v, side):
+    for o in reversed(list(v.orders.values())):
+        if o["side"] == side and o["open"]:
+            o["filled"], o["open"] = o["qty"], False
+            return o
+    raise AssertionError("no open %s order" % side)
+
+
+def _clock(monkeypatch, t0=1_000_000.0):
+    c = {"t": t0}
+    import time as _t
+
+    class T:
+        def time(self):
+            return c["t"]
+
+        def monotonic(self):
+            return c["t"]
+
+        def __getattr__(self, n):
+            return getattr(_t, n)
+    monkeypatch.setattr(M, "time", T())
+    return c
+
+
+@pytest.mark.parametrize("taker, allow", [(False, True), (True, False),
+                                          (False, False)])
+def test_no_non_post_only_send_unless_both_switches(bb, monkeypatch,  # noqa
+                                                    taker, allow):
+    e, v, box = _setup(bb, monkeypatch, taker=taker, allow=allow)
+    for _ in range(4):
+        e.step_market(SLUG)
+    assert _taker_sends(v) == []
+    if taker and not allow:
+        # the final gate itself refuses a taker entry without ALLOW_TAKER
+        assert e.final_gate(SLUG, "YES", D("0.56"), D("1"),
+                            "edge_taker_open", post_only=False) == \
+            "taker_not_authorized"
+
+
+def test_entry_above_threshold_with_fresh_intl_fair_and_size(bb,  # noqa
+                                                             monkeypatch,
+                                                             capsys):
+    e, v, box = _setup(bb, monkeypatch)
+    e.step_market(SLUG)                    # clears resting maker bids
+    e.step_market(SLUG)
+    t = _taker_sends(v)
+    assert t == [("YES", D("0.56"), "BUY")]
+    o = [o for o in v.orders.values() if o["px"] == D("0.56")][0]
+    # min(2, $1/0.56 = 1.78, displayed 1000, clip 3)
+    assert D(str(o["qty"])) == D("1.78")
+    rows = logged(capsys, "TAKER_TRADE")
+    sub = [r for r in rows if r["status"] == "submitted"][0]
+    # edge = 0.70 - 0.56 - fee(0.0695*.56*.44 on 1.78 = $0.03) / 1.78
+    assert D(sub["edge"]) >= D("0.03") and D(sub["fee_pc"]) > 0
+    st = e.b.m(SLUG)["edge_taker"]
+    # exp exit bid = .55 + .6 x (.70 - .555) - .005 = .632; round trip =
+    # .632 - .56 - .0169 - exit fee .0169 = +.038
+    assert D(st["exp_exit_bid"]) == D("0.632")
+    assert D("0.035") < D(st["round_trip_pc"]) < D("0.04")
+    assert sub["fair_age_s"] == "1" and sub["fair_to_send_s"] is not None
+
+
+@pytest.mark.parametrize("prob, thr", [
+    (_prob("0.60"), "0.03"),               # 0.60 - .56 - .017 < .03
+    (_prob("0.62"), "0.03"),               # edge 4.3c but round trip -1c
+    (_prob("0.70", age="11"), "0.03"),     # stale
+    (_prob("0.70", age=None), "0.03"),     # age unknown
+    (_prob("0.70", half="0.03"), "0.03"),  # spread 6c > 5c
+    (_prob("0.70", source="live:kalshi"), "0.03"),   # Kalshi only confirms
+    (_prob("0.70", source="market:book"), "0.03"),
+    (_prob("0.70"), None),                 # esports / doubles: never
+])
+def test_no_entry_below_threshold_or_without_fresh_intl(bb, monkeypatch,
+                                                         prob, thr):  # noqa
+    e, v, box = _setup(bb, monkeypatch, thr=thr)
+    box["prob"] = dict(prob, p=prob["p"], lo=prob["lo"], hi=prob["hi"])
+    for _ in range(3):
+        e.step_market(SLUG)
+    assert _taker_sends(v) == []
+
+
+def test_class_thresholds_and_never_esports_or_doubles():
+    c = M.Engine._et_class
+    assert c("aec-nba-den-tor-2026-12-02") == D("0.03")
+    assert c("aec-nfl-a-b-2026-12-02") == D("0.03")
+    assert c("aec-atp-a-b-2026-12-02") == D("0.02")
+    for s in ("aec-atpdb-a-b-2026-12-02", "aec-wtadb-a-b-2026-12-02",
+              "aec-cs2-a-b-2026-12-02", "aec-dota2-a-b-2026-12-02",
+              "aec-setkamecz-a-b-2026-12-02", "aec-x"):
+        assert c(s) is None, s
+
+
+def _enter(e, v, box):
+    e.step_market(SLUG)
+    e.step_market(SLUG)
+    assert _taker_sends(v) == [("YES", D("0.56"), "BUY")]
+    _fill_last(v, "YES")
+    e.step_market(SLUG)                    # fill read: position open
+    assert e.b.m(SLUG)["edge_taker"]["state"] == "open"
+
+
+def test_exit_when_edge_gone(bb, monkeypatch, capsys):  # noqa: F811
+    c = _clock(monkeypatch)
+    e, v, box = _setup(bb, monkeypatch)
+    _enter(e, v, box)
+    box["prob"] = _prob("0.54")            # fair below the 0.55 bid
+    c["t"] += 5
+    e.step_market(SLUG)
+    t = _taker_sends(v)
+    assert t[-1] == ("YES", D("0.55"), "SELL")   # SELL the held YES
+    assert e.b.m(SLUG)["edge_taker"]["exit_why"] == "edge_gone"
+    _fill_last(v, "YES")
+    c["t"] += 1
+    e.step_market(SLUG)
+    rows = [r for r in logged(capsys, "TAKER_TRADE")
+            if r["status"] == "exit_filled"]
+    assert rows and D(rows[0]["net_usd"]) < 0     # spread + two fees
+    mk = e.b.m(SLUG)
+    assert mk["edge_taker"]["state"] == "done"
+    assert D(str(mk["pos"]["YES"])) == 0 and D(str(mk["pos"]["NO"])) == 0
+    # cost keeps the realised loss: 1.78 x (.56 - .55)
+    assert D(str(mk["cost"]["YES"])) == D("0.0178")
+
+
+def test_hold_while_edge_at_least_1c_then_exit_at_5_min(bb,  # noqa: F811
+                                                         monkeypatch):
+    c = _clock(monkeypatch)
+    e, v, box = _setup(bb, monkeypatch)
+    _enter(e, v, box)
+    for dt in (10, 25, 60, 120, 290):
+        c["t"] = 1_000_000.0 + dt
+        e.step_market(SLUG)
+        assert len(_taker_sends(v)) == 1, dt       # holding: rem 0.07
+    c["t"] = 1_000_000.0 + 301
+    e.step_market(SLUG)
+    assert _taker_sends(v)[-1] == ("YES", D("0.55"), "SELL")
+    assert e.b.m(SLUG)["edge_taker"]["exit_why"] == "max_hold"
+
+
+def test_exit_at_30_s_when_edge_below_1c(bb, monkeypatch):  # noqa: F811
+    c = _clock(monkeypatch)
+    e, v, box = _setup(bb, monkeypatch)
+    _enter(e, v, box)
+    box["prob"] = _prob("0.555")           # remaining 0.005 < 1c, > 0
+    c["t"] += 20
+    e.step_market(SLUG)
+    assert len(_taker_sends(v)) == 1
+    c["t"] += 15
+    e.step_market(SLUG)
+    assert _taker_sends(v)[-1] == ("YES", D("0.55"), "SELL")
+    assert e.b.m(SLUG)["edge_taker"]["exit_why"] == "exit_timer"
+
+
+def test_sell_bounded_to_held_and_pair_cap_guard_unchanged(bb,  # noqa
+                                                           monkeypatch):
+    _clock(monkeypatch)
+    e, v, box = _setup(bb, monkeypatch)
+    _enter(e, v, box)
+    g = e.final_gate
+    # a SELL only for the flagged exit, never above the held quantity
+    assert g(SLUG, "YES", D("0.55"), D("1.78"), "edge_taker_exit",
+             post_only=False, action="SELL") is None
+    assert str(g(SLUG, "YES", D("0.55"), D("1.79"), "edge_taker_exit",
+                 post_only=False, action="SELL")).startswith(
+        "sell_above_held")
+    assert g(SLUG, "YES", D("0.55"), D("1"), "rn1_open", post_only=False,
+             action="SELL") == "sell_not_authorized"
+    assert g(SLUG, "NO", D("0.55"), D("1"), "edge_taker_exit",
+             post_only=False, action="SELL").startswith("sell_above_held")
+    # the 0.97 pair-cost guard is untouched for every buy
+    assert str(g(SLUG, "NO", D("0.45"), D("1"), "rn1_open")).startswith(
+        "pair_cost_above_cap")
+    monkeypatch.setattr(M, "ALLOW_TAKER", False)
+    assert g(SLUG, "YES", D("0.55"), D("1"), "edge_taker_exit",
+             post_only=False, action="SELL") == "taker_not_authorized"
+
+
+def test_sell_body_and_default_buy_body_unchanged():
+    from src import l5_order_body as OB
+    b = OB.build(slug="s", side="YES", price="0.55", qty="1",
+                 post_only=False)
+    assert b["action"] == "ORDER_ACTION_BUY" and "SELL" not in str(b)
+    sb = OB.build(slug="s", side="YES", price="0.55", qty="1",
+                  post_only=False, action="SELL")
+    assert sb["action"] == "ORDER_ACTION_SELL" and \
+        {k: v for k, v in sb.items() if k != "action"} == \
+        {k: v for k, v in b.items() if k != "action"}
+    with pytest.raises(ValueError):
+        OB.build(slug="s", side="YES", price="0.5", qty="1",
+                 post_only=False, action="X")
+
+
+def test_max_trades_and_campaign_stop_halt_entries(bb, monkeypatch):  # noqa
+    e, v, box = _setup(bb, monkeypatch)
+    monkeypatch.setattr(M, "EDGE_TAKER_MAX_TRADES", 0)
+    for _ in range(3):
+        e.step_market(SLUG)
+    assert _taker_sends(v) == []
+    monkeypatch.setattr(M, "EDGE_TAKER_MAX_TRADES", 20)
+    monkeypatch.setattr(e, "pilot_block", lambda: "loss_stop_hit")
+    for _ in range(3):
+        e.step_market(SLUG)
+    assert _taker_sends(v) == []
+    assert e.final_gate(SLUG, "YES", D("0.56"), D("1"), "edge_taker_open",
+                        post_only=False).startswith("campaign_loss_stop")
+
+
+def test_emergency_halt_and_latch_prevent_entries(bb, monkeypatch):  # noqa
+    e, v, box = _setup(bb, monkeypatch)
+    monkeypatch.setattr(e, "shared_halt", lambda: "HALT")
+    for _ in range(3):
+        e.step_market(SLUG)
+    assert _taker_sends(v) == []
+    monkeypatch.setattr(e, "shared_halt", lambda: None)
+    e.b.d["safety_latch"] = {"why": "drill", "id": "x"}
+    for _ in range(3):
+        e.step_market(SLUG)
+    assert _taker_sends(v) == []

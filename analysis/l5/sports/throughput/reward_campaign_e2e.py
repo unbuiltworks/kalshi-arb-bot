@@ -113,6 +113,9 @@ SCEN_ENV = {
               "PMUS_RN1_TOTAL_SPEND_USD": "13"},
     "acctrisk": {"PMUS_TWO_SIDED_ACCOUNT_RISK": "1"},
     "edge": dict(EDGE_FLAGS, PMUS_BEST_BID_ACQ_CLIP_USD="0.25"),
+    # PMUS_EDGE_TAKER (dev): US-sports slugs; both switches (E2E_TAKER=0
+    # runs the same world with PMUS_EDGE_TAKER off)
+    "taker": {"PMUS_EDGE_TAKER": "1", "PMUS_TWO_SIDED_ALLOW_TAKER": "1"},
     "edge_np": dict(EDGE_FLAGS, PMUS_BEST_BID_ACQ_CLIP_USD="0.25",
                     PMUS_BEST_BID_PAIR_ADMIT="0"),
 }
@@ -123,6 +126,8 @@ os.environ.pop("L5_ACCOUNT_RISK_URL", None)
 if os.getenv("E2E_FLAGS", "1") == "0":
     for _k in NEW_FLAGS:
         os.environ.pop(_k, None)
+if os.getenv("E2E_TAKER", "1") == "0":
+    os.environ.pop("PMUS_EDGE_TAKER", None)
 if os.getenv("E2E_EDGE", "1") == "0":
     for _k in EDGE_FLAGS:
         os.environ.pop(_k, None)
@@ -164,6 +169,8 @@ M.now_iso = _sim_iso          # log lines carry the simulated time
 
 # ------------------------------------------------------------- the world
 def mk_slug(i):
+    if SCEN == "taker":
+        return "aec-nba-t%02da-t%02db-2026-12-02" % (i, i)
     return "aec-setkamecz-p%02da-p%02db-2026-12-02" % (i, i)
 
 
@@ -320,6 +327,12 @@ class Venue:
                     o["slug"] in W.nocross:
                 continue
             b, a = W.book[o["slug"]]
+            if o.get("action") == "SELL":
+                # a SELL crosses when it is at or below the side's bid
+                if (o["side"] == "YES" and o["px"] <= b) or \
+                        (o["side"] == "NO" and o["px"] <= 1 - a):
+                    self.fill(o["slug"], o["side"], oid=oid)
+                continue
             if (o["side"] == "YES" and o["px"] > b) or \
                     (o["side"] == "NO" and o["px"] > 1 - a):
                 self.fill(o["slug"], o["side"])
@@ -328,14 +341,16 @@ class Venue:
     def account(self):
         return {"positions": {}, "open_orders": []}
 
-    def place(self, slug, side, px, qty, stage, post_only=True):
+    def place(self, slug, side, px, qty, stage, post_only=True,
+              action="BUY"):
         self.n += 1
         oid = "o%d" % self.n
         self.sends.append((CL.t, slug, side, str(px), str(qty), stage,
-                           post_only))
+                           post_only) + ((action,) if action != "BUY"
+                                         else ()))
         self.orders[oid] = {"slug": slug, "side": side, "px": D(str(px)),
                             "qty": D(str(qty)), "filled": D(0),
-                            "open": True, "t": CL.t}
+                            "open": True, "t": CL.t, "action": action}
         return oid
 
     def status(self, oid):
@@ -348,13 +363,24 @@ class Venue:
             self.orders[oid]["open"] = False
         return True
 
-    def fill(self, slug, side, part=None):
-        """Fill our best resting bid on one side (all, or `part`)."""
-        best = None
-        for oid, o in self.orders.items():
+    def fill(self, slug, side, part=None, oid=None):
+        """Fill our best resting bid on one side (all, or `part`); `oid`:
+        that order (a SELL)."""
+        best = oid
+        for oid_, o in self.orders.items():
+            if best is not None:
+                break
             if o["open"] and o["slug"] == slug and o["side"] == side and \
+                    o.get("action", "BUY") == "BUY" and \
                     (best is None or o["px"] > self.orders[best]["px"]):
-                best = oid
+                best = oid_
+        if oid is None:
+            best = None
+            for oid_, o in self.orders.items():
+                if o["open"] and o["slug"] == slug and o["side"] == side \
+                        and o.get("action", "BUY") == "BUY" and \
+                        (best is None or o["px"] > self.orders[best]["px"]):
+                    best = oid_
         if best is None:
             return None
         o = self.orders[best]
@@ -471,8 +497,34 @@ def edge_script(e, v, k, fails, notes):
                         CL.t, str(got[1]), str(got[2])]
 
 
+def taker_script(e, v, k, fails, notes):
+    """TAKER scenario, per market (from the tick it gets the slot): fair
+    0.70 against a 0.55/0.56 book (edge 12.3c; expected round trip
+    .55 + .6 x .145 - .005 - .56 - 2 fees = +3.8c) -> taker BUY; then
+    market 0 keeps the edge (hold to 5 min), market 1 loses it (fair 0.54:
+    SELL at once), market 2 keeps 0.5c (SELL at 30 s); market 3 has a 4.3c
+    edge at fair 0.62 but a NEGATIVE expected round trip: no entry. The
+    book does not move (a static, scripted world)."""
+    for i, s in enumerate(MARKETS):
+        # each market gets the slot at its own start (the previous one is
+        # flat and released after its taker round trip)
+        j = int(round((CL.t - W.start[s]) / DT))
+        if not W.live(s, CL.t):
+            continue
+        W.fair_t[s] = CL.t
+        W.book[s] = (D("0.55"), D("0.56"))
+        f = D("0.62") if i == 3 else D("0.70")
+        if j >= 12 and i == 1:
+            f = D("0.54")
+        if j >= 12 and i == 2:
+            f = D("0.555")
+        W.fair[s] = f
+
+
 def script(e, v, k, fails, notes):
     """World events by tick, per market (j = ticks since its start)."""
+    if SCEN == "taker":
+        return taker_script(e, v, k, fails, notes)
     if SCEN.startswith("edge"):
         return edge_script(e, v, k, fails, notes)
     for i, s in enumerate(MARKETS):
@@ -578,7 +630,8 @@ def committed_ok(e, v, fails, k):
         cy, cn = D(mk["cost"]["YES"]), D(mk["cost"]["NO"])
         rest = {"YES": D(0), "NO": D(0)}
         for oid, o in v.orders.items():
-            if o["slug"] == s and o["open"]:
+            if o["slug"] == s and o["open"] and \
+                    o.get("action", "BUY") == "BUY":   # a SELL only reduces
                 rest[o["side"]] += (o["qty"] - o["filled"]) * o["px"]
         un_y = cy * (y - n) / y if y > n and y > 0 else D(0)
         un_n = cn * (n - y) / n if n > y and n > 0 else D(0)
@@ -592,7 +645,7 @@ def committed_ok(e, v, fails, k):
             fails.append("t%d %s spend %s > 12" % (k, s, cy + cn))
     bw = PP.book_worst_case(e.b.d.get("markets") or {}, e.since)
     rw = sum(((o["qty"] - o["filled"]) * o["px"] for o in v.orders.values()
-              if o["open"]), D(0))
+              if o["open"] and o.get("action", "BUY") == "BUY"), D(0))
     if bw - rw < D("-3") - tol:
         fails.append("t%d campaign worst incl resting %s < -3" % (k, bw - rw))
 
@@ -700,6 +753,8 @@ def check(e, v, text, fails, notes, econ):
            "scenario": SCEN}
     if SCEN.startswith("edge"):
         return check_edge(e, v, text, fails, notes, rep)
+    if SCEN == "taker":
+        return check_taker(e, v, text, fails, notes, rep)
     if SCEN not in ("base", "alloc"):
         return check_halts(e, v, text, fails, notes, rep)
     if SCEN == "alloc":
@@ -1056,6 +1111,69 @@ def check_edge(e, v, text, fails, notes, rep):
     if len(W.settled) != N_MK:
         fails.append("not every market settled")
     rep["settlements_recorded"] = len(rows_of(text, "SETTLEMENT_RECORDED"))
+    errs = error_kinds(text)
+    rep["error_kinds"] = errs
+    if errs:
+        fails.append("error log kinds: %s" % errs)
+    if "Traceback" in text:
+        fails.append("traceback in output")
+    rep["failures"] = fails
+    return rep
+
+
+def check_taker(e, v, text, fails, notes, rep):
+    """TAKER scenario: non-post-only sends only from PMUS_EDGE_TAKER
+    (stages edge_taker_open / edge_taker_exit), only with the switch on;
+    entries only above threshold; the three exit rules; caps every tick
+    (committed_ok); no error kinds."""
+    on = os.getenv("E2E_TAKER", "1") != "0"
+    rep["taker_on"] = on
+    sends = v.sends
+    tk = [x for x in sends if x[6] is not True]
+    rep["sends"], rep["taker_sends"] = len(sends), len(tk)
+    rep["taker_send_list"] = [[x[1][8:11], x[2], x[3], x[4], x[5]]
+                              for x in tk]
+    if any(not str(x[5]).startswith("edge_taker_") for x in tk):
+        fails.append("a non-post-only send outside PMUS_EDGE_TAKER")
+    if any(x[5] == "edge_taker_exit" and x[7:] != ("SELL",) for x in tk):
+        fails.append("an exit that is not a SELL")
+    if any(x[5] == "edge_taker_open" and x[7:] for x in tk):
+        fails.append("an entry that is not a BUY")
+    tt = rows_of(text, "TAKER_TRADE")
+    rep["taker_trade_status"] = {}
+    for r in tt:
+        rep["taker_trade_status"].setdefault(r["slug"][8:11], []).append(
+            [r["status"], r.get("why") or r.get("exit_why"),
+             r.get("net_usd")])
+    if on:
+        ent = {x[1] for x in tk if x[5] == "edge_taker_open"}
+        ext = {x[1] for x in tk if x[5] == "edge_taker_exit"}
+        if ent != set(MARKETS[:3]):
+            fails.append("entries %s != markets 0-2" % sorted(ent))
+        if ext != set(MARKETS[:3]):
+            fails.append("exits %s != markets 0-2" % sorted(ext))
+        why = {r["slug"]: r.get("why") for r in tt
+               if r["status"] == "exit_submitted"}
+        want = {MARKETS[0]: "max_hold", MARKETS[1]: "edge_gone",
+                MARKETS[2]: "exit_timer"}
+        for s_, w_ in want.items():
+            if why.get(s_) != w_:
+                fails.append("%s exit why %s != %s" % (s_, why.get(s_), w_))
+        for r in tt:
+            if r["status"] == "submitted" and D(r["edge"]) < D("0.03"):
+                fails.append("entry below threshold: %s" % r)
+        nets = [D(r["net_usd"]) for r in tt
+                if r["status"] == "exit_filled"]
+        rep["net_locked_usd_total_SIMULATED"] = str(sum(nets, D(0)))
+        if len(nets) < 3:
+            fails.append("not every exit filled: %s" % nets)
+    elif tk:
+        fails.append("a taker send with PMUS_EDGE_TAKER off")
+    if any(x[1] == NOFAIR for x in sends):
+        fails.append("the market without a fair was quoted")
+    rep["settled"] = dict((k, str(v_)) for k, v_ in W.settled.items())
+    if len(W.settled) != N_MK:
+        fails.append("not every market settled")
     errs = error_kinds(text)
     rep["error_kinds"] = errs
     if errs:

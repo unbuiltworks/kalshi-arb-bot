@@ -18,12 +18,13 @@ HARNESS = os.path.join(ROOT, "analysis", "l5", "sports", "throughput",
 _CACHE = {}
 
 
-def run(scenario="base", flags="1", edge="1"):
-    key = (scenario, flags, edge)
+def run(scenario="base", flags="1", edge="1", taker="1"):
+    key = (scenario, flags, edge, taker)
     if key not in _CACHE:
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("PMUS_", "E2E_", "L5_ACCOUNT"))}
-        env.update(E2E_FLAGS=flags, E2E_SCENARIO=scenario, E2E_EDGE=edge)
+        env.update(E2E_FLAGS=flags, E2E_SCENARIO=scenario, E2E_EDGE=edge,
+                   E2E_TAKER=taker)
         r = subprocess.run([sys.executable, HARNESS], cwd=ROOT, env=env,
                            capture_output=True, text=True, timeout=900)
         assert r.stdout, r.stderr[-2000:]
@@ -161,3 +162,23 @@ def test_edge_accumulation_full_path_successive_markets(scenario):
     assert ex["edge"]["source"] == "live:intl" and "reward" in ex
     assert on["error_kinds"] == [] and off["error_kinds"] == []
     assert off["candidate_eval_lines"] == 0
+
+
+# ------------------------------------------------------- edge taker
+def test_edge_taker_full_path_entry_and_three_exit_rules():
+    """PMUS_EDGE_TAKER + ALLOW_TAKER on, four US-sports markets: entry
+    above 3c only (market 3 never); exits: hold to 5 min while >= 1c,
+    edge gone at once, 30 s when < 1c; every non-post-only send is the
+    taker's; caps every tick; nothing taker with the switch off."""
+    on = run("taker")
+    off = run("taker", taker="0")
+    assert on["taker_sends"] == 6 and off["taker_sends"] == 0
+    st = on["taker_trade_status"]
+    assert [x[1] for x in st["t00"] if x[0] == "exit_submitted"] == \
+        ["max_hold"]
+    assert [x[1] for x in st["t01"] if x[0] == "exit_submitted"] == \
+        ["edge_gone"]
+    assert [x[1] for x in st["t02"] if x[0] == "exit_submitted"] == \
+        ["exit_timer"]
+    assert "t03" not in st
+    assert on["error_kinds"] == [] and off["error_kinds"] == []

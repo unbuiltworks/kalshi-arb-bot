@@ -1,0 +1,99 @@
+{
+ "params": {
+  "spread": 0.05,
+  "age": 10.0,
+  "thr_us": 0.03,
+  "thr_ten": 0.02,
+  "catchup": 0.6,
+  "slip": 0.005,
+  "min_rt": 0.005,
+  "max_qty": 2.0,
+  "max_usd": 1.0,
+  "exit_s": 30.0,
+  "hold": 0.01,
+  "max_hold": 300.0
+ },
+ "label": "SIMULATED (tape replay, next-sample execution at the displayed touch, both taker fees, no rebate); not realized",
+ "FIT_28Nov": {
+  "all": {
+   "trades": 401,
+   "markets_traded": 63,
+   "markets_eligible": 86,
+   "contracts": 610.86,
+   "net_usd": 29.9109,
+   "net_per_contract": 0.049,
+   "net_pc_90ci": [
+    0.043,
+    0.0545
+   ],
+   "win_rate": 0.81,
+   "mean_hold_s": 29.1,
+   "mean_expected_rt_pc": 0.0169,
+   "eligible_market_hours": 303.12,
+   "usd_per_market_hour": 0.0987,
+   "max_usd_per_trade": 1.0
+  },
+  "us_sports": {
+   "trades": 401,
+   "markets_traded": 63,
+   "markets_eligible": 86,
+   "contracts": 610.86,
+   "net_usd": 29.9109,
+   "net_per_contract": 0.049,
+   "net_pc_90ci": [
+    0.043,
+    0.0545
+   ],
+   "win_rate": 0.81,
+   "mean_hold_s": 29.1,
+   "mean_expected_rt_pc": 0.0169,
+   "eligible_market_hours": 303.12,
+   "usd_per_market_hour": 0.0987,
+   "max_usd_per_trade": 1.0
+  },
+  "tennis_singles": {
+   "trades": 0
+  }
+ },
+ "TEST_29Nov": {
+  "all": {
+   "trades": 106,
+   "markets_traded": 13,
+   "markets_eligible": 25,
+   "contracts": 40.02,
+   "net_usd": 1.9355,
+   "net_per_contract": 0.0484,
+   "net_pc_90ci": [
+    0.0448,
+    0.0522
+   ],
+   "win_rate": 0.83,
+   "mean_hold_s": 33.8,
+   "mean_expected_rt_pc": 0.0139,
+   "eligible_market_hours": 18.24,
+   "usd_per_market_hour": 0.1061,
+   "max_usd_per_trade": 1.0
+  },
+  "us_sports": {
+   "trades": 0
+  },
+  "tennis_singles": {
+   "trades": 106,
+   "markets_traded": 13,
+   "markets_eligible": 25,
+   "contracts": 40.02,
+   "net_usd": 1.9355,
+   "net_per_contract": 0.0484,
+   "net_pc_90ci": [
+    0.0448,
+    0.0522
+   ],
+   "win_rate": 0.83,
+   "mean_hold_s": 33.8,
+   "mean_expected_rt_pc": 0.0139,
+   "eligible_market_hours": 18.24,
+   "usd_per_market_hour": 0.1061,
+   "max_usd_per_trade": 1.0
+  }
+ }
+}

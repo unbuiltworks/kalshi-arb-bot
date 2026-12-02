@@ -121,8 +121,8 @@ TIF_GTD = "TIME_IN_FORCE_GOOD_TILL_DATE"
 
 
 def build(*, slug: str, side: str, price: Any, qty: Any,
-          post_only: bool, good_till: Optional[str] = None
-          ) -> Dict[str, Any]:
+          post_only: bool, good_till: Optional[str] = None,
+          action: str = "BUY") -> Dict[str, Any]:
     """The venue-accepted order body. Proven representation, verbatim.
 
     Callers supply WHAT to trade -- market, outcome, price in that outcome's
@@ -135,6 +135,13 @@ def build(*, slug: str, side: str, price: Any, qty: Any,
     if q <= 0:
         raise ValueError("non-positive quantity %r" % (qty,))
     os_ = outcome_side(side)
+    # `action` (default "BUY": the proven body, unchanged). "SELL" reduces a
+    # held position of `side` (venue intents SELL_LONG / SELL_SHORT; seen
+    # on this account's manual orders, never yet sent by the bot); only
+    # PMUS_EDGE_TAKER's exit asks for it, always through the preview.
+    if action not in ("BUY", "SELL"):
+        raise ValueError("unknown action %r" % (action,))
+    act = "ORDER_ACTION_" + action
     if good_till is not None:
         gt = str(good_till).strip()
         if not gt:
@@ -149,7 +156,7 @@ def build(*, slug: str, side: str, price: Any, qty: Any,
             "goodTillTime": gt,
             "participateDontInitiate": bool(post_only),
             "outcomeSide": os_,
-            "action": "ORDER_ACTION_BUY",
+            "action": act,
             "manualOrderIndicator": "MANUAL_ORDER_INDICATOR_AUTOMATIC",
         }
     return {
@@ -160,7 +167,7 @@ def build(*, slug: str, side: str, price: Any, qty: Any,
         "tif": "TIME_IN_FORCE_GOOD_TILL_CANCEL",
         "participateDontInitiate": bool(post_only),
         "outcomeSide": os_,
-        "action": "ORDER_ACTION_BUY",
+        "action": act,
         "manualOrderIndicator": "MANUAL_ORDER_INDICATOR_AUTOMATIC",
     }
 
