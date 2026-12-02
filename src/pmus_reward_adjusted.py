@@ -762,7 +762,10 @@ def level_count_joint(row: Optional[Mapping[str, Any]], side: str,
 def allocate_redistribute(held: List[str],
                           rows: Mapping[str, Mapping[str, Any]],
                           committed: Mapping[str, D], per_market_cap: D,
-                          total_cap: D) -> Optional[Dict[str, D]]:
+                          total_cap: D,
+                          conf_fn: Optional[Callable[[Any], bool]] = None,
+                          worse_fn: Optional[Callable[[Any], bool]] = None
+                          ) -> Optional[Dict[str, D]]:
     """Split the campaign's FREE spend (total_cap - everything committed):
     confident markets first (best joint EV per capital-hour first), then
     the unproven ones in their given order, each up to its own per-market
@@ -770,7 +773,11 @@ def allocate_redistribute(held: List[str],
     spend (budget = what they already committed, capped). Each budget is
     min(per_market_cap, committed + its share) -- never above the cap --
     and the headroom sums to at most the free spend. None (= existing
-    behaviour) when any held market has no priced row."""
+    behaviour) when any held market has no priced row. ``conf_fn`` /
+    ``worse_fn`` replace confident() / worse() (PMUS_EDGE_ACCUM passes the
+    edge-joint predicates; None = unchanged)."""
+    conf_fn = conf_fn or confident
+    worse_fn = worse_fn or worse
     if not held:
         return {}
     if any((rows.get(s) or {}).get("status") != "ok" or
@@ -782,9 +789,9 @@ def allocate_redistribute(held: List[str],
         cap = D(0)
     com = {s: max(D(0), D(str(committed.get(s) or 0))) for s in held}
     free = max(D(0), tot - sum(com.values(), D(0)))
-    conf = sorted((s for s in held if confident(rows[s])),
+    conf = sorted((s for s in held if conf_fn(rows[s])),
                   key=lambda s: -float(rows[s]["joint_ev_per_capital_h"]))
-    bad = [s for s in held if s not in conf and worse(rows[s])]
+    bad = [s for s in held if s not in conf and worse_fn(rows[s])]
     mid = [s for s in held if s not in conf and s not in bad]
     out: Dict[str, D] = {}
     for s in conf + mid + bad:
@@ -795,3 +802,172 @@ def allocate_redistribute(held: List[str],
         free -= give
         out[s] = min(cap, com[s] + give)
     return out
+
+
+# ===================================================================
+# TOTAL NET EV: TRADING-LED and REWARD-LED modes (dev, both default OFF;
+# PMUS_EDGE_ACCUM = trading-led, PMUS_REWARD_LED = reward-led, in
+# src/pmus_sports_two_sided.py; modifiers of PMUS_REWARD_ADJ_RANK / _ALLOC
+# / _REDISTRIBUTE). Owner objective (2 Dec): positive RISK-ADJUSTED TOTAL
+# net EV including CONSERVATIVELY estimated rewards. Per market / side:
+#
+#   trade_ev_usd_h   = (edge - adverse) x fills per resting contract-hour
+#                      x size    (fills / adverse ASSUMED unless measured;
+#                      edge from a fresh external fair, or the listing hint)
+#   reward_cons_usd_h= the CONSERVATIVE modelled rate (raw estimator x the
+#                      campaign calibration, applied ONCE: pmus_reward_
+#                      campaign.cons_rate) x P(UTC day >= $1) (verified
+#                      account x UTC-day grouping, day_dist) x reward_q
+#                      (a conservative-quantile haircut). Credited rebates
+#                      are never assumed here.
+#
+#   TRADING-LED  edge known, trade_ev > 0; total = trade_ev + reward_cons
+#                (rewards add on top)                       -> total > 0
+#   REWARD-LED   (liquidity provision) only when ALL hold:
+#                  confidence: the edge comes from a FRESH EXTERNAL fair;
+#                  reliability: row fresh and priced, calibration known,
+#                    P(day >= $1) known and >= reward_led_min_p_clear;
+#                  small trading cost: max(0, adverse - edge) per contract
+#                    <= reward_led_max_loss_pc;
+#                  offset = reward_offset_frac x reward_cons (only a
+#                    fraction of a conservative reward may offset a loss);
+#                total = trade_ev + offset                  -> total > 0
+#   anything else -> rejected with the reason (edge_reject).
+# Every cap, the $1 residual, the pair cap and every gate are unchanged.
+# ===================================================================
+def edge_joint_row(r: Dict[str, Any], edge: Optional[Mapping[str, Any]],
+                   params: Mapping[str, Any],
+                   reward: Optional[Mapping[str, Any]] = None,
+                   modes: Any = ("trading",)) -> Dict[str, Any]:
+    """Annotate one priced row in place (and return it). ``edge``:
+    {"side", "edge" (USD / contract), "basis" ("external_fresh" |
+    "listing_hint" | ...), "source", "age_s", "band"} or None (unknown).
+    ``reward``: {"cons_usd_h", "p_clear"} from the caller (None: no
+    reliable reward). ``params``: pmus_directional_alloc.EDGE_DEFAULTS
+    keys. The row's MEASURED fill rate wins over the ASSUMED one."""
+    if r.get("status") != "ok" or "reward_payable_usd_h" not in r:
+        return r
+    P = {k: float(params[k]) for k in (
+        "fills_per_contract_h", "adverse_usd", "reward_q",
+        "reward_offset_frac", "reward_led_max_loss_pc",
+        "reward_led_min_p_clear")}
+    qty = float(r.get("qty") or 0.0)
+    fb = r.get("fills_basis")
+    fp = float(r.get("fills_per_contract_h") or 0.0) if fb == "measured" \
+        else P["fills_per_contract_h"]
+    adv = P["adverse_usd"]
+    cap = float(r.get("capital_usd") or 0.0)
+    pc = None if not reward or reward.get("p_clear") is None \
+        else max(0.0, min(1.0, float(reward["p_clear"])))
+    rc = 0.0 if not reward or pc is None else \
+        max(0.0, float(reward.get("cons_usd_h") or 0.0)) * pc * \
+        max(0.0, min(1.0, P["reward_q"]))
+    out: Dict[str, Any] = {
+        "edge_side": None, "edge_usd": None, "edge_basis": None,
+        "edge_fills_per_contract_h": round(fp, 6),
+        "edge_fills_basis": "measured" if fb == "measured" else "ASSUMED",
+        "edge_adverse_usd": round(adv, 6), "edge_adverse_basis": "ASSUMED",
+        "trade_ev_usd_h": None, "reward_cons_usd_h": round(rc, 6),
+        "reward_p_clear": pc, "reward_counted_usd_h": 0.0,
+        "edge_total_usd_h": None, "edge_joint_ev_per_capital_h": None,
+        "edge_mode": None, "edge_reject": None,
+        "edge_joint_label": "MODELLED total net EV: trading edge x ASSUMED "
+                            "fills x size - ASSUMED adverse selection + "
+                            "conservative reward (cal once x P(day>=$1) "
+                            "x quantile); not realized"}
+    e = None
+    if edge is not None and edge.get("edge") is not None:
+        try:
+            e = float(edge["edge"])
+        except (TypeError, ValueError):
+            e = None
+    if e is None:
+        out["edge_reject"] = "edge_unknown"
+        r.update(out)
+        return r
+    tr = (e - adv) * fp * qty
+    out.update(edge_side=edge.get("side"), edge_usd=round(e, 6),
+               edge_basis=edge.get("basis"), edge_source=edge.get("source"),
+               edge_age_s=edge.get("age_s"), edge_band=edge.get("band"),
+               trade_ev_usd_h=round(tr, 6))
+    modes = set(modes or ())
+    mode, why, total, counted = None, None, None, 0.0
+    if "trading" in modes and tr > EPS:
+        total, counted = tr + rc, rc
+        mode = "trading_led" if total > EPS else None
+        why = None if mode else "total_ev_nonpositive"
+    else:
+        why = "trading_ev_nonpositive" if "trading" in modes else \
+            "trading_led_off"
+    if mode is None and "reward" in modes:
+        loss_pc = max(0.0, adv - e)
+        off = P["reward_offset_frac"] * rc
+        if edge.get("basis") != "external_fresh":
+            why = "reward_led:fair_not_fresh_external"
+        elif not reward or pc is None or r.get("calibration") is None:
+            why = "reward_led:reward_unreliable"
+        elif pc < P["reward_led_min_p_clear"]:
+            why = "reward_led:p_clear_below_min"
+        elif loss_pc > P["reward_led_max_loss_pc"] + 1e-12:
+            why = "reward_led:trading_loss_too_large"
+        elif tr + off <= EPS:
+            why = "reward_led:total_ev_nonpositive"
+        else:
+            mode, why, total, counted = "reward_led", None, tr + off, off
+    if total is None:
+        total = tr + (rc if tr > EPS else 0.0)
+    out.update(edge_mode=mode, edge_reject=why,
+               reward_counted_usd_h=round(counted if mode else 0.0, 6),
+               edge_total_usd_h=round(total, 6),
+               edge_joint_ev_per_capital_h=round(total / cap, 6)
+               if cap > 0 else 0.0)
+    r.update(out)
+    return r
+
+
+def edge_joint(rows: Mapping[str, Dict[str, Any]],
+               edges: Mapping[str, Optional[Mapping[str, Any]]],
+               params: Mapping[str, Any],
+               rewards: Optional[Mapping[str, Mapping[str, Any]]] = None,
+               modes: Any = ("trading",)) -> Dict[str, Dict[str, Any]]:
+    """edge_joint_row on every row (edges[slug], else the row's listing
+    hint trade_edge_usd_per_contract labelled basis "listing_hint", else
+    unknown)."""
+    for s, r in rows.items():
+        e = edges.get(s)
+        if e is None and r.get("trade_edge_usd_per_contract") is not None:
+            e = {"side": None, "edge": r["trade_edge_usd_per_contract"],
+                 "basis": "listing_hint"}
+        edge_joint_row(r, e, params, (rewards or {}).get(s), modes)
+    return dict(rows)
+
+
+def promotable_edge(r: Optional[Mapping[str, Any]]) -> bool:
+    """Admitted by one of the enabled modes with total net EV > 0."""
+    if not r or r.get("status") != "ok" or r.get("edge_mode") is None:
+        return False
+    return float(r.get("edge_total_usd_h") or 0.0) > EPS
+
+
+def confident_edge(r: Optional[Mapping[str, Any]]) -> bool:
+    """The only rows that may get MORE depth / budget: promotable_edge and
+    the existing confidence test."""
+    return promotable_edge(r) and confident(r)
+
+
+def worse_edge(r: Optional[Mapping[str, Any]]) -> bool:
+    """No NEW spend: a priced row no enabled mode admits."""
+    return bool(r) and r.get("status") == "ok" and \
+        "edge_reject" in r and r.get("edge_mode") is None
+
+
+def rank_edge(scored: list, rows: Mapping[str, Mapping[str, Any]],
+              slug_of: Callable[[Any], str] = lambda r: r[2]) -> list:
+    """promotable_edge rows first (best total EV per capital-hour first);
+    every other candidate keeps its existing order. Same members, never
+    drops."""
+    pro = [r for r in scored if promotable_edge(rows.get(slug_of(r)))]
+    pro.sort(key=lambda r: -float(
+        rows[slug_of(r)]["edge_joint_ev_per_capital_h"]))
+    ids = {id(r) for r in pro}
+    return pro + [r for r in scored if id(r) not in ids]

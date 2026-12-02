@@ -2279,6 +2279,69 @@ BEST_BID_ACQ_PAIR_CAP = min(_env_d("PMUS_BEST_BID_ACQ_PAIR_CAP",
                                    str(RN1.PAIR_CAP)), D(str(RN1.PAIR_CAP)))
 #: venue quantity step of the simple profile's fractional sizing
 BB_QTY_STEP = D("0.01")
+# EDGE-DRIVEN ACCUMULATION / SELECTIVE REDUCTION / EDGE JOINT EV /
+# CANDIDATE LOG (2 Dec 2026, dev; ALL DEFAULT OFF; favourite simple
+# profile only). Parameters: src/pmus_directional_alloc.EDGE_DEFAULTS (the
+# one place the external-edge signal's parameters plug in; PMUS_EDGE_PARAMS
+# JSON or PMUS_EDGE_<KEY>). analysis/l5/sports/EDGE_ACCUMULATION_20261202.md
+# PMUS_EDGE_ACCUM=1: on a USABLE fair (external source -- never a market-
+#   derived or hybrid market fair --, age known and <= max_age_s, band <=
+#   max_band) the EDGE decides the side: edge = conservative side fair -
+#   the side's best bid. edge >= threshold -> the side is bid (also the
+#   side the favourite rule would refuse), at the touch when edge >=
+#   touch_mult x threshold (or our own bid is the touch), else one tick
+#   behind; size = clip x min(1, edge/threshold x confidence / full_mult)
+#   (never above the clip); the ladder's refill cooldown does not apply
+#   while the edge persists, so every fill is replenished on the next pass
+#   (averaging up or down). edge < threshold -> no NEW same-side exposure
+#   on that side (acquisition refusal "edge_accum:below_threshold"; its
+#   resting adds are cancelled, held inventory is never sold). Hedges /
+#   pairing bids are never judged here. Without a usable fair: the
+#   existing rules, unchanged. The engine's admission (fee, AS, min edge,
+#   avg-down gate, trend block), the intl guard, the pair cap, $12 per
+#   market, $1 residual, campaign stop counting resting, MAX_MARKETS, open
+#   pace, clip, final_gate and post-only all still apply to every order.
+# (with PMUS_EDGE_ACCUM) EXIT EVALUATION: on a usable fair, held one-sided inventory whose
+#   side fair p falls below its average cost - reduce_margin, or below its
+#   best bid - reduce_margin, is REDUCED by a MAKER BUY of the other side
+#   (equivalent to selling the held side; this engine is buy-only) at the
+#   highest tick <= min(that side's touch, its conservative fair -
+#   reduce_edge, pair cap - held average), never crossing, post-only,
+#   sized to the unpaired quantity (it can only reduce the residual).
+#   Logged EDGE_REDUCE; the taker alternative is logged TAKER_SHADOW
+#   intent=edge_reduce (src/pmus_taker_shadow.reduce_pass) -- never sent.
+#   NO AUTOMATIC LIQUIDATION: the reduction is taken only when
+#   pmus_directional_alloc.exit_decision rates the MAKER EXIT above HOLD
+#   (EV to settlement from the fresh fair + remaining conservative reward
+#   - a risk penalty); the SELECTIVE TAKER EXIT (documented fee, banker's
+#   rounding, slippage, no rebate) is compared and logged, never sent.
+# (with PMUS_EDGE_ACCUM) TRADING-LED / PMUS_REWARD_LED=1 (REWARD-LED), with
+#   PMUS_REWARD_ADJ_RANK / _ALLOC / _REDISTRIBUTE: ranking / redistribution
+#   on the TOTAL net EV (src/pmus_reward_adjusted.edge_joint: trading edge
+#   - adverse selection + conservative reward x P(day >= $1)); a row no
+#   enabled mode admits is never promoted or given more depth / budget.
+#   PMUS_REWARD_LED also lets a side whose fresh external edge is below the
+#   accumulation threshold be quoted by the EXISTING rules when its small
+#   expected trading cost is covered by a reliable reward (otherwise
+#   PMUS_EDGE_ACCUM refuses it).
+# (with PMUS_EDGE_ACCUM) CANDIDATE_EVAL lines (selection, ranking and
+#   admission): edge (value, source, age, band), reward (modelled, payable,
+#   calibration), joint EV, the gate that selected or rejected it. Bounded
+#   rate (PMUS_CANDIDATE_LOG_MIN_S per key, PMUS_CANDIDATE_LOG_PER_MIN
+#   overall); memory only; no network.
+# ONE SWITCH (owner 2 Dec: simplest version): PMUS_EDGE_ACCUM=1 turns on
+# the accumulation, the edge-loss exit evaluation, the trading-led total EV
+# in the reward ranking and the candidate log together. PMUS_REWARD_LED=1
+# is the separate, optional reward-led mode (default off).
+EDGE_ACCUM = os.getenv("PMUS_EDGE_ACCUM", "0").strip() == "1"
+EDGE_REDUCE = EDGE_ACCUM
+EDGE_JOINT = EDGE_ACCUM
+REWARD_LED = os.getenv("PMUS_REWARD_LED", "0").strip() == "1"
+CANDIDATE_LOG = EDGE_ACCUM
+CANDIDATE_LOG_MIN_S = float(_env_d("PMUS_CANDIDATE_LOG_MIN_S", "30"))
+CANDIDATE_LOG_PER_MIN = int(_env_d("PMUS_CANDIDATE_LOG_PER_MIN", "120"))
+from src import pmus_directional_alloc as _DA_EDGE  # noqa: E402
+EDGE_CFG = _DA_EDGE.edge_cfg(os.environ, json.loads)
 
 
 def _bb_pos_dec(raw: Optional[str]) -> Optional[D]:
@@ -11207,6 +11270,29 @@ class Engine:
         out = [r for _e, r in pos] + unk + [r for _e, r in neg] + \
             ([] if RN1_TF_SELECT == "only" else
              [r for r in scored if not has[r[2]]])
+        if CANDIDATE_LOG:
+            _now = time.time()
+            _ed = {id(r): e_ for e_, r in pos + neg}
+            _ix = {id(r): i_ for i_, r in enumerate(out)}
+            for r in scored:
+                if not has[r[2]]:
+                    _w = "no_independent_fair"
+                elif id(r) not in _ix:
+                    _w = "dropped_below_min_edge"
+                elif id(r) in _ed:
+                    _w = "listing_edge_nonneg" if _ed[id(r)] >= 0 \
+                        else "listing_edge_negative"
+                else:
+                    _w = "listing_edge_unknown"
+                _e = _ed.get(id(r))
+                self._cand_log(_now, "select", r[2], None,
+                               [_w, _ix.get(id(r))],
+                               decision="ranked" if id(r) in _ix
+                               else "dropped", reason=_w,
+                               rank=_ix.get(id(r)),
+                               edge={"listing_edge": None if _e is None
+                                     else str(_e), "basis": "listing_hint",
+                                     "source": "intl_or_sportsbook_peek"})
         key = (RN1_TF_SELECT, len(scored), sum(has.values()), len(pos),
                len(neg), dropped)
         if key != getattr(self, "_tf_sel_logged", None):
@@ -14101,6 +14187,352 @@ class Engine:
         if not ctx or ctx[0] is not mk or side not in ctx[3]:
             return False
         return not self._bb_admit(ctx[1], ctx[2], side, px).get("ok")
+
+    # ------------------------- PMUS_EDGE_ACCUM (dev, one switch)
+    def _ea_pass(self, slug: str, mk: Dict[str, Any], prob: Any,
+                 touch: Mapping[str, D], cross: Mapping[str, D], tick: Any,
+                 safety: Dict[str, Optional[str]],
+                 join: Dict[str, Dict[str, Any]], pairing: set,
+                 acq: Dict[str, str], depth: Dict[str, D],
+                 spec: Mapping, bbo: Mapping, now: float) -> None:
+        """One favourite-simple pass (see PMUS_EDGE_ACCUM / _REDUCE): edge
+        sides unlocked / refused and reduce sides turned into pairing bids
+        by editing this pass's acq / depth / join / pairing / safety. It
+        can only (a) open a side whose fresh external edge clears the
+        threshold and whose bid passes the engine's own admission (and the
+        intl guard at its price), (b) refuse new exposure on a side whose
+        edge is below it, (c) add a maker pairing bid that reduces held
+        inventory inside the pair cap. Every order still goes through the
+        unchanged reconcile / sizing / place() / final_gate."""
+        from src import pmus_directional_alloc as DA
+        ctx: Dict[str, Any] = {"slug": slug, "mk": mk, "sides": {},
+                               "reduce": {}}
+        self._ea_ctx = ctx
+        cfg = EDGE_CFG
+        fr = DA.edge_fair(prob, cfg)
+        ctx["fair"] = fr
+        t = D(str(tick))
+        tol = D("0.0000001")
+        if EDGE_REDUCE and fr["ok"] and t > 0:
+            cap = self._bb_pair_cap()
+            for h in ("YES", "NO"):
+                o = "NO" if h == "YES" else "YES"
+                unp = self._bb_unpaired(mk, o)
+                if unp < _bb_unp_min():
+                    continue
+                avg = D(str(mk["cost"][h])) / D(str(mk["pos"][h]))
+                rs = DA.reduce_signal(prob, h, avg, touch[h], cfg)
+                ctx["reduce_eval"] = rs
+                if not rs["trigger"]:
+                    continue
+                lim = min(D(str(rs["other_limit"])), cap - avg)
+                px = None
+                k = 0
+                while k <= 200:
+                    c_ = touch[o] - k * t
+                    if c_ < RN1.PX_MIN or c_ <= 0:
+                        break
+                    if c_ <= lim + tol and c_ <= RN1.PX_MAX and \
+                            c_ < cross[o]:
+                        px = c_
+                        break
+                    k += 1
+                w = safety.get(o)
+                ok_w = w is None or w == "bb_no_fair" or \
+                    str(w).startswith("intl_guard:")
+                # NO AUTOMATIC LIQUIDATION: HOLD vs MAKER EXIT vs TAKER
+                # EXIT (shadow only), per contract, best by EV with a risk
+                # penalty; only a maker exit that beats holding is rested
+                mpx = depth.get(o, touch[o]) if o in pairing else px
+                dec = DA.exit_decision(prob, h, unp, avg, mpx, touch[h],
+                                       self._ea_hold_reward_pc(slug), cfg)
+                rec = {"held": h, "avg": str(avg), "why": rs["why"],
+                       "fair_p": rs["fair_p"], "limit": str(lim),
+                       "px": None if px is None else str(px),
+                       "qty": str(unp), "safety": w,
+                       "decision": dec.get("act"),
+                       "best_incl_taker_shadow": dec.get("choice"),
+                       "options": {k_: dec.get(k_) for k_ in (
+                           "hold", "maker", "taker", "maker_sell_px",
+                           "taker_fee_pc", "taker_rebate_counted",
+                           "params")}}
+                if dec.get("act") != "maker_exit":
+                    rec["px"] = None
+                    pass                       # HOLD: nothing is done
+                elif o in pairing:
+                    # the unchanged pairing rule already bids this side
+                    # (PMUS_BEST_BID_PAIR_ADMIT): it is never pushed deeper
+                    rec["existing_pairing"] = True
+                    rec["px"] = str(depth.get(o, touch[o]))
+                elif px is not None and ok_w:
+                    ctx["reduce"][o] = dict(rec, lim=lim, pxd=px)
+                    pairing.add(o)
+                    acq.pop(o, None)
+                    safety[o] = None
+                    join[o] = dict(join.get(o) or {}, ok=True,
+                                   why="edge_reduce", reduce=dict(rec))
+                    if px < touch[o]:
+                        depth[o] = px
+                    else:
+                        depth.pop(o, None)
+                key = json.dumps([rec.get(k_) for k_ in (
+                    "held", "why", "px", "qty", "decision",
+                    "best_incl_taker_shadow", "existing_pairing")],
+                    default=str)
+                if mk.get("ea_reduce_logged") != key:
+                    mk["ea_reduce_logged"] = key
+                    log("EDGE_REDUCE", slug=slug, side=o,
+                        placed=o in ctx["reduce"] or bool(
+                            rec.get("existing_pairing")), fair=fr, **rec,
+                        label="edge gone: HOLD / MAKER EXIT / TAKER EXIT "
+                              "compared (MODELLED); a maker exit is a "
+                              "post-only BUY of the other side inside the "
+                              "pair cap, never crossing; the taker exit is "
+                              "shadow only; not filled, not realized")
+                    self._cand_log(now, "exit", slug, o, key,
+                                   decision=rec["decision"],
+                                   reason=rs["why"], exit=dict(rec),
+                                   edge={k_: fr.get(k_) for k_ in (
+                                       "source", "age_s", "band", "conf")})
+                if o in ctx["reduce"] or rec.get("existing_pairing"):
+                    ctx.setdefault("reducing", set()).add(h)
+                if rec["decision"] == "maker_exit" or \
+                        dec.get("choice") == "taker_exit":
+                    try:
+                        TS.reduce_pass(self, slug, mk, spec, bbo, prob, o,
+                                       unp, mpx, now, log)
+                    except Exception:                     # noqa: BLE001
+                        pass
+        if not (EDGE_ACCUM and t > 0):
+            return
+        for side in ("YES", "NO"):
+            sig = DA.edge_signal(prob, side, touch[side], cfg)
+            if fr["ok"]:
+                self.__dict__.setdefault("_ea_last", {})
+                if len(self._ea_last) > 128:
+                    for k_ in sorted(self._ea_last, key=lambda k_:
+                                     self._ea_last[k_][0])[:32]:
+                        self._ea_last.pop(k_, None)
+                cur = self._ea_last.get(slug)
+                if cur is None or cur[0] != now or D(str(
+                        cur[1].get("edge") or "-9")) < D(str(sig["edge"])):
+                    self._ea_last[slug] = (now, dict(sig))
+            ent = dict(sig, active=False)
+            ctx["sides"][side] = ent
+            if not fr["ok"] or side in pairing:
+                ent["why"] = fr["why"] if not fr["ok"] else "pairing"
+                continue
+            if side in ctx.get("reducing", ()):
+                # the held side is being reduced: no new exposure on it
+                ent["why"] = "edge_reduce:held_side"
+                acq[side] = "edge_reduce:held_side"
+                join[side] = dict(join.get(side) or {}, ok=False,
+                                  why=acq[side])
+                depth.pop(side, None)
+                continue
+            if not sig["active"] and REWARD_LED and \
+                    self._ea_reward_led(slug, side, sig):
+                # REWARD-LED: a small expected trading cost covered by a
+                # reliable conservative reward; the existing rules decide
+                ent["why"] = "reward_led"
+                continue
+            if not sig["active"]:
+                ent["why"] = "edge_below_threshold"
+                if side not in acq:
+                    acq[side] = "edge_accum:below_threshold"
+                    join[side] = dict(join.get(side) or {}, ok=False,
+                                      why=acq[side], edge=sig["edge"])
+                depth.pop(side, None)
+                continue
+            own = any(o_.get("open") and o_["side"] == side and
+                      D(str(o_["px"])) == touch[side]
+                      for o_ in mk["orders"].values())
+            px = DA.edge_price(touch[side], t, sig, own)
+            ent["px"] = str(px)
+            if safety.get(side) is not None:
+                ent["why"] = "safety:" + str(safety[side])
+                continue
+            if not (RN1.PX_MIN <= px <= RN1.PX_MAX) or px <= 0 or \
+                    px >= cross[side]:
+                ent["why"] = "bb_price_band"
+                continue
+            adm = self._bb_admit(slug, prob, side, px)
+            if not adm.get("ok"):
+                ent["why"] = "admission:" + str(adm.get("why"))
+                continue
+            if self.guard is not None and not BEST_BID_ACQ_SKIP_NOT_CHEAP \
+                    and not self.guard.verdict(slug, {side: px}, t)["ok"]:
+                ent["why"] = "intl_guard"
+                continue
+            ent.update(active=True, why=None, pxd=px)
+            acq.pop(side, None)
+            join[side] = dict(adm, edge_accum=True, edge=sig["edge"])
+            if px < touch[side]:
+                depth[side] = px
+            else:
+                depth.pop(side, None)
+
+    def _ea_row(self, slug: str) -> Optional[Dict[str, Any]]:
+        """The reward allocator's CACHED row for `slug` (no recompute)."""
+        st = self.__dict__.get("_rwadj") or {}
+        return ((st.get("alloc") or {}).get("rows") or {}).get(slug) or \
+            (st.get("rank_rows") or {}).get(slug)
+
+    def _ea_rewards(self, rows: Mapping[str, Mapping[str, Any]],
+                    held: Any = ()) -> Dict[str, Dict[str, Any]]:
+        """Per priced row: the CONSERVATIVE reward rate (calibration once,
+        pmus_reward_campaign.cons_rate) and P(UTC day >= $1) of its payout
+        group with the held markets of that group (day_dist)."""
+        out: Dict[str, Dict[str, Any]] = {}
+        held = set(held or ())
+        try:
+            for s_, r in rows.items():
+                if r.get("status") != "ok" or not r.get("group"):
+                    continue
+                items = [(RC.cons_projection(r2), RC.sigma_for(
+                    s2, r2.get("period"))[0]) for s2, r2 in rows.items()
+                    if s2 in held and s2 != s_ and r2.get("status") == "ok"
+                    and r2.get("group") == r["group"]]
+                items.append((RC.cons_projection(r),
+                              RC.sigma_for(s_, r.get("period"))[0]))
+                out[s_] = {"cons_usd_h": RC.cons_rate(r),
+                           "p_clear": RC.day_dist(items)["p_clear"]}
+        except Exception:                                 # noqa: BLE001
+            return {}
+        return out
+
+    def _ea_modes(self) -> tuple:
+        return (("trading",) if EDGE_JOINT else ()) + \
+            (("reward",) if REWARD_LED else ())
+
+    def _ea_reward_led(self, slug: str, side: str,
+                       sig: Mapping[str, Any]) -> bool:
+        """PMUS_REWARD_LED: this side's fresh external edge, judged with
+        the market's cached reward row, is admitted as REWARD-LED."""
+        row = self._ea_row(slug)
+        if not row or not sig.get("ok") or sig.get("edge") is None:
+            return False
+        try:
+            rw = self._ea_rewards({slug: row}).get(slug)
+            r2 = RWA.edge_joint_row(dict(row), {
+                "side": side, "edge": sig["edge"],
+                "basis": "external_fresh"}, EDGE_CFG, rw, ("reward",))
+            return r2.get("edge_mode") == "reward_led"
+        except Exception:                                 # noqa: BLE001
+            return False
+
+    def _ea_hold_reward_pc(self, slug: str) -> D:
+        """Remaining reward accrual per held contract for HOLD: the
+        conservative rate x P(day >= $1) x reward_q x the row's projection
+        hours / its quote size; 0 without a cached priced row."""
+        row = self._ea_row(slug)
+        try:
+            if not row or row.get("status") != "ok":
+                return D(0)
+            rw = self._ea_rewards({slug: row}).get(slug) or {}
+            q_ = float(row.get("qty") or 0.0)
+            if q_ <= 0:
+                return D(0)
+            v = float(rw.get("cons_usd_h") or 0.0) * float(
+                rw.get("p_clear") or 0.0) * float(EDGE_CFG["reward_q"]) * \
+                float(row.get("projection_h") or 0.0) / q_
+            return D(str(round(max(0.0, v), 6)))
+        except Exception:                                 # noqa: BLE001
+            return D(0)
+
+    def _ea_side(self, slug: str, side: str) -> Optional[Dict[str, Any]]:
+        """This pass's ACTIVE edge entry for `side`, else None."""
+        ctx = self.__dict__.get("_ea_ctx")
+        if not ctx or ctx.get("slug") != slug:
+            return None
+        ent = (ctx.get("sides") or {}).get(side)
+        return ent if ent and ent.get("active") else None
+
+    def _ea_qty(self, slug: str, side: str, cq: Any, spec: Mapping) -> Any:
+        """PMUS_EDGE_ACCUM adaptive size for an active edge side; the clip
+        otherwise. Never above the clip `cq`."""
+        ent = self._ea_side(slug, side) if EDGE_ACCUM else None
+        if ent is None or cq is None:
+            return cq
+        from src import pmus_directional_alloc as DA
+        mq = max(BB_QTY_STEP, D(str(spec.get("min_qty") or BB_QTY_STEP)))
+        return min(D(str(cq)), DA.edge_qty(cq, ent, mq, EDGE_CFG,
+                                           BB_QTY_STEP))
+
+    def _ea_reduce_ok(self, mk: Mapping[str, Any], side: str,
+                      px: Any) -> bool:
+        """A bid on `side` at `px` is this pass's edge reduction (inside
+        its limit, which already includes the pair cap)."""
+        ctx = self.__dict__.get("_ea_ctx")
+        if not ctx or ctx.get("mk") is not mk:
+            return False
+        r = (ctx.get("reduce") or {}).get(side)
+        return bool(r) and D(str(px)) <= r["lim"] + D("0.0000001") and \
+            self._bb_unpaired(mk, side) >= _bb_unp_min()
+
+    def _cand_log(self, now: float, stage: str, slug: str,
+                  side: Optional[str], sig: Any, **fields: Any) -> None:
+        """PMUS_CANDIDATE_LOG: one bounded-rate CANDIDATE_EVAL line."""
+        if not CANDIDATE_LOG:
+            return
+        try:
+            cl = self.__dict__.get("_cand_logger")
+            if cl is None:
+                from src import pmus_directional_alloc as DA
+                cl = self._cand_logger = DA.CandidateLog(
+                    CANDIDATE_LOG_MIN_S, CANDIDATE_LOG_PER_MIN)
+            cl.emit(log, float(now), (stage, slug, side),
+                    json.dumps(sig, sort_keys=True, default=str),
+                    stage=stage, slug=slug, side=side,
+                    label="candidate evaluation (log only): edge, "
+                          "MODELLED reward, joint EV, the deciding gate; "
+                          "not an order, not realized", **fields)
+        except Exception as exc:                          # noqa: BLE001
+            log("candidate_log_skip", err=type(exc).__name__)
+
+    def _ea_edges(self, now_t: float, max_s: float = 30.0
+                  ) -> Dict[str, Dict[str, Any]]:
+        """{slug: best-side edge} from the last passes' USABLE external
+        fairs (PMUS_EDGE_ACCUM), no older than max_s; for the joint EV."""
+        out: Dict[str, Dict[str, Any]] = {}
+        for s_, (t_, sig) in list((self.__dict__.get("_ea_last") or {}
+                                   ).items()):
+            if sig.get("ok") and sig.get("edge") is not None and \
+                    0 <= now_t - float(t_) <= max_s:
+                out[s_] = {"side": sig.get("side"), "edge": sig["edge"],
+                           "basis": "external_fresh",
+                           "source": sig.get("source"),
+                           "age_s": sig.get("age_s"),
+                           "band": sig.get("band")}
+        return out
+
+    def _cand_reward(self, slug: str, side: str,
+                     sig: Mapping[str, Any]) -> Dict[str, Any]:
+        """Candidate-log reward / joint fields from the reward allocator's
+        CACHED rows only (no read, no recompute of the reward model)."""
+        row = self._ea_row(slug)
+        if not row:
+            return {"reward": None, "joint": None}
+        rw = {k: row.get(k) for k in (
+            "status", "programId", "reward_model_usd_h",
+            "reward_payable_usd_h", "floor_ok", "calibration",
+            "group_projected_usd", "risk_usd_h")}
+        jt = None
+        if row.get("status") == "ok" and "reward_payable_usd_h" in row:
+            r2 = RWA.edge_joint_row(
+                dict(row), None if sig.get("edge") is None else {
+                    "side": side, "edge": sig["edge"],
+                    "basis": "external_fresh" if sig.get("ok")
+                    else "unusable_fair"},
+                EDGE_CFG, self._ea_rewards({slug: row}).get(slug),
+                ("trading", "reward"))
+            jt = {k: r2.get(k) for k in (
+                "trade_ev_usd_h", "reward_cons_usd_h", "reward_p_clear",
+                "reward_counted_usd_h", "edge_total_usd_h", "edge_mode",
+                "edge_reject", "edge_joint_ev_per_capital_h",
+                "edge_fills_basis", "edge_adverse_basis")}
+            jt["promotable_edge"] = RWA.promotable_edge(r2)
+        return {"reward": rw, "joint": jt}
 
     def _bb_admit(self, slug: str, prob: Any, side: str, px: Any
                   ) -> Dict[str, Any]:
@@ -18132,6 +18564,11 @@ class Engine:
                     _bb_simple():
                 depth = self._bb_acq_depth(slug, mk, prob, touch, cross,
                                            tick, safety, join, pairing, acq)
+        if EDGE_ACCUM or EDGE_REDUCE:
+            self._ea_ctx = None
+            if _bb_simple():
+                self._ea_pass(slug, mk, prob, touch, cross, tick, safety,
+                              join, pairing, acq, depth, spec, bbo, now)
         lad = None
         if _bb_simple() and (BEST_BID_ACQ_LADDER > 1 or
                              BEST_BID_ACQ_OFFSET_TICKS > 0):
@@ -18268,6 +18705,8 @@ class Engine:
                     if cq is not None and BEST_BID_ACQ_TREND:
                         cq = self._bb_trend_qty(slug, prob, side, bpx, cq,
                                                 spec)
+                    if cq is not None and EDGE_ACCUM:
+                        cq = self._ea_qty(slug, side, cq, spec)
                 if cq is None:
                     q["why_" + side] = cw
                     continue
@@ -18288,6 +18727,27 @@ class Engine:
                           "role": "extend" if mine > D(mk["pos"][other])
                           else "open"}
         self.rn1_campaign_caps(slug, mk, want, q, min_qty=spec["min_qty"])
+        if CANDIDATE_LOG:
+            from src import pmus_directional_alloc as _DAc
+            for _s in ("YES", "NO"):
+                _sg = _DAc.edge_signal(prob, _s, touch[_s], EDGE_CFG)
+                _dec = "quote" if (want.get(_s) is not None or (
+                    lad is not None and lad["side"] == _s and lad["add"])) \
+                    else "resting" if _s in keep else "rejected"
+                _why = q.get("why_" + _s) or (
+                    "edge_accum" if self._ea_side(slug, _s) else
+                    "edge_reduce" if _s in ((self.__dict__.get("_ea_ctx")
+                                             or {}).get("reduce") or {})
+                    else "pairing" if _s in pairing else "admitted")
+                _rj = self._cand_reward(slug, _s, _sg)
+                self._cand_log(
+                    now, "admit", slug, _s,
+                    [_dec, _why, _sg.get("edge"), _sg.get("why")],
+                    decision=_dec, reason=_why,
+                    edge={k: _sg.get(k) for k in (
+                        "edge", "ok", "why", "source", "age_s", "band",
+                        "conf", "mult", "threshold")},
+                    px=str(touch[_s]), **_rj)
         key = json.dumps({"want": {s: (None if t is None else
                                        [str(t["px"]), str(t["qty"])])
                                    for s, t in want.items()},
@@ -18721,6 +19181,8 @@ class Engine:
         lf = (mk.get("last_fill_t") or {}).get(side)
         cool = BEST_BID_ACQ_COOLDOWN_S > 0 and lf is not None and \
             time.time() - float(lf) < BEST_BID_ACQ_COOLDOWN_S
+        if cool and EDGE_ACCUM and self._ea_side(slug, side) is not None:
+            cool = False        # the edge persists: replenish now
         base = [(o["side"], D(str(o["px"])),
                  D(str(o["qty"])) - D(str(o.get("filled") or "0")), False)
                 for o in mk["orders"].values()
@@ -18803,6 +19265,8 @@ class Engine:
                 continue
             if BEST_BID_ACQ_TREND:
                 cq = self._bb_trend_qty(slug, prob, side, px, cq, spec)
+            if EDGE_ACCUM:
+                cq = self._ea_qty(slug, side, cq, spec)
             miss = cq - sum((l_ for _o, l_ in rest), D(0))
             if miss < mq:
                 continue
@@ -18831,6 +19295,10 @@ class Engine:
         hedge or the held average: final_gate's pair-cost test); else
         None."""
         start = touch[side] - BEST_BID_ACQ_OFFSET_TICKS * t
+        if EDGE_ACCUM:
+            _ea = self._ea_side(slug, side)
+            if _ea is not None:
+                start = _ea["pxd"]   # touch (large edge) / 1 tick behind
         for k in range(0, BEST_BID_ACQ_DEPTH_MAX_TICKS + 1):
             px = start - k * t
             if px < RN1.PX_MIN or px <= 0:
@@ -18908,8 +19376,12 @@ class Engine:
                     cross: D) -> bool:
         """PMUS_BEST_BID_PAIR_ADMIT: a bid at ``px`` on ``side`` pairs held
         inventory inside the pair cap (see the flag's comment)."""
-        if not BEST_BID_PAIR_ADMIT or \
-                self._bb_unpaired(mk, side) < _bb_unp_min():
+        if not BEST_BID_PAIR_ADMIT:
+            # PMUS_EDGE_REDUCE: this pass's maker reduction is a pairing
+            # bid (inside the pair cap) even without the pair-admit flag
+            return bool(EDGE_REDUCE and _bb_simple() and
+                        self._ea_reduce_ok(mk, side, px))
+        if self._bb_unpaired(mk, side) < _bb_unp_min():
             return False
         other = "NO" if side == "YES" else "YES"
         avg = D(str(mk["cost"][other])) / D(str(mk["pos"][other]))
@@ -21240,6 +21712,46 @@ class Engine:
                 out = RWA.rank_joint(scored, rows)
             else:
                 out = RWA.rank(scored, rows)
+            if EDGE_JOINT or REWARD_LED:
+                # TOTAL net EV (trading-led / reward-led modes)
+                RWA.edge_joint(rows, self._ea_edges(now_t), EDGE_CFG,
+                               self._ea_rewards(rows, held),
+                               self._ea_modes())
+                out = RWA.rank_edge(scored, rows)
+            if CANDIDATE_LOG:
+                _pr = {id(r): i_ for i_, r in enumerate(out)}
+                for r in scored:
+                    rw_ = rows.get(r[2]) or {}
+                    _pro = (RWA.promotable_edge if (EDGE_JOINT or
+                                                    REWARD_LED) else
+                            RWA.promotable_joint if RWA.REDIST_ON
+                            else RWA.promotable)(rw_)
+                    _w = ("promoted" if _pro else "not_promotable") \
+                        if rw_.get("status") == "ok" else \
+                        "reward_row:" + str(rw_.get("status"))
+                    self._cand_log(
+                        now_t, "rank", r[2], None,
+                        [_w, _pr.get(id(r)), rw_.get("floor_ok")],
+                        decision="promoted" if _pro else "kept_order",
+                        reason=_w, rank=_pr.get(id(r)),
+                        edge={"edge": rw_.get("edge_usd"),
+                              "basis": rw_.get("edge_basis"),
+                              "source": rw_.get("edge_source"),
+                              "age_s": rw_.get("edge_age_s"),
+                              "band": rw_.get("edge_band"),
+                              "listing_hint":
+                                  rw_.get("trade_edge_usd_per_contract")},
+                        reward={k: rw_.get(k) for k in (
+                            "programId", "reward_model_usd_h",
+                            "reward_payable_usd_h", "floor_ok",
+                            "calibration", "group_projected_usd",
+                            "risk_usd_h")},
+                        joint={k: rw_.get(k) for k in (
+                            "joint_usd_h", "joint_ev_per_capital_h",
+                            "trade_ev_usd_h", "reward_cons_usd_h",
+                            "reward_p_clear", "reward_counted_usd_h",
+                            "edge_total_usd_h", "edge_mode", "edge_reject",
+                            "edge_joint_ev_per_capital_h")})
             st = self.__dict__.setdefault("_rwadj", {"log_t": -1e18})
             st["rank_rows"] = rows
             first = [r[2] for r in out[:4]]
@@ -21251,7 +21763,9 @@ class Engine:
                 for r in scored:
                     w = rows[r[2]].get("status")
                     why[w] = why.get(w, 0) + 1
-                _pro = RWA.promotable_joint if RWA.REDIST_ON \
+                _pro = RWA.promotable_edge if (EDGE_JOINT or
+                                               REWARD_LED) else \
+                    RWA.promotable_joint if RWA.REDIST_ON \
                     else RWA.promotable
                 log("REWARD_ADJ_RANK", candidates=len(scored),
                     promoted=sum(1 for r in scored
@@ -21294,9 +21808,16 @@ class Engine:
             if RWA.REDIST_ON:
                 # (dev) joint EV; worse markets give up their free spend
                 RWA.joint(rows)
+                _em = EDGE_JOINT or REWARD_LED
+                if _em:
+                    RWA.edge_joint(rows, self._ea_edges(now_t), EDGE_CFG,
+                                   self._ea_rewards(rows, held),
+                                   self._ea_modes())
                 a["budgets"] = RWA.allocate_redistribute(
                     held, rows, com, D(str(RN1.PER_MARKET_USD)),
-                    D(str(RN1.TOTAL_SPEND_USD)))
+                    D(str(RN1.TOTAL_SPEND_USD)),
+                    **({"conf_fn": RWA.confident_edge,
+                        "worse_fn": RWA.worse_edge} if _em else {}))
             else:
                 a["budgets"] = RWA.allocate(held, rows, com,
                                             D(str(RN1.PER_MARKET_USD)),
@@ -21444,7 +21965,8 @@ class Engine:
         except Exception:                                 # noqa: BLE001
             row = None
         try:
-            if RWA.confident(row):
+            if (RWA.confident_edge(row) if (EDGE_JOINT or REWARD_LED)
+                    else RWA.confident(row)):
                 return max(1, min(n_max, RWA.level_count_joint(
                     row, side, n_cur, n_max)))
         except Exception:                                 # noqa: BLE001
