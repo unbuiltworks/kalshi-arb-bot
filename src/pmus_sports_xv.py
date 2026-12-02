@@ -29,7 +29,6 @@ logs that and does nothing.
 from __future__ import annotations
 
 import json
-import math
 import os
 import threading
 import time
@@ -38,14 +37,19 @@ from typing import (Any, Callable, Dict, Iterable, List, Mapping, Optional,
 
 INTL_WS = "wss://ws-subscriptions-clob.polymarket.com/ws/market"
 GAMMA = "https://gamma-api.polymarket.com"
-# PMUS taker coefficient from 2026-11-14: Tier 1 (< $10k 30-day taker
-# volume) 0.095 -- was 0.06, which overstated every paper taker edge
-TAKER_FEE_RATE = float(os.getenv("PMUS_TWO_SIDED_TAKER_FEE_RATE", "0.095"))
+# PMUS API taker coefficient in force now (src/pmus_fees.py: flat 0.0695
+# for API takers since 2026-11-21; was the 2026-11-14 Tier 1 0.095)
+from src import pmus_fees as FEES  # noqa: E402
+TAKER_FEE_RATE = float(os.getenv("PMUS_TWO_SIDED_TAKER_FEE_RATE",
+                                 str(FEES.taker_theta())))
 
 
 def taker_fee(px: float, rate: float = TAKER_FEE_RATE) -> float:
-    """PMUS taker fee for ONE contract, rounded up to the cent."""
-    return math.ceil(rate * px * (1 - px) * 100 - 1e-9) / 100
+    """PMUS taker fee for ONE one-contract fill: the venue's banker's
+    rounding to the cent (src/pmus_fees.taker_fee_charge)."""
+    from decimal import Decimal as _D
+    return float(FEES.taker_fee_charge(_D(str(px)), _D(1),
+                                       theta=_D(str(rate))))
 
 
 def edge(pb: Optional[float], pa: Optional[float], ib: Optional[float],

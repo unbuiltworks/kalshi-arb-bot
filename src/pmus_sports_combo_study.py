@@ -148,7 +148,13 @@ def combo_maker_fee(p: float, qty: float = 1.0) -> float:
     return COMBO_MAKER_RATE * qty * p * (1 - p)
 
 
-def combo_taker_fee(p: float, qty: float = 1.0, theta: float = 0.095) -> float:
+def combo_taker_fee(p: float, qty: float = 1.0,
+                    theta: Optional[float] = None) -> float:
+    """Combo taker fee (unrounded). theta defaults to the API taker
+    coefficient in force now (src/pmus_fees.py)."""
+    if theta is None:
+        from src import pmus_fees as FEES
+        theta = float(FEES.taker_theta())
     return qty * p * (theta * (1 - p) + COMBO_TAKER_EXTRA * (1 - p) ** 4)
 
 

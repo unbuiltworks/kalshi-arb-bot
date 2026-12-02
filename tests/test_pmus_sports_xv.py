@@ -7,13 +7,16 @@ from src import pmus_sports_two_sided as M
 from src import pmus_sports_xv as X
 
 
-def test_taker_fee_rounds_up_per_contract():
-    # PMUS Tier 1 coefficient 0.095 from 2026-11-14 (was 0.06)
-    assert X.TAKER_FEE_RATE == 0.095
-    assert X.taker_fee(0.50) == 0.03          # 0.02375 -> 0.03
-    assert X.taker_fee(0.99) == 0.01
-    assert X.taker_fee(0.10) == 0.01          # 0.00855 -> 0.01
+def test_taker_fee_is_the_bankers_rounded_one_contract_charge():
+    # API takers: flat 0.0695 since 2026-11-21 (src/pmus_fees.py); was the
+    # 2026-11-14 Tier 1 0.095, and before that 0.06
+    assert X.TAKER_FEE_RATE == 0.0695
+    assert X.taker_fee(0.50) == 0.02          # 0.017375 -> 0.02
+    assert X.taker_fee(0.99) == 0.00          # 0.000688 -> 0.00
+    assert X.taker_fee(0.10) == 0.01          # 0.006255 -> 0.01
+    assert X.taker_fee(0.05) == 0.00          # 0.003301 -> 0.00
     assert X.taker_fee(0.50, 0.06) == 0.02    # old schedule, explicit
+    assert X.taker_fee(0.50, 0.095) == 0.02   # 0.02375 -> 0.02 (half-even)
 
 
 def test_no_edge_when_venues_agree():

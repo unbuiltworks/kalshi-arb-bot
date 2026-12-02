@@ -32,8 +32,10 @@ simple and are to be calibrated from the recovery records the bot keeps.
 """
 from __future__ import annotations
 
-from decimal import ROUND_CEILING, Decimal as D
+from decimal import Decimal as D
 from typing import Any, Dict, Mapping, Optional
+
+from src import pmus_fees as FEES
 
 ONE = D(1)
 
@@ -61,7 +63,9 @@ DEFAULTS = {
     # and is kept while it sits no deeper than keep_band_ticks under the bid
     "reprice_min_ticks": D("2"),
     "keep_band_ticks": D("1"),
-    "taker_fee_rate": D("0.095"),      # PMUS Tier 1 from 2026-11-14
+    # the API taker coefficient in force now (src/pmus_fees.py; flat 0.0695
+    # for API takers since 2026-11-21 -- was the 2026-11-14 Tier 1 0.095)
+    "taker_fee_rate": FEES.taker_theta(),
     # optional: a taker completion is allowed only if the WHOLE pair
     # (lead cost + ask + taker fee) settles at or below this -- i.e. at a
     # positive net margin (cheap-leg-first policy). None = old behaviour.
@@ -75,10 +79,11 @@ DEFAULTS = {
 
 
 def taker_fee_pc(px: D, qty: D, rate: D) -> D:
+    """Per-contract taker fee of ONE order of `qty` at `px`: the venue's
+    banker's-rounded order total (src/pmus_fees) spread over the qty."""
     if qty <= 0:
         return D(0)
-    raw = rate * qty * px * (ONE - px)
-    return raw.quantize(D("0.01"), rounding=ROUND_CEILING) / qty
+    return FEES.taker_fee_order_total(px, qty, theta=rate) / qty
 
 
 def complement_book(lead: str, bid: D, ask: D) -> Dict[str, D]:

@@ -215,7 +215,7 @@ class Window:
             t = (r.get("PMUS_TRANSLATION") or {})
             if t.get("mode") == "TAKER":
                 from src import pmus_fees as fees
-                fee += fees.taker_fee(px, qty)
+                fee += fees.taker_fee_charge(px, qty)
         matched = min(up, dn)
         resid = up - dn
         pair = None

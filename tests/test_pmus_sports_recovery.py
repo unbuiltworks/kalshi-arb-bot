@@ -61,8 +61,16 @@ def test_partial_rebalance_when_taker_size_is_capped():
     assert d["action"] == "PARTIAL_REBALANCE" and d["qty"] == D("4")
 
 
-def test_default_taker_fee_is_the_2026_11_14_tier_1_rate():
-    assert R.DEFAULTS["taker_fee_rate"] == D("0.095")
+def test_default_taker_fee_is_the_api_rate_in_force():
+    # flat API taker coefficient since 2026-11-21 (src/pmus_fees.py)
+    assert R.DEFAULTS["taker_fee_rate"] == D("0.0695")
+
+
+def test_taker_fee_per_contract_is_the_bankers_rounded_order_charge():
+    # 0.0695 * 10 * 0.5 * 0.5 = 0.17375 -> 0.17 over 10 contracts
+    assert R.taker_fee_pc(D("0.50"), D("10"), D("0.0695")) == D("0.017")
+    # a small clip can be charged nothing
+    assert R.taker_fee_pc(D("0.50"), D("0.2"), D("0.0695")) == D("0")
 
 
 def test_add_complementary_inventory_is_always_rejected():

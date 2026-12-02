@@ -1335,8 +1335,11 @@ class FaithfulExecutor:
                                 "still_live": self.store.live_order_count()})
             return prov.rec
         fill_px = D(str(ack.get("fill_price") or tr["price"]))
-        fee = (fees.taker_fee(fill_px, filled) if tr["mode"] == FT.TAKER
-               else D(0))
+        # the venue's per-order cap: banker's rounding of the exact fee
+        # (src/pmus_fees.taker_fee_order_total); an ESTIMATE -- the venue's
+        # own commission field is the authority once read back
+        fee = (fees.taker_fee_order_total(fill_px, filled)
+               if tr["mode"] == FT.TAKER else D(0))
         rebate = (fees.maker_rebate(fill_px, filled) if tr["mode"] == FT.MAKER
                   else D(0))
         prov.stage("FILL", {"filled": True, "filled_qty": str(filled),

@@ -55,6 +55,7 @@ from src import pmus_request_scheduler as RS  # noqa: E402
 from src import pmus_sports_scale as SC  # noqa: E402
 from src import pmus_reward_allocation_advisory as RA  # noqa: E402  (default OFF)
 from src import pmus_reward_led as RL  # noqa: E402  (default OFF)
+from src import pmus_taker_shadow as TS  # noqa: E402  (default OFF, log only)
 import sys as _sys  # noqa: E402
 _SELF = _sys.modules[__name__]
 
@@ -198,20 +199,23 @@ def exit_rule(slug: str) -> tuple:
 # commissions on 578 trades since 2026-11-14T15:30Z and $0 maker rebates;
 # the lone-leg taker EXIT pays the fee. The exit now takes only if
 #   lead_px + take_px + taker_fee_per_contract(take_px) <= exit max pair,
-# fee = TAKER_FEE_RATE * qty * p * (1 - p) rounded UP to the cent per order
-# (as the venue rounds), and a lone leg larger than EXIT_MAX_TAKER_QTY
+# fee = TAKER_FEE_RATE * qty * p * (1 - p), banker's-rounded to the cent
+# (src/pmus_fees.py: the venue's published per-fill rule; an order's fills
+# never total more than this), and a lone leg larger than EXIT_MAX_TAKER_QTY
 # contracts never taker-exits: it keeps maker-completing (stepping up as
 # before). PMUS_TWO_SIDED_EXIT_FEE_AWARE=0 restores the fee-blind check;
 # PMUS_TWO_SIDED_EXIT_MAX_TAKER_QTY=0 removes the size gate.
 EXIT_FEE_AWARE = os.getenv("PMUS_TWO_SIDED_EXIT_FEE_AWARE", "1").strip() \
     not in ("0", "no", "false", "off")
-# PMUS fee schedule effective 2026-11-14 (docs.polymarket.us/fees): taker
-# coefficient by trailing-30-day taker volume -- Tier 1 (< $10k) 0.095,
-# Tier 2 0.085, Tier 3 0.075, Tier 4 0.0695. Was 0.06. Default is Tier 1,
-# the worst case for this account's volume; makers still pay nothing on
-# standard markets. The venue now rounds to the nearest cent (half-even);
-# rounding UP here stays conservative.
-TAKER_FEE_RATE = _env_d("PMUS_TWO_SIDED_TAKER_FEE_RATE", "0.095")
+# PMUS fee schedule (docs.polymarket.us/fees, captured 2026-11-28): from
+# 12:01 AM ET 2026-11-21 every API taker trade pays the flat coefficient
+# 0.0695 regardless of volume (the 2026-11-14 tiers -- 0.095 at this
+# account's volume -- now apply to app/web traders only). The default is
+# therefore the coefficient src/pmus_fees.py has in force at start-up; the
+# env var still overrides it. The 70% API taker rebate is NEVER counted.
+from src import pmus_fees as FEES  # noqa: E402
+TAKER_FEE_RATE = _env_d("PMUS_TWO_SIDED_TAKER_FEE_RATE",
+                        str(FEES.taker_theta()))
 # 0 = no size gate. The fee is per contract either way, and the gate only
 # turned 10-lot reward legs into permanent strands.
 EXIT_MAX_TAKER_QTY = _env_d("PMUS_TWO_SIDED_EXIT_MAX_TAKER_QTY", "0")
@@ -301,13 +305,12 @@ def _registry_reservations(book: Any) -> Dict[str, Any]:
 
 
 def taker_fee(px: D, qty: D, rate: Optional[D] = None) -> D:
-    """Estimated taker fee for ONE order: rate * qty * p * (1 - p), rounded
-    up to the cent. ESTIMATE from the published schedule, not a venue
-    figure."""
-    from decimal import ROUND_CEILING
+    """Estimated taker fee for ONE order: rate * qty * p * (1 - p),
+    banker's-rounded to the cent -- the most the venue charges the order's
+    fills in total (src/pmus_fees.taker_fee_order_total). ESTIMATE from
+    the published schedule, not a venue figure."""
     r = TAKER_FEE_RATE if rate is None else rate
-    raw = r * D(qty) * D(px) * (ONE - D(px))
-    return raw.quantize(CENT, rounding=ROUND_CEILING)
+    return FEES.taker_fee_order_total(D(px), D(qty), theta=r)
 STATE_DIR = Path(os.getenv("PMUS_TWO_SIDED_STATE_DIR",
                            "/state/pmus-spring/two_sided"))
 SPORTS_PREFIXES = ("aec-", "asc-", "tsc-", "atc-", "astatc-")
@@ -18001,6 +18004,9 @@ class Engine:
                    if BEST_BID_ACQ else {}),
                 label="best-bid mode decision; orders only if every gate "
                       "and the submission lock allow")
+        if TS.ON and _bb_simple():       # LOG ONLY (src/pmus_taker_shadow)
+            TS.shadow_pass(self, slug, mk, spec, bbo, prob, join, touch,
+                           now, log)
         flat = y == 0 and n == 0
         if flat and not keep and not any(want.values()) and \
                 not account_block and not (lad and lad["add"]):
