@@ -9174,7 +9174,11 @@ class Engine:
                               "portfolio budget")
                 return
         self.refresh_campaign_auth()
-        if submission_locked(stage, post_only) and not (
+        # the exit-only grace (EDGE_TAKER_EXIT_GRACE_S) applies to a
+        # position-reducing SELL only; anything else tagged with the exit
+        # stage is judged as new exposure
+        if submission_locked(stage if (sell or stage != "edge_taker_exit")
+                             else None, post_only) and not (
                 post_only and self._crypto_lane_order(slug, stage)
                 and self.crypto_lane_active(time.time())):
             log("place_refused_submission_lock", slug=slug, side=side, px=px,

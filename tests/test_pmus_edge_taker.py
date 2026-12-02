@@ -485,3 +485,86 @@ def test_lock_blocked_exit_holds_without_latching(bb, monkeypatch,  # noqa
     assert [r for r in logged(capsys, "TAKER_TRADE")
             if r["status"] == "exit_held_locked"]
     assert all(t[2] != "SELL" for t in _taker_sends(v))
+
+
+def _grace_engine(bb, monkeypatch):  # noqa: F811
+    """A held YES position, the window ended 60 s ago (inside the grace)."""
+    import time as _t
+    e, v, box = _setup(bb, monkeypatch)
+    mk = e.b.m(SLUG)
+    mk["pos"]["YES"], mk["cost"]["YES"] = D("1.78"), D("0.9968")
+    now = _t.time()
+    _win(monkeypatch, now - 3600, now - 60)
+    sent = []
+    real = v.place
+
+    def spy(slug, side, px, qty, stage, post_only=True, action="BUY"):
+        sent.append((stage, action))
+        return real(slug, side, px, qty, stage, post_only, action)
+    monkeypatch.setattr(v, "place", spy)
+    return e, v, sent
+
+
+def test_grace_permits_only_a_position_reducing_sell(bb, monkeypatch):  # noqa
+    e, v, sent = _grace_engine(bb, monkeypatch)
+    e.place(SLUG, "YES", D("0.55"), D("1"), "edge_taker_exit",
+            post_only=False, action="SELL")
+    assert sent == [("edge_taker_exit", "SELL")]
+    # a BUY tagged with the exit stage is new exposure: refused by the lock
+    e.place(SLUG, "YES", D("0.56"), D("1"), "edge_taker_exit",
+            post_only=False)
+    e.place(SLUG, "NO", D("0.44"), D("1"), "edge_taker_exit",
+            post_only=False)
+    # entries and maker bids: refused
+    e.place(SLUG, "YES", D("0.56"), D("1"), "edge_taker_open",
+            post_only=False)
+    e.place(SLUG, "YES", D("0.50"), D("1"), "rn1_open")
+    assert sent == [("edge_taker_exit", "SELL")]
+
+
+def test_grace_sell_cannot_exceed_held(bb, monkeypatch):  # noqa: F811
+    e, v, sent = _grace_engine(bb, monkeypatch)
+    e.place(SLUG, "YES", D("0.55"), D("2"), "edge_taker_exit",
+            post_only=False, action="SELL")            # 2 > 1.78 held
+    e.place(SLUG, "NO", D("0.45"), D("1"), "edge_taker_exit",
+            post_only=False, action="SELL")            # no NO held
+    assert sent == []
+
+
+def test_grace_does_not_override_emergency_halt_or_latch(bb,  # noqa: F811
+                                                         monkeypatch):
+    e, v, sent = _grace_engine(bb, monkeypatch)
+    monkeypatch.setattr(M.Engine, "shared_halt", lambda self: "HALT")
+    e.place(SLUG, "YES", D("0.55"), D("1"), "edge_taker_exit",
+            post_only=False, action="SELL")
+    assert sent == []
+    monkeypatch.setattr(M.Engine, "shared_halt", lambda self: None)
+    e.b.d["safety_latch"] = {"why": "watchdog", "id": "x"}
+    e.place(SLUG, "YES", D("0.55"), D("1"), "edge_taker_exit",
+            post_only=False, action="SELL")
+    assert sent == []
+
+
+def test_after_grace_position_stays_tracked_and_unlatched(bb,  # noqa: F811
+                                                         monkeypatch,
+                                                         capsys):
+    import time as _t
+    c = _clock(monkeypatch, t0=_t.time())
+    e, v, box = _setup(bb, monkeypatch)
+    _enter(e, v, box)
+    now = c["t"]
+    _win(monkeypatch, now - 3600, now - 700)           # grace over
+    box["prob"] = _prob("0.54")
+    for _ in range(3):
+        c["t"] += 5
+        e.step_market(SLUG)
+    mk = e.b.m(SLUG)
+    assert D(str(mk["pos"]["YES"])) > 0                 # still on the book
+    assert mk["edge_taker"]["state"] == "open"         # still managed
+    assert not (e.b.d.get("edge_taker") or {}).get("halt")
+    assert all(t[2] != "SELL" for t in _taker_sends(v))
+    # the next window opens: the exit resumes on the next pass
+    _win(monkeypatch, c["t"] - 10, c["t"] + 3600)
+    c["t"] += 5
+    e.step_market(SLUG)
+    assert _taker_sends(v)[-1][2] == "SELL"
