@@ -18735,7 +18735,13 @@ class Engine:
             [anchor - k * t for k in range(
                 self._bb_trend_levels(slug, side, n)
                 if BEST_BID_ACQ_TREND else n)]
-        if RWA.ALLOC_ON and levels:
+        if RWA.ALLOC_ON and levels and RWA.REDIST_ON:
+            # PMUS_REWARD_ADJ_REDISTRIBUTE (dev, default OFF): a confident
+            # market may quote up to the configured ladder N (never more);
+            # otherwise exactly the reduce-only depth below
+            levels = [anchor - k * t for k in range(
+                self.rwadj_levels_redist(slug, side, len(levels), n))]
+        elif RWA.ALLOC_ON and levels:
             # reduce-only: the deepest levels beyond the reward-adjusted
             # depth are dropped (their resting bids: acq_ladder:off_ladder)
             levels = levels[:self.rwadj_levels(slug, side, len(levels))]
@@ -21200,11 +21206,22 @@ class Engine:
             for r in scored:
                 if r[2] not in rows:
                     rows[r[2]] = self.rwadj_row(r[2], now_m, now_t)
-            RWA.apply_floor(rows, held)
+            if RWA.REDIST_ON:
+                # (dev) pooled account x UTC-day floor: free slots' best
+                # same-day candidates and what the day already accrued
+                RWA.pool_floor(rows, held,
+                               slots=max(0, MAX_MARKETS - self.slots_used()),
+                               accrued=self.rwadj_accrued())
+            else:
+                RWA.apply_floor(rows, held)
             if RC.GUARD_ON:
                 # threshold-chase guard: marginal payable of the UTC day
                 RC.chase_guard(rows, held, self.rc_state()["day"])
-            out = RWA.rank(scored, rows)
+            if RWA.REDIST_ON:
+                RWA.joint(rows)
+                out = RWA.rank_joint(scored, rows)
+            else:
+                out = RWA.rank(scored, rows)
             st = self.__dict__.setdefault("_rwadj", {"log_t": -1e18})
             st["rank_rows"] = rows
             first = [r[2] for r in out[:4]]
@@ -21216,9 +21233,12 @@ class Engine:
                 for r in scored:
                     w = rows[r[2]].get("status")
                     why[w] = why.get(w, 0) + 1
+                _pro = RWA.promotable_joint if RWA.REDIST_ON \
+                    else RWA.promotable
                 log("REWARD_ADJ_RANK", candidates=len(scored),
                     promoted=sum(1 for r in scored
-                                 if RWA.promotable(rows.get(r[2]))),
+                                 if _pro(rows.get(r[2]))),
+                    **({"redistribute": True} if RWA.REDIST_ON else {}),
                     status=why, first=RWA.compact(rows, first),
                     assumed={k: v for k, v in RWA.config().items()
                              if k.endswith("_assumed")},
@@ -21244,16 +21264,25 @@ class Engine:
             held = list(self.sports_active())
             rows = {s_: self.rwadj_row(s_, now_m, now_t, quote=True)
                     for s_ in held}
-            RWA.apply_floor(rows, held)
+            RWA.apply_floor(rows, held,
+                            accrued=self.rwadj_accrued()
+                            if RWA.REDIST_ON else None)
             if RC.GUARD_ON:
                 RC.chase_guard(rows, held, self.rc_state()["day"])
             tot = self.rn1_campaign_exposure()["spend"]
             com = {s_: max(D(0), tot - self.rn1_campaign_exposure(
                 exclude=s_)["spend"]) for s_ in held}
             a["rows"] = rows
-            a["budgets"] = RWA.allocate(held, rows, com,
-                                        D(str(RN1.PER_MARKET_USD)),
-                                        D(str(RN1.TOTAL_SPEND_USD)))
+            if RWA.REDIST_ON:
+                # (dev) joint EV; worse markets give up their free spend
+                RWA.joint(rows)
+                a["budgets"] = RWA.allocate_redistribute(
+                    held, rows, com, D(str(RN1.PER_MARKET_USD)),
+                    D(str(RN1.TOTAL_SPEND_USD)))
+            else:
+                a["budgets"] = RWA.allocate(held, rows, com,
+                                            D(str(RN1.PER_MARKET_USD)),
+                                            D(str(RN1.TOTAL_SPEND_USD)))
             key = json.dumps({"b": {k: str(v) for k, v in
                                     (a["budgets"] or {}).items()},
                               "s": {k: r.get("status") for k, r in
@@ -21383,6 +21412,50 @@ class Engine:
                 (self.rwadj_alloc().get("rows") or {}).get(slug), side, n)
         except Exception:                                 # noqa: BLE001
             return max(1, int(n))
+
+    def rwadj_levels_redist(self, slug: str, side: str, n_cur: int,
+                            n_max: int) -> int:
+        """PMUS_REWARD_ADJ_REDISTRIBUTE (dev): favoured-side depth in
+        [1, n_max] (n_max = the configured ladder N; never above). Without
+        a confident fresh row: exactly rwadj_levels(n_cur) (the existing
+        reduce-only depth). Any error: that same existing depth."""
+        n_max = max(1, int(n_max))
+        n_cur = max(1, min(n_max, int(n_cur)))
+        try:
+            row = (self.rwadj_alloc().get("rows") or {}).get(slug)
+        except Exception:                                 # noqa: BLE001
+            row = None
+        try:
+            if RWA.confident(row):
+                return max(1, min(n_max, RWA.level_count_joint(
+                    row, side, n_cur, n_max)))
+        except Exception:                                 # noqa: BLE001
+            pass
+        return max(1, min(n_cur, self.rwadj_levels(slug, side, n_cur)))
+
+    def rwadj_accrued(self) -> Dict[str, float]:
+        """PMUS_REWARD_ADJ_REDISTRIBUTE (dev): MODELLED USD per payout group
+        ("account|<UTC date>") already earned today by markets no longer
+        held (the PMUS_REWARD_DAY tracker: accrued, or the venue credit
+        when known). {} when the tracker is off or on any error."""
+        out: Dict[str, float] = {}
+        if not RC.DAY_ON:
+            return out
+        try:
+            tr = self.rc_state()["day"]
+            for d_, ms in tr.days.items():
+                cr = tr.credited.get(d_) or {}
+                v = 0.0
+                for s_, r_ in ms.items():
+                    if s_ in cr:
+                        v += float(cr[s_])
+                    elif not r_.get("held"):
+                        v += float(r_.get("accrued_usd") or 0.0)
+                if v > 0:
+                    out["account|%s" % d_] = v
+        except Exception:                                 # noqa: BLE001
+            return {}
+        return out
 
     def _duration_opp(self, slug: str, o: Mapping[str, Any]
                       ) -> Dict[str, Any]:

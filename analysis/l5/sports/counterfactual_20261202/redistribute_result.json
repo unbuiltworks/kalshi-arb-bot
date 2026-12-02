@@ -1,0 +1,1009 @@
+{
+ "A_deployed": {
+  "result": {
+   "passes": 500,
+   "rows_ok": 980,
+   "floor_ok": 0,
+   "promotable": 0,
+   "confident": 0
+  },
+  "trade_edge_class": {
+   "-": 1904
+  },
+  "promoted_top": {},
+  "changed_examples": [],
+  "promoted_outcome": {}
+ },
+ "B_pooled": {
+  "result": {
+   "passes": 500,
+   "rows_ok": 980,
+   "floor_ok": 0,
+   "promotable": 0,
+   "confident": 0
+  },
+  "trade_edge_class": {
+   "-": 1904
+  },
+  "promoted_top": {},
+  "changed_examples": [],
+  "promoted_outcome": {}
+ },
+ "C_pooled_joint_E0.01": {
+  "result": {
+   "passes": 500,
+   "rows_ok": 980,
+   "floor_ok": 0,
+   "promotable": 0,
+   "confident": 0
+  },
+  "trade_edge_class": {
+   "negative": 510,
+   "no_tf_pass": 347,
+   "unknown": 435,
+   "not_in_tf_first": 380,
+   "nonneg": 232
+  },
+  "promoted_top": {},
+  "changed_examples": [],
+  "promoted_outcome": {}
+ },
+ "C_pooled_joint_E0.02": {
+  "result": {
+   "passes": 500,
+   "rows_ok": 980,
+   "floor_ok": 0,
+   "promotable": 0,
+   "confident": 0
+  },
+  "trade_edge_class": {
+   "negative": 510,
+   "no_tf_pass": 347,
+   "unknown": 435,
+   "not_in_tf_first": 380,
+   "nonneg": 232
+  },
+  "promoted_top": {},
+  "changed_examples": [],
+  "promoted_outcome": {}
+ },
+ "C_pooled_joint_E0.05": {
+  "result": {
+   "passes": 500,
+   "rows_ok": 980,
+   "floor_ok": 0,
+   "promotable": 214,
+   "confident": 0,
+   "order_changed": 115
+  },
+  "trade_edge_class": {
+   "negative": 510,
+   "no_tf_pass": 347,
+   "unknown": 435,
+   "not_in_tf_first": 380,
+   "nonneg": 232
+  },
+  "promoted_top": {
+   "aec-setkamecz-krajan-doblad-2026-11-30": 38,
+   "aec-setkamecz-mardom-durrom-2026-11-30": 36,
+   "aec-setkamecz-rejste-mylmat-2026-11-30": 32,
+   "aec-setkamecz-chajos-doblad-2026-11-30": 26,
+   "aec-setkamecz-mylmat-durrom-2026-11-30": 18,
+   "aec-setkamecz-gruvoj-chajos-2026-11-30": 15,
+   "aec-setkamecz-gruvoj-krajan-2026-11-30": 9,
+   "aec-setkamecz-chajos-krajan-2026-11-30": 9,
+   "aec-setkamecz-makmic-gruvoj-2026-11-30": 6,
+   "aec-setkamecz-sysala-plyole-2026-11-30": 4
+  },
+  "changed_examples": [
+   {
+    "camp": "c12",
+    "t": "2026-11-30T01:18:35",
+    "old": [
+     "aec-setkamecz-sysala-plyole-2026-11-30",
+     "aec-setkamecz-makmic-gruvoj-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-makmic-gruvoj-2026-11-30",
+     "aec-setkamecz-makmic-vysmar-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004588,
+     "trade_usd_h": 0.022938,
+     "pooled_usd": 0.001759,
+     "group_projected_usd": 0.001759,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   },
+   {
+    "camp": "c12",
+    "t": "2026-11-30T01:22:17",
+    "old": [
+     "aec-setkamecz-sysala-plyole-2026-11-30",
+     "aec-setkamecz-makmic-gruvoj-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-makmic-vysmar-2026-11-30",
+     "aec-setkamecz-sysala-plyole-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004485,
+     "trade_usd_h": 0.022423,
+     "pooled_usd": 0.002328,
+     "group_projected_usd": 0.002328,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   },
+   {
+    "camp": "c12",
+    "t": "2026-11-30T01:23:48",
+    "old": [
+     "aec-setkamecz-sysala-plyole-2026-11-30",
+     "aec-setkamecz-makmic-gruvoj-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-makmic-gruvoj-2026-11-30",
+     "aec-setkamecz-sysala-plyole-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004588,
+     "trade_usd_h": 0.022938,
+     "pooled_usd": 0.001678,
+     "group_projected_usd": 0.001678,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   },
+   {
+    "camp": "c13",
+    "t": "2026-11-30T01:18:35",
+    "old": [
+     "aec-setkamecz-sysala-plyole-2026-11-30",
+     "aec-setkamecz-makmic-gruvoj-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-makmic-gruvoj-2026-11-30",
+     "aec-setkamecz-makmic-vysmar-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004588,
+     "trade_usd_h": 0.022938,
+     "pooled_usd": 0.003381,
+     "group_projected_usd": 0.001759,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   },
+   {
+    "camp": "c13",
+    "t": "2026-11-30T01:22:17",
+    "old": [
+     "aec-setkamecz-sysala-plyole-2026-11-30",
+     "aec-setkamecz-makmic-gruvoj-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-makmic-vysmar-2026-11-30",
+     "aec-setkamecz-sysala-plyole-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004485,
+     "trade_usd_h": 0.022423,
+     "pooled_usd": 0.005071,
+     "group_projected_usd": 0.002328,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   },
+   {
+    "camp": "c13",
+    "t": "2026-11-30T01:23:48",
+    "old": [
+     "aec-setkamecz-sysala-plyole-2026-11-30",
+     "aec-setkamecz-makmic-gruvoj-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-makmic-gruvoj-2026-11-30",
+     "aec-setkamecz-sysala-plyole-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004588,
+     "trade_usd_h": 0.022938,
+     "pooled_usd": 0.004997,
+     "group_projected_usd": 0.001678,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   },
+   {
+    "camp": "c13",
+    "t": "2026-11-30T01:34:35",
+    "old": [
+     "aec-setkamecz-listom-vysmar-2026-11-30",
+     "aec-setkamecz-sysala-plyole-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-sysala-plyole-2026-11-30",
+     "aec-setkamecz-listom-vysmar-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004588,
+     "trade_usd_h": 0.022938,
+     "pooled_usd": 0.005532,
+     "group_projected_usd": 0.000976,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   },
+   {
+    "camp": "c13",
+    "t": "2026-11-30T01:40:47",
+    "old": [
+     "aec-setkamecz-sysala-dvoada-2026-11-30",
+     "aec-setkamecz-sysala-plyole-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-vanmir-dvoada-2026-11-30",
+     "aec-setkamecz-sysala-dvoada-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004588,
+     "trade_usd_h": 0.022938,
+     "pooled_usd": 0.055774,
+     "group_projected_usd": 0.0013,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   }
+  ],
+  "promoted_outcome": {
+   "aec-setkamecz-krajan-doblad-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-mardom-durrom-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-rejste-mylmat-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-chajos-doblad-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-mylmat-durrom-2026-11-30": {
+    "traded_fills": 1,
+    "settled_pnl_historical": -0.4324,
+    "venue_rows": []
+   },
+   "aec-setkamecz-gruvoj-chajos-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-gruvoj-krajan-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-chajos-krajan-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-makmic-gruvoj-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-sysala-plyole-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   }
+  }
+ },
+ "D_pooled_joint_accrued_E0.02": {
+  "result": {
+   "passes": 500,
+   "rows_ok": 980,
+   "floor_ok": 0,
+   "promotable": 0,
+   "confident": 0
+  },
+  "trade_edge_class": {
+   "negative": 510,
+   "no_tf_pass": 347,
+   "unknown": 435,
+   "not_in_tf_first": 380,
+   "nonneg": 232
+  },
+  "promoted_top": {},
+  "changed_examples": [],
+  "promoted_outcome": {}
+ },
+ "D_pooled_joint_accrued_E0.05": {
+  "result": {
+   "passes": 500,
+   "rows_ok": 980,
+   "floor_ok": 0,
+   "promotable": 214,
+   "confident": 0,
+   "order_changed": 115
+  },
+  "trade_edge_class": {
+   "negative": 510,
+   "no_tf_pass": 347,
+   "unknown": 435,
+   "not_in_tf_first": 380,
+   "nonneg": 232
+  },
+  "promoted_top": {
+   "aec-setkamecz-krajan-doblad-2026-11-30": 38,
+   "aec-setkamecz-mardom-durrom-2026-11-30": 36,
+   "aec-setkamecz-rejste-mylmat-2026-11-30": 32,
+   "aec-setkamecz-chajos-doblad-2026-11-30": 26,
+   "aec-setkamecz-mylmat-durrom-2026-11-30": 18,
+   "aec-setkamecz-gruvoj-chajos-2026-11-30": 15,
+   "aec-setkamecz-gruvoj-krajan-2026-11-30": 9,
+   "aec-setkamecz-chajos-krajan-2026-11-30": 9,
+   "aec-setkamecz-makmic-gruvoj-2026-11-30": 6,
+   "aec-setkamecz-sysala-plyole-2026-11-30": 4
+  },
+  "changed_examples": [
+   {
+    "camp": "c12",
+    "t": "2026-11-30T01:18:35",
+    "old": [
+     "aec-setkamecz-sysala-plyole-2026-11-30",
+     "aec-setkamecz-makmic-gruvoj-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-makmic-gruvoj-2026-11-30",
+     "aec-setkamecz-makmic-vysmar-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004588,
+     "trade_usd_h": 0.022938,
+     "pooled_usd": 0.001759,
+     "group_projected_usd": 0.001759,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   },
+   {
+    "camp": "c12",
+    "t": "2026-11-30T01:22:17",
+    "old": [
+     "aec-setkamecz-sysala-plyole-2026-11-30",
+     "aec-setkamecz-makmic-gruvoj-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-makmic-vysmar-2026-11-30",
+     "aec-setkamecz-sysala-plyole-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004485,
+     "trade_usd_h": 0.022423,
+     "pooled_usd": 0.002328,
+     "group_projected_usd": 0.002328,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   },
+   {
+    "camp": "c12",
+    "t": "2026-11-30T01:23:48",
+    "old": [
+     "aec-setkamecz-sysala-plyole-2026-11-30",
+     "aec-setkamecz-makmic-gruvoj-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-makmic-gruvoj-2026-11-30",
+     "aec-setkamecz-sysala-plyole-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004588,
+     "trade_usd_h": 0.022938,
+     "pooled_usd": 0.001678,
+     "group_projected_usd": 0.001678,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   },
+   {
+    "camp": "c13",
+    "t": "2026-11-30T01:18:35",
+    "old": [
+     "aec-setkamecz-sysala-plyole-2026-11-30",
+     "aec-setkamecz-makmic-gruvoj-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-makmic-gruvoj-2026-11-30",
+     "aec-setkamecz-makmic-vysmar-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004588,
+     "trade_usd_h": 0.022938,
+     "pooled_usd": 0.003381,
+     "group_projected_usd": 0.001759,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   },
+   {
+    "camp": "c13",
+    "t": "2026-11-30T01:22:17",
+    "old": [
+     "aec-setkamecz-sysala-plyole-2026-11-30",
+     "aec-setkamecz-makmic-gruvoj-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-makmic-vysmar-2026-11-30",
+     "aec-setkamecz-sysala-plyole-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004485,
+     "trade_usd_h": 0.022423,
+     "pooled_usd": 0.005071,
+     "group_projected_usd": 0.002328,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   },
+   {
+    "camp": "c13",
+    "t": "2026-11-30T01:23:48",
+    "old": [
+     "aec-setkamecz-sysala-plyole-2026-11-30",
+     "aec-setkamecz-makmic-gruvoj-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-makmic-gruvoj-2026-11-30",
+     "aec-setkamecz-sysala-plyole-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004588,
+     "trade_usd_h": 0.022938,
+     "pooled_usd": 0.004997,
+     "group_projected_usd": 0.001678,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   },
+   {
+    "camp": "c13",
+    "t": "2026-11-30T01:34:35",
+    "old": [
+     "aec-setkamecz-listom-vysmar-2026-11-30",
+     "aec-setkamecz-sysala-plyole-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-sysala-plyole-2026-11-30",
+     "aec-setkamecz-listom-vysmar-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004588,
+     "trade_usd_h": 0.022938,
+     "pooled_usd": 0.005532,
+     "group_projected_usd": 0.000976,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   },
+   {
+    "camp": "c13",
+    "t": "2026-11-30T01:40:47",
+    "old": [
+     "aec-setkamecz-sysala-dvoada-2026-11-30",
+     "aec-setkamecz-sysala-plyole-2026-11-30"
+    ],
+    "new": [
+     "aec-setkamecz-vanmir-dvoada-2026-11-30",
+     "aec-setkamecz-sysala-dvoada-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.0,
+     "joint_usd_h": 0.004588,
+     "trade_usd_h": 0.022938,
+     "pooled_usd": 0.055774,
+     "group_projected_usd": 0.0013,
+     "trade_edge_usd_per_contract": 0.05
+    }
+   }
+  ],
+  "promoted_outcome": {
+   "aec-setkamecz-krajan-doblad-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-mardom-durrom-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-rejste-mylmat-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-chajos-doblad-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-mylmat-durrom-2026-11-30": {
+    "traded_fills": 1,
+    "settled_pnl_historical": -0.4324,
+    "venue_rows": []
+   },
+   "aec-setkamecz-gruvoj-chajos-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-gruvoj-krajan-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-chajos-krajan-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-makmic-gruvoj-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-sysala-plyole-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   }
+  }
+ },
+ "U_A_cal1_up1": {
+  "result": {
+   "passes": 500,
+   "rows_ok": 980,
+   "floor_ok": 28,
+   "promotable": 10,
+   "confident": 0,
+   "order_changed": 4
+  },
+  "trade_edge_class": {
+   "-": 1904
+  },
+  "promoted_top": {
+   "aec-atp-fedcar-fedzeb-2026-11-30": 5,
+   "aec-setkamecz-chajos-doblad-2026-11-30": 2,
+   "aec-atp-jesflo-patalv-2026-11-30": 1,
+   "aec-setkamecz-gruvoj-chajos-2026-11-30": 1,
+   "aec-setkamecz-mylmat-durrom-2026-11-30": 1
+  },
+  "changed_examples": [
+   {
+    "camp": "c14",
+    "t": "2026-11-30T19:23:47",
+    "old": [
+     "aec-setkamecz-chajos-doblad-2026-11-30",
+     "aec-atp-fedcar-fedzeb-2026-11-30"
+    ],
+    "new": [
+     "aec-atp-fedcar-fedzeb-2026-11-30",
+     "aec-setkamecz-chajos-doblad-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.419821,
+     "joint_usd_h": null,
+     "trade_usd_h": null,
+     "pooled_usd": null,
+     "group_projected_usd": 1.304484,
+     "trade_edge_usd_per_contract": null
+    }
+   },
+   {
+    "camp": "c14",
+    "t": "2026-11-30T19:24:58",
+    "old": [
+     "aec-setkamecz-gruvoj-chajos-2026-11-30",
+     "aec-atp-fedcar-fedzeb-2026-11-30"
+    ],
+    "new": [
+     "aec-atp-fedcar-fedzeb-2026-11-30",
+     "aec-setkamecz-gruvoj-chajos-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.419821,
+     "joint_usd_h": null,
+     "trade_usd_h": null,
+     "pooled_usd": null,
+     "group_projected_usd": 1.370172,
+     "trade_edge_usd_per_contract": null
+    }
+   },
+   {
+    "camp": "c14",
+    "t": "2026-11-30T19:26:20",
+    "old": [
+     "aec-setkamecz-gruvoj-chajos-2026-11-30",
+     "aec-atp-fedcar-fedzeb-2026-11-30"
+    ],
+    "new": [
+     "aec-atp-fedcar-fedzeb-2026-11-30",
+     "aec-setkamecz-gruvoj-chajos-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.419821,
+     "joint_usd_h": null,
+     "trade_usd_h": null,
+     "pooled_usd": null,
+     "group_projected_usd": 1.399131,
+     "trade_edge_usd_per_contract": null
+    }
+   },
+   {
+    "camp": "c14",
+    "t": "2026-11-30T19:26:51",
+    "old": [
+     "aec-setkamecz-gruvoj-chajos-2026-11-30",
+     "aec-wta-manleo-teokos-2026-11-29"
+    ],
+    "new": [
+     "aec-atp-fedcar-fedzeb-2026-11-30",
+     "aec-setkamecz-gruvoj-chajos-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.419821,
+     "joint_usd_h": null,
+     "trade_usd_h": null,
+     "pooled_usd": null,
+     "group_projected_usd": 1.407708,
+     "trade_edge_usd_per_contract": null
+    }
+   }
+  ],
+  "promoted_outcome": {
+   "aec-atp-fedcar-fedzeb-2026-11-30": {
+    "traded_fills": 2,
+    "settled_pnl_historical": 0.14,
+    "venue_rows": []
+   },
+   "aec-setkamecz-chajos-doblad-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-atp-jesflo-patalv-2026-11-30": {
+    "traded_fills": 4,
+    "settled_pnl_historical": -3.64,
+    "venue_rows": []
+   },
+   "aec-setkamecz-gruvoj-chajos-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-mylmat-durrom-2026-11-30": {
+    "traded_fills": 1,
+    "settled_pnl_historical": -0.4324,
+    "venue_rows": []
+   }
+  }
+ },
+ "U_B_cal1_up1": {
+  "result": {
+   "passes": 500,
+   "rows_ok": 980,
+   "floor_ok": 28,
+   "promotable": 10,
+   "confident": 0,
+   "order_changed": 4
+  },
+  "trade_edge_class": {
+   "-": 1904
+  },
+  "promoted_top": {
+   "aec-atp-fedcar-fedzeb-2026-11-30": 5,
+   "aec-setkamecz-chajos-doblad-2026-11-30": 2,
+   "aec-atp-jesflo-patalv-2026-11-30": 1,
+   "aec-setkamecz-gruvoj-chajos-2026-11-30": 1,
+   "aec-setkamecz-mylmat-durrom-2026-11-30": 1
+  },
+  "changed_examples": [
+   {
+    "camp": "c14",
+    "t": "2026-11-30T19:23:47",
+    "old": [
+     "aec-setkamecz-chajos-doblad-2026-11-30",
+     "aec-atp-fedcar-fedzeb-2026-11-30"
+    ],
+    "new": [
+     "aec-atp-fedcar-fedzeb-2026-11-30",
+     "aec-setkamecz-chajos-doblad-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.419821,
+     "joint_usd_h": null,
+     "trade_usd_h": null,
+     "pooled_usd": null,
+     "group_projected_usd": 1.304484,
+     "trade_edge_usd_per_contract": null
+    }
+   },
+   {
+    "camp": "c14",
+    "t": "2026-11-30T19:24:58",
+    "old": [
+     "aec-setkamecz-gruvoj-chajos-2026-11-30",
+     "aec-atp-fedcar-fedzeb-2026-11-30"
+    ],
+    "new": [
+     "aec-atp-fedcar-fedzeb-2026-11-30",
+     "aec-setkamecz-gruvoj-chajos-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.419821,
+     "joint_usd_h": null,
+     "trade_usd_h": null,
+     "pooled_usd": null,
+     "group_projected_usd": 1.370172,
+     "trade_edge_usd_per_contract": null
+    }
+   },
+   {
+    "camp": "c14",
+    "t": "2026-11-30T19:26:20",
+    "old": [
+     "aec-setkamecz-gruvoj-chajos-2026-11-30",
+     "aec-atp-fedcar-fedzeb-2026-11-30"
+    ],
+    "new": [
+     "aec-atp-fedcar-fedzeb-2026-11-30",
+     "aec-setkamecz-gruvoj-chajos-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.419821,
+     "joint_usd_h": null,
+     "trade_usd_h": null,
+     "pooled_usd": null,
+     "group_projected_usd": 1.399131,
+     "trade_edge_usd_per_contract": null
+    }
+   },
+   {
+    "camp": "c14",
+    "t": "2026-11-30T19:26:51",
+    "old": [
+     "aec-setkamecz-gruvoj-chajos-2026-11-30",
+     "aec-wta-manleo-teokos-2026-11-29"
+    ],
+    "new": [
+     "aec-atp-fedcar-fedzeb-2026-11-30",
+     "aec-setkamecz-gruvoj-chajos-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.419821,
+     "joint_usd_h": null,
+     "trade_usd_h": null,
+     "pooled_usd": null,
+     "group_projected_usd": 1.407708,
+     "trade_edge_usd_per_contract": null
+    }
+   }
+  ],
+  "promoted_outcome": {
+   "aec-atp-fedcar-fedzeb-2026-11-30": {
+    "traded_fills": 2,
+    "settled_pnl_historical": 0.14,
+    "venue_rows": []
+   },
+   "aec-setkamecz-chajos-doblad-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-atp-jesflo-patalv-2026-11-30": {
+    "traded_fills": 4,
+    "settled_pnl_historical": -3.64,
+    "venue_rows": []
+   },
+   "aec-setkamecz-gruvoj-chajos-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-mylmat-durrom-2026-11-30": {
+    "traded_fills": 1,
+    "settled_pnl_historical": -0.4324,
+    "venue_rows": []
+   }
+  }
+ },
+ "U_D_cal1_up1_E0.02": {
+  "result": {
+   "passes": 500,
+   "rows_ok": 980,
+   "floor_ok": 28,
+   "promotable": 12,
+   "confident": 8,
+   "order_changed": 4
+  },
+  "trade_edge_class": {
+   "negative": 510,
+   "no_tf_pass": 347,
+   "unknown": 435,
+   "not_in_tf_first": 380,
+   "nonneg": 232
+  },
+  "promoted_top": {
+   "aec-atp-fedcar-fedzeb-2026-11-30": 5,
+   "aec-setkamecz-gruvoj-chajos-2026-11-30": 3,
+   "aec-setkamecz-chajos-doblad-2026-11-30": 2,
+   "aec-atp-jesflo-patalv-2026-11-30": 1,
+   "aec-setkamecz-mylmat-durrom-2026-11-30": 1
+  },
+  "changed_examples": [
+   {
+    "camp": "c14",
+    "t": "2026-11-30T19:23:47",
+    "old": [
+     "aec-setkamecz-chajos-doblad-2026-11-30",
+     "aec-atp-fedcar-fedzeb-2026-11-30"
+    ],
+    "new": [
+     "aec-atp-fedcar-fedzeb-2026-11-30",
+     "aec-setkamecz-chajos-doblad-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.419821,
+     "joint_usd_h": 0.400646,
+     "trade_usd_h": 0.0,
+     "pooled_usd": null,
+     "group_projected_usd": 1.414484,
+     "trade_edge_usd_per_contract": null
+    }
+   },
+   {
+    "camp": "c14",
+    "t": "2026-11-30T19:24:58",
+    "old": [
+     "aec-setkamecz-gruvoj-chajos-2026-11-30",
+     "aec-atp-fedcar-fedzeb-2026-11-30"
+    ],
+    "new": [
+     "aec-atp-fedcar-fedzeb-2026-11-30",
+     "aec-setkamecz-gruvoj-chajos-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.419821,
+     "joint_usd_h": 0.400646,
+     "trade_usd_h": 0.0,
+     "pooled_usd": null,
+     "group_projected_usd": 1.480172,
+     "trade_edge_usd_per_contract": null
+    }
+   },
+   {
+    "camp": "c14",
+    "t": "2026-11-30T19:26:20",
+    "old": [
+     "aec-setkamecz-gruvoj-chajos-2026-11-30",
+     "aec-atp-fedcar-fedzeb-2026-11-30"
+    ],
+    "new": [
+     "aec-atp-fedcar-fedzeb-2026-11-30",
+     "aec-setkamecz-gruvoj-chajos-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.419821,
+     "joint_usd_h": 0.400646,
+     "trade_usd_h": 0.0,
+     "pooled_usd": null,
+     "group_projected_usd": 1.509131,
+     "trade_edge_usd_per_contract": null
+    }
+   },
+   {
+    "camp": "c14",
+    "t": "2026-11-30T19:26:51",
+    "old": [
+     "aec-setkamecz-gruvoj-chajos-2026-11-30",
+     "aec-wta-manleo-teokos-2026-11-29"
+    ],
+    "new": [
+     "aec-atp-fedcar-fedzeb-2026-11-30",
+     "aec-setkamecz-gruvoj-chajos-2026-11-30"
+    ],
+    "first_row": {
+     "reward_payable_usd_h": 0.419821,
+     "joint_usd_h": 0.400646,
+     "trade_usd_h": 0.0,
+     "pooled_usd": null,
+     "group_projected_usd": 1.517708,
+     "trade_edge_usd_per_contract": null
+    }
+   }
+  ],
+  "promoted_outcome": {
+   "aec-atp-fedcar-fedzeb-2026-11-30": {
+    "traded_fills": 2,
+    "settled_pnl_historical": 0.14,
+    "venue_rows": []
+   },
+   "aec-setkamecz-gruvoj-chajos-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-setkamecz-chajos-doblad-2026-11-30": {
+    "traded_fills": 0,
+    "settled_pnl_historical": null,
+    "venue_rows": []
+   },
+   "aec-atp-jesflo-patalv-2026-11-30": {
+    "traded_fills": 4,
+    "settled_pnl_historical": -3.64,
+    "venue_rows": []
+   },
+   "aec-setkamecz-mylmat-durrom-2026-11-30": {
+    "traded_fills": 1,
+    "settled_pnl_historical": -0.4324,
+    "venue_rows": []
+   }
+  }
+ },
+ "accumulation_ladder_campaigns": {
+  "c13": {
+   "days": [
+    "2026-11-30"
+   ],
+   "day_venue_total_usd": {
+    "2026-11-30": 0.12
+   },
+   "floor_reached": false,
+   "tf_passes": 116,
+   "tf_edge_nonneg_slots": 243
+  },
+  "c14": {
+   "days": [
+    "2026-11-30"
+   ],
+   "day_venue_total_usd": {
+    "2026-11-30": 0.12
+   },
+   "floor_reached": false,
+   "tf_passes": 480,
+   "tf_edge_nonneg_slots": 1726
+  },
+  "d01": {
+   "days": [
+    "2026-12-02"
+   ],
+   "day_venue_total_usd": {
+    "2026-12-02": 0.0
+   },
+   "floor_reached": false,
+   "tf_passes": 0,
+   "tf_edge_nonneg_slots": 0
+  },
+  "d02": {
+   "days": [],
+   "day_venue_total_usd": {},
+   "floor_reached": false,
+   "tf_passes": 0,
+   "tf_edge_nonneg_slots": 0
+  }
+ },
+ "label": "MODELED. Reward = logged usd_per_hour x uptime x calibration (0.43, once); risk/fills ASSUMED (module defaults); trading edge sign from RN1_TF_SELECT, magnitude ASSUMED; D uses hindsight venue rows as accrued. Not realized."
+}
