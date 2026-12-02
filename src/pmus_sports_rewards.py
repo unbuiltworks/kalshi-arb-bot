@@ -118,6 +118,40 @@ def payable_after_floor(usd: float, floor: float = 1.0) -> float:
     return float(usd) if float(usd) >= floor - EPS else 0.0
 
 
+PAYOUT_GROUPINGS = {
+    # one venue row (market x ET date): the finest grouping available
+    "row": lambda r: (r.get("slug"), r.get("date")),
+    # programme x time period x ET date, summed over markets (UNVERIFIED)
+    "program_period_date": lambda r: (r.get("programId"), r.get("period"),
+                                      r.get("date")),
+    "account_date": lambda r: (r.get("date"),),
+}
+
+
+def payable_by_grouping(items: Iterable[Mapping[str, Any]],
+                        grouping: Any = "row", floor: float = 1.0) -> dict:
+    """MODELED payout after the $1 floor under a PLUGGABLE grouping (the
+    venue does not publish what the floor is aggregated over). ``items``:
+    dicts with ``usd`` and the keys the grouping reads (slug, date,
+    programId, period). ``grouping``: a name in PAYOUT_GROUPINGS or a
+    callable item -> hashable key. Returns totals and per-group detail."""
+    key = PAYOUT_GROUPINGS[grouping] if isinstance(grouping, str) \
+        else grouping
+    groups: dict = defaultdict(float)
+    for it in items or ():
+        groups[key(it)] += float(it.get("usd") or 0.0)
+    paid = {k: payable_after_floor(v, floor) for k, v in groups.items()}
+    return {"grouping": grouping if isinstance(grouping, str) else
+            "custom", "modeled_usd": sum(groups.values()),
+            "payable_usd": sum(paid.values()),
+            "groups": len(groups),
+            "groups_below_floor": sum(1 for v in groups.values()
+                                      if v < floor - EPS),
+            "by_group": {str(k): {"usd": groups[k], "payable": paid[k]}
+                         for k in groups},
+            "label": LABEL}
+
+
 # ------------------------------------------------- copied from the recorder
 
 def _num(v: Any) -> Optional[float]:

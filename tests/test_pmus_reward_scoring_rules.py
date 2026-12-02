@@ -205,6 +205,18 @@ def test_payout_floor():
     assert R.payable_after_floor(3.2) == 3.2
 
 
+def test_payout_floor_grouping_is_pluggable():
+    items = [{"slug": "a", "date": "d", "programId": "P", "period": "live",
+              "usd": 0.6},
+             {"slug": "b", "date": "d", "programId": "P", "period": "live",
+              "usd": 0.6}]
+    assert R.payable_by_grouping(items, "row")["payable_usd"] == 0.0
+    g = R.payable_by_grouping(items, "program_period_date")
+    assert g["payable_usd"] == pytest.approx(1.2) and g["groups"] == 1
+    c = R.payable_by_grouping(items, lambda r: r["slug"])
+    assert c["payable_usd"] == 0.0 and c["grouping"] == "custom"
+
+
 # ------------------------------------------------ calibration
 
 def test_ledger_reconcile_reports_computed_amount_ratio_separately():
