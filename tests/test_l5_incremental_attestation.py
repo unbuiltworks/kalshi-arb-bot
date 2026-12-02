@@ -32,6 +32,7 @@ def _pace(monkeypatch):
 @pytest.fixture()
 def on(monkeypatch):
     monkeypatch.setenv(AIX.ENV, AIX.TOKEN)
+    monkeypatch.setenv(AIX.CLEARED_ENV, "1")
 
 
 class LogFeed:
@@ -157,6 +158,7 @@ class TestFlagOff:
             monkeypatch.setenv(AIX.ENV, v)
             assert not AIX.enabled()
         monkeypatch.setenv(AIX.ENV, " 1 ")
+        monkeypatch.setenv(AIX.CLEARED_ENV, "3")
         assert AIX.enabled()
 
 

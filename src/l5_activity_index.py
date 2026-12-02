@@ -1,6 +1,21 @@
 """A durable index of the venue's activity feed, so attesting a settled
 market reads only the pages added since the last read -- not the whole
-history. OFF unless `L5_INCREMENTAL_ATTESTATION` is exactly "1".
+history. OFF unless `L5_INCREMENTAL_ATTESTATION` says otherwise.
+
+THE SWITCH (`mode()`):
+  * unset / anything else -> "off": nothing here runs.
+  * "shadow" -> the index is built and maintained exactly as live, and every
+    market at the bound is evaluated on the index's rows against a THROWAWAY
+    COPY of the store -- nothing is written to the store, no attempt is
+    spent. The full walk stays the only writer, exactly as with the switch
+    off. When it evaluates the same market, one `L5_INCREMENTAL_ATTEST_SHADOW`
+    line compares the two (see `l5_venue_cost_attestation`).
+  * "1" -> "live": the index may write corrections. REFUSED (treated as off,
+    reported as `refused_not_cleared`) unless
+    `L5_INCREMENTAL_ATTESTATION_SHADOW_CLEARED` is a positive integer: the
+    number of agreeing shadow comparisons the owner reviewed before allowing
+    it. The number is recorded, not checked against anything -- it is the
+    owner's attestation, and its absence keeps the index from writing.
 
 THE LATENCY IT REMOVES. `l5_venue_cost_attestation.Walk` re-reads the
 account-wide feed from its head for every set of settled markets. The cheap
@@ -47,9 +62,17 @@ THE COMPLETENESS ARGUMENT. Order by TIME is never relied on.
   4. A row re-served above the boundary under a known trade id with
      CHANGED content (an update) replaces the stored version: the head
      carries the venue's latest word on that trade.
-And whatever the index says, the store's exact-quantity rule still decides:
-a fill the index missed makes the venue quantity differ from the held
-quantity, which refuses and keeps the $1 bound.
+The exact-quantity rule still runs on whatever the index holds, and a fill
+the index missed USUALLY makes the venue quantity differ from the held
+quantity, which refuses and keeps the $1 bound. It is NOT a complete
+backstop for rows inserted or changed BELOW the boundary between
+verification walks: a completed pair inserted below the boundary can leave
+a net position the index's short rows still match (VENUE_NET vs GROSS), and
+a trade corrected in place (same id, same quantity, new price) passes the
+quantity rule at the stale price. A live correction written from the index
+is durable before the next verification can latch. That is why live mode
+needs a cleared shadow period, a verification no older than
+`2 * REBASE_S`, and a rebuilt base starts unverified.
 
 This module moves no money and calls no store method. Any fault is the
 caller's to swallow; a corrupt or unreadable file is an unusable index.
@@ -67,6 +90,12 @@ from src import l5_cost_basis_audit as CBA
 
 ENV = "L5_INCREMENTAL_ATTESTATION"
 TOKEN = "1"
+SHADOW_TOKEN = "shadow"
+#: live mode refuses to start unless this is a positive integer: the number
+#: of agreeing shadow comparisons the owner reviewed
+CLEARED_ENV = "L5_INCREMENTAL_ATTESTATION_SHADOW_CLEARED"
+OFF, SHADOW, LIVE = "off", "shadow", "live"
+REFUSED = "refused_not_cleared"
 PATH_ENV = "L5_ACTIVITY_INDEX_PATH"
 FILE_NAME = "venue_activity_index.json"
 VERSION = 1
@@ -89,8 +118,46 @@ HEAD_REFRESH_S = 60.0
 ANOMALY_EXAMPLES = 8
 
 
+def _requested() -> str:
+    raw = str(os.getenv(ENV, "") or "").strip()
+    if raw == TOKEN:
+        return LIVE
+    if raw == SHADOW_TOKEN:
+        return SHADOW
+    return OFF
+
+
+def shadow_cleared() -> Optional[int]:
+    """The owner's cleared count, or None (unset, unreadable, not > 0)."""
+    raw = str(os.getenv(CLEARED_ENV, "") or "").strip()
+    try:
+        n = int(raw)
+    except ValueError:
+        return None
+    return n if n > 0 else None
+
+
+def mode() -> str:
+    """OFF, SHADOW or LIVE. A live request without the cleared count is
+    OFF (fail closed); `refused()` tells it apart for reporting."""
+    r = _requested()
+    if r == LIVE and shadow_cleared() is None:
+        return OFF
+    return r
+
+
+def refused() -> bool:
+    return _requested() == LIVE and shadow_cleared() is None
+
+
 def enabled() -> bool:
-    return str(os.getenv(ENV, "") or "").strip() == TOKEN
+    """True only in LIVE mode: the index may write corrections."""
+    return mode() == LIVE
+
+
+def maintained() -> bool:
+    """The index is read and kept (SHADOW or LIVE)."""
+    return mode() in (SHADOW, LIVE)
 
 
 def _kind(row: Mapping[str, Any]) -> str:
@@ -300,11 +367,26 @@ class ActivityIndex:
         tmp.replace(p)
 
     # ------------------------------------------------------------- state
-    def usable(self) -> bool:
+    def usable(self, now: Optional[dt.datetime] = None) -> bool:
         d = self.data
         return bool((d.get("base") or {}).get("complete")
                     and not d.get("chain_broken") and not d.get("anomaly")
-                    and int(d.get("verified") or 0) >= MIN_VERIFICATIONS)
+                    and int(d.get("verified") or 0) >= MIN_VERIFICATIONS
+                    and self.fresh(now))
+
+    def fresh(self, now: Optional[dt.datetime] = None) -> bool:
+        """The last clean verification is no older than `2 * REBASE_S`: a
+        verification that has stopped running (the attestor never idle)
+        does not keep vouching for the feed."""
+        raw = self.data.get("last_verified_at")
+        try:
+            t = dt.datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            return False
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=dt.timezone.utc)
+        age = ((now or _now()) - t).total_seconds()
+        return -60.0 <= age <= 2.0 * REBASE_S
 
     def has_base(self) -> bool:
         d = self.data
@@ -370,10 +452,11 @@ class ActivityIndex:
         d["base"] = {"complete": True, "started_at": w.started_at.isoformat(),
                      "pages": w.pages, "rows": len(w.keys)}
         d["chain"] = 0
-        # `verified` counts checks of how the FEED behaves, not of this
-        # base, so a rebuilt base keeps it (a latched index is never rebuilt
-        # into use: `usable` reads the latch)
-        d["verified"] = int(d.get("verified") or 0)
+        # a rebuilt base (after a broken chain, a save failure, a first
+        # build) starts UNVERIFIED: a verification vouched for the base it
+        # compared, not for this one
+        d["verified"] = 0
+        d["last_verified_at"] = None
         d["chain_broken"] = None
         d["last_head_at"] = w.started_at.isoformat()
         return True
@@ -463,11 +546,27 @@ class ActivityIndex:
             return self._summary()
         except (RuntimeError, TypeError, ValueError) as exc:
             # read from another thread while the tick mutates it
-            return {"enabled": enabled(), "error": type(exc).__name__}
+            return {"enabled": enabled(), "mode": mode(),
+                    "error": type(exc).__name__}
+
+    def brief(self) -> Dict[str, Any]:
+        """A few scalars for a heartbeat (shadow mode)."""
+        try:
+            d = self.data
+            return {"usable": self.usable(), "verified": d.get("verified"),
+                    "chain": d.get("chain"),
+                    "rows_indexed": len(d.get("keys") or {}),
+                    "anomaly": (d.get("anomaly") or {}).get("reason"),
+                    "chain_broken": (d.get("chain_broken") or {}).get(
+                        "reason"),
+                    "load_error": self.load_error}
+        except (RuntimeError, TypeError, ValueError, AttributeError) as exc:
+            return {"error": type(exc).__name__}
 
     def _summary(self) -> Dict[str, Any]:
         d = self.data
-        return {"enabled": enabled(), "usable": self.usable(),
+        return {"enabled": enabled(), "mode": mode(),
+                "usable": self.usable(),
                 "base": d.get("base"), "chain": d.get("chain"),
                 "verified": d.get("verified"),
                 "last_verified_at": d.get("last_verified_at"),

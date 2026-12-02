@@ -34,8 +34,9 @@ were retired, so their fills cannot be newer than its first page. A walk
 that stops short can only MISS fills, and a missed fill makes the quantity
 fall short of what the ledger held, which refuses: truncation fails closed.
 
-INCREMENTAL (OFF unless `L5_INCREMENTAL_ATTESTATION` is exactly "1"). On the
-live feed the time-floor proof never holds (`monotonic: false`), so every
+INCREMENTAL (OFF unless `L5_INCREMENTAL_ATTESTATION` is "shadow", or "1"
+with `L5_INCREMENTAL_ATTESTATION_SHADOW_CLEARED` set; see
+`l5_activity_index.mode`). On the live feed the time-floor proof never holds (`monotonic: false`), so every
 walk reads to the end of the feed -- ~261 pages, ~16 minutes. With the
 switch on, `l5_activity_index` keeps a durable index of the feed (a full
 base read, then a chain of head reads each closing on the previous read's
@@ -46,6 +47,18 @@ from the index after a head walk of a page or two (`IndexWalk`,
 outcome spends no attempt and hands the market to the full walk, which
 decides it exactly as without the switch. A full walk in flight is parked
 while a new settlement is read from the head. Off, nothing here changes.
+
+SHADOW ("shadow"). The index is built and kept exactly as live, and a head
+walk is read for every market at the bound, but the index's evaluation runs
+against a THROWAWAY COPY of the store (`_Sandbox`): no correction, no
+attempt, no file. The full walk runs exactly as with the switch off and is
+the only writer. When it evaluates a market the index also evaluated, one
+`L5_INCREMENTAL_ATTEST_SHADOW` line compares them (outcome, pnl, agree,
+latency from settlement). The head walk reads a page or two per settlement
+on top of the full walk's reads, in the same tick; the full walk's pacing
+(`next_allowed`, `last_step`) is never touched by it. Index anomalies,
+latches and chain breaks are logged as `L5_INCREMENTAL_INDEX_EVENT` in
+shadow and live.
 
 BOUNDED. A few pages per step, a minimum interval between steps, a few
 corrections per step, a bounded number of attempts per market (recorded
@@ -58,7 +71,9 @@ stays and trading is not affected.
 """
 from __future__ import annotations
 
+import copy
 import datetime as dt
+import json
 import os
 import re
 from decimal import Decimal as D
@@ -68,6 +83,20 @@ from src import l5_activity_index as AIX
 from src import l5_cost_basis_audit as CBA
 
 UPPER_BOUND = "UNKNOWN_COST_UPPER_BOUND"
+SHADOW_LINE = "L5_INCREMENTAL_ATTEST_SHADOW"
+INDEX_EVENT_LINE = "L5_INCREMENTAL_INDEX_EVENT"
+REFUSED_LINE = "L5_INCREMENTAL_ATTESTATION_REFUSED"
+#: shadow comparisons waiting for their other half, at most
+SHADOW_PENDING_MAX = 256
+
+
+def _emit(kind: str, doc: Mapping[str, Any]) -> None:
+    """One log line, the runner's format. Never raises."""
+    try:
+        print("%s %s" % (kind, json.dumps(doc, default=str,
+                                          separators=(",", ":"))), flush=True)
+    except Exception:                                          # noqa: BLE001
+        pass
 STATE_KEY = "venue_cost_attestation"
 
 #: the owner approved correcting "today" (2026-11-13) and forward. Rows that
@@ -500,6 +529,24 @@ class _NoAttempts:
         return {}
 
 
+class _Sandbox:
+    """A THROWAWAY COPY of the store for shadow evaluation: the store's own
+    methods run on a deep copy of its state, and `save` writes nothing. The
+    real store object is never handed to the shadow path."""
+
+    def __init__(self, store: Any) -> None:
+        cls = type(store)
+        inner = cls.__new__(cls)
+        inner.__dict__.update({k: v for k, v in
+                               getattr(store, "__dict__", {}).items()
+                               if k != "state"})
+        inner.state = copy.deepcopy(getattr(store, "state", {}) or {})
+        inner.path = None
+        inner.fill_calibration = None
+        inner.save = lambda *a, **k: None           # instance shadows class
+        self.inner = inner
+
+
 class IndexWalk:
     """The rows of a set of markets as the DURABLE ACTIVITY INDEX holds them
     once a head walk -- started after every one of them was retired -- has
@@ -782,8 +829,27 @@ class Attestor:
         #: and only the full walk spends their attempts
         self._defer: set = set()
         self._parked: Optional[Walk] = None
+        #: shadow mode only: the head walk, the halves of comparisons
+        #: waiting for each other, and counters for the heartbeat
+        self._shadow_head: Optional[AIX.FeedWalk] = None
+        self._shadow_next = 0.0
+        self._shadow: Dict[str, Dict[str, Any]] = {}
+        self.shadow_counts: Dict[str, int] = {
+            "compared": 0, "agree": 0, "disagree": 0, "unsafe": 0,
+            "index_unusable_ticks": 0, "full_without_index": 0}
+        self.shadow_last: Optional[Dict[str, Any]] = None
+        self._event_seen: Optional[Tuple[Any, Any]] = None
+        self._refusal_logged = False
 
     def step(self, store: Any, transport: Any, now: float) -> Dict[str, Any]:
+        try:
+            return self._step(store, transport, now)
+        finally:
+            if self._idx is not None:
+                self._index_events()
+
+    def _step(self, store: Any, transport: Any, now: float
+              ) -> Dict[str, Any]:
         fix = getattr(store, "repair_round_trips_inside_cash_anchor", None)
         if callable(fix):
             repaired = fix(reader=ROUND_TRIP_READER)
@@ -794,27 +860,40 @@ class Attestor:
         if now < self.next_allowed or now - self.last_step < STEP_INTERVAL_S:
             return {"idle": "PACED"}
         self.last_step = now
-        if AIX.enabled():
+        mode = AIX.mode()
+        if mode == AIX.LIVE:
             got = self._step_incremental(store, transport, now)
             if got is not None:
                 return got
         elif self.walk is not None and not isinstance(self.walk, Walk):
             self.walk = None            # the switch went off mid-read
+        if mode == AIX.OFF and AIX.refused() and not self._refusal_logged:
+            self._refusal_logged = True
+            _emit(REFUSED_LINE, {"requested": AIX.TOKEN,
+                                 "missing": AIX.CLEARED_ENV,
+                                 "acting_as": AIX.OFF})
+        shadow = mode == AIX.SHADOW
+        if shadow:
+            self._shadow_tick(store, transport, now)
         if self.walk is None:
             cands = candidates(store)
             if not cands:
+                if shadow:
+                    return self._shadow_idle(store, transport, now)
                 return {"idle": "NO_CANDIDATES"}
             # WALL CLOCK, not the tick's `now`: the walk's start is compared
             # with the rows' retirement stamps, which are wall-clock.
             self.walk = Walk([m for _t, m in cands[:MAX_MARKETS_PER_WALK]],
                              started_at=dt.datetime.now(dt.timezone.utc))
-            if AIX.enabled():
+            if mode in (AIX.LIVE, AIX.SHADOW):
                 idx = self._index(store)
                 if idx is not None and not idx.latched():
                     # it reads from the head; if it reaches `eof` it also
                     # builds (or verifies) the durable index
                     self.walk.tap = idx.new_walk(
                         "full", started_at=self.walk.started_at)
+                    if shadow and self._bg is not None:
+                        self._bg = None     # the full walk builds/verifies
                 self._defer.difference_update(self.walk.markets)
         w = self.walk
         self.steps += 1
@@ -836,8 +915,11 @@ class Attestor:
             # spends one attempt.
             out = []
             for m in w.markets:
-                out.append(self._refuse(store, m, "WALK_INSUFFICIENT:%s"
-                                        % w.ended))
+                got = self._refuse(store, m, "WALK_INSUFFICIENT:%s"
+                                   % w.ended)
+                out.append(got)
+                if shadow:
+                    self._shadow_full(store, m, got)
             self.walk = None
             self.last_result = out
             return {"refused": out}
@@ -854,7 +936,10 @@ class Attestor:
             if isinstance(w, IndexWalk):
                 out.append(self._evaluate_from_index(store, w, m))
             else:
-                out.append(self._evaluate(store, w, m))
+                got = self._evaluate(store, w, m)
+                out.append(got)
+                if AIX.mode() == AIX.SHADOW:
+                    self._shadow_full(store, m, got)
         if all(m in w.evaluated for m in w.markets):
             self.walk = None
         self.last_result = out
@@ -998,8 +1083,10 @@ class Attestor:
         return self._evaluate_walk(store, iw)
 
     def _maintain(self, transport: Any, now: float,
-                  idx: AIX.ActivityIndex) -> Dict[str, Any]:
-        """Idle only: build the base, verify it, keep the head fresh."""
+                  idx: AIX.ActivityIndex, *, backoff: bool = True
+                  ) -> Dict[str, Any]:
+        """Idle only: build the base, verify it, keep the head fresh.
+        `backoff` False (shadow) never touches the full walk's pacing."""
         idle: Dict[str, Any] = {"idle": "NO_CANDIDATES"}
         if idx.latched():
             return idle
@@ -1022,7 +1109,10 @@ class Attestor:
         bg.step(transport, PAGES_PER_STEP)
         if bg.ended is not None and str(bg.ended).startswith("error"):
             self._bg = None
-            self.next_allowed = now + ERROR_BACKOFF_S
+            if backoff:
+                self.next_allowed = now + ERROR_BACKOFF_S
+            else:
+                self._shadow_next = now + ERROR_BACKOFF_S
             return dict(idle, maintenance_failed=bg.ended)
         if bg.mode == "head":
             if bg.broken is not None:
@@ -1042,6 +1132,215 @@ class Attestor:
         elif bg.ended is not None:
             self._bg = None             # incomplete: nothing learned
         return dict(idle, maintenance=bg.proof())
+
+    # ---------------------------------------------------------- shadow mode
+    @staticmethod
+    def _outcome(got: Mapping[str, Any]) -> str:
+        if got.get("attested"):
+            return "attested"
+        if got.get("confirmed"):
+            return "confirmed"
+        if got.get("skipped"):
+            return "skipped:%s" % got.get("skipped")
+        return "refused:%s" % got.get("reason")
+
+    @staticmethod
+    def _pnl(got: Mapping[str, Any], store: Any, market: str
+             ) -> Optional[str]:
+        if not (got.get("attested") or got.get("confirmed")):
+            return None
+        v = got.get("new_pnl")
+        if v is None:
+            row = (((getattr(store, "state", {}) or {}).get(
+                "retired_markets") or {}).get(market)) or {}
+            v = row.get("settlement_pnl") if isinstance(row, Mapping) \
+                else None
+        return None if v is None else str(v)
+
+    @staticmethod
+    def _settled_at(store: Any, market: str) -> Optional[dt.datetime]:
+        row = (((getattr(store, "state", {}) or {}).get(
+            "retired_markets") or {}).get(market))
+        return parse_time(row.get("t")) if isinstance(row, Mapping) else None
+
+    def _shadow_bound(self, store: Any) -> List[str]:
+        """Markets at the bound a live index would read (same filter as
+        `_step_incremental`), without a pending index result."""
+        retired = (getattr(store, "state", {}) or {}).get(
+            "retired_markets") or {}
+        return [m for _t, m in candidates(store)
+                if (retired.get(m) or {}).get("pnl_provenance") == UPPER_BOUND
+                and "index" not in (self._shadow.get(m) or {})]
+
+    def _shadow_tick(self, store: Any, transport: Any, now: float) -> None:
+        """Start or advance the shadow head walk; on close, merge it into
+        the index (exactly as live) and evaluate its markets on a sandbox.
+        Writes nothing to the store; never touches the full walk, its pacing
+        or its error. Any fault is swallowed: shadow can never stop a tick."""
+        try:
+            idx = self._index(store)
+            if idx is None:
+                return
+            hw = self._shadow_head
+            if hw is None:
+                if now < self._shadow_next or idx.latched():
+                    return
+                bound = self._shadow_bound(store)
+                if not bound:
+                    return
+                if not idx.usable():
+                    self.shadow_counts["index_unusable_ticks"] += 1
+                    return
+                if self._bg is not None and self._bg.mode == "head":
+                    self._bg = None         # one head walk at a time
+                hw = idx.new_walk(
+                    "head", markets=bound[:MAX_MARKETS_PER_WALK],
+                    started_at=dt.datetime.now(dt.timezone.utc))
+                self._shadow_head = hw
+            hw.step(transport, PAGES_PER_STEP)
+            if hw.ended is not None and str(hw.ended).startswith("error"):
+                self._shadow_head = None
+                self._shadow_next = now + ERROR_BACKOFF_S
+                return
+            if hw.broken is not None:
+                self._shadow_head = None
+                idx.break_chain(hw.broken)
+                self._save(idx)
+                self.last_incremental = {"chain_broken": hw.proof()}
+                return
+            if hw.closed_at is None:
+                return
+            self._shadow_head = None
+            merged = idx.merge_head(hw)
+            if merged["added"] or merged["superseded"] or idx.latched():
+                if not self._save(idx):
+                    return
+            self.last_incremental = {"head": merged, "walk": hw.proof()}
+            if idx.latched():
+                return
+            iw = IndexWalk(hw.markets, started_at=hw.started_at,
+                           rows=idx.rows_for(hw.markets), head=hw.proof(),
+                           index={k: idx.data.get(k) for k in
+                                  ("base", "chain", "verified")})
+            sb = _NoAttempts(_Sandbox(store).inner)
+            for m in hw.markets:
+                got = self._evaluate(sb, iw, m)
+                if got.get("skipped") == "RETIRED_AFTER_WALK" or \
+                        got.get("skipped") == "NO_LONGER_AT_BOUND":
+                    continue
+                self._shadow_put(store, m, "index", {
+                    "outcome": self._outcome(got),
+                    "pnl": self._pnl(got, sb, m),
+                    "at": dt.datetime.now(dt.timezone.utc),
+                    "head_pages": hw.pages})
+        except Exception:                                      # noqa: BLE001
+            self._shadow_head = None
+            self._shadow_next = now + ERROR_BACKOFF_S
+
+    def _shadow_idle(self, store: Any, transport: Any, now: float
+                     ) -> Dict[str, Any]:
+        """No full-walk candidates: keep the index (base, verification,
+        head refresh) exactly as live does -- never while a shadow head walk
+        is open, and never touching the full walk's pacing."""
+        idle: Dict[str, Any] = {"idle": "NO_CANDIDATES"}
+        try:
+            idx = self._index(store)
+            if idx is None or self._shadow_head is not None or \
+                    now < self._shadow_next:
+                return idle
+            return self._maintain(transport, now, idx, backoff=False)
+        except Exception:                                      # noqa: BLE001
+            self._bg = None
+            return idle
+
+    def _shadow_full(self, store: Any, market: str,
+                     got: Mapping[str, Any]) -> None:
+        """The full walk's half of a comparison. Never raises."""
+        try:
+            if got.get("skipped") == "RETIRED_AFTER_WALK":
+                return                  # not decided yet: the next walk is
+            rec = self._shadow.get(market)
+            hw = self._shadow_head
+            if (rec is None or "index" not in rec) and not (
+                    hw is not None and market in hw.markets):
+                self.shadow_counts["full_without_index"] += 1
+                return
+            self._shadow_put(store, market, "full", {
+                "outcome": self._outcome(got),
+                "pnl": self._pnl(got, store, market),
+                "at": dt.datetime.now(dt.timezone.utc)})
+        except Exception:                                      # noqa: BLE001
+            pass
+
+    def _shadow_put(self, store: Any, market: str, half: str,
+                    val: Dict[str, Any]) -> None:
+        rec = self._shadow.setdefault(market, {})
+        rec[half] = val
+        if "settled" not in rec:
+            rec["settled"] = self._settled_at(store, market)
+        if "index" in rec and "full" in rec:
+            self._shadow.pop(market, None)
+            self._shadow_log(market, rec)
+        while len(self._shadow) > SHADOW_PENDING_MAX:
+            self._shadow.pop(next(iter(self._shadow)))
+
+    def _shadow_log(self, market: str, rec: Mapping[str, Any]) -> None:
+        ix, fu, st = rec["index"], rec["full"], rec.get("settled")
+
+        def lat(at: dt.datetime) -> Optional[float]:
+            return None if st is None else round(
+                (at - st).total_seconds(), 1)
+
+        def same(a: Optional[str], b: Optional[str]) -> bool:
+            if a is None or b is None:
+                return a is None and b is None
+            try:
+                return D(a) == D(b)
+            except (ArithmeticError, ValueError):
+                return a == b
+        agree = ix["outcome"] == fu["outcome"] and same(ix["pnl"], fu["pnl"])
+        # what live mode would have WRITTEN that the full walk would not
+        unsafe = (not agree) and ix["outcome"] == "attested"
+        line = {"market": market, "index_outcome": ix["outcome"],
+                "index_pnl": ix["pnl"], "full_outcome": fu["outcome"],
+                "full_pnl": fu["pnl"], "agree": agree,
+                "live_would_write_differently": unsafe,
+                "index_latency_s": lat(ix["at"]),
+                "full_latency_s": lat(fu["at"]),
+                "index_head_pages": ix.get("head_pages"),
+                "labels": "shadow: the index wrote nothing; the full walk "
+                          "is the only writer"}
+        c = self.shadow_counts
+        c["compared"] += 1
+        c["agree" if agree else "disagree"] += 1
+        if unsafe:
+            c["unsafe"] += 1
+        self.shadow_last = {k: line[k] for k in
+                            ("market", "agree", "index_outcome",
+                             "full_outcome")}
+        _emit(SHADOW_LINE, line)
+
+    def _index_events(self) -> None:
+        """Log an index anomaly, latch or chain break once, when it first
+        appears (shadow and live). Never raises."""
+        try:
+            d = self._idx.data
+            key = ((d.get("anomaly") or {}).get("reason"),
+                   (d.get("chain_broken") or {}).get("reason"))
+            if key == self._event_seen:
+                return
+            first = self._event_seen is None
+            self._event_seen = key
+            if first and key == (None, None):
+                return
+            _emit(INDEX_EVENT_LINE, {
+                "mode": AIX.mode(), "anomaly": d.get("anomaly"),
+                "chain_broken": d.get("chain_broken"),
+                "verified": d.get("verified"),
+                "latched": bool(d.get("anomaly")),
+                "load_error": self._idx.load_error})
+        except Exception:                                      # noqa: BLE001
+            pass
 
     def _refuse(self, store: Any, market: str, reason: str) -> Dict[str, Any]:
         row = (((getattr(store, "state", {}) or {}).get("retired_markets")
@@ -1208,6 +1507,25 @@ class Attestor:
         return {"market": market, "attested": False, "reason": reason,
                 "sibling_attempts": n, "final": final}
 
+    def _heartbeat_incremental(self) -> Dict[str, Any]:
+        mode = AIX.mode()
+        if mode == AIX.LIVE:
+            return {"incremental": dict(
+                (self._idx.summary() if self._idx is not None
+                 else {"enabled": True, "usable": False}),
+                last=self.last_incremental)}
+        if mode == AIX.SHADOW:
+            return {"incremental": dict(
+                {"mode": AIX.SHADOW},
+                **(self._idx.brief() if self._idx is not None else {}),
+                shadow=dict(self.shadow_counts,
+                            pending=len(self._shadow),
+                            last=self.shadow_last))}
+        if AIX.refused():
+            return {"incremental": {"mode": AIX.REFUSED,
+                                    "missing": AIX.CLEARED_ENV}}
+        return {}
+
     def heartbeat(self, store: Any) -> Dict[str, Any]:
         st = getattr(store, "state", {}) or {}
         floor = retro_floor_day()
@@ -1258,10 +1576,7 @@ class Attestor:
             "retro_floor_utc_day": floor,
             "walk": None if self.walk is None else self.walk.proof(),
             "last_error": self.last_error,
-            **({"incremental": dict(
-                (self._idx.summary() if self._idx is not None
-                 else {"enabled": True, "usable": False}),
-                last=self.last_incremental)} if AIX.enabled() else {}),
+            **self._heartbeat_incremental(),
             "labels": ("venue-attested cost basis for settled positions this "
                        "ledger did not open. A correction replaces the $1/"
                        "share bound only where the venue's fills reconcile "

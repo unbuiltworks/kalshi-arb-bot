@@ -72,7 +72,9 @@ RESIDUAL = pytest.mark.xfail(strict=True, reason=(
     "verification walks the index trusts that no row changes or is "
     "inserted BELOW its boundary; the exact-quantity rule is not a "
     "complete backstop for that, and a correction written from the index "
-    "is durable before the next verification can latch."))
+    "is durable before the next verification can latch. Live mode now "
+    "needs L5_INCREMENTAL_ATTESTATION_SHADOW_CLEARED; shadow mode measures "
+    "this on the real feed (test_l5_incremental_attestation_shadow)."))
 
 
 @RESIDUAL
@@ -109,6 +111,7 @@ def test_pair_inserted_below_boundary_lets_a_short_index_attest(
     monkeypatch.delenv(AIX.ENV, raising=False)
     s_full = run(False, a)
     monkeypatch.setenv(AIX.ENV, AIX.TOKEN)
+    monkeypatch.setenv(AIX.CLEARED_ENV, "1")
     s_idx = run(True, b)
     full_pnl = s_full.state["retired_markets"][MA]["settlement_pnl"]
     idx_pnl = s_idx.state["retired_markets"][MA]["settlement_pnl"]
