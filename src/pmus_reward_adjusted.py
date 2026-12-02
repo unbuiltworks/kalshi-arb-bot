@@ -5,6 +5,16 @@
     PMUS_REWARD_ADJ_ALLOC=1  redistribute the EXISTING per-market dollar cap,
                              campaign spend budget and favoured-side ladder
                              depth toward the best markets (reduce-only)
+    PMUS_REWARD_ADJ_REDISTRIBUTE=1  (DEVELOPMENT ONLY; a modifier of the two
+                             flags above, nothing without them) promotion
+                             on the POOLED account x UTC-day total and the
+                             JOINT (trading edge + reward) EV; allocation
+                             may also INCREASE a confident market's ladder
+                             depth up to the configured ladder N and its
+                             budget up to the existing per-market cap,
+                             taking free campaign spend from worse markets.
+                             Every cap stays a ceiling; see the
+                             REDISTRIBUTE section at the end
 
 Pure arithmetic. No network, no clock, no order path: the engine passes in
 only data it has already fetched and cached (the incentives programme map,
@@ -75,6 +85,8 @@ def _f(name: str, default: str) -> float:
 
 RANK_ON = os.getenv("PMUS_REWARD_ADJ_RANK", "0").strip() == "1"
 ALLOC_ON = os.getenv("PMUS_REWARD_ADJ_ALLOC", "0").strip() == "1"
+#: DEVELOPMENT ONLY (default OFF): modifies RANK / ALLOC, see redistribute
+REDIST_ON = os.getenv("PMUS_REWARD_ADJ_REDISTRIBUTE", "0").strip() == "1"
 #: a cached book / programme older than this is stale -> not ranked
 MAX_AGE_S = _f("PMUS_REWARD_ADJ_MAX_AGE_S", "120")
 #: projection horizon for the payout floor (bounded by the period)
@@ -109,10 +121,18 @@ LEVEL_FILL_DECAY = _f("PMUS_REWARD_ADJ_LEVEL_FILL_DECAY", "0.5")
 ALLOC_S = _f("PMUS_REWARD_ADJ_ALLOC_S", "30")
 LOG_S = _f("PMUS_REWARD_ADJ_LOG_S", "60")
 EPS = 1e-12
+#: REDISTRIBUTE confidence: every MODELLED gain (reward and trading edge) is
+#: multiplied by this haircut before the ASSUMED risk is subtracted; an
+#: increase needs the haircut joint EV per capital-hour > REDIST_MIN_EV
+REDIST_HAIRCUT = max(0.0, min(1.0, _f("PMUS_REWARD_ADJ_REDIST_HAIRCUT",
+                                      "0.5")))
+REDIST_MIN_EV = _f("PMUS_REWARD_ADJ_REDIST_MIN_EV", "0")
 
 
 def config() -> Dict[str, Any]:
-    return {"rank": RANK_ON, "alloc": ALLOC_ON, "max_age_s": MAX_AGE_S,
+    return {"rank": RANK_ON, "alloc": ALLOC_ON, "redistribute": REDIST_ON,
+            "redist_haircut": REDIST_HAIRCUT, "redist_min_ev": REDIST_MIN_EV,
+            "max_age_s": MAX_AGE_S,
             "horizon_h": HORIZON_H, "payout_floor_usd": PAYOUT_FLOOR_USD,
             "group_scope": GROUP_SCOPE,
             "uptime_assumed": UPTIME_ASSUMED,
@@ -399,7 +419,7 @@ def _market_row(row, period, book_md, book_age_s, tick, qty, pair_cap, day,
         fills_per_contract_h=float(fpch), fills_basis=fill_basis,
         adverse_usd=round(float(adverse), 6), adverse_basis=adv_basis,
         risk_usd_h=round(risk, 6), capital_usd=round(capital, 6),
-        capital_h=round(capital * hours, 6),
+        capital_h=round(capital * hours, 6), tick=float(tick),
         levels=lv, book_age_s=round(float(book_age_s), 1))
     return row
 
@@ -550,4 +570,228 @@ def compact(rows: Mapping[str, Mapping[str, Any]], order: List[str],
             "trade_edge_usd_per_contract", "marginal_payable_usd",
             "risk_horizon_usd", "chase_ok") if k in r or k == "slug"})
         out[-1]["slug"] = s
+    return out
+
+
+# ===================================================== REDISTRIBUTE (dev)
+# PMUS_REWARD_ADJ_REDISTRIBUTE=1, DEVELOPMENT ONLY, default OFF. Read only
+# by the engine when PMUS_REWARD_ADJ_RANK / _ALLOC are also on. Three
+# corrections of the reduce-only design (TT_REWARD_HISTORY_AND_ALLOCATOR_
+# 20261202.md):
+#
+#  (a) pool_floor: the $1 floor is judged on the POOLED account x UTC-day
+#      total. A candidate counts with what the day already accrued
+#      (``accrued``), every held market of the day, and the best other
+#      candidates of the same day that could fill the remaining free slots
+#      (``slots`` - 1 of them). A held market keeps apply_floor's rule
+#      (held markets only: nothing speculative raises a held market).
+#  (b) joint(): reward-adjusted EV = payable reward - ASSUMED inventory
+#      risk + the engine's trading edge per contract x expected filled
+#      contracts per hour. A market with a positive trading edge and a
+#      modest (even sub-floor) reward can be promoted. A trading edge KNOWN
+#      NEGATIVE is never promoted or increased, whatever the reward
+#      (rewards are additive economics, never permission for a bad trade).
+#  (c) allocate_redistribute / level_count_joint: a CONFIDENT market
+#      (haircut joint EV per capital-hour > REDIST_MIN_EV) may be given
+#      MORE: ladder depth up to ``n_max`` (the configured ladder N, never
+#      above) and budget up to the existing per-market cap (never above),
+#      with the campaign's free spend taken from worse markets (joint EV
+#      <= 0: no new spend; what is committed stays, never a forced exit).
+#      The engine still applies every other limit unchanged on every order
+#      ($1 residual, pair cap, campaign stop incl. resting, MAX_MARKETS,
+#      open pace, clip, final gate).
+# Any missing / stale input -> the existing behaviour for that market.
+
+def pool_floor(rows: Mapping[str, Dict[str, Any]],
+               held: Optional[List[str]] = None, slots: int = 1,
+               floor: Optional[float] = None,
+               accrued: Optional[Mapping[str, float]] = None
+               ) -> Dict[str, Dict[str, Any]]:
+    """apply_floor, then each CANDIDATE re-judged on the pooled day total:
+    accrued + held + its own projection + the best ``slots`` - 1 other
+    candidates' projections of the same group. Can only turn a candidate's
+    floor_ok from False to True (never the reverse); held rows unchanged.
+    Adds pooled_usd and pooled_with to candidates."""
+    apply_floor(rows, held, floor, accrued)
+    floor = PAYOUT_FLOOR_USD if floor is None else float(floor)
+    held_s = set(held or ())
+    k = max(0, int(slots)) - 1
+    by_g: Dict[str, List[tuple]] = {}
+    for s, r in rows.items():
+        if s not in held_s and r.get("status") == "ok" and \
+                "group_projected_usd" in r:
+            by_g.setdefault(r["group"], []).append(
+                (max(0.0, float(r.get("projected_usd") or 0.0)), s))
+    for g, cs in by_g.items():
+        cs.sort(key=lambda x: (-x[0], x[1]))
+        for own, s in cs:
+            r = rows[s]
+            others = [c for c in cs if c[1] != s][:max(0, k)]
+            tot = float(r["group_projected_usd"]) + sum(o for o, _ in others)
+            r["pooled_usd"] = round(tot, 6)
+            r["pooled_with"] = [o_s for _o, o_s in others]
+            if r.get("floor_ok") or tot + EPS < floor:
+                continue
+            pay = r["reward_model_usd_h"]
+            adj = pay - r["risk_usd_h"]
+            r.update(floor_ok=True, floor_basis="pooled_utc_day",
+                     reward_payable_usd_h=round(pay, 6),
+                     reward_adj_usd_h=round(adj, 6),
+                     ev_per_capital_h=round(adj / r["capital_usd"], 6)
+                     if r["capital_usd"] > 0 else 0.0)
+    return dict(rows)
+
+
+def _trade_usd_h(r: Mapping[str, Any], extra: float = 0.0,
+                 fill_frac: float = 1.0) -> float:
+    te = r.get("trade_edge_usd_per_contract")
+    if te is None:
+        return 0.0
+    return (float(te) + extra) * float(r.get("fills_per_contract_h") or 0.0) \
+        * fill_frac * float(r.get("qty") or 0.0)
+
+
+def joint(rows: Mapping[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Joint (trading + reward) EV on every priced "ok" row, in place:
+    trade_usd_h (edge per contract x fills per resting contract-hour x the
+    favoured-side clip; 0 when the edge is unknown), joint_usd_h =
+    payable - risk + trade, joint_ev_per_capital_h, and the confidence
+    figure joint_low_ev_per_capital_h (gains x REDIST_HAIRCUT - risk).
+    Uses whatever payable apply_floor / pool_floor / the chase guard left.
+    The reward and the trading edge stay reported separately."""
+    for r in rows.values():
+        if r.get("status") != "ok" or "reward_payable_usd_h" not in r:
+            continue
+        pay = max(0.0, float(r["reward_payable_usd_h"]))
+        tr = _trade_usd_h(r)
+        risk = float(r.get("risk_usd_h") or 0.0)
+        cap = float(r.get("capital_usd") or 0.0)
+        j = pay - risk + tr
+        lo = REDIST_HAIRCUT * (pay + tr) - risk
+        r.update(trade_usd_h=round(tr, 6), joint_usd_h=round(j, 6),
+                 joint_ev_per_capital_h=round(j / cap, 6) if cap > 0
+                 else 0.0,
+                 joint_low_ev_per_capital_h=round(lo / cap, 6) if cap > 0
+                 else 0.0, joint_label="MODELLED joint EV (reward payable "
+                 "+ trading edge x ASSUMED fills - ASSUMED risk)")
+    return dict(rows)
+
+
+def _edge_known_negative(r: Mapping[str, Any]) -> bool:
+    te = r.get("trade_edge_usd_per_contract")
+    return te is not None and float(te) < 0
+
+
+def promotable_joint(r: Optional[Mapping[str, Any]]) -> bool:
+    """Fresh, joint EV per capital-hour > 0, trading edge not known
+    negative; a chase-guard refusal blocks only a row whose trading edge
+    is unknown (then the reward alone would be the motive)."""
+    if not r or r.get("status") != "ok" or \
+            "joint_ev_per_capital_h" not in r:
+        return False
+    if _edge_known_negative(r):
+        return False
+    if r.get("chase_ok") is False and \
+            r.get("trade_edge_usd_per_contract") is None:
+        return False
+    return float(r["joint_ev_per_capital_h"]) > 0
+
+
+def confident(r: Optional[Mapping[str, Any]]) -> bool:
+    """Promotable AND the haircut joint EV per capital-hour clears
+    REDIST_MIN_EV: the only rows allowed MORE depth / budget."""
+    return promotable_joint(r) and \
+        float(r.get("joint_low_ev_per_capital_h") or 0.0) > REDIST_MIN_EV
+
+
+def worse(r: Optional[Mapping[str, Any]]) -> bool:
+    """A priced row whose joint EV is <= 0 (or whose edge is known
+    negative): no NEW spend under redistribution."""
+    if not r or r.get("status") != "ok" or \
+            "joint_ev_per_capital_h" not in r:
+        return False
+    return _edge_known_negative(r) or float(r["joint_ev_per_capital_h"]) <= 0
+
+
+def rank_joint(scored: list, rows: Mapping[str, Mapping[str, Any]],
+               slug_of: Callable[[Any], str] = lambda r: r[2]) -> list:
+    """rank() on the joint EV: promotable_joint first (best
+    joint_ev_per_capital_h first), every other candidate in its existing
+    order. Same members, never drops."""
+    pro = [r for r in scored if promotable_joint(rows.get(slug_of(r)))]
+    pro.sort(key=lambda r: -float(
+        rows[slug_of(r)]["joint_ev_per_capital_h"]))
+    ids = {id(r) for r in pro}
+    return pro + [r for r in scored if id(r) not in ids]
+
+
+def level_count_joint(row: Optional[Mapping[str, Any]], side: str,
+                      n_cur: int, n_max: int) -> int:
+    """Favoured-side depth under redistribution, in [1, n_max] with
+    n_max the configured ladder N (never above). ``n_cur`` is what the
+    existing rules give (returned unchanged for a missing / stale /
+    unpriced row, and for a row that is not confident: no increase without
+    confidence). For a confident row: level 0 plus each consecutive deeper
+    level whose haircut marginal joint value (reward at that level x the
+    payable factor + the deeper level's trading edge x its ASSUMED fill
+    rate) exceeds its marginal ASSUMED risk."""
+    n_max = max(1, int(n_max))
+    n_cur = max(1, min(n_max, int(n_cur)))
+    if not confident(row):
+        return n_cur
+    fac = row.get("payable_factor")
+    fac = float(fac) if fac is not None else (
+        1.0 if row.get("floor_ok") else 0.0)
+    tick = float(row.get("tick") or 0.0)
+    keep = 1
+    for lv in (row.get("levels") or {}).get(side) or ():
+        if keep >= n_max:
+            break
+        k = int(lv.get("k") or keep)
+        rw = float(lv["reward_model_usd_h"]) * fac
+        tr = _trade_usd_h(row, extra=k * tick,
+                          fill_frac=LEVEL_FILL_DECAY ** k)
+        if REDIST_HAIRCUT * (rw + max(0.0, tr)) + min(0.0, tr) - \
+                float(lv["risk_usd_h"]) > EPS:
+            keep += 1
+        else:
+            break
+    return max(1, min(n_max, keep))
+
+
+def allocate_redistribute(held: List[str],
+                          rows: Mapping[str, Mapping[str, Any]],
+                          committed: Mapping[str, D], per_market_cap: D,
+                          total_cap: D) -> Optional[Dict[str, D]]:
+    """Split the campaign's FREE spend (total_cap - everything committed):
+    confident markets first (best joint EV per capital-hour first), then
+    the unproven ones in their given order, each up to its own per-market
+    cap; WORSE markets (joint EV <= 0 or edge known negative) get no new
+    spend (budget = what they already committed, capped). Each budget is
+    min(per_market_cap, committed + its share) -- never above the cap --
+    and the headroom sums to at most the free spend. None (= existing
+    behaviour) when any held market has no priced row."""
+    if not held:
+        return {}
+    if any((rows.get(s) or {}).get("status") != "ok" or
+           "joint_ev_per_capital_h" not in (rows.get(s) or {})
+           for s in held):
+        return None
+    cap, tot = D(str(per_market_cap)), D(str(total_cap))
+    if cap < 0:
+        cap = D(0)
+    com = {s: max(D(0), D(str(committed.get(s) or 0))) for s in held}
+    free = max(D(0), tot - sum(com.values(), D(0)))
+    conf = sorted((s for s in held if confident(rows[s])),
+                  key=lambda s: -float(rows[s]["joint_ev_per_capital_h"]))
+    bad = [s for s in held if s not in conf and worse(rows[s])]
+    mid = [s for s in held if s not in conf and s not in bad]
+    out: Dict[str, D] = {}
+    for s in conf + mid + bad:
+        room = max(D(0), cap - com[s])
+        if s in bad:
+            room = D(0)
+        give = min(room, free)
+        free -= give
+        out[s] = min(cap, com[s] + give)
     return out
