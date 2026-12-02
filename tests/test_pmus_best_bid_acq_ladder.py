@@ -215,10 +215,7 @@ def test_blocks_stop_every_level(bb, monkeypatch, block):
     assert v.n == 0 and resting(v) == []
 
 
-# (seed 7 hits a re-entrancy artifact of the shared stress harness: its
-# lost-answer wrapper captures itself as `real` when no order was sent in
-# the pass it was installed, then recurses -- not an engine path)
-@pytest.mark.parametrize("seed", [3, 19, 23])
+@pytest.mark.parametrize("seed", [3, 7, 19, 23])
 def test_joint_one_dollar_cap_with_ladder_five_clip_point_two(bb,
                                                               monkeypatch,
                                                               seed):

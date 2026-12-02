@@ -774,3 +774,66 @@ PMUS_BEST_BID_ACQ_COOLDOWN_S=0  PMUS_RN1_OPEN_PACE_PER_MIN=0
 ```
 
 A side pin (`<slug>:NO`) with this profile now fails closed: `BEST_BID_ACQ_CONFIG_CONFLICT`, and nothing new is placed in that market.
+
+## 12. Owner follow-up (2 Dec): late-game hedges, wider order retention, exposure cap
+
+All of this is development only and changes nothing live. It only acts under `PMUS_BEST_BID_ACQ_SIMPLE=1`.
+
+### 12.1 Late-game cutoff and risk-reducing orders
+
+**Finding.**
+- In best-bid mode, `late:<why>` (for example `late:Q4`) was applied to BOTH sides, hedges included.
+- The only hedge exception was for `max_markets`.
+- The older two-sided path, by contrast, lets completions continue after the cutoff ("no new pairs; completions continue").
+- So a position held into the fourth quarter could not be hedged even when a pair inside the cap was available.
+
+**Effect on 1 Dec ind-cle.** No hedge was blocked that night. Two other conditions would already have refused it:
+- the side pin `:NO` blocked YES;
+- YES at about 0.58 plus the held NO average of 0.473 is about 1.05, which is above the 0.97 pair cap.
+
+**Change.** In the profile, a `late:` block is lifted for ONE side only, and only when all of these hold:
+- the pairing rule admits that side (`_bb_pairing`): the bid pairs held inventory inside the pair cap, and its size is no larger than the unpaired quantity (oversize is cancelled `economic:pairing_excess`);
+- no account-wide block is in force;
+- the reason is not `late:excluded`.
+
+Every other check still applies: pin conflict, market type, depth and intl guard. The favoured side stays blocked, so there is no new opening or extension. The admission is logged `bb_pairing_late`. `final_gate` already passes a correctly sized completion through, inside the pair cap.
+
+**Tests.**
+- `test_late_cutoff_allows_only_the_risk_reducing_hedge`.
+- `test_late_cutoff_hedge_exception_is_narrow`, covering five cases:
+  - profile off: unchanged, nothing new;
+  - `excluded`;
+  - pair above the cap;
+  - account halt;
+  - side-pin conflict.
+
+### 12.2 Order retention on a favourite flip: inventory management, not hedges only
+
+The §11 rule kept an order on the side that is no longer favoured only as a hedge. A second test is now added. A non-hedge order is also kept when it is economically justified on its own, which means BOTH of the following hold.
+
+1. **Admission.** It passes the same admission a new bid would face (`_bb_admit`: the profile's admission with the VERIFIED reward) at its own price.
+   - `best_bid_reward_verified` is 0 today, because no venue source verifies a per-order reward increment.
+   - So rewards enter the formula, but only at their verified value. Projected rewards never count.
+2. **Ceilings.** Keeping it stays inside the per-market spend room, the unpaired cap and the joint worst case (`_bb_keep_exposure_why`, the same ceilings `final_gate` applies).
+   - These are counted over every other open order in the market.
+   - On its own side, only the orders already kept are counted, because the rest are cancelled this pass.
+
+Orders that fail both tests are cancelled `acq_flip:not_justified`. Kept orders are re-judged every pass, so one is cancelled once the fair moves against it.
+
+**Tests.**
+- `test_flip_keeps_an_admissible_bid_that_is_not_a_hedge`: a flip at fair 0.46 keeps all three YES bids; a move to fair 0.40 cancels them.
+- `test_flip_retention_respects_the_unpaired_cap`.
+
+**Replay.** `pmus_directional_backtest` does not model the late cutoff or this second test. The §11 replay numbers are therefore unchanged and do not include these two rules.
+
+### 12.3 Exposure cap on 1 Dec
+
+The live boot record (deployment 07cb1d9f, 01:45:24Z) shows `residual_cap_usd: "3"`, the per-market unpaired cap the owner approved for that run ("$3 cap and 3 contracts"). The $1.42 one-sided exposure was inside it.
+
+The "$1" quoted in §11 is the release candidate's default and the cap used in the tests (`_check`). It is not the 1 Dec live setting. A run of this build uses whatever `PMUS_RN1_RESIDUAL_CAP_USD` the owner authorizes.
+
+### 12.4 Harness fix
+
+The shared $1 stress harness (`tests/test_pmus_best_bid_pair_admit.py::_cap_stress`) armed fault wrappers that captured the loop variable `real`. When a wrapper was armed in a pass that sent nothing, it later wrapped itself and recursed.
+
+The fix binds `real` per wrapper and disarms an unconsumed wrapper after the pass. The ladder stress is back on seeds 3, 7, 19 and 23. This is a test fix only; no engine path is involved.

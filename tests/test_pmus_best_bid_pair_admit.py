@@ -177,14 +177,14 @@ def test_one_dollar_residual_cap_holds_under_stress(bb, monkeypatch, levels,
                                hi=lo_ + D("0.02"))
         real = v.place
         if i == 70:
-            def die(*a, **k):
-                v.place = real
+            def die(*a, _real=real, **k):
+                v.place = _real
                 raise Died()
             v.place = die
         elif i == 110:
-            def lose(*a, **k):
-                oid = real(*a, **k)
-                v.place = real
+            def lose(*a, _real=real, **k):
+                oid = _real(*a, **k)
+                v.place = _real
                 raise TimeoutError("answer lost after the venue accepted")
             v.place = lose
         n0 = v.n
@@ -195,7 +195,9 @@ def test_one_dollar_residual_cap_holds_under_stress(bb, monkeypatch, levels,
         except TimeoutError:
             lost = True
         if v.place is not real and i in (70, 110):
-            pass
+            # the fault was armed in a pass that sent nothing: disarm it,
+            # so a later pass never wraps the wrapper (harness fix)
+            v.place = real
         placed += v.n - n0
         mk = e.b.m(SLUG)
         legs = [(o["side"], D(str(o["px"])),

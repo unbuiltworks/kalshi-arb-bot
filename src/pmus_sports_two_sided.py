@@ -17651,6 +17651,18 @@ class Engine:
                 # ONE pairing bid; every safety check below still applies
                 w = None
             px = touch[side]
+            late_pair = False
+            if _bb_simple() and w is not None and w == new_block and \
+                    str(w).startswith("late:") and w != "late:excluded" \
+                    and account_block is None and \
+                    self._bb_pairing(mk, side, px, cross[side]):
+                # LATE GAME, RISK-REDUCING ONLY (owner 2 Dec): the late
+                # cutoff stops new exposure, not a hedge of what is held.
+                # The ONE pairing bid (sized to the unpaired quantity,
+                # inside the pair cap) is still allowed, as the two-sided
+                # path lets completions continue; every other check below
+                # still applies, and the favoured side stays blocked.
+                late_pair, w = True, None
             if not w and prob is None:
                 w = "bb_no_fair"
             if not w and pin is not None and pin.get(slug) is not None \
@@ -17693,6 +17705,12 @@ class Engine:
                     self.guard.stats["blocked"] += 1
                     w = "intl_guard:" + str(gv.get("why"))
             _jn = self._bb_admit(slug, prob, side, px)
+            if late_pair:
+                if w is None or w == "bb_no_fair" or \
+                        str(w).startswith("intl_guard:"):
+                    w = None
+                    _jn = dict(_jn, ok=True, why="bb_pairing_late")
+                    pairing.add(side)
             if BEST_BID_PAIR_ADMIT and (
                     w == "bb_no_fair" or str(w or "").startswith(
                         "intl_guard:") or (w is None and not _jn["ok"])) \
@@ -17733,7 +17751,9 @@ class Engine:
         flipk = None
         if _bb_simple():
             fav_ = mk.get("acq_fav")
-            flipk = {s_: self._bb_flip_keep(mk, s_) for s_ in ("YES", "NO")
+            flipk = {s_: self._bb_flip_keep(mk, s_, slug, prob,
+                                            cross[s_])
+                     for s_ in ("YES", "NO")
                      if s_ != fav_ and (s_ in acq or s_ in pairing)}
         # reconcile: one resting bid per side keeps its queue place
         stale, keep = [], {}
@@ -18126,7 +18146,9 @@ class Engine:
         # a whole quantity is sent as a whole number ("1", not "1.00")
         return q.to_integral_value() if q == q.to_integral_value() else q
 
-    def _bb_flip_keep(self, mk: Mapping[str, Any], side: str) -> set:
+    def _bb_flip_keep(self, mk: Mapping[str, Any], side: str,
+                      slug: Optional[str] = None, prob: Any = None,
+                      cross: Any = None) -> set:
         """Simple profile, the NOT-favoured side (e.g. the old favourite's
         ladder after a flip): the resting bids that are economically
         justified as inventory management and so are kept. A bid on
@@ -18136,23 +18158,78 @@ class Engine:
         and whose quantity fits in the remaining unpaired quantity. The
         rest are cancelled (acq_flip:not_justified); the existing pairing
         rule then re-posts a correctly sized hedge. Inventory is never
-        sold (buy-only)."""
+        sold (buy-only).
+
+        Second test (owner 2 Dec, inventory management not only hedging):
+        a bid that is not a hedge is still kept when it is economically
+        justified on its own -- it passes the same reward-adjusted price
+        admission a new bid would (best_bid_admit with the VERIFIED
+        reward; unverified/projected rewards never count) at its own
+        price, AND every resting bid of the market plus it stays inside
+        the per-market spend room, the unpaired cap and the joint worst
+        case, counted over EVERY other open order (the conservative
+        side: some of those may be cancelled this pass)."""
         other = "NO" if side == "YES" else "YES"
         room = self._bb_unpaired(mk, side)
-        if room <= 0:
-            return set()
-        avg = D(str(mk["cost"][other])) / D(str(mk["pos"][other]))
+        avg = D(str(mk["cost"][other])) / D(str(mk["pos"][other])) \
+            if room > 0 else None
         cap = self._bb_pair_cap() + D("0.0000001")
         out = set()
-        for oid, o in sorted(((k, o) for k, o in mk["orders"].items()
-                              if o.get("open") and o["side"] == side),
-                             key=lambda it: (D(str(it[1]["px"])), it[0])):
+        cands = sorted(((k, o) for k, o in mk["orders"].items()
+                        if o.get("open") and o["side"] == side),
+                       key=lambda it: (D(str(it[1]["px"])), it[0]))
+        for oid, o in cands:
             left = D(str(o["qty"])) - D(str(o.get("filled") or "0"))
-            if left <= 0 or D(str(o["px"])) + avg > cap or left > room:
+            if room <= 0 or left <= 0 or D(str(o["px"])) + avg > cap or \
+                    left > room:
                 continue
             out.add(oid)
             room -= left
+        if slug is None or prob is None:
+            return out
+        for oid, o in cands:
+            if oid in out:
+                continue
+            left = D(str(o["qty"])) - D(str(o.get("filled") or "0"))
+            opx = D(str(o["px"]))
+            cx = D(str(cross)) if cross is not None else ONE + ONE
+            if left <= 0 or not (RN1.PX_MIN <= opx <= RN1.PX_MAX and
+                                 D(0) < opx < cx) or \
+                    not self._bb_admit(slug, prob, side, opx)["ok"]:
+                continue
+            if self._bb_keep_exposure_why(slug, mk, oid, o, out) is None:
+                out.add(oid)
         return out
+
+    def _bb_keep_exposure_why(self, slug: str, mk: Mapping[str, Any],
+                              oid: str, o: Mapping[str, Any],
+                              kept: set) -> Optional[str]:
+        """The per-market ceilings final_gate applies to a new order,
+        applied to keeping resting order `oid`: every OTHER open order of
+        the market (both sides) is counted as resting, except the
+        not-yet-kept orders on its own side, which this pass cancels."""
+        sd = o["side"]
+        rest = []
+        for k, r in mk["orders"].items():
+            if k == oid or not r.get("open"):
+                continue
+            if r["side"] == sd and k not in kept:
+                continue
+            q_ = D(str(r["qty"])) - D(str(r.get("filled") or "0"))
+            if q_ > 0:
+                rest.append((r["side"], D(str(r["px"])), q_))
+        p = D(str(o["px"]))
+        q = D(str(o["qty"])) - D(str(o.get("filled") or "0"))
+        c = RN1.committed(mk["pos"], mk["cost"],
+                          [(a, b, l_, False) for a, b, l_ in rest] +
+                          [(sd, p, q, False)])
+        tol = D("0.000001")
+        if c["spend"] > D(str(RN1.PER_MARKET_USD)) + tol:
+            return "per_market_spend"
+        ucap = self.per_market_unpaired_cap(slug, o.get("stage"))
+        if c["unmatched"] > D(str(ucap)) + tol:
+            return "per_market_unpaired"
+        return self.joint_exposure_why(mk, rest, sd, p, q, ucap)
 
     def _bb_ladder_plan(self, slug: str, mk: Dict[str, Any], prob: Any,
                         touch: Mapping[str, D], cross: Mapping[str, D],

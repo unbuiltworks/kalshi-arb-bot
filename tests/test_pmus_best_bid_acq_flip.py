@@ -273,3 +273,117 @@ def test_blocks_hold_across_a_flip(bb, monkeypatch, block):
         assert all(o["side"] == "NO" for o in new)
         mk = e.b.m(SLUG)
         assert D(str(mk["pos"]["NO"])) <= D(str(mk["pos"]["YES"]))
+
+
+# ---------------- owner 2 Dec follow-up: late-game hedges, wider retention
+def _held_no(e, v, box, monkeypatch):
+    """Favourite NO, two NO levels fill (NO 0.4 @ avg 0.435), a NO level
+    still rests; YES touch then moves to 0.50 (0.50 + 0.435 <= 0.97)."""
+    _ladder(monkeypatch, v, n=3)
+    v.bid, v.ask = D("0.55"), D("0.56")           # NO touch 0.44
+    box["prob"] = dict(FAV_NO)
+    e.step_market(SLUG)
+    _fill_at(v, "0.44")
+    _fill_at(v, "0.43")
+    v.bid, v.ask = D("0.50"), D("0.56")           # YES touch 0.50
+
+
+def test_late_cutoff_allows_only_the_risk_reducing_hedge(bb, monkeypatch,
+                                                        capsys):
+    e, v, box = bb
+    _held_no(e, v, box, monkeypatch)
+    monkeypatch.setattr(M, "late_for", lambda s, st=None: "Q4")
+    n0 = v.n
+    sent = _spy(monkeypatch, v)
+    for _ in range(3):
+        e.step_market(SLUG)
+        _check(e, v)
+    mk = e.b.m(SLUG)
+    unp = D(str(mk["pos"]["NO"])) - D(str(mk["pos"]["YES"]))
+    avg = D(str(mk["cost"]["NO"])) / D(str(mk["pos"]["NO"]))
+    assert _levels(v, "NO") == {}                 # no new/held favoured bids
+    yes = _levels(v, "YES")
+    assert yes, "the late cutoff blocked a risk-reducing hedge"
+    assert sum(yes.values()) <= unp
+    assert all(p + avg <= R.PAIR_CAP for p in yes)
+    assert v.n > n0 and all(s[0] == "YES" and s[4] is True for s in sent)
+    q = logged(capsys, "BEST_BID_QUOTE")[-1]
+    assert q["admission"]["YES"]["why"] == "bb_pairing_late"
+    assert str(q["why"]["NO"]).startswith("safety:late:") or \
+        q["why"]["NO"] is None or "late" in str(q["why"]["NO"])
+
+
+@pytest.mark.parametrize("case", ["profile_off", "excluded", "above_cap",
+                                  "account_block", "side_pin"])
+def test_late_cutoff_hedge_exception_is_narrow(bb, monkeypatch, case):
+    e, v, box = bb
+    _held_no(e, v, box, monkeypatch)
+    monkeypatch.setattr(M, "late_for", lambda s, st=None: "Q4")
+    if case == "profile_off":
+        monkeypatch.setattr(M, "BEST_BID_ACQ_SIMPLE", False)
+    elif case == "excluded":
+        monkeypatch.setattr(M, "excluded", lambda s: True)
+    elif case == "above_cap":
+        v.bid, v.ask = D("0.60"), D("0.62")       # 0.60 + 0.435 > 0.97
+    elif case == "account_block":
+        monkeypatch.setattr(e, "shared_halt", lambda: "HALT")
+    elif case == "side_pin":
+        monkeypatch.setenv("PMUS_RN1_PIN", SLUG + ":YES")
+    n0 = v.n
+    for _ in range(3):
+        e.step_market(SLUG)
+    new = [o for k, o in v.orders.items() if int(k[1:]) > n0]
+    if case == "profile_off":
+        # unchanged behaviour: the late cutoff blocks everything new
+        assert new == []
+    else:
+        assert new == [], case
+
+
+def test_flip_keeps_an_admissible_bid_that_is_not_a_hedge(bb, monkeypatch,
+                                                          capsys):
+    """Flat book, favourite YES ladder rests at 0.45 / 0.44 / 0.43. The
+    favourite flips to NO at fair YES 0.46: every YES bid still clears the
+    same reward-adjusted admission (verified reward 0) inside the caps, so
+    none is cancelled because the favourite changed. When the fair moves to
+    0.40 they no longer clear it and are cancelled acq_flip:not_justified."""
+    e, v, box = bb
+    _ladder(monkeypatch, v, n=3)
+    v.bid, v.ask = D("0.45"), D("0.47")
+    box["prob"] = dict(FAV_YES)
+    e.step_market(SLUG)
+    before = _levels(v, "YES")
+    assert len(before) == 3
+    capsys.readouterr()
+    box["prob"] = dict(PROB, p=D("0.46"), lo=D("0.45"), hi=D("0.47"))
+    for _ in range(2):
+        e.step_market(SLUG)
+        _check(e, v)
+    assert e.b.m(SLUG)["acq_fav"] == "NO"
+    assert _levels(v, "YES") == before
+    assert not [r for r in logged(capsys, "BEST_BID_CANCEL")
+                if r["side"] == "YES"]
+    box["prob"] = dict(FAV_NO)
+    for _ in range(2):
+        e.step_market(SLUG)
+        _check(e, v)
+    assert _levels(v, "YES") == {}
+    assert {r["reason"] for r in logged(capsys, "BEST_BID_CANCEL")
+            if r["side"] == "YES"} == {"acq_flip:not_justified"}
+
+
+def test_flip_retention_respects_the_unpaired_cap(bb, monkeypatch):
+    e, v, box = bb
+    _ladder(monkeypatch, v, n=3)
+    v.bid, v.ask = D("0.45"), D("0.47")
+    box["prob"] = dict(FAV_YES)
+    e.step_market(SLUG)
+    assert len(_levels(v, "YES")) == 3
+    cap = D("0.18")                               # < 3 x 0.2 x ~0.44
+    monkeypatch.setattr(e, "per_market_unpaired_cap", lambda s, st: cap)
+    box["prob"] = dict(PROB, p=D("0.46"), lo=D("0.45"), hi=D("0.47"))
+    for _ in range(2):
+        e.step_market(SLUG)
+    kept = _levels(v, "YES")
+    assert 0 < len(kept) < 3
+    assert _committed(e)["unmatched"] <= cap + D("0.0000001")
