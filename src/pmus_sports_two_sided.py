@@ -17962,6 +17962,20 @@ class Engine:
         if flat and not keep and not any(want.values()) and \
                 not account_block and not (lad and lad["add"]):
             idle = mk.setdefault("idle_since", now)
+            if _bb_simple() and pin is not None and slug in pin:
+                # PIN THE GAME (simple profile): the owner chose THIS game;
+                # a quiet spell (no fair for a while, a refused ladder, a
+                # pause) must not end the run for good. Released flat, a
+                # pinned market came back only with PMUS_RN1_RESELECT=1
+                # (default off). It stays tracked; nothing is sent.
+                if now - float(idle) > 120.0 and \
+                        not mk.get("pin_idle_logged"):
+                    mk["pin_idle_logged"] = True
+                    log("pinned_market_kept_idle", slug=slug,
+                        idle_s=round(now - float(idle), 1),
+                        label="pinned game stays selected while flat and "
+                              "idle; it is not released")
+                return
             if now - float(idle) > 120.0 and \
                     not any(o.get("open") for o in mk["orders"].values()):
                 mk["done"] = True
@@ -17973,6 +17987,7 @@ class Engine:
                     reselectable=RN1_RESELECT)
             return
         mk.pop("idle_since", None)
+        mk.pop("pin_idle_logged", None)
         for side in ("YES", "NO"):
             tg = want.get(side)
             if tg is None:
