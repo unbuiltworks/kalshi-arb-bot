@@ -21858,11 +21858,13 @@ class Engine:
             except Exception as exc:                      # noqa: BLE001
                 log("REWARD_LEDGER", ok=False,
                     err="%s:%s" % (type(exc).__name__, str(exc)[:160]))
-        if ECONOMICS_REPORT or RN1_REWARD_CALIBRATION or REWARD_LEDGER:
-            e = dict(e, rows_detail=list(e.get("rows_detail") or [])[:50])
+        # count OUR rows over every row read, before the line's 50-row cut
+        # (2 Dec review: the count sat at 50 because it was taken after it)
         ours = set(self.b.d.get("markets") or {})
         mine = [r for r in (e.get("rows_detail") or [])
                 if str(r.get("marketSlug") or "") in ours]
+        if ECONOMICS_REPORT or RN1_REWARD_CALIBRATION or REWARD_LEDGER:
+            e = dict(e, rows_detail=list(e.get("rows_detail") or [])[:50])
         log("REWARD_CHECK", ok=bool(e.get("ok")), endpoint=e.get("endpoint"),
             rows=e.get("rows"), credited_usd=e.get("credited_usd"),
             accrued_not_credited_usd=e.get("accrued_not_credited_usd"),

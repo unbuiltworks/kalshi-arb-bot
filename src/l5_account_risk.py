@@ -309,7 +309,17 @@ def retired_markets(doc: Any) -> set:
     risk = doc.get("account_risk") if isinstance(doc, Mapping) else None
     if not isinstance(risk, Mapping):
         return set()
-    return {str(m) for m in (risk.get("retired_markets") or [])}
+    out = {str(m) for m in (risk.get("retired_markets") or [])}
+    # `retired_markets` is published TRUNCATED (sorted by slug, last 400),
+    # so a market booked today can be missing from it. Today's results map
+    # names every market inside today's figure; only today's marks are
+    # added by the reader, so this is the set that prevents counting an
+    # already-booked loss twice (2 Dec: -1.39 added over the ledger's -1.42).
+    rr = risk.get("retired_results_utc_day")
+    res = rr.get("results") if isinstance(rr, Mapping) else None
+    if isinstance(res, Mapping):
+        out |= {str(m) for m in res}
+    return out
 
 
 def account_cap(env: Optional[Mapping[str, str]] = None) -> Optional[D]:

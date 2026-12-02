@@ -241,9 +241,11 @@ def test_on_one_line_after_the_audit_round_and_throttled(
     rc = [x for x in lines if x["kind"] == "REWARD_CHECK"][0]
     ce = [x for x in lines if x["kind"] == "CAMPAIGN_ECONOMICS"]
     assert len(ce) == 1 and ce[0]["ok"] is True
-    # REWARD_CHECK still reads only the first 50 rows, as before
+    # REWARD_CHECK prints at most 50 rows, but counts OUR rows over every
+    # row read (2 Dec fix: the count was taken after the cut)
+    assert len(rc["rows_brief"]) <= 50
     assert rc["rows_on_our_markets"] == sum(
-        1 for r in rows[:50] if r["marketSlug"] in e.b.d["markets"])
+        1 for r in rows if r["marketSlug"] in e.b.d["markets"])
     # the economics line read every row
     assert ce[0]["reward_rows"]["seen"] == len(rows)
     assert D(ce[0]["campaign"]["rewards_pending_usd"]) == D("0.90")
