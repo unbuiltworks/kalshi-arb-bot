@@ -893,7 +893,20 @@ class Attestor:
         if tap.ended != "eof" or self._idx is None:
             return
         self.last_incremental = {"tap": self._idx.verify(tap)}
-        self._idx.save()
+        self._save(self._idx)
+
+    @staticmethod
+    def _save(idx: AIX.ActivityIndex) -> bool:
+        """Persist the index. A failure (disk full, read-only volume) must
+        never wedge the pass: the index is marked unusable in memory (any
+        doubt -> the full walk) and the caller has already dropped the walk
+        it was holding."""
+        try:
+            idx.save()
+            return True
+        except Exception as exc:                               # noqa: BLE001
+            idx.break_chain("INDEX_SAVE_FAILED:%s" % type(exc).__name__)
+            return False
 
     def _step_incremental(self, store: Any, transport: Any, now: float
                           ) -> Optional[Dict[str, Any]]:
@@ -958,17 +971,21 @@ class Attestor:
         if w.broken is not None:
             # NOT evidence about any market either: no attempt is spent. The
             # index is unusable until a new base; the full walk serves.
-            idx.break_chain(w.broken)
-            idx.save()
             self.walk = None
+            idx.break_chain(w.broken)
+            self._save(idx)
             self.last_incremental = {"chain_broken": w.proof()}
             return {"incremental_chain_broken": w.broken,
                     "walk": w.proof()}
         if w.closed_at is None:
             return {"walking": w.proof()}
+        self.walk = None                # never merged twice
         merged = idx.merge_head(w)
         if merged["added"] or merged["superseded"] or idx.latched():
-            idx.save()
+            if not self._save(idx):
+                self.last_incremental = {"save_failed": True,
+                                         "head": merged}
+                return {"incremental_save_failed": True}
         self.last_incremental = {"head": merged, "walk": w.proof()}
         if idx.latched():
             self.walk = None
@@ -1009,19 +1026,19 @@ class Attestor:
             return dict(idle, maintenance_failed=bg.ended)
         if bg.mode == "head":
             if bg.broken is not None:
-                idx.break_chain(bg.broken)
-                idx.save()
                 self._bg = None
+                idx.break_chain(bg.broken)
+                self._save(idx)
             elif bg.closed_at is not None:
+                self._bg = None
                 merged = idx.merge_head(bg)
                 self.last_incremental = {"head": merged}
                 if merged["added"] or merged["superseded"] or idx.latched():
-                    idx.save()
-                self._bg = None
+                    self._save(idx)
         elif bg.ended == "eof":
-            self.last_incremental = {"verify": idx.verify(bg)}
-            idx.save()
             self._bg = None
+            self.last_incremental = {"verify": idx.verify(bg)}
+            self._save(idx)
         elif bg.ended is not None:
             self._bg = None             # incomplete: nothing learned
         return dict(idle, maintenance=bg.proof())
