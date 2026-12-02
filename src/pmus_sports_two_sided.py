@@ -5082,8 +5082,9 @@ class Venue:
 
     def place(self, slug: str, side: str, px: D, qty: D, stage: str,
               post_only: bool = True, action: str = "BUY") -> str:
-        if action != "BUY":
-            # PMUS_EDGE_TAKER's SELL exit: always previewed, never batched
+        if action != "BUY" or stage == "edge_taker_open":
+            # PMUS_EDGE_TAKER's two legs (BUY entry, SELL exit): always
+            # previewed, never batched, immediate-or-cancel
             self.last_order_post = OrderPostWatch(self.t)
             return self.micro.place_limit_buy(
                 self.last_order_post, slug, side, px, qty, stage,

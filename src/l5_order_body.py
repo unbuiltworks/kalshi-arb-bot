@@ -118,11 +118,12 @@ def venue_price(outcome_side_str: str, price: D) -> D:
 #: what it was.
 TIF_GTC = "TIME_IN_FORCE_GOOD_TILL_CANCEL"
 TIF_GTD = "TIME_IN_FORCE_GOOD_TILL_DATE"
+TIF_IOC = "TIME_IN_FORCE_IMMEDIATE_OR_CANCEL"
 
 
 def build(*, slug: str, side: str, price: Any, qty: Any,
           post_only: bool, good_till: Optional[str] = None,
-          action: str = "BUY") -> Dict[str, Any]:
+          action: str = "BUY", ioc: bool = False) -> Dict[str, Any]:
     """The venue-accepted order body. Proven representation, verbatim.
 
     Callers supply WHAT to trade -- market, outcome, price in that outcome's
@@ -142,6 +143,8 @@ def build(*, slug: str, side: str, price: Any, qty: Any,
     if action not in ("BUY", "SELL"):
         raise ValueError("unknown action %r" % (action,))
     act = "ORDER_ACTION_" + action
+    if ioc and (post_only or good_till is not None):
+        raise ValueError("ioc is for taker orders without good_till only")
     if good_till is not None:
         gt = str(good_till).strip()
         if not gt:
@@ -159,12 +162,15 @@ def build(*, slug: str, side: str, price: Any, qty: Any,
             "action": act,
             "manualOrderIndicator": "MANUAL_ORDER_INDICATOR_AUTOMATIC",
         }
+    # `ioc` (default False: the proven body, unchanged): the venue cancels
+    # any unfilled remainder at once. ONLY PMUS_EDGE_TAKER's two taker legs
+    # ask for it, so a taker order can never rest on the book.
     return {
         "marketSlug": slug,
         "type": "ORDER_TYPE_LIMIT",
         "price": {"value": str(venue_price(os_, price)), "currency": "USD"},
         "quantity": float(q),
-        "tif": "TIME_IN_FORCE_GOOD_TILL_CANCEL",
+        "tif": TIF_IOC if ioc else "TIME_IN_FORCE_GOOD_TILL_CANCEL",
         "participateDontInitiate": bool(post_only),
         "outcomeSide": os_,
         "action": act,
