@@ -31,6 +31,25 @@
     "avg_cost": 0.4697,
     "avg_settle_value": 0.5882,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 1.785,
+     "OOS_28nov": 0.23
+    },
+    "rest_contract_s": 13471,
+    "rest_touch_cs": 7333,
+    "rest_below_cs": 6138,
+    "prog_paying_cs": 1973,
+    "reward_qual_cs": 42,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 203,
+    "cancels": 191,
+    "markout30_c": 1.62,
+    "markout300_c": 2.82,
+    "net_paid": 2.015,
     "peak_unpaired_committed": 0.885,
     "hours": 9.48,
     "decisions": {
@@ -69,6 +88,25 @@
     "avg_cost": 0.5058,
     "avg_settle_value": 0.5833,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.55,
+     "OOS_28nov": 0.38
+    },
+    "rest_contract_s": 4181,
+    "rest_touch_cs": 2093,
+    "rest_below_cs": 2088,
+    "prog_paying_cs": 775,
+    "reward_qual_cs": 0,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 124,
+    "cancels": 112,
+    "markout30_c": 1.79,
+    "markout300_c": 0.62,
+    "net_paid": 0.93,
     "peak_unpaired_committed": 0.77,
     "hours": 9.48,
     "decisions": {
@@ -114,6 +152,25 @@
     "avg_cost": 0.5058,
     "avg_settle_value": 0.5833,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.55,
+     "OOS_28nov": 0.38
+    },
+    "rest_contract_s": 4181,
+    "rest_touch_cs": 2093,
+    "rest_below_cs": 2088,
+    "prog_paying_cs": 775,
+    "reward_qual_cs": 0,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 124,
+    "cancels": 112,
+    "markout30_c": 1.79,
+    "markout300_c": 0.62,
+    "net_paid": 0.93,
     "peak_unpaired_committed": 0.77,
     "hours": 9.48,
     "decisions": {
@@ -160,6 +217,25 @@
     "avg_cost": null,
     "avg_settle_value": null,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.0,
+     "OOS_28nov": 0.0
+    },
+    "rest_contract_s": 28483,
+    "rest_touch_cs": 330,
+    "rest_below_cs": 28153,
+    "prog_paying_cs": 11830,
+    "reward_qual_cs": 180,
+    "reward_theoretical_usd": 0.0004,
+    "reward_theoretical_haircut_usd": 0.0002,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 114,
+    "cancels": 109,
+    "markout30_c": null,
+    "markout300_c": null,
+    "net_paid": 0,
     "peak_unpaired_committed": 0.0,
     "hours": 9.48,
     "decisions": {
@@ -207,6 +283,25 @@
     "avg_cost": 0.475,
     "avg_settle_value": 0.5,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.0,
+     "OOS_28nov": 0.05
+    },
+    "rest_contract_s": 26635,
+    "rest_touch_cs": 2664,
+    "rest_below_cs": 23971,
+    "prog_paying_cs": 10216,
+    "reward_qual_cs": 285,
+    "reward_theoretical_usd": 0.0093,
+    "reward_theoretical_haircut_usd": 0.0046,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 156,
+    "cancels": 151,
+    "markout30_c": 0.5,
+    "markout300_c": -1.25,
+    "net_paid": 0.05,
     "peak_unpaired_committed": 0.73,
     "hours": 9.48,
     "decisions": {
@@ -255,6 +350,25 @@
     "avg_cost": 0.475,
     "avg_settle_value": 0.5,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.0,
+     "OOS_28nov": 0.01
+    },
+    "rest_contract_s": 5343,
+    "rest_touch_cs": 548,
+    "rest_below_cs": 4795,
+    "prog_paying_cs": 2059,
+    "reward_qual_cs": 57,
+    "reward_theoretical_usd": 0.002,
+    "reward_theoretical_haircut_usd": 0.001,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 156,
+    "cancels": 151,
+    "markout30_c": 0.5,
+    "markout300_c": -1.25,
+    "net_paid": 0.01,
     "peak_unpaired_committed": 0.146,
     "hours": 9.48,
     "decisions": {
@@ -303,6 +417,25 @@
     "avg_cost": 0.475,
     "avg_settle_value": 0.5,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.0,
+     "OOS_28nov": 0.0135
+    },
+    "rest_contract_s": 7109,
+    "rest_touch_cs": 824,
+    "rest_below_cs": 6286,
+    "prog_paying_cs": 3038,
+    "reward_qual_cs": 67,
+    "reward_theoretical_usd": 0.0024,
+    "reward_theoretical_haircut_usd": 0.0012,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 156,
+    "cancels": 151,
+    "markout30_c": 0.5,
+    "markout300_c": -1.25,
+    "net_paid": 0.0135,
     "peak_unpaired_committed": 0.1971,
     "hours": 9.48,
     "decisions": {
@@ -351,6 +484,25 @@
     "avg_cost": 0.49,
     "avg_settle_value": 0.0,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.0,
+     "OOS_28nov": -0.49
+    },
+    "rest_contract_s": 24497,
+    "rest_touch_cs": 3478,
+    "rest_below_cs": 21019,
+    "prog_paying_cs": 5437,
+    "reward_qual_cs": 738,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 233,
+    "cancels": 226,
+    "markout30_c": 4.0,
+    "markout300_c": -3.5,
+    "net_paid": -0.49,
     "peak_unpaired_committed": 0.49,
     "hours": 9.48,
     "decisions": {
@@ -399,6 +551,25 @@
     "avg_cost": 0.7237,
     "avg_settle_value": 0.5795,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.0,
+     "OOS_28nov": -0.7887
+    },
+    "rest_contract_s": 20865,
+    "rest_touch_cs": 14353,
+    "rest_below_cs": 6512,
+    "prog_paying_cs": 3651,
+    "reward_qual_cs": 255,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 184,
+    "cancels": 173,
+    "markout30_c": -0.63,
+    "markout300_c": -0.92,
+    "net_paid": -0.7887,
     "peak_unpaired_committed": 2.8630478260869565,
     "hours": 9.48,
     "decisions": {
@@ -447,6 +618,25 @@
     "avg_cost": 0.5471,
     "avg_settle_value": 0.5335,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": -0.4874,
+     "OOS_28nov": 0.2115
+    },
+    "rest_contract_s": 15700,
+    "rest_touch_cs": 11385,
+    "rest_below_cs": 4315,
+    "prog_paying_cs": 6536,
+    "reward_qual_cs": 3020,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 206,
+    "cancels": 183,
+    "markout30_c": -0.67,
+    "markout300_c": 0.7,
+    "net_paid": -0.276,
     "peak_unpaired_committed": 3.057968085106383,
     "hours": 9.48,
     "decisions": {
@@ -496,6 +686,25 @@
     "avg_cost": 0.49,
     "avg_settle_value": 0.0,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.0,
+     "OOS_28nov": -0.098
+    },
+    "rest_contract_s": 4899,
+    "rest_touch_cs": 696,
+    "rest_below_cs": 4204,
+    "prog_paying_cs": 1087,
+    "reward_qual_cs": 148,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 233,
+    "cancels": 226,
+    "markout30_c": 4.0,
+    "markout300_c": -3.5,
+    "net_paid": -0.098,
     "peak_unpaired_committed": 0.098,
     "hours": 9.48,
     "decisions": {
@@ -544,6 +753,25 @@
     "avg_cost": 0.5898,
     "avg_settle_value": 0.6,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": -0.095,
+     "OOS_28nov": 0.146
+    },
+    "rest_contract_s": 3751,
+    "rest_touch_cs": 2608,
+    "rest_below_cs": 1143,
+    "prog_paying_cs": 1517,
+    "reward_qual_cs": 613,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 280,
+    "cancels": 255,
+    "markout30_c": -0.66,
+    "markout300_c": 0.85,
+    "net_paid": 0.051,
     "peak_unpaired_committed": 1.223,
     "hours": 9.48,
     "decisions": {
@@ -595,6 +823,25 @@
     "avg_cost": 0.4687,
     "avg_settle_value": 0.5273,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 2.595,
+     "OOS_28nov": 0.625
+    },
+    "rest_contract_s": 35004,
+    "rest_touch_cs": 19357,
+    "rest_below_cs": 15647,
+    "prog_paying_cs": 11799,
+    "reward_qual_cs": 450,
+    "reward_theoretical_usd": 0.0093,
+    "reward_theoretical_haircut_usd": 0.0047,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 561,
+    "cancels": 526,
+    "markout30_c": 1.28,
+    "markout300_c": 2.55,
+    "net_paid": 3.22,
     "peak_unpaired_committed": 1.9808333333333332,
     "hours": 9.48,
     "decisions": {
@@ -633,6 +880,25 @@
     "avg_cost": 0.515,
     "avg_settle_value": 0.5556,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.005,
+     "OOS_28nov": 0.725
+    },
+    "rest_contract_s": 16071,
+    "rest_touch_cs": 8671,
+    "rest_below_cs": 7400,
+    "prog_paying_cs": 4909,
+    "reward_qual_cs": 9,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 409,
+    "cancels": 391,
+    "markout30_c": 2.97,
+    "markout300_c": 0.89,
+    "net_paid": 0.73,
     "peak_unpaired_committed": 1.425,
     "hours": 9.48,
     "decisions": {
@@ -678,6 +944,25 @@
     "avg_cost": 0.515,
     "avg_settle_value": 0.5556,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.005,
+     "OOS_28nov": 0.725
+    },
+    "rest_contract_s": 16071,
+    "rest_touch_cs": 8671,
+    "rest_below_cs": 7400,
+    "prog_paying_cs": 4909,
+    "reward_qual_cs": 9,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 409,
+    "cancels": 391,
+    "markout30_c": 2.97,
+    "markout300_c": 0.89,
+    "net_paid": 0.73,
     "peak_unpaired_committed": 1.425,
     "hours": 9.48,
     "decisions": {
@@ -724,6 +1009,25 @@
     "avg_cost": 0.84,
     "avg_settle_value": 1.0,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.16,
+     "OOS_28nov": 0.0
+    },
+    "rest_contract_s": 77078,
+    "rest_touch_cs": 774,
+    "rest_below_cs": 76303,
+    "prog_paying_cs": 32757,
+    "reward_qual_cs": 1095,
+    "reward_theoretical_usd": 0.0004,
+    "reward_theoretical_haircut_usd": 0.0002,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 405,
+    "cancels": 392,
+    "markout30_c": 5.5,
+    "markout300_c": 6.0,
+    "net_paid": 0.16,
     "peak_unpaired_committed": 0.84,
     "hours": 9.48,
     "decisions": {
@@ -746,7 +1050,7 @@
     "markets": 2,
     "fills": 3,
     "contracts": 3.0,
-    "orders": 479,
+    "orders": 469,
     "fill_rate": 0.006,
     "pairs": 1.0,
     "unpaired": 1.0,
@@ -771,6 +1075,25 @@
     "avg_cost": 0.6033,
     "avg_settle_value": 0.6667,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.16,
+     "OOS_28nov": 0.03
+    },
+    "rest_contract_s": 75379,
+    "rest_touch_cs": 2320,
+    "rest_below_cs": 73059,
+    "prog_paying_cs": 30476,
+    "reward_qual_cs": 867,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 469,
+    "cancels": 455,
+    "markout30_c": 1.17,
+    "markout300_c": -6.0,
+    "net_paid": 0.19,
     "peak_unpaired_committed": 0.84,
     "hours": 9.48,
     "decisions": {
@@ -779,14 +1102,15 @@
      "bb_acq_favorite_set": 148,
      "bb_acq:acq_favorite:not_favored": 342200,
      "bb_refused:guard": 399948,
-     "bb_refused:no_slot": 255241,
-     "bb_refused:acq": 11565,
+     "bb_refused:no_slot": 255228,
+     "bb_refused:acq": 11532,
      "bb_acq_favorite_flip": 204,
-     "bb_acq_depth": 26281,
-     "bb_refused:pause": 1376,
-     "bb_cancel:acq_simple:reprice_up": 124,
-     "bb_refused:edge": 1028,
+     "bb_acq_depth": 26327,
+     "bb_refused:pause": 1381,
+     "bb_cancel:acq_simple:reprice_up": 119,
      "bb_cancel:acq_depth:above_admissible": 16,
+     "bb_refused:loss_stop": 26,
+     "bb_refused:edge": 1028,
      "bb_acq:acq_favorite:no_favorite": 10920,
      "bb_pairing_depth": 70
     }
@@ -820,6 +1144,25 @@
     "avg_cost": 0.6033,
     "avg_settle_value": 0.6667,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.032,
+     "OOS_28nov": 0.006
+    },
+    "rest_contract_s": 15111,
+    "rest_touch_cs": 472,
+    "rest_below_cs": 14640,
+    "prog_paying_cs": 6099,
+    "reward_qual_cs": 173,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 479,
+    "cancels": 466,
+    "markout30_c": 1.17,
+    "markout300_c": -6.0,
+    "net_paid": 0.038,
     "peak_unpaired_committed": 0.168,
     "hours": 9.48,
     "decisions": {
@@ -869,6 +1212,25 @@
     "avg_cost": 0.5675,
     "avg_settle_value": 0.6162,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.0368,
+     "OOS_28nov": 0.0114
+    },
+    "rest_contract_s": 20423,
+    "rest_touch_cs": 719,
+    "rest_below_cs": 19704,
+    "prog_paying_cs": 8921,
+    "reward_qual_cs": 260,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 479,
+    "cancels": 466,
+    "markout30_c": 0.51,
+    "markout300_c": -7.82,
+    "net_paid": 0.0482,
     "peak_unpaired_committed": 0.1957,
     "hours": 9.48,
     "decisions": {
@@ -893,8 +1255,8 @@
     "markets": 5,
     "fills": 12,
     "contracts": 11.35,
-    "orders": 625,
-    "fill_rate": 0.019,
+    "orders": 609,
+    "fill_rate": 0.02,
     "pairs": 4.0,
     "unpaired": 3.35,
     "pair_pnl": 0.24,
@@ -918,6 +1280,25 @@
     "avg_cost": 0.5572,
     "avg_settle_value": 0.5595,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.0,
+     "OOS_28nov": 0.0258
+    },
+    "rest_contract_s": 71548,
+    "rest_touch_cs": 14079,
+    "rest_below_cs": 57469,
+    "prog_paying_cs": 26177,
+    "reward_qual_cs": 3635,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 609,
+    "cancels": 588,
+    "markout30_c": 0.74,
+    "markout300_c": -0.69,
+    "net_paid": 0.0257,
     "peak_unpaired_committed": 3.69425,
     "hours": 9.48,
     "decisions": {
@@ -929,112 +1310,151 @@
      "bb_acq_favorite_flip": 204,
      "bb_acq_depth": 24260,
      "bb_refused:acq": 32846,
-     "bb_cancel:acq_depth:above_admissible": 202,
-     "bb_cancel:acq_simple:reprice_up": 227,
+     "bb_cancel:acq_depth:above_admissible": 195,
+     "bb_cancel:acq_simple:reprice_up": 224,
      "bb_refused:pause": 3164,
-     "bb_refused:edge": 1913,
+     "bb_refused:edge": 1903,
+     "bb_refused:loss_stop": 158,
      "bb_acq:acq_favorite:no_favorite": 10920,
      "bb_cancel:acquisition:acq_favorite:not_favored": 5,
      "bb_pairing_depth": 361
     }
    },
    "relaxed, min edge 0.005": {
-    "markets": 8,
-    "fills": 15,
-    "contracts": 12.47,
-    "orders": 400,
-    "fill_rate": 0.037,
-    "pairs": 2.0,
-    "unpaired": 8.47,
-    "pair_pnl": 0.1,
-    "residual_pnl": -3.6364,
-    "settled": -3.5364,
+    "markets": 7,
+    "fills": 24,
+    "contracts": 21.43,
+    "orders": 493,
+    "fill_rate": 0.049,
+    "pairs": 7.0,
+    "unpaired": 7.43,
+    "pair_pnl": 0.0241,
+    "residual_pnl": -1.2745,
+    "settled": -1.2504,
     "settled_ci90": [
-     -5.849,
-     -1.1654
+     -3.6822000000000004,
+     1.174
     ],
-    "diff_vs_B": -6.7564,
+    "diff_vs_B": -4.4704,
     "diff_vs_B_ci90": [
-     -9.5584,
-     -3.9737999999999998
+     -7.4958,
+     -1.7282
     ],
-    "diff_vs_fav": -4.2664,
+    "diff_vs_fav": -1.9804,
     "diff_vs_fav_ci90": [
-     -7.318,
-     -1.1874
+     -4.9044,
+     0.6631999999999998
     ],
-    "max_drawdown": -3.5364,
-    "avg_cost": 0.6413,
-    "avg_settle_value": 0.3577,
-    "loss_stop_steps": 693,
-    "peak_unpaired_committed": 5.1004,
+    "max_drawdown": -1.4304,
+    "avg_cost": 0.588,
+    "avg_settle_value": 0.5296,
+    "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": -0.996,
+     "OOS_28nov": -0.2544
+    },
+    "rest_contract_s": 73321,
+    "rest_touch_cs": 42259,
+    "rest_below_cs": 31062,
+    "prog_paying_cs": 23316,
+    "reward_qual_cs": 7407,
+    "reward_theoretical_usd": 0.0001,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 493,
+    "cancels": 462,
+    "markout30_c": -0.37,
+    "markout300_c": 0.04,
+    "net_paid": -1.2504,
+    "peak_unpaired_committed": 4.6285277258566975,
     "hours": 9.48,
     "decisions": {
-     "bb_acq:acq_favorite:no_fair": 85650,
-     "bb_refused:no_fair": 85378,
+     "bb_acq:acq_favorite:no_fair": 85583,
+     "bb_refused:no_fair": 85358,
      "bb_acq_favorite_set": 148,
-     "bb_acq:acq_favorite:not_favored": 342128,
-     "bb_refused:no_slot": 633842,
+     "bb_acq:acq_favorite:not_favored": 341512,
+     "bb_refused:no_slot": 632144,
      "bb_acq_favorite_flip": 204,
-     "bb_acq_depth": 10993,
-     "bb_refused:acq": 30035,
-     "bb_cancel:acq_depth:above_admissible": 104,
-     "bb_cancel:acq_simple:reprice_up": 129,
-     "bb_refused:pause": 3276,
-     "bb_refused:edge": 1565,
-     "bb_pairing_depth": 904,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 4,
-     "bb_acq:acq_favorite:no_favorite": 10920,
-     "bb_refused:loss_stop": 5
+     "bb_acq_depth": 10908,
+     "bb_refused:acq": 30455,
+     "bb_cancel:acq_depth:above_admissible": 130,
+     "bb_cancel:acq_simple:reprice_up": 158,
+     "bb_refused:pause": 3130,
+     "bb_refused:edge": 2306,
+     "bb_refused:loss_stop": 111,
+     "bb_pairing_depth": 670,
+     "bb_cancel:acquisition:acq_favorite:not_favored": 3,
+     "bb_acq:acq_favorite:no_favorite": 10920
     }
    },
    "relaxed, min edge 0": {
-    "markets": 11,
-    "fills": 35,
-    "contracts": 30.59,
-    "orders": 345,
-    "fill_rate": 0.101,
-    "pairs": 8.77,
-    "unpaired": 13.05,
-    "pair_pnl": 0.0229,
-    "residual_pnl": -3.7044,
-    "settled": -3.6815,
+    "markets": 12,
+    "fills": 40,
+    "contracts": 35.55,
+    "orders": 392,
+    "fill_rate": 0.102,
+    "pairs": 10.8,
+    "unpaired": 13.95,
+    "pair_pnl": 0.1153,
+    "residual_pnl": -2.2042,
+    "settled": -2.0889,
     "settled_ci90": [
-     -6.5771500000000005,
-     -0.6910000000000001
+     -4.9122,
+     0.52765
     ],
-    "diff_vs_B": -6.9015,
+    "diff_vs_B": -5.3089,
     "diff_vs_B_ci90": [
-     -10.2624,
-     -3.5667
+     -8.6923,
+     -2.1475999999999997
     ],
-    "diff_vs_fav": -4.4115,
+    "diff_vs_fav": -2.8189,
     "diff_vs_fav_ci90": [
-     -7.68975,
-     -1.1945999999999999
+     -5.88385,
+     0.2085500000000001
     ],
-    "max_drawdown": -3.6815,
-    "avg_cost": 0.6006,
-    "avg_settle_value": 0.4802,
-    "loss_stop_steps": 58487,
-    "peak_unpaired_committed": 7.041143023255814,
+    "max_drawdown": -2.4124,
+    "avg_cost": 0.5865,
+    "avg_settle_value": 0.5277,
+    "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": -1.9874,
+     "OOS_28nov": -0.1015
+    },
+    "rest_contract_s": 61758,
+    "rest_touch_cs": 45361,
+    "rest_below_cs": 16397,
+    "prog_paying_cs": 20562,
+    "reward_qual_cs": 9218,
+    "reward_theoretical_usd": 0.0001,
+    "reward_theoretical_haircut_usd": 0.0001,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 392,
+    "cancels": 343,
+    "markout30_c": -0.52,
+    "markout300_c": 0.01,
+    "net_paid": -2.0889,
+    "peak_unpaired_committed": 6.990973513513514,
     "hours": 9.48,
     "decisions": {
-     "bb_acq:acq_favorite:no_fair": 85482,
-     "bb_refused:no_fair": 84954,
+     "bb_acq:acq_favorite:no_fair": 85622,
+     "bb_refused:no_fair": 85117,
      "bb_acq_favorite_set": 148,
-     "bb_acq:acq_favorite:not_favored": 341672,
-     "bb_refused:no_slot": 635682,
+     "bb_acq:acq_favorite:not_favored": 341965,
+     "bb_refused:no_slot": 634438,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 27519,
-     "bb_acq_depth": 3921,
-     "bb_cancel:acq_depth:above_admissible": 63,
-     "bb_cancel:acq_simple:reprice_up": 90,
-     "bb_refused:pause": 4646,
-     "bb_refused:edge": 1925,
-     "bb_pairing_depth": 2300,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 8,
-     "bb_refused:loss_stop": 2022,
+     "bb_refused:acq": 28371,
+     "bb_acq_depth": 4182,
+     "bb_cancel:acq_depth:above_admissible": 71,
+     "bb_cancel:acq_simple:reprice_up": 103,
+     "bb_refused:pause": 4178,
+     "bb_refused:edge": 2168,
+     "bb_refused:loss_stop": 532,
+     "bb_pairing_depth": 2340,
+     "bb_cancel:acquisition:acq_favorite:not_favored": 10,
      "bb_acq:acq_favorite:no_favorite": 10920
     }
    },
@@ -1067,6 +1487,25 @@
     "avg_cost": 0.5932,
     "avg_settle_value": 0.6364,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": 0.0,
+     "OOS_28nov": 0.095
+    },
+    "rest_contract_s": 15577,
+    "rest_touch_cs": 2917,
+    "rest_below_cs": 12660,
+    "prog_paying_cs": 6286,
+    "reward_qual_cs": 898,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 672,
+    "cancels": 652,
+    "markout30_c": 0.45,
+    "markout300_c": -0.0,
+    "net_paid": 0.095,
     "peak_unpaired_committed": 0.945,
     "hours": 9.48,
     "decisions": {
@@ -1116,6 +1555,25 @@
     "avg_cost": 0.6443,
     "avg_settle_value": 0.5226,
     "loss_stop_steps": 0,
+    "settled_per_set": {
+     "IS_21nov": -1.0183,
+     "OOS_28nov": -0.5166
+    },
+    "rest_contract_s": 15022,
+    "rest_touch_cs": 10668,
+    "rest_below_cs": 4355,
+    "prog_paying_cs": 4883,
+    "reward_qual_cs": 2251,
+    "reward_theoretical_usd": 0.0,
+    "reward_theoretical_haircut_usd": 0.0,
+    "reward_paid_usd": 0.0,
+    "rebates_usd": 0.0,
+    "fees_usd": 0.0,
+    "orders_placed": 562,
+    "cancels": 499,
+    "markout30_c": 0.14,
+    "markout300_c": -0.88,
+    "net_paid": -1.5349,
     "peak_unpaired_committed": 3.928344680851064,
     "hours": 9.48,
     "decisions": {
@@ -2260,6 +2718,14 @@
      1.0,
      1795306198.82
     ]
+   ],
+   "IS_21nov|aec-nhl-phi-mon-2026-11-21": [
+    [
+     "NO",
+     0.59,
+     1.0,
+     1795305699.53
+    ]
    ]
   },
   "3|relaxed, min edge 0.01, clip 0.2|IS_21nov": {},
@@ -2663,26 +3129,26 @@
    ]
   },
   "3|relaxed, min edge 0.005|OOS_28nov": {
-   "OOS_28nov|aec-cfb-grmbst-south-2026-11-28": [
+   "OOS_28nov|aec-cfb-cmich-ballst-2026-11-28": [
     [
      "YES",
-     0.6,
+     0.82,
      1.0,
-     1795895070.75
+     1795894890.71
     ]
    ],
-   "OOS_28nov|aec-cfb-kanst-iowast-2026-11-28": [
+   "OOS_28nov|aec-cfb-marsh-lamon-2026-11-28": [
     [
-     "NO",
-     0.77,
+     "YES",
+     0.83,
      1.0,
-     1795893969.54
+     1795897260.72
     ],
     [
-     "NO",
-     0.7,
-     0.32,
-     1795894089.51
+     "YES",
+     0.92,
+     0.18,
+     1795898556.31
     ]
    ],
    "OOS_28nov|aec-cbb-semst-umkc-2026-11-28": [
@@ -2714,45 +3180,97 @@
    "OOS_28nov|aec-cfb-sc-clmsn-2026-11-28": [
     [
      "YES",
-     0.74,
+     0.61,
      1.0,
-     1795905666.66
+     1795897893.23
+    ],
+    [
+     "NO",
+     0.36,
+     1.0,
+     1795897953.27
+    ],
+    [
+     "YES",
+     0.69,
+     1.0,
+     1795898253.24
+    ],
+    [
+     "NO",
+     0.31,
+     1.0,
+     1795898283.29
+    ],
+    [
+     "YES",
+     0.54,
+     1.0,
+     1795900331.15
+    ],
+    [
+     "NO",
+     0.355,
+     1.0,
+     1795901267.15
+    ],
+    [
+     "YES",
+     0.72,
+     1.0,
+     1795901477.0
+    ],
+    [
+     "NO",
+     0.275,
+     1.0,
+     1795901506.94
     ],
     [
      "YES",
      0.74,
-     0.35,
+     1.0,
+     1795901990.09
+    ],
+    [
+     "NO",
+     0.255,
+     1.0,
+     1795903255.76
+    ],
+    [
+     "YES",
+     0.91,
+     1.0,
+     1795905003.43
+    ],
+    [
+     "YES",
+     0.74,
+     0.42,
      1795905696.62
     ]
    ],
-   "OOS_28nov|aec-cbb-ntx-boise-2026-11-28": [
-    [
-     "NO",
-     0.87,
-     1.0,
-     1795902977.2
-    ],
-    [
-     "NO",
-     0.91,
-     0.14,
-     1795903309.73
-    ]
-   ],
-   "OOS_28nov|aec-cfb-tulane-sfl-2026-11-28": [
+   "OOS_28nov|aec-cfb-usc-ucla-2026-11-28": [
     [
      "YES",
-     0.65,
+     0.84,
      1.0,
-     1795906248.58
+     1795900817.15
+    ],
+    [
+     "YES",
+     0.9,
+     0.17,
+     1795901540.07
     ]
    ],
-   "OOS_28nov|aec-cfb-okl-missr-2026-11-28": [
+   "OOS_28nov|aec-cfb-uab-ntx-2026-11-28": [
     [
      "NO",
-     0.86,
+     0.82,
      1.0,
-     1795906167.57
+     1795906350.59
     ]
    ]
   },
@@ -2801,18 +3319,18 @@
      1795891969.09
     ]
    ],
-   "OOS_28nov|aec-cfb-idhst-ndak-2026-11-28": [
+   "OOS_28nov|aec-cfb-marsh-lamon-2026-11-28": [
     [
-     "NO",
-     0.635,
+     "YES",
+     0.83,
      1.0,
-     1795896420.64
+     1795897260.72
     ],
     [
-     "NO",
-     0.81,
-     0.45,
-     1795896873.76
+     "YES",
+     0.92,
+     0.18,
+     1795898556.31
     ]
    ],
    "OOS_28nov|aec-cfb-kanst-iowast-2026-11-28": [
@@ -2844,15 +3362,27 @@
     ],
     [
      "NO",
-     0.7,
+     0.63,
      1.0,
-     1795898967.27
+     1795900418.19
     ],
     [
      "YES",
-     0.35,
+     0.37,
      1.0,
-     1795901774.04
+     1795900478.18
+    ],
+    [
+     "NO",
+     0.54,
+     1.0,
+     1795902590.17
+    ],
+    [
+     "YES",
+     0.39,
+     1.0,
+     1795902830.28
     ],
     [
      "NO",
@@ -2864,33 +3394,59 @@
    "OOS_28nov|aec-cfb-sc-clmsn-2026-11-28": [
     [
      "YES",
-     0.735,
+     0.745,
      1.0,
-     1795902503.17
+     1795905666.66
     ],
     [
      "YES",
-     0.73,
-     0.36,
-     1795902923.2
+     0.74,
+     0.34,
+     1795905696.62
+    ]
+   ],
+   "OOS_28nov|aec-cfb-vir-vtech-2026-11-28": [
+    [
+     "YES",
+     0.705,
+     1.0,
+     1795900739.2
     ],
     [
      "NO",
-     0.23,
-     1.36,
-     1795903918.85
-    ],
-    [
-     "YES",
-     0.91,
+     0.265,
      1.0,
-     1795905003.43
+     1795900949.18
     ],
     [
      "YES",
-     0.915,
-     0.22,
-     1795905243.58
+     0.775,
+     1.0,
+     1795901159.17
+    ],
+    [
+     "YES",
+     0.605,
+     0.39,
+     1795902215.11
+    ],
+    [
+     "NO",
+     0.25,
+     1.39,
+     1795904659.89
+    ],
+    [
+     "YES",
+     0.835,
+     1.0,
+     1795905504.5
+    ],
+    [
+     "YES",
+     0.825,
+     0.31,
+     1795905534.61
     ]
    ],
    "OOS_28nov|aec-cbb-ntx-boise-2026-11-28": [
@@ -2907,26 +3463,12 @@
      1795903309.73
     ]
    ],
-   "OOS_28nov|aec-cfb-smu-stan-2026-11-28": [
-    [
-     "YES",
-     0.795,
-     1.0,
-     1795905705.65
-    ],
-    [
-     "YES",
-     0.76,
-     0.26,
-     1795905885.6
-    ]
-   ],
-   "OOS_28nov|aec-cfb-okl-missr-2026-11-28": [
+   "OOS_28nov|aec-cfb-cin-byu-2026-11-28": [
     [
      "NO",
-     0.86,
+     0.87,
      1.0,
-     1795906167.57
+     1795905012.5
     ]
    ]
   },

@@ -72,23 +72,79 @@ VARIANTS = collections.OrderedDict([
 ])
 
 
+PROGRAMS = "data/pmus/incentives_2026-11-27/active_programs.json.gz"
+_PROG = None
+
+
+def programs():
+    """Liquidity programmes (venue /v1/incentives snapshot 27 Nov 19:50Z,
+    in the repo): covers 44 of the 84 28 Nov markets, none of 21 Nov."""
+    global _PROG
+    if _PROG is None:
+        import gzip
+        from src import pmus_sports_rewards as RW
+        raw = json.load(gzip.open(PROGRAMS))["programs"]
+        _PROG = RW.build_program_map({r["marketSlug"]: r for r in raw})
+    return _PROG
+
+
+def fair_series(frames, flip, max_age=20.0):
+    """[(t, YES fair)] from the recorded intl book, as the replay reads it."""
+    out = []
+    for f in frames:
+        if f.get("ib") is None or f.get("ia") is None or \
+                f["ia"] <= f["ib"] or f.get("ti") is None or \
+                abs(f["t"] - float(f["ti"])) > max_age:
+            continue
+        m = (f["ib"] + f["ia"]) / 2
+        out.append((f["t"], float(1 - m if flip else m)))
+    return out
+
+
+def markout(series, t, side, px, h):
+    """fair(side) at the first fresh reading >= t + h, minus the price
+    paid (per contract; > 0 = bought below the later fair). None when the
+    tape has no reading within 60 s after t + h."""
+    import bisect
+    i = bisect.bisect_left(series, (t + h, -1.0))
+    if i >= len(series) or series[i][0] - (t + h) > 60.0:
+        return None
+    y = series[i][1]
+    return (y if side == "YES" else 1.0 - y) - px
+
+
 def job(a):
     name, var, slots = a
     pol = VARIANTS[var]
     sim = dict(SCM.LIVE_SIM, max_markets=slots, ladder_levels=1,
                campaign_usd="60", open_pace_per_min=3, activity_s=900.0,
                pauses=True, keep_fills=True, loss_stop_usd="3",
-               bb_min_qty="0.01")
+               bb_min_qty="0.01", measure=True, programs=programs())
     B.PRODUCTION_CFG["residual_cap_usd"] = "1"
     d = SCM.load(name)
     meta = d[1]
     r = SCM.run(d, pol, sim, "queue")
     s = SCM.summary(r)
     mk = {}
+    tot = collections.Counter()
+    for x in r["rows"]:
+        for k_, v_ in (x.get("measure") or {}).items():
+            tot[k_] += v_
+        tot["placed"] += int(x["decisions"].get("placed", 0))
+        tot["cancels"] += int(x.get("cancels") or 0)
+        tot["pnl"] += float(x["trading_pnl"] or 0)
     for x in r["rows"]:
         fl = x.get("fill_list") or []
         if not fl:
             continue
+        ser = fair_series(d[0][x["slug"]], meta[x["slug"]]["flip"])
+        for h in (30, 300):
+            for f in fl:
+                mo = markout(ser, float(f["t"]), f["side"], float(f["px"]),
+                             h)
+                if mo is not None:
+                    tot["mo%d_q" % h] += float(f["qty"])
+                    tot["mo%d_usd" % h] += mo * float(f["qty"])
         oy = (meta.get(x["slug"]) or {}).get("outcome_yes")
         val = sum(float(f["qty"]) * (1.0 if (oy == 1) == (f["side"] == "YES")
                                      else 0.0) for f in fl)
@@ -116,7 +172,7 @@ def job(a):
                                      "bb_cancel:acq", "bb_refused"))})
     return dict(set=name, var=var, slots=slots, mk=mk, placed=placed,
                 stop=stop, hours=float(SCM.hours(d)),
-                unp_peak=s["unp_peak"], dec=dict(dec))
+                unp_peak=s["unp_peak"], dec=dict(dec), tot=dict(tot))
 
 
 def boot(vals, n=4000, seed=4):
@@ -141,7 +197,9 @@ def drawdown(m):
 def table(res, slots):
     V = collections.OrderedDict((v, dict(mk={}, placed=0, hours=0.0,
                                          unp_peak=0.0, stop=0,
-                                         dec=collections.Counter()))
+                                         dec=collections.Counter(),
+                                         tot=collections.Counter(),
+                                         per_set={}))
                                 for v in VARIANTS)
     for r in res:
         if r["slots"] != slots:
@@ -152,6 +210,9 @@ def table(res, slots):
         a["hours"] += r["hours"]
         a["stop"] += r["stop"]
         a["dec"].update(r["dec"])
+        a["tot"].update(r.get("tot") or {})
+        a["per_set"][r["set"]] = round((r.get("tot") or {}).get("pnl", 0.0),
+                                       4)
         a["unp_peak"] = max(a["unp_peak"], r["unp_peak"])
     base = V["Route B"]["mk"]
     prod = V["favorite (production), single-level model"]["mk"]
@@ -183,6 +244,26 @@ def table(res, slots):
             avg_settle_value=round(sum(x["value"] for x in m) / q, 4)
             if q else None,
             loss_stop_steps=a["stop"],
+            settled_per_set=a["per_set"],
+            rest_contract_s=round(a["tot"]["rest_cs"]),
+            rest_touch_cs=round(a["tot"]["touch_cs"]),
+            rest_below_cs=round(a["tot"]["below_cs"]),
+            prog_paying_cs=round(a["tot"]["prog_paying_cs"]),
+            reward_qual_cs=round(a["tot"]["qual_cs"]),
+            reward_theoretical_usd=round(a["tot"]["theo_usd"], 4),
+            reward_theoretical_haircut_usd=round(
+                a["tot"]["theo_usd"] * 0.5, 4),
+            reward_paid_usd=0.0,
+            rebates_usd=0.0, fees_usd=0.0,
+            orders_placed=int(a["tot"]["placed"]),
+            cancels=int(a["tot"]["cancels"]),
+            markout30_c=round(100 * a["tot"]["mo30_usd"] /
+                              a["tot"]["mo30_q"], 2)
+            if a["tot"]["mo30_q"] else None,
+            markout300_c=round(100 * a["tot"]["mo300_usd"] /
+                               a["tot"]["mo300_q"], 2)
+            if a["tot"]["mo300_q"] else None,
+            net_paid=round(pnl, 4),
             peak_unpaired_committed=a["unp_peak"],
             hours=round(a["hours"], 2), decisions=dict(a["dec"]))
     return rows
@@ -217,6 +298,25 @@ def main():
                       r["diff_vs_fav_ci90"][0], r["diff_vs_fav_ci90"][1],
                       r["max_drawdown"], r["avg_cost"],
                       r["avg_settle_value"]))
+        print("\n#### %d slot(s): economics columns -- SIMULATED; rewards "
+              "THEORETICAL (no PAID rows exist for these markets)\n" % s)
+        print("| Row | Pair edge | Residual | Settled 21 / 28 Nov | Rest "
+              "c-s (touch / below) | Prog-paying c-s | Qualifying c-s | "
+              "Theo. reward (x0.5) | Orders / cancels | Markout 30 s / "
+              "5 min (c) | Net (trading + PAID) |")
+        print("|" + "---|" * 11)
+        for v, r in rows.items():
+            ps = r["settled_per_set"]
+            print("| %s | %+.2f | %+.2f | %+.2f / %+.2f | %d (%d / %d) | "
+                  "%d | %d | %.3f (%.3f) | %d / %d | %s / %s | %+.2f |" % (
+                      v, r["pair_pnl"], r["residual_pnl"],
+                      ps.get("IS_21nov", 0.0), ps.get("OOS_28nov", 0.0),
+                      r["rest_contract_s"], r["rest_touch_cs"],
+                      r["rest_below_cs"], r["prog_paying_cs"],
+                      r["reward_qual_cs"], r["reward_theoretical_usd"],
+                      r["reward_theoretical_haircut_usd"],
+                      r["orders_placed"], r["cancels"], r["markout30_c"],
+                      r["markout300_c"], r["net_paid"]))
     for r in res:
         out["fills"]["%s|%s|%s" % (r["slots"], r["var"], r["set"])] = {
             k: x["fl"] for k, x in r["mk"].items()}

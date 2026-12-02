@@ -828,10 +828,70 @@ class Market:
         self._replace(targets, t)
 
     # ------------------------------------------------ PMUS_BEST_BID_MODE
+    def _stop_refuses(self, s: str, px: D, q: D, targets: Mapping) -> bool:
+        """Engine final_gate campaign stop counting resting bids, WITH the
+        new bid: refused when the campaign worst case (settled results +
+        filled worst + resting worst, set by run() as stop_room = worst +
+        stop) minus this bid's worst add is <= 0. No stop -> False."""
+        room = getattr(self, "stop_room", None)
+        if room is None:
+            return False
+        legs = [(tg["side"], tg["px"], D(str(tg["qty"])))
+                for tg in targets.values()]
+        add = RN1.resting_loss_add(self.pos, legs + [(s, px, q)]) - \
+            RN1.resting_loss_add(self.pos, legs)
+        if room - add <= 0:
+            self.decisions["bb_refused:loss_stop"] += 1
+            return True
+        return False
+
+    def _measure(self, f: dict, dt: float) -> None:
+        """MEASUREMENT ONLY (sim "measure"): resting contract-seconds (at
+        the touch / below it) and THEORETICAL reward qualification of the
+        resting orders against the market's liquidity programme (sim
+        "programs": {slug: build_program_map row}) with
+        src.pmus_sports_rewards.resting_qualification on the recorded
+        book (our orders added, not in it). Changes nothing."""
+        if dt <= 0 or not self.orders:
+            return
+        mm = self.__dict__.setdefault("meas", defaultdict(float))
+        touch = {"YES": f["yes_bid"], "NO": ONE - f["yes_ask"]}
+        own = {"YES": [], "NO": []}
+        for o in self.orders.values():
+            q = float(o["left"])
+            if q <= 0:
+                continue
+            mm["rest_cs"] += q * dt
+            mm["touch_cs" if o["px"] >= touch[o["side"]] else
+               "below_cs"] += q * dt
+            own[o["side"]].append((float(o["px"]), q))
+        prog = (self.sim.get("programs") or {}).get(self.slug)
+        if not prog:
+            return
+        from src import pmus_sports_rewards as RW
+        per = RW.paying_period(prog, now=f["t"])
+        if per is None:
+            mm["prog_not_paying_cs"] += sum(q for _p, q in own["YES"] +
+                                            own["NO"]) * dt
+            return
+        bl = f.get("bl") or [(f["yes_bid"], f.get("bid_q") or 0)]
+        al = f.get("al") or [(f["yes_ask"], f.get("ask_q") or 0)]
+        book = {"bids": [{"px": float(p_), "qty": float(q_)} for p_, q_ in bl],
+                "offers": [{"px": float(p_), "qty": float(q_)}
+                           for p_, q_ in al]}
+        rq = RW.resting_qualification(book, per, [], [], float(self.tick),
+                                      add_yes=own["YES"], add_no=own["NO"])
+        mm["prog_paying_cs"] += sum(q for _p, q in own["YES"] +
+                                    own["NO"]) * dt
+        mm["qual_cs"] += float(rq["qualifying_qty"]) * dt
+        mm["theo_usd"] += float(rq["rate_usd_s"]) * dt
+
     def _bb_reward_time(self, f: dict, dt: float) -> None:
         """THEORETICAL qualifying time: resting contract-seconds within
         bb_reward_band of the venue mid (no reward dollars: none are
         verified)."""
+        if self.sim.get("measure"):
+            self._measure(f, dt)
         band = D(str(self.policy.get("bb_reward_band", "0.03")))
         vm = (f["yes_bid"] + f["yes_ask"]) / 2
         q = ZERO
@@ -981,6 +1041,8 @@ class Market:
                     q = min(q, D(int(self.policy.get("bb_acq_clip", 1))))
                 if q < 1:
                     self.decisions["bb_market_caps"] += 1
+                    continue
+                if self._stop_refuses(s, px, q, targets):
                     continue
                 while slot in used:
                     slot += 1
@@ -1379,6 +1441,8 @@ class Market:
                 if q <= 0:
                     self.decisions["bb_market_caps"] += 1
                     continue
+                if self._stop_refuses(s, px, q, targets):
+                    continue
                 targets[(s, 0)] = {"side": s, "px": px, "qty": q,
                                    "role": "extend" if self.pos[s] >
                                    self.pos[o_] else "open", "level": 0}
@@ -1396,6 +1460,8 @@ class Market:
                 q = min(q, D(int(self.policy.get("bb_acq_clip", 1))))
             if q < 1:
                 self.decisions["bb_market_caps"] += 1
+                continue
+            if self._stop_refuses(s, px, q, targets):
                 continue
             targets[(s, 0)] = {"side": s, "px": px, "qty": q,
                                "role": "extend" if self.pos[s] >
@@ -1801,6 +1867,8 @@ class Market:
                 str(matched_pnl + (resid_pnl or ZERO)),
                 "decisions": dict(self.decisions),
                 "cancels": self.cancels,
+                **({"measure": dict(getattr(self, "meas", {}) or {})}
+                   if self.sim.get("measure") else {}),
                 "stale_fills": self.stale_fills,
                 **({"fill_list": list(self.fills)}
                    if self.sim.get("keep_fills") else {})}
@@ -2114,8 +2182,9 @@ def run(frames_by_slug: Mapping[str, List[dict]],
                 stop_real += D(mk[sl_].result()["trading_pnl"] or "0")
                 stop_open.pop(sl_, None)
             stop_open[slug] = _worst_of(m)
-            m.loss_stopped = stop_real + sum(stop_open.values(), ZERO) <= \
-                -stop_usd
+            m.stop_room = stop_real + sum(stop_open.values(), ZERO) + \
+                stop_usd
+            m.loss_stopped = m.stop_room <= 0
             if m.loss_stopped:
                 m.decisions["loss_stop_steps"] += 1
         m.decide(f, meta[slug]["flip"])

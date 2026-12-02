@@ -781,3 +781,28 @@ def test_restart_with_fractional_resting_and_position(bb, monkeypatch):
         e2.step_market(SLUG)
     assert D(str(e2.b.m(SLUG)["pos"]["YES"])) == D("0.72")
     assert _committed(e2)["unmatched"] <= D("1.00")
+
+
+# ------------------------------------- replay: campaign stop with the new bid
+def test_replay_stop_counts_the_new_bid_like_final_gate():
+    """Replay fix (2 Dec): the campaign stop counting resting bids is judged
+    WITH the new bid's worst add, as final_gate does (extra=the order);
+    before, a bid could take the worst case past the stop."""
+    from src import pmus_directional_backtest as B
+    m = B.Market("aec-x", D("0.01"), 1, {"best_bid": True}, dict(
+        B.SIM_DEFAULTS))
+    assert m._stop_refuses("YES", D("0.50"), D(1), {}) is False   # no stop
+    m.stop_room = D("0.60")
+    assert m._stop_refuses("YES", D("0.50"), D(1), {}) is False
+    m.stop_room = D("0.50")                         # 0.50 - 0.50 <= 0
+    assert m._stop_refuses("YES", D("0.50"), D(1), {}) is True
+    # a bid that pairs held inventory adds no worst case
+    m.pos = {"YES": D(0), "NO": D(1)}
+    assert m._stop_refuses("YES", D("0.45"), D(1), {}) is False
+    # the planned bids are counted: an opposite NO bid next to a planned
+    # YES bid adds only the increase of the worst outcome (0.50 - 0.45)
+    m.pos = {"YES": D(0), "NO": D(0)}
+    m.stop_room = D("0.06")
+    tg = {("YES", 0): {"side": "YES", "px": D("0.45"), "qty": D(1)}}
+    assert m._stop_refuses("NO", D("0.50"), D(1), tg) is False
+    assert m._stop_refuses("NO", D("0.50"), D(1), {}) is True
