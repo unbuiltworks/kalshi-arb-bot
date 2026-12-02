@@ -8368,10 +8368,16 @@ class Engine:
         except Exception as exc:                         # noqa: BLE001
             v = {"ok": False, "reason": "ACCOUNT_RISK_ERROR:%s"
                  % type(exc).__name__}
-        prev = (hit[1] if hit else {}).get("reason", "init")
-        if v.get("reason") != prev:
+        # RELIABILITY 2026-12-02: `why` (the PUBLISHER's own reason behind
+        # ACCOUNT_RISK_SAYS_UNREADABLE, e.g. UNRESOLVED_COST_BASIS:2) and
+        # `last_error` are logged, and a change of either is a new line.
+        # Reporting only: the verdict is untouched.
+        _p = hit[1] if hit else {}
+        prev = (_p.get("reason", "init"), _p.get("why"))
+        if (v.get("reason"), v.get("why")) != prev:
             log("ACCOUNT_RISK", **{k: v.get(k) for k in (
-                "ok", "reason", "utc_day_realized_usd", "daily_halt_usd",
+                "ok", "reason", "why", "last_error",
+                "utc_day_realized_usd", "daily_halt_usd",
                 "lifetime_realized_usd", "cumulative_loss_ceiling_usd",
                 "own_losses_not_yet_in_account_ledger_usd", "loss_room_usd",
                 "lane_cap_usd", "own_exposure_usd", "age_s", "drawdown")},
@@ -8428,6 +8434,8 @@ class Engine:
                                                  Mapping) else {}
             return {"mode": "enforce" if ACCOUNT_RISK_ON else "observe",
                     "ok": bool(v.get("ok")), "reason": v.get("reason"),
+                    # the publisher's reason / the reader's last fetch error
+                    "why": v.get("why"), "last_error": v.get("last_error"),
                     "would_block_new": self.account_risk_blocks(),
                     "ledger_figure_usd": dd.get("committed_and_realized_usd"),
                     "limit_usd": dd.get("max_drawdown_usd"),
