@@ -1,0 +1,823 @@
+{
+ "label": "SIMULATED; modelled rewards, not realized; trading P&L separate",
+ "assumed": {
+  "rank": false,
+  "alloc": false,
+  "max_age_s": 120.0,
+  "horizon_h": 3.0,
+  "payout_floor_usd": 1.0,
+  "uptime_assumed": 0.5,
+  "fills_per_contract_h_assumed": 0.5,
+  "adverse_ticks_assumed": 2.0,
+  "level_fill_decay_assumed": 0.5,
+  "label": "MODELLED_REWARD_NOT_REALIZED"
+ },
+ "A_slate_20261127": {
+  "markets": 161,
+  "by_type": {
+   "darts_match_winner": 16,
+   "efootball_team_full_time_winner": 33,
+   "esports_match_winner": 5,
+   "football_team_full_game_winner": 6,
+   "hockey_team_full_game_winner": 11,
+   "table_tennis_match_winner": 56,
+   "tennis_match_winner": 34
+  },
+  "policies": {
+   "clip_2": {
+    "status_counts": {
+     "ok_below_floor": 145,
+     "ok_floor": 13,
+     "no_two_sided_book": 3
+    },
+    "promotable": 13,
+    "top10_radj": [
+     {
+      "slug": "aec-valorant-jl-navij-2026-11-27",
+      "type": "esports_match_winner",
+      "ev_per_capital_h": 2.164877,
+      "reward_model_usd_h": 4.239862,
+      "floor_ok": true,
+      "pool_rate_usd_h": 26.666667,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-utr-ishhar-girjam-2026-11-27",
+      "type": "tennis_match_winner",
+      "ev_per_capital_h": 1.099031,
+      "reward_model_usd_h": 0.39169,
+      "floor_ok": true,
+      "pool_rate_usd_h": 1.666667,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-valorant-tse-bra-2026-11-27",
+      "type": "esports_match_winner",
+      "ev_per_capital_h": 1.036237,
+      "reward_model_usd_h": 2.050299,
+      "floor_ok": true,
+      "pool_rate_usd_h": 26.666667,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-utr-stearc-gaacor-2026-11-27",
+      "type": "tennis_match_winner",
+      "ev_per_capital_h": 0.791042,
+      "reward_model_usd_h": 0.7994,
+      "floor_ok": true,
+      "pool_rate_usd_h": 1.666667,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-utr-nanlea-harash-2026-11-27",
+      "type": "tennis_match_winner",
+      "ev_per_capital_h": 0.52047,
+      "reward_model_usd_h": 0.591698,
+      "floor_ok": true,
+      "pool_rate_usd_h": 1.666667,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-pdcdarts-dirdui-alasou-2026-11-27",
+      "type": "darts_match_winner",
+      "ev_per_capital_h": 0.508453,
+      "reward_model_usd_h": 1.01623,
+      "floor_ok": true,
+      "pool_rate_usd_h": 8.333333,
+      "status": "ok"
+     },
+     {
+      "slug": "atc-ebfwca-fra-spain-2026-11-27-dh6-fra",
+      "type": "efootball_team_full_time_winner",
+      "ev_per_capital_h": 0.418303,
+      "reward_model_usd_h": 0.851507,
+      "floor_ok": true,
+      "pool_rate_usd_h": 2.0,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-utr-niemar-vaseva-2026-11-27",
+      "type": "tennis_match_winner",
+      "ev_per_capital_h": 0.256375,
+      "reward_model_usd_h": 0.414308,
+      "floor_ok": true,
+      "pool_rate_usd_h": 1.666667,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-pdcdarts-lukhum-darpil-2026-11-27",
+      "type": "darts_match_winner",
+      "ev_per_capital_h": 0.246185,
+      "reward_model_usd_h": 0.517598,
+      "floor_ok": true,
+      "pool_rate_usd_h": 8.333333,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-utr-traemm-khaame-2026-11-27",
+      "type": "tennis_match_winner",
+      "ev_per_capital_h": 0.244061,
+      "reward_model_usd_h": 0.381686,
+      "floor_ok": true,
+      "pool_rate_usd_h": 1.666667,
+      "status": "ok"
+     }
+    ],
+    "selection": {
+     "pool": {
+      "selected": [
+       "aec-nhl-det-cbj-2026-11-27",
+       "aec-nhl-van-phi-2026-11-27",
+       "aec-nhl-fla-was-2026-11-27"
+      ],
+      "types": [
+       "hockey_team_full_game_winner",
+       "hockey_team_full_game_winner",
+       "hockey_team_full_game_winner"
+      ],
+      "reward_model_usd_h": 0.0097,
+      "reward_payable_usd_h": 0.0,
+      "groups_below_floor": [
+       "nhl_regular_moneyline_live_20261018|live|2026-11-27"
+      ],
+      "risk_usd_h_ASSUMED": 0.12,
+      "capital_usd": 5.82,
+      "trading_pnl": "NOT MODELLED: no independent fair in this recording (trade edge unknown for all)",
+      "per_market": [
+       {
+        "slug": "aec-nhl-det-cbj-2026-11-27",
+        "share": 0.000153273,
+        "reward_model_usd_h": 0.008941,
+        "floor_ok": false,
+        "group_projected_usd": 0.029183,
+        "reward_payable_usd_h": 0.0,
+        "risk_usd_h": 0.04,
+        "capital_usd": 1.94,
+        "ev_per_capital_h": -0.020619
+       },
+       {
+        "slug": "aec-nhl-van-phi-2026-11-27",
+        "share": 5.09e-06,
+        "reward_model_usd_h": 0.000297,
+        "floor_ok": false,
+        "group_projected_usd": 0.029183,
+        "reward_payable_usd_h": 0.0,
+        "risk_usd_h": 0.04,
+        "capital_usd": 1.94,
+        "ev_per_capital_h": -0.020619
+       },
+       {
+        "slug": "aec-nhl-fla-was-2026-11-27",
+        "share": 8.391e-06,
+        "reward_model_usd_h": 0.00049,
+        "floor_ok": false,
+        "group_projected_usd": 0.029183,
+        "reward_payable_usd_h": 0.0,
+        "risk_usd_h": 0.04,
+        "capital_usd": 1.94,
+        "ev_per_capital_h": -0.020619
+       }
+      ]
+     },
+     "share": {
+      "selected": [
+       "aec-valorant-jl-navij-2026-11-27",
+       "aec-utr-ishhar-girjam-2026-11-27",
+       "aec-utr-stearc-gaacor-2026-11-27"
+      ],
+      "types": [
+       "esports_match_winner",
+       "tennis_match_winner",
+       "tennis_match_winner"
+      ],
+      "reward_model_usd_h": 5.431,
+      "reward_payable_usd_h": 5.431,
+      "groups_below_floor": [],
+      "risk_usd_h_ASSUMED": 0.12,
+      "capital_usd": 3.22,
+      "trading_pnl": "NOT MODELLED: no independent fair in this recording (trade edge unknown for all)",
+      "per_market": [
+       {
+        "slug": "aec-valorant-jl-navij-2026-11-27",
+        "share": 0.317989635,
+        "reward_model_usd_h": 4.239862,
+        "floor_ok": true,
+        "group_projected_usd": 12.719586,
+        "reward_payable_usd_h": 4.239862,
+        "risk_usd_h": 0.04,
+        "capital_usd": 1.94,
+        "ev_per_capital_h": 2.164877
+       },
+       {
+        "slug": "aec-utr-ishhar-girjam-2026-11-27",
+        "share": 0.470027799,
+        "reward_model_usd_h": 0.39169,
+        "floor_ok": true,
+        "group_projected_usd": 3.573271,
+        "reward_payable_usd_h": 0.39169,
+        "risk_usd_h": 0.04,
+        "capital_usd": 0.32,
+        "ev_per_capital_h": 1.099031
+       },
+       {
+        "slug": "aec-utr-stearc-gaacor-2026-11-27",
+        "share": 0.959280811,
+        "reward_model_usd_h": 0.7994,
+        "floor_ok": true,
+        "group_projected_usd": 3.573271,
+        "reward_payable_usd_h": 0.7994,
+        "risk_usd_h": 0.04,
+        "capital_usd": 0.96,
+        "ev_per_capital_h": 0.791042
+       }
+      ]
+     },
+     "radj_greedy": {
+      "selected": [
+       "aec-valorant-jl-navij-2026-11-27",
+       "aec-utr-ishhar-girjam-2026-11-27",
+       "aec-valorant-tse-bra-2026-11-27"
+      ],
+      "types": [
+       "esports_match_winner",
+       "tennis_match_winner",
+       "esports_match_winner"
+      ],
+      "reward_model_usd_h": 6.6819,
+      "reward_payable_usd_h": 6.6819,
+      "groups_below_floor": [],
+      "risk_usd_h_ASSUMED": 0.12,
+      "capital_usd": 4.2,
+      "trading_pnl": "NOT MODELLED: no independent fair in this recording (trade edge unknown for all)",
+      "per_market": [
+       {
+        "slug": "aec-valorant-jl-navij-2026-11-27",
+        "share": 0.317989635,
+        "reward_model_usd_h": 4.239862,
+        "floor_ok": true,
+        "group_projected_usd": 18.870485,
+        "reward_payable_usd_h": 4.239862,
+        "risk_usd_h": 0.04,
+        "capital_usd": 1.94,
+        "ev_per_capital_h": 2.164877
+       },
+       {
+        "slug": "aec-utr-ishhar-girjam-2026-11-27",
+        "share": 0.470027799,
+        "reward_model_usd_h": 0.39169,
+        "floor_ok": true,
+        "group_projected_usd": 1.17507,
+        "reward_payable_usd_h": 0.39169,
+        "risk_usd_h": 0.04,
+        "capital_usd": 0.32,
+        "ev_per_capital_h": 1.099031
+       },
+       {
+        "slug": "aec-valorant-tse-bra-2026-11-27",
+        "share": 0.153772465,
+        "reward_model_usd_h": 2.050299,
+        "floor_ok": true,
+        "group_projected_usd": 18.870485,
+        "reward_payable_usd_h": 2.050299,
+        "risk_usd_h": 0.04,
+        "capital_usd": 1.94,
+        "ev_per_capital_h": 1.036237
+       }
+      ]
+     }
+    },
+    "dynamic_ladder": [
+     {
+      "slug": "aec-valorant-jl-navij-2026-11-27",
+      "df": 0.4,
+      "levels_YES": [
+       {
+        "k": 1,
+        "px": 0.2,
+        "reward_model_usd_h": 0.513295,
+        "risk_usd_h": 0.01,
+        "capital_usd": 0.4
+       },
+       {
+        "k": 2,
+        "px": 0.19,
+        "reward_model_usd_h": 0.15338,
+        "risk_usd_h": 0.005,
+        "capital_usd": 0.38
+       },
+       {
+        "k": 3,
+        "px": 0.18,
+        "reward_model_usd_h": 0.055319,
+        "risk_usd_h": 0.0025,
+        "capital_usd": 0.36
+       }
+      ],
+      "chosen_levels_YES_unknown_edge": 4,
+      "fixed_levels": 4
+     },
+     {
+      "slug": "aec-utr-ishhar-girjam-2026-11-27",
+      "df": 0.35,
+      "levels_YES": [
+       {
+        "k": 1,
+        "px": 0.1,
+        "reward_model_usd_h": 0.006239,
+        "risk_usd_h": 0.01,
+        "capital_usd": 0.2
+       },
+       {
+        "k": 2,
+        "px": 0.09,
+        "reward_model_usd_h": 0.001513,
+        "risk_usd_h": 0.005,
+        "capital_usd": 0.18
+       },
+       {
+        "k": 3,
+        "px": 0.08,
+        "reward_model_usd_h": 0.000474,
+        "risk_usd_h": 0.0025,
+        "capital_usd": 0.16
+       }
+      ],
+      "chosen_levels_YES_unknown_edge": 1,
+      "fixed_levels": 4
+     },
+     {
+      "slug": "aec-valorant-tse-bra-2026-11-27",
+      "df": 0.4,
+      "levels_YES": [
+       {
+        "k": 1,
+        "px": 0.58,
+        "reward_model_usd_h": 0.02823,
+        "risk_usd_h": 0.01,
+        "capital_usd": 1.16
+       },
+       {
+        "k": 2,
+        "px": 0.57,
+        "reward_model_usd_h": 0.011224,
+        "risk_usd_h": 0.005,
+        "capital_usd": 1.14
+       },
+       {
+        "k": 3,
+        "px": 0.56,
+        "reward_model_usd_h": 0.004479,
+        "risk_usd_h": 0.0025,
+        "capital_usd": 1.12
+       }
+      ],
+      "chosen_levels_YES_unknown_edge": 4,
+      "fixed_levels": 4
+     }
+    ],
+    "allocation_budgets_by_total_cap": {
+     "150": {
+      "aec-valorant-jl-navij-2026-11-27": "12",
+      "aec-utr-ishhar-girjam-2026-11-27": "12",
+      "aec-valorant-tse-bra-2026-11-27": "12"
+     },
+     "20": {
+      "aec-valorant-jl-navij-2026-11-27": "12",
+      "aec-utr-ishhar-girjam-2026-11-27": "8",
+      "aec-valorant-tse-bra-2026-11-27": "0"
+     }
+    },
+    "overlap_radj_vs_pool": 0,
+    "overlap_radj_vs_share": 2
+   },
+   "clip_10": {
+    "status_counts": {
+     "ok_below_floor": 141,
+     "ok_floor": 17,
+     "no_two_sided_book": 3
+    },
+    "promotable": 17,
+    "top10_radj": [
+     {
+      "slug": "aec-valorant-jl-navij-2026-11-27",
+      "type": "esports_match_winner",
+      "ev_per_capital_h": 0.682787,
+      "reward_model_usd_h": 6.823035,
+      "floor_ok": true,
+      "pool_rate_usd_h": 26.666667,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-valorant-tse-bra-2026-11-27",
+      "type": "esports_match_winner",
+      "ev_per_capital_h": 0.481108,
+      "reward_model_usd_h": 4.866745,
+      "floor_ok": true,
+      "pool_rate_usd_h": 26.666667,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-pdcdarts-dirdui-alasou-2026-11-27",
+      "type": "darts_match_winner",
+      "ev_per_capital_h": 0.158515,
+      "reward_model_usd_h": 1.721745,
+      "floor_ok": true,
+      "pool_rate_usd_h": 8.333333,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-utr-ishhar-girjam-2026-11-27",
+      "type": "tennis_match_winner",
+      "ev_per_capital_h": 0.132846,
+      "reward_model_usd_h": 0.412554,
+      "floor_ok": true,
+      "pool_rate_usd_h": 1.666667,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-utr-stearc-gaacor-2026-11-27",
+      "type": "tennis_match_winner",
+      "ev_per_capital_h": 0.130483,
+      "reward_model_usd_h": 0.826317,
+      "floor_ok": true,
+      "pool_rate_usd_h": 1.666667,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-pdcdarts-lukhum-darpil-2026-11-27",
+      "type": "darts_match_winner",
+      "ev_per_capital_h": 0.113199,
+      "reward_model_usd_h": 1.298027,
+      "floor_ok": true,
+      "pool_rate_usd_h": 8.333333,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-utr-nanlea-harash-2026-11-27",
+      "type": "tennis_match_winner",
+      "ev_per_capital_h": 0.10505,
+      "reward_model_usd_h": 0.756765,
+      "floor_ok": true,
+      "pool_rate_usd_h": 1.666667,
+      "status": "ok"
+     },
+     {
+      "slug": "atc-ebfwca-fra-spain-2026-11-27-dh6-fra",
+      "type": "efootball_team_full_time_winner",
+      "ev_per_capital_h": 0.078832,
+      "reward_model_usd_h": 0.964675,
+      "floor_ok": true,
+      "pool_rate_usd_h": 2.0,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-cs2-ln-ger-2026-11-27",
+      "type": "esports_match_winner",
+      "ev_per_capital_h": 0.07166,
+      "reward_model_usd_h": 0.895105,
+      "floor_ok": true,
+      "pool_rate_usd_h": 26.666667,
+      "status": "ok"
+     },
+     {
+      "slug": "aec-utr-dunkat-mcpkay-2026-11-27",
+      "type": "tennis_match_winner",
+      "ev_per_capital_h": 0.051257,
+      "reward_model_usd_h": 0.635688,
+      "floor_ok": true,
+      "pool_rate_usd_h": 1.666667,
+      "status": "ok"
+     }
+    ],
+    "selection": {
+     "pool": {
+      "selected": [
+       "aec-nhl-det-cbj-2026-11-27",
+       "aec-nhl-van-phi-2026-11-27",
+       "aec-nhl-fla-was-2026-11-27"
+      ],
+      "types": [
+       "hockey_team_full_game_winner",
+       "hockey_team_full_game_winner",
+       "hockey_team_full_game_winner"
+      ],
+      "reward_model_usd_h": 0.0486,
+      "reward_payable_usd_h": 0.0,
+      "groups_below_floor": [
+       "nhl_regular_moneyline_live_20261018|live|2026-11-27"
+      ],
+      "risk_usd_h_ASSUMED": 0.6,
+      "capital_usd": 29.1,
+      "trading_pnl": "NOT MODELLED: no independent fair in this recording (trade edge unknown for all)",
+      "per_market": [
+       {
+        "slug": "aec-nhl-det-cbj-2026-11-27",
+        "share": 0.000765426,
+        "reward_model_usd_h": 0.04465,
+        "floor_ok": false,
+        "group_projected_usd": 0.145744,
+        "reward_payable_usd_h": 0.0,
+        "risk_usd_h": 0.2,
+        "capital_usd": 9.7,
+        "ev_per_capital_h": -0.020619
+       },
+       {
+        "slug": "aec-nhl-van-phi-2026-11-27",
+        "share": 2.545e-05,
+        "reward_model_usd_h": 0.001484,
+        "floor_ok": false,
+        "group_projected_usd": 0.145744,
+        "reward_payable_usd_h": 0.0,
+        "risk_usd_h": 0.2,
+        "capital_usd": 9.7,
+        "ev_per_capital_h": -0.020619
+       },
+       {
+        "slug": "aec-nhl-fla-was-2026-11-27",
+        "share": 4.195e-05,
+        "reward_model_usd_h": 0.002447,
+        "floor_ok": false,
+        "group_projected_usd": 0.145744,
+        "reward_payable_usd_h": 0.0,
+        "risk_usd_h": 0.2,
+        "capital_usd": 9.7,
+        "ev_per_capital_h": -0.020619
+       }
+      ]
+     },
+     "share": {
+      "selected": [
+       "aec-valorant-jl-navij-2026-11-27",
+       "aec-valorant-tse-bra-2026-11-27",
+       "aec-utr-ishhar-girjam-2026-11-27"
+      ],
+      "types": [
+       "esports_match_winner",
+       "esports_match_winner",
+       "tennis_match_winner"
+      ],
+      "reward_model_usd_h": 12.1023,
+      "reward_payable_usd_h": 12.1023,
+      "groups_below_floor": [],
+      "risk_usd_h_ASSUMED": 0.6,
+      "capital_usd": 21.0,
+      "trading_pnl": "NOT MODELLED: no independent fair in this recording (trade edge unknown for all)",
+      "per_market": [
+       {
+        "slug": "aec-valorant-jl-navij-2026-11-27",
+        "share": 0.511727612,
+        "reward_model_usd_h": 6.823035,
+        "floor_ok": true,
+        "group_projected_usd": 35.069339,
+        "reward_payable_usd_h": 6.823035,
+        "risk_usd_h": 0.2,
+        "capital_usd": 9.7,
+        "ev_per_capital_h": 0.682787
+       },
+       {
+        "slug": "aec-valorant-tse-bra-2026-11-27",
+        "share": 0.365005828,
+        "reward_model_usd_h": 4.866745,
+        "floor_ok": true,
+        "group_projected_usd": 35.069339,
+        "reward_payable_usd_h": 4.866745,
+        "risk_usd_h": 0.2,
+        "capital_usd": 9.7,
+        "ev_per_capital_h": 0.481108
+       },
+       {
+        "slug": "aec-utr-ishhar-girjam-2026-11-27",
+        "share": 0.495064014,
+        "reward_model_usd_h": 0.412554,
+        "floor_ok": true,
+        "group_projected_usd": 1.237661,
+        "reward_payable_usd_h": 0.412554,
+        "risk_usd_h": 0.2,
+        "capital_usd": 1.6,
+        "ev_per_capital_h": 0.132846
+       }
+      ]
+     },
+     "radj_greedy": {
+      "selected": [
+       "aec-valorant-jl-navij-2026-11-27",
+       "aec-valorant-tse-bra-2026-11-27",
+       "aec-pdcdarts-dirdui-alasou-2026-11-27"
+      ],
+      "types": [
+       "esports_match_winner",
+       "esports_match_winner",
+       "darts_match_winner"
+      ],
+      "reward_model_usd_h": 13.4115,
+      "reward_payable_usd_h": 13.4115,
+      "groups_below_floor": [],
+      "risk_usd_h_ASSUMED": 0.6,
+      "capital_usd": 29.0,
+      "trading_pnl": "NOT MODELLED: no independent fair in this recording (trade edge unknown for all)",
+      "per_market": [
+       {
+        "slug": "aec-valorant-jl-navij-2026-11-27",
+        "share": 0.511727612,
+        "reward_model_usd_h": 6.823035,
+        "floor_ok": true,
+        "group_projected_usd": 35.069339,
+        "reward_payable_usd_h": 6.823035,
+        "risk_usd_h": 0.2,
+        "capital_usd": 9.7,
+        "ev_per_capital_h": 0.682787
+       },
+       {
+        "slug": "aec-valorant-tse-bra-2026-11-27",
+        "share": 0.365005828,
+        "reward_model_usd_h": 4.866745,
+        "floor_ok": true,
+        "group_projected_usd": 35.069339,
+        "reward_payable_usd_h": 4.866745,
+        "risk_usd_h": 0.2,
+        "capital_usd": 9.7,
+        "ev_per_capital_h": 0.481108
+       },
+       {
+        "slug": "aec-pdcdarts-dirdui-alasou-2026-11-27",
+        "share": 0.413218972,
+        "reward_model_usd_h": 1.721745,
+        "floor_ok": true,
+        "group_projected_usd": 5.165236,
+        "reward_payable_usd_h": 1.721745,
+        "risk_usd_h": 0.2,
+        "capital_usd": 9.6,
+        "ev_per_capital_h": 0.158515
+       }
+      ]
+     }
+    },
+    "dynamic_ladder": [
+     {
+      "slug": "aec-valorant-jl-navij-2026-11-27",
+      "df": 0.4,
+      "levels_YES": [
+       {
+        "k": 1,
+        "px": 0.2,
+        "reward_model_usd_h": 0.201442,
+        "risk_usd_h": 0.05,
+        "capital_usd": 2.0
+       },
+       {
+        "k": 2,
+        "px": 0.19,
+        "reward_model_usd_h": 0.053889,
+        "risk_usd_h": 0.025,
+        "capital_usd": 1.9
+       },
+       {
+        "k": 3,
+        "px": 0.18,
+        "reward_model_usd_h": 0.018804,
+        "risk_usd_h": 0.0125,
+        "capital_usd": 1.8
+       }
+      ],
+      "chosen_levels_YES_unknown_edge": 4,
+      "fixed_levels": 4
+     },
+     {
+      "slug": "aec-valorant-tse-bra-2026-11-27",
+      "df": 0.4,
+      "levels_YES": [
+       {
+        "k": 1,
+        "px": 0.58,
+        "reward_model_usd_h": 0.12768,
+        "risk_usd_h": 0.05,
+        "capital_usd": 5.8
+       },
+       {
+        "k": 2,
+        "px": 0.57,
+        "reward_model_usd_h": 0.049639,
+        "risk_usd_h": 0.025,
+        "capital_usd": 5.7
+       },
+       {
+        "k": 3,
+        "px": 0.56,
+        "reward_model_usd_h": 0.019634,
+        "risk_usd_h": 0.0125,
+        "capital_usd": 5.6
+       }
+      ],
+      "chosen_levels_YES_unknown_edge": 4,
+      "fixed_levels": 4
+     },
+     {
+      "slug": "aec-pdcdarts-dirdui-alasou-2026-11-27",
+      "df": 0.5,
+      "levels_YES": [
+       {
+        "k": 1,
+        "px": 0.94,
+        "reward_model_usd_h": 0.105727,
+        "risk_usd_h": 0.05,
+        "capital_usd": 9.4
+       },
+       {
+        "k": 2,
+        "px": 0.93,
+        "reward_model_usd_h": 0.032635,
+        "risk_usd_h": 0.025,
+        "capital_usd": 9.3
+       },
+       {
+        "k": 3,
+        "px": 0.92,
+        "reward_model_usd_h": 0.013383,
+        "risk_usd_h": 0.0125,
+        "capital_usd": 9.2
+       }
+      ],
+      "chosen_levels_YES_unknown_edge": 4,
+      "fixed_levels": 4
+     }
+    ],
+    "allocation_budgets_by_total_cap": {
+     "150": {
+      "aec-valorant-jl-navij-2026-11-27": "12",
+      "aec-valorant-tse-bra-2026-11-27": "12",
+      "aec-pdcdarts-dirdui-alasou-2026-11-27": "12"
+     },
+     "20": {
+      "aec-valorant-jl-navij-2026-11-27": "12",
+      "aec-valorant-tse-bra-2026-11-27": "8",
+      "aec-pdcdarts-dirdui-alasou-2026-11-27": "0"
+     }
+    },
+    "overlap_radj_vs_pool": 0,
+    "overlap_radj_vs_share": 2
+   }
+  }
+ },
+ "B_crypto_20261128": {
+  "window_utc": [
+   "2026-11-28T20:25:14.209949+00:00",
+   "2026-11-28T22:55:44.277226+00:00"
+  ],
+  "steps_5min": 22,
+  "slots": 2,
+  "clip": 2.0,
+  "policies": {
+   "pool": {
+    "reward_model_usd": 0.0016,
+    "reward_payable_after_floor_usd": 0,
+    "groups": {
+     "crypto_btc_updown_1d_20261110|daily_event|2026-11-28": 0.0016,
+     "crypto_alt_updown_1d_20261110|daily_event|2026-11-28": 0.0001
+    },
+    "risk_usd_ASSUMED": 0.1033,
+    "picks_5min_steps": {
+     "cpc-btc-updown-1d-2026-11-27-2200z": 11,
+     "cpceth-eth-updown-1d-2026-11-27-2200z": 14,
+     "cpc-btc-updown-1d-2026-11-28-2200z": 3,
+     "cpcxrp-xrp-updown-1d-2026-11-28-2200z": 3
+    },
+    "trading_pnl": "NOT MODELLED (no fills simulated); reported separately from reward"
+   },
+   "share": {
+    "reward_model_usd": 0.0034,
+    "reward_payable_after_floor_usd": 0,
+    "groups": {
+     "crypto_btc_updown_1d_20261110|daily_event|2026-11-28": 0.0016,
+     "crypto_alt_updown_1d_20261110|daily_event|2026-11-28": 0.0018,
+     "crypto_btc_updown_1h_20261110|daily_event|2026-11-28": 0.0
+    },
+    "risk_usd_ASSUMED": 0.1,
+    "picks_5min_steps": {
+     "cpc-btc-updown-1d-2026-11-27-2200z": 11,
+     "cpceth-eth-updown-1d-2026-11-27-2200z": 10,
+     "cpc-btc-updown-1h-2026-11-28-2000z": 3,
+     "cpc-btc-updown-1d-2026-11-28-2200z": 3,
+     "cpcxrp-xrp-updown-1d-2026-11-28-2200z": 2,
+     "cpcsol-sol-updown-1d-2026-11-28-2200z": 1
+    },
+    "trading_pnl": "NOT MODELLED (no fills simulated); reported separately from reward"
+   },
+   "radj": {
+    "reward_model_usd": 0.0016,
+    "reward_payable_after_floor_usd": 0,
+    "groups": {
+     "crypto_btc_updown_1d_20261110|daily_event|2026-11-28": 0.0016,
+     "crypto_alt_updown_1d_20261110|daily_event|2026-11-28": 0.0001
+    },
+    "risk_usd_ASSUMED": 0.1033,
+    "picks_5min_steps": {
+     "cpc-btc-updown-1d-2026-11-27-2200z": 11,
+     "cpceth-eth-updown-1d-2026-11-27-2200z": 14,
+     "cpc-btc-updown-1d-2026-11-28-2200z": 3,
+     "cpcxrp-xrp-updown-1d-2026-11-28-2200z": 3
+    },
+    "trading_pnl": "NOT MODELLED (no fills simulated); reported separately from reward"
+   }
+  }
+ }
+}
