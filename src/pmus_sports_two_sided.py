@@ -56,6 +56,7 @@ from src import pmus_sports_scale as SC  # noqa: E402
 from src import pmus_reward_allocation_advisory as RA  # noqa: E402  (default OFF)
 from src import pmus_reward_led as RL  # noqa: E402  (default OFF)
 from src import pmus_reward_adjusted as RWA  # noqa: E402  (default OFF)
+from src import pmus_reward_campaign as RC  # noqa: E402  (default OFF)
 from src import pmus_taker_shadow as TS  # noqa: E402  (default OFF, log only)
 from src import pmus_evidence_capture as EVC  # noqa: E402  (logging only)
 import sys as _sys  # noqa: E402
@@ -4007,6 +4008,18 @@ def rewards_on() -> bool:
         "1", "yes", "true", "on") or reward_first_on()
 
 
+SETTLE_WHILE_LATCHED = os.getenv("PMUS_TWO_SIDED_SETTLE_WHILE_LATCHED",
+                                 "0").strip() == "1"
+
+
+def spec_tick_known(spec: Optional[Mapping[str, Any]]) -> bool:
+    """The market's tick came from the venue (reward scoring fails closed
+    when the spec carries no tick or only the order path's default)."""
+    if not spec or spec.get("tick") in (None, "", 0):
+        return False
+    return spec.get("tick_source") != "default"
+
+
 def reward_allowed(slug: str) -> bool:
     raw = os.getenv(REWARD_ALLOW_ENV, "").strip()
     if not raw:
@@ -4841,8 +4854,14 @@ class Venue:
         if not (m.get("active") is True and m.get("closed") is False
                 and m.get("archived") is False):
             return None
-        tick = self.q1._d(m.get("orderPriceMinTickSize")) or D("0.01")
+        tick = self.q1._d(m.get("orderPriceMinTickSize"))
         mq = self.q1._d(m.get("minimumTradeQty")) or D("1")
+        if tick is None:
+            # the order path keeps its 0.01 default; reward SCORING fails
+            # closed on it (spec_tick_known): no reward credit on an
+            # assumed tick
+            return {"tick": D("0.01"), "min_qty": mq,
+                    "tick_source": "default"}
         return {"tick": tick, "min_qty": mq}
 
     def account(self) -> Dict[str, Any]:
@@ -19756,6 +19775,8 @@ class Engine:
         spec = self.v.spec(slug)
         if not spec:
             return {"why": "no_spec"}
+        if not spec_tick_known(spec):
+            return {"why": "tick_unknown"}          # fail closed
         tick = D(str(spec["tick"]))
         book = (self._reward_get()(f"/v1/markets/{slug}/book") or {}
                 ).get("marketData") or {}
@@ -21102,7 +21123,8 @@ class Engine:
         age = None if (md is None or mt is None) else now_m - mt
         sp = (getattr(self.v, "_spec", None) or {}).get(slug)
         spec = sp[1] if sp else None
-        tick = float(spec["tick"]) if spec else None
+        # fail closed: no reward credit on a missing / assumed tick
+        tick = float(spec["tick"]) if spec_tick_known(spec) else None
         tch = RWA.touch(md) if md is not None else None
         simple = _bb_simple()
         qty = None
@@ -21147,9 +21169,13 @@ class Engine:
         # payout group day: the UTC date the paid period ends (verified
         # grouping, pmus_reward_adjusted.GROUP_SCOPE); legacy scope keeps
         # the Eastern date
-        pday = RWA.payout_day(
-            per, now_t, (ent[1] or {}).get("eventStartTime") if ent and
-            isinstance(ent[1], Mapping) else None, RA.eastern_date(now_t))
+        _est = (ent[1] or {}).get("eventStartTime") if ent and \
+            isinstance(ent[1], Mapping) else None
+        pday = RWA.payout_day(per, now_t, _est, RA.eastern_date(now_t))
+        if RC.DAY_ON:
+            # the UTC-day tracker needs when the paid period ends
+            self.__dict__.setdefault("_rc_pend", {})[slug] = (
+                RWA.period_end_ts(per, now_t, _est) if per else None)
         return RWA.market_row(
             slug, period=per, book_md=md, book_age_s=age, tick=tick,
             qty=qty, pair_cap=float(RN1.PAIR_CAP),
@@ -21175,6 +21201,9 @@ class Engine:
                 if r[2] not in rows:
                     rows[r[2]] = self.rwadj_row(r[2], now_m, now_t)
             RWA.apply_floor(rows, held)
+            if RC.GUARD_ON:
+                # threshold-chase guard: marginal payable of the UTC day
+                RC.chase_guard(rows, held, self.rc_state()["day"])
             out = RWA.rank(scored, rows)
             st = self.__dict__.setdefault("_rwadj", {"log_t": -1e18})
             st["rank_rows"] = rows
@@ -21216,6 +21245,8 @@ class Engine:
             rows = {s_: self.rwadj_row(s_, now_m, now_t, quote=True)
                     for s_ in held}
             RWA.apply_floor(rows, held)
+            if RC.GUARD_ON:
+                RC.chase_guard(rows, held, self.rc_state()["day"])
             tot = self.rn1_campaign_exposure()["spend"]
             com = {s_: max(D(0), tot - self.rn1_campaign_exposure(
                 exclude=s_)["spend"]) for s_ in held}
@@ -21253,6 +21284,96 @@ class Engine:
             return cap if b is None else min(cap, D(str(b)))
         except Exception:                                 # noqa: BLE001
             return cap
+
+    # ------------------------------------- reward campaign (default OFF)
+    # PMUS_REWARD_DAY / _GUARD, PMUS_CAPITAL_RECYCLE, PMUS_CAMPAIGN_ECON_
+    # SPLIT (src/pmus_reward_campaign.py). Logging and reduce-only; no
+    # request, no order. Every reward figure is MODELLED.
+    def rc_state(self) -> Dict[str, Any]:
+        st = self.__dict__.get("_rc")
+        if st is None:
+            st = self._rc = {"day": RC.RewardDay(),
+                             "cap": RC.CapitalRecycle(), "held": set(),
+                             "day_log_t": -1e18, "cap_log_t": -1e18}
+        return st
+
+    def rc_committed(self) -> Dict[str, float]:
+        own = self.b.d.get("own_order_ids", [])
+        out = {}
+        for slug, mk in (self.b.d.get("markets") or {}).items():
+            if CR.is_crypto_market(slug, mk):
+                continue
+            c = RC.committed_usd(mk, own)
+            if c > 0 or slug in self.rc_state()["cap"].mk:
+                out[slug] = c
+        return out
+
+    def rc_tick(self, force: bool = False) -> None:
+        """One sample of the campaign trackers (logging only)."""
+        try:
+            st = self.rc_state()
+            now_t, now_m = time.time(), time.monotonic()
+            act = list(self.sports_active())
+            if RC.RECYCLE_ON:
+                ended = st["cap"].observe(now_t, self.rc_committed(), act)
+                if ended or force or \
+                        now_m - st["cap_log_t"] >= RC.RECYCLE_LOG_S:
+                    st["cap_log_t"] = now_m
+                    log("CAPITAL_RECYCLE", released_now=ended,
+                        **st["cap"].summary())
+            if RC.DAY_ON:
+                tr = st["day"]
+                gone = st["held"] - set(act)
+                for s_ in gone:
+                    tr.release(s_, now_t)
+                st["held"] = set(act)
+                for s_ in act:
+                    row = self.rwadj_row(s_, now_m, now_t, quote=True)
+                    tr.note_held(s_, row, now_t, (self.__dict__.get(
+                        "_rc_pend") or {}).get(s_))
+                rr = getattr(self, "_reward_rows", None)
+                if rr and rr[1]:
+                    from src import pmus_campaign_economics as CE
+                    for row_ in rr[2] or ():
+                        if not isinstance(row_, Mapping) or CE.bucket(
+                                row_.get("status")) != "paid":
+                            continue
+                        sl = str(row_.get("marketSlug") or "")
+                        for d_, ms in tr.days.items():
+                            if sl in ms:
+                                tr.credit(d_, sl, float(CE._d(
+                                    row_.get("reward")) or CE._d(
+                                    row_.get("amount")) or 0))
+                tr.prune(datetime.fromtimestamp(
+                    now_t, timezone.utc).date().isoformat())
+                if gone or force or \
+                        now_m - st["day_log_t"] >= RC.DAY_LOG_S:
+                    st["day_log_t"] = now_m
+                    for d_ in sorted(tr.days):
+                        log("REWARD_DAY", **tr.summary(d_),
+                            calibration_cap=RC.CAL,
+                            calibration_method=RC.CAL_METHOD,
+                            floor_usd=RC.FLOOR_USD,
+                            label="MODELLED (event-split pool x "
+                                  "calibration cap) per UTC payout day; "
+                                  "credited_usd = venue PAID rows only; a "
+                                  "projection, never realized")
+        except Exception as exc:                          # noqa: BLE001
+            log("reward_campaign_tick_error",
+                err=f"{type(exc).__name__}:{str(exc)[:160]}")
+
+    def rc_realized_split(self, pilot: Optional[Mapping[str, Any]],
+                          econ: Mapping[str, Any]) -> Dict[str, Any]:
+        st = self.rc_state()
+        from datetime import timedelta
+        yday = (datetime.fromtimestamp(time.time(), timezone.utc) -
+                timedelta(days=1)).date().isoformat()
+        md = {d_: st["day"].summary(d_) for d_ in sorted(st["day"].days)
+              if d_ >= yday} if RC.DAY_ON else {}
+        out = RC.realized_split(pilot, econ, md)
+        if RC.RECYCLE_ON:
+            out["capital_recycle"] = st["cap"].summary()
+        return out
 
     def rwadj_levels(self, slug: str, side: str, n: int) -> int:
         """Favoured-side ladder depth, <= n (pmus_reward_adjusted.
@@ -21881,10 +22002,16 @@ class Engine:
         r = CE.economics(pilot, rr[2], since=self.since, until=until,
                          our_markets=list(self.b.d.get("markets") or {}),
                          campaign_id=camp.get("id"), rows_total=rr[3])
+        extra: Dict[str, Any] = {}
+        if RC.ECON_SPLIT_ON:
+            try:
+                extra = {"realized_split": self.rc_realized_split(pilot, r)}
+            except Exception as exc:                      # noqa: BLE001
+                extra = {"realized_split": {"err": type(exc).__name__}}
         log("CAMPAIGN_ECONOMICS", ok=True, reward_ok=reward_ok,
             audit_ok=audit_ok,
             pilot_age_s=None if pat is None else round(nowm - pat, 1),
-            reward_rows_age_s=round(nowm - rr[0], 1), **r)
+            reward_rows_age_s=round(nowm - rr[0], 1), **r, **extra)
         if RL.ON:
             self.rl_reconcile()
         return r
@@ -22234,12 +22361,19 @@ class Engine:
         # resume after the last market looked at, so a short limit still
         # reaches every market over successive passes
         slugs = list(mk_all)
+        # SAFETY LATCH (PMUS_TWO_SIDED_SETTLE_WHILE_LATCHED=1, default
+        # off): the loop no longer steps markets, so none becomes `done` at
+        # its close and the drain skipped them all; with the flag the drain
+        # reads every held market while latched (a read-only public price;
+        # only a FINAL 0 / 1 is recorded; nothing is placed or cancelled)
+        latched = SETTLE_WHILE_LATCHED and bool(self.b.d.get("safety_latch"))
         start = getattr(self, "_settle_cursor", 0) % max(1, len(slugs))
         for s_ in slugs[start:] + slugs[:start]:
             mk_ = mk_all[s_]
             if looked >= limit or self.stop:
                 break                       # shutdown: cancel first
-            if mk_.get("settle_px") is not None or not mk_.get("done") or (
+            if mk_.get("settle_px") is not None or (
+                    not mk_.get("done") and not latched) or (
                     D(mk_["pos"]["YES"]) == 0 and D(mk_["pos"]["NO"]) == 0):
                 continue
             looked += 1
@@ -22720,6 +22854,8 @@ class Engine:
                 if not self.stop:
                     self._last_service = time.monotonic()
                     orders_served()
+                if RC.DAY_ON or RC.RECYCLE_ON:
+                    self.rc_tick()                  # logging only
                 if REWARD_CHECK_S > 0 and \
                         time.monotonic() - self._last_reward > REWARD_CHECK_S:
                     self._last_reward = time.monotonic()

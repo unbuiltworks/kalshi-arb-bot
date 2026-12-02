@@ -138,7 +138,12 @@ def score_quote(book_md: Mapping[str, Any], period: Mapping[str, Any],
     est = R.ladder_quote_estimate(book_md or {}, period, list(yes_levels),
                                   list(no_levels), float(tick),
                                   list(own_yes or []), list(own_no or []))
+    ev = est.get("rate_usd_s_event_shared")
     return {"usd_per_hour": float(est.get("est_usd_per_hour") or 0.0),
+            # the event-split reading of the shared pool (2 Dec scoring
+            # validation: the best-supported split); None = not reported
+            "usd_per_hour_event_shared":
+                None if ev is None else float(ev) * 3600.0,
             "share": float(est.get("share") or 0.0),
             "bid_share": float(est.get("bid_share") or 0.0),
             "ask_share": float(est.get("ask_share") or 0.0),
@@ -345,6 +350,9 @@ def _market_row(row, period, book_md, book_age_s, tick, qty, pair_cap, day,
     cal = max(0.0, min(1.0, float(cal)))
     gross = max(0.0, float(base["usd_per_hour"]))
     model = gross * uptime * cal
+    _ev = base.get("usd_per_hour_event_shared")
+    model_ev = model if _ev is None else \
+        max(0.0, float(_ev)) * uptime * cal
     period_h = float(period.get("period_s") or 0.0) / 3600.0
     hours = min(HORIZON_H, period_h) if period_h > 0 else HORIZON_H
     risk = float(fpch) * 2.0 * qty * float(adverse)
@@ -386,6 +394,8 @@ def _market_row(row, period, book_md, book_age_s, tick, qty, pair_cap, day,
         calibration=round(cal, 4),
         reward_model_usd_h=round(model, 6),
         projected_usd=round(model * hours, 6), projection_h=round(hours, 4),
+        reward_model_event_usd_h=round(model_ev, 6),
+        projected_event_usd=round(model_ev * hours, 6),
         fills_per_contract_h=float(fpch), fills_basis=fill_basis,
         adverse_usd=round(float(adverse), 6), adverse_basis=adv_basis,
         risk_usd_h=round(risk, 6), capital_usd=round(capital, 6),
@@ -442,6 +452,10 @@ def promotable(r: Optional[Mapping[str, Any]]) -> bool:
     EV per capital-hour, trading edge not known to be negative."""
     if not r or r.get("status") != "ok" or "ev_per_capital_h" not in r:
         return False
+    if r.get("chase_ok") is False:
+        # PMUS_REWARD_DAY_GUARD: the marginal payable value of the UTC day
+        # does not cover the quote's ASSUMED inventory risk
+        return False
     te = r.get("trade_edge_usd_per_contract")
     return r["ev_per_capital_h"] > 0 and (te is None or te >= 0)
 
@@ -470,10 +484,14 @@ def level_count(row: Optional[Mapping[str, Any]], side: str, n: int) -> int:
     if te is not None and te >= 0:
         return n
     keep = 1
+    fac = row.get("payable_factor")           # threshold-chase guard
     for lv in (row.get("levels") or {}).get(side) or ():
         if keep >= n:
             break
-        rw = lv["reward_model_usd_h"] if row["floor_ok"] else 0.0
+        if fac is not None:
+            rw = lv["reward_model_usd_h"] * float(fac)
+        else:
+            rw = lv["reward_model_usd_h"] if row["floor_ok"] else 0.0
         if rw - lv["risk_usd_h"] > EPS:
             keep += 1
         else:
@@ -507,6 +525,12 @@ def allocate(held: List[str], rows: Mapping[str, Mapping[str, Any]],
     out: Dict[str, D] = {}
     for s in order:
         room = max(D(0), cap - com[s])
+        te = rows[s].get("trade_edge_usd_per_contract")
+        if rows[s].get("chase_ok") is False and not (te is not None and
+                                                     te >= 0):
+            # threshold-chase guard: no NEW reward-motivated spend; what
+            # is committed stays (reduce-only, never a forced exit)
+            room = D(0)
         give = min(room, free)
         free -= give
         out[s] = min(cap, com[s] + give)
@@ -523,6 +547,7 @@ def compact(rows: Mapping[str, Mapping[str, Any]], order: List[str],
             "slug", "status", "ev_per_capital_h", "reward_payable_usd_h",
             "reward_model_usd_h", "floor_ok", "group_projected_usd",
             "risk_usd_h", "capital_usd", "share", "uptime_basis",
-            "trade_edge_usd_per_contract") if k in r or k == "slug"})
+            "trade_edge_usd_per_contract", "marginal_payable_usd",
+            "risk_horizon_usd", "chase_ok") if k in r or k == "slug"})
         out[-1]["slug"] = s
     return out
