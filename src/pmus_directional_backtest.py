@@ -1270,6 +1270,27 @@ class Market:
                 hi = m_ - 1
         return lo * st
 
+    def _bb_flip_keep(self, s: str) -> list:
+        """Engine Engine._bb_flip_keep on the replay book: keys of the
+        resting bids on the not-favoured side `s` kept as justified hedges
+        (cheapest first: price + the other side's held average <= the pair
+        cap, quantity within the remaining unpaired)."""
+        o_ = "NO" if s == "YES" else "YES"
+        room = self._bb_unp(s)
+        if room <= 0:
+            return []
+        avg = self.cost[o_] / self.pos[o_]
+        cap = self._bb_pcap()
+        out = []
+        for k, o in sorted(((k, o) for k, o in self.orders.items()
+                            if k[0] == s and o["left"] > 0),
+                           key=lambda it: (it[1]["px"], it[0])):
+            if o["px"] + avg > cap or o["left"] > room:
+                continue
+            out.append(k)
+            room -= o["left"]
+        return out
+
     def _bb_ladder(self, s: str, touch: Mapping[str, D],
                    cross: Mapping[str, D], depth: Mapping[str, D], saf: Any,
                    targets: Dict[tuple, dict], no_new: bool, cap_s: D,
@@ -1516,15 +1537,35 @@ class Market:
                 lad_side = fav
             else:
                 self.lad = None
+        flip_keep: Dict[str, list] = {}
+        if simple:
+            # engine Engine._bb_flip_keep: the not-favoured side's resting
+            # bids are kept only as justified hedges, never blanket-cancelled
+            fav_ = getattr(self, "acq_fav", None)
+            for s_ in ("YES", "NO"):
+                if s_ == fav_ or not (s_ in acq or s_ in pairing) or (
+                        s_ not in pairing and _saf(s_) is not None):
+                    continue
+                ks = self._bb_flip_keep(s_)
+                flip_keep[s_] = ks
+                for k_ in ks:
+                    o_k = self.orders[k_]
+                    targets[k_] = {"side": s_, "px": o_k["px"],
+                                   "qty": o_k["left"], "role": o_k["role"],
+                                   "level": k_[1]}
+                n_ = sum(1 for k_, o_k in self.orders.items()
+                         if k_[0] == s_ and o_k["left"] > 0) - len(ks)
+                if n_ > 0:
+                    self.decisions["bb_cancel:acq_flip:not_justified"] += n_
         for s in sorted(("YES", "NO"), key=lambda s_: s_ not in pairing):
-            if s == lad_side:
+            if s == lad_side or flip_keep.get(s):
                 continue
             px = depth.get(s, touch[s])
             safety = None if s in pairing or s in depth else _saf(s)
             join = safety is None and pmin <= px <= pmax and \
                 px < cross[s] and (s in pairing or self._bb_admit(s, px)) \
                 and s not in acq
-            o = self.orders.get((s, 0))
+            o = None if s in flip_keep else self.orders.get((s, 0))
             if o is not None:
                 why = None
                 if safety:

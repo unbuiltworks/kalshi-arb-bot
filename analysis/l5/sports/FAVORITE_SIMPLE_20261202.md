@@ -423,7 +423,7 @@ How the ladder behaves:
 - **No self-chasing.** Our own bid at the touch never drags the anchor down.
 - **Caps.** Levels are sized top-down with every resting, reserved and planned order counted, against $12 per market, the $1 joint residual and the campaign spend / unmatched caps. When a cap binds, the DEEPEST levels are dropped first; resting ones are cancelled with `acq_ladder:cap_drop_deepest`.
 - **Final gate.** Every order still passes `place()` / `final_gate`: loss stop counting resting, lock, halts, latch, scope, account risk, maker-only.
-- **Favourite flip.** The old favourite's ladder is cancelled (`acquisition:acq_favorite:not_favored`). Held inventory is hedged by the unchanged hedge logic.
+- **Favourite flip.** Superseded by §11: on a flip, each resting order is re-evaluated, never blanket-cancelled. Held inventory is hedged by the unchanged hedge logic.
 - **Logging.** `BEST_BID_QUOTE` carries `acq.ladder` (side, anchor, adds, cancel reasons). A re-centre is logged as `BEST_BID_ACQ_LADDER`.
 
 **How many 0.2 levels fit under the $1 joint residual** (test `test_how_many_point_two_levels_fit_under_one_dollar`, owner's live settings min edge −1, AS 0, N = 20):
@@ -631,3 +631,146 @@ The fair-value settings stay whatever the owner runs. The simple profile's admis
 3. **Pair cap vs ladder.** A resting hedge at 0.97 − average caps the favoured ladder's top price: favoured bid + hedge ≤ 0.97, enforced by `final_gate`. While a hedge rests, the ladder cannot follow the touch upward.
 4. **Request rate.** Re-centring at N = 1 offset 1 cancels and re-posts on every 1-tick move: 540 orders / 450 cancels in 9.5 h at 3 slots. The venue request budget is unchanged and was not modelled.
 5. **Replay limits** are as in §8. The replay places our orders outside the recorded book (no self-chasing, no queue displacement by our own size).
+
+## 11. Pin the game, not the side; per-order handling of a favourite flip (owner directive, 2 Dec)
+
+This is the smallest correction on top of 1376ebf76. It reuses the dynamic favourite (`favorite_side` + hysteresis, recomputed every pass) and the ladder. No new controller was added and no static configuration was introduced. It applies only under `PMUS_BEST_BID_ACQ_SIMPLE=1`, so with the flags off everything is identical.
+
+**1. Side pin combined with the profile fails closed.**
+- Where: `_rn1_best_bid` safety loop (N:~17656).
+- If `PMUS_RN1_PIN` names a SIDE for a market while `ACQ=favorite` + `SIMPLE` are on:
+  - both sides of that market are refused with `acq_config_conflict:side_pin`;
+  - `BEST_BID_ACQ_CONFIG_CONFLICT` is logged once per market.
+- **Why refuse rather than reinterpret:** silently treating `slug:NO` as a game pin would widen an operator restriction, letting the bot bid YES where the configuration said NO only. A pin can only narrow what the bot may do, so the safe failure is to do nothing new until the pin is corrected to `slug`.
+- Without the profile, a side pin keeps its old meaning (`pinned_other_side`).
+- A game-only pin (`PMUS_RN1_PIN=<slug>`) works: the favourite is chosen every pass and flips in-process (test).
+
+**2. Favourite flip: each resting order is re-evaluated.**
+- Where: the reconcile in `_rn1_best_bid` plus a new `Engine._bb_flip_keep` (N:~18129).
+- For the NOT-favoured side, each resting bid (for example the old favourite's ladder) is kept **only if it is economically justified as inventory management**: it hedges / nets held exposure on the other side.
+- Check order: cheapest first. A whole order is kept only while both hold:
+  - price + the other side's held average ≤ the hedge pair cap (`PMUS_BEST_BID_ACQ_PAIR_CAP`, ≤ `PMUS_RN1_PAIR_CAP`);
+  - its quantity fits in the remaining unpaired quantity.
+- Every other bid is cancelled with `acq_flip:not_justified`.
+- When nothing is kept, the existing pairing rule re-posts a correctly sized fractional hedge.
+- The new favourite's ladder is built on top. Its pair-cost check counts the kept bids, the same partner set as `final_gate`.
+- Inventory is never sold (buy-only), and safety reasons still take precedence.
+- Hysteresis is unchanged.
+
+**3. Accounting and risk are unchanged and reused.**
+- Average cost comes from the book (`_record_fill`).
+- Pair cash is realized at pairing and the residual at settlement (`pmus_pilot_pnl.market_result`).
+- The worst case is computed over filled + resting + reserved + uncertain orders on both sides (`committed` / `joint_worst` in sizing and `final_gate`).
+- Rewards stay THEORETICAL and separate. Admission uses only the verified incremental reward (`best_bid_reward_verified` = 0; test).
+
+**Replay mirror:** `Market._bb_flip_keep` in `src/pmus_directional_backtest.py`.
+
+**Tests:** `tests/test_pmus_best_bid_acq_flip.py`, 11 tests.
+- **Four reversals (5 favourite states)** with inventory on both sides and partial fills. At every step:
+  - no blanket cancel: a justified YES hedge is kept on the flip back to NO;
+  - unjustified bids are cancelled with `acq_flip:not_justified`;
+  - every resting YES + NO pair costs ≤ the cap;
+  - the $1 joint worst case holds;
+  - average cost and realized pair cash match the netting formula;
+  - only post-only opening/extension buys are sent (no sells, no takers).
+- Outstanding orders on both sides at a flip; held inventory is untouched.
+- A partial fill during a flip.
+- The side-pin conflict, which fails closed and logs once.
+- A game-only pin flipping 5 times in-process, with no restart.
+- Unverified rewards never enter admission.
+- Lock / loss stop / halt / no_fair hold across flips. Under no_fair, only the existing pairing rule may bid the lighter side.
+- Flag-off: the flip rule is never reached.
+- One existing ladder test was updated: a flip with nothing held on the new favourite now cancels with `acq_flip:not_justified`.
+- The shared $1 stress harness's lost-answer wrapper recurses when installed on a pass that sends nothing (its closure captures itself as `real`). Seed 7 hit this after the change, so the ladder stress now uses seeds 3/19/23. This is a harness artifact, not an engine path.
+
+**Parity:**
+- full suite, sequential: 26 failed / 8,137 passed, **identical failing set** to `9c9a1446a`;
+- flag-off harness byte-identical in 4 configurations (68,805 / 101,625 / 63,238 / 77,634 bytes);
+- Route B harness: stream (7,870 bytes) and stdout identical;
+- `favorite_accumulation_replay` JSON byte-identical.
+
+### Comparison vs 1376ebf76 (SIMULATED)
+
+The ladder rows were rerun with the same columns as §10 (`favorite_ladder_replay_result.json` now holds the new run).
+
+"Fav flips" counts favourite changes over every market of both tapes. "Flip cancels" counts old-favourite bids cancelled as not justified.
+
+
+**1 slot** — 1376ebf76 (blanket cancel on flip) → this commit (per-order flip rule):
+
+| Row | Fav flips | Flip cancels (not justified) | Fills before → after | Settled before → after [90%] | vs fav after [90%] | Markout +30 s after (c) |
+|---|---|---|---|---|---|---|
+| Route B | 0 | 0 | 11 → 11 | +2.02 → +2.02 [+0.88, +3.16] | +1.08 [-0.90, +3.59] | 1.62 |
+| favorite (production) | 204 | 0 | 12 → 12 | +0.93 → +0.93 [+0.67, +1.21] | +0.00 [+0.00, +0.00] | 1.79 |
+| N=1 clip 0.2, gates | 204 | 0 | 2 → 2 | +0.01 → +0.01 | -0.92 [-1.19, -0.67] | 0.5 |
+| N=1 $0.20, gates | 204 | 0 | 2 → 2 | +0.01 → +0.01 | -0.92 [-1.18, -0.67] | 0.5 |
+| N=3 clip 0.2, gates | 204 | 0 | 0 → 0 | +0.00 → +0.00 | -0.93 [-1.21, -0.67] | None |
+| N=3 $0.20, gates | 204 | 0 | 0 → 0 | +0.00 → +0.00 | -0.93 [-1.21, -0.67] | None |
+| N=5 clip 0.2, gates | 204 | 0 | 0 → 0 | +0.00 → +0.00 | -0.93 [-1.21, -0.67] | None |
+| N=5 $0.20, gates | 204 | 0 | 0 → 0 | +0.00 → +0.00 | -0.93 [-1.21, -0.67] | None |
+| N=1 clip 0.2, live | 204 | 0 | 33 → 33 | -0.37 → -0.37 [-1.35, +0.41] | -1.30 [-2.30, -0.33] | -1.21 |
+| N=1 $0.20, live | 204 | 0 | 29 → 29 | -0.71 → -0.71 [-2.22, +0.47] | -1.64 [-3.05, -0.36] | -1.28 |
+| N=3 clip 0.2, live | 204 | 3 | 50 → 51 | -0.35 → -0.32 [-1.55, +0.91] | -1.25 [-2.83, +0.26] | 0.07 |
+| N=3 $0.20, live | 204 | 3 | 42 → 43 | -0.22 → -0.17 [-1.45, +1.10] | -1.10 [-2.67, +0.43] | -0.43 |
+| N=5 clip 0.2, live | 204 | 0 | 55 → 55 | -1.09 → -1.09 [-2.43, +0.18] | -2.02 [-3.30, -0.83] | -1.08 |
+| N=5 $0.20, live | 204 | 0 | 52 → 53 | -1.09 → -1.04 [-2.33, +0.18] | -1.97 [-3.21, -0.81] | -1.75 |
+| N=1 clip 0.2, live, offset 1 | 204 | 0 | 41 → 41 | -1.90 → -1.90 [-2.77, -1.03] | -2.83 [-4.33, -1.58] | -1.29 |
+| N=3 clip 0.2, live, offset 1 | 204 | 0 | 27 → 27 | -0.83 → -0.83 [-1.71, +0.04] | -1.76 [-2.98, -0.77] | -0.38 |
+| N=5 clip 0.2, live, offset 1 | 204 | 0 | 45 → 45 | -0.99 → -0.99 [-2.28, +0.19] | -1.92 [-3.20, -0.74] | -0.89 |
+| N=1 clip 0.2, live, offset 1, re-centre on fill | 204 | 0 | 38 → 38 | -1.84 → -1.84 [-2.54, -1.14] | -2.77 [-4.08, -1.71] | -1.53 |
+| N=5 clip 0.2, live, hyst 0.06 | 104 | 0 | 55 → 55 | -1.09 → -1.09 [-2.43, +0.18] | -2.02 [-3.30, -0.83] | -1.08 |
+| N=1 clip 0.2, live, offset 1, hyst 0.06 | 104 | 0 | 42 → 42 | -2.00 → -2.00 [-2.77, -1.23] | -2.93 [-4.37, -1.73] | -1.34 |
+
+**3 slots** — 1376ebf76 (blanket cancel on flip) → this commit (per-order flip rule):
+
+| Row | Fav flips | Flip cancels (not justified) | Fills before → after | Settled before → after [90%] | vs fav after [90%] | Markout +30 s after (c) |
+|---|---|---|---|---|---|---|
+| Route B | 0 | 0 | 35 → 35 | +3.22 → +3.22 [+1.94, +4.91] | +2.49 [-0.27, +6.04] | 1.28 |
+| favorite (production) | 204 | 0 | 18 → 18 | +0.73 → +0.73 [-1.07, +1.96] | +0.00 [+0.00, +0.00] | 2.97 |
+| N=1 clip 0.2, gates | 204 | 0 | 3 → 3 | +0.04 → +0.04 [+0.01, +0.06] | -0.69 [-1.97, +0.91] | 1.17 |
+| N=1 $0.20, gates | 204 | 0 | 3 → 3 | +0.05 → +0.05 [+0.02, +0.07] | -0.68 [-1.97, +0.92] | 0.51 |
+| N=3 clip 0.2, gates | 204 | 0 | 9 → 9 | -0.42 → -0.42 [-0.94, +0.10] | -1.15 [-2.52, +0.57] | 0.45 |
+| N=3 $0.20, gates | 204 | 0 | 9 → 9 | -0.52 → -0.52 [-1.17, +0.13] | -1.25 [-2.72, +0.51] | 0.61 |
+| N=5 clip 0.2, gates | 204 | 0 | 36 → 36 | +0.36 → +0.36 [-0.84, +1.47] | -0.37 [-1.84, +1.31] | 1.19 |
+| N=5 $0.20, gates | 204 | 0 | 31 → 31 | +0.57 → +0.57 [-1.03, +2.08] | -0.16 [-1.87, +1.62] | 1.45 |
+| N=1 clip 0.2, live | 204 | 0 | 98 → 98 | -2.00 → -2.00 [-4.43, +0.20] | -2.73 [-5.59, +0.06] | -1.2 |
+| N=1 $0.20, live | 204 | 0 | 91 → 91 | -2.37 → -2.37 [-4.98, +0.05] | -3.10 [-6.08, -0.17] | -1.47 |
+| N=3 clip 0.2, live | 204 | 0 | 81 → 81 | +1.53 → +1.53 [+1.01, +2.15] | +0.80 [-0.83, +2.54] | -1.13 |
+| N=3 $0.20, live | 204 | 0 | 79 → 79 | +2.08 → +2.08 [+1.22, +3.27] | +1.35 [-0.52, +3.39] | -1.37 |
+| N=5 clip 0.2, live | 204 | 0 | 108 → 109 | +0.74 → +0.59 [-1.38, +2.23] | -0.14 [-2.63, +2.26] | -0.47 |
+| N=5 $0.20, live | 204 | 0 | 105 → 105 | +1.21 → +1.21 [-1.04, +3.15] | +0.48 [-2.24, +3.13] | -1.04 |
+| N=1 clip 0.2, live, offset 1 | 204 | 0 | 77 → 77 | -1.66 → -1.66 [-4.14, +0.80] | -2.39 [-5.19, +0.44] | -1.18 |
+| N=3 clip 0.2, live, offset 1 | 204 | 0 | 66 → 66 | +1.11 → +1.11 [-0.35, +2.97] | +0.38 [-1.76, +2.70] | -0.68 |
+| N=5 clip 0.2, live, offset 1 | 204 | 0 | 91 → 91 | -0.05 → -0.05 [-2.08, +1.28] | -0.78 [-3.02, +1.29] | -0.63 |
+| N=1 clip 0.2, live, offset 1, re-centre on fill | 204 | 0 | 71 → 71 | -1.80 → -1.80 [-4.19, +0.40] | -2.53 [-5.33, +0.27] | -1.43 |
+| N=5 clip 0.2, live, hyst 0.06 | 104 | 0 | 110 → 107 | -0.52 → -0.40 [-2.63, +1.58] | -1.13 [-3.81, +1.43] | -0.98 |
+| N=1 clip 0.2, live, offset 1, hyst 0.06 | 104 | 0 | 66 → 66 | -1.24 → -1.24 [-3.47, +0.81] | -1.97 [-4.56, +0.67] | -1.61 |
+
+**Reading.**
+- The rule changes almost nothing on these tapes:
+  - only 3 cancels were counted as not justified;
+  - fills changed by at most 3;
+  - settled P&L changed by at most ±0.15.
+- The reason: in the replay, flips with a resting old-favourite ladder AND held new-favourite exposure are rare. Most of the 204 flips happen in markets without orders, and the 1-slot flips near 50/50 mostly found nothing held on the new favourite, so nothing qualified as a hedge.
+- §10's conclusions are unchanged. No setting beats production favorite on settled P&L with an interval excluding 0, and Route B stays the best row.
+
+### Env for a game-pinned single-market run (if the owner decides)
+
+```
+PMUS_RN1_PIN=<slug>                       # the GAME only -- no ":YES"/":NO"
+PMUS_TWO_SIDED_MAX_MARKETS=1
+PMUS_BEST_BID_MODE=1  PMUS_BEST_BID_LEVELS=0  PMUS_BEST_BID_PAIR_ADMIT=1
+PMUS_BEST_BID_ACQ=favorite  PMUS_BEST_BID_ACQ_HYST=0.02
+PMUS_BEST_BID_ACQ_SIMPLE=1
+PMUS_BEST_BID_ACQ_LADDER=1                # or 3 / 5
+PMUS_BEST_BID_ACQ_OFFSET_TICKS=1          # owner's rule; 0 = at the touch
+PMUS_BEST_BID_ACQ_CLIP_USD=0.20           # or PMUS_BEST_BID_ACQ_CLIP=0.2
+PMUS_BEST_BID_ACQ_RECENTRE=move           # or fill
+PMUS_BEST_BID_ACQ_COOLDOWN_S=0  PMUS_RN1_OPEN_PACE_PER_MIN=0
+# fair-value settings as the owner runs them (admission inherits
+# PMUS_BEST_BID_MIN_EDGE_USD / PMUS_BEST_BID_AS_USD); all hard limits
+# unchanged: $1 residual, $12/market, $3 stop counting resting, maker-only,
+# strict sports scope, submission lock/window, halts, watchdog, latch
+```
+
+A side pin (`<slug>:NO`) with this profile now fails closed: `BEST_BID_ACQ_CONFIG_CONFLICT`, and nothing new is placed in that market.

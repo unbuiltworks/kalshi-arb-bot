@@ -17653,6 +17653,21 @@ class Engine:
             px = touch[side]
             if not w and prob is None:
                 w = "bb_no_fair"
+            if not w and pin is not None and pin.get(slug) is not None \
+                    and _bb_simple():
+                # PIN THE GAME, NOT THE SIDE (owner 2 Dec): the simple
+                # profile chooses the favourite every pass; a side pin
+                # contradicts it. FAIL CLOSED: nothing new in this market
+                # (a side pin is never silently widened to the game)
+                w = "acq_config_conflict:side_pin"
+                if mk.get("acq_conflict_logged") != str(pin.get(slug)):
+                    mk["acq_conflict_logged"] = str(pin.get(slug))
+                    log("BEST_BID_ACQ_CONFIG_CONFLICT", slug=slug,
+                        pin=pin.get(slug), mode=BEST_BID_ACQ,
+                        label="PMUS_RN1_PIN names a side while the "
+                              "favorite simple profile chooses the side "
+                              "dynamically: no new exposure here until the "
+                              "pin names the game only (<slug>)")
             if not w and pin is not None and pin.get(slug) not in (None,
                                                                    side):
                 w = "pinned_other_side"
@@ -17713,6 +17728,13 @@ class Engine:
             lad = self._bb_ladder_plan(slug, mk, prob, touch, cross, tick,
                                        safety, join, pairing, acq, depth,
                                        spec)
+        # simple profile: the NOT-favoured side's resting bids are judged one
+        # by one as inventory management (never blanket-cancelled on a flip)
+        flipk = None
+        if _bb_simple():
+            fav_ = mk.get("acq_fav")
+            flipk = {s_: self._bb_flip_keep(mk, s_) for s_ in ("YES", "NO")
+                     if s_ != fav_ and (s_ in acq or s_ in pairing)}
         # reconcile: one resting bid per side keeps its queue place
         stale, keep = [], {}
         opens = sorted(((oid, o) for oid, o in mk["orders"].items()
@@ -17722,6 +17744,11 @@ class Engine:
             side, opx = o["side"], D(str(o["px"]))
             if safety.get(side):
                 why = "safety:" + str(safety[side])
+            elif flipk is not None and side in flipk:
+                if oid in flipk[side]:
+                    keep.setdefault(side, oid)
+                    continue
+                why = "acq_flip:not_justified"
             elif side in acq:
                 why = "acquisition:" + acq[side]
             elif lad is not None and side == lad["side"]:
@@ -18098,6 +18125,34 @@ class Engine:
         q = lo * st
         # a whole quantity is sent as a whole number ("1", not "1.00")
         return q.to_integral_value() if q == q.to_integral_value() else q
+
+    def _bb_flip_keep(self, mk: Mapping[str, Any], side: str) -> set:
+        """Simple profile, the NOT-favoured side (e.g. the old favourite's
+        ladder after a flip): the resting bids that are economically
+        justified as inventory management and so are kept. A bid on
+        `side` is justified only as a hedge / netting order against held
+        net exposure on the other side: cheapest first, each whole order
+        whose price + that side's held average is <= the hedge pair cap
+        and whose quantity fits in the remaining unpaired quantity. The
+        rest are cancelled (acq_flip:not_justified); the existing pairing
+        rule then re-posts a correctly sized hedge. Inventory is never
+        sold (buy-only)."""
+        other = "NO" if side == "YES" else "YES"
+        room = self._bb_unpaired(mk, side)
+        if room <= 0:
+            return set()
+        avg = D(str(mk["cost"][other])) / D(str(mk["pos"][other]))
+        cap = self._bb_pair_cap() + D("0.0000001")
+        out = set()
+        for oid, o in sorted(((k, o) for k, o in mk["orders"].items()
+                              if o.get("open") and o["side"] == side),
+                             key=lambda it: (D(str(it[1]["px"])), it[0])):
+            left = D(str(o["qty"])) - D(str(o.get("filled") or "0"))
+            if left <= 0 or D(str(o["px"])) + avg > cap or left > room:
+                continue
+            out.add(oid)
+            room -= left
+        return out
 
     def _bb_ladder_plan(self, slug: str, mk: Dict[str, Any], prob: Any,
                         touch: Mapping[str, D], cross: Mapping[str, D],

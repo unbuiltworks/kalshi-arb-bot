@@ -643,9 +643,9 @@
      "IS_21nov": -0.5104,
      "OOS_28nov": 0.141
     },
-    "rest_contract_s": 6131,
+    "rest_contract_s": 6143,
     "rest_touch_cs": 3996,
-    "rest_below_cs": 2135,
+    "rest_below_cs": 2147,
     "prog_paying_cs": 1916,
     "reward_qual_cs": 594,
     "reward_theoretical_usd": 0.0,
@@ -671,11 +671,10 @@
      "bb_acq:acq_favorite:not_favored": 341704,
      "bb_refused:no_slot": 676330,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 7630,
+     "bb_refused:acq": 7616,
      "bb_cancel:acq_simple:reprice_up": 33,
      "bb_refused:pause": 1715,
      "bb_pairing_depth": 1546,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 2,
      "bb_refused:edge": 1078,
      "bb_acq:acq_favorite:no_favorite": 10920
     }
@@ -713,9 +712,9 @@
      "IS_21nov": -0.8175,
      "OOS_28nov": 0.1117
     },
-    "rest_contract_s": 7746,
+    "rest_contract_s": 7772,
     "rest_touch_cs": 4863,
-    "rest_below_cs": 2883,
+    "rest_below_cs": 2909,
     "prog_paying_cs": 2824,
     "reward_qual_cs": 1004,
     "reward_theoretical_usd": 0.0,
@@ -741,151 +740,150 @@
      "bb_acq:acq_favorite:not_favored": 341704,
      "bb_refused:no_slot": 676330,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 7622,
+     "bb_refused:acq": 7602,
      "bb_cancel:acq_simple:reprice_up": 30,
      "bb_refused:pause": 1725,
      "bb_pairing_depth": 1556,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 4,
      "bb_refused:edge": 1078,
      "bb_acq:acq_favorite:no_favorite": 10920
     }
    },
    "N=3 clip 0.2, live": {
     "markets": 4,
-    "fills": 50,
+    "fills": 51,
     "contracts": 12.3,
-    "orders": 341,
-    "fill_rate": 0.147,
+    "orders": 340,
+    "fill_rate": 0.15,
     "pairs": 4.2,
     "unpaired": 3.9,
-    "pair_pnl": 0.0461,
+    "pair_pnl": 0.0771,
     "residual_pnl": -0.3979,
-    "settled": -0.3518,
+    "settled": -0.3208,
     "settled_ci90": [
-     -1.6151,
+     -1.5531,
      0.9115000000000001
     ],
-    "diff_vs_B": -2.3668,
+    "diff_vs_B": -2.3358,
     "diff_vs_B_ci90": [
-     -4.932,
-     -0.10800000000000001
+     -4.9030000000000005,
+     -0.09504999999999997
     ],
-    "diff_vs_fav": -1.2818,
+    "diff_vs_fav": -1.2508,
     "diff_vs_fav_ci90": [
-     -2.9099,
-     0.25175000000000003
+     -2.82865,
+     0.26050000000000006
     ],
-    "max_drawdown": -0.8606,
-    "avg_cost": 0.5514,
+    "max_drawdown": -0.8296,
+    "avg_cost": 0.5488,
     "avg_settle_value": 0.5228,
     "loss_stop_steps": 0,
     "settled_per_set": {
-     "IS_21nov": -0.8606,
+     "IS_21nov": -0.8296,
      "OOS_28nov": 0.5088
     },
-    "rest_contract_s": 10459,
-    "rest_touch_cs": 2115,
-    "rest_below_cs": 8344,
-    "prog_paying_cs": 2733,
+    "rest_contract_s": 10855,
+    "rest_touch_cs": 2153,
+    "rest_below_cs": 8702,
+    "prog_paying_cs": 2736,
     "reward_qual_cs": 766,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
     "reward_paid_usd": 0.0,
     "rebates_usd": 0.0,
     "fees_usd": 0.0,
-    "orders_placed": 341,
-    "cancels": 277,
-    "markout30_c": -0.14,
-    "markout300_c": -0.94,
-    "net_paid": -0.3518,
-    "ttf_mean_s": 85.8,
-    "ttf_le60_share": 0.7,
+    "orders_placed": 340,
+    "cancels": 275,
+    "markout30_c": 0.07,
+    "markout300_c": -0.34,
+    "net_paid": -0.3208,
+    "ttf_mean_s": 94.9,
+    "ttf_le60_share": 0.686,
     "favorite_flips": 204,
-    "ladder_recentres": 92,
+    "ladder_recentres": 93,
     "peak_unpaired_committed": 1.6279701646090534,
     "hours": 9.48,
     "decisions": {
-     "bb_acq:acq_favorite:no_fair": 85655,
-     "bb_refused:no_fair": 85516,
+     "bb_acq:acq_favorite:no_fair": 85653,
+     "bb_refused:no_fair": 85514,
      "bb_acq_favorite_set": 148,
-     "bb_acq:acq_favorite:not_favored": 342060,
+     "bb_acq:acq_favorite:not_favored": 342001,
      "bb_refused:no_slot": 674740,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 9073,
+     "bb_refused:acq": 8907,
      "bb_pairing_depth": 1216,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 6,
-     "bb_refused:pause": 322,
+     "bb_refused:pause": 351,
      "bb_cancel:acq_ladder:cap_drop_deepest": 3,
-     "bb_acq:acq_favorite:no_favorite": 10920
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_cancel:acq_flip:not_justified": 3
     }
    },
    "N=3 $0.20, live": {
     "markets": 4,
-    "fills": 42,
+    "fills": 43,
     "contracts": 16.97,
-    "orders": 296,
-    "fill_rate": 0.142,
+    "orders": 295,
+    "fill_rate": 0.146,
     "pairs": 6.47,
     "unpaired": 4.03,
-    "pair_pnl": 0.0724,
+    "pair_pnl": 0.1234,
     "residual_pnl": -0.2968,
-    "settled": -0.2243,
+    "settled": -0.1734,
     "settled_ci90": [
-     -1.5475,
+     -1.4456,
      1.0988
     ],
-    "diff_vs_B": -2.2393,
+    "diff_vs_B": -2.1884,
     "diff_vs_B_ci90": [
-     -4.85995,
-     0.08335000000000004
+     -4.809,
+     0.12190000000000005
     ],
-    "diff_vs_fav": -1.1543,
+    "diff_vs_fav": -1.1034,
     "diff_vs_fav_ci90": [
-     -2.8049500000000003,
-     0.43250000000000005
+     -2.66965,
+     0.43345000000000006
     ],
-    "max_drawdown": -0.8334,
-    "avg_cost": 0.5353,
+    "max_drawdown": -0.7824,
+    "avg_cost": 0.5323,
     "avg_settle_value": 0.5221,
     "loss_stop_steps": 0,
     "settled_per_set": {
-     "IS_21nov": -0.8334,
+     "IS_21nov": -0.7824,
      "OOS_28nov": 0.609
     },
-    "rest_contract_s": 14073,
-    "rest_touch_cs": 3187,
-    "rest_below_cs": 10887,
-    "prog_paying_cs": 4016,
+    "rest_contract_s": 14358,
+    "rest_touch_cs": 3253,
+    "rest_below_cs": 11105,
+    "prog_paying_cs": 4021,
     "reward_qual_cs": 1258,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
     "reward_paid_usd": 0.0,
     "rebates_usd": 0.0,
     "fees_usd": 0.0,
-    "orders_placed": 296,
-    "cancels": 244,
-    "markout30_c": -0.68,
-    "markout300_c": -1.48,
-    "net_paid": -0.2243,
-    "ttf_mean_s": 71.0,
-    "ttf_le60_share": 0.738,
+    "orders_placed": 295,
+    "cancels": 242,
+    "markout30_c": -0.43,
+    "markout300_c": -0.78,
+    "net_paid": -0.1734,
+    "ttf_mean_s": 82.2,
+    "ttf_le60_share": 0.721,
     "favorite_flips": 204,
-    "ladder_recentres": 92,
+    "ladder_recentres": 93,
     "peak_unpaired_committed": 1.6894520833333333,
     "hours": 9.48,
     "decisions": {
-     "bb_acq:acq_favorite:no_fair": 85656,
-     "bb_refused:no_fair": 85527,
+     "bb_acq:acq_favorite:no_fair": 85654,
+     "bb_refused:no_fair": 85525,
      "bb_acq_favorite_set": 148,
-     "bb_acq:acq_favorite:not_favored": 342080,
+     "bb_acq:acq_favorite:not_favored": 342021,
      "bb_refused:no_slot": 674740,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 9020,
+     "bb_refused:acq": 8875,
      "bb_pairing_depth": 1279,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 5,
      "bb_cancel:acq_ladder:cap_drop_deepest": 4,
-     "bb_refused:pause": 308,
-     "bb_acq:acq_favorite:no_favorite": 10920
+     "bb_refused:pause": 337,
+     "bb_acq:acq_favorite:no_favorite": 10920,
+     "bb_cancel:acq_flip:not_justified": 3
     }
    },
    "N=5 clip 0.2, live": {
@@ -921,10 +919,10 @@
      "IS_21nov": -0.817,
      "OOS_28nov": -0.2697
     },
-    "rest_contract_s": 16295,
+    "rest_contract_s": 16893,
     "rest_touch_cs": 3103,
-    "rest_below_cs": 13192,
-    "prog_paying_cs": 8143,
+    "rest_below_cs": 13789,
+    "prog_paying_cs": 8303,
     "reward_qual_cs": 2040,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
@@ -949,80 +947,78 @@
      "bb_acq:acq_favorite:not_favored": 341267,
      "bb_refused:no_slot": 675466,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 7819,
+     "bb_refused:acq": 7635,
      "bb_pairing_depth": 1338,
      "bb_refused:pause": 507,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 5,
      "bb_cancel:acq_ladder:cap_drop_deepest": 6,
      "bb_acq:acq_favorite:no_favorite": 10920
     }
    },
    "N=5 $0.20, live": {
     "markets": 4,
-    "fills": 52,
+    "fills": 53,
     "contracts": 20.2,
-    "orders": 387,
-    "fill_rate": 0.134,
+    "orders": 386,
+    "fill_rate": 0.137,
     "pairs": 8.29,
     "unpaired": 3.62,
-    "pair_pnl": 0.2313,
+    "pair_pnl": 0.2836,
     "residual_pnl": -1.3194,
-    "settled": -1.0881,
+    "settled": -1.0358,
     "settled_ci90": [
-     -2.4391,
+     -2.3345000000000002,
      0.1806
     ],
-    "diff_vs_B": -3.1032,
+    "diff_vs_B": -3.0509,
     "diff_vs_B_ci90": [
-     -5.2439,
-     -1.18675
+     -5.197,
+     -1.1545999999999998
     ],
-    "diff_vs_fav": -2.0181,
+    "diff_vs_fav": -1.9659,
     "diff_vs_fav_ci90": [
-     -3.3438,
+     -3.2099,
      -0.80675
     ],
-    "max_drawdown": -1.0882,
-    "avg_cost": 0.5291,
+    "max_drawdown": -1.0358,
+    "avg_cost": 0.5265,
     "avg_settle_value": 0.4752,
     "loss_stop_steps": 0,
     "settled_per_set": {
-     "IS_21nov": -0.8478,
+     "IS_21nov": -0.7955,
      "OOS_28nov": -0.2404
     },
-    "rest_contract_s": 18927,
-    "rest_touch_cs": 4389,
-    "rest_below_cs": 14538,
-    "prog_paying_cs": 10293,
+    "rest_contract_s": 19444,
+    "rest_touch_cs": 4458,
+    "rest_below_cs": 14987,
+    "prog_paying_cs": 10517,
     "reward_qual_cs": 3279,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
     "reward_paid_usd": 0.0,
     "rebates_usd": 0.0,
     "fees_usd": 0.0,
-    "orders_placed": 387,
-    "cancels": 326,
-    "markout30_c": -1.96,
-    "markout300_c": -2.04,
-    "net_paid": -1.0881,
-    "ttf_mean_s": 52.1,
-    "ttf_le60_share": 0.769,
+    "orders_placed": 386,
+    "cancels": 324,
+    "markout30_c": -1.75,
+    "markout300_c": -1.41,
+    "net_paid": -1.0358,
+    "ttf_mean_s": 61.9,
+    "ttf_le60_share": 0.755,
     "favorite_flips": 204,
-    "ladder_recentres": 45,
+    "ladder_recentres": 46,
     "peak_unpaired_committed": 2.1643127659574466,
     "hours": 9.48,
     "decisions": {
-     "bb_acq:acq_favorite:no_fair": 85633,
-     "bb_refused:no_fair": 85483,
+     "bb_acq:acq_favorite:no_fair": 85631,
+     "bb_refused:no_fair": 85481,
      "bb_acq_favorite_set": 148,
-     "bb_acq:acq_favorite:not_favored": 341371,
+     "bb_acq:acq_favorite:not_favored": 341312,
      "bb_refused:no_slot": 675466,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 7826,
+     "bb_refused:acq": 7594,
      "bb_pairing_depth": 1422,
      "bb_cancel:acq_ladder:cap_drop_deepest": 5,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 5,
-     "bb_refused:pause": 444,
+     "bb_refused:pause": 473,
      "bb_acq:acq_favorite:no_favorite": 10920
     }
    },
@@ -1059,10 +1055,10 @@
      "IS_21nov": -0.635,
      "OOS_28nov": -1.2641
     },
-    "rest_contract_s": 7081,
+    "rest_contract_s": 7420,
     "rest_touch_cs": 1788,
-    "rest_below_cs": 5293,
-    "prog_paying_cs": 3210,
+    "rest_below_cs": 5631,
+    "prog_paying_cs": 3538,
     "reward_qual_cs": 244,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
@@ -1087,10 +1083,9 @@
      "bb_acq:acq_favorite:not_favored": 341346,
      "bb_refused:no_slot": 675932,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 8372,
+     "bb_refused:acq": 8195,
      "bb_pairing_depth": 657,
      "bb_refused:pause": 232,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 6,
      "bb_acq:acq_favorite:no_favorite": 10920
     }
    },
@@ -1127,9 +1122,9 @@
      "IS_21nov": -0.8532,
      "OOS_28nov": 0.022
     },
-    "rest_contract_s": 14684,
+    "rest_contract_s": 14837,
     "rest_touch_cs": 837,
-    "rest_below_cs": 13847,
+    "rest_below_cs": 14000,
     "prog_paying_cs": 4985,
     "reward_qual_cs": 571,
     "reward_theoretical_usd": 0.0,
@@ -1155,10 +1150,9 @@
      "bb_acq:acq_favorite:not_favored": 342066,
      "bb_refused:no_slot": 675048,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 8820,
+     "bb_refused:acq": 8782,
      "bb_pairing_depth": 1357,
      "bb_refused:pause": 378,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 3,
      "bb_acq:acq_favorite:no_favorite": 10920
     }
    },
@@ -1195,10 +1189,10 @@
      "IS_21nov": -0.8166,
      "OOS_28nov": -0.1764
     },
-    "rest_contract_s": 17696,
+    "rest_contract_s": 18132,
     "rest_touch_cs": 2100,
-    "rest_below_cs": 15596,
-    "prog_paying_cs": 8077,
+    "rest_below_cs": 16032,
+    "prog_paying_cs": 8251,
     "reward_qual_cs": 701,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
@@ -1223,10 +1217,9 @@
      "bb_acq:acq_favorite:not_favored": 341434,
      "bb_refused:no_slot": 675466,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 7732,
+     "bb_refused:acq": 7573,
      "bb_pairing_depth": 1585,
      "bb_refused:pause": 420,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 6,
      "bb_acq:acq_favorite:no_favorite": 10920,
      "bb_cancel:acq_ladder:cap_drop_deepest": 3
     }
@@ -1264,10 +1257,10 @@
      "IS_21nov": -0.53,
      "OOS_28nov": -1.309
     },
-    "rest_contract_s": 6747,
+    "rest_contract_s": 6815,
     "rest_touch_cs": 2351,
-    "rest_below_cs": 4396,
-    "prog_paying_cs": 2865,
+    "rest_below_cs": 4464,
+    "prog_paying_cs": 2922,
     "reward_qual_cs": 634,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
@@ -1292,10 +1285,9 @@
      "bb_acq:acq_favorite:not_favored": 341368,
      "bb_refused:no_slot": 675932,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 8399,
+     "bb_refused:acq": 8297,
      "bb_pairing_depth": 641,
      "bb_refused:pause": 232,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 4,
      "bb_acq:acq_favorite:no_favorite": 10920
     }
    },
@@ -1332,10 +1324,10 @@
      "IS_21nov": -0.817,
      "OOS_28nov": -0.2697
     },
-    "rest_contract_s": 16269,
+    "rest_contract_s": 16867,
     "rest_touch_cs": 3099,
-    "rest_below_cs": 13170,
-    "prog_paying_cs": 8143,
+    "rest_below_cs": 13768,
+    "prog_paying_cs": 8303,
     "reward_qual_cs": 2040,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
@@ -1361,10 +1353,9 @@
      "bb_refused:no_slot": 675466,
      "bb_acq_favorite_flip": 104,
      "bb_acq:acq_favorite:no_favorite": 50836,
-     "bb_refused:acq": 7820,
+     "bb_refused:acq": 7636,
      "bb_pairing_depth": 1338,
      "bb_refused:pause": 507,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 5,
      "bb_cancel:acq_ladder:cap_drop_deepest": 6
     }
    },
@@ -1401,10 +1392,10 @@
      "IS_21nov": -0.635,
      "OOS_28nov": -1.364
     },
-    "rest_contract_s": 7134,
+    "rest_contract_s": 8011,
     "rest_touch_cs": 1788,
-    "rest_below_cs": 5346,
-    "prog_paying_cs": 3263,
+    "rest_below_cs": 6222,
+    "prog_paying_cs": 4129,
     "reward_qual_cs": 244,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
@@ -1430,10 +1421,9 @@
      "bb_refused:no_slot": 675930,
      "bb_acq_favorite_flip": 104,
      "bb_acq:acq_favorite:no_favorite": 50836,
-     "bb_refused:acq": 8337,
+     "bb_refused:acq": 7708,
      "bb_pairing_depth": 704,
-     "bb_refused:pause": 241,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 8
+     "bb_refused:pause": 241
     }
    }
   },
@@ -1948,9 +1938,9 @@
      "IS_21nov": 0.7627,
      "OOS_28nov": -0.405
     },
-    "rest_contract_s": 62326,
+    "rest_contract_s": 62337,
     "rest_touch_cs": 675,
-    "rest_below_cs": 61650,
+    "rest_below_cs": 61661,
     "prog_paying_cs": 19077,
     "reward_qual_cs": 149,
     "reward_theoretical_usd": 0.0005,
@@ -1976,13 +1966,12 @@
      "bb_acq:acq_favorite:not_favored": 341662,
      "bb_acq_depth": 27563,
      "bb_refused:guard": 399905,
-     "bb_refused:acq": 16442,
+     "bb_refused:acq": 16439,
      "bb_refused:no_slot": 243942,
      "bb_acq_favorite_flip": 204,
      "bb_acq:acq_favorite:no_favorite": 10920,
      "bb_pairing_depth": 322,
      "bb_refused:pause": 164,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 1,
      "bb_cancel:acq_ladder:cap_drop_deepest": 1
     }
    },
@@ -2019,9 +2008,9 @@
      "IS_21nov": 1.0807,
      "OOS_28nov": -0.5066
     },
-    "rest_contract_s": 88638,
+    "rest_contract_s": 88656,
     "rest_touch_cs": 892,
-    "rest_below_cs": 87747,
+    "rest_below_cs": 87764,
     "prog_paying_cs": 26454,
     "reward_qual_cs": 184,
     "reward_theoretical_usd": 0.0006,
@@ -2047,14 +2036,13 @@
      "bb_acq:acq_favorite:not_favored": 341697,
      "bb_acq_depth": 27563,
      "bb_refused:guard": 399905,
-     "bb_refused:acq": 16392,
+     "bb_refused:acq": 16389,
      "bb_refused:no_slot": 244006,
      "bb_acq_favorite_flip": 204,
      "bb_acq:acq_favorite:no_favorite": 10920,
      "bb_refused:loss_stop": 3,
      "bb_pairing_depth": 362,
      "bb_refused:pause": 164,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 1,
      "bb_cancel:acq_ladder:cap_drop_deepest": 1
     }
    },
@@ -2091,10 +2079,10 @@
      "IS_21nov": -1.4094,
      "OOS_28nov": -0.5859
     },
-    "rest_contract_s": 16400,
+    "rest_contract_s": 16546,
     "rest_touch_cs": 12198,
-    "rest_below_cs": 4202,
-    "prog_paying_cs": 5049,
+    "rest_below_cs": 4348,
+    "prog_paying_cs": 5057,
     "reward_qual_cs": 1719,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
@@ -2119,12 +2107,11 @@
      "bb_acq:acq_favorite:not_favored": 341333,
      "bb_refused:no_slot": 635652,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 26548,
+     "bb_refused:acq": 26475,
      "bb_cancel:acq_simple:reprice_up": 74,
      "bb_refused:pause": 4637,
      "bb_refused:edge": 3655,
      "bb_pairing_depth": 2722,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 8,
      "bb_acq:acq_favorite:no_favorite": 10920
     }
    },
@@ -2161,10 +2148,10 @@
      "IS_21nov": -1.6691,
      "OOS_28nov": -0.6984
     },
-    "rest_contract_s": 19854,
+    "rest_contract_s": 20199,
     "rest_touch_cs": 15247,
-    "rest_below_cs": 4607,
-    "prog_paying_cs": 7330,
+    "rest_below_cs": 4951,
+    "prog_paying_cs": 7346,
     "reward_qual_cs": 2512,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
@@ -2189,12 +2176,11 @@
      "bb_acq:acq_favorite:not_favored": 341356,
      "bb_refused:no_slot": 635652,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 26737,
+     "bb_refused:acq": 26635,
      "bb_cancel:acq_simple:reprice_up": 73,
      "bb_refused:pause": 4651,
      "bb_refused:edge": 3655,
      "bb_pairing_depth": 2563,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 10,
      "bb_acq:acq_favorite:no_favorite": 10920,
      "bb_refused:loss_stop": 5
     }
@@ -2232,10 +2218,10 @@
      "IS_21nov": 0.845,
      "OOS_28nov": 0.6834
     },
-    "rest_contract_s": 41570,
+    "rest_contract_s": 41672,
     "rest_touch_cs": 9763,
-    "rest_below_cs": 31807,
-    "prog_paying_cs": 14214,
+    "rest_below_cs": 31909,
+    "prog_paying_cs": 14316,
     "reward_qual_cs": 1864,
     "reward_theoretical_usd": 0.0001,
     "reward_theoretical_haircut_usd": 0.0001,
@@ -2258,14 +2244,13 @@
      "bb_refused:no_fair": 85442,
      "bb_acq_favorite_set": 148,
      "bb_acq:acq_favorite:not_favored": 341542,
-     "bb_refused:acq": 37598,
+     "bb_refused:acq": 37513,
      "bb_refused:no_slot": 617812,
      "bb_acq_favorite_flip": 204,
      "bb_acq:acq_favorite:no_favorite": 10920,
      "bb_pairing_depth": 765,
      "bb_refused:pause": 253,
-     "bb_cancel:acq_ladder:cap_drop_deepest": 3,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 1
+     "bb_cancel:acq_ladder:cap_drop_deepest": 3
     }
    },
    "N=3 $0.20, live": {
@@ -2301,10 +2286,10 @@
      "IS_21nov": 1.3217,
      "OOS_28nov": 0.7612
     },
-    "rest_contract_s": 54954,
+    "rest_contract_s": 55318,
     "rest_touch_cs": 14230,
-    "rest_below_cs": 40724,
-    "prog_paying_cs": 17352,
+    "rest_below_cs": 41089,
+    "prog_paying_cs": 17716,
     "reward_qual_cs": 3028,
     "reward_theoretical_usd": 0.0002,
     "reward_theoretical_haircut_usd": 0.0001,
@@ -2327,53 +2312,52 @@
      "bb_refused:no_fair": 85470,
      "bb_acq_favorite_set": 148,
      "bb_acq:acq_favorite:not_favored": 341667,
-     "bb_refused:acq": 37182,
+     "bb_refused:acq": 37034,
      "bb_refused:no_slot": 619004,
      "bb_acq_favorite_flip": 204,
      "bb_acq:acq_favorite:no_favorite": 10920,
      "bb_pairing_depth": 707,
      "bb_cancel:acq_ladder:cap_drop_deepest": 6,
-     "bb_refused:pause": 190,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 3
+     "bb_refused:pause": 190
     }
    },
    "N=5 clip 0.2, live": {
     "markets": 13,
-    "fills": 108,
-    "contracts": 25.87,
+    "fills": 109,
+    "contracts": 26.07,
     "orders": 959,
-    "fill_rate": 0.113,
+    "fill_rate": 0.114,
     "pairs": 8.25,
-    "unpaired": 9.37,
-    "pair_pnl": 0.1156,
-    "residual_pnl": 0.6287,
-    "settled": 0.7443,
+    "unpaired": 9.57,
+    "pair_pnl": 0.115,
+    "residual_pnl": 0.4773,
+    "settled": 0.5923,
     "settled_ci90": [
-     -1.02465,
-     2.2353
+     -1.3823500000000002,
+     2.2333499999999997
     ],
-    "diff_vs_B": -2.4757,
+    "diff_vs_B": -2.6277,
     "diff_vs_B_ci90": [
-     -5.44965,
-     0.08599999999999998
+     -5.7017,
+     0.032249999999999904
     ],
-    "diff_vs_fav": 0.0143,
+    "diff_vs_fav": -0.1377,
     "diff_vs_fav_ci90": [
-     -2.31165,
-     2.293
+     -2.62595,
+     2.2616
     ],
-    "max_drawdown": -0.818,
-    "avg_cost": 0.5982,
-    "avg_settle_value": 0.627,
+    "max_drawdown": -0.97,
+    "avg_cost": 0.5995,
+    "avg_settle_value": 0.6222,
     "loss_stop_steps": 0,
     "settled_per_set": {
      "IS_21nov": 0.8743,
-     "OOS_28nov": -0.13
+     "OOS_28nov": -0.2821
     },
-    "rest_contract_s": 61959,
-    "rest_touch_cs": 10076,
-    "rest_below_cs": 51883,
-    "prog_paying_cs": 21487,
+    "rest_contract_s": 61758,
+    "rest_touch_cs": 10086,
+    "rest_below_cs": 51673,
+    "prog_paying_cs": 21286,
     "reward_qual_cs": 2428,
     "reward_theoretical_usd": 0.0002,
     "reward_theoretical_haircut_usd": 0.0001,
@@ -2382,28 +2366,27 @@
     "fees_usd": 0.0,
     "orders_placed": 959,
     "cancels": 798,
-    "markout30_c": -0.44,
-    "markout300_c": -0.43,
-    "net_paid": 0.7443,
-    "ttf_mean_s": 172.8,
-    "ttf_le60_share": 0.574,
+    "markout30_c": -0.47,
+    "markout300_c": -0.48,
+    "net_paid": 0.5923,
+    "ttf_mean_s": 171.3,
+    "ttf_le60_share": 0.578,
     "favorite_flips": 204,
     "ladder_recentres": 126,
-    "peak_unpaired_committed": 5.747344117647059,
+    "peak_unpaired_committed": 5.898707754010696,
     "hours": 9.48,
     "decisions": {
      "bb_acq:acq_favorite:no_fair": 85349,
      "bb_refused:no_fair": 85178,
      "bb_acq_favorite_set": 148,
      "bb_acq:acq_favorite:not_favored": 341086,
-     "bb_refused:acq": 38139,
+     "bb_refused:acq": 38018,
      "bb_refused:no_slot": 614910,
      "bb_acq_favorite_flip": 204,
      "bb_acq:acq_favorite:no_favorite": 10920,
      "bb_pairing_depth": 1277,
-     "bb_cancel:acq_ladder:cap_drop_deepest": 8,
-     "bb_refused:pause": 576,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 4
+     "bb_cancel:acq_ladder:cap_drop_deepest": 9,
+     "bb_refused:pause": 576
     }
    },
    "N=5 $0.20, live": {
@@ -2439,10 +2422,10 @@
      "IS_21nov": 1.2665,
      "OOS_28nov": -0.0538
     },
-    "rest_contract_s": 82109,
+    "rest_contract_s": 82259,
     "rest_touch_cs": 14156,
-    "rest_below_cs": 67953,
-    "prog_paying_cs": 26358,
+    "rest_below_cs": 68103,
+    "prog_paying_cs": 26509,
     "reward_qual_cs": 3650,
     "reward_theoretical_usd": 0.0002,
     "reward_theoretical_haircut_usd": 0.0001,
@@ -2465,15 +2448,14 @@
      "bb_refused:no_fair": 85270,
      "bb_acq_favorite_set": 148,
      "bb_acq:acq_favorite:not_favored": 340986,
-     "bb_refused:acq": 36676,
+     "bb_refused:acq": 36575,
      "bb_refused:no_slot": 618016,
      "bb_acq_favorite_flip": 204,
      "bb_acq:acq_favorite:no_favorite": 10920,
      "bb_pairing_depth": 1101,
      "bb_cancel:acq_ladder:cap_drop_deepest": 16,
      "bb_refused:loss_stop": 3,
-     "bb_refused:pause": 532,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 3
+     "bb_refused:pause": 532
     }
    },
    "N=1 clip 0.2, live, offset 1": {
@@ -2509,10 +2491,10 @@
      "IS_21nov": -1.3278,
      "OOS_28nov": -0.3276
     },
-    "rest_contract_s": 18253,
+    "rest_contract_s": 18841,
     "rest_touch_cs": 1880,
-    "rest_below_cs": 16372,
-    "prog_paying_cs": 6374,
+    "rest_below_cs": 16961,
+    "prog_paying_cs": 6754,
     "reward_qual_cs": 1492,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
@@ -2537,10 +2519,9 @@
      "bb_acq:acq_favorite:not_favored": 341271,
      "bb_refused:no_slot": 633614,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 28475,
+     "bb_refused:acq": 28145,
      "bb_pairing_depth": 1782,
      "bb_refused:pause": 564,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 11,
      "bb_acq:acq_favorite:no_favorite": 10920
     }
    },
@@ -2577,10 +2558,10 @@
      "IS_21nov": 0.123,
      "OOS_28nov": 0.9879
     },
-    "rest_contract_s": 44025,
+    "rest_contract_s": 44188,
     "rest_touch_cs": 1257,
-    "rest_below_cs": 42768,
-    "prog_paying_cs": 19894,
+    "rest_below_cs": 42931,
+    "prog_paying_cs": 20057,
     "reward_qual_cs": 1032,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
@@ -2603,13 +2584,12 @@
      "bb_refused:no_fair": 85298,
      "bb_acq_favorite_set": 148,
      "bb_acq:acq_favorite:not_favored": 341618,
-     "bb_refused:acq": 40053,
+     "bb_refused:acq": 39962,
      "bb_refused:no_slot": 612920,
      "bb_acq_favorite_flip": 204,
      "bb_pairing_depth": 891,
      "bb_refused:pause": 441,
      "bb_acq:acq_favorite:no_favorite": 10920,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 3,
      "bb_cancel:acq_ladder:cap_drop_deepest": 4
     }
    },
@@ -2646,10 +2626,10 @@
      "IS_21nov": 0.235,
      "OOS_28nov": -0.2806
     },
-    "rest_contract_s": 52358,
-    "rest_touch_cs": 1995,
-    "rest_below_cs": 50363,
-    "prog_paying_cs": 19679,
+    "rest_contract_s": 52390,
+    "rest_touch_cs": 2008,
+    "rest_below_cs": 50382,
+    "prog_paying_cs": 19703,
     "reward_qual_cs": 1574,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
@@ -2672,12 +2652,11 @@
      "bb_refused:no_fair": 85281,
      "bb_acq_favorite_set": 148,
      "bb_acq:acq_favorite:not_favored": 341391,
-     "bb_refused:acq": 42315,
+     "bb_refused:acq": 42295,
      "bb_refused:no_slot": 607400,
      "bb_acq_favorite_flip": 204,
      "bb_pairing_depth": 1151,
-     "bb_refused:pause": 532,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 4,
+     "bb_refused:pause": 514,
      "bb_cancel:acq_ladder:cap_drop_deepest": 9,
      "bb_acq:acq_favorite:no_favorite": 10920,
      "bb_refused:loss_stop": 87
@@ -2716,10 +2695,10 @@
      "IS_21nov": -1.2088,
      "OOS_28nov": -0.5883
     },
-    "rest_contract_s": 18104,
+    "rest_contract_s": 18334,
     "rest_touch_cs": 2611,
-    "rest_below_cs": 15494,
-    "prog_paying_cs": 5794,
+    "rest_below_cs": 15724,
+    "prog_paying_cs": 5895,
     "reward_qual_cs": 1737,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
@@ -2744,79 +2723,77 @@
      "bb_acq:acq_favorite:not_favored": 341391,
      "bb_refused:no_slot": 633528,
      "bb_acq_favorite_flip": 204,
-     "bb_refused:acq": 28966,
+     "bb_refused:acq": 28746,
      "bb_pairing_depth": 1400,
      "bb_refused:pause": 424,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 8,
      "bb_acq:acq_favorite:no_favorite": 10920
     }
    },
    "N=5 clip 0.2, live, hyst 0.06": {
     "markets": 13,
-    "fills": 110,
-    "contracts": 25.49,
-    "orders": 965,
-    "fill_rate": 0.114,
-    "pairs": 7.2,
-    "unpaired": 11.09,
-    "pair_pnl": -0.178,
-    "residual_pnl": -0.3468,
-    "settled": -0.5248,
+    "fills": 107,
+    "contracts": 24.64,
+    "orders": 962,
+    "fill_rate": 0.111,
+    "pairs": 6.8,
+    "unpaired": 11.04,
+    "pair_pnl": -0.0976,
+    "residual_pnl": -0.3031,
+    "settled": -0.4007,
     "settled_ci90": [
-     -2.92755,
-     1.54945
+     -2.628,
+     1.5847
     ],
-    "diff_vs_B": -3.7448,
+    "diff_vs_B": -3.6207,
     "diff_vs_B_ci90": [
-     -6.9013,
-     -0.7682
+     -6.75265,
+     -0.6637000000000001
     ],
-    "diff_vs_fav": -1.2548,
+    "diff_vs_fav": -1.1307,
     "diff_vs_fav_ci90": [
-     -4.06885,
-     1.4219
+     -3.805,
+     1.4266999999999999
     ],
-    "max_drawdown": -1.0421,
-    "avg_cost": 0.6193,
-    "avg_settle_value": 0.5987,
+    "max_drawdown": -0.97,
+    "avg_cost": 0.6185,
+    "avg_settle_value": 0.6023,
     "loss_stop_steps": 0,
     "settled_per_set": {
-     "IS_21nov": -0.3947,
-     "OOS_28nov": -0.13
+     "IS_21nov": -0.1187,
+     "OOS_28nov": -0.2821
     },
-    "rest_contract_s": 60054,
-    "rest_touch_cs": 10163,
-    "rest_below_cs": 49891,
-    "prog_paying_cs": 21486,
+    "rest_contract_s": 59955,
+    "rest_touch_cs": 10150,
+    "rest_below_cs": 49805,
+    "prog_paying_cs": 21286,
     "reward_qual_cs": 2956,
     "reward_theoretical_usd": 0.0002,
     "reward_theoretical_haircut_usd": 0.0001,
     "reward_paid_usd": 0.0,
     "rebates_usd": 0.0,
     "fees_usd": 0.0,
-    "orders_placed": 965,
-    "cancels": 819,
-    "markout30_c": -1.01,
-    "markout300_c": -1.64,
-    "net_paid": -0.5248,
-    "ttf_mean_s": 169.2,
-    "ttf_le60_share": 0.591,
+    "orders_placed": 962,
+    "cancels": 820,
+    "markout30_c": -0.98,
+    "markout300_c": -1.42,
+    "net_paid": -0.4007,
+    "ttf_mean_s": 175.2,
+    "ttf_le60_share": 0.598,
     "favorite_flips": 104,
     "ladder_recentres": 138,
-    "peak_unpaired_committed": 5.747344117647059,
+    "peak_unpaired_committed": 5.898707754010696,
     "hours": 9.48,
     "decisions": {
-     "bb_acq:acq_favorite:no_fair": 85407,
-     "bb_refused:no_fair": 85148,
+     "bb_acq:acq_favorite:no_fair": 85400,
+     "bb_refused:no_fair": 85147,
      "bb_acq_favorite_set": 146,
-     "bb_acq:acq_favorite:not_favored": 321372,
-     "bb_refused:acq": 38402,
+     "bb_acq:acq_favorite:not_favored": 321318,
+     "bb_refused:acq": 38132,
      "bb_refused:no_slot": 615964,
      "bb_acq_favorite_flip": 104,
      "bb_acq:acq_favorite:no_favorite": 50836,
-     "bb_pairing_depth": 1687,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 8,
-     "bb_refused:pause": 682,
+     "bb_pairing_depth": 1738,
+     "bb_refused:pause": 694,
      "bb_cancel:acq_ladder:cap_drop_deepest": 8
     }
    },
@@ -2853,10 +2830,10 @@
      "IS_21nov": -0.593,
      "OOS_28nov": -0.6465
     },
-    "rest_contract_s": 18119,
+    "rest_contract_s": 19044,
     "rest_touch_cs": 1838,
-    "rest_below_cs": 16280,
-    "prog_paying_cs": 5958,
+    "rest_below_cs": 17206,
+    "prog_paying_cs": 6872,
     "reward_qual_cs": 1460,
     "reward_theoretical_usd": 0.0,
     "reward_theoretical_haircut_usd": 0.0,
@@ -2881,11 +2858,10 @@
      "bb_acq:acq_favorite:not_favored": 321336,
      "bb_refused:no_slot": 632532,
      "bb_acq_favorite_flip": 104,
-     "bb_refused:acq": 29796,
+     "bb_refused:acq": 29086,
      "bb_acq:acq_favorite:no_favorite": 50836,
      "bb_pairing_depth": 945,
-     "bb_refused:pause": 340,
-     "bb_cancel:acquisition:acq_favorite:not_favored": 9
+     "bb_refused:pause": 340
     }
    }
   }
@@ -3353,9 +3329,15 @@
     ],
     [
      "NO",
-     0.365,
-     1.0,
+     0.355,
+     0.4,
      1795294702.45
+    ],
+    [
+     "NO",
+     0.32,
+     0.6,
+     1795294885.38
     ],
     [
      "YES",
@@ -3525,9 +3507,15 @@
     ],
     [
      "NO",
-     0.365,
-     1.63,
+     0.355,
+     0.64,
      1795294702.45
+    ],
+    [
+     "NO",
+     0.32,
+     0.99,
+     1795294885.38
     ],
     [
      "YES",
@@ -3833,9 +3821,15 @@
     ],
     [
      "NO",
-     0.365,
-     1.66,
+     0.355,
+     0.64,
      1795294702.45
+    ],
+    [
+     "NO",
+     0.32,
+     1.02,
+     1795294885.38
     ],
     [
      "YES",
@@ -8939,26 +8933,14 @@
     ],
     [
      "NO",
-     0.35,
-     0.4,
+     0.335,
+     0.2,
      1795300821.19
     ],
     [
-     "YES",
-     0.705,
-     0.2,
-     1795301004.14
-    ],
-    [
-     "YES",
-     0.7,
-     0.2,
-     1795301004.14
-    ],
-    [
      "NO",
-     0.295,
-     0.4,
+     0.29,
+     0.2,
      1795301094.05
     ],
     [
@@ -8969,9 +8951,9 @@
     ],
     [
      "NO",
-     0.325,
+     0.365,
      0.2,
-     1795301817.27
+     1795301667.21
     ],
     [
      "YES",
@@ -9012,7 +8994,7 @@
     [
      "YES",
      0.895,
-     0.09,
+     0.07,
      1795304169.44
     ]
    ],
@@ -9113,24 +9095,6 @@
     ],
     [
      "YES",
-     0.78,
-     0.2,
-     1795303728.34
-    ],
-    [
-     "YES",
-     0.775,
-     0.2,
-     1795303728.34
-    ],
-    [
-     "YES",
-     0.77,
-     0.2,
-     1795303728.34
-    ],
-    [
-     "YES",
      0.545,
      0.2,
      1795304271.35
@@ -9143,6 +9107,12 @@
     ],
     [
      "YES",
+     0.535,
+     0.2,
+     1795304331.41
+    ],
+    [
+     "YES",
      0.51,
      0.2,
      1795304421.49
@@ -9150,7 +9120,7 @@
     [
      "YES",
      0.505,
-     0.03,
+     0.2,
      1795304421.49
     ]
    ]
@@ -11394,6 +11364,12 @@
      0.735,
      0.2,
      1795905726.56
+    ],
+    [
+     "YES",
+     0.76,
+     0.2,
+     1795906239.55
     ]
    ],
    "OOS_28nov|aec-cbb-buf-tows-2026-11-28": [
@@ -13592,6 +13568,12 @@
      0.735,
      0.2,
      1795905726.56
+    ],
+    [
+     "YES",
+     0.76,
+     0.2,
+     1795906239.55
     ]
    ],
    "OOS_28nov|aec-cbb-buf-tows-2026-11-28": [
