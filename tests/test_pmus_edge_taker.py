@@ -583,20 +583,41 @@ def test_every_entry_decline_is_logged_with_its_gate(bb, monkeypatch,  # noqa
     assert _taker_sends(v) == []
 
 
-def test_unfilled_ioc_pauses_reentry_then_resumes(bb, monkeypatch,  # noqa
-                                                  capsys):
+def test_unfilled_ioc_not_retried_on_the_same_opportunity(bb,  # noqa
+                                                          monkeypatch,
+                                                          capsys):
     c = _clock(monkeypatch)
     e, v, box = _setup(bb, monkeypatch)
-    for _ in range(4):                             # enter, no fill, pause
+    monkeypatch.setattr(M, "EDGE_TAKER_ONLY", True)     # as deployed
+    for _ in range(5):                 # enter, no fill, same book + fair
         c["t"] += 5
         e.step_market(SLUG)
-    buys = [t for t in _taker_sends(v) if t[2] == "BUY"]
-    assert len(buys) == 1, buys
-    assert int(e.b.d["edge_taker"]["trades"]) == 1
-    rows = [r for r in logged(capsys, "CANDIDATE_EVAL")
-            if r.get("reason") == "nofill_cooldown"]
-    assert rows
-    c["t"] += M.EDGE_TAKER_NOFILL_COOLDOWN_S + 1   # pause over: may retry
+    c["t"] += M.CANDIDATE_LOG_MIN_S + 1                 # past the rate limit
     e.step_market(SLUG)
+    assert len([t for t in _taker_sends(v) if t[2] == "BUY"]) == 1
+    assert int(e.b.d["edge_taker"]["trades"]) == 1
+    assert [r for r in logged(capsys, "CANDIDATE_EVAL")
+            if r.get("reason") == "same_unfilled_opportunity"]
+
+
+def test_a_changed_opportunity_may_enter_at_once(bb, monkeypatch):  # noqa
+    c = _clock(monkeypatch)
+    e, v, box = _setup(bb, monkeypatch)
+    monkeypatch.setattr(M, "EDGE_TAKER_ONLY", True)     # as deployed
+    for _ in range(3):
+        c["t"] += 5
+        e.step_market(SLUG)
+    n = len([t for t in _taker_sends(v) if t[2] == "BUY"])
+    assert n == 1
+    box["prob"] = _prob("0.72")        # fair moved >= 1c: a new opportunity
+    c["t"] += 5
     e.step_market(SLUG)
     assert len([t for t in _taker_sends(v) if t[2] == "BUY"]) == 2
+    v.ask = D("0.57")                   # touch moved (after another no-fill)
+    for o in v.orders.values():
+        o["open"] = False
+    c["t"] += 5
+    e.step_market(SLUG)
+    c["t"] += 5
+    e.step_market(SLUG)
+    assert len([t for t in _taker_sends(v) if t[2] == "BUY"]) >= 3

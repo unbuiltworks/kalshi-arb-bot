@@ -2391,9 +2391,6 @@ EDGE_TAKER_MAX_TRADES = int(_env_d("PMUS_EDGE_TAKER_MAX_TRADES", "20"))
 # PMUS_EDGE_TAKER_ONLY (default 0): with the taker on, the best-bid pass
 # places NO maker order at all (a clean taker-only round-trip test).
 EDGE_TAKER_ONLY = os.getenv("PMUS_EDGE_TAKER_ONLY", "0").strip() == "1"
-# seconds a market's entries pause after an unfilled IOC entry
-EDGE_TAKER_NOFILL_COOLDOWN_S = float(os.getenv(
-    "PMUS_EDGE_TAKER_NOFILL_COOLDOWN_S", "60"))
 # CUMULATIVE TAKER LATCH (owner 2 Dec): kept in the bot's persisted book
 # (book.d["edge_taker"]), so a new lock window, restart or redeploy never
 # resets it. New entries halt -- exits continue -- on: the first venue-refused
@@ -14623,11 +14620,11 @@ class Engine:
                 return True
             if got <= 0:
                 st["state"] = "done"
-                # an unfilled IOC is not retried for NOFILL_COOLDOWN_S, so a
-                # stale touch cannot spend the entry attempts in a burst
-                tot["nofill_until"] = now + EDGE_TAKER_NOFILL_COOLDOWN_S
-                self._et_log(slug, st, "no_fill",
-                             cooldown_s=EDGE_TAKER_NOFILL_COOLDOWN_S)
+                # the SAME opportunity is not retried after an unfilled IOC;
+                # a changed one (touch moved or fair moved >= 1c) may enter
+                # at once, so a stale touch cannot spend attempts in a burst
+                st["nofill_sig"] = st.get("sig")
+                self._et_log(slug, st, "no_fill")
                 return False
             st.update(state="open", qty=str(got), fill_t=now)
             self._et_log(slug, st, "filled", filled_qty=str(got))
@@ -14743,8 +14740,6 @@ class Engine:
                 "cumulative_loss_room" if not self._et_cum_check(tot) else
                 "position_open" if (pos["YES"] != 0 or pos["NO"] != 0) else
                 None)
-        if why0 is None and now < float(tot.get("nofill_until") or 0):
-            why0 = "nofill_cooldown"
         if why0 is not None:
             # every decline is visible (rate-limited by _cand_log), with the
             # exact gate; nothing else changes
@@ -14784,6 +14779,18 @@ class Engine:
         if best is None:
             return False
         side, e, ax, fee, q0, f, rt, xb, xfee = best
+        # the opportunity's identity: side, the touch, the fair to the cent
+        sig = [side, str(bid), str(ask),
+               str(D(str(fr["p"])).quantize(D("0.01")))]
+        prev = (mk.get("edge_taker") or {}).get("nofill_sig")
+        if prev is not None and list(prev) == sig:
+            self._cand_log(now, "taker_entry", slug, side,
+                           ["same_unfilled_opportunity"] + sig,
+                           decision="declined",
+                           reason="same_unfilled_opportunity",
+                           edge={"edge": str(e), "round_trip_pc": str(rt),
+                                 "fair": str(f), "ask": str(ax)})
+            return False
         ok = e >= thr and rt >= c["min_rt"]
         self._cand_log(now, "taker_entry", slug, side,
                        [ok, str(e), str(rt)],
@@ -14830,7 +14837,7 @@ class Engine:
               "exit_fee_pc": str(xfee),
               "thr": str(thr), "fair_p": str(f),
               "fair_age_s": str(fr["age_s"]), "pos0": str(pos[side]),
-              "sent_t": now}
+              "sent_t": now, "sig": sig}
         mk["edge_taker"] = st
         try:
             self.place(slug, side, ax, q, "edge_taker_open", post_only=False)
