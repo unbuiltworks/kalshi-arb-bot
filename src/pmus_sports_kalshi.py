@@ -43,7 +43,64 @@ def series_of(league: str) -> Optional[str]:
     if league in SERIES:
         return SERIES[league]
     from src import pmus_reward_led as RL
-    return RL.kalshi_series(league)
+    got = RL.kalshi_series(league)
+    if got is None and doubles_on():
+        got = DOUBLES_SERIES.get(league)
+    return got
+
+
+#: PMUS_KALSHI_DOUBLES (default off): PMUS ATP doubles (atpdb) against
+#: Kalshi's ATP Challenger doubles series. LIVE 2026-12-02: PMUS
+#: aec-atpdb-ambrogfarjat-oli200rodrig-2026-11-29 = Kalshi
+#: KXATPCHALLENGERDOUBLES-26DEC02AMBFAROLIROD, whose rule names the match
+#: exactly as PMUS does ("... wins the Ambrogi L / Farjat vs Oliveira B
+#: (2002) / Rodrigues professional tennis match ..."). Sides are matched by
+#: BOTH partners' surnames (doubles_side_matches). Kalshi's WTA doubles
+#: series had no open market that day, so wtadb is not mapped.
+DOUBLES_SERIES = {"atpdb": "KXATPCHALLENGERDOUBLES"}
+
+
+def doubles_on() -> bool:
+    import os
+    return os.getenv("PMUS_KALSHI_DOUBLES", "0").strip() == "1"
+
+
+def _pair(team: Any) -> Optional[List[List[str]]]:
+    """A doubles side as two partners' name-word lists, initials (one
+    letter) and "(2002)"-style disambiguators dropped."""
+    parts = str(team or "").split("/")
+    if len(parts) != 2:
+        return None
+    out = []
+    for p in parts:
+        w = [x for x in _norm(re.sub(r"\([^)]*\)", " ", p)).split()
+             if len(x) > 1 and not x.isdigit()]
+        if not w:
+            return None
+        out.append(w)
+    return out
+
+
+def doubles_side_matches(side: Mapping[str, Any], km: Mapping[str, Any]
+                         ) -> bool:
+    """A PMUS doubles side ("Ambrogi L E / Farjat T") names the Kalshi side
+    ("Luciano Emanuel Ambrogi / Tomas Farjat") when each PMUS partner's
+    surname words END the matching Kalshi partner's name, as a one-to-one
+    pairing of the two partners."""
+    k = _pair(km.get("yes_sub_title"))
+    if k is None:
+        return False
+    for nm in side.get("raw_names") or ():
+        p = _pair(nm)
+        if p is None:
+            continue
+
+        def ends(a: List[str], b: List[str]) -> bool:
+            return len(b) >= len(a) and b[-len(a):] == a
+        if (ends(p[0], k[0]) and ends(p[1], k[1])) or \
+                (ends(p[0], k[1]) and ends(p[1], k[0])):
+            return True
+    return False
 
 
 def kalshi_get(path: str, timeout: float = 10.0) -> Any:
@@ -92,12 +149,19 @@ def pm_sides(market: Mapping[str, Any]) -> List[Dict[str, Any]]:
         lm = re.search(r"/([A-Z0-9]{2,5})_(?:light|dark)", logo)
         if lm:
             codes.add(lm.group(1))
-        out.append({"long": bool(s.get("long")), "names": names,
-                    "codes": codes})
+        row = {"long": bool(s.get("long")), "names": names,
+               "codes": codes}
+        if doubles_on():
+            row["raw_names"] = [str(x) for x in (
+                t.get("name"), s.get("description")) if x and "/" in str(x)]
+        out.append(row)
     return out
 
 
 def side_matches(side: Mapping[str, Any], km: Mapping[str, Any]) -> bool:
+    if side.get("raw_names") and "/" in str(km.get("yes_sub_title") or ""):
+        # PMUS_KALSHI_DOUBLES only (raw_names is set only with the flag on)
+        return doubles_side_matches(side, km)
     code = str(km.get("ticker") or "").rsplit("-", 1)[-1].upper()
     if code and (code in side["codes"] or any(
             len(c) >= 2 and code.startswith(c) for c in side["codes"])):

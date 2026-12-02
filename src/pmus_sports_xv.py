@@ -506,7 +506,220 @@ def resolve_market(gamma_get: Callable[[str], Any], slug: str,
     tok = resolve_token(gamma_get, slug, po, yes_names(pm_market))
     if tok is None:
         tok = resolve_two_sided(gamma_get, slug, pm_market)
+    if tok is None and participant_match_on():
+        tok = resolve_by_participants(gamma_get, slug, pm_market)
     return tok
+
+
+# ------------------------------------------- PMUS_INTL_PARTICIPANT_MATCH
+#: LIVE 2026-12-02 (analysis/l5/sports/FAIR_COVERAGE_PIPELINE_20261202.md):
+#: the international venue lists table tennis (Setka Cup UA/MD/CZ, WTT),
+#: UTR and ATP/WTA doubles, but under its own slugs ("setkameua-bohd-
+#: volynet-2026-12-02" for PMUS "aec-setkameua-zaiboh-volole-2026-12-02";
+#: "utr-chacon-lacy-2026-12-01" for "aec-utr-chaand-lacisa-2026-12-01")
+#: and its own name order ("Andrea Chacon" vs PMUS "Chacon, Andrea"). Only
+#: setkamecz/atpdb had a matcher (pmus_reward_led), and that one compares
+#: SLUG dates within a day: PMUS slugs carry the LISTING date
+#: (aec-atpdb-...-2026-11-29 for a match played 2026-12-02) so a live ATP
+#: doubles match with a deep intl book went unmapped. Default OFF.
+PARTICIPANT_PREFIX = {"setkamecz": "setkamecz-", "setkameua": "setkameua-",
+                      "setkamemd": "setkamemd-", "wtt": "wtt-",
+                      "utr": "utr-", "atpdb": "atp-doubles-",
+                      "wtadb": "wta-doubles-"}
+#: Table tennis plays the same pair repeatedly in a day (PMUS "-dh2"), so
+#: its start-time tolerance is tight; tennis order-of-play times slip.
+_PARTICIPANT_TOL_DEFAULT = {"setkamecz": 600.0, "setkameua": 600.0,
+                            "setkamemd": 600.0, "wtt": 600.0}
+
+
+def participant_match_on() -> bool:
+    return os.getenv("PMUS_INTL_PARTICIPANT_MATCH", "0").strip() == "1"
+
+
+def participant_leagues() -> Tuple[str, ...]:
+    """Leagues the participant matcher may map (env, default every key of
+    PARTICIPANT_PREFIX). A league without a prefix is ignored; esports is
+    never in PARTICIPANT_PREFIX (it stays fail closed)."""
+    raw = os.getenv("PMUS_INTL_PARTICIPANT_LEAGUES", "")
+    got = [x.strip().lower() for x in raw.split(",") if x.strip()] or \
+        list(PARTICIPANT_PREFIX)
+    return tuple(x for x in got if x in PARTICIPANT_PREFIX)
+
+
+def _participant_tol_s(league: str) -> float:
+    try:
+        v = float(os.getenv("PMUS_INTL_PARTICIPANT_START_TOL_S", "") or "nan")
+    except ValueError:
+        v = float("nan")
+    if v == v and v >= 0:                                # not NaN
+        return v
+    return _PARTICIPANT_TOL_DEFAULT.get(league, 3600.0)
+
+
+def _ts(x: Any) -> Optional[float]:
+    """Epoch seconds of '2026-12-02T17:00:00Z' / '2026-12-02 17:00:00+00'."""
+    from datetime import datetime
+    s = str(x or "").strip().replace(" ", "T")
+    if not s:
+        return None
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    elif len(s) >= 3 and s[-3] in "+-" and s[-3:].lstrip("+-").isdigit():
+        s += ":00"                                       # "+00" -> "+00:00"
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        return None
+    return dt.timestamp()
+
+
+def _strip_paren(x: Any) -> str:
+    import re
+    return re.sub(r"\([^)]*\)", " ", str(x or ""))
+
+
+def _person_key(name: Any) -> Optional[Tuple[str, ...]]:
+    """A singles player as the SORTED tuple of its name words (accents and
+    punctuation dropped, a "(2005)" disambiguator dropped): "Chacon,
+    Andrea" == "Andrea Chacon"; "Zaika Bohdan" == "Zaika Bohdan". At least
+    two words (a lone surname never identifies a player)."""
+    w = _words(_strip_paren(name)).split()
+    return tuple(sorted(w)) if len(w) >= 2 else None
+
+
+def _pair_key(team: Any) -> Optional[Tuple[str, str]]:
+    """A doubles team as its two surnames: initials (one letter) and
+    disambiguators dropped, a multi-word surname joined: "Ambrogi L E /
+    Farjat T" -> ("ambrogi","farjat"); "Oliveira B (2002) / Rodrigues N"
+    -> ("oliveira","rodrigues"); intl "Ambrogi/Farjat" -> the same."""
+    parts = str(team or "").split("/")
+    if len(parts) != 2:
+        return None
+    out = []
+    for p in parts:
+        w = [x for x in _words(_strip_paren(p)).split()
+             if len(x) > 1 and not x.isdigit()]
+        if not w:
+            return None
+        out.append("".join(w))
+    return (out[0], out[1])
+
+
+def _surname_same(a: str, b: str) -> bool:
+    """Equal, or a compound surname whose last part is the other one
+    ('larrayaguidi' / 'guidi'), the shorter at least 4 letters."""
+    if a == b:
+        return True
+    s_, l_ = sorted((a, b), key=len)
+    return len(s_) >= 4 and l_.endswith(s_)
+
+
+def _same_side(got: Any, want: Any, doubles: bool) -> bool:
+    if got is None or want is None:
+        return False
+    if not doubles:
+        return got == want
+    return (_surname_same(got[0], want[0]) and
+            _surname_same(got[1], want[1])) or \
+        (_surname_same(got[0], want[1]) and _surname_same(got[1], want[0]))
+
+
+def resolve_by_participants(gamma_get: Callable[[str], Any], slug: str,
+                            pm_market: Optional[Mapping[str, Any]]
+                            ) -> Optional[str]:
+    """PMUS_INTL_PARTICIPANT_MATCH: the intl token for PMUS YES by the two
+    PARTICIPANTS and the START TIME, for leagues whose intl slug and name
+    order differ. None (fail closed) unless EVERY check holds and exactly
+    one intl market (token) satisfies them:
+
+      PMUS  aec- slug, league in participant_leagues(); open; exactly two
+            distinct outcomes; marketSides one long + one short labelled
+            outcome[0] / outcome[1]; a parseable gameStartTime.
+      intl  event slug starts with the league's intl prefix; event and
+            market open; the market is the event's own slug, typed
+            'moneyline', exactly two outcomes and two tokens; its
+            gameStartTime (else the event's startTime) within the league
+            tolerance of PMUS's (table tennis 600 s, else 3600 s;
+            PMUS_INTL_PARTICIPANT_START_TOL_S overrides).
+      names BOTH sides equal (singles: every name word, any order within a
+            name; doubles: both surnames of both partners). Intl in the
+            same order -> its first token; swapped -> its second token
+            (the one that pays when PMUS YES wins). Each intl outcome must
+            match exactly one PMUS side."""
+    if not str(slug).startswith("aec-") or \
+            not isinstance(pm_market, Mapping) or pm_market.get("closed"):
+        return None
+    parts = str(slug).split("-")
+    if len(parts) < 3:
+        return None
+    lg = parts[1].lower()
+    if lg not in participant_leagues():
+        return None
+    pre = PARTICIPANT_PREFIX[lg]
+    doubles = lg in ("atpdb", "wtadb")
+    key = _pair_key if doubles else _person_key
+    po = _json_list(pm_market.get("outcomes"))
+    if not po or len(po) != 2:
+        return None
+    sides = [s for s in pm_market.get("marketSides") or []
+             if isinstance(s, Mapping)]
+    longs = [s for s in sides if s.get("long") is True]
+    shorts = [s for s in sides if s.get("long") is False]
+    if len(sides) != 2 or len(longs) != 1 or len(shorts) != 1 or \
+            _words(longs[0].get("description")) != _words(po[0]) or \
+            _words(shorts[0].get("description")) != _words(po[1]):
+        return None
+    want = [key(po[0]), key(po[1])]
+    if None in want or _same_side(want[0], want[1], doubles):
+        return None
+    t0 = _ts(pm_market.get("gameStartTime"))
+    if t0 is None:
+        return None
+    tol = _participant_tol_s(lg)
+    # search by the first-named player's SURNAME: doubles "Ambrogi L E /
+    # ..." and UTR "Chacon, Andrea" put it first (before '/' or ','), as
+    # Setka leagues do ("Zaika Bohdan"); otherwise the longest name word
+    first = po[0].split("/")[0] if doubles else po[0].split(",")[0]
+    q_words = [w for w in _words(_strip_paren(first)).split() if len(w) > 1]
+    if not q_words:
+        return None
+    import urllib.parse
+    q = q_words[0] if (doubles or "," in po[0] or lg.startswith("setka")) \
+        else max(q_words, key=len)
+    res = gamma_get("/public-search?" + urllib.parse.urlencode(
+        {"q": q, "limit_per_type": 40, "events_status": "active"})) or {}
+    hits = set()
+    for ev in (res.get("events") or []) if isinstance(res, Mapping) else []:
+        if not isinstance(ev, Mapping) or ev.get("closed"):
+            continue
+        es = str(ev.get("slug") or "")
+        if not es.startswith(pre):
+            continue
+        for x in ev.get("markets") or []:
+            if not isinstance(x, Mapping) or x.get("slug") != es or \
+                    x.get("closed") or \
+                    str(x.get("sportsMarketType") or "") != "moneyline":
+                continue
+            io, toks = _json_list(x.get("outcomes")), \
+                _json_list(x.get("clobTokenIds"))
+            if not io or not toks or len(io) != 2 or len(toks) != 2:
+                continue
+            ti = _ts(x.get("gameStartTime")) or _ts(ev.get("startTime"))
+            if ti is None or abs(ti - t0) > tol:
+                continue
+            got = [key(io[0]), key(io[1])]
+            if None in got:
+                continue
+            fwd = _same_side(got[0], want[0], doubles) and \
+                _same_side(got[1], want[1], doubles)
+            rev = _same_side(got[0], want[1], doubles) and \
+                _same_side(got[1], want[0], doubles)
+            if fwd == rev:                     # neither, or ambiguous
+                continue
+            hits.add(str(toks[0] if fwd else toks[1]))
+    return hits.pop() if len(hits) == 1 else None
 
 
 #: Words that never identify a school on their own ("Kansas State" and
@@ -1060,7 +1273,20 @@ class IntlGuard(_IntlSocket):
     snap_cfg = {"stale_after_s": 5.0, "every_s": 2.0, "per_cycle": 3,
                 "min_gap_s": 6.0, "max_spread": 0.10, "max_jump": 0.15,
                 "max_ts_age_s": 15.0, "placeholder_bid": 0.05,
-                "placeholder_ask": 0.95, "reject_log_every_s": 60.0}
+                "placeholder_ask": 0.95, "reject_log_every_s": 60.0,
+                # PMUS_INTL_SNAPSHOT_REJECT_BACKOFF_S (default 0 = off):
+                # a token whose last snapshot was refused for its CONTENT
+                # (one_sided / wide_spread / placeholder / crossed) is not
+                # due again for this long. LIVE 2026-12-01: one thin
+                # table-tennis book was refused 963 times (wide_spread,
+                # then one_sided); a refused book never gets a new top
+                # time, so it is always the OLDEST and is fetched first
+                # every cycle, ahead of valid quiet books whose fair is
+                # about to expire. Reduces requests only; never ages or
+                # refreshes any book.
+                "reject_backoff_s": float(os.getenv(
+                    "PMUS_INTL_SNAPSHOT_REJECT_BACKOFF_S", "0") or 0)}
+    _BACKOFF_REASONS = ("one_sided", "wide_spread", "placeholder", "crossed")
     #: snap_priority() -> (slugs with resting orders, slugs with an
     #: actionable want). Set by the engine with the flag on; those markets'
     #: tokens are refreshed first. The per-cycle budget is unchanged.
@@ -1179,10 +1405,15 @@ class IntlGuard(_IntlSocket):
             toks = sorted(set(self.tokens.values()))
         rank = self._snap_rank()
         last = self.__dict__.setdefault("_snap_last", {})
+        rej = self.__dict__.setdefault("_snap_rej_at", {})
+        backoff = float(c.get("reject_backoff_s") or 0.0)
         due = []
         for tok in toks:
             t = self.intl.top.get(tok)
             age = (now - t["t"]) if t else 1e9
+            if backoff > 0 and now - rej.get(tok, -1e18) < backoff:
+                st["snap_backoff_skip"] = st.get("snap_backoff_skip", 0) + 1
+                continue
             if age >= c["stale_after_s"] and \
                     now - last.get(tok, -1e9) >= c["min_gap_s"]:
                 due.append((rank.get(tok, 2), -age, tok))
@@ -1205,7 +1436,10 @@ class IntlGuard(_IntlSocket):
             got, why = self.snapshot_check(tok, bk, observed)
             if got is None:
                 self._snap_reject(tok, why)
+                if backoff > 0 and why in self._BACKOFF_REASONS:
+                    rej[tok] = observed
                 continue
+            rej.pop(tok, None)
             prev = self.intl.top.get(tok) or {}
             self.intl.levels[tok] = {"bids": dict(got["bids"]),
                                      "asks": dict(got["asks"])}
