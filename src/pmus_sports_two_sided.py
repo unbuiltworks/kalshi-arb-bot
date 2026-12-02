@@ -2209,6 +2209,48 @@ def _bb_acq_usd(raw: Optional[str]) -> Any:
     return "invalid" if v is None else v
 
 
+# PMUS_BEST_BID_ACQ_LADDER (default 1 = the single bid above; only with
+# PMUS_BEST_BID_ACQ_SIMPLE=1). N > 1: on the FAVOURED side keep up to N
+# small maker bids at the ladder's anchor tick and the N-1 ticks below it
+# (price band, no cross, each level admitted by the same admission and
+# guard; sizes = the clip / notional clip). A level that fills (fully or
+# partly) is topped up at the SAME tick. The anchor is the adaptive price
+# (touch, or the best admissible tick below it); it is re-centred only when
+# that price moves more than N-1 ticks from it, or the favourite changes
+# (the old favourite's ladder is cancelled; held inventory is hedged by the
+# unchanged hedge logic). Levels are sized top-down with every resting,
+# reserved and planned order counted: when the $12 per-market, $1 joint
+# residual or campaign caps bind, the DEEPEST levels are dropped (resting
+# ones cancelled, acq_ladder:cap_drop_deepest). Every order still passes
+# place() / final_gate (loss stop counting resting, lock, halts, ...).
+# Unreadable / < 1 -> 1 (today's single bid).
+def _bb_ladder_n(raw: Optional[str]) -> int:
+    v = _bb_pos_dec(raw or "1")
+    return 1 if v is None else max(1, min(20, int(v)))
+
+
+BEST_BID_ACQ_LADDER = _bb_ladder_n(os.getenv("PMUS_BEST_BID_ACQ_LADDER"))
+# The owner's manual rule (2 Dec): rest the favoured bid ONE TICK BELOW the
+# best bid and, after each fill, re-open one tick below the then best bid.
+# PMUS_BEST_BID_ACQ_OFFSET_TICKS (default 0 = at the touch): the ladder's
+#   anchor is the highest admissible tick at or below touch - offset (the
+#   ladder logic, N = PMUS_BEST_BID_ACQ_LADDER, also runs with N = 1 when
+#   the offset is > 0). Our own bid AT the touch never drags the anchor
+#   down (no chasing our own order).
+# PMUS_BEST_BID_ACQ_RECENTRE = "move" (default: re-centre when the anchor
+#   price moves more than N-1 ticks) or "fill" (the owner's practice:
+#   re-centre after each favoured fill, and when the favourite changes).
+# PMUS_BEST_BID_ACQ_COOLDOWN_S (default 0 = unchanged: the best-bid path
+#   has no refill cooldown; RN1's PMUS_RN1_REFILL_COOLDOWN_S does not apply
+#   here): seconds after a favoured fill before new levels are added.
+#   PMUS_RN1_OPEN_PACE_PER_MIN (default 0) still paces every opening send.
+BEST_BID_ACQ_OFFSET_TICKS = max(0, min(20, int(
+    _bb_pos_dec(os.getenv("PMUS_BEST_BID_ACQ_OFFSET_TICKS") or "0") or 0)))
+BEST_BID_ACQ_RECENTRE = "fill" if (os.getenv(
+    "PMUS_BEST_BID_ACQ_RECENTRE") or "").strip().lower() == "fill" \
+    else "move"
+BEST_BID_ACQ_COOLDOWN_S = float(_bb_pos_dec(os.getenv(
+    "PMUS_BEST_BID_ACQ_COOLDOWN_S") or "0") or 0)
 _BB_SIMPLE_ENV = BEST_BID_ACQ_SIMPLE and BEST_BID_ACQ == "favorite"
 BEST_BID_ACQ_CLIP = _bb_acq_clip(os.getenv("PMUS_BEST_BID_ACQ_CLIP"),
                                  _BB_SIMPLE_ENV)
@@ -17665,6 +17707,12 @@ class Engine:
                     _bb_simple():
                 depth = self._bb_acq_depth(slug, mk, prob, touch, cross,
                                            tick, safety, join, pairing, acq)
+        lad = None
+        if _bb_simple() and (BEST_BID_ACQ_LADDER > 1 or
+                             BEST_BID_ACQ_OFFSET_TICKS > 0):
+            lad = self._bb_ladder_plan(slug, mk, prob, touch, cross, tick,
+                                       safety, join, pairing, acq, depth,
+                                       spec)
         # reconcile: one resting bid per side keeps its queue place
         stale, keep = [], {}
         opens = sorted(((oid, o) for oid, o in mk["orders"].items()
@@ -17676,6 +17724,11 @@ class Engine:
                 why = "safety:" + str(safety[side])
             elif side in acq:
                 why = "acquisition:" + acq[side]
+            elif lad is not None and side == lad["side"]:
+                why = lad["cancel"].get(oid)
+                if why is None:
+                    keep.setdefault(side, oid)
+                    continue
             elif side in depth and opx > depth[side]:
                 why = "acq_depth:above_admissible"
             elif side in keep:
@@ -17722,6 +17775,11 @@ class Engine:
         # the held side's new bid is the one the pair cap refuses; with
         # the flag off the set is empty and the order is YES, NO
         for side in sorted(("YES", "NO"), key=lambda s_: s_ not in pairing):
+            if lad is not None and side == lad["side"]:
+                q["why_" + side] = safety[side] or (
+                    "acq_ladder" if lad["add"] else
+                    lad.get("why") or "acq_ladder:nothing_to_add")
+                continue
             if side in keep:
                 continue
             if side in pend:
@@ -17779,6 +17837,8 @@ class Engine:
         key = json.dumps({"want": {s: (None if t is None else
                                        [str(t["px"]), str(t["qty"])])
                                    for s, t in want.items()},
+                          **({"ladder": [[str(p_), str(q_)] for p_, q_ in
+                                         lad["add"]]} if lad else {}),
                           "keep": sorted(keep),
                           "why": {s: q.get("why_" + s)
                                   for s in ("YES", "NO")}}, sort_keys=True)
@@ -17796,6 +17856,14 @@ class Engine:
                                 **({"depth": {s_: str(p_) for s_, p_ in
                                               sorted(depth.items())}}
                                    if depth else {}),
+                                **({"ladder": {
+                                    "side": lad["side"],
+                                    "anchor": lad.get("anchor"),
+                                    "add": [[str(p_), str(q_)] for p_, q_
+                                            in lad["add"]],
+                                    "cancel": sorted(set(
+                                        lad["cancel"].values()))}}
+                                   if lad is not None else {}),
                                 **({"simple": {
                                     "min_edge": str(BEST_BID_ACQ_MIN_EDGE),
                                     "clip": str(BEST_BID_ACQ_CLIP),
@@ -17812,7 +17880,7 @@ class Engine:
                       "and the submission lock allow")
         flat = y == 0 and n == 0
         if flat and not keep and not any(want.values()) and \
-                not account_block:
+                not account_block and not (lad and lad["add"]):
             idle = mk.setdefault("idle_since", now)
             if now - float(idle) > 120.0 and \
                     not any(o.get("open") for o in mk["orders"].values()):
@@ -17832,6 +17900,13 @@ class Engine:
             self.place(slug, side, tg["px"], tg["qty"],
                        "rn1_extend" if tg["role"] == "extend"
                        else "rn1_open")
+        if lad is not None and lad["add"] and not pause and \
+                lad["side"] not in pend:
+            sd = lad["side"]
+            od = "NO" if sd == "YES" else "YES"
+            for px_, q_ in lad["add"]:       # top level first
+                self.place(slug, sd, px_, q_, "rn1_extend" if D(
+                    mk["pos"][sd]) > D(mk["pos"][od]) else "rn1_open")
 
     def _bb_acquisition(self, slug: str, mk: Dict[str, Any], prob: Any,
                         touch: Mapping[str, D], cross: Mapping[str, D],
@@ -18023,6 +18098,173 @@ class Engine:
         q = lo * st
         # a whole quantity is sent as a whole number ("1", not "1.00")
         return q.to_integral_value() if q == q.to_integral_value() else q
+
+    def _bb_ladder_plan(self, slug: str, mk: Dict[str, Any], prob: Any,
+                        touch: Mapping[str, D], cross: Mapping[str, D],
+                        tick: Any, safety: Mapping[str, Optional[str]],
+                        join: Mapping[str, Dict[str, Any]], pairing: set,
+                        acq: Mapping[str, str], depth: Mapping[str, D],
+                        spec: Mapping) -> Optional[Dict[str, Any]]:
+        """PMUS_BEST_BID_ACQ_LADDER on one pass (see the flag): for the
+        favoured side, {"side", "anchor", "add": [(px, qty)] top-down,
+        "cancel": {oid: why}}; None when no side is favoured (the default
+        single-bid path then applies)."""
+        side = mk.get("acq_fav")
+        if side not in ("YES", "NO") or side in pairing or side in acq:
+            mk.pop("acq_ladder", None)
+            return None
+        n = BEST_BID_ACQ_LADDER
+        t = D(str(tick))
+        other = "NO" if side == "YES" else "YES"
+        out: Dict[str, Any] = {"side": side, "add": [], "cancel": {},
+                               "anchor": None}
+        if safety.get(side) or t <= 0:
+            return out             # reconcile cancels on the safety reason
+        st = mk.get("acq_ladder") or {}
+        same = st.get("side") == side
+        anchor = D(str(st["anchor"])) if same and \
+            st.get("anchor") is not None else None
+        mine: Dict[D, list] = {}
+        for oid, o in mk["orders"].items():
+            if o.get("open") and o["side"] == side:
+                left = D(str(o["qty"])) - D(str(o.get("filled") or "0"))
+                mine.setdefault(D(str(o["px"])), []).append((oid, left))
+        pc = [D(str(o["px"])) for o in mk["orders"].values()
+              if o.get("open") and o["side"] == other and
+              D(str(o["qty"])) - D(str(o.get("filled") or "0")) > 0]
+        pc += [D(str(r_["px"])) for r_ in self.reserved_orders(slug)
+               if str(r_["side"]).upper() == other]
+        if D(str(mk["pos"][other])) > D(str(mk["pos"][side])):
+            pc.append(D(str(mk["cost"][other])) / D(str(mk["pos"][other])))
+        target = self._bb_ladder_target(slug, prob, side, touch, cross, t,
+                                        max(pc) if pc else None)
+        held = D(str(mk["pos"][side]))
+        filled = same and st.get("pos") is not None and \
+            held > D(str(st["pos"]))
+        if BEST_BID_ACQ_RECENTRE == "fill":
+            move = anchor is None or filled
+        else:
+            move = anchor is None or (target is not None and
+                                      abs(target - anchor) > (n - 1) * t)
+        if move and target is not None and anchor is not None and \
+                target < anchor and touch[side] in mine:
+            move = False           # we are the touch: never chase our bid
+        if move and target is not None:
+            if anchor != target:
+                log("BEST_BID_ACQ_LADDER", slug=slug, side=side,
+                    was=None if anchor is None else str(anchor),
+                    anchor=str(target), levels=n,
+                    offset=BEST_BID_ACQ_OFFSET_TICKS,
+                    recentre=BEST_BID_ACQ_RECENTRE)
+            anchor = target
+        mk["acq_ladder"] = {"side": side, "pos": str(held),
+                            "anchor": None if anchor is None
+                            else str(anchor)}
+        out["anchor"] = None if anchor is None else str(anchor)
+        lf = (mk.get("last_fill_t") or {}).get(side)
+        cool = BEST_BID_ACQ_COOLDOWN_S > 0 and lf is not None and \
+            time.time() - float(lf) < BEST_BID_ACQ_COOLDOWN_S
+        base = [(o["side"], D(str(o["px"])),
+                 D(str(o["qty"])) - D(str(o.get("filled") or "0")), False)
+                for o in mk["orders"].values()
+                if o.get("open") and o["side"] == other]
+        base += [(str(r_["side"]).upper(), D(str(r_["px"])),
+                  D(str(r_["qty"])), False)
+                 for r_ in self.reserved_orders(slug)]
+        partners = [p_ for s_, p_, l_, _c in base if s_ == other and l_ > 0]
+        if D(str(mk["pos"][other])) > D(str(mk["pos"][side])):
+            partners.append(D(str(mk["cost"][other])) /
+                            D(str(mk["pos"][other])))
+        camp = self.rn1_campaign_exposure(exclude=slug)
+        mq = max(BB_QTY_STEP, D(str(spec.get("min_qty") or BB_QTY_STEP)))
+        plan = list(base)
+        stop = False
+
+        def fits(legs: list) -> bool:
+            c = RN1.committed(mk["pos"], mk["cost"], legs)
+            return c["spend"] <= RN1.PER_MARKET_USD and \
+                c["unmatched"] <= RN1.RESIDUAL_CAP_USD and \
+                camp["spend"] + c["spend"] <= RN1.TOTAL_SPEND_USD and \
+                camp["unmatched"] + c["unmatched"] <= \
+                RN1.TOTAL_UNMATCHED_USD
+        levels = [] if anchor is None else \
+            [anchor - k * t for k in range(n)]
+        for px in levels:
+            rest = mine.pop(px, [])
+            why = None
+            if stop:
+                why = "acq_ladder:cap_drop_deepest"
+            elif not (RN1.PX_MIN <= px <= RN1.PX_MAX) or px <= 0 or \
+                    px >= cross[side]:
+                why = "acq_ladder:off_band"
+            elif not self._bb_admit(slug, prob, side, px)["ok"]:
+                why = "economic:admission_fails"
+            elif self.guard is not None and not (
+                    BEST_BID_ACQ_SKIP_NOT_CHEAP) and px > touch[side] and \
+                    not self.guard.verdict(slug, {side: px}, t)["ok"]:
+                why = "acq_ladder:guard"
+            elif partners and px + max(partners) > \
+                    D(str(RN1.PAIR_CAP)) + D("0.0000001"):
+                why = "bb_pair_cap"
+            if why is None and rest:
+                trial = plan + [(side, px, l_, False) for _o, l_ in rest]
+                if fits(trial):
+                    plan = trial
+                else:
+                    stop, why = True, "acq_ladder:cap_drop_deepest"
+            if why is not None:
+                for oid, _l in rest:
+                    out["cancel"][oid] = why
+                continue
+            if cool:
+                out["why"] = "acq_ladder:cooldown"
+                continue
+            cq, cw = self._bb_clip_qty(px, spec)
+            if cq is None:
+                out["why"] = cw
+                continue
+            miss = cq - sum((l_ for _o, l_ in rest), D(0))
+            if miss < mq:
+                continue
+            add = self.best_bid_qty_frac(mk, side, px, plan,
+                                         spec.get("min_qty", 1), miss)
+            if add <= 0 or not fits(plan + [(side, px, add, False)]):
+                stop = True                 # deeper levels are dropped
+                out["why"] = "acq_ladder:caps"
+                continue
+            plan.append((side, px, add, False))
+            out["add"].append((px, add))
+        for _px, rest in mine.items():
+            for oid, _l in rest:
+                out["cancel"][oid] = "acq_ladder:off_ladder"
+        return out
+
+    def _bb_ladder_target(self, slug: str, prob: Any, side: str,
+                          touch: Mapping[str, D], cross: Mapping[str, D],
+                          t: D, partner: Optional[D] = None) -> Optional[D]:
+        """The ladder's anchor price now: the highest tick at or below
+        touch - PMUS_BEST_BID_ACQ_OFFSET_TICKS (at most
+        PMUS_BEST_BID_ACQ_DEPTH_MAX_TICKS further down) inside the price
+        band, below the cross, passing the admission and -- unless
+        PMUS_BEST_BID_ACQ_SKIP_NOT_CHEAP -- the intl guard, and pairing
+        inside the pair cap with the dearest opposite partner (a resting
+        hedge or the held average: final_gate's pair-cost test); else
+        None."""
+        start = touch[side] - BEST_BID_ACQ_OFFSET_TICKS * t
+        for k in range(0, BEST_BID_ACQ_DEPTH_MAX_TICKS + 1):
+            px = start - k * t
+            if px < RN1.PX_MIN or px <= 0:
+                return None
+            if px > RN1.PX_MAX or px >= cross[side] or (
+                    partner is not None and px + partner >
+                    D(str(RN1.PAIR_CAP)) + D("0.0000001")) or \
+                    not self._bb_admit(slug, prob, side, px)["ok"]:
+                continue
+            if self.guard is not None and not BEST_BID_ACQ_SKIP_NOT_CHEAP \
+                    and not self.guard.verdict(slug, {side: px}, t)["ok"]:
+                continue
+            return px
+        return None
 
     @staticmethod
     def _bb_clip_qty(px: Any, spec: Mapping) -> tuple:

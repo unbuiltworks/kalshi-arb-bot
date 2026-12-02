@@ -1222,8 +1222,8 @@ class Market:
             D(str(pol.get("bb_min_edge_usd", "0.01")))
 
     def _bb_size(self, s: str, px: D, planned: list, pairing: set,
-                 cap_s: D, cap_u: D, qmax: int, check_pair: bool = False
-                 ) -> D:
+                 cap_s: D, cap_u: D, qmax: int, check_pair: bool = False,
+                 want_qty: Optional[D] = None) -> D:
         """Engine best_bid_qty_frac (simple profile): the largest 0.01-step
         quantity <= min(want, qmax) inside the spend and unpaired caps
         (want = the unpaired quantity for a pairing bid, else the clip);
@@ -1240,7 +1240,9 @@ class Market:
         st = D("0.01")
         mq = max(st, D(str(self.sim.get("bb_min_qty", "0.01"))))
         usd = self.policy.get("bb_acq_clip_usd")
-        if s in pairing:
+        if want_qty is not None:
+            want = want_qty
+        elif s in pairing:
             want = self._bb_unp(s)
         elif usd is not None:
             # notional clip (Engine._bb_clip_qty): floor(usd / px, 0.01)
@@ -1267,6 +1269,130 @@ class Market:
             else:
                 hi = m_ - 1
         return lo * st
+
+    def _bb_ladder(self, s: str, touch: Mapping[str, D],
+                   cross: Mapping[str, D], depth: Mapping[str, D], saf: Any,
+                   targets: Dict[tuple, dict], no_new: bool, cap_s: D,
+                   cap_u: D, qmax: int, mid: Optional[D], margin: D,
+                   now: float = 0.0) -> None:
+        """Engine Engine._bb_ladder_plan (policy bb_acq_ladder > 1, with
+        bb_simple): up to N favoured bids at the anchor and N-1 ticks
+        below; a filled level is topped up at the same tick (key (s,
+        10000 + tick index)); re-centred when the adaptive price moves more
+        than N-1 ticks or the favourite changes; deepest levels dropped
+        first when a cap binds. Adds `targets` in place."""
+        n = int(self.policy.get("bb_acq_ladder") or 1)
+        t = self.tick
+        pmin = D(str(PRODUCTION_CFG["px_min"]))
+        pmax = D(str(PRODUCTION_CFG["px_max"]))
+        if saf(s) is not None:
+            self.decisions["bb_refused:" + saf(s)] += 1
+            return
+        pol = self.policy
+        fs = None if mid is None else (mid if s == "YES" else ONE - mid)
+        skip_nc = bool(pol.get("bb_acq_skip_not_cheap"))
+        # engine _bb_ladder_target: highest admissible tick at or below
+        # touch - offset (offset bb_acq_offset_ticks, scan bb_acq_depth_ticks)
+        tp = None
+        o_ = "NO" if s == "YES" else "YES"
+        pc = [tg["px"] for tg in targets.values() if tg["side"] == o_]
+        if self.pos[o_] > self.pos[s]:
+            pc.append(self.cost[o_] / self.pos[o_])
+        pcap = D(str(pol.get("bb_pair_cap", "0.97")))
+        start = touch[s] - int(pol.get("bb_acq_offset_ticks") or 0) * t
+        for k in range(0, int(pol.get("bb_acq_depth_ticks", 10)) + 1):
+            px = start - k * t
+            if px < pmin or px <= 0:
+                break
+            if px > pmax or px >= cross[s] or (pc and px + max(pc) > pcap) \
+                    or not self._bb_admit(s, px):
+                continue
+            if not skip_nc and (fs is None or px > fs - margin):
+                continue
+            tp = px
+            break
+        st = getattr(self, "lad", None)
+        anchor = st[1] if st and st[0] == s else None
+        held = self.pos[s]
+        if pol.get("bb_acq_recentre") == "fill":
+            move = anchor is None or (st[2] is not None and held > st[2])
+        else:
+            move = anchor is None or (tp is not None and
+                                      abs(tp - anchor) > (n - 1) * t)
+        if move and tp is not None:
+            if anchor is not None and tp != anchor:
+                self.decisions["bb_ladder_recentre"] += 1
+            anchor = tp
+        self.lad = (s, anchor, held)
+        if anchor is None:
+            return
+        cool = float(pol.get("bb_acq_cooldown_s") or 0)
+        lf = self.last_fill_t.get(s)
+        if cool > 0 and lf is not None and now - lf < cool:
+            no_new = True
+        o_ = "NO" if s == "YES" else "YES"
+        mine: Dict[D, list] = {}
+        for k, o in self.orders.items():
+            if k[0] == s and o["left"] > 0:
+                mine.setdefault(o["px"], []).append((k, o))
+        partners = [tg["px"] for tg in targets.values() if tg["side"] == o_]
+        if self.pos[o_] > self.pos[s]:
+            partners.append(self.cost[o_] / self.pos[o_])
+        plan = [(tg["side"], tg["px"], D(str(tg["qty"])), False)
+                for tg in targets.values()]
+        mq = max(D("0.01"), D(str(self.sim.get("bb_min_qty", "0.01"))))
+        usd = self.policy.get("bb_acq_clip_usd")
+
+        def fits(legs):
+            c = RN1.committed(self.pos, self.cost, legs)
+            return c["spend"] <= cap_s and c["unmatched"] <= cap_u
+        stop = False
+        for i in range(n):
+            px = anchor - i * t
+            rest = mine.pop(px, [])
+            bad = stop or not (pmin <= px <= pmax) or px <= 0 or \
+                px >= cross[s] or not self._bb_admit(s, px) or (
+                    not skip_nc and px > touch[s] and
+                    (fs is None or px > fs - margin)) or (
+                    partners and px + max(partners) >
+                    D(str(self.policy.get("bb_pair_cap", "0.97"))))
+            if not bad and rest:
+                trial = plan + [(s, px, o["left"], False) for _k, o in rest]
+                if fits(trial):
+                    plan = trial
+                else:
+                    stop = bad = True
+                    self.decisions["bb_cancel:acq_ladder:cap_drop_deepest"] \
+                        += len(rest)
+            if bad:
+                continue                   # its resting orders die
+            for k, o in rest:
+                targets[k] = {"side": s, "px": o["px"], "qty": o["left"],
+                              "role": o["role"], "level": k[1]}
+            if no_new:
+                continue
+            cq = (D(str(usd)) / px).quantize(D("0.01"), rounding=ROUND_DOWN) \
+                if usd is not None else \
+                D(str(self.policy.get("bb_acq_clip", 1)))
+            miss = cq - sum((o["left"] for _k, o in rest), ZERO)
+            if cq < mq or miss < mq:
+                continue
+            add = self._bb_size(s, px, plan, set(), cap_s, cap_u, qmax,
+                                want_qty=miss)
+            if add <= 0:
+                stop = True
+                continue
+            if self._stop_refuses(s, px, add, targets):
+                stop = True
+                continue
+            idx = int((px / t).to_integral_value())
+            key = (s, idx)
+            while key in self.orders or key in targets:
+                key = (s, key[1] + 10000)
+            targets[key] = {"side": s, "px": px, "qty": add,
+                            "role": "extend" if self.pos[s] > self.pos[o_]
+                            else "open", "level": key[1]}
+            plan.append((s, px, add, False))
 
     def _bb_acq_depth(self, touch: Mapping[str, D], cross: Mapping[str, D],
                       pairing: set, acq: Dict[str, str], saf: Any,
@@ -1381,7 +1507,18 @@ class Market:
             self.policy.get("bb_acq_hedge_depth")) and acq is not None \
             and DA.acq_mode(self.policy.get("bb_acq")) else {}
         stopped = bool(getattr(self, "loss_stopped", False))
+        lad_side = None
+        if simple and (int(self.policy.get("bb_acq_ladder") or 1) > 1 or
+                       int(self.policy.get("bb_acq_offset_ticks") or 0) > 0):
+            fav = getattr(self, "acq_fav", None)
+            if fav in ("YES", "NO") and fav not in acq and \
+                    fav not in pairing:
+                lad_side = fav
+            else:
+                self.lad = None
         for s in sorted(("YES", "NO"), key=lambda s_: s_ not in pairing):
+            if s == lad_side:
+                continue
             px = depth.get(s, touch[s])
             safety = None if s in pairing or s in depth else _saf(s)
             join = safety is None and pmin <= px <= pmax and \
@@ -1466,6 +1603,10 @@ class Market:
             targets[(s, 0)] = {"side": s, "px": px, "qty": q,
                                "role": "extend" if self.pos[s] >
                                self.pos[o_] else "open", "level": 0}
+        if lad_side is not None:
+            self._bb_ladder(lad_side, touch, cross, depth, _saf, targets,
+                            paused or stopped, cap_s, cap_u, qmax, mid,
+                            margin, t)
         if self.campaign_room is not None:
             room = self.campaign_room
             for k_ in sorted(targets):

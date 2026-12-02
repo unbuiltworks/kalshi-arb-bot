@@ -137,6 +137,12 @@ def job(a):
         fl = x.get("fill_list") or []
         if not fl:
             continue
+        for f in fl:
+            if f.get("placed_t") is not None:
+                w_ = float(f["t"]) - float(f["placed_t"])
+                tot["ttf_n"] += 1
+                tot["ttf_s"] += w_
+                tot["ttf_le60"] += 1 if w_ <= 60.0 else 0
         ser = fair_series(d[0][x["slug"]], meta[x["slug"]]["flip"])
         for h in (30, 300):
             for f in fl:
@@ -170,6 +176,7 @@ def job(a):
         dec.update({k: v for k, v in x["decisions"].items()
                     if k.startswith(("bb_acq", "bb_pairing_depth",
                                      "bb_cancel:acq", "bb_refused"))})
+        tot["recentre"] += int(x["decisions"].get("bb_ladder_recentre", 0))
     return dict(set=name, var=var, slots=slots, mk=mk, placed=placed,
                 stop=stop, hours=float(SCM.hours(d)),
                 unp_peak=s["unp_peak"], dec=dict(dec), tot=dict(tot))
@@ -264,6 +271,12 @@ def table(res, slots):
                                a["tot"]["mo300_q"], 2)
             if a["tot"]["mo300_q"] else None,
             net_paid=round(pnl, 4),
+            ttf_mean_s=round(a["tot"]["ttf_s"] / a["tot"]["ttf_n"], 1)
+            if a["tot"]["ttf_n"] else None,
+            ttf_le60_share=round(a["tot"]["ttf_le60"] / a["tot"]["ttf_n"],
+                                 3) if a["tot"]["ttf_n"] else None,
+            favorite_flips=int(a["dec"].get("bb_acq_favorite_flip", 0)),
+            ladder_recentres=int(a["tot"].get("recentre", 0)),
             peak_unpaired_committed=a["unp_peak"],
             hours=round(a["hours"], 2), decisions=dict(a["dec"]))
     return rows

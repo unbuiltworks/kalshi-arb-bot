@@ -337,12 +337,12 @@ Production can exceed $3 only summed across separate campaigns (each re-armed), 
 
 **Full suite** (sequential, `python3 -m pytest -q tests`):
 - Baseline (clean `9c9a1446a` worktree): **26 failed / 8,014 passed**.
-- This branch: **26 failed / 8,101 passed**.
+- This branch: **26 failed / 8,101 passed** (first commit); **26 failed / 8,126 passed** with the ladder (+1 stop test, +24 ladder).
 - **The failing set is identical.**
 - The +87 passed are the new simple (47), depth (17) and cbb name-match tests.
 
 **Targeted tests.**
-- simple 47/47;
+- simple 48/48 (incl. the replay stop test), ladder 24/24;
 - depth / acquisition / pair-admit / best-bid / cbb / backtest 220/220.
 
 ## 7. A future single-market run (only if the owner decides; nothing here authorizes it)
@@ -397,3 +397,237 @@ Source, no live probes:
 5. **MANUAL_FILL_STUDY** (owner's manual 4.2 / 11.68 fills): excluded from the evidence export (README line 94), so it was not found in the repo and not used.
 
 **Conclusion: CONFIRMED.** The venue accepts, rests and fully fills fractional-quantity limit orders. The quantity increment is not documented; 0.01 steps are consistent with every observed order.
+
+## 10. Favoured-side ladder and "one tick below the best bid" (owner, 2 Dec)
+
+Owner's request:
+- "Just need way more orders resting at or below the bid. Reopen as they fill at the same ticks. Use smaller amounts."
+- The owner's manual rule: rest 1 tick below the best bid, and after a fill re-open 1 tick below the then-best bid.
+
+### What was added
+
+All of this is inside `PMUS_BEST_BID_ACQ_SIMPLE=1`, default off, with no new controller. With every flag at its default the behaviour is identical to the previous commit.
+
+| Flag | Default | Effect |
+|---|---|---|
+| `PMUS_BEST_BID_ACQ_LADDER` | 1 (single bid) | Up to N maker bids on the FAVOURED side, at the anchor tick and the N−1 ticks below it. Capped at 20; an invalid value becomes 1. |
+| `PMUS_BEST_BID_ACQ_OFFSET_TICKS` | 0 | Anchor = the highest admissible tick at or below touch − offset. With offset > 0, the ladder logic also runs at N = 1 (the owner's rule). |
+| `PMUS_BEST_BID_ACQ_RECENTRE` | `move` | `move`: re-centre when the anchor price moves more than N−1 ticks (at N = 1, every move). `fill`: re-centre after each favoured fill (the owner's practice). Both also re-centre on a favourite change. |
+| `PMUS_BEST_BID_ACQ_COOLDOWN_S` | 0 | Seconds after a favoured fill before new levels are added. 0 is unchanged, because the best-bid path never had a refill cooldown (`PMUS_RN1_REFILL_COOLDOWN_S` applies only to the RN1 quoting path). `PMUS_RN1_OPEN_PACE_PER_MIN` (default 0) still paces every opening send; it must be 0 or ≥ N per pass for a ladder. |
+
+How the ladder behaves:
+- **Sizes.** Each level uses the clip / notional clip (0.01 steps).
+- **Top-up after a fill.** A level that fills fully or partly is topped up at the SAME tick on the very next pass. A partly filled order keeps its queue place, and the top-up is a second order for the filled part.
+- **Admission.** Every level passes the same admission (whatever MIN_EDGE / AS is configured) and the intl guard.
+- **Pair cost.** Every level is checked against the dearest opposite partner (a resting hedge or the held average), the same check as `final_gate`.
+- **No self-chasing.** Our own bid at the touch never drags the anchor down.
+- **Caps.** Levels are sized top-down with every resting, reserved and planned order counted, against $12 per market, the $1 joint residual and the campaign spend / unmatched caps. When a cap binds, the DEEPEST levels are dropped first; resting ones are cancelled with `acq_ladder:cap_drop_deepest`.
+- **Final gate.** Every order still passes `place()` / `final_gate`: loss stop counting resting, lock, halts, latch, scope, account risk, maker-only.
+- **Favourite flip.** The old favourite's ladder is cancelled (`acquisition:acq_favorite:not_favored`). Held inventory is hedged by the unchanged hedge logic.
+- **Logging.** `BEST_BID_QUOTE` carries `acq.ladder` (side, anchor, adds, cancel reasons). A re-centre is logged as `BEST_BID_ACQ_LADDER`.
+
+**How many 0.2 levels fit under the $1 joint residual** (test `test_how_many_point_two_levels_fit_under_one_dollar`, owner's live settings min edge −1, AS 0, N = 20):
+
+| Top price | Full 0.2-contract levels | What binds |
+|---|---|---|
+| 0.30 | 11 | the 0.20 price floor (cost $0.55) |
+| 0.50 | 11 | the $1 cap; one smaller deepest level then fills the remaining room |
+| 0.70 | 7 | the $1 cap; one smaller deepest level then fills the remaining room |
+
+**Multi-market.**
+- `PMUS_RN1_PIN="a,b"` with `PMUS_TWO_SIDED_MAX_MARKETS=2`: both markets run the ladder, each inside its own $1 / $12.
+- Together they stay inside the campaign unmatched cap; the second market gets only the levels that still fit (test).
+
+**Tests:** `tests/test_pmus_best_bid_acq_ladder.py`, 24 tests:
+- placement, and re-post at the same tick after a full and a partial fill;
+- no re-centre within the ladder span, and re-centre beyond it;
+- cap binding drops the deepest levels;
+- level counts at 0.3 / 0.5 / 0.7;
+- exact notional sizes (0.36 / 0.37 / 0.37);
+- a favourite flip cancels the ladder;
+- lock / loss stop / halt / no_fair block every level;
+- the $1 joint stress with N = 5, clip 0.2 (3 seeds);
+- flag-off never reaches the ladder;
+- offset 1: re-opens on the next pass and follows the best bid;
+- our own bid at the touch is not chased;
+- re-centre-on-fill mode;
+- cooldown;
+- two pinned markets;
+- re-centre respects the pair cap with a resting hedge.
+
+**Replay mirror.** `Market._bb_ladder` in `src/pmus_directional_backtest.py`, with policy keys `bb_acq_ladder`, `bb_acq_offset_ticks`, `bb_acq_recentre`, `bb_acq_cooldown_s`.
+- The replay's touch is the recorded book, which excludes our simulated orders, so self-chasing cannot occur there.
+
+### Comparison (SIMULATED; rewards THEORETICAL)
+
+Setup:
+- Same tapes, fill model, caps and $3 stop (per tape, judged with the new bid) as §5.
+- "gates" = production defaults.
+- "live" = the owner's live settings: `PMUS_BEST_BID_MIN_EDGE_USD=-1`, `PMUS_BEST_BID_AS_USD=0`, intl guard margin −100 (modelled as the not-cheap leg off).
+- N=1 offset 0 equals the single simple bid of §5.
+
+Columns:
+- Time-to-fill = fill time − order placement (mean; share filled ≤ 60 s).
+- Fav flips = favourite changes counted over every market of both tapes.
+- Script: `throughput/favorite_ladder_replay.py`; results: `favorite_ladder_replay_result.json`.
+
+**1 slot — trading (SIMULATED):**
+
+| Row | Fills | Orders | Fill rate | Mean time-to-fill s (share <= 60 s) | Contracts | Pairs | Unpaired | Pair edge | Residual | Settled [90%] | vs fav [90%] | Max DD | Fav flips |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Route B | 11 | 203 | 0.054 | 75.9 (0.455) | 17.00 | 7.00 | 3.00 | +0.67 | +1.34 | +2.02 [+0.88, +3.16] | +1.08 [-0.90, +3.59] | +0.00 | 0 |
+| favorite (production) | 12 | 124 | 0.097 | 39.8 (0.75) | 12.00 | 5.00 | 2.00 | +0.33 | +0.60 | +0.93 [+0.67, +1.21] | +0.00 [+0.00, +0.00] | +0.00 | 204 |
+| N=1 clip 0.2, gates | 2 | 156 | 0.013 | 142.6 (0.0) | 0.40 | 0.20 | 0.00 | +0.01 | +0.00 | +0.01 | -0.92 [-1.19, -0.67] | +0.00 | 204 |
+| N=1 $0.20, gates | 2 | 156 | 0.013 | 142.6 (0.0) | 0.54 | 0.27 | 0.00 | +0.01 | +0.00 | +0.01 | -0.92 [-1.18, -0.67] | +0.00 | 204 |
+| N=3 clip 0.2, gates | 0 | 370 | 0.0 | None (None) | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 | +0.00 | -0.93 [-1.21, -0.67] | +0.00 | 204 |
+| N=3 $0.20, gates | 0 | 370 | 0.0 | None (None) | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 | +0.00 | -0.93 [-1.21, -0.67] | +0.00 | 204 |
+| N=5 clip 0.2, gates | 0 | 374 | 0.0 | None (None) | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 | +0.00 | -0.93 [-1.21, -0.67] | +0.00 | 204 |
+| N=5 $0.20, gates | 0 | 374 | 0.0 | None (None) | 0.00 | 0.00 | 0.00 | +0.00 | +0.00 | +0.00 | -0.93 [-1.21, -0.67] | +0.00 | 204 |
+| N=1 clip 0.2, live | 33 | 159 | 0.208 | 99.5 (0.667) | 8.56 | 2.78 | 3.00 | +0.18 | -0.55 | -0.37 [-1.35, +0.41] | -1.30 [-2.30, -0.33] | -0.63 | 204 |
+| N=1 $0.20, live | 29 | 144 | 0.201 | 105.5 (0.655) | 9.92 | 3.07 | 3.78 | +0.18 | -0.88 | -0.71 [-2.22, +0.47] | -1.64 [-3.05, -0.36] | -1.00 | 204 |
+| N=3 clip 0.2, live | 50 | 341 | 0.147 | 85.8 (0.7) | 12.30 | 4.20 | 3.90 | +0.05 | -0.40 | -0.35 [-1.62, +0.91] | -1.28 [-2.91, +0.25] | -0.86 | 204 |
+| N=3 $0.20, live | 42 | 296 | 0.142 | 71.0 (0.738) | 16.97 | 6.47 | 4.03 | +0.07 | -0.30 | -0.22 [-1.55, +1.10] | -1.15 [-2.80, +0.43] | -0.83 | 204 |
+| N=5 clip 0.2, live | 55 | 477 | 0.115 | 72.4 (0.727) | 14.78 | 5.60 | 3.58 | +0.19 | -1.28 | -1.09 [-2.43, +0.18] | -2.02 [-3.30, -0.83] | -1.09 | 204 |
+| N=5 $0.20, live | 52 | 387 | 0.134 | 52.1 (0.769) | 20.20 | 8.29 | 3.62 | +0.23 | -1.32 | -1.09 [-2.44, +0.18] | -2.02 [-3.34, -0.81] | -1.09 | 204 |
+| N=1 clip 0.2, live, offset 1 | 41 | 253 | 0.162 | 94.4 (0.78) | 10.63 | 3.89 | 2.85 | +0.02 | -1.91 | -1.90 [-2.77, -1.03] | -2.83 [-4.33, -1.58] | -1.90 | 204 |
+| N=3 clip 0.2, live, offset 1 | 27 | 368 | 0.073 | 53.0 (0.741) | 6.91 | 2.60 | 1.71 | +0.17 | -1.00 | -0.83 [-1.71, +0.04] | -1.76 [-2.98, -0.77] | -0.85 | 204 |
+| N=5 clip 0.2, live, offset 1 | 45 | 506 | 0.089 | 62.0 (0.756) | 11.08 | 3.80 | 3.48 | +0.14 | -1.13 | -0.99 [-2.28, +0.19] | -1.92 [-3.20, -0.74] | -0.99 | 204 |
+| N=1 clip 0.2, live, offset 1, re-centre on fill | 38 | 190 | 0.2 | 77.2 (0.842) | 9.96 | 3.58 | 2.80 | +0.01 | -1.85 | -1.84 [-2.54, -1.14] | -2.77 [-4.08, -1.71] | -1.84 | 204 |
+| N=5 clip 0.2, live, hyst 0.06 | 55 | 471 | 0.117 | 72.4 (0.727) | 14.78 | 5.60 | 3.58 | +0.19 | -1.28 | -1.09 [-2.43, +0.18] | -2.02 [-3.30, -0.83] | -1.09 | 104 |
+| N=1 clip 0.2, live, offset 1, hyst 0.06 | 42 | 257 | 0.163 | 92.4 (0.786) | 10.83 | 3.89 | 3.05 | +0.02 | -2.02 | -2.00 [-2.77, -1.23] | -2.93 [-4.37, -1.73] | -2.00 | 104 |
+
+**1 slot — liquidity, rewards, costs:**
+
+| Row | Resting c-s (touch / below) | Programme c-s | Qualifying c-s | THEORETICAL reward (x0.5) | PAID | Orders / cancels | Markout +30 s / +5 min (c) | Loss-stop steps | Net = trading + PAID |
+|---|---|---|---|---|---|---|---|---|---|
+| Route B | 13471 (7333 / 6138) | 1973 | 42 | $0.0000 ($0.0000) | $0 | 203 / 191 | 1.62 / 2.82 | 0 | +2.02 |
+| favorite (production) | 4181 (2093 / 2088) | 775 | 0 | $0.0000 ($0.0000) | $0 | 124 / 112 | 1.79 / 0.62 | 0 | +0.93 |
+| N=1 clip 0.2, gates | 5343 (548 / 4795) | 2059 | 57 | $0.0020 ($0.0010) | $0 | 156 / 151 | 0.5 / -1.25 | 0 | +0.01 |
+| N=1 $0.20, gates | 7109 (824 / 6286) | 3038 | 67 | $0.0024 ($0.0012) | $0 | 156 / 151 | 0.5 / -1.25 | 0 | +0.01 |
+| N=3 clip 0.2, gates | 15161 (41 / 15121) | 4631 | 0 | $0.0000 ($0.0000) | $0 | 370 / 355 | None / None | 0 | +0.00 |
+| N=3 $0.20, gates | 19000 (50 / 18950) | 5936 | 0 | $0.0000 ($0.0000) | $0 | 370 / 355 | None / None | 0 | +0.00 |
+| N=5 clip 0.2, gates | 25001 (50 / 24951) | 8195 | 0 | $0.0000 ($0.0000) | $0 | 374 / 353 | None / None | 0 | +0.00 |
+| N=5 $0.20, gates | 31672 (61 / 31611) | 10559 | 0 | $0.0000 ($0.0000) | $0 | 374 / 353 | None / None | 0 | +0.00 |
+| N=1 clip 0.2, live | 6131 (3996 / 2135) | 1916 | 594 | $0.0000 ($0.0000) | $0 | 159 / 119 | -1.21 / -0.2 | 0 | -0.37 |
+| N=1 $0.20, live | 7746 (4863 / 2883) | 2824 | 1004 | $0.0000 ($0.0000) | $0 | 144 / 108 | -1.28 / 0.26 | 0 | -0.71 |
+| N=3 clip 0.2, live | 10459 (2115 / 8344) | 2733 | 766 | $0.0000 ($0.0000) | $0 | 341 / 277 | -0.14 / -0.94 | 0 | -0.35 |
+| N=3 $0.20, live | 14073 (3187 / 10887) | 4016 | 1258 | $0.0000 ($0.0000) | $0 | 296 / 244 | -0.68 / -1.48 | 0 | -0.22 |
+| N=5 clip 0.2, live | 16295 (3103 / 13192) | 8143 | 2040 | $0.0000 ($0.0000) | $0 | 477 / 408 | -1.08 / -1.16 | 0 | -1.09 |
+| N=5 $0.20, live | 18927 (4389 / 14538) | 10293 | 3279 | $0.0000 ($0.0000) | $0 | 387 / 326 | -1.96 / -2.04 | 0 | -1.09 |
+| N=1 clip 0.2, live, offset 1 | 7081 (1788 / 5293) | 3210 | 244 | $0.0000 ($0.0000) | $0 | 253 / 205 | -1.29 / -3.68 | 0 | -1.90 |
+| N=3 clip 0.2, live, offset 1 | 14684 (837 / 13847) | 4985 | 571 | $0.0000 ($0.0000) | $0 | 368 / 328 | -0.38 / 0.87 | 0 | -0.83 |
+| N=5 clip 0.2, live, offset 1 | 17696 (2100 / 15596) | 8077 | 701 | $0.0000 ($0.0000) | $0 | 506 / 451 | -0.89 / -0.5 | 0 | -0.99 |
+| N=1 clip 0.2, live, offset 1, re-centre on fill | 6747 (2351 / 4396) | 2865 | 634 | $0.0000 ($0.0000) | $0 | 190 / 144 | -1.53 / -3.53 | 0 | -1.84 |
+| N=5 clip 0.2, live, hyst 0.06 | 16269 (3099 / 13170) | 8143 | 2040 | $0.0000 ($0.0000) | $0 | 471 / 402 | -1.08 / -1.16 | 0 | -1.09 |
+| N=1 clip 0.2, live, offset 1, hyst 0.06 | 7134 (1788 / 5346) | 3263 | 244 | $0.0000 ($0.0000) | $0 | 257 / 209 | -1.34 / -3.57 | 0 | -2.00 |
+
+**3 slots — trading (SIMULATED):**
+
+| Row | Fills | Orders | Fill rate | Mean time-to-fill s (share <= 60 s) | Contracts | Pairs | Unpaired | Pair edge | Residual | Settled [90%] | vs fav [90%] | Max DD | Fav flips |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Route B | 35 | 561 | 0.062 | 89.7 (0.571) | 55.00 | 26.00 | 3.00 | +1.81 | +1.41 | +3.22 [+1.94, +4.91] | +2.49 [-0.27, +6.04] | +0.00 | 0 |
+| favorite (production) | 18 | 409 | 0.044 | 49.7 (0.778) | 18.00 | 7.00 | 4.00 | +0.49 | +0.24 | +0.73 [-1.07, +1.96] | +0.00 [+0.00, +0.00] | -0.71 | 204 |
+| N=1 clip 0.2, gates | 3 | 479 | 0.006 | 68.0 (0.333) | 0.60 | 0.20 | 0.20 | +0.01 | +0.03 | +0.04 [+0.01, +0.06] | -0.69 [-1.97, +0.91] | +0.00 | 204 |
+| N=1 $0.20, gates | 3 | 479 | 0.006 | 68.0 (0.333) | 0.99 | 0.38 | 0.23 | +0.01 | +0.04 | +0.05 [+0.02, +0.07] | -0.68 [-1.97, +0.92] | +0.00 | 204 |
+| N=3 clip 0.2, gates | 9 | 847 | 0.011 | 92.3 (0.444) | 2.00 | 0.60 | 0.80 | +0.01 | -0.43 | -0.42 [-0.94, +0.10] | -1.15 [-2.52, +0.57] | -0.47 | 204 |
+| N=3 $0.20, gates | 9 | 847 | 0.011 | 92.3 (0.444) | 2.79 | 0.91 | 0.97 | +0.02 | -0.54 | -0.52 [-1.17, +0.13] | -1.25 [-2.72, +0.51] | -0.59 | 204 |
+| N=5 clip 0.2, gates | 36 | 899 | 0.04 | 114.3 (0.361) | 9.12 | 3.46 | 2.20 | +0.34 | +0.02 | +0.36 [-0.84, +1.47] | -0.37 [-1.84, +1.31] | -0.47 | 204 |
+| N=5 $0.20, gates | 31 | 882 | 0.035 | 118.1 (0.419) | 11.77 | 4.36 | 3.05 | +0.41 | +0.17 | +0.57 [-1.03, +2.08] | -0.16 [-1.87, +1.62] | -0.59 | 204 |
+| N=1 clip 0.2, live | 98 | 381 | 0.257 | 129.9 (0.633) | 22.28 | 5.98 | 10.32 | +0.07 | -2.07 | -2.00 [-4.43, +0.20] | -2.73 [-5.59, +0.06] | -2.18 | 204 |
+| N=1 $0.20, live | 91 | 357 | 0.255 | 135.5 (0.604) | 28.42 | 8.35 | 11.72 | +0.09 | -2.46 | -2.37 [-4.98, +0.05] | -3.10 [-6.08, -0.17] | -2.60 | 204 |
+| N=3 clip 0.2, live | 81 | 768 | 0.105 | 171.0 (0.605) | 19.37 | 5.77 | 7.83 | +0.21 | +1.32 | +1.53 [+1.01, +2.15] | +0.80 [-0.83, +2.54] | +0.00 | 204 |
+| N=3 $0.20, live | 79 | 724 | 0.109 | 168.6 (0.62) | 22.44 | 6.27 | 9.90 | +0.25 | +1.83 | +2.08 [+1.22, +3.27] | +1.35 [-0.52, +3.39] | +0.00 | 204 |
+| N=5 clip 0.2, live | 108 | 959 | 0.113 | 172.8 (0.574) | 25.87 | 8.25 | 9.37 | +0.12 | +0.63 | +0.74 [-1.02, +2.24] | +0.01 [-2.31, +2.29] | -0.82 | 204 |
+| N=5 $0.20, live | 105 | 872 | 0.12 | 169.5 (0.638) | 35.70 | 13.18 | 9.34 | +0.40 | +0.81 | +1.21 [-1.04, +3.15] | +0.48 [-2.24, +3.13] | -0.99 | 204 |
+| N=1 clip 0.2, live, offset 1 | 77 | 540 | 0.143 | 72.4 (0.727) | 18.39 | 5.89 | 6.61 | +0.12 | -1.77 | -1.66 [-4.14, +0.80] | -2.39 [-5.19, +0.44] | -1.96 | 204 |
+| N=3 clip 0.2, live, offset 1 | 66 | 831 | 0.079 | 81.8 (0.409) | 16.54 | 5.80 | 4.94 | +0.12 | +0.99 | +1.11 [-0.35, +2.97] | +0.38 [-1.76, +2.70] | -0.33 | 204 |
+| N=5 clip 0.2, live, offset 1 | 91 | 999 | 0.091 | 129.1 (0.473) | 21.34 | 7.40 | 6.54 | +0.15 | -0.20 | -0.05 [-2.08, +1.28] | -0.78 [-3.02, +1.29] | -0.99 | 204 |
+| N=1 clip 0.2, live, offset 1, re-centre on fill | 71 | 370 | 0.192 | 164.3 (0.789) | 16.55 | 4.78 | 6.99 | +0.07 | -1.87 | -1.80 [-4.19, +0.40] | -2.53 [-5.33, +0.27] | -1.82 | 204 |
+| N=5 clip 0.2, live, hyst 0.06 | 110 | 965 | 0.114 | 169.2 (0.591) | 25.49 | 7.20 | 11.09 | -0.18 | -0.35 | -0.52 [-2.93, +1.55] | -1.25 [-4.07, +1.42] | -1.04 | 104 |
+| N=1 clip 0.2, live, offset 1, hyst 0.06 | 66 | 486 | 0.136 | 178.2 (0.773) | 15.88 | 5.09 | 5.70 | +0.09 | -1.33 | -1.24 [-3.47, +0.81] | -1.97 [-4.56, +0.67] | -1.29 | 104 |
+
+**3 slots — liquidity, rewards, costs:**
+
+| Row | Resting c-s (touch / below) | Programme c-s | Qualifying c-s | THEORETICAL reward (x0.5) | PAID | Orders / cancels | Markout +30 s / +5 min (c) | Loss-stop steps | Net = trading + PAID |
+|---|---|---|---|---|---|---|---|---|---|
+| Route B | 35004 (19357 / 15647) | 11799 | 450 | $0.0093 ($0.0047) | $0 | 561 / 526 | 1.28 / 2.55 | 0 | +3.22 |
+| favorite (production) | 16071 (8671 / 7400) | 4909 | 9 | $0.0000 ($0.0000) | $0 | 409 / 391 | 2.97 / 0.89 | 0 | +0.73 |
+| N=1 clip 0.2, gates | 15111 (472 / 14640) | 6099 | 173 | $0.0000 ($0.0000) | $0 | 479 / 466 | 1.17 / -6.0 | 0 | +0.04 |
+| N=1 $0.20, gates | 20423 (719 / 19704) | 8921 | 260 | $0.0000 ($0.0000) | $0 | 479 / 466 | 0.51 / -7.82 | 0 | +0.05 |
+| N=3 clip 0.2, gates | 40335 (327 / 40008) | 13855 | 126 | $0.0005 ($0.0003) | $0 | 847 / 806 | 0.45 / -4.95 | 0 | -0.42 |
+| N=3 $0.20, gates | 57564 (509 / 57055) | 18678 | 156 | $0.0006 ($0.0003) | $0 | 847 / 806 | 0.61 / -4.5 | 0 | -0.52 |
+| N=5 clip 0.2, gates | 62326 (675 / 61650) | 19077 | 149 | $0.0005 ($0.0003) | $0 | 899 / 809 | 1.19 / -0.37 | 0 | +0.36 |
+| N=5 $0.20, gates | 88638 (892 / 87747) | 26454 | 184 | $0.0006 ($0.0003) | $0 | 882 / 789 | 1.45 / -0.11 | 0 | +0.57 |
+| N=1 clip 0.2, live | 16400 (12198 / 4202) | 5049 | 1719 | $0.0000 ($0.0000) | $0 | 381 / 271 | -1.2 / -0.79 | 0 | -2.00 |
+| N=1 $0.20, live | 19854 (15247 / 4607) | 7330 | 2512 | $0.0000 ($0.0000) | $0 | 357 / 254 | -1.47 / -0.98 | 0 | -2.37 |
+| N=3 clip 0.2, live | 41570 (9763 / 31807) | 14214 | 1864 | $0.0001 ($0.0001) | $0 | 768 / 644 | -1.13 / -0.74 | 0 | +1.53 |
+| N=3 $0.20, live | 54954 (14230 / 40724) | 17352 | 3028 | $0.0002 ($0.0001) | $0 | 724 / 609 | -1.37 / -0.89 | 0 | +2.08 |
+| N=5 clip 0.2, live | 61959 (10076 / 51883) | 21487 | 2428 | $0.0002 ($0.0001) | $0 | 959 / 798 | -0.44 / -0.43 | 0 | +0.74 |
+| N=5 $0.20, live | 82109 (14156 / 67953) | 26358 | 3650 | $0.0002 ($0.0001) | $0 | 872 / 712 | -1.04 / -1.73 | 0 | +1.21 |
+| N=1 clip 0.2, live, offset 1 | 18253 (1880 / 16372) | 6374 | 1492 | $0.0000 ($0.0000) | $0 | 540 / 450 | -1.18 / -2.57 | 0 | -1.66 |
+| N=3 clip 0.2, live, offset 1 | 44025 (1257 / 42768) | 19894 | 1032 | $0.0000 ($0.0000) | $0 | 831 / 718 | -0.68 / -0.41 | 0 | +1.11 |
+| N=5 clip 0.2, live, offset 1 | 52358 (1995 / 50363) | 19679 | 1574 | $0.0000 ($0.0000) | $0 | 999 / 835 | -0.63 / 0.59 | 1903 | -0.05 |
+| N=1 clip 0.2, live, offset 1, re-centre on fill | 18104 (2611 / 15494) | 5794 | 1737 | $0.0000 ($0.0000) | $0 | 370 / 285 | -1.43 / -3.19 | 0 | -1.80 |
+| N=5 clip 0.2, live, hyst 0.06 | 60054 (10163 / 49891) | 21486 | 2956 | $0.0002 ($0.0001) | $0 | 965 / 819 | -1.01 / -1.64 | 0 | -0.52 |
+| N=1 clip 0.2, live, offset 1, hyst 0.06 | 18119 (1838 / 16280) | 5958 | 1460 | $0.0000 ($0.0000) | $0 | 486 / 407 | -1.61 / -3.12 | 0 | -1.24 |
+
+**What the columns support (SIMULATED, 9.5 h, 2 tapes, few markets):**
+
+- **More resting liquidity, small per-level size.**
+  - The ladder rests 2-6× the contract-seconds of production, mostly below the touch.
+  - Its fill rate per order is lower than the single bid. Fills and contracts go up.
+- **With the production gates, the ladder barely trades.**
+  - 1 slot: 0 fills for N = 3 or 5.
+  - 3 slots: N = 5 gives +0.36 to +0.57, CI spans 0.
+  - It is not better than production favorite (vs fav −0.16 to −0.37, CI spans 0).
+- **With the owner's live settings, results are mixed and sign-unstable.**
+  - 1 slot: every live ladder / offset row is below production favorite.
+    - N=1 live: −1.30 [−2.30, −0.33].
+    - N=5 live: −2.02 [−3.30, −0.83].
+    - N=1 offset 1: −2.83 [−4.33, −1.58].
+    - Each of these CIs excludes 0.
+  - 3 slots:
+    - N=3 live settles +1.53 [+1.01, +2.15] and +2.08 [+1.22, +3.27] ($0.20), CIs above 0. Against production favorite this is +0.80 / +1.35, with CIs spanning 0.
+    - N=1 and N=1 offset 1 are negative: −2.00 and −1.66.
+  - Markouts of the live rows are negative (−0.4 to −2c per contract at +30 s), against +1.8 to +3c for production. The fills are adversely selected.
+  - **No configuration is consistently better than production favorite.** Route B remains the best row in both slot counts.
+- **Offset 1 vs 0** (live, clip 0.2):
+  - 1 slot: fill rate 0.16 vs 0.21; mean time-to-fill 94 vs 100 s; settled −1.90 vs −0.37.
+  - 3 slots: 0.14 vs 0.26; 72 vs 130 s; −1.66 vs −2.00.
+  - The owner's "1 below the best bid" rule (N=1, offset 1) is negative in both slot counts. The fill-re-centre variant is similar: −1.84 / −1.80.
+- **Hysteresis 0.06 vs 0.02.**
+  - Favourite flips fall from 204 to 104.
+  - P&L does not improve:
+    - N=5 live, 3 slots: −0.52 vs +0.74;
+    - N=1 offset 1, 3 slots: −1.24 vs −1.66;
+    - 1 slot: about equal.
+  - The live 4 flips in 3 minutes near 50/50 is consistent with hysteresis 0.02 on a fair near 0.5; a wider value halves flips without a measured P&L benefit.
+- **Rewards and rebates are 0** in every row. THEORETICAL rewards are ≤ $0.01; no PAID rows; no rebates; maker fee 0.
+- **The $3 stop** bound only in the 3-slot N=5 offset-1 row (1,903 stopped steps).
+
+### Env for a single-market run of the owner's rule (if the owner decides)
+
+```
+PMUS_BEST_BID_MODE=1  PMUS_BEST_BID_LEVELS=0  PMUS_BEST_BID_PAIR_ADMIT=1
+PMUS_BEST_BID_ACQ=favorite  PMUS_BEST_BID_ACQ_HYST=0.02
+PMUS_BEST_BID_ACQ_SIMPLE=1
+PMUS_BEST_BID_ACQ_OFFSET_TICKS=1          # 1 tick below the best bid
+PMUS_BEST_BID_ACQ_LADDER=1                # or 3 / 5 for more resting bids
+PMUS_BEST_BID_ACQ_CLIP_USD=0.20           # or PMUS_BEST_BID_ACQ_CLIP=0.2
+PMUS_BEST_BID_ACQ_RECENTRE=move           # or fill (owner's manual practice)
+PMUS_BEST_BID_ACQ_COOLDOWN_S=0
+PMUS_RN1_OPEN_PACE_PER_MIN=0              # or >= N
+# multi-market: PMUS_RN1_PIN="<slug1>,<slug2>"  PMUS_TWO_SIDED_MAX_MARKETS=2
+# unchanged safety: $1 residual, $12/market, $3 stop counting resting,
+# maker-only, strict sports scope + pin, submission lock/window
+```
+
+The fair-value settings stay whatever the owner runs. The simple profile's admission inherits `PMUS_BEST_BID_MIN_EDGE_USD` / `PMUS_BEST_BID_AS_USD`.
+
+### Ladder blockers / caveats
+
+1. **No settled-P&L advantage** over production favorite is established. The 3-slot N=3 live result (+1.53) is not reproduced at 1 slot (−0.35), and the paired difference CIs span 0.
+2. **Adverse selection.** The live settings' fills have negative markouts.
+3. **Pair cap vs ladder.** A resting hedge at 0.97 − average caps the favoured ladder's top price: favoured bid + hedge ≤ 0.97, enforced by `final_gate`. While a hedge rests, the ladder cannot follow the touch upward.
+4. **Request rate.** Re-centring at N = 1 offset 1 cancels and re-posts on every 1-tick move: 540 orders / 450 cancels in 9.5 h at 3 slots. The venue request budget is unchanged and was not modelled.
+5. **Replay limits** are as in §8. The replay places our orders outside the recorded book (no self-chasing, no queue displacement by our own size).
