@@ -311,3 +311,136 @@ def test_taker_only_off_keeps_maker_quoting(bb, monkeypatch):  # noqa: F811
         e.step_market(SLUG)
     assert [o for o in v.orders.values() if o["open"]], \
         "without the switch the maker ladder still quotes"
+
+
+# ------------------------------------------- cumulative, persisted taker latch
+def _tot(e):
+    return e.b.d.get("edge_taker") or {}
+
+
+def test_round_trip_loss_stop_halts_entries(bb, monkeypatch,  # noqa: F811
+                                            capsys):
+    c = _clock(monkeypatch)
+    e, v, box = _setup(bb, monkeypatch)
+    monkeypatch.setattr(M, "EDGE_TAKER_RT_LOSS_STOP", D("0.01"))
+    _enter(e, v, box)
+    box["prob"] = _prob("0.54")
+    c["t"] += 5
+    e.step_market(SLUG)                    # SELL submitted
+    _fill_last(v, "YES")
+    c["t"] += 1
+    e.step_market(SLUG)                    # round trip closed at a loss
+    assert _tot(e)["halt"].startswith("round_trip_loss:")
+    assert logged(capsys, "TAKER_HALT")
+    box["prob"] = _prob("0.70")            # edge back: still no entry
+    n = len(_taker_sends(v))
+    for _ in range(3):
+        c["t"] += 5
+        e.step_market(SLUG)
+    assert len(_taker_sends(v)) == n
+
+
+def test_default_round_trip_stop_is_50c_and_small_loss_does_not_halt(
+        bb, monkeypatch):  # noqa: F811
+    assert M.EDGE_TAKER_RT_LOSS_STOP == D("0.50")
+    c = _clock(monkeypatch)
+    e, v, box = _setup(bb, monkeypatch)
+    _enter(e, v, box)
+    box["prob"] = _prob("0.54")
+    c["t"] += 5
+    e.step_market(SLUG)
+    _fill_last(v, "YES")
+    c["t"] += 1
+    e.step_market(SLUG)                    # -$0.08 round trip
+    assert not _tot(e).get("halt")
+    assert D(_tot(e)["net"]) < 0
+
+
+def test_refused_exit_halts_new_entries_but_keeps_retrying_exit(
+        bb, monkeypatch, capsys):  # noqa: F811
+    c = _clock(monkeypatch)
+    e, v, box = _setup(bb, monkeypatch)
+    _enter(e, v, box)
+    real = v.place
+
+    def refuse_sell(slug, side, px, qty, stage, post_only=True,
+                    action="BUY"):
+        if action == "SELL":
+            v.refused = getattr(v, "refused", 0) + 1
+            raise RuntimeError("venue refused")
+        return real(slug, side, px, qty, stage, post_only, action)
+    monkeypatch.setattr(v, "place", refuse_sell)
+    box["prob"] = _prob("0.54")
+    for _ in range(3):
+        c["t"] += 5
+        e.step_market(SLUG)
+    assert _tot(e)["halt"].startswith("exit_refused:")
+    assert v.refused >= 2, "the exit is retried every pass"
+    assert D(str(e.b.m(SLUG)["pos"]["YES"])) > 0   # held, inside the caps
+
+
+def test_cumulative_loss_stop_counts_the_next_trade(bb, monkeypatch):  # noqa
+    e, v, box = _setup(bb, monkeypatch)
+    e.b.d["edge_taker"] = {"trades": 3, "net": "-1.90"}
+    e.step_market(SLUG)
+    e.step_market(SLUG)
+    assert _taker_sends(v), "-1.90 - $1 > -3: entry allowed"
+    e2, v2, box2 = _setup(bb, monkeypatch)
+    e2.b.d["edge_taker"] = {"trades": 3, "net": "-2.10"}
+    v2.taker = []
+    for _ in range(3):
+        e2.step_market(SLUG)
+    assert _taker_sends(v2) == []
+    assert e2.b.d["edge_taker"]["halt"].startswith("cumulative_loss:")
+
+
+def test_latch_and_counters_survive_a_new_window_and_restart(
+        bb, monkeypatch):  # noqa: F811
+    e, v, box = _setup(bb, monkeypatch)
+    e.b.d["edge_taker"] = {"trades": 20, "net": "-0.40",
+                           "halt": "exit_refused:x"}
+    e.b.d["campaign_since"] = 1.0
+    monkeypatch.setattr(M, "lock_window", lambda: (5.0, 9.0))
+    M.adopt_campaign_marker(e.b)               # a new window: new marker
+    assert e.b.d["campaign_since"] == 5.0
+    assert e.b.d["edge_taker"] == {"trades": 20, "net": "-0.40",
+                                   "halt": "exit_refused:x"}
+    e2 = M.Engine(e.v, e.b)                    # restart on the same book
+    v.taker = []
+    for _ in range(3):
+        e2.step_market(SLUG)
+    assert _taker_sends(v) == []
+
+
+def test_uncertain_entry_send_keeps_inventory_tracked(bb, monkeypatch):  # noqa
+    """An entry whose send raises (refused or uncertain) stays in 'entry':
+    a fill that did happen is read back and managed, never duplicated."""
+    c = _clock(monkeypatch)
+    e, v, box = _setup(bb, monkeypatch)
+    real = v.place
+
+    def flaky(slug, side, px, qty, stage, post_only=True, action="BUY"):
+        if stage == "edge_taker_open":
+            real(slug, side, px, qty, stage, post_only, action)
+            raise RuntimeError("timeout after send")
+        return real(slug, side, px, qty, stage, post_only, action)
+    monkeypatch.setattr(v, "place", flaky)
+    for _ in range(3):                          # until the entry is sent
+        c["t"] += 5
+        e.step_market(SLUG)
+        if (e.b.m(SLUG).get("edge_taker") or {}).get("state") == "entry":
+            break
+    assert e.b.m(SLUG)["edge_taker"]["state"] == "entry"
+    assert int(e.b.d["edge_taker"]["trades"]) == 1
+    # the venue actually filled it: credit the position as a fill would
+    mk = e.b.m(SLUG)
+    mk["pos"]["YES"] = D(str(mk["pos"]["YES"])) + D("1.78")
+    mk["cost"]["YES"] = D(str(mk["cost"]["YES"])) + D("0.9968")
+    for o in v.orders.values():
+        o["open"] = False
+    monkeypatch.setattr(v, "place", real)
+    n = len(_taker_sends(v))
+    c["t"] += 5
+    e.step_market(SLUG)
+    assert e.b.m(SLUG)["edge_taker"]["state"] == "open"
+    assert len([t for t in _taker_sends(v)[n:] if t[2] == "BUY"]) == 0

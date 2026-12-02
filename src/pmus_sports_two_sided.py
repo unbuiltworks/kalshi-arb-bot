@@ -2374,6 +2374,14 @@ EDGE_TAKER_MAX_TRADES = int(_env_d("PMUS_EDGE_TAKER_MAX_TRADES", "20"))
 # PMUS_EDGE_TAKER_ONLY (default 0): with the taker on, the best-bid pass
 # places NO maker order at all (a clean taker-only round-trip test).
 EDGE_TAKER_ONLY = os.getenv("PMUS_EDGE_TAKER_ONLY", "0").strip() == "1"
+# CUMULATIVE TAKER LATCH (owner 2 Dec): kept in the bot's persisted book
+# (book.d["edge_taker"]), so a new lock window, restart or redeploy never
+# resets it. New entries halt -- exits continue -- on: the first venue-refused
+# SELL exit; any single round trip with net <= -RT_LOSS_STOP; or cumulative
+# taker net so low that one more worst-case trade (max_usd) could take it
+# past -CUM_LOSS_STOP.
+EDGE_TAKER_RT_LOSS_STOP = _env_d("PMUS_EDGE_TAKER_RT_LOSS_STOP", "0.50")
+EDGE_TAKER_CUM_LOSS_STOP = _env_d("PMUS_EDGE_TAKER_CUM_LOSS_STOP", "3")
 EDGE_TAKER_CFG = {
     "max_spread": _env_d("PMUS_EDGE_TAKER_MAX_SPREAD", "0.05"),
     "max_age_s": _env_d("PMUS_EDGE_TAKER_MAX_AGE_S", "10"),
@@ -14540,6 +14548,28 @@ class Engine:
                   "realized only at redemption; fees per the documented "
                   "schedule (not venue-confirmed per fill)", **kw)
 
+    def _et_halt(self, tot: Dict[str, Any], why: str) -> None:
+        """Latch new taker entries off (persisted; never auto-cleared)."""
+        if not tot.get("halt"):
+            tot["halt"] = why
+            tot["halt_t"] = time.time()
+            self.b.save()
+            log("TAKER_HALT", why=why, trades=tot.get("trades", 0),
+                net=tot.get("net"),
+                label="new taker entries halted; exits continue; "
+                      "cleared only by the owner")
+
+    def _et_cum_check(self, tot: Dict[str, Any]) -> bool:
+        """True while one more worst-case trade keeps cumulative taker net
+        above -CUM_LOSS_STOP; otherwise latches the halt."""
+        net = D(str(tot.get("net") or 0))
+        if net - D(str(EDGE_TAKER_CFG["max_usd"])) <= \
+                -EDGE_TAKER_CUM_LOSS_STOP:
+            self._et_halt(tot, "cumulative_loss:%s" % net.quantize(
+                D("0.0001")))
+            return False
+        return True
+
     def _et_pass(self, slug: str, mk: Dict[str, Any], spec: Mapping,
                  bid: D, ask: D, prob: Any, new_block: Optional[str],
                  account_block: Optional[str], pause: Optional[str],
@@ -14593,9 +14623,16 @@ class Engine:
                              fees_usd=str(fees.quantize(D("0.0001"))),
                              status_label="filled (sold); realized once the "
                                           "venue's cash rows reconcile")
+            if got > 0:
+                tot["net"] = str(D(str(tot.get("net") or 0)) + net)
             rem = q - max(D(0), got)
             if rem <= D("0.005"):
                 st["state"] = "done"
+                rt_net = D(str(st.get("net") or 0))
+                if rt_net <= -EDGE_TAKER_RT_LOSS_STOP:
+                    self._et_halt(tot, "round_trip_loss:%s:%s" % (
+                        slug, rt_net.quantize(D("0.0001"))))
+                self._et_cum_check(tot)
                 return False
             st.update(state="open", qty=str(rem))
         if st and st.get("state") == "open":
@@ -14631,8 +14668,19 @@ class Engine:
             n0 = set(mk["orders"])
             st.update(hpos0=str(pos[h]), exit_px=str(xp),
                       exit_why=why, sent_t=now)
-            self.place(slug, h, xp, q, "edge_taker_exit", post_only=False,
-                       action="SELL")
+            try:
+                self.place(slug, h, xp, q, "edge_taker_exit",
+                           post_only=False, action="SELL")
+            except Exception as exc:                      # noqa: BLE001
+                # venue/preview refused (or the send failed): the position
+                # stays held inside the caps, the exit is retried every
+                # pass, and NEW entries are latched off automatically
+                self._et_halt(tot, "exit_refused:%s" % slug)
+                self._et_log(slug, st, "exit_refused", exit_px=str(xp),
+                             why=why, err="%s:%s" % (type(exc).__name__,
+                                                     str(exc)[:120]))
+                st["state"] = "exiting"
+                return True
             if set(mk["orders"]) - n0:
                 st["state"] = "exiting"
                 self._et_log(slug, st, "exit_submitted", exit_px=str(xp),
@@ -14641,6 +14689,7 @@ class Engine:
                              else str(rem))
             elif st.get("refused_logged") != why:
                 st["refused_logged"] = why
+                self._et_halt(tot, "exit_refused:%s" % slug)
                 self._et_log(slug, st, "exit_refused", exit_px=str(xp),
                              why=why, label2="held inside the existing "
                              "caps; retried every pass")
@@ -14649,6 +14698,7 @@ class Engine:
         thr = self._et_class(slug)
         if thr is None or fr is None or new_block or account_block or \
                 pause or tot.get("trades", 0) >= EDGE_TAKER_MAX_TRADES or \
+                tot.get("halt") or not self._et_cum_check(tot) or \
                 pos["YES"] != 0 or pos["NO"] != 0:
             return False
         best = None
@@ -14728,7 +14778,16 @@ class Engine:
               "fair_age_s": str(fr["age_s"]), "pos0": str(pos[side]),
               "sent_t": now}
         mk["edge_taker"] = st
-        self.place(slug, side, ax, q, "edge_taker_open", post_only=False)
+        try:
+            self.place(slug, side, ax, q, "edge_taker_open", post_only=False)
+        except Exception as exc:                          # noqa: BLE001
+            # refused or uncertain: stay in "entry" so the next pass reads
+            # any fill back from the position (never untracked inventory);
+            # the attempt counts toward the entry limit
+            tot["trades"] = int(tot.get("trades", 0)) + 1
+            self._et_log(slug, st, "refused", err="%s:%s" % (
+                type(exc).__name__, str(exc)[:120]))
+            return True
         st["send_s"] = round(time.time() - t0, 3)
         st["fair_to_send_s"] = str(fr["age_s"] + D(str(st["send_s"])))
         if not (set(mk["orders"]) - n0):
