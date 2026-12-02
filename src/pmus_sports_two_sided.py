@@ -5075,6 +5075,11 @@ def send_never_left(venue: Any, exc: BaseException) -> Optional[str]:
 # ------------------------------------------------------------- engine
 
 class Engine:
+    def taker_shadow_levels(self, slug: str) -> Optional[Dict[str, Any]]:
+        """Depth for the LOG-ONLY taker shadow (src/pmus_taker_shadow): the
+        evidence tape's in-memory book for an active market. No request."""
+        return EVC.shadow_levels(slug)
+
     def __init__(self, venue: Venue, book: Book):
         self.v, self.b = venue, book
         #: SINGLE-WRITER LEASE (src/pmus_state_lease.py). main() always sets

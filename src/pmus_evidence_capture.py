@@ -283,6 +283,36 @@ def on_book(slug: str, bids: list, asks: list, vts: Any,
         pass
 
 
+# ------------------------------------------------- taker-shadow levels
+def shadow_levels(slug: str) -> Optional[Dict[str, Any]]:
+    """The tape's in-memory depth for an ACTIVE market, in the shape
+    src/pmus_taker_shadow.book_for() accepts from
+    `engine.taker_shadow_levels(slug)`: {'bids': [(px, qty)], 'asks':
+    [(px, qty)], 'age_s', 'source'}. Memory read only; None when unknown.
+    Never raises."""
+    try:
+        t = _tape
+        d = (getattr(t, "depth", None) or {}).get(slug) if t is not None \
+            else None
+        if not d:
+            return None
+
+        def _pairs(rows: Any) -> list:
+            return [(px, q) for px, q in levels(rows)
+                    if px is not None and q is not None]
+
+        bids, asks = _pairs(d.get("bids")), _pairs(d.get("asks"))
+        if not bids and not asks:
+            return None
+        clock = getattr(t, "clock", None)
+        age = max(0.0, float(clock()) - float(d["rt"])) if callable(clock) \
+            else None
+        return {"bids": bids, "asks": asks, "age_s": age,
+                "source": "ws_depth_tape"}
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
 # ----------------------------------------------------------- order fields
 def _book_now(slug: str, ws: Any, now: float) -> Optional[Dict[str, Any]]:
     d = None
