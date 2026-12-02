@@ -107,12 +107,18 @@ def test_payout_floor_pools_a_held_market_of_the_same_grouping():
     rows = RWA.apply_floor(dict(held, b=b), held=list(held))
     assert rows["b"]["floor_ok"] is True
     assert rows["b"]["reward_payable_usd_h"] > 0
-    # a different programme does not pool
-    other = dict(PER, programId="p2")
+    # verified grouping: a different programme / period on the SAME UTC
+    # period-end day pools with them (the group is the account's day)
+    other = dict(PER, programId="p2", period="day_of")
     c = row("c", period=other, book_md=book(comp=100000.0))
     rows = RWA.apply_floor(dict(held, c=c), held=list(held))
-    assert rows["c"]["floor_ok"] is False
-    assert a["group"] != c["group"]
+    assert rows["c"]["floor_ok"] is True
+    assert a["group"] == c["group"] == "account|d"
+    # a different UTC period-end day does not pool
+    d = row("d", day="d2", book_md=book(comp=100000.0))
+    rows = RWA.apply_floor(dict(held, d=d), held=list(held))
+    assert rows["d"]["floor_ok"] is False
+    assert d["group"] != a["group"]
 
 
 def test_inventory_risk_is_subtracted_and_reported():
@@ -363,3 +369,144 @@ def test_stale_feed_keeps_the_existing_order(eng, monkeypatch):
     v.__dict__["_depth_md_t"] = {"cand-a": _t.monotonic() - 1e5}
     scored = [(0, 0, "cand-b"), (0, 0, "cand-a")]
     assert e.rwadj_rank(scored) == scored
+
+
+# ------------------------------------- verified payout grouping (2 Dec)
+# analysis/l5/sports/REWARD_PAYOUT_GROUPING_20261202.md: the $1 minimum is
+# applied per ACCOUNT per UTC calendar date on which the paid time period
+# ends; every programme pools; no carry-over. 116 of 116 bot-era rows.
+def _ts(s):
+    from datetime import datetime
+    return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+def test_group_scope_default_is_the_verified_rule():
+    import os
+    if os.getenv("PMUS_REWARD_ADJ_GROUP_SCOPE") is None:
+        assert RWA.GROUP_SCOPE == RWA.GROUP_SCOPE_VERIFIED == \
+            "account_utc_period_end"
+    assert RWA.config()["group_scope"] == RWA.GROUP_SCOPE
+
+
+def test_period_end_by_period_type():
+    now = _ts("2026-11-26T00:40:00Z")
+    est = "2026-11-26 03:45:00+00"
+    assert RWA.period_end_ts({"period": "day_of"}, now, est) == \
+        _ts("2026-11-26T03:45:00Z")
+    live = {"period": "live", "period_s": 3 * 3600.0}
+    # live, event started: start + paced length
+    assert RWA.period_end_ts(live, _ts("2026-11-26T04:00:00Z"), est) == \
+        _ts("2026-11-26T06:45:00Z")
+    # live, past the paced length: still running -> not before now
+    late = _ts("2026-11-26T08:00:00Z")
+    assert RWA.period_end_ts(live, late, est) == late
+    # live, no event start: now + paced length
+    assert RWA.period_end_ts(live, now, None) == now + 3 * 3600.0
+    assert RWA.period_end_ts({"period": "early"}, now, est) == \
+        _ts("2026-11-25T21:45:00Z")
+    assert RWA.period_end_ts({"period": "daily_event"}, now) == \
+        _ts("2026-11-26T05:00:00Z")
+    assert RWA.period_end_ts({"period": "day_of"}, now, None) is None
+    assert RWA.period_end_ts({"period": "?"}, now, est) is None
+
+
+def test_payout_day_is_the_utc_date_the_period_ends():
+    """17 Nov (ET) evening: a Dota 2 live period that ended 23:28Z was
+    SKIPPED with the 17 Nov UTC group ($0.49); tennis live periods that
+    started the same minutes but ended after 00:00Z were PAID with the
+    18 Nov UTC group ($8.66). Both rows carry ET date 17 Nov."""
+    live = {"period": "live", "period_s": 2 * 3600.0}
+    now = _ts("2026-11-17T23:10:00Z")
+    dota = RWA.payout_day(live, now, "2026-11-17 21:30:00+00", "2026-11-17")
+    tennis = RWA.payout_day(live, now, "2026-11-17 23:05:00+00",
+                            "2026-11-17")
+    assert (dota, tennis) == ("2026-11-17", "2026-11-18")
+    assert RWA.group_key("x", live, dota) != RWA.group_key("y", live, tennis)
+    # unknown end -> now's UTC date
+    assert RWA.payout_day({"period": "day_of"}, now, None, "e") == \
+        "2026-11-17"
+    assert RWA.payout_day(None, now, None, "e") == "2026-11-17"
+
+
+def test_historical_groups_reproduce_paid_and_skipped():
+    """Day totals of the account's real rows by UTC period-end date
+    (venue PAID / SKIPPED in brackets): each crosses or misses $1 exactly
+    as the venue decided."""
+    days = {"2026-11-14": (2.76, True), "2026-11-15": (3.20, True),
+            "2026-11-16": (1.13, True), "2026-11-17": (0.49, False),
+            "2026-11-18": (8.66, True), "2026-11-21": (0.04, False),
+            "2026-11-22": (1.30, True), "2026-11-25": (0.15, False),
+            "2026-11-26": (1.01, True), "2026-11-27": (0.44, False),
+            "2026-11-28": (0.30, False), "2026-11-29": (0.01, False),
+            "2026-11-30": (0.12, False)}
+    per = dict(PER, period_s=1.0)
+    for day, (usd, paid) in days.items():
+        r = {"status": "ok", "group": RWA.group_key("m", per, day),
+             "projected_usd": usd, "reward_model_usd_h": 1.0,
+             "risk_usd_h": 0.0, "capital_usd": 1.0}
+        RWA.apply_floor({"m": r}, held=["m"])
+        assert r["floor_ok"] is paid, day
+
+
+def test_no_carry_over_between_days():
+    """25 Nov UTC ($0.15) was SKIPPED although 26 Nov UTC crossed $1 the
+    next day: a sub-$1 day is never pooled into a later one."""
+    per = dict(PER, period_s=1.0)
+    rows = {}
+    for slug, day, usd in (("a", "2026-11-25", 0.15),
+                           ("b", "2026-11-26", 1.01),
+                           ("c", "2026-11-27", 0.44),
+                           ("d", "2026-11-28", 0.30),
+                           ("e", "2026-11-30", 0.12)):
+        rows[slug] = {"status": "ok", "group": RWA.group_key(slug, per, day),
+                      "projected_usd": usd, "reward_model_usd_h": 1.0,
+                      "risk_usd_h": 0.0, "capital_usd": 1.0}
+    RWA.apply_floor(rows, held=list(rows))
+    assert {s: r["floor_ok"] for s, r in rows.items()} == {
+        "a": False, "b": True, "c": False, "d": False, "e": False}
+    # $0.86 accumulated over 27-30 Nov never reaches the floor either
+    assert all(r["group_projected_usd"] < 1 for s, r in rows.items()
+               if s != "b")
+
+
+def test_accrued_counts_toward_the_group_only():
+    small = row("a", book_md=book(comp=100000.0))
+    assert small["projected_usd"] < 1.0
+    RWA.apply_floor({"a": small}, held=[],
+                    accrued={small["group"]: 1.0 - small["projected_usd"]})
+    assert small["floor_ok"] is True
+    other = row("b", day="other", book_md=book(comp=100000.0))
+    RWA.apply_floor({"b": other}, held=[], accrued={small["group"]: 5.0,
+                                                    "junk": "x"})
+    assert other["floor_ok"] is False
+    assert other["reward_payable_usd_h"] == 0.0
+
+
+def test_legacy_scope_is_programme_period_eastern_date(monkeypatch):
+    monkeypatch.setattr(RWA, "GROUP_SCOPE", RWA.GROUP_SCOPE_LEGACY)
+    per = dict(PER)
+    assert RWA.payout_day(per, _ts("2026-11-26T03:00:00Z"), None,
+                          "2026-11-25") == "2026-11-25"
+    assert RWA.group_key("m", per, "2026-11-25") == "p1|live|2026-11-25"
+
+
+def test_engine_row_groups_by_utc_period_end(eng, monkeypatch):
+    e, v = eng
+    import time as _t
+    now_t = _ts("2026-11-17T23:10:00Z")
+    e._prog["cand-a"] = (_t.monotonic(), {
+        "periods": [], "eventStartTime": "2026-11-17 23:05:00+00"})
+    v.__dict__["_depth_md"] = {"cand-a": book(comp=5.0, depth=40)}
+    v.__dict__["_depth_md_t"] = {"cand-a": _t.monotonic()}
+    v.__dict__["_spec"] = {"cand-a": (_t.monotonic(),
+                                      {"tick": D("0.01"), "min_qty": D(1)})}
+    monkeypatch.setattr(M.Engine, "_event_live", lambda self, s: True)
+    from src import pmus_sports_rewards as SR
+    monkeypatch.setattr(SR, "paying_period",
+                        lambda *a, **k: dict(PER, period_s=2 * 3600.0))
+    r = e.rwadj_row("cand-a", _t.monotonic(), now_t)
+    assert r["status"] == "ok"
+    assert r["group"] == "account|2026-11-18"        # ends 01:05Z 18 Nov
+    monkeypatch.setattr(RWA, "GROUP_SCOPE", RWA.GROUP_SCOPE_LEGACY)
+    r = e.rwadj_row("cand-a", _t.monotonic(), now_t)
+    assert r["group"] == "p1|live|2026-11-17"

@@ -21144,10 +21144,16 @@ class Engine:
                 if left > 0:
                     (own_y if o.get("side") == "YES" else own_n).append(
                         (float(D(str(o["px"]))), left))
+        # payout group day: the UTC date the paid period ends (verified
+        # grouping, pmus_reward_adjusted.GROUP_SCOPE); legacy scope keeps
+        # the Eastern date
+        pday = RWA.payout_day(
+            per, now_t, (ent[1] or {}).get("eventStartTime") if ent and
+            isinstance(ent[1], Mapping) else None, RA.eastern_date(now_t))
         return RWA.market_row(
             slug, period=per, book_md=md, book_age_s=age, tick=tick,
             qty=qty, pair_cap=float(RN1.PAIR_CAP),
-            day=RA.eastern_date(now_t),
+            day=pday,
             offset_ticks=BEST_BID_ACQ_OFFSET_TICKS if simple
             else max(0, int(RN1.DEPTH_TICKS)),
             levels=BEST_BID_ACQ_LADDER if simple else 1, uptime=up,

@@ -20,10 +20,15 @@ configured offset, the pair cap applied as the quoting rule does):
     reward_model_usd_h  = reward_gross x qualifying uptime x calibration
     projected_usd       = reward_model x min(horizon, period) hours
     reward_payable_usd_h= reward_model if the projected total of the
-                          market's PAYOUT GROUPING (programme | period |
-                          Eastern date, the advisory's default scope)
-                          reaches the $1 floor, else 0 (rewards under $1
-                          are not paid)
+                          market's PAYOUT GROUPING reaches the $1 floor,
+                          else 0 (rewards under $1 are not paid). The
+                          grouping is the one verified against every
+                          bot-era venue row (analysis/l5/sports/
+                          REWARD_PAYOUT_GROUPING_20261202.md): ONE group
+                          per account per UTC calendar date on which the
+                          paid time period ENDS, across every programme,
+                          with no carry-over of a sub-$1 day
+                          (PMUS_REWARD_ADJ_GROUP_SCOPE, see GROUP_SCOPE)
     risk_usd_h          = fills per resting contract-hour x contracts
                           resting x adverse move per filled contract
                           (ASSUMED allowances unless measured)
@@ -55,6 +60,7 @@ from __future__ import annotations
 
 import os
 from decimal import Decimal as D
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
 LABEL = "MODELLED_REWARD_NOT_REALIZED"
@@ -75,6 +81,23 @@ MAX_AGE_S = _f("PMUS_REWARD_ADJ_MAX_AGE_S", "120")
 HORIZON_H = _f("PMUS_REWARD_ADJ_HORIZON_H", "3")
 #: venue minimum payout per grouping (rewards under $1 are not paid)
 PAYOUT_FLOOR_USD = _f("PMUS_REWARD_ADJ_PAYOUT_FLOOR_USD", "1")
+#: Which grouping the $1 floor is applied to.
+#:   "account_utc_period_end" (default; VERIFIED 2 Dec 2026 against all
+#:     116 bot-era venue rows, 0 misexplained, day boundary 00:00Z +-15
+#:     min): one group per account per UTC calendar date on which the paid
+#:     time period ends (day_of: at event start; live: at settlement).
+#:     Every programme and period of the account pools into it. A group
+#:     under $1 is SKIPPED outright: nothing carries over to a later day.
+#:   "programme_period_et": the earlier advisory default (programme |
+#:     period | Eastern date), kept only for comparison; it misexplains
+#:     56 of the 116 rows.
+GROUP_SCOPE_VERIFIED = "account_utc_period_end"
+GROUP_SCOPE_LEGACY = "programme_period_et"
+_scope = os.getenv("PMUS_REWARD_ADJ_GROUP_SCOPE",
+                   GROUP_SCOPE_VERIFIED).strip()
+GROUP_SCOPE = _scope if _scope in (GROUP_SCOPE_VERIFIED,
+                                   GROUP_SCOPE_LEGACY) \
+    else GROUP_SCOPE_VERIFIED
 # ASSUMED allowances (used only when no measurement is passed in)
 UPTIME_ASSUMED = _f("PMUS_REWARD_ADJ_UPTIME", "0.5")
 FILLS_PER_CONTRACT_H_ASSUMED = _f("PMUS_REWARD_ADJ_FILLS_PER_CONTRACT_H",
@@ -91,6 +114,7 @@ EPS = 1e-12
 def config() -> Dict[str, Any]:
     return {"rank": RANK_ON, "alloc": ALLOC_ON, "max_age_s": MAX_AGE_S,
             "horizon_h": HORIZON_H, "payout_floor_usd": PAYOUT_FLOOR_USD,
+            "group_scope": GROUP_SCOPE,
             "uptime_assumed": UPTIME_ASSUMED,
             "fills_per_contract_h_assumed": FILLS_PER_CONTRACT_H_ASSUMED,
             "adverse_ticks_assumed": ADVERSE_TICKS_ASSUMED,
@@ -181,10 +205,72 @@ def touch(book_md: Mapping[str, Any]) -> Optional[tuple]:
     return b, a
 
 
+def _ts(v: Any) -> Optional[float]:
+    """Epoch seconds from an ISO time ("2026-12-05 19:00:00+00",
+    "...Z", "...+00:00") or a number; None when unreadable."""
+    if v is None or v == "":
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    try:
+        s = str(v).strip().replace(" ", "T").replace("Z", "+00:00")
+        if len(s) >= 3 and s[-3] in "+-" and s[-2:].isdigit():
+            s += ":00"                       # "+00" -> "+00:00"
+        d = datetime.fromisoformat(s)
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=timezone.utc)
+        return d.timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def period_end_ts(period: Mapping[str, Any], now: float,
+                  event_start: Any = None) -> Optional[float]:
+    """When the paid time period ends (epoch s), the instant that decides
+    its payout group. day_of: at event start. live: at settlement, which
+    is not known in advance -> event start (or now, if unknown) plus the
+    period's paced length (period_s), never before now. early: 6 h before
+    event start. daily / daily_event: the next midnight Eastern (fixed
+    UTC-5, as the advisory). None when the inputs do not say."""
+    per = str(period.get("period") or "")
+    est = _ts(event_start)
+    secs = float(period.get("period_s") or 0.0)
+    if per == "day_of":
+        return est
+    if per == "early":
+        return None if est is None else est - 6 * 3600.0
+    if per == "live":
+        start = est if est is not None and est <= now else now
+        return max(now, start + secs)
+    if per in ("daily", "daily_event"):
+        et = datetime.fromtimestamp(now, timezone.utc) - timedelta(hours=5)
+        nxt = datetime(et.year, et.month, et.day, tzinfo=timezone.utc) + \
+            timedelta(days=1, hours=5)
+        return nxt.timestamp()
+    return None
+
+
+def payout_day(period: Optional[Mapping[str, Any]], now: float,
+               event_start: Any = None, et_day: str = "") -> str:
+    """The ``day`` part of the market's payout group. Verified scope: the
+    UTC calendar date on which the paid period ends (now when unknown).
+    Legacy scope: ``et_day`` (the Eastern date the caller passes)."""
+    if GROUP_SCOPE == GROUP_SCOPE_LEGACY:
+        return et_day
+    end = period_end_ts(period, now, event_start) if period else None
+    end = now if end is None else end
+    return datetime.fromtimestamp(end, timezone.utc).date().isoformat()
+
+
 def group_key(slug: str, period: Mapping[str, Any], day: str) -> str:
-    """The payout grouping the $1 floor is applied to (the advisory's
-    default scope: programme | period | Eastern date)."""
-    return "%s|%s|%s" % (period.get("programId"), period.get("period"), day)
+    """The payout grouping the $1 floor is applied to. Verified scope:
+    ``account|<UTC date the paid period ends>`` -- every programme and
+    period pools; ``day`` must come from payout_day(). Legacy scope:
+    programme | period | Eastern date."""
+    if GROUP_SCOPE == GROUP_SCOPE_LEGACY:
+        return "%s|%s|%s" % (period.get("programId"), period.get("period"),
+                             day)
+    return "account|%s" % day
 
 
 # ------------------------------------------------------------ market row
@@ -310,16 +396,28 @@ def _market_row(row, period, book_md, book_age_s, tick, qty, pair_cap, day,
 
 def apply_floor(rows: Mapping[str, Dict[str, Any]],
                 held: Optional[List[str]] = None,
-                floor: Optional[float] = None) -> Dict[str, Dict[str, Any]]:
+                floor: Optional[float] = None,
+                accrued: Optional[Mapping[str, float]] = None
+                ) -> Dict[str, Dict[str, Any]]:
     """Payable reward under the $1 per-grouping floor. A HELD market's
     grouping total is the sum over every held market in it; a CANDIDATE is
     judged as if added alone to the held set (its grouping's held total
-    plus its own projection). Below the floor -> payable 0. Adds
-    reward_payable_usd_h, floor_ok, group_projected_usd, reward_adj_usd_h,
-    ev_per_capital_h to each "ok" row (in place; returns rows)."""
+    plus its own projection). ``accrued``: {group: USD} already earned in
+    that group by periods not among ``rows`` (e.g. markets whose period
+    ended earlier the same UTC day); MODELLED, added to the group total
+    and never to any row. Each group stands alone: a sub-$1 group is not
+    carried into another day's (verified: no carry-over). Below the floor
+    -> payable 0. Adds reward_payable_usd_h, floor_ok, group_projected_usd,
+    reward_adj_usd_h, ev_per_capital_h to each "ok" row (in place; returns
+    rows)."""
     floor = PAYOUT_FLOOR_USD if floor is None else float(floor)
     held = set(held or ())
     base: Dict[str, float] = {}
+    for g, v in (accrued or {}).items():
+        try:
+            base[str(g)] = base.get(str(g), 0.0) + max(0.0, float(v))
+        except (TypeError, ValueError):
+            continue
     for s, r in rows.items():
         if s in held and r.get("status") == "ok":
             base[r["group"]] = base.get(r["group"], 0.0) + r["projected_usd"]
