@@ -10,8 +10,17 @@ authenticated market stream the evidence recorder uses
 (`src/pmus_ws_evidence_recorder.py`: WS_URL, Ed25519 `{ts}GET{path}` handshake
 headers, `subscribe` frame with subscription_type 1 = market data, venue
 heartbeat echo) and keeps a thread-safe {slug: bid, ask, t}. It sends only
-`subscribe` / `heartbeat` frames (guard_outbound) and has no order path; the
-bot's main thread does every cancel/place.
+`subscribe` frames (guard_outbound) and has no order path; the bot's main
+thread does every cancel/place.
+
+RELIABILITY 2026-12-02 (analysis/l5/ops/RELIABILITY_20261202.md): the venue
+answers an application `{"heartbeat": {}}` with `{"error":
+"invalid_message"}` (seen every ~20 s of idle in production, and on the
+private stream on 29 Nov), and those error replies were counted as data
+frames -- refreshing the liveness clock of a socket that delivered no
+market data. Now: nothing but `subscribe` is sent; the link is kept and
+proved alive by the websocket protocol ping/pong; an error frame is counted
+and logged but is never liveness and never makes a cached top fresh.
 
 Signing is `src/pmus_auth.signed_headers` (the order-free signer, tested
 byte-identical to the executor); `tests/test_pmus_sports_two_sided.py`
@@ -34,9 +43,12 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 WS_URL = "wss://api.polymarket.us/v1/ws/markets"      # == recorder.WS_URL
 WS_PATH = "/v1/ws/markets"                              # == recorder.WS_PATH
 SUB_MARKET_DATA = 1                                     # == recorder value
-OUTBOUND_FRAME_KEYS = frozenset({"subscribe", "heartbeat"})
+#: the venue SDK sends only subscribe/unsubscribe; an application
+#: {"heartbeat": {}} is answered {"error": "invalid_message"}
+OUTBOUND_FRAME_KEYS = frozenset({"subscribe"})
 
 FRESH_S = float(os.getenv("PMUS_TWO_SIDED_WS_FRESH_S", "3"))
+#: protocol ping cadence while the socket is idle (name kept for the env)
 IDLE_HEARTBEAT_S = float(os.getenv("PMUS_TWO_SIDED_WS_HEARTBEAT_S", "20"))
 SILENT_RECONNECT_S = float(os.getenv("PMUS_TWO_SIDED_WS_SILENT_S", "60"))
 BACKOFF_MAX_S = float(os.getenv("PMUS_TWO_SIDED_WS_BACKOFF_MAX_S", "30"))
@@ -163,6 +175,12 @@ class TwoSidedWs:
         # subscribed market on a socket that has gone quiet.
         self.fallback_why: Dict[str, int] = {}
         self.last_error: Optional[str] = None
+        # error frames: counted, logged, never liveness (see module doc)
+        self.error_frames = 0
+        # last proof the link is up on THIS connection: a data frame or a
+        # protocol pong. Decides the silent-stream reconnect only; book
+        # freshness still needs a data frame (last_frame_t).
+        self.last_alive_t: Optional[float] = None
         self._stale_logged: Dict[str, float] = {}
         self._stop = False
         self._thread: Optional[threading.Thread] = None
@@ -214,6 +232,14 @@ class TwoSidedWs:
         now = self.clock()
         with self._lock:
             return {"connected": self.connected, "conn_id": self.conn_id,
+                    # nothing subscribed: the client deliberately holds no
+                    # socket (it reconnects within ~1 s once a market is
+                    # wanted); not a feed failure
+                    "idle_no_markets": not self._want and not self.connected,
+                    "error_frames": self.error_frames,
+                    "last_alive_age_s": (None if self.last_alive_t is None
+                                         else round(now - self.last_alive_t,
+                                                    2)),
                     "reconnects": self.reconnects, "frames": self.frames,
                     "book_updates": self.updates,
                     "subscribed_want": len(self._want),
@@ -234,10 +260,17 @@ class TwoSidedWs:
                 tape(msg)                 # recording only; never raises
             except Exception:             # noqa: BLE001
                 pass
+        if isinstance(msg, Mapping) and msg.get("error"):
+            # a rejection is not market data: it proves neither that the
+            # subscription delivers nor that a cached top is current
+            with self._lock:
+                self.error_frames += 1
+            return 0
         changes = []
         with self._lock:
             self.frames += 1
             self.last_frame_t = now
+            self.last_alive_t = now
             for slug, b, a in parse_tops(msg):
                 bid, ask = _dec(b), _dec(a)
                 cur = self._top.get(slug)
@@ -295,9 +328,11 @@ class TwoSidedWs:
                         self.conn_id += 1
                         self.connected = True
                         self.last_frame_t = self.clock()
+                        self.last_alive_t = self.last_frame_t
                     backoff = 1.0
                     subscribed: set = set()
-                    last_hb = self.clock()
+                    last_ping = self.clock()
+                    pong = None
                     self.log("ws_connected", conn_id=self.conn_id,
                              want=len(self.wanted()))
                     while not self._stop:
@@ -314,28 +349,33 @@ class TwoSidedWs:
                             raw = await asyncio.wait_for(ws.recv(), timeout=1.0)
                         except asyncio.TimeoutError:
                             now = self.clock()
-                            if now - last_hb >= IDLE_HEARTBEAT_S:
-                                await ws.send(json.dumps(
-                                    guard_outbound({"heartbeat": {}})))
-                                last_hb = now
-                            if self.last_frame_t is not None and \
-                                    now - self.last_frame_t > SILENT_RECONNECT_S:
+                            if pong is not None and pong.done():
+                                if not pong.cancelled() and \
+                                        pong.exception() is None:
+                                    with self._lock:
+                                        self.last_alive_t = now
+                                pong = None
+                            if pong is None and \
+                                    now - last_ping >= IDLE_HEARTBEAT_S:
+                                # protocol ping, not an application frame
+                                pong = await ws.ping()
+                                last_ping = now
+                            alive = self.last_alive_t
+                            if alive is not None and \
+                                    now - alive > SILENT_RECONNECT_S:
                                 err = "silent_stream"
                                 self.log("ws_stale", reason="silent_stream",
-                                         silent_s=round(now - self.last_frame_t))
+                                         silent_s=round(now - alive))
                                 break
                             continue
                         try:
                             msg = json.loads(raw)
                         except (TypeError, ValueError):
                             continue
-                        if isinstance(msg, dict) and "heartbeat" in msg:
-                            await ws.send(json.dumps(
-                                guard_outbound({"heartbeat": {}})))
-                            last_hb = self.clock()
                         if isinstance(msg, dict) and msg.get("error"):
                             self.log("ws_error_frame",
-                                     frame=json.dumps(msg)[:300])
+                                     frame=json.dumps(msg)[:300],
+                                     count=self.error_frames + 1)
                         self.ingest(msg)
             except Exception as exc:                      # noqa: BLE001
                 err = f"{type(exc).__name__}:{str(exc)[:160]}"
