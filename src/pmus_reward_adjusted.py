@@ -1,0 +1,430 @@
+"""Reward-adjusted market ranking and capital allocation (default OFF).
+
+    PMUS_REWARD_ADJ_RANK=1   reorder selection candidates by modelled
+                             reward-adjusted EV per capital-hour
+    PMUS_REWARD_ADJ_ALLOC=1  redistribute the EXISTING per-market dollar cap,
+                             campaign spend budget and favoured-side ladder
+                             depth toward the best markets (reduce-only)
+
+Pure arithmetic. No network, no clock, no order path: the engine passes in
+only data it has already fetched and cached (the incentives programme map,
+the public book kept by its last read, its spec cache, its listing-edge
+hint). Every reward figure here is MODELLED / THEORETICAL, never realized:
+a programme is a published pool, not a payment.
+
+Per market, for our feasible quote (our clip, at the touch minus the
+configured offset, the pair cap applied as the quoting rule does):
+
+    reward_gross_usd_h  = score_quote(...)["usd_per_hour"]
+                          (= our score share x pool rate, venue rule)
+    reward_model_usd_h  = reward_gross x qualifying uptime x calibration
+    projected_usd       = reward_model x min(horizon, period) hours
+    reward_payable_usd_h= reward_model if the projected total of the
+                          market's PAYOUT GROUPING (programme | period |
+                          Eastern date, the advisory's default scope)
+                          reaches the $1 floor, else 0 (rewards under $1
+                          are not paid)
+    risk_usd_h          = fills per resting contract-hour x contracts
+                          resting x adverse move per filled contract
+                          (ASSUMED allowances unless measured)
+    reward_adj_usd_h    = reward_payable - risk
+    capital_usd         = what the quote commits (both legs filled)
+    ev_per_capital_h    = reward_adj / capital
+    trade_edge          = the engine's existing trading-edge estimate,
+                          per contract, REPORTED SEPARATELY and never
+                          added: rewards are additive economics, never
+                          permission for a negative-edge trade.
+
+Ranking (PMUS_REWARD_ADJ_RANK): candidates with a fresh, positive
+ev_per_capital_h and a trading edge that is not known to be negative move
+to the front, best first; every other candidate keeps its existing
+relative order behind them. Nothing is dropped; every bid still passes
+every gate and cap.
+
+Allocation (PMUS_REWARD_ADJ_ALLOC): see allocate(). Never above any
+existing cap, never above the existing clip, never more total exposure;
+any missing or stale input -> the existing behaviour for that market (and
+for the budget split, for every market).
+
+THE ADAPTER: score_quote() is the ONE call into the venue scoring
+functions (src/pmus_sports_rewards). A corrected scorer (tick size, side
+ordering, pool normalisation, competition) drops in there and nowhere
+else.
+"""
+from __future__ import annotations
+
+import os
+from decimal import Decimal as D
+from typing import Any, Callable, Dict, List, Mapping, Optional
+
+LABEL = "MODELLED_REWARD_NOT_REALIZED"
+
+
+def _f(name: str, default: str) -> float:
+    try:
+        return float(os.getenv(name, default))
+    except (TypeError, ValueError):
+        return float(default)
+
+
+RANK_ON = os.getenv("PMUS_REWARD_ADJ_RANK", "0").strip() == "1"
+ALLOC_ON = os.getenv("PMUS_REWARD_ADJ_ALLOC", "0").strip() == "1"
+#: a cached book / programme older than this is stale -> not ranked
+MAX_AGE_S = _f("PMUS_REWARD_ADJ_MAX_AGE_S", "120")
+#: projection horizon for the payout floor (bounded by the period)
+HORIZON_H = _f("PMUS_REWARD_ADJ_HORIZON_H", "3")
+#: venue minimum payout per grouping (rewards under $1 are not paid)
+PAYOUT_FLOOR_USD = _f("PMUS_REWARD_ADJ_PAYOUT_FLOOR_USD", "1")
+# ASSUMED allowances (used only when no measurement is passed in)
+UPTIME_ASSUMED = _f("PMUS_REWARD_ADJ_UPTIME", "0.5")
+FILLS_PER_CONTRACT_H_ASSUMED = _f("PMUS_REWARD_ADJ_FILLS_PER_CONTRACT_H",
+                                  "0.5")
+ADVERSE_TICKS_ASSUMED = _f("PMUS_REWARD_ADJ_ADVERSE_TICKS", "2")
+#: relative fill rate of ladder level k vs level 0 (= decay ** k), ASSUMED
+LEVEL_FILL_DECAY = _f("PMUS_REWARD_ADJ_LEVEL_FILL_DECAY", "0.5")
+#: allocation recomputed at most this often (engine side)
+ALLOC_S = _f("PMUS_REWARD_ADJ_ALLOC_S", "30")
+LOG_S = _f("PMUS_REWARD_ADJ_LOG_S", "60")
+EPS = 1e-12
+
+
+def config() -> Dict[str, Any]:
+    return {"rank": RANK_ON, "alloc": ALLOC_ON, "max_age_s": MAX_AGE_S,
+            "horizon_h": HORIZON_H, "payout_floor_usd": PAYOUT_FLOOR_USD,
+            "uptime_assumed": UPTIME_ASSUMED,
+            "fills_per_contract_h_assumed": FILLS_PER_CONTRACT_H_ASSUMED,
+            "adverse_ticks_assumed": ADVERSE_TICKS_ASSUMED,
+            "level_fill_decay_assumed": LEVEL_FILL_DECAY, "label": LABEL}
+
+
+# ---------------------------------------------------------------- ADAPTER
+def score_quote(book_md: Mapping[str, Any], period: Mapping[str, Any],
+                yes_levels: List[tuple], no_levels: List[tuple],
+                tick: float, own_yes: Optional[List[tuple]] = None,
+                own_no: Optional[List[tuple]] = None) -> Dict[str, Any]:
+    """THE scoring adapter: theoretical reward of OUR complete quote
+    (YES bids ``yes_levels`` [(px, qty)], NO bids ``no_levels`` [(contract
+    px, qty)]) in this public book under the programme ``period`` (the
+    dict pmus_sports_rewards.paying_period returns). ``own_*``: our size
+    already visible in the book at those prices (removed once).
+
+    Returns {"usd_per_hour", "share", "bid_share", "ask_share",
+    "max_spread_ok"}. Replace the body to plug in a corrected scorer."""
+    from src import pmus_sports_rewards as R
+    est = R.ladder_quote_estimate(book_md or {}, period, list(yes_levels),
+                                  list(no_levels), float(tick),
+                                  list(own_yes or []), list(own_no or []))
+    return {"usd_per_hour": float(est.get("est_usd_per_hour") or 0.0),
+            "share": float(est.get("share") or 0.0),
+            "bid_share": float(est.get("bid_share") or 0.0),
+            "ask_share": float(est.get("ask_share") or 0.0),
+            "max_spread_ok": est.get("max_spread_ok")}
+
+
+SCORER: Callable[..., Dict[str, Any]] = score_quote
+
+
+# ------------------------------------------------------------- the quote
+def feasible_quote(best_bid: float, best_ask: float, tick: float,
+                   pair_cap: Optional[float],
+                   offset_ticks: int = 0) -> Optional[tuple]:
+    """(yes_px, no_px) our two first bids would rest at: each touch minus
+    ``offset_ticks``; when the pair exceeds the pair cap the dearer leg is
+    lowered to fit (the quoting rule's arithmetic). None = no room."""
+    if tick <= 0:
+        return None
+    y = round(best_bid - offset_ticks * tick, 10)
+    n = round((1.0 - best_ask) - offset_ticks * tick, 10)
+    if pair_cap is not None and y + n > pair_cap + EPS:
+        over = y + n - pair_cap
+        if y >= n:
+            y -= over
+        else:
+            n -= over
+        # back onto the tick grid, downward
+        y = int(y / tick + 1e-9) * tick
+        n = int(n / tick + 1e-9) * tick
+    if not (0.0 < y < 1.0 and 0.0 < n < 1.0):
+        return None
+    return round(y, 10), round(n, 10)
+
+
+def _best(levels: Any, bid: bool) -> Optional[float]:
+    best = None
+    for lv in levels or ():
+        try:
+            if isinstance(lv, Mapping):
+                px = lv.get("px")
+                px = px.get("value") if isinstance(px, Mapping) else px
+                q = float(lv.get("qty"))
+            else:
+                px, q = lv[0], float(lv[1])
+            px = float(px)
+        except Exception:                                 # noqa: BLE001
+            continue
+        if q <= 0:
+            continue
+        if best is None or (px > best if bid else px < best):
+            best = px
+    return best
+
+
+def touch(book_md: Mapping[str, Any]) -> Optional[tuple]:
+    """(best bid, best ask) of a public book (``offers`` preferred)."""
+    if not isinstance(book_md, Mapping):
+        return None
+    b = _best(book_md.get("bids"), True)
+    a = _best(book_md.get("offers") if "offers" in book_md
+              else book_md.get("asks"), False)
+    if b is None or a is None or not b < a:
+        return None
+    return b, a
+
+
+def group_key(slug: str, period: Mapping[str, Any], day: str) -> str:
+    """The payout grouping the $1 floor is applied to (the advisory's
+    default scope: programme | period | Eastern date)."""
+    return "%s|%s|%s" % (period.get("programId"), period.get("period"), day)
+
+
+# ------------------------------------------------------------ market row
+def market_row(slug: str, *, period: Optional[Mapping[str, Any]],
+               book_md: Optional[Mapping[str, Any]],
+               book_age_s: Optional[float], tick: Optional[float],
+               qty: Optional[float], pair_cap: Optional[float],
+               day: str = "", offset_ticks: int = 0, levels: int = 1,
+               step_ticks: int = 1, uptime: Optional[float] = None,
+               fills_per_contract_h: Optional[float] = None,
+               adverse_usd: Optional[float] = None, cal: float = 1.0,
+               trade_edge: Optional[float] = None,
+               own_yes: Optional[List[tuple]] = None,
+               own_no: Optional[List[tuple]] = None,
+               scorer: Optional[Callable[..., Dict[str, Any]]] = None
+               ) -> Dict[str, Any]:
+    """One market's modelled figures BEFORE the payout floor (apply_floor
+    adds the payable fields). {"slug", "status": "ok" | <why not ranked>,
+    ...}. Never raises."""
+    row: Dict[str, Any] = {"slug": slug, "status": "ok",
+                           "trade_edge_usd_per_contract":
+                               None if trade_edge is None
+                               else round(float(trade_edge), 6),
+                           "label": LABEL}
+    try:
+        return _market_row(row, period, book_md, book_age_s, tick, qty,
+                           pair_cap, day, offset_ticks, levels, step_ticks,
+                           uptime, fills_per_contract_h, adverse_usd, cal,
+                           own_yes, own_no, scorer or SCORER)
+    except Exception as exc:                              # noqa: BLE001
+        row["status"] = "error:%s" % type(exc).__name__
+        return row
+
+
+def _market_row(row, period, book_md, book_age_s, tick, qty, pair_cap, day,
+                offset_ticks, levels, step_ticks, uptime, fpch, adverse,
+                cal, own_yes, own_no, scorer):
+    if not period:
+        row["status"] = "no_paying_programme"
+        return row
+    if book_md is None or book_age_s is None:
+        row["status"] = "no_cached_book"
+        return row
+    if book_age_s > MAX_AGE_S or book_age_s < 0:
+        row["status"] = "stale_book"
+        return row
+    if not tick or tick <= 0 or not qty or qty <= 0:
+        row["status"] = "no_spec_or_clip"
+        return row
+    tch = touch(book_md)
+    if tch is None:
+        row["status"] = "no_two_sided_book"
+        return row
+    q = feasible_quote(tch[0], tch[1], tick, pair_cap, offset_ticks)
+    if q is None:
+        row["status"] = "no_room_for_a_bid"
+        return row
+    yes_px, no_px = q
+    qty = float(qty)
+    base = scorer(book_md, period, [(yes_px, qty)], [(no_px, qty)], tick,
+                  own_yes, own_no)
+    up_basis = "measured"
+    if uptime is None:
+        uptime, up_basis = UPTIME_ASSUMED, "ASSUMED"
+    uptime = max(0.0, min(1.0, float(uptime)))
+    fill_basis = "measured"
+    if fpch is None:
+        fpch, fill_basis = FILLS_PER_CONTRACT_H_ASSUMED, "ASSUMED"
+    adv_basis = "measured"
+    if adverse is None:
+        adverse, adv_basis = ADVERSE_TICKS_ASSUMED * tick, "ASSUMED"
+    cal = max(0.0, min(1.0, float(cal)))
+    gross = max(0.0, float(base["usd_per_hour"]))
+    model = gross * uptime * cal
+    period_h = float(period.get("period_s") or 0.0) / 3600.0
+    hours = min(HORIZON_H, period_h) if period_h > 0 else HORIZON_H
+    risk = float(fpch) * 2.0 * qty * float(adverse)
+    capital = qty * (yes_px + no_px)
+    # deeper levels on each side, one at a time (marginal, same snapshot)
+    lv: Dict[str, list] = {"YES": [], "NO": []}
+    for side in ("YES", "NO"):
+        y_l, n_l = [(yes_px, qty)], [(no_px, qty)]
+        prev = gross
+        for k in range(1, max(1, int(levels))):
+            px = (yes_px if side == "YES" else no_px) - \
+                k * max(1, int(step_ticks)) * tick
+            px = round(px, 10)
+            if px <= 0:
+                break
+            (y_l if side == "YES" else n_l).append((px, qty))
+            got = max(0.0, float(scorer(book_md, period, y_l, n_l, tick,
+                                        own_yes, own_no)["usd_per_hour"]))
+            lv[side].append({
+                "k": k, "px": px,
+                "reward_model_usd_h": round((got - prev) * uptime * cal, 6),
+                "risk_usd_h": round(float(fpch) * (LEVEL_FILL_DECAY ** k)
+                                    * qty * float(adverse), 6),
+                "capital_usd": round(px * qty, 6)})
+            prev = got
+    row.update(
+        programId=period.get("programId"), period=period.get("period"),
+        group=group_key(row["slug"], period, day),
+        pool_rate_usd_h=round(float(period.get("pool_rate_usd_s") or 0.0)
+                              * 3600.0, 6),
+        df=period.get("df"), target=period.get("targetSize"),
+        yes_px=yes_px, no_px=no_px, qty=qty,
+        share=round(float(base["share"]), 9),
+        bid_share=round(float(base["bid_share"]), 9),
+        ask_share=round(float(base["ask_share"]), 9),
+        max_spread_ok=base.get("max_spread_ok"),
+        reward_gross_usd_h=round(gross, 6),
+        uptime=round(uptime, 4), uptime_basis=up_basis,
+        calibration=round(cal, 4),
+        reward_model_usd_h=round(model, 6),
+        projected_usd=round(model * hours, 6), projection_h=round(hours, 4),
+        fills_per_contract_h=float(fpch), fills_basis=fill_basis,
+        adverse_usd=round(float(adverse), 6), adverse_basis=adv_basis,
+        risk_usd_h=round(risk, 6), capital_usd=round(capital, 6),
+        capital_h=round(capital * hours, 6),
+        levels=lv, book_age_s=round(float(book_age_s), 1))
+    return row
+
+
+def apply_floor(rows: Mapping[str, Dict[str, Any]],
+                held: Optional[List[str]] = None,
+                floor: Optional[float] = None) -> Dict[str, Dict[str, Any]]:
+    """Payable reward under the $1 per-grouping floor. A HELD market's
+    grouping total is the sum over every held market in it; a CANDIDATE is
+    judged as if added alone to the held set (its grouping's held total
+    plus its own projection). Below the floor -> payable 0. Adds
+    reward_payable_usd_h, floor_ok, group_projected_usd, reward_adj_usd_h,
+    ev_per_capital_h to each "ok" row (in place; returns rows)."""
+    floor = PAYOUT_FLOOR_USD if floor is None else float(floor)
+    held = set(held or ())
+    base: Dict[str, float] = {}
+    for s, r in rows.items():
+        if s in held and r.get("status") == "ok":
+            base[r["group"]] = base.get(r["group"], 0.0) + r["projected_usd"]
+    for s, r in rows.items():
+        if r.get("status") != "ok":
+            continue
+        tot = base.get(r["group"], 0.0) + (
+            0.0 if s in held else r["projected_usd"])
+        ok = tot + EPS >= floor
+        pay = r["reward_model_usd_h"] if ok else 0.0
+        adj = pay - r["risk_usd_h"]
+        r.update(group_projected_usd=round(tot, 6), floor_ok=ok,
+                 reward_payable_usd_h=round(pay, 6),
+                 reward_adj_usd_h=round(adj, 6),
+                 ev_per_capital_h=round(adj / r["capital_usd"], 6)
+                 if r["capital_usd"] > 0 else 0.0)
+    return dict(rows)
+
+
+def promotable(r: Optional[Mapping[str, Any]]) -> bool:
+    """A row the ranking may move forward: fresh, positive reward-adjusted
+    EV per capital-hour, trading edge not known to be negative."""
+    if not r or r.get("status") != "ok" or "ev_per_capital_h" not in r:
+        return False
+    te = r.get("trade_edge_usd_per_contract")
+    return r["ev_per_capital_h"] > 0 and (te is None or te >= 0)
+
+
+def rank(scored: list, rows: Mapping[str, Mapping[str, Any]],
+         slug_of: Callable[[Any], str] = lambda r: r[2]) -> list:
+    """Promotable candidates first (best ev_per_capital_h first), then all
+    the others in their existing order. Same members, never drops."""
+    pro = [r for r in scored if promotable(rows.get(slug_of(r)))]
+    pro.sort(key=lambda r: -rows[slug_of(r)]["ev_per_capital_h"])
+    ids = {id(r) for r in pro}
+    return pro + [r for r in scored if id(r) not in ids]
+
+
+def level_count(row: Optional[Mapping[str, Any]], side: str, n: int) -> int:
+    """Favoured-side ladder depth for this market, <= n (the existing
+    depth). Unchanged (n) when the row is missing / stale / not a paying
+    programme, or when the market's trading edge is known non-negative
+    (the trading rule, not the reward, justifies its levels). Otherwise
+    level 0 plus each consecutive deeper level whose marginal payable
+    reward exceeds its marginal ASSUMED inventory risk."""
+    n = max(1, int(n))
+    if not row or row.get("status") != "ok" or "floor_ok" not in row:
+        return n
+    te = row.get("trade_edge_usd_per_contract")
+    if te is not None and te >= 0:
+        return n
+    keep = 1
+    for lv in (row.get("levels") or {}).get(side) or ():
+        if keep >= n:
+            break
+        rw = lv["reward_model_usd_h"] if row["floor_ok"] else 0.0
+        if rw - lv["risk_usd_h"] > EPS:
+            keep += 1
+        else:
+            break
+    return min(n, keep)
+
+
+def allocate(held: List[str], rows: Mapping[str, Mapping[str, Any]],
+             committed: Mapping[str, D], per_market_cap: D,
+             total_cap: D) -> Optional[Dict[str, D]]:
+    """Per-market spend budgets that split the campaign's FREE spend
+    (total_cap - everything already committed) greedily: best
+    ev_per_capital_h first, each up to its own per-market cap; markets
+    that are not promotable come after, in their given order. Each budget
+    is min(per_market_cap, what the market already committed + its
+    share of the free spend) -- never above per_market_cap -- and
+    their headroom sums to at most the free spend -> never more exposure
+    than the existing caps allow. None (= existing behaviour for every
+    market) when any held market has no fresh row."""
+    if not held:
+        return {}
+    if any((rows.get(s) or {}).get("status") != "ok" or
+           "ev_per_capital_h" not in (rows.get(s) or {}) for s in held):
+        return None
+    cap, tot = D(str(per_market_cap)), D(str(total_cap))
+    com = {s: max(D(0), D(str(committed.get(s) or 0))) for s in held}
+    free = max(D(0), tot - sum(com.values(), D(0)))
+    pro = sorted((s for s in held if promotable(rows[s])),
+                 key=lambda s: -rows[s]["ev_per_capital_h"])
+    order = pro + [s for s in held if s not in pro]
+    out: Dict[str, D] = {}
+    for s in order:
+        room = max(D(0), cap - com[s])
+        give = min(room, free)
+        free -= give
+        out[s] = min(cap, com[s] + give)
+    return out
+
+
+def compact(rows: Mapping[str, Mapping[str, Any]], order: List[str],
+            n: int = 4) -> List[Dict[str, Any]]:
+    """The fields the ranking log line carries for the first ``n``."""
+    out = []
+    for s in order[:n]:
+        r = rows.get(s) or {}
+        out.append({k: r.get(k) for k in (
+            "slug", "status", "ev_per_capital_h", "reward_payable_usd_h",
+            "reward_model_usd_h", "floor_ok", "group_projected_usd",
+            "risk_usd_h", "capital_usd", "share", "uptime_basis",
+            "trade_edge_usd_per_contract") if k in r or k == "slug"})
+        out[-1]["slug"] = s
+    return out

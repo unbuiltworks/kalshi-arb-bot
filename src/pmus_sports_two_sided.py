@@ -55,6 +55,7 @@ from src import pmus_request_scheduler as RS  # noqa: E402
 from src import pmus_sports_scale as SC  # noqa: E402
 from src import pmus_reward_allocation_advisory as RA  # noqa: E402  (default OFF)
 from src import pmus_reward_led as RL  # noqa: E402  (default OFF)
+from src import pmus_reward_adjusted as RWA  # noqa: E402  (default OFF)
 from src import pmus_taker_shadow as TS  # noqa: E402  (default OFF, log only)
 from src import pmus_evidence_capture as EVC  # noqa: E402  (logging only)
 import sys as _sys  # noqa: E402
@@ -4600,7 +4601,7 @@ class Venue:
         if _np is not None:
             _np()
         try:
-            if REWARD_LEDGER:
+            if REWARD_LEDGER or RWA.RANK_ON or RWA.ALLOC_ON:
                 r_ = self.gw.http_get_json(path)
                 self._rl_keep_book(path, r_)
                 return r_
@@ -4644,6 +4645,10 @@ class Venue:
                 if md:
                     self.__dict__.setdefault("_depth_md", {})[
                         path.split("/")[3]] = md
+                    if RWA.RANK_ON or RWA.ALLOC_ON:
+                        # reward-adjusted ranking: the book's age
+                        self.__dict__.setdefault("_depth_md_t", {})[
+                            path.split("/")[3]] = time.monotonic()
         except Exception:                                 # noqa: BLE001
             pass
 
@@ -18695,9 +18700,14 @@ class Engine:
         plan = list(base)
         stop = False
 
+        # PMUS_REWARD_ADJ_ALLOC: this market's share of the existing caps
+        # (never above PER_MARKET_USD; the cap itself without an answer)
+        pm_usd = self.rwadj_budget(slug) if RWA.ALLOC_ON \
+            else RN1.PER_MARKET_USD
+
         def fits(legs: list) -> bool:
             c = RN1.committed(mk["pos"], mk["cost"], legs)
-            return c["spend"] <= RN1.PER_MARKET_USD and \
+            return c["spend"] <= pm_usd and \
                 c["unmatched"] <= RN1.RESIDUAL_CAP_USD and \
                 camp["spend"] + c["spend"] <= RN1.TOTAL_SPEND_USD and \
                 camp["unmatched"] + c["unmatched"] <= \
@@ -18706,6 +18716,10 @@ class Engine:
             [anchor - k * t for k in range(
                 self._bb_trend_levels(slug, side, n)
                 if BEST_BID_ACQ_TREND else n)]
+        if RWA.ALLOC_ON and levels:
+            # reduce-only: the deepest levels beyond the reward-adjusted
+            # depth are dropped (their resting bids: acq_ladder:off_ladder)
+            levels = levels[:self.rwadj_levels(slug, side, len(levels))]
         for px in levels:
             rest = mine.pop(px, [])
             why = None
@@ -21062,6 +21076,187 @@ class Engine:
             order = [s for s in order if s in priced]
         return [by[s] for s in order]
 
+    # ------------------------------------------ reward-adjusted (default OFF)
+    # PMUS_REWARD_ADJ_RANK / PMUS_REWARD_ADJ_ALLOC (src/pmus_reward_adjusted).
+    # Nothing below runs with both flags off. Inputs are ONLY data already
+    # fetched and cached: the programme map (self._prog, never refreshed
+    # here), the public book the venue kept from its last read
+    # (Venue._depth_md, stamped when a flag is on), the spec cache (never
+    # fetched here) and the listing-edge hint. No request is made. Every
+    # reward figure is MODELLED, never realized.
+    def rwadj_row(self, slug: str, now_m: float, now_t: float,
+                  quote: bool = False) -> Dict[str, Any]:
+        """One market's modelled row (pmus_reward_adjusted.market_row) from
+        cached inputs; {"status": <why>} when an input is missing / stale.
+        ``quote``: the market is held (its visible own orders are removed
+        from the book once, its measured uptime / fill rate are used)."""
+        from src import pmus_sports_rewards as R
+        ent = self._prog.get(slug)
+        per = None
+        if ent and ent[1] and reward_allowed(slug) and \
+                now_m - ent[0] <= 2 * REWARD_REFRESH_S:
+            per = R.paying_period(ent[1], now_t,
+                                  event_live=self._event_live(slug))
+        md = (getattr(self.v, "_depth_md", None) or {}).get(slug)
+        mt = (getattr(self.v, "_depth_md_t", None) or {}).get(slug)
+        age = None if (md is None or mt is None) else now_m - mt
+        sp = (getattr(self.v, "_spec", None) or {}).get(slug)
+        spec = sp[1] if sp else None
+        tick = float(spec["tick"]) if spec else None
+        tch = RWA.touch(md) if md is not None else None
+        simple = _bb_simple()
+        qty = None
+        if spec and tch:
+            if simple and BEST_BID_ACQ_CLIP is not None:
+                q_, _w = self._bb_clip_qty(D(str(tch[0])), spec)
+                qty = float(q_) if q_ is not None else None
+            else:
+                qty = float(rn1_max_clip())
+        try:
+            te = self.rn1_tf_listing_edge(slug)
+        except Exception:                                 # noqa: BLE001
+            te = None
+        up = fp = None
+        own_y: list = []
+        own_n: list = []
+        if quote:
+            rl = self.b.d.get("reward_ledger") or {}
+            day = RA.eastern_date(now_t)
+            q_cs = r_cs = 0.0
+            for rec in ((rl.get("periods") or {}).get(day) or {}
+                        ).get(slug, {}).values():
+                q_cs += float(rec.get("qual_cs") or 0.0)
+                r_cs += float(rec.get("rest_cs") or 0.0)
+            if r_cs >= 1800.0:
+                up = q_cs / r_cs
+            mr = (rl.get("mk") or {}).get(slug) or {}
+            if float(mr.get("rest_cs") or 0.0) >= 1800.0:
+                fp = float(mr.get("fills_c") or 0.0) / (
+                    float(mr["rest_cs"]) / 3600.0)
+            mk = (self.b.d.get("markets") or {}).get(slug) or {}
+            owned = set(self.b.d.get("own_order_ids", []))
+            for oid, o in (mk.get("orders") or {}).items():
+                if oid not in owned or not o.get("open") or \
+                        now_t - float(o.get("placed_at") or 0) < \
+                        RN1_NET_OWN_LAG_S:
+                    continue
+                left = float(D(str(o["qty"])) - D(str(o.get("filled") or 0)))
+                if left > 0:
+                    (own_y if o.get("side") == "YES" else own_n).append(
+                        (float(D(str(o["px"]))), left))
+        return RWA.market_row(
+            slug, period=per, book_md=md, book_age_s=age, tick=tick,
+            qty=qty, pair_cap=float(RN1.PAIR_CAP),
+            day=RA.eastern_date(now_t),
+            offset_ticks=BEST_BID_ACQ_OFFSET_TICKS if simple
+            else max(0, int(RN1.DEPTH_TICKS)),
+            levels=BEST_BID_ACQ_LADDER if simple else 1, uptime=up,
+            fills_per_contract_h=fp,
+            cal=rn1_reward_cal(slug, per) if per else 1.0,
+            trade_edge=None if te is None else float(te),
+            own_yes=own_y, own_no=own_n)
+
+    def rwadj_rank(self, scored: list) -> list:
+        """PMUS_REWARD_ADJ_RANK: reorder by modelled reward-adjusted EV per
+        capital-hour (pmus_reward_adjusted.rank). Never drops a candidate;
+        any error keeps the order it was given."""
+        try:
+            now_m, now_t = time.monotonic(), time.time()
+            held = list(self.sports_active())
+            rows = {s_: self.rwadj_row(s_, now_m, now_t, quote=True)
+                    for s_ in held}
+            for r in scored:
+                if r[2] not in rows:
+                    rows[r[2]] = self.rwadj_row(r[2], now_m, now_t)
+            RWA.apply_floor(rows, held)
+            out = RWA.rank(scored, rows)
+            st = self.__dict__.setdefault("_rwadj", {"log_t": -1e18})
+            st["rank_rows"] = rows
+            first = [r[2] for r in out[:4]]
+            key = (tuple(first), len(scored))
+            if key != st.get("rank_key") and \
+                    now_m - st["log_t"] >= RWA.LOG_S:
+                st["rank_key"], st["log_t"] = key, now_m
+                why: Dict[str, int] = {}
+                for r in scored:
+                    w = rows[r[2]].get("status")
+                    why[w] = why.get(w, 0) + 1
+                log("REWARD_ADJ_RANK", candidates=len(scored),
+                    promoted=sum(1 for r in scored
+                                 if RWA.promotable(rows.get(r[2]))),
+                    status=why, first=RWA.compact(rows, first),
+                    assumed={k: v for k, v in RWA.config().items()
+                             if k.endswith("_assumed")},
+                    label="MODELLED reward-adjusted EV per capital-hour "
+                          "(reward and trading edge separate); ordering "
+                          "only, not a payment, not realized")
+            return out
+        except Exception as exc:                          # noqa: BLE001
+            log("reward_adj_rank_error", err=type(exc).__name__)
+            return scored
+
+    def rwadj_alloc(self) -> Dict[str, Any]:
+        """PMUS_REWARD_ADJ_ALLOC state, recomputed at most every
+        RWA.ALLOC_S: {"rows", "budgets" (None = existing caps), "t"}."""
+        st = self.__dict__.setdefault("_rwadj", {"log_t": -1e18})
+        now_m = time.monotonic()
+        a = st.get("alloc")
+        if a is not None and 0 <= now_m - a["t"] < RWA.ALLOC_S:
+            return a
+        a = {"t": now_m, "rows": {}, "budgets": None}
+        try:
+            now_t = time.time()
+            held = list(self.sports_active())
+            rows = {s_: self.rwadj_row(s_, now_m, now_t, quote=True)
+                    for s_ in held}
+            RWA.apply_floor(rows, held)
+            tot = self.rn1_campaign_exposure()["spend"]
+            com = {s_: max(D(0), tot - self.rn1_campaign_exposure(
+                exclude=s_)["spend"]) for s_ in held}
+            a["rows"] = rows
+            a["budgets"] = RWA.allocate(held, rows, com,
+                                        D(str(RN1.PER_MARKET_USD)),
+                                        D(str(RN1.TOTAL_SPEND_USD)))
+            key = json.dumps({"b": {k: str(v) for k, v in
+                                    (a["budgets"] or {}).items()},
+                              "s": {k: r.get("status") for k, r in
+                                    rows.items()}}, sort_keys=True)
+            if key != st.get("alloc_key"):
+                st["alloc_key"] = key
+                log("REWARD_ADJ_ALLOC", held=len(held),
+                    budgets=None if a["budgets"] is None else
+                    {k: str(v) for k, v in a["budgets"].items()},
+                    per_market_cap=str(RN1.PER_MARKET_USD),
+                    total_cap=str(RN1.TOTAL_SPEND_USD),
+                    committed={k: str(v) for k, v in com.items()},
+                    rows=RWA.compact(rows, held, n=len(held)),
+                    label="MODELLED; reduce-only redistribution inside "
+                          "the existing caps (None = existing caps)")
+        except Exception as exc:                          # noqa: BLE001
+            a = {"t": now_m, "rows": {}, "budgets": None}
+            log("reward_adj_alloc_error", err=type(exc).__name__)
+        st["alloc"] = a
+        return a
+
+    def rwadj_budget(self, slug: str) -> D:
+        """The market's spend budget: never above RN1.PER_MARKET_USD; the
+        cap itself when the allocation has no fresh answer."""
+        cap = RN1.PER_MARKET_USD
+        try:
+            b = (self.rwadj_alloc().get("budgets") or {}).get(slug)
+            return cap if b is None else min(cap, D(str(b)))
+        except Exception:                                 # noqa: BLE001
+            return cap
+
+    def rwadj_levels(self, slug: str, side: str, n: int) -> int:
+        """Favoured-side ladder depth, <= n (pmus_reward_adjusted.
+        level_count); n when the allocation has no fresh row."""
+        try:
+            return RWA.level_count(
+                (self.rwadj_alloc().get("rows") or {}).get(slug), side, n)
+        except Exception:                                 # noqa: BLE001
+            return max(1, int(n))
+
     def _duration_opp(self, slug: str, o: Mapping[str, Any]
                       ) -> Dict[str, Any]:
         """RN1_RANK_NET under RN1_DURATION_RANK: the reward term counts
@@ -21348,6 +21543,10 @@ class Engine:
                                                              "only") \
                 and scored:
             scored = self.rn1_tf_select(scored)
+        if RWA.RANK_ON and scored:
+            # PMUS_REWARD_ADJ_RANK: modelled reward-adjusted EV per
+            # capital-hour from cached inputs; ordering only
+            scored = self.rwadj_rank(scored)
         rewarded: Dict[str, Any] = {}
         if rewards_on() and scored:
             try:

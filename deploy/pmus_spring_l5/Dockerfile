@@ -180,6 +180,9 @@ COPY src/pmus_sports_scale.py src/pmus_sports_scale.py
 # imported at module scope by pmus_sports_two_sided; pure, no order path.
 COPY src/pmus_reward_allocation_advisory.py src/pmus_reward_allocation_advisory.py
 COPY src/pmus_reward_led.py src/pmus_reward_led.py
+# reward-adjusted ranking / allocation (PMUS_REWARD_ADJ_RANK, _ALLOC, default
+# OFF): imported at module scope by pmus_sports_two_sided; pure, no order path.
+COPY src/pmus_reward_adjusted.py src/pmus_reward_adjusted.py
 COPY src/pmus_fees.py src/pmus_fees.py
 COPY src/pmus_taker_shadow.py src/pmus_taker_shadow.py
 COPY src/l5_reward_allocation_frontier.py src/l5_reward_allocation_frontier.py
