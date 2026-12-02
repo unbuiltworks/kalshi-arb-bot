@@ -98,7 +98,15 @@ PMUS_RN1_PIN=<window's slug>, lock window <window start>/<window end>.
   - cumulative taker net - $1 (next trade's worst case) <= -$3.
 - Existing per-window $3 campaign stop (realized + open + resting), account
   limit fail-closed, emergency halt / watchdog, safety latch.
-- Window end: relock; no automatic relaunch.
+- Window end: relock; no automatic relaunch. EXIT-ONLY GRACE: for 10 min
+  after a timed window ends (PMUS_EDGE_TAKER_EXIT_GRACE_S=600, code default)
+  only the taker's position-reducing SELL may be sent, bounded to the held
+  quantity; no entry, BUY or maker order; the emergency halt and safety latch
+  still refuse it. A lock-blocked exit is held (never latched); the position
+  stays on the book, reconciled and settlement-checked, and its exit resumes
+  if a later window opens for it. Before switching markets the bot must be
+  flat; otherwise the next window is not opened until the position exits or
+  settles.
 - Preview not echoing IOC -> nothing sent.
 
 ## Known risks
