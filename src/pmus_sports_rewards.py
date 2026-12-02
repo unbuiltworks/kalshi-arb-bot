@@ -14,6 +14,25 @@ cumulative size walked from the best price first reaches Target Size; with
 ``maxSpread`` BOTH sides must meet Target Size and have their size-adjusted
 price within maxSpread of the mid, or neither side scores.
 
+Size-adjusted price and Max Spread (venue API reference, re-read 2 Dec 2026):
+the size-adjusted price of a side is the PRICE LEVEL at which the whole-level
+walk reaches Target Size (not a size-weighted average), and the Max Spread
+midpoint is halfway between the two size-adjusted prices (not the touch
+mid). A second pays iff both sides reach Target Size and the two
+size-adjusted prices are at most 2 x maxSpread apart. Results still carry
+``mid`` (the touch mid, as before) and now also ``size_adj_mid``.
+
+Pool scope: polymarket.us/rewards says the reward pool is "the total amount
+paid out for a time period, shared across the program's markets -- never
+summed per market"; the docs call a daily period "a per-day pool on an
+event". How it is split between the markets is not published. ``pool_rate_
+usd_s`` stays the published pool / period seconds (per-market reading, an
+UPPER bound); ``pool_rate_usd_s_event`` / ``rate_usd_s_event_shared`` divide
+it by the number of markets of the same event in the programme that the
+caller fetched (``M_event_auto``, from ``event_key``), the conservative
+central reading. Rewards under $1.00 are not paid (``payable_after_floor``);
+the grouping the floor applies to is not published.
+
 Book orientation: the public book is in YES terms. Our YES bid is a YES-book
 bid; our NO bid at ``n`` is economically a YES offer at ``1 - n``.
 """
@@ -41,7 +60,10 @@ EPS = 1e-9
 # not credited as payable (fail closed) until this module is taught it.
 KNOWN_PERIOD_KEYS = frozenset((
     "programId", "programType", "start", "rewardPool", "status",
-    "discountFactor", "targetSize", "period", "createdAt", "maxSpread"))
+    "discountFactor", "targetSize", "period", "createdAt", "maxSpread",
+    # documented TimePeriod field (api-reference/incentives): "ISO 8601 end
+    # timestamp (optional; omitted for ongoing programs)". Not a payout term.
+    "end"))
 import os as _os
 UNKNOWN_TERMS_FAIL_CLOSED = _os.getenv(
     "PMUS_REWARD_UNKNOWN_TERMS", "fail_closed").strip().lower() != "ignore"
@@ -50,6 +72,50 @@ UNKNOWN_TERMS_FAIL_CLOSED = _os.getenv(
 def unknown_terms(tp: Mapping[str, Any]) -> list:
     """Fields of a time period this module does not understand."""
     return sorted(str(k) for k in tp.keys() if k not in KNOWN_PERIOD_KEYS)
+
+
+_DATE_RE = None
+
+
+def event_key(slug: str) -> str:
+    """The event a market belongs to, from its slug: the slug without its
+    product prefix, up to and including the first YYYY-MM-DD date
+    (``astatc-nba-bkn-okc-2026-12-02-3pm-x-gte1`` -> ``nba-bkn-okc-2026-12-02``;
+    ``cpceth-eth-above-day-2026-12-02-1560`` -> ``eth-above-day-2026-12-02``).
+    A slug without a date is its own event. Heuristic; used only to count
+    markets that may share one programme pool."""
+    import re
+    global _DATE_RE
+    if _DATE_RE is None:
+        _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+    s = str(slug or "")
+    m = _DATE_RE.search(s)
+    if not m:
+        return s
+    head = s[:m.end()]
+    return head.split("-", 1)[1] if "-" in head[:m.start()] else head
+
+
+def modeled_period_reward(own_score: float, competing_score: float,
+                          pool_usd: float, uptime: float = 1.0,
+                          pool_divisor: float = 1.0) -> float:
+    """MODELED reward of ONE side over one time period: a constant own score
+    against a constant competing score on that side, for ``uptime`` of the
+    period's seconds (seconds that do not qualify, or forfeit under Max
+    Spread, count toward the period and pay nothing). Each side is half of
+    the per-second pool (both sides are normalised to 1.0 per snapshot).
+    ``pool_divisor``: markets sharing the published pool (1 = per market)."""
+    tot = float(own_score) + float(competing_score)
+    if own_score <= 0 or tot <= 0:
+        return 0.0
+    return (float(pool_usd) / max(1.0, float(pool_divisor)) * 0.5 *
+            float(own_score) / tot * max(0.0, min(1.0, float(uptime))))
+
+
+def payable_after_floor(usd: float, floor: float = 1.0) -> float:
+    """Venue: "Rewards under $1.00 are not paid out." Apply to the amount of
+    the (unpublished) payout grouping; a market-day row is the finest one."""
+    return float(usd) if float(usd) >= floor - EPS else 0.0
 
 
 # ------------------------------------------------- copied from the recorder
@@ -118,17 +184,16 @@ def walk_side(levels: list, tick: float, df: float, target: float,
     best = levels[0][0]
     cum = float(our_qty)
     others = 0.0
-    notional = 0.0
     used = 0
+    adj = best
     for i, (px, qty) in enumerate(levels):
         if i > 0 and cum >= target:
             break
         k = int(round(abs(px - best) / tick)) if tick > 0 else 0
         others += (df ** k) * qty
-        notional += px * qty
         cum += qty
         used += 1
-    notional += best * our_qty
+        adj = px
     qualifies = cum >= target - EPS
     our_score = float(our_qty)
     total = our_score + others
@@ -137,7 +202,8 @@ def walk_side(levels: list, tick: float, df: float, target: float,
             "share": (our_score / total) if (qualifies and total > 0) else 0.0,
             "others_score": others, "our_score": our_score,
             "in_range_size": cum, "levels_in_range": used,
-            "size_adj_px": (notional / cum) if cum > 0 else None,
+            # the price LEVEL where the walk reaches Target Size (venue rule)
+            "size_adj_px": adj if cum > 0 else None,
             "best": best}
 
 
@@ -147,17 +213,30 @@ def quote_shares(bids: list, asks: list, tick: float, df: float,
     b = walk_side(bids, tick, df, target, q)
     a = walk_side(asks, tick, df, target, q)
     mid = ((bids[0][0] + asks[0][0]) / 2.0) if (bids and asks) else None
-    ms_ok = None
-    if max_spread is not None:
-        ms_ok = bool(
-            mid is not None and b["qualifies"] and a["qualifies"]
-            and b["size_adj_px"] is not None and a["size_adj_px"] is not None
-            and abs(b["size_adj_px"] - mid) <= max_spread + EPS
-            and abs(a["size_adj_px"] - mid) <= max_spread + EPS)
-        if not ms_ok:
-            b = {**b, "share": 0.0, "reason": b.get("reason") or "max_spread"}
-            a = {**a, "share": 0.0, "reason": a.get("reason") or "max_spread"}
-    return {"bid": b, "ask": a, "mid": mid, "max_spread_ok": ms_ok}
+    ms_ok, sa_mid = max_spread_check(b, a, max_spread)
+    if max_spread is not None and not ms_ok:
+        b = {**b, "share": 0.0, "reason": b.get("reason") or "max_spread"}
+        a = {**a, "share": 0.0, "reason": a.get("reason") or "max_spread"}
+    return {"bid": b, "ask": a, "mid": mid, "size_adj_mid": sa_mid,
+            "max_spread_ok": ms_ok}
+
+
+def max_spread_check(b: Mapping[str, Any], a: Mapping[str, Any],
+                     max_spread: Optional[float]) -> tuple:
+    """(max_spread_ok, size_adjusted_mid) under the venue rule: both sides
+    reach Target Size and each size-adjusted price (the level where the walk
+    reaches Target Size) is within ``max_spread`` of the midpoint of the two
+    size-adjusted prices (a gap of exactly 2 x max_spread passes).
+    ``max_spread`` None -> (None, mid or None): no book-level test."""
+    bp, ap = b.get("size_adj_px"), a.get("size_adj_px")
+    both = bool(b.get("qualifies") and a.get("qualifies")
+                and bp is not None and ap is not None)
+    sa_mid = ((bp + ap) / 2.0) if both else None
+    if max_spread is None:
+        return None, sa_mid
+    ok = bool(both and abs(bp - sa_mid) <= max_spread + EPS
+              and abs(ap - sa_mid) <= max_spread + EPS)
+    return ok, sa_mid
 
 
 def _max_spread(tp: Mapping[str, Any]) -> Optional[float]:
@@ -176,6 +255,9 @@ def period_pacing(tp: Mapping[str, Any], event_start: Optional[datetime],
         return False, None, "status_not_active"
     if st and st > nowd:
         return False, None, "not_started"
+    en = _ts(tp.get("end"))
+    if en is not None and nowd >= en:
+        return False, None, "ended"
     if per in ("daily", "daily_event"):
         return True, 86400.0, "daily_24h"
     if per == "live":
@@ -235,6 +317,7 @@ def build_program_map(found: Mapping[str, Mapping[str, Any]],
     event_of = event_of or {}
     by_prog: dict = defaultdict(set)
     by_prog_ev: dict = defaultdict(set)
+    by_prog_auto: dict = defaultdict(set)
     for slug, row in found.items():
         for tp in row.get("timePeriods") or ():
             if not isinstance(tp, Mapping):
@@ -244,6 +327,7 @@ def build_program_map(found: Mapping[str, Mapping[str, Any]],
             key = (tp.get("programId"), tp.get("start"))
             by_prog[key].add(slug)
             by_prog_ev[key + (event_of.get(slug, slug),)].add(slug)
+            by_prog_auto[key + (event_key(slug),)].add(slug)
     out = {}
     for slug, row in found.items():
         periods = []
@@ -265,8 +349,14 @@ def build_program_map(found: Mapping[str, Mapping[str, Any]],
                 "maxSpread": _max_spread(tp),
                 "maxSpread_raw": tp.get("maxSpread"),
                 "status": tp.get("status"), "start": tp.get("start"),
+                "end": tp.get("end"),
                 "unknown_terms": unknown_terms(tp),
                 "M_event": max(1, len(by_prog_ev[key + (ev,)])),
+                # markets of the same event (event_key) in this programme
+                # period among those FETCHED: a lower bound of the sharing
+                # count, so dividing by it is still an upper-bound rate
+                "M_event_auto": max(1, len(by_prog_auto[key + (
+                    event_key(slug),)])),
                 "M_program": max(1, len(by_prog[key])),
             })
         if periods:
@@ -321,7 +411,10 @@ def paying_period(prog: Mapping[str, Any], now: Optional[float] = None,
                     "period_s": secs, "pacing": basis,
                     "start": p.get("start"),
                     "pool_rate_usd_s": rate,
+                    "pool_rate_usd_s_event":
+                        rate / max(1, int(p.get("M_event_auto", 1) or 1)),
                     "M_event": p.get("M_event", 1),
+                    "M_event_auto": p.get("M_event_auto", 1),
                     "M_program": p.get("M_program", 1)}
     return best
 
@@ -330,7 +423,11 @@ def legs_within_max_spread(yes_px: float, no_px: float, best_bid: float,
                            best_ask: float, max_spread: Optional[float]
                            ) -> bool:
     """Our YES bid and our NO bid (= a YES offer at 1 - no_px) both within
-    maxSpread of the observed mid. No maxSpread -> True."""
+    maxSpread of the observed mid. No maxSpread -> True.
+
+    BOT POLICY, not the venue rule: the venue's Max Spread is a test of the
+    BOOK (size-adjusted prices of both sides, see ``max_spread_check``);
+    an order outside this band can still score once the second qualifies."""
     if max_spread is None:
         return True
     mid = (best_bid + best_ask) / 2.0
@@ -404,17 +501,18 @@ def ladder_side_score(levels: list, proposed: list, tick: float, df: float,
     if not keys:
         return out
     best = keys[0]
-    cum = total = ours = notional = 0.0
+    cum = total = ours = 0.0
     used = 0
+    adj = best
     for i, k in enumerate(keys):
         if i > 0 and cum >= target - EPS:
             break
         t = abs(k - best)
         q = lv[k]
         total += (df ** t) * q
-        notional += k * tick * q
         cum += q
         used += 1
+        adj = k
         if ours_by_level.get(k, 0.0) > 0:
             out["inside"] = True
             if out["ticks_from_best"] is None:
@@ -424,7 +522,7 @@ def ladder_side_score(levels: list, proposed: list, tick: float, df: float,
     out.update(qualifies=qual, our_score=ours, total_score=total,
                share=(ours / total) if (qual and total > 0) else 0.0,
                in_range_size=cum, levels_in_range=used,
-               size_adj_px=(notional / cum) if cum > 0 else None)
+               size_adj_px=(adj * tick) if cum > 0 else None)
     return out
 
 
@@ -476,17 +574,14 @@ def _combine_side_scores(b: dict, a: dict, period: Mapping[str, Any],
     mid = ((b["best"] + a["best"]) / 2.0) if (b["best"] is not None and
                                               a["best"] is not None) else None
     ms = period.get("maxSpread")
-    ms_ok = None
-    if ms is not None:
-        ms_ok = bool(mid is not None and b["qualifies"] and a["qualifies"]
-                     and b["size_adj_px"] is not None
-                     and a["size_adj_px"] is not None
-                     and abs(b["size_adj_px"] - mid) <= ms + EPS
-                     and abs(a["size_adj_px"] - mid) <= ms + EPS)
+    ms = float(ms) if ms not in (None, "", 0) else None
+    ms_ok, sa_mid = max_spread_check(b, a, ms)
     sb = b["share"] if ms_ok in (None, True) else 0.0
     sa = a["share"] if ms_ok in (None, True) else 0.0
     share = 0.5 * (sb + sa)
     rate = float(period.get("pool_rate_usd_s") or 0.0) * share
+    ev_rate = period.get("pool_rate_usd_s_event")
+    ev_rate = rate if ev_rate is None else float(ev_rate) * share
     legs = [x for x, present in ((b, has_yes), (a, has_no)) if present]
     return {"share": round(share, 9), "bid_share": round(sb, 9),
             "ask_share": round(sa, 9),
@@ -495,8 +590,9 @@ def _combine_side_scores(b: dict, a: dict, period: Mapping[str, Any],
             "bid_qualifies": b["qualifies"], "ask_qualifies": a["qualifies"],
             "bid_ticks_from_best": b["ticks_from_best"],
             "ask_ticks_from_best": a["ticks_from_best"],
-            "max_spread_ok": ms_ok, "mid": mid,
-            "rate_usd_s": rate, "est_usd_per_hour": round(rate * 3600.0, 6),
+            "max_spread_ok": ms_ok, "mid": mid, "size_adj_mid": sa_mid,
+            "rate_usd_s": rate, "rate_usd_s_event_shared": ev_rate,
+            "est_usd_per_hour": round(rate * 3600.0, 6),
             "est_usd_per_day": round(rate * 86400.0, 6), "label": LABEL}
 
 
@@ -546,6 +642,9 @@ def paying_periods(prog: Mapping[str, Any], now: float,
                         "period_s": secs, "pacing": basis,
                         "start": p.get("start"),
                         "pool_rate_usd_s": p["pool"] / secs,
+                        "pool_rate_usd_s_event": p["pool"] / secs / max(
+                            1, int(p.get("M_event_auto", 1) or 1)),
+                        "M_event_auto": p.get("M_event_auto", 1),
                         "unknown_terms": list(p.get("unknown_terms") or ()),
                         "eligible": not (UNKNOWN_TERMS_FAIL_CLOSED and
                                          p.get("unknown_terms"))})
@@ -598,9 +697,10 @@ def own_side_detail(levels: list, own: list, tick: float, df: float,
     if not keys:
         return out
     best = keys[0]
-    cum = notional = ours = comp = comp_sz = 0.0
+    cum = ours = comp = comp_sz = 0.0
     inside = set()
     used = 0
+    adj = best
     for i, k in enumerate(keys):
         if i > 0 and cum >= target - EPS:
             break
@@ -611,7 +711,7 @@ def own_side_detail(levels: list, own: list, tick: float, df: float,
         ours += w * o
         comp += w * (q - o)
         comp_sz += q - o
-        notional += k * tick * q
+        adj = k
         cum += q
         used += 1
         inside.add(k)
@@ -626,7 +726,7 @@ def own_side_detail(levels: list, own: list, tick: float, df: float,
     out.update(qualifies=qual, own_score=ours if qual else 0.0,
                competing_score=comp, competing_size_in_range=comp_sz,
                in_range_size=cum, levels_in_range=used,
-               size_adj_px=(notional / cum) if cum > 0 else None,
+               size_adj_px=(adj * tick) if cum > 0 else None,
                own_qty_inside=sum(mine[k] for k in mine if k in inside),
                share=(ours / (ours + comp)) if (qual and ours + comp > 0)
                else 0.0)
@@ -657,14 +757,9 @@ def resting_qualification(book_md: Mapping[str, Any],
     mid = ((b["best"] + a["best"]) / 2.0) if (
         b["best"] is not None and a["best"] is not None) else None
     ms = period.get("maxSpread")
-    ms = float(ms) if ms is not None else None
-    ms_ok = None
-    if ms is not None:
-        ms_ok = bool(mid is not None and b["qualifies"] and a["qualifies"]
-                     and b["size_adj_px"] is not None
-                     and a["size_adj_px"] is not None
-                     and abs(b["size_adj_px"] - mid) <= ms + EPS
-                     and abs(a["size_adj_px"] - mid) <= ms + EPS)
+    ms = float(ms) if ms not in (None, "", 0) else None
+    ms_ok, sa_mid = max_spread_check(b, a, ms)
+    ref_mid = sa_mid if sa_mid is not None else mid
     scoring = ms_ok in (None, True)
     why = None
     if not bids or not asks:
@@ -682,9 +777,11 @@ def resting_qualification(book_md: Mapping[str, Any],
             lv.append({"px": round(to_contract(o["px"]), 6), "qty": o["qty"],
                        "ticks_from_best": o["ticks_from_best"],
                        "inside_walk": o["inside_walk"],
+                       # informational: the venue test is of the BOOK
+                       # (size-adjusted prices), not of each order
                        "within_max_spread": None if (ms is None or
-                                                     mid is None) else
-                       bool(abs(o["px"] - mid) <= ms + EPS),
+                                                     ref_mid is None) else
+                       bool(abs(o["px"] - ref_mid) <= ms + EPS),
                        "qualifying": q_ok,
                        "score": o["score"] if q_ok else 0.0})
             if q_ok:
@@ -700,12 +797,17 @@ def resting_qualification(book_md: Mapping[str, Any],
                        "in_range_size": s["in_range_size"],
                        "size_adj_px": s["size_adj_px"], "levels": lv}
     share = 0.5 * (sides["YES"]["share"] + sides["NO"]["share"])
+    rate = float(period.get("pool_rate_usd_s") or 0.0) * share
+    ev_rate = period.get("pool_rate_usd_s_event")
     return {"share": share, "sides": sides, "mid": mid,
+            "size_adj_mid": sa_mid,
             "max_spread": ms, "max_spread_ok": ms_ok, "why": why,
             "resting_qty": b["own_qty"] + a["own_qty"],
             "qualifying_qty": qual_qty, "own_score": score,
             "competing_score": b["competing_score"] + a["competing_score"],
             "competing_size_in_range": b["competing_size_in_range"] +
             a["competing_size_in_range"],
-            "rate_usd_s": float(period.get("pool_rate_usd_s") or 0.0) * share,
+            "rate_usd_s": rate,
+            "rate_usd_s_event_shared": rate if ev_rate is None else
+            float(ev_rate) * share,
             "label": LABEL}

@@ -24,6 +24,7 @@ sample counts, and the theoretical USD of market-days with no row at all
 """
 from __future__ import annotations
 
+import math
 from decimal import Decimal as D
 from typing import Any, Dict, Mapping, Optional
 
@@ -197,7 +198,10 @@ def ledger_reconcile(store: Mapping[str, Mapping[str, Any]],
 
     calibration ratio = PAID USD / projected USD over the market-days whose
     row is RESOLVED (PAID or SKIPPED; a SKIPPED row counts as $0 paid) and
-    that the ledger measured. PENDING rows and market-days without a row
+    that the ledger measured. That ratio mixes estimator error with the $1
+    payout floor; ``ratio_computed_over_projected`` (PAID + SKIPPED amounts,
+    the reward the venue computed) is the estimator test, reported beside
+    it and never applied. PENDING rows and market-days without a row
     are never in the ratio. ``calibrated`` needs at least ``min_rows``
     resolved, measured market-days; until then the ratio is evidence only
     and callers must use 0."""
@@ -216,6 +220,8 @@ def ledger_reconcile(store: Mapping[str, Mapping[str, Any]],
         g[b] += amt
     groups: Dict[str, Dict[str, Any]] = {}
     res_paid = res_proj = D(0)
+    res_comp = D(0)
+    log_err: list = []
     n_res = 0
     md_out: Dict[str, Any] = {}
     no_row_usd = D(0)
@@ -235,6 +241,14 @@ def ledger_reconcile(store: Mapping[str, Mapping[str, Any]],
                 if resolved and row["pending"] == 0 and p_tot > 0:
                     res_paid += row["paid"]
                     res_proj += p_tot
+                    # the venue's COMPUTED reward: a SKIPPED row still
+                    # carries the amount it calculated (then withheld under
+                    # the $1 floor), so PAID + SKIPPED tests the estimator
+                    comp_amt = row["paid"] + row["skipped"]
+                    res_comp += comp_amt
+                    if comp_amt > 0:
+                        log_err.append(round(math.log10(
+                            float(p_tot) / float(comp_amt)), 4))
                     n_res += 1
                 md_out["%s|%s" % (day, slug)] = {
                     "paid_usd": str(row["paid"]),
@@ -274,6 +288,12 @@ def ledger_reconcile(store: Mapping[str, Mapping[str, Any]],
         "projected_no_row_usd": str(round(no_row_usd, 6)),
         "market_days_no_row": n_no_row,
         "calibration": {"ratio_paid_over_projected": ratio,
+                        # estimator error without the payout floor folded in
+                        "ratio_computed_over_projected":
+                            _ratio(res_comp, res_proj),
+                        "resolved_computed_usd": str(res_comp),
+                        # log10(projected / computed) per resolved market-day
+                        "per_market_day_log_errors": log_err,
                         "resolved_market_days": n_res,
                         "resolved_paid_usd": str(res_paid),
                         "resolved_projected_usd": str(round(res_proj, 6)),
