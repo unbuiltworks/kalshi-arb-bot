@@ -318,3 +318,4 @@ release candidate for 906a3f77e (integrated: 4a70bb96f contents + crypto lane wi
 release candidate 2400c6cdc: source-aware intl guard (flag off; locked; not approved, not deployed)
 release candidate 5559d024d: integrated + restart tf fix (flags off; locked; not approved, not deployed)
 release candidate 47a5de592: Route B baseline, brain observing (all flags off; locked; not approved, not deployed)
+release candidate b18e54838: = 2d03185b1 engine + reversal/shutdown/reservation coverage and 1 Dec closeout (all new flags off; DISARMED: deploy only with lock=1; not approved)
