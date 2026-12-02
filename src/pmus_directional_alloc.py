@@ -451,3 +451,117 @@ def size_hint(*, prob: Optional[Mapping[str, Any]], touch: Mapping[str, Any],
             up = min(up, _d(max_qty))   # the per-order maximum is a limit
         out[fav] = max(q, up)
     return out
+
+
+# --------------------------------------------------------------------------
+# TREND-AWARE ACCUMULATION (pure; the engine's PMUS_BEST_BID_ACQ_TREND and
+# the replay's bb_acq_trend call these). The question is NOT "is the price
+# falling" -- a falling book is often the cheapest moment to accumulate --
+# but WHY it is falling:
+#   * genuine discount: the side's book falls while the INDEPENDENT fair is
+#     stable or rising -> accumulation stays allowed (and may go deeper);
+#   * deteriorating fundamentals: the independent fair falls with the book
+#     -> no new same-side exposure until the fair has stabilised.
+# Everything is oriented to `side` (NO uses 1 - YES values). Unknown history
+# is reported as "unknown" and never blocks (it is not a ban on buying).
+TREND_DEFAULTS: Dict[str, Any] = {
+    "window_s": 180.0,      # look-back for the book / fair change
+    "min_span_s": 60.0,     # fair history needed before any classification
+    "book_move": "0.02",    # |book change| >= this = rising / falling
+    "fair_move": "0.02",    # side fair fell >= this over the window
+    "stable_s": 60.0,       # ... and is still moving in the last stable_s
+    "stable_tol": "0.01",   # range within stable_s that counts as stable
+}
+
+
+def _tcfg(cfg: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+    c = dict(TREND_DEFAULTS)
+    c.update({k: v for k, v in (cfg or {}).items() if v is not None})
+    return c
+
+
+def trend_state(hist: Any, side: str, now: float,
+                cfg: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    """Classify the recent trend of `side` from `hist` = [(t, fair_yes or
+    None, book_mid_yes or None)] in time order (bounded by the caller).
+
+    Returns {"state", "block", "deep", "fair_d", "book_d", "stable",
+    "span_s"}:
+      unknown               fair history spans < min_span_s (never blocks)
+      falling_deteriorating book fell >= book_move AND the side fair fell
+                            >= fair_move over the window and is not stable
+                            over the last stable_s            -> block
+      fair_deteriorating    the same fair test with the book not falling
+                            (the independent signal alone)    -> block
+      falling_discount      book fell >= book_move, side fair did not fall
+                            by fair_move (stable or rising)   -> deep
+      falling_stabilised    book fell, fair fell but has been stable for
+                            stable_s (accumulation resumes, normal depth)
+      rising                book rose >= book_move, fair not deteriorating
+      flat                  anything else
+    """
+    c = _tcfg(cfg)
+    sg = ONE if side == "YES" else -ONE
+    w, ss = float(c["window_s"]), float(c["stable_s"])
+    out: Dict[str, Any] = {"state": "unknown", "block": False, "deep": False,
+                           "fair_d": None, "book_d": None, "stable": None,
+                           "span_s": 0.0}
+    try:
+        h = [(float(t), f, b) for t, f, b in (hist or ())
+             if float(t) <= now]
+    except Exception:                                     # noqa: BLE001
+        return out
+    fr = [(t, _d(f)) for t, f, b in h if f is not None and now - t <= w]
+    bk = [(t, _d(b)) for t, f, b in h if b is not None and now - t <= w]
+    if len(fr) < 2:
+        return out
+    span = fr[-1][0] - fr[0][0]
+    out["span_s"] = round(span, 1)
+    if span < float(c["min_span_s"]):
+        return out
+    fd = sg * (fr[-1][1] - fr[0][1])
+    out["fair_d"] = str(fd)
+    bd = sg * (bk[-1][1] - bk[0][1]) if len(bk) >= 2 else None
+    out["book_d"] = None if bd is None else str(bd)
+    rec = [v for t, v in fr if now - t <= ss]
+    covered = fr[0][0] <= now - ss
+    stable = covered and bool(rec) and \
+        max(rec) - min(rec) <= _d(c["stable_tol"])
+    out["stable"] = stable
+    bm, fm = _d(c["book_move"]), _d(c["fair_move"])
+    falling = bd is not None and bd <= -bm
+    fell = fd <= -fm
+    if fell and not stable:
+        out["state"] = "falling_deteriorating" if falling \
+            else "fair_deteriorating"
+        out["block"] = True
+    elif falling and not fell:
+        out["state"] = "falling_discount"
+        out["deep"] = True
+    elif falling:
+        out["state"] = "falling_stabilised"
+    elif bd is not None and bd >= bm:
+        out["state"] = "rising"
+    else:
+        out["state"] = "flat"
+    return out
+
+
+def edge_scaled_qty(clip: Any, net_excess: Any, full_edge: Any,
+                    min_qty: Any, step: Any = "0.01") -> D:
+    """Adaptive size from the marginal edge: clip x min(1, net_excess /
+    full_edge), floored to `step`, never below min_qty and NEVER above the
+    clip (the clip and every cap downstream stay the limits). A negative
+    excess (the bid is not admitted anyway) or an unusable input returns
+    min_qty; full_edge <= 0 returns the clip unchanged."""
+    q, st, mq = _d(clip), _d(step), _d(min_qty)
+    try:
+        fe = _d(full_edge)
+        ex = _d(net_excess)
+    except Exception:                                     # noqa: BLE001
+        return min(q, mq) if q > 0 else q
+    if fe <= 0:
+        return q
+    frac = max(ZERO, min(ONE, ex / fe))
+    out = ((q * frac) / st).to_integral_value(rounding=ROUND_FLOOR) * st
+    return min(q, max(mq, out))

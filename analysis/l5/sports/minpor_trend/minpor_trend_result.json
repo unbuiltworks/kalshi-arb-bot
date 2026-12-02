@@ -1,0 +1,326 @@
+{
+ "variants": {
+  "actual": {
+   "total": "-0.66800",
+   "pair": "0.05058823529411764705882352932",
+   "resid": "-0.7185882352941176470588235293",
+   "fills": 20,
+   "Y": "2.2",
+   "N": "3.4",
+   "max_worst": "0.987000",
+   "max_worst_fills": "0.82000",
+   "smaller": 0
+  },
+  "avg-down gate bound R=0.01 (ref)": {
+   "total": "-0.47600",
+   "pair": "0.01666666666666666666666666672",
+   "resid": "-0.4926666666666666666666666667",
+   "fills": 15,
+   "Y": "1.6",
+   "N": "2.4",
+   "max_worst": "0.769200",
+   "max_worst_fills": "0.70800",
+   "smaller": 0
+  },
+  "trend": {
+   "total": "-0.46800",
+   "pair": "0.01733333333333333333333333328",
+   "resid": "-0.4853333333333333333333333333",
+   "fills": 14,
+   "Y": "1.6",
+   "N": "2.4",
+   "max_worst": "0.731200",
+   "max_worst_fills": "0.55000",
+   "smaller": 0
+  },
+  "trend + pair-cap hedge sens.": {
+   "total": "-0.84600",
+   "pair": "0.0033333333333333333333333333",
+   "resid": "-0.8493333333333333333333333333",
+   "fills": 13,
+   "Y": "1",
+   "N": "2.4",
+   "max_worst": "1.109200",
+   "max_worst_fills": "0.92800",
+   "smaller": 0
+  },
+  "trend + edge size 0.02 (bound age)": {
+   "total": "-0.205700",
+   "pair": "0.01151263157894736842105263156",
+   "resid": "-0.2172126315789473684210526316",
+   "fills": 14,
+   "Y": "0.59",
+   "N": "0.95",
+   "max_worst": "0.289600",
+   "max_worst_fills": "0.228000",
+   "smaller": 50
+  },
+  "trend + edge size 0.02 (logged age only)": {
+   "total": "-0.114400",
+   "pair": "-0.003016",
+   "resid": "-0.111384",
+   "fills": 14,
+   "Y": "0.08",
+   "N": "0.25",
+   "max_worst": "0.201800",
+   "max_worst_fills": "0.114400",
+   "smaller": 53
+  },
+  "trend + selective hedge": {
+   "total": "-1.07800",
+   "pair": "0.01399999999999999999999999998",
+   "resid": "-1.092000000000000000000000000",
+   "fills": 13,
+   "Y": "0.6",
+   "N": "2.4",
+   "max_worst": "1.227700",
+   "max_worst_fills": "1.07800",
+   "smaller": 0
+  },
+  "trend + avg-down gate R=0.01": {
+   "total": "-0.51000",
+   "pair": "-0.005000",
+   "resid": "-0.505000",
+   "fills": 10,
+   "Y": "0.8",
+   "N": "1.6",
+   "max_worst": "0.561700",
+   "max_worst_fills": "0.51000",
+   "smaller": 0
+  },
+  "actual, pair-cap hedge sens.": {
+   "total": "-0.66800",
+   "pair": "0.05058823529411764705882352932",
+   "resid": "-0.7185882352941176470588235293",
+   "fills": 20,
+   "Y": "2.2",
+   "N": "3.4",
+   "max_worst": "0.987000",
+   "max_worst_fills": "0.82000",
+   "smaller": 0
+  }
+ },
+ "sens": [
+  {
+   "w": 60,
+   "fm": "0.01",
+   "ss": 30,
+   "blocked": 12,
+   "blocked_avg": 4,
+   "total": "-0.31400"
+  },
+  {
+   "w": 60,
+   "fm": "0.01",
+   "ss": 60,
+   "blocked": 36,
+   "blocked_avg": 19,
+   "total": "-0.35600"
+  },
+  {
+   "w": 60,
+   "fm": "0.02",
+   "ss": 30,
+   "blocked": 7,
+   "blocked_avg": 2,
+   "total": "-0.42800"
+  },
+  {
+   "w": 60,
+   "fm": "0.02",
+   "ss": 60,
+   "blocked": 16,
+   "blocked_avg": 9,
+   "total": "-0.42800"
+  },
+  {
+   "w": 60,
+   "fm": "0.03",
+   "ss": 30,
+   "blocked": 3,
+   "blocked_avg": 0,
+   "total": "-0.66800"
+  },
+  {
+   "w": 60,
+   "fm": "0.03",
+   "ss": 60,
+   "blocked": 5,
+   "blocked_avg": 2,
+   "total": "-0.66800"
+  },
+  {
+   "w": 120,
+   "fm": "0.01",
+   "ss": 30,
+   "blocked": 9,
+   "blocked_avg": 2,
+   "total": "-0.42800"
+  },
+  {
+   "w": 120,
+   "fm": "0.01",
+   "ss": 60,
+   "blocked": 23,
+   "blocked_avg": 14,
+   "total": "-0.49800"
+  },
+  {
+   "w": 120,
+   "fm": "0.02",
+   "ss": 30,
+   "blocked": 9,
+   "blocked_avg": 2,
+   "total": "-0.42800"
+  },
+  {
+   "w": 120,
+   "fm": "0.02",
+   "ss": 60,
+   "blocked": 21,
+   "blocked_avg": 12,
+   "total": "-0.47200"
+  },
+  {
+   "w": 120,
+   "fm": "0.03",
+   "ss": 30,
+   "blocked": 5,
+   "blocked_avg": 0,
+   "total": "-0.54000"
+  },
+  {
+   "w": 120,
+   "fm": "0.03",
+   "ss": 60,
+   "blocked": 12,
+   "blocked_avg": 5,
+   "total": "-0.46200"
+  },
+  {
+   "w": 180,
+   "fm": "0.01",
+   "ss": 30,
+   "blocked": 8,
+   "blocked_avg": 2,
+   "total": "-0.54600"
+  },
+  {
+   "w": 180,
+   "fm": "0.01",
+   "ss": 60,
+   "blocked": 27,
+   "blocked_avg": 19,
+   "total": "-0.49400"
+  },
+  {
+   "w": 180,
+   "fm": "0.02",
+   "ss": 30,
+   "blocked": 7,
+   "blocked_avg": 2,
+   "total": "-0.54600"
+  },
+  {
+   "w": 180,
+   "fm": "0.02",
+   "ss": 60,
+   "blocked": 24,
+   "blocked_avg": 17,
+   "total": "-0.46800"
+  },
+  {
+   "w": 180,
+   "fm": "0.03",
+   "ss": 30,
+   "blocked": 7,
+   "blocked_avg": 2,
+   "total": "-0.54600"
+  },
+  {
+   "w": 180,
+   "fm": "0.03",
+   "ss": 60,
+   "blocked": 20,
+   "blocked_avg": 13,
+   "total": "-0.46800"
+  },
+  {
+   "w": 300,
+   "fm": "0.01",
+   "ss": 30,
+   "blocked": 9,
+   "blocked_avg": 4,
+   "total": "-0.42600"
+  },
+  {
+   "w": 300,
+   "fm": "0.01",
+   "ss": 60,
+   "blocked": 19,
+   "blocked_avg": 12,
+   "total": "-0.34800"
+  },
+  {
+   "w": 300,
+   "fm": "0.02",
+   "ss": 30,
+   "blocked": 6,
+   "blocked_avg": 2,
+   "total": "-0.54000"
+  },
+  {
+   "w": 300,
+   "fm": "0.02",
+   "ss": 60,
+   "blocked": 12,
+   "blocked_avg": 6,
+   "total": "-0.46200"
+  },
+  {
+   "w": 300,
+   "fm": "0.03",
+   "ss": 30,
+   "blocked": 5,
+   "blocked_avg": 2,
+   "total": "-0.54000"
+  },
+  {
+   "w": 300,
+   "fm": "0.03",
+   "ss": 60,
+   "blocked": 11,
+   "blocked_avg": 6,
+   "total": "-0.46200"
+  }
+ ],
+ "counts": {
+  "open/ext>=avg|falling_stabilised": 3,
+  "open/ext>=avg|falling_stabilised+cancelled_while_resting": 2,
+  "hedge|flat": 2,
+  "avgdown|flat": 14,
+  "open/ext>=avg|rising": 14,
+  "open/ext>=avg|flat": 10,
+  "open/ext>=avg|falling_deteriorating": 5,
+  "hedge|rising": 1,
+  "avgdown|falling_deteriorating": 13,
+  "avgdown|falling_stabilised": 9,
+  "avgdown|falling_stabilised+cancelled_while_resting": 3,
+  "hedge|falling_stabilised": 3,
+  "avgdown|rising": 11,
+  "hedge|falling_deteriorating": 3,
+  "avgdown|rising+cancelled_while_resting": 1
+ },
+ "filled_counts": {
+  "open/ext>=avg|falling_stabilised": 1,
+  "hedge|flat": 1,
+  "open/ext>=avg|falling_deteriorating": 1,
+  "open/ext>=avg|flat": 1,
+  "avgdown|flat": 6,
+  "avgdown|falling_deteriorating": 3,
+  "hedge|falling_stabilised": 1,
+  "avgdown|rising": 2,
+  "hedge|falling_deteriorating": 1,
+  "open/ext>=avg|rising": 3
+ }
+}

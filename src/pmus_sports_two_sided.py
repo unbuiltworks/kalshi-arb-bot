@@ -2193,6 +2193,66 @@ BEST_BID_ACQ_AVGDOWN_EDGE = (
     if (os.getenv("PMUS_BEST_BID_ACQ_AVGDOWN_EDGE") or "").strip() else None)
 BEST_BID_ACQ_AVGDOWN_MAX_AGE_S = _env_d(
     "PMUS_BEST_BID_ACQ_AVGDOWN_MAX_AGE_S", "5")
+# PMUS_BEST_BID_ACQ_TREND (default 0 = OFF; simple profile only; MIN-POR
+# 2 Dec reconstruction): TREND-AWARE ACCUMULATION. Per side, the recent
+# change of the venue BOOK and of the INDEPENDENT fair (a bounded per-market
+# history of the pass's fair p and venue mid) is classified by
+# pmus_directional_alloc.trend_state:
+#   rising / flat / falling with a STABLE or rising fair (a genuine
+#   discount): accumulation allowed exactly as before;
+#   the fair FALLING with the book (fair down >= _FAIR_MOVE over _WINDOW_S
+#   and not yet stable for _STABLE_S): no new same-side exposure (opening,
+#   extension, averaging down) -- admission refused "acq_trend:<state>", so
+#   resting same-side adds are cancelled by the existing re-checks; held
+#   inventory is never sold; a bid that pairs held inventory inside the pair
+#   cap is still admitted by the unchanged pairing rule.
+# Unknown history (< _MIN_SPAN_S) never blocks. Optional, each default off:
+#   _BASE_LEVELS=k (< PMUS_BEST_BID_ACQ_LADDER): the ladder quotes k levels,
+#     and its full N only in a genuine discount (never more than N);
+#   _FULL_EDGE=x: each new favoured clip is scaled by the marginal edge
+#     (admission net - min edge - allowances) / x, in [min qty, clip] -- the
+#     clip stays the maximum; a fair older than _FRESH_S gets the minimum;
+#   _HEDGE=1: SELECTIVE HEDGING -- while the held side is still economically
+#     justified (fresh conservative fair - held average >= _HOLD_EDGE and
+#     its trend known and not deteriorating), the other side is bid only
+#     when it passes its own admission (independent positive economics);
+#     otherwise the unchanged pairing rule hedges (worst-case reducing,
+#     inside the pair cap). Never a forced completion.
+# Rewards: only the verified per-order reward (0 today) ever enters. All
+# limits unchanged: maker-only, $1 residual, $12 per market, pair cap,
+# campaign / daily stops, account risk, final_gate, lock, latch, late cutoff.
+BEST_BID_ACQ_TREND = os.getenv("PMUS_BEST_BID_ACQ_TREND",
+                               "0").strip() == "1"
+BEST_BID_ACQ_TREND_CFG = {
+    "window_s": float(_env_d("PMUS_BEST_BID_ACQ_TREND_WINDOW_S", "180")),
+    "min_span_s": float(_env_d("PMUS_BEST_BID_ACQ_TREND_MIN_SPAN_S", "60")),
+    "book_move": _env_d("PMUS_BEST_BID_ACQ_TREND_BOOK_MOVE", "0.02"),
+    "fair_move": _env_d("PMUS_BEST_BID_ACQ_TREND_FAIR_MOVE", "0.02"),
+    "stable_s": float(_env_d("PMUS_BEST_BID_ACQ_TREND_STABLE_S", "60")),
+    "stable_tol": _env_d("PMUS_BEST_BID_ACQ_TREND_STABLE_TOL", "0.01"),
+}
+_BB_TREND_BL = (os.getenv("PMUS_BEST_BID_ACQ_TREND_BASE_LEVELS") or "").strip()
+
+
+def _bb_trend_levels_cfg(raw: str) -> Optional[int]:
+    """PMUS_BEST_BID_ACQ_TREND_BASE_LEVELS: unset / unreadable = None (the
+    ladder's N everywhere), else an int >= 1."""
+    try:
+        return max(1, int(D(raw))) if raw else None
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
+BEST_BID_ACQ_TREND_BASE_LEVELS = _bb_trend_levels_cfg(_BB_TREND_BL)
+BEST_BID_ACQ_TREND_FULL_EDGE = (
+    _env_d("PMUS_BEST_BID_ACQ_TREND_FULL_EDGE", "0")
+    if (os.getenv("PMUS_BEST_BID_ACQ_TREND_FULL_EDGE") or "").strip()
+    else None)
+BEST_BID_ACQ_TREND_FRESH_S = _env_d("PMUS_BEST_BID_ACQ_TREND_FRESH_S", "5")
+BEST_BID_ACQ_TREND_HEDGE = os.getenv("PMUS_BEST_BID_ACQ_TREND_HEDGE",
+                                     "0").strip() == "1"
+BEST_BID_ACQ_TREND_HOLD_EDGE = _env_d("PMUS_BEST_BID_ACQ_TREND_HOLD_EDGE",
+                                      "0")
 BEST_BID_ACQ_PAIR_CAP = min(_env_d("PMUS_BEST_BID_ACQ_PAIR_CAP",
                                    str(RN1.PAIR_CAP)), D(str(RN1.PAIR_CAP)))
 #: venue quantity step of the simple profile's fractional sizing
@@ -13784,6 +13844,130 @@ class Engine:
             return dict(adm, ok=False, why="acq_avgdown:edge", **extra)
         return dict(adm, **extra)
 
+    # -------------------------------------- PMUS_BEST_BID_ACQ_TREND
+    def _bb_trend_note(self, slug: str, now: float, prob: Any,
+                       bid: Any, ask: Any) -> None:
+        """Record this pass's independent fair p (None without a fair) and
+        the venue YES mid in a bounded per-market history (memory only)."""
+        st = self.__dict__.setdefault("_bb_trend", {})
+        r = st.setdefault(slug, {"h": [], "now": now})
+        r["now"] = float(now)
+        p = None if prob is None else prob.get("p")
+        try:
+            mid = str((D(str(bid)) + D(str(ask))) / 2)
+        except Exception:                                 # noqa: BLE001
+            mid = None
+        h = r["h"]
+        h.append((float(now), None if p is None else str(p), mid))
+        c = BEST_BID_ACQ_TREND_CFG
+        keep = max(float(c["window_s"]), float(c["stable_s"])) + 30.0
+        while h and float(now) - h[0][0] > keep:
+            h.pop(0)
+        if len(h) > 2000:
+            del h[:len(h) - 2000]
+        if len(st) > 64:
+            for k_ in sorted(st, key=lambda k_: st[k_]["now"])[:16]:
+                if k_ != slug:
+                    st.pop(k_, None)
+
+    def _bb_trend_state(self, slug: str, side: str) -> Dict[str, Any]:
+        from src import pmus_directional_alloc as DA
+        r = (self.__dict__.get("_bb_trend") or {}).get(slug)
+        if not r:
+            return DA.trend_state((), side, 0.0, BEST_BID_ACQ_TREND_CFG)
+        key = (side, r["now"], len(r["h"]), r["h"][-1] if r["h"] else None)
+        c = r.get("cache") or {}
+        if c.get(side, (None,))[0] != key:
+            c[side] = (key, DA.trend_state(r["h"], side, r["now"],
+                                           BEST_BID_ACQ_TREND_CFG))
+            r["cache"] = c
+        return c[side][1]
+
+    def _bb_trend_gate(self, slug: str, side: str,
+                       adm: Dict[str, Any]) -> Dict[str, Any]:
+        """An admitted bid on a side whose independent fair is falling
+        (deteriorating fundamentals) is refused "acq_trend:<state>"; a
+        falling book with a stable / rising fair (a genuine discount) and
+        unknown history pass unchanged."""
+        ts = self._bb_trend_state(slug, side)
+        if not ts["block"]:
+            return dict(adm, trend=ts["state"])
+        return dict(adm, ok=False, why="acq_trend:" + ts["state"],
+                    trend=ts["state"], trend_fair_d=ts["fair_d"],
+                    trend_book_d=ts["book_d"])
+
+    def _bb_trend_levels(self, slug: str, side: str, n: int) -> int:
+        """Ladder levels quoted this pass: N, or with
+        PMUS_BEST_BID_ACQ_TREND_BASE_LEVELS=k, k except in a genuine
+        discount (then N). Never more than N."""
+        if not (BEST_BID_ACQ_TREND and BEST_BID_ACQ_TREND_BASE_LEVELS):
+            return n
+        if self._bb_trend_state(slug, side)["deep"]:
+            return n
+        return max(1, min(n, BEST_BID_ACQ_TREND_BASE_LEVELS))
+
+    def _bb_trend_qty(self, slug: str, prob: Any, side: str, px: Any,
+                      cq: D, spec: Mapping) -> D:
+        """PMUS_BEST_BID_ACQ_TREND_FULL_EDGE: the clip scaled by the
+        marginal edge at px (admission net - min edge - the averaging-down
+        allowance when it applies), in [venue minimum, clip]; a fair older
+        than PMUS_BEST_BID_ACQ_TREND_FRESH_S (or of unknown age) gets the
+        minimum. Unchanged clip when off. Never above the clip."""
+        if not (BEST_BID_ACQ_TREND and
+                BEST_BID_ACQ_TREND_FULL_EDGE is not None) or cq is None:
+            return cq
+        from src import pmus_directional_alloc as DA
+        mq = max(BB_QTY_STEP, D(str(spec.get("min_qty") or BB_QTY_STEP)))
+        adm = self._bb_admit(slug, prob, side, px)
+        if not adm.get("ok"):
+            return cq
+        age = (prob or {}).get("age_s")
+        if age in (None, "") or D(str(age)) > BEST_BID_ACQ_TREND_FRESH_S:
+            return min(cq, mq)
+        ex = D(str(adm["net"])) - D(str(adm.get("min_edge") or 0))
+        if adm.get("avgdown"):
+            ex -= D(str(BEST_BID_ACQ_AVGDOWN_EDGE or 0))
+        return DA.edge_scaled_qty(cq, ex, BEST_BID_ACQ_TREND_FULL_EDGE, mq,
+                                  BB_QTY_STEP)
+
+    def _bb_trend_hold_sides(self, slug: str, mk: Mapping[str, Any],
+                             prob: Any) -> set:
+        """PMUS_BEST_BID_ACQ_TREND_HEDGE: the lighter side(s) whose hedge
+        is deferred because the held (heavier) side is still economically
+        justified: fresh fair, conservative fair - held average >=
+        PMUS_BEST_BID_ACQ_TREND_HOLD_EDGE, trend known and not
+        deteriorating. Such a hedge is still bid when it passes its own
+        admission."""
+        if prob is None:
+            return set()
+        age = prob.get("age_s")
+        if age in (None, "") or D(str(age)) > BEST_BID_ACQ_TREND_FRESH_S:
+            return set()
+        from src import pmus_directional_alloc as DA
+        out = set()
+        for h in ("YES", "NO"):
+            o = "NO" if h == "YES" else "YES"
+            qh = D(str(mk["pos"][h]))
+            if qh <= D(str(mk["pos"][o])):
+                continue
+            avg = D(str(mk["cost"][h])) / qh
+            fc = D(str(DA.fair_for(prob, h, conservative=True)))
+            ts = self._bb_trend_state(slug, h)
+            if fc - avg >= BEST_BID_ACQ_TREND_HOLD_EDGE and \
+                    ts["state"] != "unknown" and not ts["block"]:
+                out.add(o)
+        return out
+
+    def _bb_trend_defers(self, mk: Mapping[str, Any], side: str,
+                         px: Any) -> bool:
+        """A pairing bid on `side` is deferred (held inventory kept
+        asymmetric) when this pass marked the side for holding and the bid
+        has no independent positive economics of its own."""
+        ctx = self.__dict__.get("_bb_trend_ctx")
+        if not ctx or ctx[0] is not mk or side not in ctx[3]:
+            return False
+        return not self._bb_admit(ctx[1], ctx[2], side, px).get("ok")
+
     def _bb_admit(self, slug: str, prob: Any, side: str, px: Any
                   ) -> Dict[str, Any]:
         """The single-level path's admission: best_bid_admit, or the simple
@@ -13793,6 +13977,8 @@ class Engine:
             out = self.best_bid_admit_simple(prob, side, px, rv)
             if out.get("ok") and BEST_BID_ACQ_AVGDOWN_EDGE is not None:
                 out = self._bb_avgdown_gate(slug, prob, side, px, out)
+            if out.get("ok") and BEST_BID_ACQ_TREND:
+                out = self._bb_trend_gate(slug, side, out)
             return out
         return self.best_bid_admit(prob, side, px, rv)
 
@@ -17697,6 +17883,10 @@ class Engine:
             self.l5_brain_jump_note(slug, None, now)     # observed time
             if L5_BRAIN_SIDE_STATE:
                 self.l5_brain_path_note(slug, now, tick, prob)
+        if BEST_BID_ACQ_TREND and _bb_simple():
+            self._bb_trend_note(slug, now, prob, bid, ask)
+            self._bb_trend_ctx = (mk, slug, prob, self._bb_trend_hold_sides(
+                slug, mk, prob) if BEST_BID_ACQ_TREND_HEDGE else set())
         y, n = D(mk["pos"]["YES"]), D(mk["pos"]["NO"])
         safety: Dict[str, Optional[str]] = {}
         join: Dict[str, Dict[str, Any]] = {}
@@ -17863,6 +18053,10 @@ class Engine:
                     and not (side in pairing and self._bb_pairing(
                         mk, side, opx, ONE)):
                 why = "economic:admission_fails"
+                if BEST_BID_ACQ_TREND:
+                    _tw = self._bb_admit(slug, prob, side, opx).get("why")
+                    if str(_tw).startswith("acq_trend:"):
+                        why = _tw
             elif _bb_simple() and self._bb_simple_raise(
                     mk, side, oid, opx, depth.get(side, touch[side]), tick,
                     safety, join, pairing, acq, spec):
@@ -17937,6 +18131,9 @@ class Engine:
                     cq, cw = self._bb_unpaired(mk, side), None
                 else:
                     cq, cw = self._bb_clip_qty(bpx, spec)
+                    if cq is not None and BEST_BID_ACQ_TREND:
+                        cq = self._bb_trend_qty(slug, prob, side, bpx, cq,
+                                                spec)
                 if cq is None:
                     q["why_" + side] = cw
                     continue
@@ -18411,7 +18608,9 @@ class Engine:
                 camp["unmatched"] + c["unmatched"] <= \
                 RN1.TOTAL_UNMATCHED_USD
         levels = [] if anchor is None else \
-            [anchor - k * t for k in range(n)]
+            [anchor - k * t for k in range(
+                self._bb_trend_levels(slug, side, n)
+                if BEST_BID_ACQ_TREND else n)]
         for px in levels:
             rest = mine.pop(px, [])
             why = None
@@ -18422,6 +18621,10 @@ class Engine:
                 why = "acq_ladder:off_band"
             elif not self._bb_admit(slug, prob, side, px)["ok"]:
                 why = "economic:admission_fails"
+                if BEST_BID_ACQ_TREND:
+                    _tw = self._bb_admit(slug, prob, side, px).get("why")
+                    if str(_tw).startswith("acq_trend:"):
+                        why = _tw
             elif self.guard is not None and not (
                     BEST_BID_ACQ_SKIP_NOT_CHEAP) and px > touch[side] and \
                     not self.guard.verdict(slug, {side: px}, t)["ok"]:
@@ -18446,6 +18649,8 @@ class Engine:
             if cq is None:
                 out["why"] = cw
                 continue
+            if BEST_BID_ACQ_TREND:
+                cq = self._bb_trend_qty(slug, prob, side, px, cq, spec)
             miss = cq - sum((l_ for _o, l_ in rest), D(0))
             if miss < mq:
                 continue
@@ -18556,8 +18761,12 @@ class Engine:
             return False
         other = "NO" if side == "YES" else "YES"
         avg = D(str(mk["cost"][other])) / D(str(mk["pos"][other]))
-        return RN1.PX_MIN <= px <= RN1.PX_MAX and D(0) < px < cross and \
+        ok = RN1.PX_MIN <= px <= RN1.PX_MAX and D(0) < px < cross and \
             px + avg <= self._bb_pair_cap() + D("0.0000001")
+        if ok and BEST_BID_ACQ_TREND and BEST_BID_ACQ_TREND_HEDGE and \
+                _bb_simple() and self._bb_trend_defers(mk, side, px):
+            return False
+        return ok
 
     def _bb_pair_items(self, mk: Mapping[str, Any], items: Any) -> list:
         """Of the additions [(side, px, qty)] the engine admitted, the

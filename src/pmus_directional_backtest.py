@@ -452,6 +452,9 @@ class Market:
         band = self.band(t, mid)
         self.band_now = band
         self.fair_now = mid
+        if self.policy.get("bb_acq_avgdown_edge") is not None:
+            self.fair_age_now = None if mid is None else \
+                abs(t - float(f["ti"]))
         dt = 0.0 if self.last_t is None else min(
             max(0.0, t - self.last_t), float(self.sim.get("dt_cap_s", 5.0)))
         ws = float(self.policy.get("weaken_s", 300))
@@ -463,6 +466,15 @@ class Market:
                 self.tf_fh.popleft()
         vm_now = (f["yes_bid"] + f["yes_ask"]) / 2
         self.vmid.append((t, vm_now))
+        if self.policy.get("bb_acq_trend"):
+            # engine Engine._bb_trend_note: (t, intl YES fair, venue mid)
+            th = self.__dict__.setdefault("trend_h", deque())
+            th.append((t, mid, vm_now))
+            tc = self._bb_trend_cfg()
+            while th and t - th[0][0] > max(float(tc["window_s"]),
+                                            float(tc["stable_s"])) + 30.0:
+                th.popleft()
+            self.trend_now = t
         fw = float(self.policy.get("falling_s") or 0)
         while self.vmid and t - self.vmid[0][0] > max(fw, 1.0):
             self.vmid.popleft()
@@ -929,9 +941,21 @@ class Market:
                 self._bb_unp(s) < self._bb_unp_min():
             return False
         o_ = "NO" if s == "YES" else "YES"
-        return D(str(PRODUCTION_CFG["px_min"])) <= px <= \
+        ok = D(str(PRODUCTION_CFG["px_min"])) <= px <= \
             D(str(PRODUCTION_CFG["px_max"])) and ZERO < px < cr and \
             px + self.cost[o_] / self.pos[o_] <= self._bb_pcap()
+        if ok and self._bb_simple() and self.policy.get("bb_acq_trend") \
+                and self.policy.get("bb_acq_trend_hedge"):
+            # engine _bb_trend_hold_sides / _bb_trend_defers
+            fc = self._fair_side(o_, conservative=True)
+            ts = self._bb_trend(o_)
+            hold_e = D(str(self.policy.get("bb_acq_trend_hold_edge", "0")))
+            if fc is not None and fc - self.cost[o_] / self.pos[o_] >= \
+                    hold_e and ts["state"] != "unknown" and \
+                    not ts["block"] and not self._bb_admit(s, px):
+                self.decisions["bb_acq_trend_hold"] += 1
+                return False
+        return ok
 
     def _best_bid_ladder(self, f: dict, t: float, tick: D,
                          mid: Optional[D], paused: bool) -> None:
@@ -1201,7 +1225,49 @@ class Market:
             self.decisions["bb_acq:" + why] += 1
         return out
 
+    def _bb_trend_cfg(self) -> Dict[str, Any]:
+        """Engine BEST_BID_ACQ_TREND_CFG from policy bb_acq_trend_* keys."""
+        pol = self.policy
+        return {k: pol.get("bb_acq_trend_" + k, v)
+                for k, v in DA.TREND_DEFAULTS.items()}
+
+    def _bb_trend(self, s: str) -> Dict[str, Any]:
+        return DA.trend_state(getattr(self, "trend_h", ()), s,
+                              float(getattr(self, "trend_now", 0.0)),
+                              self._bb_trend_cfg())
+
+    def _bb_trend_net(self, s: str, px: D) -> Optional[D]:
+        """Admission net minus min edge (engine _bb_trend_qty's excess)."""
+        pol = self.policy
+        me = D(str(pol.get("bb_acq_min_edge",
+                           pol.get("bb_min_edge_usd", "0.01"))))
+        if pol.get("bb_acq_fresh_fair"):
+            fr = self._fair_side(s, conservative=False)
+            return None if fr is None else fr - px - me
+        fc = self._fair_side(s, conservative=True)
+        return None if fc is None else \
+            fc - px - D(str(pol.get("bb_as_usd", "0.01"))) - me
+
     def _bb_admit(self, s: str, px: D) -> bool:
+        ok = self._bb_admit0(s, px)
+        ad = self.policy.get("bb_acq_avgdown_edge")
+        if ok and self._bb_simple() and ad is not None and \
+                self.pos[s] > 0 and px < self.cost[s] / self.pos[s]:
+            # engine _bb_avgdown_gate: fresh fair + extra allowance
+            age = getattr(self, "fair_age_now", None)
+            ex = self._bb_trend_net(s, px)
+            if age is None or age > float(self.policy.get(
+                    "bb_acq_avgdown_max_age_s", 5)) or ex is None or \
+                    ex < D(str(ad)):
+                self.decisions["bb_acq_avgdown_block"] += 1
+                return False
+        if ok and self._bb_simple() and self.policy.get("bb_acq_trend") \
+                and self._bb_trend(s)["block"]:
+            self.decisions["bb_acq_trend_block"] += 1
+            return False
+        return ok
+
+    def _bb_admit0(self, s: str, px: D) -> bool:
         """engine Engine.best_bid_admit: conservative settled fair - px -
         maker fee (0 here) - AS allowance + confirmed reward (0) >= min.
         Simple profile (Engine.best_bid_admit_simple): the same with
@@ -1368,7 +1434,11 @@ class Market:
             c = RN1.committed(self.pos, self.cost, legs)
             return c["spend"] <= cap_s and c["unmatched"] <= cap_u
         stop = False
-        for i in range(n):
+        n_lv = n
+        bl = pol.get("bb_acq_trend_base_levels")
+        if pol.get("bb_acq_trend") and bl and not self._bb_trend(s)["deep"]:
+            n_lv = max(1, min(n, int(bl)))   # engine _bb_trend_levels
+        for i in range(n_lv):
             px = anchor - i * t
             rest = mine.pop(px, [])
             bad = stop or not (pmin <= px <= pmax) or px <= 0 or \
@@ -1395,6 +1465,11 @@ class Market:
             cq = (D(str(usd)) / px).quantize(D("0.01"), rounding=ROUND_DOWN) \
                 if usd is not None else \
                 D(str(self.policy.get("bb_acq_clip", 1)))
+            fe = pol.get("bb_acq_trend_full_edge")
+            if pol.get("bb_acq_trend") and fe is not None and cq >= mq:
+                ex = self._bb_trend_net(s, px)  # engine _bb_trend_qty
+                if ex is not None:
+                    cq = DA.edge_scaled_qty(cq, ex, fe, mq)
             miss = cq - sum((o["left"] for _k, o in rest), ZERO)
             if cq < mq or miss < mq:
                 continue
