@@ -18,12 +18,12 @@ HARNESS = os.path.join(ROOT, "analysis", "l5", "sports", "throughput",
 _CACHE = {}
 
 
-def run(scenario="base", flags="1"):
-    key = (scenario, flags)
+def run(scenario="base", flags="1", edge="1"):
+    key = (scenario, flags, edge)
     if key not in _CACHE:
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("PMUS_", "E2E_", "L5_ACCOUNT"))}
-        env.update(E2E_FLAGS=flags, E2E_SCENARIO=scenario)
+        env.update(E2E_FLAGS=flags, E2E_SCENARIO=scenario, E2E_EDGE=edge)
         r = subprocess.run([sys.executable, HARNESS], cwd=ROOT, env=env,
                            capture_output=True, text=True, timeout=900)
         assert r.stdout, r.stderr[-2000:]
@@ -133,3 +133,31 @@ def test_latch_without_the_drain_flag_shows_the_preexisting_gap():
     assert rep["failures"] == [
         "the settlement drain did not run after the halt"]
     assert rep["sends_after_halt"] == 0 and rep["open_at_end"] == 0
+
+
+# ------------------------------------------- edge-driven accumulation
+@pytest.mark.parametrize("scenario", ["edge", "edge_np"])
+def test_edge_accumulation_full_path_successive_markets(scenario):
+    """Successive markets: a fresh external edge appears (a discount, NO
+    the favourite) -> repeated same-side YES adds -> the edge fades (no
+    more adds) -> the fair reverses (held side blocked; HOLD / MAKER /
+    TAKER compared; maker exit rested inside the pair cap, never
+    crossing; taker in shadow only) -> settlement. Caps every tick; maker
+    only; and MORE trading than the same world with the edge flags off."""
+    on = run(scenario)
+    off = run(scenario, edge="0")
+    assert on["edge_flags_on"] is True and off["edge_flags_on"] is False
+    assert on["edge_yes_fills_total"] >= 2 * len(on["per_market"])
+    assert on["edge_yes_fills_total"] > off["edge_yes_fills_total"] == 0
+    for p in on["per_market"].values():
+        assert p["fade_window_yes_sends"] == 0
+        assert p["reverse_window_yes_sends"] == 0
+        assert p["reduce_no_sends"] and p["edge_reduce_lines"] >= 1
+        assert all(float(px) < 0.66 for px, _q in p["reduce_no_sends"])
+        assert p["settle_px"] is not None
+    assert on["taker_shadow_reduce_lines"] >= 1
+    assert {"admit", "rank", "exit"} <= set(on["candidate_eval_stages"])
+    ex = on["candidate_eval_example"]
+    assert ex["edge"]["source"] == "live:intl" and "reward" in ex
+    assert on["error_kinds"] == [] and off["error_kinds"] == []
+    assert off["candidate_eval_lines"] == 0

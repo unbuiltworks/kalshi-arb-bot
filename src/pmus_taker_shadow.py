@@ -422,3 +422,58 @@ def shadow_pass(engine: Any, slug: str, mk: Mapping[str, Any],
         log("TAKER_SHADOW", slug=slug, bid=str(bbo.get("bid")),
             ask=str(bbo.get("ask")), repeats_suppressed=suppressed,
             label=LABEL, **res)
+
+
+def reduce_pass(engine: Any, slug: str, mk: Mapping[str, Any],
+                spec: Mapping[str, Any], bbo: Mapping[str, Any],
+                prob: Optional[Mapping[str, Any]], side: str, qty: D,
+                maker_px: Any, now: float, log: Callable[..., None],
+                clock_mono: Optional[Callable[[], float]] = None) -> None:
+    """PMUS_EDGE_REDUCE (log only): the TAKER alternative of an edge-driven
+    inventory reduction -- crossing to BUY `side` (the side the market
+    holds less of; equivalent to selling the held side) for `qty`, judged
+    by decide() against the MAKER reduction bid at `maker_px` the engine
+    rests instead. One TAKER_SHADOW line (intent "edge_reduce"), identical
+    repeats throttled. NOTHING IS SENT; never raises into the pass."""
+    import time as _t
+    mono = (clock_mono or _t.monotonic)()
+    mem = engine.__dict__.setdefault("_taker_shadow", {})
+    resting = [(o["side"], D(str(o["px"])),
+                D(str(o["qty"])) - D(str(o.get("filled") or "0")), False)
+               for o in (mk.get("orders") or {}).values() if o.get("open")]
+    try:
+        book = book_for(engine, slug, side, bbo, mono)
+        if book is not None and str(book.get("source", "")).endswith(
+                ":mismatch"):
+            res = {"side": side, "executed": False,
+                   "verdict": UNEVALUABLE, "why": "book_touch_mismatch"}
+        else:
+            q = _floor_step(D(str(qty)))
+
+            def cap_at(px: D) -> D:
+                return engine.best_bid_qty_frac(
+                    mk, side, px, list(resting),
+                    spec.get("min_qty", STEP), q)
+            res = decide(side=side, prob=prob, book=book, clip_qty=q,
+                         cap_qty_at=cap_at,
+                         min_qty=D(str(spec.get("min_qty") or STEP)),
+                         pos=mk["pos"], cost=mk["cost"], resting=resting,
+                         maker={"px": str(maker_px), "ok": True,
+                                "net": None})
+    except Exception as exc:                              # noqa: BLE001
+        res = {"side": side, "executed": False, "verdict": UNEVALUABLE,
+               "why": "shadow_error:%s" % type(exc).__name__}
+    key = repr(("reduce", res.get("verdict"), res.get("why"),
+                (res.get("taker") or {}).get("avg_px"),
+                (res.get("size") or {}).get("executable"), str(maker_px)))
+    k = (slug, side, "reduce")
+    last = mem.get(k)
+    if last is not None and last[0] == key and now - last[1] < REPEAT_S:
+        mem[k] = (key, last[1], last[2] + 1)
+        return
+    suppressed = 0 if last is None else last[2]
+    mem[k] = (key, now, 0)
+    log("TAKER_SHADOW", slug=slug, intent="edge_reduce",
+        maker_reduce_px=str(maker_px), bid=str(bbo.get("bid")),
+        ask=str(bbo.get("ask")), repeats_suppressed=suppressed,
+        label=LABEL, **res)

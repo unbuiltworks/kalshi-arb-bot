@@ -97,14 +97,24 @@ HARNESS_ENV = {"PMUS_RN1_PILOT_METER_MAX_AGE_S": "1e12",
 #: (submission lock set while bids rest) | latch (watchdog-style safety
 #: latch while bids rest) | acctrisk (shared account-risk record enforced
 #: but unreadable) | stop (a settled campaign loss of $2.80 already booked:
-#: the $3 stop counting resting bids refuses a new bid)
+#: the $3 stop counting resting bids refuses a new bid) | edge (EDGE-DRIVEN
+#: ACCUMULATION, 2 Dec dev: successive markets where a fresh external edge
+#: appears on the side the favourite rule refuses -> repeated same-side
+#: adds -> the edge fades -> the fair reverses -> maker reduction ->
+#: settlement; E2E_EDGE=0 runs the same world with the four edge flags
+#: off) | edge_np (the same with PMUS_BEST_BID_PAIR_ADMIT=0, so the
+#: reduction itself must pair the residual)
 SCEN = os.getenv("E2E_SCENARIO", "base")
+EDGE_FLAGS = {"PMUS_EDGE_ACCUM": "1"}     # the one switch
 SCEN_ENV = {
     "alloc": {"PMUS_BEST_BID_ACQ_LADDER": "3",
               "PMUS_BEST_BID_ACQ_OFFSET_TICKS": "1",
               "PMUS_BEST_BID_ACQ_CLIP_USD": "0.33",
               "PMUS_RN1_TOTAL_SPEND_USD": "13"},
     "acctrisk": {"PMUS_TWO_SIDED_ACCOUNT_RISK": "1"},
+    "edge": dict(EDGE_FLAGS, PMUS_BEST_BID_ACQ_CLIP_USD="0.25"),
+    "edge_np": dict(EDGE_FLAGS, PMUS_BEST_BID_ACQ_CLIP_USD="0.25",
+                    PMUS_BEST_BID_PAIR_ADMIT="0"),
 }
 os.environ.update(CAMPAIGN_ENV)
 os.environ.update(HARNESS_ENV)
@@ -112,6 +122,9 @@ os.environ.update(SCEN_ENV.get(SCEN, {}))
 os.environ.pop("L5_ACCOUNT_RISK_URL", None)
 if os.getenv("E2E_FLAGS", "1") == "0":
     for _k in NEW_FLAGS:
+        os.environ.pop(_k, None)
+if os.getenv("E2E_EDGE", "1") == "0":
+    for _k in EDGE_FLAGS:
         os.environ.pop(_k, None)
 
 from src import pmus_rn1_replica as R          # noqa: E402
@@ -412,8 +425,56 @@ def prob(slug):
 
 
 # ------------------------------------------------------------ the script
+#: edge scenario phases (ticks since the market's start, DT = 5 s)
+#: (all before the table-tennis late cutoff, set 4 = 144 ticks in)
+EDGE_PH = {"flat": (0, 4), "edge": (4, 34), "fade": (34, 48),
+           "reverse": (48, 78)}
+
+
+def edge_off(i):
+    """Phase offset of market i: one market at a time (MAX_MARKETS=1), so a
+    later market's phases start once the previous one has settled."""
+    return 0 if i == 0 else 56      # edge from the tick it gets the slot
+
+
+def edge_script(e, v, k, fails, notes):
+    """EDGE scenario, per market: no edge -> the book falls while the fair
+    stays (a genuine discount): a fresh external edge on YES while NO is
+    the favourite (fair 0.45, YES bid 0.40: conservative edge 0.04 = 2x
+    threshold, touch) with a YES fill every 5 ticks -> the edge
+    fades (fair 0.415: 0.005) -> the fair reverses below the held average
+    (0.33) and the NO book trades down to the maker reduction once."""
+    for i, s in enumerate(MARKETS):
+        j = int(round((CL.t - W.start[s]) / DT)) - edge_off(i)
+        if not W.live(s, CL.t):
+            continue
+        W.fair_t[s] = CL.t
+        W.nocross.add(s)               # fills only where scripted
+        if j < EDGE_PH["flat"][1]:
+            # fair 0.45, book 0.44/0.46: no edge on either side
+            W.fair[s], W.book[s] = D("0.45"), (D("0.44"), D("0.46"))
+        elif j < EDGE_PH["edge"][1]:
+            W.fair[s], W.book[s] = D("0.45"), (D("0.40"), D("0.42"))
+            if (j - EDGE_PH["edge"][0]) % 5 == 4:
+                got = v.fill(s, "YES")
+                if got:
+                    notes.setdefault("edge_yes_fills", {}).setdefault(
+                        s, []).append([CL.t, str(got[1]), str(got[2])])
+        elif j < EDGE_PH["fade"][1]:
+            W.fair[s], W.book[s] = D("0.415"), (D("0.40"), D("0.42"))
+        elif j < EDGE_PH["reverse"][1]:
+            W.fair[s], W.book[s] = D("0.33"), (D("0.34"), D("0.36"))
+            if j == EDGE_PH["reverse"][0] + 20:
+                got = v.fill(s, "NO")
+                if got:
+                    notes.setdefault("reduce_no_fills", {})[s] = [
+                        CL.t, str(got[1]), str(got[2])]
+
+
 def script(e, v, k, fails, notes):
     """World events by tick, per market (j = ticks since its start)."""
+    if SCEN.startswith("edge"):
+        return edge_script(e, v, k, fails, notes)
     for i, s in enumerate(MARKETS):
         j = int(round((CL.t - W.start[s]) / DT))
         if not W.live(s, CL.t):
@@ -490,10 +551,29 @@ def halt_event(e, v, k, notes):
 def committed_ok(e, v, fails, k):
     """Every tick: per market unpaired worst + resting same side <= $1
     (residual cap, an upper bound of the joint figure), spend <= $12,
-    campaign worst incl. resting >= -$3."""
+    campaign worst incl. resting >= -$3. The edge scenarios use the
+    engine's own joint figure (RN1.committed over every venue-resting
+    order): their maker reduction is a light-side bid LARGER in dollars
+    than the held residual's own cost, which the per-side upper bound above
+    counts as new same-side exposure although it can only pair."""
     tol = D("0.0001")
     own = set(e.b.d.get("own_order_ids", []))
+    if SCEN.startswith("edge"):
+        for s, mk in (e.b.d.get("markets") or {}).items():
+            legs = [(o["side"], o["px"], o["qty"] - o["filled"], False)
+                    for o in v.orders.values()
+                    if o["slug"] == s and o["open"]]
+            c = R.committed(mk["pos"], mk["cost"], legs)
+            if mk.get("settle_px") is None and \
+                    c["unmatched"] > D("1.00") + tol:
+                fails.append("t%d %s joint unmatched incl resting %s > 1"
+                             % (k, s, c["unmatched"]))
+            if c["spend"] > D("12") + tol:
+                fails.append("t%d %s spend incl resting %s > 12"
+                             % (k, s, c["spend"]))
     for s, mk in (e.b.d.get("markets") or {}).items():
+        if SCEN.startswith("edge"):
+            break
         y, n = D(mk["pos"]["YES"]), D(mk["pos"]["NO"])
         cy, cn = D(mk["cost"]["YES"]), D(mk["cost"]["NO"])
         rest = {"YES": D(0), "NO": D(0)}
@@ -618,6 +698,8 @@ def check(e, v, text, fails, notes, econ):
     flags = os.getenv("E2E_FLAGS", "1") != "0"
     rep = {"flags_on": flags, "markets": MARKETS, "nofair": NOFAIR,
            "scenario": SCEN}
+    if SCEN.startswith("edge"):
+        return check_edge(e, v, text, fails, notes, rep)
     if SCEN not in ("base", "alloc"):
         return check_halts(e, v, text, fails, notes, rep)
     if SCEN == "alloc":
@@ -868,6 +950,118 @@ def check_alloc(e, v, text, fails, notes, rep):
     rep["error_kinds"] = error_kinds(text)
     if rep["error_kinds"]:
         fails.append("error log kinds: %s" % rep["error_kinds"])
+    rep["failures"] = fails
+    return rep
+
+
+def check_edge(e, v, text, fails, notes, rep):
+    """EDGE scenario: maker only; repeated same-side adds while the edge
+    persists (and more than the same world without the edge flags); none
+    after it fades; the maker reduction inside the pair cap, never
+    crossing, reducing the residual; the taker exit in shadow only; the
+    candidate log; settlement; caps every tick (committed_ok)."""
+    on = os.getenv("E2E_EDGE", "1") != "0"
+    rep["edge_flags_on"] = on
+    sends = v.sends
+    rep["sends"] = len(sends)
+    if any(x[6] is not True for x in sends):
+        fails.append("a non-post-only send")
+    if any(not str(x[5]).startswith(("rn1_", "two_sided_complete"))
+           for x in sends):
+        fails.append("a non-buy stage was sent")
+
+    def st(s):
+        return W.start[s] + edge_off(MARKETS.index(s)) * DT
+
+    def win(s, ph, side, lag=0):
+        a, b = EDGE_PH[ph]
+        t0, t1 = st(s) + (a + lag) * DT, st(s) + b * DT
+        return [x for x in sends if x[1] == s and x[2] == side and
+                t0 <= x[0] < t1]
+    per = {}
+    for s in MARKETS:
+        fl = [r for r in rows_of(text, "FILL") if r.get("slug") == s]
+        a, b = EDGE_PH["edge"]
+        yf = [r for r in fl if r["side"] == "YES" and
+              st(s) + a * DT <= _ts(r) < st(s) + b * DT]
+        nf = [r for r in fl if r["side"] == "NO"]
+        er = [r for r in rows_of(text, "EDGE_REDUCE")
+              if r.get("slug") == s and r.get("placed")]
+        red = win(s, "reverse", "NO")
+        mk = e.b.d["markets"].get(s) or {}
+        per[s] = {
+            "edge_window_yes_sends": len(win(s, "edge", "YES")),
+            "edge_window_yes_fills": len(yf),
+            "edge_window_yes_qty": str(sum((D(r["qty"]) for r in yf),
+                                           D(0))),
+            "fade_window_yes_sends": len(win(s, "fade", "YES", lag=2)),
+            "reverse_window_yes_sends": len(win(s, "reverse", "YES")),
+            "reduce_no_sends": [[x[3], x[4]] for x in red],
+            "edge_reduce_lines": len(er),
+            "no_fills": len(nf),
+            "pos_end": dict(mk.get("pos") or {}),
+            "settle_px": mk.get("settle_px")}
+    rep["per_market"] = per
+    rep["edge_yes_fills_total"] = sum(p_["edge_window_yes_fills"]
+                                      for p_ in per.values())
+    rep["edge_yes_sends_total"] = sum(p_["edge_window_yes_sends"]
+                                      for p_ in per.values())
+    ts = [r for r in rows_of(text, "TAKER_SHADOW")
+          if r.get("intent") == "edge_reduce"]
+    rep["taker_shadow_reduce_lines"] = len(ts)
+    if any(r.get("executed") is not False for r in rows_of(
+            text, "TAKER_SHADOW")):
+        fails.append("a taker shadow line says executed")
+    ce = rows_of(text, "CANDIDATE_EVAL")
+    rep["candidate_eval_lines"] = len(ce)
+    rep["candidate_eval_stages"] = sorted({r.get("stage") for r in ce})
+    rep["candidate_eval_example"] = next(
+        (r for r in ce if r.get("stage") == "admit" and
+         r.get("reason") == "edge_accum"), None)
+    if on:
+        for s, p_ in per.items():
+            if p_["edge_window_yes_fills"] < 2:
+                fails.append("%s: no repeated same-side adds while the "
+                             "edge persisted: %s" % (s, p_))
+            if p_["fade_window_yes_sends"]:
+                fails.append("%s: YES added after the edge faded" % s)
+            if p_["reverse_window_yes_sends"]:
+                fails.append("%s: YES added while reducing" % s)
+            if not p_["reduce_no_sends"] or not p_["edge_reduce_lines"]:
+                fails.append("%s: no maker reduction" % s)
+            for px, _q in p_["reduce_no_sends"]:
+                # NO cross = 1 - YES bid 0.34 = 0.66; pair cap .97 - avg
+                if D(px) >= D("0.66"):
+                    fails.append("%s: reduction crossed at %s" % (s, px))
+            y, n = (D(str(p_["pos_end"].get(k_, 0))) for k_ in ("YES",
+                                                                "NO"))
+            if p_["no_fills"] and not n > 0:
+                fails.append("%s: reduction fill not booked" % s)
+        if not ts:
+            fails.append("no TAKER_SHADOW intent=edge_reduce line")
+        if not ce or rep["candidate_eval_example"] is None:
+            fails.append("no CANDIDATE_EVAL admit line with edge_accum")
+        else:
+            ex = rep["candidate_eval_example"]
+            for k_ in ("edge", "reward", "joint", "reason", "decision"):
+                if k_ not in ex:
+                    fails.append("CANDIDATE_EVAL lacks %s" % k_)
+            for k_ in ("edge", "source", "age_s", "band"):
+                if (ex.get("edge") or {}).get(k_) is None:
+                    fails.append("CANDIDATE_EVAL edge lacks %s" % k_)
+    else:
+        if rows_of(text, "EDGE_REDUCE") or ce:
+            fails.append("an edge line appeared with the edge flags off")
+    rep["settled"] = dict((k, str(v_)) for k, v_ in W.settled.items())
+    if len(W.settled) != N_MK:
+        fails.append("not every market settled")
+    rep["settlements_recorded"] = len(rows_of(text, "SETTLEMENT_RECORDED"))
+    errs = error_kinds(text)
+    rep["error_kinds"] = errs
+    if errs:
+        fails.append("error log kinds: %s" % errs)
+    if "Traceback" in text:
+        fails.append("traceback in output")
     rep["failures"] = fails
     return rep
 

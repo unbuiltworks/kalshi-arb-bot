@@ -49,7 +49,7 @@ what market it is pricing.
 """
 from __future__ import annotations
 
-from decimal import Decimal as D, ROUND_FLOOR
+from decimal import Decimal as D, ROUND_FLOOR, ROUND_HALF_EVEN
 from typing import Any, Dict, List, Mapping, Optional
 
 ONE, ZERO = D(1), D(0)
@@ -565,3 +565,357 @@ def edge_scaled_qty(clip: Any, net_excess: Any, full_edge: Any,
     frac = max(ZERO, min(ONE, ex / fe))
     out = ((q * frac) / st).to_integral_value(rounding=ROUND_FLOOR) * st
     return min(q, max(mq, out))
+
+
+# ===================================================================
+# EDGE-DRIVEN ACCUMULATION / SELECTIVE REDUCTION (2 Dec 2026, dev; every
+# engine switch default OFF: PMUS_EDGE_ACCUM (the one switch) and the
+# optional PMUS_REWARD_LED in src/pmus_sports_two_sided.py).
+#
+# Research basis (analysis/l5/sports/MARKET_DERIVED_FAIR_20261202.md s.0.3):
+# the EXTERNAL fair's edge at the fill predicted the 30 s markout (corr
+# +0.70, slope +1.09 [+0.23, +1.40]); the market-derived fair's did not.
+# Everything below is therefore keyed on an external, fresh, narrow fair.
+#
+# EDGE_DEFAULTS IS THE ONE PLACE THE SIGNAL PARAMETERS PLUG IN. Each key
+# can be overridden by its own env variable (PMUS_EDGE_<KEY upper>) or all
+# at once by PMUS_EDGE_PARAMS='{"threshold": "0.015", ...}' (JSON; the
+# individual variables win over the JSON). Unreadable values keep the
+# default. Defaults are conservative: a 2c conservative edge, a fair no
+# older than 2 s, a band no wider than 6c.
+# ===================================================================
+EDGE_DEFAULTS: Dict[str, Any] = {
+    # edge = conservative side fair - our bid; act only at or above this
+    "threshold": D("0.02"),
+    # the fair band's age (s) must be KNOWN and <= this (fail closed)
+    "max_age_s": D("2"),
+    # hi - lo must be <= this
+    "max_band": D("0.06"),
+    # sources whose label contains any of these are NOT external
+    # (market-derived / hybrid market fairs never drive accumulation)
+    "exclude_sources": "market",
+    # size = clip x min(1, (edge / threshold) x confidence / full_mult)
+    "full_mult": D("2"),
+    # confidence = 1 - (1 - conf_floor) x band / max_band, in [floor, 1]
+    "conf_floor": D("0.5"),
+    # edge >= touch_mult x threshold: bid the touch; else 1 tick behind
+    "touch_mult": D("2"),
+    # REDUCE trigger: side fair p < held average - margin, or < the held
+    # side's best bid - margin
+    "reduce_margin": D("0.01"),
+    # REDUCE price: buy the other side at <= its conservative fair minus
+    # this (= sell the held side at >= its conservative upper fair + this)
+    "reduce_edge": D("0"),
+    # TOTAL EV (PMUS_EDGE_ACCUM): ASSUMED fills per resting contract-hour
+    # and adverse selection per filled contract (USD) until measured
+    "fills_per_contract_h": D("0.5"),
+    "adverse_usd": D("0.01"),
+    # TOTAL NET EV (pmus_reward_adjusted.edge_joint): conservative-quantile
+    # haircut on the conservative reward rate; the fraction of it that may
+    # offset a trading loss (REWARD-LED); the largest expected trading loss
+    # per contract a REWARD-LED side may carry; the least P(UTC day >= $1)
+    "reward_q": D("0.5"),
+    "reward_offset_frac": D("0.5"),
+    "reward_led_max_loss_pc": D("0.01"),
+    "reward_led_min_p_clear": D("0.6"),
+    # EXIT DECISION when the edge disappears (exit_decision): maker fill
+    # probability over the horizon (ASSUMED), adverse selection on a maker
+    # exit fill, risk penalty lambda x p(1-p) per contract held, taker
+    # latency slippage; the taker fee is the documented schedule
+    "exit_fill_p": D("0.3"),
+    "exit_as_usd": D("0.01"),
+    "exit_risk_lambda": D("0.05"),
+    "taker_slippage": D("0.005"),
+    # documented API taker coefficient (TAKER_FEES_AND_SHADOW_DECISION)
+    "taker_theta": D("0.0695"),
+}
+
+
+def edge_cfg(env: Optional[Mapping[str, str]] = None,
+             loads: Any = None) -> Dict[str, Any]:
+    """EDGE_DEFAULTS with PMUS_EDGE_PARAMS (JSON, parsed by the caller's
+    ``loads``, e.g. json.loads; this module stays import-pure) and
+    PMUS_EDGE_<KEY> overrides from ``env`` (the caller passes os.environ).
+    Never raises; an unreadable value keeps the default."""
+    env = {} if env is None else env
+    out = dict(EDGE_DEFAULTS)
+    over: Dict[str, Any] = {}
+    raw = (env.get("PMUS_EDGE_PARAMS") or "").strip()
+    if raw and loads is not None:
+        try:
+            j = loads(raw)
+            if isinstance(j, dict):
+                over.update({str(k): v for k, v in j.items()})
+        except Exception:                                 # noqa: BLE001
+            pass
+    for k in EDGE_DEFAULTS:
+        v = env.get("PMUS_EDGE_" + k.upper())
+        if v is not None and str(v).strip():
+            over[k] = str(v).strip()
+    for k, v in over.items():
+        if k not in EDGE_DEFAULTS:
+            continue
+        if isinstance(EDGE_DEFAULTS[k], D):
+            try:
+                d = D(str(v))
+                if d.is_finite() and d >= 0:
+                    out[k] = d
+            except Exception:                             # noqa: BLE001
+                pass
+        else:
+            out[k] = str(v)
+    if out["threshold"] <= 0:
+        out["threshold"] = EDGE_DEFAULTS["threshold"]
+    if out["full_mult"] <= 0:
+        out["full_mult"] = EDGE_DEFAULTS["full_mult"]
+    out["conf_floor"] = min(ONE, out["conf_floor"])
+    return out
+
+
+def edge_fair(prob: Optional[Mapping[str, Any]],
+              cfg: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    """Is this fair usable for edge-driven decisions? {"ok", "why",
+    "source", "age_s", "band", "conf"}. FAIL CLOSED: no fair, an unknown
+    age, an age above max_age_s, a band above max_band, or a source that is
+    market-derived (any exclude_sources token in its label) -> not ok."""
+    c = dict(EDGE_DEFAULTS) if cfg is None else dict(cfg)
+    out: Dict[str, Any] = {"ok": False, "why": None, "source": None,
+                           "age_s": None, "band": None, "conf": None}
+    if prob is None:
+        out["why"] = "no_fair"
+        return out
+    src = str(prob.get("source") or "")
+    out["source"] = src or None
+    try:
+        lo, hi = _d(prob["lo"]), _d(prob["hi"])
+        _d(prob["p"])
+    except Exception:                                     # noqa: BLE001
+        out["why"] = "fair_unreadable"
+        return out
+    band = hi - lo
+    out["band"] = str(band)
+    excl = [x.strip().lower() for x in str(c.get("exclude_sources") or
+                                           "").split(",") if x.strip()]
+    if not src:
+        out["why"] = "source_unknown"
+        return out
+    if any(x in src.lower() for x in excl):
+        out["why"] = "market_derived_fair"
+        return out
+    age = prob.get("age_s")
+    if age in (None, ""):
+        out["why"] = "fair_age_unknown"
+        return out
+    try:
+        a = _d(age)
+    except Exception:                                     # noqa: BLE001
+        out["why"] = "fair_age_unknown"
+        return out
+    out["age_s"] = str(a)
+    if not a.is_finite() or a < 0 or a > _d(c["max_age_s"]):
+        out["why"] = "fair_stale"
+        return out
+    mb = _d(c["max_band"])
+    if band < 0 or band > mb:
+        out["why"] = "band_too_wide"
+        return out
+    fl = _d(c["conf_floor"])
+    conf = ONE if mb <= 0 else ONE - (ONE - fl) * band / mb
+    out["conf"] = str(max(fl, min(ONE, conf)).quantize(D("0.0001")))
+    out["ok"] = True
+    return out
+
+
+def edge_signal(prob: Optional[Mapping[str, Any]], side: str, px: Any,
+                cfg: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    """The edge-accumulation signal for buying `side` at `px` (our bid):
+    edge = conservative side fair - px. {"ok" (fair usable), "why",
+    "edge", "active" (ok and edge >= threshold), "mult" (edge /
+    threshold), "touch" (edge >= touch_mult x threshold), "conf", ...}."""
+    c = dict(EDGE_DEFAULTS) if cfg is None else dict(cfg)
+    fr = edge_fair(prob, c)
+    out = dict(fr, side=side, px=str(px), edge=None, active=False,
+               mult=None, touch=False, threshold=str(c["threshold"]))
+    if not fr["ok"]:
+        return out
+    e = fair_for(prob, side, conservative=True) - _d(px)
+    thr = _d(c["threshold"])
+    out["edge"] = str(e)
+    out["mult"] = str((e / thr).quantize(D("0.0001")))
+    out["active"] = e >= thr
+    out["touch"] = e >= thr * _d(c["touch_mult"])
+    if not out["active"]:
+        out["why"] = "edge_below_threshold"
+    return out
+
+
+def edge_qty(clip: Any, sig: Mapping[str, Any], min_qty: Any,
+             cfg: Optional[Mapping[str, Any]] = None,
+             step: Any = "0.01") -> D:
+    """ADAPTIVE SIZE: clip x min(1, (edge / threshold) x confidence /
+    full_mult), floored to `step`, in [min(min_qty, clip), clip]. NEVER
+    above the clip (every engine cap downstream still applies). An
+    inactive / unreadable signal returns the clip unchanged (the caller
+    only sizes an active edge side)."""
+    c = dict(EDGE_DEFAULTS) if cfg is None else dict(cfg)
+    q, st = _d(clip), _d(step)
+    try:
+        mq = _d(min_qty)
+        if not sig.get("active"):
+            return q
+        e, thr = _d(sig["edge"]), _d(c["threshold"])
+        conf = _d(sig.get("conf") or 1)
+        fm = _d(c["full_mult"])
+        if not (e.is_finite() and conf.is_finite()) or thr <= 0 or \
+                fm <= 0 or q <= 0:
+            return q
+    except Exception:                                     # noqa: BLE001
+        return q
+    frac = max(ZERO, min(ONE, (e / thr) * max(ZERO, min(ONE, conf)) / fm))
+    out = ((q * frac) / st).to_integral_value(rounding=ROUND_FLOOR) * st
+    return min(q, max(min(mq, q), out))
+
+
+def edge_price(touch: Any, tick: Any, sig: Mapping[str, Any],
+               own_at_touch: bool = False) -> D:
+    """Where an active edge side rests: the touch when the edge is large
+    (sig["touch"]) or our own bid already IS the touch (never chase our
+    own order down); otherwise one tick behind the touch."""
+    t_, k = _d(touch), _d(tick)
+    if sig.get("touch") or own_at_touch or k <= 0:
+        return t_
+    return t_ - k
+
+
+def reduce_signal(prob: Optional[Mapping[str, Any]], held: str, avg: Any,
+                  held_bid: Any, cfg: Optional[Mapping[str, Any]] = None
+                  ) -> Dict[str, Any]:
+    """SELECTIVE REDUCTION of held `held`-side inventory (average cost
+    `avg`). Triggered only on a usable (external, fresh, narrow) fair when
+    the held side's point fair is below avg - reduce_margin (edge
+    reversed) or below its best bid - reduce_margin (edge vanished).
+    The reduction is a MAKER BUY of the other side (= selling the held
+    side) at a price <= `other_limit` = the other side's conservative fair
+    - reduce_edge, i.e. the held side is sold at >= its conservative upper
+    fair. The pair cap is the caller's (it is an existing limit)."""
+    c = dict(EDGE_DEFAULTS) if cfg is None else dict(cfg)
+    fr = edge_fair(prob, c)
+    out = dict(fr, held=held, trigger=False, other_limit=None,
+               fair_p=None, avg=str(avg), held_bid=str(held_bid))
+    if not fr["ok"]:
+        return out
+    other = "NO" if held == "YES" else "YES"
+    p_h = fair_for(prob, held, conservative=False)
+    m = _d(c["reduce_margin"])
+    out["fair_p"] = str(p_h)
+    why = None
+    if p_h < _d(avg) - m:
+        why = "fair_below_avg_cost"
+    elif p_h < _d(held_bid) - m:
+        why = "fair_below_bid"
+    if why is None:
+        out["why"] = "edge_holds"
+        return out
+    out.update(trigger=True, why=why, other_limit=str(
+        fair_for(prob, other, conservative=True) - _d(c["reduce_edge"])))
+    return out
+
+
+class CandidateLog:
+    """PMUS_EDGE_ACCUM candidate log: bounded-rate CANDIDATE_EVAL lines. A key
+    (stage, slug, side) is logged when its payload signature changes, but
+    never more often than every `min_s` seconds, and at most `per_min`
+    lines in any rolling minute overall (the rest are counted and the
+    count rides the next line). Memory only, bounded; no network."""
+
+    def __init__(self, min_s: float = 30.0, per_min: int = 120,
+                 max_keys: int = 512):
+        self.min_s, self.per_min, self.max_keys = float(min_s), \
+            int(per_min), int(max_keys)
+        self.last: Dict[Any, tuple] = {}
+        self.win: List[float] = []
+        self.dropped = 0
+
+    def emit(self, log: Any, now: float, key: Any, sig: Any,
+             **fields: Any) -> bool:
+        prev = self.last.get(key)
+        if prev is not None and (prev[0] == sig or
+                                 now - prev[1] < self.min_s):
+            return False
+        self.win = [t for t in self.win if now - t < 60.0]
+        if len(self.win) >= self.per_min:
+            self.dropped += 1
+            return False
+        if len(self.last) >= self.max_keys:
+            for k in sorted(self.last, key=lambda k_: self.last[k_][1])[
+                    :self.max_keys // 4]:
+                self.last.pop(k, None)
+        self.last[key] = (sig, now)
+        self.win.append(now)
+        d, self.dropped = self.dropped, 0
+        log("CANDIDATE_EVAL", rate_dropped=d, **fields)
+        return True
+
+
+
+def exit_decision(prob: Optional[Mapping[str, Any]], held: str, qty: Any,
+                  avg: Any, maker_px: Any, held_bid: Any,
+                  hold_reward_pc: Any = 0,
+                  cfg: Optional[Mapping[str, Any]] = None,
+                  taker_fee: Any = None) -> Dict[str, Any]:
+    """When a held position's edge disappears: HOLD vs MAKER EXIT vs
+    SELECTIVE TAKER EXIT, per contract of the held side, best by EV with a
+    risk penalty. Never liquidates by itself; the caller acts on
+    "maker_exit" only (the taker exit is SHADOW ONLY).
+
+      HOLD   p_held + hold_reward_pc - lambda x p(1-p)
+             (EV to settlement from the fresh fair, remaining reward
+             accrual, the risk penalty of keeping it)
+      MAKER  sell at s = 1 - maker_px (a post-only BUY of the other side
+             at maker_px, >= the held side's conservative fair):
+             fill_p x (s - exit_as) + (1 - fill_p) x HOLD
+      TAKER  hit the held side's bid: held_bid - fee/contract (documented
+             0.0695 x p(1-p), banker's-rounded per fill, by the caller or
+             computed here) - taker_slippage; rebate NOT counted.
+    {"choice", "hold", "maker", "taker", "params", ...}; choice None when
+    the fair is not usable (fail closed: hold, nothing done)."""
+    c = dict(EDGE_DEFAULTS) if cfg is None else dict(cfg)
+    fr = edge_fair(prob, c)
+    out: Dict[str, Any] = {"choice": None, "fair": fr, "held": held}
+    if not fr["ok"] or maker_px is None:
+        out["why"] = fr["why"] or "no_maker_price"
+        return out
+    p = fair_for(prob, held, conservative=False)
+    lam, fp = _d(c["exit_risk_lambda"]), _d(c["exit_fill_p"])
+    risk = lam * p * (ONE - p)
+    hold = p + _d(hold_reward_pc or 0) - risk
+    s = ONE - _d(maker_px)
+    maker = fp * (s - _d(c["exit_as_usd"])) + (ONE - fp) * hold
+    q = _d(qty)
+    if taker_fee is None:
+        # one fill: theta x C x p(1-p), banker's-rounded to the cent (the
+        # published per-fill rule, src/pmus_fees.taker_fee_order)
+        hb = _d(held_bid)
+        fee_tot = (_d(c["taker_theta"]) * q * hb * (ONE - hb)).quantize(
+            D("0.01"), rounding=ROUND_HALF_EVEN) if q > 0 else ZERO
+        fee_pc = fee_tot / q if q > 0 else ZERO
+    else:
+        fee_pc = _d(taker_fee)
+    taker = _d(held_bid) - fee_pc - _d(c["taker_slippage"])
+    opts = {"hold": hold, "maker_exit": maker, "taker_exit": taker}
+    best = max(opts, key=lambda k: (opts[k], k == "hold"))
+    q4 = D("0.000001")
+    out.update(
+        choice=best, why=None,
+        hold=str(hold.quantize(q4)), maker=str(maker.quantize(q4)),
+        taker=str(taker.quantize(q4)), fair_p=str(p), avg=str(avg),
+        maker_sell_px=str(s), taker_fee_pc=str(fee_pc.quantize(q4)),
+        taker_rebate_counted=False,
+        maker_vs_hold=str((maker - hold).quantize(q4)),
+        act=("maker_exit" if maker > hold else "hold"),
+        params={k: str(c[k]) for k in ("exit_fill_p", "exit_as_usd",
+                                       "exit_risk_lambda",
+                                       "taker_slippage")},
+        label="MODELLED per contract; fill probability, adverse selection "
+              "and lambda ASSUMED; taker exit is shadow only")
+    return out
