@@ -43,16 +43,28 @@ capture). Frequency: about 1.3 round trips per eligible market-hour.
 
 ## Campaign parameters
 
-- Release: see the release line in the cover message (disarmed RC).
-- Market: ONE owner-named live US-sports moneyline per window
-  (PMUS_RN1_PIN=<slug>, PMUS_TWO_SIDED_MAX_MARKETS=1), the pin mechanism used
-  for MIN-POR.
-- Duration: up to 3 windows (one game each), or until 20 round trips, whichever
-  comes first. Expected ~3-6 round trips per game.
-- New settings on top of deployment 54557d4e's env (everything else unchanged):
-  PMUS_EDGE_TAKER=1, PMUS_EDGE_TAKER_ONLY=1, PMUS_TWO_SIDED_ALLOW_TAKER=1,
-  PMUS_EDGE_TAKER_MAX_TRADES=20, PMUS_RN1_PIN=<slug>, lock window
-  <start>/<end>.
+One market at a time (PMUS_TWO_SIDED_MAX_MARKETS=1), one lock window per
+market, the market pinned for its window (PMUS_RN1_PIN, as for MIN-POR). Each
+window is opened by a variable update + redeploy at its start and relocked at
+its end; if a window is not opened, nothing trades (fail-safe).
+
+| # | Market slug | Window (UTC) | Live hours | Basis |
+|---|---|---|---|---|
+| 1 | aec-nba-den-phi-2026-12-02 | 2026-12-03 00:00 - 02:45 | 2.75 | deep PMUS + intl books (1c spread) |
+| 2 | aec-nba-min-lac-2026-12-02 | 2026-12-03 03:30 - 06:15 | 2.75 | deep PMUS + intl books (1c spread) |
+| 3 | aec-atp-geobla-filpla-2026-12-03 | 2026-12-03 08:30 - 10:45 | 2.25 | tennis singles: unseen-data result (+4.8c) |
+| 4 | aec-nba-cle-chi-2026-12-03 | 2026-12-04 01:00 - 03:45 | 2.75 | intl listed; PMUS book thinner ($4-5k top 5) |
+| 5 | aec-nba-uta-por-2026-12-03 | 2026-12-04 03:45 - 06:15 | 2.50 | intl listed; PMUS book thin ($2-3k top 5) |
+
+Total ≈ 13 market-hours (≥ 11.5 needed for ~15 round trips at 1.3/h).
+The campaign ends at whichever comes first: 20 entries, a latch halt, or the
+end of window 5.
+
+New settings on top of deployment 54557d4e's env (everything else unchanged):
+PMUS_EDGE_TAKER=1, PMUS_EDGE_TAKER_ONLY=1, PMUS_TWO_SIDED_ALLOW_TAKER=1,
+PMUS_EDGE_TAKER_MAX_TRADES=20, PMUS_EDGE_TAKER_RT_LOSS_STOP=0.50,
+PMUS_EDGE_TAKER_CUM_LOSS_STOP=3, PMUS_TWO_SIDED_MAX_MARKETS=1,
+PMUS_RN1_PIN=<window's slug>, lock window <window start>/<window end>.
 
 ## Maximum exposure
 
@@ -75,15 +87,19 @@ capture). Frequency: about 1.3 round trips per eligible market-hour.
 - Labels: submitted -> filled -> realized (round trip closed by venue fills);
   any position held to settlement is reported separately. No rewards counted.
 
-## Stopping conditions
+## Stopping conditions (all automatic, in the bot, independent of any session)
 
-- 20 entries reached (code), or the $3 campaign stop (code).
-- Window end: relock (existing lock window); no automatic relaunch.
-- Account-risk unreadable -> fail closed (existing). Watchdog / emergency halt
-  -> cancel and stop (existing).
-- Operator stop: the FIRST venue-refused SELL exit, or any realized loss on
-  one round trip above $0.50 -> I relock immediately and report.
-- Preview not echoing IOC -> nothing sent (code).
+- 20 entries (attempts, cumulative; persisted in the bot's book).
+- Persisted taker latch (book.d["edge_taker"]; never reset by a new window,
+  restart or redeploy; cleared only by the owner): halts NEW entries, exits
+  continue, on
+  - the first venue/preview-refused SELL exit;
+  - any single round trip with net <= -$0.50;
+  - cumulative taker net - $1 (next trade's worst case) <= -$3.
+- Existing per-window $3 campaign stop (realized + open + resting), account
+  limit fail-closed, emergency halt / watchdog, safety latch.
+- Window end: relock; no automatic relaunch.
+- Preview not echoing IOC -> nothing sent.
 
 ## Known risks
 
