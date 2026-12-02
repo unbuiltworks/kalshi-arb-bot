@@ -568,3 +568,35 @@ def test_after_grace_position_stays_tracked_and_unlatched(bb,  # noqa: F811
     c["t"] += 5
     e.step_market(SLUG)
     assert _taker_sends(v)[-1][2] == "SELL"
+
+
+# ---------------------------------------- decline visibility, no-fill pause
+def test_every_entry_decline_is_logged_with_its_gate(bb, monkeypatch,  # noqa
+                                                     capsys):
+    e, v, box = _setup(bb, monkeypatch)
+    box["prob"] = _prob("0.70", age=None)           # no fresh intl fair
+    e.step_market(SLUG)
+    rows = [r for r in logged(capsys, "CANDIDATE_EVAL")
+            if r["stage"] == "taker_entry"]
+    assert rows and rows[-1]["decision"] == "declined" and \
+        rows[-1]["reason"] == "no_fresh_intl_fair"
+    assert _taker_sends(v) == []
+
+
+def test_unfilled_ioc_pauses_reentry_then_resumes(bb, monkeypatch,  # noqa
+                                                  capsys):
+    c = _clock(monkeypatch)
+    e, v, box = _setup(bb, monkeypatch)
+    for _ in range(4):                             # enter, no fill, pause
+        c["t"] += 5
+        e.step_market(SLUG)
+    buys = [t for t in _taker_sends(v) if t[2] == "BUY"]
+    assert len(buys) == 1, buys
+    assert int(e.b.d["edge_taker"]["trades"]) == 1
+    rows = [r for r in logged(capsys, "CANDIDATE_EVAL")
+            if r.get("reason") == "nofill_cooldown"]
+    assert rows
+    c["t"] += M.EDGE_TAKER_NOFILL_COOLDOWN_S + 1   # pause over: may retry
+    e.step_market(SLUG)
+    e.step_market(SLUG)
+    assert len([t for t in _taker_sends(v) if t[2] == "BUY"]) == 2
