@@ -1,0 +1,166 @@
+{
+ "read_at": "2026-12-02T17:05:55.907852+00:00",
+ "calibration": 0.43,
+ "calibration_method": "raw_estimator_event_split_x_cal_once",
+ "days": {
+  "2026-12-02": {
+   "live_programme_markets": {
+    "itf": 111,
+    "atp_wta": 20,
+    "table_tennis": 100
+   },
+   "quotable_now": {
+    "markets_sequential": 16,
+    "modelled_reward_usd": [
+     0.547031,
+     2.761309
+    ],
+    "p_clear_1usd": [
+     0.135203,
+     0.690811
+    ],
+    "payable_conservative_usd": [
+     0.07396,
+     1.907542
+    ],
+    "inventory_cost_usd": [
+     3.52,
+     28.0
+    ],
+    "net_modelled_usd": [
+     -27.93,
+     -1.61
+    ]
+   },
+   "if_table_tennis_had_a_fair": {
+    "markets_sequential": 46,
+    "modelled_reward_usd": [
+     2.095031,
+     10.114309
+    ],
+    "p_clear_1usd": [
+     0.221262,
+     0.485839
+    ],
+    "payable_conservative_usd": [
+     0.46355,
+     4.913925
+    ],
+    "inventory_cost_usd": [
+     10.12,
+     80.5
+    ],
+    "net_modelled_usd": [
+     -80.04,
+     -5.21
+    ]
+   }
+  },
+  "2026-12-03": {
+   "live_programme_markets": {
+    "itf": 48,
+    "atp_wta": 30,
+    "table_tennis": 37
+   },
+   "quotable_now": {
+    "markets_sequential": 16,
+    "modelled_reward_usd": [
+     0.547031,
+     2.761309
+    ],
+    "p_clear_1usd": [
+     0.135203,
+     0.690811
+    ],
+    "payable_conservative_usd": [
+     0.07396,
+     1.907542
+    ],
+    "inventory_cost_usd": [
+     3.52,
+     28.0
+    ],
+    "net_modelled_usd": [
+     -27.93,
+     -1.61
+    ]
+   },
+   "if_table_tennis_had_a_fair": {
+    "markets_sequential": 46,
+    "modelled_reward_usd": [
+     2.095031,
+     10.114309
+    ],
+    "p_clear_1usd": [
+     0.221262,
+     0.485839
+    ],
+    "payable_conservative_usd": [
+     0.46355,
+     4.913925
+    ],
+    "inventory_cost_usd": [
+     10.12,
+     80.5
+    ],
+    "net_modelled_usd": [
+     -80.04,
+     -5.21
+    ]
+   }
+  },
+  "2026-12-04": {
+   "live_programme_markets": {
+    "itf": 0,
+    "atp_wta": 6,
+    "table_tennis": 0
+   },
+   "quotable_now": {
+    "markets_sequential": 6,
+    "modelled_reward_usd": [
+     0.031031,
+     0.310309
+    ],
+    "p_clear_1usd": [
+     4.1e-05,
+     0.048204
+    ],
+    "payable_conservative_usd": [
+     1e-06,
+     0.014958
+    ],
+    "inventory_cost_usd": [
+     1.32,
+     10.5
+    ],
+    "net_modelled_usd": [
+     -10.5,
+     -1.31
+    ]
+   },
+   "if_table_tennis_had_a_fair": {
+    "markets_sequential": 6,
+    "modelled_reward_usd": [
+     0.031031,
+     0.310309
+    ],
+    "p_clear_1usd": [
+     4.1e-05,
+     0.048204
+    ],
+    "payable_conservative_usd": [
+     1e-06,
+     0.014958
+    ],
+    "inventory_cost_usd": [
+     1.32,
+     10.5
+    ],
+    "net_modelled_usd": [
+     -10.5,
+     -1.31
+    ]
+   }
+  }
+ }
+}
