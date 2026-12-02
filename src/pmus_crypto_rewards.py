@@ -36,9 +36,12 @@ daily_event):
   * each side is normalised to 1.0 per paying second (two equal halves);
   * rewards under $1.00 are not paid; calculated within 5 business days of
     the period's end and credited within 2 more.
-`assess` applies exactly this. (src/pmus_sports_rewards.py measures Max
-Spread from the touch mid with an average price -- the older reading; it is
-left untouched for sports.)
+`assess` applies exactly this. (src/pmus_sports_rewards.py now applies the
+same size-adjusted-price reading, 2 Dec 2026; re-checked against the venue
+API reference that day: "one whole price level at a time ... The price
+level that gets there is that side's size-adjusted price".) The pool split
+between markets (``M_program`` here) is unpublished; polymarket.us/rewards
+says a pool is "shared across the program's markets".
 
 LABELS. Three figures that are never added together unless stated:
   MODELLED   our share of the displayed book x the published pool. Not money.
