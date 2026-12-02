@@ -387,3 +387,99 @@ def test_flip_retention_respects_the_unpaired_cap(bb, monkeypatch):
     kept = _levels(v, "YES")
     assert 0 < len(kept) < 3
     assert _committed(e)["unmatched"] <= cap + D("0.0000001")
+
+
+# ---------- owner 2 Dec (#251): emergency shutdown, window expiry and a
+# lost answer (outstanding reservation) while the favourite reverses
+def _both_sides(e, v, box, monkeypatch):
+    """Held NO with a NO level resting AND a YES hedge resting."""
+    _held_no(e, v, box, monkeypatch)
+    for _ in range(2):
+        e.step_market(SLUG)
+    assert _levels(v, "YES") and _levels(v, "NO")
+    return dict(e.b.m(SLUG)["pos"])
+
+
+def test_safety_latch_during_a_flip_cancels_everything_keeps_inventory(
+        bb, monkeypatch):
+    e, v, box = bb
+    pos0 = _both_sides(e, v, box, monkeypatch)
+    n0 = v.n
+    e.latch("test_emergency")
+    box["prob"] = dict(FAV_YES)                   # reversal lands with it
+    for _ in range(3):
+        e.enforce_lock()
+        e.step_market(SLUG)
+        box["prob"] = dict(FAV_NO if box["prob"] is FAV_YES else FAV_YES)
+    assert resting(v) == []                       # both sides cancelled
+    assert v.n == n0                              # nothing new sent
+    assert e.b.m(SLUG)["pos"] == pos0             # nothing sold
+    assert e.place(SLUG, "YES", D("0.30"), D("0.2"), "rn1_open") is None
+
+
+def test_shared_halt_during_a_flip_cancels_resting(bb, monkeypatch):
+    e, v, box = bb
+    pos0 = _both_sides(e, v, box, monkeypatch)
+    n0 = v.n
+    monkeypatch.setattr(e, "shared_halt", lambda: "HALT")
+    for p in (FAV_YES, FAV_NO, FAV_YES):
+        box["prob"] = dict(p)
+        e.step_market(SLUG)
+    assert resting(v) == [] and v.n == n0
+    assert e.b.m(SLUG)["pos"] == pos0
+
+
+def test_window_expiry_during_a_flip_cancels_new_exposure(bb, monkeypatch):
+    e, v, box = bb
+    pos0 = _both_sides(e, v, box, monkeypatch)
+    n0 = v.n
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    for p in (FAV_YES, FAV_NO):
+        box["prob"] = dict(p)
+        e.enforce_lock()
+        e.step_market(SLUG)
+    assert v.n == n0                              # nothing new
+    # the plain lock cancels every opening/extension; only a completion
+    # may remain and it never raises the unpaired quantity
+    for o in v.orders.values():
+        if o["open"]:
+            assert o["side"] == "YES"
+    assert e.b.m(SLUG)["pos"] == pos0
+
+
+def test_lost_answer_reservation_across_reversals(bb, monkeypatch, capsys):
+    """A send whose answer is lost stays RESERVED: it counts in the joint
+    worst case and blocks that side until reconciled, through reversals."""
+    e, v, box = bb
+    _ladder(monkeypatch, v, n=3)
+    v.bid, v.ask = D("0.55"), D("0.56")
+    box["prob"] = dict(FAV_NO)
+    real = v.place
+    lost = []
+
+    def lose(*a, **k):
+        oid = real(*a, **k)
+        lost.append(oid)
+        v.place = real
+        raise TimeoutError("answer lost after the venue accepted")
+    v.place = lose
+    try:
+        e.step_market(SLUG)
+    except TimeoutError:
+        pass
+    v.place = real
+    assert lost
+    assert e.reserved_orders(SLUG), "a lost answer was not held reserved"
+    for p in (FAV_YES, FAV_NO, FAV_YES, FAV_NO):
+        box["prob"] = dict(p)
+        e.step_market(SLUG)
+        _check(e, v)
+        # the reservation still counts: worst case over book + venue
+        assert _committed(e)["unmatched"] <= D("1.00") + D("0.0000001")
+    # no second order at the reserved price on the reserved side
+    r = e.reserved_orders(SLUG)
+    if r:
+        sd, px = r[0]["side"], D(str(r[0]["px"]))
+        same = [o for o in v.orders.values() if o["open"] and
+                o["side"] == sd and D(str(o["px"])) == px]
+        assert len(same) <= 1

@@ -837,3 +837,65 @@ The "$1" quoted in §11 is the release candidate's default and the cap used in t
 The shared $1 stress harness (`tests/test_pmus_best_bid_pair_admit.py::_cap_stress`) armed fault wrappers that captured the loop variable `real`. When a wrapper was armed in a pass that sent nothing, it later wrapped itself and recursed.
 
 The fix binds `real` per wrapper and disarms an unconsumed wrapper after the pass. The ladder stress is back on seeds 3, 7, 19 and 23. This is a test fix only; no engine path is involved.
+
+## 13. Closeout of 1 Dec `aec-nba-ind-cle` and offline coverage (#251, owner 2 Dec 02:43Z)
+
+### 13.1 Exposure limit: $1 vs $3, trail from the evidence
+
+| Time (UTC) | Event | Source |
+|---|---|---|
+| 1 Dec 04:47:33 | Route B configuration set with `PMUS_RN1_RESIDUAL_CAP_USD=1.00` | Railway set-variables |
+| 2 Dec 01:35:52 | Options offered to the owner. **Option A:** "Raise the $1 one-sided cap (`PMUS_RN1_RESIDUAL_CAP_USD`) to, say, $3, and the order size … to 3 contracts … Weakens a safety cap you asked me to keep." | session record |
+| 2 Dec 01:36:29 | Owner: **"A tonight, $3 cap and 3 contracts"** | session record |
+| 2 Dec 01:36:40 | Set `PMUS_RN1_RESIDUAL_CAP_USD=3`, `PMUS_BEST_BID_ACQ_CLIP=3`, `PMUS_BEST_BID_MAX_QTY=3`, `PMUS_RN1_QTY=3` | Railway set-variables |
+| 2 Dec 01:43:52 | Set `PMUS_BEST_BID_LEVELS=1,2,3`, `PMUS_RN1_PIN=aec-nba-ind-cle-2026-12-01:NO`, `PMUS_BEST_BID_MAX_QTY=1` (the "1 tick below ladder tonight" request). This is the Cavaliers-only static ladder. | Railway set-variables |
+| 2 Dec 01:45:24 | Boot record of deployment 07cb1d9f shows the effective values: `residual_cap_usd "3"`, `qty "3"`, `per_market_usd "12"`, `pair_cap "0.97"`, `pin {ind-cle: NO}`, `max_markets 1`, `late_cutoff true`, `daily_loss_usd "15"`; campaign stop $3 (`loss_capacity.stop_usd "3"`) | bot log |
+
+**Conclusion.**
+- The **effective** limit was $3, set under the owner's 01:36Z approval of Option A.
+- The **standing** limit before that was $1.
+- Peak one-sided exposure was $1.42, so it was inside the effective $3 cap and above the standing $1.
+- The cap was a deliberate, approved change, not an enforcement failure. The change still weakened a safety limit, and the report at the time should have said so plainly.
+- **Live configuration still carries `PMUS_RN1_RESIDUAL_CAP_USD=3`.** It is locked after the 03:00Z window. Restoring 1.00 needs the owner's go-ahead because it is a live configuration change.
+
+### 13.2 Order ownership and the loss
+
+Bot orders on `aec-nba-ind-cle-2026-12-01` (`ORDER` / `FILL` / `BEST_BID_CANCEL` events):
+
+| Order | Side | Px | Qty | Stage | Result |
+|---|---|---|---|---|---|
+| E2MF82Y055P4 | NO | 0.76 | 1 | rn1_open (01:04Z) | never filled |
+| E2MTNT3G35P7 | NO | 0.55 | 1 | rn1_open (01:29Z) | filled 01:30:25Z |
+| E2N5BNP015P8 | NO | 0.43 | 1 | rn1_extend (01:52Z) | filled 01:54:41Z |
+| E2N5BXKG15P8 | NO | 0.42 | 1 | rn1_extend (01:52Z) | cancelled 01:54:58Z `safety:late:Q4` |
+| E2N5DGB015P8 | NO | 0.44 | 1 | rn1_extend (01:52Z) | filled 01:54:35Z |
+
+- The owner's manual orders (`MANUAL_ORDER_IDS`, from the account activity feed) are on `aec-nba-atl-mia`, `astatc-nba-atl-mia-*` props and `aec-atp-*`. **None is on ind-cle.**
+- **Loss:**
+  - fills cost 0.55 + 0.44 + 0.43 = $1.42;
+  - maker fee rate 0, so fees $0;
+  - public settlement price 1 (YES = Pacers), so NO pays $0;
+  - **settled −$1.42**, equal to the book's `realized_settled_usd −1.42`.
+- **Venue confirmation.** The venue redemption/resolution row is still pending. A losing position redeems $0, so the cash balance should not move at resolution.
+- **Rewards.** 1 Dec reward day: projected $0.00 THEORETICAL, pending $0, nothing PAID.
+
+### 13.3 Offline regression coverage (this branch)
+
+| Requirement | Tests |
+|---|---|
+| Netting (pairs at pairing, residual at settlement; average cost) | `_pnl_check` inside the reversal tests; `pmus_pilot_pnl` suites |
+| Partial fills | `test_partial_fill_during_a_flip`; partial fills inside `test_four_flips_...` |
+| Outstanding reservations (lost answer) | `test_lost_answer_reservation_across_reversals`; the $1 stress (lost answer and crash, seeds 3/7/19/23) |
+| Favourite reversals | `test_four_flips_...`, `test_game_only_pin_flips_in_process`, `test_outstanding_orders_on_both_sides_at_a_flip`, `test_flip_keeps_an_admissible_bid_that_is_not_a_hedge`, `test_flip_retention_respects_the_unpaired_cap` |
+| Late-game safety | `test_late_cutoff_allows_only_the_risk_reducing_hedge`, `test_late_cutoff_hedge_exception_is_narrow` (5 cases) |
+| Emergency shutdown | `test_safety_latch_during_a_flip_cancels_everything_keeps_inventory`, `test_shared_halt_during_a_flip_cancels_resting`, `test_blocks_hold_across_a_flip` (lock / loss stop / halt / no fair) |
+| Window expiry | `test_window_expiry_during_a_flip_cancels_new_exposure` |
+| Side-pin conflict | `test_side_pin_with_the_profile_fails_closed` |
+
+### 13.4 Replay loss-stop overshoot
+
+See §5a. The −$3.68 total was the sum of two independently stopped tapes, and neither went below −$3 on its own. Separately, the replay checked the stop before adding the new bid, whereas production checks it with the bid included. That was fixed in `Market._stop_refuses` and is pinned by `test_replay_stop_counts_the_new_bid_like_final_gate`. After the fix the row reads −2.09.
+
+### 13.5 Preservation
+
+`39731f1ec` is kept unchanged: this work is committed on top of it with no history rewritten, and `preserve/l5-favorite-simple-39731f1ec` points at it.
