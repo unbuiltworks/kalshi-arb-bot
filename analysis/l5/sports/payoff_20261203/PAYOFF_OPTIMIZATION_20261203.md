@@ -141,3 +141,159 @@ every existing cap. The next step is realtime shadow, scored action by action.
 After that comes a one-market maker probe under the spring discipline.
 Re-price hysteresis must be added first. Arming requires explicit
 authorization.
+
+## C under venue mechanics: repricing, request limits, latency, attribution, size
+
+All figures are **simulated, settled-outcome replay P&L**: no lookahead and a
+conservative fill model. Nothing here is realized.
+
+Two **corrections** were made to the replay before the numbers below. The
+earlier A/B/C section overstated C's churn.
+
+1. **Ladder side.** The legacy ladder owns its side in the engine, where no
+   ACTIVE bid is generated. The replay now does the same.
+2. **Legacy cancels.** The vendored legacy `maker_pass` cancelled every
+   payoff bid on the non-ladder side on every pass, and C then re-placed it.
+   That caused about 80% of the churn. In the engine the payoff reconcile
+   branch runs first, and the replay now matches.
+
+**Venue models.** The production signed budget is 1 request/s for the whole
+account, about 70% used live.
+
+* **V1:** 0.1 requests/s per market, burst 3.
+* **V2:** 0.05 requests/s per market, burst 2.
+
+Every placement and every cancel spends a request. Cancels are never
+deferred, while placements over budget are deferred. Latency is modelled on
+the 3 s samples:
+
+* a new bid rests from the next sample, with queue-ahead measured at that
+  point;
+* a cancelled bid can still fill for one more sample.
+
+**Hysteresis** (`PO.retain`, engine `_payoff_retain`). A resting ACTIVE bid
+keeps its queue place unless one of these holds:
+
+* it adds no value at its own price, or there is no fair;
+* it is larger than the position wants;
+* a candidate beats it by more than max($0.01, 25%);
+* its remainder is below half of what the position wants (replenish).
+
+A touch move of up to 2 ticks costs a resting bid nothing. The knobs are
+`PMUS_L5_PAYOFF_REPRICE_MIN_USD` and `PMUS_L5_PAYOFF_QUEUE_TICKS`.
+
+Table columns, after the config name:
+
+* FIT 28 Nov, TEST 22 Nov and total;
+* contracts;
+* locked-at-end markets;
+* failed sequences;
+* residual loss;
+* pair cash;
+* capital $·h;
+* worst market;
+* requests per market-hour;
+* deferred placements;
+* fills after cancel.
+
+| config | FIT | TEST | total | ct | lockE | fail | resid loss | pair | cap$h | worst | req/mh | deferred | fill-after-cxl |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| A_existing_ideal_voloff | -0.178 | -1.625 | -1.803 | 22.0 | 9 | 5 | -2.130 | +0.145 | 33.9 | -0.979 | 217 | 0 | 0 |
+| A_existing_V1_voloff | +0.166 | -1.772 | -1.607 | 27.8 | 12 | 5 | -2.185 | +0.300 | 33.5 | -0.960 | 135 | 6259 | 37 |
+| A_size1_V1_voloff | +0.140 | -1.860 | -1.720 | 20.0 | 3 | 2 | -1.980 | +0.260 | 23.5 | -0.990 | 10 | 131 | 3 |
+| A_size5_V1_voloff | +0.700 | -9.300 | -8.600 | 100.0 | 3 | 2 | -9.900 | +1.300 | 117.6 | -4.950 | 10 | 131 | 3 |
+| A_size10_V1_voloff | +1.400 | -18.600 | -17.200 | 200.0 | 3 | 2 | -19.800 | +2.600 | 235.3 | -9.900 | 10 | 131 | 3 |
+| A_existing_ideal_volon | +0.126 | -1.671 | -1.546 | 14.2 | 8 | 3 | -1.766 | +0.156 | 27.7 | -0.985 | 151 | 0 | 0 |
+| A_existing_V1_volon | -0.296 | -1.609 | -1.905 | 18.0 | 7 | 5 | -2.053 | +0.148 | 27.4 | -0.973 | 99 | 3117 | 27 |
+| A_size1_V1_volon | +0.080 | -0.930 | -0.850 | 10.0 | 2 | 1 | -0.990 | +0.140 | 13.9 | -0.990 | 6 | 56 | 1 |
+| A_size5_V1_volon | +0.400 | -4.650 | -4.250 | 50.0 | 2 | 1 | -4.950 | +0.700 | 69.7 | -4.950 | 6 | 56 | 1 |
+| A_size10_V1_volon | +0.800 | -9.300 | -8.500 | 100.0 | 2 | 1 | -9.900 | +1.400 | 139.4 | -9.900 | 6 | 56 | 1 |
+| C_nohyst_ideal_voloff | +0.297 | +0.129 | +0.426 | 6.6 | 7 | 2 | -0.207 | +0.470 | 12.3 | -0.156 | 205 | 0 | 0 |
+| C_nohyst_V1_voloff | -0.196 | -0.407 | -0.603 | 7.2 | 8 | 7 | -1.055 | +0.230 | 11.7 | -0.314 | 128 | 4816 | 16 |
+| C_hyst_ideal_voloff | +0.198 | +0.182 | +0.381 | 6.2 | 5 | 3 | -0.287 | +0.455 | 12.6 | -0.156 | 171 | 0 | 0 |
+| C_hyst_V1_voloff | +0.035 | +0.025 | +0.060 | 6.7 | 7 | 6 | -0.625 | +0.250 | 11.8 | -0.244 | 105 | 3416 | 17 |
+| C_hyst_V2_voloff | +0.084 | -0.027 | +0.057 | 6.5 | 8 | 7 | -0.664 | +0.119 | 10.9 | -0.270 | 65 | 5807 | 21 |
+| C_hyst_V1_fixedqty_voloff | +0.077 | +0.025 | +0.103 | 7.0 | 6 | 5 | -0.623 | +0.072 | 11.9 | -0.244 | 106 | 3506 | 17 |
+| C_hyst_V1_favonly_voloff | +0.231 | +0.085 | +0.316 | 5.0 | 6 | 2 | -0.258 | +0.198 | 8.9 | -0.156 | 94 | 2744 | 8 |
+| C_size1_V1_voloff | +0.090 | -2.872 | -2.783 | 47.1 | 5 | 6 | -5.253 | +1.916 | 61.4 | -1.000 | 67 | 2591 | 13 |
+| C_size5_V1_voloff | -5.817 | -20.276 | -26.093 | 214.8 | 3 | 8 | -35.891 | +6.986 | 298.4 | -5.000 | 80 | 4015 | 11 |
+| C_size10_V1_voloff | -11.566 | -40.551 | -52.117 | 429.3 | 3 | 8 | -71.718 | +13.972 | 593.8 | -10.000 | 82 | 4117 | 11 |
+| C_nohyst_ideal_volon | +0.147 | +0.148 | +0.295 | 4.8 | 6 | 5 | -0.217 | +0.114 | 11.0 | -0.085 | 192 | 0 | 0 |
+| C_nohyst_V1_volon | +0.093 | +0.008 | +0.101 | 5.6 | 7 | 6 | -0.340 | +0.131 | 10.6 | -0.085 | 101 | 2889 | 10 |
+| C_hyst_ideal_volon | +0.051 | +0.001 | +0.052 | 5.9 | 5 | 7 | -0.389 | +0.116 | 11.3 | -0.121 | 184 | 0 | 0 |
+| C_hyst_V1_volon | +0.500 | -0.060 | +0.440 | 7.8 | 10 | 7 | -0.298 | +0.297 | 10.8 | -0.070 | 86 | 2331 | 10 |
+| C_hyst_V2_volon | -0.045 | -0.066 | -0.111 | 6.9 | 8 | 7 | -0.515 | +0.171 | 10.2 | -0.166 | 58 | 4093 | 15 |
+| C_hyst_V1_fixedqty_volon | +0.502 | -0.063 | +0.439 | 8.0 | 7 | 7 | -0.401 | +0.208 | 11.1 | -0.070 | 88 | 2386 | 11 |
+| C_hyst_V1_favonly_volon | +0.323 | +0.070 | +0.393 | 4.2 | 5 | 0 | +0.000 | +0.090 | 8.3 | +0.000 | 74 | 1555 | 9 |
+| C_size1_V1_volon | -1.140 | -2.493 | -3.633 | 76.3 | 7 | 10 | -7.903 | +1.349 | 72.7 | -1.000 | 65 | 2806 | 17 |
+| C_size5_V1_volon | -20.398 | -23.393 | -43.792 | 339.9 | 5 | 11 | -49.021 | +4.693 | 347.5 | -5.000 | 64 | 2825 | 15 |
+| C_size10_V1_volon | -35.929 | -35.663 | -71.592 | 716.1 | 6 | 10 | -83.265 | +10.598 | 674.1 | -9.999 | 66 | 2956 | 16 |
+
+### Findings
+* **Churn is fixed.** C ideal fell from 833 to 171 requests per market-hour.
+  Under V1, C makes 86–106 requests per market-hour against 99–135 for A.
+  C is now no heavier on the request budget than the existing controller.
+* **Positive economics only partly survive realistic limits.** The full C
+  with hysteresis under V1 made:
+  * +0.06 with the vol pause off (TEST +0.025);
+  * +0.44 with the vol pause on (TEST −0.06);
+  * at V2, +0.06 and −0.11.
+
+  That is still about $1.7–2.3 better than A (−1.6 / −1.9) under the same
+  limits, but it is roughly break-even, not a demonstrated edge. The 0–1
+  sample of latency costs C most of its ideal pair cash: placements are
+  deferred and filled after cancel 10–21 times.
+* **Attribution of C vs A under V1 with hysteresis** (vol pause off / on):
+
+  | component | pause off | pause on |
+  |---|---|---|
+  | C − A total | +1.67 | +2.35 |
+  | avoided residual loss (residual C − A) | +1.56 | +1.76 |
+  | locked-payoff / pair cash (C − A) | −0.05 | +0.15 |
+  | adaptive sizing (C − C with fixed clip qty) | −0.04 | +0.00 |
+  | side selection (C − C restricted to legacy fav/pairing sides) | −0.26 | +0.05 |
+
+  Almost the entire gain is **avoided residual loss**, which means not
+  building the one-sided inventory the controller builds. Adaptive sizing
+  is neutral. Generating bids on sides the legacy rule would not quote is
+  neutral to negative.
+* **The best variant is C with legacy side selection (`favonly`), V1:**
+
+  | pause | FIT | TEST | total | failed sequences | worst market |
+  |---|---|---|---|---|---|
+  | off | +0.23 | +0.09 | +0.32 | 2 | −0.16 |
+  | on | +0.32 | +0.07 | +0.39 | 0 | +0.00 |
+
+  It is the only configuration positive on both FIT and TEST under both
+  pause settings with realistic limits. It is exposed as
+  `PMUS_L5_PAYOFF_ACTIVE_SIDES=legacy`.
+* **Order size.** This is sim-only: residual cap 1× and per-market cap 12×
+  the order size, with production limits untouched. Results get **worse,
+  not better**, with size:
+
+  | order size | C | A |
+  |---|---|---|
+  | $1 | −2.8 / −3.6 | −1.7 / −0.9 |
+  | $5 | −26 / −44 | −8.6 / −4.3 |
+  | $10 | −52 / −72 | −17 / −8.5 |
+
+  Larger clips fill deeper into adverse moves, and the residual losses
+  scale super-linearly while pair cash scales sub-linearly. Fills and
+  profitability are **not** linear in size. Nothing supports sizing up.
+
+### Release candidate (disarmed) and the bounded validation proposed for approval
+The flags are default OFF and nothing is armed. If approved after the taker
+campaign ends, the validation is:
+
+* `PMUS_L5_PAYOFF=1 PMUS_L5_PAYOFF_ACTIVE=1 PMUS_L5_PAYOFF_ACTIVE_SIDES=legacy`
+* `PMUS_L5_PAYOFF_RISK=0.02 PMUS_L5_PAYOFF_AS_USD=0.01`
+* the existing simple best-bid profile with the vol pause on;
+* every existing limit unchanged: $1 residual cap, $12 per market, 0.97
+  pair cap, price band, loss stops;
+* the production clip (not $1+);
+* one market, maker-only, no taker, no automatic relaunch;
+* settlement-audited, with labels simulated → submitted → filled →
+  settled → realized.
+
+**Stop rules:** the first settled loss beyond −$0.50, any cap breach, or
+request deferrals above 20% of placements.

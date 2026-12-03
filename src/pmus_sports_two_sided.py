@@ -2778,6 +2778,12 @@ L5_PAYOFF = os.getenv("PMUS_L5_PAYOFF", "0").strip() == "1"
 # legacy_refusal=...), never silently overridden for any limit: the pair
 # cap, campaign caps, price band, pauses and final_gate all still apply.
 L5_PAYOFF_ACTIVE = os.getenv("PMUS_L5_PAYOFF_ACTIVE", "0").strip() == "1"
+# PMUS_L5_PAYOFF_ACTIVE_SIDES: "all" (default) or "legacy" -- generate
+# only on the favourite side or a side pairing held inventory (the legacy
+# side selection; the payoff still sets price, size and repricing). The
+# 3 Dec replay with request limits / latency favoured "legacy".
+L5_PAYOFF_ACTIVE_SIDES = os.getenv("PMUS_L5_PAYOFF_ACTIVE_SIDES",
+                                   "all").strip().lower()
 
 
 def l5_brain_config() -> Dict[str, Any]:
@@ -20097,6 +20103,11 @@ class Engine:
                 if safety.get(side) or (lad is not None
                                         and side == lad["side"]):
                     continue
+                if L5_PAYOFF_ACTIVE_SIDES == "legacy":
+                    oth = "NO" if side == "YES" else "YES"
+                    if side != mk.get("acq_fav") and not \
+                            D(str(mk["pos"][oth])) > D(str(mk["pos"][side])):
+                        continue
                 px0 = D(str(touch[side]))
                 prices = [px0 - k * tick for k in range(5)]
                 prices = [p for p in prices

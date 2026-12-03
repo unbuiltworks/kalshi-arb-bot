@@ -296,3 +296,23 @@ def test_active_touch_move_keeps_queue(bb, monkeypatch, capsys):
     assert not cancels, [(r["reason"], r["px"]) for r in cancels]
     assert any(o.get("open") and o["px"] == placed[0]["px"]
                for o in mk["orders"].values())
+
+
+def test_active_legacy_sides_only_favourite_or_pairing(bb, monkeypatch):
+    e, v, box = bb
+    _active(monkeypatch)
+    monkeypatch.setattr(M, "L5_PAYOFF_ACTIVE_SIDES", "legacy")
+    mk = e.b.m(SLUG)
+    mk["pos"] = {"YES": "0", "NO": "0"}
+    mk["cost"] = {"YES": "0", "NO": "0"}
+    mk["acq_fav"] = "YES"
+    prob = dict(WIDE_YES, p=D("0.50"), lo=D("0.49"), hi=D("0.51"))
+    args = ({"YES": D("0.44"), "NO": D("0.44")},
+            {"YES": D("0.56"), "NO": D("0.56")}, D("0.01"),
+            {"YES": None, "NO": None}, None, {"min_qty": "0.01"})
+    out = e._payoff_active(SLUG, mk, prob, *args)
+    assert "NO" not in out
+    mk["pos"] = {"YES": "1", "NO": "0"}        # NO now pairs held YES
+    mk["cost"] = {"YES": "0.44", "NO": "0"}
+    out = e._payoff_active(SLUG, mk, prob, *args)
+    assert "NO" in out
