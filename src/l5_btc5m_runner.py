@@ -895,6 +895,77 @@ def _own_not_in_lifetime(own: Any, risk: Mapping[str, Any],
             "owner_attested_not_this_lane": attested}
 
 
+#: A ONE-TIME, CAMPAIGN-SCOPED ALLOWANCE PAST THE ACCOUNT'S CUMULATIVE LOSS
+#: CEILING (owner authorization 2026-12-03). The ceiling itself, the
+#: lifetime figure and every historical loss are untouched; sports reads
+#: its own ceiling and is unaffected. The owner's document freezes the
+#: combined lifetime figure at issuance (`anchor_lifetime_usd`) and names
+#: the campaign; while it is valid, the cumulative check reads "no more than
+#: `allowance_usd` lost below the frozen figure" instead of refusing. It
+#: cannot replenish: the anchor never moves, a loss spent stays spent, and a
+#: new campaign needs a new document from the owner.
+CEILING_ALLOWANCE_ENV = "L5_BTC5M_CEILING_ALLOWANCE"
+CEILING_ALLOWANCE_MAX_USD = D("0.60")
+CEILING_ALLOWANCE_MAX_LIFE_S = 3 * 3600.0
+
+
+def ceiling_allowance(life_all: Decimal, now: dt.datetime,
+                      env: Optional[Mapping[str, str]] = None
+                      ) -> Dict[str, Any]:
+    """ok True with `room_usd` when the owner's allowance admits this
+    moment; otherwise ok False with why. Never raises; anything unreadable
+    refuses."""
+    e = os.environ if env is None else env
+
+    def no(why: str, **kw: Any) -> Dict[str, Any]:
+        return dict(kw, ok=False, why=why)
+
+    raw = e.get(CEILING_ALLOWANCE_ENV)
+    if raw is None or not str(raw).strip():
+        return no("NOT_SET")
+    try:
+        doc = json.loads(raw)
+        halt = json.loads(e.get(X.CAMPAIGN_LOSS_HALT_ENV) or "null")
+    except (TypeError, ValueError):
+        return no("UNREADABLE")
+    if not isinstance(doc, Mapping) or not isinstance(halt, Mapping):
+        return no("UNREADABLE")
+    cid = doc.get("campaign_id")
+    anchor, amt = _dec(doc.get("anchor_lifetime_usd")), \
+        _dec(doc.get("allowance_usd"))
+    try:
+        issued = dt.datetime.fromisoformat(
+            str(doc.get("issued_utc")).replace("Z", "+00:00"))
+        exp = dt.datetime.fromisoformat(
+            str(doc.get("expires_utc")).replace("Z", "+00:00"))
+        if issued.tzinfo is None or exp.tzinfo is None:
+            raise ValueError
+    except (TypeError, ValueError):
+        return no("UNREADABLE")
+    if not isinstance(cid, str) or not cid or anchor is None or amt is None:
+        return no("UNREADABLE")
+    out = {"campaign_id": cid, "anchor_lifetime_usd": str(anchor),
+           "allowance_usd": str(amt), "expires_utc": exp.isoformat()}
+    if cid != halt.get("campaign_id"):
+        return no("NOT_THIS_CAMPAIGN", **out)
+    if not (D(0) < amt <= CEILING_ALLOWANCE_MAX_USD):
+        return no("ALLOWANCE_OUT_OF_RANGE", **out)
+    if anchor > 0:
+        return no("ANCHOR_OUT_OF_RANGE", **out)
+    if not (issued < exp) \
+            or (exp - issued).total_seconds() > CEILING_ALLOWANCE_MAX_LIFE_S:
+        return no("DATES_INCOHERENT", **out)
+    if now < issued:
+        return no("NOT_YET_VALID", **out)
+    if now >= exp:
+        return no("EXPIRED", **out)
+    room = amt - (anchor - life_all)
+    out["room_usd"] = str(room)
+    if room <= 0:
+        return no("ALLOWANCE_SPENT", **out)
+    return dict(out, ok=True, why=None)
+
+
 def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
                  fetch: Optional[Callable[[str], Any]] = None
                  ) -> Dict[str, Any]:
@@ -1006,7 +1077,16 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
     if day_all <= -halt:
         return no("ACCOUNT_DAILY_LOSS_HALT", **out)
     if -life_all >= cum:
-        return no("ACCOUNT_CUMULATIVE_LOSS_CEILING", **out)
+        #: THE ONE CAMPAIGN-SCOPED EXCEPTION (owner authorization
+        #: 2026-12-03). See `ceiling_allowance`. It replaces ONLY this
+        #: check, only for the named campaign, and only down to a frozen
+        #: figure: every other check above and below still runs.
+        _al = ceiling_allowance(life_all, now)
+        out["ceiling_allowance"] = _al
+        if not _al.get("ok"):
+            return no("ACCOUNT_CUMULATIVE_LOSS_CEILING", **out)
+        room = min(halt + day_all, D(_al["room_usd"]))
+        out["loss_room_usd"] = str(room)
     # THE VENUE-EQUITY CONTROLS, IN ADDITION TO THE TWO ABOVE (owner
     # direction 2026-11-20). The 15-minute service enforces a portfolio
     # drawdown limit measured on the venue's own balance; this lane never
