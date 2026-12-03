@@ -1,0 +1,75 @@
+{
+ "all": {
+  "orders": 120,
+  "venue_filled": 54,
+  "tradethrough_filled": 50,
+  "touch_filled": 63,
+  "filled_not_tradethrough": 34,
+  "tradethrough_not_filled": 30,
+  "ratio_venue_to_tradethrough": 1.08,
+  "ratio_venue_to_touch": 0.857
+ },
+ "joined_bid": {
+  "orders": 120,
+  "venue_filled": 54,
+  "tradethrough_filled": 50,
+  "touch_filled": 63,
+  "filled_not_tradethrough": 34,
+  "tradethrough_not_filled": 30,
+  "ratio_venue_to_tradethrough": 1.08,
+  "ratio_venue_to_touch": 0.857
+ },
+ "below_bid": {
+  "orders": 0,
+  "venue_filled": 0,
+  "tradethrough_filled": 0,
+  "touch_filled": 0,
+  "filled_not_tradethrough": 0,
+  "tradethrough_not_filled": 0,
+  "ratio_venue_to_tradethrough": null,
+  "ratio_venue_to_touch": null
+ },
+ "by_window": {
+  "2026-11-20-1420z": {
+   "orders": 18,
+   "venue_filled": 5,
+   "tradethrough_filled": 8,
+   "touch_filled": 8,
+   "filled_not_tradethrough": 1,
+   "tradethrough_not_filled": 4,
+   "ratio_venue_to_tradethrough": 0.625,
+   "ratio_venue_to_touch": 0.625
+  },
+  "2026-11-20-1705z": {
+   "orders": 39,
+   "venue_filled": 20,
+   "tradethrough_filled": 20,
+   "touch_filled": 23,
+   "filled_not_tradethrough": 12,
+   "tradethrough_not_filled": 12,
+   "ratio_venue_to_tradethrough": 1.0,
+   "ratio_venue_to_touch": 0.87
+  },
+  "cpc-btc-updown-5m-2026-11-21-0620z": {
+   "orders": 37,
+   "venue_filled": 17,
+   "tradethrough_filled": 18,
+   "touch_filled": 21,
+   "filled_not_tradethrough": 10,
+   "tradethrough_not_filled": 11,
+   "ratio_venue_to_tradethrough": 0.944,
+   "ratio_venue_to_touch": 0.81
+  },
+  "cpc-btc-updown-5m-2026-11-21-1420z": {
+   "orders": 26,
+   "venue_filled": 12,
+   "tradethrough_filled": 4,
+   "touch_filled": 11,
+   "filled_not_tradethrough": 11,
+   "tradethrough_not_filled": 3,
+   "ratio_venue_to_tradethrough": 3.0,
+   "ratio_venue_to_touch": 1.091
+  }
+ },
+ "caveat": "books are the lane's own step snapshots (~5-8 s apart), not a tape; a touch or trade-through between snapshots is invisible, so model fills are LOWER bounds on both models"
+}

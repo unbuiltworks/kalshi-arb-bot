@@ -59,7 +59,7 @@ sys.path.insert(0, ROOT)
 from src import pmus_fees as FEES  # noqa: E402
 from src import pmus_l5_payoff as PO  # noqa: E402
 
-THETA = D("0.095")
+THETA = D(os.environ.get("PO_THETA", "0.095"))
 TICK = 0.01
 SIDES = ("UP", "DOWN")
 
@@ -185,6 +185,15 @@ class Win:
         self.cost[side] += q * px
         self.cnt["fill_" + kind] += 1
         self.cnt["ct_" + kind + "_x100"] += int(round(q * 100))
+        # acquisition / adverse-selection ledger (x1e4 integers for Counter)
+        r = getattr(self, "_row", None)
+        if r is not None:
+            b_, a_ = book(r, side)
+            mid = (b_ + a_) / 2
+            self.cnt["acq_cost_" + kind + "_x1e4"] += int(round(q * px * 1e4))
+            self.cnt["acq_mid_" + kind + "_x1e4"] += int(round(q * mid * 1e4))
+            self.cnt["acq_pay_" + kind + "_x1e4"] += int(round(
+                q * (1.0 if side == self.y else 0.0) * 1e4))
 
     def avg(self, s):
         return self.cost[s] / self.pos[s] if self.pos[s] > 0 else None
@@ -241,6 +250,7 @@ class Win:
         self.cnt["cancel"] += 1
 
     def fills(self, i, row):
+        self._row = row
         thr = 0.0 if self.c.get("touch") else TICK - 1e-9
         for o in list(self.orders) + [d for d, until in self.dying if until >= i]:
             if o["live"] > i:
@@ -355,7 +365,8 @@ class Win:
                 for o in mine:
                     self.cancel(i, o)
                 continue
-            prices = [round(bid - k * TICK, 2) for k in range(5)]
+            ks = (c["fixk"],) if c.get("fixk") is not None else range(5)
+            prices = [round(bid - k * TICK, 2) for k in ks]
             prices = [x for x in prices if 0.01 <= x <= 0.99 and x < ask
                       and self.pair_ok(side, x)]
             gap = abs(self.pos["UP"] - self.pos["DOWN"]) if reduces else 0.0
