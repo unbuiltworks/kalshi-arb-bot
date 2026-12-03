@@ -2047,7 +2047,15 @@ def _attribution_block(ex: Any, market: Any, settled: Any,
                 except Exception:                              # noqa: BLE001
                     unreadable.append(coid)
         net = row.get("settled_net_usd")
+        #: Report only: what each settlement outcome would pay this
+        #: strategy, net of cost and its own venue fees. Not realized.
+        if_up = D(str(row[C.UP]["qty"])) - D(str(row["cost_total"])) - fee
+        if_dn = D(str(row[C.DOWN]["qty"])) - D(str(row["cost_total"])) - fee
         out[who] = {
+            "payoff_if_up_usd": str(if_up),
+            "payoff_if_down_usd": str(if_dn),
+            "win_win": bool(if_up > 0 and if_dn > 0),
+            "locked_floor_usd": str(min(if_up, if_dn)),
             "filled_qty": str(row["filled_qty"]),
             "cost_total_usd": str(row["cost_total"]),
             "up_qty": str(row[C.UP]["qty"]),
