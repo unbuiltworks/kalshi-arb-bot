@@ -243,3 +243,116 @@ def test_sizing_env(monkeypatch):
     for v, want in (("", False), ("x", False), ("1", True), ("on", True)):
         monkeypatch.setenv(X.STRADDLE_PAYOFF_SIZING_ENV, v)
         assert X.straddle_payoff_sizing() is want
+
+
+# ------------------- pre-deployment demonstrations (owner, 2026-12-03)
+def _outcomes(up_q, up_c, dn_q, dn_c):
+    c = D(up_c) + D(dn_c)
+    return D(up_q) - c, D(dn_q) - c
+
+
+def test_demo_quantity_rises_above_the_opening_clip_when_optimal():
+    #: UP 0.30 held for 0.12 (avg 0.40); DOWN bid 0.45. Opening clip at
+    #: 0.45 is 0.05/0.45 -> 0.11 contracts; the max-min win-win quantity is
+    #: 0.30 (equalise), which fits the $0.30 side cap ($0.135).
+    held = inv("0.30", "0.12")
+    r = decide(held, "0.54", "0.55", t=40.0, **SZ)
+    dn = legs(r, C.DOWN)
+    assert dn, r["why"]
+    q, px = D(str(dn[0]["qty"])), D(str(dn[0]["price"]))
+    clip = (D("0.05") / px).quantize(D("0.01"), rounding="ROUND_FLOOR")
+    assert q == D("0.30") and q > clip
+    up, down = _outcomes("0.30", D("0.12"), q, q * px)
+    assert up > 0 and down > 0 and min(up, down) == D("0.0450")
+
+
+def test_demo_quantity_shrinks_to_the_cap_room_never_above():
+    #: same position but DOWN already holds $0.25 of cost: only $0.05 of
+    #: side room is left -> quantity cut to fit, cap not raised
+    held = inv("0.60", "0.24", "0.10", "0.025")
+    r = decide(held, "0.54", "0.55", t=40.0, **SZ)
+    for o in legs(r, C.DOWN):
+        assert D("0.025") + D(str(o["qty"])) * D(str(o["price"])) <= D("0.30")
+
+
+def test_demo_recalculates_after_a_partial_fill():
+    #: after 0.12 of the 0.30 DOWN order filled, the next decision wants
+    #: only the remaining 0.18 -- not another 0.30
+    held = inv("0.30", "0.12", "0.12", "0.054")
+    r = decide(held, "0.54", "0.55", t=45.0, **SZ)
+    dn = legs(r, C.DOWN)
+    assert dn and D(str(dn[0]["qty"])) == D("0.18")
+
+
+def test_demo_accounts_for_outstanding_orders():
+    #: a DOWN completion of 0.30 is already resting at 0.44: a further
+    #: DOWN order must not over-complete. Every fill state of the resting
+    #: order is checked, so the new quantity keeps both outcomes > 0 even
+    #: if the resting one fills too.
+    held = inv("0.30", "0.12")
+    resting = [{"id": "r1", "side": C.DOWN, "price": D("0.44"),
+                "qty": D("0.30"), "age_s": 5.0, "reason": "STRADDLE_LEG"}]
+    i = {C.UP: (D("0.30"), D("0.12")), C.DOWN: (D("0"), D("0"))}
+    res = C.win_win_quantity(i, C.DOWN, D("0.45"), D("0"),
+                             [{"side": C.DOWN, "price": D("0.44"),
+                               "qty": D("0.30")}], D("1"), D("0.01"))
+    if res is not None:
+        q = res["qty"]
+        up, dn = _outcomes("0.30", D("0.12"), D("0.30") + q,
+                           D("0.132") + q * D("0.45"))
+        assert up > 0 and dn > 0
+    r = decide(held, "0.54", "0.55", t=40.0, resting=resting, **SZ)
+    for o in legs(r, C.DOWN):
+        assert D(str(o["qty"])) <= D("0.30")
+
+
+def test_demo_includes_fees():
+    #: a taker fee per contract narrows the win-win set and lowers the
+    #: guaranteed outcome relative to the same maker price
+    i = {C.UP: (D("0.30"), D("0.12")), C.DOWN: (D("0"), D("0"))}
+    mk = C.win_win_quantity(i, C.DOWN, D("0.50"), D("0"), [], D("1"), D("0.01"))
+    fee = D("0.11") * D("0.50") * D("0.50")
+    tk = C.win_win_quantity(i, C.DOWN, D("0.50"), fee, [], D("1"), D("0.01"))
+    assert mk is not None and tk is not None
+    assert tk["worst_after"] < mk["worst_after"]
+    #: at 0.58 + fee the pair no longer locks
+    assert C.win_win_quantity(i, C.DOWN, D("0.58"),
+                              D("0.11") * D("0.58") * D("0.42"),
+                              [], D("1"), D("0.01")) is None
+
+
+def test_demo_preserves_locked_profit():
+    #: locked: UP 0.30 / DOWN 0.30 for 0.252 -> both outcomes +0.048. A
+    #: further UP leg may not reduce the guaranteed +0.048.
+    i = {C.UP: (D("0.30"), D("0.12")), C.DOWN: (D("0.30"), D("0.132"))}
+    r = C.win_win_quantity(i, C.UP, D("0.40"), D("0"), [], D("1"), D("0.01"))
+    assert r is None or r["worst_after"] >= r["worst_before"]
+    held = inv("0.30", "0.12", "0.30", "0.132")
+    out = decide(held, "0.40", "0.41", t=60.0, **SZ)
+    for o in legs(out):
+        s, q, px = o["side"], D(str(o["qty"])), D(str(o["price"]))
+        uq = D("0.30") + (q if s == C.UP else 0)
+        dq = D("0.30") + (q if s == C.DOWN else 0)
+        up, dn = _outcomes(uq, D("0.12"), dq, D("0.132") + q * px)
+        assert min(up, dn) >= D("0.048")
+
+
+def test_demo_executor_folds_fees_into_cost_only_when_sizing_is_on(monkeypatch):
+    class Fake:
+        _ledger = {"inventory": {"m": {"UP": {"qty": "0.30", "cost": "0.12"}}},
+                   "orders": {"a": {"market": "m", "side": "UP",
+                                    "filled_qty": "0.30", "price": "0.40",
+                                    "post_only": False, "venue_fees": None},
+                              "b": {"market": "m", "side": "UP",
+                                    "filled_qty": "0.10", "price": "0.40",
+                                    "post_only": True}}}
+    Fake.inventory = X.Btc5mExecutor.inventory
+    Fake.fees_paid = X.Btc5mExecutor.fees_paid
+    f = Fake()
+    monkeypatch.delenv(X.STRADDLE_PAYOFF_SIZING_ENV, raising=False)
+    assert f.inventory("m")["UP"]["cost"] == D("0.12")
+    monkeypatch.setenv(X.STRADDLE_PAYOFF_SIZING_ENV, "1")
+    #: 0.11 * 0.30 * 0.40 * 0.60 = 0.00792 -> ceiling to the cent = 0.01
+    assert f.inventory("m")["UP"]["cost"] == D("0.13")
+    f._ledger["orders"]["a"]["venue_fees"] = "0.02"   # venue's own figure wins
+    assert f.inventory("m")["UP"]["cost"] == D("0.14")

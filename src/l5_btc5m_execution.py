@@ -1992,11 +1992,42 @@ class Btc5mExecutor:
         return ("REPLACE" if replaced else "OPEN"), False
 
     def inventory(self, market: str) -> Dict[str, Dict[str, Decimal]]:
-        """{side: {"qty", "cost"}} for one market, from OUR fills only."""
+        """{side: {"qty", "cost"}} for one market, from OUR fills only.
+
+        With dynamic payoff sizing on, each side's cost ALSO carries the
+        fees paid on it: the venue's reported commission where it gave one,
+        else -- for a filled crossing order -- the fee at the venue's
+        coefficient (floor 0.11) rounded UP to the cent. Higher cost only
+        ever makes the win-win test stricter."""
         legs = self._ledger["inventory"].get(market) or {}
-        return {side: {"qty": D(str((legs.get(side) or {}).get("qty", "0"))),
-                       "cost": D(str((legs.get(side) or {}).get("cost", "0")))}
-                for side in C.SIDES}
+        out = {side: {"qty": D(str((legs.get(side) or {}).get("qty", "0"))),
+                      "cost": D(str((legs.get(side) or {}).get("cost", "0")))}
+               for side in C.SIDES}
+        if straddle_payoff_sizing():
+            for side, fee in self.fees_paid(market).items():
+                out[side]["cost"] += fee
+        return out
+
+    def fees_paid(self, market: str) -> Dict[str, Decimal]:
+        """Fees on our filled orders in `market`, per side (see above)."""
+        coef = taker_fee_coef_floor() or D("0.11")
+        out = {side: ZERO for side in C.SIDES}
+        for r in self._ledger["orders"].values():
+            if r.get("market") != market or r.get("side") not in out:
+                continue
+            q = _dec(r.get("filled_qty")) or ZERO
+            if q <= 0:
+                continue
+            f = _dec(r.get("venue_fees"))
+            if f is None or f < 0:
+                if r.get("post_only") is False:
+                    px = _dec(r.get("price")) or ZERO
+                    f = (coef * q * px * (D("1") - px)).quantize(
+                        CENT, rounding="ROUND_CEILING")
+                else:
+                    f = ZERO
+            out[r["side"]] += f
+        return out
 
     def held_lots(self, market: str, side: str) -> List[tuple]:
         """Filled LOTS on one side as (price, qty), DEAREST FIRST.

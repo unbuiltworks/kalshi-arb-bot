@@ -1344,7 +1344,66 @@ def win_win_range(inv, side, price, fee_per_ct=ZERO):
     return {"xmin": xmin, "xmax": xmax, "xstar": xstar}
 
 
-def payoff_quantity(side, price, inv, bid, ask, params, max_qty, taker=False):
+def _ww_outcomes(inv, extra):
+    """(UP wins, DOWN wins) P&L of `inv` plus the (side, px, qty) buys."""
+    q = {UP: inv[UP][0], DOWN: inv[DOWN][0]}
+    c = inv[UP][1] + inv[DOWN][1]
+    for s_, px_, q_ in extra:
+        q[s_] += q_
+        c += px_ * q_
+    return q[UP] - c, q[DOWN] - c
+
+
+def win_win_quantity(inv, side, price, fee_per_ct, resting, max_qty, step):
+    """The max-min WIN-WIN quantity of a new BUY of `side` at `price`,
+    judged at EVERY fill state of our own resting buys (each filled or not;
+    the outcomes are linear in each order's filled fraction, so the worst
+    partial fill is one of these vertices). Both outcomes must be > 0 at
+    every vertex, and never below what the position already guarantees
+    when it is locked. Returns {"qty","worst_before","worst_after",
+    "vertices"} or None."""
+    rest = [(o["side"], o["price"], o["qty"]) for o in resting
+            if o["side"] in SIDES]
+    if len(rest) > 8:
+        return None
+    subsets = [[r for j, r in enumerate(rest) if m >> j & 1]
+               for m in range(1 << len(rest))]
+    k = price + fee_per_ct
+
+    def worst(x):
+        return min(min(_ww_outcomes(inv, sub + [(side, k, x)]))
+                   for sub in subsets)
+
+    w0 = worst(ZERO)
+    floor = w0 if w0 > ZERO else ZERO
+    cands = {max_qty}
+    for sub in subsets:
+        up, dn = _ww_outcomes(inv, sub)
+        mine, oth = (up, dn) if side == UP else (dn, up)
+        if ONE - k > ZERO:
+            cands.add(-mine / (ONE - k))
+        if k > ZERO:
+            cands.add(oth / k)
+        cands.add((oth - mine))                 # equalisation point
+    best = None
+    for x0 in cands:
+        for x in (x0 - step, x0, x0 + step):
+            x = min(_floor_to(x, step), _floor_to(max_qty, step))
+            if x <= ZERO:
+                continue
+            w = worst(x)
+            if w <= ZERO or w < floor:
+                continue
+            if best is None or w > best[1] or (w == best[1] and x < best[0]):
+                best = (x, w)
+    if best is None:
+        return None
+    return {"qty": best[0], "worst_before": w0, "worst_after": best[1],
+            "vertices": len(subsets)}
+
+
+def payoff_quantity(side, price, inv, bid, ask, params, max_qty, taker=False,
+                    resting=()):
     """The dynamic quantity of the next leg on `side` at `price`, or None.
     Returns {"qty", "why", ...}: WIN_WIN (both outcomes made > 0, max-min
     quantity), PAYOFF_ADD (payoff-module accumulation, locked profit fully
@@ -1359,21 +1418,23 @@ def payoff_quantity(side, price, inv, bid, ask, params, max_qty, taker=False):
     def fl(x):
         return (x / step).to_integral_value(rounding=ROUND_FLOOR) * step
 
-    ww = win_win_range(inv, side, price, fee)
+    ww = win_win_quantity(inv, side, price, fee, resting, mq, step)
     if ww is not None:
-        x = fl(min(ww["xstar"], mq))
-        if x > ZERO and x >= ww["xmin"]:
-            return {"qty": x, "why": "WIN_WIN", "xmin": str(ww["xmin"]),
-                    "xmax": str(ww["xmax"]), "xstar": str(ww["xstar"])}
+        return {"qty": ww["qty"], "why": "WIN_WIN",
+                "worst_before": str(ww["worst_before"]),
+                "worst_after": str(ww["worst_after"]),
+                "vertices": ww["vertices"], "fee_per_ct": str(fee)}
     mid_up = (bid + ask) / 2
     mid = mid_up if side == UP else ONE - mid_up
     edge = mid - price - _dec(params.straddle_payoff_as)
     pos = {"YES": inv[UP][0], "NO": inv[DOWN][0]}
     cost = {"YES": inv[UP][1], "NO": inv[DOWN][1]}
+    _ahead = [("YES" if o["side"] == UP else "NO", o["price"], o["qty"])
+              for o in resting if o["side"] in SIDES]
     r = PO.buy_plan(pos, cost, "YES" if side == UP else "NO", price, mq, edge,
                     {"risk": _dec(params.straddle_payoff_risk), "open_risk": ZERO,
                      "keep": ONE, "hedge_max_cost": D("0.02"), "min_gain": ZERO},
-                    step=step)
+                    step=step, ahead=_ahead)
     q = r.get("qty")
     if q is not None and q > ZERO and (r.get("dj") or ZERO) > ZERO:
         return {"qty": fl(q), "why": "PAYOFF_ADD", "plan": r.get("why")}
@@ -2037,8 +2098,15 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                         _sroom = (_side_cap - _committed[side]) if _side_cap > 0 \
                             else room
                         _mq = min(_sroom, room) / r_side if r_side > 0 else ZERO
-                        _pq = payoff_quantity(side, r_side, inv, bid, ask,
-                                              params, _mq)
+                        _pq = payoff_quantity(
+                            side, r_side, inv, bid, ask, params, _mq,
+                            resting=[o for o in rest
+                                     if o["id"] not in {
+                                         c_["id"] for c_ in want
+                                         if c_.get("op") == "CANCEL"}]
+                            + [{"side": o["side"], "price": o["price"],
+                                "qty": o["qty"]} for o in want
+                               if o.get("op", "PLACE") == "PLACE"])
                         _sizing[side] = {k: str(v) for k, v in _pq.items()}
                         if _pq["qty"] is None or _pq["qty"] < min_qty:
                             why_s = "PAYOFF_NO_QUANTITY"
