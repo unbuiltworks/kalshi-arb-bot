@@ -174,6 +174,12 @@ class PMkt(B.Mkt):
         if self._raw:
             self._live = new
             return
+        if getattr(self, "_protect", False):
+            # engine scope: the payoff reconcile branch runs before the
+            # legacy side / admission cancels, so they never touch its bids
+            ids0 = {id(o) for o in new}
+            new += [o for o in self._live if o["kind"] == "payoff"
+                    and id(o) not in ids0]
         ids = {id(o) for o in new}
         for o in self._live:
             if id(o) not in ids and o["qty"] - o["filled"] > 1e-9:
@@ -349,7 +355,11 @@ class PMkt(B.Mkt):
     def maker_pass(self, s, prob, pause, rate_h):
         self._prob = prob
         self._pause = pause
-        return super().maker_pass(s, prob, pause, rate_h)
+        self._protect = bool(self.c.get("engine_scope")) and prob is not None
+        try:
+            return super().maker_pass(s, prob, pause, rate_h)
+        finally:
+            self._protect = False
 
     # ---- hedges: B.Mkt.hedges with the tick and the payoff hook
     def hedges(self, s, touch, cross):
@@ -395,6 +405,13 @@ class PMkt(B.Mkt):
 
     # ---- C: ACTIVE payoff-driven order generation (both sides)
     def active(self, s, touch, cross):
+        saved, self._protect = getattr(self, "_protect", False), False
+        try:
+            return self._active(s, touch, cross)
+        finally:
+            self._protect = saved
+
+    def _active(self, s, touch, cross):
         c = self.c
         TK = self.tick
         prob = getattr(self, "_prob", None)
