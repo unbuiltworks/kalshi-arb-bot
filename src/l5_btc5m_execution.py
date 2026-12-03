@@ -1971,7 +1971,12 @@ class Btc5mExecutor:
                 if isinstance(rec, Mapping) else None
             if when is None or pnl is None:
                 return None
-            out[str(market)] = {"at": when, "pnl": pnl}
+            out[str(market)] = {"at": when, "pnl": pnl,
+                                #: read by the campaign reconciliation:
+                                #: None when the row does not carry them
+                                "residual_qty": _dec(rec.get("residual_qty")),
+                                "cost_basis": rec.get("cost_basis"),
+                                "provisional": rec.get("provisional")}
         return out
 
     def _order_class(self, market: str, side: str, qty: Decimal) -> tuple:

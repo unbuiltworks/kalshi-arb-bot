@@ -40,6 +40,7 @@ import threading
 import time
 import urllib.request
 from decimal import Decimal, InvalidOperation
+from src import l5_origin as ORIGIN
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from src import l5_venue_constraints as VC
@@ -730,7 +731,7 @@ def campaign_reconciliation(own: Any, risk: Mapping[str, Any],
     booked = pub.get("results") if isinstance(pub, Mapping) else None
     readable = isinstance(booked, Mapping) and str(pub.get("utc_day")) \
         == str(risk.get("utc_day"))
-    due, waiting, bad = [], [], {}
+    due, waiting, bad, flat = [], [], {}, []
     for m in sorted(by):
         at = (hist.get(m) or {}).get("at") if isinstance(
             hist.get(m), Mapping) else None
@@ -747,6 +748,17 @@ def campaign_reconciliation(own: Any, risk: Mapping[str, Any],
             bad[m] = "ACCOUNT_RESULTS_NOT_PUBLISHED"
             continue
         b = _dec(booked.get(m)) if m in booked else None
+        if b is None and _flat_at_venue_not_a_loss(hist.get(m), by[m]):
+            #: MATCHED AND NOT A LOSS (live 2026-12-03, 2005z). The venue
+            #: nets UP (buy YES) against DOWN (sell YES), so a fully
+            #: matched window is a FLAT row there; the account service
+            #: retires only rows it sees drift on, so it can never book
+            #: one. With no residual and a result >= 0 there is no loss
+            #: for its ledger to contain, and the loss figure adds
+            #: min(0, o) = 0 for it either way. Anything else missing
+            #: still fails closed.
+            flat.append(m)
+            continue
         if b is None:
             bad[m] = "NOT_IN_THE_ACCOUNT_LEDGER"
         elif abs(b - by[m]) > CAMPAIGN_RECON_TOLERANCE_USD:
@@ -754,8 +766,27 @@ def campaign_reconciliation(own: Any, risk: Mapping[str, Any],
     return {"ok": not bad, "why": None if not bad else
             "CAMPAIGN_LEDGER_NOT_RECONCILED",
             "checked": due, "within_grace": waiting, "failed": bad,
+            "matched_flat_not_booked": flat,
             "grace_s": grace,
             "tolerance_usd": str(CAMPAIGN_RECON_TOLERANCE_USD)}
+
+
+def _flat_at_venue_not_a_loss(row: Any, own_pnl: Any) -> bool:
+    """True only for a settled row that is FULLY MATCHED (residual 0), not
+    provisional, on an authenticated cost basis, with a result >= 0 that
+    agrees with the lane's own figure. Anything unreadable is False."""
+    if not isinstance(row, Mapping):
+        return False
+    r = row.get("residual_qty")
+    p = _dec(row.get("pnl"))
+    o = _dec(own_pnl)
+    if not isinstance(r, Decimal) or r != 0 or p is None or o is None:
+        return False
+    if row.get("provisional") is not False:
+        return False
+    if row.get("cost_basis") != ORIGIN.BASIS_AUTHENTICATED:
+        return False
+    return p >= 0 and o >= 0 and p == o
 
 
 NOT_THIS_LANE_ENV = "L5_BTC5M_NOT_THIS_LANE_MARKETS"
