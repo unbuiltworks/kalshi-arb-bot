@@ -592,6 +592,11 @@ class Win:
             if c["policy"] == "A":
                 if row[0] < 270:
                     self.straddle(i, row)
+            elif c["policy"] == "AC" and not any(v > 0 for v in self.pos.values()):
+                # C: the original straddle's acquisition, unchanged, until
+                # the first fill; the payoff brain manages everything after
+                if row[0] < 270:
+                    self.straddle(i, row)
             else:
                 self.active(i, row)
                 if self.c.get("exit") and not queue:
