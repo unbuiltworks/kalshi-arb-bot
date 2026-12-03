@@ -166,6 +166,7 @@ class Win:
         self.cnt = collections.Counter()
         self.cap_s = 0.0
         self.lock_cycles = 0
+        self.entered = False
         self._lk = False
         self.peak_inv = 0.0
 
@@ -348,9 +349,63 @@ class Win:
             if 0.01 <= px <= 0.99 and px < book(row, side)[1]:
                 self.place(i, side, px, q, kind)
 
+    def entry(self, i, row):
+        """FIXED SMALL ENTRY (handoff 2026-12-03): while flat, the first
+        $clip leg follows a fixed rule with no edge gate; once anything has
+        filled, `active` (payoff logic) governs. Rules: early4060 (t<=60 s,
+        side bid in [0.40, 0.60]), underdog (side mid < 0.5), favorite
+        (side mid >= 0.5), simul (both sides). Maker joins the best bid
+        post-only; taker-only lifts the ask once (IOC, real fee)."""
+        c = self.c
+        t = row[0]
+        if t > 270:
+            return
+        rule = c["entry"]
+        elig = []
+        for side in SIDES:
+            bid, ask = book(row, side)
+            mid = (bid + ask) / 2
+            if rule == "early4060":
+                ok = t <= 60 and 0.40 <= bid <= 0.60
+            elif rule == "underdog":
+                ok = mid < 0.5
+            elif rule == "favorite":
+                ok = mid >= 0.5
+            else:
+                ok = True
+            if ok and 0.01 <= bid and ask <= 0.99:
+                elig.append((side, bid, ask))
+        for side, bid, ask in elig:
+            if c.get("exec") == "taker":
+                if self.entered:
+                    return
+                q = round(c["clip_ct"](ask), 2)
+                if q >= 0.01 and self.fits(side, ask, q) and self.subs < 50:
+                    self.subs += 1
+                    self.fees += tfee([(ask, q)], c["fee"])
+                    self.buy(side, ask, q, "entry_taker")
+                    self.entered = True
+                return
+            mine = [o for o in self.orders if o["side"] == side]
+            if mine and abs(mine[0]["px"] - bid) < 1e-9:
+                continue
+            for o in mine:
+                self.cancel(i, o)
+            q = round(c["clip_ct"](bid), 2)
+            if q >= 0.01 and self.fits(side, bid, q):
+                self.place(i, side, bid, q, "entry")
+        for side in SIDES:
+            if side not in [e[0] for e in elig]:
+                for o in [o for o in self.orders if o["side"] == side]:
+                    self.cancel(i, o)
+
     def active(self, i, row):
         c = self.c
         t = row[0]
+        if c.get("entry") and not any(v > 0 for v in self.pos.values()):
+            return self.entry(i, row)
+        if c.get("exec") == "taker":
+            return          # taker-only: no maker orders; IOC completes
         p, cst = self.P()
         st = self.st()
         cfg = c["po_cfg"]
@@ -400,6 +455,7 @@ class Win:
         lat = c.get("lat", 1)
         queue = []
         for i, row in enumerate(self.smp):
+            self._row = row
             if i:
                 dt_ = row[0] - self.smp[i - 1][0]
                 held = sum(self.cost.values()) + sum(
