@@ -148,11 +148,102 @@ class PMkt(B.Mkt):
     """B.Mkt with the payoff hook and the market's own tick."""
 
     def __init__(self, slug, smp, c, settle, tick):
+        # venue mechanics (c["venue"]): request budget + latencies
+        self._live, self._dying, self._raw = [], [], False
+        self._now = smp[0].t if smp else 0.0
+        v = c.get("venue") or {}
+        self.v_rps, self.v_burst = v.get("rps"), v.get("burst", 3.0)
+        self.v_lat_place = v.get("lat_place", 0.0)
+        self.v_lat_cancel = v.get("lat_cancel", 0.0)
+        self.tokens = self.v_burst
+        self.req = collections.Counter()
         super().__init__(slug, smp, c, settle)
         self.tick = tick
         self.po_cnt = collections.Counter()
         self.locked_t = None
         self.min_worst = 0.0
+
+    # ---- venue mechanics: every cancel and placement is a signed request
+    @property
+    def orders(self):
+        return self._live
+
+    @orders.setter
+    def orders(self, new):
+        new = list(new)
+        if self._raw:
+            self._live = new
+            return
+        ids = {id(o) for o in new}
+        for o in self._live:
+            if id(o) not in ids and o["qty"] - o["filled"] > 1e-9:
+                self.req["cancel"] += 1           # critical: never deferred
+                self._spend(1.0)
+                if self.v_lat_cancel > 0:
+                    o["die_at"] = self._now + self.v_lat_cancel
+                    self._dying.append(o)
+        self._live = new
+
+    def _refill(self):
+        if self.v_rps is None:
+            return
+        t = self._now
+        last = getattr(self, "_tlast", t)
+        self.tokens = min(self.v_burst, self.tokens + (t - last) * self.v_rps)
+        self._tlast = t
+
+    def _spend(self, n):
+        if self.v_rps is not None:
+            self._refill()
+            self.tokens -= n
+
+    def pauses(self, s):
+        self._now = s.t
+        return super().pauses(s)
+
+    def place(self, s, side, px, q, kind):
+        if self.v_rps is not None:
+            self._refill()
+            if self.tokens < 1.0:
+                self.req["deferred"] += 1
+                return False
+        ok = super().place(s, side, px, q, kind)
+        if ok:
+            self.req["place"] += 1
+            self._spend(1.0)
+            o = self._live[-1]
+            o["live_at"] = s.t + self.v_lat_place
+            o["kind_payoff"] = kind == "payoff"
+        return ok
+
+    def do_fills(self, s0, s1):
+        """fills with latency: a new order rests only from live_at (queue
+        measured then); a cancelled one can still fill until die_at."""
+        live = [o for o in self._live if o.get("live_at", 0) <= s0.t + 1e-9]
+        for o in live:
+            if o.get("live_at", 0) > 0 and not o.get("_act"):
+                o["_act"] = True
+                if self.v_lat_place > 0:
+                    bk, _t, _x = B.side_book(s0, o["side"])
+                    o["qa"] = next((qq for pp, qq in bk
+                                    if abs(pp - o["px"]) < 1e-9), 0.0)
+        dying = [o for o in self._dying if o["die_at"] > s0.t]
+        allo = self._live
+        self._raw = True
+        try:
+            self._live = live + dying
+            n0 = len(self.fills)
+            super().do_fills(s0, s1)
+            self.req["fills"] += len(self.fills) - n0
+            for o in dying:
+                if o["filled"] > o.get("_f0", 0.0) + 1e-9:
+                    self.req["fill_after_cancel"] += 1
+                    o["_f0"] = o["filled"]
+        finally:
+            self._raw = False
+        self._live = [o for o in allo if o["qty"] - o["filled"] > 1e-9]
+        self._dying = [o for o in dying if o["die_at"] > s1.t
+                       and o["qty"] - o["filled"] > 1e-9]
 
     def _edge(self, prob, side, px):
         if prob is None:
@@ -327,14 +418,47 @@ class PMkt(B.Mkt):
                      if o["side"] == side and o["kind"] != "payoff"
                      and o["qty"] - o["filled"] > 1e-9]
             gap = abs(self.pos["YES"] - self.pos["NO"])
-            mq = D(str(round(max(c["clip"], gap if self.pos[other] > self.pos[side] else 0), 2)))
-            b = PO.best_bid(pos, cost, side, prices,
-                            lambda p_, sd=side: self._edge(prob, sd, float(p_)),
+            clip = c["clip"]
+            if c.get("clip_usd") and prices:
+                clip = round(c["clip_usd"] / float(prices[0]), 2)
+            if c.get("fav_only") and side != self.fav and \
+                    not self.pos[other] > self.pos[side] + 1e-9:
+                # ablation: legacy side selection (favourite or pairing)
+                self.orders = [o for o in self.orders if o not in mine]
+                continue
+            mq = D(str(round(max(clip, gap if self.pos[other] > self.pos[side] else 0), 2)))
+            if c.get("fixed_qty"):
+                mq = D(str(clip))                  # ablation: no adaptive size
+            edge = (lambda p_, sd=side: self._edge(prob, sd, float(p_)))
+            b = PO.best_bid(pos, cost, side, prices, edge,
                             mq, c["po_cfg"], decay="0.5", step="0.01", ahead=ahead)
+            live_mine = [o for o in mine if o not in self._dying]
+            if c.get("hyst") and live_mine:
+                o = live_mine[0]
+                k = max(0, int(round((touch[side] - o["px"]) / TK)) - 2)
+                rt = PO.retain(pos, cost, side, D(str(o["px"])),
+                               D(str(round(o["qty"] - o["filled"], 2))), b,
+                               edge, c["po_cfg"], k_rest=k, step="0.01",
+                               min_dj=str(c.get("min_dj", 0.01)))
+                if rt["keep"]:
+                    other_mine = [x for x in mine if x is not o]
+                    if other_mine:
+                        self.orders = [x for x in self.orders if x not in other_mine]
+                    # the resting bid is still subject to the pair cap
+                    partner = [x["px"] for x in self.orders if x["side"] == other
+                               and x["qty"] - x["filled"] > 1e-9]
+                    if self.pos[other] > self.pos[side] and self.pos[other] > 0:
+                        partner.append(self.avg(other))
+                    if not (partner and o["px"] + max(partner) > 0.97 + 1e-9):
+                        self.po_cnt["hyst_keep"] += 1
+                        continue
+                self.po_cnt["reprice:" + rt["why"]] += 1
             if b is None:
                 self.orders = [o for o in self.orders if o not in mine]
                 continue
             px, q = float(b["px"]), float(b["qty"])
+            if c.get("fixed_qty"):
+                q = clip
             # legacy restrictions this candidate bypasses (reported)
             fav_ok = side == self.fav
             pair_ok = self.pos[other] > self.pos[side] + 1e-9
@@ -402,7 +526,7 @@ class PMkt(B.Mkt):
                  residual_qty=round(abs(self.pos["YES"] - self.pos["NO"]), 4),
                  capital_usd=round(self.cost["YES"] + self.cost["NO"], 4),
                  capital_usd_h=round(self.cap_h, 4), capital_max=round(self.cap_max, 4),
-                 po_cnt=dict(self.po_cnt))
+                 po_cnt=dict(self.po_cnt), req=dict(self.req))
         if self.settle is not None:
             # residual result: the unpaired contracts at settlement against
             # their share of cost (pair cash = trade - residual)
@@ -445,6 +569,43 @@ def build_configs():
     return C
 
 
+# venue mechanics: production signed budget is 1 req/s for the ACCOUNT
+# (shared with reads, cancels and other markets; ~70% used live, 30 Nov);
+# V1 gives one market 0.1 req/s (burst 3), V2 half that. Latencies are
+# applied on 3 s samples: a new bid rests from the NEXT sample with the
+# queue measured then; a cancelled bid can still fill for one more sample.
+V1 = {"rps": 0.10, "burst": 3.0, "lat_place": 1.5, "lat_cancel": 1.5}
+V2 = {"rps": 0.05, "burst": 2.0, "lat_place": 3.0, "lat_cancel": 3.0}
+PICK = dict(payoff=True, active=True, po_as=0.01, po_cfg=pocfg(0.02, hmax=0.02))
+
+
+def build_configs_v2():
+    C = []
+    for tag, pz in (("voloff", P0), ("volon", PV)):
+        C.append(B.cfg("A_existing_ideal_" + tag, **pz))
+        C.append(B.cfg("A_existing_V1_" + tag, venue=V1, **pz))
+        C.append(B.cfg("C_nohyst_ideal_" + tag, **PICK, **pz))
+        C.append(B.cfg("C_nohyst_V1_" + tag, venue=V1, **PICK, **pz))
+        C.append(B.cfg("C_hyst_ideal_" + tag, hyst=True, **PICK, **pz))
+        C.append(B.cfg("C_hyst_V1_" + tag, hyst=True, venue=V1, **PICK, **pz))
+        C.append(B.cfg("C_hyst_V2_" + tag, hyst=True, venue=V2, **PICK, **pz))
+        # attribution ablations (V1, hysteresis)
+        C.append(B.cfg("C_hyst_V1_fixedqty_" + tag, hyst=True, venue=V1,
+                       fixed_qty=True, **PICK, **pz))
+        C.append(B.cfg("C_hyst_V1_favonly_" + tag, hyst=True, venue=V1,
+                       fav_only=True, **PICK, **pz))
+        # order size study (sim-only caps scaled: residual = 1 x order,
+        # per market = 12 x order; production limits untouched)
+        for usd in (1, 5, 10):
+            caps = (12.0 * usd, float(usd))
+            C.append(B.cfg("A_size%d_V1_%s" % (usd, tag), venue=V1,
+                           clip=round(usd / 0.5, 2), caps=caps, **pz))
+            C.append(B.cfg("C_size%d_V1_%s" % (usd, tag), hyst=True, venue=V1,
+                           clip=round(usd / 0.5, 2), clip_usd=usd, caps=caps,
+                           **PICK, **pz))
+    return C
+
+
 SETS = (("FIT_28Nov_CFB_live", lambda: {**load_c("c09"), **load_c("c10")}),
         ("TEST_22Nov_NFL_NBA_live", load_t22),
         ("TEST_29Nov_pregame", load_x29))
@@ -473,9 +634,16 @@ def main():
                                    / max(1, sum(len(v) for v in sel.values())), 3),
             "ticks": dict(collections.Counter(ticks[k] for k in sel))}
     only = os.environ.get("PO_ONLY")
-    for c in build_configs():
+    confs = build_configs_v2() if os.environ.get("PO_V2") else build_configs()
+    caps0 = (B.RN1.PER_MARKET_USD, B.RN1.RESIDUAL_CAP_USD)
+    for c in confs:
         if only and not any(x in c["name"] for x in only.split(",")):
             continue
+        if c.get("caps"):
+            B.RN1.PER_MARKET_USD = D(str(c["caps"][0]))
+            B.RN1.RESIDUAL_CAP_USD = D(str(c["caps"][1]))
+        else:
+            B.RN1.PER_MARKET_USD, B.RN1.RESIDUAL_CAP_USD = caps0
         res_all["configs"][c["name"]] = {}
         for nm, d in data.items():
             res = []
@@ -502,7 +670,12 @@ def main():
                 failed_sequences=sum(1 for r in rows if r.get("residual_pnl", 0) < -1e-9),
                 residual_loss_usd=round(sum(min(0, r.get("residual_pnl", 0)) for r in rows), 4),
                 po_cnt=dict(sum((collections.Counter(r["po_cnt"]) for r in rows),
-                                collections.Counter())))
+                                collections.Counter())),
+                req=dict(sum((collections.Counter(r.get("req") or {}) for r in res),
+                             collections.Counter())))
+            mh = agg.get("market_hours") or 0
+            agg["requests_per_mh"] = round((agg["req"].get("place", 0) +
+                                            agg["req"].get("cancel", 0)) / mh, 1) if mh else None
             agg["per_market"] = [{k: r.get(k) for k in (
                 "slug", "hours", "settle", "maker_fills", "maker_contracts", "trade_pnl",
                 "residual_pnl", "pairs", "residual_qty", "pos", "worst_end", "min_worst",

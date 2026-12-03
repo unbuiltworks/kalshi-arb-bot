@@ -328,3 +328,39 @@ def best_bid(pos: Mapping[str, Any], cost: Mapping[str, Any], side: str,
                     "k": k, "why": r["why"], "locks": r["locks"],
                     "after": r["after"]}
     return best
+
+
+def retain(pos: Mapping[str, Any], cost: Mapping[str, Any], side: str,
+           rest_px: Any, rest_qty: Any, best: Optional[Mapping[str, Any]],
+           edge_fn: Callable[[D], Any], cfg: Mapping[str, Any],
+           k_rest: int = 0, decay: Any = "0.5", step: Any = "0.01",
+           min_dj: Any = "0.01", rel: Any = "0.25",
+           fees: Any = 0) -> Dict[str, Any]:
+    """REPRICE HYSTERESIS for an ACTIVE resting bid (rest_px, remaining
+    rest_qty). Keep it -- and its queue place -- unless the economics
+    MATERIALLY changed:
+      * it no longer adds value at its own price (dj <= 0 / no fair), or
+      * it is now larger than the position wants (excess exposure), or
+      * the best candidate beats it by more than max(min_dj, rel x its
+        own score) (a better price / size worth a lost queue place), or
+      * after fills its remainder is below half of what the position
+        now wants (replenish).
+    A touch move alone never reprices. Returns {"keep", "why"}."""
+    p = _d(rest_px)
+    q = _d(rest_qty)
+    e = edge_fn(p)
+    if e is None:
+        return {"keep": False, "why": "no_fair"}
+    r = buy_plan(pos, cost, side, p, q, e, cfg, step=step, fees=fees)
+    if not r["qty"] or r["qty"] <= 0 or r["dj"] is None or r["dj"] <= 0:
+        return {"keep": False, "why": "no_value_at_rest"}
+    if r["qty"] < q:
+        return {"keep": False, "why": "excess_qty"}
+    sc = r["dj"] * (_d(decay, "0.5") ** int(k_rest))
+    if best is not None:
+        if _d(best["qty"]) > 2 * q and _d(best["px"]) == p:
+            return {"keep": False, "why": "replenish"}
+        gain = _d(best["score"]) - sc
+        if gain > max(_d(min_dj), _d(rel) * sc):
+            return {"keep": False, "why": "materially_better"}
+    return {"keep": True, "why": "economics_unchanged"}

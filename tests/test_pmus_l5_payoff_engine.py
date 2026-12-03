@@ -9,7 +9,7 @@ from src import pmus_rn1_replica as R
 from src import pmus_sports_two_sided as M
 from tests.test_pmus_best_bid_20261130 import PROB, _fill, bb  # noqa: F401
 from tests.test_pmus_best_bid_acq_ladder import _ladder, _levels
-from tests.test_pmus_best_bid_acq_simple import WIDE_YES, _committed
+from tests.test_pmus_best_bid_acq_simple import WIDE_YES, _committed, _simple
 from tests.test_pmus_sports_continuous_controller import (  # noqa: F401
     SLUG, eng, logged, resting)
 
@@ -272,3 +272,27 @@ def test_active_step_market_runs_and_places_through_gates(bb, monkeypatch):
     e.step_market(SLUG)
     for px, qty in _levels(v).items():
         assert px + D("0.50") <= D(str(R.PAIR_CAP)) or px < D("0.48")
+
+
+def test_active_touch_move_keeps_queue(bb, monkeypatch, capsys):
+    """an ACTIVE bid rests; the touch moves up one tick with the fair
+    unchanged: no 'payoff:' cancel (queue place kept)."""
+    e, v, box = bb
+    _simple(monkeypatch, clip="1", min_qty="1")
+    _active(monkeypatch)
+    mk = e.b.m(SLUG)
+    mk["pos"] = {"YES": "0", "NO": "2"}
+    mk["cost"] = {"YES": "0", "NO": "0.90"}
+    box["prob"] = dict(WIDE_YES, p=D("0.50"), lo=D("0.49"), hi=D("0.51"))
+    v.bid, v.ask = D("0.44"), D("0.47")
+    e.step_market(SLUG)
+    placed = [o for o in mk["orders"].values()
+              if o.get("open") and o.get("payoff_active")]
+    assert placed, logged(capsys, "PAYOFF_ACTIVE")
+    v.bid = D("0.45")
+    e.step_market(SLUG)
+    cancels = [r for r in logged(capsys, "BEST_BID_CANCEL")
+               if str(r.get("reason", "")).startswith("payoff:")]
+    assert not cancels, [(r["reason"], r["px"]) for r in cancels]
+    assert any(o.get("open") and o["px"] == placed[0]["px"]
+               for o in mk["orders"].values())

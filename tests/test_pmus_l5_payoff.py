@@ -184,3 +184,43 @@ def test_best_bid_weighs_depth():
     b = PO.best_bid(flat, flat, "YES", ["0.50", "0.49"], edge, 1,
                     dict(CFG, risk=D(0)), step=1)
     assert b["k"] == 0
+
+
+def _edge_c(c):
+    return lambda p: D(c) - D(str(p))
+
+
+def test_retain_ignores_touch_move_without_material_change():
+    flat = {"YES": 0, "NO": 0}
+    cfg = dict(CFG, risk=D(0))
+    best = PO.best_bid(flat, flat, "YES", ["0.51", "0.50"], _edge_c("0.53"),
+                       "0.2", cfg, step="0.01")
+    # resting at 0.50 (one tick behind the new touch 0.51): keep queue
+    r = PO.retain(flat, flat, "YES", "0.50", "0.2", best, _edge_c("0.53"),
+                  cfg, k_rest=1)
+    assert r["keep"]
+
+
+def test_retain_reprices_when_value_gone_or_excess_or_materially_better():
+    flat = {"YES": 0, "NO": 0}
+    cfg = dict(CFG, risk=D(0))
+    assert PO.retain(flat, flat, "YES", "0.50", "0.2", None,
+                     _edge_c("0.49"), cfg)["why"] == "no_value_at_rest"
+    assert PO.retain(flat, flat, "YES", "0.50", "0.2", None,
+                     lambda p: None, cfg)["why"] == "no_fair"
+    # owner example: resting 10 YES @0.30 when only 3 lock -> excess
+    assert PO.retain(POS, COST, "YES", "0.30", 10, None, _edge_c("0.30"),
+                     CFG, step=1)["why"] == "excess_qty"
+    best = {"score": D("1.0"), "qty": D(1), "px": D("0.40")}
+    assert PO.retain(flat, flat, "YES", "0.50", "0.2", best,
+                     _edge_c("0.53"), cfg)["why"] == "materially_better"
+
+
+def test_retain_replenishes_after_partial_fill():
+    pos, cost = {"YES": 0, "NO": 3}, {"YES": 0, "NO": "1.50"}
+    best = PO.best_bid(pos, cost, "YES", ["0.40"], _edge_c("0.40"), 3, CFG,
+                       step=1)
+    assert best["qty"] == 3
+    r = PO.retain(pos, cost, "YES", "0.40", 1, best, _edge_c("0.40"), CFG,
+                  step=1)
+    assert not r["keep"] and r["why"] == "replenish"

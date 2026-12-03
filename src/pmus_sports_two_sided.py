@@ -19145,11 +19145,19 @@ class Engine:
                          cross[s_])
                      for s_ in ("YES", "NO")
                      if s_ != fav_ and (s_ in acq or s_ in pairing)}
-        act = {}
-        if L5_PAYOFF_ACTIVE and L5_PAYOFF and _bb_simple() and prob \
-                and not pause:
+        act, act_none = {}, set()
+        act_on = bool(L5_PAYOFF_ACTIVE and L5_PAYOFF and _bb_simple()
+                      and prob and not pause)
+        if act_on:
             act = self._payoff_active(slug, mk, prob, touch, cross, tick,
                                       safety, lad, spec)
+            # ACTIVE resting bids on a side with no candidate now are
+            # still judged by the hysteresis (kept while they add value)
+            act_none = {o_["side"] for o_ in mk["orders"].values()
+                        if o_.get("open") and o_.get("payoff_active")
+                        and o_["side"] not in act and not safety.get(
+                            o_["side"]) and not (lad is not None and
+                                                 o_["side"] == lad["side"])}
         # reconcile: one resting bid per side keeps its queue place
         stale, keep = [], {}
         opens = sorted(((oid, o) for oid, o in mk["orders"].items()
@@ -19159,11 +19167,15 @@ class Engine:
             side, opx = o["side"], D(str(o["px"]))
             if safety.get(side):
                 why = "safety:" + str(safety[side])
-            elif side in act:
-                if side not in keep and opx == act[side]["px"]:
-                    keep[side] = oid
-                    continue
+            elif side in act or (act_on and side in act_none):
                 why = "payoff:reprice"
+                if side not in keep:
+                    _rt = self._payoff_retain(slug, mk, prob, o, act.get(side),
+                                              touch, tick)
+                    if _rt["keep"]:
+                        keep[side] = oid
+                        continue
+                    why = "payoff:" + _rt["why"]
             elif flipk is not None and side in flipk:
                 if oid in flipk[side]:
                     keep.setdefault(side, oid)
@@ -19414,6 +19426,12 @@ class Engine:
             self.place(slug, side, tg["px"], tg["qty"],
                        "rn1_extend" if tg["role"] == "extend"
                        else "rn1_open")
+            if tg.get("payoff_active"):
+                # tag it so the reprice hysteresis keeps judging it
+                for o_ in mk["orders"].values():
+                    if o_.get("open") and o_["side"] == side and \
+                            D(str(o_["px"])) == D(str(tg["px"])):
+                        o_["payoff_active"] = True
         if lad is not None and lad["add"] and not pause and \
                 lad["side"] not in pend:
             sd = lad["side"]
@@ -20104,6 +20122,36 @@ class Engine:
             return {}
         return out
 
+    def _payoff_retain(self, slug: str, mk: Dict[str, Any], prob: Any,
+                       o: Mapping, best: Any, touch: Mapping,
+                       tick: D) -> dict:
+        """PMUS_L5_PAYOFF_ACTIVE reprice hysteresis (PO.retain): a resting
+        bid keeps its queue place unless its economics materially changed.
+        Errors -> reprice (the legacy behaviour)."""
+        try:
+            from src import pmus_l5_payoff as PO
+            cfg = PO.config(os.environ)
+            side, opx = o["side"], D(str(o["px"]))
+            if best is not None and opx == best["px"]:
+                return {"keep": True, "why": "at_best"}
+            rem = D(str(o["qty"])) - D(str(o.get("filled") or 0))
+
+            def edge(p):
+                n = self._bb_admit(slug, prob, side, p).get("net")
+                return None if n is None else D(str(n)) - cfg["as_usd"]
+            # a resting bid's queue place is worth up to QUEUE_TICKS of
+            # depth: within it the touch moving away costs it no score
+            qt = int(os.getenv("PMUS_L5_PAYOFF_QUEUE_TICKS", "2") or 2)
+            k = max(0, int((D(str(touch[side])) - opx) / tick) - qt) \
+                if tick > 0 else 0
+            return PO.retain(mk["pos"], mk["cost"], side, opx, rem, best,
+                             edge, cfg, k_rest=k, step=BB_QTY_STEP,
+                             min_dj=os.getenv("PMUS_L5_PAYOFF_REPRICE_MIN_USD",
+                                              "0.01"))
+        except Exception as exc:                          # noqa: BLE001
+            log("PAYOFF_ERROR", slug=slug, where="retain", err=repr(exc)[:200])
+            return {"keep": False, "why": "retain_error"}
+
     def _payoff_active_want(self, slug: str, mk: Dict[str, Any], side: str,
                             b: Mapping, join: Mapping, want: dict, q: dict,
                             spec: Mapping) -> None:
@@ -20138,7 +20186,7 @@ class Engine:
                 qty=str(qty), plan_qty=str(b["qty"]), depth_k=b["k"],
                 why=b["why"], locks=bool(b["locks"]), dj=str(b["dj"]),
                 legacy_refusal=legacy, label="simulated/decision only")
-        want[side] = {"px": bpx, "qty": qty,
+        want[side] = {"px": bpx, "qty": qty, "payoff_active": True,
                       "role": "extend" if D(mk["pos"][side]) >
                       D(mk["pos"][other]) else "open"}
 
