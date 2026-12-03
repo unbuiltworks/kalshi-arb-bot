@@ -272,3 +272,28 @@ def test_floor_abs_allows_continued_accumulation_without_touching_floor():
     for q in range(0, int(n["qty"]) + 1):
         pp, cc = PO.after_buy(pos, cost, "NO", "0.40", q)
         assert PO.state(pp, cc)["worst"] >= D(1)
+
+
+def _tfee(fills):
+    return sum(FEES.taker_fee_order(fills), D(0))
+
+
+def test_taker_complete_owner_example_locks_after_fees():
+    # 15 YES @0.45 / 18 NO @0.50: YES asks 0.30 x2, 0.31 x5
+    r = PO.taker_complete(POS, COST, "YES", [("0.30", 2), ("0.31", 5)],
+                          _tfee, 10, step=1)
+    assert r["qty"] == 3 and r["limit"] == D("0.31")
+    assert r["after"]["worst"] > 0
+    assert r["after"]["worst"] == min(r["after"]["pnl_yes"],
+                                      r["after"]["pnl_no"])
+
+
+def test_taker_complete_refuses_when_no_lock_and_respects_depth():
+    # pair too expensive: held NO avg 0.60, YES ask 0.45 -> no lock
+    pos, cost = {"YES": 0, "NO": 2}, {"YES": 0, "NO": "1.20"}
+    r = PO.taker_complete(pos, cost, "YES", [("0.45", 5)], _tfee, 5, step=1)
+    assert r["qty"] == 0 and r["why"] == "no_profitable_lock"
+    # held NO avg 0.40, only 1 YES visible at 0.50: cannot lock 2
+    pos, cost = {"YES": 0, "NO": 2}, {"YES": 0, "NO": "0.80"}
+    r = PO.taker_complete(pos, cost, "YES", [("0.50", 1)], _tfee, 5, step=1)
+    assert r["qty"] == 0

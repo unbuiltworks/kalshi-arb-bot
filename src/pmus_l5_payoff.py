@@ -371,3 +371,72 @@ def retain(pos: Mapping[str, Any], cost: Mapping[str, Any], side: str,
         if gain > max(_d(min_dj), _d(rel) * sc):
             return {"keep": False, "why": "materially_better"}
     return {"keep": True, "why": "economics_unchanged"}
+
+
+def taker_complete(pos: Mapping[str, Any], cost: Mapping[str, Any],
+                   side: str, levels: Iterable, fee_fn: Callable[[list], Any],
+                   max_qty: Any, step: Any = "0.01", min_lock: Any = "0.005",
+                   fees: Any = 0) -> Dict[str, Any]:
+    """TAKER PAYOFF COMPLETION: the IOC BUY of `side` against the visible
+    asks `levels` [(px, qty), best first] that makes BOTH settlement
+    outcomes >= min_lock after its own taker fees (fee_fn(fills) -> USD for
+    the fills list). Pure arithmetic: no fair value is needed, nothing is
+    assumed about later fills. Sized to maximise the worst outcome (the
+    guaranteed P&L), smallest such quantity on ties, never above max_qty.
+    Returns {"qty", "limit", "fills", "fee", "after", "why"}; qty 0 when no
+    quantity locks."""
+    st_step = _d(step, "0.01")
+    p0 = {s: _d(pos.get(s)) for s in SIDES}
+    c0 = {s: _d(cost.get(s)) for s in SIDES}
+    side = "YES" if str(side).upper() == "YES" else "NO"
+    top = _floor_q(_d(max_qty), st_step)
+    lv = [(_d(p), _d(q)) for p, q in levels or () if _d(q) > 0
+          and ZERO < _d(p) < ONE]
+    out = {"qty": ZERO, "limit": None, "fills": [], "fee": ZERO,
+           "after": None, "why": "no_depth"}
+    if top <= 0 or not lv:
+        return out
+
+    def walk(q):
+        fills, left = [], q
+        for p, avail in lv:
+            if left <= 0:
+                break
+            t = min(left, avail)
+            fills.append((p, t))
+            left -= t
+        return fills if left <= 0 else None
+
+    depth = sum(q for _p, q in lv)
+    cands = set()
+    cum = ZERO
+    for _p, q in lv:
+        cum += q
+        cands.add(_floor_q(min(cum, top), st_step))
+    gap = abs(p0["YES"] - p0["NO"])
+    if gap > 0:
+        cands.add(_floor_q(min(gap, top, depth), st_step))
+    cands |= {c - st_step for c in list(cands)}
+    best = None
+    for q in sorted(c for c in cands if ZERO < c <= min(top, depth)):
+        fills = walk(q)
+        if fills is None:
+            continue
+        f = _d(fee_fn(fills))
+        pp, cc = dict(p0), dict(c0)
+        for p, t in fills:
+            pp, cc = after_buy(pp, cc, side, p, t)
+        o = outcomes(pp, cc, _d(fees) + f)
+        w = min(o.values())
+        if w < _d(min_lock):
+            continue
+        if best is None or w > best["w"]:
+            best = {"w": w, "q": q, "fills": fills, "fee": f, "o": o}
+    if best is None:
+        out["why"] = "no_profitable_lock"
+        return out
+    out.update(qty=best["q"], limit=max(p for p, _t in best["fills"]),
+               fills=best["fills"], fee=best["fee"],
+               after={"pnl_yes": best["o"]["YES"], "pnl_no": best["o"]["NO"],
+                      "worst": best["w"]}, why="taker_locks_both_outcomes")
+    return out

@@ -421,3 +421,127 @@ leg risks more than that. Repeating needs new risk capital (re-entry),
 which did not improve results. The next lever is the opening-entry
 decision, not post-lock sizing. RC1 is unaffected and remains the
 validation candidate.
+
+## Maker accumulation / taker payoff completion (replay only)
+
+`PO.taker_complete` is a pure function. Given the visible opposite-side asks,
+it returns the IOC quantity that maximises the guaranteed (worst-outcome)
+P&L. The trade is taken only if both outcomes stay at least +$0.005 after
+the venue taker fee (`pmus_fees.taker_fee_order`). No fair value is used, and
+no later fill is assumed.
+
+The replay decides on every maker pass, after fills and book updates. It
+does the following:
+
+* **Execution.** The IOC executes against the *next* sample's book, one
+  ~3 s sample of latency, at or below the planned limit, with partial fills
+  allowed.
+* **Requests.** Each IOC spends one request from the V1/V2 budget, and is
+  deferred if no token is free.
+* **Limits.** The 0.97 pair-cost cap and every market/residual cap are kept.
+* **Netting.** PMUS netting is outcome-invariant: buying NO against held
+  YES is a YES sell in venue terms, with the same two outcomes.
+* **Rebates.** Maker rebates and the API taker rebate are *not* counted.
+
+Configs, all on top of RC:
+
+* **M**: maker-only completion, with lock opportunities counted in shadow.
+* **T**: taker completion.
+* **T_feeceil**: taker completion with the fee stressed to the exact
+  theta·C·p(1−p) rounded *up* to the cent.
+* **T_V2**: taker completion at half the request budget.
+* **T_lat0**: taker completion at zero latency (an optimistic bound).
+* **A ± taker**: the existing controller with and without taker completion.
+
+All results are simulated, settled replay P&L.
+
+| config | FIT | TEST | net | locked-end mkts | failed | resid loss | pair cash | cap$h | fees | taker orders | filled / partial / no-fill | locked after | lock opportunities (episodes) | deferred | blocked cap/pair |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| M_maker_only_RC_voloff | +0.231 | +0.085 | +0.316 | 6 | 2 | -0.258 | +0.198 | 8.9 | 0.000 | 0 | 0 / 0 / 0 | 0 | 13 | 0 | 0/96 |
+| T_taker_complete_voloff | +0.149 | +0.040 | +0.189 | 13 | 0 | +0.000 | +0.140 | 9.0 | 0.010 | 13 | 13 / 0 / 0 | 13 | 13 | 44 | 0/41 |
+| T_taker_complete_feeceil_voloff | -0.020 | +0.028 | +0.008 | 12 | 1 | -0.156 | +0.115 | 9.0 | 0.090 | 9 | 9 / 0 / 0 | 9 | 10 | 28 | 0/0 |
+| T_taker_complete_V2_voloff | +0.226 | +0.094 | +0.320 | 14 | 0 | +0.000 | +0.252 | 8.8 | 0.010 | 14 | 14 / 0 / 0 | 14 | 14 | 63 | 0/46 |
+| T_taker_complete_lat0_voloff | +0.149 | +0.040 | +0.189 | 13 | 0 | +0.000 | +0.140 | 9.0 | 0.010 | 13 | 13 / 0 / 0 | 13 | 13 | 44 | 0/41 |
+| A_maker_only_V1_voloff | +0.166 | -1.772 | -1.607 | 12 | 5 | -2.185 | +0.300 | 33.5 | 0.000 | 0 | 0 / 0 / 0 | 0 | 17 | 0 | 0/292 |
+| A_taker_complete_V1_voloff | +0.162 | -1.746 | -1.584 | 15 | 4 | -2.027 | +0.371 | 33.6 | 0.030 | 13 | 13 / 0 / 0 | 13 | 16 | 125 | 0/256 |
+| M_maker_only_RC_volon | +0.323 | +0.070 | +0.393 | 5 | 0 | +0.000 | +0.090 | 8.3 | 0.000 | 0 | 0 / 0 / 0 | 0 | 8 | 0 | 0/76 |
+| T_taker_complete_volon | +0.159 | +0.012 | +0.171 | 9 | 0 | +0.000 | +0.096 | 8.4 | 0.000 | 8 | 8 / 0 / 0 | 8 | 8 | 10 | 0/41 |
+| T_taker_complete_feeceil_volon | +0.166 | +0.020 | +0.186 | 9 | 0 | +0.000 | +0.111 | 8.7 | 0.070 | 7 | 7 / 0 / 0 | 7 | 7 | 14 | 0/0 |
+| T_taker_complete_V2_volon | +0.134 | +0.012 | +0.146 | 12 | 0 | +0.000 | +0.146 | 8.2 | 0.010 | 12 | 12 / 0 / 0 | 12 | 12 | 38 | 0/41 |
+| T_taker_complete_lat0_volon | +0.159 | +0.012 | +0.171 | 9 | 0 | +0.000 | +0.096 | 8.4 | 0.000 | 8 | 8 / 0 / 0 | 8 | 8 | 10 | 0/41 |
+| A_maker_only_V1_volon | -0.296 | -1.609 | -1.905 | 7 | 5 | -2.053 | +0.148 | 27.4 | 0.000 | 0 | 0 / 0 / 0 | 0 | 6 | 0 | 0/166 |
+| A_taker_complete_V1_volon | -0.163 | -1.540 | -1.703 | 8 | 4 | -1.891 | +0.189 | 28.4 | 0.030 | 7 | 7 / 0 / 0 | 7 | 7 | 2 | 0/216 |
+
+### Findings
+* **Completion works mechanically.** All 8–14 IOCs per run filled in full,
+  and every one left the market locked. With the 0.2-contract clip and
+  visible depth, latency did not matter: lat0 is identical to one-sample
+  latency.
+* **It removes failed sequences.**
+
+  | metric | RC maker-only | RC + taker completion |
+  |---|---|---|
+  | failed sequences (pause off / on) | 2 / 0 | 0 / 0 |
+  | residual loss (pause off) | −0.26 | 0 |
+  | markets locked at end, V1 | 6 / 5 | 13 / 9 |
+  | markets locked at end, V2 | — | 14 / 12 |
+
+* **It lowers net in this sample.**
+
+  | pause | T, V1 | T, V2 | M (maker-only) |
+  |---|---|---|---|
+  | off | +0.19 | +0.32 | +0.32 |
+  | on | +0.17 | +0.15 | +0.39 |
+
+  Maker-only kept open residuals that happened to settle favourably
+  (net residual about +0.12 / +0.30). Taker completion converts those
+  into small certain locks. The CLAUDE.md evidence is that residual
+  direction has no skill, so that residual gain is luck, not expected
+  value.
+* **Guaranteed component (pair cash, pause off / on).**
+
+  | config | pair cash |
+  |---|---|
+  | M (maker-only) | 0.198 / 0.090 |
+  | T, V1 | 0.140 / 0.096 |
+  | T, V2 | 0.252 / 0.146 |
+
+  Taker locks are priced worse than maker completions that eventually
+  happen, so the expected-value gain is about zero. The change is a
+  variance and tail reduction, not more profit.
+* **Fees decide it.** At 0.2 contracts the venue's banker's rounding makes
+  most taker fees $0.00 ($0.00–0.01 total). With the ceil-to-the-cent
+  stress fee:
+  * pause off falls to +0.008 (one failed sequence returns);
+  * pause on gives +0.19.
+
+  The lock margins (1–4¢) are about the size of one cent of fee, so the
+  economics sit on fee rounding.
+* **The legacy restriction, reported separately.** The 0.97 pair-cost cap
+  blocked 41–46 taker-lock decisions per run where the after-fee lock was
+  positive (pair cost between 0.97 and about 0.995). The cap is a safety
+  limit and was kept.
+* **Taker completion does not fix the existing controller.**
+
+  | pause | A maker-only | A + taker completion |
+  |---|---|---|
+  | off | −1.61 | −1.58 |
+  | on | −1.91 | −1.70 |
+
+  Failed sequences go from 5 to 4. Most of A's one-sided inventory never
+  becomes lockable inside the cap, so its problem stays entry selection.
+* **Missed opportunities.** Maker-only had 13 / 8 lock-available episodes
+  (pause off / on). The taker version took 13 / 8 of them; 44 / 10 passes
+  were deferred by the request budget and executed on a later pass.
+
+### Answer
+Taker completion is mechanically sound and removes residual losses and
+failed sequences. In this sample it does not add net profit: it trades
+lucky residual outcomes for certain cent-sized locks, and its edge depends
+on taker-fee rounding at tiny sizes. Recommendations:
+
+* RC1 stays maker-only and unchanged.
+* Selective taker completion is a candidate *risk control*, using
+  `min_lock` at least 1¢ above the after-fee break-even. It is not a profit
+  engine.
+* No engine wiring or taker authorization is proposed on this evidence.

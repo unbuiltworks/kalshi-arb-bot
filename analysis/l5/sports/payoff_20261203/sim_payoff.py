@@ -42,6 +42,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import sim_atp_base as B  # noqa: E402
 from src import pmus_l5_payoff as PO  # noqa: E402
+from src import pmus_fees as FEES  # noqa: E402
 
 EV = os.path.join(os.environ.get("PO_EV", ""), "data", "sports_evidence")
 
@@ -225,6 +226,13 @@ class PMkt(B.Mkt):
         return ok
 
     def do_fills(self, s0, s1):
+        self._do_fills(s0, s1)
+        pl = getattr(self, "_tc_pending", None)
+        if pl is not None:
+            self._tc_pending = None
+            self._tc_exec(s1, pl)
+
+    def _do_fills(self, s0, s1):
         """fills with latency: a new order rests only from live_at (queue
         measured then); a cancelled one can still fill until die_at."""
         live = [o for o in self._live if o.get("live_at", 0) <= s0.t + 1e-9]
@@ -385,9 +393,110 @@ class PMkt(B.Mkt):
         finally:
             self._protect = False
 
+    # ---- taker payoff completion (maker accumulation / taker completion)
+    def _tc_fee(self, fills):
+        if self.c.get("tc_fee") == "ceil":
+            # stress: exact theta*C*p(1-p) rounded UP to the cent per order
+            th = FEES.taker_theta()
+            ex = sum(th * D(str(q)) * D(str(p)) * (1 - D(str(p)))
+                     for p, q in fills)
+            return (ex * 100).to_integral_value(rounding="ROUND_CEILING") / 100
+        return sum(FEES.taker_fee_order([(D(str(p)), D(str(q)))
+                                         for p, q in fills]), D(0))
+
+    def _tc_levels(self, s, side):
+        if side == "YES":
+            return [(round(p, 4), q) for p, q in s.asks]
+        return [(round(1 - p, 4), q) for p, q in s.bids]
+
+    def _tc_plan(self, s):
+        pos = {k: D(str(round(v, 4))) for k, v in self.pos.items()}
+        cost = {k: D(str(round(v, 6))) for k, v in self.cost.items()}
+        st = PO.state(pos, cost, D(str(round(self.fees, 6))))
+        if st["locked"] or st["short"] is None or st["gap"] <= 0:
+            return None
+        side = st["short"]
+        r = PO.taker_complete(pos, cost, side, self._tc_levels(s, side),
+                              self._tc_fee, st["gap"], step="0.01",
+                              min_lock=str(self.c.get("tc_min", 0.005)),
+                              fees=D(str(round(self.fees, 6))))
+        if r["qty"] <= 0:
+            return None
+        q = float(r["qty"])
+        lim = float(r["limit"])
+        if float(lim) + max([self.avg("NO" if side == "YES" else "YES") or 0]) \
+                > 0.97 + 1e-9:
+            # the 0.97 pair-cost ceiling (final_gate) is kept for takers too
+            self.po_cnt["tc_blocked_pair_cap"] += 1
+            return None
+        if not self.fits([(side, lim, q)]):
+            self.po_cnt["tc_blocked_caps"] += 1
+            return None
+        return {"side": side, "limit": lim, "q": q, "t": s.t,
+                "exp_worst": float(r["after"]["worst"])}
+
+    def _tc_exec(self, s, plan):
+        side, lim, want = plan["side"], plan["limit"], plan["q"]
+        fills, left = [], want
+        for p, q in self._tc_levels(s, side):
+            if p > lim + 1e-9 or left < 0.01:
+                break
+            t = round(min(left, q), 2)
+            if t >= 0.01:
+                fills.append((p, t))
+                left = round(left - t, 2)
+        if not fills:
+            self.po_cnt["tc_ioc_nofill"] += 1
+            return
+        if left >= 0.01:
+            self.po_cnt["tc_ioc_partial"] += 1
+        f = float(self._tc_fee(fills))
+        self.fees += f
+        self.po_cnt["tc_fee_x1000"] += int(round(f * 1000))
+        for p, t in fills:
+            self.pos[side] += t
+            self.cost[side] += t * p
+            self.cash -= t * p
+            self.fills.append((s.t, side, p, t, "taker_complete",
+                               B.side_mid(s, side)))
+        self.po_cnt["tc_filled"] += 1
+        self.cnt["taker_complete_ct_x100"] += int(round(sum(t for _p, t in fills) * 100))
+        st = PO.state({k: D(str(round(v, 4))) for k, v in self.pos.items()},
+                      {k: D(str(round(v, 6))) for k, v in self.cost.items()},
+                      D(str(round(self.fees, 6))))
+        self.po_cnt["tc_locked_after" if st["locked"] else "tc_not_locked_after"] += 1
+
+    def _tc_pass(self, s):
+        c = self.c
+        if not (c.get("taker_complete") or c.get("tc_shadow")):
+            return
+        if getattr(self, "_tc_pending", None) is not None:
+            return
+        plan = self._tc_plan(s)
+        key = (round(self.pos["YES"], 4), round(self.pos["NO"], 4))
+        if plan is None:
+            return
+        if getattr(self, "_tc_seen", None) != key:
+            self._tc_seen = key
+            self.po_cnt["tc_opportunity_episodes"] += 1
+        if not c.get("taker_complete"):
+            return
+        if self.v_rps is not None:
+            self._refill()
+            if self.tokens < 1.0:
+                self.po_cnt["tc_deferred_budget"] += 1
+                return
+        self.req["taker"] += 1
+        self._spend(1.0)
+        if c.get("tc_lat0"):
+            self._tc_exec(s, plan)                # optimistic bound
+        else:
+            self._tc_pending = plan               # executes on next book
+
     # ---- hedges: B.Mkt.hedges with the tick and the payoff hook
     def hedges(self, s, touch, cross):
         c = self.c
+        self._tc_pass(s)
         TK = self.tick
         prob = getattr(self, "_prob", None)
         # counterfactual only with a fair; without one the ceiling rule
@@ -690,6 +799,24 @@ def build_configs_lock():
     return C
 
 
+def build_configs_taker():
+    C = []
+    for tag, pz in (("voloff", P0), ("volon", PV)):
+        C.append(B.cfg("M_maker_only_RC_" + tag, tc_shadow=True, **RC, **pz))
+        C.append(B.cfg("T_taker_complete_" + tag, taker_complete=True, **RC, **pz))
+        C.append(B.cfg("T_taker_complete_feeceil_" + tag, taker_complete=True,
+                       tc_fee="ceil", **RC, **pz))
+        C.append(B.cfg("T_taker_complete_V2_" + tag, taker_complete=True,
+                       **dict(RC, venue=V2), **pz))
+        C.append(B.cfg("T_taker_complete_lat0_" + tag, taker_complete=True,
+                       tc_lat0=True, **RC, **pz))
+        # existing controller + taker completion (is completion the fix?)
+        C.append(B.cfg("A_maker_only_V1_" + tag, tc_shadow=True, venue=V1, **pz))
+        C.append(B.cfg("A_taker_complete_V1_" + tag, taker_complete=True,
+                       venue=V1, payoff=False, **pz))
+    return C
+
+
 SETS = (("FIT_28Nov_CFB_live", lambda: {**load_c("c09"), **load_c("c10")}),
         ("TEST_22Nov_NFL_NBA_live", load_t22),
         ("TEST_29Nov_pregame", load_x29))
@@ -718,7 +845,8 @@ def main():
                                    / max(1, sum(len(v) for v in sel.values())), 3),
             "ticks": dict(collections.Counter(ticks[k] for k in sel))}
     only = os.environ.get("PO_ONLY")
-    confs = (build_configs_lock() if os.environ.get("PO_LOCK") else
+    confs = (build_configs_taker() if os.environ.get("PO_TAKER") else
+             build_configs_lock() if os.environ.get("PO_LOCK") else
              build_configs_v2() if os.environ.get("PO_V2") else build_configs())
     caps0 = (B.RN1.PER_MARKET_USD, B.RN1.RESIDUAL_CAP_USD)
     for c in confs:
