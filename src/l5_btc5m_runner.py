@@ -2673,6 +2673,10 @@ class Session:
                                                  or ()),
                     "halted_reason": rep.get("halted_reason"),
                     "arming_refusal": rep.get("arming_refusal"),
+                    #: THE PROBE'S VERDICT, which was computed every step
+                    #: and never logged: a campaign refused on its own
+                    #: preconditions read as "no rate set" (2026-12-03).
+                    "behaviour_probe": rep.get("behaviour_probe"),
                     # WHAT IS CONSUMING THE ACCOUNT CEILING. `_place`
                     # computes this on every placement attempt and it was
                     # being thrown away, so a window refused

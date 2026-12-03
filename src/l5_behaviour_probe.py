@@ -244,6 +244,21 @@ LOSS_HALT_ENV = "L5_BTC5M_CAMPAIGN_LOSS_HALT"
 CAMPAIGN_FIELDS = ("class", "acknowledgement", "entry_ev", "markets",
                    "issued_utc", "expires_utc", "max_window_loss_usd",
                    "max_campaign_loss_usd", "nonce")
+#: THE ONE OPTIONAL CAMPAIGN FIELD: a research authorization, by the owner,
+#: for the EXISTING payoff-aware completion logic to run inside the probe.
+#: Absent, the probe is exactly what it was: one behaviour, no completion,
+#: no crossing. Present, it must be spelled exactly, and `preconditions`
+#: then admits completion ONLY on a pair-cost limit in force at or under
+#: COMPLETION_MAX_PAIR_COST, and a completion-only cross ONLY because the
+#: adapter's own three taker gates stay in force. A taker ENTRY, the late
+#: favourite, inventory ranking, inventory repricing and every EV rate are
+#: refused exactly as before. It moves no limit: the window and campaign
+#: loss ceilings, the side, unmatched, exposure and account caps all bind
+#: unchanged, and it arms nothing.
+CAMPAIGN_OPTIONAL_FIELDS = ("completion",)
+COMPLETION_PAYOFF_AWARE = "PAYOFF_AWARE_BOUNDED"
+#: spring discipline: a completed pair costs no more than this
+COMPLETION_MAX_PAIR_COST = D("0.96")
 
 
 def campaign_configured(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -271,9 +286,13 @@ def read_campaign_document(market: Any, now: dt.datetime,
     missing = [k for k in CAMPAIGN_FIELDS if k not in doc]
     if missing:
         return _no("PROBE_FIELD_MISSING", fields=missing)
-    extra = sorted(k for k in doc if k not in CAMPAIGN_FIELDS)
+    extra = sorted(k for k in doc if k not in CAMPAIGN_FIELDS
+                   and k not in CAMPAIGN_OPTIONAL_FIELDS)
     if extra:
         return _no("PROBE_FIELD_UNKNOWN", fields=extra)
+    completion = doc.get("completion")
+    if "completion" in doc and completion != COMPLETION_PAYOFF_AWARE:
+        return _no("PROBE_COMPLETION_SCOPE_UNKNOWN")
     if doc["class"] != CAMPAIGN_CLASS:
         return _no("PROBE_CLASS_MISMATCH")
     if doc["acknowledgement"] != CAMPAIGN_ACKNOWLEDGEMENT:
@@ -353,7 +372,8 @@ def read_campaign_document(market: Any, now: dt.datetime,
             "max_window_loss_usd": cap, "expires_utc": end.isoformat(),
             "campaign_windows": len(slugs),
             "campaign_expires_utc": last_end.isoformat(),
-            "max_campaign_loss_usd": str(total)}
+            "max_campaign_loss_usd": str(total),
+            **({"completion": completion} if "completion" in doc else {})}
 
 
 def preconditions(params: Any, grant: Mapping[str, Any]) -> Optional[str]:
@@ -393,11 +413,24 @@ def preconditions(params: Any, grant: Mapping[str, Any]) -> Optional[str]:
             return "PROBE_REFUSES_WHILE_AN_EV_RATE_IS_SET"
     #: ONE BEHAVIOUR. Nothing that takes liquidity, pays up to complete, or
     #: opens a second strategy inside the window.
-    if g("taker_allowed", False) or g("completion_cross_enabled", False):
+    #: A taker ENTRY is never admitted, authorization or not.
+    completion_ok = grant.get("completion") == COMPLETION_PAYOFF_AWARE
+    if g("taker_allowed", False):
+        return "PROBE_REFUSES_TAKER"
+    if g("completion_cross_enabled", False) and not completion_ok:
         return "PROBE_REFUSES_TAKER"
     cpc = _dec(g("straddle_completion_pair_cost", 0))
-    if cpc is None or cpc != 0:
+    if cpc is None:
         return "PROBE_REFUSES_COMPLETION"
+    if cpc != 0 or g("completion_cross_enabled", False):
+        if not completion_ok:
+            return "PROBE_REFUSES_COMPLETION"
+        #: the pair-cost limits IN FORCE must sit inside spring discipline
+        mcpc = _dec(g("straddle_max_completed_pair_cost"))
+        if (cpc < 0 or mcpc is None or mcpc <= 0
+                or mcpc > COMPLETION_MAX_PAIR_COST
+                or cpc > COMPLETION_MAX_PAIR_COST):
+            return "PROBE_COMPLETION_PAIR_COST_OUTSIDE_SCOPE"
     lf = _dec(g("late_favorite_window_s", 0))
     if lf is None or lf != 0:
         return "PROBE_REFUSES_LATE_FAVORITE"
@@ -448,7 +481,8 @@ def evaluate(*, market: Any, now: dt.datetime, params: Any,
                 "expires_utc": doc["expires_utc"],
                 **{k: doc[k] for k in ("campaign_windows",
                                        "campaign_expires_utc",
-                                       "max_campaign_loss_usd") if k in doc},
+                                       "max_campaign_loss_usd",
+                                       "completion") if k in doc},
                 "label": ("entry EV unproven; legs are admitted on the "
                           "window loss ceiling, not on expected value. Not "
                           "an authorization: arming is unchanged.")}
@@ -462,5 +496,5 @@ def summary(state: Mapping[str, Any]) -> Dict[str, Any]:
                                       "market", "max_window_loss_usd",
                                       "expires_utc", "campaign_windows",
                                       "campaign_expires_utc",
-                                      "max_campaign_loss_usd")
+                                      "max_campaign_loss_usd", "completion")
             if k in state}

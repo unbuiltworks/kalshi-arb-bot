@@ -3385,7 +3385,8 @@ class Btc5mExecutor:
                     report["behaviour_probe"] = {
                         k: _probe.get(k) for k in (
                             "present", "ok", "reason", "class", "market",
-                            "max_window_loss_usd", "expires_utc")
+                            "max_window_loss_usd", "expires_utc",
+                            "completion")
                         if k in _probe}
                     if _probe.get("ok") is True:
                         _params = C.with_ev_waiver(_params)
