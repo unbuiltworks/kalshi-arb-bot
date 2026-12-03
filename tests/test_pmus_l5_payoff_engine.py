@@ -1,0 +1,185 @@
+"""PMUS_L5_PAYOFF (default 0 = off): the engine integration of the two-
+outcome payoff sizing (src/pmus_l5_payoff.py). It may only SHRINK or DROP
+a quantity the engine admitted; flag off never reaches it; no fair or an
+error keeps the engine's decision; every cap and gate is unchanged. No
+network, no orders, no money."""
+from decimal import Decimal as D
+
+from src import pmus_rn1_replica as R
+from src import pmus_sports_two_sided as M
+from tests.test_pmus_best_bid_20261130 import PROB, _fill, bb  # noqa: F401
+from tests.test_pmus_best_bid_acq_ladder import _ladder, _levels
+from tests.test_pmus_best_bid_acq_simple import WIDE_YES, _committed
+from tests.test_pmus_sports_continuous_controller import (  # noqa: F401
+    SLUG, eng, logged, resting)
+
+
+def _on(monkeypatch, **env):
+    monkeypatch.setattr(M, "L5_PAYOFF", True)
+    base = {"PMUS_L5_PAYOFF_RISK": "0.25", "PMUS_L5_PAYOFF_OPEN_RISK": "0",
+            "PMUS_L5_PAYOFF_HEDGE_MAX_COST": "0.02",
+            "PMUS_L5_PAYOFF_KEEP": "0.5", "PMUS_L5_PAYOFF_AS_USD": "0"}
+    base.update(env)
+    for k, v in base.items():
+        monkeypatch.setenv(k, v)
+
+
+def test_default_off():
+    import os
+    if os.getenv("PMUS_L5_PAYOFF") is None:
+        assert M.L5_PAYOFF is False
+
+
+def test_flag_off_never_reaches_payoff(bb, monkeypatch):
+    e, v, box = bb
+
+    def boom(*a, **k):
+        raise AssertionError("payoff reached with the flag off")
+    monkeypatch.setattr(e, "_payoff_qty", boom)
+    monkeypatch.setattr(e, "_payoff_note", boom)
+    _ladder(monkeypatch, v, n=3)
+    box["prob"] = dict(WIDE_YES, p=D("0.60"), hi=D("0.65"))
+    v.bid, v.ask = D("0.55"), D("0.56")
+    e.step_market(SLUG)
+    assert len(_levels(v)) == 3
+    _fill(v, "YES")
+    e.step_market(SLUG)
+
+
+def test_ladder_concentration_limited_opening_kept(bb, monkeypatch, capsys):
+    """flat market, 3-level ladder at 0.2: the opening clip stands (open
+    risk 0); deeper levels would add to the same side for ~5c of edge and
+    must out-earn 0.25 x price -> dropped."""
+    e, v, box = bb
+    _ladder(monkeypatch, v, n=3)
+    _on(monkeypatch)
+    box["prob"] = dict(WIDE_YES, p=D("0.60"), hi=D("0.65"))
+    v.bid, v.ask = D("0.55"), D("0.56")
+    e.step_market(SLUG)
+    assert _levels(v) == {D("0.55"): D("0.20")}
+    rows = logged(capsys, "PAYOFF_DECISION")
+    assert rows and {r["bid_kind"] for r in rows} == {"ladder"}
+    assert any(r["qty"] == "0" for r in rows)
+
+
+def test_risk_zero_keeps_the_admitted_ladder(bb, monkeypatch):
+    e, v, box = bb
+    _ladder(monkeypatch, v, n=3)
+    _on(monkeypatch, PMUS_L5_PAYOFF_RISK="0")
+    box["prob"] = dict(WIDE_YES, p=D("0.60"), hi=D("0.65"))
+    v.bid, v.ask = D("0.55"), D("0.56")
+    e.step_market(SLUG)
+    assert _levels(v) == {D("0.55"): D("0.20"), D("0.54"): D("0.20"),
+                          D("0.53"): D("0.20")}
+
+
+def test_never_more_than_admitted(bb, monkeypatch):
+    """property: whatever the held position, fair, price and size, the
+    payoff quantity is never above the admitted one (shrink / drop only)."""
+    e, v, box = bb
+    _ladder(monkeypatch, v, n=3)
+    mk = e.b.m(SLUG)
+    for risk in ("0", "0.05", "0.25"):
+        _on(monkeypatch, PMUS_L5_PAYOFF_RISK=risk)
+        for pos, cost in ((("0", "0"), ("0", "0")), (("3", "0"), ("1.5", "0")),
+                          (("2", "5"), ("0.9", "2.6")),
+                          (("4", "4"), ("1.8", "1.8"))):
+            mk["pos"] = {"YES": pos[0], "NO": pos[1]}
+            mk["cost"] = {"YES": cost[0], "NO": cost[1]}
+            for p in ("0.30", "0.55", "0.75"):
+                prob = dict(WIDE_YES, p=D(p), lo=D(p) - D("0.03"),
+                            hi=D(p) + D("0.03"))
+                for side in ("YES", "NO"):
+                    for px in ("0.25", "0.45", "0.60", "0.85"):
+                        for q in ("0.01", "0.2", "1", "3"):
+                            out, why = e._payoff_qty(
+                                SLUG, mk, prob, side, D(px), D(q), "new",
+                                "0.01")
+                            assert D(0) <= out <= D(q)
+                            assert (why is None) == (out > 0)
+
+
+def test_no_fair_keeps_engine_decision(bb, monkeypatch):
+    e, v, box = bb
+    _on(monkeypatch)
+    mk = e.b.m(SLUG)
+    box["prob"] = None
+    q, why = e._payoff_qty(SLUG, mk, None, "YES", D("0.40"), D("0.5"),
+                           "pairing")
+    assert q == D("0.5") and why is None
+
+
+def test_error_keeps_engine_decision(bb, monkeypatch, capsys):
+    e, v, box = bb
+    _on(monkeypatch)
+    from src import pmus_l5_payoff as PO
+
+    def bad(*a, **k):
+        raise ValueError("boom")
+    monkeypatch.setattr(PO, "buy_plan", bad)
+    mk = e.b.m(SLUG)
+    q, why = e._payoff_qty(SLUG, mk, dict(WIDE_YES), "YES", D("0.40"),
+                           D("0.5"), "new")
+    assert q == D("0.5") and why is None
+    assert logged(capsys, "PAYOFF_ERROR")
+
+
+def test_hedge_sized_and_expensive_hedge_dropped(bb, monkeypatch):
+    """held 2 YES @ 0.50 (heavy YES): a NO bid at 0.45 pairs inside the
+    pair cap. At a fair that makes NO slightly negative it is a cheap hedge
+    sized to the 2-contract gap; at a fair that makes it very negative it
+    is dropped (no unnecessary hedging)."""
+    e, v, box = bb
+    _on(monkeypatch)
+    mk = e.b.m(SLUG)
+    mk["pos"] = {"YES": "2", "NO": "0"}
+    mk["cost"] = {"YES": "1.00", "NO": "0"}
+    # conservative NO fair = 1 - hi; NO at 0.45: net = (1 - hi) - 0.45
+    near = dict(WIDE_YES, p=D("0.555"), lo=D("0.55"), hi=D("0.56"))
+    q, why = e._payoff_qty(SLUG, mk, near, "NO", D("0.45"), D("5"),
+                           "pairing")
+    assert q == D("2") and why is None
+    far = dict(WIDE_YES, p=D("0.70"), lo=D("0.68"), hi=D("0.72"))
+    q2, why2 = e._payoff_qty(SLUG, mk, far, "NO", D("0.45"), D("2"),
+                             "pairing")
+    assert q2 == 0 and why2 == "payoff:hedge_too_expensive"
+
+
+def test_owner_example_lock_through_engine(bb, monkeypatch):
+    e, v, box = bb
+    _on(monkeypatch)
+    mk = e.b.m(SLUG)
+    mk["pos"] = {"YES": "15", "NO": "18"}
+    mk["cost"] = {"YES": "6.75", "NO": "9.00"}
+    fair = dict(WIDE_YES, p=D("0.31"), lo=D("0.30"), hi=D("0.32"))
+    q, why = e._payoff_qty(SLUG, mk, fair, "YES", D("0.30"), D("10"),
+                           "pairing")
+    assert q == D("3") and why is None
+
+
+def test_locked_logged_on_fill(bb, monkeypatch, capsys):
+    e, v, box = bb
+    _on(monkeypatch)
+    mk = e.b.m(SLUG)
+    mk["pos"] = {"YES": "1", "NO": "1"}
+    mk["cost"] = {"YES": "0.45", "NO": "0.45"}
+    e._payoff_note(SLUG, mk)
+    rows = logged(capsys, "PAYOFF_LOCKED")
+    assert rows and rows[0]["pnl_yes"] == "0.10"
+    mk["pos"]["YES"] = "3"
+    mk["cost"]["YES"] = "1.45"
+    e._payoff_note(SLUG, mk)
+    assert logged(capsys, "PAYOFF_UNLOCKED")
+
+
+def test_final_gate_pair_cap_unchanged(bb, monkeypatch):
+    """the pair-cost ceiling is a final_gate limit the flag does not touch:
+    held NO avg 0.60 refuses a YES bid at 0.40 (1.00 > 0.97) with the flag
+    on even though the payoff would lock."""
+    e, v, box = bb
+    _on(monkeypatch)
+    mk = e.b.m(SLUG)
+    mk["pos"] = {"YES": "0", "NO": "3"}
+    mk["cost"] = {"YES": "0", "NO": "1.80"}
+    why = e.final_gate(SLUG, "YES", D("0.40"), D("1"), "rn1_open")
+    assert why is not None and why.startswith("pair_cost_above_cap")

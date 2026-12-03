@@ -2747,6 +2747,27 @@ def l5_act_levels(engine_levels: Any) -> tuple:
 # A list with no known word executes nothing (a typo never widens it).
 from src.pmus_rn1_adaptive_size import parse_act_scope as _parse_act_scope
 L5_BRAIN_ACT_SCOPE = _parse_act_scope(os.getenv("PMUS_L5_BRAIN_ACT_SCOPE"))
+# L5 PAYOFF (3 Dec 2026, issue #251; PMUS_L5_PAYOFF=1, default OFF).
+# Two-outcome inventory economics (src/pmus_l5_payoff.py): before a best-
+# bid order is planned, the quantity the engine ADMITTED is re-sized on the
+# market's P&L under BOTH settlements (book pos / cost, realized exits
+# already in cost, PMUS netting equivalent): EV per contract = the net of
+# the admission the engine applied (_bb_admit: fair - px - fee - AS +
+# VERIFIED reward; conservative fair unless PMUS_BEST_BID_ACQ_FRESH_FAIR),
+# minus PMUS_L5_PAYOFF_AS_USD, plus PMUS_L5_PAYOFF_RISK x the worst
+# settled outcome; the opening clip of a flat market at
+# PMUS_L5_PAYOFF_OPEN_RISK (default 0: the admission decides); a hedge may
+# give up at most PMUS_L5_PAYOFF_HEDGE_MAX_COST per contract and is never
+# sized past equalisation; once both outcomes are positive no buy may take
+# the worse one below PMUS_L5_PAYOFF_KEEP x the locked amount. Applies to
+# the single-level bid of each side (openings, extensions, pairing hedges)
+# and to every simple-profile ladder addition. It can ONLY SHRINK OR DROP a
+# quantity: price, side choice, every cap, the pair-cost ceiling,
+# final_gate, pauses, stops and the submission lock are unchanged and
+# above it. No fair: the engine's decision stands (new exposure is already
+# refused without one). Any error: the engine's decision stands, counted.
+# Lines: PAYOFF_DECISION (deduplicated), PAYOFF_LOCKED / PAYOFF_UNLOCKED.
+L5_PAYOFF = os.getenv("PMUS_L5_PAYOFF", "0").strip() == "1"
 
 
 def l5_brain_config() -> Dict[str, Any]:
@@ -7153,6 +7174,8 @@ class Engine:
                 self.latch("fill_seen_late", slug=slug, order_id=oid,
                            side=side, late_s=late,
                            limit_s=FILL_LATE_LATCH_S)
+        if L5_PAYOFF and new > 0:
+            self._payoff_note(slug, mk)
 
     def _evidence_fields(self, slug: str) -> Dict[str, Any]:
         """EVIDENCE (src/pmus_evidence_capture.py; PMUS_EVIDENCE_ORDER=0
@@ -19085,6 +19108,21 @@ class Engine:
             lad = self._bb_ladder_plan(slug, mk, prob, touch, cross, tick,
                                        safety, join, pairing, acq, depth,
                                        spec)
+            if L5_PAYOFF and lad is not None and lad.get("add"):
+                # every ladder addition, top level first, each with the
+                # levels kept before it counted as filled ahead of it
+                _keep, _ex = [], []
+                for px_, q_ in lad["add"]:
+                    q2, _pw = self._payoff_qty(
+                        slug, mk, prob, lad["side"], px_, q_, "ladder",
+                        spec.get("min_qty", 1), _ex)
+                    if q2 > 0:
+                        _keep.append((px_, q2))
+                        _ex.append((lad["side"], px_, q2))
+                if len(_keep) != len(lad["add"]) or any(
+                        a_[1] != b_[1] for a_, b_ in zip(_keep, lad["add"])):
+                    lad["payoff_dropped"] = len(lad["add"]) - len(_keep)
+                lad["add"] = _keep
         # simple profile: the NOT-favoured side's resting bids are judged one
         # by one as inventory management (never blanket-cancelled on a flip)
         flipk = None
@@ -19232,6 +19270,16 @@ class Engine:
             if qty <= 0:
                 q["why_" + side] = "bb_market_caps"
                 continue
+            if L5_PAYOFF:
+                _ex = [(s_, t_["px"], t_["qty"]) for s_, t_ in want.items()
+                       if t_ is not None]
+                qty, _pw = self._payoff_qty(
+                    slug, mk, prob, side, bpx, qty,
+                    "pairing" if side in pairing else "new",
+                    spec.get("min_qty", 1), _ex)
+                if qty <= 0:
+                    q["why_" + side] = _pw
+                    continue
             mine = D(mk["pos"][side])
             want[side] = {"px": bpx, "qty": qty,
                           "role": "extend" if mine > D(mk["pos"][other])
@@ -19915,6 +19963,82 @@ class Engine:
                     s_ not in out or p_ > D(str(out[s_][1]))):
                 out[s_] = it
         return list(out.values())
+
+    # ------------------------------------------------- PMUS_L5_PAYOFF
+    def _payoff_note(self, slug: str, mk: Dict[str, Any]) -> None:
+        """After a fill: log when the market's position becomes LOCKED
+        (both settlements >= 0) or stops being locked. Logging only."""
+        try:
+            from src import pmus_l5_payoff as PO
+            st = PO.state(mk["pos"], mk["cost"])
+            was = bool(mk.get("payoff_locked"))
+            if st["locked"] != was:
+                mk["payoff_locked"] = st["locked"]
+                log("PAYOFF_LOCKED" if st["locked"] else "PAYOFF_UNLOCKED",
+                    slug=slug, pos=mk["pos"], cost=mk["cost"],
+                    pnl_yes=str(st["pnl_yes"]), pnl_no=str(st["pnl_no"]),
+                    label=PO.LABEL)
+        except Exception as exc:                          # noqa: BLE001
+            self.__dict__.setdefault("_payoff_errors", [0])[0] += 1
+            log("PAYOFF_ERROR", slug=slug, where="note", err=repr(exc)[:200])
+
+    def _payoff_qty(self, slug: str, mk: Dict[str, Any], prob: Any,
+                    side: str, px: Any, qty: Any, kind: str,
+                    min_qty: Any = None, extra: Any = ()) -> tuple:
+        """PMUS_L5_PAYOFF: (quantity, why) for a bid the engine ADMITTED at
+        (side, px, qty): never more than qty; 0 with a 'payoff:' reason
+        when the position does not want it. `extra`: (side, px, qty) bids
+        planned earlier in this pass. Flag off / no fair / any error ->
+        (qty, None) unchanged."""
+        q = D(str(qty))
+        if not L5_PAYOFF or q <= 0:
+            return q, None
+        try:
+            from src import pmus_l5_payoff as PO
+            if prob is None:
+                return q, None
+            cfg = PO.config(os.environ)
+            p = D(str(px))
+            # the per-contract net of the SAME admission the engine applied
+            # (simple profile: its own inequality; verified reward only)
+            a = self._bb_admit(slug, prob, side, p)
+            if a.get("net") is None:
+                return q, None
+            e = D(str(a["net"])) - cfg["as_usd"]
+            ahead = [(o["side"], D(str(o["px"])),
+                      D(str(o["qty"])) - D(str(o.get("filled") or 0)))
+                     for o in (mk.get("orders") or {}).values()
+                     if o.get("open") and o.get("action") != "SELL"
+                     and o["side"] == side]
+            ahead += [(r["side"], D(str(r["px"])), D(str(r["qty"])))
+                      for r in self.reserved_orders(slug)
+                      if str(r.get("side")).upper() == side]
+            ahead += [(s_, D(str(p_)), D(str(q_))) for s_, p_, q_ in extra
+                      if s_ == side]
+            step = BB_QTY_STEP if _bb_simple() else D(1)
+            r = PO.buy_plan(mk["pos"], mk["cost"], side, p, q, e, cfg,
+                            step=step, ahead=ahead)
+            if r["qty"] is None:
+                return q, None
+            out = min(q, r["qty"])
+            if min_qty is not None and out < D(str(min_qty)):
+                out = D(0)
+            why = None if out > 0 else "payoff:" + str(r["why"])
+            key = "|".join(map(str, (side, kind, p, q, out, r["why"])))
+            seen = mk.setdefault("payoff_logged", {})
+            if seen.get(side + kind) != key:
+                seen[side + kind] = key
+                log("PAYOFF_DECISION", slug=slug, side=side, bid_kind=kind,
+                    px=str(p), admitted_qty=str(q), qty=str(out),
+                    edge_pc=str(e), cfg={k: str(v) for k, v in cfg.items()},
+                    why=r["why"], plan=PO.brief(r),
+                    label=PO.LABEL + "; it can only shrink "
+                    "or drop an admitted order")
+            return out, why
+        except Exception as exc:                          # noqa: BLE001
+            self.__dict__.setdefault("_payoff_errors", [0])[0] += 1
+            log("PAYOFF_ERROR", slug=slug, where="qty", err=repr(exc)[:200])
+            return q, None
 
     def _bb_ok_px(self, slug: str, prob: Any, side: str, px: D,
                   cross: D) -> bool:

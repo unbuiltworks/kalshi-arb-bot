@@ -1,0 +1,459 @@
+"""L5 payoff optimisation replay (3 Dec 2026, issue #251). SIMULATED.
+
+    PO_EV=<dir holding data/sports_evidence from branch data/l5-sports-evidence> \
+        python3 analysis/l5/sports/payoff_20261203/sim_payoff.py
+
+Base: sim_atp_base.py, a verbatim copy of the 3 Dec ATP hybrid replay. It
+re-states the deployed favourite-simple controller (ladder at touch - 1
+tick, 3 levels, clip 0.2, pairing hedge priced at price + held average <=
+0.97 and sized to the unpaired contracts), the edge-accumulation path and
+the edge taker, and calls the Engine's own admission, fair band, fee, cap
+(RN1.committed: $1 residual, $12 per market) and vol-pause functions. Its
+fill model is conservative and queue-aware (no fill without a trade-through,
+a cleared level with traded volume beyond the queue ahead, or queue
+depletion at an unchanged touch; nothing fills inside a > 30 s data gap).
+
+This file adds ONLY:
+  * loaders for the sanitized evidence dataset (28 Nov c09/c10 CFB,
+    22 Nov NFL/NBA, 29 Nov CBB/NFL/NHL/AHL pregame) and the venue's public
+    settlement prices (settle_tapes.jsonl, fetched read-only);
+  * the market's own tick (0.005 / 0.0025 / 0.01) instead of a fixed 0.01;
+  * the payoff hook: every ladder addition and every pairing hedge is sized
+    by src.pmus_l5_payoff.buy_plan, which may only SHRINK or DROP what the
+    controller admitted (exactly the engine integration, PMUS_L5_PAYOFF=1);
+    its edge is the engine admission's own conservative net (minus an
+    optional extra haircut), so no new fair, fee or reward source enters.
+  * counterfactual "PX": the pair-cost ceiling replaced by the payoff rule
+    for hedges -- NOT an integration candidate (final_gate keeps the
+    ceiling); it measures what that safety limit costs.
+
+No lookahead: every decision reads the current sample and the past only;
+the settlement price is read once, at the end, to score.
+"""
+import collections
+import gzip
+import json
+import math
+import os
+import sys
+from decimal import Decimal as D
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import sim_atp_base as B  # noqa: E402
+from src import pmus_l5_payoff as PO  # noqa: E402
+
+EV = os.path.join(os.environ.get("PO_EV", ""), "data", "sports_evidence")
+
+
+# ------------------------------------------------------------------ data
+def _tick_of(prices):
+    t = 0.01
+    for p in prices:
+        c = round(p * 10000)
+        if c % 100:
+            t = min(t, 0.005 if c % 50 == 0 else 0.0025)
+    return t
+
+
+def _smp(t, bids, asks, sh, ib, ia, iage):
+    return B._mk(t, bids, asks, sh, ib, ia, iage, None, None, None)
+
+
+def _iso(s):
+    import datetime
+    return datetime.datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+def load_c(cid):
+    """28 Nov cross-venue sampler rows (c09, c10): 3 PMUS levels, intl top
+    with its own sample time."""
+    out = collections.defaultdict(list)
+    import glob
+    fn = glob.glob(os.path.join(EV, "campaigns", cid + "*", "books.jsonl.gz"))[0]
+    for ln in gzip.open(fn, "rt"):
+        d = json.loads(ln)
+        if d.get("us_state") not in (None, "MARKET_STATE_OPEN"):
+            continue
+        t = _iso(d["t"])
+        iage = None if not d.get("t_intl") else max(0.0, t - _iso(d["t_intl"]))
+        s = _smp(t, B._lv(d.get("us_bid3")), B._lv(d.get("us_ask3")),
+                 d.get("us_shares_cum"), d.get("intl_bid"), d.get("intl_ask"), iage)
+        if s is not None:
+            out[d["slug"]].append(s)
+    return out
+
+
+def load_x29():
+    """29 Nov 13:05-15:46Z cross-venue sampler (pregame)."""
+    out = collections.defaultdict(list)
+    fn = os.path.join(EV, "recordings", "cross_venue_20261129_1305-1605.jsonl.gz")
+    for ln in gzip.open(fn, "rt"):
+        d = json.loads(ln)
+        if "tu" not in d or d.get("us") not in (None, "MARKET_STATE_OPEN"):
+            continue
+        tu = float(d["tu"])
+        iage = None if d.get("ti") is None else max(0.0, tu - float(d["ti"]))
+        s = _smp(tu, B._lv(d.get("ub3")), B._lv(d.get("ua3")), d.get("ush"),
+                 d.get("ib"), d.get("ia"), iage)
+        if s is not None:
+            out["aec-" + d["slug"]].append(s)
+    return out
+
+
+def load_t22():
+    """22 Nov NFL/NBA quotes: touch size and the 3-level SUM only. Levels
+    2-3 are placed one tick below the touch (queue ahead of a deeper bid is
+    then OVER-stated: conservative). The intl book has no own timestamp
+    here: age 0 (fresher than reality: flagged in the report)."""
+    raw = collections.defaultdict(list)
+    fn = os.path.join(EV, "recordings", "tonight_quotes_20261122.jsonl.gz")
+    for ln in gzip.open(fn, "rt"):
+        d = json.loads(ln)
+        if d.get("us") not in (None, "MARKET_STATE_OPEN"):
+            continue
+        raw[d["slug"]].append(d)
+    out = {}
+    for sl, rows in raw.items():
+        tk = _tick_of([r["ub"] for r in rows if r.get("ub")] +
+                      [r["ua"] for r in rows if r.get("ua")])
+        res = []
+        for d in sorted(rows, key=lambda r: r["t"]):
+            if not d.get("ub") or not d.get("ua"):
+                continue
+            ub, ua = float(d["ub"]), float(d["ua"])
+            bq, aq = float(d["ubq"] or 0), float(d["uaq"] or 0)
+            b3, a3 = float(d.get("ub3") or bq), float(d.get("ua3") or aq)
+            bids = [(ub, bq)] + ([(round(ub - tk, 4), b3 - bq)] if b3 > bq else [])
+            asks = [(ua, aq)] + ([(round(ua + tk, 4), a3 - aq)] if a3 > aq else [])
+            s = _smp(float(d["t"]), B._lv(bids), B._lv(asks), d.get("shares"),
+                     d.get("ib"), d.get("ia"), 0.0)
+            if s is not None:
+                res.append(s)
+        out[sl] = res
+    return out
+
+
+def settlements():
+    st = {}
+    for ln in open(os.path.join(HERE, "settle_tapes.jsonl")):
+        d = json.loads(ln)
+        if d.get("settlementPx") not in (None, "", "ERR"):
+            st[d["slug"]] = float(d["settlementPx"])
+    return st
+
+
+# ---------------------------------------------------------- the hook
+class PMkt(B.Mkt):
+    """B.Mkt with the payoff hook and the market's own tick."""
+
+    def __init__(self, slug, smp, c, settle, tick):
+        super().__init__(slug, smp, c, settle)
+        self.tick = tick
+        self.po_cnt = collections.Counter()
+        self.locked_t = None
+        self.min_worst = 0.0
+
+    def _edge(self, prob, side, px):
+        if prob is None:
+            return None
+        a = B.ADMIT(prob, side, D(str(round(px, 4))))
+        if a.get("net") is None:
+            return None
+        return D(a["net"]) - D(str(self.c.get("po_as") or 0))
+
+    def po_qty(self, prob, side, px, q, kind):
+        """payoff size for a bid the controller admitted (shrink / drop)."""
+        c = self.c
+        if not c.get("payoff") or q < 0.01:
+            return q
+        e = self._edge(prob, side, px)
+        ahead = [(o["side"], o["px"], o["qty"] - o["filled"]) for o in self.orders
+                 if o["side"] == side and o["qty"] - o["filled"] > 1e-9]
+        r = PO.buy_plan({k: D(str(round(v, 4))) for k, v in self.pos.items()},
+                        {k: D(str(round(v, 6))) for k, v in self.cost.items()},
+                        side, D(str(round(px, 4))), D(str(round(q, 2))), e,
+                        c["po_cfg"], step="0.01", ahead=ahead)
+        if r["qty"] is None:                      # no fair: engine decision
+            self.po_cnt["passthrough_no_fair_" + kind] += 1
+            return q
+        self.po_cnt[kind + ":" + r["why"]] += 1
+        return float(r["qty"])
+
+    # ---- ladder: B.Mkt.ladder with the tick and the payoff hook
+    def ladder(self, s, prob, side, st_px, touch, cross, pause, sig):
+        c = self.c
+        TK = self.tick
+        n = c["ladder"]
+        other = "NO" if side == "YES" else "YES"
+        partner = None
+        if self.pos[other] > self.pos[side]:
+            partner = self.avg(other)
+        for o in self.orders:
+            if o["side"] == other:
+                partner = max(partner or 0, o["px"])
+        capx = c.get("px_cap") is False
+        target = None
+        for k in range(0, 11):
+            px = round(st_px - k * TK, 4)
+            if px < float(B.RN1.PX_MIN):
+                break
+            if px > float(B.RN1.PX_MAX) or px >= cross[side] - 1e-9 or \
+                    (not capx and partner is not None and px + partner > 0.97 + 1e-9) or \
+                    not self.admit(prob, side, px):
+                continue
+            target = px
+            break
+        if self.anchor is None or self.anchor[0] != side:
+            self.anchor = None if target is None else (side, target)
+        elif target is not None:
+            a = self.anchor[1]
+            own_touch = any(o["side"] == side and abs(o["px"] - touch[side]) < 1e-9
+                            for o in self.orders)
+            if abs(target - a) > (n - 1) * TK + 1e-9 and not (target < a and own_touch):
+                self.anchor = (side, target)
+        if self.anchor is None:
+            return
+        a = self.anchor[1]
+        nlev = n
+        if c["alloc"] and sig is None:
+            nlev = 1
+        levels = [round(a - k * TK, 4) for k in range(nlev)]
+        self.orders = [o for o in self.orders if o["kind"] in ("hedge", "reduce")
+                       or o["side"] != side or any(abs(o["px"] - L) < 1e-9 for L in levels)]
+        if c.get("payoff") and c.get("po_cancel"):
+            # resting new-exposure bids the position no longer wants (each
+            # judged with every OTHER resting same-side bid filled ahead)
+            for o in [x for x in self.orders if x["kind"] == "open" and x["side"] == side]:
+                rem = o["qty"] - o["filled"]
+                saved = self.orders
+                self.orders = [x for x in saved if x is not o]
+                if self.po_qty(prob, side, o["px"], rem, "recheck") < rem - 1e-9:
+                    self.po_cnt["cancel_resting"] += 1
+                    continue
+                self.orders = saved
+        if pause:
+            return
+        for px in levels:
+            if px < float(B.RN1.PX_MIN) or px >= cross[side] - 1e-9:
+                continue
+            if not capx and partner is not None and px + partner > 0.97 + 1e-9:
+                continue
+            if not self.admit(prob, side, px):
+                continue
+            have = sum(o["qty"] - o["filled"] for o in self.orders
+                       if o["side"] == side and abs(o["px"] - px) < 1e-9)
+            cq = c["clip"]
+            if sig is not None:
+                cq = float(B.DA.edge_qty(D(str(cq)), sig, D("0.01"), c["ecfg"]))
+            miss = round(cq - have, 2)
+            if miss < 0.01:
+                continue
+            miss = math.floor(self.po_qty(prob, side, px, miss, "open") * 100) / 100
+            if miss < 0.01:
+                continue
+            if not self.place(s, side, px, miss, "open"):
+                break
+
+    def maker_pass(self, s, prob, pause, rate_h):
+        self._prob = prob
+        return super().maker_pass(s, prob, pause, rate_h)
+
+    # ---- hedges: B.Mkt.hedges with the tick and the payoff hook
+    def hedges(self, s, touch, cross):
+        c = self.c
+        TK = self.tick
+        prob = getattr(self, "_prob", None)
+        # counterfactual only with a fair; without one the ceiling rule
+        capx = c.get("px_cap") is False and prob is not None
+        for side in ("YES", "NO"):
+            other = "NO" if side == "YES" else "YES"
+            unp = round(self.unpaired(side), 2)
+            mine = [o for o in self.orders if o["side"] == side and o["kind"] in ("hedge", "reduce")]
+            if unp < 0.01:
+                self.orders = [o for o in self.orders if o not in mine]
+                continue
+            av = self.avg(other)
+            px = None
+            for k in range(0, 41):
+                c_ = round(touch[side] - k * TK, 4)
+                if c_ < float(B.RN1.PX_MIN):
+                    break
+                if (capx or c_ + av <= 0.97 + 1e-9) and c_ < cross[side] - 1e-9 and \
+                        c_ <= float(B.RN1.PX_MAX):
+                    px = c_
+                    break
+            want = unp
+            if px is not None and (c.get("payoff") or capx):
+                self.orders = [x for x in self.orders if x not in mine]
+                want = math.floor(self.po_qty(prob, side, px, unp, "hedge") * 100) / 100
+                mine = []
+            if mine:
+                o = mine[0]
+                if o["kind"] == "reduce":
+                    continue
+                if px is not None and abs(o["px"] - px) < 1e-9 and \
+                        abs((o["qty"] - o["filled"]) - want) < 0.011:
+                    continue
+                self.orders = [x for x in self.orders if x not in mine]
+            if px is not None and want >= 0.01:
+                self.place(s, side, px, want, "hedge")
+
+    def run(self):
+        # track when both outcomes first become >= 0 (lock) and the worst
+        # outcome reached (downside tail), sample by sample
+        orig = self.do_fills
+
+        def fills(s0, s1):
+            orig(s0, s1)
+            st = PO.state({k: D(str(round(v, 4))) for k, v in self.pos.items()},
+                          {k: D(str(round(v, 6))) for k, v in self.cost.items()})
+            w = float(st["worst"])
+            self.min_worst = min(self.min_worst, w)
+            if (self.pos["YES"] > 0 or self.pos["NO"] > 0) and w >= 0 and \
+                    self.locked_t is None:
+                self.locked_t = s1.t
+        self.do_fills = fills
+        r = super().run()
+        st = PO.state({k: D(str(round(v, 4))) for k, v in self.pos.items()},
+                      {k: D(str(round(v, 6))) for k, v in self.cost.items()})
+        held = min(self.pos["YES"], self.pos["NO"])
+        r.update(locked_ever=self.locked_t is not None,
+                 locked_end=bool(st["worst"] >= 0 and (self.pos["YES"] or self.pos["NO"])),
+                 worst_end=round(float(st["worst"]), 4),
+                 min_worst=round(self.min_worst, 4),
+                 pairs=round(held, 4),
+                 residual_qty=round(abs(self.pos["YES"] - self.pos["NO"]), 4),
+                 capital_usd=round(self.cost["YES"] + self.cost["NO"], 4),
+                 po_cnt=dict(self.po_cnt))
+        if self.settle is not None:
+            # residual result: the unpaired contracts at settlement against
+            # their share of cost (pair cash = trade - residual)
+            y = self.settle
+            hs = "YES" if self.pos["YES"] > self.pos["NO"] else "NO"
+            unp = abs(self.pos["YES"] - self.pos["NO"])
+            av = self.avg(hs) or 0.0
+            win = y if hs == "YES" else 1 - y
+            r["residual_pnl"] = round(unp * (win - av), 4)
+        return r
+
+
+# ---------------------------------------------------------- configs
+P0 = dict(vol_pause=0)
+PV = dict(vol_pause=0.03)
+
+
+def pocfg(risk, keep=0.5, hmax=0.02, open_risk=0):
+    return {"risk": D(str(risk)), "keep": D(str(keep)),
+            "hedge_max_cost": D(str(hmax)), "min_gain": D(0),
+            "open_risk": D(str(open_risk))}
+
+
+def build_configs():
+    C = []
+    for tag, pz in (("voloff", P0), ("volon", PV)):
+        C.append(B.cfg("A_existing_" + tag, **pz))
+        for risk in (0, 0.02, 0.05, 0.1, 0.25):
+            for hm in (0.02, 0.05):
+                C.append(B.cfg("P_r%g_h%g_%s" % (risk, hm, tag), payoff=True,
+                               po_cfg=pocfg(risk, hmax=hm), **pz))
+        C.append(B.cfg("P_r0.05_h0.05_cancel_" + tag, payoff=True, po_cancel=True,
+                       po_cfg=pocfg(0.05, hmax=0.05), **pz))
+        for risk in (0.02, 0.05, 0.1):
+            for hm in (0.02, 0.05):
+                for a_ in (0.005, 0.01, 0.02):
+                    C.append(B.cfg("P_r%g_h%g_as%g_%s" % (risk, hm, a_, tag),
+                                   payoff=True, po_as=a_,
+                                   po_cfg=pocfg(risk, hmax=hm), **pz))
+        C.append(B.cfg("P_r0.05_h0.05_keep0.9_" + tag, payoff=True,
+                       po_cfg=pocfg(0.05, keep=0.9, hmax=0.05), **pz))
+        C.append(B.cfg("P_r0.05_h0.05_openrisk0.05_" + tag, payoff=True,
+                       po_cfg=pocfg(0.05, hmax=0.05, open_risk=0.05), **pz))
+        # counterfactual only: the pair-cost ceiling replaced by the payoff
+        # rule (final_gate keeps the ceiling; NOT a candidate)
+        C.append(B.cfg("PX_cap_counterfactual_r0.05_h0.05_" + tag, payoff=True,
+                       px_cap=False, po_cfg=pocfg(0.05, hmax=0.05), **pz))
+    # the edge-accumulation path (2 Dec owner config, thr 0.5c)
+    base = dict(accum=True, thr=0.005, trend=True, avgdown=0.01, recheck=True,
+                reward_led=False, alloc=False)
+    for tag, pz in (("voloff", P0), ("volon", PV)):
+        C.append(B.cfg("B_accum_existing_" + tag, **dict(base, **pz)))
+        C.append(B.cfg("B_accum_P_r0.05_h0.05_" + tag, payoff=True,
+                       po_cfg=pocfg(0.05, hmax=0.05), **dict(base, **pz)))
+        C.append(B.cfg("B_accum_P_r0.05_h0.02_as0.01_" + tag, payoff=True,
+                       po_as=0.01, po_cfg=pocfg(0.05, hmax=0.02),
+                       **dict(base, **pz)))
+    return C
+
+
+SETS = (("FIT_28Nov_CFB_live", lambda: {**load_c("c09"), **load_c("c10")}),
+        ("TEST_22Nov_NFL_NBA_live", load_t22),
+        ("TEST_29Nov_pregame", load_x29))
+
+
+def main():
+    st = settlements()
+    data = {nm: f() for nm, f in SETS}
+    ticks = {}
+    for nm, d in data.items():
+        for sl, v in d.items():
+            ticks[sl] = _tick_of([x.b for x in v] + [x.a for x in v])
+    res_all = {"label": "SIMULATED from recorded public books; nothing filled, "
+                        "nothing realized. Settlement = venue public final price.",
+               "coverage": {}, "configs": {}}
+    for nm, d in data.items():
+        sel = {k: B.selectable(v) for k, v in d.items()}
+        sel = {k: v for k, v in sel.items() if len(v) >= 10}
+        res_all["coverage"][nm] = {
+            "markets_in_tape": len(d), "selectable": len(sel),
+            "with_settlement": sum(1 for k in sel if k in st),
+            "market_hours": round(sum(sum((b.t - a.t) for a, b in zip(v, v[1:])
+                                          if b.t - a.t <= 30) for v in sel.values()) / 3600, 3),
+            "fair_ok_share": round(sum(1 for v in sel.values() for s in v
+                                       if B.band(s) is not None)
+                                   / max(1, sum(len(v) for v in sel.values())), 3),
+            "ticks": dict(collections.Counter(ticks[k] for k in sel))}
+    only = os.environ.get("PO_ONLY")
+    for c in build_configs():
+        if only and not any(x in c["name"] for x in only.split(",")):
+            continue
+        res_all["configs"][c["name"]] = {}
+        for nm, d in data.items():
+            res = []
+            for sl, v in sorted(d.items()):
+                sv = B.selectable(v)
+                if len(sv) < 10:
+                    continue
+                B.TICK = ticks[sl]          # the base's hedge / reduce paths
+                res.append(PMkt(sl, sv, c, st.get(sl), ticks[sl]).run())
+            agg = B.aggregate(res)
+            rows = [r for r in res if r["trade_pnl"] is not None]
+            agg.update(
+                residual_pnl_usd=round(sum(r.get("residual_pnl", 0) for r in rows), 4),
+                pair_cash_usd=round(sum(r["trade_pnl"] - r.get("residual_pnl", 0)
+                                        for r in rows), 4),
+                locked_end_markets=sum(1 for r in rows if r["locked_end"]),
+                locked_ever_markets=sum(1 for r in rows if r["locked_ever"]),
+                traded_markets=sum(1 for r in rows if r["maker_contracts"] + r["taker_contracts"] > 0),
+                worst_market_pnl=min([r["trade_pnl"] for r in rows] or [0]),
+                min_worst_outcome=min([r["min_worst"] for r in rows] or [0]),
+                capital_usd=round(sum(r["capital_usd"] for r in rows), 4),
+                po_cnt=dict(sum((collections.Counter(r["po_cnt"]) for r in rows),
+                                collections.Counter())))
+            agg["per_market"] = [{k: r.get(k) for k in (
+                "slug", "hours", "settle", "maker_fills", "maker_contracts", "trade_pnl",
+                "residual_pnl", "pairs", "residual_qty", "pos", "worst_end", "min_worst",
+                "locked_ever", "locked_end", "worst_unmatched_usd")} for r in res]
+            res_all["configs"][c["name"]][nm] = agg
+            print(c["name"], nm, json.dumps({k: agg[k] for k in (
+                "markets", "traded_markets", "maker_fills", "contracts",
+                "trade_pnl_settled_usd", "pair_cash_usd", "residual_pnl_usd",
+                "net_per_ct_trade", "net_per_mh_trade", "worst_market_pnl",
+                "locked_end_markets")}))
+            sys.stdout.flush()
+    out = os.environ.get("PO_OUT") or os.path.join(HERE, "result.json")
+    json.dump(res_all, open(out, "w"), indent=1, default=str)
+
+
+if __name__ == "__main__":
+    main()

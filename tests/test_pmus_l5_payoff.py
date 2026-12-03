@@ -1,0 +1,159 @@
+"""src/pmus_l5_payoff: two-outcome inventory economics (pure)."""
+from decimal import Decimal as D
+
+import pytest
+
+from src import pmus_l5_payoff as PO
+from src import pmus_fees as FEES
+
+CFG = {"risk": D("0.25"), "keep": D("0.5"), "hedge_max_cost": D("0.02"),
+       "min_gain": D(0)}
+# the owner's example: 15 YES @ 0.45, 18 NO @ 0.50
+POS = {"YES": D(15), "NO": D(18)}
+COST = {"YES": D("6.75"), "NO": D("9.00")}
+
+
+def test_outcomes_owner_example():
+    st = PO.state(POS, COST)
+    assert st["pnl_yes"] == D("-0.75")
+    assert st["pnl_no"] == D("2.25")
+    assert st["short"] == "YES" and st["gap"] == D(3)
+    assert not st["locked"]
+    lk = PO.lock_price(POS, COST)
+    assert lk["side"] == "YES" and lk["qty"] == D(3)
+    assert lk["max_px"] == D("0.75")      # any YES price < 0.75 locks
+
+
+def test_owner_example_buys_three_yes_at_30c_and_locks():
+    # YES at 0.30 with a fair-neutral edge of 0: the plan buys exactly the
+    # 3-contract gap and both outcomes become +1.35
+    r = PO.buy_plan(POS, COST, "YES", "0.30", 10, D(0), CFG, step=1)
+    assert r["qty"] == D(3)
+    assert r["after"]["pnl_yes"] == D("1.35")
+    assert r["after"]["pnl_no"] == D("1.35")
+    assert r["locks"] and r["why"] == "locks_both_outcomes"
+
+
+def test_positive_edge_extends_past_lock_only_when_it_out_earns_risk():
+    # past equalisation each YES adds 0.05 EV and costs 0.25 x 0.30 of the
+    # worst outcome: stop at the lock
+    r = PO.buy_plan(POS, COST, "YES", "0.30", 10, D("0.05"), CFG, step=1)
+    assert r["qty"] == D(3)
+    # pure conservative EV (risk 0) takes the whole size
+    r0 = PO.buy_plan(POS, COST, "YES", "0.30", 10, D("0.05"),
+                     dict(CFG, risk=D(0)), step=1)
+    assert r0["qty"] == D(10)
+
+
+def test_realized_exit_in_cost_and_fees_lower_both_outcomes():
+    # SELL proceeds come off cost (engine accounting): 10 YES bought 0.40,
+    # 4 sold 0.55 -> held 6, cost 4.00 - 2.20 = 1.80
+    st = PO.state({"YES": 6, "NO": 0}, {"YES": "1.80", "NO": 0}, fees="0.10")
+    assert st["pnl_yes"] == D("4.10") and st["pnl_no"] == D("-1.90")
+
+
+def test_no_fair_fails_closed_to_caller():
+    r = PO.buy_plan(POS, COST, "YES", "0.30", 3, None, CFG)
+    assert r["qty"] is None and r["why"] == "no_fair"
+
+
+def test_open_risk_separate_from_inventory_risk():
+    flat = {"YES": 0, "NO": 0}
+    # opening clip: the engine admission decides (open_risk 0)
+    r = PO.buy_plan(flat, flat, "YES", "0.50", "0.2", D("0.01"), CFG)
+    assert r["qty"] == D("0.2")
+    # a second clip ahead of it is NOT an opening: risk 0.25 x 0.5 > 0.01
+    r2 = PO.buy_plan(flat, flat, "YES", "0.49", "0.2", D("0.01"), CFG,
+                     ahead=[("YES", "0.50", "0.2")])
+    assert r2["qty"] == 0
+    r3 = PO.buy_plan(flat, flat, "YES", "0.50", "0.2", D("0.01"),
+                     dict(CFG, open_risk=D("0.25")))
+    assert r3["qty"] == 0
+
+
+def test_no_blind_averaging_down_heavy_side():
+    # heavy NO side, small positive edge: risk charge refuses the add
+    pos, cost = {"YES": 0, "NO": 5}, {"YES": 0, "NO": "3.00"}
+    r = PO.buy_plan(pos, cost, "NO", "0.50", 2, D("0.02"), CFG, step=1)
+    assert r["qty"] == 0
+    # pure EV (risk 0) admits it: the charge is what stops it
+    r0 = PO.buy_plan(pos, cost, "NO", "0.50", 2, D("0.02"),
+                     dict(CFG, risk=D(0)), step=1)
+    assert r0["qty"] == 2
+
+
+def test_negative_edge_never_adds_to_heavy_side_or_flat():
+    r = PO.buy_plan({"YES": 0, "NO": 0}, {"YES": 0, "NO": 0}, "YES", "0.5",
+                    2, D("-0.001"), CFG)
+    assert r["qty"] == 0 and r["why"] == "negative_edge_not_a_hedge"
+
+
+def test_expensive_hedge_refused_cheap_hedge_sized_to_gap():
+    pos, cost = {"YES": 4, "NO": 0}, {"YES": "2.00", "NO": 0}
+    bad = PO.buy_plan(pos, cost, "NO", "0.45", 10, D("-0.10"), CFG, step=1)
+    assert bad["qty"] == 0 and bad["why"] == "hedge_too_expensive"
+    ok = PO.buy_plan(pos, cost, "NO", "0.45", 10, D("-0.01"), CFG, step=1)
+    assert ok["qty"] == 4          # never past equalisation
+    assert ok["after"]["pnl_yes"] == ok["after"]["pnl_no"]
+
+
+def test_protect_locked_profit():
+    # locked +1.00 both ways; a positive-edge add may not take the worse
+    # outcome below keep x 1.00 = 0.50
+    pos, cost = {"YES": 10, "NO": 10}, {"YES": "4.50", "NO": "4.50"}
+    r = PO.buy_plan(pos, cost, "YES", "0.50", 10, D("0.03"),
+                    dict(CFG, risk=D(0)), step=1)
+    assert r["qty"] == 1 and r["after"]["worst"] >= D("0.50")
+    r2 = PO.buy_plan(pos, cost, "YES", "0.50", 10, D("0.03"),
+                     dict(CFG, risk=D(0), keep=D(1)), step=1)
+    assert r2["qty"] == 0 and r2["why"] == "protect_locked_profit"
+
+
+def test_ahead_bids_counted_before_this_one():
+    # two resting YES bids ahead already close the gap: nothing more
+    r = PO.buy_plan(POS, COST, "YES", "0.30", 5, D("-0.005"), CFG, step=1,
+                    ahead=[("YES", "0.31", 3)])
+    assert r["qty"] == 0
+
+
+def test_taker_fee_reduces_both_outcomes():
+    fee = lambda p, q: sum(FEES.taker_fee_order([(p, q)]), D(0))  # noqa
+    r = PO.buy_plan(POS, COST, "YES", "0.30", 3, D(0), CFG, fee_fn=fee,
+                    step=1)
+    f = fee(D("0.30"), D(3))
+    assert r["qty"] == 3
+    assert r["after"]["pnl_yes"] == D("1.35") - f
+
+
+@pytest.mark.parametrize("risk", ["0", "0.1", "0.25", "1"])
+def test_never_exceeds_max_qty_and_monotone_value(risk):
+    for side in ("YES", "NO"):
+        for px in ("0.05", "0.3", "0.5", "0.8", "0.97"):
+            for e in ("-0.02", "0", "0.01", "0.1"):
+                r = PO.buy_plan(POS, COST, side, px, "2.37", D(e),
+                                dict(CFG, risk=D(risk)))
+                assert r["qty"] is not None and D(0) <= r["qty"] <= D("2.37")
+                if r["qty"] > 0:
+                    assert r["dj"] > 0
+
+
+def test_config_bounded():
+    c = PO.config({"PMUS_L5_PAYOFF_RISK": "99", "PMUS_L5_PAYOFF_KEEP": "-1",
+                   "PMUS_L5_PAYOFF_HEDGE_MAX_COST": "x"})
+    assert c["risk"] == D(5) and c["keep"] == D(0)
+    assert c["hedge_max_cost"] == D("0.02")   # unreadable -> default
+    d = PO.config({})
+    assert d["risk"] == D("0.25") and d["keep"] == D("0.5")
+
+
+def test_flat_market_is_not_locked_and_opens_on_edge():
+    flat = {"YES": 0, "NO": 0}
+    st = PO.state(flat, flat)
+    assert not st["locked"]
+    r = PO.buy_plan(flat, flat, "YES", "0.50", "0.2", D("0.01"),
+                    dict(CFG, risk=D(0)))
+    assert r["qty"] == D("0.2") and r["why"] == "positive_value"
+    # zero edge, risk 0: no value, nothing bought
+    r0 = PO.buy_plan(flat, flat, "YES", "0.50", "0.2", D(0),
+                     dict(CFG, risk=D(0)))
+    assert r0["qty"] == 0 and r0["why"] == "no_positive_value"
