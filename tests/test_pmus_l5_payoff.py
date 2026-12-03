@@ -224,3 +224,33 @@ def test_retain_replenishes_after_partial_fill():
     r = PO.retain(pos, cost, "YES", "0.40", 1, best, _edge_c("0.40"), CFG,
                   step=1)
     assert not r["keep"] and r["why"] == "replenish"
+
+
+def test_sequence_accumulates_both_sides_replenishes_and_improves_both():
+    """a price path: YES cheap, then NO cheap, then YES cheap again. Each
+    pass the plan is recomputed from the CURRENT inventory, partially
+    filled bids are replenished, multiple contracts build on either side
+    and the worst outcome improves monotonically once hedging starts."""
+    pos = {"YES": D(0), "NO": D(0)}
+    cost = {"YES": D(0), "NO": D(0)}
+    cfg = dict(CFG, risk=D("0.02"))
+    path = [("YES", "0.40", "0.45"), ("YES", "0.40", "0.45"),
+            ("NO", "0.45", "0.55"), ("NO", "0.44", "0.55"),
+            ("YES", "0.38", "0.45"), ("NO", "0.43", "0.55")]
+    worst = []
+    for side, px, fair in path:
+        edge = (lambda p, f=D(fair): f - D(str(p)))
+        b = PO.best_bid(pos, cost, side, [px], edge, 3, cfg, step=1)
+        if PO.state(pos, cost)["locked"]:
+            # once both outcomes are positive, protect the locked profit
+            assert b is None
+            continue
+        assert b is not None
+        fill = min(b["qty"], D(2))                 # partial fill
+        pos[side] += fill
+        cost[side] += fill * D(px)
+        worst.append(PO.state(pos, cost)["worst"])
+    assert pos["YES"] >= 2 and pos["NO"] >= 2
+    st = PO.state(pos, cost)
+    assert st["pnl_yes"] > 0 and st["pnl_no"] > 0     # both outcomes up
+    assert worst[-1] > worst[1] and pos == {"YES": 4, "NO": 4}

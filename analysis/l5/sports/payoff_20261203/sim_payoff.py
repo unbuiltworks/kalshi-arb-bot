@@ -407,6 +407,12 @@ class PMkt(B.Mkt):
         cost = {k: D(str(round(v, 6))) for k, v in self.cost.items()}
         for side in ("YES", "NO"):
             other = "NO" if side == "YES" else "YES"
+            if c.get("engine_scope") and c["ladder"] and \
+                    self.anchor is not None and self.anchor[0] == side:
+                # as the engine: the legacy ladder owns its side
+                self.orders = [o for o in self.orders if not (
+                    o["side"] == side and o["kind"] == "payoff")]
+                continue
             prices = []
             for k in range(0, 5):
                 p_ = round(touch[side] - k * TK, 4)
@@ -576,7 +582,7 @@ def build_configs():
 # queue measured then; a cancelled bid can still fill for one more sample.
 V1 = {"rps": 0.10, "burst": 3.0, "lat_place": 1.5, "lat_cancel": 1.5}
 V2 = {"rps": 0.05, "burst": 2.0, "lat_place": 3.0, "lat_cancel": 3.0}
-PICK = dict(payoff=True, active=True, po_as=0.01, po_cfg=pocfg(0.02, hmax=0.02))
+PICK = dict(payoff=True, active=True, engine_scope=True, po_as=0.01, po_cfg=pocfg(0.02, hmax=0.02))
 
 
 def build_configs_v2():
