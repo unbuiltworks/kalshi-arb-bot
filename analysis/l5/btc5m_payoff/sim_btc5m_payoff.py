@@ -167,6 +167,7 @@ class Win:
         self.cap_s = 0.0
         self.lock_cycles = 0
         self.entered = False
+        self.log = []
         self._lk = False
         self.peak_inv = 0.0
 
@@ -185,6 +186,8 @@ class Win:
         self.pos[side] += q
         self.cost[side] += q * px
         self.cnt["fill_" + kind] += 1
+        _r = getattr(self, "_row", None)
+        self.log.append((None if _r is None else _r[0], side, px, q, kind))
         self.cnt["ct_" + kind + "_x100"] += int(round(q * 100))
         # acquisition / adverse-selection ledger (x1e4 integers for Counter)
         r = getattr(self, "_row", None)
@@ -517,7 +520,7 @@ class Win:
                 "peak_inv": round(self.peak_inv, 4), "lock_cycles": self.lock_cycles,
                 "cap_usd_s": round(self.cap_s, 4), "subs": self.subs,
                 "failed": bool(unp > 1e-9 and resid < -1e-9),
-                "cnt": dict(self.cnt)}
+                "cnt": dict(self.cnt), "log": self.log}
 
 
 # ------------------------------------------------------------------ configs
