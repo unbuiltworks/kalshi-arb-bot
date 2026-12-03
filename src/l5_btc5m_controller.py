@@ -401,6 +401,16 @@ class Params:
     straddle_ev_basis: str = ""
     straddle_fill_edge_per_share: Optional[Decimal] = None
     straddle_stop_adding_heavy_underdog: bool = False
+    #: STOP ADDING DETERIORATING INVENTORY (owner's inventory comparison,
+    #: 2026-12-03, variant B). Never ADD to the heavier side while its own
+    #: bid is below that side's average cost; its resting legs are
+    #: cancelled like the heavy-underdog rule's. It never sells, never
+    #: forces completion and leaves the lighter (completing) side alone.
+    #: Replay, 1,092 unseen windows: +0.12 c/window paired vs hold/add/
+    #: complete, 95% CI [+0.005, +0.231] -- fewer adversely selected
+    #: contracts, NOT better acquisition. Off -- the default -- changes
+    #: nothing.
+    straddle_stop_adding_below_cost: bool = False
     #: =====================================================================
     #: SPEND THE SIDE CAP ACROSS THE WINDOW, NOT IN ITS FIRST MINUTE.
     #:
@@ -1776,6 +1786,15 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                 _o_ = _other(s_)
                 _hu[s_] = bool(inv[s_][0] > inv[_o_][0]
                                and _sb[s_] < _sb[_o_] - _hm)
+        _bc = {s_: False for s_ in SIDES}
+        if params.straddle_stop_adding_below_cost and _bookrel \
+                and bid is not None and ask is not None:
+            _sb = {UP: bid, DOWN: ONE - ask}
+            for s_ in SIDES:
+                _o_ = _other(s_)
+                if inv[s_][0] > inv[_o_][0] and inv[s_][0] > ZERO:
+                    _bc[s_] = _sb[s_] < inv[s_][1] / inv[s_][0]
+                    _hu[s_] = _hu[s_] or _bc[s_]
         want = []
         ev_rungs = []
         #: ---------------- REQUOTE, decided before anything is placed.
@@ -1905,8 +1924,9 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
             for i, r in enumerate(_rungs):
                 for side in _order:
                     if _hu[side]:
-                        why_s = "HEAVY_SIDE_IS_UNDERDOG"
-                        _side_why[side] = "HEAVY_SIDE_IS_UNDERDOG"
+                        why_s = ("HEAVY_SIDE_BELOW_COST" if _bc[side]
+                                 else "HEAVY_SIDE_IS_UNDERDOG")
+                        _side_why[side] = why_s
                         continue
                     if _rq_cancel[side] or _rq_kept[side]:
                         #: a cancel is in flight, or a quote within

@@ -5,6 +5,7 @@ The gate may only REFUSE a straddle leg the existing machinery would
 place; it never adds, prices or sizes one. The fee floor may only RAISE
 the taker fee the completion economics are checked at.
 """
+import json
 from decimal import Decimal as D
 
 from src import l5_btc5m_controller as C
@@ -141,3 +142,46 @@ def test_below_ticks_env_bounds(monkeypatch):
     for v, want in (("", 0), ("2", 2), ("4", 0), ("-1", 0), ("x", 0)):
         monkeypatch.setenv(X.STRADDLE_BELOW_TICKS_ENV, v)
         assert X.straddle_below_ticks() == want
+
+
+# ------------------------------------------- stop adding below cost (B)
+BC = dict(straddle_stop_adding_below_cost=True)
+
+
+def test_below_cost_off_by_default_changes_nothing():
+    assert C.Params().straddle_stop_adding_below_cost is False
+    for b, a in BOOKS:
+        for h in HELD:
+            assert _places(decide(h, b, a, t=40.0)) == _places(
+                decide(h, b, a, t=40.0, straddle_stop_adding_below_cost=False))
+
+
+def test_heavy_side_below_its_cost_gets_no_new_leg_light_side_still_quoted():
+    #: UP 0.08 held at avg 0.60; UP bid now 0.50 -> below cost
+    held = inv("0.08", "0.048")
+    on = decide(held, "0.50", "0.51", t=40.0, **BC)
+    assert legs(on, C.UP) == []
+    assert "HEAVY_SIDE_BELOW_COST" in json.dumps(on, default=str)
+    off = decide(held, "0.50", "0.51", t=40.0)
+    assert legs(on, C.DOWN) == legs(off, C.DOWN)
+
+
+def test_heavy_side_above_its_cost_is_unaffected():
+    #: UP avg 0.45, bid 0.50 -> above cost
+    held = inv("0.09", "0.0405")
+    assert _places(decide(held, "0.50", "0.51", t=40.0, **BC)) == _places(
+        decide(held, "0.50", "0.51", t=40.0))
+
+
+def test_below_cost_only_ever_removes_orders():
+    for b, a in BOOKS:
+        for h in HELD:
+            off = set(_places(decide(h, b, a, t=40.0)))
+            on = set(_places(decide(h, b, a, t=40.0, **BC)))
+            assert on <= off, (b, a, h)
+
+
+def test_below_cost_env(monkeypatch):
+    for v, want in (("", False), ("x", False), ("1", True), ("on", True)):
+        monkeypatch.setenv(X.STRADDLE_STOP_ADD_BELOW_COST_ENV, v)
+        assert X.straddle_stop_adding_below_cost() is want

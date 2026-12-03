@@ -1001,6 +1001,17 @@ def straddle_pace_side_cap(default: bool = False) -> bool:
     return raw.strip() == PACE_SIDE_CAP_TOKEN
 
 
+STRADDLE_STOP_ADD_BELOW_COST_ENV = "L5_BTC5M_STRADDLE_STOP_ADD_BELOW_COST"
+
+
+def straddle_stop_adding_below_cost(default: bool = False) -> bool:
+    """`Params.straddle_stop_adding_below_cost`: on only for "1"/"ON"."""
+    raw = (os.environ.get(STRADDLE_STOP_ADD_BELOW_COST_ENV) or "").strip()
+    if not raw:
+        return default
+    return raw.upper() in ("1", "ON", "TRUE")
+
+
 def straddle_stop_adding_heavy_underdog(default: bool = False) -> bool:
     """See `Params.straddle_stop_adding_heavy_underdog`. Only the exact
     token enables it; anything else keeps the default."""
@@ -3054,6 +3065,9 @@ class Btc5mExecutor:
                                 self.params.straddle_fill_edge_per_share)),
                         straddle_pace_side_cap=straddle_pace_side_cap(
                             self.params.straddle_pace_side_cap),
+                        straddle_stop_adding_below_cost=(
+                            straddle_stop_adding_below_cost(
+                                self.params.straddle_stop_adding_below_cost)),
                         straddle_stop_adding_heavy_underdog=(
                             straddle_stop_adding_heavy_underdog(
                                 self.params
