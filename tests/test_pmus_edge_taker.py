@@ -621,3 +621,45 @@ def test_a_changed_opportunity_may_enter_at_once(bb, monkeypatch):  # noqa
     c["t"] += 5
     e.step_market(SLUG)
     assert len([t for t in _taker_sends(v) if t[2] == "BUY"]) >= 3
+
+
+# ------------------------------------- taker-specific vol/jump pause switch
+def _pause_pass(e, v, box, monkeypatch, pause):  # noqa: F811
+    orig = M.Engine._et_pass
+    def wrapped(self, slug, mk, spec, bid, ask, prob, nb, ab, _p, now):
+        return orig(self, slug, mk, spec, bid, ask, prob, nb, ab, pause, now)
+    monkeypatch.setattr(M.Engine, "_et_pass", wrapped)
+    monkeypatch.setattr(M, "EDGE_TAKER_ONLY", True)
+    e.step_market(SLUG)
+
+
+@pytest.mark.parametrize("pause", ["vol_pause", "jump_pause"])
+def test_vol_and_jump_pause_block_taker_entry_by_default(bb, monkeypatch,  # noqa
+                                                         pause):
+    e, v, box = _setup(bb, monkeypatch)
+    _pause_pass(e, v, box, monkeypatch, pause)
+    assert _taker_sends(v) == []
+
+
+@pytest.mark.parametrize("pause", ["vol_pause", "jump_pause"])
+def test_switch_lets_only_the_taker_ignore_vol_and_jump_pause(bb,  # noqa
+                                                              monkeypatch,
+                                                              pause):
+    monkeypatch.setattr(M, "EDGE_TAKER_IGNORE_VOL_PAUSE", True)
+    e, v, box = _setup(bb, monkeypatch)
+    _pause_pass(e, v, box, monkeypatch, pause)
+    assert _taker_sends(v) == [("YES", D("0.56"), "BUY")]
+
+
+def test_switch_does_not_bypass_other_pauses(bb, monkeypatch):  # noqa
+    monkeypatch.setattr(M, "EDGE_TAKER_IGNORE_VOL_PAUSE", True)
+    e, v, box = _setup(bb, monkeypatch)
+    _pause_pass(e, v, box, monkeypatch, "some_other_pause")
+    assert _taker_sends(v) == []
+
+
+def test_switch_leaves_maker_pause_unchanged():
+    import inspect
+    src = inspect.getsource(M.Engine._rn1_step)
+    # the vol/jump pause is still computed and handed to the best-bid pass
+    assert "vol_pause" in src and "jump_pause" in src

@@ -2391,6 +2391,13 @@ EDGE_TAKER_MAX_TRADES = int(_env_d("PMUS_EDGE_TAKER_MAX_TRADES", "20"))
 # PMUS_EDGE_TAKER_ONLY (default 0): with the taker on, the best-bid pass
 # places NO maker order at all (a clean taker-only round-trip test).
 EDGE_TAKER_ONLY = os.getenv("PMUS_EDGE_TAKER_ONLY", "0").strip() == "1"
+# PMUS_EDGE_TAKER_IGNORE_VOL_PAUSE (default 0): the maker volatility and
+# jump pauses (VOL_PAUSE_USD / JUMP_PAUSE_S) protect RESTING maker bids; the
+# taker never rests and decides on a fresh intl fair, so with this on its
+# ENTRY ignores only those two pauses. Maker quoting still observes them;
+# every taker economic, exposure, execution and loss limit is unchanged.
+EDGE_TAKER_IGNORE_VOL_PAUSE = os.getenv(
+    "PMUS_EDGE_TAKER_IGNORE_VOL_PAUSE", "0").strip() == "1"
 # CUMULATIVE TAKER LATCH (owner 2 Dec): kept in the bot's persisted book
 # (book.d["edge_taker"]), so a new lock window, restart or redeploy never
 # resets it. New entries halt -- exits continue -- on: the first venue-refused
@@ -14733,7 +14740,9 @@ class Engine:
                 "no_fresh_intl_fair" if fr is None else
                 ("new_block:%s" % new_block) if new_block else
                 ("account_block:%s" % account_block) if account_block else
-                ("pause:%s" % pause) if pause else
+                ("pause:%s" % pause) if pause and not (
+                    EDGE_TAKER_IGNORE_VOL_PAUSE and
+                    str(pause) in ("vol_pause", "jump_pause")) else
                 "max_entry_attempts" if tot.get("trades", 0) >=
                 EDGE_TAKER_MAX_TRADES else
                 ("halt:%s" % tot.get("halt")) if tot.get("halt") else
