@@ -754,6 +754,20 @@ class Params:
     #: that floor at ANY fill state is cancelled or withheld. The taker
     #: completion path and its restrictions are unchanged. Default off.
     straddle_unified_sizing: bool = False
+    #: TRAJECTORY ACCUMULATION (requires straddle_unified_sizing). 0 = off,
+    #: and the locked floor stays terminal exactly as before. Above 0, a
+    #: locked win-win position is a starting point: a new maker leg may be
+    #: sized past what keeps both outcomes at the current floor, judged
+    #: JOINTLY with the partner side's live maker price -- the pair must
+    #: cost <= `straddle_trajectory_pair_cost` (fees included), so every
+    #: completed pair raises BOTH settlement payoffs -- and judged at EVERY
+    #: fill state of every order that can still fill (either leg alone,
+    #: partial, neither), the worst of which may fall at most this many
+    #: dollars below max(locked floor, 0). It bounds temporary
+    #: deterioration only; every side, unmatched, window-loss, exposure
+    #: and account limit still applies unchanged.
+    straddle_trajectory_dip_usd: Decimal = D("0")
+    straddle_trajectory_pair_cost: Decimal = D("0.96")
     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
     #: 0 joins the bid, which is where a maker buy has queue priority and
     #: the smallest gap to the price the band speaks about.
@@ -1420,7 +1434,7 @@ def win_win_quantity(inv, side, price, fee_per_ct, resting, max_qty, step):
             "vertices": len(subsets)}
 
 
-def _lock_protect(inv, rest, pend, want):
+def _lock_protect(inv, rest, pend, want, params=None):
     """Once both outcomes are locked positive, keep only orders that cannot
     lower that floor at ANY fill state of everything that can still fill
     (kept orders, this step's places, pending cancels). Greedy: places
@@ -1428,10 +1442,16 @@ def _lock_protect(inv, rest, pend, want):
     with it. Returns {"floor","cancelled","withheld","pending_risk","_drop"}."""
     up, dn = _ww_outcomes(inv, [])
     f0 = min(up, dn)
+    _tf = trajectory_floor(inv, rest, params) if params is not None else None
     out = {"floor": str(f0), "locked": f0 > ZERO, "cancelled": [],
            "withheld": [], "pending_risk": False, "_drop": []}
     if f0 <= ZERO:
         return out
+    if _tf is not None:
+        #: TRAJECTORY: the lock is a starting point; orders are held to
+        #: the bounded trajectory floor instead of the locked floor
+        out["trajectory_floor"] = str(_tf)
+        f0 = _tf
     cx = {o["id"] for o in want if o.get("op") == "CANCEL"}
     #: cancels already sent (this step or earlier) can still fill
     must = [(o["side"], o["price"], o["qty"]) for o in pend] + \
@@ -1467,8 +1487,94 @@ def _lock_protect(inv, rest, pend, want):
     return out
 
 
+def trajectory_floor(inv, resting, params):
+    """The lowest worst-case settlement payoff trajectory sizing may reach,
+    or None when trajectory accumulation is off.
+
+    ONE DIP PER CYCLE. From a locked (or flat) inventory, worst >= 0, a new
+    leg may take the worst outcome down by at most the configured dip.
+    While it is below that, the floor is the CURRENT worst: only legs that
+    hold or raise it (completion) are sized, so the allowance can never be
+    re-spent to ratchet locked profit away. Hence the worst outcome is
+    never below min(current lock, 0) - dip."""
+    dip = _dec(getattr(params, "straddle_trajectory_dip_usd", ZERO)) or ZERO
+    if dip <= ZERO:
+        return None
+    up, dn = _ww_outcomes(inv, [])
+    w = min(up, dn)
+    return w - dip if w >= ZERO else w
+
+
+def trajectory_quantity(inv, side, price, fee_per_ct, partner_price, resting,
+                        max_qty, step, params, partner_room=None,
+                        pair_room=None):
+    """The largest maker buy of `side` at `price` whose worst outcome at
+    every fill state stays >= trajectory_floor, provided its pair with the
+    partner side's live price costs <= the trajectory pair cap. Either leg
+    may fill alone: the partner is NOT assumed to fill, only priced.
+    Returns {"qty", ...} or {"qty": None, "why"}."""
+    floor = trajectory_floor(inv, resting, params)
+    if floor is None:
+        return {"qty": None, "why": "TRAJECTORY_OFF"}
+    cap = _dec(getattr(params, "straddle_trajectory_pair_cost", ZERO)) or ZERO
+    if not (ZERO < cap < ONE):
+        return {"qty": None, "why": "TRAJECTORY_PAIR_CAP_UNREADABLE"}
+    k = price + fee_per_ct
+    #: THE PARTNER IS PRICED, NEVER ASSUMED. Its planned maker price is
+    #: the lower of its live rung and what keeps this pair at the cap; if
+    #: that is not a quotable price the pair cannot be completed at all.
+    plan = _floor_to(cap - k, D("0.01"))
+    if partner_price is not None and partner_price > ZERO:
+        plan = min(plan, partner_price)
+    if plan < PRICE_MIN:
+        return {"qty": None, "why": "TRAJECTORY_PAIR_COST_ABOVE_CAP",
+                "pair_cost": str(k + PRICE_MIN)}
+    partner_price = plan
+    rest = [(o["side"], o["price"], o["qty"]) for o in resting
+            if o["side"] in SIDES]
+    if len(rest) > WW_MAX_RESTING:
+        return {"qty": None, "why": "RESTING_COUNT_UNSUPPORTED"}
+    subsets = [[r for j, r in enumerate(rest) if m >> j & 1]
+               for m in range(1 << len(rest))]
+
+    def worst(x):
+        return min(min(_ww_outcomes(inv, sub + [(side, k, x)]))
+                   for sub in subsets)
+    if worst(ZERO) < floor:
+        return {"qty": None, "why": "TRAJECTORY_FLOOR_ALREADY_SPENT"}
+    up0, dn0 = _ww_outcomes(inv, [])
+    if floor < min(up0, dn0):
+        #: A DIP MUST BE COMPLETABLE. It is sized only as far as the
+        #: partner side's own cap, and the room both legs share, can still
+        #: pay for the completing leg at its planned price -- otherwise the
+        #: caps, not the market, would strand the pair (seen in test:
+        #: UP spent its last room while DOWN had $0.0017 left).
+        if partner_room is None or pair_room is None:
+            return {"qty": None, "why": "TRAJECTORY_PARTNER_ROOM_UNKNOWN"}
+        max_qty = min(max_qty, max(partner_room, ZERO) / partner_price,
+                      max(pair_room, ZERO) / (k + partner_price))
+    #: worst(x) is a min of linear functions, so concave: the feasible
+    #: quantities are one interval from 0. Bisect on the step grid.
+    lo, hi = 0, int(_floor_to(max_qty, step) / step)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if worst(step * mid) >= floor:
+            lo = mid
+        else:
+            hi = mid - 1
+    if lo <= 0:
+        return {"qty": None, "why": "TRAJECTORY_NO_ROOM_ABOVE_FLOOR"}
+    x = step * lo
+    pu, pd = _ww_outcomes(inv, [(side, k, x), (_other(side), partner_price, x)])
+    return {"qty": x, "why": "TRAJECTORY_ADD", "floor": str(floor),
+            "worst_after": str(worst(x)), "pair_cost": str(k + partner_price),
+            "if_paired": [str(pu), str(pd)], "before": [str(up0), str(dn0)],
+            "vertices": len(subsets)}
+
+
 def payoff_quantity(side, price, inv, bid, ask, params, max_qty, taker=False,
-                    resting=()):
+                    resting=(), partner_price=None, partner_room=None,
+                    pair_room=None):
     """The dynamic quantity of the next leg on `side` at `price`, or None.
     Returns {"qty", "why", ...}: WIN_WIN (both outcomes made > 0, max-min
     quantity), PAYOFF_ADD (payoff-module accumulation, locked profit fully
@@ -1492,6 +1598,17 @@ def payoff_quantity(side, price, inv, bid, ask, params, max_qty, taker=False,
                 "worst_before": str(ww["worst_before"]),
                 "worst_after": str(ww["worst_after"]),
                 "vertices": ww["vertices"], "fee_per_ct": str(fee)}
+    if trajectory_floor(inv, resting, params) is not None and not taker:
+        #: TRAJECTORY replaces the mid-edge test for paired maker adds:
+        #: its economics are the pair cap, not a distance from mid
+        tq = trajectory_quantity(inv, side, price, fee, partner_price,
+                                 resting, mq, step, params,
+                                 partner_room=partner_room,
+                                 pair_room=pair_room)
+        if tq.get("qty") is not None:
+            return dict(tq, qty=tq["qty"])
+        if tq.get("why") == "RESTING_COUNT_UNSUPPORTED":
+            return {"qty": None, "why": tq["why"]}
     mid_up = (bid + ask) / 2
     mid = mid_up if side == UP else ONE - mid_up
     edge = mid - price - _dec(params.straddle_payoff_as)
@@ -1919,7 +2036,8 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                 _pc_cap = _dec(params.straddle_max_completed_pair_cost) \
                     or ZERO
                 if _pc_cap > ZERO and inv[UP][0] != inv[DOWN][0] \
-                        and not _unified \
+                        and (not _unified or trajectory_floor(
+                            inv, rest, params) is not None) \
                         and all(v is not None for v in _bk.values()):
                     _hv = UP if inv[UP][0] > inv[DOWN][0] else DOWN
                     _lt = _other(_hv)
@@ -2180,6 +2298,11 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                                    if c_.get("op") == "CANCEL"}
                         _pq = payoff_quantity(
                             side, r_side, inv, bid, ask, params, _mq,
+                            partner_price=_bk.get(_other(side)),
+                            partner_room=((_side_cap
+                                           - _committed[_other(side)])
+                                          if _side_cap > 0 else room),
+                            pair_room=room,
                             #: UNIFIED: a cancel sent this step (or still
                             #: pending) can fill before it lands, so it
                             #: stays in the fill states.
@@ -2727,7 +2850,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
         #: ---------------- UNIFIED LOCK PROTECTION, over ALL fill states.
         _lock = {"on": _unified}
         if _unified:
-            _lock.update(_lock_protect(inv, rest, _pend, want))
+            _lock.update(_lock_protect(inv, rest, _pend, want, params))
             for o in _lock.pop("_drop"):
                 want.remove(o)
                 room += o["price"] * o["qty"]
