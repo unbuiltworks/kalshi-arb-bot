@@ -356,3 +356,25 @@ def test_demo_executor_folds_fees_into_cost_only_when_sizing_is_on(monkeypatch):
     assert f.inventory("m")["UP"]["cost"] == D("0.13")
     f._ledger["orders"]["a"]["venue_fees"] = "0.02"   # venue's own figure wins
     assert f.inventory("m")["UP"]["cost"] == D("0.14")
+
+
+def test_resting_check_fails_closed_past_its_supported_count():
+    i = {C.UP: (D("0.30"), D("0.12")), C.DOWN: (D("0"), D("0"))}
+    many = [{"side": C.DOWN, "price": D("0.30"), "qty": D("0.01")}
+            for _ in range(C.WW_MAX_RESTING + 1)]
+    r = C.payoff_quantity(C.DOWN, D("0.45"), i, D("0.54"), D("0.55"),
+                          C.Params(straddle_payoff_sizing=True), D("1"),
+                          resting=many)
+    assert r["qty"] is None and r["why"] == "RESTING_COUNT_UNSUPPORTED"
+    ok = C.payoff_quantity(C.DOWN, D("0.45"), i, D("0.54"), D("0.55"),
+                           C.Params(straddle_payoff_sizing=True), D("1"),
+                           resting=many[:C.WW_MAX_RESTING])
+    assert ok["why"] != "RESTING_COUNT_UNSUPPORTED"
+    #: and through decide(): nine resting legs -> no new sized leg
+    held = inv("0.30", "0.12")
+    rs = [{"id": "r%d" % k, "side": C.DOWN, "price": D("0.30"),
+           "qty": D("0.01"), "age_s": 5.0, "reason": "STRADDLE_LEG"}
+          for k in range(C.WW_MAX_RESTING + 1)]
+    out = decide(held, "0.54", "0.55", t=40.0, resting=rs, **SZ)
+    assert all(o.get("op") == "CANCEL" for o in out["orders"]
+               if o.get("side") == C.DOWN) or not legs(out, C.DOWN)

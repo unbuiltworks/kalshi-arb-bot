@@ -1344,6 +1344,10 @@ def win_win_range(inv, side, price, fee_per_ct=ZERO):
     return {"xmin": xmin, "xmax": xmax, "xstar": xstar}
 
 
+#: the most resting buys the win-win check enumerates (2**8 fill states)
+WW_MAX_RESTING = 8
+
+
 def _ww_outcomes(inv, extra):
     """(UP wins, DOWN wins) P&L of `inv` plus the (side, px, qty) buys."""
     q = {UP: inv[UP][0], DOWN: inv[DOWN][0]}
@@ -1364,8 +1368,10 @@ def win_win_quantity(inv, side, price, fee_per_ct, resting, max_qty, step):
     "vertices"} or None."""
     rest = [(o["side"], o["price"], o["qty"]) for o in resting
             if o["side"] in SIDES]
-    if len(rest) > 8:
-        return None
+    if len(rest) > WW_MAX_RESTING:
+        #: FAIL CLOSED: past the supported count the vertex check is not
+        #: run, so nothing may be sized at all (see payoff_quantity)
+        return {"qty": None, "refused": "RESTING_COUNT_UNSUPPORTED"}
     subsets = [[r for j, r in enumerate(rest) if m >> j & 1]
                for m in range(1 << len(rest))]
     k = price + fee_per_ct
@@ -1419,6 +1425,9 @@ def payoff_quantity(side, price, inv, bid, ask, params, max_qty, taker=False,
         return (x / step).to_integral_value(rounding=ROUND_FLOOR) * step
 
     ww = win_win_quantity(inv, side, price, fee, resting, mq, step)
+    if ww is not None and ww.get("refused"):
+        #: no fallback to accumulation: refuse outright
+        return {"qty": None, "why": ww["refused"]}
     if ww is not None:
         return {"qty": ww["qty"], "why": "WIN_WIN",
                 "worst_before": str(ww["worst_before"]),
