@@ -354,7 +354,9 @@ def authoritative_fill(order: Mapping[str, Any], requested_qty: D,
     raise Halt("AMBIGUOUS_FILL_PRICE")
 
 
-EDGE_TAKER_IOC_STAGES = ("edge_taker_open", "edge_taker_exit")
+EDGE_TAKER_IOC_STAGES = ("edge_taker_open", "edge_taker_exit",
+                         # PMUS_ADAPTIVE_TAKER_COMPLETE (default off)
+                         "adaptive_taker_complete")
 
 
 def place_limit_buy(t: Transport, slug: str, outcome_side: str,

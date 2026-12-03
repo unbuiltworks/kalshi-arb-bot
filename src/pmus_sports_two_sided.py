@@ -2426,6 +2426,26 @@ EDGE_TAKER_CFG = {
 }
 EDGE_TAKER_US = ("nba", "nfl", "nhl", "mlb", "cfb", "cbb", "wnba")
 EDGE_TAKER_TENNIS = ("atp", "wta", "itfme", "itfwo")
+# ADAPTIVE TAKER COMPLETION (3 Dec 2026, RC1, DEFAULT OFF). Favourite
+# simple profile only, and ONLY with PMUS_TWO_SIDED_ALLOW_TAKER=1 as well
+# (the final gate refuses any non-post-only order without it). While the
+# market holds an UNPAIRED leg, the maker completion bid rests exactly as
+# today; when the light side's ASK is so cheap that
+#     ask + held average of the heavy side + taker fee per contract
+#         <= PMUS_BEST_BID_ACQ_PAIR_CAP (0.97)
+# the residual is completed at once with an IOC BUY at that ask (stage
+# adaptive_taker_complete, the edge taker's IOC placement path and fee
+# model). Completion only: never an opening or an extension, size <= the
+# unpaired quantity (completion_room: held imbalance minus same-side
+# resting / reserved), the displayed ask size and the clip; a resting
+# same-side maker completion is cancelled first (its fills are read back).
+# It is NOT a completion stage for the gates: account risk, lock (an open
+# window only), safety latch, halt, final gate (pair cost, $12 per market,
+# $1 residual, campaign / daily loss stops) all apply; it also stops with
+# the persisted edge-taker latch and under any new-exposure block or pause.
+ADAPTIVE_TAKER_COMPLETE = os.getenv("PMUS_ADAPTIVE_TAKER_COMPLETE",
+                                    "0").strip() == "1"
+ATC_STAGE = "adaptive_taker_complete"
 
 
 def _bb_pos_dec(raw: Optional[str]) -> Optional[D]:
@@ -5117,7 +5137,7 @@ class Venue:
 
     def place(self, slug: str, side: str, px: D, qty: D, stage: str,
               post_only: bool = True, action: str = "BUY") -> str:
-        if action != "BUY" or stage == "edge_taker_open":
+        if action != "BUY" or stage in ("edge_taker_open", ATC_STAGE):
             # PMUS_EDGE_TAKER's two legs (BUY entry, SELL exit): always
             # previewed, never batched, immediate-or-cancel
             self.last_order_post = OrderPostWatch(self.t)
@@ -14868,6 +14888,174 @@ class Engine:
         self._et_log(slug, st, "submitted")
         return True
 
+    # ------------------------- PMUS_ADAPTIVE_TAKER_COMPLETE (RC1, default off)
+    def _atc_log(self, slug: str, mk: Dict[str, Any], status: str,
+                 why: Optional[str] = None, **kw: Any) -> None:
+        """ADAPTIVE_COMPLETE line; a decline is logged once per reason."""
+        if status == "declined":
+            if mk.get("atc_why") == why:
+                return
+            mk["atc_why"] = why
+        log("ADAPTIVE_COMPLETE", slug=slug, status=status, why=why,
+            label="taker COMPLETION of held unpaired inventory "
+                  "(PMUS_ADAPTIVE_TAKER_COMPLETE); submitted / filled per "
+                  "the venue; a locked pair is realized only at settlement "
+                  "/ redemption; fee per the documented schedule (not "
+                  "venue-confirmed per fill)", **kw)
+
+    def _atc_pass(self, slug: str, mk: Dict[str, Any], spec: Mapping,
+                  bid: D, ask: D, new_block: Optional[str],
+                  account_block: Optional[str], pause: Optional[str],
+                  now: float) -> bool:
+        """One PMUS_ADAPTIVE_TAKER_COMPLETE pass (see ADAPTIVE_TAKER_COMPLETE).
+        True = a taker completion (its cancel-first or its IOC) owns this
+        pass; False = the maker path runs exactly as without the flag."""
+        q01 = D("0.01")
+        st = mk.get("adaptive_complete")
+        # IOC emulation: an order of this stage still open one pass later
+        # is cancelled (its fills, if any, are read back by the cancel)
+        left = [(oid, o) for oid, o in mk["orders"].items()
+                if o.get("open") and o.get("stage") == ATC_STAGE]
+        if left:
+            self._cancel_legs(slug, left)
+            self.b.save()
+            if any(o.get("open") for _i, o in left):
+                return True
+        pos = {k: D(str(mk["pos"][k])) for k in ("YES", "NO")}
+        if st and st.get("state") == "sent":
+            got = pos[st["side"]] - D(str(st["pos0"]))
+            st["state"] = "done"
+            if got <= 0:
+                # the same opportunity is not retried after an unfilled IOC
+                st["nofill_sig"] = st.get("sig")
+            self._atc_log(slug, mk, "filled" if got > 0 else "no_fill",
+                          side=st["side"], px=st["px"], qty=st["qty"],
+                          filled_qty=str(max(D(0), got)),
+                          fee_pc=st["fee_pc"], held_avg=st["held_avg"],
+                          pair_cost_after_fee=st["pair_cost"])
+        if pos["YES"] == pos["NO"]:
+            return False
+        h = "YES" if pos["YES"] > pos["NO"] else "NO"
+        side = "NO" if h == "YES" else "YES"
+        unp = (pos[h] - pos[side]).quantize(q01, rounding=ROUND_DOWN)
+        mq = max(BB_QTY_STEP, D(str(spec.get("min_qty") or BB_QTY_STEP)))
+        if unp < mq:
+            return False
+        px = ask if side == "YES" else ONE - bid
+        et = mk.get("edge_taker") or {}
+        tot = self.b.d.get("edge_taker") or {}
+        nb_ok = new_block is None or new_block == "max_markets" or (
+            str(new_block).startswith("late:") and
+            new_block != "late:excluded")
+        why = ("edge_taker_position" if et.get("state") in (
+                   "entry", "open", "exiting") or any(
+                   o.get("open") and str(o.get("stage") or "")
+                   .startswith("edge_taker_")
+                   for o in mk["orders"].values()) else
+               "safety_latch" if self.b.d.get("safety_latch") else
+               ("account_block:%s" % account_block) if account_block else
+               ("new_block:%s" % new_block) if not nb_ok else
+               ("pause:%s" % pause) if pause else
+               ("taker_halt:%s" % tot.get("halt")) if tot.get("halt") else
+               "submission_locked" if submission_locked(
+                   ATC_STAGE, post_only=False) else
+               "reservation_pending" if any(
+                   str(r_.get("side")).upper() == side
+                   for r_ in self.reserved_orders(slug)) else
+               "price_band" if not (RN1.PX_MIN <= px <= RN1.PX_MAX and
+                                    D(0) < px < ONE) else None)
+        sig = [side, str(bid), str(ask), str(pos["YES"]), str(pos["NO"])]
+        if why is None and ((st or {}).get("nofill_sig") == sig or
+                            mk.get("atc_refused_sig") == sig):
+            why = "same_unfilled_or_refused_opportunity"
+        avg = D(str(mk["cost"][h])) / pos[h]
+        q = fee = pc = None
+        if why is None:
+            disp = None
+            try:
+                d_ = self.v.top_depth(slug)
+                if d_:
+                    # buying YES lifts the YES ask; buying NO hits the YES
+                    # bid (the NO ask is 1 - the YES bid)
+                    disp = D(str(d_["ask_qty"] if side == "YES"
+                                 else d_["bid_qty"]))
+            except Exception:                             # noqa: BLE001
+                disp = None
+            if disp is None or disp <= 0:
+                why = "displayed_size_unknown"
+            else:
+                q = min(unp, disp, D(str(rn1_max_clip()))).quantize(
+                    q01, rounding=ROUND_DOWN)
+                if q < mq:
+                    why = "below_min_qty"
+                else:
+                    fee = self._et_fee_pc(px, q)
+                    pc = px + avg + fee
+                    if pc > self._bb_pair_cap() + D("0.0000001"):
+                        why = "pair_cap_after_fee"
+        if why is not None:
+            self._atc_log(slug, mk, "declined", why, side=side,
+                          ask=str(px), held_avg=str(avg.quantize(
+                              D("0.0001"))),
+                          fee_pc=None if fee is None else str(fee),
+                          pair_cost_after_fee=None if pc is None
+                          else str(pc.quantize(D("0.0001"))),
+                          pair_cap=str(self._bb_pair_cap()))
+            return False
+        # a resting same-side bid (the maker completion) is cancelled
+        # first, so the two can never both fill past the residual
+        rest = [(oid, o) for oid, o in mk["orders"].items()
+                if o.get("open") and o.get("side") == side]
+        if rest:
+            self._cancel_legs(slug, rest)
+            self.b.save()
+            if any(o.get("open") for _i, o in rest) or any(
+                    D(str(mk["pos"][k])) != pos[k] for k in ("YES", "NO")):
+                return True       # still pending, or a fill raced: re-decide
+        room = self.completion_room(slug, side)
+        if room is None:
+            self._atc_log(slug, mk, "declined", "completion_room_unknown",
+                          side=side)
+            return False
+        q = min(q, room).quantize(q01, rounding=ROUND_DOWN)
+        if q < mq:
+            self._atc_log(slug, mk, "declined", "no_completion_room",
+                          side=side, room=str(room))
+            return False
+        fee = self._et_fee_pc(px, q)
+        pc = px + avg + fee
+        if pc > self._bb_pair_cap() + D("0.0000001"):
+            return False
+        n0 = set(mk["orders"])
+        st = {"state": "sent", "side": side, "px": str(px), "qty": str(q),
+              "fee_pc": str(fee), "held_avg": str(avg),
+              "pair_cost": str(pc), "pos0": str(pos[side]), "sent_t": now,
+              "sig": sig}
+        mk["adaptive_complete"] = st
+        try:
+            self.place(slug, side, px, q, ATC_STAGE, post_only=False)
+        except Exception as exc:                          # noqa: BLE001
+            # refused or uncertain: stay "sent" so the next pass reads any
+            # fill back from the position (never untracked inventory)
+            self._atc_log(slug, mk, "refused", side=side, px=str(px),
+                          qty=str(q), err="%s:%s" % (
+                              type(exc).__name__, str(exc)[:120]))
+            return True
+        if not (set(mk["orders"]) - n0):
+            # a gate in place() refused it (logged there): the maker path
+            # carries on; the same opportunity is not retried
+            st["state"] = "done"
+            mk["atc_refused_sig"] = sig
+            self._atc_log(slug, mk, "refused", side=side, px=str(px),
+                          qty=str(q))
+            return False
+        mk.pop("atc_why", None)
+        self._atc_log(slug, mk, "submitted", side=side, px=str(px),
+                      qty=str(q), fee_pc=str(fee), held_avg=str(avg),
+                      pair_cost_after_fee=str(pc.quantize(D("0.0001"))),
+                      unpaired=str(unp))
+        return True
+
     def _ea_row(self, slug: str) -> Optional[Dict[str, Any]]:
         """The reward allocator's CACHED row for `slug` (no recompute)."""
         st = self.__dict__.get("_rwadj") or {}
@@ -18939,6 +19127,10 @@ class Engine:
                 slug, mk, spec, bid, ask, prob, new_block, account_block,
                 pause, now):
             return          # the market's taker position owns this pass
+        if ADAPTIVE_TAKER_COMPLETE and ALLOW_TAKER and _bb_simple() and \
+                self._atc_pass(slug, mk, spec, bid, ask, new_block,
+                               account_block, pause, now):
+            return          # a taker completion owns this pass
         if EDGE_TAKER and EDGE_TAKER_ONLY:
             # taker-only test: no maker quoting at all; any resting
             # non-taker order is cancelled, nothing else is placed
