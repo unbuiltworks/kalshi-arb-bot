@@ -162,6 +162,8 @@ class PMkt(B.Mkt):
         self.po_cnt = collections.Counter()
         self.locked_t = None
         self.min_worst = 0.0
+        self.peak_lock = 0.0
+        self.peak_inv = 0.0
 
     # ---- venue mechanics: every cancel and placement is a signed request
     @property
@@ -251,6 +253,25 @@ class PMkt(B.Mkt):
         self._dying = [o for o in dying if o["die_at"] > s1.t
                        and o["qty"] - o["filled"] > 1e-9]
 
+    def _pcfg(self):
+        """po_cfg with the post-lock policy (c["lock_mode"]):
+        None = candidate (keep x current worst); "stop" = no buy once
+        locked; ("floor", frac) = ratcheted protected floor
+        peak_locked_worst x (1 - frac)."""
+        cfg = self.c["po_cfg"]
+        m = self.c.get("lock_mode")
+        if isinstance(m, tuple) and m[0] == "floor_usd" and self.peak_lock > 0:
+            # replay only: a new cycle may risk m[1] USD below the peak
+            # locked profit (inside the existing residual / market caps)
+            cfg = dict(cfg, floor_abs=D(str(round(self.peak_lock - m[1], 6))))
+        if isinstance(m, tuple) and m[0] == "floor" and self.peak_lock > 0:
+            cfg = dict(cfg, floor_abs=D(str(round(
+                self.peak_lock * (1 - m[1]), 6))))
+        return cfg
+
+    def _stopped(self):
+        return self.c.get("lock_mode") == "stop" and self.peak_lock > 0
+
     def _edge(self, prob, side, px):
         if prob is None:
             return None
@@ -264,13 +285,16 @@ class PMkt(B.Mkt):
         c = self.c
         if not c.get("payoff") or q < 0.01:
             return q
+        if self._stopped():
+            self.po_cnt["stop_at_lock"] += 1
+            return 0.0
         e = self._edge(prob, side, px)
         ahead = [(o["side"], o["px"], o["qty"] - o["filled"]) for o in self.orders
                  if o["side"] == side and o["qty"] - o["filled"] > 1e-9]
         r = PO.buy_plan({k: D(str(round(v, 4))) for k, v in self.pos.items()},
                         {k: D(str(round(v, 6))) for k, v in self.cost.items()},
                         side, D(str(round(px, 4))), D(str(round(q, 2))), e,
-                        c["po_cfg"], step="0.01", ahead=ahead)
+                        self._pcfg(), step="0.01", ahead=ahead)
         if r["qty"] is None:                      # no fair: engine decision
             self.po_cnt["passthrough_no_fair_" + kind] += 1
             return q
@@ -413,6 +437,9 @@ class PMkt(B.Mkt):
 
     def _active(self, s, touch, cross):
         c = self.c
+        if self._stopped():
+            self.orders = [o for o in self.orders if o["kind"] != "payoff"]
+            return
         TK = self.tick
         prob = getattr(self, "_prob", None)
         if prob is None or getattr(self, "_pause", None):
@@ -454,14 +481,14 @@ class PMkt(B.Mkt):
                 mq = D(str(clip))                  # ablation: no adaptive size
             edge = (lambda p_, sd=side: self._edge(prob, sd, float(p_)))
             b = PO.best_bid(pos, cost, side, prices, edge,
-                            mq, c["po_cfg"], decay="0.5", step="0.01", ahead=ahead)
+                            mq, self._pcfg(), decay="0.5", step="0.01", ahead=ahead)
             live_mine = [o for o in mine if o not in self._dying]
             if c.get("hyst") and live_mine:
                 o = live_mine[0]
                 k = max(0, int(round((touch[side] - o["px"]) / TK)) - 2)
                 rt = PO.retain(pos, cost, side, D(str(o["px"])),
                                D(str(round(o["qty"] - o["filled"], 2))), b,
-                               edge, c["po_cfg"], k_rest=k, step="0.01",
+                               edge, self._pcfg(), k_rest=k, step="0.01",
                                min_dj=str(c.get("min_dj", 0.01)))
                 if rt["keep"]:
                     other_mine = [x for x in mine if x is not o]
@@ -533,6 +560,9 @@ class PMkt(B.Mkt):
                           {k: D(str(round(v, 6))) for k, v in self.cost.items()})
             w = float(st["worst"])
             self.min_worst = min(self.min_worst, w)
+            if (self.pos["YES"] > 0 or self.pos["NO"] > 0) and w > 0:
+                self.peak_lock = max(self.peak_lock, w)
+            self.peak_inv = max(self.peak_inv, self.pos["YES"] + self.pos["NO"])
             if (self.pos["YES"] > 0 or self.pos["NO"] > 0) and w >= 0 and \
                     self.locked_t is None:
                 self.locked_t = s1.t
@@ -549,7 +579,13 @@ class PMkt(B.Mkt):
                  residual_qty=round(abs(self.pos["YES"] - self.pos["NO"]), 4),
                  capital_usd=round(self.cost["YES"] + self.cost["NO"], 4),
                  capital_usd_h=round(self.cap_h, 4), capital_max=round(self.cap_max, 4),
-                 po_cnt=dict(self.po_cnt), req=dict(self.req))
+                 po_cnt=dict(self.po_cnt), req=dict(self.req),
+                 peak_lock=round(self.peak_lock, 4),
+                 peak_inv=round(self.peak_inv, 4),
+                 first_kind=self.fills[0][4] if self.fills else None,
+                 first_side=self.fills[0][1] if self.fills else None,
+                 sides_filled=len({f[1] for f in self.fills}),
+                 fees_usd=round(self.fees, 4))
         if self.settle is not None:
             # residual result: the unpaired contracts at settlement against
             # their share of cost (pair cash = trade - residual)
@@ -629,6 +665,31 @@ def build_configs_v2():
     return C
 
 
+RC = dict(PICK, hyst=True, venue=V1, fav_only=True)
+
+
+def build_configs_lock():
+    C = []
+    for tag, pz in (("voloff", P0), ("volon", PV)):
+        C.append(B.cfg("RC_candidate_" + tag, **RC, **pz))
+        C.append(B.cfg("L_stop_at_lock_" + tag, lock_mode="stop", **RC, **pz))
+        C.append(B.cfg("L_continue_full_floor_" + tag,
+                       lock_mode=("floor", 0.0), **RC, **pz))
+        C.append(B.cfg("L_continue_risk50_" + tag,
+                       lock_mode=("floor", 0.5), **RC, **pz))
+        # entry study: entries generated by the payoff brain (no legacy
+        # fixed-clip ladder opening) -- legacy side selection kept
+        C.append(B.cfg("E_payoff_entry_" + tag, ladder=0, **RC, **pz))
+        C.append(B.cfg("E_payoff_entry_full_floor_" + tag, ladder=0,
+                       lock_mode=("floor", 0.0), **RC, **pz))
+        C.append(B.cfg("L_new_cycle_risk10c_" + tag,
+                       lock_mode=("floor_usd", 0.10), **RC, **pz))
+        C.append(B.cfg("RC_V2_" + tag, **dict(RC, venue=V2), **pz))
+        C.append(B.cfg("L_continue_full_floor_V2_" + tag,
+                       lock_mode=("floor", 0.0), **dict(RC, venue=V2), **pz))
+    return C
+
+
 SETS = (("FIT_28Nov_CFB_live", lambda: {**load_c("c09"), **load_c("c10")}),
         ("TEST_22Nov_NFL_NBA_live", load_t22),
         ("TEST_29Nov_pregame", load_x29))
@@ -657,7 +718,8 @@ def main():
                                    / max(1, sum(len(v) for v in sel.values())), 3),
             "ticks": dict(collections.Counter(ticks[k] for k in sel))}
     only = os.environ.get("PO_ONLY")
-    confs = build_configs_v2() if os.environ.get("PO_V2") else build_configs()
+    confs = (build_configs_lock() if os.environ.get("PO_LOCK") else
+             build_configs_v2() if os.environ.get("PO_V2") else build_configs())
     caps0 = (B.RN1.PER_MARKET_USD, B.RN1.RESIDUAL_CAP_USD)
     for c in confs:
         if only and not any(x in c["name"] for x in only.split(",")):
@@ -702,7 +764,9 @@ def main():
             agg["per_market"] = [{k: r.get(k) for k in (
                 "slug", "hours", "settle", "maker_fills", "maker_contracts", "trade_pnl",
                 "residual_pnl", "pairs", "residual_qty", "pos", "worst_end", "min_worst",
-                "locked_ever", "locked_end", "worst_unmatched_usd")} for r in res]
+                "locked_ever", "locked_end", "worst_unmatched_usd", "peak_lock",
+                "peak_inv", "first_kind", "first_side", "sides_filled",
+                "fees_usd")} for r in res]
             res_all["configs"][c["name"]][nm] = agg
             print(c["name"], nm, json.dumps({k: agg[k] for k in (
                 "markets", "traded_markets", "maker_fills", "contracts",

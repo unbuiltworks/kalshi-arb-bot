@@ -219,6 +219,13 @@ def buy_plan(pos: Mapping[str, Any], cost: Mapping[str, Any], side: str,
     # PROFIT PROTECTION: only a strictly positive locked amount is guarded
     floor = keep * before["worst"] if before["locked"] and \
         before["worst"] > 0 else None
+    # cfg["floor_abs"]: an explicit protected floor (e.g. a ratcheted peak
+    # locked profit) replacing keep x current worst. The worst outcome is
+    # concave (min of two linear functions) in q, so a quantity that holds
+    # the floor holds it at EVERY partial fill too; other resting bids are
+    # never assumed to fill (no offsetting fill is relied on).
+    if cfg.get("floor_abs") is not None and before["locked"]:
+        floor = _d(cfg["floor_abs"])
 
     def outc(q: D) -> Dict[str, D]:
         pp, cc = after_buy(p0, c0, side, p, q, fee(p, q) if q > 0 else 0)

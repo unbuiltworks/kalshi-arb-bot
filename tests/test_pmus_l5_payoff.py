@@ -254,3 +254,21 @@ def test_sequence_accumulates_both_sides_replenishes_and_improves_both():
     st = PO.state(pos, cost)
     assert st["pnl_yes"] > 0 and st["pnl_no"] > 0     # both outcomes up
     assert worst[-1] > worst[1] and pos == {"YES": 4, "NO": 4}
+
+
+def test_floor_abs_allows_continued_accumulation_without_touching_floor():
+    # locked asymmetric: pnl_yes 2.00, pnl_no 1.00. A YES buy lowers the
+    # NO outcome by px per contract: with the full floor 1.00 nothing can
+    # be added on YES; a NO buy raises NO and lowers YES (2.00 -> floor)
+    pos, cost = {"YES": 10, "NO": 9}, {"YES": "4.00", "NO": "4.00"}
+    st = PO.state(pos, cost)
+    assert (st["pnl_yes"], st["pnl_no"]) == (D(2), D(1))
+    cfg = dict(CFG, risk=D(0), floor_abs=D(1))
+    y = PO.buy_plan(pos, cost, "YES", "0.40", 5, D("0.05"), cfg, step=1)
+    assert y["qty"] == 0
+    n = PO.buy_plan(pos, cost, "NO", "0.40", 5, D("0.05"), cfg, step=1)
+    assert n["qty"] > 0 and n["after"]["worst"] >= D(1)
+    # every partial fill also keeps the floor
+    for q in range(0, int(n["qty"]) + 1):
+        pp, cc = PO.after_buy(pos, cost, "NO", "0.40", q)
+        assert PO.state(pp, cc)["worst"] >= D(1)

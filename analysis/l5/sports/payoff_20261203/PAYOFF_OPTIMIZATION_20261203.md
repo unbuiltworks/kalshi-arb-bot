@@ -297,3 +297,127 @@ campaign ends, the validation is:
 
 **Stop rules:** the first settled loss beyond −$0.50, any cap breach, or
 request deferrals above 20% of placements.
+
+## After the lock: stop, continue under the floor, or reuse profit as risk? And is entry the cause of failed sequences?
+
+**Scope.** This is replay only. The release candidate (RC1 = `a462a6c`
+behaviour) is unchanged. The new `floor_abs` option in `PO.buy_plan`
+defaults to None, and the engine never sets it.
+
+**Base.** RC = C, legacy sides, hysteresis, V1 request budget/latency, with
+the vol pause off and on. V2 (half the budget, longer latency) is included
+for two variants. All numbers are simulated, settled replay results.
+
+**Partial fills.** The worst outcome is the minimum of two linear functions
+of the quantity, so it is concave. A quantity that holds the floor holds it
+at every partial fill. Same-side resting bids count as filled ahead, and an
+opposite-side bid is never assumed to fill. Fees are PMUS maker fees, which
+are $0 in every row.
+
+**Policies compared.**
+
+* **stop**: no buy once locked.
+* **full floor**: ratcheted floor equal to the peak locked worst outcome.
+* **risk50**: floor = 50% of the peak.
+* **new cycle 10c**: risk $0.10 below the peak, inside the existing caps.
+  This one is replay only.
+
+Table columns:
+
+* config
+* FIT 28 Nov, TEST 22 Nov and net
+* locked-end markets
+* final locked $
+* peak lock $
+* peak inventory (largest single market)
+* failed sequences
+* residual loss
+* capital $·h
+* fees
+* requests per market-hour
+
+| config | FIT | TEST | net | lockE | final locked $ (sum worst_end>0) | peak lock $ | peak inv (max mkt) | failed | resid loss | cap$h | fees | req/mh |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| RC_candidate_voloff | +0.231 | +0.085 | +0.316 | 6 | +0.198 | 0.198 | 1.20 | 2 | -0.258 | 8.9 | 0.000 | 94 |
+| L_stop_at_lock_voloff | +0.231 | +0.085 | +0.316 | 6 | +0.198 | 0.198 | 1.20 | 2 | -0.258 | 8.9 | 0.000 | 92 |
+| L_continue_full_floor_voloff | +0.231 | +0.085 | +0.316 | 6 | +0.198 | 0.198 | 1.20 | 2 | -0.258 | 8.9 | 0.000 | 92 |
+| L_continue_risk50_voloff | +0.231 | +0.085 | +0.316 | 6 | +0.198 | 0.198 | 1.20 | 2 | -0.258 | 8.9 | 0.000 | 94 |
+| E_payoff_entry_voloff | +0.128 | -0.095 | +0.034 | 6 | +0.080 | 0.085 | 0.41 | 1 | -0.135 | 5.6 | 0.000 | 28 |
+| E_payoff_entry_full_floor_voloff | +0.123 | -0.095 | +0.028 | 6 | +0.085 | 0.085 | 0.40 | 1 | -0.135 | 5.6 | 0.000 | 25 |
+| RC_V2_voloff | +0.023 | +0.138 | +0.161 | 3 | +0.026 | 0.026 | 0.60 | 4 | -0.634 | 8.6 | 0.000 | 59 |
+| L_continue_full_floor_V2_voloff | +0.023 | +0.138 | +0.161 | 3 | +0.026 | 0.026 | 0.60 | 4 | -0.634 | 8.6 | 0.000 | 59 |
+| RC_candidate_volon | +0.323 | +0.070 | +0.393 | 5 | +0.090 | 0.090 | 1.20 | 0 | +0.000 | 8.3 | 0.000 | 74 |
+| L_stop_at_lock_volon | +0.323 | +0.070 | +0.393 | 5 | +0.090 | 0.090 | 1.20 | 0 | +0.000 | 8.3 | 0.000 | 70 |
+| L_continue_full_floor_volon | +0.323 | +0.070 | +0.393 | 5 | +0.090 | 0.090 | 1.20 | 0 | +0.000 | 8.3 | 0.000 | 70 |
+| L_continue_risk50_volon | +0.323 | +0.070 | +0.393 | 5 | +0.091 | 0.091 | 1.20 | 0 | +0.000 | 8.3 | 0.000 | 73 |
+| E_payoff_entry_volon | +0.001 | -0.079 | -0.077 | 5 | +0.107 | 0.152 | 0.46 | 3 | -0.318 | 5.5 | 0.000 | 37 |
+| E_payoff_entry_full_floor_volon | -0.014 | -0.079 | -0.092 | 5 | +0.152 | 0.152 | 0.40 | 3 | -0.318 | 5.5 | 0.000 | 36 |
+| RC_V2_volon | +0.022 | +0.070 | +0.092 | 6 | +0.135 | 0.161 | 1.20 | 2 | -0.300 | 8.0 | 0.000 | 52 |
+| L_continue_full_floor_V2_volon | +0.018 | +0.070 | +0.088 | 6 | +0.160 | 0.160 | 1.20 | 2 | -0.300 | 8.0 | 0.000 | 49 |
+| L_new_cycle_risk10c_voloff | +0.231 | -0.129 | +0.102 | 5 | +0.192 | 0.198 | 1.20 | 3 | -0.466 | 9.5 | 0.000 | 101 |
+| L_new_cycle_risk10c_volon | +0.323 | +0.141 | +0.465 | 4 | +0.072 | 0.090 | 1.20 | 0 | +0.000 | 9.0 | 0.000 | 83 |
+
+### Findings
+* **Continuing under the protected floor is allowed but almost never
+  possible.** Stop, full floor and risk50 give identical results to the
+  cent:
+
+  | vol pause | net | failed sequences |
+  |---|---|---|
+  | off | +0.316 | 2 |
+  | on | +0.393 | 0 |
+
+  The floor blocked 3,700–5,400 post-lock bids. The reason is the economics
+  of the locks themselves:
+  * Every lock is a balanced pair of 0.2/0.2 or 0.6/0.6 contracts, worth
+    0.6–3.6¢ (12.8¢ once).
+  * At equal outcomes there is no surplus. Any one-leg buy lowers the other
+    outcome by px × qty, about 9¢ for one 0.2 clip at 0.45.
+  * Even 50% of the profit as risk capital funds only 0.006–0.13 contracts.
+
+  So repeated accumulation *funded by locked profit* does not happen at the
+  current clip: the profit cushion is 3–15× smaller than one leg.
+* **New cycles risking fresh capital are mixed, not better.**
+
+  | vol pause | new cycle 10c net | RC net | change | failed sequences |
+  |---|---|---|---|---|
+  | on | +0.465 | +0.393 | +0.07 | 0 (unchanged) |
+  | off | +0.102 | +0.316 | −0.21 | 3 (RC: 2) |
+
+  With the pause off, one locked market broke into a residual loss. This is
+  ordinary re-entry risk, not protected accumulation. Nothing supports
+  adopting it.
+* **Locks repeat within a market only when the market fluctuates enough.**
+  Navy–Charlotte cycled to 0.6/0.6 across three lock rounds under the
+  existing rules. Elsewhere the second leg did not fill before settlement
+  at a fee-safe price.
+* **Entry is the source of every failed sequence.** Across all RC variants,
+  each failed sequence:
+  * opened with the legacy fixed clip;
+  * filled one side only;
+  * never locked.
+
+  Failed accumulation is a failure to *complete*, not a failure in managing
+  locked inventory.
+* **Payoff-generated entry is not the fix.** Replacing the fixed-clip
+  ladder opening with payoff-brain entries (ladder off):
+
+  | vol pause | failed sequences | net | RC net |
+  |---|---|---|---|
+  | off | 1 (RC: 2) | +0.03 | +0.32 |
+  | on | 3 (RC: 0) | −0.08 | +0.39 |
+
+  Inventory management has improved, but how we *initiate* has not. The
+  binding problem is entry selection: when an opening's second leg will
+  fill inside the pair cap. Entry sizing is not the problem.
+
+### Answer
+Yes: a locked position is not a terminal state. With `floor_abs`, the brain
+keeps buying while the ratcheted floor, every cap and positive objective
+hold, including at every partial fill. On real fluctuations with realistic
+execution, though, profit-funded repeat accumulation is essentially never
+reachable at the current clip, because each lock earns cents and one more
+leg risks more than that. Repeating needs new risk capital (re-entry),
+which did not improve results. The next lever is the opening-entry
+decision, not post-lock sizing. RC1 is unaffected and remains the
+validation candidate.
