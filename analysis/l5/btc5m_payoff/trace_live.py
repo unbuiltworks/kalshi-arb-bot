@@ -48,7 +48,10 @@ CONFS = {"LIVE_straddle": {},
          "LIVE_stopadd_sizing": dict(straddle_stop_adding_below_cost=True,
                                      straddle_payoff_sizing=True),
          "LIVE_stopadd_sizing_taker": dict(straddle_stop_adding_below_cost=True,
-                                           straddle_payoff_sizing=True, **TAKER)}
+                                           straddle_payoff_sizing=True, **TAKER),
+         "UNIFIED": dict(straddle_stop_adding_below_cost=True, straddle_payoff_sizing=True,
+                         straddle_unified_sizing=True, **TAKER)}
+FAITHFUL = os.environ.get("FAITHFUL") == "1"
 
 
 def run(args):
@@ -101,6 +104,9 @@ def run(args):
         rs = [{"id": o["id"], "side": o["side"], "price": D(str(o["px"])),
                "qty": D(str(o["qty"])), "age_s": t - o["t0"], "reason": o["reason"]}
               for o in rest]
+        if FAITHFUL:
+            rs += [{"id": o["id"], "side": o["side"], "price": D(str(o["px"])), "qty": D(str(o["qty"])),
+                    "age_s": t - o["t0"], "reason": o["reason"], "cancel_pending": True} for o, u in dying]
         try:
             r = C.decide(book={"bid": str(bid), "ask": str(ask), "age_s": 0.1},
                          t_in_window_s=t, inventory=inv, resting=rs, params=p,
@@ -122,6 +128,9 @@ def run(args):
                     dying.append((x, i + 1))
                     cnt["cancel"] += 1
             elif o.get("op", "PLACE") == "PLACE" and o.get("intent", "BUY") == "BUY":
+                if FAITHFUL and dying:
+                    cnt["cancel_pending_refused"] += 1
+                    continue
                 if subs >= 50:
                     cnt["budget_refused"] += 1
                     continue
@@ -145,7 +154,7 @@ def run(args):
 
 if __name__ == "__main__":
     import pickle
-    jobs = [("LIVE_stopadd_sizing_taker", w) for w in sorted(ts)]
+    jobs = [(os.environ["CONF"], w) for w in sorted(ts)]
     with mp.get_context("fork").Pool(os.cpu_count()) as pool:
         res = {w: r for n, w, r in pool.imap_unordered(run, jobs, chunksize=8)}
     pickle.dump(res, open(sys.argv[1], "wb"))

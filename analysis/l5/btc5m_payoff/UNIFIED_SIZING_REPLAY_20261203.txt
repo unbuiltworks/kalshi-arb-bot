@@ -1,0 +1,32 @@
+
+== trace.pkl net -11.4919 PF 0.173 win% 61.8 avgW 0.0036 avgL -0.0333
+   WW_kept 650 1.837
+   WW_lost 161 -3.157
+   noWW_missed 38 -1.295
+   noWW_impossible 243 -8.877
+   ww_at_end 673 dup-side decides 503 util mean 16.0% contracts/window 0.193
+   {'maker_fill': 2622, 'cancel': 1090, 'taker_sent': 17, 'taker_fill': 13, 'taker_miss': 4}
+
+== t_LIVE_stopadd_sizing_taker_1.pkl net -19.3446 PF 0.102 win% 35.6 avgW 0.0056 avgL -0.0306
+   WW_kept 281 0.384
+   WW_lost 526 -9.423
+   noWW_missed 40 -1.388
+   noWW_impossible 245 -8.919
+   ww_at_end 388 dup-side decides 2248 util mean 27.4% contracts/window 0.320
+   {'maker_fill': 4292, 'cancel': 1292, 'cancel_pending_refused': 918, 'taker_sent': 71, 'taker_fill': 43, 'taker_miss': 28}
+
+== t_UNIFIED_0.pkl net -7.9226 PF 0.279 win% 71.6 avgW 0.0039 avgL -0.0354
+   WW_kept 762 2.714
+   WW_lost 36 -0.026
+   noWW_missed 51 -1.773
+   noWW_impossible 243 -8.837
+   ww_at_end 781 dup-side decides 215 util mean 13.0% contracts/window 0.157
+   {'maker_fill': 1956, 'cancel': 1467, 'taker_sent': 252, 'taker_fill': 166, 'taker_miss': 86}
+
+== t_U2.pkl net -7.1052 PF 0.333 win% 73.1 avgW 0.0044 avgL -0.0362
+   WW_kept 796 3.507
+   WW_lost 0 0
+   noWW_missed 51 -1.735
+   noWW_impossible 245 -8.878
+   ww_at_end 796 dup-side decides 0 util mean 11.6% contracts/window 0.139
+   {'maker_fill': 1716, 'cancel': 1298, 'taker_sent': 260, 'taker_fill': 173, 'cancel_pending_refused': 17, 'taker_miss': 87}

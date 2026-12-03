@@ -1,0 +1,140 @@
+{
+ "LIVE_straddle": {
+  "net_usd": -48.0508,
+  "c_per_window": -4.4,
+  "ci95_c": [
+   -4.768,
+   -4.033
+  ],
+  "traded": 1092,
+  "win_rate_pct": 18.2,
+  "avg_win": 0.0619,
+  "avg_loss": -0.0678,
+  "profit_factor": 0.204,
+  "max_drawdown_usd": -48.0508,
+  "fees_usd": 0.0,
+  "contracts_per_traded": 0.805,
+  "cnt": {
+   "why:STRADDLE_LEG": 14403,
+   "maker_fill": 10169,
+   "cancel": 8102,
+   "why:STRADDLE_COMPLETION": 4651
+  }
+ },
+ "LIVE_stopadd_only": {
+  "net_usd": -29.6785,
+  "c_per_window": -2.718,
+  "ci95_c": [
+   -2.898,
+   -2.538
+  ],
+  "traded": 1092,
+  "win_rate_pct": 14.7,
+  "avg_win": 0.0222,
+  "avg_loss": -0.0357,
+  "profit_factor": 0.107,
+  "max_drawdown_usd": -29.6891,
+  "fees_usd": 0.0,
+  "contracts_per_traded": 0.498,
+  "cnt": {
+   "why:STRADDLE_LEG": 7635,
+   "maker_fill": 6725,
+   "cancel": 3066,
+   "why:STRADDLE_COMPLETION": 3066
+  }
+ },
+ "LIVE_sizing_only": {
+  "net_usd": -11.5272,
+  "c_per_window": -1.056,
+  "ci95_c": [
+   -1.174,
+   -0.937
+  ],
+  "traded": 1092,
+  "win_rate_pct": 61.7,
+  "avg_win": 0.0035,
+  "avg_loss": -0.0333,
+  "profit_factor": 0.172,
+  "max_drawdown_usd": -11.5279,
+  "fees_usd": 0.0,
+  "contracts_per_traded": 0.193,
+  "cnt": {
+   "why:STRADDLE_LEG": 2752,
+   "maker_fill": 2637,
+   "cancel": 1095,
+   "why:STRADDLE_COMPLETION": 1393
+  }
+ },
+ "LIVE_straddle_taker": {
+  "net_usd": -47.4951,
+  "c_per_window": -4.349,
+  "ci95_c": [
+   -4.718,
+   -3.981
+  ],
+  "traded": 1092,
+  "win_rate_pct": 18.7,
+  "avg_win": 0.0616,
+  "avg_loss": -0.0676,
+  "profit_factor": 0.209,
+  "max_drawdown_usd": -47.4951,
+  "fees_usd": 0.02,
+  "contracts_per_traded": 0.807,
+  "cnt": {
+   "why:STRADDLE_LEG": 14464,
+   "maker_fill": 9994,
+   "cancel": 8043,
+   "why:STRADDLE_COMPLETION": 4692,
+   "taker_sent": 352,
+   "taker_fill": 209,
+   "taker_miss": 141
+  }
+ },
+ "LIVE_stopadd_sizing": {
+  "net_usd": -11.5182,
+  "c_per_window": -1.055,
+  "ci95_c": [
+   -1.173,
+   -0.936
+  ],
+  "traded": 1092,
+  "win_rate_pct": 61.7,
+  "avg_win": 0.0036,
+  "avg_loss": -0.0333,
+  "profit_factor": 0.172,
+  "max_drawdown_usd": -11.5189,
+  "fees_usd": 0.0,
+  "contracts_per_traded": 0.194,
+  "cnt": {
+   "why:STRADDLE_LEG": 2754,
+   "maker_fill": 2643,
+   "cancel": 1093,
+   "why:STRADDLE_COMPLETION": 1396
+  }
+ },
+ "LIVE_stopadd_sizing_taker": {
+  "net_usd": -11.4919,
+  "c_per_window": -1.052,
+  "ci95_c": [
+   -1.171,
+   -0.934
+  ],
+  "traded": 1092,
+  "win_rate_pct": 61.8,
+  "avg_win": 0.0036,
+  "avg_loss": -0.0333,
+  "profit_factor": 0.173,
+  "max_drawdown_usd": -11.4926,
+  "fees_usd": 0.0,
+  "contracts_per_traded": 0.193,
+  "cnt": {
+   "why:STRADDLE_LEG": 2752,
+   "maker_fill": 2622,
+   "cancel": 1090,
+   "why:STRADDLE_COMPLETION": 1391,
+   "taker_sent": 17,
+   "taker_fill": 13,
+   "taker_miss": 4
+  }
+ }
+}
