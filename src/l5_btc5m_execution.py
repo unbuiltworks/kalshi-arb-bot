@@ -1013,6 +1013,22 @@ def straddle_unified_sizing() -> bool:
     ).upper() in ("1", "ON", "TRUE")
 
 
+STRADDLE_TRAJECTORY_DIP_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_DIP_USD"
+TRAJECTORY_DIP_MAX = D("0.10")
+
+
+def straddle_trajectory_dip_usd() -> Decimal:
+    """`Params.straddle_trajectory_dip_usd`. Accepted only in (0, 0.10];
+    unset, unreadable or out of range is 0 (off: the lock stays terminal)."""
+    try:
+        v = D((os.environ.get(STRADDLE_TRAJECTORY_DIP_ENV) or "").strip())
+    except Exception:                                  # noqa: BLE001
+        return D("0")
+    if not v.is_finite() or v <= 0 or v > TRAJECTORY_DIP_MAX:
+        return D("0")
+    return v
+
+
 def straddle_payoff_sizing() -> bool:
     """`Params.straddle_payoff_sizing`: on only for "1"/"ON"/"TRUE"."""
     return (os.environ.get(STRADDLE_PAYOFF_SIZING_ENV) or "").strip().upper() \
@@ -3131,6 +3147,9 @@ class Btc5mExecutor:
                             self.params.straddle_pace_side_cap),
                         straddle_payoff_sizing=straddle_payoff_sizing(),
                         straddle_unified_sizing=straddle_unified_sizing(),
+                        straddle_trajectory_dip_usd=(
+                            straddle_trajectory_dip_usd()
+                            if straddle_unified_sizing() else D("0")),
                         straddle_stop_adding_below_cost=(
                             straddle_stop_adding_below_cost(
                                 self.params.straddle_stop_adding_below_cost)),
