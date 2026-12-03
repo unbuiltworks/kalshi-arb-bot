@@ -167,6 +167,8 @@ class Win:
         self.cap_s = 0.0
         self.lock_cycles = 0
         self.entered = False
+        self.sold_pnl = 0.0
+        self.xq = []
         self.log = []
         self._lk = False
         self.peak_inv = 0.0
@@ -181,6 +183,24 @@ class Win:
     def st(self):
         p, c = self.P()
         return PO.state(p, c, D(str(round(self.fees, 6))))
+
+    def sell(self, side, px, q, kind, taker):
+        """REDUCE: sell `q` of held `side` at `px`. Realised vs average cost;
+        a taker sale pays the venue-rounded fee."""
+        q = round(min(q, self.pos[side]), 2)
+        if q < 0.01:
+            return
+        av = self.avg(side)
+        f = tfee([(px, q)], self.c["fee"]) if taker else 0.0
+        self.pos[side] -= q
+        self.cost[side] -= av * q
+        if self.pos[side] < 1e-9:
+            self.pos[side], self.cost[side] = 0.0, 0.0
+        self.fees += f
+        self.sold_pnl += q * (px - av)
+        self.cnt["sell_" + kind] += 1
+        self.cnt["sell_ct_x100"] += int(round(q * 100))
+        self.cnt["sell_pnl_x1e4"] += int(round((q * (px - av) - f) * 1e4))
 
     def buy(self, side, px, q, kind):
         self.pos[side] += q
@@ -206,7 +226,8 @@ class Win:
     def fits(self, side, px, q):
         k = self.c["scale"]
         oth = "DOWN" if side == "UP" else "UP"
-        rest = {s: sum(o["px"] * o["qty"] for o in self.orders if o["side"] == s)
+        rest = {s: sum(o["px"] * o["qty"] for o in self.orders
+                       if o["side"] == s and o["kind"] != "sell")
                 for s in SIDES}
         spend = sum(self.cost.values()) + sum(rest.values()) + px * q
         side_usd = self.cost[side] + rest[side] + px * q
@@ -260,6 +281,14 @@ class Win:
             if o["live"] > i:
                 continue
             _b, a = book(row, o["side"])
+            if o["kind"] == "sell":
+                if _b >= o["px"] + thr:
+                    self.sell(o["side"], o["px"], o["qty"], "maker", False)
+                    if o in self.orders:
+                        self.orders.remove(o)
+                    else:
+                        self.dying = [(d, u) for d, u in self.dying if d is not o]
+                continue
             if a <= o["px"] - thr:
                 self.buy(o["side"], o["px"], o["qty"], o["kind"])
                 if o in self.orders:
@@ -402,6 +431,69 @@ class Win:
                 for o in [o for o in self.orders if o["side"] == side]:
                     self.cancel(i, o)
 
+    def exits(self, i, row):
+        """C/D: reduce the UNMATCHED excess of the heavy side. Never sells
+        matched (locked) inventory; never acts while an IOC completion is
+        pending."""
+        c = self.c
+        t = row[0]
+        hs = max(SIDES, key=lambda s: self.pos[s])
+        oth = "DOWN" if hs == "UP" else "UP"
+        gap = round(self.pos[hs] - self.pos[oth], 2)
+        sells = [o for o in self.orders if o["kind"] == "sell"]
+        if gap < 0.01 or t >= 290:
+            for o in sells:
+                self.cancel(i, o)
+            return
+        bid, ask = book(row, hs)
+        mode = c["exit"]
+        if mode == "maker":
+            want = round(ask, 2)
+            if sells and abs(sells[0]["px"] - want) < 1e-9 \
+                    and abs(sells[0]["qty"] - gap) < 1e-9:
+                return
+            for o in sells:
+                self.cancel(i, o)
+            if self.subs < 50 and 0.01 <= want <= 0.99:
+                self.subs += 1
+                self.orders.append({"side": hs, "px": want, "qty": gap,
+                                    "live": i + 1, "kind": "sell"})
+            return
+        if self.xq:
+            return
+        go = False
+        if mode == "ioc_late":
+            go = t >= 240
+        elif mode == "adaptive":
+            # hold vs reduce on the payoff objective: EV at the book mid
+            # (no assumed reversal, no assumed continuation) + risk x worst
+            # outcome, real venue-rounded fee, executable bid. Completion is
+            # the existing IOC path and runs first.
+            mid = (bid + ask) / 2
+            risk = float(c["po_cfg"]["risk"]) * c.get("exit_risk_mult", 1.0)
+            st = self.st()
+            worst = float(st["worst"])
+            f = tfee([(bid, gap)], c["fee"])
+            dev = gap * (bid - mid) - f
+            o_y = float(st["pnl_yes"]); o_n = float(st["pnl_no"])
+            heavy_yes = hs == "UP"
+            ny = o_y - gap * (1 - bid) - f if heavy_yes else o_y + gap * bid - f
+            nn = o_n + gap * bid - f if heavy_yes else o_n - gap * (1 - bid) - f
+            go = dev + risk * min(ny, nn) > risk * worst
+        if go and bid >= 0.01 and self.subs < 50:
+            self.subs += 1
+            lat = c.get("lat", 1)
+            self.xq.append((i + max(lat, 0), hs, gap, round(bid, 2)))
+
+    def exits_exec(self, i, row):
+        while self.xq and self.xq[0][0] <= i:
+            _j, side, q, lim = self.xq.pop(0)
+            b, _a = book(row, side)
+            if b + 1e-9 >= lim:           # price-limited IOC: no worse than lim
+                self.sell(side, b, q, "ioc", True)
+            else:
+                self.cnt["sell_ioc_nofill"] += 1
+
     def active(self, i, row):
         c = self.c
         t = row[0]
@@ -418,7 +510,16 @@ class Win:
             mid = (bid + ask) / 2
             oth = "DOWN" if side == "UP" else "UP"
             reduces = self.pos[oth] > self.pos[side] + 1e-9
-            mine = [o for o in self.orders if o["side"] == side]
+            mine = [o for o in self.orders if o["side"] == side
+                    and o["kind"] != "sell"]
+            if c.get("stop_add") and self.pos[side] > self.pos[oth] + 1e-9 \
+                    and bid < (self.avg(side) or 0):
+                # B: never ADD to the heavy side while it is marked below
+                # its own average cost (deteriorating inventory)
+                for o in mine:
+                    self.cancel(i, o)
+                self.cnt["stop_add_steps"] += 1
+                continue
             if t > 270 or (st["locked"] and c.get("stop_at_lock")):
                 for o in mine:
                     self.cancel(i, o)
@@ -468,6 +569,8 @@ class Win:
                 while queue and queue[0][0] <= i:
                     _j, pl = queue.pop(0)
                     self.tc_exec(row, pl)
+            if self.c.get("exit"):
+                self.exits_exec(i, row)
             st = self.st()
             lk = bool(st["locked"])
             if lk and not self._lk:
@@ -482,6 +585,8 @@ class Win:
                     self.straddle(i, row)
             else:
                 self.active(i, row)
+                if self.c.get("exit") and not queue:
+                    self.exits(i, row)
             if c.get("taker") and not queue and row[0] <= 290:
                 pl = self.tc_plan(i, row)
                 if pl and (not c.get("adaptive") or self.take_now(i, row, pl)):
@@ -502,7 +607,7 @@ class Win:
         y = self.y
         win = self.pos[y]
         spent = sum(self.cost.values())
-        net = win - spent - self.fees
+        net = win - spent - self.fees + self.sold_pnl
         held = min(self.pos.values())
         hs = max(SIDES, key=lambda s: self.pos[s])
         unp = abs(self.pos["UP"] - self.pos["DOWN"])
@@ -520,6 +625,7 @@ class Win:
                 "peak_inv": round(self.peak_inv, 4), "lock_cycles": self.lock_cycles,
                 "cap_usd_s": round(self.cap_s, 4), "subs": self.subs,
                 "failed": bool(unp > 1e-9 and resid < -1e-9),
+                "sold": round(self.sold_pnl, 6),
                 "cnt": dict(self.cnt), "log": self.log}
 
 
@@ -583,6 +689,7 @@ def agg(rows):
             "pct_traded_locked_end": round(100 * sum(r["locked_end"] for r in tr) / len(tr), 1) if tr else 0,
             "locked_pair_usd": round(sum(r["pair"] for r in rows), 4),
             "directional_usd": round(sum(r["resid"] for r in rows), 4),
+            "sold_pnl_usd": round(sum(r.get("sold", 0) for r in rows), 4),
             "residual_loss_usd": round(sum(min(0, r["resid"]) for r in rows), 4),
             "failed_sequences": sum(r["failed"] for r in rows),
             "lock_cycles": sum(r["lock_cycles"] for r in rows),
