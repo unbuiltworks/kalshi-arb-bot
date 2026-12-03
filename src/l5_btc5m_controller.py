@@ -745,6 +745,15 @@ class Params:
     #: about 3.6% of the time and that loss is already priced into the
     #: figures above.
     straddle_completion_pair_cost: Decimal = D("0")
+    #: UNIFIED INVENTORY-AWARE SIZING (requires straddle_payoff_sizing).
+    #: One sizing decision per side: maker completion is the light side's
+    #: best-bid leg sized by payoff_quantity (no separate maker completion
+    #: order, no 0.96 maker repricing); every outstanding order, including
+    #: one whose cancel is still pending, counts as a possible fill; once
+    #: both outcomes are locked positive, any order whose fill could lower
+    #: that floor at ANY fill state is cancelled or withheld. The taker
+    #: completion path and its restrictions are unchanged. Default off.
+    straddle_unified_sizing: bool = False
     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
     #: 0 joins the bid, which is where a maker buy has queue priority and
     #: the smallest gap to the price the band speaks about.
@@ -846,6 +855,9 @@ def _read_resting(resting: Any) -> Optional[List[Dict[str, Any]]]:
             #: completion when requoting. Absent means "unknown", and an
             #: unknown order is never requoted.
             row["reason"] = str(o["reason"])
+        if o.get("cancel_pending"):
+            #: asked to cancel, not yet terminal: it can still fill
+            row["cancel_pending"] = True
         out.append(row)
     return out
 
@@ -1408,6 +1420,53 @@ def win_win_quantity(inv, side, price, fee_per_ct, resting, max_qty, step):
             "vertices": len(subsets)}
 
 
+def _lock_protect(inv, rest, pend, want):
+    """Once both outcomes are locked positive, keep only orders that cannot
+    lower that floor at ANY fill state of everything that can still fill
+    (kept orders, this step's places, pending cancels). Greedy: places
+    first, then resting by age; an order is kept only if the floor holds
+    with it. Returns {"floor","cancelled","withheld","pending_risk","_drop"}."""
+    up, dn = _ww_outcomes(inv, [])
+    f0 = min(up, dn)
+    out = {"floor": str(f0), "locked": f0 > ZERO, "cancelled": [],
+           "withheld": [], "pending_risk": False, "_drop": []}
+    if f0 <= ZERO:
+        return out
+    cx = {o["id"] for o in want if o.get("op") == "CANCEL"}
+    #: cancels already sent (this step or earlier) can still fill
+    must = [(o["side"], o["price"], o["qty"]) for o in pend] + \
+        [(o["side"], o["price"], o["qty"]) for o in rest if o["id"] in cx]
+
+    def worst(lst):
+        if len(lst) > WW_MAX_RESTING:
+            return None
+        return min(min(_ww_outcomes(inv, [r for j, r in enumerate(lst)
+                                          if m >> j & 1]))
+                   for m in range(1 << len(lst)))
+    w = worst(must)
+    if w is None or w < f0:
+        out["pending_risk"] = True
+    kept = list(must)
+    for o in [o for o in want if o.get("op", "PLACE") == "PLACE"
+              and o.get("intent", "BUY") == "BUY"]:
+        t = (o["side"], o["price"], o["qty"])
+        w = worst(kept + [t])
+        if w is not None and w >= f0:
+            kept.append(t)
+        else:
+            out["_drop"].append(o)
+            out["withheld"].append(str(o["side"]) + "@" + str(o["price"]))
+    for o in sorted([o for o in rest if o["id"] not in cx],
+                    key=lambda o: -o["age_s"]):
+        t = (o["side"], o["price"], o["qty"])
+        w = worst(kept + [t])
+        if w is not None and w >= f0:
+            kept.append(t)
+        else:
+            out["cancelled"].append(o["id"])
+    return out
+
+
 def payoff_quantity(side, price, inv, bid, ask, params, max_qty, taker=False,
                     resting=()):
     """The dynamic quantity of the next leg on `side` at `price`, or None.
@@ -1725,6 +1784,8 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
     #: BOOK-RELATIVE CONFIGURATION, validated before anything is priced.
     #: Every contradiction refuses the mode rather than being clamped.
     _bookrel = bool(straddle and params.straddle_book_relative)
+    _unified = bool(_bookrel and params.straddle_unified_sizing
+                    and params.straddle_payoff_sizing)
     _pceil = _dec(params.straddle_pair_ceiling)
     if _bookrel:
         if _pceil is None or not (ZERO < _pceil < ONE):
@@ -1785,6 +1846,13 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
         return hold("INVENTORY_UNREADABLE", cancel=True)
     if rest is None:
         return hold("RESTING_UNREADABLE", cancel=True)
+    #: UNIFIED: an order whose cancel is pending is not working for us
+    #: (never requoted, never re-cancelled) but CAN still fill, so it is
+    #: kept aside and counted in every fill-state check below.
+    _pend = []
+    if _unified:
+        _pend = [o for o in rest if o.get("cancel_pending")]
+        rest = [o for o in rest if not o.get("cancel_pending")]
 
     # 1b. STRADDLE. Handled in full here, before any favorite, band or
     #     edge machinery is touched, so the two older modes cannot be
@@ -1851,6 +1919,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                 _pc_cap = _dec(params.straddle_max_completed_pair_cost) \
                     or ZERO
                 if _pc_cap > ZERO and inv[UP][0] != inv[DOWN][0] \
+                        and not _unified \
                         and all(v is not None for v in _bk.values()):
                     _hv = UP if inv[UP][0] > inv[DOWN][0] else DOWN
                     _lt = _other(_hv)
@@ -2107,12 +2176,16 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                         _sroom = (_side_cap - _committed[side]) if _side_cap > 0 \
                             else room
                         _mq = min(_sroom, room) / r_side if r_side > 0 else ZERO
+                        _cx_ids = {c_["id"] for c_ in want
+                                   if c_.get("op") == "CANCEL"}
                         _pq = payoff_quantity(
                             side, r_side, inv, bid, ask, params, _mq,
-                            resting=[o for o in rest
-                                     if o["id"] not in {
-                                         c_["id"] for c_ in want
-                                         if c_.get("op") == "CANCEL"}]
+                            #: UNIFIED: a cancel sent this step (or still
+                            #: pending) can fill before it lands, so it
+                            #: stays in the fill states.
+                            resting=(list(rest) + list(_pend) if _unified
+                                     else [o for o in rest
+                                           if o["id"] not in _cx_ids])
                             + [{"side": o["side"], "price": o["price"],
                                 "qty": o["qty"]} for o in want
                                if o.get("op", "PLACE") == "PLACE"])
@@ -2479,6 +2552,11 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
 
                 already = any(o["side"] == cside
                               and _is_completion_rung(o["price"])
+                              #: UNIFIED: identified by reason, never by
+                              #: price -- a best-bid leg can sit at the
+                              #: completion price (the duplicate defect)
+                              and (not _unified or o.get("reason")
+                                   == "STRADDLE_COMPLETION")
                               for o in rest)
                 comp.update(side=cside, price=str(cprice), qty=str(cqty),
                             pair_cost=str(cavg + cprice))
@@ -2532,6 +2610,12 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                     comp["withdrew_pending_rungs"] = [str(o["price"])
                                                       for o in pending]
                     comp["why"] = "COMPLETION_ALREADY_WORKING"
+                elif _unified and not (
+                        cx["cross"] and (_rank_choice is None or str(
+                            _rank_choice).startswith("TAKER"))):
+                    #: UNIFIED: the maker completion IS the light side's
+                    #: best-bid leg, sized once above. No second order.
+                    comp["why"] = "UNIFIED_MAKER_VIA_LEG"
                 elif cprice * cqty > room:
                     comp["why"] = "NO_EXPOSURE_ROOM"
                 else:
@@ -2546,7 +2630,9 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                     #: is cancellable by exact id here and no
                     #: un-withdrawable rung can reach this point.
                     stale = [o for o in rest if o["side"] == cside
-                             and not _is_completion_rung(o["price"])]
+                             and (o.get("reason") != "STRADDLE_COMPLETION"
+                                  if _unified else
+                                  not _is_completion_rung(o["price"]))]
                     if True:
                         #: A rung queued THIS step is withdrawn before it is
                         #: ever sent -- the straddle loop above runs first,
@@ -2558,7 +2644,9 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                         pending = [o for o in want
                                    if o.get("op") == "PLACE"
                                    and o.get("side") == cside
-                                   and not _is_completion_rung(o["price"])]
+                                   and (_unified
+                                        or not _is_completion_rung(
+                                            o["price"]))]
                         for o in pending:
                             want.remove(o)
                             room += o["price"] * o["qty"]
@@ -2636,6 +2724,15 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
         #: new costume -- and a pair is worth more than this candidate
         #: anyway. So the straddle's plan is returned untouched and the
         #: reason is recorded.
+        #: ---------------- UNIFIED LOCK PROTECTION, over ALL fill states.
+        _lock = {"on": _unified}
+        if _unified:
+            _lock.update(_lock_protect(inv, rest, _pend, want))
+            for o in _lock.pop("_drop"):
+                want.remove(o)
+                room += o["price"] * o["qty"]
+            for oid in _lock["cancelled"]:
+                want.append({"op": "CANCEL", "id": oid})
         late = {"ok": False, "reason": "NOT_EVALUATED"}
         arb = None
         #: PREFIX, NOT EQUALITY. A crossing completion reports
@@ -2708,6 +2805,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                 "side_refusals": dict(_side_why),
                 "one_sided": dict(_one_sided),
                 "heavy_underdog": dict(_hu),
+                "unified_lock": dict(_lock),
                 "position_economics": dict(_position),
                 "pacing": dict(_pacing),
                 "pair_completion": dict(_pair_plan),

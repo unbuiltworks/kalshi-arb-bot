@@ -1007,6 +1007,12 @@ STRADDLE_STOP_ADD_BELOW_COST_ENV = "L5_BTC5M_STRADDLE_STOP_ADD_BELOW_COST"
 STRADDLE_PAYOFF_SIZING_ENV = "L5_BTC5M_STRADDLE_PAYOFF_SIZING"
 
 
+def straddle_unified_sizing() -> bool:
+    """`Params.straddle_unified_sizing`: on only for "1"/"ON"/"TRUE"."""
+    return os.environ.get("L5_BTC5M_STRADDLE_UNIFIED_SIZING", "").strip(
+    ).upper() in ("1", "ON", "TRUE")
+
+
 def straddle_payoff_sizing() -> bool:
     """`Params.straddle_payoff_sizing`: on only for "1"/"ON"/"TRUE"."""
     return (os.environ.get(STRADDLE_PAYOFF_SIZING_ENV) or "").strip().upper() \
@@ -2134,7 +2140,10 @@ class Btc5mExecutor:
                    if now is not None and made is not None else 0.0)
             out.append({"id": coid, "side": r["side"], "price": D(r["price"]),
                         "qty": left, "age_s": max(0.0, age),
-                        "reason": r.get("reason")})
+                        "reason": r.get("reason"),
+                        #: a cancel in flight can still fill; the unified
+                        #: controller counts it, every other mode ignores it
+                        "cancel_pending": bool(r.get("cancel_requested"))})
         return out
 
     def _seq(self, market: str) -> int:
@@ -3106,6 +3115,7 @@ class Btc5mExecutor:
                         straddle_pace_side_cap=straddle_pace_side_cap(
                             self.params.straddle_pace_side_cap),
                         straddle_payoff_sizing=straddle_payoff_sizing(),
+                        straddle_unified_sizing=straddle_unified_sizing(),
                         straddle_stop_adding_below_cost=(
                             straddle_stop_adding_below_cost(
                                 self.params.straddle_stop_adding_below_cost)),

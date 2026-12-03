@@ -11,7 +11,7 @@ from decimal import Decimal as D
 from src import l5_btc5m_controller as C
 from src import l5_btc5m_execution as X
 from tests.test_l5_btc5m_one_sided_control import (     # noqa: F401
-    _controller_on, decide, inv, legs)
+    _controller_on, decide, inv, legs, tup)
 from tests.test_l5_taker_pair_completion import fault, order  # noqa: F401
 from tests.test_l5_taker_pair_completion import _notional_cap  # noqa: F401
 
@@ -378,3 +378,88 @@ def test_resting_check_fails_closed_past_its_supported_count():
     out = decide(held, "0.54", "0.55", t=40.0, resting=rs, **SZ)
     assert all(o.get("op") == "CANCEL" for o in out["orders"]
                if o.get("side") == C.DOWN) or not legs(out, C.DOWN)
+
+
+# ------------------- unified inventory-aware sizing (owner, 2026-12-03)
+UNI = dict(straddle_payoff_sizing=True, straddle_unified_sizing=True,
+           straddle_stop_adding_below_cost=True,
+           straddle_max_completed_pair_cost=D("0.96"),
+           straddle_completion_pair_cost=D("0.96"))
+
+
+def _buys(r, side=None):
+    return [o for o in r["orders"] if o.get("op", "PLACE") == "PLACE"
+            and (side is None or o["side"] == side)]
+
+
+def test_unified_off_by_default():
+    assert C.Params().straddle_unified_sizing is False
+
+
+def test_unified_needs_payoff_sizing_to_do_anything():
+    held = inv("0", "0", "0.09", "0.0495")          # DOWN 0.09 @ 0.55
+    a = decide(held, "0.50", "0.51", t=20.0,
+               **dict(UNI, straddle_payoff_sizing=False))
+    b = decide(held, "0.50", "0.51", t=20.0,
+               **dict(UNI, straddle_payoff_sizing=False,
+                      straddle_unified_sizing=False))
+    assert _places(a) == _places(b)
+
+
+def test_one_order_per_side_and_maker_completion_rests_at_the_best_bid():
+    #: the traced defect: DOWN 0.09 @ 0.55 held, UP bid 0.40. Before: a
+    #: STRADDLE_LEG and a STRADDLE_COMPLETION on UP together. Now one
+    #: UP order, at the bid, no maker completion.
+    held = inv("0", "0", "0.09", "0.0495")
+    r = decide(held, "0.40", "0.41", t=20.0, **UNI)
+    up = _buys(r, C.UP)
+    assert len(up) == 1, r["orders"]
+    assert up[0]["reason"] == "STRADDLE_LEG"
+    assert D(str(up[0]["price"])) == D("0.40")         # best bid, not 0.41-cap
+    q = D(str(up[0]["qty"]))
+    assert q - D("0.0495") - q * D("0.40") > 0         # UP wins
+    assert D("0.09") - D("0.0495") - q * D("0.40") > 0  # DOWN wins
+
+
+def test_best_bid_used_even_when_above_the_096_maker_cap():
+    #: DOWN held @0.55; UP bid 0.43 -> pair 0.98 (> 0.96) is still win-win
+    held = inv("0", "0", "0.10", "0.055")
+    r = decide(held, "0.43", "0.44", t=20.0, **UNI)
+    up = _buys(r, C.UP)
+    assert len(up) == 1 and D(str(up[0]["price"])) == D("0.43")
+    old = decide(held, "0.43", "0.44", t=20.0,
+                 **dict(UNI, straddle_unified_sizing=False))
+    assert all(D(str(o["price"])) <= D("0.41") for o in _buys(old, C.UP))
+
+
+def test_locked_position_cancels_an_order_that_could_break_the_lock():
+    held = inv("0.10", "0.045", "0.10", "0.054")    # both outcomes +0.001
+    bad = _rest(C.UP, "0.45", "0.10", "r9")[0]
+    r = decide(held, "0.45", "0.46", t=60.0, resting=[bad], **UNI)
+    assert {"op": "CANCEL", "id": "r9"} in r["orders"]
+    lock = r["evaluation"]["unified_lock"]
+    assert lock["locked"] and "r9" in lock["cancelled"]
+
+
+def test_a_pending_cancel_still_counts_as_a_possible_fill():
+    #: locked; an UP order is being cancelled. A new DOWN order is judged
+    #: together with it, and anything that could lower the floor with
+    #: that fill is withheld; nothing re-cancels the pending order.
+    held = inv("0.10", "0.045", "0.10", "0.054")
+    pend = dict(_rest(C.UP, "0.45", "0.10", "p1")[0], cancel_pending=True)
+    r = decide(held, "0.45", "0.46", t=60.0, resting=[pend], **UNI)
+    assert {"op": "CANCEL", "id": "p1"} not in r["orders"]
+    lock = r["evaluation"]["unified_lock"]
+    assert lock["pending_risk"] is True
+    up, dn = C._ww_outcomes(tup(held), [(C.UP, D("0.45"), D("0.10"))] + [
+        (o["side"], D(str(o["price"])), D(str(o["qty"])))
+        for o in _buys(r)])
+    #: whatever was placed cannot make the pending fill's state worse
+    assert min(up, dn) >= min(C._ww_outcomes(
+        tup(held), [(C.UP, D("0.45"), D("0.10"))]))
+
+
+def test_unified_env(monkeypatch):
+    for v, want in (("", False), ("x", False), ("1", True), ("on", True)):
+        monkeypatch.setenv("L5_BTC5M_STRADDLE_UNIFIED_SIZING", v)
+        assert X.straddle_unified_sizing() is want
