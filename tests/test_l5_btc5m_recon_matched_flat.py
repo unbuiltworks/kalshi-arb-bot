@@ -30,10 +30,12 @@ from tests.test_l5_btc5m_continuous_participation import Rig6  # noqa: E402
 
 
 def row(pnl, residual="0", basis=ORIGIN.BASIS_AUTHENTICATED, prov=False,
-        age=2500):
+        age=2500, fees=True, unresolved=(), venue_fees=None):
     return {"at": NOW - dt.timedelta(seconds=age), "pnl": D(pnl),
             "residual_qty": None if residual is None else D(residual),
-            "cost_basis": basis, "provisional": prov}
+            "cost_basis": basis, "provisional": prov, "fees_in_cost": fees,
+            "unresolved_orders": list(unresolved),
+            "venue_fees_usd": None if venue_fees is None else D(venue_fees)}
 
 
 def own(rows, pnls=None):
@@ -60,6 +62,10 @@ def test_beside_a_booked_one_sided_loss_both_reconcile():
     row("0.0024", basis="ESTIMATED"),                # not authenticated
     row("0.0024", prov=True),                        # provisional
     row("0.0024", prov=None),                        # unknown
+    row("0.0024", fees=False),                       # fees not in cost
+    row("0.0024", fees=None),                        # old row, unknown
+    row("0.0024", unresolved=["c1"]),                # open/uncertain order
+    row("0", residual="0.00000001"),                 # fractional residual
 ])
 def test_anything_else_missing_still_fails_closed(bad):
     r = recon(own({M1: bad}), risk({}))
@@ -116,6 +122,7 @@ def test_end_to_end_matched_window_through_the_durable_ledger(
     h = rig.ex.settled_history()[MARKET]
     assert h["residual_qty"] == 0 and h["provisional"] is False
     assert h["cost_basis"] == ORIGIN.BASIS_AUTHENTICATED
+    assert h["fees_in_cost"] is True and h["unresolved_orders"] == []
     assert h["pnl"] == D(str(out["settlement_pnl"]))
     #: duplicate settlement writes nothing new and the row is unchanged
     again = rig.ex.settle(MARKET, True)
@@ -132,3 +139,39 @@ def test_end_to_end_matched_window_through_the_durable_ledger(
         "retired_results_utc_day": {"utc_day": NOW.date().isoformat(),
                                     "results": {}}}, NOW, CAMP)
     assert r["ok"] is (h["pnl"] >= 0), (h, r)
+
+
+@pytest.mark.parametrize("m", ["cpc-btc-updown-5m-2026-12-04-0000z",
+                               "cpc-btc-updown-5m-2026-12-03-2355z",
+                               "cpc-eth-updown-5m-2026-12-04-1200z"])
+def test_generic_any_balanced_market(m):
+    r = recon(own({m: row("0.00000001")}), risk({}))
+    assert r["ok"] is True and r["matched_flat_not_booked"] == [m]
+    assert recon(own({m: row("0")}), risk({}))["ok"] is True   # exactly 0
+
+
+def test_eventual_ledger_arrival_is_compared_not_exempted():
+    o = own({M1: row("0.0024")})
+    assert recon(o, risk({M1: "0.0024"}))["ok"] is True
+    assert recon(o, risk({M1: "0.0024"}))["matched_flat_not_booked"] == []
+    r = recon(o, risk({M1: "-0.0300"}))
+    assert r["ok"] is False and r["failed"][M1].startswith("DIFFERS:")
+
+
+def test_within_grace_still_waits(monkeypatch):
+    monkeypatch.setenv(RUN.CAMPAIGN_OVERLAP_ENV, RUN.CAMPAIGN_OVERLAP_TOKEN)
+    r = recon(own({M1: row("0.0024", age=5)}), risk({}))
+    assert r["grace_s"] > 0
+    assert M1 in r["within_grace"] and r["matched_flat_not_booked"] == []
+    monkeypatch.delenv(RUN.CAMPAIGN_OVERLAP_ENV)
+    r = recon(own({M1: row("0.0024", age=5)}), risk({}))
+    assert r["within_grace"] == [] and r["matched_flat_not_booked"] == [M1]
+
+
+def test_legacy_row_passes_only_on_zero_venue_fees():
+    """2005z's row predates `fees_in_cost`; the venue reported $0 fees."""
+    assert recon(own({M1: row("0.0024", fees=None, venue_fees="0")}),
+                 risk({}))["ok"] is True
+    for vf in ("0.0001", None):
+        assert recon(own({M1: row("0.0024", fees=None, venue_fees=vf)}),
+                     risk({}))["ok"] is False

@@ -773,8 +773,10 @@ def campaign_reconciliation(own: Any, risk: Mapping[str, Any],
 
 def _flat_at_venue_not_a_loss(row: Any, own_pnl: Any) -> bool:
     """True only for a settled row that is FULLY MATCHED (residual 0), not
-    provisional, on an authenticated cost basis, with a result >= 0 that
-    agrees with the lane's own figure. Anything unreadable is False."""
+    provisional, with no open or uncertain order, fees in its cost, on an
+    authenticated cost basis, with a result >= 0 that agrees with the lane's
+    own figure. Generic: nothing names a market. Unreadable is False.
+    This is RISK reconciliation only; it says nothing about cash credit."""
     if not isinstance(row, Mapping):
         return False
     r = row.get("residual_qty")
@@ -783,6 +785,16 @@ def _flat_at_venue_not_a_loss(row: Any, own_pnl: Any) -> bool:
     if not isinstance(r, Decimal) or r != 0 or p is None or o is None:
         return False
     if row.get("provisional") is not False:
+        return False
+    if row.get("unresolved_orders") != []:
+        #: no order of the window may be open or uncertain
+        return False
+    vf = row.get("venue_fees_usd")
+    if row.get("fees_in_cost") is not True and not (
+            isinstance(vf, Decimal) and vf == 0):
+        #: a result that might not carry its fees is not known >= 0. A row
+        #: written before `fees_in_cost` existed passes only when the
+        #: venue reported zero fees on every one of its orders.
         return False
     if row.get("cost_basis") != ORIGIN.BASIS_AUTHENTICATED:
         return False

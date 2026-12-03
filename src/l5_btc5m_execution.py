@@ -1976,7 +1976,17 @@ class Btc5mExecutor:
                                 #: None when the row does not carry them
                                 "residual_qty": _dec(rec.get("residual_qty")),
                                 "cost_basis": rec.get("cost_basis"),
-                                "provisional": rec.get("provisional")}
+                                "provisional": rec.get("provisional"),
+                                "fees_in_cost": rec.get("fees_in_cost"),
+                                "venue_fees_usd": _dec(
+                                    (rec.get("attribution") or {}).get(
+                                        "fees_usd"))
+                                if isinstance(rec.get("attribution"),
+                                              Mapping)
+                                and (rec.get("attribution") or {}).get("ok")
+                                is not False else None,
+                                "unresolved_orders":
+                                    rec.get("unresolved_orders")}
         return out
 
     def _order_class(self, market: str, side: str, qty: Decimal) -> tuple:
@@ -3558,6 +3568,8 @@ class Btc5mExecutor:
                 "settlement_pnl": redemption - cost,
                 "unresolved_orders": unresolved,
                 "provisional": bool(unresolved),
+                #: whether cost_total carries the venue fees (see inventory)
+                "fees_in_cost": bool(straddle_payoff_sizing()),
                 "origin": STRATEGY,
                 "cost_basis": ORIGIN.BASIS_AUTHENTICATED,
                 "label": ("settlement arithmetic from booked fills; realized "
