@@ -545,3 +545,120 @@ on taker-fee rounding at tiny sizes. Recommendations:
   `min_lock` at least 1¢ above the after-fee break-even. It is not a profit
   engine.
 * No engine wiring or taker authorization is proposed on this evidence.
+
+## Completion policy comparison: maker-only / taker now / adaptive / pair-cap replacement (replay only)
+
+**Base.** RC (C, legacy sides, hysteresis, V1 request budget/latency). Each
+policy is run with the venue fee rounding and with a conservative fee (exact
+fee rounded up to the cent). The IOC executes on the next ~3 s book with
+partial fills allowed. Rebates are excluded. All results are simulated,
+settled replay P&L.
+
+* **guaranteed** = pair cash, the locked P&L independent of the outcome.
+* **directional** = the residual's settlement P&L.
+
+**Policies.**
+
+* **A**: maker-only completion (RC1).
+* **B**: taker completion as soon as an after-fee lock of at least $0.005
+  exists.
+* **C**: adaptive. Take now only if the executable lock is at least the
+  value of waiting:
+  `p_fill·maker_lock − (1−p_fill)·0.15·unmatched$`, where:
+  * `p_fill = 1−exp(−λ·T_rem)`;
+  * λ is the market's own maker fill rate so far, with a 0.8/h prior;
+  * T_rem is time to the scheduled end (the tape end is used as a proxy,
+    capped at 2 h);
+  * directional value is set to 0.
+* **D**: B without the 0.97 pair cap for inventory-reducing taker
+  completions, replaced by a minimum guaranteed after-fee profit of $0.01
+  or $0.005. Replay only.
+
+Table columns (no-fill orders are counted in the IOC column):
+
+* config, net, FIT / TEST
+* guaranteed, directional
+* worst market, residual loss, failed sequences
+* locked-end markets, lock cycles
+* capital $·h, fees
+* IOC filled / locked
+* C wait passes
+* cap-blocked opportunities taken under D: filled / locked / worst after $
+
+| config | net | FIT / TEST | guaranteed (pair cash) | directional (residual) | worst mkt | residual loss | failed | locked-end mkts | lock cycles | cap$h | fees | IOC filled / locked | wait (C) | cap-D filled / locked / worst-after $ |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| A_maker_only_venue_voloff | +0.316 | +0.231 / +0.085 | +0.198 | +0.118 | -0.156 | -0.258 | 2 | 6 | 6 | 8.9 | 0.00 | 0 / 0 | 0 | 0 / 0 / +0.000 |
+| B_taker_now_venue_voloff | +0.189 | +0.149 / +0.040 | +0.140 | +0.049 | +0.000 | +0.000 | 0 | 13 | 13 | 9.0 | 0.01 | 13 / 13 | 0 | 0 / 0 / +0.000 |
+| C_adaptive_venue_voloff | +0.264 | +0.224 / +0.040 | +0.215 | +0.049 | +0.000 | +0.000 | 0 | 13 | 13 | 9.0 | 0.01 | 13 / 13 | 245 | 0 / 0 / +0.000 |
+| D_nocap_min1c_venue_voloff | +0.052 | +0.004 / +0.048 | +0.159 | -0.107 | -0.156 | -0.156 | 1 | 12 | 12 | 9.0 | 0.01 | 11 / 11 | 0 | 0 / 0 / +0.000 |
+| A_maker_only_ceil_voloff | +0.316 | +0.231 / +0.085 | +0.198 | +0.118 | -0.156 | -0.258 | 2 | 6 | 6 | 8.9 | 0.00 | 0 / 0 | 0 | 0 / 0 / +0.000 |
+| B_taker_now_ceil_voloff | +0.008 | -0.020 / +0.028 | +0.115 | -0.107 | -0.156 | -0.156 | 1 | 12 | 12 | 9.0 | 0.09 | 9 / 9 | 0 | 0 / 0 / +0.000 |
+| C_adaptive_ceil_voloff | +0.083 | +0.055 / +0.028 | +0.190 | -0.107 | -0.156 | -0.156 | 1 | 12 | 12 | 8.9 | 0.09 | 9 / 9 | 250 | 0 / 0 / +0.000 |
+| D_nocap_min1c_ceil_voloff | +0.118 | +0.086 / +0.032 | +0.125 | -0.007 | -0.156 | -0.156 | 1 | 11 | 11 | 9.0 | 0.07 | 7 / 7 | 0 | 0 / 0 / +0.000 |
+| A_maker_only_venue_volon | +0.393 | +0.323 / +0.070 | +0.090 | +0.302 | +0.000 | +0.000 | 0 | 5 | 5 | 8.3 | 0.00 | 0 / 0 | 0 | 0 / 0 / +0.000 |
+| B_taker_now_venue_volon | +0.171 | +0.159 / +0.012 | +0.096 | +0.075 | +0.000 | +0.000 | 0 | 9 | 9 | 8.4 | 0.00 | 8 / 8 | 0 | 0 / 0 / +0.000 |
+| C_adaptive_venue_volon | +0.171 | +0.159 / +0.012 | +0.096 | +0.075 | +0.000 | +0.000 | 0 | 9 | 9 | 8.4 | 0.00 | 8 / 8 | 0 | 0 / 0 / +0.000 |
+| D_nocap_min1c_venue_volon | +0.199 | +0.178 / +0.021 | +0.124 | +0.075 | +0.000 | +0.000 | 0 | 9 | 9 | 8.4 | 0.00 | 7 / 7 | 0 | 0 / 0 / +0.000 |
+| A_maker_only_ceil_volon | +0.393 | +0.323 / +0.070 | +0.090 | +0.302 | +0.000 | +0.000 | 0 | 5 | 5 | 8.3 | 0.00 | 0 / 0 | 0 | 0 / 0 / +0.000 |
+| B_taker_now_ceil_volon | +0.186 | +0.166 / +0.020 | +0.111 | +0.075 | +0.000 | +0.000 | 0 | 9 | 10 | 8.7 | 0.07 | 7 / 7 | 0 | 0 / 0 / +0.000 |
+| C_adaptive_ceil_volon | +0.193 | +0.173 / +0.020 | +0.118 | +0.075 | +0.000 | +0.000 | 0 | 9 | 10 | 8.7 | 0.06 | 6 / 6 | 5 | 0 / 0 / +0.000 |
+| D_nocap_min1c_ceil_volon | +0.209 | +0.181 / +0.028 | +0.134 | +0.075 | +0.000 | +0.000 | 0 | 9 | 9 | 8.4 | 0.04 | 4 / 4 | 0 | 0 / 0 / +0.000 |
+| D_nocap_min05c_venue_voloff | +0.181 | +0.141 / +0.040 | +0.132 | +0.049 | +0.000 | +0.000 | 0 | 13 | 13 | 9.0 | 0.01 | 13 / 13 | 0 | 4 / 4 / +0.021 |
+| D_nocap_min05c_ceil_voloff | +0.008 | -0.020 / +0.028 | +0.115 | -0.107 | -0.156 | -0.156 | 1 | 12 | 12 | 9.0 | 0.09 | 9 / 9 | 0 | 0 / 0 / +0.000 |
+| D_nocap_min05c_venue_volon | +0.165 | +0.153 / +0.011 | +0.089 | +0.075 | +0.000 | +0.000 | 0 | 9 | 9 | 8.4 | 0.00 | 8 / 8 | 0 | 4 / 4 / +0.021 |
+| D_nocap_min05c_ceil_volon | +0.186 | +0.166 / +0.020 | +0.111 | +0.075 | +0.000 | +0.000 | 0 | 9 | 10 | 8.7 | 0.07 | 7 / 7 | 0 | 0 / 0 / +0.000 |
+
+### Findings
+* **C (adaptive) is the best taker policy, and the only one whose guaranteed
+  profit beats maker-only.**
+  * Venue fees, pause off: net +0.264, guaranteed +0.215 against A's
+    +0.198, with 0 failed sequences, 0 residual loss and worst market
+    0.000 (A: 2 failed, −0.258, −0.156).
+  * Pause on, C equals B: +0.171, guaranteed +0.096 against A's +0.090,
+    with 0 failed sequences.
+  * C waited on 245–250 passes. Waiting let maker completions happen where
+    they were likely, and the taker locked the rest.
+* **A's extra net is directional.** A's net edge over the taker policies is
+  its directional residual: +0.118 with the pause off and +0.302 with it on.
+  On guaranteed P&L, C is at least as good as A.
+* **The conservative fee hurts the pause-off runs.** One market's lock
+  margin falls below a cent, so its taker completion is skipped and a
+  −0.156 failed sequence returns:
+
+  | config | net, ceil fee, pause off |
+  |---|---|
+  | B | +0.008 |
+  | C | +0.083 |
+
+  With the pause on, every taker variant gives +0.19 to +0.21 and 0 failed
+  sequences under the ceil fee.
+* **D: the 41–46 cap-blocked decisions are 4 actual opportunities**,
+  repeated across passes. Re-executed against the real next-sample book,
+  depth and fees:
+  * at venue rounding, all 4 filled and locked, for a total guaranteed
+    +$0.021;
+  * with the conservative fee, none qualified;
+  * at a $0.01 minimum, none qualified at the 0.2 clip, because
+    0.2 × (1 − 0.97..0.995) is under 1¢.
+
+  Net is slightly *lower* than B (+0.181 vs +0.189; +0.165 vs +0.171).
+  Locking early at a 0.97–0.995 pair cost forecloses a cheaper maker
+  completion. Replacing the cap gains nothing at this size. The cap stays.
+* **Repeatable cycles.** Lock cycles equal locked-end markets in every run,
+  one cycle per market. After a lock the RC brain does not open a new
+  cycle in the same market (see the post-lock study). The
+  maker-accumulate / taker-lock *cycle* is achieved once per market, not
+  repeated.
+
+### Answer
+Use **C (adaptive maker/taker completion)** as the completion policy
+candidate:
+
+* It eliminated failed sequences and residual losses in 3 of the 4 runs.
+  In the 4th, under the conservative fee, one sub-cent-margin lock was
+  skipped and a −0.156 failed sequence returned.
+* Its guaranteed P&L is at least A's in all four runs.
+* It uses no extra capital: 8.9–9.0 capital-hours against A's 8.3–8.9.
+
+Keep RC1 as the first validation and keep the 0.97 cap. C would be a
+follow-on probe (RC2) needing separate taker authorization.

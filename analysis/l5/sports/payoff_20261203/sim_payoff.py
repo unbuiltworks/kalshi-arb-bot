@@ -424,16 +424,18 @@ class PMkt(B.Mkt):
             return None
         q = float(r["qty"])
         lim = float(r["limit"])
-        if float(lim) + max([self.avg("NO" if side == "YES" else "YES") or 0]) \
-                > 0.97 + 1e-9:
+        capped = float(lim) + max([self.avg("NO" if side == "YES" else "YES") or 0]) \
+            > 0.97 + 1e-9
+        if capped and not self.c.get("tc_nocap"):
             # the 0.97 pair-cost ceiling (final_gate) is kept for takers too
             self.po_cnt["tc_blocked_pair_cap"] += 1
             return None
         if not self.fits([(side, lim, q)]):
             self.po_cnt["tc_blocked_caps"] += 1
             return None
-        return {"side": side, "limit": lim, "q": q, "t": s.t,
-                "exp_worst": float(r["after"]["worst"])}
+        return {"side": side, "limit": lim, "q": q, "t": s.t, "capped": capped,
+                "exp_worst": float(r["after"]["worst"]),
+                "worst0": float(st["worst"])}
 
     def _tc_exec(self, s, plan):
         side, lim, want = plan["side"], plan["limit"], plan["q"]
@@ -465,6 +467,41 @@ class PMkt(B.Mkt):
                       {k: D(str(round(v, 6))) for k, v in self.cost.items()},
                       D(str(round(self.fees, 6))))
         self.po_cnt["tc_locked_after" if st["locked"] else "tc_not_locked_after"] += 1
+        if plan.get("capped"):
+            # D: an opportunity the 0.97 cap would have blocked
+            self.po_cnt["capD_filled"] += 1
+            self.po_cnt["capD_locked" if st["locked"] else "capD_not_locked"] += 1
+            self.po_cnt["capD_worst_after_x1000"] += int(round(float(st["worst"]) * 1000))
+
+    def _tc_take_now(self, s, plan):
+        """C: take the executable lock now when it beats the value of
+        waiting for a maker completion:
+            wait = p_fill * maker_lock - (1 - p_fill) * k * unmatched_usd
+        p_fill = 1 - exp(-lam * T_rem): lam = this market's maker fill rate
+        so far (fills per resting hour, prior 0.8/h from the FIT set),
+        T_rem = time left (scheduled end; tape end as its proxy, capped
+        2 h); maker_lock = the guaranteed P&L if the short side completes
+        at its resting bid (or touch); k = expected residual give-up per
+        unmatched dollar (0.15). Directional settlement value is taken as
+        zero (no skill evidence)."""
+        side = plan["side"]
+        oth = "NO" if side == "YES" else "YES"
+        pos = {k: D(str(round(v, 4))) for k, v in self.pos.items()}
+        cost = {k: D(str(round(v, 6))) for k, v in self.cost.items()}
+        gap = abs(self.pos["YES"] - self.pos["NO"])
+        mine = [o["px"] for o in self.orders if o["side"] == side]
+        pm = max(mine) if mine else B.side_book(s, side)[1]
+        pp, cc = PO.after_buy(pos, cost, side, D(str(pm)), D(str(round(gap, 4))))
+        mw = float(PO.state(pp, cc, D(str(round(self.fees, 6))))["worst"])
+        t0 = self.smp[0].t
+        mfills = sum(1 for f in self.fills if f[4] != "taker_complete")
+        hrs = max(0.25, (s.t - t0) / 3600.0)
+        lam = (mfills + 0.8 * 1.0) / (hrs + 1.0)
+        trem = min(2.0, max(0.0, (self.smp[-1].t - s.t) / 3600.0))
+        pf = 1 - math.exp(-lam * trem)
+        unm = max(0.0, self.avg(oth) * gap) if self.avg(oth) else 0.0
+        wait = pf * mw - (1 - pf) * 0.15 * unm
+        return plan["exp_worst"] >= wait
 
     def _tc_pass(self, s):
         c = self.c
@@ -480,6 +517,9 @@ class PMkt(B.Mkt):
             self._tc_seen = key
             self.po_cnt["tc_opportunity_episodes"] += 1
         if not c.get("taker_complete"):
+            return
+        if c.get("tc_adaptive") and not self._tc_take_now(s, plan):
+            self.po_cnt["tc_adaptive_wait"] += 1
             return
         if self.v_rps is not None:
             self._refill()
@@ -671,6 +711,10 @@ class PMkt(B.Mkt):
             self.min_worst = min(self.min_worst, w)
             if (self.pos["YES"] > 0 or self.pos["NO"] > 0) and w > 0:
                 self.peak_lock = max(self.peak_lock, w)
+            lk = bool((self.pos["YES"] > 0 or self.pos["NO"] > 0) and w >= 0)
+            if lk and not getattr(self, "_was_lk", False):
+                self.po_cnt["lock_cycles"] += 1
+            self._was_lk = lk
             self.peak_inv = max(self.peak_inv, self.pos["YES"] + self.pos["NO"])
             if (self.pos["YES"] > 0 or self.pos["NO"] > 0) and w >= 0 and \
                     self.locked_t is None:
@@ -799,6 +843,24 @@ def build_configs_lock():
     return C
 
 
+def build_configs_abcd():
+    C = []
+    for tag, pz in (("voloff", P0), ("volon", PV)):
+        for fee in ("venue", "ceil"):
+            f = dict(tc_fee=fee)
+            C.append(B.cfg("A_maker_only_%s_%s" % (fee, tag), tc_shadow=True,
+                           **f, **RC, **pz))
+            C.append(B.cfg("B_taker_now_%s_%s" % (fee, tag), taker_complete=True,
+                           **f, **RC, **pz))
+            C.append(B.cfg("C_adaptive_%s_%s" % (fee, tag), taker_complete=True,
+                           tc_adaptive=True, **f, **RC, **pz))
+            C.append(B.cfg("D_nocap_min1c_%s_%s" % (fee, tag), taker_complete=True,
+                           tc_nocap=True, tc_min=0.01, **f, **RC, **pz))
+            C.append(B.cfg("D_nocap_min05c_%s_%s" % (fee, tag), taker_complete=True,
+                           tc_nocap=True, tc_min=0.005, **f, **RC, **pz))
+    return C
+
+
 def build_configs_taker():
     C = []
     for tag, pz in (("voloff", P0), ("volon", PV)):
@@ -845,7 +907,8 @@ def main():
                                    / max(1, sum(len(v) for v in sel.values())), 3),
             "ticks": dict(collections.Counter(ticks[k] for k in sel))}
     only = os.environ.get("PO_ONLY")
-    confs = (build_configs_taker() if os.environ.get("PO_TAKER") else
+    confs = (build_configs_abcd() if os.environ.get("PO_ABCD") else
+             build_configs_taker() if os.environ.get("PO_TAKER") else
              build_configs_lock() if os.environ.get("PO_LOCK") else
              build_configs_v2() if os.environ.get("PO_V2") else build_configs())
     caps0 = (B.RN1.PER_MARKET_USD, B.RN1.RESIDUAL_CAP_USD)
