@@ -530,6 +530,15 @@ class Win:
                       and self.pair_ok(side, x)]
             gap = abs(self.pos["UP"] - self.pos["DOWN"]) if reduces else 0.0
             clip = c["clip_ct"](bid if bid > 0 else 0.5)
+            # ADAPTIVE SIZING from the window's own state, never from past
+            # losses: larger clips only once the position is LOCKED (sized
+            # by locked profit) or on a side marked ABOVE its own cost.
+            # Caps (`fits`) still bind every order.
+            if c.get("lock_mult") and st["locked"]:
+                clip *= c["lock_mult"]
+            elif c.get("win_mult") and self.pos[side] > 0 \
+                    and bid > (self.avg(side) or 1):
+                clip *= c["win_mult"]
             mq = D(str(round(max(clip, gap), 2)))
 
             def edge(x, m=mid):
