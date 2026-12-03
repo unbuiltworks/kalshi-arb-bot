@@ -1,0 +1,3597 @@
+{
+ "label": "SIMULATED from recorded books; nothing filled; nothing realized; settled = venue settlementPx of the tape's markets applied to simulated inventory",
+ "harness": "sim.py (atp_hybrid_20261203 @ 1beac1765, unchanged) + completion_cmp.py",
+ "results": {
+  "volon_FIT_29Nov": {
+   "A_maker_only": {
+    "total": {
+     "markets": 15,
+     "market_hours": 11.664,
+     "markets_with_fills": 5,
+     "maker_fills": 13,
+     "maker_contracts": 2.8,
+     "taker_completions_sent": 0,
+     "taker_completions_filled": 0,
+     "taker_completion_contracts": 0.0,
+     "taker_declined_pair_cap_passes": 0,
+     "taker_declined_fee_only_passes": 0,
+     "taker_declined_pause_passes": 0,
+     "pairs": 0.8,
+     "avg_pair_cost_weighted": 0.9675,
+     "fees_usd": 0.0,
+     "residual_contracts": 1.2,
+     "residual_cost_usd": 0.678,
+     "markets_with_residual": 2,
+     "settled_net_usd": -0.652,
+     "net_per_mh": -0.0559,
+     "episodes_closed": 3,
+     "episodes_open_at_end": 2,
+     "ttc_median_s": 150.0,
+     "ttc_p75_s": 663.4
+    },
+    "per_market": [
+     {
+      "slug": "aec-atp-alebra-aletiu-2026-11-29",
+      "hours": 0.13244166665607027,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-braper-fraren-2026-11-29",
+      "hours": 0.38256388889418713,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-crirod-patalv-2026-11-29",
+      "hours": 0.38256111111905844,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-iirvas-antche-2026-11-29",
+      "hours": 1.4162694444259036,
+      "settle": 0.0,
+      "maker_fills": 3,
+      "maker_contracts": 0.6,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.6,
+      "residual_cost_usd": 0.336,
+      "trade_pnl": -0.336,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 1968.4,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.336,
+      "pos": {
+       "YES": 0.6,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-jma-benjon-2026-11-29",
+      "hours": 0.5444777777459888,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-johspe-ediamb-2026-11-29",
+      "hours": 0.8093055555555558,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-josshe-petjov-2026-11-29",
+      "hours": 1.3254666666189845,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-juaher-nichol-2026-11-29",
+      "hours": 0.38257777776983054,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-mareha-karibr-2026-11-29",
+      "hours": 0.6936611110634281,
+      "settle": 1.0,
+      "maker_fills": 2,
+      "maker_contracts": 0.4,
+      "pairs": 0.2,
+      "avg_pair_cost": 0.97,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.006,
+      "episodes_closed": 1,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       90.1
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.152,
+      "pos": {
+       "YES": 0.2,
+       "NO": 0.2
+      }
+     },
+     {
+      "slug": "aec-atp-margal-borari-2026-11-29",
+      "hours": 0.0675138889418708,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-robgun-cemilk-2026-11-29",
+      "hours": 1.5829388888676994,
+      "settle": 0.0,
+      "maker_fills": 3,
+      "maker_contracts": 0.6,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.6,
+      "residual_cost_usd": 0.342,
+      "trade_pnl": -0.342,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 2028.1,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.342,
+      "pos": {
+       "YES": 0.6,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-tomtal-micsav-2026-11-29",
+      "hours": 1.1628388888968357,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-aleart-arabah-2026-11-29",
+      "hours": 1.0553888889153824,
+      "settle": 1.0,
+      "maker_fills": 3,
+      "maker_contracts": 0.8,
+      "pairs": 0.4,
+      "avg_pair_cost": 0.965,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.014,
+      "episodes_closed": 1,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       1176.8
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.306,
+      "pos": {
+       "YES": 0.4,
+       "NO": 0.4
+      }
+     },
+     {
+      "slug": "aec-itfwo-gabvil-nalkal-2026-11-29",
+      "hours": 0.7802944444285494,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-ilisag-majrad-2026-11-29",
+      "hours": 0.9461611110634276,
+      "settle": 1.0,
+      "maker_fills": 2,
+      "maker_contracts": 0.4,
+      "pairs": 0.2,
+      "avg_pair_cost": 0.97,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.006,
+      "episodes_closed": 1,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       150.0
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.116,
+      "pos": {
+       "YES": 0.2,
+       "NO": 0.2
+      }
+     }
+    ]
+   },
+   "B_adaptive": {
+    "total": {
+     "markets": 15,
+     "market_hours": 11.664,
+     "markets_with_fills": 5,
+     "maker_fills": 13,
+     "maker_contracts": 2.8,
+     "taker_completions_sent": 0,
+     "taker_completions_filled": 0,
+     "taker_completion_contracts": 0.0,
+     "taker_declined_pair_cap_passes": 203,
+     "taker_declined_fee_only_passes": 0,
+     "taker_declined_pause_passes": 632,
+     "pairs": 0.8,
+     "avg_pair_cost_weighted": 0.9675,
+     "fees_usd": 0.0,
+     "residual_contracts": 1.2,
+     "residual_cost_usd": 0.678,
+     "markets_with_residual": 2,
+     "settled_net_usd": -0.652,
+     "net_per_mh": -0.0559,
+     "episodes_closed": 3,
+     "episodes_open_at_end": 2,
+     "ttc_median_s": 150.0,
+     "ttc_p75_s": 663.4
+    },
+    "per_market": [
+     {
+      "slug": "aec-atp-alebra-aletiu-2026-11-29",
+      "hours": 0.13244166665607027,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-braper-fraren-2026-11-29",
+      "hours": 0.38256388889418713,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-crirod-patalv-2026-11-29",
+      "hours": 0.38256111111905844,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-iirvas-antche-2026-11-29",
+      "hours": 1.4162694444259036,
+      "settle": 0.0,
+      "maker_fills": 3,
+      "maker_contracts": 0.6,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.6,
+      "residual_cost_usd": 0.336,
+      "trade_pnl": -0.336,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 1968.4,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 53,
+       "declined_fee_only": 0,
+       "declined_pause": 275
+      },
+      "worst_unmatched_usd": 0.336,
+      "pos": {
+       "YES": 0.6,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-jma-benjon-2026-11-29",
+      "hours": 0.5444777777459888,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-johspe-ediamb-2026-11-29",
+      "hours": 0.8093055555555558,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-josshe-petjov-2026-11-29",
+      "hours": 1.3254666666189845,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-juaher-nichol-2026-11-29",
+      "hours": 0.38257777776983054,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-mareha-karibr-2026-11-29",
+      "hours": 0.6936611110634281,
+      "settle": 1.0,
+      "maker_fills": 2,
+      "maker_contracts": 0.4,
+      "pairs": 0.2,
+      "avg_pair_cost": 0.97,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.006,
+      "episodes_closed": 1,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       90.1
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 15
+      },
+      "worst_unmatched_usd": 0.152,
+      "pos": {
+       "YES": 0.2,
+       "NO": 0.2
+      }
+     },
+     {
+      "slug": "aec-atp-margal-borari-2026-11-29",
+      "hours": 0.0675138889418708,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-robgun-cemilk-2026-11-29",
+      "hours": 1.5829388888676994,
+      "settle": 0.0,
+      "maker_fills": 3,
+      "maker_contracts": 0.6,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.6,
+      "residual_cost_usd": 0.342,
+      "trade_pnl": -0.342,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 2028.1,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 90,
+       "declined_fee_only": 0,
+       "declined_pause": 181
+      },
+      "worst_unmatched_usd": 0.342,
+      "pos": {
+       "YES": 0.6,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-tomtal-micsav-2026-11-29",
+      "hours": 1.1628388888968357,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-aleart-arabah-2026-11-29",
+      "hours": 1.0553888889153824,
+      "settle": 1.0,
+      "maker_fills": 3,
+      "maker_contracts": 0.8,
+      "pairs": 0.4,
+      "avg_pair_cost": 0.965,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.014,
+      "episodes_closed": 1,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       1176.8
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 59,
+       "declined_fee_only": 0,
+       "declined_pause": 137
+      },
+      "worst_unmatched_usd": 0.306,
+      "pos": {
+       "YES": 0.4,
+       "NO": 0.4
+      }
+     },
+     {
+      "slug": "aec-itfwo-gabvil-nalkal-2026-11-29",
+      "hours": 0.7802944444285494,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-ilisag-majrad-2026-11-29",
+      "hours": 0.9461611110634276,
+      "settle": 1.0,
+      "maker_fills": 2,
+      "maker_contracts": 0.4,
+      "pairs": 0.2,
+      "avg_pair_cost": 0.97,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.006,
+      "episodes_closed": 1,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       150.0
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 1,
+       "declined_fee_only": 0,
+       "declined_pause": 24
+      },
+      "worst_unmatched_usd": 0.116,
+      "pos": {
+       "YES": 0.2,
+       "NO": 0.2
+      }
+     }
+    ]
+   },
+   "B_minus_A_settled_net": {
+    "n": 15,
+    "total": 0.0,
+    "nonzero_markets": 0,
+    "ci90": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "volon_TEST_2Dec": {
+   "A_maker_only": {
+    "total": {
+     "markets": 3,
+     "market_hours": 0.617,
+     "markets_with_fills": 0,
+     "maker_fills": 0,
+     "maker_contracts": 0.0,
+     "taker_completions_sent": 0,
+     "taker_completions_filled": 0,
+     "taker_completion_contracts": 0.0,
+     "taker_declined_pair_cap_passes": 0,
+     "taker_declined_fee_only_passes": 0,
+     "taker_declined_pause_passes": 0,
+     "pairs": 0.0,
+     "avg_pair_cost_weighted": null,
+     "fees_usd": 0.0,
+     "residual_contracts": 0.0,
+     "residual_cost_usd": 0.0,
+     "markets_with_residual": 0,
+     "settled_net_usd": 0.0,
+     "net_per_mh": 0.0,
+     "episodes_closed": 0,
+     "episodes_open_at_end": 0,
+     "ttc_median_s": null,
+     "ttc_p75_s": null
+    },
+    "per_market": [
+     {
+      "slug": "aec-itfme-bruno-andbru-2026-12-02",
+      "hours": 0.10289166662428112,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-alishc-miasla-2026-12-01",
+      "hours": 0.24803888890478368,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-jasli-judmir-2026-12-02",
+      "hours": 0.26561111105812935,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     }
+    ]
+   },
+   "B_adaptive": {
+    "total": {
+     "markets": 3,
+     "market_hours": 0.617,
+     "markets_with_fills": 0,
+     "maker_fills": 0,
+     "maker_contracts": 0.0,
+     "taker_completions_sent": 0,
+     "taker_completions_filled": 0,
+     "taker_completion_contracts": 0.0,
+     "taker_declined_pair_cap_passes": 0,
+     "taker_declined_fee_only_passes": 0,
+     "taker_declined_pause_passes": 0,
+     "pairs": 0.0,
+     "avg_pair_cost_weighted": null,
+     "fees_usd": 0.0,
+     "residual_contracts": 0.0,
+     "residual_cost_usd": 0.0,
+     "markets_with_residual": 0,
+     "settled_net_usd": 0.0,
+     "net_per_mh": 0.0,
+     "episodes_closed": 0,
+     "episodes_open_at_end": 0,
+     "ttc_median_s": null,
+     "ttc_p75_s": null
+    },
+    "per_market": [
+     {
+      "slug": "aec-itfme-bruno-andbru-2026-12-02",
+      "hours": 0.10289166662428112,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-alishc-miasla-2026-12-01",
+      "hours": 0.24803888890478368,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-jasli-judmir-2026-12-02",
+      "hours": 0.26561111105812935,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     }
+    ]
+   },
+   "B_minus_A_settled_net": {
+    "n": 3,
+    "total": 0.0,
+    "nonzero_markets": 0,
+    "ci90": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "voloff_FIT_29Nov": {
+   "A_maker_only": {
+    "total": {
+     "markets": 15,
+     "market_hours": 11.664,
+     "markets_with_fills": 10,
+     "maker_fills": 65,
+     "maker_contracts": 16.8,
+     "taker_completions_sent": 0,
+     "taker_completions_filled": 0,
+     "taker_completion_contracts": 0.0,
+     "taker_declined_pair_cap_passes": 0,
+     "taker_declined_fee_only_passes": 0,
+     "taker_declined_pause_passes": 0,
+     "pairs": 6.6,
+     "avg_pair_cost_weighted": 0.9446,
+     "fees_usd": 0.0,
+     "residual_contracts": 3.6,
+     "residual_cost_usd": 2.3456,
+     "markets_with_residual": 5,
+     "settled_net_usd": -1.78,
+     "net_per_mh": -0.1526,
+     "episodes_closed": 14,
+     "episodes_open_at_end": 5,
+     "ttc_median_s": 271.5,
+     "ttc_p75_s": 853.7
+    },
+    "per_market": [
+     {
+      "slug": "aec-atp-alebra-aletiu-2026-11-29",
+      "hours": 0.13244166665607027,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-braper-fraren-2026-11-29",
+      "hours": 0.38256388889418713,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-crirod-patalv-2026-11-29",
+      "hours": 0.38256111111905844,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-iirvas-antche-2026-11-29",
+      "hours": 1.4162694444259036,
+      "settle": 0.0,
+      "maker_fills": 7,
+      "maker_contracts": 1.4,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 1.4,
+      "residual_cost_usd": 0.994,
+      "trade_pnl": -0.994,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 4978.5,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.994,
+      "pos": {
+       "YES": 1.4,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-jma-benjon-2026-11-29",
+      "hours": 0.5444777777459888,
+      "settle": 0.0,
+      "maker_fills": 9,
+      "maker_contracts": 2.8,
+      "pairs": 1.4,
+      "avg_pair_cost": 0.9457,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.076,
+      "episodes_closed": 2,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       60.0,
+       60.0
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.46,
+      "pos": {
+       "YES": 1.4,
+       "NO": 1.4
+      }
+     },
+     {
+      "slug": "aec-atp-johspe-ediamb-2026-11-29",
+      "hours": 0.8093055555555558,
+      "settle": 1.0,
+      "maker_fills": 3,
+      "maker_contracts": 0.6,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.6,
+      "residual_cost_usd": 0.276,
+      "trade_pnl": -0.276,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 2010.4,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.276,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.6
+      }
+     },
+     {
+      "slug": "aec-atp-josshe-petjov-2026-11-29",
+      "hours": 1.3254666666189845,
+      "settle": 1.0,
+      "maker_fills": 5,
+      "maker_contracts": 1.2,
+      "pairs": 0.6,
+      "avg_pair_cost": 1.01,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": -0.006,
+      "episodes_closed": 2,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       937.2,
+       1266.2
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.222,
+      "pos": {
+       "YES": 0.6,
+       "NO": 0.6
+      }
+     },
+     {
+      "slug": "aec-atp-juaher-nichol-2026-11-29",
+      "hours": 0.38257777776983054,
+      "settle": 0.0,
+      "maker_fills": 1,
+      "maker_contracts": 0.2,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.2,
+      "residual_cost_usd": 0.178,
+      "trade_pnl": 0.022,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 291.1,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.178,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.2
+      }
+     },
+     {
+      "slug": "aec-atp-mareha-karibr-2026-11-29",
+      "hours": 0.6936611110634281,
+      "settle": 1.0,
+      "maker_fills": 13,
+      "maker_contracts": 4.0,
+      "pairs": 2.0,
+      "avg_pair_cost": 0.935,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.13,
+      "episodes_closed": 3,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       90.1,
+       1237.0,
+       300.1
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.798,
+      "pos": {
+       "YES": 2.0,
+       "NO": 2.0
+      }
+     },
+     {
+      "slug": "aec-atp-margal-borari-2026-11-29",
+      "hours": 0.0675138889418708,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-robgun-cemilk-2026-11-29",
+      "hours": 1.5829388888676994,
+      "settle": 0.0,
+      "maker_fills": 11,
+      "maker_contracts": 2.4,
+      "pairs": 1.0,
+      "avg_pair_cost": 0.9414,
+      "fees": 0.0,
+      "residual_contracts": 0.4,
+      "residual_cost_usd": 0.2526,
+      "trade_pnl": -0.194,
+      "episodes_closed": 4,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 1698.2,
+      "ttc_s": [
+       90.2,
+       273.1,
+       152.9,
+       59.9
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.2526,
+      "pos": {
+       "YES": 1.4,
+       "NO": 1.0
+      }
+     },
+     {
+      "slug": "aec-atp-tomtal-micsav-2026-11-29",
+      "hours": 1.1628388888968357,
+      "settle": 0.0,
+      "maker_fills": 4,
+      "maker_contracts": 1.2,
+      "pairs": 0.6,
+      "avg_pair_cost": 0.9667,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.02,
+      "episodes_closed": 1,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       603.2
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.448,
+      "pos": {
+       "YES": 0.6,
+       "NO": 0.6
+      }
+     },
+     {
+      "slug": "aec-itfwo-aleart-arabah-2026-11-29",
+      "hours": 1.0553888889153824,
+      "settle": 1.0,
+      "maker_fills": 9,
+      "maker_contracts": 2.2,
+      "pairs": 0.6,
+      "avg_pair_cost": 0.875,
+      "fees": 0.0,
+      "residual_contracts": 1.0,
+      "residual_cost_usd": 0.645,
+      "trade_pnl": -0.57,
+      "episodes_closed": 1,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 1626.3,
+      "ttc_s": [
+       1053.8
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.645,
+      "pos": {
+       "YES": 0.6,
+       "NO": 1.6
+      }
+     },
+     {
+      "slug": "aec-itfwo-gabvil-nalkal-2026-11-29",
+      "hours": 0.7802944444285494,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-ilisag-majrad-2026-11-29",
+      "hours": 0.9461611110634276,
+      "settle": 1.0,
+      "maker_fills": 3,
+      "maker_contracts": 0.8,
+      "pairs": 0.4,
+      "avg_pair_cost": 0.97,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.012,
+      "episodes_closed": 1,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       269.8
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.24,
+      "pos": {
+       "YES": 0.4,
+       "NO": 0.4
+      }
+     }
+    ]
+   },
+   "B_adaptive": {
+    "total": {
+     "markets": 15,
+     "market_hours": 11.664,
+     "markets_with_fills": 10,
+     "maker_fills": 62,
+     "maker_contracts": 16.2,
+     "taker_completions_sent": 3,
+     "taker_completions_filled": 3,
+     "taker_completion_contracts": 0.6,
+     "taker_declined_pair_cap_passes": 2177,
+     "taker_declined_fee_only_passes": 0,
+     "taker_declined_pause_passes": 0,
+     "pairs": 6.6,
+     "avg_pair_cost_weighted": 0.9434,
+     "fees_usd": 0.0,
+     "residual_contracts": 3.6,
+     "residual_cost_usd": 2.3456,
+     "markets_with_residual": 5,
+     "settled_net_usd": -1.772,
+     "net_per_mh": -0.15191,
+     "episodes_closed": 14,
+     "episodes_open_at_end": 5,
+     "ttc_median_s": 180.0,
+     "ttc_p75_s": 853.7
+    },
+    "per_market": [
+     {
+      "slug": "aec-atp-alebra-aletiu-2026-11-29",
+      "hours": 0.13244166665607027,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-braper-fraren-2026-11-29",
+      "hours": 0.38256388889418713,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-crirod-patalv-2026-11-29",
+      "hours": 0.38256111111905844,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-iirvas-antche-2026-11-29",
+      "hours": 1.4162694444259036,
+      "settle": 0.0,
+      "maker_fills": 7,
+      "maker_contracts": 1.4,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 1.4,
+      "residual_cost_usd": 0.994,
+      "trade_pnl": -0.994,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 4978.5,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 540,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.994,
+      "pos": {
+       "YES": 1.4,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-jma-benjon-2026-11-29",
+      "hours": 0.5444777777459888,
+      "settle": 0.0,
+      "maker_fills": 9,
+      "maker_contracts": 2.8,
+      "pairs": 1.4,
+      "avg_pair_cost": 0.9457,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.076,
+      "episodes_closed": 2,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       60.0,
+       60.0
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 20,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.46,
+      "pos": {
+       "YES": 1.4,
+       "NO": 1.4
+      }
+     },
+     {
+      "slug": "aec-atp-johspe-ediamb-2026-11-29",
+      "hours": 0.8093055555555558,
+      "settle": 1.0,
+      "maker_fills": 3,
+      "maker_contracts": 0.6,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.6,
+      "residual_cost_usd": 0.276,
+      "trade_pnl": -0.276,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 2010.4,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 335,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.276,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.6
+      }
+     },
+     {
+      "slug": "aec-atp-josshe-petjov-2026-11-29",
+      "hours": 1.3254666666189845,
+      "settle": 1.0,
+      "maker_fills": 4,
+      "maker_contracts": 1.0,
+      "pairs": 0.6,
+      "avg_pair_cost": 1.0067,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": -0.004,
+      "episodes_closed": 2,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       937.2,
+       1209.2
+      ],
+      "atc": {
+       "sent": 1,
+       "filled": 1,
+       "nofill": 0,
+       "contracts": 0.2,
+       "declined_fee": 156,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.222,
+      "pos": {
+       "YES": 0.6,
+       "NO": 0.6
+      }
+     },
+     {
+      "slug": "aec-atp-juaher-nichol-2026-11-29",
+      "hours": 0.38257777776983054,
+      "settle": 0.0,
+      "maker_fills": 1,
+      "maker_contracts": 0.2,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.2,
+      "residual_cost_usd": 0.178,
+      "trade_pnl": 0.022,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 291.1,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 31,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.178,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.2
+      }
+     },
+     {
+      "slug": "aec-atp-mareha-karibr-2026-11-29",
+      "hours": 0.6936611110634281,
+      "settle": 1.0,
+      "maker_fills": 13,
+      "maker_contracts": 4.0,
+      "pairs": 2.0,
+      "avg_pair_cost": 0.935,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.13,
+      "episodes_closed": 3,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       90.1,
+       1237.0,
+       300.1
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 271,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.798,
+      "pos": {
+       "YES": 2.0,
+       "NO": 2.0
+      }
+     },
+     {
+      "slug": "aec-atp-margal-borari-2026-11-29",
+      "hours": 0.0675138889418708,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-robgun-cemilk-2026-11-29",
+      "hours": 1.5829388888676994,
+      "settle": 0.0,
+      "maker_fills": 9,
+      "maker_contracts": 2.0,
+      "pairs": 1.0,
+      "avg_pair_cost": 0.9354,
+      "fees": 0.0,
+      "residual_contracts": 0.4,
+      "residual_cost_usd": 0.2526,
+      "trade_pnl": -0.188,
+      "episodes_closed": 4,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 1698.2,
+      "ttc_s": [
+       90.2,
+       6.0,
+       3.0,
+       59.9
+      ],
+      "atc": {
+       "sent": 2,
+       "filled": 2,
+       "nofill": 0,
+       "contracts": 0.4,
+       "declined_fee": 231,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.2526,
+      "pos": {
+       "YES": 1.4,
+       "NO": 1.0
+      }
+     },
+     {
+      "slug": "aec-atp-tomtal-micsav-2026-11-29",
+      "hours": 1.1628388888968357,
+      "settle": 0.0,
+      "maker_fills": 4,
+      "maker_contracts": 1.2,
+      "pairs": 0.6,
+      "avg_pair_cost": 0.9667,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.02,
+      "episodes_closed": 1,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       603.2
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 100,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.448,
+      "pos": {
+       "YES": 0.6,
+       "NO": 0.6
+      }
+     },
+     {
+      "slug": "aec-itfwo-aleart-arabah-2026-11-29",
+      "hours": 1.0553888889153824,
+      "settle": 1.0,
+      "maker_fills": 9,
+      "maker_contracts": 2.2,
+      "pairs": 0.6,
+      "avg_pair_cost": 0.875,
+      "fees": 0.0,
+      "residual_contracts": 1.0,
+      "residual_cost_usd": 0.645,
+      "trade_pnl": -0.57,
+      "episodes_closed": 1,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 1626.3,
+      "ttc_s": [
+       1053.8
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 448,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.645,
+      "pos": {
+       "YES": 0.6,
+       "NO": 1.6
+      }
+     },
+     {
+      "slug": "aec-itfwo-gabvil-nalkal-2026-11-29",
+      "hours": 0.7802944444285494,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-ilisag-majrad-2026-11-29",
+      "hours": 0.9461611110634276,
+      "settle": 1.0,
+      "maker_fills": 3,
+      "maker_contracts": 0.8,
+      "pairs": 0.4,
+      "avg_pair_cost": 0.97,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.012,
+      "episodes_closed": 1,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       269.8
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 45,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.24,
+      "pos": {
+       "YES": 0.4,
+       "NO": 0.4
+      }
+     }
+    ]
+   },
+   "B_minus_A_settled_net": {
+    "n": 15,
+    "total": 0.008,
+    "nonzero_markets": 2,
+    "ci90": [
+     0.0,
+     0.02
+    ]
+   }
+  },
+  "voloff_TEST_2Dec": {
+   "A_maker_only": {
+    "total": {
+     "markets": 3,
+     "market_hours": 0.617,
+     "markets_with_fills": 0,
+     "maker_fills": 0,
+     "maker_contracts": 0.0,
+     "taker_completions_sent": 0,
+     "taker_completions_filled": 0,
+     "taker_completion_contracts": 0.0,
+     "taker_declined_pair_cap_passes": 0,
+     "taker_declined_fee_only_passes": 0,
+     "taker_declined_pause_passes": 0,
+     "pairs": 0.0,
+     "avg_pair_cost_weighted": null,
+     "fees_usd": 0.0,
+     "residual_contracts": 0.0,
+     "residual_cost_usd": 0.0,
+     "markets_with_residual": 0,
+     "settled_net_usd": 0.0,
+     "net_per_mh": 0.0,
+     "episodes_closed": 0,
+     "episodes_open_at_end": 0,
+     "ttc_median_s": null,
+     "ttc_p75_s": null
+    },
+    "per_market": [
+     {
+      "slug": "aec-itfme-bruno-andbru-2026-12-02",
+      "hours": 0.10289166662428112,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-alishc-miasla-2026-12-01",
+      "hours": 0.24803888890478368,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-jasli-judmir-2026-12-02",
+      "hours": 0.26561111105812935,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     }
+    ]
+   },
+   "B_adaptive": {
+    "total": {
+     "markets": 3,
+     "market_hours": 0.617,
+     "markets_with_fills": 0,
+     "maker_fills": 0,
+     "maker_contracts": 0.0,
+     "taker_completions_sent": 0,
+     "taker_completions_filled": 0,
+     "taker_completion_contracts": 0.0,
+     "taker_declined_pair_cap_passes": 0,
+     "taker_declined_fee_only_passes": 0,
+     "taker_declined_pause_passes": 0,
+     "pairs": 0.0,
+     "avg_pair_cost_weighted": null,
+     "fees_usd": 0.0,
+     "residual_contracts": 0.0,
+     "residual_cost_usd": 0.0,
+     "markets_with_residual": 0,
+     "settled_net_usd": 0.0,
+     "net_per_mh": 0.0,
+     "episodes_closed": 0,
+     "episodes_open_at_end": 0,
+     "ttc_median_s": null,
+     "ttc_p75_s": null
+    },
+    "per_market": [
+     {
+      "slug": "aec-itfme-bruno-andbru-2026-12-02",
+      "hours": 0.10289166662428112,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-alishc-miasla-2026-12-01",
+      "hours": 0.24803888890478368,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-jasli-judmir-2026-12-02",
+      "hours": 0.26561111105812935,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     }
+    ]
+   },
+   "B_minus_A_settled_net": {
+    "n": 3,
+    "total": 0.0,
+    "nonzero_markets": 0,
+    "ci90": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "voloff_clip1_FIT_29Nov": {
+   "A_maker_only": {
+    "total": {
+     "markets": 15,
+     "market_hours": 11.664,
+     "markets_with_fills": 9,
+     "maker_fills": 28,
+     "maker_contracts": 29.0,
+     "taker_completions_sent": 0,
+     "taker_completions_filled": 0,
+     "taker_completion_contracts": 0.0,
+     "taker_declined_pair_cap_passes": 0,
+     "taker_declined_fee_only_passes": 0,
+     "taker_declined_pause_passes": 0,
+     "pairs": 11.0,
+     "avg_pair_cost_weighted": 0.9839,
+     "fees_usd": 0.0,
+     "residual_contracts": 7.0,
+     "residual_cost_usd": 4.8867,
+     "markets_with_residual": 6,
+     "settled_net_usd": -2.71,
+     "net_per_mh": -0.23233,
+     "episodes_closed": 10,
+     "episodes_open_at_end": 6,
+     "ttc_median_s": 181.7,
+     "ttc_p75_s": 768.0
+    },
+    "per_market": [
+     {
+      "slug": "aec-atp-alebra-aletiu-2026-11-29",
+      "hours": 0.13244166665607027,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-braper-fraren-2026-11-29",
+      "hours": 0.38256388889418713,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-crirod-patalv-2026-11-29",
+      "hours": 0.38256111111905844,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-iirvas-antche-2026-11-29",
+      "hours": 1.4162694444259036,
+      "settle": 0.0,
+      "maker_fills": 1,
+      "maker_contracts": 1.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 1.0,
+      "residual_cost_usd": 0.86,
+      "trade_pnl": -0.86,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 4978.5,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.86,
+      "pos": {
+       "YES": 1.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-jma-benjon-2026-11-29",
+      "hours": 0.5444777777459888,
+      "settle": 0.0,
+      "maker_fills": 4,
+      "maker_contracts": 4.0,
+      "pairs": 2.0,
+      "avg_pair_cost": 0.945,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.11,
+      "episodes_closed": 2,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       60.0,
+       60.0
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.59,
+      "pos": {
+       "YES": 2.0,
+       "NO": 2.0
+      }
+     },
+     {
+      "slug": "aec-atp-johspe-ediamb-2026-11-29",
+      "hours": 0.8093055555555558,
+      "settle": 1.0,
+      "maker_fills": 2,
+      "maker_contracts": 2.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 2.0,
+      "residual_cost_usd": 0.91,
+      "trade_pnl": -0.91,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 2010.4,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.91,
+      "pos": {
+       "YES": 0.0,
+       "NO": 2.0
+      }
+     },
+     {
+      "slug": "aec-atp-josshe-petjov-2026-11-29",
+      "hours": 1.3254666666189845,
+      "settle": 1.0,
+      "maker_fills": 4,
+      "maker_contracts": 4.0,
+      "pairs": 2.0,
+      "avg_pair_cost": 1.035,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": -0.07,
+      "episodes_closed": 2,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       904.1,
+       1266.2
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.64,
+      "pos": {
+       "YES": 2.0,
+       "NO": 2.0
+      }
+     },
+     {
+      "slug": "aec-atp-juaher-nichol-2026-11-29",
+      "hours": 0.38257777776983054,
+      "settle": 0.0,
+      "maker_fills": 1,
+      "maker_contracts": 1.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 1.0,
+      "residual_cost_usd": 0.89,
+      "trade_pnl": 0.11,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 291.1,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.89,
+      "pos": {
+       "YES": 0.0,
+       "NO": 1.0
+      }
+     },
+     {
+      "slug": "aec-atp-mareha-karibr-2026-11-29",
+      "hours": 0.6936611110634281,
+      "settle": 1.0,
+      "maker_fills": 7,
+      "maker_contracts": 8.0,
+      "pairs": 4.0,
+      "avg_pair_cost": 0.98,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.08,
+      "episodes_closed": 3,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       90.1,
+       30.1,
+       359.9
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.7867,
+      "pos": {
+       "YES": 4.0,
+       "NO": 4.0
+      }
+     },
+     {
+      "slug": "aec-atp-margal-borari-2026-11-29",
+      "hours": 0.0675138889418708,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-robgun-cemilk-2026-11-29",
+      "hours": 1.5829388888676994,
+      "settle": 0.0,
+      "maker_fills": 5,
+      "maker_contracts": 5.0,
+      "pairs": 2.0,
+      "avg_pair_cost": 1.0117,
+      "fees": 0.0,
+      "residual_contracts": 1.0,
+      "residual_cost_usd": 0.6967,
+      "trade_pnl": -0.72,
+      "episodes_closed": 2,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 2028.1,
+      "ttc_s": [
+       90.2,
+       273.1
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.6967,
+      "pos": {
+       "YES": 3.0,
+       "NO": 2.0
+      }
+     },
+     {
+      "slug": "aec-atp-tomtal-micsav-2026-11-29",
+      "hours": 1.1628388888968357,
+      "settle": 0.0,
+      "maker_fills": 1,
+      "maker_contracts": 1.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 1.0,
+      "residual_cost_usd": 0.81,
+      "trade_pnl": 0.19,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 1803.3,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.81,
+      "pos": {
+       "YES": 0.0,
+       "NO": 1.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-aleart-arabah-2026-11-29",
+      "hours": 1.0553888889153824,
+      "settle": 1.0,
+      "maker_fills": 3,
+      "maker_contracts": 3.0,
+      "pairs": 1.0,
+      "avg_pair_cost": 0.92,
+      "fees": 0.0,
+      "residual_contracts": 1.0,
+      "residual_cost_usd": 0.72,
+      "trade_pnl": -0.64,
+      "episodes_closed": 1,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 1626.3,
+      "ttc_s": [
+       1176.8
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.77,
+      "pos": {
+       "YES": 1.0,
+       "NO": 2.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-gabvil-nalkal-2026-11-29",
+      "hours": 0.7802944444285494,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-ilisag-majrad-2026-11-29",
+      "hours": 0.9461611110634276,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     }
+    ]
+   },
+   "B_adaptive": {
+    "total": {
+     "markets": 15,
+     "market_hours": 11.664,
+     "markets_with_fills": 9,
+     "maker_fills": 25,
+     "maker_contracts": 25.0,
+     "taker_completions_sent": 3,
+     "taker_completions_filled": 3,
+     "taker_completion_contracts": 4.0,
+     "taker_declined_pair_cap_passes": 2095,
+     "taker_declined_fee_only_passes": 0,
+     "taker_declined_pause_passes": 0,
+     "pairs": 11.0,
+     "avg_pair_cost_weighted": 0.983,
+     "fees_usd": 0.05,
+     "residual_contracts": 7.0,
+     "residual_cost_usd": 4.8867,
+     "markets_with_residual": 6,
+     "settled_net_usd": -2.75,
+     "net_per_mh": -0.23576,
+     "episodes_closed": 10,
+     "episodes_open_at_end": 6,
+     "ttc_median_s": 90.2,
+     "ttc_p75_s": 768.0
+    },
+    "per_market": [
+     {
+      "slug": "aec-atp-alebra-aletiu-2026-11-29",
+      "hours": 0.13244166665607027,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-braper-fraren-2026-11-29",
+      "hours": 0.38256388889418713,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-crirod-patalv-2026-11-29",
+      "hours": 0.38256111111905844,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-iirvas-antche-2026-11-29",
+      "hours": 1.4162694444259036,
+      "settle": 0.0,
+      "maker_fills": 1,
+      "maker_contracts": 1.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 1.0,
+      "residual_cost_usd": 0.86,
+      "trade_pnl": -0.86,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 4978.5,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 540,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.86,
+      "pos": {
+       "YES": 1.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-jma-benjon-2026-11-29",
+      "hours": 0.5444777777459888,
+      "settle": 0.0,
+      "maker_fills": 4,
+      "maker_contracts": 4.0,
+      "pairs": 2.0,
+      "avg_pair_cost": 0.945,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.11,
+      "episodes_closed": 2,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       60.0,
+       60.0
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 20,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.59,
+      "pos": {
+       "YES": 2.0,
+       "NO": 2.0
+      }
+     },
+     {
+      "slug": "aec-atp-johspe-ediamb-2026-11-29",
+      "hours": 0.8093055555555558,
+      "settle": 1.0,
+      "maker_fills": 2,
+      "maker_contracts": 2.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 2.0,
+      "residual_cost_usd": 0.91,
+      "trade_pnl": -0.91,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 2010.4,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 335,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.91,
+      "pos": {
+       "YES": 0.0,
+       "NO": 2.0
+      }
+     },
+     {
+      "slug": "aec-atp-josshe-petjov-2026-11-29",
+      "hours": 1.3254666666189845,
+      "settle": 1.0,
+      "maker_fills": 3,
+      "maker_contracts": 3.0,
+      "pairs": 2.0,
+      "avg_pair_cost": 1.03,
+      "fees": 0.01,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": -0.07,
+      "episodes_closed": 2,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       904.1,
+       1209.2
+      ],
+      "atc": {
+       "sent": 1,
+       "filled": 1,
+       "nofill": 0,
+       "contracts": 1.0,
+       "declined_fee": 150,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.64,
+      "pos": {
+       "YES": 2.0,
+       "NO": 2.0
+      }
+     },
+     {
+      "slug": "aec-atp-juaher-nichol-2026-11-29",
+      "hours": 0.38257777776983054,
+      "settle": 0.0,
+      "maker_fills": 1,
+      "maker_contracts": 1.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 1.0,
+      "residual_cost_usd": 0.89,
+      "trade_pnl": 0.11,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 291.1,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 31,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.89,
+      "pos": {
+       "YES": 0.0,
+       "NO": 1.0
+      }
+     },
+     {
+      "slug": "aec-atp-mareha-karibr-2026-11-29",
+      "hours": 0.6936611110634281,
+      "settle": 1.0,
+      "maker_fills": 6,
+      "maker_contracts": 6.0,
+      "pairs": 4.0,
+      "avg_pair_cost": 0.985,
+      "fees": 0.03,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.03,
+      "episodes_closed": 3,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [
+       90.1,
+       3.0,
+       359.9
+      ],
+      "atc": {
+       "sent": 1,
+       "filled": 1,
+       "nofill": 0,
+       "contracts": 2.0,
+       "declined_fee": 75,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.7867,
+      "pos": {
+       "YES": 4.0,
+       "NO": 4.0
+      }
+     },
+     {
+      "slug": "aec-atp-margal-borari-2026-11-29",
+      "hours": 0.0675138889418708,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-atp-robgun-cemilk-2026-11-29",
+      "hours": 1.5829388888676994,
+      "settle": 0.0,
+      "maker_fills": 4,
+      "maker_contracts": 4.0,
+      "pairs": 2.0,
+      "avg_pair_cost": 1.0017,
+      "fees": 0.01,
+      "residual_contracts": 1.0,
+      "residual_cost_usd": 0.6967,
+      "trade_pnl": -0.71,
+      "episodes_closed": 2,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 2028.1,
+      "ttc_s": [
+       90.2,
+       6.0
+      ],
+      "atc": {
+       "sent": 1,
+       "filled": 1,
+       "nofill": 0,
+       "contracts": 1.0,
+       "declined_fee": 276,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.6967,
+      "pos": {
+       "YES": 3.0,
+       "NO": 2.0
+      }
+     },
+     {
+      "slug": "aec-atp-tomtal-micsav-2026-11-29",
+      "hours": 1.1628388888968357,
+      "settle": 0.0,
+      "maker_fills": 1,
+      "maker_contracts": 1.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 1.0,
+      "residual_cost_usd": 0.81,
+      "trade_pnl": 0.19,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 1803.3,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 200,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.81,
+      "pos": {
+       "YES": 0.0,
+       "NO": 1.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-aleart-arabah-2026-11-29",
+      "hours": 1.0553888889153824,
+      "settle": 1.0,
+      "maker_fills": 3,
+      "maker_contracts": 3.0,
+      "pairs": 1.0,
+      "avg_pair_cost": 0.92,
+      "fees": 0.0,
+      "residual_contracts": 1.0,
+      "residual_cost_usd": 0.72,
+      "trade_pnl": -0.64,
+      "episodes_closed": 1,
+      "episodes_open_at_end": 1,
+      "open_episode_age_s": 1626.3,
+      "ttc_s": [
+       1176.8
+      ],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 468,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.77,
+      "pos": {
+       "YES": 1.0,
+       "NO": 2.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-gabvil-nalkal-2026-11-29",
+      "hours": 0.7802944444285494,
+      "settle": 0.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     },
+     {
+      "slug": "aec-itfwo-ilisag-majrad-2026-11-29",
+      "hours": 0.9461611110634276,
+      "settle": 1.0,
+      "maker_fills": 0,
+      "maker_contracts": 0.0,
+      "pairs": 0.0,
+      "avg_pair_cost": null,
+      "fees": 0.0,
+      "residual_contracts": 0.0,
+      "residual_cost_usd": 0.0,
+      "trade_pnl": 0.0,
+      "episodes_closed": 0,
+      "episodes_open_at_end": 0,
+      "open_episode_age_s": null,
+      "ttc_s": [],
+      "atc": {
+       "sent": 0,
+       "filled": 0,
+       "nofill": 0,
+       "contracts": 0.0,
+       "declined_fee": 0,
+       "declined_fee_only": 0,
+       "declined_pause": 0
+      },
+      "worst_unmatched_usd": 0.0,
+      "pos": {
+       "YES": 0.0,
+       "NO": 0.0
+      }
+     }
+    ]
+   },
+   "B_minus_A_settled_net": {
+    "n": 15,
+    "total": -0.04,
+    "nonzero_markets": 2,
+    "ci90": [
+     -0.14,
+     0.02
+    ]
+   }
+  }
+ }
+}
