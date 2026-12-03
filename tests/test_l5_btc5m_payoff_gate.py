@@ -185,3 +185,61 @@ def test_below_cost_env(monkeypatch):
     for v, want in (("", False), ("x", False), ("1", True), ("on", True)):
         monkeypatch.setenv(X.STRADDLE_STOP_ADD_BELOW_COST_ENV, v)
         assert X.straddle_stop_adding_below_cost() is want
+
+
+# ------------------------------------------- dynamic win-win sizing
+SZ = dict(straddle_payoff_sizing=True)
+
+
+def test_win_win_range_math():
+    #: 0.10 UP held for 0.045 (avg 0.45); DOWN at 0.40: x in
+    #: [(0.045-0)/(0.60), (0.10-0.045)/0.40] = [0.075, 0.1375]; xstar 0.10
+    i = {C.UP: (D("0.10"), D("0.045")), C.DOWN: (D("0"), D("0"))}
+    r = C.win_win_range(i, C.DOWN, D("0.40"))
+    assert r["xmin"] == D("0.075") and r["xmax"] == D("0.1375")
+    assert r["xstar"] == D("0.10")
+    #: at 0.56 the pair costs 1.01: no win-win quantity
+    assert C.win_win_range(i, C.DOWN, D("0.56")) is None
+    #: a taker fee narrows the range
+    rf = C.win_win_range(i, C.DOWN, D("0.40"), D("0.0264"))
+    assert rf["xmax"] < r["xmax"] and rf["xmin"] > r["xmin"]
+
+
+def test_sizing_is_dynamic_after_a_fill_and_both_outcomes_end_positive():
+    held = inv("0.10", "0.045")              # UP 0.10 @ 0.45
+    r = decide(held, "0.58", "0.59", t=40.0, **SZ)   # DOWN bid 0.41
+    dn = legs(r, C.DOWN)
+    assert dn, r["why"]
+    q, px = D(str(dn[0]["qty"])), D(str(dn[0]["price"]))
+    assert q == D("0.10")                    # max-min: equalise
+    assert D("0.10") - D("0.045") - q * px > 0       # UP wins
+    assert q - D("0.045") - q * px > 0               # DOWN wins
+
+
+def test_flat_market_keeps_the_fixed_opening_clip():
+    flat = inv()
+    assert _places(decide(flat, "0.50", "0.51", t=40.0, **SZ)) == _places(
+        decide(flat, "0.50", "0.51", t=40.0))
+
+
+def test_sizing_never_exceeds_existing_caps():
+    for b, a in BOOKS:
+        for h in HELD:
+            r = decide(h, b, a, t=40.0, **SZ)
+            for o in legs(r):
+                assert D(str(o["qty"])) * D(str(o["price"])) <= D("0.30")
+
+
+def test_no_profitable_quantity_means_hold_not_forced():
+    #: UP 0.10 @ 0.60 avg; DOWN bid 0.45 -> pair 1.05: no win-win, and the
+    #: payoff module at 5c AS does not add: nothing on DOWN
+    held = inv("0.10", "0.060")
+    r = decide(held, "0.54", "0.55", t=40.0, **SZ)
+    assert legs(r, C.DOWN) == []
+    assert "PAYOFF_NO_QUANTITY" in json.dumps(r, default=str)
+
+
+def test_sizing_env(monkeypatch):
+    for v, want in (("", False), ("x", False), ("1", True), ("on", True)):
+        monkeypatch.setenv(X.STRADDLE_PAYOFF_SIZING_ENV, v)
+        assert X.straddle_payoff_sizing() is want

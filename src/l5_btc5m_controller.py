@@ -411,6 +411,15 @@ class Params:
     #: contracts, NOT better acquisition. Off -- the default -- changes
     #: nothing.
     straddle_stop_adding_below_cost: bool = False
+    #: DYNAMIC WIN-WIN SIZING (owner, 2026-12-03). The opening straddle
+    #: keeps its fixed clip; once anything is held, every later leg's
+    #: QUANTITY comes from `payoff_quantity`: the win-win range at this
+    #: leg's executable price (both settlement outcomes > 0 after cost and
+    #: fee) and its max-min point, else payoff-module accumulation that
+    #: keeps 100% of any locked profit, else nothing (hold / wait). Every
+    #: cap below still applies; the quantity is shrunk to the room left,
+    #: never the cap raised. Off -- the default -- changes nothing.
+    straddle_payoff_sizing: bool = False
     #: =====================================================================
     #: SPEND THE SIDE CAP ACROSS THE WINDOW, NOT IN ITS FIRST MINUTE.
     #:
@@ -1312,6 +1321,65 @@ def payoff_admission(side, price, qty, inv, bid, ask, params):
     return {"ok": ok, "why": r.get("why"), "edge": str(edge),
             "plan_qty": None if pq is None else str(pq)}
 
+def win_win_range(inv, side, price, fee_per_ct=ZERO):
+    """Buying x of `side` at `price` (+ `fee_per_ct` a contract): the x
+    that leave BOTH settlement outcomes > 0, and the max-min point.
+    Returns {"xmin","xmax","xstar"} (Decimal) or None when no x works.
+
+    side wins:  q_s - C + x (1 - k)      other wins: q_o - C - x k
+    with C total cost held and k = price + fee. The two are equal at
+    x = q_o - q_s, which maximises the worse one; it is clamped into the
+    feasible range."""
+    o = _other(side)
+    qs, qo = inv[side][0], inv[o][0]
+    c = inv[side][1] + inv[o][1]
+    k = price + fee_per_ct
+    if not (ZERO < k < ONE):
+        return None
+    xmin = max(ZERO, (c - qs) / (ONE - k))
+    xmax = (qo - c) / k
+    if xmax <= ZERO or xmin > xmax:
+        return None
+    xstar = min(max(qo - qs, xmin), xmax)
+    return {"xmin": xmin, "xmax": xmax, "xstar": xstar}
+
+
+def payoff_quantity(side, price, inv, bid, ask, params, max_qty, taker=False):
+    """The dynamic quantity of the next leg on `side` at `price`, or None.
+    Returns {"qty", "why", ...}: WIN_WIN (both outcomes made > 0, max-min
+    quantity), PAYOFF_ADD (payoff-module accumulation, locked profit fully
+    protected), or qty None with the reason to hold."""
+    step = params.qty_step if hasattr(params, "qty_step") else D("0.01")
+    step = _dec(step) or D("0.01")
+    mq = _dec(max_qty) or ZERO
+    if mq <= ZERO:
+        return {"qty": None, "why": "NO_ROOM"}
+    fee = (params.taker_fee_coef * price * (ONE - price)) if taker else ZERO
+
+    def fl(x):
+        return (x / step).to_integral_value(rounding=ROUND_FLOOR) * step
+
+    ww = win_win_range(inv, side, price, fee)
+    if ww is not None:
+        x = fl(min(ww["xstar"], mq))
+        if x > ZERO and x >= ww["xmin"]:
+            return {"qty": x, "why": "WIN_WIN", "xmin": str(ww["xmin"]),
+                    "xmax": str(ww["xmax"]), "xstar": str(ww["xstar"])}
+    mid_up = (bid + ask) / 2
+    mid = mid_up if side == UP else ONE - mid_up
+    edge = mid - price - _dec(params.straddle_payoff_as)
+    pos = {"YES": inv[UP][0], "NO": inv[DOWN][0]}
+    cost = {"YES": inv[UP][1], "NO": inv[DOWN][1]}
+    r = PO.buy_plan(pos, cost, "YES" if side == UP else "NO", price, mq, edge,
+                    {"risk": _dec(params.straddle_payoff_risk), "open_risk": ZERO,
+                     "keep": ONE, "hedge_max_cost": D("0.02"), "min_gain": ZERO},
+                    step=step)
+    q = r.get("qty")
+    if q is not None and q > ZERO and (r.get("dj") or ZERO) > ZERO:
+        return {"qty": fl(q), "why": "PAYOFF_ADD", "plan": r.get("why")}
+    return {"qty": None, "why": "HOLD:%s" % (r.get("why"),)}
+
+
 def _book_rung(side, bid, ask, params, tick):
     """This side's book-relative maker price, or None if it cannot be made.
 
@@ -1691,6 +1759,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
         #: one of those paths -- the identical mistake I made with `_bk`
         #: a few lines below, in this same function.
         _side_why: Dict[str, Any] = {s_: None for s_ in SIDES}
+        _sizing: Dict[str, Any] = {}
         _one_sided: Dict[str, Any] = {s_: None for s_ in SIDES}
         _position: Dict[str, Any] = {s_: None for s_ in SIDES}
         _pacing: Dict[str, Any] = {"on": False}
@@ -1921,6 +1990,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
             #: stopped correctly, by accident of the order. Equal inventory
             #: keeps the original order, so a balanced book is unchanged.
             _order = tuple(sorted(SIDES, key=lambda s: inv[s][0]))
+            _base_qty = qty
             for i, r in enumerate(_rungs):
                 for side in _order:
                     if _hu[side]:
@@ -1959,6 +2029,23 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                             why_s = "ENTRY_BAND"
                             _side_why[side] = "ENTRY_BAND"
                             continue
+                    qty = _base_qty
+                    if params.straddle_payoff_sizing and _bookrel and (
+                            inv[UP][0] > 0 or inv[DOWN][0] > 0):
+                        #: DYNAMIC QUANTITY, shrunk to the room the side
+                        #: cap and the exposure ceiling still leave.
+                        _sroom = (_side_cap - _committed[side]) if _side_cap > 0 \
+                            else room
+                        _mq = min(_sroom, room) / r_side if r_side > 0 else ZERO
+                        _pq = payoff_quantity(side, r_side, inv, bid, ask,
+                                              params, _mq)
+                        _sizing[side] = {k: str(v) for k, v in _pq.items()}
+                        if _pq["qty"] is None or _pq["qty"] < min_qty:
+                            why_s = "PAYOFF_NO_QUANTITY"
+                            _side_why[side] = "PAYOFF_NO_QUANTITY:%s" % (
+                                _pq["why"],)
+                            continue
+                        qty = _pq["qty"]
                     if not _repeat:
                         if inv[side][0] > 0:
                             continue              # this side is done
@@ -2177,6 +2264,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                     _committed[side] += r_side * qty
                     want.append(_place(side, r_side, qty, "STRADDLE_LEG",
                                        slot=i))
+            qty = _base_qty
         #: PATIENT COMPLETION, AND WHY IT IS NOT ADDITIVE.
         #:
         #: It was written as additive -- "no cancel is issued here and the
@@ -2546,6 +2634,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                 "position_economics": dict(_position),
                 "pacing": dict(_pacing),
                 "pair_completion": dict(_pair_plan),
+                "payoff_sizing": dict(_sizing),
                 "completion_reserve": _reserve,
                 "book_relative": {
                     "on": _bookrel,

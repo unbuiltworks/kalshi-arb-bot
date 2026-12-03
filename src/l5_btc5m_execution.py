@@ -1004,6 +1004,15 @@ def straddle_pace_side_cap(default: bool = False) -> bool:
 STRADDLE_STOP_ADD_BELOW_COST_ENV = "L5_BTC5M_STRADDLE_STOP_ADD_BELOW_COST"
 
 
+STRADDLE_PAYOFF_SIZING_ENV = "L5_BTC5M_STRADDLE_PAYOFF_SIZING"
+
+
+def straddle_payoff_sizing() -> bool:
+    """`Params.straddle_payoff_sizing`: on only for "1"/"ON"/"TRUE"."""
+    return (os.environ.get(STRADDLE_PAYOFF_SIZING_ENV) or "").strip().upper() \
+        in ("1", "ON", "TRUE")
+
+
 def straddle_stop_adding_below_cost(default: bool = False) -> bool:
     """`Params.straddle_stop_adding_below_cost`: on only for "1"/"ON"."""
     raw = (os.environ.get(STRADDLE_STOP_ADD_BELOW_COST_ENV) or "").strip()
@@ -3065,6 +3074,7 @@ class Btc5mExecutor:
                                 self.params.straddle_fill_edge_per_share)),
                         straddle_pace_side_cap=straddle_pace_side_cap(
                             self.params.straddle_pace_side_cap),
+                        straddle_payoff_sizing=straddle_payoff_sizing(),
                         straddle_stop_adding_below_cost=(
                             straddle_stop_adding_below_cost(
                                 self.params.straddle_stop_adding_below_cost)),
