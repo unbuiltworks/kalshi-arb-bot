@@ -1,0 +1,8 @@
+ATP live q=0.2/side both touches: raw $0.0866/h cons(x0.43) $0.0372/h; 4 market-h/day -> modelled $0.149, P(day>=$1)=0.0085, E[payable]=$0.0013/day
+ATP live q=0.2/side both touches: raw $0.0866/h cons(x0.43) $0.0372/h; 12 market-h/day -> modelled $0.447, P(day>=$1)=0.0964, E[payable]=$0.0430/day
+ATP live q=1.0/side both touches: raw $0.2523/h cons(x0.43) $0.1085/h; 4 market-h/day -> modelled $0.434, P(day>=$1)=0.0916, E[payable]=$0.0397/day
+ATP live q=1.0/side both touches: raw $0.2523/h cons(x0.43) $0.1085/h; 12 market-h/day -> modelled $1.302, P(day>=$1)=0.4032, E[payable]=$0.5249/day
+ATP live q=2.0/side both touches: raw $0.4015/h cons(x0.43) $0.1726/h; 4 market-h/day -> modelled $0.691, P(day>=$1)=0.1917, E[payable]=$0.1324/day
+ATP live q=2.0/side both touches: raw $0.4015/h cons(x0.43) $0.1726/h; 12 market-h/day -> modelled $2.072, P(day>=$1)=0.5848, E[payable]=$1.2115/day
+NHL live q=0.2/side (competition >= target 8000/side, UPPER bound): raw $0.0029/h cons $0.0013/h; one 2.5 h game -> $0.0031, P(day>=$1)=0.000002, E[payable]=$0.000000
+NHL live q=2.0/side (competition >= target 8000/side, UPPER bound): raw $0.0292/h cons $0.0125/h; one 2.5 h game -> $0.0313, P(day>=$1)=0.001112, E[payable]=$0.000035

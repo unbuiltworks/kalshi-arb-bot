@@ -1,0 +1,4749 @@
+{
+"label": "SIMULATED from recorded books; modelled rewards are MODELLED (never realized); nothing filled",
+"period": {
+"df": 0.3,
+"targetSize": 19000.0,
+"maxSpread": null,
+"pool_rate_usd_s": 0.017037037037037038
+},
+"cal": 0.43,
+"coverage": {
+"FIT_29Nov_selectable_band": {
+"markets": 15,
+"market_hours": 11.664,
+"slugs": [
+"aec-atp-alebra-aletiu-2026-11-29",
+"aec-atp-braper-fraren-2026-11-29",
+"aec-atp-crirod-patalv-2026-11-29",
+"aec-atp-iirvas-antche-2026-11-29",
+"aec-atp-jma-benjon-2026-11-29",
+"aec-atp-johspe-ediamb-2026-11-29",
+"aec-atp-josshe-petjov-2026-11-29",
+"aec-atp-juaher-nichol-2026-11-29",
+"aec-atp-mareha-karibr-2026-11-29",
+"aec-atp-margal-borari-2026-11-29",
+"aec-atp-robgun-cemilk-2026-11-29",
+"aec-atp-tomtal-micsav-2026-11-29",
+"aec-itfwo-aleart-arabah-2026-11-29",
+"aec-itfwo-gabvil-nalkal-2026-11-29",
+"aec-itfwo-ilisag-majrad-2026-11-29"
+]
+},
+"FIT_29Nov": {
+"markets": 23,
+"with_settlement": 23,
+"market_hours": 16.466,
+"fair_ok_share": 0.949,
+"slugs": [
+"aec-atp-alebra-aletiu-2026-11-29",
+"aec-atp-athsha-egoaga-2026-11-29",
+"aec-atp-benpie-stesch-2026-11-30",
+"aec-atp-braper-fraren-2026-11-29",
+"aec-atp-brizil-chrpap-2026-11-29",
+"aec-atp-crirod-patalv-2026-11-29",
+"aec-atp-diegam-ivadre-2026-11-29",
+"aec-atp-iirvas-antche-2026-11-29",
+"aec-atp-jma-benjon-2026-11-29",
+"aec-atp-johspe-ediamb-2026-11-29",
+"aec-atp-josshe-petjov-2026-11-29",
+"aec-atp-juaher-nichol-2026-11-29",
+"aec-atp-mareha-karibr-2026-11-29",
+"aec-atp-marfer-karmal-2026-11-29",
+"aec-atp-margal-borari-2026-11-29",
+"aec-atp-oskpal-andpor-2026-11-29",
+"aec-atp-robgun-cemilk-2026-11-29",
+"aec-atp-tomtal-micsav-2026-11-29",
+"aec-itfwo-albgar-alikov-2026-11-29",
+"aec-itfwo-aleart-arabah-2026-11-29",
+"aec-itfwo-gabvil-nalkal-2026-11-29",
+"aec-itfwo-ilisag-majrad-2026-11-29",
+"aec-itfwo-kaifu-havkal-2026-11-29"
+]
+},
+"TEST_2Dec_selectable_band": {
+"markets": 3,
+"market_hours": 0.617,
+"slugs": [
+"aec-itfme-bruno-andbru-2026-12-02",
+"aec-itfwo-alishc-miasla-2026-12-01",
+"aec-itfwo-jasli-judmir-2026-12-02"
+]
+},
+"TEST_2Dec": {
+"markets": 4,
+"with_settlement": 4,
+"market_hours": 0.642,
+"fair_ok_share": 0.956,
+"slugs": [
+"aec-itfme-bruno-andbru-2026-12-02",
+"aec-itfme-seyand-mikali-2026-12-02",
+"aec-itfwo-alishc-miasla-2026-12-01",
+"aec-itfwo-jasli-judmir-2026-12-02"
+]
+}
+},
+"configs": {
+"A_fav_simple_volon": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 13,
+"taker_round_trips": 0,
+"fills_per_mh": 1.114,
+"contracts": 2.8,
+"trade_pnl_settled_usd": -0.652,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.082,
+"mk30_usd": -0.048,
+"reward_raw_usd": 0.010232,
+"reward_cons_usd": 0.0044,
+"rest_contract_h": 3.088,
+"maker_ct_per_rest_ch": 0.907,
+"pnl_by_market": [
+-0.342,
+-0.336,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.006,
+0.006,
+0.014
+],
+"net_per_mh_trade": -0.0559,
+"net_per_mh_trade_ci90": [
+-0.11219,
+0.00322
+],
+"net_per_ct_trade": -0.23286,
+"net_per_ct_trade_ci90": [
+-0.48,
+0.01583
+],
+"reward_cons_per_mh": 0.000377,
+"worst_unmatched_usd": 0.342,
+"held_at_end_markets": 2,
+"per_market": [
+{
+"slug": "aec-atp-alebra-aletiu-2026-11-29",
+"hours": 0.13244166665607027,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 1.1e-05,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-braper-fraren-2026-11-29",
+"hours": 0.38256388889418713,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 8.6e-05,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-crirod-patalv-2026-11-29",
+"hours": 0.38256111111905844,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 2.5e-05,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-iirvas-antche-2026-11-29",
+"hours": 1.4162694444259036,
+"maker_fills": 3,
+"maker_contracts": 0.6,
+"taker_rt": 0,
+"trade_pnl": -0.336,
+"fees": 0.0,
+"reward_raw": 8.3e-05,
+"worst_unmatched_usd": 0.336,
+"pos": {
+"YES": 0.6,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-jma-benjon-2026-11-29",
+"hours": 0.5444777777459888,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 7.9e-05,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-johspe-ediamb-2026-11-29",
+"hours": 0.8093055555555558,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.000225,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-josshe-petjov-2026-11-29",
+"hours": 1.3254666666189845,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.000292,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-juaher-nichol-2026-11-29",
+"hours": 0.38257777776983054,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 8.1e-05,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-mareha-karibr-2026-11-29",
+"hours": 0.6936611110634281,
+"maker_fills": 2,
+"maker_contracts": 0.4,
+"taker_rt": 0,
+"trade_pnl": 0.006,
+"fees": 0.0,
+"reward_raw": 0.002365,
+"worst_unmatched_usd": 0.152,
+"pos": {
+"YES": 0.2,
+"NO": 0.2
+}
+},
+{
+"slug": "aec-atp-margal-borari-2026-11-29",
+"hours": 0.0675138889418708,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 7e-06,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-robgun-cemilk-2026-11-29",
+"hours": 1.5829388888676994,
+"maker_fills": 3,
+"maker_contracts": 0.6,
+"taker_rt": 0,
+"trade_pnl": -0.342,
+"fees": 0.0,
+"reward_raw": 0.00044,
+"worst_unmatched_usd": 0.342,
+"pos": {
+"YES": 0.6,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-tomtal-micsav-2026-11-29",
+"hours": 1.1628388888968357,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.000277,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-aleart-arabah-2026-11-29",
+"hours": 1.0553888889153824,
+"maker_fills": 3,
+"maker_contracts": 0.8,
+"taker_rt": 0,
+"trade_pnl": 0.014,
+"fees": 0.0,
+"reward_raw": 0.004278,
+"worst_unmatched_usd": 0.306,
+"pos": {
+"YES": 0.4,
+"NO": 0.4
+}
+},
+{
+"slug": "aec-itfwo-gabvil-nalkal-2026-11-29",
+"hours": 0.7802944444285494,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.001679,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-ilisag-majrad-2026-11-29",
+"hours": 0.9461611110634276,
+"maker_fills": 2,
+"maker_contracts": 0.4,
+"taker_rt": 0,
+"trade_pnl": 0.006,
+"fees": 0.0,
+"reward_raw": 0.000304,
+"worst_unmatched_usd": 0.116,
+"pos": {
+"YES": 0.2,
+"NO": 0.2
+}
+}
+]
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.000593,
+"reward_cons_usd": 0.000255,
+"rest_contract_h": 0.094,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.000414,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0,
+"per_market": [
+{
+"slug": "aec-itfme-bruno-andbru-2026-12-02",
+"hours": 0.10289166662428112,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.000314,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-alishc-miasla-2026-12-01",
+"hours": 0.24803888890478368,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 6.4e-05,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-jasli-judmir-2026-12-02",
+"hours": 0.26561111105812935,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.000215,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+}
+]
+}
+},
+"A_fav_simple_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 65,
+"taker_round_trips": 0,
+"fills_per_mh": 5.572,
+"contracts": 16.8,
+"trade_pnl_settled_usd": -1.78,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.521,
+"mk30_usd": -0.062,
+"reward_raw_usd": 0.169687,
+"reward_cons_usd": 0.072965,
+"rest_contract_h": 5.73,
+"maker_ct_per_rest_ch": 2.932,
+"pnl_by_market": [
+-0.994,
+-0.57,
+-0.276,
+-0.194,
+-0.006,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.012,
+0.02,
+0.022,
+0.076,
+0.13
+],
+"net_per_mh_trade": -0.1526,
+"net_per_mh_trade_ci90": [
+-0.29524,
+-0.01231
+],
+"net_per_ct_trade": -0.10595,
+"net_per_ct_trade_ci90": [
+-0.24323,
+-0.00575
+],
+"reward_cons_per_mh": 0.006255,
+"worst_unmatched_usd": 0.994,
+"held_at_end_markets": 5,
+"per_market": [
+{
+"slug": "aec-atp-alebra-aletiu-2026-11-29",
+"hours": 0.13244166665607027,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 2.5e-05,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-braper-fraren-2026-11-29",
+"hours": 0.38256388889418713,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.000132,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-crirod-patalv-2026-11-29",
+"hours": 0.38256111111905844,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.001093,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-iirvas-antche-2026-11-29",
+"hours": 1.4162694444259036,
+"maker_fills": 7,
+"maker_contracts": 1.4,
+"taker_rt": 0,
+"trade_pnl": -0.994,
+"fees": 0.0,
+"reward_raw": 0.000503,
+"worst_unmatched_usd": 0.994,
+"pos": {
+"YES": 1.4,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-jma-benjon-2026-11-29",
+"hours": 0.5444777777459888,
+"maker_fills": 9,
+"maker_contracts": 2.8,
+"taker_rt": 0,
+"trade_pnl": 0.076,
+"fees": 0.0,
+"reward_raw": 0.001637,
+"worst_unmatched_usd": 0.46,
+"pos": {
+"YES": 1.4,
+"NO": 1.4
+}
+},
+{
+"slug": "aec-atp-johspe-ediamb-2026-11-29",
+"hours": 0.8093055555555558,
+"maker_fills": 3,
+"maker_contracts": 0.6,
+"taker_rt": 0,
+"trade_pnl": -0.276,
+"fees": 0.0,
+"reward_raw": 0.001684,
+"worst_unmatched_usd": 0.276,
+"pos": {
+"YES": 0.0,
+"NO": 0.6
+}
+},
+{
+"slug": "aec-atp-josshe-petjov-2026-11-29",
+"hours": 1.3254666666189845,
+"maker_fills": 5,
+"maker_contracts": 1.2,
+"taker_rt": 0,
+"trade_pnl": -0.006,
+"fees": 0.0,
+"reward_raw": 0.00666,
+"worst_unmatched_usd": 0.222,
+"pos": {
+"YES": 0.6,
+"NO": 0.6
+}
+},
+{
+"slug": "aec-atp-juaher-nichol-2026-11-29",
+"hours": 0.38257777776983054,
+"maker_fills": 1,
+"maker_contracts": 0.2,
+"taker_rt": 0,
+"trade_pnl": 0.022,
+"fees": 0.0,
+"reward_raw": 9.5e-05,
+"worst_unmatched_usd": 0.178,
+"pos": {
+"YES": 0.0,
+"NO": 0.2
+}
+},
+{
+"slug": "aec-atp-mareha-karibr-2026-11-29",
+"hours": 0.6936611110634281,
+"maker_fills": 13,
+"maker_contracts": 4.0,
+"taker_rt": 0,
+"trade_pnl": 0.13,
+"fees": 0.0,
+"reward_raw": 0.121531,
+"worst_unmatched_usd": 0.798,
+"pos": {
+"YES": 2.0,
+"NO": 2.0
+}
+},
+{
+"slug": "aec-atp-margal-borari-2026-11-29",
+"hours": 0.0675138889418708,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 2.8e-05,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-robgun-cemilk-2026-11-29",
+"hours": 1.5829388888676994,
+"maker_fills": 11,
+"maker_contracts": 2.4,
+"taker_rt": 0,
+"trade_pnl": -0.194,
+"fees": 0.0,
+"reward_raw": 0.000968,
+"worst_unmatched_usd": 0.2526,
+"pos": {
+"YES": 1.4,
+"NO": 1.0
+}
+},
+{
+"slug": "aec-atp-tomtal-micsav-2026-11-29",
+"hours": 1.1628388888968357,
+"maker_fills": 4,
+"maker_contracts": 1.2,
+"taker_rt": 0,
+"trade_pnl": 0.02,
+"fees": 0.0,
+"reward_raw": 0.000581,
+"worst_unmatched_usd": 0.448,
+"pos": {
+"YES": 0.6,
+"NO": 0.6
+}
+},
+{
+"slug": "aec-itfwo-aleart-arabah-2026-11-29",
+"hours": 1.0553888889153824,
+"maker_fills": 9,
+"maker_contracts": 2.2,
+"taker_rt": 0,
+"trade_pnl": -0.57,
+"fees": 0.0,
+"reward_raw": 0.030262,
+"worst_unmatched_usd": 0.645,
+"pos": {
+"YES": 0.6,
+"NO": 1.6
+}
+},
+{
+"slug": "aec-itfwo-gabvil-nalkal-2026-11-29",
+"hours": 0.7802944444285494,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.002235,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-ilisag-majrad-2026-11-29",
+"hours": 0.9461611110634276,
+"maker_fills": 3,
+"maker_contracts": 0.8,
+"taker_rt": 0,
+"trade_pnl": 0.012,
+"fees": 0.0,
+"reward_raw": 0.002253,
+"worst_unmatched_usd": 0.24,
+"pos": {
+"YES": 0.4,
+"NO": 0.4
+}
+}
+]
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.012223,
+"reward_cons_usd": 0.005256,
+"rest_contract_h": 0.32,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.008525,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0,
+"per_market": [
+{
+"slug": "aec-itfme-bruno-andbru-2026-12-02",
+"hours": 0.10289166662428112,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.009854,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-alishc-miasla-2026-12-01",
+"hours": 0.24803888890478368,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.000536,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-jasli-judmir-2026-12-02",
+"hours": 0.26561111105812935,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.001833,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+}
+]
+}
+},
+"A_fav_simple_volon_jump": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 13,
+"taker_round_trips": 0,
+"fills_per_mh": 1.114,
+"contracts": 2.8,
+"trade_pnl_settled_usd": -0.652,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.082,
+"mk30_usd": -0.048,
+"reward_raw_usd": 0.009579,
+"reward_cons_usd": 0.004119,
+"rest_contract_h": 2.958,
+"maker_ct_per_rest_ch": 0.947,
+"pnl_by_market": [
+-0.342,
+-0.336,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.006,
+0.006,
+0.014
+],
+"net_per_mh_trade": -0.0559,
+"net_per_mh_trade_ci90": [
+-0.11219,
+0.00322
+],
+"net_per_ct_trade": -0.23286,
+"net_per_ct_trade_ci90": [
+-0.48,
+0.01583
+],
+"reward_cons_per_mh": 0.000353,
+"worst_unmatched_usd": 0.342,
+"held_at_end_markets": 2
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.000278,
+"reward_cons_usd": 0.00012,
+"rest_contract_h": 0.077,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.000194,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"B_accum_thr0.005_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 8,
+"taker_round_trips": 0,
+"fills_per_mh": 0.686,
+"contracts": 2.4,
+"trade_pnl_settled_usd": 0.036,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.054,
+"mk30_usd": 0.078,
+"reward_raw_usd": 0.057059,
+"reward_cons_usd": 0.024535,
+"rest_contract_h": 0.452,
+"maker_ct_per_rest_ch": 5.316,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.036
+],
+"net_per_mh_trade": 0.00309,
+"net_per_mh_trade_ci90": [
+0.0,
+0.00835
+],
+"net_per_ct_trade": 0.015,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.002103,
+"worst_unmatched_usd": 0.309,
+"held_at_end_markets": 0,
+"per_market": [
+{
+"slug": "aec-atp-alebra-aletiu-2026-11-29",
+"hours": 0.13244166665607027,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-braper-fraren-2026-11-29",
+"hours": 0.38256388889418713,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.000253,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-crirod-patalv-2026-11-29",
+"hours": 0.38256111111905844,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.003215,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-iirvas-antche-2026-11-29",
+"hours": 1.4162694444259036,
+"maker_fills": 8,
+"maker_contracts": 2.4,
+"taker_rt": 0,
+"trade_pnl": 0.036,
+"fees": 0.0,
+"reward_raw": 0.002027,
+"worst_unmatched_usd": 0.309,
+"pos": {
+"YES": 1.2,
+"NO": 1.2
+}
+},
+{
+"slug": "aec-atp-jma-benjon-2026-11-29",
+"hours": 0.5444777777459888,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.00105,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-johspe-ediamb-2026-11-29",
+"hours": 0.8093055555555558,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.000683,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-josshe-petjov-2026-11-29",
+"hours": 1.3254666666189845,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.007784,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-juaher-nichol-2026-11-29",
+"hours": 0.38257777776983054,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 8e-06,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-mareha-karibr-2026-11-29",
+"hours": 0.6936611110634281,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.004877,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-margal-borari-2026-11-29",
+"hours": 0.0675138889418708,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 2.8e-05,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-robgun-cemilk-2026-11-29",
+"hours": 1.5829388888676994,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.002059,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-tomtal-micsav-2026-11-29",
+"hours": 1.1628388888968357,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.000782,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-aleart-arabah-2026-11-29",
+"hours": 1.0553888889153824,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.029688,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-gabvil-nalkal-2026-11-29",
+"hours": 0.7802944444285494,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.00139,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-ilisag-majrad-2026-11-29",
+"hours": 0.9461611110634276,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.003215,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+}
+]
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 6.9e-05,
+"reward_cons_usd": 3e-05,
+"rest_contract_h": 0.004,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 4.8e-05,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0,
+"per_market": [
+{
+"slug": "aec-itfme-bruno-andbru-2026-12-02",
+"hours": 0.10289166662428112,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-alishc-miasla-2026-12-01",
+"hours": 0.24803888890478368,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-jasli-judmir-2026-12-02",
+"hours": 0.26561111105812935,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 6.9e-05,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+}
+]
+}
+},
+"C_rewardled_thr0.005_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 8,
+"taker_round_trips": 0,
+"fills_per_mh": 0.686,
+"contracts": 2.4,
+"trade_pnl_settled_usd": 0.036,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.054,
+"mk30_usd": 0.078,
+"reward_raw_usd": 0.057066,
+"reward_cons_usd": 0.024538,
+"rest_contract_h": 0.452,
+"maker_ct_per_rest_ch": 5.307,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.036
+],
+"net_per_mh_trade": 0.00309,
+"net_per_mh_trade_ci90": [
+0.0,
+0.00835
+],
+"net_per_ct_trade": 0.015,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.002104,
+"worst_unmatched_usd": 0.309,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 6.9e-05,
+"reward_cons_usd": 3e-05,
+"rest_contract_h": 0.004,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 4.8e-05,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"E_hybrid_thr0.005_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 8,
+"taker_round_trips": 6,
+"fills_per_mh": 1.715,
+"contracts": 20.02,
+"trade_pnl_settled_usd": 0.4998,
+"fees_usd": 0.26,
+"spread_capture_usd": 0.054,
+"mk30_usd": 0.078,
+"reward_raw_usd": 0.062801,
+"reward_cons_usd": 0.027004,
+"rest_contract_h": 0.444,
+"maker_ct_per_rest_ch": 5.408,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.029,
+0.036,
+0.117,
+0.12,
+0.198
+],
+"net_per_mh_trade": 0.04285,
+"net_per_mh_trade_ci90": [
+0.01451,
+0.07841
+],
+"net_per_ct_trade": 0.02497,
+"net_per_ct_trade_ci90": [
+0.01707,
+0.02991
+],
+"reward_cons_per_mh": 0.002315,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 0,
+"per_market": [
+{
+"slug": "aec-atp-alebra-aletiu-2026-11-29",
+"hours": 0.13244166665607027,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-braper-fraren-2026-11-29",
+"hours": 0.38256388889418713,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.000253,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-crirod-patalv-2026-11-29",
+"hours": 0.38256111111905844,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.003215,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-iirvas-antche-2026-11-29",
+"hours": 1.4162694444259036,
+"maker_fills": 8,
+"maker_contracts": 2.4,
+"taker_rt": 0,
+"trade_pnl": 0.036,
+"fees": 0.0,
+"reward_raw": 0.002027,
+"worst_unmatched_usd": 0.309,
+"pos": {
+"YES": 1.2,
+"NO": 1.2
+}
+},
+{
+"slug": "aec-atp-jma-benjon-2026-11-29",
+"hours": 0.5444777777459888,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 1,
+"trade_pnl": 0.12,
+"fees": 0.06,
+"reward_raw": 0.00105,
+"worst_unmatched_usd": 0.92,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-johspe-ediamb-2026-11-29",
+"hours": 0.8093055555555558,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.000683,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-josshe-petjov-2026-11-29",
+"hours": 1.3254666666189845,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 2,
+"trade_pnl": 0.1168,
+"fees": 0.05,
+"reward_raw": 0.007183,
+"worst_unmatched_usd": 0.996,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-juaher-nichol-2026-11-29",
+"hours": 0.38257777776983054,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 8e-06,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-mareha-karibr-2026-11-29",
+"hours": 0.6936611110634281,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 2,
+"trade_pnl": 0.198,
+"fees": 0.1,
+"reward_raw": 0.011214,
+"worst_unmatched_usd": 0.9984,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-margal-borari-2026-11-29",
+"hours": 0.0675138889418708,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 2.8e-05,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-robgun-cemilk-2026-11-29",
+"hours": 1.5829388888676994,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 1,
+"trade_pnl": 0.029,
+"fees": 0.05,
+"reward_raw": 0.002058,
+"worst_unmatched_usd": 0.9954,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-tomtal-micsav-2026-11-29",
+"hours": 1.1628388888968357,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.000782,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-aleart-arabah-2026-11-29",
+"hours": 1.0553888889153824,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.029695,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-gabvil-nalkal-2026-11-29",
+"hours": 0.7802944444285494,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.00139,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-ilisag-majrad-2026-11-29",
+"hours": 0.9461611110634276,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.003215,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+}
+]
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 6.9e-05,
+"reward_cons_usd": 3e-05,
+"rest_contract_h": 0.004,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 4.8e-05,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0,
+"per_market": [
+{
+"slug": "aec-itfme-bruno-andbru-2026-12-02",
+"hours": 0.10289166662428112,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-alishc-miasla-2026-12-01",
+"hours": 0.24803888890478368,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-jasli-judmir-2026-12-02",
+"hours": 0.26561111105812935,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 6.9e-05,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+}
+]
+}
+},
+"B_accum_thr0.005_volon": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.016752,
+"reward_cons_usd": 0.007203,
+"rest_contract_h": 0.149,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.000618,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"C_rewardled_thr0.005_volon": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.016758,
+"reward_cons_usd": 0.007206,
+"rest_contract_h": 0.149,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.000618,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"E_hybrid_thr0.005_volon": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.016758,
+"reward_cons_usd": 0.007206,
+"rest_contract_h": 0.149,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.000618,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"E_hybrid_thr0.005_volon_ignorepause": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 8,
+"fills_per_mh": 1.372,
+"contracts": 24.74,
+"trade_pnl_settled_usd": 0.5522,
+"fees_usd": 0.36,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.016758,
+"reward_cons_usd": 0.007206,
+"rest_contract_h": 0.149,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.029,
+0.088,
+0.117,
+0.12,
+0.198
+],
+"net_per_mh_trade": 0.04734,
+"net_per_mh_trade_ci90": [
+0.01753,
+0.08345
+],
+"net_per_ct_trade": 0.02232,
+"net_per_ct_trade_ci90": [
+0.01471,
+0.02943
+],
+"reward_cons_per_mh": 0.000618,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"B_accum_thr0.001_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 8,
+"taker_round_trips": 0,
+"fills_per_mh": 0.686,
+"contracts": 2.4,
+"trade_pnl_settled_usd": 0.036,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.054,
+"mk30_usd": 0.078,
+"reward_raw_usd": 0.061112,
+"reward_cons_usd": 0.026278,
+"rest_contract_h": 0.765,
+"maker_ct_per_rest_ch": 3.138,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.036
+],
+"net_per_mh_trade": 0.00309,
+"net_per_mh_trade_ci90": [
+0.0,
+0.00835
+],
+"net_per_ct_trade": 0.015,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.002253,
+"worst_unmatched_usd": 0.309,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 9.1e-05,
+"reward_cons_usd": 3.9e-05,
+"rest_contract_h": 0.006,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 6.3e-05,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"C_rewardled_thr0.001_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 8,
+"taker_round_trips": 0,
+"fills_per_mh": 0.686,
+"contracts": 2.4,
+"trade_pnl_settled_usd": 0.036,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.054,
+"mk30_usd": 0.078,
+"reward_raw_usd": 0.061112,
+"reward_cons_usd": 0.026278,
+"rest_contract_h": 0.765,
+"maker_ct_per_rest_ch": 3.138,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.036
+],
+"net_per_mh_trade": 0.00309,
+"net_per_mh_trade_ci90": [
+0.0,
+0.00835
+],
+"net_per_ct_trade": 0.015,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.002253,
+"worst_unmatched_usd": 0.309,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 9.1e-05,
+"reward_cons_usd": 3.9e-05,
+"rest_contract_h": 0.006,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 6.3e-05,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"E_hybrid_thr0.001_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 8,
+"taker_round_trips": 6,
+"fills_per_mh": 1.715,
+"contracts": 20.02,
+"trade_pnl_settled_usd": 0.4998,
+"fees_usd": 0.26,
+"spread_capture_usd": 0.054,
+"mk30_usd": 0.078,
+"reward_raw_usd": 0.066848,
+"reward_cons_usd": 0.028745,
+"rest_contract_h": 0.756,
+"maker_ct_per_rest_ch": 3.175,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.029,
+0.036,
+0.117,
+0.12,
+0.198
+],
+"net_per_mh_trade": 0.04285,
+"net_per_mh_trade_ci90": [
+0.01451,
+0.07841
+],
+"net_per_ct_trade": 0.02497,
+"net_per_ct_trade_ci90": [
+0.01707,
+0.02991
+],
+"reward_cons_per_mh": 0.002464,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 9.1e-05,
+"reward_cons_usd": 3.9e-05,
+"rest_contract_h": 0.006,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 6.3e-05,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"B_accum_thr0.001_volon": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.017636,
+"reward_cons_usd": 0.007583,
+"rest_contract_h": 0.331,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.00065,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"C_rewardled_thr0.001_volon": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.017636,
+"reward_cons_usd": 0.007583,
+"rest_contract_h": 0.331,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.00065,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"E_hybrid_thr0.001_volon": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.017636,
+"reward_cons_usd": 0.007583,
+"rest_contract_h": 0.331,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.00065,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"E_hybrid_thr0.001_volon_ignorepause": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 8,
+"fills_per_mh": 1.372,
+"contracts": 24.74,
+"trade_pnl_settled_usd": 0.5522,
+"fees_usd": 0.36,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.017636,
+"reward_cons_usd": 0.007583,
+"rest_contract_h": 0.331,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.029,
+0.088,
+0.117,
+0.12,
+0.198
+],
+"net_per_mh_trade": 0.04734,
+"net_per_mh_trade_ci90": [
+0.01753,
+0.08345
+],
+"net_per_ct_trade": 0.02232,
+"net_per_ct_trade_ci90": [
+0.01471,
+0.02943
+],
+"reward_cons_per_mh": 0.00065,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"B_accum_thr0.01_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 8,
+"taker_round_trips": 0,
+"fills_per_mh": 0.686,
+"contracts": 1.44,
+"trade_pnl_settled_usd": 0.0216,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0468,
+"mk30_usd": 0.0144,
+"reward_raw_usd": 0.054548,
+"reward_cons_usd": 0.023456,
+"rest_contract_h": 0.352,
+"maker_ct_per_rest_ch": 4.086,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.022
+],
+"net_per_mh_trade": 0.00185,
+"net_per_mh_trade_ci90": [
+0.0,
+0.00501
+],
+"net_per_ct_trade": 0.015,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.002011,
+"worst_unmatched_usd": 0.1818,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 2.3e-05,
+"reward_cons_usd": 1e-05,
+"rest_contract_h": 0.004,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 1.6e-05,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"C_rewardled_thr0.01_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 8,
+"taker_round_trips": 0,
+"fills_per_mh": 0.686,
+"contracts": 1.44,
+"trade_pnl_settled_usd": 0.0216,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0468,
+"mk30_usd": 0.0144,
+"reward_raw_usd": 0.054553,
+"reward_cons_usd": 0.023458,
+"rest_contract_h": 0.353,
+"maker_ct_per_rest_ch": 4.078,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.022
+],
+"net_per_mh_trade": 0.00185,
+"net_per_mh_trade_ci90": [
+0.0,
+0.00501
+],
+"net_per_ct_trade": 0.015,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.002011,
+"worst_unmatched_usd": 0.1818,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 2.3e-05,
+"reward_cons_usd": 1e-05,
+"rest_contract_h": 0.004,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 1.6e-05,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"E_hybrid_thr0.01_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 8,
+"taker_round_trips": 6,
+"fills_per_mh": 1.715,
+"contracts": 19.06,
+"trade_pnl_settled_usd": 0.4854,
+"fees_usd": 0.26,
+"spread_capture_usd": 0.0468,
+"mk30_usd": 0.0144,
+"reward_raw_usd": 0.060289,
+"reward_cons_usd": 0.025924,
+"rest_contract_h": 0.345,
+"maker_ct_per_rest_ch": 4.178,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.022,
+0.029,
+0.117,
+0.12,
+0.198
+],
+"net_per_mh_trade": 0.04161,
+"net_per_mh_trade_ci90": [
+0.01357,
+0.07759
+],
+"net_per_ct_trade": 0.02547,
+"net_per_ct_trade_ci90": [
+0.01738,
+0.03051
+],
+"reward_cons_per_mh": 0.002223,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 2.3e-05,
+"reward_cons_usd": 1e-05,
+"rest_contract_h": 0.004,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 1.6e-05,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"B_accum_thr0.01_volon": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.016122,
+"reward_cons_usd": 0.006932,
+"rest_contract_h": 0.103,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.000594,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"C_rewardled_thr0.01_volon": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.016128,
+"reward_cons_usd": 0.006935,
+"rest_contract_h": 0.103,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.000595,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"E_hybrid_thr0.01_volon": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.016128,
+"reward_cons_usd": 0.006935,
+"rest_contract_h": 0.103,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.000595,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"E_hybrid_thr0.01_volon_ignorepause": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 8,
+"fills_per_mh": 1.372,
+"contracts": 24.74,
+"trade_pnl_settled_usd": 0.5522,
+"fees_usd": 0.36,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.016128,
+"reward_cons_usd": 0.006935,
+"rest_contract_h": 0.103,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.029,
+0.088,
+0.117,
+0.12,
+0.198
+],
+"net_per_mh_trade": 0.04734,
+"net_per_mh_trade_ci90": [
+0.01753,
+0.08345
+],
+"net_per_ct_trade": 0.02232,
+"net_per_ct_trade_ci90": [
+0.01471,
+0.02943
+],
+"reward_cons_per_mh": 0.000595,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"B_accum_thr0.02_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.035336,
+"reward_cons_usd": 0.015194,
+"rest_contract_h": 0.193,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.001303,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 7e-06,
+"reward_cons_usd": 3e-06,
+"rest_contract_h": 0.002,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 5e-06,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"C_rewardled_thr0.02_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.035342,
+"reward_cons_usd": 0.015197,
+"rest_contract_h": 0.193,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.001303,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 7e-06,
+"reward_cons_usd": 3e-06,
+"rest_contract_h": 0.002,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 5e-06,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"E_hybrid_thr0.02_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 8,
+"fills_per_mh": 1.372,
+"contracts": 24.74,
+"trade_pnl_settled_usd": 0.5522,
+"fees_usd": 0.36,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.041572,
+"reward_cons_usd": 0.017876,
+"rest_contract_h": 0.181,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.029,
+0.088,
+0.117,
+0.12,
+0.198
+],
+"net_per_mh_trade": 0.04734,
+"net_per_mh_trade_ci90": [
+0.01753,
+0.08345
+],
+"net_per_ct_trade": 0.02232,
+"net_per_ct_trade_ci90": [
+0.01471,
+0.02943
+],
+"reward_cons_per_mh": 0.001533,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 7e-06,
+"reward_cons_usd": 3e-06,
+"rest_contract_h": 0.002,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 5e-06,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"B_accum_thr0.02_volon": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.010975,
+"reward_cons_usd": 0.004719,
+"rest_contract_h": 0.043,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.000405,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"C_rewardled_thr0.02_volon": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.010981,
+"reward_cons_usd": 0.004722,
+"rest_contract_h": 0.043,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.000405,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"E_hybrid_thr0.02_volon": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.010981,
+"reward_cons_usd": 0.004722,
+"rest_contract_h": 0.043,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.000405,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"E_hybrid_thr0.02_volon_ignorepause": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 8,
+"fills_per_mh": 1.372,
+"contracts": 24.74,
+"trade_pnl_settled_usd": 0.5522,
+"fees_usd": 0.36,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.010981,
+"reward_cons_usd": 0.004722,
+"rest_contract_h": 0.043,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.029,
+0.088,
+0.117,
+0.12,
+0.198
+],
+"net_per_mh_trade": 0.04734,
+"net_per_mh_trade_ci90": [
+0.01753,
+0.08345
+],
+"net_per_ct_trade": 0.02232,
+"net_per_ct_trade_ci90": [
+0.01471,
+0.02943
+],
+"reward_cons_per_mh": 0.000405,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"D_taker_only_volon": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"D_taker_only_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 8,
+"fills_per_mh": 1.372,
+"contracts": 24.74,
+"trade_pnl_settled_usd": 0.5522,
+"fees_usd": 0.36,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.029,
+0.088,
+0.117,
+0.12,
+0.198
+],
+"net_per_mh_trade": 0.04734,
+"net_per_mh_trade_ci90": [
+0.01753,
+0.08345
+],
+"net_per_ct_trade": 0.02232,
+"net_per_ct_trade_ci90": [
+0.01471,
+0.02943
+],
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 0,
+"per_market": [
+{
+"slug": "aec-atp-alebra-aletiu-2026-11-29",
+"hours": 0.13244166665607027,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-braper-fraren-2026-11-29",
+"hours": 0.38256388889418713,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-crirod-patalv-2026-11-29",
+"hours": 0.38256111111905844,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-iirvas-antche-2026-11-29",
+"hours": 1.4162694444259036,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 2,
+"trade_pnl": 0.0884,
+"fees": 0.1,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.9984,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-jma-benjon-2026-11-29",
+"hours": 0.5444777777459888,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 1,
+"trade_pnl": 0.12,
+"fees": 0.06,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.92,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-johspe-ediamb-2026-11-29",
+"hours": 0.8093055555555558,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-josshe-petjov-2026-11-29",
+"hours": 1.3254666666189845,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 2,
+"trade_pnl": 0.1168,
+"fees": 0.05,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.996,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-juaher-nichol-2026-11-29",
+"hours": 0.38257777776983054,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-mareha-karibr-2026-11-29",
+"hours": 0.6936611110634281,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 2,
+"trade_pnl": 0.198,
+"fees": 0.1,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.9984,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-margal-borari-2026-11-29",
+"hours": 0.0675138889418708,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-robgun-cemilk-2026-11-29",
+"hours": 1.5829388888676994,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 1,
+"trade_pnl": 0.029,
+"fees": 0.05,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.9954,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-tomtal-micsav-2026-11-29",
+"hours": 1.1628388888968357,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-aleart-arabah-2026-11-29",
+"hours": 1.0553888889153824,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-gabvil-nalkal-2026-11-29",
+"hours": 0.7802944444285494,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-ilisag-majrad-2026-11-29",
+"hours": 0.9461611110634276,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+}
+]
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0,
+"per_market": [
+{
+"slug": "aec-itfme-bruno-andbru-2026-12-02",
+"hours": 0.10289166662428112,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-alishc-miasla-2026-12-01",
+"hours": 0.24803888890478368,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-jasli-judmir-2026-12-02",
+"hours": 0.26561111105812935,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+}
+]
+}
+},
+"D_taker_only_volon_ignorepause": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 8,
+"fills_per_mh": 1.372,
+"contracts": 24.74,
+"trade_pnl_settled_usd": 0.5522,
+"fees_usd": 0.36,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.029,
+0.088,
+0.117,
+0.12,
+0.198
+],
+"net_per_mh_trade": 0.04734,
+"net_per_mh_trade_ci90": [
+0.01753,
+0.08345
+],
+"net_per_ct_trade": 0.02232,
+"net_per_ct_trade_ci90": [
+0.01471,
+0.02943
+],
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"D_taker_only_volon_jump_ignorepause": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 8,
+"fills_per_mh": 1.372,
+"contracts": 24.74,
+"trade_pnl_settled_usd": 0.5522,
+"fees_usd": 0.36,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.029,
+0.088,
+0.117,
+0.12,
+0.198
+],
+"net_per_mh_trade": 0.04734,
+"net_per_mh_trade_ci90": [
+0.01753,
+0.08345
+],
+"net_per_ct_trade": 0.02232,
+"net_per_ct_trade_ci90": [
+0.01471,
+0.02943
+],
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"Dsens_intl_only_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 15,
+"fills_per_mh": 2.572,
+"contracts": 42.9,
+"trade_pnl_settled_usd": 1.5891,
+"fees_usd": 0.62,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.001,
+0.117,
+0.26,
+0.309,
+0.332,
+0.571
+],
+"net_per_mh_trade": 0.13623,
+"net_per_mh_trade_ci90": [
+0.0556,
+0.23163
+],
+"net_per_ct_trade": 0.03704,
+"net_per_ct_trade_ci90": [
+0.03165,
+0.04212
+],
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 0,
+"per_market": [
+{
+"slug": "aec-atp-alebra-aletiu-2026-11-29",
+"hours": 0.13244166665607027,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-braper-fraren-2026-11-29",
+"hours": 0.38256388889418713,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-crirod-patalv-2026-11-29",
+"hours": 0.38256111111905844,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-iirvas-antche-2026-11-29",
+"hours": 1.4162694444259036,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 3,
+"trade_pnl": 0.332,
+"fees": 0.16,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.9984,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-jma-benjon-2026-11-29",
+"hours": 0.5444777777459888,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 2,
+"trade_pnl": 0.26,
+"fees": 0.12,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.92,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-johspe-ediamb-2026-11-29",
+"hours": 0.8093055555555558,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 1,
+"trade_pnl": 0.0008,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0012,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-josshe-petjov-2026-11-29",
+"hours": 1.3254666666189845,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 2,
+"trade_pnl": 0.1168,
+"fees": 0.05,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.996,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-juaher-nichol-2026-11-29",
+"hours": 0.38257777776983054,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-mareha-karibr-2026-11-29",
+"hours": 0.6936611110634281,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 5,
+"trade_pnl": 0.5705,
+"fees": 0.18,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.9984,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-margal-borari-2026-11-29",
+"hours": 0.0675138889418708,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-robgun-cemilk-2026-11-29",
+"hours": 1.5829388888676994,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 2,
+"trade_pnl": 0.309,
+"fees": 0.11,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.9954,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-atp-tomtal-micsav-2026-11-29",
+"hours": 1.1628388888968357,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-aleart-arabah-2026-11-29",
+"hours": 1.0553888889153824,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-gabvil-nalkal-2026-11-29",
+"hours": 0.7802944444285494,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-ilisag-majrad-2026-11-29",
+"hours": 0.9461611110634276,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+}
+]
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0,
+"per_market": [
+{
+"slug": "aec-itfme-bruno-andbru-2026-12-02",
+"hours": 0.10289166662428112,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-alishc-miasla-2026-12-01",
+"hours": 0.24803888890478368,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+},
+{
+"slug": "aec-itfwo-jasli-judmir-2026-12-02",
+"hours": 0.26561111105812935,
+"maker_fills": 0,
+"maker_contracts": 0.0,
+"taker_rt": 0,
+"trade_pnl": 0.0,
+"fees": 0.0,
+"reward_raw": 0.0,
+"worst_unmatched_usd": 0.0,
+"pos": {
+"YES": 0.0,
+"NO": 0.0
+}
+}
+]
+}
+},
+"Dsens_latency2_volon_ignorepause": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 5,
+"fills_per_mh": 0.857,
+"contracts": 18.44,
+"trade_pnl_settled_usd": 0.3512,
+"fees_usd": 0.27,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+-0.1,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.087,
+0.116,
+0.248
+],
+"net_per_mh_trade": 0.03011,
+"net_per_mh_trade_ci90": [
+-0.00816,
+0.07337
+],
+"net_per_ct_trade": 0.01905,
+"net_per_ct_trade_ci90": [
+-0.00325,
+0.04347
+],
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"Dsens_band0.08_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 0,
+"taker_round_trips": 8,
+"fills_per_mh": 1.372,
+"contracts": 24.74,
+"trade_pnl_settled_usd": 0.5546,
+"fees_usd": 0.36,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.029,
+0.091,
+0.117,
+0.12,
+0.198
+],
+"net_per_mh_trade": 0.04755,
+"net_per_mh_trade_ci90": [
+0.01772,
+0.08366
+],
+"net_per_ct_trade": 0.02242,
+"net_per_ct_trade_ci90": [
+0.01491,
+0.02943
+],
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 0
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.0,
+"reward_cons_usd": 0.0,
+"rest_contract_h": 0.0,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.0,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+},
+"Esens_thr0.001_intl_only_voloff": {
+"FIT_29Nov": {
+"markets": 15,
+"market_hours": 11.664,
+"maker_fills": 11,
+"taker_round_trips": 6,
+"fills_per_mh": 1.972,
+"contracts": 20.66,
+"trade_pnl_settled_usd": -0.0112,
+"fees_usd": 0.27,
+"spread_capture_usd": 0.027,
+"mk30_usd": 0.007,
+"reward_raw_usd": 0.258799,
+"reward_cons_usd": 0.111284,
+"rest_contract_h": 2.443,
+"maker_ct_per_rest_ch": 0.9,
+"pnl_by_market": [
+-0.36,
+-0.168,
+-0.142,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.001,
+0.018,
+0.034,
+0.138,
+0.208,
+0.26
+],
+"net_per_mh_trade": -0.00096,
+"net_per_mh_trade_ci90": [
+-0.0765,
+0.07962
+],
+"net_per_ct_trade": -0.00054,
+"net_per_ct_trade_ci90": [
+-0.12998,
+0.02843
+],
+"reward_cons_per_mh": 0.00954,
+"worst_unmatched_usd": 0.9984,
+"held_at_end_markets": 6
+},
+"TEST_2Dec": {
+"markets": 3,
+"market_hours": 0.617,
+"maker_fills": 0,
+"taker_round_trips": 0,
+"fills_per_mh": 0.0,
+"contracts": 0.0,
+"trade_pnl_settled_usd": 0.0,
+"fees_usd": 0.0,
+"spread_capture_usd": 0.0,
+"mk30_usd": 0,
+"reward_raw_usd": 0.000224,
+"reward_cons_usd": 9.6e-05,
+"rest_contract_h": 0.011,
+"maker_ct_per_rest_ch": 0.0,
+"pnl_by_market": [
+0.0,
+0.0,
+0.0
+],
+"net_per_mh_trade": 0.0,
+"net_per_mh_trade_ci90": [
+0.0,
+0.0
+],
+"net_per_ct_trade": null,
+"net_per_ct_trade_ci90": null,
+"reward_cons_per_mh": 0.000156,
+"worst_unmatched_usd": 0.0,
+"held_at_end_markets": 0
+}
+}
+}
+}
