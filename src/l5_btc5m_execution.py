@@ -1059,6 +1059,49 @@ def straddle_max_completed_pair_cost(default: Decimal = ZERO) -> Decimal:
     return raw
 
 
+STRADDLE_PAYOFF_GATE_ENV = "L5_BTC5M_STRADDLE_PAYOFF_GATE"
+STRADDLE_PAYOFF_AS_ENV = "L5_BTC5M_STRADDLE_PAYOFF_AS"
+TAKER_FEE_COEF_FLOOR_ENV = "L5_BTC5M_TAKER_FEE_COEF_FLOOR"
+
+
+STRADDLE_BELOW_TICKS_ENV = "L5_BTC5M_STRADDLE_BELOW_TICKS"
+
+
+def straddle_below_ticks(default: int = 0) -> int:
+    """`Params.straddle_below_ticks`, accepted only as an integer 0..3."""
+    raw = (os.environ.get(STRADDLE_BELOW_TICKS_ENV) or "").strip()
+    if raw in ("0", "1", "2", "3"):
+        return int(raw)
+    return default
+
+
+def straddle_payoff_gate() -> bool:
+    """`Params.straddle_payoff_gate`: on only for an explicit "1"/"ON"."""
+    return (os.environ.get(STRADDLE_PAYOFF_GATE_ENV) or "").strip().upper() \
+        in ("1", "ON", "TRUE")
+
+
+def straddle_payoff_as(default: Decimal = D("0.05")) -> Decimal:
+    """The payoff gate's adverse-selection allowance per share. Accepted
+    only in [0.05, 0.50]: it may be made MORE conservative than the
+    replay's pre-registered 0.05, never less. Anything else keeps it."""
+    raw = _dec(os.environ.get(STRADDLE_PAYOFF_AS_ENV))
+    if raw is None or not (D("0.05") <= raw <= D("0.50")):
+        return default
+    return raw
+
+
+def taker_fee_coef_floor() -> Optional[Decimal]:
+    """A taker fee coefficient the completion economics must ALSO clear,
+    or None. Accepted only in [0.095, 0.25]: it can raise the fee the
+    gates believe (the live market objects quoted feeCoefficient 0.11 on
+    2026-12-03 against the schedule's Tier-1 0.095), never lower it."""
+    raw = _dec(os.environ.get(TAKER_FEE_COEF_FLOOR_ENV))
+    if raw is None or not (D("0.095") <= raw <= D("0.25")):
+        return None
+    return raw
+
+
 STRADDLE_ENTRY_BID_BAND_ENV = "L5_BTC5M_STRADDLE_ENTRY_BID_BAND"
 #: what an unreadable band becomes: one no price can satisfy
 ENTRY_BAND_REFUSE_ALL = (D("1"), D("0"))
@@ -1371,6 +1414,13 @@ def completion_taker_fault(order: Mapping[str, Any],
     if not _q1.taker_completion_ok(basis_px, worst,
                                    min_edge=taker_min_margin()):
         return "TAKER_PAIR_NOT_PROFITABLE"
+    #: AND AT THE FEE COEFFICIENT THE VENUE QUOTED, when one is set: the
+    #: schedule's tier can understate what the market object charges.
+    _coef = taker_fee_coef_floor()
+    if _coef is not None:
+        _fee = _coef * worst * (D("1") - worst)
+        if basis_px + worst + _fee > D("1") - (taker_min_margin() or ZERO):
+            return "TAKER_PAIR_NOT_PROFITABLE_AT_VENUE_FEE"
     #: THEN the notional cap, judged at the WORST price we could pay. This
     #: is not an economic test -- it is the bound that makes the owner's
     #: loss ceiling hold even if the economics above are wrong.
@@ -2962,6 +3012,14 @@ class Btc5mExecutor:
                             straddle_fill_model_measured(
                                 self.params.straddle_fill_model_measured)),
                         completion_cross_enabled=taker_completion_allowed(),
+                        straddle_payoff_gate=straddle_payoff_gate(),
+                        straddle_below_ticks=straddle_below_ticks(
+                            self.params.straddle_below_ticks),
+                        straddle_payoff_as=straddle_payoff_as(
+                            self.params.straddle_payoff_as),
+                        taker_fee_coef=max(
+                            self.params.taker_fee_coef,
+                            taker_fee_coef_floor() or ZERO),
                         completion_cross_slippage_ticks=taker_slippage_ticks(),
                         completion_cross_min_margin=taker_min_margin(),
                         straddle_price=straddle_price(

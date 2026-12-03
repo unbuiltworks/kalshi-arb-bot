@@ -72,6 +72,7 @@ ENTRY_MODES = (EDGE_GATED, ACCUMULATE, STRADDLE)
 from src import l5_late_favorite as LF          # noqa: E402  (pure, stdlib)
 from src import l5_strategy_arbiter as AR       # noqa: E402  (pure, stdlib)
 from src import l5_straddle_ev as SEV
+from src import pmus_l5_payoff as PO             # noqa: E402  (pure, stdlib)
 from src import l5_venue_constraints as VC     # noqa: E402  (pure, stdlib)
 
 ZERO = D("0")
@@ -305,6 +306,21 @@ class Params:
     #: then govern. It prices; it adds no order and widens no limit. Zero
     #: -- the default -- changes nothing.
     straddle_max_completed_pair_cost: Decimal = D("0")
+    #: PAYOFF ADMISSION (execution-validation candidate, 2026-12-03). When
+    #: on, a straddle leg the rest of this block would place is ALSO
+    #: required to improve the whole position under
+    #: `pmus_l5_payoff.buy_plan` at the full clip, with the conservative
+    #: per-share edge  side mid - price - straddle_payoff_as.  It can only
+    #: REFUSE a leg (PAYOFF_NO_VALUE); it never prices, sizes or adds one,
+    #: and every cap, band and gate above it still applies. Off -- the
+    #: default -- changes nothing.
+    straddle_payoff_gate: bool = False
+    #: BOOK-RELATIVE ONLY: rest this many ticks BELOW our own side's best
+    #: bid (0 = join it, the default and unchanged behaviour). Cannot be
+    #: combined with `straddle_join_ticks` > 0.
+    straddle_below_ticks: int = 0
+    straddle_payoff_as: Decimal = D("0.05")
+    straddle_payoff_risk: Decimal = D("0.02")
     #: =====================================================================
     #: WHICH SIDE MAY BE BID, BY ITS PRICE. A MECHANISM, NOT A FINDING.
     #:
@@ -1255,6 +1271,37 @@ def _place(side, price, qty, reason, *, post_only=True, intent="BUY", slot=0):
             "slot": int(slot)}
 
 
+
+def payoff_admission(side, price, qty, inv, bid, ask, params):
+    """Does buying `qty` of `side` at `price` improve the whole position
+    under `pmus_l5_payoff.buy_plan`? Returns {"ok", "why", "edge",
+    "plan_qty"}. UP is the payoff module's YES, DOWN its NO. The edge is
+    the side's book mid less the price less `straddle_payoff_as`; an
+    unreadable input refuses. The plan must want at least the whole clip:
+    this gate never resizes an order."""
+    try:
+        mid_up = (D(str(bid)) + D(str(ask))) / 2
+        px, q = D(str(price)), D(str(qty))
+        a_s = D(str(params.straddle_payoff_as))
+        risk = D(str(params.straddle_payoff_risk))
+    except (InvalidOperation, TypeError, ValueError):
+        return {"ok": False, "why": "UNREADABLE", "edge": None,
+                "plan_qty": None}
+    if a_s < ZERO or risk < ZERO or q <= ZERO:
+        return {"ok": False, "why": "UNREADABLE", "edge": None,
+                "plan_qty": None}
+    mid = mid_up if side == UP else ONE - mid_up
+    edge = mid - px - a_s
+    pos = {"YES": inv[UP][0], "NO": inv[DOWN][0]}
+    cost = {"YES": inv[UP][1], "NO": inv[DOWN][1]}
+    r = PO.buy_plan(pos, cost, "YES" if side == UP else "NO", px, q, edge,
+                    {"risk": risk, "open_risk": ZERO, "keep": D("0.5"),
+                     "hedge_max_cost": D("0.02"), "min_gain": ZERO})
+    pq = r.get("qty")
+    ok = bool(pq is not None and pq >= q and (r.get("dj") or ZERO) > ZERO)
+    return {"ok": ok, "why": r.get("why"), "edge": str(edge),
+            "plan_qty": None if pq is None else str(pq)}
+
 def _book_rung(side, bid, ask, params, tick):
     """This side's book-relative maker price, or None if it cannot be made.
 
@@ -1273,7 +1320,11 @@ def _book_rung(side, bid, ask, params, tick):
     n = int(params.straddle_join_ticks or 0)
     if n < 0:
         return None
-    px = _floor_to(own_bid + n * tick, tick)
+    below = int(getattr(params, "straddle_below_ticks", 0) or 0)
+    if below < 0 or (below and n):
+        #: improving AND resting below the bid at once is a contradiction
+        return None
+    px = _floor_to(own_bid + n * tick - below * tick, tick)
     if not (PRICE_MIN <= px <= PRICE_MAX) or px <= ZERO:
         return None
     if px >= own_ask:
@@ -1758,6 +1809,22 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                         _rq_cancel[s_].append(o)
                     elif _rq_live:
                         _rq_kept[s_] = True
+        #: PAYOFF RETENTION. With the gate on, a resting leg stays -- and
+        #: keeps its queue place -- only while the payoff module still
+        #: values it at its OWN price and remaining size; otherwise it is
+        #: cancelled. A book move alone never cancels it here (the
+        #: requote rule above still applies when configured).
+        if params.straddle_payoff_gate:
+            for s_ in SIDES:
+                _have = {o["id"] for o in _rq_cancel[s_]}
+                for o in rest:
+                    if o["side"] != s_ or o.get("reason") != "STRADDLE_LEG" \
+                            or o["id"] in _have:
+                        continue
+                    if not payoff_admission(s_, o["price"], o["qty"], inv,
+                                            bid, ask, params)["ok"]:
+                        _rq_cancel[s_].append(o)
+                        _rq_kept[s_] = False
         for s_ in SIDES:
             if not _hu[s_]:
                 continue
@@ -1971,6 +2038,14 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                     #: on a pair that did not exist. Exactly the
                     #: "confident wrong number" this gate is supposed to
                     #: prevent, arriving through the gate itself.
+                    if params.straddle_payoff_gate:
+                        _pv = payoff_admission(side, r_side, qty, inv,
+                                               bid, ask, params)
+                        if not _pv["ok"]:
+                            why_s = "PAYOFF_NO_VALUE"
+                            _side_why[side] = "PAYOFF_NO_VALUE:%s" % (
+                                _pv["why"],)
+                            continue
                     _pos_basis = (params.straddle_ev_basis
                                   == EV_BASIS_POSITION)
                     if _bookrel:
