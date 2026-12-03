@@ -282,3 +282,113 @@ def test_the_operator_halt_still_stops_the_authorized_campaign(
     monkeypatch.setenv(X.LIVE_ENV, "")
     rig.go(t=2.0, bid="0.45", ask="0.46")
     assert rig.venue.sent == []
+
+
+# ============ 4. THE EXACT PRODUCTION DOCUMENTS, EVERY GATE, EVERY WINDOW
+#
+# The 2026-12-03 20:00-21:30Z campaign's own documents (fixture written from
+# the variables set on l5-btc5m-live, plus the revised probe document), read
+# by the same functions the service calls, at a point inside each window.
+
+import datetime as _dt                                   # noqa: E402
+import os as _os                                         # noqa: E402
+
+_FIX = _os.path.join(_os.path.dirname(__file__),
+                     "fixtures_btc5m_campaign_20261203.json")
+_UTC = _dt.timezone.utc
+
+
+def _prod_env():
+    with open(_FIX) as fh:
+        return json.load(fh)
+
+
+def _windows():
+    doc = json.loads(_prod_env()[P.CAMPAIGN_DOC_ENV])
+    return doc["markets"]
+
+
+@pytest.mark.parametrize("market", _windows())
+def test_every_campaign_window_passes_every_authorization_gate(
+        market, tmp_path, monkeypatch):
+    env = _prod_env()
+    start = P.slug_window_start(market)
+    now = start + _dt.timedelta(seconds=30)
+    # 1. the probe campaign document, with the completion authorization
+    camp = P.read_campaign_document(market, now, env)
+    assert camp["ok"] is True, camp
+    assert camp["completion"] == P.COMPLETION_PAYOFF_AWARE
+    # 2. the probe's verdict on the EFFECTIVE production params
+    for k in RATES + (P.DOC_ENV,):
+        monkeypatch.delenv(k, raising=False)
+    for k, v in PRODUCTION.items():
+        monkeypatch.setenv(k, v)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    ex = X.Btc5mExecutor(None, str(tmp_path / "l.json"),
+                         ev_waiver_fn=P.evaluate)
+    params = ex.effective_params(D("0.60"))
+    verdict = P.evaluate(market=market, now=now, params=params)
+    assert verdict["ok"] is True, verdict
+    # 3. the owner approval lists this window; the probe covers no window
+    #    the approval does not
+    appr = json.loads(env["L5_CAMPAIGN_APPROVAL_BTC5M"])
+    assert start.strftime("%Y-%m-%dT%H:%M:%SZ") in appr["window_starts"]
+    assert D(appr["max_total_exposure_usd"]) == D("0.60")
+    # 4. the standing envelope is in force for this window's whole span
+    from src import l5_persistent_mode as PM
+    envl = PM.envelope(now=now, raw=env["L5_PERSISTENT_ENVELOPE"],
+                       deployment=env["L5_DEPLOYMENT_ID"])
+    assert envl.get("ok") is True, envl
+    end = start + _dt.timedelta(seconds=300)
+    assert P._when(json.loads(env["L5_PERSISTENT_ENVELOPE"])
+                   ["expires_utc"]) >= end
+    # 5. the session's own hard stop covers the window and nothing past 21:30
+    assert P._when(env["L5_BTC5M_NOT_AFTER"]) >= end
+    assert P._when(env["L5_BTC5M_NOT_AFTER"]) == _dt.datetime(
+        2026, 12, 3, 21, 30, tzinfo=_UTC)
+    # 6. the one-time allowance: $0.60 at the frozen anchor, never more
+    allow = R.ceiling_allowance(D("-93.8697"), now, env=env)
+    assert allow["ok"] is True and D(allow["room_usd"]) == D("0.60")
+    spent = R.ceiling_allowance(D("-94.4697"), now, env=env)
+    assert spent["ok"] is False and spent["why"] == "ALLOWANCE_SPENT"
+    # 7. the cumulative loss halt is no looser than the campaign's ceiling
+    halt_doc = json.loads(env["L5_BTC5M_CAMPAIGN_LOSS_HALT"])
+    assert D(halt_doc["max_loss_usd"]) <= D(camp["max_campaign_loss_usd"])
+    # 8. production stays paused in this fixture
+    assert env["L5_SUBMIT_PAUSE"] == "1"
+
+
+def test_nothing_is_authorized_after_the_hard_stop():
+    env = _prod_env()
+    after = _dt.datetime(2026, 12, 3, 21, 30, 1, tzinfo=_UTC)
+    last = _windows()[-1]
+    assert P.read_campaign_document(last, after, env)["ok"] is False
+    assert R.ceiling_allowance(D("-93.8697"),
+                               _dt.datetime(2026, 12, 3, 21, 31,
+                                            tzinfo=_UTC),
+                               env=env)["ok"] is False
+
+
+@pytest.mark.parametrize("ask", ["0.40", "0.50", "0.56", "0.60"])
+def test_no_completion_ever_crosses_unless_locked_profitable_after_fees(
+        rig, production, monkeypatch, ask):
+    """Authorized, with UP held at 0.45: whatever the DOWN offer, a crossing
+    order (non post-only) is only ever a completion whose all-in pair cost
+    including the taker fee leaves at least the 1c minimum margin."""
+    put(monkeypatch, completion=P.COMPLETION_PAYOFF_AWARE)
+    rig.go(t=2.0, bid="0.45", ask="0.46")
+    for o in rig.working():
+        if rig.venue.by_oid[o]["side"] == C.UP:
+            rig.venue.fill(o)
+    bid = str(D(ask) - D("0.01"))
+    for k in range(10):
+        rig.tick(5)
+        rig.go(t=7.0 + 5 * k, bid=str(D(1) - D(ask)), ask=str(D(1) - D(bid)))
+    for s in rig.venue.sent:
+        if not s["post_only"]:
+            assert s["reason"] == "STRADDLE_COMPLETION"
+            px = D(str(s["price"]))
+            fee = D("0.11") * px * (1 - px)
+            assert D("0.45") + px + fee <= D("0.99")
+    assert potential_worst(rig) <= WINDOW_CAP + D("0.0001")
