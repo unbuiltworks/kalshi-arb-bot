@@ -183,3 +183,92 @@ def test_final_gate_pair_cap_unchanged(bb, monkeypatch):
     mk["cost"] = {"YES": "0", "NO": "1.80"}
     why = e.final_gate(SLUG, "YES", D("0.40"), D("1"), "rn1_open")
     assert why is not None and why.startswith("pair_cost_above_cap")
+
+
+# ---- PMUS_L5_PAYOFF_ACTIVE: payoff-driven generation ----------------------
+
+def _active(monkeypatch, **env):
+    _on(monkeypatch, **env)
+    monkeypatch.setattr(M, "L5_PAYOFF_ACTIVE", True)
+
+
+def test_active_default_off():
+    import os
+    if os.getenv("PMUS_L5_PAYOFF_ACTIVE") is None:
+        assert M.L5_PAYOFF_ACTIVE is False
+
+
+def test_active_generates_lock_and_logs_legacy_refusal(bb, monkeypatch,
+                                                       capsys):
+    """owner-shaped book: heavy NO, YES cheap at the touch. The active pass
+    plans a YES bid that locks both outcomes; whatever the legacy join says
+    is recorded beside it."""
+    e, v, box = bb
+    _active(monkeypatch)
+    mk = e.b.m(SLUG)
+    mk["pos"] = {"YES": "1", "NO": "1.2"}
+    mk["cost"] = {"YES": "0.45", "NO": "0.40"}
+    box["prob"] = dict(WIDE_YES, p=D("0.40"), lo=D("0.39"), hi=D("0.41"))
+    v.bid, v.ask = D("0.38"), D("0.40")
+    b = e._payoff_active(SLUG, mk, box["prob"], {"YES": D("0.38"),
+                         "NO": D("0.60")}, {"YES": D("0.40"),
+                         "NO": D("0.62")}, D("0.01"),
+                         {"YES": None, "NO": None}, None, {"min_qty": "0.01"})
+    assert "YES" in b and b["YES"]["qty"] > 0
+    want, q = {}, {}
+    e._payoff_active_want(SLUG, mk, "YES", b["YES"],
+                          {"YES": {"ok": False, "why": "acq_not_favoured"}},
+                          want, q, {"min_qty": "0.01"})
+    rows = logged(capsys, "PAYOFF_ACTIVE")
+    if want.get("YES"):
+        assert rows and rows[-1]["legacy_refusal"] == "acq_not_favoured"
+    else:
+        assert q["why_YES"].startswith("payoff_active:")
+
+
+def test_active_respects_pair_cap(bb, monkeypatch):
+    e, v, box = bb
+    _active(monkeypatch)
+    mk = e.b.m(SLUG)
+    mk["pos"] = {"YES": "0", "NO": "3"}
+    mk["cost"] = {"YES": "0", "NO": "1.80"}
+    want, q = {}, {}
+    e._payoff_active_want(SLUG, mk, "YES",
+                          {"px": D("0.40"), "qty": D(3), "k": 0, "why": "x",
+                           "locks": True, "dj": D(1)},
+                          {"YES": {"ok": True}}, want, q, {"min_qty": "1"})
+    assert "YES" not in want and q["why_YES"] == "payoff_active:bb_pair_cap"
+
+
+def test_active_no_fair_nothing(bb, monkeypatch):
+    e, v, box = bb
+    _active(monkeypatch)
+    monkeypatch.setattr(e, "_bb_admit", lambda *a, **k: {"net": None})
+    mk = e.b.m(SLUG)
+    assert e._payoff_active(SLUG, mk, dict(WIDE_YES),
+                            {"YES": D("0.5"), "NO": D("0.49")},
+                            {"YES": D("0.51"), "NO": D("0.5")}, D("0.01"),
+                            {}, None, {"min_qty": "0.01"}) == {}
+
+
+def test_active_flag_off_unreached(bb, monkeypatch):
+    e, v, box = bb
+    _on(monkeypatch)
+    monkeypatch.setattr(e, "_payoff_active",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError))
+    box["prob"] = dict(WIDE_YES, p=D("0.60"), hi=D("0.65"))
+    v.bid, v.ask = D("0.55"), D("0.56")
+    e.step_market(SLUG)
+
+
+def test_active_step_market_runs_and_places_through_gates(bb, monkeypatch):
+    e, v, box = bb
+    _active(monkeypatch)
+    mk = e.b.m(SLUG)
+    mk["pos"] = {"YES": "0", "NO": "0.4"}
+    mk["cost"] = {"YES": "0", "NO": "0.20"}
+    box["prob"] = dict(WIDE_YES, p=D("0.50"), lo=D("0.49"), hi=D("0.51"))
+    v.bid, v.ask = D("0.44"), D("0.46")
+    e.step_market(SLUG)
+    for px, qty in _levels(v).items():
+        assert px + D("0.50") <= D(str(R.PAIR_CAP)) or px < D("0.48")

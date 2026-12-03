@@ -257,6 +257,7 @@ class PMkt(B.Mkt):
 
     def maker_pass(self, s, prob, pause, rate_h):
         self._prob = prob
+        self._pause = pause
         return super().maker_pass(s, prob, pause, rate_h)
 
     # ---- hedges: B.Mkt.hedges with the tick and the payoff hook
@@ -298,13 +299,88 @@ class PMkt(B.Mkt):
                 self.orders = [x for x in self.orders if x not in mine]
             if px is not None and want >= 0.01:
                 self.place(s, side, px, want, "hedge")
+        if c.get("active"):
+            self.active(s, touch, cross)
+
+    # ---- C: ACTIVE payoff-driven order generation (both sides)
+    def active(self, s, touch, cross):
+        c = self.c
+        TK = self.tick
+        prob = getattr(self, "_prob", None)
+        if prob is None or getattr(self, "_pause", None):
+            # no fair: nothing new; pause: no new exposure (resting stay)
+            if prob is None:
+                self.orders = [o for o in self.orders if o["kind"] != "payoff"]
+            return
+        pos = {k: D(str(round(v, 4))) for k, v in self.pos.items()}
+        cost = {k: D(str(round(v, 6))) for k, v in self.cost.items()}
+        for side in ("YES", "NO"):
+            other = "NO" if side == "YES" else "YES"
+            prices = []
+            for k in range(0, 5):
+                p_ = round(touch[side] - k * TK, 4)
+                if float(B.RN1.PX_MIN) <= p_ <= float(B.RN1.PX_MAX) and \
+                        p_ < cross[side] - 1e-9:
+                    prices.append(D(str(p_)))
+            mine = [o for o in self.orders if o["side"] == side and o["kind"] == "payoff"]
+            ahead = [(o["side"], o["px"], o["qty"] - o["filled"]) for o in self.orders
+                     if o["side"] == side and o["kind"] != "payoff"
+                     and o["qty"] - o["filled"] > 1e-9]
+            gap = abs(self.pos["YES"] - self.pos["NO"])
+            mq = D(str(round(max(c["clip"], gap if self.pos[other] > self.pos[side] else 0), 2)))
+            b = PO.best_bid(pos, cost, side, prices,
+                            lambda p_, sd=side: self._edge(prob, sd, float(p_)),
+                            mq, c["po_cfg"], decay="0.5", step="0.01", ahead=ahead)
+            if b is None:
+                self.orders = [o for o in self.orders if o not in mine]
+                continue
+            px, q = float(b["px"]), float(b["qty"])
+            # legacy restrictions this candidate bypasses (reported)
+            fav_ok = side == self.fav
+            pair_ok = self.pos[other] > self.pos[side] + 1e-9
+            if not fav_ok and not pair_ok:
+                self.po_cnt["legacy_favourite_would_refuse"] += 1
+            if not self.admit(prob, side, px) and not pair_ok:
+                self.po_cnt["legacy_admission_would_refuse"] += 1
+            if b["locks"]:
+                self.po_cnt["candidate_locks_both"] += 1
+            # SAFETY LIMITS KEPT: pair-cost ceiling (final_gate) and caps
+            partner = []
+            if self.pos[other] > self.pos[side] and self.pos[other] > 0:
+                partner.append(self.avg(other))
+            partner += [o["px"] for o in self.orders if o["side"] == other
+                        and o["qty"] - o["filled"] > 1e-9]
+            if partner and px + max(partner) > 0.97 + 1e-9:
+                self.po_cnt["blocked_pair_cap"] += 1
+                self.po_cnt["blocked_pair_cap_dj_x1000"] += int(float(b["dj"]) * 1000)
+                self.orders = [o for o in self.orders if o not in mine]
+                continue
+            if mine and abs(mine[0]["px"] - px) < 1e-9 and \
+                    abs((mine[0]["qty"] - mine[0]["filled"]) - q) < 0.011:
+                continue
+            self.orders = [o for o in self.orders if o not in mine]
+            while q >= 0.01 and not self.fits([(side, px, q)]):
+                q = math.floor(q * 50) / 100
+            if q < 0.01:
+                self.po_cnt["blocked_caps"] += 1
+                continue
+            self.place(s, side, px, q, "payoff")
+            self.po_cnt["active_placed"] += 1
 
     def run(self):
         # track when both outcomes first become >= 0 (lock) and the worst
         # outcome reached (downside tail), sample by sample
         orig = self.do_fills
 
+        self.cap_h = 0.0
+        self.cap_max = 0.0
+
         def fills(s0, s1):
+            dt = max(0.0, s1.t - s0.t)
+            held = self.cost["YES"] + self.cost["NO"]
+            rest = sum(o["px"] * (o["qty"] - o["filled"]) for o in self.orders)
+            self.cap_h += (held + rest) * dt / 3600.0
+            self.cap_max = max(self.cap_max, held + rest)
             orig(s0, s1)
             st = PO.state({k: D(str(round(v, 4))) for k, v in self.pos.items()},
                           {k: D(str(round(v, 6))) for k, v in self.cost.items()})
@@ -325,6 +401,7 @@ class PMkt(B.Mkt):
                  pairs=round(held, 4),
                  residual_qty=round(abs(self.pos["YES"] - self.pos["NO"]), 4),
                  capital_usd=round(self.cost["YES"] + self.cost["NO"], 4),
+                 capital_usd_h=round(self.cap_h, 4), capital_max=round(self.cap_max, 4),
                  po_cnt=dict(self.po_cnt))
         if self.settle is not None:
             # residual result: the unpaired contracts at settlement against
@@ -353,36 +430,18 @@ def build_configs():
     C = []
     for tag, pz in (("voloff", P0), ("volon", PV)):
         C.append(B.cfg("A_existing_" + tag, **pz))
-        for risk in (0, 0.02, 0.05, 0.1, 0.25):
-            for hm in (0.02, 0.05):
-                C.append(B.cfg("P_r%g_h%g_%s" % (risk, hm, tag), payoff=True,
-                               po_cfg=pocfg(risk, hmax=hm), **pz))
-        C.append(B.cfg("P_r0.05_h0.05_cancel_" + tag, payoff=True, po_cancel=True,
-                       po_cfg=pocfg(0.05, hmax=0.05), **pz))
-        for risk in (0.02, 0.05, 0.1):
-            for hm in (0.02, 0.05):
-                for a_ in (0.005, 0.01, 0.02):
-                    C.append(B.cfg("P_r%g_h%g_as%g_%s" % (risk, hm, a_, tag),
-                                   payoff=True, po_as=a_,
-                                   po_cfg=pocfg(risk, hmax=hm), **pz))
-        C.append(B.cfg("P_r0.05_h0.05_keep0.9_" + tag, payoff=True,
-                       po_cfg=pocfg(0.05, keep=0.9, hmax=0.05), **pz))
-        C.append(B.cfg("P_r0.05_h0.05_openrisk0.05_" + tag, payoff=True,
-                       po_cfg=pocfg(0.05, hmax=0.05, open_risk=0.05), **pz))
-        # counterfactual only: the pair-cost ceiling replaced by the payoff
-        # rule (final_gate keeps the ceiling; NOT a candidate)
-        C.append(B.cfg("PX_cap_counterfactual_r0.05_h0.05_" + tag, payoff=True,
-                       px_cap=False, po_cfg=pocfg(0.05, hmax=0.05), **pz))
-    # the edge-accumulation path (2 Dec owner config, thr 0.5c)
-    base = dict(accum=True, thr=0.005, trend=True, avgdown=0.01, recheck=True,
-                reward_led=False, alloc=False)
-    for tag, pz in (("voloff", P0), ("volon", PV)):
-        C.append(B.cfg("B_accum_existing_" + tag, **dict(base, **pz)))
-        C.append(B.cfg("B_accum_P_r0.05_h0.05_" + tag, payoff=True,
-                       po_cfg=pocfg(0.05, hmax=0.05), **dict(base, **pz)))
-        C.append(B.cfg("B_accum_P_r0.05_h0.02_as0.01_" + tag, payoff=True,
-                       po_as=0.01, po_cfg=pocfg(0.05, hmax=0.02),
-                       **dict(base, **pz)))
+        for r_, a_ in ((0.02, 0.005), (0.05, 0.01)):
+            pc = pocfg(r_, hmax=0.02)
+            C.append(B.cfg("B_shrink_r%g_as%g_%s" % (r_, a_, tag), payoff=True,
+                           po_as=a_, po_cfg=pc, **pz))
+            C.append(B.cfg("C_active_r%g_as%g_%s" % (r_, a_, tag), payoff=True,
+                           active=True, po_as=a_, po_cfg=pc, **pz))
+        for r_, a_ in ((0.05, 0.02), (0.1, 0.01), (0.02, 0.01)):
+            C.append(B.cfg("C_active_r%g_as%g_%s" % (r_, a_, tag), payoff=True,
+                           active=True, po_as=a_, po_cfg=pocfg(r_, hmax=0.02), **pz))
+        # C without the legacy maker ladder: the payoff brain alone
+        C.append(B.cfg("C_only_r0.05_as0.01_" + tag, payoff=True, active=True,
+                       ladder=0, po_as=0.01, po_cfg=pocfg(0.05, hmax=0.02), **pz))
     return C
 
 
@@ -438,6 +497,10 @@ def main():
                 worst_market_pnl=min([r["trade_pnl"] for r in rows] or [0]),
                 min_worst_outcome=min([r["min_worst"] for r in rows] or [0]),
                 capital_usd=round(sum(r["capital_usd"] for r in rows), 4),
+                capital_usd_h=round(sum(r["capital_usd_h"] for r in rows), 4),
+                capital_max_mkt=round(max([r["capital_max"] for r in rows] or [0]), 4),
+                failed_sequences=sum(1 for r in rows if r.get("residual_pnl", 0) < -1e-9),
+                residual_loss_usd=round(sum(min(0, r.get("residual_pnl", 0)) for r in rows), 4),
                 po_cnt=dict(sum((collections.Counter(r["po_cnt"]) for r in rows),
                                 collections.Counter())))
             agg["per_market"] = [{k: r.get(k) for k in (
@@ -449,7 +512,7 @@ def main():
                 "markets", "traded_markets", "maker_fills", "contracts",
                 "trade_pnl_settled_usd", "pair_cash_usd", "residual_pnl_usd",
                 "net_per_ct_trade", "net_per_mh_trade", "worst_market_pnl",
-                "locked_end_markets")}))
+                "locked_end_markets", "failed_sequences", "capital_usd_h")}))
             sys.stdout.flush()
     out = os.environ.get("PO_OUT") or os.path.join(HERE, "result.json")
     json.dump(res_all, open(out, "w"), indent=1, default=str)

@@ -157,3 +157,30 @@ def test_flat_market_is_not_locked_and_opens_on_edge():
     r0 = PO.buy_plan(flat, flat, "YES", "0.50", "0.2", D(0),
                      dict(CFG, risk=D(0)))
     assert r0["qty"] == 0 and r0["why"] == "no_positive_value"
+
+
+def test_best_bid_finds_lock_on_side_legacy_would_not_quote():
+    # owner example: YES touch 0.31, fair 0.33 -> a lock on YES at the
+    # touch (both outcomes positive after)
+    edge = lambda p: D("0.33") - p                     # noqa: E731
+    b = PO.best_bid(POS, COST, "YES", ["0.31", "0.30", "0.29"], edge, 10,
+                    CFG, step=1)
+    assert b is not None and b["qty"] == D(3) and b["locks"]
+    assert b["after"]["pnl_yes"] > 0 and b["after"]["pnl_no"] > 0
+
+
+def test_best_bid_none_without_fair_or_value():
+    assert PO.best_bid(POS, COST, "YES", ["0.31"], lambda p: None, 10,
+                       CFG) is None
+    flat = {"YES": 0, "NO": 0}
+    assert PO.best_bid(flat, flat, "YES", ["0.5"], lambda p: D("-0.01"),
+                       1, CFG) is None
+
+
+def test_best_bid_weighs_depth():
+    flat = {"YES": 0, "NO": 0}
+    # same edge per tick deeper +1c: decay 0.5 keeps the touch
+    edge = lambda p: D("0.52") - p                     # noqa: E731
+    b = PO.best_bid(flat, flat, "YES", ["0.50", "0.49"], edge, 1,
+                    dict(CFG, risk=D(0)), step=1)
+    assert b["k"] == 0

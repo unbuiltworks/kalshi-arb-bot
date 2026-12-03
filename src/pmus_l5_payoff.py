@@ -297,3 +297,34 @@ def brief(plan: Mapping[str, Any]) -> Dict[str, Any]:
         return v
     return {k: s(plan.get(k)) for k in ("qty", "why", "before", "after",
                                         "dj", "dev", "dworst", "locks")}
+
+
+def best_bid(pos: Mapping[str, Any], cost: Mapping[str, Any], side: str,
+             prices: Iterable, edge_fn: Callable[[D], Any], max_qty: Any,
+             cfg: Mapping[str, Any], decay: Any = "0.5", step: Any = "0.01",
+             ahead: Iterable = (), fees: Any = 0) -> Optional[Dict[str, Any]]:
+    """ACTIVE generation (PMUS_L5_PAYOFF_ACTIVE): the maker bid on `side`
+    that best improves the whole position. `prices`: candidate prices,
+    touch first (each deeper tick k is weighted decay**k, a fill-rate
+    proxy: a deeper bid is cheaper if it fills but fills less often).
+    edge_fn(px) -> conservative per-contract edge or None (no fair).
+    Returns the best {"px", "qty", "dj", "score", "k", "why", "locks",
+    "after"} with a positive quantity, or None. Caps / limits are the
+    caller's: it re-sizes or refuses, never this function."""
+    dec = _d(decay, "0.5")
+    best = None
+    for k, px in enumerate(prices or ()):
+        p = _d(px)
+        e = edge_fn(p)
+        if e is None:
+            continue
+        r = buy_plan(pos, cost, side, p, max_qty, e, cfg, step=step,
+                     fees=fees, ahead=ahead)
+        if not r["qty"] or r["qty"] <= 0 or r["dj"] is None or r["dj"] <= 0:
+            continue
+        sc = r["dj"] * (dec ** k)
+        if best is None or sc > best["score"]:
+            best = {"px": p, "qty": r["qty"], "dj": r["dj"], "score": sc,
+                    "k": k, "why": r["why"], "locks": r["locks"],
+                    "after": r["after"]}
+    return best

@@ -2768,6 +2768,16 @@ L5_BRAIN_ACT_SCOPE = _parse_act_scope(os.getenv("PMUS_L5_BRAIN_ACT_SCOPE"))
 # refused without one). Any error: the engine's decision stands, counted.
 # Lines: PAYOFF_DECISION (deduplicated), PAYOFF_LOCKED / PAYOFF_UNLOCKED.
 L5_PAYOFF = os.getenv("PMUS_L5_PAYOFF", "0").strip() == "1"
+# PMUS_L5_PAYOFF_ACTIVE (default 0; needs PMUS_L5_PAYOFF=1 and the simple
+# best-bid profile): the payoff module also GENERATES maker bids. Per side
+# not owned by the ladder and not safety-blocked, PO.best_bid scans the
+# touch and up to 4 ticks deeper and picks the (price, qty) that most
+# improves the whole two-outcome position (locks, worst-case repair,
+# positive value). Such a bid may be one the favourite / admission rule
+# would not quote: that legacy refusal is LOGGED (PAYOFF_ACTIVE
+# legacy_refusal=...), never silently overridden for any limit: the pair
+# cap, campaign caps, price band, pauses and final_gate all still apply.
+L5_PAYOFF_ACTIVE = os.getenv("PMUS_L5_PAYOFF_ACTIVE", "0").strip() == "1"
 
 
 def l5_brain_config() -> Dict[str, Any]:
@@ -19135,6 +19145,11 @@ class Engine:
                          cross[s_])
                      for s_ in ("YES", "NO")
                      if s_ != fav_ and (s_ in acq or s_ in pairing)}
+        act = {}
+        if L5_PAYOFF_ACTIVE and L5_PAYOFF and _bb_simple() and prob \
+                and not pause:
+            act = self._payoff_active(slug, mk, prob, touch, cross, tick,
+                                      safety, lad, spec)
         # reconcile: one resting bid per side keeps its queue place
         stale, keep = [], {}
         opens = sorted(((oid, o) for oid, o in mk["orders"].items()
@@ -19144,6 +19159,11 @@ class Engine:
             side, opx = o["side"], D(str(o["px"]))
             if safety.get(side):
                 why = "safety:" + str(safety[side])
+            elif side in act:
+                if side not in keep and opx == act[side]["px"]:
+                    keep[side] = oid
+                    continue
+                why = "payoff:reprice"
             elif flipk is not None and side in flipk:
                 if oid in flipk[side]:
                     keep.setdefault(side, oid)
@@ -19220,6 +19240,10 @@ class Engine:
                 continue
             if side in pend:
                 q["why_" + side] = "bb_reservation_pending"
+                continue
+            if side in act:
+                self._payoff_active_want(slug, mk, side, act[side], join,
+                                         want, q, spec)
                 continue
             if safety[side] or not join[side]["ok"]:
                 q["why_" + side] = safety[side] or join[side]["why"]
@@ -20039,6 +20063,84 @@ class Engine:
             self.__dict__.setdefault("_payoff_errors", [0])[0] += 1
             log("PAYOFF_ERROR", slug=slug, where="qty", err=repr(exc)[:200])
             return q, None
+
+    def _payoff_active(self, slug: str, mk: Dict[str, Any], prob: Any,
+                       touch: Mapping, cross: Mapping, tick: D,
+                       safety: Mapping, lad: Any, spec: Mapping) -> dict:
+        """PMUS_L5_PAYOFF_ACTIVE: {side: best_bid plan} for sides where a
+        maker bid improves the whole position. Errors -> {} (legacy)."""
+        out = {}
+        try:
+            from src import pmus_l5_payoff as PO
+            cfg = PO.config(os.environ)
+            st = PO.state(mk["pos"], mk["cost"])
+            clip = self._bb_clip_qty(touch["YES"], spec)[0] or D(0)
+            for side in ("YES", "NO"):
+                if safety.get(side) or (lad is not None
+                                        and side == lad["side"]):
+                    continue
+                px0 = D(str(touch[side]))
+                prices = [px0 - k * tick for k in range(5)]
+                prices = [p for p in prices
+                          if D(str(RN1.PX_MIN)) <= p <= D(str(RN1.PX_MAX))
+                          and D(0) < p < D(str(cross[side]))]
+                if not prices:
+                    continue
+                gap = st["gap"] if st["short"] == side else D(0)
+                mq = max(D(str(clip)), D(str(gap)))
+                if mq <= 0:
+                    continue
+
+                def edge(p, side=side):
+                    n = self._bb_admit(slug, prob, side, p).get("net")
+                    return None if n is None else \
+                        D(str(n)) - cfg["as_usd"]
+                b = PO.best_bid(mk["pos"], mk["cost"], side, prices, edge,
+                                mq, cfg, step=BB_QTY_STEP)
+                if b is not None:
+                    out[side] = b
+        except Exception as exc:                          # noqa: BLE001
+            log("PAYOFF_ERROR", slug=slug, where="active", err=repr(exc)[:200])
+            return {}
+        return out
+
+    def _payoff_active_want(self, slug: str, mk: Dict[str, Any], side: str,
+                            b: Mapping, join: Mapping, want: dict, q: dict,
+                            spec: Mapping) -> None:
+        """size an ACTIVE payoff bid through the engine's caps and the pair
+        cap; record the legacy refusal it overrides (never a limit)."""
+        other = "NO" if side == "YES" else "YES"
+        bpx = b["px"]
+        planned = [(o["side"], D(str(o["px"])),
+                    D(o["qty"]) - D(o.get("filled") or "0"), False)
+                   for o in mk["orders"].values() if o.get("open")]
+        if want.get(other) is not None:
+            planned.append((other, want[other]["px"], want[other]["qty"],
+                            False))
+        partners = [p_ for s_, p_, l_, _c in planned if s_ == other and l_ > 0]
+        if D(mk["pos"][other]) > 0:
+            partners.append(D(mk["cost"][other]) / D(mk["pos"][other]))
+        if partners and bpx + max(partners) > \
+                D(str(RN1.PAIR_CAP)) + D("0.0000001"):
+            q["why_" + side] = "payoff_active:bb_pair_cap"
+            return
+        qty = self.best_bid_qty_frac(mk, side, bpx, planned,
+                                     spec.get("min_qty", 1), b["qty"])
+        if qty <= 0:
+            q["why_" + side] = "payoff_active:bb_market_caps"
+            return
+        legacy = None if join[side]["ok"] else join[side].get("why")
+        key = "|".join(map(str, (side, bpx, qty, b["why"])))
+        seen = mk.setdefault("payoff_logged", {})
+        if seen.get(side + "active") != key:
+            seen[side + "active"] = key
+            log("PAYOFF_ACTIVE", slug=slug, side=side, px=str(bpx),
+                qty=str(qty), plan_qty=str(b["qty"]), depth_k=b["k"],
+                why=b["why"], locks=bool(b["locks"]), dj=str(b["dj"]),
+                legacy_refusal=legacy, label="simulated/decision only")
+        want[side] = {"px": bpx, "qty": qty,
+                      "role": "extend" if D(mk["pos"][side]) >
+                      D(mk["pos"][other]) else "open"}
 
     def _bb_ok_px(self, slug: str, prob: Any, side: str, px: D,
                   cross: D) -> bool:
