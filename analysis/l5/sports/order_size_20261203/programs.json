@@ -1,0 +1,1062 @@
+{
+ "aec-atp-geobla-filpla-2026-12-03": {
+  "marketSlug": "aec-atp-geobla-filpla-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "atp_wta_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 40,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 19000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:17Z"
+   },
+   {
+    "programId": "atp_wta_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 184,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 19000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:17Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "ATP",
+  "eventStartTime": "2026-12-03 08:30:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-atp-kaiweh-danjon-2026-12-03": {
+  "marketSlug": "aec-atp-kaiweh-danjon-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "atp_wta_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 40,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 19000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:17Z"
+   },
+   {
+    "programId": "atp_wta_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 184,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 19000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:17Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "ATP",
+  "eventStartTime": "2026-12-03 08:30:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-atp-kilfel-lorrot-2026-12-03": {
+  "marketSlug": "aec-atp-kilfel-lorrot-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "atp_wta_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 40,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 19000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:17Z"
+   },
+   {
+    "programId": "atp_wta_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 184,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 19000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:17Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "ATP",
+  "eventStartTime": "2026-12-03 08:30:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-atpdb-belozemelnic-bianchsheehy-2026-12-03": {
+  "marketSlug": "aec-atpdb-belozemelnic-bianchsheehy-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "doubles_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 6000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:20Z"
+   },
+   {
+    "programId": "doubles_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 70,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 4000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:20Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "ATPDB",
+  "eventStartTime": "2026-12-03 09:40:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-atpdb-duranozdemi-ghetupielea-2026-12-03": {
+  "marketSlug": "aec-atpdb-duranozdemi-ghetupielea-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "doubles_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 6000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:20Z"
+   },
+   {
+    "programId": "doubles_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 70,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 4000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:20Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "ATPDB",
+  "eventStartTime": "2026-12-03 09:40:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-atpdb-papavasa-beavenhignet-2026-12-03": {
+  "marketSlug": "aec-atpdb-papavasa-beavenhignet-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "doubles_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 6000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:20Z"
+   },
+   {
+    "programId": "doubles_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 70,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 4000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:20Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "ATPDB",
+  "eventStartTime": "2026-12-03 09:00:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-itfme-digsin-udikam-2026-12-03": {
+  "marketSlug": "aec-itfme-digsin-udikam-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "itf_ml_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 52,
+    "status": "active",
+    "discountFactor": 0.5,
+    "targetSize": 7500,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:20Z"
+   },
+   {
+    "programId": "itf_moneyline_dayof_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 12,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 7500,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:20Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "TENNIS",
+  "eventStartTime": "2026-12-03 03:30:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-itfme-madkam-hitcha-2026-12-03": {
+  "marketSlug": "aec-itfme-madkam-hitcha-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "itf_ml_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 52,
+    "status": "active",
+    "discountFactor": 0.5,
+    "targetSize": 7500,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:20Z"
+   },
+   {
+    "programId": "itf_moneyline_dayof_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 12,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 7500,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:20Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "TENNIS",
+  "eventStartTime": "2026-12-03 03:30:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-itfme-samsah-prakar-2026-12-03": {
+  "marketSlug": "aec-itfme-samsah-prakar-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "itf_ml_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 52,
+    "status": "active",
+    "discountFactor": 0.5,
+    "targetSize": 7500,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:20Z"
+   },
+   {
+    "programId": "itf_moneyline_dayof_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 12,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 7500,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:20Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "TENNIS",
+  "eventStartTime": "2026-12-03 03:30:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-itfwo-jenlui-ekayas-2026-12-03": {
+  "marketSlug": "aec-itfwo-jenlui-ekayas-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "itf_ml_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 52,
+    "status": "active",
+    "discountFactor": 0.5,
+    "targetSize": 7500,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:20Z"
+   },
+   {
+    "programId": "itf_moneyline_dayof_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 12,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 7500,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:20Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "TENNIS",
+  "eventStartTime": "2026-12-03 04:00:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-itfwo-madsaw-shrahl-2026-12-03": {
+  "marketSlug": "aec-itfwo-madsaw-shrahl-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "itf_ml_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 52,
+    "status": "active",
+    "discountFactor": 0.5,
+    "targetSize": 7500,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:20Z"
+   },
+   {
+    "programId": "itf_moneyline_dayof_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 12,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 7500,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:20Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "TENNIS",
+  "eventStartTime": "2026-12-03 04:00:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-itfwo-parmun-kamyod-2026-12-03": {
+  "marketSlug": "aec-itfwo-parmun-kamyod-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "itf_ml_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 52,
+    "status": "active",
+    "discountFactor": 0.5,
+    "targetSize": 7500,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:20Z"
+   },
+   {
+    "programId": "itf_moneyline_dayof_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 12,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 7500,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:20Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "TENNIS",
+  "eventStartTime": "2026-12-03 04:00:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-nhl-pit-stl-2026-12-02": {
+  "marketSlug": "aec-nhl-pit-stl-2026-12-02",
+  "timePeriods": [
+   {
+    "programId": "nhl_regular_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 33,
+    "status": "active",
+    "discountFactor": 0.25,
+    "targetSize": 12000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:43Z"
+   },
+   {
+    "programId": "nhl_regular_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 350,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 8000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:46Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "HOCKEY",
+  "eventStartTime": "2026-12-03 01:00:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-nhl-tb-mon-2026-12-02": {
+  "marketSlug": "aec-nhl-tb-mon-2026-12-02",
+  "timePeriods": [
+   {
+    "programId": "nhl_regular_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 33,
+    "status": "active",
+    "discountFactor": 0.25,
+    "targetSize": 12000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:43Z"
+   },
+   {
+    "programId": "nhl_regular_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 350,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 8000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:46Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "HOCKEY",
+  "eventStartTime": "2026-12-03 00:30:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-nhl-wpg-uta-2026-12-02": {
+  "marketSlug": "aec-nhl-wpg-uta-2026-12-02",
+  "timePeriods": [
+   {
+    "programId": "nhl_regular_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 33,
+    "status": "active",
+    "discountFactor": 0.25,
+    "targetSize": 12000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:43Z"
+   },
+   {
+    "programId": "nhl_regular_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 350,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 8000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:46Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "HOCKEY",
+  "eventStartTime": "2026-12-03 02:30:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-wta-elsjac-alifal-2026-12-02": {
+  "marketSlug": "aec-wta-elsjac-alifal-2026-12-02",
+  "timePeriods": [
+   {
+    "programId": "atp_wta_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 40,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 19000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:17Z"
+   },
+   {
+    "programId": "atp_wta_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 184,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 19000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:17Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "WTA",
+  "eventStartTime": "2026-12-03 19:10:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-wta-katzav-clabur-2026-12-03": {
+  "marketSlug": "aec-wta-katzav-clabur-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "atp_wta_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 40,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 19000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:17Z"
+   },
+   {
+    "programId": "atp_wta_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 184,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 19000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:17Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "WTA",
+  "eventStartTime": "2026-12-03 18:00:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-wta-ocedod-minhod-2026-12-03": {
+  "marketSlug": "aec-wta-ocedod-minhod-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "atp_wta_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 40,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 19000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:17Z"
+   },
+   {
+    "programId": "atp_wta_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 184,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 19000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:17Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "WTA",
+  "eventStartTime": "2026-12-03 12:00:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-wtadb-falkownahima-brookshewitt-2026-12-03": {
+  "marketSlug": "aec-wtadb-falkownahima-brookshewitt-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "doubles_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 6000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:20Z"
+   },
+   {
+    "programId": "doubles_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 70,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 4000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:20Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "WTADB",
+  "eventStartTime": "2026-12-03 13:10:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-wtadb-hodzicliu-pridansalden-2026-12-03": {
+  "marketSlug": "aec-wtadb-hodzicliu-pridansalden-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "doubles_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 6000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:20Z"
+   },
+   {
+    "programId": "doubles_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 70,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 4000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:20Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "WTADB",
+  "eventStartTime": "2026-12-03 14:20:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-wtadb-ilievlim-cirbagmorate-2026-12-03": {
+  "marketSlug": "aec-wtadb-ilievlim-cirbagmorate-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "doubles_moneyline_day_of_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 6000,
+    "period": "day_of",
+    "createdAt": "2026-10-18T17:10:20Z"
+   },
+   {
+    "programId": "doubles_moneyline_live_20261018",
+    "programType": "liquidityProgram",
+    "start": "2026-10-18T18:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 70,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 4000,
+    "period": "live",
+    "createdAt": "2026-10-18T17:10:20Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "WTADB",
+  "eventStartTime": "2026-12-04 10:00:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-utr-adajas-steamy-2026-12-03": {
+  "marketSlug": "aec-utr-adajas-steamy-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "utr_moneyline_day_of_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T16:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 250,
+    "period": "day_of",
+    "createdAt": "2026-10-08T15:13:34Z",
+    "maxSpread": 0.07
+   },
+   {
+    "programId": "utr_moneyline_live_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T16:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 50,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 500,
+    "period": "live",
+    "createdAt": "2026-10-08T15:13:34Z",
+    "maxSpread": 0.06
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "TENNIS",
+  "eventStartTime": "2026-12-03 00:30:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-utr-brucjac-jonsco-2026-11-29": {
+  "marketSlug": "aec-utr-brucjac-jonsco-2026-11-29",
+  "timePeriods": [
+   {
+    "programId": "utr_moneyline_day_of_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T16:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 250,
+    "period": "day_of",
+    "createdAt": "2026-10-08T15:13:34Z",
+    "maxSpread": 0.07
+   },
+   {
+    "programId": "utr_moneyline_live_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T16:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 50,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 500,
+    "period": "live",
+    "createdAt": "2026-10-08T15:13:34Z",
+    "maxSpread": 0.06
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "TENNIS",
+  "eventStartTime": "2026-12-03 00:30:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-utr-gaacor-beajer-2026-11-29": {
+  "marketSlug": "aec-utr-gaacor-beajer-2026-11-29",
+  "timePeriods": [
+   {
+    "programId": "utr_moneyline_day_of_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T16:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 250,
+    "period": "day_of",
+    "createdAt": "2026-10-08T15:13:34Z",
+    "maxSpread": 0.07
+   },
+   {
+    "programId": "utr_moneyline_live_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T16:00:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 50,
+    "status": "active",
+    "discountFactor": 0.3,
+    "targetSize": 500,
+    "period": "live",
+    "createdAt": "2026-10-08T15:13:34Z",
+    "maxSpread": 0.06
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "TENNIS",
+  "eventStartTime": "2026-12-03 00:30:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-cs2-bb-lgc-2026-12-03": {
+  "marketSlug": "aec-cs2-bb-lgc-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "esports_moneyline_live_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T02:30:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 80,
+    "status": "active",
+    "discountFactor": 0.4,
+    "targetSize": 7500,
+    "period": "live",
+    "createdAt": "2026-10-08T02:13:21Z"
+   },
+   {
+    "programId": "esports_moneyline_pre_game_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T02:30:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 15000,
+    "period": "day_of",
+    "createdAt": "2026-10-08T02:13:22Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "ESPORTS",
+  "eventStartTime": "2026-12-03 06:30:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-cs2-mouz-100t-2026-12-03": {
+  "marketSlug": "aec-cs2-mouz-100t-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "esports_moneyline_live_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T02:30:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 80,
+    "status": "active",
+    "discountFactor": 0.4,
+    "targetSize": 7500,
+    "period": "live",
+    "createdAt": "2026-10-08T02:13:21Z"
+   },
+   {
+    "programId": "esports_moneyline_pre_game_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T02:30:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 15000,
+    "period": "day_of",
+    "createdAt": "2026-10-08T02:13:22Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "ESPORTS",
+  "eventStartTime": "2026-12-03 04:00:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-cs2-ts-nemi-2026-12-03": {
+  "marketSlug": "aec-cs2-ts-nemi-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "esports_moneyline_live_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T02:30:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 80,
+    "status": "active",
+    "discountFactor": 0.4,
+    "targetSize": 7500,
+    "period": "live",
+    "createdAt": "2026-10-08T02:13:21Z"
+   },
+   {
+    "programId": "esports_moneyline_pre_game_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T02:30:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 15000,
+    "period": "day_of",
+    "createdAt": "2026-10-08T02:13:22Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "ESPORTS",
+  "eventStartTime": "2026-12-03 04:00:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-dota2-4iki-tsea-2026-12-03": {
+  "marketSlug": "aec-dota2-4iki-tsea-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "esports_moneyline_live_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T02:30:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 80,
+    "status": "active",
+    "discountFactor": 0.4,
+    "targetSize": 7500,
+    "period": "live",
+    "createdAt": "2026-10-08T02:13:21Z"
+   },
+   {
+    "programId": "esports_moneyline_pre_game_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T02:30:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 15000,
+    "period": "day_of",
+    "createdAt": "2026-10-08T02:13:22Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "ESPORTS",
+  "eventStartTime": "2026-12-03 15:00:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-valorant-krx-tgo-2026-12-03": {
+  "marketSlug": "aec-valorant-krx-tgo-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "esports_moneyline_live_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T02:30:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 80,
+    "status": "active",
+    "discountFactor": 0.4,
+    "targetSize": 7500,
+    "period": "live",
+    "createdAt": "2026-10-08T02:13:21Z"
+   },
+   {
+    "programId": "esports_moneyline_pre_game_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T02:30:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 15000,
+    "period": "day_of",
+    "createdAt": "2026-10-08T02:13:22Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "ESPORTS",
+  "eventStartTime": "2026-12-03 08:00:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-valorant-nv-cou-2026-12-03": {
+  "marketSlug": "aec-valorant-nv-cou-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "esports_moneyline_live_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T02:30:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 80,
+    "status": "active",
+    "discountFactor": 0.4,
+    "targetSize": 7500,
+    "period": "live",
+    "createdAt": "2026-10-08T02:13:21Z"
+   },
+   {
+    "programId": "esports_moneyline_pre_game_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T02:30:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 15000,
+    "period": "day_of",
+    "createdAt": "2026-10-08T02:13:22Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "ESPORTS",
+  "eventStartTime": "2026-12-03 00:30:00+00",
+  "instrumentProduct": "aec"
+ },
+ "aec-valorant-srb-wld-2026-12-03": {
+  "marketSlug": "aec-valorant-srb-wld-2026-12-03",
+  "timePeriods": [
+   {
+    "programId": "esports_moneyline_live_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T02:30:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 80,
+    "status": "active",
+    "discountFactor": 0.4,
+    "targetSize": 7500,
+    "period": "live",
+    "createdAt": "2026-10-08T02:13:21Z"
+   },
+   {
+    "programId": "esports_moneyline_pre_game_20261008",
+    "programType": "liquidityProgram",
+    "start": "2026-10-08T02:30:00Z",
+    "end": "2026-12-05T00:00:00Z",
+    "rewardPool": 10,
+    "status": "active",
+    "discountFactor": 0.35,
+    "targetSize": 15000,
+    "period": "day_of",
+    "createdAt": "2026-10-08T02:13:22Z"
+   }
+  ],
+  "instrumentState": "INSTRUMENT_STATE_OPEN",
+  "category": "SPR",
+  "subcategory": "ESPORTS",
+  "eventStartTime": "2026-12-03 00:30:00+00",
+  "instrumentProduct": "aec"
+ }
+}
