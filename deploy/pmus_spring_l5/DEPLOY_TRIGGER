@@ -321,3 +321,4 @@ release candidate 47a5de592: Route B baseline, brain observing (all flags off; l
 release candidate b33766fe1: edge-taker + persisted cumulative latch + exit-only SELL grace after window end; all behaviour flags off; DISARMED; not approved, not deployed
 release candidate cf25c6e74: 52f3acc81 + every taker entry decline logged with its gate + same-opportunity rule after an unfilled IOC; no limit or threshold change; DISARMED; not approved, not deployed
 release candidate 86601f8a8: 0dbd956cd + PMUS_EDGE_TAKER_IGNORE_VOL_PAUSE (default off; taker ENTRY ignores only vol_pause/jump_pause; maker pauses unchanged); no limit or threshold change; DISARMED; not approved, not deployed
+release candidate 1da5fb376: 09425965d + PMUS_ADAPTIVE_TAKER_COMPLETE (default off; IOC taker COMPLETION of a held unpaired leg only when ask + held avg + taker fee <= 0.97; every new-exposure gate applies); no limit or threshold change; DISARMED; not approved, not deployed
