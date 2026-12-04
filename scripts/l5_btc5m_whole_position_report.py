@@ -190,6 +190,20 @@ def refused(r):
     return "\n".join(out) + "\n"
 
 
+def timeacc(r):
+    out = ["| window | late start s | gaps>15s s | after last step s | BOOK_UNUSABLE steps (s) | cancel-pending steps (s) | recoveries at cancel-pending (executable next step) |",
+           "|---|---|---|---|---|---|---|"]
+    for m, w in r.items():
+        a = w.get("time_accounting") or {}
+        out.append("| %s | %s | %s | %s | %s (%s) | %s (%s) | %s (%s) |" % (
+            m[-5:], a.get("late_start_s"), a.get("gaps_over_15s_s"),
+            a.get("after_last_step_s"), a.get("book_unusable_steps"),
+            a.get("book_unusable_s"), a.get("cancel_pending_steps"),
+            a.get("cancel_pending_s"), a.get("recoveries_at_cancel_pending"),
+            a.get("recoveries_at_cancel_pending_executable")))
+    return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("main")
@@ -208,6 +222,8 @@ def main():
     print(per_window(r))
     print("## Legacy orders refused by B/C (pessimistic)\n")
     print(dropped(r))
+    print("## Time not available to trade (from step log)\n")
+    print(timeacc(r))
     print("## Which of A's fills B/C refuse\n")
     print(refused(r))
     print("## Executable whole-position recoveries not taken by legacy (actual inventory)\n")

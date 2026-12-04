@@ -324,6 +324,34 @@ def simulate(market, steps, variant, regime, report_orders):
     return m
 
 
+def time_accounting(st, rej):
+    """Seconds of each window not available to trade, by cause, from the
+    step log alone: late first step (start-up / account block), gaps > 15 s
+    between steps (blocked or unlogged), BOOK_UNUSABLE steps, and steps
+    where a side waited on a cancel (REQUOTE_CANCEL_PENDING). Each step
+    stands for the ~5.2 s until the next."""
+    ts = [float(x.get("t_in_window_s") or 0) for x in st]
+    if not ts:
+        return {"late_start_s": 300.0}
+    gaps = sum(b - a for a, b in zip(ts, ts[1:]) if b - a > 15)
+    bu = sum(1 for x in st if x.get("why") == "BOOK_UNUSABLE")
+    cp = sum(1 for x in st if "REQUOTE_CANCEL_PENDING" in json.dumps(
+        (x.get("sizing") or {}).get("side_refusals")) or x.get("why") == "REQUOTE_CANCEL_PENDING")
+    tail = max(0.0, 300.0 - ts[-1] - 5.2)
+    return {"late_start_s": round(max(ts[0] - 5.2, 0), 1),
+            "gaps_over_15s_s": round(gaps, 1),
+            "after_last_step_s": round(tail, 1),
+            "book_unusable_steps": bu, "book_unusable_s": round(bu * 5.2, 1),
+            "cancel_pending_steps": cp, "cancel_pending_s": round(cp * 5.2, 1),
+            "recoveries_at_cancel_pending": sum(
+                1 for e in rej if e["legacy_why"] == "REQUOTE_CANCEL_PENDING"
+                or "REQUOTE_CANCEL_PENDING" in json.dumps(e["side_refusals"])),
+            "recoveries_at_cancel_pending_executable": sum(
+                1 for e in rej if (e["legacy_why"] == "REQUOTE_CANCEL_PENDING"
+                or "REQUOTE_CANCEL_PENDING" in json.dumps(e["side_refusals"]))
+                and e["executable_next_step"])}
+
+
 def refused_fills(refused, report_orders, win):
     """Live FILLED orders this variant would have refused, with each one's
     settled contribution (qty if its side won, minus its cost)."""
@@ -502,6 +530,7 @@ def main(argv=None):
                     "refused_fills": refused_fills(m["refused_ids"], ro, win),
                     "events": m["events"]}
         row["legacy_rejections"] = legacy_rejections(mkt, st, ro)
+        row["time_accounting"] = time_accounting(st, row["legacy_rejections"])
         row["fidelity"] = fidelity(mkt, st, reports.get(mkt))
         res[mkt] = row
     out = json.dumps(res, indent=1, default=str)
