@@ -5,6 +5,15 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-04 — BTC5m live campaigns 1505z and 1800z (REALIZED, cash-confirmed)
+
+- 1505z–1700z: **+$0.0312**; 1800z–1955z: **−$0.0375**. Cash delta equals the settled sum in both, $0 unexplained, $0 fees, no rewards or rebates.
+- 48 windows: mean −$0.00013 per window, 95% CI [−0.0064, +0.0061]. **No positive expectancy demonstrated; do not scale.**
+- Matched-pair profit is about +$0.27 per 24 windows in both campaigns; residuals give it back.
+- The residual originates at the OPEN fill (adverse selection). No completion, lock or light-side rule improved both campaigns ex ante.
+- Remaining `UNRESOLVED_COST_BASIS` blocks are a stale-snapshot / expiry timing defect, fixed on `claude/l5-acct-held-feed-settle-1796410324` (not deployed).
+- Details: `reports/l5_btc5m_campaign_close_20261204_1800z.md` and `reports/l5_acct_cost_basis_block_rootcause_20261204.md`.
+
 ## Current Live Transfer / Handoff (2026-09-02, for fresh sessions)
 
 Exact state to re-establish from GitHub alone. Labels are strict:
