@@ -44,6 +44,7 @@ from src import l5_origin as ORIGIN
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from src import l5_venue_constraints as VC
+from src import l5_matched_verification as MV
 from src import l5_btc5m_controller as C
 from src import l5_behaviour_probe as PROBE
 from src import l5_btc5m_execution as X
@@ -696,8 +697,13 @@ CLOSE_VERIFIED_MAX_AGE_S = 300.0
 
 
 def note_close_verification(market: str, recon: Any, legs: Any,
-                            at: float) -> Optional[Dict[str, Any]]:
-    """Record a close-time agreement on BOTH legs, or nothing. Never raises."""
+                            at: float, matched: Any = None
+                            ) -> Optional[Dict[str, Any]]:
+    """Record a close-time agreement on BOTH legs, or nothing. Never raises.
+
+    `matched` is `MV.matched_no_row_evidence` for this market: the only way
+    a no-row close with non-zero legs is recorded (a matched pair the venue
+    nets away). It is stored, ids and fills, and re-checked on use."""
     try:
         if not (isinstance(recon, Mapping) and recon.get("read")
                 and recon.get("agrees") is True):
@@ -709,9 +715,20 @@ def note_close_verification(market: str, recon: Any, legs: Any,
             dn = _dec(rows[0].get("qtySoldDecimal"))
             if up is None or dn is None or up != up_q or dn != dn_q:
                 return None
-        elif rows or up_q != 0 or dn_q != 0:
-            #: several rows, or none while we hold something: not verified
+        elif rows:
+            #: several rows: not verified
             return None
+        elif up_q != 0 or dn_q != 0:
+            #: none while we hold something: verified only as a matched
+            #: pair proved from the venue's own terminal order records
+            if not (isinstance(matched, Mapping) and matched.get("ok") is True
+                    and matched.get("up") == str(up_q)
+                    and matched.get("down") == str(dn_q)):
+                return None
+            rec = {"at": float(at), "up": str(up_q), "down": str(dn_q),
+                   "matched": dict(matched)}
+            CLOSE_VERIFIED[str(market)] = rec
+            return rec
         rec = {"at": float(at), "up": str(up_q), "down": str(dn_q)}
         CLOSE_VERIFIED[str(market)] = rec
         return rec
@@ -725,7 +742,9 @@ def close_verified(market: str, legs: Any, now: float) -> bool:
     """Was `market` verified at its close, recently, at the SAME legs the
     ledger holds now?"""
     rec = CLOSE_VERIFIED.get(str(market))
-    if not rec:
+    if not rec or rec.get("matched") is not None:
+        #: a matched record is never accepted on age alone: see
+        #: `Session._matched_no_row_ok`, which re-reads the venue
         return False
     try:
         age = float(now) - float(rec["at"])
@@ -2354,10 +2373,19 @@ class Session:
                 if not (isinstance(v, Mapping) and v.get("terminal")):
                     #: ...or when this process verified both legs against
                     #: the venue as that window closed, moments ago
-                    if rows or not close_verified(m, legs, self.clock()):
+                    if rows:
                         return {"reason":
                                 "CAMPAIGN_PREVIOUS_WINDOW_NOT_VERIFIABLE",
                                 "venue_rows": len(rows)}
+                    if not close_verified(m, legs, self.clock()):
+                        #: ...or a MATCHED pair the venue nets to no row,
+                        #: proved from its own terminal order records
+                        mv = self._matched_no_row(m, legs)
+                        if not mv.get("ok"):
+                            return {"reason":
+                                    "CAMPAIGN_PREVIOUS_WINDOW_NOT_VERIFIABLE",
+                                    "venue_rows": 0,
+                                    "matched_evidence": mv.get("reason")}
         except BaseException as exc:                           # noqa: BLE001
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise
@@ -2365,6 +2393,42 @@ class Session:
                     "error": type(exc).__name__}
         seen.add(m)
         return None
+
+    def _matched_evidence(self, m: str, legs: Any) -> Dict[str, Any]:
+        """Fresh `MV.matched_no_row_evidence` for market `m`. Never raises."""
+        try:
+            mine = [r for r in self.ex.orders().values()
+                    if r.get("market") == m]
+            return MV.matched_no_row_evidence(
+                market=m, up_qty=legs[C.UP]["qty"],
+                down_qty=legs[C.DOWN]["qty"], our_orders=mine,
+                read_order=self.t.order,
+                open_order_rows=self.t.open_orders())
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            return {"ok": False,
+                    "reason": "EVIDENCE_READ_FAILED:%s" % type(exc).__name__}
+
+    def _matched_no_row(self, m: str, legs: Any) -> Dict[str, Any]:
+        """Is `m` a matched pair the venue nets to no row? Re-read every
+        time it is used. A record stored at close must be reproduced
+        exactly (same orders, same fills, same legs); with none stored --
+        after a restart, say -- the fresh evidence alone decides and is
+        then stored."""
+        fresh = self._matched_evidence(m, legs)
+        if not fresh.get("ok"):
+            return fresh
+        rec = CLOSE_VERIFIED.get(str(m)) or {}
+        stored = rec.get("matched")
+        if stored is not None and not MV.same_evidence(stored, fresh):
+            return {"ok": False, "reason": "MATCHED_EVIDENCE_CHANGED"}
+        if stored is None:
+            CLOSE_VERIFIED[str(m)] = {"at": float(self.clock()),
+                                      "up": fresh["up"],
+                                      "down": fresh["down"],
+                                      "matched": dict(fresh)}
+        return fresh
 
     def settle_earlier_windows(self, now: float) -> Optional[Dict[str, Any]]:
         """Under a campaign with overlap on: one settlement attempt for each
@@ -3000,8 +3064,16 @@ class Session:
         # reported agrees FALSE with venue_rows empty. The check could not
         # pass in exactly the case it exists for.
         recon = self.reconcile()
-        note_close_verification(self.market, recon, self.ex.inventory(
-            self.market), self.clock())
+        _inv = self.ex.inventory(self.market)
+        _mv = None
+        if (isinstance(recon, Mapping) and recon.get("read")
+                and not recon.get("venue_rows")
+                and _inv[C.UP]["qty"] == _inv[C.DOWN]["qty"]
+                and _inv[C.UP]["qty"] != 0):
+            _mv = self._matched_evidence(self.market, _inv)
+            recon["matched_evidence"] = _mv
+        note_close_verification(self.market, recon, _inv, self.clock(),
+                                matched=_mv)
         settled = self.settle()
         #: the same read AFTER settlement, kept for the record. An empty
         #: venue here is expected -- the position has been redeemed -- so

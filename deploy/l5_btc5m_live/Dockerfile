@@ -39,6 +39,7 @@ COPY src/l5_strategy_arbiter.py src/l5_strategy_arbiter.py
 COPY src/l5_straddle_ev.py src/l5_straddle_ev.py
 COPY src/pmus_l5_payoff.py src/pmus_l5_payoff.py
 COPY src/l5_venue_constraints.py src/l5_venue_constraints.py
+COPY src/l5_matched_verification.py src/l5_matched_verification.py
 COPY src/l5_measured_entry_rates.py src/l5_measured_entry_rates.py
 COPY src/l5_shared_reservation.py src/l5_shared_reservation.py
 COPY src/l5_btc5m_attribution.py src/l5_btc5m_attribution.py
