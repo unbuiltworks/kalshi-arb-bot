@@ -35,7 +35,9 @@
 | 9 | `pmus_l5_payoff.buy_plan` HOLD `negative_edge_not_a_hedge` (seen as `PAYOFF_NO_QUANTITY` at 1505z 15:07:33-43) | mid-edge test refuses completions bought above mid | The whole-position completion bypasses it; its admission is worst >= margin after fees. |
 
 
-Generated 2026-12-04T16:04Z from Railway logs (read-only).
+**1555z reconciliation.** Venue resolution DOWN (L5_LIVE_SETTLED yes_value 0.0000, VENUE_SETTLEMENT_PX, logged 16:00:50Z). The live settlement_pnl is **+0.0010**, and that venue figure is A's actual result for 1555z. The earlier −0.0036 was the worse-outcome placeholder used while the window had no venue resolution, so it is withdrawn. The replay's +0.0006 is 0.0004 lower because it adds the modelled taker fee to cost. The venue settlement_pnl excludes commissions, which are reported on separate lines. The harness marks this as "MISMATCH vs pnl" for exactly that reason. It is not an inventory difference: the replayed quantities equal the venue's.
+
+Generated 2026-12-04T16:10Z from Railway logs (read-only).
 
 ## Fidelity gate: variant A fill model vs venue order records
 
@@ -53,11 +55,13 @@ Generated 2026-12-04T16:04Z from Railway logs (read-only).
 | 1540z | 25 | 11 | 21 | 8/1/13/3 | 8/0/13/4 |
 | 1545z | 4 | 0 | 1 | 1/0/0/3 | 1/0/0/3 |
 | 1550z | 3 | 2 | 1 | 1/0/0/2 | 1/0/0/2 |
-| 1555z | 0 | 0 | 0 | 0/0/0/0 | 0/0/0/0 |
+| 1555z | 21 | 9 | 15 | 7/1/8/5 | 7/1/8/5 |
+| 1600z | 11 | 3 | 10 | 6/0/4/1 | 6/0/4/1 |
+| 1605z | 0 | 0 | 0 | 0/0/0/0 | 0/0/0/0 |
 
-- optimistic: match 89/151 = 59%; recall of real fills 56/111 = 50%
+- optimistic: match 108/183 = 59%; recall of real fills 69/136 = 51%
 
-- queue: match 82/151 = 54%; recall of real fills 46/111 = 41%
+- queue: match 101/183 = 55%; recall of real fills 59/136 = 43%
 
 ## Variant A replay vs venue (inventory and settlement)
 
@@ -75,71 +79,73 @@ Generated 2026-12-04T16:04Z from Railway logs (read-only).
 | 1540z | UP 0.30/0.193300 DN 0.41/0.0948646150000 | UP 0.30/0.193300 DN 0.41/0.093400 | +0.0118 | 0.013300 | 0 |
 | 1545z | UP 0.07/0.044800 DN 0/0 | UP 0.07/0.044800 DN 0/0 | -0.0448 | -0.044800 | 0 |
 | 1550z | UP 0/0 DN 0.09/0.045900 | UP 0/0 DN 0.09/0.045900 | -0.0459 | None | 0 |
-| 1555z | UP 0.15/0.089100 DN 0.18/0.064500 | UP None/None DN None/None | -0.0036 | None | 0 |
+| 1555z | UP 0.29/0.169900 DN 0.27/0.0995386150000 | UP 0.29/0.169900 DN 0.27/0.099100 | +0.0006 | 0.001000 | 0 |
+| 1600z | UP 0.16/0.083200 DN 0.18/0.0758680900000 | UP 0.16/0.083200 DN 0.18/0.075600 | +0.0009 | 0.001200 | 1 |
+| 1605z | UP 0.12/0.066500 DN 0.12/0.041300 | UP None/None DN None/None | +0.0122 | None | 0 |
 
-UNSCORED (no venue settlement; excluded from every total): 1410z (indeterminate(no venue figure), A fills 0), 1555z (indeterminate(no venue figure), A fills 6)
+UNSCORED (no venue settlement; excluded from every total): 1410z (indeterminate(no venue figure), A fills 0), 1605z (indeterminate(no venue figure), A fills 4)
 
 ### Aggregate (scored windows), taker fee coef 0.095
 
 | variant | P&L (settle, after modelled fees; indeterminate windows at worse outcome) | same, indeterminate at better outcome | residual losses | losing win. | worst win. | win/win est/kept/lost (by t<=270) | fills (cf) | P&L from cf fills | capital $ | qty bought | worst-case exposure |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| A/pessimistic | -0.0096 | -0.0096 | -0.1118 | 5/11 | -0.0459 | 8/5/3 (4) | 111 (0) | +0.0000 | 2.2896 | 5.34 | -0.0497 |
-| B/pessimistic **UNDER-TRADES** | -0.0661 | -0.0661 | -0.0907 | 2/11 | -0.0459 | 7/7/0 (7) | 21 (1) | +0.0002 | 0.6961 | 1.44 | -0.0497 |
-| B/queue **UNDER-TRADES** | -0.0753 | -0.0753 | -0.0907 | 2/11 | -0.0459 | 7/7/0 (7) | 26 (2) | -0.0088 | 0.7453 | 1.64 | -0.0497 |
-| B/optimistic **UNDER-TRADES** | -0.0753 | -0.0753 | -0.0907 | 2/11 | -0.0459 | 7/7/0 (7) | 26 (2) | -0.0088 | 0.7453 | 1.64 | -0.0497 |
-| C/pessimistic | -0.0288 | -0.0288 | -0.0907 | 2/11 | -0.0459 | 7/6/1 (6) | 85 (8) | -0.0191 | 1.5788 | 3.45 | -0.0497 |
-| C/queue | -0.0513 | -0.0513 | -0.1059 | 3/11 | -0.0459 | 7/6/1 (6) | 95 (10) | -0.0312 | 1.7213 | 3.80 | -0.0497 |
-| C/optimistic | -0.0513 | -0.0513 | -0.1059 | 3/11 | -0.0459 | 7/6/1 (6) | 95 (10) | -0.0312 | 1.7213 | 3.80 | -0.0497 |
-| D/pessimistic | -0.0262 | -0.0262 | -0.1193 | 6/11 | -0.0459 | 8/4/4 (3) | 112 (9) | -0.0635 | 2.3162 | 5.41 | -0.1249 |
-| D/queue | -0.0501 | -0.0501 | -0.1193 | 6/11 | -0.0459 | 8/4/4 (4) | 113 (9) | -0.0772 | 2.3401 | 5.47 | -0.1249 |
-| D/optimistic | -0.0501 | -0.0501 | -0.1193 | 6/11 | -0.0459 | 8/4/4 (4) | 113 (9) | -0.0772 | 2.3401 | 5.47 | -0.1249 |
-| E/pessimistic **UNDER-TRADES** | -0.0330 | -0.0330 | -0.0946 | 3/11 | -0.0459 | 8/7/1 (7) | 64 (8) | -0.0664 | 1.7230 | 3.62 | -0.1340 |
-| E/queue **UNDER-TRADES** | -0.0630 | -0.0630 | -0.0946 | 3/11 | -0.0459 | 8/7/1 (7) | 64 (8) | -0.0964 | 1.7530 | 3.63 | -0.1340 |
-| E/optimistic **UNDER-TRADES** | -0.0630 | -0.0630 | -0.0946 | 3/11 | -0.0459 | 8/7/1 (7) | 64 (8) | -0.0964 | 1.7530 | 3.63 | -0.1340 |
+| A/pessimistic | -0.0081 | -0.0081 | -0.1118 | 5/13 | -0.0459 | 10/7/3 (6) | 136 (0) | +0.0000 | 2.7181 | 6.24 | -0.0497 |
+| B/pessimistic **UNDER-TRADES** | -0.0636 | -0.0636 | -0.0907 | 2/13 | -0.0459 | 9/9/0 (9) | 25 (1) | +0.0002 | 0.8636 | 1.78 | -0.0497 |
+| B/queue **UNDER-TRADES** | -0.0728 | -0.0728 | -0.0907 | 2/13 | -0.0459 | 9/9/0 (9) | 30 (2) | -0.0088 | 0.9128 | 1.98 | -0.0497 |
+| B/optimistic **UNDER-TRADES** | -0.0728 | -0.0728 | -0.0907 | 2/13 | -0.0459 | 9/9/0 (9) | 30 (2) | -0.0088 | 0.9128 | 1.98 | -0.0497 |
+| C/pessimistic | -0.0178 | -0.0178 | -0.0950 | 3/13 | -0.0459 | 9/7/2 (8) | 109 (11) | -0.0477 | 1.9778 | 4.29 | -0.0497 |
+| C/queue | -0.0403 | -0.0403 | -0.1102 | 4/13 | -0.0459 | 9/7/2 (8) | 119 (13) | -0.0598 | 2.1203 | 4.64 | -0.0497 |
+| C/optimistic | -0.0403 | -0.0403 | -0.1102 | 4/13 | -0.0459 | 9/7/2 (8) | 119 (13) | -0.0598 | 2.1203 | 4.64 | -0.0497 |
+| D/pessimistic | -0.0145 | -0.0145 | -0.1236 | 7/13 | -0.0459 | 10/5/5 (5) | 137 (11) | -0.0860 | 2.7345 | 6.29 | -0.1249 |
+| D/queue | -0.0383 | -0.0383 | -0.1236 | 7/13 | -0.0459 | 10/5/5 (6) | 138 (11) | -0.0996 | 2.7583 | 6.35 | -0.1249 |
+| D/optimistic | -0.0383 | -0.0383 | -0.1236 | 7/13 | -0.0459 | 10/5/5 (6) | 138 (11) | -0.0996 | 2.7583 | 6.35 | -0.1249 |
+| E/pessimistic **UNDER-TRADES** | -0.0243 | -0.0243 | -0.0946 | 3/13 | -0.0459 | 10/8/2 (8) | 69 (8) | -0.0664 | 1.8943 | 3.97 | -0.1340 |
+| E/queue **UNDER-TRADES** | -0.0609 | -0.0609 | -0.0946 | 3/13 | -0.0459 | 10/9/1 (9) | 70 (9) | -0.1030 | 1.9309 | 3.99 | -0.1340 |
+| E/optimistic **UNDER-TRADES** | -0.0609 | -0.0609 | -0.0946 | 3/13 | -0.0459 | 10/9/1 (9) | 70 (9) | -0.1030 | 1.9309 | 3.99 | -0.1340 |
 
 ### Tail / loss distribution and taker usage (coef 0.095, pessimistic maker rule)
 
 | variant | takers (live+cf) | taker fees @coef | per-window P&L, sorted (scored windows) |
 |---|---|---|---|
-| A | 10 | 0.0041 | -0.0459 -0.0448 -0.0098 -0.0092 -0.0021 +0.0014 +0.0032 +0.0118 +0.0123 +0.0225 +0.0510 |
-| B | 2 | 0.0001 | -0.0459 -0.0448 +0.0000 +0.0006 +0.0006 +0.0008 +0.0028 +0.0032 +0.0032 +0.0036 +0.0098 |
-| C | 15 | 0.0051 | -0.0459 -0.0448 +0.0000 +0.0006 +0.0014 +0.0014 +0.0032 +0.0052 +0.0088 +0.0092 +0.0321 |
-| D | 16 | 0.0080 | -0.0459 -0.0448 -0.0152 -0.0090 -0.0023 -0.0021 +0.0014 +0.0032 +0.0050 +0.0326 +0.0510 |
-| E | 8 | 0.0078 | -0.0459 -0.0448 -0.0039 +0.0005 +0.0006 +0.0021 +0.0028 +0.0032 +0.0056 +0.0067 +0.0402 |
+| A | 12 | 0.0048 | -0.0459 -0.0448 -0.0098 -0.0092 -0.0021 +0.0006 +0.0009 +0.0014 +0.0032 +0.0118 +0.0123 +0.0225 +0.0510 |
+| B | 2 | 0.0001 | -0.0459 -0.0448 +0.0000 +0.0006 +0.0006 +0.0008 +0.0009 +0.0016 +0.0028 +0.0032 +0.0032 +0.0036 +0.0098 |
+| C | 20 | 0.0070 | -0.0459 -0.0448 -0.0043 +0.0000 +0.0006 +0.0014 +0.0014 +0.0032 +0.0052 +0.0088 +0.0092 +0.0153 +0.0321 |
+| D | 20 | 0.0097 | -0.0459 -0.0448 -0.0152 -0.0090 -0.0043 -0.0023 -0.0021 +0.0014 +0.0032 +0.0050 +0.0161 +0.0326 +0.0510 |
+| E | 8 | 0.0078 | -0.0459 -0.0448 -0.0039 +0.0005 +0.0006 +0.0016 +0.0021 +0.0028 +0.0032 +0.0056 +0.0067 +0.0071 +0.0402 |
 
 ### Size scaling (linear in order size at the same prices, fees at coefficient, no rounding benefit; maker fills at larger size are NOT evidenced)
 
 | variant | x1 | x2 | x5 | x10 | taker fills exceeding recorded depth x0.25 at x2/x5/x10 |
 |---|---|---|---|---|---|
-| A | -0.0096 | -0.0192 | -0.0480 | -0.0961 | 0/0/0 |
-| C | -0.0288 | -0.0576 | -0.1439 | -0.2878 | 0/0/0 |
-| D | -0.0262 | -0.0524 | -0.1310 | -0.2621 | 0/0/1 |
-| E | -0.0330 | -0.0659 | -0.1648 | -0.3295 | 0/0/0 |
+| A | -0.0081 | -0.0162 | -0.0406 | -0.0811 | 0/0/0 |
+| C | -0.0178 | -0.0355 | -0.0888 | -0.1776 | 0/0/0 |
+| D | -0.0145 | -0.0289 | -0.0723 | -0.1446 | 0/0/1 |
+| E | -0.0243 | -0.0485 | -0.1213 | -0.2425 | 0/0/0 |
 
 ### Aggregate (scored windows), taker fee coef 0.07
 
 | variant | P&L (settle, after modelled fees; indeterminate windows at worse outcome) | same, indeterminate at better outcome | residual losses | losing win. | worst win. | win/win est/kept/lost (by t<=270) | fills (cf) | P&L from cf fills | capital $ | qty bought | worst-case exposure |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| A/pessimistic | -0.0085 | -0.0085 | -0.1118 | 5/11 | -0.0459 | 8/5/3 (4) | 111 (0) | +0.0000 | 2.2885 | 5.34 | -0.0497 |
-| B/pessimistic **UNDER-TRADES** | -0.0660 | -0.0660 | -0.0907 | 2/11 | -0.0459 | 7/7/0 (7) | 21 (1) | +0.0002 | 0.6960 | 1.44 | -0.0497 |
-| B/queue **UNDER-TRADES** | -0.0753 | -0.0753 | -0.0907 | 2/11 | -0.0459 | 7/7/0 (7) | 26 (2) | -0.0088 | 0.7453 | 1.64 | -0.0497 |
-| B/optimistic **UNDER-TRADES** | -0.0753 | -0.0753 | -0.0907 | 2/11 | -0.0459 | 7/7/0 (7) | 26 (2) | -0.0088 | 0.7453 | 1.64 | -0.0497 |
-| C/pessimistic | -0.0271 | -0.0271 | -0.0907 | 2/11 | -0.0459 | 7/6/1 (6) | 86 (9) | -0.0273 | 1.5671 | 3.47 | -0.0497 |
-| C/queue | -0.0496 | -0.0496 | -0.1058 | 3/11 | -0.0459 | 7/6/1 (6) | 96 (11) | -0.0395 | 1.7096 | 3.82 | -0.0497 |
-| C/optimistic | -0.0496 | -0.0496 | -0.1058 | 3/11 | -0.0459 | 7/6/1 (6) | 96 (11) | -0.0395 | 1.7096 | 3.82 | -0.0497 |
-| D/pessimistic | +0.0159 | +0.0159 | -0.1185 | 6/11 | -0.0459 | 8/3/5 (3) | 111 (9) | -0.0620 | 2.2741 | 5.33 | -0.1249 |
-| D/queue | -0.0480 | -0.0480 | -0.1185 | 6/11 | -0.0459 | 8/4/4 (4) | 113 (9) | -0.0759 | 2.3380 | 5.47 | -0.1249 |
-| D/optimistic | -0.0480 | -0.0480 | -0.1185 | 6/11 | -0.0459 | 8/4/4 (4) | 113 (9) | -0.0759 | 2.3380 | 5.47 | -0.1249 |
-| E/pessimistic **UNDER-TRADES** | -0.0309 | -0.0309 | -0.0943 | 3/11 | -0.0459 | 8/7/1 (7) | 64 (8) | -0.0643 | 1.7209 | 3.62 | -0.1340 |
-| E/queue **UNDER-TRADES** | -0.0612 | -0.0612 | -0.0943 | 3/11 | -0.0459 | 8/7/1 (7) | 64 (8) | -0.0946 | 1.7512 | 3.63 | -0.1340 |
-| E/optimistic **UNDER-TRADES** | -0.0612 | -0.0612 | -0.0943 | 3/11 | -0.0459 | 8/7/1 (7) | 64 (8) | -0.0946 | 1.7512 | 3.63 | -0.1340 |
+| A/pessimistic | -0.0068 | -0.0068 | -0.1118 | 5/13 | -0.0459 | 10/7/3 (6) | 136 (0) | +0.0000 | 2.7168 | 6.24 | -0.0497 |
+| B/pessimistic **UNDER-TRADES** | -0.0635 | -0.0635 | -0.0907 | 2/13 | -0.0459 | 9/9/0 (9) | 25 (1) | +0.0002 | 0.8635 | 1.78 | -0.0497 |
+| B/queue **UNDER-TRADES** | -0.0728 | -0.0728 | -0.0907 | 2/13 | -0.0459 | 9/9/0 (9) | 30 (2) | -0.0088 | 0.9128 | 1.98 | -0.0497 |
+| B/optimistic **UNDER-TRADES** | -0.0728 | -0.0728 | -0.0907 | 2/13 | -0.0459 | 9/9/0 (9) | 30 (2) | -0.0088 | 0.9128 | 1.98 | -0.0497 |
+| C/pessimistic | -0.0156 | -0.0156 | -0.0949 | 3/13 | -0.0459 | 9/7/2 (8) | 110 (12) | -0.0556 | 1.9656 | 4.31 | -0.0497 |
+| C/queue | -0.0381 | -0.0381 | -0.1099 | 4/13 | -0.0459 | 9/7/2 (8) | 120 (14) | -0.0677 | 2.1081 | 4.66 | -0.0497 |
+| C/optimistic | -0.0381 | -0.0381 | -0.1099 | 4/13 | -0.0459 | 9/7/2 (8) | 120 (14) | -0.0677 | 2.1081 | 4.66 | -0.0497 |
+| D/pessimistic | +0.0281 | +0.0281 | -0.1227 | 7/13 | -0.0459 | 10/4/6 (5) | 136 (11) | -0.0842 | 2.6919 | 6.21 | -0.1249 |
+| D/queue | -0.0358 | -0.0358 | -0.1227 | 7/13 | -0.0459 | 10/5/5 (6) | 138 (11) | -0.0981 | 2.7558 | 6.35 | -0.1249 |
+| D/optimistic | -0.0358 | -0.0358 | -0.1227 | 7/13 | -0.0459 | 10/5/5 (6) | 138 (11) | -0.0981 | 2.7558 | 6.35 | -0.1249 |
+| E/pessimistic **UNDER-TRADES** | -0.0222 | -0.0222 | -0.0943 | 3/13 | -0.0459 | 10/8/2 (8) | 69 (8) | -0.0643 | 1.8922 | 3.97 | -0.1340 |
+| E/queue **UNDER-TRADES** | -0.0591 | -0.0591 | -0.0943 | 3/13 | -0.0459 | 10/9/1 (9) | 70 (9) | -0.1012 | 1.9291 | 3.99 | -0.1340 |
+| E/optimistic **UNDER-TRADES** | -0.0591 | -0.0591 | -0.0943 | 3/13 | -0.0459 | 10/9/1 (9) | 70 (9) | -0.1012 | 1.9291 | 3.99 | -0.1340 |
 
 | variant | x1 | x2 | x5 | x10 | taker fills exceeding recorded depth x0.25 at x2/x5/x10 |
 |---|---|---|---|---|---|
-| A | -0.0085 | -0.0171 | -0.0426 | -0.0853 | 0/0/0 |
-| C | -0.0271 | -0.0542 | -0.1354 | -0.2708 | 0/0/0 |
-| D | +0.0159 | +0.0318 | +0.0795 | +0.1590 | 0/0/1 |
-| E | -0.0309 | -0.0618 | -0.1546 | -0.3091 | 0/0/0 |
+| A | -0.0068 | -0.0137 | -0.0342 | -0.0685 | 0/0/0 |
+| C | -0.0156 | -0.0311 | -0.0778 | -0.1556 | 0/0/0 |
+| D | +0.0281 | +0.0562 | +0.1404 | +0.2808 | 0/0/1 |
+| E | -0.0222 | -0.0444 | -0.1111 | -0.2221 | 0/0/0 |
 
 ## Per window (P&L after modelled fees)
 
@@ -157,24 +163,26 @@ UNSCORED (no venue settlement; excluded from every total): 1410z (indeterminate(
 | 1540z | UP (venue_settlement_px(MISMATCH vs pnl 0.013300)) | 1.7 | +0.0118 | +0.0006 | +0.0006 | +0.0006 | +0.0006 | +0.0006 | +0.0006 | -0.0023 | -0.0023 | -0.0023 | +0.0006 | +0.0006 | +0.0006 | 21 | 4 | 22 | 24 | 4 |
 | 1545z | DOWN (venue_settlement_px+pnl_consistent) | 18.3 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | 1 | 1 | 1 | 1 | 1 |
 | 1550z | UP (venue_settlement_px) | 0.0 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | 1 | 1 | 1 | 1 | 1 |
-| 1555z | ? (indeterminate(no venue figure)) | 0.0 | -0.0036..+0.0264 | +0.0009..+0.0009 | +0.0009..+0.0009 | +0.0009..+0.0009 | +0.0054..+0.0054 | +0.0054..+0.0054 | +0.0054..+0.0054 | -0.0036..+0.0264 | -0.0036..+0.0264 | -0.0036..+0.0264 | +0.0009..+0.0009 | +0.0009..+0.0009 | +0.0009..+0.0009 | 6 | 2 | 4 | 6 | 2 |
+| 1555z | DOWN (venue_settlement_px(MISMATCH vs pnl 0.001000)) | 0.0 | +0.0006 | +0.0009 | +0.0009 | +0.0009 | +0.0153 | +0.0153 | +0.0153 | +0.0161 | +0.0161 | +0.0161 | +0.0071 | +0.0005 | +0.0005 | 15 | 2 | 13 | 14 | 3 |
+| 1600z | UP (venue_settlement_px(MISMATCH vs pnl 0.001200)) | 179.3 | +0.0009 | +0.0016 | +0.0016 | +0.0016 | -0.0043 | -0.0043 | -0.0043 | -0.0043 | -0.0043 | -0.0043 | +0.0016 | +0.0016 | +0.0016 | 10 | 2 | 11 | 11 | 2 |
+| 1605z | ? (indeterminate(no venue figure)) | 5.7 | +0.0122 | +0.0007..+0.0007 | +0.0007..+0.0007 | +0.0007..+0.0007 | -0.0168..+0.0332 | -0.0168..+0.0332 | -0.0168..+0.0332 | +0.0122..+0.0122 | +0.0122..+0.0122 | +0.0122..+0.0122 | +0.0007..+0.0007 | +0.0007..+0.0007 | +0.0007..+0.0007 | 4 | 2 | 3 | 4 | 2 |
 
 ## Legacy orders refused by B/C (pessimistic)
 
 | variant | refusal | count |
 |---|---|---|
-| B | WIN_WIN_PROTECT | 101 |
-| B | END_OF_WINDOW_NO_EXTEND | 12 |
+| B | WIN_WIN_PROTECT | 126 |
+| B | END_OF_WINDOW_NO_EXTEND | 13 |
 | B | REPLACED_BY_CF_COMPLETION | 11 |
-| C | PAIRED_LOSING_NO_DEEPEN | 15 |
-| C | REPLACED_BY_CF_COMPLETION | 12 |
+| C | PAIRED_LOSING_NO_DEEPEN | 20 |
+| C | REPLACED_BY_CF_COMPLETION | 15 |
 | C | END_OF_WINDOW_NO_EXTEND | 11 |
-| C | RECOVERY_NOT_CREDIBLE | 5 |
-| C | TRAJECTORY_DIP_EXCEEDED | 4 |
-| D | REPLACED_BY_CF_COMPLETION | 9 |
-| E | RECOVERY_COST_EXCEEDS_VALUE | 54 |
-| E | RECOVERY_BELOW_ZERO | 7 |
-| E | REPLACED_BY_CF_COMPLETION | 6 |
+| C | RECOVERY_NOT_CREDIBLE | 4 |
+| C | TRAJECTORY_DIP_EXCEEDED | 1 |
+| D | REPLACED_BY_CF_COMPLETION | 11 |
+| E | RECOVERY_COST_EXCEEDS_VALUE | 71 |
+| E | RECOVERY_BELOW_ZERO | 10 |
+| E | REPLACED_BY_CF_COMPLETION | 7 |
 | E | RECOVERY_ILLIQUID | 4 |
 | E | RECOVERY_OVER_TAKER_CAP | 3 |
 
@@ -194,7 +202,9 @@ UNSCORED (no venue settlement; excluded from every total): 1410z (indeterminate(
 | 1540z | 6.5 | 0 | 26.0 | 6 (31.2) | 3 (15.6) | 1 (0) |
 | 1545z | 23.1 | 0 | 28.5 | 2 (10.4) | 1 (5.2) | 0 (0) |
 | 1550z | 1.1 | 0 | 28.5 | 12 (62.4) | 1 (5.2) | 0 (0) |
-| 1555z | 1.1 | 0 | 245.4 | 0 (0.0) | 1 (5.2) | 0 (0) |
+| 1555z | 1.1 | 0 | 27.6 | 3 (15.6) | 4 (20.8) | 1 (1) |
+| 1600z | 19.0 | 172.1 | 28.3 | 0 (0.0) | 0 (0.0) | 0 (0) |
+| 1605z | 10.5 | 0 | 250.8 | 0 (0.0) | 0 (0.0) | 0 (0) |
 
 ## Which of A's fills B/C refuse
 
@@ -237,8 +247,12 @@ UNSCORED (no venue settlement; excluded from every total): 1410z (indeterminate(
 | 1540z | 15:41:37 | UP | 0.64 | 0.03 | RECOVERY_NOT_CREDIBLE | +0.0108 |
 | 1540z | 15:41:49 | DOWN | 0.21 | 0.03 | RECOVERY_NOT_CREDIBLE | -0.0063 |
 | 1540z | 15:41:32 | DOWN | 0.30 | 0.02 | PAIRED_LOSING_NO_DEEPEN | -0.0060 |
+| 1555z | 15:56:11 | UP | 0.55 | 0.03 | REPLACED_BY_CF_COMPLETION | -0.0165 |
+| 1555z | 15:56:44 | DOWN | 0.43 | 0.02 | PAIRED_LOSING_NO_DEEPEN | +0.0114 |
+| 1555z | 15:56:42 | UP | 0.56 | 0.03 | REPLACED_BY_CF_COMPLETION | -0.0168 |
+| 1555z | 15:56:24 | UP | 0.54 | 0.03 | REPLACED_BY_CF_COMPLETION | -0.0162 |
 
-C refuses 34 filled live orders; their settled contribution +0.0007 (profitable +0.2239, loss-making -0.2232). Note: a single leg's contribution depends on the winner; legs are complements, so per-leg sums are attribution, not a stand-alone P&L.
+C refuses 38 filled live orders; their settled contribution -0.0374 (profitable +0.2353, loss-making -0.2727). Note: a single leg's contribution depends on the winner; legs are complements, so per-leg sums are attribution, not a stand-alone P&L.
 
 ### D: live FILLED orders it would refuse
 
@@ -252,8 +266,10 @@ C refuses 34 filled live orders; their settled contribution +0.0007 (profitable 
 | 1510z | 15:10:58 | UP | 0.35 | 0.02 | REPLACED_BY_CF_COMPLETION | +0.0130 |
 | 1510z | 15:13:00 | DOWN | 0.36 | 0.04 | REPLACED_BY_CF_COMPLETION | -0.0144 |
 | 1525z | 15:29:14 | UP | 0.24 | 0.02 | REPLACED_BY_CF_COMPLETION | -0.0048 |
+| 1555z | 15:56:11 | UP | 0.55 | 0.03 | REPLACED_BY_CF_COMPLETION | -0.0165 |
+| 1555z | 15:56:24 | UP | 0.54 | 0.03 | REPLACED_BY_CF_COMPLETION | -0.0162 |
 
-D refuses 8 filled live orders; their settled contribution -0.0454 (profitable +0.0130, loss-making -0.0584). Note: a single leg's contribution depends on the winner; legs are complements, so per-leg sums are attribution, not a stand-alone P&L.
+D refuses 10 filled live orders; their settled contribution -0.0781 (profitable +0.0130, loss-making -0.0911). Note: a single leg's contribution depends on the winner; legs are complements, so per-leg sums are attribution, not a stand-alone P&L.
 
 ### E: live FILLED orders it would refuse
 
@@ -314,8 +330,28 @@ D refuses 8 filled live orders; their settled contribution -0.0454 (profitable +
 | 1540z | 15:41:32 | DOWN | 0.30 | 0.02 | RECOVERY_COST_EXCEEDS_VALUE | -0.0060 |
 | 1540z | 15:42:08 | DOWN | 0.14 | 0.02 | RECOVERY_COST_EXCEEDS_VALUE | -0.0028 |
 | 1540z | 15:42:02 | DOWN | 0.14 | 0.02 | RECOVERY_COST_EXCEEDS_VALUE | -0.0028 |
+| 1555z | 15:55:42 | UP | 0.66 | 0.03 | RECOVERY_COST_EXCEEDS_VALUE | -0.0198 |
+| 1555z | 15:56:11 | UP | 0.55 | 0.03 | RECOVERY_COST_EXCEEDS_VALUE | -0.0165 |
+| 1555z | 15:56:44 | DOWN | 0.43 | 0.02 | RECOVERY_COST_EXCEEDS_VALUE | +0.0114 |
+| 1555z | 15:56:42 | UP | 0.56 | 0.03 | RECOVERY_COST_EXCEEDS_VALUE | -0.0168 |
+| 1555z | 15:56:37 | DOWN | 0.36 | 0.03 | RECOVERY_COST_EXCEEDS_VALUE | +0.0192 |
+| 1555z | 15:56:06 | UP | 0.53 | 0.03 | RECOVERY_COST_EXCEEDS_VALUE | -0.0159 |
+| 1555z | 15:55:16 | UP | 0.66 | 0.03 | RECOVERY_COST_EXCEEDS_VALUE | -0.0198 |
+| 1555z | 15:55:24 | DOWN | 0.21 | 0.03 | RECOVERY_BELOW_ZERO | +0.0237 |
+| 1555z | 15:55:44 | DOWN | 0.32 | 0.06 | RECOVERY_BELOW_ZERO | +0.0408 |
+| 1555z | 15:57:12 | UP | 0.77 | 0.02 | REPLACED_BY_CF_COMPLETION | -0.0154 |
+| 1555z | 15:56:24 | UP | 0.54 | 0.03 | RECOVERY_COST_EXCEEDS_VALUE | -0.0162 |
+| 1555z | 15:56:19 | DOWN | 0.38 | 0.03 | RECOVERY_COST_EXCEEDS_VALUE | +0.0186 |
+| 1600z | 16:03:46 | DOWN | 0.21 | 0.02 | RECOVERY_COST_EXCEEDS_VALUE | -0.0042 |
+| 1600z | 16:00:36 | DOWN | 0.52 | 0.03 | RECOVERY_COST_EXCEEDS_VALUE | -0.0156 |
+| 1600z | 16:03:53 | DOWN | 0.19 | 0.02 | RECOVERY_COST_EXCEEDS_VALUE | -0.0038 |
+| 1600z | 16:00:34 | UP | 0.47 | 0.04 | RECOVERY_COST_EXCEEDS_VALUE | +0.0212 |
+| 1600z | 16:00:48 | DOWN | 0.48 | 0.01 | RECOVERY_COST_EXCEEDS_VALUE | -0.0048 |
+| 1600z | 16:03:52 | UP | 0.80 | 0.02 | RECOVERY_COST_EXCEEDS_VALUE | +0.0040 |
+| 1600z | 16:03:40 | UP | 0.74 | 0.02 | RECOVERY_COST_EXCEEDS_VALUE | +0.0052 |
+| 1600z | 16:04:00 | DOWN | 0.16 | 0.02 | RECOVERY_COST_EXCEEDS_VALUE | -0.0032 |
 
-E refuses 55 filled live orders; their settled contribution -0.0423 (profitable +0.2776, loss-making -0.3199). Note: a single leg's contribution depends on the winner; legs are complements, so per-leg sums are attribution, not a stand-alone P&L.
+E refuses 75 filled live orders; their settled contribution -0.0502 (profitable +0.4217, loss-making -0.4719). Note: a single leg's contribution depends on the winner; legs are complements, so per-leg sums are attribution, not a stand-alone P&L.
 
 ### B: live FILLED orders it would refuse
 
@@ -412,12 +448,33 @@ E refuses 55 filled live orders; their settled contribution -0.0423 (profitable 
 | 1540z | 15:41:32 | DOWN | 0.30 | 0.02 | WIN_WIN_PROTECT | -0.0060 |
 | 1540z | 15:42:08 | DOWN | 0.14 | 0.02 | WIN_WIN_PROTECT | -0.0028 |
 | 1540z | 15:42:02 | DOWN | 0.14 | 0.02 | WIN_WIN_PROTECT | -0.0028 |
+| 1555z | 15:55:42 | UP | 0.66 | 0.03 | WIN_WIN_PROTECT | -0.0198 |
+| 1555z | 15:56:11 | UP | 0.55 | 0.03 | WIN_WIN_PROTECT | -0.0165 |
+| 1555z | 15:56:44 | DOWN | 0.43 | 0.02 | WIN_WIN_PROTECT | +0.0114 |
+| 1555z | 15:56:42 | UP | 0.56 | 0.03 | WIN_WIN_PROTECT | -0.0168 |
+| 1555z | 15:56:37 | DOWN | 0.36 | 0.03 | WIN_WIN_PROTECT | +0.0192 |
+| 1555z | 15:56:06 | UP | 0.53 | 0.03 | WIN_WIN_PROTECT | -0.0159 |
+| 1555z | 15:56:49 | DOWN | 0.38 | 0.01 | WIN_WIN_PROTECT | +0.0062 |
+| 1555z | 15:55:16 | UP | 0.66 | 0.03 | WIN_WIN_PROTECT | -0.0198 |
+| 1555z | 15:55:24 | DOWN | 0.21 | 0.03 | WIN_WIN_PROTECT | +0.0237 |
+| 1555z | 15:55:44 | DOWN | 0.32 | 0.06 | WIN_WIN_PROTECT | +0.0408 |
+| 1555z | 15:57:12 | UP | 0.77 | 0.02 | WIN_WIN_PROTECT | -0.0154 |
+| 1555z | 15:56:24 | UP | 0.54 | 0.03 | WIN_WIN_PROTECT | -0.0162 |
+| 1555z | 15:56:19 | DOWN | 0.38 | 0.03 | WIN_WIN_PROTECT | +0.0186 |
+| 1600z | 16:03:46 | DOWN | 0.21 | 0.02 | WIN_WIN_PROTECT | -0.0042 |
+| 1600z | 16:00:36 | DOWN | 0.52 | 0.03 | WIN_WIN_PROTECT | -0.0156 |
+| 1600z | 16:03:53 | DOWN | 0.19 | 0.02 | WIN_WIN_PROTECT | -0.0038 |
+| 1600z | 16:00:34 | UP | 0.47 | 0.04 | WIN_WIN_PROTECT | +0.0212 |
+| 1600z | 16:00:48 | DOWN | 0.48 | 0.01 | WIN_WIN_PROTECT | -0.0048 |
+| 1600z | 16:03:52 | UP | 0.80 | 0.02 | WIN_WIN_PROTECT | +0.0040 |
+| 1600z | 16:03:40 | UP | 0.74 | 0.02 | WIN_WIN_PROTECT | +0.0052 |
+| 1600z | 16:04:00 | DOWN | 0.16 | 0.02 | WIN_WIN_PROTECT | -0.0032 |
 
-B refuses 91 filled live orders; their settled contribution +0.0575 (profitable +0.5627, loss-making -0.5052). Note: a single leg's contribution depends on the winner; legs are complements, so per-leg sums are attribution, not a stand-alone P&L.
+B refuses 112 filled live orders; their settled contribution +0.0558 (profitable +0.7130, loss-making -0.6572). Note: a single leg's contribution depends on the winner; legs are complements, so per-leg sums are attribution, not a stand-alone P&L.
 
 ## Executable whole-position recoveries not taken by legacy (actual inventory)
 
-38 steps
+43 steps
 
 | window | utc | t s | side | exec ask | displayed own depth | qty | fee/sh | payoffs before (UP/DN) | after | legacy why | side refusals | legacy working on that side | legacy crossed | supported by next recorded step |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -459,6 +516,11 @@ B refuses 91 filled live orders; their settled contribution +0.0575 (profitable 
 | 1540z | 15:43:11 | 191.0 | DOWN | 0.0300 | 1004.4400 | 0.02 | 0.0028 | 0.014800/-0.005200 | 0.0141/0.0141 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | False |
 | 1540z | 15:43:16 | 196.08 | DOWN | 0.0400 | 486.3000 | 0.02 | 0.0036 | 0.014800/-0.005200 | 0.0139/0.0139 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | True |
 | 1540z | 15:43:21 | 201.16 | DOWN | 0.0200 | 1539.9200 | 0.02 | 0.0019 | 0.014800/-0.005200 | 0.0144/0.0144 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.03 | True | True |
+| 1555z | 15:56:01 | 60.11 | UP | 0.6700 | 1022.7500 | 0.03 | 0.0210 | -0.003600/0.026400 | 0.0057/0.0057 | HEAVY_SIDE_BELOW_COST | {"DOWN": "HEAVY_SIDE_BELOW_COST", "UP": null} | - | False | False |
+| 1555z | 15:56:19 | 78.56 | DOWN | 0.3900 | 7.7000 | 0.02 | 0.0226 | 0.024000/-0.006000 | 0.0157/0.0057 | PAYOFF_NO_QUANTITY | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.38 | False | False |
+| 1555z | 15:56:31 | 91.08 | DOWN | 0.5000 | 357.0200 | 0.03 | 0.0238 | 0.026400/-0.003600 | 0.0107/0.0107 | REQUOTE_CANCEL_PENDING | {"DOWN": "REQUOTE_CANCEL_PENDING", "UP": "HEAVY_SIDE_BELOW_COST"} | - | False | True |
+| 1555z | 15:56:37 | 96.62 | DOWN | 0.3700 | 61.9000 | 0.02 | 0.0221 | 0.026400/-0.003600 | 0.0186/0.0086 | PAYOFF_NO_QUANTITY | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.36 | False | False |
+| 1600z | 16:00:42 | 41.12 | DOWN | 0.5000 | 532.0000 | 0.01 | 0.0238 | 0.007200/-0.002800 | 0.0020/0.0020 | PAYOFF_NO_QUANTITY | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | True |
 
 
 ## Replay rules and caveats
