@@ -1981,6 +1981,37 @@ def _nonzero(value: Any) -> bool:
         return True
 
 
+
+#: BTC5m settlement discovery: the earliest UTC day (YYYY-MM-DD) whose
+#: windows may be booked from the BTC5m feed. UNSET MEANS NOTHING IS BOOKED.
+BTC5M_SETTLE_FLOOR_ENV = "L5_BTC5M_SETTLE_FLOOR_UTC_DAY"
+_BTC5M_SLUG = re.compile(
+    r"^cpc-btc-updown-5m-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})z$")
+
+
+def btc5m_window_end_utc(market: Any) -> Optional[dt.datetime]:
+    """When a 5-minute BTC market's window ends (the slug names its START),
+    or None when the slug is not one."""
+    m = _BTC5M_SLUG.match(str(market or ""))
+    if not m:
+        return None
+    try:
+        y, mo, d, h, mi = (int(x) for x in m.groups())
+        return (dt.datetime(y, mo, d, h, mi, tzinfo=dt.timezone.utc)
+                + dt.timedelta(minutes=5))
+    except ValueError:
+        return None
+
+
+def btc5m_settle_floor_day() -> Optional[str]:
+    """The configured floor day, or None (unset or unreadable)."""
+    raw = (os.getenv(BTC5M_SETTLE_FLOOR_ENV) or "").strip()
+    try:
+        return dt.date.fromisoformat(raw).isoformat() if raw else None
+    except ValueError:
+        return None
+
+
 class InventoryStore:
     """Persisted inventory. The VENUE is authoritative; this is a cache."""
 
@@ -4225,6 +4256,75 @@ class InventoryStore:
     SIBLING_LEDGER_FORM = "VENUE_FILLS_EQUAL_SIBLING_LEDGER"
     ROUND_TRIP_FORM = "VENUE_ROUND_TRIP_CLOSED_BEFORE_SETTLEMENT"
 
+    def redate_settlement_rows(self, *, correction_id: str,
+                               rows: Sequence[Mapping[str, Any]]
+                               ) -> Dict[str, Any]:
+        """ONE-TIME, ALL-OR-NOTHING: move named rows to their settlement day.
+
+        LIVE 2026-12-04 02:05-02:08Z. BTC5m discovery, with no date floor,
+        booked 18 settled markets (12-03, 11-21, 11-16) and stamped every
+        row with the processing time, so +$2.3549 of earlier days' results
+        landed in 12-04's daily figure and widened the daily loss room.
+
+        WHAT THIS CHANGES: `t` only, to the time each window ended; the
+        old stamp is kept as `booked_at`. settlement_pnl, the lifetime
+        total, positions and every other field are untouched, so no
+        legitimate historical P&L is deleted.
+
+        REFUSES THE WHOLE BATCH (writes nothing) unless EVERY row: exists;
+        is a BTC5m sibling-feed settlement; carries exactly the expected
+        settlement_pnl; is still stamped on `booked_day`; and the new time
+        is the window end its slug names. Already applied: no-op."""
+        log = self.state.get("settlement_redate_log") or []
+        if any(isinstance(r, Mapping) and r.get("id") == correction_id
+               for r in log):
+            return {"applied": False, "reason": "ALREADY_APPLIED",
+                    "id": correction_id}
+        retired = self.state.get("retired_markets") or {}
+        plan: List[Any] = []
+        total = D(0)
+        for spec in rows:
+            m = str(spec.get("market") or "")
+            row = retired.get(m)
+            why = None
+            end = btc5m_window_end_utc(m)
+            if not isinstance(row, Mapping):
+                why = "ROW_ABSENT"
+            elif end is None or end.isoformat() != str(spec.get("settled_at")):
+                why = "SETTLED_AT_NOT_THE_WINDOW_END"
+            elif row.get("pnl_provenance") != self.SIBLING_FEED_SETTLEMENT \
+                    or (row.get("sibling_feed_settlement") or {}).get(
+                        "strategy") != ORIGIN.BTC5M:
+                why = "NOT_A_BTC5M_FEED_ROW"
+            elif finite_decimal(row.get("settlement_pnl")) != \
+                    finite_decimal(spec.get("settlement_pnl")):
+                why = "PNL_DIFFERS"
+            elif not str(row.get("t") or "").startswith(
+                    str(spec.get("booked_day"))):
+                why = "NOT_STAMPED_ON_THE_BOOKED_DAY"
+            if why:
+                return {"applied": False, "reason": why, "market": m,
+                        "id": correction_id}
+            plan.append((m, str(row.get("t")), end.isoformat()))
+            total += finite_decimal(row.get("settlement_pnl"))
+        lifetime_before = self.realized_today()
+        for m, old, new in plan:
+            r = retired[m]
+            r["booked_at"] = old
+            r["t"] = new
+            r["redated_by"] = correction_id
+        self.state.setdefault("settlement_redate_log", []).append({
+            "id": correction_id,
+            "t": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "rows": [{"market": m, "from": o, "to": n} for m, o, n in plan],
+            "settlement_pnl_moved_usd": str(total),
+            "lifetime_unchanged_usd": str(lifetime_before)})
+        self.save()
+        assert self.realized_today() == lifetime_before
+        return {"applied": True, "id": correction_id, "rows": len(plan),
+                "settlement_pnl_moved_usd": str(total),
+                "lifetime_realized_usd": str(lifetime_before)}
+
     def _inside_cash_anchor(self, settled_t: Any) -> Optional[bool]:
         """True when a row settled before the LAST cash re-anchor (so that
         flat-account cash read already contains its real result), False
@@ -6237,7 +6337,27 @@ class InventoryStore:
         unknown = sorted(str(k) for k in
                          (self.state.get("leg_cost_basis_unknown") or [])
                          if str(k).rsplit("|", 1)[0] == market)
+        settled_at: Optional[str] = None
         if discovered:
+            end = btc5m_window_end_utc(market)
+            if end is None:
+                return no("WINDOW_TIME_UNREADABLE")
+            if end > now:
+                return no("WINDOW_NOT_ENDED")
+            settled_at = end.isoformat()
+            floor = btc5m_settle_floor_day()
+            if floor is None:
+                #: unset or unreadable floor books NOTHING (live
+                #: 2026-12-04: with no floor the feed's whole history back
+                #: to November was booked into one day)
+                return no("NO_SETTLEMENT_FLOOR")
+            if end.strftime("%Y-%m-%d") < floor:
+                return no("BEFORE_SETTLEMENT_FLOOR")
+            if self._inside_cash_anchor(settled_at) is not False:
+                #: the last cash re-anchor already holds this result (or
+                #: the rebase log is unreadable): booking it again would
+                #: count it twice
+                return no("SETTLED_BEFORE_THE_LAST_REBASE")
             if unknown or any(
                     finite_decimal(q) != 0 for k, q in
                     (self.state.get("positions") or {}).items()
@@ -6435,7 +6555,8 @@ class InventoryStore:
                            "source": self.SIBLING_FEED_SETTLEMENT,
                            "orders": sorted(mine)}
             out = self.retire_settled_market(market, yes_value=v,
-                                             resolution=resolution)
+                                             resolution=resolution,
+                                             settled_at=settled_at)
         except BaseException:
             restore()
             raise
@@ -6857,7 +6978,8 @@ class InventoryStore:
         return sorted(out - set(self.state.get("retired_markets") or {}))
 
     def retire_settled_market(self, market: str, *, yes_value: D,
-                              resolution: Optional[Mapping[str, Any]] = None
+                              resolution: Optional[Mapping[str, Any]] = None,
+                              settled_at: Optional[str] = None
                               ) -> Dict[str, Any]:
         """Close a settled market's book and release what it was holding.
 
@@ -6939,6 +7061,17 @@ class InventoryStore:
         bad = resolution_refusal(market, resolution, v)
         if bad:
             return dict(bad, retired=False, market=market, yes_value=str(v))
+        if settled_at is not None:
+            try:
+                _sa = dt.datetime.fromisoformat(
+                    str(settled_at).replace("Z", "+00:00"))
+                if _sa.tzinfo is None \
+                        or _sa > dt.datetime.now(dt.timezone.utc):
+                    raise ValueError("naive or future")
+                settled_at = _sa.astimezone(dt.timezone.utc).isoformat()
+            except (TypeError, ValueError):
+                return {"retired": False, "market": market,
+                        "reason": "SETTLED_AT_UNREADABLE"}
 
         # Snapshot unknown cost provenance BEFORE retiring the book. A venue
         # position adopted at the $1/share upper bound is NOT an observed fill
@@ -7028,11 +7161,19 @@ class InventoryStore:
                 unknown_basis=bool(unknown_basis_at_settlement),
                 other_strategy_order_seen=(
                     self.state.get("foreign_orders_seen") or {}).get(market))
+        _now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
         self.state.setdefault("retired_markets", {})[market] = {
             "origin": _og["origin"],
             "origin_cost_basis": _og["cost_basis"],
             "origin_evidence": _og["evidence"],
-            "t": dt.datetime.now(dt.timezone.utc).isoformat(),
+            #: THE SETTLEMENT DAY, not the processing day (live 2026-12-04:
+            #: 15 rows settled on 11-16, 11-21 and 12-03 were booked late
+            #: and all stamped 12-04, adding +$2.37 of old P&L to that day's
+            #: loss room). Every daily reader keys on `t`; a caller that knows
+            #: when the venue settled the market passes it, and the time of
+            #: booking is kept beside it as `booked_at`.
+            "t": settled_at or _now_iso,
+            "booked_at": _now_iso,
             "yes_value": str(v), "settlement_pnl": str(pnl),
             "resolution_source": (dict(resolution).get("source")
                                   if isinstance(resolution, Mapping)

@@ -1404,6 +1404,7 @@ class Runner:
         self.clock = clock
         self.store = LX.InventoryStore(os.path.join(root, "inventory.json"))
         repair_orphaned_keys(self.store)
+        redate_btc5m_discovery_rows(self.store)
         repair_ledger_from_venue(self.store)
         # settlement deltas for markets already retired. Separate from
         # the repair above because it must never re-settle a market.
@@ -6860,6 +6861,12 @@ class Runner:
         url = str(os.getenv(BTC5M_FILLS_URL_ENV, "")).strip()
         if not url:
             return
+        floor = LX.btc5m_settle_floor_day()
+        if floor is None:
+            #: no floor, no booking (live 2026-12-04: the feed holds every
+            #: order back to November and all of it was booked into one day)
+            self.stats["btc5m_discovery_no_floor"] += 1
+            return
         if self.now_t - getattr(self, "_btc5m_discovery_at", 0.0) \
                 < SETTLEMENT_POLL_S:
             return
@@ -6889,6 +6896,11 @@ class Runner:
                        and LX.ORIGIN.ledger_owner_of_market(o.get("market"))
                        == LX.ORIGIN.BTC5M
                        and filled(o)
+                       and LX.btc5m_window_end_utc(o.get("market"))
+                       is not None
+                       and LX.btc5m_window_end_utc(o.get("market")
+                                                   ).strftime("%Y-%m-%d")
+                       >= floor
                        and str(o.get("market")) not in retired
                        and str(o.get("market")) not in held})
         reads_left = BTC5M_DISCOVERY_CAP
@@ -13739,6 +13751,69 @@ def repair_ledger_from_venue(store) -> Optional[Dict[str, Any]]:
         emit("L5_LIVE_LEDGER_REPAIRED", rec)
         out.append(rec)
     return {"repairs": out} if out else None
+
+
+#: ONE-TIME settlement-day correction (live 2026-12-04 02:05:55-02:08:01Z).
+#: BTC5m discovery booked these 18 rows with no date floor and stamped them
+#: 2026-12-04; each moves to the time its window ended. P&L is unchanged
+#: (sum +2.3549, lifetime unchanged). Applied at start-up ONLY when
+#: L5_BTC5M_REDATE_APPROVED names this id. Evidence: every order read
+#: FILLED from /v1/order at booking; the venue activity walk of 12-04
+#: 00:42Z lists the 11-16 0450/0540/0620/0635/0650 windows UNBOOKED at
+#: +0.34 each; all settled after the last cash re-anchor (11-16 00:58Z).
+BTC5M_REDATE_ID = "btc5m-discovery-settlement-day-20261204"
+BTC5M_REDATE_APPROVED_ENV = "L5_BTC5M_REDATE_APPROVED"
+BTC5M_REDATE_BOOKED_DAY = "2026-12-04"
+BTC5M_REDATE_ROWS = [
+        {"market": "cpc-btc-updown-5m-2026-12-03-2255z", "settlement_pnl": "-0.011300",
+         "settled_at": "2026-12-03T23:00:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-12-03-2250z", "settlement_pnl": "-0.011900",
+         "settled_at": "2026-12-03T22:55:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-12-03-2245z", "settlement_pnl": "0.006600",
+         "settled_at": "2026-12-03T22:50:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-12-03-2005z", "settlement_pnl": "0.002400",
+         "settled_at": "2026-12-03T20:10:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-11-21-1915z", "settlement_pnl": "-0.050900",
+         "settled_at": "2026-11-21T19:20:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-11-16-1205z", "settlement_pnl": "-0.1600",
+         "settled_at": "2026-11-16T12:10:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-11-16-1200z", "settlement_pnl": "-0.1600",
+         "settled_at": "2026-11-16T12:05:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-11-16-0650z", "settlement_pnl": "0.3400",
+         "settled_at": "2026-11-16T06:55:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-11-16-0635z", "settlement_pnl": "0.3400",
+         "settled_at": "2026-11-16T06:40:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-11-16-0620z", "settlement_pnl": "0.3400",
+         "settled_at": "2026-11-16T06:25:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-11-16-0610z", "settlement_pnl": "-0.1600",
+         "settled_at": "2026-11-16T06:15:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-11-16-0600z", "settlement_pnl": "-0.1600",
+         "settled_at": "2026-11-16T06:05:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-11-16-0555z", "settlement_pnl": "-0.1600",
+         "settled_at": "2026-11-16T06:00:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-11-16-0540z", "settlement_pnl": "0.3400",
+         "settled_at": "2026-11-16T05:45:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-11-16-0505z", "settlement_pnl": "1.8400",
+         "settled_at": "2026-11-16T05:10:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-11-16-0500z", "settlement_pnl": "-0.1600",
+         "settled_at": "2026-11-16T05:05:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-11-16-0455z", "settlement_pnl": "-0.1600",
+         "settled_at": "2026-11-16T05:00:00+00:00"},
+        {"market": "cpc-btc-updown-5m-2026-11-16-0450z", "settlement_pnl": "0.3400",
+         "settled_at": "2026-11-16T04:55:00+00:00"},
+]
+
+
+def redate_btc5m_discovery_rows(store) -> Optional[Dict[str, Any]]:
+    if (os.getenv(BTC5M_REDATE_APPROVED_ENV) or "").strip() \
+            != BTC5M_REDATE_ID:
+        return None
+    out = store.redate_settlement_rows(
+        correction_id=BTC5M_REDATE_ID,
+        rows=[dict(r, booked_day=BTC5M_REDATE_BOOKED_DAY)
+              for r in BTC5M_REDATE_ROWS])
+    emit("L5_LIVE_SETTLEMENT_REDATE", out)
+    return out
 
 
 def repair_orphaned_keys(store) -> Optional[Dict[str, Any]]:

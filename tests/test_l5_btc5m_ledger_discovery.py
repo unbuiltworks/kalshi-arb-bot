@@ -15,12 +15,15 @@ from src import l5_venue_cost_attestation as VCA
 from tests.test_l5_sports_feed_settlement import venue_orders, res
 
 M = "cpc-btc-updown-5m-2026-12-03-2245z"
+#: a moment on the day M settled: its row is dated there, not today
+DAY_OF_M = dt.datetime(2026, 12, 3, 23, 0, tzinfo=dt.timezone.utc).timestamp()
 
 
 @pytest.fixture(autouse=True)
 def _env(monkeypatch):
     monkeypatch.setattr(VCA, "SETTLE_AGE_S", 0.0)
     monkeypatch.delenv(LX.InventoryStore.ACCEPT_BOUND_ENV, raising=False)
+    monkeypatch.setenv(LX.BTC5M_SETTLE_FLOOR_ENV, "2026-12-03")
 
 
 def now():
@@ -71,7 +74,7 @@ def test_books_every_shape_once(tmp_path, rows, yes, pnl):
     assert D(str(r["settlement_pnl"])) == D(pnl)
     assert r["origin"] == "BTC5M"
     # the published day results the BTC5m reconciliation reads
-    assert D(s.retired_results_current_utc_day()[M]) == D(pnl)
+    assert D(s.retired_results_current_utc_day(now=DAY_OF_M)[M]) == D(pnl)
     # idempotent: a second pass books nothing more
     again = go(s, rows, yes)
     assert again["retired"] is False and again["reason"] == "ALREADY_RETIRED"
@@ -219,7 +222,7 @@ def test_hook_books_once_and_waits_for_settlement(tmp_path, served,
     h.now_t += R.SETTLEMENT_POLL_S + 1
     done = _T(UP_HEAVY, yes="0")
     h.discover_btc5m_settlements(done)
-    assert D(h.store.retired_results_current_utc_day()[M]) == D("-0.0220")
+    assert D(h.store.retired_results_current_utc_day(now=DAY_OF_M)[M]) == D("-0.0220")
     assert h.accounted == [M]
     h.now_t += R.SETTLEMENT_POLL_S + 1
     h.discover_btc5m_settlements(done)             # retired: not a candidate
@@ -269,3 +272,154 @@ def test_discovery_on_never_touches_a_sports_market(tmp_path, served,
     h.discover_btc5m_settlements(t)
     assert t.reads == 0
     assert not (h.store.state.get("retired_markets") or {})
+
+
+# ------------------------------------------- floor, settlement day, backfill
+OLD = "cpc-btc-updown-5m-2026-11-16-0505z"
+
+
+def go_m(s, market, rows, yes):
+    return s.settle_from_sibling_feed(
+        market, yes_value=D(yes), resolution=res(market, yes),
+        feed=feed(rows, market), venue_orders=venue_orders(rows, market),
+        venue_net=None, owner=LX.ORIGIN.BTC5M)
+
+
+def test_unset_floor_books_nothing(tmp_path, monkeypatch):
+    monkeypatch.delenv(LX.BTC5M_SETTLE_FLOOR_ENV)
+    s = store(tmp_path)
+    assert go(s, MATCHED, "1")["reason"] == "NO_SETTLEMENT_FLOOR"
+    assert not s.state.get("retired_markets")
+
+
+@pytest.mark.parametrize("bad", ["", "yesterday", "2026-13-01"])
+def test_unreadable_floor_books_nothing(tmp_path, monkeypatch, bad):
+    monkeypatch.setenv(LX.BTC5M_SETTLE_FLOOR_ENV, bad)
+    assert go(store(tmp_path), MATCHED, "1")["reason"] == \
+        "NO_SETTLEMENT_FLOOR"
+
+
+def test_market_before_the_floor_is_refused(tmp_path):
+    s = store(tmp_path)
+    out = go_m(s, OLD, MATCHED, "1")
+    assert out["reason"] == "BEFORE_SETTLEMENT_FLOOR"
+    assert not s.state.get("retired_markets")
+
+
+def test_row_is_dated_by_its_window_not_by_today(tmp_path):
+    s = store(tmp_path)
+    assert go(s, UP_HEAVY, "1")["retired"]
+    row = s.state["retired_markets"][M]
+    assert row["t"].startswith("2026-12-03T22:50:00")      # window end
+    assert row["booked_at"][:10] == now().strftime("%Y-%m-%d")
+    assert s.realized_current_utc_day() == D(0)            # today untouched
+    assert s.retired_results_current_utc_day() == {}
+    day = dt.datetime(2026, 12, 3, 23, 0, tzinfo=dt.timezone.utc)
+    assert s.realized_current_utc_day(now=day.timestamp()) == D("0.0380")
+
+
+def test_historical_backfill_lands_on_its_own_day(tmp_path, monkeypatch):
+    monkeypatch.setenv(LX.BTC5M_SETTLE_FLOOR_ENV, "2026-11-16")
+    s = store(tmp_path)
+    before = s.realized_today()
+    out = go_m(s, OLD, [("D1", "NO", "2", "0.08")], "0")
+    assert out["retired"]
+    assert D(s.state["retired_markets"][OLD]["settlement_pnl"]) == \
+        D("1.84")
+    assert s.state["retired_markets"][OLD]["t"].startswith(
+        "2026-11-16T05:10:00")
+    assert s.realized_today() - before == D("1.84")        # lifetime: kept
+    assert s.realized_current_utc_day() == D(0)            # today: not
+    nov16 = dt.datetime(2026, 11, 16, 12, tzinfo=dt.timezone.utc)
+    assert s.realized_current_utc_day(now=nov16.timestamp()) == D("1.84")
+
+
+def test_settled_inside_the_last_cash_anchor_is_refused(tmp_path,
+                                                        monkeypatch):
+    """The cash anchor already holds the result: booking it again would
+    count it twice."""
+    monkeypatch.setenv(LX.BTC5M_SETTLE_FLOOR_ENV, "2026-11-16")
+    s = store(tmp_path)
+    s.state["accounting_rebase_log"] = [{"t": "2026-11-16T06:00:00+00:00"}]
+    out = go_m(s, OLD, [("D1", "NO", "2", "0.08")], "0")
+    assert out["reason"] == "SETTLED_BEFORE_THE_LAST_REBASE"
+    s.state["accounting_rebase_log"] = [{"t": "2026-11-16T00:58:25+00:00"}]
+    assert go_m(s, OLD, [("D1", "NO", "2", "0.08")], "0")["retired"]
+
+
+def test_unreadable_rebase_log_refuses(tmp_path, monkeypatch):
+    s = store(tmp_path)
+    s.state["accounting_rebase_log"] = [{"nope": 1}]
+    assert go(s, MATCHED, "1")["reason"] == \
+        "SETTLED_BEFORE_THE_LAST_REBASE"
+
+
+def test_window_not_ended_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setenv(LX.BTC5M_SETTLE_FLOOR_ENV, "2026-01-01")
+    t = now() + dt.timedelta(minutes=10)
+    m = "cpc-btc-updown-5m-%s" % t.strftime("%Y-%m-%d-%H%Mz")
+    assert go_m(store(tmp_path), m, MATCHED, "1")["reason"] == \
+        "WINDOW_NOT_ENDED"
+
+
+def test_no_duplicate_across_restart_and_day_figures_stable(tmp_path):
+    s = store(tmp_path)
+    assert go(s, UP_HEAVY, "1")["retired"]
+    life = s.realized_today()
+    again = go(s, UP_HEAVY, "1")
+    assert again["reason"] == "ALREADY_RETIRED"
+    s2 = LX.InventoryStore(str(tmp_path / "inv.json"))     # restart
+    assert go(s2, UP_HEAVY, "1")["reason"] == "ALREADY_RETIRED"
+    assert s2.realized_today() == life
+    assert s2.state["retired_markets"][M]["t"].startswith(
+        "2026-12-03T22:50:00")
+    assert s2.realized_current_utc_day() == D(0)
+
+
+def test_retire_without_settled_at_still_stamps_now(tmp_path):
+    """Every other caller (sports, the ordinary sweep) is unchanged."""
+    s = store(tmp_path)
+    out = s.retire_settled_market(M, yes_value=D(1), resolution=res(M, "1"))
+    assert out["retired"]
+    row = s.state["retired_markets"][M]
+    assert row["t"][:10] == now().strftime("%Y-%m-%d") == row["booked_at"][:10]
+
+
+@pytest.mark.parametrize("bad", ["2026-12-03T22:50:00", "garbage",
+                                 "2999-01-01T00:00:00+00:00"])
+def test_retire_refuses_unreadable_settled_at(tmp_path, bad):
+    s = store(tmp_path)
+    out = s.retire_settled_market(M, yes_value=D(1), resolution=res(M, "1"),
+                                  settled_at=bad)
+    assert out["reason"] == "SETTLED_AT_UNREADABLE"
+    assert not s.state.get("retired_markets")
+
+
+def test_hook_without_floor_reads_nothing(tmp_path, served, monkeypatch):
+    monkeypatch.setenv(R.BTC5M_SETTLE_ENV, "1")
+    monkeypatch.delenv(LX.BTC5M_SETTLE_FLOOR_ENV)
+    served["doc"] = feed(UP_HEAVY)
+    h, t = _Hook(store(tmp_path)), _T(UP_HEAVY)
+    h.discover_btc5m_settlements(t)
+    assert t.reads == 0 and not h.store.state.get("retired_markets")
+
+
+def test_hook_never_reads_markets_before_the_floor(tmp_path, served,
+                                                   monkeypatch):
+    """Live 2026-12-04: the feed holds every order back to November."""
+    monkeypatch.setenv(R.BTC5M_SETTLE_ENV, "1")
+    doc = feed(UP_HEAVY)
+    for i in range(5):
+        m = "cpc-btc-updown-5m-2026-11-16-04%02dz" % (i * 5)
+        doc["orders"] += feed([("O%d" % i, "NO", "2", "0.08")], m)["orders"]
+    served["doc"] = doc
+    seen = []
+
+    class T2(_T):
+        def settlement(self, market):
+            seen.append(market)
+            return super().settlement(market)
+    h, t = _Hook(store(tmp_path)), T2(UP_HEAVY)
+    h.discover_btc5m_settlements(t)
+    assert seen == [M]
+    assert list(h.store.state["retired_markets"]) == [M]
