@@ -2848,6 +2848,7 @@ class Runner:
         t = self.transport
         if t is None:
             return
+        self.discover_btc5m_settlements(t)
         # WHAT IS DUE, before anything is read. The loop used to read as it
         # walked, so the number of venue reads one sweep could make was
         # whatever `markets_with_exposure` happened to return -- 86 of them
@@ -6833,6 +6834,108 @@ class Runner:
             "attested=False leaves the position at the $1 bound; the "
             "settlement below is unchanged by a refusal")))
         return out
+
+    def discover_btc5m_settlements(self, t: Any) -> None:
+        """BOOK EVERY SETTLED BTC5m MARKET, not only the ones a snapshot saw.
+
+        ROOT CAUSE (live 2026-12-03). This ledger learned of a 5-minute
+        market only when a periodic venue-position snapshot (~5 min apart)
+        happened to land while that market held a NET position: 2240z
+        (snapshot 22:45:06, settled 22:45:35) and 2300z (23:00:23) were
+        adopted and booked; 2245z, 2250z and 2255z filled, expired and
+        settled between snapshots and were never booked, so the BTC5m
+        lane's reconciliation stopped every later window. A fully matched
+        window has no net position at all and could never be seen.
+
+        Here the BTC5m ledger's own feed names its markets; each one with a
+        fill, in the BTC5m series, not held and not yet retired here, whose
+        settlement the venue has posted, is booked from that feed with
+        every filled order confirmed by OUR OWN /v1/order read, through
+        `InventoryStore.settle_from_sibling_feed(owner=BTC5M)` and the one
+        ordinary writer. Idempotent (ALREADY_RETIRED), paced, capped, and
+        OFF unless L5_BTC5M_SETTLE_FROM_FEED=1. Never raises into the
+        sweep; any refusal writes nothing and is retried next pass."""
+        if (os.getenv(BTC5M_SETTLE_ENV) or "").strip() != "1":
+            return
+        url = str(os.getenv(BTC5M_FILLS_URL_ENV, "")).strip()
+        if not url:
+            return
+        if self.now_t - getattr(self, "_btc5m_discovery_at", 0.0) \
+                < SETTLEMENT_POLL_S:
+            return
+        self._btc5m_discovery_at = self.now_t
+        try:
+            import urllib.request as _ur
+            with _ur.urlopen(url, timeout=3.0) as r:           # noqa: S310
+                doc = json.loads(r.read().decode("utf-8"))
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            self.stats["btc5m_discovery_feed_error"] += 1
+            return
+        if not isinstance(doc, Mapping) or doc.get("readable") is not True:
+            self.stats["btc5m_discovery_feed_unreadable"] += 1
+            return
+        retired = self.store.state.get("retired_markets") or {}
+        pos = self.store.state.get("positions") or {}
+        held = {str(k).rsplit("|", 1)[0] for k, q in pos.items()
+                if LX.finite_decimal(q) != 0}
+
+        def filled(o: Mapping[str, Any]) -> bool:
+            q = LX.finite_decimal(o.get("filled_qty"))
+            return q is not None and q > 0
+        cand = sorted({str(o.get("market")) for o in doc.get("orders") or ()
+                       if isinstance(o, Mapping)
+                       and LX.ORIGIN.ledger_owner_of_market(o.get("market"))
+                       == LX.ORIGIN.BTC5M
+                       and filled(o)
+                       and str(o.get("market")) not in retired
+                       and str(o.get("market")) not in held})
+        reads_left = BTC5M_DISCOVERY_CAP
+        #: newest first, and only a market actually read spends the cap, so
+        #: an old market refused every pass never starves a new one
+        for market in reversed(cand):
+            if reads_left <= 0:
+                break
+            if self.now_t - self.last_settlement_poll.get(market, 0.0) \
+                    < SETTLEMENT_POLL_S:
+                continue
+            self.last_settlement_poll[market] = self.now_t
+            reads_left -= 1
+            try:
+                rep = t.settlement(market)
+                if not rep.get("terminal"):
+                    continue
+                reads: Dict[str, Any] = {}
+                for o in doc.get("orders") or ():
+                    if isinstance(o, Mapping) and o.get("market") == market \
+                            and filled(o):
+                        vid = str(o.get("venue_order_id") or "").strip()
+                        if vid and vid not in reads:
+                            reads[vid] = t.order(vid)
+                out = self.store.settle_from_sibling_feed(
+                    market, yes_value=rep.get("settlement_px"),
+                    resolution=rep.get("resolution"), feed=doc,
+                    venue_orders=reads, venue_net=None,
+                    owner=LX.ORIGIN.BTC5M)
+            except BaseException as exc:                       # noqa: BLE001
+                if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                    raise
+                out = {"retired": False, "market": market,
+                       "reason": "DISCOVERY_FAILED:%s" % type(exc).__name__}
+            if out.get("retired"):
+                settled = dict(out, venue_state=rep.get("state"),
+                               cash_deployed=self.store.cash_deployed_usd(
+                                   market))
+                emit("L5_LIVE_SETTLED", settled)
+                self.emit_window_accounting(market, settlement=settled)
+            else:
+                self.stats["btc5m_discovery_refused:%s"
+                           % out.get("reason", "?")] += 1
+                emit("L5_BTC5M_DISCOVERY_REFUSED",
+                     {k: v for k, v in dict(out).items()
+                      if k in ("market", "reason", "venue_order_id",
+                               "venue_cum", "feed_qty", "age_s")})
 
     def settle_sports_from_feed(self, market: str, t: Any,
                                 rep: Mapping[str, Any]
@@ -13346,6 +13449,10 @@ HALT_URL_ENV = "L5_HALT_URL"
 #: the BTC5m service's read-only fills feed. Unset: 5-minute positions this
 #: ledger adopts stay at the $1 bound through settlement, as before.
 BTC5M_FILLS_URL_ENV = "L5_BTC5M_FILLS_URL"
+#: BTC5m settlement discovery from its own fills feed. OFF unless "1".
+BTC5M_SETTLE_ENV = "L5_BTC5M_SETTLE_FROM_FEED"
+#: at most this many discovered markets are read per sweep
+BTC5M_DISCOVERY_CAP = 3
 #: "0" disables the validation gates; anything else (including unset) is ON
 GATES_ENV = "L5_VALIDATION_GATES"
 

@@ -6153,9 +6153,12 @@ class InventoryStore:
                                  resolution: Optional[Mapping[str, Any]],
                                  feed: Any, venue_orders: Any,
                                  venue_net: Any,
-                                 now: Optional[dt.datetime] = None
+                                 now: Optional[dt.datetime] = None,
+                                 owner: str = ORIGIN.SPORTS
                                  ) -> Dict[str, Any]:
-        """Settle a SPORTS-controller market, held here at the $1 bound, on
+        """`owner=BTC5M` (2026-12-04): see BTC5M DISCOVERY below.
+
+        Settle a SPORTS-controller market, held here at the $1 bound, on
         the controller's own filled orders -- BEFORE it is booked at the
         bound and becomes an unresolved row. Every check below is required;
         any miss returns `{"retired": False, "fallback": True, ...}` and
@@ -6213,15 +6216,34 @@ class InventoryStore:
             market = canonical_market(market, doing="settling from a feed")
         except UnknownMarket:
             return no("MARKET_UNREADABLE")
-        owner = ORIGIN.ledger_owner_of_market(market)
-        if owner != ORIGIN.SPORTS:
-            return no("NOT_A_SPORTS_SERIES_MARKET")
+        #: BTC5M DISCOVERY (live 2026-12-03). This ledger learns of a
+        #: 5-minute market only from a venue position snapshot taken every
+        #: ~5 minutes; a market whose net position exists only between two
+        #: snapshots (2245z/2250z/2255z: filled, expired and settled between
+        #: 22:45:06 and 23:00:23) was never adopted, never retired and never
+        #: booked -- and a fully matched one never shows a net at all. With
+        #: owner=BTC5M the market must NOT be held here (a held one keeps
+        #: the attestation path); it is booked from the BTC5m ledger's own
+        #: filled orders, each confirmed by our own /v1/order read, through
+        #: the same writer, once (ALREADY_RETIRED).
+        if owner not in (ORIGIN.SPORTS, ORIGIN.BTC5M):
+            return no("OWNER_NOT_SUPPORTED")
+        discovered = owner == ORIGIN.BTC5M
+        if ORIGIN.ledger_owner_of_market(market) != owner:
+            return no("NOT_A_SPORTS_SERIES_MARKET" if not discovered
+                      else "NOT_THIS_OWNERS_SERIES")
         if (self.state.get("retired_markets") or {}).get(market):
             return no("ALREADY_RETIRED")
         unknown = sorted(str(k) for k in
                          (self.state.get("leg_cost_basis_unknown") or [])
                          if str(k).rsplit("|", 1)[0] == market)
-        if not unknown:
+        if discovered:
+            if unknown or any(
+                    finite_decimal(q) != 0 for k, q in
+                    (self.state.get("positions") or {}).items()
+                    if str(k).rsplit("|", 1)[0] == market):
+                return no("HELD_HERE_USE_ATTESTATION")
+        elif not unknown:
             return no("NOT_HELD_AT_THE_BOUND")
         if any(str(o.get("market")) == market for o in
                (self.state.get("live_orders") or {}).values()
@@ -6254,7 +6276,7 @@ class InventoryStore:
         # ---- the feed
         if not isinstance(feed, Mapping) or feed.get("readable") is not True:
             return no("FEED_NOT_READABLE")
-        if str(feed.get("strategy") or "") != ORIGIN.SPORTS:
+        if str(feed.get("strategy") or "") != owner:
             return no("FEED_IS_ANOTHER_STRATEGYS")
         try:
             as_of = dt.datetime.fromisoformat(
@@ -6283,9 +6305,14 @@ class InventoryStore:
                 return no("FEED_SIDE_UNREADABLE", venue_order_id=vid)
             q = finite_decimal(o.get("filled_qty"))
             c = finite_decimal(o.get("filled_cost"))
+            st = str(o.get("state") or "").strip().upper()
+            if discovered and q == 0 and st in ("FILLED", "CANCELLED"):
+                #: a terminal order that never filled adds nothing
+                continue
             if q is None or c is None or q <= 0 or c < 0:
                 return no("FEED_NUMBERS_UNREADABLE", venue_order_id=vid)
-            if str(o.get("state") or "").strip().upper() != "CLOSED":
+            if st not in (("FILLED", "CANCELLED") if discovered
+                          else ("CLOSED",)):
                 # a resting order can still fill: a fill not yet in either
                 # record is exactly what this form cannot see
                 return no("FEED_ORDER_STILL_OPEN", venue_order_id=vid)
@@ -6347,9 +6374,15 @@ class InventoryStore:
                           "commission": str(comm),
                           "venue_state": prog["state"]}
         net = finite_decimal(venue_net)
-        if net is None:
+        if discovered and venue_net is None:
+            #: an expired 5-minute market has no venue position left to
+            #: read (the venue drops it before settlement is posted); the
+            #: evidence is then every order's own venue row above, and the
+            #: activity walk confirms the row trade by trade later
+            pass
+        elif net is None:
             return no("VENUE_NET_UNREADABLE")
-        if legs[UP]["qty"] - legs[DOWN]["qty"] != net:
+        elif legs[UP]["qty"] - legs[DOWN]["qty"] != net:
             # a fill in this market that is not in the feed (manual,
             # foreign or late) moves the venue's net away from the feed's
             return no("VENUE_NET_NE_FEED_NET", venue_net=str(net),
@@ -6398,7 +6431,7 @@ class InventoryStore:
             (self.state.get("risk_floor_usd") or {}).pop(market, None)
             self.state.setdefault("other_strategy_cost_attested", {})[
                 market] = {"t": now.isoformat(), "market": market,
-                           "origin": ORIGIN.SPORTS,
+                           "origin": owner,
                            "source": self.SIBLING_FEED_SETTLEMENT,
                            "orders": sorted(mine)}
             out = self.retire_settled_market(market, yes_value=v,
@@ -6415,12 +6448,12 @@ class InventoryStore:
         fees_total = legs[UP]["fees"] + legs[DOWN]["fees"]
         evidence = {
             "form": self.SIBLING_FEED_SETTLEMENT,
-            "strategy": ORIGIN.SPORTS,
+            "strategy": owner,
             "feed_as_of_utc": str(feed.get("as_of_utc")),
             "feed_age_s": round(age, 3),
             "venue_order_ids": sorted(mine),
             "venue_order_reads": reads,
-            "venue_net": str(net),
+            "venue_net": None if net is None else str(net),
             "legs": {s: {k: str(x) for k, x in legs[s].items()}
                      for s in (UP, DOWN) if legs[s]["qty"] > 0},
             "fees_usd_in_pnl": str(fees_total),
@@ -6437,7 +6470,7 @@ class InventoryStore:
         }
         row["pnl_provenance"] = self.SIBLING_FEED_SETTLEMENT
         row["cost_provenance"] = self.SIBLING_FEED_SETTLEMENT
-        row["origin"] = ORIGIN.SPORTS
+        row["origin"] = owner
         row["origin_cost_basis"] = ORIGIN.BASIS_AUTHENTICATED
         row["origin_evidence"] = ORIGIN.EVIDENCE_SIBLING_LEDGER
         row["fees_usd"] = str(fees_total)
