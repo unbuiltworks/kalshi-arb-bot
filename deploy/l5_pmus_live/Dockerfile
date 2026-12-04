@@ -186,6 +186,7 @@ COPY src/l5_pmus_auth_book.py src/l5_pmus_auth_book.py
 # wired. It is read-only and writes nothing.
 COPY src/l5_continuous_inventory.py src/l5_continuous_inventory.py
 COPY src/l5_cost_basis_audit.py src/l5_cost_basis_audit.py
+COPY src/l5_attest_ownership.py src/l5_attest_ownership.py
 # Lazily imported by Runner.maybe_attest_venue_costs on EVERY tick. Its import
 # is guarded (a failure keeps the $1 bound), so a missing COPY would not fail
 # the boot -- it would silently leave every adopted leg at the bound. Named
