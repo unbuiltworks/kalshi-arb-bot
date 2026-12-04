@@ -1323,6 +1323,168 @@ class IngestCursor:
                            "instead of discarding the feed page.")}
 
 
+
+#: FRESH VENUE POSITION READ (2026-12-04, 1510z). Bound on the one read.
+FRESH_POSITION_TIMEOUT_S = 5.0
+_FRESH_ORDER_KEYS = ("state", "cumQuantity", "leavesQuantity",
+                     "lastTransactTime", "updateTime")
+_FRESH_IDENTITY_KEYS = ("accountId", "account_id", "userId", "user_id")
+
+
+def _fresh_ts(v: Any) -> Optional[dt.datetime]:
+    """A venue timestamp (nanosecond Z form allowed), strictly, or None."""
+    if not isinstance(v, str) or not v.strip():
+        return None
+    x = v.strip().replace("Z", "+00:00")
+    if "." in x:
+        head, rest = x.split(".", 1)
+        i = 0
+        while i < len(rest) and rest[i].isdigit():
+            i += 1
+        x = head + "." + (rest[:i] + "000000")[:6] + rest[i:]
+    try:
+        t = dt.datetime.fromisoformat(x)
+    except ValueError:
+        return None
+    return t if t.tzinfo is not None else None
+
+
+def _fresh_fp(rows: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
+    out = {}
+    for vid, r in rows.items():
+        if not isinstance(r, Mapping):
+            return None
+        out[vid] = tuple(json.dumps(r.get(k), sort_keys=True, default=str)
+                         for k in _FRESH_ORDER_KEYS)
+    return out
+
+
+def fresh_btc5m_position(t: Any, market: str, fills: Any,
+                         rows: Mapping[str, Any]
+                         ) -> "tuple[Optional[Dict[str, Any]], Optional[str]]":
+    """ONE fresh read of OUR venue net position for `market`, or a reason.
+
+    Only for the BTC5m netted-form scope; the caller never asks for any
+    other market. Order of reads guards against a fill landing between
+    them: the feed orders were read by the caller (`rows`), then the ONE
+    position read (shared rate limiter, timeout-bounded), then every feed
+    order is read AGAIN and must be unchanged (state, cumQuantity,
+    leavesQuantity, lastTransactTime/updateTime). Anything moved, missing,
+    unreadable, foreign or stale refuses this attempt; the next sweep (and
+    the unchanged post-settlement attestor) retries as before.
+
+    Returns ({"UP","DOWN","evidence"}, None) with the venue NET as a
+    netted held position, or (None, REASON). A venue row absent counts as
+    net 0 only when gross UP == gross DOWN."""
+    from src.l5_live_execution import NETTED_FORM_MARKET_PREFIX
+    if not str(market).startswith(NETTED_FORM_MARKET_PREFIX):
+        return None, "FRESH_NOT_IN_SCOPE"
+    gross = {"UP": D(0), "DOWN": D(0)}
+    ids = []
+    for f in fills or ():
+        if not isinstance(f, Mapping) or f.get("market") not in (None,
+                                                                 market):
+            return None, "FRESH_FILL_ROW_UNREADABLE"
+        sd = str(f.get("side") or "").upper()
+        vid = str(f.get("venue_order_id") or "").strip()
+        if sd not in gross or not vid:
+            return None, "FRESH_FILL_ROW_UNREADABLE"
+        try:
+            gross[sd] += D(str(f.get("filled_qty") or 0))
+        except Exception:                                      # noqa: BLE001
+            return None, "FRESH_FILL_ROW_UNREADABLE"
+        ids.append(vid)
+    if not ids or any(not isinstance(rows.get(v), Mapping) for v in ids):
+        return None, "FRESH_ORDER_NOT_READ"
+    last_fill = None
+    for vid in ids:
+        r = rows[vid]
+        vm = r.get("marketSlug") or r.get("market_slug") or r.get("market")
+        if vm is None or str(vm) != market:
+            return None, "FRESH_ORDER_NOT_IN_MARKET:%s" % vid
+        try:
+            prog = LX.order_progress(r)
+        except Exception:                                      # noqa: BLE001
+            return None, "FRESH_ORDER_INCOHERENT:%s" % vid
+        if not prog["terminal"] or r.get("leavesQuantity") is None \
+                or prog["leaves_qty"] != 0:
+            return None, "FRESH_ORDER_NOT_TERMINAL:%s" % vid
+        cum = LX.venue_decimal(r.get("cumQuantity"))
+        if cum is None:
+            return None, "FRESH_ORDER_QTY_UNREADABLE:%s" % vid
+        if cum > 0:
+            ft = _fresh_ts(r.get("lastTransactTime") or r.get("updateTime"))
+            if ft is None:
+                return None, "FRESH_FILL_TIME_UNREADABLE:%s" % vid
+            last_fill = ft if last_fill is None else max(last_fill, ft)
+    before = _fresh_fp({v: rows[v] for v in ids})
+    # THE ONE POSITION READ: through the transport (shared limiter), in a
+    # worker so a hung connection cannot hold the settlement sweep.
+    import threading
+    box: Dict[str, Any] = {}
+
+    def _read() -> None:
+        try:
+            box["rows"] = t.positions()
+        except BaseException as exc:                           # noqa: BLE001
+            box["err"] = exc
+    th = threading.Thread(target=_read, daemon=True)
+    th.start()
+    th.join(FRESH_POSITION_TIMEOUT_S)
+    if th.is_alive():
+        return None, "FRESH_POSITION_TIMEOUT"
+    if "err" in box or not isinstance(box.get("rows"), list):
+        return None, "FRESH_POSITION_UNREADABLE"
+    mine = []
+    for p in box["rows"]:
+        if not isinstance(p, Mapping):
+            return None, "FRESH_POSITION_UNREADABLE"
+        pm = LX._first_key(p, LX.VENUE_POSITION_MARKET_KEYS)
+        if pm is None:
+            return None, "FRESH_POSITION_UNREADABLE"
+        if str(pm) == market:
+            mine.append(p)
+    # re-read every feed order: nothing may have moved across the read
+    after_rows = {}
+    for vid in ids:
+        try:
+            after_rows[vid] = t.order(vid)
+        except Exception:                                      # noqa: BLE001
+            return None, "FRESH_ORDER_REREAD_FAILED:%s" % vid
+    if _fresh_fp(after_rows) != before:
+        return None, "FRESH_ORDERS_CHANGED_ACROSS_READ"
+    ev: Dict[str, Any] = {"rows": len(mine),
+                          "last_fill_time": last_fill.isoformat()
+                          if last_fill else None}
+    if len(mine) > 1:
+        return None, "FRESH_POSITION_AMBIGUOUS"
+    if not mine:
+        if gross["UP"] != gross["DOWN"]:
+            return None, "FRESH_POSITION_ABSENT_BUT_GROSS_UNMATCHED"
+        ev["form"] = "ABSENT_ROW_MATCHED_GROSS"
+        return {"UP": "0", "DOWN": "0", "evidence": ev}, None
+    p = mine[0]
+    for k in _FRESH_IDENTITY_KEYS:
+        if k in p:
+            ours = getattr(t, "account_identity", None)
+            if not ours or str(p.get(k)) != str(ours):
+                return None, "FRESH_POSITION_NOT_OUR_ACCOUNT"
+    try:
+        row = LX.position_row(p)
+    except Exception:                                          # noqa: BLE001
+        return None, "FRESH_POSITION_UNREADABLE"
+    ut = _fresh_ts(p.get("updateTime"))
+    if ut is None:
+        return None, "FRESH_POSITION_TIME_UNREADABLE"
+    if last_fill is not None and ut < last_fill:
+        return None, "FRESH_POSITION_STALE"
+    q = D(row["qty"])
+    ev.update(form="VENUE_ROW", update_time=ut.isoformat(),
+              position_id=p.get("positionId"))
+    return ({"UP": str(q) if row["side"] == "UP" else "0",
+             "DOWN": str(q) if row["side"] == "DOWN" else "0",
+             "evidence": ev}, None)
+
 class Runner:
     def __init__(self, *, root: str, book: AB.AuthBook,
                  http: Optional[Any] = None, lam: D = MANIFEST_LAMBDA,
@@ -6837,6 +6999,23 @@ class Runner:
                   for sd in ("UP", "DOWN")}
             from src.l5_live_execution import NETTED_FORM_MARKET_PREFIX
             _in_scope = str(market).startswith(NETTED_FORM_MARKET_PREFIX)
+            # FRESH POSITION (2026-12-04, 1510z): when the held snapshot does
+            # not net to the gross fills, judge against ONE fresh venue read
+            # of this market instead of refusing on a stale snapshot. BTC5m
+            # only; any doubt leaves `fresh` None and the old refusal stands.
+            fresh = None
+            fresh_why = None
+            if _in_scope and net != _h["UP"] - _h["DOWN"]:
+                for vid in zero_ids:
+                    try:
+                        rows[vid] = t.order(vid)
+                    except Exception:                      # noqa: BLE001
+                        rows.pop(vid, None)
+                fresh, fresh_why = fresh_btc5m_position(
+                    t, market, fills, rows)
+                if fresh is not None:
+                    _h = {"UP": D(fresh["UP"]), "DOWN": D(fresh["DOWN"])}
+                    zero_ids = []
             if _in_scope and zero_ids and (_h["UP"] == 0 or _h["DOWN"] == 0) \
                     and net == _h["UP"] - _h["DOWN"]:
                 for vid in zero_ids:
@@ -6862,7 +7041,9 @@ class Runner:
             out = self.store.attest_other_strategy_cost(
                 market, fills, rows,
                 source="%s_LEDGER_FILLS_CONFIRMED_BY_VENUE_ORDER_READS"
-                       % owner, activity=activity)
+                       % owner, activity=activity, fresh_position=fresh)
+            if fresh_why is not None and isinstance(out, dict):
+                out = dict(out, fresh_position_refusal=fresh_why)
         except BaseException as exc:                           # noqa: BLE001
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise

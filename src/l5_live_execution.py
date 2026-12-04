@@ -6126,7 +6126,10 @@ class InventoryStore:
                                    venue_rows: Mapping[str, Any],
                                    *, source: str,
                                    activity: Optional[Mapping[str, Any]]
-                                   = None) -> Dict[str, Any]:
+                                   = None,
+                                   fresh_position: Optional[
+                                       Mapping[str, Any]] = None
+                                   ) -> Dict[str, Any]:
         """Replace the $1 bound on ANOTHER strategy's position with its real
         cost -- only when the evidence closes exactly. Otherwise nothing.
 
@@ -6184,6 +6187,26 @@ class InventoryStore:
         pos = self.state.get("positions") or {}
         held = {side: D(str(pos.get("%s|%s" % (market, side), 0)))
                 for side in (UP, DOWN)}
+        # FRESH VENUE POSITION (2026-12-04, 1510z). The held snapshot can be
+        # a mid-window read that a later fill (e.g. one landing while the
+        # other strategy cancelled) has since moved. `fresh_position` is
+        # the venue's net for THIS market read AFTER every feed order was
+        # terminal, bracketed by unchanged order re-reads (see the runner's
+        # `fresh_btc5m_position`). Honoured only for the netted-form scope;
+        # every other market (sports) ignores it and keeps the snapshot.
+        pos_snap = dict(held)
+        fresh = None
+        if isinstance(fresh_position, Mapping) and \
+                str(market).startswith(NETTED_FORM_MARKET_PREFIX):
+            try:
+                fresh = {side: D(str(fresh_position[side]))
+                         for side in (UP, DOWN)}
+            except Exception:                                  # noqa: BLE001
+                return no("FRESH_POSITION_UNREADABLE")
+            if fresh[UP] < 0 or fresh[DOWN] < 0 or \
+                    (fresh[UP] != 0 and fresh[DOWN] != 0):
+                return no("FRESH_POSITION_UNREADABLE")
+            held = fresh
         got = {UP: [D(0), D(0)], DOWN: [D(0), D(0)]}
         seen = set()
         owned: Dict[str, Any] = {}
@@ -6256,7 +6279,7 @@ class InventoryStore:
                           netted_refusal=why)
             netted = {side: str(held[side]) for side in (UP, DOWN)}
         lc = self.state.setdefault("leg_cost", {})
-        if netted is not None:
+        if netted is not None or fresh is not None:
             # book GROSS: settlement then redeems the matched part at $1 a
             # pair and the residual at the settlement value, separately.
             pos = self.state.setdefault("positions", {})
@@ -6270,7 +6293,7 @@ class InventoryStore:
                     lc.pop(k, None)
         for side in (UP, DOWN):
             k = "%s|%s" % (market, side)
-            if netted is None and held[side] > 0:
+            if netted is None and fresh is None and held[side] > 0:
                 lc[k] = str(got[side][1])
         self.state["leg_cost_basis_unknown"] = [
             k for k in (self.state.get("leg_cost_basis_unknown") or [])
@@ -6285,6 +6308,12 @@ class InventoryStore:
                "legs": {side: {"qty": str(got[side][0]),
                                "cost": str(got[side][1])}
                         for side in (UP, DOWN)}}
+        if fresh is not None:
+            rec["venue_position_fresh"] = dict(
+                {side: str(fresh[side]) for side in (UP, DOWN)},
+                stale_snapshot={side: str(pos_snap[side])
+                                for side in (UP, DOWN)},
+                evidence=dict(fresh_position.get("evidence") or {}))
         if netted is not None:
             rec["venue_netted_position"] = netted
             rec["form"] = "NETTED_POSITION_GROSS_FILLS"
