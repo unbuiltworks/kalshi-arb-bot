@@ -86,8 +86,8 @@ At coefficient 0.07 (pessimistic): A +0.0372, C +0.0307, D +0.0904, D' +0.1004, 
 
 | window | winner | A actual | D' | Δ | D' replans | note |
 |---|---|---|---|---|---|---|
-| 1405z | UP | +0.0123 | −0.0049 | −0.0172 | 3 | hold steps dropped profitable legacy legs |
-| 1505z | DOWN | −0.0098 | −0.0192 | −0.0094 | 3 | completion captured; later legacy adds (kept, as in A) lost |
+| 1405z | UP | +0.0123 | −0.0049 | −0.0172 | 3 | 3 live orders cancelled for replan, 2 held placements; legacy accumulation diverged |
+| 1505z | DOWN | −0.0098 | −0.0192 | −0.0094 | 3 | completion captured, yet net worse than A and D (path differs after the 3 cancels) |
 | 1510z | UP | +0.0225 | +0.0387 | +0.0162 | 1 | |
 | 1515z | UP | −0.0021 | −0.0021 | 0 | 0 | |
 | 1520z | DOWN | +0.0510 | +0.0510 | 0 | 1 | |
@@ -97,7 +97,7 @@ At coefficient 0.07 (pessimistic): A +0.0372, C +0.0307, D +0.0904, D' +0.1004, 
 | 1540z | UP | +0.0118 | −0.0016 | −0.0134 | 1 | |
 | 1545z | DOWN | −0.0448 | −0.0448 | 0 | 0 | single-leg trend loss |
 | 1550z | UP | −0.0459 | −0.0459 | 0 | 0 | single-leg trend loss |
-| 1555z | DOWN | +0.0006 | +0.0312 | +0.0306 | 0 | gain from the fee-floor/slippage-priced completion, not from the replan |
+| 1555z | DOWN | +0.0006 | +0.0312 | +0.0306 | 0 | no replan; its taker completion replaced 3 live light-side fills that settled losing (D replaced 2) |
 | 1600z | UP | +0.0009 | +0.0041 | +0.0032 | 1 | |
 | 1605z | UP | +0.0263 | +0.0281 | +0.0018 | 0 | |
 | 1610z | UP | +0.0268 | +0.0259 | −0.0009 | 0 | |
@@ -107,7 +107,7 @@ At coefficient 0.07 (pessimistic): A +0.0372, C +0.0307, D +0.0904, D' +0.1004, 
 | 1630z | DOWN | −0.0252 | −0.0252 | 0 | 0 | single leg |
 | 1635z | UP | +0.0057 | +0.0005 | −0.0052 | 2 | |
 | 1640z | DOWN | +0.0477 | +0.0477 | 0 | 0 | single leg, won |
-| 1645z | UP | +0.0068 | −0.0179 | −0.0247 | 5 | 5 hold cycles |
+| 1645z | UP | +0.0068 | −0.0179 | −0.0247 | 5 | 5 replans cancelled 6 live orders |
 | 1650z | UP | +0.0138 | +0.0177 | +0.0039 | 1 | |
 | 1655z | DOWN | +0.0259 | +0.0734 | +0.0475 | 1 | |
 | 1700z | DOWN | −0.0138 | −0.0138 | 0 | 0 | |
