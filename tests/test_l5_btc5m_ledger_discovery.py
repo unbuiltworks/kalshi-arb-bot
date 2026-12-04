@@ -259,3 +259,13 @@ def test_a_refused_old_market_never_starves_new_ones(tmp_path, served,
     h._btc5m_discovery_at = 0.0
     h.discover_btc5m_settlements(t)
     assert seen == ms[::-1]                         # all six, newest first
+
+
+def test_discovery_on_never_touches_a_sports_market(tmp_path, served,
+                                                    monkeypatch):
+    monkeypatch.setenv(R.BTC5M_SETTLE_ENV, "1")
+    served["doc"] = feed(UP_HEAVY, "aec-nba-lac-dal-2026-11-26")
+    h, t = _Hook(store(tmp_path)), _T(UP_HEAVY)
+    h.discover_btc5m_settlements(t)
+    assert t.reads == 0
+    assert not (h.store.state.get("retired_markets") or {})

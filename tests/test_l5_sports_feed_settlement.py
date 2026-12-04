@@ -478,6 +478,10 @@ def runner_shell(store, monkeypatch, doc, orders, *, positions=(),
     sh.settle_sports_from_feed = lambda m, t, rep: \
         R.Runner.settle_sports_from_feed(sh, m, t, rep)
     sh.emit_window_accounting = lambda m, settlement=None: None
+    #: the REAL BTC5m discovery hook (off unless L5_BTC5M_SETTLE_FROM_FEED
+    #: is set): sports settlement must be unchanged with it in the sweep
+    sh.discover_btc5m_settlements = lambda t: \
+        R.Runner.discover_btc5m_settlements(sh, t)
     return sh, emitted
 
 
