@@ -35,7 +35,7 @@
 | 9 | `pmus_l5_payoff.buy_plan` HOLD `negative_edge_not_a_hedge` (seen as `PAYOFF_NO_QUANTITY` at 1505z 15:07:33-43) | mid-edge test refuses completions bought above mid | The whole-position completion bypasses it; its admission is worst >= margin after fees. |
 
 
-Generated 2026-12-04T15:34Z from Railway logs (read-only).
+Generated 2026-12-04T15:56Z from Railway logs (read-only).
 
 ## Fidelity gate: variant A fill model vs venue order records
 
@@ -48,11 +48,16 @@ Generated 2026-12-04T15:34Z from Railway logs (read-only).
 | 1515z | 5 | 4 | 3 | 1/0/2/2 | 0/0/3/2 |
 | 1520z | 14 | 7 | 11 | 3/0/8/3 | 3/0/8/3 |
 | 1525z | 14 | 7 | 12 | 7/1/5/1 | 6/1/6/1 |
-| 1530z | 0 | 0 | 0 | 0/0/0/0 | 0/0/0/0 |
+| 1530z | 4 | 3 | 2 | 1/0/1/2 | 1/0/1/2 |
+| 1535z | 7 | 6 | 5 | 2/0/3/2 | 2/0/3/2 |
+| 1540z | 25 | 11 | 21 | 8/1/13/3 | 8/0/13/4 |
+| 1545z | 4 | 0 | 1 | 1/0/0/3 | 1/0/0/3 |
+| 1550z | 3 | 2 | 1 | 1/0/0/2 | 1/0/0/2 |
+| 1555z | 0 | 0 | 0 | 0/0/0/0 | 0/0/0/0 |
 
-- optimistic: match 64/108 = 59%; recall of real fills 43/81 = 53%
+- optimistic: match 89/151 = 59%; recall of real fills 56/111 = 50%
 
-- queue: match 56/108 = 52%; recall of real fills 33/81 = 41%
+- queue: match 82/151 = 54%; recall of real fills 46/111 = 41%
 
 ## Variant A replay vs venue (inventory and settlement)
 
@@ -65,87 +70,294 @@ Generated 2026-12-04T15:34Z from Railway logs (read-only).
 | 1515z | UP 0.05/0.048500 DN 0.31/0.003600 | UP 0.05/0.048500 DN 0.31/0.003600 | -0.0021 | -0.002100 | 0 |
 | 1520z | UP 0.45/0.104800 DN 0.45/0.294200 | UP 0.45/0.104800 DN 0.45/0.294200 | +0.0510 | None | 0 |
 | 1525z | UP 0.32/0.097200 DN 0.23/0.141700 | UP 0.32/0.097200 DN 0.23/0.141700 | -0.0089 | -0.008900 | 0 |
-| 1530z | UP 0.08/0.030400 DN 0/0 | UP None/None DN None/None | -0.0304 | None | 0 |
+| 1530z | UP 0.08/0.030400 DN 0.08/0.0464 | UP 0.08/0.030400 DN 0.08/0.046400 | +0.0032 | 0.003200 | 1 |
+| 1535z | UP 0.09/0.066800 DN 0.11/0.021800 | UP 0.09/0.066800 DN 0.11/0.021800 | +0.0014 | 0.001400 | 0 |
+| 1540z | UP 0.30/0.193300 DN 0.41/0.093400 | UP 0.30/0.193300 DN 0.41/0.093400 | +0.0133 | 0.013300 | 0 |
+| 1545z | UP 0.07/0.044800 DN 0/0 | UP 0.07/0.044800 DN 0/0 | -0.0448 | -0.044800 | 0 |
+| 1550z | UP 0/0 DN 0.09/0.045900 | UP 0/0 DN 0.09/0.045900 | -0.0459 | None | 0 |
+| 1555z | UP 0.15/0.089100 DN 0.18/0.064500 | UP None/None DN None/None | -0.0036 | None | 0 |
 
 ### Aggregate, taker fee coef 0.095
 
 | variant | P&L (settle, after modelled fees) | residual losses | losing win. | worst win. | win/win est/kept/lost (by t<=270) | fills (cf) | P&L from cf fills | capital $ | qty bought | worst-case exposure |
 |---|---|---|---|---|---|---|---|---|---|---|
-| A/pessimistic | +0.0369 | -0.0512 | 4/8 | -0.0304 | 6/3/3 (2) | 82 (0) | +0.0000 | 1.7731 | 4.19 | -0.0497 |
-| B/pessimistic **UNDER-TRADES** | -0.0104 | -0.0304 | 1/8 | -0.0304 | 5/5/0 (5) | 11 (0) | +0.0000 | 0.3804 | 0.82 | -0.0497 |
-| B/queue **UNDER-TRADES** | -0.0196 | -0.0304 | 1/8 | -0.0304 | 5/5/0 (5) | 16 (1) | -0.0090 | 0.4296 | 1.02 | -0.0497 |
-| B/optimistic **UNDER-TRADES** | -0.0196 | -0.0304 | 1/8 | -0.0304 | 5/5/0 (5) | 16 (1) | -0.0090 | 0.4296 | 1.02 | -0.0497 |
-| C/pessimistic | +0.0338 | -0.0304 | 1/8 | -0.0304 | 5/4/1 (4) | 58 (4) | -0.0033 | 1.0762 | 2.37 | -0.0497 |
-| C/queue | +0.0135 | -0.0456 | 2/8 | -0.0304 | 5/4/1 (4) | 68 (6) | -0.0132 | 1.2165 | 2.71 | -0.0497 |
-| C/optimistic | +0.0135 | -0.0456 | 2/8 | -0.0304 | 5/4/1 (4) | 68 (6) | -0.0132 | 1.2165 | 2.71 | -0.0497 |
+| A/pessimistic | -0.0091 | -0.1151 | 6/13 | -0.0459 | 9/5/4 (4) | 117 (0) | +0.0000 | 2.4391 | 5.67 | -0.0497 |
+| B/pessimistic **UNDER-TRADES** | -0.0653 | -0.0907 | 2/13 | -0.0459 | 8/8/0 (8) | 22 (0) | +0.0000 | 0.7653 | 1.60 | -0.0497 |
+| B/queue **UNDER-TRADES** | -0.0745 | -0.0907 | 2/13 | -0.0459 | 8/8/0 (8) | 27 (1) | -0.0090 | 0.8145 | 1.80 | -0.0497 |
+| B/optimistic **UNDER-TRADES** | -0.0745 | -0.0907 | 2/13 | -0.0459 | 8/8/0 (8) | 27 (1) | -0.0090 | 0.8145 | 1.80 | -0.0497 |
+| C/pessimistic | -0.0228 | -0.0909 | 3/13 | -0.0459 | 8/6/2 (6) | 88 (8) | -0.0251 | 1.6728 | 3.69 | -0.0497 |
+| C/queue | -0.0425 | -0.1059 | 3/13 | -0.0459 | 8/7/1 (7) | 101 (12) | -0.0398 | 1.8325 | 4.08 | -0.0497 |
+| C/optimistic | -0.0425 | -0.1059 | 3/13 | -0.0459 | 8/7/1 (7) | 101 (12) | -0.0398 | 1.8325 | 4.08 | -0.0497 |
+| D/pessimistic | -0.0585 | -0.1215 | 7/13 | -0.0459 | 9/4/5 (4) | 120 (10) | -0.0849 | 2.4985 | 5.81 | -0.1249 |
+| D/queue | -0.0585 | -0.1215 | 7/13 | -0.0459 | 9/4/5 (4) | 120 (10) | -0.0849 | 2.4985 | 5.81 | -0.1249 |
+| D/optimistic | -0.0585 | -0.1215 | 7/13 | -0.0459 | 9/4/5 (4) | 120 (10) | -0.0849 | 2.4985 | 5.81 | -0.1249 |
 
 ### Aggregate, taker fee coef 0.07
 
 | variant | P&L (settle, after modelled fees) | residual losses | losing win. | worst win. | win/win est/kept/lost (by t<=270) | fills (cf) | P&L from cf fills | capital $ | qty bought | worst-case exposure |
 |---|---|---|---|---|---|---|---|---|---|---|
-| A/pessimistic | +0.0369 | -0.0512 | 4/8 | -0.0304 | 6/3/3 (2) | 82 (0) | +0.0000 | 1.7731 | 4.19 | -0.0497 |
-| B/pessimistic **UNDER-TRADES** | -0.0104 | -0.0304 | 1/8 | -0.0304 | 5/5/0 (5) | 11 (0) | +0.0000 | 0.3804 | 0.82 | -0.0497 |
-| B/queue **UNDER-TRADES** | -0.0196 | -0.0304 | 1/8 | -0.0304 | 5/5/0 (5) | 16 (1) | -0.0090 | 0.4296 | 1.02 | -0.0497 |
-| B/optimistic **UNDER-TRADES** | -0.0196 | -0.0304 | 1/8 | -0.0304 | 5/5/0 (5) | 16 (1) | -0.0090 | 0.4296 | 1.02 | -0.0497 |
-| C/pessimistic | +0.0342 | -0.0304 | 1/8 | -0.0304 | 5/4/1 (4) | 58 (4) | -0.0029 | 1.0758 | 2.37 | -0.0497 |
-| C/queue | +0.0140 | -0.0455 | 2/8 | -0.0304 | 5/4/1 (4) | 68 (6) | -0.0127 | 1.2160 | 2.71 | -0.0497 |
-| C/optimistic | +0.0140 | -0.0455 | 2/8 | -0.0304 | 5/4/1 (4) | 68 (6) | -0.0127 | 1.2160 | 2.71 | -0.0497 |
+| A/pessimistic | -0.0091 | -0.1151 | 6/13 | -0.0459 | 9/5/4 (4) | 117 (0) | +0.0000 | 2.4391 | 5.67 | -0.0497 |
+| B/pessimistic **UNDER-TRADES** | -0.0653 | -0.0907 | 2/13 | -0.0459 | 8/8/0 (8) | 22 (0) | +0.0000 | 0.7653 | 1.60 | -0.0497 |
+| B/queue **UNDER-TRADES** | -0.0745 | -0.0907 | 2/13 | -0.0459 | 8/8/0 (8) | 27 (1) | -0.0090 | 0.8145 | 1.80 | -0.0497 |
+| B/optimistic **UNDER-TRADES** | -0.0745 | -0.0907 | 2/13 | -0.0459 | 8/8/0 (8) | 27 (1) | -0.0090 | 0.8145 | 1.80 | -0.0497 |
+| C/pessimistic | -0.0200 | -0.0907 | 2/13 | -0.0459 | 8/7/1 (7) | 90 (10) | -0.0247 | 1.6800 | 3.71 | -0.0497 |
+| C/queue | -0.0425 | -0.1058 | 3/13 | -0.0459 | 8/7/1 (7) | 100 (12) | -0.0368 | 1.8225 | 4.06 | -0.0497 |
+| C/optimistic | -0.0425 | -0.1058 | 3/13 | -0.0459 | 8/7/1 (7) | 100 (12) | -0.0368 | 1.8225 | 4.06 | -0.0497 |
+| D/pessimistic | -0.0567 | -0.1210 | 7/13 | -0.0459 | 9/4/5 (4) | 120 (10) | -0.0831 | 2.4967 | 5.81 | -0.1249 |
+| D/queue | -0.0567 | -0.1210 | 7/13 | -0.0459 | 9/4/5 (4) | 120 (10) | -0.0831 | 2.4967 | 5.81 | -0.1249 |
+| D/optimistic | -0.0567 | -0.1210 | 7/13 | -0.0459 | 9/4/5 (4) | 120 (10) | -0.0831 | 2.4967 | 5.81 | -0.1249 |
 
 ## Per window (P&L after modelled fees)
 
-| window | winner (source) | blocked/unlogged s | A actual P&L | B pess | B queue | B opt | C pess | C queue | C opt | A fills | B fills | C fills (pess) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1405z | UP (last_recorded_mid) | 0.0 | +0.0124 | +0.0098 | +0.0006 | +0.0006 | +0.0015 | +0.0015 | +0.0015 | 15 | 2 | 14 |
-| 1410z | DOWN (last_recorded_mid) | 12.9 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | 0 | 0 | 0 |
-| 1505z | DOWN (venue_settlement_pnl) | 0.0 | -0.0098 | +0.0006 | +0.0006 | +0.0006 | +0.0052 | -0.0152 | -0.0152 | 15 | 2 | 3 |
-| 1510z | DOWN (last_recorded_mid) | 11.6 | +0.0247 | +0.0032 | +0.0032 | +0.0032 | +0.0395 | +0.0395 | +0.0395 | 25 | 2 | 22 |
-| 1515z | UP (venue_settlement_pnl) | 206.8 | -0.0021 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | 3 | 0 | 0 |
-| 1520z | DOWN (last_recorded_mid) | 0.0 | +0.0510 | +0.0036 | +0.0036 | +0.0036 | +0.0092 | +0.0092 | +0.0092 | 11 | 2 | 9 |
-| 1525z | DOWN (venue_settlement_pnl) | 20.2 | -0.0089 | +0.0028 | +0.0028 | +0.0028 | +0.0088 | +0.0088 | +0.0088 | 12 | 2 | 9 |
-| 1530z | DOWN (last_recorded_mid) | 170.8 | -0.0304 | -0.0304 | -0.0304 | -0.0304 | -0.0304 | -0.0304 | -0.0304 | 1 | 1 | 1 |
+| window | winner (source) | blocked/unlogged s | A actual P&L | B pess | B queue | B opt | C pess | C queue | C opt | D pess | D queue | D opt | A fills | B fills | C fills | D fills (pess) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1405z | UP (last_p_up=1.000@t267) | 0.0 | +0.0124 | +0.0098 | +0.0006 | +0.0006 | +0.0015 | +0.0015 | +0.0015 | +0.0051 | +0.0051 | +0.0051 | 15 | 2 | 14 | 13 |
+| 1410z | DOWN (last_recorded_mid) | 12.9 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | 0 | 0 | 0 | 0 |
+| 1505z | DOWN (venue_settlement_pnl) | 0.0 | -0.0098 | +0.0006 | +0.0006 | +0.0006 | +0.0052 | -0.0152 | -0.0152 | -0.0152 | -0.0152 | -0.0152 | 15 | 2 | 3 | 16 |
+| 1510z | UP (last_p_up=0.655@t270) | 11.6 | +0.0247 | +0.0032 | +0.0032 | +0.0032 | +0.0334 | +0.0312 | +0.0312 | +0.0023 | +0.0023 | +0.0023 | 25 | 2 | 19 | 26 |
+| 1515z | UP (venue_settlement_pnl) | 206.8 | -0.0021 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | +0.0000 | -0.0021 | -0.0021 | -0.0021 | 3 | 0 | 0 | 3 |
+| 1520z | DOWN (last_p_up=0.000@t269) | 0.0 | +0.0510 | +0.0036 | +0.0036 | +0.0036 | +0.0092 | +0.0092 | +0.0092 | +0.0510 | +0.0510 | +0.0510 | 11 | 2 | 9 | 11 |
+| 1525z | DOWN (venue_settlement_pnl) | 20.2 | -0.0089 | +0.0028 | +0.0028 | +0.0028 | +0.0088 | +0.0088 | +0.0088 | -0.0090 | -0.0090 | -0.0090 | 12 | 2 | 9 | 12 |
+| 1530z | DOWN (last_p_up=0.000@t269) | 170.8 | +0.0032 | +0.0032 | +0.0032 | +0.0032 | +0.0032 | +0.0032 | +0.0032 | +0.0032 | +0.0032 | +0.0032 | 2 | 2 | 2 | 2 |
+| 1535z | UP (venue_settlement_pnl) | 9.9 | +0.0014 | +0.0008 | +0.0008 | +0.0008 | +0.0014 | +0.0014 | +0.0014 | +0.0014 | +0.0014 | +0.0014 | 5 | 3 | 5 | 5 |
+| 1540z | UP (venue_settlement_pnl) | 1.7 | +0.0133 | +0.0005 | +0.0005 | +0.0005 | -0.0002 | +0.0026 | +0.0026 | -0.0009 | -0.0009 | -0.0009 | 21 | 3 | 21 | 24 |
+| 1545z | DOWN (venue_settlement_pnl) | 18.3 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | -0.0448 | 1 | 1 | 1 | 1 |
+| 1550z | UP (last_p_up=1.000@t266) | 0.0 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | -0.0459 | 1 | 1 | 1 | 1 |
+| 1555z | UP (last_recorded_mid) | 0.0 | -0.0036 | +0.0009 | +0.0009 | +0.0009 | +0.0054 | +0.0054 | +0.0054 | -0.0036 | -0.0036 | -0.0036 | 6 | 2 | 4 | 6 |
 
 ## Legacy orders refused by B/C (pessimistic)
 
 | variant | refusal | count |
 |---|---|---|
-| B | WIN_WIN_PROTECT | 69 |
+| B | WIN_WIN_PROTECT | 101 |
 | B | END_OF_WINDOW_NO_EXTEND | 12 |
 | B | REPLACED_BY_CF_COMPLETION | 11 |
-| C | PAIRED_LOSING_NO_DEEPEN | 12 |
+| C | PAIRED_LOSING_NO_DEEPEN | 16 |
+| C | REPLACED_BY_CF_COMPLETION | 13 |
 | C | END_OF_WINDOW_NO_EXTEND | 11 |
-| C | REPLACED_BY_CF_COMPLETION | 9 |
+| C | TRAJECTORY_DIP_EXCEEDED | 4 |
 | C | RECOVERY_NOT_CREDIBLE | 3 |
-| C | TRAJECTORY_DIP_EXCEEDED | 1 |
+| D | REPLACED_BY_CF_COMPLETION | 8 |
+
+## Time not available to trade (from step log)
+
+| window | late start s | gaps>15s s | after last step s | BOOK_UNUSABLE steps (s) | cancel-pending steps (s) | recoveries at cancel-pending (executable next step) |
+|---|---|---|---|---|---|---|
+| 1405z | 0 | 0 | 27.5 | 9 (46.8) | 8 (41.6) | 2 (1) |
+| 1410z | 17.7 | 0 | 271.9 | 0 (0.0) | 0 (0.0) | 0 (0) |
+| 1505z | 0 | 0 | 26.9 | 7 (36.4) | 5 (26.0) | 1 (0) |
+| 1510z | 16.4 | 0 | 24.9 | 0 (0.0) | 4 (20.8) | 0 (0) |
+| 1515z | 211.6 | 0 | 29.3 | 2 (10.4) | 2 (10.4) | 0 (0) |
+| 1520z | 3.7 | 0 | 25.5 | 13 (67.6) | 3 (15.6) | 0 (0) |
+| 1525z | 25.0 | 0 | 28.2 | 0 (0.0) | 1 (5.2) | 0 (0) |
+| 1530z | 15.2 | 167.4 | 26.0 | 7 (36.4) | 2 (10.4) | 0 (0) |
+| 1535z | 6.4 | 15.4 | 27.7 | 24 (124.8) | 1 (5.2) | 0 (0) |
+| 1540z | 6.5 | 0 | 26.0 | 6 (31.2) | 3 (15.6) | 1 (0) |
+| 1545z | 23.1 | 0 | 28.5 | 2 (10.4) | 1 (5.2) | 0 (0) |
+| 1550z | 1.1 | 0 | 28.5 | 12 (62.4) | 1 (5.2) | 0 (0) |
+| 1555z | 1.1 | 0 | 245.4 | 0 (0.0) | 1 (5.2) | 0 (0) |
+
+## Which of A's fills B/C refuse
+
+
+### C: live FILLED orders it would refuse
+
+| window | created | side | px | qty | refusal | settled contribution |
+|---|---|---|---|---|---|---|
+| 1405z | 14:05:30 | DOWN | 0.18 | 0.02 | REPLACED_BY_CF_COMPLETION | -0.0036 |
+| 1405z | 14:05:37 | DOWN | 0.17 | 0.11 | REPLACED_BY_CF_COMPLETION | -0.0187 |
+| 1405z | 14:05:42 | UP | 0.79 | 0.11 | PAIRED_LOSING_NO_DEEPEN | +0.0231 |
+| 1505z | 15:07:27 | DOWN | 0.73 | 0.02 | PAIRED_LOSING_NO_DEEPEN | +0.0054 |
+| 1505z | 15:07:43 | UP | 0.14 | 0.02 | REPLACED_BY_CF_COMPLETION | -0.0028 |
+| 1505z | 15:06:19 | DOWN | 0.70 | 0.02 | PAIRED_LOSING_NO_DEEPEN | +0.0060 |
+| 1505z | 15:05:11 | UP | 0.22 | 0.09 | RECOVERY_NOT_CREDIBLE | -0.0198 |
+| 1505z | 15:06:02 | DOWN | 0.71 | 0.05 | PAIRED_LOSING_NO_DEEPEN | +0.0145 |
+| 1505z | 15:06:25 | UP | 0.21 | 0.02 | REPLACED_BY_CF_COMPLETION | -0.0042 |
+| 1505z | 15:05:50 | UP | 0.35 | 0.05 | REPLACED_BY_CF_COMPLETION | -0.0175 |
+| 1505z | 15:06:59 | DOWN | 0.75 | 0.02 | PAIRED_LOSING_NO_DEEPEN | +0.0050 |
+| 1505z | 15:07:05 | DOWN | 0.71 | 0.06 | PAIRED_LOSING_NO_DEEPEN | +0.0174 |
+| 1505z | 15:08:13 | UP | 0.30 | 0.06 | REPLACED_BY_CF_COMPLETION | -0.0180 |
+| 1505z | 15:06:58 | UP | 0.24 | 0.08 | REPLACED_BY_CF_COMPLETION | -0.0192 |
+| 1505z | 15:05:18 | DOWN | 0.74 | 0.07 | PAIRED_LOSING_NO_DEEPEN | +0.0182 |
+| 1510z | 15:14:13 | DOWN | 0.56 | 0.01 | END_OF_WINDOW_NO_EXTEND | -0.0056 |
+| 1510z | 15:14:30 | DOWN | 0.50 | 0.08 | END_OF_WINDOW_NO_EXTEND | -0.0400 |
+| 1510z | 15:14:24 | UP | 0.63 | 0.03 | END_OF_WINDOW_NO_EXTEND | +0.0111 |
+| 1510z | 15:13:12 | UP | 0.65 | 0.03 | PAIRED_LOSING_NO_DEEPEN | +0.0105 |
+| 1510z | 15:13:05 | UP | 0.54 | 0.03 | PAIRED_LOSING_NO_DEEPEN | +0.0138 |
+| 1510z | 15:10:58 | UP | 0.35 | 0.02 | REPLACED_BY_CF_COMPLETION | +0.0130 |
+| 1510z | 15:14:19 | UP | 0.70 | 0.02 | END_OF_WINDOW_NO_EXTEND | +0.0060 |
+| 1510z | 15:13:00 | DOWN | 0.36 | 0.04 | REPLACED_BY_CF_COMPLETION | -0.0144 |
+| 1515z | 15:19:13 | UP | 0.97 | 0.05 | END_OF_WINDOW_NO_EXTEND | +0.0015 |
+| 1515z | 15:19:15 | DOWN | 0.02 | 0.05 | END_OF_WINDOW_NO_EXTEND | -0.0010 |
+| 1515z | 15:19:20 | DOWN | 0.01 | 0.26 | END_OF_WINDOW_NO_EXTEND | -0.0026 |
+| 1520z | 15:22:01 | DOWN | 0.72 | 0.22 | TRAJECTORY_DIP_EXCEEDED | +0.0616 |
+| 1520z | 15:21:54 | UP | 0.09 | 0.22 | RECOVERY_NOT_CREDIBLE | -0.0198 |
+| 1525z | 15:29:20 | UP | 0.21 | 0.09 | END_OF_WINDOW_NO_EXTEND | -0.0189 |
+| 1525z | 15:29:09 | DOWN | 0.70 | 0.02 | END_OF_WINDOW_NO_EXTEND | +0.0060 |
+| 1525z | 15:29:14 | UP | 0.24 | 0.02 | END_OF_WINDOW_NO_EXTEND | -0.0048 |
+| 1540z | 15:42:26 | UP | 0.86 | 0.02 | REPLACED_BY_CF_COMPLETION | +0.0028 |
+| 1540z | 15:42:38 | UP | 0.95 | 0.02 | REPLACED_BY_CF_COMPLETION | +0.0010 |
+| 1540z | 15:41:32 | DOWN | 0.30 | 0.02 | PAIRED_LOSING_NO_DEEPEN | -0.0060 |
+| 1540z | 15:42:08 | DOWN | 0.14 | 0.02 | PAIRED_LOSING_NO_DEEPEN | -0.0028 |
+
+C refuses 35 filled live orders; their settled contribution -0.0028 (profitable +0.2169, loss-making -0.2197). Note: a single leg's contribution depends on the winner; legs are complements, so per-leg sums are attribution, not a stand-alone P&L.
+
+### D: live FILLED orders it would refuse
+
+| window | created | side | px | qty | refusal | settled contribution |
+|---|---|---|---|---|---|---|
+| 1405z | 14:05:30 | DOWN | 0.18 | 0.02 | REPLACED_BY_CF_COMPLETION | -0.0036 |
+| 1405z | 14:05:37 | DOWN | 0.17 | 0.11 | REPLACED_BY_CF_COMPLETION | -0.0187 |
+| 1405z | 14:05:59 | DOWN | 0.18 | 0.02 | REPLACED_BY_CF_COMPLETION | -0.0036 |
+| 1405z | 14:06:42 | DOWN | 0.19 | 0.02 | REPLACED_BY_CF_COMPLETION | -0.0038 |
+| 1510z | 15:10:58 | UP | 0.35 | 0.02 | REPLACED_BY_CF_COMPLETION | +0.0130 |
+| 1510z | 15:13:00 | DOWN | 0.36 | 0.04 | REPLACED_BY_CF_COMPLETION | -0.0144 |
+| 1525z | 15:29:14 | UP | 0.24 | 0.02 | REPLACED_BY_CF_COMPLETION | -0.0048 |
+
+D refuses 7 filled live orders; their settled contribution -0.0359 (profitable +0.0130, loss-making -0.0489). Note: a single leg's contribution depends on the winner; legs are complements, so per-leg sums are attribution, not a stand-alone P&L.
+
+### B: live FILLED orders it would refuse
+
+| window | created | side | px | qty | refusal | settled contribution |
+|---|---|---|---|---|---|---|
+| 1405z | 14:07:38 | UP | 0.95 | 0.02 | WIN_WIN_PROTECT | +0.0010 |
+| 1405z | 14:05:30 | DOWN | 0.18 | 0.02 | REPLACED_BY_CF_COMPLETION | -0.0036 |
+| 1405z | 14:07:17 | DOWN | 0.05 | 0.02 | REPLACED_BY_CF_COMPLETION | -0.0010 |
+| 1405z | 14:05:37 | DOWN | 0.17 | 0.11 | REPLACED_BY_CF_COMPLETION | -0.0187 |
+| 1405z | 14:08:20 | DOWN | 0.02 | 0.08 | REPLACED_BY_CF_COMPLETION | -0.0016 |
+| 1405z | 14:05:35 | UP | 0.80 | 0.02 | WIN_WIN_PROTECT | +0.0040 |
+| 1405z | 14:05:59 | DOWN | 0.18 | 0.02 | REPLACED_BY_CF_COMPLETION | -0.0036 |
+| 1405z | 14:07:50 | DOWN | 0.14 | 0.02 | REPLACED_BY_CF_COMPLETION | -0.0028 |
+| 1405z | 14:05:58 | UP | 0.80 | 0.02 | WIN_WIN_PROTECT | +0.0040 |
+| 1405z | 14:05:42 | UP | 0.79 | 0.11 | WIN_WIN_PROTECT | +0.0231 |
+| 1405z | 14:07:00 | UP | 0.93 | 0.02 | WIN_WIN_PROTECT | +0.0014 |
+| 1405z | 14:06:42 | DOWN | 0.19 | 0.02 | REPLACED_BY_CF_COMPLETION | -0.0038 |
+| 1405z | 14:06:30 | UP | 0.79 | 0.02 | WIN_WIN_PROTECT | +0.0042 |
+| 1505z | 15:07:27 | DOWN | 0.73 | 0.02 | WIN_WIN_PROTECT | +0.0054 |
+| 1505z | 15:07:43 | UP | 0.14 | 0.02 | WIN_WIN_PROTECT | -0.0028 |
+| 1505z | 15:06:19 | DOWN | 0.70 | 0.02 | WIN_WIN_PROTECT | +0.0060 |
+| 1505z | 15:05:11 | UP | 0.22 | 0.09 | WIN_WIN_PROTECT | -0.0198 |
+| 1505z | 15:06:02 | DOWN | 0.71 | 0.05 | WIN_WIN_PROTECT | +0.0145 |
+| 1505z | 15:06:25 | UP | 0.21 | 0.02 | WIN_WIN_PROTECT | -0.0042 |
+| 1505z | 15:05:50 | UP | 0.35 | 0.05 | WIN_WIN_PROTECT | -0.0175 |
+| 1505z | 15:06:59 | DOWN | 0.75 | 0.02 | WIN_WIN_PROTECT | +0.0050 |
+| 1505z | 15:07:05 | DOWN | 0.71 | 0.06 | WIN_WIN_PROTECT | +0.0174 |
+| 1505z | 15:08:13 | UP | 0.30 | 0.06 | WIN_WIN_PROTECT | -0.0180 |
+| 1505z | 15:06:58 | UP | 0.24 | 0.08 | WIN_WIN_PROTECT | -0.0192 |
+| 1505z | 15:05:13 | DOWN | 0.77 | 0.02 | WIN_WIN_PROTECT | +0.0046 |
+| 1505z | 15:05:18 | DOWN | 0.74 | 0.07 | WIN_WIN_PROTECT | +0.0182 |
+| 1510z | 15:13:13 | DOWN | 0.36 | 0.03 | WIN_WIN_PROTECT | -0.0108 |
+| 1510z | 15:14:13 | DOWN | 0.56 | 0.01 | END_OF_WINDOW_NO_EXTEND | -0.0056 |
+| 1510z | 15:10:51 | DOWN | 0.67 | 0.02 | WIN_WIN_PROTECT | -0.0134 |
+| 1510z | 15:11:42 | DOWN | 0.62 | 0.04 | WIN_WIN_PROTECT | -0.0248 |
+| 1510z | 15:12:30 | DOWN | 0.57 | 0.02 | WIN_WIN_PROTECT | -0.0114 |
+| 1510z | 15:10:39 | DOWN | 0.71 | 0.02 | WIN_WIN_PROTECT | -0.0142 |
+| 1510z | 15:11:36 | DOWN | 0.67 | 0.02 | WIN_WIN_PROTECT | -0.0134 |
+| 1510z | 15:14:30 | DOWN | 0.50 | 0.08 | END_OF_WINDOW_NO_EXTEND | -0.0400 |
+| 1510z | 15:14:24 | UP | 0.63 | 0.03 | END_OF_WINDOW_NO_EXTEND | +0.0111 |
+| 1510z | 15:13:35 | DOWN | 0.19 | 0.05 | WIN_WIN_PROTECT | -0.0095 |
+| 1510z | 15:11:35 | UP | 0.31 | 0.06 | WIN_WIN_PROTECT | +0.0414 |
+| 1510z | 15:13:12 | UP | 0.65 | 0.03 | WIN_WIN_PROTECT | +0.0105 |
+| 1510z | 15:13:05 | UP | 0.54 | 0.03 | WIN_WIN_PROTECT | +0.0138 |
+| 1510z | 15:13:24 | UP | 0.67 | 0.02 | WIN_WIN_PROTECT | +0.0066 |
+| 1510z | 15:10:58 | UP | 0.35 | 0.02 | WIN_WIN_PROTECT | +0.0130 |
+| 1510z | 15:14:12 | UP | 0.42 | 0.04 | END_OF_WINDOW_NO_EXTEND | +0.0232 |
+| 1510z | 15:10:44 | DOWN | 0.61 | 0.05 | WIN_WIN_PROTECT | -0.0305 |
+| 1510z | 15:14:19 | UP | 0.70 | 0.02 | END_OF_WINDOW_NO_EXTEND | +0.0060 |
+| 1510z | 15:12:28 | UP | 0.42 | 0.04 | WIN_WIN_PROTECT | +0.0232 |
+| 1510z | 15:10:37 | UP | 0.28 | 0.07 | WIN_WIN_PROTECT | +0.0504 |
+| 1510z | 15:13:00 | DOWN | 0.36 | 0.04 | WIN_WIN_PROTECT | -0.0144 |
+| 1510z | 15:12:53 | UP | 0.49 | 0.04 | WIN_WIN_PROTECT | +0.0204 |
+| 1510z | 15:12:47 | DOWN | 0.60 | 0.02 | WIN_WIN_PROTECT | -0.0120 |
+| 1515z | 15:19:13 | UP | 0.97 | 0.05 | END_OF_WINDOW_NO_EXTEND | +0.0015 |
+| 1515z | 15:19:15 | DOWN | 0.02 | 0.05 | END_OF_WINDOW_NO_EXTEND | -0.0010 |
+| 1515z | 15:19:20 | DOWN | 0.01 | 0.26 | END_OF_WINDOW_NO_EXTEND | -0.0026 |
+| 1520z | 15:22:08 | DOWN | 0.74 | 0.01 | WIN_WIN_PROTECT | +0.0026 |
+| 1520z | 15:22:01 | DOWN | 0.72 | 0.22 | WIN_WIN_PROTECT | +0.0616 |
+| 1520z | 15:22:07 | UP | 0.23 | 0.08 | WIN_WIN_PROTECT | -0.0184 |
+| 1520z | 15:22:22 | DOWN | 0.78 | 0.02 | WIN_WIN_PROTECT | +0.0044 |
+| 1520z | 15:22:13 | DOWN | 0.72 | 0.07 | WIN_WIN_PROTECT | +0.0196 |
+| 1520z | 15:21:54 | UP | 0.09 | 0.22 | WIN_WIN_PROTECT | -0.0198 |
+| 1520z | 15:22:20 | UP | 0.21 | 0.02 | WIN_WIN_PROTECT | -0.0042 |
+| 1520z | 15:21:19 | UP | 0.48 | 0.04 | WIN_WIN_PROTECT | -0.0192 |
+| 1520z | 15:21:14 | DOWN | 0.48 | 0.04 | WIN_WIN_PROTECT | +0.0208 |
+| 1525z | 15:26:13 | UP | 0.32 | 0.06 | WIN_WIN_PROTECT | -0.0192 |
+| 1525z | 15:26:08 | DOWN | 0.57 | 0.05 | WIN_WIN_PROTECT | +0.0215 |
+| 1525z | 15:26:37 | DOWN | 0.60 | 0.03 | WIN_WIN_PROTECT | +0.0120 |
+| 1525z | 15:26:43 | UP | 0.35 | 0.03 | WIN_WIN_PROTECT | -0.0105 |
+| 1525z | 15:25:56 | UP | 0.40 | 0.05 | WIN_WIN_PROTECT | -0.0200 |
+| 1525z | 15:29:20 | UP | 0.21 | 0.09 | END_OF_WINDOW_NO_EXTEND | -0.0189 |
+| 1525z | 15:29:09 | DOWN | 0.70 | 0.02 | END_OF_WINDOW_NO_EXTEND | +0.0060 |
+| 1525z | 15:26:20 | DOWN | 0.61 | 0.04 | WIN_WIN_PROTECT | +0.0156 |
+| 1525z | 15:26:15 | DOWN | 0.67 | 0.02 | WIN_WIN_PROTECT | +0.0066 |
+| 1525z | 15:29:14 | UP | 0.24 | 0.02 | END_OF_WINDOW_NO_EXTEND | -0.0048 |
+| 1535z | 15:36:07 | DOWN | 0.08 | 0.02 | WIN_WIN_PROTECT | -0.0016 |
+| 1535z | 15:35:53 | UP | 0.89 | 0.02 | WIN_WIN_PROTECT | +0.0022 |
+| 1540z | 15:42:26 | UP | 0.86 | 0.02 | WIN_WIN_PROTECT | +0.0028 |
+| 1540z | 15:42:07 | UP | 0.85 | 0.02 | WIN_WIN_PROTECT | +0.0030 |
+| 1540z | 15:42:38 | UP | 0.95 | 0.02 | WIN_WIN_PROTECT | +0.0010 |
+| 1540z | 15:41:07 | DOWN | 0.33 | 0.03 | WIN_WIN_PROTECT | -0.0099 |
+| 1540z | 15:41:37 | UP | 0.64 | 0.03 | WIN_WIN_PROTECT | +0.0108 |
+| 1540z | 15:41:13 | UP | 0.76 | 0.02 | WIN_WIN_PROTECT | +0.0048 |
+| 1540z | 15:43:26 | DOWN | 0.01 | 0.11 | WIN_WIN_PROTECT | -0.0011 |
+| 1540z | 15:41:25 | DOWN | 0.32 | 0.02 | WIN_WIN_PROTECT | -0.0064 |
+| 1540z | 15:41:49 | DOWN | 0.21 | 0.03 | WIN_WIN_PROTECT | -0.0063 |
+| 1540z | 15:40:47 | DOWN | 0.37 | 0.03 | WIN_WIN_PROTECT | -0.0111 |
+| 1540z | 15:42:33 | DOWN | 0.10 | 0.02 | WIN_WIN_PROTECT | -0.0020 |
+| 1540z | 15:40:53 | UP | 0.51 | 0.03 | WIN_WIN_PROTECT | +0.0147 |
+| 1540z | 15:41:55 | UP | 0.83 | 0.02 | WIN_WIN_PROTECT | +0.0034 |
+| 1540z | 15:40:40 | UP | 0.56 | 0.03 | WIN_WIN_PROTECT | +0.0132 |
+| 1540z | 15:41:30 | UP | 0.69 | 0.02 | WIN_WIN_PROTECT | +0.0062 |
+| 1540z | 15:41:32 | DOWN | 0.30 | 0.02 | WIN_WIN_PROTECT | -0.0060 |
+| 1540z | 15:42:08 | DOWN | 0.14 | 0.02 | WIN_WIN_PROTECT | -0.0028 |
+| 1540z | 15:42:02 | DOWN | 0.14 | 0.02 | WIN_WIN_PROTECT | -0.0028 |
+
+B refuses 91 filled live orders; their settled contribution +0.0575 (profitable +0.5627, loss-making -0.5052). Note: a single leg's contribution depends on the winner; legs are complements, so per-leg sums are attribution, not a stand-alone P&L.
 
 ## Executable whole-position recoveries not taken by legacy (actual inventory)
 
-23 steps
+38 steps
 
-| window | utc | t s | side | exec ask | displayed own depth | qty | fee/sh | payoffs before (UP/DN) | after | legacy why | side refusals | supported by next recorded step |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1405z | 14:06:04 | 64.62 | DOWN | 0.2500 | 78.7000 | 0.02 | 0.0178 | 0.0186/-0.0014 | 0.0132/0.0132 | HEAVY_SIDE_BELOW_COST | {"DOWN": null, "UP": "HEAVY_SIDE_BELOW_COST"} | True |
-| 1405z | 14:06:09 | 69.79 | DOWN | 0.2500 | 1060.0000 | 0.02 | 0.0178 | 0.0186/-0.0014 | 0.0132/0.0132 | HEAVY_SIDE_BELOW_COST | {"DOWN": null, "UP": "HEAVY_SIDE_BELOW_COST"} | False |
-| 1405z | 14:06:15 | 74.91 | DOWN | 0.3100 | 19.5400 | 0.02 | 0.0203 | 0.0186/-0.0014 | 0.0120/0.0120 | HEAVY_SIDE_BELOW_COST | {"DOWN": null, "UP": "HEAVY_SIDE_BELOW_COST"} | True |
-| 1405z | 14:06:20 | 80.03 | DOWN | 0.2200 | 1162.0400 | 0.02 | 0.0163 | 0.0186/-0.0014 | 0.0139/0.0139 | PAYOFF_NO_QUANTITY | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | True |
-| 1405z | 14:06:25 | 85.16 | DOWN | 0.2200 | 1538.7600 | 0.02 | 0.0163 | 0.0186/-0.0014 | 0.0139/0.0139 | PAYOFF_NO_QUANTITY | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | True |
-| 1405z | 14:06:37 | 97.22 | DOWN | 0.2700 | 1137.1400 | 0.02 | 0.0187 | 0.0192/-0.0008 | 0.0134/0.0134 | REQUOTE_CANCEL_PENDING | {"DOWN": "REQUOTE_CANCEL_PENDING", "UP": "HEAVY_SIDE_BELOW_COST"} | True |
-| 1405z | 14:06:42 | 102.53 | DOWN | 0.2000 | 15.0000 | 0.02 | 0.0152 | 0.0192/-0.0008 | 0.0149/0.0149 | PAYOFF_NO_QUANTITY | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | True |
-| 1405z | 14:07:07 | 126.83 | DOWN | 0.0800 | 1137.0000 | 0.02 | 0.0070 | 0.0168/-0.0032 | 0.0151/0.0151 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | True |
-| 1405z | 14:07:12 | 132.12 | DOWN | 0.0500 | 1225.1900 | 0.02 | 0.0045 | 0.0168/-0.0032 | 0.0157/0.0157 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | True |
-| 1405z | 14:07:17 | 137.26 | DOWN | 0.0400 | 3264.8100 | 0.02 | 0.0036 | 0.0168/-0.0032 | 0.0159/0.0159 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | True |
-| 1405z | 14:07:45 | 165.26 | DOWN | 0.1000 | 15.0000 | 0.02 | 0.0086 | 0.0168/-0.0032 | 0.0146/0.0146 | REQUOTE_CANCEL_PENDING | {"DOWN": "REQUOTE_CANCEL_PENDING", "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | False |
-| 1405z | 14:07:50 | 170.52 | DOWN | 0.1500 | 1089.0500 | 0.02 | 0.0121 | 0.0168/-0.0032 | 0.0136/0.0136 | PAYOFF_NO_QUANTITY | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | True |
-| 1505z | 15:07:33 | 152.56 | UP | 0.2500 | 1194.4500 | 0.02 | 0.0178 | -0.009000/0.011000 | 0.0056/0.0056 | PAYOFF_NO_QUANTITY | {"DOWN": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge", "UP": null} | True |
-| 1505z | 15:07:38 | 158.07 | UP | 0.1900 | 1086.0000 | 0.02 | 0.0146 | -0.009000/0.011000 | 0.0069/0.0069 | PAYOFF_NO_QUANTITY | {"DOWN": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge", "UP": null} | True |
-| 1505z | 15:07:43 | 163.49 | UP | 0.1500 | 1057.4100 | 0.02 | 0.0121 | -0.009000/0.011000 | 0.0078/0.0078 | PAYOFF_NO_QUANTITY | {"DOWN": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge", "UP": null} | False |
-| 1505z | 15:08:20 | 200.32 | DOWN | 0.7600 | 162.0000 | 0.06 | 0.0173 | 0.050200/-0.009800 | 0.0036/0.0036 | REQUOTE_CANCEL_PENDING | {"DOWN": "REQUOTE_CANCEL_PENDING", "UP": "HEAVY_SIDE_BELOW_COST"} | False |
-| 1510z | 15:10:58 | 56.89 | UP | 0.3700 | 456.3400 | 0.01 | 0.0221 | -0.004500/0.015500 | 0.0016/0.0116 | PAYOFF_NO_QUANTITY | {"DOWN": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge", "UP": null} | False |
-| 1510z | 15:11:03 | 63.52 | UP | 0.4000 | 251.0000 | 0.01 | 0.0228 | -0.004500/0.015500 | 0.0013/0.0113 | HEAVY_SIDE_BELOW_COST | {"DOWN": "HEAVY_SIDE_BELOW_COST", "UP": null} | True |
-| 1510z | 15:13:00 | 179.67 | DOWN | 0.3500 | 265.6300 | 0.03 | 0.0216 | 0.031900/-0.008100 | 0.0208/0.0108 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | False |
-| 1510z | 15:13:29 | 209.75 | DOWN | 0.3800 | 363.6500 | 0.05 | 0.0224 | 0.039500/-0.010500 | 0.0194/0.0194 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | True |
-| 1510z | 15:13:35 | 214.9 | DOWN | 0.1800 | 28.0400 | 0.04 | 0.0140 | 0.039500/-0.010500 | 0.0317/0.0217 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | True |
-| 1525z | 15:26:03 | 62.64 | DOWN | 0.5500 | 531.8700 | 0.05 | 0.0235 | 0.032800/-0.017200 | 0.0041/0.0041 | PAYOFF_NO_QUANTITY | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | False |
-| 1525z | 15:29:14 | 254.26 | UP | 0.2300 | 80.0000 | 0.02 | 0.0168 | -0.005200/0.014800 | 0.0099/0.0099 | STRADDLE_COMPLETING_CROSS | {"DOWN": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge", "UP": null} | True |
+| window | utc | t s | side | exec ask | displayed own depth | qty | fee/sh | payoffs before (UP/DN) | after | legacy why | side refusals | legacy working on that side | legacy crossed | supported by next recorded step |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1405z | 14:06:04 | 64.62 | DOWN | 0.2500 | 78.7000 | 0.02 | 0.0178 | 0.0186/-0.0014 | 0.0132/0.0132 | HEAVY_SIDE_BELOW_COST | {"DOWN": null, "UP": "HEAVY_SIDE_BELOW_COST"} | 0.18 | False | True |
+| 1405z | 14:06:09 | 69.79 | DOWN | 0.2500 | 1060.0000 | 0.02 | 0.0178 | 0.0186/-0.0014 | 0.0132/0.0132 | HEAVY_SIDE_BELOW_COST | {"DOWN": null, "UP": "HEAVY_SIDE_BELOW_COST"} | 0.18 | False | False |
+| 1405z | 14:06:15 | 74.91 | DOWN | 0.3100 | 19.5400 | 0.02 | 0.0203 | 0.0186/-0.0014 | 0.0120/0.0120 | HEAVY_SIDE_BELOW_COST | {"DOWN": null, "UP": "HEAVY_SIDE_BELOW_COST"} | 0.18 | False | True |
+| 1405z | 14:06:20 | 80.03 | DOWN | 0.2200 | 1162.0400 | 0.02 | 0.0163 | 0.0186/-0.0014 | 0.0139/0.0139 | PAYOFF_NO_QUANTITY | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.18 | False | True |
+| 1405z | 14:06:25 | 85.16 | DOWN | 0.2200 | 1538.7600 | 0.02 | 0.0163 | 0.0186/-0.0014 | 0.0139/0.0139 | PAYOFF_NO_QUANTITY | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.18 | False | True |
+| 1405z | 14:06:37 | 97.22 | DOWN | 0.2700 | 1137.1400 | 0.02 | 0.0187 | 0.0192/-0.0008 | 0.0134/0.0134 | REQUOTE_CANCEL_PENDING | {"DOWN": "REQUOTE_CANCEL_PENDING", "UP": "HEAVY_SIDE_BELOW_COST"} | - | False | True |
+| 1405z | 14:06:42 | 102.53 | DOWN | 0.2000 | 15.0000 | 0.02 | 0.0152 | 0.0192/-0.0008 | 0.0149/0.0149 | PAYOFF_NO_QUANTITY | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.19 | False | True |
+| 1405z | 14:07:07 | 126.83 | DOWN | 0.0800 | 1137.0000 | 0.02 | 0.0070 | 0.0168/-0.0032 | 0.0151/0.0151 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | True |
+| 1405z | 14:07:12 | 132.12 | DOWN | 0.0500 | 1225.1900 | 0.02 | 0.0045 | 0.0168/-0.0032 | 0.0157/0.0157 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | True |
+| 1405z | 14:07:17 | 137.26 | DOWN | 0.0400 | 3264.8100 | 0.02 | 0.0036 | 0.0168/-0.0032 | 0.0159/0.0159 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.05 | True | True |
+| 1405z | 14:07:45 | 165.26 | DOWN | 0.1000 | 15.0000 | 0.02 | 0.0086 | 0.0168/-0.0032 | 0.0146/0.0146 | REQUOTE_CANCEL_PENDING | {"DOWN": "REQUOTE_CANCEL_PENDING", "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | False |
+| 1405z | 14:07:50 | 170.52 | DOWN | 0.1500 | 1089.0500 | 0.02 | 0.0121 | 0.0168/-0.0032 | 0.0136/0.0136 | PAYOFF_NO_QUANTITY | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.14 | False | True |
+| 1505z | 15:07:33 | 152.56 | UP | 0.2500 | 1194.4500 | 0.02 | 0.0178 | -0.009000/0.011000 | 0.0056/0.0056 | PAYOFF_NO_QUANTITY | {"DOWN": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge", "UP": null} | - | False | True |
+| 1505z | 15:07:38 | 158.07 | UP | 0.1900 | 1086.0000 | 0.02 | 0.0146 | -0.009000/0.011000 | 0.0069/0.0069 | PAYOFF_NO_QUANTITY | {"DOWN": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge", "UP": null} | - | False | True |
+| 1505z | 15:07:43 | 163.49 | UP | 0.1500 | 1057.4100 | 0.02 | 0.0121 | -0.009000/0.011000 | 0.0078/0.0078 | PAYOFF_NO_QUANTITY | {"DOWN": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge", "UP": null} | 0.14 | False | False |
+| 1505z | 15:08:20 | 200.32 | DOWN | 0.7600 | 162.0000 | 0.06 | 0.0173 | 0.050200/-0.009800 | 0.0036/0.0036 | REQUOTE_CANCEL_PENDING | {"DOWN": "REQUOTE_CANCEL_PENDING", "UP": "HEAVY_SIDE_BELOW_COST"} | - | False | False |
+| 1510z | 15:10:58 | 56.89 | UP | 0.3700 | 456.3400 | 0.01 | 0.0221 | -0.004500/0.015500 | 0.0016/0.0116 | PAYOFF_NO_QUANTITY | {"DOWN": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge", "UP": null} | 0.35 | False | False |
+| 1510z | 15:11:03 | 63.52 | UP | 0.4000 | 251.0000 | 0.01 | 0.0228 | -0.004500/0.015500 | 0.0013/0.0113 | HEAVY_SIDE_BELOW_COST | {"DOWN": "HEAVY_SIDE_BELOW_COST", "UP": null} | 0.35 | False | True |
+| 1510z | 15:13:00 | 179.67 | DOWN | 0.3500 | 265.6300 | 0.03 | 0.0216 | 0.031900/-0.008100 | 0.0208/0.0108 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.36 | True | False |
+| 1510z | 15:13:29 | 209.75 | DOWN | 0.3800 | 363.6500 | 0.05 | 0.0224 | 0.039500/-0.010500 | 0.0194/0.0194 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | True |
+| 1510z | 15:13:35 | 214.9 | DOWN | 0.1800 | 28.0400 | 0.04 | 0.0140 | 0.039500/-0.010500 | 0.0317/0.0217 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.19 | True | True |
+| 1525z | 15:26:03 | 62.64 | DOWN | 0.5500 | 531.8700 | 0.05 | 0.0235 | 0.032800/-0.017200 | 0.0041/0.0041 | PAYOFF_NO_QUANTITY | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | False |
+| 1525z | 15:29:14 | 254.26 | UP | 0.2300 | 80.0000 | 0.02 | 0.0168 | -0.005200/0.014800 | 0.0099/0.0099 | STRADDLE_COMPLETING_CROSS | {"DOWN": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge", "UP": null} | 0.24 | True | True |
+| 1540z | 15:41:02 | 60.38 | DOWN | 0.4500 | 13.6900 | 0.03 | 0.0235 | 0.017700/-0.012300 | 0.0035/0.0035 | PAYOFF_NO_QUANTITY | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | True |
+| 1540z | 15:41:07 | 67.37 | DOWN | 0.3200 | 344.5400 | 0.02 | 0.0207 | 0.017700/-0.012300 | 0.0109/0.0009 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.33 | True | True |
+| 1540z | 15:41:20 | 79.71 | DOWN | 0.2900 | 1.8200 | 0.02 | 0.0196 | 0.012900/-0.007100 | 0.0067/0.0067 | STRADDLE_COMPLETING_CROSS | {"DOWN": "REQUOTE_CANCEL_PENDING", "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | False |
+| 1540z | 15:41:44 | 104.22 | DOWN | 0.2400 | 298.4200 | 0.03 | 0.0173 | 0.017500/-0.012500 | 0.0098/0.0098 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | True |
+| 1540z | 15:41:49 | 109.41 | DOWN | 0.2000 | 380.0000 | 0.03 | 0.0152 | 0.017500/-0.012500 | 0.0110/0.0110 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.21 | True | True |
+| 1540z | 15:42:02 | 121.62 | DOWN | 0.1300 | 80.0100 | 0.02 | 0.0107 | 0.015200/-0.004800 | 0.0124/0.0124 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.14 | True | False |
+| 1540z | 15:42:33 | 153.13 | DOWN | 0.0900 | 761.7900 | 0.02 | 0.0078 | 0.015400/-0.004600 | 0.0134/0.0134 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.10 | True | True |
+| 1540z | 15:42:45 | 165.48 | DOWN | 0.0400 | 593.4800 | 0.02 | 0.0036 | 0.014800/-0.005200 | 0.0139/0.0139 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | False |
+| 1540z | 15:42:50 | 170.69 | DOWN | 0.0600 | 274.8900 | 0.02 | 0.0054 | 0.014800/-0.005200 | 0.0135/0.0135 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | True |
+| 1540z | 15:42:55 | 175.77 | DOWN | 0.0400 | 1134.0400 | 0.02 | 0.0036 | 0.014800/-0.005200 | 0.0139/0.0139 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | True |
+| 1540z | 15:43:00 | 180.84 | DOWN | 0.0400 | 1840.7700 | 0.02 | 0.0036 | 0.014800/-0.005200 | 0.0139/0.0139 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | True |
+| 1540z | 15:43:05 | 185.92 | DOWN | 0.0400 | 380.7100 | 0.02 | 0.0036 | 0.014800/-0.005200 | 0.0139/0.0139 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | True |
+| 1540z | 15:43:11 | 191.0 | DOWN | 0.0300 | 1004.4400 | 0.02 | 0.0028 | 0.014800/-0.005200 | 0.0141/0.0141 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | False |
+| 1540z | 15:43:16 | 196.08 | DOWN | 0.0400 | 486.3000 | 0.02 | 0.0036 | 0.014800/-0.005200 | 0.0139/0.0139 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | - | False | True |
+| 1540z | 15:43:21 | 201.16 | DOWN | 0.0200 | 1539.9200 | 0.02 | 0.0019 | 0.014800/-0.005200 | 0.0144/0.0144 | STRADDLE_COMPLETING_CROSS | {"DOWN": null, "UP": "PAYOFF_NO_QUANTITY:HOLD:negative_edge_not_a_hedge"} | 0.03 | True | True |
 
 
 ## Replay rules and caveats
