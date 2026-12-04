@@ -819,6 +819,26 @@ def _nvenue(up="0.13", dn="0.15"):
     return {"n1": _nrow(up, "0.53"), "n2": _nrow(dn, "0.468")}
 
 
+def _trow(tid, ours, other, qty, *, agg=True, side="OUTCOME_SIDE_YES",
+          t="2026-11-11T12:02:00Z", flag=True):
+    """One account-scoped activity trade row; `ours` is our order id."""
+    mine = {"order": {"id": ours, "outcomeSide": side}, "lastShares": qty}
+    them = {"order": {"id": other}, "lastShares": qty}
+    body = {"id": tid, "marketSlug": M5, "transactTime": t,
+            "aggressorExecution": mine if agg else them,
+            "passiveExecution": them if agg else mine}
+    if flag:
+        body["isAggressor"] = agg
+    return {"type": "activity_type_trade", "trade": body}
+
+
+def _nact(up="0.13", dn="0.15", rows=None):
+    rows = rows if rows is not None else [
+        _trow("t1", "n1", "x1", up),
+        _trow("t2", "n2", "x2", dn, agg=False, side="OUTCOME_SIDE_NO")]
+    return {"ok": True, "rows": rows, "pages": 1, "by": "END_OF_FEED"}
+
+
 def _snap(s):
     return (dict(s.state.get("positions") or {}),
             dict(s.state.get("leg_cost") or {}),
@@ -831,7 +851,7 @@ def test_netted_down_residual_books_gross_and_settles_exactly(
         tmp_path, v, expect):
     s = adopted(tmp_path, up="0", dn="0.02")
     got = s.attest_other_strategy_cost(M5, _nfills(), _nvenue(),
-                                       source="TEST")
+                                       source="TEST", activity=_nact())
     assert got["attested"] is True, got
     assert got["form"] == "NETTED_POSITION_GROSS_FILLS"
     assert s.position(M5, "UP") == D("0.13")
@@ -853,7 +873,8 @@ def test_netted_up_residual(tmp_path):
     s = adopted(tmp_path, up="0.02", dn="0")
     f = _nfills(up="0.15", dn="0.13")
     got = s.attest_other_strategy_cost(M5, f, _nvenue(up="0.15", dn="0.13"),
-                                       source="TEST")
+                                       source="TEST",
+                                       activity=_nact(up="0.15", dn="0.13"))
     assert got["attested"] is True, got
     assert (s.position(M5, "UP"), s.position(M5, "DOWN")) == \
         (D("0.15"), D("0.13"))
@@ -869,9 +890,10 @@ def test_fully_matched_window_has_no_row_and_is_not_attested_here(tmp_path):
         source="TEST")["reason"] == "NOT_HELD_AT_THE_BOUND"
 
 
-def _refused(s, f, v, why):
+def _refused(s, f, v, why, activity=None):
     before = _snap(s)
-    got = s.attest_other_strategy_cost(M5, f, v, source="TEST")
+    got = s.attest_other_strategy_cost(M5, f, v, source="TEST",
+                                       activity=activity or _nact())
     assert got["attested"] is False
     assert got["reason"] == "FILLS_DO_NOT_ACCOUNT_FOR_THE_POSITION"
     assert str(got.get("netted_refusal", "")).startswith(why), got
@@ -959,8 +981,101 @@ def test_runner_reads_unfilled_feed_orders_for_a_netted_window(
             asked.append(vid)
             return v[vid]
 
+        def request(self, verb, path):
+            assert verb == "GET" and path.startswith(
+                "/v1/portfolio/activities")
+            return {"activities": _nact()["rows"], "eof": True}
+
     class Shell:
         store = s
     got = R.Runner.attest_other_strategy_cost(Shell(), M5, Venue())
     assert sorted(asked) == ["n1", "n2", "n3"]
     assert got["attested"] is ok, got
+
+
+# ----------------------------------------------------------------------
+# 4c. NETTED FORM: ownership by OUR account-scoped activity feed
+# ----------------------------------------------------------------------
+def test_netted_owned_orders_accept(tmp_path):
+    s = adopted(tmp_path, up="0", dn="0.02")
+    got = s.attest_other_strategy_cost(M5, _nfills(), _nvenue(),
+                                       source="T", activity=_nact())
+    assert got["attested"] is True, got
+    assert got["activity_ownership"]["by"] == "END_OF_FEED"
+
+
+def test_netted_without_activity_refuses(tmp_path):
+    s = adopted(tmp_path, up="0", dn="0.02")
+    before = _snap(s)
+    got = s.attest_other_strategy_cost(M5, _nfills(), _nvenue(), source="T")
+    assert got["netted_refusal"] == "ACTIVITY_NOT_READ"
+    assert _snap(s) == before
+
+
+@pytest.mark.parametrize("rows,why", [
+    # n2 absent from our activity
+    ([_trow("t1", "n1", "x1", "0.13")], "ORDER_NOT_IN_OUR_ACTIVITY:n2"),
+    # n2 appears ONLY as the counterparty's execution
+    ([_trow("t1", "n1", "x1", "0.13"),
+      _trow("t2", "x2", "n2", "0.15", side="OUTCOME_SIDE_NO")],
+     "ORDER_NOT_IN_OUR_ACTIVITY:n2"),
+    # n2 named but the row does not say which party we were
+    ([_trow("t1", "n1", "x1", "0.13"),
+      _trow("t2", "n2", "x2", "0.15", flag=False)],
+     "ACTIVITY_OWNERSHIP_AMBIGUOUS"),
+    # quantity mismatch
+    ([_trow("t1", "n1", "x1", "0.13"),
+      _trow("t2", "n2", "x2", "0.14", agg=False, side="OUTCOME_SIDE_NO")],
+     "ACTIVITY_QTY_NE_VENUE_CUM:n2"),
+    # our execution names the other outcome
+    ([_trow("t1", "n1", "x1", "0.13"),
+      _trow("t2", "n2", "x2", "0.15", side="OUTCOME_SIDE_YES")],
+     "ACTIVITY_SIDE_DISAGREES:n2"),
+])
+def test_netted_activity_ownership_refusals(tmp_path, rows, why):
+    s = adopted(tmp_path, up="0", dn="0.02")
+    _refused(s, _nfills(), _nvenue(), why, activity=_nact(rows=rows))
+
+
+def test_netted_activity_read_failure_refuses(tmp_path):
+    from src import l5_venue_cost_attestation as VCA
+
+    class Boom:
+        def request(self, verb, path):
+            raise ConnectionError("down")
+    act = VCA.read_activity_since(Boom(), WS)
+    assert act["ok"] is False and act["reason"].startswith(
+        "ACTIVITY_READ_FAILED")
+    s = adopted(tmp_path, up="0", dn="0.02")
+    _refused(s, _nfills(), _nvenue(), "ACTIVITY_INCOMPLETE:ACTIVITY_READ",
+             activity=act)
+
+
+def test_activity_walk_respects_page_bound_and_time_floor():
+    from src import l5_venue_cost_attestation as VCA
+
+    class Pages:
+        def __init__(self, times):
+            self.times, self.calls = times, 0
+
+        def request(self, verb, path):
+            i = self.calls
+            self.calls += 1
+            return {"activities": [_trow("p%d" % i, "z", "y", "1",
+                                         t=self.times(i))],
+                    "nextCursor": "c%d" % (i + 1)}
+    # never reaches the floor: stops at the bound and refuses
+    p = Pages(lambda i: "2026-11-11T12:04:%02dZ" % (59 - i))
+    got = VCA.read_activity_since(p, WS, max_pages=3)
+    assert got == {"ok": False, "reason": "PAGE_BOUND", "pages": 3}
+    assert p.calls == 3
+    # passes the window start on page 2: complete, no further reads
+    p = Pages(lambda i: ["2026-11-11T12:03:00Z", "2026-11-11T11:59:00Z",
+                         "2026-11-11T11:58:00Z"][i])
+    got = VCA.read_activity_since(p, WS, max_pages=3)
+    assert got["ok"] is True and got["by"] == "TIME_FLOOR"
+    assert p.calls == 2
+    # no window start known: refuse without reading
+    p = Pages(lambda i: "2026-11-11T12:03:00Z")
+    assert VCA.read_activity_since(p, None)["reason"] == "NO_TIME_FLOOR"
+    assert p.calls == 0

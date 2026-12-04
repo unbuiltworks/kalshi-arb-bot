@@ -6842,10 +6842,24 @@ class Runner:
                         rows[vid] = t.order(vid)
                     except Exception:                      # noqa: BLE001
                         rows.pop(vid, None)
+            # OWNERSHIP of a netted window: /v1/order/{id} is not proven
+            # account-scoped, so read OUR activity back to the window start
+            # (bounded pages) and let the store require every filled feed
+            # order there as our own execution. Only for the netted form.
+            activity = None
+            _g = {"UP": D(0), "DOWN": D(0)}
+            for f in fills:
+                _sd = str(f.get("side")).upper()
+                if _sd in _g:
+                    _g[_sd] += D(str(f.get("filled_qty") or 0))
+            if (_h["UP"] == 0 or _h["DOWN"] == 0) \
+                    and net == _h["UP"] - _h["DOWN"] and _g != _h:
+                activity = _VCA.read_activity_since(
+                    t, _VCA.slug_time(market))
             out = self.store.attest_other_strategy_cost(
                 market, fills, rows,
                 source="%s_LEDGER_FILLS_CONFIRMED_BY_VENUE_ORDER_READS"
-                       % owner)
+                       % owner, activity=activity)
         except BaseException as exc:                           # noqa: BLE001
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise

@@ -6121,7 +6121,9 @@ class InventoryStore:
     def attest_other_strategy_cost(self, market: str,
                                    fills: Sequence[Mapping[str, Any]],
                                    venue_rows: Mapping[str, Any],
-                                   *, source: str) -> Dict[str, Any]:
+                                   *, source: str,
+                                   activity: Optional[Mapping[str, Any]]
+                                   = None) -> Dict[str, Any]:
         """Replace the $1 bound on ANOTHER strategy's position with its real
         cost -- only when the evidence closes exactly. Otherwise nothing.
 
@@ -6148,6 +6150,16 @@ class InventoryStore:
         for a market this ledger holds at the bound. It writes quantity and
         cost together, records its source, and never touches realized P&L:
         settlement posts the result through the one ordinary path.
+
+        OWNERSHIP OF THE NETTED FORM (2026-12-04). `/v1/order/{id}` is not
+        proven account-scoped, so the netted form additionally needs
+        `activity`: OUR `/v1/portfolio/activities` rows back to the window
+        start (`l5_venue_cost_attestation.read_activity_since`). Every
+        filled feed order must appear there as OUR execution (never only
+        the counterparty's) in exactly its cumQuantity, and per side our
+        activity must equal the gross legs. Missing, unreadable or
+        ambiguous activity refuses. The per-side (gross == held) form does
+        not require it yet -- see `activity_ownership`.
         """
         def no(reason: str, **kw: Any) -> Dict[str, Any]:
             return dict(kw, attested=False, market=market, reason=reason)
@@ -6171,6 +6183,7 @@ class InventoryStore:
                 for side in (UP, DOWN)}
         got = {UP: [D(0), D(0)], DOWN: [D(0), D(0)]}
         seen = set()
+        owned: Dict[str, Any] = {}
         zero: List[Any] = []
         filled_rows: List[Any] = []
         for f in fills or ():
@@ -6190,6 +6203,7 @@ class InventoryStore:
                 return no("FILL_NUMBERS_UNREADABLE", venue_order_id=vid)
             row = venue_rows.get(vid) if isinstance(venue_rows, Mapping) \
                 else None
+            owned[vid] = (side, qty)
             if qty == 0:
                 zero.append((vid, row))
                 continue
@@ -6223,6 +6237,9 @@ class InventoryStore:
             # Accepted only when the evidence closes exactly; see
             # `_netted_refusal`. Anything else keeps the old refusal.
             why = self._netted_refusal(market, held, got, filled_rows, zero)
+            if why is None:
+                why = self._activity_ownership_refusal(market, got, owned,
+                                                       activity)
             if why is not None:
                 bad = [sd for sd in (UP, DOWN) if got[sd][0] != held[sd]][0]
                 return no("FILLS_DO_NOT_ACCOUNT_FOR_THE_POSITION", side=bad,
@@ -6262,11 +6279,36 @@ class InventoryStore:
         if netted is not None:
             rec["venue_netted_position"] = netted
             rec["form"] = "NETTED_POSITION_GROSS_FILLS"
+            rec["activity_ownership"] = {
+                k: (activity or {}).get(k) for k in ("by", "pages", "floor")}
         self.state.setdefault("other_strategy_cost_attested", {})[market] = rec
         self.state.setdefault("cost_reconstructions", []).append(
             dict(rec, side="BOTH"))
         self.save()
         return dict(rec, attested=True)
+
+    @staticmethod
+    def _activity_ownership_refusal(market: str, got: Mapping[str, Any],
+                                    owned: Mapping[str, Any],
+                                    activity: Optional[Mapping[str, Any]]
+                                    ) -> Optional[str]:
+        """None only when OUR account-scoped activity shows every filled
+        feed order as our own execution, in its quantity, and per side in
+        the gross legs' totals. See `attest_other_strategy_cost`."""
+        from src import l5_venue_cost_attestation as _VCA
+        if not isinstance(activity, Mapping):
+            return "ACTIVITY_NOT_READ"
+        if activity.get("ok") is not True:
+            return "ACTIVITY_INCOMPLETE:%s" % (activity.get("reason")
+                                               or "UNKNOWN")
+        why, per_side = _VCA.activity_ownership(activity.get("rows"),
+                                                market, owned)
+        if why is not None:
+            return why
+        for side in (UP, DOWN):
+            if per_side.get(side, D(0)) != got[side][0]:
+                return "ACTIVITY_SIDE_TOTAL_NE_LEDGER:%s" % side
+        return None
 
     def _netted_refusal(self, market: str, held: Mapping[str, D],
                         got: Mapping[str, Any], filled_rows: Sequence[Any],
