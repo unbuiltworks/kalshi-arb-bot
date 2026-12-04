@@ -20,6 +20,25 @@ ALL of these hold, and anything else refuses:
 The order ids and fill quantities are stored with the verdict, and a later
 use re-reads the venue and must get the same set back.
 
+OWNERSHIP, AND WHAT PROVES IT. The venue's order record carries no
+account, sub-account or user field this code can compare against: the
+transport documents that the venue serves no identity endpoint
+(`PmusTransport.account_identity` binds the account by API-key fingerprint
+plus account-scoped balances instead), and the recorded evidence of live
+orders (e.g. 0315z E3ZHE5HG15P5: avgPx, createTime, insertTime,
+lastTransactTime, makerCommissionsBasisPoints, manualOrderIndicator, state,
+tif, type) shows none. Ownership is therefore proved by PROVENANCE, not by
+a record field:
+  * every id checked comes from this lane's own ledger, which records a
+    venue order id only from the venue's ACK to an order this lane
+    submitted (`Btc5mExecutor.owns_venue_order_id`);
+  * `read_order` must be the AUTHENTICATED account endpoint
+    (`PmusTransport.order` -> GET /v1/order/{id}, signed with this
+    account's key), so the record is the one the venue serves this account;
+  * the record must name the same id and, where it says, the same market.
+A record whose fields cannot be tied to the id asked for refuses. Callers
+must not pass an unauthenticated or cached reader.
+
 Pure functions; the caller does the reads. Never raises.
 """
 from __future__ import annotations

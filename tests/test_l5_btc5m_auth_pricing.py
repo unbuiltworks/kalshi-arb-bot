@@ -33,11 +33,17 @@ def test_divergence_with_fresh_auth_prices_on_auth():
 
 def test_observed_rejection_down_never_priced_at_public_complement():
     # public 0.51/0.52, auth 0.56/0.57: DOWN at 1-0.52=0.48 crosses the
-    # authenticated DOWN offer (1-0.56 = 0.44). Guard lowers it to 0.43.
+    # authenticated DOWN offer (1-0.56 = 0.44): refused, never repriced
+    # (sizing was validated at the controller's price only).
     _, (book, _) = priced(auth())
     o, ref, note = X.auth_post_only_guard(
         {"side": "DOWN", "price": D("0.48"), "post_only": True}, book)
-    assert ref is None and o["price"] == D("0.43") and note["limit"] == "0.44"
+    assert ref == "AUTH_POST_ONLY_WOULD_CROSS" and o["price"] == D("0.48")
+    # and the book the controller prices on is the auth one: its DOWN bid
+    # (1 - auth ask = 0.43) passes
+    assert X.auth_post_only_guard(
+        {"side": "DOWN", "price": D("0.43"), "post_only": True}, book)[1] \
+        is None
 
 
 def test_join_auth_bid_allowed_unchanged():
@@ -56,7 +62,7 @@ def test_ask_guard_at_and_above_ask():
     for px in ("0.57", "0.60"):
         o, ref, note = X.auth_post_only_guard(
             {"side": "UP", "price": D(px), "post_only": True}, book)
-        assert o["price"] == D("0.56") and note["limit"] == "0.57"
+        assert ref == "AUTH_POST_ONLY_WOULD_CROSS" and o["price"] == D(px)
 
 
 def test_guard_inactive_without_auth_pricing_or_for_takers():
@@ -105,3 +111,26 @@ def test_controller_holds_on_unpriced_book(monkeypatch):
     d = C.decide(book=R.step_book(book, {}), t_in_window_s=10,
                  inventory={}, resting=[])
     assert d["why"] == "BOOK_UNUSABLE"
+
+
+def test_executor_refuses_and_never_sends_a_crossing_maker(tmp_path, monkeypatch):
+    """End to end through `_place`: the guard refuses before any cap, coid
+    or wire, so nothing is sent at a price sizing did not validate."""
+    sent = []
+
+    class T:
+        def __getattr__(self, n):
+            def f(*a, **k):
+                sent.append(n)
+                raise AssertionError("transport touched: %s" % n)
+            return f
+    ex = X.Btc5mExecutor.__new__(X.Btc5mExecutor)
+    _, (book, _) = priced(auth())
+    ex._step_book = book
+    ex._order_fault = lambda order, taker_ok: None
+    rep = {"refused": []}
+    ex.transport = T()
+    ex._place("m", {"side": "UP", "price": D("0.57"), "qty": D("0.05"),
+                    "post_only": True, "reason": "OPEN"}, None, rep)
+    assert rep["refused"][0]["reason"] == "AUTH_POST_ONLY_WOULD_CROSS"
+    assert sent == []

@@ -1740,9 +1740,12 @@ def auth_post_only_guard(order: Mapping[str, Any], book: Any
     the book the venue matches against and be rejected (observed 0320z and
     0325z on 2026-12-04). JOINING the authenticated best bid is allowed --
     it is strictly below the ask -- so a price under the limit passes
-    unchanged; a price at or above it is lowered to one tick under it. UP's
+    unchanged. A price at or above it is REFUSED, never repriced: the
+    controller's payoff/WIN_WIN/trajectory sizing was validated at the
+    price it chose, and an order is only ever sent at that price. UP's
     limit is the auth ask; DOWN's is 1 - auth bid. Applies only to
-    post-only orders on a step priced on the authenticated book.
+    post-only orders on a step priced on the authenticated book. The order
+    is always returned unchanged; `note` is unused and kept for the caller.
     """
     if (order.get("post_only") is not True or not isinstance(book, Mapping)
             or book.get("price_source") != "AUTH_WS"):
@@ -1753,15 +1756,9 @@ def auth_post_only_guard(order: Mapping[str, Any], book: Any
     px = _dec(order.get("price"))
     if lim is None or px is None:
         return order, "AUTH_PRICE_GUARD_UNREADABLE", None
-    if px < lim:
-        return order, None, None
-    tick = _dec(book.get("venue_tick"))
-    newpx = lim - (tick if tick is not None and tick > ZERO else CENT)
-    if newpx <= ZERO:
-        return order, "AUTH_PRICE_GUARD_NO_ROOM", None
-    return (dict(order, price=newpx), None,
-            {"side": order.get("side"), "from": str(px), "to": str(newpx),
-             "limit": str(lim)})
+    if px >= lim:
+        return order, "AUTH_POST_ONLY_WOULD_CROSS", None
+    return order, None, None
 
 
 class Btc5mExecutor:
@@ -2752,12 +2749,10 @@ class Btc5mExecutor:
             return refuse(fault)
         #: POST-ONLY GUARD ON THE AUTHENTICATED BOOK; see
         #: `auth_post_only_guard`.
-        order, _gref, _gnote = auth_post_only_guard(
+        _, _gref, _ = auth_post_only_guard(
             order, getattr(self, "_step_book", None))
         if _gref:
             return refuse(_gref)
-        if _gnote:
-            report.setdefault("price_guarded", []).append(_gnote)
         side, price, qty = order["side"], _dec(order["price"]), _dec(order["qty"])
         slot = order.get("slot") or 0
         coid = self.coid(market, self._seq(market), side, price, qty, slot)
