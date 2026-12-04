@@ -10,6 +10,8 @@ Live 2026-12-04 (campaign 1800z-1955z):
               venue walk restated it at 18:13:51.
   18:21:16 1815z  held DOWN 0.01 (stale), fills 0.27  -> same; 1820z blocked
            18:21:17 to its close; restated 18:24:14.
+  19:56:35 1950z  held UP 0.03 (stale), fills 0.46 -> same; 1955z blocked
+           19:56:30 to its close (178 s); restated 19:59:57 (+0.0368).
   18:15:38 1810z  NOT held (snapshot missed it) -> booked from the feed at
            settlement (SIBLING_FEED_ATTESTED_AT_SETTLEMENT), no block.
 The 1505z campaign shows the same refusal on 8 of 24 windows.
@@ -77,6 +79,7 @@ def go(s, rows, yes, *, held_at_bound=True, **kw):
     (UP_HEAVY, "0", "-0.0220", "0.06", "0"),    # snapshot == final net
     (UP_HEAVY, "1", "0.0380", "0", "0.03"),     # 1815z shape: other side
     (MATCHED, "0", "0.0050", "0.10", "0"),      # first leg only seen
+    (UP_HEAVY, "0", "-0.0220", "0.03", "0"),    # 1950z shape, other winner
 ])
 def test_stale_snapshot_books_the_feed_result(tmp_path, rows, yes, pnl,
                                               up, dn):
