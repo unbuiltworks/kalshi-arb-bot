@@ -3051,7 +3051,7 @@ class Session:
 
     def fees(self) -> Dict[str, Any]:
         """The venue's own commission on each of our orders, read back."""
-        total, per, unread, cached = D(0), {}, [], []
+        total, per, unread, cached, prov = D(0), {}, [], [], {}
         for coid, r in sorted(self.ex.orders().items()):
             vid = r.get("venue_order_id")
             if not vid or r.get("market") != self.market:
@@ -3065,27 +3065,34 @@ class Session:
             #: venue's own cumulative commission from that same read, and
             #: a terminal order's commission cannot change. Reuse exactly
             #: that venue value; anything else is still read back.
-            _cf = _dec(r.get("venue_fees"))
+            #: Only `venue_fees_terminal` qualifies: the fee stated by the
+            #: very read that found the order terminal (see
+            #: `Btc5mExecutor._read`). A fee from an earlier, non-terminal
+            #: read, or a terminal read without a readable fee, is NOT
+            #: evidence and the order is read back as before.
+            _cf = _dec(r.get("venue_fees_terminal"))
             if (r.get("state") in X.TERMINAL and _cf is not None
                     and _cf >= 0):
                 per[vid] = str(_cf)
                 total += _cf
                 cached.append(vid)
+                prov[vid] = "TERMINAL_ORDER_READ"
                 continue
+            prov[vid] = "REPORT_ORDER_READ"
             try:
                 row = self.t.order(vid) or {}
             except BaseException:                              # noqa: BLE001
-                unread.append(vid)
+                unread.append(vid); prov[vid] = "UNREADABLE"
                 continue
             fee = _dec(row.get("commissionNotionalTotalCollected"))
             if fee is None:
-                unread.append(vid)
+                unread.append(vid); prov[vid] = "UNREADABLE"
                 continue
             per[vid] = str(fee)
             total += fee
         return {"total_usd": str(total), "per_order": per,
                 "unreadable": unread, "complete": not unread,
-                "from_terminal_read": cached}
+                "from_terminal_read": cached, "provenance": prov}
 
     def run(self) -> Dict[str, Any]:
         st = self.start()

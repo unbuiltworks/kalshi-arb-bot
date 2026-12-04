@@ -2712,6 +2712,13 @@ class Btc5mExecutor:
         # Recorded as reported (cumulative per order) and never estimated.
         _fee = _dec(got.get("commissionNotionalTotalCollected"))
         if _fee is not None and _fee >= 0:
+            _prev = row.get("venue_fees")
+            if _prev is not None and _dec(_prev) != _fee:
+                # A LATER READ STATING A DIFFERENT COMMISSION OVERRIDES the
+                # earlier one, and the change is kept, never silently lost.
+                row.setdefault("venue_fees_corrections", []).append(
+                    {"from": _prev, "to": _s(_fee), "venue_state":
+                     str(got.get("state") or "") or None})
             row["venue_fees"] = _s(_fee)
         _avg = _dec(got.get("avgPx"))
         if _avg is not None:
@@ -2751,6 +2758,17 @@ class Btc5mExecutor:
         row["venue_state"] = word or None
         row["venue_evidence"] = venue_order_evidence(got)
         row["state"] = ((FILLED if cum == qty else CANCELLED) if terminal else LIVE)
+        # TERMINAL FEE EVIDENCE (start latency, 2026-12-04). The commission
+        # stated by THIS read, when this read is the one that found the
+        # order terminal -- the only value `Session.fees` may reuse without
+        # asking the venue again. A terminal read with no readable fee
+        # (missing, null, unparseable) leaves no evidence, so the report
+        # reads the order back; a stated "0.0000" IS evidence of zero.
+        # A non-terminal read's fee is never promoted to terminal evidence.
+        if terminal and _fee is not None and _fee >= 0:
+            row["venue_fees_terminal"] = _s(_fee)
+        else:
+            row.pop("venue_fees_terminal", None)
         row.pop("uncertain_reason", None)
         return {"ok": True, "terminal": terminal, "filled": delta, "error": None}
 
