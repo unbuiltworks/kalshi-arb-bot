@@ -6171,6 +6171,8 @@ class InventoryStore:
                 for side in (UP, DOWN)}
         got = {UP: [D(0), D(0)], DOWN: [D(0), D(0)]}
         seen = set()
+        zero: List[Any] = []
+        filled_rows: List[Any] = []
         for f in fills or ():
             if not isinstance(f, Mapping):
                 return no("FILL_ROW_UNREADABLE")
@@ -6186,12 +6188,14 @@ class InventoryStore:
                 f.get("price"))
             if qty is None or px is None or qty < 0 or not (D(0) < px < D(1)):
                 return no("FILL_NUMBERS_UNREADABLE", venue_order_id=vid)
-            if qty == 0:
-                continue
             row = venue_rows.get(vid) if isinstance(venue_rows, Mapping) \
                 else None
+            if qty == 0:
+                zero.append((vid, row))
+                continue
             if not isinstance(row, Mapping):
                 return no("VENUE_ORDER_NOT_READ", venue_order_id=vid)
+            filled_rows.append((vid, row))
             vm = row.get("marketSlug") or row.get("market_slug") \
                 or row.get("market")
             if vm is not None and str(vm) != market:
@@ -6210,14 +6214,37 @@ class InventoryStore:
                               venue_own_price=str(own), ledger_price=str(px))
             got[side][0] += qty
             got[side][1] += qty * px
-        for side in (UP, DOWN):
-            if got[side][0] != held[side]:
-                return no("FILLS_DO_NOT_ACCOUNT_FOR_THE_POSITION", side=side,
-                          held=str(held[side]), fills=str(got[side][0]))
+        netted = None
+        if any(got[side][0] != held[side] for side in (UP, DOWN)):
+            # THE NETTED FORM (2026-12-04, 0320z). The venue's position row
+            # is NET: a window holding 0.13 UP and 0.15 DOWN gross shows
+            # DOWN 0.02. Gross fills can never equal it per side, so every
+            # partly matched window refused and settled at the $1 bound.
+            # Accepted only when the evidence closes exactly; see
+            # `_netted_refusal`. Anything else keeps the old refusal.
+            why = self._netted_refusal(market, held, got, filled_rows, zero)
+            if why is not None:
+                bad = [sd for sd in (UP, DOWN) if got[sd][0] != held[sd]][0]
+                return no("FILLS_DO_NOT_ACCOUNT_FOR_THE_POSITION", side=bad,
+                          held=str(held[bad]), fills=str(got[bad][0]),
+                          netted_refusal=why)
+            netted = {side: str(held[side]) for side in (UP, DOWN)}
         lc = self.state.setdefault("leg_cost", {})
+        if netted is not None:
+            # book GROSS: settlement then redeems the matched part at $1 a
+            # pair and the residual at the settlement value, separately.
+            pos = self.state.setdefault("positions", {})
+            for side in (UP, DOWN):
+                k = "%s|%s" % (market, side)
+                if got[side][0] > 0:
+                    pos[k] = str(got[side][0])
+                    lc[k] = str(got[side][1])
+                else:
+                    pos.pop(k, None)
+                    lc.pop(k, None)
         for side in (UP, DOWN):
             k = "%s|%s" % (market, side)
-            if held[side] > 0:
+            if netted is None and held[side] > 0:
                 lc[k] = str(got[side][1])
         self.state["leg_cost_basis_unknown"] = [
             k for k in (self.state.get("leg_cost_basis_unknown") or [])
@@ -6232,11 +6259,63 @@ class InventoryStore:
                "legs": {side: {"qty": str(got[side][0]),
                                "cost": str(got[side][1])}
                         for side in (UP, DOWN)}}
+        if netted is not None:
+            rec["venue_netted_position"] = netted
+            rec["form"] = "NETTED_POSITION_GROSS_FILLS"
         self.state.setdefault("other_strategy_cost_attested", {})[market] = rec
         self.state.setdefault("cost_reconstructions", []).append(
             dict(rec, side="BOTH"))
         self.save()
         return dict(rec, attested=True)
+
+    def _netted_refusal(self, market: str, held: Mapping[str, D],
+                        got: Mapping[str, Any], filled_rows: Sequence[Any],
+                        zero: Sequence[Any]) -> Optional[str]:
+        """None only when a NET venue position is exactly explained by the
+        other strategy's GROSS fills; otherwise the first check that failed.
+
+        (1) the held position is in netted form: at most one side nonzero;
+        (2) UP_fills - DOWN_fills == held_UP - held_DOWN, exactly;
+        (3) every order the feed names in this market -- filled or not --
+            was read by OUR OWN authenticated /v1/order call, names this
+            market, is terminal with leavesQuantity 0 and states its price
+            (quantity/price equality was checked by the caller);
+        (4) nothing of ours is live, pending or filled in this market.
+        """
+        if held[UP] < 0 or held[DOWN] < 0 \
+                or (held[UP] != 0 and held[DOWN] != 0):
+            return "HELD_NOT_NETTED"
+        if got[UP][0] - got[DOWN][0] != held[UP] - held[DOWN]:
+            return "NET_FILLS_NE_NET_POSITION"
+        if not filled_rows:
+            return "NO_FILLS"
+        for vid, row in list(filled_rows) + list(zero):
+            if not isinstance(row, Mapping):
+                return "VENUE_ORDER_NOT_READ:%s" % vid
+            vm = row.get("marketSlug") or row.get("market_slug") \
+                or row.get("market")
+            if vm is None or str(vm) != market:
+                return "VENUE_ORDER_NOT_IN_MARKET:%s" % vid
+            try:
+                prog = order_progress(row)
+            except IncoherentOrderRow:
+                return "VENUE_ORDER_INCOHERENT:%s" % vid
+            if not prog["terminal"] or row.get("leavesQuantity") is None \
+                    or prog["leaves_qty"] != 0:
+                return "VENUE_ORDER_NOT_TERMINAL:%s" % vid
+            cum = venue_decimal(row.get("cumQuantity"))
+            if (vid, row) in zero and (cum is None or cum != 0):
+                return "VENUE_QTY_NE_FEED_QTY:%s" % vid
+            if (vid, row) not in zero and venue_order_avg_price(row) is None:
+                return "VENUE_PRICE_UNSTATED:%s" % vid
+        for name in ("live_orders", "pending_terminal"):
+            if any(isinstance(o, Mapping) and str(o.get("market")) == market
+                   for o in (self.state.get(name) or {}).values()):
+                return "OWN_ORDERS_IN_MARKET"
+        if ((self.state.get("fill_provenance") or {}).get(market) or {}
+                ).get("entries"):
+            return "OWN_FILLS_IN_MARKET"
+        return None
 
     #: THE SPORTS FEED SETTLEMENT FORM (2026-11-27). See
     #: `settle_from_sibling_feed`.

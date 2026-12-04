@@ -6820,7 +6820,9 @@ class Runner:
             rows = {}
             for f in fills:
                 vid = str(f.get("venue_order_id") or "").strip()
-                if vid and D(str(f.get("filled_qty") or 0)) > 0:
+                # EVERY order the feed names here, filled or not: a netted
+                # position is accepted only when none can still fill.
+                if vid:
                     rows[vid] = t.order(vid)
             out = self.store.attest_other_strategy_cost(
                 market, fills, rows,

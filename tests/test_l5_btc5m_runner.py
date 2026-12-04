@@ -796,3 +796,130 @@ def test_venue_window_bounds_confirm_the_slug_or_say_nothing():
     def boom(u):
         raise ConnectionError("no")
     assert RUN.venue_window_bounds(M, fetch=boom) is None
+
+
+# ======================================================================
+# 4b. NETTED VENUE POSITION, GROSS FILLS (0320z, 2026-12-04)
+# ======================================================================
+def _nfills(up="0.13", dn="0.15", extra=()):
+    return [{"venue_order_id": "n1", "side": "UP", "filled_qty": up,
+             "price": "0.53"},
+            {"venue_order_id": "n2", "side": "DOWN", "filled_qty": dn,
+             "price": "0.532"}] + list(extra)
+
+
+def _nrow(cum, avg, **kw):
+    r = {"marketSlug": M5, "cumQuantity": cum, "leavesQuantity": "0",
+         "state": "ORDER_STATE_FILLED", "avgPx": {"value": avg}}
+    r.update(kw)
+    return r
+
+
+def _nvenue(up="0.13", dn="0.15"):
+    return {"n1": _nrow(up, "0.53"), "n2": _nrow(dn, "0.468")}
+
+
+def _snap(s):
+    return (dict(s.state.get("positions") or {}),
+            dict(s.state.get("leg_cost") or {}),
+            list(s.state.get("leg_cost_basis_unknown") or []))
+
+
+@pytest.mark.parametrize("v,expect", [("0", D("0.0013")),
+                                      ("1", D("0.13") - D("0.1487"))])
+def test_netted_down_residual_books_gross_and_settles_exactly(
+        tmp_path, v, expect):
+    s = adopted(tmp_path, up="0", dn="0.02")
+    got = s.attest_other_strategy_cost(M5, _nfills(), _nvenue(),
+                                       source="TEST")
+    assert got["attested"] is True, got
+    assert got["form"] == "NETTED_POSITION_GROSS_FILLS"
+    assert s.position(M5, "UP") == D("0.13")
+    assert s.position(M5, "DOWN") == D("0.15")
+    assert s.leg_cost(M5) == {"UP": D("0.0689"), "DOWN": D("0.0798")}
+    out = s.retire_settled_market(M5, yes_value=D(v))
+    # 0320z: DOWN won; 0.13 pairs redeem $0.13, 0.02 DOWN redeems $0.02,
+    # against $0.1487 of cost: +0.0013, the venue's figure
+    assert D(out["settlement_pnl"]) == expect
+    assert s.state["retired_markets"][M5]["origin_cost_basis"] == \
+        OG.BASIS_AUTHENTICATED
+    # idempotent: a second attest (restart) finds nothing at the bound
+    assert s.attest_other_strategy_cost(M5, _nfills(), _nvenue(),
+                                        source="TEST")["reason"] == \
+        "NOT_HELD_AT_THE_BOUND"
+
+
+def test_netted_up_residual(tmp_path):
+    s = adopted(tmp_path, up="0.02", dn="0")
+    f = _nfills(up="0.15", dn="0.13")
+    got = s.attest_other_strategy_cost(M5, f, _nvenue(up="0.15", dn="0.13"),
+                                       source="TEST")
+    assert got["attested"] is True, got
+    assert (s.position(M5, "UP"), s.position(M5, "DOWN")) == \
+        (D("0.15"), D("0.13"))
+    out = s.retire_settled_market(M5, yes_value=D("1"))
+    assert D(out["settlement_pnl"]) == D("0.15") - (
+        D("0.15") * D("0.53") + D("0.13") * D("0.532"))
+
+
+def test_fully_matched_window_has_no_row_and_is_not_attested_here(tmp_path):
+    s = E.InventoryStore(str(tmp_path / "inv.json"))
+    assert s.attest_other_strategy_cost(
+        M5, _nfills(dn="0.13"), _nvenue(dn="0.13"),
+        source="TEST")["reason"] == "NOT_HELD_AT_THE_BOUND"
+
+
+def _refused(s, f, v, why):
+    before = _snap(s)
+    got = s.attest_other_strategy_cost(M5, f, v, source="TEST")
+    assert got["attested"] is False
+    assert got["reason"] == "FILLS_DO_NOT_ACCOUNT_FOR_THE_POSITION"
+    assert str(got.get("netted_refusal", "")).startswith(why), got
+    assert _snap(s) == before
+    return got
+
+
+def test_netted_mismatch_refuses(tmp_path):
+    s = adopted(tmp_path, up="0", dn="0.03")
+    _refused(s, _nfills(), _nvenue(), "NET_FILLS_NE_NET_POSITION")
+
+
+def test_netted_non_terminal_order_refuses(tmp_path):
+    s = adopted(tmp_path, up="0", dn="0.02")
+    v = _nvenue()
+    v["n1"].update(leavesQuantity="0.10", state="ORDER_STATE_PARTIALLY_FILLED")
+    _refused(s, _nfills(), v, "VENUE_ORDER_NOT_TERMINAL")
+
+
+def test_netted_resting_unfilled_order_refuses(tmp_path):
+    s = adopted(tmp_path, up="0", dn="0.02")
+    v = _nvenue()
+    v["n3"] = _nrow("0", "0", leavesQuantity="0.5", state="ORDER_STATE_NEW")
+    extra = [{"venue_order_id": "n3", "side": "UP", "filled_qty": "0",
+              "price": "0.40"}]
+    _refused(s, _nfills(extra=extra), v, "VENUE_ORDER_NOT_TERMINAL")
+
+
+@pytest.mark.parametrize("mut,why", [
+    (lambda v: v.pop("n2"), "VENUE_ORDER_NOT_READ"),
+    (lambda v: v["n2"].update(marketSlug=M15), "VENUE_ORDER_NOT_IN_MARKET"),
+    (lambda v: v["n2"].pop("marketSlug"), "VENUE_ORDER_NOT_IN_MARKET"),
+])
+def test_netted_unowned_or_unread_order_refuses(tmp_path, mut, why):
+    s = adopted(tmp_path, up="0", dn="0.02")
+    v = _nvenue()
+    mut(v)
+    if why == "VENUE_ORDER_NOT_READ":
+        got = s.attest_other_strategy_cost(M5, _nfills(), v, source="T")
+        assert got["reason"] == "VENUE_ORDER_NOT_READ"
+    elif why == "VENUE_ORDER_NOT_IN_MARKET" and "marketSlug" in v["n2"]:
+        got = s.attest_other_strategy_cost(M5, _nfills(), v, source="T")
+        assert got["reason"] == "VENUE_ORDER_IN_ANOTHER_MARKET"
+    else:
+        _refused(s, _nfills(), v, why)
+
+
+def test_netted_refuses_when_our_own_orders_are_in_the_market(tmp_path):
+    s = adopted(tmp_path, up="0", dn="0.02")
+    s.state.setdefault("pending_terminal", {})["c1"] = {"market": M5}
+    _refused(s, _nfills(), _nvenue(), "OWN_ORDERS_IN_MARKET")
