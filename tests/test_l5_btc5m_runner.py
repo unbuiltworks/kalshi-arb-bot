@@ -923,3 +923,44 @@ def test_netted_refuses_when_our_own_orders_are_in_the_market(tmp_path):
     s = adopted(tmp_path, up="0", dn="0.02")
     s.state.setdefault("pending_terminal", {})["c1"] = {"market": M5}
     _refused(s, _nfills(), _nvenue(), "OWN_ORDERS_IN_MARKET")
+
+
+@pytest.mark.parametrize("state,leaves,ok", [
+    ("ORDER_STATE_CANCELED", "0", True),
+    ("ORDER_STATE_NEW", "0.5", False)])
+def test_runner_reads_unfilled_feed_orders_for_a_netted_window(
+        tmp_path, monkeypatch, state, leaves, ok):
+    from src import l5_pmus_live_runner as R
+    import urllib.request as UR
+    s = adopted(tmp_path, up="0", dn="0.02")
+    monkeypatch.setattr(R, "emit", lambda k, d: None)
+    monkeypatch.setenv(R.BTC5M_FILLS_URL_ENV, "http://btc5m/btc5m_fills")
+    extra = [{"venue_order_id": "n3", "side": "UP", "filled_qty": "0",
+              "price": "0.40"}]
+    doc = {"readable": True,
+           "orders": [dict(f, market=M5) for f in _nfills(extra=extra)]}
+
+    class Resp:
+        def read(self):
+            return json.dumps(doc).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+    monkeypatch.setattr(UR, "urlopen", lambda url, timeout=0: Resp())
+    v = _nvenue()
+    v["n3"] = _nrow("0", "0.40", leavesQuantity=leaves, state=state)
+    asked = []
+
+    class Venue:
+        def order(self, vid):
+            asked.append(vid)
+            return v[vid]
+
+    class Shell:
+        store = s
+    got = R.Runner.attest_other_strategy_cost(Shell(), M5, Venue())
+    assert sorted(asked) == ["n1", "n2", "n3"]
+    assert got["attested"] is ok, got

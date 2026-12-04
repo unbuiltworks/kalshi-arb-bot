@@ -6818,12 +6818,30 @@ class Runner:
             fills = [o for o in (doc.get("orders") or ())
                      if isinstance(o, Mapping) and o.get("market") == market]
             rows = {}
+            net = D(0)
+            zero_ids = []
             for f in fills:
                 vid = str(f.get("venue_order_id") or "").strip()
-                # EVERY order the feed names here, filled or not: a netted
-                # position is accepted only when none can still fill.
-                if vid:
+                q = D(str(f.get("filled_qty") or 0))
+                if vid and q > 0:
                     rows[vid] = t.order(vid)
+                    net += q if str(f.get("side")).upper() == "UP" else -q
+                elif vid:
+                    zero_ids.append(vid)
+            # A NETTED venue row (at most one side held) whose gross fills
+            # net to it exactly is accepted only if NO order the feed names
+            # here can still fill -- so read the unfilled ones too, then and
+            # only then. A read that fails leaves the row absent: refused.
+            _pos = self.store.state.get("positions") or {}
+            _h = {sd: D(str(_pos.get("%s|%s" % (market, sd), 0)))
+                  for sd in ("UP", "DOWN")}
+            if zero_ids and (_h["UP"] == 0 or _h["DOWN"] == 0) \
+                    and net == _h["UP"] - _h["DOWN"]:
+                for vid in zero_ids:
+                    try:
+                        rows[vid] = t.order(vid)
+                    except Exception:                      # noqa: BLE001
+                        rows.pop(vid, None)
             out = self.store.attest_other_strategy_cost(
                 market, fills, rows,
                 source="%s_LEDGER_FILLS_CONFIRMED_BY_VENUE_ORDER_READS"
