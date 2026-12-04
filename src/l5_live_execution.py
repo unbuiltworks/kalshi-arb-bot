@@ -2012,6 +2012,9 @@ def btc5m_settle_floor_day() -> Optional[str]:
         return None
 
 
+NETTED_FORM_MARKET_PREFIX = "cpc-btc-updown-5m-"
+
+
 class InventoryStore:
     """Persisted inventory. The VENUE is authoritative; this is a cache."""
 
@@ -6236,7 +6239,13 @@ class InventoryStore:
             # partly matched window refused and settled at the $1 bound.
             # Accepted only when the evidence closes exactly; see
             # `_netted_refusal`. Anything else keeps the old refusal.
-            why = self._netted_refusal(market, held, got, filled_rows, zero)
+            # SCOPE: BTC5m windows only. Every other market (sports
+            # included) keeps the original per-side refusal unchanged.
+            if not str(market).startswith(NETTED_FORM_MARKET_PREFIX):
+                why = "NETTED_FORM_NOT_IN_SCOPE"
+            else:
+                why = self._netted_refusal(market, held, got, filled_rows,
+                                           zero)
             if why is None:
                 why = self._activity_ownership_refusal(market, got, owned,
                                                        activity)

@@ -1079,3 +1079,23 @@ def test_activity_walk_respects_page_bound_and_time_floor():
     p = Pages(lambda i: "2026-11-11T12:03:00Z")
     assert VCA.read_activity_since(p, None)["reason"] == "NO_TIME_FLOOR"
     assert p.calls == 0
+
+
+def test_netted_form_is_btc5m_only_sports_keeps_the_original_refusal(
+        tmp_path):
+    """A sports (or any non-BTC5m) market with the same netted evidence
+    keeps the pre-existing per-side refusal: nothing is restated."""
+    SP = "aec-nba-lal-bos-2026-12-04"
+    s = E.InventoryStore(str(tmp_path / "inv.json"))
+    s.adopt_venue_position(SP, {"%s|DOWN" % SP: "0.02"}, why="test")
+    before = _snap(s)
+    fl = [dict(f) for f in _nfills()]
+    ven = {k: dict(v, marketSlug=SP) for k, v in _nvenue().items()}
+    act = _nact()
+    for r in act["rows"]:
+        r["trade"]["marketSlug"] = SP
+    got = s.attest_other_strategy_cost(SP, fl, ven, source="TEST",
+                                       activity=act)
+    assert got["attested"] is False
+    assert got.get("netted_refusal") == "NETTED_FORM_NOT_IN_SCOPE", got
+    assert _snap(s) == before

@@ -6835,7 +6835,9 @@ class Runner:
             _pos = self.store.state.get("positions") or {}
             _h = {sd: D(str(_pos.get("%s|%s" % (market, sd), 0)))
                   for sd in ("UP", "DOWN")}
-            if zero_ids and (_h["UP"] == 0 or _h["DOWN"] == 0) \
+            from src.l5_live_execution import NETTED_FORM_MARKET_PREFIX
+            _in_scope = str(market).startswith(NETTED_FORM_MARKET_PREFIX)
+            if _in_scope and zero_ids and (_h["UP"] == 0 or _h["DOWN"] == 0) \
                     and net == _h["UP"] - _h["DOWN"]:
                 for vid in zero_ids:
                     try:
@@ -6852,7 +6854,7 @@ class Runner:
                 _sd = str(f.get("side")).upper()
                 if _sd in _g:
                     _g[_sd] += D(str(f.get("filled_qty") or 0))
-            if (_h["UP"] == 0 or _h["DOWN"] == 0) \
+            if _in_scope and (_h["UP"] == 0 or _h["DOWN"] == 0) \
                     and net == _h["UP"] - _h["DOWN"] and _g != _h:
                 from src import l5_attest_ownership as _OWN
                 activity = _OWN.read_activity_since(
