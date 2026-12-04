@@ -1326,6 +1326,18 @@ class IngestCursor:
 
 #: FRESH VENUE POSITION READ (2026-12-04, 1510z). Bound on the one read.
 FRESH_POSITION_TIMEOUT_S = 5.0
+#: Bound on the order re-reads that follow it, checked between reads: past
+#: this the attempt refuses instead of holding the account loop. Each read
+#: is itself bounded by the transport's HTTP timeout and the shared limiter.
+FRESH_REREAD_BUDGET_S = 60.0
+#: AT MOST ONE OUTSTANDING POSITION WORKER PER PROCESS. The join above bounds
+#: the caller's wait, not the worker: a timed-out worker keeps running until
+#: its own HTTP timeout. While one is still alive no second worker starts --
+#: the attempt fails closed and the next sweep (or the post-settlement
+#: attestor) retries. Each worker writes only into its own call's result
+#: box, so a timed-out worker's late result can never reach a later attempt.
+import threading as _fresh_threading
+_FRESH_WORKER_LOCK = _fresh_threading.Lock()
 _FRESH_ORDER_KEYS = ("state", "cumQuantity", "leavesQuantity",
                      "lastTransactTime", "updateTime")
 _FRESH_IDENTITY_KEYS = ("accountId", "account_id", "userId", "user_id")
@@ -1431,8 +1443,11 @@ def fresh_btc5m_position(t: Any, market: str, fills: Any,
             last_fill = ft if last_fill is None else max(last_fill, ft)
     before = _fresh_fp({v: rows[v] for v in ids})
     # THE ONE POSITION READ: through the transport (shared limiter), in a
-    # worker so a hung connection cannot hold the settlement sweep.
-    import threading
+    # worker so a hung connection cannot hold the settlement sweep. At most
+    # one worker per process: the lock is taken here and released only by
+    # the worker itself when its read returns or fails.
+    if not _FRESH_WORKER_LOCK.acquire(blocking=False):
+        return None, "FRESH_POSITION_WORKER_BUSY"
     box: Dict[str, Any] = {}
 
     def _read() -> None:
@@ -1440,8 +1455,14 @@ def fresh_btc5m_position(t: Any, market: str, fills: Any,
             box["rows"] = t.positions()
         except BaseException as exc:                           # noqa: BLE001
             box["err"] = exc
-    th = threading.Thread(target=_read, daemon=True)
-    th.start()
+        finally:
+            _FRESH_WORKER_LOCK.release()
+    try:
+        th = _fresh_threading.Thread(target=_read, daemon=True)
+        th.start()
+    except BaseException:                                      # noqa: BLE001
+        _FRESH_WORKER_LOCK.release()
+        return None, "FRESH_POSITION_UNREADABLE"
     th.join(FRESH_POSITION_TIMEOUT_S)
     if th.is_alive():
         return None, "FRESH_POSITION_TIMEOUT"
@@ -1458,7 +1479,10 @@ def fresh_btc5m_position(t: Any, market: str, fills: Any,
             mine.append(p)
     # re-read every feed order: nothing may have moved across the read
     after_rows = {}
+    _deadline = time.monotonic() + FRESH_REREAD_BUDGET_S
     for vid in ids:
+        if time.monotonic() > _deadline:
+            return None, "FRESH_REREAD_BUDGET_EXCEEDED"
         try:
             after_rows[vid] = t.order(vid)
         except Exception:                                      # noqa: BLE001

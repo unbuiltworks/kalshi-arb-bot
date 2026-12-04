@@ -374,3 +374,77 @@ def test_sports_market_makes_no_position_read_and_same_decision(
                                                                    "labels")}
         assert strip(got) == strip(ref)
     assert v.positions_doc  # a row existed and was never read
+
+
+# ------------------------------------------- bounded worker and re-reads
+def test_repeated_timeouts_keep_one_worker_and_one_position_request(
+        tmp_path, wired, monkeypatch):
+    """Five attempts while the first position read hangs: one worker, one
+    position request, every later attempt fails closed as BUSY."""
+    import threading
+    monkeypatch.setattr(R, "FRESH_POSITION_TIMEOUT_S", 0.05)
+    gate = threading.Event()
+    v = Venue(orders(), positions=[pos_row()],
+              on_position=lambda _v: gate.wait(5))
+    s = adopted(tmp_path)
+    before = snap(s)
+    base_threads = threading.active_count()
+    whys = []
+    for _ in range(5):
+        got = run(s, v)
+        assert got["attested"] is False
+        whys.append(got.get("fresh_position_refusal"))
+        assert threading.active_count() <= base_threads + 1
+    assert whys[0] == "FRESH_POSITION_TIMEOUT"
+    assert whys[1:] == ["FRESH_POSITION_WORKER_BUSY"] * 4
+    assert v.pos_reads == 1
+    assert snap(s) == before
+    # the hung worker finally returns a row that WOULD attest: it must not
+    # be reused -- the next attempt makes its own read.
+    gate.set()
+    for _ in range(100):
+        if not R._FRESH_WORKER_LOCK.locked():
+            break
+        threading.Event().wait(0.01)
+    assert not R._FRESH_WORKER_LOCK.locked()
+    v.on_position = None
+    got = run(s, v)
+    assert got["attested"] is True, got
+    assert v.pos_reads == 2
+
+
+def test_timed_out_result_is_never_reused(tmp_path, wired, monkeypatch):
+    import threading
+    monkeypatch.setattr(R, "FRESH_POSITION_TIMEOUT_S", 0.05)
+    gate = threading.Event()
+    v = Venue(orders(), positions=[pos_row()],
+              on_position=lambda _v: gate.wait(5))
+    s = adopted(tmp_path)
+    assert run(s, v)["fresh_position_refusal"] == "FRESH_POSITION_TIMEOUT"
+    gate.set()
+    for _ in range(100):
+        if not R._FRESH_WORKER_LOCK.locked():
+            break
+        threading.Event().wait(0.01)
+    # the late worker filled ITS box only; the next attempt now reads a
+    # mismatched row and must refuse on that, not attest on the old one.
+    v.on_position = None
+    v.positions_doc = [pos_row(sold="0.40")]
+    got = run(s, v)
+    assert got["attested"] is False
+    assert v.pos_reads == 2
+
+
+def test_order_rereads_are_time_bounded(tmp_path, wired, monkeypatch):
+    clock = {"t": 1000.0}
+    monkeypatch.setattr(R.time, "monotonic", lambda: clock["t"])
+    monkeypatch.setattr(R, "FRESH_REREAD_BUDGET_S", 1.0)
+
+    class Slow(Venue):
+        def order(self, vid):
+            out = super().order(vid)
+            if self.pos_reads:            # only the re-reads are slow
+                clock["t"] += 2.0
+            return out
+    v = Slow(orders(), positions=[pos_row()])
+    _refused(adopted(tmp_path), v, "FRESH_REREAD_BUDGET_EXCEEDED")
