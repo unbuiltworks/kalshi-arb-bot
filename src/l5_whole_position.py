@@ -28,6 +28,13 @@ MODES (env `L5_BTC5M_WHOLE_POSITION_MODE`; absent/unknown = OFF):
               fees and slippage, under the $ taker notional cap, would
               restore worst >= margin from the WORST fill subset, and
               enough window time remains.
+  COMPLETION_ONLY   variant D: legacy accumulation untouched; only the
+              completion economics are whole-position.
+  RECOVERY_GUARD    variant E: D plus a recovery-cost guard on adds.
+  COMPLETION_REPLAN variant D' (corrected D): D, plus cancel-confirm-
+              reconcile-replan when the light side's own resting order is
+              the only reason a profitable completion fails, and the
+              completion priced at the executor's fee floor.
 
 Nothing here sends anything or raises any limit: it only removes orders the
 legacy plan proposed, or proposes a STRADDLE_COMPLETION that the executor's
@@ -53,7 +60,43 @@ OFF, STRICT, TRAJECTORY = "OFF", "STRICT", "TRAJECTORY"
 COMPLETION_ONLY = "COMPLETION_ONLY"
 #: variant E: D + a recovery-cost-aware guard on every additional purchase
 RECOVERY_GUARD = "RECOVERY_GUARD"
-MODES = (OFF, STRICT, TRAJECTORY, COMPLETION_ONLY, RECOVERY_GUARD)
+#: variant D' ("corrected D"): D plus cancel-confirm-reconcile-replan of a
+#: conflicting light-side resting order, and the completion priced at the
+#: executor's fee floor
+COMPLETION_REPLAN = "COMPLETION_REPLAN"
+MODES = (OFF, STRICT, TRAJECTORY, COMPLETION_ONLY, RECOVERY_GUARD,
+         COMPLETION_REPLAN)
+#: same env and default as `l5_btc5m_execution.taker_fee_coef_floor` /
+#: `completion_taker_fault` (0.11 when unset); read here because this
+#: module must not import the executor
+EXEC_FEE_FLOOR_ENV = "L5_BTC5M_TAKER_FEE_COEF_FLOOR"
+EXEC_FEE_FLOOR_DEFAULT = D("0.11")
+
+
+EXEC_SLIPPAGE_ENV = "L5_BTC5M_TAKER_SLIPPAGE_TICKS"
+EXEC_SLIPPAGE_DEFAULT = 1
+EXEC_SLIPPAGE_CEILING = 5
+
+
+def exec_slippage_ticks() -> int:
+    """The slippage allowance the executor prices a crossing order at
+    (`l5_btc5m_execution.taker_slippage_ticks`, default 1 tick)."""
+    try:
+        v = int(str(os.environ.get(EXEC_SLIPPAGE_ENV,
+                                   EXEC_SLIPPAGE_DEFAULT)).strip())
+    except (TypeError, ValueError):
+        return EXEC_SLIPPAGE_DEFAULT
+    if v < 0:
+        return EXEC_SLIPPAGE_DEFAULT
+    return min(v, EXEC_SLIPPAGE_CEILING)
+
+
+def exec_fee_floor() -> D:
+    """The fee coefficient the executor's whole-position re-check uses."""
+    raw = _dec(os.environ.get(EXEC_FEE_FLOOR_ENV))
+    if raw is None or not (D("0.095") <= raw <= D("0.25")):
+        return EXEC_FEE_FLOOR_DEFAULT
+    return raw
 #: recovery liquidity is discounted linearly as the window runs out: with
 #: RECOVERY_FULL_S or more left the haircut depth counts in full
 RECOVERY_FULL_S = 120.0
@@ -476,6 +519,12 @@ def apply(result: Dict[str, Any], *, md: str, inv, resting, pend, book,
     except (InvalidOperation, TypeError, ValueError):
         return result
     margin = min_margin()
+    if md == COMPLETION_REPLAN:
+        #: plan at the coefficient and slippage the executor will re-check
+        #: with, so a borderline completion is not planned only to be
+        #: refused there
+        coef = max(coef, exec_fee_floor())
+        slip = max(slip, exec_slippage_ticks())
     orders = list(result.get("orders") or [])
     rec: Dict[str, Any] = {"mode": md, "dropped": [], "completion": None}
     cx = {o.get("id") for o in orders if o.get("op") == "CANCEL"}
@@ -494,6 +543,14 @@ def apply(result: Dict[str, Any], *, md: str, inv, resting, pend, book,
                               max_usd=max_usd, margin=margin) if taker_ok \
             else {"ok": False, "why": "TAKER_NOT_GRANTED"}
         rec["taker"] = {k: str(v) for k, v in tc.items()}
+        if md == COMPLETION_REPLAN and taker_ok and not tc.get("ok"):
+            held = _replan_hold(result, orders, rec, inv=inv, live=live,
+                                pend=pend, cx=cx, lag=lag, book=book,
+                                kw=dict(fee_coef=coef, tick=tick, min_qty=mq,
+                                        step=step, slippage_ticks=slip,
+                                        max_usd=max_usd, margin=margin))
+            if held is not None:
+                return held
         plan = None
         if tc.get("ok"):
             plan = ("TAKER", tc["side"], tc["limit"], tc["qty"], tc)
@@ -546,7 +603,7 @@ def apply(result: Dict[str, Any], *, md: str, inv, resting, pend, book,
                                        "price": str(o["price"]),
                                        "qty": str(o["qty"]), "why": v["why"]})
             continue
-        if md == COMPLETION_ONLY and not (
+        if md in (COMPLETION_ONLY, COMPLETION_REPLAN) and not (
                 comp_order is not None and o.get("side") == comp_order["side"]):
             #: D: every legacy order is kept exactly, except this step's
             #: legacy orders on the side the whole-position completion now
@@ -584,6 +641,56 @@ def apply(result: Dict[str, Any], *, md: str, inv, resting, pend, book,
     out["whole_position"] = rec
     if rec["completion"] is not None:
         out["why"] = "WHOLE_POSITION_COMPLETION_%s" % rec["completion"]["kind"]
+    return out
+
+
+def _replan_hold(result, orders, rec, *, inv, live, pend, cx, lag, book,
+                 kw) -> Optional[Dict[str, Any]]:
+    """CANCEL-CONFIRM-RECONCILE-REPLAN (variant D').
+
+    The whole-position taker completion failed with every order that can
+    still fill counted. If it passes once the LIGHT side's own resting
+    orders are taken out -- i.e. they are the only reason (a taker and a
+    light-side maker both filling over-buys the light side) -- then:
+      * this step: CANCEL those orders that are not already being
+        cancelled, and PLACE NOTHING (every proposed PLACE is withheld;
+        legacy CANCELs are kept);
+      * while any of them is cancel-pending: still place nothing. A
+        pending cancel stays counted as possibly filling (it is in `live`),
+        so nothing is computed as if it had gone;
+      * once the venue confirms, it leaves `resting`, any late or partial
+        fill is in `inv` from the reconciled ledger, and the next decision
+        re-plans from scratch on the fresh book, depth and fees -- there is
+        no carried-over intent, so a late fill that already completed the
+        position yields no second completion.
+    Returns the held decision, or None when this rule does not apply."""
+    blockers = [o for o in live if o.get("side") == lag]
+    if not blockers:
+        return None
+    others = [o for o in live if o.get("side") != lag]
+    alt = taker_completion(inv, others, book, **kw)
+    if not alt.get("ok"):
+        return None
+    pend_ids = {o.get("id") for o in pend}
+    to_cancel = [o["id"] for o in blockers
+                 if o.get("id") not in pend_ids and o.get("id") not in cx]
+    kept = [o for o in orders if o.get("op") != "PLACE"]
+    withheld = [o for o in orders if o.get("op") == "PLACE"]
+    kept += [{"op": "CANCEL", "id": i} for i in to_cancel]
+    rec["replan"] = {
+        "state": "CANCEL_SENT" if to_cancel else "AWAIT_CANCEL_CONFIRM",
+        "cancel": to_cancel,
+        "awaiting": sorted(str(o.get("id")) for o in blockers
+                           if o.get("id") in pend_ids or o.get("id") in cx),
+        "would_place": {"side": alt["side"], "qty": str(alt["qty"]),
+                        "limit": str(alt["limit"]),
+                        "worst_after": str(alt["worst_after"])},
+        "withheld": [{"side": o.get("side"), "price": str(o.get("price")),
+                      "qty": str(o.get("qty"))} for o in withheld]}
+    out = dict(result)
+    out["orders"] = kept
+    out["whole_position"] = rec
+    out["why"] = "WHOLE_POSITION_REPLAN_%s" % rec["replan"]["state"]
     return out
 
 

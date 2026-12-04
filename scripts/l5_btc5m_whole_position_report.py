@@ -13,6 +13,7 @@ from decimal import Decimal as D
 VARS = ["A/pessimistic", "B/pessimistic", "B/queue", "B/optimistic",
         "C/pessimistic", "C/queue", "C/optimistic",
         "D/pessimistic", "D/queue", "D/optimistic",
+        "Dp/pessimistic", "Dp/queue", "Dp/optimistic",
         "E/pessimistic", "E/queue", "E/optimistic"]
 
 
@@ -21,6 +22,12 @@ def d(x):
         return D(str(x))
     except Exception:
         return None
+
+
+def lab(k):
+    """Display name of a variant key: Dp is D' (corrected D)."""
+    v = k.split("/")[0]
+    return "D'" if v == "Dp" else v
 
 
 def scored(r):
@@ -96,9 +103,9 @@ def unscored(r):
 def tails(r):
     out = ["| variant | takers (live+cf) | taker fees @coef | per-window P&L, sorted (scored windows) |",
            "|---|---|---|---|"]
-    for k in ("A/pessimistic", "B/pessimistic", "C/pessimistic", "D/pessimistic", "E/pessimistic"):
+    for k in ("A/pessimistic", "B/pessimistic", "C/pessimistic", "D/pessimistic", "Dp/pessimistic", "E/pessimistic"):
         g = agg(r, k)
-        out.append("| %s | %d | %.4f | %s |" % (k[0], g["takers"], g["taker_fees"],
+        out.append("| %s | %d | %.4f | %s |" % (lab(k), g["takers"], g["taker_fees"],
                                               " ".join("%+.4f" % p for p in g["pnls"])))
     return "\n".join(out) + "\n"
 
@@ -106,7 +113,7 @@ def tails(r):
 def scaling(r):
     out = ["| variant | x1 | x2 | x5 | x10 | taker fills exceeding recorded depth x0.25 at x2/x5/x10 |",
            "|---|---|---|---|---|---|"]
-    for k in ("A/pessimistic", "C/pessimistic", "D/pessimistic", "E/pessimistic"):
+    for k in ("A/pessimistic", "C/pessimistic", "D/pessimistic", "Dp/pessimistic", "E/pessimistic"):
         g = agg(r, k)
         over = []
         for f in (2, 5, 10):
@@ -117,19 +124,20 @@ def scaling(r):
                         n += 1
             over.append(str(n))
         out.append("| %s | %s | %s | %s | %s | %s |" % (
-            k[0], *[q(g["pnl"] * f) for f in (1, 2, 5, 10)], "/".join(over)))
+            lab(k), *[q(g["pnl"] * f) for f in (1, 2, 5, 10)], "/".join(over)))
     return "\n".join(out) + "\n"
 
 
 def per_window(r):
     out = ["| window | winner (source) | blocked/unlogged s | A actual P&L | "
            "B pess | B queue | B opt | C pess | C queue | C opt | "
-           "D pess | D queue | D opt | E pess | E queue | E opt | "
-           "A fills | B fills | C fills | D fills | E fills (pess) |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+           "D pess | D queue | D opt | D' pess | D' queue | D' opt | "
+           "E pess | E queue | E opt | "
+           "A fills | B fills | C fills | D fills | D' fills | E fills (pess) |",
+           "|" + "---|" * 25]
     for m, w in r.items():
         v = w["variants"]
-        out.append("| %s | %s (%s) | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %d | %d | %d | %d |" % (
+        out.append("| %s | %s (%s) | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %d | %d | %d | %d | %d |" % (
             m[-5:], w["winner"] or "?", w["winner_source"],
             w.get("unlogged_or_blocked_s"),
             (q(d(v["A/pessimistic"]["pnl"])) if w["winner"] or
@@ -140,7 +148,7 @@ def per_window(r):
                 q(d(v[k]["pnl"])), q(d(v[k]["pnl_hi"])))) for k in VARS[1:]],
             v["A/pessimistic"]["fills"], v["B/pessimistic"]["fills"],
             v["C/pessimistic"]["fills"], v["D/pessimistic"]["fills"],
-            v["E/pessimistic"]["fills"]))
+            v["Dp/pessimistic"]["fills"], v["E/pessimistic"]["fills"]))
     return "\n".join(out) + "\n"
 
 
@@ -206,20 +214,20 @@ def rejections(r):
 
 def dropped(r):
     out = ["| variant | refusal | count |", "|---|---|---|"]
-    for k in ("B/pessimistic", "C/pessimistic", "D/pessimistic", "E/pessimistic"):
+    for k in ("B/pessimistic", "C/pessimistic", "D/pessimistic", "Dp/pessimistic", "E/pessimistic"):
         tot = {}
         for w in r.values():
             for why, c in w["variants"][k]["dropped"].items():
                 tot[why] = tot.get(why, 0) + c
         for why, c in sorted(tot.items(), key=lambda x: -x[1]):
-            out.append("| %s | %s | %d |" % (k[0], why, c))
+            out.append("| %s | %s | %d |" % (lab(k), why, c))
     return "\n".join(out) + "\n"
 
 
 def refused(r):
     out = []
-    for k in ("C/pessimistic", "D/pessimistic", "E/pessimistic", "B/pessimistic"):
-        out += ["", "### %s: live FILLED orders it would refuse" % k[0], "",
+    for k in ("C/pessimistic", "D/pessimistic", "Dp/pessimistic", "E/pessimistic", "B/pessimistic"):
+        out += ["", "### %s: live FILLED orders it would refuse" % lab(k), "",
                 "| window | created | side | px | qty | refusal | settled contribution |",
                 "|---|---|---|---|---|---|---|"]
         tot, pos, neg = D(0), D(0), D(0)
@@ -238,7 +246,7 @@ def refused(r):
                    "%s (profitable %s, loss-making %s). Note: a single leg's "
                    "contribution depends on the winner; legs are complements, "
                    "so per-leg sums are attribution, not a stand-alone P&L." % (
-                       k[0], n, q(tot), q(pos), q(neg)))
+                       lab(k), n, q(tot), q(pos), q(neg)))
     return "\n".join(out) + "\n"
 
 

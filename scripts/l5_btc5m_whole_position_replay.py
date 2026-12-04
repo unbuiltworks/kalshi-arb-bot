@@ -186,8 +186,26 @@ def maker_fill(regime, o, bk):
     return a < o["price"] or (a == o["price"] and o["queue_ahead"] == 0)
 
 
+#: D' (COMPLETION_REPLAN) plans at the executor's fee floor and slippage;
+#: the fill itself is still charged at the scoring coefficient
+REPLAN_FLOOR = D("0.11")
+REPLAN_SLIP = 1
+#: steps from sending the replan CANCEL until the venue confirms it (the
+#: step log is ~5 s per step; recorded cancel confirmations took 5-42 s)
+REPLAN_CONFIRM_STEPS = 1
+
+
+def kw_for(variant):
+    if variant == "Dp":
+        return dict(KW, fee_coef=max(KW["fee_coef"], REPLAN_FLOOR),
+                    slippage_ticks=max(KW["slippage_ticks"], REPLAN_SLIP))
+    return KW
+
+
 def simulate(market, steps, variant, regime, report_orders):
     """Returns per-window metrics for one variant / maker-fill regime."""
+    kw = kw_for(variant)
+    replan = None        # D': {"ids": [...], "confirm_at": step index}
     inv = inv0()
     inv_actual_only = inv0()
     rest = {}            # id -> order dict (side, price, qty, cf)
@@ -260,6 +278,17 @@ def simulate(market, steps, variant, regime, report_orders):
             rest.pop(oid, None)
         prune(rest, {k: v for k, v in life.items() if k not in filled_ids},
               s["utc"])
+        if replan is not None and i >= replan["confirm_at"]:
+            #: venue-confirmed: the order is gone; any fill it took while
+            #: the cancel was pending is already in `inv` (recorded fills)
+            for oid in replan["ids"]:
+                if oid in rest:
+                    del rest[oid]
+                admitted.discard(oid)
+                m["dropped"]["CANCELLED_FOR_REPLAN"] += 1
+            m["events"].append((s["utc"][11:19], "REPLAN_CANCEL_CONFIRMED",
+                                ",".join(replan["ids"])))
+            replan = None
         # 2. actual placements, admitted per variant
         if t >= WINDOW_S:
             continue
@@ -268,6 +297,20 @@ def simulate(market, steps, variant, regime, report_orders):
         if inv[UP][0] + inv[DN][0] > 0:
             lag = DN if pd < pu else UP
         cf_working = {o["side"] for o in rest.values() if o["cf"]}
+        if variant == "Dp" and bk is not None and lag is not None \
+                and replan is None and pending_taker is None \
+                and min(pay(inv)) < kw["margin"] and len(rest) <= WP.MAX_RESTING:
+            rl = list(rest.values())
+            if not WP.taker_completion(inv, rl, bk, **kw).get("ok"):
+                blk = [k for k, x in rest.items() if x["side"] == lag]
+                if blk and WP.taker_completion(
+                        inv, [x for x in rl if x["side"] != lag], bk,
+                        **kw).get("ok"):
+                    replan = {"ids": blk, "confirm_at": i + REPLAN_CONFIRM_STEPS}
+                    m["replans"] = m.get("replans", 0) + 1
+                    m["events"].append((s["utc"][11:19], "REPLAN_CANCEL_SENT",
+                                        ",".join(blk)))
+        hold = variant == "Dp" and replan is not None
         for side, px, q, oid in s.get("placed") or []:
             o = {"side": side, "price": D(px), "qty": D(q), "cf": False,
                  "id": oid, "t_step": i}
@@ -276,6 +319,11 @@ def simulate(market, steps, variant, regime, report_orders):
             if variant == "A":
                 rest[oid] = o
                 admitted.add(oid)
+                continue
+            if hold:
+                #: D': nothing is placed while a replan cancel is unconfirmed
+                m["dropped"]["REPLAN_HOLD"] += 1
+                m["refused_ids"][oid] = "REPLAN_HOLD"
                 continue
             if side in cf_working:
                 m["dropped"]["REPLACED_BY_CF_COMPLETION"] += 1
@@ -296,7 +344,7 @@ def simulate(market, steps, variant, regime, report_orders):
                     m["dropped"][v["why"]] += 1
                     m["refused_ids"][oid] = v["why"]
                 continue
-            if bk is None or variant in ("D", "E"):
+            if bk is None or variant in ("D", "Dp", "E"):
                 #: D keeps production accumulation exactly
                 rest[oid] = o
                 admitted.add(oid)
@@ -312,10 +360,11 @@ def simulate(market, steps, variant, regime, report_orders):
                 m["refused_ids"][oid] = v["why"].split(":")[0]
         # 3. counterfactual completion
         if variant != "A" and bk is not None and lag is not None \
-                and min(pay(inv)) < KW["margin"] \
+                and not hold \
+                and min(pay(inv)) < kw["margin"] \
                 and pending_taker is None and len(rest) <= WP.MAX_RESTING:
             rl = list(rest.values())
-            tc = WP.taker_completion(inv, rl, bk, **KW)
+            tc = WP.taker_completion(inv, rl, bk, **kw)
             if tc.get("ok"):
                 pending_taker = {"side": tc["side"], "limit": tc["limit"],
                                  "qty": tc["qty"]}
@@ -551,7 +600,7 @@ def main(argv=None):
                "venue_settlement_pnl": str(settle.get(mkt)) if mkt in settle else None,
                "report_inventory": (reports.get(mkt) or {}).get("reconcile", {}).get("ours"),
                "variants": {}}
-        for var in ("A", "B", "C", "D", "E"):
+        for var in ("A", "B", "C", "D", "Dp", "E"):
             for reg in (("pessimistic",) if var == "A" else
                         ("optimistic", "queue", "pessimistic")):
                 m = simulate(mkt, st, var, reg, ro)
@@ -581,6 +630,7 @@ def main(argv=None):
                     "live_taker_fee": str(m["live_taker_fee"]),
                     "cf_taker_fee": str(m.get("cf_taker_fee", ZERO)),
                     "refused_fills": refused_fills(m["refused_ids"], ro, win),
+                    "replans": m.get("replans", 0),
                     "events": m["events"]}
         row["legacy_rejections"] = legacy_rejections(mkt, st, ro)
         row["time_accounting"] = time_accounting(st, row["legacy_rejections"])
