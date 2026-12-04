@@ -60,7 +60,7 @@ Totals:
   - `test_l5_fills_url_interaction::test_it_only_reads_the_venue_and_only_filled_orders`: there were extra reads of unfilled orders.
   - `test_l5_live_runner_graft::test_every_method...`: a local named `t` produced `t.tzinfo`.
 - Targeted run after the fix: 172/172 pass across the attestation suites.
-- The final full rerun is in the scratchpad file `new2.txt`; its result is in the hand-off.
+- Final full rerun at 0549f3e24: 37 failed, 14 errors, 22022 passed. The failed and errored set is identical to base: 0 new, 0 gone.
 
 The pre-existing count here (37F/14E) differs from the brief's 73F/26E, probably because of environment or test selection. The comparison is like-for-like on the same machine.
 
