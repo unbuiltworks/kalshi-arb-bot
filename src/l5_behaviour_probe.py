@@ -417,6 +417,9 @@ def preconditions(params: Any, grant: Mapping[str, Any]) -> Optional[str]:
     completion_ok = grant.get("completion") == COMPLETION_PAYOFF_AWARE
     if g("taker_allowed", False):
         return "PROBE_REFUSES_TAKER"
+    #: the completion-only crossing grant needs the completion grant
+    if g("taker_completion_only", False) and not completion_ok:
+        return "PROBE_REFUSES_TAKER"
     if g("completion_cross_enabled", False) and not completion_ok:
         return "PROBE_REFUSES_TAKER"
     cpc = _dec(g("straddle_completion_pair_cost", 0))

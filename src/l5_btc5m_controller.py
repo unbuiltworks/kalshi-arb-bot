@@ -179,6 +179,14 @@ class Params:
     late_favorite_handoff_margin_usd: Optional[Decimal] = None
     window_s: float = 300.0
     taker_allowed: bool = False
+    #: COMPLETION-ONLY CROSSING GRANT. Never set by an env reader: the
+    #: executor attaches it for one step only when the behaviour-probe
+    #: verdict is ok with completion PAYOFF_AWARE_BOUNDED, the standing
+    #: envelope grants taker_allowed, and L5_BTC5M_TAKER_COMPLETION=YES.
+    #: It admits a non-post-only order ONLY when it is a STRADDLE_COMPLETION
+    #: BUY; every other crossing order (entry, extend, exit, late
+    #: favourite) stays refused. `taker_allowed` itself stays False.
+    taker_completion_only: bool = False
     taker_fee_coef: Decimal = D("0.095")
     flip_margin: Decimal = D("0.05")
     #: How entries keep room for the completing (opposite-side) order.
@@ -1124,6 +1132,13 @@ def with_ev_waiver(params: "Params") -> "Params":
     return _dc_replace(params, straddle_ev_waiver=EV_WAIVER_TOKEN)
 
 
+def with_completion_taker(params: "Params") -> "Params":
+    """A copy of `params` carrying the completion-only crossing grant.
+    Called only from `Btc5mExecutor.step` after `completion_taker_granted`
+    said yes; `taker_allowed` is left exactly as it was."""
+    return _dc_replace(params, taker_completion_only=True)
+
+
 def _ev_waived(params: "Params", verdict: Dict[str, Any], bookrel: bool,
                requote: int, loss_cap: Decimal) -> bool:
     """May a leg the EV gate refused be admitted under the behaviour probe?
@@ -1754,6 +1769,19 @@ def _rank_inventory(*, inv, rest, deficient, deficit, bid, ask, age,
     return chosen, out
 
 
+def _crossing_admitted(order, params):
+    """May this PLACE leave the controller? A post-only order always may.
+    A crossing order needs `taker_allowed`, or -- under the completion-only
+    grant -- must be a STRADDLE_COMPLETION BUY. Nothing else crosses."""
+    if order.get("post_only") is True:
+        return True
+    if params.taker_allowed:
+        return True
+    return bool(params.taker_completion_only
+                and order.get("reason") == "STRADDLE_COMPLETION"
+                and order.get("intent") == "BUY")
+
+
 def _completion_cross(*, ceiling, ask, held_avg, pair_target, params, tick):
     """Should a chosen completion LIFT the offer instead of resting at the
     pair-cost ceiling?
@@ -1785,7 +1813,7 @@ def _completion_cross(*, ceiling, ask, held_avg, pair_target, params, tick):
     #: order without `taker_allowed` as a last line of defence, but a
     #: refusal there discards the whole decision; refusing here keeps the
     #: resting completion and says why it was kept.
-    if not params.taker_allowed:
+    if not (params.taker_allowed or params.taker_completion_only):
         out["why"] = "TAKER_NOT_ALLOWED"
         return out
     a = _dec(ask)
@@ -2979,6 +3007,12 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                           "rungs": [str(r) for r in _rungs],
                           "ladder_cost_one_side": str(ladder * qty),
                           "pair_cost_if_both_fill": str(2 * _sx)}}
+        #: LAST LINE OF DEFENCE for the straddle branch: a crossing order
+        #: leaves only as a completion under a crossing grant.
+        if any(o.get("op") == "PLACE"
+               and not _crossing_admitted(o, params) for o in want):
+            return _result(HOLD_OR_SKIP, "TAKER_ORDER_SUPPRESSED", [],
+                           ev_s, exp_s)
         return _result(OPEN_FAVORITE if want else HOLD_OR_SKIP,
                        why_s, want, ev_s, exp_s)
 
@@ -3239,7 +3273,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
         # Last line of defence: nothing non-post-only or off-grid leaves here.
         for o in orders:
             if o["op"] == "PLACE":
-                if not o["post_only"] and not params.taker_allowed:
+                if not _crossing_admitted(o, params):
                     return _result(HOLD_OR_SKIP, "TAKER_ORDER_SUPPRESSED", list(cancel_all),
                                    evaluation, exp, fav, p, source)
                 if not priced(o["price"]) or o["qty"] < min_qty:

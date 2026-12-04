@@ -1313,6 +1313,35 @@ def taker_completion_allowed(default: bool = False) -> bool:
     return raw.strip().upper() == "YES"
 
 
+#: the behaviour-probe campaign's completion grant, spelled as
+#: `l5_behaviour_probe.COMPLETION_PAYOFF_AWARE` (a test pins the equality;
+#: this module may not import the probe).
+PROBE_COMPLETION_GRANT = "PAYOFF_AWARE_BOUNDED"
+
+
+def completion_taker_granted(probe: Any, now: Any) -> bool:
+    """Do ALL THREE owner switches grant a completion-only cross this step?
+
+    The probe verdict must be ok AND carry completion PAYOFF_AWARE_BOUNDED,
+    the standing envelope must be in force with taker_allowed true, and
+    L5_BTC5M_TAKER_COMPLETION must be YES. Anything unreadable is False.
+    The grant admits STRADDLE_COMPLETION crossings only (see the
+    controller's `_crossing_admitted`); `completion_taker_fault` and
+    `may_submit` still re-check every order at submit time.
+    """
+    try:
+        if not (isinstance(probe, Mapping) and probe.get("ok") is True
+                and probe.get("completion") == PROBE_COMPLETION_GRANT):
+            return False
+        if not taker_completion_allowed():
+            return False
+        env = PMODE.envelope(now=now)
+        return bool(env.get("ok")
+                    and (env.get("scope") or {}).get("taker_allowed") is True)
+    except Exception:                                      # noqa: BLE001
+        return False
+
+
 def taker_min_margin() -> Decimal:
     """Required locked margin per pair. Never below q1's 1c floor."""
     from src import pmus_q1_executor as _q1
@@ -1344,6 +1373,22 @@ def taker_slippage_ticks(default: int = TAKER_SLIPPAGE_TICKS_DEFAULT) -> int:
     if v < 0:
         return default
     return min(v, TAKER_SLIPPAGE_TICKS_CEILING)
+
+
+def completion_book(side: Any, book: Any) -> Optional[Dict[str, Any]]:
+    """The offer on `side` in the step book, as `completion_taker_fault`
+    reads it, or None when the step book is unreadable."""
+    if not isinstance(book, Mapping):
+        return None
+    if side == C.UP:
+        ask, shares = _dec(book.get("ask")), book.get("ask_shares")
+    elif side == C.DOWN:
+        bid = _dec(book.get("bid"))
+        ask = None if bid is None else D("1") - bid
+        shares = book.get("bid_shares")
+    else:
+        return None
+    return {"ask": ask, "ask_shares": shares, "age_s": book.get("age_s")}
 
 
 def completion_taker_fault(order: Mapping[str, Any],
@@ -2730,6 +2775,12 @@ class Btc5mExecutor:
                 and str(order.get("reason")) in TAKER_COMPLETION_REASONS):
             if not taker_completion_allowed():
                 return refuse("TAKER_COMPLETION_DISABLED")
+            if not isinstance(order.get("book"), Mapping):
+                #: THE BOOK THIS STEP WAS PRICED ON, from the step itself
+                #: and never from the caller: the completing side's offer
+                #: (DOWN's is 1 - UP's bid), its displayed size and age.
+                order = dict(order, book=completion_book(
+                    order.get("side"), getattr(self, "_step_book", None)))
             inv = self.inventory(market)
             opp = C.DOWN if order.get("side") == C.UP else C.UP
             leg = inv.get(opp) or {}
@@ -2819,6 +2870,15 @@ class Btc5mExecutor:
                   "price": _s(price), "qty": _s(qty), "mode": "MAKER",
                   "post_only": True, "action": "BUY",
                   "reason": order.get("reason")}
+        if taker_ok:
+            #: THE CROSS MUST BE SENT AS ONE. The intent was hard-coded
+            #: MAKER/post_only, so a completion that passed every taker
+            #: gate still reached the venue as post-only at or through
+            #: the offer -- rejected, never filled -- and `may_submit`
+            #: judged it as maker, never consulting the envelope's
+            #: taker_allowed. `taker_ok` is True only for a
+            #: STRADDLE_COMPLETION that passed `completion_taker_fault`.
+            intent.update(mode="TAKER", post_only=False)
         blocked = self.arming_refusal(market, now)
         if blocked:
             report["would_submit"].append(dict(intent, blocked_by=blocked))
@@ -3476,6 +3536,10 @@ class Btc5mExecutor:
                         if k in _probe}
                     if _probe.get("ok") is True:
                         _params = C.with_ev_waiver(_params)
+                        if completion_taker_granted(_probe, now):
+                            _params = C.with_completion_taker(_params)
+                            report["behaviour_probe"][
+                                "taker_completion_only"] = True
             decision = C.decide(
                 book=book, t_in_window_s=t_in_window_s,
                 inventory=self.inventory(market),
