@@ -3109,6 +3109,7 @@ class Runner:
             # it is settled, try to replace the bound with its real cost.
             # Off unless the other strategy's fills feed is configured; any
             # failure leaves the bound and the ordinary settlement runs.
+            self._btc5m_attest_reads = None
             self.attest_other_strategy_cost(market, t)
             try:
                 # A SPORTS-CONTROLLER MARKET STILL AT THE BOUND: settle it on
@@ -3116,6 +3117,12 @@ class Runner:
                 # Off unless L5_SPORTS_SETTLE_FROM_FEED=1; None (any miss)
                 # settles exactly as before.
                 out = self.settle_sports_from_feed(market, t, rep)
+                if out is None:
+                    # A BTC5m MARKET STILL AT THE BOUND after the attestation
+                    # above refused: book it from the BTC5m feed exactly as
+                    # an undiscovered one is. None (any miss) settles as
+                    # before: bound, unresolved, fail closed.
+                    out = self.settle_btc5m_held_from_feed(market, rep)
                 if out is None:
                     out = self.store.retire_settled_market(
                         market, yes_value=rep["settlement_px"],
@@ -7080,6 +7087,13 @@ class Runner:
                 from src import l5_attest_ownership as _OWN
                 activity = _OWN.read_activity_since(
                     t, _OWN.slug_time(market))
+            # what this attempt already read, for the held-at-bound feed
+            # settlement that may follow in the SAME sweep: it reuses these
+            # instead of reading the venue again (see
+            # `settle_btc5m_held_from_feed`)
+            if owner == LX.ORIGIN.BTC5M:
+                self._btc5m_attest_reads = {"market": market, "doc": doc,
+                                            "rows": dict(rows)}
             out = self.store.attest_other_strategy_cost(
                 market, fills, rows,
                 source="%s_LEDGER_FILLS_CONFIRMED_BY_VENUE_ORDER_READS"
@@ -7208,6 +7222,64 @@ class Runner:
                      {k: v for k, v in dict(out).items()
                       if k in ("market", "reason", "venue_order_id",
                                "venue_cum", "feed_qty", "age_s")})
+
+    def settle_btc5m_held_from_feed(self, market: str,
+                                    rep: Mapping[str, Any]
+                                    ) -> Optional[Dict[str, Any]]:
+        """Settle a BTC5m market this ledger holds ONLY at the $1 bound --
+        adopted from a mid-window venue snapshot the venue can no longer
+        refresh -- from the BTC5m feed, through
+        `InventoryStore.settle_from_sibling_feed(owner=BTC5M,
+        held_at_bound=True)`. Runs only when the settlement-time
+        attestation of this sweep refused and left the market at the bound.
+
+        NO NEW VENUE READS: it uses the feed document and the /v1/order
+        rows that attestation just read (every filled feed order), and no
+        position read (the venue drops an expired 5-minute market's row
+        before settlement is posted). Off unless L5_BTC5M_SETTLE_FROM_FEED=1
+        (the discovery switch: the same form, the same owner). Returns the
+        retirement record, or None -- the caller then books the bound
+        exactly as before. Never raises into the sweep except
+        IncoherentBook, which the sweep already handles."""
+        if (os.getenv(BTC5M_SETTLE_ENV) or "").strip() != "1":
+            return None
+        if LX.ORIGIN.ledger_owner_of_market(market) != LX.ORIGIN.BTC5M:
+            return None
+        if not any(str(k).rsplit("|", 1)[0] == market for k in
+                   (self.store.state.get("leg_cost_basis_unknown") or [])):
+            return None
+        got = getattr(self, "_btc5m_attest_reads", None)
+        if not isinstance(got, Mapping) or got.get("market") != market:
+            # nothing was read for this market in this sweep (feed off,
+            # unreadable, or the attempt failed before its reads): refuse
+            # rather than read the venue again here
+            emit("L5_BTC5M_HELD_FEED_SETTLE_REFUSED",
+                 {"market": market, "reason": "NO_READS_THIS_SWEEP"})
+            return None
+        try:
+            out = self.store.settle_from_sibling_feed(
+                market, yes_value=rep.get("settlement_px"),
+                resolution=rep.get("resolution"), feed=got.get("doc"),
+                venue_orders=got.get("rows") or {}, venue_net=None,
+                owner=LX.ORIGIN.BTC5M, held_at_bound=True)
+        except LX.IncoherentBook:
+            raise
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            out = {"retired": False, "market": market,
+                   "reason": "HELD_FEED_SETTLE_FAILED:%s"
+                             % type(exc).__name__}
+        if out.get("retired"):
+            return out
+        self.stats["btc5m_held_feed_refused:%s"
+                   % out.get("reason", "?")] += 1
+        emit("L5_BTC5M_HELD_FEED_SETTLE_REFUSED",
+             {k: v for k, v in dict(out).items()
+              if k in ("market", "reason", "venue_order_id", "venue_cum",
+                       "feed_qty", "age_s", "side", "held", "feed_gross",
+                       "key")})
+        return None
 
     def settle_sports_from_feed(self, market: str, t: Any,
                                 rep: Mapping[str, Any]

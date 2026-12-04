@@ -6413,9 +6413,13 @@ class InventoryStore:
                                  feed: Any, venue_orders: Any,
                                  venue_net: Any,
                                  now: Optional[dt.datetime] = None,
-                                 owner: str = ORIGIN.SPORTS
+                                 owner: str = ORIGIN.SPORTS,
+                                 held_at_bound: bool = False
                                  ) -> Dict[str, Any]:
         """`owner=BTC5M` (2026-12-04): see BTC5M DISCOVERY below.
+
+        `held_at_bound` (owner=BTC5M only; 2026-12-04, 1805z/1815z): see
+        BTC5M HELD AT THE BOUND below.
 
         Settle a SPORTS-controller market, held here at the $1 bound, on
         the controller's own filled orders -- BEFORE it is booked at the
@@ -6488,6 +6492,8 @@ class InventoryStore:
         if owner not in (ORIGIN.SPORTS, ORIGIN.BTC5M):
             return no("OWNER_NOT_SUPPORTED")
         discovered = owner == ORIGIN.BTC5M
+        if held_at_bound and not discovered:
+            return no("HELD_AT_BOUND_FORM_IS_BTC5M_ONLY")
         if ORIGIN.ledger_owner_of_market(market) != owner:
             return no("NOT_A_SPORTS_SERIES_MARKET" if not discovered
                       else "NOT_THIS_OWNERS_SERIES")
@@ -6517,11 +6523,37 @@ class InventoryStore:
                 #: the rebase log is unreadable): booking it again would
                 #: count it twice
                 return no("SETTLED_BEFORE_THE_LAST_REBASE")
-            if unknown or any(
-                    finite_decimal(q) != 0 for k, q in
-                    (self.state.get("positions") or {}).items()
-                    if str(k).rsplit("|", 1)[0] == market):
-                return no("HELD_HERE_USE_ATTESTATION")
+            #: BTC5M HELD AT THE BOUND (live 2026-12-04, 1805z and 1815z;
+            #: 1505z campaign: 1510z 1525z 1555z 1600z 1605z 1610z 1635z
+            #: 1650z). A ~5-minute venue position snapshot that lands MID-
+            #: window adopts the BTC5m market here at the $1 bound with the
+            #: net of the fills SO FAR. Later fills move the venue's net;
+            #: the venue drops the row at expiry, before settlement is
+            #: posted, so the snapshot can never be refreshed and the
+            #: settlement-time attestation compares the final gross fills
+            #: against a stale net (NET_FILLS_NE_NET_POSITION) and a fresh
+            #: read that finds no row (FRESH_POSITION_ABSENT_BUT_GROSS_
+            #: UNMATCHED). The market was then booked at the bound and every
+            #: account-wide loss reader -- the BTC5m lane included -- refused
+            #: until the paced venue walk restated it ~2.5 min later. A
+            #: market the snapshot happened to MISS (1810z) is booked from
+            #: the feed with no block. Whether a snapshot landed mid-window
+            #: is a sampling accident, not evidence. With `held_at_bound`
+            #: (passed only by the settlement sweep, after that attestation
+            #: refused) a market held here ONLY at the bound is booked from
+            #: the same feed evidence as a discovered one, PLUS a check that
+            #: the stale snapshot is one the feed's own fills could have
+            #: produced (below), and the venue walk still confirms it trade
+            #: by trade -- a contradiction makes it unresolved again.
+            held_rows = {str(k): finite_decimal(q) for k, q in
+                         (self.state.get("positions") or {}).items()
+                         if str(k).rsplit("|", 1)[0] == market}
+            held_any = any(q != 0 for q in held_rows.values())
+            if not held_at_bound:
+                if unknown or held_any:
+                    return no("HELD_HERE_USE_ATTESTATION")
+            elif not unknown:
+                return no("NOT_HELD_AT_THE_BOUND")
         elif not unknown:
             return no("NOT_HELD_AT_THE_BOUND")
         if any(str(o.get("market")) == market for o in
@@ -6598,6 +6630,30 @@ class InventoryStore:
             mine[vid] = {"side": side, "qty": q, "cost": c}
         if not mine:
             return no("FEED_HAS_NO_FILLS_IN_MARKET")
+        stale_snapshot: Optional[Dict[str, str]] = None
+        if held_at_bound:
+            # THE STALE SNAPSHOT MUST BE ONE THE FEED COULD HAVE PRODUCED.
+            # The venue's net at any moment is UP(so far) - DOWN(so far), so
+            # a netted row of side S can never exceed the feed's TOTAL gross
+            # on S. Larger means a fill the feed does not name (manual,
+            # foreign): refuse, the bound stays. Both sides held is not a
+            # venue net at all: refuse.
+            snap = {UP: D(0), DOWN: D(0)}
+            for k, q in held_rows.items():
+                sd = k.rsplit("|", 1)[1]
+                if q is None or q < 0 or sd not in snap:
+                    return no("HELD_SNAPSHOT_UNREADABLE", key=k)
+                snap[sd] += q
+            if snap[UP] != 0 and snap[DOWN] != 0:
+                return no("HELD_SNAPSHOT_NOT_NETTED")
+            gross = {UP: D(0), DOWN: D(0)}
+            for f in mine.values():
+                gross[f["side"]] += f["qty"]
+            for sd in (UP, DOWN):
+                if snap[sd] > gross[sd]:
+                    return no("HELD_SNAPSHOT_EXCEEDS_FEED_GROSS", side=sd,
+                              held=str(snap[sd]), feed_gross=str(gross[sd]))
+            stale_snapshot = {sd: str(snap[sd]) for sd in (UP, DOWN)}
         # ---- our own venue reads, one per feed order
         if not isinstance(venue_orders, Mapping):
             return no("VENUE_ORDERS_UNREADABLE")
@@ -6748,6 +6804,11 @@ class InventoryStore:
             "trade_ids": None,
             "venue_confirmation": "PENDING_ACTIVITY_WALK",
         }
+        if stale_snapshot is not None:
+            evidence["held_at_bound"] = {
+                "stale_snapshot": stale_snapshot,
+                "why": ("adopted from a mid-window venue snapshot; the "
+                        "venue dropped the row at expiry")}
         row["pnl_provenance"] = self.SIBLING_FEED_SETTLEMENT
         row["cost_provenance"] = self.SIBLING_FEED_SETTLEMENT
         row["origin"] = owner

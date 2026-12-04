@@ -477,6 +477,10 @@ def runner_shell(store, monkeypatch, doc, orders, *, positions=(),
     sh.attest_other_strategy_cost = lambda m, t: None
     sh.settle_sports_from_feed = lambda m, t, rep: \
         R.Runner.settle_sports_from_feed(sh, m, t, rep)
+    #: the REAL BTC5m held-at-bound hook (a sports market never reaches it:
+    #: wrong owner, and nothing read for it): sports settlement unchanged
+    sh.settle_btc5m_held_from_feed = lambda m, rep: \
+        R.Runner.settle_btc5m_held_from_feed(sh, m, rep)
     sh.emit_window_accounting = lambda m, settlement=None: None
     #: the REAL BTC5m discovery hook (off unless L5_BTC5M_SETTLE_FROM_FEED
     #: is set): sports settlement must be unchanged with it in the sweep
