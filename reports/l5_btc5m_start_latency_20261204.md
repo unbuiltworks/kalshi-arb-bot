@@ -55,7 +55,7 @@ Not touched: close/cancel-to-terminal, both reconciles, the settlement attempt, 
 ### Commit / tests
 - Branch `dev/l5-btc5m-start-latency` in /home/user/wt-latency (off 99e4a7bc3), local commit only, not pushed.
 - New test file: tests/test_l5_btc5m_start_latency.py (2 tests pass).
-- Full suite: see the commit message and the handback report.
+- Full suite: 24372 passed, 27 failed, 14 errors, 28 skipped; all 41 fail identically on unmodified 99e4a7bc3 (env-dependent: CA bundle, gemini, pmus_auth, status handoff). Zero new failures.
 
 ## 2. 1515z blocked 15:16:09-15:18:32 (ACCOUNT_RISK_SAYS_UNREADABLE / UNRESOLVED_COST_BASIS:1)
 
