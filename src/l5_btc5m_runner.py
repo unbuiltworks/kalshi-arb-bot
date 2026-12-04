@@ -1285,6 +1285,17 @@ def shared_halt(url: str) -> Dict[str, Any]:
 
 # ------------------------------------------------------- the fills feed
 
+def _executed_price(r: Mapping[str, Any]) -> Any:
+    """filled_cost / filled_qty when anything filled, else the limit."""
+    try:
+        q, c = D(str(r.get("filled_qty"))), D(str(r.get("filled_cost")))
+    except Exception:                                          # noqa: BLE001
+        return r.get("price")
+    if q > 0:
+        return str(c / q)
+    return r.get("price")
+
+
 def fills_document(ex: "X.Btc5mExecutor") -> Dict[str, Any]:
     """This ledger's own orders and fills, for the account-wide ledger to
     check against the venue. READ-ONLY; publishes no credential."""
@@ -1298,7 +1309,11 @@ def fills_document(ex: "X.Btc5mExecutor") -> Dict[str, Any]:
             "as_of_utc": dt.datetime.now(UTC).isoformat(),
             "orders": [{"client_order_id": c, "venue_order_id":
                         r.get("venue_order_id"), "market": r.get("market"),
-                        "side": r.get("side"), "price": r.get("price"),
+                        "side": r.get("side"),
+                        #: the EXECUTED own-terms price the account ledger
+                        #: checks against the venue; the limit beside it
+                        "price": _executed_price(r),
+                        "limit_price": r.get("price"),
                         "filled_qty": r.get("filled_qty"),
                         "filled_cost": r.get("filled_cost"),
                         "state": r.get("state")}

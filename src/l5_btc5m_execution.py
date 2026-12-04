@@ -1806,6 +1806,41 @@ def auth_post_only_guard(order: Mapping[str, Any], book: Any
     return order, None, None
 
 
+#: how a fill's cost was priced. VENUE: the venue's own average execution
+#: price for the order. LIMIT: the venue gave no readable average, so the
+#: limit is booked and the account ledger's attestation is the check.
+FILL_PX_VENUE = "VENUE_AVG_PX"
+FILL_PX_LIMIT = "LIMIT_NO_VENUE_AVG"
+FILL_PX_TOLERANCE = D("0.0001")
+
+
+def venue_own_avg_price(side: Any, avg_wire: Any) -> Optional[Decimal]:
+    """The venue's average execution price for an order, in the outcome's
+    OWN terms. The venue quotes the YES side: an UP share costs p, a DOWN
+    share 1 - p. None when unreadable or outside (0, 1)."""
+    p = _dec(avg_wire)
+    if p is None or not (ZERO < p < D(1)):
+        return None
+    s = str(side or "").upper()
+    if s == C.UP:
+        return p
+    if s == C.DOWN:
+        return D(1) - p
+    return None
+
+
+def _booked_fill_price(r: Mapping[str, Any], limit: Decimal) -> Decimal:
+    """The per-share price a ledger row's fills must be booked at. A row
+    priced from the venue must carry that venue average, readable, and no
+    worse than its limit; anything else raises (the ledger is unreadable)."""
+    if r.get("fill_price_source") != FILL_PX_VENUE:
+        return limit
+    own = venue_own_avg_price(r.get("side"), r.get("venue_avg_px_wire"))
+    if own is None or own > limit + FILL_PX_TOLERANCE:
+        raise ValueError("venue-priced row without a usable venue price")
+    return own
+
+
 class Btc5mExecutor:
     """The controller's hands for one 5-minute market. See the module doc."""
 
@@ -1837,6 +1872,9 @@ class Btc5mExecutor:
         #: which orders are ours is exactly what could not be read.
         self._ledger_ok = True
         self._on_disk: Optional[str] = None      # the last text written
+        #: rows restated at load from recorded venue prices (see
+        #: `_restate_fill_costs_from_venue`); reported, never re-applied
+        self.fill_cost_restatements: List[Dict[str, Any]] = []
         self._load()
 
     # ------------------------------------------------------------- ledger
@@ -1873,6 +1911,13 @@ class Btc5mExecutor:
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             self._fail_ledger("LEDGER_UNREADABLE:%s" % type(exc).__name__)
             return
+        try:
+            if self._restate_fill_costs_from_venue():
+                self._save_or_halt()
+        except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
+            self._fail_ledger("FILL_COST_RESTATEMENT_FAILED:%s"
+                              % type(exc).__name__)
+            return
         # A NEW row at start means the process stopped between the ledger
         # write and the venue's answer: the order may or may not exist.
         found = [c for c, r in sorted(self._ledger["orders"].items())
@@ -1881,6 +1926,65 @@ class Btc5mExecutor:
             self._uncertain(coid, "NEW_AT_RESTART_SUBMIT_OUTCOME_UNKNOWN")
         if found:
             self._save_or_halt()
+
+    def _restate_fill_costs_from_venue(self) -> List[Dict[str, Any]]:
+        """ONE-TIME REPAIR of rows booked at the limit before 2026-12-04.
+
+        Every filled row that recorded the venue's own average price
+        (`venue_avg_px_wire`, read from the venue's order row when the fill
+        was booked) and whose cost differs from filled_qty * that price is
+        restated to it: the row, its inventory leg and -- if the market has
+        settled -- its settlement figures, which are recomputed from the
+        restated inventory with the SAME recorded outcome and time. Nothing
+        is booked twice: a restated row is marked venue-priced and is never
+        touched again. A row without that evidence is left exactly as it
+        was. Each restatement is kept in the row and returned."""
+        out: List[Dict[str, Any]] = []
+        touched = set()
+        for coid, r in sorted(self._ledger["orders"].items()):
+            if r.get("fill_price_source") == FILL_PX_VENUE:
+                continue
+            q, c, lim = (D(str(r["filled_qty"])), D(str(r["filled_cost"])),
+                         D(str(r["price"])))
+            own = venue_own_avg_price(r.get("side"),
+                                      r.get("venue_avg_px_wire"))
+            if q <= 0 or own is None or own > lim + FILL_PX_TOLERANCE:
+                continue
+            new = q * own
+            r["fill_price_source"] = FILL_PX_VENUE
+            if new == c:
+                continue
+            leg = (self._ledger["inventory"].get(r["market"]) or {}
+                   ).get(r["side"])
+            if not isinstance(leg, dict):
+                raise ValueError("inventory leg missing for %s" % coid)
+            leg["cost"] = _s(D(str(leg["cost"])) + (new - c))
+            r["filled_cost"] = _s(new)
+            rec = {"client_order_id": coid, "market": r["market"],
+                   "side": r["side"], "filled_qty": _s(q),
+                   "limit_price": _s(lim), "venue_own_price": _s(own),
+                   "cost_before": _s(c), "cost_after": _s(new),
+                   "evidence": "venue_avg_px_wire=%s" % r.get(
+                       "venue_avg_px_wire")}
+            r["cost_restated"] = rec
+            out.append(rec)
+            touched.add(r["market"])
+        for market in sorted(touched):
+            prior = self._ledger["settled"].get(market)
+            if not isinstance(prior, dict):
+                continue
+            fresh = self.settlement_arithmetic(market, bool(prior["up_won"]))
+            before = prior.get("settlement_pnl")
+            for k, v in fresh.items():
+                if k in ("settled_at", "already_settled"):
+                    continue
+                prior[k] = _s(v) if isinstance(v, Decimal) else v
+            prior.setdefault("restated", []).append(
+                {"settlement_pnl_before": before,
+                 "settlement_pnl_after": prior.get("settlement_pnl"),
+                 "why": "FILL_COST_RESTATED_TO_VENUE_AVG_PX"})
+        self.fill_cost_restatements = out
+        return out
 
     @staticmethod
     def _validated(doc: Any) -> Dict[str, Any]:
@@ -1902,8 +2006,10 @@ class Btc5mExecutor:
                     or r.get("state") not in STATES
                     or any(n is None or n < 0 for n in nums)
                     or nums[2] > nums[1]
-                    # every fill is booked at the order's own price
-                    or nums[3] != nums[2] * nums[0]):
+                    # every fill is booked at the order's own price, or --
+                    # when the row says so -- at the venue's own average
+                    # execution price, which a buy never pays above its limit
+                    or nums[3] != nums[2] * _booked_fill_price(r, nums[0])):
                 raise ValueError("order row %r is unreadable" % (coid,))
             if r.get("venue_order_id") is not None and not r["venue_order_id"]:
                 raise ValueError("order row %r has a blank venue id" % (coid,))
@@ -2612,8 +2718,27 @@ class Btc5mExecutor:
             row["venue_avg_px_wire"] = _s(_avg)
         delta = cum - booked
         if delta > 0:
-            price = D(row["price"])
-            cost = delta * price
+            # THE VENUE'S EXECUTION PRICE, NOT OUR LIMIT (2026-12-04, 1405z).
+            # A crossing order fills at the book, which can be better than
+            # its limit; booking the limit mis-states cost and the account
+            # ledger then refuses the attestation. avgPx is the venue's
+            # cumulative average for the order, in WIRE (YES) terms, so the
+            # cumulative own cost is cum * own(avg) and this read books the
+            # difference from what is already booked: partial fills at
+            # several prices close exactly. A buy can never execute worse
+            # than its limit; a row saying so is incoherent.
+            own = venue_own_avg_price(row["side"], _avg)
+            limit = D(row["price"])
+            if own is not None and own > limit + FILL_PX_TOLERANCE:
+                return bad("ORDER_FILL_PRICE_WORSE_THAN_LIMIT")
+            if own is not None:
+                cost = cum * own - D(row["filled_cost"])
+                price = cost / delta
+                row["fill_price_source"] = FILL_PX_VENUE
+            else:
+                price = limit
+                cost = delta * price
+                row["fill_price_source"] = FILL_PX_LIMIT
             row["filled_qty"] = _s(cum)
             row["filled_cost"] = _s(D(row["filled_cost"]) + cost)
             leg = self._ledger["inventory"].setdefault(
