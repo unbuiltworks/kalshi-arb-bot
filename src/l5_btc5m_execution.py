@@ -1394,7 +1394,8 @@ def completion_book(side: Any, book: Any) -> Optional[Dict[str, Any]]:
 def completion_taker_fault(order: Mapping[str, Any],
                            held_qty: Decimal,
                            basis_px: Optional[Decimal],
-                           resting_same_side_qty: Decimal = ZERO
+                           resting_same_side_qty: Decimal = ZERO,
+                           position: Optional[Mapping[str, Any]] = None
                            ) -> Optional[str]:
     """Why this crossing COMPLETION may not be sent, or None.
 
@@ -1495,6 +1496,24 @@ def completion_taker_fault(order: Mapping[str, Any],
     #: ECONOMICS FIRST, so an unprofitable pair is reported as one rather
     #: than as a notional breach -- the refusal reason is what an operator
     #: reads at 3am.
+    from src import l5_whole_position as _wp
+    if _wp.mode() != _wp.OFF and position is not None:
+        #: WHOLE-POSITION ECONOMICS (dev flag): both settlement outcomes of
+        #: the whole ledger position after this buy, fee at the venue
+        #: coefficient (floor 0.11 as in `fees_paid`), must clear the
+        #: margin. Replaces ONLY the per-pair tests below; the notional
+        #: cap after them still binds.
+        _coef = taker_fee_coef_floor() or D("0.11")
+        _f = _wp.taker_fault(position, str(order.get("side")), qty, worst,
+                             _coef, _wp.min_margin())
+        if _f:
+            return _f
+        cap = taker_completion_max_usd()
+        if cap <= ZERO:
+            return "TAKER_COMPLETION_NOTIONAL_UNSET"
+        if worst * qty > cap:
+            return "TAKER_COMPLETION_NOTIONAL_CAP"
+        return None
     if basis_px is None or basis_px <= ZERO:
         return "COST_BASIS_UNKNOWN"
     from src import pmus_q1_executor as _q1
@@ -2916,7 +2935,8 @@ class Btc5mExecutor:
             #: our own working quantity on the COMPLETING side
             working = sum((o["qty"] for o in self._resting(market, now)
                            if o.get("side") == order.get("side")), ZERO)
-            tf = completion_taker_fault(order, held_qty, basis, working)
+            tf = completion_taker_fault(order, held_qty, basis, working,
+                                        position=inv)
             if tf:
                 return refuse(tf)
             taker_ok = True

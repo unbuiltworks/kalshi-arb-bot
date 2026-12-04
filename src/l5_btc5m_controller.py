@@ -1864,6 +1864,49 @@ def _completion_cross(*, ceiling, ask, held_avg, pair_target, params, tick):
 def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
            p_up=None, p_source=None, p_age_s=None,
            loss_room_usd=None) -> Dict[str, Any]:
+    """One decision. The legacy decision, post-processed by the
+    whole-position completion layer only when `L5_BTC5M_WHOLE_POSITION_MODE`
+    is STRICT or TRAJECTORY (dev-only; OFF/absent is byte-identical)."""
+    r = _decide_legacy(book=book, t_in_window_s=t_in_window_s,
+                       inventory=inventory, resting=resting, params=params,
+                       p_up=p_up, p_source=p_source, p_age_s=p_age_s,
+                       loss_room_usd=loss_room_usd)
+    from src import l5_whole_position as WP
+    md = WP.mode()
+    if md == WP.OFF or not (params.entry_mode == STRADDLE
+                            and params.straddle_book_relative):
+        return r
+    if r.get("action") == DISABLED or not isinstance(book, dict):
+        return r
+    _w = str(r.get("why", ""))
+    if _w in _WP_PASSTHROUGH or _w.startswith("VENUE") or r.get(
+            "why") == "TAKER_ORDER_SUPPRESSED":
+        return r
+    if VC.required() and not VC.from_book(book).get("ok"):
+        return r
+    inv, rest = _read_inventory(inventory), _read_resting(resting)
+    t = _num(t_in_window_s)
+    if inv is None or rest is None or t is None:
+        return r
+    pend = [o for o in rest if o.get("cancel_pending")]
+    rest = [o for o in rest if not o.get("cancel_pending")]
+    out = WP.apply(r, md=md, inv=inv, resting=rest, pend=pend, book=book,
+                   t_s=t, params=params)
+    for o in out.get("orders", []):
+        if o.get("op") == "PLACE" and not _crossing_admitted(o, params):
+            return r
+    return out
+
+
+#: holds that mean "do not trade at all this step": never post-processed
+_WP_PASSTHROUGH = {"PARAMS_UNREADABLE", "BOOK_UNUSABLE", "BOOK_STALE",
+                   "TIME_UNREADABLE", "WINDOW_OVER", "INVENTORY_UNREADABLE",
+                   "RESTING_UNREADABLE", "CONTROLLER_OFF"}
+
+
+def _decide_legacy(*, book, t_in_window_s, inventory, resting,
+                   params=Params(), p_up=None, p_source=None, p_age_s=None,
+                   loss_room_usd=None) -> Dict[str, Any]:
     """One decision. See the module docstring; the steps are numbered below."""
     # 0. Off unless explicitly switched on.
     if not enabled():
