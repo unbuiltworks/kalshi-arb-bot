@@ -3051,10 +3051,26 @@ class Session:
 
     def fees(self) -> Dict[str, Any]:
         """The venue's own commission on each of our orders, read back."""
-        total, per, unread = D(0), {}, []
+        total, per, unread, cached = D(0), {}, [], []
         for coid, r in sorted(self.ex.orders().items()):
             vid = r.get("venue_order_id")
             if not vid or r.get("market") != self.market:
+                continue
+            #: START LATENCY (2026-12-04, 1515z started 37.6s late). This
+            #: loop made one GET per order through the shared 1.5 rps
+            #: limiter, on the critical path between the window boundary
+            #: and the next window's preflight: 44 orders cost ~42s. An
+            #: order the executor already read to TERMINAL (FILLED or
+            #: CANCELLED -- a state only a venue read can set) carries the
+            #: venue's own cumulative commission from that same read, and
+            #: a terminal order's commission cannot change. Reuse exactly
+            #: that venue value; anything else is still read back.
+            _cf = _dec(r.get("venue_fees"))
+            if (r.get("state") in X.TERMINAL and _cf is not None
+                    and _cf >= 0):
+                per[vid] = str(_cf)
+                total += _cf
+                cached.append(vid)
                 continue
             try:
                 row = self.t.order(vid) or {}
@@ -3068,7 +3084,8 @@ class Session:
             per[vid] = str(fee)
             total += fee
         return {"total_usd": str(total), "per_order": per,
-                "unreadable": unread, "complete": not unread}
+                "unreadable": unread, "complete": not unread,
+                "from_terminal_read": cached}
 
     def run(self) -> Dict[str, Any]:
         st = self.start()
