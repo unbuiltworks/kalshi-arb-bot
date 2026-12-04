@@ -351,3 +351,188 @@ def test_1805z_sequence_attest_refuses_then_feed_books_it(tmp_path, on,
     assert out and out["retired"] is True, out
     assert (len(v.asked), v.pos_reads) == reads_before
     assert s.unresolved_bound()["count"] == 0
+
+
+# ------------------------- every production refusal of 2026-12-04, replayed
+
+#: Each BTC5m market whose settlement-time attestation refused on
+#: 2026-12-04 and was booked at the $1 bound (19 of them blocked BTC5m
+#: windows with UNRESOLVED_COST_BASIS:1). Production figures, read
+#: only: the adopted snapshot, the lane's own filled orders at the venue's
+#: price, the settlement, and the venue walk's later restatement.
+_INC_PATH = __import__("os").path.join(
+    __import__("os").path.dirname(__file__), "fixtures",
+    "l5_btc5m_held_bound_incidents_20261204.json")
+with open(_INC_PATH) as _fh:
+    INCIDENTS = json.load(_fh)["incidents"]
+
+#: what the branch does with each, by shape:
+#:   NETTED  snapshot == the final venue net (UP - DOWN): the netted
+#:           attestation books it when our activity proves ownership;
+#:   FRESH   stale snapshot, gross UP == gross DOWN: the fresh read finds
+#:           no row (ABSENT_ROW_MATCHED_GROSS) and the attestation books it
+#:           when our activity proves ownership;
+#:   FEED    stale snapshot, gross unmatched: the attestation can never
+#:           book it (NET_FILLS_NE_NET_POSITION / FRESH_POSITION_ABSENT_BUT_
+#:           GROSS_UNMATCHED); only the held-at-bound feed form does;
+#:   REFUSED the feed's own price disagreed with the venue's at settlement
+#:           (1405z): both forms refuse, the bound is booked, fail closed.
+#: NETTED and FRESH without readable activity fall to the feed form.
+EXPECT = {
+    "0320z": "NETTED", "0355z": "FEED", "0410z": "NETTED",
+    "0415z": "NETTED", "0420z": "FRESH", "0430z": "NETTED",
+    "0435z": "NETTED", "0445z": "FRESH", "0500z": "FRESH",
+    "1405z": "REFUSED", "1510z": "FRESH", "1525z": "FEED", "1555z": "FEED",
+    "1600z": "FEED", "1605z": "FEED", "1610z": "FEED", "1635z": "FRESH",
+    "1650z": "FEED", "1805z": "FEED", "1815z": "FEED", "1950z": "FEED",
+}
+
+
+def _shape(inc):
+    g = {"UP": D(0), "DOWN": D(0)}
+    for _vid, sd, q, _px, _t in inc["orders"]:
+        g[sd] += D(q)
+    snap = {sd: D(inc["snapshot"][sd]) for sd in g}
+    if inc.get("feed_price_at_settlement"):
+        return "REFUSED"
+    if g["UP"] - g["DOWN"] == snap["UP"] - snap["DOWN"]:
+        return "NETTED"
+    return "FRESH" if g["UP"] == g["DOWN"] else "FEED"
+
+
+def test_every_incident_is_classified():
+    assert {i["window"] for i in INCIDENTS} == set(EXPECT)
+    for i in INCIDENTS:
+        assert _shape(i) == EXPECT[i["window"]], i["window"]
+    # the snapshot is netted and within the feed's gross on its side in
+    # every production record: the new checks never refused a real one
+    for i in INCIDENTS:
+        snap = {sd: D(q) for sd, q in i["snapshot"].items()}
+        assert snap["UP"] == 0 or snap["DOWN"] == 0
+        for sd in snap:
+            assert snap[sd] <= sum(D(q) for _v, s, q, _p, _t in i["orders"]
+                                   if s == sd), i["window"]
+
+
+class _ProdVenue(_Venue):
+    """After expiry: order rows readable, no position row; our activity
+    readable (one page, newest first) or failing."""
+
+    def __init__(self, rows, activity):
+        super().__init__(rows)
+        self.activity = activity
+        self.activity_reads = 0
+
+    def _get(self, path):
+        self.activity_reads += 1
+        if self.activity is None:
+            raise ConnectionError("activity unreadable")
+        return {"activities": self.activity, "eof": True}
+
+
+@pytest.mark.parametrize("with_activity", [True, False],
+                         ids=["activity", "no_activity"])
+@pytest.mark.parametrize("inc", INCIDENTS,
+                         ids=[i["window"] for i in INCIDENTS])
+def test_production_incident_replay(tmp_path, on, monkeypatch, inc,
+                                    with_activity):
+    import io
+    import urllib.request as UR
+
+    mk, yes = inc["market"], inc["yes_value"]
+    shape = EXPECT[inc["window"]]
+    feed_px = inc.get("feed_price_at_settlement") or {}
+    # the BTC5m feed as served at settlement (sides UP/DOWN, price and cost
+    # in own-outcome terms)
+    doc = {"readable": True, "strategy": "BTC5M",
+           "as_of_utc": (LX.dt.datetime.now(LX.dt.timezone.utc)
+                         - LX.dt.timedelta(seconds=1)).isoformat(),
+           "orders": []}
+    orders, acts = {}, []
+    for vid, sd, q, own, t in inc["orders"]:
+        px = feed_px.get(vid, own)
+        doc["orders"].append({"venue_order_id": vid, "market": mk,
+                              "side": sd, "price": px, "filled_qty": q,
+                              "filled_cost": str(D(q) * D(px)),
+                              "state": "FILLED"})
+        wire = D(own) if sd == "UP" else D(1) - D(own)
+        orders[vid] = {"id": vid, "marketSlug": mk,
+                       "state": "ORDER_STATE_FILLED", "quantity": q,
+                       "cumQuantity": q, "leavesQuantity": "0",
+                       "avgPx": {"value": str(wire)},
+                       "commissionNotionalTotalCollected": {"value": "0"},
+                       "lastTransactTime": t}
+        acts.append(fill(mk, sd, q, own, "T-" + vid, vid, t=t[:26] + "Z"))
+    acts.sort(key=lambda r: r["trade"]["time"], reverse=True)
+
+    class _Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+    monkeypatch.setattr(UR, "urlopen",
+                        lambda url, timeout=0: _Resp(json.dumps(doc).encode()))
+    monkeypatch.setenv(R.BTC5M_FILLS_URL_ENV, "http://btc5m/fills.json")
+
+    s = store(tmp_path)
+    s.adopt_venue_position(mk, {"%s|%s" % (mk, sd): q
+                                for sd, q in inc["snapshot"].items() if D(q)},
+                           why="mid-window venue snapshot")
+    s.save()
+    v = _ProdVenue(orders, acts if with_activity else None)
+
+    class Shell(_Shell):
+        attest_other_strategy_cost = R.Runner.attest_other_strategy_cost
+    sh = Shell(s)
+    rep = {"terminal": True, "settlement_px": D(yes),
+           "resolution": res(mk, yes), "state": "SETTLED"}
+
+    # the settlement sweep, in its order: attestation, then the held-at-
+    # bound feed form, then the ordinary settlement (the bound) on a miss
+    att = sh.attest_other_strategy_cost(mk, v)
+    reads = (len(v.asked), v.pos_reads, v.activity_reads)
+    out = sh.settle_btc5m_held_from_feed(mk, rep)
+    assert (len(v.asked), v.pos_reads, v.activity_reads) == reads, \
+        "the feed form made a venue read"
+    if out is None:
+        out = s.retire_settled_market(mk, yes_value=D(yes),
+                                      resolution=res(mk, yes))
+    assert out["retired"] is True, out
+    r = s.state["retired_markets"][mk]
+
+    if shape == "REFUSED":
+        assert att["attested"] is False
+        assert att["reason"] == "VENUE_PRICE_DISAGREES"
+        assert sh.stats[
+            "btc5m_held_feed_refused:VENUE_PRICE_NE_FEED_PRICE"] == 1
+        # today's behaviour, fail closed: booked at the bound, unresolved
+        assert s.unresolved_bound()["count"] == 1
+        return
+    attests = with_activity and shape in ("NETTED", "FRESH")
+    assert att["attested"] is attests, att
+    if attests:
+        assert att["form"] == "NETTED_POSITION_GROSS_FILLS"
+        if shape == "FRESH":
+            assert att["venue_position_fresh"]["evidence"]["form"] == \
+                "ABSENT_ROW_MATCHED_GROSS"
+        assert r.get("pnl_provenance") != \
+            LX.InventoryStore.SIBLING_FEED_SETTLEMENT
+    else:
+        if shape == "FEED":
+            # exactly production's refusal
+            assert att["netted_refusal"] == "NET_FILLS_NE_NET_POSITION"
+            assert att["fresh_position_refusal"] == \
+                "FRESH_POSITION_ABSENT_BUT_GROSS_UNMATCHED"
+        else:
+            assert str(att["netted_refusal"]).startswith(
+                "ACTIVITY_INCOMPLETE"), att
+        assert r["pnl_provenance"] == \
+            LX.InventoryStore.SIBLING_FEED_SETTLEMENT
+        assert r["sibling_feed_settlement"]["held_at_bound"][
+            "stale_snapshot"] == {sd: str(D(q)) for sd, q in
+                                  inc["snapshot"].items()}
+    # the figure the venue walk later restated it to, known at settlement
+    assert D(str(r["settlement_pnl"])) == D(inc["restated_pnl"])
+    # nothing at the bound: the account-wide loss readers stay readable
+    assert s.unresolved_bound()["count"] == 0
