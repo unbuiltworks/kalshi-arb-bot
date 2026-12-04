@@ -3720,3 +3720,5 @@ release candidate for b5f96107b (round-trip reader version)
 release candidate for 7b60b56b1 (round trip inside the cash re-anchor)
 release candidate for a4bb80f87 (pre-anchor round trips refused and reversed)
 release candidate for 37afdff9a (bot-owned sports settlement from the sports fill feed)
+
+# 2026-12-04T12:56:42Z acct netted-cost-basis rc1 (BTC5m-scoped netted attestation), disarmed
