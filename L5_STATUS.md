@@ -5,6 +5,46 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-04 — BTC5m recovery capability (opt-in, default OFF) + reconciliation release (NOTHING deployed, armed or activated)
+
+**Frozen hypothesis.**
+- Commit `270240fca`, `reports/l5_btc5m_recovery_preregistration_20261204.md`.
+- Trigger: mark ≤ −0.01, t < 270 s, one whole-position max-min buy.
+- Decision rule: ≥ 53 triggered windows, Σ > 0, P < 0.05, no window > 35% of the gain, positive in both halves.
+- Nothing is tuned against outcomes.
+
+**Measurement.** Only through normal campaign STEP/SESSION_REPORT logs; no shadow service and no extra venue polling.
+- Run the evaluator from a detached worktree of the freeze:
+  ```
+  git worktree add --detach <dir> 270240fca
+  python3 <dir>/scripts/l5_btc5m_recovery_prereg_eval.py <logs> --date <D> --windows <HHMM-HHMM> [--settled metrics.json]
+  ```
+- Only windows starting after the freeze are eligible.
+- Results are descriptive until 53 windows have triggered.
+
+**Recovery capability.**
+- Branch `claude/l5-btc5m-recovery-optin-1796419471` @ `a3a0eea51`, based on `e085b4347`. Report: `reports/l5_btc5m_recovery_capability_20261204.md` on that branch.
+- What it does:
+  - side = the lower settlement outcome;
+  - quantity = dynamic max-min over every fill state of every order that can still fill (resting, cancel-pending, uncertain);
+  - maker first (`EV_ACCRETIVE`), then at most one bounded taker (`LOSS_REDUCTION`, cost-ratio guard);
+  - one episode per window, every existing cap preserved.
+- Switches: `L5_BTC5M_STRADDLE_RECOVERY_MODE`, `L5_BTC5M_RECOVERY_TAKER`, `L5_BTC5M_RECOVERY_PAIR_CAP_EXEMPT`. All are default OFF.
+- **The 0.96 pair rule binds recovery unless the exemption is set.** Setting it is a relaxation of that rule and needs authorization.
+- OFF is byte-identical to base on 24 randomized production-profile windows.
+- Tests: 33 new; full suite 24417 vs 24384 passed, with the same 41 pre-existing failure IDs.
+
+**Reconciliation release** (independent of recovery): `reports/l5_reconciliation_release_package_20261204.md`.
+- **(A) Account service** `claude/l5-acct-held-feed-settle-1796410324` @ `a9bd0f14c`, based on deployed `d696a02b6`.
+  - Covers 18 of the day's 19 unresolved-basis rows (20 blocked windows), including all 10 named blocks.
+  - 1405z is correctly refused: the feed price ≠ the venue price.
+  - Every booked figure equals the venue's restatement.
+  - Full suite: same 51 failure IDs as base, +69 passes.
+- **(B) Lane** `claude/l5-btc5m-own-ledger-pending-1796420260` @ `ae03e3c5c`, based on deployed `1f46df986`.
+  - The five one-step `OWN_LEDGER_MISSING_SETTLED_MARKETS` refusals were a settlement race: the market was pending in the lane's own durable ledger.
+  - Such markets are now reported, not refused. A lost ledger still refuses.
+  - Tests: 7 new; 2283 pass across all BTC5m and account suites; full suite 24386 vs 24379 passed, with the same 41 pre-existing failure IDs.
+
 ## 2026-12-04 — BTC5m escape hatch for deteriorating positions (COUNTERFACTUAL; nothing deployed)
 
 - Report: `reports/l5_btc5m_escape_hatch_20261204.md`. Scripts: `scripts/l5_btc5m_escape_hatch.py`, `scripts/l5_btc5m_close_audit/escape_hatch_significance.py`.
