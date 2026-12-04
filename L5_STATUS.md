@@ -5,6 +5,23 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-04 — BTC5m escape hatch for deteriorating positions (COUNTERFACTUAL; nothing deployed)
+
+- Report: `reports/l5_btc5m_escape_hatch_20261204.md`. Scripts: `scripts/l5_btc5m_escape_hatch.py`, `scripts/l5_btc5m_close_audit/escape_hatch_significance.py`.
+- Scope: 1,376 decision points across 46 reproducible windows.
+- Alternatives tested: hold, favourite buy, average down, whole-position-improving buy (D), and reduce (E). E ≡ D exactly: a sell at b equals a buy of the other side at 1−b, and the venue nets.
+- Rejected on this evidence: fixed-size favourite accumulation (−0.048 per decision when the favourite reverses, which it does at 25% of points), averaging down (worst everywhere), exit-and-stop (winners −0.15 to −0.21), a capital reserve, and a smaller entry.
+  - The capital reserve fails because loss room left at deterioration is 0.155–0.186.
+  - The entry clip is 22% of the loss cap, and each runaway loss is exactly its first fill.
+- The `0.96 − held avg` pair cap blocks 1,008 of 1,122 executable whole-position-improving buys.
+- The dynamic loss-limiting hedge (D ≡ E) as an add-on at mark ≤ −0.01:
+  - flattens each runaway at −0.012 to −0.027, against the actual −0.025 to −0.047;
+  - settled +0.050 / +0.072 by campaign, winners −0.011, worst-case +0.252;
+  - expected value at mid −0.028, P(luck) = 0.12; across six triggers P = 0.07–0.30.
+  - **Not evidence-supported on expectancy.** It would also relax the 0.96 pair rule, which needs authorization.
+- Pre-registered for evaluation on the next campaign's logs: about 130 windows are needed.
+- No controller change.
+
 ## 2026-12-04 — BTC5m dynamic sizing audit + winners vs losers (COUNTERFACTUAL; nothing deployed)
 
 - Reports: `reports/l5_btc5m_dynamic_sizing_audit_20261204.md`, `reports/l5_btc5m_winners_losers_20261204.md`. Scripts: `scripts/l5_btc5m_sizing_audit.py`, `scripts/l5_btc5m_winners_losers.py`, `scripts/l5_btc5m_close_audit/breaks_and_hedge.py`.
