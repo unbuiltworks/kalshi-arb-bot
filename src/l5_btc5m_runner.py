@@ -544,15 +544,20 @@ class OwnSettled(Decimal):
     by_market: Optional[Dict[str, Decimal]] = None
     #: every market ever settled: {market: {"at": datetime, "pnl": Decimal}}
     history: Optional[Dict[str, Dict[str, Any]]] = None
+    #: markets this lane's DURABLE ledger holds fills in and has not yet
+    #: settled (`pending_settlement()`); None when it could not be read
+    pending: Optional[frozenset] = None
 
     @classmethod
     def of(cls, by_market: Mapping[str, Decimal],
-           history: Optional[Mapping[str, Mapping[str, Any]]] = None
-           ) -> "OwnSettled":
+           history: Optional[Mapping[str, Mapping[str, Any]]] = None,
+           pending: Optional[Any] = None) -> "OwnSettled":
         out = cls(sum(by_market.values(), D(0)))
         out.by_market = dict(by_market)
         out.history = None if history is None else {
             str(m): dict(r) for m, r in history.items()}
+        out.pending = None if pending is None else frozenset(
+            str(m) for m in pending)
         return out
 
 
@@ -980,11 +985,28 @@ def _own_not_in_lifetime(own: Any, risk: Mapping[str, Any],
     foreign = set(not_this_lane_markets())
     attested = [m for m in missing if m in foreign]
     missing = [m for m in missing if m not in foreign]
+    #: BOOKED THERE FIRST, SETTLING HERE NEXT -- NOT A HOLE. The account
+    #: service routinely books a window a few seconds before this lane's
+    #: own settlement pass (at most every MIDWINDOW_SETTLE_S) moves it into
+    #: `history`; a step in between read the market as lost and refused.
+    #: Live 2026-12-04: five one-step OWN_LEDGER_MISSING_SETTLED_MARKETS
+    #: refusals (03:15, 15:50, 16:15, 16:20, 18:10Z), each cleared by the
+    #: lane's own settlement 5-10 s later; the 16:25:21 one cancelled a
+    #: resting order. Such a market IS in this lane's durable ledger --
+    #: with fills, awaiting settlement -- so it is reported, not refused. A
+    #: lost or replaced ledger has no such entry and still refuses. Nothing
+    #: is added to or removed from the loss figures: a market not yet in
+    #: `history` was never added here, and the account's own figure already
+    #: carries its booking. An unreadable pending set excuses nothing.
+    pend = getattr(own, "pending", None)
+    awaiting = [m for m in missing if pend is not None and m in pend]
+    missing = [m for m in missing if m not in awaiting]
     return {"add": add, "basis_used": why is None, "basis_refusal": why,
             "basis_complete": (None if why is not None
                                else basis.get("complete") is True),
             "markets": n, "own_series_markets_not_in_own_history": missing,
-            "owner_attested_not_this_lane": attested}
+            "owner_attested_not_this_lane": attested,
+            "awaiting_own_settlement": awaiting}
 
 
 #: A ONE-TIME, CAMPAIGN-SCOPED ALLOWANCE PAST THE ACCOUNT'S CUMULATIVE LOSS
@@ -2353,7 +2375,14 @@ class Session:
             hist = hist() if callable(hist) else None
             if hist is None:
                 raise ValueError("own settled history unreadable")
-            return OwnSettled.of(by, hist)
+            #: what the durable ledger still has to settle; unreadable is
+            #: None, which excuses nothing in the completeness check
+            pend = getattr(self.ex, "pending_settlement", None)
+            try:
+                pend = pend() if callable(pend) else None
+            except Exception:                              # noqa: BLE001
+                pend = None
+            return OwnSettled.of(by, hist, pending=pend)
         return min(D(0), got)
 
     def _overlap_refusal(self, pending: List[str]) -> Optional[Dict[str, Any]]:
