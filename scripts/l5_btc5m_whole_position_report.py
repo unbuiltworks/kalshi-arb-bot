@@ -11,7 +11,8 @@ import json
 from decimal import Decimal as D
 
 VARS = ["A/pessimistic", "B/pessimistic", "B/queue", "B/optimistic",
-        "C/pessimistic", "C/queue", "C/optimistic"]
+        "C/pessimistic", "C/queue", "C/optimistic",
+        "D/pessimistic", "D/queue", "D/optimistic"]
 
 
 def d(x):
@@ -76,17 +77,18 @@ def table(r, title):
 def per_window(r):
     out = ["| window | winner (source) | blocked/unlogged s | A actual P&L | "
            "B pess | B queue | B opt | C pess | C queue | C opt | "
-           "A fills | B fills | C fills (pess) |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+           "D pess | D queue | D opt | "
+           "A fills | B fills | C fills | D fills (pess) |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for m, w in r.items():
         v = w["variants"]
-        out.append("| %s | %s (%s) | %s | %s | %s | %s | %s | %s | %s | %s | %d | %d | %d |" % (
+        out.append("| %s | %s (%s) | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %d | %d | %d |" % (
             m[-5:], w["winner"], w["winner_source"],
             w.get("unlogged_or_blocked_s"),
             q(d(v["A/pessimistic"]["pnl"])),
             *[q(d(v[k]["pnl"])) for k in VARS[1:]],
             v["A/pessimistic"]["fills"], v["B/pessimistic"]["fills"],
-            v["C/pessimistic"]["fills"]))
+            v["C/pessimistic"]["fills"], v["D/pessimistic"]["fills"]))
     return "\n".join(out) + "\n"
 
 
@@ -133,30 +135,58 @@ def reconcile(r):
 
 
 def rejections(r):
-    out = ["| window | utc | t s | side | exec ask | displayed own depth | qty | fee/sh | payoffs before (UP/DN) | after | legacy why | side refusals | supported by next recorded step |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    out = ["| window | utc | t s | side | exec ask | displayed own depth | qty | fee/sh | payoffs before (UP/DN) | after | legacy why | side refusals | legacy working on that side | legacy crossed | supported by next recorded step |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     n = 0
     for m, w in r.items():
         for e in w["legacy_rejections"]:
             n += 1
-            out.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+            out.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
                 m[-5:], e["utc"], e["t"], e["side"], e["ask"], e["depth"],
                 e["qty"], e["fee_ps"], e["before"],
                 "/".join("%.4f" % float(x) for x in e["after"].split("/")),
                 e["legacy_why"], json.dumps(e["side_refusals"]).replace("|", "/"),
+                ",".join(e.get("legacy_working_on_side") or []) or "-",
+                e.get("legacy_cross_this_step"),
                 e["executable_next_step"]))
     return "%d steps\n\n" % n + "\n".join(out) + "\n"
 
 
 def dropped(r):
     out = ["| variant | refusal | count |", "|---|---|---|"]
-    for k in ("B/pessimistic", "C/pessimistic"):
+    for k in ("B/pessimistic", "C/pessimistic", "D/pessimistic"):
         tot = {}
         for w in r.values():
             for why, c in w["variants"][k]["dropped"].items():
                 tot[why] = tot.get(why, 0) + c
         for why, c in sorted(tot.items(), key=lambda x: -x[1]):
             out.append("| %s | %s | %d |" % (k[0], why, c))
+    return "\n".join(out) + "\n"
+
+
+def refused(r):
+    out = []
+    for k in ("C/pessimistic", "D/pessimistic", "B/pessimistic"):
+        out += ["", "### %s: live FILLED orders it would refuse" % k[0], "",
+                "| window | created | side | px | qty | refusal | settled contribution |",
+                "|---|---|---|---|---|---|---|"]
+        tot, pos, neg = D(0), D(0), D(0)
+        n = 0
+        for m, w in r.items():
+            for f in w["variants"][k].get("refused_fills", []):
+                c = d(f["settled_contribution"]) or D(0)
+                tot += c
+                pos += c if c > 0 else 0
+                neg += c if c < 0 else 0
+                n += 1
+                out.append("| %s | %s | %s | %s | %s | %s | %s |" % (
+                    m[-5:], f["t"], f["side"], f["px"], f["qty"], f["why"], q(c)))
+        out.append("")
+        out.append("%s refuses %d filled live orders; their settled contribution "
+                   "%s (profitable %s, loss-making %s). Note: a single leg's "
+                   "contribution depends on the winner; legs are complements, "
+                   "so per-leg sums are attribution, not a stand-alone P&L." % (
+                       k[0], n, q(tot), q(pos), q(neg)))
     return "\n".join(out) + "\n"
 
 
@@ -178,6 +208,8 @@ def main():
     print(per_window(r))
     print("## Legacy orders refused by B/C (pessimistic)\n")
     print(dropped(r))
+    print("## Which of A's fills B/C refuse\n")
+    print(refused(r))
     print("## Executable whole-position recoveries not taken by legacy (actual inventory)\n")
     print(rejections(r))
 

@@ -450,7 +450,7 @@ class TestTheEconomicGateIsNotBypassed:
 
     def test_the_fix_authorizes_no_taker(self):
         import inspect
-        src = inspect.getsource(C.decide)
+        src = inspect.getsource(C._decide_legacy)
         i = src.index("_vacuous = bool(")
         block = src[i:i + 1200]
         for forbidden in ("taker_allowed", "TAKER_COMPLETE", "cross=True"):

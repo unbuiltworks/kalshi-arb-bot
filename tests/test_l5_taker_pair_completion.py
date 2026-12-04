@@ -222,9 +222,12 @@ class TestInventoryLimits:
         import inspect
         sig = inspect.signature(E.completion_taker_fault)
         assert list(sig.parameters) == ["order", "held_qty", "basis_px",
-                                        "resting_same_side_qty"]
+                                        "resting_same_side_qty", "position"]
         src = inspect.getsource(E.Btc5mExecutor._place)
         assert "self.inventory(market)" in src
+        #: the whole-position economics (dev flag) take the position from
+        #: the same ledger read, never from the order
+        assert "position=inv" in src
 
 
 # ------------------------------------------------- the envelope gate

@@ -48,7 +48,10 @@ MODE_ENV = "L5_BTC5M_WHOLE_POSITION_MODE"
 MIN_MARGIN_ENV = "L5_BTC5M_WHOLE_POSITION_MIN_MARGIN_USD"
 END_S_ENV = "L5_BTC5M_WHOLE_POSITION_END_S"
 OFF, STRICT, TRAJECTORY = "OFF", "STRICT", "TRAJECTORY"
-MODES = (OFF, STRICT, TRAJECTORY)
+#: variant D: production accumulation untouched; ONLY completion economics
+#: become whole-position
+COMPLETION_ONLY = "COMPLETION_ONLY"
+MODES = (OFF, STRICT, TRAJECTORY, COMPLETION_ONLY)
 
 #: worst-outcome margin a completion must leave, in USD per window
 DEFAULT_MIN_MARGIN = D("0.0005")
@@ -417,6 +420,16 @@ def apply(result: Dict[str, Any], *, md: str, inv, resting, pend, book,
     for o in orders:
         if o.get("op") != "PLACE" or o.get("intent", "BUY") != "BUY":
             kept.append(o)
+            continue
+        if md == COMPLETION_ONLY and not (
+                comp_order is not None and o.get("side") == comp_order["side"]):
+            #: D: every legacy order is kept exactly, except this step's
+            #: legacy orders on the side the whole-position completion now
+            #: prices (in unified mode the light-side leg IS the per-pair
+            #: capped maker completion, RESTS_AT_CAP)
+            kept.append(o)
+            if o.get("op") == "PLACE":
+                placed.append(o)
             continue
         if comp_order is not None and o.get("side") == comp_order["side"]:
             rec["dropped"].append({"side": o["side"], "price": str(o["price"]),

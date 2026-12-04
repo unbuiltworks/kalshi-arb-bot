@@ -30,6 +30,8 @@ ENV PYTHONUNBUFFERED=1
 RUN pip install --no-cache-dir "websockets>=12" "cryptography>=42"
 COPY src/__init__.py src/__init__.py
 COPY src/l5_btc5m_controller.py src/l5_btc5m_controller.py
+# dev-only whole-position completion layer (flag L5_BTC5M_WHOLE_POSITION_MODE, default OFF)
+COPY src/l5_whole_position.py src/l5_whole_position.py
 COPY src/l5_behaviour_probe.py src/l5_behaviour_probe.py
 # the controller's two candidate generators. Pure, stdlib-only, and
 # imported by it, so the image must carry them or the runner dies on

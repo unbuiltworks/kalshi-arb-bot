@@ -123,6 +123,14 @@ def winner_of(market, final_inv, settle, steps):
         if pu != pd:
             return (UP if abs(s - pu) <= abs(s - pd) else DN), "venue_settlement_pnl"
     for s in reversed(steps):
+        pu_ = s.get("p_up")
+        if isinstance(pu_, (int, float)) and float(s.get("t_in_window_s") or 0) >= 240:
+            #: model probability from spot vs strike late in the window;
+            #: scoring only, never a decision input
+            return (UP if pu_ > 0.5 else DN), "last_p_up=%.3f@t%.0f" % (
+                pu_, float(s.get("t_in_window_s")))
+        break
+    for s in reversed(steps):
         bk = book_of(s)
         if bk is not None:
             mid = (bk["bid"] + bk["ask"]) / 2
@@ -175,7 +183,7 @@ def simulate(market, steps, variant, regime, report_orders):
     m = {"fills": 0, "cf_fills": 0, "cf_taker": 0, "cf_maker": 0,
          "bought_qty": ZERO, "dropped": defaultdict(int),
          "ww_established": False, "min_worst": ZERO, "events": [],
-         "ww_by_270": False}
+         "ww_by_270": False, "refused_ids": {}}
     for i, s in enumerate(steps):
         bk = book_of(s)
         t = float(s.get("t_in_window_s") or 0)
@@ -240,8 +248,10 @@ def simulate(market, steps, variant, regime, report_orders):
                 continue
             if side in cf_working:
                 m["dropped"]["REPLACED_BY_CF_COMPLETION"] += 1
+                m["refused_ids"][oid] = "REPLACED_BY_CF_COMPLETION"
                 continue
-            if bk is None:
+            if bk is None or variant == "D":
+                #: D keeps production accumulation exactly
                 rest[oid] = o
                 admitted.add(oid)
                 continue
@@ -253,6 +263,7 @@ def simulate(market, steps, variant, regime, report_orders):
                 admitted.add(oid)
             else:
                 m["dropped"][v["why"].split(":")[0]] += 1
+                m["refused_ids"][oid] = v["why"].split(":")[0]
         # 3. counterfactual completion
         if variant != "A" and bk is not None and lag is not None \
                 and min(pay(inv)) < KW["margin"] \
@@ -262,9 +273,16 @@ def simulate(market, steps, variant, regime, report_orders):
             if tc.get("ok"):
                 pending_taker = {"side": tc["side"], "limit": tc["limit"],
                                  "qty": tc["qty"]}
-                # it replaces resting cf maker orders on that side
+                # it replaces resting cf maker orders on that side, and
+                # this step's live placements on that side (the controller
+                # would not have sent them)
                 for oid in [k for k, x in rest.items()
-                            if x["cf"] and x["side"] == tc["side"]]:
+                            if x["side"] == tc["side"] and (
+                                x["cf"] or x.get("t_step") == i)]:
+                    if not rest[oid]["cf"]:
+                        admitted.discard(oid)
+                        m["dropped"]["REPLACED_BY_CF_COMPLETION"] += 1
+                        m["refused_ids"][oid] = "REPLACED_BY_CF_COMPLETION"
                     del rest[oid]
                 m["events"].append((s["utc"][11:19], "CF_TAKER_DECIDE",
                                     tc["side"], str(tc["limit"]), str(tc["qty"]),
@@ -304,6 +322,23 @@ def simulate(market, steps, variant, regime, report_orders):
     m["inv"] = inv
     m["inv_actual_only"] = inv_actual_only
     return m
+
+
+def refused_fills(refused, report_orders, win):
+    """Live FILLED orders this variant would have refused, with each one's
+    settled contribution (qty if its side won, minus its cost)."""
+    out = []
+    for r in report_orders or []:
+        oid = r.get("venue_order_id")
+        fq = D(r.get("filled_qty") or "0")
+        if oid in refused and fq > 0:
+            px = D(r["price"])
+            c = (fq if r["side"] == win else ZERO) - px * fq if win else None
+            out.append({"oid": oid, "side": r["side"], "px": str(px),
+                        "qty": str(fq), "why": refused[oid],
+                        "t": (r.get("venue") or {}).get("createTime", "")[11:19],
+                        "settled_contribution": None if c is None else str(c)})
+    return out
 
 
 def legacy_rejections(market, steps, report_orders=None):
@@ -350,6 +385,13 @@ def legacy_rejections(market, steps, report_orders=None):
                     "before": "%s/%s" % tuple(str(x) for x in pay(inv)),
                     "after": "/".join(tc["after"]),
                     "legacy_why": s.get("why"),
+                    "legacy_working_on_side": sorted(
+                        str(o["price"]) for o in rest.values()
+                        if o["side"] == tc["side"]),
+                    "legacy_cross_this_step": any(
+                        p_[0] == tc["side"] and own_ask(p_[0], bk)[0] is not None
+                        and D(p_[1]) >= own_ask(p_[0], bk)[0]
+                        for p_ in s.get("placed") or []),
                     "side_refusals": (s.get("sizing") or {}).get("side_refusals"),
                     "executable_next_step": ok_next})
     return out
@@ -435,7 +477,7 @@ def main(argv=None):
                "venue_settlement_pnl": str(settle.get(mkt)) if mkt in settle else None,
                "report_inventory": (reports.get(mkt) or {}).get("reconcile", {}).get("ours"),
                "variants": {}}
-        for var in ("A", "B", "C"):
+        for var in ("A", "B", "C", "D"):
             for reg in (("pessimistic",) if var == "A" else
                         ("optimistic", "queue", "pessimistic")):
                 m = simulate(mkt, st, var, reg, ro)
@@ -457,6 +499,7 @@ def main(argv=None):
                     "min_worst": str(m["min_worst"]),
                     "dropped": dict(m["dropped"]),
                     "tail_fills": m["tail_fills"],
+                    "refused_fills": refused_fills(m["refused_ids"], ro, win),
                     "events": m["events"]}
         row["legacy_rejections"] = legacy_rejections(mkt, st, ro)
         row["fidelity"] = fidelity(mkt, st, reports.get(mkt))

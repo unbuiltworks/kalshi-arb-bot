@@ -201,3 +201,49 @@ def test_opening_legs_are_never_refused_mid_window(md):
     one = {UP: (D("0.06"), D("0.0126")), DN: (D("0"), D("0"))}
     assert _ev(md, inv=one, order={"side": DN, "price": D("0.78"),
                                    "qty": D("0.06")}, t=10.0)["ok"]
+
+
+def test_mode_d_parses(monkeypatch):
+    monkeypatch.setenv(WP.MODE_ENV, "completion_only")
+    assert WP.mode() == WP.COMPLETION_ONLY
+
+
+def test_d_keeps_all_legacy_accumulation_and_adds_whole_position_taker():
+    from src import l5_btc5m_controller as C
+    p = C.Params(taker_completion_only=True)
+    legacy = {"action": "OPEN_FAVORITE", "why": "X",
+              "orders": [C._place(DN, D("0.71"), D("0.06"), "STRADDLE_COMPLETION"),
+                         C._place(UP, D("0.23"), D("0.30"), "STRADDLE_LEG")]}
+    out = WP.apply(legacy, md=WP.COMPLETION_ONLY, inv=INV_1505, resting=[],
+                   pend=[], book=BOOK_1505, t_s=200.0, params=p)
+    ups = [o for o in out["orders"] if o["side"] == UP]
+    assert ups == [legacy["orders"][1]]          # heavy-side leg untouched
+    dn = [o for o in out["orders"] if o["side"] == DN]
+    assert len(dn) == 1 and dn[0]["price"] == D("0.76") and not dn[0]["post_only"]
+
+
+def test_d_without_a_completion_is_identity_on_orders():
+    from src import l5_btc5m_controller as C
+    p = C.Params(taker_completion_only=True)
+    win = {UP: (D("0.32"), D("0.0761")), DN: (D("0.32"), D("0.2357"))}
+    legacy = {"action": "X", "why": "X",
+              "orders": [C._place(UP, D("0.30"), D("0.06"), "STRADDLE_LEG")]}
+    out = WP.apply(legacy, md=WP.COMPLETION_ONLY, inv=win, resting=[],
+                   pend=[], book=BOOK_1505, t_s=290.0, params=p)
+    assert out["orders"] == legacy["orders"]     # no END/WIN_WIN filtering in D
+    assert out["whole_position"]["completion"] is None
+
+
+def test_decide_off_is_byte_identical(monkeypatch):
+    from src import l5_btc5m_controller as C
+    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
+    kw = dict(book={"bid": "0.24", "ask": "0.25", "age_s": 0.1,
+                    "bid_shares": "162", "ask_shares": "1050"},
+              t_in_window_s=200.0,
+              inventory={UP: {"qty": "0.38", "cost": "0.0941"},
+                         DN: {"qty": "0.32", "cost": "0.2357"}},
+              resting=[], params=C.Params())
+    monkeypatch.delenv(WP.MODE_ENV, raising=False)
+    a = C.decide(**kw)
+    b = C._decide_legacy(**kw)
+    assert a == b
