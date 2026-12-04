@@ -247,3 +247,69 @@ def test_decide_off_is_byte_identical(monkeypatch):
     a = C.decide(**kw)
     b = C._decide_legacy(**kw)
     assert a == b
+
+
+# ---- Variant E (RECOVERY_GUARD) -------------------------------------------
+EKW = dict(fee_coef=D("0.095"), tick=D("0.01"), slippage_ticks=0,
+           max_usd=D("0.10"))
+
+
+def _o(side, px, qty, post_only=True):
+    return {"side": side, "price": D(px), "qty": D(qty), "post_only": post_only}
+
+
+def test_E_1505z_extend_that_spends_guarantee_is_refused():
+    # 1505z before the 0.30 UP extend: the pair was win/win; the extend
+    # left DOWN at -0.0098 (see INV_1505)
+    pre = {UP: (D("0.32"), D("0.0761")), DN: (D("0.32"), D("0.2357"))}
+    v = WP.recovery_verdict(pre, [], _o(UP, "0.30", "0.06"), BOOK_1505,
+                            180, 300, **EKW)
+    assert not v["ok"], v
+    assert v["why"] in ("RECOVERY_COST_EXCEEDS_VALUE", "RECOVERY_BELOW_ZERO")
+
+
+def test_E_opening_is_legacy_so_accumulation_continues():
+    flat = {UP: (D("0"), D("0")), DN: (D("0"), D("0"))}
+    v = WP.recovery_verdict(flat, [], _o(UP, "0.30", "0.06"), BOOK_1505,
+                            20, 300, **EKW)
+    assert v["ok"] and v["why"] in ("OPENING_LEGACY", "KEEPS_GUARANTEE")
+    one = {UP: (D("0.06"), D("0.018")), DN: (D("0"), D("0"))}
+    v = WP.recovery_verdict(one, [], _o(UP, "0.30", "0.06"), BOOK_1505,
+                            40, 300, **EKW)
+    assert v["ok"]
+
+
+def test_E_1510z_second_pair_after_profitable_pair_not_blocked():
+    # a completed profitable pair must not stop further accumulation: a
+    # cheap completing-side buy keeps the guarantee
+    done = {UP: (D("0.10"), D("0.045")), DN: (D("0.10"), D("0.045"))}
+    v = WP.recovery_verdict(done, [], _o(DN, "0.40", "0.05"),
+                            {"bid": D("0.55"), "ask": D("0.56"),
+                             "bid_shares": D("100"), "ask_shares": D("100"),
+                             "age_s": 0.0}, 100, 300, **EKW)
+    assert v["ok"], v
+
+
+def test_E_1540z_taker_churn_refused():
+    # repeated non-post-only buys of the same side into a paired position:
+    # each pays spread+fee and spends guarantee -> refused
+    inv = {UP: (D("0.20"), D("0.098")), DN: (D("0.20"), D("0.098"))}
+    bk = {"bid": D("0.49"), "ask": D("0.51"), "bid_shares": D("200"),
+          "ask_shares": D("200"), "age_s": 0.0}
+    v = WP.recovery_verdict(inv, [], _o(UP, "0.51", "0.05", post_only=False),
+                            bk, 150, 300, **EKW)
+    assert not v["ok"], v
+
+
+def test_E_no_time_to_recover():
+    inv = {UP: (D("0.20"), D("0.098")), DN: (D("0.20"), D("0.098"))}
+    v = WP.recovery_verdict(inv, [], _o(UP, "0.45", "0.05"),
+                            {"bid": D("0.45"), "ask": D("0.46"),
+                             "bid_shares": D("200"), "ask_shares": D("200"),
+                             "age_s": 0.0}, 285, 300, **EKW)
+    assert not v["ok"] and v["why"] == "NO_TIME_TO_RECOVER"
+
+
+def test_E_mode_parses(monkeypatch):
+    monkeypatch.setenv("L5_BTC5M_WHOLE_POSITION_MODE", "RECOVERY_GUARD")
+    assert WP.mode() == "RECOVERY_GUARD"

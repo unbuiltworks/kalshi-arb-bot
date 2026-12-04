@@ -12,7 +12,8 @@ from decimal import Decimal as D
 
 VARS = ["A/pessimistic", "B/pessimistic", "B/queue", "B/optimistic",
         "C/pessimistic", "C/queue", "C/optimistic",
-        "D/pessimistic", "D/queue", "D/optimistic"]
+        "D/pessimistic", "D/queue", "D/optimistic",
+        "E/pessimistic", "E/queue", "E/optimistic"]
 
 
 def d(x):
@@ -22,9 +23,16 @@ def d(x):
         return None
 
 
+def scored(r):
+    return {m: w for m, w in r.items() if w.get("winner")}
+
+
 def agg(r, key):
+    r = scored(r)
     rows = [w["variants"][key] for w in r.values() if key in w["variants"]]
     pn = [d(v["pnl"]) for v in rows if d(v["pnl"]) is not None]
+    pn_hi = [d(v.get("pnl_hi", v["pnl"])) for v in rows
+             if d(v.get("pnl_hi", v["pnl"])) is not None]
     act = [v for v in rows if d(v["cost"]) and d(v["cost"]) > 0]
     est = sum(v["ww_established"] for v in rows)
     ret = sum(v["ww_established"] and v["ww_final"] for v in rows)
@@ -32,7 +40,7 @@ def agg(r, key):
     cf = [d(v["pnl_from_cf_fills"]) or D(0) for v in rows]
     return {
         "windows": len(rows), "traded": len(act),
-        "pnl": sum(pn, D(0)),
+        "pnl": sum(pn, D(0)), "pnl_hi": sum(pn_hi, D(0)),
         "residual_losses": sum((p for p in pn if p < 0), D(0)),
         "worst_window": min(pn) if pn else None,
         "best_window": max(pn) if pn else None,
@@ -44,6 +52,11 @@ def agg(r, key):
         "capital": sum(d(v["cost"]) for v in rows),
         "bought": sum(d(v["bought_qty"]) for v in rows),
         "min_worst": min(d(v["min_worst"]) for v in rows) if rows else None,
+        "takers": sum(v.get("live_taker_fills", 0) + v["cf_taker"] for v in rows),
+        "taker_fees": sum(d(v.get("live_taker_fee", 0)) + d(v.get("cf_taker_fee", 0))
+                          for v in rows),
+        "pnls": sorted(pn),
+        "rows": rows,
     }
 
 
@@ -53,20 +66,20 @@ def q(x, n=4):
 
 def table(r, title):
     out = ["### " + title, "",
-           "| variant | P&L (settle, after modelled fees) | residual losses | "
+           "| variant | P&L (settle, after modelled fees; indeterminate windows at worse outcome) | same, indeterminate at better outcome | residual losses | "
            "losing win. | worst win. | win/win est/kept/lost (by t<=270) | "
            "fills (cf) | P&L from cf fills | capital $ | qty bought | "
            "worst-case exposure |",
-           "|---|---|---|---|---|---|---|---|---|---|---|"]
+           "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     a = agg(r, "A/pessimistic")
     for k in VARS:
         g = agg(r, k)
         flag = ""
         if k != "A/pessimistic" and a["fills"] and g["fills"] < 0.6 * a["fills"]:
             flag = " **UNDER-TRADES**"
-        out.append("| %s%s | %s | %s | %d/%d | %s | %d/%d/%d (%d) | %d (%d) | %s | "
+        out.append("| %s%s | %s | %s | %s | %d/%d | %s | %d/%d/%d (%d) | %d (%d) | %s | "
                    "%.4f | %s | %s |" % (
-                       k, flag, q(g["pnl"]), q(g["residual_losses"]),
+                       k, flag, q(g["pnl"]), q(g["pnl_hi"]), q(g["residual_losses"]),
                        g["losing_windows"], g["windows"], q(g["worst_window"]),
                        g["ww_est"], g["ww_ret"], g["ww_lost"], g["ww_270"],
                        g["fills"], g["cf_fills"], q(g["cf_pnl"]),
@@ -74,21 +87,60 @@ def table(r, title):
     return "\n".join(out) + "\n"
 
 
+def unscored(r):
+    u = [m[-5:] + " (" + w["winner_source"] + ", A fills %d)" % w["variants"]["A/pessimistic"]["fills"]
+         for m, w in r.items() if not w.get("winner")]
+    return "UNSCORED (no venue settlement; excluded from every total): " + (", ".join(u) or "none") + "\n"
+
+
+def tails(r):
+    out = ["| variant | takers (live+cf) | taker fees @coef | per-window P&L, sorted (scored windows) |",
+           "|---|---|---|---|"]
+    for k in ("A/pessimistic", "B/pessimistic", "C/pessimistic", "D/pessimistic", "E/pessimistic"):
+        g = agg(r, k)
+        out.append("| %s | %d | %.4f | %s |" % (k[0], g["takers"], g["taker_fees"],
+                                              " ".join("%+.4f" % p for p in g["pnls"])))
+    return "\n".join(out) + "\n"
+
+
+def scaling(r):
+    out = ["| variant | x1 | x2 | x5 | x10 | taker fills exceeding recorded depth x0.25 at x2/x5/x10 |",
+           "|---|---|---|---|---|---|"]
+    for k in ("A/pessimistic", "C/pessimistic", "D/pessimistic", "E/pessimistic"):
+        g = agg(r, k)
+        over = []
+        for f in (2, 5, 10):
+            n = 0
+            for v in g["rows"]:
+                for q_, dep in v.get("taker_depth", []):
+                    if D(q_) * f > D(dep) * D("0.25"):
+                        n += 1
+            over.append(str(n))
+        out.append("| %s | %s | %s | %s | %s | %s |" % (
+            k[0], *[q(g["pnl"] * f) for f in (1, 2, 5, 10)], "/".join(over)))
+    return "\n".join(out) + "\n"
+
+
 def per_window(r):
     out = ["| window | winner (source) | blocked/unlogged s | A actual P&L | "
            "B pess | B queue | B opt | C pess | C queue | C opt | "
-           "D pess | D queue | D opt | "
-           "A fills | B fills | C fills | D fills (pess) |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+           "D pess | D queue | D opt | E pess | E queue | E opt | "
+           "A fills | B fills | C fills | D fills | E fills (pess) |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for m, w in r.items():
         v = w["variants"]
-        out.append("| %s | %s (%s) | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %d | %d | %d |" % (
-            m[-5:], w["winner"], w["winner_source"],
+        out.append("| %s | %s (%s) | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %d | %d | %d | %d | %d |" % (
+            m[-5:], w["winner"] or "?", w["winner_source"],
             w.get("unlogged_or_blocked_s"),
-            q(d(v["A/pessimistic"]["pnl"])),
-            *[q(d(v[k]["pnl"])) for k in VARS[1:]],
+            (q(d(v["A/pessimistic"]["pnl"])) if w["winner"] or
+             v["A/pessimistic"]["pnl"] == v["A/pessimistic"]["pnl_hi"]
+             else "%s..%s" % (q(d(v["A/pessimistic"]["pnl"])),
+                              q(d(v["A/pessimistic"]["pnl_hi"])))),
+            *[(q(d(v[k]["pnl"])) if w["winner"] else "%s..%s" % (
+                q(d(v[k]["pnl"])), q(d(v[k]["pnl_hi"])))) for k in VARS[1:]],
             v["A/pessimistic"]["fills"], v["B/pessimistic"]["fills"],
-            v["C/pessimistic"]["fills"], v["D/pessimistic"]["fills"]))
+            v["C/pessimistic"]["fills"], v["D/pessimistic"]["fills"],
+            v["E/pessimistic"]["fills"]))
     return "\n".join(out) + "\n"
 
 
@@ -154,7 +206,7 @@ def rejections(r):
 
 def dropped(r):
     out = ["| variant | refusal | count |", "|---|---|---|"]
-    for k in ("B/pessimistic", "C/pessimistic", "D/pessimistic"):
+    for k in ("B/pessimistic", "C/pessimistic", "D/pessimistic", "E/pessimistic"):
         tot = {}
         for w in r.values():
             for why, c in w["variants"][k]["dropped"].items():
@@ -166,7 +218,7 @@ def dropped(r):
 
 def refused(r):
     out = []
-    for k in ("C/pessimistic", "D/pessimistic", "B/pessimistic"):
+    for k in ("C/pessimistic", "D/pessimistic", "E/pessimistic", "B/pessimistic"):
         out += ["", "### %s: live FILLED orders it would refuse" % k[0], "",
                 "| window | created | side | px | qty | refusal | settled contribution |",
                 "|---|---|---|---|---|---|---|"]
@@ -215,9 +267,16 @@ def main():
     print(fidelity(r))
     print("## Variant A replay vs venue (inventory and settlement)\n")
     print(reconcile(r))
-    print(table(r, "Aggregate, taker fee coef 0.095"))
+    print(unscored(r))
+    print(table(r, "Aggregate (scored windows), taker fee coef 0.095"))
+    print("### Tail / loss distribution and taker usage (coef 0.095, pessimistic maker rule)\n")
+    print(tails(r))
+    print("### Size scaling (linear in order size at the same prices, fees at coefficient, no rounding benefit; maker fills at larger size are NOT evidenced)\n")
+    print(scaling(r))
     if a.alt:
-        print(table(json.load(open(a.alt)), "Aggregate, " + a.alt_label))
+        ra = json.load(open(a.alt))
+        print(table(ra, "Aggregate (scored windows), " + a.alt_label))
+        print(scaling(ra))
     print("## Per window (P&L after modelled fees)\n")
     print(per_window(r))
     print("## Legacy orders refused by B/C (pessimistic)\n")

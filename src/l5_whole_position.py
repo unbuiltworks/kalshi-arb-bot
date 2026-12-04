@@ -51,7 +51,12 @@ OFF, STRICT, TRAJECTORY = "OFF", "STRICT", "TRAJECTORY"
 #: variant D: production accumulation untouched; ONLY completion economics
 #: become whole-position
 COMPLETION_ONLY = "COMPLETION_ONLY"
-MODES = (OFF, STRICT, TRAJECTORY, COMPLETION_ONLY)
+#: variant E: D + a recovery-cost-aware guard on every additional purchase
+RECOVERY_GUARD = "RECOVERY_GUARD"
+MODES = (OFF, STRICT, TRAJECTORY, COMPLETION_ONLY, RECOVERY_GUARD)
+#: recovery liquidity is discounted linearly as the window runs out: with
+#: RECOVERY_FULL_S or more left the haircut depth counts in full
+RECOVERY_FULL_S = 120.0
 
 #: worst-outcome margin a completion must leave, in USD per window
 DEFAULT_MIN_MARGIN = D("0.0005")
@@ -344,6 +349,109 @@ def extend_verdict(md: str, inv, resting, order, book, t_s: float,
                 recovery_worst=str(rec["worst_after"]))
 
 
+def _own_mid(side, book):
+    a, _ = own_offer(side, book)
+    b = own_bid(side, book)
+    if a is None or b is None:
+        return None
+    return (a + b) / 2
+
+
+def recovery_verdict(inv, resting, order, book, t_s: float, window_s: float,
+                     *, fee_coef: D, tick: D, slippage_ticks: int,
+                     max_usd: D, haircut: D = DEPTH_HAIRCUT) -> Dict[str, Any]:
+    """Variant E: may this ADDITIONAL purchase (side, price, qty) be made?
+
+    g0 = the guaranteed settlement profit now (worst outcome over every
+    fill subset of what is outstanding); w1 = the same with this order.
+      * w1 >= g0: it costs no guarantee -> allowed (KEEPS_GUARANTEE).
+      * flat or one-sided: opening legs follow the legacy rules
+        (OPENING_LEGACY), so accumulation never stops at one pair.
+      * otherwise the purchase CREATES a recovery need. In its worst fill
+        subset the best executable recovery is a taker buy x of the side
+        whose outcome fell (x equalises the outcomes), at the executable
+        offer + slippage + worst-point fee. It must fit the $ cap and the
+        displayed depth x haircut, discounted linearly by time left (full
+        at >= RECOVERY_FULL_S, none below RECOVERY_MIN_S); nothing
+        assumes it fills. g_rec = the guarantee after that recovery; a
+        positive guarantee may never be traded for g_rec < 0.
+      * then allowed only if the purchase's own edge against the mid,
+        q*(mid - price - fee), covers the guarantee it spends,
+        g0 - g_rec (PAYS_FOR_RECOVERY)."""
+    rest = [(o["side"], o["price"], o["qty"]) for o in resting]
+    s_, p_, q_ = order["side"], order["price"], order["qty"]
+    fee_o = ZERO if order.get("post_only", True) else taker_fee(p_, fee_coef)
+    me = (s_, p_ + fee_o, q_)
+    g0 = worst_over_subsets(inv, rest)
+    w1 = worst_over_subsets(inv, rest + [me])
+    if g0 is None or w1 is None:
+        return {"ok": False, "why": "RESTING_COUNT_UNSUPPORTED"}
+    base = {"g0": str(g0), "w1": str(w1)}
+    if w1 >= g0:
+        return dict(base, ok=True, why="KEEPS_GUARANTEE")
+    if not (inv[UP][0] > ZERO and inv[DOWN][0] > ZERO):
+        return dict(base, ok=True, why="OPENING_LEGACY")
+    left = window_s - t_s
+    if left < RECOVERY_MIN_S:
+        return dict(base, ok=False, why="NO_TIME_TO_RECOVER")
+    # the worst fill state that includes this order
+    rr = rest + [me]
+    wv, winv = None, None
+    for m in range(1 << len(rr)):
+        if not (m >> (len(rr) - 1) & 1):
+            continue
+        sub = [r for j, r in enumerate(rr) if m >> j & 1]
+        v = min(payoffs(inv, sub))
+        if wv is None or v < wv:
+            q = {UP: inv[UP][0], DOWN: inv[DOWN][0]}
+            c = {UP: inv[UP][1], DOWN: inv[DOWN][1]}
+            for a_, b_, x_ in sub:
+                q[a_] += x_
+                c[a_] += b_ * x_
+            wv, winv = v, {k: (q[k], c[k]) for k in SIDES}
+    pu, pd = payoffs(winv)
+    r = UP if pu < pd else DOWN
+    lo, hi = (pu, pd) if r == UP else (pd, pu)
+    a, sh = own_offer(r, book)
+    if a is None or sh is None or not (ZERO < a < ONE):
+        return dict(base, ok=False, why="NO_RECOVERY_OFFER")
+    limit = a + tick * int(slippage_ticks)
+    pts = [a, limit] + ([D("0.5")] if a <= D("0.5") <= limit else [])
+    k = limit + max(taker_fee(x, fee_coef) for x in pts)
+    if k >= ONE:
+        return dict(base, ok=False, why="RECOVERY_UNPRICEABLE")
+    #: BEST EXECUTABLE RECOVERY: equalise the outcomes with x of side r at
+    #: k all-in (x = hi - lo); g_rec is the guarantee that leaves. A pair
+    #: bought at a bid and recovered across the spread costs > $1, so g_rec
+    #: is usually below g0: that shortfall is the guarantee this purchase
+    #: spends, and it must be paid for by the purchase's own edge.
+    x = hi - lo
+    g_rec = lo + (ONE - k) * x
+    frac = D(str(min(1.0, max(0.0, (left - RECOVERY_MIN_S)
+                               / (RECOVERY_FULL_S - RECOVERY_MIN_S)))))
+    avail = sh * haircut * frac
+    if x > avail:
+        return dict(base, ok=False, why="RECOVERY_ILLIQUID",
+                    need=str(x), avail=str(avail))
+    if x * limit > max_usd:
+        return dict(base, ok=False, why="RECOVERY_OVER_TAKER_CAP")
+    if g_rec < ZERO and g0 >= ZERO:
+        #: never trade a guaranteed profit for a guaranteed loss
+        return dict(base, ok=False, why="RECOVERY_BELOW_ZERO",
+                    g_rec=str(g_rec))
+    m_r, m_s = _own_mid(r, book), _own_mid(s_, book)
+    if m_r is None or m_s is None:
+        return dict(base, ok=False, why="NO_MID")
+    cost = max(ZERO, g0 - g_rec)
+    value = q_ * (m_s - p_ - fee_o)
+    base.update(recovery_qty=str(x), g_rec=str(g_rec),
+                recovery_cost=str(cost), value=str(value),
+                recovery_ev_cost=str(x * (k - m_r)))
+    if value >= cost:
+        return dict(base, ok=True, why="PAYS_FOR_RECOVERY")
+    return dict(base, ok=False, why="RECOVERY_COST_EXCEEDS_VALUE")
+
+
 def apply(result: Dict[str, Any], *, md: str, inv, resting, pend, book,
           t_s: float, params) -> Dict[str, Any]:
     """Post-process a legacy decision under STRICT/TRAJECTORY. Pure.
@@ -420,6 +528,23 @@ def apply(result: Dict[str, Any], *, md: str, inv, resting, pend, book,
     for o in orders:
         if o.get("op") != "PLACE" or o.get("intent", "BUY") != "BUY":
             kept.append(o)
+            continue
+        if md == RECOVERY_GUARD and not (
+                comp_order is not None and o.get("side") == comp_order["side"]):
+            #: E: D's completion, plus the recovery-cost guard on every
+            #: other purchase (legacy completions improve the worst and
+            #: pass it as KEEPS_GUARANTEE)
+            v = recovery_verdict(inv, live + placed, o, book, t_s,
+                                 float(params.window_s), fee_coef=coef,
+                                 tick=tick, slippage_ticks=slip,
+                                 max_usd=max_usd)
+            if v["ok"]:
+                kept.append(o)
+                placed.append(o)
+            else:
+                rec["dropped"].append({"side": o["side"],
+                                       "price": str(o["price"]),
+                                       "qty": str(o["qty"]), "why": v["why"]})
             continue
         if md == COMPLETION_ONLY and not (
                 comp_order is not None and o.get("side") == comp_order["side"]):

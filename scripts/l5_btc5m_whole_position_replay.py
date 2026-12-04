@@ -51,6 +51,7 @@ WINDOW_S = 300.0
 
 def load(paths):
     steps, reports, settle = defaultdict(list), {}, {}
+    resolution = {}
     seen = set()
     for p in paths:
         for line in open(p):
@@ -72,12 +73,17 @@ def load(paths):
                 steps[o["market"]].append(o)
             elif k == "L5_BTC5M_SESSION_REPORT":
                 reports[o["market"]] = o
+            elif k == "L5_LIVE_SETTLED" and o.get("resolution_source") == \
+                    "VENUE_SETTLEMENT_PX" and o.get("yes_value") is not None:
+                #: the venue's own settlement price for the market, as
+                #: read by a sibling lane (same market, same venue)
+                resolution[o["market"]] = D(o["yes_value"])
             elif k == "L5_BTC5M_MIDWINDOW_SETTLEMENT":
                 for s in (o.get("settlement") or {}).get("settled") or []:
                     settle[s["market"]] = D(s["settlement_pnl"])
     for m in steps:
         steps[m].sort(key=lambda s: s["utc"])
-    return steps, reports, settle
+    return steps, reports, settle, resolution
 
 
 def book_of(s):
@@ -116,27 +122,29 @@ def add(inv, side, px, q):
     return out
 
 
-def winner_of(market, final_inv, settle, steps):
+def winner_of(market, final_inv, settle, steps, resolution=None):
+    """SCORING ONLY. The winning outcome is derived from the venue's own
+    settlement_pnl matched to the actual position's payoff_if_up/down.
+    When the actual position paid the same either way (or held nothing),
+    the venue figure cannot identify the winner: None ("indeterminate"),
+    and every variant is then scored under BOTH outcomes."""
+    yv = (resolution or {}).get(market)
+    if yv in (ONE, ZERO):
+        w = UP if yv == ONE else DN
+        if market in settle and (final_inv[UP][0] + final_inv[DN][0]) > 0:
+            pu, pd = pay(final_inv)
+            exp = pu if w == UP else pd
+            if abs(exp - settle[market]) > D("0.0001"):
+                return w, "venue_settlement_px(MISMATCH vs pnl %s)" % settle[market]
+            return w, "venue_settlement_px+pnl_consistent"
+        return w, "venue_settlement_px"
     if market in settle and (final_inv[UP][0] + final_inv[DN][0]) > 0:
         pu, pd = pay(final_inv)
         s = settle[market]
         if pu != pd:
             return (UP if abs(s - pu) <= abs(s - pd) else DN), "venue_settlement_pnl"
-    for s in reversed(steps):
-        pu_ = s.get("p_up")
-        if isinstance(pu_, (int, float)) and float(s.get("t_in_window_s") or 0) >= 240:
-            #: model probability from spot vs strike late in the window;
-            #: scoring only, never a decision input
-            return (UP if pu_ > 0.5 else DN), "last_p_up=%.3f@t%.0f" % (
-                pu_, float(s.get("t_in_window_s")))
-        break
-    for s in reversed(steps):
-        bk = book_of(s)
-        if bk is not None:
-            mid = (bk["bid"] + bk["ask"]) / 2
-            return (UP if mid > D("0.5") else DN), "last_recorded_mid"
-    return None, "unknown"
-
+        return None, "indeterminate(equal payoffs; venue pnl %s)" % s
+    return None, "indeterminate(no venue figure)"
 
 def lifetimes(report_orders):
     """venue order id -> ISO time its life ended (fill/cancel/reject), from
@@ -160,6 +168,14 @@ def prune(rest, life, utc):
         del rest[oid]
 
 
+def s_px(step, oid, px_with_fee):
+    """the raw recorded fill price of `oid` in this step"""
+    for f in step.get("fills") or []:
+        if f[3] == oid:
+            return f[2]
+    return px_with_fee
+
+
 def maker_fill(regime, o, bk):
     """Does counterfactual maker order o fill at this later book?"""
     if regime == "pessimistic" or bk is None:
@@ -180,10 +196,18 @@ def simulate(market, steps, variant, regime, report_orders):
     life = lifetimes(report_orders)
     filled_ids = {r.get("venue_order_id") for r in report_orders or []
                   if D(r.get("filled_qty") or "0") > 0}
+    #: crossing live orders pay the taker fee at the modelled coefficient
+    #: (the venue printed 0.0000 at this size; no rounding benefit assumed)
+    taker_ids = {r.get("venue_order_id") for r in report_orders or []
+                 if r.get("sent_post_only") is False}
+
+    def fpx(oid, px):
+        return px + (COEF * px * (ONE - px) if oid in taker_ids else ZERO)
     m = {"fills": 0, "cf_fills": 0, "cf_taker": 0, "cf_maker": 0,
          "bought_qty": ZERO, "dropped": defaultdict(int),
          "ww_established": False, "min_worst": ZERO, "events": [],
-         "ww_by_270": False, "refused_ids": {}}
+         "ww_by_270": False, "refused_ids": {},
+         "live_taker_fills": 0, "live_taker_fee": ZERO, "taker_depth": []}
     for i, s in enumerate(steps):
         bk = book_of(s)
         t = float(s.get("t_in_window_s") or 0)
@@ -198,6 +222,8 @@ def simulate(market, steps, variant, regime, report_orders):
                     #: at a cheaper later print
                     a = o["limit"]
                     k = a + COEF * a * (ONE - a)
+                    m["cf_taker_fee"] = m.get("cf_taker_fee", ZERO) + (k - a) * o["qty"]
+                    m["taker_depth"].append((str(o["qty"]), str(sh)))
                     inv = add(inv, o["side"], k, o["qty"])
                     m["fills"] += 1; m["cf_fills"] += 1; m["cf_taker"] += 1
                     m["bought_qty"] += o["qty"]
@@ -208,7 +234,12 @@ def simulate(market, steps, variant, regime, report_orders):
                                         o["side"], str(a), str(o["qty"])))
         for side, q, px, oid in s.get("fills") or []:
             if oid in rest and not rest[oid]["cf"]:
-                q, px = D(q), D(px)
+                q, px = D(q), fpx(oid, D(px))
+                if oid in taker_ids:
+                    m["live_taker_fills"] += 1
+                    m["taker_depth"].append((str(q), str(own_ask(side, bk)[1])
+                                             if bk else "0"))
+                    m["live_taker_fee"] += (px - D(s_px(s, oid, px))) * q
                 inv = add(inv, side, px, q)
                 inv_actual_only = add(inv_actual_only, side, px, q)
                 m["fills"] += 1
@@ -250,7 +281,22 @@ def simulate(market, steps, variant, regime, report_orders):
                 m["dropped"]["REPLACED_BY_CF_COMPLETION"] += 1
                 m["refused_ids"][oid] = "REPLACED_BY_CF_COMPLETION"
                 continue
-            if bk is None or variant == "D":
+            if bk is not None and variant == "E":
+                rl = list(rest.values())
+                v = WP.recovery_verdict(inv, rl, dict(o, post_only=True), bk,
+                                        t, WINDOW_S,
+                                        fee_coef=KW["fee_coef"],
+                                        tick=KW["tick"],
+                                        slippage_ticks=KW["slippage_ticks"],
+                                        max_usd=KW["max_usd"])
+                if v["ok"]:
+                    rest[oid] = o
+                    admitted.add(oid)
+                else:
+                    m["dropped"][v["why"]] += 1
+                    m["refused_ids"][oid] = v["why"]
+                continue
+            if bk is None or variant in ("D", "E"):
                 #: D keeps production accumulation exactly
                 rest[oid] = o
                 admitted.add(oid)
@@ -313,7 +359,7 @@ def simulate(market, steps, variant, regime, report_orders):
         fq = D(r.get("filled_qty") or "0")
         if oid in admitted and fq > seen_q[oid]:
             q = fq - seen_q[oid]
-            px = D(r["price"])
+            px = fpx(oid, D(r["price"]))
             inv = add(inv, r["side"], px, q)
             inv_actual_only = add(inv_actual_only, r["side"], px, q)
             m["fills"] += 1
@@ -361,7 +407,7 @@ def refused_fills(refused, report_orders, win):
         fq = D(r.get("filled_qty") or "0")
         if oid in refused and fq > 0:
             px = D(r["price"])
-            c = (fq if r["side"] == win else ZERO) - px * fq if win else None
+            c = ((fq if r["side"] == win else ZERO) - px * fq) if win else None
             out.append({"oid": oid, "side": r["side"], "px": str(px),
                         "qty": str(fq), "why": refused[oid],
                         "t": (r.get("venue") or {}).get("createTime", "")[11:19],
@@ -485,7 +531,7 @@ def main(argv=None):
     global COEF
     COEF = D(a.fee_coef)
     KW["fee_coef"] = COEF
-    steps, reports, settle = load(a.logs)
+    steps, reports, settle, resolution = load(a.logs)
     res = {}
     for mkt in sorted(steps):
         if not mkt.startswith(a.market_prefix) or \
@@ -494,7 +540,7 @@ def main(argv=None):
         st = steps[mkt]
         ro = (reports.get(mkt) or {}).get("orders")
         A = simulate(mkt, st, "A", "pessimistic", ro)
-        win, src = winner_of(mkt, A["inv"], settle, st)
+        win, src = winner_of(mkt, A["inv"], settle, st, resolution)
         ts = [float(x.get("t_in_window_s") or 0) for x in st]
         gaps = [b - a_ for a_, b in zip(ts, ts[1:]) if b > a_]
         blocked = (ts[0] if ts else 300.0) - 10 + sum(g - 7 for g in gaps if g > 15)
@@ -505,17 +551,20 @@ def main(argv=None):
                "venue_settlement_pnl": str(settle.get(mkt)) if mkt in settle else None,
                "report_inventory": (reports.get(mkt) or {}).get("reconcile", {}).get("ours"),
                "variants": {}}
-        for var in ("A", "B", "C", "D"):
+        for var in ("A", "B", "C", "D", "E"):
             for reg in (("pessimistic",) if var == "A" else
                         ("optimistic", "queue", "pessimistic")):
                 m = simulate(mkt, st, var, reg, ro)
                 pu, pd = pay(m["inv"])
-                pnl = None if win is None else (pu if win == UP else pd)
+                pnl = min(pu, pd) if win is None else (pu if win == UP else pd)
+                pnl_hi = max(pu, pd) if win is None else pnl
                 pa_u, pa_d = pay(m["inv_actual_only"])
-                pnl_a = None if win is None else (pa_u if win == UP else pa_d)
+                pnl_a = (pa_u if pu <= pd else pa_d) if win is None else (
+                    pa_u if win == UP else pa_d)
                 row["variants"]["%s/%s" % (var, reg)] = {
                     "inv": {k: [str(x) for x in v] for k, v in m["inv"].items()},
                     "payoffs": [str(pu), str(pd)], "pnl": str(pnl),
+                    "pnl_hi": str(pnl_hi),
                     "pnl_from_cf_fills": (None if pnl is None else str(pnl - pnl_a)),
                     "fills": m["fills"], "cf_fills": m["cf_fills"],
                     "cf_taker": m["cf_taker"], "cf_maker": m["cf_maker"],
@@ -527,6 +576,10 @@ def main(argv=None):
                     "min_worst": str(m["min_worst"]),
                     "dropped": dict(m["dropped"]),
                     "tail_fills": m["tail_fills"],
+                    "live_taker_fills": m["live_taker_fills"],
+                    "taker_depth": m["taker_depth"],
+                    "live_taker_fee": str(m["live_taker_fee"]),
+                    "cf_taker_fee": str(m.get("cf_taker_fee", ZERO)),
                     "refused_fills": refused_fills(m["refused_ids"], ro, win),
                     "events": m["events"]}
         row["legacy_rejections"] = legacy_rejections(mkt, st, ro)
