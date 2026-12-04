@@ -1613,6 +1613,7 @@ def payoff_quantity(side, price, inv, bid, ask, params, max_qty, taker=False,
                 "worst_before": str(ww["worst_before"]),
                 "worst_after": str(ww["worst_after"]),
                 "vertices": ww["vertices"], "fee_per_ct": str(fee)}
+    _traj_why = None
     if trajectory_floor(inv, resting, params) is not None and not taker:
         #: TRAJECTORY replaces the mid-edge test for paired maker adds:
         #: its economics are the pair cap, not a distance from mid
@@ -1624,6 +1625,14 @@ def payoff_quantity(side, price, inv, bid, ask, params, max_qty, taker=False,
             return dict(tq, qty=tq["qty"])
         if tq.get("why") == "RESTING_COUNT_UNSUPPORTED":
             return {"qty": None, "why": tq["why"]}
+        #: OBSERVABILITY ONLY. When trajectory declines, the decision
+        #: falls through to the mid-edge test below and only ITS reason
+        #: (almost always negative_edge_not_a_hedge) used to be logged, so
+        #: 261 live refusals on 2026-12-04 could not be attributed to the
+        #: trajectory floor, the pair cap or the partner's room. The
+        #: trajectory's own reason now rides along; nothing it returns
+        #: changes the quantity or the decision.
+        _traj_why = tq.get("why")
     mid_up = (bid + ask) / 2
     mid = mid_up if side == UP else ONE - mid_up
     edge = mid - price - _dec(params.straddle_payoff_as)
@@ -1637,8 +1646,12 @@ def payoff_quantity(side, price, inv, bid, ask, params, max_qty, taker=False,
                     step=step, ahead=_ahead)
     q = r.get("qty")
     if q is not None and q > ZERO and (r.get("dj") or ZERO) > ZERO:
-        return {"qty": fl(q), "why": "PAYOFF_ADD", "plan": r.get("why")}
-    return {"qty": None, "why": "HOLD:%s" % (r.get("why"),)}
+        out = {"qty": fl(q), "why": "PAYOFF_ADD", "plan": r.get("why")}
+    else:
+        out = {"qty": None, "why": "HOLD:%s" % (r.get("why"),)}
+    if _traj_why is not None:
+        out["trajectory_why"] = _traj_why
+    return out
 
 
 def _book_rung(side, bid, ask, params, tick):
