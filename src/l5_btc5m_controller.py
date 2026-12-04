@@ -795,6 +795,43 @@ class Params:
     #: for a completion, and a resting order on the non-favorite side is
     #: cancelled rather than read as a hedge.
     hedge_enabled: bool = True
+    #: ---------------- OPT-IN LOSS RECOVERY (STRADDLE only). DEFAULT OFF.
+    #: See `recovery_plan`. "OFF" leaves every decision byte-identical.
+    #: "MAKER" rests at most one whole-position-improving buy at the hedge
+    #: side's own bid; "MAKER_THEN_TAKER" may, once, after the maker wait,
+    #: cross for the same purpose. The trigger, horizon and maker wait are
+    #: the values frozen in reports/l5_btc5m_recovery_preregistration_
+    #: 20261204.md; changing them is a new hypothesis, not a tuning.
+    straddle_recovery_mode: str = "OFF"
+    straddle_recovery_mark_trigger: Decimal = D("-0.01")
+    straddle_recovery_stop_s: float = 270.0
+    straddle_recovery_maker_wait_s: float = 30.0
+    #: total recovery notional per window, maker and taker together
+    straddle_recovery_max_usd: Decimal = D("0.10")
+    #: taker fee is costed at the larger of this and `taker_fee_coef`
+    straddle_recovery_fee_coef: Decimal = D("0.11")
+    #: a taker recovery may take at most this share of displayed depth
+    straddle_recovery_depth_haircut: Decimal = D("0.75")
+    #: a taker recovery's expected cost at mid may be at most this share
+    #: of the worst-case improvement it buys. A guard against paying a
+    #: wide spread for a small improvement; chosen a priori, not fitted
+    #: to any outcome.
+    straddle_recovery_taker_cost_ratio: Decimal = D("0.10")
+    #: whether a recovery buy may price above the live pair cap
+    #: (`straddle_max_completed_pair_cost`, else the trajectory pair cost)
+    #: less the held side's average. False keeps the 0.96 rule binding on
+    #: recovery as on everything else; True needs separate authorization.
+    straddle_recovery_pair_cap_exempt: bool = False
+
+
+#: the recovery modes `Params.straddle_recovery_mode` accepts
+RECOVERY_OFF, RECOVERY_MAKER, RECOVERY_MAKER_THEN_TAKER = \
+    "OFF", "MAKER", "MAKER_THEN_TAKER"
+RECOVERY_MODES = (RECOVERY_OFF, RECOVERY_MAKER, RECOVERY_MAKER_THEN_TAKER)
+#: the reason every recovery order carries; the executor maps it to STRADDLE
+RECOVERY_REASON = "STRADDLE_RECOVERY"
+EV_ACCRETIVE = "EV_ACCRETIVE"
+LOSS_REDUCTION = "LOSS_REDUCTION"
 
 
 # --------------------------------------------------------------- readers
@@ -1785,10 +1822,17 @@ def _rank_inventory(*, inv, rest, deficient, deficit, bid, ask, age,
 def _crossing_admitted(order, params):
     """May this PLACE leave the controller? A post-only order always may.
     A crossing order needs `taker_allowed`, or -- under the completion-only
-    grant -- must be a STRADDLE_COMPLETION BUY. Nothing else crosses."""
+    grant -- must be a STRADDLE_COMPLETION BUY, or -- only with recovery
+    mode MAKER_THEN_TAKER -- a STRADDLE_RECOVERY BUY. Nothing else
+    crosses. (The executor gates a recovery cross again on its own.)"""
     if order.get("post_only") is True:
         return True
     if params.taker_allowed:
+        return True
+    if (getattr(params, "straddle_recovery_mode", RECOVERY_OFF)
+            == RECOVERY_MAKER_THEN_TAKER
+            and order.get("reason") == RECOVERY_REASON
+            and order.get("intent") == "BUY"):
         return True
     return bool(params.taker_completion_only
                 and order.get("reason") == "STRADDLE_COMPLETION"
@@ -1874,9 +1918,315 @@ def _completion_cross(*, ceiling, ask, held_avg, pair_target, params, tick):
     return out
 
 
+# ------------------------------------------------------- loss recovery
+
+def _read_recovery_history(history: Any) -> Optional[Dict[str, Any]]:
+    """This window's recovery orders so far, from the executor's ledger.
+    None when absent or unreadable: then no recovery is attempted."""
+    if not isinstance(history, dict):
+        return None
+    try:
+        out = {"maker_sent": int(history.get("maker_sent", 0)),
+               "taker_sent": int(history.get("taker_sent", 0)),
+               "filled_qty": _dec(history.get("filled_qty", "0")),
+               "filled_usd": _dec(history.get("filled_usd", "0")),
+               "first_age_s": _num(history.get("first_age_s"))}
+    except (TypeError, ValueError):
+        return None
+    if out["maker_sent"] < 0 or out["taker_sent"] < 0 \
+            or out["filled_qty"] is None or out["filled_usd"] is None \
+            or out["filled_qty"] < 0 or out["filled_usd"] < 0:
+        return None
+    if (out["maker_sent"] or out["taker_sent"]) \
+            and out["first_age_s"] is None:
+        return None
+    return out
+
+
+def recovery_side_cap(params, t) -> Decimal:
+    """The straddle side cap in force at `t`, paced exactly as the
+    straddle branch paces it. Zero means no side cap is configured."""
+    cap = _dec(params.straddle_max_side_usd) or ZERO
+    if params.straddle_pace_side_cap and cap > ZERO:
+        try:
+            hz = float(params.no_new_entry_after_s)
+            fr = min(1.0, max(float(t), 0.0) / hz) if hz > 0 else 1.0
+        except (TypeError, ValueError):
+            fr = 0.0
+        paced = cap * D(str(round(fr, 6)))
+        cap = min(cap, max(paced, _dec(params.clip_usd) or ZERO))
+    return cap
+
+
+def _recovery_pair_cap(params) -> Decimal:
+    """The pair cap a non-exempt recovery buy is held to: the completion
+    pair cap when set, else the trajectory pair cost (0.96 live)."""
+    for v in (params.straddle_max_completed_pair_cost,
+              params.straddle_trajectory_pair_cost):
+        c = _dec(v) or ZERO
+        if ZERO < c < ONE:
+            return c
+    return ZERO
+
+
+def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
+                  history, caps):
+    """ONE BOUNDED WHOLE-POSITION RECOVERY per window, or nothing.
+
+    Pure: reads the step's inventory (fees in cost), EVERY order that can
+    still fill (`resting` includes cancel-pending and UNCERTAIN orders;
+    `want` is this step's other orders), the book, the clock, this
+    window's recovery history and the live caps. Returns
+    {"action", "why", "orders", "drop_side", ...}; the caller appends
+    `orders` and removes this step's other PLACEs on `drop_side`.
+
+    TRIGGER (frozen): t < stop, inventory held, and the whole-position
+    mark at mid -- mid*payoff_up + (1-mid)*payoff_down -- <= trigger.
+
+    SIDE: the side whose settlement outcome is LOWER, i.e. the light side.
+    Never the favourite as such and never the side already held, so it
+    cannot chase or average down.
+
+    QUANTITY: the buy that maximises the worst settlement outcome across
+    every fill state of every other order that can still fill (outcomes
+    are linear in each fill fraction, so the vertices suffice), given
+    that the recovery itself fills. Bounded by: the per-window recovery
+    budget less what earlier recovery orders filled; the unmatched
+    deficit net of everything working on that side (so it never
+    equalises past flat or double-counts a resting hedge); the paced side
+    cap; the exposure cap; and, for a cross, the depth haircut. It must
+    strictly raise that worst case, or nothing is sent.
+
+    EXECUTION: maker at the side's own bid first (fee 0, EV-accretive at
+    mid). Only in MAKER_THEN_TAKER, only after the maker has had its
+    wait, only with recovery budget left over from what the maker filled,
+    only while the trigger still holds, and only once per window, may it
+    cross -- classified
+    LOSS_REDUCTION when its expected value at mid is negative, and
+    refused when that expected cost exceeds `taker_cost_ratio` of the
+    worst-case improvement.
+
+    ONE EPISODE: at most one maker and one taker recovery order per
+    window. Nothing here relaxes a cap; the pair cap still binds unless
+    `straddle_recovery_pair_cap_exempt` is set."""
+    mode = params.straddle_recovery_mode
+    out = {"mode": mode, "action": "NONE", "why": None, "orders": [],
+           "drop_side": None, "class": None}
+
+    def done(why, **kw):
+        out.update(kw, why=why)
+        return out
+
+    h = _read_recovery_history(history)
+    if h is None:
+        return done("HISTORY_UNREADABLE")
+    out["history"] = {k: (str(v) if isinstance(v, Decimal) else v)
+                      for k, v in h.items()}
+    mid = (bid + ask) / 2
+    pu, pdn = _ww_outcomes(inv, [])
+    mark = mid * pu + (ONE - mid) * pdn
+    trig = _dec(params.straddle_recovery_mark_trigger)
+    stop = float(params.straddle_recovery_stop_s)
+    wait = float(params.straddle_recovery_maker_wait_s)
+    held = inv[UP][0] + inv[DOWN][0] > ZERO
+    triggered = bool(held and t < stop and mark <= trig)
+    hs = None if pu == pdn else (UP if pu < pdn else DOWN)
+    out.update(mark=str(mark), outcomes=[str(pu), str(pdn)],
+               triggered=triggered, hedge_side=hs, t=t)
+
+    mine = [o for o in resting if o.get("reason") == RECOVERY_REASON]
+    others = [o for o in resting if o.get("reason") != RECOVERY_REASON]
+    places = [o for o in want if o.get("op") == "PLACE"]
+    cancelled = {o.get("id") for o in want if o.get("op") == "CANCEL"}
+
+    def could(excl_side=None):
+        """(side, price, qty) of every OTHER order that can still fill:
+        resting (cancel-pending and uncertain included -- a cancel in
+        flight can still fill) and this step's places off `excl_side`."""
+        c = [(o["side"], o["price"], o["qty"]) for o in others
+             if o["side"] in SIDES]
+        c += [(o["side"], o["price"], o["qty"]) for o in places
+              if o["side"] in SIDES and o["side"] != excl_side]
+        return c
+
+    def worst_fn(cf):
+        subs = [[r for j, r in enumerate(cf) if m >> j & 1]
+                for m in range(1 << len(cf))]
+
+        def w(extra):
+            return min(min(_ww_outcomes(inv, s + extra)) for s in subs)
+        return w
+
+    # ---- a recovery order already working or being cancelled
+    if [o for o in mine if o.get("cancel_pending")]:
+        return done("RECOVERY_CANCEL_PENDING", action="WAIT",
+                    drop_side=mine[0]["side"])
+    if mine:
+        if len(mine) > 1:
+            return done("MULTIPLE_RECOVERY_ORDERS", action="CANCEL",
+                        orders=[{"op": "CANCEL", "id": o["id"]}
+                                for o in mine if o["id"] not in cancelled],
+                        drop_side=mine[0]["side"])
+        o = mine[0]
+        cf = could(excl_side=o["side"])
+        if len(cf) > WW_MAX_RESTING:
+            return done("RESTING_COUNT_UNSUPPORTED", action="CANCEL",
+                        orders=[{"op": "CANCEL", "id": o["id"]}],
+                        drop_side=o["side"])
+        w = worst_fn(cf)
+        keep_why = None
+        if t >= stop:
+            keep_why = "RECOVERY_HORIZON_PASSED"
+        elif float(o.get("age_s") or 0) >= wait:
+            keep_why = "RECOVERY_WAIT_EXPIRED"
+        elif o["side"] != hs or not (
+                w([(o["side"], o["price"], o["qty"])]) > w([])):
+            keep_why = "NO_LONGER_IMPROVES"
+        if keep_why and o["id"] not in cancelled:
+            return done(keep_why, action="CANCEL",
+                        orders=[{"op": "CANCEL", "id": o["id"]}],
+                        drop_side=o["side"])
+        return done("RECOVERY_WORKING", action="WORKING",
+                    drop_side=o["side"])
+
+    # ---- episode bookkeeping: one maker, then at most one taker
+    if mode not in (RECOVERY_MAKER, RECOVERY_MAKER_THEN_TAKER):
+        return done("MODE_UNREADABLE")
+    if h["taker_sent"] > 0:
+        return done("EPISODE_DONE")
+    if h["maker_sent"] > 0:
+        if mode != RECOVERY_MAKER_THEN_TAKER:
+            return done("EPISODE_DONE")
+        if h["first_age_s"] < wait:
+            return done("MAKER_WAIT")
+        kind = "TAKER"
+    else:
+        kind = "MAKER"
+    if not triggered:
+        return done("NOT_TRIGGERED" if held else "NO_INVENTORY")
+    if hs is None:
+        return done("BALANCED")
+    if any(o.get("reason") == "STRADDLE_COMPLETION" for o in places):
+        #: a pair completion in flight is cheaper than any recovery
+        return done("COMPLETION_IN_FLIGHT")
+    out["kind"] = kind
+
+    # ---- price
+    if kind == "MAKER":
+        px = bid if hs == UP else ONE - ask
+        fee = ZERO
+    else:
+        px = ask if hs == UP else ONE - bid
+        coef = max(_dec(params.straddle_recovery_fee_coef) or ZERO,
+                   _dec(params.taker_fee_coef) or ZERO)
+        fee = coef * px * (ONE - px)
+    if not (PRICE_MIN <= px <= PRICE_MAX):
+        return done("PRICE_OFF_GRID")
+    k = px + fee
+    hv = _other(hs)
+    out.update(price=str(px), fee_per_share=str(fee))
+    if not params.straddle_recovery_pair_cap_exempt:
+        pc = _recovery_pair_cap(params)
+        if pc > ZERO and inv[hv][0] > ZERO:
+            limit = pc - inv[hv][1] / inv[hv][0]
+            out["pair_cap_price"] = str(limit)
+            if k > limit:
+                return done("PAIR_CAP")
+
+    # ---- a cancel in flight: the executor sends no PLACE until it clears
+    if any(o.get("cancel_pending") for o in others):
+        return done("CANCEL_IN_FLIGHT", action="WAIT", drop_side=hs)
+    #: a CHEAPER order resting on the hedge side is superseded by the
+    #: recovery: it is sized as if withdrawn and, only if a recovery order
+    #: results, withdrawn this step and replaced next step. Otherwise it
+    #: stays and is counted like every other order that can fill.
+    stale = [o for o in others if o["side"] == hs
+             and o["id"] not in cancelled and o["price"] < px]
+    stale_ids = {o["id"] for o in stale}
+    others = [o for o in others if o["id"] not in stale_ids]
+    cf = could(excl_side=hs)
+    if len(cf) > WW_MAX_RESTING:
+        return done("RESTING_COUNT_UNSUPPORTED")
+    w = worst_fn(cf)
+    w0 = w([])
+
+    # ---- the bounds; each is recorded so the binding one is visible
+    step = D("0.01")
+    min_qty = _dec(params.min_qty) or step
+    working_hs = sum((q for s_, _, q in cf if s_ == hs), ZERO)
+    bounds = {"deficit": inv[hv][0] - inv[hs][0] - working_hs}
+    budget = (_dec(params.straddle_recovery_max_usd) or ZERO) - h["filled_usd"]
+    bounds["budget"] = budget / px
+    side_cap = caps.get("side_cap") or ZERO
+    if side_cap > ZERO:
+        bounds["side_cap"] = (side_cap - _side_committed_usd(
+            hs, inv, [o for o in others if o["side"] in SIDES])
+            - sum((o["price"] * o["qty"] for o in places
+                   if o["side"] == hs), ZERO)) / px
+    exp_now = (inv[UP][1] + inv[DOWN][1]
+               + sum((o["price"] * o["qty"] for o in others), ZERO)
+               + sum((o["price"] * o["qty"] for o in places
+                      if o["side"] != hs), ZERO))
+    bounds["exposure_cap"] = ((caps.get("cap") or ZERO) - exp_now) / px
+    if kind == "TAKER":
+        shares = _dec((book or {}).get("ask_shares" if hs == UP
+                                       else "bid_shares"))
+        if shares is None or shares <= ZERO:
+            return done("DEPTH_UNREADABLE")
+        bounds["depth"] = shares * (
+            _dec(params.straddle_recovery_depth_haircut) or ZERO)
+    qmax = _floor_to(min(bounds.values()), step)
+    out["bounds"] = {kk: str(v) for kk, v in bounds.items()}
+    if qmax < min_qty:
+        return done("NO_ROOM:%s" % min(bounds, key=lambda kk: bounds[kk]))
+
+    # ---- max-min quantity: worst(x) is concave, so stop once it falls
+    best, x = None, min_qty
+    while x <= qmax:
+        v = w([(hs, k, x)])
+        if best is None or v > best[1]:
+            best = (x, v)
+        elif v < best[1]:
+            break
+        x += step
+    if best is None or not (best[1] > w0):
+        return done("NO_IMPROVEMENT", worst_before=str(w0))
+    q, w1 = best
+    #: the existing limits, re-checked at the chosen size
+    unm_cap, wl_cap = caps.get("unm_cap") or ZERO, caps.get("wl_cap") or ZERO
+    oth = [o for o in others if o["side"] in SIDES]
+    u0 = _prospective_unmatched_usd(hs, px, ZERO, inv, oth)
+    u1 = _prospective_unmatched_usd(hs, px, q, inv, oth)
+    if unm_cap > ZERO and u1 > max(unm_cap, u0):
+        return done("UNMATCHED_CEILING")
+    l0 = worst_case_loss_usd(inv, cf)
+    l1 = worst_case_loss_usd(inv, cf + [(hs, k, q)])
+    if wl_cap > ZERO and l1 > max(wl_cap, l0):
+        return done("WINDOW_LOSS_CEILING")
+    mid_hs = mid if hs == UP else ONE - mid
+    d_ev = q * (mid_hs - k)
+    d_worst = w1 - w0
+    cls = EV_ACCRETIVE if d_ev >= ZERO else LOSS_REDUCTION
+    out.update(qty=str(q), worst_before=str(w0), worst_after=str(w1),
+               d_worst=str(d_worst), d_ev_mid=str(d_ev), **{"class": cls})
+    if kind == "MAKER" and cls != EV_ACCRETIVE:
+        return done("MAKER_NOT_EV_ACCRETIVE")
+    if kind == "TAKER":
+        ratio = _dec(params.straddle_recovery_taker_cost_ratio) or ZERO
+        if -d_ev > ratio * d_worst:
+            return done("TAKER_COST_RATIO")
+    if stale:
+        return done("SUPERSEDING_HEDGE_SIDE_ORDERS", action="CANCEL",
+                    orders=[{"op": "CANCEL", "id": o["id"]} for o in stale],
+                    drop_side=hs)
+    order = _place(hs, px, q, RECOVERY_REASON, post_only=(kind == "MAKER"))
+    return done("RECOVERY_" + kind, action="PLACE_" + kind, orders=[order],
+                drop_side=hs)
+
+
 def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
            p_up=None, p_source=None, p_age_s=None,
-           loss_room_usd=None) -> Dict[str, Any]:
+           loss_room_usd=None, recovery_history=None) -> Dict[str, Any]:
     """One decision. See the module docstring; the steps are numbered below."""
     # 0. Off unless explicitly switched on.
     if not enabled():
@@ -1926,6 +2276,8 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
     if params.reserve_mode not in ("FIXED", "COMPLETION", "NONE"):
         return hold("PARAMS_UNREADABLE", cancel=True)
     if params.entry_mode not in ENTRY_MODES:
+        return hold("PARAMS_UNREADABLE", cancel=True)
+    if params.straddle_recovery_mode not in RECOVERY_MODES:
         return hold("PARAMS_UNREADABLE", cancel=True)
     straddle = params.entry_mode == STRADDLE
     _sx = _dec(params.straddle_price)
@@ -3020,6 +3372,40 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                           "rungs": [str(r) for r in _rungs],
                           "ladder_cost_one_side": str(ladder * qty),
                           "pair_cost_if_both_fill": str(2 * _sx)}}
+        #: ---------------- OPT-IN LOSS RECOVERY. Skipped entirely when
+        #: OFF (the default), so every OFF decision is unchanged. It runs
+        #: after everything else has planned this step, so it sees every
+        #: order that can still fill, and it only adds one bounded order
+        #: (or a cancel) and removes this step's other PLACEs on its side.
+        if params.straddle_recovery_mode != RECOVERY_OFF:
+            try:
+                _rp = recovery_plan(
+                    inv=inv, resting=list(rest) + list(_pend), want=want,
+                    bid=bid, ask=ask, book=book, t=t, params=params,
+                    history=recovery_history,
+                    caps={"cap": _cap,
+                          "side_cap": recovery_side_cap(params, t),
+                          "unm_cap": (_dec(params.straddle_max_unmatched_usd)
+                                      or ZERO),
+                          "wl_cap": (_dec(params.straddle_max_window_loss_usd)
+                                     or ZERO)})
+            except Exception as _e:                        # noqa: BLE001
+                #: FAIL CLOSED: a recovery that cannot be computed adds
+                #: nothing and removes nothing
+                _rp = {"mode": params.straddle_recovery_mode,
+                       "action": "NONE", "orders": [], "drop_side": None,
+                       "why": "RECOVERY_ERROR:%s" % type(_e).__name__}
+            if _rp.get("drop_side"):
+                _dropped = [o for o in want if o.get("op") == "PLACE"
+                            and o.get("side") == _rp["drop_side"]
+                            and o.get("reason") != RECOVERY_REASON]
+                want = [o for o in want if not any(o is d for d in _dropped)]
+                _rp["dropped_places"] = len(_dropped)
+            want = list(want) + list(_rp["orders"])
+            ev_s["recovery"] = {k: v for k, v in _rp.items()
+                                if k != "orders"}
+            if _rp["action"].startswith("PLACE_"):
+                why_s = _rp["why"]
         #: LAST LINE OF DEFENCE for the straddle branch: a crossing order
         #: leaves only as a completion under a crossing grant.
         if any(o.get("op") == "PLACE"

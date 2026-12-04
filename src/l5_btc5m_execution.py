@@ -408,6 +408,8 @@ def _dec(x: Any) -> Optional[Decimal]:
 STRATEGY_BY_REASON = {
     "STRADDLE_LEG": "STRADDLE",
     "STRADDLE_COMPLETION": "STRADDLE",
+    #: the opt-in loss recovery (default off) is part of the straddle
+    C.RECOVERY_REASON: "STRADDLE",
     "LATE_FAVORITE": "LATE_FAVORITE",
 }
 UNATTRIBUTED = "UNKNOWN"
@@ -1027,6 +1029,115 @@ def straddle_trajectory_dip_usd() -> Decimal:
     if not v.is_finite() or v <= 0 or v > TRAJECTORY_DIP_MAX:
         return D("0")
     return v
+
+
+#: ---------------- OPT-IN LOSS RECOVERY. Every switch is DEFAULT OFF and
+#: needs an exact spelling; anything else is off.
+STRADDLE_RECOVERY_MODE_ENV = "L5_BTC5M_STRADDLE_RECOVERY_MODE"
+RECOVERY_TAKER_ENV = "L5_BTC5M_RECOVERY_TAKER"
+RECOVERY_PAIR_CAP_EXEMPT_ENV = "L5_BTC5M_RECOVERY_PAIR_CAP_EXEMPT"
+#: no recovery cross may spend more than this, whatever params say
+RECOVERY_TAKER_MAX_USD_CEILING = D("0.10")
+
+
+def recovery_taker_allowed() -> bool:
+    """Whether a recovery order may cross. Exact YES only."""
+    return (os.environ.get(RECOVERY_TAKER_ENV) or "").strip() == "YES"
+
+
+def straddle_recovery_mode() -> str:
+    """`Params.straddle_recovery_mode`. "MAKER" or "MAKER_THEN_TAKER"
+    exactly; anything else, unset included, is "OFF". MAKER_THEN_TAKER is
+    granted only together with L5_BTC5M_RECOVERY_TAKER=YES and is
+    otherwise reduced to MAKER, so the controller never plans a cross the
+    executor would refuse."""
+    raw = (os.environ.get(STRADDLE_RECOVERY_MODE_ENV) or "").strip()
+    if raw == C.RECOVERY_MAKER:
+        return C.RECOVERY_MAKER
+    if raw == C.RECOVERY_MAKER_THEN_TAKER:
+        return (C.RECOVERY_MAKER_THEN_TAKER if recovery_taker_allowed()
+                else C.RECOVERY_MAKER)
+    return C.RECOVERY_OFF
+
+
+def recovery_pair_cap_exempt() -> bool:
+    """`Params.straddle_recovery_pair_cap_exempt`. Exact YES only."""
+    return (os.environ.get(RECOVERY_PAIR_CAP_EXEMPT_ENV) or "").strip() \
+        == "YES"
+
+
+def recovery_taker_fault(order: Mapping[str, Any],
+                         inv: Mapping[str, Any],
+                         working_same_side_qty: Decimal,
+                         book: Any,
+                         max_usd: Decimal,
+                         fee_coef: Decimal,
+                         depth_haircut: Decimal) -> Optional[str]:
+    """Why this crossing RECOVERY may not be sent, or None.
+
+    Judged on the executor's OWN ledger inventory, never on the order:
+      * a fresh step book that shows the offer and enough displayed depth
+        (at most `depth_haircut` of it is taken);
+      * the price that could actually be paid -- the worse of the offer
+        plus the slippage allowance and our own limit -- times the
+        quantity within the recovery notional cap;
+      * the quantity within the held unmatched deficit on the OTHER side,
+        net of our own working orders on this side, so a recovery never
+        flips the position or doubles a hedge already working;
+      * and the worst settlement outcome, at that price plus the taker
+        fee, strictly better than without it.
+    """
+    if str(order.get("reason")) != C.RECOVERY_REASON:
+        return "RECOVERY_REASON_REQUIRED"
+    side = order.get("side")
+    if side not in C.SIDES:
+        return "SIDE_UNREADABLE"
+    qty, own = _dec(order.get("qty")), _dec(order.get("price"))
+    if qty is None or qty <= 0 or own is None or not (ZERO < own < D("1")):
+        return "ORDER_UNREADABLE"
+    if not isinstance(book, Mapping):
+        return "TAKER_BOOK_ABSENT"
+    ask, shares = _dec(book.get("ask")), _dec(book.get("ask_shares"))
+    try:
+        age = float(book.get("age_s"))
+    except (TypeError, ValueError):
+        age = None
+    if ask is None or not (ZERO < ask < D("1")):
+        return "TAKER_ASK_UNREADABLE"
+    if age is None or age < 0 or age > TAKER_BOOK_MAX_AGE_S:
+        return "TAKER_BOOK_STALE"
+    if shares is None or shares <= 0 or qty > shares * depth_haircut:
+        return "TAKER_DEPTH_SHORT"
+    worst = max(ask + (CENT * taker_slippage_ticks()), own)
+    if worst >= D("1"):
+        return "TAKER_PRICE_OFF_GRID"
+    cap = min(_dec(max_usd) or ZERO, RECOVERY_TAKER_MAX_USD_CEILING)
+    if cap <= 0:
+        return "RECOVERY_NOTIONAL_UNSET"
+    if worst * qty > cap:
+        return "RECOVERY_NOTIONAL_CAP"
+    try:
+        q = {s_: _dec((inv.get(s_) or {}).get("qty")) for s_ in C.SIDES}
+        c = {s_: _dec((inv.get(s_) or {}).get("cost")) for s_ in C.SIDES}
+    except AttributeError:
+        return "INVENTORY_UNREADABLE"
+    if None in q.values() or None in c.values():
+        return "INVENTORY_UNREADABLE"
+    other = C.DOWN if side == C.UP else C.UP
+    work = _dec(working_same_side_qty)
+    if work is None or work < 0:
+        return "RESTING_UNREADABLE"
+    if qty > q[other] - q[side] - work:
+        return "RECOVERY_EXCEEDS_DEFICIT"
+    k = worst + (_dec(fee_coef) or ZERO) * worst * (D("1") - worst)
+    tot = c[C.UP] + c[C.DOWN]
+    before = min(q[C.UP] - tot, q[C.DOWN] - tot)
+    q2 = dict(q)
+    q2[side] += qty
+    after = min(q2[C.UP] - tot - k * qty, q2[C.DOWN] - tot - k * qty)
+    if not after > before:
+        return "RECOVERY_DOES_NOT_IMPROVE_WORST"
+    return None
 
 
 def straddle_payoff_sizing() -> bool:
@@ -2359,6 +2470,33 @@ class Btc5mExecutor:
                         "cancel_pending": bool(r.get("cancel_requested"))})
         return out
 
+    def recovery_history(self, market: str, now: Optional[dt.datetime]
+                         ) -> Optional[Dict[str, Any]]:
+        """This window's opt-in recovery orders, from our OWN ledger: how
+        many were sent maker and taker, what they filled, and how long ago
+        the first was sent. None when it cannot be read, and the
+        controller then attempts no recovery."""
+        try:
+            rows = [r for r in self._ledger["orders"].values()
+                    if r.get("market") == market
+                    and r.get("reason") == C.RECOVERY_REASON]
+            made = [_parse_utc(r.get("created_at")) for r in rows]
+            if any(m is None for m in made) or (rows and now is None):
+                return None
+            return {
+                "maker_sent": sum(1 for r in rows
+                                  if r.get("post_only") is not False),
+                "taker_sent": sum(1 for r in rows
+                                  if r.get("post_only") is False),
+                "filled_qty": _s(sum((D(r["filled_qty"]) for r in rows),
+                                     ZERO)),
+                "filled_usd": _s(sum((D(r["filled_cost"]) for r in rows),
+                                     ZERO)),
+                "first_age_s": (None if not rows else max(
+                    0.0, (now - min(made)).total_seconds()))}
+        except Exception:                                  # noqa: BLE001
+            return None
+
     def _seq(self, market: str) -> int:
         """How many of our orders in `market` have ended. The same intent
         keeps its id while its order is open and gets a new one after."""
@@ -2938,6 +3076,28 @@ class Btc5mExecutor:
             if tf:
                 return refuse(tf)
             taker_ok = True
+        elif (order.get("post_only") is not True
+              and str(order.get("reason")) == C.RECOVERY_REASON):
+            #: THE OPT-IN RECOVERY CROSS, under its OWN switch and its own
+            #: checks on our own ledger. Off unless
+            #: L5_BTC5M_RECOVERY_TAKER=YES; the envelope's taker_allowed
+            #: is still required separately by `may_submit`.
+            if not recovery_taker_allowed():
+                return refuse("RECOVERY_TAKER_DISABLED")
+            _rbook = order.get("book") if isinstance(
+                order.get("book"), Mapping) else completion_book(
+                    order.get("side"), getattr(self, "_step_book", None))
+            working = sum((o["qty"] for o in self._resting(market, now)
+                           if o.get("side") == order.get("side")), ZERO)
+            tf = recovery_taker_fault(
+                order, self.inventory(market), working, _rbook,
+                self.params.straddle_recovery_max_usd,
+                max(self.params.straddle_recovery_fee_coef,
+                    taker_fee_coef_floor() or ZERO),
+                self.params.straddle_recovery_depth_haircut)
+            if tf:
+                return refuse(tf)
+            taker_ok = True
         fault = self._order_fault(order, taker_ok)
         if fault:
             return refuse(fault)
@@ -3020,7 +3180,9 @@ class Btc5mExecutor:
             #: the offer -- rejected, never filled -- and `may_submit`
             #: judged it as maker, never consulting the envelope's
             #: taker_allowed. `taker_ok` is True only for a
-            #: STRADDLE_COMPLETION that passed `completion_taker_fault`.
+            #: STRADDLE_COMPLETION that passed `completion_taker_fault`,
+            #: or an opt-in STRADDLE_RECOVERY that passed
+            #: `recovery_taker_fault`.
             intent.update(mode="TAKER", post_only=False)
         blocked = self.arming_refusal(market, now)
         if blocked:
@@ -3413,6 +3575,9 @@ class Btc5mExecutor:
                         straddle_heavy_underdog_margin=(
                             straddle_heavy_underdog_margin(
                                 self.params.straddle_heavy_underdog_margin)),
+                        straddle_recovery_mode=straddle_recovery_mode(),
+                        straddle_recovery_pair_cap_exempt=(
+                            recovery_pair_cap_exempt()),
                         straddle_entry_bid_min=straddle_entry_bid_band(
                             (self.params.straddle_entry_bid_min,
                              self.params.straddle_entry_bid_max))[0],
@@ -3699,7 +3864,11 @@ class Btc5mExecutor:
                 #: ENTRY_EV_P_PAIR_NATURAL_NOT_SET and pointed the
                 #: investigation at the straddle's parameters while the
                 #: real cause was a value this signature never carried.
-                p_age_s=p_age_s, loss_room_usd=loss_room_usd)
+                p_age_s=p_age_s, loss_room_usd=loss_room_usd,
+                recovery_history=(
+                    self.recovery_history(market, now)
+                    if _params.straddle_recovery_mode != C.RECOVERY_OFF
+                    else None))
         except Exception as exc:                               # noqa: BLE001
             report["action"], report["why"] = "CONTROLLER_ERROR", type(exc).__name__
             return done()
@@ -3711,6 +3880,9 @@ class Btc5mExecutor:
                                 for k, v in ((decision.get("evaluation") or {})
                                              .get("hedge") or {}).items()}
         _se = decision.get("evaluation") or {}
+        if isinstance(_se, Mapping) and "recovery" in _se:
+            #: present only when the opt-in recovery is on
+            report["recovery_eval"] = _se.get("recovery")
         if isinstance(_se, Mapping) and ("payoff_sizing" in _se
                                          or "side_refusals" in _se):
             report["sizing_eval"] = {
