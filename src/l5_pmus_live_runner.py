@@ -1343,10 +1343,10 @@ def _fresh_ts(v: Any) -> Optional[dt.datetime]:
             i += 1
         x = head + "." + (rest[:i] + "000000")[:6] + rest[i:]
     try:
-        t = dt.datetime.fromisoformat(x)
+        when = dt.datetime.fromisoformat(x)
     except ValueError:
         return None
-    return t if t.tzinfo is not None else None
+    return when if when.tzinfo is not None else None
 
 
 def _fresh_fp(rows: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
@@ -1357,6 +1357,25 @@ def _fresh_fp(rows: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
         out[vid] = tuple(json.dumps(r.get(k), sort_keys=True, default=str)
                          for k in _FRESH_ORDER_KEYS)
     return out
+
+
+def fresh_orders_refusal(market: str, rows: Mapping[str, Any]
+                         ) -> Optional[str]:
+    """None when every read order row names `market` and is terminal."""
+    for vid, r in rows.items():
+        if not isinstance(r, Mapping):
+            return "FRESH_ORDER_NOT_READ:%s" % vid
+        vm = r.get("marketSlug") or r.get("market_slug") or r.get("market")
+        if vm is None or str(vm) != market:
+            return "FRESH_ORDER_NOT_IN_MARKET:%s" % vid
+        try:
+            prog = LX.order_progress(r)
+        except Exception:                                      # noqa: BLE001
+            return "FRESH_ORDER_INCOHERENT:%s" % vid
+        if not prog["terminal"] or r.get("leavesQuantity") is None \
+                or prog["leaves_qty"] != 0:
+            return "FRESH_ORDER_NOT_TERMINAL:%s" % vid
+    return None
 
 
 def fresh_btc5m_position(t: Any, market: str, fills: Any,
@@ -1396,19 +1415,12 @@ def fresh_btc5m_position(t: Any, market: str, fills: Any,
         ids.append(vid)
     if not ids or any(not isinstance(rows.get(v), Mapping) for v in ids):
         return None, "FRESH_ORDER_NOT_READ"
+    why = fresh_orders_refusal(market, {v: rows[v] for v in ids})
+    if why is not None:
+        return None, why
     last_fill = None
     for vid in ids:
         r = rows[vid]
-        vm = r.get("marketSlug") or r.get("market_slug") or r.get("market")
-        if vm is None or str(vm) != market:
-            return None, "FRESH_ORDER_NOT_IN_MARKET:%s" % vid
-        try:
-            prog = LX.order_progress(r)
-        except Exception:                                      # noqa: BLE001
-            return None, "FRESH_ORDER_INCOHERENT:%s" % vid
-        if not prog["terminal"] or r.get("leavesQuantity") is None \
-                or prog["leaves_qty"] != 0:
-            return None, "FRESH_ORDER_NOT_TERMINAL:%s" % vid
         cum = LX.venue_decimal(r.get("cumQuantity"))
         if cum is None:
             return None, "FRESH_ORDER_QTY_UNREADABLE:%s" % vid
@@ -7006,6 +7018,12 @@ class Runner:
             fresh = None
             fresh_why = None
             if _in_scope and net != _h["UP"] - _h["DOWN"]:
+                # filled orders first: no further read unless they are all
+                # terminal in this market (no extra traffic on a hopeless
+                # attempt); then the unfilled ones, then the one read.
+                fresh_why = fresh_orders_refusal(market, rows)
+            if _in_scope and net != _h["UP"] - _h["DOWN"] \
+                    and fresh_why is None:
                 for vid in zero_ids:
                     try:
                         rows[vid] = t.order(vid)
