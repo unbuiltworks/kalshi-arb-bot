@@ -97,6 +97,22 @@ def ok_halt():
     return {"ok": True}
 
 
+class MirrorAuthBook:
+    """An authenticated socket that agrees with the scripted public quote."""
+
+    def __init__(self, quote):
+        self.quote, self.calls = quote, 0
+
+    def snapshot(self, slug):
+        self.calls += 1
+        q = self.quote() or {}
+        return {"bid": q.get("bid"), "ask": q.get("ask"),
+                "bid_shares": "1000", "ask_shares": "1000",
+                "book_updates": str(self.calls), "stream_age_s": "0.05",
+                "market_state": "MARKET_STATE_OPEN",
+                "source": "authenticated_ws"}
+
+
 class Rig:
     def __init__(self, tmp_path, monkeypatch, *, venue_kw=None,
                  risk=ok_risk, halt=ok_halt, fill_at=None, book=None,
@@ -129,6 +145,12 @@ class Rig:
                 "start": WS.isoformat(),
                 "end": (WS + dt.timedelta(minutes=5)).isoformat(),
                 "source": "VENUE"} if m == M else None)
+
+        #: MAKER PRICES COME FROM THE AUTHENTICATED BOOK (2026-12-04), so
+        #: the rig's socket mirrors the scripted quote: fresh, advancing,
+        #: deep. Tests about a missing or divergent socket replace it.
+        self.venue.ws_book = MirrorAuthBook(
+            lambda: self.book(self.clock() - WS.timestamp()))
 
     def _book(self, market):
         t = self.clock() - WS.timestamp()

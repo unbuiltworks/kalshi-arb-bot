@@ -472,3 +472,97 @@ def depth_for_pricing(*, public: Any, auth: Any, book: Any = None,
             "bid_shares": str(bs), "ask_shares": str(asz),
             "checked": {"stream_age_s": str(sa), "public_age_s": str(pa),
                         "max_divergence": str(tol)}}
+
+
+#: ---------------------------------------------------------------------
+#: AUTHENTICATED-BOOK PRICING FOR MAKER QUOTES
+#:
+#: Observed 2026-12-04 0320z/0325z: ~40% of post-only orders were
+#: ORDER_STATE_REJECTED because they were priced off the PUBLIC quote,
+#: which lagged the authenticated socket by up to several cents, and so
+#: crossed the book the venue actually matches against. The venue's
+#: post-only check runs against ITS book, which the authenticated socket
+#: mirrors; the public endpoint is a delayed copy. So the authoritative
+#: price source for a maker quote is a fresh, VERIFIED authenticated book.
+#: A disagreeing public quote is recorded, never used to override it.
+#: Refusal happens only when the authenticated book itself is unverified.
+#: ---------------------------------------------------------------------
+
+#: freshness of the authenticated socket's last frame, for pricing
+AUTH_PRICING_MAX_STREAM_AGE_S = D("2.0")
+
+
+def verified_auth_quote(auth: Any, *, public: Any = None,
+                        max_stream_age_s: Any = AUTH_PRICING_MAX_STREAM_AGE_S,
+                        prev_book_updates: Any = None) -> Dict[str, Any]:
+    """The authenticated best bid/ask to price maker quotes against, or why
+    there is none.
+
+    Verified means ALL of: the snapshot was read; the stream's last frame
+    is no older than `max_stream_age_s`; the update counter is a readable
+    positive integer that has not gone backwards since `prev_book_updates`
+    (a regressed counter is a reconnect onto a fresh, possibly partial
+    book); both sides are present and inside (0, 1); the book is neither
+    crossed nor locked (ask strictly above bid); and the market state, when
+    given, is tradable. Anything else refuses, and the caller quotes
+    nothing that step. The public quote is only compared and reported.
+    """
+    out: Dict[str, Any] = {"ok": False, "reason": None, "bid": None,
+                           "ask": None, "source": "authenticated_ws"}
+
+    def no(reason: str, **kw: Any) -> Dict[str, Any]:
+        return dict(out, **kw, reason=reason)
+
+    if not isinstance(auth, Mapping):
+        return no("AUTH_BOOK_UNREADABLE")
+    if auth.get("read") is not True:
+        return no("AUTH_BOOK_NOT_READ")
+    sa = _dec(auth.get("stream_age_s"))
+    lim = _dec(max_stream_age_s)
+    if sa is None or lim is None or sa < ZERO or sa > lim:
+        return no("AUTH_BOOK_STALE",
+                  stream_age_s=None if sa is None else str(sa),
+                  max_s=str(max_stream_age_s))
+    upd = _dec(auth.get("book_updates"))
+    if upd is None or upd <= ZERO or upd != upd.to_integral_value():
+        return no("AUTH_BOOK_SEQUENCE_UNREADABLE")
+    prev = _dec(prev_book_updates)
+    if prev is not None and upd < prev:
+        return no("AUTH_BOOK_SEQUENCE_REGRESSED", book_updates=str(upd),
+                  previous=str(prev))
+    b, a = _dec(auth.get("bid")), _dec(auth.get("ask"))
+    if b is None or a is None:
+        return no("AUTH_BOOK_ONE_SIDED")
+    if not (ZERO < b < ONE and ZERO < a < ONE):
+        return no("AUTH_BOOK_OUT_OF_RANGE", bid=str(b), ask=str(a))
+    if a < b:
+        return no("AUTH_BOOK_CROSSED", bid=str(b), ask=str(a))
+    if a == b:
+        return no("AUTH_BOOK_LOCKED", bid=str(b), ask=str(a))
+    st = auth.get("market_state")
+    if st is not None and str(st).strip().upper() not in TRADABLE_STATES:
+        return no("MARKET_NOT_TRADABLE", market_state=str(st)[:40])
+    res = dict(out, ok=True, bid=b, ask=a, stream_age_s=str(sa),
+               book_updates=str(upd))
+    if isinstance(public, Mapping):
+        pb, pa = _dec(public.get("bid")), _dec(public.get("ask"))
+        res["public"] = {"bid": None if pb is None else str(pb),
+                         "ask": None if pa is None else str(pa)}
+        res["public_agrees"] = (pb == b and pa == a)
+    return res
+
+
+def maker_price_limit(side: str, auth_bid: Any, auth_ask: Any
+                      ) -> Optional[Decimal]:
+    """The price a post-only BUY on `side` must stay STRICTLY BELOW to rest
+    on the authenticated book: the UP ask, or for DOWN the complement of
+    the UP bid (DOWN's ask is 1 - UP bid). None when unreadable."""
+    b, a = _dec(auth_bid), _dec(auth_ask)
+    if b is None or a is None:
+        return None
+    s = str(side).upper()
+    if s == "UP":
+        return a
+    if s == "DOWN":
+        return ONE - b
+    return None

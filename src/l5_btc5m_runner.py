@@ -484,10 +484,40 @@ def step_book(book: Mapping[str, Any],
                            "age_s": book.get("age_s"),
                            "bid_shares": sized.get("bid_shares"),
                            "ask_shares": sized.get("ask_shares")}
-    for k in (VC.BOOK_MIN_QTY, VC.BOOK_TICK, VC.BOOK_FEE):
+    for k in (VC.BOOK_MIN_QTY, VC.BOOK_TICK, VC.BOOK_FEE,
+              "auth_bid", "auth_ask", "price_source"):
         if k in book:
             out[k] = book[k]
     return out
+
+
+def auth_priced_book(public: Mapping[str, Any], auth: Mapping[str, Any],
+                     aq: Mapping[str, Any]
+                     ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """(book to price on, sized depth) for one step.
+
+    Verified authenticated quote: bid/ask/age come from it, the venue
+    constraint keys of the public record are kept, the authenticated
+    quote is carried as `auth_bid`/`auth_ask` for the executor's post-only
+    guard, and depth is sized against the same book. Otherwise the book
+    carries no price (the controller holds BOOK_UNUSABLE, cancelling) and
+    no size, with the refusal named in `book_reason`.
+    """
+    out: Dict[str, Any] = dict(public or {})
+    if aq.get("ok"):
+        out.update(bid=aq["bid"], ask=aq["ask"],
+                   age_s=_dec(aq.get("stream_age_s")),
+                   auth_bid=aq["bid"], auth_ask=aq["ask"],
+                   price_source="AUTH_WS")
+        sized = SAFE.depth_for_pricing(
+            book=None, auth=auth,
+            public={"bid": aq["bid"], "ask": aq["ask"],
+                    "age_s": aq.get("stream_age_s")})
+        return out, sized
+    out.update(bid=None, ask=None, price_source=None,
+               book_reason=aq.get("reason"))
+    return out, {"ok": False, "reason": aq.get("reason"),
+                 "bid_shares": None, "ask_shares": None}
 
 
 #: the venue-equity blocks the account-risk record must carry, and the
@@ -2642,8 +2672,18 @@ class Session:
                 #: socket each size NOTHING and are named individually,
                 #: so a wiring error is never reported as latency.
                 depth = self.book_depth()
-                sized = SAFE.depth_for_pricing(book=None, public=book,
-                                               auth=depth)
+                #: MAKER PRICES FROM THE VERIFIED AUTHENTICATED BOOK.
+                #: See `SAFE.verified_auth_quote`. When it verifies, the
+                #: step prices on it (and sizes on it), whatever the public
+                #: quote says; when it does not, the step is given no
+                #: price and the controller holds BOOK_UNUSABLE.
+                aq = SAFE.verified_auth_quote(
+                    depth, public=book,
+                    prev_book_updates=getattr(self, "_auth_prev_updates",
+                                              None))
+                if aq.get("ok"):
+                    self._auth_prev_updates = aq.get("book_updates")
+                book, sized = auth_priced_book(book, depth, aq)
                 rep = self.ex.step(
                     market=self.market,
                     book=step_book(book, sized),
@@ -2772,6 +2812,12 @@ class Session:
                     #: only feature class the gate sweep left untested and
                     #: the one the public tape cannot carry. Observational.
                     "depth": self.book_depth(),
+                    #: the snapshot the step was PRICED on. `depth` above
+                    #: is re-read after the step (after placement and the
+                    #: fill poll), so it can postdate the decision.
+                    "depth_at_decision": depth,
+                    "pricing": {k: (str(v) if isinstance(v, D) else v)
+                                for k, v in aq.items()},
                     #: WHY SIZE WAS WITHHELD, when it was. Without this a
                     #: window that placed nothing for want of trustworthy
                     #: depth looks identical to one with no opportunity.

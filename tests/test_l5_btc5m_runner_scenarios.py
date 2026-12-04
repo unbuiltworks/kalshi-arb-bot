@@ -955,10 +955,13 @@ class TestTopOfBookDepthIsRecorded:
         assert r.session.book_depth() == {"read": False,
                                           "reason": "RuntimeError"}
         rep = run(r)          # the window still runs to completion
-        assert int(rep["submitted"]) > 0
+        #: but since 2026-12-04 maker prices come from the authenticated
+        #: book, so a broken socket prices nothing: fail closed.
+        assert int(rep["submitted"]) == 0
         steps = r.kinds("L5_BTC5M_STEP")
         assert steps and all(
             s["depth"] == {"read": False, "reason": "RuntimeError"}
+            and s["pricing"]["reason"] == "AUTH_BOOK_NOT_READ"
             for s in steps)
 
     def test_the_step_record_carries_it(self, tmp_path, monkeypatch):

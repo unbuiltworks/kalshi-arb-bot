@@ -1731,6 +1731,39 @@ def foreign_exposure_mode() -> str:
     return FOREIGN_REPORTED if raw == FOREIGN_REPORTED else FOREIGN_CHARGED
 
 
+def auth_post_only_guard(order: Mapping[str, Any], book: Any
+                         ) -> Tuple[Mapping[str, Any], Optional[str],
+                                    Optional[Dict[str, Any]]]:
+    """(order, refusal, note) after the authenticated post-only guard.
+
+    A maker BUY at or above the authenticated offer on its side would cross
+    the book the venue matches against and be rejected (observed 0320z and
+    0325z on 2026-12-04). JOINING the authenticated best bid is allowed --
+    it is strictly below the ask -- so a price under the limit passes
+    unchanged; a price at or above it is lowered to one tick under it. UP's
+    limit is the auth ask; DOWN's is 1 - auth bid. Applies only to
+    post-only orders on a step priced on the authenticated book.
+    """
+    if (order.get("post_only") is not True or not isinstance(book, Mapping)
+            or book.get("price_source") != "AUTH_WS"):
+        return order, None, None
+    from src import l5_live_safety as _SAFE
+    lim = _SAFE.maker_price_limit(order.get("side"), book.get("auth_bid"),
+                                  book.get("auth_ask"))
+    px = _dec(order.get("price"))
+    if lim is None or px is None:
+        return order, "AUTH_PRICE_GUARD_UNREADABLE", None
+    if px < lim:
+        return order, None, None
+    tick = _dec(book.get("venue_tick"))
+    newpx = lim - (tick if tick is not None and tick > ZERO else CENT)
+    if newpx <= ZERO:
+        return order, "AUTH_PRICE_GUARD_NO_ROOM", None
+    return (dict(order, price=newpx), None,
+            {"side": order.get("side"), "from": str(px), "to": str(newpx),
+             "limit": str(lim)})
+
+
 class Btc5mExecutor:
     """The controller's hands for one 5-minute market. See the module doc."""
 
@@ -2717,6 +2750,14 @@ class Btc5mExecutor:
         fault = self._order_fault(order, taker_ok)
         if fault:
             return refuse(fault)
+        #: POST-ONLY GUARD ON THE AUTHENTICATED BOOK; see
+        #: `auth_post_only_guard`.
+        order, _gref, _gnote = auth_post_only_guard(
+            order, getattr(self, "_step_book", None))
+        if _gref:
+            return refuse(_gref)
+        if _gnote:
+            report.setdefault("price_guarded", []).append(_gnote)
         side, price, qty = order["side"], _dec(order["price"]), _dec(order["qty"])
         slot = order.get("slot") or 0
         coid = self.coid(market, self._seq(market), side, price, qty, slot)
@@ -3405,6 +3446,7 @@ class Btc5mExecutor:
             self._save_or_halt()                  # the disk may be back
         # 1. the venue's word on our orders, before anything is decided
         report["fills"].extend(self.poll()["fills"])
+        self._step_book = book
         #: GIVE BACK WHAT THE POLL JUST PROVED FINISHED, before this step
         #: asks for room. Only when the ledger that proves it is on disk: a
         #: release justified by state a restart would not find is not one.
