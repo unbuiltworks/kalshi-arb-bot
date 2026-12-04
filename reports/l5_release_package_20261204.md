@@ -95,3 +95,18 @@ Trading decisions are unchanged.
 2. Generate the arming set with `arm_next.py <first window> 24 A <new campaign id> -90.3022` and confirm the local checks.
 3. Apply it ~10 min before the first window.
 4. Hard stop at the end, followed by `disarm_after` and `L5_SUBMIT_PAUSE=1`. No extension and no rearm.
+
+## Deployment record (2026-12-04, disarmed, owner-authorized SHAs)
+| Service | Deployment | Running commit | Source | Status |
+|---|---|---|---|---|
+| l5-pmus-live | b69d17b1 (17:25:12Z) | d696a02b6569634d0b609d4f76f052c5397547d3 | release/l5-pmus-live-acct-fresh-rc2, pinned to that commit | SUCCESS |
+| l5-btc5m-live | a3641471 (17:28:37Z) | 1f46df986213fb56996db7ead9939dc3168d0320 | release/l5-btc5m-fee-lookup-rc3, pinned to that commit | SUCCESS |
+
+- The first BTC5m deployment (3e5e5c5f) was SKIPPED. The service's watch pattern only deployed commits touching `deploy/l5_btc5m_live/DEPLOY_TRIGGER`.
+- The watch pattern was cleared; it is redundant once the source is pinned to a commit. Deployment 3e5e5c5f was then redeployed as a3641471, a full 48-step build of 1f46df986.
+- The trigger commit 84c1f1adf was not used.
+
+Post-deploy checks:
+- **BTC5m lane:** RESIDENT_DISARMED `can_submit=false` (ENVELOPE_EXPIRED); L5_BTC5M_ARM armed=false; settlement recovery exposure 0; taker_completion false.
+- **Account service:** L5_LIVE_DISARMED (L5_SUBMIT_PAUSE=1); submission_gate blocked (SHADOW_ONLY_LOCK); live_orders 0; cash 293.7337 read_ok; unresolved_accounting 0; reconcile reconciled=true. The only drift is on two October 15m markets, and it was present before this deploy.
+- **Watchdog:** at 17:28:40Z and 17:29:01Z, open_orders 0, halted null, all 3 registries OK.
