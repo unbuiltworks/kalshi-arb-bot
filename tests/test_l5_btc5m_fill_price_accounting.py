@@ -244,3 +244,55 @@ def test_the_feed_publishes_the_executed_price_and_the_account_attests(
                                 "%s|DOWN" % M: str(dn)}, why="test")
     assert s2.attest_other_strategy_cost(M, bad, venue, source="T")[
         "attested"] is False
+
+
+# ------------------------------------------------- missing execution price
+def test_a_fill_without_a_venue_price_is_never_published_as_confirmed(
+        tmp_path):
+    """No avgPx: the limit is booked internally (an upper bound for a buy),
+    but the feed publishes NO price, so the account ledger refuses it and
+    the position stays at the $1 bound -- which keeps the next window's
+    account gate shut rather than opening it on unverified economics."""
+    v = Venue()
+    v.rows["n1"] = row("0.02", None)
+    ex = ex_for(ledger(tmp_path, {P + "n": order("DOWN", "0.05", "0.02",
+                                                  "n1")}), v)
+    ex._read(P + "n", [])
+    r = ex._ledger["orders"][P + "n"]
+    assert r["fill_price_source"] == X.FILL_PX_LIMIT
+    assert D(r["filled_cost"]) >= D("0.02") * D("0.03")   # never below
+    doc = RUN.fills_document(ex)
+    assert doc["orders"][0]["price"] is None
+    s = LX.InventoryStore(str(tmp_path / "inv.json"))
+    s.adopt_venue_position(M, {"%s|DOWN" % M: "0.02"}, why="test")
+    venue = {"n1": {"marketSlug": M, "cumQuantity": "0.02",
+                    "leavesQuantity": "0", "state": "ORDER_STATE_FILLED"}}
+    feed = [{"venue_order_id": "n1", "side": "DOWN", "filled_qty": "0.02",
+             "price": doc["orders"][0]["price"]}]
+    got = s.attest_other_strategy_cost(M, feed, venue, source="T")
+    assert got["attested"] is False
+    assert [k for k in s.state.get("leg_cost_basis_unknown") or []
+            if str(k).startswith(M)]
+
+
+# ------------------------------------------ the NEXT window's authorization
+def _risk_doc(**over):
+    from tests.test_l5_btc5m_runner import risk_doc
+    return risk_doc(**over)
+
+
+def test_after_attestation_the_next_windows_account_gate_opens():
+    """The account service's publication: unresolved > 0 says unreadable
+    (what blocked 1410z); once the corrected evidence clears it, readable,
+    and BTC5m's account gate permits the next window. The figures are the
+    gate's own fixture; only the unresolved state differs."""
+    from tests.test_l5_btc5m_runner import NOW
+    blocked = _risk_doc(readable=False, reason="UNRESOLVED_COST_BASIS:1")
+    got = RUN.account_risk(url="http://acct", now=NOW,
+                           own_unaccounted=D(0), fetch=lambda u: blocked)
+    assert got["ok"] is False
+    assert got["reason"] == "ACCOUNT_RISK_SAYS_UNREADABLE"
+    cleared = _risk_doc()
+    got = RUN.account_risk(url="http://acct", now=NOW,
+                           own_unaccounted=D(0), fetch=lambda u: cleared)
+    assert got["ok"] is True, got

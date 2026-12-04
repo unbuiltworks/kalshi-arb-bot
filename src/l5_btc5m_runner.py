@@ -1286,14 +1286,22 @@ def shared_halt(url: str) -> Dict[str, Any]:
 # ------------------------------------------------------- the fills feed
 
 def _executed_price(r: Mapping[str, Any]) -> Any:
-    """filled_cost / filled_qty when anything filled, else the limit."""
+    """filled_cost / filled_qty when the fill was priced by the VENUE.
+
+    A filled row the venue gave no average price for (or any row not yet
+    venue-priced) publishes None: its booked cost is only our limit, and a
+    reader that took it as a confirmed execution price would book an
+    unverified cost. None makes the account ledger refuse it, which keeps
+    that position at the $1 bound. An unfilled row publishes its limit."""
     try:
         q, c = D(str(r.get("filled_qty"))), D(str(r.get("filled_cost")))
     except Exception:                                          # noqa: BLE001
+        return None
+    if q <= 0:
         return r.get("price")
-    if q > 0:
-        return str(c / q)
-    return r.get("price")
+    if r.get("fill_price_source") != X.FILL_PX_VENUE:
+        return None
+    return str(c / q)
 
 
 def fills_document(ex: "X.Btc5mExecutor") -> Dict[str, Any]:
@@ -3201,6 +3209,10 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     print("L5_BTC5M_REFERENCE %s" % {
         "strategy": X.STRATEGY, "asset": _row.asset,
         "index_symbol": _row.index_symbol, "window_s": WINDOW_S}, flush=True)
+
+    #: what the ledger load restated from recorded venue prices (once)
+    emit("L5_BTC5M_FILL_COST_RESTATED", {
+        "rows": list(getattr(ex, "fill_cost_restatements", []) or [])})
 
     # SETTLEMENT RECOVERY, before the first window. A window whose process
     # died in the middle never recorded its settlement, and that market's
