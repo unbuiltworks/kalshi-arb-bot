@@ -57,6 +57,49 @@ Not touched: close/cancel-to-terminal, both reconciles, the settlement attempt, 
 - New test file: tests/test_l5_btc5m_start_latency.py (2 tests pass).
 - Full suite: 24372 passed, 27 failed, 14 errors, 28 skipped; all 41 fail identically on unmodified 99e4a7bc3 (env-dependent: CA bundle, gemini, pmus_auth, status handoff). Zero new failures.
 
+## 1b. Release candidate: terminal-read fee reuse (dev only, not deployed)
+
+Branch `claude/l5-btc5m-start-latency-1796400053` (local `dev/l5-btc5m-start-latency`, base 99e4a7bc3).
+
+### Evidence rules
+- **Where the evidence comes from:** `Btc5mExecutor._read` (src/l5_btc5m_execution.py) writes `venue_fees_terminal` only when **the same read** found the order terminal (FILLED or CANCELLED) and stated a readable fee of 0 or more.
+  - An explicit `"0.0000"` counts as evidence.
+  - A missing, null or unparseable fee on that read removes any evidence.
+  - A fee seen on an earlier non-terminal read is never promoted to evidence.
+  - The value is stored in the persisted ledger, so it survives a restart.
+- **Corrections:** when a later read states a different commission, it overrides `venue_fees`. The change is appended to `venue_fees_corrections` (from, to, venue_state); nothing is overwritten silently.
+- **Reuse:** `Session.fees()` (src/l5_btc5m_runner.py) reuses only `venue_fees_terminal`. Every other order gets a `/v1/order` read, exactly as before.
+- **Provenance:** recorded per order as `venue_fees.provenance` (`TERMINAL_ORDER_READ`, `REPORT_ORDER_READ` or `UNREADABLE`) plus the `from_terminal_read` list.
+- **Downstream:** no gate reads `fees()`. The pmus-live cost attestation still reads the venue on its own.
+- **Untouched:** close, reconcile, settlement, preflight and attestation.
+
+### Tests (tests/test_l5_btc5m_start_latency.py, 8 tests)
+These use the real executor and ledger file with a scripted venue:
+- full fill with a stated fee;
+- explicit zero fee;
+- missing, null and unparseable fees (each read back);
+- non-terminal order with a fee (read back);
+- partial fill, then a terminal read without a fee (the stale non-terminal fee is not reused);
+- CANCELLED with a partial fill and a corrected fee (the correction is logged);
+- late fill during cancellation, `end_of_window` answering FILLED (the 1510z E49TRJHG15P1 pattern);
+- restart: the ledger is reloaded from disk and then the report is built.
+
+### Latency and API-call harness
+tests/test_l5_btc5m_start_latency_harness.py runs the real `RateLimiter` (1.5 rps, burst 4) on a virtual clock, with a fake venue at 0.25s RTT. It includes the 4 other post-boundary GETs: reconcile, settle, recon_after and reconcile_pending.
+
+| window | orders | before s | before /v1/order | before GETs | after s | after /v1/order | after GETs |
+|---|---|---|---|---|---|---|---|
+| 1405z | 30 | 20.2 | 30 | 34 | 1.0 | 0 | 4 |
+| 1505z | 28 | 18.9 | 28 | 32 | 1.0 | 0 | 4 |
+| 1510z | 44 | 29.6 | 44 | 48 | 1.0 | 0 | 4 |
+| 1515z | 9 | 6.2 | 9 | 13 | 1.0 | 0 | 4 |
+| 1520z | 21 | 14.2 | 21 | 25 | 1.0 | 0 | 4 |
+
+Production observed more than the harness (+21s, +22s, +42s, +11s, +31s), because the process shares one limiter with the auth socket, the preflight and other reads. The "after" figure assumes every order has terminal evidence; any order without it adds about 0.67s.
+
+### Regression
+Full suite: 24379 passed, 27 failed, 14 errors, 28 skipped. Baseline 99e4a7bc3 is 24372 passed with the same 27 failed and 14 errors. The failing set is identical (diffed by test id), and the +7 passes are the new tests.
+
 ## 2. 1515z blocked 15:16:09-15:18:32 (ACCOUNT_RISK_SAYS_UNREADABLE / UNRESOLVED_COST_BASIS:1)
 
 ### Mechanism
