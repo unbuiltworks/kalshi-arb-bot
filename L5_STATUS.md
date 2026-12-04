@@ -5,6 +5,23 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-04 — BTC5m dynamic sizing audit + winners vs losers (COUNTERFACTUAL; nothing deployed)
+
+- Reports: `reports/l5_btc5m_dynamic_sizing_audit_20261204.md`, `reports/l5_btc5m_winners_losers_20261204.md`. Scripts: `scripts/l5_btc5m_sizing_audit.py`, `scripts/l5_btc5m_winners_losers.py`, `scripts/l5_btc5m_close_audit/breaks_and_hedge.py`.
+- 48 windows: 22 winners (+0.4045) and 26 losers (−0.4108).
+- Loser classes:
+  - A, single-leg runaway: 5 windows, −0.196.
+  - B, lock spent by the trajectory dip and never re-locked: 19 windows, −0.197. 17 of these also had a taker re-lock executable.
+  - D, interruption: 2 windows, −0.018.
+- No pre-entry feature separates winners from losers (AUC 0.45–0.66). The entry-size rule search equals its permutation null (P = 0.68).
+- Uniform smaller entries help 1505z and hurt 1800z, so the current clip is kept.
+- Lock breaks are equal in winners and losers (63 each). Re-lock rates: winners 94%, losers 67%. Disabling the dip is a wash: winners −0.25, losers +0.26.
+- Breaks at t ≥ 180 s re-lock 53% of the time, against 84% earlier. A T=180 dip cutoff is a pre-registration candidate only; 1800z disagrees on 17 events.
+- The fill-time heavy-trend signal (AUC 0.74) does not survive measurement at placement time.
+- The stop-hedge costs −0.022 at mid. Its 9/9 outcome reflects the general entry adverse selection: the first-fill side won 17 of 43 against 21.6 implied.
+- Caps never bind. Size is set by the $0.05 clip and the $0.02 dip.
+- Implemented: observability only. `trajectory_why` is on `claude/l5-btc5m-sizing-audit-1796416025`. No sizing or behaviour change is evidence-supported.
+
 ## 2026-12-04 — BTC5m live campaigns 1505z and 1800z (REALIZED, cash-confirmed)
 
 - 1505z–1700z: **+$0.0312**; 1800z–1955z: **−$0.0375**. Cash delta equals the settled sum in both, $0 unexplained, $0 fees, no rewards or rebates.
