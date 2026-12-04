@@ -2428,11 +2428,43 @@ class Session:
         if room is None or cap is None:
             return {"ok": False, "reason": "LOSS_ROOM_UNREADABLE",
                     "risk": dict(r)}
-        if cap > room:
-            return {"ok": False, "reason": "EXPOSURE_CEILING_EXCEEDS_LOSS_ROOM",
+        #: THE CEILING FOLLOWS THE ROOM (owner request 2026-12-03). The
+        #: worst case of this window is bounded by its exposure (filled
+        #: cost + resting notional), so it may use min(ceiling, room) --
+        #: the room that actually remains -- instead of sitting out the
+        #: moment room dips below the whole approved ceiling. Every order
+        #: is held to that figure in `_place` (BTC5M_ROOM_CEILING). If
+        #: what is ALREADY committed in this window exceeds the room, the
+        #: window is refused, which cancels its resting orders.
+        binding = min(cap, room)
+        if binding <= 0:
+            return {"ok": False, "reason": "LOSS_ROOM_EXHAUSTED",
                     "exposure_ceiling_usd": str(cap),
                     "loss_room_usd": str(room), "risk": dict(r)}
-        return {"ok": True, "risk": dict(r)}
+        #: An unreadable figure skips only this cancel-on-shrink check:
+        #: every order is still held to `binding` by the executor, which
+        #: refuses when its own ledger cannot be read.
+        committed = self._window_exposure()
+        if committed is not None and committed > binding:
+            return {"ok": False, "reason": "OPEN_EXPOSURE_EXCEEDS_LOSS_ROOM",
+                    "exposure_ceiling_usd": str(cap),
+                    "window_exposure_usd": str(committed),
+                    "loss_room_usd": str(room), "risk": dict(r)}
+        return {"ok": True, "risk": dict(r),
+                "loss_room_usd": str(room),
+                "exposure_ceiling_usd": str(cap),
+                "binding_exposure_usd": str(binding)}
+
+    def _window_exposure(self) -> Optional[Decimal]:
+        """This window's committed exposure (filled cost + resting
+        notional) from the executor's own ledger; None when unreadable."""
+        try:
+            e = C.exposure(self.ex.inventory(self.market),
+                           self.ex._resting(self.market,      # noqa: SLF001
+                                            self._now()))
+            return None if e is None else _dec(e.get("total_exposure_usd"))
+        except Exception:                                  # noqa: BLE001
+            return None
 
     def approved_scope(self) -> Dict[str, Any]:
         """The owner's approval for THIS window as the campaign layer reads
@@ -2621,7 +2653,7 @@ class Session:
                     #: the account-wide loss room `gates()` already read
                     p_age_s=est.get("index_age_s"),
                     loss_room_usd=g.get("loss_room_usd"),
-                    exposure_ceiling_usd=self.exposure_ceiling())
+                    exposure_ceiling_usd=g.get("binding_exposure_usd"))
                 self.would_submit += len(rep.get("would_submit") or ())
                 #: THE LATE-WINDOW DECISION RECORD, reporting only.
                 #:
@@ -2750,7 +2782,12 @@ class Session:
                               ("why", "cap_usd", "completion_reserve_usd",
                                "room_usd", "price", "qty")},
                     "hedge": {k: (rep.get("hedge_eval") or {}).get(k) for k in
-                              ("why", "price", "qty", "pair_cost", "room_usd")}})
+                              ("why", "price", "qty", "pair_cost", "room_usd")},
+                    #: WHICH SIZING PATH CHOSE EACH LEG (WIN_WIN,
+                    #: TRAJECTORY_ADD, PAYOFF_ADD, or why it held), and the
+                    #: ceiling it was sized under. Reporting only.
+                    "sizing": rep.get("sizing_eval"),
+                    "binding_exposure_usd": g.get("binding_exposure_usd")})
             self.sleep(max(0.0, min(STEP_S, stop_at - self.clock())))
 
     def close(self) -> Dict[str, Any]:

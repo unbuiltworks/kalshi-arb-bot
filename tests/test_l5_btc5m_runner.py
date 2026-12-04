@@ -730,12 +730,12 @@ def test_preflight_waits_for_the_window_to_open(tmp_path, monkeypatch):
     assert seen and seen[0] >= WS.timestamp()
 
 
-@pytest.mark.parametrize("room,ok", [("1.00", True), ("0.99", False),
+@pytest.mark.parametrize("room,ok", [("1.00", True), ("0.99", True),
                                      ("0", False), (None, False)])
 def test_the_approved_exposure_must_fit_inside_the_loss_room(
         tmp_path, monkeypatch, room, ok):
-    """Approved $1.00: it may trade only while the account can still lose
-    $1.00 before either account-wide limit binds."""
+    """Approved $1.00: it trades inside min($1.00, room). Room 0.99 trades
+    under a 0.99 ceiling (owner request 2026-12-03); no room, no trade."""
     def risk_fn(now, own):
         return {"ok": True, "loss_room_usd": room}
     rig = Rig(tmp_path, monkeypatch, risk=risk_fn)
@@ -749,7 +749,7 @@ def test_the_approved_exposure_must_fit_inside_the_loss_room(
     else:
         assert rig.venue.sent == [] and rep["submitted"] == 0
         reasons = {b["reason"] for b in rig.kinds("L5_BTC5M_BLOCKED")}
-        assert reasons == {"EXPOSURE_CEILING_EXCEEDS_LOSS_ROOM"
+        assert reasons == {"LOSS_ROOM_EXHAUSTED"
                            if room is not None else "LOSS_ROOM_UNREADABLE"}
 
 

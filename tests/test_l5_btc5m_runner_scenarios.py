@@ -1012,13 +1012,13 @@ class TestBlockedRecordSaysWhichLimitBound:
             self, tmp_path, monkeypatch):
         r = rig(tmp_path, monkeypatch)
         r.session.risk_fn = lambda now, own: {
-            "ok": True, "loss_room_usd": "0.01", "source": "TEST"}
+            "ok": True, "loss_room_usd": "0", "source": "TEST"}
         run(r)
         blocked = r.kinds("L5_BTC5M_BLOCKED")
         assert blocked, "the window should have been blocked"
         b = blocked[0]
-        assert b["reason"] == "EXPOSURE_CEILING_EXCEEDS_LOSS_ROOM"
-        assert b["loss_room_usd"] == "0.01"
+        assert b["reason"] == "LOSS_ROOM_EXHAUSTED"
+        assert b["loss_room_usd"] == "0"
         assert b["exposure_ceiling_usd"] is not None
         assert b["risk"].get("source") == "TEST"
 

@@ -1751,6 +1751,7 @@ class Btc5mExecutor:
         self.transport = transport
         self.ledger_path = str(ledger_path)
         self.params = params if params is not None else C.Params()
+        self._step_ceiling: Optional[Decimal] = None
         self._now_fn = now_fn or (lambda: dt.datetime.now(dt.timezone.utc))
         self.max_live_orders = int(max_live_orders)
         self._ledger: Dict[str, Any] = {
@@ -2765,6 +2766,19 @@ class Btc5mExecutor:
             return refuse("BTC5M_EXPOSURE_CAP",
                           exposure_usd=exp["total_exposure_usd"],
                           cap_usd=self.params.max_exposure_usd)
+        _rc = getattr(self, "_step_ceiling", None)
+        if _rc is not None and exp["total_exposure_usd"] + notional > _rc \
+                and not (exp.get("unmatched_side")
+                         and str(side) != str(exp.get("unmatched_side"))
+                         and _dec(qty) is not None
+                         and _dec(qty) <= exp.get("unmatched_qty", ZERO)):
+            #: THE ROOM-BOUND CEILING of this step (min of the approved
+            #: ceiling and the account's remaining loss room). Only an
+            #: order that completes unmatched inventory -- and lowers the
+            #: worst case -- may pass it.
+            return refuse("BTC5M_ROOM_CEILING",
+                          exposure_usd=exp["total_exposure_usd"],
+                          cap_usd=_rc)
         intent = {"client_order_id": coid, "market": market, "side": side,
                   "price": _s(price), "qty": _s(qty), "mode": "MAKER",
                   "post_only": True, "action": "BUY",
@@ -3404,6 +3418,7 @@ class Btc5mExecutor:
             report["exposure"]["reservation_sync"] = _sync
         # 2. the pure decision, on the ledger's inventory and resting orders
         try:
+            self._step_ceiling = _dec(exposure_ceiling_usd)
             _params = self.effective_params(exposure_ceiling_usd)
             #: THE BEHAVIOUR PROBE. With no document in the environment
             #: this is one dict lookup and changes nothing -- not even the
@@ -3451,6 +3466,12 @@ class Btc5mExecutor:
         report["hedge_eval"] = {k: (_s(v) if isinstance(v, Decimal) else v)
                                 for k, v in ((decision.get("evaluation") or {})
                                              .get("hedge") or {}).items()}
+        _se = decision.get("evaluation") or {}
+        if isinstance(_se, Mapping) and ("payoff_sizing" in _se
+                                         or "side_refusals" in _se):
+            report["sizing_eval"] = {
+                "payoff_sizing": _se.get("payoff_sizing"),
+                "side_refusals": _se.get("side_refusals")}
         #: THE MISSED OPPORTUNITIES, which were being thrown away.
         #:
         #: Only `entry` and `hedge` were lifted out of the decision, so
