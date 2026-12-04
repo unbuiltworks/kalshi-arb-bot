@@ -1038,7 +1038,7 @@ def test_netted_activity_ownership_refusals(tmp_path, rows, why):
 
 
 def test_netted_activity_read_failure_refuses(tmp_path):
-    from src import l5_venue_cost_attestation as VCA
+    from src import l5_attest_ownership as VCA
 
     class Boom:
         def request(self, verb, path):
@@ -1052,7 +1052,7 @@ def test_netted_activity_read_failure_refuses(tmp_path):
 
 
 def test_activity_walk_respects_page_bound_and_time_floor():
-    from src import l5_venue_cost_attestation as VCA
+    from src import l5_attest_ownership as VCA
 
     class Pages:
         def __init__(self, times):

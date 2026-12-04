@@ -6854,8 +6854,9 @@ class Runner:
                     _g[_sd] += D(str(f.get("filled_qty") or 0))
             if (_h["UP"] == 0 or _h["DOWN"] == 0) \
                     and net == _h["UP"] - _h["DOWN"] and _g != _h:
-                activity = _VCA.read_activity_since(
-                    t, _VCA.slug_time(market))
+                from src import l5_attest_ownership as _OWN
+                activity = _OWN.read_activity_since(
+                    t, _OWN.slug_time(market))
             out = self.store.attest_other_strategy_cost(
                 market, fills, rows,
                 source="%s_LEDGER_FILLS_CONFIRMED_BY_VENUE_ORDER_READS"

@@ -6154,7 +6154,7 @@ class InventoryStore:
         OWNERSHIP OF THE NETTED FORM (2026-12-04). `/v1/order/{id}` is not
         proven account-scoped, so the netted form additionally needs
         `activity`: OUR `/v1/portfolio/activities` rows back to the window
-        start (`l5_venue_cost_attestation.read_activity_since`). Every
+        start (`l5_attest_ownership.read_activity_since`). Every
         filled feed order must appear there as OUR execution (never only
         the counterparty's) in exactly its cumQuantity, and per side our
         activity must equal the gross legs. Missing, unreadable or
@@ -6295,13 +6295,13 @@ class InventoryStore:
         """None only when OUR account-scoped activity shows every filled
         feed order as our own execution, in its quantity, and per side in
         the gross legs' totals. See `attest_other_strategy_cost`."""
-        from src import l5_venue_cost_attestation as _VCA
+        from src import l5_attest_ownership as _OWN
         if not isinstance(activity, Mapping):
             return "ACTIVITY_NOT_READ"
         if activity.get("ok") is not True:
             return "ACTIVITY_INCOMPLETE:%s" % (activity.get("reason")
                                                or "UNKNOWN")
-        why, per_side = _VCA.activity_ownership(activity.get("rows"),
+        why, per_side = _OWN.activity_ownership(activity.get("rows"),
                                                 market, owned)
         if why is not None:
             return why
