@@ -5,6 +5,19 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 — R2 lock-preserve candidate verified (de35c9809; NOT deployed, NOT armed)
+
+Package: `reports/l5_btc5m_r2_lock_preserve_package_20261205.md`; evidence: `reports/evidence/r2_20261205/`. The bundle holds the exact SHA.
+
+- **Candidate:** 7468d1866 + `LOCK_PRESERVE` (default off) + two observability-only log fields (`sizing.unified_lock`, `cancel_fills`). R2 = R1's set + `L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE=YES` only. Checked by the builder: one key added, no other value changed, SELF_CLOSING.
+- **Regression:** 3213/3213 on base; 3234/3234 on the candidate.
+- **Golden OFF parity:** 1392/1392 step reports and 526/526 orders identical.
+- **Executor property test (synthetic; random full and partial fills, cancel races, restarts):** preserve gives 0 certified lock breaches in 2136 locked steps, and 40/40 locks are held to the window's end. The live rule, as control, gives 346 breaches.
+- **O6 checker (`scripts/l5_btc5m_eval/o6_check.py`, 10 tests):** on R1 it finds 0 violations against the live rule's floor across 302 locked intervals, and 79 against the preserve floor (the fills R2 removes). Cancel races, pending cancels, pre-lock fills and unmanaged orders are reported as leakage, never as O6.
+- **Pre-arm check:** `L5_LATE_FAVORITE` must not be `YES`, because that path is outside the lock protection. It never acted in R1.
+- **The lane deploys from `release/l5-btc5m-recovery-rc5`.**
+- **Profit-funded accumulation (replay, not in R2):** no surplus rule beats strict preserve. Locks are smaller than one leg: first lock median $0.0028 vs $0.0171 per leg.
+
 ## 2026-12-05 — BTC5m lock-and-grow A/B package prepared (candidate 3e261e46e; NOT deployed, NOT armed)
 
 Package: `reports/l5_btc5m_lock_and_grow_ab_package_20261205.md`; evidence: `reports/evidence/lockgrow_20261205/`.

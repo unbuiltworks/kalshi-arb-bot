@@ -1,0 +1,29 @@
+{
+ "split_used": "EARLY",
+ "all_lock_lowering": {
+  "n": 49,
+  "contracts": 2.43,
+  "edge_at_mid": 0.007181069958847726,
+  "drift30": 0.019218106995884766,
+  "markout30": -0.012037037037037042
+ },
+ "trajectory_add": {
+  "n": 33,
+  "contracts": 1.43,
+  "edge_at_mid": 0.00821678321678321,
+  "drift30": 0.006713286713286709,
+  "markout30": 0.0015034965034964962
+ },
+ "haircut_per_contract": 0.0067,
+ "policies": [
+  "LIVE",
+  "STRICT",
+  "LG_M01",
+  "SPEND_M01",
+  "EV_M01",
+  "EV_M00",
+  "RHO25",
+  "RHO50"
+ ],
+ "note": "frozen before any FRESH evaluation of these policies; M=0.01 matches the frozen lock-and-grow threshold"
+}

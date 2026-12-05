@@ -1,0 +1,7 @@
+REPLAY/observed, 107 windows. Guarantee $ at first lock and at peak; guarantee cost of one lock-lowering fill.
+first-lock w                 n= 88 p10 0.0007 p25 0.0008 median 0.0028 p75 0.0036 p90 0.0062 max 0.0296
+peak w                       n= 88 p10 0.0008 p25 0.0032 median 0.0070 p75 0.0128 p90 0.0210 max 0.0534
+one lock-lowering fill cost  n=309 p10 0.0072 p25 0.0153 median 0.0171 p75 0.0188 p90 0.0198 max 0.0472
+locks whose PEAK exceeds 0.0100 + M(0.01): 9/88
+locks whose PEAK exceeds 0.0171 + M(0.01): 7/88
+locks whose PEAK exceeds 0.0200 + M(0.01): 4/88

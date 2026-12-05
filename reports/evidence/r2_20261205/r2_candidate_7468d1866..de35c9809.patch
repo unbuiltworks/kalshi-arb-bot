@@ -1,0 +1,625 @@
+From 6743a6acf38adde976749ba152ed2967ce332f6e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 03:41:28 +0000
+Subject: [PATCH 1/3] BTC5m: opt-in lock-preserving trajectory floor (default
+ OFF)
+
+When L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE=YES and held inventory is a
+win-win lock (worst outcome >= 0), trajectory_floor returns the lock itself
+instead of lock - dip, so no trajectory leg can lower guaranteed profit.
+FLAT opening, below-zero states, WIN_WIN completion and all caps unchanged.
+Off: byte-identical decisions.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_controller.py                    |  13 ++
+ src/l5_btc5m_execution.py                     |  12 ++
+ .../test_l5_btc5m_trajectory_lock_preserve.py | 132 ++++++++++++++++++
+ 3 files changed, 157 insertions(+)
+ create mode 100644 tests/test_l5_btc5m_trajectory_lock_preserve.py
+
+diff --git a/src/l5_btc5m_controller.py b/src/l5_btc5m_controller.py
+index fd87e6473..459a30ec7 100644
+--- a/src/l5_btc5m_controller.py
++++ b/src/l5_btc5m_controller.py
+@@ -776,6 +776,15 @@ class Params:
+     #: and account limit still applies unchanged.
+     straddle_trajectory_dip_usd: Decimal = D("0")
+     straddle_trajectory_pair_cost: Decimal = D("0.96")
++    #: LOCK PRESERVE (requires a trajectory dip > 0). DEFAULT OFF: False
++    #: leaves every decision byte-identical. True: once we HOLD inventory
++    #: whose worst settlement outcome is >= 0 (a win-win lock), the
++    #: trajectory floor is that lock itself, not lock - dip, so no
++    #: trajectory leg can take guaranteed profit away. Legs that keep or
++    #: raise the worst outcome (WIN_WIN completion) are unaffected, and so
++    #: is the first dip from FLAT (no inventory). Evidence: of 245 live
++    #: fills that broke an existing lock, 204 were TRAJECTORY_ADD.
++    straddle_trajectory_lock_preserve: bool = False
+     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
+     #: 0 joins the bid, which is where a maker buy has queue priority and
+     #: the smallest gap to the price the band speaks about.
+@@ -1571,6 +1580,10 @@ def trajectory_floor(inv, resting, params):
+         return None
+     up, dn = _ww_outcomes(inv, [])
+     w = min(up, dn)
++    if (w >= ZERO and getattr(params, "straddle_trajectory_lock_preserve",
++                              False) is True
++            and (inv[UP][0] > ZERO or inv[DOWN][0] > ZERO)):
++        return w
+     return w - dip if w >= ZERO else w
+ 
+ 
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index e98e5a98d..b662ba391 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -1031,6 +1031,16 @@ def straddle_trajectory_dip_usd() -> Decimal:
+     return v
+ 
+ 
++STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE"
++
++
++def straddle_trajectory_lock_preserve() -> bool:
++    """`Params.straddle_trajectory_lock_preserve`: on only for the exact
++    spelling "YES"; unset or anything else is off."""
++    return (os.environ.get(STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV) or ""
++            ).strip() == "YES"
++
++
+ #: ---------------- OPT-IN LOSS RECOVERY. Every switch is DEFAULT OFF and
+ #: needs an exact spelling; anything else is off.
+ STRADDLE_RECOVERY_MODE_ENV = "L5_BTC5M_STRADDLE_RECOVERY_MODE"
+@@ -3684,6 +3694,8 @@ class Btc5mExecutor:
+                         straddle_trajectory_dip_usd=(
+                             straddle_trajectory_dip_usd()
+                             if straddle_unified_sizing() else D("0")),
++                        straddle_trajectory_lock_preserve=(
++                            straddle_trajectory_lock_preserve()),
+                         straddle_stop_adding_below_cost=(
+                             straddle_stop_adding_below_cost(
+                                 self.params.straddle_stop_adding_below_cost)),
+diff --git a/tests/test_l5_btc5m_trajectory_lock_preserve.py b/tests/test_l5_btc5m_trajectory_lock_preserve.py
+new file mode 100644
+index 000000000..b9079d9ce
+--- /dev/null
++++ b/tests/test_l5_btc5m_trajectory_lock_preserve.py
+@@ -0,0 +1,132 @@
++"""LOCK PRESERVE: once held inventory is a win-win lock, the trajectory
++floor is the lock itself (DEFAULT OFF).
++
++WHY (offline audit of 93 live BTC5m windows, 2026-11-21 .. 2026-12-05 R1).
++74 windows reached a lock with positive worst outcome; in 65 a later fill
++took it below zero and only 32 ended locked. Of 245 fills that reduced an
++existing lock, 204 were sized by TRAJECTORY_ADD (the 0.02 dip allowance).
++A subset replay that drops/truncates only those fills (never adds one)
++cut losing windows 52 -> 15 and summed losses -0.98 -> -0.52; the net
++P&L change was not statistically distinguishable from zero. So this is an
++opt-in experiment switch, not a default.
++
++These tests pin: OFF is byte-identical; ON never sizes a trajectory leg
++that lowers a held lock; FLAT and below-zero states keep their existing
++floors; WIN_WIN completion sizing is unaffected; env parsing is exact.
++"""
++from __future__ import annotations
++
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_btc5m_controller as C
++from src import l5_btc5m_execution as X
++
++DIP = D("0.02")
++KW = dict(partner_room=D("0.25"), pair_room=D("0.50"))
++#: locked: UP 0.08 @0.36 + DOWN 0.08 @0.60 -> both outcomes +0.0032
++LOCKED = {C.UP: (D("0.08"), D("0.0288")), C.DOWN: (D("0.08"), D("0.0480"))}
++FLAT = {C.UP: (D("0"), D("0")), C.DOWN: (D("0"), D("0"))}
++#: below zero: UP heavy, DOWN light -> worst outcome < 0
++UNDER = {C.UP: (D("0.10"), D("0.0600")), C.DOWN: (D("0.02"), D("0.0080"))}
++
++
++def P(on):
++    return C.Params(straddle_trajectory_dip_usd=DIP,
++                    straddle_trajectory_lock_preserve=on)
++
++
++def _w(inv):
++    return min(C._ww_outcomes(inv, []))
++
++
++def test_default_is_off():
++    assert C.Params().straddle_trajectory_lock_preserve is False
++    assert C.Params(straddle_trajectory_dip_usd=DIP
++                    ).straddle_trajectory_lock_preserve is False
++
++
++def test_locked_floor_is_the_lock_when_on_and_lock_minus_dip_when_off():
++    assert _w(LOCKED) > 0
++    assert C.trajectory_floor(LOCKED, [], P(False)) == _w(LOCKED) - DIP
++    assert C.trajectory_floor(LOCKED, [], P(True)) == _w(LOCKED)
++
++
++@pytest.mark.parametrize("inv", [FLAT, UNDER])
++def test_flat_and_below_zero_floors_are_unchanged(inv):
++    assert (C.trajectory_floor(inv, [], P(True))
++            == C.trajectory_floor(inv, [], P(False)))
++
++
++def test_dip_off_still_means_trajectory_off():
++    p = C.Params(straddle_trajectory_lock_preserve=True)
++    assert C.trajectory_floor(LOCKED, [], p) is None
++
++
++@pytest.mark.parametrize("side,px,partner", [
++    (C.UP, D("0.36"), D("0.60")), (C.DOWN, D("0.60"), D("0.36")),
++    (C.UP, D("0.30"), D("0.66")), (C.DOWN, D("0.50"), D("0.46")),
++])
++def test_on_never_sizes_a_trajectory_leg_below_a_held_lock(side, px, partner):
++    off = C.trajectory_quantity(LOCKED, side, px, D("0"), partner, [],
++                                D("0.5"), D("0.01"), P(False), **KW)
++    on = C.trajectory_quantity(LOCKED, side, px, D("0"), partner, [],
++                               D("0.5"), D("0.01"), P(True), **KW)
++    assert off["qty"] is not None and off["why"] == "TRAJECTORY_ADD"
++    assert on["qty"] is None
++    assert on["why"] in ("TRAJECTORY_NO_ROOM_ABOVE_FLOOR",
++                         "TRAJECTORY_FLOOR_ALREADY_SPENT")
++
++
++def test_flat_opening_trajectory_is_identical():
++    for side, px, partner in ((C.UP, D("0.50"), D("0.46")),
++                              (C.DOWN, D("0.45"), D("0.51"))):
++        a = C.trajectory_quantity(FLAT, side, px, D("0"), partner, [],
++                                  D("0.5"), D("0.01"), P(False), **KW)
++        b = C.trajectory_quantity(FLAT, side, px, D("0"), partner, [],
++                                  D("0.5"), D("0.01"), P(True), **KW)
++        assert a == b
++
++
++def test_payoff_quantity_off_is_identical_to_parent_grid():
++    """OFF: every payoff_quantity result equals the result with the field
++    absent (the parent's Params)."""
++    base = C.Params(straddle_trajectory_dip_usd=DIP)
++    for inv in (LOCKED, FLAT, UNDER):
++        for side in (C.UP, C.DOWN):
++            for c in range(5, 95, 7):
++                px = D(c) / 100
++                partner = D("0.96") - px
++                a = C.payoff_quantity(side, px, inv, px, px + D("0.01"),
++                                      base, D("0.5"), partner_price=partner,
++                                      **KW)
++                b = C.payoff_quantity(side, px, inv, px, px + D("0.01"),
++                                      P(False), D("0.5"),
++                                      partner_price=partner, **KW)
++                assert a == b
++
++
++def test_on_payoff_quantity_never_lowers_a_held_lock():
++    for side in (C.UP, C.DOWN):
++        for c in range(5, 95, 3):
++            px = D(c) / 100
++            r = C.payoff_quantity(side, px, LOCKED, px, px + D("0.01"),
++                                  P(True), D("0.5"),
++                                  partner_price=D("0.96") - px, **KW)
++            if r["qty"] is not None:
++                after = min(C._ww_outcomes(LOCKED, [(side, px, r["qty"])]))
++                assert after >= _w(LOCKED), (side, px, r)
++
++
++def test_env_parsing_is_exact(monkeypatch):
++    e = X.STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV
++    monkeypatch.delenv(e, raising=False)
++    assert X.straddle_trajectory_lock_preserve() is False
++    for v in ("", "yes", "1", "ON", "TRUE", "YES please"):
++        monkeypatch.setenv(e, v)
++        assert X.straddle_trajectory_lock_preserve() is False
++    monkeypatch.setenv(e, "YES")
++    assert X.straddle_trajectory_lock_preserve() is True
++    monkeypatch.setenv(e, " YES ")
++    assert X.straddle_trajectory_lock_preserve() is True
+-- 
+2.43.0
+
+
+From 600c21d764e3cb6fff506e4cf0890547ed15a646 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 13:22:08 +0000
+Subject: [PATCH 2/3] BTC5m R2: log the lock protection's result; lock-preserve
+ invariant tests
+
+Observability only. The step report's sizing_eval now carries the unified
+lock protection's own result: floor, trajectory floor, pending_risk, and
+what it cancelled or withheld. A floor breach can then be attributed from
+the STEP log alone (R2 stop condition O6). No decision reads it.
+
+Golden check vs 7468d1866 with the switch unset: 1392 step reports are
+identical except for the added field, and all 526 orders sent are
+identical.
+
+Tests (7) drive the production straddle with the $0.02 dip through the
+real executor over 40 randomised windows each:
+- full and partial fills, cancel races and mid-window restarts;
+- run with and without maker recovery.
+
+Under LOCK_PRESERVE=YES, no fill of an order the step left working ever
+takes the inventory guarantee below the lock that step saw (>=500 locked
+steps). The live rule, as the control, does. Preserve with no dip is
+inert. Controller-level cases cover:
+- the hold-to-current-lock vs lock-minus-dip difference;
+- a cancel in flight that could breach (pending_risk, everything else
+  cancelled or withheld);
+- orders that keep the lock being kept.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_execution.py                     |   8 +
+ ...st_l5_btc5m_r2_lock_preserve_invariants.py | 271 ++++++++++++++++++
+ 2 files changed, 279 insertions(+)
+ create mode 100644 tests/test_l5_btc5m_r2_lock_preserve_invariants.py
+
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index b662ba391..2727f017a 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -4019,6 +4019,14 @@ class Btc5mExecutor:
+             report["sizing_eval"] = {
+                 "payoff_sizing": _se.get("payoff_sizing"),
+                 "side_refusals": _se.get("side_refusals")}
++            #: OBSERVABILITY ONLY: the unified lock protection's own result
++            #: (inventory floor, the trajectory floor it held orders to,
++            #: whether a cancel in flight could breach it, and what it
++            #: cancelled or withheld), so a floor breach can be attributed
++            #: from the log alone. Nothing here feeds a decision.
++            if "unified_lock" in _se:
++                report["sizing_eval"]["unified_lock"] = _se.get(
++                    "unified_lock")
+         #: THE MISSED OPPORTUNITIES, which were being thrown away.
+         #:
+         #: Only `entry` and `hedge` were lifted out of the decision, so
+diff --git a/tests/test_l5_btc5m_r2_lock_preserve_invariants.py b/tests/test_l5_btc5m_r2_lock_preserve_invariants.py
+new file mode 100644
+index 000000000..ff9714029
+--- /dev/null
++++ b/tests/test_l5_btc5m_r2_lock_preserve_invariants.py
+@@ -0,0 +1,271 @@
++"""R2: lock preserve, end to end through the REAL executor.
++
++The production straddle configuration with the $0.02 trajectory dip and
++`L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE=YES` is driven over randomised
++windows. The venue fills our orders in full, in part, in a race with
++their cancel, and the process restarts mid-window from its ledger.
++
++THE INVARIANT (the controller's own promise, and O6's definition): at a
++step whose inventory guarantee w = min(UP wins, DOWN wins) is > 0, every
++order the step LEAVES WORKING (resting and not cancel-requested, its own
++new places included) was certified jointly at every fill state. So until
++the next step, the inventory plus ANY fills of those orders keeps the
++guarantee >= w. Fills of orders whose cancel was already requested (the
++cancel race) are not certified and are counted separately as leakage.
++"""
++import json
++import random
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_behaviour_probe as P
++from src import l5_btc5m_controller as C
++from src import l5_btc5m_execution as X
++from tests.test_l5_btc5m_execution import (ARMED, MARKET, T0, W_1200,
++                                           W_1205, armed, authorize_5m,
++                                           clean_env)  # noqa: F401
++from tests.test_l5_btc5m_continuous_participation import Rig6
++from tests.test_l5_btc5m_probe_completion_e2e import (PRODUCTION, RATES,
++                                                       campaign, halt)
++
++EPS = D("0.000000001")
++RECOVERY = {"L5_BTC5M_STRADDLE_RECOVERY_MODE": "MAKER",
++            "L5_BTC5M_RECOVERY_PAIR_CAP_EXEMPT": "YES"}
++
++
++def _g(inv):
++    """(UP wins, DOWN wins) P&L of {side: {qty, cost}}."""
++    c = inv[C.UP]["cost"] + inv[C.DOWN]["cost"]
++    return inv[C.UP]["qty"] - c, inv[C.DOWN]["qty"] - c
++
++
++def _sub(a, b):
++    return {s: {"qty": a[s]["qty"] - b[s]["qty"],
++                "cost": a[s]["cost"] - b[s]["cost"]} for s in C.SIDES}
++
++
++def _add(a, b):
++    return {s: {"qty": a[s]["qty"] + b[s]["qty"],
++                "cost": a[s]["cost"] + b[s]["cost"]} for s in C.SIDES}
++
++
++def _inv(rig):
++    rig.ex.poll()
++    return rig.ex.inventory(MARKET)
++
++
++def _working(rig):
++    """venue oid -> ledger row, for orders the executor leaves working:
++    open in its ledger and NOT cancel-requested."""
++    by_vid = {}
++    for r in rig.ex._ledger["orders"].values():
++        if (r.get("market") == MARKET and r["state"] in X.OPEN
++                and not r.get("cancel_requested")
++                and r.get("venue_order_id")):
++            by_vid[r["venue_order_id"]] = r
++    return by_vid
++
++
++def _setup(monkeypatch, preserve, recovery, dip="0.02"):
++    for k in RATES + (P.DOC_ENV,):
++        monkeypatch.delenv(k, raising=False)
++    for k in RECOVERY:
++        monkeypatch.delenv(k, raising=False)
++    for k, v in PRODUCTION.items():
++        monkeypatch.setenv(k, v)
++    if dip:
++        monkeypatch.setenv(X.STRADDLE_TRAJECTORY_DIP_ENV, dip)
++    if preserve:
++        monkeypatch.setenv(X.STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV, "YES")
++    else:
++        monkeypatch.delenv(X.STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV,
++                           raising=False)
++    if recovery:
++        for k, v in RECOVERY.items():
++            monkeypatch.setenv(k, v)
++    monkeypatch.setenv(P.LOSS_HALT_ENV, json.dumps(halt()))
++    monkeypatch.setenv(P.CAMPAIGN_DOC_ENV, json.dumps(
++        campaign(completion=P.COMPLETION_PAYOFF_AWARE)))
++
++
++def _fresh_auth(monkeypatch, path):
++    """A fresh owner authorization per window, so one window's submission
++    count never starves the next (each window is an independent sample)."""
++    path.mkdir(parents=True, exist_ok=True)
++    authorize_5m(monkeypatch, path, now_fn=lambda: T0,
++                 starts=(W_1200, W_1205))
++    for k, v in ARMED.items():
++        monkeypatch.setenv(k, v)
++    monkeypatch.setenv("L5_SHARED_RESERVATION",
++                       str(path / "shared_reservation.json"))
++
++
++def run_window(tmp_path, seed, monkeypatch, *, restart_p=0.05, race_p=0.25):
++    """One randomised window. Returns the per-step audit rows."""
++    _fresh_auth(monkeypatch, tmp_path)
++    rig = Rig6(tmp_path, max_live_orders=X.live_order_bound(),
++               ev_waiver_fn=P.evaluate)
++    rnd = random.Random(seed)
++    p, t, audit = 0.50, 2.0, []
++    while t < 290:
++        p = min(0.95, max(0.05, p + rnd.choice([-0.06, -0.03, 0, 0.03, 0.06])))
++        b = "%.2f" % p
++        a = "%.2f" % (p + rnd.choice([0.01, 0.01, 0.02]))
++        #: THE CANCEL RACE: some working orders fill if the step cancels
++        #: them (the venue fills instead of cancelling)
++        rig.venue.fill_on_cancel = {o for o in rig.working()
++                                    if rnd.random() < race_p}
++        inv_k = _inv(rig)
++        w_k = min(_g(inv_k))
++        bk = dict(rig.book(bid=b, ask=a), bid_shares="40", ask_shares="40")
++        rep = rig.ex.step(market=MARKET, book=bk, t_in_window_s=t,
++                          p_up="0.50", p_source="TEST")
++        lock = ((rep.get("sizing_eval") or {}).get("unified_lock") or {})
++        #: fills that happened DURING the step: the cancel races
++        inv_race = _inv(rig)
++        cert = _working(rig)
++        rig.venue.fill_on_cancel = set()
++        for oid in list(rig.working()):
++            if oid not in cert:
++                continue
++            u = rnd.random()
++            if u < 0.3:
++                rig.venue.fill(oid)
++            elif u < 0.45:
++                q = D(str(rig.venue.by_oid[oid]["qty"]))
++                h = (q * D(str(rnd.choice([0.25, 0.5, 0.75])))
++                     ).quantize(D("0.01"))
++                cum = D(rig.venue.cum[oid])
++                if h > cum:
++                    rig.venue.fill(oid, qty=h)
++        rig.tick(5)
++        inv_all = _inv(rig)
++        certified = _sub(inv_all, inv_race)
++        g_cert = min(_g(_add(inv_k, certified)))
++        g_all = min(_g(inv_all))
++        audit.append({"t": t, "w_k": w_k, "g_cert": g_cert, "g_all": g_all,
++                      "lock": lock, "race": _sub(inv_race, inv_k),
++                      "why": rep.get("why"),
++                      "reasons": [s.get("reason") for s in rig.venue.sent]})
++        if rnd.random() < restart_p:
++            rig.restart()
++        t += 5
++    return audit
++
++
++def _violations(audit):
++    return [a for a in audit if a["w_k"] > 0 and a["g_cert"] < a["w_k"] - EPS]
++
++
++SEEDS = range(40)
++
++
++@pytest.mark.parametrize("recovery", [False, True])
++def test_r2_no_certified_fill_lowers_a_lock(tmp_path, monkeypatch, armed,
++                                            recovery):
++    _setup(monkeypatch, preserve=True, recovery=recovery)
++    locked = races = 0
++    for seed in SEEDS:
++        audit = run_window(tmp_path / ("s%d" % seed), seed, monkeypatch)
++        v = _violations(audit)
++        assert not v, (seed, v[:3])
++        locked += sum(1 for a in audit if a["w_k"] > 0)
++        races += sum(1 for a in audit if a["w_k"] > 0
++                     and a["g_all"] < a["w_k"] - EPS)
++        #: the logged lock report agrees with the inventory the step saw
++        for a in audit:
++            if a["w_k"] > 0:
++                assert a["lock"].get("locked") is True, a
++                assert D(a["lock"]["floor"]) == a["w_k"], a
++                assert D(a["lock"]["trajectory_floor"]) == a["w_k"], a
++        #: no order path that bypasses the protection was used
++        assert not any(r == "LATE_FAVORITE"
++                       for a in audit for r in a["reasons"])
++    #: the property must have been exercised. Cancel races at locked steps
++    #: are rare here because the sizing paths already respect the floor;
++    #: their attribution is covered by the O6 evaluator's own tests.
++    assert locked >= 500, locked
++
++
++def test_live_rule_does_lower_locks_in_the_same_windows(tmp_path, monkeypatch,
++                                                         armed):
++    """Control: the same harness DOES see certified fills lowering a lock
++    under the live rule (floor = lock - dip), so the check above can fail."""
++    _setup(monkeypatch, preserve=False, recovery=False)
++    n = 0
++    for seed in SEEDS:
++        audit = run_window(tmp_path / ("s%d" % seed), seed, monkeypatch)
++        n += len(_violations(audit))
++        #: and never below the live rule's own floor
++        for a in audit:
++            if a["w_k"] > 0:
++                assert a["g_cert"] >= a["w_k"] - D("0.02") - EPS, a
++    assert n >= 1, n
++
++
++def test_preserve_without_a_dip_is_inert(tmp_path, monkeypatch, armed):
++    """LOCK_PRESERVE needs a dip > 0: with the dip unset every order sent
++    is identical to OFF."""
++    sent = {}
++    for preserve in (False, True):
++        _setup(monkeypatch, preserve=preserve, recovery=False, dip="")
++        out = []
++        for seed in range(6):
++            rig_path = tmp_path / ("%s_%d" % (preserve, seed))
++            audit = run_window(rig_path, seed, monkeypatch, restart_p=0.0,
++                               race_p=0.0)
++            out.append([a["why"] for a in audit])
++        sent[preserve] = out
++    assert sent[False] == sent[True]
++
++
++# ---------------- the protection itself, at the controller boundary
++
++def _p(preserve):
++    return C.Params(straddle_trajectory_dip_usd=D("0.02"),
++                    straddle_trajectory_lock_preserve=preserve)
++
++
++LOCKED = {C.UP: [D("1"), D("0.45")], C.DOWN: [D("1"), D("0.50")]}   # w=0.05
++
++
++def _o(oid, side, px, qty, age=10.0):
++    return {"id": oid, "side": side, "price": D(px), "qty": D(qty),
++            "age_s": age}
++
++
++def test_a_resting_order_is_held_to_the_current_lock_not_lock_minus_dip():
++    """UP 0.05@0.40 filling leaves DOWN wins at 0.03: inside the live
++    rule's floor (0.05 - 0.02) but below the lock. Preserve cancels it."""
++    rest = [_o("r1", C.UP, "0.40", "0.05")]
++    live = C._lock_protect(LOCKED, rest, [], [], _p(False))
++    keep = C._lock_protect(LOCKED, rest, [], [], _p(True))
++    assert live["cancelled"] == [] and D(live["trajectory_floor"]) == D("0.03")
++    assert keep["cancelled"] == ["r1"]
++    assert D(keep["trajectory_floor"]) == D("0.05")
++
++
++def test_a_cancel_in_flight_that_could_breach_flags_and_stops_everything():
++    """The cancel race: an order whose cancel is already sent can still
++    fill. If it could breach the lock, nothing else is left working and
++    the step reports pending_risk (leakage, not a certified order)."""
++    pend = [_o("p1", C.UP, "0.44", "1")]
++    rest = [_o("r1", C.DOWN, "0.30", "0.10")]
++    want = [{"op": "PLACE", "side": C.UP, "price": D("0.20"),
++             "qty": D("0.01"), "intent": "BUY"}]
++    out = C._lock_protect(LOCKED, rest, pend, want, _p(True))
++    assert out["pending_risk"] is True
++    assert out["cancelled"] == ["r1"]
++    assert out["withheld"] == ["UP@0.20"]
++
++
++def test_orders_that_hold_the_lock_at_every_fill_state_are_kept():
++    """Buying the LOWER-payoff side (UP here: UP wins 0.05, DOWN wins
++    0.05 -> equal; use a lopsided lock) never lowers the floor."""
++    inv = {C.UP: [D("1"), D("0.40")], C.DOWN: [D("1.2"), D("0.50")]}
++    #: UP wins 0.10, DOWN wins 0.30: w = 0.10 on UP
++    rest = [_o("r1", C.UP, "0.40", "0.10"), _o("r2", C.UP, "0.39", "0.10")]
++    out = C._lock_protect(inv, rest, [], [], _p(True))
++    assert out["cancelled"] == [] and out["pending_risk"] is False
++    assert D(out["trajectory_floor"]) == D("0.10")
+-- 
+2.43.0
+
+
+From de35c980902ceab1804f52becaab9e1170db0eb8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 13:30:45 +0000
+Subject: [PATCH 3/3] BTC5m R2: name the cancel race in the STEP log
+ (observability only)
+
+Each STEP line now carries cancel_fills: {venue id: qty}. These are the
+fills a cancel's re-read found after the step had decided. They belong
+to no order the step left working, so the O6 check can tell a cancel
+race (leakage) from a certified fill (violation) using the log alone.
+No decision reads it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_runner.py             |  8 ++++++++
+ tests/test_l5_btc5m_r2_step_log.py | 16 ++++++++++++++++
+ 2 files changed, 24 insertions(+)
+ create mode 100644 tests/test_l5_btc5m_r2_step_log.py
+
+diff --git a/src/l5_btc5m_runner.py b/src/l5_btc5m_runner.py
+index 2e8a586f8..71ec652be 100644
+--- a/src/l5_btc5m_runner.py
++++ b/src/l5_btc5m_runner.py
+@@ -2989,6 +2989,14 @@ class Session:
+                     #: TRAJECTORY_ADD, PAYOFF_ADD, or why it held), and the
+                     #: ceiling it was sized under. Reporting only.
+                     "sizing": rep.get("sizing_eval"),
++                    #: THE CANCEL RACE, named. A fill a cancel's re-read
++                    #: found happened AFTER this step decided (its places
++                    #: are then withheld as stale), so it belongs to no
++                    #: order the step left working. Reporting only.
++                    "cancel_fills": {
++                        str(c.get("venue_order_id")): str(c.get("filled"))
++                        for c in rep.get("cancelled") or ()
++                        if isinstance(c, dict) and c.get("filled")},
+                     "binding_exposure_usd": g.get("binding_exposure_usd")})
+             self.sleep(max(0.0, min(STEP_S, stop_at - self.clock())))
+ 
+diff --git a/tests/test_l5_btc5m_r2_step_log.py b/tests/test_l5_btc5m_r2_step_log.py
+new file mode 100644
+index 000000000..c478e77d5
+--- /dev/null
++++ b/tests/test_l5_btc5m_r2_step_log.py
+@@ -0,0 +1,16 @@
++"""R2 observability: every STEP log line names the fills a cancel's re-read
++found (the cancel race), so O6 attribution needs nothing but the log."""
++from tests.test_l5_btc5m_runner import Rig
++
++
++def test_every_step_carries_cancel_fills(tmp_path, monkeypatch):
++    rig = Rig(tmp_path, monkeypatch, fill_at={12.0: ("v1", "0.05")},
++              venue_kw={"fee": "0", "settle_px": "1"})
++    rig.session.run()
++    steps = rig.kinds("L5_BTC5M_STEP")
++    assert steps
++    for e in steps:
++        assert isinstance(e["cancel_fills"], dict)
++        #: a fill booked by a cancel's re-read is listed by venue id
++        for vid, q in e["cancel_fills"].items():
++            assert vid in e["cancelled"] and float(q) > 0
+-- 
+2.43.0
+
