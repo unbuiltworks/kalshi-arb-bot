@@ -1,0 +1,59 @@
+== extending fills by path
+  COMPLETION                         CURRENT n  20 q  0.60 value +0.0172 /ct +0.0287 | ALL n  35 value +0.0207 /ct +0.0173
+  LATE_VENUE                         CURRENT n   1 q  0.01 value -0.0048 /ct -0.4800 | ALL n   1 value -0.0048 /ct -0.4800
+  NEUTRAL                            CURRENT n   4 q  0.14 value +0.0092 /ct +0.0657 | ALL n   5 value +0.0086 /ct +0.0430
+  OPEN                               CURRENT n 115 q  8.39 value +0.0407 /ct +0.0049 | ALL n 150 value +0.0141 /ct +0.0013
+  SAME_SIDE_REPEAT                   CURRENT n   8 q  0.15 value -0.0095 /ct -0.0633 | ALL n  26 value -0.0610 /ct -0.0504
+  TRAJECTORY_ADD                     CURRENT n 133 q  4.41 value -0.0173 /ct -0.0039 | ALL n 158 value -0.0365 /ct -0.0070
+== extending fills by size_why
+  HEAVY_SIDE_IS_UNDERDOG             CURRENT n   0 q  0.00 value +0.0000 /ct +0.0000 | ALL n   1 value -0.0009 /ct -0.0180
+  SIDE_CAP_REACHED                   CURRENT n   0 q  0.00 value +0.0000 /ct +0.0000 | ALL n   1 value -0.0012 /ct -0.0240
+  STRADDLE_RESTING                   CURRENT n  97 q  7.75 value +0.0191 /ct +0.0025 | ALL n 159 value -0.0613 /ct -0.0051
+  TRAJECTORY_ADD                     CURRENT n 173 q  5.68 value +0.0202 /ct +0.0036 | ALL n 201 value +0.0049 /ct +0.0008
+  WIN_WIN                            CURRENT n   9 q  0.17 value -0.0094 /ct -0.0553 | ALL n  11 value -0.0060 /ct -0.0273
+== extending fills by price bucket
+  0.0-0.2                            CURRENT n   8 q  0.47 value -0.0077 /ct -0.0164 | ALL n  11 value -0.0140 /ct -0.0226
+  0.2-0.4                            CURRENT n  40 q  2.46 value +0.0052 /ct +0.0021 | ALL n  57 value +0.0687 /ct +0.0196
+  0.4-0.6                            CURRENT n 130 q  7.41 value +0.0153 /ct +0.0021 | ALL n 164 value -0.0343 /ct -0.0036
+  0.6-0.8                            CURRENT n  73 q  2.69 value +0.0196 /ct +0.0073 | ALL n 101 value -0.0759 /ct -0.0184
+  0.8-1.0                            CURRENT n  30 q  0.67 value +0.0031 /ct +0.0046 | ALL n  42 value -0.0034 /ct -0.0032
+== extending fills by minute of window
+  0                                  CURRENT n 152 q  9.64 value +0.0599 /ct +0.0062 | ALL n 186 value +0.0154 /ct +0.0013
+  1                                  CURRENT n  66 q  2.11 value +0.0241 /ct +0.0114 | ALL n  91 value +0.0089 /ct +0.0025
+  2                                  CURRENT n  39 q  1.15 value +0.0138 /ct +0.0120 | ALL n  56 value -0.0056 /ct -0.0031
+  3                                  CURRENT n  17 q  0.55 value -0.0550 /ct -0.1000 | ALL n  32 value -0.0719 /ct -0.0625
+  4                                  CURRENT n   7 q  0.25 value -0.0073 /ct -0.0292 | ALL n  10 value -0.0057 /ct -0.0190
+== extending fills by before: flat / light / heavy
+  flat                               CURRENT n 261 q 12.75 value +0.0250 /ct +0.0020 | ALL n 337 value +0.0156 /ct +0.0009
+  heavy (adds to excess)             CURRENT n   4 q  0.11 value +0.0083 /ct +0.0755 | ALL n  11 value -0.0614 /ct -0.1228
+  light (overshoots)                 CURRENT n  16 q  0.84 value +0.0022 /ct +0.0026 | ALL n  27 value -0.0131 /ct -0.0078
+== extending fills by n extending fills already on side
+  0                                  CURRENT n 147 q  9.63 value +0.0432 /ct +0.0045 | ALL n 194 value +0.0388 /ct +0.0030
+  1                                  CURRENT n  72 q  2.34 value -0.0184 /ct -0.0079 | ALL n 101 value -0.0956 /ct -0.0269
+  2                                  CURRENT n  34 q  1.02 value -0.0083 /ct -0.0081 | ALL n  47 value -0.0225 /ct -0.0149
+  3                                  CURRENT n  16 q  0.44 value +0.0242 /ct +0.0550 | ALL n  19 value +0.0250 /ct +0.0455
+  4                                  CURRENT n  12 q  0.27 value -0.0052 /ct -0.0193 | ALL n  14 value -0.0046 /ct -0.0153
+== extending fills by path x minute
+  ('COMPLETION', 0)                  CURRENT n   8 q  0.23 value +0.0024 /ct +0.0104 | ALL n   9 value +0.0025 /ct +0.0078
+  ('COMPLETION', 1)                  CURRENT n   8 q  0.21 value +0.0060 /ct +0.0286 | ALL n  13 value +0.0150 /ct +0.0341
+  ('COMPLETION', 2)                  CURRENT n   2 q  0.04 value +0.0047 /ct +0.1175 | ALL n   8 value +0.0001 /ct +0.0004
+  ('COMPLETION', 3)                  CURRENT n   1 q  0.03 value -0.0063 /ct -0.2100 | ALL n   4 value -0.0073 /ct -0.0730
+  ('COMPLETION', 4)                  CURRENT n   1 q  0.09 value +0.0104 /ct +0.1156 | ALL n   1 value +0.0104 /ct +0.1156
+  ('LATE_VENUE', 4)                  CURRENT n   1 q  0.01 value -0.0048 /ct -0.4800 | ALL n   1 value -0.0048 /ct -0.4800
+  ('NEUTRAL', 0)                     CURRENT n   1 q  0.06 value +0.0045 /ct +0.0750 | ALL n   1 value +0.0045 /ct +0.0750
+  ('NEUTRAL', 2)                     CURRENT n   1 q  0.04 value +0.0042 /ct +0.1050 | ALL n   1 value +0.0042 /ct +0.1050
+  ('NEUTRAL', 3)                     CURRENT n   2 q  0.04 value +0.0005 /ct +0.0125 | ALL n   3 value -0.0001 /ct -0.0010
+  ('OPEN', 0)                        CURRENT n 111 q  8.19 value +0.0361 /ct +0.0044 | ALL n 138 value -0.0114 /ct -0.0011
+  ('OPEN', 1)                        CURRENT n   3 q  0.15 value +0.0041 /ct +0.0273 | ALL n  10 value +0.0226 /ct +0.0328
+  ('OPEN', 2)                        CURRENT n   0 q  0.00 value +0.0000 /ct +0.0000 | ALL n   1 value +0.0024 /ct +0.0400
+  ('OPEN', 4)                        CURRENT n   1 q  0.05 value +0.0005 /ct +0.0100 | ALL n   1 value +0.0005 /ct +0.0100
+  ('SAME_SIDE_REPEAT', 0)            CURRENT n   1 q  0.02 value +0.0006 /ct +0.0300 | ALL n   3 value +0.0006 /ct +0.0032
+  ('SAME_SIDE_REPEAT', 1)            CURRENT n   1 q  0.02 value -0.0044 /ct -0.2200 | ALL n   7 value -0.0377 /ct -0.0920
+  ('SAME_SIDE_REPEAT', 2)            CURRENT n   5 q  0.09 value -0.0061 /ct -0.0678 | ALL n   8 value -0.0104 /ct -0.0347
+  ('SAME_SIDE_REPEAT', 3)            CURRENT n   1 q  0.02 value +0.0004 /ct +0.0200 | ALL n   6 value -0.0155 /ct -0.0554
+  ('SAME_SIDE_REPEAT', 4)            CURRENT n   0 q  0.00 value +0.0000 /ct +0.0000 | ALL n   2 value +0.0020 /ct +0.0667
+  ('TRAJECTORY_ADD', 0)              CURRENT n  31 q  1.14 value +0.0163 /ct +0.0143 | ALL n  35 value +0.0192 /ct +0.0151
+  ('TRAJECTORY_ADD', 1)              CURRENT n  54 q  1.73 value +0.0184 /ct +0.0106 | ALL n  61 value +0.0090 /ct +0.0046
+  ('TRAJECTORY_ADD', 2)              CURRENT n  31 q  0.98 value +0.0110 /ct +0.0112 | ALL n  38 value -0.0019 /ct -0.0016
+  ('TRAJECTORY_ADD', 3)              CURRENT n  13 q  0.46 value -0.0496 /ct -0.1078 | ALL n  19 value -0.0490 /ct -0.0731
+  ('TRAJECTORY_ADD', 4)              CURRENT n   4 q  0.10 value -0.0134 /ct -0.1340 | ALL n   5 value -0.0138 /ct -0.1150

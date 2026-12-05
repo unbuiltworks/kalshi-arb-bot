@@ -7,15 +7,22 @@ Lock-preserve (R2 / lock-and-grow, M) can be composed: when the replayed floor >
 is truncated so the floor never falls below its current value."""
 import os,sys,collections,random
 DROPS=[]   # (fill, dropped extending qty) of the last rule runs, for attribution
+KEPT=[]    # (fill index, kept qty) of the LAST run, in order
 def mp(inv):
     c=inv['UP'][1]+inv['DOWN'][1];return min(inv['UP'][0]-c,inv['DOWN'][0]-c)
 def run(fills,rule=None,lock_m=None,forced_drop=None):
     """fills: list of dicts (side,q,p,cmp,...). rule(state,x)->bool keep extending part.
     forced_drop: {index: qty} for random controls (applied to extending parts only).
     Returns (inv, kept list of (side,q,p), dropped_ext_qty, ext_candidates list of (i,qty))."""
+    KEPT.clear()
     inv={'UP':[0.0,0.0],'DOWN':[0.0,0.0]};last={'UP':None,'DOWN':None};last_t={'UP':None,'DOWN':None};kept=[];dropped=0.0;cand=[]
     for i,x in enumerate(fills):
         s=x['side'];o='DOWN' if s=='UP' else 'UP';q=x['q'];p=x['p']
+        if x.get('sell'):
+            #: counterfactual SELL of excess (never below the other side's quantity); p = proceeds per contract
+            q=min(q,round(inv[s][0]-inv[o][0],6))
+            if q>1e-9: inv[s][0]-=q;inv[s][1]-=q*p;KEPT.append((i,-q))
+            continue
         deficit=max(0.0,inv[o][0]-inv[s][0])
         if x['cmp']:
             #: an original completion is sized to the residual: it shrinks by exactly as much as the
@@ -30,8 +37,10 @@ def run(fills,rule=None,lock_m=None,forced_drop=None):
         keep_ext=extq
         if extq>1e-9:
             cand.append((i,extq))
-            if forced_drop is not None: keep_ext=max(0.0,extq-forced_drop.get(i,0.0))
-            elif rule is not None and not rule(st,x): keep_ext=0.0
+            #: a rule and forced drops compose (rule first): used by the INCREMENT controls, which
+            #: drop at random on top of a base rule. Either alone behaves exactly as before.
+            if rule is not None and not rule(st,x): keep_ext=0.0
+            if forced_drop is not None: keep_ext=max(0.0,keep_ext-forced_drop.get(i,0.0))
             if lock_m is not None and keep_ext>1e-9:
                 t2={a:b[:] for a,b in inv.items()};t2[s][0]+=comp;t2[s][1]+=comp*p
                 cur=mp(t2)
@@ -45,7 +54,7 @@ def run(fills,rule=None,lock_m=None,forced_drop=None):
             if extq-keep_ext>1e-9: DROPS.append((x,extq-keep_ext,'EXT'))
         take=comp+keep_ext
         if take>1e-9:
-            inv[s][0]+=take;inv[s][1]+=take*p;kept.append((s,take,p));last[s]=p;last_t[s]=x['t']
+            inv[s][0]+=take;inv[s][1]+=take*p;kept.append((s,take,p));KEPT.append((i,take));last[s]=p;last_t[s]=x['t']
     return inv,kept,dropped,cand
 def settle(inv,up): c=inv['UP'][1]+inv['DOWN'][1];return (inv['UP'][0] if up else inv['DOWN'][0])-c
 def split_matched(kept,up):

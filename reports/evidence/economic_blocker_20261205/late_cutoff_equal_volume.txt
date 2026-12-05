@@ -1,0 +1,30 @@
+== no_avg_down_rx+lock
+EARLY  n 33 delta +0.0483 (t +0.27) | placebo mean +0.0446  rule beats  58% of controls | matched -0.0238->-0.0073 resid -0.1189->-0.0871 | neg win 18->13 | cap 8.28->4.46 ct 17.85->8.89 dropped 5.43
+OOS    n 59 delta +0.1110 (t +1.26) | placebo mean -0.0370  rule beats 100% of controls | matched +0.4329->+0.2856 resid -0.5288->-0.2705 | neg win 34->17 | cap 10.70->7.55 ct 23.89->15.84 dropped 5.15
+FRESH  n 14 delta +0.0229 (t +0.38) | placebo mean -0.0388  rule beats 100% of controls | matched +0.1401->+0.0713 resid -0.0917->+0.0000 | neg win 7->1 | cap 3.02->1.87 ct 6.77->3.88 dropped 1.76
+AB     n 24 delta +0.0596 (t +1.15) | placebo mean -0.0015  rule beats 100% of controls | matched +0.0319->+0.0056 resid -0.1424->-0.0565 | neg win 16->10 | cap 4.13->2.82 ct 9.24->5.66 dropped 2.33
+ALL    n130 delta +0.2418 (t +1.14) | placebo mean -0.0327  rule beats 100% of controls | matched +0.5811->+0.3552 resid -0.8818->-0.4141 | neg win 75->41 | cap 26.13->16.71 ct 57.75->34.27 dropped 14.67
+== navd_late150+lock
+EARLY  n 33 delta +0.0601 (t +0.33) | placebo mean +0.0472  rule beats  74% of controls | matched -0.0238->-0.0084 resid -0.1189->-0.0742 | neg win 18->12 | cap 8.28->3.85 ct 17.85->7.66 dropped 6.14
+OOS    n 59 delta +0.1297 (t +1.34) | placebo mean -0.0422  rule beats 100% of controls | matched +0.4329->+0.2380 resid -0.5288->-0.2042 | neg win 34->14 | cap 10.70->6.97 ct 23.89->14.52 dropped 5.94
+FRESH  n 14 delta +0.0179 (t +0.27) | placebo mean -0.0486  rule beats 100% of controls | matched +0.1401->+0.0663 resid -0.0917->+0.0000 | neg win 7->1 | cap 3.02->1.67 ct 6.77->3.48 dropped 1.96
+AB     n 24 delta +0.0980 (t +1.95) | placebo mean +0.0012  rule beats 100% of controls | matched +0.0319->+0.0108 resid -0.1424->-0.0233 | neg win 16->7 | cap 4.13->2.76 ct 9.24->5.55 dropped 2.42
+ALL    n130 delta +0.3057 (t +1.39) | placebo mean -0.0424  rule beats 100% of controls | matched +0.5811->+0.3067 resid -0.8818->-0.3017 | neg win 75->34 | cap 26.13->15.26 ct 57.75->31.21 dropped 16.46
+== navd_late180+lock
+EARLY  n 33 delta +0.0645 (t +0.36) | placebo mean +0.0478  rule beats  81% of controls | matched -0.0238->-0.0040 resid -0.1189->-0.0742 | neg win 18->12 | cap 8.28->3.97 ct 17.85->7.90 dropped 6.02
+OOS    n 59 delta +0.1424 (t +1.50) | placebo mean -0.0398  rule beats 100% of controls | matched +0.4329->+0.2579 resid -0.5288->-0.2114 | neg win 34->14 | cap 10.70->7.20 ct 23.89->15.04 dropped 5.67
+FRESH  n 14 delta +0.0167 (t +0.25) | placebo mean -0.0438  rule beats 100% of controls | matched +0.1401->+0.0651 resid -0.0917->+0.0000 | neg win 7->1 | cap 3.02->1.76 ct 6.77->3.66 dropped 1.87
+AB     n 24 delta +0.0928 (t +1.73) | placebo mean +0.0018  rule beats 100% of controls | matched +0.0319->+0.0056 resid -0.1424->-0.0233 | neg win 16->8 | cap 4.13->2.79 ct 9.24->5.59 dropped 2.40
+ALL    n130 delta +0.3164 (t +1.44) | placebo mean -0.0339  rule beats 100% of controls | matched +0.5811->+0.3246 resid -0.8818->-0.3089 | neg win 75->35 | cap 26.13->15.72 ct 57.75->32.19 dropped 15.96
+== navd_late210+lock
+EARLY  n 33 delta +0.0476 (t +0.27) | placebo mean +0.0380  rule beats  66% of controls | matched -0.0238->-0.0119 resid -0.1189->-0.0832 | neg win 18->13 | cap 8.28->4.25 ct 17.85->8.48 dropped 5.67
+OOS    n 59 delta +0.1262 (t +1.41) | placebo mean -0.0330  rule beats 100% of controls | matched +0.4329->+0.2786 resid -0.5288->-0.2483 | neg win 34->16 | cap 10.70->7.39 ct 23.89->15.47 dropped 5.39
+FRESH  n 14 delta +0.0239 (t +0.40) | placebo mean -0.0418  rule beats 100% of controls | matched +0.1401->+0.0723 resid -0.0917->+0.0000 | neg win 7->1 | cap 3.02->1.82 ct 6.77->3.78 dropped 1.81
+AB     n 24 delta +0.0772 (t +1.43) | placebo mean +0.0013  rule beats 100% of controls | matched +0.0319->+0.0056 resid -0.1424->-0.0389 | neg win 16->9 | cap 4.13->2.80 ct 9.24->5.62 dropped 2.37
+ALL    n130 delta +0.2749 (t +1.29) | placebo mean -0.0355  rule beats 100% of controls | matched +0.5811->+0.3446 resid -0.8818->-0.3704 | neg win 75->39 | cap 26.13->16.26 ct 57.75->33.35 dropped 15.24
+== navd_late240+lock
+EARLY  n 33 delta +0.0467 (t +0.26) | placebo mean +0.0410  rule beats  62% of controls | matched -0.0238->-0.0071 resid -0.1189->-0.0889 | neg win 18->13 | cap 8.28->4.42 ct 17.85->8.80 dropped 5.50
+OOS    n 59 delta +0.1111 (t +1.26) | placebo mean -0.0381  rule beats 100% of controls | matched +0.4329->+0.2809 resid -0.5288->-0.2657 | neg win 34->17 | cap 10.70->7.44 ct 23.89->15.61 dropped 5.27
+FRESH  n 14 delta +0.0229 (t +0.38) | placebo mean -0.0388  rule beats 100% of controls | matched +0.1401->+0.0713 resid -0.0917->+0.0000 | neg win 7->1 | cap 3.02->1.87 ct 6.77->3.88 dropped 1.76
+AB     n 24 delta +0.0772 (t +1.43) | placebo mean +0.0013  rule beats 100% of controls | matched +0.0319->+0.0056 resid -0.1424->-0.0389 | neg win 16->9 | cap 4.13->2.80 ct 9.24->5.62 dropped 2.37
+ALL    n130 delta +0.2579 (t +1.21) | placebo mean -0.0346  rule beats 100% of controls | matched +0.5811->+0.3507 resid -0.8818->-0.3935 | neg win 75->40 | cap 26.13->16.53 ct 57.75->33.91 dropped 14.90

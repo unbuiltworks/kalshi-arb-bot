@@ -1,0 +1,26 @@
+== CURRENT windows 97 | settled +0.0355 | matched +0.3625 residual -0.3270 | capital $12.24 | settled per $ 0.0029
+path                  n       q     cost |     value |    resQ  residP&L | resid win% vs price%
+OPEN                116    8.41    4.284 |   +0.0407 |    0.53   -0.1670 |  17.0% vs  48.5%
+TRAJECTORY_ADD      141    4.56    2.324 |   -0.0173 |    0.50   -0.1440 |   8.0% vs  36.8%
+SAME_SIDE_REPEAT     10    0.19    0.076 |   -0.0095 |    0.04   -0.0116 |   0.0% vs  29.0%
+RECOVERY              8    0.61    0.441 |   +0.0000 |    0.00   +0.0000 |   0.0% vs   0.0%
+COMPLETION          253   11.42    5.047 |   +0.0172 |    0.06   +0.0004 |  50.0% vs  49.3%
+LATE_VENUE            1    0.01    0.005 |   -0.0048 |    0.01   -0.0048 |   0.0% vs  48.0%
+NEUTRAL               6    0.18    0.067 |   +0.0092 |    0.00   +0.0000 |   0.0% vs   0.0%
+windows with fills 97 of 97 | both sides held 91 (settled +0.1833) | one side only 6 (settled -0.1478)
+balanced endings 71 (settled +0.2579) | unbalanced 26 (settled -0.2224)
+first fills 97: at least partly matched 91 | value of first fills +0.0191 | avg first price 0.513
+matched contracts 12.12 | avg pair cost 0.9701 | margin +0.3625 | pairs >= 1.00: 1.37 contracts (margin -0.1731)
+== ALL windows 130 | settled -0.0589 | matched +0.3552 residual -0.4141 | capital $16.71 | settled per $ -0.0035
+path                  n       q     cost |     value |    resQ  residP&L | resid win% vs price%
+OPEN                151   11.06    5.622 |   +0.0141 |    0.79   -0.1989 |  26.6% vs  51.8%
+TRAJECTORY_ADD      166    5.35    2.762 |   -0.0365 |    0.55   -0.1691 |   7.3% vs  38.0%
+SAME_SIDE_REPEAT     37    1.41    0.758 |   -0.0610 |    0.23   -0.0352 |  30.4% vs  45.7%
+RECOVERY              8    0.61    0.441 |   +0.0000 |    0.00   +0.0000 |   0.0% vs   0.0%
+COMPLETION          339   15.56    6.998 |   +0.0207 |    0.09   -0.0061 |  33.3% vs  40.1%
+LATE_VENUE            1    0.01    0.005 |   -0.0048 |    0.01   -0.0048 |   0.0% vs  48.0%
+NEUTRAL               8    0.27    0.122 |   +0.0086 |    0.00   +0.0000 |   0.0% vs   0.0%
+windows with fills 130 of 130 | both sides held 120 (settled +0.1208) | one side only 10 (settled -0.1797)
+balanced endings 90 (settled +0.2808) | unbalanced 40 (settled -0.3397)
+first fills 130: at least partly matched 120 | value of first fills +0.0474 | avg first price 0.510
+matched contracts 16.30 | avg pair cost 0.9782 | margin +0.3552 | pairs >= 1.00: 2.65 contracts (margin -0.3118)

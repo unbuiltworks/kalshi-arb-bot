@@ -1,0 +1,61 @@
+diff --git a/src/l5_btc5m_controller.py b/src/l5_btc5m_controller.py
+index 73cf81e88..8951f40a2 100644
+--- a/src/l5_btc5m_controller.py
++++ b/src/l5_btc5m_controller.py
+@@ -1603,8 +1603,10 @@ def _no_avg_down(inv, rest, pend, want, last_px, tol, step, min_qty):
+     - every resting or new order priced at/above the threshold.
+ 
+     Resting below-threshold orders are kept oldest-first while they fit the
+-    budget and cancelled otherwise; new ones are trimmed to the remaining
+-    budget on the quantity grid, or withheld below `min_qty`. So everything
++    budget and cancelled otherwise -- and a cancelled one still consumes the
++    budget this step, because it can fill until the cancel is confirmed;
++    new ones are trimmed to the remaining budget on the quantity grid, or
++    withheld below `min_qty`. So everything
+     below the threshold that can fill, TOGETHER, never exceeds what the
+     rest leaves of the deficit.
+ 
+@@ -1649,10 +1651,15 @@ def _no_avg_down(inv, rest, pend, want, last_px, tol, step, min_qty):
+                        and (_rec(o) or o["price"] >= thr)), ZERO)
+         for o in sorted([o for o in mine if not _flight(o) and not _rec(o)
+                          and o["price"] < thr], key=lambda o: -o["age_s"]):
+-            if o["qty"] <= budget:
+-                budget -= o["qty"]
+-            else:
++            #: a resting order that does not fit is cancelled, but its
++            #: cancel is then IN FLIGHT: it can still fill until the venue
++            #: confirms, so it consumes the budget this step either way.
++            #: (Without this, a step that cancels an old leg and trims a
++            #: new one could have both fill and extend.) The new orders
++            #: get what is left, usually nothing until the cancel clears.
++            if o["qty"] > budget:
+                 out["cancelled"].append(o["id"])
++            budget -= o["qty"]
+         for o in [o for o in new if o["side"] == s and not _rec(o)
+                   and o["price"] < thr]:
+             q = _floor_to(max(budget, ZERO), step)
+diff --git a/tests/test_l5_btc5m_no_avg_down_verification.py b/tests/test_l5_btc5m_no_avg_down_verification.py
+index 4b1640c8b..6bf069cd3 100644
+--- a/tests/test_l5_btc5m_no_avg_down_verification.py
++++ b/tests/test_l5_btc5m_no_avg_down_verification.py
+@@ -189,6 +189,20 @@ def test_property_kept_below_threshold_never_extends_collectively():
+                          and judged(o)), D(0))
+             assert kept <= max(D(0), deficit - fixed), (n, s, i, last, rest,
+                                                         pend, want, out)
++            #: AN ORDER THE GUARD CANCELS IS STILL IN FLIGHT THIS STEP: it
++            #: can fill until the venue confirms. So NEW below-threshold
++            #: buys get only what is left after every resting judged order
++            #: that can still fill, kept or just cancelled. (Defect found
++            #: 2026-12-05 by the late-cutoff property test: a step that
++            #: cancelled an old leg and trimmed a new one could extend.)
++            pc = {w["id"] for w in want if w.get("op") == "CANCEL"}
++            live_rest = sum((o["qty"] for o in rest if o["side"] == s
++                             and judged(o) and not o.get("cancel_pending")
++                             and o["id"] not in pc), D(0))
++            new_judged = sum((o["qty"] for o in placed if o["side"] == s
++                              and judged(o)), D(0))
++            assert new_judged <= max(D(0), deficit - fixed - live_rest), (
++                n, s, i, last, rest, pend, want, out)
+         #: never cancels an order already being cancelled
+         assert not set(out["cancelled"]) & {o["id"] for o in rest
+                                             if o.get("cancel_pending")}

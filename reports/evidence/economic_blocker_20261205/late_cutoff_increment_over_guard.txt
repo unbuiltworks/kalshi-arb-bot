@@ -1,0 +1,28 @@
+== navd_late150 over no_avg_down_rx (both + lock-and-grow; price-bucket-matched random extra drops)
+  EARLY    n 33 increment +0.0118 (matched -0.0011 residual +0.0129, capital freed $0.61) | control mean -0.0160 sd 0.0015 | beats 100%
+  OOS      n 59 increment +0.0187 (matched -0.0476 residual +0.0663, capital freed $0.59) | control mean +0.0131 sd 0.0057 | beats  82%
+  FRESH    n 14 increment -0.0050 (matched -0.0050 residual +0.0000, capital freed $0.20) | control mean +0.0056 sd 0.0003 | beats   0%
+  AB       n 24 increment +0.0384 (matched +0.0052 residual +0.0332, capital freed $0.06) | control mean +0.0279 sd 0.0052 | beats  96%
+  CURRENT  n 97 increment +0.0521 (matched -0.0474 residual +0.0995, capital freed $0.84) | control mean +0.0467 sd 0.0081 | beats  74%
+  ALL      n130 increment +0.0639 (matched -0.0485 residual +0.1124, capital freed $1.45) | control mean +0.0307 sd 0.0080 | beats 100%
+== navd_late180 over no_avg_down_rx (both + lock-and-grow; price-bucket-matched random extra drops)
+  EARLY    n 33 increment +0.0162 (matched +0.0033 residual +0.0129, capital freed $0.50) | control mean +0.0055 sd 0.0014 | beats 100%
+  OOS      n 59 increment +0.0314 (matched -0.0277 residual +0.0591, capital freed $0.35) | control mean +0.0234 sd 0.0045 | beats  96%
+  FRESH    n 14 increment -0.0062 (matched -0.0062 residual +0.0000, capital freed $0.10) | control mean -0.0036 sd 0.0003 | beats   0%
+  AB       n 24 increment +0.0332 (matched +0.0000 residual +0.0332, capital freed $0.03) | control mean +0.0122 sd 0.0052 | beats 100%
+  CURRENT  n 97 increment +0.0584 (matched -0.0339 residual +0.0923, capital freed $0.49) | control mean +0.0321 sd 0.0073 | beats 100%
+  ALL      n130 increment +0.0746 (matched -0.0306 residual +0.1052, capital freed $0.98) | control mean +0.0376 sd 0.0074 | beats 100%
+== navd_late210 over no_avg_down_rx (both + lock-and-grow; price-bucket-matched random extra drops)
+  EARLY    n 33 increment -0.0007 (matched -0.0046 residual +0.0039, capital freed $0.22) | control mean -0.0052 sd 0.0012 | beats 100%
+  OOS      n 59 increment +0.0152 (matched -0.0070 residual +0.0222, capital freed $0.17) | control mean +0.0002 sd 0.0040 | beats 100%
+  FRESH    n 14 increment +0.0010 (matched +0.0010 residual +0.0000, capital freed $0.05) | control mean +0.0010 sd 0.0000 | beats   0%
+  AB       n 24 increment +0.0176 (matched +0.0000 residual +0.0176, capital freed $0.02) | control mean +0.0053 sd 0.0037 | beats 100%
+  CURRENT  n 97 increment +0.0338 (matched -0.0060 residual +0.0398, capital freed $0.23) | control mean +0.0065 sd 0.0057 | beats 100%
+  ALL      n130 increment +0.0331 (matched -0.0106 residual +0.0437, capital freed $0.45) | control mean +0.0013 sd 0.0057 | beats 100%
+== navd_late240 over no_avg_down_rx (both + lock-and-grow; price-bucket-matched random extra drops)
+  EARLY    n 33 increment -0.0016 (matched +0.0002 residual -0.0018, capital freed $0.05) | control mean -0.0016 sd 0.0000 | beats   0%
+  OOS      n 59 increment +0.0001 (matched -0.0047 residual +0.0048, capital freed $0.11) | control mean -0.0027 sd 0.0016 | beats  88%
+  FRESH    n 14 increment +0.0000 (matched +0.0000 residual +0.0000, capital freed $0.00) | control mean +0.0000 sd 0.0000 | beats   0%
+  AB       n 24 increment +0.0176 (matched +0.0000 residual +0.0176, capital freed $0.02) | control mean +0.0053 sd 0.0037 | beats 100%
+  CURRENT  n 97 increment +0.0177 (matched -0.0047 residual +0.0224, capital freed $0.13) | control mean +0.0026 sd 0.0040 | beats 100%
+  ALL      n130 increment +0.0161 (matched -0.0045 residual +0.0206, capital freed $0.18) | control mean +0.0010 sd 0.0040 | beats 100%

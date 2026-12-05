@@ -24,6 +24,12 @@ RULES={
  'navd_exp15':            lambda st,x: RULES['no_avg_down_rx'](st,x) or _age(st)>15,
  'navd_exp30':            lambda st,x: RULES['no_avg_down_rx'](st,x) or _age(st)>30,
  'navd_exp60':            lambda st,x: RULES['no_avg_down_rx'](st,x) or _age(st)>60,
+ #: LATE-EXTENSION CUTOFF (research; blocker study 2026-12-05, NOT in any A/B): the frozen guard, plus no
+ #: EXTENDING contracts at t >= T seconds into the window (completions are never judged). Grid fixed in advance.
+ 'navd_late150':          lambda st,x: RULES['no_avg_down_rx'](st,x) and (x.get('step_why')=='RECOVERY_MAKER' or st['t']<150),
+ 'navd_late180':          lambda st,x: RULES['no_avg_down_rx'](st,x) and (x.get('step_why')=='RECOVERY_MAKER' or st['t']<180),
+ 'navd_late210':          lambda st,x: RULES['no_avg_down_rx'](st,x) and (x.get('step_why')=='RECOVERY_MAKER' or st['t']<210),
+ 'navd_late240':          lambda st,x: RULES['no_avg_down_rx'](st,x) and (x.get('step_why')=='RECOVERY_MAKER' or st['t']<240),
  'no_avg_down_if_heavy':  lambda st,x: st['last'][st['side']] is None or st['p']>=st['last'][st['side']]-TICK
                                         or st['inv'][st['side']][0]<=st['inv']['DOWN' if st['side']=='UP' else 'UP'][0]+1e-9,
 }

@@ -1,0 +1,66 @@
+(1) current build, windows by average pair cost
+  A one-sided windows 6 settled -0.1478
+    pair<0.94   windows  39 matched ct 7.75 locked +0.8861 residual -0.6520
+    0.94-0.97   windows  24 matched ct 5.14 locked +0.2303 residual -0.1791
+    0.97-1.00   windows  12 matched ct 2.44 locked +0.0428 residual -0.1119
+    pair>=1.00  windows  16 matched ct 2.10 locked -0.2179 residual -0.0085
+  G one-sided windows 6 settled -0.1478
+    pair<0.94   windows  17 matched ct 2.36 locked +0.2191 residual +0.0071
+    0.94-0.97   windows  39 matched ct 5.57 locked +0.2270 residual -0.0664
+    0.97-1.00   windows  23 matched ct 2.75 locked +0.0402 residual -0.0580
+    pair>=1.00  windows  12 matched ct 1.44 locked -0.1390 residual -0.0467
+(2) completion contracts by pair cost made and path (leg value = q*(won-p), the settled change vs not buying)
+  A CUR   0.96-1.00 MAKER:STRADDLE_RESTING         n  36 q  2.77 pair 0.988 price 0.466 won  38% pair margin +0.0337 leg value -0.2514
+  A CUR   0.96-1.00 MAKER:TRAJECTORY_ADD           n  13 q  0.32 pair 0.982 price 0.542 won  59% pair margin +0.0058 leg value +0.0165
+  A CUR   0.96-1.00 MAKER:WIN_WIN                  n   3 q  0.06 pair 0.963 price 0.480 won  33% pair margin +0.0022 leg value -0.0088
+  A CUR   <=0.96    CROSS                          n  47 q  1.44 pair 0.704 price 0.222 won  15% pair margin +0.4268 leg value -0.1104
+  A CUR   <=0.96    LATE_VENUE                     n   4 q  0.20 pair 0.929 price 0.487 won  40% pair margin +0.0143 leg value -0.0174
+  A CUR   <=0.96    MAKER:STRADDLE_RESTING         n   1 q  0.09 pair 0.960 price 0.440 won   0% pair margin +0.0036 leg value -0.0396
+  A CUR   <=0.96    MAKER:TRAJECTORY_ADD           n  29 q  0.73 pair 0.911 price 0.385 won  34% pair margin +0.0648 leg value -0.0311
+  A CUR   <=0.96    MAKER:WIN_WIN                  n 228 q  9.81 pair 0.940 price 0.483 won  47% pair margin +0.5905 leg value -0.1244
+  A CUR   >1.00     CROSS                          n   1 q  0.02 pair 1.076 price 0.750 won 100% pair margin -0.0015 leg value +0.0050
+  A CUR   >1.00     LATE_VENUE                     n   2 q  0.09 pair 1.102 price 0.502 won  78% pair margin -0.0092 leg value +0.0248
+  A CUR   >1.00     MAKER:TRAJECTORY_ADD           n  30 q  0.70 pair 1.093 price 0.635 won  63% pair margin -0.0649 leg value -0.0047
+  A CUR   >1.00     RECOVERY                       n  16 q  1.20 pair 1.233 price 0.831 won  78% pair margin -0.2796 leg value -0.0678
+  A EARLY 0.96-1.00 MAKER:STRADDLE_RESTING         n  14 q  1.04 pair 0.987 price 0.539 won  46% pair margin +0.0139 leg value -0.0805
+  A EARLY 0.96-1.00 MAKER:TRAJECTORY_ADD           n   2 q  0.06 pair 0.993 price 0.495 won  50% pair margin +0.0004 leg value +0.0003
+  A EARLY 0.96-1.00 MAKER:UNMATCHED_CEILING        n   2 q  0.18 pair 0.971 price 0.447 won  44% pair margin +0.0052 leg value -0.0004
+  A EARLY 0.96-1.00 MAKER:WIN_WIN                  n   1 q  0.02 pair 0.963 price 0.330 won   0% pair margin +0.0007 leg value -0.0066
+  A EARLY <=0.96    LATE_VENUE                     n   2 q  0.11 pair 0.941 price 0.472 won  82% pair margin +0.0065 leg value +0.0381
+  A EARLY <=0.96    MAKER:HEAVY_SIDE_BELOW_COST    n   5 q  0.34 pair 0.958 price 0.489 won  44% pair margin +0.0143 leg value -0.0163
+  A EARLY <=0.96    MAKER:SIDE_CAP_REACHED         n   2 q  0.06 pair 0.780 price 0.130 won   0% pair margin +0.0132 leg value -0.0078
+  A EARLY <=0.96    MAKER:STRADDLE_RESTING         n  15 q  0.51 pair 0.857 price 0.279 won   2% pair margin +0.0728 leg value -0.1325
+  A EARLY <=0.96    MAKER:TRAJECTORY_ADD           n   5 q  0.17 pair 0.947 price 0.461 won  88% pair margin +0.0090 leg value +0.0717
+  A EARLY <=0.96    MAKER:WIN_WIN                  n  44 q  2.05 pair 0.929 price 0.512 won  59% pair margin +0.1446 leg value +0.1499
+  A EARLY >1.00     LATE_VENUE                     n   2 q  0.16 pair 1.117 price 0.570 won  50% pair margin -0.0187 leg value -0.0112
+  A EARLY >1.00     MAKER:HEAVY_SIDE_IS_UNDERDOG   n   3 q  0.09 pair 1.503 price 0.944 won 100% pair margin -0.0453 leg value +0.0050
+  A EARLY >1.00     MAKER:STRADDLE_RESTING         n  44 q  2.54 pair 1.130 price 0.663 won  72% pair margin -0.3308 leg value +0.1569
+  A EARLY >1.00     MAKER:TRAJECTORY_ADD           n   3 q  0.08 pair 1.062 price 0.694 won 100% pair margin -0.0050 leg value +0.0245
+  A EARLY >1.00     MAKER:UNMATCHED_CEILING        n   4 q  0.33 pair 1.087 price 0.533 won  27% pair margin -0.0288 leg value -0.0858
+  G CUR   0.96-1.00 MAKER:STRADDLE_RESTING         n  36 q  2.77 pair 0.988 price 0.466 won  38% pair margin +0.0337 leg value -0.2514
+  G CUR   0.96-1.00 MAKER:TRAJECTORY_ADD           n  10 q  0.27 pair 0.978 price 0.505 won  59% pair margin +0.0060 leg value +0.0236
+  G CUR   0.96-1.00 MAKER:WIN_WIN                  n  15 q  0.51 pair 0.973 price 0.553 won  16% pair margin +0.0140 leg value -0.2019
+  G CUR   <=0.96    CROSS                          n  35 q  1.04 pair 0.740 price 0.243 won  16% pair margin +0.2707 leg value -0.0826
+  G CUR   <=0.96    LATE_VENUE                     n   2 q  0.10 pair 0.918 price 0.490 won  80% pair margin +0.0082 leg value +0.0310
+  G CUR   <=0.96    MAKER:STRADDLE_RESTING         n   1 q  0.09 pair 0.960 price 0.440 won   0% pair margin +0.0036 leg value -0.0396
+  G CUR   <=0.96    MAKER:TRAJECTORY_ADD           n  24 q  0.62 pair 0.907 price 0.379 won  32% pair margin +0.0578 leg value -0.0351
+  G CUR   <=0.96    MAKER:WIN_WIN                  n 132 q  5.91 pair 0.938 price 0.446 won  50% pair margin +0.3652 leg value +0.2934
+  G CUR   >1.00     LATE_VENUE                     n   1 q  0.07 pair 1.035 price 0.480 won 100% pair margin -0.0024 leg value +0.0364
+  G CUR   >1.00     MAKER:TRAJECTORY_ADD           n   4 q  0.08 pair 1.124 price 0.699 won  37% pair margin -0.0099 leg value -0.0259
+  G CUR   >1.00     MAKER:WIN_WIN                  n   2 q  0.05 pair 1.027 price 0.514 won  60% pair margin -0.0013 leg value +0.0043
+  G CUR   >1.00     RECOVERY                       n   8 q  0.61 pair 1.216 price 0.723 won  56% pair margin -0.1320 leg value -0.1008
+  G EARLY 0.96-1.00 MAKER:STRADDLE_RESTING         n  12 q  0.89 pair 0.988 price 0.564 won  54% pair margin +0.0106 leg value -0.0220
+  G EARLY 0.96-1.00 MAKER:TRAJECTORY_ADD           n   1 q  0.03 pair 0.997 price 0.590 won   0% pair margin +0.0001 leg value -0.0177
+  G EARLY 0.96-1.00 MAKER:UNMATCHED_CEILING        n   1 q  0.08 pair 0.980 price 0.380 won 100% pair margin +0.0016 leg value +0.0496
+  G EARLY 0.96-1.00 MAKER:WIN_WIN                  n   3 q  0.08 pair 0.967 price 0.527 won  50% pair margin +0.0027 leg value -0.0022
+  G EARLY <=0.96    LATE_VENUE                     n   2 q  0.08 pair 0.959 price 0.457 won  75% pair margin +0.0033 leg value +0.0234
+  G EARLY <=0.96    MAKER:HEAVY_SIDE_BELOW_COST    n   3 q  0.19 pair 0.959 price 0.338 won   0% pair margin +0.0078 leg value -0.0643
+  G EARLY <=0.96    MAKER:SIDE_CAP_REACHED         n   2 q  0.06 pair 0.804 price 0.130 won   0% pair margin +0.0118 leg value -0.0078
+  G EARLY <=0.96    MAKER:STRADDLE_RESTING         n  14 q  0.46 pair 0.851 price 0.289 won   0% pair margin +0.0683 leg value -0.1329
+  G EARLY <=0.96    MAKER:TRAJECTORY_ADD           n   2 q  0.08 pair 0.945 price 0.470 won 100% pair margin +0.0044 leg value +0.0424
+  G EARLY <=0.96    MAKER:WIN_WIN                  n  34 q  1.38 pair 0.928 price 0.442 won  45% pair margin +0.0993 leg value +0.0107
+  G EARLY >1.00     LATE_VENUE                     n   2 q  0.14 pair 1.151 price 0.571 won  43% pair margin -0.0211 leg value -0.0200
+  G EARLY >1.00     MAKER:HEAVY_SIDE_IS_UNDERDOG   n   3 q  0.09 pair 1.508 price 0.944 won 100% pair margin -0.0457 leg value +0.0050
+  G EARLY >1.00     MAKER:STRADDLE_RESTING         n  10 q  0.55 pair 1.119 price 0.559 won  71% pair margin -0.0657 leg value +0.0828
+  G EARLY >1.00     MAKER:TRAJECTORY_ADD           n   2 q  0.06 pair 1.069 price 0.635 won 100% pair margin -0.0042 leg value +0.0219
+  G EARLY >1.00     MAKER:UNMATCHED_CEILING        n   1 q  0.01 pair 1.050 price 0.450 won 100% pair margin -0.0005 leg value +0.0055

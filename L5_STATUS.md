@@ -5,6 +5,38 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 19:30Z — BTC5m: 2-hour guard validation PREPARED (65ad797a8; NOT deployed, NOT armed); largest remaining blocker identified; guard defect fixed
+
+Reports: `reports/l5_btc5m_guard_2h_validation_20261205.md` and `reports/l5_btc5m_economic_blocker_20261205.md`. Evidence: `reports/evidence/economic_blocker_20261205/`.
+
+- **Validation design (owner direction).** It replaces the long alternating A/B; the frozen pre-registration is left unedited as a record.
+  - 24 windows, guard on in every window (`..._NO_AVG_DOWN_TOL=0`, ARM unset), lock-and-grow on, existing limits.
+  - The comparator is the existing 97 current-build live windows: actual, lock-only replay, and guard+lock replay.
+  - Decisive: V1 fidelity (≤ 0.01 below-anchor extending contracts) and safety.
+  - V2 measures whether freed room is re-spent:
+    - REDIRECTED if matched or at/above-anchor accumulation exceeds the no-redirection replay by ≥ 2 SE;
+    - prediction: NOT REDIRECTED.
+  - Script: `guard_validation_eval.py`. A dry run on the unguarded A/B windows correctly fails V1 (1.91 contracts) and refuses V2.
+- **Defect in `abbac799c`, fixed in `dc7173e1b`.**
+  - A resting leg the guard cancelled stopped counting while its cancel was in flight, so a trimmed replacement could fill alongside it and extend.
+  - The strengthened property test fails on `abbac799c` and passes on `dc7173e1b`.
+  - **Do not deploy `abbac799c`.**
+- **Largest remaining blocker under guard + lock** (97 windows, replay; settled +$0.036):
+  - residual of never-completed legs −$0.327, of which 6 one-sided windows −$0.148;
+  - pairs locked above $1 −$0.139, mostly recovery at pair 1.22;
+  - late extensions (t ≥ 180 s) −$0.062.
+- **The residual is not recoverable after it forms.**
+  - The heavy side wins at least as often as its mid (z +0.7 to +2.0), so there is no exit edge.
+  - Taker completion at any pair cap loses $0.01–0.23.
+  - Only 1 of 26 unbalanced endings had a ≤ 0.96 completion after its last fill.
+- **Change: default-off late-extension cutoff `65ad797a8`** (`L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S`; completion-only from C s; 15 tests).
+  - C = 180, chosen from a grid fixed in advance (150/180/210/240): **+$0.058 over the guard** on the current build (+$0.075 on all windows).
+  - Matched −$0.034, residual +$0.092.
+  - It beats 100% of price-matched random extra drops on CURRENT and ALL; FRESH (14 windows) 0%.
+  - About +$0.0006/window: not material by itself.
+- **Material improvement needs** frequency, then size, both with separate authorization. Guard + cutoff ≈ +$0.001/window settled in replay. The recovery premium is an owner decision; recovery is unchanged.
+- Regression: see the validation package §6 gate (`pytest tests/ -k btc5m` on `65ad797a8` and `dc7173e1b`).
+
 ## 2026-12-05 18:35Z — Sports: BTC last-fill guard does NOT transfer; event-driven whole-floor option built (default off, NOT deployed)
 
 Report: `reports/pmus_sports_guard_transfer_20261205.md`. Evidence: `reports/evidence/sports_guard_transfer_20261205/`.

@@ -1,0 +1,22 @@
+== CURRENT: 97 windows, guard + lock-and-grow replay settled +0.0355
+unbalanced endings 26 | a taker completion existed after the last fill at pair <=0.96: 1, <=1.00: 1, <=1.04: 4
+heavy side at the first step after its last fill: mean mid 0.322, won 12% (n 24, excess 1.11 ct, heavy avg 0.423, t 113s)
+T0.90      settled +0.0240  delta -0.0115  windows changed 34 (better 8, worse 26)
+T0.94      settled +0.0050  delta -0.0305  windows changed 41 (better 8, worse 33)
+T0.96      settled -0.0911  delta -0.1266  windows changed 49 (better 7, worse 42)
+T0.98      settled -0.1351  delta -0.1706  windows changed 54 (better 10, worse 44)
+T1.00      settled -0.1932  delta -0.2287  windows changed 59 (better 12, worse 47)
+T1.02      settled -0.0895  delta -0.1250  windows changed 71 (better 16, worse 55)
+T1.00@180  settled +0.0340  delta -0.0015  windows changed 14 (better 2, worse 12)
+T1.00@240  settled +0.0506  delta +0.0151  windows changed 4 (better 1, worse 3)
+== ALL: 130 windows, guard + lock-and-grow replay settled -0.0589
+unbalanced endings 40 | a taker completion existed after the last fill at pair <=0.96: 4, <=1.00: 4, <=1.04: 9
+heavy side at the first step after its last fill: mean mid 0.364, won 18% (n 38, excess 1.64 ct, heavy avg 0.440, t 119s)
+T0.90      settled -0.0130  delta +0.0459  windows changed 48 (better 15, worse 33)
+T0.94      settled -0.0702  delta -0.0113  windows changed 58 (better 14, worse 44)
+T0.96      settled -0.1551  delta -0.0962  windows changed 68 (better 15, worse 53)
+T0.98      settled -0.2137  delta -0.1548  windows changed 76 (better 21, worse 55)
+T1.00      settled -0.3006  delta -0.2417  windows changed 83 (better 23, worse 60)
+T1.02      settled -0.2546  delta -0.1957  windows changed 96 (better 27, worse 69)
+T1.00@180  settled -0.0261  delta +0.0328  windows changed 25 (better 6, worse 19)
+T1.00@240  settled -0.0243  delta +0.0346  windows changed 6 (better 2, worse 4)

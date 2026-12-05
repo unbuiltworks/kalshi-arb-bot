@@ -1,0 +1,14 @@
+current build, 97 windows with fills (per-window mean | sd | 2*SE at 24 windows)
+metric          | A actual                          | L lock-and-grow replay            | G guard + lock-and-grow replay    
+settled         |   -0.0016  sd  0.0185  2SE24  0.0076 |   -0.0011  sd  0.0173  2SE24  0.0070 |   +0.0004  sd  0.0147  2SE24  0.0060 
+matched         |   +0.0062  sd  0.0130  2SE24  0.0053 |   +0.0048  sd  0.0108  2SE24  0.0044 |   +0.0037  sd  0.0081  2SE24  0.0033 
+residual        |   -0.0079  sd  0.0131  2SE24  0.0053 |   -0.0059  sd  0.0126  2SE24  0.0051 |   -0.0034  sd  0.0117  2SE24  0.0048 
+capital         |   +0.1840  sd  0.0989  2SE24  0.0404 |   +0.1621  sd  0.0725  2SE24  0.0296 |   +0.1262  sd  0.0555  2SE24  0.0226 
+matched_ct      |   +0.1797  sd  0.1100  2SE24  0.0449 |   +0.1590  sd  0.0823  2SE24  0.0336 |   +0.1249  sd  0.0619  2SE24  0.0253 
+ext_at_above    |   +0.1453  sd  0.0696  2SE24  0.0284 |   +0.1295  sd  0.0526  2SE24  0.0215 |   +0.1354  sd  0.0564  2SE24  0.0230 
+ext_below       |   +0.0864  sd  0.0817  2SE24  0.0333 |   +0.0673  sd  0.0673  2SE24  0.0275 |   +0.0013  sd  0.0045  2SE24  0.0018 
+completion_ct   |   +0.1797  sd  0.1100  2SE24  0.0449 |   +0.1590  sd  0.0823  2SE24  0.0336 |   +0.1249  sd  0.0619  2SE24  0.0253 
+win_win         |   +0.1753  sd  0.3822  2SE24  0.1560 |   +0.3299  sd  0.4726  2SE24  0.1929 |   +0.1649  sd  0.3731  2SE24  0.1523 
+unbalanced      |   +0.7216  sd  0.4505  2SE24  0.1839 |   +0.4948  sd  0.5026  2SE24  0.2052 |   +0.2474  sd  0.4338  2SE24  0.1771 
+settled per $ deployed: actual -0.0089 | guard+lock replay +0.0029
+windows.csv current-build armed windows 98: settled mean -0.00161 sd 0.0184 (fills-only windows 97)
