@@ -5,6 +5,21 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 21:30Z — Sports reward-at-size and coverage ranking: no family is profitable at any size; guard A/B campaign authorized and arming
+
+- **Reward-at-size** (`reports/pmus_sports_reward_at_size_20261205.md`, ddfa489a4):
+  - The best size is 1 share in every family, and every family is net negative on the central estimate.
+  - Measured κ (venue-paid ÷ modelled) is 0.29 [0.12, 0.53].
+  - Break-even κ is far above measured κ in every family (for example ATP 1.23 vs 0.004).
+- **Coverage ranking** (`reports/pmus_sports_coverage_ranking_20261205.md`, b4c2dd531), net $/h at q=1:
+  - tennis −0.31, esports −0.33, table tennis −0.43, soccer −0.48, basketball −1.23.
+  - Soccer, basketball and esports do not deserve more coverage on reward economics.
+  - Only esports could change with data: it needs adverse selection ≤ 0.27–0.93 c/share.
+  - Recorder esports-league addition proposed only (needs owner approval).
+- **Guard A/B campaign** `btc5m-navd-ab-20261205-2200z`, 22:00Z–00:00Z:
+  - authorized by the owner for the primary block only;
+  - Stage 1 armed at 21:28Z with the fail-closed anchor (`reports/evidence/navd_ab_20261205/arming_log.md`).
+
 ## 2026-12-05 21:20Z — BTC15m confirmation FAILS (replay); final arming authorization for the guard A/B prepared
 
 - **Guard A/B final arming authorization** (`reports/l5_btc5m_navd_ab_campaign_approval_b_20261205.md` §7):
