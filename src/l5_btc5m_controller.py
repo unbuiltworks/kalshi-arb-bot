@@ -73,6 +73,7 @@ from src import l5_late_favorite as LF          # noqa: E402  (pure, stdlib)
 from src import l5_strategy_arbiter as AR       # noqa: E402  (pure, stdlib)
 from src import l5_straddle_ev as SEV
 from src import pmus_l5_payoff as PO             # noqa: E402  (pure, stdlib)
+from src import l5_action_value as AV           # noqa: E402  (pure, stdlib)
 from src import l5_venue_constraints as VC     # noqa: E402  (pure, stdlib)
 
 ZERO = D("0")
@@ -822,6 +823,19 @@ class Params:
     #: (residual +$0.092, matched -$0.034) and beats 100% of
     #: price-bucket-matched random extra drops.
     straddle_extend_cutoff_s: Optional[float] = None
+    #: DYNAMIC ACTION EVALUATION, EVALUATION ONLY (2026-12-05). DEFAULT
+    #: OFF: False leaves every decision and the report byte-identical. True
+    #: adds `evaluation["action_eval"]`: every executable action now (hold,
+    #: maker buy at/inside/below the touch over a quantity grid, taker buy,
+    #: reduce) valued on the WHOLE position at every fill state of the
+    #: working orders, with EV = P(fill) x qty x (fair - price - fee -
+    #: adverse selection + calibrated reward), the hard limits deciding
+    #: feasibility and the static rules (pair cap, lock-and-grow floor, last
+    #: fill guard, extension cutoff, fixed clip) REPORTED as blocking or not.
+    #: It never changes `want`. See src/l5_action_value.py.
+    action_eval: bool = False
+    #: the value model for action_eval (None: AV.DEFAULT_MODEL)
+    action_eval_model: Optional[Dict[str, Any]] = None
     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
     #: 0 joins the bid, which is where a maker buy has queue priority and
     #: the smallest gap to the price the band speaks about.
@@ -3574,6 +3588,36 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                 _light = UP if inv[UP][0] < inv[DOWN][0] else DOWN
             if _light is not None and _side_why.get(_light):
                 why_s = _side_why[_light]
+        #: ---------------- DYNAMIC ACTION EVALUATION (evaluation only).
+        _aev = None
+        if params.action_eval is True:
+            try:
+                _work = [o for o in rest if o.get("side") in SIDES] + [
+                    o for o in want if o.get("op", "PLACE") == "PLACE"
+                    and o.get("intent", "BUY") == "BUY"
+                    and o.get("side") in SIDES]
+                _fl = trajectory_floor(inv, rest, params)
+                _aev = AV.evaluate(
+                    inv=inv, book=book, working=_work, t=float(t),
+                    limits={"side_cap_usd": params.straddle_max_side_usd,
+                            "unmatched_cap_usd":
+                                params.straddle_max_unmatched_usd,
+                            "window_loss_usd":
+                                params.straddle_max_window_loss_usd},
+                    static={"pair_cap": (
+                                _dec(params.straddle_max_completed_pair_cost)
+                                or _dec(params.straddle_trajectory_pair_cost)),
+                            "floor": _fl,
+                            "anchors": (last_fill_px
+                                        if params.straddle_no_avg_down_tol
+                                        is not None else None),
+                            "cutoff_s": params.straddle_extend_cutoff_s,
+                            "clip": qty},
+                    p_model=_dec(p_up) if p_up is not None else None,
+                    model=params.action_eval_model)
+            except Exception as exc:                   # noqa: BLE001
+                #: evaluation only: a failure here never touches the plan
+                _aev = {"error": type(exc).__name__}
         ev_s = {"completion": comp,
                 "side_refusals": dict(_side_why),
                 "one_sided": dict(_one_sided),
@@ -3582,6 +3626,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                 **({"no_avg_down": dict(_navd)} if _navd.get("on") else {}),
                 **({"late_extend_cutoff": dict(_late_x)}
                    if "cutoff_s" in _late_x else {}),
+                **({"action_eval": _aev} if _aev is not None else {}),
                 "position_economics": dict(_position),
                 "pacing": dict(_pacing),
                 "pair_completion": dict(_pair_plan),

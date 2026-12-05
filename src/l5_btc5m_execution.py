@@ -1103,6 +1103,15 @@ def straddle_extend_cutoff_s() -> Optional[float]:
     return v
 
 
+ACTION_EVAL_ENV = "L5_BTC5M_ACTION_EVAL"
+
+
+def action_eval_on() -> bool:
+    """`Params.action_eval`: True only for the exact spelling SHADOW. It is
+    evaluation only (a report field); it never changes an order."""
+    return (os.environ.get(ACTION_EVAL_ENV) or "").strip() == "SHADOW"
+
+
 def _slug_window_index(market: Any) -> Optional[int]:
     """5-minute window index since 00:00Z from a slug ending in
     `-YYYY-MM-DD-HHMMz`, or None. Plain string checks: this module's
@@ -3877,6 +3886,7 @@ class Btc5mExecutor:
                         straddle_no_avg_down_tol=straddle_no_avg_down_tol(),
                         straddle_extend_cutoff_s=(
                             straddle_extend_cutoff_s()),
+                        action_eval=action_eval_on(),
                         straddle_stop_adding_below_cost=(
                             straddle_stop_adding_below_cost(
                                 self.params.straddle_stop_adding_below_cost)),
@@ -4227,6 +4237,16 @@ class Btc5mExecutor:
                 report["sizing_eval"]["no_avg_down"] = {
                     k: v for k, v in _se["no_avg_down"].items()
                     if not str(k).startswith("_")}
+            #: present only while the action evaluation is on: a compact
+            #: summary, so the STEP log stays small
+            if isinstance(_se.get("action_eval"), Mapping):
+                _a = _se["action_eval"]
+                report["action_eval"] = {
+                    k: _a.get(k) for k in (
+                        "fair", "worst_before", "best", "lock_growing",
+                        "n_candidates", "n_positive", "blocked_positive",
+                        "why", "error") if k in _a}
+                report["action_eval"]["top"] = list(_a.get("top") or [])[:3]
             #: present only while the late-extension cutoff is configured
             if isinstance(_se.get("late_extend_cutoff"), Mapping):
                 report["sizing_eval"]["late_extend_cutoff"] = {
