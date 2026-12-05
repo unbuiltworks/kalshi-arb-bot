@@ -1,0 +1,10 @@
+{
+  "_what": "Measured maker-fill inputs for src/l5_action_value.py model tables, 2026-12-05. Edge = +60 s markout per share at the touch (not P&L). Rewards are calibrated per resting share-hour, at our size; not P&L until credited.",
+  "_sources": ["reports/evidence/queue_position_20261205/README.md", "reports/evidence/dynamic_execution_20261205/fill_by_depth.txt", "reports/evidence/dynamic_execution_20261205/sequence_econ.txt", "reports/evidence/dynamic_execution_20261205/completion_depth_grid.txt"],
+  "BTC5m": {"maker_edge_touch": "0.000", "maker_edge_touch_ci90_queue_proxy": ["-0.018", "+0.006"], "fill_prob_touch": "0.47", "completion_edge": "-0.019", "completion_edge_ge10_ticks_settled": "-0.204", "reward_per_share": "0"},
+  "BTC15m": {"maker_edge_touch_front": "+0.0012", "maker_edge_touch_back": "-0.0033", "fill_prob_300s_front": "0.832", "fill_prob_300s_back": "0.668", "reward_per_share": "unmeasured"},
+  "tennis": {"maker_edge_touch_front": "-0.0154", "maker_edge_touch_back": "-0.0253", "fill_prob_300s_front": "0.533", "reward_vs_adverse_selection": "reward 0.0003-0.0027 $/share-h vs adverse 0.28-0.51 $/share-h: reward does not cover"},
+  "table_tennis_moneyline": {"maker_edge_touch_front": "-0.0379", "maker_edge_touch_back": "-0.0499", "fill_prob_300s_front": "0.567", "reward_vs_adverse_selection": "0.493 vs 2.18 $/share-h: does not cover"},
+  "table_tennis_props": {"maker_edge_touch_front": "-0.0600", "maker_edge_touch_back": "-0.0640", "fill_prob_300s_front": "0.430", "reward_vs_adverse_selection": "uncalibrated ceiling 0.39-0.78 vs 0.63-1.30 $/share-h: does not cover even at the ceiling"},
+  "queue_position_gate": "REJECTED: placement-time queue measures do not predict the good fill class out of sample (AUC 0.47-0.53; class ranking flips between days)."
+}

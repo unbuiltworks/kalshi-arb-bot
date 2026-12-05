@@ -5,6 +5,23 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 21:10Z — Queue position REJECTED as an edge input; rewards do not cover adverse selection at our size
+
+Evidence: `reports/evidence/queue_position_20261205/` (README first). Evaluator priors: `reports/evidence/dynamic_execution_20261205/market_edge_priors.json`.
+
+- **BTC5m, our 1,110 fills.** Queue class is measured on a step-book proxy.
+  - The touch with a long queue (69% of fills) gives −0.6 c [−1.8, +0.6] at +60 s.
+  - The level-emptied vs survived split is strong but known only after the fill.
+  - Placement-time queue does not predict the good class: AUC 0.469 / 0.488 by day, and class rankings flip between days.
+- **Sports.** Our own fills do not overlap the tape, which starts 18:00Z on 5 Dec. Hypothetical 1-share touch orders on 160 tape markets:
+  - tennis −1.5 to −2.5 c;
+  - table tennis moneyline −3.8 to −5.0 c;
+  - table tennis props about −6 c;
+  - BTC15m about 0.
+  - Queue-depletion predictors fail on a time split (AUC 0.583 → 0.527 held out).
+- **Rewards at our size vs adverse selection:** adverse selection is about 4× (table tennis moneyline) to about 850× (ATP/WTA) the calibrated reward. Table tennis props fail even at the uncalibrated ceiling. The venue has paid $0 since 26 Nov.
+- **Consequence.** None of the markets measured so far gives a positive maker input. The evaluator's measured priors are all ≤ 0. Remaining candidates: the crypto scan (reward-eligible ETH/SOL/XRP and longer windows) and the BTC5m calibration study, both still running.
+
 ## 2026-12-05 20:45Z — BTC5m dynamic execution part 2: value vs risk separated, sequences measured, completion depth cap (8f2cbe6f6, default off); recorder within limits
 
 Report: `reports/l5_btc5m_dynamic_execution_audit_v2_20261205.md`. Evidence: `reports/evidence/dynamic_execution_20261205/`. NOT deployed, NOT armed.

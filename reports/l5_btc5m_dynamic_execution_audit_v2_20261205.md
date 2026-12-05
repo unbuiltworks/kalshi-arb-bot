@@ -164,3 +164,20 @@ Together they are worth about **+$0.006/window** in replay. At 288 windows/day t
 1. **Queue-position fill-time fair value**, on our own fills. Measuring now. It is the only signal with a large, significant effect (+6.2 c, t 9.7).
 2. **Reward-eligible crypto and sports markets** where the calibrated reward exceeds the measured adverse selection. Crypto scan and calibration agents are running; the sports reward share at our size is being measured.
 3. **A default-off decision mode** in which the evaluator chooses quantity and rung, within the hard limits, for a market with a measured positive input. It is proposed only once one exists.
+
+## 6. Addendum (21:10Z): queue position and rewards measured, both rejected
+
+- **Queue position is rejected as an action input.** On our own BTC5m fills, measured on a step-book proxy:
+  - fills that empty our level mark out −5.3 c;
+  - fills where the book moves through our price mark out +5.4 c.
+  - But that split is only known **after** the fill. Placement-time queue measures do not predict it: AUC 0.47–0.49, and class rankings flip between days.
+  - On the sports tape, the held-out AUC is 0.527.
+- **Maker edge at the touch, by market** (hypothetical 1-share orders on the recorder tape, +60 s):
+  - tennis −1.5 to −2.5 c;
+  - table tennis moneyline −3.8 to −5.0 c;
+  - table tennis props about −6 c;
+  - BTC15m about 0.
+- **Rewards at our size** do not cover that adverse selection in any programme: 4× to 850× short. The venue has paid $0 since 26 Nov.
+- **Priors for the evaluator's model tables:** `reports/evidence/dynamic_execution_20261205/market_edge_priors.json`.
+- **Where this leaves the profit search:** no market measured so far has a positive maker input. The remaining candidates are the crypto reward-eligibility scan and the BTC5m calibration study, both running.
+
