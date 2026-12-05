@@ -25,3 +25,10 @@ The owner authorized this campaign on 5 Dec for the primary block only: 22:00:00
 - SETTLEMENT_RECOVERY: nothing outstanding, exposure 0.
 - Watchdog c3720459 sweep 21:37:08Z: cancel_enabled true, open_orders 0, registries 3/3 OK (incl. l5-btc5m-live:8090), halt false.
 - Ready for first authorized window 22:00:00Z.
+
+## First window 2200z (C arm) — 22:01:30Z check
+- `L5_BTC5M_START` 22:00:03Z: arm_error null, preflight PASSED, **transport_armed true**; submission budget OPEN 150 / COMPLETE 450 / REPLACE 900.
+- STEPs: arming_refusal null; behaviour_probe ok (PAYOFF_AWARE_BOUNDED, taker_completion_only); binding_exposure 0.40; entry room 0.2483 (position held); `sizing` has NO `no_avg_down` key (C arm, correct); no cutoff/depth-cap keys; DOWN refused HEAVY_SIDE_BELOW_COST.
+- No BLOCKED since Stage 2 took over (the 21:36:13/18Z BLOCKED lines carry anchor −79.367: old Stage 1 instance during handover).
+- Watchdog 22:01:34Z: open_orders 1, not_ours [], unverified [], registries 3/3 OK, cancel_enabled true.
+- Verdict: campaign running as authorized; no close-set action.
