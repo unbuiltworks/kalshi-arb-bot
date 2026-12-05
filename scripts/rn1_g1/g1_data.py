@@ -46,12 +46,17 @@ def _f(x):
     return v
 
 
+PREFIXES = ("aec-", "asc-", "tsc-", "atc-", "astatc-")
+
+
 def norm_slug(s):
-    return s if s.startswith("aec-") else "aec-" + s
+    return s if s.startswith(PREFIXES) else "aec-" + s
 
 
 def family(slug):
     t = norm_slug(slug).split("-")
+    if t[0] in ("atc", "asc", "tsc", "astatc"):
+        return "soccer"
     lg = t[1] if len(t) > 1 else "?"
     if lg == "cbb":
         return "cbb"

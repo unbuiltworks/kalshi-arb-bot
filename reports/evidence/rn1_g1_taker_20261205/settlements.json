@@ -1,0 +1,1057 @@
+{
+"aec-ahl-bel-man-2026-11-28": {
+"fetched": "2026-12-05T20:57:57Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-ahl-bel-man-2026-11-29": {
+"fetched": "2026-12-05T20:57:58Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-alebra-aletiu-2026-11-29": {
+"fetched": "2026-12-05T20:58:02Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-athsha-egoaga-2026-11-29": {
+"fetched": "2026-12-05T20:58:02Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-benpie-stesch-2026-11-30": {
+"fetched": "2026-12-05T20:58:03Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-botkis-domrec-2026-11-29": {
+"fetched": "2026-12-05T20:58:03Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-braper-fraren-2026-11-29": {
+"fetched": "2026-12-05T20:58:04Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-brizil-chrpap-2026-11-29": {
+"fetched": "2026-12-05T20:58:04Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-crirod-patalv-2026-11-29": {
+"fetched": "2026-12-05T20:58:05Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-diegam-ivadre-2026-11-29": {
+"fetched": "2026-12-05T20:58:05Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-iirvas-antche-2026-11-29": {
+"fetched": "2026-12-05T20:58:06Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-jma-benjon-2026-11-29": {
+"fetched": "2026-12-05T20:58:07Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-johspe-ediamb-2026-11-29": {
+"fetched": "2026-12-05T20:58:07Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-josshe-petjov-2026-11-29": {
+"fetched": "2026-12-05T20:58:08Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-juaher-nichol-2026-11-29": {
+"fetched": "2026-12-05T20:58:08Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-marbor-tomkra-2026-11-29": {
+"fetched": "2026-12-05T20:58:09Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-mareha-karibr-2026-11-29": {
+"fetched": "2026-12-05T20:58:09Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-marfer-karmal-2026-11-29": {
+"fetched": "2026-12-05T20:58:10Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-margal-borari-2026-11-29": {
+"fetched": "2026-12-05T20:58:10Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-oskpal-andpor-2026-11-29": {
+"fetched": "2026-12-05T20:58:11Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-robgun-cemilk-2026-11-29": {
+"fetched": "2026-12-05T20:58:11Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atp-tomtal-micsav-2026-11-29": {
+"fetched": "2026-12-05T20:58:12Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-atpdb-niklessakamo-agamenhollen-2026-11-29": {
+"fetched": "2026-12-05T20:58:12Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-alcst-gtech-2026-11-28": {
+"fetched": "2026-12-05T20:58:13Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-ausp-furman-2026-11-28": {
+"fetched": "2026-12-05T20:58:13Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-ballst-usi-2026-11-28": {
+"fetched": "2026-12-05T20:58:14Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-brown-airf-2026-11-28": {
+"fetched": "2026-12-05T20:58:14Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-buf-tows-2026-11-28": {
+"fetched": "2026-12-05T20:58:15Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-cans-illchi-2026-11-29": {
+"fetched": "2026-12-05T20:58:15Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-cencon-fair-2026-11-29": {
+"fetched": "2026-12-05T20:58:16Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-cencon-navy-2026-11-28": {
+"fetched": "2026-12-05T20:58:16Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-chist-bradly-2026-11-28": {
+"fetched": "2026-12-05T20:58:17Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-cita-hpnt-2026-11-28": {
+"fetched": "2026-12-05T20:58:17Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-dart-applst-2026-11-29": {
+"fetched": "2026-12-05T20:58:18Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-david-flatl-2026-11-29": {
+"fetched": "2026-12-05T20:58:19Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-del-stbr-2026-11-28": {
+"fetched": "2026-12-05T20:58:19Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-delst-ncat-2026-11-28": {
+"fetched": "2026-12-05T20:58:20Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-den-nmxst-2026-11-28": {
+"fetched": "2026-12-05T20:58:20Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-drexel-mstm-2026-11-28": {
+"fetched": "2026-12-05T20:58:21Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-elon-ncst-2026-11-28": {
+"fetched": "2026-12-05T20:58:21Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-fordm-harvrd-2026-11-28": {
+"fetched": "2026-12-05T20:58:22Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-gas-ncashe-2026-11-28": {
+"fetched": "2026-12-05T20:58:22Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-hamp-radf-2026-11-28": {
+"fetched": "2026-12-05T20:58:23Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-howrd-char-2026-11-29": {
+"fetched": "2026-12-05T20:58:23Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-iupui-tulsa-2026-11-29": {
+"fetched": "2026-12-05T20:58:24Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-jackst-mphs-2026-12-02": {
+"fetched": "2026-12-05T20:58:24Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-lamon-tulane-2026-11-29": {
+"fetched": "2026-12-05T20:58:25Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-lehi-pepp-2026-11-28": {
+"fetched": "2026-12-05T20:58:25Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-lemyn-lafay-2026-11-29": {
+"fetched": "2026-12-05T20:58:26Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-librty-ncw-2026-11-28": {
+"fetched": "2026-12-05T20:58:26Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-loych-umass-2026-11-29": {
+"fetched": "2026-12-05T20:58:27Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-manh-morgst-2026-11-28": {
+"fetched": "2026-12-05T20:58:27Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-marist-gmsn-2026-11-28": {
+"fetched": "2026-12-05T20:58:28Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-maslow-amercn-2026-11-28": {
+"fetched": "2026-12-05T20:58:28Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-mcnst-loulaf-2026-11-28": {
+"fetched": "2026-12-05T20:58:29Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-merri-colg-2026-11-29": {
+"fetched": "2026-12-05T20:58:29Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-merri-hofst-2026-11-28": {
+"fetched": "2026-12-05T20:58:30Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-ncc-gardwb-2026-11-28": {
+"fetched": "2026-12-05T20:58:30Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-ncol-sd-2026-11-28": {
+"fetched": "2026-12-05T20:58:31Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-ndak-gb-2026-11-29": {
+"fetched": "2026-12-05T20:58:31Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-nfl-colmb-2026-11-28": {
+"fetched": "2026-12-05T20:58:32Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-nhamp-holy-2026-11-29": {
+"fetched": "2026-12-05T20:58:33Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-nill-eill-2026-11-28": {
+"fetched": "2026-12-05T20:58:33Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-njit-sacred-2026-11-29": {
+"fetched": "2026-12-05T20:58:34Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-ntx-boise-2026-11-28": {
+"fetched": "2026-12-05T20:58:34Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-prnce-stmn-2026-11-28": {
+"fetched": "2026-12-05T20:58:35Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-quin-yale-2026-11-29": {
+"fetched": "2026-12-05T20:58:35Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-rice-arkst-2026-11-29": {
+"fetched": "2026-12-05T20:58:36Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-robms-niowa-2026-11-28": {
+"fetched": "2026-12-05T20:58:36Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-sacst-presb-2026-11-28": {
+"fetched": "2026-12-05T20:58:37Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-semst-umkc-2026-11-28": {
+"fetched": "2026-12-05T20:58:37Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-siena-seton-2026-11-28": {
+"fetched": "2026-12-05T20:58:38Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-sjst-utahv-2026-11-28": {
+"fetched": "2026-12-05T20:58:38Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-toledo-valp-2026-11-28": {
+"fetched": "2026-12-05T20:58:39Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-troy-chat-2026-11-28": {
+"fetched": "2026-12-05T20:58:39Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-txamc-marsh-2026-11-28": {
+"fetched": "2026-12-05T20:58:40Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-utahst-nmx-2026-11-29": {
+"fetched": "2026-12-05T20:58:40Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-utrgv-unlv-2026-11-28": {
+"fetched": "2026-12-05T20:58:41Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-uwg-scup-2026-11-29": {
+"fetched": "2026-12-05T20:58:42Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-verm-hofst-2026-11-29": {
+"fetched": "2026-12-05T20:58:42Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-wbd-oregst-2026-11-29": {
+"fetched": "2026-12-05T20:58:43Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-will-coast-2026-11-28": {
+"fetched": "2026-12-05T20:58:43Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cbb-woff-ipfw-2026-11-28": {
+"fetched": "2026-12-05T20:58:44Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-albny-lehi-2026-11-28": {
+"fetched": "2026-12-05T20:58:44Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-arkst-loutch-2026-11-21": {
+"fetched": "2026-12-05T20:58:45Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-army-rice-2026-11-28": {
+"fetched": "2026-12-05T20:58:45Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-arpb-txs-2026-11-21": {
+"fetched": "2026-12-05T20:58:46Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-arz-kanst-2026-11-21": {
+"fetched": "2026-12-05T20:58:46Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-ausp-cark-2026-11-21": {
+"fetched": "2026-12-05T20:58:47Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-boscol-mia-2026-11-28": {
+"fetched": "2026-12-05T20:58:47Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-calpol-ucdv-2026-11-21": {
+"fetched": "2026-12-05T20:58:48Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-chs-sutah-2026-11-21": {
+"fetched": "2026-12-05T20:58:48Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-cin-byu-2026-11-28": {
+"fetched": "2026-12-05T20:58:49Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-cmich-ballst-2026-11-28": {
+"fetched": "2026-12-05T20:58:49Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-coast-jmad-2026-11-28": {
+"fetched": "2026-12-05T20:58:50Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-colst-frest-2026-11-21": {
+"fetched": "2026-12-05T20:58:50Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-del-nmxst-2026-11-21": {
+"fetched": "2026-12-05T20:58:51Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-duke-wake-2026-11-28": {
+"fetched": "2026-12-05T20:58:51Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-dxst-webst-2026-11-21": {
+"fetched": "2026-12-05T20:58:52Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-etnst-merc-2026-11-21": {
+"fetched": "2026-12-05T20:58:52Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-flam-bcook-2026-11-21": {
+"fetched": "2026-12-05T20:58:53Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-flatl-ecar-2026-11-28": {
+"fetched": "2026-12-05T20:58:54Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-flint-kenest-2026-11-21": {
+"fetched": "2026-12-05T20:58:54Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-ga-sc-2026-11-21": {
+"fetched": "2026-12-05T20:58:55Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-gas-troy-2026-11-21": {
+"fetched": "2026-12-05T20:58:55Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-gast-marsh-2026-11-21": {
+"fetched": "2026-12-05T20:58:56Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-grmbst-south-2026-11-28": {
+"fetched": "2026-12-05T20:58:56Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-gtech-ga-2026-11-28": {
+"fetched": "2026-12-05T20:58:57Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-harv-monm-2026-11-28": {
+"fetched": "2026-12-05T20:58:57Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-idaho-idhst-2026-11-21": {
+"fetched": "2026-12-05T20:58:58Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-idhst-ndak-2026-11-28": {
+"fetched": "2026-12-05T20:58:58Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-ill-nw-2026-11-28": {
+"fetched": "2026-12-05T20:58:59Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-illst-ausp-2026-11-28": {
+"fetched": "2026-12-05T20:58:59Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-incar-txamc-2026-11-21": {
+"fetched": "2026-12-05T20:59:00Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-ind-wash-2026-11-21": {
+"fetched": "2026-12-05T20:59:00Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-iowa-ill-2026-11-21": {
+"fetched": "2026-12-05T20:59:01Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-jackst-alcst-2026-11-21": {
+"fetched": "2026-12-05T20:59:01Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-jaxst-del-2026-11-28": {
+"fetched": "2026-12-05T20:59:02Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-kanst-iowast-2026-11-28": {
+"fetched": "2026-12-05T20:59:02Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-kenest-wkent-2026-11-28": {
+"fetched": "2026-12-05T20:59:03Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-lamar-mcnst-2026-11-21": {
+"fetched": "2026-12-05T20:59:03Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-lamon-applst-2026-11-21": {
+"fetched": "2026-12-05T20:59:04Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-librty-msrst-2026-11-28": {
+"fetched": "2026-12-05T20:59:04Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-lou-uk-2026-11-28": {
+"fetched": "2026-12-05T20:59:05Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-loulaf-gast-2026-11-28": {
+"fetched": "2026-12-05T20:59:05Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-loutch-gas-2026-11-28": {
+"fetched": "2026-12-05T20:59:06Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-lsu-ark-2026-11-28": {
+"fetched": "2026-12-05T20:59:06Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-lsu-tenn-2026-11-21": {
+"fetched": "2026-12-05T20:59:07Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-marsh-lamon-2026-11-28": {
+"fetched": "2026-12-05T20:59:07Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-mary-usc-2026-11-21": {
+"fetched": "2026-12-05T20:59:08Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-mich-ohiost-2026-11-28": {
+"fetched": "2026-12-05T20:59:08Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-mst-rutger-2026-11-28": {
+"fetched": "2026-12-05T20:59:09Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-navy-charlt-2026-11-28": {
+"fetched": "2026-12-05T20:59:10Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-ncol-narz-2026-11-21": {
+"fetched": "2026-12-05T20:59:10Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-ncst-flst-2026-11-21": {
+"fetched": "2026-12-05T20:59:11Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-ncst-ncar-2026-11-28": {
+"fetched": "2026-12-05T20:59:11Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-nd-syra-2026-11-28": {
+"fetched": "2026-12-05T20:59:12Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-nill-ndkst-2026-11-21": {
+"fetched": "2026-12-05T20:59:12Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-nmxst-mtnst-2026-11-28": {
+"fetched": "2026-12-05T20:59:13Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-okl-missr-2026-11-28": {
+"fetched": "2026-12-05T20:59:13Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-old-uconn-2026-11-21": {
+"fetched": "2026-12-05T20:59:14Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-pennst-mary-2026-11-28": {
+"fetched": "2026-12-05T20:59:14Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-pitt-lou-2026-11-21": {
+"fetched": "2026-12-05T20:59:15Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-portst-ewash-2026-11-21": {
+"fetched": "2026-12-05T20:59:15Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-pvam-alast-2026-11-21": {
+"fetched": "2026-12-05T20:59:16Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-rutger-pennst-2026-11-21": {
+"fetched": "2026-12-05T20:59:16Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-sala-soumis-2026-11-21": {
+"fetched": "2026-12-05T20:59:17Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-sc-clmsn-2026-11-28": {
+"fetched": "2026-12-05T20:59:17Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-sfl-flatl-2026-11-21": {
+"fetched": "2026-12-05T20:59:18Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-smho-flint-2026-11-28": {
+"fetched": "2026-12-05T20:59:18Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-smu-nd-2026-11-21": {
+"fetched": "2026-12-05T20:59:19Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-smu-stan-2026-11-28": {
+"fetched": "2026-12-05T20:59:19Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-soumis-old-2026-11-28": {
+"fetched": "2026-12-05T20:59:20Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-stan-cah-2026-11-21": {
+"fetched": "2026-12-05T20:59:20Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-tarl-nal-2026-11-21": {
+"fetched": "2026-12-05T20:59:21Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-troy-arkst-2026-11-28": {
+"fetched": "2026-12-05T20:59:21Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-tulane-sfl-2026-11-28": {
+"fetched": "2026-12-05T20:59:22Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-txam-okl-2026-11-21": {
+"fetched": "2026-12-05T20:59:22Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-txtech-bayl-2026-11-21": {
+"fetched": "2026-12-05T20:59:23Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-uab-ntx-2026-11-28": {
+"fetched": "2026-12-05T20:59:23Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-ucf-col-2026-11-28": {
+"fetched": "2026-12-05T20:59:24Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-ucla-mich-2026-11-21": {
+"fetched": "2026-12-05T20:59:24Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-uconn-wyom-2026-11-28": {
+"fetched": "2026-12-05T20:59:25Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-uk-missr-2026-11-21": {
+"fetched": "2026-12-05T20:59:25Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-umass-bowlgr-2026-11-28": {
+"fetched": "2026-12-05T20:59:26Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-unlv-sjst-2026-11-21": {
+"fetched": "2026-12-05T20:59:26Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-usc-ucla-2026-11-28": {
+"fetched": "2026-12-05T20:59:27Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-utep-nill-2026-11-28": {
+"fetched": "2026-12-05T20:59:27Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-utrgv-houbap-2026-11-21": {
+"fetched": "2026-12-05T20:59:28Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-vir-vtech-2026-11-28": {
+"fetched": "2026-12-05T20:59:28Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-vtech-mia-2026-11-21": {
+"fetched": "2026-12-05T20:59:29Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-washst-txst-2026-11-21": {
+"fetched": "2026-12-05T20:59:30Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-will-jac-2026-11-21": {
+"fetched": "2026-12-05T20:59:30Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cfb-yale-harv-2026-11-21": {
+"fetched": "2026-12-05T20:59:31Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cs2-btf-baks-2026-11-29": {
+"fetched": "2026-12-05T20:59:31Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cs2-havu-bjng-2026-11-29": {
+"fetched": "2026-12-05T20:59:32Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cs2-leo-lt-2026-12-02": {
+"fetched": "2026-12-05T20:59:32Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-cs2-npg-drama-2026-11-29": {
+"fetched": "2026-12-05T20:59:33Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-daviscup-lormus-rafjod-2026-11-29": {
+"fetched": "2026-12-05T20:59:33Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-dota2-lge-rje-2026-11-29": {
+"fetched": "2026-12-05T20:59:34Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-dota2-ty-1win-2026-11-29": {
+"fetched": "2026-12-05T20:59:34Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-itfme-bruno-andbru-2026-12-02": {
+"fetched": "2026-12-05T20:59:35Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-itfme-seyand-mikali-2026-12-02": {
+"fetched": "2026-12-05T20:59:35Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-itfwo-albgar-alikov-2026-11-29": {
+"fetched": "2026-12-05T20:59:36Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-itfwo-aleart-arabah-2026-11-29": {
+"fetched": "2026-12-05T20:59:36Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-itfwo-alishc-miasla-2026-12-01": {
+"fetched": "2026-12-05T20:59:37Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-itfwo-gabvil-nalkal-2026-11-29": {
+"fetched": "2026-12-05T20:59:37Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-itfwo-ilisag-majrad-2026-11-29": {
+"fetched": "2026-12-05T20:59:38Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-itfwo-jasli-judmir-2026-12-02": {
+"fetched": "2026-12-05T20:59:38Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-itfwo-kaifu-havkal-2026-11-29": {
+"fetched": "2026-12-05T20:59:39Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-nfl-atl-min-2026-11-29": {
+"fetched": "2026-12-05T20:59:39Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-nfl-bal-hou-2026-11-29": {
+"fetched": "2026-12-05T20:59:40Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-nfl-no-cin-2026-11-29": {
+"fetched": "2026-12-05T20:59:40Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-nfl-nyg-ind-2026-11-29": {
+"fetched": "2026-12-05T20:59:41Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-nfl-nyj-mia-2026-11-29": {
+"fetched": "2026-12-05T20:59:41Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-nfl-ten-jax-2026-11-29": {
+"fetched": "2026-12-05T20:59:42Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-nhl-buf-fla-2026-11-21": {
+"fetched": "2026-12-05T20:59:42Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-nhl-cbj-tor-2026-11-21": {
+"fetched": "2026-12-05T20:59:43Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-nhl-min-chi-2026-11-29": {
+"fetched": "2026-12-05T20:59:43Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-nhl-nj-stl-2026-11-21": {
+"fetched": "2026-12-05T20:59:44Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-nhl-nyi-det-2026-11-21": {
+"fetched": "2026-12-05T20:59:45Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-nhl-phi-mon-2026-11-21": {
+"fetched": "2026-12-05T20:59:45Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-utr-chaand-lacisa-2026-12-01": {
+"fetched": "2026-12-05T20:59:46Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-utr-chaeli-chorad-2026-11-30": {
+"fetched": "2026-12-05T20:59:46Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"aec-valorant-misa-ff-2026-11-29": {
+"fetched": "2026-12-05T20:59:47Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"atc-alsv-deg-org-2026-11-29-deg": {
+"fetched": "2026-12-05T21:00:09Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"atc-alsv-deg-org-2026-11-29-draw": {
+"fetched": "2026-12-05T21:00:10Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"atc-alsv-deg-org-2026-11-29-org": {
+"fetched": "2026-12-05T21:00:11Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"atc-atbl-stu-wsg-2026-11-29-draw": {
+"fetched": "2026-12-05T21:00:11Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"atc-atbl-stu-wsg-2026-11-29-stu": {
+"fetched": "2026-12-05T21:00:12Z",
+"settlementPx": "0.0000",
+"state": "MARKET_STATE_EXPIRED"
+},
+"atc-atbl-stu-wsg-2026-11-29-wsg": {
+"fetched": "2026-12-05T21:00:12Z",
+"settlementPx": "1.0000",
+"state": "MARKET_STATE_EXPIRED"
+}
+}
