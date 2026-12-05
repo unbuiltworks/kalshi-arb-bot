@@ -1,0 +1,1043 @@
+diff --git a/deploy/l5_btc5m_live/Dockerfile b/deploy/l5_btc5m_live/Dockerfile
+index 88794b375..bbe294e6e 100644
+--- a/deploy/l5_btc5m_live/Dockerfile
++++ b/deploy/l5_btc5m_live/Dockerfile
+@@ -30,6 +30,7 @@ ENV PYTHONUNBUFFERED=1
+ RUN pip install --no-cache-dir "websockets>=12" "cryptography>=42"
+ COPY src/__init__.py src/__init__.py
+ COPY src/l5_btc5m_controller.py src/l5_btc5m_controller.py
++COPY src/l5_action_value.py src/l5_action_value.py
+ COPY src/l5_behaviour_probe.py src/l5_behaviour_probe.py
+ # the controller's two candidate generators. Pure, stdlib-only, and
+ # imported by it, so the image must carry them or the runner dies on
+diff --git a/src/l5_action_value.py b/src/l5_action_value.py
+new file mode 100644
+index 000000000..aab795650
+--- /dev/null
++++ b/src/l5_action_value.py
+@@ -0,0 +1,396 @@
++"""ONE DECISION SURFACE FOR THE L5 INVENTORY CONTROLLERS (evaluation only).
++
++At a decision point, given the WHOLE position, the book, every order that can
++still fill and the clock, enumerate the actions that are executable now --
++
++    HOLD;
++    MAKER BUY of either side at the touch, one tick inside a wide spread, or
++        k ticks below the bid, over a quantity grid;
++    TAKER BUY of either side at the ask plus slippage, up to displayed depth;
++    REDUCE: sell the unmatched excess at the bid (reported, never chosen
++        unless the caller says selling is supported) --
++
++and value each one the same way, whatever the market:
++
++    EV = P(fill) x qty x (fair - price - fee - adverse_selection + reward)
++
++reported BY SOURCE -- trading (fill-time edge less fees), calibrated reward,
++maker rebate, and measured sequence continuation -- beside the naive
++placement-time figure (fair at placement minus price), whose gap is the
++adverse selection a fill carries. Risk is reported SEPARATELY and never added
++to EV: the change in the guaranteed (worst-outcome) payoff if the order fills
++and its fill-weighted expectation, expected shortfall, settlement variance,
++capital committed and unmatched quantity. `best_guarantee` names the buy that
++most raises the guaranteed payoff at EV >= -tolerance, with its EV cost.
++
++`fair` is the side's fair value (the market mid by default: on the live
++BTC5m windows the mid out-predicts the controller's own index model from
++minute 1 on, `scripts/l5_btc5m_eval/dynamic/p_model_vs_mid.py`), the fill
++probability and adverse selection come from a calibrated table, and the
++reward is a CALIBRATED per-share estimate (never an assumed programme payout).
++
++Each candidate's whole-position settlement payoffs are computed at EVERY fill
++state of the orders already working (the same vertex method as the payoff
++engine), so a candidate is judged on the worst outcome it can produce, not on
++its own leg. HARD limits (side cap, unmatched cap, window-loss cap) decide
++feasibility; the STATIC rules (pair cap, lock-and-grow floor, last-fill
++guard, extension cutoff, fixed clip) are only REPORTED as blocking or not, so
++the step log shows which positive-EV actions a static rule prevents and what
++they were worth.
++
++Pure and side-effect free: Decimal in, plain dicts out. It places nothing,
++cancels nothing and changes no decision; the caller logs it.
++"""
++from __future__ import annotations
++
++from decimal import Decimal as D
++from typing import Any, Dict, Iterable, List, Optional, Tuple
++
++UP, DOWN = "UP", "DOWN"
++SIDES = (UP, DOWN)
++ZERO, ONE = D("0"), D("1")
++TICK = D("0.01")
++MAX_VERTICES_ORDERS = 8
++
++#: Calibrated on the current build's live STEP log (1,348 maker orders at the
++#: bid, 47% filled, +60 s markout -0.0c; deeper orders fill mostly when the
++#: price runs through them; fill_by_depth.py). With no evidence of an edge
++#: anywhere, the DEFAULT says so: a maker fill is worth its price-to-fair gap
++#: minus an adverse selection that cancels it. A market with a measured edge
++#: or a calibrated reward supplies its own table.
++DEFAULT_MODEL: Dict[str, Any] = {
++    "fair": "MID",                        # MID | MODEL (blend with p_model)
++    "model_weight": "0",                  # weight on p_model when fair=MODEL
++    #: ticks below the side's bid -> probability the order fills in its life
++    "fill_prob": {0: "0.47", 1: "0.45", 2: "0.40", 5: "0.35", 10: "0.30"},
++    #: ticks below the side's bid -> adverse selection per filled share; None
++    #: means "equal to the price-to-fair gap" (zero net maker edge)
++    "adverse_selection": None,
++    #: ticks below the side's bid -> MEASURED net edge per filled share
++    #: (e.g. the +60 s markout of our own maker fills). When given it
++    #: replaces fair - price - adverse_selection.
++    "maker_edge": None,
++    "taker_fee_coef": "0.11",
++    "taker_slippage_ticks": 1,
++    "depth_haircut": "0.75",
++    "reward_per_share": {UP: "0", DOWN: "0"},
++    #: maker rebate per filled share, kept apart from rewards and trading
++    "rebate_per_share": {UP: "0", DOWN: "0"},
++    #: SEQUENCE value of a buy that adds excess: {"<minute>:<cheap|mid|rich>":
++    #: {"p_complete": P(the excess is later completed, measured), "edge":
++    #: fill-time edge per completed share (measured)}}. None: no
++    #: continuation is credited (a probability is never invented).
++    "continuation": None,
++    #: MEASURED fill-time edge per share of a buy that COMPLETES (reduces
++    #: the other side's excess); None: the depth table applies to it too
++    "completion_edge": None,
++    #: when no action has positive EV, choose the action that most raises
++    #: the guaranteed payoff at EV >= -tolerance. Reported as RISK, never
++    #: counted as profit. Off by default.
++    "risk_tiebreak": False,
++    "guarantee_ev_tolerance": "0",
++    "qty_grid": ["0.01", "0.02", "0.05", "0.10", "0.20"],
++    "maker_depths": [0, 1, 2, 5, 10],
++    "allow_sell": False,
++}
++
++
++def _d(x: Any) -> Optional[D]:
++    try:
++        v = D(str(x))
++    except Exception:                                   # noqa: BLE001
++        return None
++    return v if v.is_finite() else None
++
++
++def _other(s: str) -> str:
++    return DOWN if s == UP else UP
++
++
++def payoffs(inv: Dict[str, Tuple[D, D]],
++            extra: Iterable[Tuple[str, D, D]]) -> Tuple[D, D]:
++    """(UP wins, DOWN wins) settlement P&L of inv plus (side, price, qty)
++    buys; a negative qty is a sale at that price."""
++    q = {UP: inv[UP][0], DOWN: inv[DOWN][0]}
++    c = inv[UP][1] + inv[DOWN][1]
++    for s, p, n in extra:
++        q[s] += n
++        c += p * n
++    return q[UP] - c, q[DOWN] - c
++
++
++def worst_over_fills(inv, working: List[Tuple[str, D, D]],
++                     extra: List[Tuple[str, D, D]]) -> D:
++    """Worst settlement outcome of inv + extra over every fill state of the
++    working orders (each filled or not; outcomes are linear in each order's
++    filled fraction, so the vertices suffice)."""
++    n = len(working)
++    worst = None
++    for m in range(1 << n):
++        sub = [working[j] for j in range(n) if m >> j & 1]
++        w = min(payoffs(inv, sub + extra))
++        worst = w if worst is None or w < worst else worst
++    return worst
++
++
++def risk(inv, extra, fair_up: D) -> Tuple[D, D]:
++    """(expected shortfall, variance) of the settlement payoff under the fair
++    probability of UP. Risk measures only: they are never added to EV."""
++    a, b = payoffs(inv, extra)
++    es = fair_up * max(ZERO, -a) + (ONE - fair_up) * max(ZERO, -b)
++    var = fair_up * (ONE - fair_up) * (a - b) * (a - b)
++    return es, var
++
++
++def _table(tab: Dict[Any, Any], depth: int) -> D:
++    keys = sorted(int(k) for k in tab)
++    k = max([x for x in keys if x <= depth] or [keys[0]])
++    return _d(tab.get(k, tab.get(str(k)))) or ZERO
++
++
++def side_book(book: Dict[str, Any], side: str):
++    """(bid, ask, bid_shares, ask_shares) of `side` from the UP book."""
++    bid, ask = _d(book.get("bid")), _d(book.get("ask"))
++    bs, as_ = _d(book.get("bid_shares")), _d(book.get("ask_shares"))
++    if bid is None or ask is None:
++        return None
++    if side == UP:
++        return bid, ask, bs, as_
++    return ONE - ask, ONE - bid, as_, bs
++
++
++def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
++             working: List[Dict[str, Any]], t: float,
++             limits: Dict[str, Any], static: Optional[Dict[str, Any]] = None,
++             p_model: Optional[D] = None,
++             model: Optional[Dict[str, Any]] = None,
++             top: int = 5) -> Dict[str, Any]:
++    """Rank every executable action now. See the module docstring.
++
++    inv      {side: (qty, cost)} with fees in cost
++    book     UP book: bid, ask, bid_shares, ask_shares
++    working  every order that can still fill: {side, price, qty}
++    limits   HARD limits: side_cap_usd, unmatched_cap_usd, window_loss_usd
++             (0 or missing = not enforced here; the controller still is)
++    static   STATIC rules to report against: pair_cap, floor (lock-and-grow
++             worst-case floor), anchors {side: last fill px} (guard),
++             cutoff_s (extension cutoff), clip (fixed order quantity)
++    """
++    m = dict(DEFAULT_MODEL)
++    m.update(model or {})
++    static = static or {}
++    out: Dict[str, Any] = {"t": t, "fair": None, "best": None, "top": [],
++                           "n_candidates": 0, "n_positive": 0,
++                           "blocked_positive": {}}
++    sb = {s: side_book(book, s) for s in SIDES}
++    if any(v is None for v in sb.values()):
++        out["why"] = "BOOK_UNUSABLE"
++        return out
++    mid_up = (sb[UP][0] + sb[UP][1]) / 2
++    fair_up = mid_up
++    if m.get("fair") == "MODEL" and p_model is not None:
++        w = _d(m.get("model_weight")) or ZERO
++        fair_up = (ONE - w) * mid_up + w * _d(p_model)
++    fair = {UP: fair_up, DOWN: ONE - fair_up}
++    out["fair"] = {s: str(fair[s]) for s in SIDES}
++    wk = [(o["side"], _d(o["price"]), _d(o["qty"])) for o in working
++          if o.get("side") in SIDES]
++    if len(wk) > MAX_VERTICES_ORDERS:
++        out["why"] = "WORKING_COUNT_UNSUPPORTED"
++        return out
++    w0 = worst_over_fills(inv, wk, [])
++    ev_hold = ZERO
++    out["worst_before"] = str(w0)
++    side_cap = _d(limits.get("side_cap_usd")) or ZERO
++    unm_cap = _d(limits.get("unmatched_cap_usd")) or ZERO
++    wl_cap = _d(limits.get("window_loss_usd")) or ZERO
++    fee_k = _d(m["taker_fee_coef"]) or ZERO
++    rew = {s: _d((m.get("reward_per_share") or {}).get(s, "0")) or ZERO
++           for s in SIDES}
++    cands: List[Dict[str, Any]] = []
++
++    reb = {s: _d((m.get("rebate_per_share") or {}).get(s, "0")) or ZERO
++           for s in SIDES}
++    cont = m.get("continuation") or {}
++    minute = min(4, int(t // 60)) if t is not None and t >= 0 else 0
++    g0 = min(payoffs(inv, []))
++    r0 = risk(inv, [], fair[UP])
++
++    def committed(s):
++        return inv[s][1] + sum((p * q for s_, p, q in wk if s_ == s), ZERO)
++
++    def judge(kind, s, px, q, pf, edge_ps, fee_ps):
++        ex = [(s, px + fee_ps, q)]
++        w1 = worst_over_fills(inv, wk, ex)
++        # unfilled branch: the order may not fill; the worst is min of both
++        w1 = min(w1, w0) if kind == "MAKER" else w1
++        o = _other(s)
++        if (kind == "MAKER" and m.get("completion_edge") is not None
++                and inv[s][0] < inv[o][0]):
++            edge_ps = _d(m["completion_edge"]) or ZERO
++        #: ---- EXPECTED PROFIT, by source (P(fill)-weighted, $) ----------
++        ev_trade = pf * q * (edge_ps - fee_ps)
++        ev_rew = pf * q * rew[s]
++        ev_reb = pf * q * reb[s] if kind == "MAKER" else ZERO
++        #: the naive standalone figure: placement-time fair minus price.
++        #: The gap to ev_trade is the adverse selection a fill carries.
++        ev_naive = pf * q * (fair[s] - px - fee_ps)
++        #: sequence: the excess this buy adds may later be completed; only a
++        #: MEASURED completion probability and edge are credited
++        add_x = max(ZERO, inv[s][0] + q - max(inv[s][0], inv[o][0]))
++        cls = "cheap" if px < D("0.4") else ("rich" if px > D("0.6")
++                                              else "mid")
++        cc = cont.get("%d:%s" % (minute, cls)) if add_x > 0 else None
++        p_c = _d((cc or {}).get("p_complete")) or ZERO
++        e_c = _d((cc or {}).get("edge")) or ZERO
++        ev_cont = pf * add_x * p_c * e_c
++        ev = ev_trade + ev_rew + ev_reb + ev_cont
++        #: ---- RISK, conditional on this order filling (never profit) ----
++        r1 = risk(inv, ex, fair[UP])
++        g1 = min(payoffs(inv, ex))
++        c = {"kind": kind, "side": s, "price": str(px), "qty": str(q),
++             "fill_prob": str(pf), "edge_per_share": str(edge_ps),
++             "reward_per_share": str(rew[s]), "fee_per_share": str(fee_ps),
++             "ev": ev, "worst_after": w1,
++             "lock_growing": bool(w1 > w0 and w1 >= ZERO),
++             "value": {
++                 "ev_trading": str(ev_trade), "ev_reward": str(ev_rew),
++                 "ev_rebate": str(ev_reb), "ev_continuation": str(ev_cont),
++                 "ev_total": str(ev), "ev_naive_at_placement_mid":
++                     str(ev_naive),
++                 "continuation": ({"excess_added": str(add_x),
++                                   "p_complete": str(p_c),
++                                   "edge": str(e_c), "cell":
++                                   "%d:%s" % (minute, cls)}
++                                  if cc else None)},
++             "risk_if_filled": {
++                 "d_guaranteed": str(g1 - g0),
++                 "guaranteed_after": str(g1),
++                 "d_expected_shortfall": str(r1[0] - r0[0]),
++                 "d_variance": str(r1[1] - r0[1]),
++                 "capital": str(q * (px + fee_ps)),
++                 "d_unmatched_qty": str(abs(inv[s][0] + q - inv[o][0])
++                                        - abs(inv[s][0] - inv[o][0]))},
++             "_dg": g1 - g0, "_edg": pf * (g1 - g0)}
++        #: expected over the fill: a deeper rung guarantees more IF it fills
++        #: but fills less often (and, measured, with worse selection)
++        c["risk_if_filled"]["expected_d_guaranteed"] = str(c["_edg"])
++        hard = []
++        if side_cap > 0 and committed(s) + px * q > side_cap:
++            hard.append("SIDE_CAP")
++        if unm_cap > 0:
++            qn = {x: inv[x][0] for x in SIDES}
++            qn[s] += q
++            cn = {x: inv[x][1] for x in SIDES}
++            cn[s] += px * q
++            h = UP if qn[UP] > qn[DOWN] else DOWN
++            ex_q = qn[h] - qn[_other(h)]
++            unm = ex_q * (cn[h] / qn[h]) if qn[h] > 0 else ZERO
++            if unm > unm_cap and qn[s] - qn[_other(s)] > 0:
++                hard.append("UNMATCHED_CAP")
++        if wl_cap > 0 and -w1 > wl_cap and w1 < w0:
++            hard.append("WINDOW_LOSS_CAP")
++        c["hard_blocks"] = hard
++        soft = []
++        pc = _d(static.get("pair_cap"))
++        o = _other(s)
++        if pc is not None and inv[o][0] > 0 and inv[s][0] < inv[o][0]:
++            if inv[o][1] / inv[o][0] + px + fee_ps > pc:
++                soft.append("PAIR_CAP")
++        fl = _d(static.get("floor"))
++        if fl is not None and w1 < fl:
++            soft.append("TRAJECTORY_FLOOR")
++        a = (static.get("anchors") or {}).get(s)
++        if a is not None and px < _d(a) and inv[s][0] >= inv[o][0]:
++            soft.append("LAST_FILL_GUARD")
++        cut = static.get("cutoff_s")
++        if cut is not None and t >= float(cut) and inv[s][0] + q > inv[o][0]:
++            soft.append("EXTEND_CUTOFF")
++        clip = _d(static.get("clip"))
++        if clip is not None and q > clip:
++            soft.append("FIXED_CLIP")
++        c["static_blocks"] = soft
++        cands.append(c)
++
++    grid = [_d(x) for x in m["qty_grid"]]
++    for s in SIDES:
++        bid, ask, bsh, ash = sb[s]
++        # MAKER: one tick inside a spread of >= 2 ticks, the touch, deeper
++        prices = []
++        if ask - bid >= 2 * TICK:
++            prices.append((bid + TICK, -1))
++        for k in m["maker_depths"]:
++            px = bid - k * TICK
++            if px >= TICK:
++                prices.append((px, int(k)))
++        for px, k in prices:
++            pf = _table(m["fill_prob"], max(k, 0))
++            if m.get("maker_edge") is not None:
++                edge = _table(m["maker_edge"], max(k, 0))
++            elif m.get("adverse_selection") is None:
++                edge = ZERO                     # no measured maker edge
++            else:
++                edge = fair[s] - px - _table(m["adverse_selection"], max(k, 0))
++            for q in grid:
++                judge("MAKER", s, px, q, pf, edge, ZERO)
++        # TAKER at the ask plus slippage, within the depth haircut
++        px = ask + int(m["taker_slippage_ticks"]) * TICK
++        if px < ONE:
++            fee = fee_k * px * (ONE - px)
++            dep = (ash or ZERO) * (_d(m["depth_haircut"]) or ZERO)
++            for q in grid:
++                if q <= dep:
++                    judge("TAKER", s, px, q, ONE, fair[s] - px, fee)
++        # REDUCE: sell the excess at the bid (reported; chosen only if allowed)
++        ex_q = inv[s][0] - inv[_other(s)][0]
++        if ex_q > 0 and bid > 0:
++            q = ex_q
++            fee = fee_k * bid * (ONE - bid)
++            w1 = min(payoffs(inv, [(s, bid - fee, -q)]))
++            cands.append({"kind": "REDUCE", "side": s, "price": str(bid),
++                          "qty": str(q), "fill_prob": "1",
++                          "edge_per_share": str(bid - fee - fair[s]),
++                          "ev": q * (bid - fee - fair[s]), "worst_after": w1,
++                          "lock_growing": bool(w1 > w0 and w1 >= ZERO),
++                          "hard_blocks": [] if m.get("allow_sell")
++                          else ["SELL_NOT_SUPPORTED"],
++                          "static_blocks": []})
++    out["n_candidates"] = len(cands)
++    feas = [c for c in cands if not c["hard_blocks"]]
++    pos = [c for c in feas if c["ev"] > 0]
++    out["n_positive"] = len(pos)
++    for c in pos:
++        for b in c["static_blocks"] or ["NONE"]:
++            out["blocked_positive"][b] = out["blocked_positive"].get(b, 0) + 1
++    ranked = sorted(feas, key=lambda c: (c["ev"], c["worst_after"]),
++                    reverse=True)
++
++    def show(c):
++        d = {k: v for k, v in c.items() if not k.startswith("_")}
++        return dict(d, ev=str(c["ev"]), worst_after=str(c["worst_after"]))
++    best = ranked[0] if ranked and ranked[0]["ev"] > ev_hold else None
++    out["best"] = show(best) if best else {"kind": "HOLD", "ev": "0"}
++    #: THE BEST GUARANTEE: the feasible buy that most raises the guaranteed
++    #: (worst-outcome) payoff if it fills, at EV >= -tolerance. Its EV is
++    #: reported beside it, so buying certainty is never booked as profit.
++    tol = _d(m.get("guarantee_ev_tolerance")) or ZERO
++    gc = [c for c in feas if c["kind"] != "REDUCE"
++          and c.get("_dg", ZERO) > 0 and c["ev"] >= -tol]
++    bg = (max(gc, key=lambda c: (c["_edg"], c["ev"], -_d(c["qty"])))
++          if gc else None)
++    out["best_guarantee"] = show(bg) if bg else None
++    hb = [c for c in cands if c["hard_blocks"] and c.get("_dg", ZERO) > 0]
++    out["hard_blocked_guarantee"] = {}
++    for c in hb:
++        for b in c["hard_blocks"]:
++            out["hard_blocked_guarantee"][b] = (
++                out["hard_blocked_guarantee"].get(b, 0) + 1)
++    if best is None and bg is not None and m.get("risk_tiebreak") is True:
++        out["best"] = dict(show(bg), chosen_for="RISK_AT_NON_NEGATIVE_EV"
++                           if bg["ev"] >= 0 else "RISK_WITHIN_EV_TOLERANCE")
++    out["top"] = [show(c) for c in ranked[:top]]
++    lg = [c for c in feas if c["lock_growing"]]
++    out["lock_growing"] = (show(max(lg, key=lambda c: (c["worst_after"],
++                                                        c["ev"])))
++                           if lg else None)
++    return out
+diff --git a/src/l5_btc5m_controller.py b/src/l5_btc5m_controller.py
+index 345426f5c..ed3b2b654 100644
+--- a/src/l5_btc5m_controller.py
++++ b/src/l5_btc5m_controller.py
+@@ -73,6 +73,7 @@ from src import l5_late_favorite as LF          # noqa: E402  (pure, stdlib)
+ from src import l5_strategy_arbiter as AR       # noqa: E402  (pure, stdlib)
+ from src import l5_straddle_ev as SEV
+ from src import pmus_l5_payoff as PO             # noqa: E402  (pure, stdlib)
++from src import l5_action_value as AV           # noqa: E402  (pure, stdlib)
+ from src import l5_venue_constraints as VC     # noqa: E402  (pure, stdlib)
+ 
+ ZERO = D("0")
+@@ -822,6 +823,28 @@ class Params:
+     #: (residual +$0.092, matched -$0.034) and beats 100% of
+     #: price-bucket-matched random extra drops.
+     straddle_extend_cutoff_s: Optional[float] = None
++    #: COMPLETION DEPTH CAP (default None = off). A non-recovery BUY on the
++    #: DEFICIT side priced more than this many ticks below that side's bid
++    #: is not placed, and such a resting one is cancelled. A resting buy
++    #: that deep fills only when the price runs through it: on the current
++    #: build those completion fills settled -20.4 c/contract (36 fills,
++    #: window-clustered CI -37.8 to -2.3; scripts/l5_btc5m_eval/dynamic/
++    #: completion_depth_grid.py). It ONLY REMOVES buys; it never adds,
++    #: enlarges or reprices one. Unreadable or negative -> 0 (strictest).
++    straddle_completion_max_depth_ticks: Optional[int] = None
++    #: DYNAMIC ACTION EVALUATION, EVALUATION ONLY (2026-12-05). DEFAULT
++    #: OFF: False leaves every decision and the report byte-identical. True
++    #: adds `evaluation["action_eval"]`: every executable action now (hold,
++    #: maker buy at/inside/below the touch over a quantity grid, taker buy,
++    #: reduce) valued on the WHOLE position at every fill state of the
++    #: working orders, with EV = P(fill) x qty x (fair - price - fee -
++    #: adverse selection + calibrated reward), the hard limits deciding
++    #: feasibility and the static rules (pair cap, lock-and-grow floor, last
++    #: fill guard, extension cutoff, fixed clip) REPORTED as blocking or not.
++    #: It never changes `want`. See src/l5_action_value.py.
++    action_eval: bool = False
++    #: the value model for action_eval (None: AV.DEFAULT_MODEL)
++    action_eval_model: Optional[Dict[str, Any]] = None
+     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
+     #: 0 joins the bid, which is where a maker buy has queue priority and
+     #: the smallest gap to the price the band speaks about.
+@@ -3506,6 +3529,47 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
+             else:
+                 _late_x = {"on": False, "cutoff_s": _lx_c,
+                            "why": "BEFORE_CUTOFF"}
++        #: ---------------- COMPLETION DEPTH CAP (default off: None).
++        _cdc: Dict[str, Any] = {"on": False}
++        _cd_k = params.straddle_completion_max_depth_ticks
++        if _cd_k is not None:
++            try:
++                _cd_k = int(_cd_k)
++            except (TypeError, ValueError):
++                _cd_k = 0                      # unreadable: strictest
++            if isinstance(params.straddle_completion_max_depth_ticks,
++                          bool) or _cd_k < 0:
++                _cd_k = 0
++            _cd_lim = {UP: bid - _cd_k * PRICE_MIN,
++                       DOWN: (ONE - ask) - _cd_k * PRICE_MIN}
++
++            def _cd_deep(o):
++                s_ = o.get("side")
++                if s_ not in SIDES or o.get("reason") == RECOVERY_REASON:
++                    return False
++                if o.get("intent", "BUY") != "BUY":
++                    return False
++                if not inv[s_][0] < inv[_other(s_)][0]:
++                    return False                # completes only
++                px = _dec(o.get("price"))
++                return px is not None and px < _cd_lim[s_]
++            _cd_drop, _cd_cx = [], []
++            for o in [o for o in want if o.get("op", "PLACE") == "PLACE"]:
++                if _cd_deep(o):
++                    want.remove(o)
++                    room += _dec(o["price"]) * _dec(o["qty"])
++                    _cd_drop.append("%s@%s:%s" % (o["side"], o["price"],
++                                                  o["qty"]))
++            _cd_planned = {o.get("id") for o in want
++                           if o.get("op") == "CANCEL"}
++            for o in rest:
++                if (o.get("id") is not None and not o.get("cancel_pending")
++                        and o["id"] not in _cd_planned and _cd_deep(o)):
++                    want.append({"op": "CANCEL", "id": o["id"]})
++                    _cd_cx.append(o["id"])
++            _cdc = {"on": True, "max_depth_ticks": _cd_k,
++                    "limit": {s_: str(_cd_lim[s_]) for s_ in SIDES},
++                    "dropped": _cd_drop, "cancelled": _cd_cx}
+         late = {"ok": False, "reason": "NOT_EVALUATED"}
+         arb = None
+         #: PREFIX, NOT EQUALITY. A crossing completion reports
+@@ -3574,6 +3638,36 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
+                 _light = UP if inv[UP][0] < inv[DOWN][0] else DOWN
+             if _light is not None and _side_why.get(_light):
+                 why_s = _side_why[_light]
++        #: ---------------- DYNAMIC ACTION EVALUATION (evaluation only).
++        _aev = None
++        if params.action_eval is True:
++            try:
++                _work = [o for o in rest if o.get("side") in SIDES] + [
++                    o for o in want if o.get("op", "PLACE") == "PLACE"
++                    and o.get("intent", "BUY") == "BUY"
++                    and o.get("side") in SIDES]
++                _fl = trajectory_floor(inv, rest, params)
++                _aev = AV.evaluate(
++                    inv=inv, book=book, working=_work, t=float(t),
++                    limits={"side_cap_usd": params.straddle_max_side_usd,
++                            "unmatched_cap_usd":
++                                params.straddle_max_unmatched_usd,
++                            "window_loss_usd":
++                                params.straddle_max_window_loss_usd},
++                    static={"pair_cap": (
++                                _dec(params.straddle_max_completed_pair_cost)
++                                or _dec(params.straddle_trajectory_pair_cost)),
++                            "floor": _fl,
++                            "anchors": (last_fill_px
++                                        if params.straddle_no_avg_down_tol
++                                        is not None else None),
++                            "cutoff_s": params.straddle_extend_cutoff_s,
++                            "clip": qty},
++                    p_model=_dec(p_up) if p_up is not None else None,
++                    model=params.action_eval_model)
++            except Exception as exc:                   # noqa: BLE001
++                #: evaluation only: a failure here never touches the plan
++                _aev = {"error": type(exc).__name__}
+         ev_s = {"completion": comp,
+                 "side_refusals": dict(_side_why),
+                 "one_sided": dict(_one_sided),
+@@ -3582,6 +3676,9 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
+                 **({"no_avg_down": dict(_navd)} if _navd.get("on") else {}),
+                 **({"late_extend_cutoff": dict(_late_x)}
+                    if "cutoff_s" in _late_x else {}),
++                **({"action_eval": _aev} if _aev is not None else {}),
++                **({"completion_depth_cap": dict(_cdc)}
++                   if _cdc.get("on") else {}),
+                 "position_economics": dict(_position),
+                 "pacing": dict(_pacing),
+                 "pair_completion": dict(_pair_plan),
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index 56ed5bc17..a23c3757e 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -1103,6 +1103,36 @@ def straddle_extend_cutoff_s() -> Optional[float]:
+     return v
+ 
+ 
++COMPLETION_DEPTH_ENV = "L5_BTC5M_STRADDLE_COMPLETION_MAX_DEPTH_TICKS"
++COMPLETION_DEPTH_MAX_TICKS = 99
++
++
++def straddle_completion_max_depth_ticks() -> Optional[int]:
++    """`Params.straddle_completion_max_depth_ticks`. UNSET (or empty) is
++    None: off, nothing changes. An integer in [0, 99] is the cap. Set but
++    unreadable or out of range is 0, the strictest reading (no deficit-side
++    buy below that side's bid), never "off"."""
++    raw = (os.environ.get(COMPLETION_DEPTH_ENV) or "").strip()
++    if not raw:
++        return None
++    try:
++        v = int(raw)
++    except ValueError:
++        return 0
++    if v < 0 or v > COMPLETION_DEPTH_MAX_TICKS:
++        return 0
++    return v
++
++
++ACTION_EVAL_ENV = "L5_BTC5M_ACTION_EVAL"
++
++
++def action_eval_on() -> bool:
++    """`Params.action_eval`: True only for the exact spelling SHADOW. It is
++    evaluation only (a report field); it never changes an order."""
++    return (os.environ.get(ACTION_EVAL_ENV) or "").strip() == "SHADOW"
++
++
+ def _slug_window_index(market: Any) -> Optional[int]:
+     """5-minute window index since 00:00Z from a slug ending in
+     `-YYYY-MM-DD-HHMMz`, or None. Plain string checks: this module's
+@@ -3877,6 +3907,9 @@ class Btc5mExecutor:
+                         straddle_no_avg_down_tol=straddle_no_avg_down_tol(),
+                         straddle_extend_cutoff_s=(
+                             straddle_extend_cutoff_s()),
++                        action_eval=action_eval_on(),
++                        straddle_completion_max_depth_ticks=(
++                            straddle_completion_max_depth_ticks()),
+                         straddle_stop_adding_below_cost=(
+                             straddle_stop_adding_below_cost(
+                                 self.params.straddle_stop_adding_below_cost)),
+@@ -4227,7 +4260,21 @@ class Btc5mExecutor:
+                 report["sizing_eval"]["no_avg_down"] = {
+                     k: v for k, v in _se["no_avg_down"].items()
+                     if not str(k).startswith("_")}
++            #: present only while the action evaluation is on: a compact
++            #: summary, so the STEP log stays small
++            if isinstance(_se.get("action_eval"), Mapping):
++                _a = _se["action_eval"]
++                report["action_eval"] = {
++                    k: _a.get(k) for k in (
++                        "fair", "worst_before", "best", "best_guarantee",
++                        "lock_growing", "hard_blocked_guarantee",
++                        "n_candidates", "n_positive", "blocked_positive",
++                        "why", "error") if k in _a}
++                report["action_eval"]["top"] = list(_a.get("top") or [])[:3]
+             #: present only while the late-extension cutoff is configured
++            if isinstance(_se.get("completion_depth_cap"), Mapping):
++                report["sizing_eval"]["completion_depth_cap"] = dict(
++                    _se["completion_depth_cap"])
+             if isinstance(_se.get("late_extend_cutoff"), Mapping):
+                 report["sizing_eval"]["late_extend_cutoff"] = {
+                     k: v for k, v in _se["late_extend_cutoff"].items()
+diff --git a/tests/test_l5_action_value.py b/tests/test_l5_action_value.py
+new file mode 100644
+index 000000000..912936568
+--- /dev/null
++++ b/tests/test_l5_action_value.py
+@@ -0,0 +1,265 @@
++"""DYNAMIC ACTION EVALUATION (`src/l5_action_value.py`, `Params.action_eval`).
++
++Evaluation only. What these pin:
++
++1. OFF IS IDENTICAL: action_eval False is byte-identical to today, no key.
++2. ON NEVER CHANGES AN ORDER: the plan (orders, refusals, everything but the
++   evaluation's own key) is identical with it on; a failure inside it is
++   reported, never raised.
++3. WHOLE-POSITION WORST CASE over every fill state of the working orders.
++4. HARD LIMITS make a candidate infeasible; STATIC rules are only labelled.
++5. With the default (zero-edge) model no maker buy has positive EV, so the
++   best action is HOLD unless a taker is under fair; a calibrated reward makes
++   a maker buy positive and the rule that blocks it is named.
++6. ENV: only the exact spelling SHADOW turns it on.
++"""
++from __future__ import annotations
++
++import random
++from decimal import Decimal as D
++
++from src import l5_action_value as AV
++from src import l5_btc5m_controller as C
++from src import l5_btc5m_execution as X
++from tests.test_l5_btc5m_late_extend_cutoff import LOCK, _state
++from tests.test_l5_btc5m_one_sided_control import inv, live_params  # noqa
++
++I0 = {AV.UP: (D(0), D(0)), AV.DOWN: (D(0), D(0))}
++BOOK = {"bid": "0.48", "ask": "0.50", "bid_shares": "50", "ask_shares": "50"}
++LIM = {"side_cap_usd": D("0.30"), "unmatched_cap_usd": D("0.10"),
++       "window_loss_usd": D("0.20")}
++
++
++def _strip(r):
++    r = dict(r)
++    ev = dict(r.get("evaluation") or {})
++    ev.pop("action_eval", None)
++    r["evaluation"] = ev
++    return r
++
++
++# ------------------------------------------------------- 1 + 2. controller
++
++def test_off_is_identical_and_on_never_changes_the_plan(monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    rng = random.Random(3)
++    seen = 0
++    for n in range(300):
++        kw = _state(rng)
++        t = float(rng.randint(1, 268))
++        base = dict(LOCK)
++        if rng.random() < 0.5:
++            base["straddle_no_avg_down_tol"] = D("0")
++        if rng.random() < 0.3:
++            base["straddle_extend_cutoff_s"] = 180.0
++        a = C.decide(params=live_params(**base), t_in_window_s=t, **kw)
++        b = C.decide(params=live_params(action_eval=False, **base),
++                     t_in_window_s=t, **kw)
++        on = C.decide(params=live_params(action_eval=True, **base),
++                      t_in_window_s=t, **kw)
++        assert a == b, n
++        assert "action_eval" not in (a.get("evaluation") or {})
++        assert _strip(on) == _strip(a), n
++        if a.get("evaluation"):
++            ae = on["evaluation"]["action_eval"]
++            assert "error" not in ae, (n, ae)
++            seen += 1
++    assert seen > 50
++
++
++def test_a_failure_inside_is_reported_not_raised(monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++
++    def boom(**_):
++        raise RuntimeError("x")
++    monkeypatch.setattr(C.AV, "evaluate", boom)
++    rng = random.Random(9)
++    for _ in range(30):
++        kw = _state(rng)
++        a = C.decide(params=live_params(**LOCK), t_in_window_s=30.0, **kw)
++        on = C.decide(params=live_params(action_eval=True, **LOCK),
++                      t_in_window_s=30.0, **kw)
++        assert _strip(on) == _strip(a)
++        if a.get("evaluation"):
++            assert on["evaluation"]["action_eval"] == {"error":
++                                                       "RuntimeError"}
++
++
++# --------------------------------------------------------- 3. worst case
++
++def test_worst_over_fills_is_the_minimum_over_every_fill_state():
++    inv0 = {AV.UP: (D("0.10"), D("0.05")), AV.DOWN: (D(0), D(0))}
++    wk = [(AV.DOWN, D("0.40"), D("0.05")), (AV.UP, D("0.50"), D("0.05"))]
++    w = AV.worst_over_fills(inv0, wk, [])
++    # UP leg fills, DOWN does not, DOWN wins: -(0.05 + 0.025)
++    assert w == D("-0.075")
++    # brute force agrees
++    best = min(min(AV.payoffs(inv0, s)) for s in
++               ([], wk[:1], wk[1:], wk))
++    assert w == best
++
++
++# ------------------------------------------------ 4. hard vs static labels
++
++def test_hard_limits_exclude_and_static_rules_only_label():
++    held = {AV.UP: (D("0.20"), D("0.10")), AV.DOWN: (D(0), D(0))}
++    r = AV.evaluate(inv=held, book=BOOK, working=[], t=200.0, limits=LIM,
++                    static={"pair_cap": D("0.96"), "anchors": {AV.UP: "0.55"},
++                            "cutoff_s": 180.0, "clip": D("0.05")},
++                    model={"reward_per_share": {AV.UP: "0.05",
++                                                AV.DOWN: "0.05"}})
++    tops = r["top"]
++    assert tops and all(not c["hard_blocks"] for c in tops)
++    up_ext = [c for c in tops if c["side"] == AV.UP]
++    for c in up_ext:
++        assert "EXTEND_CUTOFF" in c["static_blocks"]
++        assert "LAST_FILL_GUARD" in c["static_blocks"]
++    assert r["blocked_positive"]
++
++
++def test_side_cap_is_hard():
++    held = {AV.UP: (D("0.60"), D("0.29")), AV.DOWN: (D("0.60"), D("0.29"))}
++    r = AV.evaluate(inv=held, book=BOOK, working=[], t=10.0, limits=LIM,
++                    model={"reward_per_share": {AV.UP: "0.05",
++                                                AV.DOWN: "0.05"}})
++    for c in r["top"]:
++        assert D(c["price"]) * D(c["qty"]) <= D("0.01")
++
++
++# ------------------------------------------------------------ 5. EV model
++
++def test_default_model_holds_and_a_reward_makes_maker_positive():
++    r = AV.evaluate(inv=I0, book=BOOK, working=[], t=10.0, limits=LIM)
++    assert r["best"]["kind"] == "HOLD"
++    assert r["n_positive"] == 0
++    r2 = AV.evaluate(inv=I0, book=BOOK, working=[], t=10.0, limits=LIM,
++                     model={"reward_per_share": {AV.UP: "0.02",
++                                                 AV.DOWN: "0"}})
++    assert r2["best"]["kind"] == "MAKER" and r2["best"]["side"] == AV.UP
++    assert r2["blocked_positive"].get("NONE", 0) > 0
++
++
++def test_taker_under_fair_is_positive_only_net_of_fee():
++    # fair 0.70 by model; ask 0.50 + 1 tick slippage, fee 0.11*.51*.49
++    r = AV.evaluate(inv=I0, book=BOOK, working=[], t=10.0, limits=LIM,
++                    p_model=D("0.70"),
++                    model={"fair": "MODEL", "model_weight": "1"})
++    b = r["best"]
++    assert b["kind"] == "TAKER" and b["side"] == AV.UP
++    assert D(b["edge_per_share"]) - D(b["fee_per_share"]) > 0
++
++
++def test_book_unusable_and_too_many_orders_report_why():
++    r = AV.evaluate(inv=I0, book={"bid": None, "ask": "0.5"}, working=[],
++                    t=1.0, limits=LIM)
++    assert r["why"] == "BOOK_UNUSABLE" and r["best"] is None
++    wk = [{"side": AV.UP, "price": "0.1", "qty": "0.01"}] * 9
++    r = AV.evaluate(inv=I0, book=BOOK, working=wk, t=1.0, limits=LIM)
++    assert r["why"] == "WORKING_COUNT_UNSUPPORTED"
++
++
++def test_reduce_is_reported_but_never_feasible_by_default():
++    held = {AV.UP: (D("0.20"), D("0.10")), AV.DOWN: (D(0), D(0))}
++    r = AV.evaluate(inv=held, book=BOOK, working=[], t=10.0, limits=LIM,
++                    top=100)
++    assert all(c["kind"] != "REDUCE" for c in r["top"])
++
++
++# ------------------------------------------------------------------ 6. env
++
++def test_env_only_exact_shadow(monkeypatch):
++    for v, on in ((None, False), ("", False), ("ON", False),
++                  ("shadow", False), ("SHADOW", True), (" SHADOW ", True)):
++        if v is None:
++            monkeypatch.delenv(X.ACTION_EVAL_ENV, raising=False)
++        else:
++            monkeypatch.setenv(X.ACTION_EVAL_ENV, v)
++        assert X.action_eval_on() is on, v
++
++
++# ------------------------------------------- 7. value components (v2)
++
++def _f(c, k):
++    return D(c["value"][k])
++
++
++def test_ev_total_is_exactly_the_sum_of_its_sources_and_excludes_risk():
++    held = {AV.UP: (D("0.20"), D("0.09")), AV.DOWN: (D("0.05"), D("0.025"))}
++    m = {"reward_per_share": {AV.UP: "0.004", AV.DOWN: "0.006"},
++         "rebate_per_share": {AV.UP: "0.001", AV.DOWN: "0.001"},
++         "continuation": {"0:mid": {"p_complete": "0.9", "edge": "-0.01"},
++                          "0:cheap": {"p_complete": "0.8", "edge": "0.02"}},
++         "completion_edge": "-0.024"}
++    r = AV.evaluate(inv=held, book=BOOK, working=[], t=30.0, limits=LIM,
++                    model=m, top=500)
++    assert r["top"]
++    for c in r["top"]:
++        v = c["value"]
++        tot = sum(D(v[k]) for k in ("ev_trading", "ev_reward", "ev_rebate",
++                                    "ev_continuation"))
++        assert tot == D(v["ev_total"]) == D(c["ev"])
++        # risk keys exist and are not part of the total
++        assert set(c["risk_if_filled"]) >= {
++            "d_guaranteed", "expected_d_guaranteed", "d_expected_shortfall",
++            "d_variance", "capital", "d_unmatched_qty"}
++
++
++def test_a_completion_raises_the_guarantee_at_zero_ev_under_the_default():
++    held = {AV.UP: (D("0.10"), D("0.045")), AV.DOWN: (D(0), D(0))}
++    r = AV.evaluate(inv=held, book=BOOK, working=[], t=30.0, limits=LIM)
++    assert r["best"]["kind"] == "HOLD"          # no EV anywhere
++    bg = r["best_guarantee"]
++    assert bg and bg["side"] == AV.DOWN
++    assert D(bg["risk_if_filled"]["d_guaranteed"]) > 0
++    assert D(bg["value"]["ev_total"]) == 0      # certainty is not profit
++    # the naive placement-mid figure is positive: the gap is adverse selection
++    assert D(bg["value"]["ev_naive_at_placement_mid"]) > 0
++    r2 = AV.evaluate(inv=held, book=BOOK, working=[], t=30.0, limits=LIM,
++                     model={"risk_tiebreak": True})
++    assert r2["best"]["chosen_for"] == "RISK_AT_NON_NEGATIVE_EV"
++    assert r2["best"]["side"] == AV.DOWN
++
++
++def test_measured_completion_adverse_selection_prices_the_guarantee():
++    held = {AV.UP: (D("0.10"), D("0.045")), AV.DOWN: (D(0), D(0))}
++    r = AV.evaluate(inv=held, book=BOOK, working=[], t=30.0, limits=LIM,
++                    model={"completion_edge": "-0.024", "top": 1}, top=500)
++    comp = [c for c in r["top"] if c["side"] == AV.DOWN
++            and c["kind"] == "MAKER"]
++    assert comp and all(D(c["value"]["ev_trading"]) < 0 for c in comp)
++    # no completion within the default tolerance 0 -> no best guarantee
++    # unless a taker-free zero-EV buy exists; the UP side has none either
++    assert r["best_guarantee"] is None or D(r["best_guarantee"]["ev"]) >= 0
++
++
++def test_continuation_is_credited_only_from_a_measured_table():
++    r0 = AV.evaluate(inv=I0, book=BOOK, working=[], t=30.0, limits=LIM,
++                     top=500)
++    assert all(D(c["value"]["ev_continuation"]) == 0 for c in r0["top"])
++    assert all(c["value"]["continuation"] is None for c in r0["top"])
++    m = {"continuation": {"0:mid": {"p_complete": "0.9", "edge": "0.01"}}}
++    r1 = AV.evaluate(inv=I0, book=BOOK, working=[], t=30.0, limits=LIM,
++                     model=m, top=500)
++    mids = [c for c in r1["top"] if c["kind"] == "MAKER"
++            and D("0.4") <= D(c["price"]) <= D("0.6")]
++    for c in mids:
++        want = (D(c["fill_prob"]) * D(c["qty"]) * D("0.9") * D("0.01"))
++        assert D(c["value"]["ev_continuation"]) == want
++    # a buy that adds no excess (a completion) gets no continuation
++    held = {AV.UP: (D("0.10"), D("0.045")), AV.DOWN: (D(0), D(0))}
++    r2 = AV.evaluate(inv=held, book=BOOK, working=[], t=30.0, limits=LIM,
++                     model=m, top=500)
++    for c in r2["top"]:
++        if c["side"] == AV.DOWN and D(c["qty"]) <= D("0.10"):
++            assert D(c["value"]["ev_continuation"]) == 0
++
++
++def test_deeper_is_not_assumed_better_for_the_guarantee():
++    # conditional on a fill, deeper guarantees more; the ranking uses the
++    # fill-weighted expectation, so with fill rates falling with depth the
++    # touch can win
++    held = {AV.UP: (D("0.10"), D("0.045")), AV.DOWN: (D(0), D(0))}
++    m = {"fill_prob": {0: "0.9", 1: "0.2", 2: "0.1", 5: "0.05", 10: "0.02"}}
++    r = AV.evaluate(inv=held, book=BOOK, working=[], t=30.0, limits=LIM,
++                    model=m)
++    assert D(r["best_guarantee"]["price"]) >= D("0.50")
+diff --git a/tests/test_l5_btc5m_completion_depth_cap.py b/tests/test_l5_btc5m_completion_depth_cap.py
+new file mode 100644
+index 000000000..4d3c38a6f
+--- /dev/null
++++ b/tests/test_l5_btc5m_completion_depth_cap.py
+@@ -0,0 +1,143 @@
++"""COMPLETION DEPTH CAP (`Params.straddle_completion_max_depth_ticks`).
++
++1. OFF IS IDENTICAL: None is byte-identical, with no report key.
++2. ONLY REMOVES: with it on, no order is added, enlarged or repriced, and no
++   cancel is withdrawn (400 random states, guard, cutoff and lock mixed in).
++3. WHAT IT REMOVES: only non-recovery BUYs on the DEFICIT side priced more
++   than k ticks below that side's bid; such resting orders are cancelled
++   unless a cancel is already in flight or planned.
++4. RECOVERY AND THE HEAVY SIDE ARE UNTOUCHED.
++5. ENV: unset is off; bad values are 0, the strictest.
++"""
++from __future__ import annotations
++
++import random
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_btc5m_controller as C
++from src import l5_btc5m_execution as X
++from tests.test_l5_btc5m_late_extend_cutoff import LOCK, _sig, _state
++from tests.test_l5_btc5m_one_sided_control import inv, live_params, tup  # noqa
++
++
++def _side_bid(book, s):
++    return D(book["bid"]) if s == C.UP else 1 - D(book["ask"])
++
++
++def _base(rng):
++    b = dict(LOCK)
++    if rng.random() < 0.5:
++        b["straddle_no_avg_down_tol"] = D("0")
++    if rng.random() < 0.3:
++        b["straddle_extend_cutoff_s"] = 180.0
++    return b
++
++
++def test_off_is_identical_and_reports_nothing(monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    rng = random.Random(21)
++    for _ in range(150):
++        kw = _state(rng)
++        t = float(rng.randint(1, 268))
++        base = _base(rng)
++        a = C.decide(params=live_params(**base), t_in_window_s=t, **kw)
++        b = C.decide(params=live_params(
++            straddle_completion_max_depth_ticks=None, **base),
++            t_in_window_s=t, **kw)
++        assert a == b
++        assert "completion_depth_cap" not in (a.get("evaluation") or {})
++
++
++@pytest.mark.parametrize("k", [0, 3, 10])
++def test_only_removes_and_only_deep_deficit_buys(k, monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    rng = random.Random(100 + k)
++    changed = 0
++    for n in range(400):
++        kw = _state(rng)
++        t = float(rng.randint(1, 268))
++        base = _base(rng)
++        off = C.decide(params=live_params(**base), t_in_window_s=t, **kw)
++        on = C.decide(params=live_params(
++            straddle_completion_max_depth_ticks=k, **base),
++            t_in_window_s=t, **kw)
++        q0, c0 = _sig(off)
++        q1, c1 = _sig(on)
++        assert set(q1) <= set(q0), n
++        assert all(q1[key] <= q0[key] for key in q1), n
++        assert c0 <= c1, n
++        if (q0, c0) == (q1, c1):
++            continue
++        changed += 1
++        held = tup(kw["inventory"])
++        book = kw["book"]
++        # every removed placement is a deep, non-recovery deficit-side buy
++        for key, q in q0.items():
++            if q1.get(key, D(0)) < q:
++                s, px, reason = key
++                o_ = C.DOWN if s == C.UP else C.UP
++                assert reason != C.RECOVERY_REASON, n
++                assert held[s][0] < held[o_][0], n
++                assert D(px) < _side_bid(book, s) - k * D("0.01"), n
++        # every cancel it adds is a deep, non-recovery deficit-side order
++        added = c1 - c0
++        rest = {o["id"]: o for o in kw["resting"]}
++        for oid in added:
++            o = rest[oid]
++            s = o["side"]
++            o_ = C.DOWN if s == C.UP else C.UP
++            assert o.get("reason") != C.RECOVERY_REASON, n
++            assert not o.get("cancel_pending"), n
++            assert held[s][0] < held[o_][0], n
++            assert D(o["price"]) < _side_bid(book, s) - k * D("0.01"), n
++        ev = on["evaluation"]["completion_depth_cap"]
++        assert ev["on"] is True and ev["max_depth_ticks"] == k
++    assert changed > 0
++
++
++def test_a_deep_resting_completion_is_cancelled_and_a_shallow_one_kept(
++        monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    book = {"bid": "0.40", "ask": "0.41", "age_s": 0.1}   # DOWN bid 0.59
++    held = inv("0.10", "0.040", "0", "0")                # deficit: DOWN
++    rest = [{"id": "deep", "side": C.DOWN, "price": "0.45", "qty": "0.10",
++             "age_s": 5.0, "reason": "STRADDLE_COMPLETION"},
++            {"id": "rec", "side": C.DOWN, "price": "0.40", "qty": "0.05",
++             "age_s": 5.0, "reason": C.RECOVERY_REASON}]
++    kw = dict(book=book, inventory=held, resting=rest, p_up=None,
++              p_source="VENUE_INDEX", p_age_s=1.0, last_fill_px={})
++    r = C.decide(params=live_params(straddle_completion_max_depth_ticks=10,
++                                    **LOCK), t_in_window_s=60.0, **kw)
++    cx = {o["id"] for o in r["orders"] if o.get("op") == "CANCEL"}
++    assert "deep" in cx and "rec" not in cx
++    assert "deep" in r["evaluation"]["completion_depth_cap"]["cancelled"]
++    for o in r["orders"]:
++        if o.get("op", "PLACE") == "PLACE" and o.get("side") == C.DOWN \
++                and o.get("reason") != C.RECOVERY_REASON:
++            assert D(str(o["price"])) >= D("0.49")
++
++
++def test_env(monkeypatch):
++    for v, want in ((None, None), ("", None), ("10", 10), ("0", 0),
++                    ("-1", 0), ("100", 0), ("x", 0), ("2.5", 0)):
++        if v is None:
++            monkeypatch.delenv(X.COMPLETION_DEPTH_ENV, raising=False)
++        else:
++            monkeypatch.setenv(X.COMPLETION_DEPTH_ENV, v)
++        assert X.straddle_completion_max_depth_ticks() == want, v
++
++
++def test_unreadable_param_is_the_strictest(monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    rng = random.Random(77)
++    for _ in range(80):
++        kw = _state(rng)
++        a = C.decide(params=live_params(
++            straddle_completion_max_depth_ticks="junk", **LOCK),
++            t_in_window_s=60.0, **kw)
++        b = C.decide(params=live_params(
++            straddle_completion_max_depth_ticks=0, **LOCK),
++            t_in_window_s=60.0, **kw)
++        assert _sig(a) == _sig(b)

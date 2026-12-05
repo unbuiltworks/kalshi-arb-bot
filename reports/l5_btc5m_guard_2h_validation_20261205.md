@@ -125,3 +125,36 @@ The earlier test had counted the guard's own cancels as neither kept nor in flig
 - **V2 = NOT REDIRECTED.** Capital efficiency improved without extra accumulation. More profitable accumulation then needs a sizing proposal, which is a separate authorization.
 - **V2 = REDIRECTED.** Report where the room went. The pooled attribution tells whether the re-spent room is profitable.
 - **V1 or safety fails.** Unset the guard variable and investigate before any further run.
+
+## 7. Alternative candidate, ready now: `8f2cbe6f6` (one deploy covers this run and the next)
+
+**`8f2cbe6f6cdef6fc638e4ee043033ca6aa872499`** sits on top of `084fbd031`. Patch: `reports/evidence/economic_blocker_20261205/release_084fbd031_to_8f2cbe6f6.patch` (6 files, +949 lines, no deletions).
+
+What it adds:
+
+| Commit | What it adds | Off by default? |
+|---|---|---|
+| `c1ec6a58c`, `2fa9af488` | Action evaluator (`src/l5_action_value.py`), evaluation only. `L5_BTC5M_ACTION_EVAL=SHADOW` adds a report key and never changes an order; this is pinned over 300 random states. | Yes: unset means byte-identical decisions and no report key |
+| `8f2cbe6f6` | Completion depth cap. `L5_BTC5M_STRADDLE_COMPLETION_MAX_DEPTH_TICKS=k` only removes or cancels deficit-side, non-recovery buys priced more than k ticks below that side's bid. An unreadable value reads as 0, the strictest. | Yes: unset means byte-identical |
+| — | `deploy/l5_btc5m_live/Dockerfile` copies `src/l5_action_value.py`, pinned by the runner-image test. | — |
+
+Checks:
+- **Regression gate on a clean checkout:** `pytest tests/ -k btc5m` gives **2,641 passed, 0 failed** (`reports/evidence/dynamic_execution_20261205/regression_8f2cbe6f6_clean.txt`).
+- The executor source still has no `_late` substring; the pin test passes.
+
+**Why prefer it.** With all three new variables unset, its behaviour equals `084fbd031`, so §1–§6 apply unchanged. Its advantage is that the follow-on run in §6 needs no second deploy:
+- cutoff `..._LATE_EXTEND_CUTOFF_S=180`;
+- depth cap `..._COMPLETION_MAX_DEPTH_TICKS=10`;
+- `L5_BTC5M_ACTION_EVAL=SHADOW` for value logging.
+
+**Replay value of guard + cutoff + depth cap:** about +$0.0056/window, roughly +$1.6/day. That is risk and cost reduction, not new profit. See `reports/l5_btc5m_dynamic_execution_audit_v2_20261205.md` §4.
+
+**Preflight for this run if `8f2cbe6f6` is deployed:** the cutoff, depth-cap and evaluator variables must all be unset, and the STEP output must carry no `late_extend_cutoff`, `completion_depth_cap` or `action_eval` keys.
+
+**Rollback:** the same as §5.7.
+
+**Owner choice.** Either:
+- `084fbd031`, the minimum diff; or
+- `8f2cbe6f6`, the same run now plus the next run with no further deploy.
+
+Both are prepared. Neither is deployed or armed.
