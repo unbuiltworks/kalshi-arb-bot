@@ -1,0 +1,48 @@
+sum of marginal values -0.3007 (= settled)
+== EXTENDING fills by path
+  LATE_VENUE                                   n   5 q  0.38 value +0.0019 /ct +0.0050  [EARLY +0.0000 OOS +0.0032 FRESH +0.0000 AB -0.0013]
+  OPEN                                         n 160 q 11.91 value +0.0187 /ct +0.0016  [EARLY +0.0100 OOS -0.0285 FRESH +0.0521 AB -0.0149]
+  SAME_SIDE_REPEAT                             n 124 q  6.14 value -0.1434 /ct -0.0234  [EARLY -0.1267 OOS -0.0135 FRESH -0.0044 AB +0.0012]
+  STALE_EXTEND                                 n   1 q  0.09 value -0.0264 /ct -0.2933  [EARLY -0.0264 OOS +0.0000 FRESH +0.0000 AB +0.0000]
+  TRAJECTORY_ADD                               n 310 q 13.91 value -0.1762 /ct -0.0127  [EARLY -0.0011 OOS -0.0751 FRESH -0.0030 AB -0.0970]
+== EXTENDING fills by price vs our last same-side fill
+  BELOW last                                   n 196 q 11.35 value -0.3995 /ct -0.0352  [EARLY -0.2410 OOS -0.0315 FRESH -0.0429 AB -0.0841]
+  at/above last                                n 218 q  7.51 value +0.0188 /ct +0.0025  [EARLY +0.0609 OOS -0.0695 FRESH +0.0296 AB -0.0022]
+  no prior fill on side                        n 186 q 13.57 value +0.0553 /ct +0.0041  [EARLY +0.0359 OOS -0.0129 FRESH +0.0580 AB -0.0257]
+== EXTENDING fills by path x below/at-above last
+  ('LATE_VENUE', 'BELOW', 'heavy')             n   1 q  0.04 value +0.0236 /ct +0.5900  [EARLY +0.0000 OOS +0.0236 FRESH +0.0000 AB +0.0000]
+  ('LATE_VENUE', 'BELOW', 'light/flat')        n   2 q  0.31 value -0.0211 /ct -0.0681  [EARLY +0.0000 OOS -0.0198 FRESH +0.0000 AB -0.0013]
+  ('LATE_VENUE', 'at/above', 'heavy')          n   1 q  0.01 value -0.0048 /ct -0.4800  [EARLY +0.0000 OOS -0.0048 FRESH +0.0000 AB +0.0000]
+  ('LATE_VENUE', 'at/above', 'light/flat')     n   1 q  0.02 value +0.0042 /ct +0.2100  [EARLY +0.0000 OOS +0.0042 FRESH +0.0000 AB +0.0000]
+  ('SAME_SIDE_REPEAT', 'BELOW', 'heavy')       n  45 q  2.70 value -0.1475 /ct -0.0546  [EARLY -0.1455 OOS -0.0020 FRESH +0.0000 AB +0.0000]
+  ('SAME_SIDE_REPEAT', 'BELOW', 'light/flat')  n  40 q  1.65 value -0.0735 /ct -0.0445  [EARLY -0.0639 OOS -0.0074 FRESH -0.0018 AB -0.0004]
+  ('SAME_SIDE_REPEAT', 'at/above', 'heavy')    n  19 q  1.09 value +0.0989 /ct +0.0907  [EARLY +0.0975 OOS +0.0014 FRESH +0.0000 AB +0.0000]
+  ('SAME_SIDE_REPEAT', 'at/above', 'light/flat n  19 q  0.68 value -0.0217 /ct -0.0319  [EARLY -0.0148 OOS -0.0059 FRESH -0.0026 AB +0.0016]
+  ('STALE_EXTEND', 'BELOW', 'light/flat')      n   1 q  0.09 value -0.0264 /ct -0.2933  [EARLY -0.0264 OOS +0.0000 FRESH +0.0000 AB +0.0000]
+  ('TRAJECTORY_ADD', 'BELOW', 'heavy')         n  28 q  1.22 value -0.0064 /ct -0.0052  [EARLY +0.0132 OOS -0.0051 FRESH -0.0282 AB +0.0137]
+  ('TRAJECTORY_ADD', 'BELOW', 'light/flat')    n  79 q  5.34 value -0.1482 /ct -0.0278  [EARLY -0.0184 OOS -0.0208 FRESH -0.0129 AB -0.0961]
+  ('TRAJECTORY_ADD', 'at/above', 'heavy')      n  94 q  3.01 value +0.0013 /ct +0.0004  [EARLY -0.0147 OOS -0.0048 FRESH +0.0277 AB -0.0069]
+  ('TRAJECTORY_ADD', 'at/above', 'light/flat') n  84 q  2.70 value -0.0591 /ct -0.0219  [EARLY -0.0071 OOS -0.0596 FRESH +0.0045 AB +0.0031]
+== EXTENDING fills by drop vs last same-side fill
+  0: at/above                                  n 218 q  7.51 value +0.0188 /ct +0.0025  [EARLY +0.0609 OOS -0.0695 FRESH +0.0296 AB -0.0022]
+  1: 0.5-2.5c below                            n  37 q  1.73 value -0.1052 /ct -0.0608  [EARLY -0.0945 OOS +0.0046 FRESH -0.0142 AB -0.0011]
+  2: 2.5-5c below                              n  32 q  1.84 value -0.0616 /ct -0.0335  [EARLY -0.0598 OOS -0.0217 FRESH +0.0063 AB +0.0136]
+  3: 5-10c below                               n  39 q  2.42 value -0.1050 /ct -0.0434  [EARLY -0.0658 OOS +0.0284 FRESH -0.0190 AB -0.0486]
+  4: 10-20c below                              n  51 q  2.87 value -0.1466 /ct -0.0511  [EARLY -0.0487 OOS -0.0711 FRESH +0.0233 AB -0.0501]
+  5: >=20c below                               n  37 q  2.49 value +0.0189 /ct +0.0076  [EARLY +0.0278 OOS +0.0283 FRESH -0.0393 AB +0.0021]
+== EXTENDING fills by time since last same-side fill (BELOW only)
+  a <15s                                       n  83 q  4.74 value -0.3314 /ct -0.0699  [EARLY -0.1977 OOS -0.1216 FRESH +0.0023 AB -0.0144]
+  b 15-60s                                     n 103 q  5.73 value -0.0536 /ct -0.0094  [EARLY -0.0527 OOS +0.0994 FRESH -0.0452 AB -0.0551]
+  c >=60s                                      n  10 q  0.88 value -0.0145 /ct -0.0165  [EARLY +0.0094 OOS -0.0093 FRESH +0.0000 AB -0.0146]
+== EXTENDING fills by price bucket
+  0.0                                          n  65 q  5.96 value -0.1054 /ct -0.0177  [EARLY -0.0200 OOS -0.0385 FRESH -0.0131 AB -0.0338]
+  0.2                                          n 136 q  8.16 value -0.0080 /ct -0.0010  [EARLY +0.1375 OOS -0.0845 FRESH -0.0144 AB -0.0466]
+  0.4                                          n 216 q 12.09 value -0.1847 /ct -0.0153  [EARLY -0.1838 OOS +0.0122 FRESH +0.0401 AB -0.0532]
+  0.6                                          n 132 q  4.99 value -0.0132 /ct -0.0026  [EARLY -0.0713 OOS +0.0128 FRESH +0.0195 AB +0.0258]
+  0.8                                          n  51 q  1.23 value -0.0141 /ct -0.0115  [EARLY -0.0066 OOS -0.0159 FRESH +0.0126 AB -0.0042]
+== EXTENDING fills by minute of window
+  0                                            n 218 q 14.17 value -0.0547 /ct -0.0039  [EARLY -0.0622 OOS -0.0177 FRESH +0.0412 AB -0.0160]
+  1                                            n 153 q  7.29 value -0.2344 /ct -0.0322  [EARLY -0.1326 OOS -0.0763 FRESH -0.0150 AB -0.0105]
+  2                                            n 114 q  5.15 value -0.0293 /ct -0.0057  [EARLY +0.0001 OOS +0.0366 FRESH -0.0124 AB -0.0536]
+  3                                            n  81 q  3.94 value -0.0678 /ct -0.0172  [EARLY -0.0293 OOS -0.0596 FRESH +0.0266 AB -0.0055]
+  4                                            n  34 q  1.88 value +0.0608 /ct +0.0323  [EARLY +0.0798 OOS +0.0031 FRESH +0.0043 AB -0.0264]

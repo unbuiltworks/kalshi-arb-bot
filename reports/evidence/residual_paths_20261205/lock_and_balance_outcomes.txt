@@ -1,0 +1,6 @@
+actual                 windows ever locked 108  final win-win  47  final guarantee $0.540  positive  55  unbalanced  94 (heavy side lost 83)
+no_avg_down            windows ever locked 108  final win-win  78  final guarantee $0.429  positive  87  unbalanced  45 (heavy side lost 35)
+no_avg_down_2c         windows ever locked 108  final win-win  77  final guarantee $0.493  positive  85  unbalanced  52 (heavy side lost 42)
+lock_only              windows ever locked 108  final win-win  58  final guarantee $0.611  positive  64  unbalanced  68 (heavy side lost 60)
+no_avg_down_2c+lock    windows ever locked 108  final win-win  81  final guarantee $0.552  positive  86  unbalanced  43 (heavy side lost 36)
+no_avg_down+lock       final win-win  83  final guarantee $0.474  positive  89  unbalanced  40 (heavy side lost 32)

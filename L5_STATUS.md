@@ -5,6 +5,16 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 18:30Z — BTC5m residual paths: no-averaging-down guard (candidate 0038471420, default off, NOT deployed); sports recorder add-on prepared (NOT applied)
+
+BTC report: `reports/l5_btc5m_residual_paths_20261205.md`; evidence: `reports/evidence/residual_paths_20261205/`. Sports report: `reports/pmus_sports_recorder_rewards_20261205.md`; evidence: `reports/evidence/sports_recorder_addon_20261205/`.
+
+- **BTC cause.** On 131 live windows, residual loss (−$0.88 FIFO, 152% of matched +$0.58) comes from TRAJECTORY_ADD (68%) and the opening ladder (27%). Recovery and completion contribute ~0, and stale resting orders 1–2 fills. Extending buys placed **below our last same-side fill** are worth −3.5 c/contract (−$0.40), negative in all four splits. Buys at or above it: +$0.019; first buys: +$0.055.
+- **Candidate.** `L5_BTC5M_STRADDLE_NO_AVG_DOWN_TOL=0`: below the anchor a side may only complete (up to its deficit), never extend. It is on local branch `l5-btc5m-no-avg-down` (base 3e261e46e). The patch is in the evidence folder. 22 new tests. Regression: comparison with base still running (recorded in a follow-up commit).
+- **Replay, on top of R2 lock-and-grow, current build.** +$0.140 vs +$0.061 for a price-bucket-matched random control. It beats 100% of controls in OOS, FRESH and A/B (EARLY 77%). Matched $0.58→$0.36, residual −$0.88→−$0.41. Win-win endings 47→83, unbalanced 94→40. It is subset replay discovered in-sample; mean effects t≈1.1–1.7 vs 0. Not realized.
+- **Sports.** Recorder add-on (`PMUS_WS_ADDON_LEAGUES`, off by default; reward-eligible tennis and table-tennis markets, cap 64) is tested on the deployed commit 5acdc18e0: 101 vs 83 passed. **Not applied:** it cuts BTC tape retention from ~63 h to ~14–26 h, costs ~+$10–40/month, and deploys by pushing a branch this session may not push to. Rewards: $25.10 paid lifetime, none since 26 Nov. Every sports policy is negative on reward-adjusted settled replay.
+- Nothing deployed, armed or changed on Railway. No live campaign proposed.
+
 ## 2026-12-05 17:15Z — BTC5m lock-and-grow A/B CLOSED (REALIZED −$0.1105, cash-confirmed); lane DISARMED
 
 Report: `reports/l5_btc5m_lockgrow_ab_campaign_close_20261205.md`. Evidence: `reports/evidence/lockgrow_20261205/`.

@@ -1,0 +1,4 @@
+no_avg_down | EXT dropped 14.03 ct (avg px 0.269) delta +0.0252 | completions truncated 8.33 ct (avg px 0.611) delta +0.2116
+   extending contracts removed by original path: {'TRAJECTORY_ADD': 8.07, 'SAME_SIDE_REPEAT': 4.6, 'OPEN': 0.85, 'LATE_VENUE': 0.35, 'STALE_EXTEND': 0.09, 'NEUTRAL': 0.07}
+no_avg_down_2c | EXT dropped 10.72 ct (avg px 0.263) delta -0.0710 | completions truncated 6.14 ct (avg px 0.630) delta +0.3268
+   extending contracts removed by original path: {'TRAJECTORY_ADD': 5.97, 'SAME_SIDE_REPEAT': 3.8, 'OPEN': 0.44, 'LATE_VENUE': 0.35, 'STALE_EXTEND': 0.09, 'NEUTRAL': 0.07}

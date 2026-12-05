@@ -1,0 +1,9 @@
+no_avg_down              ALL                          n130  rule-minus-control +0.2493  90%CI [+0.0729,+0.4092] P(<=0) 0.011 | raw delta +0.2368 90%CI [-0.1343,+0.5476] P(<=0) 0.136 | largest window share 20%
+no_avg_down              CURRENT_BUILD(OOS+FRESH+AB)  n 97  rule-minus-control +0.2454  90%CI [+0.1365,+0.3534] P(<=0) 0.000 | raw delta +0.1885 90%CI [+0.0035,+0.3700] P(<=0) 0.046 | largest window share 11%
+no_avg_down              AB                           n 24  rule-minus-control +0.0632  90%CI [+0.0155,+0.1103] P(<=0) 0.015 | raw delta +0.0612 90%CI [-0.0254,+0.1395] P(<=0) 0.118 | largest window share 33%
+no_avg_down_2c           ALL                          n130  rule-minus-control +0.2377  90%CI [+0.0697,+0.3875] P(<=0) 0.013 | raw delta +0.2558 90%CI [-0.1072,+0.5498] P(<=0) 0.111 | largest window share 19%
+no_avg_down_2c           CURRENT_BUILD(OOS+FRESH+AB)  n 97  rule-minus-control +0.2558  90%CI [+0.1557,+0.3575] P(<=0) 0.000 | raw delta +0.2228 90%CI [+0.0436,+0.3972] P(<=0) 0.022 | largest window share 9%
+no_avg_down_2c           AB                           n 24  rule-minus-control +0.0823  90%CI [+0.0306,+0.1337] P(<=0) 0.005 | raw delta +0.0848 90%CI [+0.0043,+0.1598] P(<=0) 0.042 | largest window share 24%
+no_avg_down+lock         ALL                          n130  rule-minus-control +0.2782  90%CI [+0.1061,+0.4368] P(<=0) 0.007 | raw delta +0.2418 90%CI [-0.1297,+0.5558] P(<=0) 0.135 | largest window share 20%
+no_avg_down+lock         CURRENT_BUILD(OOS+FRESH+AB)  n 97  rule-minus-control +0.2734  90%CI [+0.1656,+0.3811] P(<=0) 0.000 | raw delta +0.1935 90%CI [-0.0011,+0.3787] P(<=0) 0.051 | largest window share 10%
+no_avg_down+lock         AB                           n 24  rule-minus-control +0.0609  90%CI [+0.0138,+0.1076] P(<=0) 0.017 | raw delta +0.0596 90%CI [-0.0274,+0.1385] P(<=0) 0.124 | largest window share 34%

@@ -1,0 +1,1931 @@
+{
+ "generated_utc": "2026-12-05T17:31:46.976758+00:00",
+ "files": {
+  "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/logs/all.jsonl": {
+   "l5_lines": 5322,
+   "new_unique": 5320
+  },
+  "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/logs/c1800.jsonl": {
+   "l5_lines": 590,
+   "new_unique": 590
+  },
+  "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/logs/c1800_full.jsonl": {
+   "l5_lines": 1279,
+   "new_unique": 689
+  },
+  "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/logs/c1800_late.jsonl": {
+   "l5_lines": 606,
+   "new_unique": 0
+  },
+  "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/logs/c1800b.jsonl": {
+   "l5_lines": 675,
+   "new_unique": 0
+  },
+  "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/logs/c1855.jsonl": {
+   "l5_lines": 86,
+   "new_unique": 0
+  },
+  "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/logs/camp1505.jsonl": {
+   "l5_lines": 5346,
+   "new_unique": 24
+  },
+  "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/logs/camp1800_mid.jsonl": {
+   "l5_lines": 675,
+   "new_unique": 0
+  },
+  "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/logs/cash.jsonl": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/logs/cash1800.jsonl": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/logs/extra_settled.jsonl": {
+   "l5_lines": 14,
+   "new_unique": 0
+  },
+  "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/logs/reports.jsonl": {
+   "l5_lines": 9,
+   "new_unique": 0
+  },
+  "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/logs/starts.jsonl": {
+   "l5_lines": 24,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796437987664-i09m81.txt": {
+   "l5_lines": 21,
+   "new_unique": 21
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796438206164-8kfk2m.txt": {
+   "l5_lines": 34,
+   "new_unique": 34
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796438248148-luqzet.txt": {
+   "l5_lines": 103,
+   "new_unique": 103
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796438514914-svsqjv.txt": {
+   "l5_lines": 56,
+   "new_unique": 55
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796438822265-jt4g30.txt": {
+   "l5_lines": 52,
+   "new_unique": 51
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796439131949-nk2s30.txt": {
+   "l5_lines": 59,
+   "new_unique": 58
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796439435685-c0ap81.txt": {
+   "l5_lines": 55,
+   "new_unique": 54
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796439736291-gk0c2z.txt": {
+   "l5_lines": 52,
+   "new_unique": 51
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796440035153-obv21g.txt": {
+   "l5_lines": 56,
+   "new_unique": 55
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796440304555-fo4b2h.txt": {
+   "l5_lines": 50,
+   "new_unique": 49
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796440646017-e4on6v.txt": {
+   "l5_lines": 65,
+   "new_unique": 64
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796440895059-bak61x.txt": {
+   "l5_lines": 44,
+   "new_unique": 43
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796441043433-65ro0y.txt": {
+   "l5_lines": 44,
+   "new_unique": 27
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796441177557-z7exl3.txt": {
+   "l5_lines": 25,
+   "new_unique": 23
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796441343272-o9nahq.txt": {
+   "l5_lines": 35,
+   "new_unique": 32
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796441490708-bgt0nk.txt": {
+   "l5_lines": 23,
+   "new_unique": 21
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796441764041-dttj09.txt": {
+   "l5_lines": 50,
+   "new_unique": 49
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796442091584-prsbbv.txt": {
+   "l5_lines": 58,
+   "new_unique": 57
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796442397992-3tdoje.txt": {
+   "l5_lines": 55,
+   "new_unique": 53
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796442698716-25dua8.txt": {
+   "l5_lines": 52,
+   "new_unique": 51
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796442997023-olzboe.txt": {
+   "l5_lines": 52,
+   "new_unique": 51
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796443295011-y00m7u.txt": {
+   "l5_lines": 53,
+   "new_unique": 52
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796443595235-63k5x0.txt": {
+   "l5_lines": 44,
+   "new_unique": 43
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796443894109-uv43q6.txt": {
+   "l5_lines": 46,
+   "new_unique": 45
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796444192894-p9el0j.txt": {
+   "l5_lines": 53,
+   "new_unique": 52
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796444493047-461io9.txt": {
+   "l5_lines": 52,
+   "new_unique": 51
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796444789116-mgg2v6.txt": {
+   "l5_lines": 54,
+   "new_unique": 52
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796474149320-yh6k45.txt": {
+   "l5_lines": 45,
+   "new_unique": 43
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796307252299-8i6zx3.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796310632379-httfvh.txt": {
+   "l5_lines": 61,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796310652079-odw219.txt": {
+   "l5_lines": 501,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796315038567-ckjnp6.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796315829074-91v5hm.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796316835154-5rlgp4.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796317237533-66f5v5.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796318386500-on3dj0.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796320175720-r2l9dk.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796320568667-2i6jf9.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796321720964-784qa8.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796322560264-8562pp.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796323707672-cehn47.txt": {
+   "l5_lines": 59,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796324198722-f2hs31.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796330277407-8vw2ef.txt": {
+   "l5_lines": 201,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796331333091-s0bm3g.txt": {
+   "l5_lines": 1,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796331351413-ynuvf0.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796336257238-4k89pw.txt": {
+   "l5_lines": 31,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796338485658-attozi.txt": {
+   "l5_lines": 163,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796339297540-mx8umc.txt": {
+   "l5_lines": 203,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796341056131-1ul2d4.txt": {
+   "l5_lines": 340,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796343321787-4295m7.txt": {
+   "l5_lines": 2,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796344968580-jsy8kb.txt": {
+   "l5_lines": 4,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796349557216-cv79i1.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796349598461-7wl8f3.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796349831951-xnlbbh.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796350692123-kwivr4.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796350706584-1wnmjd.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796350764481-3ick95.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796352066886-b7xxrh.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796352320671-h9z5i3.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796352451596-7fxtuh.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796352496606-kmehrj.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796352791451-ub625m.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796352903838-zml0ln.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796355088546-rsb8b6.txt": {
+   "l5_lines": 31,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796355494221-juhfwp.txt": {
+   "l5_lines": 243,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796355516403-bf7u57.txt": {
+   "l5_lines": 120,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796355634874-83q0al.txt": {
+   "l5_lines": 24,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796355643186-e4isxk.txt": {
+   "l5_lines": 47,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796356168310-mizuv3.txt": {
+   "l5_lines": 5,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796356179113-0hlh3t.txt": {
+   "l5_lines": 377,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796356494641-evjsih.txt": {
+   "l5_lines": 8,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796356745027-61dgkf.txt": {
+   "l5_lines": 1,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796356762636-2jkjnq.txt": {
+   "l5_lines": 130,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796356915624-86tcg5.txt": {
+   "l5_lines": 11,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796358692535-myes0g.txt": {
+   "l5_lines": 21,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796358701192-35jmad.txt": {
+   "l5_lines": 6,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796360499770-vfq91h.txt": {
+   "l5_lines": 10,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796360510105-1657l1.txt": {
+   "l5_lines": 286,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796361683398-jpnf25.txt": {
+   "l5_lines": 38,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796361695990-j0xszj.txt": {
+   "l5_lines": 501,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796361710306-0t7wos.txt": {
+   "l5_lines": 49,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796361711961-rfno7w.txt": {
+   "l5_lines": 44,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796361713777-9bozfc.txt": {
+   "l5_lines": 46,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796361715591-1ym999.txt": {
+   "l5_lines": 45,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796361718986-l0s99f.txt": {
+   "l5_lines": 49,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796361725655-t1f4gy.txt": {
+   "l5_lines": 48,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796361726371-kts21r.txt": {
+   "l5_lines": 70,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796361727704-w7jz8c.txt": {
+   "l5_lines": 29,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796361729812-mrp5nx.txt": {
+   "l5_lines": 31,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796389933407-8m1r5d.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796390236291-7sub4o.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796390789453-5ttctr.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796391179224-8qtcuk.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796391196694-h54vou.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796391707960-qhkf87.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796393255425-bg1pp0.txt": {
+   "l5_lines": 36,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796393543971-caocvd.txt": {
+   "l5_lines": 1,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796394014055-1owfeb.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796394971233-py3lwo.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796396112531-qupgpe.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796397118485-7q8k2o.txt": {
+   "l5_lines": 19,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796397726628-y2mqsa.txt": {
+   "l5_lines": 9,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796397747997-q5myje.txt": {
+   "l5_lines": 55,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796397755898-v3mqs3.txt": {
+   "l5_lines": 69,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796397756991-frnm2p.txt": {
+   "l5_lines": 55,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796397805736-g442zp.txt": {
+   "l5_lines": 61,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796397815615-0xyee4.txt": {
+   "l5_lines": 2,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796398062525-y6b92w.txt": {
+   "l5_lines": 10,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796398062587-j50cv3.txt": {
+   "l5_lines": 55,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796398081954-orvz9k.txt": {
+   "l5_lines": 353,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796398085214-efgx72.txt": {
+   "l5_lines": 340,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796398102448-rhv9re.txt": {
+   "l5_lines": 3,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796398120431-fbwk0q.txt": {
+   "l5_lines": 96,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796398242622-qyweuc.txt": {
+   "l5_lines": 3,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796398425750-wznxzf.txt": {
+   "l5_lines": 78,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796399192602-6e3038.txt": {
+   "l5_lines": 31,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796399769582-lp1wdm.txt": {
+   "l5_lines": 215,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796399863199-u49roa.txt": {
+   "l5_lines": 11,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796400373824-4xj9z8.txt": {
+   "l5_lines": 21,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796400422589-axqwms.txt": {
+   "l5_lines": 2,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796400440469-8rnsad.txt": {
+   "l5_lines": 501,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796400603232-8r5ran.txt": {
+   "l5_lines": 12,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796400623266-i31gg2.txt": {
+   "l5_lines": 99,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796400652613-x916hq.txt": {
+   "l5_lines": 99,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796400653394-84yofg.txt": {
+   "l5_lines": 45,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796400698979-cg1duj.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401070288-ei488r.txt": {
+   "l5_lines": 501,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401097325-o0ga9s.txt": {
+   "l5_lines": 45,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401099334-zb58rk.txt": {
+   "l5_lines": 88,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401100190-fa3nzi.txt": {
+   "l5_lines": 47,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401103844-1w96ho.txt": {
+   "l5_lines": 166,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401105794-s3y7ma.txt": {
+   "l5_lines": 189,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401108498-cf7jl3.txt": {
+   "l5_lines": 55,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401109780-xy21mz.txt": {
+   "l5_lines": 146,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401111654-tl6i00.txt": {
+   "l5_lines": 259,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401114031-2mbt3r.txt": {
+   "l5_lines": 158,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401115450-bbg9o9.txt": {
+   "l5_lines": 130,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401117116-a2a748.txt": {
+   "l5_lines": 49,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401119056-9kc86v.txt": {
+   "l5_lines": 49,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401121652-n2cc5v.txt": {
+   "l5_lines": 110,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796401123362-27ipz6.txt": {
+   "l5_lines": 93,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796404028181-350w0a.txt": {
+   "l5_lines": 61,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796404032434-vmpzb6.txt": {
+   "l5_lines": 117,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796404039091-5na2jy.txt": {
+   "l5_lines": 167,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796404041136-9xqaav.txt": {
+   "l5_lines": 115,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796405174290-nlm763.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796405447926-7vv9o4.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796406279600-gl4s0w.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796409617763-3ejmdx.txt": {
+   "l5_lines": 201,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796410515483-5x82vo.txt": {
+   "l5_lines": 108,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796410517445-p23h1u.txt": {
+   "l5_lines": 108,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796410520171-lx8yio.txt": {
+   "l5_lines": 109,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796410521748-kurzj2.txt": {
+   "l5_lines": 107,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796410523833-pk5bmw.txt": {
+   "l5_lines": 106,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796410526225-yqx785.txt": {
+   "l5_lines": 52,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796411001915-ilikht.txt": {
+   "l5_lines": 86,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796414560148-4slatp.txt": {
+   "l5_lines": 99,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796414562048-3vm2a2.txt": {
+   "l5_lines": 109,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796414564306-qko0oo.txt": {
+   "l5_lines": 109,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796414567881-a58e1j.txt": {
+   "l5_lines": 106,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796414569848-cxnddn.txt": {
+   "l5_lines": 105,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796414571907-hbh47w.txt": {
+   "l5_lines": 78,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796414665245-pgiuqo.txt": {
+   "l5_lines": 1,
+   "new_unique": 1
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796418115658-vhr6q3.txt": {
+   "l5_lines": 2,
+   "new_unique": 1
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796418140765-kyhcoe.txt": {
+   "l5_lines": 64,
+   "new_unique": 37
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796418798958-9qvhd8.txt": {
+   "l5_lines": 139,
+   "new_unique": 139
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796418808803-21rnxz.txt": {
+   "l5_lines": 164,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796418812553-4pr1gp.txt": {
+   "l5_lines": 323,
+   "new_unique": 72
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796418814700-uaid8d.txt": {
+   "l5_lines": 104,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796433230446-p76218.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796435140095-zp10am.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796435416804-l09fiy.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796435644705-hwfvpb.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796436423785-h02ltb.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796438832470-59mrh3.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796474167672-gp2hh0.txt": {
+   "l5_lines": 94,
+   "new_unique": 94
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796474185075-25f8ng.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796474213281-ykq9kx.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796478897905-8kavxw.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796479449614-d9ss6x.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796480220545-2tx398.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796482066539-m03vpo.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796483455477-f1kvw8.txt": {
+   "l5_lines": 119,
+   "new_unique": 119
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796484066542-m94dbd.txt": {
+   "l5_lines": 111,
+   "new_unique": 107
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796484667137-aua3iw.txt": {
+   "l5_lines": 100,
+   "new_unique": 94
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796485268043-2w425q.txt": {
+   "l5_lines": 112,
+   "new_unique": 108
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796485866222-8le7nh.txt": {
+   "l5_lines": 115,
+   "new_unique": 107
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796486465414-q6vi5s.txt": {
+   "l5_lines": 112,
+   "new_unique": 106
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796486471232-hga50b.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796487067168-l4ualf.txt": {
+   "l5_lines": 110,
+   "new_unique": 107
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796487667442-g1odzl.txt": {
+   "l5_lines": 112,
+   "new_unique": 106
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796488267435-vq7tzz.txt": {
+   "l5_lines": 112,
+   "new_unique": 106
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796488866916-ujcb03.txt": {
+   "l5_lines": 117,
+   "new_unique": 109
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796489468291-bsrhje.txt": {
+   "l5_lines": 112,
+   "new_unique": 106
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796490049009-x4fao4.txt": {
+   "l5_lines": 107,
+   "new_unique": 101
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796490768115-y7eyrh.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796490853603-5rctgo.txt": {
+   "l5_lines": 116,
+   "new_unique": 115
+  },
+  "/root/.claude/projects/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/tool-results/mcp-Railway-get-logs-1796491136125-5mzysk.txt": {
+   "l5_lines": 0,
+   "new_unique": 0
+  },
+  "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/settled_old.json": {
+   "l5_lines": 47,
+   "new_unique": 0
+  }
+ },
+ "parse_problems": {
+  "mcp-Railway-get-logs-1796490853603-5rctgo.txt: unparseable L5_BTC5M_REFERENCE body": 1
+ },
+ "n_unique_events": 9698,
+ "n_live_windows": 131,
+ "by_campaign": {
+  "2026-11-21_1420z": {
+   "windows": 1,
+   "with_fill": 1,
+   "settled_recomputed": -0.0408,
+   "ww_any": 0,
+   "partial_armed": 0,
+   "lane_missing": 1,
+   "lane_settled_reported": 0
+  },
+  "2026-11-21_1630z": {
+   "windows": 2,
+   "with_fill": 2,
+   "settled_recomputed": -0.0485,
+   "ww_any": 1,
+   "partial_armed": 0,
+   "lane_missing": 2,
+   "lane_settled_reported": 0
+  },
+  "2026-11-21_1830z": {
+   "windows": 8,
+   "with_fill": 8,
+   "settled_recomputed": -0.0681,
+   "ww_any": 4,
+   "partial_armed": 0,
+   "lane_missing": 8,
+   "lane_settled_reported": 0
+  },
+  "2026-12-03_2005z": {
+   "windows": 2,
+   "with_fill": 2,
+   "settled_recomputed": -0.0438,
+   "ww_any": 1,
+   "partial_armed": 1,
+   "lane_missing": 0,
+   "lane_settled_reported": -0.0438
+  },
+  "2026-12-03_2240z": {
+   "windows": 5,
+   "with_fill": 5,
+   "settled_recomputed": 0.0446,
+   "ww_any": 3,
+   "partial_armed": 0,
+   "lane_missing": 0,
+   "lane_settled_reported": 0.0446
+  },
+  "2026-12-04_0315z": {
+   "windows": 15,
+   "with_fill": 15,
+   "settled_recomputed": 0.0139,
+   "ww_any": 14,
+   "partial_armed": 0,
+   "lane_missing": 0,
+   "lane_settled_reported": 0.0139
+  },
+  "2026-12-04_1405z": {
+   "windows": 2,
+   "with_fill": 1,
+   "settled_recomputed": 0.0124,
+   "ww_any": 1,
+   "partial_armed": 0,
+   "lane_missing": 1,
+   "lane_settled_reported": 0.0124
+  },
+  "2026-12-04_1505z": {
+   "windows": 24,
+   "with_fill": 24,
+   "settled_recomputed": 0.0312,
+   "ww_any": 19,
+   "partial_armed": 0,
+   "lane_missing": 0,
+   "lane_settled_reported": 0.0312
+  },
+  "2026-12-04_1800z": {
+   "windows": 24,
+   "with_fill": 24,
+   "settled_recomputed": -0.0375,
+   "ww_any": 23,
+   "partial_armed": 0,
+   "lane_missing": 0,
+   "lane_settled_reported": -0.0375
+  },
+  "2026-12-05_0230z": {
+   "windows": 24,
+   "with_fill": 24,
+   "settled_recomputed": -0.0536,
+   "ww_any": 22,
+   "partial_armed": 0,
+   "lane_missing": 0,
+   "lane_settled_reported": -0.0536
+  },
+  "2026-12-05_1500z": {
+   "windows": 23,
+   "with_fill": 23,
+   "settled_recomputed": -0.0949,
+   "ww_any": 19,
+   "partial_armed": 0,
+   "lane_missing": 0,
+   "lane_settled_reported": -0.0949
+  },
+  "2026-12-05_1655z": {
+   "windows": 1,
+   "with_fill": 1,
+   "settled_recomputed": -0.0156,
+   "ww_any": 1,
+   "partial_armed": 0,
+   "lane_missing": 0,
+   "lane_settled_reported": -0.0156
+  }
+ },
+ "totals": {
+  "settled_recomputed_all": -0.3007,
+  "lane_reported_all_available": -0.1433,
+  "n_windows_with_lane_value": 119,
+  "settled_recomputed_on_lane_windows": -0.1433,
+  "lane_reported_on_lane_windows": -0.1433,
+  "windows_win_win_any": 108,
+  "windows_win_win_final": 47,
+  "windows_with_fill": 130,
+  "open_p_up_available": 3
+ },
+ "settled_mismatches": [],
+ "inventory_mismatches": [
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-21-1640z",
+   "steps_eq_final": false,
+   "final_eq_lane_reconcile": true
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-12-04-0325z",
+   "steps_eq_final": false,
+   "final_eq_lane_reconcile": true
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-12-04-0400z",
+   "steps_eq_final": false,
+   "final_eq_lane_reconcile": true
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-12-04-0500z",
+   "steps_eq_final": false,
+   "final_eq_lane_reconcile": true
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-12-04-1510z",
+   "steps_eq_final": false,
+   "final_eq_lane_reconcile": true
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-12-04-1530z",
+   "steps_eq_final": false,
+   "final_eq_lane_reconcile": true
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-12-04-1600z",
+   "steps_eq_final": false,
+   "final_eq_lane_reconcile": true
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-12-04-1605z",
+   "steps_eq_final": false,
+   "final_eq_lane_reconcile": true
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-12-04-1635z",
+   "steps_eq_final": false,
+   "final_eq_lane_reconcile": true
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-12-04-1650z",
+   "steps_eq_final": false,
+   "final_eq_lane_reconcile": true
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-12-04-1655z",
+   "steps_eq_final": false,
+   "final_eq_lane_reconcile": true
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-12-04-1930z",
+   "steps_eq_final": false,
+   "final_eq_lane_reconcile": true
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-12-04-1955z",
+   "steps_eq_final": false,
+   "final_eq_lane_reconcile": true
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-12-05-1600z",
+   "steps_eq_final": false,
+   "final_eq_lane_reconcile": true
+  }
+ ],
+ "window_notes": {
+  "cpc-btc-updown-5m-2026-11-21-1640z": [
+   "FILLS_AFTER_LAST_STEP"
+  ],
+  "cpc-btc-updown-5m-2026-12-04-0325z": [
+   "FILLS_AFTER_LAST_STEP"
+  ],
+  "cpc-btc-updown-5m-2026-12-04-0400z": [
+   "FILLS_AFTER_LAST_STEP"
+  ],
+  "cpc-btc-updown-5m-2026-12-04-0500z": [
+   "FILLS_AFTER_LAST_STEP"
+  ],
+  "cpc-btc-updown-5m-2026-12-04-1405z": [
+   "STEP_FILL_PX_NE_VENUE_AVGPX:1"
+  ],
+  "cpc-btc-updown-5m-2026-12-04-1510z": [
+   "FILLS_AFTER_LAST_STEP"
+  ],
+  "cpc-btc-updown-5m-2026-12-04-1530z": [
+   "FILLS_AFTER_LAST_STEP"
+  ],
+  "cpc-btc-updown-5m-2026-12-04-1600z": [
+   "FILLS_AFTER_LAST_STEP"
+  ],
+  "cpc-btc-updown-5m-2026-12-04-1605z": [
+   "FILLS_AFTER_LAST_STEP"
+  ],
+  "cpc-btc-updown-5m-2026-12-04-1635z": [
+   "FILLS_AFTER_LAST_STEP"
+  ],
+  "cpc-btc-updown-5m-2026-12-04-1650z": [
+   "FILLS_AFTER_LAST_STEP"
+  ],
+  "cpc-btc-updown-5m-2026-12-04-1655z": [
+   "FILLS_AFTER_LAST_STEP"
+  ],
+  "cpc-btc-updown-5m-2026-12-04-1930z": [
+   "FILLS_AFTER_LAST_STEP"
+  ],
+  "cpc-btc-updown-5m-2026-12-04-1955z": [
+   "FILLS_AFTER_LAST_STEP"
+  ],
+  "cpc-btc-updown-5m-2026-12-05-1600z": [
+   "FILLS_AFTER_LAST_STEP"
+  ]
+ },
+ "excluded": [
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-1530z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-1535z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-1605z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-1610z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-1615z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-1935z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-1940z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-1945z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-1950z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-1955z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2000z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2005z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2010z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2155z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2200z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2205z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2210z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2215z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2220z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2225z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2230z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2235z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2240z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2245z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2250z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2255z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2300z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2305z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2310z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2315z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2320z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2325z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2330z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2335z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2340z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2345z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-13-2350z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0020z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0025z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0030z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0035z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0040z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0045z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0050z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0055z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0100z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0105z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0110z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0115z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0120z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0125z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0130z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0135z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0140z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0145z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0150z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0155z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0200z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0205z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0210z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0215z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0345z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0350z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0355z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0400z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0405z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0410z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-0415z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-1415z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-1420z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-1425z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-1430z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-1435z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-1440z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-1445z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-1450z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-1455z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-1500z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-1505z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-14-1510z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-15-1840z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-15-1845z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-15-1850z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-15-1855z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-15-1900z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-15-1905z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-15-1915z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-15-1920z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-15-1925z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-15-1930z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-15-1935z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0110z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0115z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0120z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0125z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0130z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0135z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0140z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0145z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0150z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0155z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0200z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0205z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0210z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0215z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0220z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0225z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0230z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0235z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0240z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0245z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0250z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0255z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0300z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0305z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0310z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0315z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0320z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0335z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0340z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0345z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0350z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0355z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0400z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0405z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0410z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0415z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0420z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0425z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0430z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0435z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0440z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0445z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0450z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0455z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0500z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0505z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0510z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0515z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0520z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0525z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0540z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0550z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0555z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0600z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0605z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0610z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0615z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0620z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0625z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0630z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0635z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0640z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0645z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0650z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0655z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-0700z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-1200z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-16-1210z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-17-1500z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-17-1930z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-17-2110z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-20-1705z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-21-0620z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-21-1930z",
+   "reason": "ARMED_REPORT_BUT_NO_STEP_RECORDS",
+   "n_steps": 0
+  }
+ ],
+ "gateway": {
+  "cache": "/tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/opening_study3/gateway_cache.json",
+  "fetched_this_run": 30,
+  "errors": {}
+ }
+}

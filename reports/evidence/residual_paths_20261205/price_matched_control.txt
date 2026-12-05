@@ -1,0 +1,28 @@
+== no_avg_down (price-bucket-matched random control)
+  EARLY    n 33 rule +0.0483  control mean +0.0425 sd 0.0085  rule beats  74% of controls
+  OOS      n 59 rule +0.1048  control mean +0.0679 sd 0.0104  rule beats 100% of controls
+  FRESH    n 14 rule +0.0225  control mean +0.0195 sd 0.0045  rule beats  72% of controls
+  AB       n 24 rule +0.0612  control mean +0.0418 sd 0.0063  rule beats 100% of controls
+  CURRENT  n 97 rule +0.1885  control mean +0.1292 sd 0.0128  rule beats 100% of controls
+  ALL      n130 rule +0.2368  control mean +0.1717 sd 0.0151  rule beats 100% of controls
+== no_avg_down_2c (price-bucket-matched random control)
+  EARLY    n 33 rule +0.0330  control mean +0.0430 sd 0.0067  rule beats   6% of controls
+  OOS      n 59 rule +0.1241  control mean +0.0843 sd 0.0085  rule beats 100% of controls
+  FRESH    n 14 rule +0.0139  control mean +0.0228 sd 0.0023  rule beats   0% of controls
+  AB       n 24 rule +0.0848  control mean +0.0705 sd 0.0055  rule beats 100% of controls
+  CURRENT  n 97 rule +0.2228  control mean +0.1776 sd 0.0096  rule beats 100% of controls
+  ALL      n130 rule +0.2558  control mean +0.2206 sd 0.0119  rule beats 100% of controls
+== no_avg_down_2c+lock (price-bucket-matched random control)
+  EARLY    n 33 rule +0.0362  control mean +0.0452 sd 0.0070  rule beats  10% of controls
+  OOS      n 59 rule +0.1012  control mean +0.0598 sd 0.0123  rule beats 100% of controls
+  FRESH    n 14 rule +0.0143  control mean +0.0159 sd 0.0011  rule beats   7% of controls
+  AB       n 24 rule +0.0509  control mean +0.0421 sd 0.0064  rule beats  90% of controls
+  CURRENT  n 97 rule +0.1664  control mean +0.1178 sd 0.0140  rule beats 100% of controls
+  ALL      n130 rule +0.2026  control mean +0.1630 sd 0.0152  rule beats 100% of controls
+== no_avg_down+lock (price-bucket-matched random control)
+  EARLY    n 33 rule +0.0441  control mean +0.0369 sd 0.0094  rule beats  77% of controls
+  OOS      n 59 rule +0.0890  control mean +0.0363 sd 0.0087  rule beats 100% of controls
+  FRESH    n 14 rule +0.0219  control mean +0.0113 sd 0.0041  rule beats 100% of controls
+  AB       n 24 rule +0.0291  control mean +0.0133 sd 0.0059  rule beats 100% of controls
+  CURRENT  n 97 rule +0.1400  control mean +0.0609 sd 0.0107  rule beats 100% of controls
+  ALL      n130 rule +0.1841  control mean +0.0977 sd 0.0133  rule beats 100% of controls
