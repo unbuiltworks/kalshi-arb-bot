@@ -1,0 +1,33 @@
+{
+  "source": "Railway deploy logs (read-only get-logs), project arb-ev-wallet-shadow, service pmus-spring-l5-probe (d84d9a68), deployment 4ea51db3; line tag PMUS_TWO_SIDED; the engine reads the venue's authenticated /v1/incentives/earnings and /v1/portfolio/activities. Excerpted fields only; no credentials are in these lines.",
+  "pulled_utc": "2026-12-05T21:4xZ",
+  "REWARD_CHECK": {
+    "t": "2026-12-05T21:14:18.806660+00:00",
+    "endpoint": "/v1/incentives/earnings",
+    "rows": 220,
+    "credited_usd": "25.10",
+    "accrued_not_credited_usd": "5.05",
+    "by_status": {"PAID": {"n": 127, "usd": "25.10"}, "SKIPPED": {"n": 93, "usd": "5.05"}},
+    "by_program": {"liquidityProgram": 220},
+    "rows_on_our_markets": 116,
+    "latest_PAID_row": {"marketSlug": "aec-atpdb-alvvalflores-alvesperez-2026-11-26", "date": "2026-11-26", "reward": 0.30, "status": "PAID"},
+    "latest_row_any_status": {"marketSlug": "aec-cs2-nti-dnt-2026-12-01", "date": "2026-12-01", "reward": 0.02, "status": "SKIPPED"},
+    "rows_dated_after_2026-11-26": "all SKIPPED (e.g. 27 Nov atpdb x5, setkameua x6, wtadb; 29-30 Nov setkamecz, nhl, sea; 1 Dec cs2, astatc-nba)",
+    "label": "venue /v1/incentives/earnings; ONLY credited_usd is money"
+  },
+  "ACCOUNT_AUDIT": {
+    "t": "2026-12-05T21:17:07.854402+00:00",
+    "since": "2026-11-14T15:30:00Z",
+    "5_fees_charged_usd": "4.3600",
+    "5_rebates_credited_usd": "0",
+    "7_settled_realized_usd": "-58.0947",
+    "label": "venue rows only; rewards are separate (REWARD_CHECK)"
+  },
+  "other_services_checked": {
+    "l5-pmus-live (87f1834e)": "no REWARD_CHECK lines in retained logs since 26 Nov (now a BTC15m shadow controller)",
+    "pmus-readonly-recovery (247304c7)": "no REWARD/earnings/incentive lines",
+    "pmus-q1-executor (fbd8eab5)": "no REWARD_CHECK lines (deployment SKIPPED)",
+    "l5-btc5m-live (09271601)": "SESSION_REPORT rebates_credited_usd null; order makerCommissionsBasisPoints 0 (sample 15:25Z)"
+  },
+  "conclusion": "No liquidity reward and no rebate credited since 26 Nov. No new venue-computed reward row on our markets since 1 Dec (we have not rested sports quotes since), so kappa cannot be refitted; it is carried over unchanged."
+}

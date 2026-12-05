@@ -1,0 +1,2578 @@
+{
+"fetched_utc": "2026-12-05T21:49:46.664736+00:00",
+"source": "keyless GET gateway.polymarket.us/v1/markets/{slug}/bbo",
+"markets": {
+"aec-atp-carzar-nickic-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.4100",
+"bestAsk": "0.4200",
+"err": null
+},
+"aec-atp-facmen-valabo-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-atp-felalv-stekoz-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.3100",
+"bestAsk": "0.3200",
+"err": null
+},
+"aec-atpdb-ariascarou-dickersarsan-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.8000",
+"bestAsk": "0.8100",
+"err": null
+},
+"aec-itfme-hughas-micbra-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-itfme-jammac-garjoh-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-itfme-joabon-nicoli-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.3500",
+"bestAsk": "0.3600",
+"err": null
+},
+"aec-itfme-laspoe-giabru-2026-12-05": {
+"state": "MARKET_STATE_CLOSED",
+"settlementPx": "0.9900",
+"bestBid": "0.9900",
+"bestAsk": null,
+"err": null
+},
+"aec-itfme-lorboc-gonzei-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-itfme-matdom-ivagak-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.6300",
+"bestAsk": "0.7300",
+"err": null
+},
+"aec-itfme-mickro-basmal-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-itfme-noalop-gabcri-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-itfme-raftos-niczan-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.4700",
+"bestAsk": "0.4800",
+"err": null
+},
+"aec-itfwo-hancha-vichu-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-itfwo-lucmoy-isaagu-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamecz-cmimar-moupav-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamecz-cubmil-cmimar-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamecz-cubmil-holmar-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamecz-cubmil-moupav-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamecz-holmar-cmimar-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamecz-holmar-moupav-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamecz-honvla-bertad-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamecz-honvla-stolud-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamecz-kubfil-bertad-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamecz-kubfil-honvla-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamecz-kubfil-stolud-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamecz-stolud-bertad-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamemd-chevic-ghifio-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamemd-chevic-sirvea-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamemd-iasvic-dirvit-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamemd-iskchr-ghifio-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.5100",
+"bestAsk": "0.5300",
+"err": null
+},
+"aec-setkamemd-iskchr-sirvea-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamemd-marant-mitana-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamemd-marant-petste-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamemd-petste-mitana-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamemd-ratmih-mocdav-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamemd-schser-turmax-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamemd-sivser-marant-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamemd-sivser-petste-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamemd-turmax-mocdav-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkamemd-ungmax-beldan-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-bolole-kulole-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-deikyr-holevh-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-dunvol-lanand-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-hreiur-voryar-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-konrom-slovik-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-kormyk-lanand-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-kovana-lipole-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-krayar-shmyur-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-kulole-kormyk-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-marand-zaiboh-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-masyev-rezrom-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-masyev-tuzole-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-mosvas-fasiva-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.4200",
+"bestAsk": "0.4300",
+"err": null
+},
+"aec-setkameua-napole-hairus-2026-12-05-dh2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-nebdmy-pysyev-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-necvad-krayar-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-plivol-hairus-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-potmyk-malden-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-pysyev-cherom-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-rezrom-cherom-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-rezrom-nebdmy-2026-12-05-dh2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-senmyk-bolole-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-shmyur-plivol-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-skoyev-tiumak-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-solser-lipole-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-tuzole-cherom-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-tuzole-pysyev-2026-12-05-dh2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-tymole-kovana-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkameua-zaiboh-tymole-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkawoua-gormar-gorann-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkawoua-ivcole-gormar-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkawoua-laphan-ivcole-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkawoua-shevik-laphan-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkawoua-shevik-volana-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-setkawoua-volana-gorann-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-biaric-salary-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-deaboy-ghiott-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-deval-fraped-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-folnoa-lanman-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-gaemar-sanlil-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-gilari-gilbla-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-goetay-monemm-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-gowsan-wolkin-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-hamzoe-youeku-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.7500",
+"bestAsk": "0.7600",
+"err": null
+},
+"aec-utr-hatyul-zhujul-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-hegthe-malric-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-jarnic-carluc-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-kalale-palluk-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-leshen-batlin-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-lesjor-crofra-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-lovest-ogujaq-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.1000",
+"bestAsk": "0.1200",
+"err": null
+},
+"aec-utr-mafang-lopeze-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-makmar-ichazu-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.9300",
+"bestAsk": "0.9400",
+"err": null
+},
+"aec-utr-mosdev-gupsaa-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.7100",
+"bestAsk": "0.7200",
+"err": null
+},
+"aec-utr-perann-voldar-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.9200",
+"bestAsk": "0.9400",
+"err": null
+},
+"aec-utr-tikmak-corrya-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-utr-welcol-palari-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-wta-clabur-teokos-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-wta-darsem-anazol-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-wtadb-kulambstrakh-pigosssemeni-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-cmimar-moupav-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-cmimar-moupav-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-cmimar-moupav-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-cubmil-cmimar-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-cubmil-cmimar-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-cubmil-holmar-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-cubmil-holmar-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-cubmil-holmar-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-cubmil-moupav-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-cubmil-moupav-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-cubmil-moupav-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-holmar-cmimar-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-holmar-cmimar-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-holmar-cmimar-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-holmar-moupav-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-holmar-moupav-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-honvla-bertad-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-honvla-bertad-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-honvla-bertad-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-honvla-stolud-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-honvla-stolud-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-kubfil-bertad-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-kubfil-bertad-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-kubfil-bertad-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-kubfil-honvla-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-kubfil-honvla-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-kubfil-stolud-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-kubfil-stolud-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-stolud-bertad-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-stolud-bertad-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamecz-stolud-bertad-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-chevic-ghifio-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-chevic-ghifio-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-chevic-sirvea-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-chevic-sirvea-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-iasvic-dirvit-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-iskchr-ghifio-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-iskchr-ghifio-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-iskchr-sirvea-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-iskchr-sirvea-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-iskchr-sirvea-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-marant-mitana-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-marant-mitana-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-marant-mitana-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-marant-petste-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-petste-mitana-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-petste-mitana-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-petste-mitana-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-ratmih-mocdav-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-ratmih-mocdav-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-schser-turmax-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-schser-turmax-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-schser-turmax-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-sivser-marant-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-sivser-marant-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-sivser-marant-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-sivser-petste-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-sivser-petste-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-ungmax-beldan-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkamemd-ungmax-beldan-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-bolole-kulole-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-bolole-kulole-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-deikyr-holevh-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-deikyr-holevh-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-deikyr-holevh-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-dunvol-lanand-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-dunvol-lanand-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-hreiur-voryar-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-hreiur-voryar-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-konrom-slovik-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-konrom-slovik-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-kormyk-lanand-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-kormyk-lanand-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-kormyk-lanand-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-kovana-lipole-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-kovana-lipole-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-kovana-lipole-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-krayar-shmyur-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-krayar-shmyur-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-kulole-kormyk-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-kulole-kormyk-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-kulole-kormyk-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-marand-zaiboh-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-marand-zaiboh-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-masyev-rezrom-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-masyev-rezrom-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-masyev-tuzole-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-masyev-tuzole-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-mosvas-fasiva-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-mosvas-fasiva-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-mosvas-fasiva-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-napole-hairus-2026-12-05-dh2-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-napole-hairus-2026-12-05-dh2-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-napole-hairus-2026-12-05-dh2-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-nebdmy-pysyev-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-nebdmy-pysyev-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-necvad-krayar-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-necvad-krayar-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-necvad-krayar-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-plivol-hairus-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-plivol-hairus-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-plivol-hairus-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-potmyk-malden-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-potmyk-malden-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-pysyev-cherom-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-pysyev-cherom-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-rezrom-cherom-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-rezrom-cherom-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-rezrom-cherom-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-rezrom-nebdmy-2026-12-05-dh2-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-rezrom-nebdmy-2026-12-05-dh2-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-senmyk-bolole-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-senmyk-bolole-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-shmyur-plivol-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-shmyur-plivol-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-skoyev-tiumak-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-skoyev-tiumak-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-skoyev-tiumak-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-solser-lipole-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-solser-lipole-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-solser-lipole-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-tuzole-cherom-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-tuzole-cherom-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-tuzole-cherom-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-tuzole-pysyev-2026-12-05-dh2-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-tuzole-pysyev-2026-12-05-dh2-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-tymole-kovana-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-tymole-kovana-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-zaiboh-tymole-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkameua-zaiboh-tymole-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-gormar-gorann-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-gormar-gorann-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-ivcole-gormar-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-ivcole-gormar-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-laphan-ivcole-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-laphan-ivcole-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-laphan-ivcole-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-shevik-laphan-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-shevik-laphan-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-shevik-laphan-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-shevik-volana-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-shevik-volana-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-volana-gorann-2026-12-05-sw1": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-volana-gorann-2026-12-05-sw2": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"astatc-setkawoua-volana-gorann-2026-12-05-sw3": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-cmimar-moupav-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-cmimar-moupav-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-cubmil-cmimar-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-cubmil-cmimar-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-cubmil-holmar-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-cubmil-holmar-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-cubmil-moupav-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-cubmil-moupav-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-holmar-cmimar-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-holmar-cmimar-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-holmar-moupav-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-holmar-moupav-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-honvla-bertad-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-honvla-bertad-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-honvla-stolud-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-honvla-stolud-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-kubfil-bertad-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-kubfil-bertad-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-kubfil-honvla-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-kubfil-honvla-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-kubfil-stolud-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-kubfil-stolud-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-stolud-bertad-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamecz-stolud-bertad-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-chevic-ghifio-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-chevic-ghifio-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-chevic-sirvea-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-chevic-sirvea-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-iasvic-dirvit-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-iasvic-dirvit-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-iskchr-ghifio-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.9900",
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-iskchr-ghifio-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.9900",
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-iskchr-sirvea-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-iskchr-sirvea-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-marant-mitana-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-marant-mitana-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-marant-petste-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-marant-petste-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-petste-mitana-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-petste-mitana-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-ratmih-mocdav-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-ratmih-mocdav-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-schser-turmax-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-schser-turmax-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-sivser-marant-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-sivser-marant-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-sivser-petste-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-sivser-petste-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-turmax-mocdav-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-ungmax-beldan-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkamemd-ungmax-beldan-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-bolole-kulole-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-bolole-kulole-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-deikyr-holevh-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-deikyr-holevh-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-dunvol-lanand-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-dunvol-lanand-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-hreiur-voryar-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-hreiur-voryar-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-konrom-slovik-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-konrom-slovik-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-kormyk-lanand-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-kormyk-lanand-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-kovana-lipole-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-kovana-lipole-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-krayar-shmyur-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-krayar-shmyur-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-kulole-kormyk-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-kulole-kormyk-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-marand-zaiboh-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-marand-zaiboh-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-masyev-rezrom-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-masyev-rezrom-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-masyev-tuzole-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-masyev-tuzole-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-mosvas-fasiva-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.9900",
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-mosvas-fasiva-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null,
+"bestBid": "0.9900",
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-napole-hairus-2026-12-05-dh2-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-napole-hairus-2026-12-05-dh2-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-nebdmy-pysyev-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-nebdmy-pysyev-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-necvad-krayar-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-necvad-krayar-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-plivol-hairus-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-plivol-hairus-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-potmyk-malden-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-potmyk-malden-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-pysyev-cherom-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-pysyev-cherom-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-rezrom-cherom-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-rezrom-cherom-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-rezrom-nebdmy-2026-12-05-dh2-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-rezrom-nebdmy-2026-12-05-dh2-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-senmyk-bolole-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-senmyk-bolole-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-shmyur-plivol-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-shmyur-plivol-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-skoyev-tiumak-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-skoyev-tiumak-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-solser-lipole-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-solser-lipole-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-tuzole-cherom-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-tuzole-cherom-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-tuzole-pysyev-2026-12-05-dh2-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-tuzole-pysyev-2026-12-05-dh2-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-tymole-kovana-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-tymole-kovana-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-zaiboh-tymole-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkameua-zaiboh-tymole-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkawoua-gormar-gorann-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkawoua-gormar-gorann-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkawoua-ivcole-gormar-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkawoua-ivcole-gormar-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkawoua-laphan-ivcole-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkawoua-laphan-ivcole-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkawoua-shevik-laphan-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkawoua-shevik-laphan-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkawoua-shevik-volana-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkawoua-shevik-volana-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkawoua-volana-gorann-2026-12-05-st-3pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"tsc-setkawoua-volana-gorann-2026-12-05-st-4pt5": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+}
+},
+"fetched_end_utc": "2026-12-05T21:56:01.201635+00:00",
+"refetched_open_utc": "2026-12-05T22:00:56.367563+00:00",
+"note": "settle_A (21:49-21:56Z, all 367 tape slugs) with the 26 then-open slugs re-fetched at refetched_open_utc"
+}
