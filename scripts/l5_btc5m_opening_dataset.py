@@ -475,7 +475,15 @@ def build_window(mk: str, d: Dict[str, Any], gw: Gateway, mws_pnl, live_settled,
                 notes.append("BAD_PLACED_ENTRY")
         for c in b.get("cancelled") or []:
             stepped_cancel_ids.add(c if isinstance(c, str) else str(c))
-        for f in b.get("fills") or []:
+        def _vt(f):
+            try:
+                t_ = (vorders.get(f[3]) or {}).get("t_last")
+            except (IndexError, TypeError):
+                t_ = None
+            return 1e9 if t_ is None else t_
+        # within one STEP, apply fills in venue-time order (STEP lists are
+        # not guaranteed chronological)
+        for f in sorted(b.get("fills") or [], key=_vt):
             try:
                 side, q, px, oid = f[0], dd(f[1]), dd(f[2]), f[3]
             except (IndexError, TypeError):
