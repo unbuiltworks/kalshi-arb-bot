@@ -1,0 +1,212 @@
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index a12b484f2..a23c3757e 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -1062,2 +1062,75 @@ def straddle_trajectory_lock_min_usd() -> Decimal:
+ 
++STRADDLE_NO_AVG_DOWN_TOL_ENV = "L5_BTC5M_STRADDLE_NO_AVG_DOWN_TOL"
++NO_AVG_DOWN_TOL_MAX = D("0.10")
++
++
++def straddle_no_avg_down_tol() -> Optional[Decimal]:
++    """`Params.straddle_no_avg_down_tol`. UNSET (or empty) is None: the
++    guard is off and nothing changes. A value in [0, 0.10] is the
++    tolerance. Set but unreadable or out of range is 0, the STRICTEST
++    reading (never "off" because a value was mistyped)."""
++    raw = (os.environ.get(STRADDLE_NO_AVG_DOWN_TOL_ENV) or "").strip()
++    if not raw:
++        return None
++    try:
++        v = D(raw)
++    except Exception:                                  # noqa: BLE001
++        return D("0")
++    if not v.is_finite() or v < 0 or v > NO_AVG_DOWN_TOL_MAX:
++        return D("0")
++    return v
++
++
++STRADDLE_EXTEND_CUTOFF_ENV = "L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S"
++LATE_EXTEND_CUTOFF_MAX_S = 300.0
++
++
++def straddle_extend_cutoff_s() -> Optional[float]:
++    """`Params.straddle_extend_cutoff_s`. UNSET (or empty) is None:
++    the cutoff is off and nothing changes. A number of seconds in
++    [0, 300] is the cutoff. Set but unreadable or out of range is 0, the
++    STRICTEST reading: completion-only for the whole window (never "off"
++    because a value was mistyped)."""
++    raw = (os.environ.get(STRADDLE_EXTEND_CUTOFF_ENV) or "").strip()
++    if not raw:
++        return None
++    try:
++        v = float(raw)
++    except ValueError:
++        return 0.0
++    if not (v == v) or v < 0 or v > LATE_EXTEND_CUTOFF_MAX_S:
++        return 0.0
++    return v
++
++
++COMPLETION_DEPTH_ENV = "L5_BTC5M_STRADDLE_COMPLETION_MAX_DEPTH_TICKS"
++COMPLETION_DEPTH_MAX_TICKS = 99
++
++
++def straddle_completion_max_depth_ticks() -> Optional[int]:
++    """`Params.straddle_completion_max_depth_ticks`. UNSET (or empty) is
++    None: off, nothing changes. An integer in [0, 99] is the cap. Set but
++    unreadable or out of range is 0, the strictest reading (no deficit-side
++    buy below that side's bid), never "off"."""
++    raw = (os.environ.get(COMPLETION_DEPTH_ENV) or "").strip()
++    if not raw:
++        return None
++    try:
++        v = int(raw)
++    except ValueError:
++        return 0
++    if v < 0 or v > COMPLETION_DEPTH_MAX_TICKS:
++        return 0
++    return v
++
++
++ACTION_EVAL_ENV = "L5_BTC5M_ACTION_EVAL"
++
++
++def action_eval_on() -> bool:
++    """`Params.action_eval`: True only for the exact spelling SHADOW. It is
++    evaluation only (a report field); it never changes an order."""
++    return (os.environ.get(ACTION_EVAL_ENV) or "").strip() == "SHADOW"
++
++
+ def _slug_window_index(market: Any) -> Optional[int]:
+@@ -1081,2 +1154,32 @@ def _slug_window_index(market: Any) -> Optional[int]:
+ 
++STRADDLE_NO_AVG_DOWN_ARM_ENV = "L5_BTC5M_STRADDLE_NO_AVG_DOWN_ARM"
++
++
++def no_avg_down_arm(market: Any) -> Dict[str, Any]:
++    """PRE-REGISTERED A/B ASSIGNMENT for the no-averaging-down guard.
++
++    Only when the guard is configured (`L5_BTC5M_STRADDLE_NO_AVG_DOWN_TOL`
++    set) AND L5_BTC5M_STRADDLE_NO_AVG_DOWN_ARM is exactly ALTERNATE. The
++    arm is a pure function of the window in the market slug, like
++    `lock_grow_arm`: 5-minute window index since 00:00Z, odd -> G (guard
++    ON), even -> C (control, guard OFF). An unparseable slug is arm C: the
++    experiment can only ever fall back to the unchanged live rule. Without
++    ALTERNATE a configured guard is on in every window. The anchor is
++    recorded in both arms (a ledger field only), so a window's arm never
++    depends on what the previous window recorded."""
++    tol = straddle_no_avg_down_tol()
++    if tol is None:
++        return {"mode": "OFF", "arm": None, "on": False}
++    mode = (os.environ.get(STRADDLE_NO_AVG_DOWN_ARM_ENV) or "").strip()
++    if mode != "ALTERNATE":
++        return {"mode": "ON", "arm": "G", "on": True, "tol": str(tol)}
++    idx = _slug_window_index(market)
++    if idx is None:
++        return {"mode": "ALTERNATE", "arm": "C", "on": False,
++                "tol": str(tol), "why": "SLUG_UNPARSEABLE"}
++    on = idx % 2 == 1
++    return {"mode": "ALTERNATE", "arm": "G" if on else "C", "on": on,
++            "tol": str(tol), "window_index": idx}
++
++
+ def lock_grow_arm(market: Any) -> Dict[str, Any]:
+@@ -2413,2 +2516,37 @@ class Btc5mExecutor:
+ 
++    def last_fill_px(self, market: str) -> Dict[str, Decimal]:
++        """{side: our last fill price} for one market, from the ledger's
++        inventory legs (recorded at every booked fill while the guard is
++        configured, and persisted with the ledger, so it survives a
++        restart unchanged).
++
++        RECONSTRUCTED, STRICTER, WHEN ABSENT. A side we hold whose leg has
++        no readable `last_px` (fills booked before the guard was configured,
++        or a ledger written by an older build) gets the HIGHEST average fill
++        price among our filled orders on that side in this market: never
++        below the true last fill, so the guard can only be stricter. A side
++        with no filled order is absent; the controller then treats a held
++        side with no anchor as completion-only."""
++        out: Dict[str, Decimal] = {}
++        legs = self._ledger["inventory"].get(market) or {}
++        for side in C.SIDES:
++            leg = legs.get(side) or {}
++            v = _dec(leg.get("last_px"))
++            if v is not None and v.is_finite() and v > 0:
++                out[side] = v
++                continue
++            best = None
++            for r in self._ledger["orders"].values():
++                if r.get("market") != market or r.get("side") != side:
++                    continue
++                q, c = _dec(r.get("filled_qty")), _dec(r.get("filled_cost"))
++                if q is None or c is None or not q > 0:
++                    continue
++                px = c / q
++                if px.is_finite() and px > 0 and (best is None or px > best):
++                    best = px
++            if best is not None:
++                out[side] = best
++        return out
++
+     def fees_paid(self, market: str) -> Dict[str, Decimal]:
+@@ -3077,2 +3215,7 @@ class Btc5mExecutor:
+             leg["cost"] = _s(D(leg["cost"]) + cost)
++            #: the no-averaging-down anchor: OUR last fill price on this
++            #: side. Written only while the guard is configured, so an
++            #: unset guard leaves the ledger byte-identical.
++            if straddle_no_avg_down_tol() is not None:
++                leg["last_px"] = _s(price)
+             fills.append({"client_order_id": coid, "venue_order_id": vid,
+@@ -3763,2 +3906,8 @@ class Btc5mExecutor:
+                             straddle_trajectory_lock_min_usd()),
++                        straddle_no_avg_down_tol=straddle_no_avg_down_tol(),
++                        straddle_extend_cutoff_s=(
++                            straddle_extend_cutoff_s()),
++                        action_eval=action_eval_on(),
++                        straddle_completion_max_depth_ticks=(
++                            straddle_completion_max_depth_ticks()),
+                         straddle_stop_adding_below_cost=(
+@@ -4030,2 +4179,9 @@ class Btc5mExecutor:
+                     straddle_trajectory_lock_preserve=_lg["on"]))
++            #: NO-AVERAGING-DOWN A/B: likewise decided by the window alone.
++            _nv = no_avg_down_arm(market)
++            if _nv["mode"] == "ALTERNATE" and not _nv["on"]:
++                _params = type(_params)(**dict(
++                    vars(_params), straddle_no_avg_down_tol=None))
++            if _nv["mode"] != "OFF":
++                report["no_avg_down_arm"] = dict(_nv)
+             if _lg["mode"] != "OFF":
+@@ -4077,2 +4233,6 @@ class Btc5mExecutor:
+                     if _params.straddle_recovery_mode != C.RECOVERY_OFF
++                    else None),
++                last_fill_px=(
++                    self.last_fill_px(market)
++                    if _params.straddle_no_avg_down_tol is not None
+                     else None))
+@@ -4097,2 +4257,26 @@ class Btc5mExecutor:
+                 "side_refusals": _se.get("side_refusals")}
++            #: present only while the no-averaging-down guard is on
++            if isinstance(_se.get("no_avg_down"), Mapping):
++                report["sizing_eval"]["no_avg_down"] = {
++                    k: v for k, v in _se["no_avg_down"].items()
++                    if not str(k).startswith("_")}
++            #: present only while the action evaluation is on: a compact
++            #: summary, so the STEP log stays small
++            if isinstance(_se.get("action_eval"), Mapping):
++                _a = _se["action_eval"]
++                report["action_eval"] = {
++                    k: _a.get(k) for k in (
++                        "fair", "worst_before", "best", "best_guarantee",
++                        "lock_growing", "hard_blocked_guarantee",
++                        "n_candidates", "n_positive", "blocked_positive",
++                        "why", "error") if k in _a}
++                report["action_eval"]["top"] = list(_a.get("top") or [])[:3]
++            #: present only while the late-extension cutoff is configured
++            if isinstance(_se.get("completion_depth_cap"), Mapping):
++                report["sizing_eval"]["completion_depth_cap"] = dict(
++                    _se["completion_depth_cap"])
++            if isinstance(_se.get("late_extend_cutoff"), Mapping):
++                report["sizing_eval"]["late_extend_cutoff"] = {
++                    k: v for k, v in _se["late_extend_cutoff"].items()
++                    if not str(k).startswith("_")}
+         #: THE MISSED OPPORTUNITIES, which were being thrown away.

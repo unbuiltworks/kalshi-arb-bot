@@ -1,0 +1,10 @@
+decide() wall time per call, 12,000 random states (scripts/l5_btc5m_eval/release/parity_driver.py), this container:
+par_3e261e46e R2             p50 0.15 p90 0.24 p99 0.35 max 1.79 ms   (deployed)
+par_084fbd031 R2             p50 0.12 p90 0.18 p99 0.29 max 24.36 ms
+par_084fbd031 R2_GUARD       p50 0.14 p90 0.22 p99 0.34 max 2.16 ms
+par_8f2cbe6f6 R2             p50 0.11 p90 0.16 p99 0.25 max 1.76 ms   (release, new options unset)
+par_8f2cbe6f6 R2_NEWOFF      p50 0.11 p90 0.16 p99 0.26 max 0.48 ms
+par_8f2cbe6f6 R2_GUARD       p50 0.16 p90 0.25 p99 0.37 max 3.73 ms
+par_8f2cbe6f6 R2_GUARD_EVAL  p50 2.21 p90 3.90 p99 6.84 max 17.41 ms  (campaign arm G with evaluator recording)
+par_8f2cbe6f6 R2_EVAL        p50 2.32 p90 5.14 p99 9.51 max 18.55 ms  (campaign arm C with evaluator recording)
+Step cadence on the live lane is ~5-7 s; the evaluator adds <= ~19 ms worst case (0.3% of a step).

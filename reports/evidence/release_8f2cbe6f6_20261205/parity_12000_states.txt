@@ -1,0 +1,23 @@
+deployed 3e261e46e R2  vs  release 8f2cbe6f6 R2 (new options unset) 12000 states | identical 12000 | differ 0
+release R2 (defaults)  vs  release R2 with new options explicitly OFF 12000 states | identical 12000 | differ 0
+084fbd031 R2  vs  release R2                                   12000 states | identical 12000 | differ 0
+084fbd031 guard (tol 0)  vs  release guard (tol 0)             12000 states | identical 12000 | differ 0
+release guard  vs  release guard + evaluator (action_eval key removed) 12000 states | identical 12000 | differ 0
+release R2  vs  release R2 + evaluator (action_eval key removed) 12000 states | identical 12000 | differ 0
+release R2  vs  release guard (EXPECTED to differ: the A/B effect) 12000 states | identical     0 | differ 12000  first idx [0, 1, 2, 3, 4]
+evaluator present in 12000/12000 R2_EVAL outputs; errors reported: 0
+coverage (deployed R2): 8239 states place an order, 6399 cancel; top outcomes:
+    6655  ('OPEN_FAVORITE', 'STRADDLE_RESTING')
+    1976  ('OPEN_FAVORITE', 'REQUOTE_CANCEL_PENDING')
+    1714  ('OPEN_FAVORITE', 'UNMATCHED_CEILING')
+     778  ('OPEN_FAVORITE', 'ENTRY_WINDOW_CLOSED')
+     663  ('HOLD_OR_SKIP', 'ENTRY_WINDOW_CLOSED')
+     115  ('HOLD_OR_SKIP', 'UNMATCHED_CEILING')
+      35  ('OPEN_FAVORITE', 'WINDOW_LOSS_CEILING')
+      21  ('HOLD_OR_SKIP', 'WINDOW_LOSS_CEILING')
+      20  ('OPEN_FAVORITE', 'SIDE_CAP_REACHED')
+      11  ('HOLD_OR_SKIP', 'PAIR_COST_ABOVE_CAP')
+      10  ('OPEN_FAVORITE', 'PAIR_COST_ABOVE_CAP')
+       2  ('HOLD_OR_SKIP', 'SIDE_CAP_REACHED')
+release R2  vs  release guard, ORDERS only (the A/B effect)    12000 states | identical  5624 | differ 6376  first idx [0, 1, 2, 3, 5]
+evaluation keys the guard adds: {'no_avg_down': 12000}
