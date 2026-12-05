@@ -202,7 +202,7 @@ The change is on a local branch, `l5-btc5m-no-avg-down`, commit recorded in the 
   - the env parser;
   - ledger anchor written only when configured and surviving a restart.
 
-  Regression results are in `regression.txt` in the evidence folder.
+  Regression (`pytest -k btc5m`): 2567/2567 pass on base, 2589/2589 on the candidate (the +22 are the new tests), 0 failures. See `regression.txt` in the evidence folder.
 
 **Proposed configuration for any future campaign** (not requested here): the R2 lock-and-grow set plus `L5_BTC5M_STRADDLE_NO_AVG_DOWN_TOL=0`. The out-of-sample test would be a pre-registered alternating A/B (guard ON/OFF, lock-and-grow ON in both) with acceptance on settled P&L against the price-matched control. It needs separate owner authorization.
 

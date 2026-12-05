@@ -1,0 +1,3 @@
+pytest tests/ -k btc5m (2026-12-05)
+base 3e261e46e (wt-recovery):      2567 passed, 22051 deselected in 126.23s (0:02:06)
+candidate 0038471420 (wt-navd):    2589 passed, 22051 deselected in 124.19s (0:02:04)
