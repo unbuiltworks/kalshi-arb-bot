@@ -1,0 +1,397 @@
+{
+ "central|actual|market|q10": {
+  "rows": 63,
+  "forecast_usd": 12.357560304973168,
+  "venue_computed_usd": 15.19,
+  "venue_paid_usd": 14.709999999999999,
+  "aggregate_ratio": 1.2292070299577618,
+  "log10_ratio_p10": -0.2087619618868026,
+  "log10_ratio_p25": 0.07210015909564821,
+  "log10_ratio_median": 0.3010299956639812,
+  "log10_ratio_p75": 0.7781512503836436,
+  "log10_ratio_p90": 1.073423179248282,
+  "median_abs_log10_error": 0.46528146148673577,
+  "within_2x": 0.4603174603174603,
+  "within_3x": 0.5238095238095238,
+  "label": "forecast = EXPECTED; venue = ACTUAL computed rows (only PAID is money)",
+  "boot_market": {
+   "ratio": 1.229207029957761,
+   "lo90": 0.6074092631952351,
+   "hi90": 3.1269096761985518,
+   "clusters": 63,
+   "n_boot": 4000
+  },
+  "boot_day": {
+   "ratio": 1.229207029957761,
+   "lo90": 0.5606958830769045,
+   "hi90": 3.261250478978691,
+   "clusters": 5,
+   "n_boot": 4000
+  },
+  "day_groups_forecast": {
+   "2026-11-14": {
+    "usd": 3.042226768436705,
+    "payable_usd": 3.042226768436705,
+    "status_expected": "PAID"
+   },
+   "2026-11-15": {
+    "usd": 6.258578000360754,
+    "payable_usd": 6.258578000360754,
+    "status_expected": "PAID"
+   },
+   "2026-11-16": {
+    "usd": 0.21780952193917816,
+    "payable_usd": 0.0,
+    "status_expected": "SKIPPED"
+   },
+   "2026-11-17": {
+    "usd": 0.19254478642716166,
+    "payable_usd": 0.0,
+    "status_expected": "SKIPPED"
+   },
+   "2026-11-18": {
+    "usd": 2.6464012278093687,
+    "payable_usd": 2.6464012278093687,
+    "status_expected": "PAID"
+   }
+  },
+  "day_groups_venue_rows_covered": {
+   "2026-11-14": 2.1,
+   "2026-11-15": 2.939999999999999,
+   "2026-11-16": 1.1300000000000001,
+   "2026-11-18": 8.54,
+   "2026-11-17": 0.48000000000000004
+  }
+ },
+ "lower|actual|market|q10": {
+  "rows": 63,
+  "forecast_usd": 12.355749290404503,
+  "venue_computed_usd": 15.19,
+  "venue_paid_usd": 14.709999999999999,
+  "aggregate_ratio": 1.2293871980549638,
+  "log10_ratio_p10": -0.20826322051835514,
+  "log10_ratio_p25": 0.07214124947315448,
+  "log10_ratio_median": 0.3010299956639812,
+  "log10_ratio_p75": 0.7781512503836436,
+  "log10_ratio_p90": 1.0734292581761664,
+  "median_abs_log10_error": 0.46528146148673577,
+  "within_2x": 0.4603174603174603,
+  "within_3x": 0.5238095238095238,
+  "label": "forecast = EXPECTED; venue = ACTUAL computed rows (only PAID is money)",
+  "boot_market": {
+   "ratio": 1.2293871980549638,
+   "lo90": 0.6074503774714103,
+   "hi90": 3.1278150652125043,
+   "clusters": 63,
+   "n_boot": 4000
+  },
+  "boot_day": {
+   "ratio": 1.2293871980549638,
+   "lo90": 0.5607439740574531,
+   "hi90": 3.262496997986954,
+   "clusters": 5,
+   "n_boot": 4000
+  },
+  "day_groups_forecast": {
+   "2026-11-14": {
+    "usd": 3.042226768436705,
+    "payable_usd": 3.042226768436705,
+    "status_expected": "PAID"
+   },
+   "2026-11-15": {
+    "usd": 6.258090415502869,
+    "payable_usd": 6.258090415502869,
+    "status_expected": "PAID"
+   },
+   "2026-11-16": {
+    "usd": 0.21761559319790366,
+    "payable_usd": 0.0,
+    "status_expected": "SKIPPED"
+   },
+   "2026-11-17": {
+    "usd": 0.19234864988568265,
+    "payable_usd": 0.0,
+    "status_expected": "SKIPPED"
+   },
+   "2026-11-18": {
+    "usd": 2.645467863381346,
+    "payable_usd": 2.645467863381346,
+    "status_expected": "PAID"
+   }
+  },
+  "day_groups_venue_rows_covered": {
+   "2026-11-14": 2.1,
+   "2026-11-15": 2.939999999999999,
+   "2026-11-16": 1.1300000000000001,
+   "2026-11-18": 8.54,
+   "2026-11-17": 0.48000000000000004
+  }
+ },
+ "upper|actual|market|q10": {
+  "rows": 63,
+  "forecast_usd": 16.0002087084155,
+  "venue_computed_usd": 15.19,
+  "venue_paid_usd": 14.709999999999999,
+  "aggregate_ratio": 0.9493626162520392,
+  "log10_ratio_p10": -0.28471007179003927,
+  "log10_ratio_p25": 0.015717111336504795,
+  "log10_ratio_median": 0.3010299956639812,
+  "log10_ratio_p75": 0.703115095534284,
+  "log10_ratio_p90": 1.042052550768566,
+  "median_abs_log10_error": 0.46402516774733993,
+  "within_2x": 0.47619047619047616,
+  "within_3x": 0.5079365079365079,
+  "label": "forecast = EXPECTED; venue = ACTUAL computed rows (only PAID is money)",
+  "boot_market": {
+   "ratio": 0.9493626162520388,
+   "lo90": 0.47944302577143977,
+   "hi90": 2.3302551489375545,
+   "clusters": 63,
+   "n_boot": 4000
+  },
+  "boot_day": {
+   "ratio": 0.9493626162520388,
+   "lo90": 0.4526393868298748,
+   "hi90": 2.2733414047809752,
+   "clusters": 5,
+   "n_boot": 4000
+  },
+  "day_groups_forecast": {
+   "2026-11-14": {
+    "usd": 3.9230222373128667,
+    "payable_usd": 3.9230222373128667,
+    "status_expected": "PAID"
+   },
+   "2026-11-15": {
+    "usd": 7.707315491641364,
+    "payable_usd": 7.707315491641364,
+    "status_expected": "PAID"
+   },
+   "2026-11-16": {
+    "usd": 0.22597355899030702,
+    "payable_usd": 0.0,
+    "status_expected": "SKIPPED"
+   },
+   "2026-11-17": {
+    "usd": 0.20658443447735558,
+    "payable_usd": 0.0,
+    "status_expected": "SKIPPED"
+   },
+   "2026-11-18": {
+    "usd": 3.937312985993606,
+    "payable_usd": 3.937312985993606,
+    "status_expected": "PAID"
+   }
+  },
+  "day_groups_venue_rows_covered": {
+   "2026-11-14": 2.1,
+   "2026-11-15": 2.939999999999999,
+   "2026-11-16": 1.1300000000000001,
+   "2026-11-18": 8.54,
+   "2026-11-17": 0.48000000000000004
+  }
+ },
+ "central|bot3h|market|q10": {
+  "rows": 63,
+  "forecast_usd": 9.102076839492668,
+  "venue_computed_usd": 15.19,
+  "venue_paid_usd": 14.709999999999999,
+  "aggregate_ratio": 1.6688498974313934,
+  "log10_ratio_p10": 0.04702808810828855,
+  "log10_ratio_p25": 0.3010299956639812,
+  "log10_ratio_median": 0.6020599913279624,
+  "log10_ratio_p75": 0.9723007176417211,
+  "log10_ratio_p90": 1.2646606406312553,
+  "median_abs_log10_error": 0.606863214688138,
+  "within_2x": 0.3492063492063492,
+  "within_3x": 0.3492063492063492,
+  "label": "forecast = EXPECTED; venue = ACTUAL computed rows (only PAID is money)",
+  "boot_market": {
+   "ratio": 1.6688498974313926,
+   "lo90": 0.7354228169703193,
+   "hi90": 8.523205081572831,
+   "clusters": 63,
+   "n_boot": 4000
+  },
+  "boot_day": {
+   "ratio": 1.6688498974313926,
+   "lo90": 0.6362071269056779,
+   "hi90": 16.961170907684725,
+   "clusters": 5,
+   "n_boot": 4000
+  },
+  "day_groups_forecast": {
+   "2026-11-14": {
+    "usd": 3.174960213345943,
+    "payable_usd": 3.174960213345943,
+    "status_expected": "PAID"
+   },
+   "2026-11-15": {
+    "usd": 5.406950068147856,
+    "payable_usd": 5.406950068147856,
+    "status_expected": "PAID"
+   },
+   "2026-11-16": {
+    "usd": 0.07049381991116653,
+    "payable_usd": 0.0,
+    "status_expected": "SKIPPED"
+   },
+   "2026-11-17": {
+    "usd": 0.10268798017247265,
+    "payable_usd": 0.0,
+    "status_expected": "SKIPPED"
+   },
+   "2026-11-18": {
+    "usd": 0.3469847579152294,
+    "payable_usd": 0.0,
+    "status_expected": "SKIPPED"
+   }
+  },
+  "day_groups_venue_rows_covered": {
+   "2026-11-14": 2.1,
+   "2026-11-15": 2.939999999999999,
+   "2026-11-16": 1.1300000000000001,
+   "2026-11-18": 8.54,
+   "2026-11-17": 0.48000000000000004
+  }
+ },
+ "central|actual|program|q10": {
+  "rows": 63,
+  "forecast_usd": 7.774226853227918,
+  "venue_computed_usd": 15.19,
+  "venue_paid_usd": 14.709999999999999,
+  "aggregate_ratio": 1.9538920444150656,
+  "log10_ratio_p10": 0.09557538051061569,
+  "log10_ratio_p25": 0.3010299956639812,
+  "log10_ratio_median": 0.596588516040252,
+  "log10_ratio_p75": 0.9030899869919435,
+  "log10_ratio_p90": 1.2309707140382389,
+  "median_abs_log10_error": 0.6020599913279624,
+  "within_2x": 0.31746031746031744,
+  "within_3x": 0.4126984126984127,
+  "label": "forecast = EXPECTED; venue = ACTUAL computed rows (only PAID is money)",
+  "boot_market": {
+   "ratio": 1.9538920444150645,
+   "lo90": 0.7933481461769626,
+   "hi90": 10.016987636007043,
+   "clusters": 63,
+   "n_boot": 4000
+  },
+  "boot_day": {
+   "ratio": 1.9538920444150645,
+   "lo90": 0.6664027634796353,
+   "hi90": 11.171846640137158,
+   "clusters": 5,
+   "n_boot": 4000
+  },
+  "day_groups_forecast": {
+   "2026-11-14": {
+    "usd": 1.2182034064337541,
+    "payable_usd": 1.2182034064337541,
+    "status_expected": "PAID"
+   },
+   "2026-11-15": {
+    "usd": 5.741326880131492,
+    "payable_usd": 5.741326880131492,
+    "status_expected": "PAID"
+   },
+   "2026-11-16": {
+    "usd": 0.13858498441556796,
+    "payable_usd": 0.0,
+    "status_expected": "SKIPPED"
+   },
+   "2026-11-17": {
+    "usd": 0.16924778666265045,
+    "payable_usd": 0.0,
+    "status_expected": "SKIPPED"
+   },
+   "2026-11-18": {
+    "usd": 0.5068637955844547,
+    "payable_usd": 0.0,
+    "status_expected": "SKIPPED"
+   }
+  },
+  "day_groups_venue_rows_covered": {
+   "2026-11-14": 2.1,
+   "2026-11-15": 2.939999999999999,
+   "2026-11-16": 1.1300000000000001,
+   "2026-11-18": 8.54,
+   "2026-11-17": 0.48000000000000004
+  }
+ },
+ "central|actual|market|q5": {
+  "rows": 63,
+  "forecast_usd": 19.886817129453135,
+  "venue_computed_usd": 15.19,
+  "venue_paid_usd": 14.709999999999999,
+  "aggregate_ratio": 0.7638225816188067,
+  "log10_ratio_p10": -0.42579129650553155,
+  "log10_ratio_p25": -0.1818313895592516,
+  "log10_ratio_median": 0.3010299956639812,
+  "log10_ratio_p75": 0.6434571147965751,
+  "log10_ratio_p90": 0.9252177046761788,
+  "median_abs_log10_error": 0.30906502339123076,
+  "within_2x": 0.4603174603174603,
+  "within_3x": 0.5873015873015873,
+  "label": "forecast = EXPECTED; venue = ACTUAL computed rows (only PAID is money)",
+  "boot_market": {
+   "ratio": 0.7638225816188068,
+   "lo90": 0.373089831177709,
+   "hi90": 1.9655844253575567,
+   "clusters": 63,
+   "n_boot": 4000
+  },
+  "boot_day": {
+   "ratio": 0.7638225816188066,
+   "lo90": 0.3386837430717928,
+   "hi90": 2.058904352399192,
+   "clusters": 5,
+   "n_boot": 4000
+  },
+  "day_groups_forecast": {
+   "2026-11-14": {
+    "usd": 4.372815421743506,
+    "payable_usd": 4.372815421743506,
+    "status_expected": "PAID"
+   },
+   "2026-11-15": {
+    "usd": 10.64800852646688,
+    "payable_usd": 10.64800852646688,
+    "status_expected": "PAID"
+   },
+   "2026-11-16": {
+    "usd": 0.4212090174079264,
+    "payable_usd": 0.0,
+    "status_expected": "SKIPPED"
+   },
+   "2026-11-17": {
+    "usd": 0.3637371769882707,
+    "payable_usd": 0.0,
+    "status_expected": "SKIPPED"
+   },
+   "2026-11-18": {
+    "usd": 4.08104698684655,
+    "payable_usd": 4.08104698684655,
+    "status_expected": "PAID"
+   }
+  },
+  "day_groups_venue_rows_covered": {
+   "2026-11-14": 2.1,
+   "2026-11-15": 2.939999999999999,
+   "2026-11-16": 1.1300000000000001,
+   "2026-11-18": 8.54,
+   "2026-11-17": 0.48000000000000004
+  }
+ },
+ "coverage": {
+  "rows_final": 116,
+  "rows_forecast": 63,
+  "usd_forecast_rows": 15.19,
+  "rows_missing": 53,
+  "usd_missing": 4.42,
+  "missing_by_reason": {
+   "no_time_aligned_book_log (25 Nov onward the bot logged no share line)": 35,
+   "no_sample_or_no_programme_terms (14-18 Nov)": 18
+  }
+ }
+}
