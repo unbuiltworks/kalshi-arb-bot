@@ -84,7 +84,7 @@ All runs are on `6cb21dc63`.
 
 **Tests:**
 - `pytest tests/ -q -k "btc5m or action_value"`: **2,668 passed** (2,661 before, plus the new tests). File: `regression_btc5m_action_value.txt`.
-- Full `pytest tests/ -q`: see `regression_full.txt`.
+- Full `pytest tests/ -q` (17 min): **24,649 passed, 27 failed, 14 errors**. All 41 failures and errors were already there. The same 17 test files on release `8f2cbe6f6` produce the identical failed/error set: gemini, chain, PMUS auth/lineage and late-favorite tests. None is a btc5m, action_value or runner test. File: `regression_full.txt`.
 
 ## 5. Monitor: LOGGED first, REPLAYED only as fallback
 
