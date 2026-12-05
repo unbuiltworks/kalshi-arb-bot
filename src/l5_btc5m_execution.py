@@ -1031,6 +1031,16 @@ def straddle_trajectory_dip_usd() -> Decimal:
     return v
 
 
+STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE"
+
+
+def straddle_trajectory_lock_preserve() -> bool:
+    """`Params.straddle_trajectory_lock_preserve`: on only for the exact
+    spelling "YES"; unset or anything else is off."""
+    return (os.environ.get(STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV) or ""
+            ).strip() == "YES"
+
+
 #: ---------------- OPT-IN LOSS RECOVERY. Every switch is DEFAULT OFF and
 #: needs an exact spelling; anything else is off.
 STRADDLE_RECOVERY_MODE_ENV = "L5_BTC5M_STRADDLE_RECOVERY_MODE"
@@ -3684,6 +3694,8 @@ class Btc5mExecutor:
                         straddle_trajectory_dip_usd=(
                             straddle_trajectory_dip_usd()
                             if straddle_unified_sizing() else D("0")),
+                        straddle_trajectory_lock_preserve=(
+                            straddle_trajectory_lock_preserve()),
                         straddle_stop_adding_below_cost=(
                             straddle_stop_adding_below_cost(
                                 self.params.straddle_stop_adding_below_cost)),

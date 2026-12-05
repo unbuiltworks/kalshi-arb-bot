@@ -776,6 +776,15 @@ class Params:
     #: and account limit still applies unchanged.
     straddle_trajectory_dip_usd: Decimal = D("0")
     straddle_trajectory_pair_cost: Decimal = D("0.96")
+    #: LOCK PRESERVE (requires a trajectory dip > 0). DEFAULT OFF: False
+    #: leaves every decision byte-identical. True: once we HOLD inventory
+    #: whose worst settlement outcome is >= 0 (a win-win lock), the
+    #: trajectory floor is that lock itself, not lock - dip, so no
+    #: trajectory leg can take guaranteed profit away. Legs that keep or
+    #: raise the worst outcome (WIN_WIN completion) are unaffected, and so
+    #: is the first dip from FLAT (no inventory). Evidence: of 245 live
+    #: fills that broke an existing lock, 204 were TRAJECTORY_ADD.
+    straddle_trajectory_lock_preserve: bool = False
     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
     #: 0 joins the bid, which is where a maker buy has queue priority and
     #: the smallest gap to the price the band speaks about.
@@ -1571,6 +1580,10 @@ def trajectory_floor(inv, resting, params):
         return None
     up, dn = _ww_outcomes(inv, [])
     w = min(up, dn)
+    if (w >= ZERO and getattr(params, "straddle_trajectory_lock_preserve",
+                              False) is True
+            and (inv[UP][0] > ZERO or inv[DOWN][0] > ZERO)):
+        return w
     return w - dip if w >= ZERO else w
 
 
