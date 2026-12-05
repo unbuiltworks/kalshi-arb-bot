@@ -1,0 +1,4 @@
+1_FIRST_FILL_OF_WINDOW     n 106 q  8.29 pnl -0.2158 mark30 +0.0899  mark by split E -0.0039 O +0.0082 F +0.0856  mark/contract +0.0108
+2_REPEAT_SAME_SIDE_EXT     n  62 q  4.26 pnl -0.1290 mark30 -0.3561  mark by split E -0.3561 O +0.0000 F +0.0000  mark/contract -0.0836
+3_EXT_OTHER                n   3 q  0.23 pnl -0.0352 mark30 -0.0126  mark by split E -0.0126 O +0.0000 F +0.0000  mark/contract -0.0548
+4_COMPLETE                 n  91 q  6.49 pnl -0.2375 mark30 +0.1287  mark by split E +0.1780 O -0.0240 F -0.0253  mark/contract +0.0198

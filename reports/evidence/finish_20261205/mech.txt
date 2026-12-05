@@ -1,0 +1,10 @@
+lock-reducing fills 309, floor reduction $1.9803
+TRAJECTORY_ADD_PLACED_WHILE_LOCKED                   TRAJECTORY_ADD     257 fills $1.7200 86.9%
+WIN_WIN_PLACED_WHILE_LOCKED                          WIN_WIN             28 fills $0.1598  8.1%
+STRADDLE_RESTING_PLACED_WHILE_LOCKED                 STRADDLE_RESTING    15 fills $0.0467  2.4%
+LATE_VENUE_FILL(after last step)                     LATE                 3 fills $0.0191  1.0%
+FILLED_AFTER_CANCEL_SENT(cancel race)                TRAJECTORY_ADD       3 fills $0.0140  0.7%
+FILLED_AFTER_CANCEL_SENT(cancel race)                WIN_WIN              1 fills $0.0128  0.6%
+PRE_LOCK_ORDER_STILL_RESTING                         TRAJECTORY_ADD       1 fills $0.0052  0.3%
+SIDE_CAP_REACHED_PLACED_WHILE_LOCKED                 SIDE_CAP_REACHED     1 fills $0.0027  0.1%
+fills that took floor from >=0 to <0: 252, by mech: [('TRAJECTORY_ADD_PLACED_WHILE_LOCKED', 234), ('STRADDLE_RESTING_PLACED_WHILE_LOCKED', 12), ('FILLED_AFTER_CANCEL_SENT(cancel race)', 2), ('LATE_VENUE_FILL(after last step)', 2), ('SIDE_CAP_REACHED_PLACED_WHILE_LOCKED', 1), ('PRE_LOCK_ORDER_STILL_RESTING', 1)]

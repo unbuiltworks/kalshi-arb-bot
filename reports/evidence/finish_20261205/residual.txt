@@ -1,0 +1,15 @@
+EARLY *            n 33 pnl -0.1427 = matched +0.2341 + resid -0.3768 - fee 0.0000 | resid qty 2.37  cost-implied wins 0.78 actual wins 0.40  z=-1.27
+EARLY NEVER_LOCKED n 10 pnl -0.2255 = matched -0.0793 + resid -0.1462 - fee 0.0000 | resid qty 0.74  cost-implied wins 0.31 actual wins 0.16
+EARLY LOST         n 11 pnl -0.0289 = matched +0.1828 + resid -0.2117 - fee 0.0000 | resid qty 1.54  cost-implied wins 0.44 actual wins 0.23
+EARLY KEPT         n 12 pnl +0.1117 = matched +0.1306 + resid -0.0189 - fee 0.0000 | resid qty 0.09  cost-implied wins 0.03 actual wins 0.01
+OOS   *            n 59 pnl -0.0959 = matched +0.5573 + resid -0.6532 - fee 0.0000 | resid qty 3.21  cost-implied wins 0.91 actual wins 0.26  z=-3.06
+OOS   NEVER_LOCKED n  8 pnl -0.1884 = matched -0.0406 + resid -0.1478 - fee 0.0000 | resid qty 0.49  cost-implied wins 0.24 actual wins 0.09
+OOS   LOST         n 31 pnl -0.1706 = matched +0.2066 + resid -0.3772 - fee 0.0000 | resid qty 1.83  cost-implied wins 0.53 actual wins 0.15
+OOS   KEPT         n 20 pnl +0.2631 = matched +0.3912 + resid -0.1281 - fee 0.0000 | resid qty 0.89  cost-implied wins 0.15 actual wins 0.02
+FRESH *            n 14 pnl +0.0484 = matched +0.2217 + resid -0.1733 - fee 0.0000 | resid qty 0.63  cost-implied wins 0.17 actual wins 0.00  z=-1.54
+FRESH LOST         n  7 pnl -0.0655 = matched +0.0319 + resid -0.0974 - fee 0.0000 | resid qty 0.25  cost-implied wins 0.10 actual wins 0.00
+FRESH KEPT         n  7 pnl +0.1139 = matched +0.1898 + resid -0.0759 - fee 0.0000 | resid qty 0.38  cost-implied wins 0.08 actual wins 0.00
+ALL   *            n106 pnl -0.1902 = matched +1.0130 + resid -1.2032 - fee 0.0000 | resid qty 6.21  cost-implied wins 1.86 actual wins 0.66  z=-3.15
+ALL   NEVER_LOCKED n 18 pnl -0.4139 = matched -0.1199 + resid -0.2940 - fee 0.0000 | resid qty 1.23  cost-implied wins 0.54 actual wins 0.25
+ALL   LOST         n 49 pnl -0.2650 = matched +0.4213 + resid -0.6863 - fee 0.0000 | resid qty 3.62  cost-implied wins 1.07 actual wins 0.38
+ALL   KEPT         n 39 pnl +0.4887 = matched +0.7116 + resid -0.2229 - fee 0.0000 | resid qty 1.36  cost-implied wins 0.25 actual wins 0.03

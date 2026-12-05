@@ -1,0 +1,17 @@
+== EARLY (33 windows, pnl -0.1427)
+  NEVER_LOCKED       10  pnl -0.2255  mean -0.0226  peak floor sum -  first-lock t median -
+  LOCKED_AND_KEPT    12  pnl +0.1117  mean +0.0093  peak floor sum +0.1374  first-lock t median 105
+  LOCKED_THEN_LOST   11  pnl -0.0289  mean -0.0026  peak floor sum +0.0431  first-lock t median 33
+== OOS (60 windows, pnl -0.0959)
+  NO_FILL             1  pnl +0.0000  mean +0.0000  peak floor sum -  first-lock t median -
+  NEVER_LOCKED        8  pnl -0.1884  mean -0.0236  peak floor sum -  first-lock t median -
+  LOCKED_AND_KEPT    20  pnl +0.2631  mean +0.0132  peak floor sum +0.3093  first-lock t median 37
+  LOCKED_THEN_LOST   31  pnl -0.1706  mean -0.0055  peak floor sum +0.2034  first-lock t median 26
+== FRESH (14 windows, pnl +0.0484)
+  LOCKED_AND_KEPT     7  pnl +0.1139  mean +0.0163  peak floor sum +0.1409  first-lock t median 44
+  LOCKED_THEN_LOST    7  pnl -0.0655  mean -0.0094  peak floor sum +0.0384  first-lock t median 31
+== ALL (107 windows, pnl -0.1902)
+  NO_FILL             1  pnl +0.0000  mean +0.0000  peak floor sum -  first-lock t median -
+  NEVER_LOCKED       18  pnl -0.4139  mean -0.0230  peak floor sum -  first-lock t median -
+  LOCKED_AND_KEPT    39  pnl +0.4887  mean +0.0125  peak floor sum +0.5876  first-lock t median 46
+  LOCKED_THEN_LOST   49  pnl -0.2650  mean -0.0054  peak floor sum +0.2849  first-lock t median 30

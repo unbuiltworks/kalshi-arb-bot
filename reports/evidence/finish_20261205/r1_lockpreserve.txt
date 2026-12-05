@@ -1,0 +1,25 @@
+0230z live -0.0125  lockpreserve +0.0007  dropped 0.12  locked True  kept False first-lock floor +0.0007 final floor -0.0125 cap 0.143->0.069
+0235z live -0.0016  lockpreserve +0.0018  dropped 0.35  locked True  kept False first-lock floor +0.0018 final floor -0.0016 cap 0.242->0.088
+0240z live -0.0190  lockpreserve -0.0190  dropped 0.00  locked False kept False first-lock floor    -    final floor -0.0190 cap 0.119->0.119
+0245z live +0.0002  lockpreserve +0.0008  dropped 0.12  locked True  kept True  first-lock floor +0.0008 final floor +0.0002 cap 0.130->0.079
+0250z live -0.0216  lockpreserve -0.0216  dropped 0.00  locked False kept False first-lock floor    -    final floor -0.0216 cap 0.112->0.112
+0255z live +0.0023  lockpreserve +0.0007  dropped 0.52  locked True  kept True  first-lock floor +0.0007 final floor +0.0023 cap 0.318->0.069
+0300z live -0.0085  lockpreserve +0.0048  dropped 0.26  locked True  kept False first-lock floor +0.0048 final floor -0.0085 cap 0.198->0.075
+0305z live -0.0129  lockpreserve +0.0006  dropped 0.25  locked True  kept False first-lock floor +0.0006 final floor -0.0129 cap 0.173->0.059
+0310z live -0.0175  lockpreserve +0.0020  dropped 0.05  locked True  kept False first-lock floor +0.0020 final floor -0.0175 cap 0.118->0.098
+0315z live -0.0109  lockpreserve +0.0008  dropped 0.18  locked True  kept False first-lock floor +0.0008 final floor -0.0109 cap 0.181->0.079
+0320z live +0.0042  lockpreserve +0.0032  dropped 0.40  locked True  kept True  first-lock floor +0.0032 final floor +0.0042 cap 0.186->0.077
+0325z live -0.0100  lockpreserve +0.0008  dropped 0.04  locked True  kept False first-lock floor +0.0008 final floor -0.0100 cap 0.110->0.079
+0330z live -0.0055  lockpreserve +0.0040  dropped 0.23  locked True  kept False first-lock floor +0.0040 final floor -0.0055 cap 0.196->0.096
+0335z live +0.0166  lockpreserve +0.0036  dropped 0.58  locked True  kept True  first-lock floor +0.0036 final floor +0.0166 cap 0.293->0.086
+0340z live -0.0113  lockpreserve +0.0040  dropped 0.24  locked True  kept False first-lock floor +0.0040 final floor -0.0113 cap 0.171->0.096
+0345z live +0.0092  lockpreserve +0.0084  dropped 0.26  locked True  kept True  first-lock floor +0.0084 final floor +0.0092 cap 0.171->0.052
+0350z live -0.0101  lockpreserve +0.0032  dropped 0.22  locked True  kept False first-lock floor +0.0032 final floor -0.0101 cap 0.200->0.077
+0355z live -0.0071  lockpreserve +0.0032  dropped 0.39  locked True  kept False first-lock floor +0.0032 final floor -0.0071 cap 0.267->0.077
+0400z live +0.0534  lockpreserve +0.0036  dropped 0.70  locked True  kept True  first-lock floor +0.0036 final floor +0.0534 cap 0.387->0.086
+0405z live +0.0131  lockpreserve +0.0032  dropped 0.50  locked True  kept True  first-lock floor +0.0032 final floor +0.0131 cap 0.317->0.077
+0410z live +0.0034  lockpreserve +0.0036  dropped 0.18  locked True  kept True  first-lock floor +0.0036 final floor +0.0034 cap 0.137->0.056
+0415z live -0.0114  lockpreserve +0.0036  dropped 0.20  locked True  kept False first-lock floor +0.0036 final floor -0.0114 cap 0.201->0.086
+0420z live +0.0140  lockpreserve +0.0045  dropped 0.42  locked True  kept True  first-lock floor +0.0045 final floor +0.0140 cap 0.276->0.085
+0425z live -0.0101  lockpreserve +0.0032  dropped 0.09  locked True  kept False first-lock floor +0.0032 final floor -0.0101 cap 0.110->0.077
+R1 24: live -0.0536  lock-preserve replay +0.0237  negative windows live 15 replay 2  loss sum live -0.1700 replay -0.0406  locked 22 kept 9  capital 4.75 -> 1.96

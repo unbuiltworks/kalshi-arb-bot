@@ -5,6 +5,22 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 — BTC5m win-win "finish" review: 4 objectives on 107 windows incl. 14 fresh R1 windows (RESEARCH; nothing deployed)
+
+Report: `reports/l5_btc5m_finish_winwin_20261205.md`; evidence: `reports/evidence/finish_20261205/`.
+
+- **Win-win is reached:** 88/106 windows with fills, 66/74 in the current build.
+- **It is not kept:** 49 locked windows settled negative. In R1, 13 of 22 locks were lost.
+- **Cause of lost locks:** 257/309 lock-lowering fills ($1.72 of $1.98 gross) are `TRAJECTORY_ADD` orders placed while locked under the $0.02 `trajectory_floor` dip. Stale orders, cancel races and late fills are only 2.6%.
+- **Post-lock accumulation has EV ≈ 0:** results equal the placebo, at 2.4× capital.
+- **Residual is the losing side:** matched +$1.013 vs residual −$1.203. Residual wins 0.66 of 1.86 cost-implied contracts (z −3.2), while the mid at 240 s is calibrated, so this is drift, not mispricing.
+- **Never-locked windows had no executable fix:** current build 8/74, −$0.188. No executable completion ≤ 0.96 ever appeared, and opening width does not help.
+- **Rejected again, including FRESH data:** late-lock T=60, zero-floor, extension filters, fair-value inputs, extra taker completion, opening width.
+- **Candidate R2 (needs authorization):** the R1 set plus the existing default-off `L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE=YES` (6743a6acf).
+  - R1 replay: −$0.054 → +$0.024; losing windows 15 → 2; capital $4.75 → $1.96.
+  - New hard stop O6: any floor-lowering fill from an order placed while locked.
+  - Still unfinished: profitable post-lock accumulation (objective 2).
+
 ## 2026-12-05 — R1 BTC5m maker-recovery campaign CLOSED (REALIZED, cash-confirmed) + unified evaluation (research)
 
 - **R1, 24 windows 0230z–0425z on 7468d1866:**

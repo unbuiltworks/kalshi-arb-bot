@@ -1,0 +1,48 @@
+== by path
+  HEAVY_SIDE_BELOW_COST                        n   5 q  0.34 pnl -0.0163  [E -0.0163 O +0.0000 F +0.0000]  mark30 -0.0455
+  HEAVY_SIDE_IS_UNDERDOG                       n   3 q  0.15 pnl +0.0080  [E +0.0080 O +0.0000 F +0.0000]  mark30 -0.0008
+  LATE                                         n  14 q  0.83 pnl +0.0479  [E +0.0269 O +0.0210 F +0.0000]  mark30 +0.0358
+  SIDE_CAP_REACHED                             n  22 q  1.17 pnl -0.0042  [E -0.0042 O +0.0000 F +0.0000]  mark30 -0.0692
+  STRADDLE_RESTING                             n 262 q 19.27 pnl -0.6175  [E -0.0804 O -0.4688 F -0.0683]  mark30 -0.1500
+  TRAJECTORY_ADD                               n 334 q 14.24 pnl +0.1388  [E -0.1065 O +0.0787 F +0.1666]  mark30 +0.0095
+  UNMATCHED_CEILING                            n   6 q  0.51 pnl -0.0862  [E -0.0862 O +0.0000 F +0.0000]  mark30 +0.0035
+  WIN_WIN                                      n 300 q 12.00 pnl +0.3393  [E +0.1160 O +0.2732 F -0.0499]  mark30 -0.0517
+== by path x extend/complete
+  ('HEAVY_SIDE_BELOW_COST', 'CMP')             n   5 q  0.34 pnl -0.0163  [E -0.0163 O +0.0000 F +0.0000]  mark30 -0.0455
+  ('HEAVY_SIDE_IS_UNDERDOG', 'CMP')            n   1 q  0.05 pnl +0.0030  [E +0.0030 O +0.0000 F +0.0000]  mark30 +0.0003
+  ('HEAVY_SIDE_IS_UNDERDOG', 'EXT')            n   2 q  0.10 pnl +0.0050  [E +0.0050 O +0.0000 F +0.0000]  mark30 -0.0010
+  ('LATE', 'CMP')                              n  10 q  0.58 pnl +0.0447  [E +0.0269 O +0.0178 F +0.0000]  mark30 +0.0463
+  ('LATE', 'EXT')                              n   4 q  0.25 pnl +0.0032  [E +0.0000 O +0.0032 F +0.0000]  mark30 -0.0104
+  ('SIDE_CAP_REACHED', 'CMP')                  n   2 q  0.11 pnl -0.0150  [E -0.0150 O +0.0000 F +0.0000]  mark30 -0.0091
+  ('SIDE_CAP_REACHED', 'EXT')                  n  20 q  1.06 pnl +0.0108  [E +0.0108 O +0.0000 F +0.0000]  mark30 -0.0601
+  ('STRADDLE_RESTING', 'CMP')                  n  91 q  6.49 pnl -0.2375  [E +0.0477 O -0.1960 F -0.0892]  mark30 +0.1288
+  ('STRADDLE_RESTING', 'EXT')                  n 171 q 12.78 pnl -0.3800  [E -0.1281 O -0.2728 F +0.0209]  mark30 -0.2787
+  ('TRAJECTORY_ADD', 'CMP')                    n  58 q  1.88 pnl -0.0204  [E +0.1160 O -0.0898 F -0.0466]  mark30 +0.0270
+  ('TRAJECTORY_ADD', 'EXT')                    n 276 q 12.36 pnl +0.1592  [E -0.2225 O +0.1685 F +0.2132]  mark30 -0.0175
+  ('UNMATCHED_CEILING', 'CMP')                 n   6 q  0.51 pnl -0.0862  [E -0.0862 O +0.0000 F +0.0000]  mark30 +0.0035
+  ('WIN_WIN', 'CMP')                           n 267 q 11.34 pnl +0.4410  [E +0.1433 O +0.3196 F -0.0219]  mark30 -0.0075
+  ('WIN_WIN', 'EXT')                           n  33 q  0.66 pnl -0.1017  [E -0.0273 O -0.0464 F -0.0280]  mark30 -0.0441
+== by TRAJ_ADD lock x ext x fav
+  ('L', 'CMP', 'DOG')                          n   2 q  0.06 pnl +0.0190  [E +0.0000 O +0.0190 F +0.0000]  mark30 +0.0024
+  ('L', 'CMP', 'FAV')                          n  11 q  0.27 pnl -0.0086  [E -0.0165 O -0.0092 F +0.0171]  mark30 -0.0218
+  ('L', 'EXT', 'DOG')                          n 105 q  7.36 pnl -0.0576  [E -0.1571 O -0.0391 F +0.1386]  mark30 -0.0510
+  ('L', 'EXT', 'FAV')                          n 155 q  3.88 pnl +0.0337  [E -0.0302 O -0.0293 F +0.0932]  mark30 +0.0333
+  ('U', 'CMP', 'DOG')                          n  21 q  0.94 pnl +0.0526  [E +0.1257 O -0.0387 F -0.0344]  mark30 +0.0433
+  ('U', 'CMP', 'FAV')                          n  24 q  0.61 pnl -0.0834  [E +0.0068 O -0.0609 F -0.0293]  mark30 +0.0032
+  ('U', 'EXT', 'DOG')                          n  12 q  1.04 pnl +0.2313  [E -0.0172 O +0.2671 F -0.0186]  mark30 +0.0057
+  ('U', 'EXT', 'FAV')                          n   4 q  0.08 pnl -0.0482  [E -0.0180 O -0.0302 F +0.0000]  mark30 -0.0055
+  other                                        n 612 q 34.27 pnl -0.3290  [E -0.0362 O -0.1746 F -0.1182]  mark30 -0.2778
+== by EXT legs by time
+  ('EXT', 0)                                   n 177 q 11.58 pnl -0.4458  [E -0.1531 O -0.3482 F +0.0555]  mark30 -0.0559
+  ('EXT', 1)                                   n 127 q  6.29 pnl +0.2143  [E +0.0986 O +0.0517 F +0.0640]  mark30 -0.0820
+  ('EXT', 2)                                   n  95 q  4.25 pnl +0.0060  [E -0.1783 O +0.1327 F +0.0516]  mark30 -0.1038
+  ('EXT', 3)                                   n  76 q  3.63 pnl -0.1773  [E -0.2004 O -0.0488 F +0.0719]  mark30 -0.1131
+  ('EXT', 4)                                   n  31 q  1.46 pnl +0.0993  [E +0.0711 O +0.0651 F -0.0369]  mark30 -0.0571
+  CMP                                          n 440 q 21.30 pnl +0.1133  [E +0.2194 O +0.0516 F -0.1577]  mark30 +0.1437
+== by EXT legs by price
+  ('EXT', 0.0)                                 n  58 q  5.02 pnl -0.1548  [E +0.0008 O -0.0951 F -0.0605]  mark30 -0.1041
+  ('EXT', 0.2)                                 n 115 q  7.02 pnl +0.2484  [E -0.2162 O +0.3361 F +0.1285]  mark30 -0.0136
+  ('EXT', 0.4)                                 n 169 q  9.61 pnl -0.5868  [E -0.1838 O -0.4210 F +0.0180]  mark30 -0.2103
+  ('EXT', 0.6)                                 n 116 q  4.39 pnl +0.1111  [E +0.0252 O +0.0202 F +0.0657]  mark30 -0.0918
+  ('EXT', 0.8)                                 n  48 q  1.17 pnl +0.0786  [E +0.0119 O +0.0123 F +0.0544]  mark30 +0.0078
+  CMP                                          n 440 q 21.30 pnl +0.1133  [E +0.2194 O +0.0516 F -0.1577]  mark30 +0.1437

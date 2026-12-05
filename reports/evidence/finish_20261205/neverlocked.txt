@@ -1,0 +1,23 @@
+never-locked 18 pnl -0.4139
+ wn-5m-2026-11-21-1915z               EARLY pnl -0.0509 first DOWN@0.49 t= 72.0 oppfilled True  fills 14 best exec pair 0.886 @t=98  best mid pair 0.855 open_both True sum 0.99
+ wn-5m-2026-12-04-0315z               EARLY pnl -0.0469 first UP@0.67 t= 11.5 oppfilled False fills  1 best exec pair 1.056 @t=17  best mid pair 1.025 open_both True sum 0.99
+ wn-5m-2026-12-04-1620z               OOS   pnl -0.0468 first UP@0.52 t= 19.7 oppfilled False fills  1 best exec pair 1.127 @t=20  best mid pair 1.095 open_both True sum 0.98
+ wn-5m-2026-12-03-2015z               EARLY pnl -0.0462 first UP@0.66 t= 23.8 oppfilled False fills  1 best exec pair 1.127 @t=24  best mid pair 1.095 open_both True sum 0.99
+ wn-5m-2026-12-04-1550z               OOS   pnl -0.0459 first DOWN@0.51 t= 27.8 oppfilled False fills  1 best exec pair 1.077 @t=28  best mid pair 1.045 open_both True sum 0.99
+ wn-5m-2026-12-04-1545z               OOS   pnl -0.0448 first UP@0.64 t= 38.2 oppfilled False fills  1 best exec pair 1.147 @t=38  best mid pair 1.115 open_both True sum 0.99
+ wn-5m-2026-11-21-1420z               EARLY pnl -0.0408 first DOWN@0.60 t= 11.7 oppfilled True  fills 12 best exec pair 0.694 @t=106  best mid pair 0.674 open_both True sum 0.99
+ wn-5m-2026-11-21-1920z               EARLY pnl -0.0367 first DOWN@0.64 t= 44.2 oppfilled True  fills 17 best exec pair 0.934 @t=87  best mid pair 0.905 open_both True sum 0.99
+ wn-5m-2026-12-04-1915z               OOS   pnl -0.0328 first UP@0.41 t= 26.5 oppfilled False fills  1 best exec pair 1.115 @t=32  best mid pair 1.080 open_both True sum 0.98
+ wn-5m-2026-11-21-1640z               EARLY pnl -0.0289 first UP@0.62 t= 47.1 oppfilled True  fills  8 best exec pair 0.651 @t=257  best mid pair 0.634 open_both True sum 0.99
+ wn-5m-2026-12-04-1630z               OOS   pnl -0.0252 first UP@0.36 t= 35.8 oppfilled False fills  1 best exec pair 1.084 @t=42  best mid pair 1.055 open_both True sum 0.99
+ wn-5m-2026-11-21-1835z               EARLY pnl -0.0235 first DOWN@0.66 t= 40.2 oppfilled True  fills 12 best exec pair 0.874 @t=154  best mid pair 0.844 open_both True sum 0.99
+ wn-5m-2026-12-05-0250z               OOS   pnl -0.0216 first UP@0.51 t= 12.3 oppfilled True  fills  2 best exec pair 1.087 @t=12  best mid pair 1.055 open_both True sum 0.98
+ wn-5m-2026-12-05-0240z               OOS   pnl -0.0190 first UP@0.48 t= 38.9 oppfilled True  fills  2 best exec pair 1.007 @t=44  best mid pair 0.975 open_both True sum 0.99
+ wn-5m-2026-11-21-1845z               EARLY pnl -0.0128 first UP@0.56 t= 13.7 oppfilled True  fills 11 best exec pair 0.747 @t=211  best mid pair 0.730 open_both True sum 0.99
+ wn-5m-2026-12-03-2300z               EARLY pnl +0.0162 first DOWN@0.73 t= 21.6 oppfilled False fills  1 best exec pair 0.920 @t=32  best mid pair 0.895 open_both True sum 0.98
+ wn-5m-2026-12-03-2240z               EARLY pnl +0.0450 first UP@0.25 t= 11.6 oppfilled False fills  1 best exec pair 1.080 @t=12  best mid pair 1.055 open_both True sum 0.99
+ wn-5m-2026-12-04-1640z               OOS   pnl +0.0477 first DOWN@0.47 t= 40.1 oppfilled False fills  1 best exec pair 1.136 @t=46  best mid pair 1.105 open_both True sum 0.99
+exec pair <=0.96 available in never-locked: 7/18
+exec pair <=0.98 available in never-locked: 7/18
+exec pair <=1.00 available in never-locked: 7/18
+exec pair <=1.02 available in never-locked: 8/18
