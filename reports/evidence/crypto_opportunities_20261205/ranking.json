@@ -1,0 +1,1321 @@
+{
+ "label": "MODELLED ranking; nothing here is a fill, P&L or a paid reward",
+ "R_LIVE_BTC5M_per_usd": -0.009677419354838707,
+ "K_DAY": 44.64,
+ "base_r_sim_btc5m": {
+  "through": -0.3499,
+  "volume": -0.2639
+ },
+ "rows": [
+  {
+   "series": "eth-updown-1d",
+   "r_sim_through": null,
+   "r_sim_volume": null,
+   "rel_vs_btc5m": [
+    null,
+    null
+   ],
+   "completion_rate": null,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": null,
+   "capital_day_used": 0,
+   "T_day": -0.0,
+   "R_cen_1c": 0.02107,
+   "R_cen_1usd": 0.54348,
+   "R_hi_1c": 0.023,
+   "R_hi_1usd": 0.595,
+   "pays_frac": 0.889,
+   "programme": {
+    "pool": 150.0,
+    "target": 2000,
+    "maxSpread": 0.05,
+    "df": 0.3,
+    "M_sharing": 3
+   },
+   "central_usd_day": 0.021,
+   "range_usd_day": [
+    -0.0,
+    0.023
+   ],
+   "usd_day_per_usd_capital": 0.021,
+   "book": {
+    "spread_ticks_med": 1.0,
+    "top_qty_bid_med": 2119.01,
+    "top_qty_ask_med": 2226.34,
+    "depth5_bid_med": 2119.01,
+    "depth5_ask_med": 2734.66,
+    "one_sided_frac": 0.111,
+    "mid_in_15_85_frac": 0.0
+   },
+   "vol_per_min": 103.97,
+   "print_markout_60s_c": 0.25,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "btc-hit-weekly",
+   "r_sim_through": null,
+   "r_sim_volume": null,
+   "rel_vs_btc5m": [
+    null,
+    null
+   ],
+   "completion_rate": null,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": null,
+   "capital_day_used": 0,
+   "T_day": -0.0,
+   "R_cen_1c": 0.001762,
+   "R_cen_1usd": 0.006524,
+   "R_hi_1c": 0.01,
+   "R_hi_1usd": 0.038,
+   "pays_frac": 0.047619,
+   "programme": {
+    "pool": 150.0,
+    "target": 1000,
+    "maxSpread": 0.06,
+    "df": 0.5,
+    "M_sharing": 16
+   },
+   "central_usd_day": 0.002,
+   "range_usd_day": [
+    -0.0,
+    0.01
+   ],
+   "usd_day_per_usd_capital": 0.002,
+   "book": {
+    "spread_ticks_med": 4,
+    "top_qty_bid_med": 0.0,
+    "top_qty_ask_med": 0.1,
+    "depth5_bid_med": 0.0,
+    "depth5_ask_med": 100.0,
+    "one_sided_frac": 0.444,
+    "mid_in_15_85_frac": 0.0
+   },
+   "vol_per_min": 0.0,
+   "print_markout_60s_c": null,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "btc-updown-1d",
+   "r_sim_through": null,
+   "r_sim_volume": 0.0051,
+   "rel_vs_btc5m": [
+    null,
+    0.269
+   ],
+   "completion_rate": null,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": null,
+   "capital_day_used": 0,
+   "T_day": -0.0,
+   "R_cen_1c": 0.0021,
+   "R_cen_1usd": 0.04405,
+   "R_hi_1c": 0.001,
+   "R_hi_1usd": 0.016,
+   "pays_frac": 0.048,
+   "programme": {
+    "pool": 400.0,
+    "target": 10000,
+    "maxSpread": 0.03,
+    "df": 0.3,
+    "M_sharing": 1
+   },
+   "central_usd_day": 0.002,
+   "range_usd_day": [
+    -0.0,
+    0.001
+   ],
+   "usd_day_per_usd_capital": 0.002,
+   "book": {
+    "spread_ticks_med": 1,
+    "top_qty_bid_med": 4629.49,
+    "top_qty_ask_med": 4245.55,
+    "depth5_bid_med": 4629.49,
+    "depth5_ask_med": 12862.55,
+    "one_sided_frac": 0.349,
+    "mid_in_15_85_frac": 0.0
+   },
+   "vol_per_min": 74.1,
+   "print_markout_60s_c": 0.5,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "btc-range-weekly",
+   "r_sim_through": null,
+   "r_sim_volume": null,
+   "rel_vs_btc5m": [
+    null,
+    null
+   ],
+   "completion_rate": null,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": null,
+   "capital_day_used": 0,
+   "T_day": -0.0,
+   "R_cen_1c": 0.0,
+   "R_cen_1usd": 0.0,
+   "R_hi_1c": 0.0,
+   "R_hi_1usd": 0.0,
+   "pays_frac": 0.0,
+   "programme": {
+    "pool": 250.0,
+    "target": 1000,
+    "maxSpread": 0.06,
+    "df": 0.5,
+    "M_sharing": 101
+   },
+   "central_usd_day": 0.0,
+   "range_usd_day": [
+    -0.0,
+    0.0
+   ],
+   "usd_day_per_usd_capital": 0.0,
+   "book": {
+    "spread_ticks_med": 4,
+    "top_qty_bid_med": 51.1,
+    "top_qty_ask_med": 1.1,
+    "depth5_bid_med": 51.1,
+    "depth5_ask_med": 5001.1,
+    "one_sided_frac": 0.0,
+    "mid_in_15_85_frac": 0.0
+   },
+   "vol_per_min": 0.0,
+   "print_markout_60s_c": null,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "eth-hit-weekly",
+   "r_sim_through": null,
+   "r_sim_volume": null,
+   "rel_vs_btc5m": [
+    null,
+    null
+   ],
+   "completion_rate": null,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": null,
+   "capital_day_used": 0,
+   "T_day": -0.0,
+   "R_cen_1c": 0.0,
+   "R_cen_1usd": 0.0,
+   "R_hi_1c": 0.0,
+   "R_hi_1usd": 0.0,
+   "pays_frac": 0.0,
+   "programme": {
+    "pool": 60.0,
+    "target": 500,
+    "maxSpread": 0.06,
+    "df": 0.5,
+    "M_sharing": 45
+   },
+   "central_usd_day": 0.0,
+   "range_usd_day": [
+    -0.0,
+    0.0
+   ],
+   "usd_day_per_usd_capital": 0.0,
+   "book": {
+    "spread_ticks_med": 11,
+    "top_qty_bid_med": 0.0,
+    "top_qty_ask_med": 3.0,
+    "depth5_bid_med": 0.0,
+    "depth5_ask_med": 18.0,
+    "one_sided_frac": 0.381,
+    "mid_in_15_85_frac": 0.0
+   },
+   "vol_per_min": 0.0,
+   "print_markout_60s_c": null,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "eth-range-daily",
+   "r_sim_through": null,
+   "r_sim_volume": null,
+   "rel_vs_btc5m": [
+    null,
+    null
+   ],
+   "completion_rate": null,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": null,
+   "capital_day_used": 0,
+   "T_day": -0.0,
+   "R_cen_1c": 0.0,
+   "R_cen_1usd": 0.0,
+   "R_hi_1c": 0.0,
+   "R_hi_1usd": 0.0,
+   "pays_frac": 0.0,
+   "programme": {
+    "pool": 110.0,
+    "target": 500,
+    "maxSpread": 0.05,
+    "df": 0.4,
+    "M_sharing": 80
+   },
+   "central_usd_day": 0.0,
+   "range_usd_day": [
+    -0.0,
+    0.0
+   ],
+   "usd_day_per_usd_capital": 0.0,
+   "book": {
+    "spread_ticks_med": 42,
+    "top_qty_bid_med": 53.0,
+    "top_qty_ask_med": 56.0,
+    "depth5_bid_med": 5053.0,
+    "depth5_ask_med": 5056.0,
+    "one_sided_frac": 0.0,
+    "mid_in_15_85_frac": 1.0
+   },
+   "vol_per_min": 0.0,
+   "print_markout_60s_c": null,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "eth-strike-weekly",
+   "r_sim_through": null,
+   "r_sim_volume": null,
+   "rel_vs_btc5m": [
+    null,
+    null
+   ],
+   "completion_rate": null,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": null,
+   "capital_day_used": 0,
+   "T_day": -0.0,
+   "R_cen_1c": 0.000208,
+   "R_cen_1usd": 0.000454,
+   "R_hi_1c": 0.015,
+   "R_hi_1usd": 0.033,
+   "pays_frac": 0.968429,
+   "programme": {
+    "pool": 150.0,
+    "target": 500,
+    "maxSpread": 0.06,
+    "df": 0.5,
+    "M_sharing": 198
+   },
+   "central_usd_day": 0.0,
+   "range_usd_day": [
+    -0.0,
+    0.015
+   ],
+   "usd_day_per_usd_capital": 0.0,
+   "book": {
+    "spread_ticks_med": 10.0,
+    "top_qty_bid_med": 5000.0,
+    "top_qty_ask_med": 5000.0,
+    "depth5_bid_med": 5000.05,
+    "depth5_ask_med": 5000.0,
+    "one_sided_frac": 0.016,
+    "mid_in_15_85_frac": 0.984
+   },
+   "vol_per_min": 0.0,
+   "print_markout_60s_c": null,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "sol-strike-daily",
+   "r_sim_through": null,
+   "r_sim_volume": null,
+   "rel_vs_btc5m": [
+    null,
+    null
+   ],
+   "completion_rate": null,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": null,
+   "capital_day_used": 0,
+   "T_day": -0.0,
+   "R_cen_1c": 0.0,
+   "R_cen_1usd": 0.0,
+   "R_hi_1c": 0.0,
+   "R_hi_1usd": 0.0,
+   "pays_frac": 0.0,
+   "programme": {
+    "pool": 175.0,
+    "target": 500,
+    "maxSpread": 0.05,
+    "df": 0.4,
+    "M_sharing": 77
+   },
+   "central_usd_day": 0.0,
+   "range_usd_day": [
+    -0.0,
+    0.0
+   ],
+   "usd_day_per_usd_capital": 0.0,
+   "book": {
+    "spread_ticks_med": 23,
+    "top_qty_bid_med": 1.5,
+    "top_qty_ask_med": 46.5,
+    "depth5_bid_med": 15.5,
+    "depth5_ask_med": 145.0,
+    "one_sided_frac": 0.0,
+    "mid_in_15_85_frac": 1.0
+   },
+   "vol_per_min": 0.0,
+   "print_markout_60s_c": null,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "sol-strike-weekly",
+   "r_sim_through": null,
+   "r_sim_volume": null,
+   "rel_vs_btc5m": [
+    null,
+    null
+   ],
+   "completion_rate": null,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": null,
+   "capital_day_used": 0,
+   "T_day": -0.0,
+   "R_cen_1c": 0.0,
+   "R_cen_1usd": 0.0,
+   "R_hi_1c": 0.0,
+   "R_hi_1usd": 0.0,
+   "pays_frac": 0.0,
+   "programme": {
+    "pool": 150.0,
+    "target": 500,
+    "maxSpread": 0.06,
+    "df": 0.5,
+    "M_sharing": 198
+   },
+   "central_usd_day": 0.0,
+   "range_usd_day": [
+    -0.0,
+    0.0
+   ],
+   "usd_day_per_usd_capital": 0.0,
+   "book": {
+    "spread_ticks_med": 17,
+    "top_qty_bid_med": 5000.0,
+    "top_qty_ask_med": 5000.0,
+    "depth5_bid_med": 5000.0,
+    "depth5_ask_med": 5000.0,
+    "one_sided_frac": 0.0,
+    "mid_in_15_85_frac": 1.0
+   },
+   "vol_per_min": 0.0,
+   "print_markout_60s_c": null,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "sol-updown-1d",
+   "r_sim_through": null,
+   "r_sim_volume": null,
+   "rel_vs_btc5m": [
+    null,
+    null
+   ],
+   "completion_rate": null,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": null,
+   "capital_day_used": 0,
+   "T_day": -0.0,
+   "R_cen_1c": 0.0,
+   "R_cen_1usd": 0.0,
+   "R_hi_1c": 0.0,
+   "R_hi_1usd": 0.0,
+   "pays_frac": 0.0,
+   "programme": {
+    "pool": 150.0,
+    "target": 2000,
+    "maxSpread": 0.05,
+    "df": 0.3,
+    "M_sharing": 3
+   },
+   "central_usd_day": 0.0,
+   "range_usd_day": [
+    -0.0,
+    0.0
+   ],
+   "usd_day_per_usd_capital": 0.0,
+   "book": {
+    "spread_ticks_med": 9,
+    "top_qty_bid_med": 448.56,
+    "top_qty_ask_med": 1025.0,
+    "depth5_bid_med": 1559.56,
+    "depth5_ask_med": 1325.0,
+    "one_sided_frac": 0.0,
+    "mid_in_15_85_frac": 0.0
+   },
+   "vol_per_min": 0.44,
+   "print_markout_60s_c": 3.5,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "xrp-strike-daily",
+   "r_sim_through": null,
+   "r_sim_volume": null,
+   "rel_vs_btc5m": [
+    null,
+    null
+   ],
+   "completion_rate": null,
+   "pairs_per_market": null,
+   "fill_markout_60s_c": null,
+   "capital_day_used": 0,
+   "T_day": -0.0,
+   "R_cen_1c": 0.0,
+   "R_cen_1usd": 0.0,
+   "R_hi_1c": 0.0,
+   "R_hi_1usd": 0.0,
+   "pays_frac": 0.0,
+   "programme": {
+    "pool": 175.0,
+    "target": 500,
+    "maxSpread": 0.05,
+    "df": 0.4,
+    "M_sharing": 77
+   },
+   "central_usd_day": 0.0,
+   "range_usd_day": [
+    -0.0,
+    0.0
+   ],
+   "usd_day_per_usd_capital": 0.0,
+   "book": {
+    "spread_ticks_med": null,
+    "top_qty_bid_med": 0.0,
+    "top_qty_ask_med": 26.0,
+    "depth5_bid_med": 0.0,
+    "depth5_ask_med": 5025.0,
+    "one_sided_frac": 1.0,
+    "mid_in_15_85_frac": 0.0
+   },
+   "vol_per_min": 0.16,
+   "print_markout_60s_c": null,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "xrp-updown-1d",
+   "r_sim_through": null,
+   "r_sim_volume": null,
+   "rel_vs_btc5m": [
+    null,
+    null
+   ],
+   "completion_rate": null,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": null,
+   "capital_day_used": 0,
+   "T_day": -0.0,
+   "R_cen_1c": 0.0,
+   "R_cen_1usd": 0.0,
+   "R_hi_1c": 0.0,
+   "R_hi_1usd": 0.0,
+   "pays_frac": 0.0,
+   "programme": {
+    "pool": 150.0,
+    "target": 2000,
+    "maxSpread": 0.05,
+    "df": 0.3,
+    "M_sharing": 3
+   },
+   "central_usd_day": 0.0,
+   "range_usd_day": [
+    -0.0,
+    0.0
+   ],
+   "usd_day_per_usd_capital": 0.0,
+   "book": {
+    "spread_ticks_med": 6,
+    "top_qty_bid_med": 42.0,
+    "top_qty_ask_med": 65.0,
+    "depth5_bid_med": 7545.68,
+    "depth5_ask_med": 628.7,
+    "one_sided_frac": 0.0,
+    "mid_in_15_85_frac": 0.0
+   },
+   "vol_per_min": 2.4,
+   "print_markout_60s_c": 2.17,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "btc-range-hourly",
+   "r_sim_through": 8.0909,
+   "r_sim_volume": null,
+   "rel_vs_btc5m": [
+    8.441,
+    null
+   ],
+   "completion_rate": 0.0,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": null,
+   "capital_day_used": 4.1,
+   "T_day": -0.04,
+   "R_cen_1c": 0.0,
+   "R_cen_1usd": 0.0,
+   "R_hi_1c": 0.0,
+   "R_hi_1usd": 0.0,
+   "pays_frac": 0.0,
+   "programme": {
+    "pool": 8.0,
+    "target": 1000,
+    "maxSpread": 0.05,
+    "df": 0.4,
+    "M_sharing": 40
+   },
+   "central_usd_day": -0.04,
+   "range_usd_day": [
+    -0.123,
+    0.041
+   ],
+   "usd_day_per_usd_capital": -0.04,
+   "book": {
+    "spread_ticks_med": 12,
+    "top_qty_bid_med": 302.0,
+    "top_qty_ask_med": 52.0,
+    "depth5_bid_med": 302.0,
+    "depth5_ask_med": 52.0,
+    "one_sided_frac": 0.073,
+    "mid_in_15_85_frac": 0.182
+   },
+   "vol_per_min": 0.0,
+   "print_markout_60s_c": null,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "btc-strike-weekly",
+   "r_sim_through": -0.0686,
+   "r_sim_volume": -0.0686,
+   "rel_vs_btc5m": [
+    0.281,
+    0.195
+   ],
+   "completion_rate": 0.0,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": null,
+   "capital_day_used": 9.43,
+   "T_day": -0.091,
+   "R_cen_1c": 0.024041,
+   "R_cen_1usd": 0.045583,
+   "R_hi_1c": 0.877,
+   "R_hi_1usd": 1.664,
+   "pays_frac": 0.825143,
+   "programme": {
+    "pool": 400.0,
+    "target": 1500,
+    "maxSpread": 0.06,
+    "df": 0.5,
+    "M_sharing": 100
+   },
+   "central_usd_day": -0.067,
+   "range_usd_day": [
+    -0.283,
+    0.971
+   ],
+   "usd_day_per_usd_capital": -0.067,
+   "book": {
+    "spread_ticks_med": 1,
+    "top_qty_bid_med": 0.1,
+    "top_qty_ask_med": 250.1,
+    "depth5_bid_med": 5.1,
+    "depth5_ask_med": 5272.1,
+    "one_sided_frac": 0.0,
+    "mid_in_15_85_frac": 1.0
+   },
+   "vol_per_min": 0.0,
+   "print_markout_60s_c": null,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "eth-strike-daily",
+   "r_sim_through": 0.0133,
+   "r_sim_volume": null,
+   "rel_vs_btc5m": [
+    0.363,
+    null
+   ],
+   "completion_rate": 0.0,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": -4.5,
+   "capital_day_used": 11.66,
+   "T_day": -0.113,
+   "R_cen_1c": 0.001496,
+   "R_cen_1usd": 0.004091,
+   "R_hi_1c": 0.042,
+   "R_hi_1usd": 0.115,
+   "pays_frac": 0.214444,
+   "programme": {
+    "pool": 175.0,
+    "target": 500,
+    "maxSpread": 0.05,
+    "df": 0.4,
+    "M_sharing": 77
+   },
+   "central_usd_day": -0.112,
+   "range_usd_day": [
+    -0.35,
+    0.159
+   ],
+   "usd_day_per_usd_capital": -0.112,
+   "book": {
+    "spread_ticks_med": 7,
+    "top_qty_bid_med": 57.0,
+    "top_qty_ask_med": 57.0,
+    "depth5_bid_med": 1215.15,
+    "depth5_ask_med": 3505.0,
+    "one_sided_frac": 0.04,
+    "mid_in_15_85_frac": 0.96
+   },
+   "vol_per_min": 0.0,
+   "print_markout_60s_c": null,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "btc-range-daily",
+   "r_sim_through": -0.0165,
+   "r_sim_volume": -0.0099,
+   "rel_vs_btc5m": [
+    0.333,
+    0.254
+   ],
+   "completion_rate": 0.0,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": -1.5,
+   "capital_day_used": 13.52,
+   "T_day": -0.131,
+   "R_cen_1c": 0.0,
+   "R_cen_1usd": 0.0,
+   "R_hi_1c": 0.0,
+   "R_hi_1usd": 0.0,
+   "pays_frac": 0.0,
+   "programme": {
+    "pool": 300.0,
+    "target": 1000,
+    "maxSpread": 0.05,
+    "df": 0.4,
+    "M_sharing": 101
+   },
+   "central_usd_day": -0.131,
+   "range_usd_day": [
+    -0.406,
+    0.135
+   ],
+   "usd_day_per_usd_capital": -0.1162,
+   "book": {
+    "spread_ticks_med": 3,
+    "top_qty_bid_med": 100.1,
+    "top_qty_ask_med": 0.1,
+    "depth5_bid_med": 337.6,
+    "depth5_ask_med": 435.1,
+    "one_sided_frac": 0.0,
+    "mid_in_15_85_frac": 0.0
+   },
+   "vol_per_min": 0.0,
+   "print_markout_60s_c": -1.5,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "eth-updown-1h",
+   "r_sim_through": -0.2895,
+   "r_sim_volume": -0.0062,
+   "rel_vs_btc5m": [
+    0.06,
+    0.258
+   ],
+   "completion_rate": 0.0,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": -3.25,
+   "capital_day_used": 20.18,
+   "T_day": -0.195,
+   "R_cen_1c": 0.0,
+   "R_cen_1usd": 0.0,
+   "R_hi_1c": 0.0,
+   "R_hi_1usd": 0.0,
+   "pays_frac": 0.0,
+   "programme": {
+    "pool": 8.0,
+    "target": 1000,
+    "maxSpread": 0.05,
+    "df": 0.3,
+    "M_sharing": 1
+   },
+   "central_usd_day": -0.195,
+   "range_usd_day": [
+    -0.606,
+    0.202
+   ],
+   "usd_day_per_usd_capital": -0.1159,
+   "book": {
+    "spread_ticks_med": 4.0,
+    "top_qty_bid_med": 17.0,
+    "top_qty_ask_med": 118.0,
+    "depth5_bid_med": 127.0,
+    "depth5_ask_med": 371.5,
+    "one_sided_frac": 0.355,
+    "mid_in_15_85_frac": 0.274
+   },
+   "vol_per_min": 33.38,
+   "print_markout_60s_c": 2.43,
+   "verdict": "better (loses less; no positive edge shown)"
+  },
+  {
+   "series": "btc-strike-daily",
+   "r_sim_through": 0.0335,
+   "r_sim_volume": -0.1045,
+   "rel_vs_btc5m": [
+    0.383,
+    0.159
+   ],
+   "completion_rate": 0.56,
+   "pairs_per_market": 1.25,
+   "fill_markout_60s_c": -3.17,
+   "capital_day_used": 44.64,
+   "T_day": -0.432,
+   "R_cen_1c": 0.003509,
+   "R_cen_1usd": 0.007749,
+   "R_hi_1c": 0.128,
+   "R_hi_1usd": 0.283,
+   "pays_frac": 0.110976,
+   "programme": {
+    "pool": 500.0,
+    "target": 1500,
+    "maxSpread": 0.05,
+    "df": 0.4,
+    "M_sharing": 100
+   },
+   "central_usd_day": -0.428,
+   "range_usd_day": [
+    -1.339,
+    0.574
+   ],
+   "usd_day_per_usd_capital": -0.1151,
+   "book": {
+    "spread_ticks_med": 2.0,
+    "top_qty_bid_med": 4.1,
+    "top_qty_ask_med": 0.1,
+    "depth5_bid_med": 922.05,
+    "depth5_ask_med": 767.6,
+    "one_sided_frac": 0.0,
+    "mid_in_15_85_frac": 1.0
+   },
+   "vol_per_min": 5.27,
+   "print_markout_60s_c": -2.43,
+   "verdict": "not better"
+  },
+  {
+   "series": "btc-updown-1h",
+   "r_sim_through": -0.1122,
+   "r_sim_volume": -0.0057,
+   "rel_vs_btc5m": [
+    0.238,
+    0.258
+   ],
+   "completion_rate": 0.5,
+   "pairs_per_market": 1.0,
+   "fill_markout_60s_c": -4.33,
+   "capital_day_used": 44.64,
+   "T_day": -0.432,
+   "R_cen_1c": 0.00233,
+   "R_cen_1usd": 0.021468,
+   "R_hi_1c": 0.001,
+   "R_hi_1usd": 0.008,
+   "pays_frac": 0.113032,
+   "programme": {
+    "pool": 25.0,
+    "target": 5000,
+    "maxSpread": 0.03,
+    "df": 0.3,
+    "M_sharing": 1
+   },
+   "central_usd_day": -0.43,
+   "range_usd_day": [
+    -1.339,
+    0.447
+   ],
+   "usd_day_per_usd_capital": -0.1156,
+   "book": {
+    "spread_ticks_med": 1.0,
+    "top_qty_bid_med": 202.46,
+    "top_qty_ask_med": 395.125,
+    "depth5_bid_med": 2313.14,
+    "depth5_ask_med": 3821.86,
+    "one_sided_frac": 0.129,
+    "mid_in_15_85_frac": 0.468
+   },
+   "vol_per_min": 1257.83,
+   "print_markout_60s_c": 0.04,
+   "verdict": "not better"
+  },
+  {
+   "series": "btc-strike-hourly",
+   "r_sim_through": -0.0023,
+   "r_sim_volume": 0.0153,
+   "rel_vs_btc5m": [
+    0.348,
+    0.279
+   ],
+   "completion_rate": 0.29,
+   "pairs_per_market": 0.33,
+   "fill_markout_60s_c": -5.36,
+   "capital_day_used": 44.64,
+   "T_day": -0.432,
+   "R_cen_1c": null,
+   "R_cen_1usd": null,
+   "R_hi_1c": null,
+   "R_hi_1usd": null,
+   "pays_frac": null,
+   "programme": null,
+   "central_usd_day": -0.432,
+   "range_usd_day": [
+    -1.339,
+    0.446
+   ],
+   "usd_day_per_usd_capital": -0.1161,
+   "book": {
+    "spread_ticks_med": 7,
+    "top_qty_bid_med": 30.0,
+    "top_qty_ask_med": 47.0,
+    "depth5_bid_med": 762.0,
+    "depth5_ask_med": 762.0,
+    "one_sided_frac": 0.0,
+    "mid_in_15_85_frac": 0.964
+   },
+   "vol_per_min": 42.31,
+   "print_markout_60s_c": -5.94,
+   "verdict": "not better"
+  },
+  {
+   "series": "btc-updown-15m",
+   "r_sim_through": -0.0694,
+   "r_sim_volume": -0.055,
+   "rel_vs_btc5m": [
+    0.28,
+    0.209
+   ],
+   "completion_rate": 0.69,
+   "pairs_per_market": 2.25,
+   "fill_markout_60s_c": -8.1,
+   "capital_day_used": 44.64,
+   "T_day": -0.432,
+   "R_cen_1c": null,
+   "R_cen_1usd": null,
+   "R_hi_1c": null,
+   "R_hi_1usd": null,
+   "pays_frac": null,
+   "programme": null,
+   "central_usd_day": -0.432,
+   "range_usd_day": [
+    -1.339,
+    0.446
+   ],
+   "usd_day_per_usd_capital": -0.1161,
+   "book": {
+    "spread_ticks_med": 1.0,
+    "top_qty_bid_med": 509.3,
+    "top_qty_ask_med": 407.9,
+    "depth5_bid_med": 3913.02,
+    "depth5_ask_med": 3704.77,
+    "one_sided_frac": 0.14,
+    "mid_in_15_85_frac": 0.721
+   },
+   "vol_per_min": 9224.41,
+   "print_markout_60s_c": -0.5,
+   "verdict": "not better"
+  },
+  {
+   "series": "btc-updown-5m",
+   "r_sim_through": -0.3499,
+   "r_sim_volume": -0.2639,
+   "rel_vs_btc5m": [
+    0.0,
+    0.0
+   ],
+   "completion_rate": 0.4,
+   "pairs_per_market": 0.67,
+   "fill_markout_60s_c": -14.97,
+   "capital_day_used": 44.64,
+   "T_day": -0.432,
+   "R_cen_1c": null,
+   "R_cen_1usd": null,
+   "R_hi_1c": null,
+   "R_hi_1usd": null,
+   "pays_frac": null,
+   "programme": null,
+   "central_usd_day": -0.432,
+   "range_usd_day": [
+    -1.339,
+    0.446
+   ],
+   "usd_day_per_usd_capital": -0.1161,
+   "book": {
+    "spread_ticks_med": 1,
+    "top_qty_bid_med": 302.215,
+    "top_qty_ask_med": 300.14,
+    "depth5_bid_med": 3020.0,
+    "depth5_ask_med": 2896.4,
+    "one_sided_frac": 0.256,
+    "mid_in_15_85_frac": 0.488
+   },
+   "vol_per_min": 39589.94,
+   "print_markout_60s_c": -0.44,
+   "verdict": "not better"
+  },
+  {
+   "series": "eth-strike-hourly",
+   "r_sim_through": 0.3605,
+   "r_sim_volume": null,
+   "rel_vs_btc5m": [
+    0.71,
+    null
+   ],
+   "completion_rate": 0.0,
+   "pairs_per_market": 0.0,
+   "fill_markout_60s_c": -20.25,
+   "capital_day_used": 44.64,
+   "T_day": -0.432,
+   "R_cen_1c": 0.0,
+   "R_cen_1usd": 0.0,
+   "R_hi_1c": 0.0,
+   "R_hi_1usd": 0.0,
+   "pays_frac": 0.0,
+   "programme": {
+    "pool": 10.0,
+    "target": 500,
+    "maxSpread": 0.05,
+    "df": 0.4,
+    "M_sharing": 108
+   },
+   "central_usd_day": -0.432,
+   "range_usd_day": [
+    -1.339,
+    0.446
+   ],
+   "usd_day_per_usd_capital": -0.1161,
+   "book": {
+    "spread_ticks_med": 8,
+    "top_qty_bid_med": 10.0,
+    "top_qty_ask_med": 10.0,
+    "depth5_bid_med": 68.0,
+    "depth5_ask_med": 68.0,
+    "one_sided_frac": 0.036,
+    "mid_in_15_85_frac": 0.964
+   },
+   "vol_per_min": 0.0,
+   "print_markout_60s_c": null,
+   "verdict": "not better"
+  },
+  {
+   "series": "eth-updown-15m",
+   "r_sim_through": -0.118,
+   "r_sim_volume": -0.0778,
+   "rel_vs_btc5m": [
+    0.232,
+    0.186
+   ],
+   "completion_rate": 0.7,
+   "pairs_per_market": 1.75,
+   "fill_markout_60s_c": -11.25,
+   "capital_day_used": 44.64,
+   "T_day": -0.432,
+   "R_cen_1c": null,
+   "R_cen_1usd": null,
+   "R_hi_1c": null,
+   "R_hi_1usd": null,
+   "pays_frac": null,
+   "programme": null,
+   "central_usd_day": -0.432,
+   "range_usd_day": [
+    -1.339,
+    0.446
+   ],
+   "usd_day_per_usd_capital": -0.1161,
+   "book": {
+    "spread_ticks_med": 1.0,
+    "top_qty_bid_med": 61.0,
+    "top_qty_ask_med": 124.0,
+    "depth5_bid_med": 617.81,
+    "depth5_ask_med": 580.71,
+    "one_sided_frac": 0.169,
+    "mid_in_15_85_frac": 0.803
+   },
+   "vol_per_min": 583.67,
+   "print_markout_60s_c": 0.12,
+   "verdict": "not better"
+  },
+  {
+   "series": "eth-updown-5m",
+   "r_sim_through": -0.2746,
+   "r_sim_volume": -0.246,
+   "rel_vs_btc5m": [
+    0.075,
+    0.018
+   ],
+   "completion_rate": 0.47,
+   "pairs_per_market": 0.78,
+   "fill_markout_60s_c": -17.47,
+   "capital_day_used": 44.64,
+   "T_day": -0.432,
+   "R_cen_1c": null,
+   "R_cen_1usd": null,
+   "R_hi_1c": null,
+   "R_hi_1usd": null,
+   "pays_frac": null,
+   "programme": null,
+   "central_usd_day": -0.432,
+   "range_usd_day": [
+    -1.339,
+    0.446
+   ],
+   "usd_day_per_usd_capital": -0.1161,
+   "book": {
+    "spread_ticks_med": 3,
+    "top_qty_bid_med": 40.0,
+    "top_qty_ask_med": 40.0,
+    "depth5_bid_med": 210.0,
+    "depth5_ask_med": 211.0,
+    "one_sided_frac": 0.197,
+    "mid_in_15_85_frac": 0.572
+   },
+   "vol_per_min": 831.65,
+   "print_markout_60s_c": -4.14,
+   "verdict": "not better"
+  },
+  {
+   "series": "sol-updown-15m",
+   "r_sim_through": -0.0037,
+   "r_sim_volume": -0.0421,
+   "rel_vs_btc5m": [
+    0.346,
+    0.222
+   ],
+   "completion_rate": 0.73,
+   "pairs_per_market": 2.0,
+   "fill_markout_60s_c": -9.09,
+   "capital_day_used": 44.64,
+   "T_day": -0.432,
+   "R_cen_1c": null,
+   "R_cen_1usd": null,
+   "R_hi_1c": null,
+   "R_hi_1usd": null,
+   "pays_frac": null,
+   "programme": null,
+   "central_usd_day": -0.432,
+   "range_usd_day": [
+    -1.339,
+    0.446
+   ],
+   "usd_day_per_usd_capital": -0.1161,
+   "book": {
+    "spread_ticks_med": 3,
+    "top_qty_bid_med": 15.0,
+    "top_qty_ask_med": 10.01,
+    "depth5_bid_med": 160.84,
+    "depth5_ask_med": 158.8,
+    "one_sided_frac": 0.12,
+    "mid_in_15_85_frac": 0.716
+   },
+   "vol_per_min": 176.78,
+   "print_markout_60s_c": -0.52,
+   "verdict": "not better"
+  },
+  {
+   "series": "sol-updown-1h",
+   "r_sim_through": 0.0563,
+   "r_sim_volume": 0.0841,
+   "rel_vs_btc5m": [
+    0.406,
+    0.348
+   ],
+   "completion_rate": 1.0,
+   "pairs_per_market": 1.5,
+   "fill_markout_60s_c": -6.5,
+   "capital_day_used": 44.64,
+   "T_day": -0.432,
+   "R_cen_1c": 0.0,
+   "R_cen_1usd": 0.0,
+   "R_hi_1c": 0.0,
+   "R_hi_1usd": 0.0,
+   "pays_frac": 0.0,
+   "programme": {
+    "pool": 8.0,
+    "target": 1000,
+    "maxSpread": 0.05,
+    "df": 0.3,
+    "M_sharing": 1
+   },
+   "central_usd_day": -0.432,
+   "range_usd_day": [
+    -1.339,
+    0.446
+   ],
+   "usd_day_per_usd_capital": -0.1161,
+   "book": {
+    "spread_ticks_med": 5,
+    "top_qty_bid_med": 47.0,
+    "top_qty_ask_med": 17.5,
+    "depth5_bid_med": 262.25,
+    "depth5_ask_med": 90.5,
+    "one_sided_frac": 0.016,
+    "mid_in_15_85_frac": 0.484
+   },
+   "vol_per_min": 18.82,
+   "print_markout_60s_c": -2.75,
+   "verdict": "not better"
+  },
+  {
+   "series": "sol-updown-5m",
+   "r_sim_through": -0.2516,
+   "r_sim_volume": -0.2147,
+   "rel_vs_btc5m": [
+    0.098,
+    0.049
+   ],
+   "completion_rate": 0.5,
+   "pairs_per_market": 0.89,
+   "fill_markout_60s_c": -14.97,
+   "capital_day_used": 44.64,
+   "T_day": -0.432,
+   "R_cen_1c": null,
+   "R_cen_1usd": null,
+   "R_hi_1c": null,
+   "R_hi_1usd": null,
+   "pays_frac": null,
+   "programme": null,
+   "central_usd_day": -0.432,
+   "range_usd_day": [
+    -1.339,
+    0.446
+   ],
+   "usd_day_per_usd_capital": -0.1161,
+   "book": {
+    "spread_ticks_med": 3.0,
+    "top_qty_bid_med": 25.0,
+    "top_qty_ask_med": 15.0,
+    "depth5_bid_med": 193.31,
+    "depth5_ask_med": 100.83,
+    "one_sided_frac": 0.217,
+    "mid_in_15_85_frac": 0.53
+   },
+   "vol_per_min": 345.32,
+   "print_markout_60s_c": -0.88,
+   "verdict": "not better"
+  },
+  {
+   "series": "xrp-updown-15m",
+   "r_sim_through": -0.1409,
+   "r_sim_volume": -0.1419,
+   "rel_vs_btc5m": [
+    0.209,
+    0.122
+   ],
+   "completion_rate": 0.64,
+   "pairs_per_market": 1.75,
+   "fill_markout_60s_c": -8.21,
+   "capital_day_used": 44.64,
+   "T_day": -0.432,
+   "R_cen_1c": null,
+   "R_cen_1usd": null,
+   "R_hi_1c": null,
+   "R_hi_1usd": null,
+   "pays_frac": null,
+   "programme": null,
+   "central_usd_day": -0.432,
+   "range_usd_day": [
+    -1.339,
+    0.446
+   ],
+   "usd_day_per_usd_capital": -0.1161,
+   "book": {
+    "spread_ticks_med": 3.0,
+    "top_qty_bid_med": 15.0,
+    "top_qty_ask_med": 30.0,
+    "depth5_bid_med": 208.75,
+    "depth5_ask_med": 209.23,
+    "one_sided_frac": 0.093,
+    "mid_in_15_85_frac": 0.732
+   },
+   "vol_per_min": 161.31,
+   "print_markout_60s_c": 1.2,
+   "verdict": "not better"
+  },
+  {
+   "series": "xrp-updown-1h",
+   "r_sim_through": 0.0042,
+   "r_sim_volume": 0.0,
+   "rel_vs_btc5m": [
+    0.354,
+    0.264
+   ],
+   "completion_rate": 0.67,
+   "pairs_per_market": 1.0,
+   "fill_markout_60s_c": -1.6,
+   "capital_day_used": 44.64,
+   "T_day": -0.432,
+   "R_cen_1c": 0.0,
+   "R_cen_1usd": 0.0,
+   "R_hi_1c": 0.0,
+   "R_hi_1usd": 0.0,
+   "pays_frac": 0.0,
+   "programme": {
+    "pool": 8.0,
+    "target": 1000,
+    "maxSpread": 0.05,
+    "df": 0.3,
+    "M_sharing": 1
+   },
+   "central_usd_day": -0.432,
+   "range_usd_day": [
+    -1.339,
+    0.446
+   ],
+   "usd_day_per_usd_capital": -0.1161,
+   "book": {
+    "spread_ticks_med": 6.0,
+    "top_qty_bid_med": 45.7,
+    "top_qty_ask_med": 15.0,
+    "depth5_bid_med": 241.0,
+    "depth5_ask_med": 55.0,
+    "one_sided_frac": 0.016,
+    "mid_in_15_85_frac": 0.429
+   },
+   "vol_per_min": 20.22,
+   "print_markout_60s_c": -3.05,
+   "verdict": "not better"
+  },
+  {
+   "series": "xrp-updown-5m",
+   "r_sim_through": -0.2201,
+   "r_sim_volume": -0.1568,
+   "rel_vs_btc5m": [
+    0.13,
+    0.107
+   ],
+   "completion_rate": 0.53,
+   "pairs_per_market": 1.0,
+   "fill_markout_60s_c": -10.27,
+   "capital_day_used": 44.64,
+   "T_day": -0.432,
+   "R_cen_1c": null,
+   "R_cen_1usd": null,
+   "R_hi_1c": null,
+   "R_hi_1usd": null,
+   "pays_frac": null,
+   "programme": null,
+   "central_usd_day": -0.432,
+   "range_usd_day": [
+    -1.339,
+    0.446
+   ],
+   "usd_day_per_usd_capital": -0.1161,
+   "book": {
+    "spread_ticks_med": 3,
+    "top_qty_bid_med": 62.5,
+    "top_qty_ask_med": 60.0,
+    "depth5_bid_med": 357.42,
+    "depth5_ask_med": 313.0,
+    "one_sided_frac": 0.128,
+    "mid_in_15_85_frac": 0.512
+   },
+   "vol_per_min": 630.55,
+   "print_markout_60s_c": 0.5,
+   "verdict": "not better"
+  }
+ ]
+}

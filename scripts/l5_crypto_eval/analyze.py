@@ -1,7 +1,9 @@
 """Per-series economics for the crypto opportunity screen (RESEARCH ONLY).
 
 Inputs (POLL_DIR): books.jsonl, meta.jsonl, outcomes.json (fetch_outcomes.py)
-plus OUT/programmes.json (enumerate_series.py).
+plus OUT/programmes.json (enumerate_series.py); .gz copies are accepted, so
+  python3 analyze.py reports/evidence/crypto_opportunities_20261205
+reproduces series_metrics.json from the committed evidence.
 Output: OUT/series_metrics.json and a console table.
 
 Every number is BOOK STATE or a MODELLED replay on public snapshots. Nothing
@@ -39,7 +41,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import gw  # noqa: E402,F401  (puts the repo on sys.path)
 from src import pmus_crypto_rewards as CR  # noqa: E402
 
-D = sys.argv[1]
+D = sys.argv[1] if len(sys.argv) > 1 else ""
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(
     gw.REPO, "reports/evidence/crypto_opportunities_20261205")
 PAIR_CAP = 0.96
@@ -105,9 +107,17 @@ def f(x):
         return None
 
 
+def _open(path):
+    """Plain file, or its .gz copy (the committed evidence is gzipped)."""
+    import gzip
+    if os.path.exists(path):
+        return open(path)
+    return gzip.open(path + ".gz", "rt")
+
+
 def load():
     rows = collections.defaultdict(list)
-    for line in open(os.path.join(D, "books.jsonl")):
+    for line in _open(os.path.join(D, "books.jsonl")):
         r = json.loads(line)
         if r.get("err") or r.get("state") not in (None, "MARKET_STATE_OPEN"):
             continue
@@ -120,9 +130,9 @@ def load():
         rows[r["slug"]].append(r)
     for v in rows.values():
         v.sort(key=lambda r: r["t"])
-    meta = [json.loads(l) for l in open(os.path.join(D, "meta.jsonl"))]
-    oc = json.load(open(os.path.join(D, "outcomes.json")))["markets"]
-    progs = json.load(open(os.path.join(OUT, "programmes.json")))["rows"]
+    meta = [json.loads(l) for l in _open(os.path.join(D, "meta.jsonl"))]
+    oc = json.load(_open(os.path.join(D, "outcomes.json")))["markets"]
+    progs = json.load(_open(os.path.join(OUT, "programmes.json")))["rows"]
     return rows, meta, oc, progs
 
 

@@ -1,0 +1,2203 @@
+{
+ "label": "markouts are NOT P&L; rewards MODELLED, none paid; REST-snapshot proxy of the tape queue study",
+ "btc5m_live_prior": {
+  "edge_c": -0.58,
+  "ci90": [
+   -1.8,
+   0.57
+  ]
+ },
+ "series": {
+  "btc-hit-weekly": {
+   "markets": 2,
+   "settlement_index": [
+    "BRTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 78,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 5.38,
+     "AS_upper_if_no_fill": 0.0074
+    },
+    "BACK": {
+     "orders": 78,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 5.38,
+     "AS_upper_if_no_fill": 0.0074
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_btc_hit_wk_20261110",
+     "rewardPool": 150,
+     "targetSize": 1000,
+     "maxSpread": 0.06,
+     "discountFactor": 0.5,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 16,
+    "curve": {
+     "1": {
+      "share": 0.000188,
+      "central": 3.67e-05,
+      "upper": 0.000214
+     },
+     "5": {
+      "share": 0.000922,
+      "central": 3.6e-05,
+      "upper": 0.00021
+     },
+     "25": {
+      "share": 0.004248,
+      "central": 3.32e-05,
+      "upper": 0.000194
+     },
+     "100": {
+      "share": 0.013176,
+      "central": 2.57e-05,
+      "upper": 0.00015
+     }
+    }
+   },
+   "median_touch_size": 11.14,
+   "mean_traded_per_5min": 0.0,
+   "capacity_shares_per_side": 0.0,
+   "capacity_usd": 0.0,
+   "median_resting_px": 0.6,
+   "median_mid": 0.13
+  },
+  "btc-range-daily": {
+   "markets": 3,
+   "settlement_index": [
+    "BRTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 126,
+     "fills": 5,
+     "p_fill": 0.04,
+     "edge60_c": -1.5,
+     "edge60_c_ci90": [
+      -1.5,
+      -1.5
+     ],
+     "settled_c": null,
+     "AS_usd_per_share_h": 0.0086,
+     "AS_ci90": [
+      0.0069,
+      0.024
+     ],
+     "rest_share_h": 8.7,
+     "AS_upper_if_no_fill": 0.0046
+    },
+    "BACK": {
+     "orders": 126,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 8.95,
+     "AS_upper_if_no_fill": 0.0045
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_btc_range_day_20261110",
+     "rewardPool": 300,
+     "targetSize": 1000,
+     "maxSpread": 0.05,
+     "discountFactor": 0.4,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 101,
+    "curve": {
+     "1": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "5": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "25": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "100": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     }
+    }
+   },
+   "median_touch_size": 100.0,
+   "mean_traded_per_5min": 0.0,
+   "capacity_shares_per_side": 0.0,
+   "capacity_usd": 0.0,
+   "median_resting_px": 0.48,
+   "median_mid": 0.105
+  },
+  "btc-range-hourly": {
+   "markets": 6,
+   "settlement_index": [
+    "BRTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 106,
+     "fills": 1,
+     "p_fill": 0.009,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": 89.0,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 4.5,
+     "AS_upper_if_no_fill": 0.0089
+    },
+    "BACK": {
+     "orders": 106,
+     "fills": 1,
+     "p_fill": 0.009,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": 89.0,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 4.5,
+     "AS_upper_if_no_fill": 0.0089
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_btc_range_hr_20261110",
+     "rewardPool": 8,
+     "targetSize": 1000,
+     "maxSpread": 0.05,
+     "discountFactor": 0.4,
+     "period": "daily_event"
+    },
+    "evidence": "series_programme_row_not_seen_for_slug",
+    "verified_paid": false,
+    "M_sharing": 40,
+    "curve": {
+     "1": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "5": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "25": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "100": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     }
+    }
+   },
+   "median_touch_size": 53.0,
+   "mean_traded_per_5min": 0.0,
+   "capacity_shares_per_side": 0.0,
+   "capacity_usd": 0.0,
+   "median_resting_px": 0.095,
+   "median_mid": 0.095
+  },
+  "btc-range-weekly": {
+   "markets": 2,
+   "settlement_index": [
+    "BRTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 126,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 9.11,
+     "AS_upper_if_no_fill": 0.0044
+    },
+    "BACK": {
+     "orders": 126,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 9.11,
+     "AS_upper_if_no_fill": 0.0044
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_btc_range_wk_20261110",
+     "rewardPool": 250,
+     "targetSize": 1000,
+     "maxSpread": 0.06,
+     "discountFactor": 0.5,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 101,
+    "curve": {
+     "1": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "5": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "25": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "100": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     }
+    }
+   },
+   "median_touch_size": 1.1,
+   "mean_traded_per_5min": 0.0,
+   "capacity_shares_per_side": 0.0,
+   "capacity_usd": 0.0,
+   "median_resting_px": 0.48,
+   "median_mid": 0.04
+  },
+  "btc-strike-daily": {
+   "markets": 4,
+   "settlement_index": [
+    "BRTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 252,
+     "fills": 113,
+     "p_fill": 0.448,
+     "edge60_c": -3.92,
+     "edge60_c_ci90": [
+      -5.42,
+      -2.54
+     ],
+     "settled_c": null,
+     "AS_usd_per_share_h": 0.4446,
+     "AS_ci90": [
+      0.2888,
+      0.6123
+     ],
+     "rest_share_h": 8.2,
+     "AS_upper_if_no_fill": 0.0049
+    },
+    "BACK": {
+     "orders": 252,
+     "fills": 103,
+     "p_fill": 0.409,
+     "edge60_c": -4.5,
+     "edge60_c_ci90": [
+      -5.98,
+      -3.09
+     ],
+     "settled_c": null,
+     "AS_usd_per_share_h": 0.4246,
+     "AS_ci90": [
+      0.2816,
+      0.5746
+     ],
+     "rest_share_h": 8.9,
+     "AS_upper_if_no_fill": 0.0045
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_btc_above_day_20261110",
+     "rewardPool": 500,
+     "targetSize": 1500,
+     "maxSpread": 0.05,
+     "discountFactor": 0.4,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 100,
+    "curve": {
+     "1": {
+      "share": 0.000702,
+      "central": 7.31e-05,
+      "upper": 0.002667
+     },
+     "5": {
+      "share": 0.003286,
+      "central": 6.85e-05,
+      "upper": 0.002499
+     },
+     "25": {
+      "share": 0.013006,
+      "central": 5.42e-05,
+      "upper": 0.001978
+     },
+     "100": {
+      "share": 0.037877,
+      "central": 3.95e-05,
+      "upper": 0.00144
+     }
+    }
+   },
+   "median_touch_size": 0.1,
+   "mean_traded_per_5min": 26.0,
+   "capacity_shares_per_side": 0.01,
+   "capacity_usd": 0.01,
+   "median_resting_px": 0.49,
+   "median_mid": 0.5075000000000001
+  },
+  "btc-strike-hourly": {
+   "markets": 7,
+   "settlement_index": [
+    "BRTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 110,
+     "fills": 43,
+     "p_fill": 0.391,
+     "edge60_c": -5.56,
+     "edge60_c_ci90": [
+      -9.71,
+      -3.14
+     ],
+     "settled_c": 3.49,
+     "AS_usd_per_share_h": 0.9386,
+     "AS_ci90": [
+      0.458,
+      1.5245
+     ],
+     "rest_share_h": 1.6,
+     "AS_upper_if_no_fill": 0.025
+    },
+    "BACK": {
+     "orders": 110,
+     "fills": 38,
+     "p_fill": 0.345,
+     "edge60_c": -6.54,
+     "edge60_c_ci90": [
+      -12.04,
+      -3.2
+     ],
+     "settled_c": 1.79,
+     "AS_usd_per_share_h": 0.903,
+     "AS_ci90": [
+      0.3739,
+      1.5375
+     ],
+     "rest_share_h": 1.67,
+     "AS_upper_if_no_fill": 0.024
+    }
+   },
+   "reward": null,
+   "median_touch_size": 40.0,
+   "mean_traded_per_5min": 210.2,
+   "capacity_shares_per_side": 4.0,
+   "capacity_usd": 3.68,
+   "median_resting_px": 0.46,
+   "median_mid": 0.505
+  },
+  "btc-strike-weekly": {
+   "markets": 2,
+   "settlement_index": [
+    "BRTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 126,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 9.64,
+     "AS_upper_if_no_fill": 0.0041
+    },
+    "BACK": {
+     "orders": 126,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 9.64,
+     "AS_upper_if_no_fill": 0.0041
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_btc_above_wk_20261110",
+     "rewardPool": 400,
+     "targetSize": 1500,
+     "maxSpread": 0.06,
+     "discountFactor": 0.5,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 100,
+    "curve": {
+     "1": {
+      "share": 0.00601,
+      "central": 0.0005009,
+      "upper": 0.018281
+     },
+     "5": {
+      "share": 0.028007,
+      "central": 0.0004668,
+      "upper": 0.017038
+     },
+     "25": {
+      "share": 0.10705,
+      "central": 0.0003568,
+      "upper": 0.013024
+     },
+     "100": {
+      "share": 0.246412,
+      "central": 0.0002053,
+      "upper": 0.007495
+     }
+    }
+   },
+   "median_touch_size": 0.1,
+   "mean_traded_per_5min": 0.0,
+   "capacity_shares_per_side": 0.0,
+   "capacity_usd": 0.0,
+   "median_resting_px": 0.495,
+   "median_mid": 0.535
+  },
+  "btc-updown-15m": {
+   "markets": 4,
+   "settlement_index": [
+    "BRTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 114,
+     "fills": 65,
+     "p_fill": 0.57,
+     "edge60_c": -7.51,
+     "edge60_c_ci90": [
+      -12.02,
+      -2.72
+     ],
+     "settled_c": -12.18,
+     "AS_usd_per_share_h": 4.1559,
+     "AS_ci90": [
+      1.2921,
+      6.5714
+     ],
+     "rest_share_h": 0.9,
+     "AS_upper_if_no_fill": 0.0443
+    },
+    "BACK": {
+     "orders": 114,
+     "fills": 58,
+     "p_fill": 0.509,
+     "edge60_c": -7.13,
+     "edge60_c_ci90": [
+      -12.02,
+      -1.64
+     ],
+     "settled_c": -14.23,
+     "AS_usd_per_share_h": 3.4916,
+     "AS_ci90": [
+      0.6895,
+      6.0506
+     ],
+     "rest_share_h": 1.02,
+     "AS_upper_if_no_fill": 0.0392
+    }
+   },
+   "reward": null,
+   "median_touch_size": 579.0,
+   "mean_traded_per_5min": 46930.4,
+   "capacity_shares_per_side": 57.9,
+   "capacity_usd": 57.9,
+   "median_resting_px": 0.5,
+   "median_mid": 0.51
+  },
+  "btc-updown-1d": {
+   "markets": 1,
+   "settlement_index": [
+    "BRTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 104,
+     "fills": 65,
+     "p_fill": 0.625,
+     "edge60_c": 0.5,
+     "edge60_c_ci90": [
+      0.5,
+      0.5
+     ],
+     "settled_c": null,
+     "AS_usd_per_share_h": -0.0469,
+     "AS_ci90": [
+      -0.0676,
+      -0.0305
+     ],
+     "rest_share_h": 4.8,
+     "AS_upper_if_no_fill": 0.0083
+    },
+    "BACK": {
+     "orders": 104,
+     "fills": 7,
+     "p_fill": 0.067,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 8.06,
+     "AS_upper_if_no_fill": 0.005
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_btc_updown_1d_20261110",
+     "rewardPool": 400,
+     "targetSize": 10000,
+     "maxSpread": 0.03,
+     "discountFactor": 0.3,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 1,
+    "curve": {
+     "1": {
+      "share": 5e-06,
+      "central": 4.37e-05,
+      "upper": 1.6e-05
+     },
+     "5": {
+      "share": 2.6e-05,
+      "central": 4.37e-05,
+      "upper": 1.6e-05
+     },
+     "25": {
+      "share": 0.000131,
+      "central": 4.36e-05,
+      "upper": 1.6e-05
+     },
+     "100": {
+      "share": 0.000517,
+      "central": 4.31e-05,
+      "upper": 1.6e-05
+     }
+    }
+   },
+   "median_touch_size": 4847.264999999999,
+   "mean_traded_per_5min": 367.5,
+   "capacity_shares_per_side": 36.75,
+   "capacity_usd": 72.03,
+   "median_resting_px": 0.98,
+   "median_mid": 0.015
+  },
+  "btc-updown-1h": {
+   "markets": 2,
+   "settlement_index": [
+    "BRTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 116,
+     "fills": 84,
+     "p_fill": 0.724,
+     "edge60_c": -0.97,
+     "edge60_c_ci90": [
+      -2.78,
+      0.92
+     ],
+     "settled_c": -0.96,
+     "AS_usd_per_share_h": 0.3361,
+     "AS_ci90": [
+      -0.2563,
+      1.0212
+     ],
+     "rest_share_h": 2.02,
+     "AS_upper_if_no_fill": 0.0198
+    },
+    "BACK": {
+     "orders": 116,
+     "fills": 64,
+     "p_fill": 0.552,
+     "edge60_c": -1.09,
+     "edge60_c_ci90": [
+      -3.31,
+      1.88
+     ],
+     "settled_c": -1.16,
+     "AS_usd_per_share_h": 0.1953,
+     "AS_ci90": [
+      -0.2395,
+      0.84
+     ],
+     "rest_share_h": 3.25,
+     "AS_upper_if_no_fill": 0.0123
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_btc_updown_1h_20261110",
+     "rewardPool": 25,
+     "targetSize": 5000,
+     "maxSpread": 0.03,
+     "discountFactor": 0.3,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 1,
+    "curve": {
+     "1": {
+      "share": 9.3e-05,
+      "central": 4.85e-05,
+      "upper": 1.8e-05
+     },
+     "5": {
+      "share": 0.000463,
+      "central": 4.82e-05,
+      "upper": 1.8e-05
+     },
+     "25": {
+      "share": 0.002581,
+      "central": 5.38e-05,
+      "upper": 2e-05
+     },
+     "100": {
+      "share": 0.009411,
+      "central": 4.9e-05,
+      "upper": 1.8e-05
+     }
+    }
+   },
+   "median_touch_size": 380.605,
+   "mean_traded_per_5min": 6254.1,
+   "capacity_shares_per_side": 38.06,
+   "capacity_usd": 39.58,
+   "median_resting_px": 0.52,
+   "median_mid": 0.1775
+  },
+  "btc-updown-5m": {
+   "markets": 9,
+   "settlement_index": [
+    "BRTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 103,
+     "fills": 55,
+     "p_fill": 0.534,
+     "edge60_c": -11.74,
+     "edge60_c_ci90": [
+      -14.96,
+      -7.79
+     ],
+     "settled_c": -5.58,
+     "AS_usd_per_share_h": 4.4615,
+     "AS_ci90": [
+      2.7173,
+      5.9634
+     ],
+     "rest_share_h": 0.66,
+     "AS_upper_if_no_fill": 0.0608
+    },
+    "BACK": {
+     "orders": 103,
+     "fills": 46,
+     "p_fill": 0.447,
+     "edge60_c": -11.74,
+     "edge60_c_ci90": [
+      -14.96,
+      -7.79
+     ],
+     "settled_c": -6.83,
+     "AS_usd_per_share_h": 4.185,
+     "AS_ci90": [
+      2.5993,
+      5.4937
+     ],
+     "rest_share_h": 0.7,
+     "AS_upper_if_no_fill": 0.057
+    }
+   },
+   "reward": null,
+   "median_touch_size": 350.0,
+   "mean_traded_per_5min": 201724.2,
+   "capacity_shares_per_side": 35.0,
+   "capacity_usd": 39.2,
+   "median_resting_px": 0.56,
+   "median_mid": 0.605
+  },
+  "eth-hit-weekly": {
+   "markets": 2,
+   "settlement_index": [
+    "ETHUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 86,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 6.03,
+     "AS_upper_if_no_fill": 0.0066
+    },
+    "BACK": {
+     "orders": 86,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 6.03,
+     "AS_upper_if_no_fill": 0.0066
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_alt_hit_wk_20261110",
+     "rewardPool": 60,
+     "targetSize": 500,
+     "maxSpread": 0.06,
+     "discountFactor": 0.5,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 45,
+    "curve": {
+     "1": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "5": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "25": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "100": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     }
+    }
+   },
+   "median_touch_size": 4.0,
+   "mean_traded_per_5min": 0.0,
+   "capacity_shares_per_side": 0.0,
+   "capacity_usd": 0.0,
+   "median_resting_px": 0.74,
+   "median_mid": 0.095
+  },
+  "eth-range-daily": {
+   "markets": 2,
+   "settlement_index": [
+    "ETHUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 126,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 7.88,
+     "AS_upper_if_no_fill": 0.0051
+    },
+    "BACK": {
+     "orders": 126,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 7.88,
+     "AS_upper_if_no_fill": 0.0051
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_alt_range_day_20261110",
+     "rewardPool": 110,
+     "targetSize": 500,
+     "maxSpread": 0.05,
+     "discountFactor": 0.4,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 80,
+    "curve": {
+     "1": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "5": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "25": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "100": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     }
+    }
+   },
+   "median_touch_size": 53.5,
+   "mean_traded_per_5min": 0.0,
+   "capacity_shares_per_side": 0.0,
+   "capacity_usd": 0.0,
+   "median_resting_px": 0.275,
+   "median_mid": 0.34
+  },
+  "eth-strike-daily": {
+   "markets": 3,
+   "settlement_index": [
+    "ETHUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 247,
+     "fills": 32,
+     "p_fill": 0.13,
+     "edge60_c": -3.63,
+     "edge60_c_ci90": [
+      -6.14,
+      -0.94
+     ],
+     "settled_c": null,
+     "AS_usd_per_share_h": 0.0943,
+     "AS_ci90": [
+      0.0168,
+      0.1995
+     ],
+     "rest_share_h": 10.4,
+     "AS_upper_if_no_fill": 0.0038
+    },
+    "BACK": {
+     "orders": 247,
+     "fills": 25,
+     "p_fill": 0.101,
+     "edge60_c": -4.82,
+     "edge60_c_ci90": [
+      -7.72,
+      -1.44
+     ],
+     "settled_c": null,
+     "AS_usd_per_share_h": 0.09,
+     "AS_ci90": [
+      0.0185,
+      0.1841
+     ],
+     "rest_share_h": 10.73,
+     "AS_upper_if_no_fill": 0.0037
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_alt_above_day_20261110",
+     "rewardPool": 175,
+     "targetSize": 500,
+     "maxSpread": 0.05,
+     "discountFactor": 0.4,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 77,
+    "curve": {
+     "1": {
+      "share": 0.000658,
+      "central": 3.12e-05,
+      "upper": 0.000876
+     },
+     "5": {
+      "share": 0.003244,
+      "central": 3.07e-05,
+      "upper": 0.000863
+     },
+     "25": {
+      "share": 0.016245,
+      "central": 3.08e-05,
+      "upper": 0.000865
+     },
+     "100": {
+      "share": 0.062636,
+      "central": 2.97e-05,
+      "upper": 0.000834
+     }
+    }
+   },
+   "median_touch_size": 57.0,
+   "mean_traded_per_5min": 0.0,
+   "capacity_shares_per_side": 0.0,
+   "capacity_usd": 0.0,
+   "median_resting_px": 0.37,
+   "median_mid": 0.45
+  },
+  "eth-strike-hourly": {
+   "markets": 4,
+   "settlement_index": [
+    "ETHUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 108,
+     "fills": 19,
+     "p_fill": 0.176,
+     "edge60_c": -1.59,
+     "edge60_c_ci90": [
+      -8.06,
+      4.7
+     ],
+     "settled_c": -17.13,
+     "AS_usd_per_share_h": 0.0652,
+     "AS_ci90": [
+      -0.1099,
+      0.349
+     ],
+     "rest_share_h": 2.68,
+     "AS_upper_if_no_fill": 0.0149
+    },
+    "BACK": {
+     "orders": 108,
+     "fills": 18,
+     "p_fill": 0.167,
+     "edge60_c": -1.59,
+     "edge60_c_ci90": [
+      -8.06,
+      4.7
+     ],
+     "settled_c": -20.43,
+     "AS_usd_per_share_h": 0.0649,
+     "AS_ci90": [
+      -0.1099,
+      0.3457
+     ],
+     "rest_share_h": 2.7,
+     "AS_upper_if_no_fill": 0.0148
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_alt_above_hr_20261110",
+     "rewardPool": 10,
+     "targetSize": 500,
+     "maxSpread": 0.05,
+     "discountFactor": 0.4,
+     "period": "daily_event"
+    },
+    "evidence": "series_programme_row_not_seen_for_slug",
+    "verified_paid": false,
+    "M_sharing": 108,
+    "curve": {
+     "1": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "5": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "25": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "100": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     }
+    }
+   },
+   "median_touch_size": 10.0,
+   "mean_traded_per_5min": 0.0,
+   "capacity_shares_per_side": 0.0,
+   "capacity_usd": 0.0,
+   "median_resting_px": 0.42000000000000004,
+   "median_mid": 0.48
+  },
+  "eth-strike-weekly": {
+   "markets": 2,
+   "settlement_index": [
+    "ETHUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 125,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 8.62,
+     "AS_upper_if_no_fill": 0.0046
+    },
+    "BACK": {
+     "orders": 125,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 8.62,
+     "AS_upper_if_no_fill": 0.0046
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_alt_above_wk_20261110",
+     "rewardPool": 150,
+     "targetSize": 500,
+     "maxSpread": 0.06,
+     "discountFactor": 0.5,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 198,
+    "curve": {
+     "1": {
+      "share": 0.000273,
+      "central": 4.3e-06,
+      "upper": 0.000311
+     },
+     "5": {
+      "share": 0.001361,
+      "central": 4.3e-06,
+      "upper": 0.000311
+     },
+     "25": {
+      "share": 0.006748,
+      "central": 4.3e-06,
+      "upper": 0.000308
+     },
+     "100": {
+      "share": 0.026188,
+      "central": 4.1e-06,
+      "upper": 0.000299
+     }
+    }
+   },
+   "median_touch_size": 5000.0,
+   "mean_traded_per_5min": 0.0,
+   "capacity_shares_per_side": 0.0,
+   "capacity_usd": 0.0,
+   "median_resting_px": 0.44999999999999996,
+   "median_mid": 0.515
+  },
+  "eth-updown-15m": {
+   "markets": 4,
+   "settlement_index": [
+    "ETHUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 115,
+     "fills": 65,
+     "p_fill": 0.565,
+     "edge60_c": -6.72,
+     "edge60_c_ci90": [
+      -8.73,
+      -4.23
+     ],
+     "settled_c": -9.4,
+     "AS_usd_per_share_h": 4.5779,
+     "AS_ci90": [
+      2.1476,
+      5.909
+     ],
+     "rest_share_h": 0.76,
+     "AS_upper_if_no_fill": 0.0524
+    },
+    "BACK": {
+     "orders": 115,
+     "fills": 54,
+     "p_fill": 0.47,
+     "edge60_c": -8.72,
+     "edge60_c_ci90": [
+      -12.6,
+      -2.37
+     ],
+     "settled_c": -13.13,
+     "AS_usd_per_share_h": 4.2608,
+     "AS_ci90": [
+      0.8858,
+      6.7874
+     ],
+     "rest_share_h": 0.98,
+     "AS_upper_if_no_fill": 0.0407
+    }
+   },
+   "reward": null,
+   "median_touch_size": 82.0,
+   "mean_traded_per_5min": 2998.1,
+   "capacity_shares_per_side": 8.2,
+   "capacity_usd": 8.36,
+   "median_resting_px": 0.51,
+   "median_mid": 0.525
+  },
+  "eth-updown-1d": {
+   "markets": 1,
+   "settlement_index": [
+    "ETHUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 119,
+     "fills": 48,
+     "p_fill": 0.403,
+     "edge60_c": 0.36,
+     "edge60_c_ci90": [
+      0.09,
+      0.5
+     ],
+     "settled_c": null,
+     "AS_usd_per_share_h": -0.0201,
+     "AS_ci90": [
+      -0.0363,
+      -0.0051
+     ],
+     "rest_share_h": 7.46,
+     "AS_upper_if_no_fill": 0.0054
+    },
+    "BACK": {
+     "orders": 119,
+     "fills": 7,
+     "p_fill": 0.059,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 9.3,
+     "AS_upper_if_no_fill": 0.0043
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_alt_updown_1d_20261110",
+     "rewardPool": 150,
+     "targetSize": 2000,
+     "maxSpread": 0.05,
+     "discountFactor": 0.3,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 3,
+    "curve": {
+     "1": {
+      "share": 0.000421,
+      "central": 0.0004389,
+      "upper": 0.000481
+     },
+     "5": {
+      "share": 0.002102,
+      "central": 0.000438,
+      "upper": 0.00048
+     },
+     "25": {
+      "share": 0.010411,
+      "central": 0.0004338,
+      "upper": 0.000475
+     },
+     "100": {
+      "share": 0.040195,
+      "central": 0.0004187,
+      "upper": 0.000458
+     }
+    }
+   },
+   "median_touch_size": 2120.01,
+   "mean_traded_per_5min": 522.5,
+   "capacity_shares_per_side": 52.25,
+   "capacity_usd": 101.37,
+   "median_resting_px": 0.97,
+   "median_mid": 0.025
+  },
+  "eth-updown-1h": {
+   "markets": 2,
+   "settlement_index": [
+    "ETHUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 102,
+     "fills": 38,
+     "p_fill": 0.373,
+     "edge60_c": -0.38,
+     "edge60_c_ci90": [
+      -2.0,
+      1.5
+     ],
+     "settled_c": -0.67,
+     "AS_usd_per_share_h": 0.035,
+     "AS_ci90": [
+      -0.1317,
+      0.2249
+     ],
+     "rest_share_h": 2.85,
+     "AS_upper_if_no_fill": 0.014
+    },
+    "BACK": {
+     "orders": 102,
+     "fills": 25,
+     "p_fill": 0.245,
+     "edge60_c": -0.3,
+     "edge60_c_ci90": [
+      -2.04,
+      3.27
+     ],
+     "settled_c": -3.11,
+     "AS_usd_per_share_h": 0.0179,
+     "AS_ci90": [
+      -0.1545,
+      0.1969
+     ],
+     "rest_share_h": 3.64,
+     "AS_upper_if_no_fill": 0.011
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_alt_updown_1h_20261110",
+     "rewardPool": 8,
+     "targetSize": 1000,
+     "maxSpread": 0.05,
+     "discountFactor": 0.3,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 1,
+    "curve": {
+     "1": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "5": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "25": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "100": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     }
+    }
+   },
+   "median_touch_size": 75.475,
+   "mean_traded_per_5min": 167.3,
+   "capacity_shares_per_side": 7.55,
+   "capacity_usd": 8.53,
+   "median_resting_px": 0.565,
+   "median_mid": 0.1225
+  },
+  "eth-updown-5m": {
+   "markets": 9,
+   "settlement_index": [
+    "ETHUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 109,
+     "fills": 57,
+     "p_fill": 0.523,
+     "edge60_c": -12.94,
+     "edge60_c_ci90": [
+      -18.33,
+      -8.37
+     ],
+     "settled_c": -9.89,
+     "AS_usd_per_share_h": 5.473,
+     "AS_ci90": [
+      3.4481,
+      7.613
+     ],
+     "rest_share_h": 0.76,
+     "AS_upper_if_no_fill": 0.0529
+    },
+    "BACK": {
+     "orders": 109,
+     "fills": 55,
+     "p_fill": 0.505,
+     "edge60_c": -13.83,
+     "edge60_c_ci90": [
+      -19.05,
+      -9.28
+     ],
+     "settled_c": -10.25,
+     "AS_usd_per_share_h": 5.1991,
+     "AS_ci90": [
+      3.2377,
+      7.3782
+     ],
+     "rest_share_h": 0.8,
+     "AS_upper_if_no_fill": 0.0501
+    }
+   },
+   "reward": null,
+   "median_touch_size": 40.0,
+   "mean_traded_per_5min": 4055.4,
+   "capacity_shares_per_side": 4.0,
+   "capacity_usd": 4.0,
+   "median_resting_px": 0.5,
+   "median_mid": 0.615
+  },
+  "sol-strike-daily": {
+   "markets": 1,
+   "settlement_index": [
+    "SOLUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 126,
+     "fills": 1,
+     "p_fill": 0.008,
+     "edge60_c": -7.5,
+     "edge60_c_ci90": [
+      -7.5,
+      -7.5
+     ],
+     "settled_c": null,
+     "AS_usd_per_share_h": 0.0166,
+     "AS_ci90": [
+      0.0132,
+      0.0487
+     ],
+     "rest_share_h": 4.51,
+     "AS_upper_if_no_fill": 0.0089
+    },
+    "BACK": {
+     "orders": 126,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 4.53,
+     "AS_upper_if_no_fill": 0.0088
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_alt_above_day_20261110",
+     "rewardPool": 175,
+     "targetSize": 500,
+     "maxSpread": 0.05,
+     "discountFactor": 0.4,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 77,
+    "curve": {
+     "1": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "5": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "25": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "100": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     }
+    }
+   },
+   "median_touch_size": 25.0,
+   "mean_traded_per_5min": 0.0,
+   "capacity_shares_per_side": 0.0,
+   "capacity_usd": 0.0,
+   "median_resting_px": 0.39,
+   "median_mid": 0.53
+  },
+  "sol-strike-weekly": {
+   "markets": 1,
+   "settlement_index": [
+    "SOLUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 126,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 9.28,
+     "AS_upper_if_no_fill": 0.0043
+    },
+    "BACK": {
+     "orders": 126,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 9.28,
+     "AS_upper_if_no_fill": 0.0043
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_alt_above_wk_20261110",
+     "rewardPool": 150,
+     "targetSize": 500,
+     "maxSpread": 0.06,
+     "discountFactor": 0.5,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 198,
+    "curve": {
+     "1": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "5": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "25": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "100": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     }
+    }
+   },
+   "median_touch_size": 5000.0,
+   "mean_traded_per_5min": 0.0,
+   "capacity_shares_per_side": 0.0,
+   "capacity_usd": 0.0,
+   "median_resting_px": 0.42,
+   "median_mid": 0.505
+  },
+  "sol-updown-15m": {
+   "markets": 4,
+   "settlement_index": [
+    "SOLUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 120,
+     "fills": 63,
+     "p_fill": 0.525,
+     "edge60_c": -4.84,
+     "edge60_c_ci90": [
+      -8.96,
+      -2.22
+     ],
+     "settled_c": -3.15,
+     "AS_usd_per_share_h": 2.4856,
+     "AS_ci90": [
+      1.3251,
+      3.5392
+     ],
+     "rest_share_h": 1.01,
+     "AS_upper_if_no_fill": 0.0395
+    },
+    "BACK": {
+     "orders": 120,
+     "fills": 60,
+     "p_fill": 0.5,
+     "edge60_c": -6.64,
+     "edge60_c_ci90": [
+      -10.0,
+      -3.9
+     ],
+     "settled_c": -2.86,
+     "AS_usd_per_share_h": 2.9338,
+     "AS_ci90": [
+      1.7326,
+      4.0394
+     ],
+     "rest_share_h": 1.13,
+     "AS_upper_if_no_fill": 0.0353
+    }
+   },
+   "reward": null,
+   "median_touch_size": 14.594999999999999,
+   "mean_traded_per_5min": 886.1,
+   "capacity_shares_per_side": 1.46,
+   "capacity_usd": 1.44,
+   "median_resting_px": 0.495,
+   "median_mid": 0.645
+  },
+  "sol-updown-1d": {
+   "markets": 1,
+   "settlement_index": [
+    "SOLUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 126,
+     "fills": 7,
+     "p_fill": 0.056,
+     "edge60_c": 3.5,
+     "edge60_c_ci90": [
+      3.5,
+      3.5
+     ],
+     "settled_c": null,
+     "AS_usd_per_share_h": -0.0267,
+     "AS_ci90": [
+      -0.0785,
+      -0.0225
+     ],
+     "rest_share_h": 9.19,
+     "AS_upper_if_no_fill": 0.0044
+    },
+    "BACK": {
+     "orders": 126,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 9.41,
+     "AS_upper_if_no_fill": 0.0043
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_alt_updown_1d_20261110",
+     "rewardPool": 150,
+     "targetSize": 2000,
+     "maxSpread": 0.05,
+     "discountFactor": 0.3,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 3,
+    "curve": {
+     "1": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "5": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "25": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "100": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     }
+    }
+   },
+   "median_touch_size": 544.0,
+   "mean_traded_per_5min": 2.2,
+   "capacity_shares_per_side": 0.22,
+   "capacity_usd": 0.2,
+   "median_resting_px": 0.455,
+   "median_mid": 0.065
+  },
+  "sol-updown-1h": {
+   "markets": 2,
+   "settlement_index": [
+    "SOLUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 123,
+     "fills": 44,
+     "p_fill": 0.358,
+     "edge60_c": -8.17,
+     "edge60_c_ci90": [
+      -12.95,
+      -4.85
+     ],
+     "settled_c": 1.92,
+     "AS_usd_per_share_h": 1.2708,
+     "AS_ci90": [
+      0.5805,
+      2.3873
+     ],
+     "rest_share_h": 2.64,
+     "AS_upper_if_no_fill": 0.0152
+    },
+    "BACK": {
+     "orders": 123,
+     "fills": 38,
+     "p_fill": 0.309,
+     "edge60_c": -9.37,
+     "edge60_c_ci90": [
+      -15.0,
+      -6.04
+     ],
+     "settled_c": -10.17,
+     "AS_usd_per_share_h": 1.1404,
+     "AS_ci90": [
+      0.5346,
+      2.0655
+     ],
+     "rest_share_h": 2.88,
+     "AS_upper_if_no_fill": 0.0139
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_alt_updown_1h_20261110",
+     "rewardPool": 8,
+     "targetSize": 1000,
+     "maxSpread": 0.05,
+     "discountFactor": 0.3,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 1,
+    "curve": {
+     "1": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "5": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "25": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "100": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     }
+    }
+   },
+   "median_touch_size": 27.0,
+   "mean_traded_per_5min": 93.7,
+   "capacity_shares_per_side": 2.7,
+   "capacity_usd": 2.59,
+   "median_resting_px": 0.48,
+   "median_mid": 0.145
+  },
+  "sol-updown-5m": {
+   "markets": 9,
+   "settlement_index": [
+    "SOLUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 104,
+     "fills": 52,
+     "p_fill": 0.5,
+     "edge60_c": -12.76,
+     "edge60_c_ci90": [
+      -18.75,
+      -6.62
+     ],
+     "settled_c": -6.54,
+     "AS_usd_per_share_h": 4.678,
+     "AS_ci90": [
+      2.2262,
+      7.3759
+     ],
+     "rest_share_h": 0.79,
+     "AS_upper_if_no_fill": 0.0506
+    },
+    "BACK": {
+     "orders": 104,
+     "fills": 43,
+     "p_fill": 0.413,
+     "edge60_c": -13.66,
+     "edge60_c_ci90": [
+      -19.42,
+      -7.61
+     ],
+     "settled_c": -4.28,
+     "AS_usd_per_share_h": 3.879,
+     "AS_ci90": [
+      1.8322,
+      6.4062
+     ],
+     "rest_share_h": 0.88,
+     "AS_upper_if_no_fill": 0.0454
+    }
+   },
+   "reward": null,
+   "median_touch_size": 22.0,
+   "mean_traded_per_5min": 1706.9,
+   "capacity_shares_per_side": 2.2,
+   "capacity_usd": 2.24,
+   "median_resting_px": 0.51,
+   "median_mid": 0.65
+  },
+  "xrp-strike-daily": {
+   "markets": 1,
+   "settlement_index": [
+    "XRPUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 63,
+     "fills": 7,
+     "p_fill": 0.111,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 4.03,
+     "AS_upper_if_no_fill": 0.0099
+    },
+    "BACK": {
+     "orders": 63,
+     "fills": 0,
+     "p_fill": 0.0,
+     "edge60_c": null,
+     "edge60_c_ci90": null,
+     "settled_c": null,
+     "AS_usd_per_share_h": null,
+     "AS_ci90": null,
+     "rest_share_h": 4.31,
+     "AS_upper_if_no_fill": 0.0093
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_alt_above_day_20261110",
+     "rewardPool": 175,
+     "targetSize": 500,
+     "maxSpread": 0.05,
+     "discountFactor": 0.4,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 77,
+    "curve": {
+     "1": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "5": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "25": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "100": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     }
+    }
+   },
+   "median_touch_size": 26.0,
+   "mean_traded_per_5min": 0.8,
+   "capacity_shares_per_side": 0.08,
+   "capacity_usd": 0.12,
+   "median_resting_px": 0.72,
+   "median_mid": null
+  },
+  "xrp-updown-15m": {
+   "markets": 4,
+   "settlement_index": [
+    "XRPUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 121,
+     "fills": 64,
+     "p_fill": 0.529,
+     "edge60_c": -6.63,
+     "edge60_c_ci90": [
+      -9.84,
+      -3.51
+     ],
+     "settled_c": -15.0,
+     "AS_usd_per_share_h": 3.5327,
+     "AS_ci90": [
+      1.8821,
+      5.3283
+     ],
+     "rest_share_h": 0.99,
+     "AS_upper_if_no_fill": 0.0402
+    },
+    "BACK": {
+     "orders": 121,
+     "fills": 57,
+     "p_fill": 0.471,
+     "edge60_c": -7.95,
+     "edge60_c_ci90": [
+      -11.53,
+      -4.2
+     ],
+     "settled_c": -17.24,
+     "AS_usd_per_share_h": 3.2088,
+     "AS_ci90": [
+      1.7093,
+      4.9911
+     ],
+     "rest_share_h": 1.19,
+     "AS_upper_if_no_fill": 0.0336
+    }
+   },
+   "reward": null,
+   "median_touch_size": 21.0,
+   "mean_traded_per_5min": 827.0,
+   "capacity_shares_per_side": 2.1,
+   "capacity_usd": 2.02,
+   "median_resting_px": 0.48,
+   "median_mid": 0.46499999999999997
+  },
+  "xrp-updown-1d": {
+   "markets": 1,
+   "settlement_index": [
+    "XRPUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 124,
+     "fills": 16,
+     "p_fill": 0.129,
+     "edge60_c": 1.19,
+     "edge60_c_ci90": [
+      0.17,
+      2.5
+     ],
+     "settled_c": null,
+     "AS_usd_per_share_h": -0.0218,
+     "AS_ci90": [
+      -0.0444,
+      -0.0036
+     ],
+     "rest_share_h": 8.72,
+     "AS_upper_if_no_fill": 0.0046
+    },
+    "BACK": {
+     "orders": 124,
+     "fills": 7,
+     "p_fill": 0.056,
+     "edge60_c": 0.36,
+     "edge60_c_ci90": [
+      0.36,
+      0.36
+     ],
+     "settled_c": null,
+     "AS_usd_per_share_h": -0.0027,
+     "AS_ci90": [
+      -0.0079,
+      -0.0023
+     ],
+     "rest_share_h": 9.11,
+     "AS_upper_if_no_fill": 0.0044
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_alt_updown_1d_20261110",
+     "rewardPool": 150,
+     "targetSize": 2000,
+     "maxSpread": 0.05,
+     "discountFactor": 0.3,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 3,
+    "curve": {
+     "1": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "5": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "25": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "100": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     }
+    }
+   },
+   "median_touch_size": 53.7,
+   "mean_traded_per_5min": 12.2,
+   "capacity_shares_per_side": 1.22,
+   "capacity_usd": 1.16,
+   "median_resting_px": 0.475,
+   "median_mid": 0.08
+  },
+  "xrp-updown-1h": {
+   "markets": 2,
+   "settlement_index": [
+    "XRPUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 125,
+     "fills": 45,
+     "p_fill": 0.36,
+     "edge60_c": -4.54,
+     "edge60_c_ci90": [
+      -12.89,
+      0.39
+     ],
+     "settled_c": -2.19,
+     "AS_usd_per_share_h": 0.6082,
+     "AS_ci90": [
+      -0.0534,
+      1.3824
+     ],
+     "rest_share_h": 3.06,
+     "AS_upper_if_no_fill": 0.0131
+    },
+    "BACK": {
+     "orders": 125,
+     "fills": 33,
+     "p_fill": 0.264,
+     "edge60_c": -6.97,
+     "edge60_c_ci90": [
+      -18.89,
+      -0.89
+     ],
+     "settled_c": 0.23,
+     "AS_usd_per_share_h": 0.5674,
+     "AS_ci90": [
+      0.0527,
+      1.3402
+     ],
+     "rest_share_h": 3.56,
+     "AS_upper_if_no_fill": 0.0112
+    }
+   },
+   "reward": {
+    "programme": {
+     "programId": "crypto_alt_updown_1h_20261110",
+     "rewardPool": 8,
+     "targetSize": 1000,
+     "maxSpread": 0.05,
+     "discountFactor": 0.3,
+     "period": "daily_event"
+    },
+    "evidence": "slug_row_listed",
+    "verified_paid": false,
+    "M_sharing": 1,
+    "curve": {
+     "1": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "5": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "25": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     },
+     "100": {
+      "share": 0.0,
+      "central": 0.0,
+      "upper": 0.0
+     }
+    }
+   },
+   "median_touch_size": 25.0,
+   "mean_traded_per_5min": 103.7,
+   "capacity_shares_per_side": 2.5,
+   "capacity_usd": 2.3,
+   "median_resting_px": 0.46,
+   "median_mid": 0.1275
+  },
+  "xrp-updown-5m": {
+   "markets": 9,
+   "settlement_index": [
+    "XRPUSD_RTI"
+   ],
+   "classes": {
+    "FRONT": {
+     "orders": 109,
+     "fills": 53,
+     "p_fill": 0.486,
+     "edge60_c": -14.08,
+     "edge60_c_ci90": [
+      -20.29,
+      -7.73
+     ],
+     "settled_c": -3.34,
+     "AS_usd_per_share_h": 5.7893,
+     "AS_ci90": [
+      2.9981,
+      8.6232
+     ],
+     "rest_share_h": 0.78,
+     "AS_upper_if_no_fill": 0.0514
+    },
+    "BACK": {
+     "orders": 109,
+     "fills": 51,
+     "p_fill": 0.468,
+     "edge60_c": -14.08,
+     "edge60_c_ci90": [
+      -20.29,
+      -7.73
+     ],
+     "settled_c": -3.47,
+     "AS_usd_per_share_h": 5.6029,
+     "AS_ci90": [
+      2.8827,
+      8.3337
+     ],
+     "rest_share_h": 0.8,
+     "AS_upper_if_no_fill": 0.0497
+    }
+   },
+   "reward": null,
+   "median_touch_size": 63.0,
+   "mean_traded_per_5min": 3193.2,
+   "capacity_shares_per_side": 6.3,
+   "capacity_usd": 6.55,
+   "median_resting_px": 0.52,
+   "median_mid": 0.635
+  }
+ }
+}
