@@ -1,0 +1,1226 @@
+{
+"fetched_utc": "2026-12-05T19:06:41Z",
+"source": "GET gateway.polymarket.us/v1/markets/{slug}/bbo (keyless public)",
+"markets": {
+"aec-acb-flc-man-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "10453.1900"
+},
+"aec-atp-abeshe-danmil-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "324985.9700"
+},
+"aec-atp-aidmch-jerzha-2026-11-16": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "58713.2400"
+},
+"aec-atp-alecan-robcat-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "208523.4800"
+},
+"aec-atp-alvmez-stehai-2026-11-30": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "1122367.4400"
+},
+"aec-atp-axenef-alarub-2026-11-24": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "368628.7300"
+},
+"aec-atp-buvgad-adrgob-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "64679.6000"
+},
+"aec-atp-cescru-joagui-2026-11-23": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "185374.9900"
+},
+"aec-atp-colwel-zacste-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "68818.5000"
+},
+"aec-atp-edwwin-enzagu-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "286360.9800"
+},
+"aec-atp-fedcar-fedzeb-2026-11-30": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "593812.6300"
+},
+"aec-atp-filmor-elicou-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "128384.8600"
+},
+"aec-atp-fralla-brufer-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "39415.2400"
+},
+"aec-atp-frarib-thicig-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "340129.0300"
+},
+"aec-atp-fraron-nikizq-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "160459.7100"
+},
+"aec-atp-gabdeb-sankop-2026-11-23": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "213507.7800"
+},
+"aec-atp-jaskub-carove-2026-11-25": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "107243.4400"
+},
+"aec-atp-jaycla-arvnor-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "139530.8700"
+},
+"aec-atp-jesflo-patalv-2026-11-30": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "221511.8100"
+},
+"aec-atp-jiecui-benhas-2026-11-22": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "765285.2400"
+},
+"aec-atp-joagui-lucamb-2026-11-25": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "74386.1500"
+},
+"aec-atp-juagom-bengeo-2026-11-23": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "256680.0300"
+},
+"aec-atp-juaoso-olibon-2026-11-23": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "516353.2400"
+},
+"aec-atp-jurrod-nickja-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "71651.9300"
+},
+"aec-atp-karpol-benwei-2026-11-23": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "281308.0100"
+},
+"aec-atp-lasdje-jacfea-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "941747.8900"
+},
+"aec-atp-matalm-carzar-2026-11-22": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "709393.5500"
+},
+"aec-atp-matsca-wisabd-2026-11-24": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "151137.3200"
+},
+"aec-atp-maxgur-oribat-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "238687.0100"
+},
+"aec-atp-micrib-edabut-2026-11-16": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "136703.1500"
+},
+"aec-atp-robstr-tiaper-2026-11-23": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "144974.7200"
+},
+"aec-atp-samher-yanale-2026-11-23": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "168710.1400"
+},
+"aec-atp-timleg-karpol-2026-11-25": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "626146.9900"
+},
+"aec-atp-viggog-maxwis-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "107242.2200"
+},
+"aec-atp-willei-dieflo-2026-11-30": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "364408.3800"
+},
+"aec-atpdb-alvvalflores-alvesperez-2026-11-26": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "17278.1300"
+},
+"aec-atpdb-aregonreyvar-ambroggomez-2026-11-27": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "101290.8100"
+},
+"aec-atpdb-arevalpavic-arribaolivet-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "20280.7000"
+},
+"aec-atpdb-barryingild-dominkplanin-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "6721.5700"
+},
+"aec-atpdb-delanedelane-falcksuarez-2026-11-25": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "1665.4700"
+},
+"aec-atpdb-fominkrutyk-ovcharwhiteh-2026-11-27": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "12760.2800"
+},
+"aec-atpdb-liutarpieczo-paulvocel-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "4255.4600"
+},
+"aec-cbb-penn-stjoe-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "170591.9300"
+},
+"aec-cfb-applst-marsh-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "344657.7500"
+},
+"aec-cfb-arzst-ucf-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "432491.3100"
+},
+"aec-cfb-aubrn-mspst-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "575738.8600"
+},
+"aec-cfb-bryant-sacred-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "45877.0400"
+},
+"aec-cfb-cin-iowast-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "438828.7500"
+},
+"aec-cfb-cmich-ballst-2026-11-28": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "622420.6700"
+},
+"aec-cfb-ecar-charlt-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "496206.3200"
+},
+"aec-cfb-fl-uk-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "4845423.3900"
+},
+"aec-cfb-flatl-tulsa-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "231558.5200"
+},
+"aec-cfb-flint-del-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "200323.2700"
+},
+"aec-cfb-frest-txst-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "917983.8500"
+},
+"aec-cfb-gas-gast-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "467230.5600"
+},
+"aec-cfb-jackst-alast-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "17861.1300"
+},
+"aec-cfb-kan-okst-2026-11-28": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "3177225.2900"
+},
+"aec-cfb-kan-wvir-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "1152606.6100"
+},
+"aec-cfb-lehi-rich-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "30020.8700"
+},
+"aec-cfb-lou-ncar-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "494709.4600"
+},
+"aec-cfb-ncst-ncar-2026-11-28": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "275738.5900"
+},
+"aec-cfb-nmxst-msrst-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "421956.3300"
+},
+"aec-cfb-ntx-utsa-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "383687.6500"
+},
+"aec-cfb-okl-missr-2026-11-28": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "5793203.5000"
+},
+"aec-cfb-presb-more-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "33678.2700"
+},
+"aec-cfb-pvam-arpb-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "92902.5800"
+},
+"aec-cfb-sacst-hawaii-2026-11-28": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "2702788.1200"
+},
+"aec-cfb-sc-ark-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "911557.1400"
+},
+"aec-cfb-sdst-washst-2026-11-28": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "987171.6900"
+},
+"aec-cfb-stan-vtech-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "534833.8600"
+},
+"aec-cfb-stnh-robms-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "10576.0700"
+},
+"aec-cfb-syra-ncst-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "945615.1400"
+},
+"aec-cfb-tenn-txam-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "5075033.8000"
+},
+"aec-cfb-troy-sala-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "119326.0600"
+},
+"aec-cfb-tulane-rice-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "567906.2000"
+},
+"aec-cfb-tulane-sfl-2026-11-28": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "498318.8800"
+},
+"aec-cfb-tx-lsu-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "9314467.4200"
+},
+"aec-cfb-utah-arz-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "7024315.5000"
+},
+"aec-cfb-utahst-sdst-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "450103.3800"
+},
+"aec-cfb-utsa-uab-2026-11-21": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "616625.1600"
+},
+"aec-cfb-vill-holy-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "120252.9900"
+},
+"aec-cfb-wash-mst-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "1260719.8900"
+},
+"aec-cfb-wcar-samf-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "22918.7400"
+},
+"aec-cfb-webst-narz-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "24014.8500"
+},
+"aec-cs2-all-nvo-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "44767.9800"
+},
+"aec-cs2-arr-reda-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "18707.3200"
+},
+"aec-cs2-baks-ill-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "41133.7100"
+},
+"aec-cs2-bar-eyx-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "3330.2500"
+},
+"aec-cs2-bca-big-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "9606.9500"
+},
+"aec-cs2-brute-eid-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "1764.9900"
+},
+"aec-cs2-btf-baks-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "4195.3800"
+},
+"aec-cs2-btf-ht-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "422.2200"
+},
+"aec-cs2-envy-mzp-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "35253.9500"
+},
+"aec-cs2-ep-ytigeres-2026-11-16": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "1359.6500"
+},
+"aec-cs2-forzer-nxs-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "31095.0400"
+},
+"aec-cs2-hero-prv-2026-11-16": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "75753.6200"
+},
+"aec-cs2-mzp-aces-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "1319.5800"
+},
+"aec-cs2-priv-bca-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "25913.6800"
+},
+"aec-cs2-prv-100t-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "53628.3800"
+},
+"aec-cs2-sta-ttbs-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "8950.1800"
+},
+"aec-cs2-unity-gl-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "32024.9000"
+},
+"aec-cs2-vp-priv-2026-11-16": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "32241.9200"
+},
+"aec-cs2-ww-g2a-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "19070.2300"
+},
+"aec-cs2-yl-bang-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "2130.4800"
+},
+"aec-cs2-ytigeres-jumbo-2026-11-16": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "1766.5200"
+},
+"aec-dota2-1win-fro-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "29375.8300"
+},
+"aec-dota2-aur-konca-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "6557.3500"
+},
+"aec-dota2-aur-pari-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "17824.8500"
+},
+"aec-dota2-fro-leg-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "2503.2700"
+},
+"aec-dota2-gl-lgd-2026-11-16": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "39589.1600"
+},
+"aec-dota2-hul-ch-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "775.0400"
+},
+"aec-dota2-nemiga-iac-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "1459.9500"
+},
+"aec-dota2-xe-ch-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "6426.1500"
+},
+"aec-itfme-aargab-filalf-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "13075.6600"
+},
+"aec-itfme-andbar-danreb-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "18822.9400"
+},
+"aec-itfme-danjad-pavlag-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "129571.3400"
+},
+"aec-itfme-diomar-diomor-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "16362.9800"
+},
+"aec-itfme-ivadre-marvan-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "248906.0600"
+},
+"aec-itfme-jacsec-dracaz-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "64924.5300"
+},
+"aec-itfme-jesrui-thomir-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "43.9900"
+},
+"aec-itfme-johmon-matrey-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "31283.0600"
+},
+"aec-itfme-moualk-kylcol-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "57048.6600"
+},
+"aec-itfme-rafluq-pabnav-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "3470.5600"
+},
+"aec-itfme-santav-livdam-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "34894.8500"
+},
+"aec-itfme-thopic-benjtor-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "9561.0700"
+},
+"aec-itfme-vinrei-steago-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "64043.2700"
+},
+"aec-itfme-wisabd-gabdeb-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "146499.8700"
+},
+"aec-itfwo-alebio-henceh-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "3991.7200"
+},
+"aec-itfwo-ambpru-julmaz-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "611.1500"
+},
+"aec-itfwo-anasob-renjam-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "1344.8300"
+},
+"aec-itfwo-aneolm-aliokt-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "56796.1500"
+},
+"aec-itfwo-annpet-hibsha-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "153163.5900"
+},
+"aec-itfwo-avasch-jiaibr-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "10757.1800"
+},
+"aec-itfwo-carans-miaris-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "24381.2500"
+},
+"aec-itfwo-carpla-merezz-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "1170.4300"
+},
+"aec-itfwo-dunvai-adakum-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "8689.5500"
+},
+"aec-itfwo-eliyan-elemal-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "72972.2800"
+},
+"aec-itfwo-fedurg-krinov-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "7741.4300"
+},
+"aec-itfwo-flodek-madfra-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "50541.3400"
+},
+"aec-itfwo-julmya-madhag-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "4935.5700"
+},
+"aec-itfwo-leyris-yayan-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "22582.5000"
+},
+"aec-itfwo-marbol-lolrad-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "2107.7000"
+},
+"aec-itfwo-marcid-eleber-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "5875.7900"
+},
+"aec-itfwo-marcol-josest-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "16292.2500"
+},
+"aec-itfwo-margol-tinsmi-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "34337.8200"
+},
+"aec-itfwo-marren-katman-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "204571.7100"
+},
+"aec-itfwo-miksto-petsed-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "20119.7800"
+},
+"aec-itfwo-nincar-chahac-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "6772.0600"
+},
+"aec-itfwo-pialov-julstr-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "5064.7100"
+},
+"aec-itfwo-vallos-katgar-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "38145.4300"
+},
+"aec-itfwo-vikmor-enakoi-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "21599.4900"
+},
+"aec-nba-atl-mil-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "2180905.9100"
+},
+"aec-nba-chi-min-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "1523266.7800"
+},
+"aec-nba-den-tor-2026-11-29": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "1814724.2300"
+},
+"aec-nba-det-atl-2026-11-22": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "2277618.2600"
+},
+"aec-nba-det-mia-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "2380624.5000"
+},
+"aec-nba-hou-mia-2026-11-16": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "3241322.6000"
+},
+"aec-nba-lac-dal-2026-11-21": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "961989.2600"
+},
+"aec-nba-mem-was-2026-11-16": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "1613065.5500"
+},
+"aec-nba-orl-bos-2026-11-16": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "1988659.8800"
+},
+"aec-nba-por-min-2026-11-16": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "2305647.0100"
+},
+"aec-nfl-nyg-ind-2026-11-29": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "8220840.7800"
+},
+"aec-nhl-col-mon-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "371600.5400"
+},
+"aec-nhl-fla-dal-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "823169.1100"
+},
+"aec-nhl-min-chi-2026-11-29": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "260524.3100"
+},
+"aec-nhl-mon-nyr-2026-11-16": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "460675.8900"
+},
+"aec-nhl-nyi-ana-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "404078.1200"
+},
+"aec-setkamecz-chajos-heiluk-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "20954.9800"
+},
+"aec-setkamecz-dufjak-sabdav-2026-11-30": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "2974.3500"
+},
+"aec-setkamecz-kruluk-dufjak-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "1060.7600"
+},
+"aec-setkamecz-kucvik-skyant-2026-11-30": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "1978.5000"
+},
+"aec-setkamecz-lopvla-hajmir-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "7478.9300"
+},
+"aec-setkamecz-mylmat-durrom-2026-11-30": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "6987.5100"
+},
+"aec-setkamecz-mylmat-mardom-2026-11-30": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "11698.1700"
+},
+"aec-setkamecz-vysmar-burvol-2026-11-30": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "10206.4600"
+},
+"aec-setkamemd-cassta-uzunic-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "2808.7300"
+},
+"aec-setkamemd-ciumir-melvla-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "870.1000"
+},
+"aec-setkamemd-cojdor-ursser-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "11105.2000"
+},
+"aec-setkamemd-ghifio-chevic-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "31584.8100"
+},
+"aec-setkamemd-iskchr-ciumir-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "36597.0200"
+},
+"aec-setkamemd-marant-pansvi-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "13042.0100"
+},
+"aec-setkamemd-panhen-yavole-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "11923.7900"
+},
+"aec-setkameua-azaart-sydvit-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "5285.2900"
+},
+"aec-setkameua-beldmy-kvaiho-2026-11-28": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "12890.5000"
+},
+"aec-setkameua-bokrom-priser-2026-11-28": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "27892.1400"
+},
+"aec-setkameua-cheart-kryyev-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "25482.8200"
+},
+"aec-setkameua-hreiur-chaboh-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "2882.7300"
+},
+"aec-setkameua-kanden-kotand-2026-11-28": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "22140.4400"
+},
+"aec-setkameua-khevse-helval-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "5747.5700"
+},
+"aec-setkameua-kobvit-hrykos-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "17065.9200"
+},
+"aec-setkameua-kobvit-khaser-2026-11-27": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "36467.4800"
+},
+"aec-setkameua-kohboh-zendmy-2026-11-27": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "13223.9500"
+},
+"aec-setkameua-kolval-volyur-2026-11-27": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "42337.9800"
+},
+"aec-setkameua-korvol-kozden-2026-11-25": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "17598.9700"
+},
+"aec-setkameua-kotand-lipole-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "2934.7100"
+},
+"aec-setkameua-kryser-helval-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "13217.2300"
+},
+"aec-setkameua-kuzdmy-kurole-2026-11-27": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "6708.3300"
+},
+"aec-setkameua-lukval-serrus-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "1659.3900"
+},
+"aec-setkameua-makyar-karole-2026-11-28": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "13058.7400"
+},
+"aec-setkameua-masyev-cherom-2026-11-28": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "8635.9000"
+},
+"aec-setkameua-paryur-stoole-2026-11-27": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "41426.1000"
+},
+"aec-setkameua-plivol-kovnaz-2026-11-28": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "10501.6000"
+},
+"aec-setkameua-pytiva-fasiva-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "21439.8400"
+},
+"aec-setkameua-savvol-hryevh-2026-11-27": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "14523.0000"
+},
+"aec-setkameua-shyole-tymole-2026-11-25": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "25185.5400"
+},
+"aec-setkameua-skhser-konvas-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "17136.9800"
+},
+"aec-setkameua-slomyk-fasiva-2026-11-26": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "31769.4000"
+},
+"aec-setkameua-soprus-zozart-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "5805.1900"
+},
+"aec-setkameua-stemak-yakste-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "272.3800"
+},
+"aec-setkameua-sukiho-hreiur-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "11584.7000"
+},
+"aec-setkameua-sydvik-dunvol-2026-11-27": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "27323.7100"
+},
+"aec-setkameua-tebyar-malden-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "22174.7900"
+},
+"aec-setkameua-tremyk-helval-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "6846.5500"
+},
+"aec-setkameua-vasivol-serrus-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "3714.7700"
+},
+"aec-setkameua-vivmyk-helval-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "5920.0100"
+},
+"aec-setkameua-zaiboh-popedu-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "62.2500"
+},
+"aec-setkameua-zhavit-sukiho-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "439.0900"
+},
+"aec-setkameua-zvoyur-soriho-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "5135.9700"
+},
+"aec-testcr-afg-zim-2026-11-13": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "81803.0700"
+},
+"aec-utr-carjem-caltes-2026-11-23": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "32020.2700"
+},
+"aec-utr-ciugab-mentad-2026-11-24": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "44490.6600"
+},
+"aec-utr-dolhey-monmic-2026-11-24": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "2241.1700"
+},
+"aec-utr-garcar-borvic-2026-11-23": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "74403.7700"
+},
+"aec-utr-gaskan-hanbra-2026-11-17": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "16007.3500"
+},
+"aec-utr-gubtri-mcdcia-2026-11-23": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "7552.5400"
+},
+"aec-utr-quioli-kimeli-2026-11-23": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "20563.7400"
+},
+"aec-utr-timand-binmad-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "2651.6600"
+},
+"aec-utr-timand-poppat-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "7133.4600"
+},
+"aec-utr-traemm-zylame-2026-11-23": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "32588.5100"
+},
+"aec-utr-viebru-jarnic-2026-11-24": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "46676.0900"
+},
+"aec-wta-darkho-jespon-2026-11-29": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "95882.3700"
+},
+"aec-wta-guimar-sofcos-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "77594.8000"
+},
+"aec-wta-manleo-teokos-2026-11-29": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "583644.9500"
+},
+"aec-wta-zhikul-valstr-2026-11-15": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "85400.6800"
+},
+"aec-wtadb-brancaoz-mcgiffosborn-2026-11-27": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "14356.9300"
+},
+"aec-wtadb-samsonzidans-erjavekulamb-2026-11-14": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "11049.3000"
+},
+"aec-wtt-elezah-chalut-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "2131.9900"
+},
+"aec-wtt-ricwal-joesey-2026-11-18": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "2316.8800"
+},
+"atc-engnl-efc-fyl-2026-11-14-fyl": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "2738.7600"
+},
+"atc-lal-esp-get-2026-11-30-get": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "354393.9500"
+},
+"atc-ligaf-mad-cde-2026-11-15-cde": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "9889.1700"
+},
+"atc-sea-bol-udi-2026-11-22-bol": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"sharesTraded": "222890.0200"
+},
+"atc-sea-lec-ata-2026-11-30-ata": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "428149.7500"
+},
+"atc-sea-sas-gen-2026-11-22-gen": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"sharesTraded": "296854.6800"
+}
+}
+}
