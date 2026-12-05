@@ -181,3 +181,69 @@ Together they are worth about **+$0.006/window** in replay. At 288 windows/day t
 - **Priors for the evaluator's model tables:** `reports/evidence/dynamic_execution_20261205/market_edge_priors.json`.
 - **Where this leaves the profit search:** no market measured so far has a positive maker input. The remaining candidates are the crypto reward-eligibility scan and the BTC5m calibration study, both running.
 
+
+## 7. Addendum (event-conditioned acquisition): what the book and the index show before a fill
+
+**Status.** Research only. No code change was made and none is proposed yet. All figures are replay values on venue-confirmed fills, priced at settlement. They are not realized P&L.
+
+**Evidence.**
+- `event_conditioned.txt` and `moved_against_grid.txt`, both under `reports/evidence/dynamic_execution_20261205/`.
+- Scripts: `scripts/l5_btc5m_eval/dynamic/event_conditioned.py` and `moved_against_grid.py`.
+- The step log is about 5.5 s per step.
+
+### 7.1 The underlying index gives no pre-fill signal at step resolution. Rejected.
+
+We compared the venue's own BTC index, through the controller's `p_up`, with the book at the last step before each fill.
+
+| Index lean before the fill (current build) | Settled value per contract |
+|---|---|
+| Index says the side is worth much less than the book (< −5c) | **+2.2c** (wrong sign for adverse selection) |
+| Index agrees with the book (±2c) | **−5.2c** |
+
+- Extensions with lean < −2c looked good at +5.9c settled. The sign **flips by day**: +5.6c on 12-04 and −4.8c on 12-05.
+- The index gives no actionable lead over the book.
+- Related-market lead, BTC15m before BTC5m, is **not tested**. The step log has no BTC15m book. Testing it needs the recorder tape and is listed as a next step.
+
+### 7.2 The book moving against a resting order is a real adverse-selection signal
+
+We split fills by what happened while the order rested:
+- book down ≥1c and index down ≥1c ("genuine"): −22c/ct (n 17);
+- book down ≥1c, index flat or up ("dislocation"): −14c/ct (n 35);
+- book flat and index flat: about 0 (n 632).
+
+So the bad class is defined by the book, whatever the index did.
+
+**The rule tested.** Cancel a resting buy at the first step where its side mid has fallen at least X below the mid at placement. The test is path-based, so it also catches falls that recovered before the fill. The grid X = 1, 2, 3c was fixed in advance. Each result is compared with 2,000 random drops of the same quantity, matched by kind.
+
+| Current build, X = 1c | Fills prevented | Settled value removed | Beats random | Increment over the depth cap |
+|---|---|---|---|---|
+| All | 62 (3.0 ct, 38 windows) | +$0.517 (+17.2c/ct) | 99.9% | +$0.251, beats 98.2% |
+| 12-04 | 26 | +17.8c/ct | 99.3% | |
+| 12-05 | 36 | +16.8c/ct | 96.5% | |
+
+- **Timing.** The trigger step is always ≥5.1 s before the fill (median 5.5 s), so a cancel would have had time to act.
+- **Thresholds.** 2c and 3c are weaker: +11.7c and +12.8c/ct. Their 12-05 split beats random only 60%, and they add almost nothing beyond the depth cap.
+- **Kind.** 97% of the prevented fills are **completions**. This is "do not complete into a side that is being sold".
+
+### 7.3 Why it is not implemented: the requote erases it
+
+The controller re-places a cancelled order at the current bid on the next step, so a cancel-only rule mostly resets queue position.
+
+| Assumption about the requote | Value, X = 1c |
+|---|---|
+| Never fills (optimistic) | +17.2c/ct |
+| Fills the same quantity with the same outcome at min(price, bid at the trigger) (pessimistic) | **+0.2c/ct** |
+
+The rule is only worth something with a **hold-off**: no new buy on that side until the side recovers, or for H seconds.
+
+The step log cannot price the hold-off, because it has no counterfactual fills for orders that were never placed. A hold-off also changes the path: completions withheld leave residual exposure, and the recovery path may then trigger. That needs per-order state passed from the executor, which is new plumbing in money-moving code. On today's evidence the value is at most about $0.005/window (≈ $1.5/day), and it rests mainly on the 1c threshold of a 3-point grid.
+
+**Verdict.**
+- The *mechanism* is moderate evidence: an observable book move, ≥5 s ahead, separates the bad completion fills, and it holds on both days.
+- The *rule* is **not ready**. Its value lies between +0.2c and +17c/ct depending on the requote, and that cannot be measured from the step log.
+
+**Next, cheap.** Replay a completion hold-off on the recorder's BTC5m trade prints (signed trades plus book). Queue-position fills can be simulated for orders that were never placed. Run it in the same pass as the BTC15m→BTC5m lead test.
+
+**Implications elsewhere.**
+- For the evaluator, a fill-time edge model must condition on *book movement since placement*, not on placement-time queue or index lean.
+- For sports and crypto, quoting where rewards pay, the same signal says to pull or hold-off quotes on a side that is being sold, rather than requoting into it.

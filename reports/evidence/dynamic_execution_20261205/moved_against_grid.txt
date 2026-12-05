@@ -1,0 +1,106 @@
+#### CURRENT
+== PATH rule X=1c: 62 fills prevented; seconds from triggering step to fill: min 5.1 p10 5.2 median 5.5
+  PATH all days                      drop  62 fills  3.00 ct 38 windows | gain $+0.517 (+17.2c/ct) | control median $-0.006 [-0.327,+0.326] | beats  99.9%
+  PATH 2026-12-04                    drop  26 fills  1.20 ct 16 windows | gain $+0.213 (+17.8c/ct) | control median $-0.052 [-0.252,+0.167] | beats  99.3%
+  PATH 2026-12-05                    drop  36 fills  1.80 ct 22 windows | gain $+0.303 (+16.8c/ct) | control median $+0.079 [-0.147,+0.327] | beats  96.5%
+  PATH, gap >= 3 s only              drop  62 fills  3.00 ct 38 windows | gain $+0.517 (+17.2c/ct) | control median $+0.005 [-0.307,+0.320] | beats  99.9%
+  PATH, gap >= 6 s only              drop  30 fills  1.44 ct 26 windows | gain $+0.242 (+16.8c/ct) | control median $+0.032 [-0.221,+0.280] | beats  95.2%
+  PATH increment over depth cap      drop  33 fills  1.60 ct 24 windows | gain $+0.251 (+15.7c/ct) | control median $-0.011 [-0.267,+0.235] | beats  98.2%
+== side mid fell >= 1c while resting (endpoint version)
+  all days                           drop  52 fills  2.55 ct 32 windows | gain $+0.444 (+17.4c/ct) | control median $+0.023 [-0.271,+0.328] | beats  99.8%
+  2026-12-04                         drop  22 fills  1.02 ct 13 windows | gain $+0.174 (+17.0c/ct) | control median $-0.036 [-0.225,+0.162] | beats  98.2%
+  2026-12-05                         drop  30 fills  1.53 ct 19 windows | gain $+0.270 (+17.7c/ct) | control median $+0.073 [-0.147,+0.299] | beats  95.6%
+  increment over depth cap (all)     drop  27 fills  1.34 ct 20 windows | gain $+0.219 (+16.4c/ct) | control median $-0.008 [-0.237,+0.222] | beats  97.3%
+  overlap with depth cap: 25 of 52 dropped fills are deep10 completions
+== PATH rule X=2c: 51 fills prevented; seconds from triggering step to fill: min 5.2 p10 5.2 median 5.5
+  PATH all days                      drop  51 fills  2.46 ct 34 windows | gain $+0.288 (+11.7c/ct) | control median $+0.041 [-0.255,+0.345] | beats  95.2%
+  PATH 2026-12-04                    drop  20 fills  0.96 ct 14 windows | gain $+0.149 (+15.5c/ct) | control median $-0.041 [-0.221,+0.154] | beats  97.2%
+  PATH 2026-12-05                    drop  31 fills  1.50 ct 20 windows | gain $+0.139 ( +9.2c/ct) | control median $+0.108 [-0.122,+0.336] | beats  60.4%
+  PATH, gap >= 3 s only              drop  51 fills  2.46 ct 34 windows | gain $+0.288 (+11.7c/ct) | control median $+0.042 [-0.278,+0.345] | beats  94.3%
+  PATH, gap >= 6 s only              drop  24 fills  1.20 ct 21 windows | gain $+0.186 (+15.5c/ct) | control median $+0.028 [-0.201,+0.251] | beats  92.2%
+  PATH increment over depth cap      drop  22 fills  1.06 ct 18 windows | gain $+0.022 ( +2.1c/ct) | control median $+0.016 [-0.189,+0.219] | beats  52.2%
+== side mid fell >= 2c while resting (endpoint version)
+  all days                           drop  44 fills  2.13 ct 30 windows | gain $+0.274 (+12.9c/ct) | control median $+0.034 [-0.259,+0.330] | beats  94.1%
+  2026-12-04                         drop  17 fills  0.80 ct 12 windows | gain $+0.113 (+14.1c/ct) | control median $-0.021 [-0.199,+0.164] | beats  91.9%
+  2026-12-05                         drop  27 fills  1.33 ct 18 windows | gain $+0.161 (+12.1c/ct) | control median $+0.087 [-0.131,+0.303] | beats  75.3%
+  increment over depth cap (all)     drop  19 fills  0.92 ct 16 windows | gain $+0.049 ( +5.3c/ct) | control median $+0.012 [-0.170,+0.206] | beats  65.2%
+  overlap with depth cap: 25 of 44 dropped fills are deep10 completions
+== PATH rule X=3c: 50 fills prevented; seconds from triggering step to fill: min 5.2 p10 5.2 median 5.4
+  PATH all days                      drop  50 fills  2.41 ct 33 windows | gain $+0.309 (+12.8c/ct) | control median $+0.035 [-0.279,+0.336] | beats  96.2%
+  PATH 2026-12-04                    drop  19 fills  0.91 ct 13 windows | gain $+0.171 (+18.7c/ct) | control median $-0.038 [-0.223,+0.162] | beats  98.0%
+  PATH 2026-12-05                    drop  31 fills  1.50 ct 20 windows | gain $+0.139 ( +9.2c/ct) | control median $+0.104 [-0.127,+0.328] | beats  61.9%
+  PATH, gap >= 3 s only              drop  50 fills  2.41 ct 33 windows | gain $+0.309 (+12.8c/ct) | control median $+0.035 [-0.271,+0.362] | beats  94.9%
+  PATH, gap >= 6 s only              drop  21 fills  0.95 ct 19 windows | gain $+0.150 (+15.8c/ct) | control median $+0.022 [-0.183,+0.227] | beats  88.2%
+  PATH increment over depth cap      drop  21 fills  1.01 ct 17 windows | gain $+0.043 ( +4.3c/ct) | control median $+0.006 [-0.188,+0.205] | beats  62.8%
+== side mid fell >= 3c while resting (endpoint version)
+  all days                           drop  42 fills  2.06 ct 29 windows | gain $+0.304 (+14.8c/ct) | control median $+0.037 [-0.248,+0.310] | beats  97.2%
+  2026-12-04                         drop  16 fills  0.75 ct 11 windows | gain $+0.134 (+17.9c/ct) | control median $-0.023 [-0.195,+0.155] | beats  96.2%
+  2026-12-05                         drop  26 fills  1.31 ct 18 windows | gain $+0.170 (+13.0c/ct) | control median $+0.090 [-0.130,+0.303] | beats  77.0%
+  increment over depth cap (all)     drop  18 fills  0.87 ct 15 windows | gain $+0.071 ( +8.1c/ct) | control median $+0.007 [-0.185,+0.194] | beats  75.4%
+  overlap with depth cap: 24 of 42 dropped fills are deep10 completions
+== REQUOTE BOUNDS (PATH rule)
+  X=1c: 62 fills 3.00 ct | optimistic $+0.517 (+17.2c/ct) | pessimistic (requote fills, same outcome) $+0.006 (+0.2c/ct)
+    completion  60 fills 2.95 ct optimistic $+0.487 (+16.5c/ct)
+    extension    2 fills 0.05 ct optimistic $+0.030 (+59.2c/ct)
+  X=2c: 51 fills 2.46 ct | optimistic $+0.288 (+11.7c/ct) | pessimistic (requote fills, same outcome) $+0.006 (+0.3c/ct)
+    completion  50 fills 2.44 ct optimistic $+0.275 (+11.3c/ct)
+    extension    1 fills 0.02 ct optimistic $+0.013 (+64.0c/ct)
+#### ALL
+== PATH rule X=1c: 77 fills prevented; seconds from triggering step to fill: min 5.1 p10 5.2 median 5.5
+  PATH all days                      drop  77 fills  4.08 ct 49 windows | gain $+0.470 (+11.5c/ct) | control median $-0.025 [-0.403,+0.346] | beats  99.2%
+  PATH 2026-11-21                    drop   1 fills  0.09 ct  1 windows | gain $-0.049 (-54.0c/ct) | control median $+0.005 [-0.050,+0.048] | beats   2.8%
+  PATH 2026-12-03                    drop   3 fills  0.25 ct  2 windows | gain $+0.026 (+10.2c/ct) | control median $+0.037 [+0.036,+0.037] | beats   0.0%
+  PATH 2026-12-04                    drop  37 fills  1.94 ct 24 windows | gain $+0.190 ( +9.8c/ct) | control median $-0.104 [-0.359,+0.150] | beats  98.9%
+  PATH 2026-12-05                    drop  36 fills  1.80 ct 22 windows | gain $+0.303 (+16.8c/ct) | control median $+0.088 [-0.145,+0.324] | beats  96.7%
+  PATH, gap >= 3 s only              drop  77 fills  4.08 ct 49 windows | gain $+0.470 (+11.5c/ct) | control median $-0.022 [-0.408,+0.358] | beats  99.5%
+  PATH, gap >= 6 s only              drop  37 fills  2.08 ct 32 windows | gain $+0.181 ( +8.7c/ct) | control median $+0.023 [-0.288,+0.316] | beats  84.9%
+  PATH increment over depth cap      drop  40 fills  2.27 ct 31 windows | gain $+0.260 (+11.4c/ct) | control median $-0.024 [-0.319,+0.281] | beats  96.5%
+== side mid fell >= 1c while resting (endpoint version)
+  all days                           drop  65 fills  3.47 ct 42 windows | gain $+0.403 (+11.6c/ct) | control median $-0.009 [-0.391,+0.373] | beats  98.3%
+  2026-11-21                         drop   1 fills  0.09 ct  1 windows | gain $-0.049 (-54.0c/ct) | control median $+0.005 [-0.057,+0.048] | beats   3.2%
+  2026-12-03                         drop   2 fills  0.16 ct  2 windows | gain $+0.054 (+34.0c/ct) | control median $+0.002 [-0.050,+0.058] | beats  93.2%
+  2026-12-04                         drop  32 fills  1.69 ct 20 windows | gain $+0.127 ( +7.5c/ct) | control median $-0.080 [-0.319,+0.178] | beats  93.8%
+  2026-12-05                         drop  30 fills  1.53 ct 19 windows | gain $+0.270 (+17.7c/ct) | control median $+0.075 [-0.151,+0.307] | beats  94.6%
+  increment over depth cap (all)     drop  34 fills  2.01 ct 27 windows | gain $+0.228 (+11.3c/ct) | control median $-0.016 [-0.306,+0.287] | beats  94.5%
+  overlap with depth cap: 31 of 65 dropped fills are deep10 completions
+== PATH rule X=2c: 65 fills prevented; seconds from triggering step to fill: min 5.1 p10 5.2 median 5.5
+  PATH all days                      drop  65 fills  3.48 ct 44 windows | gain $+0.258 ( +7.4c/ct) | control median $+0.009 [-0.376,+0.388] | beats  90.7%
+  PATH 2026-11-21                    drop   1 fills  0.09 ct  1 windows | gain $-0.049 (-54.0c/ct) | control median $+0.006 [-0.050,+0.048] | beats   2.9%
+  PATH 2026-12-03                    drop   3 fills  0.25 ct  2 windows | gain $+0.026 (+10.2c/ct) | control median $+0.037 [+0.036,+0.037] | beats   0.0%
+  PATH 2026-12-04                    drop  30 fills  1.64 ct 21 windows | gain $+0.142 ( +8.7c/ct) | control median $-0.083 [-0.325,+0.175] | beats  95.7%
+  PATH 2026-12-05                    drop  31 fills  1.50 ct 20 windows | gain $+0.139 ( +9.2c/ct) | control median $+0.111 [-0.114,+0.331] | beats  60.3%
+  PATH, gap >= 3 s only              drop  65 fills  3.48 ct 44 windows | gain $+0.258 ( +7.4c/ct) | control median $+0.010 [-0.372,+0.395] | beats  89.8%
+  PATH, gap >= 6 s only              drop  31 fills  1.84 ct 27 windows | gain $+0.124 ( +6.7c/ct) | control median $+0.018 [-0.268,+0.293] | beats  77.6%
+  PATH increment over depth cap      drop  29 fills  1.73 ct 25 windows | gain $+0.030 ( +1.8c/ct) | control median $+0.003 [-0.265,+0.284] | beats  57.2%
+== side mid fell >= 2c while resting (endpoint version)
+  all days                           drop  55 fills  2.95 ct 38 windows | gain $+0.231 ( +7.8c/ct) | control median $+0.001 [-0.352,+0.353] | beats  89.0%
+  2026-11-21                         drop   1 fills  0.09 ct  1 windows | gain $-0.049 (-54.0c/ct) | control median $+0.006 [-0.049,+0.048] | beats   2.6%
+  2026-12-03                         drop   2 fills  0.16 ct  2 windows | gain $+0.054 (+34.0c/ct) | control median $+0.008 [-0.050,+0.058] | beats  92.7%
+  2026-12-04                         drop  25 fills  1.37 ct 17 windows | gain $+0.064 ( +4.7c/ct) | control median $-0.063 [-0.279,+0.169] | beats  86.0%
+  2026-12-05                         drop  27 fills  1.33 ct 18 windows | gain $+0.161 (+12.1c/ct) | control median $+0.092 [-0.128,+0.290] | beats  73.4%
+  increment over depth cap (all)     drop  25 fills  1.55 ct 22 windows | gain $+0.040 ( +2.6c/ct) | control median $+0.000 [-0.258,+0.271] | beats  61.0%
+  overlap with depth cap: 30 of 55 dropped fills are deep10 completions
+== PATH rule X=3c: 60 fills prevented; seconds from triggering step to fill: min 5.1 p10 5.2 median 5.3
+  PATH all days                      drop  60 fills  2.95 ct 41 windows | gain $+0.286 ( +9.7c/ct) | control median $+0.006 [-0.347,+0.370] | beats  93.7%
+  PATH 2026-11-21                    drop   1 fills  0.09 ct  1 windows | gain $-0.049 (-54.0c/ct) | control median $+0.006 [-0.053,+0.048] | beats   3.0%
+  PATH 2026-12-03                    drop   2 fills  0.16 ct  2 windows | gain $+0.054 (+34.0c/ct) | control median $-0.000 [-0.050,+0.058] | beats  93.0%
+  PATH 2026-12-04                    drop  26 fills  1.20 ct 18 windows | gain $+0.142 (+11.8c/ct) | control median $-0.061 [-0.271,+0.176] | beats  95.7%
+  PATH 2026-12-05                    drop  31 fills  1.50 ct 20 windows | gain $+0.139 ( +9.2c/ct) | control median $+0.108 [-0.122,+0.331] | beats  60.4%
+  PATH, gap >= 3 s only              drop  60 fills  2.95 ct 41 windows | gain $+0.286 ( +9.7c/ct) | control median $+0.009 [-0.337,+0.358] | beats  94.5%
+  PATH, gap >= 6 s only              drop  25 fills  1.19 ct 22 windows | gain $+0.123 (+10.4c/ct) | control median $+0.009 [-0.218,+0.238] | beats  83.2%
+  PATH increment over depth cap      drop  25 fills  1.29 ct 21 windows | gain $+0.030 ( +2.3c/ct) | control median $+0.004 [-0.237,+0.236] | beats  58.4%
+== side mid fell >= 3c while resting (endpoint version)
+  all days                           drop  51 fills  2.53 ct 36 windows | gain $+0.258 (+10.2c/ct) | control median $+0.002 [-0.337,+0.331] | beats  92.8%
+  2026-11-21                         drop   1 fills  0.09 ct  1 windows | gain $-0.049 (-54.0c/ct) | control median $+0.006 [-0.049,+0.048] | beats   2.8%
+  2026-12-03                         drop   2 fills  0.16 ct  2 windows | gain $+0.054 (+34.0c/ct) | control median $-0.000 [-0.050,+0.058] | beats  93.4%
+  2026-12-04                         drop  22 fills  0.97 ct 15 windows | gain $+0.082 ( +8.5c/ct) | control median $-0.039 [-0.224,+0.161] | beats  88.3%
+  2026-12-05                         drop  26 fills  1.31 ct 18 windows | gain $+0.170 (+13.0c/ct) | control median $+0.083 [-0.141,+0.303] | beats  78.4%
+  increment over depth cap (all)     drop  22 fills  1.15 ct 19 windows | gain $+0.057 ( +5.0c/ct) | control median $+0.005 [-0.227,+0.220] | beats  69.0%
+  overlap with depth cap: 29 of 51 dropped fills are deep10 completions
+== REQUOTE BOUNDS (PATH rule)
+  X=1c: 77 fills 4.08 ct | optimistic $+0.470 (+11.5c/ct) | pessimistic (requote fills, same outcome) $+0.013 (+0.3c/ct)
+    completion  73 fills 3.90 ct optimistic $+0.471 (+12.1c/ct)
+    extension    4 fills 0.18 ct optimistic $-0.001 (-0.6c/ct)
+  X=2c: 65 fills 3.48 ct | optimistic $+0.258 (+7.4c/ct) | pessimistic (requote fills, same outcome) $+0.014 (+0.4c/ct)
+    completion  62 fills 3.33 ct optimistic $+0.275 (+8.3c/ct)
+    extension    3 fills 0.15 ct optimistic $-0.018 (-11.9c/ct)

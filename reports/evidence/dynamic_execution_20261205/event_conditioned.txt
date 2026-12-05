@@ -1,0 +1,60 @@
+== CURRENT: 745 fills with index and book at placement and before the fill
+  all                                          n  745 w  93 q  33.18 | +60s  -0.5c [ -1.6, +0.7] | settled   -1.1c [  -2.9,  +0.6] | $-0.351
+-- lean before the fill (side p - side mid): index says the side is worth ... than the book
+  much less (< -5c)                            n  182 w  67 q   6.62 | +60s  +1.3c [ -2.3, +5.4] | settled   +2.2c [  -6.3, +10.8] | $+0.146
+  less (-5..-2c)                               n  115 w  57 q   5.44 | +60s  +1.3c [ -2.6, +5.1] | settled   -0.8c [  -9.2,  +9.0] | $-0.043
+  about equal (+-2c)                           n  106 w  57 q   4.86 | +60s  -5.1c [ -9.4, -1.3] | settled   -5.2c [ -14.4,  +3.1] | $-0.253
+  more (+2..+5c)                               n  119 w  58 q   5.36 | +60s  -0.3c [ -4.6, +3.1] | settled   -3.4c [ -13.0,  +6.5] | $-0.183
+  much more (> +5c)                            n  223 w  74 q  10.90 | +60s  -0.4c [ -3.1, +2.3] | settled   -0.2c [  -6.2,  +6.2] | $-0.018
+-- what moved while the order rested (side terms; 1c threshold)
+  book down / index down                       n   17 w  16 q   1.03 | +60s  +0.6c [-11.6,+12.4] | settled  -22.3c [ -43.1,  +3.1] | $-0.230
+  book down / index flat                       n   13 w  13 q   0.64 | +60s -11.9c [-26.8, +1.6] | settled  -18.1c [ -46.8, +13.9] | $-0.116
+  book down / index up                         n   22 w  19 q   0.88 | +60s  -0.1c [-13.0,+10.6] | settled  -11.1c [ -36.4, +14.2] | $-0.098
+  book flat / index flat                       n  632 w  92 q  27.59 | +60s  +0.0c [ -1.4, +1.4] | settled   +0.4c [  -2.3,  +3.1] | $+0.113
+  book flat / index up                         n    7 w   7 q   0.40 | +60s  +4.3c [ -5.0,+11.9] | settled   +2.2c [ -22.0, +18.5] | $+0.009
+  book up / index flat                         n   11 w  10 q   0.49 | +60s  -2.3c [-20.4,+14.0] | settled  -14.5c [ -38.3, +14.3] | $-0.071
+  book up / index up                           n   38 w  34 q   1.67 | +60s  -6.7c [-16.4, +2.0] | settled   -0.1c [ -20.8, +18.7] | $-0.001
+-- book fell while resting: index-confirmed (genuine) vs book-only (dislocation)
+  book down >=1c, index down >=1c (genuine)    n   17 w  16 q   1.03 | +60s  +0.6c [-11.6,+12.4] | settled  -22.3c [ -43.1,  +3.1] | $-0.230
+  book down >=1c, index flat/up (dislocation)  n   35 w  26 q   1.52 | +60s  -5.1c [-14.4, +3.5] | settled  -14.1c [ -32.9,  +6.2] | $-0.214
+-- by kind x lean sign (lean < -2c vs >= -2c)
+  extension, lean < -2c                        n  167 w  66 q   5.89 | +60s  +3.4c [ -1.2, +7.8] | settled   +5.9c [  -4.3, +16.2] | $+0.350
+  extension, lean >= -2c                       n  208 w  83 q  11.62 | +60s  -0.9c [ -3.8, +1.9] | settled   -2.1c [  -8.7,  +4.5] | $-0.248
+  completion, lean < -2c                       n  127 w  65 q   6.05 | +60s  -1.1c [ -5.0, +2.8] | settled   -5.1c [ -15.9,  +5.1] | $-0.307
+  completion, lean >= -2c                      n  237 w  72 q   9.40 | +60s  -2.2c [ -5.7, +1.2] | settled   -2.0c [ -10.3,  +6.6] | $-0.188
+-- by day, lean < -2c vs >= -2c (time split)
+  2026-12-04 lean < -2c                        n  158 w  40 q   6.53 | +60s  +1.3c [ -3.0, +5.9] | settled   +5.6c [  -5.0, +16.6] | $+0.368
+  2026-12-04 lean >= -2c                       n  222 w  45 q  10.38 | +60s  -0.6c [ -3.3, +1.7] | settled   -1.9c [  -8.4,  +4.3] | $-0.198
+  2026-12-05 lean < -2c                        n  139 w  44 q   5.53 | +60s  +1.3c [ -2.2, +4.9] | settled   -4.8c [ -13.8,  +4.0] | $-0.265
+  2026-12-05 lean >= -2c                       n  226 w  41 q  10.74 | +60s  -2.3c [ -5.2, +0.4] | settled   -2.4c [  -7.7,  +3.3] | $-0.257
+== ALL: 1017 fills with index and book at placement and before the fill
+  all                                          n 1017 w 122 q  49.15 | +60s  -0.5c [ -1.5, +0.4] | settled   -0.7c [  -2.2,  +0.6] | $-0.346
+-- lean before the fill (side p - side mid): index says the side is worth ... than the book
+  much less (< -5c)                            n  244 w  91 q  10.08 | +60s  +0.1c [ -3.9, +3.7] | settled   +2.9c [  -4.7,  +9.8] | $+0.295
+  less (-5..-2c)                               n  140 w  75 q   6.70 | +60s  +0.4c [ -2.8, +4.0] | settled   -2.4c [ -10.4,  +6.2] | $-0.158
+  about equal (+-2c)                           n  176 w  80 q   9.23 | +60s  -2.8c [ -6.8, +0.8] | settled   -0.9c [  -7.4,  +5.5] | $-0.087
+  more (+2..+5c)                               n  149 w  77 q   7.04 | +60s  -0.7c [ -5.1, +3.3] | settled   -3.8c [ -12.7,  +5.2] | $-0.268
+  much more (> +5c)                            n  308 w 102 q  16.10 | +60s  +0.0c [ -2.7, +2.9] | settled   -0.8c [  -6.1,  +5.1] | $-0.128
+-- what moved while the order rested (side terms; 1c threshold)
+  book down / index down                       n   24 w  22 q   1.66 | +60s  +2.1c [ -7.4,+10.5] | settled   -9.1c [ -30.7,  +9.5] | $-0.151
+  book down / index flat                       n   13 w  13 q   0.64 | +60s -11.9c [-26.8, +1.6] | settled  -18.1c [ -46.8, +13.9] | $-0.116
+  book down / index up                         n   28 w  24 q   1.17 | +60s  -1.6c [-11.8, +7.7] | settled  -11.7c [ -30.4,  +8.1] | $-0.136
+  book flat / index flat                       n  876 w 121 q  41.85 | +60s  -0.4c [ -1.4, +0.6] | settled   +0.3c [  -1.7,  +2.3] | $+0.110
+  book flat / index up                         n   10 w  10 q   0.54 | +60s  +8.0c [ +0.1,+16.7] | settled   -0.2c [ -19.7, +15.1] | $-0.001
+  book up / index flat                         n   15 w  14 q   0.76 | +60s  +5.3c [-12.2,+20.5] | settled   -8.0c [ -33.5, +19.3] | $-0.060
+  book up / index up                           n   45 w  40 q   2.00 | +60s  -7.1c [-15.6, +1.6] | settled   -1.6c [ -20.1, +16.5] | $-0.031
+-- book fell while resting: index-confirmed (genuine) vs book-only (dislocation)
+  book down >=1c, index down >=1c (genuine)    n   24 w  22 q   1.66 | +60s  +2.1c [ -7.4,+10.5] | settled   -9.1c [ -30.7,  +9.5] | $-0.151
+  book down >=1c, index flat/up (dislocation)  n   41 w  31 q   1.81 | +60s  -5.3c [-13.7, +3.1] | settled  -13.9c [ -30.6,  +3.0] | $-0.252
+-- by kind x lean sign (lean < -2c vs >= -2c)
+  extension, lean < -2c                        n  206 w  89 q   7.86 | +60s  +0.6c [ -4.6, +5.3] | settled   +5.8c [  -3.3, +15.2] | $+0.459
+  extension, lean >= -2c                       n  316 w 111 q  18.40 | +60s  -2.3c [ -4.8, +0.0] | settled   -2.7c [  -8.1,  +3.0] | $-0.505
+  completion, lean < -2c                       n  174 w  88 q   8.74 | +60s  -0.4c [ -3.8, +3.3] | settled   -4.5c [ -13.2,  +4.1] | $-0.393
+  completion, lean >= -2c                      n  313 w  97 q  13.81 | +60s  +0.9c [ -2.5, +4.8] | settled   +0.4c [  -6.4,  +7.3] | $+0.054
+-- by day, lean < -2c vs >= -2c (time split)
+  2026-11-21 lean < -2c                        n   42 w  11 q   2.97 | +60s  -5.3c [-13.0, +1.7] | settled   -3.5c [ -14.8,  +7.5] | $-0.103
+  2026-11-21 lean >= -2c                       n  101 w  11 q   6.85 | +60s  -0.5c [ -5.1, +5.0] | settled   +1.5c [  -6.9, +13.1] | $+0.104
+  2026-12-04 lean < -2c                        n  195 w  53 q   7.88 | +60s  +1.2c [ -2.6, +5.2] | settled   +6.4c [  -2.8, +16.0] | $+0.506
+  2026-12-04 lean >= -2c                       n  295 w  59 q  14.10 | +60s  +0.1c [ -2.3, +2.2] | settled   -2.0c [  -7.4,  +2.9] | $-0.286
+  2026-12-05 lean < -2c                        n  139 w  44 q   5.53 | +60s  +1.3c [ -2.2, +4.9] | settled   -4.8c [ -13.8,  +4.0] | $-0.265
+  2026-12-05 lean >= -2c                       n  226 w  41 q  10.74 | +60s  -2.3c [ -5.2, +0.4] | settled   -2.4c [  -7.7,  +3.3] | $-0.257
