@@ -1081,17 +1081,17 @@ def straddle_no_avg_down_tol() -> Optional[Decimal]:
     return v
 
 
-STRADDLE_LATE_EXTEND_CUTOFF_ENV = "L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S"
+STRADDLE_EXTEND_CUTOFF_ENV = "L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S"
 LATE_EXTEND_CUTOFF_MAX_S = 300.0
 
 
-def straddle_late_extend_cutoff_s() -> Optional[float]:
-    """`Params.straddle_late_extend_cutoff_s`. UNSET (or empty) is None:
+def straddle_extend_cutoff_s() -> Optional[float]:
+    """`Params.straddle_extend_cutoff_s`. UNSET (or empty) is None:
     the cutoff is off and nothing changes. A number of seconds in
     [0, 300] is the cutoff. Set but unreadable or out of range is 0, the
     STRICTEST reading: completion-only for the whole window (never "off"
     because a value was mistyped)."""
-    raw = (os.environ.get(STRADDLE_LATE_EXTEND_CUTOFF_ENV) or "").strip()
+    raw = (os.environ.get(STRADDLE_EXTEND_CUTOFF_ENV) or "").strip()
     if not raw:
         return None
     try:
@@ -3875,8 +3875,8 @@ class Btc5mExecutor:
                         straddle_trajectory_lock_min_usd=(
                             straddle_trajectory_lock_min_usd()),
                         straddle_no_avg_down_tol=straddle_no_avg_down_tol(),
-                        straddle_late_extend_cutoff_s=(
-                            straddle_late_extend_cutoff_s()),
+                        straddle_extend_cutoff_s=(
+                            straddle_extend_cutoff_s()),
                         straddle_stop_adding_below_cost=(
                             straddle_stop_adding_below_cost(
                                 self.params.straddle_stop_adding_below_cost)),

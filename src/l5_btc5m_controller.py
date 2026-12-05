@@ -821,7 +821,7 @@ class Params:
     #: build; C = 180 adds +$0.058 over the frozen guard on 97 windows
     #: (residual +$0.092, matched -$0.034) and beats 100% of
     #: price-bucket-matched random extra drops.
-    straddle_late_extend_cutoff_s: Optional[float] = None
+    straddle_extend_cutoff_s: Optional[float] = None
     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
     #: 0 joins the bid, which is where a maker buy has queue priority and
     #: the smallest gap to the price the band speaks about.
@@ -3480,7 +3480,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
         #: Applied AFTER the guard, on what the guard left: orders the guard
         #: cancelled this step are cancels in flight here and are counted.
         _late_x = {"on": False}
-        _lx_c = params.straddle_late_extend_cutoff_s
+        _lx_c = params.straddle_extend_cutoff_s
         if _lx_c is not None:
             try:
                 _lx_c = float(_lx_c)

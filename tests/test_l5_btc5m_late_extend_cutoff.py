@@ -1,4 +1,4 @@
-"""LATE-EXTENSION CUTOFF (`Params.straddle_late_extend_cutoff_s`).
+"""LATE-EXTENSION CUTOFF (`Params.straddle_extend_cutoff_s`).
 
 From t >= cutoff every BUY is completion-only on both sides. It is the
 no-averaging-down rule with both anchors at 1, so it inherits that rule's
@@ -75,7 +75,7 @@ def test_unset_is_identical_and_reports_nothing(t, monkeypatch):
     for _ in range(40):
         kw = _state(rng)
         a = C.decide(params=live_params(**LOCK), t_in_window_s=t, **kw)
-        b = C.decide(params=live_params(straddle_late_extend_cutoff_s=None,
+        b = C.decide(params=live_params(straddle_extend_cutoff_s=None,
                                         **LOCK), t_in_window_s=t, **kw)
         assert a == b
         assert "late_extend_cutoff" not in (a.get("evaluation") or {})
@@ -90,7 +90,7 @@ def test_before_the_cutoff_decisions_are_identical(monkeypatch):
         a = C.decide(params=live_params(straddle_no_avg_down_tol=D("0"),
                                         **LOCK), t_in_window_s=t, **kw)
         b = C.decide(params=live_params(straddle_no_avg_down_tol=D("0"),
-                                        straddle_late_extend_cutoff_s=180.0,
+                                        straddle_extend_cutoff_s=180.0,
                                         **LOCK), t_in_window_s=t, **kw)
         assert _sig(a) == _sig(b), n
         assert (b["evaluation"].get("late_extend_cutoff") or {}).get(
@@ -110,7 +110,7 @@ def test_after_the_cutoff_only_removes_and_never_extends(monkeypatch):
         if rng.random() < 0.5:
             base["straddle_no_avg_down_tol"] = D("0")
         off = C.decide(params=live_params(**base), t_in_window_s=t, **kw)
-        on = C.decide(params=live_params(straddle_late_extend_cutoff_s=180.0,
+        on = C.decide(params=live_params(straddle_extend_cutoff_s=180.0,
                                          **base), t_in_window_s=t, **kw)
         q0, c0 = _sig(off)
         q1, c1 = _sig(on)
@@ -188,7 +188,7 @@ def test_flat_after_the_cutoff_places_nothing(bid, ask, monkeypatch):
     kw = dict(book={"bid": bid, "ask": ask, "age_s": 0.1},
               t_in_window_s=200.0, inventory=inv(), resting=[], p_up=None,
               p_source="VENUE_INDEX", p_age_s=1.0)
-    on = C.decide(params=live_params(straddle_late_extend_cutoff_s=180.0,
+    on = C.decide(params=live_params(straddle_extend_cutoff_s=180.0,
                                      **LOCK), **kw)
     assert [o for o in on["orders"] if o.get("op", "PLACE") == "PLACE"] == []
     assert on["evaluation"]["late_extend_cutoff"]["cutoff_s"] == 180.0
@@ -202,7 +202,7 @@ def test_completion_step_after_the_cutoff_keeps_the_deficit_only(monkeypatch):
                   t_in_window_s=200.0, inventory=held, resting=[],
                   p_up=None, p_source="VENUE_INDEX", p_age_s=1.0)
         off = C.decide(params=live_params(), **kw)
-        on = C.decide(params=live_params(straddle_late_extend_cutoff_s=180.0),
+        on = C.decide(params=live_params(straddle_extend_cutoff_s=180.0),
                       **kw)
         down0 = [o for o in off["orders"] if o.get("side") == C.DOWN]
         down1 = [o for o in on["orders"] if o.get("side") == C.DOWN]
@@ -220,13 +220,13 @@ def test_completion_step_after_the_cutoff_keeps_the_deficit_only(monkeypatch):
 # ------------------------------------------------------------- 6. env
 
 def test_env_unset_is_off_and_bad_values_are_strictest(monkeypatch):
-    monkeypatch.delenv(X.STRADDLE_LATE_EXTEND_CUTOFF_ENV, raising=False)
-    assert X.straddle_late_extend_cutoff_s() is None
+    monkeypatch.delenv(X.STRADDLE_EXTEND_CUTOFF_ENV, raising=False)
+    assert X.straddle_extend_cutoff_s() is None
     for v, want in (("", None), (" ", None), ("180", 180.0), ("0", 0.0),
                     ("300", 300.0), ("301", 0.0), ("-1", 0.0), ("x", 0.0),
                     ("nan", 0.0), ("inf", 0.0)):
-        monkeypatch.setenv(X.STRADDLE_LATE_EXTEND_CUTOFF_ENV, v)
-        assert X.straddle_late_extend_cutoff_s() == want, v
+        monkeypatch.setenv(X.STRADDLE_EXTEND_CUTOFF_ENV, v)
+        assert X.straddle_extend_cutoff_s() == want, v
 
 
 def test_unreadable_param_is_strictest(monkeypatch):
@@ -234,7 +234,7 @@ def test_unreadable_param_is_strictest(monkeypatch):
     kw = dict(book={"bid": "0.50", "ask": "0.51", "age_s": 0.1},
               t_in_window_s=5.0, inventory=inv(), resting=[], p_up=None,
               p_source="VENUE_INDEX", p_age_s=1.0)
-    on = C.decide(params=live_params(straddle_late_extend_cutoff_s="x"), **kw)
+    on = C.decide(params=live_params(straddle_extend_cutoff_s="x"), **kw)
     assert [o for o in on["orders"] if o.get("op", "PLACE") == "PLACE"] == []
 
 
@@ -253,7 +253,7 @@ def test_step_reports_the_cutoff_only_when_configured(rig, armed,
                                                       monkeypatch):
     rep = rig.step()
     assert "late_extend_cutoff" not in (rep.get("sizing_eval") or {})
-    monkeypatch.setenv(X.STRADDLE_LATE_EXTEND_CUTOFF_ENV, "0")
+    monkeypatch.setenv(X.STRADDLE_EXTEND_CUTOFF_ENV, "0")
     rep = rig.tick().step()
     if "sizing_eval" in rep:
         assert rep["sizing_eval"]["late_extend_cutoff"]["cutoff_s"] == 0.0
