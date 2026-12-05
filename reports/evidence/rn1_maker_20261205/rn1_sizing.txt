@@ -1,0 +1,23 @@
+RN1 sizing tests (OBSERVED, another trader; not our P&L). c = cents/share after fees.
+
+S1 MAKER_IMB_UP H1  actual +0.439  within-market size-permuted +0.955 [+0.646,+1.211]  gain -0.516 p 0.002  (equal weight per part +0.545)
+S1 MAKER_IMB_UP H2  actual +0.583  within-market size-permuted +1.293 [+1.006,+1.624]  gain -0.710 p 0.002  (equal weight per part +1.376)
+S1 MAKER_IMB_UP ALL actual +0.498  within-market size-permuted +1.093 [+0.872,+1.311]  gain -0.595 p 0.002  (equal weight per part +0.928)
+S1 MAKER_ALL    H1  actual +0.384  within-market size-permuted +0.513 [+0.224,+0.816]  gain -0.129 p 0.514  (equal weight per part +0.569)
+S1 MAKER_ALL    H2  actual +0.373  within-market size-permuted +1.014 [+0.663,+1.389]  gain -0.641 p 0.002  (equal weight per part +0.887)
+S1 MAKER_ALL    ALL actual +0.380  within-market size-permuted +0.738 [+0.482,+0.979]  gain -0.358 p 0.017  (equal weight per part +0.712)
+
+S2 across-market H1 : $-weighted return +0.929%  cost-permuted within league x type -9.567% [-12.886,-5.657]  gain +10.495% p 0.002  (equal weight per market -6.954%)
+S2 across-market H2 : $-weighted return +1.228%  cost-permuted within league x type -9.886% [-14.065,-4.393]  gain +11.114% p 0.002  (equal weight per market -3.739%)
+S2 across-market ALL: $-weighted return +1.051%  cost-permuted within league x type -9.866% [-12.592,-7.019]  gain +10.918% p 0.002  (equal weight per market -5.373%)
+
+S3 ex ante commitment model (fit H1, test H2): out-of-sample R2 of log cost 0.539
+   H2 return weighted by predicted size -4.307%  | by actual size +1.228%  | equal -3.739%  | predictions permuted within league x type -9.266% [-12.863,-5.369]
+   H2 return, top tercile of predicted size +0.091%  vs bottom tercile +2.768%
+
+S4 fill-level: c/share by fill $ band and half (maker IMB_UP); size is EX POST for a maker
+   fill $     0-5        H1 +0.03 H2 +0.09  share of $ 0.00
+   fill $     5-50       H1 +0.18 H2 +0.54  share of $ 0.03
+   fill $    50-500      H1 -0.46 H2 +0.20  share of $ 0.24
+   fill $   500-2000     H1 -0.00 H2 +1.20  share of $ 0.40
+   fill $  2000-1000000000000 H1 +2.13 H2 +0.27  share of $ 0.34

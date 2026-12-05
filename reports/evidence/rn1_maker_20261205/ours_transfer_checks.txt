@@ -1,0 +1,17 @@
+OUR live sports fills (live-settled): RN1's ex-ante separators applied to our IMB_UP fills.
+IMB_UP parts 638; with momentum 215; with spread 260
+
+A. momentum of the bought side over the 300 s before the fill
+  fell >= 2c                         contracts   156.0 mkts   41 c/ct   -1.24 [ -17.62,  +8.48] H1   +2.81 H2  -15.19
+  fell 0.5-2c                        contracts    15.0 mkts   10 c/ct  -15.90 [ -43.26,  +7.01] H1  -33.57 H2   -0.44
+  flat                               contracts    67.3 mkts   34 c/ct   -7.23 [ -28.29, +15.22] H1   -9.31 H2   -5.21
+  rose 0.5-2c                        contracts    40.0 mkts   19 c/ct   +6.41 [ -18.97, +27.18] H1  +27.22 H2  -28.27
+  rose >= 2c                         contracts    96.5 mkts   39 c/ct   -2.92 [ -17.12, +11.28] H1   +0.04 H2  -12.65
+  unknown                            contracts   797.3 mkts  194 c/ct   -5.58 [ -10.53,  -0.32] H1   -0.40 H2  -10.85
+
+B. spread at the fill (bot's own quote, <= 120 s old)
+  <=1c                               contracts   216.9 mkts   81 c/ct   -5.20 [ -13.65,  +3.65] H1   -4.64 H2   -5.95
+  2c                                 contracts    58.9 mkts   25 c/ct  -22.09 [ -34.56,  -7.36] H1  -23.00 H2  -21.47
+  3-4c                               contracts   101.3 mkts   33 c/ct  +10.98 [ -12.39, +23.10] H1  +18.73 H2  -21.92
+  >=5c                               contracts    76.2 mkts   31 c/ct  -15.64 [ -26.60,  -2.23] H1  -10.08 H2  -21.47
+  unknown                            contracts   718.7 mkts  162 c/ct   -4.01 [ -10.53,  +2.21] H1   +0.77 H2   -9.78

@@ -1,0 +1,467 @@
+{
+ "IMB_UP": {
+  "ours_c": -4.474875673435556,
+  "ours_ci": [
+   -9.989723796585526,
+   0.19975819016955532
+  ],
+  "rn1_at_our_mix": 0.7180662367322156,
+  "rn1_at_our_mix_ci": [
+   -1.5190966465951192,
+   2.8596191629047887
+  ],
+  "rn1_all": 0.49785593367177183,
+  "selection_gap": 0.22021030306044376,
+  "selection_ci": [
+   -2.210977117635776,
+   2.547992268910578
+  ],
+  "execution_gap": -5.192941910167772,
+  "execution_ci": [
+   -11.13647898444968,
+   0.22994517384919008
+  ],
+  "total_gap": -4.9727316071073275,
+  "total_ci": [
+   -10.556454685105114,
+   -0.2226530272741645
+  ],
+  "covered_cells": [
+   "basketball|b0.20-0.40",
+   "basketball|c0.40-0.60",
+   "basketball|d0.60-0.80",
+   "esports|b0.20-0.40",
+   "esports|c0.40-0.60",
+   "esports|d0.60-0.80",
+   "football|b0.20-0.40",
+   "football|c0.40-0.60",
+   "football|d0.60-0.80",
+   "hockey|b0.20-0.40",
+   "hockey|c0.40-0.60",
+   "hockey|d0.60-0.80",
+   "soccer/other|b0.20-0.40",
+   "soccer/other|c0.40-0.60",
+   "soccer/other|d0.60-0.80",
+   "tennis|b0.20-0.40",
+   "tennis|c0.40-0.60",
+   "tennis|d0.60-0.80",
+   "tennis|e0.80-0.92"
+  ],
+  "our_contracts_covered": 965.2,
+  "our_contracts_all": 1172.11,
+  "rows": [
+   {
+    "cell": "basketball|b0.20-0.40",
+    "our_ct": 12.0,
+    "our_mkts": 6,
+    "our_c": -6.333333333333333,
+    "rn1_c": 2.1394115274059655,
+    "rn1_events": 157
+   },
+   {
+    "cell": "basketball|c0.40-0.60",
+    "our_ct": 32.0,
+    "our_mkts": 9,
+    "our_c": -19.96875,
+    "rn1_c": 4.425996235344497,
+    "rn1_events": 163
+   },
+   {
+    "cell": "basketball|d0.60-0.80",
+    "our_ct": 1.0,
+    "our_mkts": 1,
+    "our_c": -62.0,
+    "rn1_c": -6.290611105321987,
+    "rn1_events": 184
+   },
+   {
+    "cell": "esports|b0.20-0.40",
+    "our_ct": 46.92,
+    "our_mkts": 9,
+    "our_c": -0.2898550724637693,
+    "rn1_c": 0.6438342270356432,
+    "rn1_events": 83
+   },
+   {
+    "cell": "esports|c0.40-0.60",
+    "our_ct": 131.16,
+    "our_mkts": 24,
+    "our_c": 4.8857883501067425,
+    "rn1_c": -2.988985638031987,
+    "rn1_events": 81
+   },
+   {
+    "cell": "esports|d0.60-0.80",
+    "our_ct": 41.8,
+    "our_mkts": 10,
+    "our_c": -6.2105263157894735,
+    "rn1_c": -3.181423386923485,
+    "rn1_events": 82
+   },
+   {
+    "cell": "football|b0.20-0.40",
+    "our_ct": 37.9,
+    "our_mkts": 18,
+    "our_c": -4.943271767810028,
+    "rn1_c": -1.0844832175099395,
+    "rn1_events": 212
+   },
+   {
+    "cell": "football|c0.40-0.60",
+    "our_ct": 145.31,
+    "our_mkts": 35,
+    "our_c": -2.058530039226482,
+    "rn1_c": 6.625249752511578,
+    "rn1_events": 173
+   },
+   {
+    "cell": "football|d0.60-0.80",
+    "our_ct": 49.25,
+    "our_mkts": 20,
+    "our_c": -16.801522842639596,
+    "rn1_c": 2.889472888219279,
+    "rn1_events": 171
+   },
+   {
+    "cell": "hockey|b0.20-0.40",
+    "our_ct": 1.9,
+    "our_mkts": 2,
+    "our_c": -34.63157894736842,
+    "rn1_c": 7.858222618154725,
+    "rn1_events": 23
+   },
+   {
+    "cell": "hockey|c0.40-0.60",
+    "our_ct": 5.0,
+    "our_mkts": 3,
+    "our_c": 52.20000000000001,
+    "rn1_c": -10.447401122515284,
+    "rn1_events": 48
+   },
+   {
+    "cell": "hockey|d0.60-0.80",
+    "our_ct": 2.0,
+    "our_mkts": 2,
+    "our_c": -12.0,
+    "rn1_c": -29.05984971696925,
+    "rn1_events": 27
+   },
+   {
+    "cell": "other|b0.20-0.40",
+    "our_ct": 1.0,
+    "our_mkts": 1,
+    "our_c": -36.0,
+    "rn1_c": NaN,
+    "rn1_events": 0
+   },
+   {
+    "cell": "soccer/other|b0.20-0.40",
+    "our_ct": 7.0,
+    "our_mkts": 3,
+    "our_c": -24.428571428571427,
+    "rn1_c": 0.5824309640255302,
+    "rn1_events": 1427
+   },
+   {
+    "cell": "soccer/other|c0.40-0.60",
+    "our_ct": 7.0,
+    "our_mkts": 2,
+    "our_c": -17.714285714285715,
+    "rn1_c": 0.46213988562962705,
+    "rn1_events": 1352
+   },
+   {
+    "cell": "soccer/other|d0.60-0.80",
+    "our_ct": 5.0,
+    "our_mkts": 2,
+    "our_c": -65.6,
+    "rn1_c": -1.7617340810945514,
+    "rn1_events": 1369
+   },
+   {
+    "cell": "table-tennis|b0.20-0.40",
+    "our_ct": 62.83,
+    "our_mkts": 21,
+    "our_c": -15.258156931402198,
+    "rn1_c": NaN,
+    "rn1_events": 0
+   },
+   {
+    "cell": "table-tennis|c0.40-0.60",
+    "our_ct": 118.4,
+    "our_mkts": 32,
+    "our_c": -1.6216216216216215,
+    "rn1_c": NaN,
+    "rn1_events": 0
+   },
+   {
+    "cell": "table-tennis|d0.60-0.80",
+    "our_ct": 24.68,
+    "our_mkts": 8,
+    "our_c": 4.544570502431118,
+    "rn1_c": NaN,
+    "rn1_events": 0
+   },
+   {
+    "cell": "tennis|b0.20-0.40",
+    "our_ct": 136.43,
+    "our_mkts": 42,
+    "our_c": -3.184050428791322,
+    "rn1_c": -1.4573532329245855,
+    "rn1_events": 690
+   },
+   {
+    "cell": "tennis|c0.40-0.60",
+    "our_ct": 234.53,
+    "our_mkts": 54,
+    "our_c": -3.4307764465100394,
+    "rn1_c": 0.7262850528610116,
+    "rn1_events": 751
+   },
+   {
+    "cell": "tennis|d0.60-0.80",
+    "our_ct": 67.0,
+    "our_mkts": 17,
+    "our_c": -13.835820895522389,
+    "rn1_c": 1.3079302422958083,
+    "rn1_events": 630
+   },
+   {
+    "cell": "tennis|e0.80-0.92",
+    "our_ct": 2.0,
+    "our_mkts": 1,
+    "our_c": 10.999999999999998,
+    "rn1_c": 0.36815397119596943,
+    "rn1_events": 369
+   }
+  ]
+ },
+ "COMPLETE": {
+  "ours_c": 0.10916994941842775,
+  "ours_ci": [
+   -3.9020231854139924,
+   4.771325896460892
+  ],
+  "rn1_at_our_mix": -0.721762168320752,
+  "rn1_at_our_mix_ci": [
+   -3.52696930703004,
+   1.910678607684025
+  ],
+  "rn1_all": 0.09771342206177923,
+  "selection_gap": -0.8194755903825313,
+  "selection_ci": [
+   -3.8259096407021613,
+   2.069194716070564
+  ],
+  "execution_gap": 0.8309321177391797,
+  "execution_ci": [
+   -4.208047946709479,
+   6.326219262521154
+  ],
+  "total_gap": 0.011456527356648524,
+  "total_ci": [
+   -4.360127422453999,
+   4.867366844406388
+  ],
+  "covered_cells": [
+   "basketball|b0.20-0.40",
+   "basketball|c0.40-0.60",
+   "basketball|d0.60-0.80",
+   "esports|b0.20-0.40",
+   "esports|c0.40-0.60",
+   "esports|d0.60-0.80",
+   "esports|e0.80-0.92",
+   "football|b0.20-0.40",
+   "football|c0.40-0.60",
+   "football|d0.60-0.80",
+   "hockey|b0.20-0.40",
+   "hockey|c0.40-0.60",
+   "hockey|d0.60-0.80",
+   "soccer/other|c0.40-0.60",
+   "tennis|b0.20-0.40",
+   "tennis|c0.40-0.60",
+   "tennis|d0.60-0.80",
+   "tennis|e0.80-0.92"
+  ],
+  "our_contracts_covered": 858.0199999999999,
+  "our_contracts_all": 1013.94,
+  "rows": [
+   {
+    "cell": "basketball|b0.20-0.40",
+    "our_ct": 8.0,
+    "our_mkts": 3,
+    "our_c": -0.8750000000000022,
+    "rn1_c": -0.23196789943444965,
+    "rn1_events": 141
+   },
+   {
+    "cell": "basketball|c0.40-0.60",
+    "our_ct": 21.0,
+    "our_mkts": 7,
+    "our_c": 21.714285714285715,
+    "rn1_c": 0.2585366230951233,
+    "rn1_events": 133
+   },
+   {
+    "cell": "basketball|d0.60-0.80",
+    "our_ct": 11.0,
+    "our_mkts": 5,
+    "our_c": 17.545454545454547,
+    "rn1_c": -7.640345530319069,
+    "rn1_events": 138
+   },
+   {
+    "cell": "esports|b0.20-0.40",
+    "our_ct": 14.8,
+    "our_mkts": 6,
+    "our_c": -16.66216216216216,
+    "rn1_c": 5.351552983437462,
+    "rn1_events": 79
+   },
+   {
+    "cell": "esports|c0.40-0.60",
+    "our_ct": 151.64999999999998,
+    "our_mkts": 20,
+    "our_c": -7.219584569732941,
+    "rn1_c": 2.027494767279441,
+    "rn1_events": 75
+   },
+   {
+    "cell": "esports|d0.60-0.80",
+    "our_ct": 31.43,
+    "our_mkts": 12,
+    "our_c": 8.920458160992686,
+    "rn1_c": 3.452085138588342,
+    "rn1_events": 76
+   },
+   {
+    "cell": "esports|e0.80-0.92",
+    "our_ct": 5.0,
+    "our_mkts": 1,
+    "our_c": 15.000000000000004,
+    "rn1_c": -0.518840003284442,
+    "rn1_events": 69
+   },
+   {
+    "cell": "football|b0.20-0.40",
+    "our_ct": 52.25,
+    "our_mkts": 22,
+    "our_c": 13.498468899521532,
+    "rn1_c": 0.47694637460869327,
+    "rn1_events": 151
+   },
+   {
+    "cell": "football|c0.40-0.60",
+    "our_ct": 127.11,
+    "our_mkts": 28,
+    "our_c": -0.5474785618755407,
+    "rn1_c": -6.546858519324625,
+    "rn1_events": 140
+   },
+   {
+    "cell": "football|d0.60-0.80",
+    "our_ct": 36.95,
+    "our_mkts": 20,
+    "our_c": 2.7719891745602174,
+    "rn1_c": -0.004923805455323211,
+    "rn1_events": 146
+   },
+   {
+    "cell": "hockey|b0.20-0.40",
+    "our_ct": 3.0,
+    "our_mkts": 2,
+    "our_c": -3.66666666666667,
+    "rn1_c": 33.705206132252094,
+    "rn1_events": 3
+   },
+   {
+    "cell": "hockey|c0.40-0.60",
+    "our_ct": 4.0,
+    "our_mkts": 3,
+    "our_c": -50.75000000000001,
+    "rn1_c": -4.171565033489681,
+    "rn1_events": 17
+   },
+   {
+    "cell": "hockey|d0.60-0.80",
+    "our_ct": 0.9,
+    "our_mkts": 1,
+    "our_c": 34.0,
+    "rn1_c": -10.13846040468893,
+    "rn1_events": 10
+   },
+   {
+    "cell": "soccer/other|c0.40-0.60",
+    "our_ct": 7.0,
+    "our_mkts": 2,
+    "our_c": 22.0,
+    "rn1_c": 4.974043653879443,
+    "rn1_events": 746
+   },
+   {
+    "cell": "table-tennis|b0.20-0.40",
+    "our_ct": 16.04,
+    "our_mkts": 7,
+    "our_c": -12.548628428927683,
+    "rn1_c": NaN,
+    "rn1_events": 0
+   },
+   {
+    "cell": "table-tennis|c0.40-0.60",
+    "our_ct": 78.68,
+    "our_mkts": 24,
+    "our_c": -4.960599898322319,
+    "rn1_c": NaN,
+    "rn1_events": 0
+   },
+   {
+    "cell": "table-tennis|d0.60-0.80",
+    "our_ct": 53.41,
+    "our_mkts": 15,
+    "our_c": -9.17599700430631,
+    "rn1_c": NaN,
+    "rn1_events": 0
+   },
+   {
+    "cell": "table-tennis|e0.80-0.92",
+    "our_ct": 7.79,
+    "our_mkts": 2,
+    "our_c": 18.999999999999996,
+    "rn1_c": NaN,
+    "rn1_events": 0
+   },
+   {
+    "cell": "tennis|b0.20-0.40",
+    "our_ct": 45.34,
+    "our_mkts": 17,
+    "our_c": 7.170710189677988,
+    "rn1_c": -0.43463170439523074,
+    "rn1_events": 458
+   },
+   {
+    "cell": "tennis|c0.40-0.60",
+    "our_ct": 199.19,
+    "our_mkts": 42,
+    "our_c": -0.03398764998243145,
+    "rn1_c": -4.3817239089564834,
+    "rn1_events": 516
+   },
+   {
+    "cell": "tennis|d0.60-0.80",
+    "our_ct": 134.4,
+    "our_mkts": 33,
+    "our_c": -5.128943452380952,
+    "rn1_c": 4.295872203441202,
+    "rn1_events": 509
+   },
+   {
+    "cell": "tennis|e0.80-0.92",
+    "our_ct": 5.0,
+    "our_mkts": 1,
+    "our_c": 19.999999999999993,
+    "rn1_c": -3.7894632014162513,
+    "rn1_events": 301
+   }
+  ]
+ }
+}
