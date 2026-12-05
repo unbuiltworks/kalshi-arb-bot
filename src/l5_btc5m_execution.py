@@ -2434,15 +2434,37 @@ class Btc5mExecutor:
 
     def last_fill_px(self, market: str) -> Dict[str, Decimal]:
         """{side: our last fill price} for one market, from the ledger's
-        inventory legs (recorded only while the guard is configured). A
-        side with no readable anchor is simply absent: the guard then has
-        nothing to compare against on that side."""
+        inventory legs (recorded at every booked fill while the guard is
+        configured, and persisted with the ledger, so it survives a
+        restart unchanged).
+
+        RECONSTRUCTED, STRICTER, WHEN ABSENT. A side we hold whose leg has
+        no readable `last_px` (fills booked before the guard was configured,
+        or a ledger written by an older build) gets the HIGHEST average fill
+        price among our filled orders on that side in this market: never
+        below the true last fill, so the guard can only be stricter. A side
+        with no filled order is absent; the controller then treats a held
+        side with no anchor as completion-only."""
         out: Dict[str, Decimal] = {}
         legs = self._ledger["inventory"].get(market) or {}
         for side in C.SIDES:
-            v = _dec((legs.get(side) or {}).get("last_px"))
+            leg = legs.get(side) or {}
+            v = _dec(leg.get("last_px"))
             if v is not None and v.is_finite() and v > 0:
                 out[side] = v
+                continue
+            best = None
+            for r in self._ledger["orders"].values():
+                if r.get("market") != market or r.get("side") != side:
+                    continue
+                q, c = _dec(r.get("filled_qty")), _dec(r.get("filled_cost"))
+                if q is None or c is None or not q > 0:
+                    continue
+                px = c / q
+                if px.is_finite() and px > 0 and (best is None or px > best):
+                    best = px
+            if best is not None:
+                out[side] = best
         return out
 
     def fees_paid(self, market: str) -> Dict[str, Decimal]:

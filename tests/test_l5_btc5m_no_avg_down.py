@@ -60,10 +60,12 @@ def test_default_is_off():
     assert C.Params().straddle_no_avg_down_tol is None
 
 
-def test_no_anchor_means_nothing_changes():
-    w = [_buy(C.UP, "0.30", "0.05")]
+def test_no_anchor_on_a_side_we_do_not_hold_means_nothing_changes():
+    w = [_buy(C.DOWN, "0.30", "0.05")]
     out, after = run(_inv("0.10", "0.05"), w, {})
     assert after == w and not out["withheld"] and not out["cancelled"]
+    #: no anchor map at all (guard not wired): off
+    w = [_buy(C.UP, "0.30", "0.05")]
     out, after = run(_inv("0.10", "0.05"), w, None)
     assert after == w and out["on"] is False
 
@@ -250,7 +252,9 @@ def test_ledger_records_no_anchor_while_the_guard_is_unset(rig, armed):
     rig.tick().step()
     leg = rig.disk()["inventory"][MARKET]["UP"]
     assert set(leg) == {"qty", "cost"}              # byte-identical shape
-    assert rig.ex.last_fill_px(MARKET) == {}
+    #: nothing is recorded; if the guard is configured later, the anchor
+    #: is reconstructed from our filled orders (stricter, never looser)
+    assert rig.ex.last_fill_px(MARKET) == {"UP": FIRST[1]}
 
 
 def test_ledger_records_our_last_fill_price_and_it_survives_restart(

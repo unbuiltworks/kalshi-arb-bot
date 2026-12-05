@@ -1591,13 +1591,27 @@ def _no_avg_down(inv, rest, pend, want, last_px, tol, step, min_qty):
     """NO AVERAGING DOWN (see `Params.straddle_no_avg_down_tol`).
 
     For each side with an anchor a (our last fill price on that side), an
-    order priced below a - tol may only COMPLETE: the side's deficit
-    (other side's qty minus this side's), less everything on this side
-    that can already fill and is not judged here (pending cancels, and
-    resting or new orders priced at/above the threshold), is the budget.
-    Resting below-threshold orders are kept oldest-first while they fit
-    the budget and cancelled otherwise; new ones are trimmed to the
-    remaining budget on the quantity grid, or withheld below `min_qty`.
+    order priced below a - tol may only COMPLETE. The side's deficit (other
+    side's qty minus this side's) is the budget, less everything on this
+    side that can fill and is not judged here:
+
+    - every order whose cancel is in flight (`pend`, a resting order marked
+      `cancel_pending`, or one cancelled by this step's plan): it can still
+      fill until the venue confirms, whatever its price;
+    - every STRADDLE_RECOVERY order, resting or new: recovery is never
+      trimmed, withheld or cancelled here, but what it can buy is counted;
+    - every resting or new order priced at/above the threshold.
+
+    Resting below-threshold orders are kept oldest-first while they fit the
+    budget and cancelled otherwise; new ones are trimmed to the remaining
+    budget on the quantity grid, or withheld below `min_qty`. So everything
+    below the threshold that can fill, TOGETHER, never exceeds what the
+    rest leaves of the deficit.
+
+    FAIL CLOSED ON A MISSING ANCHOR: a side we hold (qty > 0) with no
+    readable anchor is treated as anchored at 1, i.e. completion-only,
+    never as unguarded. A side we do not hold has nothing to average down.
+
     Returns the report plus `_drop` (orders to remove) and `_trim`
     ((order, qty) pairs)."""
     out = {"on": True, "tol": str(tol), "anchor": {}, "threshold": {},
@@ -1610,26 +1624,37 @@ def _no_avg_down(inv, rest, pend, want, last_px, tol, step, min_qty):
     cx = {o["id"] for o in want if o.get("op") == "CANCEL"}
     new = [o for o in want if o.get("op", "PLACE") == "PLACE"
            and o.get("intent", "BUY") == "BUY"]
+
+    def _flight(o):
+        return o["id"] in cx or bool(o.get("cancel_pending"))
+
+    def _rec(o):
+        return o.get("reason") == RECOVERY_REASON
+
     for s in SIDES:
         a = _dec(last_px.get(s))
         if a is None or not a.is_finite() or a <= ZERO:
-            continue
+            if inv[s][0] <= ZERO:
+                continue
+            a = ONE
+            out.setdefault("anchor_missing", []).append(s)
         thr = a - tol
         out["anchor"][s], out["threshold"][s] = str(a), str(thr)
         budget = inv[_other(s)][0] - inv[s][0]
         budget -= sum((o["qty"] for o in pend if o["side"] == s), ZERO)
-        budget -= sum((o["qty"] for o in rest if o["side"] == s
-                       and o["id"] not in cx and o["price"] >= thr), ZERO)
+        mine = [o for o in rest if o["side"] == s]
+        budget -= sum((o["qty"] for o in mine
+                       if _flight(o) or _rec(o) or o["price"] >= thr), ZERO)
         budget -= sum((o["qty"] for o in new if o["side"] == s
-                       and o["price"] >= thr), ZERO)
-        for o in sorted([o for o in rest if o["side"] == s
-                         and o["id"] not in cx and o["price"] < thr],
-                        key=lambda o: -o["age_s"]):
+                       and (_rec(o) or o["price"] >= thr)), ZERO)
+        for o in sorted([o for o in mine if not _flight(o) and not _rec(o)
+                         and o["price"] < thr], key=lambda o: -o["age_s"]):
             if o["qty"] <= budget:
                 budget -= o["qty"]
             else:
                 out["cancelled"].append(o["id"])
-        for o in [o for o in new if o["side"] == s and o["price"] < thr]:
+        for o in [o for o in new if o["side"] == s and not _rec(o)
+                  and o["price"] < thr]:
             q = _floor_to(max(budget, ZERO), step)
             if q >= o["qty"]:
                 budget -= o["qty"]
