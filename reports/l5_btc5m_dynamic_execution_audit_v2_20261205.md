@@ -247,3 +247,34 @@ The step log cannot price the hold-off, because it has no counterfactual fills f
 **Implications elsewhere.**
 - For the evaluator, a fill-time edge model must condition on *book movement since placement*, not on placement-time queue or index lean.
 - For sports and crypto, quoting where rewards pay, the same signal says to pull or hold-off quotes on a side that is being sold, rather than requoting into it.
+
+### 7.4 BTC15m as a lead for BTC5m fills: rejected out of sample
+
+The hypothesis and pass rule were fixed before the test: `btc15m_lead/PREREGISTRATION.md`.
+
+**In sample** (15:00–17:05Z, 5 Dec; 24 windows): when BTC15m moved ≥1c against the filled side in the last 10 s, and the BTC5m book had not yet moved, our BTC5m fills settled at −11.3c/ct. Otherwise they settled at +1.9c/ct.
+
+**Out of sample** (4 Dec 14:05–20:00Z and 5 Dec 02:30–04:25Z; 530 fills, 67 windows; 29 log chunks, no gaps):
+
+| Class | Fills | Windows | Settled per contract | 90% CI |
+|---|---|---|---|---|
+| Against ≥1c | 197 | 54 | +0.7c | [−5.3, +6.4] |
+| Not against | 293 | 61 | +2.8c | [−1.5, +6.9] |
+| **Difference** | | | **+2.0c** | **[−6.9, +10.9]** |
+
+- By day, the difference is +4.4c on 4 Dec and **−2.4c on 5 Dec**.
+- **FAIL on all three conditions.** The difference is below 5c, its CI includes 0, and the sign flips between days.
+- The 30-second variant reverses direction out of sample.
+- The in-sample effect was noise. BTC15m gives no actionable lead at this resolution.
+- Errata on the pre-registration table:
+  - its in-sample CIs are 95%, from the script, not 90% as the table header says;
+  - the output header of `btc15m_lead.py` carries a hard-coded span label.
+
+  Neither changes the result.
+
+**Evidence** in `reports/evidence/dynamic_execution_20261205/btc15m_lead/`: `oos_result.txt`, `oos_eval.txt` and the OOS tape. Script: `scripts/l5_btc5m_eval/dynamic/btc15m_lead_oos_eval.py`.
+
+**Summary of the event-conditioned workstream:**
+- Neither the venue index nor the related BTC15m market predicts which BTC5m maker fills will be adverse.
+- The only signal is our own book moving against a resting order. It is real, but only a hold-off rule could use it (§7.3), and that is worth at most about $1.5/day.
+- BTC5m dynamic execution is therefore exhausted as a profit source at current limits.

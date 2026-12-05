@@ -1124,3 +1124,7 @@ per-venue observation spec and the still-required per-fill schema are in
   - No ETH, SOL, XRP or longer-duration series beats the BTC5m zero-edge baseline.
   - No crypto reward is verified ($0 paid), and rewards are 30× to more than 1,000× short of adverse selection.
   - Best capacity at the same edge: BTC15m. Its tape is already recorded; the pass condition is fixed in advance.
+- 2026-12-05 ~20:55Z — **BTC15m→BTC5m lead rejected out of sample** under the pre-registered rule:
+  - difference +2.0c [−6.9, +10.9] on 530 fills / 67 windows, with the sign flipping by day;
+  - neither the index nor BTC15m predicts adverse BTC5m fills;
+  - details in audit v2 §7.4.
