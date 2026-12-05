@@ -35,6 +35,16 @@ Environment (names only; never commit values):
                         pinned and the remainder rotates every discovery
                         cycle — nothing is silently excluded
   PMUS_WS_DISCOVERY_SECONDS  rediscovery interval (default 300)
+  PMUS_WS_ADDON_LEAGUES optional event-slug heads (e.g. "atp,wta,itfme,
+                        itfwo,utr,setkameua,setkamemd"). Unset = OFF and
+                        discovery is unchanged. Set: the live events of these
+                        leagues are recorded NEXT TO PMUS_WS_SERIES, and
+                        REPLACE the full-slate league discovery otherwise
+  PMUS_WS_ADDON_REWARD_ONLY  "1" (default) keeps only markets with an active
+                        liquidity programme (/v1/incentives?symbols=)
+  PMUS_WS_ADDON_MAX     add-on market cap (default 48), moneylines first
+  PMUS_WS_ADDON_REFRESH_S  add-on gateway refresh (default 300; reads are
+                        paced <= 2 GET/s and cached between refreshes)
   PMUS_WS_HYDRATE_MAX_BYTES  restart hydration read bound over the tape
                         parts of today + yesterday (default 64MiB total,
                         newest first; 0 = unbounded)
@@ -1863,8 +1873,13 @@ def series_slugs(series_slug: str) -> list:
             return []
         evs, off = [], 0
         while off < 4000:
+            # closed=false: the venue lists a series' events OLDEST first, so
+            # without it the 40-page cap was spent on closed windows and never
+            # reached today's (measured 2026-12-05: offset 3900 still in early
+            # November, universe 0, ~50 wasted GETs per cycle).
             d = col.http_get_json(
-                "/v1/events?series_id=%s&limit=100&offset=%d" % (sid, off)) or {}
+                "/v1/events?series_id=%s&closed=false&limit=100&offset=%d"
+                % (sid, off)) or {}
             rows = d.get("events") or []
             if not rows:
                 break
@@ -1895,6 +1910,216 @@ def series_slugs(series_slug: str) -> list:
     return out
 
 
+# ------------- narrow, reward-eligible sports add-on (default OFF) -------------
+#
+# The recorder runs either the full live slate (league discovery) or a series
+# (BTC15m). The add-on records a NAMED set of leagues next to whatever else is
+# configured, without pulling in the full slate: every reward-eligible market of
+# a live event whose slug head is listed (tennis "atp,wta,itfme,itfwo,utr", table
+# tennis "setkameua,setkamemd,...", or e.g. "nba" for reward-eligible props).
+# Unset = discovery byte-for-byte as before.
+ADDON_LEAGUES_ENV = "PMUS_WS_ADDON_LEAGUES"         # event-slug heads, comma list
+ADDON_REWARD_ONLY_ENV = "PMUS_WS_ADDON_REWARD_ONLY"  # default "1"
+ADDON_MAX_ENV = "PMUS_WS_ADDON_MAX"                 # default 48 markets
+ADDON_REFRESH_ENV = "PMUS_WS_ADDON_REFRESH_S"       # default 300 s
+ADDON_DEFAULT_MAX = 48
+ADDON_DEFAULT_REFRESH_S = 300.0
+ADDON_DETAIL_TTL_S = 1800.0     # an event's market list is near-static
+ADDON_MAX_DETAIL_GETS = 40      # per refresh; the rest wait for the next one
+ADDON_GET_SPACING_S = 0.5       # <= 2 GET/s while refreshing
+ADDON_SYMBOLS_BATCH = 60        # /v1/incentives?symbols= per request
+ADDON_CACHE: dict = {"t": None, "rows": [], "diag": {}, "detail": {}}
+
+
+def addon_leagues() -> list:
+    return [x.strip().lower() for x in
+            os.getenv(ADDON_LEAGUES_ENV, "").split(",") if x.strip()]
+
+
+def _addon_int(name: str, default: int) -> int:
+    try:
+        return max(0, int(str(os.getenv(name, "")).strip() or default))
+    except ValueError:
+        return default
+
+
+def _addon_float(name: str, default: float) -> float:
+    try:
+        return max(0.0, float(str(os.getenv(name, "")).strip() or default))
+    except ValueError:
+        return default
+
+
+def _active_liquidity_slugs(programs: Any) -> set:
+    out = set()
+    for p in programs or []:
+        if not isinstance(p, Mapping) or not p.get("marketSlug"):
+            continue
+        for tp in p.get("timePeriods") or []:
+            if isinstance(tp, Mapping) and \
+                    tp.get("programType") in (None, "liquidityProgram") and \
+                    str(tp.get("status") or "active") == "active":
+                out.add(str(p["marketSlug"]))
+                break
+    return out
+
+
+def addon_targets(get_json, leagues: list, now: float, *,
+                  reward_only: bool = True, cap: int = ADDON_DEFAULT_MAX,
+                  sleep=time.sleep, spacing_s: float = ADDON_GET_SPACING_S,
+                  detail_cache: Optional[dict] = None) -> tuple:
+    """(targets, diag) for the named leagues' live events. GET-only, bounded:
+    one live-events read (<= LIVE_EVENTS_MAX_PAGES pages), an event-detail
+    read only where the live list embeds fewer markets than the event declares
+    (cached ADDON_DETAIL_TTL_S, at most ADDON_MAX_DETAIL_GETS per call), and
+    ceil(n/ADDON_SYMBOLS_BATCH) incentive reads. Moneylines rank before props;
+    `cap` bounds the result. Failure degrades to what was gathered and is
+    reported in diag -- it never raises."""
+    from src import pmus_sports_collector as col
+    detail_cache = {} if detail_cache is None else detail_cache
+    want = [x.lower() for x in leagues]
+    diag: dict = {"addon_leagues": want, "addon_live_events": 0,
+                  "addon_detail_gets": 0, "addon_detail_cached": 0,
+                  "addon_detail_deferred": 0, "addon_incentive_gets": 0,
+                  "addon_candidates": 0, "addon_reward_eligible": None,
+                  "addon_capped": 0, "addon_error": None}
+    gets = {"n": 0}
+
+    def paced(path: str):
+        if gets["n"] and spacing_s > 0:
+            sleep(spacing_s)
+        gets["n"] += 1
+        return get_json(path)
+
+    try:
+        live, ldiag = col.fetch_live_events(paced)
+        if ldiag.get("v1_live_error"):
+            diag["addon_error"] = "live:%s" % ldiag["v1_live_error"]
+    except Exception as exc:                              # noqa: BLE001
+        live = []
+        diag["addon_error"] = "live:%s:%s" % (type(exc).__name__,
+                                              str(exc)[:80])
+    rows: list = []
+    seen: set = set()
+    for ev in live:
+        head = str(ev.get("slug") or "").split("-", 1)[0].lower()
+        if head not in want:
+            continue
+        diag["addon_live_events"] += 1
+        markets = [m for m in ev.get("markets") or [] if isinstance(m, Mapping)]
+        declared = (ev.get("marketCounts") or {}).get("numMarkets") \
+            if isinstance(ev.get("marketCounts"), Mapping) else None
+        if isinstance(declared, int) and declared > len(markets):
+            ent = detail_cache.get(ev["slug"])
+            if ent and now - ent[0] < ADDON_DETAIL_TTL_S:
+                markets = ent[1]
+                diag["addon_detail_cached"] += 1
+            elif diag["addon_detail_gets"] >= ADDON_MAX_DETAIL_GETS:
+                diag["addon_detail_deferred"] += 1
+            else:
+                diag["addon_detail_gets"] += 1
+                try:
+                    d = paced("/v1/events/slug/%s" % ev["slug"])
+                    e = d.get("event") if isinstance(d, Mapping) and \
+                        isinstance(d.get("event"), Mapping) else d
+                    full = [m for m in (e or {}).get("markets") or []
+                            if isinstance(m, Mapping)]
+                    if full:
+                        markets = full
+                        detail_cache[ev["slug"]] = (now, full)
+                except Exception as exc:                  # noqa: BLE001
+                    diag["addon_error"] = "detail:%s" % type(exc).__name__
+        state = col._event_state_summary(ev)
+        for m in markets:
+            slug = str(m.get("slug") or "")
+            if not slug or slug in seen or m.get("closed"):
+                continue
+            seen.add(slug)
+            rows.append({"slug": slug, "league": head,
+                         "why": "addon_live_event_market",
+                         "event_state": state,
+                         "prop": not slug.startswith(
+                             col.PRIMARY_MARKET_PREFIXES),
+                         "market_meta": col._market_meta(m)})
+    diag["addon_candidates"] = len(rows)
+    for slug in [k for k, v in detail_cache.items()
+                 if now - v[0] >= ADDON_DETAIL_TTL_S]:
+        detail_cache.pop(slug, None)
+    if reward_only and rows:
+        eligible: set = set()
+        slugs = [r["slug"] for r in rows]
+        import urllib.parse
+        for i in range(0, len(slugs), ADDON_SYMBOLS_BATCH):
+            chunk = slugs[i:i + ADDON_SYMBOLS_BATCH]
+            diag["addon_incentive_gets"] += 1
+            try:
+                d = paced("/v1/incentives?" + "&".join(
+                    "symbols=" + urllib.parse.quote(s, safe="")
+                    for s in chunk))
+                eligible |= _active_liquidity_slugs(
+                    (d or {}).get("programs") if isinstance(d, Mapping)
+                    else None) & set(chunk)
+            except Exception as exc:                      # noqa: BLE001
+                diag["addon_error"] = "incentives:%s" % type(exc).__name__
+        for r in rows:
+            r["market_meta"] = {**r["market_meta"], "reward_eligible": True} \
+                if r["slug"] in eligible else r["market_meta"]
+        rows = [r for r in rows if r["slug"] in eligible]
+        diag["addon_reward_eligible"] = len(rows)
+    order = {lg: i for i, lg in enumerate(want)}
+    rows.sort(key=lambda r: (r["prop"], order.get(r["league"], 99),
+                             r["slug"]))
+    if cap >= 0 and len(rows) > cap:
+        diag["addon_capped"] = len(rows) - cap
+        rows = rows[:cap]
+    diag["addon_targets"] = len(rows)
+    diag["addon_gets"] = gets["n"]
+    return rows, diag
+
+
+def cached_addon_targets(now: Optional[float] = None) -> tuple:
+    """addon_targets() refreshed at most every PMUS_WS_ADDON_REFRESH_S, so the
+    45 s discovery cadence does not multiply gateway reads. ([], {}) when the
+    add-on is off."""
+    leagues = addon_leagues()
+    if not leagues:
+        return [], {}
+    now = time.time() if now is None else now
+    refresh = _addon_float(ADDON_REFRESH_ENV, ADDON_DEFAULT_REFRESH_S)
+    if ADDON_CACHE["t"] is not None and now - ADDON_CACHE["t"] < refresh \
+            and ADDON_CACHE.get("leagues") == leagues:
+        return list(ADDON_CACHE["rows"]), {**ADDON_CACHE["diag"],
+                                           "addon_cache_age_s":
+                                           round(now - ADDON_CACHE["t"], 1)}
+    from src import pmus_sports_collector as col
+    rows, diag = addon_targets(
+        col.http_get_json, leagues, now,
+        reward_only=str(os.getenv(ADDON_REWARD_ONLY_ENV, "1")).strip()
+        != "0",
+        cap=_addon_int(ADDON_MAX_ENV, ADDON_DEFAULT_MAX),
+        detail_cache=ADDON_CACHE["detail"])
+    ADDON_CACHE.update({"t": now, "rows": list(rows), "diag": dict(diag),
+                        "leagues": leagues})
+    return rows, {**diag, "addon_cache_age_s": 0.0}
+
+
+def _with_addon(base: list) -> list:
+    """Append the add-on rows to `base` (deduplicated, base first) and publish
+    the add-on diagnostics. Identity when the add-on is off."""
+    rows, diag = cached_addon_targets()
+    if not diag:
+        return base
+    seen = {t["slug"] for t in base}
+    out = list(base)
+    for r in rows:
+        if r["slug"] not in seen:
+            seen.add(r["slug"])
+            out.append(r)
+    DISCOVERY_DIAG.clear()
+    DISCOVERY_DIAG.update(diag)
+    return out
+
+
 def discover_universe() -> list[dict]:
     """Public-gateway discovery of the FULL live sports universe — props
     included. No hardcoded market-type/prefix assumption is applied
@@ -1917,7 +2142,11 @@ def discover_universe() -> list[dict]:
                             "why": "series:%s" % name,
                             "event_state": None, "prop": False,
                             "market_meta": {"series": name}})
-        return out
+        return _with_addon(out)
+    if addon_leagues():
+        # narrow mode: the named leagues REPLACE the full-slate discovery
+        # (BTC15m windows still arrive through PMUS_WS_ROLLOVER_* forcing)
+        return _with_addon([])
     from src import pmus_sports_collector as col
     leagues = [x.strip() for x in
                os.getenv(LEAGUES_ENV, "mlb").split(",") if x.strip()]
