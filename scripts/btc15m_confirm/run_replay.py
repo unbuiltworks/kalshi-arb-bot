@@ -6,15 +6,13 @@ import sys, os, json, gzip, csv, datetime as dt, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine as E
 
-tape, outcomes, steps_csv, windows_csv, out = sys.argv[1:6]
-os.makedirs(out, exist_ok=True)
 
 
 def w0_of(slug):
     return dt.datetime.strptime(slug[-16:], '%Y-%m-%d-%H%Mz').replace(tzinfo=dt.timezone.utc).timestamp()
 
 
-def load_15m():
+def load_15m(tape, outcomes):
     OUT = json.load(open(outcomes))
     ev = collections.defaultdict(list)
     for line in gzip.open(os.path.join(tape, 'ladder.jsonl.gz'), 'rt'):
@@ -38,7 +36,7 @@ def load_15m():
     return W
 
 
-def load_5m():
+def load_5m(steps_csv, windows_csv):
     up = {}
     for r in csv.DictReader(open(windows_csv)):
         if r['out_up_won'] in ('True', 'False'): up[r['id_slug']] = r['out_up_won'] == 'True'
@@ -61,7 +59,7 @@ def load_5m():
     return W
 
 
-def run(market, W, window_s, models):
+def run(market, W, window_s, models, out):
     for cfg in E.CONFIGS:
         P, C = E.params_for(cfg, window_s)
         for model in models:
@@ -84,7 +82,10 @@ def run(market, W, window_s, models):
                 market, cfg, model, n, S / n, K / n, 100 * S / K if K else 0, len(fl)), flush=True)
 
 
-W15 = load_15m(); print('BTC15m windows', len(W15), flush=True)
-run('15m', W15, 900.0, ('BACK', 'FRONT', 'THROUGH'))
-W5 = load_5m(); print('BTC5m windows', len(W5), flush=True)
-run('5m', W5, 300.0, ('THROUGH',))
+if __name__ == '__main__':
+    tape, outcomes, steps_csv, windows_csv, out = sys.argv[1:6]
+    os.makedirs(out, exist_ok=True)
+    W15 = load_15m(tape, outcomes); print('BTC15m windows', len(W15), flush=True)
+    run('15m', W15, 900.0, ('BACK', 'FRONT', 'THROUGH'), out)
+    W5 = load_5m(steps_csv, windows_csv); print('BTC5m windows', len(W5), flush=True)
+    run('5m', W5, 300.0, ('THROUGH',), out)
