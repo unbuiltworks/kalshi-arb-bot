@@ -66,6 +66,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import re
 from decimal import ROUND_DOWN, Decimal, InvalidOperation
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
@@ -1036,9 +1037,57 @@ STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESE
 
 def straddle_trajectory_lock_preserve() -> bool:
     """`Params.straddle_trajectory_lock_preserve`: on only for the exact
-    spelling "YES"; unset or anything else is off."""
+    spelling "YES"; unset or anything else (including "ALTERNATE", which
+    is resolved per window by `lock_grow_arm`) is off here."""
     return (os.environ.get(STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV) or ""
             ).strip() == "YES"
+
+
+STRADDLE_TRAJECTORY_LOCK_MIN_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_MIN_USD"
+LOCK_MIN_MAX = D("0.10")
+
+
+def straddle_trajectory_lock_min_usd() -> Decimal:
+    """`Params.straddle_trajectory_lock_min_usd`, accepted in [0, 0.10].
+    Unset, unreadable or out of range is 0: protect EVERY lock (the
+    stricter reading), never a larger threshold."""
+    try:
+        v = D((os.environ.get(STRADDLE_TRAJECTORY_LOCK_MIN_ENV) or "0"
+               ).strip())
+    except Exception:                                  # noqa: BLE001
+        return D("0")
+    if not v.is_finite() or v < 0 or v > LOCK_MIN_MAX:
+        return D("0")
+    return v
+
+
+_SLUG_HHMM = re.compile(r"-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})z$")
+
+
+def lock_grow_arm(market: Any) -> Dict[str, Any]:
+    """PRE-REGISTERED A/B ASSIGNMENT for the lock-and-grow experiment.
+
+    Only for the exact spelling L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE=
+    ALTERNATE. The arm is a pure function of the window in the market slug
+    (`...-YYYY-MM-DD-HHMMz`): 5-minute window index since 00:00Z, odd -> B
+    (lock-and-grow ON), even -> A (live rule). Deterministic, survives any
+    restart, and is reported on every STEP so each window's attribution
+    is unambiguous. An unparseable slug is arm A (the unchanged live rule):
+    the experiment can only ever fall back to the control."""
+    mode = (os.environ.get(STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV) or ""
+            ).strip()
+    if mode == "YES":
+        return {"mode": "YES", "arm": "B", "on": True}
+    if mode != "ALTERNATE":
+        return {"mode": "OFF", "arm": None, "on": False}
+    m = _SLUG_HHMM.search(market or "") if isinstance(market, str) else None
+    if m is None:
+        return {"mode": "ALTERNATE", "arm": "A", "on": False,
+                "why": "SLUG_UNPARSEABLE"}
+    idx = (int(m.group(4)) * 60 + int(m.group(5))) // 5
+    on = idx % 2 == 1
+    return {"mode": "ALTERNATE", "arm": "B" if on else "A", "on": on,
+            "window_index": idx}
 
 
 #: ---------------- OPT-IN LOSS RECOVERY. Every switch is DEFAULT OFF and
@@ -3696,6 +3745,8 @@ class Btc5mExecutor:
                             if straddle_unified_sizing() else D("0")),
                         straddle_trajectory_lock_preserve=(
                             straddle_trajectory_lock_preserve()),
+                        straddle_trajectory_lock_min_usd=(
+                            straddle_trajectory_lock_min_usd()),
                         straddle_stop_adding_below_cost=(
                             straddle_stop_adding_below_cost(
                                 self.params.straddle_stop_adding_below_cost)),
@@ -3956,6 +4007,17 @@ class Btc5mExecutor:
         try:
             self._step_ceiling = _dec(exposure_ceiling_usd)
             _params = self.effective_params(exposure_ceiling_usd)
+            #: LOCK-AND-GROW A/B: the arm is decided by the window alone
+            #: and is the ONLY parameter that differs between arms.
+            _lg = lock_grow_arm(market)
+            if _lg["mode"] == "ALTERNATE":
+                _params = type(_params)(**dict(
+                    vars(_params),
+                    straddle_trajectory_lock_preserve=_lg["on"]))
+            if _lg["mode"] != "OFF":
+                report["lock_grow"] = dict(
+                    _lg, min_usd=str(_params.straddle_trajectory_lock_min_usd),
+                    dip_usd=str(_params.straddle_trajectory_dip_usd))
             #: THE BEHAVIOUR PROBE. With no document in the environment
             #: this is one dict lookup and changes nothing -- not even the
             #: report. With one, the verdict is ALWAYS reported, and the

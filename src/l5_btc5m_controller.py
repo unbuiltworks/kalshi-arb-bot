@@ -785,6 +785,15 @@ class Params:
     #: is the first dip from FLAT (no inventory). Evidence: of 245 live
     #: fills that broke an existing lock, 204 were TRAJECTORY_ADD.
     straddle_trajectory_lock_preserve: bool = False
+    #: LOCK AND GROW threshold (only read when lock preserve is on).
+    #: Below it, a held lock 0 <= worst < this keeps the ordinary trajectory
+    #: dip, so the position can still GROW the guarantee exactly as before.
+    #: At or above it, the guarantee earned so far is the floor: no order
+    #: (new, resting or pending-cancel, judged at every fill vertex by
+    #: `_lock_protect`) may lower it. The worst outcome can then never
+    #: fall, so it is the peak guarantee -- no per-window state needed.
+    #: 0 (default) = protect every lock (strict lock-preserve).
+    straddle_trajectory_lock_min_usd: Decimal = D("0")
     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
     #: 0 joins the bid, which is where a maker buy has queue priority and
     #: the smallest gap to the price the band speaks about.
@@ -1580,8 +1589,12 @@ def trajectory_floor(inv, resting, params):
         return None
     up, dn = _ww_outcomes(inv, [])
     w = min(up, dn)
-    if (w >= ZERO and getattr(params, "straddle_trajectory_lock_preserve",
-                              False) is True
+    _m = _dec(getattr(params, "straddle_trajectory_lock_min_usd", ZERO))
+    #: unreadable or negative threshold -> 0: protect every lock (the
+    #: stricter reading), never "protect nothing"
+    _m = _m if (_m is not None and _m.is_finite() and _m > ZERO) else ZERO
+    if (w >= _m and getattr(params, "straddle_trajectory_lock_preserve",
+                            False) is True
             and (inv[UP][0] > ZERO or inv[DOWN][0] > ZERO)):
         return w
     return w - dip if w >= ZERO else w

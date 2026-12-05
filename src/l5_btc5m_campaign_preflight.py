@@ -737,3 +737,82 @@ def summary(verdict: Mapping[str, Any]) -> str:
         for b in (elig.get("blockers") or []):
             out.append("    reset blocked: %s" % b.get("why"))
     return "\n".join(out)
+
+
+# ------------------------------------------------------ self-closing set
+#: Every variable that AUTHORIZES submission, and so must stop authorizing
+#: by itself when the campaign ends. A limit (e.g. the loss halt) is not
+#: listed: its expiry only ever removes permission, never grants it.
+AUTHORIZING_DOCS = ("L5_PERSISTENT_ENVELOPE", "L5_CAMPAIGN_APPROVAL_BTC5M",
+                    "L5_BTC5M_CEILING_ALLOWANCE",
+                    "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN")
+CLOSE_GRACE_S = 900
+
+
+def _tsz(v: Any) -> Optional[dt.datetime]:
+    s = str(v or "").strip()
+    return _ts(s[:-1] + "+00:00") if s.endswith("Z") else _ts(s)
+
+
+def self_closing_rows(variables: Optional[Mapping[str, Any]], *,
+                      grace_s: int = CLOSE_GRACE_S) -> List[Dict[str, Any]]:
+    """THE CLOSE MUST NOT NEED ANYONE. Checks a campaign variable set
+    BEFORE it is applied: every authorizing document present in the set
+    expires by itself no later than NOT_AFTER + grace, so once the lane's
+    own NOT_AFTER passes (it returns to MONITOR and stops rolling windows)
+    no restart, redeploy or forgotten variable can re-arm it. The
+    administrative close (restoring pause flags, clearing values) is then
+    hygiene with no safety role and may happen at any later time.
+
+    Pure read of the proposed set. Fail closed: a missing NOT_AFTER, an
+    unparseable document or a missing/unreadable expiry is BLOCKED."""
+    if variables is None:
+        return [_missing("self_closing", "campaign variable set")]
+    rows: List[Dict[str, Any]] = []
+    na = _tsz(variables.get("L5_BTC5M_NOT_AFTER"))
+    if na is None:
+        return [_row("not_after_readable", False,
+                     why="NOT_AFTER_MISSING_OR_UNREADABLE")]
+    rows.append(_row("not_after_readable", True, not_after=na.isoformat()))
+    limit = na + dt.timedelta(seconds=grace_s)
+    for name in AUTHORIZING_DOCS:
+        raw = variables.get(name)
+        if raw is None or not str(raw).strip():
+            continue                     # absent: authorizes nothing
+        try:
+            doc = __import__("json").loads(str(raw))
+        except (TypeError, ValueError):
+            rows.append(_row("expires_" + name, False, why="UNPARSEABLE"))
+            continue
+        exp = _tsz(doc.get("expires_utc")) if isinstance(doc, Mapping) \
+            else None
+        if exp is None:
+            rows.append(_row("expires_" + name, False,
+                             why="EXPIRY_MISSING_OR_UNREADABLE"))
+            continue
+        rows.append(_row("expires_" + name, exp <= limit,
+                         expires_utc=exp.isoformat(),
+                         limit_utc=limit.isoformat(),
+                         why=None if exp <= limit
+                         else "OUTLIVES_CAMPAIGN"))
+        starts = doc.get("window_starts") if isinstance(doc, Mapping) \
+            else None
+        if starts:
+            ends = [_tsz(s) for s in starts]
+            bad = any(e is None for e in ends)
+            last = None if bad else max(ends) + dt.timedelta(seconds=300)
+            rows.append(_row("windows_within_not_after_" + name,
+                             (not bad) and last <= na,
+                             last_window_end=None if bad
+                             else last.isoformat(),
+                             why=None if (not bad and last <= na)
+                             else "WINDOW_AFTER_NOT_AFTER"))
+    return rows
+
+
+def self_closing(variables: Optional[Mapping[str, Any]], **kw: Any
+                 ) -> Dict[str, Any]:
+    rows = self_closing_rows(variables, **kw)
+    blocking = [r for r in rows if not _is_pass(r)]
+    return {"verdict": "SELF_CLOSING" if not blocking else "BLOCKED",
+            "ok": not blocking, "checks": rows, "blocking": blocking}
