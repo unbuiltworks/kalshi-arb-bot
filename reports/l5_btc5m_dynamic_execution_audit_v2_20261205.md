@@ -140,6 +140,8 @@ The evaluator takes those as inputs when they are measured.
 - Env parsing.
 - An unreadable parameter is the strictest.
 
+**Regression:** `pytest tests/ -k "btc5m or action_value"` on a clean checkout of `8f2cbe6f6`: **2,641 passed, 0 failed**. That is the 2,619 of the guard release plus 22 new.
+
 ## 5. What this means, and next steps
 
 **BTC5m.** The evidence-backed improvements are subtractive:
