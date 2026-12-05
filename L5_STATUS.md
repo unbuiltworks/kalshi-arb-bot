@@ -5,6 +5,22 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 21:20Z — 8f2cbe6f6 DEPLOYED DISARMED on l5-btc5m-live (owner Approval A); Approval B (guard-only A/B, $0.40 halt) PREPARED, NOT ARMED
+
+- **Deploy.** Fast-forward push of `release/l5-btc5m-recovery-rc5` from 3e261e46e to 8f2cbe6f6 at 21:08:52Z. Deployment `830a2248` reached SUCCESS at 21:09:55Z on SHA 8f2cbe6f6. No variables changed.
+- **Verified by 21:11Z.**
+  - Lane: `RESIDENT_DISARMED` with `can_submit` false; no import errors; settlement recovery left [] with exposure 0.
+  - Watchdog: all 3 registries OK, 0 open orders.
+  - Account: `live_orders` 0, unresolved 0, equity-baseline room $0.4571 (not reset), limits unchanged.
+  - No rollback was needed; the target remains 3dee78d2.
+  - Record: `reports/evidence/release_8f2cbe6f6_20261205/deploy_verification_20261205T2111Z.md`.
+- **Approval B** (`reports/l5_btc5m_navd_ab_campaign_approval_b_20261205.md`):
+  - Windows 2200z–2355z, 12 G / 12 C. The guard (tol 0, ALTERNATE) is the only difference between arms.
+  - Lock-and-grow YES in both arms; evaluator SHADOW; cutoff and depth cap unset.
+  - Every loss ceiling is `min($0.40, room − $0.02)`, with no arming below $0.20. The halt counts unsettled windows at their worst case.
+  - Set builder `scripts/l5_btc5m_eval/navd_ab_set.py`: all local checks pass with the release's parsers.
+  - Awaiting owner approval.
+
 ## 2026-12-05 21:15Z — 8f2cbe6f6 disarmed release authorization PREPARED (NOT pushed to release, NOT deployed); RN1 G1 selective taker FAILS (hypothetical)
 
 - **Release 8f2cbe6f6** (`reports/l5_btc5m_8f2cbe6f6_disarmed_release_authorization_20261205.md`, evidence `reports/evidence/release_8f2cbe6f6_20261205/`):
