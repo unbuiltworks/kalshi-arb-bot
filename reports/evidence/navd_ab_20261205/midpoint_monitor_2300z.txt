@@ -1,0 +1,37 @@
+BTC5m campaign monitor | arms=navd lock_grow=YES | windows 12 | labels: STEP-derived = MODELED/REPLAYED; P&L = SETTLED once settled
+    win     arm   fills    acqF    acqQ   lockQ lockVal  ovcapQ  mvThru  mvProf     rej   evAgr   missG   guard     H3q     cap pairPnL  resPnL  wwGrow     pnl   label
+  2200z       C       5       2   +0.10   +0.10 +0.0105   +0.00      16       0       -   20/28      20       -   +0.00 +0.1151 +0.0055 -0.0206 +0.0077 -0.0151 SETTLED
+  2205z       G       2       1   +0.09   +0.09 +0.0153   +0.00      38       2       -   41/46       0   0/0/0   +0.00 +0.0747 +0.0153 +0.0000 +0.0153 +0.0153 SETTLED
+  2210z       C       2       1   +0.08   +0.00 +0.0000   +0.08      38       0       -   45/49       6       -   +0.00 +0.0952 -0.0152 +0.0000 +0.0000 -0.0152 SETTLED
+  2215z       G       8       4   +0.19   +0.13 +0.0080   +0.06      17       1       -   26/38       5   7/0/0   +0.00 +0.2038 -0.0138 +0.0000 +0.0036 -0.0138 SETTLED
+  2220z       C       7       4   +0.25   +0.03 +0.0083   +0.12      34       9       -   29/40      19       -   +0.00 +0.1627 +0.0218 -0.0345 +0.0031 -0.0127 SETTLED
+  2225z       G       2       1   +0.08   +0.00 +0.0000   +0.08      28       0       -   39/41       5   0/0/0   +0.00 +0.0904 -0.0104 +0.0000 +0.0000 -0.0104 SETTLED
+  2230z       C       4       2   +0.14   +0.00 +0.0000   +0.14      13       0       -   27/32      13       -   +0.00 +0.1540 -0.0140 +0.0000 +0.0016 -0.0140 SETTLED
+  2235z       G       6       3   +0.18   +0.18 +0.0116   +0.00      35       1       -   32/43       2   2/0/0   +0.00 +0.1686 +0.0114 +0.0000 +0.0114 +0.0114 SETTLED
+  2240z       C      10       5   +0.19   +0.10 +0.0234   +0.09      20       9       -   21/34      12       -   +0.00 +0.1811 +0.0089 +0.0000 +0.0089 +0.0089 SETTLED
+  2245z       G       4       2   +0.10   +0.07 +0.0028   +0.03      10       1       -   19/24      19   0/0/0   +0.00 +0.1068 +0.0028 -0.0096 +0.0028 -0.0068 SETTLED
+  2250z       C       2       1   +0.09   +0.09 +0.0171   +0.00      42       1       -   45/50       1       -   +0.00 +0.0729 +0.0171 +0.0000 +0.0171 +0.0171 SETTLED
+  2255z       G      10       5   +0.20   +0.20 +0.0107   +0.00      19       0       -   25/35       3  26/0/0   +0.00 +0.1957 +0.0043 +0.0000 +0.0053 +0.0043 SETTLED
+
+BY ARM
+-- arm C: windows 6 (settled 6) fills 30 | capital +0.7810 | SETTLED P&L -0.0310 (mean/window -0.00517, 95% CI [-0.0166, +0.0063])
+   acquired (profitable): 15 fills, qty +0.85 | locked pairs at cost <= 0.96: qty +0.32, locked value +0.0593 | completions above $1: qty +0.43, cost +0.0328 | guarantee-lowering fills 15
+   matched-pair P&L +0.0241 | residual P&L -0.0551 | win-win growth (new guarantee highs above $0, fill-time) +0.0384 | windows ending win-win 2 | peak guarantee sum +0.0232, final -0.0310
+   missed: book moved through with no working buy 163 (profitable 19, forgone guarantee +0.1649 MODELED, assumes a fill at the prior bid) | post-only rejected n/a (no SESSION_REPORT) | evaluator guarantee-raising buy not placed on 71 steps (mean expected d_guar +0.00693/step MODELED; the same order is re-offered every step)
+   evaluator (REPLAYED; 233 replayed, 0 logged): best-EV action buy 0 / hold 233; agreement 187/233 = 80.3%; EV gap where they differ +0.0000 (MODELED, default no-edge model) | best-guarantee buy offered on 92 steps, controller placed that side on 21
+   guard: steps with sizing.no_avg_down 0 | withheld 0 trimmed 0 cancelled 0 | arm integrity OK
+   H3 mirror (averaging-down extending contracts, recovery excluded): +0.0000 -> n/a (pass <= 0.01; informational in C)
+   lock-breach mirror (non-recovery fill lowering a guarantee >= $0.01): 0 (O6 checker is authoritative)
+-- arm G: windows 6 (settled 6) fills 32 | capital +0.8400 | SETTLED P&L +0.0000 (mean/window +0.00000, 95% CI [-0.0097, +0.0097])
+   acquired (profitable): 16 fills, qty +0.84 | locked pairs at cost <= 0.96: qty +0.67, locked value +0.0484 | completions above $1: qty +0.17, cost +0.0295 | guarantee-lowering fills 16
+   matched-pair P&L +0.0096 | residual P&L -0.0096 | win-win growth (new guarantee highs above $0, fill-time) +0.0384 | windows ending win-win 3 | peak guarantee sum +0.0280, final +0.0000
+   missed: book moved through with no working buy 147 (profitable 5, forgone guarantee +0.1231 MODELED, assumes a fill at the prior bid) | post-only rejected n/a (no SESSION_REPORT) | evaluator guarantee-raising buy not placed on 34 steps (mean expected d_guar +0.00399/step MODELED; the same order is re-offered every step)
+   evaluator (REPLAYED; 227 replayed, 0 logged): best-EV action buy 0 / hold 227; agreement 182/227 = 80.2%; EV gap where they differ +0.0000 (MODELED, default no-edge model) | best-guarantee buy offered on 58 steps, controller placed that side on 24
+   guard: steps with sizing.no_avg_down 227 | withheld 35 trimmed 0 cancelled 0 | arm integrity OK
+   H3 mirror (averaging-down extending contracts, recovery excluded): +0.0000 -> PASS (pass <= 0.01; informational in C)
+   lock-breach mirror (non-recovery fill lowering a guarantee >= $0.01): 0 (O6 checker is authoritative)
+
+CAPITAL: deployed +1.6210 | freed at settlement +0.0000 | redeployed from freed capital +0.0000 (0% of deployed)
+PENDING (not settled): none
+EVENTS: none
+TOTAL SETTLED (not cash-confirmed): -0.0310 over 12 settled windows

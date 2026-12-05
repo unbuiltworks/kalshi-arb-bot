@@ -326,7 +326,9 @@ def run(rows, a):
                 # H3 mirror (frozen definition): anchor = last same-side fill BEFORE placement
                 anchor = None
                 if o is not None:
-                    prior = [x for x in w.fills if x['side'] == s and x['ts'] < o['ts']]
+                    # <= : fills logged on the placing STEP were polled before the order was
+                    # decided (executor polls fills first), so they are already the anchor.
+                    prior = [x for x in w.fills if x['side'] == s and x['ts'] <= o['ts']]
                     anchor = prior[-1]['p'] if prior else None
                 d0 = max(Z, -imb_b if s == UP else imb_b)
                 extq = Z if cmp_ else max(Z, q - d0)

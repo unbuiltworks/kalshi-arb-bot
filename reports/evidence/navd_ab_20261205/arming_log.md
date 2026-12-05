@@ -42,3 +42,18 @@ The owner authorized this campaign on 5 Dec for the primary block only: 22:00:00
 - No `L5_BTC5M_BLOCKED` / `PERSISTENT_HALTED` / `CAMPAIGN_ENDED` / Traceback after 21:36:18Z (last BLOCKED = old Stage 1 instance during handover).
 - PERSISTENT_WINDOW 2200z–2225z: each closed window pending 1 (VENUE_SETTLEMENT_NOT_SEEN at close), earlier ones no longer pending; reservation ok; reserved_usd 0.1151 / 0.0747 / 0.0952 / 0.2038 / 0.1627 / 0.0904.
 - Campaign continues unchanged.
+
+## Midpoint (12 windows, 2200z–2255z), checked 23:01–23:10Z — SETTLED, not cash-confirmed
+Source: get-logs pulls A (STEP/CLOSE per window) + B (settlement; transcribed to `pullB_settled_2200_2255_transcribed.json`) + C (safety: none). Monitor output `midpoint_monitor_2300z.txt`.
+
+| arm | windows | fills | capital | settled P&L | matched-pair | residual | locked q ≤0.96 | completions >$1 q |
+|---|---|---|---|---|---|---|---|---|
+| C | 6 | 30 | 0.7810 | −0.0310 | +0.0241 | −0.0551 | 0.32 | 0.43 |
+| G | 6 | 32 | 0.8400 | +0.0000 | +0.0096 | −0.0096 | 0.67 | 0.17 |
+| total | 12 | 62 | 1.6210 | **−0.0310** | +0.0337 | −0.0647 | | |
+
+- Per-window settled (venue MIDWINDOW_SETTLEMENT): 2200z C −0.0151, 2205z G +0.0153, 2210z C −0.0152, 2215z G −0.0138, 2220z C −0.0127, 2225z G −0.0104, 2230z C −0.0140, 2235z G +0.0114, 2240z C +0.0089, 2245z G −0.0068, 2250z C +0.0171, 2255z G +0.0043.
+- Safety: no BLOCKED / HALTED / CAMPAIGN_ENDED since Stage 2. Campaign loss halt far away (−0.031 of 0.40). Arm integrity OK both arms.
+- **H3 (G-arm averaging-down extending contracts): 0 → PASS.** The live monitor first showed 0.10 in 2235z (UP 0.10 @0.19 vs anchor 0.21). Root cause was the MONITOR mirror, not the guard: at the 2235z t=84 s STEP the executor polled a 0.02 UP completion fill @0.19 and then placed the 0.10 UP extension @0.19 = new anchor (tol 0, allowed by the frozen rule "below our last same-side fill at placement"). The mirror excluded same-STEP fills (`ts < order ts`); fixed to `<=` (fills on the placing STEP precede the decision). 1500z reproduction unchanged to the cent; monitor tests ALL PASS. The frozen `navd_ab_eval.py` remains authoritative at close.
+- Guard behaviour in 2235z: withheld UP@0.18 (t=52, balanced → extension below anchor 0.21) and DOWN@0.79 (t=84, extension below 0.81); deficit-side completions at 0.18/0.14/0.12 were allowed (completions unaffected, as pre-registered).
+- Underpowered: 6 windows/arm; H1 not assessable (needs ~1,100/arm). No change to the running campaign.
