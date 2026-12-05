@@ -20,7 +20,7 @@ def load_15m():
     for line in gzip.open(os.path.join(tape, 'ladder.jsonl.gz'), 'rt'):
         r = json.loads(line); s = r['slug']
         bk = None
-        if r.get('status') == 'OK' and r['bid'] is not None and r['ask'] is not None and r['bids'] and r['asks']:
+        if r.get('status') in ('OK', 'STALE') and r['bid'] is not None and r['ask'] is not None and r['bids'] and r['asks']:
             bk = {'bid': float(r['bid']), 'ask': float(r['ask']),
                   'bids': [(float(p), float(q)) for p, q in r['bids']], 'asks': [(float(p), float(q)) for p, q in r['asks']]}
             if not (0 < bk['bid'] < bk['ask'] < 1): bk = None
