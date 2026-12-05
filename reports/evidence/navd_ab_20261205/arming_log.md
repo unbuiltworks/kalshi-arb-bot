@@ -32,3 +32,8 @@ The owner authorized this campaign on 5 Dec for the primary block only: 22:00:00
 - No BLOCKED since Stage 2 took over (the 21:36:13/18Z BLOCKED lines carry anchor −79.367: old Stage 1 instance during handover).
 - Watchdog 22:01:34Z: open_orders 1, not_ours [], unverified [], registries 3/3 OK, cancel_enabled true.
 - Verdict: campaign running as authorized; no close-set action.
+
+## First G-arm window 2205z — 22:06:52Z check
+- STEP `sizing.no_avg_down`: on true, tol "0", anchor/threshold UP 0.38 / DOWN 0.45 (both sides held), withheld/trimmed/cancelled empty at this step. Payoff sizing HOLD (negative_edge_not_a_hedge), TRAJECTORY_NO_ROOM_ABOVE_FLOOR.
+- binding_exposure 0.3849 (campaign-loss reservation now counts 2200z pending worst case). No BLOCKED / HALTED.
+- Arms confirmed alternating as pre-registered (2200z C without guard key; 2205z G with guard).
