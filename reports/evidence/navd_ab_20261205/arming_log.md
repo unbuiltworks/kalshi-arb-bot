@@ -57,3 +57,7 @@ Source: get-logs pulls A (STEP/CLOSE per window) + B (settlement; transcribed to
 - **H3 (G-arm averaging-down extending contracts): 0 → PASS.** The live monitor first showed 0.10 in 2235z (UP 0.10 @0.19 vs anchor 0.21). Root cause was the MONITOR mirror, not the guard: at the 2235z t=84 s STEP the executor polled a 0.02 UP completion fill @0.19 and then placed the 0.10 UP extension @0.19 = new anchor (tol 0, allowed by the frozen rule "below our last same-side fill at placement"). The mirror excluded same-STEP fills (`ts < order ts`); fixed to `<=` (fills on the placing STEP precede the decision). 1500z reproduction unchanged to the cent; monitor tests ALL PASS. The frozen `navd_ab_eval.py` remains authoritative at close.
 - Guard behaviour in 2235z: withheld UP@0.18 (t=52, balanced → extension below anchor 0.21) and DOWN@0.79 (t=84, extension below 0.81); deficit-side completions at 0.18/0.14/0.12 were allowed (completions unaffected, as pre-registered).
 - Underpowered: 6 windows/arm; H1 not assessable (needs ~1,100/arm). No change to the running campaign.
+
+## 23:31Z safety check
+- No BLOCKED / HALTED / CAMPAIGN_ENDED / Traceback since 23:01Z.
+- Settled (venue, not cash-confirmed): 2300z C +0.0116, 2305z G +0.0062, 2310z C −0.0120, 2315z G −0.0174, 2320z C −0.0120, 2325z G +0.0180 → −0.0056. Cumulative 18 windows −0.0366 (C −0.0434, G +0.0068).
