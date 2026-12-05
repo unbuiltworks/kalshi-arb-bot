@@ -1,0 +1,15 @@
+== 93-window dataset (EARLY+OOS): 93 windows, 74 locked (42 ended below zero)
+  guaranteed: first-lock sum 0.2126  peak sum 0.6932  end (>=0 part) 0.3448  GIVEN BACK 0.3484  + exposure created below zero 0.5795
+  gross floor decreases while locked (to zero): DIP $1.2768 (85%), SUBSEQ $0.1812 (12%), OUTSTAND $0.0511 (3%)  | below-zero extension: DIP $2.1049, SUBSEQ $0.3291, OUTSTAND $0.0421
+  lock-preserve: end guarantee 0.2166 vs base 0.3448 | prevented give-back 0.1016 | forgone guaranteed growth 0.2298
+  settled (locked windows): base +0.1753 keep +0.2366 | keep better in 45 windows by +0.5515 | base better (forgone accumulation) in 24 windows by +0.4902 | losing windows 37 -> 0 | never-locked pnl -0.4139
+== FRESH 14 (R1 0320z-0425z): 14 windows, 14 locked (7 ended below zero)
+  guaranteed: first-lock sum 0.0521  peak sum 0.1793  end (>=0 part) 0.1139  GIVEN BACK 0.0654  + exposure created below zero 0.0655
+  gross floor decreases while locked (to zero): DIP $0.4432 (94%), SUBSEQ $0.0280 (6%), OUTSTAND $0.0000 (0%)  | below-zero extension: DIP $0.5350, SUBSEQ $0.0000, OUTSTAND $0.0000
+  lock-preserve: end guarantee 0.0521 vs base 0.1139 | prevented give-back 0.0222 | forgone guaranteed growth 0.0840
+  settled (locked windows): base +0.0484 keep +0.0521 | keep better in 8 windows by +0.0877 | base better (forgone accumulation) in 6 windows by +0.0840 | losing windows 7 -> 0 | never-locked pnl +0.0000
+== ALL 107: 107 windows, 88 locked (49 ended below zero)
+  guaranteed: first-lock sum 0.2647  peak sum 0.8725  end (>=0 part) 0.4587  GIVEN BACK 0.4138  + exposure created below zero 0.6450
+  gross floor decreases while locked (to zero): DIP $1.7200 (87%), SUBSEQ $0.2092 (11%), OUTSTAND $0.0511 (3%)  | below-zero extension: DIP $2.6399, SUBSEQ $0.3291, OUTSTAND $0.0421
+  lock-preserve: end guarantee 0.2687 vs base 0.4587 | prevented give-back 0.1238 | forgone guaranteed growth 0.3138
+  settled (locked windows): base +0.2237 keep +0.2887 | keep better in 53 windows by +0.6392 | base better (forgone accumulation) in 30 windows by +0.5742 | losing windows 44 -> 0 | never-locked pnl -0.4139

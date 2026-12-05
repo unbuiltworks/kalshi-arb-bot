@@ -1,0 +1,24 @@
+93    base         settled -0.2386 (d +0.0000 t +0.00)  losing 52  end-guarantee 0.3448  peak-guarantee 0.6932  capital 18.98
+93    rho     1.0  settled -0.1773 (d +0.0613 t +0.30)  losing 15  end-guarantee 0.2166  peak-guarantee 0.2166  capital 9.19
+93    rho    0.75  settled -0.1832 (d +0.0554 t +0.27)  losing 15  end-guarantee 0.2107  peak-guarantee 0.2200  capital 9.27
+93    rho     0.5  settled -0.1983 (d +0.0403 t +0.20)  losing 15  end-guarantee 0.1956  peak-guarantee 0.2252  capital 9.42
+93    rho    0.25  settled -0.2144 (d +0.0242 t +0.12)  losing 15  end-guarantee 0.1795  peak-guarantee 0.2301  capital 9.62
+93    rho     0.0  settled -0.2016 (d +0.0370 t +0.19)  losing 15  end-guarantee 0.1823  peak-guarantee 0.2658  capital 10.07
+93    beta    0.5  settled -0.1792 (d +0.0594 t +0.29)  losing 15  end-guarantee 0.2147  peak-guarantee 0.2166  capital 9.19
+93    beta    0.0  settled -0.1813 (d +0.0573 t +0.28)  losing 15  end-guarantee 0.2126  peak-guarantee 0.2166  capital 9.19
+FRESH base         settled +0.0484 (d +0.0000 t +0.00)  losing  7  end-guarantee 0.1139  peak-guarantee 0.1793  capital 3.02
+FRESH rho     1.0  settled +0.0521 (d +0.0037 t +0.06)  losing  0  end-guarantee 0.0521  peak-guarantee 0.0521  capital 1.11
+FRESH rho    0.75  settled +0.0476 (d -0.0008 t -0.01)  losing  0  end-guarantee 0.0476  peak-guarantee 0.0526  capital 1.18
+FRESH rho     0.5  settled +0.0413 (d -0.0071 t -0.11)  losing  0  end-guarantee 0.0413  peak-guarantee 0.0546  capital 1.30
+FRESH rho    0.25  settled +0.0332 (d -0.0152 t -0.23)  losing  0  end-guarantee 0.0332  peak-guarantee 0.0589  capital 1.45
+FRESH rho     0.0  settled +0.0331 (d -0.0153 t -0.24)  losing  0  end-guarantee 0.0331  peak-guarantee 0.0618  capital 1.68
+FRESH beta    0.5  settled +0.0521 (d +0.0037 t +0.06)  losing  0  end-guarantee 0.0521  peak-guarantee 0.0521  capital 1.11
+FRESH beta    0.0  settled +0.0521 (d +0.0037 t +0.06)  losing  0  end-guarantee 0.0521  peak-guarantee 0.0521  capital 1.11
+ALL   base         settled -0.1902 (d +0.0000 t +0.00)  losing 59  end-guarantee 0.4587  peak-guarantee 0.8725  capital 22.00
+ALL   rho     1.0  settled -0.1252 (d +0.0650 t +0.30)  losing 15  end-guarantee 0.2687  peak-guarantee 0.2687  capital 10.30
+ALL   rho    0.75  settled -0.1356 (d +0.0546 t +0.25)  losing 15  end-guarantee 0.2583  peak-guarantee 0.2726  capital 10.46
+ALL   rho     0.5  settled -0.1570 (d +0.0332 t +0.15)  losing 15  end-guarantee 0.2369  peak-guarantee 0.2798  capital 10.72
+ALL   rho    0.25  settled -0.1812 (d +0.0090 t +0.04)  losing 15  end-guarantee 0.2127  peak-guarantee 0.2890  capital 11.07
+ALL   rho     0.0  settled -0.1685 (d +0.0217 t +0.11)  losing 15  end-guarantee 0.2154  peak-guarantee 0.3276  capital 11.75
+ALL   beta    0.5  settled -0.1271 (d +0.0631 t +0.29)  losing 15  end-guarantee 0.2668  peak-guarantee 0.2687  capital 10.30
+ALL   beta    0.0  settled -0.1292 (d +0.0610 t +0.28)  losing 15  end-guarantee 0.2647  peak-guarantee 0.2687  capital 10.30

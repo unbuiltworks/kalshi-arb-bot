@@ -1,0 +1,27 @@
+0230z A settled -0.0125 first +0.0007 peak +0.0007 end -0.0125 giveback>M 0.0000 viol 0 leak 0 rec +0.0048 cap 0.143
+0235z B settled -0.0016 first +0.0018 peak +0.0154 end -0.0016 giveback>M 0.0154 viol 2 leak 0 rec +0.0000 cap 0.242
+0240z A settled -0.0190 first    -    peak    -    end -0.0190 giveback>M 0.0000 viol 0 leak 0 rec +0.0290 cap 0.119
+0245z B settled +0.0002 first +0.0008 peak +0.0046 end +0.0002 giveback>M 0.0000 viol 0 leak 0 rec +0.0000 cap 0.130
+0250z A settled -0.0216 first    -    peak    -    end -0.0216 giveback>M 0.0000 viol 0 leak 0 rec +0.0243 cap 0.112
+0255z B settled +0.0023 first +0.0007 peak +0.0101 end +0.0023 giveback>M 0.0078 viol 1 leak 0 rec +0.0000 cap 0.318
+0300z A settled -0.0085 first +0.0048 peak +0.0079 end -0.0085 giveback>M 0.0000 viol 0 leak 0 rec +0.0000 cap 0.198
+0305z B settled -0.0129 first +0.0006 peak +0.0006 end -0.0129 giveback>M 0.0000 viol 0 leak 0 rec +0.0060 cap 0.173
+0310z A settled -0.0175 first +0.0020 peak +0.0020 end -0.0175 giveback>M 0.0000 viol 0 leak 0 rec +0.0000 cap 0.118
+0315z B settled -0.0109 first +0.0008 peak +0.0008 end -0.0109 giveback>M 0.0000 viol 0 leak 0 rec +0.0035 cap 0.181
+0320z A settled +0.0042 first +0.0032 peak +0.0096 end +0.0042 giveback>M 0.0000 viol 0 leak 0 rec +0.0000 cap 0.186
+0325z B settled -0.0100 first +0.0008 peak +0.0008 end -0.0100 giveback>M 0.0000 viol 0 leak 0 rec +0.0028 cap 0.110
+0330z A settled -0.0055 first +0.0040 peak +0.0115 end -0.0055 giveback>M 0.0115 viol 1 leak 0 rec +0.0000 cap 0.196
+0335z B settled +0.0166 first +0.0036 peak +0.0292 end +0.0166 giveback>M 0.0126 viol 1 leak 0 rec +0.0000 cap 0.293
+0340z A settled -0.0113 first +0.0040 peak +0.0051 end -0.0113 giveback>M 0.0000 viol 0 leak 0 rec +0.0000 cap 0.171
+0345z B settled +0.0092 first +0.0084 peak +0.0102 end +0.0092 giveback>M 0.0010 viol 2 leak 0 rec +0.0000 cap 0.171
+0350z A settled -0.0101 first +0.0032 peak +0.0039 end -0.0101 giveback>M 0.0000 viol 0 leak 0 rec +0.0049 cap 0.200
+0355z B settled -0.0071 first +0.0032 peak +0.0103 end -0.0071 giveback>M 0.0103 viol 1 leak 0 rec +0.0000 cap 0.267
+0400z A settled +0.0534 first +0.0036 peak +0.0534 end +0.0534 giveback>M 0.0000 viol 5 leak 0 rec +0.0000 cap 0.387
+0405z B settled +0.0131 first +0.0032 peak +0.0131 end +0.0131 giveback>M 0.0000 viol 2 leak 1 rec +0.0000 cap 0.317
+0410z A settled +0.0034 first +0.0036 peak +0.0044 end +0.0034 giveback>M 0.0000 viol 0 leak 0 rec +0.0000 cap 0.137
+0415z B settled -0.0114 first +0.0036 peak +0.0036 end -0.0114 giveback>M 0.0000 viol 0 leak 0 rec +0.0050 cap 0.201
+0420z A settled +0.0140 first +0.0045 peak +0.0210 end +0.0140 giveback>M 0.0070 viol 4 leak 0 rec +0.0000 cap 0.276
+0425z B settled -0.0101 first +0.0032 peak +0.0032 end -0.0101 giveback>M 0.0000 viol 0 leak 0 rec +0.0000 cap 0.110
+ARM A n=12 settled -0.0310 (mean -0.0026) losing 8 | locked 10 reached M 3 | end guarantee 0.0750 | give-back after M 0.0185 | violations 10 leakage 0 | recovery +0.0630 | matched +0.1144 residual -0.1454 | capital 2.241
+ARM B n=12 settled -0.0226 (mean -0.0019) losing 7 | locked 12 reached M 6 | end guarantee 0.0414 | give-back after M 0.0471 | violations 9 leakage 1 | recovery +0.0173 | matched +0.0972 residual -0.1198 | capital 2.513
+PRE-REGISTERED ACCEPTANCE (arm B violations == 0): FAIL (9)

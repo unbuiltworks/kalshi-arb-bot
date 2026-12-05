@@ -1,0 +1,815 @@
+From 6743a6acf38adde976749ba152ed2967ce332f6e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 03:41:28 +0000
+Subject: [PATCH 1/2] BTC5m: opt-in lock-preserving trajectory floor (default
+ OFF)
+
+When L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE=YES and held inventory is a
+win-win lock (worst outcome >= 0), trajectory_floor returns the lock itself
+instead of lock - dip, so no trajectory leg can lower guaranteed profit.
+FLAT opening, below-zero states, WIN_WIN completion and all caps unchanged.
+Off: byte-identical decisions.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_controller.py                    |  13 ++
+ src/l5_btc5m_execution.py                     |  12 ++
+ .../test_l5_btc5m_trajectory_lock_preserve.py | 132 ++++++++++++++++++
+ 3 files changed, 157 insertions(+)
+ create mode 100644 tests/test_l5_btc5m_trajectory_lock_preserve.py
+
+diff --git a/src/l5_btc5m_controller.py b/src/l5_btc5m_controller.py
+index fd87e6473..459a30ec7 100644
+--- a/src/l5_btc5m_controller.py
++++ b/src/l5_btc5m_controller.py
+@@ -776,6 +776,15 @@ class Params:
+     #: and account limit still applies unchanged.
+     straddle_trajectory_dip_usd: Decimal = D("0")
+     straddle_trajectory_pair_cost: Decimal = D("0.96")
++    #: LOCK PRESERVE (requires a trajectory dip > 0). DEFAULT OFF: False
++    #: leaves every decision byte-identical. True: once we HOLD inventory
++    #: whose worst settlement outcome is >= 0 (a win-win lock), the
++    #: trajectory floor is that lock itself, not lock - dip, so no
++    #: trajectory leg can take guaranteed profit away. Legs that keep or
++    #: raise the worst outcome (WIN_WIN completion) are unaffected, and so
++    #: is the first dip from FLAT (no inventory). Evidence: of 245 live
++    #: fills that broke an existing lock, 204 were TRAJECTORY_ADD.
++    straddle_trajectory_lock_preserve: bool = False
+     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
+     #: 0 joins the bid, which is where a maker buy has queue priority and
+     #: the smallest gap to the price the band speaks about.
+@@ -1571,6 +1580,10 @@ def trajectory_floor(inv, resting, params):
+         return None
+     up, dn = _ww_outcomes(inv, [])
+     w = min(up, dn)
++    if (w >= ZERO and getattr(params, "straddle_trajectory_lock_preserve",
++                              False) is True
++            and (inv[UP][0] > ZERO or inv[DOWN][0] > ZERO)):
++        return w
+     return w - dip if w >= ZERO else w
+ 
+ 
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index e98e5a98d..b662ba391 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -1031,6 +1031,16 @@ def straddle_trajectory_dip_usd() -> Decimal:
+     return v
+ 
+ 
++STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE"
++
++
++def straddle_trajectory_lock_preserve() -> bool:
++    """`Params.straddle_trajectory_lock_preserve`: on only for the exact
++    spelling "YES"; unset or anything else is off."""
++    return (os.environ.get(STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV) or ""
++            ).strip() == "YES"
++
++
+ #: ---------------- OPT-IN LOSS RECOVERY. Every switch is DEFAULT OFF and
+ #: needs an exact spelling; anything else is off.
+ STRADDLE_RECOVERY_MODE_ENV = "L5_BTC5M_STRADDLE_RECOVERY_MODE"
+@@ -3684,6 +3694,8 @@ class Btc5mExecutor:
+                         straddle_trajectory_dip_usd=(
+                             straddle_trajectory_dip_usd()
+                             if straddle_unified_sizing() else D("0")),
++                        straddle_trajectory_lock_preserve=(
++                            straddle_trajectory_lock_preserve()),
+                         straddle_stop_adding_below_cost=(
+                             straddle_stop_adding_below_cost(
+                                 self.params.straddle_stop_adding_below_cost)),
+diff --git a/tests/test_l5_btc5m_trajectory_lock_preserve.py b/tests/test_l5_btc5m_trajectory_lock_preserve.py
+new file mode 100644
+index 000000000..b9079d9ce
+--- /dev/null
++++ b/tests/test_l5_btc5m_trajectory_lock_preserve.py
+@@ -0,0 +1,132 @@
++"""LOCK PRESERVE: once held inventory is a win-win lock, the trajectory
++floor is the lock itself (DEFAULT OFF).
++
++WHY (offline audit of 93 live BTC5m windows, 2026-11-21 .. 2026-12-05 R1).
++74 windows reached a lock with positive worst outcome; in 65 a later fill
++took it below zero and only 32 ended locked. Of 245 fills that reduced an
++existing lock, 204 were sized by TRAJECTORY_ADD (the 0.02 dip allowance).
++A subset replay that drops/truncates only those fills (never adds one)
++cut losing windows 52 -> 15 and summed losses -0.98 -> -0.52; the net
++P&L change was not statistically distinguishable from zero. So this is an
++opt-in experiment switch, not a default.
++
++These tests pin: OFF is byte-identical; ON never sizes a trajectory leg
++that lowers a held lock; FLAT and below-zero states keep their existing
++floors; WIN_WIN completion sizing is unaffected; env parsing is exact.
++"""
++from __future__ import annotations
++
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_btc5m_controller as C
++from src import l5_btc5m_execution as X
++
++DIP = D("0.02")
++KW = dict(partner_room=D("0.25"), pair_room=D("0.50"))
++#: locked: UP 0.08 @0.36 + DOWN 0.08 @0.60 -> both outcomes +0.0032
++LOCKED = {C.UP: (D("0.08"), D("0.0288")), C.DOWN: (D("0.08"), D("0.0480"))}
++FLAT = {C.UP: (D("0"), D("0")), C.DOWN: (D("0"), D("0"))}
++#: below zero: UP heavy, DOWN light -> worst outcome < 0
++UNDER = {C.UP: (D("0.10"), D("0.0600")), C.DOWN: (D("0.02"), D("0.0080"))}
++
++
++def P(on):
++    return C.Params(straddle_trajectory_dip_usd=DIP,
++                    straddle_trajectory_lock_preserve=on)
++
++
++def _w(inv):
++    return min(C._ww_outcomes(inv, []))
++
++
++def test_default_is_off():
++    assert C.Params().straddle_trajectory_lock_preserve is False
++    assert C.Params(straddle_trajectory_dip_usd=DIP
++                    ).straddle_trajectory_lock_preserve is False
++
++
++def test_locked_floor_is_the_lock_when_on_and_lock_minus_dip_when_off():
++    assert _w(LOCKED) > 0
++    assert C.trajectory_floor(LOCKED, [], P(False)) == _w(LOCKED) - DIP
++    assert C.trajectory_floor(LOCKED, [], P(True)) == _w(LOCKED)
++
++
++@pytest.mark.parametrize("inv", [FLAT, UNDER])
++def test_flat_and_below_zero_floors_are_unchanged(inv):
++    assert (C.trajectory_floor(inv, [], P(True))
++            == C.trajectory_floor(inv, [], P(False)))
++
++
++def test_dip_off_still_means_trajectory_off():
++    p = C.Params(straddle_trajectory_lock_preserve=True)
++    assert C.trajectory_floor(LOCKED, [], p) is None
++
++
++@pytest.mark.parametrize("side,px,partner", [
++    (C.UP, D("0.36"), D("0.60")), (C.DOWN, D("0.60"), D("0.36")),
++    (C.UP, D("0.30"), D("0.66")), (C.DOWN, D("0.50"), D("0.46")),
++])
++def test_on_never_sizes_a_trajectory_leg_below_a_held_lock(side, px, partner):
++    off = C.trajectory_quantity(LOCKED, side, px, D("0"), partner, [],
++                                D("0.5"), D("0.01"), P(False), **KW)
++    on = C.trajectory_quantity(LOCKED, side, px, D("0"), partner, [],
++                               D("0.5"), D("0.01"), P(True), **KW)
++    assert off["qty"] is not None and off["why"] == "TRAJECTORY_ADD"
++    assert on["qty"] is None
++    assert on["why"] in ("TRAJECTORY_NO_ROOM_ABOVE_FLOOR",
++                         "TRAJECTORY_FLOOR_ALREADY_SPENT")
++
++
++def test_flat_opening_trajectory_is_identical():
++    for side, px, partner in ((C.UP, D("0.50"), D("0.46")),
++                              (C.DOWN, D("0.45"), D("0.51"))):
++        a = C.trajectory_quantity(FLAT, side, px, D("0"), partner, [],
++                                  D("0.5"), D("0.01"), P(False), **KW)
++        b = C.trajectory_quantity(FLAT, side, px, D("0"), partner, [],
++                                  D("0.5"), D("0.01"), P(True), **KW)
++        assert a == b
++
++
++def test_payoff_quantity_off_is_identical_to_parent_grid():
++    """OFF: every payoff_quantity result equals the result with the field
++    absent (the parent's Params)."""
++    base = C.Params(straddle_trajectory_dip_usd=DIP)
++    for inv in (LOCKED, FLAT, UNDER):
++        for side in (C.UP, C.DOWN):
++            for c in range(5, 95, 7):
++                px = D(c) / 100
++                partner = D("0.96") - px
++                a = C.payoff_quantity(side, px, inv, px, px + D("0.01"),
++                                      base, D("0.5"), partner_price=partner,
++                                      **KW)
++                b = C.payoff_quantity(side, px, inv, px, px + D("0.01"),
++                                      P(False), D("0.5"),
++                                      partner_price=partner, **KW)
++                assert a == b
++
++
++def test_on_payoff_quantity_never_lowers_a_held_lock():
++    for side in (C.UP, C.DOWN):
++        for c in range(5, 95, 3):
++            px = D(c) / 100
++            r = C.payoff_quantity(side, px, LOCKED, px, px + D("0.01"),
++                                  P(True), D("0.5"),
++                                  partner_price=D("0.96") - px, **KW)
++            if r["qty"] is not None:
++                after = min(C._ww_outcomes(LOCKED, [(side, px, r["qty"])]))
++                assert after >= _w(LOCKED), (side, px, r)
++
++
++def test_env_parsing_is_exact(monkeypatch):
++    e = X.STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV
++    monkeypatch.delenv(e, raising=False)
++    assert X.straddle_trajectory_lock_preserve() is False
++    for v in ("", "yes", "1", "ON", "TRUE", "YES please"):
++        monkeypatch.setenv(e, v)
++        assert X.straddle_trajectory_lock_preserve() is False
++    monkeypatch.setenv(e, "YES")
++    assert X.straddle_trajectory_lock_preserve() is True
++    monkeypatch.setenv(e, " YES ")
++    assert X.straddle_trajectory_lock_preserve() is True
+-- 
+2.43.0
+
+
+From 57f737d1b44508ad6fd002e5fdce1d9f48e0aa1a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 13:03:32 +0000
+Subject: [PATCH 2/2] BTC5m: lock-and-grow threshold, per-window A/B arm,
+ self-closing campaign check (all default OFF)
+
+- trajectory_floor: with lock preserve on, a held lock below
+  straddle_trajectory_lock_min_usd keeps the live trajectory dip (growth
+  continues); at or above it the earned guarantee is the floor for every
+  new, resting and pending-cancel order (_lock_protect, all fill vertices).
+  Stateless: the worst outcome can no longer fall, so it is the peak.
+- L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_MIN_USD in [0, 0.10]; unreadable -> 0
+  (protect every lock).
+- L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE=ALTERNATE: arm B on odd
+  5-minute window index, A (control) on even or unparseable slug; arm,
+  threshold and dip reported on every STEP as "lock_grow".
+- campaign preflight: self_closing() blocks a campaign variable set whose
+  authorizing documents outlive NOT_AFTER + 15 min, so the administrative
+  close carries no safety role.
+- tests: lock-and-grow incl. randomized partial-fill property test against
+  the floor; self-closing set incl. the R1 set.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_campaign_preflight.py           |  79 ++++++
+ src/l5_btc5m_controller.py                   |  17 +-
+ src/l5_btc5m_execution.py                    |  64 ++++-
+ tests/test_l5_btc5m_lock_and_grow.py         | 252 +++++++++++++++++++
+ tests/test_l5_btc5m_self_closing_campaign.py |  68 +++++
+ 5 files changed, 477 insertions(+), 3 deletions(-)
+ create mode 100644 tests/test_l5_btc5m_lock_and_grow.py
+ create mode 100644 tests/test_l5_btc5m_self_closing_campaign.py
+
+diff --git a/src/l5_btc5m_campaign_preflight.py b/src/l5_btc5m_campaign_preflight.py
+index f56bf5ba9..21314c572 100644
+--- a/src/l5_btc5m_campaign_preflight.py
++++ b/src/l5_btc5m_campaign_preflight.py
+@@ -737,3 +737,82 @@ def summary(verdict: Mapping[str, Any]) -> str:
+         for b in (elig.get("blockers") or []):
+             out.append("    reset blocked: %s" % b.get("why"))
+     return "\n".join(out)
++
++
++# ------------------------------------------------------ self-closing set
++#: Every variable that AUTHORIZES submission, and so must stop authorizing
++#: by itself when the campaign ends. A limit (e.g. the loss halt) is not
++#: listed: its expiry only ever removes permission, never grants it.
++AUTHORIZING_DOCS = ("L5_PERSISTENT_ENVELOPE", "L5_CAMPAIGN_APPROVAL_BTC5M",
++                    "L5_BTC5M_CEILING_ALLOWANCE",
++                    "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN")
++CLOSE_GRACE_S = 900
++
++
++def _tsz(v: Any) -> Optional[dt.datetime]:
++    s = str(v or "").strip()
++    return _ts(s[:-1] + "+00:00") if s.endswith("Z") else _ts(s)
++
++
++def self_closing_rows(variables: Optional[Mapping[str, Any]], *,
++                      grace_s: int = CLOSE_GRACE_S) -> List[Dict[str, Any]]:
++    """THE CLOSE MUST NOT NEED ANYONE. Checks a campaign variable set
++    BEFORE it is applied: every authorizing document present in the set
++    expires by itself no later than NOT_AFTER + grace, so once the lane's
++    own NOT_AFTER passes (it returns to MONITOR and stops rolling windows)
++    no restart, redeploy or forgotten variable can re-arm it. The
++    administrative close (restoring pause flags, clearing values) is then
++    hygiene with no safety role and may happen at any later time.
++
++    Pure read of the proposed set. Fail closed: a missing NOT_AFTER, an
++    unparseable document or a missing/unreadable expiry is BLOCKED."""
++    if variables is None:
++        return [_missing("self_closing", "campaign variable set")]
++    rows: List[Dict[str, Any]] = []
++    na = _tsz(variables.get("L5_BTC5M_NOT_AFTER"))
++    if na is None:
++        return [_row("not_after_readable", False,
++                     why="NOT_AFTER_MISSING_OR_UNREADABLE")]
++    rows.append(_row("not_after_readable", True, not_after=na.isoformat()))
++    limit = na + dt.timedelta(seconds=grace_s)
++    for name in AUTHORIZING_DOCS:
++        raw = variables.get(name)
++        if raw is None or not str(raw).strip():
++            continue                     # absent: authorizes nothing
++        try:
++            doc = __import__("json").loads(str(raw))
++        except (TypeError, ValueError):
++            rows.append(_row("expires_" + name, False, why="UNPARSEABLE"))
++            continue
++        exp = _tsz(doc.get("expires_utc")) if isinstance(doc, Mapping) \
++            else None
++        if exp is None:
++            rows.append(_row("expires_" + name, False,
++                             why="EXPIRY_MISSING_OR_UNREADABLE"))
++            continue
++        rows.append(_row("expires_" + name, exp <= limit,
++                         expires_utc=exp.isoformat(),
++                         limit_utc=limit.isoformat(),
++                         why=None if exp <= limit
++                         else "OUTLIVES_CAMPAIGN"))
++        starts = doc.get("window_starts") if isinstance(doc, Mapping) \
++            else None
++        if starts:
++            ends = [_tsz(s) for s in starts]
++            bad = any(e is None for e in ends)
++            last = None if bad else max(ends) + dt.timedelta(seconds=300)
++            rows.append(_row("windows_within_not_after_" + name,
++                             (not bad) and last <= na,
++                             last_window_end=None if bad
++                             else last.isoformat(),
++                             why=None if (not bad and last <= na)
++                             else "WINDOW_AFTER_NOT_AFTER"))
++    return rows
++
++
++def self_closing(variables: Optional[Mapping[str, Any]], **kw: Any
++                 ) -> Dict[str, Any]:
++    rows = self_closing_rows(variables, **kw)
++    blocking = [r for r in rows if not _is_pass(r)]
++    return {"verdict": "SELF_CLOSING" if not blocking else "BLOCKED",
++            "ok": not blocking, "checks": rows, "blocking": blocking}
+diff --git a/src/l5_btc5m_controller.py b/src/l5_btc5m_controller.py
+index 459a30ec7..4915eb0cb 100644
+--- a/src/l5_btc5m_controller.py
++++ b/src/l5_btc5m_controller.py
+@@ -785,6 +785,15 @@ class Params:
+     #: is the first dip from FLAT (no inventory). Evidence: of 245 live
+     #: fills that broke an existing lock, 204 were TRAJECTORY_ADD.
+     straddle_trajectory_lock_preserve: bool = False
++    #: LOCK AND GROW threshold (only read when lock preserve is on).
++    #: Below it, a held lock 0 <= worst < this keeps the ordinary trajectory
++    #: dip, so the position can still GROW the guarantee exactly as before.
++    #: At or above it, the guarantee earned so far is the floor: no order
++    #: (new, resting or pending-cancel, judged at every fill vertex by
++    #: `_lock_protect`) may lower it. The worst outcome can then never
++    #: fall, so it is the peak guarantee -- no per-window state needed.
++    #: 0 (default) = protect every lock (strict lock-preserve).
++    straddle_trajectory_lock_min_usd: Decimal = D("0")
+     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
+     #: 0 joins the bid, which is where a maker buy has queue priority and
+     #: the smallest gap to the price the band speaks about.
+@@ -1580,8 +1589,12 @@ def trajectory_floor(inv, resting, params):
+         return None
+     up, dn = _ww_outcomes(inv, [])
+     w = min(up, dn)
+-    if (w >= ZERO and getattr(params, "straddle_trajectory_lock_preserve",
+-                              False) is True
++    _m = _dec(getattr(params, "straddle_trajectory_lock_min_usd", ZERO))
++    #: unreadable or negative threshold -> 0: protect every lock (the
++    #: stricter reading), never "protect nothing"
++    _m = _m if (_m is not None and _m.is_finite() and _m > ZERO) else ZERO
++    if (w >= _m and getattr(params, "straddle_trajectory_lock_preserve",
++                            False) is True
+             and (inv[UP][0] > ZERO or inv[DOWN][0] > ZERO)):
+         return w
+     return w - dip if w >= ZERO else w
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index b662ba391..2df9ff486 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -66,6 +66,7 @@ import datetime as dt
+ import hashlib
+ import json
+ import os
++import re
+ from decimal import ROUND_DOWN, Decimal, InvalidOperation
+ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+ 
+@@ -1036,11 +1037,59 @@ STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESE
+ 
+ def straddle_trajectory_lock_preserve() -> bool:
+     """`Params.straddle_trajectory_lock_preserve`: on only for the exact
+-    spelling "YES"; unset or anything else is off."""
++    spelling "YES"; unset or anything else (including "ALTERNATE", which
++    is resolved per window by `lock_grow_arm`) is off here."""
+     return (os.environ.get(STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV) or ""
+             ).strip() == "YES"
+ 
+ 
++STRADDLE_TRAJECTORY_LOCK_MIN_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_MIN_USD"
++LOCK_MIN_MAX = D("0.10")
++
++
++def straddle_trajectory_lock_min_usd() -> Decimal:
++    """`Params.straddle_trajectory_lock_min_usd`, accepted in [0, 0.10].
++    Unset, unreadable or out of range is 0: protect EVERY lock (the
++    stricter reading), never a larger threshold."""
++    try:
++        v = D((os.environ.get(STRADDLE_TRAJECTORY_LOCK_MIN_ENV) or "0"
++               ).strip())
++    except Exception:                                  # noqa: BLE001
++        return D("0")
++    if not v.is_finite() or v < 0 or v > LOCK_MIN_MAX:
++        return D("0")
++    return v
++
++
++_SLUG_HHMM = re.compile(r"-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})z$")
++
++
++def lock_grow_arm(market: Any) -> Dict[str, Any]:
++    """PRE-REGISTERED A/B ASSIGNMENT for the lock-and-grow experiment.
++
++    Only for the exact spelling L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE=
++    ALTERNATE. The arm is a pure function of the window in the market slug
++    (`...-YYYY-MM-DD-HHMMz`): 5-minute window index since 00:00Z, odd -> B
++    (lock-and-grow ON), even -> A (live rule). Deterministic, survives any
++    restart, and is reported on every STEP so each window's attribution
++    is unambiguous. An unparseable slug is arm A (the unchanged live rule):
++    the experiment can only ever fall back to the control."""
++    mode = (os.environ.get(STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV) or ""
++            ).strip()
++    if mode == "YES":
++        return {"mode": "YES", "arm": "B", "on": True}
++    if mode != "ALTERNATE":
++        return {"mode": "OFF", "arm": None, "on": False}
++    m = _SLUG_HHMM.search(market or "") if isinstance(market, str) else None
++    if m is None:
++        return {"mode": "ALTERNATE", "arm": "A", "on": False,
++                "why": "SLUG_UNPARSEABLE"}
++    idx = (int(m.group(4)) * 60 + int(m.group(5))) // 5
++    on = idx % 2 == 1
++    return {"mode": "ALTERNATE", "arm": "B" if on else "A", "on": on,
++            "window_index": idx}
++
++
+ #: ---------------- OPT-IN LOSS RECOVERY. Every switch is DEFAULT OFF and
+ #: needs an exact spelling; anything else is off.
+ STRADDLE_RECOVERY_MODE_ENV = "L5_BTC5M_STRADDLE_RECOVERY_MODE"
+@@ -3696,6 +3745,8 @@ class Btc5mExecutor:
+                             if straddle_unified_sizing() else D("0")),
+                         straddle_trajectory_lock_preserve=(
+                             straddle_trajectory_lock_preserve()),
++                        straddle_trajectory_lock_min_usd=(
++                            straddle_trajectory_lock_min_usd()),
+                         straddle_stop_adding_below_cost=(
+                             straddle_stop_adding_below_cost(
+                                 self.params.straddle_stop_adding_below_cost)),
+@@ -3956,6 +4007,17 @@ class Btc5mExecutor:
+         try:
+             self._step_ceiling = _dec(exposure_ceiling_usd)
+             _params = self.effective_params(exposure_ceiling_usd)
++            #: LOCK-AND-GROW A/B: the arm is decided by the window alone
++            #: and is the ONLY parameter that differs between arms.
++            _lg = lock_grow_arm(market)
++            if _lg["mode"] == "ALTERNATE":
++                _params = type(_params)(**dict(
++                    vars(_params),
++                    straddle_trajectory_lock_preserve=_lg["on"]))
++            if _lg["mode"] != "OFF":
++                report["lock_grow"] = dict(
++                    _lg, min_usd=str(_params.straddle_trajectory_lock_min_usd),
++                    dip_usd=str(_params.straddle_trajectory_dip_usd))
+             #: THE BEHAVIOUR PROBE. With no document in the environment
+             #: this is one dict lookup and changes nothing -- not even the
+             #: report. With one, the verdict is ALWAYS reported, and the
+diff --git a/tests/test_l5_btc5m_lock_and_grow.py b/tests/test_l5_btc5m_lock_and_grow.py
+new file mode 100644
+index 000000000..044cabe6a
+--- /dev/null
++++ b/tests/test_l5_btc5m_lock_and_grow.py
+@@ -0,0 +1,252 @@
++"""LOCK AND GROW (DEFAULT OFF): grow the win-win guarantee with the existing
++trajectory rule until it reaches `straddle_trajectory_lock_min_usd`, then
++never give back what was earned. Plus the pre-registered per-window A/B arm.
++
++WHY (offline subset replay of 107 live BTC5m windows, 2026-11-21 .. R1).
++On the 93-window set the trajectory dip built peak guarantees of $0.693
++from first locks of $0.213, then gave back $0.348. Strict lock-preserve
++(threshold 0) keeps only first locks ($0.269 over 107 windows): it is
++lock-and-STOP. Protecting once the guarantee reaches $0.01 keeps the growth
++and ends with $0.530 guaranteed vs $0.459 live; settled deltas are noise.
++
++These tests pin: OFF is unchanged; below the threshold the live dip rule
++applies (growth continues); at/above it no order -- new, resting or
++pending-cancel, at ANY combination of partial fills -- can lower the
++guarantee; floor-safe growth (lower-payoff side) is still sized and
++asymmetric inventory is not forced to balance; the env and the A/B arm are
++exact and fail toward the stricter / control reading.
++"""
++from __future__ import annotations
++
++import random
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_btc5m_controller as C
++from src import l5_btc5m_execution as X
++from tests.test_l5_btc5m_execution import (          # noqa: F401
++    ARMED, MARKET, Rig, armed, clean_env,
++)
++
++DIP = D("0.02")
++M = D("0.01")
++KW = dict(partner_room=D("0.25"), pair_room=D("0.50"))
++#: small lock: both outcomes +0.0032 (< M)
++SMALL = {C.UP: (D("0.08"), D("0.0288")), C.DOWN: (D("0.08"), D("0.0480"))}
++#: balanced lock above M: both outcomes +0.02
++BIG = {C.UP: (D("0.40"), D("0.1600")), C.DOWN: (D("0.40"), D("0.2200"))}
++#: asymmetric lock above M: UP wins +0.10, DOWN wins +0.02
++ASYM = {C.UP: (D("0.30"), D("0.0900")), C.DOWN: (D("0.22"), D("0.1100"))}
++
++
++def P(on=True, m=M):
++    return C.Params(straddle_trajectory_dip_usd=DIP,
++                    straddle_trajectory_lock_preserve=on,
++                    straddle_trajectory_lock_min_usd=m)
++
++
++def _w(inv, extra=()):
++    return min(C._ww_outcomes(inv, list(extra)))
++
++
++def test_fixtures_are_what_they_claim():
++    assert D("0") < _w(SMALL) < M
++    assert _w(BIG) >= M
++    up, dn = C._ww_outcomes(ASYM, [])
++    assert dn >= M and up > dn
++
++
++def test_default_threshold_is_zero_and_strict_lock_preserve_is_unchanged():
++    assert C.Params().straddle_trajectory_lock_min_usd == D("0")
++    strict = C.Params(straddle_trajectory_dip_usd=DIP,
++                      straddle_trajectory_lock_preserve=True)
++    for inv in (SMALL, BIG, ASYM):
++        assert C.trajectory_floor(inv, [], strict) == _w(inv)
++
++
++@pytest.mark.parametrize("inv", [SMALL, BIG, ASYM])
++def test_threshold_is_ignored_when_lock_preserve_is_off(inv):
++    off = C.Params(straddle_trajectory_dip_usd=DIP)
++    assert C.trajectory_floor(inv, [], P(False)) == \
++        C.trajectory_floor(inv, [], off) == _w(inv) - DIP
++
++
++def test_below_threshold_the_live_dip_rule_applies_so_growth_continues():
++    assert C.trajectory_floor(SMALL, [], P()) == _w(SMALL) - DIP
++    live = C.trajectory_quantity(SMALL, C.UP, D("0.36"), D("0"), D("0.60"),
++                                 [], D("0.5"), D("0.01"), P(False), **KW)
++    grow = C.trajectory_quantity(SMALL, C.UP, D("0.36"), D("0"), D("0.60"),
++                                 [], D("0.5"), D("0.01"), P(), **KW)
++    assert grow == live and grow["why"] == "TRAJECTORY_ADD"
++
++
++@pytest.mark.parametrize("inv", [BIG, ASYM])
++def test_at_or_above_threshold_the_earned_guarantee_is_the_floor(inv):
++    assert C.trajectory_floor(inv, [], P()) == _w(inv)
++
++
++@pytest.mark.parametrize("side", [C.UP, C.DOWN])
++def test_balanced_lock_above_threshold_sizes_no_leg_that_lowers_it(side):
++    for c in range(5, 95, 3):
++        px = D(c) / 100
++        r = C.trajectory_quantity(BIG, side, px, D("0"), D("0.96") - px, [],
++                                  D("0.5"), D("0.01"), P(), **KW)
++        if r["qty"] is not None:
++            assert _w(BIG, [(side, px, r["qty"])]) >= _w(BIG)
++        q = C.payoff_quantity(side, px, BIG, px, px + D("0.01"), P(),
++                              D("0.5"), partner_price=D("0.96") - px, **KW)
++        if q["qty"] is not None:
++            assert _w(BIG, [(side, px, q["qty"])]) >= _w(BIG), (side, px, q)
++
++
++def test_floor_safe_growth_on_the_lower_payoff_side_is_still_sized():
++    """Accumulation continues after win-win: a buy of the side whose
++    outcome is LOWER raises the guarantee and is sized; nothing on the
++    richer side may lower it. Asymmetry is kept, not liquidated."""
++    w0 = _w(ASYM)
++    r = C.trajectory_quantity(ASYM, C.DOWN, D("0.50"), D("0"), D("0.46"), [],
++                              D("0.5"), D("0.01"), P(), **KW)
++    assert r["qty"] is not None and r["qty"] > 0
++    assert _w(ASYM, [(C.DOWN, D("0.50"), r["qty"])]) >= w0
++    up = C.trajectory_quantity(ASYM, C.UP, D("0.45"), D("0"), D("0.51"), [],
++                               D("0.5"), D("0.01"), P(), **KW)
++    assert up["qty"] is None or \
++        _w(ASYM, [(C.UP, D("0.45"), up["qty"])]) >= w0
++
++
++def _order(i, side, px, q, age=10):
++    return {"id": "o%d" % i, "side": side, "price": px, "qty": q,
++            "age_s": age}
++
++
++def _vertices_ok(inv, items, floor, rng, draws=200):
++    """Every combination of fills: all 2^n vertices plus random interior
++    partial fills (outcomes are linear in each fill fraction)."""
++    n = len(items)
++    for m in range(1 << n):
++        sub = [(s, p, q) for j, (s, p, q) in enumerate(items) if m >> j & 1]
++        if _w(inv, sub) < floor:
++            return False
++    for _ in range(draws):
++        sub = [(s, p, q * D(rng.randint(0, 100)) / 100)
++               for s, p, q in items]
++        if _w(inv, sub) < floor:
++            return False
++    return True
++
++
++@pytest.mark.parametrize("seed", range(40))
++def test_lock_protect_holds_the_guarantee_at_every_partial_fill(seed):
++    """Random resting, pending-cancel and new orders against a lock above
++    the threshold: whatever `_lock_protect` keeps, at ANY combination of
++    full/partial/no fills, never takes the worst outcome below the floor."""
++    rng = random.Random(seed)
++    inv = (BIG, ASYM)[seed % 2]
++    f0 = C.trajectory_floor(inv, [], P())
++    sides = (C.UP, C.DOWN)
++
++    def rnd(i):
++        return _order(i, rng.choice(sides), D(rng.randint(5, 95)) / 100,
++                      D(rng.randint(1, 20)) / 100, age=rng.randint(1, 200))
++    rest = [rnd(i) for i in range(rng.randint(0, 4))]
++    cx = [o for o in rest if rng.random() < 0.25]
++    want = [{"op": "CANCEL", "id": o["id"]} for o in cx]
++    want += [dict(rnd(100 + i), op="PLACE", intent="BUY")
++             for i in range(rng.randint(0, 2))]
++    out = C._lock_protect(inv, rest, [], want, P())
++    assert out["locked"] and D(out["trajectory_floor"]) == f0 == _w(inv)
++    dropped = {id(o) for o in out["_drop"]}
++    kept = [(o["side"], o["price"], o["qty"]) for o in rest
++            if o in cx or o["id"] not in out["cancelled"]]
++    kept += [(o["side"], o["price"], o["qty"]) for o in want
++             if o.get("op") == "PLACE" and id(o) not in dropped]
++    if out["pending_risk"]:
++        #: a cancel already sent that could break the floor cannot be
++        #: un-sent: the step REPORTS it (pending_risk) -- the cancel-race
++        #: leakage measured live at 4 of 309 lock-lowering fills. The floor
++        #: guarantee is asserted only for what the controller chose to keep.
++        return
++    assert _vertices_ok(inv, kept, f0, rng)
++
++
++def test_more_resting_orders_than_supported_fails_closed():
++    rest = [_order(i, C.UP, D("0.10"), D("0.01")) for i in
++            range(C.WW_MAX_RESTING + 1)]
++    out = C._lock_protect(BIG, rest, [], [], P())
++    assert sorted(out["cancelled"]) == sorted(o["id"] for o in rest)
++
++
++def test_env_threshold_parsing_fails_toward_strict(monkeypatch):
++    e = X.STRADDLE_TRAJECTORY_LOCK_MIN_ENV
++    monkeypatch.delenv(e, raising=False)
++    assert X.straddle_trajectory_lock_min_usd() == D("0")
++    for v in ("abc", "-0.01", "0.11", "NaN", "inf", ""):
++        monkeypatch.setenv(e, v)
++        assert X.straddle_trajectory_lock_min_usd() == D("0"), v
++    for v in ("0.01", " 0.005 ", "0.10", "0"):
++        monkeypatch.setenv(e, v)
++        assert X.straddle_trajectory_lock_min_usd() == D(v.strip())
++
++
++def test_unreadable_threshold_in_params_means_protect_every_lock():
++    p = C.Params(straddle_trajectory_dip_usd=DIP,
++                 straddle_trajectory_lock_preserve=True,
++                 straddle_trajectory_lock_min_usd=D("-1"))
++    assert C.trajectory_floor(SMALL, [], p) == _w(SMALL)
++
++
++@pytest.mark.parametrize("slug,arm", [
++    ("cpc-btc-updown-5m-2026-12-05-0000z", "A"),
++    ("cpc-btc-updown-5m-2026-12-05-0005z", "B"),
++    ("cpc-btc-updown-5m-2026-12-05-0320z", "A"),
++    ("cpc-btc-updown-5m-2026-12-05-0325z", "B"),
++    ("cpc-btc-updown-5m-2026-12-05-2355z", "B"),
++])
++def test_ab_arm_alternates_by_window(monkeypatch, slug, arm):
++    monkeypatch.setenv(X.STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV, "ALTERNATE")
++    a = X.lock_grow_arm(slug)
++    assert a["arm"] == arm and a["on"] is (arm == "B")
++    assert X.straddle_trajectory_lock_preserve() is False
++
++
++@pytest.mark.parametrize("v,mode,on", [
++    (None, "OFF", False), ("", "OFF", False), ("alternate", "OFF", False),
++    ("YES", "YES", True), ("ALTERNATE", "ALTERNATE", False),
++])
++def test_ab_arm_env_is_exact_and_falls_back_to_control(monkeypatch, v, mode,
++                                                      on):
++    e = X.STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV
++    if v is None:
++        monkeypatch.delenv(e, raising=False)
++    else:
++        monkeypatch.setenv(e, v)
++    a = X.lock_grow_arm("not-a-slug")
++    assert a["mode"] == mode and a["on"] is on
++    if mode == "ALTERNATE":
++        assert a["arm"] == "A" and a["why"] == "SLUG_UNPARSEABLE"
++
++
++def test_step_reports_the_arm_only_when_the_experiment_is_configured(
++        tmp_path, armed, monkeypatch):
++    e = X.STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV
++    monkeypatch.delenv(e, raising=False)
++    rep = Rig(tmp_path).step()
++    assert "lock_grow" not in rep
++    monkeypatch.setenv(e, "ALTERNATE")
++    monkeypatch.setenv(X.STRADDLE_TRAJECTORY_LOCK_MIN_ENV, "0.01")
++    rep = Rig(tmp_path / "b").step()
++    assert rep["lock_grow"]["mode"] == "ALTERNATE"
++    assert rep["lock_grow"]["arm"] == ("B" if (12 * 60) // 5 % 2 else "A")
++    #: the report carries the EFFECTIVE value: outside straddle mode the
++    #: trajectory (and so the threshold) is not in play
++    assert rep["lock_grow"]["min_usd"] == "0"
++    monkeypatch.setenv(X.ENTRY_MODE_ENV, C.STRADDLE)
++    monkeypatch.setenv("L5_BTC5M_STRADDLE_UNIFIED_SIZING", "1")
++    monkeypatch.setenv(X.STRADDLE_TRAJECTORY_DIP_ENV, "0.02")
++    eff = Rig(tmp_path / "c").ex.effective_params()
++    assert eff.straddle_trajectory_lock_min_usd == D("0.01")
++    assert eff.straddle_trajectory_dip_usd == D("0.02")
++    #: ALTERNATE never turns the switch on by itself: only the per-window
++    #: arm in step() does
++    assert eff.straddle_trajectory_lock_preserve is False
+diff --git a/tests/test_l5_btc5m_self_closing_campaign.py b/tests/test_l5_btc5m_self_closing_campaign.py
+new file mode 100644
+index 000000000..76eacfc04
+--- /dev/null
++++ b/tests/test_l5_btc5m_self_closing_campaign.py
+@@ -0,0 +1,68 @@
++"""THE ADMINISTRATIVE CLOSE MUST NOT DEPEND ON A LIVE OPERATOR SESSION.
++
++R1 (2026-12-05) ended at 04:30Z; the operator's variable close was applied
++at 12:35Z after the session's worker restarted. Nothing could trade in the
++gap because every authorizing document had expired by itself and the lane
++returned to MONITOR at NOT_AFTER. These tests make that property a checked
++precondition of the campaign set instead of a habit: a set in which any
++authorizing document outlives NOT_AFTER + 15 min is BLOCKED."""
++from __future__ import annotations
++
++import json
++
++from src import l5_btc5m_campaign_preflight as P
++
++
++def r1_like(**over):
++    v = {
++        "L5_BTC5M_NOT_AFTER": "2026-12-05T04:30:00Z",
++        "L5_PERSISTENT_ENVELOPE": json.dumps(
++            {"approved": True, "expires_utc": "2026-12-05T04:31:00Z"}),
++        "L5_CAMPAIGN_APPROVAL_BTC5M": json.dumps(
++            {"approved": True, "expires_utc": "2026-12-05T04:35:00Z",
++             "window_starts": ["2026-12-05T02:30:00Z",
++                               "2026-12-05T04:25:00Z"]}),
++        "L5_BTC5M_CEILING_ALLOWANCE": json.dumps(
++            {"expires_utc": "2026-12-05T04:31:00Z"}),
++        #: a limit, not an authorization: its expiry is not constrained
++        "L5_BTC5M_CAMPAIGN_LOSS_HALT": json.dumps(
++            {"expires_utc": "2026-12-05T09:00:00Z"}),
++        "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN": "",
++    }
++    v.update(over)
++    return v
++
++
++def test_the_r1_set_was_self_closing():
++    assert P.self_closing(r1_like())["verdict"] == "SELF_CLOSING"
++
++
++def test_an_envelope_outliving_the_campaign_is_blocked():
++    v = r1_like(L5_PERSISTENT_ENVELOPE=json.dumps(
++        {"approved": True, "expires_utc": "2026-12-05T12:00:00Z"}))
++    out = P.self_closing(v)
++    assert out["verdict"] == "BLOCKED"
++    assert out["blocking"][0]["why"] == "OUTLIVES_CAMPAIGN"
++
++
++def test_missing_expiry_or_not_after_is_blocked():
++    assert P.self_closing(r1_like(L5_BTC5M_CEILING_ALLOWANCE=json.dumps(
++        {"allowance_usd": "0.60"})))["verdict"] == "BLOCKED"
++    assert P.self_closing(r1_like(L5_BTC5M_NOT_AFTER=""))["verdict"] \
++        == "BLOCKED"
++    assert P.self_closing(r1_like(L5_PERSISTENT_ENVELOPE="{not json"))[
++        "verdict"] == "BLOCKED"
++    assert P.self_closing(None)["verdict"] == "BLOCKED"
++
++
++def test_a_window_after_not_after_is_blocked():
++    v = r1_like(L5_CAMPAIGN_APPROVAL_BTC5M=json.dumps(
++        {"approved": True, "expires_utc": "2026-12-05T04:35:00Z",
++         "window_starts": ["2026-12-05T04:30:00Z"]}))
++    out = P.self_closing(v)
++    assert out["verdict"] == "BLOCKED"
++    assert any(r["why"] == "WINDOW_AFTER_NOT_AFTER" for r in out["blocking"])
++
++
++def test_the_loss_halt_expiry_is_not_an_authorization():
++    assert P.self_closing(r1_like())["ok"] is True
+-- 
+2.43.0
+

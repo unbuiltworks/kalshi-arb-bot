@@ -1,0 +1,8 @@
+m=0.000 rho=1.0 | EARLY d-0.0125 pct1.00 losing 18->8 guar 0.070 | OOS d+0.0738 pct0.00 losing 34->7 guar 0.146 | FRESH d+0.0037 pct0.00 losing 7->0 guar 0.052
+m=0.000 rho=0.5 | EARLY d-0.0195 pct0.53 losing 18->8 guar 0.063 | OOS d+0.0598 pct0.15 losing 34->7 guar 0.132 | FRESH d-0.0071 pct0.20 losing 7->0 guar 0.041
+m=0.002 rho=1.0 | EARLY d+0.0321 pct0.00 losing 18->15 guar 0.117 | OOS d+0.0602 pct0.62 losing 34->20 guar 0.291 | FRESH d-0.0368 pct0.00 losing 7->5 guar 0.065
+m=0.002 rho=0.5 | EARLY d+0.0214 pct0.71 losing 18->15 guar 0.097 | OOS d+0.0515 pct0.14 losing 34->20 guar 0.273 | FRESH d-0.0536 pct0.14 losing 7->5 guar 0.048
+m=0.005 rho=1.0 | EARLY d+0.0180 pct0.00 losing 18->16 guar 0.115 | OOS d-0.0014 pct0.00 losing 34->28 guar 0.282 | FRESH d+0.0019 pct0.00 losing 7->5 guar 0.103
+m=0.005 rho=0.5 | EARLY d+0.0216 pct0.76 losing 18->16 guar 0.099 | OOS d-0.0119 pct0.29 losing 34->28 guar 0.262 | FRESH d-0.0212 pct0.14 losing 7->5 guar 0.080
+m=0.010 rho=1.0 | EARLY d-0.0031 pct0.00 losing 18->18 guar 0.109 | OOS d-0.0026 pct0.00 losing 34->31 guar 0.297 | FRESH d-0.0073 pct0.00 losing 7->7 guar 0.107
+m=0.010 rho=0.5 | EARLY d+0.0036 pct0.54 losing 18->18 guar 0.085 | OOS d-0.0136 pct0.17 losing 34->31 guar 0.276 | FRESH d-0.0235 pct0.01 losing 7->7 guar 0.090
