@@ -21,7 +21,7 @@ Report: `reports/l5_btc5m_dynamic_execution_audit_20261205.md`. Evidence: `repor
   - At current caps, even a 2 c/share edge is about $7/day in BTC5m. $480/day needs edge plus more capital or concurrency, both owner decisions.
   - Next: feed sports and crypto reward and calibration inputs, then propose a default-off decision mode for markets with a positive input.
 - **Guard validation** moves to release candidate `084fbd031`. Patch: `reports/evidence/economic_blocker_20261205/release_3e261e46e_to_084fbd031.patch`. `c1ec6a58c` is not part of that release.
-- Regression on a clean checkout of `084fbd031`: running at commit time; result in the next entry update.
+- **Regression gate passed:** `pytest tests/ -k btc5m` on a clean checkout of `084fbd031` gives **2,619 passed, 0 failed** (6 min 9 s). An earlier run on the shared worktree showed 6 transient failures from uncommitted evaluator edits that were picked up mid-run; all 6 pass on `084fbd031`. The evaluator commit `c1ec6a58c` adds its module to the image list; its 146 related tests pass.
 
 ## 2026-12-05 19:30Z — BTC5m: 2-hour guard validation PREPARED (release candidate 084fbd031; NOT deployed, NOT armed); largest remaining blocker identified; guard defect fixed
 

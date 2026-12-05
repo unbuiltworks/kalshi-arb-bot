@@ -90,7 +90,7 @@ The earlier test had counted the guard's own cancels as neither kept nor in flig
 ## 5. Release steps (for when authorized; none taken)
 
 1. **Fast-forward** `release/l5-btc5m-recovery-rc5` from `3e261e46e` to `084fbd031`. A push does not auto-deploy this lane; it has deployed through a branch re-attach before.
-2. **Run the regression gate** before pushing: `pytest tests/ -k btc5m` (§6).
+2. **Run the regression gate** before pushing: `pytest tests/ -k btc5m`. Done on a clean checkout of `084fbd031`, 2026-12-05 19:40Z: **2,619 passed, 0 failed**. Re-run if anything changes.
 3. **Deploy disarmed** and verify:
    - envelope expired;
    - 0 open orders;
