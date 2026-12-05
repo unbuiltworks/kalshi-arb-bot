@@ -1,0 +1,34 @@
+## CURRENT BUILD
+  all     above bid (inside/cross)  placed    50 (  1.50 ct) filled   48 =  96.0% | discount vs mid at placement  -0.1c | +60s markout  -3.4c | settled   -7.9c /ct
+  all     at bid                    placed  1348 ( 63.70 ct) filled  637 =  47.3% | discount vs mid at placement  +0.6c | +60s markout  -0.0c | settled   +0.7c /ct
+  all     1c below                  placed    10 (  0.63 ct) filled    7 =  70.0% | discount vs mid at placement  +1.6c | +60s markout  -6.0c | settled   +5.2c /ct
+  all     2-3c below                placed    35 (  1.48 ct) filled   31 =  88.6% | discount vs mid at placement  +3.0c | +60s markout  -4.9c | settled   +5.6c /ct
+  all     4-9c below                placed    83 (  4.74 ct) filled   60 =  72.3% | discount vs mid at placement  +6.4c | +60s markout  +2.0c | settled   -0.8c /ct
+  all     >=10c below               placed   118 (  7.09 ct) filled   37 =  31.4% | discount vs mid at placement +18.0c | +60s markout  -5.0c | settled  -20.9c /ct
+  min0-1  above bid (inside/cross)  placed    15 (  0.46 ct) filled   15 = 100.0% | discount vs mid at placement  +0.1c | +60s markout  +0.1c | settled   +4.8c /ct
+  min0-1  at bid                    placed   959 ( 50.26 ct) filled  466 =  48.6% | discount vs mid at placement  +0.6c | +60s markout  -0.0c | settled   -0.1c /ct
+  min0-1  1c below                  placed     9 (  0.58 ct) filled    7 =  77.8% | discount vs mid at placement  +1.6c | +60s markout  -6.0c | settled   +5.2c /ct
+  min0-1  2-3c below                placed    27 (  1.18 ct) filled   25 =  92.6% | discount vs mid at placement  +2.9c | +60s markout  -4.7c | settled  +10.9c /ct
+  min0-1  4-9c below                placed    70 (  4.08 ct) filled   51 =  72.9% | discount vs mid at placement  +6.5c | +60s markout  +1.0c | settled   -2.8c /ct
+  min0-1  >=10c below               placed    61 (  3.70 ct) filled   21 =  34.4% | discount vs mid at placement +16.2c | +60s markout  -2.6c | settled  -21.2c /ct
+  min2    above bid (inside/cross)  placed    13 (  0.36 ct) filled   13 = 100.0% | discount vs mid at placement  -0.6c | +60s markout -15.6c | settled  -25.7c /ct
+  min2    at bid                    placed   210 (  6.54 ct) filled  100 =  47.6% | discount vs mid at placement  +0.6c | +60s markout  +4.0c | settled   +9.0c /ct
+  min2    2-3c below                placed     7 (  0.27 ct) filled    5 =  71.4% | discount vs mid at placement  +3.2c | +60s markout  -2.3c | settled  -12.3c /ct
+  min2    4-9c below                placed     9 (  0.56 ct) filled    7 =  77.8% | discount vs mid at placement  +5.9c | +60s markout  +9.0c | settled  +13.8c /ct
+  min2    >=10c below               placed    22 (  1.26 ct) filled    9 =  40.9% | discount vs mid at placement +21.2c | +60s markout -24.5c | settled  -42.5c /ct
+  min3-4  above bid (inside/cross)  placed    22 (  0.68 ct) filled   20 =  90.9% | discount vs mid at placement  +0.2c | +60s markout  +1.0c | settled   -6.9c /ct
+  min3-4  at bid                    placed   179 (  6.90 ct) filled   71 =  39.7% | discount vs mid at placement  +0.6c | +60s markout  -4.2c | settled   -1.9c /ct
+  min3-4  >=10c below               placed    35 (  2.13 ct) filled    7 =  20.0% | discount vs mid at placement +20.1c | +60s markout +18.8c | settled  +18.0c /ct
+## EARLY BUILD
+  all     at bid                    placed   722 ( 44.68 ct) filled  261 =  36.1% | discount vs mid at placement  +0.6c | +60s markout  -1.7c | settled   -1.0c /ct
+  all     2-3c below                placed     9 (  0.46 ct) filled    6 =  66.7% | discount vs mid at placement  +3.0c | +60s markout  -4.6c | settled   +4.2c /ct
+  all     4-9c below                placed    19 (  1.18 ct) filled   17 =  89.5% | discount vs mid at placement  +5.7c | +60s markout  +0.1c | settled   -1.4c /ct
+  all     >=10c below               placed    20 (  1.01 ct) filled    9 =  45.0% | discount vs mid at placement +14.6c | +60s markout +13.8c | settled   +8.2c /ct
+  min0-1  at bid                    placed   375 ( 25.47 ct) filled  131 =  34.9% | discount vs mid at placement  +0.6c | +60s markout  -2.1c | settled   -0.3c /ct
+  min0-1  2-3c below                placed     6 (  0.38 ct) filled    3 =  50.0% | discount vs mid at placement  +2.5c | +60s markout  -5.8c | settled   +8.4c /ct
+  min0-1  4-9c below                placed    13 (  1.00 ct) filled   11 =  84.6% | discount vs mid at placement  +5.6c | +60s markout  -0.4c | settled   -1.2c /ct
+  min0-1  >=10c below               placed     8 (  0.38 ct) filled    3 =  37.5% | discount vs mid at placement +13.9c | +60s markout  +4.6c | settled   -8.5c /ct
+  min2    at bid                    placed   169 (  9.47 ct) filled   67 =  39.6% | discount vs mid at placement  +0.6c | +60s markout  +0.1c | settled   -2.6c /ct
+  min2    >=10c below               placed     6 (  0.29 ct) filled    3 =  50.0% | discount vs mid at placement +14.1c | +60s markout +15.6c | settled  +10.0c /ct
+  min3-4  at bid                    placed   178 (  9.74 ct) filled   63 =  35.4% | discount vs mid at placement  +0.7c | +60s markout  -3.1c | settled   -1.0c /ct
+  min3-4  >=10c below               placed     6 (  0.34 ct) filled    3 =  50.0% | discount vs mid at placement +16.3c | +60s markout +18.9c | settled  +20.3c /ct

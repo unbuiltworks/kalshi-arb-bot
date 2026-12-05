@@ -5,7 +5,25 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
-## 2026-12-05 19:30Z — BTC5m: 2-hour guard validation PREPARED (65ad797a8; NOT deployed, NOT armed); largest remaining blocker identified; guard defect fixed
+## 2026-12-05 20:00Z — BTC5m dynamic execution: capability audit + evaluation-only action evaluator (c1ec6a58c; default off, NOT deployed)
+
+Report: `reports/l5_btc5m_dynamic_execution_audit_20261205.md`. Evidence: `reports/evidence/dynamic_execution_20261205/`.
+
+- **Audit.** The payoff engine, lock-and-grow, guard, cutoff, pair caps and recovery all optimise the worst case or apply fixed thresholds. **Nothing ranked actions by expected value.**
+- **Built `src/l5_action_value.py`, reusing the payoff engine's vertex method.** Every executable action is valued on EV = P(fill)·q·(edge + calibrated reward − fee), with the whole-position worst case over every fill state of the working orders. The actions are hold, maker buy at any rung on either side, taker buy within depth, and reduce (reported only).
+  - Hard limits decide feasibility. The static rules are only labelled.
+  - `L5_BTC5M_ACTION_EVAL=SHADOW` logs it per STEP. It never changes an order, which the tests pin.
+- **Replay, 3,443 armed steps, 98 windows.**
+  - Under the evidence-supported model (fair = mid, maker edge 0: the 0.6 c discount at the bid is paid back as adverse selection, +60 s markout −0.0 c), **no feasible action has positive EV at any step**. No rule is blocking money; the matched +$0.36 and residual −$0.33 are the two halves of zero edge.
+  - Under hypothetical edges or rewards, the rules that would bind are the pair cap (×2.7 EV), the fixed clip (×1.8) and the lock-and-grow floor (×1.6).
+- **Consequences.**
+  - The dynamic layer needs real edge inputs: calibrated rewards and rebates, or a fair value better than the mid. The `p_up` model is worse than the mid.
+  - At current caps, even a 2 c/share edge is about $7/day in BTC5m. $480/day needs edge plus more capital or concurrency, both owner decisions.
+  - Next: feed sports and crypto reward and calibration inputs, then propose a default-off decision mode for markets with a positive input.
+- **Guard validation** moves to release candidate `084fbd031`. Patch: `reports/evidence/economic_blocker_20261205/release_3e261e46e_to_084fbd031.patch`. `c1ec6a58c` is not part of that release.
+- Regression on a clean checkout of `084fbd031`: running at commit time; result in the next entry update.
+
+## 2026-12-05 19:30Z — BTC5m: 2-hour guard validation PREPARED (release candidate 084fbd031; NOT deployed, NOT armed); largest remaining blocker identified; guard defect fixed
 
 Reports: `reports/l5_btc5m_guard_2h_validation_20261205.md` and `reports/l5_btc5m_economic_blocker_20261205.md`. Evidence: `reports/evidence/economic_blocker_20261205/`.
 
@@ -29,13 +47,13 @@ Reports: `reports/l5_btc5m_guard_2h_validation_20261205.md` and `reports/l5_btc5
   - The heavy side wins at least as often as its mid (z +0.7 to +2.0), so there is no exit edge.
   - Taker completion at any pair cap loses $0.01–0.23.
   - Only 1 of 26 unbalanced endings had a ≤ 0.96 completion after its last fill.
-- **Change: default-off late-extension cutoff `65ad797a8`** (`L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S`; completion-only from C s; 15 tests).
+- **Change: default-off late-extension cutoff `65ad797a8`** (release candidate `084fbd031`, a rename that keeps the executor free of `_late`; do not deploy `65ad797a8`, it fails that pin) (`L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S`; completion-only from C s; 15 tests).
   - C = 180, chosen from a grid fixed in advance (150/180/210/240): **+$0.058 over the guard** on the current build (+$0.075 on all windows).
   - Matched −$0.034, residual +$0.092.
   - It beats 100% of price-matched random extra drops on CURRENT and ALL; FRESH (14 windows) 0%.
   - About +$0.0006/window: not material by itself.
 - **Material improvement needs** frequency, then size, both with separate authorization. Guard + cutoff ≈ +$0.001/window settled in replay. The recovery premium is an owner decision; recovery is unchanged.
-- Regression: see the validation package §6 gate (`pytest tests/ -k btc5m` on `65ad797a8` and `dc7173e1b`).
+- Regression: `pytest tests/ -k btc5m` on a clean checkout of `084fbd031` — see the 20:00Z entry.
 
 ## 2026-12-05 18:35Z — Sports: BTC last-fill guard does NOT transfer; event-driven whole-floor option built (default off, NOT deployed)
 

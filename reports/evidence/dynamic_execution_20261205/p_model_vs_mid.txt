@@ -1,0 +1,10 @@
+observations 521 in 129 windows
+minute 0 n 124 | Brier p_up 0.2116 mid 0.2133 | log loss p_up 0.6071 mid 0.6161
+minute 1 n 117 | Brier p_up 0.1639 mid 0.1631 | log loss p_up 0.4930 mid 0.4795
+minute 2 n 114 | Brier p_up 0.1102 mid 0.0939 | log loss p_up 0.3604 mid 0.3065
+minute 3 n 111 | Brier p_up 0.0727 mid 0.0588 | log loss p_up 0.2599 mid 0.2065
+minute 4 n  55 | Brier p_up 0.0959 mid 0.0754 | log loss p_up 0.3115 mid 0.2233
+taker toward p_up when |p_up-mid| >= 0.03: trades 361 in 126 windows, mean +0.0037/share [-0.0375, +0.0475]
+taker toward p_up when |p_up-mid| >= 0.05: trades 294 in 116 windows, mean -0.0076/share [-0.0515, +0.0372]
+taker toward p_up when |p_up-mid| >= 0.10: trades 129 in  86 windows, mean -0.0202/share [-0.0755, +0.0397]
+taker toward p_up when |p_up-mid| >= 0.15: trades  61 in  46 windows, mean -0.0428/share [-0.1074, +0.0390]

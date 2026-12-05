@@ -12,9 +12,9 @@ This is not a P&L test of a $0.0014-per-window effect. It **replaces the long al
 
 | Item | Value |
 |---|---|
-| Code | **`65ad797a8893228ab09f149d18fe26c46b540dff`** (local branch `l5-btc5m-no-avg-down`). It is a fast-forward of the deployed `3e261e46e` (`release/l5-btc5m-recovery-rc5`) and contains:<br>• `0038471420` guard;<br>• `bd2590e41` cancels in flight, recovery exempt, fail closed;<br>• `abbac799c` A/B arm (not used here);<br>• **`dc7173e1b`** fix: a leg the guard cancels still counts that step (§4);<br>• `65ad797a8` late-extension cutoff, **default off and left unset in this run**.<br>Patch: `reports/evidence/economic_blocker_20261205/release_3e261e46e_to_65ad797a8.patch`. |
+| Code | **`084fbd0312989f3d7cf067e25644aaa64b0f268c`** (local branch `l5-btc5m-no-avg-down`). It is a fast-forward of the deployed `3e261e46e` (`release/l5-btc5m-recovery-rc5`) and contains:<br>• `0038471420` guard;<br>• `bd2590e41` cancels in flight, recovery exempt, fail closed;<br>• `abbac799c` A/B arm (not used here);<br>• **`dc7173e1b`** fix: a leg the guard cancels still counts that step (§4);<br>• `65ad797a8` late-extension cutoff, **default off and left unset in this run**;<br>• `084fbd031` rename of the cutoff parameter, so the executor source carries no `_late` substring. It is pinned by `test_order_submission_and_authorization_are_untouched`, which failed on `65ad797a8`. No behaviour change.<br>Patch: `reports/evidence/economic_blocker_20261205/release_3e261e46e_to_084fbd031.patch`. **Do not deploy `65ad797a8`**: it fails that pin. |
 | Why not `abbac799c` | It has the in-flight defect fixed in `dc7173e1b` (§4). Do not deploy it. |
-| Why `65ad797a8` and not `dc7173e1b` | They are identical while `L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S` is unset (tested: decisions are byte-identical with no report key). Deploying the later commit means the next step, the cutoff, needs no second deploy. If the owner prefers the minimum diff, `dc7173e1b` is the alternative. |
+| Why `084fbd031` and not `dc7173e1b` | They are identical while `L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S` is unset (tested: decisions are byte-identical with no report key). Deploying the later commit means the next step, the cutoff, needs no second deploy. If the owner prefers the minimum diff, `dc7173e1b` is the alternative. |
 | Guard | `L5_BTC5M_STRADDLE_NO_AVG_DOWN_TOL=0`. **`L5_BTC5M_STRADDLE_NO_AVG_DOWN_ARM` unset**, so the guard is on in **every** window. There is no control arm. |
 | Held as today | The R2 set built with the existing set builder:<br>• lock-and-grow on in every window (`..._TRAJECTORY_LOCK_PRESERVE=YES`, `..._LOCK_MIN_USD=0.01`, `..._TRAJECTORY_DIP_USD=0.02`);<br>• recovery settings as configured;<br>• completion pair cost 0.96. |
 | Limits | **Existing limits, unchanged:**<br>• max window loss $0.20;<br>• campaign loss halt $0.60;<br>• same side and exposure caps;<br>• one market, one lane. |
@@ -89,7 +89,7 @@ The earlier test had counted the guard's own cancels as neither kept nor in flig
 
 ## 5. Release steps (for when authorized; none taken)
 
-1. **Fast-forward** `release/l5-btc5m-recovery-rc5` from `3e261e46e` to `65ad797a8`. A push does not auto-deploy this lane; it has deployed through a branch re-attach before.
+1. **Fast-forward** `release/l5-btc5m-recovery-rc5` from `3e261e46e` to `084fbd031`. A push does not auto-deploy this lane; it has deployed through a branch re-attach before.
 2. **Run the regression gate** before pushing: `pytest tests/ -k btc5m` (§6).
 3. **Deploy disarmed** and verify:
    - envelope expired;

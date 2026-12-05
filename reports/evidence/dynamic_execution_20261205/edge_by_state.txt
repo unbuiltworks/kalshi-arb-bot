@@ -1,0 +1,60 @@
+########## CURRENT BUILD 831 fills
+== kind
+  completion                         n 374 w 85 q 16.11 | fill   -0.0c  +30s   -1.6c  +60s   -2.4c [ -5.0, +0.3] | settled   -4.0c
+  extension                          n 311 w 77 q 13.20 | fill   -0.1c  +30s   -0.4c  +60s   +0.2c [ -2.7, +2.9] | settled   +3.8c
+  opening leg                        n 124 w 97 q  9.17 | fill   -0.2c  +30s   +1.3c  +60s   +1.8c [ -1.5, +5.0] | settled   +0.1c
+  recovery                           n  16 w 16 q  1.20 | fill   -0.2c  +30s   +1.7c  +60s   +1.4c [ -2.6, +5.7] | settled   -5.7c
+== kind x minute
+  ('completion', 0)                  n 126 w 71 q  7.48 | fill   +0.0c  +30s   -2.1c  +60s   -3.4c [ -6.8, +0.1] | settled   -2.6c
+  ('completion', 1)                  n 119 w 50 q  4.23 | fill   -0.2c  +30s   +1.2c  +60s   +0.9c [ -4.2, +6.0] | settled   -2.2c
+  ('completion', 2)                  n  71 w 33 q  2.36 | fill   -1.2c  +30s   -3.4c  +60s   -1.6c [-11.5, +7.7] | settled   -9.4c
+  ('completion', 3)                  n  37 w 20 q  1.25 | fill   -1.4c  +30s   -7.9c  +60s  -13.3c [-22.6, -2.4] | settled  -15.3c
+  ('completion', 4)                  n  21 w 16 q  0.79 | fill   +5.5c  +30s   +4.1c  +60s   +4.1c [ -9.2,+17.9] | settled   +8.1c
+  ('extension', 0)                   n  59 w 46 q  2.62 | fill   -0.6c  +30s   -2.0c  +60s   -0.4c [ -4.4, +4.0] | settled   +6.1c
+  ('extension', 1)                   n 109 w 51 q  4.32 | fill   +0.3c  +30s   -0.3c  +60s   -0.2c [ -4.5, +4.1] | settled   +2.0c
+  ('extension', 2)                   n  79 w 35 q  3.19 | fill   +0.5c  +30s   +1.2c  +60s   +3.4c [ -3.8,+11.7] | settled   +7.8c
+  ('extension', 3)                   n  43 w 26 q  1.96 | fill   +0.2c  +30s   +0.8c  +60s   -1.6c [ -8.1, +4.3] | settled   +0.0c
+  ('extension', 4)                   n  21 w 14 q  1.11 | fill   -2.8c  +30s   -3.3c  +60s   -3.3c [-11.2, +3.3] | settled   +0.3c
+  ('opening leg', 0)                 n 119 w 94 q  8.71 | fill   -0.2c  +30s   +1.3c  +60s   +1.8c [ -1.5, +5.3] | settled   -0.2c
+  ('recovery', 1)                    n   9 w  9 q  0.74 | fill   +0.7c  +30s   +2.8c  +60s   +0.1c [ -5.2, +6.1] | settled   -9.8c
+== price paid below side mid at placement (c)
+  buy 0-1c                           n 428 w 97 q 21.89 | fill   -0.1c  +30s   +0.3c  +60s   +0.8c [ -1.6, +2.9] | settled   +2.2c
+  buy 1-3c                           n   7 w  6 q  0.30 | fill   -0.3c  +30s   +6.9c  +60s  +18.1c [ -3.1,+42.3] | settled  +24.9c
+  completion 0-1c                    n 194 w 76 q  7.77 | fill   +0.6c  +30s   -0.8c  +60s   -2.9c [ -6.5, +0.7] | settled   -3.2c
+  completion 1-3c                    n  28 w 24 q  1.25 | fill   -1.1c  +30s   -3.7c  +60s   -1.8c [ -9.4, +4.9] | settled   +8.7c
+  completion <0 (above mid)          n  29 w 19 q  0.92 | fill   -0.8c  +30s   -5.8c  +60s   -5.1c [-15.4, +5.7] | settled   -4.4c
+  completion >3c                     n 117 w 56 q  5.86 | fill   -0.8c  +30s   -1.8c  +60s   -1.8c [ -7.7, +3.8] | settled   -8.2c
+  recovery 0-1c                      n  16 w 16 q  1.20 | fill   -0.2c  +30s   +1.7c  +60s   +1.4c [ -2.6, +5.7] | settled   -5.7c
+== mid move while resting (m_pre - m_place)
+  buy flat +-1c                      n 444 w 97 q 22.94 | fill   -0.2c  +30s   +0.5c  +60s   +1.2c [ -0.9, +3.1] | settled   +2.3c
+  buy rose >1c                       n   6 w  6 q  0.42 | fill   +4.0c  +30s   -1.1c  +60s   -3.1c [-11.6,+12.5] | settled   -5.8c
+  completion fell 1-5c               n  21 w 19 q  1.12 | fill   -2.4c  +30s   -7.6c  +60s  -10.7c [-21.3, +1.4] | settled  -32.1c
+  completion fell >=5c               n  29 w 20 q  1.38 | fill   +1.7c  +30s   +2.2c  +60s   +4.6c [ -5.8,+12.8] | settled   -4.0c
+  completion flat +-1c               n 273 w 81 q 11.43 | fill   +0.1c  +30s   -1.4c  +60s   -2.0c [ -5.2, +1.1] | settled   -1.5c
+  completion rose >1c                n  45 w 37 q  1.87 | fill   -1.2c  +30s   -2.6c  +60s   -6.0c [-14.1, +2.2] | settled   -3.8c
+== side price level at fill
+  buy 0.0-0.2                        n  36 w 25 q  4.08 | fill   +0.4c  +30s   -1.9c  +60s   -2.8c [ -5.9, +0.1] | settled   -5.0c
+  buy 0.2-0.4                        n  97 w 52 q  5.59 | fill   -0.1c  +30s   +0.7c  +60s   +3.1c [ -2.0, +8.3] | settled   +6.0c
+  buy 0.4-0.6                        n 166 w 72 q  8.71 | fill   -0.5c  +30s   +0.6c  +60s   +0.9c [ -2.7, +4.5] | settled   +1.4c
+  buy 0.6-0.8                        n 101 w 54 q  3.32 | fill   -0.0c  +30s   +1.2c  +60s   +1.4c [ -4.2, +6.8] | settled   +6.6c
+  buy 0.8-1.0                        n  41 w 21 q  0.89 | fill   -0.4c  +30s   +2.1c  +60s   +3.5c [ -1.4, +7.2] | settled   +8.7c
+  completion 0.0-0.2                 n  53 w 27 q  1.45 | fill   +1.3c  +30s   -0.8c  +60s   +0.0c [ -3.5, +4.6] | settled   +1.4c
+  completion 0.2-0.4                 n  94 w 50 q  3.53 | fill   -0.4c  +30s   -2.5c  +60s   -3.7c [ -8.8, +1.6] | settled   -5.0c
+  completion 0.4-0.6                 n 161 w 58 q  7.82 | fill   -0.2c  +30s   -1.5c  +60s   -1.6c [ -6.0, +2.8] | settled   -3.2c
+  completion 0.6-0.8                 n  63 w 39 q  3.56 | fill   +0.1c  +30s   -0.5c  +60s   -3.7c [-12.2, +4.8] | settled  -10.3c
+  completion 0.8-1.0                 n  19 w 19 q  0.95 | fill   +0.3c  +30s   +0.1c  +60s   +1.9c [ -1.9, +6.0] | settled   +6.9c
+########## ALL 1129 fills
+== kind
+  completion                         n 505 w114 q 23.78 | fill   +0.2c  +30s   +0.0c  +60s   +0.0c [ -2.9, +3.0] | settled   -1.8c
+  extension                          n 440 w105 q 20.52 | fill   -0.6c  +30s   -2.6c  +60s   -2.3c [ -4.9, +0.4] | settled   +0.4c
+  neutral                            n   8 w  5 q  0.34 | fill   +0.2c  +30s   +0.3c  +60s   +6.8c [ -1.7,+22.9] | settled  +11.8c
+  opening leg                        n 160 w130 q 11.91 | fill   -0.3c  +30s   +0.6c  +60s   +0.4c [ -2.7, +3.4] | settled   +0.6c
+  recovery                           n  16 w 16 q  1.20 | fill   -0.2c  +30s   +1.7c  +60s   +1.4c [ -2.6, +5.7] | settled   -5.7c
+== kind x minute
+  ('completion', 0)                  n 148 w 86 q  8.94 | fill   +0.2c  +30s   -1.1c  +60s   -1.5c [ -5.2, +2.4] | settled   +0.8c
+  ('completion', 1)                  n 155 w 71 q  6.37 | fill   +0.3c  +30s   +0.6c  +60s   -0.6c [ -5.0, +3.9] | settled   -5.5c
+  ('completion', 2)                  n 107 w 51 q  4.60 | fill   -1.3c  +30s   +0.3c  +60s   +3.0c [ -5.2,+10.9] | settled   -2.9c
+  ('completion', 3)                  n  67 w 35 q  2.70 | fill   -0.0c  +30s   -0.7c  +60s   -1.6c [-10.7, +7.8] | settled   -3.5c
+  ('completion', 4)                  n  28 w 22 q  1.17 | fill   +6.7c  +30s   +6.6c  +60s   +6.6c [ -9.0,+20.9] | settled   +7.4c
+  ('extension', 0)                   n  71 w 57 q  3.32 | fill   -0.9c  +30s   -4.2c  +60s   -2.5c [ -7.7, +2.4] | settled   +1.5c
+  ('extension', 1)                   n 143 w 72 q  6.60 | fill   -1.2c  +30s   -1.6c  +60s   -1.4c [ -4.5, +1.7] | settled   +1.0c

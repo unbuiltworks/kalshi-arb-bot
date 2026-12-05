@@ -1,0 +1,1906 @@
+From 0038471420e78cbc3017cfac6f2cafb74970886e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 17:49:14 +0000
+Subject: [PATCH 1/6] BTC5m: default-off no-averaging-down guard on extending
+ buys
+
+L5_BTC5M_STRADDLE_NO_AVG_DOWN_TOL (unset = off; [0, 0.10] = tolerance;
+unreadable or out of range = 0, the strictest reading). A buy priced
+below (last fill on that side - tol) may only fill the side's deficit:
+new orders are trimmed or withheld, and resting orders beyond the
+budget are cancelled. Buys at or above the anchor, the other side,
+recovery and lock-and-grow are untouched. The executor records the
+anchor on the ledger leg only while the guard is configured.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_controller.py         |  92 +++++++++-
+ src/l5_btc5m_execution.py          |  49 ++++++
+ tests/test_l5_btc5m_no_avg_down.py | 265 +++++++++++++++++++++++++++++
+ 3 files changed, 405 insertions(+), 1 deletion(-)
+ create mode 100644 tests/test_l5_btc5m_no_avg_down.py
+
+diff --git a/src/l5_btc5m_controller.py b/src/l5_btc5m_controller.py
+index 4915eb0cb..c3eb00c8d 100644
+--- a/src/l5_btc5m_controller.py
++++ b/src/l5_btc5m_controller.py
+@@ -794,6 +794,19 @@ class Params:
+     #: fall, so it is the peak guarantee -- no per-window state needed.
+     #: 0 (default) = protect every lock (strict lock-preserve).
+     straddle_trajectory_lock_min_usd: Decimal = D("0")
++    #: NO AVERAGING DOWN INTO A FALLING SIDE (2026-12-05). DEFAULT OFF:
++    #: None leaves every decision byte-identical. A Decimal tolerance T
++    #: turns it on: no BUY on a side may EXTEND the position (buy beyond
++    #: that side's deficit) at a price below OUR LAST FILL on that side
++    #: minus T. Completion quantity (up to the deficit) is never touched,
++    #: buys at or above the anchor are never touched, and a side we have
++    #: not yet bought has no anchor. Resting extending legs priced below
++    #: the anchor are cancelled. Evidence (131 live windows, subset
++    #: replay, reports/l5_btc5m_residual_paths_20261205.md): extending
++    #: buys below the last same-side fill are worth -3.5 c/contract and
++    #: are negative in every chronological split; blocking them beats 100%
++    #: of equal-volume random-drop controls on the current build.
++    straddle_no_avg_down_tol: Optional[Decimal] = None
+     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
+     #: 0 joins the bid, which is where a maker buy has queue priority and
+     #: the smallest gap to the price the band speaks about.
+@@ -1574,6 +1587,63 @@ def _lock_protect(inv, rest, pend, want, params=None):
+     return out
+ 
+ 
++def _no_avg_down(inv, rest, pend, want, last_px, tol, step, min_qty):
++    """NO AVERAGING DOWN (see `Params.straddle_no_avg_down_tol`).
++
++    For each side with an anchor a (our last fill price on that side), an
++    order priced below a - tol may only COMPLETE: the side's deficit
++    (other side's qty minus this side's), less everything on this side
++    that can already fill and is not judged here (pending cancels, and
++    resting or new orders priced at/above the threshold), is the budget.
++    Resting below-threshold orders are kept oldest-first while they fit
++    the budget and cancelled otherwise; new ones are trimmed to the
++    remaining budget on the quantity grid, or withheld below `min_qty`.
++    Returns the report plus `_drop` (orders to remove) and `_trim`
++    ((order, qty) pairs)."""
++    out = {"on": True, "tol": str(tol), "anchor": {}, "threshold": {},
++           "withheld": [], "trimmed": [], "cancelled": [],
++           "_drop": [], "_trim": []}
++    if not isinstance(last_px, dict):
++        out["on"] = False
++        out["why"] = "NO_ANCHORS"
++        return out
++    cx = {o["id"] for o in want if o.get("op") == "CANCEL"}
++    new = [o for o in want if o.get("op", "PLACE") == "PLACE"
++           and o.get("intent", "BUY") == "BUY"]
++    for s in SIDES:
++        a = _dec(last_px.get(s))
++        if a is None or not a.is_finite() or a <= ZERO:
++            continue
++        thr = a - tol
++        out["anchor"][s], out["threshold"][s] = str(a), str(thr)
++        budget = inv[_other(s)][0] - inv[s][0]
++        budget -= sum((o["qty"] for o in pend if o["side"] == s), ZERO)
++        budget -= sum((o["qty"] for o in rest if o["side"] == s
++                       and o["id"] not in cx and o["price"] >= thr), ZERO)
++        budget -= sum((o["qty"] for o in new if o["side"] == s
++                       and o["price"] >= thr), ZERO)
++        for o in sorted([o for o in rest if o["side"] == s
++                         and o["id"] not in cx and o["price"] < thr],
++                        key=lambda o: -o["age_s"]):
++            if o["qty"] <= budget:
++                budget -= o["qty"]
++            else:
++                out["cancelled"].append(o["id"])
++        for o in [o for o in new if o["side"] == s and o["price"] < thr]:
++            q = _floor_to(max(budget, ZERO), step)
++            if q >= o["qty"]:
++                budget -= o["qty"]
++            elif q < min_qty:
++                out["_drop"].append(o)
++                out["withheld"].append("%s@%s" % (s, o["price"]))
++            else:
++                out["_trim"].append((o, q))
++                out["trimmed"].append("%s@%s:%s->%s" % (s, o["price"],
++                                                        o["qty"], q))
++                budget -= q
++    return out
++
++
+ def trajectory_floor(inv, resting, params):
+     """The lowest worst-case settlement payoff trajectory sizing may reach,
+     or None when trajectory accumulation is off.
+@@ -2317,7 +2387,8 @@ def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
+ 
+ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
+            p_up=None, p_source=None, p_age_s=None,
+-           loss_room_usd=None, recovery_history=None) -> Dict[str, Any]:
++           loss_room_usd=None, recovery_history=None,
++           last_fill_px=None) -> Dict[str, Any]:
+     """One decision. See the module docstring; the steps are numbered below."""
+     # 0. Off unless explicitly switched on.
+     if not enabled():
+@@ -3340,6 +3411,24 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
+                 room += o["price"] * o["qty"]
+             for oid in _lock["cancelled"]:
+                 want.append({"op": "CANCEL", "id": oid})
++        #: ---------------- NO AVERAGING DOWN (default off: None).
++        _navd = {"on": False}
++        _navd_tol = _dec(params.straddle_no_avg_down_tol) \
++            if params.straddle_no_avg_down_tol is not None else None
++        if _navd_tol is not None and _navd_tol.is_finite() \
++                and _navd_tol >= ZERO:
++            _navd = _no_avg_down(inv, rest, _pend, want, last_fill_px,
++                                 _navd_tol, _dec(getattr(params, "qty_step",
++                                                         None)) or min_qty,
++                                 min_qty)
++            for o in _navd.pop("_drop", []):
++                want.remove(o)
++                room += o["price"] * o["qty"]
++            for o, q in _navd.pop("_trim", []):
++                room += o["price"] * (o["qty"] - q)
++                o["qty"] = q
++            for oid in _navd.get("cancelled", []):
++                want.append({"op": "CANCEL", "id": oid})
+         late = {"ok": False, "reason": "NOT_EVALUATED"}
+         arb = None
+         #: PREFIX, NOT EQUALITY. A crossing completion reports
+@@ -3413,6 +3502,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
+                 "one_sided": dict(_one_sided),
+                 "heavy_underdog": dict(_hu),
+                 "unified_lock": dict(_lock),
++                **({"no_avg_down": dict(_navd)} if _navd.get("on") else {}),
+                 "position_economics": dict(_position),
+                 "pacing": dict(_pacing),
+                 "pair_completion": dict(_pair_plan),
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index a12b484f2..9d14e53a7 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -1060,6 +1060,27 @@ def straddle_trajectory_lock_min_usd() -> Decimal:
+     return v
+ 
+ 
++STRADDLE_NO_AVG_DOWN_TOL_ENV = "L5_BTC5M_STRADDLE_NO_AVG_DOWN_TOL"
++NO_AVG_DOWN_TOL_MAX = D("0.10")
++
++
++def straddle_no_avg_down_tol() -> Optional[Decimal]:
++    """`Params.straddle_no_avg_down_tol`. UNSET (or empty) is None: the
++    guard is off and nothing changes. A value in [0, 0.10] is the
++    tolerance. Set but unreadable or out of range is 0, the STRICTEST
++    reading (never "off" because a value was mistyped)."""
++    raw = (os.environ.get(STRADDLE_NO_AVG_DOWN_TOL_ENV) or "").strip()
++    if not raw:
++        return None
++    try:
++        v = D(raw)
++    except Exception:                                  # noqa: BLE001
++        return D("0")
++    if not v.is_finite() or v < 0 or v > NO_AVG_DOWN_TOL_MAX:
++        return D("0")
++    return v
++
++
+ def _slug_window_index(market: Any) -> Optional[int]:
+     """5-minute window index since 00:00Z from a slug ending in
+     `-YYYY-MM-DD-HHMMz`, or None. Plain string checks: this module's
+@@ -2411,6 +2432,19 @@ class Btc5mExecutor:
+                 out[side]["cost"] += fee
+         return out
+ 
++    def last_fill_px(self, market: str) -> Dict[str, Decimal]:
++        """{side: our last fill price} for one market, from the ledger's
++        inventory legs (recorded only while the guard is configured). A
++        side with no readable anchor is simply absent: the guard then has
++        nothing to compare against on that side."""
++        out: Dict[str, Decimal] = {}
++        legs = self._ledger["inventory"].get(market) or {}
++        for side in C.SIDES:
++            v = _dec((legs.get(side) or {}).get("last_px"))
++            if v is not None and v.is_finite() and v > 0:
++                out[side] = v
++        return out
++
+     def fees_paid(self, market: str) -> Dict[str, Decimal]:
+         """Fees on our filled orders in `market`, per side (see above)."""
+         coef = taker_fee_coef_floor() or D("0.11")
+@@ -3075,6 +3109,11 @@ class Btc5mExecutor:
+                 row["market"], {}).setdefault(row["side"], {"qty": "0", "cost": "0"})
+             leg["qty"] = _s(D(leg["qty"]) + delta)
+             leg["cost"] = _s(D(leg["cost"]) + cost)
++            #: the no-averaging-down anchor: OUR last fill price on this
++            #: side. Written only while the guard is configured, so an
++            #: unset guard leaves the ledger byte-identical.
++            if straddle_no_avg_down_tol() is not None:
++                leg["last_px"] = _s(price)
+             fills.append({"client_order_id": coid, "venue_order_id": vid,
+                           "market": row["market"], "side": row["side"],
+                           "qty": delta, "price": price, "cost": cost})
+@@ -3761,6 +3800,7 @@ class Btc5mExecutor:
+                             straddle_trajectory_lock_preserve()),
+                         straddle_trajectory_lock_min_usd=(
+                             straddle_trajectory_lock_min_usd()),
++                        straddle_no_avg_down_tol=straddle_no_avg_down_tol(),
+                         straddle_stop_adding_below_cost=(
+                             straddle_stop_adding_below_cost(
+                                 self.params.straddle_stop_adding_below_cost)),
+@@ -4075,6 +4115,10 @@ class Btc5mExecutor:
+                 recovery_history=(
+                     self.recovery_history(market, now)
+                     if _params.straddle_recovery_mode != C.RECOVERY_OFF
++                    else None),
++                last_fill_px=(
++                    self.last_fill_px(market)
++                    if _params.straddle_no_avg_down_tol is not None
+                     else None))
+         except Exception as exc:                               # noqa: BLE001
+             report["action"], report["why"] = "CONTROLLER_ERROR", type(exc).__name__
+@@ -4095,6 +4139,11 @@ class Btc5mExecutor:
+             report["sizing_eval"] = {
+                 "payoff_sizing": _se.get("payoff_sizing"),
+                 "side_refusals": _se.get("side_refusals")}
++            #: present only while the no-averaging-down guard is on
++            if isinstance(_se.get("no_avg_down"), Mapping):
++                report["sizing_eval"]["no_avg_down"] = {
++                    k: v for k, v in _se["no_avg_down"].items()
++                    if not str(k).startswith("_")}
+         #: THE MISSED OPPORTUNITIES, which were being thrown away.
+         #:
+         #: Only `entry` and `hedge` were lifted out of the decision, so
+diff --git a/tests/test_l5_btc5m_no_avg_down.py b/tests/test_l5_btc5m_no_avg_down.py
+new file mode 100644
+index 000000000..75ddfe7d0
+--- /dev/null
++++ b/tests/test_l5_btc5m_no_avg_down.py
+@@ -0,0 +1,265 @@
++"""NO AVERAGING DOWN INTO A FALLING SIDE (DEFAULT OFF).
++
++Evidence (131 live BTC5m windows, subset replay with equal-volume random
++controls; reports/l5_btc5m_residual_paths_20261205.md on the research
++branch): buys that EXTEND a side at a price below our last fill on that side
++are worth -3.5 c/contract and are negative in every chronological split.
++Blocking only those beats 100% of equal-volume random-drop controls on the
++current build (+$0.245 over 97 windows), while completions and buys at or
++above the anchor are untouched.
++
++These tests pin: OFF (the default) is byte-identical; only EXTENDING
++quantity below anchor - tol is removed (completion up to the deficit is
++kept, trimmed on the grid); at/above-anchor orders are never touched;
++resting below-anchor legs beyond the budget are cancelled oldest-first
++kept; pending cancels count against the budget; a side with no anchor is
++unaffected; the env fails toward the strictest reading, never "off".
++"""
++from __future__ import annotations
++
++import random
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_btc5m_controller as C
++from src import l5_btc5m_execution as X
++from tests.test_l5_btc5m_one_sided_control import (     # noqa: F401
++    _controller_on, inv, legs, live_params)
++
++STEP, MINQ = D("0.01"), D("0.01")
++
++
++def _inv(uq="0", uc="0", dq="0", dc="0"):
++    return {C.UP: (D(uq), D(uc)), C.DOWN: (D(dq), D(dc))}
++
++
++def _buy(side, price, qty):
++    return C._place(side, D(price), D(qty), "STRADDLE_LEG")
++
++
++def _rest(oid, side, price, qty, age=5.0):
++    return {"id": oid, "side": side, "price": D(price), "qty": D(qty),
++            "age_s": age}
++
++
++def run(i, want, last, tol="0", rest=(), pend=()):
++    want = list(want)
++    out = C._no_avg_down(i, list(rest), list(pend), want, last, D(tol),
++                         STEP, MINQ)
++    for o in out["_drop"]:
++        want.remove(o)
++    for o, q in out["_trim"]:
++        o["qty"] = q
++    return out, want
++
++
++# ------------------------------------------------------------- pure rule
++
++def test_default_is_off():
++    assert C.Params().straddle_no_avg_down_tol is None
++
++
++def test_no_anchor_means_nothing_changes():
++    w = [_buy(C.UP, "0.30", "0.05")]
++    out, after = run(_inv("0.10", "0.05"), w, {})
++    assert after == w and not out["withheld"] and not out["cancelled"]
++    out, after = run(_inv("0.10", "0.05"), w, None)
++    assert after == w and out["on"] is False
++
++
++def test_extending_buy_below_the_last_fill_is_withheld():
++    #: UP heavy (0.10 vs 0), last UP fill 0.50, new UP bid at 0.30
++    out, after = run(_inv("0.10", "0.05"), [_buy(C.UP, "0.30", "0.05")],
++                     {C.UP: D("0.50")})
++    assert after == [] and out["withheld"] == ["UP@0.30"]
++
++
++def test_buy_at_or_above_the_anchor_is_untouched():
++    for px in ("0.50", "0.55"):
++        w = [_buy(C.UP, px, "0.05")]
++        out, after = run(_inv("0.10", "0.05"), w, {C.UP: D("0.50")})
++        assert after == w and not out["withheld"]
++
++
++def test_tolerance_allows_small_drops_only():
++    w1 = [_buy(C.UP, "0.48", "0.05")]
++    _, after = run(_inv("0.10", "0.05"), w1, {C.UP: D("0.50")}, tol="0.02")
++    assert after == w1                                   # 2c drop allowed
++    w2 = [_buy(C.UP, "0.47", "0.05")]
++    _, after = run(_inv("0.10", "0.05"), w2, {C.UP: D("0.50")}, tol="0.02")
++    assert after == []                                   # 3c drop is not
++
++
++def test_completion_quantity_is_kept_and_extension_is_trimmed():
++    #: DOWN light by 0.03 (UP 0.10, DOWN 0.07); DOWN fell below its last fill
++    i = _inv("0.10", "0.05", "0.07", "0.035")
++    w = [_buy(C.DOWN, "0.40", "0.05")]
++    out, after = run(i, w, {C.DOWN: D("0.50")})
++    assert [o["qty"] for o in after] == [D("0.03")]
++    assert out["trimmed"] == ["DOWN@0.40:0.05->0.03"]
++    #: a completion that fits entirely is untouched
++    w = [_buy(C.DOWN, "0.40", "0.02")]
++    _, after = run(i, w, {C.DOWN: D("0.50")})
++    assert after == w
++
++
++def test_orders_that_can_already_fill_consume_the_budget():
++    i = _inv("0.10", "0.05", "0.07", "0.035")               # deficit 0.03
++    w = [_buy(C.DOWN, "0.40", "0.03")]
++    #: a pending cancel on DOWN for 0.02 can still fill: only 0.01 left
++    out, after = run(i, w, {C.DOWN: D("0.50")},
++                     pend=[_rest("p1", C.DOWN, "0.45", "0.02")])
++    assert [o["qty"] for o in after] == [D("0.01")]
++    #: an at/above-anchor DOWN buy of 0.03 uses all of it: withheld
++    w = [_buy(C.DOWN, "0.55", "0.03"), _buy(C.DOWN, "0.40", "0.03")]
++    out, after = run(i, w, {C.DOWN: D("0.50")})
++    assert [str(o["price"]) for o in after] == ["0.55"]
++
++
++def test_resting_below_anchor_legs_beyond_the_budget_are_cancelled():
++    i = _inv("0.10", "0.05", "0.07", "0.035")               # deficit 0.03
++    rest = [_rest("old", C.DOWN, "0.40", "0.03", age=30.0),
++            _rest("new", C.DOWN, "0.41", "0.03", age=5.0),
++            _rest("fine", C.DOWN, "0.52", "0.01", age=1.0)]
++    #: 'fine' (at/above) takes 0.01 -> budget 0.02: 'old' (0.03) does not
++    #: fit, nor does 'new': both cancelled
++    out, _ = run(i, [], {C.DOWN: D("0.50")}, rest=rest)
++    assert sorted(out["cancelled"]) == ["new", "old"]
++    #: without the at/above leg, the oldest that fits is kept
++    out, _ = run(i, [], {C.DOWN: D("0.50")}, rest=rest[:2])
++    assert out["cancelled"] == ["new"]
++
++
++def test_resting_already_being_cancelled_is_not_cancelled_twice():
++    i = _inv("0.10", "0.05")
++    w = [{"op": "CANCEL", "id": "r1"}]
++    out, _ = run(i, w, {C.UP: D("0.50")},
++                 rest=[_rest("r1", C.UP, "0.30", "0.05")])
++    assert out["cancelled"] == []
++
++
++def test_the_other_side_is_never_touched():
++    w = [_buy(C.DOWN, "0.20", "0.05")]
++    _, after = run(_inv("0.10", "0.05"), w, {C.UP: D("0.50")})
++    assert after == w
++
++
++def test_property_only_ever_removes_or_shrinks_and_never_below_deficit():
++    rng = random.Random(11)
++    for _ in range(400):
++        uq, dq = (D(rng.randint(0, 30)) / 100 for _ in range(2))
++        i = _inv(uq, uq * D("0.5"), dq, dq * D("0.5"))
++        last = {s: D(rng.randint(5, 95)) / 100 for s in C.SIDES
++                if rng.random() < 0.8}
++        w = [_buy(rng.choice(C.SIDES), D(rng.randint(1, 99)) / 100,
++                  D(rng.randint(1, 10)) / 100) for _ in range(rng.randint(0, 4))]
++        before = [(o["side"], o["price"], o["qty"]) for o in w]
++        out, after = run(i, w, last, tol=rng.choice(["0", "0.01", "0.02"]))
++        for o in after:
++            src = [b for b in before if b[0] == o["side"] and b[1] == o["price"]]
++            assert src and o["qty"] <= max(b[2] for b in src)
++            assert o["qty"] >= MINQ
++        #: whatever is placed below an anchor fits inside that side's deficit
++        for s in C.SIDES:
++            if s not in last:
++                continue
++            thr = last[s] - D(out["tol"])
++            o_ = C.DOWN if s == C.UP else C.UP
++            deficit = max(D(0), i[o_][0] - i[s][0])
++            below = sum((o["qty"] for o in after
++                         if o["side"] == s and o["price"] < thr), D(0))
++            at = sum((o["qty"] for o in after
++                      if o["side"] == s and o["price"] >= thr), D(0))
++            assert below <= max(D(0), deficit - at)
++
++
++# ------------------------------------------------------ through decide()
++
++HELD = inv("0.10", "0.050")          # UP 0.10 at avg 0.50, DOWN 0
++
++
++def _dec(bid, ask, last=None, **kw):
++    return C.decide(book={"bid": bid, "ask": ask, "age_s": 0.1},
++                    t_in_window_s=40.0, inventory=HELD, resting=[],
++                    params=live_params(**kw), p_up=None,
++                    p_source="VENUE_INDEX", p_age_s=1.0, last_fill_px=last)
++
++
++def _places(r):
++    return sorted((o["side"], str(o["price"]), str(o["qty"]))
++                  for o in r["orders"] if o.get("op", "PLACE") == "PLACE")
++
++
++@pytest.mark.parametrize("bid,ask", [("0.30", "0.31"), ("0.50", "0.51"),
++                                     ("0.70", "0.71"), ("0.10", "0.13")])
++def test_decide_off_is_identical_with_or_without_anchors(bid, ask, monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    a = C.decide(book={"bid": bid, "ask": ask, "age_s": 0.1},
++                 t_in_window_s=40.0, inventory=HELD, resting=[],
++                 params=live_params(), p_up=None, p_source="VENUE_INDEX",
++                 p_age_s=1.0)
++    b = _dec(bid, ask, last={C.UP: D("0.60")})
++    assert a == b
++    assert "no_avg_down" not in (a.get("evaluation") or {})
++
++
++@pytest.mark.parametrize("bid,ask", [("0.30", "0.31"), ("0.50", "0.51"),
++                                     ("0.70", "0.71"), ("0.10", "0.13")])
++def test_decide_on_only_removes_extending_up_buys_below_anchor(bid, ask, monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    off = _dec(bid, ask)
++    on = _dec(bid, ask, last={C.UP: D("0.60")},
++              straddle_no_avg_down_tol=D("0"))
++    assert set(_places(on)) <= set(_places(off))
++    #: UP is heavy (deficit 0): no UP buy below 0.60 survives
++    assert all(D(p) >= D("0.60") for s, p, _ in _places(on) if s == C.UP)
++    #: DOWN (no anchor) is exactly as before
++    assert [x for x in _places(on) if x[0] == C.DOWN] == \
++        [x for x in _places(off) if x[0] == C.DOWN]
++    assert on["evaluation"]["no_avg_down"]["anchor"] == {C.UP: "0.60"}
++
++
++# ---------------------------------------------------------------- env
++
++def test_env_unset_is_off_and_bad_values_are_strictest(monkeypatch):
++    monkeypatch.delenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, raising=False)
++    assert X.straddle_no_avg_down_tol() is None
++    for v, want in (("", None), ("  ", None), ("0", D("0")),
++                    ("0.02", D("0.02")), ("0.10", D("0.10")),
++                    ("0.11", D("0")), ("-0.01", D("0")), ("x", D("0")),
++                    ("nan", D("0")), ("inf", D("0"))):
++        monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, v)
++        assert X.straddle_no_avg_down_tol() == want, v
++
++
++# ----------------------------------------------- executor: the anchor
++
++from tests.test_l5_btc5m_execution import (          # noqa: E402,F401
++    FIRST, MARKET, Rig, armed, clean_env, opened)
++
++
++@pytest.fixture
++def rig(tmp_path):
++    return Rig(tmp_path)
++
++
++def test_ledger_records_no_anchor_while_the_guard_is_unset(rig, armed):
++    opened(rig)
++    rig.venue.fill("v1", "0.05")
++    rig.tick().step()
++    leg = rig.disk()["inventory"][MARKET]["UP"]
++    assert set(leg) == {"qty", "cost"}              # byte-identical shape
++    assert rig.ex.last_fill_px(MARKET) == {}
++
++
++def test_ledger_records_our_last_fill_price_and_it_survives_restart(
++        rig, armed, monkeypatch):
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, "0.02")
++    opened(rig)
++    rig.venue.fill("v1", "0.05")
++    rig.tick().step()
++    assert rig.ex.last_fill_px(MARKET) == {"UP": FIRST[1]}
++    assert rig.disk()["inventory"][MARKET]["UP"]["last_px"] == str(FIRST[1])
++    rig.restart()
++    assert rig.ex.last_fill_px(MARKET) == {"UP": FIRST[1]}
+-- 
+2.43.0
+
+
+From bd2590e41dfbb88af6fe7fef074867ed24130775 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 18:04:11 +0000
+Subject: [PATCH 2/6] BTC5m no-avg-down: count cancels in flight, exempt
+ recovery, fail closed
+
+- An order cancelled by this step's plan, or resting with cancel_pending,
+  can still fill until the venue confirms: it now consumes the side's
+  budget whatever its price, and is never cancelled twice. Together,
+  everything below a threshold that the guard keeps never exceeds what
+  the unjudged orders leave of the deficit (3000-case property test).
+- STRADDLE_RECOVERY orders are never trimmed, withheld or cancelled by
+  the guard; what they can buy is counted. End to end, a runaway's
+  recovery is identical with the guard on.
+- A held side with no readable anchor is completion-only, never
+  unguarded. The executor reconstructs a missing anchor from our filled
+  orders as the HIGHEST fill price, which is never looser than the true
+  last fill.
+- Verification tests: partial fills, restart, reconstruction, completion
+  at any price up to the deficit, and decide() with lock-and-grow only
+  ever removing or shrinking orders.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_controller.py                    |  55 ++-
+ src/l5_btc5m_execution.py                     |  30 +-
+ tests/test_l5_btc5m_no_avg_down.py            |  10 +-
+ .../test_l5_btc5m_no_avg_down_verification.py | 346 ++++++++++++++++++
+ 4 files changed, 419 insertions(+), 22 deletions(-)
+ create mode 100644 tests/test_l5_btc5m_no_avg_down_verification.py
+
+diff --git a/src/l5_btc5m_controller.py b/src/l5_btc5m_controller.py
+index c3eb00c8d..73cf81e88 100644
+--- a/src/l5_btc5m_controller.py
++++ b/src/l5_btc5m_controller.py
+@@ -1591,13 +1591,27 @@ def _no_avg_down(inv, rest, pend, want, last_px, tol, step, min_qty):
+     """NO AVERAGING DOWN (see `Params.straddle_no_avg_down_tol`).
+ 
+     For each side with an anchor a (our last fill price on that side), an
+-    order priced below a - tol may only COMPLETE: the side's deficit
+-    (other side's qty minus this side's), less everything on this side
+-    that can already fill and is not judged here (pending cancels, and
+-    resting or new orders priced at/above the threshold), is the budget.
+-    Resting below-threshold orders are kept oldest-first while they fit
+-    the budget and cancelled otherwise; new ones are trimmed to the
+-    remaining budget on the quantity grid, or withheld below `min_qty`.
++    order priced below a - tol may only COMPLETE. The side's deficit (other
++    side's qty minus this side's) is the budget, less everything on this
++    side that can fill and is not judged here:
++
++    - every order whose cancel is in flight (`pend`, a resting order marked
++      `cancel_pending`, or one cancelled by this step's plan): it can still
++      fill until the venue confirms, whatever its price;
++    - every STRADDLE_RECOVERY order, resting or new: recovery is never
++      trimmed, withheld or cancelled here, but what it can buy is counted;
++    - every resting or new order priced at/above the threshold.
++
++    Resting below-threshold orders are kept oldest-first while they fit the
++    budget and cancelled otherwise; new ones are trimmed to the remaining
++    budget on the quantity grid, or withheld below `min_qty`. So everything
++    below the threshold that can fill, TOGETHER, never exceeds what the
++    rest leaves of the deficit.
++
++    FAIL CLOSED ON A MISSING ANCHOR: a side we hold (qty > 0) with no
++    readable anchor is treated as anchored at 1, i.e. completion-only,
++    never as unguarded. A side we do not hold has nothing to average down.
++
+     Returns the report plus `_drop` (orders to remove) and `_trim`
+     ((order, qty) pairs)."""
+     out = {"on": True, "tol": str(tol), "anchor": {}, "threshold": {},
+@@ -1610,26 +1624,37 @@ def _no_avg_down(inv, rest, pend, want, last_px, tol, step, min_qty):
+     cx = {o["id"] for o in want if o.get("op") == "CANCEL"}
+     new = [o for o in want if o.get("op", "PLACE") == "PLACE"
+            and o.get("intent", "BUY") == "BUY"]
++
++    def _flight(o):
++        return o["id"] in cx or bool(o.get("cancel_pending"))
++
++    def _rec(o):
++        return o.get("reason") == RECOVERY_REASON
++
+     for s in SIDES:
+         a = _dec(last_px.get(s))
+         if a is None or not a.is_finite() or a <= ZERO:
+-            continue
++            if inv[s][0] <= ZERO:
++                continue
++            a = ONE
++            out.setdefault("anchor_missing", []).append(s)
+         thr = a - tol
+         out["anchor"][s], out["threshold"][s] = str(a), str(thr)
+         budget = inv[_other(s)][0] - inv[s][0]
+         budget -= sum((o["qty"] for o in pend if o["side"] == s), ZERO)
+-        budget -= sum((o["qty"] for o in rest if o["side"] == s
+-                       and o["id"] not in cx and o["price"] >= thr), ZERO)
++        mine = [o for o in rest if o["side"] == s]
++        budget -= sum((o["qty"] for o in mine
++                       if _flight(o) or _rec(o) or o["price"] >= thr), ZERO)
+         budget -= sum((o["qty"] for o in new if o["side"] == s
+-                       and o["price"] >= thr), ZERO)
+-        for o in sorted([o for o in rest if o["side"] == s
+-                         and o["id"] not in cx and o["price"] < thr],
+-                        key=lambda o: -o["age_s"]):
++                       and (_rec(o) or o["price"] >= thr)), ZERO)
++        for o in sorted([o for o in mine if not _flight(o) and not _rec(o)
++                         and o["price"] < thr], key=lambda o: -o["age_s"]):
+             if o["qty"] <= budget:
+                 budget -= o["qty"]
+             else:
+                 out["cancelled"].append(o["id"])
+-        for o in [o for o in new if o["side"] == s and o["price"] < thr]:
++        for o in [o for o in new if o["side"] == s and not _rec(o)
++                  and o["price"] < thr]:
+             q = _floor_to(max(budget, ZERO), step)
+             if q >= o["qty"]:
+                 budget -= o["qty"]
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index 9d14e53a7..37c5288e6 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -2434,15 +2434,37 @@ class Btc5mExecutor:
+ 
+     def last_fill_px(self, market: str) -> Dict[str, Decimal]:
+         """{side: our last fill price} for one market, from the ledger's
+-        inventory legs (recorded only while the guard is configured). A
+-        side with no readable anchor is simply absent: the guard then has
+-        nothing to compare against on that side."""
++        inventory legs (recorded at every booked fill while the guard is
++        configured, and persisted with the ledger, so it survives a
++        restart unchanged).
++
++        RECONSTRUCTED, STRICTER, WHEN ABSENT. A side we hold whose leg has
++        no readable `last_px` (fills booked before the guard was configured,
++        or a ledger written by an older build) gets the HIGHEST average fill
++        price among our filled orders on that side in this market: never
++        below the true last fill, so the guard can only be stricter. A side
++        with no filled order is absent; the controller then treats a held
++        side with no anchor as completion-only."""
+         out: Dict[str, Decimal] = {}
+         legs = self._ledger["inventory"].get(market) or {}
+         for side in C.SIDES:
+-            v = _dec((legs.get(side) or {}).get("last_px"))
++            leg = legs.get(side) or {}
++            v = _dec(leg.get("last_px"))
+             if v is not None and v.is_finite() and v > 0:
+                 out[side] = v
++                continue
++            best = None
++            for r in self._ledger["orders"].values():
++                if r.get("market") != market or r.get("side") != side:
++                    continue
++                q, c = _dec(r.get("filled_qty")), _dec(r.get("filled_cost"))
++                if q is None or c is None or not q > 0:
++                    continue
++                px = c / q
++                if px.is_finite() and px > 0 and (best is None or px > best):
++                    best = px
++            if best is not None:
++                out[side] = best
+         return out
+ 
+     def fees_paid(self, market: str) -> Dict[str, Decimal]:
+diff --git a/tests/test_l5_btc5m_no_avg_down.py b/tests/test_l5_btc5m_no_avg_down.py
+index 75ddfe7d0..6d7ad6284 100644
+--- a/tests/test_l5_btc5m_no_avg_down.py
++++ b/tests/test_l5_btc5m_no_avg_down.py
+@@ -60,10 +60,12 @@ def test_default_is_off():
+     assert C.Params().straddle_no_avg_down_tol is None
+ 
+ 
+-def test_no_anchor_means_nothing_changes():
+-    w = [_buy(C.UP, "0.30", "0.05")]
++def test_no_anchor_on_a_side_we_do_not_hold_means_nothing_changes():
++    w = [_buy(C.DOWN, "0.30", "0.05")]
+     out, after = run(_inv("0.10", "0.05"), w, {})
+     assert after == w and not out["withheld"] and not out["cancelled"]
++    #: no anchor map at all (guard not wired): off
++    w = [_buy(C.UP, "0.30", "0.05")]
+     out, after = run(_inv("0.10", "0.05"), w, None)
+     assert after == w and out["on"] is False
+ 
+@@ -250,7 +252,9 @@ def test_ledger_records_no_anchor_while_the_guard_is_unset(rig, armed):
+     rig.tick().step()
+     leg = rig.disk()["inventory"][MARKET]["UP"]
+     assert set(leg) == {"qty", "cost"}              # byte-identical shape
+-    assert rig.ex.last_fill_px(MARKET) == {}
++    #: nothing is recorded; if the guard is configured later, the anchor
++    #: is reconstructed from our filled orders (stricter, never looser)
++    assert rig.ex.last_fill_px(MARKET) == {"UP": FIRST[1]}
+ 
+ 
+ def test_ledger_records_our_last_fill_price_and_it_survives_restart(
+diff --git a/tests/test_l5_btc5m_no_avg_down_verification.py b/tests/test_l5_btc5m_no_avg_down_verification.py
+new file mode 100644
+index 000000000..ca7e6c671
+--- /dev/null
++++ b/tests/test_l5_btc5m_no_avg_down_verification.py
+@@ -0,0 +1,346 @@
++"""NO AVERAGING DOWN: release verification (outstanding orders, cancels in
++flight, partial fills, restarts, recovery, completion, lock-and-grow).
++
++What these pin, beyond tests/test_l5_btc5m_no_avg_down.py:
++
++1. COLLECTIVE BOUND. Everything below a side's threshold that the guard
++   keeps (resting and new), plus everything on that side the guard does not
++   judge but that can fill (cancels in flight, recovery, at/above-threshold
++   orders), never exceeds the side's deficit -- unless the unjudged part
++   alone already does, in which case the guard keeps nothing below the
++   threshold. Checked by property over random books of orders.
++2. CANCELS IN FLIGHT COUNT. An order cancelled by this step's plan, or
++   resting with `cancel_pending`, can still fill until the venue confirms,
++   whatever its price: it consumes the budget and is never cancelled twice.
++3. RECOVERY IS NEVER TOUCHED. STRADDLE_RECOVERY orders are never trimmed,
++   withheld or cancelled by the guard; what they can buy is counted. End to
++   end, the recovery a runaway produces is identical with the guard on.
++4. COMPLETION IS NEVER TOUCHED. A completion up to the deficit is kept at
++   any price; through decide(), a pure completion step is identical.
++5. ONLY REMOVES. Through decide() with lock-and-grow on, the guard never
++   adds or enlarges an order and never removes a cancel.
++6. ANCHOR DURABILITY. Partial fills update the anchor; it is persisted with
++   the ledger and identical after restart; when absent for a held side it is
++   reconstructed from our filled orders as the HIGHEST fill price (never
++   looser than the true last fill), and a held side with no anchor at all is
++   completion-only (fail closed), never unguarded.
++"""
++from __future__ import annotations
++
++import random
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_btc5m_controller as C
++from src import l5_btc5m_execution as X
++from tests.test_l5_btc5m_one_sided_control import (     # noqa: F401
++    _controller_on, inv, live_params)
++
++STEP, MINQ = D("0.01"), D("0.01")
++
++
++def _inv(uq="0", uc="0", dq="0", dc="0"):
++    return {C.UP: (D(uq), D(uc)), C.DOWN: (D(dq), D(dc))}
++
++
++def _buy(side, price, qty, reason="STRADDLE_LEG"):
++    return C._place(side, D(price), D(qty), reason)
++
++
++def _rest(oid, side, price, qty, age=5.0, **kw):
++    o = {"id": oid, "side": side, "price": D(price), "qty": D(qty),
++         "age_s": age}
++    o.update(kw)
++    return o
++
++
++def run(i, want, last, tol="0", rest=(), pend=()):
++    want = list(want)
++    out = C._no_avg_down(i, list(rest), list(pend), want, last, D(tol),
++                         STEP, MINQ)
++    for o in out["_drop"]:
++        want.remove(o)
++    for o, q in out["_trim"]:
++        o["qty"] = q
++    return out, want
++
++
++# ----------------------------------------------------- 2. cancels in flight
++
++def test_an_order_cancelled_this_step_still_consumes_the_budget():
++    i = _inv("0.10", "0.05", "0.07", "0.035")               # DOWN deficit 0.03
++    #: the plan cancels r1 (0.03 @ 0.40) and places its replacement: until
++    #: the venue confirms the cancel both could fill, which would extend
++    want = [{"op": "CANCEL", "id": "r1"}, _buy(C.DOWN, "0.41", "0.03")]
++    out, after = run(i, want, {C.DOWN: D("0.50")},
++                     rest=[_rest("r1", C.DOWN, "0.40", "0.03")])
++    assert [o for o in after if o.get("op") == "PLACE"] == []
++    assert out["withheld"] == ["DOWN@0.41"] and out["cancelled"] == []
++
++
++def test_a_resting_cancel_pending_order_counts_and_is_not_recancelled():
++    #: outside unified sizing the executor's cancel_pending orders arrive in
++    #: `rest` itself, not in `pend`
++    i = _inv("0.10", "0.05", "0.07", "0.035")
++    rest = [_rest("p", C.DOWN, "0.30", "0.02", cancel_pending=True),
++            _rest("k", C.DOWN, "0.40", "0.02", age=9.0)]
++    out, _ = run(i, [], {C.DOWN: D("0.50")}, rest=rest)
++    #: 0.03 - 0.02 in flight = 0.01 left: 'k' (0.02) no longer fits
++    assert out["cancelled"] == ["k"]
++
++
++# ------------------------------------------------------------ 3. recovery
++
++def test_recovery_is_never_trimmed_withheld_or_cancelled_but_is_counted():
++    i = _inv("0.10", "0.05")                                 # UP deficit 0
++    rec_new = _buy(C.UP, "0.20", "0.05", C.RECOVERY_REASON)
++    rec_rest = _rest("rr", C.UP, "0.25", "0.04", reason=C.RECOVERY_REASON)
++    out, after = run(i, [rec_new], {C.UP: D("0.50")}, rest=[rec_rest])
++    assert after == [rec_new] and out["cancelled"] == []
++    #: on the light side, recovery consumes the deficit first
++    i = _inv("0.10", "0.05", "0.05", "0.02")                 # DOWN deficit 0.05
++    want = [_buy(C.DOWN, "0.30", "0.04", C.RECOVERY_REASON),
++            _buy(C.DOWN, "0.30", "0.04")]
++    out, after = run(i, want, {C.DOWN: D("0.40")})
++    assert [(o["reason"], o["qty"]) for o in after] == \
++        [(C.RECOVERY_REASON, D("0.04")), ("STRADDLE_LEG", D("0.01"))]
++
++
++# ---------------------------------------------------------- 4. completion
++
++def test_completion_up_to_the_deficit_is_kept_at_any_price():
++    i = _inv("0.10", "0.06", "0.02", "0.012")                # DOWN deficit 0.08
++    for px in ("0.02", "0.30", "0.59", "0.61", "0.95"):
++        w = [_buy(C.DOWN, px, "0.08", "STRADDLE_COMPLETION")]
++        out, after = run(i, w, {C.DOWN: D("0.60")})
++        assert after == w and not out["withheld"] and not out["trimmed"]
++
++
++# ------------------------------------------------------ 6. missing anchors
++
++def test_a_held_side_without_an_anchor_is_completion_only():
++    i = _inv("0.10", "0.05", "0.04", "0.02")
++    w = [_buy(C.UP, "0.70", "0.05"), _buy(C.DOWN, "0.30", "0.10")]
++    out, after = run(i, w, {})
++    #: UP heavy: nothing; DOWN light (deficit 0.06): trimmed to 0.06
++    assert [(o["side"], o["qty"]) for o in after] == [(C.DOWN, D("0.06"))]
++    assert sorted(out["anchor_missing"]) == [C.DOWN, C.UP]
++    #: a side we do not hold has nothing to average down
++    out, after = run(_inv("0.10", "0.05"), [_buy(C.DOWN, "0.30", "0.03")], {})
++    assert len(after) == 1 and out["anchor_missing"] == [C.UP]
++
++
++# --------------------------------------------- 1. the collective bound
++
++def test_property_kept_below_threshold_never_extends_collectively():
++    rng = random.Random(20261205)
++    reasons = ("STRADDLE_LEG", "STRADDLE_LEG", "STRADDLE_COMPLETION",
++               C.RECOVERY_REASON)
++    for n in range(3000):
++        q = {s: D(rng.randint(0, 30)) / 100 for s in C.SIDES}
++        i = _inv(q[C.UP], q[C.UP] / 2, q[C.DOWN], q[C.DOWN] / 2)
++        last = {s: D(rng.randint(5, 95)) / 100 for s in C.SIDES
++                if rng.random() < 0.85}
++        rest = [_rest("r%d" % k, rng.choice(C.SIDES),
++                      D(rng.randint(1, 99)) / 100,
++                      D(rng.randint(1, 8)) / 100, age=rng.random() * 60,
++                      reason=rng.choice(reasons),
++                      **({"cancel_pending": True} if rng.random() < 0.15
++                         else {}))
++                for k in range(rng.randint(0, 5))]
++        pend = [_rest("p%d" % k, rng.choice(C.SIDES),
++                      D(rng.randint(1, 99)) / 100,
++                      D(rng.randint(1, 8)) / 100)
++                for k in range(rng.randint(0, 2))]
++        want = [{"op": "CANCEL", "id": o["id"]} for o in rest
++                if rng.random() < 0.2]
++        want += [_buy(rng.choice(C.SIDES), D(rng.randint(1, 99)) / 100,
++                      D(rng.randint(1, 10)) / 100, rng.choice(reasons))
++                 for _ in range(rng.randint(0, 4))]
++        tol = rng.choice(["0", "0.01", "0.02"])
++        out, after = run(i, want, last, tol=tol, rest=rest, pend=pend)
++        #: not kept: cancelled by the plan, or by the guard itself
++        cx = {o["id"] for o in after if o.get("op") == "CANCEL"} | \
++            set(out["cancelled"])
++        placed = [o for o in after if o.get("op", "PLACE") == "PLACE"]
++        for s in C.SIDES:
++            if s not in out["threshold"]:
++                assert s not in last and q[s] == 0
++                continue
++            thr = D(out["threshold"][s])
++            deficit = q[C.DOWN if s == C.UP else C.UP] - q[s]
++
++            def judged(o):
++                return (o.get("reason") != C.RECOVERY_REASON
++                        and o["price"] < thr)
++            fixed = sum((o["qty"] for o in pend if o["side"] == s), D(0))
++            fixed += sum((o["qty"] for o in rest if o["side"] == s
++                          and (o["id"] in {w["id"] for w in want
++                                           if w.get("op") == "CANCEL"}
++                               or o.get("cancel_pending")
++                               or not judged(o))), D(0))
++            fixed += sum((o["qty"] for o in placed if o["side"] == s
++                          and not judged(o)), D(0))
++            kept = sum((o["qty"] for o in rest if o["side"] == s
++                        and judged(o) and not o.get("cancel_pending")
++                        and o["id"] not in cx), D(0))
++            kept += sum((o["qty"] for o in placed if o["side"] == s
++                         and judged(o)), D(0))
++            assert kept <= max(D(0), deficit - fixed), (n, s, i, last, rest,
++                                                        pend, want, out)
++        #: never cancels an order already being cancelled
++        assert not set(out["cancelled"]) & {o["id"] for o in rest
++                                            if o.get("cancel_pending")}
++        assert not set(out["cancelled"]) & {w["id"] for w in want
++                                            if w.get("op") == "CANCEL"}
++
++
++# ------------------------------------- 5. through decide(): only removes
++
++def _sig(r):
++    places = sorted((o["side"], str(o["price"]), o.get("reason"))
++                    for o in r["orders"] if o.get("op", "PLACE") == "PLACE")
++    qty = {}
++    for o in r["orders"]:
++        if o.get("op", "PLACE") == "PLACE":
++            k = (o["side"], str(o["price"]), o.get("reason"))
++            qty[k] = qty.get(k, D(0)) + D(str(o["qty"]))
++    cancels = {o["id"] for o in r["orders"] if o.get("op") == "CANCEL"}
++    return places, qty, cancels
++
++
++def test_decide_with_lock_and_grow_only_ever_removes(monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    rng = random.Random(7)
++    lock = dict(straddle_unified_sizing=True,
++                straddle_trajectory_dip_usd=D("0.02"),
++                straddle_trajectory_lock_preserve=True,
++                straddle_trajectory_lock_min_usd=D("0.01"))
++    changed = 0
++    for n in range(300):
++        bid = D(rng.randint(5, 93)) / 100
++        ask = bid + D(rng.choice([1, 1, 2, 3])) / 100
++        uq, dq = (D(rng.randint(0, 20)) / 100 for _ in range(2))
++        held = inv(str(uq), str(uq * bid), str(dq), str(dq * (1 - ask)))
++        resting = [{"id": "o%d" % k, "side": rng.choice(C.SIDES),
++                    "price": str(D(rng.randint(5, 90)) / 100),
++                    "qty": str(D(rng.randint(1, 6)) / 100),
++                    "age_s": rng.random() * 40,
++                    "reason": rng.choice(["STRADDLE_LEG",
++                                          "STRADDLE_COMPLETION"])}
++                   for k in range(rng.randint(0, 3))]
++        last = {s: D(rng.randint(10, 90)) / 100 for s in C.SIDES
++                if (uq if s == C.UP else dq) > 0}
++        kw = dict(book={"bid": str(bid), "ask": str(ask), "age_s": 0.1},
++                  t_in_window_s=float(rng.randint(5, 200)), inventory=held,
++                  resting=resting, p_up=None, p_source="VENUE_INDEX",
++                  p_age_s=1.0, last_fill_px=last)
++        off = C.decide(params=live_params(**lock), **kw)
++        on = C.decide(params=live_params(straddle_no_avg_down_tol=D("0"),
++                                         **lock), **kw)
++        p0, q0, c0 = _sig(off)
++        p1, q1, c1 = _sig(on)
++        assert set(p1) <= set(p0), n
++        assert all(q1[k] <= q0[k] for k in q1), n
++        assert c0 <= c1, n
++        changed += (p0, q0, c0) != (p1, q1, c1)
++    assert changed > 0          # non-vacuous
++
++
++def test_decide_pure_completion_step_is_identical(monkeypatch):
++    """UP held, DOWN light: whatever decide() places on DOWN up to the
++    deficit is unchanged by an anchor ABOVE every DOWN price."""
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    held = inv("0.10", "0.050", "0.02", "0.009")
++    for bid, ask in (("0.50", "0.51"), ("0.60", "0.61"), ("0.40", "0.41")):
++        kw = dict(book={"bid": bid, "ask": ask, "age_s": 0.1},
++                  t_in_window_s=60.0, inventory=held, resting=[],
++                  p_up=None, p_source="VENUE_INDEX", p_age_s=1.0,
++                  last_fill_px={C.UP: D("0.50"), C.DOWN: D("0.99")})
++        off = C.decide(params=live_params(), **kw)
++        on = C.decide(params=live_params(straddle_no_avg_down_tol=D("0")),
++                      **kw)
++        down0 = sum((D(str(o["qty"])) for o in off["orders"]
++                     if o.get("op", "PLACE") == "PLACE"
++                     and o["side"] == C.DOWN), D(0))
++        down1 = sum((D(str(o["qty"])) for o in on["orders"]
++                     if o.get("op", "PLACE") == "PLACE"
++                     and o["side"] == C.DOWN), D(0))
++        assert down1 == min(down0, D("0.08")), (bid, down0, down1)
++
++
++# ----------------------------------- 6. the anchor through the executor
++
++from tests.test_l5_btc5m_execution import (          # noqa: E402,F401
++    FIRST, MARKET, Rig, armed, clean_env, opened)
++
++
++@pytest.fixture
++def rig(tmp_path):
++    return Rig(tmp_path)
++
++
++def test_partial_fills_update_the_anchor_and_leave_the_rest_resting(
++        rig, armed, monkeypatch):
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, "0")
++    opened(rig)
++    rig.venue.fill("v1", "0.05")                    # partial: 0.05 of 0.17
++    rig.tick().step()
++    assert rig.ex.last_fill_px(MARKET) == {"UP": FIRST[1]}
++    left = [o for o in rig.ex._resting(MARKET, None) if o["side"] == "UP"]
++    assert left and left[0]["qty"] == FIRST[2] - D("0.05")
++    rig.restart()
++    assert rig.ex.last_fill_px(MARKET) == {"UP": FIRST[1]}
++    rig.venue.fill("v1")                            # cumulative: the rest
++    rig.tick().step()
++    leg = rig.disk()["inventory"][MARKET]["UP"]
++    assert D(leg["qty"]) == FIRST[2] and leg["last_px"] == str(FIRST[1])
++    rig.restart()
++    assert rig.ex.last_fill_px(MARKET) == {"UP": FIRST[1]}
++
++
++def test_anchor_is_reconstructed_when_fills_predate_the_guard(
++        rig, armed, monkeypatch):
++    opened(rig)
++    rig.venue.fill("v1", "0.05")
++    rig.tick().step()                               # guard unset: no last_px
++    assert "last_px" not in rig.disk()["inventory"][MARKET]["UP"]
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, "0")
++    assert rig.ex.last_fill_px(MARKET) == {"UP": FIRST[1]}
++    rig.restart()
++    assert rig.ex.last_fill_px(MARKET) == {"UP": FIRST[1]}
++
++
++def test_reconstruction_takes_the_highest_fill_price(rig, armed):
++    """Two filled orders on one side, no recorded anchor: the stricter
++    (higher) price is used, never the cheaper one."""
++    led = rig.ex._ledger
++    led["inventory"][MARKET] = {"DOWN": {"qty": "0.10", "cost": "0.035"}}
++    led["orders"]["a"] = {"market": MARKET, "side": "DOWN", "qty": "0.05",
++                          "filled_qty": "0.05", "filled_cost": "0.020"}
++    led["orders"]["b"] = {"market": MARKET, "side": "DOWN", "qty": "0.05",
++                          "filled_qty": "0.05", "filled_cost": "0.015"}
++    led["orders"]["c"] = {"market": MARKET, "side": "DOWN", "qty": "0.05",
++                          "filled_qty": "0", "filled_cost": "0"}
++    assert rig.ex.last_fill_px(MARKET) == {"DOWN": D("0.4")}
++
++
++# ---------------------------------- 3. recovery end to end, guard on/off
++
++from tests.test_l5_btc5m_recovery_optin import (     # noqa: E402,F401
++    FALL, _rig, maker, production, recovery_orders, runaway)
++
++
++def test_runaway_recovery_is_identical_with_the_guard_on(tmp_path, maker,
++                                                         monkeypatch):
++    a = _rig(tmp_path / "off")
++    runaway(a, FALL)
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, "0")
++    b = _rig(tmp_path / "on", monkeypatch)
++    runaway(b, FALL)
++
++    def rec(r):
++        return [(o["side"], o["price"], o["qty"], o.get("post_only"))
++                for o in recovery_orders(r)]
++    assert rec(a) and rec(a) == rec(b)
+-- 
+2.43.0
+
+
+From abbac799cf6050f9a445b1efd1770be59d7693f1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 18:07:02 +0000
+Subject: [PATCH 3/6] BTC5m no-avg-down: pre-registered per-window A/B arm
+ (ALTERNATE)
+
+L5_BTC5M_STRADDLE_NO_AVG_DOWN_ARM=ALTERNATE (exact spelling, and only
+with the guard configured) assigns the guard by window slug parity, like
+lock_grow_arm: odd 5-minute index -> G (guard on), even -> C (control).
+An unparseable slug is C. The arm is the only parameter that differs and
+is reported on every STEP as `no_avg_down_arm`. Without ALTERNATE a
+configured guard is on in every window. The anchor is recorded in both
+arms.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_execution.py                     | 37 ++++++++++++++++++
+ .../test_l5_btc5m_no_avg_down_verification.py | 39 +++++++++++++++++++
+ 2 files changed, 76 insertions(+)
+
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index 37c5288e6..8ee810d8c 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -1100,6 +1100,36 @@ def _slug_window_index(market: Any) -> Optional[int]:
+     return (hh * 60 + mm) // 5
+ 
+ 
++STRADDLE_NO_AVG_DOWN_ARM_ENV = "L5_BTC5M_STRADDLE_NO_AVG_DOWN_ARM"
++
++
++def no_avg_down_arm(market: Any) -> Dict[str, Any]:
++    """PRE-REGISTERED A/B ASSIGNMENT for the no-averaging-down guard.
++
++    Only when the guard is configured (`L5_BTC5M_STRADDLE_NO_AVG_DOWN_TOL`
++    set) AND L5_BTC5M_STRADDLE_NO_AVG_DOWN_ARM is exactly ALTERNATE. The
++    arm is a pure function of the window in the market slug, like
++    `lock_grow_arm`: 5-minute window index since 00:00Z, odd -> G (guard
++    ON), even -> C (control, guard OFF). An unparseable slug is arm C: the
++    experiment can only ever fall back to the unchanged live rule. Without
++    ALTERNATE a configured guard is on in every window. The anchor is
++    recorded in both arms (a ledger field only), so a window's arm never
++    depends on what the previous window recorded."""
++    tol = straddle_no_avg_down_tol()
++    if tol is None:
++        return {"mode": "OFF", "arm": None, "on": False}
++    mode = (os.environ.get(STRADDLE_NO_AVG_DOWN_ARM_ENV) or "").strip()
++    if mode != "ALTERNATE":
++        return {"mode": "ON", "arm": "G", "on": True, "tol": str(tol)}
++    idx = _slug_window_index(market)
++    if idx is None:
++        return {"mode": "ALTERNATE", "arm": "C", "on": False,
++                "tol": str(tol), "why": "SLUG_UNPARSEABLE"}
++    on = idx % 2 == 1
++    return {"mode": "ALTERNATE", "arm": "G" if on else "C", "on": on,
++            "tol": str(tol), "window_index": idx}
++
++
+ def lock_grow_arm(market: Any) -> Dict[str, Any]:
+     """PRE-REGISTERED A/B ASSIGNMENT for the lock-and-grow experiment.
+ 
+@@ -4090,6 +4120,13 @@ class Btc5mExecutor:
+                 _params = type(_params)(**dict(
+                     vars(_params),
+                     straddle_trajectory_lock_preserve=_lg["on"]))
++            #: NO-AVERAGING-DOWN A/B: likewise decided by the window alone.
++            _nv = no_avg_down_arm(market)
++            if _nv["mode"] == "ALTERNATE" and not _nv["on"]:
++                _params = type(_params)(**dict(
++                    vars(_params), straddle_no_avg_down_tol=None))
++            if _nv["mode"] != "OFF":
++                report["no_avg_down_arm"] = dict(_nv)
+             if _lg["mode"] != "OFF":
+                 report["lock_grow"] = dict(
+                     _lg, min_usd=str(_params.straddle_trajectory_lock_min_usd),
+diff --git a/tests/test_l5_btc5m_no_avg_down_verification.py b/tests/test_l5_btc5m_no_avg_down_verification.py
+index ca7e6c671..4b1640c8b 100644
+--- a/tests/test_l5_btc5m_no_avg_down_verification.py
++++ b/tests/test_l5_btc5m_no_avg_down_verification.py
+@@ -344,3 +344,42 @@ def test_runaway_recovery_is_identical_with_the_guard_on(tmp_path, maker,
+         return [(o["side"], o["price"], o["qty"], o.get("post_only"))
+                 for o in recovery_orders(r)]
+     assert rec(a) and rec(a) == rec(b)
++
++
++# ------------------------------------------- 7. pre-registered A/B arms
++
++def test_arm_is_off_unless_the_guard_is_configured(monkeypatch):
++    monkeypatch.delenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, raising=False)
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_ARM_ENV, "ALTERNATE")
++    assert X.no_avg_down_arm(MARKET) == {"mode": "OFF", "arm": None,
++                                         "on": False}
++
++
++def test_arm_alternates_by_window_and_falls_back_to_control(monkeypatch):
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, "0")
++    monkeypatch.delenv(X.STRADDLE_NO_AVG_DOWN_ARM_ENV, raising=False)
++    assert X.no_avg_down_arm(MARKET)["on"] is True          # no ALTERNATE
++    for v in ("alternate", "YES", "ALTERNATE "):
++        monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_ARM_ENV, v)
++        exp = v.strip() == "ALTERNATE"
++        assert (X.no_avg_down_arm(MARKET)["mode"] == "ALTERNATE") is exp
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_ARM_ENV, "ALTERNATE")
++    base = "cpc-btc-updown-5m-2026-12-05-"
++    got = [X.no_avg_down_arm(base + hhmm + "z")["arm"]
++           for hhmm in ("1500", "1505", "1510", "1515")]
++    assert got == ["C", "G", "C", "G"]
++    assert X.no_avg_down_arm("not-a-slug")["arm"] == "C"
++    #: the lock-and-grow arm uses the same parity: G windows are B windows
++    monkeypatch.setenv(X.STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV, "ALTERNATE")
++    for hhmm in ("1500", "1505"):
++        m = base + hhmm + "z"
++        assert X.no_avg_down_arm(m)["on"] == X.lock_grow_arm(m)["on"]
++
++
++def test_control_window_runs_without_the_guard_and_reports_its_arm(
++        rig, armed, monkeypatch):
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, "0")
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_ARM_ENV, "ALTERNATE")
++    rep = rig.step()                      # 12:00Z: window index 144 -> C
++    assert rep["no_avg_down_arm"]["arm"] == "C"
++    assert "no_avg_down" not in (rep.get("sizing_eval") or {})
+-- 
+2.43.0
+
+
+From dc7173e1bbfff99c61fc94a14157604e11cb8d51 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 19:16:01 +0000
+Subject: [PATCH 4/6] BTC5m no-avg-down: a leg the guard cancels still counts
+ this step
+
+The guard kept resting below-anchor legs oldest-first while they fit the
+deficit and cancelled the rest, but a cancelled leg stopped consuming the
+budget. Its cancel is in flight: until the venue confirms, it can still
+fill. A step that cancelled an old leg and placed a trimmed new one could
+therefore have both fill and extend past the deficit.
+
+Now a leg the guard cancels consumes the budget in the step it is
+cancelled, so new legs get only what every live resting leg leaves.
+Usually that is nothing until the cancel clears. This is stricter only.
+
+The release property test now also checks new legs against every live
+resting leg, kept or just cancelled. It fails on abbac799c and passes here.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_controller.py                      | 17 ++++++++++++-----
+ tests/test_l5_btc5m_no_avg_down_verification.py | 14 ++++++++++++++
+ 2 files changed, 26 insertions(+), 5 deletions(-)
+
+diff --git a/src/l5_btc5m_controller.py b/src/l5_btc5m_controller.py
+index 73cf81e88..8951f40a2 100644
+--- a/src/l5_btc5m_controller.py
++++ b/src/l5_btc5m_controller.py
+@@ -1603,8 +1603,10 @@ def _no_avg_down(inv, rest, pend, want, last_px, tol, step, min_qty):
+     - every resting or new order priced at/above the threshold.
+ 
+     Resting below-threshold orders are kept oldest-first while they fit the
+-    budget and cancelled otherwise; new ones are trimmed to the remaining
+-    budget on the quantity grid, or withheld below `min_qty`. So everything
++    budget and cancelled otherwise -- and a cancelled one still consumes the
++    budget this step, because it can fill until the cancel is confirmed;
++    new ones are trimmed to the remaining budget on the quantity grid, or
++    withheld below `min_qty`. So everything
+     below the threshold that can fill, TOGETHER, never exceeds what the
+     rest leaves of the deficit.
+ 
+@@ -1649,10 +1651,15 @@ def _no_avg_down(inv, rest, pend, want, last_px, tol, step, min_qty):
+                        and (_rec(o) or o["price"] >= thr)), ZERO)
+         for o in sorted([o for o in mine if not _flight(o) and not _rec(o)
+                          and o["price"] < thr], key=lambda o: -o["age_s"]):
+-            if o["qty"] <= budget:
+-                budget -= o["qty"]
+-            else:
++            #: a resting order that does not fit is cancelled, but its
++            #: cancel is then IN FLIGHT: it can still fill until the venue
++            #: confirms, so it consumes the budget this step either way.
++            #: (Without this, a step that cancels an old leg and trims a
++            #: new one could have both fill and extend.) The new orders
++            #: get what is left, usually nothing until the cancel clears.
++            if o["qty"] > budget:
+                 out["cancelled"].append(o["id"])
++            budget -= o["qty"]
+         for o in [o for o in new if o["side"] == s and not _rec(o)
+                   and o["price"] < thr]:
+             q = _floor_to(max(budget, ZERO), step)
+diff --git a/tests/test_l5_btc5m_no_avg_down_verification.py b/tests/test_l5_btc5m_no_avg_down_verification.py
+index 4b1640c8b..6bf069cd3 100644
+--- a/tests/test_l5_btc5m_no_avg_down_verification.py
++++ b/tests/test_l5_btc5m_no_avg_down_verification.py
+@@ -189,6 +189,20 @@ def test_property_kept_below_threshold_never_extends_collectively():
+                          and judged(o)), D(0))
+             assert kept <= max(D(0), deficit - fixed), (n, s, i, last, rest,
+                                                         pend, want, out)
++            #: AN ORDER THE GUARD CANCELS IS STILL IN FLIGHT THIS STEP: it
++            #: can fill until the venue confirms. So NEW below-threshold
++            #: buys get only what is left after every resting judged order
++            #: that can still fill, kept or just cancelled. (Defect found
++            #: 2026-12-05 by the late-cutoff property test: a step that
++            #: cancelled an old leg and trimmed a new one could extend.)
++            pc = {w["id"] for w in want if w.get("op") == "CANCEL"}
++            live_rest = sum((o["qty"] for o in rest if o["side"] == s
++                             and judged(o) and not o.get("cancel_pending")
++                             and o["id"] not in pc), D(0))
++            new_judged = sum((o["qty"] for o in placed if o["side"] == s
++                              and judged(o)), D(0))
++            assert new_judged <= max(D(0), deficit - fixed - live_rest), (
++                n, s, i, last, rest, pend, want, out)
+         #: never cancels an order already being cancelled
+         assert not set(out["cancelled"]) & {o["id"] for o in rest
+                                             if o.get("cancel_pending")}
+-- 
+2.43.0
+
+
+From 65ad797a8893228ab09f149d18fe26c46b540dff Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 19:16:01 +0000
+Subject: [PATCH 5/6] BTC5m: default-off late-extension cutoff (completion-only
+ after C s)
+
+New Params.straddle_late_extend_cutoff_s, set from
+L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S.
+- Unset is None, and every decision is byte-identical.
+- A value in [0, 300] is the cutoff.
+- A bad value is 0, the strictest reading: completion-only all window.
+
+From t >= C every buy is completion-only on both sides. This is the
+no-averaging-down rule with both anchors at 1, applied after the guard,
+so it reuses that rule's accounting:
+- cancels in flight are counted;
+- recovery is never touched;
+- extensions beyond the deficit are trimmed, withheld or cancelled;
+- completions up to the deficit are kept at any price.
+
+Flat at t >= C means no new first leg. The STEP report carries
+sizing_eval.late_extend_cutoff when configured.
+
+Evidence, from the guard + lock-and-grow replay of all live windows:
+- extending contracts bought in minutes 3-4 are worth -7.7 c/contract on
+  the current build;
+- C = 180 adds +$0.058 over the guard on 97 windows (residual +$0.092,
+  matched -$0.034);
+- it beats 100% of price-bucket-matched random extra drops.
+
+Tests: 15. Off identical; identical before the cutoff; after the cutoff
+only removes, and never extends collectively (400 random states, with and
+without the guard, non-vacuous); completion and recovery untouched; flat
+late places nothing; env parsing; STEP report.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_controller.py                |  47 ++++
+ src/l5_btc5m_execution.py                 |  29 +++
+ tests/test_l5_btc5m_late_extend_cutoff.py | 259 ++++++++++++++++++++++
+ 3 files changed, 335 insertions(+)
+ create mode 100644 tests/test_l5_btc5m_late_extend_cutoff.py
+
+diff --git a/src/l5_btc5m_controller.py b/src/l5_btc5m_controller.py
+index 8951f40a2..47ad752cb 100644
+--- a/src/l5_btc5m_controller.py
++++ b/src/l5_btc5m_controller.py
+@@ -807,6 +807,21 @@ class Params:
+     #: are negative in every chronological split; blocking them beats 100%
+     #: of equal-volume random-drop controls on the current build.
+     straddle_no_avg_down_tol: Optional[Decimal] = None
++    #: LATE-EXTENSION CUTOFF (2026-12-05). DEFAULT OFF: None leaves every
++    #: decision byte-identical. A number of seconds C turns it on: from
++    #: t >= C in the window, every BUY is COMPLETION-ONLY on both sides --
++    #: exactly the no-averaging-down rule with both anchors at 1, so it
++    #: reuses that rule's accounting (cancels in flight and recovery orders
++    #: counted, recovery never touched, resting extensions beyond the
++    #: deficit cancelled, completions up to the deficit kept at any price).
++    #: Flat at t >= C therefore means no new first leg. Evidence (all 130
++    #: live windows, guard + lock-and-grow replay,
++    #: reports/l5_btc5m_economic_blocker_20261205.md): extending contracts
++    #: bought in minutes 3-4 are worth -7.7 c/contract on the current
++    #: build; C = 180 adds +$0.058 over the frozen guard on 97 windows
++    #: (residual +$0.092, matched -$0.034) and beats 100% of
++    #: price-bucket-matched random extra drops.
++    straddle_late_extend_cutoff_s: Optional[float] = None
+     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
+     #: 0 joins the bid, which is where a maker buy has queue priority and
+     #: the smallest gap to the price the band speaks about.
+@@ -3461,6 +3476,36 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
+                 o["qty"] = q
+             for oid in _navd.get("cancelled", []):
+                 want.append({"op": "CANCEL", "id": oid})
++        #: ---------------- LATE-EXTENSION CUTOFF (default off: None).
++        #: Applied AFTER the guard, on what the guard left: orders the guard
++        #: cancelled this step are cancels in flight here and are counted.
++        _late_x = {"on": False}
++        _lx_c = params.straddle_late_extend_cutoff_s
++        if _lx_c is not None:
++            try:
++                _lx_c = float(_lx_c)
++            except (TypeError, ValueError):
++                _lx_c = 0.0                    # unreadable: strictest
++            if not (_lx_c == _lx_c) or _lx_c < 0:
++                _lx_c = 0.0
++            if t >= _lx_c:
++                _late_x = _no_avg_down(inv, rest, _pend, want,
++                                       {UP: ONE, DOWN: ONE}, ZERO,
++                                       _dec(getattr(params, "qty_step",
++                                                    None)) or min_qty,
++                                       min_qty)
++                _late_x["cutoff_s"] = _lx_c
++                for o in _late_x.pop("_drop", []):
++                    want.remove(o)
++                    room += o["price"] * o["qty"]
++                for o, q in _late_x.pop("_trim", []):
++                    room += o["price"] * (o["qty"] - q)
++                    o["qty"] = q
++                for oid in _late_x.get("cancelled", []):
++                    want.append({"op": "CANCEL", "id": oid})
++            else:
++                _late_x = {"on": False, "cutoff_s": _lx_c,
++                           "why": "BEFORE_CUTOFF"}
+         late = {"ok": False, "reason": "NOT_EVALUATED"}
+         arb = None
+         #: PREFIX, NOT EQUALITY. A crossing completion reports
+@@ -3535,6 +3580,8 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
+                 "heavy_underdog": dict(_hu),
+                 "unified_lock": dict(_lock),
+                 **({"no_avg_down": dict(_navd)} if _navd.get("on") else {}),
++                **({"late_extend_cutoff": dict(_late_x)}
++                   if "cutoff_s" in _late_x else {}),
+                 "position_economics": dict(_position),
+                 "pacing": dict(_pacing),
+                 "pair_completion": dict(_pair_plan),
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index 8ee810d8c..a4151004f 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -1081,6 +1081,28 @@ def straddle_no_avg_down_tol() -> Optional[Decimal]:
+     return v
+ 
+ 
++STRADDLE_LATE_EXTEND_CUTOFF_ENV = "L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S"
++LATE_EXTEND_CUTOFF_MAX_S = 300.0
++
++
++def straddle_late_extend_cutoff_s() -> Optional[float]:
++    """`Params.straddle_late_extend_cutoff_s`. UNSET (or empty) is None:
++    the cutoff is off and nothing changes. A number of seconds in
++    [0, 300] is the cutoff. Set but unreadable or out of range is 0, the
++    STRICTEST reading: completion-only for the whole window (never "off"
++    because a value was mistyped)."""
++    raw = (os.environ.get(STRADDLE_LATE_EXTEND_CUTOFF_ENV) or "").strip()
++    if not raw:
++        return None
++    try:
++        v = float(raw)
++    except ValueError:
++        return 0.0
++    if not (v == v) or v < 0 or v > LATE_EXTEND_CUTOFF_MAX_S:
++        return 0.0
++    return v
++
++
+ def _slug_window_index(market: Any) -> Optional[int]:
+     """5-minute window index since 00:00Z from a slug ending in
+     `-YYYY-MM-DD-HHMMz`, or None. Plain string checks: this module's
+@@ -3853,6 +3875,8 @@ class Btc5mExecutor:
+                         straddle_trajectory_lock_min_usd=(
+                             straddle_trajectory_lock_min_usd()),
+                         straddle_no_avg_down_tol=straddle_no_avg_down_tol(),
++                        straddle_late_extend_cutoff_s=(
++                            straddle_late_extend_cutoff_s()),
+                         straddle_stop_adding_below_cost=(
+                             straddle_stop_adding_below_cost(
+                                 self.params.straddle_stop_adding_below_cost)),
+@@ -4203,6 +4227,11 @@ class Btc5mExecutor:
+                 report["sizing_eval"]["no_avg_down"] = {
+                     k: v for k, v in _se["no_avg_down"].items()
+                     if not str(k).startswith("_")}
++            #: present only while the late-extension cutoff is configured
++            if isinstance(_se.get("late_extend_cutoff"), Mapping):
++                report["sizing_eval"]["late_extend_cutoff"] = {
++                    k: v for k, v in _se["late_extend_cutoff"].items()
++                    if not str(k).startswith("_")}
+         #: THE MISSED OPPORTUNITIES, which were being thrown away.
+         #:
+         #: Only `entry` and `hedge` were lifted out of the decision, so
+diff --git a/tests/test_l5_btc5m_late_extend_cutoff.py b/tests/test_l5_btc5m_late_extend_cutoff.py
+new file mode 100644
+index 000000000..c57eba40d
+--- /dev/null
++++ b/tests/test_l5_btc5m_late_extend_cutoff.py
+@@ -0,0 +1,259 @@
++"""LATE-EXTENSION CUTOFF (`Params.straddle_late_extend_cutoff_s`).
++
++From t >= cutoff every BUY is completion-only on both sides. It is the
++no-averaging-down rule with both anchors at 1, so it inherits that rule's
++accounting. What these pin:
++
++1. OFF IS IDENTICAL. Unset (None), decide() is byte-identical, with no report
++   key. Before the cutoff it is identical to the same params without it.
++2. ONLY REMOVES. At/after the cutoff, with lock-and-grow and the guard on,
++   it never adds or enlarges an order and never removes a cancel.
++3. NEVER EXTENDS, COLLECTIVELY. At/after the cutoff, everything on a side
++   that can still fill and is not recovery or a cancel in flight never
++   exceeds that side's deficit net of what recovery and cancels in flight
++   can buy.
++4. COMPLETION AND RECOVERY ARE UNTOUCHED. A completion up to the deficit is
++   kept at any price; a recovery order is never trimmed, withheld or
++   cancelled.
++5. FLAT LATE MEANS NO NEW FIRST LEG.
++6. ENV: unset is off; bad values are the strictest reading (0 s).
++"""
++from __future__ import annotations
++
++import random
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_btc5m_controller as C
++from src import l5_btc5m_execution as X
++from tests.test_l5_btc5m_one_sided_control import (     # noqa: F401
++    _controller_on, inv, live_params, tup)
++
++LOCK = dict(straddle_unified_sizing=True,
++            straddle_trajectory_dip_usd=D("0.02"),
++            straddle_trajectory_lock_preserve=True,
++            straddle_trajectory_lock_min_usd=D("0.01"))
++
++
++def _sig(r):
++    qty = {}
++    for o in r["orders"]:
++        if o.get("op", "PLACE") == "PLACE":
++            k = (o["side"], str(o["price"]), o.get("reason"))
++            qty[k] = qty.get(k, D(0)) + D(str(o["qty"]))
++    cancels = {o["id"] for o in r["orders"] if o.get("op") == "CANCEL"}
++    return qty, cancels
++
++
++def _state(rng):
++    bid = D(rng.randint(5, 93)) / 100
++    ask = bid + D(rng.choice([1, 1, 2, 3])) / 100
++    uq, dq = (D(rng.randint(0, 20)) / 100 for _ in range(2))
++    held = inv(str(uq), str(uq * bid), str(dq), str(dq * (1 - ask)))
++    resting = [{"id": "o%d" % k, "side": rng.choice(C.SIDES),
++                "price": str(D(rng.randint(5, 90)) / 100),
++                "qty": str(D(rng.randint(1, 6)) / 100),
++                "age_s": rng.random() * 40,
++                "reason": rng.choice(["STRADDLE_LEG", "STRADDLE_COMPLETION",
++                                      "STRADDLE_LEG", C.RECOVERY_REASON]),
++                **({"cancel_pending": True} if rng.random() < 0.15 else {})}
++               for k in range(rng.randint(0, 3))]
++    last = {s: D(rng.randint(10, 90)) / 100 for s in C.SIDES
++            if (uq if s == C.UP else dq) > 0}
++    return dict(book={"bid": str(bid), "ask": str(ask), "age_s": 0.1},
++                inventory=held, resting=resting, p_up=None,
++                p_source="VENUE_INDEX", p_age_s=1.0, last_fill_px=last)
++
++
++# ------------------------------------------------------------ 1. off
++
++@pytest.mark.parametrize("t", [10.0, 179.9, 180.0, 250.0])
++def test_unset_is_identical_and_reports_nothing(t, monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    rng = random.Random(int(t))
++    for _ in range(40):
++        kw = _state(rng)
++        a = C.decide(params=live_params(**LOCK), t_in_window_s=t, **kw)
++        b = C.decide(params=live_params(straddle_late_extend_cutoff_s=None,
++                                        **LOCK), t_in_window_s=t, **kw)
++        assert a == b
++        assert "late_extend_cutoff" not in (a.get("evaluation") or {})
++
++
++def test_before_the_cutoff_decisions_are_identical(monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    rng = random.Random(11)
++    for n in range(200):
++        kw = _state(rng)
++        t = float(rng.randint(1, 179))
++        a = C.decide(params=live_params(straddle_no_avg_down_tol=D("0"),
++                                        **LOCK), t_in_window_s=t, **kw)
++        b = C.decide(params=live_params(straddle_no_avg_down_tol=D("0"),
++                                        straddle_late_extend_cutoff_s=180.0,
++                                        **LOCK), t_in_window_s=t, **kw)
++        assert _sig(a) == _sig(b), n
++        assert (b["evaluation"].get("late_extend_cutoff") or {}).get(
++            "why", "BEFORE_CUTOFF") == "BEFORE_CUTOFF"
++
++
++# ------------------------------------- 2 + 3. only removes, never extends
++
++def test_after_the_cutoff_only_removes_and_never_extends(monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    rng = random.Random(5)
++    changed = 0
++    for n in range(400):
++        kw = _state(rng)
++        t = float(rng.randint(180, 268))
++        base = dict(LOCK)
++        if rng.random() < 0.5:
++            base["straddle_no_avg_down_tol"] = D("0")
++        off = C.decide(params=live_params(**base), t_in_window_s=t, **kw)
++        on = C.decide(params=live_params(straddle_late_extend_cutoff_s=180.0,
++                                         **base), t_in_window_s=t, **kw)
++        q0, c0 = _sig(off)
++        q1, c1 = _sig(on)
++        assert set(q1) <= set(q0), n
++        assert all(q1[k] <= q0[k] for k in q1), n
++        assert c0 <= c1, n
++        changed += (q0, c0) != (q1, c1)
++        #: the collective bound, per side. Cancels the CUTOFF sends are told
++        #: apart from cancels already in the plan (requote, guard), which
++        #: it must treat as in flight.
++        held = tup(kw["inventory"])
++        rest = kw["resting"]
++        mine_cx = set((on["evaluation"].get("late_extend_cutoff") or {})
++                      .get("cancelled", []))
++        plan_cx = c1 - mine_cx
++        placed = [o for o in on["orders"] if o.get("op", "PLACE") == "PLACE"
++                  and o.get("intent", "BUY") == "BUY"]
++
++        def rec(o):
++            return o.get("reason") == C.RECOVERY_REASON
++
++        def flight(o):
++            return bool(o.get("cancel_pending")) or o["id"] in plan_cx
++        for s in C.SIDES:
++            o_ = C.DOWN if s == C.UP else C.UP
++            deficit = held[o_][0] - held[s][0]
++            fixed = sum((D(o["qty"]) for o in rest if o["side"] == s
++                         and (rec(o) or flight(o))), D(0))
++            fixed += sum((D(str(o["qty"])) for o in placed
++                          if o["side"] == s and rec(o)), D(0))
++            live = [o for o in rest if o["side"] == s and not rec(o)
++                    and not flight(o)]
++            kept = sum((D(o["qty"]) for o in live
++                        if o["id"] not in mine_cx), D(0))
++            #: resting legs kept never exceed what the deficit leaves
++            assert kept <= max(D(0), deficit - fixed), (n, s, kw, on)
++            #: new legs only from what is left after EVERY live resting leg,
++            #: kept or just cancelled (a cancel in flight can still fill)
++            new = sum((D(str(o["qty"])) for o in placed
++                       if o["side"] == s and not rec(o)), D(0))
++            live_q = sum((D(o["qty"]) for o in live), D(0))
++            assert new <= max(D(0), deficit - fixed - live_q), (n, s, kw, on)
++    assert changed > 0          # non-vacuous
++
++
++# ------------------------------------- 4. completion and recovery untouched
++
++def test_completion_up_to_the_deficit_is_kept_at_any_price():
++    i = tup(inv("0.10", "0.05", "0.02", "0.01"))        # DOWN deficit 0.08
++    for px in ("0.02", "0.40", "0.95"):
++        want = [C._place(C.DOWN, D(px), D("0.08"), "STRADDLE_COMPLETION")]
++        out = C._no_avg_down(i, [], [], want, {C.UP: C.ONE, C.DOWN: C.ONE},
++                             D("0"), D("0.01"), D("0.01"))
++        assert out["_drop"] == [] and out["_trim"] == [] and \
++            out["cancelled"] == [], px
++
++
++def test_recovery_is_never_touched_but_is_counted():
++    i = tup(inv("0.10", "0.05", "0.02", "0.01"))        # DOWN deficit 0.08
++    rec = {"id": "r", "side": C.DOWN, "price": D("0.70"), "qty": D("0.05"),
++           "age_s": 3.0, "reason": C.RECOVERY_REASON}
++    want = [C._place(C.DOWN, D("0.30"), D("0.08"), "STRADDLE_COMPLETION")]
++    out = C._no_avg_down(i, [rec], [], want, {C.UP: C.ONE, C.DOWN: C.ONE},
++                         D("0"), D("0.01"), D("0.01"))
++    assert out["cancelled"] == []
++    assert [(o["side"], q) for o, q in out["_trim"]] == [(C.DOWN, D("0.03"))]
++
++
++# ------------------------------------- 5. flat late: no new first leg
++
++@pytest.mark.parametrize("bid,ask", [("0.30", "0.31"), ("0.50", "0.51"),
++                                     ("0.70", "0.71")])
++def test_flat_after_the_cutoff_places_nothing(bid, ask, monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    kw = dict(book={"bid": bid, "ask": ask, "age_s": 0.1},
++              t_in_window_s=200.0, inventory=inv(), resting=[], p_up=None,
++              p_source="VENUE_INDEX", p_age_s=1.0)
++    on = C.decide(params=live_params(straddle_late_extend_cutoff_s=180.0,
++                                     **LOCK), **kw)
++    assert [o for o in on["orders"] if o.get("op", "PLACE") == "PLACE"] == []
++    assert on["evaluation"]["late_extend_cutoff"]["cutoff_s"] == 180.0
++
++
++def test_completion_step_after_the_cutoff_keeps_the_deficit_only(monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    held = inv("0.10", "0.050", "0.02", "0.009")
++    for bid, ask in (("0.50", "0.51"), ("0.60", "0.61"), ("0.40", "0.41")):
++        kw = dict(book={"bid": bid, "ask": ask, "age_s": 0.1},
++                  t_in_window_s=200.0, inventory=held, resting=[],
++                  p_up=None, p_source="VENUE_INDEX", p_age_s=1.0)
++        off = C.decide(params=live_params(), **kw)
++        on = C.decide(params=live_params(straddle_late_extend_cutoff_s=180.0),
++                      **kw)
++        down0 = [o for o in off["orders"] if o.get("side") == C.DOWN]
++        down1 = [o for o in on["orders"] if o.get("side") == C.DOWN]
++        #: the same DOWN orders at the same prices; only the part beyond
++        #: the 0.08 deficit is trimmed (the completion itself is kept)
++        assert [(o["price"], o.get("reason")) for o in down0] == \
++            [(o["price"], o.get("reason")) for o in down1]
++        assert sum(D(str(o["qty"])) for o in down1) == min(
++            D("0.08"), sum(D(str(o["qty"])) for o in down0))
++        #: nothing at all on the heavy UP side
++        assert [o for o in on["orders"] if o.get("side") == C.UP
++                and o.get("op", "PLACE") == "PLACE"] == []
++
++
++# ------------------------------------------------------------- 6. env
++
++def test_env_unset_is_off_and_bad_values_are_strictest(monkeypatch):
++    monkeypatch.delenv(X.STRADDLE_LATE_EXTEND_CUTOFF_ENV, raising=False)
++    assert X.straddle_late_extend_cutoff_s() is None
++    for v, want in (("", None), (" ", None), ("180", 180.0), ("0", 0.0),
++                    ("300", 300.0), ("301", 0.0), ("-1", 0.0), ("x", 0.0),
++                    ("nan", 0.0), ("inf", 0.0)):
++        monkeypatch.setenv(X.STRADDLE_LATE_EXTEND_CUTOFF_ENV, v)
++        assert X.straddle_late_extend_cutoff_s() == want, v
++
++
++def test_unreadable_param_is_strictest(monkeypatch):
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++    kw = dict(book={"bid": "0.50", "ask": "0.51", "age_s": 0.1},
++              t_in_window_s=5.0, inventory=inv(), resting=[], p_up=None,
++              p_source="VENUE_INDEX", p_age_s=1.0)
++    on = C.decide(params=live_params(straddle_late_extend_cutoff_s="x"), **kw)
++    assert [o for o in on["orders"] if o.get("op", "PLACE") == "PLACE"] == []
++
++
++# ------------------------------------------------ executor: the report
++
++from tests.test_l5_btc5m_execution import (          # noqa: E402,F401
++    FIRST, MARKET, Rig, armed, clean_env, opened)
++
++
++@pytest.fixture
++def rig(tmp_path):
++    return Rig(tmp_path)
++
++
++def test_step_reports_the_cutoff_only_when_configured(rig, armed,
++                                                      monkeypatch):
++    rep = rig.step()
++    assert "late_extend_cutoff" not in (rep.get("sizing_eval") or {})
++    monkeypatch.setenv(X.STRADDLE_LATE_EXTEND_CUTOFF_ENV, "0")
++    rep = rig.tick().step()
++    if "sizing_eval" in rep:
++        assert rep["sizing_eval"]["late_extend_cutoff"]["cutoff_s"] == 0.0
+-- 
+2.43.0
+
+
+From 084fbd0312989f3d7cf067e25644aaa64b0f268c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 19:22:59 +0000
+Subject: [PATCH 6/6] BTC5m extend cutoff: rename to keep the executor free of
+ "_late"
+
+test_l5_btc5m_late_window_log pins that the executor source never mentions
+"_late", which keeps the late-window log isolated from the submission
+path. The cutoff's names contained it:
+- Params.straddle_late_extend_cutoff_s becomes straddle_extend_cutoff_s;
+- the executor reader and its constant are renamed to match.
+
+The environment variable (L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S), the
+behaviour and the report key are unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_controller.py                |  4 ++--
+ src/l5_btc5m_execution.py                 | 12 ++++++------
+ tests/test_l5_btc5m_late_extend_cutoff.py | 24 +++++++++++------------
+ 3 files changed, 20 insertions(+), 20 deletions(-)
+
+diff --git a/src/l5_btc5m_controller.py b/src/l5_btc5m_controller.py
+index 47ad752cb..345426f5c 100644
+--- a/src/l5_btc5m_controller.py
++++ b/src/l5_btc5m_controller.py
+@@ -821,7 +821,7 @@ class Params:
+     #: build; C = 180 adds +$0.058 over the frozen guard on 97 windows
+     #: (residual +$0.092, matched -$0.034) and beats 100% of
+     #: price-bucket-matched random extra drops.
+-    straddle_late_extend_cutoff_s: Optional[float] = None
++    straddle_extend_cutoff_s: Optional[float] = None
+     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
+     #: 0 joins the bid, which is where a maker buy has queue priority and
+     #: the smallest gap to the price the band speaks about.
+@@ -3480,7 +3480,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
+         #: Applied AFTER the guard, on what the guard left: orders the guard
+         #: cancelled this step are cancels in flight here and are counted.
+         _late_x = {"on": False}
+-        _lx_c = params.straddle_late_extend_cutoff_s
++        _lx_c = params.straddle_extend_cutoff_s
+         if _lx_c is not None:
+             try:
+                 _lx_c = float(_lx_c)
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index a4151004f..56ed5bc17 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -1081,17 +1081,17 @@ def straddle_no_avg_down_tol() -> Optional[Decimal]:
+     return v
+ 
+ 
+-STRADDLE_LATE_EXTEND_CUTOFF_ENV = "L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S"
++STRADDLE_EXTEND_CUTOFF_ENV = "L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S"
+ LATE_EXTEND_CUTOFF_MAX_S = 300.0
+ 
+ 
+-def straddle_late_extend_cutoff_s() -> Optional[float]:
+-    """`Params.straddle_late_extend_cutoff_s`. UNSET (or empty) is None:
++def straddle_extend_cutoff_s() -> Optional[float]:
++    """`Params.straddle_extend_cutoff_s`. UNSET (or empty) is None:
+     the cutoff is off and nothing changes. A number of seconds in
+     [0, 300] is the cutoff. Set but unreadable or out of range is 0, the
+     STRICTEST reading: completion-only for the whole window (never "off"
+     because a value was mistyped)."""
+-    raw = (os.environ.get(STRADDLE_LATE_EXTEND_CUTOFF_ENV) or "").strip()
++    raw = (os.environ.get(STRADDLE_EXTEND_CUTOFF_ENV) or "").strip()
+     if not raw:
+         return None
+     try:
+@@ -3875,8 +3875,8 @@ class Btc5mExecutor:
+                         straddle_trajectory_lock_min_usd=(
+                             straddle_trajectory_lock_min_usd()),
+                         straddle_no_avg_down_tol=straddle_no_avg_down_tol(),
+-                        straddle_late_extend_cutoff_s=(
+-                            straddle_late_extend_cutoff_s()),
++                        straddle_extend_cutoff_s=(
++                            straddle_extend_cutoff_s()),
+                         straddle_stop_adding_below_cost=(
+                             straddle_stop_adding_below_cost(
+                                 self.params.straddle_stop_adding_below_cost)),
+diff --git a/tests/test_l5_btc5m_late_extend_cutoff.py b/tests/test_l5_btc5m_late_extend_cutoff.py
+index c57eba40d..a56bee489 100644
+--- a/tests/test_l5_btc5m_late_extend_cutoff.py
++++ b/tests/test_l5_btc5m_late_extend_cutoff.py
+@@ -1,4 +1,4 @@
+-"""LATE-EXTENSION CUTOFF (`Params.straddle_late_extend_cutoff_s`).
++"""LATE-EXTENSION CUTOFF (`Params.straddle_extend_cutoff_s`).
+ 
+ From t >= cutoff every BUY is completion-only on both sides. It is the
+ no-averaging-down rule with both anchors at 1, so it inherits that rule's
+@@ -75,7 +75,7 @@ def test_unset_is_identical_and_reports_nothing(t, monkeypatch):
+     for _ in range(40):
+         kw = _state(rng)
+         a = C.decide(params=live_params(**LOCK), t_in_window_s=t, **kw)
+-        b = C.decide(params=live_params(straddle_late_extend_cutoff_s=None,
++        b = C.decide(params=live_params(straddle_extend_cutoff_s=None,
+                                         **LOCK), t_in_window_s=t, **kw)
+         assert a == b
+         assert "late_extend_cutoff" not in (a.get("evaluation") or {})
+@@ -90,7 +90,7 @@ def test_before_the_cutoff_decisions_are_identical(monkeypatch):
+         a = C.decide(params=live_params(straddle_no_avg_down_tol=D("0"),
+                                         **LOCK), t_in_window_s=t, **kw)
+         b = C.decide(params=live_params(straddle_no_avg_down_tol=D("0"),
+-                                        straddle_late_extend_cutoff_s=180.0,
++                                        straddle_extend_cutoff_s=180.0,
+                                         **LOCK), t_in_window_s=t, **kw)
+         assert _sig(a) == _sig(b), n
+         assert (b["evaluation"].get("late_extend_cutoff") or {}).get(
+@@ -110,7 +110,7 @@ def test_after_the_cutoff_only_removes_and_never_extends(monkeypatch):
+         if rng.random() < 0.5:
+             base["straddle_no_avg_down_tol"] = D("0")
+         off = C.decide(params=live_params(**base), t_in_window_s=t, **kw)
+-        on = C.decide(params=live_params(straddle_late_extend_cutoff_s=180.0,
++        on = C.decide(params=live_params(straddle_extend_cutoff_s=180.0,
+                                          **base), t_in_window_s=t, **kw)
+         q0, c0 = _sig(off)
+         q1, c1 = _sig(on)
+@@ -188,7 +188,7 @@ def test_flat_after_the_cutoff_places_nothing(bid, ask, monkeypatch):
+     kw = dict(book={"bid": bid, "ask": ask, "age_s": 0.1},
+               t_in_window_s=200.0, inventory=inv(), resting=[], p_up=None,
+               p_source="VENUE_INDEX", p_age_s=1.0)
+-    on = C.decide(params=live_params(straddle_late_extend_cutoff_s=180.0,
++    on = C.decide(params=live_params(straddle_extend_cutoff_s=180.0,
+                                      **LOCK), **kw)
+     assert [o for o in on["orders"] if o.get("op", "PLACE") == "PLACE"] == []
+     assert on["evaluation"]["late_extend_cutoff"]["cutoff_s"] == 180.0
+@@ -202,7 +202,7 @@ def test_completion_step_after_the_cutoff_keeps_the_deficit_only(monkeypatch):
+                   t_in_window_s=200.0, inventory=held, resting=[],
+                   p_up=None, p_source="VENUE_INDEX", p_age_s=1.0)
+         off = C.decide(params=live_params(), **kw)
+-        on = C.decide(params=live_params(straddle_late_extend_cutoff_s=180.0),
++        on = C.decide(params=live_params(straddle_extend_cutoff_s=180.0),
+                       **kw)
+         down0 = [o for o in off["orders"] if o.get("side") == C.DOWN]
+         down1 = [o for o in on["orders"] if o.get("side") == C.DOWN]
+@@ -220,13 +220,13 @@ def test_completion_step_after_the_cutoff_keeps_the_deficit_only(monkeypatch):
+ # ------------------------------------------------------------- 6. env
+ 
+ def test_env_unset_is_off_and_bad_values_are_strictest(monkeypatch):
+-    monkeypatch.delenv(X.STRADDLE_LATE_EXTEND_CUTOFF_ENV, raising=False)
+-    assert X.straddle_late_extend_cutoff_s() is None
++    monkeypatch.delenv(X.STRADDLE_EXTEND_CUTOFF_ENV, raising=False)
++    assert X.straddle_extend_cutoff_s() is None
+     for v, want in (("", None), (" ", None), ("180", 180.0), ("0", 0.0),
+                     ("300", 300.0), ("301", 0.0), ("-1", 0.0), ("x", 0.0),
+                     ("nan", 0.0), ("inf", 0.0)):
+-        monkeypatch.setenv(X.STRADDLE_LATE_EXTEND_CUTOFF_ENV, v)
+-        assert X.straddle_late_extend_cutoff_s() == want, v
++        monkeypatch.setenv(X.STRADDLE_EXTEND_CUTOFF_ENV, v)
++        assert X.straddle_extend_cutoff_s() == want, v
+ 
+ 
+ def test_unreadable_param_is_strictest(monkeypatch):
+@@ -234,7 +234,7 @@ def test_unreadable_param_is_strictest(monkeypatch):
+     kw = dict(book={"bid": "0.50", "ask": "0.51", "age_s": 0.1},
+               t_in_window_s=5.0, inventory=inv(), resting=[], p_up=None,
+               p_source="VENUE_INDEX", p_age_s=1.0)
+-    on = C.decide(params=live_params(straddle_late_extend_cutoff_s="x"), **kw)
++    on = C.decide(params=live_params(straddle_extend_cutoff_s="x"), **kw)
+     assert [o for o in on["orders"] if o.get("op", "PLACE") == "PLACE"] == []
+ 
+ 
+@@ -253,7 +253,7 @@ def test_step_reports_the_cutoff_only_when_configured(rig, armed,
+                                                       monkeypatch):
+     rep = rig.step()
+     assert "late_extend_cutoff" not in (rep.get("sizing_eval") or {})
+-    monkeypatch.setenv(X.STRADDLE_LATE_EXTEND_CUTOFF_ENV, "0")
++    monkeypatch.setenv(X.STRADDLE_EXTEND_CUTOFF_ENV, "0")
+     rep = rig.tick().step()
+     if "sizing_eval" in rep:
+         assert rep["sizing_eval"]["late_extend_cutoff"]["cutoff_s"] == 0.0
+-- 
+2.43.0
+

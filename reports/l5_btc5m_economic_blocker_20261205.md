@@ -1,6 +1,6 @@
 # BTC5m: the largest remaining economic blocker after the guard (2026-12-05)
 
-**Status:** research on all existing live windows, plus one default-off controller change (`65ad797a8`). Nothing is deployed or armed.
+**Status:** research on all existing live windows, plus one default-off controller change (`65ad797a8`, release candidate `084fbd031` after a rename). Nothing is deployed or armed.
 
 **Labels.**
 - Replay figures are counterfactual settled outcomes of actual fills, dropped or truncated.
@@ -50,7 +50,7 @@ Each of these was tested causally, using only what was known at each step:
 - The guard removes the "below our last fill" ones.
 - What is left is dominated by legs bought **too late to be completed**.
 
-## 3. The change: late-extension cutoff (default off, `65ad797a8`)
+## 3. The change: late-extension cutoff (default off, `65ad797a8`; release `084fbd031`)
 
 **`L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S=C`.** From t ≥ C, every buy is completion-only on both sides. It is the guard's own machinery with both anchors at 1:
 - cancels in flight are counted;
@@ -117,6 +117,6 @@ Materially better economics therefore need more profitable pairs per unit of ris
 ## 5. Proposed sequence (each step a separate authorization)
 
 1. **2-hour guard validation** (`l5_btc5m_guard_2h_validation_20261205.md`). Fidelity, safety, redirection. Guard on in every window, existing limits.
-2. **2-hour guard + cutoff run** (`..._LATE_EXTEND_CUTOFF_S=180`) on the same deploy, `65ad797a8`. Decisive: 0 extending contracts after 180 s, and safety.
+2. **2-hour guard + cutoff run** (`..._LATE_EXTEND_CUTOFF_S=180`) on the same deploy, `084fbd031`. Decisive: 0 extending contracts after 180 s, and safety.
 3. **Pool every live window** into the existing table and re-run §1–§3. Do not restart the evidence base.
 4. **Frequency proposal**, if pooled cash-confirmed settled per window is ≥ 0. A sizing proposal only if V2 shows that room, not demand, limits profitable accumulation.

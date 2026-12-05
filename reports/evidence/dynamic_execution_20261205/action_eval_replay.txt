@@ -1,0 +1,38 @@
+== CURRENT windows 98 armed steps 3443
+-- ZERO         best action: {'HOLD': 3443}
+   best-action EV summed over steps $+0.0000 (0.00000/step; an upper bound, the same order is re-offered every step)
+   controller placements: 1644, model EV $+0.0000
+   best action by (kind, static rules that label it): {}
+   per-step best EV summed (upper bound): ALL_RULES +0.000 | NO_RULES +0.000 | relax PAIR_CAP +0.000 | relax TRAJECTORY_FLOOR +0.000 | relax LAST_FILL_GUARD +0.000 | relax EXTEND_CUTOFF +0.000 | relax FIXED_CLIP +0.000 | relax all but FIXED_CLIP +0.000
+   unique positive actions per static label: {}
+-- MARKOUT      best action: {'ACT': 3438, 'HOLD': 5}
+   best-action EV summed over steps $+9.2362 (0.00268/step; an upper bound, the same order is re-offered every step)
+   controller placements: 1644, model EV $-0.1324
+   best action by (kind, static rules that label it): {('MAKER', ('TRAJECTORY_FLOOR', 'LAST_FILL_GUARD', 'FIXED_CLIP')): 1474, ('MAKER', ('TRAJECTORY_FLOOR', 'FIXED_CLIP')): 537, ('MAKER', ('PAIR_CAP', 'TRAJECTORY_FLOOR', 'FIXED_CLIP')): 413, ('MAKER', ('TRAJECTORY_FLOOR', 'LAST_FILL_GUARD', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 362, ('MAKER', ('PAIR_CAP', 'TRAJECTORY_FLOOR', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 233, ('MAKER', ('TRAJECTORY_FLOOR', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 103, ('MAKER', ('FIXED_CLIP',)): 83, ('MAKER', ('PAIR_CAP', 'FIXED_CLIP')): 64}
+   per-step best EV summed (upper bound): ALL_RULES +0.443 | NO_RULES +9.236 | relax PAIR_CAP +1.488 | relax TRAJECTORY_FLOOR +0.661 | relax LAST_FILL_GUARD +0.626 | relax EXTEND_CUTOFF +0.467 | relax FIXED_CLIP +0.783 | relax all but FIXED_CLIP +2.309
+   unique positive actions per static label: {'FIXED_CLIP': 6209, 'TRAJECTORY_FLOOR': 6019, 'LAST_FILL_GUARD': 2924, 'PAIR_CAP': 1814, 'EXTEND_CUTOFF': 1300, 'NONE': 7}
+-- SETTLED      best action: {'ACT': 3443}
+   best-action EV summed over steps $+32.9787 (0.00958/step; an upper bound, the same order is re-offered every step)
+   controller placements: 1644, model EV $-0.1758
+   best action by (kind, static rules that label it): {('MAKER', ('TRAJECTORY_FLOOR', 'LAST_FILL_GUARD', 'FIXED_CLIP')): 1468, ('MAKER', ('TRAJECTORY_FLOOR', 'FIXED_CLIP')): 570, ('MAKER', ('TRAJECTORY_FLOOR', 'LAST_FILL_GUARD', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 459, ('MAKER', ('PAIR_CAP', 'TRAJECTORY_FLOOR', 'FIXED_CLIP')): 440, ('MAKER', ('PAIR_CAP', 'TRAJECTORY_FLOOR', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 130, ('MAKER', ('TRAJECTORY_FLOOR', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 93, ('MAKER', ('EXTEND_CUTOFF', 'FIXED_CLIP')): 55, ('MAKER', ('FIXED_CLIP',)): 54}
+   per-step best EV summed (upper bound): ALL_RULES +1.339 | NO_RULES +32.979 | relax PAIR_CAP +5.169 | relax TRAJECTORY_FLOOR +2.453 | relax LAST_FILL_GUARD +1.867 | relax EXTEND_CUTOFF +1.440 | relax FIXED_CLIP +2.202 | relax all but FIXED_CLIP +7.971
+   unique positive actions per static label: {'FIXED_CLIP': 21033, 'TRAJECTORY_FLOOR': 20625, 'LAST_FILL_GUARD': 9070, 'PAIR_CAP': 6308, 'EXTEND_CUTOFF': 4914, 'NONE': 16}
+-- REWARD_0.5c  best action: {'ACT': 3443}
+   best-action EV summed over steps $+1.6164 (0.00047/step; an upper bound, the same order is re-offered every step)
+   controller placements: 1644, model EV $+0.1768
+   best action by (kind, static rules that label it): {('MAKER', ('TRAJECTORY_FLOOR', 'LAST_FILL_GUARD', 'FIXED_CLIP')): 1423, ('MAKER', ('TRAJECTORY_FLOOR', 'FIXED_CLIP')): 639, ('MAKER', ('TRAJECTORY_FLOOR', 'LAST_FILL_GUARD', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 552, ('MAKER', ('PAIR_CAP', 'TRAJECTORY_FLOOR', 'FIXED_CLIP')): 450, ('MAKER', ('TRAJECTORY_FLOOR', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 82, ('MAKER', ('LAST_FILL_GUARD', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 62, ('MAKER', ('PAIR_CAP', 'TRAJECTORY_FLOOR', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 61, ('MAKER', ('EXTEND_CUTOFF', 'FIXED_CLIP')): 53}
+   per-step best EV summed (upper bound): ALL_RULES +0.092 | NO_RULES +1.616 | relax PAIR_CAP +0.252 | relax TRAJECTORY_FLOOR +0.144 | relax LAST_FILL_GUARD +0.116 | relax EXTEND_CUTOFF +0.098 | relax FIXED_CLIP +0.170 | relax all but FIXED_CLIP +0.379
+   unique positive actions per static label: {'FIXED_CLIP': 33154, 'TRAJECTORY_FLOOR': 32289, 'LAST_FILL_GUARD': 14927, 'PAIR_CAP': 9719, 'EXTEND_CUTOFF': 7415, 'NONE': 28}
+-- REWARD_1c    best action: {'ACT': 3443}
+   best-action EV summed over steps $+3.2327 (0.00094/step; an upper bound, the same order is re-offered every step)
+   controller placements: 1644, model EV $+0.3535
+   best action by (kind, static rules that label it): {('MAKER', ('TRAJECTORY_FLOOR', 'LAST_FILL_GUARD', 'FIXED_CLIP')): 1423, ('MAKER', ('TRAJECTORY_FLOOR', 'FIXED_CLIP')): 639, ('MAKER', ('TRAJECTORY_FLOOR', 'LAST_FILL_GUARD', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 552, ('MAKER', ('PAIR_CAP', 'TRAJECTORY_FLOOR', 'FIXED_CLIP')): 450, ('MAKER', ('TRAJECTORY_FLOOR', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 82, ('MAKER', ('LAST_FILL_GUARD', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 62, ('MAKER', ('PAIR_CAP', 'TRAJECTORY_FLOOR', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 61, ('MAKER', ('EXTEND_CUTOFF', 'FIXED_CLIP')): 53}
+   per-step best EV summed (upper bound): ALL_RULES +0.185 | NO_RULES +3.233 | relax PAIR_CAP +0.505 | relax TRAJECTORY_FLOOR +0.289 | relax LAST_FILL_GUARD +0.232 | relax EXTEND_CUTOFF +0.197 | relax FIXED_CLIP +0.340 | relax all but FIXED_CLIP +0.757
+   unique positive actions per static label: {'FIXED_CLIP': 33154, 'TRAJECTORY_FLOOR': 32289, 'LAST_FILL_GUARD': 14927, 'PAIR_CAP': 9719, 'EXTEND_CUTOFF': 7415, 'NONE': 28}
+-- REWARD_2c    best action: {'ACT': 3443}
+   best-action EV summed over steps $+6.4654 (0.00188/step; an upper bound, the same order is re-offered every step)
+   controller placements: 1644, model EV $+0.7071
+   best action by (kind, static rules that label it): {('MAKER', ('TRAJECTORY_FLOOR', 'LAST_FILL_GUARD', 'FIXED_CLIP')): 1423, ('MAKER', ('TRAJECTORY_FLOOR', 'FIXED_CLIP')): 639, ('MAKER', ('TRAJECTORY_FLOOR', 'LAST_FILL_GUARD', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 552, ('MAKER', ('PAIR_CAP', 'TRAJECTORY_FLOOR', 'FIXED_CLIP')): 450, ('MAKER', ('TRAJECTORY_FLOOR', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 82, ('MAKER', ('LAST_FILL_GUARD', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 62, ('MAKER', ('PAIR_CAP', 'TRAJECTORY_FLOOR', 'EXTEND_CUTOFF', 'FIXED_CLIP')): 61, ('MAKER', ('EXTEND_CUTOFF', 'FIXED_CLIP')): 53}
+   per-step best EV summed (upper bound): ALL_RULES +0.370 | NO_RULES +6.465 | relax PAIR_CAP +1.009 | relax TRAJECTORY_FLOOR +0.578 | relax LAST_FILL_GUARD +0.465 | relax EXTEND_CUTOFF +0.394 | relax FIXED_CLIP +0.681 | relax all but FIXED_CLIP +1.514
+   unique positive actions per static label: {'FIXED_CLIP': 33742, 'TRAJECTORY_FLOOR': 32828, 'LAST_FILL_GUARD': 15199, 'PAIR_CAP': 9937, 'EXTEND_CUTOFF': 7748, 'NONE': 28}
+ZERO: steps where some feasible action raises the worst outcome and keeps it >= 0 (lock-growing): 724
