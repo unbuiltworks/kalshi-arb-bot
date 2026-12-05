@@ -1103,6 +1103,27 @@ def straddle_extend_cutoff_s() -> Optional[float]:
     return v
 
 
+COMPLETION_DEPTH_ENV = "L5_BTC5M_STRADDLE_COMPLETION_MAX_DEPTH_TICKS"
+COMPLETION_DEPTH_MAX_TICKS = 99
+
+
+def straddle_completion_max_depth_ticks() -> Optional[int]:
+    """`Params.straddle_completion_max_depth_ticks`. UNSET (or empty) is
+    None: off, nothing changes. An integer in [0, 99] is the cap. Set but
+    unreadable or out of range is 0, the strictest reading (no deficit-side
+    buy below that side's bid), never "off"."""
+    raw = (os.environ.get(COMPLETION_DEPTH_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        v = int(raw)
+    except ValueError:
+        return 0
+    if v < 0 or v > COMPLETION_DEPTH_MAX_TICKS:
+        return 0
+    return v
+
+
 ACTION_EVAL_ENV = "L5_BTC5M_ACTION_EVAL"
 
 
@@ -3887,6 +3908,8 @@ class Btc5mExecutor:
                         straddle_extend_cutoff_s=(
                             straddle_extend_cutoff_s()),
                         action_eval=action_eval_on(),
+                        straddle_completion_max_depth_ticks=(
+                            straddle_completion_max_depth_ticks()),
                         straddle_stop_adding_below_cost=(
                             straddle_stop_adding_below_cost(
                                 self.params.straddle_stop_adding_below_cost)),
@@ -4243,11 +4266,15 @@ class Btc5mExecutor:
                 _a = _se["action_eval"]
                 report["action_eval"] = {
                     k: _a.get(k) for k in (
-                        "fair", "worst_before", "best", "lock_growing",
+                        "fair", "worst_before", "best", "best_guarantee",
+                        "lock_growing", "hard_blocked_guarantee",
                         "n_candidates", "n_positive", "blocked_positive",
                         "why", "error") if k in _a}
                 report["action_eval"]["top"] = list(_a.get("top") or [])[:3]
             #: present only while the late-extension cutoff is configured
+            if isinstance(_se.get("completion_depth_cap"), Mapping):
+                report["sizing_eval"]["completion_depth_cap"] = dict(
+                    _se["completion_depth_cap"])
             if isinstance(_se.get("late_extend_cutoff"), Mapping):
                 report["sizing_eval"]["late_extend_cutoff"] = {
                     k: v for k, v in _se["late_extend_cutoff"].items()

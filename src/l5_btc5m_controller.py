@@ -823,6 +823,15 @@ class Params:
     #: (residual +$0.092, matched -$0.034) and beats 100% of
     #: price-bucket-matched random extra drops.
     straddle_extend_cutoff_s: Optional[float] = None
+    #: COMPLETION DEPTH CAP (default None = off). A non-recovery BUY on the
+    #: DEFICIT side priced more than this many ticks below that side's bid
+    #: is not placed, and such a resting one is cancelled. A resting buy
+    #: that deep fills only when the price runs through it: on the current
+    #: build those completion fills settled -20.4 c/contract (36 fills,
+    #: window-clustered CI -37.8 to -2.3; scripts/l5_btc5m_eval/dynamic/
+    #: completion_depth_grid.py). It ONLY REMOVES buys; it never adds,
+    #: enlarges or reprices one. Unreadable or negative -> 0 (strictest).
+    straddle_completion_max_depth_ticks: Optional[int] = None
     #: DYNAMIC ACTION EVALUATION, EVALUATION ONLY (2026-12-05). DEFAULT
     #: OFF: False leaves every decision and the report byte-identical. True
     #: adds `evaluation["action_eval"]`: every executable action now (hold,
@@ -3520,6 +3529,47 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
             else:
                 _late_x = {"on": False, "cutoff_s": _lx_c,
                            "why": "BEFORE_CUTOFF"}
+        #: ---------------- COMPLETION DEPTH CAP (default off: None).
+        _cdc: Dict[str, Any] = {"on": False}
+        _cd_k = params.straddle_completion_max_depth_ticks
+        if _cd_k is not None:
+            try:
+                _cd_k = int(_cd_k)
+            except (TypeError, ValueError):
+                _cd_k = 0                      # unreadable: strictest
+            if isinstance(params.straddle_completion_max_depth_ticks,
+                          bool) or _cd_k < 0:
+                _cd_k = 0
+            _cd_lim = {UP: bid - _cd_k * PRICE_MIN,
+                       DOWN: (ONE - ask) - _cd_k * PRICE_MIN}
+
+            def _cd_deep(o):
+                s_ = o.get("side")
+                if s_ not in SIDES or o.get("reason") == RECOVERY_REASON:
+                    return False
+                if o.get("intent", "BUY") != "BUY":
+                    return False
+                if not inv[s_][0] < inv[_other(s_)][0]:
+                    return False                # completes only
+                px = _dec(o.get("price"))
+                return px is not None and px < _cd_lim[s_]
+            _cd_drop, _cd_cx = [], []
+            for o in [o for o in want if o.get("op", "PLACE") == "PLACE"]:
+                if _cd_deep(o):
+                    want.remove(o)
+                    room += _dec(o["price"]) * _dec(o["qty"])
+                    _cd_drop.append("%s@%s:%s" % (o["side"], o["price"],
+                                                  o["qty"]))
+            _cd_planned = {o.get("id") for o in want
+                           if o.get("op") == "CANCEL"}
+            for o in rest:
+                if (o.get("id") is not None and not o.get("cancel_pending")
+                        and o["id"] not in _cd_planned and _cd_deep(o)):
+                    want.append({"op": "CANCEL", "id": o["id"]})
+                    _cd_cx.append(o["id"])
+            _cdc = {"on": True, "max_depth_ticks": _cd_k,
+                    "limit": {s_: str(_cd_lim[s_]) for s_ in SIDES},
+                    "dropped": _cd_drop, "cancelled": _cd_cx}
         late = {"ok": False, "reason": "NOT_EVALUATED"}
         arb = None
         #: PREFIX, NOT EQUALITY. A crossing completion reports
@@ -3627,6 +3677,8 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                 **({"late_extend_cutoff": dict(_late_x)}
                    if "cutoff_s" in _late_x else {}),
                 **({"action_eval": _aev} if _aev is not None else {}),
+                **({"completion_depth_cap": dict(_cdc)}
+                   if _cdc.get("on") else {}),
                 "position_economics": dict(_position),
                 "pacing": dict(_pacing),
                 "pair_completion": dict(_pair_plan),
