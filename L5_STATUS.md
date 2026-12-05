@@ -1128,3 +1128,10 @@ per-venue observation spec and the still-required per-fill schema are in
   - difference +2.0c [−6.9, +10.9] on 530 fills / 67 windows, with the sign flipping by day;
   - neither the index nor BTC15m predicts adverse BTC5m fills;
   - details in audit v2 §7.4.
+- 2026-12-05 ~21:10Z — **Reference traders** (`reports/reference_trader_economics_20261205.md`, commit b5cdaee84):
+  - **RN1, 30 d sports, reconciled:** trading net +$432k [95% CI −$259k, +$1.08M]. Matched pairs +$949k, residual −$382k, fees −$136k. Separately: maker rebates +$148k, taker rebates +$71k, rewards +$51k.
+  - **Bonereaper:** loses trading in every sample (−$12.7k Nov, −$18.8k Aug, both reconciled); rebates are the whole business.
+  - **0x8dxd:** profit is platform-reported only; its one reconciled era lost money.
+  - **k9Q2 and 0x1f0e:** no data.
+  - **No transferable behaviour we lack.** Favourite maker accumulation is rejected on our BTC5m tape (−2.9 to −7.7c).
+  - **Candidate G1:** RN1 taker buys of favourites ≥0.80 gated by fair value, +5.5c/share stable across halves. A tape-only test is proposed. Taking live would need an owner exception to maker-first.
