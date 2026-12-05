@@ -1,0 +1,61 @@
+HYPOTHETICAL 1-share touch orders on the PMUS sports recorder tape (5 Dec 18:00-19:50Z), split by
+the bought side's mid change over the 300 s before placement. edge60 = +60 s mid - price (markout,
+NOT P&L); settled = public final price - price. 90% CI: market bootstrap.
+time split used by the tape script: 1796496431.0142999
+
+tennis / FRONT
+  fell >= 2c   edge60  -1.70 [ -2.48, -1.07] fills   545 mkts   17 | settled  +0.38 [-11.44, +5.42] | edge60 halves -1.71 / -1.70
+  fell 0.5-2c  edge60  -1.17 [ -2.27, -0.31] fills   115 mkts   14 | settled  +6.83 [ -0.38,+12.05] | edge60 halves -1.66 / -0.85
+  flat         edge60  -0.95 [ -2.92, -0.26] fills   106 mkts   11 | settled  -3.76 [ -7.44, -1.25] | edge60 halves -0.84 / -1.15
+  rose 0.5-2c  edge60  -1.41 [ -2.55, -0.40] fills   104 mkts   16 | settled  -7.39 [-15.23, +0.89] | edge60 halves -2.54 / -0.37
+  rose >= 2c   edge60  -1.75 [ -2.71, -1.01] fills   558 mkts   17 | settled  -6.83 [ -9.88, -0.86] | edge60 halves -2.39 / -1.15
+
+tennis / BACK
+  fell >= 2c   edge60  -2.75 [ -3.58, -2.09] fills   454 mkts   17 | settled  +1.12 [-11.57, +6.55] | edge60 halves -2.64 / -2.87
+  fell 0.5-2c  edge60  -1.84 [ -2.78, -0.99] fills    94 mkts   14 | settled  +7.34 [ -0.50,+12.33] | edge60 halves -2.20 / -1.60
+  flat         edge60  -1.97 [ -3.99, -0.98] fills    71 mkts   11 | settled  -1.19 [-10.29, +5.58] | edge60 halves -2.51 / -1.47
+  rose 0.5-2c  edge60  -1.98 [ -3.10, -0.97] fills    89 mkts   16 | settled  -6.77 [-15.43, +4.40] | edge60 halves -2.65 / -1.26
+  rose >= 2c   edge60  -2.85 [ -3.95, -1.95] fills   470 mkts   17 | settled  -6.86 [ -9.57, -1.00] | edge60 halves -3.21 / -2.48
+
+table tennis / FRONT
+  fell >= 2c   edge60  -3.61 [ -6.11, -0.61] fills    99 mkts   17 | settled -11.71 [-20.57, -3.17] | edge60 halves -0.88 / -5.17
+  fell 0.5-2c  edge60  +5.40 [ -2.00,+16.50] fills     5 mkts    4 | settled -31.40 [-57.25, -1.50] | edge60 halves +30.50 / -0.88
+  flat         edge60 n/a | settled n/a | edge60 halves +nan / +0.50
+  rose 0.5-2c  edge60  -0.50 [ -9.83, +8.83] fills     3 mkts    3 | settled +20.33 [-13.33,+54.00] | edge60 halves -16.50 / +7.50
+  rose >= 2c   edge60  -4.22 [ -6.78, -1.45] fills   108 mkts   19 | settled  +9.75 [ -2.75,+19.97] | edge60 halves -6.11 / -2.91
+
+table tennis / BACK
+  fell >= 2c   edge60  -3.21 [ -5.82, -0.11] fills    89 mkts   17 | settled -11.44 [-19.51, -2.60] | edge60 halves -0.95 / -4.54
+  fell 0.5-2c  edge60  +7.38 [ -1.75,+16.50] fills     4 mkts    4 | settled -28.00 [-57.50, +1.50] | edge60 halves +30.50 / -0.33
+  flat         edge60 n/a | settled n/a | edge60 halves +nan / +0.50
+  rose 0.5-2c  edge60  +2.83 [ -9.83,+15.50] fills     3 mkts    3 | settled +20.33 [-13.33,+54.00] | edge60 halves -16.50 / +12.50
+  rose >= 2c   edge60  -7.49 [-10.30, -4.23] fills    91 mkts   19 | settled  +5.05 [ -7.89,+16.35] | edge60 halves -9.49 / -6.06
+
+TT props / FRONT
+  fell >= 2c   edge60  -4.53 [ -8.54, -0.76] fills   113 mkts   34 | settled  -8.30 [-21.25, +5.12] | edge60 halves -8.35 / +0.65
+  fell 0.5-2c  edge60 -11.34 [-19.07, -1.58] fills    16 mkts   11 | settled -10.06 [-27.96,+12.44] | edge60 halves -17.59 / +2.40
+  flat         edge60  -9.28 [-14.46, -4.93] fills    44 mkts   15 | settled -13.86 [-30.89, +5.20] | edge60 halves -7.36 / -11.82
+  rose 0.5-2c  edge60  -9.50 [-16.50, -2.77] fills    26 mkts   13 | settled -13.97 [-34.33, +6.33] | edge60 halves -7.86 / -16.40
+  rose >= 2c   edge60  -8.08 [-12.23, -4.16] fills   104 mkts   33 | settled -15.74 [-26.43, -4.67] | edge60 halves -10.11 / -4.83
+
+TT props / BACK
+  fell >= 2c   edge60  -5.21 [ -9.94, -1.05] fills   107 mkts   33 | settled  -9.46 [-22.69, +4.09] | edge60 halves -9.64 / +0.65
+  fell 0.5-2c  edge60 -12.17 [-20.97, -2.33] fills    15 mkts   10 | settled -13.00 [-31.21,+10.20] | edge60 halves -19.45 / +2.40
+  flat         edge60  -9.56 [-14.81, -4.74] fills    40 mkts   14 | settled -15.78 [-32.97, +2.28] | edge60 halves -7.52 / -11.82
+  rose 0.5-2c  edge60 -10.42 [-17.61, -3.35] fills    24 mkts   12 | settled -11.53 [-32.37, +8.75] | edge60 halves -8.84 / -16.40
+  rose >= 2c   edge60  -8.78 [-12.87, -5.22] fills   101 mkts   33 | settled -16.82 [-27.40, -6.32] | edge60 halves -10.78 / -5.59
+
+ALL sports / FRONT
+  fell >= 2c   edge60  -2.38 [ -3.51, -1.57] fills   757 mkts   68 | settled  -5.27 [-13.25, +0.48] | edge60 halves -2.77 / -1.98
+  fell 0.5-2c  edge60  -2.12 [ -4.03, -0.62] fills   136 mkts   29 | settled  -1.71 [-14.95, +7.49] | edge60 halves -4.17 / -0.65
+  flat         edge60  -3.35 [ -7.06, -1.60] fills   152 mkts   27 | settled -10.27 [-22.32, +1.39] | edge60 halves -2.61 / -4.48
+  rose 0.5-2c  edge60  -2.97 [ -5.15, -1.34] fills   133 mkts   32 | settled -10.00 [-22.65, +2.58] | edge60 halves -4.28 / -1.43
+  rose >= 2c   edge60  -2.95 [ -4.28, -1.91] fills   770 mkts   69 | settled  -4.91 [ -9.84, +1.25] | edge60 halves -4.12 / -1.82
+
+ALL sports / BACK
+  fell >= 2c   edge60  -3.22 [ -4.35, -2.24] fills   650 mkts   67 | settled  -5.46 [-14.56, +0.32] | edge60 halves -3.79 / -2.66
+  fell 0.5-2c  edge60  -2.88 [ -4.93, -1.17] fills   113 mkts   28 | settled  -1.85 [-15.02, +6.71] | edge60 halves -5.05 / -1.23
+  flat         edge60  -4.62 [ -8.04, -2.37] fills   113 mkts   26 | settled -11.27 [-24.87, +2.90] | edge60 halves -4.43 / -4.79
+  rose 0.5-2c  edge60  -3.60 [ -5.87, -1.85] fills   116 mkts   31 | settled  -8.25 [-20.64, +4.36] | edge60 halves -4.64 / -2.22
+  rose >= 2c   edge60  -4.39 [ -5.90, -3.30] fills   662 mkts   69 | settled  -6.96 [-12.38, -1.36] | edge60 halves -5.30 / -3.44
+

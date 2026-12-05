@@ -1,0 +1,8 @@
+S5. First IMB_UP maker fill's 300 s markout -> value of RN1's later IMB_UP maker fills in the market
+markets with a first-fill markout and later adds: 1587
+
+  first fill adverse    markets   406  later adds settled  +0.76 [ -3.64, +5.59] H1  +0.42 H2  +1.29 | later adds mo300  +0.26 [ -1.07, +1.64]
+  first fill flat       markets   542  later adds settled  +0.77 [ -1.67, +3.26] H1  +1.40 H2  -0.16 | later adds mo300  -0.07 [ -0.74, +0.61]
+  first fill favourable markets   639  later adds settled  -0.25 [ -2.94, +2.28] H1  -1.71 H2  +1.99 | later adds mo300  +0.33 [ -0.37, +1.04]
+
+  favourable - adverse (later adds, settled): -1.02 c; permutation null within family x half [-4.88,+4.07] p 0.704; H1 -2.13 H2 +0.70
