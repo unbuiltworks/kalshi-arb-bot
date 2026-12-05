@@ -1,0 +1,23 @@
+
+## CE1 resting YES bid from before the lock, KEEP=1
+  before                       ('1.80', '-0.20', 'locked', False)
+  after_NO_fill                ('1.00', '1.00', 'locked', True)
+  after_resting_YES_fills      ('2.10', '0.10')
+  lock_lost                    0.90
+  buy_plan_KEEP1_if_asked_now  ('0', 'protect_locked_profit')
+  two_vertex_check             0.10 < floor 1.00
+
+## CE2 two resting NO bids 2 @ 0.60 (e.g. two ladder levels placed before the lock), locked YES +3 / NO +1; PO.retain judges each ALONE
+  floor                        1.00
+  retain_each_alone            (True, 'economics_unchanged')
+  worst_if_both_fill           0.60
+  budget_NO_side               2.00
+  sum_qp_NO                    2.40
+
+## CE3 locked +1/+1; a resting YES 3 @ 0.45 counted as ahead; new YES 1 @ 0.40, KEEP=1, risk 0 (pure EV)
+  floor_now                    1.00
+  before_after_ahead           ('2.65', '-0.35', 'locked', False)
+  planned_qty                  ('1', 'positive_value')
+  worst_all_fill               -0.75
+
+Partial fills: linear in the filled fraction; the engine passes the remainder (qty - filled), so partials add nothing beyond the vertex sums above.

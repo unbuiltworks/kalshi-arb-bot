@@ -433,3 +433,286 @@ Research and design only. No Railway calls, no env reads, nothing under `src/` e
   ```
 
   Runtime is about 75 s on 4 processes.
+
+---
+
+# Phase 3 (5 Dec 2026): reward eligibility join, reward-aware maker accumulation, KEEP=1 audit
+
+Research only. No Railway calls, no env reads, nothing under `src/` edited, nothing committed by me.
+
+Labels:
+- **PAID**: a venue row with status PAID (money).
+- **SKIPPED / PENDING**: venue rows that are not money.
+- **MODELED**: arithmetic; never money.
+- **REPLAY**: recorded public books, conservative trade-through maker fills, settled at the real outcome.
+
+## P3.0 Bottom line
+
+1. **The eligibility join changes the reward picture, and it is worse than Phase 2 assumed.**
+   - From 22–30 Nov, our live orders rested in **177 catalogue-eligible markets**.
+   - **146 of them (82%) produced no venue row at all**: 70.7 live and 90.3 pregame contract-hours.
+   - The 14–18 Nov-fitted rate MODELS $3.58 for those 146 markets; the venue computed **$0**.
+   - On the 31 markets that did get rows, the same fitted rate matches the venue closely: MODELED $1.97 vs computed $2.03 (PAID $1.01 + SKIPPED $1.02).
+   - **So the fitted rates are right where we were paid, and badly wrong for most eligible markets.** CFB is 0/26 markets. ATP is $0.01 against $1.26 modeled.
+   - The unexplained residual is $3.58 MODELED. It is not imputed away.
+2. **The 1-contract clip does not block qualification.**
+   - The venue has no per-trader minimum. Target Size is an aggregate book threshold, "not a per-person cap", and a touch order is always inside the walk.
+   - What the clip does is make the share tiny: 1 contract against a median live touch of 9,678 (CFB), 6,565 (ATP), 18,413 (NHL), 55,580 (NFL), 185,261 (NBA).
+   - **The binding size constraint is the $1 one-sided imbalance cap**, which allows about $1/px of resting size per side. The $12 market cap binds second.
+3. **Reward-aware maker accumulation loses at every size, and its reward is negligible once calibrated (REPLAY + MODELED, 218 markets).**
+   - The policy: both sides at the touch, edge-gated (fair − px − 0.5c ≥ 0), no forced pairing.
+   - R1 (clip 1): settled **−$40.37**. RC (cap-limited size, 6.7× the qualifying size-time): **−$45.32**.
+   - Calibrated reward is **$0.08** (R1) and **$0.33** (RC). After the $1/day floor, $0 is payable on every UTC day.
+   - The uncalibrated 14–18 Nov rate would claim $8.16 and $56.64, almost all of it CFB, which the late-Nov evidence prices at $0.
+   - **Correction to Phase 2:** its MODELED $1.36–1.39 on 28 Nov used the same fitted rates. Calibrated, it is ≈ $0.
+4. **KEEP=1 is not a whole-position lock guard in the real engine (no).**
+   - It checks new admissions only, against same-side orders.
+   - The only re-check of resting orders is the ACTIVE retain, and that judges each bid alone.
+   - Legacy and ladder bids and the progressive ladder are never re-checked after a lock forms. Three concrete counterexamples are in §P3.4.
+   - The fix is exactly a **per-side budget**: Σ q·p over every fillable order on side s ≤ O_other − w.
+5. **Lock-and-grow (floor = w once w ≥ $0.01) can run alongside qualifying quotes.**
+   - It keeps **84%** of R1's eligible live size-time (133.6 of 159.3 contract-hours) and about 100% at RC.
+   - It **doubles the surviving guarantee**: 48 locks / $9.30 vs 17 / $4.59 at R1.
+   - Its settled gain (−$33.64 vs −$40.37) is no better than random thinning (placebo −$34.37, P = 0.50).
+   - The full BTC5m trajectory floor (w − $0.02 below M) instead removes **93%** of the size-time, because it blocks every opening leg.
+
+## P3.1 Reward eligibility join (`scripts/l5_sports_eval/reward_join.py`)
+
+**Programme catalogues joined** (`phase3/catalogue_index.json`):
+- 27 Nov `/v1/incentives` active list (100 markets);
+- 27 Nov slate (`slate_books_programmes`);
+- 28 Nov rewards page (207 programmes with symbol lists);
+- 2 Dec slate (1,503 markets, 785 with a programme);
+- the bot's own `reward_program` log lines (c05/c06/c12/c13/c14);
+- `rows_116.csv` confirmed programmes.
+
+**Eligibility basis per market**, recorded per row and never imputed:
+
+| Basis | Meaning |
+|---|---|
+| OBSERVED | the slug is listed in one of the catalogues above |
+| PRIOR_INFERRED | the 2 Dec grouping study inferred the programme |
+| FAMILY_INFERRED | the league has a moneyline programme, but this slug was never listed |
+| NOT_LISTED_28NOV | dated 27–29 Nov and absent from the 28 Nov page, although the page lists the family's programmes |
+| NONE | no programme in any catalogue (CBB, AHL, Davis Cup) |
+
+**Min size and spread.**
+- No per-trader minimum exists. Our order scores if its side reaches Target Size and the order lies inside the walk.
+- Ticks behind best were logged only from c13 onward. In the eligible no-row markets with tick data (57), the median order sat **2 ticks** behind best and only **21.5%** of placements were at the touch. Markets with rows (only 3 have tick data): 1 tick and 31%.
+- maxSpread is unset for every sports moneyline programme here except UTR ($0.06 live / $0.07 day_of). It is a test of the book, and we have no UTR books.
+
+**Venue ledger by UTC period-end day (PAID / SKIPPED / PENDING).**
+
+| UTC day | Rows | PAID $ | SKIPPED $ | PENDING $ | Rows whose orders are in the evidence |
+|---|---|---|---|---|---|
+| 14–18 Nov | 81 | 15.75 | 0.49 | — | 0 (production logs only; prior study) |
+| 21 Nov | 2 | — | 0.04 | — | 0 |
+| 22 Nov | 2 | 1.30 (Serie A team-win live) | — | — | 0 |
+| 25 Nov | 6 | — | 0.15 | — | 6 |
+| 26 Nov | 5 | 1.01 (doubles live) | — | — | 5 |
+| 27 Nov | 9 | — | 0.44 | — | 9 |
+| 28 Nov | 7 | — | 0.30 | — | 7 |
+| 29 Nov | 1 | — | 0.01 | — | 1 |
+| 30 Nov | 3 | — | 0.12 | — | 3 |
+| 1 Dec | 2 | — | — | 0.03 (cs2 nti-dnt, an NBA prop) | 0 |
+| **Bot era** | **118** | **18.06** | **1.55** | **0.03** | |
+
+- **Every day after 26 Nov is SKIPPED** because its UTC total was under $1, so $0.87 was computed and not paid.
+- Every one of those 20 rows has our orders in the evidence. Nothing is imputed for them.
+- Total PAID including pre-bot rows stays **$25.10**.
+
+**Our live orders, 22–30 Nov (189 markets), by join class.**
+
+| Class | Markets | Live c-h | Pregame c-h | Venue computed $ | MODELED (14–18 Nov rate) $ |
+|---|---|---|---|---|---|
+| eligible + row | 31 | 14.8 | 63.9 | 2.03 (PAID 1.01, SKIPPED 1.02) | 1.97 |
+| **eligible + NO row** | **146** | **70.7** | **90.3** | **0** | **3.58** |
+| not eligible + no row | 12 | 2.5 | 10.3 | 0 | 0 |
+| not eligible + row | 0 | — | — | — | — |
+
+- No market classed ineligible ever received a row, so the catalogue join has no contradictions.
+
+**Where the unexplained $3.58 sits** (eligible markets with no row; MODELED):
+
+| League | Markets | Live c-h | MODELED $ |
+|---|---|---|---|
+| ATP | 34 | 29.2 | 1.21 |
+| CFB | 26 | 17.3 | 0.98 |
+| TT (setkameua) | 7 | 0.7 | 0.96 |
+| TT (setkamecz) | 34 | 0.2 live / 31.8 pregame | 0.29 |
+| NBA | 15 | 8.8 | 0 (no fitted rate) |
+| NFL | 4 | 2.3 | 0 (no fitted rate) |
+| NHL | 8 | 4.0 | 0.04 |
+| UTR / WTA / soccer (EPL, La Liga, Serie A) | 18 | 8.0 | 0.10 |
+
+**Plausible causes. Not proven: no book depth was recorded for these windows.**
+- The side never reached Target Size. NFL is 625,000, NBA 75,000, CFB t1/t2 86,000–103,000.
+- Our orders were behind the walk (median 2 ticks).
+- The 14 Nov CFB series had larger pools than the late-Nov $15–30 tiers.
+
+**Calibration** (venue-computed / MODELED, our own 22–30 Nov live orders): pooled **0.365**; CFB **0.000**; ATP **0.008**; NHL **0.136**; TT-UA 0.147; TT-CZ 0.386.
+
+## P3.2 Reward-aware maker accumulation (`reward_maker_sim.py`, `reward_phase3_tables.py`; REPLAY + MODELED)
+
+**Policy.**
+- 15 s steps, one maker BUY per side at the touch.
+- It rests only while fair − px − 0.5c ≥ 0. Fair is a fresh intl mid, else the PMUS mid.
+- No hedge rule, no forced pairing, no taker.
+- **Reward is not used for admission** (CLAUDE.md).
+- Caps are unchanged: $12 per market and $1 one-sided imbalance, both counting resting orders.
+- Sizes: R1 = 1 contract, R2 = 2, RC = the most the caps allow.
+
+**Reward estimators.**
+- **E** = 14–18 Nov fitted $/resting contract-hour on eligible live periods.
+- **E_cal** = E × the league calibration ratio above.
+- **S_med** = a first-principles upper bound: 0.5 × pool / period ÷ median touch, for 1 contract.
+- The per-second touch-only S in `reward_maker.json` is kept but **not used**. In thin books it assumes Target Size is met, which cannot be checked, and it then claims $30–120 implausibly.
+
+| Group | Policy | Contracts | Settled $ | Pair / resid $ | Eligible live c-h | E $ | E_cal $ | Placebo vs parent: mean, P(pl ≥ pol) |
+|---|---|---|---|---|---|---|---|---|
+| ALL | R1 | 1,290.5 | **−40.37** | +2.21 / −42.58 | 159.3 | 8.16 | **0.075** | vs RC: −44.59, 0.30 |
+| ALL | R2 | 1,899.4 | −57.53 | | 256.6 | 13.16 | 0.127 | vs RC: −56.49, 0.60 |
+| ALL | RC | 2,834.9 | **−45.32** | −19.13 / −26.19 | 1,066.2 | 56.64 | **0.328** | — |
+| H1 | R1 / RC | 668.5 / 1,493.7 | −15.27 / −0.42 | | 106.3 / 841.1 | 5.38 / 45.59 | 0.005 / 0.029 | R1: 0.50 |
+| H2 | R1 / RC | 622.0 / 1,341.2 | −25.10 / −44.91 | | 53.1 / 225.2 | 2.77 / 11.06 | 0.070 / 0.299 | R1: 0.30 |
+| CFB (97) | R1 / RC | 688 / 1,567 | −16.17 / −13.09 | | 132.6 / 934.0 | 7.53 / 53.04 | **0 / 0** | R1: 0.45 |
+| CBB (59) | R1 / RC | 316 / 691 | −13.93 / −19.24 | | 0 (no programme) | 0 | 0 | R1: 0.35 |
+| Tennis (27, all H2) | R1 / RC | 199 / 362 | −2.09 / −3.67 | | 12.2 / 80.8 | 0.42 / 2.75 | 0.010 / 0.068 | R1: 0.25 |
+| Esports (6) | R1 / RC | 23 / 67 | −0.95 / −0.48 | | 2.4 / 9.3 | 0.17 / 0.63 | 0.061 / 0.231 | R1: 0.75 |
+| NFL (12) | R1 / RC | 28 / 93 | −4.11 / −3.70 | | 0.5 / 1.2 | 0 | 0 | |
+| NHL (9) | R1 / RC | 6 / 16 | −0.10 / −2.21 | | 4.0 / 23.7 | 0.04 / 0.21 | 0.005 / 0.029 | |
+| NBA (6) | R1 / RC | 30 / 39 | −3.02 / −2.94 | | 7.6 / 17.2 | 0 | 0 | |
+
+**What the table shows.**
+- **Calibrated reward is 0.2–0.7% of the inventory cost.** Payable after the $1/UTC-day floor is **$0 on every day for every policy**; the best day is RC on 29 Nov at $0.29.
+- **Does size matter?** RC gives 6.7× the qualifying size-time for −$4.95 of settled P&L.
+  - The sign flips by half: RC is +$14.85 better in H1 and −$19.81 worse in H2.
+  - The extra calibrated reward is +$0.25.
+  - So larger qualifying size buys variance, not reward.
+- **R1 is much worse than Phase 2's b (−$9.62).** It has no `buy_plan` concentration weight and quotes both sides whenever the spread is at least 1 tick. The trade-through fill rule makes every fill adverse, so the inventory cost is a pessimistic bound. The live 30 s markout was −0.36c.
+
+**S_med per contract-hour, 1 contract at a median touch** (live programme; Target Size assumed met):
+
+| League | S_med $/c-h | Fitted 14–18 Nov $/c-h |
+|---|---|---|
+| CFB t1 / t2 | 0.00044 / 0.00022 | 0.057 |
+| ATP | 0.0070 | 0.042 |
+| NHL | 0.0038 | 0.009 |
+| NFL | 0.00012 | — |
+| NBA | 0.00003 | — |
+| ITF | 0.038 (median touch 454) | 0.0072 |
+| esports | 1.89 (touch ≈ 20) | 0.068 |
+
+- The esports figure is only valid if a 20-contract touch book ever reaches the 7,500 Target Size. It probably does not; table tennis reaches its target only through stub levels at 0.01–0.08.
+
+## P3.3 Priority sports: table tennis, tennis, props
+
+- **Table tennis: no tape with settlement.**
+  - The only full-depth TT books are 5 live matches at 45 s cadence (2 Dec, `reward_scoring_20261202/book_samples`).
+  - From those, MODELED: **$0.01–0.17 per match** at clip 0.2 and **$0.12–0.57** at $1 per leg, against a MODELED inventory cost of **$0.22–1.75 per match** (`REWARD_SCORING_VALIDATION_20261202.md` §2).
+  - Live TT is the one category whose fitted rate ($1.35/c-h, 14–18 Nov PAID) was large.
+  - Late Nov, our TT orders were 96% pregame by contract-hours (day_of pool $5): 3.8 live vs 96.3 pregame c-h. Venue computed $0.49; MODELED $2.87.
+  - **TT stays untested on settled replay.**
+- **Tennis (ATP/ITF, 27 replay markets, all H2).**
+  - The least-bad sport. R1 settled −$2.09; RC −$3.67.
+  - ATP calibration is 0.008: 30.2 live c-h earned $0.01. ITF has no late-Nov orders.
+- **Props: no live props tape at all.**
+  - The only data are 3 pregame NBA props, at clip $0.006–0.021 per game MODELED.
+  - The only prop reward row is 1 PENDING at $0.01 on 1 Dec.
+- **Existing read-only feeds that would capture TT and props.** No new infrastructure is needed, and none was created. Current config was not checked: no Railway calls.
+  - **`src/pmus_ws_evidence_recorder.py`** (service `pmus-ws-evidence-recorder`). It records the full book and trade tape, which is the depth needed to test Target Size.
+    - It is narrowed by `PMUS_WS_LEAGUES` (default `mlb`; `all` = every league), `PMUS_WS_MARKETS` (pins) and `PMUS_WS_MAX_MARKETS` (cap 24).
+    - `PMUS_WS_PREFIXES` defaults to empty, which includes props.
+  - **`src/pmus_sports_live_collector.py`**, keyless.
+    - It records BBO plus touch quantity, with `/v1/incentives` snapshots every 300 s.
+    - It has an incentive auto-pin and at least 64 seats, props included.
+    - It has touch only, no depth.
+  - **Settlement for TT** needs the venue resolution rows, which the account audit already reads.
+
+## P3.4 Does `PMUS_L5_PAYOFF_KEEP=1` protect the whole position in the real engine? **No.**
+
+| Order class | Re-checked against a locked floor? | Evidence |
+|---|---|---|
+| New legacy / simple-profile bid | **Yes, at admission only.** `ahead` = same-side open orders (cancel-pending included) + same-side reservations + this pass's planned bids. The floor is keep × worst **after** `ahead`, not the current lock. | `pmus_sports_two_sided.py:19318`, `:20056–20066`; `pmus_l5_payoff.py:176`, `:220–228` |
+| New ladder level (simple profile) | Admission only, with the levels kept earlier in the same pass as `ahead` | `:19127–19142` |
+| Resting ladder / legacy bid after a lock forms | **No.** Reconcile keeps it by `lad["cancel"]`, depth, admission and pairing rules; no payoff call. | `:19172–19222` (`:19193`) |
+| Progressive / levels / brain-plan ladder | **No payoff check at all.** That path returns before any payoff code. | `:19101–19105`; `_rn1_best_bid_ladder` `:20210–20567` |
+| Resting ACTIVE bid | **Yes, but alone.** `PO.retain` → `buy_plan` without `ahead`. Only the first open bid per side is judged; others are cancelled. | `:19176–19185`, `:20158`; `pmus_l5_payoff.py:361` |
+| New ACTIVE bid | `PO.best_bid` with `ahead=()`. Safe only because one bid per side is kept and a side with a reservation is skipped. | `:20127`, `:19257–19262` |
+| Cancel-pending orders | Admission counts them (still `open`). The stale pass returns early while cancels are pending. They are never re-checked as resting. | `:19241` |
+| In-flight reservations | Same-side reservations are counted at admission; ACTIVE skips a reserved side. | `:20061`, `:19259` |
+| Partial fills | Covered: remaining quantity, and outcomes are linear in the filled fraction. | `:20056–20060` |
+
+**Counterexamples** (run on the unmodified `src/pmus_l5_payoff.py`; `phase3/keep1_audit.txt`):
+- **CE1.** YES 10 / NO 8 with cost $8.20 is unlocked (+1.80 / −0.20). A legacy YES bid 2 @ 0.45 rests.
+  - A NO fill of 2 @ 0.40 locks the position at +1.00 / +1.00.
+  - The resting YES then fills, and the outcomes become +2.10 / **+0.10**: $0.90 of the lock is lost.
+  - If asked now, `buy_plan` at KEEP=1 would refuse that same bid (`protect_locked_profit`). But nothing asks.
+- **CE2.** Locked +3 / +1. Two resting NO bids of 2 @ 0.60 each: `PO.retain` keeps each alone (`economics_unchanged`).
+  - If both fill, the worst outcome is **0.60 < 1.00**: Σ q·p = 2.40 > budget 2.00.
+- **CE3.** Locked +1 / +1, with a resting YES 3 @ 0.45 as `ahead`.
+  - After `ahead` the position is *unlocked* (+2.65 / −0.35), so the floor is None and a new YES 1 @ 0.40 is planned.
+  - At every fill the worst outcome is **−0.75**.
+
+**What exact extra protection is needed (2-vertex reduction).** Each outcome is worst when every order on the *other* side fills and none on its own. So the lock w ≥ M holds at every fill state iff, **for each side s, Σ q·p over all fillable orders on s ≤ O_other(s) − w**. That includes resting, cancel-pending, in-flight, partial remainders, ladder levels and the new order.
+- It is an O(n) per-side sum. Opposite-side orders never enter it, which is why Phase 2's (c) equalled (b).
+- The Phase 2 draft patch enforces exactly this for ACTIVE bids, via `PO.retain(protect_orders=…)` and `_payoff_active_want`.
+- To make KEEP=1 whole-position it would also need:
+  1. the same budget applied to **resting legacy / ladder orders** in the reconcile (`:19172–19222`), and to the progressive ladder path;
+  2. the floor taken from the **current** lock, not keep × worst after `ahead`.
+
+## P3.5 Lock-and-grow while quoting qualifying liquidity (REPLAY + MODELED)
+
+| Policy | Eligible live c-h (% of parent) | E_cal $ | Settled $ | Locks survived / guarantee $ | Placebo vs parent: mean, P |
+|---|---|---|---|---|---|
+| R1 | 159.3 | 0.075 | −40.37 | 17 / 4.59 | — |
+| **R1+LG** (floor = w once w ≥ $0.01) | **133.6 (84%)** | 0.052 | **−33.64** | **48 / 9.30** | −34.37, 0.50 |
+| R1+TF (BTC5m trajectory, dip $0.02 below M) | 11.0 (7%) | 0.004 | −1.13 | 0 / 0 | −1.26, 0.70 |
+| RC | 1,066.2 | 0.328 | −45.32 | 7 / 3.73 | — |
+| **RC+LG** | 1,066.2 (≈100%) | 0.328 | −46.21 | 8 / 4.48 | n/a (same contracts) |
+| RC+TF | 17.3 (1.6%) | 0.005 | −1.13 | 0 / 0 | −0.89, 0.65 |
+
+**By half and sport (R1+LG share of R1 size-time):** H1 81%, H2 90%; CFB 82%; tennis 100%; esports 65%.
+
+**Reading.**
+- Yes, the rule can run while quoting. Floor-safe quotes stay up: 84% of qualifying size-time survives at clip 1, and it does not bind at RC, because RC rarely locks.
+- Locks survive about 3× more often.
+- The settled improvement is explained by trading less: placebo P = 0.50.
+- In 31 steps, orders placed before a lock could still breach it until the next decision (15 s) plus cancel latency (5 s). This is the same leakage class BTC5m reports as `pending_risk`.
+- The full trajectory floor is unusable for quoting. From flat it allows $0.02 / px of opening size.
+
+## P3.6 Files
+
+All paths are relative to the repo root.
+
+- Scripts in `scripts/l5_sports_eval/`:
+  - `reward_join.py`
+  - `reward_maker_sim.py`
+  - `reward_phase3_tables.py`
+  - `keep1_audit.py`
+- Outputs in `reports/evidence/sports_winwin_20261205/phase3/`:
+  - `catalogue_index.json`
+  - `market_join.csv` (one row per market: eligibility basis, programme parameters, our orders, ticks, contract-hours, venue rows, MODELED)
+  - `reward_join_summary.json`
+  - `reward_maker.json`
+  - `reward_maker_markets.jsonl.gz`
+  - `tables.md`
+  - `keep1_audit.txt`
+  - `*_run.txt`
+- Reproduce, with the inputs extracted as in Phase 1:
+
+  ```
+  python3 -I scripts/l5_sports_eval/reward_join.py --repo . --sev <x>/data/sports_evidence \
+      --out reports/evidence/sports_winwin_20261205/phase3
+  python3 -I scripts/l5_sports_eval/reward_maker_sim.py --repo . --sev <x>/data/sports_evidence \
+      --rc1 <x>/analysis/l5/sports/rc1_completion_20261203 --os <x>/analysis/sports/one_sided_20261201 \
+      --out reports/evidence/sports_winwin_20261205/phase3      # ~3 min, 4 processes
+  python3 -I scripts/l5_sports_eval/reward_phase3_tables.py reports/evidence/sports_winwin_20261205/phase3
+  python3 scripts/l5_sports_eval/keep1_audit.py
+  ```
+
+**Caveats.**
+- Inventory cost uses the pessimistic trade-through fill rule.
+- Reward calibration rests on 189 late-Nov markets. Leagues with no late-Nov orders (ITF, esports) use the pooled 0.365.
+- Target Size attainment and depth behind the touch were not recorded for most windows.
+- The replay has no table tennis or props.
