@@ -1,0 +1,39 @@
+{
+ "now": "2026-12-05T21:20:40Z",
+ "campaign_id": "btc5m-navd-ab-20261205-2200z",
+ "first": "cpc-btc-updown-5m-2026-12-05-2200z",
+ "last": "cpc-btc-updown-5m-2026-12-05-2355z",
+ "windows": 24,
+ "arms": "CGCGCGCGCGCGCGCGCGCGCGCG",
+ "not_after": "2026-12-06T00:00:00Z",
+ "loss_ceiling_usd": "0.40",
+ "anchor": "-90.47260000",
+ "added_keys": [
+  "L5_BTC5M_STRADDLE_NO_AVG_DOWN_ARM",
+  "L5_BTC5M_STRADDLE_NO_AVG_DOWN_TOL"
+ ],
+ "local_checks": {
+  "envelope": true,
+  "campaign_approval": true,
+  "probe_every_window": true,
+  "probe_window_after_last": "PROBE_OTHER_MARKET",
+  "campaign_loss_halt_first": "0.40",
+  "campaign_loss_halt_last": "0.40",
+  "allowance_room_first": "0.40000000",
+  "allowance_room_last": "0.40000000",
+  "allowance_room_at_not_after": "EXPIRED",
+  "recovery_mode": "MAKER",
+  "recovery_taker_allowed": false,
+  "guard_tol": "0",
+  "extend_cutoff_s": null,
+  "completion_max_depth_ticks": null,
+  "action_eval": false,
+  "late_favorite_enabled": false,
+  "lock_grow_on_every_window": true,
+  "arms_G": 12,
+  "arms_C": 12,
+  "self_closing": "SELF_CLOSING",
+  "self_closing_grace0": "SELF_CLOSING",
+  "close_set_clears_every_added_key": true
+ }
+}

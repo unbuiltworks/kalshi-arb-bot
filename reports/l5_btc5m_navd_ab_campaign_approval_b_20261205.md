@@ -54,14 +54,18 @@
    - the close set clears every added key.
 
    The template is `reports/evidence/navd_ab_20261205/navd_set_2200z_template.json`, with nonces stripped. Its checks are in `checks_2200z_eval.json` and `checks_2200z_noeval.json`.
-4. Apply the set in one `set-variables` call to `l5-btc5m-live` only, then read the first STEP. It must show:
-   - the arm block with `mode: ALTERNATE`, the expected arm, `tol 0`;
-   - `lock_grow` `mode: YES`;
-   - `action_eval` present (if SHADOW);
-   - no `extend_cutoff` or `completion_depth` keys;
-   - watchdog registry OK.
+4. Apply the set in one `set-variables` call to `l5-btc5m-live` only, then check the first STEPs.
 
-   If anything differs, apply the close set at once.
+   **Corrected 21:25Z.** On 8f2cbe6f6 the runner's STEP log does not carry `no_avg_down_arm`, `lock_grow` or `action_eval`: the executor puts them at the top level of its report, and the runner logs only `sizing` (`sizing_eval`). See `src/l5_btc5m_runner.py` around lines 2926–2985 and `src/l5_btc5m_execution.py` at 4186–4190 and 4255–4280. The 1500z A/B had the same limitation. The checks that can actually be made are:
+   - **Arm:** from slug parity (odd window index is G). The first **G** window's STEPs carry `sizing.no_avg_down`, with `tol` "0" and `on` true. The first **C** window's STEPs do not.
+   - **Lock-and-grow, guard settings and evaluator flag:** from the applied variable set, which is built and checked by `navd_ab_set.py` and applied verbatim. The service's variable names must include exactly the added keys.
+   - **Cutoff and depth cap:** STEP `sizing` has no `late_extend_cutoff` and no `completion_depth_cap` key.
+   - **Gates:** `L5_BTC5M_EFFECTIVE_CONFIG` shows `taker_completion` true and the side, unmatched and pair-cost values unchanged. There is no `BLOCKED` or `ARMING_REFUSED` line other than the expected Stage 1 `ALLOWANCE_SPENT`.
+   - **Watchdog:** registry OK.
+
+   If any of these differ, apply the close set at once.
+
+   **Evaluator.** Its output is computed in the executor but never written to any log on this release. Setting `L5_BTC5M_ACTION_EVAL=SHADOW` therefore records nothing; it only adds about 2 ms per step and never changes orders (§1). Observation is done offline instead: `scripts/l5_btc5m_eval/live/campaign_monitor.py` recomputes the evaluator's recommendation from each logged STEP state with the same `src/l5_action_value.py`, labelled MODELED/REPLAYED. **Recommendation: leave the variable unset for this campaign.** The guard stays the only behavioural difference either way. Logging `action_eval` from the runner is a code change for a later release.
 5. **Midpoint check after 12 windows:**
    - 0 lock breaches;
    - no `CONTROLLER_ERROR`;
@@ -95,7 +99,7 @@
 The file `reports/l5_btc5m_no_avg_down_preregistration_20261205.md` is not edited.
 
 1. The code is 8f2cbe6f6, not abbac799c. abbac799c has the in-flight cancel bug fixed in dc7173e1b. The guard's decisions match 084fbd031 in all 12,000 states.
-2. The evaluator records in both arms. It is order-neutral.
+2. The evaluator does not record anything live on this release, so it is left unset (§3 step 4). Its recommendations are recomputed offline from logged STEP states and labelled MODELED.
 3. The campaign loss halt is **$0.40**, not $0.60. The owner directed this on 5 Dec so the campaign fits the remaining equity-baseline room. This only tightens. The pre-registered harm stop (cumulative G − C < −$0.30 at ≥ 48 windows per arm) and the decision rules are unchanged.
 
 ## 6. Owner approval line
@@ -103,7 +107,7 @@ The file `reports/l5_btc5m_no_avg_down_preregistration_20261205.md` is not edite
 > **Approval B.** I approve one 24-window guard-only A/B campaign on `l5-btc5m-live` (code 8f2cbe6f6, already deployed), windows `2200z`–`2355z` on 2026-12-05 (or the first 5-minute boundary at least 15 minutes after this approval, for 24 windows), as specified in §1–§3:
 > - guard tol 0 and ALTERNATE as the only difference between arms;
 > - lock-and-grow YES in both arms;
-> - evaluator `SHADOW`;
+> - evaluator variable unset; its recommendations recomputed offline (§3 step 4);
 > - cutoff and depth cap unset;
 > - every loss ceiling at `min($0.40, account room − $0.02)`, with no arming below $0.20;
 > - no baseline reset;
@@ -152,7 +156,7 @@ The file `reports/l5_btc5m_no_avg_down_preregistration_20261205.md` is not edite
   - guard tol 0, arms `CGCG…CG` (12 G / 12 C);
   - lock-and-grow on in all 24 windows;
   - cutoff `null`, depth cap `null`;
-  - evaluator SHADOW.
+  - evaluator: SHADOW passed the check, but it is left unset because this release does not log it (§3 step 4). The no-evaluator set passes identically: `checks_2200z_noeval.json`.
 - **Expiry and close:** self-closing (SELF_CLOSING at the standard grace and at grace 0); the close set clears every added key.
 
 **Exposure and inventory limits (unchanged):**
@@ -168,4 +172,4 @@ The file `reports/l5_btc5m_no_avg_down_preregistration_20261205.md` is not edite
 
 **Not included:** no additional capital, no baseline reset, no taker entries, no code change, and no automatic relaunch.
 
-> **Final arming approval.** I approve arming `l5-btc5m-live` for the guard-only A/B campaign `btc5m-navd-ab-20261205-2200z`, 22:00:00Z–00:00:00Z on 2026-12-06 (24 windows; the fallback block 22:30:00Z–00:30:00Z if armed after 21:40Z), exactly as in §1–§3 and §7, with loss ceiling `L` ≤ $0.40, the two-step anchor, hard expiry at NOT_AFTER, and no automatic relaunch.
+> **Final arming approval.** I approve arming `l5-btc5m-live` for the guard-only A/B campaign `btc5m-navd-ab-20261205-2200z`, 22:00:00Z–00:00:00Z on 2026-12-06 (24 windows; the fallback block 22:30:00Z–00:30:00Z if armed after 21:40Z), exactly as in §1–§3 and §7, with the evaluator variable unset, loss ceiling `L` ≤ $0.40, the two-step anchor, hard expiry at NOT_AFTER, and no automatic relaunch.
