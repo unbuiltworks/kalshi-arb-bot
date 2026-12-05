@@ -278,17 +278,17 @@ def run(rows, a):
                 if o is not None:
                     o['rem'] -= q
                     if o['rem'] <= 0:
-                        o['state'] = 'FILLED'
+                        o['state'], o['dead_ts'] = 'FILLED', ts
             for c in j.get('cancelled') or []:
                 if c in w.orders and w.orders[c]['state'] == 'LIVE':
-                    w.orders[c]['state'] = 'CANCELLED'
+                    w.orders[c]['state'], w.orders[c]['dead_ts'] = 'CANCELLED', ts
             resting_before = [o for o in w.orders.values() if o['state'] == 'LIVE']
             placed = []
             for pl in j.get('placed') or []:
                 s, p, q, oid = pl[0], D(pl[1]), D(pl[2]), pl[3]
                 st_ = 'REJECTED' if oid in rejected else 'LIVE'
                 w.orders[oid] = dict(id=oid, side=s, price=p, qty=q, rem=q, ts=ts, t=t, why=j.get('why'),
-                                     state=st_, ever_touched=oid in touched)
+                                     state=st_, ever_touched=oid in touched, dead_ts=None)
                 placed.append(w.orders[oid])
             bid, ask = dd(j.get('bid')), dd(j.get('ask'))
             dad = j.get('depth_at_decision') or {}
@@ -309,7 +309,7 @@ def run(rows, a):
             if w:
                 for o in w.orders.values():
                     if o['state'] == 'LIVE':
-                        o['state'] = 'CLOSED'
+                        o['state'], o['dead_ts'] = 'CLOSED', ts
                 w.closed, w.end_ts = True, ts
         elif lab == 'L5_BTC5M_SESSION_REPORT' and keep(mk):
             w = Wd.get(mk) or Wd.setdefault(mk, W(mk))
@@ -380,16 +380,13 @@ def analyse(Wd, settle_events, AV, a):
             s0, s1 = sts[k], sts[k + 1]
             if s0['bid'] is None or s1['ask'] is None or s0['ask'] is None or s1['bid'] is None:
                 continue
-            live_after = [o for o in s0['resting_before'] + s0['placed']
-                          if o['state'] in ('LIVE', 'FILLED', 'CANCELLED', 'CLOSED') and o['state'] != 'REJECTED'
-                          and o.get('ever_touched', True) and o['ts'] <= s0['ts']
-                          and not (o['state'] == 'CANCELLED' and o.get('_cx_ts', '') <= s0['ts'] and False)]
+            live_after = working_at(w, s0['ts'])
             for s in SIDES:
                 b0, _ = side_bid_ask(s0['bid'], s0['ask'], s)
                 _, a1 = side_bid_ask(s1['bid'], s1['ask'], s)
                 if a1 > b0:
                     continue
-                if any(o['side'] == s for o in live_after if o['id'] not in _gone_by(w, s0['ts'])):
+                if any(o['side'] == s for o in live_after):
                     continue
                 thr_all += 1
                 inv = {x: [s0['inv'][x][0], s0['inv'][x][1]] for x in SIDES}
@@ -417,11 +414,8 @@ def analyse(Wd, settle_events, AV, a):
                 if s0['bid'] is None or s0['ask'] is None:
                     continue
                 anchors = ({x: str(v) for x, v in s0['last'].items()} if guard_on else None)
-                work = [{'side': o['side'], 'price': o['price'], 'qty': o['rem']}
-                        for o in s0['resting_before'] if o['state'] != 'REJECTED' and o['id'] not in _gone_by(w, s0['ts'], strict=True)]
-                work += [{'side': o['side'], 'price': o['price'], 'qty': o['qty']} for o in s0['placed']
-                         if o['state'] != 'REJECTED']
-                work = work[-8:]
+                work = [{'side': o['side'], 'price': o['price'], 'qty': o['qty']}
+                        for o in working_at(w, s0['ts'])][-8:]
                 if s0['logged_eval']:
                     o_ = s0['logged_eval']
                     ev['logged'] += 1
@@ -544,28 +538,14 @@ def analyse(Wd, settle_events, AV, a):
     return out
 
 
-_gone_cache = {}
-
-
-def _gone_by(w, ts, strict=False):
-    """ids of this window's orders that were filled out or cancelled at or before `ts`"""
-    key = (w.mk, ts, strict)
-    if key in _gone_cache:
-        return _gone_cache[key]
-    gone = set()
-    rem = {}
-    for s0 in w.steps:
-        if s0['ts'] > ts or (strict and s0['ts'] >= ts):
-            break
-    # replay fills/cancels from the order table (state transitions are recorded once)
-    for f in w.fills:
-        if f['ts'] <= ts:
-            rem[f['oid']] = rem.get(f['oid'], Z) + f['q']
-    for oid, o in w.orders.items():
-        if oid in rem and rem[oid] >= o['qty']:
-            gone.add(oid)
-    _gone_cache[key] = gone
-    return gone
+def working_at(w, ts):
+    """orders that can still fill just after the STEP at `ts`: placed at or before it, not yet filled out,
+    cancelled or closed, and not rejected. In a closed window an order never seen again (no fill, cancel
+    or close) was rejected by the venue (post-only cross) and is excluded; in an open window it counts."""
+    return [o for o in w.orders.values()
+            if o['ts'] <= ts and o['state'] != 'REJECTED'
+            and (o['dead_ts'] is None or o['dead_ts'] > ts)
+            and (o['ever_touched'] or not w.closed)]
 
 
 def fmt(x, n=4):

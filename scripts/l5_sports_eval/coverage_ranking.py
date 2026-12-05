@@ -309,14 +309,17 @@ for sp in ("soccer", "basketball", "esports", "tennis", "table tennis"):
             if v0 is not None and v1 is not None and dt_h > 0.05 and v1 >= v0:
                 flows.append(((v1 - v0) / dt_h, lv))
         pe = PROG.get(slug) or {}
-        prm = pe.get("live") if lv else pe.get("day_of")
+        # the coverage question is about in-play (live programme) coverage. A pre-match book of a market with a live
+        # programme is scored under the live programme as a PROXY for its in-play book (used only when fewer than
+        # 3 eligible live books were sampled for the sport)
+        prm = pe.get("live")
         if not prm:
             continue                     # reward is measured on eligible markets only (we would only cover those)
         if lv:
             nb_live.add(slug)
         nb_elig.add(slug)
         pool, target, df, ms, pid = prm
-        per = period_s(lv, slug)
+        per = period_s(True, slug)
         for d in L:
             for side in ("YES", "NO"):
                 ok = 0
@@ -370,9 +373,12 @@ for sp in ("soccer", "basketball", "esports", "tennis", "table tennis"):
             if flow_h is None or tmed is None or sc is None:
                 out["size"][q] = dict(model=mr, rew_cal=rc)
                 continue
-            fills = PROXY_SCALE * (flow_h / 2) * q / (tmed + q)
+            base = (flow_h / 2) * q / (tmed + q)
+            fills = PROXY_SCALE * base
+            flo, fhi = min(RATIO.values()) * base, max(RATIO.values()) * base     # proxy-scale band
             as_c = -sc[0]
-            loss, llo, lhi = fills * as_c / 100, fills * (-sc[2]) / 100, fills * (-sc[1]) / 100
+            combos = [fx * ax / 100 for fx in (flo, fhi) for ax in (-sc[2], -sc[1])]
+            loss, llo, lhi = fills * as_c / 100, min(combos), max(combos)
         net, nlo, nhi = rc - loss, rlo - lhi, rhi - llo
         opt = ro - min(llo, lhi)
         # capital: two resting bids (YES at p, NO at 1-p) lock q x $1; filled shares are held to settlement and
@@ -382,7 +388,9 @@ for sp in ("soccer", "basketball", "esports", "tennis", "table tennis"):
                               loss_ci=[llo, lhi], net_h=net, net_h_ci=[nlo, nhi], opt_h=opt,
                               net_day=net * cover_h, net_day_ci=[nlo * cover_h, nhi * cover_h], opt_day=opt * cover_h,
                               rew_day=rc * cover_h, capital=capital, net_per_capital_h=net / capital,
-                              hours_to_1usd=(1 / rc if rc > 0 else None))
+                              hours_to_1usd=(1 / rc if rc > 0 else None),
+                              breakeven_as_c=100 * rc / fills if fills else None,
+                              breakeven_as_c_opt=100 * ro / fills if fills else None)
     J["sport"][sp] = out
     rows_out.append(out)
 
@@ -411,18 +419,20 @@ P += ["", f"Fill-rate proxy scale (tape sim fills / [flow per side x q/(touch+q)
       f"(by group: {', '.join(f'{k} {v:.3f}' for k, v in RATIO.items())}).", "",
       "## Per-sport economics by quote size (one side at the touch, per covered market-hour; rewards MODELED and calibrated; not P&L)", "",
       "| sport | q | model $/h | calibrated reward $/h [kappa CI] | optimistic reward $/h | fills sh/h | AS c/share | loss $/h | "
-      "net $/h [90% CI] | optimistic net $/h | net $/day one-at-a-time [90% CI] | capital $ | net per $ capital per h |",
-      "|" + "---|" * 13]
+      "net $/h [90% CI] | optimistic net $/h | net $/day one-at-a-time [90% CI] | capital $ | net per $ capital per h | "
+      "break-even AS c/share (central / optimistic) |",
+      "|" + "---|" * 14]
 for o in rows_out:
     for q in SIZES:
         v = o["size"].get(q) or {}
         if "net_h" not in v:
-            P.append(f"| {o['sport']} | {q} | {f(v.get('model'), '.4f')} | {f(v.get('rew_cal'), '.4f')} |" + " n/a |" * 9)
+            P.append(f"| {o['sport']} | {q} | {f(v.get('model'), '.4f')} | {f(v.get('rew_cal'), '.4f')} |" + " n/a |" * 10)
             continue
         P.append(f"| {o['sport']} | {q} | {v['model']:.4f} | {v['rew_cal']:.4f} [{v['rew_ci'][0]:.4f}, {v['rew_ci'][1]:.4f}] | "
                  f"{v['rew_opt']:.4f} | {v['fills_h']:.2f} | {v['as_c']:.2f} | {v['loss']:.3f} | "
                  f"{v['net_h']:+.3f} [{v['net_h_ci'][0]:+.3f}, {v['net_h_ci'][1]:+.3f}] | {v['opt_h']:+.3f} | "
-                 f"{v['net_day']:+.2f} [{v['net_day_ci'][0]:+.2f}, {v['net_day_ci'][1]:+.2f}] | {v['capital']:.2f} | {v['net_per_capital_h']:+.4f} |")
+                 f"{v['net_day']:+.2f} [{v['net_day_ci'][0]:+.2f}, {v['net_day_ci'][1]:+.2f}] | {v['capital']:.2f} | {v['net_per_capital_h']:+.4f} | "
+                 f"{f(v['breakeven_as_c'], '.2f')} / {f(v['breakeven_as_c_opt'], '.2f')} |")
 P.append("")
 open(os.path.join(OUT, "coverage_ranking_tables.md"), "w").write("\n".join(P) + "\n")
 json.dump(J, open(os.path.join(OUT, "coverage_ranking.json"), "w"), indent=1, default=str)
