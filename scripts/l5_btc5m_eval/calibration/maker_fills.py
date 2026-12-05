@@ -93,7 +93,7 @@ def main():
                   "the fill moment, settlement markout: %s\n" % (
                       "%+.4f [%+.4f,%+.4f]" % cluster_boot(
                           (d.won - (d.m_fill + 0.005) - fee).values, d.slug.values)))
-    d.drop(columns=["all"]).to_csv(os.path.join(EVID, "maker_fills_rows.csv.gz"),
+    d.drop(columns=["all", "oid"], errors="ignore").to_csv(os.path.join(EVID, "maker_fills_rows.csv.gz"),
                                    index=False, compression="gzip")
     print(open(os.path.join(EVID, "maker_fills_markout.md")).read())
 
