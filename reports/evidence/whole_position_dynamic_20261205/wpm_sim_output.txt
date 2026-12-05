@@ -1,0 +1,49 @@
+== BASELINE identity replay, 97 windows: settled -0.1580 matched +0.9413 residual -1.0993 above$1 -0.3114 | contracts 39.90 matched 17.43 capital $17.85
+   per day: settled -0.47 matched +2.79 residual -3.26
+
+## P1  FAIL
+  P1                         Δnet -0.29 [-0.89, +0.27] | Δresid +1.06 [+0.39, +1.80] | Δmatched -1.35 [-1.84, -0.90] | Δabove$1 -1.22 | Δfees +0.136 | halves Δnet -0.16 / -0.43 | contracts 41.00/39.90 (103%) matchedQ 18.53/17.43 (106%) capital $18.96 | overlay 42 fills 2.98 ct
+  P1 ADDITIVE                Δnet -0.33 [-1.45, +0.70] | Δresid +1.00 [-0.17, +2.11] | Δmatched -1.33 [-1.81, -0.87] | Δabove$1 -1.31 | Δfees +0.136 | halves Δnet +0.67 / -1.31 | contracts 42.88/39.90 (107%) matchedQ 18.77/17.43 (108%) capital $20.28 | overlay 42 fills 2.98 ct
+  P1 FREEZE                  Δnet -0.51 [-1.34, +0.20] | Δresid +1.39 [+0.67, +2.14] | Δmatched -1.90 [-2.75, -1.17] | Δabove$1 -1.22 | Δfees +0.136 | halves Δnet -0.47 / -0.55 | contracts 38.38/39.90 (96%) matchedQ 17.51/17.43 (100%) capital $17.99 | overlay 42 fills 2.98 ct
+  P1 fee 0.0695              Δnet -0.24 [-0.84, +0.32] | Δresid +1.06 [+0.39, +1.80] | Δmatched -1.30 [-1.79, -0.86] | Δabove$1 -1.17 | Δfees +0.086 | halves Δnet -0.12 / -0.37 | contracts 41.00/39.90 (103%) matchedQ 18.53/17.43 (106%) capital $18.94 | overlay 42 fills 2.98 ct
+  P1 fee 0                   Δnet -0.16 [-0.75, +0.41] | Δresid +1.06 [+0.39, +1.80] | Δmatched -1.22 [-1.69, -0.78] | Δabove$1 -1.08 | Δfees +0.000 | halves Δnet -0.04 / -0.27 | contracts 41.00/39.90 (103%) matchedQ 18.53/17.43 (106%) capital $18.91 | overlay 42 fills 2.98 ct
+  P1 pess. latency           Δnet -0.41 [-1.01, +0.15] | Δresid +1.01 [+0.35, +1.74] | Δmatched -1.42 [-1.91, -0.96] | Δabove$1 -1.29 | Δfees +0.128 | halves Δnet -0.24 / -0.58 | contracts 40.90/39.90 (103%) matchedQ 18.43/17.43 (106%) capital $18.90 | overlay 40 fills 2.84 ct
+  random-timing control (200 seeds): mean Δnet -0.04/day, Δresid +0.97/day | policy Δnet beats 2.0%
+  checks: 1 residual >= +0.50/day, CI>0=ok, 2 matched CI low > -0.50=NO, 3 net > 0 both halves=NO, 4 net >= p90 of random=NO, 5 volume >= 80%=ok, 6 ADDITIVE net>0, resid>0=NO
+  mechanism (COUPLED): overlay legs own settled -0.33/day, their value at the step mid -0.27/day (= expected cost of the hedges), displaced/changed logged fills +0.04/day
+  order management: {'done': 42}
+  P1 fresh 12-05             Δnet -0.43 [-0.97, +0.02] | Δresid +0.15 [-0.18, +0.57] | Δmatched -0.59 [-1.07, -0.15] | Δabove$1 -0.58 | Δfees +0.155 | halves Δnet +0.00 / -0.43 | contracts 19.59/19.50 (100%) matchedQ 8.81/8.72 (101%) capital $9.05 | overlay 22 fills 1.63 ct
+   P2 engine decisions: {'hedge': 242, 'locks_both_outcomes': 94, 'no_positive_value': 60, 'hedge_too_expensive': 6}
+
+## P2  FAIL
+  P2                         Δnet -1.40 [-2.40, -0.35] | Δresid +2.01 [+1.11, +2.93] | Δmatched -3.40 [-4.13, -2.68] | Δabove$1 -1.51 | Δfees +1.019 | halves Δnet -1.70 / -1.10 | contracts 42.29/39.90 (106%) matchedQ 19.82/17.43 (114%) capital $20.48 | overlay 336 fills 14.81 ct
+  P2 ADDITIVE                Δnet -2.67 [-3.79, -1.52] | Δresid +1.38 [+0.45, +2.37] | Δmatched -4.06 [-4.85, -3.28] | Δabove$1 -3.04 | Δfees +1.652 | halves Δnet -2.64 / -2.71 | contracts 63.74/39.90 (160%) matchedQ 30.16/17.43 (173%) capital $31.37 | overlay 521 fills 23.84 ct
+  P2 FREEZE                  Δnet -0.36 [-1.45, +0.68] | Δresid +3.23 [+2.31, +4.14] | Δmatched -3.59 [-4.58, -2.65] | Δabove$1 -0.16 | Δfees +0.467 | halves Δnet -0.72 / -0.01 | contracts 19.04/39.90 (48%) matchedQ 9.37/17.43 (54%) capital $9.65 | overlay 96 fills 6.36 ct
+  P2 fee 0.0695              Δnet -1.19 [-2.28, -0.10] | Δresid +2.12 [+1.23, +3.04] | Δmatched -3.31 [-4.10, -2.53] | Δabove$1 -1.32 | Δfees +0.651 | halves Δnet -1.39 / -1.01 | contracts 42.39/39.90 (106%) matchedQ 19.92/17.43 (114%) capital $20.51 | overlay 340 fills 15.10 ct
+  P2 fee 0                   Δnet -0.52 [-1.56, +0.54] | Δresid +2.23 [+1.33, +3.15] | Δmatched -2.75 [-3.54, -1.98] | Δabove$1 -0.88 | Δfees +0.000 | halves Δnet -0.75 / -0.30 | contracts 42.54/39.90 (107%) matchedQ 20.07/17.43 (115%) capital $20.42 | overlay 344 fills 15.25 ct
+  P2 pess. latency           Δnet -2.62 [-3.73, -1.51] | Δresid +1.96 [+1.07, +2.89] | Δmatched -4.59 [-5.48, -3.73] | Δabove$1 -2.50 | Δfees +0.988 | halves Δnet -2.84 / -2.41 | contracts 42.28/39.90 (106%) matchedQ 19.81/17.43 (114%) capital $20.88 | overlay 336 fills 14.79 ct
+  random-timing control (200 seeds): mean Δnet -1.27/day, Δresid +2.22/day | policy Δnet beats 22.0%
+  checks: 1 residual >= +0.50/day, CI>0=ok, 2 matched CI low > -0.50=NO, 3 net > 0 both halves=NO, 4 net >= p90 of random=NO, 5 volume >= 80%=ok, 6 ADDITIVE net>0, resid>0=NO
+  mechanism (COUPLED): overlay legs own settled -2.11/day, their value at the step mid -1.72/day (= expected cost of the hedges), displaced/changed logged fills +0.71/day
+   P3 engine decisions: {'MAKER:RISK_AT_NON_NEGATIVE_EV': 1663, 'HOLD:': 1574}
+
+## P3  FAIL
+  P3                         Δnet -2.25 [-3.24, -1.31] | Δresid +0.80 [-0.10, +1.74] | Δmatched -3.06 [-3.90, -2.26] | Δabove$1 -1.50 | Δfees +0.000 | halves Δnet -1.68 / -2.81 | contracts 40.43/39.90 (101%) matchedQ 17.90/17.43 (103%) capital $19.11 | overlay 365 fills 13.03 ct
+  P3 ADDITIVE                Δnet -3.13 [-4.26, -1.98] | Δresid +0.24 [-0.76, +1.28] | Δmatched -3.37 [-4.17, -2.60] | Δabove$1 -3.19 | Δfees +0.000 | halves Δnet -1.81 / -4.42 | contracts 56.36/39.90 (141%) matchedQ 25.63/17.43 (147%) capital $27.18 | overlay 398 fills 16.46 ct
+  P3 FREEZE                  Δnet -1.05 [-2.07, -0.08] | Δresid +2.81 [+1.87, +3.74] | Δmatched -3.86 [-4.86, -2.90] | Δabove$1 -0.82 | Δfees +0.000 | halves Δnet -1.14 / -0.95 | contracts 25.19/39.90 (63%) matchedQ 12.06/17.43 (69%) capital $12.66 | overlay 160 fills 7.79 ct
+  P3 OPTIMISTIC fill         Δnet -2.31 [-3.33, -1.30] | Δresid +0.69 [-0.27, +1.66] | Δmatched -3.00 [-3.80, -2.21] | Δabove$1 -1.46 | Δfees +0.000 | halves Δnet -1.94 / -2.67 | contracts 41.10/39.90 (103%) matchedQ 18.33/17.43 (105%) capital $19.44 | overlay 385 fills 13.65 ct
+  random-timing control (200 seeds): mean Δnet -1.11/day, Δresid +1.44/day | policy Δnet beats 0.0%
+  checks: 1 residual >= +0.50/day, CI>0=NO, 2 matched CI low > -0.50=NO, 3 net > 0 both halves=NO, 4 net >= p90 of random=NO, 5 volume >= 80%=ok, 6 ADDITIVE net>0, resid>0=NO
+  mechanism (COUPLED): overlay legs own settled -3.24/day, their value at the step mid -2.73/day (= expected cost of the hedges), displaced/changed logged fills +0.99/day
+  order management: {'places': 1431, 'replaces': 1012, 'maker_fills': 365, 'cancels': 6}
+  LIVE-VALUE bound on Δnet (maker legs at -11.1 / -3.8 / +3.9 c/ct): -3.31 / -0.48 / +2.50 per day
+
+## P4  FAIL
+  P4                         Δnet +0.45 [-0.36, +1.21] | Δresid +2.66 [+1.88, +3.42] | Δmatched -2.21 [-3.04, -1.42] | Δabove$1 +0.53 | Δfees +0.000 | halves Δnet -0.13 / +1.02 | contracts 17.48/39.90 (44%) matchedQ 8.27/17.43 (47%) capital $8.37 | overlay 0 fills 0.00 ct
+  P4 ADDITIVE                Δnet +0.14 [-1.04, +1.21] | Δresid +1.86 [+0.85, +2.85] | Δmatched -1.72 [-2.45, -1.09] | Δabove$1 -0.14 | Δfees +0.000 | halves Δnet -0.51 / +0.79 | contracts 30.12/39.90 (75%) matchedQ 13.53/17.43 (78%) capital $14.62 | overlay 0 fills 0.00 ct
+  equal-volume random drop (200 seeds): policy Δnet percentile 50.0% (ties 200: the engine removes every candidate extending contract, so the control is the rule itself -- no selectivity)
+  checks: 1 residual >= +0.50/day, CI>0=ok, 2 matched CI low > -0.50=NO, 3 net > 0 both halves=NO, 4 net >= p90 of random=NO, 5 volume >= 80%=NO, 6 ADDITIVE net>0, resid>0=ok
+  extending contracts removed by the engine 13.26 (of 39.90 filled); the rest of the volume loss is completions that no longer had a deficit to complete
+
+## ORACLE (upper bound only, not a policy)
+  ORACLE (hindsight, bound)  Δnet +2.61 [+2.13, +3.11] | Δresid +3.07 [+2.39, +3.80] | Δmatched -0.46 [-0.96, +0.05] | Δabove$1 +0.04 | Δfees +0.243 | halves Δnet +2.77 / +2.46 | contracts 42.76/39.90 (107%) matchedQ 20.29/17.43 (116%) capital $19.83 | overlay 78 fills 4.28 ct
