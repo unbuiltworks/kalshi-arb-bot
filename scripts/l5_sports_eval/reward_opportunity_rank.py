@@ -36,6 +36,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 BASE = "https://gateway.polymarket.us"
+MIN_FAMILY_MARKETS = 8
 REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 
 
@@ -177,6 +178,7 @@ def rank(in_fn, out_fn):
         REPO, "reports/evidence/sports_reward_refresh_20261205/"
               "inventory_policy.json")))["groups"]
     per_live = live_period_medians()
+    pooled = inv["ALL eligible sports"]["INV-R|full"]
     by_prog_event = defaultdict(set)
     for s, p in progs.items():
         for tp in p.get("timePeriods") or []:
@@ -246,6 +248,15 @@ def rank(in_fn, out_fn):
             rew_h = best["reward_usd_h_two_sided_quote_event"] * \
                 g["rest_side_h"] / 2.0
             ci_lo = g["ci"][0] - (g.get("reward_usd_h") or 0.0)
+            basis = "family"
+            if g["markets"] < MIN_FAMILY_MARKETS:
+                # the refresh pre-registration's 8-market minimum: a family
+                # CI from 1-3 markets is not a lower bound; take the worse of
+                # it and the pooled all-sports INV-R bound
+                ci_lo = min(ci_lo, pooled["ci"][0] -
+                            (pooled.get("reward_usd_h") or 0.0))
+                basis = "min(family, pooled all sports): family n<%d" % \
+                    MIN_FAMILY_MARKETS
             cap = 1.0 + float(g["max_resid"])
             row.update(
                 reward_expected_usd_h=rew_h,
@@ -254,7 +265,8 @@ def rank(in_fn, out_fn):
                 fees_usd_h=g["fees_usd_h"], capital_usd=cap,
                 trading_net_usd_h=g["matched_usd_h"] + g["resid_usd_h"]
                 - g["fees_usd_h"],
-                trading_net_ci_lo_usd_h=ci_lo, family_markets=g["markets"],
+                trading_net_ci_lo_usd_h=ci_lo, trading_bound_basis=basis,
+                family_markets=g["markets"],
                 family_op_h=g["op_h"])
             cen = RA.conservative_net_per_capital_hour(
                 rew_h, g["matched_usd_h"], -g["resid_usd_h"],
@@ -264,6 +276,12 @@ def rank(in_fn, out_fn):
             # conservative: trading at its CI lower bound, reward x0.56
             # only if the floor clears at that bound (checked below)
             row["_cons_parts"] = (rew_h, ci_lo, cap)
+        else:
+            # no tape for this family: the adverse selection at which the
+            # opportunity would break even at the conservative reward bound
+            # (two-sided 1-share quote resting the whole period)
+            row["break_even_adverse_usd_h_two_sided_full_rest"] = 0.56 * \
+                best["reward_usd_h_two_sided_quote_event"]
         rows.append(row)
     # the $1 floor at the lower bound. Live work is ONE market at a time, so
     # the floor is checked per market: its whole period quoted two-sided at

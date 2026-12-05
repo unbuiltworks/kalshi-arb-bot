@@ -1,0 +1,265 @@
+# PMUS_EDGE_TAKER bounded live probe: authorization package (5 Dec 2026)
+
+> **NOT AUTHORIZED. This needs separate, explicit owner approval.**
+>
+> Nothing in this package has been deployed, armed or set. No Railway variable or service was changed and no order was placed, previewed or cancelled. Railway was used read-only: service, deployment and variable *names*, plus logs. The deploy steps in section 9 are written down only.
+
+Status labels used here: **replay → shadow/paper → live probe → submitted → filled → settled → realized**. Every P&L figure below is PAPER on displayed public books unless it says otherwise. None of it is realized.
+
+## 1. What this probe is for
+
+The strategy is the intl→PMUS price-convergence taker (`PMUS_EDGE_TAKER`).
+- **Entry.** An IOC limit BUY at the PMUS ask, when the fresh international Polymarket CLOB fair beats the ask by at least the class threshold after fees. The threshold is 3c for US sports and 2c for tennis singles.
+- **Exit.** A position-reducing IOC SELL at the bid. It fires when the remaining edge is ≤ 0, at 30 s unless the remaining edge is at least 1c, and at 300 s at the latest.
+
+The probe has a narrow purpose. It proves the live mechanics: IOC entry, held-quantity SELL, fee per fill, reconciliation and the durable stops. It also compares each live action against the frozen rule. It is **not** meant to show profitability: at the sizes the risk budget allows, P&L per trip is about $0.001–$0.01.
+
+## 2. Root cause: why the 2–4 Dec campaign made zero taker trades
+
+The campaign did run. Release `release/pmus-edge-taker-86601f8a8` at SHA `09425965d` was deployed on `pmus-spring-l5-probe`, and windows 1, 2 and 4 opened. It sent **zero** taker orders: no `TAKER_TRADE`, `TAKER_HALT` or `round_trip_ok` line appears in any deployment's logs. The "never authorized or run" wording in the intl-lead report is wrong: the windows ran but made no taker trades.
+
+| # | Cause | Evidence (Railway logs, read-only) |
+|---|---|---|
+| 1 | **Market selection.** Every window was an NBA game. The replay had no NBA support: ENGINE trades exist only in CBB (1.60 round trips per market-hour), CFB (1.32) and tennis (1.15). NFL showed 0 in 10 market-hours and the US-pro tape 0 in 27. | Window 1 (DEN-PHI): 69 sampled evaluations, all `edge_below_threshold`, max +0.5c. Window 4 (CLE-CHI): 108 `edge_below_threshold` (max +2c, median −1.2c) against a 3c threshold. |
+| 2 | **Operations.** Windows 3 (tennis) and 5 never opened. The lock still read the old window end. Only about 4.5–5 eligible market-hours ran. | `submission_lock` reads `window_ended`. |
+| 3 | **Account-risk reader unreadable.** It blocked window 2 for about an hour. | `ACCOUNT_RISK_SAYS_UNREADABLE` → `new_block:account_risk`, 03:41–04:35Z on 3 Dec. |
+| 4 | **The taker-only switch leaked.** `PMUS_EDGE_TAKER_ONLY` was checked only inside the best-bid pass. Maker paths (`rn1_open` / trading-led) still sent bids, and one 0.4 YES @0.27 maker fill left a position open. The taker then logged `position_open` for the rest of the window. | MIN-LAC: `FILL_MARKOUT` 0.4 @0.27 at 05:48 (order E3D1YTHG15P9), `ORDER` `rn1_open` lane `trading_led` at 0.89–0.91 around 06:00, `position_open` from 04:57. |
+| 5 | **Late-game and band gates.** `late:Q4` cut the NBA windows short, and a fair band wider than 5c gave `no_fresh_intl_fair`. | Window 2 from 05:23; window 4: 6 `late:Q4`, 12 `no_fresh_intl_fair`. |
+| — | Not causes. | Fair age was fresh and causal: age 0 in 36 of 69 samples, p90 0.4 s. There were no IOC misses or exit failures, because no taker order was ever sent. |
+
+## 3. Release candidate (local only, not pushed)
+
+| Item | Value |
+|---|---|
+| Base (deployed now) | `09425965d52868e9c5fe2f5f74f2a9a65cde6d90` (`release/pmus-edge-taker-86601f8a8`, Railway deployment `4ea51db3`, SUCCESS since 3 Dec 12:09Z) |
+| RC commit | **`8b65b0194a74d5f8ffbe59654c621f2145fc985f`**, branch `l5-edge-taker-rc`, worktree `/home/user/wt-edge` |
+| Bundle | `reports/evidence/edge_taker_rc_20261205/l5-edge-taker-rc.bundle`, sha256 `bdc6e7e8…babf24`. Verified with `git bundle verify` against the base: it requires `09425965d`. |
+| Patch | `reports/evidence/edge_taker_rc_20261205/l5-edge-taker-rc-8b65b0194.patch`, sha256 `cb1b4bad…ddca42`. Applied to a clean `09425965d` checkout with `git am`, it gives the identical tree `83c05309`. |
+| Diff | `src/pmus_sports_two_sided.py` +171/−3; `tests/test_pmus_edge_taker_rc.py` +613 (new) |
+| Rollback | Redeploy Railway deployment `4ea51db3` (SHA `09425965d`) with `PMUS_EDGE_TAKER=0` and `PMUS_TWO_SIDED_SUBMISSION_LOCK=1` |
+
+### Changes
+
+Every change is default-off or behaviour-preserving. ENGINE defaults are frozen and asserted in tests.
+
+1. **Taker-only place gate.** With `PMUS_EDGE_TAKER=1` and `PMUS_EDGE_TAKER_ONLY=1`, `Engine.place` refuses every stage not prefixed `edge_taker_` and logs `place_refused_taker_only`. This fixes cause 4. Cancels are unaffected.
+2. **`PMUS_EDGE_TAKER_EXACT_DECISION_FEE=1`.** The entry edge and expected round trip use the unrounded fee θ·p·(1−p) per contract. A minimum-size order is charged $0.00 after banker's rounding, and without this flag the 3c/2c thresholds would admit trades the replayed rule never took. Accounting still uses the rounded per-order charge, recorded in `fee_pc_charged`.
+3. **`PMUS_EDGE_TAKER_STRICT_RISK=1`.** Three effects:
+   - The cumulative stop reserves `max_usd + ceil_cent(θ_cons·max_usd + 0.005)` for the next entry, with θ_cons = `PMUS_EDGE_TAKER_FEE_THETA_CONS` (default 0.11, the market's published app coefficient).
+   - It also counts every still-held taker position in any market at entry cost plus fee. An exit that never fills settles at $0. This check declines new entries without latching (`cumulative_loss_room_open`).
+   - A taker position that disappears without our SELL fill latches `position_left_without_exit:<slug>`.
+4. **`PMUS_EDGE_TAKER_DEPTH_MATCH=1`.** Displayed depth from a different touch never sizes an entry. Such an entry is declined and logged once per mismatch as `TAKER_DEPTH_MISMATCH`.
+5. **Durable stop.** `Book.save()` runs immediately after an exit fill is added to the cumulative taker net. A crash before the next periodic save can no longer lose it.
+6. **`EDGE_TAKER_CONFIG` boot line.** It lists the switches that make the taker inert, with `inert` null when none do:
+   - `PMUS_TWO_SIDED_ALLOW_TAKER_not_1`;
+   - `PMUS_BEST_BID_MODE_not_1:taker_pass_never_runs`;
+   - `PMUS_LIVE_FAIR_not_1:intl_fair_has_no_age`.
+
+   It also prints the persisted `{trades, net, halt, halt_t}` and `open_worst_usd`. Preflight reads this line.
+
+### Tests
+
+- **New file.** `tests/test_pmus_edge_taker_rc.py` has 38 tests, all passing. The venue is mocked at the client boundary: `FakeVenue` for the engine, and the `_T` transport for `pmus_micro_executor.place_limit_buy`.
+- **Existing edge-taker suites** (`test_pmus_edge_taker.py`, `test_pmus_edge_taker_ioc.py`, `test_pmus_sports_live_fair.py`, `test_pmus_fees.py`): 79 passed before and after the change.
+- **Full suite** (`pytest tests/ -q -n 4`):
+  - RC: **12 failed, 8630 passed**, 27 skipped, 1 xfailed.
+  - Base `09425965d`: **12 failed, 8592 passed**.
+  - The two failing sets are identical, so there are no new failures. They are all pre-existing and outside the taker: `test_deploy_fallthrough_guard` ×2, `test_pmus_spring_l5_deploy::test_watch_patterns_cover_every_file_the_image_copies`, `test_pmus_spring_probe_readiness` ×6, `test_probe_image_completeness` ×1, `test_shutdown_settlement_liveness` ×2.
+
+### Issue #251 checklist → evidence
+
+| Checklist item | Covered by |
+|---|---|
+| Causal receive timestamps | `test_intl_silence_ages_the_fair_until_the_taker_refuses_it`. Age is local receive time. Silence over 10 s is refused, and a heartbeat never refreshes the age. Also the existing `test_pmus_intl_snapshot_refresh.py::test_changed_snapshot_age_is_its_own_timestamp` and `test_heartbeat_or_cached_price_never_refreshes_age`. |
+| Identical contract / settlement mapping | `test_reversed_outcome_order_is_refused` (reversed, label-only and closed markets are refused). Keyless text check of 10 live CBB markets is in §5. |
+| Real fee per fill: fractional qty, rounding | `test_exact_decision_fee_*`, `test_default_rounded_fee_admits_a_minimum_size_trade` (documents the default hole), `test_fee_reserve_is_conservative_and_rounded_up` |
+| IOC exit depth, partial, refused, suspended | `test_partial_ioc_entry_holds_only_the_fill_and_sells_only_that`, `test_partial_exit_resells_only_the_remainder`, `test_unfilled_ioc_exit_is_resent_not_latched`, `test_exit_preview_rejected_suspended_market_latches_entries`, `test_exit_refused_by_an_engine_gate_latches_entries`, `test_thin_displayed_touch_is_refused_by_the_depth_gate`, `test_depth_touch_mismatch_*` |
+| Event correlation | One market at a time (`PMUS_TWO_SIDED_MAX_MARKETS=1`, `PMUS_RN1_PIN`). The strict open-position worst case counts held taker positions in any market: `test_strict_counts_held_taker_positions_elsewhere`. |
+| Fresh prospective count | §6 |
+| Frozen ENGINE defaults | `test_config_check_logged_at_boot_and_defaults_frozen` |
+| `PMUS_LIVE_FAIR` fail-closed freshness | `test_intl_silence_*`, `test_intl_wide_or_unknown_age_is_refused_by_the_taker`, `test_config_check_names_every_inert_switch` (LIVE_FAIR off makes the taker inert) |
+| Transport preview IOC | `test_venue_fractional_ioc_buy_and_held_sell_bodies`, `test_venue_stale_taker_prices_send_nothing`, and the existing `test_pmus_edge_taker_ioc.py` (a contradicting preview sends nothing) |
+| Terminal partial fills | `test_venue_terminal_partial_ioc_status`: CANCELED/EXPIRED with cumQuantity 0.50 is booked closed at 0.50, and PARTIALLY/PENDING stays open. Plus the engine partial tests above. |
+| Held-quantity SELL | `test_partial_ioc_entry_holds_only_the_fill_and_sells_only_that`, plus the existing `test_sell_bounded_to_held_and_pair_cap_guard_unchanged` and `test_grace_sell_cannot_exceed_held` |
+| Entry reserved loss incl. fees and exit failures | `test_strict_reserve_counts_the_entry_fee`, `test_strict_counts_held_taker_positions_elsewhere`, `test_open_worst_ignores_closed_states_and_default_is_unchanged` |
+| Durable stop across restart | `test_exit_net_is_durable_before_anything_else_runs` (the process is killed after the fill is read and the net is reloaded from disk), `test_halt_latch_is_on_disk_and_blocks_after_restart`, existing `test_latch_and_counters_survive_a_new_window_and_restart` |
+| Stale / disconnected fair | `test_intl_silence_*` |
+| Contract-rules mapping | `test_reversed_outcome_order_is_refused`, existing `test_pmus_sports_xv.py::test_token_resolution_*`, `test_pmus_sports_intl_names.py` |
+| Hard expiry | Existing `test_exit_allowed_in_grace_after_window_end_entries_not`, `test_grace_permits_only_a_position_reducing_sell`, `test_after_grace_position_stays_tracked_and_unlatched` |
+| Watchdog / shared halt | Existing `test_emergency_halt_and_latch_prevent_entries`, `test_grace_does_not_override_emergency_halt_or_latch`. The loop-stall watchdog (`PMUS_TWO_SIDED_LOOP_STALL_S`, 120 s) is unchanged. |
+| Feasible venue minimum within the risk budget, else BLOCK | §7 |
+
+## 4. Keyless venue verification (public endpoints only)
+
+| Item | Result | Source |
+|---|---|---|
+| PMUS book latency | p50 __PM_P50__ s, p90 __PM_P90__ s | Prospective sampler, `gateway.polymarket.us/v1/markets/{slug}/book` |
+| Intl CLOB book latency | p50 __IN_P50__ s, p90 __IN_P90__ s | `clob.polymarket.com/book` |
+| Intl changed-book exchange age | p50 __AGE_P50__ s, p90 __AGE_P90__ s | Sampler; the engine's age is local receive time, which is causal |
+| Minimum size / tick | `minimumTradeQty` 0.01, `orderPriceMinTickSize` 0.01, prices 0.01–0.99 | `/v1/market/slug/{slug}` |
+| Fractional orders accepted on this account | Yes. Taker fills of 0.02–0.05 contracts occurred on 4 Dec (BTC5m lane, same account), with venue fee $0.00 on each. | `reports/l5_btc5m_1510z_and_taker_audit_20261204.md` §B |
+| Fee schedule actually applied | API taker θ 0.0695 per fill, banker's-rounded to the cent (`src/pmus_fees`), so small fills are charged $0.00 (matches the 4 Dec rows). The market metadata `feeCoefficient` is 0.11 (app tier 1). Account evidence from 14–15 Nov implies 0.085–0.095. The probe reserves fees at **0.11**, the highest of these, and the 70% API rebate is never counted. | Market metadata, `src/pmus_fees.py`, venue rows |
+| Executable depth | The engine requires at least 10 displayed contracts on the side's own (exit) touch (`PMUS_TWO_SIDED_MIN_TOUCH_QTY`) and sizes at most min(displayed entry, displayed exit). __DEPTH_NOTE__ | Sampler `bid_qty` / `ask_qty` |
+| Held-quantity SELL support | **Not keyless-verifiable.** The body (`ORDER_ACTION_SELL`, venue SELL_LONG/SELL_SHORT) has been seen on this account's manual orders, but the bot has **never** sent one. A rejected preview raises `Halt` → `exit_refused` latch, and the position is held to settlement, which is the worst case already reserved. The first live SELL is a probe success criterion. | `src/l5_order_body.py` |
+| Settlement mapping | 10 of 10 live CBB markets: PMUS YES = intl first outcome (same team), winner including overtime on both. Edge-case difference: PMUS settles a game postponed beyond 48 h at the last fair price, while intl resolves 50-50 if the game is cancelled or abandoned. A ≤300 s taker hold is exposed to this only if a game is abandoned while held, and the loss is still bounded by the reserved entry cost. | `reports/evidence/edge_taker_rc_20261205/settlement_text_compare.json` |
+
+## 5. Prospective (forward) count: CBB in-play, 5–6 Dec
+
+__PROSPECTIVE__
+
+## 6. Risk fit
+
+**Room.** The binding gate is the account's equity-baseline room on the shared account: max drawdown $0.60 from baseline $293.675, and $0.4571 room at 20:59Z on 5 Dec. The BTC5m campaign (`l5-btc5m-live`, loss ceiling $0.40) runs on the same account until 00:00Z.
+
+```
+R      = equity-baseline room read from a FRESH account heartbeat after the BTC5m campaign
+         has closed, settled and reconciled (no open BTC5m exposure)
+       = 0.60 - (293.675 - equity_after_BTC5m)          [no baseline reset]
+CUM    = PMUS_EDGE_TAKER_CUM_LOSS_STOP = floor_cent(R - 0.02)      (0.02 margin, as in BTC5m)
+N      = PMUS_EDGE_TAKER_MAX_USD   (entry notional per trip)
+W(N)   = worst case of one trip = N + ceil_cent(0.11 * N + 0.005)
+         (exit never fills, position settles at $0, entry fee at theta 0.11)
+entry k+1 is allowed only while  net_realized - open_worst - W(N) > -CUM   (STRICT_RISK)
+=> worst-case trips before the latch: k_max = ceil(CUM / W) - 1
+Choose the largest N with 3 * W(N) < CUM (three worst-case trips); else N = 0.01 if W(0.01) < CUM; else BLOCKED.
+```
+
+The minimum feasible trip is N = $0.01. That is at least 0.01 contracts at any price ≤ 0.99, and the venue minimum is 0.01. Its worst case is W(0.01) = 0.01 + 0.01 = **$0.02**.
+
+| R (post-BTC5m room) | CUM_LOSS_STOP | MAX_USD N | W(N) | worst-case trips k_max | q at 0.50 / 0.90 | Verdict |
+|---|---|---|---|---|---|---|
+| 0.05 | 0.03 | 0.01 | 0.02 | 1 | 0.02 / 0.01 | Feasible but minimal: one worst-case trip. Recommend **do not run**, because one trip validates almost nothing. |
+| 0.15 | 0.13 | 0.03 | 0.04 | 3 | 0.06 / 0.03 | Feasible (mechanics probe) |
+| 0.30 | 0.28 | 0.07 | 0.09 | 3 | 0.14 / 0.07 | Feasible |
+| 0.457 | 0.43 | 0.12 | 0.14 | 3 | 0.24 / 0.13 | Feasible, but only if BTC5m closes flat. The account room is otherwise smaller. |
+
+If the fresh R at preflight is below **$0.04**, CUM is ≤ $0.02 = W(0.01) and the probe is **BLOCKED**.
+
+**Other settings at each R:**
+- `PMUS_EDGE_TAKER_RT_LOSS_STOP = max(0.01, ceil_cent(N/2))`. Any single round trip losing half its notional latches.
+- `PMUS_EDGE_TAKER_MAX_TRADES = persisted_trades + 10`. The counter is persisted and never reset, so read it from `EDGE_TAKER_CONFIG`.
+
+**Limits that stay unchanged:**
+- The account's own equity-baseline gate still refuses independently.
+- The account exposure cap ($3.00) is unchanged.
+- There is no baseline reset and no capital increase.
+
+## 7. Exact configuration (pmus-spring-l5-probe, on top of what is set now)
+
+| Variable | Value |
+|---|---|
+| `PMUS_SPORTS_MODE` | `two_sided` (the engine runs alone; check that it is already set) |
+| `PMUS_EDGE_TAKER` | `1` |
+| `PMUS_TWO_SIDED_ALLOW_TAKER` | `1` |
+| `PMUS_EDGE_TAKER_ONLY` | `1` |
+| `PMUS_BEST_BID_MODE` | `1` (the taker pass runs inside the best-bid pass) |
+| `PMUS_LIVE_FAIR` | `1` |
+| `PMUS_LIVE_FAIR_SOURCES` | `intl` |
+| `PMUS_TWO_SIDED_INTL_GUARD` | `1` |
+| `PMUS_INTL_SNAPSHOT_REFRESH` | `1` |
+| `PMUS_EDGE_TAKER_EXACT_DECISION_FEE` | `1` |
+| `PMUS_EDGE_TAKER_STRICT_RISK` | `1` |
+| `PMUS_EDGE_TAKER_FEE_THETA_CONS` | `0.11` |
+| `PMUS_EDGE_TAKER_DEPTH_MATCH` | `1` |
+| `PMUS_EDGE_TAKER_MAX_USD` | N from §6 |
+| `PMUS_EDGE_TAKER_CUM_LOSS_STOP` | CUM from §6 |
+| `PMUS_EDGE_TAKER_RT_LOSS_STOP` | `max(0.01, ceil_cent(N/2))` |
+| `PMUS_EDGE_TAKER_MAX_TRADES` | persisted trades + 10 |
+| `PMUS_EDGE_TAKER_EXIT_GRACE_S` | `600` (default) |
+| `PMUS_TWO_SIDED_MAX_MARKETS` | `1` |
+| `PMUS_RN1_PIN` | exactly one slug, chosen by the slug rule below |
+| `PMUS_TWO_SIDED_SUBMISSION_LOCK` | `window:<start>/<end>`, at most 2 h, starting at least 10 min after the deploy is SUCCESS |
+
+`PMUS_EDGE_TAKER_THR_US` and `THR_TENNIS`, `MIN_RT`, `CATCHUP`, `SLIP`, `EXIT_S`, `MAX_HOLD_S`, `HOLD_EDGE`, `MAX_AGE_S` and `MAX_SPREAD` are **not set**. The frozen defaults apply (3c / 2c / 0.5c / 0.6 / 0.5c / 30 s / 300 s / 1c / 10 s / 5c), and nothing is relaxed.
+
+**Slug rule.** Pin exactly one in-play PMUS moneyline that meets all of the following:
+- League is CBB, CFB, ATP or WTA singles. These are the only families with replay or prospective support. Never NBA, NFL or NHL, which had 0 replay trades or no tape. Never esports or doubles.
+- It resolves through `resolve_token` to an intl token with the same YES team, and the settlement text agrees on winner and overtime.
+- At pin time: intl spread ≤ 2c, PMUS spread ≤ 2c, and at least 10 contracts displayed on both PMUS touches.
+- At least 60 min of game time remains. For CBB that means first half or early second half; `late:*` blocks entries.
+
+The pin is one slug for the whole window. Re-pinning is a new owner decision.
+
+**One market at a time.** `PMUS_TWO_SIDED_MAX_MARKETS=1`, the pin, and one taker position per market (state machine). `STRICT_RISK` also counts any held taker position anywhere.
+
+**Hard expiry.** The lock window end. From the end, entries are refused. An exit SELL may still be sent for 600 s. After that the lock refuses everything, and a still-held position is kept to settlement. That case is already inside W(N).
+
+**Watchdog.** The loop-stall watchdog latches the halt after 120 s without loop progress. The shared halt (`L5_HALT_URL`) and the safety latch refuse every placement, including a grace SELL.
+
+**No rearm.**
+- The taker latch (`edge_taker.halt`) is persisted and cleared only by the owner.
+- The service restart policy is NEVER.
+- The window is a single fixed interval. A new window needs a new owner approval and a new variable set.
+- With `PMUS_SPORTS_MODE=two_sided`, the entrypoint (`src.pmus_l5_continuous_session`) execs only `pmus_sports_two_sided.main()`, so the L5 spring-session rungs never run. Inside the engine, `EDGE_TAKER_ONLY=1` together with the new place gate refuses every maker, completion and recovery stage.
+
+## 8. Preflight (all must pass before setting the window)
+
+1. **BTC5m closed.** The campaign on `l5-btc5m-live` ended at 00:00Z, its positions settled and its report reconciled. Read logs only; do not touch the service.
+2. **Fresh account heartbeat.** It must show all of:
+   - `live_orders` 0, unresolved 0, latch CLEAR, `operator_halt` false, exposure $0;
+   - the equity-baseline room = **R**. Compute CUM, N, RT stop and MAX_TRADES from §6. If R < $0.04, stop: **BLOCKED**.
+3. **Account flat** in PMUS sports, with no residual from the 3 Dec MIN-LAC 0.4 YES fill. That position must be settled and reconciled first.
+4. **Account-risk reader readable** from `pmus-spring-l5-probe`: no `ACCOUNT_RISK_SAYS_UNREADABLE` or `ACCOUNT_DRAWDOWN_UNREADABLE` in the last 30 min of its logs.
+5. **After the deploy (lock still `1`):**
+   - `EDGE_TAKER_CONFIG` shows `inert: null`;
+   - `taker`, `allow_taker`, `taker_only`, `best_bid_mode`, `live_fair`, `exact_decision_fee`, `strict_risk` and `depth_match` are all true;
+   - the persisted `halt` is null and `open_worst_usd` is "0";
+   - `cum_loss_stop` and `cfg.max_usd` equal the computed values.
+6. **Intl WS connected.** `CANDIDATE_EVAL` for the pinned slug shows a fair `age_s` p90 under 2 s and no `no_fresh_intl_fair` for 5 min.
+7. **Pinned slug meets the slug rule** at pin time. Record its book snapshot.
+
+## 9. Deploy steps (WRITTEN ONLY, NOT RUN)
+
+1. The owner pushes the RC:
+   ```
+   git fetch reports/evidence/edge_taker_rc_20261205/l5-edge-taker-rc.bundle l5-edge-taker-rc:release/pmus-edge-taker-rc-8b65b0194
+   git push origin release/pmus-edge-taker-rc-8b65b0194
+   ```
+   Verify that HEAD is `8b65b0194a74d5f8ffbe59654c621f2145fc985f`.
+2. On Railway `pmus-spring-l5-probe` (d84d9a68), set the variables from §7 with `PMUS_TWO_SIDED_SUBMISSION_LOCK=1`, so it stays **locked**.
+3. Switch the service source branch to `release/pmus-edge-taker-rc-8b65b0194` and deploy. Keep the start command and the volume unchanged.
+4. Run preflight 5–7.
+5. Set `PMUS_TWO_SIDED_SUBMISSION_LOCK=window:<start>/<end>`, with start ≥ now + 10 min (this redeploys). Re-check preflight 5.
+6. Monitor `TAKER_TRADE`, `TAKER_HALT`, `place_refused_*`, `ORDER`, `FILL` and `EDGE_TAKER_CONFIG`.
+7. At the end plus 600 s, set `PMUS_TWO_SIDED_SUBMISSION_LOCK=1` and `PMUS_EDGE_TAKER=0`. Do **not** re-open.
+
+Rollback at any point: set `PMUS_TWO_SIDED_SUBMISSION_LOCK=1` (on the resulting redeploy the engine refuses placements and cancels its own resting orders), then redeploy `4ea51db3` (`09425965d`) with `PMUS_EDGE_TAKER=0`.
+
+## 10. Success and stop criteria
+
+**Success** (probe passes):
+- At least one complete round trip: an `edge_taker_open` IOC fill, then an `edge_taker_exit` IOC SELL fill. Both are matched to venue order ids, with `cumQuantity` and `avgPx` equal to the engine's FILL lines.
+- The venue fee per fill equals the `pmus_fees` per-fill charge (expected $0.00 at these sizes), and is never above the reserve.
+- Zero non-`edge_taker_*` `ORDER` lines in the window.
+- Each entry's logged edge, rt, fair age and depth satisfy the frozen rule. Action-by-action, each entry is compared to what the prospective sampler would have done at the same timestamp.
+- No `exit_refused` and no `position_left_without_exit`.
+- Realized P&L comes from venue cash rows only.
+
+**Stop immediately** (lock `1`, then reconcile). Most of these already latch in code:
+- any `TAKER_HALT`;
+- `exit_refused` or `position_left_without_exit`;
+- any non-taker `ORDER`;
+- a fill price worse than the limit;
+- a venue fee per fill above the reserve;
+- account-risk unreadable for more than 5 min while a position is held;
+- realized net ≤ −CUM;
+- the hard expiry.
+
+## 11. Reconciliation procedure
+
+1. For each `TAKER_TRADE` `submitted`, `filled` or `exit_filled` line, fetch the venue order by id (authenticated, owner side) and record `state`, `cumQuantity`, `avgPx`, fee and commission.
+2. Check the engine `pos`/`cost` against the venue position for the pinned slug.
+3. Per round trip: realized = Σ SELL cash − Σ BUY cash − Σ venue fees, from the venue cash/activity rows. Label it realized only once the rows are confirmed. The engine's `net_usd` uses limit prices and is a conservative bound, not realized.
+4. A position held past the grace is labelled **held → settled** and is realized only at settlement or redemption.
+5. Record maker rebates, liquidity rewards and the 70% API rebate separately and only when credited. They are never netted into trading P&L.
+6. Write a per-trip table (side, timing, size, price, fair age, edge, rt, outcome) against the sampler's decision at the same time. That is the action-by-action comparison.
+
+## 12. Open blockers
+
+- **Owner approval.** This package is NOT AUTHORIZED.
+- **R is unknown until BTC5m closes.** If R < $0.04 the probe is BLOCKED. At R about $0.05 it is a single-trip probe; recommend waiting.
+- **The first bot SELL is unproven live** (§4). It fails closed to a held position that is already reserved.
+- **Account-risk reader reliability.** It blocked window 2 for about an hour on 3 Dec; preflight 4 checks it.
+- **Residual from 3 Dec.** The MIN-LAC 0.4 YES maker fill must be settled and reconciled before the window.
+- **Forward sample is short.** The prospective count is one evening of CBB. The paper figures assume fills at the displayed book every 4–15 s, with no latency, queue or rejection modelling.
+- **PMUS WS fallback.** The PMUS WS fell back to gateway polling (196 `ws_stale` lines in window 4). This affects decision freshness only: the client re-reads the live BBO before every taker send, and refuses a BUY below the ask or a SELL above the bid.
