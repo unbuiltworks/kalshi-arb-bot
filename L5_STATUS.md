@@ -5,6 +5,19 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 — BTC5m lock-and-grow A/B package prepared (candidate 3e261e46e; NOT deployed, NOT armed)
+
+Package: `reports/l5_btc5m_lock_and_grow_ab_package_20261205.md`; evidence: `reports/evidence/lockgrow_20261205/`.
+
+- **Give-back (93 windows):** first-lock guarantee sum $0.213, peak $0.693, end $0.345. Gross decreases: dip allowance $1.277 (85%), subsequent orders $0.181 (12%), outstanding orders $0.051 (3%).
+- **Strict lock-preserve:** prevents $0.102 of give-back but forgoes $0.230 of profitable growth.
+- **Lock-and-grow (frozen M = $0.01):** once the guarantee reaches M, the trajectory floor is the guarantee itself. Below M, the live $0.02 dip applies. Growth continues from slack (the lower-payoff side), and asymmetric inventory is kept.
+  - 107-window replay: settled +$0.018, losing windows 59 → 52, end guarantee 0.459 → 0.530, non-negative in every split. Counterfactual, not P&L.
+- **Partial fills:** `_lock_protect` checks all 2^n fill vertices of resting orders plus pending cancels; a 40-seed property test includes interior draws. Above 8 resting orders it fails closed.
+- **A/B:** 24 windows; odd 5-minute index = B. R1 limits are unchanged. Pre-registered acceptance: arm B violations == 0. Frozen evaluator `ab_lockgrow_eval.py` (sha256 102c5c9c…1bfb3e).
+- **Close:** `self_closing()` blocks any campaign set whose authorizing documents could outlive `NOT_AFTER` + 15 min. The lane self-disarms without a Claude session.
+- **Needs explicit authorization:** push 3e261e46e to the lane source branch, deploy disarmed, then arm.
+
 ## 2026-12-05 — BTC5m win-win "finish" review: 4 objectives on 107 windows incl. 14 fresh R1 windows (RESEARCH; nothing deployed)
 
 Report: `reports/l5_btc5m_finish_winwin_20261205.md`; evidence: `reports/evidence/finish_20261205/`.
