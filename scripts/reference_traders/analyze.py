@@ -483,6 +483,43 @@ def main():
                    "H1_c": c(h1), "H2_c": c(h2)})
     res["bands"] = bt
 
+    # by phase of the market's life (sports: vs game start; crypto: seconds into the window)
+    def phase(f, m):
+        if not m.get("mstart"):
+            return "unknown"
+        x = f["ts"] - m["mstart"]
+        if kind == "rn1":
+            return ("a_pregame>1h" if x < -3600 else "b_pregame<1h" if x < 0 else "c_ingame<30m" if x < 1800
+                    else "d_ingame30-90m" if x < 5400 else "e_ingame>90m")
+        dur = (m["mend"] - m["mstart"]) if m.get("mend") else 300
+        fr = x / max(1, dur)
+        return "a_before" if fr < 0 else "b_q1" if fr < 0.25 else "c_q2" if fr < 0.5 else "d_q3" if fr < 0.75 else "e_q4"
+    ph = defaultdict(lambda: defaultdict(lambda: [0.0, 0.0, 0.0, 0.0]))
+    for cid, parts in mparts.items():
+        pay = payouts[cid]
+        m = markets[cid]
+        hh = first_ts[cid] < split_ts
+        for f, l, s in parts:
+            grp = "IMB_UP" if l in L.IMB_UP else "IMB_DOWN"
+            role = "taker" if f["taker"] else "maker"
+            v = s * (pay.get(f["tok"], 0) - f["px"]) - f["fee"] * s / f["sh"]
+            x = ph[(grp, role, phase(f, m))][cid]
+            x[0] += v
+            x[1] += s
+            x[2] += v if hh else 0.0
+            x[3] += s if hh else 0.0
+    pt = []
+    for (grp, role, p_), d in sorted(ph.items()):
+        arr = np.array(list(d.values()))
+        est, lo, hi = L.boot_ratio(arr[:, 0], arr[:, 1])
+        s1, s2 = arr[:, 3].sum(), arr[:, 1].sum() - arr[:, 3].sum()
+        pt.append({"group": grp, "role": role, "phase": p_, "markets": len(arr), "shares": float(arr[:, 1].sum()),
+                   "value_usd": float(arr[:, 0].sum()), "c_per_share": est * 100 if est is not None else None,
+                   "ci_lo": lo * 100 if lo is not None else None, "ci_hi": hi * 100 if hi is not None else None,
+                   "H1_c": 100 * arr[:, 2].sum() / s1 if s1 else None,
+                   "H2_c": 100 * (arr[:, 0].sum() - arr[:, 2].sum()) / s2 if s2 else None})
+    res["phases"] = pt
+
     # ---- winners vs losers: features, time split, within-stratum permutation control
     tests = []
     net = [r["net"] for r in rows]
@@ -511,9 +548,19 @@ def main():
         t["halves_agree"] = bool(np.sign(d1) == np.sign(d2)) if not (np.isnan(d1) or np.isnan(d2)) else False
         tests.append(t)
     res["feature_tests"] = tests
+    mp = np.array([r["matched_pnl"] for r in rows])
+    rp = np.array([r["residual_pnl"] for r in rows])
+    fe = np.array([r["fees"] for r in rows])
     res["winners"] = {"share_markets_profitable": float(win.mean()),
                       "profitable_net": float(np.array(net)[win].sum()),
-                      "losing_net": float(np.array(net)[~win].sum())}
+                      "losing_net": float(np.array(net)[~win].sum()),
+                      "profitable_matched": float(mp[win].sum()), "profitable_residual": float(rp[win].sum()),
+                      "profitable_fees": float(-fe[win].sum()),
+                      "losing_matched": float(mp[~win].sum()), "losing_residual": float(rp[~win].sum()),
+                      "losing_fees": float(-fe[~win].sum()),
+                      # sign of the market's net explained by the residual's sign?
+                      "share_sign_set_by_residual": float(np.mean(np.sign(np.array(net)) == np.sign(rp))),
+                      "share_markets_with_pair_profit": float(np.mean(mp > 0))}
 
     json.dump(res, open(os.path.join(out_dir, f"{kind}_result.json"), "w"), indent=1, default=float)
     cols = ["cid", "slug", "cat", "sub", "half", "first_ts", "rec", "cost", "fees", "payout", "net", "matched",

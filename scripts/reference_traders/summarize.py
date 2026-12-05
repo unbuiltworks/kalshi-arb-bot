@@ -51,6 +51,10 @@ for p in sys.argv[1:]:
             continue
         print(f"   {b['group']:8s} {b['role']:6s} {b['band']} mk={b['markets']:5d} sh={b['shares']:11,.0f} "
               f"val={b['value_usd']:10,.0f} c={f(b['c_per_share'])} [{f(b['ci_lo'])},{f(b['ci_hi'])}] H1={f(b['H1_c'])} H2={f(b['H2_c'])}")
+    print("-- phases (imbalance group x role x phase of market life)")
+    for b in r.get("phases", []):
+        print(f"   {b['group']:8s} {b['role']:6s} {b['phase']:16s} mk={b['markets']:6d} sh={b['shares']:12,.0f} "
+              f"val={b['value_usd']:11,.0f} c={f(b['c_per_share'])} [{f(b['ci_lo'])},{f(b['ci_hi'])}] H1={f(b['H1_c'])} H2={f(b['H2_c'])}")
     print("-- winners", json.dumps(r["winners"]))
     print("-- feature tests: return difference flag - noflag ($-weighted), within-stratum permutation")
     for t in r["feature_tests"]:
