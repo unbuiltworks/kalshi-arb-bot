@@ -83,7 +83,8 @@ def placements(m, c, phis=(0.0, 0.01, 0.02)):
                         d = gs - side_mid(m, k, side)
                         for ph in list(pend):
                             if d <= -ph + EPS:
-                                f2[ph] = T[k] + c["Lc"]
+                                e = S.first_at(m, k, T[k] + c["Lc"])
+                                f2[ph] = T[e] if e is not None else 1e18
                                 pend.discard(ph)
                 k += 1
             rec = {"tag": m["tag"], "slug": m["slug"], "fam": m["fam"], "t": t, "side": side,
@@ -109,8 +110,8 @@ def filled_under(rec, variant, phi):
         return True, False
     if variant in ("F2", "F1F2"):
         ct = rec["f2_cancel_t"].get(phi)
-        # fills strictly after the cancel became effective are lost; a fill in the
-        # interval ending at the effective sample still counts (>= effective sample)
-        if ct is not None and rec["fill_t"] > ct + 3.5:
+        # ct = time of the first sample at or after trigger + Lc (cancel effective); a fill
+        # detected at or before that sample still counts, later fills are lost
+        if ct is not None and rec["fill_t"] > ct + 1e-6:
             return True, False
     return True, True
