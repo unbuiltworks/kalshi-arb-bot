@@ -250,3 +250,15 @@ def test_step_reports_the_arm_only_when_the_experiment_is_configured(
     #: ALTERNATE never turns the switch on by itself: only the per-window
     #: arm in step() does
     assert eff.straddle_trajectory_lock_preserve is False
+
+
+@pytest.mark.parametrize("slug", [
+    "cpc-btc-updown-5m-2026-12-05-2460z", "cpc-btc-updown-5m-2026-12-05-0320",
+    "cpc-btc-updown-5m-2026-12-05-03a0z", "x", "", None, 1325,
+    "cpc-btc-updown-5m-2026-12-05-٠٣٢٥z",
+])
+def test_malformed_slugs_fall_back_to_the_control_arm(monkeypatch, slug):
+    monkeypatch.setenv(X.STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV, "ALTERNATE")
+    a = X.lock_grow_arm(slug)
+    assert a["arm"] == "A" and a["on"] is False
+    assert a["why"] == "SLUG_UNPARSEABLE"

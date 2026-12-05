@@ -66,7 +66,6 @@ import datetime as dt
 import hashlib
 import json
 import os
-import re
 from decimal import ROUND_DOWN, Decimal, InvalidOperation
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
@@ -1061,7 +1060,23 @@ def straddle_trajectory_lock_min_usd() -> Decimal:
     return v
 
 
-_SLUG_HHMM = re.compile(r"-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})z$")
+def _slug_window_index(market: Any) -> Optional[int]:
+    """5-minute window index since 00:00Z from a slug ending in
+    `-YYYY-MM-DD-HHMMz`, or None. Plain string checks: this module's
+    import surface is pinned to the stdlib it already uses."""
+    if not isinstance(market, str) or len(market) < 17:
+        return None
+    tail = market[-17:]
+    if tail[0] != "-" or tail[5] != "-" or tail[8] != "-" \
+            or tail[11] != "-" or tail[-1] != "z":
+        return None
+    digits = tail[1:5] + tail[6:8] + tail[9:11] + tail[12:16]
+    if not (digits.isascii() and digits.isdigit()):
+        return None
+    hh, mm = int(tail[12:14]), int(tail[14:16])
+    if hh > 23 or mm > 59:
+        return None
+    return (hh * 60 + mm) // 5
 
 
 def lock_grow_arm(market: Any) -> Dict[str, Any]:
@@ -1080,11 +1095,10 @@ def lock_grow_arm(market: Any) -> Dict[str, Any]:
         return {"mode": "YES", "arm": "B", "on": True}
     if mode != "ALTERNATE":
         return {"mode": "OFF", "arm": None, "on": False}
-    m = _SLUG_HHMM.search(market or "") if isinstance(market, str) else None
-    if m is None:
+    idx = _slug_window_index(market)
+    if idx is None:
         return {"mode": "ALTERNATE", "arm": "A", "on": False,
                 "why": "SLUG_UNPARSEABLE"}
-    idx = (int(m.group(4)) * 60 + int(m.group(5))) // 5
     on = idx % 2 == 1
     return {"mode": "ALTERNATE", "arm": "B" if on else "A", "on": on,
             "window_index": idx}
