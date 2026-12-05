@@ -807,6 +807,21 @@ class Params:
     #: are negative in every chronological split; blocking them beats 100%
     #: of equal-volume random-drop controls on the current build.
     straddle_no_avg_down_tol: Optional[Decimal] = None
+    #: LATE-EXTENSION CUTOFF (2026-12-05). DEFAULT OFF: None leaves every
+    #: decision byte-identical. A number of seconds C turns it on: from
+    #: t >= C in the window, every BUY is COMPLETION-ONLY on both sides --
+    #: exactly the no-averaging-down rule with both anchors at 1, so it
+    #: reuses that rule's accounting (cancels in flight and recovery orders
+    #: counted, recovery never touched, resting extensions beyond the
+    #: deficit cancelled, completions up to the deficit kept at any price).
+    #: Flat at t >= C therefore means no new first leg. Evidence (all 130
+    #: live windows, guard + lock-and-grow replay,
+    #: reports/l5_btc5m_economic_blocker_20261205.md): extending contracts
+    #: bought in minutes 3-4 are worth -7.7 c/contract on the current
+    #: build; C = 180 adds +$0.058 over the frozen guard on 97 windows
+    #: (residual +$0.092, matched -$0.034) and beats 100% of
+    #: price-bucket-matched random extra drops.
+    straddle_late_extend_cutoff_s: Optional[float] = None
     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
     #: 0 joins the bid, which is where a maker buy has queue priority and
     #: the smallest gap to the price the band speaks about.
@@ -3461,6 +3476,36 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                 o["qty"] = q
             for oid in _navd.get("cancelled", []):
                 want.append({"op": "CANCEL", "id": oid})
+        #: ---------------- LATE-EXTENSION CUTOFF (default off: None).
+        #: Applied AFTER the guard, on what the guard left: orders the guard
+        #: cancelled this step are cancels in flight here and are counted.
+        _late_x = {"on": False}
+        _lx_c = params.straddle_late_extend_cutoff_s
+        if _lx_c is not None:
+            try:
+                _lx_c = float(_lx_c)
+            except (TypeError, ValueError):
+                _lx_c = 0.0                    # unreadable: strictest
+            if not (_lx_c == _lx_c) or _lx_c < 0:
+                _lx_c = 0.0
+            if t >= _lx_c:
+                _late_x = _no_avg_down(inv, rest, _pend, want,
+                                       {UP: ONE, DOWN: ONE}, ZERO,
+                                       _dec(getattr(params, "qty_step",
+                                                    None)) or min_qty,
+                                       min_qty)
+                _late_x["cutoff_s"] = _lx_c
+                for o in _late_x.pop("_drop", []):
+                    want.remove(o)
+                    room += o["price"] * o["qty"]
+                for o, q in _late_x.pop("_trim", []):
+                    room += o["price"] * (o["qty"] - q)
+                    o["qty"] = q
+                for oid in _late_x.get("cancelled", []):
+                    want.append({"op": "CANCEL", "id": oid})
+            else:
+                _late_x = {"on": False, "cutoff_s": _lx_c,
+                           "why": "BEFORE_CUTOFF"}
         late = {"ok": False, "reason": "NOT_EVALUATED"}
         arb = None
         #: PREFIX, NOT EQUALITY. A crossing completion reports
@@ -3535,6 +3580,8 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                 "heavy_underdog": dict(_hu),
                 "unified_lock": dict(_lock),
                 **({"no_avg_down": dict(_navd)} if _navd.get("on") else {}),
+                **({"late_extend_cutoff": dict(_late_x)}
+                   if "cutoff_s" in _late_x else {}),
                 "position_economics": dict(_position),
                 "pacing": dict(_pacing),
                 "pair_completion": dict(_pair_plan),

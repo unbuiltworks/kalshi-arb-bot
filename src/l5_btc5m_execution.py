@@ -1081,6 +1081,28 @@ def straddle_no_avg_down_tol() -> Optional[Decimal]:
     return v
 
 
+STRADDLE_LATE_EXTEND_CUTOFF_ENV = "L5_BTC5M_STRADDLE_LATE_EXTEND_CUTOFF_S"
+LATE_EXTEND_CUTOFF_MAX_S = 300.0
+
+
+def straddle_late_extend_cutoff_s() -> Optional[float]:
+    """`Params.straddle_late_extend_cutoff_s`. UNSET (or empty) is None:
+    the cutoff is off and nothing changes. A number of seconds in
+    [0, 300] is the cutoff. Set but unreadable or out of range is 0, the
+    STRICTEST reading: completion-only for the whole window (never "off"
+    because a value was mistyped)."""
+    raw = (os.environ.get(STRADDLE_LATE_EXTEND_CUTOFF_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        v = float(raw)
+    except ValueError:
+        return 0.0
+    if not (v == v) or v < 0 or v > LATE_EXTEND_CUTOFF_MAX_S:
+        return 0.0
+    return v
+
+
 def _slug_window_index(market: Any) -> Optional[int]:
     """5-minute window index since 00:00Z from a slug ending in
     `-YYYY-MM-DD-HHMMz`, or None. Plain string checks: this module's
@@ -3853,6 +3875,8 @@ class Btc5mExecutor:
                         straddle_trajectory_lock_min_usd=(
                             straddle_trajectory_lock_min_usd()),
                         straddle_no_avg_down_tol=straddle_no_avg_down_tol(),
+                        straddle_late_extend_cutoff_s=(
+                            straddle_late_extend_cutoff_s()),
                         straddle_stop_adding_below_cost=(
                             straddle_stop_adding_below_cost(
                                 self.params.straddle_stop_adding_below_cost)),
@@ -4202,6 +4226,11 @@ class Btc5mExecutor:
             if isinstance(_se.get("no_avg_down"), Mapping):
                 report["sizing_eval"]["no_avg_down"] = {
                     k: v for k, v in _se["no_avg_down"].items()
+                    if not str(k).startswith("_")}
+            #: present only while the late-extension cutoff is configured
+            if isinstance(_se.get("late_extend_cutoff"), Mapping):
+                report["sizing_eval"]["late_extend_cutoff"] = {
+                    k: v for k, v in _se["late_extend_cutoff"].items()
                     if not str(k).startswith("_")}
         #: THE MISSED OPPORTUNITIES, which were being thrown away.
         #:
