@@ -247,7 +247,7 @@ for fn in bbo_fns.split(","):
 PROG = {}          # slug -> {"live": (...), "day_of": (...), "start": ts}
 BOOKS = []         # (t, slug, book)
 for fn in books_fns.split(","):
-    for ln in open(fn):
+    for ln in op(fn):
         d = json.loads(ln)
         if d["kind"] == "incentives":
             for p in (d["data"] or {}).get("programs") or []:
@@ -272,6 +272,7 @@ for fn in books_fns.split(","):
 # ------------------------------------------------------------------ 1. reward share vs size (books)
 # per snapshot x side x (q, k): model $/h for the whole order, by the phase's programme
 RW = collections.defaultdict(list)       # (slug, q, k) -> [model $/h per snapshot-side]
+RW1 = collections.defaultdict(list)      # same, with share = 1 whenever our quote scores (whole side pool)
 SPC = collections.defaultdict(list)      # (family, phase, q, k) -> [share/q * DF..] for calibration
 AHEAD = collections.defaultdict(list)    # (family, k) -> displayed size at our level (k ticks behind)
 SNAPS = collections.Counter()
@@ -286,6 +287,7 @@ for t, slug, book in BOOKS:
         for k in KS:
             for q in SIZES:
                 RW[(slug, q, k)].extend([0.0, 0.0])
+                RW1[(slug, q, k)].extend([0.0, 0.0])
         continue
     pool, target, df, ms, pid = prm
     per = period_s(phase, slug)
@@ -294,6 +296,7 @@ for t, slug, book in BOOKS:
             for q in SIZES:
                 sh, ahead = quote_share(book, side, k, q, df, target, ms)
                 RW[(slug, q, k)].append(0.5 * pool / per * 3600 * sh)
+                RW1[(slug, q, k)].append(0.5 * pool / per * 3600 * (1.0 if sh > 0 else 0.0))
                 SPC[(fam(slug), phase, q, k)].append(sh / q if q else 0.0)
                 if q == 1:
                     AHEAD[(fam(slug), k)].append(ahead)
@@ -558,6 +561,12 @@ def fam_reward(fm, q, k):
     return reward_rate(sl, q, k), len(sl)
 
 
+def fam_cap(fm, q, k):
+    """whole-side-pool bound: our share = 1 whenever our quote scores at all."""
+    v = [x for s in MARKET_PHASE if fam(s) == fm for x in RW1.get((s, q, k), [])]
+    return (sum(v) / len(v)) if v else None
+
+
 def agg(R):
     """cluster sums [loss, filled, rest_h, settled_value, settled_rest_h, px*rest_h].
     Clusters are markets; a family with < 8 markets is clustered by (market, 10-min block)
@@ -628,7 +637,7 @@ P.append("")
 # family table: per (family, q, k, queue)
 P.append("## Family x size: reward vs inventory loss per resting hour of ONE side's quote (MODELED; not P&L)")
 P.append("")
-P.append("kappa = central 22-30 Nov fit (B) for the tennis family if >= 5 markets, else pooled B; TT families use pooled B ex-TT (see calibration note). 'opt' = optimistic bound: the family's rows_116 kappa upper CI (TT: TT moneyline's), loss at its lower CI.")
+P.append("kappa = central 22-30 Nov fit (B) for the tennis family if >= 5 markets, else pooled B; TT families use pooled B ex-TT (see calibration note). 'opt' = optimistic bound: reward = min(the family's rows_116 kappa upper CI (TT: TT moneyline's) x model, the whole side's pool whenever our quote scores), loss at its lower CI.")
 P.append("")
 P.append("| family | k ticks behind | queue | q | model $/h (uncal.) | kappa | reward $/h (cal.) | fills sh/h | loss $/h [90% CI] | net $/h [90% CI] | opt net $/h | settled-value loss $/h (settled mkts) | h to $1 | capital $ | net per $ capital per h | settle SD $/h | min to $1 cap | tape mkts |")
 P.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
@@ -653,7 +662,9 @@ for fm in FAMS:
                 pbar = sum(m[5] for m in M.values()) / H
                 rcal = (kb[0] * rew) if (rew is not None and kb) else 0.0
                 ko = kap_opt(fm) if eligible else 0.0
-                opt = ((ko * rew) if rew is not None else 0.0) - llo
+                capr = fam_cap(fm, q, k) if eligible else None
+                opt_rew = 0.0 if rew is None else min(ko * rew, capr if capr is not None else float("inf"))
+                opt = opt_rew - llo
                 sh_ = sum(m[4] for m in M.values())
                 nset = len({r[0] for r in R if r[10] is not None})
                 sloss = (-sum(m[3] for m in M.values()) / sh_) if sh_ > 0 else None
@@ -668,7 +679,8 @@ for fm in FAMS:
                     model_rew=rew, kappa=None if not kb else kb[0], rew_cal=rcal, fills_h=fills_h, loss=loss,
                     loss_ci=[llo, lhi], net=est, net_ci=[lo, hi], opt_net=opt, hours_to_1usd=h1, capital=cap,
                     net_per_capital_h=est / cap, settle_sd_h=sd, minutes_to_cap=capmin, markets=len(M),
-                    book_markets=nb, resting_h=H, settled_loss=sloss, settled_markets=nset, kappa_opt=ko)
+                    book_markets=nb, resting_h=H, settled_loss=sloss, settled_markets=nset, kappa_opt=ko,
+                    whole_pool_cap=capr, opt_reward=opt_rew)
                 if eligible:
                     cur = best_by_fam.get(fm)
                     if cur is None or est > cur[0]:
@@ -676,13 +688,23 @@ for fm in FAMS:
 P.append("")
 P.append("## Best (q, k, queue) per family by central net $/h")
 P.append("")
-P.append("| family | best q | k | queue | net $/h [90% CI] | optimistic net $/h | any size with CI lower bound > 0? |")
-P.append("|---|---|---|---|---|---|---|")
+P.append("break-even kappa = loss / uncalibrated model reward: the calibration factor the venue would have to pay at "
+         "for the quote to break even on +60 s markouts. Compare with the central and optimistic kappa.")
+P.append("")
+P.append("| family | best q | k | queue | net $/h [90% CI] | optimistic net $/h | any size with CI lower bound > 0? | lowest break-even kappa (q, k, queue) | central kappa [90% CI] | optimistic kappa |")
+P.append("|---|---|---|---|---|---|---|---|---|---|")
 for fm, (est, lo, hi, q, k, qc, opt) in sorted(best_by_fam.items(), key=lambda x: -x[1][0]):
-    anypos = any(v["net_ci"][0] > 0 for kk, v in J["family"].items() if kk.startswith(fm + "|"))
-    anyopt = any(v["opt_net"] > 0 for kk, v in J["family"].items() if kk.startswith(fm + "|"))
+    E_ = {kk: v for kk, v in J["family"].items() if kk.startswith(fm + "|")}
+    anypos = any(v["net_ci"][0] > 0 for v in E_.values())
+    anyopt = any(v["opt_net"] > 0 for v in E_.values())
+    bes = [(v["loss"] / v["model_rew"], kk) for kk, v in E_.items() if v["model_rew"] and v["loss"] > 0]
+    be = min(bes) if bes else None
+    kc = kap_for(fm) if fm in CAL_FAMS or fm in TT_FAMS else None
+    J.setdefault("break_even_kappa", {})[fm] = None if be is None else dict(kappa=be[0], at=be[1])
     P.append(f"| {fm} | {q} | {k} | {qc} | {est:+.3f} [{lo:+.3f}, {hi:+.3f}] | {opt:+.3f} | "
-             f"{'YES' if anypos else 'NO'} (optimistic bound positive somewhere: {'YES' if anyopt else 'NO'}) |")
+             f"{'YES' if anypos else 'NO'} (optimistic bound positive somewhere: {'YES' if anyopt else 'NO'}) | "
+             f"{'n/a' if be is None else f'{be[0]:.2f} (' + ', '.join(be[1].split('|')[1:][::-1][:1] + be[1].split('|')[1:3]) + ')'} | "
+             f"{'n/a' if not kc else f'{kc[0]:.3f} [{kc[1]:.3f}, {kc[2]:.3f}]'} | {kap_opt(fm):.3f} |")
 P.append("")
 
 # fill probability and per-share adverse selection vs size (k=0)
@@ -720,8 +742,11 @@ P.append("")
 # market ranking: markets with their own book snapshots, at each size (k=0 BACK and best)
 P.append("## Market ranking (markets with their own public-book reward reading AND tape coverage), one side, k=0")
 P.append("")
-P.append("| market | family | phase | q | queue | reward $/h (cal.) | loss $/h | net $/h [90% CI] | net per $ capital per h | tape placement-hours |")
-P.append("|---|---|---|---|---|---|---|---|---|---|")
+P.append("reward-driven = the loss and its upper CI are >= 0 and the calibrated reward exceeds the upper CI. A positive net with a NEGATIVE loss is a markout "
+         "gain on that market's price path (directional luck over < 1 h), not reward income.")
+P.append("")
+P.append("| market | family | phase | q | queue | reward $/h (cal.) | loss $/h [upper CI] | net $/h [90% CI] | net per $ capital per h | tape placement-hours | reward-driven? |")
+P.append("|---|---|---|---|---|---|---|---|---|---|---|")
 MR = []
 for s in MARKET_PHASE:
     fm = fam(s)
@@ -746,15 +771,19 @@ for s in MARKET_PHASE:
             cap = q * pbar + fills_h * pbar
             ph = MARKET_PHASE[s].most_common(1)[0][0]
             MR.append((est, s, fm, ph, q, qc, kb[0] * rew if (rew is not None and kb) else 0.0, loss, lo, hi,
-                       est / cap, H))
+                       est / cap, H, lhi))
 MR.sort(key=lambda x: -x[0])
-for (est, s, fm, ph, q, qc, rc, loss, lo, hi, npc, H) in MR[:40]:
-    P.append(f"| {s} | {fm} | {ph} | {q} | {qc} | {rc:.4f} | {loss:.3f} | {est:+.3f} [{lo:+.3f}, {hi:+.3f}] | {npc:+.4f} | {H:.2f} |")
-J["market"] = [dict(slug=x[1], fam=x[2], phase=x[3], q=x[4], queue=x[5], rew_cal=x[6], loss=x[7], net=x[0],
-                    net_ci=[x[8], x[9]], net_per_capital_h=x[10], tape_h=x[11]) for x in MR]
+for (est, s, fm, ph, q, qc, rc, loss, lo, hi, npc, H, lhi) in MR[:40]:
+    P.append(f"| {s} | {fm} | {ph} | {q} | {qc} | {rc:.4f} | {loss:.3f} [{lhi:.3f}] | {est:+.3f} [{lo:+.3f}, {hi:+.3f}] | {npc:+.4f} | {H:.2f} | "
+             f"{'YES' if (loss >= 0 and lhi >= 0 and rc > lhi) else ('no: markout gain' if loss < 0 or lhi < 0 else 'no')} |")
+J["market"] = [dict(slug=x[1], fam=x[2], phase=x[3], q=x[4], queue=x[5], rew_cal=x[6], loss=x[7], loss_hi=x[12], net=x[0],
+                    net_ci=[x[8], x[9]], net_per_capital_h=x[10], tape_h=x[11], reward_driven=(x[7] >= 0 and x[12] >= 0 and x[6] > x[12]),
+                    hours_to_1usd=(1 / x[6]) if x[6] > 0 else None)
+               for x in MR]
 P.append("")
 P.append(f"Markets ranked: {len({x[1] for x in MR})}; with net CI lower bound > 0 at some size: "
-         f"{len({x[1] for x in MR if x[8] > 0})}.")
+         f"{len({x[1] for x in MR if x[8] > 0})}; of those, reward-driven at some size: "
+         f"{sorted({x[1] for x in MR if x[8] > 0 and x[7] >= 0 and x[12] >= 0 and x[6] > x[12]})}.")
 P.append("")
 
 # two-sided: pair the YES and NO placement at the same t0 / (k, queue, q)
