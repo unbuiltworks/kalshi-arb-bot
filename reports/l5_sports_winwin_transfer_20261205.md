@@ -716,3 +716,133 @@ All paths are relative to the repo root.
 - Reward calibration rests on 189 late-Nov markets. Leagues with no late-Nov orders (ITF, esports) use the pooled 0.365.
 - Target Size attainment and depth behind the touch were not recorded for most windows.
 - The replay has no table tennis or props.
+
+---
+
+# Phase 4 (5 Dec 2026): whole-position fillable-order floor for `PMUS_L5_PAYOFF_KEEP=1`
+
+Research branch only.
+- No deployment, no Railway calls, no env reads, nothing committed by me.
+- Nothing BTC5m was touched: crypto markets are excluded from the guard.
+- The replay ran at 14:20–14:26Z with `nice`, before the 15:00Z campaign.
+
+Labels: **REPLAY** = recorded books, trade-through maker fills, settled at the real outcome. **MODELED** = arithmetic, never money. No PAID or SKIPPED rows are new in this phase.
+
+## P4.0 Bottom line
+
+- **The §P3.4 constraint is now implemented and wired into every order path. It is default-off and active only with `PMUS_L5_PAYOFF=1` and `PMUS_L5_PAYOFF_KEEP=1`.**
+- **CE1, CE2 and CE3 fail on the unmodified engine and pass with the patch.**
+- **A 600-case brute-force property holds:** with the patch, the minimum outcome over every fill subset is ≥ w.
+- **Its negative control** (the same generator, judged as the unmodified engine judges resting orders) breaches.
+- **An engine-level random test** of 40 locked markets on the levels ladder shows 0 breaches with KEEP=1. With KEEP unset (the unchanged engine) every one of them breaches.
+- **No regression:** 3,409 / 3,409 tests pass in the 135 test files that import the engine or the payoff module, with KEEP unset.
+- **Replay:**
+  - R1+KP keeps **83%** of qualifying size-time and 49 locks ($9.10). Settled is **−$32.99** against −$40.37 without the floor.
+  - The random-thinning placebo gives −$33.38, P = 0.45, so **the settled gain is explained by trading less**. The value is lock survival, not P&L.
+  - RC+KP is effectively unchanged (100% of size-time).
+
+## P4.1 Implementation (diff: `phase4/keep1_whole_floor.patch`, +206 lines, 0 removed)
+
+**Pure helper:** `src/pmus_l5_payoff.py`, `whole_floor(pos, cost, orders, keep=1, fees=0, new=None, step)` (with `_as_buy`).
+- **Floor:** w_f = keep × the **current** worst outcome, while the position is locked with worst > 0. This is the same lock test as `buy_plan`, but it is never the post-queue level.
+- **Constraint, per side s:** used[s] = Σ q·p over every fillable order on s ≤ O_other(s) − w_f.
+  - "Fillable" means resting, cancel-pending (open until the venue confirms), in-flight / uncertain reservations, partial remainders, ladder levels, and a new order.
+  - A SELL of s at p counts as a BUY of the other side at 1 − p.
+  - Opposite-side orders never enter a side's sum.
+- **Over budget:** cancellable orders on that side are cancelled **newest first**. Reservations have no id and cannot be cancelled; what is left over is reported as `breach`.
+- **New orders:** `new_max_qty` and `new_ok` judge a new order against the **full** sum, cancel-pending orders included.
+
+**Engine wiring** (`src/pmus_sports_two_sided.py`; all branches are behind `L5_PAYOFF`, then `_payoff_whole_on`):
+
+| Path (Phase 3 evidence) | What the patch adds |
+|---|---|
+| Every resting order: legacy, simple ladder, progressive / levels ladder, ACTIVE (`:19172–19222`, `:19101–19105`, `:20210–20567`, `:19176–19185`) | `_payoff_whole_guard` runs at the top of `_rn1_best_bid`, before the taker, ladder and reconcile branches. It cancels newest first and ends the pass, the same way a stale cancel does. |
+| New legacy / simple-ladder bids (`_payoff_qty`, `:20056–20066`) | Size is capped by `new_max_qty` against the current lock, including orders planned earlier in the pass. Reason `whole_floor`. |
+| Any new order, including the progressive ladder's `place()` (`:20532`), ACTIVE bids (`:20158`), completions and exits | A backstop in `Engine.place()`: an order that does not fit is refused with `place_refused_payoff_floor`. |
+
+**Gate.** `_payoff_whole_on` requires `L5_PAYOFF` and `config(env)["keep"] >= 1`, and the market must not be crypto.
+- KEEP unset means 0.5, so the guard is off and behaviour is unchanged.
+- With `L5_PAYOFF` off, nothing new is reached at all.
+- An error logs `PAYOFF_ERROR` and keeps the engine's own decision, which is this module's existing convention.
+
+**Known limits (not fixed, to keep the diff minimal).**
+- **Latency.** A fill that forms the lock while an older order rests leaves that order fillable until the next pass plus the cancel latency. The replay counts this as "floor-at-risk steps", about 32 at R1.
+- **SELL reservations.** In-flight reservations do not record `action`, so an in-flight SELL exit would be counted as a BUY. These are edge-taker IOC exits only.
+- **Other controllers.** The `place()` backstop also applies to non-best-bid controllers whenever KEEP=1 is set.
+- **Maker fees** are not added to q·p. The engine's payoff path already treats them as 0.
+
+## P4.2 Tests (`tests/test_pmus_l5_payoff_whole_floor.py`, 10 tests)
+
+| Test | Unmodified engine (HEAD `dda19a536`) | Patched |
+|---|---|---|
+| 3 helper tests (unlocked = no constraint; newest-first; opposite side ignored; SELL mapping; reservations count) | FAIL (no helper) | PASS |
+| **CE1**: a bid placed before the lock; a NO fill locks +0.80 / +0.80 | **FAIL**: the YES 2 @ 0.48 stays resting; all-fill worst is −0.16 | PASS: cancelled |
+| **CE2**: locked +3 / +1; two NO levels 2 @ 0.60 and 2 @ 0.59 (levels path) | **FAIL**: both kept; worst 0.62 < 1.00 | PASS: the newer level is cancelled, and the older one keeps its queue place |
+| **CE3**: locked +1 / +1 with a resting YES 3 @ 0.45; new YES 1 @ 0.40 | **FAIL**: `_payoff_qty` sizes it at 1 | PASS: sized at 0 (`whole_floor`) and refused by `place()`. The next pass cancels the resting order, which breaches the current lock on its own. |
+| Property: 600 random locked inventories × random resting / pending / ladder / partial / reservation / SELL orders, brute force over every fill subset; plus a random new order at `new_ok` and at `new_max_qty` | FAIL (no helper) | PASS (>300 checked cases, >50 needing cancels) |
+| Negative control: the same generator, each order judged alone by `PO.retain` at KEEP=1 (the unmodified rule) | PASS (>20 breaches) | PASS (>20 breaches) |
+| Engine property, levels ladder, 40 random locked markets, KEEP=1 | **FAIL: 40 / 40 breach** | PASS: 0 breaches, and orders that fit keep resting in ≥5 cases |
+| Engine property, KEEP=0.5 (patch off) | PASS: breaches present | PASS: breaches present (unchanged) |
+
+**Unmodified engine: 8 failed, 2 passed. Patched: 10 passed.**
+
+**Regression, KEEP unset:**
+- The 135 test files importing `pmus_sports_two_sided` or `pmus_l5_payoff`, including `test_pmus_l5_payoff.py`, `test_pmus_l5_payoff_engine.py`, `test_pmus_sports_two_sided.py` and `test_pmus_two_sided_ws_reliability.py`: **3,409 passed, 0 failed** on the patched tree.
+- The same 3,409 on a HEAD copy: 3,402 passed. The 7 failures are environmental: that copy holds only `src/` and `tests/`, and those tests read `analysis/`, `deploy/` and `scripts/` files.
+
+## P4.3 Replay with the patched floor (`scripts/l5_sports_eval/keep1_floor_replay.py`; REPLAY + MODELED)
+
+**KP** is the engine patch's semantics in the Phase 3 replay:
+- the floor is the current lock whenever w > 0;
+- the per-side budget counts resting and cancel-pending orders;
+- a new order that does not fit is **refused**, not shrunk.
+
+**LG** is Phase 3's version: active once w ≥ $0.01, and new orders are shrunk to fit.
+
+Same 218 markets, H1/H2 split at 2026-11-28T17:58:37Z, placebo = the parent with random fill drops matched on contracts per half, 20 seeds.
+
+| Policy | Contracts | Settled REPLAY $ | Eligible live c-h (kept vs parent) | E_cal MODELED $ | Locks / guarantee $ | Floor-at-risk steps | Placebo mean, P(pl ≥ pol) |
+|---|---|---|---|---|---|---|---|
+| R1 (no floor) | 1,290.5 | −40.37 | 159.3 | 0.075 | 17 / 4.59 | — | — |
+| R1+LG | 1,034.2 | −33.64 | 133.6 (84%) | 0.052 | 48 / 9.30 | 31 | −34.37, 0.50 |
+| **R1+KP (patch)** | 1,019.3 | **−32.99** | **132.6 (83%)** | 0.052 | **49 / 9.10** | 32 | **−33.38, 0.45** |
+| RC (no floor) | 2,834.9 | −45.32 | 1,066.2 | 0.328 | 7 / 3.73 | — | — |
+| RC+LG | 2,833.4 | −46.21 | 1,066.2 (100%) | 0.328 | 8 / 4.48 | 2 | n/a (same contracts) |
+| **RC+KP (patch)** | 2,827.8 | **−43.83** | 1,066.2 (100%) | 0.328 | 8 / 5.20 | 2 | n/a (same contracts) |
+
+**R1+KP by half:**
+- H1: −$10.97 vs −$15.27; 80% of size-time kept; placebo −$10.45, P = 0.40.
+- H2: −$22.01 vs −$25.10; 90% kept; placebo −$22.92, P = 0.35.
+
+**R1+KP by sport (size-time kept):** CFB 82%, tennis 100%, esports 65%, NHL 66%, NFL 93%.
+
+**CBB** (no programme) is the only group where the floor beats its placebo: R1+KP −$5.76 vs −$11.06, P = 0.10. That is 59 markets, not significant, and not a reason to change anything.
+
+**Reading.**
+- The patched floor keeps the lock without shutting off qualifying quotes: 83% of eligible live size-time survives at clip 1, and about 100% at RC.
+- Locks survive about 3× as often at R1.
+- Settled P&L is no better than random thinning.
+- The remaining floor-at-risk steps are the latency window. Orders placed before a lock can still fill in the 15 s until the next decision plus the 5 s cancel latency. A per-order guard cannot close this window; only faster re-checks on a fill can.
+- No cap was changed or proposed: $12 per market and $1 imbalance are as before.
+
+## P4.4 Files and reproduce
+
+Changed or added:
+- `src/pmus_l5_payoff.py` (+88)
+- `src/pmus_sports_two_sided.py` (+118)
+- `tests/test_pmus_l5_payoff_whole_floor.py`
+- `scripts/l5_sports_eval/keep1_floor_replay.py`
+- in `reports/evidence/sports_winwin_20261205/phase4/`:
+  - `keep1_whole_floor.patch`
+  - `keep1_floor_replay.json`
+  - `keep1_floor_replay.md`
+  - `keep1_floor_replay_run.txt`
+
+Reproduce:
+
+```
+python3 -m pytest -q tests/test_pmus_l5_payoff_whole_floor.py
+python3 -I scripts/l5_sports_eval/keep1_floor_replay.py --repo . --sev <x>/data/sports_evidence \
+    --rc1 <x>/analysis/l5/sports/rc1_completion_20261203 --os <x>/analysis/sports/one_sided_20261201 \
+    --p3 reports/evidence/sports_winwin_20261205/phase3 --out reports/evidence/sports_winwin_20261205/phase4 --procs 2
+```

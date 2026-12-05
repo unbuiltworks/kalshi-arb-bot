@@ -9249,6 +9249,15 @@ class Engine:
             log("place_refused_shared_halt", slug=slug, side=side, px=px,
                 qty=qty, stage=stage)
             return
+        if L5_PAYOFF:
+            # KEEP=1 whole-position floor backstop for EVERY order path
+            # (legacy, ladder, progressive, ACTIVE, completion, exit)
+            why = self._payoff_whole_block(slug, side, px, qty, action)
+            if why:
+                log("place_refused_payoff_floor", slug=slug, side=side,
+                    px=px, qty=qty, stage=stage, reason=why,
+                    action=action)
+                return
         if is_completion_stage(stage) and stage not in CR.STAGES and \
                 COMPLETION_SIZE_FIX:
             # COMPLETION SIZING SAFETY (2026-11-29, always on): a completion
@@ -18974,6 +18983,8 @@ class Engine:
         touch = {"YES": bid, "NO": ONE - ask}
         cross = {"YES": ask, "NO": ONE - bid}
         prob = self.rn1_directional_prob(slug)
+        if L5_PAYOFF and self._payoff_whole_guard(slug, mk):
+            return          # KEEP=1 whole-position floor: cancels sent
         if EDGE_TAKER and ALLOW_TAKER and self._et_pass(
                 slug, mk, spec, bid, ask, prob, new_block, account_block,
                 pause, now):
@@ -20030,6 +20041,101 @@ class Engine:
             self.__dict__.setdefault("_payoff_errors", [0])[0] += 1
             log("PAYOFF_ERROR", slug=slug, where="note", err=repr(exc)[:200])
 
+    def _payoff_whole_on(self, slug: str) -> bool:
+        """WHOLE-POSITION LOCK FLOOR: on only with PMUS_L5_PAYOFF=1 AND
+        PMUS_L5_PAYOFF_KEEP=1 (KEEP unset = 0.5 = off, unchanged), never
+        for a crypto market (its lanes have their own rules)."""
+        if not L5_PAYOFF:
+            return False
+        try:
+            from src import pmus_l5_payoff as PO
+            if PO.config(os.environ)["keep"] < 1:
+                return False
+            return not CR.is_crypto_market(
+                slug, self.b.d["markets"].get(slug))
+        except Exception:                                 # noqa: BLE001
+            return False
+
+    def _payoff_whole_orders(self, slug: str, mk: Mapping) -> list:
+        """every fillable order of the market for PO.whole_floor: open
+        book orders (cancel-pending included: open until confirmed),
+        their remaining quantity, and every in-flight / uncertain
+        reservation (no id: not cancellable)."""
+        out = [{"id": oid, "side": o["side"], "px": o["px"],
+                "qty": D(str(o["qty"])) - D(str(o.get("filled") or 0)),
+                "action": o.get("action") or "BUY",
+                "at": o.get("placed_at") or 0}
+               for oid, o in (mk.get("orders") or {}).items()
+               if o.get("open")]
+        out += [{"id": None, "side": r.get("side"), "px": r.get("px"),
+                 "qty": r.get("qty"), "action": r.get("action") or "BUY",
+                 "at": r.get("at") or 0}
+                for r in self.reserved_orders(slug)]
+        return out
+
+    def _payoff_whole_guard(self, slug: str, mk: Dict[str, Any]) -> bool:
+        """Re-check EVERY resting order of a locked market (legacy, ladder,
+        progressive, ACTIVE alike) against the whole-position floor and
+        cancel newest first on a side over its budget. True = cancels were
+        sent (the pass ends, as after any stale cancel). Off / error ->
+        False (unchanged)."""
+        if not self._payoff_whole_on(slug):
+            return False
+        try:
+            from src import pmus_l5_payoff as PO
+            wf = PO.whole_floor(mk["pos"], mk["cost"],
+                                self._payoff_whole_orders(slug, mk))
+            if wf["breach"]:
+                log("PAYOFF_FLOOR_BREACH", slug=slug,
+                    floor=str(wf["floor"]),
+                    breach={s: str(v) for s, v in wf["breach"].items()},
+                    label="uncancellable in-flight orders exceed the "
+                          "budget; nothing new is admitted on that side")
+            legs = [(oid, mk["orders"][oid]) for oid in wf["cancel"]
+                    if oid in mk["orders"]]
+            if not legs:
+                return False
+            log("PAYOFF_FLOOR_CANCEL", slug=slug, pos=mk["pos"],
+                cost=mk["cost"], floor=str(wf["floor"]),
+                budget={s: str(v) for s, v in wf["budget"].items()},
+                used={s: str(v) for s, v in wf["used"].items()},
+                ids=[a_ for a_, _o in legs],
+                label=PO.LABEL + "; a resting order that could take the "
+                "locked outcome below the floor is cancelled, newest first")
+            self._cancel_legs(slug, legs)
+            self.b.save()
+            return True
+        except Exception as exc:                          # noqa: BLE001
+            self.__dict__.setdefault("_payoff_errors", [0])[0] += 1
+            log("PAYOFF_ERROR", slug=slug, where="whole_guard",
+                err=repr(exc)[:200])
+            return False
+
+    def _payoff_whole_block(self, slug: str, side: str, px: Any, qty: Any,
+                            action: str = "BUY",
+                            extra: Any = ()) -> Optional[str]:
+        """place() backstop: why a NEW order would let some fill state take
+        a locked position below its floor (None = it fits / off / error).
+        `extra`: (side, px, qty) bids planned earlier in this pass."""
+        if not self._payoff_whole_on(slug):
+            return None
+        try:
+            from src import pmus_l5_payoff as PO
+            mk = self.b.m(slug)
+            ods = self._payoff_whole_orders(slug, mk) + [
+                {"id": None, "side": s_, "px": p_, "qty": q_}
+                for s_, p_, q_ in extra or ()]
+            wf = PO.whole_floor(mk["pos"], mk["cost"], ods,
+                                new={"side": side, "px": px, "qty": qty,
+                                     "action": action})
+            if wf["floor"] is None or wf["new_ok"]:
+                return None
+            return "payoff:whole_floor"
+        except Exception as exc:                          # noqa: BLE001
+            log("PAYOFF_ERROR", slug=slug, where="whole_block",
+                err=repr(exc)[:200])
+            return None
+
     def _payoff_qty(self, slug: str, mk: Dict[str, Any], prob: Any,
                     side: str, px: Any, qty: Any, kind: str,
                     min_qty: Any = None, extra: Any = ()) -> tuple:
@@ -20069,6 +20175,18 @@ class Engine:
             if r["qty"] is None:
                 return q, None
             out = min(q, r["qty"])
+            if self._payoff_whole_on(slug):
+                # KEEP=1: the floor is the CURRENT lock, and the room is
+                # what every fillable order on this side leaves
+                wf = PO.whole_floor(
+                    mk["pos"], mk["cost"],
+                    self._payoff_whole_orders(slug, mk) + [
+                        {"id": None, "side": s_, "px": p_, "qty": q_}
+                        for s_, p_, q_ in extra],
+                    new={"side": side, "px": p, "qty": out}, step=step)
+                if wf["floor"] is not None and wf["new_max_qty"] < out:
+                    out = max(D(0), wf["new_max_qty"])
+                    r = dict(r, why="whole_floor")
             if min_qty is not None and out < D(str(min_qty)):
                 out = D(0)
             why = None if out > 0 else "payoff:" + str(r["why"])

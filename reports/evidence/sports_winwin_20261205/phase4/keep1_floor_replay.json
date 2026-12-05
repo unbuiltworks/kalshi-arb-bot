@@ -1,0 +1,1128 @@
+{
+ "policies": [
+  "R1",
+  "R1+LG",
+  "R1+KP",
+  "RC",
+  "RC+LG",
+  "RC+KP"
+ ],
+ "parent": {
+  "R1+LG": "R1",
+  "R1+KP": "R1",
+  "RC+LG": "RC",
+  "RC+KP": "RC"
+ },
+ "split_utc": "2026-11-28 17:58:37.740000",
+ "calibration_pooled": 0.36535104296024334,
+ "table": {
+  "ALL": {
+   "R1": {
+    "contracts": 1290.5,
+    "settled": -40.3661,
+    "pair": 2.2108,
+    "resid": -42.5769,
+    "locks": 17,
+    "guar": 4.5932,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 159.3307,
+    "E": 8.1566,
+    "E_cal": 0.0751
+   },
+   "R1+LG": {
+    "contracts": 1034.22,
+    "settled": -33.6428,
+    "pair": 1.537,
+    "resid": -35.1798,
+    "locks": 48,
+    "guar": 9.3028,
+    "floor_at_risk_steps": 31,
+    "withheld_floor": 9913,
+    "elig_ch_live": 133.6006,
+    "E": 6.751,
+    "E_cal": 0.0525,
+    "elig_ch_kept_vs_parent": 0.839,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -34.365,
+     "p10_p90": [
+      -40.288,
+      -27.022
+     ],
+     "share_placebo_ge_policy": 0.5
+    }
+   },
+   "R1+KP": {
+    "contracts": 1019.26,
+    "settled": -32.9852,
+    "pair": 1.6464,
+    "resid": -34.6317,
+    "locks": 49,
+    "guar": 9.0954,
+    "floor_at_risk_steps": 32,
+    "withheld_floor": 10971,
+    "elig_ch_live": 132.5634,
+    "E": 6.6941,
+    "E_cal": 0.0525,
+    "elig_ch_kept_vs_parent": 0.832,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -33.376,
+     "p10_p90": [
+      -39.981,
+      -26.786
+     ],
+     "share_placebo_ge_policy": 0.45
+    }
+   },
+   "RC": {
+    "contracts": 2834.87,
+    "settled": -45.3236,
+    "pair": -19.1339,
+    "resid": -26.1897,
+    "locks": 7,
+    "guar": 3.7264,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 1066.2393,
+    "E": 56.6432,
+    "E_cal": 0.3276
+   },
+   "RC+LG": {
+    "contracts": 2833.38,
+    "settled": -46.2115,
+    "pair": -19.2907,
+    "resid": -26.9208,
+    "locks": 8,
+    "guar": 4.4785,
+    "floor_at_risk_steps": 2,
+    "withheld_floor": 1306,
+    "elig_ch_live": 1066.1733,
+    "E": 56.6395,
+    "E_cal": 0.3276,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   },
+   "RC+KP": {
+    "contracts": 2827.78,
+    "settled": -43.8299,
+    "pair": -18.032,
+    "resid": -25.7979,
+    "locks": 8,
+    "guar": 5.2001,
+    "floor_at_risk_steps": 2,
+    "withheld_floor": 239,
+    "elig_ch_live": 1066.1733,
+    "E": 56.6395,
+    "E_cal": 0.3276,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   }
+  },
+  "H1": {
+   "R1": {
+    "contracts": 668.51,
+    "settled": -15.2701,
+    "pair": 3.9274,
+    "resid": -19.1975,
+    "locks": 12,
+    "guar": 3.2132,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 106.252,
+    "E": 5.3818,
+    "E_cal": 0.0049
+   },
+   "R1+LG": {
+    "contracts": 503.26,
+    "settled": -11.5761,
+    "pair": 3.3995,
+    "resid": -14.9755,
+    "locks": 26,
+    "guar": 6.539,
+    "floor_at_risk_steps": 17,
+    "withheld_floor": 5757,
+    "elig_ch_live": 85.6674,
+    "E": 4.2778,
+    "E_cal": 0.0032,
+    "elig_ch_kept_vs_parent": 0.806,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -10.935,
+     "p10_p90": [
+      -16.484,
+      -5.078
+     ],
+     "share_placebo_ge_policy": 0.55
+    }
+   },
+   "R1+KP": {
+    "contracts": 492.97,
+    "settled": -10.9738,
+    "pair": 3.7364,
+    "resid": -14.7103,
+    "locks": 27,
+    "guar": 6.4662,
+    "floor_at_risk_steps": 18,
+    "withheld_floor": 6523,
+    "elig_ch_live": 84.6302,
+    "E": 4.2209,
+    "E_cal": 0.0032,
+    "elig_ch_kept_vs_parent": 0.797,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -10.452,
+     "p10_p90": [
+      -14.44,
+      -3.68
+     ],
+     "share_placebo_ge_policy": 0.4
+    }
+   },
+   "RC": {
+    "contracts": 1493.71,
+    "settled": -0.4179,
+    "pair": -7.1058,
+    "resid": 6.6878,
+    "locks": 4,
+    "guar": 3.466,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 841.0831,
+    "E": 45.5851,
+    "E_cal": 0.0288
+   },
+   "RC+LG": {
+    "contracts": 1492.3,
+    "settled": -1.4071,
+    "pair": -7.2495,
+    "resid": 5.8424,
+    "locks": 4,
+    "guar": 4.1569,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 890,
+    "elig_ch_live": 841.0447,
+    "E": 45.5829,
+    "E_cal": 0.0288,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   },
+   "RC+KP": {
+    "contracts": 1486.7,
+    "settled": 0.9745,
+    "pair": -5.9908,
+    "resid": 6.9653,
+    "locks": 4,
+    "guar": 4.8784,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 121,
+    "elig_ch_live": 841.0447,
+    "E": 45.5829,
+    "E_cal": 0.0288,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   }
+  },
+  "H2": {
+   "R1": {
+    "contracts": 621.99,
+    "settled": -25.096,
+    "pair": -1.7166,
+    "resid": -23.3794,
+    "locks": 5,
+    "guar": 1.38,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 53.0787,
+    "E": 2.7748,
+    "E_cal": 0.0702
+   },
+   "R1+LG": {
+    "contracts": 530.96,
+    "settled": -22.0668,
+    "pair": -1.8625,
+    "resid": -20.2043,
+    "locks": 22,
+    "guar": 2.7638,
+    "floor_at_risk_steps": 14,
+    "withheld_floor": 4156,
+    "elig_ch_live": 47.9332,
+    "E": 2.4732,
+    "E_cal": 0.0493,
+    "elig_ch_kept_vs_parent": 0.903,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -23.43,
+     "p10_p90": [
+      -27.187,
+      -18.983
+     ],
+     "share_placebo_ge_policy": 0.35
+    }
+   },
+   "R1+KP": {
+    "contracts": 526.29,
+    "settled": -22.0114,
+    "pair": -2.09,
+    "resid": -19.9214,
+    "locks": 22,
+    "guar": 2.6292,
+    "floor_at_risk_steps": 14,
+    "withheld_floor": 4448,
+    "elig_ch_live": 47.9332,
+    "E": 2.4732,
+    "E_cal": 0.0493,
+    "elig_ch_kept_vs_parent": 0.903,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -22.924,
+     "p10_p90": [
+      -26.059,
+      -17.849
+     ],
+     "share_placebo_ge_policy": 0.35
+    }
+   },
+   "RC": {
+    "contracts": 1341.16,
+    "settled": -44.9056,
+    "pair": -12.0281,
+    "resid": -32.8775,
+    "locks": 3,
+    "guar": 0.2604,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 225.1562,
+    "E": 11.0581,
+    "E_cal": 0.2988
+   },
+   "RC+LG": {
+    "contracts": 1341.08,
+    "settled": -44.8044,
+    "pair": -12.0412,
+    "resid": -32.7632,
+    "locks": 4,
+    "guar": 0.3217,
+    "floor_at_risk_steps": 2,
+    "withheld_floor": 416,
+    "elig_ch_live": 225.1285,
+    "E": 11.0565,
+    "E_cal": 0.2988,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   },
+   "RC+KP": {
+    "contracts": 1341.08,
+    "settled": -44.8044,
+    "pair": -12.0412,
+    "resid": -32.7632,
+    "locks": 4,
+    "guar": 0.3217,
+    "floor_at_risk_steps": 2,
+    "withheld_floor": 118,
+    "elig_ch_live": 225.1285,
+    "E": 11.0565,
+    "E_cal": 0.2988,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   }
+  },
+  "ahl": {
+   "R1": {
+    "contracts": 0.0,
+    "settled": 0.0,
+    "pair": 0.0,
+    "resid": 0.0,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0
+   },
+   "R1+LG": {
+    "contracts": 0.0,
+    "settled": 0.0,
+    "pair": 0.0,
+    "resid": 0.0,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_kept_vs_parent": null,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": 0.0,
+     "p10_p90": [
+      0.0,
+      0.0
+     ],
+     "share_placebo_ge_policy": 1.0
+    }
+   },
+   "R1+KP": {
+    "contracts": 0.0,
+    "settled": 0.0,
+    "pair": 0.0,
+    "resid": 0.0,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_kept_vs_parent": null,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": 0.0,
+     "p10_p90": [
+      0.0,
+      0.0
+     ],
+     "share_placebo_ge_policy": 1.0
+    }
+   },
+   "RC": {
+    "contracts": 0.0,
+    "settled": 0.0,
+    "pair": 0.0,
+    "resid": 0.0,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0
+   },
+   "RC+LG": {
+    "contracts": 0.0,
+    "settled": 0.0,
+    "pair": 0.0,
+    "resid": 0.0,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_kept_vs_parent": null,
+    "placebo": "n/a: trades as many contracts as RC"
+   },
+   "RC+KP": {
+    "contracts": 0.0,
+    "settled": 0.0,
+    "pair": 0.0,
+    "resid": 0.0,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_kept_vs_parent": null,
+    "placebo": "n/a: trades as many contracts as RC"
+   }
+  },
+  "tennis": {
+   "R1": {
+    "contracts": 198.95,
+    "settled": -2.0949,
+    "pair": -0.8395,
+    "resid": -1.2554,
+    "locks": 1,
+    "guar": 0.9151,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 12.1602,
+    "E": 0.4239,
+    "E_cal": 0.0096
+   },
+   "R1+LG": {
+    "contracts": 187.32,
+    "settled": -3.4332,
+    "pair": -0.8433,
+    "resid": -2.5899,
+    "locks": 4,
+    "guar": 1.0751,
+    "floor_at_risk_steps": 2,
+    "withheld_floor": 505,
+    "elig_ch_live": 12.1602,
+    "E": 0.4239,
+    "E_cal": 0.0096,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -2.524,
+     "p10_p90": [
+      -4.924,
+      0.306
+     ],
+     "share_placebo_ge_policy": 0.65
+    }
+   },
+   "R1+KP": {
+    "contracts": 187.32,
+    "settled": -3.4332,
+    "pair": -0.8433,
+    "resid": -2.5899,
+    "locks": 4,
+    "guar": 1.0751,
+    "floor_at_risk_steps": 2,
+    "withheld_floor": 497,
+    "elig_ch_live": 12.1602,
+    "E": 0.4239,
+    "E_cal": 0.0096,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -2.335,
+     "p10_p90": [
+      -5.037,
+      0.306
+     ],
+     "share_placebo_ge_policy": 0.65
+    }
+   },
+   "RC": {
+    "contracts": 362.44,
+    "settled": -3.6662,
+    "pair": -4.4346,
+    "resid": 0.7684,
+    "locks": 1,
+    "guar": 0.0404,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 80.7559,
+    "E": 2.7542,
+    "E_cal": 0.0677
+   },
+   "RC+LG": {
+    "contracts": 362.4,
+    "settled": -3.6465,
+    "pair": -4.4314,
+    "resid": 0.7849,
+    "locks": 1,
+    "guar": 0.0601,
+    "floor_at_risk_steps": 1,
+    "withheld_floor": 56,
+    "elig_ch_live": 80.7559,
+    "E": 2.7542,
+    "E_cal": 0.0677,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   },
+   "RC+KP": {
+    "contracts": 362.4,
+    "settled": -3.6465,
+    "pair": -4.4314,
+    "resid": 0.7849,
+    "locks": 1,
+    "guar": 0.0601,
+    "floor_at_risk_steps": 1,
+    "withheld_floor": 40,
+    "elig_ch_live": 80.7559,
+    "E": 2.7542,
+    "E_cal": 0.0677,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   }
+  },
+  "cbb": {
+   "R1": {
+    "contracts": 316.45,
+    "settled": -13.9258,
+    "pair": 1.8788,
+    "resid": -15.8046,
+    "locks": 5,
+    "guar": 0.6838,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0
+   },
+   "R1+LG": {
+    "contracts": 263.83,
+    "settled": -5.8143,
+    "pair": 1.8138,
+    "resid": -7.6281,
+    "locks": 12,
+    "guar": 3.0179,
+    "floor_at_risk_steps": 9,
+    "withheld_floor": 2576,
+    "elig_ch_kept_vs_parent": null,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -11.188,
+     "p10_p90": [
+      -13.972,
+      -8.734
+     ],
+     "share_placebo_ge_policy": 0.05
+    }
+   },
+   "R1+KP": {
+    "contracts": 259.16,
+    "settled": -5.7589,
+    "pair": 1.5863,
+    "resid": -7.3452,
+    "locks": 12,
+    "guar": 2.8833,
+    "floor_at_risk_steps": 9,
+    "withheld_floor": 2877,
+    "elig_ch_kept_vs_parent": null,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -11.061,
+     "p10_p90": [
+      -14.468,
+      -6.918
+     ],
+     "share_placebo_ge_policy": 0.1
+    }
+   },
+   "RC": {
+    "contracts": 690.77,
+    "settled": -19.2365,
+    "pair": -4.7435,
+    "resid": -14.493,
+    "locks": 2,
+    "guar": 2.2024,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0
+   },
+   "RC+LG": {
+    "contracts": 689.24,
+    "settled": -19.9741,
+    "pair": -4.8744,
+    "resid": -15.0997,
+    "locks": 3,
+    "guar": 2.7949,
+    "floor_at_risk_steps": 1,
+    "withheld_floor": 451,
+    "elig_ch_kept_vs_parent": null,
+    "placebo": "n/a: trades as many contracts as RC"
+   },
+   "RC+KP": {
+    "contracts": 683.64,
+    "settled": -17.5925,
+    "pair": -3.6156,
+    "resid": -13.9769,
+    "locks": 3,
+    "guar": 3.5165,
+    "floor_at_risk_steps": 1,
+    "withheld_floor": 93,
+    "elig_ch_kept_vs_parent": null,
+    "placebo": "n/a: trades as many contracts as RC"
+   }
+  },
+  "cfb": {
+   "R1": {
+    "contracts": 688.1,
+    "settled": -16.1712,
+    "pair": 1.9608,
+    "resid": -18.132,
+    "locks": 9,
+    "guar": 2.7843,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 132.6065,
+    "E": 7.5307,
+    "E_cal": 0.0
+   },
+   "R1+LG": {
+    "contracts": 505.07,
+    "settled": -17.2112,
+    "pair": 0.8169,
+    "resid": -18.028,
+    "locks": 27,
+    "guar": 4.7001,
+    "floor_at_risk_steps": 16,
+    "withheld_floor": 6243,
+    "elig_ch_live": 109.0792,
+    "E": 6.1946,
+    "E_cal": 0.0,
+    "elig_ch_kept_vs_parent": 0.823,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -14.72,
+     "p10_p90": [
+      -17.859,
+      -10.77
+     ],
+     "share_placebo_ge_policy": 0.85
+    }
+   },
+   "R1+KP": {
+    "contracts": 497.78,
+    "settled": -17.3614,
+    "pair": 1.0813,
+    "resid": -18.4428,
+    "locks": 27,
+    "guar": 4.6198,
+    "floor_at_risk_steps": 16,
+    "withheld_floor": 6990,
+    "elig_ch_live": 108.0783,
+    "E": 6.1378,
+    "E_cal": 0.0,
+    "elig_ch_kept_vs_parent": 0.815,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -14.532,
+     "p10_p90": [
+      -17.457,
+      -10.502
+     ],
+     "share_placebo_ge_policy": 0.85
+    }
+   },
+   "RC": {
+    "contracts": 1566.74,
+    "settled": -13.0895,
+    "pair": -7.5777,
+    "resid": -5.5118,
+    "locks": 3,
+    "guar": 1.3509,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 934.0352,
+    "E": 53.0439,
+    "E_cal": 0.0
+   },
+   "RC+LG": {
+    "contracts": 1566.82,
+    "settled": -13.2595,
+    "pair": -7.6069,
+    "resid": -5.6526,
+    "locks": 3,
+    "guar": 1.4908,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 778,
+    "elig_ch_live": 933.9692,
+    "E": 53.0401,
+    "E_cal": 0.0,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   },
+   "RC+KP": {
+    "contracts": 1566.82,
+    "settled": -13.2595,
+    "pair": -7.6069,
+    "resid": -5.6526,
+    "locks": 3,
+    "guar": 1.4908,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 105,
+    "elig_ch_live": 933.9692,
+    "E": 53.0401,
+    "E_cal": 0.0,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   }
+  },
+  "esports": {
+   "R1": {
+    "contracts": 23.43,
+    "settled": -0.9503,
+    "pair": 0.2873,
+    "resid": -1.2376,
+    "locks": 1,
+    "guar": 0.17,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 2.4435,
+    "E": 0.1659,
+    "E_cal": 0.0606
+   },
+   "R1+LG": {
+    "contracts": 16.43,
+    "settled": -0.1203,
+    "pair": 0.6663,
+    "resid": -0.7866,
+    "locks": 3,
+    "guar": 0.4497,
+    "floor_at_risk_steps": 2,
+    "withheld_floor": 259,
+    "elig_ch_live": 1.5991,
+    "E": 0.1086,
+    "E_cal": 0.0397,
+    "elig_ch_kept_vs_parent": 0.654,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -0.946,
+     "p10_p90": [
+      -1.592,
+      -0.176
+     ],
+     "share_placebo_ge_policy": 0.1
+    }
+   },
+   "R1+KP": {
+    "contracts": 16.43,
+    "settled": -0.1203,
+    "pair": 0.6663,
+    "resid": -0.7866,
+    "locks": 3,
+    "guar": 0.4497,
+    "floor_at_risk_steps": 2,
+    "withheld_floor": 265,
+    "elig_ch_live": 1.5991,
+    "E": 0.1086,
+    "E_cal": 0.0397,
+    "elig_ch_kept_vs_parent": 0.654,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -0.834,
+     "p10_p90": [
+      -1.412,
+      -0.04
+     ],
+     "share_placebo_ge_policy": 0.15
+    }
+   },
+   "RC": {
+    "contracts": 66.71,
+    "settled": -0.4805,
+    "pair": 0.8406,
+    "resid": -1.3211,
+    "locks": 1,
+    "guar": 0.1327,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 9.3158,
+    "E": 0.6325,
+    "E_cal": 0.2311
+   },
+   "RC+LG": {
+    "contracts": 66.71,
+    "settled": -0.4805,
+    "pair": 0.8406,
+    "resid": -1.3211,
+    "locks": 1,
+    "guar": 0.1327,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 21,
+    "elig_ch_live": 9.3158,
+    "E": 0.6325,
+    "E_cal": 0.2311,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   },
+   "RC+KP": {
+    "contracts": 66.71,
+    "settled": -0.4805,
+    "pair": 0.8406,
+    "resid": -1.3211,
+    "locks": 1,
+    "guar": 0.1327,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 1,
+    "elig_ch_live": 9.3158,
+    "E": 0.6325,
+    "E_cal": 0.2311,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   }
+  },
+  "nba": {
+   "R1": {
+    "contracts": 29.93,
+    "settled": -3.0173,
+    "pair": -0.521,
+    "resid": -2.4963,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 7.5996,
+    "E": 0.0,
+    "E_cal": 0.0
+   },
+   "R1+LG": {
+    "contracts": 29.93,
+    "settled": -3.0173,
+    "pair": -0.521,
+    "resid": -2.4963,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 7.5996,
+    "E": 0.0,
+    "E_cal": 0.0,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -1.676,
+     "p10_p90": [
+      -2.824,
+      -0.366
+     ],
+     "share_placebo_ge_policy": 1.0
+    }
+   },
+   "R1+KP": {
+    "contracts": 29.93,
+    "settled": -3.0173,
+    "pair": -0.521,
+    "resid": -2.4963,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 7.5996,
+    "E": 0.0,
+    "E_cal": 0.0,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -1.376,
+     "p10_p90": [
+      -2.489,
+      -0.195
+     ],
+     "share_placebo_ge_policy": 1.0
+    }
+   },
+   "RC": {
+    "contracts": 38.74,
+    "settled": -2.9421,
+    "pair": -0.9305,
+    "resid": -2.0116,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 17.2325,
+    "E": 0.0,
+    "E_cal": 0.0
+   },
+   "RC+LG": {
+    "contracts": 38.74,
+    "settled": -2.9421,
+    "pair": -0.9305,
+    "resid": -2.0116,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 17.2325,
+    "E": 0.0,
+    "E_cal": 0.0,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   },
+   "RC+KP": {
+    "contracts": 38.74,
+    "settled": -2.9421,
+    "pair": -0.9305,
+    "resid": -2.0116,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 17.2325,
+    "E": 0.0,
+    "E_cal": 0.0,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   }
+  },
+  "nfl": {
+   "R1": {
+    "contracts": 27.64,
+    "settled": -4.1066,
+    "pair": -0.4557,
+    "resid": -3.6509,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 0.4999,
+    "E": 0.0,
+    "E_cal": 0.0
+   },
+   "R1+LG": {
+    "contracts": 27.64,
+    "settled": -4.1066,
+    "pair": -0.4557,
+    "resid": -3.6509,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 0.4999,
+    "E": 0.0,
+    "E_cal": 0.0,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -3.335,
+     "p10_p90": [
+      -4.167,
+      -1.951
+     ],
+     "share_placebo_ge_policy": 0.8
+    }
+   },
+   "R1+KP": {
+    "contracts": 24.64,
+    "settled": -3.3541,
+    "pair": -0.3832,
+    "resid": -2.9709,
+    "locks": 1,
+    "guar": 0.0075,
+    "floor_at_risk_steps": 1,
+    "withheld_floor": 12,
+    "elig_ch_live": 0.4637,
+    "E": 0.0,
+    "E_cal": 0.0,
+    "elig_ch_kept_vs_parent": 0.927,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": -3.35,
+     "p10_p90": [
+      -4.711,
+      -1.71
+     ],
+     "share_placebo_ge_policy": 0.45
+    }
+   },
+   "RC": {
+    "contracts": 93.34,
+    "settled": -3.6982,
+    "pair": -1.9429,
+    "resid": -1.7553,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 1.2128,
+    "E": 0.0,
+    "E_cal": 0.0
+   },
+   "RC+LG": {
+    "contracts": 93.34,
+    "settled": -3.6982,
+    "pair": -1.9429,
+    "resid": -1.7553,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 1.2128,
+    "E": 0.0,
+    "E_cal": 0.0,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   },
+   "RC+KP": {
+    "contracts": 93.34,
+    "settled": -3.6982,
+    "pair": -1.9429,
+    "resid": -1.7553,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 1.2128,
+    "E": 0.0,
+    "E_cal": 0.0,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   }
+  },
+  "nhl": {
+   "R1": {
+    "contracts": 6.0,
+    "settled": -0.1,
+    "pair": -0.1,
+    "resid": 0.0,
+    "locks": 1,
+    "guar": 0.04,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 4.0208,
+    "E": 0.0361,
+    "E_cal": 0.0049
+   },
+   "R1+LG": {
+    "contracts": 4.0,
+    "settled": 0.06,
+    "pair": 0.06,
+    "resid": 0.0,
+    "locks": 2,
+    "guar": 0.06,
+    "floor_at_risk_steps": 2,
+    "withheld_floor": 330,
+    "elig_ch_live": 2.6625,
+    "E": 0.0239,
+    "E_cal": 0.0032,
+    "elig_ch_kept_vs_parent": 0.662,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": 0.024,
+     "p10_p90": [
+      -0.217,
+      0.475
+     ],
+     "share_placebo_ge_policy": 0.35
+    }
+   },
+   "R1+KP": {
+    "contracts": 4.0,
+    "settled": 0.06,
+    "pair": 0.06,
+    "resid": 0.0,
+    "locks": 2,
+    "guar": 0.06,
+    "floor_at_risk_steps": 2,
+    "withheld_floor": 330,
+    "elig_ch_live": 2.6625,
+    "E": 0.0239,
+    "E_cal": 0.0032,
+    "elig_ch_kept_vs_parent": 0.662,
+    "placebo": {
+     "parent": "R1",
+     "settled_mean": 0.113,
+     "p10_p90": [
+      -0.217,
+      0.52
+     ],
+     "share_placebo_ge_policy": 0.5
+    }
+   },
+   "RC": {
+    "contracts": 16.13,
+    "settled": -2.2106,
+    "pair": -0.3452,
+    "resid": -1.8654,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 23.687,
+    "E": 0.2127,
+    "E_cal": 0.0288
+   },
+   "RC+LG": {
+    "contracts": 16.13,
+    "settled": -2.2106,
+    "pair": -0.3452,
+    "resid": -1.8654,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 23.687,
+    "E": 0.2127,
+    "E_cal": 0.0288,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   },
+   "RC+KP": {
+    "contracts": 16.13,
+    "settled": -2.2106,
+    "pair": -0.3452,
+    "resid": -1.8654,
+    "locks": 0,
+    "guar": 0,
+    "floor_at_risk_steps": 0,
+    "withheld_floor": 0,
+    "elig_ch_live": 23.687,
+    "E": 0.2127,
+    "E_cal": 0.0288,
+    "elig_ch_kept_vs_parent": 1.0,
+    "placebo": "n/a: trades as many contracts as RC"
+   }
+  }
+ }
+}

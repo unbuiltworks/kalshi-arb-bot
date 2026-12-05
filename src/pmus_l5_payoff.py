@@ -373,6 +373,94 @@ def retain(pos: Mapping[str, Any], cost: Mapping[str, Any], side: str,
     return {"keep": True, "why": "economics_unchanged"}
 
 
+def _as_buy(o: Mapping[str, Any]) -> tuple:
+    """(side, px, qty) of a fillable order as a BUY: PMUS netting makes a
+    SELL of s at p a BUY of the other side at 1 - p (module docstring)."""
+    s = "YES" if str(o.get("side")).upper() == "YES" else "NO"
+    p, q = _d(o.get("px")), max(ZERO, _d(o.get("qty")))
+    if str(o.get("action") or "BUY").upper() == "SELL":
+        return other(s), ONE - p, q
+    return s, p, q
+
+
+def whole_floor(pos: Mapping[str, Any], cost: Mapping[str, Any],
+                orders: Iterable, keep: Any = 1, fees: Any = 0,
+                new: Optional[Mapping[str, Any]] = None,
+                step: Any = "0.01") -> Dict[str, Any]:
+    """WHOLE-POSITION LOCK FLOOR (PMUS_L5_PAYOFF_KEEP=1 in the engine).
+
+    Floor w_f = keep x the CURRENT worst outcome while the position is
+    locked with worst > 0 (the same guard as buy_plan), never the level
+    after queued orders. 2-vertex reduction (BUY-only orders, outcomes
+    linear in each order's filled fraction): over every fill state of the
+    outstanding orders, the YES outcome is lowest when every fillable NO
+    order fills and no YES order does, and vice versa, so the floor holds
+    at EVERY fill state iff, per side s,
+
+        used[s] = sum(q * p, every fillable order on s) <= O_other(s) - w_f
+
+    with O_other(YES) = the NO-settlement P&L and vice versa. `orders`:
+    every fillable order of the market -- resting, cancel-pending,
+    in-flight / uncertain reservations, partial-fill remainders, ladder
+    levels -- as mappings {id, side, px, qty (remaining), action ("BUY" /
+    "SELL"), at (placement time; newer = larger)}; id None = cannot be
+    cancelled (a reservation). Opposite-side orders never enter a side's
+    sum. When a side is over budget, its cancellable orders are chosen
+    NEWEST FIRST until it fits ("cancel"); what cannot be fixed by
+    cancelling is "breach". `new`: an order to admit (same mapping, no
+    id): "new_max_qty" is the most it may be (in `step`s) beside EVERY
+    fillable order on its side, cancel-pending ones included (a cancel
+    is only final once confirmed); "new_ok" whether its qty fits.
+
+    Returns {"floor", "budget", "used", "cancel", "breach", "ok",
+    "new_ok", "new_max_qty"}; floor None = nothing locked (no constraint).
+    """
+    st = state(pos, cost, fees)
+    k = min(ONE, max(ZERO, _d(keep, "1")))
+    floor = k * st["worst"] if st["locked"] and st["worst"] > 0 else None
+    out: Dict[str, Any] = {"floor": floor, "budget": {}, "used": {},
+                           "cancel": [], "breach": {}, "ok": True,
+                           "new_ok": True, "new_max_qty": None}
+    norm = []
+    for o in orders or ():
+        s, p, q = _as_buy(o)
+        if q > 0:
+            norm.append((s, p, q, o.get("id"), _d(o.get("at"))))
+    for s in SIDES:
+        out["used"][s] = sum((p * q for s_, p, q, _i, _a in norm if s_ == s),
+                             ZERO)
+    if floor is None:
+        return out
+    opp = {"YES": st["pnl_no"], "NO": st["pnl_yes"]}
+    for s in SIDES:
+        bud = opp[s] - floor
+        out["budget"][s] = bud
+        used = out["used"][s]
+        if used <= bud:
+            continue
+        for s_, p, q, oid, _a in sorted(
+                (x for x in norm if x[0] == s and x[3] is not None),
+                key=lambda x: -x[4]):
+            if used <= bud:
+                break
+            out["cancel"].append(oid)
+            used -= p * q
+        if used > bud:
+            out["breach"][s] = used - bud
+        out["used_after_cancel"] = dict(out.get("used_after_cancel") or {},
+                                        **{s: used})
+    out["ok"] = not out["cancel"] and not out["breach"]
+    if new is not None:
+        # a cancel only takes effect when the venue confirms it: until then
+        # the order can fill, so the room is judged on the full sum
+        s, p, q = _as_buy(new)
+        left = out["budget"][s] - out["used"][s]
+        st_step = _d(step, "0.01")
+        out["new_max_qty"] = _floor_q(left / p, st_step) if p > 0 else ZERO
+        out["new_ok"] = p * q <= left
+    return out
+
+
 def taker_complete(pos: Mapping[str, Any], cost: Mapping[str, Any],
                    side: str, levels: Iterable, fee_fn: Callable[[list], Any],
                    max_qty: Any, step: Any = "0.01", min_lock: Any = "0.005",
