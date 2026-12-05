@@ -11,8 +11,8 @@ candidate's, then run with SEEDS fresh seeds:
   PXMc   drop prob lambda * pxm_bucket (the inventory_skew price-matched profile, scaled)
   RGATE  random OPEN gate: at each 15 s step, from a flat position, no bid with prob q
          (same mechanism as the OS gate, random timing)
-  RGATEb random OPEN gate in BLOCKS: the gate state is redrawn every B steps (B = the
-         candidate's mean gated-run length), matching the persistence of a spread state
+  RGATEb random OPEN gate in BLOCKS: the gate state is redrawn every 8 steps (2 min), so
+         gated spells persist like a spread state does
 """
 import collections, os, pickle, random, sys
 from multiprocessing import Pool

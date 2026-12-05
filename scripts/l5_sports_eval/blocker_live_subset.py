@@ -55,20 +55,25 @@ def _flat(st_):
 
 
 # NX: an imbalance-increasing part is kept only when it starts from a flat (balanced) position
-def _os3(st_, x, unknown_keep):
+def _os(st_, x, unknown_keep, k=3):
     if not _flat(st_):
         return True
     sp = SPREAD.get(x["t"])
     if sp is None:
         return unknown_keep
-    return sp >= 0.03 - 1e-9
+    return sp >= 0.01 * k - 1e-9
+
+
+def _os3(st_, x, unknown_keep):
+    return _os(st_, x, unknown_keep, 3)
 
 
 # OS3: an opening (from flat) is kept only if the touch spread at the fill was >= 3 c
 # (OS3k keeps openings whose spread is unknown, OS3d drops them)
 rules = {"NX": lambda tol: (lambda st_, x: _flat(st_)), "G0": None,
          "OS3k": lambda tol: (lambda st_, x: _os3(st_, x, True)),
-         "OS3d": lambda tol: (lambda st_, x: _os3(st_, x, False))}
+         "OS3d": lambda tol: (lambda st_, x: _os3(st_, x, False)),
+         "OS2k": lambda tol: (lambda st_, x: _os(st_, x, True, 2))}
 orig = GE.rule_for
 res = {}
 for name, rf in rules.items():
@@ -106,29 +111,31 @@ def run_split(keys, rule):
     return tot, dropped
 
 
-lines2 = ["## OS3k vs open-matched random control (random drop of openings with a known spread)", "",
-          "| split | rule Δ $ | rule opening ct dropped | control Δ mean $ | control ct dropped (mean) | rule beats |",
-          "|---|---|---|---|---|---|"]
-for g in order:
-    keys = [k for k in W if g in G[k]]
-    base, _ = run_split(keys, None)
-    rv, rd = run_split(keys, lambda st_, x: _os3(st_, x, True))
-    known = sum(x["q"] for k in keys for x in W[k] if SPREAD.get(x["t"]) is not None)
-    lo, hi = 0.0, 1.0
-    for _ in range(18):          # calibrate p so the control drops as many contracts as the rule
-        p = (lo + hi) / 2
-        rng = random.Random(11)
-        _, cd = run_split(keys, lambda st_, x: (not _flat(st_)) or SPREAD.get(x["t"]) is None or rng.random() >= p)
-        if cd < rd:
-            lo = p
-        else:
-            hi = p
-    vals, cds = [], []
-    for sd in range(GE.SEEDS if GE.SEEDS < 200 else 200):
-        rng = random.Random(1000 + sd)
-        v, cd = run_split(keys, lambda st_, x: (not _flat(st_)) or SPREAD.get(x["t"]) is None or rng.random() >= p)
-        vals.append(v - base); cds.append(cd)
-    beats = sum(1 for v in vals if rv - base > v + 1e-12) / len(vals)
-    lines2.append(f"| {g} | {rv-base:+.2f} | {rd:.1f} | {sum(vals)/len(vals):+.2f} | {sum(cds)/len(cds):.1f} | {100*beats:.0f}% |")
+lines2 = []
+for KK in (3, 2):
+  lines2 += ["", f"## OS{KK}k vs open-matched random control (random drop of openings with a known spread)", "",
+             "| split | rule Δ $ | rule ct dropped | control Δ mean $ | control ct dropped (mean) | rule beats |",
+             "|---|---|---|---|---|---|"]
+  for g in order:
+      keys = [k for k in W if g in G[k]]
+      base, _ = run_split(keys, None)
+      rv, rd = run_split(keys, lambda st_, x: _os(st_, x, True, KK))
+      known = sum(x["q"] for k in keys for x in W[k] if SPREAD.get(x["t"]) is not None)
+      lo, hi = 0.0, 1.0
+      for _ in range(18):          # calibrate p so the control drops as many contracts as the rule
+          p = (lo + hi) / 2
+          rng = random.Random(11)
+          _, cd = run_split(keys, lambda st_, x: (not _flat(st_)) or SPREAD.get(x["t"]) is None or rng.random() >= p)
+          if cd < rd:
+              lo = p
+          else:
+              hi = p
+      vals, cds = [], []
+      for sd in range(GE.SEEDS if GE.SEEDS < 200 else 200):
+          rng = random.Random(1000 + sd)
+          v, cd = run_split(keys, lambda st_, x: (not _flat(st_)) or SPREAD.get(x["t"]) is None or rng.random() >= p)
+          vals.append(v - base); cds.append(cd)
+      beats = sum(1 for v in vals if rv - base > v + 1e-12) / len(vals)
+      lines2.append(f"| {g} | {rv-base:+.2f} | {rd:.1f} | {sum(vals)/len(vals):+.2f} | {sum(cds)/len(cds):.1f} | {100*beats:.0f}% |")
 open(out, "a").write("\n".join(lines2) + "\n")
 print("\n".join(lines2))

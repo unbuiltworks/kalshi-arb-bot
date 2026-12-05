@@ -1,0 +1,16 @@
+RC+OS2 H1 EQVc param 0.509 ct 1108/1102 ctrl -15.17 cand 25.39 beats 95%
+RC+OS2 H1 PXMc param 1.916 ct 1075/1102 ctrl -16.61 cand 25.39 beats 95%
+RC+OS2 H1 RGATE param 0.829 ct 1059/1102 ctrl -1.57 cand 25.39 beats 100%
+RC+OS2 H1 RGATEb param 0.743 ct 1123/1102 ctrl -9.52 cand 25.39 beats 100%
+RC+OS2 H2 EQVc param 0.622 ct 829/813 ctrl -30.99 cand -30.22 beats 57%
+RC+OS2 H2 PXMc param 1.556 ct 777/813 ctrl -30.97 cand -30.22 beats 52%
+RC+OS2 H2 RGATE param 0.899 ct 778/813 ctrl -30.92 cand -30.22 beats 57%
+RC+OS2 H2 RGATEb param 0.884 ct 725/813 ctrl -28.66 cand -30.22 beats 35%
+RC+OS3 H1 EQVc param 0.661 ct 859/879 ctrl -7.73 cand 18.58 beats 88%
+RC+OS3 H1 PXMc param 1.531 ct 892/879 ctrl -20.05 cand 18.58 beats 100%
+RC+OS3 H1 RGATE param 0.909 ct 831/879 ctrl -7.34 cand 18.58 beats 88%
+RC+OS3 H1 RGATEb param 0.854 ct 897/879 ctrl -11.89 cand 18.58 beats 98%
+RC+OS3 H2 EQVc param 0.669 ct 719/692 ctrl -26.68 cand -27.54 beats 50%
+RC+OS3 H2 PXMc param 1.450 ct 700/692 ctrl -26.35 cand -27.54 beats 45%
+RC+OS3 H2 RGATE param 0.935 ct 616/692 ctrl -24.04 cand -27.54 beats 30%
+(run stopped after RC+OS3 H2 EQVc/PXMc: both H2 results below 60%, verdict fixed; R1 candidates already below 90% uncalibrated in H1)
