@@ -37,3 +37,8 @@ The owner authorized this campaign on 5 Dec for the primary block only: 22:00:00
 - STEP `sizing.no_avg_down`: on true, tol "0", anchor/threshold UP 0.38 / DOWN 0.45 (both sides held), withheld/trimmed/cancelled empty at this step. Payoff sizing HOLD (negative_edge_not_a_hedge), TRAJECTORY_NO_ROOM_ABOVE_FLOOR.
 - binding_exposure 0.3849 (campaign-loss reservation now counts 2200z pending worst case). No BLOCKED / HALTED.
 - Arms confirmed alternating as pre-registered (2200z C without guard key; 2205z G with guard).
+
+## 22:31Z safety check
+- No `L5_BTC5M_BLOCKED` / `PERSISTENT_HALTED` / `CAMPAIGN_ENDED` / Traceback after 21:36:18Z (last BLOCKED = old Stage 1 instance during handover).
+- PERSISTENT_WINDOW 2200z–2225z: each closed window pending 1 (VENUE_SETTLEMENT_NOT_SEEN at close), earlier ones no longer pending; reservation ok; reserved_usd 0.1151 / 0.0747 / 0.0952 / 0.2038 / 0.1627 / 0.0904.
+- Campaign continues unchanged.
