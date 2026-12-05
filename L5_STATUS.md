@@ -1135,3 +1135,10 @@ per-venue observation spec and the still-required per-fill schema are in
   - **k9Q2 and 0x1f0e:** no data.
   - **No transferable behaviour we lack.** Favourite maker accumulation is rejected on our BTC5m tape (−2.9 to −7.7c).
   - **Candidate G1:** RN1 taker buys of favourites ≥0.80 gated by fair value, +5.5c/share stable across halves. A tape-only test is proposed. Taking live would need an owner exception to maker-first.
+- 2026-12-05 ~21:00Z — **BTC5m calibration and taker economics: rejected** (`reports/l5_btc5m_market_calibration_20261205.md`).
+  - Data: 4,248 intl stand-in windows, correlation 0.981 with our book and 98.9% outcome agreement.
+  - **Taker states:** the 14 states chosen in the first half averaged −0.95c/share in the second half.
+  - **Favourites at 0.90–0.96:** +1.65c [+0.82, +2.46] better than their price, but after fee the net is +0.47c [−0.36, +1.28], −0.45c with a 1-tick slip, and the CI includes 0 on our venue's outcomes.
+  - **Momentum** (a side that fell ≥20c in 30s is overpriced by 1.34c): usable only as a maker filter.
+  - **Maker bids:** −2.1 to −2.4c per fill in the stand-in fill model.
+  - No edge to scale.
