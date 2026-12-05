@@ -23,6 +23,9 @@ PRE-SPECIFIED (written before the full dataset was analysed):
   * momentum: d30 = mid(s) - mid(s-30), d60 = mid(s) - mid(s-60); the side
     that FELL by >= 5c / >= 10c / >= 20c; residual of that side vs its new
     price; plus forward drift mid(s+30) - mid(s) of that side.
+  * time alignment: proxy prints carry block timestamps ~3 s behind our PMUS
+    book (measured on 4,063 live steps BEFORE outcomes were analysed), so
+    the default --shift 3 reads the proxy 3 s later; --shift 0 = sensitivity.
 Outcome: international settlement (up_won) by default; --pmus-outcome uses
 the PMUS gateway outcome where known (concordance printed).
 LABEL: statistical replay on a PROXY price path (Polymarket international
@@ -59,10 +62,17 @@ def fee(a, coef, cent=False):
     return f
 
 
-def load(pmus_outcome=False):
+def load(pmus_outcome=False, shift=0):
     z = np.load(os.path.join(HIST, "paths.npz"))
     ws, y, mid, s0 = z["ws"], z["up_won"].astype(float), z["mid"].astype(float), int(z["s0"])
-    info = {"windows": int(len(ws))}
+    if shift:
+        # proxy prints carry on-chain (block) timestamps; our live PMUS book
+        # matches the proxy best ~3 s LATER (compare_venues.py lead/lag), so
+        # the state at PMUS time s is read from proxy time s + shift.
+        m2 = np.full_like(mid, np.nan)
+        m2[:, :-shift] = mid[:, shift:]
+        mid = m2
+    info = {"windows": int(len(ws)), "shift_s": shift}
     if pmus_outcome:
         po = pmus_outcomes()
         keep, yy = [], []
@@ -263,6 +273,9 @@ def strategy_rows(d, days, idx_subset=None):
             e = ev_cols(w, q, h, **kw)
             r[lab] = float(e.mean())
             r[lab + "_se"] = float(e.std(ddof=1) / np.sqrt(len(e)))
+        a = np.clip(q + h, 0.001, 0.999)
+        r["usd_day_q008"] = r["ev095"] * Q_ORDER * r["per_day"]
+        r["ev_per_usd"] = r["ev095"] / float(a.mean())
         rows.append(r)
     return pd.DataFrame(rows)
 
@@ -293,8 +306,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pmus-outcome", action="store_true")
     ap.add_argument("--tag", default="intl")
+    ap.add_argument("--shift", type=int, default=3)
     a = ap.parse_args()
-    ws, y, mid, s0, info = load(a.pmus_outcome)
+    ws, y, mid, s0, info = load(a.pmus_outcome, a.shift)
     d = samples(ws, y, mid, s0)
     days = (ws.max() - ws.min() + 300) / 86400.0
     os.makedirs(EVID, exist_ok=True)
@@ -337,6 +351,7 @@ def main():
     W("states tested: %d; positive: %d (expected ~half by chance if EV~0; many are"
       " negatively priced by fees)" % (len(sa), len(pos)))
     cols = ["state", "windows", "per_day", "mean_px", "win", "resid", "ev095", "ev095_se",
+            "usd_day_q008", "ev_per_usd",
             "ev110", "ev095_slip", "ev110_cent", "ev_fee0", "IS_ev095", "OOS_ev095", "OOS_ev095_se",
             "selected_IS"]
     W(md_table(pos[cols].round(4)))
