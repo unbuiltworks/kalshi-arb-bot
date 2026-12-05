@@ -325,11 +325,12 @@ def entry_signal(m, i, c, f):
             if edge >= c["theta"] - EPS and (best is None or edge > best[1]):
                 best = (side, edge, P, c["Q"])
         else:  # ENGINE (PMUS_EDGE_TAKER defaults)
-            thr = 0.03 if m["league"] in ENGINE_US else 0.02 if m["league"] in ENGINE_TEN else None
+            thr = c.get("thr_us", 0.03) if m["league"] in ENGINE_US else \
+                c.get("thr_ten", 0.02) if m["league"] in ENGINE_TEN else None
             if thr is None:
                 return None
             ax, bx = asks[0][0], bids[0][0]
-            q0 = int(min(c["Q"], 1.0 / ax) * 100) / 100.0
+            q0 = int(min(c["Q"], c.get("max_usd", 1.0) / ax) * 100) / 100.0
             if q0 <= 0:
                 continue
             fpc = fee([(ax, q0)], c["fee"]) / q0
@@ -342,7 +343,7 @@ def entry_signal(m, i, c, f):
                 best = (side, e, ax, q, rt, thr)
     if best is not None and c["entry"] == "E":
         side, e, ax, q, rt, thr = best
-        if not (e >= thr - EPS and rt >= 0.005 - EPS and q > 0):
+        if not (e >= thr - EPS and rt >= c.get("min_rt", 0.005) - EPS and q > 0):
             return None
         return (side, e, ax, q)
     return best
