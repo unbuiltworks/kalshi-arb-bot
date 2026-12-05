@@ -118,7 +118,7 @@ def share(book, side, k, q, df, target, ms):
 slate = json.load(open(slate_fn))
 fetched = datetime.fromisoformat(slate["fetched_utc"])
 PROG, BOOKS, MK = {}, [], []
-for ln in open(cov_fn):
+for ln in (l for fn in cov_fn.split(",") for l in open(fn)):
     d = json.loads(ln)
     if d["kind"] == "incentives":
         for p in (d["data"] or {}).get("programs") or []:
@@ -290,15 +290,13 @@ for sp in ("soccer", "basketball", "esports", "tennis", "table tennis"):
     rew = {True: collections.defaultdict(list), False: collections.defaultdict(list)}
     cap = {True: collections.defaultdict(list), False: collections.defaultdict(list)}
     qual = {True: [], False: []}
-    nb_live = set()
+    nb_live, nb_elig = set(), set()
     for (s2, slug), L in bk.items():
         if s2 != sp:
             continue
-        L.sort(key=lambda d: d["round"])
+        L.sort(key=lambda d: d["t"])
         b0 = L[0]
         lv = bool(b0["live"])
-        if lv:
-            nb_live.add(slug)
         yb, nb = sides(b0["book"])
         if yb and nb:
             touches.append((yb[0][1] + nb[0][1]) / 2)
@@ -313,10 +311,10 @@ for sp in ("soccer", "basketball", "esports", "tennis", "table tennis"):
         pe = PROG.get(slug) or {}
         prm = pe.get("live") if lv else pe.get("day_of")
         if not prm:
-            for q in SIZES:
-                rew[lv][q].append(0.0); cap[lv][q].append(0.0)
-            qual[lv].append(0)
-            continue
+            continue                     # reward is measured on eligible markets only (we would only cover those)
+        if lv:
+            nb_live.add(slug)
+        nb_elig.add(slug)
         pool, target, df, ms, pid = prm
         per = period_s(lv, slug)
         for d in L:
@@ -345,14 +343,17 @@ for sp in ("soccer", "basketball", "esports", "tennis", "table tennis"):
                            for k, n in progs.most_common()],
                paid_rows=ph[2], computed_usd=ph[0], paid_usd=ph[3], rest_ch=ph[1],
                paid_per_ch=(ph[0] / ph[1] if ph[1] > 0 else None),
-               book_markets=len({s for (s2, s) in bk if s2 == sp}), book_live=len(nb_live), reward_basis="live" if use_live else "live+pre",
+               book_markets=len({s for (s2, s) in bk if s2 == sp}), book_live=len(nb_live), book_elig=len(nb_elig), reward_basis="live" if use_live else "live+pre",
                side_qualify_frac=(sum(Qv) / len(Qv) if Qv else None),
                touch_med=tmed, spread_med=med(spreads), flow_h_med=flow_h, flow_markets=len(flows),
                as_src=("tape +60 s markout, k=0 BACK (recorder 18:00-20:48Z)" if tape
                        else "settled value of our Nov live fills (realized, ex-rewards); fill rate is a PROXY"),
                settled_nov=sc, size={})
     for q in SIZES:
-        mr = sum(R[q]) / len(R[q]) if R[q] else 0.0
+        if not R[q]:
+            out["size"][q] = dict(model=None, rew_cal=None)
+            continue
+        mr = sum(R[q]) / len(R[q])
         cp = sum(C[q]) / len(C[q]) if C[q] else 0.0
         rc, rlo, rhi = KC[0] * mr, KC[1] * mr, KC[2] * mr
         ro = min(KA[2] * mr, cp)
@@ -393,7 +394,7 @@ def f(x, fmt):
 P = ["## Per-sport inputs (public slate and books fetched %s)" % slate["fetched_utc"], "",
      "| sport | slate markets (36 h) | live-programme markets | eligible live markets starting next 24 h (events) | live now | "
      "coverable h/day one-at-a-time | top live programmes: pool $ / target / DF / maxSpread [markets] | "
-     "venue-computed $ for us Nov (rows) / PAID $ / our resting contract-h / $ per contract-h | books sampled (live) | "
+     "venue-computed $ for us Nov (rows) / PAID $ / our resting contract-h / $ per contract-h | books sampled (eligible, eligible live) | "
      "sides reaching target | median touch sh | median spread | flow sh/h (median, n) | our Nov fills settled c/ct [90% CI] (markets, contracts) |",
      "|" + "---|" * 14]
 for o in rows_out:
@@ -402,7 +403,7 @@ for o in rows_out:
     sc = o["settled_nov"]
     P.append(f"| {o['sport']} | {o['slate_markets']} | {o['eligible_live']} | {o['eligible_live_next24h']} ({o['events_next24h']}) | "
              f"{o['live_now']} | {o['cover_h_day']:.1f} | {pr} | {o['computed_usd']:.2f} ({o['paid_rows']}) / {o['paid_usd']:.2f} / "
-             f"{o['rest_ch']:.1f} / {f(o['paid_per_ch'], '.3f')} | {o['book_markets']} ({o['book_live']}) | "
+             f"{o['rest_ch']:.1f} / {f(o['paid_per_ch'], '.3f')} | {o['book_markets']} ({o['book_elig']}, {o['book_live']}) | "
              f"{f(o['side_qualify_frac'], '.0%')} | {f(o['touch_med'], '.0f')} | {f(o['spread_med'], '.2f')} | "
              f"{f(o['flow_h_med'], '.0f')} ({o['flow_markets']}) | "
              + ("n/a" if not sc else f"{sc[0]:+.2f} [{sc[1]:+.2f}, {sc[2]:+.2f}] ({sc[3]}, {sc[4]:.0f})") + " |")
@@ -416,7 +417,7 @@ for o in rows_out:
     for q in SIZES:
         v = o["size"].get(q) or {}
         if "net_h" not in v:
-            P.append(f"| {o['sport']} | {q} | {v.get('model', 0):.4f} | {v.get('rew_cal', 0):.4f} |" + " n/a |" * 9)
+            P.append(f"| {o['sport']} | {q} | {f(v.get('model'), '.4f')} | {f(v.get('rew_cal'), '.4f')} |" + " n/a |" * 9)
             continue
         P.append(f"| {o['sport']} | {q} | {v['model']:.4f} | {v['rew_cal']:.4f} [{v['rew_ci'][0]:.4f}, {v['rew_ci'][1]:.4f}] | "
                  f"{v['rew_opt']:.4f} | {v['fills_h']:.2f} | {v['as_c']:.2f} | {v['loss']:.3f} | "

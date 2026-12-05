@@ -5,6 +5,24 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 21:25Z — RN1 maker execution: the gap is EXECUTION (fill class), not selection; sports maker lane stays locked
+
+Source: `reports/rn1_maker_execution_20261205.md` (commit 39cb54fb9). Research only; nothing here is realized.
+
+- **RN1's own maker edge is small.** Imbalance-adding maker fills settle at +0.50c/share [−0.35, +1.42]. They are not adversely selected: +0.53c at 60 s.
+- **RN1 has no edge where our lane trades.** In tennis, esports and US football, in-game, price 0.20–0.92, RN1 settles at +0.08c [−1.7, +2.0]. 94% of its value comes from cells we do not trade, mainly soccer favourites at ≥ 0.80.
+- **Re-weighted to our mix, execution is the gap:**
+  - selection gap +0.2c [−2.2, +2.6];
+  - execution gap −5.2c [−11.1, +0.2].
+- **Mechanism: the fill class.**
+  - 69% of RN1's maker fills happen at a level that survives the trade, against 31% (front of queue) and 4% (back) for our tape orders.
+  - Applying RN1's survival mix to our tape reproduces RN1's tennis markout.
+- **Rejected:** dynamic sizing (fitting on the first half does not help the second) and stop-after-adverse-first-fill (p 0.70).
+- **The only candidate left is a front-of-queue, priority-holding maker.**
+  - On the tape, FRONT beats BACK by about +1c, but FRONT is still −1.5c.
+  - The go/no-go test needs the raw sports book deltas. That means either an export, or adding sports slugs to the recorder's BOOK/LADDER filter. **This needs owner approval.**
+  - Until then, the sports maker lane stays locked.
+
 ## 2026-12-05 21:20Z — 8f2cbe6f6 DEPLOYED DISARMED on l5-btc5m-live (owner Approval A); Approval B (guard-only A/B, $0.40 halt) PREPARED, NOT ARMED
 
 - **Deploy.** Fast-forward push of `release/l5-btc5m-recovery-rc5` from 3e261e46e to 8f2cbe6f6 at 21:08:52Z. Deployment `830a2248` reached SUCCESS at 21:09:55Z on SHA 8f2cbe6f6. No variables changed.
