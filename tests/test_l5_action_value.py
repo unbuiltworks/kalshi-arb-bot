@@ -175,3 +175,91 @@ def test_env_only_exact_shadow(monkeypatch):
         else:
             monkeypatch.setenv(X.ACTION_EVAL_ENV, v)
         assert X.action_eval_on() is on, v
+
+
+# ------------------------------------------- 7. value components (v2)
+
+def _f(c, k):
+    return D(c["value"][k])
+
+
+def test_ev_total_is_exactly_the_sum_of_its_sources_and_excludes_risk():
+    held = {AV.UP: (D("0.20"), D("0.09")), AV.DOWN: (D("0.05"), D("0.025"))}
+    m = {"reward_per_share": {AV.UP: "0.004", AV.DOWN: "0.006"},
+         "rebate_per_share": {AV.UP: "0.001", AV.DOWN: "0.001"},
+         "continuation": {"0:mid": {"p_complete": "0.9", "edge": "-0.01"},
+                          "0:cheap": {"p_complete": "0.8", "edge": "0.02"}},
+         "completion_edge": "-0.024"}
+    r = AV.evaluate(inv=held, book=BOOK, working=[], t=30.0, limits=LIM,
+                    model=m, top=500)
+    assert r["top"]
+    for c in r["top"]:
+        v = c["value"]
+        tot = sum(D(v[k]) for k in ("ev_trading", "ev_reward", "ev_rebate",
+                                    "ev_continuation"))
+        assert tot == D(v["ev_total"]) == D(c["ev"])
+        # risk keys exist and are not part of the total
+        assert set(c["risk_if_filled"]) >= {
+            "d_guaranteed", "expected_d_guaranteed", "d_expected_shortfall",
+            "d_variance", "capital", "d_unmatched_qty"}
+
+
+def test_a_completion_raises_the_guarantee_at_zero_ev_under_the_default():
+    held = {AV.UP: (D("0.10"), D("0.045")), AV.DOWN: (D(0), D(0))}
+    r = AV.evaluate(inv=held, book=BOOK, working=[], t=30.0, limits=LIM)
+    assert r["best"]["kind"] == "HOLD"          # no EV anywhere
+    bg = r["best_guarantee"]
+    assert bg and bg["side"] == AV.DOWN
+    assert D(bg["risk_if_filled"]["d_guaranteed"]) > 0
+    assert D(bg["value"]["ev_total"]) == 0      # certainty is not profit
+    # the naive placement-mid figure is positive: the gap is adverse selection
+    assert D(bg["value"]["ev_naive_at_placement_mid"]) > 0
+    r2 = AV.evaluate(inv=held, book=BOOK, working=[], t=30.0, limits=LIM,
+                     model={"risk_tiebreak": True})
+    assert r2["best"]["chosen_for"] == "RISK_AT_NON_NEGATIVE_EV"
+    assert r2["best"]["side"] == AV.DOWN
+
+
+def test_measured_completion_adverse_selection_prices_the_guarantee():
+    held = {AV.UP: (D("0.10"), D("0.045")), AV.DOWN: (D(0), D(0))}
+    r = AV.evaluate(inv=held, book=BOOK, working=[], t=30.0, limits=LIM,
+                    model={"completion_edge": "-0.024", "top": 1}, top=500)
+    comp = [c for c in r["top"] if c["side"] == AV.DOWN
+            and c["kind"] == "MAKER"]
+    assert comp and all(D(c["value"]["ev_trading"]) < 0 for c in comp)
+    # no completion within the default tolerance 0 -> no best guarantee
+    # unless a taker-free zero-EV buy exists; the UP side has none either
+    assert r["best_guarantee"] is None or D(r["best_guarantee"]["ev"]) >= 0
+
+
+def test_continuation_is_credited_only_from_a_measured_table():
+    r0 = AV.evaluate(inv=I0, book=BOOK, working=[], t=30.0, limits=LIM,
+                     top=500)
+    assert all(D(c["value"]["ev_continuation"]) == 0 for c in r0["top"])
+    assert all(c["value"]["continuation"] is None for c in r0["top"])
+    m = {"continuation": {"0:mid": {"p_complete": "0.9", "edge": "0.01"}}}
+    r1 = AV.evaluate(inv=I0, book=BOOK, working=[], t=30.0, limits=LIM,
+                     model=m, top=500)
+    mids = [c for c in r1["top"] if c["kind"] == "MAKER"
+            and D("0.4") <= D(c["price"]) <= D("0.6")]
+    for c in mids:
+        want = (D(c["fill_prob"]) * D(c["qty"]) * D("0.9") * D("0.01"))
+        assert D(c["value"]["ev_continuation"]) == want
+    # a buy that adds no excess (a completion) gets no continuation
+    held = {AV.UP: (D("0.10"), D("0.045")), AV.DOWN: (D(0), D(0))}
+    r2 = AV.evaluate(inv=held, book=BOOK, working=[], t=30.0, limits=LIM,
+                     model=m, top=500)
+    for c in r2["top"]:
+        if c["side"] == AV.DOWN and D(c["qty"]) <= D("0.10"):
+            assert D(c["value"]["ev_continuation"]) == 0
+
+
+def test_deeper_is_not_assumed_better_for_the_guarantee():
+    # conditional on a fill, deeper guarantees more; the ranking uses the
+    # fill-weighted expectation, so with fill rates falling with depth the
+    # touch can win
+    held = {AV.UP: (D("0.10"), D("0.045")), AV.DOWN: (D(0), D(0))}
+    m = {"fill_prob": {0: "0.9", 1: "0.2", 2: "0.1", 5: "0.05", 10: "0.02"}}
+    r = AV.evaluate(inv=held, book=BOOK, working=[], t=30.0, limits=LIM,
+                    model=m)
+    assert D(r["best_guarantee"]["price"]) >= D("0.50")
