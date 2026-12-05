@@ -1115,12 +1115,12 @@ per-venue observation spec and the still-required per-fill schema are in
   - All money-capable documents expire at 17:00:00Z.
   - Allowance anchor −90.3621 (the lane's combined lifetime), room 0.6000; equity-baseline room $0.5676 binds.
   - Record: `reports/l5_btc5m_lockgrow_deploy_and_ab_authorization_20261205.md` §7.
-- 2026-12-05 ~22:00Z — **BTC5m event-conditioned acquisition (research, no code change).**
+- 2026-12-05 ~20:20Z — **BTC5m event-conditioned acquisition (research, no code change).**
   - **Rejected:** the underlying index (p_up) leaning against the book before a fill does not predict adverse selection; the sign flips by day.
   - **Found (moderate):** a book fall of ≥1c while the order rests, visible ≥5 s before the fill, marks the bad completion fills: −17c/ct, beats 99.9% of random drops, holds on both days.
   - **Not implemented:** a cancel-only rule is worth +0.2c/ct under an immediate requote. Only a hold-off helps, and the step log cannot price one. Next: a hold-off replay on the recorder tape.
   - Details: `reports/l5_btc5m_dynamic_execution_audit_v2_20261205.md` §7.
-- 2026-12-05 ~22:00Z — **Crypto scan complete** (`reports/pmus_crypto_opportunities_20261205.md`):
+- 2026-12-05 ~20:20Z — **Crypto scan complete** (`reports/pmus_crypto_opportunities_20261205.md`):
   - No ETH, SOL, XRP or longer-duration series beats the BTC5m zero-edge baseline.
   - No crypto reward is verified ($0 paid), and rewards are 30× to more than 1,000× short of adverse selection.
   - Best capacity at the same edge: BTC15m. Its tape is already recorded; the pass condition is fixed in advance.
