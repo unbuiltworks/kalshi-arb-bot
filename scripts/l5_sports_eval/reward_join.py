@@ -89,6 +89,21 @@ def prog_key(pid):
     return "_".join(x for x in p if not (x.isdigit() and len(x) == 8))
 
 
+def rate_key(pid):
+    """key into the 14-18 Nov fitted rates: CFB tiers share the fitted
+    cfb_t?_ml_live rate (14 Nov rows predate the tier series)."""
+    k = prog_key(pid)
+    for t in ("cfb_t1_ml_live", "cfb_t2_ml_live", "cfb_t3_ml_live"):
+        if k == t:
+            return "cfb_t?_ml_live"
+    return k
+
+
+def norm_period(p):
+    p = (p or "").lower()
+    return "day_of" if p in ("day_of", "dayof", "pre_game", "pregame") else p
+
+
 # ----------------------------------------------------------- catalogues
 def load_catalogues(repo, sev):
     ent = []      # dict(slug, programId, period, pool, target, df, maxSpread, src)
@@ -240,7 +255,7 @@ def main():
         cm = float(r["rest_contract_min_approx"] or 0)
         if cm <= 0:
             continue
-        k = (prog_key(r["programId"]), r["period"])
+        k = (rate_key(r["programId"]), norm_period(r["period"]))
         fit[k][0] += float(r["reward_usd"])
         fit[k][1] += cm / 60.0
     rate = {k: v[0] / v[1] for k, v in fit.items() if v[1] > 0}
@@ -279,16 +294,17 @@ def main():
         # programme params for the periods we rested in
         params = {}
         for e in by_slug.get(s, []):
-            params.setdefault(e["period"], (e["programId"], e["pool"], e["target"],
-                                            e["df"], e["maxSpread"]))
+            params.setdefault(norm_period(e["period"]), (
+                e["programId"], e["pool"], e["target"], e["df"], e["maxSpread"]))
         mod = 0.0
         mod_basis = []
         for ph, ch in (("live", live_ch), ("day_of", pre_ch)):
             if ch <= 0:
                 continue
             pid = params.get(ph, (None,))[0]
-            keys = [(prog_key(pid), ph)] if pid else \
-                [(k, ph) for k in (fam_prog.get(fam(s)) or [])]
+            keys = [(rate_key(pid), ph)] if pid else \
+                [(rate_key(k), ph) for k in (fam_prog.get(fam(s)) or [])
+                 if norm_period(k.split("_")[-1]) == ph or ph in k]
             if b in ("NONE", "NOT_LISTED_28NOV"):
                 keys = []
             rs = [rate[k] for k in keys if k in rate]
@@ -358,6 +374,21 @@ def main():
         cls[c]["pending"] += r["pending_usd"]
         cls[c]["modeled"] += r["modeled_usd_fit1418"]
         cls[c]["basis_" + r["eligibility_basis"]] += 1
+    nr = collections.defaultdict(lambda: collections.Counter())
+    for r in actm:
+        elig = r["eligibility_basis"] in ("OBSERVED", "PRIOR_INFERRED",
+                                          "FAMILY_INFERRED")
+        if elig and r["rows116_n"] == 0:
+            f = r["family"]
+            nr[f]["markets"] += 1
+            nr[f]["live_ch"] += r["rest_ch_live"]
+            nr[f]["pre_ch"] += r["rest_ch_pregame"]
+            nr[f]["modeled"] += r["modeled_usd_fit1418"]
+            if r["modeled_usd_fit1418"] >= 0.005:
+                nr[f]["markets_modeled_ge_half_cent"] += 1
+                nr[f]["modeled_ge_half_cent_usd"] += r["modeled_usd_fit1418"]
+    S["eligible_no_row_by_family"] = {k: {kk: round(vv, 3) for kk, vv in v.items()}
+                                      for k, v in sorted(nr.items())}
     S["activity_22_30nov_by_class"] = {k: {kk: round(vv, 3) for kk, vv in v.items()}
                                        for k, v in cls.items()}
     # (2) by family for activity markets

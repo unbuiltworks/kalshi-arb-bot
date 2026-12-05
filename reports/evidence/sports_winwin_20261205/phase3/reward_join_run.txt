@@ -1,4 +1,92 @@
 {
+ "eligible_no_row_by_family": {
+  "aec-atp": {
+   "markets": 34,
+   "live_ch": 29.249,
+   "pre_ch": 11.434,
+   "modeled": 1.22,
+   "markets_modeled_ge_half_cent": 24,
+   "modeled_ge_half_cent_usd": 1.208
+  },
+  "aec-cfb": {
+   "markets": 26,
+   "live_ch": 17.277,
+   "pre_ch": 1.744,
+   "modeled": 0.981,
+   "markets_modeled_ge_half_cent": 22,
+   "modeled_ge_half_cent_usd": 0.981
+  },
+  "aec-nba": {
+   "markets": 15,
+   "live_ch": 8.831,
+   "pre_ch": 8.95,
+   "modeled": 0.0
+  },
+  "aec-nfl": {
+   "markets": 4,
+   "live_ch": 2.309,
+   "pre_ch": 0,
+   "modeled": 0.0
+  },
+  "aec-nhl": {
+   "markets": 8,
+   "live_ch": 4.046,
+   "pre_ch": 12.82,
+   "modeled": 0.036,
+   "markets_modeled_ge_half_cent": 3,
+   "modeled_ge_half_cent_usd": 0.028
+  },
+  "aec-setkamecz": {
+   "markets": 34,
+   "live_ch": 0.211,
+   "pre_ch": 31.829,
+   "modeled": 0.285,
+   "markets_modeled_ge_half_cent": 1,
+   "modeled_ge_half_cent_usd": 0.285
+  },
+  "aec-setkameua": {
+   "markets": 7,
+   "live_ch": 0.711,
+   "pre_ch": 2.616,
+   "modeled": 0.961,
+   "markets_modeled_ge_half_cent": 2,
+   "modeled_ge_half_cent_usd": 0.961
+  },
+  "aec-utr": {
+   "markets": 6,
+   "live_ch": 6.409,
+   "pre_ch": 0,
+   "modeled": 0.047,
+   "markets_modeled_ge_half_cent": 2,
+   "modeled_ge_half_cent_usd": 0.031
+  },
+  "aec-wta": {
+   "markets": 3,
+   "live_ch": 1.28,
+   "pre_ch": 1.928,
+   "modeled": 0.053,
+   "markets_modeled_ge_half_cent": 1,
+   "modeled_ge_half_cent_usd": 0.05
+  },
+  "atc-epl": {
+   "markets": 1,
+   "live_ch": 0,
+   "pre_ch": 3.224,
+   "modeled": 0.0
+  },
+  "atc-lal": {
+   "markets": 4,
+   "live_ch": 0.205,
+   "pre_ch": 8.078,
+   "modeled": 0.0
+  },
+  "atc-sea": {
+   "markets": 4,
+   "live_ch": 0.136,
+   "pre_ch": 7.638,
+   "modeled": 0.0
+  }
+ },
  "activity_22_30nov_by_class": {
   "eligible+NO_ROW": {
    "markets": 146,
@@ -7,7 +95,7 @@
    "paid": 0,
    "skipped": 0,
    "pending": 0,
-   "modeled": 2.603,
+   "modeled": 3.584,
    "basis_OBSERVED": 85,
    "basis_FAMILY_INFERRED": 61
   },
@@ -64,7 +152,7 @@
    "pre_ch": 1.744,
    "computed_rows_usd": 0,
    "paid": 0,
-   "modeled": 0.0,
+   "modeled": 0.981,
    "with_row": 0,
    "elig_OBSERVED": 24,
    "elig_FAMILY_INFERRED": 2
@@ -369,13 +457,13 @@
    "markets": 9
   },
   "no_row:2026-11-28": {
-   "modeled": 0.0,
+   "modeled": 0.651,
    "computed": 0,
    "paid": 0,
    "markets": 27
   },
   "no_row:2026-11-29": {
-   "modeled": 0.036,
+   "modeled": 0.366,
    "computed": 0,
    "paid": 0,
    "markets": 16
