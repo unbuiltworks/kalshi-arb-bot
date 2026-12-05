@@ -18,6 +18,18 @@ Package: `reports/l5_btc5m_r2_lock_preserve_package_20261205.md`; evidence: `rep
 - **The lane deploys from `release/l5-btc5m-recovery-rc5`.**
 - **Profit-funded accumulation (replay, not in R2):** no surplus rule beats strict preserve. Locks are smaller than one leg: first lock median $0.0028 vs $0.0171 per leg.
 
+## 2026-12-05 14:00Z — BTC5m lock-and-grow 3e261e46e DEPLOYED DISARMED on l5-btc5m-live (not armed)
+
+- **Push.** Fast-forward to `release/l5-btc5m-recovery-rc5` at 13:54Z. The push did not auto-deploy.
+- **Deployment.** Owner-authorized via a branch re-attach: deployment `9e5fce69`, SUCCESS 13:57Z, commit 3e261e46e. Rollback target is `a74d9a66`.
+- **Verified state.**
+  - Order submission is off: the lane cannot submit and reports ENVELOPE_EXPIRED.
+  - Lock-and-grow is inactive.
+  - 0 open orders, 0 unresolved settlements, account reconciled, watchdog OK.
+  - No other service was redeployed.
+- **Proposed A/B.** 15:00–17:00Z, 24 windows, R1 limits, M=$0.01, `L5_LATE_FAVORITE=OFF`. Every money-capable document expires at 17:00Z. Binding loss room is the equity-baseline room of $0.5676.
+- **Awaiting owner approval to arm.** See `reports/l5_btc5m_lockgrow_deploy_and_ab_authorization_20261205.md`.
+
 ## 2026-12-05 — BTC5m lock-and-grow release prep (3e261e46e): push HELD, needs separate authorization
 
 - **Push held.** Pushing to `release/l5-btc5m-recovery-rc5` auto-deploys `l5-btc5m-live`. It would come up disarmed, but it is still a production deployment of the money-capable lane, so the push was not made. The fast-forward from 7468d1866 is verified.

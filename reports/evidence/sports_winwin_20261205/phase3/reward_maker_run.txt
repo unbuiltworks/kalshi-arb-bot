@@ -1,1 +1,182 @@
 markets 218, split 2026-11-28 17:58:37.740000
+== ALL
+  R1     ct 1290.5 settled -40.366 eligCH 159.33 touchCH 130.35 E 8.157 S_live 120.767 S_pre 0.000 share 0.0914 | {'parent': 'RC', 'settled_mean': -44.594, 'p10_p90': [-72.1, -13.268], 'contracts_mean': 1865.7, 'share_placebo_ge_policy': 0.3}
+  R2     ct 1899.4 settled -57.528 eligCH 256.65 touchCH 211.71 E 13.156 S_live 121.469 S_pre 0.001 share 0.1061 | {'parent': 'RC', 'settled_mean': -56.491, 'p10_p90': [-87.307, -37.248], 'contracts_mean': 2406.0, 'share_placebo_ge_policy': 0.6}
+  RC     ct 2834.9 settled -45.324 eligCH 1066.24 touchCH 953.94 E 56.643 S_live 108.800 S_pre 0.001 share 0.2126 | None
+  R1+LG  ct 1034.2 settled -33.643 eligCH 133.60 touchCH 110.18 E 6.751 S_live 108.788 S_pre 0.000 share 0.1019 | {'parent': 'R1', 'settled_mean': -34.365, 'p10_p90': [-40.288, -27.022], 'contracts_mean': 1069.8, 'share_placebo_ge_policy': 0.5}
+  RC+LG  ct 2833.4 settled -46.212 eligCH 1066.17 touchCH 953.89 E 56.639 S_live 108.783 S_pre 0.001 share 0.2127 | n/a: trades as many contracts as RC
+  R1+TF  ct   36.0 settled  -1.127 eligCH  11.04 touchCH   9.63 E 0.577 S_live 30.683 S_pre 0.000 share 0.0793 | {'parent': 'R1', 'settled_mean': -1.256, 'p10_p90': [-5.902, 0.708], 'contracts_mean': 35.5, 'share_placebo_ge_policy': 0.7}
+  RC+TF  ct   36.0 settled  -1.127 eligCH  17.29 touchCH  15.69 E 0.915 S_live 30.795 S_pre 0.000 share 0.1065 | {'parent': 'RC', 'settled_mean': -0.887, 'p10_p90': [-10.789, 2.953], 'contracts_mean': 75.6, 'share_placebo_ge_policy': 0.65}
+== H1
+  R1     ct  668.5 settled -15.270 eligCH 106.25 touchCH  87.66 E 5.382 S_live 23.409 S_pre 0.000 share 0.0961 | {'parent': 'RC', 'settled_mean': -11.548, 'p10_p90': [-33.391, 13.532], 'contracts_mean': 983.2, 'share_placebo_ge_policy': 0.5}
+  R2     ct  985.2 settled -18.877 eligCH 172.79 touchCH 144.14 E 8.717 S_live 25.643 S_pre 0.001 share 0.1102 | {'parent': 'RC', 'settled_mean': -15.491, 'p10_p90': [-42.525, 5.643], 'contracts_mean': 1261.1, 'share_placebo_ge_policy': 0.6}
+  RC     ct 1493.7 settled  -0.418 eligCH 841.08 touchCH 765.48 E 45.585 S_live 25.424 S_pre 0.001 share 0.2436 | None
+  R1+LG  ct  503.3 settled -11.576 eligCH  85.67 touchCH  71.53 E 4.278 S_live 21.081 S_pre 0.000 share 0.113 | {'parent': 'R1', 'settled_mean': -10.935, 'p10_p90': [-16.484, -5.078], 'contracts_mean': 521.7, 'share_placebo_ge_policy': 0.55}
+  RC+LG  ct 1492.3 settled  -1.407 eligCH 841.04 touchCH 765.46 E 45.583 S_live 25.410 S_pre 0.001 share 0.2436 | n/a: trades as many contracts as RC
+  R1+TF  ct   18.3 settled  -0.641 eligCH   8.37 touchCH   7.46 E 0.447 S_live 5.298 S_pre 0.000 share 0.0844 | {'parent': 'R1', 'settled_mean': -0.778, 'p10_p90': [-3.81, 1.021], 'contracts_mean': 19.2, 'share_placebo_ge_policy': 0.6}
+  RC+TF  ct   18.3 settled  -0.641 eligCH  14.24 touchCH  13.17 E 0.774 S_live 5.395 S_pre 0.000 share 0.1143 | {'parent': 'RC', 'settled_mean': 0.205, 'p10_p90': [-3.507, 2.853], 'contracts_mean': 37.2, 'share_placebo_ge_policy': 0.55}
+== H2
+  R1     ct  622.0 settled -25.096 eligCH  53.08 touchCH  42.69 E 2.775 S_live 97.358 S_pre 0.000 share 0.0832 | {'parent': 'RC', 'settled_mean': -33.045, 'p10_p90': [-48.351, -15.956], 'contracts_mean': 882.4, 'share_placebo_ge_policy': 0.3}
+  R2     ct  914.2 settled -38.651 eligCH  83.86 touchCH  67.57 E 4.439 S_live 95.826 S_pre 0.000 share 0.0988 | {'parent': 'RC', 'settled_mean': -40.999, 'p10_p90': [-53.282, -30.129], 'contracts_mean': 1144.9, 'share_placebo_ge_policy': 0.35}
+  RC     ct 1341.2 settled -44.906 eligCH 225.16 touchCH 188.45 E 11.058 S_live 83.376 S_pre 0.000 share 0.11 | None
+  R1+LG  ct  531.0 settled -22.067 eligCH  47.93 touchCH  38.65 E 2.473 S_live 87.708 S_pre 0.000 share 0.085 | {'parent': 'R1', 'settled_mean': -23.43, 'p10_p90': [-27.187, -18.983], 'contracts_mean': 548.1, 'share_placebo_ge_policy': 0.35}
+  RC+LG  ct 1341.1 settled -44.804 eligCH 225.13 touchCH 188.43 E 11.056 S_live 83.373 S_pre 0.000 share 0.11 | n/a: trades as many contracts as RC
+  R1+TF  ct   17.7 settled  -0.486 eligCH   2.67 touchCH   2.17 E 0.130 S_live 25.384 S_pre 0.000 share 0.0657 | {'parent': 'R1', 'settled_mean': -0.478, 'p10_p90': [-3.162, 1.012], 'contracts_mean': 16.3, 'share_placebo_ge_policy': 0.7}
+  RC+TF  ct   17.7 settled  -0.486 eligCH   3.05 touchCH   2.52 E 0.141 S_live 25.401 S_pre 0.000 share 0.0743 | {'parent': 'RC', 'settled_mean': -1.092, 'p10_p90': [-7.442, 0.765], 'contracts_mean': 38.4, 'share_placebo_ge_policy': 0.65}
+{
+"R1": {
+"E": {
+"by_day": {
+"2026-11-21": 1.285,
+"2026-11-22": 2.012,
+"2026-11-28": 4.269,
+"2026-11-29": 0.584,
+"2026-12-02": 0.006
+},
+"payable_after_1usd": 7.567
+},
+"S": {
+"by_day": {
+"2026-11-21": 3.801,
+"2026-11-22": 17.773,
+"2026-11-28": 6.383,
+"2026-11-29": 89.654,
+"2026-12-02": 3.157
+},
+"payable_after_1usd": 120.768
+}
+},
+"R2": {
+"E": {
+"by_day": {
+"2026-11-21": 2.061,
+"2026-11-22": 3.328,
+"2026-11-28": 6.913,
+"2026-11-29": 0.843,
+"2026-12-02": 0.011
+},
+"payable_after_1usd": 12.303
+},
+"S": {
+"by_day": {
+"2026-11-21": 3.911,
+"2026-11-22": 19.865,
+"2026-11-28": 6.828,
+"2026-11-29": 87.507,
+"2026-12-02": 3.36
+},
+"payable_after_1usd": 121.47
+}
+},
+"RC": {
+"E": {
+"by_day": {
+"2026-11-21": 19.856,
+"2026-11-22": 19.014,
+"2026-11-28": 14.386,
+"2026-11-29": 3.374,
+"2026-12-02": 0.013
+},
+"payable_after_1usd": 56.631
+},
+"S": {
+"by_day": {
+"2026-11-21": 4.28,
+"2026-11-22": 19.575,
+"2026-11-28": 5.997,
+"2026-11-29": 75.922,
+"2026-12-02": 3.027
+},
+"payable_after_1usd": 108.801
+}
+},
+"R1+LG": {
+"E": {
+"by_day": {
+"2026-11-21": 1.192,
+"2026-11-22": 1.801,
+"2026-11-28": 3.226,
+"2026-11-29": 0.526,
+"2026-12-02": 0.006
+},
+"payable_after_1usd": 6.219
+},
+"S": {
+"by_day": {
+"2026-11-21": 3.345,
+"2026-11-22": 16.574,
+"2026-11-28": 5.441,
+"2026-11-29": 80.273,
+"2026-12-02": 3.157
+},
+"payable_after_1usd": 108.789
+}
+},
+"RC+LG": {
+"E": {
+"by_day": {
+"2026-11-21": 19.856,
+"2026-11-22": 19.014,
+"2026-11-28": 14.382,
+"2026-11-29": 3.374,
+"2026-12-02": 0.013
+},
+"payable_after_1usd": 56.627
+},
+"S": {
+"by_day": {
+"2026-11-21": 4.28,
+"2026-11-22": 19.575,
+"2026-11-28": 5.981,
+"2026-11-29": 75.922,
+"2026-12-02": 3.027
+},
+"payable_after_1usd": 108.784
+}
+},
+"R1+TF": {
+"E": {
+"by_day": {
+"2026-11-21": 0.17,
+"2026-11-22": 0.205,
+"2026-11-28": 0.153,
+"2026-11-29": 0.049,
+"2026-12-02": 0.0
+},
+"payable_after_1usd": 0
+},
+"S": {
+"by_day": {
+"2026-11-21": 1.123,
+"2026-11-22": 3.678,
+"2026-11-28": 1.851,
+"2026-11-29": 23.196,
+"2026-12-02": 0.834
+},
+"payable_after_1usd": 29.849
+}
+},
+"RC+TF": {
+"E": {
+"by_day": {
+"2026-11-21": 0.373,
+"2026-11-22": 0.326,
+"2026-11-28": 0.156,
+"2026-11-29": 0.06,
+"2026-12-02": 0.0
+},
+"payable_after_1usd": 0
+},
+"S": {
+"by_day": {
+"2026-11-21": 1.156,
+"2026-11-22": 3.742,
+"2026-11-28": 1.851,
+"2026-11-29": 23.213,
+"2026-12-02": 0.834
+},
+"payable_after_1usd": 29.961
+}
+}
+}
+touch {'ahl': 449.0, 'atp': 6564.6, 'cbb': 2357.0, 'cfb': 9678.0, 'cs2': 20.2, 'daviscup': 7224.4, 'dota2': 27.7, 'itfme': 60.0, 'itfwo': 453.8, 'nba': 185260.7, 'nfl': 55579.7, 'nhl': 18413.3, 'valorant': 1.1}

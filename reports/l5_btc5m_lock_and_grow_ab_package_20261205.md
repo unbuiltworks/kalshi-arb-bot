@@ -12,7 +12,7 @@
 - **Deploy trigger verified.** `l5-btc5m-live` (service `09271601…`) tracks `release/l5-btc5m-recovery-rc5` with auto-deploy on push.
   - Its deploy history is a series of push-triggered builds.
   - Dockerfile `deploy/l5_btc5m_live/Dockerfile`, start `python3 -u -m src.l5_5m_fleet`, restart policy NEVER.
-  - **A push therefore immediately builds and starts a new deployment of the money-capable lane.**
+  - **A push therefore immediately builds and starts a new deployment of the money-capable lane.** *(Correction, 13:54Z: the authorized push did NOT auto-deploy. The deploy was made by re-attaching the branch. See `l5_btc5m_lockgrow_deploy_and_ab_authorization_20261205.md`.)*
 - **Why it would come up disarmed.**
   - Its envelope is expired; the current log reads `L5_BTC5M_RESIDENT_DISARMED {can_submit:false, reason:ENVELOPE_EXPIRED, stored_state:MONITOR}`.
   - It would be constructed with no transport.
