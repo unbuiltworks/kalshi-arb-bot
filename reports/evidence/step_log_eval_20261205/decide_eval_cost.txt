@@ -1,0 +1,7 @@
+n 12000 with action_eval 12000
+decide() eval OFF ms p50 0.16 p90 0.22 p99 0.32 max 2.28
+decide() eval ON  ms p50 2.01 p90 3.52 p99 5.98 max 15.16
+added by eval ms (paired) p50 1.85 p90 3.34 p99 5.74 max 12.88
+full executor action_eval summary bytes p50 3146.00 p90 3170.00 p99 3177.00 max 3885.00
+compact action_eval bytes p50 1216.00 p90 1232.00 p99 1248.00 max 1654.00
+compact+json ms p50 0.09 p90 0.12 p99 0.17 max 0.55

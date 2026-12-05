@@ -1,0 +1,23 @@
+## compact form (worktree /home/user/wt-next, 6cb21dc63)
+PASS 1. every logged step used as LOGGED (19) 19
+PASS 1. logged vs replayed agree on every logged step (19, None)
+PASS 1. report prints the logged-vs-replayed line 
+PASS 2. stripped (REPLAYED-only) run gives the same agreement figures [('LOGGED', 'REPLAYED'), ('LOGGED+REPLAYED', 'REPLAYED')]
+PASS 3. null and errored blocks fall back to REPLAYED (2, 1)
+PASS 4. a perturbed logged verdict is reported (best_guarantee.px) {'best_guarantee.px': 1}
+PASS 5. logged arm used [('LOGGED', 'A'), ('LOGGED', 'B')]
+PASS 5. a logged arm contradicting the slug is reported 
+PASS 6. --no-eval still uses LOGGED verdicts 19
+ALL PASS
+
+## executor full form (worktree /home/user/wt-navd, 8f2cbe6f6: no compact_action_eval, i.e. the 68d9da418 line format)
+PASS 1. every logged step used as LOGGED (19) 19
+PASS 1. logged vs replayed agree on every logged step (19, None)
+PASS 1. report prints the logged-vs-replayed line 
+PASS 2. stripped (REPLAYED-only) run gives the same agreement figures [('LOGGED', 'REPLAYED'), ('LOGGED+REPLAYED', 'REPLAYED')]
+PASS 3. null and errored blocks fall back to REPLAYED (2, 1)
+PASS 4. a perturbed logged verdict is reported (best_guarantee.px) {'best_guarantee.px': 1}
+PASS 5. logged arm used [('LOGGED', 'A'), ('LOGGED', 'B')]
+PASS 5. a logged arm contradicting the slug is reported 
+PASS 6. --no-eval still uses LOGGED verdicts 19
+ALL PASS

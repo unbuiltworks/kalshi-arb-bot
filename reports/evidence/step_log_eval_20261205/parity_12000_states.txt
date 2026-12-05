@@ -1,0 +1,69 @@
+# parity_driver.py over the 12,000 recorded states (scratchpad t2/parity/states.json), each config run in
+# wt-navd (release 8f2cbe6f6), wt-next (l5-btc5m-next 6cb21dc63) with L5_BTC5M_STEP_LOG_EVAL unset, and with =YES.
+# Timings are informational (runs shared the CPU).
+inputs not accepted by this tree (dropped): []
+wt-navd R2 n=12000 decide() ms p50 0.11 p90 0.17 p99 0.28 max 0.76
+inputs not accepted by this tree (dropped): []
+wt-next R2 n=12000 decide() ms p50 0.11 p90 0.17 p99 0.27 max 2.26
+inputs not accepted by this tree (dropped): []
+wt-next R2 n=12000 decide() ms p50 0.11 p90 0.15 p99 0.23 max 2.06
+inputs not accepted by this tree (dropped): []
+wt-navd R2_NEWOFF n=12000 decide() ms p50 0.11 p90 0.15 p99 0.25 max 1.22
+inputs not accepted by this tree (dropped): []
+wt-next R2_NEWOFF n=12000 decide() ms p50 0.11 p90 0.15 p99 0.20 max 0.34
+inputs not accepted by this tree (dropped): []
+wt-next R2_NEWOFF n=12000 decide() ms p50 0.11 p90 0.16 p99 0.25 max 2.24
+inputs not accepted by this tree (dropped): []
+wt-navd R2_GUARD n=12000 decide() ms p50 0.13 p90 0.18 p99 0.28 max 2.28
+inputs not accepted by this tree (dropped): []
+wt-next R2_GUARD n=12000 decide() ms p50 0.13 p90 0.17 p99 0.25 max 2.97
+inputs not accepted by this tree (dropped): []
+wt-next R2_GUARD n=12000 decide() ms p50 0.13 p90 0.18 p99 0.28 max 1.51
+inputs not accepted by this tree (dropped): []
+wt-navd R2_GUARD_EVAL n=12000 decide() ms p50 2.05 p90 3.60 p99 6.06 max 11.31
+inputs not accepted by this tree (dropped): []
+wt-next R2_GUARD_EVAL n=12000 decide() ms p50 2.02 p90 3.56 p99 5.94 max 43.58
+inputs not accepted by this tree (dropped): []
+wt-next R2_GUARD_EVAL n=12000 decide() ms p50 2.04 p90 3.59 p99 6.11 max 11.66
+inputs not accepted by this tree (dropped): []
+wt-navd R2_EVAL n=12000 decide() ms p50 2.11 p90 4.84 p99 6.40 max 13.23
+inputs not accepted by this tree (dropped): []
+wt-next R2_EVAL n=12000 decide() ms p50 2.16 p90 4.99 p99 8.27 max 17.64
+inputs not accepted by this tree (dropped): []
+wt-next R2_EVAL n=12000 decide() ms p50 2.11 p90 4.83 p99 7.77 max 18.66
+exit 0
+
+# byte-identity table (parity_table.py)
+R2: release 8f2cbe6f6  vs  next, L5_BTC5M_STEP_LOG_EVAL unset                  12000 states | identical 12000 | differ 0
+R2: release 8f2cbe6f6  vs  next, L5_BTC5M_STEP_LOG_EVAL=YES                    12000 states | identical 12000 | differ 0
+R2: next unset  vs  next YES                                                   12000 states | identical 12000 | differ 0
+R2_NEWOFF: release 8f2cbe6f6  vs  next, L5_BTC5M_STEP_LOG_EVAL unset           12000 states | identical 12000 | differ 0
+R2_NEWOFF: release 8f2cbe6f6  vs  next, L5_BTC5M_STEP_LOG_EVAL=YES             12000 states | identical 12000 | differ 0
+R2_NEWOFF: next unset  vs  next YES                                            12000 states | identical 12000 | differ 0
+R2_GUARD: release 8f2cbe6f6  vs  next, L5_BTC5M_STEP_LOG_EVAL unset            12000 states | identical 12000 | differ 0
+R2_GUARD: release 8f2cbe6f6  vs  next, L5_BTC5M_STEP_LOG_EVAL=YES              12000 states | identical 12000 | differ 0
+R2_GUARD: next unset  vs  next YES                                             12000 states | identical 12000 | differ 0
+R2_GUARD_EVAL: release 8f2cbe6f6  vs  next, L5_BTC5M_STEP_LOG_EVAL unset       12000 states | identical 12000 | differ 0
+R2_GUARD_EVAL: release 8f2cbe6f6  vs  next, L5_BTC5M_STEP_LOG_EVAL=YES         12000 states | identical 12000 | differ 0
+R2_GUARD_EVAL: next unset  vs  next YES                                        12000 states | identical 12000 | differ 0
+R2_EVAL: release 8f2cbe6f6  vs  next, L5_BTC5M_STEP_LOG_EVAL unset             12000 states | identical 12000 | differ 0
+R2_EVAL: release 8f2cbe6f6  vs  next, L5_BTC5M_STEP_LOG_EVAL=YES               12000 states | identical 12000 | differ 0
+R2_EVAL: next unset  vs  next YES                                              12000 states | identical 12000 | differ 0
+next YES: R2 vs R2_EVAL (action_eval key removed: evaluator changes no decision) 12000 states | identical 12000 | differ 0
+next YES: R2_GUARD vs R2_GUARD_EVAL (action_eval key removed: evaluator changes no decision) 12000 states | identical 12000 | differ 0
+sha256 6825392d0fce5b63 navd_R2.jsonl
+sha256 5c3ef8462e30af00 navd_R2_EVAL.jsonl
+sha256 45f14ba2d13cbb8e navd_R2_GUARD.jsonl
+sha256 2d79a3dad65dca1e navd_R2_GUARD_EVAL.jsonl
+sha256 6825392d0fce5b63 navd_R2_NEWOFF.jsonl
+sha256 6825392d0fce5b63 next_YES_R2.jsonl
+sha256 5c3ef8462e30af00 next_YES_R2_EVAL.jsonl
+sha256 45f14ba2d13cbb8e next_YES_R2_GUARD.jsonl
+sha256 2d79a3dad65dca1e next_YES_R2_GUARD_EVAL.jsonl
+sha256 6825392d0fce5b63 next_YES_R2_NEWOFF.jsonl
+sha256 6825392d0fce5b63 next_unset_R2.jsonl
+sha256 5c3ef8462e30af00 next_unset_R2_EVAL.jsonl
+sha256 45f14ba2d13cbb8e next_unset_R2_GUARD.jsonl
+sha256 2d79a3dad65dca1e next_unset_R2_GUARD_EVAL.jsonl
+sha256 6825392d0fce5b63 next_unset_R2_NEWOFF.jsonl
+ALL IDENTICAL

@@ -1,0 +1,686 @@
+From 68d9da418ae0cd39161f3a1c53ad2c1c26e70943 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 21:34:20 +0000
+Subject: [PATCH 1/2] BTC5m runner: L5_BTC5M_STEP_LOG_EVAL=YES puts action_eval
+ / no_avg_down_arm / lock_grow on the STEP line (default off, report only)
+
+8f2cbe6f6 computes these in the executor's step report but the STEP log never
+carried them, so a SHADOW evaluator's verdict was discarded and a window's arm
+could only be inferred from its slug. Unset (or any spelling but YES) the STEP
+line is built exactly as before; decisions are unchanged either way (tested in
+the 2200z campaign configuration).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_runner.py               |  27 +++++-
+ tests/test_l5_btc5m_step_log_eval.py | 133 +++++++++++++++++++++++++++
+ 2 files changed, 159 insertions(+), 1 deletion(-)
+ create mode 100644 tests/test_l5_btc5m_step_log_eval.py
+
+diff --git a/src/l5_btc5m_runner.py b/src/l5_btc5m_runner.py
+index 2e8a586f8..f603c1c49 100644
+--- a/src/l5_btc5m_runner.py
++++ b/src/l5_btc5m_runner.py
+@@ -59,6 +59,30 @@ UTC = dt.timezone.utc
+ WINDOW_S = 300.0
+ STEP_S = 5.0
+ 
++#: ---------------- STEP LOG: the executor's evaluation blocks (report only).
++#: The executor puts `action_eval`, `no_avg_down_arm` and `lock_grow` at the
++#: top level of its step report, and the STEP log below never carried them:
++#: with L5_BTC5M_ACTION_EVAL=SHADOW the evaluator ran every step and its
++#: verdict was thrown away, and a window's A/B arm could only be inferred
++#: from the slug. Exact spelling YES adds the three keys to the STEP line
++#: (each only when the executor reported it). Anything else, or unset: the
++#: STEP line is built exactly as before. It never changes a decision.
++STEP_LOG_EVAL_ENV = "L5_BTC5M_STEP_LOG_EVAL"
++STEP_LOG_EVAL_KEYS = ("action_eval", "no_avg_down_arm", "lock_grow")
++
++
++def step_log_eval_on() -> bool:
++    return (os.environ.get(STEP_LOG_EVAL_ENV) or "").strip() == "YES"
++
++
++def step_log_eval_fields(rep: Any) -> Dict[str, Any]:
++    """The extra STEP-log keys, or {} when the switch is off. Pure apart
++    from the one environment read; never raises."""
++    if not step_log_eval_on() or not isinstance(rep, Mapping):
++        return {}
++    return {k: rep[k] for k in STEP_LOG_EVAL_KEYS
++            if rep.get(k) is not None}
++
+ #: SECONDS LEFT AT WHICH THE LATE-WINDOW DECISION BLOCK IS LOGGED.
+ #:
+ #: 45 because that is exactly where the two settlement-variance
+@@ -2989,7 +3013,8 @@ class Session:
+                     #: TRAJECTORY_ADD, PAYOFF_ADD, or why it held), and the
+                     #: ceiling it was sized under. Reporting only.
+                     "sizing": rep.get("sizing_eval"),
+-                    "binding_exposure_usd": g.get("binding_exposure_usd")})
++                    "binding_exposure_usd": g.get("binding_exposure_usd"),
++                    **step_log_eval_fields(rep)})
+             self.sleep(max(0.0, min(STEP_S, stop_at - self.clock())))
+ 
+     def close(self) -> Dict[str, Any]:
+diff --git a/tests/test_l5_btc5m_step_log_eval.py b/tests/test_l5_btc5m_step_log_eval.py
+new file mode 100644
+index 000000000..3c313914c
+--- /dev/null
++++ b/tests/test_l5_btc5m_step_log_eval.py
+@@ -0,0 +1,133 @@
++"""L5_BTC5M_STEP_LOG_EVAL: the executor's evaluation blocks on the STEP line.
++
++Report only. With the switch unset (or any spelling but YES) the STEP line is
++built exactly as before. With YES it carries `action_eval`,
++`no_avg_down_arm` and `lock_grow` when the executor reported them, and the
++decisions -- what was placed, cancelled and filled -- are the same.
++"""
++from __future__ import annotations
++
++import inspect
++
++import pytest
++
++from src import l5_btc5m_runner as RUN
++from tests.test_l5_btc5m_runner import Rig
++
++KEYS = ("action_eval", "no_avg_down_arm", "lock_grow")
++REP = {"action": "OPEN_FAVORITE", "why": "STRADDLE_RESTING",
++       "action_eval": {"best": {"kind": "HOLD", "ev": "0"}, "top": []},
++       "no_avg_down_arm": {"mode": "ALTERNATE", "arm": "G", "on": True},
++       "lock_grow": {"mode": "YES", "arm": "B", "on": True},
++       "sizing_eval": {"payoff_sizing": {}}}
++
++
++@pytest.mark.parametrize("val", [None, "", "yes", "Yes", "1", "TRUE", "ON",
++                                 " NO ", "SHADOW"])
++def test_off_for_every_spelling_but_yes(monkeypatch, val):
++    if val is None:
++        monkeypatch.delenv(RUN.STEP_LOG_EVAL_ENV, raising=False)
++    else:
++        monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, val)
++    assert RUN.step_log_eval_on() is False
++    assert RUN.step_log_eval_fields(REP) == {}
++
++
++def test_yes_copies_exactly_the_three_blocks(monkeypatch):
++    monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, " YES ")
++    got = RUN.step_log_eval_fields(REP)
++    assert set(got) == set(KEYS)
++    for k in KEYS:
++        assert got[k] is REP[k]
++
++
++def test_absent_or_none_blocks_are_not_invented(monkeypatch):
++    monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, "YES")
++    assert RUN.step_log_eval_fields({"action_eval": None, "why": "x"}) == {}
++    assert RUN.step_log_eval_fields({"lock_grow": {"mode": "YES"}}) == {
++        "lock_grow": {"mode": "YES"}}
++
++
++@pytest.mark.parametrize("bad", [None, 3, "x", [], ()])
++def test_a_non_mapping_report_yields_nothing(monkeypatch, bad):
++    monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, "YES")
++    assert RUN.step_log_eval_fields(bad) == {}
++
++
++def test_the_helper_reads_nothing_but_its_own_switch():
++    """It may not consult the venue, the clock, or any other variable."""
++    src = inspect.getsource(RUN.step_log_eval_fields) + inspect.getsource(
++        RUN.step_log_eval_on)
++    code = "\n".join(l for l in src.splitlines()
++                     if not l.strip().startswith(('"""', "#")))
++    assert code.count("os.environ") == 1
++    for banned in ("self.", "venue", "clock", "time.", "place", "cancel"):
++        assert banned not in code.split('"""')[-1]
++
++
++def _run(tmp_path, monkeypatch, flag):
++    if flag is None:
++        monkeypatch.delenv(RUN.STEP_LOG_EVAL_ENV, raising=False)
++    else:
++        monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, flag)
++    rig = Rig(tmp_path, monkeypatch, fill_at={12.0: ("v1", "0.05")},
++              venue_kw={"fee": "0", "settle_px": "1"})
++    rig.session.run()
++    return rig
++
++
++def _strip(e):
++    return {k: v for k, v in e.items() if k not in ("utc",) + KEYS}
++
++
++def test_unset_step_lines_carry_none_of_the_keys(tmp_path, monkeypatch):
++    rig = _run(tmp_path, monkeypatch, None)
++    steps = rig.kinds("L5_BTC5M_STEP")
++    assert steps
++    assert all(not (set(KEYS) & set(s)) for s in steps)
++
++
++def test_yes_changes_no_decision(tmp_path, monkeypatch):
++    """Same scripted window with the switch off and on: the same orders are
++    placed, cancelled and filled at the same steps, and every STEP field
++    other than the three blocks is identical."""
++    off = _run(tmp_path / "off", monkeypatch, None)
++    on = _run(tmp_path / "on", monkeypatch, "YES")
++    a, b = off.kinds("L5_BTC5M_STEP"), on.kinds("L5_BTC5M_STEP")
++    assert len(a) == len(b)
++    assert [_strip(x) for x in a] == [_strip(x) for x in b]
++    assert [(m.get("side"), str(m.get("price")), str(m.get("qty")))
++            for m in off.venue.sent] == [
++        (m.get("side"), str(m.get("price")), str(m.get("qty")))
++        for m in on.venue.sent]
++
++
++def _configured(monkeypatch):
++    from src import l5_btc5m_execution as X
++    monkeypatch.setenv(X.ACTION_EVAL_ENV, "SHADOW")
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, "0")
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_ARM_ENV, "ALTERNATE")
++    monkeypatch.setenv(X.STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV, "YES")
++
++
++def test_configured_campaign_yes_logs_the_blocks_and_changes_nothing(
++        tmp_path, monkeypatch):
++    """The 2200z campaign configuration (evaluator SHADOW, guard ALTERNATE,
++    lock-and-grow YES): with the switch on, the arm and lock blocks reach
++    the STEP line (and the evaluator wherever the executor produced it);
++    every other field and every order is the same as with it off."""
++    _configured(monkeypatch)
++    off = _run(tmp_path / "off", monkeypatch, None)
++    on = _run(tmp_path / "on", monkeypatch, "YES")
++    a, b = off.kinds("L5_BTC5M_STEP"), on.kinds("L5_BTC5M_STEP")
++    assert all(not (set(KEYS) & set(s)) for s in a)
++    assert any("no_avg_down_arm" in s for s in b)
++    assert any("lock_grow" in s for s in b)
++    assert [_strip(x) for x in a] == [_strip(x) for x in b]
++    assert [(m.get("side"), str(m.get("price")), str(m.get("qty")))
++            for m in off.venue.sent] == [
++        (m.get("side"), str(m.get("price")), str(m.get("qty")))
++        for m in on.venue.sent]
++    ev = [s["action_eval"] for s in b if "action_eval" in s]
++    for e in ev:
++        assert isinstance(e, dict) and "best" in e or "error" in e or "why" in e
+-- 
+2.43.0
+
+
+From 6cb21dc6350e0f89b3b85d67e0492106e63832b5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 21:52:23 +0000
+Subject: [PATCH 2/2] BTC5m STEP_LOG_EVAL: compact action_eval (schema v1),
+ null when unreported, never raises
+
+Review fixes on 68d9da418:
+- Building the blocks can no longer raise into the trade loop: each block is
+  built under its own try/except and a failure is logged as
+  {"error": <type>}; the whole helper is contained too. The blocks are
+  converted to JSON-safe primitives so the STEP emit cannot fail on them.
+- action_eval is logged in a compact form (~1.2 KB instead of ~3.1 KB per
+  STEP): best (with chosen_for), best_guarantee and lock_growing with value
+  by source and risk; top-3 with EV and guarantee change; counts,
+  blocked_positive, hard_blocked_guarantee, fair, worst_before.
+- With YES every STEP line carries all three keys; a block the executor did
+  not report is null. With YES and L5_BTC5M_ACTION_EVAL unset nothing is
+  computed and action_eval is null (the evaluator still runs only inside
+  decide() under SHADOW), so order flow is identical either way.
+
+Tests: 27 (never-raises, JSON-safety, no mutation, compact fidelity against
+200 evaluator outputs, evaluator-on runner lines, failing compactor changes
+no STEP field or order).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_runner.py               | 139 +++++++++++++++-
+ tests/test_l5_btc5m_step_log_eval.py | 237 +++++++++++++++++++++++++--
+ 2 files changed, 357 insertions(+), 19 deletions(-)
+
+diff --git a/src/l5_btc5m_runner.py b/src/l5_btc5m_runner.py
+index f603c1c49..04c05da1a 100644
+--- a/src/l5_btc5m_runner.py
++++ b/src/l5_btc5m_runner.py
+@@ -64,24 +64,149 @@ STEP_S = 5.0
+ #: top level of its step report, and the STEP log below never carried them:
+ #: with L5_BTC5M_ACTION_EVAL=SHADOW the evaluator ran every step and its
+ #: verdict was thrown away, and a window's A/B arm could only be inferred
+-#: from the slug. Exact spelling YES adds the three keys to the STEP line
+-#: (each only when the executor reported it). Anything else, or unset: the
+-#: STEP line is built exactly as before. It never changes a decision.
++#: from the slug. Exact spelling YES adds the three keys to EVERY STEP line.
++#: Anything else, or unset: the STEP line is built exactly as before.
++#:
++#: Nothing is computed here. The evaluator runs only where it always ran,
++#: inside decide() and only with L5_BTC5M_ACTION_EVAL=SHADOW; this switch
++#: copies what the executor already reported, after the step's orders were
++#: placed. A key the executor did not report is logged as null (with YES
++#: and the evaluator off, `action_eval` is null on every line), so a line
++#: says whether the switch was on. It never changes a decision or an order,
++#: and it never raises: a block that cannot be built is logged as
++#: {"error": <exception type>}.
++#:
++#: `action_eval` is logged COMPACT (schema v1, ~1 KB instead of ~3 KB):
++#: headline figures, then `best` (the evaluator's chosen action, with
++#: chosen_for when the risk tie-break chose it), `best_guarantee` and
++#: `lock_growing` with value by source and risk, and `top` (the three best
++#: feasible actions by EV, value and guarantee change only). Decimal
++#: strings are normalised (trailing zeros dropped, at most 8 places).
++#: Candidate keys: px price, pf fill probability, src = value by source
++#: {trade, reward, rebate, cont, naive}, risk = risk if filled {d_guar,
++#: guar_after, exp_d_guar, d_es, d_var, capital, d_unm}, hard/static =
++#: hard and static blocks, cont = the continuation cell when credited.
+ STEP_LOG_EVAL_ENV = "L5_BTC5M_STEP_LOG_EVAL"
+ STEP_LOG_EVAL_KEYS = ("action_eval", "no_avg_down_arm", "lock_grow")
++STEP_LOG_EVAL_SCHEMA = 1
++_SLE_Q = Decimal("0.00000001")
++_SLE_VALUE = (("trade", "ev_trading"), ("reward", "ev_reward"),
++              ("rebate", "ev_rebate"), ("cont", "ev_continuation"),
++              ("naive", "ev_naive_at_placement_mid"))
++_SLE_RISK = (("d_guar", "d_guaranteed"), ("guar_after", "guaranteed_after"),
++             ("exp_d_guar", "expected_d_guaranteed"),
++             ("d_es", "d_expected_shortfall"), ("d_var", "d_variance"),
++             ("capital", "capital"), ("d_unm", "d_unmatched_qty"))
+ 
+ 
+ def step_log_eval_on() -> bool:
+     return (os.environ.get(STEP_LOG_EVAL_ENV) or "").strip() == "YES"
+ 
+ 
++def _sle_num(v: Any) -> Any:
++    """A decimal figure as a short plain string; anything else as text."""
++    if v is None or isinstance(v, bool):
++        return v
++    try:
++        d = Decimal(str(v))
++    except (InvalidOperation, ValueError, TypeError):
++        return str(v)
++    if not d.is_finite():
++        return str(v)
++    if d.as_tuple().exponent < -8:
++        d = d.quantize(_SLE_Q)
++    out = format(d.normalize(), "f")
++    return "0" if out in ("-0", "0") else out
++
++
++def _sle_plain(v: Any, depth: int = 0) -> Any:
++    """JSON-safe copy: str keys, str/int/float/bool/None leaves."""
++    if v is None or isinstance(v, (bool, int, float, str)):
++        return v
++    if depth > 6:
++        return str(v)
++    if isinstance(v, Mapping):
++        return {str(k): _sle_plain(x, depth + 1) for k, x in v.items()}
++    if isinstance(v, (list, tuple)):
++        return [_sle_plain(x, depth + 1) for x in v]
++    return str(v)
++
++
++def _sle_cand(c: Any, full: bool) -> Any:
++    if not isinstance(c, Mapping):
++        return _sle_plain(c)
++    out: Dict[str, Any] = {"kind": c.get("kind"), "ev": _sle_num(c.get("ev"))}
++    if c.get("kind") == "HOLD":
++        return out
++    out.update(side=c.get("side"), px=_sle_num(c.get("price")),
++               qty=_sle_num(c.get("qty")),
++               worst_after=_sle_num(c.get("worst_after")))
++    val = c.get("value") if isinstance(c.get("value"), Mapping) else {}
++    risk = (c.get("risk_if_filled")
++            if isinstance(c.get("risk_if_filled"), Mapping) else {})
++    if full:
++        out["pf"] = _sle_num(c.get("fill_prob"))
++        out["src"] = {k: _sle_num(val.get(f)) for k, f in _SLE_VALUE
++                      if f in val}
++        out["risk"] = {k: _sle_num(risk.get(f)) for k, f in _SLE_RISK
++                       if f in risk}
++        if isinstance(val.get("continuation"), Mapping):
++            out["cont"] = _sle_plain(val["continuation"])
++        if c.get("chosen_for") is not None:
++            out["chosen_for"] = str(c["chosen_for"])
++    else:
++        out["d_guar"] = _sle_num(risk.get("d_guaranteed"))
++    out["hard"] = [str(x) for x in c.get("hard_blocks") or ()]
++    out["static"] = [str(x) for x in c.get("static_blocks") or ()]
++    return out
++
++
++def compact_action_eval(a: Any) -> Any:
++    """The executor's `action_eval` summary in the compact logged form
++    (schema STEP_LOG_EVAL_SCHEMA). Pure; reads `a`, never mutates it."""
++    if not isinstance(a, Mapping):
++        return _sle_plain(a)
++    out: Dict[str, Any] = {"v": STEP_LOG_EVAL_SCHEMA}
++    for k in ("why", "error"):
++        if a.get(k) is not None:
++            out[k] = str(a[k])
++    if isinstance(a.get("fair"), Mapping):
++        out["fair"] = {str(s): _sle_num(x) for s, x in a["fair"].items()}
++    for k in ("worst_before",):
++        if k in a:
++            out[k] = _sle_num(a[k])
++    for k in ("n_candidates", "n_positive", "blocked_positive",
++              "hard_blocked_guarantee"):
++        if k in a:
++            out[k] = _sle_plain(a[k])
++    for k in ("best", "best_guarantee", "lock_growing"):
++        if k in a:
++            out[k] = (None if a[k] is None else _sle_cand(a[k], True))
++    if "top" in a:
++        out["top"] = [_sle_cand(c, False) for c in list(a["top"] or ())[:3]]
++    return out
++
++
+ def step_log_eval_fields(rep: Any) -> Dict[str, Any]:
+     """The extra STEP-log keys, or {} when the switch is off. Pure apart
+     from the one environment read; never raises."""
+-    if not step_log_eval_on() or not isinstance(rep, Mapping):
+-        return {}
+-    return {k: rep[k] for k in STEP_LOG_EVAL_KEYS
+-            if rep.get(k) is not None}
++    try:
++        if not step_log_eval_on():
++            return {}
++        src = rep if isinstance(rep, Mapping) else {}
++        out: Dict[str, Any] = {}
++        for k in STEP_LOG_EVAL_KEYS:
++            try:
++                v = src.get(k)
++                out[k] = (None if v is None else
++                          compact_action_eval(v) if k == "action_eval"
++                          else _sle_plain(v))
++            except Exception as exc:                    # noqa: BLE001
++                out[k] = {"error": type(exc).__name__}
++        return out
++    except Exception as exc:                            # noqa: BLE001
++        #: REPORTING MUST NEVER BREAK TRADING
++        return {"step_log_eval_error": type(exc).__name__}
+ 
+ #: SECONDS LEFT AT WHICH THE LATE-WINDOW DECISION BLOCK IS LOGGED.
+ #:
+diff --git a/tests/test_l5_btc5m_step_log_eval.py b/tests/test_l5_btc5m_step_log_eval.py
+index 3c313914c..abf26229c 100644
+--- a/tests/test_l5_btc5m_step_log_eval.py
++++ b/tests/test_l5_btc5m_step_log_eval.py
+@@ -1,13 +1,18 @@
+ """L5_BTC5M_STEP_LOG_EVAL: the executor's evaluation blocks on the STEP line.
+ 
+ Report only. With the switch unset (or any spelling but YES) the STEP line is
+-built exactly as before. With YES it carries `action_eval`,
+-`no_avg_down_arm` and `lock_grow` when the executor reported them, and the
+-decisions -- what was placed, cancelled and filled -- are the same.
++built exactly as before. With YES every STEP line carries `action_eval`
++(compact, schema v1), `no_avg_down_arm` and `lock_grow` -- null when the
++executor did not report one -- and the decisions -- what was placed,
++cancelled and filled -- are the same. Building the blocks never raises.
+ """
+ from __future__ import annotations
+ 
++import copy
+ import inspect
++import json
++import random
++from decimal import Decimal as D
+ 
+ import pytest
+ 
+@@ -33,25 +38,159 @@ def test_off_for_every_spelling_but_yes(monkeypatch, val):
+     assert RUN.step_log_eval_fields(REP) == {}
+ 
+ 
+-def test_yes_copies_exactly_the_three_blocks(monkeypatch):
++def test_yes_logs_the_three_blocks(monkeypatch):
+     monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, " YES ")
+     got = RUN.step_log_eval_fields(REP)
+     assert set(got) == set(KEYS)
+-    for k in KEYS:
+-        assert got[k] is REP[k]
++    assert got["no_avg_down_arm"] == REP["no_avg_down_arm"]
++    assert got["lock_grow"] == REP["lock_grow"]
++    assert got["action_eval"] == {"v": 1, "best": {"kind": "HOLD", "ev": "0"},
++                                  "top": []}
+ 
+ 
+-def test_absent_or_none_blocks_are_not_invented(monkeypatch):
++def test_absent_or_none_blocks_are_logged_null_never_invented(monkeypatch):
++    """With the switch on every line carries every key, so a line says the
++    switch was on; a block the executor did not report is null."""
+     monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, "YES")
+-    assert RUN.step_log_eval_fields({"action_eval": None, "why": "x"}) == {}
++    assert RUN.step_log_eval_fields({"action_eval": None, "why": "x"}) == {
++        k: None for k in KEYS}
+     assert RUN.step_log_eval_fields({"lock_grow": {"mode": "YES"}}) == {
++        "action_eval": None, "no_avg_down_arm": None,
+         "lock_grow": {"mode": "YES"}}
+ 
+ 
+ @pytest.mark.parametrize("bad", [None, 3, "x", [], ()])
+-def test_a_non_mapping_report_yields_nothing(monkeypatch, bad):
++def test_a_non_mapping_report_yields_nulls(monkeypatch, bad):
+     monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, "YES")
+-    assert RUN.step_log_eval_fields(bad) == {}
++    assert RUN.step_log_eval_fields(bad) == {k: None for k in KEYS}
++
++
++class _Boom(dict):
++    def get(self, *a, **k):
++        raise RuntimeError("boom")
++
++
++class _BadItems(dict):
++    def items(self):
++        raise ValueError("bad")
++
++
++def test_it_never_raises(monkeypatch):
++    monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, "YES")
++    assert RUN.step_log_eval_fields(_Boom()) == {
++        k: {"error": "RuntimeError"} for k in KEYS}
++    got = RUN.step_log_eval_fields({"action_eval": _BadItems(a=1),
++                                    "lock_grow": _BadItems(b=2)})
++    assert got["lock_grow"] == {"error": "ValueError"}
++    assert got["no_avg_down_arm"] is None
++    json.dumps(got)
++
++    def env_fails():
++        raise OSError("env")
++    monkeypatch.setattr(RUN, "step_log_eval_on", env_fails)
++    assert RUN.step_log_eval_fields(REP) == {"step_log_eval_error": "OSError"}
++
++
++def test_logged_blocks_are_json_safe_without_default(monkeypatch):
++    monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, "YES")
++    rep = {"action_eval": {"fair": {"UP": D("0.5"), "DOWN": D("0.5")},
++                           "worst_before": D("-0.01000"),
++                           "blocked_positive": {("A", 1): 2},
++                           "best": {"kind": "MAKER", "side": "UP",
++                                    "price": D("0.40"), "ev": D("1E-12"),
++                                    "hard_blocks": ("X",)},
++                           "top": ({"kind": "MAKER", "ev": object()},)},
++           "lock_grow": {"mode": "YES", "x": {1, 2}, 3: D("Infinity")}}
++    got = RUN.step_log_eval_fields(rep)
++    json.dumps(got, sort_keys=True, allow_nan=False)
++    assert got["action_eval"]["best"]["ev"] == "0"
++    assert got["action_eval"]["best"]["px"] == "0.4"
++    assert got["action_eval"]["worst_before"] == "-0.01"
++
++
++def _evaluations(n=200, seed=7):
++    from src import l5_action_value as AV
++    rnd = random.Random(seed)
++    out = []
++    for _ in range(n):
++        bid = D(rnd.randint(5, 90)) / 100
++        ask = bid + D(rnd.randint(1, 4)) / 100
++        inv = {s: (D(rnd.randint(0, 40)) / 100, D(0)) for s in ("UP", "DOWN")}
++        inv = {s: (q, q * D(rnd.randint(10, 90)) / 100) for s, (q, _) in
++               inv.items()}
++        model = dict(AV.DEFAULT_MODEL, risk_tiebreak=rnd.random() < .3,
++                     continuation=({"%d:%s" % (m, c): {"p_complete": "0.5",
++                                                       "edge": "0.02"}
++                                    for m in range(5)
++                                    for c in ("cheap", "mid", "rich")}
++                                   if rnd.random() < .3 else None),
++                     adverse_selection=({0: "0", 1: "0.005"}
++                                        if rnd.random() < .3 else None))
++        a = AV.evaluate(inv=inv, book={"bid": str(bid), "ask": str(ask),
++                                       "bid_shares": "5", "ask_shares": "5"},
++                        working=[], t=float(rnd.randint(0, 299)),
++                        limits={"side_cap_usd": "0.30",
++                                "unmatched_cap_usd": "0.10",
++                                "window_loss_usd": "0.20"},
++                        static={"pair_cap": "0.96", "floor": "-0.02",
++                                "clip": "0.05"}, model=model)
++        #: the executor's summary, as l5_btc5m_execution builds it
++        r = {k: a.get(k) for k in (
++            "fair", "worst_before", "best", "best_guarantee",
++            "lock_growing", "hard_blocked_guarantee", "n_candidates",
++            "n_positive", "blocked_positive", "why", "error") if k in a}
++        r["top"] = list(a.get("top") or [])[:3]
++        out.append(r)
++    return out
++
++
++def _same(a, b):
++    return a is None and b is None or D(str(a)) == D(str(b))
++
++
++def test_compact_keeps_what_an_analyst_needs_and_mutates_nothing():
++    for full in _evaluations():
++        before = copy.deepcopy(full)
++        c = RUN.compact_action_eval(full)
++        assert full == before
++        assert c["v"] == 1
++        assert len(json.dumps(c, sort_keys=True)) < 2500
++        for k in ("n_candidates", "n_positive", "blocked_positive",
++                  "hard_blocked_guarantee"):
++            assert c[k] == full[k]
++        for k in ("best", "best_guarantee", "lock_growing"):
++            f, g = full.get(k), c.get(k)
++            if f is None:
++                assert g is None
++                continue
++            assert g["kind"] == f["kind"] and _same(g["ev"], f["ev"])
++            if f.get("chosen_for"):
++                assert g["chosen_for"] == f["chosen_for"]
++            if f["kind"] == "HOLD":
++                continue
++            assert g["side"] == f["side"] and _same(g["px"], f["price"])
++            assert _same(g["qty"], f["qty"])
++            assert g["hard"] == f["hard_blocks"]
++            assert g["static"] == f["static_blocks"]
++            if f["kind"] == "REDUCE":
++                continue
++            for short, long in RUN._SLE_RISK:
++                assert abs(D(g["risk"][short]) - D(
++                    f["risk_if_filled"][long])) <= D("0.00000001")
++            for short, long in RUN._SLE_VALUE:
++                assert abs(D(g["src"][short]) - D(
++                    f["value"][long])) <= D("0.00000001")
++        assert [(x["kind"], x.get("side"), x.get("px")) for x in c["top"]] == [
++            (x["kind"], x.get("side"), RUN._sle_num(x.get("price"))
++             if x["kind"] != "HOLD" else None) for x in full["top"]]
++
++
++def test_compact_is_much_smaller_than_the_summary():
++    full = _evaluations(50, seed=3)
++    a = sum(len(json.dumps(x, sort_keys=True, default=str)) for x in full)
++    b = sum(len(json.dumps(RUN.compact_action_eval(x), sort_keys=True))
++            for x in full)
++    assert b < 0.6 * a
+ 
+ 
+ def test_the_helper_reads_nothing_but_its_own_switch():
+@@ -87,6 +226,76 @@ def test_unset_step_lines_carry_none_of_the_keys(tmp_path, monkeypatch):
+     assert all(not (set(KEYS) & set(s)) for s in steps)
+ 
+ 
++def test_yes_without_the_evaluator_logs_null_and_computes_nothing(
++        tmp_path, monkeypatch):
++    """L5_BTC5M_ACTION_EVAL unset: the switch does not run the evaluator
++    (it only copies what the executor reported), so `action_eval` is null
++    on every line."""
++    from src import l5_action_value as AV
++    from src import l5_btc5m_execution as X
++    monkeypatch.delenv(X.ACTION_EVAL_ENV, raising=False)
++    calls = []
++    real = AV.evaluate
++    monkeypatch.setattr(AV, "evaluate",
++                        lambda **k: calls.append(1) or real(**k))
++    rig = _run(tmp_path, monkeypatch, "YES")
++    steps = rig.kinds("L5_BTC5M_STEP")
++    assert steps and not calls
++    assert all(s["action_eval"] is None for s in steps)
++    assert all(set(KEYS) <= set(s) for s in steps)
++
++
++def _straddle_eval(monkeypatch):
++    """The campaign switches plus the straddle entry mode, so the executor
++    runs the evaluator on every step (the rig's straddle gate then holds
++    for want of measured rates, so it places nothing)."""
++    from src import l5_btc5m_execution as X
++    _configured(monkeypatch)
++    monkeypatch.setenv(X.ENTRY_MODE_ENV, "STRADDLE")
++    monkeypatch.setenv(X.STRADDLE_PRICE_ENV, "0.08")
++
++
++def test_a_failing_block_never_reaches_trading(tmp_path, monkeypatch):
++    """The compactor blowing up on every step changes no order and no other
++    STEP field; the line names the failure instead."""
++    _straddle_eval(monkeypatch)
++    off = _run(tmp_path / "off", monkeypatch, None)
++
++    def boom(_):
++        raise ZeroDivisionError
++    monkeypatch.setattr(RUN, "compact_action_eval", boom)
++    on = _run(tmp_path / "on", monkeypatch, "YES")
++    a, b = off.kinds("L5_BTC5M_STEP"), on.kinds("L5_BTC5M_STEP")
++    assert [_strip(x) for x in a] == [_strip(x) for x in b]
++    assert [(m.get("side"), str(m.get("price")), str(m.get("qty")))
++            for m in off.venue.sent] == [
++        (m.get("side"), str(m.get("price")), str(m.get("qty")))
++        for m in on.venue.sent]
++    assert b and all(x["action_eval"] == {"error": "ZeroDivisionError"}
++                     for x in b)
++
++
++def test_the_evaluator_reaches_every_step_line_compact(tmp_path, monkeypatch):
++    """Evaluator running (straddle mode, SHADOW): every STEP line carries
++    the compact verdict; every other field is the same as with the switch
++    off."""
++    _straddle_eval(monkeypatch)
++    off = _run(tmp_path / "off", monkeypatch, None)
++    on = _run(tmp_path / "on", monkeypatch, "YES")
++    a, b = off.kinds("L5_BTC5M_STEP"), on.kinds("L5_BTC5M_STEP")
++    assert [_strip(x) for x in a] == [_strip(x) for x in b]
++    assert b and all(x["action_eval"]["v"] == 1 for x in b)
++    for x in b:
++        e = x["action_eval"]
++        assert {"best", "best_guarantee", "lock_growing", "top",
++                "hard_blocked_guarantee", "fair", "n_candidates"} <= set(e)
++        assert x["no_avg_down_arm"]["arm"] in ("G", "C")
++        assert x["lock_grow"]["on"] is True
++        line = json.dumps(x, sort_keys=True, default=str)
++        assert len(json.dumps(e, sort_keys=True)) < 2500
++        assert len(line) < 8000
++
++
+ def test_yes_changes_no_decision(tmp_path, monkeypatch):
+     """Same scripted window with the switch off and on: the same orders are
+     placed, cancelled and filled at the same steps, and every STEP field
+@@ -128,6 +337,10 @@ def test_configured_campaign_yes_logs_the_blocks_and_changes_nothing(
+             for m in off.venue.sent] == [
+         (m.get("side"), str(m.get("price")), str(m.get("qty")))
+         for m in on.venue.sent]
+-    ev = [s["action_eval"] for s in b if "action_eval" in s]
++    assert all(set(KEYS) <= set(s) for s in b)
++    #: this rig's default entry mode never reaches the evaluator, so the
++    #: blocks are null here (see the straddle tests for populated ones)
++    ev = [s["action_eval"] for s in b if s["action_eval"] is not None]
+     for e in ev:
+-        assert isinstance(e, dict) and "best" in e or "error" in e or "why" in e
++        assert e["v"] == 1 and ("best" in e or "error" in e or "why" in e)
++        json.dumps(e, allow_nan=False)
+-- 
+2.43.0
+

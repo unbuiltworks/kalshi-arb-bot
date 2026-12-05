@@ -1,0 +1,16 @@
+## git bundle verify (in a repo holding 8f2cbe6f6)
+/home/user/kalshi-arb-bot/reports/evidence/step_log_eval_20261205/l5-btc5m-next_8f2cbe6f6..6cb21dc63.bundle is okay
+The bundle contains this ref:
+6cb21dc6350e0f89b3b85d67e0492106e63832b5 refs/heads/l5-btc5m-next
+The bundle requires this ref:
+8f2cbe6f6cdef6fc638e4ee043033ca6aa872499 
+The bundle uses this hash algorithm: sha1
+
+## restore into a fresh repo holding 8f2cbe6f6 (fetched from local branch l5-btc5m-no-avg-down)
+base: 8f2cbe6f6cdef6fc638e4ee043033ca6aa872499
+restored tip: 6cb21dc6350e0f89b3b85d67e0492106e63832b5
+restored tree equals l5-btc5m-next tree: YES
+commits: 6cb21dc6 BTC5m STEP_LOG_EVAL: compact action_eval (schema v1), null when unreported, never raises;68d9da41 BTC5m runner: L5_BTC5M_STEP_LOG_EVAL=YES puts action_eval / no_avg_down_arm / lock_grow on the STEP line (default off, report only);
+sha256 bundle: 0b13cd64f9bbfc614a686f5db38ce975b2139104b366df067225856132ff2c08
+sha256 patch: 0535f2e61163425a402c04376718986bcec8d31fa4b56c027123db1cb4500b6f
+patch: git am onto 8f2cbe6f6 clean; tree equals tip: YES

@@ -1,0 +1,10 @@
+real STEP lines 1500z-1655z with a usable book: n=948
+STEP line bytes, as logged today (flag off)          : p50 2267 p90 2540 p99 2875 max 3189
+STEP line bytes, 68d9da418 form (full action_eval)   : p50 5467 p90 5883 p99 6563 max 6906
+STEP line bytes, compact (this branch, flag YES)     : p50 3453 p90 3844 p99 4187 max 4536
+added bytes, compact                                 : p50 1353 p90 1403 p99 1773 max 1804
+per window (sum over STEP lines) KB: off 87.7 | full 208.8 | compact 135.1
+step_log_eval_fields() ms                            : p50 0.076 p90 0.106 p99 0.148 max 0.804
+STEP json.dumps ms flag off                          : p50 0.022 p90 0.029 p99 0.047 max 0.072
+STEP json.dumps ms flag YES (compact blocks)         : p50 0.045 p90 0.062 p99 0.089 max 0.312
+added logging ms (fields + extra serialisation)      : p50 0.100 p90 0.137 p99 0.203 max 0.843

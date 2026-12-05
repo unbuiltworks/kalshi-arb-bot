@@ -14,7 +14,7 @@ Large results are saved to a tool-results file. Pass that file to the monitor; n
 
 | Pull | `filter` (exact) | Time range | `limit` |
 |---|---|---|---|
-| A. STEPs + window close (per window) | `"L5_BTC5M_STEP" OR "L5_BTC5M_CLOSE"` | `HH:MM:00Z` to `HH:MM+5:30Z` for one window (about 55 STEPs, ~3–4 KB each) | 80 |
+| A. STEPs + window close (per window) | `"L5_BTC5M_STEP" OR "L5_BTC5M_CLOSE"` | `HH:MM:00Z` to `HH:MM+5:30Z` for one window (about 55 STEPs, ~2–3 KB each; ~1.5 KB more with `L5_BTC5M_STEP_LOG_EVAL=YES` and the evaluator on) | 80 |
 | B. Settlement + capital (whole campaign so far) | `"L5_BTC5M_MIDWINDOW_SETTLEMENT" OR "L5_BTC5M_PERSISTENT_WINDOW" OR "L5_BTC5M_SETTLEMENT_RECOVERY"` | campaign start to now | 100 |
 | C. Safety events (whole campaign so far) | `"L5_BTC5M_BLOCKED" OR "L5_BTC5M_PERSISTENT_HALTED" OR "L5_BTC5M_CAMPAIGN_ENDED"` | campaign start to now | 50 |
 | D. Optional, per window: post-only rejections and taker count | `"L5_BTC5M_SESSION_REPORT"` | `HH:MM+5:00Z` to `HH:MM+5:30Z` | 1 |
@@ -45,7 +45,7 @@ Options:
 - `--json out.json` writes the per-window table.
 - `--cash-confirmed` switches the P&L label from SETTLED to REALIZED. Pass it **only** after the close reconciliation confirms cash.
 
-The monitor imports `src/l5_action_value.py` from `--worktree` with bytecode writing disabled, so it writes nothing into the release worktree. `--no-eval` skips the evaluator.
+The monitor imports `src/l5_action_value.py` from `--worktree` with bytecode writing disabled, so it writes nothing into the release worktree. `--no-eval` skips the replay; evaluator verdicts logged on the STEP lines are still used (section 4).
 
 Validation run on the completed 1500z–1655z lock-and-grow A/B:
 
@@ -79,8 +79,8 @@ Run in `--arms navd` mode on that guard-less data, the monitor flags `GUARD_BLOC
 | `ovcapQ` | completion quantity above the 0.96 cap; the cost of completions above $1 is printed per arm | fill-time |
 | `mvThru`, `mvProf` | missed: the side's ask at STEP k+1 ≤ its bid at STEP k, with no working buy on that side after STEP k. `mvProf` counts those where a clip at that bid would have raised the guarantee or completed at ≤ 0.96. The forgone guarantee assumes a fill at that bid, ignoring queue position. | MODELED |
 | `rej` | post-only placements the venue REJECTED (book crossed in flight). Needs pull D. | venue |
-| `evAgr` | steps where the replayed evaluator's best-EV action agrees with the controller (buy on the same side, or hold and nothing placed) / steps evaluated | REPLAYED |
-| `missG` | steps where the evaluator's best guarantee-raising buy (EV ≥ 0) was on a side where nothing was placed | REPLAYED |
+| `evAgr` | steps where the evaluator's best-EV action agrees with the controller (buy on the same side, or hold and nothing placed) / steps evaluated | LOGGED when the STEP carries `action_eval`, else REPLAYED |
+| `missG` | steps where the evaluator's best guarantee-raising buy (EV ≥ 0) was on a side where nothing was placed | LOGGED, else REPLAYED |
 | `guard` | withheld/trimmed/cancelled counts from `sizing.no_avg_down`. That block is logged only while the guard is on, i.e. in G windows. | logged |
 | `H3q` | averaging-down extending contracts, mirroring the frozen `navd_ab_eval.py` H3. Anchor = our last same-side fill before the order was placed; price < anchor − 0.005; non-completing part only; orders placed by a `RECOVERY_MAKER` step excluded. Pass ≤ 0.01 in G. **The frozen script is authoritative at close.** | fill-time |
 | `pairPnL`, `resPnL` | matched-pair P&L `min(qU,qD) × (1 − avgU − avgD)`; residual `excess × (won − avg heavy)`. Only after settlement. The winner comes from `SETTLEMENT_RECOVERY.up_won`, or is inferred from settled P&L against the two payoffs (balanced windows need none). | SETTLED |
@@ -96,14 +96,50 @@ Safety lines:
 - `CONTROLLER_ERROR`, halts, BLOCKED reasons, and unreadable settlements are reported under EVENTS.
 - Lock-breach mirror: a non-recovery fill that lowered a guarantee already ≥ $0.01. The frozen O6 checker is authoritative.
 
-## 4. The evaluator is REPLAYED: inputs not in the STEP log, and how they are approximated
+## 4. The evaluator: LOGGED when the STEP carries it, else REPLAYED
+
+### LOGGED (contemporaneous)
+
+On a release containing `l5-btc5m-next` (`68d9da418` + `6cb21dc63`), `L5_BTC5M_STEP_LOG_EVAL=YES` puts three keys on every STEP line:
+- `action_eval`: the evaluator's verdict for that step, compact (schema `"v": 1`). It is non-null only with `L5_BTC5M_ACTION_EVAL=SHADOW` and in the straddle path. Null means the executor did not evaluate that step, e.g. because the evaluator is off. `{"error": ...}` means the evaluator or the log block failed; orders are never affected.
+- `no_avg_down_arm`: `{mode, arm, on, tol, window_index}`, or null when the guard is off.
+- `lock_grow`: `{mode, arm, on, window_index, min_usd, dip_usd}`, or null when lock-and-grow is off.
+
+When `action_eval` is present and not an error, the monitor uses it and counts the step as `logged`. It replays the same step as well (unless `--no-eval`) and prints:
+
+```
+logged vs replayed evaluator (same STEP): agree n/N = x%; differing fields {...}
+```
+
+The comparison covers `why`, the best action and the best guarantee (kind, side, price, qty, EV within 1e-6, expected guarantee change), and the hard-blocked guarantee counts. On live data, a difference measures the replay's approximations (table below): inventory, working orders, the floor and the anchors as rebuilt from the log. It does not mean the evaluator was wrong. `--detail` prints the differing fields per window.
+
+The arm also comes from the logged block: `no_avg_down_arm.arm` for `--arms navd`, `lock_grow.arm` for `--arms lockgrow`. `lock_grow.on` and `no_avg_down_arm.on` set the replay's lock-preserve floor and guard anchors. Without the blocks, the arm comes from the slug and the lock mode from `--lock-grow`. A logged arm that differs from the slug's is printed (`arm source: ...; logged arm differs from slug in [...]`).
+
+Both the compact form and the executor's full form (`68d9da418` alone) are read. Compact candidate keys: `px`, `qty`, `ev`, `pf` (fill probability), `worst_after`, `src` = value by source `{trade, reward, rebate, cont, naive}`, `risk` = risk if filled `{d_guar, guar_after, exp_d_guar, d_es, d_var, capital, d_unm}`, `hard` / `static` blocks, and `chosen_for` (risk tie-break). Rows in `top` carry only `ev` and `d_guar`. The report is `reports/l5_btc5m_step_log_eval_20261205.md`.
+
+Check on a synthetic fixture (two scripted windows, logged verdicts computed from the true state):
+
+```bash
+python3 -I scripts/l5_btc5m_eval/live/test_campaign_monitor_logged_eval.py --worktree /home/user/wt-next   # compact form
+python3 -I scripts/l5_btc5m_eval/live/test_campaign_monitor_logged_eval.py --worktree /home/user/wt-navd   # full form
+```
+
+Each prints ALL PASS. It checks that:
+- logged steps are used as LOGGED, and logged vs replayed agree 19/19;
+- stripping the blocks gives the same agreement figures when REPLAYED;
+- null and error blocks fall back to REPLAYED;
+- a perturbed verdict is reported by field;
+- the logged arm is used, and a contradicting arm is reported;
+- `--no-eval` still uses LOGGED.
+
+It also runs under pytest with `L5_BTC5M_EVAL_WORKTREE=<worktree>`.
+
+### REPLAYED (release 8f2cbe6f6, or the switch off)
 
 Release 8f2cbe6f6 computes `action_eval` (when `L5_BTC5M_ACTION_EVAL=SHADOW`) but the runner's STEP log does not include it (`src/l5_btc5m_runner.py`, the `L5_BTC5M_STEP` dict). Neither does it log `no_avg_down_arm` or `lock_grow`. The monitor therefore recomputes `AV.evaluate` per STEP with the live defaults:
 - the default value model;
 - hard limits side $0.30, unmatched $0.10, window loss $0.20;
 - static pair cap 0.96, no cutoff.
-
-If a STEP ever carries `action_eval`, the logged one is used and counted as `logged`.
 
 | Input to `evaluate` (and to `decide`) | In the STEP log? | Approximation |
 |---|---|---|
@@ -121,10 +157,10 @@ If a STEP ever carries `action_eval`, the logged one is used and counted as `log
 - Under the default no-edge model a maker buy has EV 0 and a taker buy has negative EV, so the best-EV action is almost always HOLD. "Agreement" then mostly measures how often the controller placed nothing, and the EV gap is about 0 by construction.
 - The informative comparison is the best-guarantee line: how often the evaluator's guarantee-raising buy was offered, and how often the controller placed that side.
 
-A runner change that logs the compact `action_eval` (default off) would remove this approximation.
+`L5_BTC5M_STEP_LOG_EVAL=YES` (above) removes this approximation for every step it logs.
 
 ## 5. Related tools
 
 - `postonly_rejections.py` gives the cause of each venue post-only rejection, the latency source, and the one-tick-back / own-price counterfactuals (MODELED). It needs STEP and SESSION_REPORT lines. Report: `reports/l5_btc5m_postonly_rejections_20261205.md`.
 - `reject_holdoff_test.py` is the pre-registered post-reject hold-off test. It FAILS.
-- On a release containing `l5-btc5m-next` `68d9da418`, `L5_BTC5M_STEP_LOG_EVAL=YES` puts `action_eval` on every STEP line. The monitor then uses the logged evaluator, counted as `logged`, instead of replaying it.
+- `test_campaign_monitor_logged_eval.py` is the LOGGED-vs-REPLAYED fixture check (section 4).

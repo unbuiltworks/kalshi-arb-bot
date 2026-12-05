@@ -8,7 +8,7 @@ the exact filters.
 For each window and arm it reports:
   ACQUIRED   fills that improved the guaranteed min(UP,DOWN) payoff (`d_guar > 0`), or completed a
              pair at locked pair cost <= 0.96. Count, qty and the guarantee added.
-  MISSED     (a) STEPs where the REPLAYED evaluator's best action was a buy (or its best-guarantee
+  MISSED     (a) STEPs where the evaluator's (LOGGED, else REPLAYED) best action was a buy (or its best-guarantee
              buy existed) on a side where the controller placed nothing that step;
              (b) book moves through our price with no resting order: the side's ask at STEP k+1 is
              at or below its bid at STEP k, with no working buy on that side after STEP k. These are
@@ -21,9 +21,15 @@ For each window and arm it reports:
   PAIR/RES   matched-pair P&L, residual P&L, win-win growth (rises in the guarantee while it is >= 0),
              final guarantee. Only after settlement.
   EVAL       evaluator recommendation vs the actual decision: agreement rate, and the value gap where
-             they differ (MODELED). The release (8f2cbe6f6) does not log `action_eval`, so it is
-             REPLAYED from STEP state with src/l5_action_value.py from --worktree. If a STEP does carry
-             `action_eval`, the logged one is used and counted separately.
+             they differ (MODELED). When a STEP carries `action_eval` (a release with
+             L5_BTC5M_STEP_LOG_EVAL=YES and L5_BTC5M_ACTION_EVAL=SHADOW) the CONTEMPORANEOUS verdict is
+             used, labelled LOGGED; it is also replayed, and logged-vs-replayed agreement is reported
+             (the check that the offline reconstruction is faithful). Only when it is absent (release
+             8f2cbe6f6, the switch off, or a null/errored block) is it REPLAYED from STEP state with
+             src/l5_action_value.py from --worktree. Both the compact logged form (schema v1) and the
+             executor's full form are read.
+  ARM        from the logged `no_avg_down_arm` / `lock_grow` blocks when present (LOGGED), else from
+             the slug (SLUG); a logged arm that differs from the slug's is reported.
   GUARD      G windows: steps where `sizing.no_avg_down` withheld, trimmed or cancelled orders. Also
              arm integrity (present in G, absent in C) and an H3 mirror: averaging-down extending
              contracts, by the frozen navd_ab_eval.py definition (tick 0.005, recovery excluded).
@@ -35,6 +41,7 @@ reconciliation). Open windows are OPEN.
 
 usage: python3 -I campaign_monitor.py [--arms navd|lockgrow] [--lock-grow YES|ALTERNATE|OFF]
            [--first HHMMz] [--last HHMMz] [--date YYYY-MM-DD] [--worktree PATH] [--no-eval]
+           (--no-eval: no replay; LOGGED evaluator verdicts are still used)
            [--cash-confirmed] [--save-merged OUT.jsonl.gz] [--json OUT.json] [--detail] FILE [FILE...]
 """
 from __future__ import annotations
@@ -165,6 +172,59 @@ def ci95(xs):
     m = sum(xs) / n
     sd = math.sqrt(sum((x - m) ** 2 for x in xs) / (n - 1))
     return (m - 1.96 * sd / math.sqrt(n), m + 1.96 * sd / math.sqrt(n))
+
+
+# ------------------------------------------------------------------ evaluator verdicts
+def ev_cand(c):
+    """one evaluator candidate in a common shape, from the compact logged form (schema v1: px, risk.exp_d_guar,
+    top rows with d_guar), the executor's full form or a replay (price, risk_if_filled.*)"""
+    if not isinstance(c, dict):
+        return None
+    if isinstance(c.get('risk'), dict):
+        r = c['risk']
+        edg, dg = r.get('exp_d_guar'), r.get('d_guar')
+    else:
+        r = c.get('risk_if_filled') if isinstance(c.get('risk_if_filled'), dict) else {}
+        edg, dg = r.get('expected_d_guaranteed'), r.get('d_guaranteed', c.get('d_guar'))
+    return dict(kind=c.get('kind'), side=c.get('side'), px=dd(c.get('px', c.get('price'))), qty=dd(c.get('qty')),
+                ev=dd(c.get('ev')), exp_d_guar=dd(edg), d_guar=dd(dg), chosen_for=c.get('chosen_for'))
+
+
+def ev_norm(o):
+    """an evaluator verdict (logged or replayed) in the common shape, or None when unusable"""
+    if not isinstance(o, dict):
+        return None
+    return dict(why=o.get('why'), error=o.get('error'), best=ev_cand(o.get('best')),
+                best_guarantee=ev_cand(o.get('best_guarantee')), lock_growing=ev_cand(o.get('lock_growing')),
+                hard_blocked_guarantee={str(k): int(v) for k, v in (o.get('hard_blocked_guarantee') or {}).items()},
+                n_positive=o.get('n_positive'))
+
+
+EV_TOL = D('0.000001')
+
+
+def ev_diff(x, y):
+    """the fields on which two normalised verdicts disagree ([] = agree): why, the best action and the best
+    guarantee (kind, side, price, qty, EV, expected guarantee change), hard-blocked guarantee counts"""
+    out = []
+    if x['why'] != y['why']:
+        out.append('why')
+    for k in ('best', 'best_guarantee'):
+        a_, b_ = x[k], y[k]
+        if (a_ is None) != (b_ is None):
+            out.append(k)
+            continue
+        if a_ is None:
+            continue
+        for f in ('kind', 'side', 'px', 'qty'):
+            if a_[f] != b_[f]:
+                out.append(k + '.' + f)
+        for f in ('ev', 'exp_d_guar'):
+            if (a_[f] is None) != (b_[f] is None) or (a_[f] is not None and abs(a_[f] - b_[f]) > EV_TOL):
+                out.append(k + '.' + f)
+    if x['hard_blocked_guarantee'] != y['hard_blocked_guarantee']:
+        out.append('hard_blocked_guarantee')
+    return out
 
 
 class W:
@@ -299,6 +359,7 @@ def run(rows, a):
                                 last=dict(w.last_fill_px), g_before=g_before,
                                 clip=dd((j.get('entry') or {}).get('qty')),
                                 sizing=j.get('sizing') or {}, logged_eval=j.get('action_eval'),
+                                logged_navd=j.get('no_avg_down_arm'), logged_lg=j.get('lock_grow'),
                                 halted=j.get('halted_reason'), p_up=j.get('p_up')))
             if j.get('action') == 'CONTROLLER_ERROR':
                 misc['CONTROLLER_ERROR'] += 1
@@ -351,10 +412,26 @@ def run(rows, a):
 def analyse(Wd, settle_events, AV, a):
     out = collections.OrderedDict()
     for mk, w in Wd.items():
-        arm = arm_of(mk, a.arms)
-        lock_on = (a.lock_grow == 'YES') or (a.lock_grow == 'ALTERNATE' and arm_of(mk, 'lockgrow') == 'B')
-        guard_on = a.arms == 'navd' and arm == 'G'
-        r = dict(window=mk[-5:], arm=arm, steps=len(w.steps), fills=len(w.fills))
+        # ---------------- ARM: logged blocks when present, else the slug
+        slug_arm = arm_of(mk, a.arms)
+        akey = 'logged_navd' if a.arms == 'navd' else 'logged_lg'
+        larms = {s0[akey].get('arm') for s0 in w.steps if isinstance(s0.get(akey), dict) and s0[akey].get('arm')}
+        if len(larms) == 1:
+            arm, arm_src = larms.pop(), 'LOGGED'
+        else:
+            arm, arm_src = slug_arm, ('LOGGED_INCONSISTENT' if larms else 'SLUG')
+        lg_on = {bool(s0['logged_lg'].get('on')) for s0 in w.steps if isinstance(s0.get('logged_lg'), dict)}
+        nv_on = {bool(s0['logged_navd'].get('on')) for s0 in w.steps if isinstance(s0.get('logged_navd'), dict)}
+        if len(lg_on) == 1:
+            lock_on = lg_on.pop()
+        else:
+            lock_on = (a.lock_grow == 'YES') or (a.lock_grow == 'ALTERNATE' and arm_of(mk, 'lockgrow') == 'B')
+        if len(nv_on) == 1:
+            guard_on = a.arms == 'navd' and nv_on.pop()
+        else:
+            guard_on = a.arms == 'navd' and arm == 'G'
+        r = dict(window=mk[-5:], arm=arm, steps=len(w.steps), fills=len(w.fills), arm_src=arm_src,
+                 arm_slug=slug_arm)
         # ---------------- ACQUIRED
         prof = [f for f in w.fills if f['d_guar'] > EPS or (f['pair_cost'] is not None and f['pair_cost'] <= PAIR_CAP)]
         r['acq_fills'] = len(prof)
@@ -418,62 +495,77 @@ def analyse(Wd, settle_events, AV, a):
         r['rejected_postonly'] = (w.report or {}).get('rejected')
         r['submitted'] = (w.report or {}).get('submitted')
         r['taker_fills'] = (w.report or {}).get('taker')
-        # ---------------- EVAL (REPLAYED, or LOGGED when the STEP carries action_eval)
+        # ---------------- EVAL: LOGGED (contemporaneous) when the STEP carries action_eval, else REPLAYED
         ev = collections.Counter()
         gap = Z
         ggap = Z
-        if AV is not None:
-            for s0 in sts:
-                if s0['bid'] is None or s0['ask'] is None:
-                    continue
+        lr_diffs = collections.Counter()
+        for s0 in sts:
+            lo_ = s0.get('logged_eval')
+            logged = ev_norm(lo_) if isinstance(lo_, dict) and not lo_.get('error') else None
+            if isinstance(lo_, dict) and lo_.get('error'):
+                ev['logged_error:' + str(lo_['error'])] += 1
+            rep_ = None
+            if AV is not None and s0['bid'] is not None and s0['ask'] is not None:
                 anchors = ({x: str(v) for x, v in s0['last'].items()} if guard_on else None)
                 work = [{'side': o['side'], 'price': o['price'], 'qty': o['qty']}
                         for o in working_at(w, s0['ts'])][-8:]
-                if s0['logged_eval']:
-                    o_ = s0['logged_eval']
-                    ev['logged'] += 1
+                try:
+                    rep_ = ev_norm(AV.evaluate(
+                        inv={x: (s0['inv'][x][0], s0['inv'][x][1]) for x in SIDES},
+                        book={'bid': str(s0['bid']), 'ask': str(s0['ask']),
+                              'bid_shares': str(s0['bid_sh'] or 0), 'ask_shares': str(s0['ask_sh'] or 0)},
+                        working=work, t=s0['t'], limits=LIM,
+                        static={'pair_cap': PAIR_CAP, 'floor': floor_of(s0['inv'], lock_on),
+                                'anchors': anchors, 'cutoff_s': None, 'clip': s0['clip']}))
+                except Exception as exc:          # noqa: BLE001
+                    ev['error:' + type(exc).__name__] += 1
+            if logged is not None:
+                o_ = logged
+                ev['logged'] += 1
+                if rep_ is not None:
+                    d_ = ev_diff(logged, rep_)
+                    ev['logged_vs_replayed_agree' if not d_ else 'logged_vs_replayed_differ'] += 1
+                    lr_diffs.update(d_)
+            elif rep_ is not None:
+                o_ = rep_
+                ev['replayed'] += 1
+            else:
+                continue
+            if o_.get('why'):
+                ev['eval_why:' + o_['why']] += 1
+                continue
+            best = o_.get('best') or {}
+            bg = o_.get('best_guarantee')
+            placed_sides = {o['side'] for o in s0['placed'] if o['state'] != 'REJECTED'}
+            rec_buy = best.get('kind') in ('MAKER', 'TAKER')
+            ev['steps'] += 1
+            if rec_buy:
+                ev['rec_buy'] += 1
+                agree = best.get('side') in placed_sides
+            else:
+                ev['rec_hold'] += 1
+                agree = not placed_sides
+            ev['agree' if agree else 'differ'] += 1
+            if not agree:
+                # value gap (MODELED): best EV minus the EV of what was placed (maker EV is 0 under
+                # the default no-edge model, taker EV is fair - price - fee)
+                gap += dd(best.get('ev') or 0) or Z
+            # missed (a): a guarantee-raising buy at EV >= 0 on a side where nothing was placed
+            if bg:
+                ev['rec_guarantee_buy'] += 1
+                if bg.get('side') in placed_sides:
+                    ev['guarantee_buy_agree'] += 1
                 else:
-                    try:
-                        o_ = AV.evaluate(inv={x: (s0['inv'][x][0], s0['inv'][x][1]) for x in SIDES},
-                                         book={'bid': str(s0['bid']), 'ask': str(s0['ask']),
-                                               'bid_shares': str(s0['bid_sh'] or 0), 'ask_shares': str(s0['ask_sh'] or 0)},
-                                         working=work, t=s0['t'], limits=LIM,
-                                         static={'pair_cap': PAIR_CAP, 'floor': floor_of(s0['inv'], lock_on),
-                                                 'anchors': anchors, 'cutoff_s': None, 'clip': s0['clip']})
-                        ev['replayed'] += 1
-                    except Exception as exc:          # noqa: BLE001
-                        ev['error:' + type(exc).__name__] += 1
-                        continue
-                if o_.get('why'):
-                    ev['eval_why:' + o_['why']] += 1
-                    continue
-                best = o_.get('best') or {}
-                bg = o_.get('best_guarantee')
-                placed_sides = {o['side'] for o in s0['placed'] if o['state'] != 'REJECTED'}
-                rec_buy = best.get('kind') in ('MAKER', 'TAKER')
-                ev['steps'] += 1
-                if rec_buy:
-                    ev['rec_buy'] += 1
-                    agree = best.get('side') in placed_sides
-                else:
-                    ev['rec_hold'] += 1
-                    agree = not placed_sides
-                ev['agree' if agree else 'differ'] += 1
-                if not agree:
-                    # value gap (MODELED): best EV minus the EV of what was placed (maker EV is 0 under
-                    # the default no-edge model, taker EV is fair - price - fee)
-                    gap += dd(best.get('ev') or 0) or Z
-                # missed (a): a guarantee-raising buy at EV >= 0 on a side where nothing was placed
-                if bg:
-                    ev['rec_guarantee_buy'] += 1
-                    if bg.get('side') in placed_sides:
-                        ev['guarantee_buy_agree'] += 1
-                    else:
-                        ev['missed_guarantee_buy'] += 1
-                        ggap += dd((bg.get('risk_if_filled') or {}).get('expected_d_guaranteed') or 0) or Z
-                if rec_buy and best.get('side') not in placed_sides:
-                    ev['missed_best_buy'] += 1
+                    ev['missed_guarantee_buy'] += 1
+                    ggap += bg.get('exp_d_guar') or Z
+            if rec_buy and best.get('side') not in placed_sides:
+                ev['missed_best_buy'] += 1
         r['eval'] = dict(ev)
+        r['eval_source'] = ('LOGGED' if ev['logged'] and not ev['replayed'] else
+                            'REPLAYED' if ev['replayed'] and not ev['logged'] else
+                            'LOGGED+REPLAYED' if ev['logged'] else '-')
+        r['logged_vs_replayed_diff_fields'] = dict(lr_diffs)
         r['eval_value_gap_MODELED'] = gap
         r['eval_missed_guarantee_MODELED'] = ggap
         # ---------------- GUARD
@@ -594,6 +686,10 @@ def report(out, misc, settle_events, a):
             print('        H3 rows (side, price, anchor, extq):', r['h3_rows'])
         if a.detail and r.get('arm_integrity') not in (None, 'OK'):
             print('        ARM INTEGRITY:', r['arm_integrity'])
+        if r['arm_src'] != 'SLUG' and (a.detail or r['arm'] != r['arm_slug'] or r['arm_src'] != 'LOGGED'):
+            print('        ARM %s %s (slug says %s)' % (r['arm_src'], r['arm'], r['arm_slug']))
+        if a.detail and r['logged_vs_replayed_diff_fields']:
+            print('        logged vs replayed evaluator differ on:', r['logged_vs_replayed_diff_fields'])
     arms = sorted({r['arm'] for r in out.values()})
     print()
     print('BY ARM')
@@ -635,13 +731,31 @@ def report(out, misc, settle_events, a):
                                           sum(r['submitted'] or 0 for r in rs))) if hasrep else 'n/a (no SESSION_REPORT)',
                  nmg, fmt(S('eval_missed_guarantee_MODELED') / nmg if nmg else None, 5)))
         if e.get('steps'):
+            src_ = ('LOGGED' if e.get('logged') and not e.get('replayed') else
+                    'REPLAYED' if not e.get('logged') else 'LOGGED+REPLAYED')
             print('   evaluator (%s; %d replayed, %d logged): best-EV action buy %d / hold %d; agreement %d/%d = %.1f%%; '
                   'EV gap where they differ %s (MODELED, default no-edge model) | best-guarantee buy offered on %d steps, '
                   'controller placed that side on %d'
-                  % ('REPLAYED' if not e.get('logged') else 'LOGGED+REPLAYED', e.get('replayed', 0), e.get('logged', 0),
+                  % (src_, e.get('replayed', 0), e.get('logged', 0),
                      e.get('rec_buy', 0), e.get('rec_hold', 0), e.get('agree', 0), e['steps'],
                      100.0 * e.get('agree', 0) / e['steps'], fmt(S('eval_value_gap_MODELED')),
                      e.get('rec_guarantee_buy', 0), e.get('guarantee_buy_agree', 0)))
+        if e.get('logged'):
+            nc = e.get('logged_vs_replayed_agree', 0) + e.get('logged_vs_replayed_differ', 0)
+            df = collections.Counter()
+            for r in rs:
+                df.update(r['logged_vs_replayed_diff_fields'])
+            print('   logged vs replayed evaluator (same STEP): agree %d/%d%s%s'
+                  % (e.get('logged_vs_replayed_agree', 0), nc,
+                     (' = %.1f%%' % (100.0 * e.get('logged_vs_replayed_agree', 0) / nc)) if nc else ' (no replay)',
+                     ('; differing fields %s' % dict(df.most_common(8))) if df else ''))
+        lerr = {k: v for k, v in e.items() if k.startswith('logged_error:')}
+        if lerr:
+            print('   logged evaluator blocks with an error (REPLAYED instead): %s' % lerr)
+        asrc = collections.Counter(r['arm_src'] for r in rs)
+        if set(asrc) != {'SLUG'}:
+            mism = [r['window'] for r in rs if r['arm_src'] == 'LOGGED' and r['arm'] != r['arm_slug']]
+            print('   arm source: %s%s' % (dict(asrc), ('; logged arm differs from slug in %s' % mism) if mism else ''))
         if a.arms == 'navd':
             bad = [r['window'] + ':' + r['arm_integrity'] for r in rs if r.get('arm_integrity') not in (None, 'OK')]
             h3 = S('h3_avg_down_q')
