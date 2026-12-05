@@ -1,0 +1,4 @@
+queue arithmetic unit checks: PASS
+delta adapter reproduces snapshot books: PASS (24 markets)
+synthetic benign: verdict GO (expected GO); FRONT mo60 +0.96 [+0.94, +0.98] (n 2380, mk 24); SURVIVED share 0.11
+synthetic toxic : verdict NO-GO (expected NO-GO); FRONT mo60 -0.53 [-0.70, -0.35] (n 1676, mk 24); SURVIVED share 0.01

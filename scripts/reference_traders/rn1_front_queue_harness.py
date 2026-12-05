@@ -396,9 +396,10 @@ def report(S, a, label):
 
 # ---------------------------------------------------------------- synthetic known-answer test
 def synth(out_dir, toxic, seed, n_mk=24, dur=1800):
-    """A book whose value V moves +-1 tick at random (benign) or, in the toxic version, 2 ticks against every
-    taker print 1 s later with probability 0.85 (informed flow). Benign => bid fills gain about the half
-    spread (GO); toxic => bid fills lose about 1.2c (NO-GO)."""
+    """Book bid = V - 2 ticks, ask = V + 2 ticks (mid V). V moves +-1 tick at random (a martingale). Benign: taker
+    prints are uninformed, so a FRONT_IMPROVE bid at V - 1 tick is filled by sellers and marks out at about
+    +1 tick (GO). Toxic: 1 s after each print V moves 2 ticks against the taker's counterparty with probability
+    0.85 (informed flow), so the same fills mark out at about 1 - 1.7 = -0.7 tick (NO-GO)."""
     rng = random.Random(seed)
     os.makedirs(out_dir, exist_ok=True)
     bf, tf, st = (os.path.join(out_dir, x) for x in ("books.jsonl", "trades.jsonl", "settle.json"))
@@ -418,8 +419,7 @@ def synth(out_dir, toxic, seed, n_mk=24, dur=1800):
                 if rng.random() < 0.04:
                     V += rng.choice((-1, 1))
                 V = min(max(V, 12), 88)
-                spread = 2 if rng.random() < 0.3 else 1
-                bid, ask = V - 1, V - 1 + spread
+                bid, ask = V - 2, V + 2
                 bids = [[round((bid - k) * TICK, 2), sizes.setdefault(("b", bid - k), rng.randint(20, 200))] for k in range(3)]
                 asks = [[round((ask + k) * TICK, 2), sizes.setdefault(("a", ask + k), rng.randint(20, 200))] for k in range(3)]
                 for lv in bids + asks:                       # random cancels / adds
@@ -461,6 +461,30 @@ def unit_queue():
     return "queue arithmetic unit checks: PASS"
 
 
+def unit_deltas(snap_fn, out_fn):
+    """Folding absolute-size level deltas must reproduce the snapshot book states exactly."""
+    B = load_books(snap_fn, "snapshot")
+    with open(out_fn, "w") as fh:
+        for slug, states in B.items():
+            prev = ({}, {})
+            for t, b, a in states:
+                for k, (lv, old) in enumerate(((dict(b), prev[0]), (dict(a), prev[1]))):
+                    side = "bid" if k == 0 else "ask"
+                    for px in set(lv) | set(old):
+                        if lv.get(px, 0.0) != old.get(px, 0.0):
+                            fh.write(json.dumps({"t": t, "slug": slug, "side": side, "px": px,
+                                                 "size": lv.get(px, 0.0)}) + "\n")
+                prev = (dict(b), dict(a))
+    D = load_books(out_fn, "deltas")
+    for slug, states in B.items():
+        got = D[slug]
+        idx = {x[0]: x for x in states}
+        assert all(idx.get(g[0]) == g for g in got), slug          # every folded state equals the snapshot
+        changed = [x for i, x in enumerate(states) if i == 0 or x[1:] != states[i - 1][1:]]
+        assert [g[0] for g in got] == [x[0] for x in changed], slug  # one state per change, none missing
+    return f"delta adapter reproduces snapshot books: PASS ({len(B)} markets)"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--books")
@@ -483,6 +507,8 @@ def main():
         for toxic, want in ((False, "GO"), (True, "NO-GO")):
             d = os.path.join(a.selftest, "toxic" if toxic else "benign")
             bf, tf, sf = synth(d, toxic, seed=5 + toxic)
+            if not toxic:
+                msgs.append(unit_deltas(bf, os.path.join(d, "books_deltas.jsonl")))
             rows = run(load_books(bf, "snapshot"), load_trades(tf), load_settle(sf), a)
             S = summarise(rows, a)
             open(os.path.join(d, "front_queue_harness.md"), "w").write(report(S, a, f"synthetic {'toxic' if toxic else 'benign'}"))

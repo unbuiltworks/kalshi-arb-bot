@@ -352,7 +352,7 @@ def simulate(m, c, ff):
     """All round trips of config c in market m with fair function ff."""
     T, n = m["t"], len(m["t"])
     out = []
-    stats = {"attempts": 0, "miss": 0, "unfilled": 0, "occ_s": 0.0}
+    stats = {"attempts": 0, "miss": 0, "unfilled": 0, "occ_s": 0.0, "ev": []}
     i = 0
     while i < n:
         if not m["ok"][i]:
@@ -370,12 +370,14 @@ def simulate(m, c, ff):
         side, edge, lim, Q = sig
         fs = f if side == "YES" else 1 - f
         stats["attempts"] += 1
+        stats["ev"].append(t)
         Ys = m["Y"] if side == "YES" else 1 - m["Y"]
         cap = None
         if c["entry"] in ("T", "E"):
             j = first_at(m, i + 1, t + c["Lp"])
             if j is None or T[j] > t + m["latmax"] or not m["ok"][j]:
                 stats["miss"] += 1
+                stats["ev"][-1] = (t, "miss")
                 stats["occ_s"] += (T[j] - t) if j is not None else 0.0
                 i = (j if j is not None else n - 1) + 1
                 continue
@@ -384,6 +386,7 @@ def simulate(m, c, ff):
             cap = sum(q for p, q in asks_j if p <= lim + EPS)
             if sh <= EPS:
                 stats["miss"] += 1
+                stats["ev"][-1] = (t, "miss")
                 stats["occ_s"] += T[j] - t
                 i = j + 1
                 continue
@@ -409,6 +412,7 @@ def simulate(m, c, ff):
             sh, _ft, kend, left = maker_rest(m, k0, side, P, Q, c, stop_entry)
             if sh <= EPS:
                 stats["unfilled"] += 1
+                stats["ev"][-1] = (t, "unfilled")
                 stats["occ_s"] += T[kend] - t
                 i = kend + 1
                 continue
@@ -442,7 +446,7 @@ def simulate(m, c, ff):
                         if m["ok"][k]:
                             age = T[k] - t0
                             g = ff(m, T[k])
-                            bb = book(m, k, side)[0][0]
+                            bb = book(m, k, side)[0][0][0]
                             r = None if g is None else (g if side == "YES" else 1 - g) - bb
                             if (r is not None and r <= 0) or age >= 300 - EPS or \
                                     (age >= 30 - EPS and (r is None or r < 0.01 - EPS)):
