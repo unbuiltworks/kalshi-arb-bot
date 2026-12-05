@@ -1,0 +1,6 @@
+LOCKGROW arm_b=True recovery=True {'locked': 1656, 'at_M': 1388, 'breach': 0, 'rec_locked': 0, 'rec_sent': 0, 'win_M': 37, 'win_M_end_ge_M': 37, 'windows': 40}
+.LOCKGROW arm_b=False recovery=True {'locked': 1363, 'at_M': 807, 'breach': 0, 'rec_locked': 0, 'rec_sent': 0, 'win_M': 37, 'win_M_end_ge_M': 26, 'windows': 40}
+.LOCKGROW arm_b=True recovery=False {'locked': 1742, 'at_M': 1458, 'breach': 0, 'rec_locked': 0, 'rec_sent': 0, 'win_M': 39, 'win_M_end_ge_M': 39, 'windows': 40}
+.LOCKGROW arm_b=False recovery=False {'locked': 1437, 'at_M': 858, 'breach': 0, 'rec_locked': 0, 'rec_sent': 0, 'win_M': 39, 'win_M_end_ge_M': 28, 'windows': 40}
+.
+4 passed in 46.46s

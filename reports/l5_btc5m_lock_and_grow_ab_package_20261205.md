@@ -1,6 +1,134 @@
 # BTC5m lock-and-grow: evidence, controller change and 24-window A/B authorization package (2026-12-05)
 
-**Status:** prepared, not deployed, not armed. Nothing on Railway was changed.
+**Status:** prepared, not pushed, not deployed, not armed. Nothing on Railway was changed (read-only log reads only).
+
+## Release preparation, second pass (latest request)
+
+### Push: verified, and stopped on the stated condition
+
+- **Commit verified.** `3e261e46e2806c2b688f108a8feff71d7b2f524e` is a strict fast-forward of the lane's source branch.
+  - The remote `release/l5-btc5m-recovery-rc5` is at `7468d1866` (R1's deployed SHA, deployment `a74d9a66`).
+  - The candidate is 3 commits ahead: 6 files, +657 lines, every switch default OFF.
+- **Deploy trigger verified.** `l5-btc5m-live` (service `09271601…`) tracks `release/l5-btc5m-recovery-rc5` with auto-deploy on push.
+  - Its deploy history is a series of push-triggered builds.
+  - Dockerfile `deploy/l5_btc5m_live/Dockerfile`, start `python3 -u -m src.l5_5m_fleet`, restart policy NEVER.
+  - **A push therefore immediately builds and starts a new deployment of the money-capable lane.**
+- **Why it would come up disarmed.**
+  - Its envelope is expired; the current log reads `L5_BTC5M_RESIDENT_DISARMED {can_submit:false, reason:ENVELOPE_EXPIRED, stored_state:MONITOR}`.
+  - It would be constructed with no transport.
+- **The condition still applies.** The authorization said: if pushing would trigger a money-capable production deployment, stop and request separate authorization. The deployment would be disarmed, but it is still a production deployment of the money-capable lane, so **the push was not made.**
+- **The earlier text named the wrong branch.** It gave `claude/l5-btc5m-recovery-activation-checks-1796429500`; the lane's source branch is `release/l5-btc5m-recovery-rc5`.
+
+### Metrics requested (REPLAY of the real fill tape; 107 settled windows; M = $0.01 frozen)
+
+Script: `scripts/l5_btc5m_eval/lockgrow_metrics.py`. Output: `reports/evidence/lockgrow_20261205/lockgrow_metrics.txt`. Per window: `lockgrow_metrics_per_window.json.gz`.
+
+**How to read the replay.**
+- LIVE = every real fill. Its net reconciles exactly to the recorded settled P&L: −$0.1902 vs −$0.1902.
+- LG = lock-and-grow subset replay. It can only drop or truncate real fills; it never adds fills, so the extra growth lock-and-grow allows is not modelled.
+- Guarantee w = min(UP wins, DOWN wins), fees excluded.
+- The arm is the candidate's slug parity. These windows were not run as an A/B; the arm split only shows how the same tape divides.
+
+| | LIVE (all 107) | LG (all 107) | arm A windows (52), LIVE | arm B windows (55), LG |
+|---|---|---|---|---|
+| windows reaching **any positive floor** | 82.2% | 82.2% | 76.9% | 87.3% |
+| windows reaching the **$0.01 protected floor** | 30.8% (33) | 30.8% | 30.8% | 30.9% |
+| **profit lost before the threshold** (positive guarantee given back before first w ≥ M) | $0.930 | $0.930 (unchanged by design) | $0.445 | $0.485 |
+| guarantee given back **after** reaching M | $1.050 | **$0.000** | $0.575 | **$0.000** |
+| guarantee at first reaching M (sum over windows that reached it) | $0.470 | $0.470 | $0.242 | $0.227 |
+| **retained** at the end (same windows) | $0.332 (71%) | **$0.470 (100%)** | $0.202 | $0.227 |
+| peak after M (same windows) | $0.637 | $0.470 | $0.340 | $0.227 |
+| **additional accumulation after M** | 5.39 contracts / $2.158 bought, net guarantee −$0.138 | 0 (subset replay cannot add) | 3.06 / $1.201 | 0 |
+| losing windows / their settled loss | 59 / −$1.047 | 52 / −$1.010 | 25 / −$0.450 | 30 / −$0.574 |
+| losing windows that had reached M | 7 / −$0.037 | **0** | 3 / −$0.014 | **0** |
+| losing windows that reached a positive floor only below M | 37 / −$0.487 | 37 / −$0.487 | 14 / −$0.171 | 23 / −$0.316 |
+| losing windows that never reached a positive floor | 15 / −$0.523 | 15 / −$0.523 | 8 / −$0.265 | 7 / −$0.258 |
+| residual (unmatched contracts at the end) | 6.21 | 4.86 | 3.00 | 2.60 |
+| recovery legs: fills / notional / settled P&L | 8 / $0.530 / +$0.0803 | same, kept unchanged | 4 / $0.257 / +$0.0630 | 4 / $0.273 / +$0.0173 |
+| **capital** (notional bought) | $22.00 | $19.84 | $10.06 | $10.98 |
+| **settled net P&L** (LG fees pro-rated to notional kept) | −$0.1902 | −$0.1723 | +$0.0104 | −$0.1533 |
+
+**What the table says.**
+- **Most give-back happens after M, not before.** Before the threshold, $0.930 is given back, untouched by the rule because growth below M is the live rule. After M, the live rule gives back $1.050 gross. On the windows that reached M it ends with 71% of the guarantee it had at M, even after buying $2.16 more.
+- **Lock-and-grow keeps 100% of the guarantee at M,** and no window that reached M settles at a loss (7 → 0). It costs no capital: $19.84 vs $22.00.
+- **The residual loss is outside the rule's reach.** 52 losing windows, $1.010, all from windows that never reached M: 37 reached a positive floor only below M, and 15 never reached one.
+- **Recovery** is +$0.080 on 8 legs in R1, all in windows below zero, and is identical under both policies. It is not evidence of edge (see Item 8).
+- **As the campaign would run it** (A windows LIVE, B windows LG): net −$0.1429, capital $21.04, 55 losing windows, vs −$0.1902 / $22.00 / 59 for all-live.
+  - Every settled difference is noise at this n.
+  - Arm B's windows are the harder half of this tape (−$0.20 LIVE vs +$0.01 for arm A), so an arm-level P&L comparison at n = 12 + 12 will be dominated by which windows land in which arm.
+  - **The pre-registered acceptance is the floor check, not P&L.**
+
+### Recovery cannot bypass the protected floor (verified on 3e261e46e)
+
+- **New recovery orders need a trigger that cannot fire while locked.** A new order is placed only when `triggered`: held, t < stop, and the whole-position mark at mid ≤ −0.01.
+  - The mark is mid·UPwins + (1−mid)·DOWNwins, which is ≥ w.
+  - So with w ≥ 0 recovery can only cancel or drop places, never place.
+  - The trigger is a fixed Param; no environment reader exists.
+- **An existing recovery order is protected like any other order.** One still working when the window locks sits in `rest`. `_lock_protect` runs **before** `recovery_plan` in the step and certifies it at every fill state: under arm B it is cancelled if any fill could take the floor below w.
+- **Tests on the exact candidate:** `candidate_tests/test_lockgrow_recovery_cannot_bypass.py`, **5 passed**.
+  - 4000 random locked states with every resting, pending-cancel and want mix produce no recovery PLACE.
+  - Control: the same generator does place recovery when w < 0.
+  - The trigger is not an environment input.
+  - A working recovery order is cancelled at the arm-B floor and kept at the live floor.
+  - Recovery runs after `_lock_protect`.
+- **Executor property test:** `candidate_tests/test_lockgrow_candidate_invariants.py`, **4 passed**. It runs the real executor with partial fills, cancel races and restarts over 40 windows per case.
+
+  | arm | recovery | locked steps | certified breaches | windows reaching M | …still ≥ M at end |
+  |---|---|---|---|---|---|
+  | B | on | 1656 | 0 | 37 | 37 |
+  | A | on | 1363 | 0 | 37 | 26 |
+  | B | off | 1742 | 0 | 39 | 39 |
+  | A | off | 1437 | 0 | 39 | 28 |
+
+  Its synthetic windows never reached a recovery trigger (0 recovery orders sent), which is why the controller-boundary test above exists.
+- **The one order path appended after `_lock_protect` is pinned off.** That path is the late favourite. Its deployed value is redacted and no lane log reports the switch, so the A/B set now **sets `L5_LATE_FAVORITE=OFF`** rather than assuming it. This removes a path and adds none; it never placed in R1 (0 log lines). The close set keeps it OFF.
+
+### Money-capable permissions expire at the campaign end, not after it
+
+- **R1's set left authority open briefly.** The envelope and ceiling allowance expired at NOT_AFTER + 1 min, and the owner approval at NOT_AFTER + 5 min.
+- **The A/B set builder now sets `expires_utc = NOT_AFTER` on all four money-capable documents:** envelope, owner approval, ceiling allowance and probe campaign.
+- **It verifies the result twice:**
+  - `self_closing` passes at the standard grace;
+  - `self_closing(grace_s=0)` passes too, so every document expires **at** NOT_AFTER.
+- **Trading in the last window is unaffected.**
+  - Every validator refuses at `now >= expires_utc`: envelope `ENVELOPE_EXPIRED`, allowance `EXPIRED`, approval `approval_expired` / `CAMPAIGN_EXPIRED`.
+  - The approval's last window start (04:25) is before expiry, as its validator requires.
+  - The probe campaign already required expiry = last window end.
+  - The last window's final step is before 04:30:00.
+- **Settlement after NOT_AFTER needs no authority.** `recover_settlements` is GET-only, and the resident monitor has no transport.
+- **The loss halt keeps +30 min.** It can only stop trading, never permit it.
+- **Administrative cleanup may happen later.** It has no safety role.
+
+Example: `reports/evidence/lockgrow_20261205/ab_set_example_20261206-0230z.json` (builder output `ab_set_builder_output.txt`). Close set: `ab_close_set.json`, which is the R2 close set plus clearing `LOCK_MIN_USD` and `L5_LATE_FAVORITE=OFF`.
+
+### Acceptance check: O6 with the lock-and-grow floor (supersedes the frozen evaluator's violation column)
+
+- **Why replace it.** The frozen `ab_lockgrow_eval.py` defines a violation as "placed while ≥ M". That can fire on an intra-interval rise then fall, and it can miss an order placed before the threshold that a locked step left working.
+- **The pre-campaign proposal.** `o6_check.py --floor lockgrow` is the pre-registered acceptance.
+  - It takes the arm from the slug exactly as the candidate does.
+  - It certifies tf = w when arm B and w ≥ 0.01, else w − 0.02.
+  - Acceptance: **0 O6 violations in arm B**. Cancel-race, pending-cancel, pre-lock and unmanaged fills are reported as leakage.
+  - The frozen evaluator is unchanged and still produces the per-window table.
+- **Tests:** 14 pass (4 new).
+- **Validation on R1, where every window ran the live rule:**
+  - floor=live: 0 / 302 intervals;
+  - floor=lockgrow: **8 violations in 6 arm-B windows**, exactly the live-rule give-back below M that arm B forbids;
+  - floor=preserve: 79.
+
+  So the check fires on what lock-and-grow must prevent and is clean on the rule that actually ran.
+- **Mode on 3e261e46e logs.** They lack `unified_lock` / `cancel_fills`, so O6 runs in RECON mode (fees excluded) with the stale-decision fallback for races.
+
+### Earliest feasible 24-window A/B
+
+- **Sequence:** separate authorization → push (auto-deploys **disarmed**) → about 15 min of verification → apply the arm set (redeploy) → first window.
+- **Earliest start:** T_auth + ~45 min, rounded up to a 5-minute boundary.
+- **Arm balance:** 24 consecutive windows always split 12/12 by parity.
+- **Build the set** at arm time with `python3 scripts/l5_btc5m_eval/ab_campaign_set.py <start>Z`; it must print SELF_CLOSING at grace 0.
+- **Pre-arm checks:**
+  1. effective config shows `lock_grow` absent with the flag unset;
+  2. `can_submit:false` before arming;
+  3. `L5_LATE_FAVORITE=OFF` is in the applied set;
+  4. the watchdog is healthy with 0 open orders.
 
 **Candidate:** `3e261e46e2806c2b688f108a8feff71d7b2f524e`.
 - It is 7468d1866 (R1's deployed SHA) + 6743a6acf (lock-preserve) + two commits: the lock-and-grow threshold, the per-window A/B arm and the self-closing campaign check, then slug parsing without `re` to keep the execution module's pinned stdlib import surface.
@@ -112,7 +240,7 @@ The 14 fresh R1 windows show the same shape:
 | identical limits | Exactly R1's campaign set: clip, side $0.30, aggregate $0.55, unmatched $0.10, window loss $0.20, campaign loss halt $0.60, completion and trajectory pair cost 0.96, dip $0.02, taker completion ≤ $0.10 with margin 0.01, recovery MAKER with pair-cap exemption for recovery only. No capital or limit change. |
 | recorders | The lane's own STEP / SESSION_REPORT / settlement logs plus `l5-btc5m-public-recorder` (running; BTC5m quotes every ~2 s), both unchanged. Optional, needs authorization: pin `pmus-ws-evidence-recorder` to `cpc-btc-updown-5m-` for the campaign (authenticated depth and trade tape; it currently follows BTC15m). |
 | per-window attribution | `ab_lockgrow_eval.py` reports, per window: arm; first, peak and end guarantee; give-back after reaching M; violations; leakage; settled P&L; recovery P&L; matched; residual; capital. Inputs: the dataset rebuilt by `scripts/l5_btc5m_opening_dataset.py` and the lane STEP logs. |
-| **pre-registered acceptance** | **Arm B violations == 0.** A violation is a fill that lowered a guarantee ≥ M from an order *placed while* the guarantee was ≥ M. Leakage (cancel race, pre-threshold resting order, late venue fill) is reported separately and does not fail. |
+| **pre-registered acceptance** | **Arm B O6 violations == 0** under `o6_check.py --floor lockgrow` (see "Acceptance check" above; it supersedes the original "placed while ≥ M" definition). Leakage (cancel race, pending cancel, pre-lock, unmanaged) is reported separately and does not fail. |
 | exploratory only (n = 12 + 12) | Settled P&L per arm, losing windows, end guarantee, give-back, reached-M count, matched / residual, capital, never-locked count, recovery. No profitability claim, and no threshold tuning on this sample. |
 | stop conditions | R1's O1–O5 unchanged. O6, violations in B, is a mechanical acceptance check. The controller enforces it by construction and the tests cover it. Safety does not depend on anyone watching: every R1 limit still binds every window. |
 | next decision | Pass → propose a longer A/B or a B-only stage. Fail → disarm stays, root-cause the violation. Profitability is judged only on a larger sample. |
@@ -145,7 +273,9 @@ The new piece turns that from habit into a precondition:
 - **Configuration (A/B campaign):** R1's campaign set with new times, plus:
   - `L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE=ALTERNATE`
   - `L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_MIN_USD=0.01`
-  - close set: R1's close set, plus clearing these two.
+  - `L5_LATE_FAVORITE=OFF` (pins the one path not floor-checked);
+  - all four money-capable documents expire at NOT_AFTER;
+  - close set: `reports/evidence/lockgrow_20261205/ab_close_set.json`.
 - **Regression on 3e261e46e:** `pytest tests/ -k "btc5m or preflight or watchdog"` gives **3304 passed, 0 failed** (154 s).
   - That includes 73 lock-and-grow tests, 5 self-closing tests and 13 lock-preserve tests.
   - The one failure on 57f737d1b was the execution module's stdlib import contract (`import re`). 3e261e46e fixes it by parsing slugs with plain string checks.
@@ -155,7 +285,7 @@ The new piece turns that from habit into a precondition:
 ## Authorization request
 
 Each item is separate; nothing proceeds without your explicit yes.
-1. **Push** `3e261e46e` to the lane's source branch `claude/l5-btc5m-recovery-activation-checks-1796429500` (a fast-forward from 7468d1866), or to a new candidate branch you name. This session may push only to its own branch.
-2. **Deploy disarmed** to `l5-btc5m-live`. Verify the effective config, that `lock_grow` is absent with the flag unset, and `can_submit:false`.
+1. **Push and disarmed deploy, one authorization.** Push `3e261e46e2806c2b688f108a8feff71d7b2f524e` to `release/l5-btc5m-recovery-rc5` as a fast-forward from 7468d1866. This **auto-deploys** `l5-btc5m-live`. It comes up disarmed (`ENVELOPE_EXPIRED`, `can_submit:false`, no transport). Rollback is a redeploy of `a74d9a66` / 7468d1866.
+2. **Verify** the deployment: effective config, `lock_grow` absent with the flag unset, `can_submit:false`, watchdog healthy. This is read-only.
 3. **Arm the 24-window A/B** at a start time you choose, with the configuration above. The set must pass `self_closing` first.
 4. *(Optional)* Pin `pmus-ws-evidence-recorder` to BTC5m for the campaign window, then restore it.

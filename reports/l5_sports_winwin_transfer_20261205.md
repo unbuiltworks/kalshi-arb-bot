@@ -226,3 +226,210 @@ Further detail:
       --rc1 <x>/analysis/l5/sports/rc1_completion_20261203 --os <x>/analysis/sports/one_sided_20261201 \
       --out reports/evidence/sports_winwin_20261205
   ```
+
+---
+
+# Phase 2 (5 Dec 2026): whole-position floor protection and profit-funded accumulation
+
+Research and design only. No Railway calls, no env reads, nothing under `src/` edited, nothing committed. Labels: **REPLAY** (stylised controller on recorded public books, conservative trade-through maker fills, settled at the real outcome), **PAID** (credited cash), **MODELED** (rates × replay size-time, never realized).
+
+## P2.0 Bottom line
+
+1. **KEEP=1 is the whole benefit; the BTC5m vertex check adds nothing on top of it in this controller shape.** On 218 settled markets (REPLAY):
+   - **KEEP=0.5 (a):** 36 markets ever lock (16.5%); all 36 survive to settlement. The survived guarantee is $3.775 against a $4.382 peak. 29 fills placed while locked lowered the floor, by $1.505 in total. Settled −$9.713.
+   - **KEEP=1 (b):** 35 lock (16.1%); all survive. Survived guarantee $3.617, equal to the peak (nothing given back). Zero floor-lowering fills. Settled −$9.618.
+   - **(c) = b plus `_lock_protect` over every resting, pending-cancel and new order, fail-closed above 8:** identical to b, contract for contract. With one bid per side and per-step KEEP=1 re-validation, every vertex the check guards is already guarded. (c) only flags 6 pending-risk steps, i.e. cancels still in flight. It matters for multi-level ladders, hysteresis-retained bids and cancel latency, which is what the draft patch covers.
+2. **Profit-funded accumulation does not pay.**
+   - **s = leg EV (d_ev) permits exactly zero accumulation.** This holds at the replay AS (4.58c) and at the live AS (0.36c). It is structural: a leg of q at price p lowers the binding outcome by q·p ≈ 0.5q, while its surplus is q·(e − AS), a few cents a contract. A leg can never fund its own dip.
+   - **s = f·w (d_f25, d_f50)** accumulates 7.0 and 12.4 contracts while locked. That lowers the survived guarantee by $0.23 and $0.40 versus b. Settled P&L does not improve: −$9.712 and −$9.666 versus −$9.618.
+   - **H1 suggested d_f50 helps; H2 reverses it.** H1: d_f50 −4.405 vs b −4.487. H2: −5.262 vs −5.131.
+3. **Every policy loses money, and none beats its random-drop placebo convincingly.** Over all markets, P(placebo ≥ policy) is 0.35 for b, 0.20 for d_f25 and 0.15 for d_f50. Floor protection saves locks, not P&L. The P&L is residual-driven: a resid −$8.2, pair −$1.5.
+4. **Rewards (MODELED): accumulation does not move the $1/day floor.**
+   - Live resting contract-hours rise only from 88.35 (b) to 89.73 (d_f50), +1.6%.
+   - Modeled reward rises $0.052. The amount payable after the floor rises $0.034.
+   - That increment falls only on 28 Nov, which clears $1 under every policy anyway. The near miss, 22 Nov at $0.983–0.985, stays below $1 under every policy.
+   - The inventory cost of that accumulation: −$0.048 settled and −$0.40 of survived guarantee.
+   - PAID stays $25.10 in total, with every row after 26 Nov SKIPPED.
+5. **Draft patch written, not applied.**
+   - File: `reports/evidence/sports_winwin_20261205/sports_lock_protect_draft.patch`.
+   - Flag: `PMUS_L5_PAYOFF_LOCK_PROTECT`, default 0.
+   - 15 new tests; 62/62 pass in a scratch copy, and the rest of `tests/test_pmus_*.py` is unchanged.
+   - It is the only code change worth carrying, and it is loss-reducing only.
+
+## P2.1 Method (`scripts/l5_sports_eval/floor_policy_sim.py`)
+
+**Data.**
+- The 236-market dataset of Phase 1, restricted to the **218 with a settlement**: CFB 97, CBB 59, tennis 27, NFL 12, NHL 11, NBA 6, esports 6.
+- Split at the median first-sample time, 2026-11-28T17:58:37Z: **H1 108 markets / H2 110**.
+
+**Controller (stylised ACTIVE payoff mode, one market at a time).**
+- Every 15 s, one maker BUY per side at the touch.
+- Sized by a float port of `PO.buy_plan`: `self_check()` disagrees with `src.pmus_l5_payoff.buy_plan` 0 times out of 3,000.
+- RISK 0.05, HEDGE_MAX 0.02, clip 1 contract, step 0.01.
+- Caps: $12 per market and $1 imbalance × price.
+- Latency: place 1 s, cancel 5 s. A cancel-pending order can still fill.
+- Fair: the intl mid when it is ≤ 10 s old with spread ≤ 0.05, else the PMUS mid.
+- Admission haircut `AS_admit`: 0.005 in the operating case `as05`, the 3 Dec pre-registered pick.
+
+**Fills.**
+- Conservative trade-through only: a YES bid at x fills when a later ask ≤ x − tick; a NO bid at y fills when a later YES bid ≥ 1 − y + tick.
+- Maker fee 0; the 70% API rebate is not counted.
+
+**Policies.**
+
+| Policy | Rule |
+|---|---|
+| a | KEEP=0.5. This is the current default. |
+| b | KEEP=1. |
+| c | b plus a port of BTC5m `_lock_protect`. Once locked, an order is kept only if the worst outcome over all 2^n fill states of {cancel-pending + in-flight, then this step's places, then resting by age} stays ≥ the locked w. Above 8 orders it fails closed. |
+| d_ev | c with floor P = max(M, w − s), where M = min(w, 0.5c) and s = Σ q·max(fair − px − AS_s, 0). AS_s is the H1 30 s replay markout, **4.58c** (404 contracts). Sensitivity run: the live 30 s markout, **0.36c** (197 real fills). |
+| d_f25 / d_f50 | The same with s = 0.25·w and 0.50·w. Fixed a priori; no fixed-dollar dip. |
+
+**Placebo and labelling.**
+- Placebo: policy a with each would-be fill dropped at random with probability p. p is matched per half so the contract count equals the target policy's. 20 seeds.
+- "n/a" means the half-level drop rate is < 0.5%: the policy trades the same as a.
+- "Survived guarantee" = the worst settlement outcome still ≥ 0 at the market's end, summed over markets that were ever locked. That is what the position actually guaranteed at settlement, not the peak.
+
+## P2.2 Policy table, all 218 markets (REPLAY, `as05`)
+
+| Policy | Contracts | Settled $ | Pair / resid $ | Locked / survived | Peak lock $ | Survived guarantee $ | Accumulated while locked (ct) | Floor-lowering fills (placed while locked) | Placebo mean [p10, p90] | P(placebo ≥ policy) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| a KEEP=0.5 | 395.1 | **−9.713** | −1.51 / −8.20 | 36 / 36 | 4.382 | 3.775 | 12.2 | 29 ($1.505) | — | — |
+| b KEEP=1 | 377.0 | **−9.618** | — | 35 / 35 | 3.617 | **3.617** | 0 | 0 | −9.82 [−11.04, −8.54] | 0.35 |
+| c +lock_protect | 377.0 | −9.618 | — | 35 / 35 | 3.617 | 3.617 | 0 | 0 | as b | 0.35 |
+| d_ev | 377.0 | −9.618 | — | 35 / 35 | 3.617 | 3.617 | **0** | 0 | as b | 0.35 |
+| d_f25 | 384.0 | −9.712 | — | 35 / 35 | — | 3.383 | 7.0 | 23 ($0.858) | −10.10 | 0.20 |
+| d_f50 | 389.4 | −9.666 | — | 35 / 35 | — | 3.219 | 12.4 | 24 ($1.677) | −10.14 | 0.15 |
+
+**Notes on the table.**
+- **P(executable win-win, survived to settlement) ≈ 0.16 per market** in this controller (35–36 of 218), not the 0.71 per entry of Phase 1 §3. The controller is limited by the $1 imbalance cap, the 1-contract clip, 15 s steps and trade-through fills.
+- **Lock size:** about **$0.10 per locked market** (a $0.105, b $0.103). The d_f50 survived guarantee falls to $0.092.
+- **Lost locks are zero under every policy.** Sports books do not swing a held lock negative the way the 5-min BTC book did, because KEEP=0.5 only gives back half. The loss is a *smaller* lock, not a lost one.
+- **Pending-risk steps** (cancels or in-flight orders that could lower the floor): c 6, d_ev 9 (23 in the live-AS run), d_f 6. There were no forced protect cancels.
+
+**Measured-AS config** (`floor_policy_measured.json`, AS_admit = 4.58c).
+- The controller barely trades: 26 contracts, settled −$3.395.
+- 2 locks, survived guarantee $0.425.
+- Identical across all policies.
+- The replay-measured AS is partly an artifact of the trade-through rule: a trade-through fill is adverse by construction. The live 30 s markout was −0.36c on 197 real fills, so `as05` is the operating case.
+
+## P2.3 Splits (REPLAY, `as05`, settled $; survived guarantee in brackets)
+
+| Group (markets) | a | b = c = d_ev | d_f25 | d_f50 | b placebo, P(pl ≥ b) |
+|---|---|---|---|---|---|
+| **H1** (108) | −4.891 [1.965] | −4.487 [2.045] | −4.520 [1.872] | **−4.405** [1.777] | −5.00, 0.25 |
+| **H2** (110) | −4.822 [1.810] | −5.131 [1.572] | −5.192 [1.511] | −5.262 [1.441] | n/a (b trades the same as a) |
+| CFB (97) | −4.548 [2.140] | −4.169 [2.195] | −4.117 [2.108] | −3.933 [2.081] | −4.89, 0.20 |
+| CBB (59) | −3.517 [1.048] | −3.678 [1.132] | −3.801 [1.009] | −3.914 [0.896] | −3.31, **1.00** |
+| tennis (27, all H2) | +0.288 [0.587] | +0.721 [0.290] | +0.697 [0.267] | +0.672 [0.241] | n/a |
+| NFL (12) | −0.672 | −0.672 | −0.672 | −0.672 | no locks |
+| NHL (11) | −0.620 | −0.620 | −0.620 | −0.620 | no locks |
+| NBA (6) | −0.060 | −0.060 | −0.060 | −0.060 | no locks |
+| esports (6, all H2) | −0.584 | −1.139 | −1.139 | −1.139 | n/a |
+
+**Reading the splits.**
+- **KEEP=1 is consistent in what it is for.** The survived guarantee always equals the peak, and it removes every floor-lowering fill.
+- **Its P&L effect is sign-unstable:**
+  - +$0.40 in H1 and −$0.31 in H2;
+  - better in CFB and tennis, worse in CBB and esports;
+  - in CBB it is worse than *every* random-drop seed.
+  - There is no basis to call it profitable; call it variance and lock control.
+- **d_f50 looked best in H1** (P(placebo ≥) = 0.05 there). **It is the worst policy in H2.** The f fractions were fixed in advance and nothing was tuned on H2; this is the out-of-sample failure the rule exists to catch.
+
+## P2.4 Profit-funded accumulation: answers
+
+| Question | d_ev (s = leg EV net of fee and AS) | d_f25 | d_f50 |
+|---|---|---|---|
+| Accumulation permitted (contracts placed and filled while locked) | **0** (AS 4.58c and AS 0.36c) | 7.0 | 12.4 |
+| End guarantee (survived) vs b $3.617 | $3.617 (=) | $3.383 (−$0.23) | $3.219 (−$0.40) |
+| Settled vs b −$9.618 | = | −$0.094 | −$0.048 |
+| Placebo, P(placebo ≥ policy) | as b, 0.35 | 0.20 | 0.15 |
+
+- **d_ev is b by construction.** A locked position's floor-binding outcome drops by q·px for every contract bought on the other side. The leg's own surplus is q·(e − AS), where e is a few cents and px is roughly 0.3–0.7. For P = w − s to admit the leg we would need e − AS ≥ px, which never happens.
+- **Fixed-fraction funding (d_f)** simply converts locked guarantee into residual exposure at about 3c of guarantee per contract. It does not earn it back.
+
+## P2.5 Rewards (MODELED; PAID unchanged)
+
+**How the model works.**
+- Rates are observed venue $ per resting contract-hour on live periods: CFB 0.057, tennis 0.041, esports 0.068, NHL 0.005, NBA ~1e-6, TT live 1.28.
+- CBB, NFL and soccer have no rate: 23.7 live contract-hours carry no rate.
+- Rates are applied to the replay's live-period resting contract-hours, summed per UTC day.
+- A day is payable only when its total is ≥ $1. The rule is $1 per account × UTC day, all programmes pooled, no carry-over.
+
+| UTC day (markets) | a | b | d_f25 | d_f50 | settled b (REPLAY) |
+|---|---|---|---|---|---|
+| 21 Nov (32) | 0.547 (9.9 ch) | 0.513 | 0.521 | 0.525 | −1.98 |
+| 22 Nov (41) | 0.981 (18.2 ch) | 0.983 | 0.984 | **0.985** | +0.12 |
+| 28 Nov (85) | **1.390** (51.5 ch) | **1.355** | **1.377** | **1.389** | −7.34 |
+| 29 Nov (57) | 0.502 (10.0 ch) | 0.503 | 0.505 | 0.507 | −0.15 |
+| 2 Dec (3) | 0.006 | 0.006 | 0.006 | 0.006 | −0.27 |
+| **Payable after floor** | **$1.390** (1 of 5 days) | $1.355 | $1.377 | $1.389 | −$9.62 |
+
+**Answer.** Longer accumulation adds +1.4 contract-hours, +1.6% of qualifying size-time. That is +$0.052 modeled and +$0.034 payable, only on a day that already clears.
+- It does not lift any day over $1. The closest day, 22 Nov, stays $0.015 short under every policy.
+- The inventory cost is −$0.048 settled and −$0.40 of survived guarantee.
+- **At current caps the qualifying size is set by the 1-contract clip and the $1 imbalance cap, not by how long inventory is held.** At $0.041–0.057 per contract-hour, a single day needs 17.5–24.4 live resting contract-hours just to reach $1. Even the best day (28 Nov, 85 markets) was −$7.34 settled against $1.36 modeled.
+- PAID stays $25.10 in total ($18.06 bot-era), with every row after 26 Nov SKIPPED (Phase 1 §5). The only category where reward rivals inventory cost is live table tennis, and there is no TT tape in this dataset.
+
+## P2.6 Draft patch (not applied)
+
+**`reports/evidence/sports_winwin_20261205/sports_lock_protect_draft.patch`**
+- Base `b9ccb1414`. `git apply --check` is clean against the current working tree; it was not applied.
+
+**`src/pmus_l5_payoff.py` (pure).**
+- `LOCK_MAX_ORDERS = 8`.
+- `worst_any_fill(pos, cost, orders)`: the 2^n vertex enumeration, ported from `_ww_outcomes`; returns None above 8.
+- `locked_floor`: the current worst outcome when locked > 0, i.e. KEEP=1.
+- `lock_protect(must, places, resting)`: a greedy port of `_lock_protect`, places first, then resting oldest first. It sets `pending_risk` when must-fill orders alone break the floor, in which case everything is withheld or cancelled.
+- `lock_protect_qty`: the largest lock-safe size. It uses exact bisection, which is valid because the worst outcome is concave in q.
+- `PO.retain(..., protect_orders=None)`: once locked, a resting bid not safe against `protect_orders` returns `keep: False, why: lock_protect`, or `lock_protect_unsupported` above 8. With `None` the behaviour is unchanged.
+
+**`src/pmus_sports_two_sided.py`.**
+- Adds `L5_PAYOFF_LOCK_PROTECT` (`PMUS_L5_PAYOFF_LOCK_PROTECT`, default 0).
+- `_payoff_lock_orders` collects every order that can still fill:
+  - open orders, which include cancel-pending because a sent cancel stays `open` until confirmed;
+  - SELLs, mapped to a BUY of the other side at 1 − px (PMUS netting);
+  - in-flight / uncertain reservations.
+- `_payoff_retain` checks the resting bid against older orders and reservations *before* the `at_best` shortcut, then cancels with `payoff:lock_protect`.
+- `_payoff_active_want` shrinks or withholds the new bid against all orders plus the other side's planned bid. Pending risk, more than 8 orders, or an error all fail closed.
+- Both log `PAYOFF_LOCK_PROTECT` and change nothing while unlocked.
+
+**Tests.**
+- 8 pure tests in `tests/test_pmus_l5_payoff.py`, including one proving the enumeration equals a two-vertex closed form and that no partial fill is worse.
+- 7 engine tests in `tests/test_pmus_l5_payoff_engine.py`: default off, shrink, cancel-pending, reservations, more than 8, unlocked no-op, retain at best, SELL mapping.
+- Scratch copy: **62/62 payoff tests pass.** The full `tests/test_pmus_*.py` failure set is identical with and without the patch: 123 environment-only failures in an archive copy that has no `scripts/` or Dockerfile.
+
+**Design note.** For BUY-only orders the 2^n enumeration collapses to two vertices: each outcome is worst when every order on the *other* side fills and none on its own. The 8-order fail-closed cap is kept for parity with BTC5m. It could safely be replaced by the O(n) closed form, which the test already pins.
+
+**Scope.** The patch protects ACTIVE payoff bids only. Legacy best-bid / ladder bids sized by `_payoff_qty` still use `buy_plan` with KEEP, so set `PMUS_L5_PAYOFF_KEEP=1`. Those bids appear in the protection set of ACTIVE bids, but are not themselves cancelled by it.
+
+## P2.7 Caveats
+
+- **The controller is stylised.** One touch bid per side and no queue position, `QUEUE_TICKS` or multi-level ladder. That is exactly why c ≡ b; the engine's ladder and hysteresis are where the patch would bind.
+- **Fills are trade-through only.** That is pessimistic for maker P&L, and the replay AS of 4.58c is partly produced by that rule. Live markout was −0.36c (197 fills).
+- **Reward rates are category-level observed $/contract-hour.** Per-market eligibility (max spread, min size) at our size was not joined. CBB/NFL/soccer resting time earns $0 in the model.
+- **No table tennis or live props tape.** Those are the categories where Phase 1 found reward economics closest to inventory cost.
+
+**Recommendation.** Unchanged from Phase 1 §6, now with evidence:
+- set `PMUS_L5_PAYOFF_KEEP=1`;
+- consider the default-off patch only before re-enabling `PMUS_L5_PAYOFF_ACTIVE`;
+- **do not** implement profit-funded accumulation in any form tested here.
+
+## P2.8 Files
+
+- Script: `scripts/l5_sports_eval/floor_policy_sim.py`. It adds `--as-admit` and `--as-surplus`.
+- Outputs: `reports/evidence/sports_winwin_20261205/phase2/`
+  - `floor_policy_{as05,measured,as05_liveAS}.json` (params, tables with placebo, MODELED reward by UTC day)
+  - `floor_policy_markets_*.jsonl.gz` (per-market rows)
+  - `run_*.txt`
+  - `summary.txt`
+- Patch: `reports/evidence/sports_winwin_20261205/sports_lock_protect_draft.patch`.
+- Reproduce, with the inputs extracted as in Phase 1:
+
+  ```
+  python3 -I scripts/l5_sports_eval/floor_policy_sim.py --repo . --sev <x>/data/sports_evidence \
+      --rc1 <x>/analysis/l5/sports/rc1_completion_20261203 --os <x>/analysis/sports/one_sided_20261201 \
+      --out reports/evidence/sports_winwin_20261205/phase2 --tag as05 --as-admit 0.005 [--as-surplus 0.0036]
+  ```
+
+  Runtime is about 75 s on 4 processes.

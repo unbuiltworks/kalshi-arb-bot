@@ -32,8 +32,14 @@ exact. Without it (R1 and earlier) f_k is rebuilt from booked fills, fees
 excluded, and tf_k = f_k - dip (live rule) or f_k (what preserve would
 have certified): a counterfactual for validation only.
 
+Lock-and-grow A/B (candidate 3e261e46e, LOCK_PRESERVE=ALTERNATE, M = 0.01):
+--floor lockgrow takes the arm from the market slug exactly as the candidate
+does (5-minute index since 00:00Z, odd -> B) and certifies
+tf_k = f_k when arm B and f_k >= M, else f_k - dip (arm A, and arm B below
+M, are the live rule). This is the pre-registered A/B acceptance check.
+
 Usage:
-    python3 scripts/l5_btc5m_eval/o6_check.py LOG [LOG...] [--floor logged|live|preserve]
+    python3 scripts/l5_btc5m_eval/o6_check.py LOG [LOG...] [--floor logged|live|preserve|lockgrow]
 LOG is a Railway log export (jsonl or .gz, lines {"message": "L5_BTC5M_STEP {...}"}).
 """
 import collections
@@ -44,6 +50,20 @@ from decimal import Decimal as D
 
 EPS = D("0.000000001")
 STALE = "DECISION_STALE_FILL_DURING_CANCEL"
+LOCK_MIN = D("0.01")          # frozen for the lock-and-grow experiment
+
+
+def lock_grow_arm(market):
+    """The candidate's slug-parity arm: 'B' (odd index) / 'A' (even, or
+    unparseable: the control)."""
+    try:
+        hhmm = str(market).rsplit("-", 1)[-1]
+        if not hhmm.lower().endswith("z") or len(hhmm) != 5:
+            return "A"
+        idx = (int(hhmm[:2]) * 60 + int(hhmm[2:4])) // 5
+    except (ValueError, TypeError):
+        return "A"
+    return "B" if idx % 2 else "A"
 
 
 def _d(x):
@@ -96,7 +116,7 @@ def _split_race(s):
     return pre, race
 
 
-def check_window(steps, floor="logged", dip=D("0.02")):
+def check_window(steps, floor="logged", dip=D("0.02"), arm=None):
     """steps: normalized STEP dicts of ONE window, in order. Returns
     {"intervals": [...], "violations": [...], "leakage": [...]}"""
     q = {"UP": D(0), "DOWN": D(0)}
@@ -126,7 +146,12 @@ def check_window(steps, floor="logged", dip=D("0.02")):
         else:
             f_k = min(_outcomes(q, c))
             locked_k = f_k > 0
-            tf_k = f_k - dip if floor == "live" else f_k
+            if floor == "live":
+                tf_k = f_k - dip
+            elif floor == "lockgrow":
+                tf_k = f_k if (arm == "B" and f_k >= LOCK_MIN - EPS) else f_k - dip
+            else:
+                tf_k = f_k
             src = "RECON"
         if prev is not None and prev["locked"]:
             cert = [f for f in interval if f[3] in prev["working"]
@@ -217,7 +242,7 @@ def main(argv):
     tot = collections.Counter()
     lk = collections.Counter()
     for mkt in sorted(by):
-        r = check_window(by[mkt], floor=floor)
+        r = check_window(by[mkt], floor=floor, arm=lock_grow_arm(mkt))
         tot["windows"] += 1
         tot["locked_intervals"] += len(r["intervals"])
         tot["violations"] += len(r["violations"])

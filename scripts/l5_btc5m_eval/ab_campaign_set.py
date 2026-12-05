@@ -3,7 +3,13 @@ no credentials), shifted to a new start time, with exactly two additions. Valida
 self_closing check. Values that only exist at arming time are left as FILL_AT_ARM markers and must be replaced then.
 Usage: python3 scripts/l5_btc5m_eval/ab_campaign_set.py 2026-12-06T02:30:00Z [out.json] [--r2]
 --r2 builds the R2 set instead: R1's set plus ONLY L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE=YES.
-Prints every key whose value differs from R1 other than by the time shift, so the one-variable claim is checked."""
+Prints every key whose value differs from R1 other than by the time shift, so the one-variable claim is checked.
+A/B mode also ends ALL TRADING AUTHORITY AT THE CAMPAIGN END: every money-capable document (envelope, owner
+approval, ceiling allowance, probe campaign) gets expires_utc = NOT_AFTER (R1 left the envelope and allowance
+at +1 min and the approval at +5 min), and self_closing is checked with grace 0. Each validator refuses at
+now >= expires_utc, so trading in the last window (it ends at NOT_AFTER) is unaffected; settlement and
+reconciliation need no authorization (GET-only recover_settlements, transport-less resident monitor).
+The loss halt (+30 min) is not money-capable: it can only stop trading."""
 import json,re,sys,datetime as dt,os
 #: self_closing lives on the candidate lineage (3e261e46e); point L5_CANDIDATE_ROOT at that checkout
 CAND=os.environ.get('L5_CANDIDATE_ROOT','/home/user/wt-recovery')
@@ -36,7 +42,19 @@ if R2:
 else:
     out['L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE']='ALTERNATE'
     out['L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_MIN_USD']='0.01'
+    #: PIN the one order path that is appended AFTER _lock_protect (so it is not floor-checked) to OFF. Its
+    #: deployed value is redacted and no lane log reports the switch, so it is set rather than assumed.
+    #: Removes a path, adds none (the late favourite never placed in R1).
+    out['L5_LATE_FAVORITE']='OFF'
+#: trading authority ends at the campaign end, not minutes after it
+AUTH_DOCS=('L5_PERSISTENT_ENVELOPE','L5_CAMPAIGN_APPROVAL_BTC5M','L5_BTC5M_CEILING_ALLOWANCE',
+           'L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN')
+if not R2:
+    for k in AUTH_DOCS:
+        if k in out:
+            out[k]=re.sub(r'"expires_utc": "[^"]*"','"expires_utc": "%s"'%out['L5_BTC5M_NOT_AFTER'],out[k])
 added=sorted(set(out)-set(R1))
+assert R2 or out.get('L5_LATE_FAVORITE')=='OFF'
 print('added keys:',added)
 #: every value that changed for a reason OTHER than the time shift
 #: (campaign id, nonce and arm-time markers excepted)
@@ -45,10 +63,17 @@ def _norm(x):
     x=re.sub(r'btc5m-[a-z0-9-]*-20\d{6}-\d{4}z','<cid>',x)
     x=re.sub(r'"(nonce|anchor_lifetime_usd|issued_utc|started_utc)": "[^"]*"',r'"\1": "<arm>"',x)
     return x
-print('values changed beyond time/id/arm markers:',[k for k in R1 if _norm(R1[k])!=_norm(out[k])])
+changed=[k for k in R1 if _norm(R1[k])!=_norm(out[k])]
+print('values changed beyond time/id/arm markers:',changed)
+for k in sorted(out):
+    m=re.search(r'"expires_utc": "([^"]*)"',str(out[k]))
+    if m: print('  expires_utc %-36s %s%s'%(k,m.group(1),'' if k in AUTH_DOCS else '  (stop-only, not money-capable)'))
 sys.path.insert(0,CAND)
 from src import l5_btc5m_campaign_preflight as P
 v=P.self_closing(out)
 print('self_closing:',v['verdict']);[print('  BLOCKED',r) for r in v['blocking']]
+if not R2:
+    v0=P.self_closing(out,grace_s=0)
+    print('self_closing grace 0 (authority ends AT NOT_AFTER):',v0['verdict']);[print('  BLOCKED',r) for r in v0['blocking']]
 print('NOT_AFTER',out['L5_BTC5M_NOT_AFTER'],'| market',out['L5_BTC5M_MARKET'])
 if len(sys.argv)>2: json.dump(out,open(sys.argv[2],'w'),indent=1,sort_keys=True)

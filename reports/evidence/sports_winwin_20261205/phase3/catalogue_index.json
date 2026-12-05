@@ -1,0 +1,2711 @@
+{
+ "fam_prog": {
+  "aec-cfb": [
+   "cfb_t1_ml_live",
+   "cfb_t2_ml_live",
+   "cfb_t3_ml_live"
+  ],
+  "aec-nba": [
+   "nba_regular_moneyline_live"
+  ],
+  "aec-nfl": [
+   "nfl_moneyline_live"
+  ],
+  "aec-nhl": [
+   "nhl_regular_moneyline_day_of",
+   "nhl_regular_moneyline_live"
+  ],
+  "aec-valorant": [
+   "esports_moneyline_live",
+   "esports_moneyline_pre_game"
+  ],
+  "aec-wta": [
+   "atp_wta_moneyline_day_of",
+   "atp_wta_moneyline_live"
+  ],
+  "aec-modus": [
+   "darts_moneyline_day_of",
+   "darts_moneyline_live"
+  ],
+  "aec-pdcdarts": [
+   "darts_moneyline_day_of",
+   "darts_moneyline_live"
+  ],
+  "aec-atp": [
+   "atp_wta_moneyline_day_of",
+   "atp_wta_moneyline_live"
+  ],
+  "aec-utr": [
+   "utr_moneyline_day_of",
+   "utr_moneyline_live"
+  ],
+  "aec-atpdb": [
+   "doubles_moneyline_day_of",
+   "doubles_moneyline_live"
+  ],
+  "aec-wtadb": [
+   "doubles_moneyline_day_of",
+   "doubles_moneyline_live"
+  ],
+  "aec-setkameua": [
+   "table_tennis_moneyline_day_of",
+   "table_tennis_moneyline_live"
+  ],
+  "aec-setkamemd": [
+   "table_tennis_moneyline_day_of",
+   "table_tennis_moneyline_live"
+  ],
+  "atc-ebfwca": [
+   "ebattles_moneyline_day_of",
+   "ebattles_moneyline_live"
+  ],
+  "atc-ebfpl": [
+   "ebattles_moneyline_day_of",
+   "ebattles_moneyline_live"
+  ],
+  "aec-cs2": [
+   "esports_moneyline_live",
+   "esports_moneyline_pre_game"
+  ],
+  "aec-itfwo": [
+   "itf_ml_live",
+   "itf_moneyline_dayof"
+  ],
+  "aec-itfme": [
+   "itf_ml_live",
+   "itf_moneyline_dayof"
+  ],
+  "asc-nfl": [
+   "nfl_period_spreads_day_of",
+   "nfl_period_spreads_live",
+   "nfl_spreads_day_of",
+   "nfl_spreads_live"
+  ],
+  "aec-ufc": [
+   "ufc_main_moneyline_dayof",
+   "ufc_main_moneyline_early",
+   "ufc_main_moneyline_live",
+   "ufc_prelim_moneyline_dayof",
+   "ufc_prelim_moneyline_early",
+   "ufc_prelim_moneyline_live"
+  ],
+  "tsc-nfl": [
+   "nfl_period_totals_day_of",
+   "nfl_period_totals_live",
+   "nfl_team_totals_day_of",
+   "nfl_team_totals_live",
+   "nfl_totals_day_of",
+   "nfl_totals_live"
+  ],
+  "astatc-nfl": [
+   "nfl_futures_core",
+   "nfl_player_props_day_of",
+   "nfl_player_props_live",
+   "nfl_team_props_day_of",
+   "nfl_team_props_live"
+  ],
+  "atc-epl": [
+   "epl_draw_live",
+   "epl_team_win_day_of",
+   "epl_teamwin_live"
+  ],
+  "atc-lmx": [
+   "ligamx_moneyline_dayof",
+   "ligamx_moneyline_live"
+  ],
+  "tsc-cfb": [
+   "cfb_t1_period_totals_day_of",
+   "cfb_t1_period_totals_live",
+   "cfb_t1_team_totals_day_of",
+   "cfb_t1_team_totals_live",
+   "cfb_t1_totals_day_of",
+   "cfb_t1_totals_live",
+   "cfb_t2_totals_day_of",
+   "cfb_t2_totals_live"
+  ],
+  "atc-ucl": [
+   "ucl_draw_dayof",
+   "ucl_draw_early",
+   "ucl_draw_live",
+   "ucl_teamwin_dayof",
+   "ucl_teamwin_early",
+   "ucl_teamwin_live"
+  ],
+  "asc-cfb": [
+   "cfb_t1_period_spreads_day_of",
+   "cfb_t1_period_spreads_live",
+   "cfb_t1_spreads_day_of",
+   "cfb_t1_spreads_live",
+   "cfb_t2_spreads_day_of",
+   "cfb_t2_spreads_live"
+  ],
+  "atc-lal": [
+   "laliga_draw_dayof",
+   "laliga_draw_early",
+   "laliga_draw_live",
+   "laliga_teamwin_dayof",
+   "laliga_teamwin_early",
+   "laliga_teamwin_live"
+  ],
+  "atc-sea": [
+   "seriea_draw_dayof",
+   "seriea_draw_early",
+   "seriea_draw_live",
+   "seriea_teamwin_dayof",
+   "seriea_teamwin_early",
+   "seriea_teamwin_live"
+  ],
+  "atc-bun": [
+   "bundesliga_draw_dayof",
+   "bundesliga_draw_early",
+   "bundesliga_draw_live",
+   "bundesliga_teamwin_dayof",
+   "bundesliga_teamwin_early",
+   "bundesliga_teamwin_live"
+  ],
+  "tsc-nba": [
+   "nba_regular_period_totals_day_of",
+   "nba_regular_period_totals_live",
+   "nba_regular_team_totals_live",
+   "nba_regular_totals_day_of",
+   "nba_regular_totals_live"
+  ],
+  "astatc-nba": [
+   "nba_regular_game_props_day_of",
+   "nba_regular_game_props_live",
+   "nba_regular_player_props_day_of",
+   "nba_regular_player_props_live"
+  ],
+  "atc-nfl": [
+   "nfl_futures_core",
+   "nfl_period_winners_day_of",
+   "nfl_period_winners_live"
+  ],
+  "enwc-uspres": [
+   "presidential_election"
+  ],
+  "ewc-usp": [
+   "presidential_election"
+  ],
+  "pvwc-uspp": [
+   "presidential_election"
+  ],
+  "cpc-btc": [
+   "crypto",
+   "crypto_btc_above_day",
+   "crypto_btc_above_hr",
+   "crypto_btc_above_wk",
+   "crypto_btc_hit_mo",
+   "crypto_btc_hit_wk",
+   "crypto_btc_range_day",
+   "crypto_btc_range_hr",
+   "crypto_btc_range_wk",
+   "crypto_btc_updown_1d",
+   "crypto_btc_updown_1h"
+  ],
+  "asc-nba": [
+   "nba_regular_period_spreads_day_of",
+   "nba_regular_period_spreads_live",
+   "nba_regular_spreads_day_of",
+   "nba_regular_spreads_live"
+  ],
+  "tec-f1": [
+   "f1_race_winner_day_of",
+   "f1_race_winner_early",
+   "f1_race_winner_live"
+  ],
+  "kpic-amd": [
+   "kpic"
+  ],
+  "kpic-amzn": [
+   "kpic"
+  ],
+  "kpic-ant": [
+   "kpic"
+  ],
+  "kpic-avgo": [
+   "kpic"
+  ],
+  "kpic-crwd": [
+   "kpic"
+  ],
+  "kpic-crwv": [
+   "kpic"
+  ],
+  "kpic-mrvl": [
+   "kpic"
+  ],
+  "kpic-mu": [
+   "kpic"
+  ],
+  "kpic-nvda": [
+   "kpic"
+  ],
+  "kpic-okta": [
+   "kpic"
+  ],
+  "kpic-spcx": [
+   "kpic"
+  ],
+  "kpic-ttwo": [
+   "kpic"
+  ],
+  "kpic-zs": [
+   "kpic"
+  ],
+  "atc-cfb": [
+   "cfb_t1_period_winners_day_of",
+   "cfb_t1_period_winners_live",
+   "cfb_t2_period_winners_live"
+  ],
+  "nphc-presssec": [
+   "politics_high"
+  ],
+  "stsc-hormuz": [
+   "hormuz_7dma_high",
+   "hormuz_7dma_monthend",
+   "hormuz_peak_day",
+   "hormuz_weekly",
+   "hormuz_zero",
+   "politics_high"
+  ],
+  "arankc-atp": [
+   "atp_wta_futures"
+  ],
+  "arankc-wta": [
+   "atp_wta_futures"
+  ],
+  "tec-atp": [
+   "atp_wta_futures"
+  ],
+  "tec-wta": [
+   "atp_wta_futures"
+  ],
+  "apdc-jenhua": [
+   "finance_nvda_jenhua"
+  ],
+  "apdc-nvda": [
+   "finance_nvda_jenhua"
+  ],
+  "iarc-jenhua": [
+   "finance_nvda_jenhua"
+  ],
+  "patc-jenhua": [
+   "finance_nvda_jenhua"
+  ],
+  "pnwpc-jenhua": [
+   "finance_nvda_jenhua"
+  ],
+  "aaagaspc-usgas": [
+   "macro_low",
+   "usgas_annual_high_low",
+   "usgas_daily_ladder",
+   "usgas_week_month"
+  ],
+  "tc-temp": [
+   "climate"
+  ],
+  "cpceth-eth": [
+   "crypto_alt_above_day",
+   "crypto_alt_above_hr",
+   "crypto_alt_above_wk",
+   "crypto_alt_hit_mo",
+   "crypto_alt_hit_wk",
+   "crypto_alt_range_day",
+   "crypto_alt_range_hr",
+   "crypto_alt_range_wk",
+   "crypto_alt_updown_1d",
+   "crypto_alt_updown_1h"
+  ],
+  "cpcsol-sol": [
+   "crypto_alt_above_day",
+   "crypto_alt_above_hr",
+   "crypto_alt_above_wk",
+   "crypto_alt_hit_mo",
+   "crypto_alt_hit_wk",
+   "crypto_alt_range_day",
+   "crypto_alt_range_hr",
+   "crypto_alt_range_wk",
+   "crypto_alt_updown_1d",
+   "crypto_alt_updown_1h"
+  ],
+  "cpcxrp-xrp": [
+   "crypto_alt_above_day",
+   "crypto_alt_above_hr",
+   "crypto_alt_above_wk",
+   "crypto_alt_hit_mo",
+   "crypto_alt_hit_wk",
+   "crypto_alt_range_day",
+   "crypto_alt_range_hr",
+   "crypto_alt_range_wk",
+   "crypto_alt_updown_1d",
+   "crypto_alt_updown_1h"
+  ],
+  "asc-bun": [
+   "soccer_spreads_totals_day_of",
+   "soccer_spreads_totals_live"
+  ],
+  "asc-epl": [
+   "soccer_spreads_totals_day_of",
+   "soccer_spreads_totals_live"
+  ],
+  "asc-lal": [
+   "soccer_spreads_totals_day_of",
+   "soccer_spreads_totals_live"
+  ],
+  "asc-lg1": [
+   "soccer_spreads_totals_day_of",
+   "soccer_spreads_totals_live"
+  ],
+  "asc-sea": [
+   "soccer_spreads_totals_day_of",
+   "soccer_spreads_totals_live"
+  ],
+  "asc-ucl": [
+   "soccer_spreads_totals_day_of",
+   "soccer_spreads_totals_live"
+  ],
+  "tsc-bun": [
+   "soccer_spreads_totals_day_of",
+   "soccer_spreads_totals_live"
+  ],
+  "tsc-epl": [
+   "soccer_spreads_totals_day_of",
+   "soccer_spreads_totals_live"
+  ],
+  "tsc-lal": [
+   "soccer_spreads_totals_day_of",
+   "soccer_spreads_totals_live"
+  ],
+  "tsc-lg1": [
+   "soccer_spreads_totals_day_of",
+   "soccer_spreads_totals_live"
+  ],
+  "tsc-sea": [
+   "soccer_spreads_totals_day_of",
+   "soccer_spreads_totals_live"
+  ],
+  "tsc-ucl": [
+   "soccer_spreads_totals_day_of",
+   "soccer_spreads_totals_live"
+  ],
+  "atc-nba": [
+   "nba_regular_game_props_day_of",
+   "nba_regular_game_props_live"
+  ],
+  "tec-cbb": [
+   "cbb_national_champ_futures",
+   "cbb_other_futures"
+  ],
+  "tsc-nhl": [
+   "nhl_regular_totals_dayof",
+   "nhl_regular_totals_live"
+  ],
+  "apdc-kimpow": [
+   "finance_nvda_kimpow"
+  ],
+  "aec-t20icr": [
+   "cricket_moneyline_dayof",
+   "cricket_moneyline_early",
+   "cricket_moneyline_live"
+  ],
+  "asc-nhl": [
+   "nhl_regular_spreads_dayof",
+   "nhl_regular_spreads_live"
+  ],
+  "aec-dota2": [
+   "esports_moneyline_live",
+   "esports_moneyline_pre_game"
+  ],
+  "aachc-nhl": [
+   "nhl_futures"
+  ],
+  "aqc-nhl": [
+   "nhl_futures"
+  ],
+  "tec-nhl": [
+   "nhl_futures"
+  ],
+  "pntcbk-nba": [
+   "nba_winner_futures"
+  ],
+  "tec-nba": [
+   "nba_winner_futures"
+  ],
+  "apdc-alito": [
+   "politics_mid"
+  ],
+  "apdc-jerpowgov": [
+   "politics_mid"
+  ],
+  "apdc-petehegseth": [
+   "politics_mid"
+  ],
+  "bpchc-congress": [
+   "politics_mid"
+  ],
+  "cranc-uspres28": [
+   "politics_mid"
+  ],
+  "dipcc-usiran": [
+   "politics_mid"
+  ],
+  "enwc-ussep": [
+   "politics_low",
+   "politics_mid"
+  ],
+  "lawec-saveact": [
+   "politics_mid"
+  ],
+  "lawec-usleg": [
+   "politics_mid"
+  ],
+  "mowc-nato": [
+   "politics_mid"
+  ],
+  "ncpdc-trmpcab": [
+   "politics_mid"
+  ],
+  "opdc-wrldld": [
+   "politics_mid"
+  ],
+  "pic-congress": [
+   "politics_low",
+   "politics_mid"
+  ],
+  "ccrc-sptfy": [
+   "culture_high",
+   "culture_low_v2"
+  ],
+  "prdc-ttwo": [
+   "culture_high"
+  ],
+  "tac-oscars": [
+   "culture_high",
+   "culture_low_v2"
+  ],
+  "usgcc-aliens": [
+   "culture_high"
+  ],
+  "cbpac-usfed": [
+   "macro_high"
+  ],
+  "cpic-uscpi": [
+   "macro_high"
+  ],
+  "rdc-usfed": [
+   "macro_high"
+  ],
+  "unrtc-usunemp": [
+   "macro_high"
+  ],
+  "tec-mlb": [
+   "mlb_ws_futures"
+  ],
+  "aimc-anthr": [
+   "technology"
+  ],
+  "aimc-anthropic": [
+   "finance",
+   "technology"
+  ],
+  "aimc-xai": [
+   "technology"
+  ],
+  "aimrc-chinese": [
+   "technology"
+  ],
+  "aimrc-cmpny": [
+   "technology"
+  ],
+  "aimrc-code1": [
+   "technology"
+  ],
+  "aimrc-company1": [
+   "technology"
+  ],
+  "aimc-openai": [
+   "finance"
+  ],
+  "apdc-altman": [
+   "finance"
+  ],
+  "apdc-daramo": [
+   "finance"
+  ],
+  "apdc-elonmusk": [
+   "finance"
+  ],
+  "ipcc-2026ipos": [
+   "finance"
+  ],
+  "ipcc-openai": [
+   "finance"
+  ],
+  "pnwpc-elonmusk": [
+   "finance"
+  ],
+  "cusdc-ustariff": [
+   "macro_strategic"
+  ],
+  "gbapc-usbeef": [
+   "macro_strategic"
+  ],
+  "hucmc-uscompl": [
+   "macro_strategic"
+  ],
+  "pmmsc-usmort30": [
+   "macro_strategic"
+  ],
+  "rahec-usrealwage": [
+   "macro_strategic"
+  ],
+  "rxcpc-usrxcpi": [
+   "macro_strategic"
+  ],
+  "snapc-ussnap": [
+   "macro_strategic"
+  ],
+  "tpdoc-usdebt": [
+   "macro_strategic"
+  ],
+  "unmbc-usunion": [
+   "macro_strategic"
+  ],
+  "gfrc-usbirth": [
+   "climate_politics_science_strategic"
+  ],
+  "lawec-anyst": [
+   "climate_politics_science_strategic"
+  ],
+  "trc-yr": [
+   "climate_politics_science_strategic"
+  ],
+  "tec-epl": [
+   "epl_futures_preevent"
+  ],
+  "tec-ucl": [
+   "ucl_futures_preevent"
+  ],
+  "tec-mls": [
+   "mls_futures"
+  ],
+  "ccpc-bilbrd": [
+   "culture_low_v2"
+  ],
+  "ccrc-bilbrd": [
+   "culture_low_v2"
+  ],
+  "ccrc-ntflx": [
+   "culture_low_v2"
+  ],
+  "rotc-t": [
+   "culture_low_v2"
+  ],
+  "spotrc-spotify": [
+   "culture_low_v2"
+  ],
+  "tpoyc-2026": [
+   "culture_low_v2"
+  ],
+  "tec-pdc": [
+   "darts"
+  ],
+  "parc-trmpapprv": [
+   "politics_trump_approval_weekly"
+  ],
+  "astatc-nhl": [
+   "nhl_regular_player_props_day_of",
+   "nhl_regular_player_props_live"
+  ],
+  "atc-nhl": [
+   "nhl_regular_team_props_day_of",
+   "nhl_regular_team_props_live"
+  ],
+  "aachc-ufc": [
+   "ufc_futures"
+  ],
+  "nocufc-ufc": [
+   "ufc_futures"
+  ],
+  "aachc-cbb": [
+   "cbb_other_futures"
+  ],
+  "aqc-cbb": [
+   "cbb_other_futures"
+  ],
+  "pvwc-usp": [
+   "presidential_2028_state_winners"
+  ],
+  "apdc-andburpm": [
+   "politics_low"
+  ],
+  "apdc-kashpatel": [
+   "politics_low"
+  ],
+  "apdc-trumpadmin": [
+   "politics_low"
+  ],
+  "enwc-usgubp": [
+   "politics_low"
+  ],
+  "ewc-pres": [
+   "politics_low"
+  ],
+  "ewc-ussupct": [
+   "politics_low"
+  ],
+  "gsc-usfedgvmt": [
+   "politics_low"
+  ],
+  "iarc-group": [
+   "politics_low"
+  ],
+  "iarc-netanyahu": [
+   "politics_low"
+  ],
+  "lawec-cryptoleg": [
+   "politics_low"
+  ],
+  "mlaec-isrpol": [
+   "politics_low"
+  ],
+  "mlaec-swepm": [
+   "politics_low"
+  ],
+  "nclphc-congress": [
+   "politics_low"
+  ],
+  "nocc-navsec": [
+   "politics_low"
+  ],
+  "opdc-delrod": [
+   "politics_low"
+  ],
+  "opdc-liscook": [
+   "politics_low"
+  ],
+  "opdc-trump": [
+   "politics_low"
+  ],
+  "opdc-zelenskyy": [
+   "politics_low"
+  ],
+  "paccc-usho": [
+   "politics_low"
+  ],
+  "paccc-usse": [
+   "politics_low"
+  ],
+  "pintc-meet": [
+   "politics_low"
+  ],
+  "pvwc-usgub": [
+   "politics_low"
+  ],
+  "pvwc-usse": [
+   "politics_low"
+  ],
+  "usgubewc-usgub": [
+   "politics_low"
+  ],
+  "usmayewc-usmayor": [
+   "politics_low"
+  ],
+  "ussewc-usse": [
+   "politics_low"
+  ],
+  "vtc-hrep": [
+   "politics_low"
+  ],
+  "asc-eurolg": [
+   "eurolg_spreads_totals_day_of",
+   "eurolg_spreads_totals_live"
+  ],
+  "tsc-eurolg": [
+   "eurolg_spreads_totals_day_of",
+   "eurolg_spreads_totals_live"
+  ],
+  "stsc-bab": [
+   "geopolitics",
+   "mandeb_7dma_high",
+   "mandeb_7dma_monthend",
+   "mandeb_peak_day",
+   "mandeb_weekly",
+   "mandeb_zero"
+  ],
+  "aec-setkamecz": [
+   "table_tennis_moneyline_day_of",
+   "table_tennis_moneyline_live"
+  ],
+  "aec-setkawoua": [
+   "table_tennis_moneyline_day_of",
+   "table_tennis_moneyline_live"
+  ],
+  "aec-wtt": [
+   "table_tennis_moneyline_day_of",
+   "table_tennis_moneyline_live"
+  ],
+  "aachc-cfb": [
+   "cfb_futures"
+  ],
+  "aqc-cfb": [
+   "cfb_futures"
+  ],
+  "tec-cfb": [
+   "cfb_futures"
+  ],
+  "aaagaspc-akdsl": [
+   "diesel_day_week_month"
+  ],
+  "aaagaspc-usdsl": [
+   "diesel_day_week_month"
+  ],
+  "cbpac-cut": [
+   "macro_low"
+  ],
+  "cbpac-fed": [
+   "macro_low"
+  ],
+  "cpic-uscpicore": [
+   "macro_low"
+  ],
+  "aaagaspc-cagas": [
+   "gas_state"
+  ],
+  "aaagaspc-flgas": [
+   "gas_state"
+  ],
+  "aaagaspc-njgas": [
+   "gas_state"
+  ],
+  "aaagaspc-nygas": [
+   "gas_state"
+  ],
+  "aaagaspc-txgas": [
+   "gas_state"
+  ],
+  "dipcc-us": [
+   "geopolitics"
+  ],
+  "aachc-football": [
+   "nfl_futures_core"
+  ],
+  "aachc-nfl": [
+   "nfl_futures_core"
+  ],
+  "aachc-wk12": [
+   "nfl_futures_core"
+  ],
+  "aqc-nfl": [
+   "nfl_futures_core"
+  ],
+  "pntcf-nfl": [
+   "nfl_futures_core"
+  ],
+  "tec-nfl": [
+   "nfl_futures_core"
+  ],
+  "fptc-nfl": [
+   "nfl_fantasy_futures"
+  ],
+  "ftsc-nfl": [
+   "nfl_fantasy_futures"
+  ],
+  "ftsc-wk12": [
+   "nfl_fantasy_futures"
+  ],
+  "tec-csgo": [
+   "esports_cs2_future"
+  ],
+  "dccc-measles": [
+   "science"
+  ],
+  "pandc-anydis": [
+   "science"
+  ],
+  "aachc-bun": [
+   "soccer_futures"
+  ],
+  "aachc-epl": [
+   "soccer_futures"
+  ],
+  "aachc-lal": [
+   "soccer_futures"
+  ],
+  "aachc-lg1": [
+   "soccer_futures"
+  ],
+  "aachc-sea": [
+   "soccer_futures"
+  ],
+  "aachc-ucl": [
+   "soccer_futures"
+  ],
+  "aqc-ucl": [
+   "soccer_futures"
+  ],
+  "arankc-bun": [
+   "soccer_futures"
+  ],
+  "arankc-epl": [
+   "soccer_futures"
+  ],
+  "arankc-lal": [
+   "soccer_futures"
+  ],
+  "arankc-lg1": [
+   "soccer_futures"
+  ],
+  "arankc-sea": [
+   "soccer_futures"
+  ],
+  "arankc-ucl": [
+   "soccer_futures"
+  ],
+  "astatc-epl": [
+   "soccer_futures"
+  ],
+  "tec-bun": [
+   "soccer_futures"
+  ],
+  "tec-lal": [
+   "soccer_futures"
+  ],
+  "tec-lg1": [
+   "soccer_futures"
+  ],
+  "tec-sea": [
+   "soccer_futures"
+  ],
+  "tsc-setkamecz": [
+   "setka_totals_live",
+   "table_tennis_moneyline_day_of"
+  ],
+  "tsc-setkamemd": [
+   "setka_totals_live",
+   "table_tennis_moneyline_day_of"
+  ],
+  "tsc-setkameua": [
+   "setka_totals_live",
+   "table_tennis_moneyline_day_of"
+  ],
+  "stsc-malacca": [
+   "malacca_7dma_monthend",
+   "malacca_weekly"
+  ],
+  "stsc-panama": [
+   "panama_7dma_monthend",
+   "panama_weekly"
+  ],
+  "stsc-suez": [
+   "suez_7dma_monthend",
+   "suez_weekly"
+  ],
+  "atc-ebfcwc": [
+   "ebattles_moneyline_day_of",
+   "ebattles_moneyline_live"
+  ],
+  "atc-ebfsa": [
+   "ebattles_moneyline_day_of",
+   "ebattles_moneyline_live"
+  ],
+  "atc-ebfwcb": [
+   "ebattles_moneyline_day_of",
+   "ebattles_moneyline_live"
+  ],
+  "tsc-setkawoua": [
+   "table_tennis_moneyline_day_of"
+  ],
+  "aachc-nba": [
+   "nba_other_futures"
+  ],
+  "aqc-nba": [
+   "nba_other_futures"
+  ],
+  "astatc-setkamecz": [
+   "table_tennis_set_winners_day_of",
+   "table_tennis_set_winners_live"
+  ],
+  "astatc-setkamemd": [
+   "table_tennis_set_winners_day_of",
+   "table_tennis_set_winners_live"
+  ],
+  "astatc-setkameua": [
+   "table_tennis_set_winners_day_of",
+   "table_tennis_set_winners_live"
+  ],
+  "astatc-setkawoua": [
+   "table_tennis_set_winners_day_of",
+   "table_tennis_set_winners_live"
+  ],
+  "astatc-cs2": [
+   "esports_props_live",
+   "esports_props_pre_game"
+  ],
+  "astatc-dota2": [
+   "esports_props_live",
+   "esports_props_pre_game"
+  ],
+  "astatc-valorant": [
+   "esports_props_live",
+   "esports_props_pre_game"
+  ],
+  "cmovcusg-usgubclose": [
+   "politics_t4_coverage"
+  ],
+  "cmovcuss-usseclose": [
+   "politics_t4_coverage"
+  ],
+  "nocc-fda": [
+   "politics_t4_coverage"
+  ],
+  "nphc-scotus": [
+   "politics_t4_coverage"
+  ],
+  "ushsscc-ushrsc": [
+   "politics_t4_coverage"
+  ],
+  "vmc-ushrmov": [
+   "politics_t4_coverage"
+  ],
+  "aec-powerslap": [
+   "power_slap_moneyline_day_of",
+   "power_slap_moneyline_early",
+   "power_slap_moneyline_live"
+  ]
+ },
+ "programme_params": {
+  "cfb_t2_ml_live": {
+   "live": [
+    15,
+    86000,
+    0.15,
+    null
+   ]
+  },
+  "cfb_t3_ml_live": {
+   "live": [
+    12,
+    4500,
+    0.2,
+    null
+   ]
+  },
+  "cfb_t1_ml_live": {
+   "live": [
+    30,
+    103000,
+    0.1,
+    null
+   ]
+  },
+  "nba_regular_moneyline_live": {
+   "live": [
+    30,
+    75000,
+    0.3,
+    null
+   ]
+  },
+  "nfl_moneyline_live": {
+   "live": [
+    45,
+    625000,
+    0.25,
+    null
+   ]
+  },
+  "nhl_regular_moneyline_live": {
+   "live": [
+    350,
+    8000,
+    0.3,
+    null
+   ]
+  },
+  "nhl_regular_moneyline_day_of": {
+   "day_of": [
+    33,
+    12000,
+    0.25,
+    null
+   ]
+  },
+  "esports_moneyline_live": {
+   "live": [
+    80,
+    7500,
+    0.4,
+    null
+   ]
+  },
+  "esports_moneyline_pre_game": {
+   "day_of": [
+    10,
+    15000,
+    0.35,
+    null
+   ]
+  },
+  "atp_wta_moneyline_day_of": {
+   "day_of": [
+    40,
+    19000,
+    0.3,
+    null
+   ]
+  },
+  "darts_moneyline_day_of": {
+   "day_of": [
+    5,
+    2500,
+    0.5,
+    null
+   ]
+  },
+  "darts_moneyline_live": {
+   "live": [
+    25,
+    2500,
+    0.5,
+    null
+   ]
+  },
+  "utr_moneyline_day_of": {
+   "day_of": [
+    10,
+    250,
+    0.35,
+    null
+   ]
+  },
+  "atp_wta_moneyline_live": {
+   "live": [
+    184,
+    19000,
+    0.3,
+    null
+   ]
+  },
+  "doubles_moneyline_day_of": {
+   "day_of": [
+    10,
+    6000,
+    0.3,
+    null
+   ]
+  },
+  "doubles_moneyline_live": {
+   "live": [
+    70,
+    4000,
+    0.3,
+    null
+   ]
+  },
+  "table_tennis_moneyline_day_of": {
+   "day_of": [
+    5,
+    3200,
+    0.5,
+    null
+   ]
+  },
+  "table_tennis_moneyline_live": {
+   "live": [
+    17,
+    4800,
+    0.5,
+    null
+   ]
+  },
+  "ebattles_moneyline_day_of": {
+   "day_of": [
+    2,
+    2000,
+    0.5,
+    null
+   ]
+  },
+  "ebattles_moneyline_live": {
+   "live": [
+    6,
+    2000,
+    0.5,
+    null
+   ]
+  },
+  "itf_moneyline_dayof": {
+   "day_of": [
+    12,
+    7500,
+    0.35,
+    null
+   ]
+  },
+  "itf_ml_live": {
+   "live": [
+    52,
+    7500,
+    0.5,
+    null
+   ]
+  },
+  "nfl_spreads_live": {
+   "live": [
+    5500,
+    25000,
+    0.25,
+    null
+   ]
+  },
+  "ufc_main_moneyline_live": {
+   "live": [
+    5000,
+    20000,
+    0.3,
+    null
+   ]
+  },
+  "nfl_totals_live": {
+   "live": [
+    4450,
+    22500,
+    0.25,
+    null
+   ]
+  },
+  "nfl_player_props_live": {
+   "live": [
+    2800,
+    550,
+    0.35,
+    null
+   ]
+  },
+  "epl_teamwin_live": {
+   "live": [
+    1600,
+    10000,
+    0.3,
+    null
+   ]
+  },
+  "nfl_period_spreads_live": {
+   "live": [
+    1500,
+    3100,
+    0.3,
+    null
+   ]
+  },
+  "nfl_period_totals_live": {
+   "live": [
+    1500,
+    5400,
+    0.25,
+    null
+   ]
+  },
+  "ligamx_moneyline_live": {
+   "live": [
+    1440,
+    10000,
+    0.35,
+    null
+   ]
+  },
+  "cfb_t1_totals_live": {
+   "live": [
+    1400,
+    7000,
+    0.15,
+    null
+   ]
+  },
+  "ucl_teamwin_live": {
+   "live": [
+    1280,
+    10000,
+    0.3,
+    null
+   ]
+  },
+  "cfb_t1_spreads_live": {
+   "live": [
+    900,
+    7000,
+    0.15,
+    null
+   ]
+  },
+  "nfl_team_totals_live": {
+   "live": [
+    650,
+    1350,
+    0.3,
+    null
+   ]
+  },
+  "laliga_teamwin_live": {
+   "live": [
+    640,
+    8000,
+    0.3,
+    null
+   ]
+  },
+  "seriea_teamwin_live": {
+   "live": [
+    640,
+    8000,
+    0.3,
+    null
+   ]
+  },
+  "bundesliga_teamwin_live": {
+   "live": [
+    640,
+    10000,
+    0.3,
+    null
+   ]
+  },
+  "cfb_t2_spreads_live": {
+   "live": [
+    630,
+    6000,
+    0.2,
+    null
+   ]
+  },
+  "ufc_main_moneyline_dayof": {
+   "day_of": [
+    625,
+    20000,
+    0.3,
+    null
+   ]
+  },
+  "nba_regular_totals_live": {
+   "live": [
+    600,
+    6750,
+    0.3,
+    null
+   ]
+  },
+  "nba_regular_player_props_live": {
+   "live": [
+    500,
+    400,
+    0.35,
+    null
+   ]
+  },
+  "nfl_period_winners_live": {
+   "live": [
+    500,
+    20000,
+    0.3,
+    null
+   ]
+  },
+  "presidential_election": {
+   "daily_event": [
+    500,
+    20000,
+    0.2,
+    null
+   ]
+  },
+  "crypto_btc_above_day": {
+   "daily_event": [
+    500,
+    1500,
+    0.4,
+    "0.05"
+   ]
+  },
+  "cfb_t2_totals_live": {
+   "live": [
+    450,
+    6000,
+    0.2,
+    null
+   ]
+  },
+  "nba_regular_spreads_live": {
+   "live": [
+    450,
+    10100,
+    0.3,
+    null
+   ]
+  },
+  "cfb_t1_period_spreads_live": {
+   "live": [
+    400,
+    5000,
+    0.25,
+    null
+   ]
+  },
+  "cfb_t1_period_totals_live": {
+   "live": [
+    400,
+    5000,
+    0.25,
+    null
+   ]
+  },
+  "crypto_btc_above_wk": {
+   "daily_event": [
+    400,
+    1500,
+    0.5,
+    "0.06"
+   ]
+  },
+  "crypto": {
+   "daily": [
+    400,
+    15000,
+    0.3,
+    null
+   ]
+  },
+  "f1_race_winner_live": {
+   "live": [
+    400,
+    10000,
+    0.3,
+    null
+   ]
+  },
+  "epl_draw_live": {
+   "live": [
+    400,
+    10000,
+    0.3,
+    null
+   ]
+  },
+  "ufc_prelim_moneyline_live": {
+   "live": [
+    400,
+    10000,
+    0.3,
+    null
+   ]
+  },
+  "crypto_btc_updown_1d": {
+   "daily_event": [
+    400,
+    10000,
+    0.3,
+    "0.03"
+   ]
+  },
+  "laliga_draw_live": {
+   "live": [
+    320,
+    8000,
+    0.3,
+    null
+   ]
+  },
+  "seriea_draw_live": {
+   "live": [
+    320,
+    8000,
+    0.3,
+    null
+   ]
+  },
+  "bundesliga_draw_live": {
+   "live": [
+    320,
+    10000,
+    0.3,
+    null
+   ]
+  },
+  "ucl_draw_live": {
+   "live": [
+    320,
+    10000,
+    0.3,
+    null
+   ]
+  },
+  "ufc_main_moneyline_early": {
+   "early": [
+    310,
+    20000,
+    0.3,
+    null
+   ]
+  },
+  "nfl_team_props_live": {
+   "live": [
+    300,
+    275,
+    0.35,
+    null
+   ]
+  },
+  "nba_regular_period_totals_live": {
+   "live": [
+    300,
+    2700,
+    0.3,
+    null
+   ]
+  },
+  "nba_regular_period_spreads_live": {
+   "live": [
+    300,
+    2025,
+    0.3,
+    null
+   ]
+  },
+  "nba_regular_team_totals_live": {
+   "live": [
+    300,
+    1350,
+    0.3,
+    null
+   ]
+  },
+  "crypto_btc_range_day": {
+   "daily_event": [
+    300,
+    1000,
+    0.4,
+    "0.05"
+   ]
+  },
+  "kpic": {
+   "daily_event": [
+    250,
+    500,
+    0.5,
+    "0.06"
+   ]
+  },
+  "crypto_btc_range_wk": {
+   "daily_event": [
+    250,
+    1000,
+    0.5,
+    "0.06"
+   ]
+  },
+  "cfb_t1_period_winners_live": {
+   "live": [
+    225,
+    6200,
+    0.3,
+    null
+   ]
+  },
+  "politics_high": {
+   "daily_event": [
+    225,
+    10000,
+    0.2,
+    null
+   ]
+  },
+  "atp_wta_futures": {
+   "daily_event": [
+    200,
+    8000,
+    0.9,
+    null
+   ]
+  },
+  "finance_nvda_jenhua": {
+   "daily_event": [
+    200,
+    2500,
+    0.3,
+    null
+   ]
+  },
+  "usgas_daily_ladder": {
+   "daily_event": [
+    200,
+    800,
+    0.5,
+    null
+   ]
+  },
+  "climate": {
+   "live": [
+    185,
+    7500,
+    0.3,
+    null
+   ]
+  },
+  "ligamx_moneyline_dayof": {
+   "day_of": [
+    180,
+    10000,
+    0.35,
+    null
+   ]
+  },
+  "cfb_t1_team_totals_live": {
+   "live": [
+    175,
+    900,
+    0.3,
+    null
+   ]
+  },
+  "crypto_alt_above_day": {
+   "daily_event": [
+    175,
+    500,
+    0.4,
+    "0.05"
+   ]
+  },
+  "soccer_spreads_totals_live": {
+   "live": [
+    160,
+    5000,
+    0.25,
+    null
+   ]
+  },
+  "ucl_teamwin_dayof": {
+   "day_of": [
+    160,
+    10000,
+    0.35,
+    null
+   ]
+  },
+  "nfl_player_props_day_of": {
+   "day_of": [
+    150,
+    1500,
+    0.3,
+    null
+   ]
+  },
+  "nba_regular_game_props_live": {
+   "live": [
+    150,
+    520,
+    0.35,
+    null
+   ]
+  },
+  "crypto_alt_above_wk": {
+   "daily_event": [
+    150,
+    500,
+    0.5,
+    "0.06"
+   ]
+  },
+  "crypto_btc_hit_wk": {
+   "daily_event": [
+    150,
+    1000,
+    0.5,
+    "0.06"
+   ]
+  },
+  "crypto_alt_updown_1d": {
+   "daily_event": [
+    150,
+    2000,
+    0.3,
+    "0.05"
+   ]
+  },
+  "cbb_national_champ_futures": {
+   "daily_event": [
+    125,
+    2500,
+    0.35,
+    null
+   ]
+  },
+  "crypto_alt_range_day": {
+   "daily_event": [
+    110,
+    500,
+    0.4,
+    "0.05"
+   ]
+  },
+  "nfl_period_spreads_day_of": {
+   "day_of": [
+    100,
+    3000,
+    0.25,
+    null
+   ]
+  },
+  "nfl_period_totals_day_of": {
+   "day_of": [
+    100,
+    3500,
+    0.2,
+    null
+   ]
+  },
+  "nhl_regular_totals_live": {
+   "live": [
+    100,
+    6000,
+    0.3,
+    null
+   ]
+  },
+  "finance_nvda_kimpow": {
+   "daily_event": [
+    100,
+    500,
+    0.3,
+    null
+   ]
+  },
+  "cricket_moneyline_live": {
+   "live": [
+    100,
+    10000,
+    0.3,
+    null
+   ]
+  },
+  "cfb_t2_period_winners_live": {
+   "live": [
+    90,
+    1000,
+    0.3,
+    null
+   ]
+  },
+  "nhl_regular_spreads_live": {
+   "live": [
+    90,
+    6000,
+    0.3,
+    null
+   ]
+  },
+  "crypto_alt_range_wk": {
+   "daily_event": [
+    90,
+    500,
+    0.5,
+    "0.06"
+   ]
+  },
+  "epl_team_win_day_of": {
+   "day_of": [
+    80,
+    10000,
+    0.3,
+    null
+   ]
+  },
+  "laliga_teamwin_dayof": {
+   "day_of": [
+    80,
+    8000,
+    0.35,
+    null
+   ]
+  },
+  "seriea_teamwin_dayof": {
+   "day_of": [
+    80,
+    8000,
+    0.35,
+    null
+   ]
+  },
+  "bundesliga_teamwin_dayof": {
+   "day_of": [
+    80,
+    10000,
+    0.35,
+    null
+   ]
+  },
+  "ucl_teamwin_early": {
+   "early": [
+    80,
+    10000,
+    0.4,
+    null
+   ]
+  },
+  "nfl_team_totals_day_of": {
+   "day_of": [
+    75,
+    3000,
+    0.3,
+    null
+   ]
+  },
+  "nhl_futures": {
+   "daily_event": [
+    75,
+    3200,
+    0.8,
+    null
+   ]
+  },
+  "nba_winner_futures": {
+   "daily_event": [
+    75,
+    10000,
+    0.9,
+    null
+   ]
+  },
+  "politics_mid": {
+   "daily_event": [
+    75,
+    5000,
+    0.2,
+    null
+   ]
+  },
+  "culture_high": {
+   "daily_event": [
+    75,
+    500,
+    0.3,
+    null
+   ]
+  },
+  "macro_high": {
+   "daily_event": [
+    75,
+    5000,
+    0.15,
+    null
+   ]
+  },
+  "mlb_ws_futures": {
+   "daily_event": [
+    75,
+    2000,
+    0.5,
+    null
+   ]
+  },
+  "soccer_spreads_totals_day_of": {
+   "day_of": [
+    60,
+    5000,
+    0.35,
+    null
+   ]
+  },
+  "crypto_alt_hit_wk": {
+   "daily_event": [
+    60,
+    500,
+    0.5,
+    "0.06"
+   ]
+  },
+  "crypto_btc_hit_mo": {
+   "daily_event": [
+    60,
+    1000,
+    0.5,
+    "0.06"
+   ]
+  },
+  "utr_moneyline_live": {
+   "live": [
+    50,
+    500,
+    0.3,
+    "0.06"
+   ]
+  },
+  "technology": {
+   "daily_event": [
+    50,
+    1000,
+    0.2,
+    null
+   ]
+  },
+  "finance": {
+   "daily_event": [
+    50,
+    500,
+    0.2,
+    null
+   ]
+  },
+  "f1_race_winner_day_of": {
+   "day_of": [
+    50,
+    10000,
+    0.35,
+    null
+   ]
+  },
+  "macro_strategic": {
+   "daily_event": [
+    50,
+    3000,
+    0.15,
+    null
+   ]
+  },
+  "climate_politics_science_strategic": {
+   "daily_event": [
+    50,
+    3000,
+    0.15,
+    null
+   ]
+  },
+  "usgas_annual_high_low": {
+   "daily_event": [
+    50,
+    1000,
+    0.5,
+    "0.06"
+   ]
+  },
+  "ufc_prelim_moneyline_dayof": {
+   "day_of": [
+    50,
+    10000,
+    0.35,
+    null
+   ]
+  },
+  "epl_futures_preevent": {
+   "daily_event": [
+    48,
+    2500,
+    0.9,
+    null
+   ]
+  },
+  "ucl_futures_preevent": {
+   "daily_event": [
+    48,
+    2500,
+    0.9,
+    null
+   ]
+  },
+  "mls_futures": {
+   "daily_event": [
+    48,
+    2500,
+    0.9,
+    null
+   ]
+  },
+  "culture_low_v2": {
+   "daily_event": [
+    40,
+    500,
+    0.25,
+    "0.06"
+   ]
+  },
+  "cfb_t1_period_spreads_day_of": {
+   "day_of": [
+    40,
+    3200,
+    0.25,
+    null
+   ]
+  },
+  "cfb_t1_period_totals_day_of": {
+   "day_of": [
+    40,
+    2400,
+    0.25,
+    null
+   ]
+  },
+  "crypto_btc_above_hr": {
+   "daily_event": [
+    40,
+    1000,
+    0.4,
+    "0.05"
+   ]
+  },
+  "laliga_teamwin_early": {
+   "early": [
+    40,
+    8000,
+    0.4,
+    null
+   ]
+  },
+  "seriea_teamwin_early": {
+   "early": [
+    40,
+    8000,
+    0.4,
+    null
+   ]
+  },
+  "bundesliga_teamwin_early": {
+   "early": [
+    40,
+    10000,
+    0.4,
+    null
+   ]
+  },
+  "laliga_draw_dayof": {
+   "day_of": [
+    40,
+    8000,
+    0.35,
+    null
+   ]
+  },
+  "seriea_draw_dayof": {
+   "day_of": [
+    40,
+    8000,
+    0.35,
+    null
+   ]
+  },
+  "bundesliga_draw_dayof": {
+   "day_of": [
+    40,
+    10000,
+    0.35,
+    null
+   ]
+  },
+  "ucl_draw_dayof": {
+   "day_of": [
+    40,
+    10000,
+    0.35,
+    null
+   ]
+  },
+  "darts": {
+   "daily_event": [
+    35,
+    5000,
+    0.45,
+    null
+   ]
+  },
+  "cfb_t1_team_totals_day_of": {
+   "day_of": [
+    30,
+    2400,
+    0.3,
+    null
+   ]
+  },
+  "usgas_week_month": {
+   "daily_event": [
+    30,
+    500,
+    0.5,
+    "0.06"
+   ]
+  },
+  "politics_trump_approval_weekly": {
+   "daily_event": [
+    30,
+    2000,
+    0.2,
+    null
+   ]
+  },
+  "nhl_regular_player_props_day_of": {
+   "day_of": [
+    26,
+    2400,
+    0.25,
+    null
+   ]
+  },
+  "nhl_regular_player_props_live": {
+   "live": [
+    26,
+    1600,
+    0.3,
+    null
+   ]
+  },
+  "nhl_regular_team_props_day_of": {
+   "day_of": [
+    26,
+    2400,
+    0.25,
+    null
+   ]
+  },
+  "nhl_regular_team_props_live": {
+   "live": [
+    26,
+    1600,
+    0.3,
+    null
+   ]
+  },
+  "nfl_period_winners_day_of": {
+   "day_of": [
+    25,
+    25000,
+    0.3,
+    null
+   ]
+  },
+  "ufc_futures": {
+   "daily_event": [
+    25,
+    2500,
+    0.6,
+    null
+   ]
+  },
+  "cbb_other_futures": {
+   "daily_event": [
+    25,
+    2500,
+    0.35,
+    null
+   ]
+  },
+  "presidential_2028_state_winners": {
+   "daily_event": [
+    25,
+    2000,
+    0.4,
+    "0.05"
+   ]
+  },
+  "f1_race_winner_early": {
+   "early": [
+    25,
+    10000,
+    0.4,
+    null
+   ]
+  },
+  "crypto_alt_hit_mo": {
+   "daily_event": [
+    25,
+    500,
+    0.5,
+    "0.06"
+   ]
+  },
+  "ufc_prelim_moneyline_early": {
+   "early": [
+    25,
+    10000,
+    0.4,
+    null
+   ]
+  },
+  "crypto_btc_updown_1h": {
+   "daily_event": [
+    25,
+    5000,
+    0.3,
+    "0.03"
+   ]
+  },
+  "cfb_t2_spreads_day_of": {
+   "day_of": [
+    20,
+    23000,
+    0.2,
+    null
+   ]
+  },
+  "cfb_t1_spreads_day_of": {
+   "day_of": [
+    20,
+    18000,
+    0.15,
+    null
+   ]
+  },
+  "cfb_t1_totals_day_of": {
+   "day_of": [
+    20,
+    23000,
+    0.15,
+    null
+   ]
+  },
+  "politics_low": {
+   "daily_event": [
+    20,
+    2000,
+    0.1,
+    null
+   ]
+  },
+  "eurolg_spreads_totals_live": {
+   "live": [
+    20,
+    5000,
+    0.25,
+    null
+   ]
+  },
+  "laliga_draw_early": {
+   "early": [
+    20,
+    8000,
+    0.4,
+    null
+   ]
+  },
+  "seriea_draw_early": {
+   "early": [
+    20,
+    8000,
+    0.4,
+    null
+   ]
+  },
+  "bundesliga_draw_early": {
+   "early": [
+    20,
+    10000,
+    0.4,
+    null
+   ]
+  },
+  "ucl_draw_early": {
+   "early": [
+    20,
+    10000,
+    0.4,
+    null
+   ]
+  },
+  "hormuz_peak_day": {
+   "daily_event": [
+    17.43,
+    2500,
+    0.4,
+    null
+   ]
+  },
+  "hormuz_weekly": {
+   "daily_event": [
+    17.43,
+    2500,
+    0.4,
+    null
+   ]
+  },
+  "mandeb_peak_day": {
+   "daily_event": [
+    17.43,
+    2500,
+    0.4,
+    null
+   ]
+  },
+  "mandeb_weekly": {
+   "daily_event": [
+    17.43,
+    2500,
+    0.4,
+    null
+   ]
+  },
+  "cfb_futures": {
+   "daily_event": [
+    16,
+    5600,
+    0.3,
+    null
+   ]
+  },
+  "nhl_regular_totals_dayof": {
+   "day_of": [
+    16,
+    8000,
+    0.25,
+    null
+   ]
+  },
+  "cfb_t2_totals_day_of": {
+   "day_of": [
+    15,
+    8500,
+    0.2,
+    null
+   ]
+  },
+  "nba_regular_totals_day_of": {
+   "day_of": [
+    15,
+    9350,
+    0.25,
+    null
+   ]
+  },
+  "diesel_day_week_month": {
+   "daily_event": [
+    15,
+    500,
+    0.5,
+    "0.06"
+   ]
+  },
+  "macro_low": {
+   "daily_event": [
+    15,
+    5000,
+    0.15,
+    null
+   ]
+  },
+  "gas_state": {
+   "daily_event": [
+    15,
+    500,
+    0.5,
+    "0.06"
+   ]
+  },
+  "geopolitics": {
+   "daily_event": [
+    15,
+    2000,
+    0.25,
+    null
+   ]
+  },
+  "cricket_moneyline_dayof": {
+   "day_of": [
+    15,
+    10000,
+    0.35,
+    null
+   ]
+  },
+  "nhl_regular_spreads_dayof": {
+   "day_of": [
+    13,
+    8000,
+    0.25,
+    null
+   ]
+  },
+  "nba_regular_player_props_day_of": {
+   "day_of": [
+    12,
+    150,
+    0.3,
+    null
+   ]
+  },
+  "nfl_futures_core": {
+   "daily_event": [
+    10,
+    11000,
+    0.25,
+    null
+   ]
+  },
+  "nfl_fantasy_futures": {
+   "daily_event": [
+    10,
+    2200,
+    0.3,
+    null
+   ]
+  },
+  "crypto_alt_above_hr": {
+   "daily_event": [
+    10,
+    500,
+    0.4,
+    "0.05"
+   ]
+  },
+  "esports_cs2_future": {
+   "daily_event": [
+    10,
+    2000,
+    0.8,
+    null
+   ]
+  },
+  "science": {
+   "daily_event": [
+    10,
+    10000,
+    0.25,
+    null
+   ]
+  },
+  "nfl_team_props_day_of": {
+   "day_of": [
+    8,
+    275,
+    0.3,
+    null
+   ]
+  },
+  "soccer_futures": {
+   "daily": [
+    8,
+    2500,
+    0.35,
+    null
+   ]
+  },
+  "setka_totals_live": {
+   "live": [
+    8,
+    3200,
+    0.5,
+    null
+   ]
+  },
+  "crypto_btc_range_hr": {
+   "daily_event": [
+    8,
+    1000,
+    0.4,
+    "0.05"
+   ]
+  },
+  "crypto_alt_updown_1h": {
+   "daily_event": [
+    8,
+    1000,
+    0.3,
+    "0.05"
+   ]
+  },
+  "hormuz_7dma_high": {
+   "daily_event": [
+    7.62,
+    1500,
+    0.4,
+    null
+   ]
+  },
+  "hormuz_7dma_monthend": {
+   "daily_event": [
+    7.62,
+    1500,
+    0.4,
+    null
+   ]
+  },
+  "malacca_weekly": {
+   "daily_event": [
+    7.62,
+    1500,
+    0.4,
+    null
+   ]
+  },
+  "mandeb_7dma_high": {
+   "daily_event": [
+    7.62,
+    1500,
+    0.4,
+    null
+   ]
+  },
+  "mandeb_7dma_monthend": {
+   "daily_event": [
+    7.62,
+    1500,
+    0.4,
+    null
+   ]
+  },
+  "panama_weekly": {
+   "daily_event": [
+    7.62,
+    1500,
+    0.4,
+    null
+   ]
+  },
+  "suez_weekly": {
+   "daily_event": [
+    7.62,
+    1500,
+    0.4,
+    null
+   ]
+  },
+  "nfl_spreads_day_of": {
+   "day_of": [
+    7,
+    169000,
+    0.15,
+    null
+   ]
+  },
+  "nfl_totals_day_of": {
+   "day_of": [
+    7,
+    125000,
+    0.15,
+    null
+   ]
+  },
+  "nba_regular_period_totals_day_of": {
+   "day_of": [
+    7,
+    1400,
+    0.25,
+    null
+   ]
+  },
+  "nba_regular_game_props_day_of": {
+   "day_of": [
+    6,
+    225,
+    0.3,
+    null
+   ]
+  },
+  "nba_regular_period_spreads_day_of": {
+   "day_of": [
+    6,
+    950,
+    0.25,
+    null
+   ]
+  },
+  "eurolg_spreads_totals_day_of": {
+   "day_of": [
+    5,
+    5000,
+    0.35,
+    null
+   ]
+  },
+  "cricket_moneyline_early": {
+   "early": [
+    5,
+    10000,
+    0.4,
+    null
+   ]
+  },
+  "nba_other_futures": {
+   "daily_event": [
+    4,
+    3800,
+    0.9,
+    null
+   ]
+  },
+  "table_tennis_set_winners_live": {
+   "live": [
+    4,
+    1500,
+    0.2,
+    null
+   ]
+  },
+  "esports_props_live": {
+   "live": [
+    4,
+    800,
+    0.5,
+    null
+   ]
+  },
+  "malacca_7dma_monthend": {
+   "daily_event": [
+    3.26,
+    1000,
+    0.4,
+    null
+   ]
+  },
+  "panama_7dma_monthend": {
+   "daily_event": [
+    3.26,
+    1000,
+    0.4,
+    null
+   ]
+  },
+  "suez_7dma_monthend": {
+   "daily_event": [
+    3.26,
+    1000,
+    0.4,
+    null
+   ]
+  },
+  "hormuz_zero": {
+   "daily_event": [
+    3.26,
+    1000,
+    0.4,
+    null
+   ]
+  },
+  "mandeb_zero": {
+   "daily_event": [
+    3.26,
+    1000,
+    0.4,
+    null
+   ]
+  },
+  "nba_regular_spreads_day_of": {
+   "day_of": [
+    3,
+    7000,
+    0.25,
+    null
+   ]
+  },
+  "crypto_alt_range_hr": {
+   "daily_event": [
+    3,
+    500,
+    0.4,
+    "0.05"
+   ]
+  },
+  "politics_t4_coverage": {
+   "daily_event": [
+    2,
+    2000,
+    0.4,
+    "0.06"
+   ]
+  },
+  "cfb_t1_period_winners_day_of": {
+   "day_of": [
+    2,
+    12000,
+    0.3,
+    null
+   ]
+  },
+  "table_tennis_set_winners_day_of": {
+   "day_of": [
+    2,
+    1500,
+    0.2,
+    null
+   ]
+  },
+  "esports_props_pre_game": {
+   "day_of": [
+    1,
+    1100,
+    0.5,
+    null
+   ]
+  },
+  "power_slap_moneyline_day_of": {
+   "day_of": [
+    50,
+    10000,
+    0.35,
+    null
+   ]
+  },
+  "power_slap_moneyline_early": {
+   "early": [
+    25,
+    10000,
+    0.4,
+    null
+   ]
+  },
+  "power_slap_moneyline_live": {
+   "live": [
+    200,
+    10000,
+    0.3,
+    null
+   ]
+  }
+ },
+ "rate_fit_14_18nov_usd_per_resting_contract_hour": {
+  "atp_wta_moneyline_live|live": 0.04173,
+  "cfb_t?_ml_live|live": 0.05679,
+  "esports_moneyline_live|live": 0.06789,
+  "itf_ml_live|live": 0.0072,
+  "doubles_moneyline_live|live": 0.04237,
+  "table_tennis_moneyline_live|live": 1.35127,
+  "nhl_regular_moneyline_live|live": 0.00898,
+  "utr_moneyline_live|live": 0.00732
+ },
+ "rate_fit_inputs": {
+  "atp_wta_moneyline_live|live": [
+   0.52,
+   12.46
+  ],
+  "cfb_t?_ml_live|live": [
+   0.8,
+   14.09
+  ],
+  "esports_moneyline_live|live": [
+   5.86,
+   86.32
+  ],
+  "itf_ml_live|live": [
+   0.05,
+   6.95
+  ],
+  "doubles_moneyline_live|live": [
+   0.08,
+   1.89
+  ],
+  "table_tennis_moneyline_live|live": [
+   8.79,
+   6.5
+  ],
+  "nhl_regular_moneyline_live|live": [
+   0.01,
+   1.11
+  ],
+  "utr_moneyline_live|live": [
+   0.01,
+   1.37
+  ]
+ },
+ "sources": {
+  "active_27nov": 100,
+  "slate_27nov": 161,
+  "page_28nov": 80281,
+  "slate_2dec": 1562,
+  "bot_log": 162
+ }
+}

@@ -18,6 +18,16 @@ Package: `reports/l5_btc5m_r2_lock_preserve_package_20261205.md`; evidence: `rep
 - **The lane deploys from `release/l5-btc5m-recovery-rc5`.**
 - **Profit-funded accumulation (replay, not in R2):** no surplus rule beats strict preserve. Locks are smaller than one leg: first lock median $0.0028 vs $0.0171 per leg.
 
+## 2026-12-05 — BTC5m lock-and-grow release prep (3e261e46e): push HELD, needs separate authorization
+
+- **Push held.** Pushing to `release/l5-btc5m-recovery-rc5` auto-deploys `l5-btc5m-live`. It would come up disarmed, but it is still a production deployment of the money-capable lane, so the push was not made. The fast-forward from 7468d1866 is verified.
+- **Recovery cannot bypass the floor.** New recovery needs mark ≤ −0.01, and mark ≥ w ≥ 0 when locked. `_lock_protect` runs before recovery. Candidate tests: 5 passed (with a negative control).
+- **Executor property test on 3e261e46e:** 0 certified breaches. Every arm-B window that reached M ended ≥ M.
+- **Late favourite pinned off.** It is the only path not floor-checked, so the A/B set pins `L5_LATE_FAVORITE=OFF`.
+- **Authority ends at campaign end.** All money-capable documents in the A/B set expire at NOT_AFTER; `self_closing` passes with grace 0.
+- **Acceptance check.** `o6_check.py --floor lockgrow` is the pre-registered acceptance. On R1, run under the live rule, it reports 8 violations in 6 arm-B windows.
+- **Metrics (REPLAY, 107 windows):** guarantee given back after M is $1.050 live vs $0 under lock-and-grow. Windows that reached M and still lost: 7 → 0. Capital $22.00 vs $19.84. Settled −$0.190 vs −$0.172, which is noise. See `reports/l5_btc5m_lock_and_grow_ab_package_20261205.md`.
+
 ## 2026-12-05 — BTC5m lock-and-grow A/B package prepared (candidate 3e261e46e; NOT deployed, NOT armed)
 
 Package: `reports/l5_btc5m_lock_and_grow_ab_package_20261205.md`; evidence: `reports/evidence/lockgrow_20261205/`.

@@ -1,0 +1,32 @@
+REPLAY of 107 settled windows (real fill tape; LG = subset replay, M=0.01)
+check: LIVE net vs recorded settled P&L, sum -0.1902 vs -0.1902
+
+== ALL: 107 windows ==
+policy  pos%    M% lost_pre lost_post     w@M w_end|M  peak|M  addQ>M  add$>M    cap      net losing    loss$ resid_q rec_n   rec$  rec_pnl
+LIVE   82.2  30.8   0.9300    1.0503   0.470   0.332   0.637    5.39   2.158  22.00  -0.1902     59  -1.0468    6.21     8  0.530  +0.0803
+LG     82.2  30.8   0.9300    0.0000   0.470   0.470   0.470    0.00   0.000  19.84  -0.1723     52  -1.0102    4.86     8  0.530  +0.0803
+  LIVE losing windows by path: {'never_positive_$': -0.5228, 'never_positive_n': 15, 'reached_M_$': -0.0366, 'reached_M_n': 7, 'reached_pos_only_$': -0.4874, 'reached_pos_only_n': 37}
+  LG losing windows by path: {'never_positive_$': -0.5228, 'never_positive_n': 15, 'reached_pos_only_$': -0.4874, 'reached_pos_only_n': 37}
+
+== slug-parity arm A (control: live rule): 52 windows ==
+policy  pos%    M% lost_pre lost_post     w@M w_end|M  peak|M  addQ>M  add$>M    cap      net losing    loss$ resid_q rec_n   rec$  rec_pnl
+LIVE   76.9  30.8   0.4448    0.5747   0.242   0.202   0.340    3.06   1.201  10.06  +0.0104     25  -0.4497    3.00     4  0.257  +0.0630
+LG     76.9  30.8   0.4448    0.0000   0.242   0.242   0.242    0.00   0.000   8.86  -0.0190     22  -0.4362    2.26     4  0.257  +0.0630
+  LIVE losing windows by path: {'never_positive_$': -0.2649, 'never_positive_n': 8, 'reached_M_$': -0.0135, 'reached_M_n': 3, 'reached_pos_only_$': -0.1713, 'reached_pos_only_n': 14}
+  LG losing windows by path: {'never_positive_$': -0.2649, 'never_positive_n': 8, 'reached_pos_only_$': -0.1713, 'reached_pos_only_n': 14}
+
+== slug-parity arm B (lock-and-grow): 55 windows ==
+policy  pos%    M% lost_pre lost_post     w@M w_end|M  peak|M  addQ>M  add$>M    cap      net losing    loss$ resid_q rec_n   rec$  rec_pnl
+LIVE   87.3  30.9   0.4852    0.4756   0.227   0.130   0.297    2.33   0.957  11.94  -0.2006     34  -0.5971    3.21     4  0.273  +0.0173
+LG     87.3  30.9   0.4852    0.0000   0.227   0.227   0.227    0.00   0.000  10.98  -0.1533     30  -0.5740    2.60     4  0.273  +0.0173
+  LIVE losing windows by path: {'never_positive_$': -0.2579, 'never_positive_n': 7, 'reached_M_$': -0.0231, 'reached_M_n': 4, 'reached_pos_only_$': -0.3161, 'reached_pos_only_n': 23}
+  LG losing windows by path: {'never_positive_$': -0.2579, 'never_positive_n': 7, 'reached_pos_only_$': -0.3161, 'reached_pos_only_n': 23}
+
+== R1 campaign (live, maker recovery on): 24 windows ==
+policy  pos%    M% lost_pre lost_post     w@M w_end|M  peak|M  addQ>M  add$>M    cap      net losing    loss$ resid_q rec_n   rec$  rec_pnl
+LIVE   91.7  37.5   0.3156    0.2757   0.116   0.094   0.174    1.35   0.532   4.75  -0.0536     15  -0.1700    0.86     8  0.530  +0.0803
+LG     91.7  37.5   0.3156    0.0000   0.116   0.116   0.116    0.00   0.000   4.22  -0.0316     12  -0.1558    0.53     8  0.530  +0.0803
+  LIVE losing windows by path: {'never_positive_$': -0.0406, 'never_positive_n': 2, 'reached_M_$': -0.0142, 'reached_M_n': 3, 'reached_pos_only_$': -0.1152, 'reached_pos_only_n': 10}
+  LG losing windows by path: {'never_positive_$': -0.0406, 'never_positive_n': 2, 'reached_pos_only_$': -0.1152, 'reached_pos_only_n': 10}
+
+A/B as the campaign would run it (A windows LIVE, B windows LG): net -0.1429, cap 21.04, losing 55

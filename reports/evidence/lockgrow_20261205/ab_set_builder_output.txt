@@ -1,0 +1,10 @@
+added keys: ['L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_MIN_USD', 'L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE', 'L5_LATE_FAVORITE']
+values changed beyond time/id/arm markers: []
+  expires_utc L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN    2026-12-06T04:30:00Z
+  expires_utc L5_BTC5M_CAMPAIGN_LOSS_HALT          2026-12-06T05:00:00Z  (stop-only, not money-capable)
+  expires_utc L5_BTC5M_CEILING_ALLOWANCE           2026-12-06T04:30:00Z
+  expires_utc L5_CAMPAIGN_APPROVAL_BTC5M           2026-12-06T04:30:00Z
+  expires_utc L5_PERSISTENT_ENVELOPE               2026-12-06T04:30:00Z
+self_closing: SELF_CLOSING
+self_closing grace 0 (authority ends AT NOT_AFTER): SELF_CLOSING
+NOT_AFTER 2026-12-06T04:30:00Z | market cpc-btc-updown-5m-2026-12-06-0230z

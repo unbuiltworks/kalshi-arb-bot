@@ -1,0 +1,447 @@
+{
+ "activity_22_30nov_by_class": {
+  "eligible+NO_ROW": {
+   "markets": 146,
+   "live_ch": 70.664,
+   "pre_ch": 90.261,
+   "paid": 0,
+   "skipped": 0,
+   "pending": 0,
+   "modeled": 2.603,
+   "basis_OBSERVED": 85,
+   "basis_FAMILY_INFERRED": 61
+  },
+  "eligible+row": {
+   "markets": 31,
+   "live_ch": 14.752,
+   "pre_ch": 63.91,
+   "paid": 1.01,
+   "skipped": 1.02,
+   "pending": 0,
+   "modeled": 1.972,
+   "basis_OBSERVED": 26,
+   "basis_PRIOR_INFERRED": 5
+  },
+  "not_eligible+no_row": {
+   "markets": 12,
+   "live_ch": 2.503,
+   "pre_ch": 10.265,
+   "paid": 0,
+   "skipped": 0,
+   "pending": 0,
+   "modeled": 0.0,
+   "basis_NOT_LISTED_28NOV": 12
+  }
+ },
+ "activity_22_30nov_by_family": {
+  "aec-atp": {
+   "markets": 35,
+   "live_ch": 30.202,
+   "pre_ch": 11.434,
+   "computed_rows_usd": 0.01,
+   "paid": 0.01,
+   "modeled": 1.26,
+   "with_row": 1,
+   "elig_OBSERVED": 18,
+   "at_touch_w": 0.311,
+   "at_touch_n": 9,
+   "elig_FAMILY_INFERRED": 17
+  },
+  "aec-atpdb": {
+   "markets": 10,
+   "live_ch": 6.312,
+   "pre_ch": 3.674,
+   "computed_rows_usd": 1.36,
+   "paid": 0.89,
+   "modeled": 0.232,
+   "with_row": 8,
+   "elig_OBSERVED": 8,
+   "elig_NOT_LISTED_28NOV": 2
+  },
+  "aec-cfb": {
+   "markets": 26,
+   "live_ch": 17.277,
+   "pre_ch": 1.744,
+   "computed_rows_usd": 0,
+   "paid": 0,
+   "modeled": 0.0,
+   "with_row": 0,
+   "elig_OBSERVED": 24,
+   "elig_FAMILY_INFERRED": 2
+  },
+  "aec-nba": {
+   "markets": 15,
+   "live_ch": 8.831,
+   "pre_ch": 8.95,
+   "computed_rows_usd": 0,
+   "paid": 0,
+   "modeled": 0.0,
+   "with_row": 0,
+   "elig_OBSERVED": 10,
+   "at_touch_w": 0.0,
+   "at_touch_n": 4,
+   "elig_FAMILY_INFERRED": 5
+  },
+  "aec-nfl": {
+   "markets": 4,
+   "live_ch": 2.309,
+   "pre_ch": 0,
+   "computed_rows_usd": 0,
+   "paid": 0,
+   "modeled": 0.0,
+   "with_row": 0,
+   "elig_OBSERVED": 4,
+   "at_touch_w": 0.0,
+   "at_touch_n": 1
+  },
+  "aec-nhl": {
+   "markets": 9,
+   "live_ch": 8.223,
+   "pre_ch": 13.183,
+   "computed_rows_usd": 0.01,
+   "paid": 0,
+   "modeled": 0.074,
+   "with_row": 1,
+   "elig_FAMILY_INFERRED": 2,
+   "elig_OBSERVED": 7,
+   "at_touch_w": 0.0,
+   "at_touch_n": 1
+  },
+  "aec-setkamecz": {
+   "markets": 36,
+   "live_ch": 0.211,
+   "pre_ch": 68.988,
+   "computed_rows_usd": 0.11,
+   "paid": 0,
+   "modeled": 0.285,
+   "with_row": 2,
+   "elig_FAMILY_INFERRED": 21,
+   "at_touch_w": 12.842,
+   "at_touch_n": 36,
+   "elig_OBSERVED": 15
+  },
+  "aec-setkameua": {
+   "markets": 29,
+   "live_ch": 3.574,
+   "pre_ch": 27.268,
+   "computed_rows_usd": 0.38,
+   "paid": 0.11,
+   "modeled": 2.582,
+   "with_row": 12,
+   "elig_NOT_LISTED_28NOV": 10,
+   "elig_OBSERVED": 15,
+   "elig_FAMILY_INFERRED": 4
+  },
+  "aec-utr": {
+   "markets": 11,
+   "live_ch": 8.004,
+   "pre_ch": 7.692,
+   "computed_rows_usd": 0.14,
+   "paid": 0,
+   "modeled": 0.059,
+   "with_row": 5,
+   "elig_PRIOR_INFERRED": 5,
+   "elig_FAMILY_INFERRED": 6
+  },
+  "aec-wta": {
+   "markets": 3,
+   "live_ch": 1.28,
+   "pre_ch": 1.928,
+   "computed_rows_usd": 0,
+   "paid": 0,
+   "modeled": 0.053,
+   "with_row": 0,
+   "elig_OBSERVED": 2,
+   "at_touch_w": 0.0,
+   "at_touch_n": 2,
+   "elig_FAMILY_INFERRED": 1
+  },
+  "aec-wtadb": {
+   "markets": 1,
+   "live_ch": 0.719,
+   "pre_ch": 0,
+   "computed_rows_usd": 0.01,
+   "paid": 0,
+   "modeled": 0.03,
+   "with_row": 1,
+   "elig_OBSERVED": 1
+  },
+  "atc-epl": {
+   "markets": 1,
+   "live_ch": 0,
+   "pre_ch": 3.224,
+   "computed_rows_usd": 0,
+   "paid": 0,
+   "modeled": 0.0,
+   "with_row": 0,
+   "elig_FAMILY_INFERRED": 1
+  },
+  "atc-lal": {
+   "markets": 4,
+   "live_ch": 0.205,
+   "pre_ch": 8.078,
+   "computed_rows_usd": 0,
+   "paid": 0,
+   "modeled": 0.0,
+   "with_row": 0,
+   "elig_OBSERVED": 3,
+   "at_touch_w": 0.0,
+   "at_touch_n": 3,
+   "elig_FAMILY_INFERRED": 1
+  },
+  "atc-sea": {
+   "markets": 5,
+   "live_ch": 0.772,
+   "pre_ch": 8.273,
+   "computed_rows_usd": 0.01,
+   "paid": 0,
+   "modeled": 0.0,
+   "with_row": 1,
+   "elig_OBSERVED": 4,
+   "at_touch_w": 0.0,
+   "at_touch_n": 4,
+   "elig_FAMILY_INFERRED": 1
+  }
+ },
+ "ledger_by_utc_period_end_day": {
+  "2026-11-14": {
+   "PAID_usd": 2.76,
+   "PAID_n": 14,
+   "rows_with_orders_in_evidence": 0,
+   "basis_confirmed": 1,
+   "basis_inferred": 13
+  },
+  "2026-11-15": {
+   "PAID_usd": 3.2,
+   "PAID_n": 25,
+   "rows_with_orders_in_evidence": 0,
+   "basis_inferred": 16,
+   "basis_confirmed": 9
+  },
+  "2026-11-16": {
+   "PAID_usd": 1.13,
+   "PAID_n": 6,
+   "rows_with_orders_in_evidence": 0,
+   "basis_inferred": 6
+  },
+  "2026-11-17": {
+   "SKIPPED_usd": 0.49,
+   "SKIPPED_n": 5,
+   "rows_with_orders_in_evidence": 0,
+   "basis_confirmed": 2,
+   "basis_inferred": 3
+  },
+  "2026-11-18": {
+   "PAID_usd": 8.66,
+   "PAID_n": 31,
+   "rows_with_orders_in_evidence": 0,
+   "basis_confirmed": 15,
+   "basis_inferred": 16
+  },
+  "2026-11-21": {
+   "SKIPPED_usd": 0.04,
+   "SKIPPED_n": 2,
+   "rows_with_orders_in_evidence": 0,
+   "basis_inferred": 2
+  },
+  "2026-11-22": {
+   "PAID_usd": 1.3,
+   "PAID_n": 2,
+   "rows_with_orders_in_evidence": 0,
+   "basis_confirmed": 2
+  },
+  "2026-11-25": {
+   "SKIPPED_usd": 0.15,
+   "SKIPPED_n": 6,
+   "rows_with_orders_in_evidence": 6,
+   "basis_confirmed": 1,
+   "basis_inferred": 5
+  },
+  "2026-11-26": {
+   "PAID_usd": 1.01,
+   "PAID_n": 5,
+   "rows_with_orders_in_evidence": 5,
+   "basis_confirmed": 5
+  },
+  "2026-11-27": {
+   "SKIPPED_usd": 0.44,
+   "SKIPPED_n": 9,
+   "rows_with_orders_in_evidence": 9,
+   "basis_confirmed": 8,
+   "basis_inferred": 1
+  },
+  "2026-11-28": {
+   "SKIPPED_usd": 0.3,
+   "SKIPPED_n": 7,
+   "rows_with_orders_in_evidence": 7,
+   "basis_confirmed": 7
+  },
+  "2026-11-29": {
+   "SKIPPED_usd": 0.01,
+   "SKIPPED_n": 1,
+   "rows_with_orders_in_evidence": 1,
+   "basis_confirmed": 1
+  },
+  "2026-11-30": {
+   "SKIPPED_usd": 0.12,
+   "SKIPPED_n": 3,
+   "rows_with_orders_in_evidence": 3,
+   "basis_confirmed": 3
+  },
+  "2026-12-01": {
+   "PENDING_usd": 0.03,
+   "PENDING_n": 2,
+   "rows_with_orders_in_evidence": 0,
+   "basis_none": 2
+  }
+ },
+ "modeled_vs_computed_by_day_activity_markets": {
+  "2026-11-25": {
+   "modeled": 0.957,
+   "computed": 0.15,
+   "paid": 0,
+   "markets": 6
+  },
+  "2026-11-26": {
+   "modeled": 0.103,
+   "computed": 1.01,
+   "paid": 1.01,
+   "markets": 5
+  },
+  "2026-11-27": {
+   "modeled": 0.84,
+   "computed": 0.44,
+   "paid": 0,
+   "markets": 9
+  },
+  "2026-11-28": {
+   "modeled": 0.034,
+   "computed": 0.3,
+   "paid": 0,
+   "markets": 7
+  },
+  "2026-11-29": {
+   "modeled": 0.037,
+   "computed": 0.01,
+   "paid": 0,
+   "markets": 1
+  },
+  "2026-11-30": {
+   "modeled": 0.0,
+   "computed": 0.12,
+   "paid": 0,
+   "markets": 3
+  },
+  "no_row:2026-11-22": {
+   "modeled": 0.0,
+   "computed": 0,
+   "paid": 0,
+   "markets": 5
+  },
+  "no_row:2026-11-23": {
+   "modeled": 0.235,
+   "computed": 0,
+   "paid": 0,
+   "markets": 11
+  },
+  "no_row:2026-11-24": {
+   "modeled": 0.476,
+   "computed": 0,
+   "paid": 0,
+   "markets": 15
+  },
+  "no_row:2026-11-25": {
+   "modeled": 1.246,
+   "computed": 0,
+   "paid": 0,
+   "markets": 13
+  },
+  "no_row:2026-11-26": {
+   "modeled": 0.026,
+   "computed": 0,
+   "paid": 0,
+   "markets": 3
+  },
+  "no_row:2026-11-27": {
+   "modeled": 0.033,
+   "computed": 0,
+   "paid": 0,
+   "markets": 9
+  },
+  "no_row:2026-11-28": {
+   "modeled": 0.0,
+   "computed": 0,
+   "paid": 0,
+   "markets": 27
+  },
+  "no_row:2026-11-29": {
+   "modeled": 0.036,
+   "computed": 0,
+   "paid": 0,
+   "markets": 16
+  },
+  "no_row:2026-11-30": {
+   "modeled": 0.55,
+   "computed": 0,
+   "paid": 0,
+   "markets": 59
+  }
+ },
+ "replay_markets_eligibility": {
+  "aec-ahl": {
+   "NONE": 2
+  },
+  "aec-atp": {
+   "NOT_LISTED_28NOV": 8,
+   "OBSERVED": 10
+  },
+  "aec-cbb": {
+   "NONE": 59
+  },
+  "aec-cfb": {
+   "OBSERVED": 44,
+   "FAMILY_INFERRED": 53
+  },
+  "aec-cs2": {
+   "NOT_LISTED_28NOV": 3
+  },
+  "aec-daviscup": {
+   "NONE": 1
+  },
+  "aec-dota2": {
+   "NOT_LISTED_28NOV": 1,
+   "OBSERVED": 1
+  },
+  "aec-itfme": {
+   "OBSERVED": 1
+  },
+  "aec-itfwo": {
+   "OBSERVED": 4,
+   "NOT_LISTED_28NOV": 3
+  },
+  "aec-nba": {
+   "FAMILY_INFERRED": 6
+  },
+  "aec-nfl": {
+   "OBSERVED": 6,
+   "FAMILY_INFERRED": 6
+  },
+  "aec-nhl": {
+   "FAMILY_INFERRED": 8,
+   "OBSERVED": 1
+  },
+  "aec-valorant": {
+   "OBSERVED": 1
+  }
+ },
+ "rate_fit_14_18nov": {
+  "atp_wta_moneyline_live|live": 0.0417,
+  "cfb_t?_ml_live|live": 0.0568,
+  "esports_moneyline_live|live": 0.0679,
+  "itf_ml_live|live": 0.0072,
+  "doubles_moneyline_live|live": 0.0424,
+  "table_tennis_moneyline_live|live": 1.3513,
+  "nhl_regular_moneyline_live|live": 0.009,
+  "utr_moneyline_live|live": 0.0073
+ }
+}

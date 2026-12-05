@@ -126,3 +126,37 @@ def test_logged_floors_are_used_when_present():
         st(2, fills=LOCK_FILLS, lock=lk),
         st(3, lock=dict(lk, floor="0.05"))], floor="logged")
     assert r["violations"] == [] and r["leakage"] == []
+
+
+def test_lockgrow_arm_matches_the_candidates_slug_parity():
+    assert O.lock_grow_arm("btc-updown-5m-2026-12-06-0235z") == "B"   # idx 31
+    assert O.lock_grow_arm("btc-updown-5m-2026-12-06-0230z") == "A"   # idx 30
+    assert O.lock_grow_arm("garbage") == "A"
+
+
+def _dip_after_lock(floor, arm):
+    #: lock f = 0.05 >= M, then a certified UP fill takes DOWN wins to 0.03
+    return O.check_window([st(1, placed=OPEN),
+                           st(2, fills=LOCK_FILLS,
+                              placed=[("UP", "0.04", "0.5", "u5")]),
+                           st(3, fills=[("UP", "0.5", "0.04", "u5")])],
+                          floor=floor, arm=arm)
+
+
+def test_lockgrow_arm_b_holds_a_lock_at_or_above_m():
+    assert len(_dip_after_lock("lockgrow", "B")["violations"]) == 1
+
+
+def test_lockgrow_arm_a_is_the_live_rule():
+    assert _dip_after_lock("lockgrow", "A")["violations"] == []
+
+
+def test_lockgrow_arm_b_below_m_allows_the_dip():
+    #: lock f = 0.005 < M: the dip is still allowed in arm B
+    opn = [("UP", "0.495", "1", "u1"), ("DOWN", "0.50", "1", "d1")]
+    lf = [("UP", "1", "0.495", "u1"), ("DOWN", "1", "0.50", "d1")]
+    r = O.check_window([st(1, placed=opn),
+                        st(2, fills=lf, placed=[("UP", "0.04", "0.25", "u5")]),
+                        st(3, fills=[("UP", "0.25", "0.04", "u5")])],
+                       floor="lockgrow", arm="B")
+    assert r["violations"] == [] and len(r["intervals"]) == 1
