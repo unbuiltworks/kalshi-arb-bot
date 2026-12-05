@@ -2,6 +2,11 @@
 """Queue-position fill model on the read-only recorder's Railway-log tape (5 Dec 2026).
 Research only, offline. MARKOUTS ARE NOT P&L; settled values use the public final price.
 
+Usage: queue_position_tape.py STATUS_JSONL[.gz] PUBLIC_BBO_JSON CATALOGUE_INDEX_JSON OUT_MD OUT_JSON TRADE_DUMP[.gz]...
+  (evidence copies: reports/evidence/queue_position_20261205/tape_ws_status_touch_1800_1940Z.jsonl.gz,
+   tape_markets_public_bbo.json, ../sports_winwin_20261205/phase3/catalogue_index.json,
+   tape_trade_rows_1800_1950Z.json.gz)
+
 Inputs (extracted from pmus-ws-evidence-recorder deploy logs, 18:00Z on):
   status.jsonl   touch price + DISPLAYED touch size for the ~8-12 markets the recorder
                  prints in PMUS_WS_STATUS every 5 s (top/eligible/spring_watch rows)
@@ -21,11 +26,16 @@ Fill-time class: EMPTIED = filled by a sweep, or the next print within 15 s show
 gone; else SURVIVED. Edge per share at fill: +60 s mid - price (our side). Settled: outcome -
 price. CIs: 90% bootstrap over markets.
 """
-import bisect, collections, datetime as dt, json, math, random, sys
+import bisect, collections, datetime as dt, gzip, json, math, random, sys
 
-status_fn, bbo_fn, out_md, out_json = sys.argv[1:5]
-trade_fns = sys.argv[5:]
+status_fn, bbo_fn, CAT, out_md, out_json = sys.argv[1:6]
+trade_fns = sys.argv[6:]
+CAT = None if CAT == "-" else CAT
 E = 1e-9
+
+
+def op(fn):
+    return gzip.open(fn, "rt") if fn.endswith(".gz") else open(fn)
 
 
 def ts(s):
@@ -45,7 +55,7 @@ def fam(s):
 
 
 ST = collections.defaultdict(list)
-for ln in open(status_fn):
+for ln in op(status_fn):
     d = json.loads(ln)
     try:
         b, a, bq, aq = float(d["bid"]), float(d["ask"]), float(d["bq"]), float(d["aq"])
@@ -55,7 +65,7 @@ for ln in open(status_fn):
         ST[d["slug"]].append((ts(d["t"]), b, a, bq, aq))
 TR = {}
 for fn in trade_fns:
-    for x in json.load(open(fn))["deploy"]:
+    for x in json.load(op(fn))["deploy"]:
         m = x["message"]
         if not m.startswith("PMUS_TRADE_ROWS"):
             continue
@@ -103,6 +113,7 @@ def mid_at(s, t):
     return (q[k][1] + q[k][2]) / 2
 
 
+T_END = min(max(x[0] for L in ST.values() for x in L), max(x[0] for v in T.values() for x in v))
 rows = []
 for s, L in ST.items():
     tick = 0.01
@@ -110,6 +121,8 @@ for s, L in ST.items():
     SS = [x[0] for x in L]
     last_place = {"YES": -1e18, "NO": -1e18}
     for (t0, b, a, bq, aq) in L:
+        if t0 > T_END - 360:          # need the full 300 s horizon + 60 s markout inside the tape
+            break
         for side in ("YES", "NO"):
             if t0 - last_place[side] < 30:
                 continue
@@ -131,6 +144,7 @@ for s, L in ST.items():
                 snaps = L[ss:]
                 i = j = 0
                 abandoned = False
+                t_stop = tend
                 while True:
                     tn_t = trades[i][0] if i < len(trades) else 1e18
                     tn_s = snaps[j][0] if j < len(snaps) else 1e18
@@ -157,12 +171,12 @@ for s, L in ST.items():
                         lvl = b2 if side == "YES" else a2
                         away = (lvl - px_book) if side == "YES" else (px_book - lvl)
                         if away >= 2 * tick - E:
-                            abandoned = True; break
+                            abandoned = True; t_stop = snaps[j - 1][0]; break
                         if away < -E:
                             Q = 0.0          # our level is no longer displayed: we are the level
                 if fill_t is None:
                     rows.append(dict(slug=s, fam=fam(s), t0=t0, side=side, qc=qc, Q=Q0, vol60=vol60,
-                                     filled=False, abandoned=abandoned))
+                                     filled=False, abandoned=abandoned, rest=t_stop - t0))
                     continue
                 # fill-time class
                 emptied = sweep
@@ -185,7 +199,7 @@ for s, L in ST.items():
                 st = SET.get(s)
                 settled = None if st is None else ((st if side == "YES" else 1 - st) - our_px)
                 rows.append(dict(slug=s, fam=fam(s), t0=t0, side=side, qc=qc, Q=Q0, vol60=vol60, filled=True,
-                                 wait=fill_t - t0, fc="EMPTIED" if emptied else "SURVIVED",
+                                 wait=fill_t - t0, rest=fill_t - t0, fc="EMPTIED" if emptied else "SURVIVED",
                                  edge=edge, settled=settled, px=our_px))
 
 rng = random.Random(3)
@@ -281,6 +295,93 @@ for name, H in (("H1 (fit)", h1), ("H2 (test)", h2)):
     lo = [r for r in H if r["z"] <= zmed]; hi = [r for r in H if r["z"] > zmed]
     P(f"| {name} | {len(H)} | {auc(pos, neg):.3f} | {f(boot(lo, 'edge'))} | {f(boot(hi, 'edge'))} |")
 P("")
+# ------------------------------------------------------------------ rewards vs adverse selection
+# Programme parameters [pool $, target, DF] and the reward-rate fit from ACTUAL venue payments
+# (14-18 Nov, $ paid / resting contract-hour) come from the public catalogue index built in
+# reports/evidence/sports_winwin_20261205/phase3/catalogue_index.json. Calibration ratios
+# (venue-computed / E-modeled on our own 22-30 Nov live orders) from phase3/tables.md:
+# atp 0.008 own orders; every other league pooled 0.365. Venue paid $0 since 26 Nov.
+if CAT:
+    cat = json.load(open(CAT))
+    PP, ER = cat["programme_params"], cat["rate_fit_14_18nov_usd_per_resting_contract_hour"]
+    RATIO = {"atp": 0.008, "wta": 0.008}
+    PER = {"atp": 7200, "wta": 7200, "itfme": 5400, "itfwo": 5400}   # reward_maker_sim.PERIOD_S_LIVE, else 9000
+
+    def prog(sl):
+        pre, lg = sl.split("-")[:2]
+        if pre == "aec":
+            pid = {"atp": "atp_wta_moneyline_live", "wta": "atp_wta_moneyline_live", "itfme": "itf_ml_live",
+                   "itfwo": "itf_ml_live", "utr": "utr_moneyline_live", "atpdb": "doubles_moneyline_live",
+                   "wtadb": "doubles_moneyline_live"}.get(lg)
+            if pid is None and (lg.startswith("setka") or lg == "wtt"):
+                pid = "table_tennis_moneyline_live"
+        elif pre == "tsc" and lg.startswith("setkame"):
+            pid = "setka_totals_live"
+        elif pre == "astatc" and lg.startswith("setka"):
+            pid = "table_tennis_set_winners_live"
+        else:
+            pid = None
+        return pid, lg
+
+    P("## Rewards at our size (1 share at the touch) vs measured adverse selection (MODELED; rewards are not P&L until credited)")
+    P("")
+    P("reward share at q=1 = 1/(displayed touch size + 1) on our side (S model at k=0). S $/share-h = 0.5*pool/period*3600*share: "
+      "an UNCALIBRATED upper bound. E_cal $/share-h = (rate fitted to actual 14-18 Nov payments) x (late-Nov calibration ratio): "
+      "the only calibrated figure. AS $/share-h = -(sum of +60 s markouts on fills)/(resting share-hours), 90% CI over markets. "
+      "Live-phase programmes assumed for every tape row (phase not verified per row). Venue paid $0 to us since 26 Nov.")
+    P("")
+    P("| programme | markets | placements | median touch size | mean share | S $/share-h (upper bound) | E_cal $/share-h | AS FRONT $/share-h | AS BACK $/share-h | E_cal > AS? |")
+    P("|---|---|---|---|---|---|---|---|---|---|")
+    G = collections.defaultdict(list)
+    for r in rows:
+        pid, lg = prog(r["slug"])
+        r["prog"] = pid or ("none: BTC15m" if r["fam"] == "BTC15m" else "none: no live programme")
+        r["lg"] = lg
+        G[r["prog"]].append(r)
+
+    def asrate(R):
+        M = collections.defaultdict(lambda: [0.0, 0.0])
+        for r in R:
+            M[r["slug"]][1] += r["rest"] / 3600
+            if r["filled"] and r.get("edge") is not None:
+                M[r["slug"]][0] += -r["edge"]
+        ms = list(M.values())
+        est = sum(m[0] for m in ms) / max(sum(m[1] for m in ms), 1e-9)
+        bs = []
+        for _ in range(2000):
+            smp = [ms[rng.randrange(len(ms))] for _ in ms]
+            bs.append(sum(m[0] for m in smp) / max(sum(m[1] for m in smp), 1e-9))
+        bs.sort()
+        return est, bs[100], bs[1900]
+    rew = {}
+    for pid in sorted(G):
+        R = G[pid]
+        back = [r for r in R if r["qc"] == "BACK"]
+        comp = sorted(r["Q"] for r in back)
+        sh = [1 / (r["Q"] + 1) for r in back]
+        if pid in PP:
+            pool = PP[pid]["live"][0]
+            per = PER.get(R[0]["lg"], 9000)
+            S = sum(0.5 * pool / per * 3600 * x for x in sh) / len(sh)
+            er = ER.get(pid + "|live")
+            Ec = None if er is None else er * RATIO.get(R[0]["lg"], 0.365)
+        else:
+            S = Ec = None
+        af = asrate([r for r in R if r["qc"] == "FRONT"]); ab = asrate(back)
+        if Ec is not None:
+            verdict = "YES" if Ec > ab[2] else ("NO" if Ec < ab[1] else "unclear")
+        elif S is not None and S < ab[1]:
+            verdict = "NO (even the uncalibrated upper bound)"
+        else:
+            verdict = "n/a (no calibrated rate)"
+        P(f"| {pid} | {len({r['slug'] for r in R})} | {len(back)} | {comp[len(comp)//2]:.0f} | {sum(sh)/len(sh):.4f} | "
+          f"{'n/a' if S is None else f'{S:.4f}'} | {'n/a' if Ec is None else f'{Ec:.5f}'} | "
+          f"{af[0]:.3f} [{af[1]:.3f}, {af[2]:.3f}] | {ab[0]:.3f} [{ab[1]:.3f}, {ab[2]:.3f}] | {verdict} |")
+        rew[pid] = dict(markets=len({r['slug'] for r in R}), median_touch=comp[len(comp)//2], mean_share=sum(sh)/len(sh),
+                        S_upper=S, E_cal=Ec, AS_front=af, AS_back=ab, verdict=verdict)
+    P("")
+else:
+    rew = {}
 open(out_md, "w").write("\n".join(out) + "\n")
-json.dump(dict(table=table, cut=cut, n=len(rows)), open(out_json, "w"), indent=1)
+json.dump(dict(table=table, rewards=rew, cut=cut, n=len(rows)), open(out_json, "w"), indent=1)
 print("\n".join(out))
