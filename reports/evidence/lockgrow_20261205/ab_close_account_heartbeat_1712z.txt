@@ -1,0 +1,4 @@
+hb 2026-12-05T17:12:33 eb refusal None room 0.4571 dd 0.1429 equity 293.5321
+lifetime -79.36700000 reconciled True
+live_orders 0 unres 0 0 cash 293.5321 exposure 0
+vb REPORT -8.06560000

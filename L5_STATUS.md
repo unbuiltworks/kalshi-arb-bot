@@ -5,6 +5,17 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 17:15Z — BTC5m lock-and-grow A/B CLOSED (REALIZED −$0.1105, cash-confirmed); lane DISARMED
+
+Report: `reports/l5_btc5m_lockgrow_ab_campaign_close_20261205.md`. Evidence: `reports/evidence/lockgrow_20261205/`.
+
+- **Close.** At 17:00:08Z the envelope expired and the lane disarmed itself. The close set was applied (pause, shadow, experimental and recovery settings cleared). Deployment `3dee78d2` (SHA 3e261e46e) booted at 17:11Z: disarmed, 1655z settled by GET-only recovery, 0 open orders, 0 unresolved.
+- **Cash.** −$0.1105 in cash, lifetime, UTC-day and the 24-window settled sum, all equal. Equity-baseline room is now $0.4571.
+- **Safety.** O6 acceptance (frozen checker): 0 violations in 295 locked intervals, PASS. O1–O5: 0 violations. No blocks, no stop strings. Completion takers were at most $0.0105 notional each. Late favourite never acted.
+- **By arm.** A (control) −$0.0421; B (lock-and-grow) −$0.0684. B had 0 give-back after locking, against A's $0.0483, but reached a lock in only 2/12 windows against A's 5/12. The difference between the arms is noise (SE about $0.064) and is confounded by recovery-leg outcomes: A −$0.127, B +$0.059.
+- **Finding.** The heavy side lost in 13/13 unbalanced windows, against about 4.1 wins expected at its fill prices (P ≈ 0.5%). This is adverse selection on the residual. Matched pairs earned +$0.129; the residual lost −$0.239. This goes to replay/shadow, not to a new live campaign.
+- **Authorization.** The re-sent authorization at about 17:12Z was NOT acted on: the window had passed, and the message forbids re-arming.
+
 ## 2026-12-05 — R2 lock-preserve candidate verified (de35c9809; NOT deployed, NOT armed)
 
 Package: `reports/l5_btc5m_r2_lock_preserve_package_20261205.md`; evidence: `reports/evidence/r2_20261205/`. The bundle holds the exact SHA.

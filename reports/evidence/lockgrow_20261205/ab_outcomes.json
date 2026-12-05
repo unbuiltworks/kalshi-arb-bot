@@ -1,0 +1,94 @@
+{
+ "1500z": {
+  "up_won": false,
+  "src": "pnl"
+ },
+ "1505z": {
+  "up_won": false,
+  "src": "mid(heuristic)"
+ },
+ "1510z": {
+  "up_won": false,
+  "src": "pnl"
+ },
+ "1515z": {
+  "up_won": true,
+  "src": "pnl"
+ },
+ "1520z": {
+  "up_won": true,
+  "src": "mid(heuristic)"
+ },
+ "1525z": {
+  "up_won": true,
+  "src": "mid(heuristic)"
+ },
+ "1530z": {
+  "up_won": false,
+  "src": "pnl"
+ },
+ "1535z": {
+  "up_won": false,
+  "src": "mid(heuristic)"
+ },
+ "1540z": {
+  "up_won": true,
+  "src": "pnl"
+ },
+ "1545z": {
+  "up_won": false,
+  "src": "pnl"
+ },
+ "1550z": {
+  "up_won": false,
+  "src": "mid(heuristic)"
+ },
+ "1555z": {
+  "up_won": false,
+  "src": "mid(heuristic)"
+ },
+ "1600z": {
+  "up_won": true,
+  "src": "mid(heuristic)"
+ },
+ "1605z": {
+  "up_won": false,
+  "src": "mid(heuristic)"
+ },
+ "1610z": {
+  "up_won": false,
+  "src": "mid(heuristic)"
+ },
+ "1615z": {
+  "up_won": true,
+  "src": "pnl"
+ },
+ "1620z": {
+  "up_won": true,
+  "src": "pnl"
+ },
+ "1625z": {
+  "up_won": false,
+  "src": "mid(heuristic)"
+ },
+ "1630z": {
+  "up_won": false,
+  "src": "mid(heuristic)"
+ },
+ "1635z": {
+  "up_won": true,
+  "src": "pnl"
+ },
+ "1640z": {
+  "up_won": true,
+  "src": "pnl"
+ },
+ "1645z": {
+  "up_won": true,
+  "src": "pnl"
+ },
+ "1650z": {
+  "up_won": false,
+  "src": "pnl"
+ }
+}

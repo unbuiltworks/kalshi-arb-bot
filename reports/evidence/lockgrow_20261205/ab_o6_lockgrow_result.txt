@@ -1,0 +1,1 @@
+floor=lockgrow {'windows': 24, 'locked_intervals': 295, 'violations': 0, 'leakage': 0} leakage causes {}

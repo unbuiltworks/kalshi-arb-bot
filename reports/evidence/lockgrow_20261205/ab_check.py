@@ -55,10 +55,18 @@ for e in rows:
         if wl>D('0.20')+EPS: viol.append((ts,mk,'O1-winloss',str(wl)))
     elif lab=='L5_BTC5M_SESSION_REPORT':
         reports[mk]=j
+        #: a window that settles before its own report is booked only here
+        if j.get('settled_net_usd') is not None and mk not in settled:
+            settled[mk]=j.get('settled_net_usd')
     elif lab=='L5_BTC5M_MIDWINDOW_SETTLEMENT' or lab=='L5_BTC5M_PERSISTENT_WINDOW':
         for s_ in ((j.get('settlement') or {}).get('settled') or []):
             settled[s_['market'][-5:]]=s_.get('settlement_pnl')
         for u in ((j.get('settlement') or {}).get('unreadable') or []): viol.append((ts,mk,'SETTLE_UNREADABLE',u))
+    elif lab=='L5_BTC5M_SETTLEMENT_RECOVERY':
+        #: boot-time GET-only recovery books windows still pending at disarm
+        for s_ in (j.get('recovered') or []):
+            if s_.get('settlement_pnl') is not None and s_['market'][-5:] not in settled:
+                settled[s_['market'][-5:]]=s_.get('settlement_pnl')
     elif lab=='L5_BTC5M_BLOCKED':
         blocked.append((ts,mk,j.get('reason')))
     elif lab not in ('L5_BTC5M_CLOSE','L5_BTC5M_START'):
