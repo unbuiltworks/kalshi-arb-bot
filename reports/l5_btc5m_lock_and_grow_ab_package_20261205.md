@@ -2,10 +2,10 @@
 
 **Status:** prepared, not deployed, not armed. Nothing on Railway was changed.
 
-**Candidate:** `57f737d1b44508ad6fd002e5fdce1d9f48e0aa1a`.
-- It is 7468d1866 (R1's deployed SHA) + 6743a6acf (lock-preserve) + one commit: the lock-and-grow threshold, the per-window A/B arm, and the self-closing campaign check.
+**Candidate:** `3e261e46e2806c2b688f108a8feff71d7b2f524e`.
+- It is 7468d1866 (R1's deployed SHA) + 6743a6acf (lock-preserve) + two commits: the lock-and-grow threshold, the per-window A/B arm and the self-closing campaign check, then slug parsing without `re` to keep the execution module's pinned stdlib import surface.
 - Every switch is **default OFF**.
-- Patch: `reports/evidence/lockgrow_20261205/lockgrow_candidate_7468d1866..57f737d1b.patch`.
+- Patch: `reports/evidence/lockgrow_20261205/lockgrow_candidate_7468d1866..3e261e46e.patch`.
 
 **Labels.**
 - Replay numbers are counterfactual subset replays of venue-confirmed fills (drop or truncate only, never add). They are not P&L.
@@ -136,7 +136,7 @@ The new piece turns that from habit into a precondition:
 
 ## Deployment SHA, configuration, regression
 
-- **SHA:** `57f737d1b44508ad6fd002e5fdce1d9f48e0aa1a`. Parent chain: 6743a6acf → 7468d1866 (deployed in R1).
+- **SHA:** `3e261e46e2806c2b688f108a8feff71d7b2f524e`. Parent chain: 6743a6acf → 7468d1866 (deployed in R1).
 - **Changed files vs 7468d1866:**
   - `src/l5_btc5m_controller.py` (Params fields, `trajectory_floor`);
   - `src/l5_btc5m_execution.py` (env readers, `lock_grow_arm`, per-window override, `lock_grow` report);
@@ -146,12 +146,16 @@ The new piece turns that from habit into a precondition:
   - `L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_PRESERVE=ALTERNATE`
   - `L5_BTC5M_STRADDLE_TRAJECTORY_LOCK_MIN_USD=0.01`
   - close set: R1's close set, plus clearing these two.
-- **Regression:** see the section appended below. Earlier runs: 13/13 lock-preserve, then 2489/2489 BTC5m on 6743a6acf.
+- **Regression on 3e261e46e:** `pytest tests/ -k "btc5m or preflight or watchdog"` gives **3304 passed, 0 failed** (154 s).
+  - That includes 73 lock-and-grow tests, 5 self-closing tests and 13 lock-preserve tests.
+  - The one failure on 57f737d1b was the execution module's stdlib import contract (`import re`). 3e261e46e fixes it by parsing slugs with plain string checks.
+  - Earlier runs: 2489/2489 BTC5m on 6743a6acf.
+- **Campaign set:** `python3 scripts/l5_btc5m_eval/ab_campaign_set.py <start>Z` builds it from R1's applied set and checks it with `self_closing`. Example: `reports/evidence/lockgrow_20261205/ab_set_example_20261206-0230z.json`, verdict SELF_CLOSING, NOT_AFTER 04:30Z. `FILL_AT_ARM` markers (nonce, lifetime anchor, issue time) are filled at arming.
 
 ## Authorization request
 
 Each item is separate; nothing proceeds without your explicit yes.
-1. **Push** `57f737d1b` to the lane's source branch `claude/l5-btc5m-recovery-activation-checks-1796429500` (a fast-forward from 7468d1866), or to a new candidate branch you name. This session may push only to its own branch.
+1. **Push** `3e261e46e` to the lane's source branch `claude/l5-btc5m-recovery-activation-checks-1796429500` (a fast-forward from 7468d1866), or to a new candidate branch you name. This session may push only to its own branch.
 2. **Deploy disarmed** to `l5-btc5m-live`. Verify the effective config, that `lock_grow` is absent with the flag unset, and `can_submit:false`.
 3. **Arm the 24-window A/B** at a start time you choose, with the configuration above. The set must pass `self_closing` first.
 4. *(Optional)* Pin `pmus-ws-evidence-recorder` to BTC5m for the campaign window, then restore it.
