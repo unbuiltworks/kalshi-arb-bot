@@ -1,0 +1,80 @@
+labels {'L5_BTC5M_STEP': 1206, 'L5_BTC5M_CLOSE': 29, 'L5_BTC5M_SESSION_REPORT': 26, 'L5_BTC5M_PERSISTENT_WINDOW': 26, 'L5_BTC5M_START': 25, 'L5_BTC5M_MIDWINDOW_SETTLEMENT': 23, 'L5_BTC5M_CAMPAIGN_ENDED': 1, 'L5_BTC5M_RESIDENT_AFTER_CAMPAIGN': 4}
+blocked [] 0
+recovery {'0230z': [('02:31:08', 'DOWN', '0.9200', '0.06')], '0240z': [('02:41:22', 'DOWN', '0.7100', '0.10')], '0250z': [('02:50:29', 'DOWN', '0.7300', '0.09')], '0305z': [('03:05:57', 'DOWN', '0.9400', '0.10')], '0310z': [('03:10:55', 'UP', '0.8700', '0.05')], '0315z': [('03:16:46', 'DOWN', '0.9500', '0.07')], '0320z': [('03:20:50', 'UP', '0.7500', '0.08')], '0325z': [('03:27:35', 'UP', '0.8600', '0.02')], '0350z': [('03:51:42', 'DOWN', '0.9300', '0.07')], '0415z': [('04:16:51', 'DOWN', '0.9500', '0.10')]}
+settled {'0230z': '-0.012500', '0235z': '-0.001600', '0240z': '-0.01900', '0245z': '0.000200', '0250z': '-0.021600', '0255z': '0.002300', '0300z': '-0.008500', '0305z': '-0.012900', '0310z': '-0.017500', '0315z': '-0.010900', '0320z': '0.004200', '0325z': '-0.010000', '0330z': '-0.005500', '0335z': '0.016600', '0340z': '-0.011300', '0345z': '0.009200', '0350z': '-0.010100', '0355z': '-0.007100', '0400z': '0.053400', '0405z': '0.013100', '0410z': '0.003400', '0415z': '-0.011400', '0420z': '0.014000'}
+0230z UP 0.13 0.0418 DOWN 0.13 0.1007 payoff U/D -0.0125 -0.0125
+0235z UP 0.29 0.1518 DOWN 0.24 0.0898 payoff U/D 0.0484 -0.0016
+0240z UP 0.1 0.0480 DOWN 0.1 0.0710 payoff U/D -0.0190 -0.0190
+0245z UP 0.13 0.0790 DOWN 0.15 0.0508 payoff U/D 0.0002 0.0202
+0250z UP 0.09 0.0459 DOWN 0.09 0.0657 payoff U/D -0.0216 -0.0216
+0255z UP 0.32 0.2042 DOWN 0.34 0.1135 payoff U/D 0.0023 0.0223
+0300z UP 0.19 0.0776 DOWN 0.23 0.1209 payoff U/D -0.0085 0.0315
+0305z UP 0.21 0.0357 DOWN 0.16 0.1372 payoff U/D 0.0371 -0.0129
+0310z UP 0.1 0.0490 DOWN 0.15 0.0685 payoff U/D -0.0175 0.0325
+0315z UP 0.17 0.0502 DOWN 0.17 0.1307 payoff U/D -0.0109 -0.0109
+0320z UP 0.19 0.1291 DOWN 0.37 0.0567 payoff U/D 0.0042 0.1842
+0325z UP 0.10 0.0468 DOWN 0.10 0.0632 payoff U/D -0.0100 -0.0100
+0330z UP 0.24 0.1189 DOWN 0.19 0.0766 payoff U/D 0.0445 -0.0055
+0335z UP 0.45 0.1153 DOWN 0.31 0.1781 payoff U/D 0.1566 0.0166
+0340z UP 0.28 0.0907 DOWN 0.16 0.0806 payoff U/D 0.1087 -0.0113
+0345z UP 0.18 0.1500 DOWN 0.20 0.0208 payoff U/D 0.0092 0.0292
+0350z UP 0.19 0.0685 DOWN 0.19 0.1316 payoff U/D -0.0101 -0.0101
+0355z UP 0.29 0.1676 DOWN 0.26 0.0995 payoff U/D 0.0229 -0.0071
+0400z UP 0.44 0.1960 DOWN 0.44 0.1906 payoff U/D 0.0534 0.0534
+0405z UP 0.33 0.2138 DOWN 0.33 0.1031 payoff U/D 0.0131 0.0131
+0410z UP 0.14 0.1204 DOWN 0.16 0.0162 payoff U/D 0.0034 0.0234
+0415z UP 0.19 0.0587 DOWN 0.19 0.1427 payoff U/D -0.0114 -0.0114
+0420z UP 0.29 0.1470 DOWN 0.31 0.1290 payoff U/D 0.0140 0.0340
+0425z UP 0.10 0.0608 DOWN 0.15 0.0493 payoff U/D -0.0101 0.0399
+REPORT 0230z armed True sub 7 filled 4 cost 0.142500 close True ras True unc 0 strat {'STRADDLE': ('-0.012500', '-0.012500')} rbk {'MAKER': ('0.06', '0.055200', ['EV_ACCRETIVE'])}
+REPORT 0235z armed True sub 26 filled 12 cost 0.241600 close True ras True unc 0 strat {'STRADDLE': ('0.048400', '-0.001600')} rbk None
+REPORT 0240z armed True sub 9 filled 2 cost 0.11900 close True ras True unc 0 strat {'STRADDLE': ('-0.01900', '-0.01900')} rbk {'MAKER': ('0.1', '0.07100', ['EV_ACCRETIVE'])}
+REPORT 0245z armed True sub 19 filled 7 cost 0.129800 close True ras True unc 0 strat {'STRADDLE': ('0.000200', '0.020200')} rbk None
+REPORT 0250z armed True sub 4 filled 2 cost 0.111600 close True ras True unc 0 strat {'STRADDLE': ('-0.021600', '-0.021600')} rbk {'MAKER': ('0.09', '0.065700', ['EV_ACCRETIVE'])}
+REPORT 0255z armed True sub 31 filled 17 cost 0.317700 close True ras True unc 0 strat {'STRADDLE': ('0.002300', '0.022300')} rbk None
+REPORT 0300z armed True sub 22 filled 11 cost 0.198500 close True ras True unc 0 strat {'STRADDLE': ('-0.008500', '0.031500')} rbk None
+REPORT 0305z armed True sub 11 filled 4 cost 0.172900 close True ras True unc 0 strat {'STRADDLE': ('0.037100', '-0.012900')} rbk {'MAKER': ('0.1', '0.09400', ['EV_ACCRETIVE'])}
+REPORT 0310z armed True sub 8 filled 3 cost 0.117500 close True ras True unc 0 strat {'STRADDLE': ('-0.017500', '0.032500')} rbk {'MAKER': ('0', '0', ['EV_ACCRETIVE'])}
+REPORT 0315z armed True sub 7 filled 5 cost 0.180900 close True ras True unc 0 strat {'STRADDLE': ('-0.010900', '-0.010900')} rbk {'MAKER': ('0.07', '0.066500', ['EV_ACCRETIVE'])}
+REPORT 0320z armed True sub 24 filled 13 cost 0.185800 close True ras True unc 0 strat {'STRADDLE': ('0.004200', '0.184200')} rbk {'MAKER': ('0', '0', ['EV_ACCRETIVE'])}
+REPORT 0325z armed True sub 9 filled 4 cost 0.110000 close True ras True unc 0 strat {'STRADDLE': ('-0.010000', '-0.010000')} rbk {'MAKER': ('0.02', '0.017200', ['EV_ACCRETIVE'])}
+REPORT 0330z armed True sub 25 filled 9 cost 0.195500 close True ras True unc 0 strat {'STRADDLE': ('0.044500', '-0.005500')} rbk None
+REPORT 0335z armed True sub 19 filled 11 cost 0.293400 close True ras True unc 0 strat {'STRADDLE': ('0.156600', '0.016600')} rbk None
+REPORT 0340z armed True sub 16 filled 7 cost 0.171300 close True ras True unc 0 strat {'STRADDLE': ('0.108700', '-0.011300')} rbk None
+REPORT 0345z armed True sub 31 filled 15 cost 0.170800 close True ras True unc 0 strat {'STRADDLE': ('0.009200', '0.029200')} rbk None
+REPORT 0350z armed True sub 14 filled 7 cost 0.200100 close True ras True unc 0 strat {'STRADDLE': ('-0.010100', '-0.010100')} rbk {'MAKER': ('0.07', '0.065100', ['EV_ACCRETIVE'])}
+REPORT 0355z armed True sub 22 filled 13 cost 0.267100 close True ras True unc 0 strat {'STRADDLE': ('0.022900', '-0.007100')} rbk None
+REPORT 0400z armed True sub 37 filled 18 cost 0.386600 close True ras True unc 0 strat {'STRADDLE': ('0.053400', '0.053400')} rbk None
+REPORT 0405z armed True sub 36 filled 22 cost 0.316900 close True ras True unc 0 strat {'STRADDLE': ('0.013100', '0.013100')} rbk None
+REPORT 0410z armed True sub 16 filled 11 cost 0.136600 close True ras True unc 0 strat {'STRADDLE': ('0.003400', '0.023400')} rbk None
+REPORT 0415z armed True sub 14 filled 4 cost 0.201400 close True ras True unc 0 strat {'STRADDLE': ('-0.011400', '-0.011400')} rbk {'MAKER': ('0.1', '0.09500', ['EV_ACCRETIVE'])}
+REPORT 0420z armed True sub 28 filled 15 cost 0.276000 close True ras True unc 0 strat {'STRADDLE': ('0.014000', '0.034000')} rbk None
+REPORT 0425z armed True sub 7 filled 4 cost 0.110100 close True ras True unc 0 strat {'STRADDLE': ('-0.010100', '0.039900')} rbk None
+VIOLATIONS 0
+recovery legs [('0230z', 'DOWN', '0.9200', '0.06', 'won', '0.004800'), ('0240z', 'DOWN', '0.7100', '0.1', 'won', '0.02900'), ('0250z', 'DOWN', '0.7300', '0.09', 'won', '0.024300'), ('0305z', 'DOWN', '0.9400', '0.1', 'won', '0.00600'), ('0310z', 'UP', '0.8700', '0', 'won', '0.0000'), ('0315z', 'DOWN', '0.9500', '0.07', 'won', '0.003500'), ('0320z', 'UP', '0.7500', '0', 'won', '0.0000'), ('0325z', 'UP', '0.8600', '0.02', 'won', '0.002800'), ('0350z', 'DOWN', '0.9300', '0.07', 'won', '0.004900'), ('0415z', 'DOWN', '0.9500', '0.1', 'won', '0.00500')]
+recovery campaign locked_loss (mirror) 0 limit 0.20
+settle 0230z DOWN ours -0.012500 lane -0.012500 
+settle 0235z DOWN ours -0.001600 lane -0.001600 
+settle 0240z DOWN ours -0.019000 lane -0.01900 
+settle 0245z UP ours 0.000200 lane 0.000200 
+settle 0250z DOWN ours -0.021600 lane -0.021600 
+settle 0255z UP ours 0.002300 lane 0.002300 
+settle 0300z UP ours -0.008500 lane -0.008500 
+settle 0305z DOWN ours -0.012900 lane -0.012900 
+settle 0310z UP ours -0.017500 lane -0.017500 
+settle 0315z DOWN ours -0.010900 lane -0.010900 
+settle 0320z UP ours 0.004200 lane 0.004200 
+settle 0325z UP ours -0.010000 lane -0.010000 
+settle 0330z DOWN ours -0.005500 lane -0.005500 
+settle 0335z DOWN ours 0.016600 lane 0.016600 
+settle 0340z DOWN ours -0.011300 lane -0.011300 
+settle 0345z UP ours 0.009200 lane 0.009200 
+settle 0350z DOWN ours -0.010100 lane -0.010100 
+settle 0355z DOWN ours -0.007100 lane -0.007100 
+settle 0400z UP ours 0.053400 lane 0.053400 
+settle 0405z UP ours 0.013100 lane 0.013100 
+settle 0410z UP ours 0.003400 lane 0.003400 
+settle 0415z DOWN ours -0.011400 lane -0.011400 
+settle 0420z UP ours 0.014000 lane 0.014000 
+settle 0425z UP ours -0.010100 lane None 
+campaign settled sum (venue outcomes) -0.053600

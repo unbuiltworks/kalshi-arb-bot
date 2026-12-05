@@ -1,0 +1,266 @@
+{
+ "0230z": {
+  "up_won": false,
+  "outcomePrices": [
+   "0",
+   "1"
+  ],
+  "ptb": "44109.96",
+  "settle": "43867.57",
+  "closed": true,
+  "active": true
+ },
+ "0235z": {
+  "up_won": false,
+  "outcomePrices": [
+   "0",
+   "1"
+  ],
+  "ptb": "43867.57",
+  "settle": "43698.55",
+  "closed": true,
+  "active": true
+ },
+ "0240z": {
+  "up_won": false,
+  "outcomePrices": [
+   "0",
+   "1"
+  ],
+  "ptb": "43698.55",
+  "settle": "43455.39",
+  "closed": true,
+  "active": true
+ },
+ "0245z": {
+  "up_won": true,
+  "outcomePrices": [
+   "1",
+   "0"
+  ],
+  "ptb": "43455.39",
+  "settle": "43799.23",
+  "closed": true,
+  "active": true
+ },
+ "0250z": {
+  "up_won": false,
+  "outcomePrices": [
+   "0",
+   "1"
+  ],
+  "ptb": "43799.23",
+  "settle": "43686.86",
+  "closed": true,
+  "active": true
+ },
+ "0255z": {
+  "up_won": true,
+  "outcomePrices": [
+   "1",
+   "0"
+  ],
+  "ptb": "43686.86",
+  "settle": "43964.93",
+  "closed": true,
+  "active": true
+ },
+ "0300z": {
+  "up_won": true,
+  "outcomePrices": [
+   "1",
+   "0"
+  ],
+  "ptb": "43964.93",
+  "settle": "44138.53",
+  "closed": true,
+  "active": true
+ },
+ "0305z": {
+  "up_won": false,
+  "outcomePrices": [
+   "0",
+   "1"
+  ],
+  "ptb": "44138.53",
+  "settle": "43692.07",
+  "closed": true,
+  "active": true
+ },
+ "0310z": {
+  "up_won": true,
+  "outcomePrices": [
+   "1",
+   "0"
+  ],
+  "ptb": "43692.07",
+  "settle": "44094.78",
+  "closed": true,
+  "active": true
+ },
+ "0315z": {
+  "up_won": false,
+  "outcomePrices": [
+   "0",
+   "1"
+  ],
+  "ptb": "44094.78",
+  "settle": "44041.73",
+  "closed": true,
+  "active": true
+ },
+ "0320z": {
+  "up_won": true,
+  "outcomePrices": [
+   "1",
+   "0"
+  ],
+  "ptb": "44041.73",
+  "settle": "44308.51",
+  "closed": true,
+  "active": true
+ },
+ "0325z": {
+  "up_won": true,
+  "outcomePrices": [
+   "1",
+   "0"
+  ],
+  "ptb": "44308.51",
+  "settle": "44373.93",
+  "closed": true,
+  "active": true
+ },
+ "0330z": {
+  "up_won": false,
+  "outcomePrices": [
+   "0",
+   "1"
+  ],
+  "ptb": "44373.93",
+  "settle": "44208.89",
+  "closed": true,
+  "active": true
+ },
+ "0335z": {
+  "up_won": false,
+  "outcomePrices": [
+   "0",
+   "1"
+  ],
+  "ptb": "44208.89",
+  "settle": "44148.57",
+  "closed": true,
+  "active": true
+ },
+ "0340z": {
+  "up_won": false,
+  "outcomePrices": [
+   "0",
+   "1"
+  ],
+  "ptb": "44148.57",
+  "settle": "44004.53",
+  "closed": true,
+  "active": true
+ },
+ "0345z": {
+  "up_won": true,
+  "outcomePrices": [
+   "1",
+   "0"
+  ],
+  "ptb": "44004.53",
+  "settle": "44235.98",
+  "closed": true,
+  "active": true
+ },
+ "0350z": {
+  "up_won": false,
+  "outcomePrices": [
+   "0",
+   "1"
+  ],
+  "ptb": "44235.98",
+  "settle": "44108.46",
+  "closed": true,
+  "active": true
+ },
+ "0355z": {
+  "up_won": false,
+  "outcomePrices": [
+   "0",
+   "1"
+  ],
+  "ptb": "44108.46",
+  "settle": "44064.39",
+  "closed": true,
+  "active": true
+ },
+ "0400z": {
+  "up_won": true,
+  "outcomePrices": [
+   "1",
+   "0"
+  ],
+  "ptb": "44064.39",
+  "settle": "44133.47",
+  "closed": true,
+  "active": true
+ },
+ "0405z": {
+  "up_won": true,
+  "outcomePrices": [
+   "1",
+   "0"
+  ],
+  "ptb": "44133.47",
+  "settle": "44343.89",
+  "closed": true,
+  "active": true
+ },
+ "0410z": {
+  "up_won": true,
+  "outcomePrices": [
+   "1",
+   "0"
+  ],
+  "ptb": "44343.89",
+  "settle": "44665.60",
+  "closed": true,
+  "active": true
+ },
+ "0415z": {
+  "up_won": false,
+  "outcomePrices": [
+   "0",
+   "1"
+  ],
+  "ptb": "44665.60",
+  "settle": "44319.59",
+  "closed": true,
+  "active": true
+ },
+ "0420z": {
+  "up_won": true,
+  "outcomePrices": [
+   "1",
+   "0"
+  ],
+  "ptb": "44319.59",
+  "settle": "44364.52",
+  "closed": true,
+  "active": true
+ },
+ "0425z": {
+  "up_won": true,
+  "outcomePrices": [
+   "1",
+   "0"
+  ],
+  "ptb": "44364.52",
+  "settle": "44755.41",
+  "closed": true,
+  "active": true
+ }
+}

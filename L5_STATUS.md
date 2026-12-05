@@ -5,6 +5,25 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 — R1 BTC5m maker-recovery campaign CLOSED (REALIZED, cash-confirmed) + unified evaluation (research)
+
+- **R1, 24 windows 0230z–0425z on 7468d1866:**
+  - **Realized −$0.0536.** Cash and lifetime each moved −0.0536, equal to the sum of the lane settlements; 24/24 windows reconciled.
+  - 0 O1–O5 violations; 0 blocked events.
+  - Recovery: 10 maker orders, 8 filled. Filled legs settled +$0.080. All won on a falling-BTC session; they are EV ≈ 0 at mid, so this is directional variance, not edge.
+  - 9/24 windows ended win-win.
+  - The lane self-disarmed at 04:30:00Z (`CAMPAIGN_ENDED`). The operator close set was applied at 12:35Z because of a session worker restart. The lane could not submit in the gap, and the watchdog showed 0 open orders.
+  - Redeploy a74d9a66 is disarmed (`ENVELOPE_EXPIRED`, `can_submit:false`).
+  - Report: `reports/l5_btc5m_r1_recovery_campaign_close_20261205.md`.
+- **Unified evaluation, 93 live windows** (`reports/l5_btc5m_unified_evaluation_20261205.md`):
+  - matched pairs +$0.79, residual −$1.03, fees 0, rewards 0;
+  - the largest loss category is an existing win-win destroyed by `TRAJECTORY_ADD` dips;
+  - preserving the lock halves losses and capital, but only by trading less (no mean improvement, t = 0.66);
+  - fair value, jump, stale-quote and toxicity-proxy rules are rejected or have insufficient data;
+  - lane `p_up` loses to the PMUS mid at every horizon;
+  - a default-off lock-preserve patch is prepared (`reports/evidence/btc5m_lock_preserve.patch`), not deployed.
+- **Next steps need owner authorization:** a bounded A/B on lock-preserve with the WS evidence recorder pinned to BTC5m, or moving validation to reward-eligible markets.
+
 ## 2026-12-04 — BTC5m recovery capability (opt-in, default OFF) + reconciliation release (NOTHING deployed, armed or activated)
 
 **Frozen hypothesis.**
