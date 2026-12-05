@@ -189,6 +189,20 @@ def test_property_kept_below_threshold_never_extends_collectively():
                          and judged(o)), D(0))
             assert kept <= max(D(0), deficit - fixed), (n, s, i, last, rest,
                                                         pend, want, out)
+            #: AN ORDER THE GUARD CANCELS IS STILL IN FLIGHT THIS STEP: it
+            #: can fill until the venue confirms. So NEW below-threshold
+            #: buys get only what is left after every resting judged order
+            #: that can still fill, kept or just cancelled. (Defect found
+            #: 2026-12-05 by the late-cutoff property test: a step that
+            #: cancelled an old leg and trimmed a new one could extend.)
+            pc = {w["id"] for w in want if w.get("op") == "CANCEL"}
+            live_rest = sum((o["qty"] for o in rest if o["side"] == s
+                             and judged(o) and not o.get("cancel_pending")
+                             and o["id"] not in pc), D(0))
+            new_judged = sum((o["qty"] for o in placed if o["side"] == s
+                              and judged(o)), D(0))
+            assert new_judged <= max(D(0), deficit - fixed - live_rest), (
+                n, s, i, last, rest, pend, want, out)
         #: never cancels an order already being cancelled
         assert not set(out["cancelled"]) & {o["id"] for o in rest
                                             if o.get("cancel_pending")}

@@ -1603,8 +1603,10 @@ def _no_avg_down(inv, rest, pend, want, last_px, tol, step, min_qty):
     - every resting or new order priced at/above the threshold.
 
     Resting below-threshold orders are kept oldest-first while they fit the
-    budget and cancelled otherwise; new ones are trimmed to the remaining
-    budget on the quantity grid, or withheld below `min_qty`. So everything
+    budget and cancelled otherwise -- and a cancelled one still consumes the
+    budget this step, because it can fill until the cancel is confirmed;
+    new ones are trimmed to the remaining budget on the quantity grid, or
+    withheld below `min_qty`. So everything
     below the threshold that can fill, TOGETHER, never exceeds what the
     rest leaves of the deficit.
 
@@ -1649,10 +1651,15 @@ def _no_avg_down(inv, rest, pend, want, last_px, tol, step, min_qty):
                        and (_rec(o) or o["price"] >= thr)), ZERO)
         for o in sorted([o for o in mine if not _flight(o) and not _rec(o)
                          and o["price"] < thr], key=lambda o: -o["age_s"]):
-            if o["qty"] <= budget:
-                budget -= o["qty"]
-            else:
+            #: a resting order that does not fit is cancelled, but its
+            #: cancel is then IN FLIGHT: it can still fill until the venue
+            #: confirms, so it consumes the budget this step either way.
+            #: (Without this, a step that cancels an old leg and trims a
+            #: new one could have both fill and extend.) The new orders
+            #: get what is left, usually nothing until the cancel clears.
+            if o["qty"] > budget:
                 out["cancelled"].append(o["id"])
+            budget -= o["qty"]
         for o in [o for o in new if o["side"] == s and not _rec(o)
                   and o["price"] < thr]:
             q = _floor_to(max(budget, ZERO), step)
