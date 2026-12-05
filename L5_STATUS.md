@@ -5,6 +5,22 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 18:35Z — Sports: BTC last-fill guard does NOT transfer; event-driven whole-floor option built (default off, NOT deployed)
+
+Report: `reports/pmus_sports_guard_transfer_20261205.md`. Evidence: `reports/evidence/sports_guard_transfer_20261205/`.
+
+- **Guard transfer: rejected for sports.**
+  - Replay, 218 markets, BTC subset-replay method: the guard beats **0%** of equal-volume and price-matched controls on R1, RC and R1+KP, in both halves.
+  - Applied inside the controller: RC −$33.43. It removes the residual by turning matched pairs negative.
+  - Live fills: only 90 of 244 markets have a known outcome, and the sample is loss-selected; the guard beats 0% of equal-volume controls.
+  - "Below our last fill" does not separate value in sports. The worst live category is the first fill on a side (−19.1 c/contract).
+- **Reward-adjusted** (calibrated model and actual payments only): every policy stays negative. Actual payments are $25.10 lifetime, $0 since 26 Nov.
+- **Event-driven whole-position protection.**
+  - The deployed sports lane (`pmus-spring-l5-probe`, `09425965d`) does **not** contain `_payoff_whole_guard`. It lives only on the research line.
+  - Candidate `d808fc4be` (worktree branch `sports-payoff-whole-on-fill`, base `09425965d`, not pushed): ports the module unchanged and adds `PMUS_L5_PAYOFF_WHOLE_ON_FILL` (default 0). A booked fill marks the market as due, and the existing guard runs in the same thread; there is no new polling, thread or read. It can only cancel, and it fails closed.
+  - Tests: 14 new. Regression 3,362 → 3,433 serial, 0 failures. Two existing tests fail under xdist only, are unrelated, and pass alone.
+  - Replay: at-risk steps 32 → 6. **Settled effect $0.00.** It is tail protection only.
+
 ## 2026-12-05 18:15Z — BTC5m last-fill guard release candidate abbac799c (NOT deployed, NOT armed); A/B PRE-REGISTERED; sports recorder expansion DEPLOYED (read-only)
 
 - **BTC candidate.** `abbac799c` = `3e261e46e` + 3 commits (local branch `l5-btc5m-no-avg-down`). The patch is in `reports/evidence/residual_paths_20261205/`; the package is `reports/l5_btc5m_no_avg_down_release_package_20261205.md`.

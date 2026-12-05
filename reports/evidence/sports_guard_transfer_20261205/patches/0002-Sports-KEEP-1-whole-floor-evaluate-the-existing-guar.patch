@@ -1,0 +1,538 @@
+From d808fc4bead4e41d02a571f8e57da83a88ccf2d7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 18:08:20 +0000
+Subject: [PATCH 2/2] Sports KEEP=1 whole floor: evaluate the existing guard on
+ every booked fill (PMUS_L5_PAYOFF_WHOLE_ON_FILL, default off)
+
+_record_fill only marks the market (payoff_fill_due, persisted in the book);
+the same thread runs the existing _payoff_whole_guard at the next flush point:
+after the step's order refresh, at the end of a cancel batch, and after each
+market's step in both service loops. No new thread, poll, timer or read; it
+can only cancel (the guard's newest-first rule); no limit changes.
+
+Fail closed: an evaluation error keeps the mark, sets payoff_fill_unverified,
+and the place() backstop refuses every new BUY on that market until an
+evaluation succeeds (survives a restart). Not re-entrant; at most 4 rounds per
+flush; a failing market is not retried within the same flush.
+OFF (default): nothing is marked or run; _payoff_whole_guard keeps its
+non-strict behaviour.
+
+Tests: tests/test_pmus_l5_payoff_whole_on_fill.py (14): OFF identical to the
+engine with the hooks as no-ops (calls, resting orders, book), ON triggers on
+the locking fill, fill learned inside a cancel batch, partial fills, restart
++ fail closed, no extra REST calls and idempotent with the pass, error path,
+engine property with its OFF control.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/pmus_sports_two_sided.py               |  84 ++++-
+ tests/test_pmus_l5_payoff_whole_on_fill.py | 343 +++++++++++++++++++++
+ 2 files changed, 426 insertions(+), 1 deletion(-)
+ create mode 100644 tests/test_pmus_l5_payoff_whole_on_fill.py
+
+diff --git a/src/pmus_sports_two_sided.py b/src/pmus_sports_two_sided.py
+index a5a38adcc..4e73b5b59 100644
+--- a/src/pmus_sports_two_sided.py
++++ b/src/pmus_sports_two_sided.py
+@@ -2784,6 +2784,20 @@ L5_PAYOFF_ACTIVE = os.getenv("PMUS_L5_PAYOFF_ACTIVE", "0").strip() == "1"
+ # 3 Dec replay with request limits / latency favoured "legacy".
+ L5_PAYOFF_ACTIVE_SIDES = os.getenv("PMUS_L5_PAYOFF_ACTIVE_SIDES",
+                                    "all").strip().lower()
++# PMUS_L5_PAYOFF_WHOLE_ON_FILL (default 0; only with PMUS_L5_PAYOFF=1 and
++# PMUS_L5_PAYOFF_KEEP=1, never crypto): the EXISTING whole-position floor
++# guard (_payoff_whole_guard) is also evaluated after every booked fill,
++# not only when a pass reaches _rn1_best_bid. No new thread, poll, timer
++# or read: _record_fill only marks the market (payoff_fill_due, in the
++# book, so it survives a restart) and the same thread runs the guard at the
++# next flush point (after the step's order refresh, at the end of a cancel
++# batch, after each market's step). It can only CANCEL (newest first, the
++# guard's own rule); no limit is changed. Fail closed: an evaluation error
++# keeps the mark and sets payoff_fill_unverified, and place() refuses every
++# new BUY on that market until an evaluation succeeds. Off: nothing is
++# marked and nothing runs (behaviour unchanged).
++L5_PAYOFF_WHOLE_ON_FILL = os.getenv("PMUS_L5_PAYOFF_WHOLE_ON_FILL",
++                                    "0").strip() == "1"
+ 
+ 
+ def l5_brain_config() -> Dict[str, Any]:
+@@ -5676,6 +5690,8 @@ class Engine:
+         self.b.save()
+         if first_err is not None:
+             raise first_err
++        if L5_PAYOFF_WHOLE_ON_FILL:
++            self._payoff_fill_flush(slug)
+ 
+     #: reasons that force a cancel regardless of the order's own merit
+     _MANDATORY_CANCEL = ("intl_guard", "no_fresh", "no_fair", "fair_unav",
+@@ -7192,6 +7208,8 @@ class Engine:
+                            limit_s=FILL_LATE_LATCH_S)
+         if L5_PAYOFF and new > 0:
+             self._payoff_note(slug, mk)
++            if L5_PAYOFF_WHOLE_ON_FILL:
++                self._payoff_fill_mark(slug, mk)
+ 
+     def _evidence_fields(self, slug: str) -> Dict[str, Any]:
+         """EVIDENCE (src/pmus_evidence_capture.py; PMUS_EVIDENCE_ORDER=0
+@@ -20073,7 +20091,8 @@ class Engine:
+                 for r in self.reserved_orders(slug)]
+         return out
+ 
+-    def _payoff_whole_guard(self, slug: str, mk: Dict[str, Any]) -> bool:
++    def _payoff_whole_guard(self, slug: str, mk: Dict[str, Any],
++                            strict: bool = False) -> bool:
+         """Re-check EVERY resting order of a locked market (legacy, ladder,
+         progressive, ACTIVE alike) against the whole-position floor and
+         cancel newest first on a side over its budget. True = cancels were
+@@ -20109,8 +20128,62 @@ class Engine:
+             self.__dict__.setdefault("_payoff_errors", [0])[0] += 1
+             log("PAYOFF_ERROR", slug=slug, where="whole_guard",
+                 err=repr(exc)[:200])
++            if strict:
++                raise
+             return False
+ 
++    def _payoff_fill_mark(self, slug: str, mk: Dict[str, Any]) -> None:
++        """PMUS_L5_PAYOFF_WHOLE_ON_FILL: a fill was booked -- the whole
++        floor is due for this market at the next flush point. Memory and
++        book only; never a read, never an order."""
++        if self._payoff_whole_on(slug):
++            mk["payoff_fill_due"] = True
++
++    def _payoff_fill_flush(self, slug: Optional[str] = None) -> None:
++        """Run the EXISTING whole-floor guard for markets marked by a fill
++        (one market, or all when slug is None). Not re-entrant: a cancel
++        batch inside the guard books its raced fills and marks again; the
++        outer flush re-evaluates (at most 4 rounds; a market that failed is
++        not retried in the same flush, so a failing cancel is never
++        hammered). Error -> fail closed (see L5_PAYOFF_WHOLE_ON_FILL)."""
++        if not (L5_PAYOFF and L5_PAYOFF_WHOLE_ON_FILL):
++            return
++        if self.__dict__.get("_payoff_flushing"):
++            return
++        self._payoff_flushing = True
++        failed: set = set()
++        try:
++            for _round in range(4):
++                due = [s for s, m in (self.b.d.get("markets") or {}).items()
++                       if m.get("payoff_fill_due") and s not in failed
++                       and (slug is None or s == slug)]
++                if not due:
++                    break
++                for s in due:
++                    m = self.b.m(s)
++                    m.pop("payoff_fill_due", None)
++                    try:
++                        if not self._payoff_whole_on(s):
++                            m.pop("payoff_fill_unverified", None)
++                            continue
++                        sent = self._payoff_whole_guard(s, m, strict=True)
++                        if m.pop("payoff_fill_unverified", None) or sent:
++                            log("PAYOFF_FLOOR_ON_FILL", slug=s,
++                                cancels_sent=bool(sent),
++                                label="whole-position floor evaluated on "
++                                      "a booked fill; verified")
++                    except Exception as exc:              # noqa: BLE001
++                        failed.add(s)
++                        m["payoff_fill_due"] = True
++                        m["payoff_fill_unverified"] = repr(exc)[:160]
++                        log("PAYOFF_ERROR", slug=s, where="whole_on_fill",
++                            err=repr(exc)[:200],
++                            label="fail closed: no new BUY on this market "
++                                  "until the floor is re-verified")
++            self.b.save()
++        finally:
++            self._payoff_flushing = False
++
+     def _payoff_whole_block(self, slug: str, side: str, px: Any, qty: Any,
+                             action: str = "BUY",
+                             extra: Any = ()) -> Optional[str]:
+@@ -20119,6 +20192,9 @@ class Engine:
+         `extra`: (side, px, qty) bids planned earlier in this pass."""
+         if not self._payoff_whole_on(slug):
+             return None
++        if L5_PAYOFF_WHOLE_ON_FILL and str(action).upper() != "SELL" and \
++                self.b.m(slug).get("payoff_fill_unverified"):
++            return "payoff:whole_floor_unverified"
+         try:
+             from src import pmus_l5_payoff as PO
+             mk = self.b.m(slug)
+@@ -20710,6 +20786,8 @@ class Engine:
+                     age_s=round(time.time() - float(o.get("placed_at")
+                                                     or time.time())))
+         self.b.save()
++        if L5_PAYOFF_WHOLE_ON_FILL:
++            self._payoff_fill_flush(slug)
+         if abandoned(slug):
+             for oid, o in mk["orders"].items():
+                 if o.get("open"):
+@@ -23734,6 +23812,8 @@ class Engine:
+                 self.drain_ws_events()
+                 try:
+                     self.step_market(slug)
++                    if L5_PAYOFF_WHOLE_ON_FILL:
++                        self._payoff_fill_flush(slug)
+                 except Exception as exc:                  # noqa: BLE001
+                     log("market_error", slug=slug, at="service_pass",
+                         err=f"{type(exc).__name__}:{str(exc)[:200]}")
+@@ -24373,6 +24453,8 @@ class Engine:
+                     self.drain_ws_events()          # no-op unless WS mode
+                     try:
+                         self.step_market(slug)
++                        if L5_PAYOFF_WHOLE_ON_FILL:
++                            self._payoff_fill_flush(slug)
+                     except Exception as exc:          # noqa: BLE001
+                         log("market_error", slug=slug,
+                             err=f"{type(exc).__name__}:{str(exc)[:200]}")
+diff --git a/tests/test_pmus_l5_payoff_whole_on_fill.py b/tests/test_pmus_l5_payoff_whole_on_fill.py
+new file mode 100644
+index 000000000..a0c0e5f1b
+--- /dev/null
++++ b/tests/test_pmus_l5_payoff_whole_on_fill.py
+@@ -0,0 +1,343 @@
++"""PMUS_L5_PAYOFF_WHOLE_ON_FILL (default 0): the existing KEEP=1 whole-position
++floor (`_payoff_whole_guard`) is also evaluated on every booked fill, at the
++next flush point of the same thread (right after the step's order refresh,
++at the end of a cancel batch, after each market's step), instead of only
++when a pass reaches `_rn1_best_bid`.
++
++No new thread, poll, timer or service: `_record_fill` only marks the market
++(`payoff_fill_due` in the book) and the existing loop runs the existing
++guard. Fail closed: an evaluation error leaves the market marked and
++`payoff_fill_unverified`, and the place() backstop refuses every new BUY on
++it until an evaluation succeeds. OFF: nothing is marked, nothing runs.
++No network, no orders, no money."""
++import json
++import random
++import time
++from decimal import Decimal as D
++
++import pytest
++
++from src import pmus_l5_payoff as PO
++from src import pmus_sports_two_sided as M
++from tests.test_pmus_best_bid_20261130 import PROB, _fill, bb  # noqa: F401
++from tests.test_pmus_l5_payoff_engine import _on
++from tests.test_pmus_l5_payoff_whole_floor import (_book_orders, _keep1,
++                                                   _seed, worst_all_fills)
++from tests.test_pmus_sports_continuous_controller import (  # noqa: F401
++    SLUG, eng, resting)
++
++
++def _on_fill(monkeypatch, on=True):
++    monkeypatch.setattr(M, "L5_PAYOFF_WHOLE_ON_FILL", on)
++
++
++def _count(v):
++    """wrap the fake venue: every REST-equivalent call is logged in order."""
++    calls = []
++    for name in ("place", "status", "cancel"):
++        f = getattr(v, name)
++
++        def w(*a, _f=f, _n=name, **k):
++            calls.append((_n,) + tuple(str(x) for x in a[:1]))
++            return _f(*a, **k)
++        setattr(v, name, w)
++    return calls
++
++
++def _ce1(e, v):
++    """CE1: YES 10 / NO 8 for $8.20 (unlocked: +1.80 / -0.20); a YES bid
++    2 @ 0.45 rests (older) and a NO bid 2 @ 0.40 rests (newer). The NO fill
++    locks +1.00 / +1.00; the YES bid could then take it to +0.10."""
++    v.bid, v.ask = D("0.44"), D("0.46")
++    mk = e.b.m(SLUG)
++    mk["pos"] = {"YES": "10", "NO": "8"}
++    mk["cost"] = {"YES": "4.60", "NO": "3.60"}
++    y = _seed(e, v, "YES", "0.45", "2", at=time.time() - 60)
++    n = _seed(e, v, "NO", "0.40", "2", at=time.time() - 30)
++    return mk, y, n
++
++
++def _norm(x):
++    """the book without wall-clock stamps the engine writes itself."""
++    if isinstance(x, dict):
++        return {k: _norm(v) for k, v in x.items()
++                if k not in ("phase_stats", "markouts", "markout")}
++    if isinstance(x, list):
++        return [_norm(v) for v in x]
++    return "<t>" if isinstance(x, float) else x
++
++
++def _no_pass(monkeypatch, e):
++    """a pass that does not reach _rn1_best_bid (returns early: recovery,
++    pause, taker, abandon...): the 15 s guard does not run this step."""
++    monkeypatch.setattr(e, "_rn1_best_bid", lambda *a, **k: None)
++
++
++# ------------------------------------------------------------------ OFF
++def test_default_off():
++    import os
++    if os.getenv("PMUS_L5_PAYOFF_WHOLE_ON_FILL") is None:
++        assert M.L5_PAYOFF_WHOLE_ON_FILL is False
++
++
++@pytest.mark.parametrize("keep", ["1", "0.5"])
++def test_off_is_byte_identical_to_the_engine_without_the_hooks(
++        bb, monkeypatch, keep):
++    """flag OFF: the venue call sequence, the resting orders and the book
++    equal a run in which the new hooks are no-ops (= the base engine)."""
++    e, v, box = bb
++    _on(monkeypatch, PMUS_L5_PAYOFF_KEEP=keep)
++    _on_fill(monkeypatch, False)
++    monkeypatch.setattr(e, "_rn1_best_bid", lambda *a, **k: None)
++    calls = _count(v)
++    hooks = (e._payoff_fill_mark, e._payoff_fill_flush)
++
++    def run(patch_hooks):
++        mk = e.b.m(SLUG)
++        for oid in list(mk["orders"]):
++            mk["orders"].pop(oid)
++        v.orders.clear()
++        v.n = 0
++        if patch_hooks:
++            e._payoff_fill_mark = lambda *a, **k: None
++            e._payoff_fill_flush = lambda *a, **k: None
++        else:
++            e._payoff_fill_mark, e._payoff_fill_flush = hooks
++        n0 = len(calls)
++        _ce1(e, v)
++        _fill(v, "NO")
++        e.step_market(SLUG)
++        e.step_market(SLUG)
++        e.b.save()
++        d = _norm(json.loads(json.dumps(e.b.d["markets"][SLUG],
++                                        default=str)))
++        return calls[n0:], d, resting(v)
++    a = run(False)
++    b = run(True)
++    assert a[0] == b[0] and a[2] == b[2]
++    assert json.dumps(a[1], sort_keys=True) == json.dumps(b[1],
++                                                          sort_keys=True)
++    assert "payoff_fill_due" not in a[1] and \
++        "payoff_fill_unverified" not in a[1]
++
++
++def test_off_record_fill_never_marks(bb, monkeypatch):
++    e, v, box = bb
++    _keep1(monkeypatch)
++    _on_fill(monkeypatch, False)
++    _no_pass(monkeypatch, e)
++    mk, y, _n = _ce1(e, v)
++    _fill(v, "NO")
++    e.step_market(SLUG)
++    assert "payoff_fill_due" not in mk
++    # the gap this option closes: OFF, the YES bid still rests after the
++    # locking fill because no pass reached the guard
++    assert v.orders[y]["open"]
++    assert worst_all_fills(mk["pos"], mk["cost"], _book_orders(e, v)) < \
++        D("1.00")
++
++
++# ------------------------------------------------------------------- ON
++def test_on_the_locking_fill_cancels_the_breaching_bid_at_once(
++        bb, monkeypatch):
++    e, v, box = bb
++    _keep1(monkeypatch)
++    _on_fill(monkeypatch)
++    _no_pass(monkeypatch, e)
++    mk, y, _n = _ce1(e, v)
++    _fill(v, "NO")
++    e.step_market(SLUG)
++    assert PO.state(mk["pos"], mk["cost"])["worst"] == D("1.00")
++    assert not v.orders[y]["open"]
++    assert worst_all_fills(mk["pos"], mk["cost"], _book_orders(e, v)) >= \
++        D("1.00")
++    assert "payoff_fill_due" not in mk and \
++        "payoff_fill_unverified" not in mk
++
++
++def test_on_requires_keep1_and_payoff(bb, monkeypatch):
++    """the option only widens WHEN the existing guard runs: with KEEP unset
++    (0.5) the guard is off and so is this."""
++    e, v, box = bb
++    _on(monkeypatch, PMUS_L5_PAYOFF_KEEP="0.5")
++    _on_fill(monkeypatch)
++    _no_pass(monkeypatch, e)
++    mk, y, _n = _ce1(e, v)
++    _fill(v, "NO")
++    e.step_market(SLUG)
++    assert v.orders[y]["open"] and "payoff_fill_due" not in mk
++
++
++def test_on_fill_learned_inside_a_cancel_batch(bb, monkeypatch):
++    """a fill that raced a cancel is booked by _cancel_legs; the floor is
++    evaluated at the end of that batch (nested batches do not re-enter)."""
++    e, v, box = bb
++    _keep1(monkeypatch)
++    _on_fill(monkeypatch)
++    mk, y, n = _ce1(e, v)
++    _fill(v, "NO")              # the venue filled it; the book does not know
++    e._cancel_legs(SLUG, [(n, mk["orders"][n])])
++    assert D(mk["pos"]["NO"]) == D("10")
++    assert not v.orders[y]["open"]
++    assert worst_all_fills(mk["pos"], mk["cost"], _book_orders(e, v)) >= \
++        D("1.00")
++
++
++@pytest.mark.parametrize("part", ["0.5", "1", "1.5"])
++def test_on_partial_fills(bb, monkeypatch, part):
++    """a partial NO fill: the remainder stays fillable and is counted, the
++    floor (once locked) holds at every fill state of what is left."""
++    e, v, box = bb
++    _keep1(monkeypatch)
++    _on_fill(monkeypatch)
++    _no_pass(monkeypatch, e)
++    mk, y, n = _ce1(e, v)
++    v.orders[n]["filled"] = D(part)
++    e.step_market(SLUG)
++    st = PO.state(mk["pos"], mk["cost"])
++    if st["locked"] and st["worst"] > 0:
++        assert worst_all_fills(mk["pos"], mk["cost"], _book_orders(e, v)) \
++            >= st["worst"]
++    else:
++        assert v.orders[y]["open"]      # unlocked: nothing to protect
++    # the remainder fills later: still evaluated on that fill
++    v.orders[n]["filled"], v.orders[n]["open"] = D("2"), False
++    e.step_market(SLUG)
++    st = PO.state(mk["pos"], mk["cost"])
++    assert st["locked"] and st["worst"] == D("1.00")
++    assert worst_all_fills(mk["pos"], mk["cost"], _book_orders(e, v)) >= \
++        D("1.00")
++
++
++def test_on_restart_keeps_the_mark_and_fails_closed_until_verified(
++        bb, monkeypatch, tmp_path):
++    e, v, box = bb
++    _keep1(monkeypatch)
++    _on_fill(monkeypatch)
++    _no_pass(monkeypatch, e)
++    mk, y, _n = _ce1(e, v)
++    real = PO.whole_floor
++    monkeypatch.setattr(PO, "whole_floor", lambda *a, **k: (_ for _ in ()).throw(
++        RuntimeError("boom")))
++    _fill(v, "NO")
++    e.step_market(SLUG)
++    assert mk.get("payoff_fill_due") and mk.get("payoff_fill_unverified")
++    e.b.save()
++    # restart: a new engine on the same book file
++    e2 = M.Engine(v, M.Book(e.b.path))
++    mk2 = e2.b.m(SLUG)
++    assert mk2.get("payoff_fill_due") and mk2.get("payoff_fill_unverified")
++    n0 = len(v.orders)
++    e2.place(SLUG, "NO", D("0.40"), D("1"), "rn1_open")
++    assert len(v.orders) == n0          # fail closed: no new BUY
++    monkeypatch.setattr(PO, "whole_floor", real)
++    monkeypatch.setattr(e2, "_rn1_best_bid", lambda *a, **k: None)
++    e2.step_market(SLUG)
++    assert not mk2.get("payoff_fill_due") and \
++        not mk2.get("payoff_fill_unverified")
++    assert not v.orders[y]["open"]
++
++
++def test_on_no_extra_rest_calls_and_idempotent_with_the_pass(
++        bb, monkeypatch):
++    """the event evaluation reads nothing new: a fill that leaves the floor
++    intact costs 0 extra calls; a breaching one sends exactly the cancel
++    the pass would have sent, once (the pass then has nothing to do)."""
++    def scenario(on, breach):
++        e, v, box = bb
++        for oid in list(e.b.m(SLUG)["orders"]):
++            e.b.m(SLUG)["orders"].pop(oid)
++        v.orders.clear()
++        v.n = 0
++        _keep1(monkeypatch)
++        _on_fill(monkeypatch, on)
++        box["prob"] = dict(PROB)
++        mk, y, n = _ce1(e, v)
++        # pass 1 does not reach the guard, pass 2 does
++        real = M.Engine._rn1_best_bid.__get__(e)
++        monkeypatch.setattr(e, "_rn1_best_bid", lambda *a, **k: None)
++        n0 = len(calls)
++        # breach: the NO fill locks +1 / +1 and the resting YES breaches;
++        # no breach: the YES fill leaves the position unlocked
++        _fill(v, "NO" if breach else "YES")
++        e.step_market(SLUG)
++        c1 = calls[n0:]
++        monkeypatch.setattr(e, "_rn1_best_bid", real)
++        box["prob"] = None              # no new quotes: only the guard acts
++        e.step_market(SLUG)
++        return c1, calls[n0 + len(c1):], v.orders[y]["open"]
++    e0, v0, _b0 = bb
++    calls = _count(v0)
++    off1, off2, off_open = scenario(False, False)
++    on1, on2, on_open = scenario(True, False)
++    assert on1 == off1 and on2 == off2
++    off1, off2, off_open = scenario(False, True)
++    on1, on2, on_open = scenario(True, True)
++    n_c = lambda cs: sum(1 for c in cs if c[0] == "cancel")  # noqa: E731
++    assert n_c(off1) == 0 and n_c(off2) == 1 and not off_open
++    assert n_c(on1) == 1 and n_c(on2) == 0 and not on_open
++    assert n_c(on1 + on2) == n_c(off1 + off2)
++    assert sum(1 for c in on1 + on2 if c[0] == "place") == \
++        sum(1 for c in off1 + off2 if c[0] == "place")
++
++
++def test_on_error_fails_closed_and_off_path_unchanged(bb, monkeypatch):
++    e, v, box = bb
++    _keep1(monkeypatch)
++    _on_fill(monkeypatch)
++    _no_pass(monkeypatch, e)
++    mk, y, _n = _ce1(e, v)
++    monkeypatch.setattr(PO, "whole_floor", lambda *a, **k: (_ for _ in ()).throw(
++        RuntimeError("boom")))
++    _fill(v, "NO")
++    e.step_market(SLUG)
++    assert mk.get("payoff_fill_unverified")
++    n0 = len(v.orders)
++    e.place(SLUG, "YES", D("0.40"), D("1"), "rn1_open")
++    e.place(SLUG, "NO", D("0.40"), D("1"), "two_sided_complete")
++    assert len(v.orders) == n0
++    # the existing (non-strict) guard keeps its own convention: error ->
++    # the engine's decision stands, never raises
++    assert e._payoff_whole_guard(SLUG, mk) is False
++
++
++def test_engine_property_event_guard_closes_the_gap(bb, monkeypatch):
++    """random locked-by-fill cases where no pass reaches the 15 s guard:
++    ON leaves no fill state below the lock; OFF (control) breaches."""
++    out = {}
++    for on in (False, True):
++        e, v, box = bb
++        _keep1(monkeypatch)
++        _on_fill(monkeypatch, on)
++        monkeypatch.setattr(e, "_rn1_best_bid", lambda *a, **k: None)
++        rng = random.Random(11)
++        br = tested = 0
++        for _ in range(60):
++            mk = e.b.m(SLUG)
++            for oid in list(mk["orders"]):
++                mk["orders"].pop(oid)
++            v.orders.clear()
++            mk.pop("payoff_fill_due", None)
++            y, n = rng.randint(2, 20), rng.randint(2, 20)
++            mk["pos"] = {"YES": str(y), "NO": str(n)}
++            py, pn = D(rng.randint(20, 60)) / 100, D(rng.randint(20, 60)) / 100
++            mk["cost"] = {"YES": str(py * y), "NO": str(pn * n)}
++            t0 = time.time() - 100
++            for i in range(rng.randint(1, 4)):
++                _seed(e, v, rng.choice(("YES", "NO")),
++                      str(D(rng.randint(20, 60)) / 100),
++                      str(rng.randint(1, 4)), at=t0 + i)
++            oid = rng.choice(sorted(v.orders))
++            v.orders[oid]["filled"], v.orders[oid]["open"] = \
++                v.orders[oid]["qty"], False
++            e.step_market(SLUG)
++            st = PO.state(mk["pos"], mk["cost"])
++            if not (st["locked"] and st["worst"] > 0):
++                continue
++            tested += 1
++            if worst_all_fills(mk["pos"], mk["cost"],
++                               _book_orders(e, v)) < st["worst"]:
++                br += 1
++        out[on] = (tested, br)
++    assert out[True][0] >= 10 and out[True][1] == 0
++    assert out[False][1] > 0
+-- 
+2.43.0
+
