@@ -1,0 +1,5 @@
+pytest tests/ -q -k "btc5m or action_value" in /home/user/wt-next at 68d9da418ae0cd39161f3a1c53ad2c1c26e70943
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2661 passed, 22051 deselected, 1 warning in 256.79s (0:04:16)
+EXIT 0

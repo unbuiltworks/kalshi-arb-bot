@@ -122,3 +122,9 @@ If a STEP ever carries `action_eval`, the logged one is used and counted as `log
 - The informative comparison is the best-guarantee line: how often the evaluator's guarantee-raising buy was offered, and how often the controller placed that side.
 
 A runner change that logs the compact `action_eval` (default off) would remove this approximation.
+
+## 5. Related tools
+
+- `postonly_rejections.py` gives the cause of each venue post-only rejection, the latency source, and the one-tick-back / own-price counterfactuals (MODELED). It needs STEP and SESSION_REPORT lines. Report: `reports/l5_btc5m_postonly_rejections_20261205.md`.
+- `reject_holdoff_test.py` is the pre-registered post-reject hold-off test. It FAILS.
+- On a release containing `l5-btc5m-next` `68d9da418`, `L5_BTC5M_STEP_LOG_EVAL=YES` puts `action_eval` on every STEP line. The monitor then uses the logged evaluator, counted as `logged`, instead of replaying it.
