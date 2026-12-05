@@ -109,3 +109,63 @@ The file `reports/l5_btc5m_no_avg_down_preregistration_20261205.md` is not edite
 > - no baseline reset;
 > - hard stop and disarm after the 24th window;
 > - no automatic relaunch.
+
+## 7. Final arming authorization: exact times and refreshed preflight (21:18Z)
+
+**Production at 21:16Z.**
+- Deployment `830a2248` is SUCCESS on SHA `8f2cbe6f6cdef6fc638e4ee043033ca6aa872499`, which is also the `release/l5-btc5m-recovery-rc5` tip.
+- The lane reports `RESIDENT_DISARMED` with `can_submit` false, ENVELOPE_EXPIRED, not latched.
+- Watchdog (21:15:44Z, 21:16:05Z): cancel enabled, `open_orders` 0, 3/3 registries OK.
+- Account heartbeat (21:10:00Z):
+  - `live_orders` 0; exposure $0 of $3.00;
+  - unresolved accounting 0, unresolved cost basis 0;
+  - equity-baseline room **$0.4571** (not reset);
+  - portfolio drawdown room $6.12; daily realized room $49.84;
+  - `operator_halt` false, latch CLEAR.
+
+**Times (UTC).**
+
+| | Primary | Fallback (if the arming approval arrives after 21:40Z and by 22:10Z) |
+|---|---|---|
+| Stage 1 arm (fail-closed anchor) | 21:40Z | 22:10Z |
+| Stage 2 (exact anchor) and first-STEP check | by 21:50Z | by 22:20Z |
+| First window | `cpc-btc-updown-5m-2026-12-05-2200z`, 22:00:00Z | `…-2230z`, 22:30:00Z |
+| Last window | `…-2355z`, ends 00:00:00Z 6 Dec | `cpc-btc-updown-5m-2026-12-06-0025z`, ends 00:30:00Z |
+| Hard expiry (NOT_AFTER, envelope, approval, probe, allowance) | **2026-12-06T00:00:00Z** | 2026-12-06T00:30:00Z |
+| Loss-halt document expiry | 00:30:00Z | 01:00:00Z |
+
+**Loss ceiling.** `L = min(0.40, 0.4571 − 0.02)` = **$0.40**. It is applied to the halt, the probe campaign, the allowance, the approval daily loss and the envelope daily loss. It is re-derived from a fresh heartbeat at Stage 1. If `L` falls below $0.20, I do not arm.
+
+**Anchor (two-step, as verified twice before).** A low anchor would loosen the allowance (room = allowance − (anchor − lifetime)), so the anchor is set in two steps:
+- **Stage 1** uses the account-only lifetime, −79.36700000. It can only fail closed, because the lane's additions are losses. The lane then logs `ALLOWANCE_SPENT` with its combined `lifetime_realized_usd`.
+- **Stage 2** sets that exact figure. The expected value is about −90.4726: −79.367 − 3.04 − 8.0656. No window is open during either stage.
+
+**Refreshed preflight** (`reports/evidence/navd_ab_20261205/preflight_2200z_refreshed.json`, run 21:17:18Z with the release's own parsers on a checkout of 8f2cbe6f6):
+- **Gates:** envelope ok; campaign approval ok; probe ok in all 24 windows and refused after the last.
+- **Room:** loss halt 0.40 at the first and last window; allowance room 0.40 at the first and last window, EXPIRED at NOT_AFTER.
+- **Permissions:**
+  - recovery MAKER;
+  - recovery taker false;
+  - taker completion only, at the existing max $0.10 and fee floor 0.11;
+  - late favourite disabled.
+- **New options:**
+  - guard tol 0, arms `CGCG…CG` (12 G / 12 C);
+  - lock-and-grow on in all 24 windows;
+  - cutoff `null`, depth cap `null`;
+  - evaluator SHADOW.
+- **Expiry and close:** self-closing (SELF_CLOSING at the standard grace and at grace 0); the close set clears every added key.
+
+**Exposure and inventory limits (unchanged):**
+- side $0.30, unmatched $0.10, window loss $0.20;
+- aggregate $0.55;
+- account $3.00 and one concurrent market.
+
+**Independent protections still in force:**
+- the shared watchdog (cancels any order older than 300 s and reads this lane's registry);
+- the account equity-baseline gate ($0.457);
+- the daily $50 halt;
+- the campaign halt counts unsettled windows at their worst case.
+
+**Not included:** no additional capital, no baseline reset, no taker entries, no code change, and no automatic relaunch.
+
+> **Final arming approval.** I approve arming `l5-btc5m-live` for the guard-only A/B campaign `btc5m-navd-ab-20261205-2200z`, 22:00:00Z–00:00:00Z on 2026-12-06 (24 windows; the fallback block 22:30:00Z–00:30:00Z if armed after 21:40Z), exactly as in §1–§3 and §7, with loss ceiling `L` ≤ $0.40, the two-step anchor, hard expiry at NOT_AFTER, and no automatic relaunch.

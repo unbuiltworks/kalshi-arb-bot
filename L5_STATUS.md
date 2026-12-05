@@ -5,6 +5,21 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 21:20Z — BTC15m confirmation FAILS (replay); final arming authorization for the guard A/B prepared
+
+- **Guard A/B final arming authorization** (`reports/l5_btc5m_navd_ab_campaign_approval_b_20261205.md` §7):
+  - primary 22:00:00Z–00:00:00Z; fallback 22:30Z–00:30Z;
+  - loss ceiling $0.40, with equity room $0.4571;
+  - refreshed preflight passes (`reports/evidence/navd_ab_20261205/preflight_2200z_refreshed.json`);
+  - **NOT armed. Awaiting the owner's final approval.**
+- **BTC15m confirmation** (`reports/btc15m_confirmation_20261205.md`, commit e636c8953): **FAIL** on the pre-registered rule.
+  - Setup: 122 windows, the existing `decide()` with window-position values ×3.
+  - Net per $: −2.09% (back of queue) and −1.79% (front of queue), against the +1.29% required. Matched-pair P&L per $ is also negative, −0.5% to −0.7%, against +2.9% for BTC5m live.
+  - About −$0.48/day; capacity $37, not $58.
+  - Completion 77% is confirmed, but BTC5m makes more pairs per hour (22.4 vs 13.8).
+  - The fixed straddle shadow is −3.6c per window over 125 windows, which contradicts the earlier +31c claim from 22 windows.
+  - **No BTC15m probe is recommended.** It would also need runner and adapter changes.
+
 ## 2026-12-05 21:25Z — RN1 maker execution: the gap is EXECUTION (fill class), not selection; sports maker lane stays locked
 
 Source: `reports/rn1_maker_execution_20261205.md` (commit 39cb54fb9). Research only; nothing here is realized.
