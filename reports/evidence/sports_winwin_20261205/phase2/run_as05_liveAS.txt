@@ -1,0 +1,5 @@
+self_check float buy_plan vs src.pmus_l5_payoff.buy_plan: 0 / 3000 disagree
+markets 218 (H1 108, H2 110), split at 2026-11-28T17:58:37.740000
+AS haircut (H1 30 s markout of conservative maker fills): 0.0458 over 404 contracts
+admission haircut overridden to 0.0050; d_ev surplus keeps 0.0458
+d_ev surplus haircut overridden to 0.0036

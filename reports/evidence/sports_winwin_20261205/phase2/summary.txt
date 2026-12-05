@@ -1,0 +1,296 @@
+#### as05 AS_admit=0.0050 AS_surplus=0.0458
+ALL
+  a      mk 218 ct  395.1 settled  -9.713 pair -1.509 resid -8.204 locked_ever 36 survived 36 peak 4.382 surv_guar 3.775 acc_locked 12.20 floor_lower_fills 29 $1.505 pend_risk 0 | None
+  b      mk 218 ct  377.0 settled  -9.618 pair -3.001 resid -6.617 locked_ever 35 survived 35 peak 3.617 surv_guar 3.617 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -9.82 [-11.04,-8.54] P(pl>=pol)=0.35 ct 384
+  c      mk 218 ct  377.0 settled  -9.618 pair -3.001 resid -6.617 locked_ever 35 survived 35 peak 3.617 surv_guar 3.617 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 6 | placebo -9.82 [-11.04,-8.54] P(pl>=pol)=0.35 ct 384
+  d_ev   mk 218 ct  377.0 settled  -9.618 pair -3.001 resid -6.617 locked_ever 35 survived 35 peak 3.617 surv_guar 3.617 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 9 | placebo -9.82 [-11.04,-8.54] P(pl>=pol)=0.35 ct 384
+  d_f25  mk 218 ct  384.0 settled  -9.712 pair -2.675 resid -7.037 locked_ever 35 survived 35 peak 3.697 surv_guar 3.383 acc_locked 7.01 floor_lower_fills 23 $0.858 pend_risk 6 | placebo -10.10 [-11.06,-9.35] P(pl>=pol)=0.20 ct 390
+  d_f50  mk 218 ct  389.4 settled  -9.666 pair -2.480 resid -7.186 locked_ever 35 survived 35 peak 3.803 surv_guar 3.219 acc_locked 12.39 floor_lower_fills 24 $1.677 pend_risk 6 | placebo -10.14 [-11.06,-9.55] P(pl>=pol)=0.15 ct 390
+H1
+  a      mk 108 ct  205.8 settled  -4.891 pair -1.764 resid -3.127 locked_ever 16 survived 16 peak 2.378 surv_guar 1.965 acc_locked 9.20 floor_lower_fills 14 $1.168 pend_risk 0 | None
+  b      mk 108 ct  188.3 settled  -4.487 pair -2.042 resid -2.445 locked_ever 16 survived 16 peak 2.045 surv_guar 2.045 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -5.00 [-6.22,-3.71] P(pl>=pol)=0.25 ct 194
+  c      mk 108 ct  188.3 settled  -4.487 pair -2.042 resid -2.445 locked_ever 16 survived 16 peak 2.045 surv_guar 2.045 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 2 | placebo -5.00 [-6.22,-3.71] P(pl>=pol)=0.25 ct 194
+  d_ev   mk 108 ct  188.3 settled  -4.487 pair -2.042 resid -2.445 locked_ever 16 survived 16 peak 2.045 surv_guar 2.045 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 5 | placebo -5.00 [-6.22,-3.71] P(pl>=pol)=0.25 ct 194
+  d_f25  mk 108 ct  194.1 settled  -4.520 pair -1.825 resid -2.695 locked_ever 16 survived 16 peak 2.117 surv_guar 1.872 acc_locked 5.85 floor_lower_fills 15 $0.727 pend_risk 2 | placebo -5.28 [-6.24,-4.53] P(pl>=pol)=0.10 ct 200
+  d_f50  mk 108 ct  198.3 settled  -4.405 pair -1.736 resid -2.668 locked_ever 16 survived 16 peak 2.214 surv_guar 1.777 acc_locked 10.00 floor_lower_fills 16 $1.399 pend_risk 2 | placebo -5.31 [-6.24,-4.73] P(pl>=pol)=0.05 ct 201
+H2
+  a      mk 110 ct  189.3 settled  -4.822 pair +0.255 resid -5.077 locked_ever 20 survived 20 peak 2.004 surv_guar 1.810 acc_locked 3.00 floor_lower_fills 15 $0.337 pend_risk 0 | None
+  b      mk 110 ct  188.8 settled  -5.131 pair -0.959 resid -4.173 locked_ever 19 survived 19 peak 1.572 surv_guar 1.572 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk 110 ct  188.8 settled  -5.131 pair -0.959 resid -4.173 locked_ever 19 survived 19 peak 1.572 surv_guar 1.572 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 4 | n/a: same contract count as a
+  d_ev   mk 110 ct  188.8 settled  -5.131 pair -0.959 resid -4.173 locked_ever 19 survived 19 peak 1.572 surv_guar 1.572 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 4 | n/a: same contract count as a
+  d_f25  mk 110 ct  189.9 settled  -5.192 pair -0.849 resid -4.342 locked_ever 19 survived 19 peak 1.579 surv_guar 1.511 acc_locked 1.16 floor_lower_fills 8 $0.131 pend_risk 4 | n/a: same contract count as a
+  d_f50  mk 110 ct  191.1 settled  -5.262 pair -0.744 resid -4.518 locked_ever 19 survived 19 peak 1.588 surv_guar 1.441 acc_locked 2.39 floor_lower_fills 8 $0.278 pend_risk 4 | n/a: same contract count as a
+CBB
+  a      mk  59 ct   97.7 settled  -3.517 pair +0.528 resid -4.044 locked_ever 13 survived 13 peak 1.381 surv_guar 1.048 acc_locked 3.71 floor_lower_fills 13 $0.663 pend_risk 0 | None
+  b      mk  59 ct   95.9 settled  -3.678 pair -0.023 resid -3.655 locked_ever 13 survived 13 peak 1.132 surv_guar 1.132 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -3.31 [-3.52,-2.96] P(pl>=pol)=1.00 ct 96
+  c      mk  59 ct   95.9 settled  -3.678 pair -0.023 resid -3.655 locked_ever 13 survived 13 peak 1.132 surv_guar 1.132 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 2 | placebo -3.31 [-3.52,-2.96] P(pl>=pol)=1.00 ct 96
+  d_ev   mk  59 ct   95.9 settled  -3.678 pair -0.023 resid -3.655 locked_ever 13 survived 13 peak 1.132 surv_guar 1.132 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 4 | placebo -3.31 [-3.52,-2.96] P(pl>=pol)=1.00 ct 96
+  d_f25  mk  59 ct   97.9 settled  -3.801 pair -0.020 resid -3.781 locked_ever 13 survived 13 peak 1.155 surv_guar 1.009 acc_locked 2.04 floor_lower_fills 9 $0.331 pend_risk 2 | placebo -3.39 [-3.52,-3.09] P(pl>=pol)=1.00 ct 97
+  d_f50  mk  59 ct  100.0 settled  -3.914 pair +0.003 resid -3.917 locked_ever 13 survived 13 peak 1.179 surv_guar 0.896 acc_locked 4.09 floor_lower_fills 9 $0.662 pend_risk 2 | placebo -3.40 [-3.52,-3.09] P(pl>=pol)=1.00 ct 97
+CBB|H1
+  a      mk  13 ct   37.8 settled  -1.133 pair +0.566 resid -1.700 locked_ever  4 survived  4 peak 0.682 surv_guar 0.457 acc_locked 2.52 floor_lower_fills 6 $0.426 pend_risk 0 | None
+  b      mk  13 ct   35.0 settled  -1.020 pair +0.503 resid -1.523 locked_ever  4 survived  4 peak 0.570 surv_guar 0.570 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.92 [-1.13,-0.58] P(pl>=pol)=0.40 ct 36
+  c      mk  13 ct   35.0 settled  -1.020 pair +0.503 resid -1.523 locked_ever  4 survived  4 peak 0.570 surv_guar 0.570 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.92 [-1.13,-0.58] P(pl>=pol)=0.40 ct 36
+  d_ev   mk  13 ct   35.0 settled  -1.020 pair +0.503 resid -1.523 locked_ever  4 survived  4 peak 0.570 surv_guar 0.570 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 2 | placebo -0.92 [-1.13,-0.58] P(pl>=pol)=0.40 ct 36
+  d_f25  mk  13 ct   36.1 settled  -1.112 pair +0.484 resid -1.595 locked_ever  4 survived  4 peak 0.586 surv_guar 0.478 acc_locked 1.13 floor_lower_fills 5 $0.232 pend_risk 0 | placebo -1.01 [-1.13,-0.71] P(pl>=pol)=0.30 ct 37
+  d_f50  mk  13 ct   37.2 settled  -1.187 pair +0.482 resid -1.668 locked_ever  4 survived  4 peak 0.602 surv_guar 0.404 acc_locked 2.22 floor_lower_fills 5 $0.450 pend_risk 0 | placebo -1.01 [-1.13,-0.71] P(pl>=pol)=1.00 ct 37
+CBB|H2
+  a      mk  46 ct   60.0 settled  -2.383 pair -0.039 resid -2.345 locked_ever  9 survived  9 peak 0.699 surv_guar 0.591 acc_locked 1.19 floor_lower_fills 7 $0.237 pend_risk 0 | None
+  b      mk  46 ct   60.9 settled  -2.658 pair -0.527 resid -2.131 locked_ever  9 survived  9 peak 0.562 surv_guar 0.562 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk  46 ct   60.9 settled  -2.658 pair -0.527 resid -2.131 locked_ever  9 survived  9 peak 0.562 surv_guar 0.562 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 2 | n/a: same contract count as a
+  d_ev   mk  46 ct   60.9 settled  -2.658 pair -0.527 resid -2.131 locked_ever  9 survived  9 peak 0.562 surv_guar 0.562 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 2 | n/a: same contract count as a
+  d_f25  mk  46 ct   61.8 settled  -2.689 pair -0.504 resid -2.185 locked_ever  9 survived  9 peak 0.569 surv_guar 0.531 acc_locked 0.91 floor_lower_fills 4 $0.099 pend_risk 2 | n/a: same contract count as a
+  d_f50  mk  46 ct   62.8 settled  -2.727 pair -0.479 resid -2.249 locked_ever  9 survived  9 peak 0.577 surv_guar 0.492 acc_locked 1.87 floor_lower_fills 4 $0.212 pend_risk 2 | n/a: same contract count as a
+CFB
+  a      mk  97 ct  234.6 settled  -4.548 pair -1.823 resid -2.725 locked_ever 18 survived 18 peak 2.351 surv_guar 2.140 acc_locked 7.65 floor_lower_fills 11 $0.771 pend_risk 0 | None
+  b      mk  97 ct  219.3 settled  -4.169 pair -2.057 resid -2.112 locked_ever 18 survived 18 peak 2.195 surv_guar 2.195 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -4.89 [-6.30,-3.57] P(pl>=pol)=0.20 ct 225
+  c      mk  97 ct  219.3 settled  -4.169 pair -2.057 resid -2.112 locked_ever 18 survived 18 peak 2.195 surv_guar 2.195 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 3 | placebo -4.89 [-6.30,-3.57] P(pl>=pol)=0.20 ct 225
+  d_ev   mk  97 ct  219.3 settled  -4.169 pair -2.057 resid -2.112 locked_ever 18 survived 18 peak 2.195 surv_guar 2.195 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 4 | placebo -4.89 [-6.30,-3.57] P(pl>=pol)=0.20 ct 225
+  d_f25  mk  97 ct  224.1 settled  -4.117 pair -1.788 resid -2.329 locked_ever 18 survived 18 peak 2.251 surv_guar 2.108 acc_locked 4.81 floor_lower_fills 11 $0.502 pend_risk 3 | placebo -5.07 [-6.18,-4.24] P(pl>=pol)=0.10 ct 230
+  d_f50  mk  97 ct  227.2 settled  -3.933 pair -1.664 resid -2.269 locked_ever 18 survived 18 peak 2.332 surv_guar 2.081 acc_locked 7.97 floor_lower_fills 12 $0.961 pend_risk 3 | placebo -5.10 [-6.28,-4.52] P(pl>=pol)=0.00 ct 230
+CFB|H1
+  a      mk  74 ct  154.0 settled  -2.405 pair -1.984 resid -0.421 locked_ever 12 survived 12 peak 1.696 surv_guar 1.508 acc_locked 6.68 floor_lower_fills 8 $0.742 pend_risk 0 | None
+  b      mk  74 ct  139.3 settled  -2.114 pair -2.199 resid +0.085 locked_ever 12 survived 12 peak 1.475 surv_guar 1.475 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -2.75 [-4.15,-1.43] P(pl>=pol)=0.20 ct 144
+  c      mk  74 ct  139.3 settled  -2.114 pair -2.199 resid +0.085 locked_ever 12 survived 12 peak 1.475 surv_guar 1.475 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 2 | placebo -2.75 [-4.15,-1.43] P(pl>=pol)=0.20 ct 144
+  d_ev   mk  74 ct  139.3 settled  -2.114 pair -2.199 resid +0.085 locked_ever 12 survived 12 peak 1.475 surv_guar 1.475 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 3 | placebo -2.75 [-4.15,-1.43] P(pl>=pol)=0.20 ct 144
+  d_f25  mk  74 ct  144.0 settled  -2.056 pair -1.963 resid -0.093 locked_ever 12 survived 12 peak 1.531 surv_guar 1.394 acc_locked 4.72 floor_lower_fills 10 $0.496 pend_risk 2 | placebo -2.92 [-4.04,-2.10] P(pl>=pol)=0.10 ct 149
+  d_f50  mk  74 ct  147.1 settled  -1.866 pair -1.872 resid +0.006 locked_ever 12 survived 12 peak 1.612 surv_guar 1.374 acc_locked 7.78 floor_lower_fills 11 $0.949 pend_risk 2 | placebo -2.96 [-4.14,-2.38] P(pl>=pol)=0.05 ct 150
+CFB|H2
+  a      mk  23 ct   80.6 settled  -2.143 pair +0.161 resid -2.304 locked_ever  6 survived  6 peak 0.655 surv_guar 0.632 acc_locked 0.97 floor_lower_fills 3 $0.029 pend_risk 0 | None
+  b      mk  23 ct   80.0 settled  -2.055 pair +0.142 resid -2.197 locked_ever  6 survived  6 peak 0.720 surv_guar 0.720 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk  23 ct   80.0 settled  -2.055 pair +0.142 resid -2.197 locked_ever  6 survived  6 peak 0.720 surv_guar 0.720 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 1 | n/a: same contract count as a
+  d_ev   mk  23 ct   80.0 settled  -2.055 pair +0.142 resid -2.197 locked_ever  6 survived  6 peak 0.720 surv_guar 0.720 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 1 | n/a: same contract count as a
+  d_f25  mk  23 ct   80.1 settled  -2.061 pair +0.175 resid -2.236 locked_ever  6 survived  6 peak 0.720 surv_guar 0.714 acc_locked 0.09 floor_lower_fills 1 $0.006 pend_risk 1 | n/a: same contract count as a
+  d_f50  mk  23 ct   80.2 settled  -2.067 pair +0.208 resid -2.275 locked_ever  6 survived  6 peak 0.720 surv_guar 0.708 acc_locked 0.19 floor_lower_fills 1 $0.012 pend_risk 1 | n/a: same contract count as a
+NBA
+  a      mk   6 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   6 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.06 [-0.06,-0.06] P(pl>=pol)=0.05 ct 2
+  c      mk   6 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.06 [-0.06,-0.06] P(pl>=pol)=0.05 ct 2
+  d_ev   mk   6 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.06 [-0.06,-0.06] P(pl>=pol)=0.05 ct 2
+  d_f25  mk   6 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.06 [-0.06,-0.06] P(pl>=pol)=0.05 ct 2
+  d_f50  mk   6 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.06 [-0.06,-0.06] P(pl>=pol)=0.05 ct 2
+NBA|H1
+  a      mk   6 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   6 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.06 [-0.06,-0.06] P(pl>=pol)=0.05 ct 2
+  c      mk   6 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.06 [-0.06,-0.06] P(pl>=pol)=0.05 ct 2
+  d_ev   mk   6 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.06 [-0.06,-0.06] P(pl>=pol)=0.05 ct 2
+  d_f25  mk   6 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.06 [-0.06,-0.06] P(pl>=pol)=0.05 ct 2
+  d_f50  mk   6 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.06 [-0.06,-0.06] P(pl>=pol)=0.05 ct 2
+NFL
+  a      mk  12 ct   11.0 settled  -0.672 pair -0.286 resid -0.386 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk  12 ct   11.0 settled  -0.672 pair -0.286 resid -0.386 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.65 [-0.67,-0.66] P(pl>=pol)=0.10 ct 11
+  c      mk  12 ct   11.0 settled  -0.672 pair -0.286 resid -0.386 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.65 [-0.67,-0.66] P(pl>=pol)=0.10 ct 11
+  d_ev   mk  12 ct   11.0 settled  -0.672 pair -0.286 resid -0.386 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.65 [-0.67,-0.66] P(pl>=pol)=0.10 ct 11
+  d_f25  mk  12 ct   11.0 settled  -0.672 pair -0.286 resid -0.386 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.67 [-0.67,-0.67] P(pl>=pol)=0.05 ct 11
+  d_f50  mk  12 ct   11.0 settled  -0.672 pair -0.286 resid -0.386 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.67 [-0.67,-0.67] P(pl>=pol)=0.05 ct 11
+NFL|H1
+  a      mk   6 ct   11.0 settled  -0.672 pair -0.286 resid -0.386 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   6 ct   11.0 settled  -0.672 pair -0.286 resid -0.386 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.65 [-0.67,-0.66] P(pl>=pol)=0.10 ct 11
+  c      mk   6 ct   11.0 settled  -0.672 pair -0.286 resid -0.386 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.65 [-0.67,-0.66] P(pl>=pol)=0.10 ct 11
+  d_ev   mk   6 ct   11.0 settled  -0.672 pair -0.286 resid -0.386 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.65 [-0.67,-0.66] P(pl>=pol)=0.10 ct 11
+  d_f25  mk   6 ct   11.0 settled  -0.672 pair -0.286 resid -0.386 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.67 [-0.67,-0.67] P(pl>=pol)=0.05 ct 11
+  d_f50  mk   6 ct   11.0 settled  -0.672 pair -0.286 resid -0.386 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.67 [-0.67,-0.67] P(pl>=pol)=0.05 ct 11
+NFL|H2
+  a      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+NHL
+  a      mk  11 ct    1.0 settled  -0.620 pair +0.000 resid -0.620 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk  11 ct    1.0 settled  -0.620 pair +0.000 resid -0.620 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.62 [-0.62,-0.62] P(pl>=pol)=1.00 ct 1
+  c      mk  11 ct    1.0 settled  -0.620 pair +0.000 resid -0.620 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.62 [-0.62,-0.62] P(pl>=pol)=1.00 ct 1
+  d_ev   mk  11 ct    1.0 settled  -0.620 pair +0.000 resid -0.620 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.62 [-0.62,-0.62] P(pl>=pol)=1.00 ct 1
+  d_f25  mk  11 ct    1.0 settled  -0.620 pair +0.000 resid -0.620 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.62 [-0.62,-0.62] P(pl>=pol)=1.00 ct 1
+  d_f50  mk  11 ct    1.0 settled  -0.620 pair +0.000 resid -0.620 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.62 [-0.62,-0.62] P(pl>=pol)=1.00 ct 1
+NHL|H1
+  a      mk   9 ct    1.0 settled  -0.620 pair +0.000 resid -0.620 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   9 ct    1.0 settled  -0.620 pair +0.000 resid -0.620 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.62 [-0.62,-0.62] P(pl>=pol)=1.00 ct 1
+  c      mk   9 ct    1.0 settled  -0.620 pair +0.000 resid -0.620 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.62 [-0.62,-0.62] P(pl>=pol)=1.00 ct 1
+  d_ev   mk   9 ct    1.0 settled  -0.620 pair +0.000 resid -0.620 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.62 [-0.62,-0.62] P(pl>=pol)=1.00 ct 1
+  d_f25  mk   9 ct    1.0 settled  -0.620 pair +0.000 resid -0.620 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.62 [-0.62,-0.62] P(pl>=pol)=1.00 ct 1
+  d_f50  mk   9 ct    1.0 settled  -0.620 pair +0.000 resid -0.620 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | placebo -0.62 [-0.62,-0.62] P(pl>=pol)=1.00 ct 1
+NHL|H2
+  a      mk   2 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   2 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk   2 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk   2 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk   2 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk   2 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+esports
+  a      mk   6 ct    7.0 settled  -0.584 pair -0.100 resid -0.484 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   6 ct    8.2 settled  -1.139 pair -0.109 resid -1.030 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk   6 ct    8.2 settled  -1.139 pair -0.109 resid -1.030 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk   6 ct    8.2 settled  -1.139 pair -0.109 resid -1.030 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk   6 ct    8.2 settled  -1.139 pair -0.109 resid -1.030 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk   6 ct    8.2 settled  -1.139 pair -0.109 resid -1.030 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+esports|H2
+  a      mk   6 ct    7.0 settled  -0.584 pair -0.100 resid -0.484 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   6 ct    8.2 settled  -1.139 pair -0.109 resid -1.030 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk   6 ct    8.2 settled  -1.139 pair -0.109 resid -1.030 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk   6 ct    8.2 settled  -1.139 pair -0.109 resid -1.030 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk   6 ct    8.2 settled  -1.139 pair -0.109 resid -1.030 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk   6 ct    8.2 settled  -1.139 pair -0.109 resid -1.030 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+tennis
+  a      mk  27 ct   41.8 settled  +0.288 pair +0.233 resid +0.055 locked_ever  5 survived  5 peak 0.650 surv_guar 0.587 acc_locked 0.84 floor_lower_fills 5 $0.071 pend_risk 0 | None
+  b      mk  27 ct   39.6 settled  +0.721 pair -0.466 resid +1.186 locked_ever  4 survived  4 peak 0.290 surv_guar 0.290 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk  27 ct   39.6 settled  +0.721 pair -0.466 resid +1.186 locked_ever  4 survived  4 peak 0.290 surv_guar 0.290 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 1 | n/a: same contract count as a
+  d_ev   mk  27 ct   39.6 settled  +0.721 pair -0.466 resid +1.186 locked_ever  4 survived  4 peak 0.290 surv_guar 0.290 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 1 | n/a: same contract count as a
+  d_f25  mk  27 ct   39.8 settled  +0.697 pair -0.412 resid +1.109 locked_ever  4 survived  4 peak 0.291 surv_guar 0.267 acc_locked 0.16 floor_lower_fills 3 $0.026 pend_risk 1 | n/a: same contract count as a
+  d_f50  mk  27 ct   40.0 settled  +0.672 pair -0.365 resid +1.037 locked_ever  4 survived  4 peak 0.291 surv_guar 0.241 acc_locked 0.33 floor_lower_fills 3 $0.053 pend_risk 1 | n/a: same contract count as a
+tennis|H2
+  a      mk  27 ct   41.8 settled  +0.288 pair +0.233 resid +0.055 locked_ever  5 survived  5 peak 0.650 surv_guar 0.587 acc_locked 0.84 floor_lower_fills 5 $0.071 pend_risk 0 | None
+  b      mk  27 ct   39.6 settled  +0.721 pair -0.466 resid +1.186 locked_ever  4 survived  4 peak 0.290 surv_guar 0.290 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk  27 ct   39.6 settled  +0.721 pair -0.466 resid +1.186 locked_ever  4 survived  4 peak 0.290 surv_guar 0.290 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 1 | n/a: same contract count as a
+  d_ev   mk  27 ct   39.6 settled  +0.721 pair -0.466 resid +1.186 locked_ever  4 survived  4 peak 0.290 surv_guar 0.290 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 1 | n/a: same contract count as a
+  d_f25  mk  27 ct   39.8 settled  +0.697 pair -0.412 resid +1.109 locked_ever  4 survived  4 peak 0.291 surv_guar 0.267 acc_locked 0.16 floor_lower_fills 3 $0.026 pend_risk 1 | n/a: same contract count as a
+  d_f50  mk  27 ct   40.0 settled  +0.672 pair -0.365 resid +1.037 locked_ever  4 survived  4 peak 0.291 surv_guar 0.241 acc_locked 0.33 floor_lower_fills 3 $0.053 pend_risk 1 | n/a: same contract count as a
+#### measured AS_admit=0.0458 AS_surplus=0.0458
+ALL
+  a      mk 218 ct   26.0 settled  -3.395 pair +0.315 resid -3.710 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk 218 ct   26.0 settled  -3.395 pair +0.315 resid -3.710 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk 218 ct   26.0 settled  -3.395 pair +0.315 resid -3.710 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk 218 ct   26.0 settled  -3.395 pair +0.315 resid -3.710 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk 218 ct   26.0 settled  -3.395 pair +0.315 resid -3.710 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk 218 ct   26.0 settled  -3.395 pair +0.315 resid -3.710 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+H1
+  a      mk 108 ct   15.0 settled  -0.255 pair +0.315 resid -0.570 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk 108 ct   15.0 settled  -0.255 pair +0.315 resid -0.570 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk 108 ct   15.0 settled  -0.255 pair +0.315 resid -0.570 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk 108 ct   15.0 settled  -0.255 pair +0.315 resid -0.570 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk 108 ct   15.0 settled  -0.255 pair +0.315 resid -0.570 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk 108 ct   15.0 settled  -0.255 pair +0.315 resid -0.570 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+H2
+  a      mk 110 ct   11.0 settled  -3.140 pair +0.000 resid -3.140 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk 110 ct   11.0 settled  -3.140 pair +0.000 resid -3.140 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk 110 ct   11.0 settled  -3.140 pair +0.000 resid -3.140 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk 110 ct   11.0 settled  -3.140 pair +0.000 resid -3.140 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk 110 ct   11.0 settled  -3.140 pair +0.000 resid -3.140 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk 110 ct   11.0 settled  -3.140 pair +0.000 resid -3.140 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+CBB
+  a      mk  59 ct    5.0 settled  -1.520 pair -0.060 resid -1.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk  59 ct    5.0 settled  -1.520 pair -0.060 resid -1.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk  59 ct    5.0 settled  -1.520 pair -0.060 resid -1.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk  59 ct    5.0 settled  -1.520 pair -0.060 resid -1.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk  59 ct    5.0 settled  -1.520 pair -0.060 resid -1.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk  59 ct    5.0 settled  -1.520 pair -0.060 resid -1.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+CBB|H1
+  a      mk  13 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk  13 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk  13 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk  13 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk  13 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk  13 ct    2.0 settled  -0.060 pair -0.060 resid -0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+CBB|H2
+  a      mk  46 ct    3.0 settled  -1.460 pair +0.000 resid -1.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk  46 ct    3.0 settled  -1.460 pair +0.000 resid -1.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk  46 ct    3.0 settled  -1.460 pair +0.000 resid -1.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk  46 ct    3.0 settled  -1.460 pair +0.000 resid -1.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk  46 ct    3.0 settled  -1.460 pair +0.000 resid -1.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk  46 ct    3.0 settled  -1.460 pair +0.000 resid -1.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+CFB
+  a      mk  97 ct   20.0 settled  -1.415 pair +0.375 resid -1.790 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk  97 ct   20.0 settled  -1.415 pair +0.375 resid -1.790 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk  97 ct   20.0 settled  -1.415 pair +0.375 resid -1.790 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk  97 ct   20.0 settled  -1.415 pair +0.375 resid -1.790 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk  97 ct   20.0 settled  -1.415 pair +0.375 resid -1.790 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk  97 ct   20.0 settled  -1.415 pair +0.375 resid -1.790 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+CFB|H1
+  a      mk  74 ct   13.0 settled  -0.195 pair +0.375 resid -0.570 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk  74 ct   13.0 settled  -0.195 pair +0.375 resid -0.570 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk  74 ct   13.0 settled  -0.195 pair +0.375 resid -0.570 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk  74 ct   13.0 settled  -0.195 pair +0.375 resid -0.570 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk  74 ct   13.0 settled  -0.195 pair +0.375 resid -0.570 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk  74 ct   13.0 settled  -0.195 pair +0.375 resid -0.570 locked_ever  2 survived  2 peak 0.425 surv_guar 0.425 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+CFB|H2
+  a      mk  23 ct    7.0 settled  -1.220 pair +0.000 resid -1.220 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk  23 ct    7.0 settled  -1.220 pair +0.000 resid -1.220 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk  23 ct    7.0 settled  -1.220 pair +0.000 resid -1.220 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk  23 ct    7.0 settled  -1.220 pair +0.000 resid -1.220 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk  23 ct    7.0 settled  -1.220 pair +0.000 resid -1.220 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk  23 ct    7.0 settled  -1.220 pair +0.000 resid -1.220 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+NBA
+  a      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+NBA|H1
+  a      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+NFL
+  a      mk  12 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk  12 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk  12 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk  12 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk  12 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk  12 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+NFL|H1
+  a      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+NFL|H2
+  a      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk   6 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+NHL
+  a      mk  11 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk  11 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk  11 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk  11 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk  11 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk  11 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+NHL|H1
+  a      mk   9 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   9 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk   9 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk   9 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk   9 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk   9 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+NHL|H2
+  a      mk   2 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   2 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk   2 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk   2 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk   2 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk   2 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+esports
+  a      mk   6 ct    1.0 settled  -0.460 pair +0.000 resid -0.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   6 ct    1.0 settled  -0.460 pair +0.000 resid -0.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk   6 ct    1.0 settled  -0.460 pair +0.000 resid -0.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk   6 ct    1.0 settled  -0.460 pair +0.000 resid -0.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk   6 ct    1.0 settled  -0.460 pair +0.000 resid -0.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk   6 ct    1.0 settled  -0.460 pair +0.000 resid -0.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+esports|H2
+  a      mk   6 ct    1.0 settled  -0.460 pair +0.000 resid -0.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk   6 ct    1.0 settled  -0.460 pair +0.000 resid -0.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk   6 ct    1.0 settled  -0.460 pair +0.000 resid -0.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk   6 ct    1.0 settled  -0.460 pair +0.000 resid -0.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk   6 ct    1.0 settled  -0.460 pair +0.000 resid -0.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk   6 ct    1.0 settled  -0.460 pair +0.000 resid -0.460 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+tennis
+  a      mk  27 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk  27 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk  27 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk  27 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk  27 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk  27 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+tennis|H2
+  a      mk  27 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | None
+  b      mk  27 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  c      mk  27 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_ev   mk  27 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f25  mk  27 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a
+  d_f50  mk  27 ct    0.0 settled  +0.000 pair +0.000 resid +0.000 locked_ever  0 survived  0 peak 0.000 surv_guar 0.000 acc_locked 0.00 floor_lower_fills 0 $0.000 pend_risk 0 | n/a: same contract count as a

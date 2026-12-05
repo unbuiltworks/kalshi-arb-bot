@@ -1,0 +1,573 @@
+# DRAFT, NOT APPLIED. Default-off PMUS_L5_PAYOFF_LOCK_PROTECT: BTC5m _lock_protect vertex check
+# ported into PO.retain and _payoff_active_want. Base: b9ccb1414. Apply: git apply --check <this>
+# Scratch test: tests/test_pmus_l5_payoff*.py 62 passed; tests/test_pmus_*.py failure set identical to unpatched (123 env-only failures in an archive copy).
+--- a/src/pmus_l5_payoff.py
++++ b/src/pmus_l5_payoff.py
+@@ -128,6 +128,150 @@
+     return p, c
+ 
+ 
++#: the most orders the lock-protection vertex check enumerates (2**8 fill
++#: states, as the BTC5m controller's WW_MAX_RESTING). Past it the check is
++#: NOT run and protection FAILS CLOSED (keep nothing new, size nothing).
++LOCK_MAX_ORDERS = 8
++
++
++def _order(o: Any) -> tuple:
++    s, p, q = o[0], o[1], o[2]
++    return ("YES" if str(s).upper() == "YES" else "NO", _d(p), _d(q))
++
++
++def worst_any_fill(pos: Mapping[str, Any], cost: Mapping[str, Any],
++                   orders: Iterable = (), fees: Any = 0) -> Optional[D]:
++    """The worst settlement outcome over EVERY fill state of `orders`
++    [(side, px, qty) BUYs; a SELL of s at p is a BUY of the other side at
++    1 - p under PMUS netting], each filled or not. Both outcomes are linear
++    in each order's filled fraction, so the worst partial fill is one of
++    these 2**n vertices. Maker fee 0 (fills add no fee). None when more
++    than LOCK_MAX_ORDERS orders (not evaluated: callers fail closed)."""
++    lst = [_order(o) for o in orders or () if _d(o[2]) > 0]
++    if len(lst) > LOCK_MAX_ORDERS:
++        return None
++    c0 = _d(cost.get("YES")) + _d(cost.get("NO")) + _d(fees)
++    w: Optional[D] = None
++    for m in range(1 << len(lst)):
++        q = {s: _d(pos.get(s)) for s in SIDES}
++        c = c0
++        for j, (s, p, n) in enumerate(lst):
++            if m >> j & 1:
++                q[s] += n
++                c += p * n
++        v = min(q["YES"], q["NO"]) - c
++        if w is None or v < w:
++            w = v
++    return w
++
++
++def locked_floor(pos: Mapping[str, Any], cost: Mapping[str, Any],
++                 fees: Any = 0) -> Optional[D]:
++    """The guarantee lock protection preserves: the CURRENT worst outcome
++    when inventory is held and both outcomes are > 0 (KEEP = 1, the BTC5m
++    `_lock_protect` floor), else None (nothing locked, nothing to keep)."""
++    st = state(pos, cost, fees)
++    return st["worst"] if st["locked"] and st["worst"] > 0 else None
++
++
++def lock_protect(pos: Mapping[str, Any], cost: Mapping[str, Any],
++                 must: Iterable = (), places: Iterable = (),
++                 resting: Iterable = (), fees: Any = 0) -> Dict[str, Any]:
++    """Port of the BTC5m `_lock_protect`. Once both outcomes are locked
++    positive, keep only orders that cannot lower that floor at ANY fill
++    state of everything that can still fill. `must`: orders that can fill
++    whatever we decide (pending cancels, in-flight / uncertain
++    submissions). Greedy: `places` (side, px, qty) first, then `resting`
++    (key, side, px, qty) in the order given (oldest first); an order is
++    kept only if the floor holds with it and everything kept before it.
++    Returns {"locked", "floor", "pending_risk", "unsupported",
++    "withheld" [place indexes], "cancel" [resting keys]}."""
++    f0 = locked_floor(pos, cost, fees)
++    out: Dict[str, Any] = {"locked": f0 is not None, "floor": f0,
++                           "pending_risk": False, "unsupported": False,
++                           "withheld": [], "cancel": []}
++    if f0 is None:
++        return out
++    kept = [_order(o) for o in must or ()]
++    w = worst_any_fill(pos, cost, kept, fees)
++    if w is None or w < f0:
++        # what is already out of our hands can lower the floor: nothing
++        # new may be kept (each added order only adds fill states)
++        out["pending_risk"] = True
++        out["unsupported"] = w is None
++    for i, o in enumerate(places or ()):
++        t = _order(o)
++        w = worst_any_fill(pos, cost, kept + [t], fees)
++        if w is not None and w >= f0:
++            kept.append(t)
++        else:
++            out["withheld"].append(i)
++    for key, s, p, q in resting or ():
++        t = _order((s, p, q))
++        w = worst_any_fill(pos, cost, kept + [t], fees)
++        if w is not None and w >= f0:
++            kept.append(t)
++        else:
++            out["cancel"].append(key)
++    return out
++
++
++def lock_protect_qty(pos: Mapping[str, Any], cost: Mapping[str, Any],
++                     side: str, px: Any, max_qty: Any, others: Iterable = (),
++                     step: Any = "0.01", fees: Any = 0) -> Dict[str, Any]:
++    """The largest BUY of `side` at `px` (<= max_qty, in steps) that keeps
++    the locked floor at EVERY fill state of itself and `others` (every
++    order of this market that can still fill, both sides, pending cancels
++    included). Not locked -> {"qty": max_qty, "why": "not_locked"}
++    (nothing to protect; the caller's sizing stands). The worst outcome is
++    concave in the new quantity (a minimum of linear functions), so the
++    feasible set is an interval from 0 and is bisected exactly on the
++    step grid. Returns {"qty", "why", "floor", "worst"}."""
++    st_step = _d(step, "0.01")
++    if st_step <= 0:
++        st_step = D("0.01")
++    top = _floor_q(_d(max_qty), st_step)
++    f0 = locked_floor(pos, cost, fees)
++    if f0 is None:
++        return {"qty": top, "why": "not_locked", "floor": None,
++                "worst": None}
++    oth = [_order(o) for o in others or ()]
++    side = "YES" if str(side).upper() == "YES" else "NO"
++    if len(oth) + 1 > LOCK_MAX_ORDERS:
++        return {"qty": ZERO, "why": "lock_protect_unsupported", "floor": f0,
++                "worst": None}
++    w_ = worst_any_fill(pos, cost, oth, fees)
++    if w_ is None or w_ < f0:
++        return {"qty": ZERO, "why": "lock_protect_pending_risk", "floor": f0,
++                "worst": w_}
++
++    def ok(q: D) -> bool:
++        w = worst_any_fill(pos, cost, oth + [(side, _d(px), q)], fees)
++        return w is not None and w >= f0
++
++    n_hi = int(top / st_step)
++    if n_hi <= 0:
++        return {"qty": ZERO, "why": "nothing_to_size", "floor": f0,
++                "worst": w_}
++    if ok(n_hi * st_step):
++        n = n_hi
++    else:
++        lo, hi = 0, n_hi            # ok(lo), not ok(hi)
++        while hi - lo > 1:
++            mid = (lo + hi) // 2
++            if ok(mid * st_step):
++                lo = mid
++            else:
++                hi = mid
++        n = lo
++    q = n * st_step
++    return {"qty": q, "why": "lock_safe" if q == top else
++            ("lock_protect_shrunk" if q > 0 else "lock_protect"),
++            "floor": f0,
++            "worst": worst_any_fill(pos, cost, oth + [(side, _d(px), q)],
++                                    fees)}
++
++
+ def lock_price(pos: Mapping[str, Any], cost: Mapping[str, Any],
+                fees: Any = 0) -> Optional[Dict[str, Any]]:
+     """The highest price at which buying the short side's gap locks both
+@@ -342,7 +486,8 @@
+            edge_fn: Callable[[D], Any], cfg: Mapping[str, Any],
+            k_rest: int = 0, decay: Any = "0.5", step: Any = "0.01",
+            min_dj: Any = "0.01", rel: Any = "0.25",
+-           fees: Any = 0) -> Dict[str, Any]:
++           fees: Any = 0,
++           protect_orders: Optional[Iterable] = None) -> Dict[str, Any]:
+     """REPRICE HYSTERESIS for an ACTIVE resting bid (rest_px, remaining
+     rest_qty). Keep it -- and its queue place -- unless the economics
+     MATERIALLY changed:
+@@ -352,9 +497,24 @@
+         own score) (a better price / size worth a lost queue place), or
+       * after fills its remainder is below half of what the position
+         now wants (replenish).
+-    A touch move alone never reprices. Returns {"keep", "why"}."""
++    A touch move alone never reprices.
++    LOCK PROTECTION (`protect_orders` not None, engine flag
++    PMUS_L5_PAYOFF_LOCK_PROTECT): once the position is locked positive the
++    bid is kept only if the locked floor holds at EVERY fill state of it
++    plus `protect_orders` (the market's other orders that can still fill,
++    pending cancels included); more than LOCK_MAX_ORDERS -> not kept (fail
++    closed). Checked before any economics: a fill can arrive whatever the
++    fair says. Returns {"keep", "why"}."""
+     p = _d(rest_px)
+     q = _d(rest_qty)
++    if protect_orders is not None and locked_floor(pos, cost, fees) \
++            is not None:
++        others = list(protect_orders)
++        if len(others) + 1 > LOCK_MAX_ORDERS:
++            return {"keep": False, "why": "lock_protect_unsupported"}
++        w = worst_any_fill(pos, cost, others + [(side, p, q)], fees)
++        if w is None or w < locked_floor(pos, cost, fees):
++            return {"keep": False, "why": "lock_protect"}
+     e = edge_fn(p)
+     if e is None:
+         return {"keep": False, "why": "no_fair"}
+--- a/src/pmus_sports_two_sided.py
++++ b/src/pmus_sports_two_sided.py
+@@ -2784,6 +2784,22 @@
+ # 3 Dec replay with request limits / latency favoured "legacy".
+ L5_PAYOFF_ACTIVE_SIDES = os.getenv("PMUS_L5_PAYOFF_ACTIVE_SIDES",
+                                    "all").strip().lower()
++# PMUS_L5_PAYOFF_LOCK_PROTECT (default 0; acts only with PMUS_L5_PAYOFF_ACTIVE
++# on): once a market's position is LOCKED (both settlement outcomes > 0)
++# the BTC5m `_lock_protect` rule: an ACTIVE bid is kept or placed only if
++# the locked floor (the current worst outcome, i.e. KEEP = 1) holds at
++# EVERY fill state of all of this market's orders that can still fill --
++# both sides, resting, cancel-pending (still open) and in-flight /
++# uncertain reservations. A new bid is shrunk to the largest lock-safe
++# size; a resting bid that is not lock-safe is cancelled
++# (payoff:lock_protect). More than PO.LOCK_MAX_ORDERS (8) orders, or
++# orders already out of our hands that can lower the floor: nothing new
++# is kept or placed (fail closed). Nothing changes while unlocked.
++# Sports phase 2 replay (5 Dec 2026): on a one-bid-per-side stylised
++# controller this is identical to KEEP = 1; it matters for ladders,
++# hysteresis-retained bids and pending cancels.
++L5_PAYOFF_LOCK_PROTECT = os.getenv("PMUS_L5_PAYOFF_LOCK_PROTECT",
++                                   "0").strip() == "1"
+ 
+ 
+ def l5_brain_config() -> Dict[str, Any]:
+@@ -20133,19 +20149,68 @@
+             return {}
+         return out
+ 
++    def _payoff_lock_orders(self, slug: str, mk: Dict[str, Any],
++                            skip: Any = None,
++                            older_than: Optional[float] = None) -> list:
++        """PMUS_L5_PAYOFF_LOCK_PROTECT: every order of this market that can
++        still fill, as BUY (side, px, remaining) -- open orders (a sent
++        cancel stays open until confirmed, so cancel-pending orders are
++        here), SELLs as a BUY of the other side at 1 - px (PMUS netting),
++        and in-flight / uncertain reservations. `skip`: an order record to
++        leave out (the one being judged). `older_than`: only open orders
++        placed before that time (greedy by age, as BTC5m); reservations
++        are always included (out of our hands)."""
++        out = []
++        for o in (mk.get("orders") or {}).values():
++            if o is skip or not o.get("open"):
++                continue
++            if older_than is not None and \
++                    float(o.get("placed_at") or 0) >= older_than:
++                continue
++            rem = D(str(o["qty"])) - D(str(o.get("filled") or 0))
++            if rem <= 0:
++                continue
++            px = D(str(o["px"]))
++            if o.get("action") == "SELL":
++                out.append(("NO" if o["side"] == "YES" else "YES",
++                            D(1) - px, rem))
++            else:
++                out.append((o["side"], px, rem))
++        out += [(str(r.get("side")).upper(), D(str(r["px"])),
++                 D(str(r["qty"]))) for r in self.reserved_orders(slug)]
++        return out
++
+     def _payoff_retain(self, slug: str, mk: Dict[str, Any], prob: Any,
+                        o: Mapping, best: Any, touch: Mapping,
+                        tick: D) -> dict:
+         """PMUS_L5_PAYOFF_ACTIVE reprice hysteresis (PO.retain): a resting
+         bid keeps its queue place unless its economics materially changed.
+-        Errors -> reprice (the legacy behaviour)."""
++        With PMUS_L5_PAYOFF_LOCK_PROTECT a locked position first requires
++        the bid to be lock-safe against every older order that can still
++        fill (even when it sits at the best price). Errors -> reprice (the
++        legacy behaviour)."""
+         try:
+             from src import pmus_l5_payoff as PO
+             cfg = PO.config(os.environ)
+             side, opx = o["side"], D(str(o["px"]))
++            rem = D(str(o["qty"])) - D(str(o.get("filled") or 0))
++            prot = None
++            if L5_PAYOFF_LOCK_PROTECT:
++                prot = self._payoff_lock_orders(
++                    slug, mk, skip=o,
++                    older_than=float(o.get("placed_at") or 0) or None)
++                lp = PO.retain(mk["pos"], mk["cost"], side, opx, rem, None,
++                               lambda _p: None, cfg, protect_orders=prot)
++                if str(lp.get("why", "")).startswith("lock_protect"):
++                    log("PAYOFF_LOCK_PROTECT", slug=slug, side=side,
++                        px=str(opx), qty=str(rem), action="cancel",
++                        why=lp["why"], n_orders=len(prot),
++                        floor=str(PO.locked_floor(mk["pos"], mk["cost"])),
++                        label="replay/decision only; floor is a modeled "
++                              "settlement guarantee, not realized")
++                    return lp
+             if best is not None and opx == best["px"]:
+                 return {"keep": True, "why": "at_best"}
+-            rem = D(str(o["qty"])) - D(str(o.get("filled") or 0))
+ 
+             def edge(p):
+                 n = self._bb_admit(slug, prob, side, p).get("net")
+@@ -20158,7 +20223,8 @@
+             return PO.retain(mk["pos"], mk["cost"], side, opx, rem, best,
+                              edge, cfg, k_rest=k, step=BB_QTY_STEP,
+                              min_dj=os.getenv("PMUS_L5_PAYOFF_REPRICE_MIN_USD",
+-                                              "0.01"))
++                                              "0.01"),
++                             protect_orders=prot)
+         except Exception as exc:                          # noqa: BLE001
+             log("PAYOFF_ERROR", slug=slug, where="retain", err=repr(exc)[:200])
+             return {"keep": False, "why": "retain_error"}
+@@ -20188,6 +20254,31 @@
+         if qty <= 0:
+             q["why_" + side] = "payoff_active:bb_market_caps"
+             return
++        if L5_PAYOFF_LOCK_PROTECT:
++            try:
++                from src import pmus_l5_payoff as PO
++                oth = self._payoff_lock_orders(slug, mk)
++                if want.get(other) is not None:
++                    oth.append((other, D(str(want[other]["px"])),
++                                D(str(want[other]["qty"]))))
++                lp = PO.lock_protect_qty(mk["pos"], mk["cost"], side, bpx,
++                                         qty, oth, step=BB_QTY_STEP)
++            except Exception as exc:                  # noqa: BLE001
++                log("PAYOFF_ERROR", slug=slug, where="lock_protect",
++                    err=repr(exc)[:200])
++                q["why_" + side] = "payoff_active:lock_protect_error"
++                return                                # fail closed
++            if lp["qty"] < qty:
++                log("PAYOFF_LOCK_PROTECT", slug=slug, side=side,
++                    px=str(bpx), qty=str(qty), safe_qty=str(lp["qty"]),
++                    action="shrink" if lp["qty"] > 0 else "withhold",
++                    why=lp["why"], n_orders=len(oth), floor=str(lp["floor"]),
++                    label="replay/decision only; floor is a modeled "
++                          "settlement guarantee, not realized")
++                qty = lp["qty"]
++                if qty <= 0 or qty < D(str(spec.get("min_qty", 1))):
++                    q["why_" + side] = "payoff_active:" + str(lp["why"])
++                    return
+         legacy = None if join[side]["ok"] else join[side].get("why")
+         key = "|".join(map(str, (side, bpx, qty, b["why"])))
+         seen = mk.setdefault("payoff_logged", {})
+--- a/tests/test_pmus_l5_payoff.py
++++ b/tests/test_pmus_l5_payoff.py
+@@ -297,3 +297,109 @@
+     pos, cost = {"YES": 0, "NO": 2}, {"YES": 0, "NO": "0.80"}
+     r = PO.taker_complete(pos, cost, "YES", [("0.50", 1)], _tfee, 5, step=1)
+     assert r["qty"] == 0
++
++
++# ---- lock protection (port of the BTC5m _lock_protect vertex check) -------
++# locked: YES +3.00, NO +1.00 -> floor 1.00 (KEEP = 1)
++LPOS = {"YES": D(12), "NO": D(10)}
++LCOST = {"YES": D("5.40"), "NO": D("3.60")}
++
++
++def test_locked_floor_only_when_locked_positive():
++    assert PO.locked_floor(LPOS, LCOST) == D(1)
++    assert PO.locked_floor(POS, COST) is None          # owner example: short
++    assert PO.locked_floor({"YES": 0, "NO": 0}, {"YES": 0, "NO": 0}) is None
++
++
++def test_worst_any_fill_matches_two_vertex_closed_form():
++    # each outcome is worst when every order of the OTHER side fills and
++    # none of its own: the 2**n enumeration equals that closed form
++    import itertools
++    import random
++    rng = random.Random(7)
++    for _ in range(200):
++        n = rng.randint(0, 6)
++        orders = [(rng.choice(PO.SIDES), D(rng.randint(2, 97)) / 100,
++                   D(rng.randint(1, 9))) for _ in range(n)]
++        c = LCOST["YES"] + LCOST["NO"]
++        y = LPOS["YES"] - c - sum(q * p for s, p, q in orders if s == "NO")
++        no = LPOS["NO"] - c - sum(q * p for s, p, q in orders if s == "YES")
++        assert PO.worst_any_fill(LPOS, LCOST, orders) == min(y, no)
++        # and no partial fill is worse than the vertices
++        for fr in itertools.product((D(0), D("0.5"), D(1)), repeat=min(n, 3)):
++            part = [(s, p, q * f) for (s, p, q), f in zip(orders, fr)]
++            assert PO.worst_any_fill(LPOS, LCOST, part) >= min(y, no)
++
++
++def test_worst_any_fill_fails_closed_past_eight_orders():
++    o = [("NO", D("0.40"), D("0.01"))] * (PO.LOCK_MAX_ORDERS + 1)
++    assert PO.worst_any_fill(LPOS, LCOST, o) is None
++    assert PO.worst_any_fill(LPOS, LCOST, o[:-1]) is not None
++
++
++def test_lock_protect_qty_largest_lock_safe_size():
++    # NO @ 0.40 lowers the YES outcome by 0.40 a contract: 5 keep it at 1.00
++    r = PO.lock_protect_qty(LPOS, LCOST, "NO", "0.40", 10, step="0.01")
++    assert r["qty"] == D(5) and r["why"] == "lock_protect_shrunk"
++    assert r["worst"] == D(1)
++    # a resting NO 2 @ 0.40 (or a cancel still pending) counts: 3 left
++    r = PO.lock_protect_qty(LPOS, LCOST, "NO", "0.40", 10,
++                            others=[("NO", D("0.40"), D(2))])
++    assert r["qty"] == D(3)
++    # a resting YES lowers the OTHER (NO, +1.00 = floor) outcome: any YES
++    # fill breaks the floor, so nothing new is sized (pending risk)
++    r = PO.lock_protect_qty(LPOS, LCOST, "NO", "0.40", 10,
++                            others=[("YES", D("0.55"), D(2))])
++    assert r["qty"] == 0 and r["why"] == "lock_protect_pending_risk"
++
++
++def test_lock_protect_qty_pending_risk_and_unsupported_fail_closed():
++    r = PO.lock_protect_qty(LPOS, LCOST, "NO", "0.40", 10,
++                            others=[("NO", D("0.40"), D(6))])
++    assert r["qty"] == 0 and r["why"] == "lock_protect_pending_risk"
++    many = [("YES", D("0.30"), D("0.01"))] * PO.LOCK_MAX_ORDERS
++    r = PO.lock_protect_qty(LPOS, LCOST, "NO", "0.40", 1, others=many)
++    assert r["qty"] == 0 and r["why"] == "lock_protect_unsupported"
++
++
++def test_lock_protect_qty_not_locked_is_a_no_op():
++    r = PO.lock_protect_qty(POS, COST, "NO", "0.40", 7, step=1)
++    assert r["qty"] == D(7) and r["why"] == "not_locked"
++
++
++def test_lock_protect_greedy_places_then_oldest_resting():
++    must = [("NO", D("0.40"), D(1))]                    # pending cancel
++    places = [("NO", D("0.40"), D(3)), ("NO", D("0.40"), D(3))]
++    resting = [("old", "NO", D("0.40"), D(1)), ("new", "NO", D("0.40"), 1),
++               ("yes", "YES", D("0.50"), 4)]
++    r = PO.lock_protect(LPOS, LCOST, must, places, resting)
++    assert r["locked"] and r["floor"] == D(1) and not r["pending_risk"]
++    assert r["withheld"] == [1]          # 1 + 3 = 4 NO fits; another 3 not
++    # oldest first: 4 + 1 = 5 NO holds the floor exactly; a 6th does not;
++    # any YES fill lowers the NO outcome (the floor) itself
++    assert r["cancel"] == ["new", "yes"]
++    r = PO.lock_protect(LPOS, LCOST, [("NO", D("0.40"), D(6))], places,
++                        resting)
++    assert r["pending_risk"] and r["withheld"] == [0, 1]
++    assert r["cancel"] == ["old", "new", "yes"]   # nothing kept
++
++
++def test_retain_lock_protect_cancels_unsafe_resting_bid():
++    cfg = dict(CFG, keep=D(1), risk=D(0))
++
++    def edge(_p):
++        return D("0.05")
++    base = PO.retain(LPOS, LCOST, "NO", "0.40", 4, None, edge, cfg)
++    assert base["keep"]                   # unflagged: unchanged behaviour
++    r = PO.retain(LPOS, LCOST, "NO", "0.40", 4, None, edge, cfg,
++                  protect_orders=[("NO", D("0.40"), D(2))])
++    assert not r["keep"] and r["why"] == "lock_protect"
++    r = PO.retain(LPOS, LCOST, "NO", "0.40", 4, None, edge, cfg,
++                  protect_orders=[("NO", D("0.40"), D(1))])
++    assert r["keep"]                      # 5 NO in all: floor held exactly
++    r = PO.retain(LPOS, LCOST, "NO", "0.40", 4, None, edge, cfg,
++                  protect_orders=[("YES", D("0.55"), D(2))])
++    assert not r["keep"] and r["why"] == "lock_protect"
++    r = PO.retain(LPOS, LCOST, "NO", "0.40", 1, None, edge, cfg,
++                  protect_orders=[("YES", D("0.30"), D("0.01"))] * 8)
++    assert not r["keep"] and r["why"] == "lock_protect_unsupported"
+--- a/tests/test_pmus_l5_payoff_engine.py
++++ b/tests/test_pmus_l5_payoff_engine.py
+@@ -316,3 +316,128 @@
+     mk["cost"] = {"YES": "0.44", "NO": "0"}
+     out = e._payoff_active(SLUG, mk, prob, *args)
+     assert "NO" in out
++
++
++# ---- PMUS_L5_PAYOFF_LOCK_PROTECT: BTC5m lock protection on ACTIVE bids ----
++
++def _locked(e):
++    """YES +3.00 / NO +1.00 at settlement: locked, floor 1.00 (KEEP = 1)."""
++    mk = e.b.m(SLUG)
++    mk["pos"] = {"YES": "12", "NO": "10"}
++    mk["cost"] = {"YES": "5.40", "NO": "3.60"}
++    return mk
++
++
++def _rest(mk, oid, side, px, qty, at, sell=False):
++    mk["orders"][oid] = {"side": side, "px": str(px), "qty": str(qty),
++                         "filled": "0", "open": True, "stage": "t",
++                         "placed_at": at, "payoff_active": True}
++    if sell:
++        mk["orders"][oid]["action"] = "SELL"
++    return mk["orders"][oid]
++
++
++def _plan(e, mk, side, px, qty):
++    want, q = {}, {}
++    e._payoff_active_want(SLUG, mk, side,
++                          {"px": D(str(px)), "qty": D(str(qty)), "k": 0,
++                           "why": "positive_value", "locks": False,
++                           "dj": D("0.01")},
++                          {side: {"ok": True}}, want, q, {"min_qty": "0.01"})
++    return want, q
++
++
++def test_lock_protect_default_off():
++    import os
++    if os.getenv("PMUS_L5_PAYOFF_LOCK_PROTECT") is None:
++        assert M.L5_PAYOFF_LOCK_PROTECT is False
++
++
++def test_lock_protect_shrinks_new_bid_to_lock_safe_size(bb, monkeypatch):
++    e, v, box = bb
++    _active(monkeypatch)
++    mk = e.b.m(SLUG)
++    mk["pos"] = {"YES": "10.4", "NO": "10"}      # YES +0.80, NO +0.40
++    mk["cost"] = {"YES": "5.60", "NO": "4.00"}
++    off, _q = _plan(e, mk, "NO", "0.40", 10)
++    assert off["NO"]["qty"] > 1            # caps alone allow more than safe
++    monkeypatch.setattr(M, "L5_PAYOFF_LOCK_PROTECT", True)
++    on, _q = _plan(e, mk, "NO", "0.40", 10)
++    assert on["NO"]["qty"] == 1            # YES outcome 0.80 - 0.40 = floor
++    # a NO bid already resting (or cancel-pending: still open) counts
++    _rest(mk, "r1", "NO", "0.40", "0.5", at=1.0)
++    on, _q = _plan(e, mk, "NO", "0.40", 10)
++    assert on["NO"]["qty"] == D("0.5")
++
++
++def test_lock_protect_counts_other_side_planned_and_reservations(
++        bb, monkeypatch):
++    e, v, box = bb
++    _active(monkeypatch)
++    monkeypatch.setattr(M, "L5_PAYOFF_LOCK_PROTECT", True)
++    mk = _locked(e)
++    # an in-flight NO submission is out of our hands: it counts
++    monkeypatch.setattr(e, "reserved_orders", lambda slug=None: [
++        {"slug": SLUG, "side": "NO", "px": "0.40", "qty": "4"}])
++    on, _q = _plan(e, mk, "NO", "0.40", 10)
++    assert on["NO"]["qty"] == 1            # 5 safe in all, 4 in flight
++    # a reservation that alone can break the floor: nothing new (fail
++    # closed), on either side
++    monkeypatch.setattr(e, "reserved_orders", lambda slug=None: [
++        {"slug": SLUG, "side": "YES", "px": "0.50", "qty": "1"}])
++    want, q = _plan(e, mk, "NO", "0.40", 10)
++    assert "NO" not in want
++    assert q["why_NO"] == "payoff_active:lock_protect_pending_risk"
++
++
++def test_lock_protect_fails_closed_past_eight_orders(bb, monkeypatch):
++    e, v, box = bb
++    _active(monkeypatch)
++    monkeypatch.setattr(M, "L5_PAYOFF_LOCK_PROTECT", True)
++    mk = _locked(e)
++    for i in range(8):
++        _rest(mk, "n%d" % i, "NO", "0.10", "0.01", at=float(i))
++    want, q = _plan(e, mk, "NO", "0.40", 1)
++    assert "NO" not in want
++    assert q["why_NO"] == "payoff_active:lock_protect_unsupported"
++
++
++def test_lock_protect_not_locked_changes_nothing(bb, monkeypatch):
++    e, v, box = bb
++    _active(monkeypatch)
++    mk = e.b.m(SLUG)
++    mk["pos"] = {"YES": "1", "NO": "1.2"}
++    mk["cost"] = {"YES": "0.60", "NO": "0.55"}       # YES -0.15: unlocked
++    off, qo = _plan(e, mk, "YES", "0.38", 1)
++    monkeypatch.setattr(M, "L5_PAYOFF_LOCK_PROTECT", True)
++    on, qn = _plan(e, mk, "YES", "0.38", 1)
++    assert off == on and qo == qn
++
++
++def test_lock_protect_retain_cancels_unsafe_resting_even_at_best(
++        bb, monkeypatch, capsys):
++    e, v, box = bb
++    _active(monkeypatch)
++    mk = _locked(e)
++    old = _rest(mk, "a", "NO", "0.40", 3, at=1.0)
++    new = _rest(mk, "b", "NO", "0.40", 3, at=2.0)
++    best = {"px": D("0.40"), "qty": D(3), "score": D(1)}
++    touch = {"YES": D("0.58"), "NO": D("0.40")}
++    r = e._payoff_retain(SLUG, mk, box["prob"], new, best, touch, D("0.01"))
++    assert r == {"keep": True, "why": "at_best"}          # flag off
++    monkeypatch.setattr(M, "L5_PAYOFF_LOCK_PROTECT", True)
++    # greedy by age: the older 3 NO are kept, the younger 3 would make 6
++    assert e._payoff_retain(SLUG, mk, box["prob"], old, best, touch,
++                            D("0.01"))["why"] != "lock_protect"
++    r = e._payoff_retain(SLUG, mk, box["prob"], new, best, touch, D("0.01"))
++    assert r == {"keep": False, "why": "lock_protect"}
++    rows = logged(capsys, "PAYOFF_LOCK_PROTECT")
++    assert rows and rows[-1]["action"] == "cancel"
++
++
++def test_lock_protect_sell_is_a_buy_of_the_other_side(bb, monkeypatch):
++    e, v, box = bb
++    mk = _locked(e)
++    _rest(mk, "s", "YES", "0.70", 2, at=1.0, sell=True)
++    got = e._payoff_lock_orders(SLUG, mk)
++    assert got == [("NO", D("0.30"), D(2))]
