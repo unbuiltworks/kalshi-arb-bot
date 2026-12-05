@@ -1,0 +1,87 @@
+====================================================================================================
+br_mar markets 72 split 2026-03-25T08:42Z
+meta {"first_ts": 1774422711, "last_ts": 1774432875, "taker_label_check": {}, "conditions_with_fills": 86, "gamma_found": 86, "excluded": {"window_not_inside_continuous_capture": 14}, "kept_markets": 72}
+reconciliation {"markets_by_status": {"UNRECONCILED_MISMATCH": 42, "RECONCILED": 24, "UNRECONCILED_NOT_REDEEMED": 5, "RECONCILED_NO_PAYOUT": 1}, "cost_by_status": {"UNRECONCILED_MISMATCH": 49919.23539324175, "RECONCILED": 43373.43232923147, "UNRECONCILED_NOT_REDEEMED": 12027.21431106966, "RECONCILED_NO_PAYOUT": 154.072084}}
+-- decomposition (all kept markets)
+   cost_usd                         105,473.9541
+   net_usd                          3,393.9010
+   matched_pair_pnl                 -2,708.4744
+   residual_pnl                     6,102.3754
+   fees                             -0.0000
+   sells_before_settlement          0.0000
+   merge_cash                       39,613.3346
+   redeem_cash                      55,586.4722
+   matched_shares                   72,934.2770
+   residual_shares                  43,057.4406
+   avg_pair_cost_matched            1.0371
+   residual_won_share_two_sided     0.7681
+   net CI [-14.598764143160455, 6565.081874333104] matched CI [-5101.322192398146, -827.9550444013166] residual CI [2210.8175123300816, 10141.29382537726]
+   reconciled subset {"markets": 25, "net_usd": 603.4684767685317, "matched_pair_pnl": -1755.0306886338626, "residual_pnl": 2358.499165608381, "fees": -2.0598526655202232e-07, "cost_usd": 43527.504413231465}
+   H1 {"markets": 36, "cost": 46214.27898125285, "net": 1392.2120097471518, "matched_pnl": -616.4872181288068, "residual_pnl": 2008.6992280912682, "fees": -2.1530869273589381e-07}
+   H2 {"markets": 36, "cost": 59259.67513629003, "net": 2001.6890327099702, "matched_pnl": -2091.9871531050208, "residual_pnl": 4093.6761861952054, "fees": -3.8021332383897377e-07}
+   incentives in activity {}
+   platform span null
+-- timing {"entry_rel_s": {"p10": 3.0, "p50": 5.0, "p90": 16.799999999999997}, "exit_before_end_s": {"p10": 17.200000000000003, "p50": 67.0, "p90": 290.6}, "duration_s": {"p10": 56.800000000000004, "p50": 258.0, "p90": 771.8}, "fills_per_market": {"p10": 18.500000000000004, "p50": 57.0, "p90": 122.19999999999999}, "market_cost_usd": {"p10": 234.99080190048193, "p50": 1007.7660405104608, "p90": 3032.615885313974}, "fill_usd": {"p10": 1.55, "p50": 10.0, "p90": 33.599999999999994}, "median_gap_s": {"p10": 0.0, "p50": 2.0, "p90": 4.0}, "t_second_s": {"p10": 2.0, "p50": 10.0, "p90": 40.0}, "two_sided_share": 0.9583333333333334, "taker_share_usd": 0.0, "usd_share_after_market_start": 1.0, "replenish_share_of_fills": 0.27612915974893654, "usd_by_seconds_from_window_start": {"0-60": 0.1453724665331768, "60-120": 0.12570294844830135, "120-180": 0.177240560293207, "180-240": 0.16662238886499967, "240-300": 0.14050176254474425, "300-900": 0.24057114924129236, "900-3600": 0.003988724074278555, "3600-1000000000.0": 0.0}}
+-- mix (top)
+   BTC|5m                       n=    26 cost=       55,999 net=      2,045 ret=+3.65%
+   BTC|15m                      n=     9 cost=       24,460 net=        272 ret=+1.11%
+   ETH|5m                       n=    28 cost=       18,121 net=        896 ret=+4.95%
+   ETH|15m                      n=     9 cost=        6,894 net=        180 ret=+2.61%
+-- actions (settled value per share, after fee)
+   action     role     mkts   fills          usd       value    c/sh                CI    won   impl      H1      H2
+   ALL        all        72    5199      105,474       3,394    1.80 [-0.01,3.59] 0.576 0.558    1.68    1.88
+   ALL        maker      72    5199      105,474       3,394    1.80 [-0.01,3.59] 0.576 0.558    1.68    1.88
+   COMPLETE   all        69    2262       29,300      -1,082   -1.48 [-9.02,6.77] 0.387 0.402   -5.21    1.26
+   COMPLETE   maker      69    2262       29,300      -1,082   -1.48 [-9.02,6.77] 0.387 0.402   -5.21    1.26
+   EXTEND     all        72    2619       68,528       3,953    3.79 [-4.40,10.81] 0.694 0.656    6.26    1.82
+   EXTEND     maker      72    2619       68,528       3,953    3.79 [-4.40,10.81] 0.694 0.656    6.26    1.82
+   IMB_DOWN   all        69    2262       29,300      -1,082   -1.48 [-9.02,6.77] 0.387 0.402   -5.21    1.26
+   IMB_DOWN   maker      69    2262       29,300      -1,082   -1.48 [-9.02,6.77] 0.387 0.402   -5.21    1.26
+   IMB_UP     all        72    2937       76,174       4,476    3.86 [-3.35,10.25] 0.695 0.657    5.81    2.29
+   IMB_UP     maker      72    2937       76,174       4,476    3.86 [-3.35,10.25] 0.695 0.657    5.81    2.29
+   OPEN       all        72      72          875         -35   -2.08 [-14.99,11.61] 0.502 0.523   -1.77   -2.37
+   OPEN       maker      72      72          875         -35   -2.08 [-14.99,11.61] 0.502 0.523   -1.77   -2.37
+   REOPEN     all        18      24          313          57   10.03 [-8.50,27.09] 0.649 0.549   12.97    8.34
+   REOPEN     maker      18      24          313          57   10.03 [-8.50,27.09] 0.649 0.549   12.97    8.34
+   SWITCH_X   all        52     222        6,457         501    5.37 [1.71,9.53] 0.747 0.693    2.20    8.23
+   SWITCH_X   maker      52     222        6,457         501    5.37 [1.71,9.53] 0.747 0.693    2.20    8.23
+-- bands
+   IMB_DOWN maker  0.0-0.1 mk=   33 sh=     14,699 val=      -105 c=-0.72 [-4.95,10.21] H1=-4.49 H2=2.39
+   IMB_DOWN maker  0.1-0.2 mk=   42 sh=      7,469 val=        72 c=0.96 [-8.39,14.13] H1=-5.46 H2=4.59
+   IMB_DOWN maker  0.2-0.3 mk=   46 sh=      8,212 val=       812 c=9.89 [-12.01,30.78] H1=-4.98 H2=18.88
+   IMB_DOWN maker  0.3-0.4 mk=   52 sh=      8,281 val=      -129 c=-1.56 [-18.84,15.74] H1=-12.64 H2=7.67
+   IMB_DOWN maker  0.4-0.5 mk=   60 sh=      9,750 val=    -1,163 c=-11.93 [-23.73,0.68] H1=-24.86 H2=0.81
+   IMB_DOWN maker  0.5-0.6 mk=   48 sh=      7,156 val=      -874 c=-12.22 [-25.57,3.56] H1=-7.34 H2=-15.25
+   IMB_DOWN maker  0.6-0.7 mk=   39 sh=      4,234 val=       388 c=9.17 [-12.23,24.77] H1=22.10 H2=3.68
+   IMB_DOWN maker  0.7-0.8 mk=   26 sh=      2,870 val=         6 c=0.20 [-26.32,23.70] H1=21.83 H2=-14.04
+   IMB_DOWN maker  0.8-0.9 mk=   25 sh=      2,517 val=      -375 c=-14.90 [-45.19,15.13] H1=15.18 H2=-27.04
+   IMB_DOWN maker  0.9-1.0 mk=   25 sh=      7,752 val=       288 c=3.71 [1.81,5.18] H1=5.71 H2=1.55
+   IMB_UP   maker  0.0-0.1 mk=   20 sh=      7,148 val=      -362 c=-5.07 [-6.06,-3.80] H1=-5.44 H2=-4.48
+   IMB_UP   maker  0.1-0.2 mk=   22 sh=      5,248 val=       730 c=13.92 [-14.07,43.94] H1=-13.59 H2=25.85
+   IMB_UP   maker  0.2-0.3 mk=   30 sh=      4,366 val=       561 c=12.84 [-18.66,39.70] H1=-19.90 H2=25.16
+   IMB_UP   maker  0.3-0.4 mk=   40 sh=      6,063 val=       219 c=3.61 [-16.98,25.53] H1=-7.35 H2=14.08
+   IMB_UP   maker  0.4-0.5 mk=   53 sh=      8,006 val=     1,420 c=17.74 [1.34,31.08] H1=10.45 H2=21.75
+   IMB_UP   maker  0.5-0.6 mk=   69 sh=     15,180 val=     1,372 c=9.04 [-3.31,20.40] H1=18.90 H2=-0.80
+   IMB_UP   maker  0.6-0.7 mk=   63 sh=     11,994 val=       -63 c=-0.52 [-16.74,16.08] H1=12.98 H2=-12.34
+   IMB_UP   maker  0.7-0.8 mk=   50 sh=     10,628 val=      -263 c=-2.48 [-22.43,15.22] H1=11.55 H2=-12.52
+   IMB_UP   maker  0.8-0.9 mk=   44 sh=     11,850 val=        95 c=0.80 [-9.75,12.34] H1=9.73 H2=-7.35
+   IMB_UP   maker  0.9-1.0 mk=   49 sh=     35,503 val=       768 c=2.16 [0.19,3.52] H1=2.56 H2=1.86
+-- phases (imbalance group x role x phase of market life)
+   IMB_DOWN maker  b_q1             mk=    65 sh=      13,854 val=        697 c=5.03 [-8.92,19.25] H1=0.09 H2=8.48
+   IMB_DOWN maker  c_q2             mk=    60 sh=      16,016 val=       -382 c=-2.39 [-13.30,9.78] H1=-12.74 H2=8.05
+   IMB_DOWN maker  d_q3             mk=    55 sh=      19,333 val=     -1,428 c=-7.38 [-18.46,2.52] H1=-3.83 H2=-10.62
+   IMB_DOWN maker  e_q4             mk=    39 sh=      23,737 val=         31 c=0.13 [-9.64,12.55] H1=-3.03 H2=1.73
+   IMB_UP   maker  b_q1             mk=    72 sh=      27,308 val=       -775 c=-2.84 [-16.84,9.67] H1=3.79 H2=-8.22
+   IMB_UP   maker  c_q2             mk=    62 sh=      25,481 val=      2,717 c=10.66 [1.34,20.52] H1=10.39 H2=11.05
+   IMB_UP   maker  d_q3             mk=    56 sh=      28,726 val=      2,345 c=8.16 [-1.49,18.34] H1=5.06 H2=10.40
+   IMB_UP   maker  e_q4             mk=    41 sh=      34,471 val=        191 c=0.55 [-6.09,6.17] H1=3.02 H2=-0.84
+-- winners {"share_markets_profitable": 0.625, "profitable_net": 6171.796485662833, "losing_net": -2777.8954432057108, "profitable_matched": -976.7875444178502, "profitable_residual": 7148.584030455536, "profitable_fees": -3.748523844382401e-07, "losing_matched": -1731.6868268159778, "losing_residual": -1046.2086161690631, "losing_fees": -2.206696321366275e-07, "share_sign_set_by_residual": 0.75, "share_markets_with_pair_profit": 0.3194444444444444}
+-- feature tests: return difference flag - noflag ($-weighted), within-stratum permutation
+   open_favourite_px_gt_0.5         A prev=0.65 win=0.73 lose=0.52 D=+1.92% p=0.529 null[-6.76,+5.44] H1=-2.45%(p0.64) H2=+6.06%(p0.21) agree=False flag_ret=3.96% $share=0.61
+   open_large_ge_stratum_median     A prev=0.56 win=0.58 lose=0.52 D=+1.00% p=0.790 null[-6.16,+6.26] H1=+1.65%(p0.78) H2=+0.45%(p0.89) agree=True flag_ret=3.69% $share=0.53
+   patient_second_ge_median         P prev=0.50 win=0.49 lose=0.52 D=-1.11% p=0.745 null[-6.13,+6.36] H1=-1.69%(p0.77) H2=-0.63%(p0.87) agree=True flag_ret=2.68% $share=0.52
+   extends_before_second_ge_2       P prev=0.57 win=0.49 lose=0.70 D=-4.67% p=0.170 null[-6.68,+6.51] H1=-4.11%(p0.58) H2=-5.27%(p0.23) agree=True flag_ret=1.53% $share=0.64
+   first_pair_cost_lt_1             P prev=0.54 win=0.56 lose=0.52 D=-3.28% p=0.349 null[-6.08,+6.81] H1=-8.11%(p0.19) H2=+0.48%(p0.92) agree=False flag_ret=1.72% $share=0.54
+   switch_any                       P prev=0.72 win=0.69 lose=0.78 D=-0.97% p=0.818 null[-6.77,+7.65] H1=-11.08%(p0.10) H2=+4.14%(p0.36) agree=False flag_ret=2.98% $share=0.76
+   size_growth_ge_stratum_median    P prev=0.51 win=0.49 lose=0.56 D=-1.72% p=0.585 null[-6.82,+5.89] H1=-2.09%(p0.72) H2=-1.43%(p0.66) agree=True flag_ret=2.72% $share=0.71
+   balanced_end_matched_ge_0.8      P prev=0.39 win=0.29 lose=0.56 D=-6.07% p=0.078 null[-6.89,+6.58] H1=-4.69%(p0.50) H2=-7.33%(p0.08) agree=True flag_ret=-0.09% $share=0.45

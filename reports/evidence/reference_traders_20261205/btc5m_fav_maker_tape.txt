@@ -1,0 +1,46 @@
+Gap G1 first read on OUR venue: a resting maker bid on the late BTC5m favourite.
+
+HYPOTHETICAL orders against the public recorder's 2-second quotes (Polymarket US,
+2026-11-17..20; file from branch claude/l5-btc5m-own-ledger-pending-1796420260,
+analysis/l5/btc5m/evidence/recorder_2s_quotes_rest_20261117_20261120.jsonl.gz).
+NOT fills, NOT realized P&L.
+
+Rule M(X, T): at the first quote with <= T seconds left where the favourite side's best
+bid is >= X, rest ONE buy of the favourite at that bid. The quote carries UP's bid/ask; the
+DOWN side is the complement (DOWN bid = 1 - UP ask).
+Fill model TRADE-THROUGH (adverse): filled only if a later quote in the window shows that
+side's best bid BELOW our price, i.e. the level was consumed. This is the fill set a back-of-
+queue maker gets; it is deliberately the pessimistic one.
+Fill model TOUCH (optimistic bound): filled if a later quote shows that side's ask <= our price.
+Maker fee 0 on this venue at our tier; no rebate counted.
+Contrast: TAKER at the trigger quote's ask with the API coefficient 0.0695 x p x (1-p).
+Outcome: the recorder study's two readings (final quote >= 0.90 / <= 0.10, and next window's
+price-to-beat); windows where they disagree or neither exists are dropped.
+
+windows 1116, outcome known 1112
+
+rule                   half   sig | TT fills lost  net/sh loss UB  net@UB | TOUCH lost  net/sh | TAKER lost  net/sh
+M(X=0.90,T<= 60s)      H1     235 |       96    8 -0.0190   0.156 -0.0915 |    89    8 -0.0249 |   235    8 +0.0099
+M(X=0.90,T<= 60s)      H2     200 |       81   17 -0.1467   0.311 -0.2474 |    75   17 -0.1629 |   200   17 -0.0437
+M(X=0.90,T<= 60s)      ALL    435 |      177   25 -0.0774   0.200 -0.1364 |   164   25 -0.0880 |   435   25 -0.0147
+
+M(X=0.90,T<=120s)      H1     483 |      251   26 -0.0305   0.147 -0.0743 |   243   26 -0.0337 |   483   26 -0.0016
+M(X=0.90,T<=120s)      H2     421 |      232   28 -0.0517   0.169 -0.0999 |   224   28 -0.0563 |   421   28 -0.0155
+M(X=0.90,T<=120s)      ALL    904 |      483   54 -0.0407   0.143 -0.0719 |   467   54 -0.0445 |   904   54 -0.0081
+
+M(X=0.90,T<=180s)      H1     570 |      338   30 -0.0085   0.124 -0.0436 |   331   30 -0.0099 |   570   30 +0.0097
+M(X=0.90,T<=180s)      H2     500 |      300   40 -0.0513   0.176 -0.0944 |   289   40 -0.0566 |   500   40 -0.0173
+M(X=0.90,T<=180s)      ALL   1070 |      638   70 -0.0286   0.136 -0.0552 |   620   70 -0.0317 |  1070   70 -0.0029
+
+M(X=0.95,T<= 60s)      H1     220 |       67    3 -0.0061   0.124 -0.0849 |    60    3 -0.0118 |   220    3 +0.0090
+M(X=0.95,T<= 60s)      H2     191 |       63   12 -0.1516   0.304 -0.2652 |    58   12 -0.1671 |   191   12 -0.0395
+M(X=0.95,T<= 60s)      ALL    411 |      130   15 -0.0766   0.182 -0.1429 |   118   15 -0.0881 |   411   15 -0.0136
+
+M(X=0.95,T<=120s)      H1     471 |      195   12 -0.0202   0.104 -0.0631 |   184   12 -0.0237 |   471   12 +0.0009
+M(X=0.95,T<=120s)      H2     414 |      187   19 -0.0608   0.153 -0.1124 |   180   19 -0.0647 |   414   19 -0.0195
+M(X=0.95,T<=120s)      ALL    885 |      382   31 -0.0401   0.113 -0.0718 |   364   31 -0.0440 |   885   31 -0.0086
+
+M(X=0.95,T<=180s)      H1     557 |      266   15 -0.0122   0.091 -0.0467 |   254   15 -0.0146 |   557   15 +0.0030
+M(X=0.95,T<=180s)      H2     493 |      229   25 -0.0651   0.156 -0.1121 |   220   25 -0.0695 |   493   25 -0.0211
+M(X=0.95,T<=180s)      ALL   1050 |      495   40 -0.0367   0.108 -0.0640 |   474   40 -0.0401 |  1050   40 -0.0083
+
