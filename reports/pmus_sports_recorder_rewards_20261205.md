@@ -128,3 +128,21 @@ This was measured with `get-service-metrics` (2 h, 300 s samples) and the record
 **Decision: no rollback.** `PMUS_WS_ADDON_LEAGUES` stays set.
 
 A re-check at 23:30Z confirms the disk plateau and the memory regrowth. If disk is still rising after the tape reaches 20 GiB, the growth is non-raw and will be investigated; rollback applies only above 45 GB.
+
+## Recorder add-on re-check (23:30Z, scheduled)
+
+Service `pmus-ws-evidence-recorder` (71b6ea99), deployment 76f8b360, read-only metrics and logs.
+
+| Measure | Value |
+|---|---|
+| DISK_USAGE_GB now | 36.55 |
+| 1 h | avg 35.69, max 36.55 |
+| 3 h | min 34.43 → 36.55 (+2.12 GB, ≈0.71 GB/h) |
+| Since 19:52Z (33.89) | +2.66 GB in 3.6 h ≈ 0.73 GB/h (down from 0.92) |
+| Memory | 0.66 GB now, 3 h avg 0.85, max 1.89 |
+| CPU | 0.09 vCPU now, 3 h avg 0.18, max 0.29 |
+| raw_retention | last line 18:00Z boot: budget 21,474,836,480 B, kept 12,742,495,510 B, 0 deleted. No retention event since (nothing deleted yet → raw still under budget). |
+| Errors since 19:50Z | 0 (filters: Traceback, Exception, PMUS_WS_ERROR, non-empty retention errors) |
+
+- Assuming growth is raw tape: kept ≈ 12.74 + ~4.5 GB ≈ 17.2 GB now; the 20 GiB budget is reached in ≈ 5.8 h (≈ 05:20Z) at ≈ **40.8 GB** disk, after which retention deletes old parts and disk should plateau. Consistent with the 40.9 GB plateau forecast; later than 03:30Z because the rate slowed.
+- **Rollback rule not met**: projected peak 40.8 GB < 45 GB; no errors; cost unchanged in kind (CPU/memory flat). `PMUS_WS_ADDON_LEAGUES` stays set. Next confirm after ~05:30Z that a raw_retention deletion line appears and disk stops rising; if disk keeps rising after deletions begin, the growth is non-raw and must be investigated.
