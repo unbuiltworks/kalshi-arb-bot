@@ -25,8 +25,8 @@ lead/lag: mean |PMUS mid(t) - proxy mid(t - k)| (k>0: proxy earlier)
   k= +5 s: mean|diff| 0.0605 (n=4479)
   k=+10 s: mean|diff| 0.0776 (n=4479)
 
-outcome concordance PMUS (BRTI) vs international (Chainlink): 772 / 776 = 0.9948 (windows known on both)
-PMUS UP rate 0.4961, intl UP rate 0.4936 on the overlap
+outcome concordance PMUS (BRTI) vs international (Chainlink): 2391 / 2418 = 0.9888 (windows known on both)
+PMUS UP rate 0.4955, intl UP rate 0.4950 on the overlap
 
 DIRECT PMUS check on our live steps (PMUS mid, PMUS outcome; 131 windows): favourite residual won - q
 | t | steps | windows | mean_q | resid [95% CI] |
