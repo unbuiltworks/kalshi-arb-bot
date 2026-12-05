@@ -1,0 +1,21 @@
+steps analysed: 3443 (current build, armed, two-sided book)
+-- ZERO
+   {'steps_with_guarantee_buy': 2282, 'makes_guaranteed>=0': 970, 'raises_existing_lock': 321, 'turns_negative_to>=0': 649, 'controller_placed_it_or_better': 178, 'controller_live_on_that_side': 2108, 'controller_live_at_or_above_price': 226, 'kind_MAKER': 2039, 'kind_TAKER': 243, 'nothing_live_why=REQUOTE_CANCEL_PENDING': 69, 'nothing_live_why=STRADDLE_COMPLETING_CROSS': 25, 'nothing_live_why=PAYOFF_NO_QUANTITY': 6, 'nothing_live_why=STRADDLE_RESTING': 5, 'nothing_live_why=HEAVY_SIDE_BELOW_COST': 69}
+   summed over those steps (upper bound, re-offered each step): ev_trading -0.0934 | ev_reward +0.0000 | ev_rebate +0.0000 | ev_continuation +0.0000 | ev_total -0.0934 | ev_naive_at_placement_mid +1.3840 | expected_d_guaranteed +12.4053 | d_expected_shortfall_if_filled -13.5464 | d_variance_if_filled -0.9432
+   per step with a guarantee buy: EV total -0.00004, naive placement-mid EV +0.00061, expected d_guaranteed +0.00544
+   guarantee-raising candidates hard-blocked (candidate count): {'SIDE_CAP': 9}
+-- MARKOUT
+   {'best_not_hold': 3438, 'steps_with_guarantee_buy': 2282, 'makes_guaranteed>=0': 1052, 'raises_existing_lock': 321, 'turns_negative_to>=0': 731, 'controller_placed_it_or_better': 273, 'controller_live_on_that_side': 2108, 'controller_live_at_or_above_price': 402, 'kind_MAKER': 2243, 'nothing_live_why=REQUOTE_CANCEL_PENDING': 69, 'nothing_live_why=STRADDLE_COMPLETING_CROSS': 25, 'kind_TAKER': 39, 'nothing_live_why=PAYOFF_NO_QUANTITY': 6, 'nothing_live_why=STRADDLE_RESTING': 5, 'nothing_live_why=HEAVY_SIDE_BELOW_COST': 69}
+   summed over those steps (upper bound, re-offered each step): ev_trading +1.3774 | ev_reward +0.0000 | ev_rebate +0.0000 | ev_continuation +0.0000 | ev_total +1.3774 | ev_naive_at_placement_mid +4.0109 | expected_d_guaranteed +21.0375 | d_expected_shortfall_if_filled -13.5753 | d_variance_if_filled -0.9409
+   per step with a guarantee buy: EV total +0.00060, naive placement-mid EV +0.00176, expected d_guaranteed +0.00922
+   guarantee-raising candidates hard-blocked (candidate count): {'SIDE_CAP': 9}
+-- MARKOUT+COMPLETION_AS
+   {'best_not_hold': 3064, 'steps_with_guarantee_buy': 2282, 'makes_guaranteed>=0': 988, 'raises_existing_lock': 321, 'turns_negative_to>=0': 667, 'controller_placed_it_or_better': 269, 'controller_live_on_that_side': 2108, 'controller_live_at_or_above_price': 405, 'kind_MAKER': 2239, 'nothing_live_why=REQUOTE_CANCEL_PENDING': 69, 'nothing_live_why=STRADDLE_COMPLETING_CROSS': 25, 'kind_TAKER': 43, 'nothing_live_why=PAYOFF_NO_QUANTITY': 6, 'nothing_live_why=STRADDLE_RESTING': 5, 'nothing_live_why=HEAVY_SIDE_BELOW_COST': 69}
+   summed over those steps (upper bound, re-offered each step): ev_trading -0.8774 | ev_reward +0.0000 | ev_rebate +0.0000 | ev_continuation +0.0000 | ev_total -0.8774 | ev_naive_at_placement_mid +2.1992 | expected_d_guaranteed +13.6155 | d_expected_shortfall_if_filled -12.5529 | d_variance_if_filled -0.8059
+   per step with a guarantee buy: EV total -0.00038, naive placement-mid EV +0.00096, expected d_guaranteed +0.00597
+   guarantee-raising candidates hard-blocked (candidate count): {'SIDE_CAP': 9}
+-- MARKOUT+COMPLETION_AS+SEQUENCE
+   {'best_not_hold': 1822, 'steps_with_guarantee_buy': 2282, 'makes_guaranteed>=0': 992, 'raises_existing_lock': 321, 'turns_negative_to>=0': 671, 'controller_placed_it_or_better': 269, 'controller_live_on_that_side': 2108, 'controller_live_at_or_above_price': 405, 'kind_MAKER': 2239, 'nothing_live_why=REQUOTE_CANCEL_PENDING': 69, 'nothing_live_why=STRADDLE_COMPLETING_CROSS': 25, 'kind_TAKER': 43, 'nothing_live_why=PAYOFF_NO_QUANTITY': 6, 'nothing_live_why=STRADDLE_RESTING': 5, 'nothing_live_why=HEAVY_SIDE_BELOW_COST': 69}
+   summed over those steps (upper bound, re-offered each step): ev_trading -0.8837 | ev_reward +0.0000 | ev_rebate +0.0000 | ev_continuation +0.0061 | ev_total -0.8776 | ev_naive_at_placement_mid +2.2204 | expected_d_guaranteed +13.6577 | d_expected_shortfall_if_filled -12.5580 | d_variance_if_filled -0.8047
+   per step with a guarantee buy: EV total -0.00038, naive placement-mid EV +0.00097, expected d_guaranteed +0.00598
+   guarantee-raising candidates hard-blocked (candidate count): {'SIDE_CAP': 9}

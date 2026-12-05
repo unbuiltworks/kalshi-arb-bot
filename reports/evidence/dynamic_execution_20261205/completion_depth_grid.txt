@@ -1,0 +1,25 @@
+== CURRENT: 368 completion fills (recovery excluded), 98 windows
+  k= 5: drop  82 fills  4.17 ct in 47 windows | gain $+0.343 (+8.2c/ct) | random shallower drop: median $+0.115, 95% [-0.244,+0.467] | beats 89.8%
+  k= 7: drop  57 fills  2.66 ct in 37 windows | gain $+0.406 (+15.3c/ct) | random shallower drop: median $+0.052, 95% [-0.276,+0.373] | beats 98.7%
+  k=10: drop  36 fills  1.69 ct in 24 windows | gain $+0.345 (+20.4c/ct) | random shallower drop: median $+0.037, 95% [-0.234,+0.321] | beats 98.7%
+  k=15: drop  20 fills  0.97 ct in 16 windows | gain $+0.188 (+19.4c/ct) | random shallower drop: median $+0.039, 95% [-0.183,+0.227] | beats 93.3%
+== CUR_H1: 188 completion fills (recovery excluded), 50 windows
+  k= 5: drop  35 fills  1.89 ct in 24 windows | gain $-0.142 (-7.5c/ct) | random shallower drop: median $+0.047, 95% [-0.199,+0.302] | beats  6.2%
+  k= 7: drop  21 fills  0.86 ct in 17 windows | gain $+0.071 (+8.3c/ct) | random shallower drop: median $-0.004, 95% [-0.211,+0.204] | beats 76.6%
+  k=10: drop  10 fills  0.47 ct in  8 windows | gain $+0.053 (+11.2c/ct) | random shallower drop: median $-0.002, 95% [-0.147,+0.149] | beats 75.3%
+  k=15: drop   4 fills  0.19 ct in  4 windows | gain $+0.004 (+2.1c/ct) | random shallower drop: median $-0.000, 95% [-0.088,+0.092] | beats 52.3%
+== CUR_H2: 180 completion fills (recovery excluded), 48 windows
+  k= 5: drop  47 fills  2.28 ct in 23 windows | gain $+0.485 (+21.3c/ct) | random shallower drop: median $+0.077, 95% [-0.178,+0.331] | beats 100.0%
+  k= 7: drop  36 fills  1.80 ct in 20 windows | gain $+0.335 (+18.6c/ct) | random shallower drop: median $+0.098, 95% [-0.153,+0.335] | beats 97.5%
+  k=10: drop  26 fills  1.22 ct in 16 windows | gain $+0.293 (+24.0c/ct) | random shallower drop: median $+0.071, 95% [-0.154,+0.280] | beats 98.1%
+  k=15: drop  16 fills  0.78 ct in 12 windows | gain $+0.184 (+23.6c/ct) | random shallower drop: median $+0.055, 95% [-0.136,+0.232] | beats 92.3%
+== EARLY: 127 completion fills (recovery excluded), 33 windows
+  k= 5: drop  20 fills  1.18 ct in 13 windows | gain $-0.024 (-2.1c/ct) | random shallower drop: median $-0.033, 95% [-0.251,+0.202] | beats 52.9%
+  k= 7: drop  10 fills  0.48 ct in  9 windows | gain $-0.066 (-13.8c/ct) | random shallower drop: median $-0.008, 95% [-0.156,+0.141] | beats 25.1%
+  k=10: drop   8 fills  0.41 ct in  7 windows | gain $-0.055 (-13.4c/ct) | random shallower drop: median $-0.006, 95% [-0.141,+0.134] | beats 27.0%
+  k=15: drop   3 fills  0.16 ct in  3 windows | gain $+0.011 (+6.6c/ct) | random shallower drop: median $-0.007, 95% [-0.077,+0.083] | beats 62.4%
+== ALL: 495 completion fills (recovery excluded), 131 windows
+  k= 5: drop 102 fills  5.35 ct in 60 windows | gain $+0.319 (+6.0c/ct) | random shallower drop: median $+0.045, 95% [-0.386,+0.465] | beats 88.8%
+  k= 7: drop  67 fills  3.14 ct in 46 windows | gain $+0.340 (+10.8c/ct) | random shallower drop: median $+0.024, 95% [-0.348,+0.379] | beats 95.5%
+  k=10: drop  44 fills  2.10 ct in 31 windows | gain $+0.291 (+13.8c/ct) | random shallower drop: median $+0.027, 95% [-0.282,+0.335] | beats 95.3%
+  k=15: drop  23 fills  1.13 ct in 19 windows | gain $+0.198 (+17.6c/ct) | random shallower drop: median $+0.009, 95% [-0.213,+0.251] | beats 93.2%

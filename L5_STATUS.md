@@ -5,6 +5,34 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 20:45Z — BTC5m dynamic execution part 2: value vs risk separated, sequences measured, completion depth cap (8f2cbe6f6, default off); recorder within limits
+
+Report: `reports/l5_btc5m_dynamic_execution_audit_v2_20261205.md`. Evidence: `reports/evidence/dynamic_execution_20261205/`. NOT deployed, NOT armed.
+
+- **Populations.** The current build has 4,244 steps (the earlier "4,234" was a typo). 3,443 are analysed: armed with a two-sided book. Excluded: 791 BOOK_UNUSABLE and 10 SYNTHETIC_VENUE_FINAL.
+- **Evaluator `2fa9af488`.** It reports EV by source (trading at fill-time edge, reward, rebate, measured continuation), and risk separately (guaranteed payoff, expected shortfall, variance, capital, unmatched). Risk is never counted as profit.
+  - `best_guarantee` names the buy that most raises the guaranteed payoff, fill-weighted, with its EV cost.
+- **HOLD vs guarantee.**
+  - A feasible guarantee-raising buy exists at 2,282 of 3,443 steps; 970 of them make the guaranteed payoff ≥ 0.
+  - The controller already works that side in 92% of them, at the pair-cap price rather than the touch.
+  - Touch completions settle at −3.8 c/contract, so moving them to the touch is a risk choice, not profit.
+- **Sequences** (461 excess-creating lots, followed through what actually happened):
+  - completion rate 91% → 29% by minute;
+  - completion legs carry −1.9 c fill-time edge;
+  - sequence value −0.7 c/contract [−2.5, +0.8]. No profitable sequence.
+  - Replenishment within 30 s is no better: rejected.
+- **Caps** block no positive-EV action under any measured model. Capital recycling is not binding in BTC5m (no merge; settlement within ≤ 5 min).
+- **Actionable: completion depth cap `8f2cbe6f6`** (`L5_BTC5M_STRADDLE_COMPLETION_MAX_DEPTH_TICKS=10`).
+  - Deficit-side buys more than 10 ticks below the touch are not placed or are cancelled; this only removes buys.
+  - Those fills settled −20.4 c/contract [−37.8, −2.3]; +$0.345 over 97 windows.
+  - It beats 98.7% of random shallower drops (grid 5/7/10/15 fixed in advance). Both current halves agree in sign; the early sample (8 fills) disagrees. Grade: moderate. 7 tests.
+- **Totals.** Guard + cutoff + depth cap ≈ +$0.0056/window in replay, about $1.6/day. BTC5m maker edge is zero. The profit search moves to edge inputs: queue-position fill-time fair value is being measured (sports tape: level-emptying fills −3.3 c vs +1.7 c), then reward-eligible markets.
+- **Sports blocker (agent, final).** −$62.34 settled on 244 markets, almost all from imbalance-creating fills (OPEN −$42.63, EXTEND −$16.16). No tested rule survives volume-calibrated controls (RC+OS2 rejected). Report: `reports/pmus_sports_economic_blocker_20261205.md`.
+- **Recorder cost check (19:45Z).**
+  - CPU avg 0.13 vCPU; memory avg 1.5 GB (3 h); disk 33.7 GB; 0 errors; about $23/month. Within limits, so no rollback.
+  - Disk has grown about 0.9 GB/h since the 18:00Z add-on deploy, after being flat at about 32.15 GB for the previous 24 h. Raw tapes are swept at 12 GiB, so the growth is likely non-raw output.
+  - Projected to reach 45 GB around 08:00Z; re-check scheduled for 23:30Z.
+
 ## 2026-12-05 20:00Z — BTC5m dynamic execution: capability audit + evaluation-only action evaluator (c1ec6a58c; default off, NOT deployed)
 
 Report: `reports/l5_btc5m_dynamic_execution_audit_20261205.md`. Evidence: `reports/evidence/dynamic_execution_20261205/`.

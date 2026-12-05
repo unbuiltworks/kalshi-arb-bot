@@ -1,0 +1,23 @@
+== by band
+  touch                                              placed 1348 filled  644 (31.44 ct,  49%) | settled $+0.182 =  +0.6c/ct [ -2.3, +3.6] | windows 97
+  4-9 below                                          placed   83 filled   61 ( 3.47 ct,  73%) | settled $-0.035 =  -1.0c/ct [-16.3,+13.9] | windows 46
+  >=10 below                                         placed  118 filled   38 ( 1.79 ct,  25%) | settled $-0.324 = -18.1c/ct [-35.9, +0.1] | windows 26
+  1-3 below                                          placed   45 filled   39 ( 1.72 ct,  82%) | settled $+0.137 =  +7.9c/ct [ -9.1,+25.3] | windows 30
+  cross/inside                                       placed   50 filled   49 ( 1.48 ct,  99%) | settled $-0.117 =  -7.9c/ct [-19.1, +6.0] | windows 30
+== by ('band', 'why')
+  ('touch', 'STRADDLE_RESTING')                      placed 1172 filled  533 (25.30 ct,  46%) | settled $+0.046 =  +0.2c/ct [ -3.9, +4.2] | windows 97
+  ('touch', 'PAYOFF_NO_QUANTITY')                    placed  132 filled   83 ( 4.67 ct,  71%) | settled $+0.127 =  +2.7c/ct [ -5.8,+12.2] | windows 53
+  ('4-9 below', 'HEAVY_SIDE_BELOW_COST')             placed   83 filled   61 ( 3.47 ct,  73%) | settled $-0.035 =  -1.0c/ct [-16.3,+13.9] | windows 46
+  ('>=10 below', 'HEAVY_SIDE_BELOW_COST')            placed  118 filled   38 ( 1.79 ct,  25%) | settled $-0.324 = -18.1c/ct [-35.9, +0.1] | windows 26
+  ('1-3 below', 'PAYOFF_NO_QUANTITY')                placed   35 filled   30 ( 1.51 ct,  80%) | settled $+0.108 =  +7.2c/ct [-11.5,+25.3] | windows 23
+  ('cross/inside', 'STRADDLE_COMPLETING_CROSS')      placed   50 filled   49 ( 1.48 ct,  99%) | settled $-0.117 =  -7.9c/ct [-19.1, +6.0] | windows 30
+  ('touch', 'RECOVERY_MAKER')                        placed   20 filled   16 ( 1.20 ct,  83%) | settled $-0.068 =  -5.6c/ct [-24.3,+11.7] | windows 16
+== by ('band', 'kind')
+  ('touch', 'extension')                             placed  304 filled  304 (12.78 ct, 100%) | settled $+0.512 =  +4.0c/ct [ -3.3,+11.1] | windows 77
+  ('touch', 'opening')                               placed  125 filled  125 ( 9.23 ct, 100%) | settled $-0.008 =  -0.1c/ct [ -7.8, +7.8] | windows 97
+  ('touch', 'completion')                            placed  203 filled  203 ( 8.79 ct, 100%) | settled $-0.335 =  -3.8c/ct [-11.1, +3.9] | windows 86
+  ('4-9 below', 'completion')                        placed   60 filled   60 ( 3.45 ct, 100%) | settled $-0.026 =  -0.8c/ct [-16.6,+14.5] | windows 45
+  ('>=10 below', 'completion')                       placed   36 filled   36 ( 1.69 ct, 100%) | settled $-0.345 = -20.4c/ct [-37.8, -2.3] | windows 24
+  ('1-3 below', 'completion')                        placed   38 filled   38 ( 1.63 ct, 100%) | settled $+0.090 =  +5.5c/ct [-10.6,+22.6] | windows 29
+  ('cross/inside', 'completion')                     placed   47 filled   47 ( 1.44 ct, 100%) | settled $-0.110 =  -7.7c/ct [-18.7, +7.3] | windows 29
+  ('touch', '')                                      placed  711 filled    7 ( 0.48 ct,   1%) | settled $-0.050 = -10.4c/ct [-30.5, +8.2] | windows 6
