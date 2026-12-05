@@ -947,3 +947,10 @@ about profit, nothing about whether a better PMUS market exists (14 markets over
 scored because the workstream has returned no observation stream. The
 per-venue observation spec and the still-required per-fill schema are in
 `analysis/l5/habitat/HABITAT_SCORE.md` §7.
+
+- **2026-12-05 14:14Z — BTC5m lock-and-grow A/B ARMED (owner-authorized) for 15:00:00Z–17:00:00Z.**
+  - 24 windows, alternating A/B by slug parity; M = $0.01; late favourite OFF.
+  - Lane `l5-btc5m-live`, deployment `ba200a31` (SHA `3e261e46e`).
+  - All money-capable documents expire at 17:00:00Z.
+  - Allowance anchor −90.3621 (the lane's combined lifetime), room 0.6000; equity-baseline room $0.5676 binds.
+  - Record: `reports/l5_btc5m_lockgrow_deploy_and_ab_authorization_20261205.md` §7.

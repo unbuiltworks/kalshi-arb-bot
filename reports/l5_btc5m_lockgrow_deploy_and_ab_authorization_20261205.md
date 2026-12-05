@@ -125,3 +125,49 @@ Approve **arming** `l5-btc5m-live` for the 24-window lock-and-grow A/B from **15
 No capital or limit change.
 
 If approval arrives after about 14:35Z, the first window moves to the next feasible 5-minute boundary, still 24 windows, and the times above shift with it.
+
+## 7. Arming record (owner authorization received 14:02Z)
+
+The owner authorized arming for 15:00:00Z–17:00:00Z on 2026-12-05, with the settings in §5 and late favourite OFF.
+
+### Pre-arm verification (14:03–14:06Z)
+
+| Gate | Evidence | Result |
+|---|---|---|
+| Fresh account reconciliation | `L5_LIVE_HB` 14:03:16Z: `lifetime_basis reconciled/complete`, lifetime −79.2565, unresolved accounting 0, unresolved cost basis 0, venue basis REPORT (9 passes) | pass |
+| Effective risk room | equity baseline refusal null, room **$0.5676**; portfolio drawdown room $6.2324; daily halt room $49.9464; exposure 0 / $3.00 | pass |
+| Exact deployment SHA | `9e5fce69` SUCCESS, commit `3e261e46e2806c2b688f108a8feff71d7b2f524e` | pass |
+| Zero outstanding orders | watchdog 14:04:46–14:06:07Z `open_orders 0`, 3/3 registries OK; account `live_orders 0` | pass |
+| Frozen O6 checker | `o6_check.py` sha256 `46edd294…3da57` unchanged | pass |
+| Effective campaign settings | `ab_arm_fill.py` fills only the arm-time fields of the frozen set (sha256-checked, values otherwise identical) | pass |
+| Local validators | envelope ok and `ENVELOPE_EXPIRED` at 17:00:00Z; approval ok; probe ok for all 24 windows and refused after the last; loss halt ok first/last; allowance room 0.6000 first/last and `EXPIRED` at 17:00:00Z; recovery MAKER, exemption YES, recovery taker false; late favourite disabled; arms ABAB…AB (12/12) | pass |
+| Self-closing | `self_closing` SELF_CLOSING at the standard grace and at grace 0 | pass |
+
+### Allowance anchor
+
+- **The anchor is the lane's own combined lifetime figure, not the account service's lifetime alone.** `account_risk()` adds this lane's unbooked lifetime losses (−3.04) and venue-basis losses (−8.0656) to the account's −79.2565. That gives **−90.3621**.
+- I armed with that figure at 14:07Z (deployment `ed42c7f5`).
+- A pass does not log the reading, so at 14:11Z I briefly set the anchor to −79.2565 (deployment `646fb121`). That anchor can only fail closed, and no authorized window was open.
+  - The lane logged `ALLOWANCE_SPENT` with `lifetime_realized_usd −90.36210000`.
+  - `btc5m_shortfall_added_by_market` was 0 for all 24 R1 markets.
+- At 14:13Z I restored −90.3621 (deployment **`ba200a31`**). Allowance room is exactly **0.6000**, and no `BLOCKED` line has appeared since.
+- R1 needed the same two-step correction. Its first anchor, −79.2029, was refused the same way.
+
+### Applied set
+
+`reports/evidence/lockgrow_20261205/ab_arm_applied_stage1.json`:
+- campaign id `btc5m-lockgrow-ab-20261205-1500z`;
+- issued 14:06:43Z;
+- approval nonce `b5m-0505c40fb2cc43a02b06cd65`;
+- all four money-capable documents expire at 2026-12-05T17:00:00Z;
+- `L5_BTC5M_NOT_AFTER` 17:00:00Z; loss halt 17:30Z (stop-only).
+
+The final allowance anchor is −90.3621, as in that file.
+
+**Deployments.** Every variable change redeploys the same SHA, so the armed lane runs on `ba200a31`, not `9e5fce69`. All are commit `3e261e46e`. Nothing else changed.
+
+### Boot (`ba200a31`, 14:14:37Z)
+
+- `L5_BTC5M_ARM {armed:true, already:true, campaign_nonce b5m-0505c40f…}`.
+- `EFFECTIVE_CONFIG`: clip 0.05, side 0.30, unmatched 0.10, window loss 0.20, completed pair 0.96, `campaign_loss_halt SET`, `taker_completion true`. These are identical to R1's boot.
+- Windows before 15:00 report `TRANSPORT_NOT_ARMED`, `PROBE_OTHER_MARKET` and `binding_exposure_usd 0.5676`, so the equity-baseline room binds.
