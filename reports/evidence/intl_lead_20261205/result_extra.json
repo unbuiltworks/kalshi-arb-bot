@@ -15,6 +15,7 @@
     "Lc": 2.0,
     "fee": 0.0695
    },
+   "fair": "own",
    "H1": {
     "rt": 152,
     "markets_traded": 40,
@@ -147,6 +148,7 @@
     "fee": 0.0695,
     "thr_us": 0.02
    },
+   "fair": "own",
    "H1": {
     "rt": 153,
     "markets_traded": 41,
@@ -279,6 +281,7 @@
     "fee": 0.0695,
     "min_rt": -1.0
    },
+   "fair": "own",
    "H1": {
     "rt": 404,
     "markets_traded": 56,
@@ -412,6 +415,7 @@
     "thr_us": 0.02,
     "min_rt": -1.0
    },
+   "fair": "own",
    "H1": {
     "rt": 584,
     "markets_traded": 67,
@@ -547,6 +551,7 @@
     "min_rt": -1.0,
     "max_usd": 2.0
    },
+   "fair": "own",
    "H1": {
     "rt": 619,
     "markets_traded": 67,
@@ -679,6 +684,7 @@
     "fee": 0.0695,
     "max_usd": 2.0
    },
+   "fair": "own",
    "H1": {
     "rt": 156,
     "markets_traded": 39,
@@ -811,6 +817,7 @@
     "fee": 0.0695,
     "max_usd": 10.0
    },
+   "fair": "own",
    "H1": {
     "rt": 147,
     "markets_traded": 39,
@@ -945,6 +952,7 @@
     "thr_us": 0.02,
     "min_rt": -1.0
    },
+   "fair": "own",
    "H1": {
     "rt": 543,
     "markets_traded": 62,
@@ -1077,6 +1085,7 @@
     "Lc": 2.0,
     "fee": 0.095
    },
+   "fair": "own",
    "H1": {
     "rt": 88,
     "markets_traded": 30,
@@ -1209,6 +1218,7 @@
     "Lc": 5.0,
     "fee": 0.0695
    },
+   "fair": "own",
    "H1": {
     "rt": 133,
     "markets_traded": 39,
@@ -1338,6 +1348,7 @@
     "Lc": 2.0,
     "fee": 0.0695
    },
+   "fair": "own",
    "H1": {
     "rt": 565,
     "markets_traded": 61,
@@ -1470,6 +1481,7 @@
     "Lc": 2.0,
     "fee": 0.0695
    },
+   "fair": "own",
    "H1": {
     "rt": 598,
     "markets_traded": 65,
@@ -1602,6 +1614,7 @@
     "Lc": 2.0,
     "fee": 0.0695
    },
+   "fair": "own",
    "H1": {
     "rt": 511,
     "markets_traded": 59,
@@ -1734,6 +1747,7 @@
     "Lc": 2.0,
     "fee": 0.0695
    },
+   "fair": "own",
    "H1": {
     "rt": 495,
     "markets_traded": 59,
@@ -1866,6 +1880,7 @@
     "Lc": 2.0,
     "fee": 0.0695
    },
+   "fair": "own",
    "H1": {
     "rt": 486,
     "markets_traded": 59,
@@ -1998,6 +2013,7 @@
     "Lc": 2.0,
     "fee": 0.0695
    },
+   "fair": "own",
    "H1": {
     "rt": 476,
     "markets_traded": 58,
@@ -2130,6 +2146,7 @@
     "Lc": 2.0,
     "fee": 0.095
    },
+   "fair": "own",
    "H1": {
     "rt": 425,
     "markets_traded": 58,
@@ -2262,6 +2279,7 @@
     "Lc": 5.0,
     "fee": 0.0695
    },
+   "fair": "own",
    "H1": {
     "rt": 442,
     "markets_traded": 58,
@@ -2394,6 +2412,7 @@
     "Lc": 2.0,
     "fee": 0.0695
    },
+   "fair": "own",
    "H1": {
     "rt": 585,
     "markets_traded": 65,
@@ -2510,6 +2529,800 @@
     "lane_scale": 1.0,
     "rt_per_day_S1": 80.37,
     "rt_per_day_lane": 385.78
+   }
+  },
+  "ENGINE default, executor fair gate (intl only)": {
+   "cfg": {
+    "entry": "E",
+    "exit": "T",
+    "theta": 0.0,
+    "H": "dyn",
+    "xprice": "touch",
+    "fb": "T",
+    "queue": "BACK",
+    "Q": 2.0,
+    "Lp": 1.0,
+    "Lc": 2.0,
+    "fee": 0.0695
+   },
+   "fair": "gate_intl",
+   "H1": {
+    "rt": 140,
+    "markets_traded": 37,
+    "markets": 198,
+    "market_hours": 163.88,
+    "shares": 225.29,
+    "net_usd": 15.883,
+    "c_per_share": 7.05,
+    "usd_per_rt": 0.11345,
+    "rt_per_mh": 0.854,
+    "usd_per_mh": 0.09692,
+    "win": 0.886,
+    "attempts": 163,
+    "entry_miss": 23,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.859,
+    "hold_s_mean": 33.4,
+    "hold_s_median": 29.9,
+    "occ_s_mean": 36.4,
+    "held_to_settle": 5,
+    "held_why": {
+     "left_open_or_tape_end": 5
+    },
+    "entry_notional_mean": 0.718,
+    "capital_usd_s_per_rt": 22.0,
+    "fees_per_share_c": 2.579,
+    "capacity_sh_median": 1608.0,
+    "capacity_sh_p25": 91.1,
+    "capacity_usd_median": 514.56
+   },
+   "H2": {
+    "rt": 256,
+    "markets_traded": 57,
+    "markets": 198,
+    "market_hours": 164.48,
+    "shares": 410.54,
+    "net_usd": 26.3474,
+    "c_per_share": 6.418,
+    "usd_per_rt": 0.10292,
+    "rt_per_mh": 1.556,
+    "usd_per_mh": 0.16018,
+    "win": 0.938,
+    "attempts": 308,
+    "entry_miss": 52,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.831,
+    "hold_s_mean": 31.3,
+    "hold_s_median": 32.9,
+    "occ_s_mean": 34.3,
+    "held_to_settle": 7,
+    "held_why": {
+     "left_open_or_tape_end": 7
+    },
+    "entry_notional_mean": 0.711,
+    "capital_usd_s_per_rt": 22.0,
+    "fees_per_share_c": 2.348,
+    "capacity_sh_median": 925.0,
+    "capacity_sh_p25": 75.0,
+    "capacity_usd_median": 312.08,
+    "c_per_share_ci95": [
+     5.766,
+     7.067
+    ],
+    "usd_per_mh_ci95": [
+     0.11282,
+     0.21107
+    ]
+   },
+   "all": {
+    "rt": 396,
+    "markets_traded": 79,
+    "markets": 198,
+    "market_hours": 328.36,
+    "shares": 635.83,
+    "net_usd": 42.2304,
+    "c_per_share": 6.642,
+    "usd_per_rt": 0.10664,
+    "rt_per_mh": 1.206,
+    "usd_per_mh": 0.12861,
+    "win": 0.919,
+    "attempts": 471,
+    "entry_miss": 75,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.841,
+    "hold_s_mean": 32.0,
+    "hold_s_median": 32.8,
+    "occ_s_mean": 35.0,
+    "held_to_settle": 12,
+    "held_why": {
+     "left_open_or_tape_end": 12
+    },
+    "entry_notional_mean": 0.714,
+    "capital_usd_s_per_rt": 22.0,
+    "fees_per_share_c": 2.43,
+    "capacity_sh_median": 1124.0,
+    "capacity_sh_p25": 78.0,
+    "capacity_usd_median": 359.72
+   },
+   "per_day_H2": {
+    "S1_usd_day": 1.602,
+    "S1_ci95": [
+     1.128,
+     2.111
+    ],
+    "lane_usd_day": 7.689,
+    "lane_ci95": [
+     5.415,
+     10.131
+    ],
+    "lane_occupancy_per_market": 0.015,
+    "lane_scale": 1.0,
+    "rt_per_day_S1": 15.56,
+    "rt_per_day_lane": 74.69
+   }
+  },
+  "ENGINE default, executor fair gate (intl + Kalshi confirm)": {
+   "cfg": {
+    "entry": "E",
+    "exit": "T",
+    "theta": 0.0,
+    "H": "dyn",
+    "xprice": "touch",
+    "fb": "T",
+    "queue": "BACK",
+    "Q": 2.0,
+    "Lp": 1.0,
+    "Lc": 2.0,
+    "fee": 0.0695
+   },
+   "fair": "gate_kalshi",
+   "H1": {
+    "rt": 140,
+    "markets_traded": 37,
+    "markets": 198,
+    "market_hours": 163.88,
+    "shares": 225.29,
+    "net_usd": 15.883,
+    "c_per_share": 7.05,
+    "usd_per_rt": 0.11345,
+    "rt_per_mh": 0.854,
+    "usd_per_mh": 0.09692,
+    "win": 0.886,
+    "attempts": 163,
+    "entry_miss": 23,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.859,
+    "hold_s_mean": 33.4,
+    "hold_s_median": 29.9,
+    "occ_s_mean": 36.4,
+    "held_to_settle": 5,
+    "held_why": {
+     "left_open_or_tape_end": 5
+    },
+    "entry_notional_mean": 0.718,
+    "capital_usd_s_per_rt": 22.0,
+    "fees_per_share_c": 2.579,
+    "capacity_sh_median": 1608.0,
+    "capacity_sh_p25": 91.1,
+    "capacity_usd_median": 514.56
+   },
+   "H2": {
+    "rt": 246,
+    "markets_traded": 56,
+    "markets": 198,
+    "market_hours": 164.48,
+    "shares": 396.13,
+    "net_usd": 24.9824,
+    "c_per_share": 6.307,
+    "usd_per_rt": 0.10155,
+    "rt_per_mh": 1.496,
+    "usd_per_mh": 0.15188,
+    "win": 0.935,
+    "attempts": 296,
+    "entry_miss": 50,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.831,
+    "hold_s_mean": 30.7,
+    "hold_s_median": 30.1,
+    "occ_s_mean": 33.7,
+    "held_to_settle": 7,
+    "held_why": {
+     "left_open_or_tape_end": 7
+    },
+    "entry_notional_mean": 0.715,
+    "capital_usd_s_per_rt": 21.6,
+    "fees_per_share_c": 2.343,
+    "capacity_sh_median": 867.0,
+    "capacity_sh_p25": 70.0,
+    "capacity_usd_median": 273.46,
+    "c_per_share_ci95": [
+     5.637,
+     6.961
+    ],
+    "usd_per_mh_ci95": [
+     0.10454,
+     0.20041
+    ]
+   },
+   "all": {
+    "rt": 386,
+    "markets_traded": 78,
+    "markets": 198,
+    "market_hours": 328.36,
+    "shares": 621.42,
+    "net_usd": 40.8654,
+    "c_per_share": 6.576,
+    "usd_per_rt": 0.10587,
+    "rt_per_mh": 1.176,
+    "usd_per_mh": 0.12445,
+    "win": 0.917,
+    "attempts": 459,
+    "entry_miss": 73,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.841,
+    "hold_s_mean": 31.7,
+    "hold_s_median": 30.1,
+    "occ_s_mean": 34.7,
+    "held_to_settle": 12,
+    "held_why": {
+     "left_open_or_tape_end": 12
+    },
+    "entry_notional_mean": 0.716,
+    "capital_usd_s_per_rt": 21.7,
+    "fees_per_share_c": 2.428,
+    "capacity_sh_median": 1058.0,
+    "capacity_sh_p25": 75.0,
+    "capacity_usd_median": 334.85
+   },
+   "per_day_H2": {
+    "S1_usd_day": 1.519,
+    "S1_ci95": [
+     1.045,
+     2.004
+    ],
+    "lane_usd_day": 7.29,
+    "lane_ci95": [
+     5.018,
+     9.62
+    ],
+    "lane_occupancy_per_market": 0.0142,
+    "lane_scale": 1.0,
+    "rt_per_day_S1": 14.96,
+    "rt_per_day_lane": 71.81
+   }
+  },
+  "ENGINE THR_US 0.02 + MIN_RT off + MAX_USD 2, executor fair gate (intl only)": {
+   "cfg": {
+    "entry": "E",
+    "exit": "T",
+    "theta": 0.0,
+    "H": "dyn",
+    "xprice": "touch",
+    "fb": "T",
+    "queue": "BACK",
+    "Q": 2.0,
+    "Lp": 1.0,
+    "Lc": 2.0,
+    "fee": 0.0695,
+    "thr_us": 0.02,
+    "min_rt": -1.0,
+    "max_usd": 2.0
+   },
+   "fair": "gate_intl",
+   "H1": {
+    "rt": 561,
+    "markets_traded": 65,
+    "markets": 198,
+    "market_hours": 163.88,
+    "shares": 1013.62,
+    "net_usd": 28.829,
+    "c_per_share": 2.844,
+    "usd_per_rt": 0.05139,
+    "rt_per_mh": 3.423,
+    "usd_per_mh": 0.17591,
+    "win": 0.799,
+    "attempts": 628,
+    "entry_miss": 67,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.893,
+    "hold_s_mean": 33.0,
+    "hold_s_median": 30.1,
+    "occ_s_mean": 36.0,
+    "held_to_settle": 5,
+    "held_why": {
+     "left_open_or_tape_end": 4,
+     "exit_incomplete": 1
+    },
+    "entry_notional_mean": 0.876,
+    "capital_usd_s_per_rt": 26.6,
+    "fees_per_share_c": 2.617,
+    "capacity_sh_median": 944.2,
+    "capacity_sh_p25": 43.0,
+    "capacity_usd_median": 343.03
+   },
+   "H2": {
+    "rt": 1299,
+    "markets_traded": 86,
+    "markets": 198,
+    "market_hours": 164.48,
+    "shares": 2334.67,
+    "net_usd": 60.6077,
+    "c_per_share": 2.596,
+    "usd_per_rt": 0.04666,
+    "rt_per_mh": 7.897,
+    "usd_per_mh": 0.36847,
+    "win": 0.815,
+    "attempts": 1497,
+    "entry_miss": 198,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.868,
+    "hold_s_mean": 31.9,
+    "hold_s_median": 32.9,
+    "occ_s_mean": 34.9,
+    "held_to_settle": 13,
+    "held_why": {
+     "left_open_or_tape_end": 13
+    },
+    "entry_notional_mean": 0.89,
+    "capital_usd_s_per_rt": 27.8,
+    "fees_per_share_c": 2.369,
+    "capacity_sh_median": 598.0,
+    "capacity_sh_p25": 40.0,
+    "capacity_usd_median": 221.0,
+    "c_per_share_ci95": [
+     2.317,
+     2.859
+    ],
+    "usd_per_mh_ci95": [
+     0.28076,
+     0.45989
+    ]
+   },
+   "all": {
+    "rt": 1860,
+    "markets_traded": 119,
+    "markets": 198,
+    "market_hours": 328.36,
+    "shares": 3348.29,
+    "net_usd": 89.4367,
+    "c_per_share": 2.671,
+    "usd_per_rt": 0.04808,
+    "rt_per_mh": 5.664,
+    "usd_per_mh": 0.27237,
+    "win": 0.81,
+    "attempts": 2125,
+    "entry_miss": 265,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.875,
+    "hold_s_mean": 32.2,
+    "hold_s_median": 32.9,
+    "occ_s_mean": 35.3,
+    "held_to_settle": 18,
+    "held_why": {
+     "left_open_or_tape_end": 17,
+     "exit_incomplete": 1
+    },
+    "entry_notional_mean": 0.886,
+    "capital_usd_s_per_rt": 27.4,
+    "fees_per_share_c": 2.444,
+    "capacity_sh_median": 664.0,
+    "capacity_sh_p25": 40.0,
+    "capacity_usd_median": 252.0
+   },
+   "per_day_H2": {
+    "S1_usd_day": 3.685,
+    "S1_ci95": [
+     2.808,
+     4.599
+    ],
+    "lane_usd_day": 17.687,
+    "lane_ci95": [
+     13.476,
+     22.075
+    ],
+    "lane_occupancy_per_market": 0.0773,
+    "lane_scale": 1.0,
+    "rt_per_day_S1": 78.97,
+    "rt_per_day_lane": 379.06
+   }
+  },
+  "ENGINE THR_US 0.02 + MIN_RT off + MAX_USD 2, executor fair gate (intl + Kalshi)": {
+   "cfg": {
+    "entry": "E",
+    "exit": "T",
+    "theta": 0.0,
+    "H": "dyn",
+    "xprice": "touch",
+    "fb": "T",
+    "queue": "BACK",
+    "Q": 2.0,
+    "Lp": 1.0,
+    "Lc": 2.0,
+    "fee": 0.0695,
+    "thr_us": 0.02,
+    "min_rt": -1.0,
+    "max_usd": 2.0
+   },
+   "fair": "gate_kalshi",
+   "H1": {
+    "rt": 561,
+    "markets_traded": 65,
+    "markets": 198,
+    "market_hours": 163.88,
+    "shares": 1013.62,
+    "net_usd": 28.829,
+    "c_per_share": 2.844,
+    "usd_per_rt": 0.05139,
+    "rt_per_mh": 3.423,
+    "usd_per_mh": 0.17591,
+    "win": 0.799,
+    "attempts": 628,
+    "entry_miss": 67,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.893,
+    "hold_s_mean": 33.0,
+    "hold_s_median": 30.1,
+    "occ_s_mean": 36.0,
+    "held_to_settle": 5,
+    "held_why": {
+     "left_open_or_tape_end": 4,
+     "exit_incomplete": 1
+    },
+    "entry_notional_mean": 0.876,
+    "capital_usd_s_per_rt": 26.6,
+    "fees_per_share_c": 2.617,
+    "capacity_sh_median": 944.2,
+    "capacity_sh_p25": 43.0,
+    "capacity_usd_median": 343.03
+   },
+   "H2": {
+    "rt": 1194,
+    "markets_traded": 85,
+    "markets": 198,
+    "market_hours": 164.48,
+    "shares": 2162.44,
+    "net_usd": 55.6486,
+    "c_per_share": 2.573,
+    "usd_per_rt": 0.04661,
+    "rt_per_mh": 7.259,
+    "usd_per_mh": 0.33832,
+    "win": 0.807,
+    "attempts": 1385,
+    "entry_miss": 191,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.862,
+    "hold_s_mean": 31.2,
+    "hold_s_median": 32.9,
+    "occ_s_mean": 34.2,
+    "held_to_settle": 11,
+    "held_why": {
+     "left_open_or_tape_end": 11
+    },
+    "entry_notional_mean": 0.903,
+    "capital_usd_s_per_rt": 27.8,
+    "fees_per_share_c": 2.358,
+    "capacity_sh_median": 500.0,
+    "capacity_sh_p25": 35.0,
+    "capacity_usd_median": 193.64,
+    "c_per_share_ci95": [
+     2.285,
+     2.84
+    ],
+    "usd_per_mh_ci95": [
+     0.25422,
+     0.4246
+    ]
+   },
+   "all": {
+    "rt": 1755,
+    "markets_traded": 118,
+    "markets": 198,
+    "market_hours": 328.36,
+    "shares": 3176.06,
+    "net_usd": 84.4776,
+    "c_per_share": 2.66,
+    "usd_per_rt": 0.04814,
+    "rt_per_mh": 5.345,
+    "usd_per_mh": 0.25727,
+    "win": 0.804,
+    "attempts": 2013,
+    "entry_miss": 258,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.872,
+    "hold_s_mean": 31.8,
+    "hold_s_median": 31.4,
+    "occ_s_mean": 34.8,
+    "held_to_settle": 16,
+    "held_why": {
+     "left_open_or_tape_end": 15,
+     "exit_incomplete": 1
+    },
+    "entry_notional_mean": 0.894,
+    "capital_usd_s_per_rt": 27.4,
+    "fees_per_share_c": 2.44,
+    "capacity_sh_median": 555.0,
+    "capacity_sh_p25": 39.0,
+    "capacity_usd_median": 219.68
+   },
+   "per_day_H2": {
+    "S1_usd_day": 3.383,
+    "S1_ci95": [
+     2.542,
+     4.246
+    ],
+    "lane_usd_day": 16.239,
+    "lane_ci95": [
+     12.203,
+     20.381
+    ],
+    "lane_occupancy_per_market": 0.0697,
+    "lane_scale": 1.0,
+    "rt_per_day_S1": 72.59,
+    "rt_per_day_lane": 348.43
+   }
+  },
+  "TT Q2, executor fair gate (intl only)": {
+   "cfg": {
+    "entry": "T",
+    "exit": "T",
+    "theta": 0.02,
+    "H": "dyn",
+    "xprice": "touch",
+    "fb": "T",
+    "queue": "BACK",
+    "Q": 2.0,
+    "Lp": 1.0,
+    "Lc": 2.0,
+    "fee": 0.0695
+   },
+   "fair": "gate_intl",
+   "H1": {
+    "rt": 547,
+    "markets_traded": 63,
+    "markets": 198,
+    "market_hours": 163.88,
+    "shares": 1088.24,
+    "net_usd": 30.759,
+    "c_per_share": 2.826,
+    "usd_per_rt": 0.05623,
+    "rt_per_mh": 3.338,
+    "usd_per_mh": 0.18769,
+    "win": 0.804,
+    "attempts": 613,
+    "entry_miss": 66,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.892,
+    "hold_s_mean": 32.2,
+    "hold_s_median": 30.0,
+    "occ_s_mean": 35.2,
+    "held_to_settle": 5,
+    "held_why": {
+     "left_open_or_tape_end": 4,
+     "exit_incomplete": 1
+    },
+    "entry_notional_mean": 0.972,
+    "capital_usd_s_per_rt": 30.4,
+    "fees_per_share_c": 2.595,
+    "capacity_sh_median": 1074.0,
+    "capacity_sh_p25": 54.0,
+    "capacity_usd_median": 394.8
+   },
+   "H2": {
+    "rt": 1303,
+    "markets_traded": 93,
+    "markets": 198,
+    "market_hours": 164.48,
+    "shares": 2604.21,
+    "net_usd": 68.3531,
+    "c_per_share": 2.625,
+    "usd_per_rt": 0.05246,
+    "rt_per_mh": 7.922,
+    "usd_per_mh": 0.41556,
+    "win": 0.795,
+    "attempts": 1492,
+    "entry_miss": 189,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.873,
+    "hold_s_mean": 32.2,
+    "hold_s_median": 30.1,
+    "occ_s_mean": 35.2,
+    "held_to_settle": 15,
+    "held_why": {
+     "left_open_or_tape_end": 15
+    },
+    "entry_notional_mean": 0.998,
+    "capital_usd_s_per_rt": 31.9,
+    "fees_per_share_c": 2.373,
+    "capacity_sh_median": 636.0,
+    "capacity_sh_p25": 55.0,
+    "capacity_usd_median": 234.4,
+    "c_per_share_ci95": [
+     2.265,
+     2.959
+    ],
+    "usd_per_mh_ci95": [
+     0.31175,
+     0.52074
+    ]
+   },
+   "all": {
+    "rt": 1850,
+    "markets_traded": 124,
+    "markets": 198,
+    "market_hours": 328.36,
+    "shares": 3692.45,
+    "net_usd": 99.1121,
+    "c_per_share": 2.684,
+    "usd_per_rt": 0.05357,
+    "rt_per_mh": 5.634,
+    "usd_per_mh": 0.30184,
+    "win": 0.798,
+    "attempts": 2105,
+    "entry_miss": 255,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.879,
+    "hold_s_mean": 32.2,
+    "hold_s_median": 30.1,
+    "occ_s_mean": 35.2,
+    "held_to_settle": 20,
+    "held_why": {
+     "left_open_or_tape_end": 19,
+     "exit_incomplete": 1
+    },
+    "entry_notional_mean": 0.99,
+    "capital_usd_s_per_rt": 31.4,
+    "fees_per_share_c": 2.438,
+    "capacity_sh_median": 736.8,
+    "capacity_sh_p25": 55.0,
+    "capacity_usd_median": 263.25
+   },
+   "per_day_H2": {
+    "S1_usd_day": 4.156,
+    "S1_ci95": [
+     3.118,
+     5.207
+    ],
+    "lane_usd_day": 19.947,
+    "lane_ci95": [
+     14.964,
+     24.996
+    ],
+    "lane_occupancy_per_market": 0.0782,
+    "lane_scale": 1.0,
+    "rt_per_day_S1": 79.22,
+    "rt_per_day_lane": 380.26
+   }
+  },
+  "TT Q2, executor fair gate (intl + Kalshi)": {
+   "cfg": {
+    "entry": "T",
+    "exit": "T",
+    "theta": 0.02,
+    "H": "dyn",
+    "xprice": "touch",
+    "fb": "T",
+    "queue": "BACK",
+    "Q": 2.0,
+    "Lp": 1.0,
+    "Lc": 2.0,
+    "fee": 0.0695
+   },
+   "fair": "gate_kalshi",
+   "H1": {
+    "rt": 547,
+    "markets_traded": 63,
+    "markets": 198,
+    "market_hours": 163.88,
+    "shares": 1088.24,
+    "net_usd": 30.759,
+    "c_per_share": 2.826,
+    "usd_per_rt": 0.05623,
+    "rt_per_mh": 3.338,
+    "usd_per_mh": 0.18769,
+    "win": 0.804,
+    "attempts": 613,
+    "entry_miss": 66,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.892,
+    "hold_s_mean": 32.2,
+    "hold_s_median": 30.0,
+    "occ_s_mean": 35.2,
+    "held_to_settle": 5,
+    "held_why": {
+     "left_open_or_tape_end": 4,
+     "exit_incomplete": 1
+    },
+    "entry_notional_mean": 0.972,
+    "capital_usd_s_per_rt": 30.4,
+    "fees_per_share_c": 2.595,
+    "capacity_sh_median": 1074.0,
+    "capacity_sh_p25": 54.0,
+    "capacity_usd_median": 394.8
+   },
+   "H2": {
+    "rt": 1171,
+    "markets_traded": 89,
+    "markets": 198,
+    "market_hours": 164.48,
+    "shares": 2341.11,
+    "net_usd": 59.2826,
+    "c_per_share": 2.532,
+    "usd_per_rt": 0.05063,
+    "rt_per_mh": 7.119,
+    "usd_per_mh": 0.36042,
+    "win": 0.792,
+    "attempts": 1356,
+    "entry_miss": 185,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.864,
+    "hold_s_mean": 31.3,
+    "hold_s_median": 30.1,
+    "occ_s_mean": 34.3,
+    "held_to_settle": 11,
+    "held_why": {
+     "left_open_or_tape_end": 11
+    },
+    "entry_notional_mean": 1.001,
+    "capital_usd_s_per_rt": 31.3,
+    "fees_per_share_c": 2.356,
+    "capacity_sh_median": 581.0,
+    "capacity_sh_p25": 55.0,
+    "capacity_usd_median": 214.75,
+    "c_per_share_ci95": [
+     2.181,
+     2.841
+    ],
+    "usd_per_mh_ci95": [
+     0.26635,
+     0.45517
+    ]
+   },
+   "all": {
+    "rt": 1718,
+    "markets_traded": 120,
+    "markets": 198,
+    "market_hours": 328.36,
+    "shares": 3429.35,
+    "net_usd": 90.0416,
+    "c_per_share": 2.626,
+    "usd_per_rt": 0.05241,
+    "rt_per_mh": 5.232,
+    "usd_per_mh": 0.27421,
+    "win": 0.796,
+    "attempts": 1969,
+    "entry_miss": 251,
+    "maker_unfilled": 0,
+    "maker_fill_rate": 0.873,
+    "hold_s_mean": 31.6,
+    "hold_s_median": 30.1,
+    "occ_s_mean": 34.6,
+    "held_to_settle": 16,
+    "held_why": {
+     "left_open_or_tape_end": 15,
+     "exit_incomplete": 1
+    },
+    "entry_notional_mean": 0.992,
+    "capital_usd_s_per_rt": 31.0,
+    "fees_per_share_c": 2.432,
+    "capacity_sh_median": 664.0,
+    "capacity_sh_p25": 55.0,
+    "capacity_usd_median": 252.2
+   },
+   "per_day_H2": {
+    "S1_usd_day": 3.604,
+    "S1_ci95": [
+     2.663,
+     4.552
+    ],
+    "lane_usd_day": 17.3,
+    "lane_ci95": [
+     12.785,
+     21.848
+    ],
+    "lane_occupancy_per_market": 0.0686,
+    "lane_scale": 1.0,
+    "rt_per_day_S1": 71.19,
+    "rt_per_day_lane": 341.71
    }
   }
  }

@@ -94,6 +94,10 @@ def _run(job):
         ff = S.fair_own
     elif fmode == "stale":
         ff = S.fair_stale
+    elif fmode == "gate_intl":
+        ff = S.fair_gate_intl
+    elif fmode == "gate_kalshi":
+        ff = S.fair_gate_kalshi
     else:
         ff = S.fair_cross(_perm(seed))
     rts, st = [], {}

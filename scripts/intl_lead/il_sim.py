@@ -67,6 +67,9 @@ def prepare(data, settle, latmax=15.0):
                          and r["fair_spr"] <= MAX_SPR + EPS})
             frt = [x[0] for x in fr]
             frv = [x[1] for x in fr]
+            frsp = {(r["fair_t"], r["fair_yes"]): r["fair_spr"] for r in rows if r["fair_yes"] is not None}
+            frs = [frsp.get(x) for x in fr]
+            kr = sorted({r["kal"] for r in rows if r.get("kal")})
             okf = []
             for r in rows:
                 if not _sane(r):
@@ -90,7 +93,8 @@ def prepare(data, settle, latmax=15.0):
                  "t": [r["t"] for r in rows], "st": [r["state"] for r in rows],
                  "ok": [_sane(r) for r in rows], "vol": [r["vol"] for r in rows],
                  "yb": [r["bids"] for r in rows], "ya": [r["asks"] for r in rows],
-                 "frt": frt, "frv": frv, "_sv": {}}
+                 "frt": frt, "frv": frv, "frs": frs,
+                 "krt": [x[0] for x in kr], "krv": [(x[1], x[2]) for x in kr], "_sv": {}}
             mk.append(m)
     allt = sorted(t for m in mk for t, ok in zip(m["t"], m["ok"]) if ok)
     boundary = allt[len(allt) // 2] if allt else 0.0
@@ -194,6 +198,39 @@ def lookup(m, t):
     if j < 0 or t - m["frt"][j] > MAX_AGE:
         return None
     return m["frv"][j]
+
+
+def _gate(m, t, kalshi):
+    """The executor's in-play fair gate (descriptive): PMUS_LIVE_FAIR band from intl
+    (src/pmus_sports_live_fair.combine) as `_et_fair` accepts it: intl age <= 10 s and spread
+    <= 0.06; with Kalshi as the confirming source (age <= 15 s, spread <= 0.06), disagreement
+    <= 0.04; band hi - lo = 2 x (spread/2 + 0.005 + 0.001 x age + disagreement) <= 0.05."""
+    j = bisect.bisect_right(m["frt"], t) - 1
+    if j < 0:
+        return None
+    age = t - m["frt"][j]
+    spr = m["frs"][j]
+    if age > MAX_AGE or spr is None or spr > 0.06 + EPS:
+        return None
+    f = m["frv"][j]
+    dis = 0.0
+    if kalshi:
+        k = bisect.bisect_right(m["krt"], t) - 1
+        if k >= 0 and t - m["krt"][k] <= 15.0 and m["krv"][k][1] <= 0.06 + EPS:
+            dis = abs(m["krv"][k][0] - f)
+            if dis > 0.04 + EPS:
+                return None
+    if 2 * (spr / 2 + 0.005 + 0.001 * age + dis) > 0.05 + EPS:
+        return None
+    return f
+
+
+def fair_gate_intl(m, t):
+    return _gate(m, t, False)
+
+
+def fair_gate_kalshi(m, t):
+    return _gate(m, t, True)
 
 
 def fair_own(m, t):

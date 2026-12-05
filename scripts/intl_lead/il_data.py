@@ -42,8 +42,12 @@ def _row_xv(d, slug):
         fair, fair_t, spr = (ib + ia) / 2, ti, ia - ib
     bids = G._ladder(d.get("ub3") or ([[d.get("ub"), d.get("ubq")]] if d.get("ubq") else []), True)
     asks = G._ladder(d.get("ua3") or ([[d.get("ua"), d.get("uaq")]] if d.get("uaq") else []), False)
+    kb, ka, tk = _f(d.get("kb")), _f(d.get("ka")), _f(d.get("tk"))
+    kal = None
+    if kb is not None and ka is not None and tk is not None and 0 < kb < ka < 1 and tk <= t:
+        kal = (tk, (kb + ka) / 2, ka - kb)   # Kalshi YES quote (tri tapes only), receive time <= t
     return {"t": t, "state": d.get("us"), "fair_yes": fair, "fair_t": fair_t, "fair_spr": spr,
-            "bids": bids, "asks": asks, "vol": _f(d.get("ush"))}
+            "bids": bids, "asks": asks, "vol": _f(d.get("ush")), "kal": kal}
 
 
 def _xv_lines(lines, slugfn):

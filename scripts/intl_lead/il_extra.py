@@ -40,13 +40,23 @@ def main(settle_fn, out_fn, procs=4):
         "TT Q50": dict(TT, Q=50.0), "TT Q100": dict(TT, Q=100.0),
         "TT Q10 fee 0.095": dict(TT, Q=10.0, fee=0.095), "TT Q10 L5": dict(TT, Q=10.0, Lp=5.0, Lc=5.0),
         "TT 30 s fixed (no dynamic exit)": dict(TT, H=30),
+        # the executor's own in-play fair gate (src/pmus_sports_live_fair.combine as _et_fair accepts it)
+        "ENGINE default, executor fair gate (intl only)": (EN, "gate_intl"),
+        "ENGINE default, executor fair gate (intl + Kalshi confirm)": (EN, "gate_kalshi"),
+        "ENGINE THR_US 0.02 + MIN_RT off + MAX_USD 2, executor fair gate (intl only)":
+            (dict(EN, thr_us=0.02, min_rt=-1.0, max_usd=2.0), "gate_intl"),
+        "ENGINE THR_US 0.02 + MIN_RT off + MAX_USD 2, executor fair gate (intl + Kalshi)":
+            (dict(EN, thr_us=0.02, min_rt=-1.0, max_usd=2.0), "gate_kalshi"),
+        "TT Q2, executor fair gate (intl only)": (TT, "gate_intl"),
+        "TT Q2, executor fair gate (intl + Kalshi)": (TT, "gate_kalshi"),
     }
     names = list(jobs)
-    out = E.run_many([(jobs[k], "own", 0) for k in names], procs)
+    jobs = {k: (v if isinstance(v, tuple) else (v, "own")) for k, v in jobs.items()}
+    out = E.run_many([(jobs[k][0], jobs[k][1], 0) for k in names], procs)
     res = {"label": E.LABEL + "; DESCRIPTIVE, not pre-registered", "rows": {}}
     for k, (rts, st) in zip(names, out):
         h2 = E.summarize(rts, st, half="H2")
-        res["rows"][k] = {"cfg": jobs[k], "H1": E.summarize(rts, st, half="H1", ci=False), "H2": h2,
+        res["rows"][k] = {"cfg": jobs[k][0], "fair": jobs[k][1], "H1": E.summarize(rts, st, half="H1", ci=False), "H2": h2,
                           "all": E.summarize(rts, st, ci=False),
                           "per_day_H2": E.per_day(h2, E.occupancy(st, rts, "H2"))}
         print(k, h2["rt"], h2["c_per_share"], h2.get("c_per_share_ci95"), h2["usd_per_mh"],
