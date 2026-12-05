@@ -109,3 +109,22 @@ That took 9 GETs in 5.1 s. Together with the 2 BTC windows that is 54 markets, u
    Without the tape, the reward-share questions cannot be answered beyond the bounds above.
 
 Until reward-adjusted settled replay is positive on recorded data, sports stays research-only.
+
+## Recorder add-on: cost and disk check (19:52Z, 1 h 52 min after the 18:00Z deploy)
+
+This was measured with `get-service-metrics` (2 h, 300 s samples) and the recorder's own `raw_retention` and `PMUS_WS_STATUS` rows. Service `71b6ea99`, deployment `76f8b360`, commit `0c1b0e44e`.
+
+| Item | Measured | Pre-declared limit | Verdict |
+|---|---|---|---|
+| CPU | mean **0.160 vCPU** (min 0.064, max 0.235) | | |
+| Memory | mean **0.67 GB** (max 2.82 at boot). The restart cleared the old process's resident memory, so it will grow back toward the baseline. | | |
+| Errors / crash-loop | **0** (`counts.error 0`, `starved_reconnects 0`); one deployment, SUCCESS; stream connected, 55 markets subscribed | errors or crash-loop → rollback | pass |
+| **Raw tape budget** | The deploy **raised the budget from 12 GiB to 20 GiB** (`budget_bytes` 12,884,901,888 → 21,474,836,480 at boot), with 12.74 GB kept at boot | | |
+| Disk | 32.11 → **33.89 GB**, about **0.92 GB/h**. This is the tape filling the new 8.7 GB of budget; the hourly sweep deletes nothing until it is full. Before the add-on, disk was flat at 32.15 GB for 24 h, with the tape at its 12 GiB budget. | projected > 45 GB → rollback | **pass**: plateau ≈ 32.1 + 8.7 ≈ **40.9 GB**, reached about 03:30Z, assuming non-raw files stay flat |
+| Raw tape rate | about **0.92 GB/h** with the add-on, against about 0.20 GB/h before (12.67 GB over 63 hourly parts) | | |
+| BTC tape retention at 20 GiB | about **23 h** of all tape (BTC and sports share the hourly parts), down from about 63 h | | tradeoff noted, not a rollback criterion |
+| Incremental monthly cost | Memory (0.67 − 2.55) × $10 = −$18.8, which is a post-restart artefact; conservatively, at the boot maximum 2.82 GB, +$2.7. CPU (0.160 − 0.079) × $20 = **+$1.6**. Extra volume 8.7 GB × $0.15 = **+$1.3**. **Conservative total ≈ +$5.6/month.** | > $40/month → rollback | **pass** |
+
+**Decision: no rollback.** `PMUS_WS_ADDON_LEAGUES` stays set.
+
+A re-check at 23:30Z confirms the disk plateau and the memory regrowth. If disk is still rising after the tape reaches 20 GiB, the growth is non-raw and will be investigated; rollback applies only above 45 GB.

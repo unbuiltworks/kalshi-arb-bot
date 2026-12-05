@@ -28,7 +28,7 @@ Report: `reports/l5_btc5m_dynamic_execution_audit_v2_20261205.md`. Evidence: `re
   - It beats 98.7% of random shallower drops (grid 5/7/10/15 fixed in advance). Both current halves agree in sign; the early sample (8 fills) disagrees. Grade: moderate. 7 tests.
 - **Totals.** Guard + cutoff + depth cap ≈ +$0.0056/window in replay, about $1.6/day. BTC5m maker edge is zero. The profit search moves to edge inputs: queue-position fill-time fair value is being measured (sports tape: level-emptying fills −3.3 c vs +1.7 c), then reward-eligible markets.
 - **Sports blocker (agent, final).** −$62.34 settled on 244 markets, almost all from imbalance-creating fills (OPEN −$42.63, EXTEND −$16.16). No tested rule survives volume-calibrated controls (RC+OS2 rejected). Report: `reports/pmus_sports_economic_blocker_20261205.md`.
-- **Recorder cost check (19:45Z).**
+- **Recorder cost check (19:45Z; scheduled follow-up 19:52Z with the pre-declared rule).** The deploy raised the raw tape budget from 12 to 20 GiB. Disk growth of about 0.92 GB/h is that budget filling: plateau about 40.9 GB around 03:30Z, under 45 GB. Conservative incremental cost about +$5.6/month. 0 errors. BTC tape retention drops from about 63 h to about 23 h. **No rollback.** Details: `reports/pmus_sports_recorder_rewards_20261205.md`. Earlier reading:
   - CPU avg 0.13 vCPU; memory avg 1.5 GB (3 h); disk 33.7 GB; 0 errors; about $23/month. Within limits, so no rollback.
   - Disk has grown about 0.9 GB/h since the 18:00Z add-on deploy, after being flat at about 32.15 GB for the previous 24 h. Raw tapes are swept at 12 GiB, so the growth is likely non-raw output.
   - Projected to reach 45 GB around 08:00Z; re-check scheduled for 23:30Z.
