@@ -456,6 +456,8 @@ def build_window(mk: str, d: Dict[str, Any], gw: Gateway, mws_pnl, live_settled,
     stepped_cancel_ids = set()
     prev_t = 0.0
     per_oid_reported = collections.defaultdict(lambda: ZERO)
+    per_oid_cost = collections.defaultdict(lambda: ZERO)
+    per_oid_side: Dict[str, str] = {}
     opening_idx = None
     for i, b in enumerate(steps):
         t = fl(b.get("t_in_window_s")) or 0.0
@@ -483,6 +485,8 @@ def build_window(mk: str, d: Dict[str, Any], gw: Gateway, mws_pnl, live_settled,
                 notes.append("BAD_FILL_ENTRY")
                 continue
             per_oid_reported[oid] += q
+            per_oid_cost[oid] += q * px
+            per_oid_side[oid] = side
             vo = vorders.get(oid)
             t_v, src = None, "STEP_REPORTED"
             if vo and vo["t_last"] is not None and vo["state"] == \
@@ -559,26 +563,81 @@ def build_window(mk: str, d: Dict[str, Any], gw: Gateway, mws_pnl, live_settled,
     # (a) STEP fills
     s_q = {s: inv[s][0] for s in inv}
     s_c = {s: inv[s][1] for s in inv}
-    # (b) venue-confirmed SESSION_REPORT orders
+    # (b) venue-confirmed SESSION_REPORT orders at venue avgPx
+    a_q = {"UP": ZERO, "DOWN": ZERO}
+    a_c = {"UP": ZERO, "DOWN": ZERO}
+    # (c) primary: venue-confirmed filled qty per order; cost at the STEP-
+    # reported fill price(s) for the qty the STEPs reported, venue avgPx for
+    # any remainder (fills that landed after the last STEP).
     v_q = {"UP": ZERO, "DOWN": ZERO}
     v_c = {"UP": ZERO, "DOWN": ZERO}
-    for o in vorders.values():
-        if o["filled"] > 0 and o["side"] in v_q and o["fill_px"] is not None:
+    late = []  # (side, qty, px, oid, t_last) not reported by any STEP
+    n_px_diff = 0
+    for oid, o in vorders.items():
+        if o["filled"] <= 0 or o["side"] not in v_q:
+            continue
+        if o["fill_px"] is not None:
+            a_q[o["side"]] += o["filled"]
+            a_c[o["side"]] += o["filled"] * o["fill_px"]
+        sq = per_oid_reported.get(oid, ZERO)
+        sc = per_oid_cost.get(oid, ZERO)
+        if sq > 0 and o["fill_px"] is not None and abs(sc / sq - o["fill_px"]) > D("0.000001"):
+            n_px_diff += 1
+        if sq >= o["filled"]:
+            if sq > o["filled"]:
+                notes.append("STEP_FILLS_EXCEED_VENUE_FILLED_QTY")
+            v_q[o["side"]] += sq
+            v_c[o["side"]] += sc
+        else:
+            rem = o["filled"] - sq
+            px = o["fill_px"] if o["fill_px"] is not None else o["price"]
             v_q[o["side"]] += o["filled"]
-            v_c[o["side"]] += o["filled"] * o["fill_px"]
+            v_c[o["side"]] += sc + rem * px
+            late.append((o["side"], rem, px, oid, o["t_last"]))
+    for oid, sq in per_oid_reported.items():
+        if oid not in vorders:
+            notes.append("STEP_FILL_ORDER_NOT_IN_REPORT")
+            s_ = per_oid_side[oid]
+            v_q[s_] += sq
+            v_c[s_] += per_oid_cost[oid]
+    if n_px_diff:
+        notes.append(f"STEP_FILL_PX_NE_VENUE_AVGPX:{n_px_diff}")
     ours = (rep.get("reconcile") or {}).get("ours") or {}
     l_q = {s: dd((ours.get(s) or {}).get("qty")) for s in ("UP", "DOWN")}
     l_c = {s: dd((ours.get(s) or {}).get("cost")) for s in ("UP", "DOWN")}
     inv_match = all(s_q[s] == v_q[s] and abs(s_c[s] - v_c[s]) <= TOL
                     for s in s_q)
-    R["out_inventory_steps_eq_venue_orders"] = inv_match
-    if not inv_match:
-        notes.append("STEP_FILLS_NE_VENUE_ORDERS")
+    R["out_inventory_steps_eq_final"] = inv_match
+    R["out_n_late_fills_after_last_step"] = len(late)
+    R["out_late_fill_qty"] = r6(sum((x[1] for x in late), ZERO))
+    if late:
+        notes.append("FILLS_AFTER_LAST_STEP")
     lane_inv_match = all(l_q[s] is not None and l_q[s] == v_q[s]
                          and abs((l_c[s] or ZERO) - v_c[s]) <= TOL for s in s_q)
-    R["out_inventory_venue_orders_eq_lane_reconcile"] = lane_inv_match
+    R["out_inventory_final_eq_lane_reconcile"] = lane_inv_match
     if not lane_inv_match:
-        notes.append("VENUE_ORDERS_NE_LANE_RECONCILE")
+        notes.append("FINAL_INVENTORY_NE_LANE_RECONCILE")
+    if late:
+        # synthetic last row so the payoff path includes post-STEP fills
+        tl = max([step_rows[-1]["t"] if step_rows else 0.0] +
+                 [x[4] for x in late if x[4] is not None])
+        cost = v_c["UP"] + v_c["DOWN"]
+        pu, pd = v_q["UP"] - cost, v_q["DOWN"] - cost
+        last = dict(step_rows[-1]) if step_rows else {}
+        last.update({"step": len(step_rows), "t": tl, "utc": None,
+                     "action": None, "why": "SYNTHETIC_VENUE_FINAL",
+                     "q_up": v_q["UP"], "cost_up": v_c["UP"],
+                     "q_down": v_q["DOWN"], "cost_down": v_c["DOWN"],
+                     "payoff_up": pu, "payoff_down": pd, "min_payoff": min(pu, pd),
+                     "win_win": min(pu, pd) >= 0, "placed": "[]",
+                     "fills": json.dumps([[x[0], str(x[1]), str(x[2]), x[3]]
+                                          for x in late]),
+                     "cancelled": "[]"})
+        nb = dict(last["_bk"])
+        nb.update(bid=None, ask=None)
+        last["_bk"] = nb
+        last.update(bid=None, ask=None, up_mid=None, p_up=None, p_reason=None)
+        step_rows.append(last)
 
     def settle_of(q, c):
         if up_won is None:
@@ -587,10 +646,10 @@ def build_window(mk: str, d: Dict[str, Any], gw: Gateway, mws_pnl, live_settled,
 
     pnl_steps = settle_of(s_q, s_c)
     pnl_venue = settle_of(v_q, v_c)
-    # primary: venue-confirmed orders (authoritative final inventory); the
-    # STEP version is identical whenever out_inventory_steps_eq_venue_orders.
+    pnl_avgpx = settle_of(a_q, a_c)
     R["out_settled_pnl"] = r6(pnl_venue)
-    R["out_settled_pnl_from_steps"] = r6(pnl_steps)
+    R["out_settled_pnl_from_steps_only"] = r6(pnl_steps)
+    R["out_settled_pnl_venue_avgpx"] = r6(pnl_avgpx)
     lane_vals: List[Tuple[str, D]] = []
     for v in mws_pnl.get(mk, []):
         lane_vals.append(("MIDWINDOW_SETTLEMENT", v))
@@ -603,9 +662,11 @@ def build_window(mk: str, d: Dict[str, Any], gw: Gateway, mws_pnl, live_settled,
     for src, v in metrics.get(mk, []):
         lane_vals.append((f"metrics:{src}", v))
     ls = live_settled.get(mk)
-    if ls and dd(ls.get("settlement_pnl")) is not None:
-        lane_vals.append(("L5_LIVE_SETTLED", dd(ls["settlement_pnl"])))
-    bs = ((rep.get("by_strategy") or {}).get("STRADDLE") or {})
+    # L5_LIVE_SETTLED (account service) books the venue-NETTED position
+    # (matched pairs read as zero there) -- reported, never reconciled against.
+    R["out_account_service_settled_pnl_NETTED"] = r6(ls.get("settlement_pnl")) \
+        if ls else None
+    bs =((rep.get("by_strategy") or {}).get("STRADDLE") or {})
     if up_won is not None and bs:
         pv = dd(bs.get("payoff_if_up_usd" if up_won else "payoff_if_down_usd"))
         if pv is not None:
@@ -613,7 +674,7 @@ def build_window(mk: str, d: Dict[str, Any], gw: Gateway, mws_pnl, live_settled,
     primary = None
     for pref in ("MIDWINDOW_SETTLEMENT", "SESSION_REPORT.settlement",
                  "SESSION_REPORT.settled_net_usd", "metrics:",
-                 "SESSION_REPORT.by_strategy.payoff_if_winner", "L5_LIVE_SETTLED"):
+                 "SESSION_REPORT.by_strategy.payoff_if_winner"):
         for src, v in lane_vals:
             if src.startswith(pref):
                 primary = (src, v)
@@ -1016,9 +1077,16 @@ def column_dict(cols: List[str]) -> Dict[str, Dict[str, str]]:
         "out_up_won": "gateway outcomePrices ['1','0'] -> True",
         "out_btc_move": "gateway settlementPrice - priceToBeat",
         "out_settled_pnl": "recomputed: qty(winning side) - total cost - venue "
-        "fees, from venue-confirmed SESSION_REPORT orders (filled_qty x avgPx; "
-        "DOWN px = 1 - avgPx)",
-        "out_settled_pnl_from_steps": "same arithmetic from STEP fills",
+        "fees. Qty = venue-confirmed filled_qty per order (SESSION_REPORT); "
+        "cost = STEP-reported fill price for STEP-reported qty, venue avgPx "
+        "(DOWN px = 1 - avgPx) for fills that landed after the last STEP",
+        "out_settled_pnl_from_steps_only": "same arithmetic from STEP fills only "
+        "(misses fills after the last STEP)",
+        "out_settled_pnl_venue_avgpx": "same arithmetic with every order at "
+        "venue avgPx",
+        "out_account_service_settled_pnl_NETTED": "L5_LIVE_SETTLED "
+        "settlement_pnl from the account service: venue-NETTED position only "
+        "(matched pairs read as zero) -- not comparable, never reconciled",
         "out_lane_settled_pnl": "lane-reported settled P&L (priority: "
         "MIDWINDOW_SETTLEMENT, SESSION_REPORT settlement, metrics JSON, "
         "by_strategy payoff of winner, L5_LIVE_SETTLED)",
@@ -1197,15 +1265,15 @@ def main(argv=None) -> int:
         },
         "settled_mismatches": [
             {"slug": r["id_slug"], "recomputed": r["out_settled_pnl"],
-             "from_steps": r["out_settled_pnl_from_steps"],
+             "from_steps_only": r["out_settled_pnl_from_steps_only"], "venue_avgpx": r["out_settled_pnl_venue_avgpx"], "lane": r["out_lane_settled_pnl"],
              "detail": r["out_settled_mismatch_detail"]}
             for r in rows if r["out_settled_mismatch"]],
         "inventory_mismatches": [
             {"slug": r["id_slug"],
-             "steps_eq_venue": r["out_inventory_steps_eq_venue_orders"],
-             "venue_eq_lane_reconcile": r["out_inventory_venue_orders_eq_lane_reconcile"]}
-            for r in rows if not (r["out_inventory_steps_eq_venue_orders"]
-                                  and r["out_inventory_venue_orders_eq_lane_reconcile"])],
+             "steps_eq_final": r["out_inventory_steps_eq_final"],
+             "final_eq_lane_reconcile": r["out_inventory_final_eq_lane_reconcile"]}
+            for r in rows if not (r["out_inventory_steps_eq_final"]
+                                  and r["out_inventory_final_eq_lane_reconcile"])],
         "window_notes": allnotes,
         "excluded": [{"slug": m, "reason": why, "n_steps": n}
                      for m, why, n in excluded],
