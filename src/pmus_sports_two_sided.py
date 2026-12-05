@@ -2426,6 +2426,68 @@ EDGE_TAKER_CFG = {
 }
 EDGE_TAKER_US = ("nba", "nfl", "nhl", "mlb", "cfb", "cbb", "wnba")
 EDGE_TAKER_TENNIS = ("atp", "wta", "itfme", "itfwo")
+# EDGE TAKER RELEASE-CANDIDATE CORRECTIONS (5 Dec 2026; each DEFAULT OFF, so
+# the executor is unchanged unless set; reports/
+# l5_edge_taker_live_authorization_package_20261205.md):
+# PMUS_EDGE_TAKER_EXACT_DECISION_FEE=1: the entry edge and the expected
+#   round trip use the UNROUNDED taker fee per contract (theta p (1 - p)).
+#   At a venue-minimum size the banker's-rounded charge is often $0.00, which
+#   would let the frozen 3c / 2c thresholds admit trades the replayed rule
+#   (Q ~ 2, where rounding ~ exact) never took. Accounting still uses the
+#   rounded per-order charge. Never loosens the rule.
+EDGE_TAKER_EXACT_DECISION_FEE = os.getenv(
+    "PMUS_EDGE_TAKER_EXACT_DECISION_FEE", "0").strip() == "1"
+# PMUS_EDGE_TAKER_STRICT_RISK=1: the cumulative stop reserves, for the NEXT
+#   entry, max_usd PLUS a conservative entry fee (theta_cons x max_usd +
+#   half a cent, rounded up to the cent; theta_cons =
+#   PMUS_EDGE_TAKER_FEE_THETA_CONS, default 0.11 = the market's published
+#   app coefficient, above the 0.0695 API schedule), and counts every
+#   still-held taker position in ANY market at that worst case (entry cost
+#   + fee: an exit that never fills settles at $0). A taker position that
+#   disappears without a SELL fill of ours (settled, redeemed, or reduced
+#   outside the taker) latches new entries off until the owner reconciles.
+EDGE_TAKER_STRICT_RISK = os.getenv(
+    "PMUS_EDGE_TAKER_STRICT_RISK", "0").strip() == "1"
+EDGE_TAKER_FEE_THETA_CONS = _env_d("PMUS_EDGE_TAKER_FEE_THETA_CONS", "0.11")
+# PMUS_EDGE_TAKER_DEPTH_MATCH=1: the displayed size that bounds the entry is
+#   used only when the (cached) depth read shows the SAME touch as this
+#   pass's bid/ask; otherwise the entry is declined (depth_touch_mismatch).
+EDGE_TAKER_DEPTH_MATCH = os.getenv(
+    "PMUS_EDGE_TAKER_DEPTH_MATCH", "0").strip() == "1"
+
+
+def edge_taker_fee_reserve(notional: Any) -> D:
+    """Conservative entry fee for a taker BUY of `notional` dollars: theta
+    p (1 - p) q <= theta x notional for q = notional / p, plus the venue's
+    half-cent rounding, rounded UP to the cent."""
+    n = max(D(0), D(str(notional)))
+    return (EDGE_TAKER_FEE_THETA_CONS * n + D("0.005")).quantize(
+        D("0.01"), rounding=ROUND_CEILING)
+
+
+def edge_taker_config_check() -> Dict[str, Any]:
+    """PURE (module flags only): why PMUS_EDGE_TAKER could never trade as
+    configured (None = it can). Logged at boot (EDGE_TAKER_CONFIG) for the
+    preflight; it changes nothing."""
+    why = []
+    if EDGE_TAKER:
+        if not ALLOW_TAKER:
+            why.append("PMUS_TWO_SIDED_ALLOW_TAKER_not_1")
+        if not BEST_BID_MODE:
+            why.append("PMUS_BEST_BID_MODE_not_1:taker_pass_never_runs")
+        if not LIVE_FAIR:
+            why.append("PMUS_LIVE_FAIR_not_1:intl_fair_has_no_age")
+    return {"inert": why or None, "taker": EDGE_TAKER,
+            "allow_taker": ALLOW_TAKER, "taker_only": EDGE_TAKER_ONLY,
+            "best_bid_mode": BEST_BID_MODE, "live_fair": LIVE_FAIR,
+            "exact_decision_fee": EDGE_TAKER_EXACT_DECISION_FEE,
+            "strict_risk": EDGE_TAKER_STRICT_RISK,
+            "fee_theta_cons": str(EDGE_TAKER_FEE_THETA_CONS),
+            "depth_match": EDGE_TAKER_DEPTH_MATCH,
+            "max_trades": EDGE_TAKER_MAX_TRADES,
+            "rt_loss_stop": str(EDGE_TAKER_RT_LOSS_STOP),
+            "cum_loss_stop": str(EDGE_TAKER_CUM_LOSS_STOP),
+            "cfg": {k: str(v) for k, v in EDGE_TAKER_CFG.items()}}
 
 
 def _bb_pos_dec(raw: Optional[str]) -> Optional[D]:
@@ -9124,6 +9186,20 @@ class Engine:
             log("place_refused_safety_latch", slug=slug, side=side, px=px,
                 qty=qty, stage=stage, why=lt.get("why"), id=lt.get("id"))
             return
+        if EDGE_TAKER and EDGE_TAKER_ONLY and \
+                not str(stage or "").startswith("edge_taker_"):
+            # PMUS_EDGE_TAKER_ONLY is a TAKER-ONLY campaign: only the
+            # taker's own two legs may leave this process. The switch was
+            # checked only inside the best-bid pass, so other quoting paths
+            # (RN1 ladder / trading-led openings, completions, recovery)
+            # could still send (LIVE 2026-12-03 aec-nba-min-lac: rn1_open
+            # bids and a 0.4 YES fill during a taker window, after which
+            # the taker saw position_open for the rest of the window).
+            log("place_refused_taker_only", slug=slug, side=side, px=px,
+                qty=qty, stage=stage, action=action,
+                label="PMUS_EDGE_TAKER_ONLY: only edge_taker_* orders are "
+                      "sent; nothing was sent")
+            return
         if self.book_load_failed():
             self.log_book_load_failed(at="place", slug=slug, side=side,
                                       stage=stage)
@@ -14561,6 +14637,19 @@ class Engine:
             return D(0)
         return sum(FEES.taker_fee_order([(px, q)]), D(0)) / q
 
+    @classmethod
+    def _et_dec_fee_pc(cls, px: D, q: D) -> D:
+        """The fee per contract the ENTRY DECISION uses: the venue's
+        rounded per-order charge (default), or with
+        PMUS_EDGE_TAKER_EXACT_DECISION_FEE the unrounded theta p (1 - p),
+        so a small order whose charge rounds to $0.00 is judged exactly as
+        the replayed rule judged it."""
+        if EDGE_TAKER_EXACT_DECISION_FEE:
+            from src import pmus_fees as FEES
+            return FEES.taker_fee(D(str(px)), D(1), cents=False) \
+                if q > 0 else D(0)
+        return cls._et_fee_pc(px, q)
+
     def _et_log(self, slug: str, st: Mapping[str, Any], status: str,
                 **kw: Any) -> None:
         log("TAKER_TRADE", slug=slug, status=status,
@@ -14587,11 +14676,47 @@ class Engine:
                 label="new taker entries halted; exits continue; "
                       "cleared only by the owner")
 
+    @staticmethod
+    def _et_reserve() -> D:
+        """The NEXT entry's worst case: max_usd (default), plus a
+        conservative entry fee with PMUS_EDGE_TAKER_STRICT_RISK."""
+        m = D(str(EDGE_TAKER_CFG["max_usd"]))
+        if EDGE_TAKER_STRICT_RISK:
+            return m + edge_taker_fee_reserve(m)
+        return m
+
+    def _et_open_worst(self) -> D:
+        """Worst case of every taker position still held or in flight, in
+        any market: its cost plus a conservative entry fee (an exit that
+        never fills settles at $0)."""
+        out = D(0)
+        for m_ in (self.b.d.get("markets") or {}).values():
+            st_ = (m_ or {}).get("edge_taker") if isinstance(
+                m_, Mapping) else None
+            if not st_ or st_.get("state") not in ("entry", "open",
+                                                   "exiting"):
+                continue
+            c_ = D(str(st_.get("qty") or 0)) * \
+                D(str(st_.get("entry_px") or 0))
+            out += c_ + edge_taker_fee_reserve(c_)
+        return out
+
+    def _et_open_room_ok(self, tot: Mapping[str, Any]) -> bool:
+        """PMUS_EDGE_TAKER_STRICT_RISK: realized taker net minus every
+        held taker position's worst case minus the next entry's worst case
+        stays above -CUM_LOSS_STOP (declines; never latches, since a held
+        position may still exit). Always True with the flag off."""
+        if not EDGE_TAKER_STRICT_RISK:
+            return True
+        net = D(str(tot.get("net") or 0))
+        return net - self._et_open_worst() - self._et_reserve() > \
+            -EDGE_TAKER_CUM_LOSS_STOP
+
     def _et_cum_check(self, tot: Dict[str, Any]) -> bool:
         """True while one more worst-case trade keeps cumulative taker net
         above -CUM_LOSS_STOP; otherwise latches the halt."""
         net = D(str(tot.get("net") or 0))
-        if net - D(str(EDGE_TAKER_CFG["max_usd"])) <= \
+        if net - self._et_reserve() <= \
                 -EDGE_TAKER_CUM_LOSS_STOP:
             self._et_halt(tot, "cumulative_loss:%s" % net.quantize(
                 D("0.0001")))
@@ -14657,6 +14782,9 @@ class Engine:
                                           "venue's cash rows reconcile")
             if got > 0:
                 tot["net"] = str(D(str(tot.get("net") or 0)) + net)
+                # DURABLE at once: the cumulative stop must survive a crash
+                # or redeploy between this fill and the next periodic save
+                self.b.save()
             rem = q - max(D(0), got)
             if rem <= D("0.005"):
                 st["state"] = "done"
@@ -14673,6 +14801,17 @@ class Engine:
             q = min(D(str(st["qty"])), pos[h])
             if q <= 0:
                 st["state"] = "done"
+                if EDGE_TAKER_STRICT_RISK:
+                    # the held taker position is gone WITHOUT a SELL fill of
+                    # ours (settled / redeemed / reduced elsewhere): its P&L
+                    # is not in the taker's cumulative net, so new entries
+                    # stop until the owner reconciles it
+                    self._et_halt(tot, "position_left_without_exit:%s" %
+                                  slug)
+                    self._et_log(slug, st, "position_left_without_exit",
+                                 label2="reconcile against venue settlement "
+                                        "and cash rows before clearing")
+                    self.b.save()
                 return False
             sell = bid if h == "YES" else ONE - ask    # what selling gets
             rem = None if fr is None else \
@@ -14747,6 +14886,8 @@ class Engine:
                 EDGE_TAKER_MAX_TRADES else
                 ("halt:%s" % tot.get("halt")) if tot.get("halt") else
                 "cumulative_loss_room" if not self._et_cum_check(tot) else
+                "cumulative_loss_room_open" if not
+                self._et_open_room_ok(tot) else
                 "position_open" if (pos["YES"] != 0 or pos["NO"] != 0) else
                 None)
         if why0 is not None:
@@ -14772,7 +14913,7 @@ class Engine:
                          D("0.01"), rounding=ROUND_DOWN)
             if q0 <= 0:
                 continue
-            fee = self._et_fee_pc(ax, q0)
+            fee = self._et_dec_fee_pc(ax, q0)
             e = f - ax - fee                       # gross edge after fee
             # EXPECTED ROUND TRIP (executable exit leg): the side's BID
             # moves by catchup x (fair - mid) (signal: 30 s slope 0.85,
@@ -14781,7 +14922,7 @@ class Engine:
             mid = (ax + bx) / 2
             xb = min(ONE - D("0.01"), bx + c["catchup"] * (f - mid) -
                      c["slip"])
-            xfee = self._et_fee_pc(xb, q0) if xb > 0 else D(0)
+            xfee = self._et_dec_fee_pc(xb, q0) if xb > 0 else D(0)
             rt = xb - ax - fee - xfee
             if best is None or rt > best[6]:
                 best = (side, e, ax, fee, q0, f, rt, xb, xfee)
@@ -14821,6 +14962,22 @@ class Engine:
         dep = None
         try:
             d_ = self.v.top_depth(slug)
+            if d_ and EDGE_TAKER_DEPTH_MATCH and (
+                    D(str(d_["bid"])) != bid or D(str(d_["ask"])) != ask):
+                # the (cached) depth read is of ANOTHER touch: its sizes do
+                # not bound this order or its exit. Logged directly (the
+                # candidate log already spent this pass's key on the
+                # round_trip_ok line), once per distinct mismatch
+                sig_ = (str(bid), str(ask), str(d_["bid"]), str(d_["ask"]))
+                dm_ = self.__dict__.setdefault("_et_dm", {})
+                if dm_.get(slug) != sig_:
+                    dm_[slug] = sig_
+                    log("TAKER_DEPTH_MISMATCH", slug=slug, side=side,
+                        bid=sig_[0], ask=sig_[1], depth_bid=sig_[2],
+                        depth_ask=sig_[3],
+                        label="entry declined: the depth read is of "
+                              "another touch (PMUS_EDGE_TAKER_DEPTH_MATCH)")
+                d_ = None
             if d_:
                 # displayed size to ENTER (the side's ask) and to EXIT
                 # (the side's bid): the smaller bounds the trade
@@ -14842,6 +14999,7 @@ class Engine:
         t0 = time.time()
         st = {"state": "entry", "side": side, "entry_px": str(ax),
               "qty": str(q), "edge": str(e), "fee_pc": str(fee),
+              "fee_pc_charged": str(self._et_fee_pc(ax, q)),
               "round_trip_pc": str(rt), "exp_exit_bid": str(xb),
               "exit_fee_pc": str(xfee),
               "thr": str(thr), "fair_p": str(f),
@@ -23856,6 +24014,16 @@ class Engine:
                 unpaired_value=_bc["unpaired_value"],
                 label="acting-brain configuration check; a downgraded "
                       "class is computed and logged, not executed")
+        if EDGE_TAKER or EDGE_TAKER_ONLY:
+            # preflight evidence: the taker's effective switches and its
+            # PERSISTED counters / latch (never reset by a restart)
+            _tot = dict(self.b.d.get("edge_taker") or {})
+            log("EDGE_TAKER_CONFIG", **edge_taker_config_check(),
+                persisted={k: _tot.get(k) for k in ("trades", "net", "halt",
+                                                    "halt_t")},
+                open_worst_usd=str(self._et_open_worst()),
+                label="edge-taker configuration and persisted state at "
+                      "boot; inert != null means it can never trade")
         log("boot", rn1=({"on": True, **RN1.cfg()} if RN1.ON else {"on": False}),
             crypto=({"on": True, **CR.cfg(), "arm": CR.arm_state(time.time()),
                      "combined_max_exposure_usd": CR.combined_cap()}
