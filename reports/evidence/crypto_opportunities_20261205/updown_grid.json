@@ -1,0 +1,293 @@
+{
+ "t": "2026-12-05T19:24:22.054328+00:00",
+ "probes": {
+  "cpc-btc-updown-5m-2026-12-05-1910z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": "43316.98",
+   "settle": "43329.96",
+   "outcomePrices": "[\"1\",\"0\"]"
+  },
+  "cpc-btc-updown-5m-2026-12-05-1920z": {
+   "exists": true,
+   "closed": false,
+   "fee": 0.11,
+   "ptb": "43232.48",
+   "settle": null,
+   "outcomePrices": "[\"0.0100\"]"
+  },
+  "cpc-btc-updown-5m-2026-12-05-1925z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": null,
+   "settle": null,
+   "outcomePrices": "[\"0\",\"0\"]"
+  },
+  "cpc-btc-updown-15m-2026-12-05-1845z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": "43356.41",
+   "settle": "43524.14",
+   "outcomePrices": "[\"1\",\"0\"]"
+  },
+  "cpc-btc-updown-15m-2026-12-05-1915z": {
+   "exists": true,
+   "closed": false,
+   "fee": 0.11,
+   "ptb": "43329.96",
+   "settle": null,
+   "outcomePrices": "[\"0.0600\",\"0.95\"]"
+  },
+  "cpc-btc-updown-15m-2026-12-05-1930z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": null,
+   "settle": null,
+   "outcomePrices": "[\"0\",\"0\"]"
+  },
+  "cpc-btc-updown-1h-2026-12-05-1700z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": "43292.41",
+   "settle": "44318.75",
+   "outcomePrices": "[\"1\",\"0\"]"
+  },
+  "cpc-btc-updown-1h-2026-12-05-1900z": {
+   "exists": true,
+   "closed": false,
+   "fee": 0.11,
+   "ptb": "43524.14",
+   "settle": null,
+   "outcomePrices": "[\"0.1800\",\"0.84\"]"
+  },
+  "cpc-btc-updown-1h-2026-12-05-2000z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": null,
+   "settle": null,
+   "outcomePrices": "[\"0\",\"0\"]"
+  },
+  "cpceth-eth-updown-5m-2026-12-05-1910z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": "1325.85",
+   "settle": "1325.44",
+   "outcomePrices": "[\"0\",\"1\"]"
+  },
+  "cpceth-eth-updown-5m-2026-12-05-1920z": {
+   "exists": true,
+   "closed": false,
+   "fee": 0.11,
+   "ptb": "1322.43",
+   "settle": null,
+   "outcomePrices": "[\"0.0100\"]"
+  },
+  "cpceth-eth-updown-5m-2026-12-05-1925z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": null,
+   "settle": null,
+   "outcomePrices": "[\"0\",\"0\"]"
+  },
+  "cpceth-eth-updown-15m-2026-12-05-1845z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": "1321.80",
+   "settle": "1328.91",
+   "outcomePrices": "[\"1\",\"0\"]"
+  },
+  "cpceth-eth-updown-15m-2026-12-05-1915z": {
+   "exists": true,
+   "closed": false,
+   "fee": 0.11,
+   "ptb": "1325.44",
+   "settle": null,
+   "outcomePrices": "[\"0.0200\",\"0.99\"]"
+  },
+  "cpceth-eth-updown-15m-2026-12-05-1930z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": null,
+   "settle": null,
+   "outcomePrices": "[\"0\",\"0\"]"
+  },
+  "cpceth-eth-updown-1h-2026-12-05-1700z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": "1311.45",
+   "settle": "1355.62",
+   "outcomePrices": "[\"1\",\"0\"]"
+  },
+  "cpceth-eth-updown-1h-2026-12-05-1900z": {
+   "exists": true,
+   "closed": false,
+   "fee": 0.11,
+   "ptb": "1328.91",
+   "settle": null,
+   "outcomePrices": "[\"0.1100\",\"0.94\"]"
+  },
+  "cpceth-eth-updown-1h-2026-12-05-2000z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": null,
+   "settle": null,
+   "outcomePrices": "[\"0\",\"0\"]"
+  },
+  "cpcsol-sol-updown-5m-2026-12-05-1910z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": "55.8485",
+   "settle": "55.8863",
+   "outcomePrices": "[\"1\",\"0\"]"
+  },
+  "cpcsol-sol-updown-5m-2026-12-05-1920z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": "55.7608",
+   "settle": null,
+   "outcomePrices": "[\"0\",\"0\"]"
+  },
+  "cpcsol-sol-updown-5m-2026-12-05-1925z": {
+   "exists": true,
+   "closed": false,
+   "fee": 0.11,
+   "ptb": "55.5748",
+   "settle": null,
+   "outcomePrices": "[\"0\",\"0\"]"
+  },
+  "cpcsol-sol-updown-15m-2026-12-05-1845z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": "55.9597",
+   "settle": "56.1263",
+   "outcomePrices": "[\"1\",\"0\"]"
+  },
+  "cpcsol-sol-updown-15m-2026-12-05-1915z": {
+   "exists": true,
+   "closed": false,
+   "fee": 0.11,
+   "ptb": "55.8863",
+   "settle": null,
+   "outcomePrices": "[\"0.0300\",\"0.98\"]"
+  },
+  "cpcsol-sol-updown-15m-2026-12-05-1930z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": null,
+   "settle": null,
+   "outcomePrices": "[\"0\",\"0\"]"
+  },
+  "cpcsol-sol-updown-1h-2026-12-05-1700z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": "55.6362",
+   "settle": "56.8362",
+   "outcomePrices": "[\"1\",\"0\"]"
+  },
+  "cpcsol-sol-updown-1h-2026-12-05-1900z": {
+   "exists": true,
+   "closed": false,
+   "fee": 0.11,
+   "ptb": "56.1263",
+   "settle": null,
+   "outcomePrices": "[\"0.1200\",\"0.92\"]"
+  },
+  "cpcsol-sol-updown-1h-2026-12-05-2000z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": null,
+   "settle": null,
+   "outcomePrices": "[\"0\",\"0\"]"
+  },
+  "cpcxrp-xrp-updown-5m-2026-12-05-1910z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": "0.72910",
+   "settle": "0.73134",
+   "outcomePrices": "[\"1\",\"0\"]"
+  },
+  "cpcxrp-xrp-updown-5m-2026-12-05-1920z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": "0.72983",
+   "settle": null,
+   "outcomePrices": "[\"0\",\"0\"]"
+  },
+  "cpcxrp-xrp-updown-5m-2026-12-05-1925z": {
+   "exists": true,
+   "closed": false,
+   "fee": 0.11,
+   "ptb": "0.72859",
+   "settle": null,
+   "outcomePrices": "[\"0.3900\",\"0.64\"]"
+  },
+  "cpcxrp-xrp-updown-15m-2026-12-05-1845z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": "0.73105",
+   "settle": "0.73294",
+   "outcomePrices": "[\"1\",\"0\"]"
+  },
+  "cpcxrp-xrp-updown-15m-2026-12-05-1915z": {
+   "exists": true,
+   "closed": false,
+   "fee": 0.11,
+   "ptb": "0.73134",
+   "settle": null,
+   "outcomePrices": "[\"0.0600\",\"0.95\"]"
+  },
+  "cpcxrp-xrp-updown-15m-2026-12-05-1930z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": null,
+   "settle": null,
+   "outcomePrices": "[\"0\",\"0\"]"
+  },
+  "cpcxrp-xrp-updown-1h-2026-12-05-1700z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": "0.72695",
+   "settle": "0.74284",
+   "outcomePrices": "[\"1\",\"0\"]"
+  },
+  "cpcxrp-xrp-updown-1h-2026-12-05-1900z": {
+   "exists": true,
+   "closed": false,
+   "fee": 0.11,
+   "ptb": "0.73294",
+   "settle": null,
+   "outcomePrices": "[\"0.2000\",\"0.83\"]"
+  },
+  "cpcxrp-xrp-updown-1h-2026-12-05-2000z": {
+   "exists": true,
+   "closed": true,
+   "fee": 0.11,
+   "ptb": null,
+   "settle": null,
+   "outcomePrices": "[\"0\",\"0\"]"
+  }
+ }
+}
