@@ -344,3 +344,42 @@ def test_runaway_recovery_is_identical_with_the_guard_on(tmp_path, maker,
         return [(o["side"], o["price"], o["qty"], o.get("post_only"))
                 for o in recovery_orders(r)]
     assert rec(a) and rec(a) == rec(b)
+
+
+# ------------------------------------------- 7. pre-registered A/B arms
+
+def test_arm_is_off_unless_the_guard_is_configured(monkeypatch):
+    monkeypatch.delenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, raising=False)
+    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_ARM_ENV, "ALTERNATE")
+    assert X.no_avg_down_arm(MARKET) == {"mode": "OFF", "arm": None,
+                                         "on": False}
+
+
+def test_arm_alternates_by_window_and_falls_back_to_control(monkeypatch):
+    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, "0")
+    monkeypatch.delenv(X.STRADDLE_NO_AVG_DOWN_ARM_ENV, raising=False)
+    assert X.no_avg_down_arm(MARKET)["on"] is True          # no ALTERNATE
+    for v in ("alternate", "YES", "ALTERNATE "):
+        monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_ARM_ENV, v)
+        exp = v.strip() == "ALTERNATE"
+        assert (X.no_avg_down_arm(MARKET)["mode"] == "ALTERNATE") is exp
+    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_ARM_ENV, "ALTERNATE")
+    base = "cpc-btc-updown-5m-2026-12-05-"
+    got = [X.no_avg_down_arm(base + hhmm + "z")["arm"]
+           for hhmm in ("1500", "1505", "1510", "1515")]
+    assert got == ["C", "G", "C", "G"]
+    assert X.no_avg_down_arm("not-a-slug")["arm"] == "C"
+    #: the lock-and-grow arm uses the same parity: G windows are B windows
+    monkeypatch.setenv(X.STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV, "ALTERNATE")
+    for hhmm in ("1500", "1505"):
+        m = base + hhmm + "z"
+        assert X.no_avg_down_arm(m)["on"] == X.lock_grow_arm(m)["on"]
+
+
+def test_control_window_runs_without_the_guard_and_reports_its_arm(
+        rig, armed, monkeypatch):
+    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, "0")
+    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_ARM_ENV, "ALTERNATE")
+    rep = rig.step()                      # 12:00Z: window index 144 -> C
+    assert rep["no_avg_down_arm"]["arm"] == "C"
+    assert "no_avg_down" not in (rep.get("sizing_eval") or {})

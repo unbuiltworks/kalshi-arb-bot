@@ -1100,6 +1100,36 @@ def _slug_window_index(market: Any) -> Optional[int]:
     return (hh * 60 + mm) // 5
 
 
+STRADDLE_NO_AVG_DOWN_ARM_ENV = "L5_BTC5M_STRADDLE_NO_AVG_DOWN_ARM"
+
+
+def no_avg_down_arm(market: Any) -> Dict[str, Any]:
+    """PRE-REGISTERED A/B ASSIGNMENT for the no-averaging-down guard.
+
+    Only when the guard is configured (`L5_BTC5M_STRADDLE_NO_AVG_DOWN_TOL`
+    set) AND L5_BTC5M_STRADDLE_NO_AVG_DOWN_ARM is exactly ALTERNATE. The
+    arm is a pure function of the window in the market slug, like
+    `lock_grow_arm`: 5-minute window index since 00:00Z, odd -> G (guard
+    ON), even -> C (control, guard OFF). An unparseable slug is arm C: the
+    experiment can only ever fall back to the unchanged live rule. Without
+    ALTERNATE a configured guard is on in every window. The anchor is
+    recorded in both arms (a ledger field only), so a window's arm never
+    depends on what the previous window recorded."""
+    tol = straddle_no_avg_down_tol()
+    if tol is None:
+        return {"mode": "OFF", "arm": None, "on": False}
+    mode = (os.environ.get(STRADDLE_NO_AVG_DOWN_ARM_ENV) or "").strip()
+    if mode != "ALTERNATE":
+        return {"mode": "ON", "arm": "G", "on": True, "tol": str(tol)}
+    idx = _slug_window_index(market)
+    if idx is None:
+        return {"mode": "ALTERNATE", "arm": "C", "on": False,
+                "tol": str(tol), "why": "SLUG_UNPARSEABLE"}
+    on = idx % 2 == 1
+    return {"mode": "ALTERNATE", "arm": "G" if on else "C", "on": on,
+            "tol": str(tol), "window_index": idx}
+
+
 def lock_grow_arm(market: Any) -> Dict[str, Any]:
     """PRE-REGISTERED A/B ASSIGNMENT for the lock-and-grow experiment.
 
@@ -4090,6 +4120,13 @@ class Btc5mExecutor:
                 _params = type(_params)(**dict(
                     vars(_params),
                     straddle_trajectory_lock_preserve=_lg["on"]))
+            #: NO-AVERAGING-DOWN A/B: likewise decided by the window alone.
+            _nv = no_avg_down_arm(market)
+            if _nv["mode"] == "ALTERNATE" and not _nv["on"]:
+                _params = type(_params)(**dict(
+                    vars(_params), straddle_no_avg_down_tol=None))
+            if _nv["mode"] != "OFF":
+                report["no_avg_down_arm"] = dict(_nv)
             if _lg["mode"] != "OFF":
                 report["lock_grow"] = dict(
                     _lg, min_usd=str(_params.straddle_trajectory_lock_min_usd),
