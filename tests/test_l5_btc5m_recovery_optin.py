@@ -42,8 +42,11 @@ from tests.test_l5_btc5m_probe_completion_e2e import (  # noqa: E402
 
 ENVS = (X.STRADDLE_RECOVERY_MODE_ENV, X.RECOVERY_TAKER_ENV,
         X.RECOVERY_PAIR_CAP_EXEMPT_ENV)
+CLEAN_CAMPAIGN = {"episodes": 0, "locked_loss_usd": "0",
+                  "expected_cost_usd": "0"}
 NO_HISTORY = {"maker_sent": 0, "taker_sent": 0, "filled_qty": "0",
-              "filled_usd": "0", "first_age_s": None}
+              "filled_usd": "0", "first_age_s": None,
+              "campaign": CLEAN_CAMPAIGN}
 
 
 # ------------------------------------------------------------ fixtures

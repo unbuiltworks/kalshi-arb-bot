@@ -2493,9 +2493,121 @@ class Btc5mExecutor:
                 "filled_usd": _s(sum((D(r["filled_cost"]) for r in rows),
                                      ZERO)),
                 "first_age_s": (None if not rows else max(
-                    0.0, (now - min(made)).total_seconds()))}
+                    0.0, (now - min(made)).total_seconds())),
+                "campaign": self.recovery_campaign()}
         except Exception:                                  # noqa: BLE001
             return None
+
+    def recovery_campaign(self) -> Dict[str, Any]:
+        """Every recovery order of THIS campaign (created at or after the
+        campaign document's `started_utc`), from our own ledger, for the
+        controller's campaign guards:
+
+        * `locked_loss_usd`: minus the recovery orders' net contribution,
+          i.e. redemption less cost and fee, floored at 0. A settled market
+          counts at its settled outcome. An unsettled one counts at the
+          recovery leg's worst outcome, the hedge side losing, so
+          settlement lag cannot hide a loss.
+        * `expected_cost_usd`: the sum over filled recovery orders of
+          filled qty x (price + fee - mid at send). Taker recovery pays a
+          positive amount; maker recovery pays <= 0.
+
+        RAISES when the campaign document, a row's time, or a filled
+        row's recorded mid or fee cannot be read. The caller then returns
+        no history and the controller attempts no recovery."""
+        doc = campaign_loss_halt_doc()
+        start = _parse_utc(doc.get("started_utc")) \
+            if isinstance(doc, Mapping) else None
+        if start is None:
+            raise ValueError("CAMPAIGN_START_UNREADABLE")
+        net, cost, markets = ZERO, ZERO, set()
+        for r in self._ledger["orders"].values():
+            if r.get("reason") != C.RECOVERY_REASON:
+                continue
+            made = _parse_utc(r.get("created_at"))
+            if made is None:
+                raise ValueError("RECOVERY_ROW_TIME_UNREADABLE")
+            if made < start:
+                continue
+            markets.add(str(r.get("market")))
+            q, c = D(r["filled_qty"]), D(r["filled_cost"])
+            if q <= 0:
+                continue
+            meta = r.get("recovery") or {}
+            fee = D(meta["fee_per_share"]) * q
+            cost += c + fee - D(meta["mid"]) * q
+            st = self._ledger["settled"].get(r.get("market"))
+            won = st.get("up_won") if isinstance(st, Mapping) else None
+            if isinstance(won, bool):
+                pay = q if (r.get("side") == C.UP) == won else ZERO
+            else:
+                pay = ZERO
+            net += pay - c - fee
+        return {"episodes": len(markets),
+                "locked_loss_usd": _s(max(ZERO, -net)),
+                "expected_cost_usd": _s(cost)}
+
+    def recovery_attribution(self, market: str,
+                             up_won: Optional[bool] = None
+                             ) -> Dict[str, Any]:
+        """The opt-in recovery's orders in `market`, MAKER and TAKER
+        accounted separately. Report only; this is not realized P&L.
+
+        For each kind:
+        * what was sent and what filled (qty, cost);
+        * the fee recorded at send;
+        * the EXPECTED trading cost at mid, i.e. filled qty x (price +
+          fee - mid). This is recorded independently of the planned
+          WORST-CASE improvement (`d_worst` at send) and of the fill
+          fraction;
+        * the recovery leg's own settled result, when the outcome is
+          known.
+
+        Venue fees are added by the session report, keyed by order id.
+        Empty when the market has no recovery order."""
+        out: Dict[str, Any] = {}
+        for coid, r in sorted(self._ledger["orders"].items()):
+            if r.get("market") != market \
+                    or r.get("reason") != C.RECOVERY_REASON:
+                continue
+            meta = r.get("recovery") or {}
+            kind = meta.get("kind") or (
+                "TAKER" if r.get("post_only") is False else "MAKER")
+            row = out.setdefault(kind, {
+                "orders": [], "sent_qty": ZERO, "filled_qty": ZERO,
+                "filled_cost_usd": ZERO, "recorded_fee_usd": ZERO,
+                "expected_cost_at_mid_usd": ZERO,
+                "planned_d_worst_usd": ZERO, "planned_d_ev_mid_usd": ZERO,
+                "settled_leg_usd": None if up_won is None else ZERO})
+            q, c = D(r["filled_qty"]), D(r["filled_cost"])
+            fee_ps = _dec(meta.get("fee_per_share")) or ZERO
+            mid = _dec(meta.get("mid"))
+            row["orders"].append({
+                "client_order_id": coid, "side": r.get("side"),
+                "price": r.get("price"), "qty": r.get("qty"),
+                "filled_qty": r["filled_qty"], "state": r.get("state"),
+                "class": meta.get("class"),
+                "d_worst": meta.get("d_worst"),
+                "d_ev_mid": meta.get("d_ev_mid"),
+                "worst_before": meta.get("worst_before"),
+                "worst_after": meta.get("worst_after")})
+            row["sent_qty"] += D(r["qty"])
+            row["filled_qty"] += q
+            row["filled_cost_usd"] += c
+            row["recorded_fee_usd"] += fee_ps * q
+            if mid is not None:
+                row["expected_cost_at_mid_usd"] += c + fee_ps * q - mid * q
+            row["planned_d_worst_usd"] += _dec(meta.get("d_worst")) or ZERO
+            row["planned_d_ev_mid_usd"] += _dec(meta.get("d_ev_mid")) \
+                or ZERO
+            if up_won is not None:
+                pay = q if (r.get("side") == C.UP) == bool(up_won) else ZERO
+                row["settled_leg_usd"] += pay - c - fee_ps * q
+        for row in out.values():
+            for k, v in list(row.items()):
+                if isinstance(v, Decimal):
+                    row[k] = _s(v)
+        return out
 
     def _seq(self, market: str) -> int:
         """How many of our orders in `market` have ended. The same intent
@@ -3388,6 +3500,13 @@ class Btc5mExecutor:
             #: is the only thing handed to the transport.
             "post_only": intent.get("post_only"),
             "mode": intent.get("mode")}
+        if order.get("reason") == C.RECOVERY_REASON \
+                and isinstance(order.get("recovery"), Mapping):
+            #: the opt-in recovery's own record: kind (MAKER / TAKER),
+            #: class, mid and fee at send, expected cost and worst-case
+            #: improvement. Only on recovery rows, so OFF is unchanged.
+            self._ledger["orders"][coid]["recovery"] = {
+                str(k): str(v) for k, v in order["recovery"].items()}
         if not self._save_or_halt():
             del self._ledger["orders"][coid]
             return refuse("LEDGER_WRITE_FAILED")

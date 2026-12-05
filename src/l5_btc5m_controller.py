@@ -822,6 +822,23 @@ class Params:
     #: less the held side's average. False keeps the 0.96 rule binding on
     #: recovery as on everything else; True needs separate authorization.
     straddle_recovery_pair_cap_exempt: bool = False
+    #: CAMPAIGN GUARDS: recovery cannot repeatedly lock in losses. Both
+    #: are counted from the executor's own ledger since the campaign's
+    #: `started_utc`, so they reset only with a new, separately authorized
+    #: campaign. Fixed a priori; neither is fitted to any settlement.
+    #:
+    #: (1) The recovery orders' own net contribution: each order's
+    #: redemption less its cost and fee. A settled market counts at its
+    #: result. A market not yet settled counts at the recovery leg's
+    #: WORST outcome, i.e. the hedge side losing. Once the net locked
+    #: loss reaches this amount, no new recovery order is placed this
+    #: campaign. That is one window-loss cap.
+    straddle_recovery_campaign_max_locked_loss_usd: Decimal = D("0.20")
+    #: (2) The expected trading cost at mid of every filled recovery order
+    #: (filled qty x (price + fee - mid at send)). Maker recovery is
+    #: required to cost <= 0. Once the sum reaches this amount, no new
+    #: taker recovery is placed this campaign.
+    straddle_recovery_campaign_max_expected_cost_usd: Decimal = D("0.05")
 
 
 #: the recovery modes `Params.straddle_recovery_mode` accepts
@@ -1940,6 +1957,21 @@ def _read_recovery_history(history: Any) -> Optional[Dict[str, Any]]:
     if (out["maker_sent"] or out["taker_sent"]) \
             and out["first_age_s"] is None:
         return None
+    #: the campaign's recovery record. Required: without it neither
+    #: campaign guard can be judged, so nothing new is attempted.
+    camp = history.get("campaign")
+    if not isinstance(camp, dict):
+        return None
+    try:
+        c = {"episodes": int(camp.get("episodes", 0)),
+             "locked_loss_usd": _dec(camp.get("locked_loss_usd")),
+             "expected_cost_usd": _dec(camp.get("expected_cost_usd"))}
+    except (TypeError, ValueError):
+        return None
+    if c["episodes"] < 0 or c["locked_loss_usd"] is None \
+            or c["expected_cost_usd"] is None:
+        return None
+    out["campaign"] = c
     return out
 
 
@@ -2020,7 +2052,10 @@ def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
     h = _read_recovery_history(history)
     if h is None:
         return done("HISTORY_UNREADABLE")
-    out["history"] = {k: (str(v) if isinstance(v, Decimal) else v)
+    out["history"] = {k: (str(v) if isinstance(v, Decimal) else
+                          {kk: (str(vv) if isinstance(vv, Decimal) else vv)
+                           for kk, vv in v.items()} if isinstance(v, dict)
+                          else v)
                       for k, v in h.items()}
     mid = (bid + ask) / 2
     pu, pdn = _ww_outcomes(inv, [])
@@ -2031,7 +2066,7 @@ def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
     held = inv[UP][0] + inv[DOWN][0] > ZERO
     triggered = bool(held and t < stop and mark <= trig)
     hs = None if pu == pdn else (UP if pu < pdn else DOWN)
-    out.update(mark=str(mark), outcomes=[str(pu), str(pdn)],
+    out.update(mark=str(mark), mid=str(mid), outcomes=[str(pu), str(pdn)],
                triggered=triggered, hedge_side=hs, t=t)
 
     mine = [o for o in resting if o.get("reason") == RECOVERY_REASON]
@@ -2092,6 +2127,14 @@ def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
     # ---- episode bookkeeping: one maker, then at most one taker
     if mode not in (RECOVERY_MAKER, RECOVERY_MAKER_THEN_TAKER):
         return done("MODE_UNREADABLE")
+    #: CAMPAIGN GUARD (1): no new recovery once its net locked loss in
+    #: this campaign reaches the limit. Working orders above are still
+    #: managed (withdrawn) normally; nothing new is added.
+    camp = h["campaign"]
+    if camp["locked_loss_usd"] >= (
+            _dec(params.straddle_recovery_campaign_max_locked_loss_usd)
+            or ZERO):
+        return done("CAMPAIGN_LOCKED_LOSS_LIMIT")
     if h["taker_sent"] > 0:
         return done("EPISODE_DONE")
     if h["maker_sent"] > 0:
@@ -2099,6 +2142,12 @@ def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
             return done("EPISODE_DONE")
         if h["first_age_s"] < wait:
             return done("MAKER_WAIT")
+        #: CAMPAIGN GUARD (2): no new taker once the campaign's expected
+        #: recovery trading cost reaches the limit
+        if camp["expected_cost_usd"] >= (
+                _dec(params.straddle_recovery_campaign_max_expected_cost_usd)
+                or ZERO):
+            return done("CAMPAIGN_EXPECTED_COST_LIMIT")
         kind = "TAKER"
     else:
         kind = "MAKER"
@@ -2133,15 +2182,20 @@ def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
             if k > limit:
                 return done("PAIR_CAP")
 
-    # ---- a cancel in flight: the executor sends no PLACE until it clears
-    if any(o.get("cancel_pending") for o in others):
-        return done("CANCEL_IN_FLIGHT", action="WAIT", drop_side=hs)
+    #: a cancel in flight: the executor sends no PLACE until it clears.
+    #: Judged LAST (below): the side is held only when a recovery order
+    #: would actually follow, so a recovery that cannot proceed never
+    #: holds back the core's own orders.
+    in_flight = any(o.get("cancel_pending") for o in others)
     #: a CHEAPER order resting on the hedge side is superseded by the
     #: recovery: it is sized as if withdrawn and, only if a recovery order
     #: results, withdrawn this step and replaced next step. Otherwise it
-    #: stays and is counted like every other order that can fill.
+    #: stays and is counted like every other order that can fill. An
+    #: order whose cancel is already in flight is never treated as
+    #: withdrawn: it can still fill, so it stays counted.
     stale = [o for o in others if o["side"] == hs
-             and o["id"] not in cancelled and o["price"] < px]
+             and o["id"] not in cancelled and o["price"] < px
+             and not o.get("cancel_pending")]
     stale_ids = {o["id"] for o in stale}
     others = [o for o in others if o["id"] not in stale_ids]
     cf = could(excl_side=hs)
@@ -2215,11 +2269,22 @@ def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
         ratio = _dec(params.straddle_recovery_taker_cost_ratio) or ZERO
         if -d_ev > ratio * d_worst:
             return done("TAKER_COST_RATIO")
+    if in_flight:
+        return done("CANCEL_IN_FLIGHT", action="WAIT", drop_side=hs)
     if stale:
         return done("SUPERSEDING_HEDGE_SIDE_ORDERS", action="CANCEL",
                     orders=[{"op": "CANCEL", "id": o["id"]} for o in stale],
                     drop_side=hs)
     order = _place(hs, px, q, RECOVERY_REASON, post_only=(kind == "MAKER"))
+    #: PER-ORDER ATTRIBUTION, carried onto the durable ledger row so that
+    #: maker and taker recovery are accounted separately at settlement,
+    #: with expected cost (d_ev_mid) recorded independently of worst-case
+    #: improvement (d_worst).
+    order["recovery"] = {
+        "kind": kind, "class": cls, "mid": str(mid_hs), "price": str(px),
+        "fee_per_share": str(fee), "qty": str(q),
+        "d_ev_mid": str(d_ev), "d_worst": str(d_worst),
+        "worst_before": str(w0), "worst_after": str(w1)}
     return done("RECOVERY_" + kind, action="PLACE_" + kind, orders=[order],
                 drop_side=hs)
 

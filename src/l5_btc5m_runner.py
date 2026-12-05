@@ -2267,6 +2267,46 @@ def _attribution_block(ex: Any, market: Any, settled: Any,
     return out
 
 
+def _recovery_block(ex: Any, market: Any, settled: Any,
+                    fees: Any) -> Dict[str, Any]:
+    """{"recovery_by_kind": ...} for a window with recovery orders, else {}.
+
+    Each kind gets its own venue fees, keyed by order id, and its leg's
+    settled result net of those fees. The result is None unless both the
+    outcome and every fee are readable. Report only; not realized P&L."""
+    try:
+        won = (settled or {}).get("up_won")
+        rows = ex.recovery_attribution(
+            str(market), won if isinstance(won, bool) else None)
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return {"recovery_by_kind": {"error": type(exc).__name__}}
+    if not rows:
+        return {}
+    per_order = (fees or {}).get("per_order") or {}
+    complete = bool((fees or {}).get("complete"))
+    for row in rows.values():
+        fee, unreadable = D(0), False
+        for o in row["orders"]:
+            v = per_order.get(o["client_order_id"])
+            if v is None:
+                continue
+            try:
+                fee += D(str(v))
+            except Exception:                                  # noqa: BLE001
+                unreadable = True
+        row["venue_fees_usd"] = str(fee)
+        row["fees_complete"] = complete and not unreadable
+        leg = row.get("settled_leg_usd")
+        #: the leg with the venue's actual fees replacing the recorded
+        #: estimate, or None when either is unreadable
+        row["settled_leg_net_venue_fees_usd"] = (
+            None if leg is None or not row["fees_complete"] else
+            str(D(leg) + D(row["recorded_fee_usd"]) - fee))
+    return {"recovery_by_kind": rows}
+
+
 class Session:
     """One window. Every collaborator is injectable; nothing is global."""
 
@@ -3163,6 +3203,10 @@ class Session:
             #: `pair_cost` stay market-level facts above.
             "by_strategy": _attribution_block(self.ex, self.market,
                                               settled, fees),
+            #: THE OPT-IN RECOVERY, MAKER AND TAKER SEPARATELY. Present
+            #: only when this window had a recovery order, so OFF reports
+            #: are unchanged.
+            **_recovery_block(self.ex, self.market, settled, fees),
             #: EVERY ORDER, ONE ROW. Observed 2026-11-21: the report
             #: said 20 cancelled while the step lines named seven, and
             #: nothing showed how each order ended or that it went out
