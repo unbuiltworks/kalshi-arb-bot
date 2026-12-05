@@ -5,6 +5,13 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 21:40Z — Guard A/B ARMED for 2200z (2-stage anchor verified); post-only rejections are protective (no fix); RN1 maker follow-ups FAIL
+
+- **Campaign `btc5m-navd-ab-20261205-2200z`** (owner-authorized, SHA 8f2cbe6f6): Stage 1 (21:28Z, anchor −79.367) failed closed as designed and logged combined lifetime −90.47260000; Stage 2 (21:35:36Z, deployment 82229067) set only the anchor to that figure. Verified 21:37Z: ARMED, preflight PASSED, no BLOCKED, binding exposure 0.40, guard on (tol 0) in G windows, no cutoff/depth-cap keys; watchdog 3/3 OK, 0 open orders. Window 22:00–00:00Z, $0.40 halt, no extension/rearm. Log: `reports/evidence/navd_ab_20261205/arming_log.md`.
+- **Post-only rejections** (`reports/l5_btc5m_postonly_rejections_20261205.md`): 770/2,366 (32.5%) over 131 windows. Cause: the book moves onto our join price during sequential submission (rejected orders reach the venue a median 1.82 s after decision vs 0.60 s accepted; second order in a step rejected 40.7%). No quote-construction or stale-book defect. Rejected orders, had they rested one tick back, model at −6.7c/contract settled [−10.2, −3.3]: **the rejections avoid adverse fills.** Pre-registered hold-off FAILS (+0.9c [−6.3, +8.4], halves disagree). No trading change implemented; no maker→taker conversion. Report-only option `L5_BTC5M_STEP_LOG_EVAL` (default off, parity byte-identical, 2,661 tests) on local branch `l5-btc5m-next` 68d9da418, patch in `reports/evidence/next_improvement_20261205/` — not released.
+- **BTC5m blocker** (`reports/l5_btc5m_next_improvement_20261205.md`): residual −$3.26/day [−4.15, −2.36] vs matched pairs +$2.79/day; net settled −$0.47/day [−1.51, +0.61] at 288 windows/day. Residual mirrors zero edge at fill time. Nothing passes; $480/day is not reachable from BTC5m execution tweaks.
+- **RN1 maker follow-ups** (`reports/rn1_maker_followups_20261205.md`): favourite maker FAILS after refreshed settlements (FRONT −31.9c settled; upsets carry 44% of fills); no-add-after-rise gate FAILS; front-of-queue harness ready, NO-GO on current tapes. Soccer blocked for lack of PMUS soccer prints. All hypothetical.
+
 ## 2026-12-05 21:30Z — Sports reward-at-size and coverage ranking: no family is profitable at any size; guard A/B campaign authorized and arming
 
 - **Reward-at-size** (`reports/pmus_sports_reward_at_size_20261205.md`, ddfa489a4):
