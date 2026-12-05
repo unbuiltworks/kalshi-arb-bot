@@ -1,0 +1,4 @@
+windows 97  lock-only mean -0.00108 sd 0.01726 | guard+lock mean +0.00037 sd 0.01473
+paired per-window delta mean +0.00144 sd 0.01082  (nonzero in 66 windows)
+one-sided 5%, 80% power: live arms (unpaired) need 1527 windows PER ARM; a paired replay needs 348 windows
+one-sided 10%, 80% power: live arms (unpaired) need 1113 windows PER ARM; a paired replay needs 254 windows

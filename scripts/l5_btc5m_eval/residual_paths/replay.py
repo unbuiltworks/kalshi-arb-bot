@@ -13,7 +13,7 @@ def run(fills,rule=None,lock_m=None,forced_drop=None):
     """fills: list of dicts (side,q,p,cmp,...). rule(state,x)->bool keep extending part.
     forced_drop: {index: qty} for random controls (applied to extending parts only).
     Returns (inv, kept list of (side,q,p), dropped_ext_qty, ext_candidates list of (i,qty))."""
-    inv={'UP':[0.0,0.0],'DOWN':[0.0,0.0]};last={'UP':None,'DOWN':None};kept=[];dropped=0.0;cand=[]
+    inv={'UP':[0.0,0.0],'DOWN':[0.0,0.0]};last={'UP':None,'DOWN':None};last_t={'UP':None,'DOWN':None};kept=[];dropped=0.0;cand=[]
     for i,x in enumerate(fills):
         s=x['side'];o='DOWN' if s=='UP' else 'UP';q=x['q'];p=x['p']
         deficit=max(0.0,inv[o][0]-inv[s][0])
@@ -26,7 +26,7 @@ def run(fills,rule=None,lock_m=None,forced_drop=None):
             q=q2;comp=q;extq=0.0
         else:
             comp=min(q,deficit);extq=round(q-comp,6)
-        st=dict(inv=inv,last=last,t=x['t'],side=s,p=p)
+        st=dict(inv=inv,last=last,last_t=last_t,t=x['t'],side=s,p=p)
         keep_ext=extq
         if extq>1e-9:
             cand.append((i,extq))
@@ -45,7 +45,7 @@ def run(fills,rule=None,lock_m=None,forced_drop=None):
             if extq-keep_ext>1e-9: DROPS.append((x,extq-keep_ext,'EXT'))
         take=comp+keep_ext
         if take>1e-9:
-            inv[s][0]+=take;inv[s][1]+=take*p;kept.append((s,take,p));last[s]=p
+            inv[s][0]+=take;inv[s][1]+=take*p;kept.append((s,take,p));last[s]=p;last_t[s]=x['t']
     return inv,kept,dropped,cand
 def settle(inv,up): c=inv['UP'][1]+inv['DOWN'][1];return (inv['UP'][0] if up else inv['DOWN'][0])-c
 def split_matched(kept,up):

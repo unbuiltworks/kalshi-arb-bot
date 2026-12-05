@@ -15,9 +15,25 @@ TICK=0.005
 RULES={
  'no_avg_down':           lambda st,x: st['last'][st['side']] is None or st['p']>=st['last'][st['side']]-TICK,
  'no_avg_down_2c':        lambda st,x: st['last'][st['side']] is None or st['p']>=st['last'][st['side']]-0.02-TICK,
+ #: the frozen release rule: as no_avg_down, but STRADDLE_RECOVERY fills are never judged
+ 'no_avg_down_rx':        lambda st,x: x.get('step_why')=='RECOVERY_MAKER' or st['last'][st['side']] is None or st['p']>=st['last'][st['side']]-TICK,
+ #: RETENTION CANDIDATES (research only; NOT in the frozen A/B): the guard as no_avg_down_rx, except
+ #: (a) a window already locked (replayed worst outcome >= $0.01) may extend below the anchor -- lock-preserve
+ #:     still truncates so the lock never falls; (b) the anchor expires N s after our last fill on that side.
+ 'navd_unless_locked':    lambda st,x: RULES['no_avg_down_rx'](st,x) or R.mp(st['inv'])>=0.01-1e-12,
+ 'navd_exp15':            lambda st,x: RULES['no_avg_down_rx'](st,x) or _age(st)>15,
+ 'navd_exp30':            lambda st,x: RULES['no_avg_down_rx'](st,x) or _age(st)>30,
+ 'navd_exp60':            lambda st,x: RULES['no_avg_down_rx'](st,x) or _age(st)>60,
  'no_avg_down_if_heavy':  lambda st,x: st['last'][st['side']] is None or st['p']>=st['last'][st['side']]-TICK
                                         or st['inv'][st['side']][0]<=st['inv']['DOWN' if st['side']=='UP' else 'UP'][0]+1e-9,
 }
+def _age(st):
+    import datetime as _d
+    lt=st['last_t'][st['side']]
+    if lt is None: return 1e9
+    a,b=st['t'],lt
+    try: return (a-b).total_seconds()
+    except AttributeError: return float(a)-float(b)
 def evaluate(name,rule,lock_m=None):
     rows=[]
     for slug,fl in sorted(W.items()):

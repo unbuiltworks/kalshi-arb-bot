@@ -1,0 +1,3 @@
+pytest tests/ -k btc5m (2026-12-05)
+base 3e261e46e (deployed):           2567 passed, 22051 deselected
+release candidate abbac799c:         2604 passed, 22051 deselected in 184.55s (+37 = 22 original + 15 verification guard tests), 0 failed

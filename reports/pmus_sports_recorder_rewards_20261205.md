@@ -1,8 +1,24 @@
 # Sports: recorder expansion and reward economics (2026-12-05)
 
-**Status:** the recorder change is prepared and tested. **Nothing on Railway was changed.** No service, variable or deployment was touched. No money-capable service was touched, and no live trading is proposed.
+**Status (updated 18:10Z):** the owner approved option (b) and it is **deployed on the read-only recorder only**. No other service, variable or deployment was touched, no money-capable service was touched, and no live trading is proposed.
 
-## Decision needed before applying the recorder expansion
+## Deployment record (option b)
+
+| Condition | Evidence |
+|---|---|
+| **Branch and SHA** | `pmus-ws-evidence-recorder` (service `71b6ea99`) builds from `claude/l5-shadow-mode-deployment-epkz1i`.<br>• Before: `5acdc18e0`, deployment `ce53d90d`.<br>• After: a fast-forward to **`0c1b0e44e`**, deployment **`76f8b360`**, SUCCESS at 18:00:17Z.<br>• The patch is `sports_recorder_addon_20261205/recorder_addon_on_5acdc18e0.patch` (same content). |
+| **Only the recorder redeployed** | All 51 service configs were read:<br>• only 3 services track that branch;<br>• of those, only the recorder's watch patterns match the changed file;<br>• `l5-v1-1-shadow` and `polymarket-l5-replay-once` do not match.<br>The trading lane, account service and watchdog are on their own release branches. |
+| **Configuration** | Set with skip-deploy before the push, so the code deploy picked them up in one restart:<br>• `PMUS_WS_ADDON_LEAGUES=atp,wta,atpdb,wtadb,atpcq,itfme,itfwo,utr,setkameua,setkamecz,setkamemd,setkawoua,wtt`<br>• `PMUS_WS_ADDON_MAX=64`<br>• `PMUS_WS_RAW_MAX_BYTES=21474836480` (20 GiB). |
+| **Cannot place orders** | • Every outbound socket frame passes `guard_outbound`, which allows only `subscribe`, `unsubscribe` and `heartbeat`.<br>• The REST client (`pmus_sports_collector.http_get_json`) builds GET requests only, to the public gateway, with no credentials.<br>• No module the recorder imports contains an order endpoint or imports the transport.<br>• The service has none of the `PMUS_Q1_ARM` / `SESSION_ID` / `LIVE` variables. |
+| **No interference** | • `l5-btc5m-live`, `l5-pmus-live` and `l5-halt-watchdog` have no recorder variable (names checked) and do not read it.<br>• The recorder's REST load fell (series paging fixed).<br>• It has its own volume, `/state/pmus-ws`.<br>• Live: 0 socket error frames after the deploy. |
+| **Disk headroom and retention** | • Volume 50 GB, 32.2 GB used. The raw tape was 11.8 GiB under the 12 GiB budget, with the hourly sweep deleting the oldest part (logged as `raw_retention`).<br>• The new budget of 20 GiB puts the steady state at about 40.8 GB, leaving about 9 GB free.<br>• Ladder and book exports are filtered by their own market lists (BTC only), so sports adds only to the budgeted raw tape and the bounded in-memory state.<br>• On a full disk, the write path sweeps and alarms rather than crashing. |
+| **BTC evidence** | • This tape holds BTC **15m** (`cpc-btc-updown-15m`, two windows forced by the clock). That is unchanged: the 18:00Z window streams in the live status.<br>• The current BTC5m research does not read this tape. It uses lane logs and committed evidence, checked by searching the scripts.<br>• The higher budget means no deletion until the tape reaches 20 GiB. After that, BTC15m retention is about 24–43 h instead of about 63 h, and nothing older than that is needed by current research. |
+| **Cost ≤ $40/month** | • Before: 0.079 vCPU, 2.55 GB memory (7-day mean, page cache included).<br>• After the first minutes: 0.088 vCPU, 0.36 GB memory (fresh container).<br>• Railway rates: $10/GB-month memory, $20/vCPU-month, volume about $0.15/GB-month (+8.8 GB → about $1.3).<br>• **Rollback rule, fixed in advance and checked at 19:40Z:** projected increment > $40/month, projected disk > 45 GB, or errors or a crash loop → unset `PMUS_WS_ADDON_LEAGUES`. |
+| **First live result** | 38 markets subscribed: 2 BTC15m plus 36 tennis and table-tennis markets with live reward programmes, e.g. ITF `aec-itfme-…`, Setka set props `tsc-setkameua-…`. The gap between sessions fell from about 20 s to about 2 s. |
+
+**Rollback:** unset `PMUS_WS_ADDON_LEAGUES` (the add-on goes off), or roll back to deployment `ce53d90d`.
+
+## Original decision note (before approval)
 
 The expansion is authorized subject to cost and BTC preservation. Two of those conditions need the owner's call, and the deploy path needs one permission.
 

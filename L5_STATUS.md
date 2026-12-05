@@ -5,6 +5,35 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 18:15Z — BTC5m last-fill guard release candidate abbac799c (NOT deployed, NOT armed); A/B PRE-REGISTERED; sports recorder expansion DEPLOYED (read-only)
+
+- **BTC candidate.** `abbac799c` = `3e261e46e` + 3 commits (local branch `l5-btc5m-no-avg-down`). The patch is in `reports/evidence/residual_paths_20261205/`; the package is `reports/l5_btc5m_no_avg_down_release_package_20261205.md`.
+  - Verification found and fixed two gaps:
+    - an order cancelled this step was left out of the budget, so the order and its replacement could together extend;
+    - resting recovery orders could have been cancelled by the guard. Recovery is now exempt and counted.
+  - Added:
+    - a held side with no anchor is completion-only (fail closed);
+    - a missing anchor is reconstructed as the highest fill price;
+    - per-window arms (`..._NO_AVG_DOWN_ARM=ALTERNATE`, odd = guard on).
+  - 37 guard tests, including a 3,000-case collective-bound property test, the recovery end-to-end test, and the partial-fill and restart tests. Regression (`-k btc5m`): 2567/2567 base, **2604/2604** candidate, 0 failures.
+- **Pre-registration (frozen before any data).** `reports/l5_btc5m_no_avg_down_preregistration_20261205.md`, **SHA-256 `fdb561ebb248b5a01dc1031a3ea2ba5bd9708f276ab9f9ef668394b8107f10c3`**.
+  - Settings: tol 0; lock-and-grow on in both arms; the guard is the only difference.
+  - Decisive at small N: fidelity (0 below-anchor extending contracts in G windows) and safety.
+  - The primary measure, settled G − C per window, needs about 1,100–1,500 windows per arm for 80% power. A bounded campaign cannot show it.
+  - Harm stop: cumulative G − C < −$0.30.
+  - Evaluator: `navd_ab_eval.py` (frozen).
+- **$0.140 against about $0.24.** The pooled +$0.237 is the guard alone against actual fills over 130 windows. Taking out EARLY (−$0.048) and the overlap with lock-and-grow (−$0.049) leaves +$0.140, the increment over lock-and-grow on the current build that the A/B tests.
+- **Retention research (replay only, not in the A/B).**
+  - Exempting locked windows: no-op.
+  - Anchor expiry at 15/30/60 s: not monotone. The 30 s variant keeps +$0.08 matched profit but gives back −$0.076 of residual protection and fails the price-matched control on A/B.
+  - None adopted.
+- **Sports recorder** (owner-approved option b, read-only recorder only).
+  - `pmus-ws-evidence-recorder` fast-forwarded to `0c1b0e44e`, deployment `76f8b360`, SUCCESS at 18:00Z, with add-on leagues set, cap 64, raw budget 20 GiB.
+  - Only the recorder redeployed; checked across 51 service configs.
+  - Live: 38 markets (2 BTC15m + 36 reward-eligible tennis and table-tennis markets), 0 error frames.
+  - Cost and disk check at 19:40Z, with a rollback rule fixed in advance.
+  - Report: `reports/pmus_sports_recorder_rewards_20261205.md`.
+
 ## 2026-12-05 18:30Z — BTC5m residual paths: no-averaging-down guard (candidate 0038471420, default off, NOT deployed); sports recorder add-on prepared (NOT applied)
 
 BTC report: `reports/l5_btc5m_residual_paths_20261205.md`; evidence: `reports/evidence/residual_paths_20261205/`. Sports report: `reports/pmus_sports_recorder_rewards_20261205.md`; evidence: `reports/evidence/sports_recorder_addon_20261205/`.
