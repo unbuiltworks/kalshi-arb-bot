@@ -1,0 +1,184 @@
+diff --git a/src/l5_btc5m_runner.py b/src/l5_btc5m_runner.py
+index 2e8a586f8..f603c1c49 100644
+--- a/src/l5_btc5m_runner.py
++++ b/src/l5_btc5m_runner.py
+@@ -59,6 +59,30 @@ UTC = dt.timezone.utc
+ WINDOW_S = 300.0
+ STEP_S = 5.0
+ 
++#: ---------------- STEP LOG: the executor's evaluation blocks (report only).
++#: The executor puts `action_eval`, `no_avg_down_arm` and `lock_grow` at the
++#: top level of its step report, and the STEP log below never carried them:
++#: with L5_BTC5M_ACTION_EVAL=SHADOW the evaluator ran every step and its
++#: verdict was thrown away, and a window's A/B arm could only be inferred
++#: from the slug. Exact spelling YES adds the three keys to the STEP line
++#: (each only when the executor reported it). Anything else, or unset: the
++#: STEP line is built exactly as before. It never changes a decision.
++STEP_LOG_EVAL_ENV = "L5_BTC5M_STEP_LOG_EVAL"
++STEP_LOG_EVAL_KEYS = ("action_eval", "no_avg_down_arm", "lock_grow")
++
++
++def step_log_eval_on() -> bool:
++    return (os.environ.get(STEP_LOG_EVAL_ENV) or "").strip() == "YES"
++
++
++def step_log_eval_fields(rep: Any) -> Dict[str, Any]:
++    """The extra STEP-log keys, or {} when the switch is off. Pure apart
++    from the one environment read; never raises."""
++    if not step_log_eval_on() or not isinstance(rep, Mapping):
++        return {}
++    return {k: rep[k] for k in STEP_LOG_EVAL_KEYS
++            if rep.get(k) is not None}
++
+ #: SECONDS LEFT AT WHICH THE LATE-WINDOW DECISION BLOCK IS LOGGED.
+ #:
+ #: 45 because that is exactly where the two settlement-variance
+@@ -2989,7 +3013,8 @@ class Session:
+                     #: TRAJECTORY_ADD, PAYOFF_ADD, or why it held), and the
+                     #: ceiling it was sized under. Reporting only.
+                     "sizing": rep.get("sizing_eval"),
+-                    "binding_exposure_usd": g.get("binding_exposure_usd")})
++                    "binding_exposure_usd": g.get("binding_exposure_usd"),
++                    **step_log_eval_fields(rep)})
+             self.sleep(max(0.0, min(STEP_S, stop_at - self.clock())))
+ 
+     def close(self) -> Dict[str, Any]:
+diff --git a/tests/test_l5_btc5m_step_log_eval.py b/tests/test_l5_btc5m_step_log_eval.py
+new file mode 100644
+index 000000000..3c313914c
+--- /dev/null
++++ b/tests/test_l5_btc5m_step_log_eval.py
+@@ -0,0 +1,133 @@
++"""L5_BTC5M_STEP_LOG_EVAL: the executor's evaluation blocks on the STEP line.
++
++Report only. With the switch unset (or any spelling but YES) the STEP line is
++built exactly as before. With YES it carries `action_eval`,
++`no_avg_down_arm` and `lock_grow` when the executor reported them, and the
++decisions -- what was placed, cancelled and filled -- are the same.
++"""
++from __future__ import annotations
++
++import inspect
++
++import pytest
++
++from src import l5_btc5m_runner as RUN
++from tests.test_l5_btc5m_runner import Rig
++
++KEYS = ("action_eval", "no_avg_down_arm", "lock_grow")
++REP = {"action": "OPEN_FAVORITE", "why": "STRADDLE_RESTING",
++       "action_eval": {"best": {"kind": "HOLD", "ev": "0"}, "top": []},
++       "no_avg_down_arm": {"mode": "ALTERNATE", "arm": "G", "on": True},
++       "lock_grow": {"mode": "YES", "arm": "B", "on": True},
++       "sizing_eval": {"payoff_sizing": {}}}
++
++
++@pytest.mark.parametrize("val", [None, "", "yes", "Yes", "1", "TRUE", "ON",
++                                 " NO ", "SHADOW"])
++def test_off_for_every_spelling_but_yes(monkeypatch, val):
++    if val is None:
++        monkeypatch.delenv(RUN.STEP_LOG_EVAL_ENV, raising=False)
++    else:
++        monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, val)
++    assert RUN.step_log_eval_on() is False
++    assert RUN.step_log_eval_fields(REP) == {}
++
++
++def test_yes_copies_exactly_the_three_blocks(monkeypatch):
++    monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, " YES ")
++    got = RUN.step_log_eval_fields(REP)
++    assert set(got) == set(KEYS)
++    for k in KEYS:
++        assert got[k] is REP[k]
++
++
++def test_absent_or_none_blocks_are_not_invented(monkeypatch):
++    monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, "YES")
++    assert RUN.step_log_eval_fields({"action_eval": None, "why": "x"}) == {}
++    assert RUN.step_log_eval_fields({"lock_grow": {"mode": "YES"}}) == {
++        "lock_grow": {"mode": "YES"}}
++
++
++@pytest.mark.parametrize("bad", [None, 3, "x", [], ()])
++def test_a_non_mapping_report_yields_nothing(monkeypatch, bad):
++    monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, "YES")
++    assert RUN.step_log_eval_fields(bad) == {}
++
++
++def test_the_helper_reads_nothing_but_its_own_switch():
++    """It may not consult the venue, the clock, or any other variable."""
++    src = inspect.getsource(RUN.step_log_eval_fields) + inspect.getsource(
++        RUN.step_log_eval_on)
++    code = "\n".join(l for l in src.splitlines()
++                     if not l.strip().startswith(('"""', "#")))
++    assert code.count("os.environ") == 1
++    for banned in ("self.", "venue", "clock", "time.", "place", "cancel"):
++        assert banned not in code.split('"""')[-1]
++
++
++def _run(tmp_path, monkeypatch, flag):
++    if flag is None:
++        monkeypatch.delenv(RUN.STEP_LOG_EVAL_ENV, raising=False)
++    else:
++        monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, flag)
++    rig = Rig(tmp_path, monkeypatch, fill_at={12.0: ("v1", "0.05")},
++              venue_kw={"fee": "0", "settle_px": "1"})
++    rig.session.run()
++    return rig
++
++
++def _strip(e):
++    return {k: v for k, v in e.items() if k not in ("utc",) + KEYS}
++
++
++def test_unset_step_lines_carry_none_of_the_keys(tmp_path, monkeypatch):
++    rig = _run(tmp_path, monkeypatch, None)
++    steps = rig.kinds("L5_BTC5M_STEP")
++    assert steps
++    assert all(not (set(KEYS) & set(s)) for s in steps)
++
++
++def test_yes_changes_no_decision(tmp_path, monkeypatch):
++    """Same scripted window with the switch off and on: the same orders are
++    placed, cancelled and filled at the same steps, and every STEP field
++    other than the three blocks is identical."""
++    off = _run(tmp_path / "off", monkeypatch, None)
++    on = _run(tmp_path / "on", monkeypatch, "YES")
++    a, b = off.kinds("L5_BTC5M_STEP"), on.kinds("L5_BTC5M_STEP")
++    assert len(a) == len(b)
++    assert [_strip(x) for x in a] == [_strip(x) for x in b]
++    assert [(m.get("side"), str(m.get("price")), str(m.get("qty")))
++            for m in off.venue.sent] == [
++        (m.get("side"), str(m.get("price")), str(m.get("qty")))
++        for m in on.venue.sent]
++
++
++def _configured(monkeypatch):
++    from src import l5_btc5m_execution as X
++    monkeypatch.setenv(X.ACTION_EVAL_ENV, "SHADOW")
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, "0")
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_ARM_ENV, "ALTERNATE")
++    monkeypatch.setenv(X.STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV, "YES")
++
++
++def test_configured_campaign_yes_logs_the_blocks_and_changes_nothing(
++        tmp_path, monkeypatch):
++    """The 2200z campaign configuration (evaluator SHADOW, guard ALTERNATE,
++    lock-and-grow YES): with the switch on, the arm and lock blocks reach
++    the STEP line (and the evaluator wherever the executor produced it);
++    every other field and every order is the same as with it off."""
++    _configured(monkeypatch)
++    off = _run(tmp_path / "off", monkeypatch, None)
++    on = _run(tmp_path / "on", monkeypatch, "YES")
++    a, b = off.kinds("L5_BTC5M_STEP"), on.kinds("L5_BTC5M_STEP")
++    assert all(not (set(KEYS) & set(s)) for s in a)
++    assert any("no_avg_down_arm" in s for s in b)
++    assert any("lock_grow" in s for s in b)
++    assert [_strip(x) for x in a] == [_strip(x) for x in b]
++    assert [(m.get("side"), str(m.get("price")), str(m.get("qty")))
++            for m in off.venue.sent] == [
++        (m.get("side"), str(m.get("price")), str(m.get("qty")))
++        for m in on.venue.sent]
++    ev = [s["action_eval"] for s in b if "action_eval" in s]
++    for e in ev:
++        assert isinstance(e, dict) and "best" in e or "error" in e or "why" in e

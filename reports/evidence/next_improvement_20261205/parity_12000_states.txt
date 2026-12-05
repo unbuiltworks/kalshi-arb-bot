@@ -1,0 +1,12 @@
+wt-navd R2 n=12000 decide() ms p50 0.11 p90 0.16 p99 0.22 max 0.42
+wt-next R2 n=12000 decide() ms p50 0.11 p90 0.16 p99 0.23 max 0.56
+R2: 8f2cbe6f6 vs l5-btc5m-next byte-identical over 12000 states
+wt-navd R2_GUARD n=12000 decide() ms p50 0.13 p90 0.19 p99 0.29 max 1.05
+wt-next R2_GUARD n=12000 decide() ms p50 0.13 p90 0.18 p99 0.30 max 3.09
+R2_GUARD: 8f2cbe6f6 vs l5-btc5m-next byte-identical over 12000 states
+wt-navd R2_GUARD_EVAL n=12000 decide() ms p50 2.21 p90 3.89 p99 6.55 max 19.68
+wt-next R2_GUARD_EVAL n=12000 decide() ms p50 2.15 p90 3.74 p99 6.29 max 175.70
+R2_GUARD_EVAL: 8f2cbe6f6 vs l5-btc5m-next byte-identical over 12000 states
+wt-navd R2_EVAL n=12000 decide() ms p50 2.28 p90 5.14 p99 8.83 max 20.67
+wt-next R2_EVAL n=12000 decide() ms p50 2.20 p90 5.09 p99 8.80 max 15.28
+R2_EVAL: 8f2cbe6f6 vs l5-btc5m-next byte-identical over 12000 states

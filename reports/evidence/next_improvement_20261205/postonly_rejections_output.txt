@@ -1,0 +1,85 @@
+post-only orders joined to their STEP: 2366 in 131 windows | REJECTED 770 (32.5%)
+
+CAUSES (each rejected order once, first match wins)
+  BOOK_MOVED_SEEN               666   86.5%
+  UNOBSERVED_MOVE                80   10.4%
+  AUTH_BOOK_STALE                24    3.1%
+
+TIMING AND BOOK, rejected vs accepted (median / p90)
+  decision -> venue createTime, s                rejected   1.821 /   2.844 | accepted   0.601 /   2.760
+  createTime -> insertTime, s                    rejected   0.002 /   0.003 | accepted   0.002 /   0.003
+  auth book age at decision, s                   rejected   0.038 /   0.085 | accepted   0.036 /   0.083
+  post-step book age, s                          rejected   0.025 /   0.081 | accepted   0.026 /   0.084
+  ticks below our offer at decision              rejected       1 /       2 | accepted       1 /       9
+  ticks below our offer after the step           rejected      -1 /       1 | accepted       3 /      12
+  ticks below our offer, public book             rejected       1 /       4 | accepted       2 /      13
+  spread at decision, ticks                      rejected       1 /       2 | accepted       1 /       2
+  price minus our side bid at decision, ticks    rejected       0 /       0 | accepted       0 /       0
+  t in window, s                                 rejected  84.420 / 223.490 | accepted  78.780 / 205.670
+
+REJECTION RATE BY CONDITION
+  public book disagrees with auth at decision                     357 of 1142 =  31.3%
+  public book agrees                                              129 of  452 =  28.5%
+  margin at decision = 1 tick (joining the bid, 1-tick spread)    598 of 1607 =  37.2%
+  margin at decision >= 2 ticks                                   172 of  759 =  22.7%
+  placed at our side bid (join)                                   762 of 2070 =  36.8%
+  placed below our side bid                                         8 of  296 =   2.7%
+  t < 10 s (window open)                                           65 of  171 =  38.0%
+  t >= 10 s                                                       705 of 2195 =  32.1%
+  book age > 1 s                                                    0 of    0 =   0.0%
+  book age <= 1 s                                                 486 of 1594 =  30.5%
+  two+ orders placed in the same step                             645 of 1743 =  37.0%
+  one order in the step                                           125 of  623 =  20.1%
+
+LATENCY SOURCE: decision -> createTime by order position in the step and cancels before it
+  first order of the step, no cancel in the step   n 1483 rejected  27.6% | latency median 0.486 p90 1.555
+  first order of the step, after >= 1 cancel       n   15 rejected  46.7% | latency median 2.539 p90 2.845
+  second+ order of the step, no cancel             n  868 rejected  40.7% | latency median 2.021 p90 4.302
+  second+ order of the step, after >= 1 cancel     n    0 rejected   0.0% | latency median - p90 -
+  latency 0.0-0.5 s: n  806 rejected  25.1%
+  latency 0.5-1.0 s: n  482 rejected  27.6%
+  latency 1.0-1.5 s: n   39 rejected  35.9%
+  latency 1.5-2.0 s: n  430 rejected  43.5%
+  latency 2.0-3.0 s: n  438 rejected  39.7%
+  latency 3.0-9.9 s: n  171 rejected  35.1%
+
+BY STEP REASON (why)
+  STRADDLE_RESTING                    659 of 1774 =  37.1%
+  HEAVY_SIDE_BELOW_COST                 3 of  245 =   1.2%
+  PAYOFF_NO_QUANTITY                   52 of  217 =  24.0%
+  SIDE_CAP_REACHED                     39 of   69 =  56.5%
+  STRADDLE_COMPLETING_CROSS            10 of   24 =  41.7%
+  RECOVERY_MAKER                        3 of   20 =  15.0%
+  UNMATCHED_CEILING                     3 of   11 =  27.3%
+  HEAVY_SIDE_IS_UNDERDOG                1 of    6 =  16.7%
+
+WHAT THE CONTROLLER DID NEXT ON THAT SIDE (rejected orders)
+  re-placed later (> 6.5 s)                           654
+  re-placed next step -> ORDER_STATE_FILLED            51
+  re-placed next step -> ORDER_STATE_REJECTED          31
+  nothing more on that side this window                25
+  re-placed next step -> ORDER_STATE_CANCELED           9
+  re-placed price minus rejected price, ticks: median -4, distribution {-3: 73, -2: 58, -5: 53, -1: 52, -4: 46, -7: 37, 0: 36, -6: 31}
+
+ECONOMICS (MODELED): rejected order re-sent ONE TICK BACK, held until the next same-side placement or 30 s
+  would have filled (offer reached price-1 tick at a later STEP): 613 of 770 (80%)
+  settled (won - price) per contract   n 613 mean -0.0672  95% CI [-0.1017, -0.0327]
+  settled value, $                     $-2.2406 over 116 windows (x qty)
+  +30 s side-mid markout               n 613 mean -0.0612  95% CI [-0.0739, -0.0484]
+  +60 s side-mid markout               n 613 mean -0.0581  95% CI [-0.0756, -0.0405]
+
+ECONOMICS (MODELED): rejected order ACCEPTED at its own price (lower latency); a join that the offer
+reached is assumed filled at that price
+  settled (won - price) per contract   n 770 mean -0.0348  95% CI [-0.0660, -0.0037]
+  +30 s side-mid markout               n 770 mean -0.0258  95% CI [-0.0368, -0.0147]
+  +60 s side-mid markout               n 770 mean -0.0304  95% CI [-0.0463, -0.0145]
+  reference, ACCEPTED post-only orders that filled (venue): settled per contract
+  accepted + filled                    n 1080 mean -0.0062  95% CI [-0.0329, +0.0204]
+
+TIME SPLIT (by window start, median split) of the two counterfactuals
+  first half  (< 2026-12-04-1830z) rejected 440 (34.9% of 1259) | one-tick-back settled -0.0670 [-0.111, -0.023] n 360 | +30s -0.0618 | own price settled -0.0421 [-0.082, -0.002]
+  second half (>= 2026-12-04-1830z) rejected 330 (29.8% of 1107) | one-tick-back settled -0.0675 [-0.123, -0.012] n 253 | +30s -0.0602 | own price settled -0.0251 [-0.074, +0.024]
+
+NOTE: causes use the logged snapshots only (decision book, post-step book, public book, venue timestamps);
+      the venue does not report a reject reason. Economics assume a fill whenever the offer reaches the
+      price (no queue), so they are an upper bound on fills, labelled MODELED.

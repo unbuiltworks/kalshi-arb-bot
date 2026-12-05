@@ -17,3 +17,11 @@ The owner authorized this campaign on 5 Dec for the primary block only: 22:00:00
 ## Stage 2 (applied 21:35:36Z, deployment 82229067, SHA 8f2cbe6f6)
 - set-variables `L5_BTC5M_CEILING_ALLOWANCE` only: anchor_lifetime_usd −90.47260000; campaign_id, allowance 0.40, issued 21:27:48Z, expires 2026-12-06T00:00:00Z unchanged.
 - Expected allowance room at 22:00Z: 0.40 − (−90.4726 − −90.4726) = 0.40. No other variable changed; no baseline reset; no capital change.
+
+## Stage 2 verification (21:37Z, deployment 82229067 SUCCESS)
+- `L5_BTC5M_ARM` already=true ARMED, same nonce/digest. `L5_BTC5M_START` 2135z: preflight PASSED, arm_error WINDOW_NOT_IN_AUTHORIZED_SET (correct, pre-campaign), transport_armed false.
+- No `L5_BTC5M_BLOCKED`, no Traceback. STEP `binding_exposure_usd` 0.40000000 = allowance room (Stage 2 anchor accepted).
+- 2135z STEPs (G-arm index) carry `sizing.no_avg_down {on: true, tol: "0"}`; no cutoff / depth-cap keys.
+- SETTLEMENT_RECOVERY: nothing outstanding, exposure 0.
+- Watchdog c3720459 sweep 21:37:08Z: cancel_enabled true, open_orders 0, registries 3/3 OK (incl. l5-btc5m-live:8090), halt false.
+- Ready for first authorized window 22:00:00Z.

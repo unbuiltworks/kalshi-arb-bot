@@ -1,0 +1,32 @@
+fills 1129 in 130 windows; windows with a rejection 122; rejections 769
+
+== H = 15 s (grid): after-reject fills 438 (21.82 ct, 106 windows) vs other 660 (33.77 ct)
+   settled per contract: after-reject -0.0188 | other +0.0039 | difference -0.0226  95% CI [-0.0872, +0.0485]
+   first half  after-reject n 217 -0.0567 | other n 320 +0.0252 | diff -0.0819
+   second half after-reject n 221 +0.0230 | other n 340 -0.0205 | diff +0.0435
+   EXTENSION   after-reject n 199 (10.62 ct) -0.0335 | other n 404 +0.0249
+   COMPLETION  after-reject n 239 (11.20 ct) -0.0049 | other n 256 -0.0342
+   +60 s side-mid markout: after-reject -0.0078 (n 438) | other -0.0107 (n 660)
+   replay hold-off value: +0.4097 over 130 windows = +0.00315/window [-0.00382, +0.00982] = $+0.91/day at 288 windows/day [-1.10, +2.83]
+   random-drop control (same count per kind): mean +0.1135 | hold-off beats 84.3% of 2000 draws
+
+== H = 30 s (PRIMARY): after-reject fills 625 (30.87 ct, 110 windows) vs other 473 (24.72 ct)
+   settled per contract: after-reject -0.0013 | other -0.0097 | difference +0.0085  95% CI [-0.0627, +0.0838]
+   first half  after-reject n 319 -0.0217 | other n 218 +0.0140 | diff -0.0358
+   second half after-reject n 306 +0.0239 | other n 255 -0.0337 | diff +0.0576
+   EXTENSION   after-reject n 293 (15.43 ct) -0.0136 | other n 310 +0.0234
+   COMPLETION  after-reject n 332 (15.44 ct) +0.0111 | other n 163 -0.0821
+   +60 s side-mid markout: after-reject -0.0006 (n 625) | other -0.0213 (n 473)
+   replay hold-off value: +0.0389 over 130 windows = +0.00030/window [-0.00790, +0.00809] = $+0.09/day at 288 windows/day [-2.27, +2.33]
+   random-drop control (same count per kind): mean +0.2621 | hold-off beats 1.9% of 2000 draws
+   PRE-REGISTERED VERDICT: FAIL  {'a: CI excludes 0 and < 0': False, 'b: both halves <= -0.02': False, 'c: beats >= 90% random drops': False, 'd: +60 s markout same sign': False}
+
+== H = 60 s (grid): after-reject fills 740 (35.97 ct, 110 windows) vs other 358 (19.62 ct)
+   settled per contract: after-reject -0.0127 | other +0.0090 | difference -0.0216  95% CI [-0.0996, +0.0608]
+   first half  after-reject n 378 -0.0353 | other n 159 +0.0550 | diff -0.0903
+   second half after-reject n 362 +0.0160 | other n 199 -0.0329 | diff +0.0490
+   EXTENSION   after-reject n 362 (18.79 ct) -0.0134 | other n 241 +0.0322
+   COMPLETION  after-reject n 378 (17.18 ct) -0.0118 | other n 117 -0.0436
+   +60 s side-mid markout: after-reject -0.0098 (n 740) | other -0.0090 (n 358)
+   replay hold-off value: +0.4551 over 130 windows = +0.00350/window [-0.00455, +0.01141] = $+1.01/day at 288 windows/day [-1.31, +3.29]
+   random-drop control (same count per kind): mean -0.1756 | hold-off beats 100.0% of 2000 draws
