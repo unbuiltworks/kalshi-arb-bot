@@ -1060,6 +1060,27 @@ def straddle_trajectory_lock_min_usd() -> Decimal:
     return v
 
 
+STRADDLE_NO_AVG_DOWN_TOL_ENV = "L5_BTC5M_STRADDLE_NO_AVG_DOWN_TOL"
+NO_AVG_DOWN_TOL_MAX = D("0.10")
+
+
+def straddle_no_avg_down_tol() -> Optional[Decimal]:
+    """`Params.straddle_no_avg_down_tol`. UNSET (or empty) is None: the
+    guard is off and nothing changes. A value in [0, 0.10] is the
+    tolerance. Set but unreadable or out of range is 0, the STRICTEST
+    reading (never "off" because a value was mistyped)."""
+    raw = (os.environ.get(STRADDLE_NO_AVG_DOWN_TOL_ENV) or "").strip()
+    if not raw:
+        return None
+    try:
+        v = D(raw)
+    except Exception:                                  # noqa: BLE001
+        return D("0")
+    if not v.is_finite() or v < 0 or v > NO_AVG_DOWN_TOL_MAX:
+        return D("0")
+    return v
+
+
 def _slug_window_index(market: Any) -> Optional[int]:
     """5-minute window index since 00:00Z from a slug ending in
     `-YYYY-MM-DD-HHMMz`, or None. Plain string checks: this module's
@@ -2411,6 +2432,19 @@ class Btc5mExecutor:
                 out[side]["cost"] += fee
         return out
 
+    def last_fill_px(self, market: str) -> Dict[str, Decimal]:
+        """{side: our last fill price} for one market, from the ledger's
+        inventory legs (recorded only while the guard is configured). A
+        side with no readable anchor is simply absent: the guard then has
+        nothing to compare against on that side."""
+        out: Dict[str, Decimal] = {}
+        legs = self._ledger["inventory"].get(market) or {}
+        for side in C.SIDES:
+            v = _dec((legs.get(side) or {}).get("last_px"))
+            if v is not None and v.is_finite() and v > 0:
+                out[side] = v
+        return out
+
     def fees_paid(self, market: str) -> Dict[str, Decimal]:
         """Fees on our filled orders in `market`, per side (see above)."""
         coef = taker_fee_coef_floor() or D("0.11")
@@ -3075,6 +3109,11 @@ class Btc5mExecutor:
                 row["market"], {}).setdefault(row["side"], {"qty": "0", "cost": "0"})
             leg["qty"] = _s(D(leg["qty"]) + delta)
             leg["cost"] = _s(D(leg["cost"]) + cost)
+            #: the no-averaging-down anchor: OUR last fill price on this
+            #: side. Written only while the guard is configured, so an
+            #: unset guard leaves the ledger byte-identical.
+            if straddle_no_avg_down_tol() is not None:
+                leg["last_px"] = _s(price)
             fills.append({"client_order_id": coid, "venue_order_id": vid,
                           "market": row["market"], "side": row["side"],
                           "qty": delta, "price": price, "cost": cost})
@@ -3761,6 +3800,7 @@ class Btc5mExecutor:
                             straddle_trajectory_lock_preserve()),
                         straddle_trajectory_lock_min_usd=(
                             straddle_trajectory_lock_min_usd()),
+                        straddle_no_avg_down_tol=straddle_no_avg_down_tol(),
                         straddle_stop_adding_below_cost=(
                             straddle_stop_adding_below_cost(
                                 self.params.straddle_stop_adding_below_cost)),
@@ -4075,6 +4115,10 @@ class Btc5mExecutor:
                 recovery_history=(
                     self.recovery_history(market, now)
                     if _params.straddle_recovery_mode != C.RECOVERY_OFF
+                    else None),
+                last_fill_px=(
+                    self.last_fill_px(market)
+                    if _params.straddle_no_avg_down_tol is not None
                     else None))
         except Exception as exc:                               # noqa: BLE001
             report["action"], report["why"] = "CONTROLLER_ERROR", type(exc).__name__
@@ -4095,6 +4139,11 @@ class Btc5mExecutor:
             report["sizing_eval"] = {
                 "payoff_sizing": _se.get("payoff_sizing"),
                 "side_refusals": _se.get("side_refusals")}
+            #: present only while the no-averaging-down guard is on
+            if isinstance(_se.get("no_avg_down"), Mapping):
+                report["sizing_eval"]["no_avg_down"] = {
+                    k: v for k, v in _se["no_avg_down"].items()
+                    if not str(k).startswith("_")}
         #: THE MISSED OPPORTUNITIES, which were being thrown away.
         #:
         #: Only `entry` and `hedge` were lifted out of the decision, so

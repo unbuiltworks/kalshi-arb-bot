@@ -794,6 +794,19 @@ class Params:
     #: fall, so it is the peak guarantee -- no per-window state needed.
     #: 0 (default) = protect every lock (strict lock-preserve).
     straddle_trajectory_lock_min_usd: Decimal = D("0")
+    #: NO AVERAGING DOWN INTO A FALLING SIDE (2026-12-05). DEFAULT OFF:
+    #: None leaves every decision byte-identical. A Decimal tolerance T
+    #: turns it on: no BUY on a side may EXTEND the position (buy beyond
+    #: that side's deficit) at a price below OUR LAST FILL on that side
+    #: minus T. Completion quantity (up to the deficit) is never touched,
+    #: buys at or above the anchor are never touched, and a side we have
+    #: not yet bought has no anchor. Resting extending legs priced below
+    #: the anchor are cancelled. Evidence (131 live windows, subset
+    #: replay, reports/l5_btc5m_residual_paths_20261205.md): extending
+    #: buys below the last same-side fill are worth -3.5 c/contract and
+    #: are negative in every chronological split; blocking them beats 100%
+    #: of equal-volume random-drop controls on the current build.
+    straddle_no_avg_down_tol: Optional[Decimal] = None
     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
     #: 0 joins the bid, which is where a maker buy has queue priority and
     #: the smallest gap to the price the band speaks about.
@@ -1574,6 +1587,63 @@ def _lock_protect(inv, rest, pend, want, params=None):
     return out
 
 
+def _no_avg_down(inv, rest, pend, want, last_px, tol, step, min_qty):
+    """NO AVERAGING DOWN (see `Params.straddle_no_avg_down_tol`).
+
+    For each side with an anchor a (our last fill price on that side), an
+    order priced below a - tol may only COMPLETE: the side's deficit
+    (other side's qty minus this side's), less everything on this side
+    that can already fill and is not judged here (pending cancels, and
+    resting or new orders priced at/above the threshold), is the budget.
+    Resting below-threshold orders are kept oldest-first while they fit
+    the budget and cancelled otherwise; new ones are trimmed to the
+    remaining budget on the quantity grid, or withheld below `min_qty`.
+    Returns the report plus `_drop` (orders to remove) and `_trim`
+    ((order, qty) pairs)."""
+    out = {"on": True, "tol": str(tol), "anchor": {}, "threshold": {},
+           "withheld": [], "trimmed": [], "cancelled": [],
+           "_drop": [], "_trim": []}
+    if not isinstance(last_px, dict):
+        out["on"] = False
+        out["why"] = "NO_ANCHORS"
+        return out
+    cx = {o["id"] for o in want if o.get("op") == "CANCEL"}
+    new = [o for o in want if o.get("op", "PLACE") == "PLACE"
+           and o.get("intent", "BUY") == "BUY"]
+    for s in SIDES:
+        a = _dec(last_px.get(s))
+        if a is None or not a.is_finite() or a <= ZERO:
+            continue
+        thr = a - tol
+        out["anchor"][s], out["threshold"][s] = str(a), str(thr)
+        budget = inv[_other(s)][0] - inv[s][0]
+        budget -= sum((o["qty"] for o in pend if o["side"] == s), ZERO)
+        budget -= sum((o["qty"] for o in rest if o["side"] == s
+                       and o["id"] not in cx and o["price"] >= thr), ZERO)
+        budget -= sum((o["qty"] for o in new if o["side"] == s
+                       and o["price"] >= thr), ZERO)
+        for o in sorted([o for o in rest if o["side"] == s
+                         and o["id"] not in cx and o["price"] < thr],
+                        key=lambda o: -o["age_s"]):
+            if o["qty"] <= budget:
+                budget -= o["qty"]
+            else:
+                out["cancelled"].append(o["id"])
+        for o in [o for o in new if o["side"] == s and o["price"] < thr]:
+            q = _floor_to(max(budget, ZERO), step)
+            if q >= o["qty"]:
+                budget -= o["qty"]
+            elif q < min_qty:
+                out["_drop"].append(o)
+                out["withheld"].append("%s@%s" % (s, o["price"]))
+            else:
+                out["_trim"].append((o, q))
+                out["trimmed"].append("%s@%s:%s->%s" % (s, o["price"],
+                                                        o["qty"], q))
+                budget -= q
+    return out
+
+
 def trajectory_floor(inv, resting, params):
     """The lowest worst-case settlement payoff trajectory sizing may reach,
     or None when trajectory accumulation is off.
@@ -2317,7 +2387,8 @@ def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
 
 def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
            p_up=None, p_source=None, p_age_s=None,
-           loss_room_usd=None, recovery_history=None) -> Dict[str, Any]:
+           loss_room_usd=None, recovery_history=None,
+           last_fill_px=None) -> Dict[str, Any]:
     """One decision. See the module docstring; the steps are numbered below."""
     # 0. Off unless explicitly switched on.
     if not enabled():
@@ -3340,6 +3411,24 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                 room += o["price"] * o["qty"]
             for oid in _lock["cancelled"]:
                 want.append({"op": "CANCEL", "id": oid})
+        #: ---------------- NO AVERAGING DOWN (default off: None).
+        _navd = {"on": False}
+        _navd_tol = _dec(params.straddle_no_avg_down_tol) \
+            if params.straddle_no_avg_down_tol is not None else None
+        if _navd_tol is not None and _navd_tol.is_finite() \
+                and _navd_tol >= ZERO:
+            _navd = _no_avg_down(inv, rest, _pend, want, last_fill_px,
+                                 _navd_tol, _dec(getattr(params, "qty_step",
+                                                         None)) or min_qty,
+                                 min_qty)
+            for o in _navd.pop("_drop", []):
+                want.remove(o)
+                room += o["price"] * o["qty"]
+            for o, q in _navd.pop("_trim", []):
+                room += o["price"] * (o["qty"] - q)
+                o["qty"] = q
+            for oid in _navd.get("cancelled", []):
+                want.append({"op": "CANCEL", "id": oid})
         late = {"ok": False, "reason": "NOT_EVALUATED"}
         arb = None
         #: PREFIX, NOT EQUALITY. A crossing completion reports
@@ -3413,6 +3502,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                 "one_sided": dict(_one_sided),
                 "heavy_underdog": dict(_hu),
                 "unified_lock": dict(_lock),
+                **({"no_avg_down": dict(_navd)} if _navd.get("on") else {}),
                 "position_economics": dict(_position),
                 "pacing": dict(_pacing),
                 "pair_completion": dict(_pair_plan),
