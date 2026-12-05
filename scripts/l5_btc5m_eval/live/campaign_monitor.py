@@ -317,6 +317,7 @@ def run(rows, a):
                                               'venue_fees', 'settled_net_usd')}
             w.report['rejected'] = sum(1 for o in j.get('orders') or []
                                        if o.get('venue_state') == 'ORDER_STATE_REJECTED')
+            w.report['submitted'] = j.get('submitted')
             w.report['taker'] = sum(1 for o in j.get('orders') or [] if o.get('sent_post_only') is False
                                     and dd(o.get('filled_qty') or 0))
             if j.get('settled_net_usd') is not None:
@@ -365,7 +366,18 @@ def analyse(Wd, settle_events, AV, a):
                                           and f['pair_cost'] > PAIR_CAP), Z)
         r['guar_lowering_fills'] = sum(1 for f in w.fills if f['d_guar'] < -EPS)
         # win-win growth: rises in the guarantee while it is >= 0 after the fill
-        r['winwin_growth'] = sum((f['d_guar'] for f in w.fills if f['d_guar'] > 0 and f['g_after'] >= 0), Z)
+        #: win-win growth: new highs of the guarantee above $0 (each one raises the payoff in BOTH outcomes
+        #: above every earlier level); a dip and re-gain is not counted twice
+        hi_, ww = Z, Z
+        for f in w.fills:
+            if f['g_after'] > hi_:
+                ww += f['g_after'] - hi_
+                hi_ = f['g_after']
+        r['winwin_growth'] = ww
+        r['locked_pair_value'] = sum((f['comp_q'] * (ONE - f['pair_cost']) for f in w.fills
+                                      if f['pair_cost'] is not None and f['pair_cost'] <= PAIR_CAP), Z)
+        r['over_cap_completion_cost'] = sum((f['comp_q'] * (f['pair_cost'] - ONE) for f in w.fills
+                                             if f['pair_cost'] is not None and f['pair_cost'] > ONE), Z)
         peak = max([f['g_after'] for f in w.fills] or [Z])
         r['peak_guar'] = peak
         r['final_guar'] = guar(w.inv)
@@ -404,6 +416,7 @@ def analyse(Wd, settle_events, AV, a):
         r['moves_through_profitable'] = thr_prof
         r['moves_through_forgone_guar_MODELED'] = forgone
         r['rejected_postonly'] = (w.report or {}).get('rejected')
+        r['submitted'] = (w.report or {}).get('submitted')
         r['taker_fills'] = (w.report or {}).get('taker')
         # ---------------- EVAL (REPLAYED, or LOGGED when the STEP carries action_eval)
         ev = collections.Counter()
@@ -451,9 +464,13 @@ def analyse(Wd, settle_events, AV, a):
                     # the default no-edge model, taker EV is fair - price - fee)
                     gap += dd(best.get('ev') or 0) or Z
                 # missed (a): a guarantee-raising buy at EV >= 0 on a side where nothing was placed
-                if bg and bg.get('side') not in placed_sides:
-                    ev['missed_guarantee_buy'] += 1
-                    ggap += dd((bg.get('risk_if_filled') or {}).get('expected_d_guaranteed') or 0) or Z
+                if bg:
+                    ev['rec_guarantee_buy'] += 1
+                    if bg.get('side') in placed_sides:
+                        ev['guarantee_buy_agree'] += 1
+                    else:
+                        ev['missed_guarantee_buy'] += 1
+                        ggap += dd((bg.get('risk_if_filled') or {}).get('expected_d_guaranteed') or 0) or Z
                 if rec_buy and best.get('side') not in placed_sides:
                     ev['missed_best_buy'] += 1
         r['eval'] = dict(ev)
@@ -559,7 +576,7 @@ def fmt(x, n=4):
 def report(out, misc, settle_events, a):
     print('BTC5m campaign monitor | arms=%s lock_grow=%s | windows %d | labels: STEP-derived = MODELED/REPLAYED; '
           'P&L = %s once settled' % (a.arms, a.lock_grow, len(out), 'REALIZED' if a.cash_confirmed else 'SETTLED'))
-    hdr = ('win', 'arm', 'fills', 'acqF', 'acqQ', 'dGuar+', 'lockQ', 'ovcapQ', 'mvThru', 'mvProf', 'rej', 'evAgr',
+    hdr = ('win', 'arm', 'fills', 'acqF', 'acqQ', 'lockQ', 'lockVal', 'ovcapQ', 'mvThru', 'mvProf', 'rej', 'evAgr',
            'missG', 'guard', 'H3q', 'cap', 'pairPnL', 'resPnL', 'wwGrow', 'pnl', 'label')
     print(' '.join('%7s' % h for h in hdr))
     for mk, r in out.items():
@@ -568,8 +585,8 @@ def report(out, misc, settle_events, a):
         g = r['guard']
         gs = '%d/%d/%d' % (g.get('withheld', 0), g.get('trimmed', 0), g.get('cancelled', 0)) if g else '-'
         print(' '.join('%7s' % v for v in (
-            r['window'], r['arm'], r['fills'], r['acq_fills'], fmt(r['acq_qty'], 2), fmt(r['acq_d_guar']),
-            fmt(r['locked_pairs_q'], 2), fmt(r['over_cap_completion_q'], 2), r['moves_through_no_order'],
+            r['window'], r['arm'], r['fills'], r['acq_fills'], fmt(r['acq_qty'], 2),
+            fmt(r['locked_pairs_q'], 2), fmt(r['locked_pair_value']), fmt(r['over_cap_completion_q'], 2), r['moves_through_no_order'],
             r['moves_through_profitable'], fmt(r['rejected_postonly']), agr, e.get('missed_guarantee_buy', 0), gs,
             fmt(r['h3_avg_down_q'], 2), fmt(r['capital']), fmt(r['pair_pnl']), fmt(r['residual_pnl']),
             fmt(r['winwin_growth']), fmt(r['pnl']), r['label'])))
@@ -598,26 +615,33 @@ def report(out, misc, settle_events, a):
                  'REALIZED' if a.cash_confirmed else 'SETTLED', fmt(Ss('pnl')),
                  fmt(D(str(sum(pn) / len(pn))) if pn else None, 5),
                  ('[%+.4f, %+.4f]' % c) if c else 'n<2'))
-        print('   acquired: %d fills, qty %s, guarantee added %s; locked-pair qty (<=0.96) %s; over-cap completion qty %s; '
-              'guarantee-lowering fills %d'
-              % (sum(r['acq_fills'] for r in rs), fmt(S('acq_qty'), 2), fmt(S('acq_d_guar')), fmt(S('locked_pairs_q'), 2),
-                 fmt(S('over_cap_completion_q'), 2), sum(r['guar_lowering_fills'] for r in rs)))
-        print('   matched-pair P&L %s | residual P&L %s | win-win growth (MODELED, fill-time) %s | windows ending win-win %d'
+        print('   acquired (profitable): %d fills, qty %s | locked pairs at cost <= 0.96: qty %s, locked value %s | '
+              'completions above $1: qty %s, cost %s | guarantee-lowering fills %d'
+              % (sum(r['acq_fills'] for r in rs), fmt(S('acq_qty'), 2), fmt(S('locked_pairs_q'), 2),
+                 fmt(S('locked_pair_value')), fmt(S('over_cap_completion_q'), 2), fmt(S('over_cap_completion_cost')),
+                 sum(r['guar_lowering_fills'] for r in rs)))
+        print('   matched-pair P&L %s | residual P&L %s | win-win growth (new guarantee highs above $0, fill-time) %s | windows ending win-win %d'
               ' | peak guarantee sum %s, final %s'
               % (fmt(Ss('pair_pnl')), fmt(Ss('residual_pnl')), fmt(S('winwin_growth')),
                  sum(1 for r in rs if r['final_guar'] > 0), fmt(S('peak_guar')), fmt(S('final_guar'))))
+        hasrep = any(r['rejected_postonly'] is not None for r in rs)
+        nmg = e.get('missed_guarantee_buy', 0)
         print('   missed: book moved through with no working buy %d (profitable %d, forgone guarantee %s MODELED, '
-              'assumes a fill) | post-only rejected %s | evaluator guarantee-buy not placed %d steps (expected d_guar %s MODELED)'
+              'assumes a fill at the prior bid) | post-only rejected %s | evaluator guarantee-raising buy not placed '
+              'on %d steps (mean expected d_guar %s/step MODELED; the same order is re-offered every step)'
               % (sum(r['moves_through_no_order'] for r in rs), sum(r['moves_through_profitable'] for r in rs),
                  fmt(S('moves_through_forgone_guar_MODELED')),
-                 sum(r['rejected_postonly'] or 0 for r in rs) if any(r['rejected_postonly'] is not None for r in rs)
-                 else 'n/a (no SESSION_REPORT)', e.get('missed_guarantee_buy', 0), fmt(S('eval_missed_guarantee_MODELED'))))
+                 ('%d of %d submitted' % (sum(r['rejected_postonly'] or 0 for r in rs),
+                                          sum(r['submitted'] or 0 for r in rs))) if hasrep else 'n/a (no SESSION_REPORT)',
+                 nmg, fmt(S('eval_missed_guarantee_MODELED') / nmg if nmg else None, 5)))
         if e.get('steps'):
-            print('   evaluator (%s; %d replayed, %d logged): recommends buy %d / hold %d; agreement %d/%d = %.1f%%; '
-                  'value gap where they differ %s (MODELED, default no-edge model)'
+            print('   evaluator (%s; %d replayed, %d logged): best-EV action buy %d / hold %d; agreement %d/%d = %.1f%%; '
+                  'EV gap where they differ %s (MODELED, default no-edge model) | best-guarantee buy offered on %d steps, '
+                  'controller placed that side on %d'
                   % ('REPLAYED' if not e.get('logged') else 'LOGGED+REPLAYED', e.get('replayed', 0), e.get('logged', 0),
                      e.get('rec_buy', 0), e.get('rec_hold', 0), e.get('agree', 0), e['steps'],
-                     100.0 * e.get('agree', 0) / e['steps'], fmt(S('eval_value_gap_MODELED'))))
+                     100.0 * e.get('agree', 0) / e['steps'], fmt(S('eval_value_gap_MODELED')),
+                     e.get('rec_guarantee_buy', 0), e.get('guarantee_buy_agree', 0)))
         if a.arms == 'navd':
             bad = [r['window'] + ':' + r['arm_integrity'] for r in rs if r.get('arm_integrity') not in (None, 'OK')]
             h3 = S('h3_avg_down_q')
