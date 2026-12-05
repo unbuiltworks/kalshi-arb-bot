@@ -121,3 +121,106 @@ def test_unset_changes_nothing(monkeypatch):
     monkeypatch.delenv(RUN.NOT_THIS_LANE_ENV, raising=False)
     r = read(own({}), lifetime_basis=basis({STRANGER: "-1.8398"}))
     assert r["reason"] == "OWN_LEDGER_MISSING_SETTLED_MARKETS"
+
+
+# ------------------------- booked there first, settling here next (race)
+#
+# Live 2026-12-04: five one-step OWN_LEDGER_MISSING_SETTLED_MARKETS
+# refusals, each a window the account service booked a few seconds before
+# this lane's own settlement pass moved it into `history`. The market was
+# in the lane's durable ledger all along, pending settlement.
+
+PENDING = "cpc-btc-updown-5m-2026-11-20-1425z"
+
+
+def _own_pending(h, pending):
+    o = own(h)
+    return RUN.OwnSettled.of(dict(o.by_market), h, pending=pending)
+
+
+def test_a_market_awaiting_our_own_settlement_is_reported_not_refused():
+    h = hist(**{TODAY: "-0.01"})
+    r = read(_own_pending(h, [PENDING]),
+             lifetime_basis=basis({PENDING: "-0.0114", TODAY: "-0.01"}))
+    assert r["ok"], r["reason"]
+    lb = r["btc5m_lifetime_basis"]
+    assert lb["own_series_markets_not_in_own_history"] == []
+    assert lb["awaiting_own_settlement"] == [PENDING]
+
+
+def test_pending_excuses_only_itself_a_real_hole_still_refuses():
+    h = hist(**{TODAY: "-0.01"})
+    r = read(_own_pending(h, [PENDING]),
+             lifetime_basis=basis({PENDING: "-0.0114", LOST: "-0.02",
+                                   TODAY: "-0.01"}))
+    assert r["ok"] is False
+    assert r["reason"] == "OWN_LEDGER_MISSING_SETTLED_MARKETS"
+    assert r["btc5m_lifetime_basis"][
+        "own_series_markets_not_in_own_history"] == [LOST]
+
+
+def test_a_lost_ledger_has_nothing_pending_and_still_refuses():
+    r = read(_own_pending({}, []), lifetime_basis=basis({LOST: "-0.0114"}))
+    assert r["reason"] == "OWN_LEDGER_MISSING_SETTLED_MARKETS"
+
+
+def test_an_unreadable_pending_set_excuses_nothing():
+    h = hist(**{TODAY: "-0.01"})
+    r = read(_own_pending(h, None),
+             lifetime_basis=basis({PENDING: "-0.0114", TODAY: "-0.01"}))
+    assert r["reason"] == "OWN_LEDGER_MISSING_SETTLED_MARKETS"
+
+
+def test_awaiting_settlement_changes_no_loss_figure():
+    h = hist(**{TODAY: "-0.01"})
+    b = basis({PENDING: "-0.0114", TODAY: "-0.01"})
+    with_p = read(_own_pending(h, [PENDING]), lifetime_basis=b)
+    #: the same figures as a ledger that simply had nothing pending and
+    #: no such market booked: the pending market adds nothing here
+    ref = read(own(h), lifetime_basis=basis({TODAY: "-0.01"}))
+    for k in ("btc5m_lifetime_losses_added_usd",
+              "btc5m_losses_not_yet_in_account_ledger_usd"):
+        assert with_p[k] == ref[k], k
+
+
+class _Ex:
+    """Just the executor surface `Session._own_unaccounted` reads."""
+
+    def __init__(self, h, pending):
+        self._h, self._p = h, pending
+
+    def day_settled_pnl(self, now):
+        return sum((r["pnl"] for r in self._h.values()), D(0))
+
+    def day_settled_by_market(self, now):
+        return {m: r["pnl"] for m, r in self._h.items()}
+
+    def settled_history(self):
+        return self._h
+
+    def pending_settlement(self):
+        if isinstance(self._p, Exception):
+            raise self._p
+        return list(self._p)
+
+
+def _session_own(h, pending):
+    s = RUN.Session.__new__(RUN.Session)
+    s.ex = _Ex(h, pending)
+    s.clock = lambda: 0.0
+    return s._own_unaccounted()
+
+
+def test_the_session_carries_the_durable_pending_set():
+    h = hist(**{TODAY: "-0.01"})
+    o = _session_own(h, [PENDING])
+    assert o.pending == frozenset([PENDING])
+    assert o == D("-0.01")
+
+
+def test_an_unreadable_pending_set_is_none_and_excuses_nothing():
+    h = hist(**{TODAY: "-0.01"})
+    o = _session_own(h, RuntimeError("ledger busy"))
+    assert o.pending is None
+    r = read(o, lifetime_basis=basis({PENDING: "-0.0114", TODAY: "-0.01"}))
+    assert r["reason"] == "OWN_LEDGER_MISSING_SETTLED_MARKETS"
