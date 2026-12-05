@@ -1,0 +1,24 @@
+== 530 BTC5m fills inside the BTC15m tape (15:00-17:05Z 5 Dec), 67 windows
+  all                                          n  530 w  67 q  23.23 | +60s  -0.2c [ -1.6, +1.1] | settled   +0.8c [  -0.8,  +2.4] | $+0.181
+-- BTC15m move while resting (filled side terms)
+  against >= 1c                                n   22 w  17 q   1.09 | +60s  -1.6c [-16.6,+11.7] | settled   -7.3c [ -33.1, +15.7] | $-0.079
+  flat (+-1c)                                  n  474 w  67 q  20.70 | +60s  -0.0c [ -1.5, +1.4] | settled   +1.4c [  -1.1,  +3.9] | $+0.286
+  for >= 1c                                    n   34 w  24 q   1.44 | +60s  -2.5c [-12.9, +5.9] | settled   -1.7c [ -23.1, +20.6] | $-0.025
+-- BTC15m move, last 30 s (filled side terms)
+  against >= 1c                                n  214 w  54 q   9.52 | +60s  -1.4c [ -4.8, +1.3] | settled   +5.9c [  -0.1, +11.8] | $+0.559
+  flat (+-1c)                                  n   75 w  33 q   3.33 | +60s  +1.4c [ -3.6, +7.4] | settled   -8.2c [ -19.1,  +1.1] | $-0.272
+  for >= 1c                                    n  200 w  57 q   8.05 | +60s  +1.0c [ -2.3, +4.3] | settled   -1.1c [  -6.7,  +4.7] | $-0.086
+-- BTC15m move, last 10 s (filled side terms)
+  against >= 1c                                n  217 w  54 q   9.76 | +60s  -0.7c [ -4.4, +2.7] | settled   -0.1c [  -6.6,  +6.3] | $-0.008
+  flat (+-1c)                                  n  129 w  45 q   5.78 | +60s  -2.1c [ -6.7, +2.2] | settled   -0.9c [  -8.1,  +5.5] | $-0.050
+  for >= 1c                                    n  175 w  55 q   7.19 | +60s  +1.2c [ -2.3, +4.4] | settled   +4.3c [  -3.7, +12.1] | $+0.308
+-- LEAD TEST: BTC5m book NOT yet moved against us (d_mid > -1c)
+  x15_rest not against                         n  494 w  67 q  21.52 | +60s  -0.2c [ -1.7, +1.3] | settled   +1.7c [  -1.1,  +4.4] | $+0.358
+  x15_30 against >= 1c                         n  202 w  53 q   8.97 | +60s  -2.2c [ -5.3, +0.7] | settled   +5.5c [  -0.5, +12.1] | $+0.489
+  x15_30 not against                           n  258 w  63 q  10.57 | +60s  +1.8c [ -1.0, +4.3] | settled   -1.5c [  -7.2,  +3.3] | $-0.158
+  x15_10 against >= 1c                         n  197 w  54 q   8.68 | +60s  -1.2c [ -4.7, +2.2] | settled   +0.7c [  -6.6,  +7.8] | $+0.063
+  x15_10 not against                           n  293 w  61 q  12.55 | +60s  -0.0c [ -3.1, +2.9] | settled   +2.8c [  -2.3,  +8.2] | $+0.346
+-- BTC5m book already moved against (d_mid <= -1c), for reference
+  d_mid <= -1c                                 n   31 w  18 q   1.50 | +60s  +0.3c [-11.4,+11.5] | settled  -10.6c [ -34.9, +14.6] | $-0.159
+-- completions only, BTC5m book not yet moved
+  x15_rest not against                         n  222 w  61 q   9.23 | +60s  -1.7c [ -5.6, +1.9] | settled   +3.4c [  -5.1, +11.5] | $+0.311

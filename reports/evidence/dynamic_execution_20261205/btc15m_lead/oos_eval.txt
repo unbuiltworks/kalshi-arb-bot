@@ -1,0 +1,21 @@
+BTC5m fills in tape (all, before H1 filter): 530 fills, 67 windows
+  day 2026-12-04: 340 fills, 43 windows, slugs 2026-12-04-1405z .. 2026-12-04-1955z
+  day 2026-12-05: 190 fills, 24 windows, slugs 2026-12-05-0230z .. 2026-12-05-0425z
+
+== H1 pooled OOS (d_mid > -1c, x15_10 defined): 490 fills, 67 windows
+  against      n  197 w  54 q   8.68 | settled   +0.7c  90% CI [  -5.3,   +6.4]
+  not_against  n  293 w  61 q  12.55 | settled   +2.8c  90% CI [  -1.5,   +6.9]
+  diff (not_against - against)   +2.0c  90% CI [  -6.9,  +10.9]  (2000 valid resamples)
+
+== H1 day 2026-12-04: 314 fills, 43 windows
+  against      n  122 w  37 q   5.23 | settled   -0.3c  90% CI [  -7.9,   +7.2]
+  not_against  n  192 w  39 q   8.55 | settled   +4.0c  90% CI [  -1.2,   +9.5]
+  diff (not_against - against)   +4.4c  90% CI [  -6.9,  +16.0]  (2000 valid resamples)
+
+== H1 day 2026-12-05: 176 fills, 24 windows
+  against      n   75 w  17 q   3.45 | settled   +2.4c  90% CI [  -6.9,  +11.5]
+  not_against  n  101 w  22 q   4.00 | settled   -0.0c  90% CI [  -6.1,   +5.7]
+  diff (not_against - against)   -2.4c  90% CI [ -16.7,  +11.6]  (2000 valid resamples)
+
+PASS RULE  diff >= 5c: False (+2.0c) | 90% CI excludes 0: False [-6.9, +10.9] | same sign (H1 direction) both days: False (2026-12-04 +4.4c, 2026-12-05 -2.4c)
+RESULT: FAIL
