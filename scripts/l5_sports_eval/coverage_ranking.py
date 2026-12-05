@@ -286,7 +286,7 @@ for sp in ("soccer", "basketball", "esports", "tennis", "table tennis"):
     for x in eligL:
         p = PROG[x[3]]["live"]
         progs[(p[4].rsplit("_", 1)[0], p[0], p[1], p[2], p[3])] += 1
-    touches, spreads, flows, mids = [], [], [], []
+    touches, spreads, flows = [], [], []
     rew = {True: collections.defaultdict(list), False: collections.defaultdict(list)}
     cap = {True: collections.defaultdict(list), False: collections.defaultdict(list)}
     qual = {True: [], False: []}
@@ -298,16 +298,20 @@ for sp in ("soccer", "basketball", "esports", "tennis", "table tennis"):
         b0 = L[0]
         lv = bool(b0["live"])
         yb, nb = sides(b0["book"])
-        if yb and nb:
-            touches.append((yb[0][1] + nb[0][1]) / 2)
-            spreads.append(round(1 - nb[0][0] - yb[0][0], 4))
-            mids.append((yb[0][0] + 1 - nb[0][0]) / 2)
+        el = "live" in (PROG.get(slug) or {})
+        if not (yb and nb):
+            continue
+        mid0 = (yb[0][0] + 1 - nb[0][0]) / 2
+        if not 0.05 < mid0 < 0.95:
+            continue                     # decided / near-decided markets carry no maker flow
+        touches.append(((yb[0][1] + nb[0][1]) / 2, el))
+        spreads.append(round(1 - nb[0][0] - yb[0][0], 4))
         if len(L) >= 2:
             v0 = num(((L[0]["bbo"] or {}).get("marketData") or {}).get("sharesTraded"))
             v1 = num(((L[-1]["bbo"] or {}).get("marketData") or {}).get("sharesTraded"))
             dt_h = (L[-1]["t"] - L[0]["t"]) / 3600
             if v0 is not None and v1 is not None and dt_h > 0.05 and v1 >= v0:
-                flows.append(((v1 - v0) / dt_h, lv))
+                flows.append(((v1 - v0) / dt_h, lv, el))
         pe = PROG.get(slug) or {}
         # the coverage question is about in-play (live programme) coverage. A pre-match book of a market with a live
         # programme is scored under the live programme as a PROXY for its in-play book (used only when fewer than
@@ -333,9 +337,17 @@ for sp in ("soccer", "basketball", "esports", "tennis", "table tennis"):
     R = rew[True] if use_live else {q: rew[True][q] + rew[False][q] for q in SIZES}
     C = cap[True] if use_live else {q: cap[True][q] + cap[False][q] for q in SIZES}
     Qv = qual[True] if use_live else qual[True] + qual[False]
-    flow_live = [f for f, lv in flows if lv]
-    flow_h = med(flow_live) if flow_live else med([f for f, _ in flows])
-    tmed = med(touches)
+    # liquidity basis: eligible markets when >= 3 of them have a flow reading (live preferred), else all sampled
+    fe = [x for x in flows if x[2] and x[1]]          # eligible AND live
+    fe = fe if len(fe) >= 3 else [x for x in flows if x[2]]
+    if len(fe) < 3 or not any(x[1] for x in fe) and not med([x[0] for x in fe]):
+        fe = []                                        # no in-play reading on eligible markets: fall back to all live
+    liq_basis = "eligible" if len(fe) >= 3 else "all sampled"
+    fb = fe if len(fe) >= 3 else flows
+    fl = [x[0] for x in fb if x[1]]
+    liq_basis += " live" if len(fl) >= 3 else " (incl. pre-match)"
+    flow_h = med(fl if len(fl) >= 3 else [x[0] for x in fb])
+    tmed = med([t for t, e in touches if e] if liq_basis.startswith("eligible") else [t for t, _ in touches])
     sc = settled_cpc(LA[sp])
     tape = sp in ("tennis", "table tennis")
     ph = PAID[sp]
@@ -348,7 +360,7 @@ for sp in ("soccer", "basketball", "esports", "tennis", "table tennis"):
                paid_per_ch=(ph[0] / ph[1] if ph[1] > 0 else None),
                book_markets=len({s for (s2, s) in bk if s2 == sp}), book_live=len(nb_live), book_elig=len(nb_elig), reward_basis="live" if use_live else "live+pre",
                side_qualify_frac=(sum(Qv) / len(Qv) if Qv else None),
-               touch_med=tmed, spread_med=med(spreads), flow_h_med=flow_h, flow_markets=len(flows),
+               touch_med=tmed, spread_med=med(spreads), flow_h_med=flow_h, flow_markets=len(fb), liq_basis=liq_basis,
                as_src=("tape +60 s markout, k=0 BACK (recorder 18:00-20:48Z)" if tape
                        else "settled value of our Nov live fills (realized, ex-rewards); fill rate is a PROXY"),
                settled_nov=sc, size={})
@@ -403,7 +415,7 @@ P = ["## Per-sport inputs (public slate and books fetched %s)" % slate["fetched_
      "| sport | slate markets (36 h) | live-programme markets | eligible live markets starting next 24 h (events) | live now | "
      "coverable h/day one-at-a-time | top live programmes: pool $ / target / DF / maxSpread [markets] | "
      "venue-computed $ for us Nov (rows) / PAID $ / our resting contract-h / $ per contract-h | books sampled (eligible, eligible live) | "
-     "sides reaching target | median touch sh | median spread | flow sh/h (median, n) | our Nov fills settled c/ct [90% CI] (markets, contracts) |",
+     "sides reaching target | median touch sh | median spread | flow sh/h (median, n, basis) | our Nov fills settled c/ct [90% CI] (markets, contracts) |",
      "|" + "---|" * 14]
 for o in rows_out:
     pr = "; ".join(f"{p['prog']} {p['pool']:.0f}/{p['target']:.0f}/{p['df']}/{p['max_spread'] or '-'} [{p['markets']}]"
@@ -413,7 +425,7 @@ for o in rows_out:
              f"{o['live_now']} | {o['cover_h_day']:.1f} | {pr} | {o['computed_usd']:.2f} ({o['paid_rows']}) / {o['paid_usd']:.2f} / "
              f"{o['rest_ch']:.1f} / {f(o['paid_per_ch'], '.3f')} | {o['book_markets']} ({o['book_elig']}, {o['book_live']}) | "
              f"{f(o['side_qualify_frac'], '.0%')} | {f(o['touch_med'], '.0f')} | {f(o['spread_med'], '.2f')} | "
-             f"{f(o['flow_h_med'], '.0f')} ({o['flow_markets']}) | "
+             f"{f(o['flow_h_med'], '.0f')} ({o['flow_markets']}, {o['liq_basis']}) | "
              + ("n/a" if not sc else f"{sc[0]:+.2f} [{sc[1]:+.2f}, {sc[2]:+.2f}] ({sc[3]}, {sc[4]:.0f})") + " |")
 P += ["", f"Fill-rate proxy scale (tape sim fills / [flow per side x q/(touch+q)], geometric mean): {PROXY_SCALE:.3f} "
       f"(by group: {', '.join(f'{k} {v:.3f}' for k, v in RATIO.items())}).", "",
