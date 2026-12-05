@@ -237,3 +237,71 @@ def test_a_date_followed_by_an_outcome_suffix_still_parses():
 def test_the_last_date_in_a_slug_wins():
     """A slug carrying two dates: the market's own date is the later one."""
     assert R.market_age_hours("x-2026-09-08-y-2026-09-10-z", _NOW) == 21.0
+
+
+# ------------------- DEFAULT-OFF conservative net $ per capital-hour (#251)
+def _econ(**kw):
+    base = {"reward_expected_usd_h": 0.0, "matched_pair_usd_h": 0.0,
+            "adverse_selection_usd_h": 0.0, "fees_usd_h": 0.0,
+            "capital_usd": 10.0}
+    base.update(kw)
+    return base
+
+
+def test_net_rank_is_off_by_default_and_flow_order_is_unchanged(monkeypatch):
+    monkeypatch.delenv(R.NET_RANK_ENV, raising=False)
+    busy = _row(slug="aec-x-busy-2026-09-10", flow_usd_per_min=5000.0,
+                **_econ(matched_pair_usd_h=-1.0))
+    rich = _row(slug="aec-x-rich-2026-09-10", flow_usd_per_min=5.0,
+                **_econ(matched_pair_usd_h=1.0))
+    assert [r["slug"] for r in R.rank([rich, busy])] == [
+        "aec-x-busy-2026-09-10", "aec-x-rich-2026-09-10"]
+
+
+def test_net_rank_orders_by_conservative_net_per_capital_hour(monkeypatch):
+    monkeypatch.setenv(R.NET_RANK_ENV, "1")
+    # a: (0.56 x 1.0 + 0.1 - 0.3 - 0) / 10 = +0.036 /h per $
+    a = _row(slug="aec-x-a-2026-09-10", flow_usd_per_min=1.0,
+             reward_floor_cleared=True,
+             **_econ(reward_expected_usd_h=1.0, matched_pair_usd_h=0.1,
+                     adverse_selection_usd_h=0.3))
+    # b: big volume but net (0 + 0.5 - 0.6 - 0.05) / 5 = -0.03
+    b = _row(slug="aec-x-b-2026-09-10", flow_usd_per_min=9000.0,
+             **_econ(matched_pair_usd_h=0.5, adverse_selection_usd_h=0.6,
+                     fees_usd_h=0.05, capital_usd=5.0))
+    # c: economics unknown -> after every known row, whatever its flow
+    c = _row(slug="aec-x-c-2026-09-10", flow_usd_per_min=1e6)
+    got = R.rank([b, c, a])
+    assert [r["slug"] for r in got] == ["aec-x-a-2026-09-10",
+                                        "aec-x-b-2026-09-10",
+                                        "aec-x-c-2026-09-10"]
+    assert got[0]["net_usd_per_capital_hour"] == pytest.approx(0.036)
+    assert got[1]["net_usd_per_capital_hour"] == pytest.approx(-0.03)
+    assert got[2]["net_usd_per_capital_hour"] is None
+
+
+def test_net_rank_reward_counts_only_when_floor_cleared():
+    r = _row(**_econ(reward_expected_usd_h=1.0, capital_usd=2.0))
+    assert R.net_per_capital_hour(r) == pytest.approx(0.0)
+    r["reward_floor_cleared"] = True
+    assert R.net_per_capital_hour(r) == pytest.approx(
+        R.REWARD_LOWER_FACTOR * 1.0 / 2.0)
+    assert R.net_per_capital_hour(r, reward_lower_factor=1.0) == \
+        pytest.approx(0.5)
+
+
+def test_net_rank_keeps_eligibility_gates_and_rejects_unknown_mode():
+    bad = _row(slug="aec-x-oob-2026-09-10", in_band_fraction=0.0,
+               reward_floor_cleared=True,
+               **_econ(reward_expected_usd_h=100.0))
+    ok = _row(slug="aec-x-ok-2026-09-10", **_econ())
+    assert [r["slug"] for r in R.rank([bad, ok],
+                                      by="net_per_capital_hour")] == [
+        "aec-x-ok-2026-09-10"]
+    with pytest.raises(ValueError):
+        R.rank([ok], by="volume")
+
+
+def test_net_rank_zero_or_missing_capital_is_unknown_not_infinite():
+    assert R.net_per_capital_hour(_row(**_econ(capital_usd=0.0))) is None
+    assert R.net_per_capital_hour(_row(**_econ(capital_usd=None))) is None

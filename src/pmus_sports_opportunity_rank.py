@@ -10,6 +10,11 @@ target size, discount factor. `incentive_program` is carried as a REPORTED
 column so a reader can see it; it never moves a market up the ranking. Nor
 does anything that rewards attempt count -- the ordering key is opportunity
 per market, not markets per hour.
+(Exception, DEFAULT OFF: ``rank(..., by="net_per_capital_hour")`` or
+PMUS_RANK_NET_PER_CAPITAL_HOUR=1 orders the same eligible set by conservative
+net $ per capital-hour, where the EXPECTED reward enters only at its lower
+bound and only when the $1 floor is cleared. With the flag off the ordering
+is exactly the flow order above.)
 
 THE TWO MEASUREMENTS THAT ARE NOT PROXIES
 -----------------------------------------
@@ -219,7 +224,7 @@ def eligibility(row: Mapping[str, Any]) -> dict:
             "failed": sorted(k for k, v in checks.items() if not v)}
 
 
-def rank(rows: Sequence[Mapping[str, Any]]) -> list:
+def rank(rows: Sequence[Mapping[str, Any]], by: Optional[str] = None) -> list:
     """Eligible markets, most contemporaneous flow first.
 
     Flow is the ordering key on purpose. The other signals are GATES or
@@ -228,6 +233,76 @@ def rank(rows: Sequence[Mapping[str, Any]]) -> list:
     changing hands is where a first leg gets filled and a complement gets
     met. Blending them into one weighted score would hide which term
     actually moved a market up.
+
+    ``by="net_per_capital_hour"`` (or env PMUS_RANK_NET_PER_CAPITAL_HOUR=1;
+    DEFAULT OFF) orders the SAME eligible set by conservative net $ per
+    capital-hour instead -- see ``net_per_capital_hour``. Eligibility gates
+    are unchanged; markets whose economics are unknown keep flow order after
+    every market whose economics are known.
     """
     elig = [r for r in rows if eligibility(r)["eligible"]]
-    return sorted(elig, key=lambda r: -(r.get("flow_usd_per_min") or 0.0))
+    mode = by or ("net_per_capital_hour" if net_rank_enabled() else "flow")
+    if mode == "flow":
+        return sorted(elig, key=lambda r: -(r.get("flow_usd_per_min") or 0.0))
+    if mode != "net_per_capital_hour":
+        raise ValueError("unknown rank mode %r" % (mode,))
+    scored = [(net_per_capital_hour(r), r) for r in elig]
+
+    def key(sr):
+        v, r = sr
+        return (0 if v is not None else 1,
+                -(v if v is not None else 0.0),
+                -(r.get("flow_usd_per_min") or 0.0))
+    out = []
+    for v, r in sorted(scored, key=key):
+        rr = dict(r)
+        rr["net_usd_per_capital_hour"] = v
+        out.append(rr)
+    return out
+
+
+# ------------------------------------------------------------------------
+# DEFAULT-OFF: conservative net $ per capital-hour (issue #251 review).
+#
+# Ranks by (EXPECTED reward at its LOWER bound + matched-pair economics -
+# adverse selection - fees) / capital, never by volume or pair count. The
+# reward term comes from src/pmus_reward_allocation (time-aligned, per-second
+# normalised qualified score against the shared programme budget) times the
+# lower 90% bound of venue/forecast from the backtest on our own venue rows
+# (reports/pmus_reward_allocation_model_20261205.md), and it is ZERO unless
+# the caller asserts ``reward_floor_cleared`` (the account's UTC period-end
+# day clears the $1 minimum at that lower bound). EXPECTED reward is not
+# credited reward; modelled net is not realized P&L. Ranking only: nothing
+# here selects, sizes or submits.
+NET_RANK_ENV = "PMUS_RANK_NET_PER_CAPITAL_HOUR"
+REWARD_LOWER_FACTOR = 0.56     # backtest lower 90% bound, day clusters
+NET_FIELDS = ("reward_expected_usd_h", "matched_pair_usd_h",
+              "adverse_selection_usd_h", "fees_usd_h", "capital_usd")
+
+
+def net_rank_enabled() -> bool:
+    import os
+    return os.getenv(NET_RANK_ENV, "0").strip() == "1"
+
+
+def net_per_capital_hour(row: Mapping[str, Any],
+                         reward_lower_factor: Optional[float] = None
+                         ) -> Optional[float]:
+    """Conservative net $ per capital-hour of one row, or None when any input
+    is missing or capital is not positive (unknown is not zero).
+
+    Row fields ($/h unless stated): reward_expected_usd_h (EXPECTED, from
+    pmus_reward_allocation), matched_pair_usd_h, adverse_selection_usd_h,
+    fees_usd_h, capital_usd ($), reward_floor_cleared (bool; absent = False,
+    so the reward term is 0)."""
+    from src import pmus_reward_allocation as RA
+    vals = [_f(row.get(k)) for k in NET_FIELDS]
+    if any(v is None for v in vals):
+        return None
+    rew, mp, adv, fee, cap = vals
+    f = REWARD_LOWER_FACTOR if reward_lower_factor is None \
+        else reward_lower_factor
+    return RA.conservative_net_per_capital_hour(
+        rew, mp, adv, fee, cap, reward_lower_factor=f,
+        floor_cleared=bool(row.get("reward_floor_cleared", False))
+    )["net_usd_per_capital_hour"]
