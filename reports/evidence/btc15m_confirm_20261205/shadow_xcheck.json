@@ -1,0 +1,45 @@
+{
+ "windows_shadow": 125,
+ "windows_on_tape": 122,
+ "price": 0.08,
+ "models": {
+  "THROUGH": {
+   "pnl_per_share_total": -4.240000000000006,
+   "pnl_per_share_w": -0.03475409836065579,
+   "side_fill_agreement": {
+    "shadow_yes_tape_yes": 128,
+    "shadow_yes_tape_no": 0,
+    "shadow_no_tape_yes": 0,
+    "shadow_no_tape_no": 116
+   }
+  },
+  "BACK": {
+   "pnl_per_share_total": -4.240000000000006,
+   "pnl_per_share_w": -0.03475409836065579,
+   "side_fill_agreement": {
+    "shadow_yes_tape_yes": 128,
+    "shadow_yes_tape_no": 0,
+    "shadow_no_tape_yes": 0,
+    "shadow_no_tape_no": 116
+   }
+  },
+  "FRONT": {
+   "pnl_per_share_total": -4.240000000000006,
+   "pnl_per_share_w": -0.03475409836065579,
+   "side_fill_agreement": {
+    "shadow_yes_tape_yes": 128,
+    "shadow_yes_tape_no": 0,
+    "shadow_no_tape_yes": 0,
+    "shadow_no_tape_no": 116
+   }
+  }
+ },
+ "shadow_all": {
+  "cases": {
+   "ONE": 119,
+   "BOTH": 6
+  },
+  "pnl_per_share_total": -4.48,
+  "pnl_per_share_w": -0.035840000000000004
+ }
+}

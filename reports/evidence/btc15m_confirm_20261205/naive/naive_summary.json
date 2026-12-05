@@ -1,0 +1,92 @@
+{
+ "15m_BACK": {
+  "tag": "15m BACK",
+  "windows": 122,
+  "first_legs": 547,
+  "first_legs_w": 4.483606557377049,
+  "completed_le_096": 419,
+  "completion_rate": 0.7659963436928702,
+  "both_fill_pairs": 460,
+  "both_fill_le_096": 2,
+  "pairs_le_096_w": 3.4508196721311477,
+  "mean_pair_cost": 0.9599522673031026,
+  "settled_w": -0.18863934426229528,
+  "capital_w": 7.590934426229508,
+  "per_usd": -0.024850609117433028,
+  "matched_w": 0.18401639344262297,
+  "residual_w": -0.372655737704918
+ },
+ "15m_FRONT": {
+  "tag": "15m FRONT",
+  "windows": 122,
+  "first_legs": 537,
+  "first_legs_w": 4.401639344262295,
+  "completed_le_096": 407,
+  "completion_rate": 0.7579143389199255,
+  "both_fill_pairs": 756,
+  "both_fill_le_096": 2,
+  "pairs_le_096_w": 3.3524590163934427,
+  "mean_pair_cost": 0.9599508599508599,
+  "settled_w": -0.18652295081967232,
+  "capital_w": 9.922588524590164,
+  "per_usd": -0.018797811715907702,
+  "matched_w": 0.1955032786885246,
+  "residual_w": -0.3820262295081967
+ },
+ "15m_THROUGH": {
+  "tag": "15m THROUGH",
+  "windows": 122,
+  "first_legs": 517,
+  "first_legs_w": 4.237704918032787,
+  "completed_le_096": 401,
+  "completion_rate": 0.7756286266924565,
+  "both_fill_pairs": 0,
+  "both_fill_le_096": 0,
+  "pairs_le_096_w": 3.2868852459016393,
+  "mean_pair_cost": 0.9598004987531171,
+  "settled_w": -0.28147540983606556,
+  "capital_w": 3.57655737704918,
+  "per_usd": -0.07870009625521382,
+  "matched_w": 0.13213114754098362,
+  "residual_w": -0.4136065573770492
+ },
+ "5m_THROUGH": {
+  "tag": "5m THROUGH",
+  "windows": 98,
+  "first_legs": 278,
+  "first_legs_w": 2.836734693877551,
+  "completed_le_096": 183,
+  "completion_rate": 0.658273381294964,
+  "both_fill_pairs": 0,
+  "both_fill_le_096": 0,
+  "pairs_le_096_w": 1.8673469387755102,
+  "mean_pair_cost": 0.9595628415300547,
+  "settled_w": -0.2708163265306122,
+  "capital_w": 2.1993877551020407,
+  "per_usd": -0.12313259719773591,
+  "matched_w": 0.07551020408163267,
+  "residual_w": -0.3463265306122449
+ },
+ "capacity": {
+  "median_touch_sh": 378.29,
+  "mean_traded_sh_per_5min": 23731.21404371585,
+  "median_px": 0.49,
+  "rule_usd": 37.07242,
+  "back_of_queue": {
+   "BACK": {
+    "fill_sh_w_mean": 35099.959918032786,
+    "fill_sh_w_median": 31590.915,
+    "fill_usd_w_mean": 16726.81209180328,
+    "fill_usd_w_median": 14699.259,
+    "fill_sh_w_p10": 18779.72
+   },
+   "FRONT": {
+    "fill_sh_w_mean": 45207.28721311475,
+    "fill_sh_w_median": 41961.045,
+    "fill_usd_w_mean": 20842.42641557377,
+    "fill_usd_w_median": 19916.9023,
+    "fill_sh_w_p10": 27032.28
+   }
+  }
+ }
+}

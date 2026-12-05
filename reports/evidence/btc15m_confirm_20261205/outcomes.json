@@ -1,0 +1,891 @@
+{
+"cpc-btc-updown-15m-2026-12-04-1315z": {
+"ladder_final_mid": null,
+"ladder_side": null,
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-1330z": {
+"ladder_final_mid": null,
+"ladder_side": null,
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-1345z": {
+"ladder_final_mid": null,
+"ladder_side": null,
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1400z": {
+"ladder_final_mid": 0.955,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-1415z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1430z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1445z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-1500z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1515z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1530z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-1545z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-1600z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-1615z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1630z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1645z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-1700z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1715z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1730z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1745z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1800z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1815z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-1830z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1845z": {
+"ladder_final_mid": 0.025,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1900z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-1915z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1930z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-1945z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-2000z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-2015z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-2030z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-2045z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-2100z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-2115z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-2130z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-2145z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-2200z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-2215z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-2230z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-2245z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-2300z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-04-2315z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-2330z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-04-2345z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0000z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0015z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0030z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0045z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0100z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0115z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0130z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0145z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0200z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0215z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0230z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0245z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0300z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0315z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0330z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0345z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0400z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0415z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0430z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0445z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0500z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0515z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0530z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0545z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0600z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0615z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0630z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0645z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0700z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0715z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0730z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0745z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0800z": {
+"ladder_final_mid": 0.98,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0815z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0830z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0845z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0900z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0915z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-0930z": {
+"ladder_final_mid": 0.975,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-0945z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1000z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1015z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1030z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1045z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1100z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1115z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1130z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1145z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1200z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1215z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1230z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1245z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1300z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1315z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1330z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1345z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1400z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1415z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1430z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1445z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1500z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1515z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1530z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1545z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1600z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1615z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1630z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1645z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1700z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1715z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1730z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1745z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1800z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1815z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1830z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1845z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-1900z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1915z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1930z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": "DOWN",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-1945z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-2000z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-2015z": {
+"ladder_final_mid": 0.985,
+"ladder_side": "UP",
+"shadow_won": "UP",
+"source": "SHADOW_VENUE_RESOLUTION",
+"up_won": true
+},
+"cpc-btc-updown-15m-2026-12-05-2030z": {
+"ladder_final_mid": 0.015,
+"ladder_side": "DOWN",
+"shadow_won": null,
+"source": "LADDER_FINAL_MID",
+"up_won": false
+},
+"cpc-btc-updown-15m-2026-12-05-2045z": {
+"ladder_final_mid": 0.405,
+"ladder_side": null,
+"shadow_won": null,
+"source": null,
+"up_won": null
+}
+}

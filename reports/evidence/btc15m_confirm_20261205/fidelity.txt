@@ -1,0 +1,4 @@
+first armed step, current build: {'match': 95, 'differ': 3}
+   ('2026-12-04-1910z', 'STRADDLE_RESTING', [('UP', '0.46', '0.09')], [('DOWN', '0.53', '0.09'), ('UP', '0.46', '0.09')], 'STRADDLE_RESTING')
+   ('2026-12-04-1955z', 'STRADDLE_RESTING', [], [('DOWN', '0.75', '0.06'), ('UP', '0.24', '0.06')], 'STRADDLE_RESTING')
+   ('2026-12-05-0405z', 'STRADDLE_RESTING', [('UP', '0.54', '0.09')], [('DOWN', '0.45', '0.09'), ('UP', '0.54', '0.09')], 'STRADDLE_RESTING')

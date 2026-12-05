@@ -1,0 +1,12 @@
+REPLAY of the naive 1-contract policy; not fills of ours, not realized P&L.
+BTC15m windows 122, BTC5m windows 98
+
+15m BACK       n 122 | first legs/w 4.48 | completed <=0.96 77% (419/547) | both-fill pairs 460 (2 <=0.96) | pairs<=0.96/w 3.45 | settled/w -0.1886 capital/w 7.591 per$ -2.5% matched/w +0.1840 residual/w -0.3727
+15m FRONT      n 122 | first legs/w 4.40 | completed <=0.96 76% (407/537) | both-fill pairs 756 (2 <=0.96) | pairs<=0.96/w 3.35 | settled/w -0.1865 capital/w 9.923 per$ -1.9% matched/w +0.1955 residual/w -0.3820
+15m THROUGH    n 122 | first legs/w 4.24 | completed <=0.96 78% (401/517) | both-fill pairs 0 (0 <=0.96) | pairs<=0.96/w 3.29 | settled/w -0.2815 capital/w 3.577 per$ -7.9% matched/w +0.1321 residual/w -0.4136
+5m THROUGH     n  98 | first legs/w 2.84 | completed <=0.96 66% (183/278) | both-fill pairs 0 (0 <=0.96) | pairs<=0.96/w 1.87 | settled/w -0.2708 capital/w 2.199 per$ -12.3% matched/w +0.0755 residual/w -0.3463
+
+CAPACITY (15m tape, 122 windows; trade rows are capped at 200 per ~5 s message, so traded volume is a floor)
+  median touch 378 shares | mean traded 23731 shares per 5 min | median resting price 0.49 | 10% rule: $37.1
+  unlimited bid always at both touches, BACK : fillable 35100 shares/w mean (median 31591, p10 18780) = $16726.8/w mean (median $14699.3); 10% of it = $1469.9/w
+  unlimited bid always at both touches, FRONT: fillable 45207 shares/w mean (median 41961, p10 27032) = $20842.4/w mean (median $19916.9); 10% of it = $1991.7/w

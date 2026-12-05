@@ -1,0 +1,6 @@
+SHADOW (all usable windows 125): cases {'ONE': 119, 'BOTH': 6}, pnl_per_share total -4.48 (-0.0358 per window per share)
+windows on both shadow and tape: 122; settlement disagreements 0
+  shadow on these: pnl/share total -4.24 (-0.0348/w)
+  tape THROUGH pnl/share total -4.24 (-0.0348/w) | side fills shadow&tape 128, shadow only 0, tape only 0, neither 116
+  tape BACK    pnl/share total -4.24 (-0.0348/w) | side fills shadow&tape 128, shadow only 0, tape only 0, neither 116
+  tape FRONT   pnl/share total -4.24 (-0.0348/w) | side fills shadow&tape 128, shadow only 0, tape only 0, neither 116
