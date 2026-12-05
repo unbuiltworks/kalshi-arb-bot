@@ -1,0 +1,28 @@
+{
+ "utc": "2026-12-05T21:21:22.560918+00:00",
+ "operator_halt": false,
+ "latch": "CLEAR",
+ "live_orders": 0,
+ "exposure": "0",
+ "cap": "3.00",
+ "unres_acct": 0,
+ "unres_cb": 0,
+ "eq_room": "0.4571",
+ "eq_base": "293.675",
+ "eq_now": "293.5321",
+ "eq_refusal": null,
+ "baseline_id": "baseline-20261203T1638Z-owner-reward-deposits-1124-1201-amounts-unverified-btc5m-060",
+ "pd_room": "6.1219",
+ "day_room": "49.835900",
+ "lifetime": "-79.36700000",
+ "venue_down": "-8.06560000",
+ "limits": {
+  "max_usd_per_market": "20",
+  "max_abs_residual": "10",
+  "max_total_exposure_usd": "3.00",
+  "max_concurrent_markets": 1,
+  "max_live_orders": 6,
+  "daily_realized_loss_halt_usd": "50",
+  "band": null
+ }
+}

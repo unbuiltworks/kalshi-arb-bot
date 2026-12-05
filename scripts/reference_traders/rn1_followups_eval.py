@@ -9,7 +9,9 @@ Runs scripts/l5_sports_eval/queue_position_tape.py UNCHANGED (runpy) on the 5 De
             per-fill and per-placement value, fill-rate cost, halves, out-of-sample cut (t0 >= 19:44Z),
             200 within-market random gates removing the same count, family x price-bin cells.
 
-usage: rn1_followups_eval.py <scratch_dir> <out.txt> <out.json>
+usage: rn1_followups_eval.py <scratch_dir> <out.txt> <out.json> [REFRESH_BBO_JSON]
+REFRESH_BBO_JSON (optional, sensitivity run only): a later keyless /bbo fetch of markets still OPEN in the
+union; its EXPIRED settlementPx values are added. The pre-registered primary run omits it.
 """
 import datetime as dt
 import json
@@ -25,7 +27,7 @@ OOS = dt.datetime(2026, 12, 5, 19, 44, tzinfo=dt.timezone.utc).timestamp()
 SPORTS = ("tennis", "table tennis", "TT props")
 
 
-def run_tape(scratch):
+def run_tape(scratch, refresh=None):
     os.makedirs(scratch, exist_ok=True)
     a = json.load(open(os.path.join(EV, "queue_position_20261205/tape_markets_public_bbo.json")))
     b = json.load(open(os.path.join(EV, "sports_reward_at_size_20261205/tape_markets_public_bbo_extra.json")))
@@ -33,6 +35,13 @@ def run_tape(scratch):
     for k, v in b["markets"].items():
         if k not in m or (m[k].get("settlementPx") is None and v.get("settlementPx") is not None):
             m[k] = v
+    if refresh:
+        for k, v in json.load(open(refresh))["markets"].items():
+            px = v.get("settlementPx")
+            px = px.get("value") if isinstance(px, dict) else px
+            if k in m and m[k].get("state") != "MARKET_STATE_EXPIRED" and v.get("state") == "MARKET_STATE_EXPIRED" \
+                    and px is not None:
+                m[k] = {"state": v["state"], "settlementPx": px, "refreshed": True}
     bbo = os.path.join(scratch, "bbo_union.json")
     json.dump({"markets": m}, open(bbo, "w"))
     sys.argv = ["queue_position_tape.py",
@@ -45,7 +54,7 @@ def run_tape(scratch):
 
 def main():
     scratch, out, out_json = sys.argv[1:4]
-    g = run_tape(scratch)
+    g = run_tape(scratch, sys.argv[4] if len(sys.argv) > 4 else None)
     rows, ST, mid_at, SET = g["rows"], g["ST"], g["mid_at"], g["SET"]
     stx = {s: {x[0]: x for x in L} for s, L in ST.items()}
     for r in rows:
@@ -63,7 +72,8 @@ def main():
     lines = ["RN1 maker follow-ups on the PMUS sports recorder tape 2026-12-05 18:00-20:48Z (HYPOTHETICAL 1-share",
              "touch orders; markouts are not P&L; settled = public settlementPx - price). 90% CI: market bootstrap.",
              f"placements (sports) {len(rows)}; half split at {dt.datetime.fromtimestamp(med, dt.timezone.utc):%H:%M:%SZ}; "
-             f"out-of-sample cut 19:44Z", ""]
+             f"out-of-sample cut 19:44Z; settled markets {len(SET)}"
+             + ("; SENSITIVITY: settlements refreshed by a later keyless fetch" if len(sys.argv) > 4 else ""), ""]
     J = {"half_cut": med}
 
     def boot(R, key):
@@ -124,7 +134,12 @@ def main():
         lines.append(f"  {qc}: placements {len(P)} in {res['markets']} mkts; fills {len(F)} in {res['fill_markets']} mkts; "
                      f"P(fill) {res['pfill']:.3f}; EMPTIED {res['emptied_share']:.2f}" if P and F else f"  {qc}: no sample")
         lines.append(f"     mo60 {fmt(res['mo60'])}")
-        lines.append(f"     settled {fmt(res['settled'])}  (fills with settlement {n_ok} in {mk_ok} mkts)")
+        res["settled_losses"] = sum(1 for r in F if r.get("settled") is not None and r["settled"] < 0)
+        res["markets_lost"] = len({r["slug"] for r in F if r.get("settled") is not None and r["settled"] < 0})
+        res["fill_markets_unsettled"] = len({r["slug"] for r in F if r.get("settled") is None})
+        lines.append(f"     settled {fmt(res['settled'])}  (fills with settlement {n_ok} in {mk_ok} mkts; losing fills "
+                     f"{res['settled_losses']} in {res['markets_lost']} mkts; fill markets unsettled "
+                     f"{res['fill_markets_unsettled']})")
         lines.append(f"     halves mo60 {h_(res, 'mo60')}; settled {h_(res, 'settled')}")
         lines.append(f"     same markets, fills < 0.80: mo60 {fmt(res['same_markets_below_0.80']['mo60'])}; "
                      f"settled {fmt(res['same_markets_below_0.80']['settled'])}")
@@ -195,6 +210,22 @@ def main():
                              f"{fm(base['H'][h]['settled'])} -> {fm(gate['H'][h]['settled'])}")
             if "verdict" in d:
                 lines.append(f"     VERDICT {qc}: {d['verdict']}")
+        J["M"][qc]["by_family"] = {}
+        for fam in SPORTS:
+            P = [r for r in rows if r["qc"] == qc and r["fam"] == fam]
+            K = [r for r in P if not r["gated"]]
+            fb, fg = [r for r in P if r["filled"]], [r for r in K if r["filled"]]
+            d = {"placements": [len(P), len(K)], "fills": [len(fb), len(fg)],
+                 "mo60": [mean(fb, "edge"), mean(fg, "edge")], "settled": [mean(fb, "settled"), mean(fg, "settled")],
+                 "H": {h: {"mo60": [mean([r for r in fb if r["half"] == h], "edge"),
+                                    mean([r for r in fg if r["half"] == h], "edge")],
+                           "settled": [mean([r for r in fb if r["half"] == h], "settled"),
+                                       mean([r for r in fg if r["half"] == h], "settled")]} for h in ("H1", "H2")}}
+            J["M"][qc]["by_family"][fam] = d
+            lines.append(f"  {qc} {fam:13s} placements {len(P)}->{len(K)} fills {len(fb)}->{len(fg)} mo60 "
+                         f"{fm(d['mo60'][0])}->{fm(d['mo60'][1])} settled {fm(d['settled'][0])}->{fm(d['settled'][1])} | "
+                         + " ".join(f"{h} mo60 {fm(d['H'][h]['mo60'][0])}->{fm(d['H'][h]['mo60'][1])} settled "
+                                    f"{fm(d['H'][h]['settled'][0])}->{fm(d['H'][h]['settled'][1])}" for h in ("H1", "H2")))
         # family x price-bin cells (ALL scope), gated
         lines.append(f"  {qc} gated cells (family x own-price bin): fills, mo60, settled, halves")
         cells = []
@@ -215,8 +246,8 @@ def main():
                                                           for v in hh.values()))
                 cells.append({"family": fam, "bin": bn, "fills": len(F), "markets": mk, "mo60": e, "settled": s,
                               "halves": hh, "turns_positive": pos})
-                lines.append(f"     {fam:13s} {bn:10s} fills {len(F):4d} mk {mk:3d} mo60 {fmt(e)[:24]} settled "
-                             f"{fmt(s)[:24]} H1 {fm(hh['H1'][0])}/{fm(hh['H1'][1])} H2 {fm(hh['H2'][0])}/{fm(hh['H2'][1])}"
+                lines.append(f"     {fam:13s} {bn:10s} fills {len(F):4d} mk {mk:3d} mo60 {fmt(e)[:23]} settled "
+                             f"{fmt(s)[:23]} H1 {fm(hh['H1'][0])}/{fm(hh['H1'][1])} H2 {fm(hh['H2'][0])}/{fm(hh['H2'][1])}"
                              f"{'  TURNS POSITIVE' if pos else ''}")
         J["M"][qc]["cells"] = cells
     open(out, "w").write("\n".join(lines) + "\n")

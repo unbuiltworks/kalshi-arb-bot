@@ -1,0 +1,687 @@
+{
+ "markets_on_tape": [
+  "atc-alsv-deg-org-2026-11-29-deg",
+  "atc-alsv-deg-org-2026-11-29-draw",
+  "atc-alsv-deg-org-2026-11-29-org",
+  "atc-atbl-stu-wsg-2026-11-29-draw",
+  "atc-atbl-stu-wsg-2026-11-29-stu",
+  "atc-atbl-stu-wsg-2026-11-29-wsg"
+ ],
+ "placements": [
+  {
+   "slug": "atc-atbl-stu-wsg-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795961968.96,
+   "px": 0.82,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795962029.02,
+    "mo60": 0.0050000000000000044,
+    "settled": 0.18000000000000005
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-atbl-stu-wsg-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795961998.98,
+   "px": 0.82,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795962029.02,
+    "mo60": 0.0050000000000000044,
+    "settled": 0.18000000000000005
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-atbl-stu-wsg-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795962029.02,
+   "px": 0.82,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795962088.96,
+    "mo60": 0.0050000000000000044,
+    "settled": 0.18000000000000005
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-atbl-stu-wsg-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795962059.02,
+   "px": 0.82,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795962088.96,
+    "mo60": 0.0050000000000000044,
+    "settled": 0.18000000000000005
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-atbl-stu-wsg-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795962091.98,
+   "px": 0.82,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-atbl-stu-wsg-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795962124.94,
+   "px": 0.82,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-atbl-stu-wsg-2026-11-29-stu",
+   "side": "NO",
+   "t0": 1795961938.94,
+   "px": 0.81,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-atbl-stu-wsg-2026-11-29-stu",
+   "side": "NO",
+   "t0": 1795961968.96,
+   "px": 0.91,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795962029.02,
+    "mo60": 0.0050000000000000044,
+    "settled": 0.08999999999999997
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-atbl-stu-wsg-2026-11-29-stu",
+   "side": "NO",
+   "t0": 1795961998.98,
+   "px": 0.91,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795962029.02,
+    "mo60": 0.0050000000000000044,
+    "settled": 0.08999999999999997
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-atbl-stu-wsg-2026-11-29-stu",
+   "side": "NO",
+   "t0": 1795962029.02,
+   "px": 0.91,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795962088.96,
+    "mo60": 0.0050000000000000044,
+    "settled": 0.08999999999999997
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-atbl-stu-wsg-2026-11-29-stu",
+   "side": "NO",
+   "t0": 1795962059.02,
+   "px": 0.91,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795962088.96,
+    "mo60": 0.0050000000000000044,
+    "settled": 0.08999999999999997
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-atbl-stu-wsg-2026-11-29-stu",
+   "side": "NO",
+   "t0": 1795962091.98,
+   "px": 0.91,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-atbl-stu-wsg-2026-11-29-stu",
+   "side": "NO",
+   "t0": 1795962124.94,
+   "px": 0.91,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-deg",
+   "side": "NO",
+   "t0": 1795966404.63,
+   "px": 0.93,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": {
+    "t": 1795966434.45,
+    "mo60": 0.014999999999999902,
+    "settled": 0.06999999999999995
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-deg",
+   "side": "NO",
+   "t0": 1795966437.41,
+   "px": 0.93,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": {
+    "t": 1795966524.49,
+    "mo60": 0.019999999999999907,
+    "settled": 0.06999999999999995
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-deg",
+   "side": "NO",
+   "t0": 1795966467.55,
+   "px": 0.94,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": {
+    "t": 1795966494.42,
+    "mo60": -0.014999999999999902,
+    "settled": 0.06000000000000005
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-deg",
+   "side": "NO",
+   "t0": 1795966500.6,
+   "px": 0.94,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": {
+    "t": 1795966524.49,
+    "mo60": 0.010000000000000009,
+    "settled": 0.06000000000000005
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-deg",
+   "side": "NO",
+   "t0": 1795966533.53,
+   "px": 0.9,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-deg",
+   "side": "NO",
+   "t0": 1795966563.62,
+   "px": 0.94,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-deg",
+   "side": "NO",
+   "t0": 1795966594.17,
+   "px": 0.95,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": {
+    "t": 1795966617.55,
+    "mo60": 0.015000000000000013,
+    "settled": 0.050000000000000044
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-deg",
+   "side": "NO",
+   "t0": 1795966626.43,
+   "px": 0.96,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": {
+    "t": 1795966647.53,
+    "mo60": 0.010000000000000009,
+    "settled": 0.040000000000000036
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-deg",
+   "side": "NO",
+   "t0": 1795966656.52,
+   "px": 0.96,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-deg",
+   "side": "NO",
+   "t0": 1795966689.45,
+   "px": 0.96,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-deg",
+   "side": "NO",
+   "t0": 1795966719.46,
+   "px": 0.96,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-deg",
+   "side": "NO",
+   "t0": 1795966749.48,
+   "px": 0.98,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-deg",
+   "side": "NO",
+   "t0": 1795966782.51,
+   "px": 0.98,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795966737.44,
+   "px": 0.96,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": {
+    "t": 1795966767.48,
+    "mo60": 0.015000000000000013,
+    "settled": 0.040000000000000036
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795966767.48,
+   "px": 0.95,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795966800.47,
+   "px": 0.97,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795967007.49,
+    "mo60": -0.020000000000000018,
+    "settled": 0.030000000000000027
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795966830.47,
+   "px": 0.97,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795966977.5,
+    "mo60": 0.0,
+    "settled": 0.030000000000000027
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795966860.49,
+   "px": 0.97,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795966917.45,
+    "mo60": 0.010000000000000009,
+    "settled": 0.030000000000000027
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795966890.49,
+   "px": 0.97,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795966917.45,
+    "mo60": 0.010000000000000009,
+    "settled": 0.030000000000000027
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795966923.48,
+   "px": 0.97,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795966977.5,
+    "mo60": 0.0,
+    "settled": 0.030000000000000027
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795966956.52,
+   "px": 0.97,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795966977.5,
+    "mo60": 0.0,
+    "settled": 0.030000000000000027
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795966989.48,
+   "px": 0.98,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795967007.49,
+    "mo60": -0.030000000000000027,
+    "settled": 0.020000000000000018
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795967019.5,
+   "px": 0.95,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": {
+    "t": 1795967040.51,
+    "mo60": 0.025000000000000022,
+    "settled": 0.050000000000000044
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795967049.54,
+   "px": 0.91,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795967082.48,
+   "px": 0.96,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-draw",
+   "side": "NO",
+   "t0": 1795967112.51,
+   "px": 0.98,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795967130.52,
+    "mo60": 0.0050000000000000044,
+    "settled": 0.020000000000000018
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-org",
+   "side": "YES",
+   "t0": 1795966737.45,
+   "px": 0.95,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": {
+    "t": 1795966767.48,
+    "mo60": 0.025000000000000022,
+    "settled": 0.050000000000000044
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-org",
+   "side": "YES",
+   "t0": 1795966767.48,
+   "px": 0.94,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-org",
+   "side": "YES",
+   "t0": 1795966800.47,
+   "px": 0.96,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": {
+    "t": 1795966827.45,
+    "mo60": 0.015000000000000013,
+    "settled": 0.040000000000000036
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-org",
+   "side": "YES",
+   "t0": 1795966830.47,
+   "px": 0.97,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795967007.5,
+    "mo60": -0.014999999999999902,
+    "settled": 0.030000000000000027
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-org",
+   "side": "YES",
+   "t0": 1795966860.49,
+   "px": 0.97,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795966917.45,
+    "mo60": 0.010000000000000009,
+    "settled": 0.030000000000000027
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-org",
+   "side": "YES",
+   "t0": 1795966893.49,
+   "px": 0.97,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795966917.45,
+    "mo60": 0.010000000000000009,
+    "settled": 0.030000000000000027
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-org",
+   "side": "YES",
+   "t0": 1795966926.48,
+   "px": 0.97,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795967007.5,
+    "mo60": -0.014999999999999902,
+    "settled": 0.030000000000000027
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-org",
+   "side": "YES",
+   "t0": 1795966956.52,
+   "px": 0.97,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795967007.5,
+    "mo60": -0.014999999999999902,
+    "settled": 0.030000000000000027
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-org",
+   "side": "YES",
+   "t0": 1795966989.49,
+   "px": 0.98,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795967007.5,
+    "mo60": -0.02499999999999991,
+    "settled": 0.020000000000000018
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-org",
+   "side": "YES",
+   "t0": 1795967019.5,
+   "px": 0.93,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-org",
+   "side": "YES",
+   "t0": 1795967049.55,
+   "px": 0.96,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": {
+    "t": 1795967067.49,
+    "mo60": 0.025000000000000022,
+    "settled": 0.040000000000000036
+   },
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-org",
+   "side": "YES",
+   "t0": 1795967082.49,
+   "px": 0.92,
+   "live": true,
+   "abandoned": true,
+   "FRONT_OPT": null,
+   "BACK_PESS": null
+  },
+  {
+   "slug": "atc-alsv-deg-org-2026-11-29-org",
+   "side": "YES",
+   "t0": 1795967112.51,
+   "px": 0.98,
+   "live": true,
+   "abandoned": false,
+   "FRONT_OPT": {
+    "t": 1795967130.52,
+    "mo60": 0.0050000000000000044,
+    "settled": 0.020000000000000018
+   },
+   "BACK_PESS": null
+  }
+ ],
+ "note": "HYPOTHETICAL; book-only bounds",
+ "summary": {
+  "FRONT_OPT": {
+   "fills": 34,
+   "markets": 5,
+   "pfill": 0.6538461538461539,
+   "mo60_c": 0.3823529411764719,
+   "settled_c": 6.058823529411766,
+   "verdict": "BLOCKED (insufficient sample: < 30 fills in 10 markets)"
+  },
+  "BACK_PESS": {
+   "fills": 0,
+   "markets": 0,
+   "pfill": 0.0,
+   "mo60_c": null,
+   "settled_c": null,
+   "verdict": "BLOCKED (insufficient sample: < 30 fills in 10 markets)"
+  }
+ }
+}

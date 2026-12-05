@@ -1,0 +1,79 @@
+RN1 maker follow-ups on the PMUS sports recorder tape 2026-12-05 18:00-20:48Z (HYPOTHETICAL 1-share
+touch orders; markouts are not P&L; settled = public settlementPx - price). 90% CI: market bootstrap.
+placements (sports) 20664; half split at 19:20:13Z; out-of-sample cut 19:44Z; settled markets 224; SENSITIVITY: settlements refreshed by a later keyless fetch
+
+== F-sports: favourite maker, own price 0.80-0.98
+  FRONT: placements 491 in 52 mkts; fills 329 in 38 mkts; P(fill) 0.670; EMPTIED 0.63
+     mo60  -1.25 [ -2.25, -0.53] n=307 mk=32
+     settled -31.88 [-48.44, -5.11] n=303 mk=35  (fills with settlement 303 in 35 mkts; losing fills 133 in 7 mkts; fill markets unsettled 3)
+     halves mo60 H1 -0.20 / H2 -2.36; settled H1 -19.53 / H2 -44.00
+     same markets, fills < 0.80: mo60  -2.37 [ -3.12, -1.82] n=2568 mk=50; settled  -0.58 [ -4.53, +3.33] n=2474 mk=47
+     tennis        fills  281 mo60  -1.25 [ -2.19, -0.59] n=273 mk=16 | settled -39.65 [-58.72,-11.86] n=255 mk=14
+     table tennis  fills   40 mo60  -3.12 [ -7.93, +0.92] n=28 mk=13 | settled  +9.03 [ +4.33,+12.92] n=40 mk=16
+     TT props      fills    8 mo60  +7.67 [ +6.06,+12.50] n=6 mk=3 | settled +11.00 [ +7.40,+13.40] n=8 mk=5
+     VERDICT FRONT: FAIL
+  BACK: placements 491 in 52 mkts; fills 276 in 34 mkts; P(fill) 0.562; EMPTIED 0.96
+     mo60  -2.24 [ -3.66, -1.24] n=264 mk=29
+     settled -34.73 [-52.44, -9.22] n=252 mk=32  (fills with settlement 252 in 32 mkts; losing fills 118 in 7 mkts; fill markets unsettled 2)
+     halves mo60 H1 -0.70 / H2 -3.82; settled H1 -20.93 / H2 -47.69
+     same markets, fills < 0.80: mo60  -3.68 [ -4.41, -3.05] n=2198 mk=50; settled  -1.22 [ -5.99, +3.19] n=2117 mk=47
+     tennis        fills  239 mo60  -2.14 [ -3.61, -1.21] n=236 mk=15 | settled -42.23 [-60.38,-11.17] n=215 mk=14
+     table tennis  fills   29 mo60  -6.02 [-12.48, -0.79] n=22 mk=11 | settled  +8.21 [ +1.54,+13.28] n=29 mk=13
+     TT props      fills    8 mo60  +7.67 [ +6.06,+12.50] n=6 mk=3 | settled +11.00 [ +7.60,+13.50] n=8 mk=5
+     VERDICT BACK: FAIL
+
+== M: momentum gate (refuse a placement when the bought side rose > 0.5c in the prior 300 s)
+  FRONT ALL: placements 10332 -> 7043 (removed 0.32); fills 5061 -> 3338 (removed 0.34); P(fill) 0.490 -> 0.474
+     mo60/fill -3.45 -> -3.51 (random gates mean -3.81, p90 -3.69; beats 1.00)
+     settled/fill -5.67 -> -5.16 (random -6.25; beats 0.99); value/placement -2.82 -> -2.50 c
+     H1: mo60 -3.41 -> -3.49; settled -5.22 -> -4.98
+     H2: mo60 -3.49 -> -3.53; settled -6.18 -> -5.38
+     VERDICT FRONT: FAIL
+  FRONT OOS>=19:44Z: placements 3634 -> 2414 (removed 0.34); fills 1780 -> 1132 (removed 0.36); P(fill) 0.490 -> 0.469
+     mo60/fill -3.73 -> -3.51 (random gates mean -4.00, p90 -3.82; beats 1.00)
+     settled/fill -8.07 -> -6.60 (random -8.79; beats 0.98); value/placement -4.04 -> -3.17 c
+     H1: mo60   n/a ->   n/a; settled   n/a ->   n/a
+     H2: mo60 -3.73 -> -3.51; settled -8.07 -> -6.60
+  FRONT tennis        placements 5470->3210 fills 2860->1616 mo60 -1.75->-1.36 settled -4.26->-3.20 | H1 mo60 -1.52->-1.35 settled -4.19->-2.09 H2 mo60 -1.95->-1.38 settled -4.33->-4.38
+  FRONT table tennis  placements 1088->729 fills 619->408 mo60 -4.56->-4.46 settled -2.81->-5.73 | H1 mo60 -4.24->-3.99 settled -1.54->-8.95 H2 mo60 -4.89->-4.97 settled -4.15->-2.18
+  FRONT TT props      placements 3774->3104 fills 1582->1314 mo60 -6.41->-6.06 settled -8.80->-6.80 | H1 mo60 -6.13->-5.67 settled -7.75->-6.24 H2 mo60 -6.81->-6.60 settled -10.28->-7.59
+  FRONT gated cells (family x own-price bin): fills, mo60, settled, halves
+     tennis        <0.40      fills  569 mk  26 mo60  -1.26 [ -2.09, -0.48]  settled +13.31 [ -0.66,+23.43]  H1 -1.79/+10.96 H2 -0.83/+15.37
+     tennis        0.40-0.60  fills  704 mk  19 mo60  -1.28 [ -2.26, -0.63]  settled  -5.27 [-14.46, +1.90]  H1 -1.22/-7.05 H2 -1.34/-3.10
+     tennis        0.60-0.80  fills  265 mk  20 mo60  -2.02 [ -2.98, -0.99]  settled -19.92 [-35.36, -2.08]  H1 -1.28/-9.59 H2 -2.70/-31.68
+     tennis        >=0.80     fills   78 mk   9 mo60  -0.61 [ -1.87, +0.18]  settled -44.21 [-73.19, -8.02]  H1 -0.00/-20.79 H2 -1.41/-74.73
+     table tennis  <0.40      fills  147 mk  30 mo60  -3.85 [ -5.82, -2.00]  settled  -5.44 [-11.69, +0.54]  H1 -4.65/-11.46 H2 -2.40/+5.23
+     table tennis  0.40-0.60  fills  184 mk  30 mo60  -4.81 [ -6.98, -2.69]  settled  -4.55 [-13.81, +2.78]  H1 -5.10/-9.02 H2 -4.58/-1.03
+     table tennis  0.60-0.80  fills   74 mk  27 mo60  -4.88 [ -7.85, -1.83]  settled  -9.91 [-26.52, +4.71]  H1 -0.76/-3.89 H2 -8.78/-15.61
+     table tennis  >=0.80     fills    3 mk   2 mo60  +7.25 [ +0.00,+14.50]  settled +11.00 [ +5.00,+14.00]  H1 +7.25/+11.00 H2   n/a/  n/a
+     TT props      <0.40      fills  206 mk  89 mo60  -4.64 [ -8.76, -0.06]  settled -11.31 [-18.88, -4.04]  H1 -2.74/-19.18 H2 -7.55/-0.09
+     TT props      0.40-0.60  fills  848 mk 132 mo60  -5.69 [ -7.12, -4.39]  settled  -7.68 [-12.61, -2.92]  H1 -5.39/-7.78 H2 -6.07/-7.55
+     TT props      0.60-0.80  fills  259 mk  83 mo60  -8.37 [-11.26, -5.48]  settled  -0.43 [-12.27, +9.86]  H1 -8.52/+8.13 H2 -8.09/-14.17
+     TT props      >=0.80     fills    1 mk   1 mo60 n/a settled n/a H1 +8.50/+15.00 H2   n/a/  n/a
+  BACK ALL: placements 10332 -> 7043 (removed 0.32); fills 4424 -> 2931 (removed 0.34); P(fill) 0.428 -> 0.416
+     mo60/fill -4.65 -> -4.61 (random gates mean -4.98, p90 -4.86; beats 1.00)
+     settled/fill -6.80 -> -5.99 (random -7.54; beats 0.99); value/placement -3.01 -> -2.60 c
+     H1: mo60 -4.36 -> -4.30; settled -5.61 -> -5.06
+     H2: mo60 -4.96 -> -4.96; settled -8.18 -> -7.15
+     VERDICT BACK: PASS
+  BACK OOS>=19:44Z: placements 3634 -> 2414 (removed 0.34); fills 1521 -> 960 (removed 0.37); P(fill) 0.419 -> 0.398
+     mo60/fill -5.45 -> -5.32 (random gates mean -5.61, p90 -5.38; beats 0.94)
+     settled/fill -10.06 -> -9.04 (random -11.11; beats 0.99); value/placement -4.36 -> -3.75 c
+     H1: mo60   n/a ->   n/a; settled   n/a ->   n/a
+     H2: mo60 -5.45 -> -5.32; settled -10.06 -> -9.04
+  BACK tennis        placements 5470->3210 fills 2351->1298 mo60 -3.03->-2.67 settled -4.42->-2.57 | H1 mo60 -2.46->-2.32 settled -3.30->-0.18 H2 mo60 -3.53->-2.99 settled -5.57->-5.22
+  BACK table tennis  placements 1088->729 fills 558->377 mo60 -6.05->-5.44 settled -5.61->-7.44 | H1 mo60 -5.52->-4.47 settled -3.87->-9.85 H2 mo60 -6.59->-6.45 settled -7.43->-4.81
+  BACK TT props      placements 3774->3104 fills 1515->1256 mo60 -6.92->-6.53 settled -10.21->-8.31 | H1 mo60 -6.56->-6.03 settled -8.67->-7.30 H2 mo60 -7.44->-7.22 settled -12.38->-9.74
+  BACK gated cells (family x own-price bin): fills, mo60, settled, halves
+     tennis        <0.40      fills  461 mk  25 mo60  -2.79 [ -3.64, -1.88]  settled +13.80 [ +0.18,+24.73]  H1 -2.48/+10.92 H2 -3.07/+16.69
+     tennis        0.40-0.60  fills  551 mk  19 mo60  -2.51 [ -3.38, -1.74]  settled  -4.72 [-13.34, +2.23]  H1 -2.45/-3.91 H2 -2.57/-5.68
+     tennis        0.60-0.80  fills  224 mk  19 mo60  -3.16 [ -4.36, -2.00]  settled -17.21 [-33.55, +1.45]  H1 -2.20/-6.36 H2 -4.06/-30.27
+     tennis        >=0.80     fills   62 mk   9 mo60  -1.41 [ -3.01, -0.63]  settled -46.30 [-71.51,-10.82]  H1 -0.69/-22.75 H2 -2.29/-73.21
+     table tennis  <0.40      fills  133 mk  29 mo60  -4.85 [ -6.81, -2.99]  settled  -6.78 [-13.03, -0.37]  H1 -5.34/-11.53 H2 -3.99/+1.63
+     table tennis  0.40-0.60  fills  171 mk  30 mo60  -5.66 [ -8.20, -3.30]  settled  -6.42 [-15.07, +0.44]  H1 -4.99/-9.69 H2 -6.19/-3.73
+     table tennis  0.60-0.80  fills   71 mk  27 mo60  -5.85 [ -8.79, -2.60]  settled -11.61 [-28.68, +4.91]  H1 -1.61/-7.00 H2 -9.53/-15.61
+     table tennis  >=0.80     fills    2 mk   2 mo60 n/a settled  +8.50 [ +5.00,+12.00]  H1 -1.50/+8.50 H2   n/a/  n/a
+     TT props      <0.40      fills  192 mk  89 mo60  -4.73 [ -9.11, +0.63]  settled -14.35 [-20.68, -7.46]  H1 -2.77/-19.33 H2 -8.17/-6.42
+     TT props      0.40-0.60  fills  806 mk 131 mo60  -6.29 [ -7.92, -4.89]  settled  -9.32 [-14.29, -4.10]  H1 -5.72/-9.42 H2 -7.02/-9.18
+     TT props      0.60-0.80  fills  257 mk  83 mo60  -8.53 [-11.75, -5.57]  settled  -0.74 [-11.20, +9.73]  H1 -9.18/+7.73 H2 -7.41/-14.17
+     TT props      >=0.80     fills    1 mk   1 mo60 n/a settled n/a H1 +8.50/+15.00 H2   n/a/  n/a

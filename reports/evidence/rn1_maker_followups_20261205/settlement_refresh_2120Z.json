@@ -1,0 +1,282 @@
+{
+ "fetched_utc": "2026-12-05T21:20:40Z",
+ "source": "GET gateway.polymarket.us/v1/markets/{slug}/bbo (keyless public)",
+ "markets": {
+  "aec-atp-carzar-nickic-2026-12-05": {
+   "state": "MARKET_STATE_OPEN",
+   "settlementPx": null,
+   "bestBid": {
+    "value": "0.4100",
+    "currency": "USD"
+   },
+   "bestAsk": {
+    "value": "0.4200",
+    "currency": "USD"
+   }
+  },
+  "aec-atp-facmen-valabo-2026-12-05": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "0.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "aec-atpdb-ariascarou-dickersarsan-2026-12-05": {
+   "state": "MARKET_STATE_OPEN",
+   "settlementPx": null,
+   "bestBid": {
+    "value": "0.7900",
+    "currency": "USD"
+   },
+   "bestAsk": {
+    "value": "0.8000",
+    "currency": "USD"
+   }
+  },
+  "aec-itfme-lorboc-gonzei-2026-12-05": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "0.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "aec-itfme-noalop-gabcri-2026-12-05": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "0.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "aec-setkamemd-petste-mitana-2026-12-05": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "1.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "aec-setkameua-rezrom-nebdmy-2026-12-05-dh2": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "0.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "aec-utr-deaboy-ghiott-2026-12-05": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "0.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "aec-utr-gaemar-sanlil-2026-12-05": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "0.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "aec-utr-goetay-monemm-2026-12-05": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "1.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "aec-utr-hatyul-zhujul-2026-12-05": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "0.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "aec-utr-mafang-lopeze-2026-12-05": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "1.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "aec-utr-welcol-palari-2026-12-05": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "0.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "astatc-setkameua-napole-hairus-2026-12-05-dh2-sw3": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "0.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "tsc-setkamemd-petste-mitana-2026-12-05-st-4pt5": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "1.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "tsc-setkawoua-shevik-laphan-2026-12-05-st-3pt5": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "1.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "aec-itfme-laspoe-giabru-2026-12-05": {
+   "state": "MARKET_STATE_OPEN",
+   "settlementPx": null,
+   "bestBid": {
+    "value": "0.5800",
+    "currency": "USD"
+   },
+   "bestAsk": {
+    "value": "0.6400",
+    "currency": "USD"
+   }
+  },
+  "aec-setkamecz-kubfil-honvla-2026-12-05": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "0.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "aec-utr-folnoa-lanman-2026-12-05": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "1.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "aec-utr-gowsan-wolkin-2026-12-05": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "1.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "aec-utr-hamzoe-youeku-2026-12-05": {
+   "state": "MARKET_STATE_OPEN",
+   "settlementPx": null,
+   "bestBid": {
+    "value": "0.1400",
+    "currency": "USD"
+   },
+   "bestAsk": {
+    "value": "0.1600",
+    "currency": "USD"
+   }
+  },
+  "aec-utr-hegthe-malric-2026-12-05": {
+   "state": "MARKET_STATE_CLOSED",
+   "settlementPx": {
+    "value": "0.9900",
+    "currency": "USD"
+   },
+   "bestBid": {
+    "value": "0.9900",
+    "currency": "USD"
+   },
+   "bestAsk": null
+  },
+  "aec-utr-mosdev-gupsaa-2026-12-05": {
+   "state": "MARKET_STATE_OPEN",
+   "settlementPx": null,
+   "bestBid": {
+    "value": "0.6700",
+    "currency": "USD"
+   },
+   "bestAsk": {
+    "value": "0.6800",
+    "currency": "USD"
+   }
+  },
+  "aec-utr-perann-voldar-2026-12-05": {
+   "state": "MARKET_STATE_OPEN",
+   "settlementPx": null,
+   "bestBid": {
+    "value": "0.8100",
+    "currency": "USD"
+   },
+   "bestAsk": {
+    "value": "0.8300",
+    "currency": "USD"
+   }
+  },
+  "aec-wtadb-kulambstrakh-pigosssemeni-2026-12-05": {
+   "state": "MARKET_STATE_OPEN",
+   "settlementPx": null,
+   "bestBid": {
+    "value": "0.7400",
+    "currency": "USD"
+   },
+   "bestAsk": {
+    "value": "0.7800",
+    "currency": "USD"
+   }
+  },
+  "astatc-setkamecz-kubfil-honvla-2026-12-05-sw3": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "0.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "tsc-setkamecz-kubfil-honvla-2026-12-05-st-3pt5": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "1.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  },
+  "tsc-setkamecz-kubfil-honvla-2026-12-05-st-4pt5": {
+   "state": "MARKET_STATE_EXPIRED",
+   "settlementPx": {
+    "value": "1.0000",
+    "currency": "USD"
+   },
+   "bestBid": null,
+   "bestAsk": null
+  }
+ }
+}

@@ -1,0 +1,6 @@
+F-soccer: PMUS soccer favourite maker, book-only bounds (HYPOTHETICAL; markouts are not P&L)
+soccer markets on any PMUS book tape: 6 (atc-alsv-deg-org-2026-11-29-deg, atc-alsv-deg-org-2026-11-29-draw, atc-alsv-deg-org-2026-11-29-org, atc-atbl-stu-wsg-2026-11-29-draw, atc-atbl-stu-wsg-2026-11-29-stu, atc-atbl-stu-wsg-2026-11-29-wsg)
+placements (own bid 0.80-0.98): 52 in 5 markets; in-game (lv) 52
+  FRONT_OPT: fills 34 in 5 mkts; P(fill) 0.654; mo60 0.38c; settled 6.06c (descriptive only) -> BLOCKED (insufficient sample: < 30 fills in 10 markets)
+  BACK_PESS: fills 0 in 0 mkts; P(fill) 0.0; mo60 n/ac; settled n/ac (descriptive only) -> BLOCKED (insufficient sample: < 30 fills in 10 markets)
+Verdict follows the pre-registered sample rule; with 2 matches the point values are anecdotes, not estimates.
