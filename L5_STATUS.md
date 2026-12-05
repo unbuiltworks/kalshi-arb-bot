@@ -5,6 +5,25 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-05 21:15Z — 8f2cbe6f6 disarmed release authorization PREPARED (NOT pushed to release, NOT deployed); RN1 G1 selective taker FAILS (hypothetical)
+
+- **Release 8f2cbe6f6** (`reports/l5_btc5m_8f2cbe6f6_disarmed_release_authorization_20261205.md`, evidence `reports/evidence/release_8f2cbe6f6_20261205/`):
+  - fast-forward of the deployed 3e261e46e (remote tip checked);
+  - fresh-checkout regression 2,641 passed;
+  - 12,000-state default-off parity byte-identical;
+  - evaluator order-neutral in 12,000/12,000 states, p99 ≤ 9.5 ms;
+  - executor diff limited to env readers, plumbing and report keys;
+  - rollback to 3dee78d2;
+  - watchdog OK with 0 open orders; account `live_orders` 0; unresolved 0.
+  - Awaiting owner **Approval A** (disarmed deploy). **Approval B** (guard-only 24-window A/B, cutoff and depth cap unset, evaluator optional) comes separately afterwards.
+  - The account equity-baseline room ($0.457 at 20:59Z) binds before the frozen $0.60 campaign halt.
+- **RN1 G1 selective taker** (`reports/rn1_g1_selective_taker_20261205.md`, commits 088ffaa2b, bb3875a88): pre-registered tape replay, **FAIL**.
+  - Result: −3.98c/share [−13.5, +4.1] on 183 takes in 81 markets, against RN1's +5.5c.
+  - The intl fair leads at 30–300 s (+4c) but does not pick settlement winners.
+  - Favourites ≥ 0.80 lost −5.9c [−11.8, −0.4].
+  - Underpowered: about 500 markets would be needed to detect +5.5c. The paired intl+PMUS samples that would add power are on the `l5-recorder` volume; retrieving them needs owner access.
+  - Not implemented.
+
 ## 2026-12-05 21:10Z — Queue position REJECTED as an edge input; rewards do not cover adverse selection at our size
 
 Evidence: `reports/evidence/queue_position_20261205/` (README first). Evaluator priors: `reports/evidence/dynamic_execution_20261205/market_edge_priors.json`.
