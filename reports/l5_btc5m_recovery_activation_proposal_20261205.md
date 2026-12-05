@@ -229,4 +229,9 @@ Any of these means **disarm immediately** (`L5_SUBMIT_PAUSE=1`, envelope not ren
 
 ## 5. Full suite
 
-Recorded in the commit that adds this file, compared with release B (`ae03e3c5c`: 24,386 passed, 41 pre-existing failure IDs).
+| Tree | Passed | Failed + errors | Failure IDs |
+|---|---|---|---|
+| Release B `ae03e3c5c` | 24,386 | 27 + 14 | 41 pre-existing |
+| Candidate `7468d1866` | **24,457** | 27 + 14 | **the same 41** |
+
+The +71 passes are exactly the new tests: 33 for the recovery opt-in, 33 for these confirmations, and 5 for `trajectory_why`.
