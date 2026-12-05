@@ -685,10 +685,42 @@ for fm, (est, lo, hi, q, k, qc, opt) in sorted(best_by_fam.items(), key=lambda x
              f"{'YES' if anypos else 'NO'} (optimistic bound positive somewhere: {'YES' if anyopt else 'NO'}) |")
 P.append("")
 
+# fill probability and per-share adverse selection vs size (k=0)
+P.append("## Fill probability and adverse selection per share vs size (k = 0; tape; markouts are not P&L)")
+P.append("")
+P.append("| family | queue | q | placements | P(any fill <=300 s) | P(full fill) | mean filled fraction | loss per filled share c [90% CI] |")
+P.append("|---|---|---|---|---|---|---|---|")
+J["fill_vs_size"] = {}
+for fm in FAMS:
+    for qc in ("BACK", "FRONT"):
+        for q in SIZES:
+            R = [r for r in rows if r[1] == fm and r[4] == 0 and r[5] == qc and r[6] == q]
+            if not R:
+                continue
+            pa = sum(r[8] > 0 for r in R) / len(R)
+            pf = sum(r[8] >= q - 1e-6 for r in R) / len(R)
+            ff = sum(r[8] / q for r in R) / len(R)
+            M = agg(R)
+            ms = list(M.values())
+            tot = sum(m[1] for m in ms)
+            lps = 100 * sum(m[0] for m in ms) / tot if tot > 0 else float("nan")
+            bs = []
+            for _ in range(B):
+                smp = [ms[rng.randrange(len(ms))] for _ in ms]
+                t_ = sum(m[1] for m in smp)
+                if t_ > 0:
+                    bs.append(100 * sum(m[0] for m in smp) / t_)
+            bs.sort()
+            ci = f"[{bs[int(0.05 * len(bs))]:+.2f}, {bs[int(0.95 * len(bs)) - 1]:+.2f}]" if bs else ""
+            P.append(f"| {fm} | {qc} | {q} | {len(R)} | {pa:.3f} | {pf:.3f} | {ff:.3f} | {lps:+.2f} {ci} |")
+            J["fill_vs_size"]["%s|%s|%d" % (fm, qc, q)] = dict(n=len(R), p_any=pa, p_full=pf, fill_frac=ff,
+                                                                 loss_c_per_share=lps)
+P.append("")
+
 # market ranking: markets with their own book snapshots, at each size (k=0 BACK and best)
 P.append("## Market ranking (markets with their own public-book reward reading AND tape coverage), one side, k=0")
 P.append("")
-P.append("| market | family | phase | q | queue | reward $/h (cal.) | loss $/h | net $/h [90% CI] | net per $ capital per h | tape resting h |")
+P.append("| market | family | phase | q | queue | reward $/h (cal.) | loss $/h | net $/h [90% CI] | net per $ capital per h | tape placement-hours |")
 P.append("|---|---|---|---|---|---|---|---|---|---|")
 MR = []
 for s in MARKET_PHASE:
@@ -732,8 +764,11 @@ P.append("Expected net is the sum of the two one-sided nets (markouts are additi
          "matched shares redeem at $1 (locking the spread they were bought at), and only the residual "
          "carries settlement variance and counts against the $1 one-sided imbalance cap.")
 P.append("")
-P.append("| family | q | queue | fills sh/h (both sides) | matched share of fills | pair value c/pair (1 - YES px - NO px) | residual sh/h | settle SD $/h one-sided -> two-sided | net $/h two-sided (= 2 sides) [90% CI] |")
-P.append("|---|---|---|---|---|---|---|---|---|")
+P.append("matched share is shown two ways: within one 300 s placement pair, and over each market's whole tape life "
+         "(cumulative YES vs NO fills, i.e. inventory carried to settlement).")
+P.append("")
+P.append("| family | q | queue | fills sh/h (both sides) | matched share (300 s) | matched share (market life) | pair value c/pair (1 - YES px - NO px) | residual sh/h (market life) | settle SD $/h one-sided -> two-sided | net $/h two-sided (= 2 sides) [90% CI] |")
+P.append("|---|---|---|---|---|---|---|---|---|---|")
 for fm in FAMS:
     if fm.startswith("BTC15m") or fm.startswith("other"):
         continue
@@ -750,16 +785,24 @@ for fm in FAMS:
             matched = sum(min(Ry[x][8], Rn[x][8]) for x in keys)
             resid = sum(abs(Ry[x][8] - Rn[x][8]) for x in keys)
             pv = [1 - Ry[x][11] - Rn[x][11] for x in keys if min(Ry[x][8], Rn[x][8]) > 0]
+            cy, cn = collections.Counter(), collections.Counter()
+            for x in keys:
+                cy[x[0]] += Ry[x][8]
+                cn[x[0]] += Rn[x][8]
+            mlife = sum(min(cy[m], cn[m]) for m in cy)
+            rlife = sum(abs(cy[m] - cn[m]) for m in cy)
             pbar = sum(Ry[x][12] for x in keys) / len(keys)
             sd1 = (fy + fn_) / H * math.sqrt(pbar * (1 - pbar))
-            sd2 = resid / H * math.sqrt(pbar * (1 - pbar))
+            sd2 = rlife / H * math.sqrt(pbar * (1 - pbar))
             v = J["family"].get("%s|0|%s|%d" % (fm, qc, q))
             netc = "n/a" if not v else f"{2 * v['net']:+.3f} [{2 * v['net_ci'][0]:+.3f}, {2 * v['net_ci'][1]:+.3f}]"
             P.append(f"| {fm} | {q} | {qc} | {(fy + fn_) / H:.2f} | {2 * matched / max(fy + fn_, E):.2f} | "
-                     f"{100 * (sum(pv) / len(pv)) if pv else float('nan'):+.2f} | {resid / H:.2f} | {sd1:.2f} -> {sd2:.2f} | {netc} |")
+                     f"{2 * mlife / max(fy + fn_, E):.2f} | "
+                     f"{100 * (sum(pv) / len(pv)) if pv else float('nan'):+.2f} | {rlife / H:.2f} | {sd1:.2f} -> {sd2:.2f} | {netc} |")
             J["two_sided"]["%s|%s|%d" % (fm, qc, q)] = dict(fills_h=(fy + fn_) / H, matched_frac=2 * matched / max(fy + fn_, E),
                                                             pair_value=(sum(pv) / len(pv)) if pv else None,
-                                                            resid_h=resid / H, sd_one=sd1, sd_two=sd2)
+                                                            matched_frac_life=2 * mlife / max(fy + fn_, E),
+                                                            resid_h=rlife / H, sd_one=sd1, sd_two=sd2)
 P.append("")
 P.append(f"Book snapshots used: {len(BOOKS)} over {len(MARKET_PHASE)} markets; tape placements: {len(rows)} rows; "
          f"tape markets: {len({r[0] for r in rows})}; tape end {dt.datetime.fromtimestamp(T_END, dt.timezone.utc):%H:%M}Z.")
