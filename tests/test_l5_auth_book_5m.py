@@ -168,3 +168,35 @@ def test_disarmed_loop_emits_socket_health_read_only():
     assert "auth_book" in block
     j = src.index('emit("L5_BTC5M_RESIDENT_DISARMED"')
     assert j < i                      # after the disarmed record, same loop
+
+
+def test_subscribe_format_default_unchanged_and_documented_opt_in(monkeypatch):
+    from src import pmus_ws_evidence_recorder as R
+    monkeypatch.delenv(R.SUB_FORMAT_ENV, raising=False)
+    f = R.subscribe_frames(["b", "a"])
+    assert [x["subscribe"]["subscription_type"] for x in f] == [1, 3]
+    assert f[0]["subscribe"]["market_slugs"] == ["a", "b"]
+    monkeypatch.setenv(R.SUB_FORMAT_ENV, "documented")
+    f = R.subscribe_frames(["b", "a"])
+    assert [x["subscribe"]["subscriptionType"] for x in f] == [
+        "SUBSCRIPTION_TYPE_MARKET_DATA", "SUBSCRIPTION_TYPE_TRADE"]
+    assert f[0]["subscribe"]["marketSlugs"] == ["a", "b"]
+    assert all(R.guard_outbound(x) for x in f)        # still read-only
+
+
+def test_documented_book_response_parses():
+    clock = [T0 - 60]
+    b = mk(clock)
+    subscribe(b, clock[0])
+    s = "cpc-btc-updown-5m-2026-12-06-1815z"
+    b.ingest({"requestId": "mkt0-x",
+              "subscriptionType": "SUBSCRIPTION_TYPE_MARKET_DATA",
+              "marketData": {"marketSlug": s, "state": "MARKET_STATE_OPEN",
+                             "bids": [{"px": {"value": "0.55",
+                                              "currency": "USD"},
+                                       "qty": "10.5"}],
+                             "offers": [{"px": {"value": "0.57",
+                                                "currency": "USD"},
+                                         "qty": "3"}]}}, T0 + 2)
+    r = b.readiness(s, 10, now=T0 + 3)
+    assert r["ok"] and r["bid"] == "0.55" and r["ask"] == "0.57", r
