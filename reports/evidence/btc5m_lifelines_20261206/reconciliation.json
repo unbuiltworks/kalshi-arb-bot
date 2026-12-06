@@ -1,0 +1,55 @@
+{
+ "attempts": 2682,
+ "windows": 155,
+ "windows_with_attempts_current": 122,
+ "labelled_windows": 72,
+ "outcomes": {
+  "FILL_FULL": 1262,
+  "FILL_PARTIAL_THEN_CANCEL": 0,
+  "FILL_PARTIAL_AT_EXPIRY": 0,
+  "CANCEL_POLICY": 551,
+  "REJECT": 840,
+  "EXPIRY_UNFILLED": 29
+ },
+ "outcomes_current": {
+  "FILL_FULL": 964,
+  "FILL_PARTIAL_THEN_CANCEL": 0,
+  "FILL_PARTIAL_AT_EXPIRY": 0,
+  "CANCEL_POLICY": 367,
+  "REJECT": 556,
+  "EXPIRY_UNFILLED": 23
+ },
+ "roles_current": {
+  "OPEN": 378,
+  "COMPLETE": 480,
+  "EXTEND": 987,
+  "TAKER": 65
+ },
+ "by_src_outcome_inferred": {
+  "NAVD24|CANCEL_POLICY|False": 63,
+  "NAVD24|FILL_FULL|False": 133,
+  "NAVD24|REJECT|False": 70,
+  "OLD|CANCEL_POLICY|False": 184,
+  "OLD|EXPIRY_UNFILLED|True": 6,
+  "OLD|FILL_FULL|False": 298,
+  "OLD|REJECT|True": 284,
+  "S97|CANCEL_POLICY|False": 304,
+  "S97|EXPIRY_UNFILLED|False": 5,
+  "S97|EXPIRY_UNFILLED|True": 18,
+  "S97|FILL_FULL|False": 831,
+  "S97|REJECT|False": 240,
+  "S97|REJECT|True": 246
+ },
+ "at_risk_steps": 4754,
+ "reconciliation": {
+  "windows": 155,
+  "mismatched": {},
+  "ok": true,
+  "filled_qty_attempts": 64.7,
+  "filled_qty_fills": 64.7
+ },
+ "inference_check_on_labelled": {
+  "EXPIRY_UNFILLED->EXPIRY_UNFILLED": 5,
+  "REJECT->REJECT": 310
+ }
+}
