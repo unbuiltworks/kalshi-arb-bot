@@ -1,0 +1,5 @@
+LIVE (our attempts, 155 windows): {"windows": 155, "resting_w": 11.465, "fills_w": 7.729, "fill_frac": 0.674, "reject_share": 0.321, "km_F11": 0.707, "km_F30": 0.817, "fill_frac_COMPLETE": 0.664, "resting_w_COMPLETE": 3.845, "fill_frac_EXTEND": 0.693, "resting_w_EXTEND": 5.561, "fill_frac_OPEN": 0.643, "resting_w_OPEN": 2.058}
+HBT RA   OBS : {"windows": 30, "resting_w": 10.033, "fills_w": 8.2, "filled_orders_w": 7.967, "fill_frac": 0.794, "reject_share": 0.093, "ttf_p50": 1.183, "F11_uncensored": 0.691}
+HBT RA   FAST: {"windows": 30, "resting_w": 10.0, "fills_w": 8.267, "filled_orders_w": 8.1, "fill_frac": 0.81, "reject_share": 0.048, "ttf_p50": 1.013, "F11_uncensored": 0.72}
+HBT RA   SLOW: {"windows": 30, "resting_w": 9.733, "fills_w": 8.167, "filled_orders_w": 7.733, "fill_frac": 0.795, "reject_share": 0.184, "ttf_p50": 1.376, "F11_uncensored": 0.695}
+HBT POW3 OBS : {"windows": 30, "resting_w": 9.733, "fills_w": 8.0, "filled_orders_w": 7.8, "fill_frac": 0.801, "reject_share": 0.096, "ttf_p50": 1.182, "F11_uncensored": 0.705}

@@ -1,0 +1,2819 @@
+{
+ "set": "train",
+ "windows": [
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-08-0250z",
+   "up_won": true,
+   "label": "INFERRED_FINAL_BOOK_BID_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-08-1105z",
+   "up_won": true,
+   "label": "INFERRED_FINAL_BOOK_BID_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-08-1615z",
+   "up_won": true,
+   "label": "INFERRED_FINAL_BOOK_BID_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-08-1800z",
+   "up_won": true,
+   "label": "INFERRED_FINAL_BOOK_BID_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-08-2150z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-08-2235z",
+   "up_won": true,
+   "label": "INFERRED_FINAL_BOOK_BID_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-09-0210z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-09-0320z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-09-0905z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-09-1835z",
+   "up_won": true,
+   "label": "INFERRED_FINAL_BOOK_BID_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-09-2020z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-09-2235z",
+   "up_won": true,
+   "label": "INFERRED_FINAL_BOOK_BID_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-10-0750z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-10-1100z",
+   "up_won": true,
+   "label": "INFERRED_FINAL_BOOK_BID_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-10-1205z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-10-1815z",
+   "up_won": true,
+   "label": "INFERRED_FINAL_BOOK_BID_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-10-1940z",
+   "up_won": true,
+   "label": "INFERRED_FINAL_BOOK_BID_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-10-2015z",
+   "up_won": true,
+   "label": "INFERRED_FINAL_BOOK_BID_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-11-0215z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-11-0330z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-11-0650z",
+   "up_won": true,
+   "label": "INFERRED_FINAL_BOOK_BID_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-11-0715z",
+   "up_won": true,
+   "label": "INFERRED_FINAL_BOOK_BID_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-11-0740z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-11-2155z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-12-0005z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-12-0055z",
+   "up_won": true,
+   "label": "INFERRED_FINAL_BOOK_BID_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-12-0235z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-12-0825z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-12-1840z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  },
+  {
+   "slug": "cpc-btc-updown-5m-2026-11-12-2005z",
+   "up_won": false,
+   "label": "INFERRED_FINAL_BOOK_ASK_ONLY"
+  }
+ ],
+ "excluded": [],
+ "alpha": 0.016666666666666666,
+ "label": "SIMULATED (replay on PMData books); not realized",
+ "HBT_C": {
+  "agg": {
+   "windows": 30,
+   "net": -0.08216731999999989,
+   "matched_pnl": 0.03381468568847093,
+   "residual_pnl": -0.11041468568847082,
+   "fees": 0.00556732,
+   "matched_ct": 5.59,
+   "contracts": 11.6,
+   "capital": 5.67216732,
+   "net_per_usd": -0.01448605363073103,
+   "fills_w": 8.2,
+   "net_w": -0.002738910666666663
+  },
+  "per_window": {
+   "cpc-btc-updown-5m-2026-11-08-0250z": {
+    "net": -0.012800000000000006,
+    "matched_pnl": -0.012800000000000002,
+    "residual_pnl": -3.469446951953614e-18,
+    "fees": 0.0,
+    "matched_ct": 0.12,
+    "capital": 0.1328,
+    "contracts": 0.24,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-1105z": {
+    "net": -0.015199999999999998,
+    "matched_pnl": -0.0152,
+    "residual_pnl": 1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.0952,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-1615z": {
+    "net": -0.010799999999999997,
+    "matched_pnl": -0.010799999999999999,
+    "residual_pnl": 1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.09,
+    "capital": 0.1008,
+    "contracts": 0.18,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-1800z": {
+    "net": -0.019199999999999995,
+    "matched_pnl": -0.0192,
+    "residual_pnl": 3.469446951953614e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.0992,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-2150z": {
+    "net": -0.011200000000000002,
+    "matched_pnl": -0.011200000000000005,
+    "residual_pnl": 3.469446951953614e-18,
+    "fees": 0.0,
+    "matched_ct": 0.12,
+    "capital": 0.13119999999999998,
+    "contracts": 0.24,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-2235z": {
+    "net": 0.023900000000000032,
+    "matched_pnl": 0.02390000000000002,
+    "residual_pnl": 1.3877787807814457e-17,
+    "fees": 0.0,
+    "matched_ct": 0.39,
+    "capital": 0.3661,
+    "contracts": 0.78,
+    "fills": 15,
+    "maker_fills": 15,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-0210z": {
+    "net": -0.010399999999999965,
+    "matched_pnl": -0.01039999999999997,
+    "residual_pnl": 5.204170427930421e-18,
+    "fees": 0.0,
+    "matched_ct": 0.22000000000000003,
+    "capital": 0.2304,
+    "contracts": 0.44000000000000006,
+    "fills": 10,
+    "maker_fills": 10,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-0320z": {
+    "net": -0.01319999999999999,
+    "matched_pnl": 0.007550000000000012,
+    "residual_pnl": -0.02075,
+    "fees": 0.0,
+    "matched_ct": 0.09000000000000001,
+    "capital": 0.1032,
+    "contracts": 0.27,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-0905z": {
+    "net": -0.011399999999999993,
+    "matched_pnl": 0.008016666666666665,
+    "residual_pnl": -0.01941666666666666,
+    "fees": 0.0,
+    "matched_ct": 0.19,
+    "capital": 0.2014,
+    "contracts": 0.43,
+    "fills": 9,
+    "maker_fills": 9,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-1835z": {
+    "net": -0.003600000000000006,
+    "matched_pnl": 0.0016153846153846097,
+    "residual_pnl": -0.005215384615384616,
+    "fees": 0.0,
+    "matched_ct": 0.12,
+    "capital": 0.1236,
+    "contracts": 0.25,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-2020z": {
+    "net": 0.014712640000000006,
+    "matched_pnl": 0.015700000000000006,
+    "residual_pnl": 2.168404344971009e-19,
+    "fees": 0.0009873599999999998,
+    "matched_ct": 0.25,
+    "capital": 0.23528736,
+    "contracts": 0.5,
+    "fills": 12,
+    "maker_fills": 11,
+    "taker_fills": 1
+   },
+   "cpc-btc-updown-5m-2026-11-09-2235z": {
+    "net": -0.012699999999999989,
+    "matched_pnl": -0.012699999999999998,
+    "residual_pnl": 8.673617379884035e-18,
+    "fees": 0.0,
+    "matched_ct": 0.21000000000000002,
+    "capital": 0.2227,
+    "contracts": 0.42000000000000004,
+    "fills": 8,
+    "maker_fills": 8,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-0750z": {
+    "net": -0.0021000000000000185,
+    "matched_pnl": 0.002249999999999985,
+    "residual_pnl": -0.004350000000000003,
+    "fees": 0.0,
+    "matched_ct": 0.15,
+    "capital": 0.1521,
+    "contracts": 0.31,
+    "fills": 7,
+    "maker_fills": 7,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-1100z": {
+    "net": -0.010100000000000012,
+    "matched_pnl": -0.01010000000000001,
+    "residual_pnl": -1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.1,
+    "capital": 0.11010000000000002,
+    "contracts": 0.2,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-1205z": {
+    "net": 0.008900440000000023,
+    "matched_pnl": 0.010000000000000031,
+    "residual_pnl": -8.023096076392733e-18,
+    "fees": 0.00109956,
+    "matched_ct": 0.23,
+    "capital": 0.22109955999999997,
+    "contracts": 0.46,
+    "fills": 10,
+    "maker_fills": 9,
+    "taker_fills": 1
+   },
+   "cpc-btc-updown-5m-2026-11-10-1815z": {
+    "net": -0.0184,
+    "matched_pnl": -0.0184,
+    "residual_pnl": 0.0,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.0984,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-1940z": {
+    "net": 0.011435640000000039,
+    "matched_pnl": 0.012500000000000063,
+    "residual_pnl": -2.45029690981724e-17,
+    "fees": 0.00106436,
+    "matched_ct": 0.24000000000000002,
+    "capital": 0.22856435999999997,
+    "contracts": 0.48000000000000004,
+    "fills": 11,
+    "maker_fills": 10,
+    "taker_fills": 1
+   },
+   "cpc-btc-updown-5m-2026-11-10-2015z": {
+    "net": 0.007499999999999989,
+    "matched_pnl": 0.015017647058823518,
+    "residual_pnl": -0.007517647058823528,
+    "fees": 0.0,
+    "matched_ct": 0.25,
+    "capital": 0.24250000000000002,
+    "contracts": 0.59,
+    "fills": 10,
+    "maker_fills": 10,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0215z": {
+    "net": 0.012900000000000023,
+    "matched_pnl": 0.012900000000000023,
+    "residual_pnl": 0.0,
+    "fees": 0.0,
+    "matched_ct": 0.25,
+    "capital": 0.23709999999999998,
+    "contracts": 0.5,
+    "fills": 12,
+    "maker_fills": 12,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0330z": {
+    "net": -0.013600000000000008,
+    "matched_pnl": -0.013600000000000003,
+    "residual_pnl": -5.204170427930421e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.09360000000000002,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0650z": {
+    "net": 0.011199999999999988,
+    "matched_pnl": 0.011199999999999969,
+    "residual_pnl": 1.9081958235744878e-17,
+    "fees": 0.0,
+    "matched_ct": 0.26,
+    "capital": 0.24880000000000002,
+    "contracts": 0.52,
+    "fills": 15,
+    "maker_fills": 15,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0715z": {
+    "net": -0.01680000000000001,
+    "matched_pnl": -0.016800000000000006,
+    "residual_pnl": -3.469446951953614e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.09680000000000001,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0740z": {
+    "net": -0.0012999999999999817,
+    "matched_pnl": 0.0036380952380952627,
+    "residual_pnl": -0.004938095238095245,
+    "fees": 0.0,
+    "matched_ct": 0.2,
+    "capital": 0.20129999999999998,
+    "contracts": 0.41000000000000003,
+    "fills": 9,
+    "maker_fills": 9,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-2155z": {
+    "net": -0.0010000000000000148,
+    "matched_pnl": 0.008770370370370359,
+    "residual_pnl": -0.009770370370370374,
+    "fees": 0.0,
+    "matched_ct": 0.25,
+    "capital": 0.251,
+    "contracts": 0.52,
+    "fills": 13,
+    "maker_fills": 13,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-12-0005z": {
+    "net": -0.006399999999999989,
+    "matched_pnl": 0.014733333333333331,
+    "residual_pnl": -0.02113333333333332,
+    "fees": 0.0,
+    "matched_ct": 0.19999999999999998,
+    "capital": 0.20639999999999997,
+    "contracts": 0.5,
+    "fills": 10,
+    "maker_fills": 10,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-12-0055z": {
+    "net": 0.011557229999999995,
+    "matched_pnl": 0.012899999999999995,
+    "residual_pnl": 0.0,
+    "fees": 0.00134277,
+    "matched_ct": 0.25,
+    "capital": 0.23844277,
+    "contracts": 0.5,
+    "fills": 11,
+    "maker_fills": 9,
+    "taker_fills": 2
+   },
+   "cpc-btc-updown-5m-2026-11-12-0235z": {
+    "net": 0.011525000000000006,
+    "matched_pnl": 0.011800000000000003,
+    "residual_pnl": 2.5478751053409354e-18,
+    "fees": 0.000275,
+    "matched_ct": 0.33,
+    "capital": 0.31847500000000006,
+    "contracts": 0.66,
+    "fills": 19,
+    "maker_fills": 18,
+    "taker_fills": 1
+   },
+   "cpc-btc-updown-5m-2026-11-12-0825z": {
+    "net": -0.0131,
+    "matched_pnl": 0.00025652173913042197,
+    "residual_pnl": -0.013356521739130423,
+    "fees": 0.0,
+    "matched_ct": 0.19999999999999998,
+    "capital": 0.21309999999999998,
+    "contracts": 0.42999999999999994,
+    "fills": 10,
+    "maker_fills": 10,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-12-1840z": {
+    "net": -0.0021000000000000046,
+    "matched_pnl": 0.0018666666666666543,
+    "residual_pnl": -0.003966666666666659,
+    "fees": 0.0,
+    "matched_ct": 0.11,
+    "capital": 0.1121,
+    "contracts": 0.22999999999999998,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-12-2005z": {
+    "net": 0.009601729999999992,
+    "matched_pnl": 0.010399999999999996,
+    "residual_pnl": -3.686287386450715e-18,
+    "fees": 0.00079827,
+    "matched_ct": 0.37,
+    "capital": 0.36039827,
+    "contracts": 0.74,
+    "fills": 19,
+    "maker_fills": 18,
+    "taker_fills": 1
+   }
+  }
+ },
+ "CLS_CAL_C": {
+  "agg": {
+   "windows": 30,
+   "net": 0.03394369400000004,
+   "matched_pnl": 0.12316561324292184,
+   "residual_pnl": -0.0866056132429218,
+   "fees": 0.002616306,
+   "matched_ct": 5.962,
+   "contracts": 0.0,
+   "capital": 5.932056306,
+   "net_per_usd": 0.005722078862546798,
+   "fills_w": 8.373333333333333,
+   "net_w": 0.0011314564666666679
+  }
+ },
+ "CLS_HAZARD_C": {
+  "agg": {
+   "windows": 30,
+   "net": -0.019551451999999907,
+   "matched_pnl": 0.12043176285752628,
+   "residual_pnl": -0.13019176285752618,
+   "fees": 0.009791452,
+   "matched_ct": 5.0200000000000005,
+   "contracts": 0.0,
+   "capital": 5.039551452,
+   "net_per_usd": -0.0038796016245137652,
+   "fills_w": 6.9399999999999995,
+   "net_w": -0.0006517150666666636
+  }
+ },
+ "HBT_R1": {
+  "agg": {
+   "windows": 30,
+   "net": -0.04369844999999994,
+   "matched_pnl": 0.07561009798192316,
+   "residual_pnl": -0.1137100979819231,
+   "fees": 0.00559845,
+   "matched_ct": 5.22,
+   "contracts": 10.790000000000001,
+   "capital": 5.26369845,
+   "net_per_usd": -0.008301852854051687,
+   "fills_w": 7.1,
+   "net_w": -0.001456614999999998
+  },
+  "per_window": {
+   "cpc-btc-updown-5m-2026-11-08-0250z": {
+    "net": -0.008799999999999988,
+    "matched_pnl": 0.004400000000000002,
+    "residual_pnl": -0.01319999999999999,
+    "fees": 0.0,
+    "matched_ct": 0.12000000000000001,
+    "capital": 0.1288,
+    "contracts": 0.28,
+    "fills": 6,
+    "maker_fills": 6,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-1105z": {
+    "net": -0.015199999999999998,
+    "matched_pnl": -0.0152,
+    "residual_pnl": 1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.0952,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-1615z": {
+    "net": 0.010800000000000087,
+    "matched_pnl": 0.010800000000000073,
+    "residual_pnl": 1.3877787807814457e-17,
+    "fees": 0.0,
+    "matched_ct": 0.32000000000000006,
+    "capital": 0.3092,
+    "contracts": 0.6400000000000001,
+    "fills": 19,
+    "maker_fills": 19,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-1800z": {
+    "net": -0.019199999999999995,
+    "matched_pnl": -0.0192,
+    "residual_pnl": 3.469446951953614e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.0992,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-2150z": {
+    "net": -0.015100000000000002,
+    "matched_pnl": 0.008368749999999998,
+    "residual_pnl": -0.02346875,
+    "fees": 0.0,
+    "matched_ct": 0.11,
+    "capital": 0.1251,
+    "contracts": 0.27,
+    "fills": 5,
+    "maker_fills": 5,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-2235z": {
+    "net": 0.011800000000000005,
+    "matched_pnl": 0.011800000000000022,
+    "residual_pnl": -1.734723475976807e-17,
+    "fees": 0.0,
+    "matched_ct": 0.26,
+    "capital": 0.2482,
+    "contracts": 0.52,
+    "fills": 9,
+    "maker_fills": 9,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-0210z": {
+    "net": -0.010599999999999998,
+    "matched_pnl": -0.01059999999999997,
+    "residual_pnl": -2.7755575615628914e-17,
+    "fees": 0.0,
+    "matched_ct": 0.23,
+    "capital": 0.2406,
+    "contracts": 0.4600000000000001,
+    "fills": 9,
+    "maker_fills": 9,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-0320z": {
+    "net": -0.013000000000000012,
+    "matched_pnl": -0.010694444444444446,
+    "residual_pnl": -0.002305555555555566,
+    "fees": 0.0,
+    "matched_ct": 0.17,
+    "capital": 0.183,
+    "contracts": 0.35,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-0905z": {
+    "net": 0.01429999999999998,
+    "matched_pnl": 0.014299999999999983,
+    "residual_pnl": -3.469446951953614e-18,
+    "fees": 0.0,
+    "matched_ct": 0.22999999999999998,
+    "capital": 0.2157,
+    "contracts": 0.45999999999999996,
+    "fills": 10,
+    "maker_fills": 10,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-1835z": {
+    "net": -0.015300000000000008,
+    "matched_pnl": -0.015300000000000003,
+    "residual_pnl": -5.204170427930421e-18,
+    "fees": 0.0,
+    "matched_ct": 0.09,
+    "capital": 0.1053,
+    "contracts": 0.18,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-2020z": {
+    "net": -0.0012999999999999817,
+    "matched_pnl": 0.011808695652173929,
+    "residual_pnl": -0.01310869565217391,
+    "fees": 0.0,
+    "matched_ct": 0.2,
+    "capital": 0.20129999999999998,
+    "contracts": 0.43000000000000005,
+    "fills": 9,
+    "maker_fills": 9,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-2235z": {
+    "net": 0.016800000000000002,
+    "matched_pnl": 0.016799999999999992,
+    "residual_pnl": 1.0408340855860843e-17,
+    "fees": 0.0,
+    "matched_ct": 0.19,
+    "capital": 0.1732,
+    "contracts": 0.38,
+    "fills": 5,
+    "maker_fills": 5,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-0750z": {
+    "net": -0.011099999999999985,
+    "matched_pnl": -0.011099999999999983,
+    "residual_pnl": -1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.17,
+    "capital": 0.18109999999999998,
+    "contracts": 0.34,
+    "fills": 6,
+    "maker_fills": 6,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-1100z": {
+    "net": 0.01090000000000002,
+    "matched_pnl": 0.010900000000000035,
+    "residual_pnl": -1.3877787807814457e-17,
+    "fees": 0.0,
+    "matched_ct": 0.23,
+    "capital": 0.21909999999999996,
+    "contracts": 0.46,
+    "fills": 6,
+    "maker_fills": 6,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-1205z": {
+    "net": 0.01004011999999998,
+    "matched_pnl": 0.01189999999999999,
+    "residual_pnl": -9.974659986866641e-18,
+    "fees": 0.00185988,
+    "matched_ct": 0.16999999999999998,
+    "capital": 0.15995988000000003,
+    "contracts": 0.33999999999999997,
+    "fills": 8,
+    "maker_fills": 6,
+    "taker_fills": 2
+   },
+   "cpc-btc-updown-5m-2026-11-10-1815z": {
+    "net": -0.017600000000000005,
+    "matched_pnl": -0.017599999999999998,
+    "residual_pnl": -6.938893903907228e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.0976,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-1940z": {
+    "net": 0.010000000000000037,
+    "matched_pnl": 0.010000000000000035,
+    "residual_pnl": 1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.21000000000000002,
+    "capital": 0.19999999999999998,
+    "contracts": 0.42000000000000004,
+    "fills": 9,
+    "maker_fills": 9,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-2015z": {
+    "net": -0.012500000000000004,
+    "matched_pnl": -0.012500000000000004,
+    "residual_pnl": 0.0,
+    "fees": 0.0,
+    "matched_ct": 0.05,
+    "capital": 0.0625,
+    "contracts": 0.1,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0215z": {
+    "net": -0.009200000000000014,
+    "matched_pnl": 0.01278709677419354,
+    "residual_pnl": -0.021987096774193554,
+    "fees": 0.0,
+    "matched_ct": 0.25,
+    "capital": 0.2592,
+    "contracts": 0.56,
+    "fills": 13,
+    "maker_fills": 13,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0330z": {
+    "net": -0.00990000000000002,
+    "matched_pnl": -0.009900000000000025,
+    "residual_pnl": 5.204170427930421e-18,
+    "fees": 0.0,
+    "matched_ct": 0.15,
+    "capital": 0.15990000000000001,
+    "contracts": 0.3,
+    "fills": 6,
+    "maker_fills": 6,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0650z": {
+    "net": 0.010100000000000026,
+    "matched_pnl": 0.01010000000000002,
+    "residual_pnl": 5.204170427930421e-18,
+    "fees": 0.0,
+    "matched_ct": 0.24000000000000002,
+    "capital": 0.2299,
+    "contracts": 0.48000000000000004,
+    "fills": 13,
+    "maker_fills": 13,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0715z": {
+    "net": -0.01680000000000001,
+    "matched_pnl": -0.016800000000000006,
+    "residual_pnl": -3.469446951953614e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.09680000000000001,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0740z": {
+    "net": 0.011600000000000013,
+    "matched_pnl": 0.0116,
+    "residual_pnl": 1.3877787807814457e-17,
+    "fees": 0.0,
+    "matched_ct": 0.2,
+    "capital": 0.1884,
+    "contracts": 0.4,
+    "fills": 8,
+    "maker_fills": 8,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-2155z": {
+    "net": 0.025084059999999925,
+    "matched_pnl": 0.027399999999999945,
+    "residual_pnl": -1.9949319973733282e-17,
+    "fees": 0.00231594,
+    "matched_ct": 0.31999999999999995,
+    "capital": 0.29491594000000004,
+    "contracts": 0.6399999999999999,
+    "fills": 14,
+    "maker_fills": 11,
+    "taker_fills": 3
+   },
+   "cpc-btc-updown-5m-2026-11-12-0005z": {
+    "net": -0.009600000000000011,
+    "matched_pnl": 0.015839999999999993,
+    "residual_pnl": -0.025440000000000004,
+    "fees": 0.0,
+    "matched_ct": 0.18,
+    "capital": 0.1896,
+    "contracts": 0.48,
+    "fills": 9,
+    "maker_fills": 9,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-12-0055z": {
+    "net": 0.016781249999999998,
+    "matched_pnl": 0.01739999999999997,
+    "residual_pnl": 2.656295322589486e-17,
+    "fees": 0.00061875,
+    "matched_ct": 0.2,
+    "capital": 0.18321875,
+    "contracts": 0.4,
+    "fills": 7,
+    "maker_fills": 6,
+    "taker_fills": 1
+   },
+   "cpc-btc-updown-5m-2026-11-12-0235z": {
+    "net": -0.00180000000000001,
+    "matched_pnl": 0.00519999999999999,
+    "residual_pnl": -0.007,
+    "fees": 0.0,
+    "matched_ct": 0.13,
+    "capital": 0.13180000000000003,
+    "contracts": 0.28,
+    "fills": 6,
+    "maker_fills": 6,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-12-0825z": {
+    "net": -0.010799999999999997,
+    "matched_pnl": -0.010799999999999999,
+    "residual_pnl": 1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.09,
+    "capital": 0.1008,
+    "contracts": 0.18,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-12-1840z": {
+    "net": -0.003699999999999995,
+    "matched_pnl": 0.0035000000000000166,
+    "residual_pnl": -0.007200000000000012,
+    "fees": 0.0,
+    "matched_ct": 0.11,
+    "capital": 0.1137,
+    "contracts": 0.24,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-12-2005z": {
+    "net": 0.00959612000000002,
+    "matched_pnl": 0.010400000000000048,
+    "residual_pnl": -2.7538735181131813e-17,
+    "fees": 0.0008038800000000001,
+    "matched_ct": 0.28,
+    "capital": 0.27040388,
+    "contracts": 0.56,
+    "fills": 14,
+    "maker_fills": 13,
+    "taker_fills": 1
+   }
+  },
+  "fires": {
+   "cpc-btc-updown-5m-2026-11-08-0250z": [
+    2,
+    6
+   ],
+   "cpc-btc-updown-5m-2026-11-08-1105z": [
+    0,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-08-1615z": [
+    7,
+    20
+   ],
+   "cpc-btc-updown-5m-2026-11-08-1800z": [
+    0,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-08-2150z": [
+    2,
+    7
+   ],
+   "cpc-btc-updown-5m-2026-11-08-2235z": [
+    2,
+    8
+   ],
+   "cpc-btc-updown-5m-2026-11-09-0210z": [
+    2,
+    9
+   ],
+   "cpc-btc-updown-5m-2026-11-09-0320z": [
+    2,
+    4
+   ],
+   "cpc-btc-updown-5m-2026-11-09-0905z": [
+    9,
+    21
+   ],
+   "cpc-btc-updown-5m-2026-11-09-1835z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-09-2020z": [
+    3,
+    11
+   ],
+   "cpc-btc-updown-5m-2026-11-09-2235z": [
+    4,
+    8
+   ],
+   "cpc-btc-updown-5m-2026-11-10-0750z": [
+    3,
+    6
+   ],
+   "cpc-btc-updown-5m-2026-11-10-1100z": [
+    11,
+    20
+   ],
+   "cpc-btc-updown-5m-2026-11-10-1205z": [
+    7,
+    13
+   ],
+   "cpc-btc-updown-5m-2026-11-10-1815z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-10-1940z": [
+    7,
+    12
+   ],
+   "cpc-btc-updown-5m-2026-11-10-2015z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0215z": [
+    5,
+    15
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0330z": [
+    4,
+    10
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0650z": [
+    5,
+    14
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0715z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0740z": [
+    8,
+    15
+   ],
+   "cpc-btc-updown-5m-2026-11-11-2155z": [
+    4,
+    12
+   ],
+   "cpc-btc-updown-5m-2026-11-12-0005z": [
+    6,
+    14
+   ],
+   "cpc-btc-updown-5m-2026-11-12-0055z": [
+    4,
+    10
+   ],
+   "cpc-btc-updown-5m-2026-11-12-0235z": [
+    2,
+    7
+   ],
+   "cpc-btc-updown-5m-2026-11-12-0825z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-12-1840z": [
+    1,
+    4
+   ],
+   "cpc-btc-updown-5m-2026-11-12-2005z": [
+    6,
+    18
+   ]
+  },
+  "fire_rate": 0.39928057553956836,
+  "rr_agg": {
+   "windows": 30,
+   "net": -0.14118995899999992,
+   "matched_pnl": 0.019872757759208253,
+   "residual_pnl": -0.15465775775920818,
+   "fees": 0.006404959,
+   "matched_ct": 4.845500000000001,
+   "contracts": 10.183000000000002,
+   "capital": 4.987189959,
+   "net_per_usd": -0.02831052359359306,
+   "fills_w": 6.73,
+   "net_w": -0.004706331966666664
+  },
+  "compare": {
+   "vs_C": {
+    "d_net_w": [
+     0.001282295666666665,
+     -0.004154424733333336,
+     0.007021373991666661
+    ],
+    "d_net_per_usd": [
+     0.00618420077667934,
+     -0.025540466681030084,
+     0.038838837529375246
+    ],
+    "d_matched_pnl_w": [
+     0.0013931804097817404,
+     -0.004258547860922959,
+     0.0070162896474070076
+    ],
+    "d_residual_pnl_w": [
+     -0.00010984707644840909,
+     -0.00425926335984723,
+     0.0038415918711991156
+    ],
+    "d_matched_ct_w": [
+     -0.012333333333333333,
+     -0.049558333333333336,
+     0.02333333333333334
+    ],
+    "d_fills_w": [
+     -1.1,
+     -3.1225,
+     1.1666666666666667
+    ]
+   },
+   "vs_RR": {
+    "d_net_w": [
+     0.0032497169666666653,
+     -0.0012351705362500004,
+     0.007687327193749999
+    ],
+    "d_net_per_usd": [
+     0.020008670739541386,
+     -0.00790702976478488,
+     0.04510635416958239
+    ],
+    "d_matched_pnl_w": [
+     0.0018579113407571632,
+     -0.001972553854616122,
+     0.0055285398410905105
+    ],
+    "d_residual_pnl_w": [
+     0.001364921992576169,
+     -0.002253822868632263,
+     0.004803963765283192
+    ],
+    "d_matched_ct_w": [
+     0.012483333333333303,
+     -0.009311250000000033,
+     0.03517541666666672
+    ],
+    "d_fills_w": [
+     0.37000000000000016,
+     -0.8794583333333329,
+     1.8594583333333339
+    ]
+   }
+  },
+  "verdict": {
+   "net_vs_C": false,
+   "net_vs_RR": false,
+   "net_per_usd_vs_C": false,
+   "fills_guard": true,
+   "matched_guard": true,
+   "PASS": false
+  }
+ },
+ "HBT_RA_FAST_R1": {
+  "agg": {
+   "windows": 30,
+   "net": -0.014569729999999939,
+   "matched_pnl": 0.03215555555555575,
+   "residual_pnl": -0.04215555555555569,
+   "fees": 0.00456973,
+   "matched_ct": 5.12,
+   "contracts": 10.36,
+   "capital": 5.13456973,
+   "net_per_usd": -0.0028375756423897934,
+   "fills_w": 6.8,
+   "net_w": -0.00048565766666666465
+  },
+  "agg_C": {
+   "windows": 30,
+   "net": -0.10278537999999966,
+   "matched_pnl": -0.006534420806852902,
+   "residual_pnl": -0.09416557919314676,
+   "fees": 0.0020853800000000004,
+   "matched_ct": 5.66,
+   "contracts": 11.64,
+   "capital": 5.7627853799999995,
+   "net_per_usd": -0.017836058992708778,
+   "fills_w": 8.266666666666667,
+   "net_w": -0.003426179333333322
+  },
+  "d_net_w": [
+   0.002940521666666658,
+   -0.0018818173500000106,
+   0.008158201516666654
+  ],
+  "d_net_per_usd": [
+   0.014998483350318984,
+   -0.014487472987927933,
+   0.04419590582334902
+  ]
+ },
+ "HBT_RA_SLOW_R1": {
+  "agg": {
+   "windows": 30,
+   "net": -0.18079145999999993,
+   "matched_pnl": -0.01852262862626406,
+   "residual_pnl": -0.15277737137373587,
+   "fees": 0.00949146,
+   "matched_ct": 4.65,
+   "contracts": 9.700000000000001,
+   "capital": 4.83079146,
+   "net_per_usd": -0.037424811544235013,
+   "fills_w": 6.0,
+   "net_w": -0.006026381999999998
+  },
+  "agg_C": {
+   "windows": 30,
+   "net": -0.09521856999999986,
+   "matched_pnl": 0.08627729536399374,
+   "residual_pnl": -0.1713772953639936,
+   "fees": 0.01011857,
+   "matched_ct": 5.43,
+   "contracts": 11.33,
+   "capital": 5.52521857,
+   "net_per_usd": -0.01723344855839791,
+   "fills_w": 8.166666666666666,
+   "net_w": -0.0031739523333333287
+  },
+  "d_net_w": [
+   -0.002852429666666669,
+   -0.010064595183333337,
+   0.004094235258333332
+  ],
+  "d_net_per_usd": [
+   -0.020191362985837125,
+   -0.07039471641071468,
+   0.02381946425361551
+  ]
+ },
+ "HBT_POW3_OBS_R1": {
+  "agg": {
+   "windows": 30,
+   "net": -0.03929844999999997,
+   "matched_pnl": 0.056541347981923125,
+   "residual_pnl": -0.0902413479819231,
+   "fees": 0.00559845,
+   "matched_ct": 5.38,
+   "contracts": 11.06,
+   "capital": 5.41929845,
+   "net_per_usd": -0.007251575155452081,
+   "fills_w": 7.266666666666667,
+   "net_w": -0.0013099483333333323
+  },
+  "agg_C": {
+   "windows": 30,
+   "net": -0.07626904999999996,
+   "matched_pnl": 0.03199409745317673,
+   "residual_pnl": -0.1034940974531767,
+   "fees": 0.00476905,
+   "matched_ct": 5.44,
+   "contracts": 11.28,
+   "capital": 5.51626905,
+   "net_per_usd": -0.013826201968883291,
+   "fills_w": 8.0,
+   "net_w": -0.0025423016666666653
+  },
+  "d_net_w": [
+   0.001232353333333333,
+   -0.003847575999999997,
+   0.006247664574999988
+  ],
+  "d_net_per_usd": [
+   0.00657462681343121,
+   -0.023757938607795688,
+   0.03415035023217038
+  ]
+ },
+ "CLS_CAL_R1": {
+  "agg": {
+   "windows": 30,
+   "net": 0.029721906000000155,
+   "matched_pnl": 0.11474663184519555,
+   "residual_pnl": -0.0813666318451954,
+   "fees": 0.003658094,
+   "matched_ct": 5.426,
+   "contracts": 0.0,
+   "capital": 5.404278094,
+   "net_per_usd": 0.005499699586703051,
+   "fills_w": 6.993333333333334,
+   "net_w": 0.0009907302000000053
+  },
+  "d_net_w": [
+   -0.00014072626666666277,
+   -0.004035153689999997,
+   0.004226369680000006
+  ],
+  "d_net_per_usd": [
+   -0.00022237927584374626,
+   -0.021872165628712678,
+   0.02250488395174891
+  ]
+ },
+ "CLS_HAZARD_R1": {
+  "agg": {
+   "windows": 30,
+   "net": 0.009439734000000017,
+   "matched_pnl": 0.13718895957511218,
+   "residual_pnl": -0.11742895957511217,
+   "fees": 0.010320266,
+   "matched_ct": 4.862,
+   "contracts": 0.0,
+   "capital": 4.852560266,
+   "net_per_usd": 0.0019453099977223482,
+   "fills_w": 6.16,
+   "net_w": 0.0003146578000000006
+  },
+  "d_net_w": [
+   0.0009663728666666642,
+   -0.0025877585683333343,
+   0.0048041483150000055
+  ],
+  "d_net_per_usd": [
+   0.005824911622236113,
+   -0.014787480588918708,
+   0.030897616582203108
+  ]
+ },
+ "HBT_R2": {
+  "agg": {
+   "windows": 30,
+   "net": -0.025279679999999832,
+   "matched_pnl": 0.0995251440648725,
+   "residual_pnl": -0.11412514406487233,
+   "fees": 0.01067968,
+   "matched_ct": 5.35,
+   "contracts": 11.07,
+   "capital": 5.37527968,
+   "net_per_usd": -0.004702951568094003,
+   "fills_w": 7.233333333333333,
+   "net_w": -0.0008426559999999944
+  },
+  "per_window": {
+   "cpc-btc-updown-5m-2026-11-08-0250z": {
+    "net": -0.009999999999999981,
+    "matched_pnl": -0.009999999999999981,
+    "residual_pnl": 0.0,
+    "fees": 0.0,
+    "matched_ct": 0.14,
+    "capital": 0.15,
+    "contracts": 0.28,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-1105z": {
+    "net": -0.015199999999999998,
+    "matched_pnl": -0.0152,
+    "residual_pnl": 1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.0952,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-1615z": {
+    "net": 0.010600000000000026,
+    "matched_pnl": 0.010600000000000019,
+    "residual_pnl": 6.938893903907228e-18,
+    "fees": 0.0,
+    "matched_ct": 0.24000000000000002,
+    "capital": 0.2294,
+    "contracts": 0.48000000000000004,
+    "fills": 12,
+    "maker_fills": 12,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-1800z": {
+    "net": -0.019199999999999995,
+    "matched_pnl": -0.0192,
+    "residual_pnl": 3.469446951953614e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.0992,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-2150z": {
+    "net": -0.015100000000000002,
+    "matched_pnl": 0.008368749999999998,
+    "residual_pnl": -0.02346875,
+    "fees": 0.0,
+    "matched_ct": 0.11,
+    "capital": 0.1251,
+    "contracts": 0.27,
+    "fills": 5,
+    "maker_fills": 5,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-2235z": {
+    "net": 0.012983019999999934,
+    "matched_pnl": 0.013699999999999954,
+    "residual_pnl": -1.973247953923618e-17,
+    "fees": 0.0007169800000000001,
+    "matched_ct": 0.29999999999999993,
+    "capital": 0.28701698,
+    "contracts": 0.5999999999999999,
+    "fills": 14,
+    "maker_fills": 12,
+    "taker_fills": 2
+   },
+   "cpc-btc-updown-5m-2026-11-09-0210z": {
+    "net": 0.011400000000000049,
+    "matched_pnl": 0.01140000000000006,
+    "residual_pnl": -1.0408340855860843e-17,
+    "fees": 0.0,
+    "matched_ct": 0.23000000000000004,
+    "capital": 0.2186,
+    "contracts": 0.4600000000000001,
+    "fills": 10,
+    "maker_fills": 10,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-0320z": {
+    "net": -0.013000000000000012,
+    "matched_pnl": -0.010694444444444446,
+    "residual_pnl": -0.002305555555555566,
+    "fees": 0.0,
+    "matched_ct": 0.17,
+    "capital": 0.183,
+    "contracts": 0.35,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-0905z": {
+    "net": 0.013000000000000012,
+    "matched_pnl": 0.013,
+    "residual_pnl": 1.214306433183765e-17,
+    "fees": 0.0,
+    "matched_ct": 0.21,
+    "capital": 0.197,
+    "contracts": 0.42,
+    "fills": 8,
+    "maker_fills": 8,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-1835z": {
+    "net": -0.015300000000000008,
+    "matched_pnl": -0.015300000000000003,
+    "residual_pnl": -5.204170427930421e-18,
+    "fees": 0.0,
+    "matched_ct": 0.09,
+    "capital": 0.1053,
+    "contracts": 0.18,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-2020z": {
+    "net": -0.0012999999999999817,
+    "matched_pnl": 0.011808695652173929,
+    "residual_pnl": -0.01310869565217391,
+    "fees": 0.0,
+    "matched_ct": 0.2,
+    "capital": 0.20129999999999998,
+    "contracts": 0.43000000000000005,
+    "fills": 9,
+    "maker_fills": 9,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-2235z": {
+    "net": 0.016800000000000002,
+    "matched_pnl": 0.016799999999999992,
+    "residual_pnl": 1.0408340855860843e-17,
+    "fees": 0.0,
+    "matched_ct": 0.19,
+    "capital": 0.1732,
+    "contracts": 0.38,
+    "fills": 5,
+    "maker_fills": 5,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-0750z": {
+    "net": -0.011600000000000013,
+    "matched_pnl": -0.011600000000000015,
+    "residual_pnl": 1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.12,
+    "capital": 0.1316,
+    "contracts": 0.24,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-1100z": {
+    "net": 0.016502720000000026,
+    "matched_pnl": 0.018400000000000017,
+    "residual_pnl": 9.324138683375338e-18,
+    "fees": 0.00189728,
+    "matched_ct": 0.16,
+    "capital": 0.14349728,
+    "contracts": 0.32000000000000006,
+    "fills": 5,
+    "maker_fills": 4,
+    "taker_fills": 1
+   },
+   "cpc-btc-updown-5m-2026-11-10-1205z": {
+    "net": 0.013240120000000017,
+    "matched_pnl": 0.015100000000000025,
+    "residual_pnl": -8.239936510889834e-18,
+    "fees": 0.00185988,
+    "matched_ct": 0.2,
+    "capital": 0.18675988000000002,
+    "contracts": 0.4,
+    "fills": 8,
+    "maker_fills": 6,
+    "taker_fills": 2
+   },
+   "cpc-btc-updown-5m-2026-11-10-1815z": {
+    "net": -0.017600000000000005,
+    "matched_pnl": -0.017599999999999998,
+    "residual_pnl": -6.938893903907228e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.0976,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-1940z": {
+    "net": -0.012300000000000005,
+    "matched_pnl": -0.012300000000000004,
+    "residual_pnl": -1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.12,
+    "capital": 0.1323,
+    "contracts": 0.24,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-2015z": {
+    "net": 0.003652420000000013,
+    "matched_pnl": 0.029925,
+    "residual_pnl": -0.024624999999999987,
+    "fees": 0.0016475800000000003,
+    "matched_ct": 0.3,
+    "capital": 0.29634757999999994,
+    "contracts": 0.7,
+    "fills": 15,
+    "maker_fills": 12,
+    "taker_fills": 3
+   },
+   "cpc-btc-updown-5m-2026-11-11-0215z": {
+    "net": 0.014399999999999996,
+    "matched_pnl": 0.014400000000000012,
+    "residual_pnl": -1.5612511283791264e-17,
+    "fees": 0.0,
+    "matched_ct": 0.24,
+    "capital": 0.2256,
+    "contracts": 0.48,
+    "fills": 8,
+    "maker_fills": 8,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0330z": {
+    "net": -0.009800000000000003,
+    "matched_pnl": -0.009800000000000003,
+    "residual_pnl": 0.0,
+    "fees": 0.0,
+    "matched_ct": 0.15,
+    "capital": 0.1598,
+    "contracts": 0.3,
+    "fills": 6,
+    "maker_fills": 6,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0650z": {
+    "net": 0.011251980000000009,
+    "matched_pnl": 0.012899999999999995,
+    "residual_pnl": 1.3877787807814457e-17,
+    "fees": 0.00164802,
+    "matched_ct": 0.3,
+    "capital": 0.28874802,
+    "contracts": 0.6,
+    "fills": 17,
+    "maker_fills": 15,
+    "taker_fills": 2
+   },
+   "cpc-btc-updown-5m-2026-11-11-0715z": {
+    "net": -0.01680000000000001,
+    "matched_pnl": -0.016800000000000006,
+    "residual_pnl": -3.469446951953614e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.09680000000000001,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0740z": {
+    "net": 0.010200000000000098,
+    "matched_pnl": 0.010200000000000075,
+    "residual_pnl": 2.2551405187698492e-17,
+    "fees": 0.0,
+    "matched_ct": 0.36,
+    "capital": 0.3498,
+    "contracts": 0.7200000000000001,
+    "fills": 18,
+    "maker_fills": 18,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-2155z": {
+    "net": -0.00398731000000003,
+    "matched_pnl": 0.00845999999999998,
+    "residual_pnl": -0.01096000000000001,
+    "fees": 0.00148731,
+    "matched_ct": 0.22999999999999998,
+    "capital": 0.23398731,
+    "contracts": 0.48,
+    "fills": 12,
+    "maker_fills": 10,
+    "taker_fills": 2
+   },
+   "cpc-btc-updown-5m-2026-11-12-0005z": {
+    "net": -0.011199999999999988,
+    "matched_pnl": 0.014257142857142871,
+    "residual_pnl": -0.02545714285714286,
+    "fees": 0.0,
+    "matched_ct": 0.16,
+    "capital": 0.1712,
+    "contracts": 0.44000000000000006,
+    "fills": 7,
+    "maker_fills": 7,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-12-0055z": {
+    "net": 0.016781249999999998,
+    "matched_pnl": 0.01739999999999997,
+    "residual_pnl": 2.656295322589486e-17,
+    "fees": 0.00061875,
+    "matched_ct": 0.2,
+    "capital": 0.18321875,
+    "contracts": 0.4,
+    "fills": 7,
+    "maker_fills": 6,
+    "taker_fills": 1
+   },
+   "cpc-btc-updown-5m-2026-11-12-0235z": {
+    "net": -0.00180000000000001,
+    "matched_pnl": 0.00519999999999999,
+    "residual_pnl": -0.007,
+    "fees": 0.0,
+    "matched_ct": 0.13,
+    "capital": 0.13180000000000003,
+    "contracts": 0.28,
+    "fills": 6,
+    "maker_fills": 6,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-12-0825z": {
+    "net": -0.010799999999999997,
+    "matched_pnl": -0.010799999999999999,
+    "residual_pnl": 1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.09,
+    "capital": 0.1008,
+    "contracts": 0.18,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-12-1840z": {
+    "net": -0.003699999999999995,
+    "matched_pnl": 0.0035000000000000166,
+    "residual_pnl": -0.007200000000000012,
+    "fees": 0.0,
+    "matched_ct": 0.11,
+    "capital": 0.1137,
+    "contracts": 0.24,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-12-2005z": {
+    "net": 0.012596120000000023,
+    "matched_pnl": 0.013400000000000052,
+    "residual_pnl": -2.927345865710862e-17,
+    "fees": 0.0008038800000000001,
+    "matched_ct": 0.28,
+    "capital": 0.26740388,
+    "contracts": 0.56,
+    "fills": 13,
+    "maker_fills": 12,
+    "taker_fills": 1
+   }
+  },
+  "fires": {
+   "cpc-btc-updown-5m-2026-11-08-0250z": [
+    4,
+    6
+   ],
+   "cpc-btc-updown-5m-2026-11-08-1105z": [
+    0,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-08-1615z": [
+    10,
+    16
+   ],
+   "cpc-btc-updown-5m-2026-11-08-1800z": [
+    0,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-08-2150z": [
+    2,
+    7
+   ],
+   "cpc-btc-updown-5m-2026-11-08-2235z": [
+    10,
+    19
+   ],
+   "cpc-btc-updown-5m-2026-11-09-0210z": [
+    1,
+    7
+   ],
+   "cpc-btc-updown-5m-2026-11-09-0320z": [
+    2,
+    4
+   ],
+   "cpc-btc-updown-5m-2026-11-09-0905z": [
+    12,
+    20
+   ],
+   "cpc-btc-updown-5m-2026-11-09-1835z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-09-2020z": [
+    5,
+    12
+   ],
+   "cpc-btc-updown-5m-2026-11-09-2235z": [
+    4,
+    8
+   ],
+   "cpc-btc-updown-5m-2026-11-10-0750z": [
+    4,
+    6
+   ],
+   "cpc-btc-updown-5m-2026-11-10-1100z": [
+    3,
+    6
+   ],
+   "cpc-btc-updown-5m-2026-11-10-1205z": [
+    12,
+    18
+   ],
+   "cpc-btc-updown-5m-2026-11-10-1815z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-10-1940z": [
+    6,
+    10
+   ],
+   "cpc-btc-updown-5m-2026-11-10-2015z": [
+    24,
+    35
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0215z": [
+    7,
+    13
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0330z": [
+    12,
+    16
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0650z": [
+    10,
+    21
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0715z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0740z": [
+    25,
+    38
+   ],
+   "cpc-btc-updown-5m-2026-11-11-2155z": [
+    6,
+    14
+   ],
+   "cpc-btc-updown-5m-2026-11-12-0005z": [
+    7,
+    14
+   ],
+   "cpc-btc-updown-5m-2026-11-12-0055z": [
+    4,
+    10
+   ],
+   "cpc-btc-updown-5m-2026-11-12-0235z": [
+    2,
+    7
+   ],
+   "cpc-btc-updown-5m-2026-11-12-0825z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-12-1840z": [
+    1,
+    4
+   ],
+   "cpc-btc-updown-5m-2026-11-12-2005z": [
+    7,
+    18
+   ]
+  },
+  "fire_rate": 0.5395894428152492,
+  "rr_agg": {
+   "windows": 30,
+   "net": -0.10535522149999987,
+   "matched_pnl": 0.03275691360168817,
+   "residual_pnl": -0.13147191360168803,
+   "fees": 0.0066402215,
+   "matched_ct": 4.743500000000001,
+   "contracts": 9.947500000000002,
+   "capital": 4.8663552215,
+   "net_per_usd": -0.021649718671282136,
+   "fills_w": 6.385000000000001,
+   "net_w": -0.0035118407166666627
+  },
+  "compare": {
+   "vs_C": {
+    "d_net_w": [
+     0.0018962546666666687,
+     -0.00334956096666667,
+     0.00750683338333334
+    ],
+    "d_net_per_usd": [
+     0.009783102062637024,
+     -0.02031032807386024,
+     0.04135425169338007
+    ],
+    "d_matched_pnl_w": [
+     0.0021903486125467186,
+     -0.003455180634153826,
+     0.007810897623553954
+    ],
+    "d_residual_pnl_w": [
+     -0.00012368194588005036,
+     -0.003781836508808282,
+     0.0035083130800146194
+    ],
+    "d_matched_ct_w": [
+     -0.008000000000000002,
+     -0.04133333333333334,
+     0.02355833333333339
+    ],
+    "d_fills_w": [
+     -0.9666666666666667,
+     -3.0,
+     0.9666666666666667
+    ]
+   },
+   "vs_RR": {
+    "d_net_w": [
+     0.002669184716666668,
+     -0.0016908322704166682,
+     0.007069206796250019
+    ],
+    "d_net_per_usd": [
+     0.01694676710318813,
+     -0.010175907525933088,
+     0.042508736096687316
+    ],
+    "d_matched_pnl_w": [
+     0.0022256076821061447,
+     -0.002101259985936424,
+     0.006439970153689071
+    ],
+    "d_residual_pnl_w": [
+     0.0005782256512271899,
+     -0.0029053839915341084,
+     0.003925246458091529
+    ],
+    "d_matched_ct_w": [
+     0.020216666666666622,
+     -0.00745125000000004,
+     0.050635416666666676
+    ],
+    "d_fills_w": [
+     0.8483333333333332,
+     -0.7844583333333335,
+     2.7227916666666676
+    ]
+   }
+  },
+  "verdict": {
+   "net_vs_C": false,
+   "net_vs_RR": false,
+   "net_per_usd_vs_C": false,
+   "fills_guard": true,
+   "matched_guard": true,
+   "PASS": false
+  }
+ },
+ "HBT_RA_FAST_R2": {
+  "agg": {
+   "windows": 30,
+   "net": -0.0183853699999999,
+   "matched_pnl": 0.059630555555555645,
+   "residual_pnl": -0.07143055555555554,
+   "fees": 0.00658537,
+   "matched_ct": 5.36,
+   "contracts": 10.97,
+   "capital": 5.37838537,
+   "net_per_usd": -0.0034183809331609686,
+   "fills_w": 7.066666666666666,
+   "net_w": -0.0006128456666666634
+  },
+  "agg_C": {
+   "windows": 30,
+   "net": -0.10278537999999966,
+   "matched_pnl": -0.006534420806852902,
+   "residual_pnl": -0.09416557919314676,
+   "fees": 0.0020853800000000004,
+   "matched_ct": 5.66,
+   "contracts": 11.64,
+   "capital": 5.7627853799999995,
+   "net_per_usd": -0.017836058992708778,
+   "fills_w": 8.266666666666667,
+   "net_w": -0.003426179333333322
+  },
+  "d_net_w": [
+   0.0028133336666666584,
+   -0.0018115023750000202,
+   0.007860550591666673
+  ],
+  "d_net_per_usd": [
+   0.014417678059547807,
+   -0.012765597712609957,
+   0.04338548084279432
+  ]
+ },
+ "HBT_RA_SLOW_R2": {
+  "agg": {
+   "windows": 30,
+   "net": -0.14626728999999986,
+   "matched_pnl": -0.00671709382151019,
+   "residual_pnl": -0.12818290617848965,
+   "fees": 0.01136729,
+   "matched_ct": 4.78,
+   "contracts": 9.88,
+   "capital": 4.92626729,
+   "net_per_usd": -0.029691302032456273,
+   "fills_w": 6.133333333333334,
+   "net_w": -0.004875576333333328
+  },
+  "agg_C": {
+   "windows": 30,
+   "net": -0.09521856999999986,
+   "matched_pnl": 0.08627729536399374,
+   "residual_pnl": -0.1713772953639936,
+   "fees": 0.01011857,
+   "matched_ct": 5.43,
+   "contracts": 11.33,
+   "capital": 5.52521857,
+   "net_per_usd": -0.01723344855839791,
+   "fills_w": 8.166666666666666,
+   "net_w": -0.0031739523333333287
+  },
+  "d_net_w": [
+   -0.0017016239999999997,
+   -0.00776008606666667,
+   0.003902513233333337
+  ],
+  "d_net_per_usd": [
+   -0.012457853474058367,
+   -0.05464970067556663,
+   0.022896750139523137
+  ]
+ },
+ "HBT_POW3_OBS_R2": {
+  "agg": {
+   "windows": 30,
+   "net": -0.021979679999999856,
+   "matched_pnl": 0.07935639406487248,
+   "residual_pnl": -0.09065639406487233,
+   "fees": 0.01067968,
+   "matched_ct": 5.5,
+   "contracts": 11.32,
+   "capital": 5.52197968,
+   "net_per_usd": -0.003980398566044679,
+   "fills_w": 7.4,
+   "net_w": -0.0007326559999999952
+  },
+  "agg_C": {
+   "windows": 30,
+   "net": -0.07626904999999996,
+   "matched_pnl": 0.03199409745317673,
+   "residual_pnl": -0.1034940974531767,
+   "fees": 0.00476905,
+   "matched_ct": 5.44,
+   "contracts": 11.28,
+   "capital": 5.51626905,
+   "net_per_usd": -0.013826201968883291,
+   "fills_w": 8.0,
+   "net_w": -0.0025423016666666653
+  },
+  "d_net_w": [
+   0.0018096456666666706,
+   -0.0028824683,
+   0.006635989500000003
+  ],
+  "d_net_per_usd": [
+   0.009845803402838612,
+   -0.01706957041831927,
+   0.03664420746683864
+  ]
+ },
+ "CLS_CAL_R2": {
+  "agg": {
+   "windows": 30,
+   "net": -0.009893388,
+   "matched_pnl": 0.08242773519406194,
+   "residual_pnl": -0.08868773519406194,
+   "fees": 0.003633388,
+   "matched_ct": 4.966,
+   "contracts": 0.0,
+   "capital": 4.983893388,
+   "net_per_usd": -0.001985072157406269,
+   "fills_w": 6.293333333333334,
+   "net_w": -0.0003297796
+  },
+  "d_net_w": [
+   -0.0014612360666666675,
+   -0.005215508775000001,
+   0.0021582001799999987
+  ],
+  "d_net_per_usd": [
+   -0.007707151019953068,
+   -0.029128937209350482,
+   0.012810331182994855
+  ]
+ },
+ "CLS_HAZARD_R2": {
+  "agg": {
+   "windows": 30,
+   "net": -0.02111776400000002,
+   "matched_pnl": 0.1456171850324573,
+   "residual_pnl": -0.1555971850324573,
+   "fees": 0.011137764000000001,
+   "matched_ct": 4.56,
+   "contracts": 0.0,
+   "capital": 4.589117764,
+   "net_per_usd": -0.004601704529280417,
+   "fills_w": 5.7733333333333325,
+   "net_w": -0.0007039254666666674
+  },
+  "d_net_w": [
+   -5.2210400000003365e-05,
+   -0.0040314752983333394,
+   0.003983213391666666
+  ],
+  "d_net_per_usd": [
+   -0.0007221029047666523,
+   -0.025530505717868624,
+   0.026014850414698337
+  ]
+ },
+ "HBT_R3": {
+  "agg": {
+   "windows": 30,
+   "net": -0.06277020000000005,
+   "matched_pnl": 0.04899782454078792,
+   "residual_pnl": -0.09979782454078796,
+   "fees": 0.0119702,
+   "matched_ct": 4.24,
+   "contracts": 8.89,
+   "capital": 4.3027702,
+   "net_per_usd": -0.014588322657807766,
+   "fills_w": 5.133333333333334,
+   "net_w": -0.002092340000000002
+  },
+  "per_window": {
+   "cpc-btc-updown-5m-2026-11-08-0250z": {
+    "net": -0.009999999999999981,
+    "matched_pnl": -0.009999999999999981,
+    "residual_pnl": 0.0,
+    "fees": 0.0,
+    "matched_ct": 0.14,
+    "capital": 0.15,
+    "contracts": 0.28,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-1105z": {
+    "net": -0.014399999999999996,
+    "matched_pnl": -0.0144,
+    "residual_pnl": 3.469446951953614e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.0944,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-1615z": {
+    "net": -0.016100000000000003,
+    "matched_pnl": -0.0161,
+    "residual_pnl": -3.469446951953614e-18,
+    "fees": 0.0,
+    "matched_ct": 0.07,
+    "capital": 0.08610000000000001,
+    "contracts": 0.14,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-1800z": {
+    "net": -0.019199999999999995,
+    "matched_pnl": -0.0192,
+    "residual_pnl": 3.469446951953614e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.0992,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-2150z": {
+    "net": -0.010400000000000006,
+    "matched_pnl": -0.010400000000000013,
+    "residual_pnl": 6.938893903907228e-18,
+    "fees": 0.0,
+    "matched_ct": 0.12,
+    "capital": 0.13040000000000002,
+    "contracts": 0.24,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-08-2235z": {
+    "net": 0.010383019999999998,
+    "matched_pnl": 0.01110000000000003,
+    "residual_pnl": -3.187554387107383e-17,
+    "fees": 0.0007169800000000001,
+    "matched_ct": 0.24,
+    "capital": 0.22961698,
+    "contracts": 0.48,
+    "fills": 12,
+    "maker_fills": 10,
+    "taker_fills": 2
+   },
+   "cpc-btc-updown-5m-2026-11-09-0210z": {
+    "net": 0.012200000000000016,
+    "matched_pnl": 0.012200000000000008,
+    "residual_pnl": 8.673617379884035e-18,
+    "fees": 0.0,
+    "matched_ct": 0.14,
+    "capital": 0.1278,
+    "contracts": 0.28,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-0320z": {
+    "net": -0.016399999999999998,
+    "matched_pnl": 0.009431578947368421,
+    "residual_pnl": -0.02583157894736842,
+    "fees": 0.0,
+    "matched_ct": 0.07,
+    "capital": 0.0864,
+    "contracts": 0.26,
+    "fills": 3,
+    "maker_fills": 3,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-0905z": {
+    "net": -0.011700000000000009,
+    "matched_pnl": -0.0117,
+    "residual_pnl": -8.673617379884035e-18,
+    "fees": 0.0,
+    "matched_ct": 0.09,
+    "capital": 0.10170000000000001,
+    "contracts": 0.18,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-1835z": {
+    "net": -0.015300000000000008,
+    "matched_pnl": -0.015300000000000003,
+    "residual_pnl": -5.204170427930421e-18,
+    "fees": 0.0,
+    "matched_ct": 0.09,
+    "capital": 0.1053,
+    "contracts": 0.18,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-2020z": {
+    "net": -0.0003999999999999837,
+    "matched_pnl": 0.012591304347826094,
+    "residual_pnl": -0.012991304347826077,
+    "fees": 0.0,
+    "matched_ct": 0.2,
+    "capital": 0.2004,
+    "contracts": 0.43000000000000005,
+    "fills": 8,
+    "maker_fills": 8,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-09-2235z": {
+    "net": 0.0196,
+    "matched_pnl": 0.019599999999999992,
+    "residual_pnl": 6.938893903907228e-18,
+    "fees": 0.0,
+    "matched_ct": 0.19,
+    "capital": 0.1704,
+    "contracts": 0.38,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-0750z": {
+    "net": -0.0116,
+    "matched_pnl": -0.011600000000000001,
+    "residual_pnl": 1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.12,
+    "capital": 0.1316,
+    "contracts": 0.24,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-1100z": {
+    "net": 0.016502720000000026,
+    "matched_pnl": 0.018400000000000017,
+    "residual_pnl": 9.324138683375338e-18,
+    "fees": 0.00189728,
+    "matched_ct": 0.16,
+    "capital": 0.14349728,
+    "contracts": 0.32000000000000006,
+    "fills": 5,
+    "maker_fills": 4,
+    "taker_fills": 1
+   },
+   "cpc-btc-updown-5m-2026-11-10-1205z": {
+    "net": 0.02413619999999999,
+    "matched_pnl": 0.025299999999999982,
+    "residual_pnl": 7.37257477290143e-18,
+    "fees": 0.0011638,
+    "matched_ct": 0.24,
+    "capital": 0.2158638,
+    "contracts": 0.48,
+    "fills": 8,
+    "maker_fills": 6,
+    "taker_fills": 2
+   },
+   "cpc-btc-updown-5m-2026-11-10-1815z": {
+    "net": -0.017600000000000005,
+    "matched_pnl": -0.017599999999999998,
+    "residual_pnl": -6.938893903907228e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.0976,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-1940z": {
+    "net": -0.012300000000000005,
+    "matched_pnl": -0.012300000000000004,
+    "residual_pnl": -1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.12,
+    "capital": 0.1323,
+    "contracts": 0.24,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-10-2015z": {
+    "net": 0.003248459999999977,
+    "matched_pnl": 0.03061081081081079,
+    "residual_pnl": -0.026810810810810812,
+    "fees": 0.0005515400000000001,
+    "matched_ct": 0.20999999999999996,
+    "capital": 0.20675153999999998,
+    "contracts": 0.58,
+    "fills": 11,
+    "maker_fills": 9,
+    "taker_fills": 2
+   },
+   "cpc-btc-updown-5m-2026-11-11-0215z": {
+    "net": 0.011199999999999988,
+    "matched_pnl": 0.011199999999999991,
+    "residual_pnl": -3.469446951953614e-18,
+    "fees": 0.0,
+    "matched_ct": 0.18,
+    "capital": 0.1688,
+    "contracts": 0.36,
+    "fills": 6,
+    "maker_fills": 6,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0330z": {
+    "net": -0.010399999999999993,
+    "matched_pnl": -0.0104,
+    "residual_pnl": 6.938893903907228e-18,
+    "fees": 0.0,
+    "matched_ct": 0.12,
+    "capital": 0.1304,
+    "contracts": 0.24,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0650z": {
+    "net": -0.009800000000000003,
+    "matched_pnl": -0.009800000000000001,
+    "residual_pnl": -1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.07,
+    "capital": 0.07980000000000001,
+    "contracts": 0.14,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0715z": {
+    "net": -0.01680000000000001,
+    "matched_pnl": -0.016800000000000006,
+    "residual_pnl": -3.469446951953614e-18,
+    "fees": 0.0,
+    "matched_ct": 0.08,
+    "capital": 0.09680000000000001,
+    "contracts": 0.16,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-0740z": {
+    "net": 0.010200000000000015,
+    "matched_pnl": 0.010199999999999997,
+    "residual_pnl": 1.734723475976807e-17,
+    "fees": 0.0,
+    "matched_ct": 0.24000000000000002,
+    "capital": 0.2298,
+    "contracts": 0.48000000000000004,
+    "fills": 10,
+    "maker_fills": 10,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-11-2155z": {
+    "net": 0.014478589999999975,
+    "matched_pnl": 0.017099999999999983,
+    "residual_pnl": -7.806255641895632e-18,
+    "fees": 0.0026214100000000002,
+    "matched_ct": 0.22999999999999998,
+    "capital": 0.21552141,
+    "contracts": 0.45999999999999996,
+    "fills": 12,
+    "maker_fills": 8,
+    "taker_fills": 4
+   },
+   "cpc-btc-updown-5m-2026-11-12-0005z": {
+    "net": -0.013378399999999993,
+    "matched_pnl": 0.006339130434782637,
+    "residual_pnl": -0.01823913043478263,
+    "fees": 0.0014784,
+    "matched_ct": 0.18000000000000002,
+    "capital": 0.1933784,
+    "contracts": 0.41000000000000003,
+    "fills": 9,
+    "maker_fills": 7,
+    "taker_fills": 2
+   },
+   "cpc-btc-updown-5m-2026-11-12-0055z": {
+    "net": 0.01669999999999998,
+    "matched_pnl": 0.016699999999999986,
+    "residual_pnl": -6.938893903907228e-18,
+    "fees": 0.0,
+    "matched_ct": 0.16999999999999998,
+    "capital": 0.1533,
+    "contracts": 0.33999999999999997,
+    "fills": 4,
+    "maker_fills": 4,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-12-0235z": {
+    "net": 0.009178080000000005,
+    "matched_pnl": 0.011100000000000007,
+    "residual_pnl": -2.3852447794681098e-18,
+    "fees": 0.00192192,
+    "matched_ct": 0.09000000000000001,
+    "capital": 0.08082191999999999,
+    "contracts": 0.18000000000000002,
+    "fills": 4,
+    "maker_fills": 3,
+    "taker_fills": 1
+   },
+   "cpc-btc-updown-5m-2026-11-12-0825z": {
+    "net": -0.010799999999999997,
+    "matched_pnl": -0.010799999999999999,
+    "residual_pnl": 1.734723475976807e-18,
+    "fees": 0.0,
+    "matched_ct": 0.09,
+    "capital": 0.1008,
+    "contracts": 0.18,
+    "fills": 2,
+    "maker_fills": 2,
+    "taker_fills": 0
+   },
+   "cpc-btc-updown-5m-2026-11-12-1840z": {
+    "net": -0.006539400000000008,
+    "matched_pnl": 0.010324999999999996,
+    "residual_pnl": -0.015925,
+    "fees": 0.0009394,
+    "matched_ct": 0.15,
+    "capital": 0.15653940000000002,
+    "contracts": 0.35,
+    "fills": 8,
+    "maker_fills": 6,
+    "taker_fills": 2
+   },
+   "cpc-btc-updown-5m-2026-11-12-2005z": {
+    "net": 0.012520529999999976,
+    "matched_pnl": 0.013199999999999988,
+    "residual_pnl": -1.1926223897340549e-17,
+    "fees": 0.0006794699999999999,
+    "matched_ct": 0.19999999999999998,
+    "capital": 0.18747947,
+    "contracts": 0.39999999999999997,
+    "fills": 8,
+    "maker_fills": 7,
+    "taker_fills": 1
+   }
+  },
+  "fires": {
+   "cpc-btc-updown-5m-2026-11-08-0250z": [
+    4,
+    6
+   ],
+   "cpc-btc-updown-5m-2026-11-08-1105z": [
+    1,
+    3
+   ],
+   "cpc-btc-updown-5m-2026-11-08-1615z": [
+    9,
+    10
+   ],
+   "cpc-btc-updown-5m-2026-11-08-1800z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-08-2150z": [
+    9,
+    12
+   ],
+   "cpc-btc-updown-5m-2026-11-08-2235z": [
+    12,
+    19
+   ],
+   "cpc-btc-updown-5m-2026-11-09-0210z": [
+    2,
+    4
+   ],
+   "cpc-btc-updown-5m-2026-11-09-0320z": [
+    6,
+    8
+   ],
+   "cpc-btc-updown-5m-2026-11-09-0905z": [
+    9,
+    10
+   ],
+   "cpc-btc-updown-5m-2026-11-09-1835z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-09-2020z": [
+    6,
+    12
+   ],
+   "cpc-btc-updown-5m-2026-11-09-2235z": [
+    8,
+    10
+   ],
+   "cpc-btc-updown-5m-2026-11-10-0750z": [
+    4,
+    6
+   ],
+   "cpc-btc-updown-5m-2026-11-10-1100z": [
+    3,
+    6
+   ],
+   "cpc-btc-updown-5m-2026-11-10-1205z": [
+    34,
+    40
+   ],
+   "cpc-btc-updown-5m-2026-11-10-1815z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-10-1940z": [
+    7,
+    10
+   ],
+   "cpc-btc-updown-5m-2026-11-10-2015z": [
+    33,
+    41
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0215z": [
+    9,
+    12
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0330z": [
+    14,
+    18
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0650z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0715z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-11-0740z": [
+    29,
+    37
+   ],
+   "cpc-btc-updown-5m-2026-11-11-2155z": [
+    7,
+    13
+   ],
+   "cpc-btc-updown-5m-2026-11-12-0005z": [
+    14,
+    22
+   ],
+   "cpc-btc-updown-5m-2026-11-12-0055z": [
+    10,
+    13
+   ],
+   "cpc-btc-updown-5m-2026-11-12-0235z": [
+    5,
+    7
+   ],
+   "cpc-btc-updown-5m-2026-11-12-0825z": [
+    1,
+    2
+   ],
+   "cpc-btc-updown-5m-2026-11-12-1840z": [
+    9,
+    15
+   ],
+   "cpc-btc-updown-5m-2026-11-12-2005z": [
+    11,
+    16
+   ]
+  },
+  "fire_rate": 0.7209944751381215,
+  "rr_agg": {
+   "windows": 30,
+   "net": -0.09123540049999995,
+   "matched_pnl": 0.03707133793784676,
+   "residual_pnl": -0.11999133793784672,
+   "fees": 0.0083154005,
+   "matched_ct": 4.448000000000001,
+   "contracts": 9.473500000000003,
+   "capital": 4.5592354004999995,
+   "net_per_usd": -0.020011118638444157,
+   "fills_w": 5.658333333333333,
+   "net_w": -0.003041180016666665
+  },
+  "compare": {
+   "vs_C": {
+    "d_net_w": [
+     0.0006465706666666615,
+     -0.004453928675000009,
+     0.0065045304999999986
+    ],
+    "d_net_per_usd": [
+     -0.00010226902707673874,
+     -0.03536887562907942,
+     0.037878191878792676
+    ],
+    "d_matched_pnl_w": [
+     0.0005061046284105658,
+     -0.005186202363980431,
+     0.006675793859991988
+    ],
+    "d_residual_pnl_w": [
+     0.0003538953715894286,
+     -0.002726318616566001,
+     0.0034005286163099847
+    ],
+    "d_matched_ct_w": [
+     -0.045000000000000005,
+     -0.078,
+     -0.015333333333333332
+    ],
+    "d_fills_w": [
+     -3.066666666666667,
+     -5.133333333333334,
+     -1.2333333333333334
+    ]
+   },
+   "vs_RR": {
+    "d_net_w": [
+     0.0009488400166666635,
+     -0.0036265970241666718,
+     0.005918929757499999
+    ],
+    "d_net_per_usd": [
+     0.005422795980636387,
+     -0.028767112484575714,
+     0.03959906598760027
+    ],
+    "d_matched_pnl_w": [
+     0.00039754955343137166,
+     -0.0044504525886508006,
+     0.005542076403076893
+    ],
+    "d_residual_pnl_w": [
+     0.0006731171132352919,
+     -0.0027355446080547493,
+     0.0036639570091251588
+    ],
+    "d_matched_ct_w": [
+     -0.006933333333333373,
+     -0.029061666666666704,
+     0.0151445833333333
+    ],
+    "d_fills_w": [
+     -0.5250000000000001,
+     -1.6956250000000004,
+     0.6757083333333368
+    ]
+   }
+  },
+  "verdict": {
+   "net_vs_C": false,
+   "net_vs_RR": false,
+   "net_per_usd_vs_C": false,
+   "fills_guard": true,
+   "matched_guard": true,
+   "PASS": false
+  }
+ },
+ "HBT_RA_FAST_R3": {
+  "agg": {
+   "windows": 30,
+   "net": -0.11027415000000003,
+   "matched_pnl": 0.03167173758426628,
+   "residual_pnl": -0.1342717375842663,
+   "fees": 0.00767415,
+   "matched_ct": 4.3100000000000005,
+   "contracts": 9.14,
+   "capital": 4.42027415,
+   "net_per_usd": -0.02494735535803815,
+   "fills_w": 5.333333333333333,
+   "net_w": -0.003675805000000001
+  },
+  "agg_C": {
+   "windows": 30,
+   "net": -0.10278537999999966,
+   "matched_pnl": -0.006534420806852902,
+   "residual_pnl": -0.09416557919314676,
+   "fees": 0.0020853800000000004,
+   "matched_ct": 5.66,
+   "contracts": 11.64,
+   "capital": 5.7627853799999995,
+   "net_per_usd": -0.017836058992708778,
+   "fills_w": 8.266666666666667,
+   "net_w": -0.003426179333333322
+  },
+  "d_net_w": [
+   -0.0002496256666666787,
+   -0.006357142808333345,
+   0.006058976608333344
+  ],
+  "d_net_per_usd": [
+   -0.0071112963653293705,
+   -0.04747553447833218,
+   0.0329106964878725
+  ]
+ },
+ "HBT_RA_SLOW_R3": {
+  "agg": {
+   "windows": 30,
+   "net": -0.043356329999999915,
+   "matched_pnl": 0.1388321590486809,
+   "residual_pnl": -0.1745321590486808,
+   "fees": 0.007656329999999999,
+   "matched_ct": 4.19,
+   "contracts": 9.08,
+   "capital": 4.23335633,
+   "net_per_usd": -0.010241597120646801,
+   "fills_w": 5.3,
+   "net_w": -0.0014452109999999972
+  },
+  "agg_C": {
+   "windows": 30,
+   "net": -0.09521856999999986,
+   "matched_pnl": 0.08627729536399374,
+   "residual_pnl": -0.1713772953639936,
+   "fees": 0.01011857,
+   "matched_ct": 5.43,
+   "contracts": 11.33,
+   "capital": 5.52521857,
+   "net_per_usd": -0.01723344855839791,
+   "fills_w": 8.166666666666666,
+   "net_w": -0.0031739523333333287
+  },
+  "d_net_w": [
+   0.0017287413333333316,
+   -0.004625651633333333,
+   0.0074444989500000005
+  ],
+  "d_net_per_usd": [
+   0.006991851437751108,
+   -0.041265126331376537,
+   0.04399308131985598
+  ]
+ },
+ "HBT_POW3_OBS_R3": {
+  "agg": {
+   "windows": 30,
+   "net": -0.06217020000000006,
+   "matched_pnl": 0.04915869410600526,
+   "residual_pnl": -0.09935869410600531,
+   "fees": 0.0119702,
+   "matched_ct": 4.21,
+   "contracts": 8.83,
+   "capital": 4.2721702,
+   "net_per_usd": -0.014552369659804299,
+   "fills_w": 5.133333333333334,
+   "net_w": -0.002072340000000002
+  },
+  "agg_C": {
+   "windows": 30,
+   "net": -0.07626904999999996,
+   "matched_pnl": 0.03199409745317673,
+   "residual_pnl": -0.1034940974531767,
+   "fees": 0.00476905,
+   "matched_ct": 5.44,
+   "contracts": 11.28,
+   "capital": 5.51626905,
+   "net_per_usd": -0.013826201968883291,
+   "fills_w": 8.0,
+   "net_w": -0.0025423016666666653
+  },
+  "d_net_w": [
+   0.0004699616666666635,
+   -0.004342937316666671,
+   0.005811371416666668
+  ],
+  "d_net_per_usd": [
+   -0.000726167690921006,
+   -0.038012322078052024,
+   0.03520466998604065
+  ]
+ },
+ "CLS_CAL_R3": {
+  "agg": {
+   "windows": 30,
+   "net": 0.004587662000000046,
+   "matched_pnl": 0.1000772391571651,
+   "residual_pnl": -0.09125723915716506,
+   "fees": 0.004232338,
+   "matched_ct": 4.752,
+   "contracts": 0.0,
+   "capital": 4.747412338,
+   "net_per_usd": 0.0009663500183623708,
+   "fills_w": 5.66,
+   "net_w": 0.0001529220666666682
+  },
+  "d_net_w": [
+   -0.0009785343999999996,
+   -0.005408016453333335,
+   0.0033974620683333346
+  ],
+  "d_net_per_usd": [
+   -0.004755728844184427,
+   -0.03042319967505692,
+   0.020707252571307455
+  ]
+ },
+ "CLS_HAZARD_R3": {
+  "agg": {
+   "windows": 30,
+   "net": 0.0022635940000000423,
+   "matched_pnl": 0.14803823253632376,
+   "residual_pnl": -0.13381823253632372,
+   "fees": 0.011956406000000001,
+   "matched_ct": 4.372,
+   "contracts": 0.0,
+   "capital": 4.377736406,
+   "net_per_usd": 0.000517069505806157,
+   "fills_w": 5.286666666666666,
+   "net_w": 7.545313333333474e-05
+  },
+  "d_net_w": [
+   0.0007271681999999983,
+   -0.0035334365766666693,
+   0.0052065880633333375
+  ],
+  "d_net_per_usd": [
+   0.004396671130319919,
+   -0.02284202550724629,
+   0.033980974268054374
+  ]
+ },
+ "elapsed_s": 71.82895565032959
+}

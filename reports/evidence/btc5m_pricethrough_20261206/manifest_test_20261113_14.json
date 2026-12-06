@@ -1,0 +1,362 @@
+[
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-0500z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-0500z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-0500z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0100z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0100z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0100z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-1355z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-1355z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-1355z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-1110z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-1110z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-1110z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-2320z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-2320z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-2320z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0120z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0120z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0120z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-0335z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-0335z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-0335z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-1610z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-1610z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-1610z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-2350z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-2350z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-2350z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0845z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0845z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0845z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-1255z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-1255z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-1255z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-1550z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-1550z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-1550z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-0445z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-0445z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-0445z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0110z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0110z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0110z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-1025z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-1025z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-1025z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-1950z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-1950z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-1950z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-1155z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-1155z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-1155z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-2305z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-2305z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-2305z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-0220z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-0220z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-0220z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-2125z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-2125z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-2125z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-1315z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-1315z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-1315z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0815z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0815z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0815z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-0345z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-0345z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-0345z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-1620z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-1620z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-1620z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-1415z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-1415z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-1415z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0430z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0430z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0430z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-0020z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-0020z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-0020z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0840z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0840z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0840z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-0800z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-0800z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-0800z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-2300z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-2300z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-2300z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-1740z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-1740z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-1740z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0020z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0020z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0020z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-0655z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-0655z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-0655z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0040z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0040z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0040z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-2340z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-2340z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-2340z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0425z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0425z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0425z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-1555z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-1555z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-1555z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-1020z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-1020z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-1020z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-1250z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-1250z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-1250z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0605z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0605z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0605z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-2105z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-2105z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-2105z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0645z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0645z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0645z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-2140z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-2140z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-2140z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-1540z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-1540z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-1540z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-1515z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-1515z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-1515z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0615z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0615z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0615z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-0740z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-0740z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-0740z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-2205z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-2205z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-2205z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-2240z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-2240z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-2240z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-1805z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-1805z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-1805z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-1205z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-1205z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-1205z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0335z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0335z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0335z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-0510z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-0510z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-0510z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-0450z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-0450z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-0450z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-0350z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-0350z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-0350z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-1600z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-1600z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-1600z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-0100z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-0100z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-0100z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-2230z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-2230z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-2230z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-13-1140z",
+  "date": "2026-11-13",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/13/cpc-btc-updown-5m-2026-11-13-1140z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/13/cpc-btc-updown-5m-2026-11-13-1140z.parquet"
+ },
+ {
+  "market_slug": "cpc-btc-updown-5m-2026-11-14-1940z",
+  "date": "2026-11-14",
+  "l2": "https://api.pmdata.dev/v1/polymarket_us/l2/2026/11/14/cpc-btc-updown-5m-2026-11-14-1940z.parquet",
+  "trades": "https://api.pmdata.dev/v1/polymarket_us/trades/2026/11/14/cpc-btc-updown-5m-2026-11-14-1940z.parquet"
+ }
+]

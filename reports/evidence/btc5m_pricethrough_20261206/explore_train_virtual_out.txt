@@ -1,0 +1,51 @@
+TRAIN virtual touch placements: 13952 windows 30
+
+== Qb
+  <10        n   1353 p_fill 0.955 thr/fills 0.77 settle mk/fill +1.11c | mk60/fill -1.75c 90%CI [-2.68, -0.81]
+  10-50      n   1419 p_fill 0.937 thr/fills 0.73 settle mk/fill -0.74c | mk60/fill -0.38c 90%CI [-2.05, 1.24]
+  50-200     n   1605 p_fill 0.935 thr/fills 0.77 settle mk/fill -2.38c | mk60/fill +0.09c 90%CI [-1.54, 2.14]
+  200-1000   n   3865 p_fill 0.876 thr/fills 0.84 settle mk/fill -0.35c | mk60/fill -0.11c 90%CI [-1.27, 1.07]
+  >=1000     n   5710 p_fill 0.817 thr/fills 0.90 settle mk/fill -2.12c | mk60/fill -1.48c 90%CI [-2.47, -0.55]
+
+== imb_own
+  <.1        n   3063 p_fill 0.943 thr/fills 0.75 settle mk/fill +0.04c | mk60/fill -0.77c 90%CI [-1.81, 0.37]
+  .1-.3      n   2105 p_fill 0.886 thr/fills 0.79 settle mk/fill -0.61c | mk60/fill +0.03c 90%CI [-1.44, 1.82]
+  .3-.5      n   1803 p_fill 0.883 thr/fills 0.86 settle mk/fill -0.16c | mk60/fill -0.36c 90%CI [-1.74, 0.96]
+  .5-.7      n   1813 p_fill 0.851 thr/fills 0.86 settle mk/fill -1.91c | mk60/fill -1.69c 90%CI [-2.77, -0.52]
+  .7-.9      n   2105 p_fill 0.817 thr/fills 0.89 settle mk/fill -1.99c | mk60/fill -1.58c 90%CI [-3.05, -0.35]
+  >=.9       n   3063 p_fill 0.839 thr/fills 0.91 settle mk/fill -2.54c | mk60/fill -0.78c 90%CI [-1.99, 0.41]
+
+== dob_prev
+  <=-2       n   4770 p_fill 0.894 thr/fills 0.85 settle mk/fill -1.86c | mk60/fill -0.88c 90%CI [-2.27, 0.51]
+  -1         n   1252 p_fill 0.823 thr/fills 0.81 settle mk/fill -0.13c | mk60/fill -0.47c 90%CI [-2.13, 1.36]
+  0          n   1578 p_fill 0.814 thr/fills 0.81 settle mk/fill -1.89c | mk60/fill -1.23c 90%CI [-2.29, -0.05]
+  +1         n   1208 p_fill 0.851 thr/fills 0.79 settle mk/fill -2.78c | mk60/fill -1.34c 90%CI [-2.89, 0.06]
+  >=+2       n   4825 p_fill 0.895 thr/fills 0.85 settle mk/fill -0.09c | mk60/fill -0.71c 90%CI [-1.65, 0.09]
+  NA         n    319 p_fill 0.790 thr/fills 0.84 settle mk/fill -1.96c | mk60/fill +0.34c 90%CI [-1.32, 2.24]
+
+== qb_ratio_same_level
+  <.25       n    345 p_fill 0.913 thr/fills 0.75 settle mk/fill +0.97c | mk60/fill -1.48c 90%CI [-3.78, 0.53]
+  .25-.5     n    140 p_fill 0.857 thr/fills 0.80 settle mk/fill -3.00c | mk60/fill -6.14c 90%CI [-11.64, -1.16]
+  .5-.9      n    246 p_fill 0.711 thr/fills 0.77 settle mk/fill -0.06c | mk60/fill -2.26c 90%CI [-6.11, 0.96]
+  .9-1.1     n    196 p_fill 0.791 thr/fills 0.85 settle mk/fill -1.97c | mk60/fill +1.09c 90%CI [-1.97, 4.89]
+  >=1.1      n    651 p_fill 0.797 thr/fills 0.86 settle mk/fill -3.96c | mk60/fill -0.41c 90%CI [-2.24, 1.51]
+  NA         n  12374 p_fill 0.880 thr/fills 0.84 settle mk/fill -1.08c | mk60/fill -0.78c 90%CI [-1.21, -0.41]
+
+== spread
+  1          n   9944 p_fill 0.876 thr/fills 0.83 settle mk/fill -1.10c | mk60/fill -1.01c 90%CI [-1.34, -0.7]
+  2          n   3090 p_fill 0.863 thr/fills 0.87 settle mk/fill -1.45c | mk60/fill -0.56c 90%CI [-1.21, 0.11]
+  3-4        n    624 p_fill 0.870 thr/fills 0.85 settle mk/fill -1.70c | mk60/fill +0.64c 90%CI [-2.66, 2.96]
+  >=5        n    294 p_fill 0.867 thr/fills 0.78 settle mk/fill +0.61c | mk60/fill +1.45c 90%CI [-2.12, 3.81]
+
+== px
+  <.2        n   2224 p_fill 0.853 thr/fills 0.80 settle mk/fill +4.97c | mk60/fill +4.58c 90%CI [-0.17, 10.84]
+  .2-.4      n   3034 p_fill 0.927 thr/fills 0.86 settle mk/fill -3.16c | mk60/fill +1.14c 90%CI [-2.46, 5.82]
+  .4-.6      n   3511 p_fill 0.898 thr/fills 0.87 settle mk/fill -2.71c | mk60/fill -1.11c 90%CI [-1.85, -0.56]
+  .6-.8      n   3035 p_fill 0.881 thr/fills 0.86 settle mk/fill +3.22c | mk60/fill -2.73c 90%CI [-7.05, 0.77]
+  >=.8       n   2148 p_fill 0.762 thr/fills 0.72 settle mk/fill -9.04c | mk60/fill -5.64c 90%CI [-12.23, -0.12]
+
+== t
+  0-60       n   3444 p_fill 0.882 thr/fills 0.86 settle mk/fill -0.71c | mk60/fill -0.93c 90%CI [-1.56, -0.28]
+  60-120     n   3600 p_fill 0.905 thr/fills 0.86 settle mk/fill -1.37c | mk60/fill -1.21c 90%CI [-1.74, -0.71]
+  120-180    n   3514 p_fill 0.872 thr/fills 0.82 settle mk/fill -1.13c | mk60/fill -0.71c 90%CI [-1.32, -0.11]
+  180-270    n   3394 p_fill 0.829 thr/fills 0.80 settle mk/fill -1.46c | mk60/fill +0.96c 90%CI [-0.95, 3.17]

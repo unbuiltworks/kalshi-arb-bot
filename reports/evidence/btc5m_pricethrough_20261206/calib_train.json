@@ -1,0 +1,57 @@
+{
+ "live": {
+  "windows": 155,
+  "resting_w": 11.464516129032258,
+  "fills_w": 7.7290322580645165,
+  "fill_frac": 0.6741699493528419,
+  "reject_share": 0.32097821933511655,
+  "km_F11": 0.7067917540679975,
+  "km_F30": 0.8171072208399108,
+  "fill_frac_COMPLETE": 0.6644295302013423,
+  "resting_w_COMPLETE": 3.8451612903225807,
+  "fill_frac_EXTEND": 0.6925754060324826,
+  "resting_w_EXTEND": 5.561290322580645,
+  "fill_frac_OPEN": 0.6426332288401254,
+  "resting_w_OPEN": 2.0580645161290323
+ },
+ "RA_OBS": {
+  "windows": 30,
+  "resting_w": 10.033333333333333,
+  "fills_w": 8.2,
+  "filled_orders_w": 7.966666666666667,
+  "fill_frac": 0.7940199335548173,
+  "reject_share": 0.09337349397590361,
+  "ttf_p50": 1.1825807140000002,
+  "F11_uncensored": 0.6910299003322259
+ },
+ "RA_FAST": {
+  "windows": 30,
+  "resting_w": 10.0,
+  "fills_w": 8.266666666666667,
+  "filled_orders_w": 8.1,
+  "fill_frac": 0.81,
+  "reject_share": 0.047619047619047616,
+  "ttf_p50": 1.0131679550000001,
+  "F11_uncensored": 0.72
+ },
+ "RA_SLOW": {
+  "windows": 30,
+  "resting_w": 9.733333333333333,
+  "fills_w": 8.166666666666666,
+  "filled_orders_w": 7.733333333333333,
+  "fill_frac": 0.7945205479452054,
+  "reject_share": 0.18435754189944134,
+  "ttf_p50": 1.3761953165000023,
+  "F11_uncensored": 0.6952054794520548
+ },
+ "POW3_OBS": {
+  "windows": 30,
+  "resting_w": 9.733333333333333,
+  "fills_w": 8.0,
+  "filled_orders_w": 7.8,
+  "fill_frac": 0.8013698630136986,
+  "reject_share": 0.09597523219814241,
+  "ttf_p50": 1.1821174909999996,
+  "F11_uncensored": 0.7054794520547946
+ }
+}
