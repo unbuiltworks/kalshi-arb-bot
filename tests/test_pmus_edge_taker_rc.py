@@ -70,13 +70,106 @@ def test_taker_only_gate_inactive_when_switch_off(bb, monkeypatch,  # noqa
     monkeypatch.setattr(M, "EDGE_TAKER_ONLY", False)
     e.place(SLUG, "YES", D("0.40"), D("1"), "rn1_open")
     assert not logged(capsys, "place_refused_taker_only")
-    monkeypatch.setattr(M, "EDGE_TAKER", False)
+
+
+ALL_NON_TAKER_STAGES = (
+    "rn1_open", "rn1_extend", "rn1_complete", "best_bid", "trading_led_open",
+    "two_sided_open", "two_sided_complete", "recovery", "completion",
+    "crypto_open", "crypto_complete", "reward_open", "spring_rung", "", None)
+
+
+@pytest.mark.parametrize("taker", [True, False])
+def test_taker_only_refuses_every_other_stage_even_with_taker_off(
+        bb, monkeypatch, capsys, taker):  # noqa: F811
+    """Disarmed deployment: PMUS_EDGE_TAKER=0 with PMUS_EDGE_TAKER_ONLY=1
+    leaves NO order path at all (stricter than the switch alone)."""
+    e, v, box = _setup(bb, monkeypatch, taker=taker)
     monkeypatch.setattr(M, "EDGE_TAKER_ONLY", True)
-    e.place(SLUG, "YES", D("0.40"), D("1"), "rn1_open")
-    assert not logged(capsys, "place_refused_taker_only")
+    n0 = v.n
+    for st in ALL_NON_TAKER_STAGES:
+        for po, act in ((True, "BUY"), (False, "BUY"), (False, "SELL")):
+            e.place(SLUG, "YES", D("0.40"), D("1"), st, post_only=po,
+                    action=act)
+    assert v.n == n0
+    assert len(logged(capsys, "place_refused_taker_only")) == \
+        3 * len(ALL_NON_TAKER_STAGES)
+
+
+def test_taker_off_and_only_on_sends_nothing_over_many_passes(
+        bb, monkeypatch, capsys):  # noqa: F811
+    e, v, box = _setup(bb, monkeypatch, taker=False)
+    monkeypatch.setattr(M, "EDGE_TAKER_ONLY", True)
+    for _ in range(6):
+        e.step_market(SLUG)
+    assert v.n == 0 and _taker_sends(v) == []
+
+
+def test_every_order_leaves_through_engine_place_only():
+    """Structural: the venue's order call is reached ONLY from Engine.place
+    (after the taker-only gate), and the micro executor's order function
+    only from Venue; batched intents are queued only inside Engine.place,
+    after the gate."""
+    import ast
+    import inspect
+    src = inspect.getsource(M)
+    tree = ast.parse(src)
+    owners = {"v.place": set(), "micro.place_limit_buy": set(),
+              "BO.queue": set(), "BO.create_many": set(),
+              "self._place": set(), "self._place_no_preview": set()}
+
+    def name(n):
+        if isinstance(n, ast.Attribute):
+            b = name(n.value)
+            return (b + "." if b else "") + n.attr
+        if isinstance(n, ast.Name):
+            return n.id
+        return ""
+    for cls in [n for n in tree.body if isinstance(n, (ast.ClassDef,
+                                                        ast.FunctionDef))]:
+        funcs = [cls] if isinstance(cls, ast.FunctionDef) else \
+            [f for f in cls.body if isinstance(f, ast.FunctionDef)]
+        for f in funcs:
+            for c in ast.walk(f):
+                if isinstance(c, ast.Call):
+                    nm = name(c.func)
+                    for k in owners:
+                        if nm.endswith(k):
+                            owners[k].add("%s.%s" % (
+                                getattr(cls, "name", ""), f.name))
+    assert owners["v.place"] == {"Engine.place"}, owners
+    venue = {"Venue.place", "Venue._place", "Venue._place_no_preview"}
+    assert owners["micro.place_limit_buy"] <= venue, owners
+    assert owners["self._place"] | owners["self._place_no_preview"] <= \
+        venue, owners
+    assert owners["BO.queue"] <= {"Engine.place"}, owners
+    assert owners["BO.create_many"] == set(), owners
+    body = inspect.getsource(M.Engine.place)
+    g = body.index("place_refused_taker_only")
+    assert g < body.index("BO.queue(") and g < body.index("self.v.place(")
+
+
+def test_only_the_two_sided_engine_runs_in_this_service():
+    """PMUS_SPORTS_MODE=two_sided: the entrypoint hands the process to
+    pmus_sports_two_sided.main() before the L5 spring session can run."""
+    import inspect
+    from src import pmus_l5_continuous_session as CS
+    src = inspect.getsource(CS)
+    tail = src[src.index('if __name__ == "__main__":'):]
+    assert tail.index("two_sided") < tail.index("raise SystemExit(main())")
 
 
 # ------------------------------------------------ boot configuration check
+def test_config_check_taker_off_is_inert_and_reports_the_lock(
+        monkeypatch):
+    monkeypatch.setattr(M, "EDGE_TAKER", False)
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
+    got = M.edge_taker_config_check()
+    assert got["inert"] == ["PMUS_EDGE_TAKER_not_1"]
+    assert got["locked_now"]["new"] is True and got["locked_now"]["all"]
+    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "garbage")
+    assert M.edge_taker_config_check()["locked_now"]["new"] is True
+
+
 @pytest.mark.parametrize("allow, bbm, lf, why", [
     (True, True, True, None),
     (False, True, True, ["PMUS_TWO_SIDED_ALLOW_TAKER_not_1"]),

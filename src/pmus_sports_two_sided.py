@@ -2466,18 +2466,30 @@ def edge_taker_fee_reserve(notional: Any) -> D:
 
 
 def edge_taker_config_check() -> Dict[str, Any]:
-    """PURE (module flags only): why PMUS_EDGE_TAKER could never trade as
-    configured (None = it can). Logged at boot (EDGE_TAKER_CONFIG) for the
-    preflight; it changes nothing."""
+    """Module flags only: why PMUS_EDGE_TAKER could never trade as
+    configured (None = it can), and whether the submission lock refuses new
+    exposure right now (`locked_now`; a timed window may still open
+    later). Logged at boot (EDGE_TAKER_CONFIG) for the preflight; it
+    changes nothing."""
     why = []
-    if EDGE_TAKER:
+    if not EDGE_TAKER:
+        why.append("PMUS_EDGE_TAKER_not_1")
+    else:
         if not ALLOW_TAKER:
             why.append("PMUS_TWO_SIDED_ALLOW_TAKER_not_1")
         if not BEST_BID_MODE:
             why.append("PMUS_BEST_BID_MODE_not_1:taker_pass_never_runs")
         if not LIVE_FAIR:
             why.append("PMUS_LIVE_FAIR_not_1:intl_fair_has_no_age")
-    return {"inert": why or None, "taker": EDGE_TAKER,
+    try:
+        lk = lock_state()
+        locked_now = {"new": bool(lk.get("new")), "all": bool(lk.get("all")),
+                      "why": lk.get("why")}
+    except Exception as exc:                              # noqa: BLE001
+        locked_now = {"new": True, "all": True,
+                      "why": "lock_unreadable:%s" % type(exc).__name__}
+    return {"inert": why or None, "locked_now": locked_now,
+            "taker": EDGE_TAKER,
             "allow_taker": ALLOW_TAKER, "taker_only": EDGE_TAKER_ONLY,
             "best_bid_mode": BEST_BID_MODE, "live_fair": LIVE_FAIR,
             "exact_decision_fee": EDGE_TAKER_EXACT_DECISION_FEE,
@@ -9186,10 +9198,11 @@ class Engine:
             log("place_refused_safety_latch", slug=slug, side=side, px=px,
                 qty=qty, stage=stage, why=lt.get("why"), id=lt.get("id"))
             return
-        if EDGE_TAKER and EDGE_TAKER_ONLY and \
+        if EDGE_TAKER_ONLY and \
                 not str(stage or "").startswith("edge_taker_"):
             # PMUS_EDGE_TAKER_ONLY is a TAKER-ONLY campaign: only the
-            # taker's own two legs may leave this process. The switch was
+            # taker's own two legs may leave this process (with
+            # PMUS_EDGE_TAKER off as well, nothing at all may). The switch was
             # checked only inside the best-bid pass, so other quoting paths
             # (RN1 ladder / trading-led openings, completions, recovery)
             # could still send (LIVE 2026-12-03 aec-nba-min-lac: rn1_open
