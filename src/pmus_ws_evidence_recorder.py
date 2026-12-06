@@ -163,12 +163,6 @@ DISCOVERY_DIAG: dict = {}
 
 SUB_MARKET_DATA = 1
 SUB_TRADE = 3
-#: the documented string enum for the same subscription types
-SUB_TYPE_NAMES = {SUB_MARKET_DATA: "SUBSCRIPTION_TYPE_MARKET_DATA",
-                  SUB_TRADE: "SUBSCRIPTION_TYPE_TRADE"}
-#: "documented" sends camelCase + string enum; anything else keeps the
-#: original snake_case + numeric form
-SUB_FORMAT_ENV = "PMUS_WS_SUB_FORMAT"
 # LIVE 2026-09-07 ~09:35Z: the authenticated stream went from ~1,000
 # frames/min to ~1 frame per connection while the venue kept trading
 # (keyless gateway BBO moved, our socket book froze). The stream is now
@@ -837,24 +831,12 @@ def subscribe_frames(slugs: list[str],
     else:
         parts = [ordered[i:i + chunk] for i in range(0, len(ordered), chunk)]
     out = []
-    documented = (os.getenv(SUB_FORMAT_ENV) or "").strip().lower() \
-        == "documented"
     for kind, st in (("mkt", SUB_MARKET_DATA), ("trd", SUB_TRADE)):
         for ci, part in enumerate(parts):
-            rid = f"{kind}{ci}-{uuid.uuid4().hex[:10]}"
-            if documented:
-                # the venue's CURRENT markets-socket reference: camelCase
-                # keys and the string enum (docs api-reference/websocket/
-                # markets). Opt-in; the default form below is unchanged.
-                out.append({"subscribe": {
-                    "requestId": rid,
-                    "subscriptionType": SUB_TYPE_NAMES[st],
-                    "marketSlugs": list(part)}})
-            else:
-                out.append({"subscribe": {
-                    "request_id": rid,
-                    "subscription_type": st,
-                    "market_slugs": list(part)}})
+            out.append({"subscribe": {
+                "request_id": f"{kind}{ci}-{uuid.uuid4().hex[:10]}",
+                "subscription_type": st,
+                "market_slugs": list(part)}})
     return out
 
 
