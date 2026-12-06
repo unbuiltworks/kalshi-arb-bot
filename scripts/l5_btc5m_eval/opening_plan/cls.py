@@ -21,6 +21,10 @@ Fill model, calibrated on the 1,908 ACTUAL order attempts of the same windows (f
 Randomness (rejection, queue hazards) is drawn from a per-(window, seed) generator shared by all plans, so
 plans are compared on common random numbers.
 
+Optional in-position correction: CLS_POS_HAZ_MULT (default 1.0, the model above unchanged) scales the
+not-cleared queue hazard of orders resting while the window holds inventory; CLS_POS_DEAD_MULT (default 1.0)
+scales their dead-on-clear probability.
+
 A PLAN overrides the controller's parameters only while the inventory is FLAT (the opening plan); once any
 contract is held the LIVE parameters apply unchanged. HOLD places nothing.
 """
@@ -41,6 +45,16 @@ HAZ_RAW = {'TOUCH': 0.234, 'B1': 0.220, 'B2_4': 0.162, 'B5': 0.021}
 #: the simulator applies them to LIVE orders, so they are scaled by 1 / (1 - LIVE_SCALE_REJ)
 LIVE_SCALE_REJ = float(os.environ.get('CLS_REJ', '0.325'))
 HAZ = {k: min(1.0, v / (1 - LIVE_SCALE_REJ)) for k, v in HAZ_RAW.items()}
+#: IN-POSITION FILL CORRECTION (2026-12-06, default 1.0 = the original model). The original CLS deploys
+#: 12% less capital per window than the live windows did (0.1518 vs 0.1728) and fills 5.8 vs 7.9 times
+#: per window; the opening outcome is calibrated separately (JOINT_BC), so the shortfall is in position.
+#: This multiplies the NOT-CLEARED queue hazard of orders resting while the window holds inventory; it is
+#: calibrated on the LIVE plan only (open_offset/calibrate_pos.py), never on a treatment's outcome.
+POS_HAZ_MULT = float(os.environ.get('CLS_POS_HAZ_MULT', '1.0'))
+#: ... and the probability that an in-position order whose level CLEARED was dead (default 1.0 = unchanged).
+#: Lowering it adds the fills that come WITH the price moving through us (adversely selected), where raising
+#: the queue hazard adds fills without that selection.
+POS_DEAD_MULT = float(os.environ.get('CLS_POS_DEAD_MULT', '1.0'))
 TAKER_FEE = 0.11
 MAX_SUBS = 50
 T_DECIDE_END, T_CANCEL = 270.0, 280.0
@@ -122,12 +136,16 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None):
                         pdead = DEAD_TOUCH_NEXT if k == o['live'] else DEAD_TOUCH_LATER
                     else:
                         pdead = 0.0 if o['d'] < 0 else DEAD_DEEP
+                    if not flat_before:
+                        pdead *= POS_DEAD_MULT
                     dead = rng.random() < pdead
                     if not dead:
                         do_fill(o, px)
                 else:
                     gap = round((b - px) / TICK)
                     h = HAZ['TOUCH'] if gap <= 0 else (HAZ['B1'] if gap == 1 else (HAZ['B2_4'] if gap <= 4 else HAZ['B5']))
+                    if not flat_before:
+                        h = min(1.0, h * POS_HAZ_MULT)
                     if rng.random() >= h:
                         continue
                     do_fill(o, px)
@@ -196,7 +214,10 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None):
     matched = mq * (1 - au - ad) if mq > 1e-9 else 0.0
     if log is not None:
         log.extend(acts)
+    open_sent = sum(1 for _k, fl, _a, _w, pl in acts if fl for x in pl if x[3] == 'STRADDLE_LEG')
     return dict(net=net, capital=capital, fills=n_fills, outcome=outcome, matched=matched,
+                open_sent=open_sent, open_filled=len(open_fills), mq=mq, resid_qty=abs(pos['UP'] - pos['DOWN']),
+                open_px=[p for _s, _q, p in open_fills],
                 residual=net - matched + fees, fees=fees, open_capital=sum(q * p for _s, q, p in open_fills),
                 first_fill_k=first_fill_k, subs=subs)
 
