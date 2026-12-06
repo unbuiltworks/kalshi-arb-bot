@@ -379,6 +379,8 @@ def run_tape(windows, test_from):
         if g is not None:
             G.append(g)
     rows = future_targets(G, [1.0, 5.0, 30.0], grid=None)
+    if test_from is None:                 # default: the last UTC date is the test set
+        test_from = sorted(rows.date.unique())[-1]
     tr, te = rows[rows.date < test_from], rows[rows.date >= test_from]
     res = dict(source='event tape, 1 s grid', test_from=test_from, windows_train=int(tr.slug.nunique()),
                windows_test=int(te.slug.nunique()))
