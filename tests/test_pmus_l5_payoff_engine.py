@@ -316,3 +316,60 @@ def test_active_legacy_sides_only_favourite_or_pairing(bb, monkeypatch):
     mk["cost"] = {"YES": "0.44", "NO": "0"}
     out = e._payoff_active(SLUG, mk, prob, *args)
     assert "NO" in out
+
+
+def test_active_same_price_rechecks_excess_inventory(bb, monkeypatch):
+    """A resting hedge must shrink when its current gap shrinks, even
+    when the best quote price is unchanged."""
+    e, v, box = bb
+    _active(monkeypatch)
+    mk = e.b.m(SLUG)
+    mk["pos"] = {"YES": "0", "NO": "1"}
+    mk["cost"] = {"YES": "0", "NO": "0.50"}
+    monkeypatch.setattr(e, "_bb_admit",
+                        lambda *a, **k: {"net": D("-0.01")})
+    monkeypatch.setenv("PMUS_L5_PAYOFF_RISK", "0.25")
+    monkeypatch.setenv("PMUS_L5_PAYOFF_HEDGE_MAX_COST", "0.02")
+    monkeypatch.setenv("PMUS_L5_PAYOFF_AS_USD", "0")
+    best = {"px": D("0.45"), "qty": D("1"), "score": D("0.1275")}
+    order = {"side": "YES", "px": "0.45", "qty": "3", "filled": "1"}
+    got = e._payoff_retain(SLUG, mk, dict(WIDE_YES), order, best,
+                           {"YES": D("0.45")}, D("0.01"))
+    assert got == {"keep": False, "why": "excess_qty"}
+
+
+def test_active_same_price_replenishes_small_remainder(bb, monkeypatch):
+    """Replenishment is a size decision, not merely a price change."""
+    e, v, box = bb
+    _active(monkeypatch)
+    mk = e.b.m(SLUG)
+    mk["pos"] = {"YES": "0", "NO": "0"}
+    mk["cost"] = {"YES": "0", "NO": "0"}
+    monkeypatch.setattr(e, "_bb_admit",
+                        lambda *a, **k: {"net": D("0.05")})
+    monkeypatch.setenv("PMUS_L5_PAYOFF_OPEN_RISK", "0")
+    monkeypatch.setenv("PMUS_L5_PAYOFF_AS_USD", "0")
+    monkeypatch.setenv("PMUS_L5_PAYOFF_MIN_GAIN", "0")
+    best = {"px": D("0.45"), "qty": D("0.3"), "score": D("0.015")}
+    order = {"side": "YES", "px": "0.45", "qty": "0.2", "filled": "0.1"}
+    got = e._payoff_retain(SLUG, mk, dict(WIDE_YES), order, best,
+                           {"YES": D("0.45")}, D("0.01"))
+    assert got == {"keep": False, "why": "replenish"}
+
+
+def test_active_same_price_valid_remainder_keeps_queue(bb, monkeypatch):
+    e, v, box = bb
+    _active(monkeypatch)
+    mk = e.b.m(SLUG)
+    mk["pos"] = {"YES": "0", "NO": "0"}
+    mk["cost"] = {"YES": "0", "NO": "0"}
+    monkeypatch.setattr(e, "_bb_admit",
+                        lambda *a, **k: {"net": D("0.05")})
+    monkeypatch.setenv("PMUS_L5_PAYOFF_OPEN_RISK", "0")
+    monkeypatch.setenv("PMUS_L5_PAYOFF_AS_USD", "0")
+    monkeypatch.setenv("PMUS_L5_PAYOFF_MIN_GAIN", "0")
+    best = {"px": D("0.45"), "qty": D("0.2"), "score": D("0.01")}
+    order = {"side": "YES", "px": "0.45", "qty": "0.2", "filled": "0"}
+    got = e._payoff_retain(SLUG, mk, dict(WIDE_YES), order, best,
+                           {"YES": D("0.45")}, D("0.01"))
+    assert got["keep"] is True
