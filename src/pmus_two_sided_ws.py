@@ -174,22 +174,30 @@ def _strict_depth(msg: Mapping[str, Any]) -> Optional[Dict[str, D]]:
     return {"bid": b[0], "bid_qty": b[1], "ask": a[0], "ask_qty": a[1]}
 
 
-def parse_depth_updates(msg: Any, out=None, slug_hint: str = "") -> list:
-    """Return (slug, depth or None). An incomplete book invalidates depth."""
+def parse_depth_updates(msg: Any, out=None, slug_hint: str = "",
+                        ts_hint=None) -> list:
+    """Return (slug, depth or None, raw venue timestamp).
+    An incomplete book invalidates depth; timestamp is evidence only.
+    """
     if out is None:
         out = []
     if isinstance(msg, list):
         for item in msg:
-            parse_depth_updates(item, out, slug_hint)
+            parse_depth_updates(item, out, slug_hint, ts_hint)
     elif isinstance(msg, Mapping):
+        for key in ("transactTime", "transact_time", "timestamp", "ts",
+                    "updateTime", "update_time", "eventTime", "event_time"):
+            if msg.get(key) not in (None, ""):
+                ts_hint = msg[key]
+                break
         slug = str(msg.get("marketSlug") or msg.get("market_slug")
                    or msg.get("slug") or slug_hint or "")
         if slug and any(k in msg for k in (
                 "bids", "offers", "asks", "bestBid", "bestAsk",
                 "best_bid", "best_ask")):
-            out.append((slug, _strict_depth(msg)))
+            out.append((slug, _strict_depth(msg), ts_hint))
         for item in msg.values():
-            parse_depth_updates(item, out, slug)
+            parse_depth_updates(item, out, slug, ts_hint)
     return out
 
 
@@ -213,7 +221,9 @@ class TwoSidedWs:
         self.log = log
         self._lock = threading.Lock()
         self._top: Dict[str, Dict[str, Any]] = {}
-        self.capture_depth = os.getenv("PMUS_EDGE_TAKER_WS_DEPTH", "0").strip() == "1"
+        self.capture_depth = (
+            os.getenv("PMUS_EDGE_TAKER_WS_DEPTH", "0").strip() == "1"
+            or os.getenv("PMUS_XV_SYNC_WS_RESEARCH", "0").strip() == "1")
         self._depth: Dict[str, Dict[str, Any]] = {}
         self._want: set = set()
         self.on_change: Optional[ChangeFn] = None
@@ -296,6 +306,12 @@ class TwoSidedWs:
         A pong or another market's update never refreshes depth. No REST
         fallback here. Local receive freshness is not exchange-time proof.
         """
+        sample = self.fresh_depth_evidence(slug, now)
+        return sample["depth"] if sample is not None else None
+
+    def fresh_depth_evidence(self, slug: str, now: Optional[float] = None
+                             ) -> Optional[Dict[str, Any]]:
+        """Research provenance alongside the same strict depth snapshot."""
         now = self.clock() if now is None else now
         with self._lock:
             d = self._depth.get(slug)
@@ -307,7 +323,8 @@ class TwoSidedWs:
                     or d["data"]["bid"] != top["bid"]
                     or d["data"]["ask"] != top["ask"]):
                 return None
-            return dict(d["data"])
+            return {"depth": dict(d["data"]), "age_s": now - d["t"],
+                    "source_ts": d.get("source_ts"), "conn_id": d["conn"]}
 
     def status(self) -> Dict[str, Any]:
         now = self.clock()
@@ -366,12 +383,13 @@ class TwoSidedWs:
                         and (prev["bid"] != nb or prev["ask"] != na):
                     changes.append((slug, prev, {"bid": nb, "ask": na}))
             if self.capture_depth:
-                for slug, data in parse_depth_updates(msg):
+                for slug, data, source_ts in parse_depth_updates(msg):
                     if data is None or slug not in self._want:
                         self._depth.pop(slug, None)
                     else:
                         self._depth[slug] = {"data": data, "t": now,
-                                             "conn": self.conn_id}
+                                             "conn": self.conn_id,
+                                             "source_ts": source_ts}
         cb = self.on_change
         if cb is not None:
             for slug, prev, new in changes:
