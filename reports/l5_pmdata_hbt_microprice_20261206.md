@@ -1,148 +1,167 @@
 # PMData event data, hftbacktest benchmark, microprice/OFI (6 Dec 2026)
 
 **Scope.** Read-only research for issue #251. No deployment, no Railway change, no order, no purchase.
-Every P&L figure here is a REPLAY or synthetic-smoke figure. None of it is shadow, live, filled, settled or realized P&L.
+Every P&L figure is a REPLAY on PMData books, which contain none of our orders. None of it is shadow, live, filled, settled or realized P&L.
 
-**Status in one line.** The tooling is built and tested on fixtures. The PMData key is **not available**: every probe returned HTTP 401, so **0 of 80 downloads** were used. No PMUS event-level result exists yet. The real-data results below use our own STEP books and the canonical attempt table.
+**Status in one line.** The key works through the proxy. **80 downloads** fetched 40 BTC5m market-days, from Nov 8 to Nov 14, with an L2 file and a trades file for each.
+- The tape is clean.
+- **Our maker fills come from the price moving through our level, not from queue progress.** That mechanism is adversely selected.
+- hftbacktest with the observed latency is close to our live fill count but more pessimistic on net than CLS CAL.
+- Microprice and OFI show **no significant out-of-sample value**.
 
-## 1. Data availability, coverage and quality
+## 1. Data and budget
 
-- **Catalog** (free, downloaded). It lists 9,377 BTC5m markets from 2026-10-22 to 2026-12-04, about 2,000 per week from Nov 9.
-  - Free tier: data more than 3 weeks old. The manifest uses 22 days, so today it covers files up to 2026-11-14.
-  - Complete BTC5m recording starts 2026-11-08 (the provider fixed gaps at 2026-11-07 15:22Z; earlier files return 410).
-  - That leaves **7 free, complete days** today.
-- **Manifest.** `reports/evidence/pmdata_20261206/manifest_btc5m_20261108_14.json` lists 40 market-days, outcome-blind and round-robin: 6/6/6/6/6/5/5 over Nov 8–14. That is at most 80 downloads (l2 + trades).
-- **Our own windows.** Nov 21 becomes free around Dec 13 and Dec 3–5 around Dec 25–27. Only then can PMData be overlaid on our own orders.
-- **Key status.**
-  - 401 at the start of the session, before the first file was fetched.
-  - 401 on the ledgered probe at 02:03Z.
-  - 401 on the final re-check before finishing.
-  - The ledger (`reports/evidence/pmdata_20261206/download_ledger.jsonl`) holds one 401 row. A 401 costs nothing.
-- **Quality on real data: not measured.** `pmus_event_audit.py audit` and the adapter quality counters are ready but have not run on PMData.
-  - On the synthetic tape with injected faults, every fault class is counted.
-  - Counters: crossed, locked, one-sided, off-tick, negative receive lag, exchange-time reversal, non-OPEN states and their duration, trade side/intent conflicts, trades outside the touch, local/exchange reordering.
+- **Ledger.** `reports/evidence/pmdata_20261206/download_ledger.jsonl` holds 80 status-200 rows (the coordinator's probe is one of them) and one earlier 401 row, which was free. Nothing was purchased.
+- **Manifest.** `manifest_btc5m_20261108_14.json` picks the windows outcome-blind and round-robin: 6/6/6/6/6/5/5 per day.
+  - Raw parquet is in `data/pmdata/`, about 8.3 MB, gitignored.
+- **Why not extend toward 200.** The binding uncertainty is between windows, not within them.
+  - The microprice selection CI is about ±10c/$ on 10 test windows. Making a 2c effect significant needs roughly 500 windows, which is far more than 200 downloads buy.
+  - The fill-mechanism result is already unanimous across all 40 windows.
+  - The remaining budget is kept for the overlays of our own windows (about 300 downloads), when Nov 21 becomes free (around Dec 13) and Dec 3–5 becomes free (around Dec 25–27).
+- **For the completion-rule agent.** The consumer README is `reports/evidence/pmdata_20261206/README.md`. It covers the paths, the adapter API, `windows.csv` with inferred settlement and ambiguity flags, and the caveats. This report does not evaluate that rule.
 
-## 2. Code (`scripts/l5_btc5m_eval/event_data/`), 20 tests pass (`python3 -m pytest -q .`)
+## 2. Audit (`pmdata_summary.py` → `windows.csv`, `audit.jsonl`, `audit_summary_out.txt`)
 
-| File | What it does |
+| Item | Result |
 |---|---|
-| `pmdata_fetch.py` | Budgeted downloader with a persistent ledger. Each line records slug, type, date, URL path, status, bytes, sha256, path and UTC. It never records the key or headers (a test asserts this). The hard cap (default 80) applies to the **ledger total** across runs. A file already downloaded and matching its sha256 is never re-fetched. 404 and 410 are logged and free. **401/403 stop the run at once** and print "key not available"; 429 also stops. Network errors retry. Trades are fetched only after the market-day's l2 returned 200. The key goes in the `api_key` header only if `PMDATA_API_KEY` is set; otherwise no header is sent and the proxy may inject one. Raw parquet goes to `data/pmdata/`, which is now gitignored. |
-| `hbt_adapter.py` | Converts PMData L2 + trades into hftbacktest event arrays and normalized book frames. Also converts our recorder's tape rows (`{"kind":"ws","t":…,"msg":…}`) to the PMData schema, so both sources share one interface (implemented and tested). |
-| `hbt_benchmark.py` | The policy runs through hftbacktest and through the CLS on the same tape. Also builds the tape queue-depletion table and compares it with our attempts. |
-| `microprice_ofi.py` | Microprice, depth-weighted microprice and OFI, with out-of-sample tests (a)–(d). Runs on our STEP books or on an event tape. |
-| `synth_tape.py` | Synthetic PMData-schema tape with optional injected faults. **Not market data.** |
+| Rows per window | Median 4,126 L2 rows and 3,069 trades. 121,283 trades in total. |
+| Coverage at open | The first OPEN book arrives at a median of 0.14 s. **Exception:** 2026-11-08-1800z, where the book starts at 47.6 s and 210 trades come before it. Exclude it, or start that window at 48 s. |
+| Coverage at expiry | The last OPEN book is at 299.2–300.0 s, then CLOSED, then EXPIRED. The last trade is at a median of 295.6 s. |
+| One-sided books | Median 53 s per window (range 11–135 s). The first one-sided row comes at a median of 244 s. |
+| Settlement (inferred) | All 40 windows are unambiguous: 18 Up and 22 Down. The final book is one-sided at the extreme, and the last trade agrees. Labels are `INFERRED_FINAL_BOOK_*` or `AMBIGUOUS_*`. |
+| Book quality | 0 crossed, locked, invalid or off-tick rows. 0 exchange-time clamps. 0 negative receive lags. |
+| Trade quality | 0 side/intent conflicts. Intents are often UNDEFINED, so the aggressor comes from `taker_side`. |
+| Timestamp alignment | 3.2% of trades (3,938) print outside the prevailing touch but agree with the next book row, which arrives within 250 ms. Book transactTime lags trades by about 10–80 ms. Another 1.4% (1,676) are outside both books. |
+| Receive lag (OPEN rows) | Median across windows: p50 31 ms, p99 108 ms. The worst window has p99 284 ms. |
+| Depth | Median touch size is 653 contracts. Our orders are 0.07 contracts, so we join at the back of the queue. |
 
-**Adapter semantics.**
-- **One book.** A PMUS market is one contract with one order book, priced in the long outcome. Long = Yes = **Up**: our executor sends UP as BUY/BUY_LONG and DOWN as SELL/BUY_SHORT.
-- **DOWN view.** Price p becomes 1−p, bids and asks swap, and the aggressor flips.
-- **Benchmark uses one asset.** The benchmark runs one hftbacktest asset, the UP book. A DOWN buy at p is a post-only long SELL at 1−p in the same queue.
-- **Book rows.** Every L2 row is a full book and keeps its file order.
-  - The first OPEN row, and the first after any non-OPEN interval, becomes depth clear + snapshot.
-  - Later rows become **diffs against the last applied book**, which keeps queue estimates alive. `mode='snapshot'` is available for comparison.
-- **Market state.** Only `MARKET_STATE_OPEN` rows are applied. Leaving OPEN clears both sides.
-- **Bad rows.**
-  - Crossed or locked rows are counted and not applied by default (`crossed='apply'` is optional).
-  - Invalid rows are counted and never applied.
-  - Off-tick prices are snapped to 0.01 and counted.
-- **Quantities** stay fractional; lot size is 0.01.
-- **Timestamps.** exch_ts = venue `timestamp`; local_ts = PMData receive time (AWS us-east-1).
-  - Exchange time is clamped to be non-decreasing, and the clamps are counted.
-  - A negative receive lag is clamped to 0 and counted.
-  - Exchange and local order are reconciled with hftbacktest's `correct_event_order` and then validated.
-- **Trade aggressor** = `taker_side`. Conflicts with the intents (BUY ↔ BUY_LONG/SELL_SHORT) are counted. When `taker_side` is missing, the intent decides.
+## 3. Code (`scripts/l5_btc5m_eval/event_data/`), 23 tests pass
 
-## 3. hftbacktest benchmark vs the existing simulator
+| File | Role |
+|---|---|
+| `pmdata_fetch.py` | Budgeted downloader. The ledger never stores the key or headers. The cap applies to the ledger total. 401/403 stop the run with "key not available". |
+| `hbt_adapter.py` | Converts PMData data (or our recorder tape) into hftbacktest events and book and trade frames. Handles the UP view and the DOWN complement view. Counts quality problems. |
+| `hbt_benchmark.py` | Runs the policies through hftbacktest and through the CLS on the same tape. Also: settlement inference, the virtual touch-order queue table, and Kaplan-Meier comparison with our attempts. |
+| `microprice_ofi.py` | Microprice, depth-5 microprice and L1 OFI, with out-of-sample tests (a)–(d) on STEP books or the tape. Includes a window-cluster bootstrap. |
+| `pmdata_summary.py` | Per-window audit, coverage and settlement → `windows.csv`. |
+| `synth_tape.py` | Synthetic fault tape for tests. **Not market data.** |
 
-**Policies.**
-- `simple`: built-in straddle acquisition. It quotes at the own touch, clip $0.05, max side $0.30, max unmatched $0.10, pair ceiling 0.99, requotes at 2 ticks, leg max age 240 s.
-- `controller`: the **release `decide()` of 8f2cbe6f6** under the live configuration plus the completion-only taker, as in `fill_diag.py`. The same gate is emulated.
+**Semantics.**
+- One book per market, priced in the long outcome; long = Up.
+- A DOWN buy at p is a post-only long sell at 1−p in the same queue.
+- L2 rows are full books, replayed in file order as diffs against the last applied book.
+- Only OPEN rows are applied.
 
-**Decision clock and models.**
-- Decisions run at 3.5 + 5.5k s. There are no decisions at t ≥ 270 s, and everything is cancelled at the first STEP at t ≥ 280 s.
-- Queue models: RA (RiskAverse), POW2 and POW3 (PowerProb), LOG (LogProb). Exchange model: partial fill.
-- **Latency is taken from our own logs.** Cancel request → venue ack has median 0.174 s, p90 0.231 s and p99 0.313 s (n = 246; `whole_position/cancel_lat.py` on the navd_ab, lockgrow and r1 session reports).
-  - Entry latency is not logged separately, so the brackets are FAST 0.05 s, OBS 0.174 s and SLOW 0.313 s, with 0.05 s response.
-- **Fees.** Maker 0, no rebate, no reward. Taker 0.11·p(1−p)·q; the published API flat rate is 0.0695, so this is conservative.
-- **Outputs.** Fills per window (open, in-position, taker), time-to-fill percentiles, markout at fill and at +5 s, +30 s and settlement, capital, net per dollar, and post-only rejects.
-- **CLS on the same tape.** The CLS LOW/CAL/HIGH/PESSIMISTIC models run on STEP rows built from the same tape at the same decision times.
+## 4. hftbacktest vs CLS on the same tape (`hbt_pmdata_{controller,simple}.json`)
 
-**Synthetic smoke only (6 windows; plumbing check, not evidence).** Controller policy:
+**Setup.**
+- Decisions run at 3.5 + 5.5k s, and everything is cancelled at 280 s.
+- Latency comes from our cancel→ack logs: FAST 0.05 s, OBS 0.174 s (the median) and SLOW 0.313 s (the p99).
+- Maker fee 0, with no rebate and no reward. Taker fee 0.11·p(1−p)·q.
+- CLS models: LOW, CAL, HIGH, PESSIMISTIC, and HAZARD (`CLS_FILL_MODEL=…/btc5m_lifelines_20261206/fillmodel_train.json`).
 
-| Model | Fills/window | In-position | Taker | Capital/window |
-|---|---|---|---|---|
-| HBT RA/OBS | 8.33 | 6.83 | 0.33 | 0.209 |
-| HBT POW3/OBS | 8.67 | 7.17 | 0.33 | 0.212 |
-| HBT RA/SLOW | 8.00 | 6.67 | 0.33 | 0.205 |
-| CLS LOW | 8.43 | 7.00 | 0.38 | 0.196 |
-| CLS CAL | 11.82 | 10.27 | 0.47 | 0.250 |
-| CLS HIGH | 13.67 | 12.03 | 0.42 | 0.276 |
-| CLS PESSIMISTIC | 7.63 | 6.28 | 0.28 | 0.177 |
+**Controller (release `decide()` of 8f2cbe6f6) over 40 windows.** The live reference is our actual 7.90 fills/window and −1.07c/$ (settled, different windows).
 
-On the synthetic tape, the CLS fills a cleared level at its limit. That gives more in-position fills than hftbacktest's trade-driven fills. Whether PMUS behaves this way is exactly what the PMData run must show.
+| Model | Fills/window | Net/$ (replay) | Notes |
+|---|---|---|---|
+| hbt RA / FAST | 7.90 | −2.17c | window-bootstrap CI [−4.4, −0.2] |
+| hbt RA / OBS | 7.67 | −1.48c | CI [−3.8, +0.5]; time-to-fill p50 about 1.1 s |
+| hbt RA / SLOW | 7.85 | −2.02c | |
+| hbt POW3 / OBS | 7.38 | −1.74c | POW2 sits between RA and POW3 |
+| hbt LOG / OBS | 7.42 | −1.91c | |
+| CLS LOW | 6.52 | −0.64c | |
+| CLS CAL | 8.01 | −0.11c | |
+| CLS HIGH | 9.12 | +1.06c | |
+| CLS PESSIMISTIC | 5.91 | −2.82c | |
+| CLS HAZARD | 7.02 | −0.59c | |
 
-**Full outputs.** `reports/evidence/pmdata_20261206/hbt_smoke_{simple,controller}{.json,_out.txt}`.
+**Reading the controller results.**
+- On PMUS books, every queue model lands within ±0.5 fills/window of live, so the fill count is not the problem.
+- hftbacktest is **0.9–2.0c/$ more pessimistic than CLS CAL**, because its fills are trade-driven and therefore adversely selected (§5). CLS CAL and HIGH are optimistic on net. CLS HAZARD and LOW are the closest CLS models to the hbt band.
+- **Simple straddle policy.** hbt gives 9.05–9.47 fills/window. Net ranges from +7.5c (RA FAST) to −1.2c (RA SLOW), and every CI is about ±20c/$. CLS CAL gives 9.43 fills/window and HAZARD 8.64. Nothing in the simple-policy results is decision-grade.
 
-**Our real attempts.** Source: the canonical lifelines table, 1,777 resting maker attempts with rejects and takers excluded. This is the target the tape table must predict.
-- **Measure.** Constant-hazard MLE = fills ÷ exposure-seconds. It is censoring-aware; the per-horizon rate is biased because a filled order's lifetime ends at its fill.
-- **At the touch** (n = 1,461, 69% filled): 0.073 fills/s.
-- **Queue ahead barely matters.** Hazard by displayed queue ahead, which is the own-touch size:
+## 5. Queue depletion vs price-through: the hypothesis test
 
-  | Queue ahead | Fills/s |
-  |---|---|
-  | < 10 | 0.090 |
-  | 10–50 | 0.092 |
-  | 50–200 | 0.071 |
-  | 200–1000 | 0.069 |
-  | > 1000 | 0.072 |
+**Hypothesis (pre-registered in phase 1).** BTC5m maker fills come from the price moving through our level, not from queue progress.
 
-- **Behind the touch:** 1 tick 0.058/s (n = 13), 2 ticks 0.039/s (n = 22), 3 or more ticks 0.012/s (n = 281).
-- **Hypothesis for PMData.** Orders queued behind 1,000+ contracts fill almost as fast as orders near the front. That suggests BTC5m maker fills come mainly from the **price moving through our level**, not from queue progress. That would be adverse selection, and it would favour the CLS "cleared → fill" mechanism over pure queue models.
-- **How PMData tests it.** The tape's trade volume at the touch and its depletion rates, from `virtual_queue_table`, either explain the 0.07/s or do not. The comparison code is in `apply_calibration`; on the smoke run it used a synthetic table and has no meaning.
+**Tape side.** `virtual_queue_table` places a 0.07-contract virtual buy at the back of the touch, or 1–3 ticks behind it, every 1 s, with 0.174 s entry latency.
+- An order fills when its queue ahead is consumed by trades ("consumed") or when a trade prints beyond its price ("through").
+- 20,059 placements, 40 windows (`virtual_touch_by_window.csv`, `fill_mechanism_by_window_out.txt`).
 
-## 4. Microprice / OFI, out of sample (`reports/evidence/pmdata_20261206/microprice_ofi_steps.json`)
+| Queue ahead at placement | < 10 | 10–50 | 50–200 | 200–1000 | > 1000 |
+|---|---|---|---|---|---|
+| Tape F_30 (any mechanism) | 0.976 | — | — | — | 0.701 |
+| Tape share of placements filled first by "through" | 0.64 | 0.63 | 0.68 | 0.74 | 0.65 |
+| Tape share of placements filled first by "consumed" | 0.33 | ↓ | ↓ | ↓ | 0.05 |
+| Tape constant hazard, fills/s | 0.305 | ↓ | ↓ | ↓ | 0.021 |
+| **Our actual attempts, KM F_30** | 0.93 | 0.97 | 0.93 | 0.94 | 0.91 |
 
-**Data.** Our STEP books: L1 only, about 5.5 s cadence, no trades.
-- Train: 83 windows on 11-21, 12-03 and 12-04. Test: 72 windows on 12-05. Only test results are quoted.
+**Results.**
+- **"Through" is the first fill mechanism in 82% of virtual fills.** Its share is above 0.5 in all 40 windows; the minimum is 0.63.
+  - The through share is flat in queue size. The consumed share collapses as the queue grows.
+- **Our actual touch attempts** (n = 1,461, from the lifelines attempts table, with rejects and takers excluded) fill at KM F_11 = 0.84 and F_30 = 0.93, **flat across queue buckets**.
+  - The constant hazard is 0.073/s.
+  - That flat profile matches the through mechanism, not queue consumption. Queue progress would predict a steep decline with queue size, as the tape's consumed fills show.
+  - KM F_5.5 = 0.075 is an artifact: our fill times are reported at the STEP clock.
+- **Adverse selection by mechanism** (h = 30 s):
+
+  | Mechanism | Markout at +30 s | Settlement markout per contract |
+  |---|---|---|
+  | through | −1.22c | −1.53c |
+  | consumed | +0.93c | +1.46c |
+
+  Through fills have the worse settlement markout in 29 of 40 windows.
+- **Behind the touch,** actual F_30 vs tape F_30:
+
+  | Gap | Actual | Tape |
+  |---|---|---|
+  | 1 tick | 0.82 (n = 13) | 0.74 |
+  | 2 ticks | 0.82 (n = 22) | 0.68 |
+  | 3+ ticks | 0.45 (n = 281) | 0.62 |
+
+**Verdict: supported.**
+- Our maker fills are price-through fills, and they carry a negative markout of about 1.5c per contract.
+- Queue position at the touch is almost irrelevant at our size. Any fill model that treats our maker fills as queue-driven neutral flow overstates our edge.
+- Caveat: the PMData windows are not our windows. The direct overlay waits for the Nov 21 and Dec 3–5 data.
+
+## 6. Microprice / OFI, out of sample only (`microprice_ofi_pmdata.json`, `microprice_ofi_steps.json`)
+
+**PMData tape.** Strict date split: train Nov 8–12 (30 windows), test Nov 13–14 (10 windows). Only test results are quoted.
 
 | Test | Out-of-sample result |
 |---|---|
-| (a) future mid | **None.** Next STEP: MAE 0.04923 (microprice) vs 0.04904 (mid); R² −0.0004 for microprice alone, −0.18 for the fitted model with OFI. 30 s and 60 s: R² ≈ 0. |
-| (b) settlement Brier | **None.** Microprice equals mid to the 4th decimal in every time bucket. The train-fitted logistic improves by at most 0.0013 (180–240 s). |
-| (c) adverse selection, 500 test fills | Own-side tilt (micro − mid) at placement vs settlement markout (won − px): correlation 0.079. By train terciles: low −3.7c, mid −2.7c, high **+2.8c** per contract (n = 143/191/166). OFI tilt: correlation 0.049, −2.9c / −1.6c / +0.5c. |
-| (d) acquisition decision, 745 test attempts | Base −2.43c/$. Pre-specified θ = 0 keeps 415 attempts at **+2.51c/$**, which is only the **88th percentile** of 2,000 same-count random selections (p95 +4.4c). The train-chosen θ gives −1.40c/$ (74th percentile). The OFI tilt with θ = 0 gives +0.18c/$ (74th percentile). |
+| (a) future mid, 1 s grid | Microprice is **worse** than mid. MAE at 1 s is 0.0132 vs 0.0121, and it is also worse at 5 s. R² of the fitted model is 0.007 / 0.005 / 0.000 at 1 / 5 / 30 s. |
+| (b) settlement Brier | Microprice equals mid. No gain. |
+| (c) virtual touch fills (4,145 test fills) vs settlement markout | Simple micro tilt: correlation −0.013, not monotone. Depth-5 micro: correlation 0.031, terciles −2.8c / −1.5c / +1.0c. OFI: correlation 0.007, terciles −2.1c / −1.4c / +0.4c. |
+| (d) selection; baseline is all test touch buys at −2.15c/$ | micro θ = 0: −0.08c, p 0.53. OFI θ = 0: +2.16c, CI [−6.9, +9.7], p 0.28. micro_d5 θ = 0: +2.89c, CI [−9.6, +12.5], p 0.30. All CIs are window-cluster bootstraps. |
 
-**Verdict.** No predictive value for mid or settlement. There is a weak, directionally consistent adverse-selection signal in (c). There is **no significant incremental positive net evidence** in (d), and it is first order only (it ignores the path effect of a skipped fill).
+**Our STEP books.** Train ≤ Dec 4, test Dec 5.
+- micro θ = 0: +4.9c vs all, CI [−6.6, +16.4], p 0.19.
+- Train-chosen θ: +1.0c, CI [−1.0, +3.0], p 0.15.
+- The phase-1 "88th percentile" figure used i.i.d. random selection and overstated significance; the cluster bootstrap replaces it.
+- The microprice check on hbt fills is underpowered: only 33 test fills.
+
+**Verdict.** No predictive value for mid or settlement. The depth-5 micro and OFI terciles in (c) point the same way, but the selection gains in (d) are not significant on either data set.
 - **No new strategy or controller change is proposed.**
-- (c) is a pre-registered hypothesis for the PMData event-level run. Every book change (not 5.5 s STEPs) and depth-weighted microprice may be sharper.
-- `microprice_ofi.py tape` runs (a)–(b) on a 1 s grid. `hbt_benchmark.py` runs (c)–(d) on the tape's own simulated maker fills.
+- It is not worth buying more data for this: section 1 gives the power arithmetic.
 
-## 5. Download budget
+## 7. Implications for the L5 program (evidence, not authorization)
 
-0 of 80 used. One probe got a 401, which is free. Nothing was purchased.
+- **Fill models.** hftbacktest RA/OBS, CLS HAZARD and CLS LOW agree with each other. CLS CAL and HIGH are optimistic on net. Replays that feed any promotion decision should report the hbt RA/OBS band next to CLS.
+- **Patience and the completion rule.** Passive maker fills at the touch are mostly adverse (through) fills. A patient completion leg is filled mainly when the price moves against the resting order. That should be priced into any completion-value rule. This report gives the measurement and does not evaluate that rule.
+- **Our size is negligible against a 653-contract touch.** Queue-jumping, improving or joining the touch has little value. Price level and timing are what decide the outcome.
 
-## 6. Next: commands once the key exists
-
-Run from `scripts/l5_btc5m_eval/event_data`. `E` = `../../../reports/evidence/pmdata_20261206`. `ROOT` = a read-only checkout of 8f2cbe6f6 (`git worktree add <dir> 8f2cbe6f6`).
+## 8. Reproduce (from `scripts/l5_btc5m_eval/event_data`; `E=../../../reports/evidence/pmdata_20261206`)
 
 ```
-python3 -I pmdata_fetch.py --probe-slug cpc-btc-updown-5m-2026-11-08-2235z --probe-date 2026-11-08   # exit 0 = key OK
-python3 -I pmdata_fetch.py --manifest $E/manifest_btc5m_20261108_14.json --cap 80
-for p in ../../../data/pmdata/l2/*/*.parquet; do t=${p/\/l2\//\/trades\/}; [ -f "$t" ] && \
-  python3 -I pmus_event_audit.py audit --l2 "$p" --trades "$t"; done > $E/audit_pmdata.txt
-python3 -I hbt_benchmark.py pmdata --controller-root $ROOT --json $E/hbt_pmdata_controller.json > $E/hbt_pmdata_controller_out.txt
-python3 -I hbt_benchmark.py pmdata --json $E/hbt_pmdata_simple.json > $E/hbt_pmdata_simple_out.txt
+PMDATA_API_KEY=proxy-injected python3 -I pmdata_fetch.py --manifest $E/manifest_btc5m_20261108_14.json --cap 80
+python3 -I pmdata_summary.py > $E/audit_summary_out.txt
+python3 -I hbt_benchmark.py pmdata --controller-root <worktree of 8f2cbe6f6> --json $E/hbt_pmdata_controller.json
+python3 -I hbt_benchmark.py pmdata --json $E/hbt_pmdata_simple.json
 python3 -I microprice_ofi.py tape --test-from 2026-11-13 --json $E/microprice_ofi_pmdata.json
 ```
 
-**After the run.**
-- Commit only the derived JSON/TXT; the raw parquet stays in `data/pmdata/`.
-- Read three numbers:
-  1. hftbacktest fills/window vs CLS CAL on PMUS books;
-  2. the tape touch hazard vs our 0.073/s;
-  3. microprice (c) and (d) on the test date.
-- When Nov 21 becomes free (around Dec 13), fetch our 11 live windows of that day. That gives the first overlay of our own orders on full books and trades.
-
-**Known limits.**
-- PMData settlement is inferred from the final book: mid ≥ 0.85 counts as Up, mid ≤ 0.15 as Down. Anything in between is AMBIGUOUS and excluded.
-- A window ending at 00:00Z needs the next day's file, which the manifest does not fetch.
-- Queue position for orders behind the touch is unknown in our STEP data, because only L1 sizes are logged.
+**Next.**
+- When Nov 21 becomes free (around Dec 13), fetch our 11 live windows of that day: about 22 downloads.
+- Then fetch Dec 3–5 (around Dec 25–27).
+- Overlay our actual orders on full books and trades. This confirms the through mechanism per order and measures our true queue position.

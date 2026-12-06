@@ -69,7 +69,7 @@ Every iterator over the downloaded set is `B.pmdata_windows('data/pmdata')`, whi
   - Book transactTime lags the trade by roughly 10–80 ms, for example a new level posted and taken at once.
   - Another 1.4% (1,676) are outside both the prevailing and the next book.
   - Both counts appear in the adapter report.
-- **Receive lag** (PMData, AWS us-east-1): p50 32 ms and p99 113 ms on OPEN rows. No negative lags and no exchange-time reversals.
+- **Receive lag** (PMData, AWS us-east-1), OPEN rows, median across windows: p50 31 ms and p99 108 ms (worst window p99 284 ms). No negative lags and no exchange-time reversals.
 - **Clean rows.** No crossed, locked, invalid or off-tick books. No trade side/intent conflicts. Intents are often `ORDER_INTENT_UNDEFINED`, so the aggressor comes from `taker_side`.
 - **Depth.** The books are deep. The median touch size is 653 contracts, and resting ladders hold 400+ contracts per level. Our orders are 0.07 contracts, so queue position at the touch is essentially at the back.
 
