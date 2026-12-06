@@ -15,8 +15,8 @@ Base: the frozen lock-and-grow set ab_set_20261205-1500z.json (sha256 a6a9a554..
     per-window loss 0.20 and taker completion at max $0.10 unchanged (no taker expansion, no capital increase);
   * LATE_EXTEND_CUTOFF_S and COMPLETION_MAX_DEPTH_TICKS are NOT set (absent = off).
 
-Run from a checkout of the PROBE build (e1ec6426c), which has the option and its arm parser:
-  cd <checkout of e1ec6426c> && python3 /home/user/kalshi-arb-bot/scripts/l5_btc5m_eval/open_offset/oo_probe_set.py \
+Run from a checkout of the PROBE build (dd840d06c), which has the option and its arm parser:
+  cd <checkout of dd840d06c> && python3 /home/user/kalshi-arb-bot/scripts/l5_btc5m_eval/open_offset/oo_probe_set.py \
       2026-12-06T22:00:00Z <anchor> [--loss 0.15] [--now ISO] [--out set.json]
 <anchor> is the lane's OWN combined lifetime figure at arm time (two-step anchor, as 2200z)."""
 import argparse, datetime as dt, hashlib, json, os, secrets, sys, tempfile
@@ -44,7 +44,7 @@ assert hashlib.sha256(open(FROZEN, "rb").read()).hexdigest() == SHA, "frozen bas
 F = json.load(open(FROZEN))
 loss = D(a.loss); D(a.anchor)
 assert D("0") < loss <= D("0.15"), "probe loss ceiling is at most 0.15; it may only tighten"
-assert hasattr(X, "open_offset_arm"), "run from a checkout of the probe build (e1ec6426c)"
+assert hasattr(X, "open_offset_arm"), "run from a checkout of the probe build (dd840d06c)"
 t0 = dt.datetime.fromisoformat(a.first_window.replace("Z", "+00:00"))
 assert t0.minute % 5 == 0 and t0.second == 0
 now = (dt.datetime.fromisoformat(a.now.replace("Z", "+00:00")) if a.now

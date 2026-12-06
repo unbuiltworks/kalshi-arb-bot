@@ -1,0 +1,4 @@
+base tree /tmp/claude-0/-home-user-kalshi-arb-bot/28b833c0-379f-504e-93f3-11b00c905c6f/scratchpad/wt-oplan-base: digest d9c8678282a69196 over 21875 decisions
+option tree, offset unset             digest d9c8678282a69196 over 21875 decisions: IDENTICAL
+option tree, offset 0                 digest d9c8678282a69196 over 21875 decisions: IDENTICAL
+option tree, offset 7 (out of range)  digest d9c8678282a69196 over 21875 decisions: IDENTICAL

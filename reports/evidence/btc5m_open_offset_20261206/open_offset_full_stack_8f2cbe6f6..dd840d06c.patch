@@ -1,0 +1,1551 @@
+From 68d9da418ae0cd39161f3a1c53ad2c1c26e70943 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 21:34:20 +0000
+Subject: [PATCH 1/6] BTC5m runner: L5_BTC5M_STEP_LOG_EVAL=YES puts action_eval
+ / no_avg_down_arm / lock_grow on the STEP line (default off, report only)
+
+8f2cbe6f6 computes these in the executor's step report but the STEP log never
+carried them, so a SHADOW evaluator's verdict was discarded and a window's arm
+could only be inferred from its slug. Unset (or any spelling but YES) the STEP
+line is built exactly as before; decisions are unchanged either way (tested in
+the 2200z campaign configuration).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_runner.py               |  27 +++++-
+ tests/test_l5_btc5m_step_log_eval.py | 133 +++++++++++++++++++++++++++
+ 2 files changed, 159 insertions(+), 1 deletion(-)
+ create mode 100644 tests/test_l5_btc5m_step_log_eval.py
+
+diff --git a/src/l5_btc5m_runner.py b/src/l5_btc5m_runner.py
+index 2e8a586f8..f603c1c49 100644
+--- a/src/l5_btc5m_runner.py
++++ b/src/l5_btc5m_runner.py
+@@ -59,6 +59,30 @@ UTC = dt.timezone.utc
+ WINDOW_S = 300.0
+ STEP_S = 5.0
+ 
++#: ---------------- STEP LOG: the executor's evaluation blocks (report only).
++#: The executor puts `action_eval`, `no_avg_down_arm` and `lock_grow` at the
++#: top level of its step report, and the STEP log below never carried them:
++#: with L5_BTC5M_ACTION_EVAL=SHADOW the evaluator ran every step and its
++#: verdict was thrown away, and a window's A/B arm could only be inferred
++#: from the slug. Exact spelling YES adds the three keys to the STEP line
++#: (each only when the executor reported it). Anything else, or unset: the
++#: STEP line is built exactly as before. It never changes a decision.
++STEP_LOG_EVAL_ENV = "L5_BTC5M_STEP_LOG_EVAL"
++STEP_LOG_EVAL_KEYS = ("action_eval", "no_avg_down_arm", "lock_grow")
++
++
++def step_log_eval_on() -> bool:
++    return (os.environ.get(STEP_LOG_EVAL_ENV) or "").strip() == "YES"
++
++
++def step_log_eval_fields(rep: Any) -> Dict[str, Any]:
++    """The extra STEP-log keys, or {} when the switch is off. Pure apart
++    from the one environment read; never raises."""
++    if not step_log_eval_on() or not isinstance(rep, Mapping):
++        return {}
++    return {k: rep[k] for k in STEP_LOG_EVAL_KEYS
++            if rep.get(k) is not None}
++
+ #: SECONDS LEFT AT WHICH THE LATE-WINDOW DECISION BLOCK IS LOGGED.
+ #:
+ #: 45 because that is exactly where the two settlement-variance
+@@ -2989,7 +3013,8 @@ class Session:
+                     #: TRAJECTORY_ADD, PAYOFF_ADD, or why it held), and the
+                     #: ceiling it was sized under. Reporting only.
+                     "sizing": rep.get("sizing_eval"),
+-                    "binding_exposure_usd": g.get("binding_exposure_usd")})
++                    "binding_exposure_usd": g.get("binding_exposure_usd"),
++                    **step_log_eval_fields(rep)})
+             self.sleep(max(0.0, min(STEP_S, stop_at - self.clock())))
+ 
+     def close(self) -> Dict[str, Any]:
+diff --git a/tests/test_l5_btc5m_step_log_eval.py b/tests/test_l5_btc5m_step_log_eval.py
+new file mode 100644
+index 000000000..3c313914c
+--- /dev/null
++++ b/tests/test_l5_btc5m_step_log_eval.py
+@@ -0,0 +1,133 @@
++"""L5_BTC5M_STEP_LOG_EVAL: the executor's evaluation blocks on the STEP line.
++
++Report only. With the switch unset (or any spelling but YES) the STEP line is
++built exactly as before. With YES it carries `action_eval`,
++`no_avg_down_arm` and `lock_grow` when the executor reported them, and the
++decisions -- what was placed, cancelled and filled -- are the same.
++"""
++from __future__ import annotations
++
++import inspect
++
++import pytest
++
++from src import l5_btc5m_runner as RUN
++from tests.test_l5_btc5m_runner import Rig
++
++KEYS = ("action_eval", "no_avg_down_arm", "lock_grow")
++REP = {"action": "OPEN_FAVORITE", "why": "STRADDLE_RESTING",
++       "action_eval": {"best": {"kind": "HOLD", "ev": "0"}, "top": []},
++       "no_avg_down_arm": {"mode": "ALTERNATE", "arm": "G", "on": True},
++       "lock_grow": {"mode": "YES", "arm": "B", "on": True},
++       "sizing_eval": {"payoff_sizing": {}}}
++
++
++@pytest.mark.parametrize("val", [None, "", "yes", "Yes", "1", "TRUE", "ON",
++                                 " NO ", "SHADOW"])
++def test_off_for_every_spelling_but_yes(monkeypatch, val):
++    if val is None:
++        monkeypatch.delenv(RUN.STEP_LOG_EVAL_ENV, raising=False)
++    else:
++        monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, val)
++    assert RUN.step_log_eval_on() is False
++    assert RUN.step_log_eval_fields(REP) == {}
++
++
++def test_yes_copies_exactly_the_three_blocks(monkeypatch):
++    monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, " YES ")
++    got = RUN.step_log_eval_fields(REP)
++    assert set(got) == set(KEYS)
++    for k in KEYS:
++        assert got[k] is REP[k]
++
++
++def test_absent_or_none_blocks_are_not_invented(monkeypatch):
++    monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, "YES")
++    assert RUN.step_log_eval_fields({"action_eval": None, "why": "x"}) == {}
++    assert RUN.step_log_eval_fields({"lock_grow": {"mode": "YES"}}) == {
++        "lock_grow": {"mode": "YES"}}
++
++
++@pytest.mark.parametrize("bad", [None, 3, "x", [], ()])
++def test_a_non_mapping_report_yields_nothing(monkeypatch, bad):
++    monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, "YES")
++    assert RUN.step_log_eval_fields(bad) == {}
++
++
++def test_the_helper_reads_nothing_but_its_own_switch():
++    """It may not consult the venue, the clock, or any other variable."""
++    src = inspect.getsource(RUN.step_log_eval_fields) + inspect.getsource(
++        RUN.step_log_eval_on)
++    code = "\n".join(l for l in src.splitlines()
++                     if not l.strip().startswith(('"""', "#")))
++    assert code.count("os.environ") == 1
++    for banned in ("self.", "venue", "clock", "time.", "place", "cancel"):
++        assert banned not in code.split('"""')[-1]
++
++
++def _run(tmp_path, monkeypatch, flag):
++    if flag is None:
++        monkeypatch.delenv(RUN.STEP_LOG_EVAL_ENV, raising=False)
++    else:
++        monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, flag)
++    rig = Rig(tmp_path, monkeypatch, fill_at={12.0: ("v1", "0.05")},
++              venue_kw={"fee": "0", "settle_px": "1"})
++    rig.session.run()
++    return rig
++
++
++def _strip(e):
++    return {k: v for k, v in e.items() if k not in ("utc",) + KEYS}
++
++
++def test_unset_step_lines_carry_none_of_the_keys(tmp_path, monkeypatch):
++    rig = _run(tmp_path, monkeypatch, None)
++    steps = rig.kinds("L5_BTC5M_STEP")
++    assert steps
++    assert all(not (set(KEYS) & set(s)) for s in steps)
++
++
++def test_yes_changes_no_decision(tmp_path, monkeypatch):
++    """Same scripted window with the switch off and on: the same orders are
++    placed, cancelled and filled at the same steps, and every STEP field
++    other than the three blocks is identical."""
++    off = _run(tmp_path / "off", monkeypatch, None)
++    on = _run(tmp_path / "on", monkeypatch, "YES")
++    a, b = off.kinds("L5_BTC5M_STEP"), on.kinds("L5_BTC5M_STEP")
++    assert len(a) == len(b)
++    assert [_strip(x) for x in a] == [_strip(x) for x in b]
++    assert [(m.get("side"), str(m.get("price")), str(m.get("qty")))
++            for m in off.venue.sent] == [
++        (m.get("side"), str(m.get("price")), str(m.get("qty")))
++        for m in on.venue.sent]
++
++
++def _configured(monkeypatch):
++    from src import l5_btc5m_execution as X
++    monkeypatch.setenv(X.ACTION_EVAL_ENV, "SHADOW")
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, "0")
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_ARM_ENV, "ALTERNATE")
++    monkeypatch.setenv(X.STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV, "YES")
++
++
++def test_configured_campaign_yes_logs_the_blocks_and_changes_nothing(
++        tmp_path, monkeypatch):
++    """The 2200z campaign configuration (evaluator SHADOW, guard ALTERNATE,
++    lock-and-grow YES): with the switch on, the arm and lock blocks reach
++    the STEP line (and the evaluator wherever the executor produced it);
++    every other field and every order is the same as with it off."""
++    _configured(monkeypatch)
++    off = _run(tmp_path / "off", monkeypatch, None)
++    on = _run(tmp_path / "on", monkeypatch, "YES")
++    a, b = off.kinds("L5_BTC5M_STEP"), on.kinds("L5_BTC5M_STEP")
++    assert all(not (set(KEYS) & set(s)) for s in a)
++    assert any("no_avg_down_arm" in s for s in b)
++    assert any("lock_grow" in s for s in b)
++    assert [_strip(x) for x in a] == [_strip(x) for x in b]
++    assert [(m.get("side"), str(m.get("price")), str(m.get("qty")))
++            for m in off.venue.sent] == [
++        (m.get("side"), str(m.get("price")), str(m.get("qty")))
++        for m in on.venue.sent]
++    ev = [s["action_eval"] for s in b if "action_eval" in s]
++    for e in ev:
++        assert isinstance(e, dict) and "best" in e or "error" in e or "why" in e
+-- 
+2.43.0
+
+
+From 6cb21dc6350e0f89b3b85d67e0492106e63832b5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 21:52:23 +0000
+Subject: [PATCH 2/6] BTC5m STEP_LOG_EVAL: compact action_eval (schema v1),
+ null when unreported, never raises
+
+Review fixes on 68d9da418:
+- Building the blocks can no longer raise into the trade loop: each block is
+  built under its own try/except and a failure is logged as
+  {"error": <type>}; the whole helper is contained too. The blocks are
+  converted to JSON-safe primitives so the STEP emit cannot fail on them.
+- action_eval is logged in a compact form (~1.2 KB instead of ~3.1 KB per
+  STEP): best (with chosen_for), best_guarantee and lock_growing with value
+  by source and risk; top-3 with EV and guarantee change; counts,
+  blocked_positive, hard_blocked_guarantee, fair, worst_before.
+- With YES every STEP line carries all three keys; a block the executor did
+  not report is null. With YES and L5_BTC5M_ACTION_EVAL unset nothing is
+  computed and action_eval is null (the evaluator still runs only inside
+  decide() under SHADOW), so order flow is identical either way.
+
+Tests: 27 (never-raises, JSON-safety, no mutation, compact fidelity against
+200 evaluator outputs, evaluator-on runner lines, failing compactor changes
+no STEP field or order).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_runner.py               | 139 +++++++++++++++-
+ tests/test_l5_btc5m_step_log_eval.py | 237 +++++++++++++++++++++++++--
+ 2 files changed, 357 insertions(+), 19 deletions(-)
+
+diff --git a/src/l5_btc5m_runner.py b/src/l5_btc5m_runner.py
+index f603c1c49..04c05da1a 100644
+--- a/src/l5_btc5m_runner.py
++++ b/src/l5_btc5m_runner.py
+@@ -64,24 +64,149 @@ STEP_S = 5.0
+ #: top level of its step report, and the STEP log below never carried them:
+ #: with L5_BTC5M_ACTION_EVAL=SHADOW the evaluator ran every step and its
+ #: verdict was thrown away, and a window's A/B arm could only be inferred
+-#: from the slug. Exact spelling YES adds the three keys to the STEP line
+-#: (each only when the executor reported it). Anything else, or unset: the
+-#: STEP line is built exactly as before. It never changes a decision.
++#: from the slug. Exact spelling YES adds the three keys to EVERY STEP line.
++#: Anything else, or unset: the STEP line is built exactly as before.
++#:
++#: Nothing is computed here. The evaluator runs only where it always ran,
++#: inside decide() and only with L5_BTC5M_ACTION_EVAL=SHADOW; this switch
++#: copies what the executor already reported, after the step's orders were
++#: placed. A key the executor did not report is logged as null (with YES
++#: and the evaluator off, `action_eval` is null on every line), so a line
++#: says whether the switch was on. It never changes a decision or an order,
++#: and it never raises: a block that cannot be built is logged as
++#: {"error": <exception type>}.
++#:
++#: `action_eval` is logged COMPACT (schema v1, ~1 KB instead of ~3 KB):
++#: headline figures, then `best` (the evaluator's chosen action, with
++#: chosen_for when the risk tie-break chose it), `best_guarantee` and
++#: `lock_growing` with value by source and risk, and `top` (the three best
++#: feasible actions by EV, value and guarantee change only). Decimal
++#: strings are normalised (trailing zeros dropped, at most 8 places).
++#: Candidate keys: px price, pf fill probability, src = value by source
++#: {trade, reward, rebate, cont, naive}, risk = risk if filled {d_guar,
++#: guar_after, exp_d_guar, d_es, d_var, capital, d_unm}, hard/static =
++#: hard and static blocks, cont = the continuation cell when credited.
+ STEP_LOG_EVAL_ENV = "L5_BTC5M_STEP_LOG_EVAL"
+ STEP_LOG_EVAL_KEYS = ("action_eval", "no_avg_down_arm", "lock_grow")
++STEP_LOG_EVAL_SCHEMA = 1
++_SLE_Q = Decimal("0.00000001")
++_SLE_VALUE = (("trade", "ev_trading"), ("reward", "ev_reward"),
++              ("rebate", "ev_rebate"), ("cont", "ev_continuation"),
++              ("naive", "ev_naive_at_placement_mid"))
++_SLE_RISK = (("d_guar", "d_guaranteed"), ("guar_after", "guaranteed_after"),
++             ("exp_d_guar", "expected_d_guaranteed"),
++             ("d_es", "d_expected_shortfall"), ("d_var", "d_variance"),
++             ("capital", "capital"), ("d_unm", "d_unmatched_qty"))
+ 
+ 
+ def step_log_eval_on() -> bool:
+     return (os.environ.get(STEP_LOG_EVAL_ENV) or "").strip() == "YES"
+ 
+ 
++def _sle_num(v: Any) -> Any:
++    """A decimal figure as a short plain string; anything else as text."""
++    if v is None or isinstance(v, bool):
++        return v
++    try:
++        d = Decimal(str(v))
++    except (InvalidOperation, ValueError, TypeError):
++        return str(v)
++    if not d.is_finite():
++        return str(v)
++    if d.as_tuple().exponent < -8:
++        d = d.quantize(_SLE_Q)
++    out = format(d.normalize(), "f")
++    return "0" if out in ("-0", "0") else out
++
++
++def _sle_plain(v: Any, depth: int = 0) -> Any:
++    """JSON-safe copy: str keys, str/int/float/bool/None leaves."""
++    if v is None or isinstance(v, (bool, int, float, str)):
++        return v
++    if depth > 6:
++        return str(v)
++    if isinstance(v, Mapping):
++        return {str(k): _sle_plain(x, depth + 1) for k, x in v.items()}
++    if isinstance(v, (list, tuple)):
++        return [_sle_plain(x, depth + 1) for x in v]
++    return str(v)
++
++
++def _sle_cand(c: Any, full: bool) -> Any:
++    if not isinstance(c, Mapping):
++        return _sle_plain(c)
++    out: Dict[str, Any] = {"kind": c.get("kind"), "ev": _sle_num(c.get("ev"))}
++    if c.get("kind") == "HOLD":
++        return out
++    out.update(side=c.get("side"), px=_sle_num(c.get("price")),
++               qty=_sle_num(c.get("qty")),
++               worst_after=_sle_num(c.get("worst_after")))
++    val = c.get("value") if isinstance(c.get("value"), Mapping) else {}
++    risk = (c.get("risk_if_filled")
++            if isinstance(c.get("risk_if_filled"), Mapping) else {})
++    if full:
++        out["pf"] = _sle_num(c.get("fill_prob"))
++        out["src"] = {k: _sle_num(val.get(f)) for k, f in _SLE_VALUE
++                      if f in val}
++        out["risk"] = {k: _sle_num(risk.get(f)) for k, f in _SLE_RISK
++                       if f in risk}
++        if isinstance(val.get("continuation"), Mapping):
++            out["cont"] = _sle_plain(val["continuation"])
++        if c.get("chosen_for") is not None:
++            out["chosen_for"] = str(c["chosen_for"])
++    else:
++        out["d_guar"] = _sle_num(risk.get("d_guaranteed"))
++    out["hard"] = [str(x) for x in c.get("hard_blocks") or ()]
++    out["static"] = [str(x) for x in c.get("static_blocks") or ()]
++    return out
++
++
++def compact_action_eval(a: Any) -> Any:
++    """The executor's `action_eval` summary in the compact logged form
++    (schema STEP_LOG_EVAL_SCHEMA). Pure; reads `a`, never mutates it."""
++    if not isinstance(a, Mapping):
++        return _sle_plain(a)
++    out: Dict[str, Any] = {"v": STEP_LOG_EVAL_SCHEMA}
++    for k in ("why", "error"):
++        if a.get(k) is not None:
++            out[k] = str(a[k])
++    if isinstance(a.get("fair"), Mapping):
++        out["fair"] = {str(s): _sle_num(x) for s, x in a["fair"].items()}
++    for k in ("worst_before",):
++        if k in a:
++            out[k] = _sle_num(a[k])
++    for k in ("n_candidates", "n_positive", "blocked_positive",
++              "hard_blocked_guarantee"):
++        if k in a:
++            out[k] = _sle_plain(a[k])
++    for k in ("best", "best_guarantee", "lock_growing"):
++        if k in a:
++            out[k] = (None if a[k] is None else _sle_cand(a[k], True))
++    if "top" in a:
++        out["top"] = [_sle_cand(c, False) for c in list(a["top"] or ())[:3]]
++    return out
++
++
+ def step_log_eval_fields(rep: Any) -> Dict[str, Any]:
+     """The extra STEP-log keys, or {} when the switch is off. Pure apart
+     from the one environment read; never raises."""
+-    if not step_log_eval_on() or not isinstance(rep, Mapping):
+-        return {}
+-    return {k: rep[k] for k in STEP_LOG_EVAL_KEYS
+-            if rep.get(k) is not None}
++    try:
++        if not step_log_eval_on():
++            return {}
++        src = rep if isinstance(rep, Mapping) else {}
++        out: Dict[str, Any] = {}
++        for k in STEP_LOG_EVAL_KEYS:
++            try:
++                v = src.get(k)
++                out[k] = (None if v is None else
++                          compact_action_eval(v) if k == "action_eval"
++                          else _sle_plain(v))
++            except Exception as exc:                    # noqa: BLE001
++                out[k] = {"error": type(exc).__name__}
++        return out
++    except Exception as exc:                            # noqa: BLE001
++        #: REPORTING MUST NEVER BREAK TRADING
++        return {"step_log_eval_error": type(exc).__name__}
+ 
+ #: SECONDS LEFT AT WHICH THE LATE-WINDOW DECISION BLOCK IS LOGGED.
+ #:
+diff --git a/tests/test_l5_btc5m_step_log_eval.py b/tests/test_l5_btc5m_step_log_eval.py
+index 3c313914c..abf26229c 100644
+--- a/tests/test_l5_btc5m_step_log_eval.py
++++ b/tests/test_l5_btc5m_step_log_eval.py
+@@ -1,13 +1,18 @@
+ """L5_BTC5M_STEP_LOG_EVAL: the executor's evaluation blocks on the STEP line.
+ 
+ Report only. With the switch unset (or any spelling but YES) the STEP line is
+-built exactly as before. With YES it carries `action_eval`,
+-`no_avg_down_arm` and `lock_grow` when the executor reported them, and the
+-decisions -- what was placed, cancelled and filled -- are the same.
++built exactly as before. With YES every STEP line carries `action_eval`
++(compact, schema v1), `no_avg_down_arm` and `lock_grow` -- null when the
++executor did not report one -- and the decisions -- what was placed,
++cancelled and filled -- are the same. Building the blocks never raises.
+ """
+ from __future__ import annotations
+ 
++import copy
+ import inspect
++import json
++import random
++from decimal import Decimal as D
+ 
+ import pytest
+ 
+@@ -33,25 +38,159 @@ def test_off_for_every_spelling_but_yes(monkeypatch, val):
+     assert RUN.step_log_eval_fields(REP) == {}
+ 
+ 
+-def test_yes_copies_exactly_the_three_blocks(monkeypatch):
++def test_yes_logs_the_three_blocks(monkeypatch):
+     monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, " YES ")
+     got = RUN.step_log_eval_fields(REP)
+     assert set(got) == set(KEYS)
+-    for k in KEYS:
+-        assert got[k] is REP[k]
++    assert got["no_avg_down_arm"] == REP["no_avg_down_arm"]
++    assert got["lock_grow"] == REP["lock_grow"]
++    assert got["action_eval"] == {"v": 1, "best": {"kind": "HOLD", "ev": "0"},
++                                  "top": []}
+ 
+ 
+-def test_absent_or_none_blocks_are_not_invented(monkeypatch):
++def test_absent_or_none_blocks_are_logged_null_never_invented(monkeypatch):
++    """With the switch on every line carries every key, so a line says the
++    switch was on; a block the executor did not report is null."""
+     monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, "YES")
+-    assert RUN.step_log_eval_fields({"action_eval": None, "why": "x"}) == {}
++    assert RUN.step_log_eval_fields({"action_eval": None, "why": "x"}) == {
++        k: None for k in KEYS}
+     assert RUN.step_log_eval_fields({"lock_grow": {"mode": "YES"}}) == {
++        "action_eval": None, "no_avg_down_arm": None,
+         "lock_grow": {"mode": "YES"}}
+ 
+ 
+ @pytest.mark.parametrize("bad", [None, 3, "x", [], ()])
+-def test_a_non_mapping_report_yields_nothing(monkeypatch, bad):
++def test_a_non_mapping_report_yields_nulls(monkeypatch, bad):
+     monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, "YES")
+-    assert RUN.step_log_eval_fields(bad) == {}
++    assert RUN.step_log_eval_fields(bad) == {k: None for k in KEYS}
++
++
++class _Boom(dict):
++    def get(self, *a, **k):
++        raise RuntimeError("boom")
++
++
++class _BadItems(dict):
++    def items(self):
++        raise ValueError("bad")
++
++
++def test_it_never_raises(monkeypatch):
++    monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, "YES")
++    assert RUN.step_log_eval_fields(_Boom()) == {
++        k: {"error": "RuntimeError"} for k in KEYS}
++    got = RUN.step_log_eval_fields({"action_eval": _BadItems(a=1),
++                                    "lock_grow": _BadItems(b=2)})
++    assert got["lock_grow"] == {"error": "ValueError"}
++    assert got["no_avg_down_arm"] is None
++    json.dumps(got)
++
++    def env_fails():
++        raise OSError("env")
++    monkeypatch.setattr(RUN, "step_log_eval_on", env_fails)
++    assert RUN.step_log_eval_fields(REP) == {"step_log_eval_error": "OSError"}
++
++
++def test_logged_blocks_are_json_safe_without_default(monkeypatch):
++    monkeypatch.setenv(RUN.STEP_LOG_EVAL_ENV, "YES")
++    rep = {"action_eval": {"fair": {"UP": D("0.5"), "DOWN": D("0.5")},
++                           "worst_before": D("-0.01000"),
++                           "blocked_positive": {("A", 1): 2},
++                           "best": {"kind": "MAKER", "side": "UP",
++                                    "price": D("0.40"), "ev": D("1E-12"),
++                                    "hard_blocks": ("X",)},
++                           "top": ({"kind": "MAKER", "ev": object()},)},
++           "lock_grow": {"mode": "YES", "x": {1, 2}, 3: D("Infinity")}}
++    got = RUN.step_log_eval_fields(rep)
++    json.dumps(got, sort_keys=True, allow_nan=False)
++    assert got["action_eval"]["best"]["ev"] == "0"
++    assert got["action_eval"]["best"]["px"] == "0.4"
++    assert got["action_eval"]["worst_before"] == "-0.01"
++
++
++def _evaluations(n=200, seed=7):
++    from src import l5_action_value as AV
++    rnd = random.Random(seed)
++    out = []
++    for _ in range(n):
++        bid = D(rnd.randint(5, 90)) / 100
++        ask = bid + D(rnd.randint(1, 4)) / 100
++        inv = {s: (D(rnd.randint(0, 40)) / 100, D(0)) for s in ("UP", "DOWN")}
++        inv = {s: (q, q * D(rnd.randint(10, 90)) / 100) for s, (q, _) in
++               inv.items()}
++        model = dict(AV.DEFAULT_MODEL, risk_tiebreak=rnd.random() < .3,
++                     continuation=({"%d:%s" % (m, c): {"p_complete": "0.5",
++                                                       "edge": "0.02"}
++                                    for m in range(5)
++                                    for c in ("cheap", "mid", "rich")}
++                                   if rnd.random() < .3 else None),
++                     adverse_selection=({0: "0", 1: "0.005"}
++                                        if rnd.random() < .3 else None))
++        a = AV.evaluate(inv=inv, book={"bid": str(bid), "ask": str(ask),
++                                       "bid_shares": "5", "ask_shares": "5"},
++                        working=[], t=float(rnd.randint(0, 299)),
++                        limits={"side_cap_usd": "0.30",
++                                "unmatched_cap_usd": "0.10",
++                                "window_loss_usd": "0.20"},
++                        static={"pair_cap": "0.96", "floor": "-0.02",
++                                "clip": "0.05"}, model=model)
++        #: the executor's summary, as l5_btc5m_execution builds it
++        r = {k: a.get(k) for k in (
++            "fair", "worst_before", "best", "best_guarantee",
++            "lock_growing", "hard_blocked_guarantee", "n_candidates",
++            "n_positive", "blocked_positive", "why", "error") if k in a}
++        r["top"] = list(a.get("top") or [])[:3]
++        out.append(r)
++    return out
++
++
++def _same(a, b):
++    return a is None and b is None or D(str(a)) == D(str(b))
++
++
++def test_compact_keeps_what_an_analyst_needs_and_mutates_nothing():
++    for full in _evaluations():
++        before = copy.deepcopy(full)
++        c = RUN.compact_action_eval(full)
++        assert full == before
++        assert c["v"] == 1
++        assert len(json.dumps(c, sort_keys=True)) < 2500
++        for k in ("n_candidates", "n_positive", "blocked_positive",
++                  "hard_blocked_guarantee"):
++            assert c[k] == full[k]
++        for k in ("best", "best_guarantee", "lock_growing"):
++            f, g = full.get(k), c.get(k)
++            if f is None:
++                assert g is None
++                continue
++            assert g["kind"] == f["kind"] and _same(g["ev"], f["ev"])
++            if f.get("chosen_for"):
++                assert g["chosen_for"] == f["chosen_for"]
++            if f["kind"] == "HOLD":
++                continue
++            assert g["side"] == f["side"] and _same(g["px"], f["price"])
++            assert _same(g["qty"], f["qty"])
++            assert g["hard"] == f["hard_blocks"]
++            assert g["static"] == f["static_blocks"]
++            if f["kind"] == "REDUCE":
++                continue
++            for short, long in RUN._SLE_RISK:
++                assert abs(D(g["risk"][short]) - D(
++                    f["risk_if_filled"][long])) <= D("0.00000001")
++            for short, long in RUN._SLE_VALUE:
++                assert abs(D(g["src"][short]) - D(
++                    f["value"][long])) <= D("0.00000001")
++        assert [(x["kind"], x.get("side"), x.get("px")) for x in c["top"]] == [
++            (x["kind"], x.get("side"), RUN._sle_num(x.get("price"))
++             if x["kind"] != "HOLD" else None) for x in full["top"]]
++
++
++def test_compact_is_much_smaller_than_the_summary():
++    full = _evaluations(50, seed=3)
++    a = sum(len(json.dumps(x, sort_keys=True, default=str)) for x in full)
++    b = sum(len(json.dumps(RUN.compact_action_eval(x), sort_keys=True))
++            for x in full)
++    assert b < 0.6 * a
+ 
+ 
+ def test_the_helper_reads_nothing_but_its_own_switch():
+@@ -87,6 +226,76 @@ def test_unset_step_lines_carry_none_of_the_keys(tmp_path, monkeypatch):
+     assert all(not (set(KEYS) & set(s)) for s in steps)
+ 
+ 
++def test_yes_without_the_evaluator_logs_null_and_computes_nothing(
++        tmp_path, monkeypatch):
++    """L5_BTC5M_ACTION_EVAL unset: the switch does not run the evaluator
++    (it only copies what the executor reported), so `action_eval` is null
++    on every line."""
++    from src import l5_action_value as AV
++    from src import l5_btc5m_execution as X
++    monkeypatch.delenv(X.ACTION_EVAL_ENV, raising=False)
++    calls = []
++    real = AV.evaluate
++    monkeypatch.setattr(AV, "evaluate",
++                        lambda **k: calls.append(1) or real(**k))
++    rig = _run(tmp_path, monkeypatch, "YES")
++    steps = rig.kinds("L5_BTC5M_STEP")
++    assert steps and not calls
++    assert all(s["action_eval"] is None for s in steps)
++    assert all(set(KEYS) <= set(s) for s in steps)
++
++
++def _straddle_eval(monkeypatch):
++    """The campaign switches plus the straddle entry mode, so the executor
++    runs the evaluator on every step (the rig's straddle gate then holds
++    for want of measured rates, so it places nothing)."""
++    from src import l5_btc5m_execution as X
++    _configured(monkeypatch)
++    monkeypatch.setenv(X.ENTRY_MODE_ENV, "STRADDLE")
++    monkeypatch.setenv(X.STRADDLE_PRICE_ENV, "0.08")
++
++
++def test_a_failing_block_never_reaches_trading(tmp_path, monkeypatch):
++    """The compactor blowing up on every step changes no order and no other
++    STEP field; the line names the failure instead."""
++    _straddle_eval(monkeypatch)
++    off = _run(tmp_path / "off", monkeypatch, None)
++
++    def boom(_):
++        raise ZeroDivisionError
++    monkeypatch.setattr(RUN, "compact_action_eval", boom)
++    on = _run(tmp_path / "on", monkeypatch, "YES")
++    a, b = off.kinds("L5_BTC5M_STEP"), on.kinds("L5_BTC5M_STEP")
++    assert [_strip(x) for x in a] == [_strip(x) for x in b]
++    assert [(m.get("side"), str(m.get("price")), str(m.get("qty")))
++            for m in off.venue.sent] == [
++        (m.get("side"), str(m.get("price")), str(m.get("qty")))
++        for m in on.venue.sent]
++    assert b and all(x["action_eval"] == {"error": "ZeroDivisionError"}
++                     for x in b)
++
++
++def test_the_evaluator_reaches_every_step_line_compact(tmp_path, monkeypatch):
++    """Evaluator running (straddle mode, SHADOW): every STEP line carries
++    the compact verdict; every other field is the same as with the switch
++    off."""
++    _straddle_eval(monkeypatch)
++    off = _run(tmp_path / "off", monkeypatch, None)
++    on = _run(tmp_path / "on", monkeypatch, "YES")
++    a, b = off.kinds("L5_BTC5M_STEP"), on.kinds("L5_BTC5M_STEP")
++    assert [_strip(x) for x in a] == [_strip(x) for x in b]
++    assert b and all(x["action_eval"]["v"] == 1 for x in b)
++    for x in b:
++        e = x["action_eval"]
++        assert {"best", "best_guarantee", "lock_growing", "top",
++                "hard_blocked_guarantee", "fair", "n_candidates"} <= set(e)
++        assert x["no_avg_down_arm"]["arm"] in ("G", "C")
++        assert x["lock_grow"]["on"] is True
++        line = json.dumps(x, sort_keys=True, default=str)
++        assert len(json.dumps(e, sort_keys=True)) < 2500
++        assert len(line) < 8000
++
++
+ def test_yes_changes_no_decision(tmp_path, monkeypatch):
+     """Same scripted window with the switch off and on: the same orders are
+     placed, cancelled and filled at the same steps, and every STEP field
+@@ -128,6 +337,10 @@ def test_configured_campaign_yes_logs_the_blocks_and_changes_nothing(
+             for m in off.venue.sent] == [
+         (m.get("side"), str(m.get("price")), str(m.get("qty")))
+         for m in on.venue.sent]
+-    ev = [s["action_eval"] for s in b if "action_eval" in s]
++    assert all(set(KEYS) <= set(s) for s in b)
++    #: this rig's default entry mode never reaches the evaluator, so the
++    #: blocks are null here (see the straddle tests for populated ones)
++    ev = [s["action_eval"] for s in b if s["action_eval"] is not None]
+     for e in ev:
+-        assert isinstance(e, dict) and "best" in e or "error" in e or "why" in e
++        assert e["v"] == 1 and ("best" in e or "error" in e or "why" in e)
++        json.dumps(e, allow_nan=False)
+-- 
+2.43.0
+
+
+From 6c7157c0c9cd7abf9c35617c94d5e51ee53bfded Mon Sep 17 00:00:00 2001
+From: unbuiltworks <unbuiltapp@gmail.com>
+Date: Sat, 5 Dec 2026 19:14:59 -0500
+Subject: [PATCH 3/6] Split action EV between completion and newly exposed
+ inventory (evaluation only)
+
+---
+ src/l5_action_value.py | 24 +++++++++++++++++++-----
+ 1 file changed, 19 insertions(+), 5 deletions(-)
+
+diff --git a/src/l5_action_value.py b/src/l5_action_value.py
+index aab795650..6835a4438 100644
+--- a/src/l5_action_value.py
++++ b/src/l5_action_value.py
+@@ -225,11 +225,21 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+         # unfilled branch: the order may not fill; the worst is min of both
+         w1 = min(w1, w0) if kind == "MAKER" else w1
+         o = _other(s)
+-        if (kind == "MAKER" and m.get("completion_edge") is not None
+-                and inv[s][0] < inv[o][0]):
+-            edge_ps = _d(m["completion_edge"]) or ZERO
++        # Split at the current deficit. A single buy can both complete
++        # existing inventory and open new excess on the opposite side.
++        # Completion estimates must never subsidize the excess portion.
++        completed_qty = min(q, max(ZERO, inv[o][0] - inv[s][0]))
++        excess_qty = q - completed_qty
++        opening_edge_ps = edge_ps
++        completion_edge_ps = edge_ps
++        if kind == "MAKER" and m.get("completion_edge") is not None:
++            completion_edge_ps = _d(m["completion_edge"]) or ZERO
++        if completed_qty > ZERO and q > ZERO:
++            edge_ps = (completed_qty * completion_edge_ps
++                       + excess_qty * opening_edge_ps) / q
+         #: ---- EXPECTED PROFIT, by source (P(fill)-weighted, $) ----------
+-        ev_trade = pf * q * (edge_ps - fee_ps)
++        ev_trade = pf * (completed_qty * completion_edge_ps
++                         + excess_qty * opening_edge_ps - q * fee_ps)
+         ev_rew = pf * q * rew[s]
+         ev_reb = pf * q * reb[s] if kind == "MAKER" else ZERO
+         #: the naive standalone figure: placement-time fair minus price.
+@@ -237,7 +247,7 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+         ev_naive = pf * q * (fair[s] - px - fee_ps)
+         #: sequence: the excess this buy adds may later be completed; only a
+         #: MEASURED completion probability and edge are credited
+-        add_x = max(ZERO, inv[s][0] + q - max(inv[s][0], inv[o][0]))
++        add_x = excess_qty
+         cls = "cheap" if px < D("0.4") else ("rich" if px > D("0.6")
+                                               else "mid")
+         cc = cont.get("%d:%s" % (minute, cls)) if add_x > 0 else None
+@@ -255,6 +265,10 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+              "lock_growing": bool(w1 > w0 and w1 >= ZERO),
+              "value": {
+                  "ev_trading": str(ev_trade), "ev_reward": str(ev_rew),
++                 "completed_qty": str(completed_qty),
++                 "new_excess_qty": str(excess_qty),
++                 "completion_edge_per_share": str(completion_edge_ps),
++                 "opening_edge_per_share": str(opening_edge_ps),
+                  "ev_rebate": str(ev_reb), "ev_continuation": str(ev_cont),
+                  "ev_total": str(ev), "ev_naive_at_placement_mid":
+                      str(ev_naive),
+-- 
+2.43.0
+
+
+From be0bab36b533b832a28383eb3ba1ca758784b116 Mon Sep 17 00:00:00 2001
+From: unbuiltworks <unbuiltapp@gmail.com>
+Date: Sat, 5 Dec 2026 19:15:31 -0500
+Subject: [PATCH 4/6] Add regression cases for completion-to-excess EV
+ transitions
+
+---
+ tests/test_l5_action_value_split_inventory.py | 59 +++++++++++++++++++
+ 1 file changed, 59 insertions(+)
+ create mode 100644 tests/test_l5_action_value_split_inventory.py
+
+diff --git a/tests/test_l5_action_value_split_inventory.py b/tests/test_l5_action_value_split_inventory.py
+new file mode 100644
+index 000000000..97aecb126
+--- /dev/null
++++ b/tests/test_l5_action_value_split_inventory.py
+@@ -0,0 +1,59 @@
++"""Regression: one fill may complete inventory AND create new excess.
++
++Evaluation only. No controller decisions, order submission or venue access.
++"""
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_action_value as AV
++
++
++@pytest.mark.parametrize("completion_edge,opening_edge", [
++    ("0.02", "-0.03"), ("-0.024", "0.01"), ("0.02", "0.02"),
++])
++def test_mixed_order_is_valued_by_inventory_role(completion_edge, opening_edge):
++    held = {AV.UP: (D("0.05"), D("0.025")),
++            AV.DOWN: (D("0"), D("0"))}
++    result = AV.evaluate(
++        inv=held, book={"bid": "0.48", "ask": "0.50",
++                       "bid_shares": "50", "ask_shares": "50"},
++        working=[], t=30.0, limits={},
++        model={"qty_grid": ["0.02", "0.05", "0.10"],
++               "maker_depths": [0], "fill_prob": {0: "0.5"},
++               "maker_edge": {0: opening_edge},
++               "completion_edge": completion_edge,
++               "continuation": {"0:mid": {"p_complete": "0.5",
++                                          "edge": "0.01"}}}, top=100)
++    candidates = [c for c in result["top"] if c["kind"] == "MAKER"
++                  and c["side"] == AV.DOWN and D(c["price"]) == D("0.50")]
++    assert len(candidates) == 3
++    for c in candidates:
++        q = D(c["qty"])
++        completed = min(q, D("0.05"))
++        excess = q - completed
++        v = c["value"]
++        assert D(v["completed_qty"]) == completed
++        assert D(v["new_excess_qty"]) == excess
++        assert D(v["ev_trading"]) == D("0.5") * (
++            completed * D(completion_edge) + excess * D(opening_edge))
++        assert D(v["ev_continuation"]) == (
++            D("0.5") * excess * D("0.5") * D("0.01"))
++        assert D(v["ev_total"]) == D(v["ev_trading"]) + D(v["ev_continuation"])
++
++
++def test_positive_completion_edge_does_not_subsidize_an_unprofitable_flip():
++    held = {AV.UP: (D("0.05"), D("0.025")),
++            AV.DOWN: (D("0"), D("0"))}
++    result = AV.evaluate(
++        inv=held, book={"bid": "0.48", "ask": "0.50",
++                       "bid_shares": "50", "ask_shares": "50"},
++        working=[], t=30.0, limits={},
++        model={"qty_grid": ["0.05", "0.10"], "maker_depths": [0],
++               "fill_prob": {0: "0.5"}, "maker_edge": {0: "-0.03"},
++               "completion_edge": "0.02"}, top=100)
++    makers = [c for c in result["top"] if c["kind"] == "MAKER"
++              and c["side"] == AV.DOWN and D(c["price"]) == D("0.50")]
++    by_qty = {D(c["qty"]): D(c["ev"]) for c in makers}
++    assert by_qty[D("0.05")] == D("0.0005")
++    assert by_qty[D("0.10")] == D("-0.00025")
+-- 
+2.43.0
+
+
+From e1ec6426cc7ed534cc36b570ec3004752f56e023 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 01:01:38 +0000
+Subject: [PATCH 5/6] BTC5m: default-off opening-leg offset probe
+ (L5_BTC5M_STRADDLE_OPEN_OFFSET_TICKS, ARM=ALTERNATE)
+
+k in 1..3 rests OPENING legs (no inventory on either side yet in the
+window) k ticks below each side's own bid, post-only, from the same
+dollar clip; never above the book rung it replaces. Extensions,
+completions, recovery, guards, lock, caps and taker permission are
+untouched: once any inventory exists the option does nothing.
+Unset, 0, unreadable or out of range is 0 and byte-identical.
+ARM=ALTERNATE applies k only in odd 5-minute windows (NO_AVG_DOWN_ARM
+pattern; unparseable slug -> control). The executor report and the
+STEP line carry open_offset_arm {mode, arm, ticks, ticks_applied, flat}
+only when the option is configured.
+
+Measurement probe only: entry EV unproven.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_controller.py         |  49 ++++
+ src/l5_btc5m_execution.py          |  57 ++++
+ src/l5_btc5m_runner.py             |   7 +
+ tests/test_l5_btc5m_open_offset.py | 402 +++++++++++++++++++++++++++++
+ 4 files changed, 515 insertions(+)
+ create mode 100644 tests/test_l5_btc5m_open_offset.py
+
+diff --git a/src/l5_btc5m_controller.py b/src/l5_btc5m_controller.py
+index ed3b2b654..d17546907 100644
+--- a/src/l5_btc5m_controller.py
++++ b/src/l5_btc5m_controller.py
+@@ -832,6 +832,17 @@ class Params:
+     #: completion_depth_grid.py). It ONLY REMOVES buys; it never adds,
+     #: enlarges or reprices one. Unreadable or negative -> 0 (strictest).
+     straddle_completion_max_depth_ticks: Optional[int] = None
++    #: OPENING-LEG OFFSET, A MEASUREMENT PROBE (2026-12-06). DEFAULT 0 =
++    #: OFF, which leaves every decision and the report byte-identical.
++    #: k in 1..3: while the window holds NO inventory on EITHER side (both
++    #: legs are opening legs), each book-relative leg rests k ticks below
++    #: that side's own bid instead of at its book rung -- never above the
++    #: rung it replaces, so never above the bid, post-only as before, and
++    #: sized from the same dollar clip. Once any inventory exists every
++    #: leg is an extension or a completion and this does nothing: it never
++    #: touches extensions, completions, recovery, the guards, the lock,
++    #: any cap or taker permission. Anything outside 0..3 is 0.
++    straddle_open_offset_ticks: int = 0
+     #: DYNAMIC ACTION EVALUATION, EVALUATION ONLY (2026-12-05). DEFAULT
+     #: OFF: False leaves every decision and the report byte-identical. True
+     #: adds `evaluation["action_eval"]`: every executable action now (hold,
+@@ -1905,6 +1916,29 @@ def _book_rung(side, bid, ask, params, tick):
+     return px
+ 
+ 
++def _open_offset_ticks(params) -> int:
++    """`Params.straddle_open_offset_ticks` as 0..3; anything else is 0."""
++    k = getattr(params, "straddle_open_offset_ticks", 0)
++    if isinstance(k, bool) or not isinstance(k, int) or not 0 <= k <= 3:
++        return 0
++    return k
++
++
++def _open_offset_rung(side, rung, bid, ask, k, tick):
++    """An OPENING leg's price: k ticks below this side's own bid, and never
++    above `rung` (the price it replaces). None stays None: an opening leg
++    the book could not make is not made deeper either."""
++    if rung is None or k <= 0:
++        return rung
++    own_bid = bid if side == UP else ONE - ask
++    px = _floor_to(own_bid - k * tick, tick)
++    if px > rung:
++        px = rung
++    if not (PRICE_MIN <= px <= PRICE_MAX) or px <= ZERO:
++        return None
++    return px
++
++
+ def _rank_inventory(*, inv, rest, deficient, deficit, bid, ask, age,
+                     ceiling, params, tick, room, t):
+     """ONE comparison over every executable alternative, via the existing
+@@ -2646,6 +2680,9 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
+         _pair_block: Dict[str, bool] = {s_: False for s_ in SIDES}
+         _pair_plan: Dict[str, Any] = {"action": None}
+         _bk, _bk_why = {}, None
++        _oo_k = _open_offset_ticks(params)
++        _oo_rep: Dict[str, Any] = {"ticks": _oo_k, "flat": False,
++                                   "applied": False, "ticks_applied": 0}
+         if _bookrel:
+             if not params.straddle_fill_model_measured:
+                 #: THE HONEST REFUSAL. The gate's three rates were
+@@ -2658,6 +2695,17 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
+             else:
+                 for s_ in SIDES:
+                     _bk[s_] = _book_rung(s_, bid, ask, params, tick)
++                if _oo_k and inv[UP][0] == ZERO and inv[DOWN][0] == ZERO:
++                    _oo_rep.update(flat=True, touch={
++                        s_: (None if _bk[s_] is None else str(_bk[s_]))
++                        for s_ in SIDES})
++                    for s_ in SIDES:
++                        _bk[s_] = _open_offset_rung(s_, _bk[s_], bid, ask,
++                                                    _oo_k, tick)
++                    _oo_rep.update(applied=True, ticks_applied=_oo_k,
++                                   rung={s_: (None if _bk[s_] is None
++                                              else str(_bk[s_]))
++                                         for s_ in SIDES})
+                 _pc_cap = _dec(params.straddle_max_completed_pair_cost) \
+                     or ZERO
+                 if _pc_cap > ZERO and inv[UP][0] != inv[DOWN][0] \
+@@ -3679,6 +3727,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
+                 **({"action_eval": _aev} if _aev is not None else {}),
+                 **({"completion_depth_cap": dict(_cdc)}
+                    if _cdc.get("on") else {}),
++                **({"open_offset": dict(_oo_rep)} if _oo_k else {}),
+                 "position_economics": dict(_position),
+                 "pacing": dict(_pacing),
+                 "pair_completion": dict(_pair_plan),
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index a23c3757e..83d66336d 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -1182,6 +1182,44 @@ def no_avg_down_arm(market: Any) -> Dict[str, Any]:
+             "tol": str(tol), "window_index": idx}
+ 
+ 
++STRADDLE_OPEN_OFFSET_TICKS_ENV = "L5_BTC5M_STRADDLE_OPEN_OFFSET_TICKS"
++STRADDLE_OPEN_OFFSET_ARM_ENV = "L5_BTC5M_STRADDLE_OPEN_OFFSET_ARM"
++
++
++def straddle_open_offset_ticks() -> int:
++    """`Params.straddle_open_offset_ticks`: exactly one of "0".."3".
++    Unset, empty, unreadable or out of range is 0 (off)."""
++    raw = (os.environ.get(STRADDLE_OPEN_OFFSET_TICKS_ENV) or "").strip()
++    if raw in ("0", "1", "2", "3"):
++        return int(raw)
++    return 0
++
++
++def open_offset_arm(market: Any) -> Dict[str, Any]:
++    """PRE-REGISTERED A/B ASSIGNMENT for the opening-leg offset probe.
++
++    Only when the offset is configured (L5_BTC5M_STRADDLE_OPEN_OFFSET_TICKS
++    in 1..3). With L5_BTC5M_STRADDLE_OPEN_OFFSET_ARM exactly ALTERNATE the
++    arm is a pure function of the window in the market slug, like
++    `no_avg_down_arm`: 5-minute window index since 00:00Z, odd -> T (offset
++    ON), even -> C (control, opening legs at the book rung). An unparseable
++    slug is arm C: the probe can only ever fall back to the unchanged live
++    rule. Without ALTERNATE a configured offset is on in every window."""
++    k = straddle_open_offset_ticks()
++    if k == 0:
++        return {"mode": "OFF", "arm": None, "on": False, "ticks": 0}
++    mode = (os.environ.get(STRADDLE_OPEN_OFFSET_ARM_ENV) or "").strip()
++    if mode != "ALTERNATE":
++        return {"mode": "ON", "arm": "T", "on": True, "ticks": k}
++    idx = _slug_window_index(market)
++    if idx is None:
++        return {"mode": "ALTERNATE", "arm": "C", "on": False, "ticks": k,
++                "why": "SLUG_UNPARSEABLE"}
++    on = idx % 2 == 1
++    return {"mode": "ALTERNATE", "arm": "T" if on else "C", "on": on,
++            "ticks": k, "window_index": idx}
++
++
+ def lock_grow_arm(market: Any) -> Dict[str, Any]:
+     """PRE-REGISTERED A/B ASSIGNMENT for the lock-and-grow experiment.
+ 
+@@ -3910,6 +3948,8 @@ class Btc5mExecutor:
+                         action_eval=action_eval_on(),
+                         straddle_completion_max_depth_ticks=(
+                             straddle_completion_max_depth_ticks()),
++                        straddle_open_offset_ticks=(
++                            straddle_open_offset_ticks()),
+                         straddle_stop_adding_below_cost=(
+                             straddle_stop_adding_below_cost(
+                                 self.params.straddle_stop_adding_below_cost)),
+@@ -4184,6 +4224,14 @@ class Btc5mExecutor:
+                     vars(_params), straddle_no_avg_down_tol=None))
+             if _nv["mode"] != "OFF":
+                 report["no_avg_down_arm"] = dict(_nv)
++            #: OPENING-OFFSET PROBE: likewise decided by the window alone;
++            #: the control arm runs with the offset at 0.
++            _oo = open_offset_arm(market)
++            if _oo["mode"] == "ALTERNATE" and not _oo["on"]:
++                _params = type(_params)(**dict(
++                    vars(_params), straddle_open_offset_ticks=0))
++            if _oo["mode"] != "OFF":
++                report["open_offset_arm"] = dict(_oo, ticks_applied=0)
+             if _lg["mode"] != "OFF":
+                 report["lock_grow"] = dict(
+                     _lg, min_usd=str(_params.straddle_trajectory_lock_min_usd),
+@@ -4247,6 +4295,15 @@ class Btc5mExecutor:
+                                 for k, v in ((decision.get("evaluation") or {})
+                                              .get("hedge") or {}).items()}
+         _se = decision.get("evaluation") or {}
++        if isinstance(report.get("open_offset_arm"), dict):
++            #: the offset ACTUALLY applied this step: k only while the
++            #: window is flat on both sides in the treatment arm, else 0
++            _ooe = _se.get("open_offset") if isinstance(_se, Mapping) \
++                else None
++            if isinstance(_ooe, Mapping):
++                report["open_offset_arm"]["ticks_applied"] = \
++                    _ooe.get("ticks_applied", 0)
++                report["open_offset_arm"]["flat"] = _ooe.get("flat")
+         if isinstance(_se, Mapping) and "recovery" in _se:
+             #: present only when the opt-in recovery is on
+             report["recovery_eval"] = _se.get("recovery")
+diff --git a/src/l5_btc5m_runner.py b/src/l5_btc5m_runner.py
+index 04c05da1a..57bbd5e38 100644
+--- a/src/l5_btc5m_runner.py
++++ b/src/l5_btc5m_runner.py
+@@ -3139,6 +3139,13 @@ class Session:
+                     #: ceiling it was sized under. Reporting only.
+                     "sizing": rep.get("sizing_eval"),
+                     "binding_exposure_usd": g.get("binding_exposure_usd"),
++                    #: OPENING-OFFSET PROBE: the window's arm and the offset
++                    #: applied this step. Absent unless the probe is
++                    #: configured, so an unset build logs byte-identically.
++                    **({"open_offset_arm": _sle_plain(
++                        rep.get("open_offset_arm"))}
++                       if isinstance(rep.get("open_offset_arm"), Mapping)
++                       else {}),
+                     **step_log_eval_fields(rep)})
+             self.sleep(max(0.0, min(STEP_S, stop_at - self.clock())))
+ 
+diff --git a/tests/test_l5_btc5m_open_offset.py b/tests/test_l5_btc5m_open_offset.py
+new file mode 100644
+index 000000000..591a254b7
+--- /dev/null
++++ b/tests/test_l5_btc5m_open_offset.py
+@@ -0,0 +1,402 @@
++"""L5_BTC5M_STRADDLE_OPEN_OFFSET_TICKS: opening legs k ticks below the bid.
++
++A MEASUREMENT PROBE, default off. k in 1..3 moves ONLY opening legs -- book-
++relative straddle legs placed while the window holds no inventory on either
++side -- to k ticks below that side's own bid, post-only, from the same
++dollar clip. Unset, empty, 0, unreadable or out of range is 0 and changes
++nothing. L5_BTC5M_STRADDLE_OPEN_OFFSET_ARM=ALTERNATE applies it only in odd
++5-minute windows (the NO_AVG_DOWN_ARM pattern) and the STEP report carries
++the arm and the offset actually applied.
++"""
++from __future__ import annotations
++
++import json
++import random
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_btc5m_controller as C
++from src import l5_btc5m_execution as X
++from tests.test_l5_btc5m_execution import (   # noqa: F401
++    armed, clean_env)
++from tests.test_l5_btc5m_one_sided_control import live_params
++
++TICK = D("0.01")
++R2 = dict(straddle_unified_sizing=True, straddle_trajectory_dip_usd=D("0.02"),
++          straddle_trajectory_lock_preserve=True,
++          straddle_trajectory_lock_min_usd=D("0.01"),
++          straddle_max_completed_pair_cost=D("0.96"))
++
++
++@pytest.fixture(autouse=True)
++def controller_on(clean_env, monkeypatch):
++    """After the executor module's env scrub: `decide` needs the switch."""
++    monkeypatch.setenv(C.CONTROLLER_ENV, "ON")
++
++
++def canon(o):
++    return json.dumps(o, sort_keys=True, default=str)
++
++
++def run(state, **kw):
++    return C.decide(params=live_params(**dict(R2, **kw)), **state)
++
++
++def inv(up=("0", "0"), down=("0", "0")):
++    return {"UP": {"qty": up[0], "cost": up[1]},
++            "DOWN": {"qty": down[0], "cost": down[1]}}
++
++
++def leg(side, price, qty, age=5.0, oid=None):
++    return {"id": oid or "%s-%s" % (side, price), "side": side,
++            "price": D(price), "qty": D(qty), "age_s": age,
++            "reason": "STRADDLE_LEG", "intent": "BUY"}
++
++
++def legs(res, side=None):
++    return [o for o in res["orders"] if o.get("op", "PLACE") == "PLACE"
++            and o.get("reason") == "STRADDLE_LEG"
++            and (side is None or o["side"] == side)]
++
++
++def states(seed=7, n=600, flat=None):
++    """Random book/inventory/resting states inside the live envelope."""
++    rng = random.Random(seed)
++    out = []
++    for _ in range(n):
++        bid = D(rng.randint(1, 97)) / 100
++        ask = bid + D(rng.choice((1, 1, 1, 2, 3))) / 100
++        if ask > D("0.99"):
++            continue
++        is_flat = rng.random() < 0.5 if flat is None else flat
++        if is_flat:
++            iv = inv()
++        else:
++            qu = D(rng.choice((0, 0, 5, 10, 20))) / 100
++            qd = D(rng.choice((0, 5, 10, 20))) / 100
++            if qu == 0 and qd == 0:
++                qd = D("0.10")
++            iv = inv((str(qu), str((qu * bid).quantize(D("0.0001")))),
++                     (str(qd), str((qd * (1 - ask)).quantize(D("0.0001")))))
++        rest = []
++        if rng.random() < 0.4:
++            side = rng.choice(("UP", "DOWN"))
++            own = bid if side == "UP" else 1 - ask
++            px = own - D(rng.choice((0, 1, 2, 3))) / 100
++            if px >= D("0.01"):
++                rest.append(leg(side, str(px), "0.10",
++                                age=rng.choice((5.0, 60.0, 250.0))))
++        out.append(dict(book={"bid": bid, "ask": ask, "age_s": 0.1},
++                        t_in_window_s=float(rng.randint(5, 290)),
++                        inventory=iv, resting=rest, p_up=None,
++                        p_source="VENUE_INDEX", p_age_s=1.0))
++    return out
++
++
++# ------------------------------------------------------------- 1. parsing
++
++@pytest.mark.parametrize("raw,exp", [
++    (None, 0), ("", 0), ("  ", 0), ("0", 0), ("1", 1), ("2", 2), ("3", 3),
++    (" 2 ", 2), ("4", 0), ("-1", 0), ("2.0", 0), ("02", 0), ("two", 0),
++    ("+2", 0), ("1e0", 0), ("９", 0)])
++def test_env_reader_accepts_only_0_to_3(monkeypatch, raw, exp):
++    if raw is None:
++        monkeypatch.delenv(X.STRADDLE_OPEN_OFFSET_TICKS_ENV, raising=False)
++    else:
++        monkeypatch.setenv(X.STRADDLE_OPEN_OFFSET_TICKS_ENV, raw)
++    assert X.straddle_open_offset_ticks() == exp
++
++
++@pytest.mark.parametrize("bad", [True, False, -1, 4, 7, 2.0, "2", None,
++                                 D("2")])
++def test_a_params_value_outside_0_to_3_is_0(bad):
++    p = live_params(straddle_open_offset_ticks=bad)
++    assert C._open_offset_ticks(p) == 0
++
++
++def test_default_param_is_off():
++    assert C.Params().straddle_open_offset_ticks == 0
++
++
++def test_effective_params_carry_the_env_value(monkeypatch, tmp_path):
++    from tests.test_l5_btc5m_execution import Rig
++    monkeypatch.setenv(X.ENTRY_MODE_ENV, "STRADDLE")
++    for raw, exp in ((None, 0), ("2", 2), ("9", 0)):
++        if raw is None:
++            monkeypatch.delenv(X.STRADDLE_OPEN_OFFSET_TICKS_ENV,
++                               raising=False)
++        else:
++            monkeypatch.setenv(X.STRADDLE_OPEN_OFFSET_TICKS_ENV, raw)
++        ex = Rig(tmp_path / str(raw)).ex
++        assert ex.effective_params().straddle_open_offset_ticks == exp
++
++
++# ---------------------------------------------------------------- 2. arms
++
++def test_arm_is_off_unless_the_offset_is_configured(monkeypatch):
++    monkeypatch.setenv(X.STRADDLE_OPEN_OFFSET_ARM_ENV, "ALTERNATE")
++    for raw in (None, "", "0", "5", "x"):
++        if raw is None:
++            monkeypatch.delenv(X.STRADDLE_OPEN_OFFSET_TICKS_ENV,
++                               raising=False)
++        else:
++            monkeypatch.setenv(X.STRADDLE_OPEN_OFFSET_TICKS_ENV, raw)
++        assert X.open_offset_arm("cpc-btc-updown-5m-2026-12-06-1505z") == {
++            "mode": "OFF", "arm": None, "on": False, "ticks": 0}
++
++
++def test_arm_alternates_by_window_and_falls_back_to_control(monkeypatch):
++    monkeypatch.setenv(X.STRADDLE_OPEN_OFFSET_TICKS_ENV, "2")
++    monkeypatch.delenv(X.STRADDLE_OPEN_OFFSET_ARM_ENV, raising=False)
++    base = "cpc-btc-updown-5m-2026-12-06-"
++    assert X.open_offset_arm(base + "1500z") == {
++        "mode": "ON", "arm": "T", "on": True, "ticks": 2}
++    for v in ("alternate", "YES", "ALTERNATE ", " ALTERNATE"):
++        monkeypatch.setenv(X.STRADDLE_OPEN_OFFSET_ARM_ENV, v)
++        exp = v.strip() == "ALTERNATE"
++        assert (X.open_offset_arm(base + "1500z")["mode"]
++                == "ALTERNATE") is exp
++    monkeypatch.setenv(X.STRADDLE_OPEN_OFFSET_ARM_ENV, "ALTERNATE")
++    got = [X.open_offset_arm(base + hhmm + "z")
++           for hhmm in ("1500", "1505", "1510", "1515", "2355")]
++    assert [g["arm"] for g in got] == ["C", "T", "C", "T", "T"]
++    assert [g["window_index"] for g in got] == [180, 181, 182, 183, 287]
++    assert all(g["ticks"] == 2 for g in got)
++    bad = X.open_offset_arm("not-a-slug")
++    assert bad["arm"] == "C" and bad["on"] is False \
++        and bad["why"] == "SLUG_UNPARSEABLE"
++    #: the same parity as the no-averaging-down arm: T windows are G windows
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_TOL_ENV, "0")
++    monkeypatch.setenv(X.STRADDLE_NO_AVG_DOWN_ARM_ENV, "ALTERNATE")
++    for hhmm in ("1500", "1505", "2200", "2205"):
++        m = base + hhmm + "z"
++        assert X.open_offset_arm(m)["on"] == X.no_avg_down_arm(m)["on"]
++
++
++# --------------------------------------------- 3. off is byte-identical
++
++@pytest.mark.parametrize("off", [0, 7, -2, True, "2"])
++def test_off_or_invalid_is_byte_identical_to_the_default(off):
++    for s in states(seed=11, n=400):
++        assert canon(run(s, straddle_open_offset_ticks=off)) \
++            == canon(run(s)), s
++
++
++def test_off_report_carries_no_new_key():
++    for s in states(seed=12, n=100, flat=True):
++        assert "open_offset" not in run(s)["evaluation"]
++
++
++# ------------------------------------------- 4. only opening legs move
++
++@pytest.mark.parametrize("k", [1, 2, 3])
++def test_in_position_every_decision_is_identical(k):
++    """Any inventory on either side: extensions, completions, recovery,
++    guards, the lock and every cap see exactly the k=0 decision; only the
++    reporting key differs."""
++    n = 0
++    for s in states(seed=13, n=600, flat=False):
++        a, b = run(s), run(s, straddle_open_offset_ticks=k)
++        rep = b["evaluation"].pop("open_offset")
++        assert rep["applied"] is False and rep["ticks_applied"] == 0
++        assert canon(a) == canon(b), s
++        n += 1
++    assert n > 400
++
++
++def test_in_position_with_the_guard_and_evaluator_is_identical():
++    kw = dict(straddle_no_avg_down_tol=D("0"), action_eval=True)
++    for s in states(seed=14, n=120, flat=False):
++        s = dict(s, last_fill_px={"UP": s["book"]["bid"]})
++        a = run(s, **kw)
++        b = run(s, straddle_open_offset_ticks=2, **kw)
++        b["evaluation"].pop("open_offset")
++        assert canon(a) == canon(b)
++
++
++@pytest.mark.parametrize("k", [1, 2, 3])
++def test_flat_opening_legs_rest_k_ticks_below_and_never_above_the_bid(k):
++    moved = 0
++    for s in states(seed=15, n=600, flat=True):
++        a, b = run(s), run(s, straddle_open_offset_ticks=k)
++        bid, ask = s["book"]["bid"], s["book"]["ask"]
++        rep = b["evaluation"]["open_offset"]
++        assert rep["flat"] is True and rep["ticks_applied"] == k
++        for o in legs(b):
++            own = bid if o["side"] == "UP" else 1 - ask
++            assert o["price"] <= own - k * TICK
++            assert o["price"] < own
++            assert o["post_only"] is True
++            #: same dollar clip: notional never above it
++            assert o["qty"] * o["price"] <= D("0.05")
++        pa = {o["side"]: o["price"] for o in legs(a)}
++        pb = {o["side"]: o["price"] for o in legs(b)}
++        for side in pb:
++            if side in pa:
++                assert pb[side] == pa[side] - k * TICK
++                moved += 1
++        #: the offset can REMOVE an opening leg (an unmakeable deep price),
++        #: never add one
++        assert set(pb) <= set(pa) or not pa
++        assert len(legs(b)) <= max(len(legs(a)), 2)
++    assert moved > 100
++
++
++def test_a_worked_flat_example():
++    s = dict(book={"bid": D("0.48"), "ask": D("0.50"), "age_s": 0.1},
++             t_in_window_s=30.0, inventory=inv(), resting=[], p_up=None,
++             p_source="VENUE_INDEX", p_age_s=1.0)
++    a, b = run(s), run(s, straddle_open_offset_ticks=2)
++    assert {(o["side"], o["price"]) for o in legs(a)} == {
++        ("UP", D("0.48")), ("DOWN", D("0.50"))}
++    assert {(o["side"], o["price"]) for o in legs(b)} == {
++        ("UP", D("0.46")), ("DOWN", D("0.48"))}
++    assert b["evaluation"]["open_offset"] == {
++        "ticks": 2, "flat": True, "applied": True, "ticks_applied": 2,
++        "touch": {"UP": "0.48", "DOWN": "0.50"},
++        "rung": {"UP": "0.46", "DOWN": "0.48"}}
++
++
++def test_one_sided_inventory_leaves_the_completion_at_its_k0_price():
++    """UP held, DOWN empty: the DOWN leg is a COMPLETION, not an opening
++    leg, so it is exactly where it is with k=0."""
++    s = dict(book={"bid": D("0.48"), "ask": D("0.50"), "age_s": 0.1},
++             t_in_window_s=60.0, inventory=inv(("0.10", "0.046")),
++             resting=[], p_up=None, p_source="VENUE_INDEX", p_age_s=1.0)
++    a, b = run(s), run(s, straddle_open_offset_ticks=3)
++    b["evaluation"].pop("open_offset")
++    assert canon(a) == canon(b)
++
++
++def test_an_offset_below_the_price_floor_withholds_the_leg():
++    s = dict(book={"bid": D("0.02"), "ask": D("0.03"), "age_s": 0.1},
++             t_in_window_s=30.0, inventory=inv(), resting=[], p_up=None,
++             p_source="VENUE_INDEX", p_age_s=1.0)
++    b = run(s, straddle_open_offset_ticks=2)
++    assert b["evaluation"]["open_offset"]["rung"]["UP"] is None
++    assert not legs(b, "UP")
++
++
++def test_a_touch_leg_resting_while_flat_is_requoted_down():
++    """A leg at the touch with k=2 now sits 2 ticks above its target: the
++    requote rule (price above target) cancels it, the same rule that
++    cancels any leg left above its target."""
++    s = dict(book={"bid": D("0.48"), "ask": D("0.50"), "age_s": 0.1},
++             t_in_window_s=30.0, inventory=inv(),
++             resting=[leg("UP", "0.48", "0.10", oid="u1")], p_up=None,
++             p_source="VENUE_INDEX", p_age_s=1.0)
++    a, b = run(s), run(s, straddle_open_offset_ticks=2)
++    cx = lambda r: [o for o in r["orders"] if o.get("op") == "CANCEL"]
++    assert not cx(a)
++    assert [o.get("id") or o.get("order_id") for o in cx(b)] == ["u1"]
++
++
++@pytest.mark.parametrize("k", [1, 2, 3])
++def test_caps_and_limits_in_the_report_are_unchanged(k):
++    """Nothing the offset touches is a cap: the side, unmatched, window-loss,
++    exposure and pair limits the step reports are the k=0 values."""
++    for s in states(seed=16, n=200, flat=True):
++        a, b = run(s), run(s, straddle_open_offset_ticks=k)
++        ea, eb = a["evaluation"], b["evaluation"]
++        assert ea["entry"].get("cap_usd") == eb["entry"].get("cap_usd")
++        assert ea["book_relative"]["pair_ceiling"] \
++            == eb["book_relative"]["pair_ceiling"]
++        assert ea.get("completion_reserve", {}).get("ceiling") \
++            == eb.get("completion_reserve", {}).get("ceiling")
++    p0, p2 = live_params(**R2), live_params(**dict(
++        R2, straddle_open_offset_ticks=k))
++    for f in ("clip_usd", "max_exposure_usd", "straddle_max_side_usd",
++              "straddle_max_unmatched_usd", "straddle_max_window_loss_usd",
++              "straddle_pair_ceiling", "straddle_max_completed_pair_cost",
++              "taker_allowed", "completion_cross_enabled",
++              "straddle_recovery_mode", "straddle_below_ticks",
++              "straddle_join_ticks"):
++        assert getattr(p0, f) == getattr(p2, f)
++
++
++# ------------------------------------------- 5. executor and STEP report
++
++def _exec_env(monkeypatch):
++    monkeypatch.setenv(X.ENTRY_MODE_ENV, "STRADDLE")
++
++
++@pytest.fixture
++def ex_rig(tmp_path, monkeypatch, armed):
++    from tests.test_l5_btc5m_execution import Rig
++    _exec_env(monkeypatch)
++
++    def make(name):
++        return Rig(tmp_path / name, params=live_params())
++    return make
++
++
++def test_executor_off_sends_touch_and_reports_no_arm(ex_rig, monkeypatch):
++    monkeypatch.delenv(X.STRADDLE_OPEN_OFFSET_TICKS_ENV, raising=False)
++    r = ex_rig("off")
++    rep = r.step(bid="0.48", ask="0.50")
++    assert "open_offset_arm" not in rep
++    assert sorted(r.sent()) == [("DOWN", D("0.50"), D("0.10")),
++                                ("UP", D("0.48"), D("0.10"))]
++
++
++def test_executor_on_sends_k_below_and_reports_it(ex_rig, monkeypatch):
++    monkeypatch.setenv(X.STRADDLE_OPEN_OFFSET_TICKS_ENV, "2")
++    monkeypatch.delenv(X.STRADDLE_OPEN_OFFSET_ARM_ENV, raising=False)
++    r = ex_rig("on")
++    rep = r.step(bid="0.48", ask="0.50")
++    assert rep["open_offset_arm"] == {"mode": "ON", "arm": "T", "on": True,
++                                      "ticks": 2, "ticks_applied": 2,
++                                      "flat": True}
++    assert sorted(r.sent()) == [("DOWN", D("0.48"), D("0.10")),
++                                ("UP", D("0.46"), D("0.10"))]
++
++
++def test_executor_control_window_runs_at_the_touch(ex_rig, monkeypatch):
++    """12:00Z is window index 144 (even): arm C, offset 0 for the step."""
++    monkeypatch.setenv(X.STRADDLE_OPEN_OFFSET_TICKS_ENV, "2")
++    monkeypatch.setenv(X.STRADDLE_OPEN_OFFSET_ARM_ENV, "ALTERNATE")
++    r = ex_rig("alt")
++    rep = r.step(bid="0.48", ask="0.50")
++    assert rep["open_offset_arm"]["arm"] == "C"
++    assert rep["open_offset_arm"]["window_index"] == 144
++    assert rep["open_offset_arm"]["ticks_applied"] == 0
++    assert sorted(r.sent()) == [("DOWN", D("0.50"), D("0.10")),
++                                ("UP", D("0.48"), D("0.10"))]
++
++
++def _run_session(tmp_path, monkeypatch, raw):
++    from src import l5_btc5m_runner as RUN
++    from tests.test_l5_btc5m_runner import Rig as RunRig
++    if raw is None:
++        monkeypatch.delenv(X.STRADDLE_OPEN_OFFSET_TICKS_ENV, raising=False)
++    else:
++        monkeypatch.setenv(X.STRADDLE_OPEN_OFFSET_TICKS_ENV, raw)
++    monkeypatch.delenv(RUN.STEP_LOG_EVAL_ENV, raising=False)
++    rig = RunRig(tmp_path, monkeypatch, fill_at={12.0: ("v1", "0.05")},
++                 venue_kw={"fee": "0", "settle_px": "1"})
++    rig.session.run()
++    return rig
++
++
++def _strip(e):
++    return {k: v for k, v in e.items() if k not in ("utc", "open_offset_arm")}
++
++
++def test_step_line_is_unchanged_when_off_and_carries_the_arm_when_on(
++        tmp_path, monkeypatch):
++    off = _run_session(tmp_path / "off", monkeypatch, None)
++    zero = _run_session(tmp_path / "zero", monkeypatch, "0")
++    bad = _run_session(tmp_path / "bad", monkeypatch, "7")
++    a = off.kinds("L5_BTC5M_STEP")
++    assert a and all("open_offset_arm" not in s for s in a)
++    for other in (zero, bad):
++        b = other.kinds("L5_BTC5M_STEP")
++        assert [{k: v for k, v in x.items() if k != "utc"} for x in a] \
++            == [{k: v for k, v in x.items() if k != "utc"} for x in b]
++    on = _run_session(tmp_path / "on", monkeypatch, "2")
++    c = on.kinds("L5_BTC5M_STEP")
++    assert c and all(s["open_offset_arm"]["ticks"] == 2 for s in c)
++    assert all(s["open_offset_arm"]["ticks_applied"] in (0, 2) for s in c)
++    #: the block itself is JSON-safe without a default
++    json.dumps([s["open_offset_arm"] for s in c], sort_keys=True)
+-- 
+2.43.0
+
+
+From dd840d06cfc0f0905ad47f0bd245f4fa0aacf5f0 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 01:04:35 +0000
+Subject: [PATCH 6/6] BTC5m open-offset probe: report `flat` in both arms from
+ the decision's inventory snapshot
+
+The arm block's `flat` (no inventory on either side) now comes from the
+same inventory snapshot handed to decide(), so the control arm's opening
+legs are identifiable on the STEP line too. The snapshot is the one
+self.inventory() read the call already made; nothing else changes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_execution.py          | 11 +++++++++--
+ tests/test_l5_btc5m_open_offset.py | 17 +++++++++++++++++
+ 2 files changed, 26 insertions(+), 2 deletions(-)
+
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index 83d66336d..2f03e07c1 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -4259,9 +4259,17 @@ class Btc5mExecutor:
+                             _params = C.with_completion_taker(_params)
+                             report["behaviour_probe"][
+                                 "taker_completion_only"] = True
++            _inv_now = self.inventory(market)
++            if isinstance(report.get("open_offset_arm"), dict):
++                #: FLAT = no inventory on either side: the state in which a
++                #: leg is an OPENING leg. Known in BOTH arms, so the control
++                #: arm's opening legs can be counted the same way.
++                report["open_offset_arm"]["flat"] = all(
++                    (_inv_now.get(s_) or {}).get("qty", 0) == 0
++                    for s_ in C.SIDES)
+             decision = C.decide(
+                 book=book, t_in_window_s=t_in_window_s,
+-                inventory=self.inventory(market),
++                inventory=_inv_now,
+                 resting=self._resting(market, now),
+                 params=_params,
+                 p_up=p_up, p_source=p_source,
+@@ -4303,7 +4311,6 @@ class Btc5mExecutor:
+             if isinstance(_ooe, Mapping):
+                 report["open_offset_arm"]["ticks_applied"] = \
+                     _ooe.get("ticks_applied", 0)
+-                report["open_offset_arm"]["flat"] = _ooe.get("flat")
+         if isinstance(_se, Mapping) and "recovery" in _se:
+             #: present only when the opt-in recovery is on
+             report["recovery_eval"] = _se.get("recovery")
+diff --git a/tests/test_l5_btc5m_open_offset.py b/tests/test_l5_btc5m_open_offset.py
+index 591a254b7..46b24e907 100644
+--- a/tests/test_l5_btc5m_open_offset.py
++++ b/tests/test_l5_btc5m_open_offset.py
+@@ -361,10 +361,27 @@ def test_executor_control_window_runs_at_the_touch(ex_rig, monkeypatch):
+     assert rep["open_offset_arm"]["arm"] == "C"
+     assert rep["open_offset_arm"]["window_index"] == 144
+     assert rep["open_offset_arm"]["ticks_applied"] == 0
++    assert rep["open_offset_arm"]["flat"] is True
+     assert sorted(r.sent()) == [("DOWN", D("0.50"), D("0.10")),
+                                 ("UP", D("0.48"), D("0.10"))]
+ 
+ 
++def test_executor_in_position_reports_not_flat_and_applies_nothing(
++        ex_rig, monkeypatch):
++    """After an opening fill the next step is in position: ticks_applied 0,
++    flat False, and the step's orders are the k=0 orders."""
++    monkeypatch.setenv(X.STRADDLE_OPEN_OFFSET_TICKS_ENV, "2")
++    monkeypatch.delenv(X.STRADDLE_OPEN_OFFSET_ARM_ENV, raising=False)
++    r = ex_rig("pos")
++    r.step(bid="0.48", ask="0.50")
++    up = [oid for oid, i in r.venue.by_oid.items() if i["side"] == "UP"]
++    r.venue.fill(up[0])
++    r.tick(5)
++    rep = r.step(bid="0.48", ask="0.50", t=35.0)
++    assert rep["open_offset_arm"]["flat"] is False
++    assert rep["open_offset_arm"]["ticks_applied"] == 0
++
++
+ def _run_session(tmp_path, monkeypatch, raw):
+     from src import l5_btc5m_runner as RUN
+     from tests.test_l5_btc5m_runner import Rig as RunRig
+-- 
+2.43.0
+

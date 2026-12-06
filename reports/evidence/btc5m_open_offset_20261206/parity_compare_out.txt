@@ -1,0 +1,15 @@
+== BYTE PARITY (full decide() output, canonical JSON), 12000 replayed + 12000 flattened states
+  base_R2              vs new_R2               n=24000 differing=0 IDENTICAL
+  base_R2_GUARD_EVAL   vs new_R2_GUARD_EVAL    n=24000 differing=0 IDENTICAL
+  base_R2              vs new_R2_OO0           n=24000 differing=0 IDENTICAL
+  base_R2              vs base_R2_OO0          n=24000 differing=0 IDENTICAL
+  base_R2              vs new_R2_OO_BAD        n=24000 differing=0 IDENTICAL
+== WHAT k CHANGES (option tree, k vs k=0, report key removed)
+  k=1 {'cancel_set_differs': 207, 'changed_flat': 12027, 'flat': 12027, 'identical_pos': 11973, 'in_position': 11973}
+       opening-leg price change vs k=0: {'-1 ticks': 13438, 'leg only with k': 101, 'leg only with k=0': 92}
+  k=2 {'cancel_set_differs': 376, 'changed_flat': 12027, 'flat': 12027, 'identical_pos': 11973, 'in_position': 11973}
+       opening-leg price change vs k=0: {'-2 ticks': 13415, 'leg only with k': 107, 'leg only with k=0': 115}
+  k=3 {'cancel_set_differs': 361, 'changed_flat': 12027, 'flat': 12027, 'identical_pos': 11973, 'in_position': 11973}
+       opening-leg price change vs k=0: {'-3 ticks': 13177, 'leg only with k': 116, 'leg only with k=0': 353}
+== GUARD+EVALUATOR with k=2: in-position states identical to k=0 with the same configuration
+  in-position states: {'identical': 11973}
