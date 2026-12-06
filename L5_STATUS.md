@@ -1341,3 +1341,22 @@ per-venue observation spec and the still-required per-fill schema are in
 - **Disk.** 40.70 GB, plateaued (6 h max 40.87 GB, below the 45 GB rollback).
 - **Stream.** Connected; 0 error frames; 47 subscribed; 43 reward-eligible esports/tennis add-on candidates; BTC5m forced capture active.
 - **Details.** See `reports/pmus_sports_recorder_rewards_20261205.md` (re-check section).
+
+## 2026-12-06 12:29Z — Gonzaga–UCLA edge-taker campaign closed and reconciled; BTC5m calibration NOT run (start missed)
+
+- **Sports (d40c7ebc1, 04:35–06:35Z).**
+  - 0 orders, 0 fills, $0.00 realized.
+  - Every entry evaluation was below threshold: best edge +1.38c against 3c; best round trip −2.31c against +0.5c.
+- **Close delayed by a session restart.** The close set was applied at 12:26Z. The engine's window lock (`window_ended`) blocked all new exposure from 06:35Z, and nothing was held.
+- **Reconciliation at 12:27–12:29Z.** Account exposure 0, live orders 0, unresolved 0, room 0.3891 (unchanged). Watchdog 0 open orders, all registries OK. Probe redeployed (`0d66287a`), inert and locked.
+- **BTC5m.** Approvals A/B were not executed: sports was not closed before 07:30Z, so per the approval the lane stays disarmed on `8ebe8d42`, with no fallback.
+- **Opportunity verification.**
+  - The public gateway `/book` and `/bbo` are ~30 s snapshots, so REST-polled lag studies and scans are biased.
+  - The engine's WebSocket book tracked the international price within about 1 s.
+  - Latent defect: `top_depth()` sizes from the cached `/book`, up to ~40 s old, so `DEPTH_MATCH` would decline most fast-move entries.
+- **Reports.**
+  - `reports/evidence/edge_taker_rc_20261205/live_gnzg_ucla_20261206/close_report.md`
+  - `reports/evidence/edge_taker_rc_20261205/live_gnzg_ucla_20261206/opportunity_verification/README.md`
+- **Research results (SIMULATED, nothing promoted).**
+  - **BTC5m latency fixes:** default-off; retests H1–H3 FAIL; `reports/l5_btc5m_latency_fixes_20261206.md`.
+  - **RN1 sports inventory with the international fair:** no rule passes; `reports/rn1_sports_inventory_intl_fair_20261206.md`.
