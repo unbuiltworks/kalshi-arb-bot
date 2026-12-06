@@ -94,13 +94,13 @@ Every change is default-off or behaviour-preserving. ENGINE defaults are frozen 
 
 | Item | Result | Source |
 |---|---|---|
-| PMUS book latency | p50 0.068-0.069 s, p90 0.082-0.109 s | Prospective sampler, `gateway.polymarket.us/v1/markets/{slug}/book` |
-| Intl CLOB book latency | p50 0.163-0.164 s, p90 0.175-0.194 s | `clob.polymarket.com/book` |
-| Intl changed-book exchange age | p50 0.081-0.088 s, p90 0.404-0.476 s | Sampler; the engine's age is local receive time, which is causal |
+| PMUS book latency | p50 0.068–0.071 s, p90 ≤ 0.233 s (12 segments) | Prospective sampler, `gateway.polymarket.us/v1/markets/{slug}/book` |
+| Intl CLOB book latency | p50 0.163–0.166 s, p90 ≤ 0.329 s | `clob.polymarket.com/book` |
+| Intl changed-book exchange age | p50 0.081–0.127 s, p90 ≤ 0.758 s | Sampler; the engine's age is local receive time, which is causal |
 | Minimum size / tick | `minimumTradeQty` 0.01, `orderPriceMinTickSize` 0.01, prices 0.01–0.99 | `/v1/market/slug/{slug}` |
 | Fractional orders accepted on this account | Yes. Taker fills of 0.02–0.05 contracts occurred on 4 Dec (BTC5m lane, same account), with venue fee $0.00 on each. | `reports/l5_btc5m_1510z_and_taker_audit_20261204.md` §B |
 | Fee schedule actually applied | API taker θ 0.0695 per fill, banker's-rounded to the cent (`src/pmus_fees`), so small fills are charged $0.00 (matches the 4 Dec rows). The market metadata `feeCoefficient` is 0.11 (app tier 1). Account evidence from 14–15 Nov implies 0.085–0.095. The probe reserves fees at **0.11**, the highest of these, and the 70% API rebate is never counted. | Market metadata, `src/pmus_fees.py`, venue rows |
-| Executable depth | The engine requires at least 10 displayed contracts on the side's own (exit) touch (`PMUS_TWO_SIDED_MIN_TOUCH_QTY`) and sizes at most min(displayed entry, displayed exit). In the forward sample, 16 of 122 rule-passing samples had fewer than 10 contracts on the exit touch and would have been refused by that gate. | Sampler `bid_qty` / `ask_qty` |
+| Executable depth | The engine requires at least 10 displayed contracts on the side's own (exit) touch (`PMUS_TWO_SIDED_MIN_TOUCH_QTY`) and sizes at most min(displayed entry, displayed exit). In the full forward sample at N = $0.09, 35 rule-passing samples had fewer than 10 contracts on the exit touch and were refused by that gate. No trip was limited by displayed size. | Sampler `bid_qty` / `ask_qty` |
 | Held-quantity SELL support | **Not keyless-verifiable.** The body (`ORDER_ACTION_SELL`, venue SELL_LONG/SELL_SHORT) has been seen on this account's manual orders, but the bot has **never** sent one. A rejected preview raises `Halt` → `exit_refused` latch, and the position is held to settlement, which is the worst case already reserved. The first live SELL is a probe success criterion. | `src/l5_order_body.py` |
 | Settlement mapping | 10 of 10 live CBB markets: PMUS YES = intl first outcome (same team), winner including overtime on both. Edge-case difference: PMUS settles a game postponed beyond 48 h at the last fair price, while intl resolves 50-50 if the game is cancelled or abandoned. A ≤300 s taker hold is exposed to this only if a game is abandoned while held, and the loss is still bounded by the reserved entry cost. | `reports/evidence/edge_taker_rc_20261205/settlement_text_compare.json` |
 
@@ -110,9 +110,9 @@ Every change is default-off or behaviour-preserving. ENGINE defaults are frozen 
 |---|---|---|
 | Venue minimum order quantity | Market metadata gives `minimumTradeQty` 0.01 and `orderPriceMinTickSize` 0.01. The engine refuses q < max(0.01, `spec.min_qty`), and `Venue.spec` reads `minimumTradeQty` (`_spec_fetch`). | Verified (keyless) |
 | Minimum notional | The public market metadata has **no** notional field; the only size fields are `minimumTradeQty`, the tick and `feeCoefficient`. This account's BTC5m lane got a taker fill of **0.02 contracts at an own price of 0.03, $0.0006 notional** (order E48W007G15P7, 1405z on 4 Dec), plus 0.03–0.05-contract taker fills at $0.009–$0.014 (`reports/l5_btc5m_1510z_and_taker_audit_20261204.md` §B). | No minimum notional at or above $0.0006 (account evidence) |
-| Fee rounding at q ≈ 0.10–0.18 | θ·p(1−p)·q ≤ 0.0695 × 0.25 × 0.18 = $0.0031, which banker's-rounds to **$0.00** at every price. In the forward walk at N = $0.09, __NZ09__ of the fills are charged a nonzero fee (q > 0.29 at low prices). Venue evidence: the 4 Dec taker fills of 0.02–0.05 contracts were each charged fee 0 (fills in whole cents). The decision uses the unrounded fee (`test_exact_decision_fee_refuses_what_rounding_would_admit`), and the reserve uses θ 0.11 rounded up. | Verified (code + venue rows). Exact venue rounding at exactly half a cent cannot be verified without live; immaterial. |
-| Executable entry and exit depth at q | The engine requires at least 10 contracts on the exit touch (`depth_block`, `test_thin_displayed_touch_is_refused_by_the_depth_gate`). Size is capped at min(displayed entry, displayed exit), and depth from another touch is refused (`test_depth_touch_mismatch_*`). Forward sample: __THIN09__ rule-passing samples were gated by the 10-contract touch; no trip was size-limited (mean q __Q09__ against touches of at least 10). | Verified (displayed book, paper); queue position and latency cannot be verified without live |
-| Fair-value freshness | Age is the local receive time; silence over 10 s is refused (`test_intl_silence_ages_the_fair_until_the_taker_refuses_it`, `test_pmus_intl_snapshot_refresh.py`). Forward: intl changed-book exchange age p90 ≤ 0.48 s. | Verified (tests + keyless) |
+| Fee rounding at q ≈ 0.10–0.18 | θ·p(1−p)·q ≤ 0.0695 × 0.25 × 0.18 = $0.0031, which banker's-rounds to **$0.00** at every price. In the forward walk at N = $0.09, 38 of 159 of the fills are charged a nonzero fee (q > 0.29 at low prices). Venue evidence: the 4 Dec taker fills of 0.02–0.05 contracts were each charged fee 0 (fills in whole cents). The decision uses the unrounded fee (`test_exact_decision_fee_refuses_what_rounding_would_admit`), and the reserve uses θ 0.11 rounded up. | Verified (code + venue rows). Exact venue rounding at exactly half a cent cannot be verified without live; immaterial. |
+| Executable entry and exit depth at q | The engine requires at least 10 contracts on the exit touch (`depth_block`, `test_thin_displayed_touch_is_refused_by_the_depth_gate`). Size is capped at min(displayed entry, displayed exit), and depth from another touch is refused (`test_depth_touch_mismatch_*`). Forward sample: 35 rule-passing samples were gated by the 10-contract touch; no trip was size-limited (mean q 0.32 against touches of at least 10). | Verified (displayed book, paper); queue position and latency cannot be verified without live |
+| Fair-value freshness | Age is the local receive time; silence over 10 s is refused (`test_intl_silence_ages_the_fair_until_the_taker_refuses_it`, `test_pmus_intl_snapshot_refresh.py`). Forward: intl changed-book exchange age p90 ≤ 0.76 s. | Verified (tests + keyless) |
 | Market mapping | `resolve_token` refuses reversed, label-only and closed markets (`test_reversed_outcome_order_is_refused`). 10 of 10 CBB settlement texts agree on winner and overtime. | Verified (tests + keyless); the pin is re-checked at preflight |
 | Partial-fill reconciliation | A terminal CANCELED or EXPIRED order with a partial `cumQuantity` is booked at that partial (`test_venue_terminal_partial_ioc_status`). A partial IOC entry sells only the held quantity, and a partial exit re-sells the remainder (`test_partial_*`). | Verified (tests); a live partial cannot be verified without live |
 | Position-reducing SELL | Body: `ORDER_ACTION_SELL`, IOC, not post-only (`test_sell_body_and_default_buy_body_unchanged`, `test_venue_fractional_ioc_buy_and_held_sell_bodies`). Bound to the held quantity (`test_sell_bounded_to_held_and_pair_cap_guard_unchanged`, `test_grace_sell_cannot_exceed_held`). A rejected preview raises Halt, which gives `exit_refused`, latches and holds the position inside the reserve (`test_exit_preview_rejected_suspended_market_latches_entries`, `test_venue_stale_taker_prices_send_nothing`). | Verified (tests). Venue acceptance of the bot's first SELL **cannot be verified without live**. |
@@ -120,35 +120,73 @@ Every change is default-off or behaviour-preserving. ENGINE defaults are frozen 
 | Persistent risk stops across restart | The cumulative net is saved at the exit fill, before anything else (`test_exit_net_is_durable_before_anything_else_runs`). The halt latch is on disk and blocks after a restart (`test_halt_latch_is_on_disk_and_blocks_after_restart`, `test_latch_and_counters_survive_a_new_window_and_restart`). The position-left latch is persisted. | Verified (tests) |
 | Independent watchdog | `l5-halt-watchdog` (fb038b8c, deployment c3720459, `release/l5-halt-watchdog-0ffb75bac`) logged `L5_WATCHDOG_SWEEP` every ~20 s, 23:58–00:12Z, with:<br>• `cancel_enabled: true`;<br>• `managed_lanes: ["http://pmus-spring-l5-probe.railway.internal:8090:OK:0"]`;<br>• registries `pmus-spring-l5-probe:8090:OK`, `l5-btc5m-live:8090:OK`, `l5-pmus-live:8081:OK`;<br>• `max_order_age_s: 300`, `open_orders: 0`.<br>Code at 0ffb75bac (`src/l5_watchdog.py` `Watchdog.sweep`): it reads every open order on the account. Orders attested by a fresh managed lane are exempt only from the age rule. A latched HALT cancels all targets (`emergency_cancel`), and an unattested order older than 300 s is cancelled. | Verified (logs + code); an actual cancel of this lane's order cannot be verified without live |
 
-## 5. Prospective (forward) count: CBB in-play, 5–6 Dec
+## 5. Prospective (forward) sample, PAPER: CBB in-play, 5 Dec 23:00Z to 6 Dec 02:00Z
 
-This is a keyless forward sample of live markets that map to an intl market, taken 5 Dec 23:00–00:00 UTC (4 segments of 15 min, 6259 samples, 7.06 market-hours, polled about every 4 s). Every market in the sample was CBB; no other league had a live mapped moneyline in that window.
+**Sample.** This is a keyless forward sample from 12 segments of 15 min:
+- 20,583 samples over 25.17 market-hours, on 33 live mapped CBB moneylines;
+- each market polled about every 4 s;
+- 0 request errors;
+- latency p50 0.07 s for PMUS and 0.16 s for intl; intl changed-book exchange age p50 0.08–0.13 s, p90 ≤ 0.76 s.
 
-Method:
+No other league had a live mapped moneyline in that window.
 
-- The frozen entry rule, plus the engine gates the sampler does not model: at least 10 contracts on the exit touch, size ≤ displayed size, and one position per market.
-- The exit rule is walked on later samples of the same market. Sells fill only up to the displayed bid.
-- This is PAPER on displayed books: no latency, queue, rejection or adverse-selection modelling. It is not realized.
+**Method.** `scripts/intl_lead/et_prospective_live_size.py` re-decides every sample with the frozen rule at the **exact live size**:
+- the decision uses the **unrounded** fee (`EXACT_DECISION_FEE`);
+- the engine's 10-contract exit-touch gate applies;
+- q = floor_0.01(min(N / ask, displayed entry, displayed exit));
+- one position per market;
+- the exit rule is walked on later samples of the same market.
 
-| League | Market-hours | Entries | Entries per market-hour | Closed | Paper net, API fee ($) | Paper net, θ 0.11 ($) | Closed winners |
-|---|---|---|---|---|---|---|---|
-| CBB | 7.06 | 34 | 4.813 | 32 | 4.3665 | 3.4565 | 29 |
+Each fill's fee is banker's-rounded to the cent, as the venue does, at θ 0.0695 (API schedule) and at θ 0.11 (conservative). The unrounded θ 0.0695 fee is shown as well.
 
-- **Entries:** 34 in total, 4.82 per market-hour. Of these, 32 were closed and 2 were still open at the end of the sample. 16 rule-passing samples were removed by engine gates {"thin_exit_touch_lt_10": 16}.
-- **Closed trips:** paper net (API fee) 4.3665, which is 0.169 per $1 of entry notional. The worst trip was -0.0800 and the best 0.4800.
-- **Exit reasons:** {"exit_timer": 9, "edge_gone": 23}.
-- **Hold time:** median 28.0 s.
-- **Per-trip detail:** `reports/evidence/edge_taker_rc_20261205/prospective_paper.json`.
+**Status: PAPER** on displayed public books. These are not fills and not realized.
 
-At the probe sizes in §6 (N = $0.03–$0.12), a trip at the paper rate per $1 is worth about $0.001–$0.02. The probe tests mechanics, not profitability.
+**Statistics.**
+- They use closed trips. Trips still open when the sample ended are censored and reported apart.
+- CIs are 95% market-clustered bootstrap intervals of net per trip.
+- "Per market-hour" is per pinned market, which is what a one-market probe runs.
 
-The rate can also be compared with the replay. The CBB replay rate was 1.60 round trips per market-hour; this forward sample gives 4.82 entries per market-hour. That is evidence the in-play intl→PMUS lag still exists in live CBB on 5 Dec. It is not evidence of realized expectancy.
+Because the decision uses the exact fee, the **same 82 trips** (77 closed) are taken at every size. The rows differ only in quantity and fee rounding.
 
-Caveats:
+| Size | Mean q | Closed trips (win share, API / θ 0.11) | Gross ¢/contract | Net ¢/contract: API rounded / θ 0.11 rounded / unrounded θ 0.0695 | Net $/trip, API (CI) | Net $/trip, θ 0.11 (CI) | $/market-hour, API / θ 0.11 | Fills charged > $0 (API) |
+|---|---|---|---|---|---|---|---|---|
+| **Venue minimum, q = 0.01** | 0.010 | 77 (96.1% / 96.1%) | 11.52 | **11.52 / 11.52 / 9.02** | 0.00115 (0.00094–0.00132) | 0.00115 (0.00094–0.00132) | 0.0035 / 0.0035 | **0 of 159** |
+| **Live N = $0.09** | 0.321 | 77 (96.1% / 90.9%) | 10.11 | **8.62 / 7.13 / 7.97** | **0.0278 (0.0208–0.0342)** | **0.0230 (0.0161–0.0292)** | **0.085 / 0.070** | 38 of 159 |
+| Frozen default N = $1 (reference) | 1.706 | 77 (96.1% / 92.2%) | 11.66 | 9.21 / 7.65 / 9.11 | 0.159 (0.121–0.191) | 0.132 (0.095–0.164) | 0.485 / 0.403 | 154 of 164 |
+| N = $0.09, next-sample latency stress | 0.323 | 54 (94.4% / 90.7%); 23 IOC entries missed | 10.35 | 8.85 / 7.36 / 8.19 | 0.0285 (0.0196–0.0364) | 0.0237 (0.0154–0.0313) | 0.061 / 0.051 | 27 of 112 |
 
-- Several of these entries had edges of 10–24c. Gaps that large can mean the PMUS book was not actually executable at that moment, for example while the venue was reviewing or suspending the market, or because of quote latency. In that case the IOC would not fill, or the client's fresh-BBO re-read would refuse it.
-- The paper fills ignore that. The live probe's action-by-action comparison is what measures it.
-- The sampler keeps running until about 02:00Z, adding segments 05–12 to the same directory. Those segments are **not** included in the figures above. To include them, re-run `et_prospective_analyze.py`.
+In the latency-stress row, an IOC fills only if the next sample, about 4 s later, still shows the price.
+
+**Entries.**
+- Entry rate is 3.26 per market-hour (2.30 under the latency stress).
+- 35 rule-passing samples were refused by the 10-contract touch gate.
+- Exits: 51 `edge_gone`, 26 `exit_timer`, 5 open at the end.
+- At N = $0.09 the worst closed trip was −$0.021, with 3 losers out of 77. The 5 censored trips have a worst case of −$0.44 if marked at $0.
+- Trips came from 19 markets. Two markets (SAMF-TENTCH 14, TEMPL-PENN 11) supplied about a third of them.
+
+**Verdict at N = $0.09.** On PAPER, the rule is **net-profitable after per-fill rounding under both fee views**:
+- **API:** +$0.0278 per trip (CI +$0.021 to +$0.034);
+- **θ 0.11:** +$0.0230 per trip (CI +$0.016 to +$0.029);
+- about $0.085 / $0.070 per pinned market-hour.
+- The latency stress keeps it positive: +$0.0285 / +$0.0237 per trip, with fewer trips.
+
+**Fee rounding versus price convergence.**
+- **Convergence is most of the gross.** It is 10–11.7¢ per contract at every size, and the unrounded-fee net is 8.0–9.1¢ per contract at every size.
+- **At the venue minimum (q = 0.01), every fee rounds to $0.00 under both θ values.** That adds **2.5¢ per contract** at θ 0.0695 (11.52 against 9.02), about 22% of the net. At θ 0.11 it adds about **4.0¢**, since the unrounded θ 0.11 net would be about 7.6¢. This is the paper edge that **would not survive at a larger size**.
+- **At N = $0.09,** rounding adds 0.65¢ per contract at θ 0.0695 (8.62 against 7.97, about 7.5% of the net). At θ 0.11 the rounded net (7.13¢) is already below the unrounded θ 0.0695 net. At N = $1 rounding is negligible (0.1¢).
+- **The decision never relies on rounding.** `EXACT_DECISION_FEE` uses the unrounded fee, so no trip is admitted because a fee rounds to $0.
+
+**Probe expectation.** A 2-hour single-market window is about 6.5 PAPER trips, roughly +$0.18 (API) or +$0.15 (θ 0.11). That is far below the noise floor for judging profitability. The probe measures fills, latency, the SELL path and action-by-action agreement; it does not measure profit.
+
+**Caveats.**
+- One Saturday evening of CBB only.
+- Displayed-book paper fills, with no queue or adverse-selection modelling.
+- Very large edges (up to 41¢ in seg12) may be books that were not actually executable.
+- The live comparison is the test.
+
+**Files** in `reports/evidence/edge_taker_rc_20261205/`:
+- `prospective_live_size_q0.01.json`, `prospective_live_size_N0.09.json` and `prospective_live_size_N1.json` (per-trip detail);
+- `prospective_paper.json` (earlier coarse walk at the paper size: 84 entries in 23.55 market-hours).
 
 ## 6. Risk fit
 
@@ -352,5 +390,5 @@ Step A authorizes no trading.
 - **The first bot SELL is unproven live** (§4). It fails closed to a held position that is already reserved.
 - **Account-risk reader reliability.** It blocked window 2 for about an hour on 3 Dec; preflight 4 checks it.
 - **Residual from 3 Dec.** The MIN-LAC 0.4 YES maker fill is not in account exposure at 00:01:58Z (0 markets counted). Preflight re-confirms with venue positions.
-- **Forward sample is short.** The prospective count is one evening of CBB. The paper figures assume fills at the displayed book every 4–15 s, with no latency, queue or rejection modelling.
+- **Forward sample is short.** It covers one evening of CBB (25.2 market-hours, 33 markets). The paper fills are at the displayed book, with one next-sample latency stress and no queue or rejection modelling. At N = $0.09 it is paper-positive under both fee views (§5); realized expectancy is unproven.
 - **PMUS WS fallback.** The PMUS WS fell back to gateway polling (196 `ws_stale` lines in window 4). This affects decision freshness only: the client re-reads the live BBO before every taker send, and refuses a BUY below the ask or a SELL above the bid.

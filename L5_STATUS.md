@@ -5,6 +5,25 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-06 02:15Z — PMUS_EDGE_TAKER at the live size: PAPER-positive at N $0.09; RC d40c7ebc1; disarmed deployment authorization prepared (NOT AUTHORIZED)
+
+**Forward sample at the live size.** 5 Dec 23:00Z to 6 Dec 02:00Z, CBB only, 25.17 market-hours. It is PAPER on displayed books, with the exact decision fee and per-fill banker's-rounded fees.
+- **At N = $0.09:** 77 closed trips, 96% winners.
+  - API θ 0.0695: +$0.0278 per trip (CI 0.021–0.034).
+  - θ 0.11: +$0.0230 per trip (CI 0.016–0.029).
+  - That is about $0.085 / $0.070 per pinned market-hour.
+  - The next-sample latency stress stays positive.
+- **At the venue minimum q = 0.01,** every fee rounds to $0.00. That adds 2.5¢ per contract at θ 0.0695 (about 4¢ at θ 0.11) that would not survive at a larger size. At N = $0.09 rounding adds 0.65¢ per contract.
+- **Convergence after unrounded fees** is 8–9¢ per contract at every size.
+
+**RC `d40c7ebc1`.** `PMUS_EDGE_TAKER_ONLY` now refuses every non-taker order whatever the taker switch is, and an AST test proves `Engine.place` is the only order path. 44 tests. Full suite: 12 failures, identical to base.
+
+**Watchdog** `l5-halt-watchdog` lists `pmus-spring-l5-probe` as a managed lane (`:OK`, `cancel_enabled`).
+
+**Documents:**
+- disarmed deployment: `reports/l5_edge_taker_disarmed_deployment_authorization_20261206.md` (lock 1, taker off, allow-taker off, taker-only on);
+- live package §9: Step B is a separate approval. Live tests are sequential only, with no concurrent sizing. N 0.09 / CUM 0.36 / RT 0.05, with R re-read at preflight.
+
 ## 2026-12-06 02:00Z — BTC5m extension reallocation FAILS; deep-opening measurement probe prepared (not proposed); esports reward eval FAILS (allocator: hold cash)
 
 - **BTC5m decomposition** (121 live windows, $21.08 deployed, −1.07c per $):
