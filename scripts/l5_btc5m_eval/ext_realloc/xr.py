@@ -5,6 +5,7 @@ output inside the CLS (`cls.simulate(..., policy=...)`).
 CURRENT  unchanged.   SKIP  withhold every in-position TRAJECTORY_ADD leg.
 XR       withhold an extension when its joint value is <= 0 or a reallocation of its dollars is worth more; spend the
          window budget B on the best (b) low-cost completion / (a) fresh acquisition with joint value > 0.
+XRW      (diagnostic, not pre-registered) XR's withholding with no reallocation, to split XR into its parts.
 RAND     XR's withholding, but B spent on a uniformly random eligible alternative (p = 0.3 per eligible STEP), capped
          at the dollars XR placed in the same window and seed (equal-capital control).
 Joint values: src/l5_action_value.evaluate (completion/excess split) with the TRAIN tables of calib.py.
@@ -120,6 +121,8 @@ class Policy:
         if self.mode == 'XR':
             good = [a for a in alts if a['ev'] > 0]
             return max(good, key=lambda a: a['ev']) if good else None
+        if self.mode == 'XRW':
+            return None                      # diagnostic: XR's withholding, never reallocates
         if self.mode == 'RAND':
             room = (self.cap - self.placed_usd) if self.cap is not None else budget
             ok = [a for a in alts if a['usd'] <= room + 1e-12]

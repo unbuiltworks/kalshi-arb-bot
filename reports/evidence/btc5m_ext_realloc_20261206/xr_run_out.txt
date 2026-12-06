@@ -1,0 +1,106 @@
+== FILL MODEL CAL (10 seeds, 36s)
+  TEST   n= 73 | net/window CURRENT -0.00165 SKIP -0.00025 XR -0.00187 | net/$ -0.86c -0.29c -0.96c | capital/window 0.1909 0.0862 0.1951 | XR-CURRENT -0.00022 [-0.00166, +0.00117] | XR-SKIP -0.00162 [-0.00317, +0.00004] | SKIP-CURRENT +0.00139
+         CURRENT matched/window +0.00354 residual/window -0.00510 fills/window 7.84
+         SKIP    matched/window +0.00118 residual/window -0.00142 fills/window 2.72
+         XR      matched/window -0.00001 residual/window -0.00169 fills/window 7.95
+  LATEST n= 24 | net/window CURRENT -0.00150 SKIP +0.00002 XR -0.00149 | net/$ -0.80c +0.03c -0.82c | capital/window 0.1860 0.0872 0.1814 | XR-CURRENT +0.00001 [-0.00222, +0.00252] | XR-SKIP -0.00151 [-0.00436, +0.00220] | SKIP-CURRENT +0.00152
+         CURRENT matched/window +0.00415 residual/window -0.00556 fills/window 7.52
+         SKIP    matched/window +0.00109 residual/window -0.00106 fills/window 2.82
+         XR      matched/window -0.00070 residual/window -0.00063 fills/window 7.93
+  TRAIN  n= 49 | net/window CURRENT -0.00229 SKIP -0.00076 XR -0.00410 | net/$ -1.42c -0.97c -2.49c | capital/window 0.1615 0.0778 0.1645 | XR-CURRENT -0.00180 [-0.00372, -0.00005] | XR-SKIP -0.00334 [-0.00554, -0.00122] | SKIP-CURRENT +0.00154
+         CURRENT matched/window +0.00220 residual/window -0.00441 fills/window 6.41
+         SKIP    matched/window -0.00030 residual/window -0.00045 fills/window 2.30
+         XR      matched/window -0.00097 residual/window -0.00302 fills/window 6.28
+  ALL    n=122 | net/window CURRENT -0.00191 SKIP -0.00045 XR -0.00276 | net/$ -1.06c -0.55c -1.51c | capital/window 0.1791 0.0828 0.1828 | XR-CURRENT -0.00086 [-0.00201, +0.00028] | XR-SKIP -0.00231 [-0.00356, -0.00099] | SKIP-CURRENT +0.00145
+         CURRENT matched/window +0.00300 residual/window -0.00482 fills/window 7.26
+         SKIP    matched/window +0.00058 residual/window -0.00103 fills/window 2.55
+         XR      matched/window -0.00039 residual/window -0.00222 fills/window 7.28
+  XR decisions (per seed, all 122 windows): {'alt_acquisition': 114.2, 'alt_completion': 8.3, 'ext_kept': 329.5, 'ext_seen': 764.5, 'ext_withheld': 435.0} | withheld $/window 0.0582, reallocated (placed) $/window 0.0250
+    e.g. t=29.0 inv={'UP': 0.06, 'DOWN': 0.06} ext=('DOWN', 0.82, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.17, 0.09)], -0.00039), ('ACQUISITION', [('DOWN', 0.82, 0.02)], -0.000238)]
+    e.g. t=44.5 inv={'UP': 0.17, 'DOWN': 0.17} ext=('DOWN', 0.78, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.2, 0.16)], -0.000694), ('ACQUISITION', [('DOWN', 0.78, 0.04)], -0.000476)]
+    e.g. t=49.7 inv={'UP': 0.17, 'DOWN': 0.17} ext=('DOWN', 0.64, 0.03) EV_ext=-0.0002964948 -> None | alts [('ACQUISITION', [('UP', 0.35, 0.14)], -0.000607), ('ACQUISITION', [('DOWN', 0.64, 0.08)], -0.000953)]
+    e.g. t=56.6 inv={'UP': 0.17, 'DOWN': 0.17} ext=('DOWN', 0.74, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.25, 0.26)], -0.001127), ('ACQUISITION', [('DOWN', 0.74, 0.08)], -0.000953)]
+    e.g. t=77.7 inv={'UP': 0.25, 'DOWN': 0.25} ext=('UP', 0.29, 0.06) EV_ext=-0.0011009562 -> None | alts [('ACQUISITION', [('UP', 0.29, 0.28)], -0.002084), ('ACQUISITION', [('DOWN', 0.7, 0.11)], -0.000639)]
+    e.g. t=37.0 inv={'UP': 0.08, 'DOWN': 0.08} ext=('DOWN', 0.71, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.28, 0.05)], -0.000217), ('ACQUISITION', [('DOWN', 0.71, 0.02)], -0.000238)]
+    e.g. t=44.5 inv={'UP': 0.08, 'DOWN': 0.08} ext=('DOWN', 0.62, 0.03) EV_ext=-0.0002964948 -> None | alts [('ACQUISITION', [('UP', 0.37, 0.08)], -0.000347), ('ACQUISITION', [('DOWN', 0.62, 0.05)], -0.000596)]
+    e.g. t=50.0 inv={'UP': 0.08, 'DOWN': 0.08} ext=('DOWN', 0.67, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.32, 0.14)], -0.000607), ('ACQUISITION', [('DOWN', 0.67, 0.06)], -0.000715)]
+== FILL MODEL LOW (10 seeds, 37s)
+  TEST   n= 73 | net/window CURRENT -0.00171 SKIP -0.00024 XR -0.00198 | net/$ -1.07c -0.29c -1.19c | capital/window 0.1598 0.0830 0.1670 | XR-CURRENT -0.00027 [-0.00171, +0.00107] | XR-SKIP -0.00174 [-0.00309, -0.00041] | SKIP-CURRENT +0.00147
+         CURRENT matched/window +0.00569 residual/window -0.00721 fills/window 6.15
+         SKIP    matched/window +0.00236 residual/window -0.00254 fills/window 2.62
+         XR      matched/window +0.00350 residual/window -0.00522 fills/window 6.43
+  LATEST n= 24 | net/window CURRENT -0.00172 SKIP +0.00002 XR -0.00257 | net/$ -1.10c +0.02c -1.62c | capital/window 0.1561 0.0841 0.1587 | XR-CURRENT -0.00085 [-0.00312, +0.00139] | XR-SKIP -0.00259 [-0.00533, +0.00027] | SKIP-CURRENT +0.00174
+         CURRENT matched/window +0.00553 residual/window -0.00706 fills/window 6.00
+         SKIP    matched/window +0.00222 residual/window -0.00216 fills/window 2.68
+         XR      matched/window +0.00244 residual/window -0.00478 fills/window 6.25
+  TRAIN  n= 49 | net/window CURRENT -0.00136 SKIP -0.00040 XR -0.00130 | net/$ -0.97c -0.55c -0.93c | capital/window 0.1401 0.0741 0.1398 | XR-CURRENT +0.00006 [-0.00129, +0.00124] | XR-SKIP -0.00089 [-0.00240, +0.00062] | SKIP-CURRENT +0.00096
+         CURRENT matched/window +0.00493 residual/window -0.00610 fills/window 5.29
+         SKIP    matched/window +0.00124 residual/window -0.00160 fills/window 2.17
+         XR      matched/window +0.00291 residual/window -0.00401 fills/window 5.11
+  ALL    n=122 | net/window CURRENT -0.00157 SKIP -0.00030 XR -0.00171 | net/$ -1.03c -0.38c -1.09c | capital/window 0.1519 0.0794 0.1561 | XR-CURRENT -0.00014 [-0.00109, +0.00082] | XR-SKIP -0.00140 [-0.00240, -0.00042] | SKIP-CURRENT +0.00126
+         CURRENT matched/window +0.00538 residual/window -0.00676 fills/window 5.80
+         SKIP    matched/window +0.00191 residual/window -0.00217 fills/window 2.44
+         XR      matched/window +0.00326 residual/window -0.00473 fills/window 5.90
+  XR decisions (per seed, all 122 windows): {'alt_acquisition': 133.1, 'alt_completion': 8.0, 'ext_kept': 395.5, 'ext_seen': 1002.2, 'ext_withheld': 606.7} | withheld $/window 0.0812, reallocated (placed) $/window 0.0335
+    e.g. t=39.3 inv={'UP': 0.06, 'DOWN': 0.06} ext=('DOWN', 0.85, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.13, 0.13)], -0.000564), ('ACQUISITION', [('DOWN', 0.85, 0.02)], -0.000238)]
+    e.g. t=44.5 inv={'UP': 0.06, 'DOWN': 0.06} ext=('DOWN', 0.78, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.2, 0.16)], -0.000694), ('ACQUISITION', [('DOWN', 0.78, 0.04)], -0.000476)]
+    e.g. t=49.7 inv={'UP': 0.06, 'DOWN': 0.06} ext=('DOWN', 0.64, 0.03) EV_ext=-0.0002964948 -> None | alts [('ACQUISITION', [('UP', 0.35, 0.14)], -0.000607), ('ACQUISITION', [('DOWN', 0.64, 0.08)], -0.000953)]
+    e.g. t=56.6 inv={'UP': 0.06, 'DOWN': 0.06} ext=('DOWN', 0.74, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.25, 0.26)], -0.001127), ('ACQUISITION', [('DOWN', 0.74, 0.09)], -0.001072)]
+    e.g. t=62.0 inv={'UP': 0.06, 'DOWN': 0.06} ext=('UP', 0.22, 0.09) EV_ext=-0.0016514343 -> None | alts [('ACQUISITION', [('UP', 0.22, 0.39)], -0.002902), ('ACQUISITION', [('DOWN', 0.77, 0.11)], -0.000639)]
+    e.g. t=140.5 inv={'UP': 0.08, 'DOWN': 0.08} ext=('UP', 0.17, 0.11) EV_ext=-0.0001516878 -> None | alts [('ACQUISITION', [('DOWN', 0.82, 0.12)], -0.000697)]
+    e.g. t=50.0 inv={'UP': 0.08, 'DOWN': 0.08} ext=('DOWN', 0.67, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.32, 0.04)], -0.000173), ('ACQUISITION', [('DOWN', 0.67, 0.02)], -0.000238)]
+    e.g. t=56.9 inv={'UP': 0.08, 'DOWN': 0.08} ext=('DOWN', 0.63, 0.03) EV_ext=-0.0002964948 -> None | alts [('ACQUISITION', [('UP', 0.36, 0.08)], -0.000347), ('ACQUISITION', [('DOWN', 0.63, 0.05)], -0.000596)]
+== FILL MODEL HIGH (10 seeds, 37s)
+  TEST   n= 73 | net/window CURRENT +0.00120 SKIP +0.00014 XR +0.00050 | net/$ +0.59c +0.16c +0.24c | capital/window 0.2033 0.0866 0.2037 | XR-CURRENT -0.00070 [-0.00278, +0.00159] | XR-SKIP +0.00036 [-0.00151, +0.00262] | SKIP-CURRENT -0.00106
+         CURRENT matched/window +0.00558 residual/window -0.00430 fills/window 8.69
+         SKIP    matched/window +0.00140 residual/window -0.00125 fills/window 2.78
+         XR      matched/window +0.00152 residual/window -0.00083 fills/window 8.54
+  LATEST n= 24 | net/window CURRENT +0.00094 SKIP +0.00054 XR +0.00084 | net/$ +0.48c +0.61c +0.44c | capital/window 0.1963 0.0879 0.1907 | XR-CURRENT -0.00010 [-0.00389, +0.00482] | XR-SKIP +0.00030 [-0.00380, +0.00576] | SKIP-CURRENT -0.00040
+         CURRENT matched/window +0.00552 residual/window -0.00450 fills/window 8.33
+         SKIP    matched/window +0.00141 residual/window -0.00087 fills/window 2.91
+         XR      matched/window +0.00031 residual/window +0.00071 fills/window 8.50
+  TRAIN  n= 49 | net/window CURRENT +0.00017 SKIP -0.00030 XR -0.00295 | net/$ +0.10c -0.39c -1.69c | capital/window 0.1739 0.0783 0.1747 | XR-CURRENT -0.00312 [-0.00533, -0.00114] | XR-SKIP -0.00265 [-0.00503, -0.00052] | SKIP-CURRENT -0.00047
+         CURRENT matched/window +0.00387 residual/window -0.00363 fills/window 7.11
+         SKIP    matched/window -0.00001 residual/window -0.00029 fills/window 2.34
+         XR      matched/window -0.00052 residual/window -0.00230 fills/window 6.93
+  ALL    n=122 | net/window CURRENT +0.00078 SKIP -0.00004 XR -0.00089 | net/$ +0.41c -0.04c -0.46c | capital/window 0.1915 0.0832 0.1921 | XR-CURRENT -0.00167 [-0.00320, -0.00007] | XR-SKIP -0.00085 [-0.00236, +0.00072] | SKIP-CURRENT -0.00082
+         CURRENT matched/window +0.00489 residual/window -0.00403 fills/window 8.05
+         SKIP    matched/window +0.00083 residual/window -0.00086 fills/window 2.61
+         XR      matched/window +0.00070 residual/window -0.00142 fills/window 7.90
+  XR decisions (per seed, all 122 windows): {'alt_acquisition': 120.6, 'alt_completion': 8.0, 'ext_kept': 355.6, 'ext_seen': 804.4, 'ext_withheld': 448.8} | withheld $/window 0.0587, reallocated (placed) $/window 0.0253
+    e.g. t=29.0 inv={'UP': 0.06, 'DOWN': 0.06} ext=('DOWN', 0.82, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.17, 0.09)], -0.00039), ('ACQUISITION', [('DOWN', 0.82, 0.02)], -0.000238)]
+    e.g. t=44.5 inv={'UP': 0.17, 'DOWN': 0.17} ext=('DOWN', 0.78, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.2, 0.16)], -0.000694), ('ACQUISITION', [('DOWN', 0.78, 0.04)], -0.000476)]
+    e.g. t=49.7 inv={'UP': 0.17, 'DOWN': 0.17} ext=('DOWN', 0.64, 0.03) EV_ext=-0.0002964948 -> None | alts [('ACQUISITION', [('UP', 0.35, 0.14)], -0.000607), ('ACQUISITION', [('DOWN', 0.64, 0.08)], -0.000953)]
+    e.g. t=56.6 inv={'UP': 0.17, 'DOWN': 0.17} ext=('DOWN', 0.74, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.25, 0.26)], -0.001127), ('ACQUISITION', [('DOWN', 0.74, 0.08)], -0.000953)]
+    e.g. t=67.4 inv={'UP': 0.25, 'DOWN': 0.25} ext=('UP', 0.21, 0.09) EV_ext=-0.0016514343 -> None | alts [('ACQUISITION', [('UP', 0.21, 0.4)], -0.002977), ('ACQUISITION', [('DOWN', 0.78, 0.1)], -0.000581)]
+    e.g. t=90.1 inv={'UP': 0.27, 'DOWN': 0.27} ext=('UP', 0.21, 0.09) EV_ext=-0.0016514343 -> None | alts []
+    e.g. t=37.0 inv={'UP': 0.08, 'DOWN': 0.08} ext=('DOWN', 0.71, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.28, 0.05)], -0.000217), ('ACQUISITION', [('DOWN', 0.71, 0.02)], -0.000238)]
+    e.g. t=44.5 inv={'UP': 0.08, 'DOWN': 0.08} ext=('DOWN', 0.62, 0.03) EV_ext=-0.0002964948 -> None | alts [('ACQUISITION', [('UP', 0.37, 0.08)], -0.000347), ('ACQUISITION', [('DOWN', 0.62, 0.05)], -0.000596)]
+== FILL MODEL PESSIMISTIC (10 seeds, 36s)
+  TEST   n= 73 | net/window CURRENT -0.00448 SKIP -0.00160 XR -0.00479 | net/$ -3.04c -1.99c -3.13c | capital/window 0.1472 0.0804 0.1529 | XR-CURRENT -0.00030 [-0.00154, +0.00088] | XR-SKIP -0.00319 [-0.00441, -0.00196] | SKIP-CURRENT +0.00288
+         CURRENT matched/window +0.00480 residual/window -0.00911 fills/window 5.54
+         SKIP    matched/window +0.00205 residual/window -0.00360 fills/window 2.44
+         XR      matched/window +0.00272 residual/window -0.00730 fills/window 5.78
+  LATEST n= 24 | net/window CURRENT -0.00530 SKIP -0.00165 XR -0.00532 | net/$ -3.68c -2.02c -3.64c | capital/window 0.1440 0.0816 0.1463 | XR-CURRENT -0.00002 [-0.00182, +0.00182] | XR-SKIP -0.00368 [-0.00612, -0.00112] | SKIP-CURRENT +0.00365
+         CURRENT matched/window +0.00394 residual/window -0.00909 fills/window 5.36
+         SKIP    matched/window +0.00177 residual/window -0.00337 fills/window 2.52
+         XR      matched/window +0.00182 residual/window -0.00696 fills/window 5.66
+  TRAIN  n= 49 | net/window CURRENT -0.00400 SKIP -0.00183 XR -0.00401 | net/$ -3.05c -2.53c -3.07c | capital/window 0.1312 0.0724 0.1306 | XR-CURRENT -0.00001 [-0.00121, +0.00117] | XR-SKIP -0.00218 [-0.00371, -0.00071] | SKIP-CURRENT +0.00217
+         CURRENT matched/window +0.00362 residual/window -0.00744 fills/window 4.88
+         SKIP    matched/window +0.00111 residual/window -0.00289 fills/window 2.10
+         XR      matched/window +0.00192 residual/window -0.00576 fills/window 4.62
+  ALL    n=122 | net/window CURRENT -0.00429 SKIP -0.00169 XR -0.00447 | net/$ -3.05c -2.19c -3.11c | capital/window 0.1408 0.0772 0.1439 | XR-CURRENT -0.00018 [-0.00107, +0.00064] | XR-SKIP -0.00278 [-0.00375, -0.00184] | SKIP-CURRENT +0.00260
+         CURRENT matched/window +0.00433 residual/window -0.00844 fills/window 5.28
+         SKIP    matched/window +0.00167 residual/window -0.00332 fills/window 2.30
+         XR      matched/window +0.00240 residual/window -0.00668 fills/window 5.32
+  XR decisions (per seed, all 122 windows): {'alt_acquisition': 130.8, 'alt_completion': 6.7, 'ext_kept': 372.9, 'ext_seen': 966.4, 'ext_withheld': 593.5} | withheld $/window 0.0808, reallocated (placed) $/window 0.0332
+    e.g. t=39.3 inv={'UP': 0.06, 'DOWN': 0.06} ext=('DOWN', 0.85, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.13, 0.13)], -0.000564), ('ACQUISITION', [('DOWN', 0.85, 0.02)], -0.000238)]
+    e.g. t=44.5 inv={'UP': 0.06, 'DOWN': 0.06} ext=('DOWN', 0.78, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.2, 0.16)], -0.000694), ('ACQUISITION', [('DOWN', 0.78, 0.04)], -0.000476)]
+    e.g. t=49.7 inv={'UP': 0.06, 'DOWN': 0.06} ext=('DOWN', 0.64, 0.03) EV_ext=-0.0002964948 -> None | alts [('ACQUISITION', [('UP', 0.35, 0.14)], -0.000607), ('ACQUISITION', [('DOWN', 0.64, 0.08)], -0.000953)]
+    e.g. t=56.6 inv={'UP': 0.06, 'DOWN': 0.06} ext=('DOWN', 0.74, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.25, 0.26)], -0.001127), ('ACQUISITION', [('DOWN', 0.74, 0.09)], -0.001072)]
+    e.g. t=62.0 inv={'UP': 0.06, 'DOWN': 0.06} ext=('UP', 0.22, 0.09) EV_ext=-0.0016514343 -> None | alts [('ACQUISITION', [('UP', 0.22, 0.39)], -0.002902), ('ACQUISITION', [('DOWN', 0.77, 0.11)], -0.000639)]
+    e.g. t=140.5 inv={'UP': 0.08, 'DOWN': 0.08} ext=('UP', 0.17, 0.11) EV_ext=-0.0001516878 -> None | alts [('ACQUISITION', [('DOWN', 0.82, 0.12)], -0.000697)]
+    e.g. t=50.0 inv={'UP': 0.08, 'DOWN': 0.08} ext=('DOWN', 0.67, 0.02) EV_ext=-0.0001976632 -> None | alts [('ACQUISITION', [('UP', 0.32, 0.04)], -0.000173), ('ACQUISITION', [('DOWN', 0.67, 0.02)], -0.000238)]
+    e.g. t=56.9 inv={'UP': 0.08, 'DOWN': 0.08} ext=('DOWN', 0.63, 0.03) EV_ext=-0.0002964948 -> None | alts [('ACQUISITION', [('UP', 0.36, 0.08)], -0.000347), ('ACQUISITION', [('DOWN', 0.63, 0.05)], -0.000596)]
+== RAND equal-capital controls (TEST, CAL, 100 draws, 106s): XR beats 50.0% | mean (policy - CURRENT) per window: XR -0.00022, RAND -0.00031
+== PASS BAR: {'1_xr_minus_current_ci_lower_gt_0': False, '2_xr_beats_skip_net_w_and_net_per_usd': False, '6_capital_le_105pct': True, '3_latest_xr_gt_current_and_skip': False, '4_beats_90pct_rand': False, '5_other_models_xr_gt_current_and_skip': False} -> FAIL

@@ -1,0 +1,6 @@
+TRAIN  n=49 | CURRENT net/w -0.00229 cap/w 0.1615 net/$ -1.42c | SKIP net/w -0.00076 cap/w 0.0778 net/$ -0.97c | XRW net/w -0.00278 cap/w 0.1439 net/$ -1.93c | XR net/w -0.00410 cap/w 0.1645 net/$ -2.49c
+        XR-XRW (reallocation) -0.00132 | XRW-SKIP (extensions XR kept) -0.00202 | SKIP-CURRENT +0.00154
+TEST   n=73 | CURRENT net/w -0.00165 cap/w 0.1909 net/$ -0.86c | SKIP net/w -0.00025 cap/w 0.0862 net/$ -0.29c | XRW net/w -0.00219 cap/w 0.1720 net/$ -1.27c | XR net/w -0.00187 cap/w 0.1951 net/$ -0.96c
+        XR-XRW (reallocation) +0.00032 | XRW-SKIP (extensions XR kept) -0.00194 | SKIP-CURRENT +0.00139
+LATEST n=24 | CURRENT net/w -0.00150 cap/w 0.1860 net/$ -0.80c | SKIP net/w +0.00002 cap/w 0.0872 net/$ +0.03c | XRW net/w -0.00131 cap/w 0.1721 net/$ -0.76c | XR net/w -0.00149 cap/w 0.1814 net/$ -0.82c
+        XR-XRW (reallocation) -0.00017 | XRW-SKIP (extensions XR kept) -0.00134 | SKIP-CURRENT +0.00152

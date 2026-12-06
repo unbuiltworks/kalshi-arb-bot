@@ -118,7 +118,7 @@ def main():
                                                                        e['chosen'], e['alts']))
         out['models'][mname] = M
     # ---- RAND equal-capital controls, TEST, CAL
-    if 'CAL' in res and A.draws:
+    if 'CAL' in res and A.draws and TEST:
         haz, ph, pd = MODELS['CAL']
         cls.HAZ, cls.POS_HAZ_MULT, cls.POS_DEAD_MULT = dict(haz), ph, pd
         R = res['CAL']
