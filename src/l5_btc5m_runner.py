@@ -41,7 +41,7 @@ import time
 import urllib.request
 from decimal import Decimal, InvalidOperation
 from src import l5_origin as ORIGIN
-from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from src import l5_venue_constraints as VC
 from src import l5_matched_verification as MV
@@ -53,6 +53,7 @@ from src import l5_shared_reservation as RESV
 from src import l5_live_safety as SAFE
 from src import l5_order_registry_server as REG
 from src import l5_live_authorization as AUTH
+from src import l5_btc5m_lifecycle as LC
 
 D = Decimal
 UTC = dt.timezone.utc
@@ -1774,18 +1775,157 @@ def maybe_emit_auth_health(book: Any, slug: str, now: float,
 
 
 
+def loop_health_tick(auth_book, now: Optional[float] = None) -> None:
+    """ONCE PER LOOP ITERATION, BEFORE ANY BRANCH (paused, disarmed,
+    blocked, not-armed, waiting, trading). Rate-limited
+    L5_BTC5M_AUTH_BOOK_HEALTH plus one readiness sample into the
+    in-process ledger, which emits L5_BTC5M_READINESS_LEDGER at each
+    window close. Read-only; never raises (except KeyboardInterrupt /
+    SystemExit). Observed 2026-12-06: the BLOCKED branch emitted no
+    health, so an activation had no readiness evidence."""
+    LC.health_tick(auth_book, time.time() if now is None else float(now),
+                   ledger=LC.LEDGER, emit=emit,
+                   emit_health=maybe_emit_auth_health,
+                   slug_for=slug_for_start, max_age_s=AUTH_READY_MAX_AGE_S)
+
+
 def _disarmed_auth_health(auth_book) -> None:
-    """DISARMED SOCKET HEALTH. Read-only and rate-limited: the
-    authenticated book keeps running while disarmed, so its readiness for
-    the window trading now is observable without any trading path.
-    Never raises (except KeyboardInterrupt/SystemExit)."""
+    """Kept for callers: the per-iteration tick (see loop_health_tick)."""
+    loop_health_tick(auth_book)
+
+
+def lifecycle_checks(ex: Any, now: dt.datetime, cid: str,
+                     env: Optional[Mapping[str, str]] = None,
+                     risk_fn: Optional[Callable[[], Mapping[str, Any]]]
+                     = None,
+                     halt_fn: Optional[Callable[[], Mapping[str, Any]]]
+                     = None) -> Dict[str, Dict[str, Any]]:
+    """The live gates the AUTO-START lifecycle requires before it calls a
+    window, each {"ok", ...}. ADDITIONAL to every per-order gate, which
+    still runs unchanged. Never raises: an unreadable gate is not ok."""
+    e = os.environ if env is None else env
+    out: Dict[str, Dict[str, Any]] = {}
+
+    def guard(name: str, f: Callable[[], Mapping[str, Any]]) -> None:
+        try:
+            out[name] = dict(f() or {})
+        except Exception as exc:                               # noqa: BLE001
+            out[name] = {"ok": False, "error": type(exc).__name__}
+
+    guard("watchdog", halt_fn or (lambda: shared_halt(
+        (e.get(HALT_URL_ENV) or "").strip())))
+    guard("registry", lambda: {"ok": bool((e.get(FILLS_PORT_ENV) or "")
+                                          .strip())})
+    guard("risk", risk_fn or (lambda: account_risk(
+        url=(e.get(RISK_URL_ENV) or "").strip(), now=now,
+        own_unaccounted=D(0))))
+
+    def loss() -> Dict[str, Any]:
+        raw = e.get(X.CAMPAIGN_LOSS_HALT_ENV)
+        try:
+            doc = json.loads(raw) if raw and raw.strip() else None
+        except (TypeError, ValueError):
+            doc = "UNREADABLE"
+        v = X.campaign_loss_verdict(doc, ex.settled_history(), now)
+        if v.get("ok") and v.get("campaign_id") != cid:
+            return {"ok": False, "reason": "LOSS_HALT_FOR_ANOTHER_CAMPAIGN"}
+        return {"ok": bool(v.get("ok")), "reason": v.get("reason")}
+    guard("loss_halt", loss)
+
+    def exc_() -> Dict[str, Any]:
+        raw = e.get(CEILING_ALLOWANCE_ENV)
+        if raw is None or not str(raw).strip():
+            return {"ok": True, "reason": "NOT_SET"}
+        try:
+            anchor = _dec(json.loads(raw).get("anchor_lifetime_usd"))
+        except (TypeError, ValueError, AttributeError):
+            return {"ok": False, "reason": "UNREADABLE"}
+        if anchor is None:
+            return {"ok": False, "reason": "UNREADABLE"}
+        v = ceiling_allowance(anchor, now, env=e)
+        if v.get("campaign_id") not in (None, cid):
+            return {"ok": False, "reason": "EXCEPTION_FOR_ANOTHER_CAMPAIGN"}
+        return {"ok": bool(v.get("ok")), "reason": v.get("why")}
+    guard("exception", exc_)
+    return out
+
+
+def lifecycle_step(*, ex: Any, market: str, now: dt.datetime,
+                   marker_path: str, emit: Callable[[str, Any], None],
+                   reconcile: Callable[[], Any],
+                   checks: Optional[Callable[[str], Mapping[str, Any]]]
+                   = None,
+                   listed: Optional[Callable[[], Iterable[str]]] = None,
+                   env: Optional[Mapping[str, str]] = None,
+                   ledger: Optional["LC.ReadinessLedger"] = None,
+                   expire_only: bool = False
+                   ) -> Dict[str, Any]:
+    """THE AUTO-START LIFECYCLE for one due window. Only called when
+    `L5_BTC5M_AUTO_LIFECYCLE` is set. Returns the verdict; `run` True is
+    the only thing that lets the caller call the window. Writes the
+    durable marker (START / FORFEIT / EXPIRE) and, on expiry, cancels,
+    reconciles and returns the stored state to MONITOR (never over a
+    latch). It never writes ARMED and never extends anything."""
+    e = os.environ if env is None else env
+    parsed = LC.parse_doc(e.get(LC.LIFECYCLE_ENV))
+    marker = LC.read_marker(marker_path)
+    ws = window_start(market) or now
+    cid = (parsed.get("doc") or {}).get("campaign_id") or ""
     try:
-        _hn = time.time()
-        maybe_emit_auth_health(
-            auth_book, slug_for_start(int(_hn // WINDOW_S) * int(WINDOW_S)), _hn)
-    except BaseException as _he:                               # noqa: BLE001
-        if isinstance(_he, (KeyboardInterrupt, SystemExit)):
-            raise
+        lst = list(listed() if listed else
+                   approved_markets(now).get("markets") or [])
+    except Exception:                                          # noqa: BLE001
+        lst = []
+    live = (checks(cid) if checks else lifecycle_checks(ex, now, cid, env=e))
+    v = LC.decide(parsed=parsed, market=market, window_start=ws, now=now,
+                  listed=lst, ledger=ledger or LC.LEDGER, marker=marker,
+                  checks=live)
+    if expire_only:
+        #: NOT_AFTER passed: the only action allowed is ending a running
+        #: campaign. Never a start, never a forfeit-by-accident.
+        _st = LC._campaign_entry(marker, cid).get("status")
+        v = (dict(v, run=False, state=LC.RECONCILING, action="EXPIRE",
+                  reason="NOT_AFTER_PASSED") if _st == LC.TRADING
+             else dict(v, run=False, action=None))
+    rep = dict(v, market=market, utc=now.isoformat(),
+               campaign_id=cid or None,
+               checks={k: x.get("ok") for k, x in live.items()})
+    if v.get("action") == "EXPIRE":
+        rep["expiry"] = LC.expire(ex, reconcile=reconcile)
+        #: ECONOMICS, not trade counts: one line per window of this
+        #: campaign, from the step reports and the ledger's settlement.
+        try:
+            hist = ex.settled_history()
+        except Exception:                                      # noqa: BLE001
+            hist = None
+        started = (marker.get("campaigns") or {}).get(cid, {}).get(
+            "started_market") or ""
+        for m in sorted(LC.ECON.w):
+            if m >= started:
+                emit("L5_BTC5M_WINDOW_ECONOMICS",
+                     dict(LC.ECON.report(m, hist), campaign_id=cid))
+        try:
+            st = PMODE.read_state()
+            if st.get("ok") and st.get("state") not in PMODE.LATCHED \
+                    and st.get("state") != PMODE.MONITOR:
+                PMODE.write_state(PMODE.MONITOR,
+                                  why="LIFECYCLE_EXPIRED:%s" % cid, now=now)
+        except Exception as exc:                               # noqa: BLE001
+            rep["state_write_error"] = type(exc).__name__
+        #: recorded DONE either way (the stored MONITOR already forbids
+        #: further windows); an unclean unwind is named, not hidden
+        rep["unclean"] = not rep["expiry"].get("clean")
+    try:
+        LC.record(marker_path, marker, parsed, v, market, now)
+    except Exception as exc:                                   # noqa: BLE001
+        rep["marker_write_error"] = type(exc).__name__
+        if v.get("action") == "START":
+            #: a start that cannot be recorded is not a start
+            rep["run"] = False
+            rep["reason"] = "MARKER_WRITE_FAILED"
+    emit("L5_BTC5M_LIFECYCLE", rep)
+    return rep
+
 
 def slug_for_start(ws_epoch: int) -> str:
     d = dt.datetime.fromtimestamp(ws_epoch, UTC)
@@ -2965,6 +3105,8 @@ class Session:
             self.sleep(min(STEP_S, ws - self.clock()))
         while self.clock() < stop_at:
             now = self.clock()
+            #: HEALTH BEFORE ANY BRANCH: blocked steps emit it too
+            loop_health_tick(vars(self.t).get("ws_book"), now)
             self.settle_earlier_windows(now)
             g = self.gates()
             if not g["ok"]:
@@ -2979,6 +3121,7 @@ class Session:
                 #: it (the campaign approval's max_daily_loss_usd, or the
                 #: account-wide risk service's loss_room_usd), so the wrong
                 #: one was raised first. The numbers cost nothing to carry.
+                LC.ECON.observe_blocked(self.market, g["reason"])
                 self._log("L5_BTC5M_BLOCKED", {
                     "reason": g["reason"],
                     "exposure_ceiling_usd": g.get("exposure_ceiling_usd"),
@@ -3043,6 +3186,11 @@ class Session:
                     loss_room_usd=g.get("loss_room_usd"),
                     exposure_ceiling_usd=g.get("binding_exposure_usd"))
                 self.would_submit += len(rep.get("would_submit") or ())
+                try:
+                    LC.ECON.observe_step(self.market, now - ws, rep,
+                                         self.ex.inventory(self.market))
+                except Exception:                       # noqa: BLE001
+                    pass                                # reporting only
                 #: THE LATE-WINDOW DECISION RECORD, reporting only.
                 #:
                 #: Everything here is already in hand: `est` is the
@@ -3115,12 +3263,6 @@ class Session:
                     #: already made and already acted on by this point; a
                     #: log field that cannot be built is named and dropped.
                     _late = {"error": type(exc).__name__}
-                try:
-                    maybe_emit_auth_health(vars(self.t).get("ws_book"),
-                                           self.market, now)
-                except BaseException as exc:            # noqa: BLE001
-                    if isinstance(exc, (KeyboardInterrupt, SystemExit)):
-                        raise
                 self._log("L5_BTC5M_STEP", {
                     "t_in_window_s": round(now - ws, 2),
                     "late": _late,
@@ -3835,8 +3977,11 @@ def main() -> int:            # pragma: no cover - the service entrypoint
              {"strategy": X.STRATEGY, "series": row.prefix,
               "utc": dt.datetime.now(UTC).isoformat()})
         ref.start()
+        _lc_marker = os.path.join(root, LC.MARKER_NAME)
         while True:
             now_ = dt.datetime.now(UTC)
+            #: HEALTH AND READINESS EVIDENCE BEFORE ANY BRANCH
+            loop_health_tick(auth_book, now_.timestamp())
             gate = persistent_gate(now=now_)
             if not gate["ok"]:
                 emit("L5_BTC5M_PERSISTENT_GATE",
@@ -3908,7 +4053,6 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                                   "read this lane's registry; an expired "
                                   "envelope is not permission to trade"),
                           "utc": now_.isoformat()})
-                _disarmed_auth_health(auth_book)   # read-only, never raises
                 time.sleep(15.0)
                 continue
             #: THE WATCHDOG'S HAND, TURNED INTO A DURABLE LATCH.
@@ -3966,6 +4110,18 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                          {"reason": "NOT_AFTER_UNREADABLE", "raw": _na[:40]})
                     return 0
                 if now_ >= _end:
+                    if LC.configured():
+                        #: lifecycle expiry first: cancel, reconcile,
+                        #: economics, marker DONE
+                        _nx = persistent_next(now=now_, prefix=row.prefix,
+                                              horizon_s=row.horizon_s)
+                        lifecycle_step(
+                            ex=ex, market=str(_nx.get("market")), now=now_,
+                            marker_path=_lc_marker, emit=emit, expire_only=True,
+                            reconcile=lambda: (
+                                reconcile_pending(ex, ex.transport)
+                                if getattr(ex, "transport", None) is not None
+                                else {"error": "NO_TRANSPORT"}))
                     PMODE.write_state(PMODE.MONITOR,
                                       why="CAMPAIGN_EXPIRED:%s" % _na,
                                       now=now_)
@@ -3994,6 +4150,26 @@ def main() -> int:            # pragma: no cover - the service entrypoint
             #: stays PENDING and is settled out of band below, which is
             #: what lets the loop reach the next five-minute window at
             #: all. Its cost stays reserved meanwhile.
+            if LC.configured():
+                #: AUTO-START LIFECYCLE (opt-in). Holds the window unless
+                #: the authorization, readiness ledger and live gates all
+                #: admit it; expires, cancels and reconciles at end_utc.
+                _lc = lifecycle_step(
+                    ex=ex, market=nxt["market"], now=now_,
+                    marker_path=_lc_marker, emit=emit,
+                    reconcile=lambda: (
+                        reconcile_pending(ex, ex.transport)
+                        if getattr(ex, "transport", None) is not None
+                        else {"error": "NO_TRANSPORT"}))
+                if not _lc.get("run"):
+                    #: wait out this window, sampling readiness meanwhile
+                    _until = (window_start(nxt["market"]) or now_) \
+                        + dt.timedelta(seconds=WINDOW_S)
+                    while dt.datetime.now(UTC) < _until:
+                        time.sleep(min(15.0, max(0.5, (
+                            _until - dt.datetime.now(UTC)).total_seconds())))
+                        loop_health_tick(auth_book)
+                    continue
             rep = one_window(nxt["market"], 1, settle_wait_s=0.0)
             #: SETTLE WHAT THE VENUE IS READY TO SETTLE, for every window
             #: still pending -- including ones from earlier iterations
@@ -4083,6 +4259,7 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     # NEVER CHOOSES A WINDOW OF ITS OWN. It idles until the owner changes
     # the configuration; a restart finds each marker and does not re-trade.
     while True:
+        loop_health_tick(auth_book)
         emit("L5_BTC5M_IDLE", {"market": market or None,
                                "planned": len(plan["markets"]),
                                "utc": dt.datetime.now(UTC).isoformat()})

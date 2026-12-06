@@ -162,11 +162,13 @@ def test_health_emission_is_rate_limited_and_never_raises():
 def test_disarmed_loop_emits_socket_health_read_only():
     import inspect
     src = inspect.getsource(RUN.main)
-    i = src.index("_disarmed_auth_health(auth_book)")
+    #: health is now emitted ONCE per loop iteration BEFORE any branch,
+    #: so the disarmed branch (and every other) is covered by it
+    i = src.index("loop_health_tick(auth_book, now_.timestamp())")
     j = src.index('emit("L5_BTC5M_RESIDENT_DISARMED"')
-    assert j < i                      # after the disarmed record, same loop
-    helper = inspect.getsource(RUN._disarmed_auth_health)
-    assert "maybe_emit_auth_health(" in helper
+    assert i < j
+    helper = inspect.getsource(RUN.loop_health_tick)
+    assert "maybe_emit_auth_health" in helper
     assert "submit" not in helper and "place" not in helper
 
 
