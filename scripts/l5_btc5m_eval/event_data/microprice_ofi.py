@@ -338,6 +338,24 @@ def eval_selection(att, test_from, col='sig_micro', n_random=2000, seed=0):
         out[name] = dict(theta=float(th), n_kept=n, pnl=float(k.pnl.sum()), usd=float(k.usd.sum()),
                          net_per_usd=float(npu), random_mean=float(rnd.mean()),
                          random_p95=float(np.quantile(rnd, 0.95)), pct_random_below=float((rnd < npu).mean()))
+        if 'slug' in te:
+            #: attempts within a window share its settlement: the i.i.d. random baseline above overstates
+            #: significance. Window-cluster bootstrap of (kept net/$ - all net/$) on the test windows.
+            keep = (te[col] >= th).to_numpy()
+            sl = te.slug.to_numpy()
+            ws = np.unique(sl)
+            per = {w: (pnl[(sl == w) & keep].sum(), usd[(sl == w) & keep].sum(), pnl[sl == w].sum(),
+                       usd[sl == w].sum()) for w in ws}
+            diffs = []
+            for _ in range(2000):
+                b = rng.choice(ws, len(ws), replace=True)
+                a = np.array([per[w] for w in b])
+                if a[:, 1].sum() > 0 and a[:, 3].sum() > 0:
+                    diffs.append(a[:, 0].sum() / a[:, 1].sum() - a[:, 2].sum() / a[:, 3].sum())
+            diffs = np.array(diffs)
+            out[name].update(test_windows=int(len(ws)), diff_vs_all=float(npu - (pnl.sum() / usd.sum())),
+                             window_boot_ci95=[float(np.quantile(diffs, .025)), float(np.quantile(diffs, .975))],
+                             window_boot_p_le0=float((diffs <= 0).mean()))
     return out
 
 
@@ -366,32 +384,70 @@ def run_steps(test_from='2026-12-05'):
 
 
 def run_tape(windows, test_from):
-    """windows: list of (slug, l2, trades, up_won or None). Settlement for None is inferred from the final book."""
+    """windows: list of (slug, l2, trades, up_won or None). Settlement for None is inferred from the final book
+    (hbt_benchmark.infer_settlement; AMBIGUOUS windows are dropped from (b)-(d)).
+    (a)/(b) on a 1 s grid of every OPEN two-sided book. (c)/(d) on VIRTUAL post-only touch buys (both sides, every
+    1 s in [0, 270) s, live 0.174 s later, back of the displayed queue; fill = queue consumed by trades at our price
+    or a trade through it, within 30 s; hbt_benchmark.virtual_queue_table), with the own-side signal at placement."""
     import hbt_adapter as A
     import hbt_benchmark as B
-    G = []
+    G, V = [], []
     for slug, l2, tr, up in windows:
+        start = pd.Timestamp('%sT%s:%s:00Z' % (slug[-16:-6], slug[-5:-3], slug[-3:-1])).value
+        ev, rep, applied = A.build_events(l2, tr, 'UP', t_from_ns=start - 120 * A.NS, t_to_ns=start + 330 * A.NS)
         if up is None:
-            ev, rep, applied = A.build_events(l2, None, 'UP')
-            start = pd.Timestamp('%sT%s:%s:00Z' % (slug[-16:-6], slug[-5:-3], slug[-3:-1])).value
-            up, _lab = B.infer_settlement(B.Path(applied), start)
+            ltp = float(tr.sort_values('timestamp', kind='stable').price.iloc[-1]) if tr is not None and len(tr) else None
+            up, _lab = B.infer_settlement(B.Path(applied), start, ltp)
         f, g = tape_window(slug, l2, up)
-        if g is not None:
-            G.append(g)
+        if g is None:
+            continue
+        G.append(g)
+        if up is None or tr is None:
+            continue
+        vr = [r for r in B.virtual_queue_table(applied, A.normalize_trades(tr, 'UP'), start, horizons=(30.0,),
+                                               gaps=(0,), up_won=up)]
+        ft = f.t.to_numpy(float)
+        for r in vr:
+            i = int(np.searchsorted(ft, r['t'] + 0.174, side='right')) - 1
+            if i < 0 or f.flag.iloc[i] != 'OK':
+                continue
+            x = f.iloc[i]
+            s1, s2 = own_signal(r['side'], x.mid, x.micro, x.ofi_5)
+            sd = own_signal(r['side'], x.mid, x.micro_d5, 0.0)[0] if 'micro_d5' in f else np.nan
+            px = (x.bb if r['side'] == 'UP' else 1 - x.ba)
+            won = float((r['side'] == 'UP') == up)
+            V.append(dict(slug=slug, date=slug[-16:-6], side=r['side'], t=r['t'], sig_micro=s1, sig_ofi=s2,
+                          sig_micro_d5=sd, filled=bool(r['ra_fill']), mech=r['mech'], fill_px=px, filled_qty=0.07,
+                          won_side=bool(won), mk30=r['mk30']))
     rows = future_targets(G, [1.0, 5.0, 30.0], grid=None)
     if test_from is None:                 # default: the last UTC date is the test set
         test_from = sorted(rows.date.unique())[-1]
-    tr, te = rows[rows.date < test_from], rows[rows.date >= test_from]
-    res = dict(source='event tape, 1 s grid', test_from=test_from, windows_train=int(tr.slug.nunique()),
-               windows_test=int(te.slug.nunique()))
-    res['a_future_mid'] = eval_future_mid(tr, te, [1.0, 5.0, 30.0])
+    tr_, te = rows[rows.date < test_from], rows[rows.date >= test_from]
+    res = dict(source='event tape, 1 s grid', test_from=test_from, windows_train=int(tr_.slug.nunique()),
+               windows_test=int(te.slug.nunique()), dates_train=sorted(tr_.date.unique()),
+               dates_test=sorted(te.date.unique()))
+    res['a_future_mid'] = eval_future_mid(tr_, te, [1.0, 5.0, 30.0])
+    res['a_future_mid_ofi1'] = eval_future_mid(tr_, te, [1.0, 5.0], ofi_col='ofi_1')
     for n in (3, 5):
         c = 'micro_d%d' % n
         if c in te:
-            d = te.dropna(subset=['fut_5', c])
-            res['a_depth_weighted_mae_5s_' + c] = float(np.mean(np.abs(d.fut_5 - d[c]))) if len(d) else None
-    sb = [r for r in (tr, te)]
-    res['b_settlement'] = eval_settlement(sb[0].dropna(subset=['up_won']), sb[1].dropna(subset=['up_won']))
+            for h in (1, 5, 30):
+                d = te.dropna(subset=['fut_%d' % h, c])
+                res['a_mae_fut%ds_%s' % (h, c)] = float(np.mean(np.abs(d['fut_%d' % h] - d[c]))) if len(d) else None
+    res['b_settlement'] = eval_settlement(tr_.dropna(subset=['up_won']), te.dropna(subset=['up_won']))
+    if V:
+        v = pd.DataFrame(V)
+        v['pnl'] = np.where(v.filled, v.filled_qty * (v.won_side.astype(float) - v.fill_px), 0.0)
+        v['usd'] = np.where(v.filled, v.filled_qty * v.fill_px, 0.0)
+        res['virtual'] = dict(n=len(v), filled=int(v.filled.sum()),
+                              through_share=float((v.mech == 'through').sum() / max(1, v.filled.sum())))
+        res['c_markout_virtual'] = eval_markout(v, test_from)
+        res['c_markout_virtual_d5'] = eval_markout(v.assign(sig_micro=v.sig_micro_d5).dropna(subset=['sig_micro']),
+                                                   test_from)
+        res['d_selection_virtual_micro'] = eval_selection(v, test_from, 'sig_micro')
+        res['d_selection_virtual_ofi'] = eval_selection(v, test_from, 'sig_ofi')
+        res['d_selection_virtual_micro_d5'] = eval_selection(v.dropna(subset=['sig_micro_d5']), test_from,
+                                                             'sig_micro_d5')
     return res
 
 

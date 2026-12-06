@@ -1,0 +1,19 @@
+             n    fill  through_share  mk_thr  mk_cons
+count   40.000  40.000         40.000  40.000   40.000
+mean   501.475   0.819          0.816  -0.017    0.013
+std     34.588   0.087          0.062   0.021    0.068
+min    433.000   0.598          0.630  -0.079   -0.095
+25%    472.500   0.750          0.779  -0.029   -0.027
+50%    513.500   0.844          0.832  -0.017    0.014
+75%    531.000   0.886          0.858  -0.007    0.035
+max    540.000   0.948          0.903   0.033    0.279
+windows where through-first share > 0.5: 40 of 40
+windows where mk_settle(through) < mk_settle(consumed): 29 of 40
+controller HBT_RA_OBS net/$ -0.0148 CI95 [-0.0382, 0.0048]
+controller HBT_POW3_OBS net/$ -0.0174 CI95 [-0.0398, 0.0009]
+controller HBT_RA_FAST net/$ -0.0217 CI95 [-0.0435, -0.0024]
+controller HBT_RA_SLOW net/$ -0.0202 CI95 [-0.0475, 0.0009]
+simple HBT_RA_OBS net/$ 0.0157 CI95 [-0.1859, 0.2325]
+simple HBT_POW3_OBS net/$ 0.0530 CI95 [-0.1814, 0.3146]
+simple HBT_RA_FAST net/$ 0.0753 CI95 [-0.1658, 0.3619]
+simple HBT_RA_SLOW net/$ -0.0123 CI95 [-0.2181, 0.2077]

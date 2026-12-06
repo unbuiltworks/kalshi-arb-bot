@@ -57,7 +57,10 @@ FIRST_STEP_S, STEP_S = 3.5, 5.5
 T_DECIDE_END, T_CANCEL, T_END = 270.0, 280.0, 300.0
 QUEUES = ('RA', 'POW2', 'POW3', 'LOG')
 LATENCIES = {'FAST': (0.050, 0.050), 'OBS': (0.174, 0.050), 'SLOW': (0.313, 0.050)}
-CLS_MODELS = ('LOW', 'CAL', 'HIGH', 'PESSIMISTIC')
+CLS_MODELS = ('LOW', 'CAL', 'HIGH', 'PESSIMISTIC', 'HAZARD')
+#: the lifelines conditional fill model (train-only fit), used by the CLS model named HAZARD
+HAZARD_MODEL = os.environ.get('CLS_FILL_MODEL') or os.path.join(HERE, '..', '..', '..', 'reports', 'evidence',
+                                                                  'btc5m_lifelines_20261206', 'fillmodel_train.json')
 
 
 # ------------------------------------------------------------------------------------------- policies
@@ -377,7 +380,13 @@ def run_cls(C, P, steps, up_won, model, seeds=10, key='w'):
     """CLS (cls.simulate) under a named fill model on STEP rows from the tape. -> mean dict over seeds."""
     import cls
     import fill_diag
-    fill_diag.set_model(fill_diag.NAMED[model])
+    if model == 'HAZARD':
+        #: lifelines conditional maker fill model; taker / everything else as the LOW (= TAKER) model
+        fill_diag.set_model(fill_diag.NAMED['LOW'])
+        cls.set_fill_model(HAZARD_MODEL)
+    else:
+        fill_diag.set_model(fill_diag.NAMED[model])
+        cls.set_fill_model(None)        # never inherit CLS_FILL_MODEL from the environment for the named models
     P_ = P
     acc = collections.defaultdict(float)
     logs = []
@@ -424,101 +433,154 @@ def qbucket(q):
     return 'NA'
 
 
-def virtual_queue_table(applied, trades_norm, start_ns, horizons=(5.5, 30.0, 120.0), grid_s=1.0, gaps=(0, 1, 2, 3),
-                        sides=('UP', 'DOWN'), our_qty=0.07):
-    """Virtual post-only buys placed every grid_s in [0, 270) s at own_bid - gap ticks (UP: long bids; DOWN: long asks
-    complemented), joining the back of the displayed queue. Per horizon:
-      ra_fill   sell-aggressor volume at our price after placement >= queue ahead + our qty, or any trade through
-                our price (RiskAverse-style; cancels ahead never advance us);
-      cleared   the CLS 'cleared' state: own bid < our price or own ask <= our price at any time within h;
-      trades    trade count / volume at our price within h; depletion = displayed-qty decreases at our price.
-    -> list of dict rows (one per virtual order x horizon)."""
-    if not applied:
-        return []
+def _side_arrays(applied, trades_norm, side):
+    """Own-view arrays for buys on `side`: book times, own best bid/ask, qty-at-own-price matrix (101 x books),
+    and trades as (t, own px index, seller flag, qty). UP: long bids; DOWN: long asks complemented."""
+    nb = len(applied)
     T = np.array([b['exch'] for b in applied], dtype=np.int64)
-    tr = sorted(trades_norm, key=lambda x: x['exch'])
-    tt = np.array([x['exch'] for x in tr], dtype=np.int64)
+    ob = np.full(nb, np.nan)
+    oa = np.full(nb, np.nan)
+    Q = np.zeros((101, nb))
+    for k, b in enumerate(applied):
+        bids = b['bids'] or {}
+        asks = b['asks'] or {}
+        if side == 'UP':
+            own_b = bids
+            if asks:
+                oa[k] = min(asks)
+        else:
+            own_b = {round(1 - p, 2): q for p, q in asks.items()}
+            if bids:
+                oa[k] = round(1 - max(bids), 2)
+        if own_b:
+            ob[k] = max(own_b)
+            for p, q in own_b.items():
+                Q[int(round(p * 100)), k] = q
+    tt = np.array([x['exch'] for x in trades_norm], dtype=np.int64)
+    if side == 'UP':
+        pidx = np.array([int(round(x['px'] * 100)) for x in trades_norm], dtype=np.int64)
+        seller = np.array([x['aggr'] < 0 for x in trades_norm], dtype=bool)
+    else:
+        pidx = np.array([int(round((1 - x['px']) * 100)) for x in trades_norm], dtype=np.int64)
+        seller = np.array([x['aggr'] > 0 for x in trades_norm], dtype=bool)
+    qty = np.array([x['qty'] for x in trades_norm], dtype=float)
+    o = np.argsort(tt, kind='stable')
+    return T, ob, oa, Q, tt[o], pidx[o], seller[o], qty[o]
+
+
+def _mid_after(T, omid, ns, sec):
+    i = int(np.searchsorted(T, ns + int(sec * NS), side='right')) - 1
+    return float(omid[i]) if i >= 0 and np.isfinite(omid[i]) else float('nan')
+
+
+def virtual_queue_table(applied, trades_norm, start_ns, horizons=(5.5, 30.0, 120.0), grid_s=1.0, gaps=(0, 1, 2, 3),
+                        sides=('UP', 'DOWN'), our_qty=0.07, entry_s=0.174, up_won=None):
+    """Virtual post-only buys placed every grid_s in [0, 270) s at own_bid - gap ticks, live entry_s later (our median
+    order latency), joining the BACK of the displayed queue Q. For each, the first time of each mechanism:
+      consumed   seller-aggressor volume AT our price since we joined >= Q + our qty (queue progress, RiskAverse:
+                 cancels ahead never advance us);
+      through    a seller-aggressor trade BELOW our price (the price moved through our level: our level was emptied);
+      cleared    the CLS 'cleared' book state: own best bid < our price or own best ask <= our price (may also happen
+                 by cancels alone, which would NOT fill us);
+    fill = min(consumed, through). Per horizon h: ra_fill, mechanism of the fill (first), cleared, trades/vol at our
+    price, displayed-qty depletion at our price. -> list of dict rows (one per virtual order x horizon)."""
     out = []
-    t = 0.0
-    while t < T_DECIDE_END:
-        ns = start_ns + int(t * NS)
-        i0 = int(np.searchsorted(T, ns, side='right')) - 1
-        if i0 < 0:
+    if not applied or not trades_norm:
+        return out
+    H = max(horizons)
+    for side in sides:
+        T, ob, oa, Q, tt, pidx, seller, qty = _side_arrays(applied, trades_norm, side)
+        omid = (ob + oa) / 2
+        won = None if up_won is None else float((side == 'UP') == up_won)
+        t = 0.0
+        while t < T_DECIDE_END:
+            ns0 = start_ns + int((t + entry_s) * NS)
+            i0 = int(np.searchsorted(T, ns0, side='right')) - 1
             t += grid_s
-            continue
-        b0 = applied[i0]
-        for side in sides:
-            bids = b0['bids'] if side == 'UP' else {round(1 - p, 2): q for p, q in (b0['asks'] or {}).items()}
-            if not bids:
+            if i0 < 0 or not np.isfinite(ob[i0]):
                 continue
-            own_bid = max(bids)
+            i1 = int(np.searchsorted(T, ns0 + int(H * NS), side='right'))
+            j0 = int(np.searchsorted(tt, ns0, side='right'))
+            j1 = int(np.searchsorted(tt, ns0 + int(H * NS), side='right'))
+            ts, ps, sl, qs = tt[j0:j1], pidx[j0:j1], seller[j0:j1], qty[j0:j1]
             for g in gaps:
-                px = round(own_bid - g * TICK, 2)
-                if px <= 0:
+                pi = int(round(ob[i0] * 100)) - g
+                if pi <= 0:
                     continue
-                Q = bids.get(px, 0.0)
+                px = pi / 100
+                q0 = Q[pi, i0]
+                at = sl & (ps == pi)
+                cum = np.cumsum(np.where(at, qs, 0.0))
+                kc = np.searchsorted(cum, q0 + our_qty - 1e-12)
+                t_cons = ts[kc] if kc < len(ts) else None
+                thr = np.nonzero(sl & (ps < pi))[0]
+                t_thr = ts[thr[0]] if len(thr) else None
+                bk = slice(i0 + 1, i1)
+                clr = np.nonzero((ob[bk] < px - 1e-9) | (oa[bk] <= px + 1e-9))[0]
+                t_clr = T[i0 + 1 + clr[0]] if len(clr) else None
+                qrow = Q[pi, i0:i1]
                 for h in horizons:
-                    end = ns + int(h * NS)
-                    j0 = int(np.searchsorted(tt, ns, side='right'))
-                    j1 = int(np.searchsorted(tt, end, side='right'))
-                    vol_at = n_at = 0.0
-                    through = False
-                    for x in tr[j0:j1]:
-                        p_own = x['px'] if side == 'UP' else round(1 - x['px'], 2)
-                        seller = (x['aggr'] < 0) if side == 'UP' else (x['aggr'] > 0)
-                        if not seller:
-                            continue
-                        if abs(p_own - px) < 1e-9:
-                            vol_at += x['qty']
-                            n_at += 1
-                        elif p_own < px - 1e-9:
-                            through = True
-                    k1 = int(np.searchsorted(T, end, side='right'))
-                    cleared = False
-                    depl = 0.0
-                    prevq = Q
-                    for b in applied[i0 + 1:k1]:
-                        if side == 'UP':
-                            ob = max(b['bids']) if b['bids'] else None
-                            oa = min(b['asks']) if b['asks'] else None
-                            qq = (b['bids'] or {}).get(px, 0.0)
-                        else:
-                            ob = round(1 - min(b['asks']), 2) if b['asks'] else None
-                            oa = round(1 - max(b['bids']), 2) if b['bids'] else None
-                            qq = (b['asks'] or {}).get(round(1 - px, 2), 0.0)
-                        if (ob is not None and ob < px - 1e-9) or (oa is not None and oa <= px + 1e-9):
-                            cleared = True
-                        if qq < prevq:
-                            depl += prevq - qq
-                        prevq = qq
-                    out.append(dict(t=t, side=side, gap=g, Q=Q, qb=qbucket(Q), h=h, n_trades=n_at, vol=vol_at,
-                                    depletion=depl, through=through, cleared=cleared,
-                                    ra_fill=bool(through or vol_at >= Q + our_qty)))
-        t += grid_s
+                    end = ns0 + int(h * NS)
+                    c = t_cons is not None and t_cons <= end
+                    th = t_thr is not None and t_thr <= end
+                    first = None
+                    if c or th:
+                        first = 'consumed' if (c and (not th or t_cons <= t_thr)) else 'through'
+                    tf = min(x for x in (t_cons if c else None, t_thr if th else None) if x is not None) if first else None
+                    jh = int(np.searchsorted(ts, end, side='right'))
+                    kh = int(np.searchsorted(T[i0:i1], end, side='right'))
+                    dq = np.diff(qrow[:max(kh, 1)])
+                    out.append(dict(t=t - grid_s, side=side, gap=g, Q=q0, qb=qbucket(q0), h=h,
+                                    n_trades=int(at[:jh].sum()), vol=float(qs[:jh][at[:jh]].sum()),
+                                    depletion=float(-dq[dq < 0].sum()), through=th, consumed=c,
+                                    cleared=t_clr is not None and t_clr <= end, ra_fill=bool(c or th), mech=first,
+                                    t_fill=(tf - ns0) / NS if tf is not None else None,
+                                    mk30=_mid_after(T, omid, tf, 30) - px if tf is not None else None,
+                                    mk_settle=(won - px) if tf is not None and won is not None else None))
     return out
 
 
 def calib_table(rows):
-    """Aggregate virtual orders -> {(gap, qb, h): dict(n, p_ra_fill, p_cleared, p_fill_given_cleared, trade/s, ...)}"""
-    agg = collections.defaultdict(lambda: collections.Counter())
+    """Aggregate virtual orders -> {'gap|qb|h': dict(n, p_ra_fill, p_consumed_first, p_through_first, p_cleared,
+    p_fill_given_cleared, hazard (constant-hazard MLE: fills / exposure s, exposure capped at h), trade/s, ...)}"""
+    agg = collections.defaultdict(collections.Counter)
     for r in rows:
         for key in ((r['gap'], r['qb'], r['h']), (r['gap'], 'ALL', r['h'])):
             a = agg[key]
             a['n'] += 1
             a['fill'] += r['ra_fill']
+            a['cons_first'] += r['mech'] == 'consumed'
+            a['thr_first'] += r['mech'] == 'through'
             a['cleared'] += r['cleared']
             a['fill_and_cleared'] += r['ra_fill'] and r['cleared']
             a['trades'] += r['n_trades']
             a['vol'] += r['vol']
             a['depl'] += r['depletion']
+            a['expo'] += r['t_fill'] if r['ra_fill'] and r.get('t_fill') is not None else r['h']
+            a['Q'] += r['Q']
+            if r['ra_fill'] and r['h'] == 30.0:
+                for m in (r['mech'], 'any'):
+                    if r.get('mk30') is not None and np.isfinite(r['mk30']):
+                        a['mk30_' + m] += r['mk30']
+                        a['n30_' + m] += 1
+                    if r.get('mk_settle') is not None:
+                        a['mks_' + m] += r['mk_settle']
+                        a['ns_' + m] += 1
     out = {}
     for (g, qb, h), a in agg.items():
         n = a['n']
-        out['%d|%s|%g' % (g, qb, h)] = dict(gap=g, qb=qb, h=h, n=n, p_ra_fill=a['fill'] / n,
-                                             p_cleared=a['cleared'] / n,
-                                             p_fill_given_cleared=a['fill_and_cleared'] / a['cleared'] if a['cleared'] else None,
-                                             trades_per_s=a['trades'] / n / h, vol_per_s=a['vol'] / n / h,
-                                             depletion_per_s=a['depl'] / n / h)
+        out['%d|%s|%g' % (g, qb, h)] = dict(
+            gap=g, qb=qb, h=h, n=n, p_ra_fill=a['fill'] / n, p_consumed_first=a['cons_first'] / n,
+            p_through_first=a['thr_first'] / n, p_cleared=a['cleared'] / n,
+            p_fill_given_cleared=a['fill_and_cleared'] / a['cleared'] if a['cleared'] else None,
+            hazard_per_s=a['fill'] / a['expo'] if a['expo'] else None,
+            hazard_consumed_per_s=a['cons_first'] / a['expo'] if a['expo'] else None,
+            hazard_through_per_s=a['thr_first'] / a['expo'] if a['expo'] else None,
+            mean_Q=a['Q'] / n, trades_per_s=a['trades'] / n / h, vol_per_s=a['vol'] / n / h,
+            depletion_per_s=a['depl'] / n / h,
+            **{'%s_%s' % (lab, m): (a[k + m] / a[c + m] if a[c + m] else None)
+               for lab, k, c in (('mk30', 'mk30_', 'n30_'), ('mk_settle', 'mks_', 'ns_'))
+               for m in ('consumed', 'through', 'any')})
     return out
 
 
@@ -610,11 +672,55 @@ def apply_calibration(attempts, table, horizons=(5.5, 30.0, 120.0)):
     for key, (n1, expo) in sorted(haz.items()):
         g, qb = key.split('|')
         row = {}
-        for h in horizons:
-            t = table.get('%s|%s|%g' % (g[3:], qb, h))
-            if t is not None and t['p_ra_fill'] < 1:
-                row['tape_hazard_per_s_h%g' % h] = -math.log(1 - t['p_ra_fill']) / h
+        t = table.get('%s|%s|%g' % (g[3:], qb, horizons[-1]))
+        if t is not None:
+            row = dict(tape_n=t['n'], tape_mean_Q=t.get('mean_Q'), tape_hazard_per_s=t.get('hazard_per_s'),
+                       tape_hazard_consumed_per_s=t.get('hazard_consumed_per_s'),
+                       tape_hazard_through_per_s=t.get('hazard_through_per_s'),
+                       tape_share_through=(t['p_through_first'] / t['p_ra_fill']) if t['p_ra_fill'] else None)
         out['hazard_' + key] = dict(fills=n1, exposure_s=expo, actual_hazard_per_s=n1 / expo if expo else None, **row)
+    return out
+
+
+def km_fill(attempts, at=(5.5, 11.0, 30.0)):
+    """Kaplan-Meier P(filled by tau) from attempts (event = fill at life_s; censored at cancel / expiry)."""
+    d = sorted((max(x['life_s'], 0.0), bool(x['filled'])) for x in attempts if x['life_s'] is not None)
+    n = len(d)
+    S, out, i = 1.0, {}, 0
+    taus = list(at)
+    for k, (t, e) in enumerate(d):
+        while taus and t > taus[0]:
+            out['F_%g' % taus.pop(0)] = 1 - S
+        if e:
+            S *= 1 - 1 / (n - k)
+    for tau in taus:
+        out['F_%g' % tau] = 1 - S
+    out['n'] = n
+    return out
+
+
+def km_compare(attempts, table):
+    """Actual (KM over our attempts) vs tape P(fill by h) at h = 5.5 / 30 s, by gap and touch-queue bucket."""
+    groups = collections.defaultdict(list)
+    for x in attempts:
+        if x['gap'] < 0 or x['life_s'] is None:
+            continue
+        g = min(x['gap'], 3)
+        groups['%d|ALL' % g].append(x)
+        if g == 0 and x['Q'] is not None:
+            groups['0|%s' % qbucket(x['Q'])].append(x)
+    out = {}
+    for key, xs in sorted(groups.items()):
+        km = km_fill(xs)
+        row = dict(actual_n=km['n'], actual_F_5_5=km['F_5.5'], actual_F_11=km['F_11'], actual_F_30=km['F_30'])
+        for h in (5.5, 30.0):
+            t = table.get('%s|%g' % (key, h))
+            if t:
+                row['tape_F_%g' % h] = t['p_ra_fill']
+                row['tape_consumed_first_%g' % h] = t['p_consumed_first']
+                row['tape_through_first_%g' % h] = t['p_through_first']
+                row['tape_n'] = t['n']
+        out[key] = row
     return out
 
 
@@ -720,7 +826,7 @@ def run_windows(windows, policy_kind, root, queues, latencies, cls_models, seeds
     # queue-depletion calibration on this tape
     vrows = []
     for p in prepared:
-        vrows += virtual_queue_table(p['applied'], p['trades'], p['start'])
+        vrows += virtual_queue_table(p['applied'], p['trades'], p['start'], up_won=p['up'])
     res['queue_table'] = calib_table(vrows)
     return res
 
@@ -768,10 +874,15 @@ def main():
     else:
         W = pmdata_windows(a.dir)
         print('PMData tape: %d market-days, policy %s' % (len(W), policy))
-    res = run_windows(W, policy, a.controller_root, a.queues.split(','), a.latencies.split(','), CLS_MODELS, a.seeds)
+    models = [m for m in CLS_MODELS if m != 'HAZARD' or os.path.exists(HAZARD_MODEL)]
+    res = run_windows(W, policy, a.controller_root, a.queues.split(','), a.latencies.split(','), models, a.seeds)
     att = our_attempts()
     res['attempts_actual'] = attempt_summary(att)
     res['attempts_applied'] = apply_calibration(att, res['queue_table'])
+    res['attempts_km_vs_tape'] = km_compare(att, res['queue_table'])
+    print('KM actual vs tape P(fill by h):')
+    for k, v in res['attempts_km_vs_tape'].items():
+        print('  %-12s %s' % (k, json.dumps({a: (round(b, 3) if isinstance(b, float) else b) for a, b in v.items()})))
     print('our resting attempts (actual):', json.dumps({k: v for k, v in res['attempts_actual'].items()
                                                          if k.endswith('|ALL|ALL')}))
     print('tape-table prediction for our attempts%s:' % (' (SYNTHETIC TABLE: plumbing only, no meaning)'
