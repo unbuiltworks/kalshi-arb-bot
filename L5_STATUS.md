@@ -5,6 +5,33 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-06 00:05Z — PMUS_EDGE_TAKER: root cause of the zero-trade 2–4 Dec campaign; RC 8b65b0194 (local, NOT pushed, NOT deployed); bounded probe package NOT AUTHORIZED
+
+**The 2–4 Dec campaign did run, and made 0 taker orders.** Release `09425965d` was on `pmus-spring-l5-probe` and windows 1, 2 and 4 opened. Causes:
+
+- Every window was an NBA game, a family with no replay support. Edges peaked at 0.5–2c against a 3c threshold.
+- Windows 3 and 5 never opened.
+- The account-risk reader was unreadable for about an hour.
+- `PMUS_EDGE_TAKER_ONLY` leaked maker orders. A 0.4 YES fill on MIN-LAC then left the taker logging `position_open`.
+- `late:Q4` and the band gates cut the remaining windows short.
+
+**RC `8b65b0194`** is on local branch `l5-edge-taker-rc`. The bundle and patch are in `reports/evidence/edge_taker_rc_20261205/`. Its changes are all default-off or behaviour-preserving:
+
+- a taker-only place gate;
+- the exact decision fee;
+- strict reserved loss (entry fee plus held positions);
+- depth touch match;
+- an immediate save of the cumulative stop;
+- an `EDGE_TAKER_CONFIG` boot line.
+
+38 new tests. Full suite: 12 failures, identical to base.
+
+**Keyless forward sample** (5 Dec 23:00–00:00Z, CBB only, 7.06 market-hours): 4.8 entries per market-hour and +$0.169 per $1 notional. This is PAPER on displayed books, not realized.
+
+**Risk fit.** CUM = floor_cent(R − 0.02) and W(N) = N + ceil_cent(0.11·N + 0.005). R is the post-BTC5m equity-baseline room. The probe is BLOCKED if R < $0.05.
+
+Package: `reports/l5_edge_taker_live_authorization_package_20261205.md` (NOT AUTHORIZED).
+
 ## 2026-12-05 22:10Z — Guard A/B LIVE (2200z C / 2205z G verified); dynamic whole-position policies FAIL; sports refresh FAILS; intl→PMUS TT credible in replay
 
 - **Recorder re-check 23:30Z** (`pmus-ws-evidence-recorder`): disk 36.55 GB, +0.71–0.73 GB/h, 0 errors, memory 0.66 GB, CPU 0.09; raw still under the 20 GiB budget (no retention deletions since 18:00Z); projected plateau ≈ 40.8 GB ≈ 05:20Z < 45 GB → no rollback. Details in `reports/pmus_sports_recorder_rewards_20261205.md`.

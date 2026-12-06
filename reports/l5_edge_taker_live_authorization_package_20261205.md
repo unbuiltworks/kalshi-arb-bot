@@ -71,11 +71,11 @@ Every change is default-off or behaviour-preserving. ENGINE defaults are frozen 
 | Checklist item | Covered by |
 |---|---|
 | Causal receive timestamps | `test_intl_silence_ages_the_fair_until_the_taker_refuses_it`. Age is local receive time. Silence over 10 s is refused, and a heartbeat never refreshes the age. Also the existing `test_pmus_intl_snapshot_refresh.py::test_changed_snapshot_age_is_its_own_timestamp` and `test_heartbeat_or_cached_price_never_refreshes_age`. |
-| Identical contract / settlement mapping | `test_reversed_outcome_order_is_refused` (reversed, label-only and closed markets are refused). Keyless text check of 10 live CBB markets is in §5. |
+| Identical contract / settlement mapping | `test_reversed_outcome_order_is_refused` (reversed, label-only and closed markets are refused). Keyless text check of 10 live CBB markets is in §4. |
 | Real fee per fill: fractional qty, rounding | `test_exact_decision_fee_*`, `test_default_rounded_fee_admits_a_minimum_size_trade` (documents the default hole), `test_fee_reserve_is_conservative_and_rounded_up` |
 | IOC exit depth, partial, refused, suspended | `test_partial_ioc_entry_holds_only_the_fill_and_sells_only_that`, `test_partial_exit_resells_only_the_remainder`, `test_unfilled_ioc_exit_is_resent_not_latched`, `test_exit_preview_rejected_suspended_market_latches_entries`, `test_exit_refused_by_an_engine_gate_latches_entries`, `test_thin_displayed_touch_is_refused_by_the_depth_gate`, `test_depth_touch_mismatch_*` |
 | Event correlation | One market at a time (`PMUS_TWO_SIDED_MAX_MARKETS=1`, `PMUS_RN1_PIN`). The strict open-position worst case counts held taker positions in any market: `test_strict_counts_held_taker_positions_elsewhere`. |
-| Fresh prospective count | §6 |
+| Fresh prospective count | §5 |
 | Frozen ENGINE defaults | `test_config_check_logged_at_boot_and_defaults_frozen` |
 | `PMUS_LIVE_FAIR` fail-closed freshness | `test_intl_silence_*`, `test_intl_wide_or_unknown_age_is_refused_by_the_taker`, `test_config_check_names_every_inert_switch` (LIVE_FAIR off makes the taker inert) |
 | Transport preview IOC | `test_venue_fractional_ioc_buy_and_held_sell_bodies`, `test_venue_stale_taker_prices_send_nothing`, and the existing `test_pmus_edge_taker_ioc.py` (a contradicting preview sends nothing) |
@@ -87,25 +87,51 @@ Every change is default-off or behaviour-preserving. ENGINE defaults are frozen 
 | Contract-rules mapping | `test_reversed_outcome_order_is_refused`, existing `test_pmus_sports_xv.py::test_token_resolution_*`, `test_pmus_sports_intl_names.py` |
 | Hard expiry | Existing `test_exit_allowed_in_grace_after_window_end_entries_not`, `test_grace_permits_only_a_position_reducing_sell`, `test_after_grace_position_stays_tracked_and_unlatched` |
 | Watchdog / shared halt | Existing `test_emergency_halt_and_latch_prevent_entries`, `test_grace_does_not_override_emergency_halt_or_latch`. The loop-stall watchdog (`PMUS_TWO_SIDED_LOOP_STALL_S`, 120 s) is unchanged. |
-| Feasible venue minimum within the risk budget, else BLOCK | §7 |
+| Feasible venue minimum within the risk budget, else BLOCK | §6 |
 
 ## 4. Keyless venue verification (public endpoints only)
 
 | Item | Result | Source |
 |---|---|---|
-| PMUS book latency | p50 __PM_P50__ s, p90 __PM_P90__ s | Prospective sampler, `gateway.polymarket.us/v1/markets/{slug}/book` |
-| Intl CLOB book latency | p50 __IN_P50__ s, p90 __IN_P90__ s | `clob.polymarket.com/book` |
-| Intl changed-book exchange age | p50 __AGE_P50__ s, p90 __AGE_P90__ s | Sampler; the engine's age is local receive time, which is causal |
+| PMUS book latency | p50 0.068-0.069 s, p90 0.082-0.109 s | Prospective sampler, `gateway.polymarket.us/v1/markets/{slug}/book` |
+| Intl CLOB book latency | p50 0.163-0.164 s, p90 0.175-0.194 s | `clob.polymarket.com/book` |
+| Intl changed-book exchange age | p50 0.081-0.088 s, p90 0.404-0.476 s | Sampler; the engine's age is local receive time, which is causal |
 | Minimum size / tick | `minimumTradeQty` 0.01, `orderPriceMinTickSize` 0.01, prices 0.01–0.99 | `/v1/market/slug/{slug}` |
 | Fractional orders accepted on this account | Yes. Taker fills of 0.02–0.05 contracts occurred on 4 Dec (BTC5m lane, same account), with venue fee $0.00 on each. | `reports/l5_btc5m_1510z_and_taker_audit_20261204.md` §B |
 | Fee schedule actually applied | API taker θ 0.0695 per fill, banker's-rounded to the cent (`src/pmus_fees`), so small fills are charged $0.00 (matches the 4 Dec rows). The market metadata `feeCoefficient` is 0.11 (app tier 1). Account evidence from 14–15 Nov implies 0.085–0.095. The probe reserves fees at **0.11**, the highest of these, and the 70% API rebate is never counted. | Market metadata, `src/pmus_fees.py`, venue rows |
-| Executable depth | The engine requires at least 10 displayed contracts on the side's own (exit) touch (`PMUS_TWO_SIDED_MIN_TOUCH_QTY`) and sizes at most min(displayed entry, displayed exit). __DEPTH_NOTE__ | Sampler `bid_qty` / `ask_qty` |
+| Executable depth | The engine requires at least 10 displayed contracts on the side's own (exit) touch (`PMUS_TWO_SIDED_MIN_TOUCH_QTY`) and sizes at most min(displayed entry, displayed exit). In the forward sample, 16 of 122 rule-passing samples had fewer than 10 contracts on the exit touch and would have been refused by that gate. | Sampler `bid_qty` / `ask_qty` |
 | Held-quantity SELL support | **Not keyless-verifiable.** The body (`ORDER_ACTION_SELL`, venue SELL_LONG/SELL_SHORT) has been seen on this account's manual orders, but the bot has **never** sent one. A rejected preview raises `Halt` → `exit_refused` latch, and the position is held to settlement, which is the worst case already reserved. The first live SELL is a probe success criterion. | `src/l5_order_body.py` |
 | Settlement mapping | 10 of 10 live CBB markets: PMUS YES = intl first outcome (same team), winner including overtime on both. Edge-case difference: PMUS settles a game postponed beyond 48 h at the last fair price, while intl resolves 50-50 if the game is cancelled or abandoned. A ≤300 s taker hold is exposed to this only if a game is abandoned while held, and the loss is still bounded by the reserved entry cost. | `reports/evidence/edge_taker_rc_20261205/settlement_text_compare.json` |
 
 ## 5. Prospective (forward) count: CBB in-play, 5–6 Dec
 
-__PROSPECTIVE__
+This is a keyless forward sample of live markets that map to an intl market, taken 5 Dec 23:00–00:00 UTC (4 segments of 15 min, 6259 samples, 7.06 market-hours, polled about every 4 s). Every market in the sample was CBB; no other league had a live mapped moneyline in that window.
+
+Method:
+
+- The frozen entry rule, plus the engine gates the sampler does not model: at least 10 contracts on the exit touch, size ≤ displayed size, and one position per market.
+- The exit rule is walked on later samples of the same market. Sells fill only up to the displayed bid.
+- This is PAPER on displayed books: no latency, queue, rejection or adverse-selection modelling. It is not realized.
+
+| League | Market-hours | Entries | Entries per market-hour | Closed | Paper net, API fee ($) | Paper net, θ 0.11 ($) | Closed winners |
+|---|---|---|---|---|---|---|---|
+| CBB | 7.06 | 34 | 4.813 | 32 | 4.3665 | 3.4565 | 29 |
+
+- **Entries:** 34 in total, 4.82 per market-hour. Of these, 32 were closed and 2 were still open at the end of the sample. 16 rule-passing samples were removed by engine gates {"thin_exit_touch_lt_10": 16}.
+- **Closed trips:** paper net (API fee) 4.3665, which is 0.169 per $1 of entry notional. The worst trip was -0.0800 and the best 0.4800.
+- **Exit reasons:** {"exit_timer": 9, "edge_gone": 23}.
+- **Hold time:** median 28.0 s.
+- **Per-trip detail:** `reports/evidence/edge_taker_rc_20261205/prospective_paper.json`.
+
+At the probe sizes in §6 (N = $0.03–$0.12), a trip at the paper rate per $1 is worth about $0.001–$0.02. The probe tests mechanics, not profitability.
+
+The rate can also be compared with the replay. The CBB replay rate was 1.60 round trips per market-hour; this forward sample gives 4.82 entries per market-hour. That is evidence the in-play intl→PMUS lag still exists in live CBB on 5 Dec. It is not evidence of realized expectancy.
+
+Caveats:
+
+- Several of these entries had edges of 10–24c. Gaps that large can mean the PMUS book was not actually executable at that moment, for example while the venue was reviewing or suspending the market, or because of quote latency. In that case the IOC would not fill, or the client's fresh-BBO re-read would refuse it.
+- The paper fills ignore that. The live probe's action-by-action comparison is what measures it.
+- The sampler keeps running until about 02:00Z, adding segments 05–12 to the same directory. Those segments are **not** included in the figures above. To include them, re-run `et_prospective_analyze.py`.
 
 ## 6. Risk fit
 
@@ -133,7 +159,7 @@ The minimum feasible trip is N = $0.01. That is at least 0.01 contracts at any p
 | 0.30 | 0.28 | 0.07 | 0.09 | 3 | 0.14 / 0.07 | Feasible |
 | 0.457 | 0.43 | 0.12 | 0.14 | 3 | 0.24 / 0.13 | Feasible, but only if BTC5m closes flat. The account room is otherwise smaller. |
 
-If the fresh R at preflight is below **$0.04**, CUM is ≤ $0.02 = W(0.01) and the probe is **BLOCKED**.
+If the fresh R at preflight is below **$0.05**, CUM is ≤ $0.02 = W(0.01) and the probe is **BLOCKED**.
 
 **Other settings at each R:**
 - `PMUS_EDGE_TAKER_RT_LOSS_STOP = max(0.01, ceil_cent(N/2))`. Any single round trip losing half its notional latches.
@@ -197,7 +223,7 @@ The pin is one slug for the whole window. Re-pinning is a new owner decision.
 1. **BTC5m closed.** The campaign on `l5-btc5m-live` ended at 00:00Z, its positions settled and its report reconciled. Read logs only; do not touch the service.
 2. **Fresh account heartbeat.** It must show all of:
    - `live_orders` 0, unresolved 0, latch CLEAR, `operator_halt` false, exposure $0;
-   - the equity-baseline room = **R**. Compute CUM, N, RT stop and MAX_TRADES from §6. If R < $0.04, stop: **BLOCKED**.
+   - the equity-baseline room = **R**. Compute CUM, N, RT stop and MAX_TRADES from §6. If R < $0.05, stop: **BLOCKED**.
 3. **Account flat** in PMUS sports, with no residual from the 3 Dec MIN-LAC 0.4 YES fill. That position must be settled and reconciled first.
 4. **Account-risk reader readable** from `pmus-spring-l5-probe`: no `ACCOUNT_RISK_SAYS_UNREADABLE` or `ACCOUNT_DRAWDOWN_UNREADABLE` in the last 30 min of its logs.
 5. **After the deploy (lock still `1`):**
@@ -257,7 +283,7 @@ Rollback at any point: set `PMUS_TWO_SIDED_SUBMISSION_LOCK=1` (on the resulting 
 ## 12. Open blockers
 
 - **Owner approval.** This package is NOT AUTHORIZED.
-- **R is unknown until BTC5m closes.** If R < $0.04 the probe is BLOCKED. At R about $0.05 it is a single-trip probe; recommend waiting.
+- **R is unknown until BTC5m closes.** If R < $0.05 the probe is BLOCKED. At R about $0.05 it is a single-trip probe; recommend waiting.
 - **The first bot SELL is unproven live** (§4). It fails closed to a held position that is already reserved.
 - **Account-risk reader reliability.** It blocked window 2 for about an hour on 3 Dec; preflight 4 checks it.
 - **Residual from 3 Dec.** The MIN-LAC 0.4 YES maker fill must be settled and reconciled before the window.
