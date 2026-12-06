@@ -24806,8 +24806,8 @@ def start_xv_paper(venue: "Venue") -> Optional[Any]:
                         kalshi=kalshi,
                         sync_research=os.getenv(
                             "PMUS_XV_SYNC_WS_RESEARCH", "0").strip() == "1",
-                        sync_reader=(venue.ws.fresh_depth_evidence
-                                     if venue.ws is not None else None),
+                        sync_reader=getattr(venue.ws,
+                                            "fresh_depth_evidence", None),
                         sync_writer=(TAPE.research if TAPE is not None
                                      else None))
         xv.start()
