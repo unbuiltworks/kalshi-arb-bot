@@ -500,7 +500,27 @@ def calib_table(rows):
     return out
 
 
-def our_attempts():
+LIFELINES = os.path.join(HERE, '..', '..', '..', 'reports', 'evidence', 'btc5m_lifelines_20261206', 'attempts.csv.gz')
+
+
+def our_attempts(path=LIFELINES):
+    """Our actual RESTING maker attempts from the canonical attempt table (scripts/l5_btc5m_eval/lifelines_fill/
+    attempts.py): venue post-only rejections and taker orders excluded; gap = d_ticks, Q = queue_ahead (own-touch
+    displayed size when joining the touch), lifetime = t_event, filled = FILL_*. Falls back to the STEP extraction
+    below when the table is absent."""
+    if os.path.exists(path):
+        import pandas as pd
+        d = pd.read_csv(path)
+        d = d[(d.outcome != 'REJECT') & (~d.taker.astype(bool))]
+        return [dict(slug=r.slug, date=r.slug[18:28], side=r.side, px=r.price, gap=int(r.d_ticks),
+                     Q=(None if pd.isna(r.queue_ahead) else float(r.queue_ahead)) if int(r.d_ticks) == 0 else None,
+                     life_s=float(r.t_event), filled=str(r.outcome).startswith('FILL'), t=r.t_place,
+                     current_build=bool(r.current_build), role=r.role)
+                for r in d.itertuples()]
+    return _attempts_from_steps()
+
+
+def _attempts_from_steps():
     """Our actual maker placements (122 current-build windows) from the STEP books: gap at placement, touch queue
     (own-side touch shares), lifetime to cancel/fill/end, filled. Same extraction as opening_plan/fillcal.py. If the
     canonical attempt table reports/evidence/btc5m_lifelines_20261206/attempts.csv.gz exists it should be preferred

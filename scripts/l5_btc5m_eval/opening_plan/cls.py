@@ -55,6 +55,28 @@ POS_HAZ_MULT = float(os.environ.get('CLS_POS_HAZ_MULT', '1.0'))
 #: Lowering it adds the fills that come WITH the price moving through us (adversely selected), where raising
 #: the queue hazard adds fills without that selection.
 POS_DEAD_MULT = float(os.environ.get('CLS_POS_DEAD_MULT', '1.0'))
+#: CONDITIONAL FILL MODEL (2026-12-06, default OFF = every rule above unchanged). CLS_FILL_MODEL=<json written by
+#: scripts/l5_btc5m_eval/lifelines_fill/fillmodel.py> (or set_fill_model()) replaces the MAKER fill rules: a post-only
+#: reject draw at placement by (role, touch/behind, thin queue), then a per-STEP fill hazard by (book state at our
+#: price, first STEP after placement, role OPEN/EXTEND/COMPLETE by inventory geometry), fitted on train windows
+#: only. The joint opening draw, dead-on-clear and the queue hazards are not used while it is on. Taker orders and
+#: everything else are unchanged.
+FM = None
+
+
+def set_fill_model(model):
+    """model: path / dict for lifelines_fill.fillmodel.Model, or None (off)."""
+    global FM
+    if model is None:
+        FM = None
+        return
+    sys.path.insert(0, os.path.join(HERE, '..', 'lifelines_fill'))
+    import fillmodel as _fm  # noqa: E402
+    FM = _fm.Model(model)
+
+
+if os.environ.get('CLS_FILL_MODEL'):
+    set_fill_model(os.environ['CLS_FILL_MODEL'])
 TAKER_FEE = 0.11
 #: completion-only taker notional cap (the live campaigns' L5_BTC5M_TAKER_COMPLETION_MAX_USD). The CLS places
 #: crossing orders only when the caller's params enable them (ctl.params(C, **ctl.TAKER_KW)).
@@ -80,6 +102,7 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None, polic
     last_px = {}
     open_fills = []    # fills while the opening plan was in force: (side, qty, px)
     fill_log = []      # every fill: (step, role at placement, side, qty, px)
+    fill_lags = []     # every fill: STEPs from placement to the fill STEP (1 = first STEP after placement)
     first_fill_k = None
     n_fills = 0
     rec = {'maker_sent': 0, 'taker_sent': 0, 'filled_qty': '0', 'filled_usd': '0', 'first_age_s': None,
@@ -101,6 +124,7 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None, polic
             if o.get('open'):
                 open_fills.append((o['side'], o['qty'], px))
             fill_log.append((k, o.get('role'), o['side'], o['qty'], px))
+            fill_lags.append(k - o['live'] + 1)
             if first_fill_k is None:
                 first_fill_k = k
             if o.get('reason') == 'STRADDLE_RECOVERY':
@@ -108,7 +132,7 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None, polic
                 rec['filled_usd'] = str(D(rec['filled_usd']) + D('%.8f' % (o['qty'] * px)))
         # ---- fills at this snapshot
         joint = None
-        if book_ok and flat_before:
+        if book_ok and flat_before and FM is None:
             # opening phase: JOINT draw when one side's level cleared and the other is behind (open_joint.py)
             stt = {}
             for o in rest:
@@ -136,7 +160,16 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None, polic
                     elif b < px - 1e-9 or a <= px + 1e-9:
                         rest.remove(o)                # its level cleared without our fill: dead
                     continue
-                if b < px - 1e-9 or a <= px + 1e-9:
+                if FM is not None and not o.get('taker'):
+                    if b < px - 1e-9 or a <= px + 1e-9:
+                        st = 'CLEARED'
+                    else:
+                        g_ = round((b - px) / TICK)
+                        st = 'TOUCH' if g_ <= 0 else ('B1' if g_ == 1 else ('B2_4' if g_ <= 4 else 'B5'))
+                    if rng.random() >= FM.hazard(st, k == o['live'], o.get('geo') or 'EXTEND'):
+                        continue
+                    do_fill(o, px)
+                elif b < px - 1e-9 or a <= px + 1e-9:
                     if o['d'] == 0:
                         pdead = DEAD_TOUCH_NEXT if k == o['live'] else DEAD_TOUCH_LATER
                     else:
@@ -210,6 +243,12 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None, polic
                 if o.get('post_only', True):
                     if px >= a - 1e-9:
                         continue                      # would cross: post-only rejected
+                    if FM is not None:
+                        o_ = 'DOWN' if side == 'UP' else 'UP'
+                        x['geo'] = 'OPEN' if flat else ('COMPLETE' if pos[side] < pos[o_] - 1e-9 else 'EXTEND')
+                        if rng.random() < FM.p_reject(x['geo'], x['d'], f(r['bid_shares'] if side == 'UP' else r['ask_shares'])):
+                            placed.append((side, '%.2f' % px, '%.2f' % q, o.get('reason')))
+                            continue                  # venue post-only reject (modelled): never rests
                     rest.append(x)
                 else:
                     #: the executor's completion-taker gate (l5_btc5m_execution.taker_completion_refusal),
@@ -246,7 +285,7 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None, polic
                 open_sent=open_sent, open_filled=len(open_fills), mq=mq, resid_qty=abs(pos['UP'] - pos['DOWN']),
                 open_px=[p for _s, _q, p in open_fills], fill_log=fill_log,
                 residual=net - matched + fees, fees=fees, open_capital=sum(q * p for _s, q, p in open_fills),
-                first_fill_k=first_fill_k, subs=subs)
+                first_fill_k=first_fill_k, subs=subs, fill_lags=fill_lags)
 
 
 def windows():

@@ -1,0 +1,2927 @@
+{
+ "N": "q:0.01",
+ "samples": 20583,
+ "markets": 33,
+ "market_hours": 25.17,
+ "leagues": {
+  "cbb": 20583
+ },
+ "t0": 1796511604.32,
+ "t1": 1796522451.18,
+ "label": "PAPER on displayed public books; NOT realized",
+ "same": {
+  "trips": 82,
+  "closed": 77,
+  "open_at_end": 5,
+  "gated": {
+   "thin": 35
+  },
+  "mean_q": "0.010",
+  "mean_entry_px": "0.481",
+  "entries_per_market_hour": 3.258,
+  "open_at_end_worst_usd": -0.0297,
+  "gross": {
+   "total_usd": 0.0887,
+   "per_trip_usd": 0.00115,
+   "per_contract_c": 11.519,
+   "per_market_hour_usd": 0.0035,
+   "win_share": 0.961,
+   "zero_share": 0.0,
+   "ci95_per_trip_trip_bootstrap": [
+    0.00098,
+    0.00134
+   ],
+   "ci95_per_trip_market_cluster": [
+    0.00094,
+    0.00132
+   ]
+  },
+  "api": {
+   "total_usd": 0.0887,
+   "per_trip_usd": 0.00115,
+   "per_contract_c": 11.519,
+   "per_market_hour_usd": 0.0035,
+   "win_share": 0.961,
+   "zero_share": 0.0,
+   "ci95_per_trip_trip_bootstrap": [
+    0.00098,
+    0.00134
+   ],
+   "ci95_per_trip_market_cluster": [
+    0.00094,
+    0.00132
+   ]
+  },
+  "cons": {
+   "total_usd": 0.0887,
+   "per_trip_usd": 0.00115,
+   "per_contract_c": 11.519,
+   "per_market_hour_usd": 0.0035,
+   "win_share": 0.961,
+   "zero_share": 0.0,
+   "ci95_per_trip_trip_bootstrap": [
+    0.00098,
+    0.00134
+   ],
+   "ci95_per_trip_market_cluster": [
+    0.00094,
+    0.00132
+   ]
+  },
+  "exact": {
+   "total_usd": 0.0695,
+   "per_trip_usd": 0.0009,
+   "per_contract_c": 9.022,
+   "per_market_hour_usd": 0.0028,
+   "win_share": 0.961,
+   "zero_share": 0.0,
+   "ci95_per_trip_trip_bootstrap": [
+    0.00074,
+    0.00109
+   ],
+   "ci95_per_trip_market_cluster": [
+    0.00071,
+    0.00107
+   ]
+  },
+  "fees_api_charged_usd": 0.0,
+  "fees_cons_charged_usd": 0.0,
+  "fees_exact_usd": 0.0192,
+  "fills_charged_nonzero_api": 0,
+  "fills_total": 159,
+  "exit_why": {
+   "none": 5,
+   "exit_timer": 26,
+   "edge_gone": 51
+  },
+  "trips_detail": [
+   {
+    "slug": "aec-cbb-woff-merc-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.9200",
+    "edge": "0.06388",
+    "exits": [],
+    "open_at_end": true,
+    "gross": "0.0000",
+    "api": "-0.0092",
+    "cons": "-0.0092",
+    "exact": "-0.0093"
+   },
+   {
+    "slug": "aec-cbb-ndak-utep-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.8700",
+    "edge": "0.06213",
+    "exits": [
+     [
+      67.2,
+      "0.9500",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0008",
+    "api": "0.0008",
+    "cons": "0.0008",
+    "exact": "0.0007"
+   },
+   {
+    "slug": "aec-cbb-sd-wyom-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.7800",
+    "edge": "0.07307",
+    "exits": [
+     [
+      8.1,
+      "0.8600",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0008",
+    "api": "0.0008",
+    "cons": "0.0008",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-sd-wyom-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.7700",
+    "edge": "0.10269",
+    "exits": [
+     [
+      32.0,
+      "0.9700",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0020",
+    "api": "0.0020",
+    "cons": "0.0020",
+    "exact": "0.0019"
+   },
+   {
+    "slug": "aec-cbb-nhamp-bostu-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.6700",
+    "edge": "0.08463",
+    "exits": [
+     [
+      47.9,
+      "0.8400",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0017",
+    "api": "0.0017",
+    "cons": "0.0017",
+    "exact": "0.0015"
+   },
+   {
+    "slug": "aec-cbb-nhamp-bostu-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.5800",
+    "edge": "0.07806",
+    "exits": [
+     [
+      40.0,
+      "0.7400",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0016",
+    "api": "0.0016",
+    "cons": "0.0016",
+    "exact": "0.0013"
+   },
+   {
+    "slug": "aec-cbb-nhamp-bostu-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.4900",
+    "edge": "0.08763",
+    "exits": [
+     [
+      116.0,
+      "0.4800",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "-0.0001",
+    "api": "-0.0001",
+    "cons": "-0.0001",
+    "exact": "-0.0004"
+   },
+   {
+    "slug": "aec-cbb-vtech-wvir-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.5500",
+    "edge": "0.08779",
+    "exits": [
+     [
+      24.1,
+      "0.7200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0017",
+    "api": "0.0017",
+    "cons": "0.0017",
+    "exact": "0.0014"
+   },
+   {
+    "slug": "aec-cbb-vtech-wvir-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.7100",
+    "edge": "0.06068",
+    "exits": [
+     [
+      48.1,
+      "0.7900",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0008",
+    "api": "0.0008",
+    "cons": "0.0008",
+    "exact": "0.0005"
+   },
+   {
+    "slug": "aec-cbb-vtech-wvir-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.2100",
+    "edge": "0.05846",
+    "exits": [
+     [
+      16.0,
+      "0.3000",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0009",
+    "api": "0.0009",
+    "cons": "0.0009",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-vtech-wvir-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.2900",
+    "edge": "0.06568",
+    "exits": [
+     [
+      24.0,
+      "0.2800",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "-0.0001",
+    "api": "-0.0001",
+    "cons": "-0.0001",
+    "exact": "-0.0004"
+   },
+   {
+    "slug": "aec-cbb-vtech-wvir-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.7200",
+    "edge": "0.07098",
+    "exits": [
+     [
+      32.0,
+      "0.7600",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0004",
+    "api": "0.0004",
+    "cons": "0.0004",
+    "exact": "0.0001"
+   },
+   {
+    "slug": "aec-cbb-vtech-wvir-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.9000",
+    "edge": "0.04374",
+    "exits": [
+     [
+      32.0,
+      "0.9800",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0008",
+    "api": "0.0008",
+    "cons": "0.0008",
+    "exact": "0.0007"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.3600",
+    "edge": "0.09898",
+    "exits": [
+     [
+      8.3,
+      "0.4700",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0011",
+    "api": "0.0011",
+    "cons": "0.0011",
+    "exact": "0.0008"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.4000",
+    "edge": "0.09832",
+    "exits": [
+     [
+      20.0,
+      "0.5200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0012",
+    "api": "0.0012",
+    "cons": "0.0012",
+    "exact": "0.0009"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.5700",
+    "edge": "0.09796",
+    "exits": [
+     [
+      24.1,
+      "0.7300",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0016",
+    "api": "0.0016",
+    "cons": "0.0016",
+    "exact": "0.0013"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.7400",
+    "edge": "0.07162",
+    "exits": [
+     [
+      20.0,
+      "0.8200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0008",
+    "api": "0.0008",
+    "cons": "0.0008",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.7700",
+    "edge": "0.05769",
+    "exits": [
+     [
+      11.9,
+      "0.8300",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0006",
+    "api": "0.0006",
+    "cons": "0.0006",
+    "exact": "0.0004"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.1700",
+    "edge": "0.07519",
+    "exits": [
+     [
+      32.0,
+      "0.3100",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0014",
+    "api": "0.0014",
+    "cons": "0.0014",
+    "exact": "0.0012"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.7600",
+    "edge": "0.06232",
+    "exits": [
+     [
+      8.0,
+      "0.8100",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0005",
+    "api": "0.0005",
+    "cons": "0.0005",
+    "exact": "0.0003"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.3000",
+    "edge": "0.24040",
+    "exits": [
+     [
+      8.0,
+      "0.4700",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0017",
+    "api": "0.0017",
+    "cons": "0.0017",
+    "exact": "0.0014"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.5600",
+    "edge": "0.07787",
+    "exits": [
+     [
+      44.0,
+      "0.6100",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0005",
+    "api": "0.0005",
+    "cons": "0.0005",
+    "exact": "0.0002"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.5600",
+    "edge": "0.10787",
+    "exits": [
+     [
+      52.0,
+      "0.8500",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0029",
+    "api": "0.0029",
+    "cons": "0.0029",
+    "exact": "0.0026"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.8700",
+    "edge": "0.09213",
+    "exits": [
+     [
+      32.0,
+      "0.9800",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0011",
+    "api": "0.0011",
+    "cons": "0.0011",
+    "exact": "0.0010"
+   },
+   {
+    "slug": "aec-cbb-miaoh-buf-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.3300",
+    "edge": "0.07963",
+    "exits": [
+     [
+      20.0,
+      "0.4000",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0007",
+    "api": "0.0007",
+    "cons": "0.0007",
+    "exact": "0.0004"
+   },
+   {
+    "slug": "aec-cbb-miaoh-buf-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.3900",
+    "edge": "0.06846",
+    "exits": [
+     [
+      8.0,
+      "0.4600",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0007",
+    "api": "0.0007",
+    "cons": "0.0007",
+    "exact": "0.0004"
+   },
+   {
+    "slug": "aec-cbb-miaoh-buf-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.3900",
+    "edge": "0.08846",
+    "exits": [
+     [
+      36.0,
+      "0.4800",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0009",
+    "api": "0.0009",
+    "cons": "0.0009",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-miaoh-buf-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.5100",
+    "edge": "0.12263",
+    "exits": [
+     [
+      8.0,
+      "0.6400",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0013",
+    "api": "0.0013",
+    "cons": "0.0013",
+    "exact": "0.0010"
+   },
+   {
+    "slug": "aec-cbb-miaoh-buf-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.6500",
+    "edge": "0.16918",
+    "exits": [
+     [
+      72.0,
+      "0.9200",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0027",
+    "api": "0.0027",
+    "cons": "0.0027",
+    "exact": "0.0025"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.0800",
+    "edge": "0.04988",
+    "exits": [
+     [
+      23.9,
+      "0.1100",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0003",
+    "api": "0.0003",
+    "cons": "0.0003",
+    "exact": "0.0002"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.1500",
+    "edge": "0.08613",
+    "exits": [
+     [
+      7.9,
+      "0.2600",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0011",
+    "api": "0.0011",
+    "cons": "0.0011",
+    "exact": "0.0009"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.7400",
+    "edge": "0.08662",
+    "exits": [
+     [
+      8.1,
+      "0.8500",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0011",
+    "api": "0.0011",
+    "cons": "0.0011",
+    "exact": "0.0009"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.7900",
+    "edge": "0.05346",
+    "exits": [
+     [
+      31.9,
+      "0.8600",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0007",
+    "api": "0.0007",
+    "cons": "0.0007",
+    "exact": "0.0005"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.1500",
+    "edge": "0.12613",
+    "exits": [
+     [
+      80.0,
+      "0.4200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0027",
+    "api": "0.0027",
+    "cons": "0.0027",
+    "exact": "0.0024"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.3900",
+    "edge": "0.08846",
+    "exits": [
+     [
+      28.0,
+      "0.4800",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0009",
+    "api": "0.0009",
+    "cons": "0.0009",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.5200",
+    "edge": "0.07765",
+    "exits": [
+     [
+      39.8,
+      "0.6600",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0014",
+    "api": "0.0014",
+    "cons": "0.0014",
+    "exact": "0.0011"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.6800",
+    "edge": "0.11987",
+    "exits": [
+     [
+      136.2,
+      "0.8200",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0014",
+    "api": "0.0014",
+    "cons": "0.0014",
+    "exact": "0.0011"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.1900",
+    "edge": "0.23430",
+    "exits": [
+     [
+      20.0,
+      "0.6400",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0045",
+    "api": "0.0045",
+    "cons": "0.0045",
+    "exact": "0.0042"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.2100",
+    "edge": "0.13346",
+    "exits": [
+     [
+      16.1,
+      "0.2900",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0008",
+    "api": "0.0008",
+    "cons": "0.0008",
+    "exact": "0.0005"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.7100",
+    "edge": "0.08568",
+    "exits": [
+     [
+      23.9,
+      "0.8200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0011",
+    "api": "0.0011",
+    "cons": "0.0011",
+    "exact": "0.0009"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.5200",
+    "edge": "0.14265",
+    "exits": [
+     [
+      8.1,
+      "0.6700",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0015",
+    "api": "0.0015",
+    "cons": "0.0015",
+    "exact": "0.0012"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.1600",
+    "edge": "0.06065",
+    "exits": [
+     [
+      8.0,
+      "0.1400",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "-0.0002",
+    "api": "-0.0002",
+    "cons": "-0.0002",
+    "exact": "-0.0004"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.8300",
+    "edge": "0.10019",
+    "exits": [
+     [
+      52.0,
+      "0.9500",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0012",
+    "api": "0.0012",
+    "cons": "0.0012",
+    "exact": "0.0011"
+   },
+   {
+    "slug": "aec-cbb-csunr-csu-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.4100",
+    "edge": "0.07318",
+    "exits": [
+     [
+      16.1,
+      "0.5800",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0017",
+    "api": "0.0017",
+    "cons": "0.0017",
+    "exact": "0.0014"
+   },
+   {
+    "slug": "aec-cbb-csunr-csu-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.4100",
+    "edge": "0.08318",
+    "exits": [
+     [
+      24.0,
+      "0.5000",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0009",
+    "api": "0.0009",
+    "cons": "0.0009",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-csunr-csu-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.5100",
+    "edge": "0.15763",
+    "exits": [
+     [
+      32.0,
+      "0.6600",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0015",
+    "api": "0.0015",
+    "cons": "0.0015",
+    "exact": "0.0012"
+   },
+   {
+    "slug": "aec-cbb-csunr-csu-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.3300",
+    "edge": "0.10963",
+    "exits": [
+     [
+      16.0,
+      "0.5200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0019",
+    "api": "0.0019",
+    "cons": "0.0019",
+    "exact": "0.0016"
+   },
+   {
+    "slug": "aec-cbb-csunr-csu-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.1200",
+    "edge": "0.09266",
+    "exits": [],
+    "open_at_end": true,
+    "gross": "0.0000",
+    "api": "-0.0012",
+    "cons": "-0.0012",
+    "exact": "-0.0013"
+   },
+   {
+    "slug": "aec-cbb-kenest-ausp-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.8100",
+    "edge": "0.05930",
+    "exits": [
+     [
+      16.3,
+      "0.8700",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0006",
+    "api": "0.0006",
+    "cons": "0.0006",
+    "exact": "0.0004"
+   },
+   {
+    "slug": "aec-cbb-kenest-ausp-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.0900",
+    "edge": "0.04430",
+    "exits": [
+     [
+      32.2,
+      "0.1700",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0008",
+    "api": "0.0008",
+    "cons": "0.0008",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-kenest-ausp-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.1100",
+    "edge": "0.05319",
+    "exits": [
+     [
+      31.9,
+      "0.1500",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0004",
+    "api": "0.0004",
+    "cons": "0.0004",
+    "exact": "0.0002"
+   },
+   {
+    "slug": "aec-cbb-kenest-ausp-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.1000",
+    "edge": "0.04874",
+    "exits": [
+     [
+      32.0,
+      "0.1500",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0005",
+    "api": "0.0005",
+    "cons": "0.0005",
+    "exact": "0.0003"
+   },
+   {
+    "slug": "aec-cbb-smu-depaul-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.2000",
+    "edge": "0.06388",
+    "exits": [
+     [
+      32.0,
+      "0.3200",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0012",
+    "api": "0.0012",
+    "cons": "0.0012",
+    "exact": "0.0009"
+   },
+   {
+    "slug": "aec-cbb-smu-depaul-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.3800",
+    "edge": "0.10362",
+    "exits": [
+     [
+      35.1,
+      "0.4800",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0010",
+    "api": "0.0010",
+    "cons": "0.0010",
+    "exact": "0.0007"
+   },
+   {
+    "slug": "aec-cbb-kentst-toledo-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.5300",
+    "edge": "0.08268",
+    "exits": [
+     [
+      12.0,
+      "0.6200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0009",
+    "api": "0.0009",
+    "cons": "0.0009",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-kentst-toledo-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.5800",
+    "edge": "0.06806",
+    "exits": [
+     [
+      32.1,
+      "0.6200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0004",
+    "api": "0.0004",
+    "cons": "0.0004",
+    "exact": "0.0001"
+   },
+   {
+    "slug": "aec-cbb-kentst-toledo-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.4800",
+    "edge": "0.10765",
+    "exits": [
+     [
+      20.0,
+      "0.5900",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0011",
+    "api": "0.0011",
+    "cons": "0.0011",
+    "exact": "0.0008"
+   },
+   {
+    "slug": "aec-cbb-kentst-toledo-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.8900",
+    "edge": "0.04819",
+    "exits": [
+     [
+      32.1,
+      "0.9400",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0005",
+    "api": "0.0005",
+    "cons": "0.0005",
+    "exact": "0.0004"
+   },
+   {
+    "slug": "aec-cbb-sdak-sf-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.1600",
+    "edge": "0.05565",
+    "exits": [
+     [
+      32.6,
+      "0.2100",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0005",
+    "api": "0.0005",
+    "cons": "0.0005",
+    "exact": "0.0003"
+   },
+   {
+    "slug": "aec-cbb-umkc-duq-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.7900",
+    "edge": "0.06346",
+    "exits": [
+     [
+      31.7,
+      "0.8500",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0006",
+    "api": "0.0006",
+    "cons": "0.0006",
+    "exact": "0.0004"
+   },
+   {
+    "slug": "aec-cbb-umkc-duq-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.3400",
+    "edge": "0.07940",
+    "exits": [
+     [
+      32.1,
+      "0.5600",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0022",
+    "api": "0.0022",
+    "cons": "0.0022",
+    "exact": "0.0019"
+   },
+   {
+    "slug": "aec-cbb-umkc-duq-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.6300",
+    "edge": "0.08379",
+    "exits": [
+     [
+      4.0,
+      "0.7200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0009",
+    "api": "0.0009",
+    "cons": "0.0009",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-umkc-duq-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.0300",
+    "edge": "0.04847",
+    "exits": [
+     [
+      32.0,
+      "0.0800",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0005",
+    "api": "0.0005",
+    "cons": "0.0005",
+    "exact": "0.0004"
+   },
+   {
+    "slug": "aec-cbb-umkc-duq-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.9100",
+    "edge": "0.04580",
+    "exits": [],
+    "open_at_end": true,
+    "gross": "0.0000",
+    "api": "-0.0091",
+    "cons": "-0.0091",
+    "exact": "-0.0092"
+   },
+   {
+    "slug": "aec-cbb-lbst-csufl-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.5900",
+    "edge": "0.07818",
+    "exits": [
+     [
+      43.9,
+      "0.8000",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0021",
+    "api": "0.0021",
+    "cons": "0.0021",
+    "exact": "0.0018"
+   },
+   {
+    "slug": "aec-cbb-lbst-csufl-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.5700",
+    "edge": "0.06796",
+    "exits": [
+     [
+      8.1,
+      "0.6700",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0010",
+    "api": "0.0010",
+    "cons": "0.0010",
+    "exact": "0.0007"
+   },
+   {
+    "slug": "aec-cbb-lbst-csufl-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.4600",
+    "edge": "0.17773",
+    "exits": [
+     [
+      31.9,
+      "0.6100",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0015",
+    "api": "0.0015",
+    "cons": "0.0015",
+    "exact": "0.0012"
+   },
+   {
+    "slug": "aec-cbb-chsou-scarst-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.4900",
+    "edge": "0.11263",
+    "exits": [
+     [
+      39.9,
+      "0.6200",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0013",
+    "api": "0.0013",
+    "cons": "0.0013",
+    "exact": "0.0010"
+   },
+   {
+    "slug": "aec-cbb-bcook-marsh-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.1200",
+    "edge": "0.05266",
+    "exits": [
+     [
+      16.1,
+      "0.1700",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0005",
+    "api": "0.0005",
+    "cons": "0.0005",
+    "exact": "0.0003"
+   },
+   {
+    "slug": "aec-cbb-bcook-marsh-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.8200",
+    "edge": "0.05474",
+    "exits": [
+     [
+      15.7,
+      "0.9100",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0009",
+    "api": "0.0009",
+    "cons": "0.0009",
+    "exact": "0.0007"
+   },
+   {
+    "slug": "aec-cbb-nwst-lamar-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.0900",
+    "edge": "0.04430",
+    "exits": [
+     [
+      7.8,
+      "0.1500",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0006",
+    "api": "0.0006",
+    "cons": "0.0006",
+    "exact": "0.0005"
+   },
+   {
+    "slug": "aec-cbb-nwst-lamar-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.1400",
+    "edge": "0.06663",
+    "exits": [
+     [
+      4.0,
+      "0.2200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0008",
+    "api": "0.0008",
+    "cons": "0.0008",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-nwst-lamar-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.8000",
+    "edge": "0.07888",
+    "exits": [],
+    "open_at_end": true,
+    "gross": "0.0000",
+    "api": "-0.0080",
+    "cons": "-0.0080",
+    "exact": "-0.0081"
+   },
+   {
+    "slug": "aec-cbb-sdkst-abchr-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.8800",
+    "edge": "0.05766",
+    "exits": [
+     [
+      15.9,
+      "0.9400",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0006",
+    "api": "0.0006",
+    "cons": "0.0006",
+    "exact": "0.0005"
+   },
+   {
+    "slug": "aec-cbb-sdkst-abchr-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.0600",
+    "edge": "0.04108",
+    "exits": [
+     [
+      20.1,
+      "0.1000",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0004",
+    "api": "0.0004",
+    "cons": "0.0004",
+    "exact": "0.0003"
+   },
+   {
+    "slug": "aec-cbb-army-albny-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.4600",
+    "edge": "0.10273",
+    "exits": [
+     [
+      24.0,
+      "0.5600",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0010",
+    "api": "0.0010",
+    "cons": "0.0010",
+    "exact": "0.0007"
+   },
+   {
+    "slug": "aec-cbb-army-albny-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.7100",
+    "edge": "0.06068",
+    "exits": [
+     [
+      15.8,
+      "0.8200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0011",
+    "api": "0.0011",
+    "cons": "0.0011",
+    "exact": "0.0009"
+   },
+   {
+    "slug": "aec-cbb-army-albny-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.1600",
+    "edge": "0.08565",
+    "exits": [
+     [
+      23.9,
+      "0.2600",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0010",
+    "api": "0.0010",
+    "cons": "0.0010",
+    "exact": "0.0008"
+   },
+   {
+    "slug": "aec-cbb-army-albny-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.6100",
+    "edge": "0.17346",
+    "exits": [
+     [
+      8.0,
+      "0.7900",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0018",
+    "api": "0.0018",
+    "cons": "0.0018",
+    "exact": "0.0015"
+   },
+   {
+    "slug": "aec-cbb-army-albny-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.1300",
+    "edge": "0.23713",
+    "exits": [
+     [
+      3.7,
+      "0.3700",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0024",
+    "api": "0.0024",
+    "cons": "0.0024",
+    "exact": "0.0022"
+   },
+   {
+    "slug": "aec-cbb-army-albny-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.4000",
+    "edge": "0.16832",
+    "exits": [
+     [
+      20.0,
+      "0.8100",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0041",
+    "api": "0.0041",
+    "cons": "0.0041",
+    "exact": "0.0038"
+   },
+   {
+    "slug": "aec-cbb-army-albny-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.2200",
+    "edge": "0.40807",
+    "exits": [],
+    "open_at_end": true,
+    "gross": "0.0000",
+    "api": "-0.0022",
+    "cons": "-0.0022",
+    "exact": "-0.0023"
+   }
+  ]
+ },
+ "next": {
+  "trips": 58,
+  "closed": 54,
+  "open_at_end": 4,
+  "gated": {
+   "thin": 41,
+   "ioc_entry_missed": 23,
+   "ioc_exit_missed": 1
+  },
+  "mean_q": "0.010",
+  "mean_entry_px": "0.464",
+  "entries_per_market_hour": 2.304,
+  "open_at_end_worst_usd": -0.0206,
+  "gross": {
+   "total_usd": 0.0661,
+   "per_trip_usd": 0.00122,
+   "per_contract_c": 12.241,
+   "per_market_hour_usd": 0.0026,
+   "win_share": 0.944,
+   "zero_share": 0.0,
+   "ci95_per_trip_trip_bootstrap": [
+    0.001,
+    0.00148
+   ],
+   "ci95_per_trip_market_cluster": [
+    0.00097,
+    0.00141
+   ]
+  },
+  "api": {
+   "total_usd": 0.0661,
+   "per_trip_usd": 0.00122,
+   "per_contract_c": 12.241,
+   "per_market_hour_usd": 0.0026,
+   "win_share": 0.944,
+   "zero_share": 0.0,
+   "ci95_per_trip_trip_bootstrap": [
+    0.001,
+    0.00148
+   ],
+   "ci95_per_trip_market_cluster": [
+    0.00097,
+    0.00141
+   ]
+  },
+  "cons": {
+   "total_usd": 0.0661,
+   "per_trip_usd": 0.00122,
+   "per_contract_c": 12.241,
+   "per_market_hour_usd": 0.0026,
+   "win_share": 0.944,
+   "zero_share": 0.0,
+   "ci95_per_trip_trip_bootstrap": [
+    0.001,
+    0.00148
+   ],
+   "ci95_per_trip_market_cluster": [
+    0.00097,
+    0.00141
+   ]
+  },
+  "exact": {
+   "total_usd": 0.0525,
+   "per_trip_usd": 0.00097,
+   "per_contract_c": 9.715,
+   "per_market_hour_usd": 0.0021,
+   "win_share": 0.944,
+   "zero_share": 0.0,
+   "ci95_per_trip_trip_bootstrap": [
+    0.00075,
+    0.00123
+   ],
+   "ci95_per_trip_market_cluster": [
+    0.00073,
+    0.00115
+   ]
+  },
+  "fees_api_charged_usd": 0.0,
+  "fees_cons_charged_usd": 0.0,
+  "fees_exact_usd": 0.0136,
+  "fills_charged_nonzero_api": 0,
+  "fills_total": 112,
+  "exit_why": {
+   "none": 4,
+   "edge_gone": 35,
+   "exit_timer": 19
+  },
+  "trips_detail": [
+   {
+    "slug": "aec-cbb-woff-merc-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.9200",
+    "edge": "0.06388",
+    "exits": [],
+    "open_at_end": true,
+    "gross": "0.0000",
+    "api": "-0.0092",
+    "cons": "-0.0092",
+    "exact": "-0.0093"
+   },
+   {
+    "slug": "aec-cbb-sd-wyom-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.7800",
+    "edge": "0.07307",
+    "exits": [
+     [
+      8.2,
+      "0.8600",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0008",
+    "api": "0.0008",
+    "cons": "0.0008",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-sd-wyom-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.7700",
+    "edge": "0.10269",
+    "exits": [
+     [
+      41.0,
+      "0.9800",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0021",
+    "api": "0.0021",
+    "cons": "0.0021",
+    "exact": "0.0020"
+   },
+   {
+    "slug": "aec-cbb-nhamp-bostu-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.6700",
+    "edge": "0.08463",
+    "exits": [
+     [
+      48.0,
+      "0.8400",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0017",
+    "api": "0.0017",
+    "cons": "0.0017",
+    "exact": "0.0015"
+   },
+   {
+    "slug": "aec-cbb-nhamp-bostu-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.5800",
+    "edge": "0.07806",
+    "exits": [
+     [
+      40.0,
+      "0.7400",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0016",
+    "api": "0.0016",
+    "cons": "0.0016",
+    "exact": "0.0013"
+   },
+   {
+    "slug": "aec-cbb-nhamp-bostu-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.4900",
+    "edge": "0.08763",
+    "exits": [
+     [
+      116.0,
+      "0.4800",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "-0.0001",
+    "api": "-0.0001",
+    "cons": "-0.0001",
+    "exact": "-0.0004"
+   },
+   {
+    "slug": "aec-cbb-vtech-wvir-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.5500",
+    "edge": "0.08779",
+    "exits": [
+     [
+      24.0,
+      "0.7200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0017",
+    "api": "0.0017",
+    "cons": "0.0017",
+    "exact": "0.0014"
+   },
+   {
+    "slug": "aec-cbb-vtech-wvir-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.7100",
+    "edge": "0.06068",
+    "exits": [
+     [
+      48.0,
+      "0.7900",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0008",
+    "api": "0.0008",
+    "cons": "0.0008",
+    "exact": "0.0005"
+   },
+   {
+    "slug": "aec-cbb-vtech-wvir-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.2100",
+    "edge": "0.05846",
+    "exits": [
+     [
+      16.0,
+      "0.3000",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0009",
+    "api": "0.0009",
+    "cons": "0.0009",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-vtech-wvir-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.2900",
+    "edge": "0.06568",
+    "exits": [
+     [
+      36.0,
+      "0.2700",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "-0.0002",
+    "api": "-0.0002",
+    "cons": "-0.0002",
+    "exact": "-0.0005"
+   },
+   {
+    "slug": "aec-cbb-vtech-wvir-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.7200",
+    "edge": "0.07098",
+    "exits": [
+     [
+      35.9,
+      "0.7600",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0004",
+    "api": "0.0004",
+    "cons": "0.0004",
+    "exact": "0.0001"
+   },
+   {
+    "slug": "aec-cbb-vtech-wvir-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.9000",
+    "edge": "0.04374",
+    "exits": [
+     [
+      36.0,
+      "0.9800",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0008",
+    "api": "0.0008",
+    "cons": "0.0008",
+    "exact": "0.0007"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.4000",
+    "edge": "0.09832",
+    "exits": [
+     [
+      20.0,
+      "0.5200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0012",
+    "api": "0.0012",
+    "cons": "0.0012",
+    "exact": "0.0009"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.5700",
+    "edge": "0.09796",
+    "exits": [
+     [
+      23.9,
+      "0.7300",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0016",
+    "api": "0.0016",
+    "cons": "0.0016",
+    "exact": "0.0013"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.7700",
+    "edge": "0.05769",
+    "exits": [
+     [
+      12.0,
+      "0.8300",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0006",
+    "api": "0.0006",
+    "cons": "0.0006",
+    "exact": "0.0004"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.1700",
+    "edge": "0.07519",
+    "exits": [
+     [
+      27.9,
+      "0.3100",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0014",
+    "api": "0.0014",
+    "cons": "0.0014",
+    "exact": "0.0012"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.5600",
+    "edge": "0.07787",
+    "exits": [
+     [
+      43.9,
+      "0.6100",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0005",
+    "api": "0.0005",
+    "cons": "0.0005",
+    "exact": "0.0002"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.5600",
+    "edge": "0.10787",
+    "exits": [
+     [
+      52.0,
+      "0.8500",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0029",
+    "api": "0.0029",
+    "cons": "0.0029",
+    "exact": "0.0026"
+   },
+   {
+    "slug": "aec-cbb-templ-penn-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.8700",
+    "edge": "0.09213",
+    "exits": [
+     [
+      36.0,
+      "0.9800",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0011",
+    "api": "0.0011",
+    "cons": "0.0011",
+    "exact": "0.0010"
+   },
+   {
+    "slug": "aec-cbb-miaoh-buf-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.3300",
+    "edge": "0.07963",
+    "exits": [
+     [
+      20.1,
+      "0.4000",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0007",
+    "api": "0.0007",
+    "cons": "0.0007",
+    "exact": "0.0004"
+   },
+   {
+    "slug": "aec-cbb-miaoh-buf-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.3900",
+    "edge": "0.08846",
+    "exits": [
+     [
+      36.1,
+      "0.4800",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0009",
+    "api": "0.0009",
+    "cons": "0.0009",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-miaoh-buf-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.6500",
+    "edge": "0.16918",
+    "exits": [
+     [
+      72.0,
+      "0.9200",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0027",
+    "api": "0.0027",
+    "cons": "0.0027",
+    "exact": "0.0025"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.0800",
+    "edge": "0.04988",
+    "exits": [
+     [
+      24.3,
+      "0.1100",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0003",
+    "api": "0.0003",
+    "cons": "0.0003",
+    "exact": "0.0002"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.1500",
+    "edge": "0.08613",
+    "exits": [
+     [
+      8.1,
+      "0.2600",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0011",
+    "api": "0.0011",
+    "cons": "0.0011",
+    "exact": "0.0009"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.1500",
+    "edge": "0.12613",
+    "exits": [
+     [
+      80.3,
+      "0.4200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0027",
+    "api": "0.0027",
+    "cons": "0.0027",
+    "exact": "0.0024"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.3900",
+    "edge": "0.08846",
+    "exits": [
+     [
+      28.2,
+      "0.4800",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0009",
+    "api": "0.0009",
+    "cons": "0.0009",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.5200",
+    "edge": "0.07265",
+    "exits": [
+     [
+      36.0,
+      "0.6600",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0014",
+    "api": "0.0014",
+    "cons": "0.0014",
+    "exact": "0.0011"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.6800",
+    "edge": "0.11987",
+    "exits": [
+     [
+      136.0,
+      "0.8200",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0014",
+    "api": "0.0014",
+    "cons": "0.0014",
+    "exact": "0.0011"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.1900",
+    "edge": "0.23430",
+    "exits": [
+     [
+      20.1,
+      "0.6400",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0045",
+    "api": "0.0045",
+    "cons": "0.0045",
+    "exact": "0.0042"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.2100",
+    "edge": "0.13346",
+    "exits": [
+     [
+      15.9,
+      "0.2900",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0008",
+    "api": "0.0008",
+    "cons": "0.0008",
+    "exact": "0.0005"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.5200",
+    "edge": "0.14265",
+    "exits": [
+     [
+      8.0,
+      "0.6700",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0015",
+    "api": "0.0015",
+    "cons": "0.0015",
+    "exact": "0.0012"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.1600",
+    "edge": "0.06065",
+    "exits": [
+     [
+      8.0,
+      "0.1400",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "-0.0002",
+    "api": "-0.0002",
+    "cons": "-0.0002",
+    "exact": "-0.0004"
+   },
+   {
+    "slug": "aec-cbb-samf-tentch-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.8300",
+    "edge": "0.10019",
+    "exits": [
+     [
+      52.0,
+      "0.9500",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0012",
+    "api": "0.0012",
+    "cons": "0.0012",
+    "exact": "0.0011"
+   },
+   {
+    "slug": "aec-cbb-csunr-csu-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.4100",
+    "edge": "0.07318",
+    "exits": [
+     [
+      16.0,
+      "0.5800",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0017",
+    "api": "0.0017",
+    "cons": "0.0017",
+    "exact": "0.0014"
+   },
+   {
+    "slug": "aec-cbb-csunr-csu-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.5100",
+    "edge": "0.15763",
+    "exits": [
+     [
+      35.9,
+      "0.6600",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0015",
+    "api": "0.0015",
+    "cons": "0.0015",
+    "exact": "0.0012"
+   },
+   {
+    "slug": "aec-cbb-csunr-csu-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.3300",
+    "edge": "0.10963",
+    "exits": [
+     [
+      15.9,
+      "0.5200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0019",
+    "api": "0.0019",
+    "cons": "0.0019",
+    "exact": "0.0016"
+   },
+   {
+    "slug": "aec-cbb-csunr-csu-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.1200",
+    "edge": "0.09266",
+    "exits": [],
+    "open_at_end": true,
+    "gross": "0.0000",
+    "api": "-0.0012",
+    "cons": "-0.0012",
+    "exact": "-0.0013"
+   },
+   {
+    "slug": "aec-cbb-kenest-ausp-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.1100",
+    "edge": "0.05319",
+    "exits": [
+     [
+      32.0,
+      "0.1500",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0004",
+    "api": "0.0004",
+    "cons": "0.0004",
+    "exact": "0.0002"
+   },
+   {
+    "slug": "aec-cbb-kenest-ausp-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.1000",
+    "edge": "0.04874",
+    "exits": [
+     [
+      36.0,
+      "0.1500",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0005",
+    "api": "0.0005",
+    "cons": "0.0005",
+    "exact": "0.0003"
+   },
+   {
+    "slug": "aec-cbb-smu-depaul-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.2000",
+    "edge": "0.06388",
+    "exits": [
+     [
+      36.0,
+      "0.3200",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0012",
+    "api": "0.0012",
+    "cons": "0.0012",
+    "exact": "0.0009"
+   },
+   {
+    "slug": "aec-cbb-smu-depaul-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.3800",
+    "edge": "0.10362",
+    "exits": [
+     [
+      36.0,
+      "0.4800",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0010",
+    "api": "0.0010",
+    "cons": "0.0010",
+    "exact": "0.0007"
+   },
+   {
+    "slug": "aec-cbb-kentst-toledo-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.5300",
+    "edge": "0.08268",
+    "exits": [
+     [
+      12.0,
+      "0.6200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0009",
+    "api": "0.0009",
+    "cons": "0.0009",
+    "exact": "0.0006"
+   },
+   {
+    "slug": "aec-cbb-kentst-toledo-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.5800",
+    "edge": "0.06806",
+    "exits": [
+     [
+      32.0,
+      "0.6200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0004",
+    "api": "0.0004",
+    "cons": "0.0004",
+    "exact": "0.0001"
+   },
+   {
+    "slug": "aec-cbb-kentst-toledo-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.8900",
+    "edge": "0.04819",
+    "exits": [
+     [
+      35.9,
+      "0.9400",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0005",
+    "api": "0.0005",
+    "cons": "0.0005",
+    "exact": "0.0004"
+   },
+   {
+    "slug": "aec-cbb-sdak-sf-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.1600",
+    "edge": "0.05565",
+    "exits": [
+     [
+      36.2,
+      "0.2100",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0005",
+    "api": "0.0005",
+    "cons": "0.0005",
+    "exact": "0.0003"
+   },
+   {
+    "slug": "aec-cbb-umkc-duq-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.0300",
+    "edge": "0.04847",
+    "exits": [
+     [
+      36.0,
+      "0.0800",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0005",
+    "api": "0.0005",
+    "cons": "0.0005",
+    "exact": "0.0004"
+   },
+   {
+    "slug": "aec-cbb-lbst-csufl-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.5900",
+    "edge": "0.07818",
+    "exits": [
+     [
+      44.0,
+      "0.8000",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0021",
+    "api": "0.0021",
+    "cons": "0.0021",
+    "exact": "0.0018"
+   },
+   {
+    "slug": "aec-cbb-lbst-csufl-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.4600",
+    "edge": "0.17773",
+    "exits": [
+     [
+      36.0,
+      "0.6100",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0015",
+    "api": "0.0015",
+    "cons": "0.0015",
+    "exact": "0.0012"
+   },
+   {
+    "slug": "aec-cbb-chsou-scarst-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.4900",
+    "edge": "0.11263",
+    "exits": [
+     [
+      39.8,
+      "0.6200",
+      "0.01",
+      "exit_timer"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0013",
+    "api": "0.0013",
+    "cons": "0.0013",
+    "exact": "0.0010"
+   },
+   {
+    "slug": "aec-cbb-bcook-marsh-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.8200",
+    "edge": "0.05474",
+    "exits": [
+     [
+      15.7,
+      "0.9100",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0009",
+    "api": "0.0009",
+    "cons": "0.0009",
+    "exact": "0.0007"
+   },
+   {
+    "slug": "aec-cbb-nwst-lamar-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.0900",
+    "edge": "0.04430",
+    "exits": [
+     [
+      8.1,
+      "0.1500",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0006",
+    "api": "0.0006",
+    "cons": "0.0006",
+    "exact": "0.0005"
+   },
+   {
+    "slug": "aec-cbb-nwst-lamar-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.8000",
+    "edge": "0.07888",
+    "exits": [],
+    "open_at_end": true,
+    "gross": "0.0000",
+    "api": "-0.0080",
+    "cons": "-0.0080",
+    "exact": "-0.0081"
+   },
+   {
+    "slug": "aec-cbb-army-albny-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.4600",
+    "edge": "0.10273",
+    "exits": [
+     [
+      23.9,
+      "0.5600",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0010",
+    "api": "0.0010",
+    "cons": "0.0010",
+    "exact": "0.0007"
+   },
+   {
+    "slug": "aec-cbb-army-albny-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.7100",
+    "edge": "0.06068",
+    "exits": [
+     [
+      16.0,
+      "0.8200",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0011",
+    "api": "0.0011",
+    "cons": "0.0011",
+    "exact": "0.0009"
+   },
+   {
+    "slug": "aec-cbb-army-albny-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.1600",
+    "edge": "0.08565",
+    "exits": [
+     [
+      23.7,
+      "0.2600",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0010",
+    "api": "0.0010",
+    "cons": "0.0010",
+    "exact": "0.0008"
+   },
+   {
+    "slug": "aec-cbb-army-albny-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.6100",
+    "edge": "0.17346",
+    "exits": [
+     [
+      8.0,
+      "0.7900",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0018",
+    "api": "0.0018",
+    "cons": "0.0018",
+    "exact": "0.0015"
+   },
+   {
+    "slug": "aec-cbb-army-albny-2026-12-05",
+    "side": "YES",
+    "q": "0.01",
+    "entry_px": "0.4000",
+    "edge": "0.16832",
+    "exits": [
+     [
+      20.1,
+      "0.8100",
+      "0.01",
+      "edge_gone"
+     ]
+    ],
+    "open_at_end": false,
+    "gross": "0.0041",
+    "api": "0.0041",
+    "cons": "0.0041",
+    "exact": "0.0038"
+   },
+   {
+    "slug": "aec-cbb-army-albny-2026-12-05",
+    "side": "NO",
+    "q": "0.01",
+    "entry_px": "0.2200",
+    "edge": "0.40807",
+    "exits": [],
+    "open_at_end": true,
+    "gross": "0.0000",
+    "api": "-0.0022",
+    "cons": "-0.0022",
+    "exact": "-0.0023"
+   }
+  ]
+ }
+}

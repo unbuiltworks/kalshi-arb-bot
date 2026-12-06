@@ -1,0 +1,19 @@
+== fills per window, out-of-time (train < 2026-12-05-1200z <= test); CLS 10 seeds
+-- train: 74 windows; ACTUAL attempts/window 17.04 fills/attempt 0.514 fills/window 8.76 capital/window 0.1854; completion FIRST 0.918 (n 73) EXT 0.817 (n 268); first-STEP fill share 0.86
+   LOW          subs/w 11.05 fills/sub 0.491 | fills/w 5.42 (x0.62) MAE 4.31 RMSE 6.09 r 0.62 | cap/w 0.1447 | complete FIRST 0.922 EXT 0.824 | first-leg completion Brier 0.071 logloss 0.269 (n 73) | replay net/$ -1.17c
+   CAL          subs/w 10.02 fills/sub 0.661 | fills/w 6.63 (x0.76) MAE 3.72 RMSE 5.18 r 0.66 | cap/w 0.1680 | complete FIRST 0.961 EXT 0.866 | first-leg completion Brier 0.074 logloss 0.319 (n 73) | replay net/$ -1.47c
+   HIGH         subs/w 10.62 fills/sub 0.696 | fills/w 7.39 (x0.84) MAE 3.67 RMSE 4.99 r 0.63 | cap/w 0.1809 | complete FIRST 0.968 EXT 0.897 | first-leg completion Brier 0.072 logloss 0.312 (n 73) | replay net/$ +0.23c
+   PESSIMISTIC  subs/w 10.82 fills/sub 0.457 | fills/w 4.94 (x0.56) MAE 4.62 RMSE 6.47 r 0.58 | cap/w 0.1338 | complete FIRST 0.884 EXT 0.781 | first-leg completion Brier 0.076 logloss 0.245 (n 73) | replay net/$ -3.44c
+   FILLMODEL    subs/w 11.34 fills/sub 0.521 | fills/w 5.91 (x0.68) MAE 4.14 RMSE 5.81 r 0.60 | cap/w 0.1492 | complete FIRST 0.938 EXT 0.842 | first-leg completion Brier 0.067 logloss 0.259 (n 73) | replay net/$ -1.25c
+-- test: 48 windows; ACTUAL attempts/window 13.52 fills/attempt 0.487 fills/window 6.58 capital/window 0.1533; completion FIRST 0.979 (n 48) EXT 0.819 (n 116); first-STEP fill share 0.84
+   LOW          subs/w 13.45 fills/sub 0.475 | fills/w 6.39 (x0.97) MAE 3.69 RMSE 4.68 r 0.14 | cap/w 0.1629 | complete FIRST 0.981 EXT 0.851 | first-leg completion Brier 0.024 logloss 0.120 (n 48) | replay net/$ -0.85c
+   CAL          subs/w 12.21 fills/sub 0.675 | fills/w 8.24 (x1.25) MAE 4.49 RMSE 5.66 r 0.05 | cap/w 0.1960 | complete FIRST 1.000 EXT 0.911 | first-leg completion Brier 0.020 logloss 0.101 (n 48) | replay net/$ -0.53c
+   HIGH         subs/w 12.79 fills/sub 0.710 | fills/w 9.08 (x1.38) MAE 5.01 RMSE 6.08 r 0.06 | cap/w 0.2078 | complete FIRST 1.000 EXT 0.923 | first-leg completion Brier 0.020 logloss 0.101 (n 48) | replay net/$ +0.65c
+   PESSIMISTIC  subs/w 13.24 fills/sub 0.437 | fills/w 5.79 (x0.88) MAE 3.57 RMSE 4.66 r 0.18 | cap/w 0.1516 | complete FIRST 0.958 EXT 0.813 | first-leg completion Brier 0.025 logloss 0.107 (n 48) | replay net/$ -2.52c
+   FILLMODEL    subs/w 13.32 fills/sub 0.526 | fills/w 7.00 (x1.06) MAE 3.80 RMSE 4.80 r 0.16 | cap/w 0.1687 | complete FIRST 0.963 EXT 0.879 | first-leg completion Brier 0.020 logloss 0.086 (n 48) | replay net/$ -0.70c
+-- fill timing (all windows): share of fills on the first STEP after placement / mean lag (STEPs)
+   LOW          0.64 / 1.85
+   CAL          0.66 / 1.82
+   HIGH         0.68 / 1.77
+   PESSIMISTIC  0.63 / 1.87
+   FILLMODEL    0.85 / 1.46
