@@ -55,6 +55,8 @@ def validate(variables: Mapping[str, Any], exception: Any, now: dt.datetime,
                       else lc_raw)
     exc = j(exception if exception is not None
             else v.get(RUN.CEILING_ALLOWANCE_ENV))
+    if isinstance(exc, Mapping) and RUN.CEILING_ALLOWANCE_ENV in exc:
+        exc = j(exc[RUN.CEILING_ALLOWANCE_ENV])    # exception-builder output
 
     # 1. window list
     starts: List[dt.datetime] = []
