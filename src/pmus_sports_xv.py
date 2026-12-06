@@ -1130,7 +1130,14 @@ class _IntlSocket:
                                               ping_interval=None) as ws:
                     await ws.send(json.dumps({"assets_ids": want,
                                               "type": "market"}))
-                    self.ws_state["connected"] = True
+                    if getattr(self, "sync_research", False):
+                        with self._lock:
+                            # Research must never join a prior connection's
+                            # levels with the new stream.
+                            self.intl = IntlBook()
+                            self.ws_state["connected"] = True
+                    else:
+                        self.ws_state["connected"] = True
                     backoff = 2.0
                     last_ping = time.monotonic()
                     while not self.stop:
@@ -1149,7 +1156,11 @@ class _IntlSocket:
                             continue
                         try:
                             msg = json.loads(raw)
-                            self.intl.ingest(msg)
+                            if getattr(self, "sync_research", False):
+                                with self._lock:
+                                    self.intl.ingest(msg)
+                            else:
+                                self.intl.ingest(msg)
                             self.ws_state["msgs"] += 1
                             self._notify(msg)
                         except (TypeError, ValueError):
@@ -1158,7 +1169,12 @@ class _IntlSocket:
                 self.ws_state["errors"] += 1
                 self.ws_state["last_err"] = \
                     f"{type(exc).__name__}:{str(exc)[:120]}"
-            self.ws_state["connected"] = False
+            if getattr(self, "sync_research", False):
+                with self._lock:
+                    self.ws_state["connected"] = False
+                    self.intl = IntlBook()
+            else:
+                self.ws_state["connected"] = False
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2, 120.0)
 
@@ -1174,8 +1190,17 @@ class XvPaper(_IntlSocket):
                  refresh_s: float = 300.0, summary_s: float = 600.0,
                  tape_event: Optional[Callable] = None,
                  kalshi: Optional[Any] = None,
-                 kalshi_max_age_s: float = 10.0):
+                 kalshi_max_age_s: float = 10.0,
+                 sync_research: bool = False,
+                 sync_reader: Optional[Callable] = None,
+                 sync_writer: Optional[Callable] = None):
         self.targets, self.pm_get, self.gamma_get = targets, pm_get, gamma_get
+        self.sync_research = sync_research
+        self.sync_reader, self.sync_writer = sync_reader, sync_writer
+        self._sync_last: Dict[str, float] = {}
+        self.sync_counts = {"attempted": 0, "us_missing": 0,
+                            "intl_missing": 0, "written_attempts": 0,
+                            "writer_missing": 0}
         self.log, self.tape_event = log, tape_event
         self.max_markets, self.gap = max_markets, poll_gap_s
         self.intl_max_age, self.refresh_s = intl_max_age_s, refresh_s
@@ -1278,7 +1303,56 @@ class XvPaper(_IntlSocket):
                                 "picked off" % (e["side"], e["cost"])),
                    label="PAPER ONLY: no order placed")
 
+    def _sync_step(self, slug: str, tok: Optional[str]) -> None:
+        """Read only the existing sockets, never score REST snapshots.
+        Record provenance and depth, NOT simulated trades or profits.
+        The tape is bounded; missing coverage stays visible in counters.
+        """
+        self.sync_counts["attempted"] += 1
+        us = self.sync_reader(slug) if self.sync_reader is not None else None
+        us_read_t = time.time()
+        if us is None:
+            self.sync_counts["us_missing"] += 1
+            return
+        with self._lock:
+            it = (self.intl.fresh(tok, 3.0) if tok
+                  and self.ws_state["connected"]
+                  and self.tokens.get(slug) == tok else None)
+            it = dict(it) if it is not None else None
+        now = time.time()
+        if (it is None or it.get("bid") is None or it.get("ask") is None
+                or not 0 < it["bid"] < it["ask"] < 1
+                or not 0 <= now - it["t"] <= 3.0):
+            self.sync_counts["intl_missing"] += 1
+            return
+        if not 0 <= us["age_s"] + (now - us_read_t) <= 3.0:
+            self.sync_counts["us_missing"] += 1
+            return
+        if now - self._sync_last.get(slug, -1e18) < 1.0:
+            return
+        if self.sync_writer is None:
+            self.sync_counts["writer_missing"] += 1
+            return
+        self._sync_last[slug] = now
+        self.sync_writer({"slug": slug, "token": tok,
+                          "observed_t": now, "us_read_t": us_read_t,
+                          "us_source": "authenticated_ws",
+                          "intl_source": "public_ws",
+                          "us_depth": us["depth"], "us_age_s": us["age_s"],
+                          "us_source_ts": us.get("source_ts"),
+                          "us_conn": us.get("conn_id"),
+                          "intl_bid": it["bid"], "intl_ask": it["ask"],
+                          "intl_received_t": it["t"],
+                          "intl_source_ts": it.get("xts"),
+                          "label": "observations only; validate exchange "
+                                   "timestamps, mapping, phase and fills "
+                                   "before estimating economics"})
+        self.sync_counts["written_attempts"] += 1
+
     def step(self, slug: str, tok: Optional[str], now: float) -> None:
+        if self.sync_research:
+            self._sync_step(slug, tok)
+            return
         md = (self.pm_get(f"/v1/markets/{slug}/bbo") or {}).get(
             "marketData") or {}
 
@@ -1311,6 +1385,9 @@ class XvPaper(_IntlSocket):
     def summary(self) -> Dict[str, Any]:
         a = self.agree
         return {"ws": dict(self.ws_state), "stats": dict(self.stats),
+                **({"sync_research": dict(self.sync_counts),
+                    "source": "WS_OBSERVATIONS_ONLY"}
+                   if self.sync_research else {}),
                 "paper_intl": self.paper.summary(),
                 "paper_kalshi": self.paper_k.summary(),
                 "kalshi": (dict(self.kalshi.stats) if self.kalshi is not None
