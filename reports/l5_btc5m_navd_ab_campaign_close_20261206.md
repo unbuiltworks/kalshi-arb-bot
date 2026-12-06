@@ -9,7 +9,14 @@
 **Result:** 24 of 24 windows traded and settled.
 - **Realized net (cash-checked): −$0.0681.** The lane ledger and the account lifetime agree exactly. The cash balance moved −$0.0680; the $0.0001 difference is unexplained and is reported, not absorbed (§2).
 - **Arm C (guard off): −$0.0418. Arm G (guard on): −$0.0263.** The difference is within noise.
-- The frozen evaluator (`navd_ab_eval.py`) is authoritative for H1–H3. Its results are in `reports/evidence/navd_ab_20261205/frozen_eval/`, added when that run completes.
+- **Frozen evaluator** (`navd_ab_eval.py`, unedited; `reports/evidence/navd_ab_20261205/frozen_eval/`). The dataset P&L equals the venue values in all 24 windows.
+  - **H1** G − C = +$0.00129 per window. Welch t +0.21, one-sided p 0.418; permutation p 0.424; approximate 95% CI [−0.0117, +0.0143]. Underpowered, no claim. The harm stop is not applicable below 48 windows per arm.
+  - **H2** (C-arm replay vs price-matched control): the rule beats 72% of controls. Descriptive only; replication needs 250 C windows.
+  - **H3, frozen output: 0.10 contracts** (one fill, 2235z, UP 0.10 @0.19 vs anchor 0.21). That is above the 0.01 mark, so it was investigated as the pre-registration requires.
+    - The order was placed on the same STEP that reported an UP fill @0.19. The lane logged `no_avg_down.anchor.UP = 0.1900`, tol 0, so 0.19 is not below the anchor.
+    - The frozen script builds its anchor from fills strictly before placement time and misses that same-STEP fill.
+    - A separately labelled sensitivity script (`h3_sensitivity.py`) gives H3 = 0 with either the same-STEP fill or the lane's logged anchor. That matches the live monitor.
+  - **Verdict: no guard violation.** The frozen H3 figure stays on record as 0.10, with this explanation attached.
 - The live monitor's H3 mirror is **0 (PASS)**, and arm integrity is OK in both arms.
 - No `BLOCKED`, `HALTED` or `CAMPAIGN_ENDED` event occurred after arming. Every limit held.
 
@@ -95,7 +102,7 @@ Compared with the 15:00–17:00Z lock-and-grow campaign (matched +$0.1286, resid
   - The guard key is present on all 451 G-arm STEPs and on none of the C-arm STEPs.
 - **Activity.** The guard withheld an order on **79** G-arm steps. It trimmed and cancelled none.
 - **Economics (H1).** G − C = +$0.0155 over 12 windows per arm. Both arms' 95% CIs straddle zero, and the per-window SD (≈ $0.016) is larger than the difference.
-  - Formal H1 (Welch, permutation) and H2 are reported by the frozen evaluator.
+  - Frozen evaluator: H1 per-window difference +0.0013, p ≈ 0.42; H2 72% of controls beaten.
   - At this N no economic effect can be claimed in either direction. The evidence also gives no sign that the guard costs money.
 - **Mechanism.** G kept fewer above-$1 completions (0.25 vs 0.66 qty) and lost less on residual (−0.074 vs −0.118). It also matched less (+0.048 vs +0.077). That is consistent with the guard stopping cheap-side averaging, which shrinks both the eventual pairs and the stranded residual, but the sample cannot separate it from noise.
 
@@ -151,4 +158,4 @@ All under `reports/evidence/navd_ab_20261205/`:
 | `close_monitor.json` | Monitor output as JSON |
 | `account_heartbeat_close.json` | Account heartbeat at close, `hb.py` summary |
 | `arming_log.md` | Full arming, midpoint and close log |
-| `frozen_eval/` | Frozen-evaluator inputs and outputs, pending |
+| `frozen_eval/` | Frozen-evaluator inputs, outputs, README and H3 sensitivity (commit 641ec7b32) |

@@ -5,6 +5,20 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-06 00:15Z — Guard A/B CLOSED and reconciled (realized −$0.0681); esports added to the read-only recorder; edge-taker package fitted to R = $0.3891 (NOT AUTHORIZED)
+
+- **BTC5m guard A/B: closed.** `reports/l5_btc5m_navd_ab_campaign_close_20261206.md`.
+  - Disarm: close set at 00:00:20Z; deployment `8ebe8d42` boots `RESIDENT_DISARMED`; watchdog open orders 0; account live orders 0, exposure 0.
+  - **Realized −$0.0681** over 24/24 settled windows. The ledger, the account lifetime and the lane all agree. Cash moved −$0.0680; the $0.0001 is unattributed and reported.
+  - By arm: C −$0.0418, G −$0.0263. Matched +$0.1246 against residual −$0.1927: **the residual is the whole loss.**
+  - Frozen evaluator: H1 +$0.0013 per window, p ≈ 0.42 (underpowered). H2: 72% of controls beaten. H3 frozen figure 0.10 contracts, explained: the evaluator's anchor misses a same-STEP fill, and the lane's logged anchor was 0.19 = the order price. On the rule's own definition H3 is 0.
+  - No rearm. Equity room **$0.3891**, no baseline reset.
+- **Recorder esports (owner-approved).** `PMUS_WS_ADDON_LEAGUES` + `cs2,valorant,cod,dota2`, `PMUS_WS_ADDON_MAX` 64 → 96. Variables only, same SHA; deployment `c66395ee`.
+  - Disk plateau ≈ 40.8 GB, unchanged (20 GiB raw budget); retention ≈ 21–24 h; ≈ +$1/month.
+  - After the change: 26 reward-eligible add-on markets (was 11), 0 capped, BTC15m intact, no errors.
+  - Re-check after 05:30Z. No esports trading.
+- **Edge-taker package fitted.** R = 0.3891 gives N = 0.09, W = 0.11, CUM = 0.36, RT stop 0.05: 3 worst-case trips. Read-only preflight 1–4 pass. **Owner approval required** for the release push, deploy and window.
+
 ## 2026-12-06 00:05Z — PMUS_EDGE_TAKER: root cause of the zero-trade 2–4 Dec campaign; RC 8b65b0194 (local, NOT pushed, NOT deployed); bounded probe package NOT AUTHORIZED
 
 **The 2–4 Dec campaign did run, and made 0 taker orders.** Release `09425965d` was on `pmus-spring-l5-probe` and windows 1, 2 and 4 opened. Causes:
