@@ -1,0 +1,214 @@
+From a816dd47152fe3a264529d0c5f1b4318a2958d99 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 01:48:29 +0000
+Subject: [PATCH] pmus-ws recorder: PMUS_WS_ROLLOVER_EXTRA forces extra
+ fixed-period series (off unless configured)
+
+Lets the existing recorder subscribe each BTC5m window at its open
+(cpc-btc-updown-5m-:300) next to BTC15m, so future BTC5m live windows have
+an event-level book + trade tape. Unset, empty or malformed values add
+nothing; explicit period_s callers are unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/pmus_ws_evidence_recorder.py     | 74 +++++++++++++++++++++----
+ tests/test_pmus_ws_rollover_extra.py | 81 ++++++++++++++++++++++++++++
+ 2 files changed, 144 insertions(+), 11 deletions(-)
+ create mode 100644 tests/test_pmus_ws_rollover_extra.py
+
+diff --git a/src/pmus_ws_evidence_recorder.py b/src/pmus_ws_evidence_recorder.py
+index 78a88aa41..4fe177202 100644
+--- a/src/pmus_ws_evidence_recorder.py
++++ b/src/pmus_ws_evidence_recorder.py
+@@ -69,6 +69,7 @@ import asyncio
+ import base64
+ import json
+ import os
++import re
+ import time
+ import uuid
+ from datetime import datetime, timezone
+@@ -134,14 +135,66 @@ def rollover_period_s() -> float:
+     return v if v > 0 else 0.0
+ 
+ 
++#: ADDITIONAL fixed-period series forced the same way, OFF BY DEFAULT.
++#: "prefix:period[,prefix:period...]", e.g. "cpc-btc-updown-5m-:300". Each
++#: entry adds its live window plus the next one(s) to the forced/protected
++#: slugs and resubscribes at its own boundaries. Unset, empty or malformed
++#: entries add nothing, so the recorder behaves exactly as before. Bounded to
++#: ROLLOVER_EXTRA_MAX entries so a bad value cannot claim many seats.
++ROLLOVER_EXTRA_ENV = "PMUS_WS_ROLLOVER_EXTRA"
++ROLLOVER_EXTRA_MAX = 4
++_EXTRA_PREFIX_RE = re.compile(r"^[a-z0-9][a-z0-9-]*-$")
++
++
++def rollover_extra() -> list:
++    """[(prefix, period_s)] from PMUS_WS_ROLLOVER_EXTRA; [] when unset/bad."""
++    out = []
++    raw = str(os.getenv(ROLLOVER_EXTRA_ENV, "") or "")
++    for item in raw.split(","):
++        item = item.strip()
++        if not item or ":" not in item:
++            continue
++        prefix, _, per = item.rpartition(":")
++        prefix = prefix.strip()
++        try:
++            period = float(per.strip())
++        except ValueError:
++            continue
++        # whole-minute periods between 1 min and 1 day only
++        if not _EXTRA_PREFIX_RE.match(prefix) or not (60 <= period <= 86400) \
++                or period % 60:
++            continue
++        if (prefix, period) not in out:
++            out.append((prefix, period))
++        if len(out) >= ROLLOVER_EXTRA_MAX:
++            break
++    return out
++
++
+ def next_window_boundary(now: Optional[float] = None,
+                          period_s: Optional[float] = None) -> Optional[float]:
+-    """The next wall-clock instant a window opens, or None when off."""
++    """The next wall-clock instant a window opens, or None when off.
++
++    With period_s None, the earliest boundary of the main rollover series and
++    any PMUS_WS_ROLLOVER_EXTRA series."""
+     period = rollover_period_s() if period_s is None else period_s
+-    if not period:
++    periods = [period] if period else []
++    if period_s is None:
++        periods += [p for _, p in rollover_extra()]
++    if not periods:
+         return None
+     now = time.time() if now is None else now
+-    return (int(now // period) + 1) * period
++    return min((int(now // p) + 1) * p for p in periods)
++
++
++def _window_slugs(prefix: str, period: float, now: float, ahead: int) -> list:
++    start = int(now // period) * period
++    out = []
++    for i in range(0, max(1, ahead + 1)):
++        t = datetime.fromtimestamp(start + i * period, timezone.utc)
++        out.append("%s%s-%02d%02dz" % (prefix, t.strftime("%Y-%m-%d"),
++                                       t.hour, t.minute))
++    return out
+ 
+ 
+ def rolling_window_slugs(now: Optional[float] = None,
+@@ -155,15 +208,14 @@ def rolling_window_slugs(now: Optional[float] = None,
+     """
+     prefix = str(os.getenv(ROLLOVER_SLUG_ENV, "") or "").strip()
+     period = rollover_period_s() if period_s is None else period_s
+-    if not prefix or not period:
+-        return []
+     now = time.time() if now is None else now
+-    start = int(now // period) * period
+-    out = []
+-    for i in range(0, max(1, ahead + 1)):
+-        t = datetime.fromtimestamp(start + i * period, timezone.utc)
+-        out.append("%s%s-%02d%02dz" % (prefix, t.strftime("%Y-%m-%d"),
+-                                       t.hour, t.minute))
++    out = _window_slugs(prefix, period, now, ahead) if prefix and period else []
++    if period_s is None:
++        # PMUS_WS_ROLLOVER_EXTRA series (off unless configured)
++        for xprefix, xperiod in rollover_extra():
++            for slug in _window_slugs(xprefix, xperiod, now, ahead):
++                if slug not in out:
++                    out.append(slug)
+     return out
+ PLANNER_ENV = "PMUS_WS_PLANNER"            # "priority" (default) | "rotation"
+ 
+diff --git a/tests/test_pmus_ws_rollover_extra.py b/tests/test_pmus_ws_rollover_extra.py
+new file mode 100644
+index 000000000..64fed8b9d
+--- /dev/null
++++ b/tests/test_pmus_ws_rollover_extra.py
+@@ -0,0 +1,81 @@
++"""PMUS_WS_ROLLOVER_EXTRA: additional fixed-period series forced like BTC15m.
++Off by default; unset must be byte-for-byte the previous behaviour."""
++from datetime import datetime, timezone
++
++from src import pmus_ws_evidence_recorder as R
++
++T = datetime(2026, 12, 6, 2, 7, 30, tzinfo=timezone.utc).timestamp()   # 02:07:30Z
++
++
++def _base(monkeypatch):
++    monkeypatch.setenv(R.ROLLOVER_SLUG_ENV, "cpc-btc-updown-15m-")
++    monkeypatch.setenv(R.ROLLOVER_ENV, "900")
++
++
++def test_unset_is_previous_behaviour(monkeypatch):
++    _base(monkeypatch)
++    monkeypatch.delenv(R.ROLLOVER_EXTRA_ENV, raising=False)
++    assert R.rollover_extra() == []
++    assert R.rolling_window_slugs(T) == ["cpc-btc-updown-15m-2026-12-06-0200z",
++                                         "cpc-btc-updown-15m-2026-12-06-0215z"]
++    assert R.next_window_boundary(T) == datetime(2026, 12, 6, 2, 15, tzinfo=timezone.utc).timestamp()
++
++
++def test_btc5m_extra_adds_live_and_next_window(monkeypatch):
++    _base(monkeypatch)
++    monkeypatch.setenv(R.ROLLOVER_EXTRA_ENV, "cpc-btc-updown-5m-:300")
++    assert R.rolling_window_slugs(T) == ["cpc-btc-updown-15m-2026-12-06-0200z",
++                                         "cpc-btc-updown-15m-2026-12-06-0215z",
++                                         "cpc-btc-updown-5m-2026-12-06-0205z",
++                                         "cpc-btc-updown-5m-2026-12-06-0210z"]
++    # earliest boundary of either series: the 5m window at 02:10
++    assert R.next_window_boundary(T) == datetime(2026, 12, 6, 2, 10, tzinfo=timezone.utc).timestamp()
++
++
++def test_explicit_period_ignores_extra(monkeypatch):
++    """Callers that pass period_s get exactly the old single-series answer."""
++    _base(monkeypatch)
++    monkeypatch.setenv(R.ROLLOVER_EXTRA_ENV, "cpc-btc-updown-5m-:300")
++    assert R.rolling_window_slugs(T, period_s=900) == ["cpc-btc-updown-15m-2026-12-06-0200z",
++                                                       "cpc-btc-updown-15m-2026-12-06-0215z"]
++    assert R.next_window_boundary(T, period_s=900) == datetime(2026, 12, 6, 2, 15, tzinfo=timezone.utc).timestamp()
++
++
++def test_extra_works_without_main_series(monkeypatch):
++    monkeypatch.delenv(R.ROLLOVER_SLUG_ENV, raising=False)
++    monkeypatch.delenv(R.ROLLOVER_ENV, raising=False)
++    monkeypatch.setenv(R.ROLLOVER_EXTRA_ENV, "cpc-btc-updown-5m-:300")
++    assert R.rolling_window_slugs(T) == ["cpc-btc-updown-5m-2026-12-06-0205z",
++                                         "cpc-btc-updown-5m-2026-12-06-0210z"]
++
++
++def test_malformed_entries_add_nothing(monkeypatch):
++    _base(monkeypatch)
++    for bad in ("cpc-btc-updown-5m-", "cpc-btc-updown-5m-:abc", "cpc-btc-updown-5m-:30",
++                "cpc-btc-updown-5m-:310", "CPC BTC:300", "cpc-btc-updown-5m:300",
++                "cpc-btc-updown-5m-:-300", "cpc-btc-updown-5m-:100000", ":300", ","):
++        monkeypatch.setenv(R.ROLLOVER_EXTRA_ENV, bad)
++        assert R.rollover_extra() == [], bad
++        assert len(R.rolling_window_slugs(T)) == 2, bad
++
++
++def test_bounded_and_deduplicated(monkeypatch):
++    _base(monkeypatch)
++    monkeypatch.setenv(R.ROLLOVER_EXTRA_ENV, ",".join(
++        ["cpc-btc-updown-5m-:300"] * 3 + ["a-:300", "b-:300", "c-:300", "d-:300", "e-:300"]))
++    x = R.rollover_extra()
++    assert len(x) == R.ROLLOVER_EXTRA_MAX
++    assert x[0] == ("cpc-btc-updown-5m-", 300.0)
++    # a series identical to the main one does not duplicate slugs
++    monkeypatch.setenv(R.ROLLOVER_EXTRA_ENV, "cpc-btc-updown-15m-:900")
++    assert len(R.rolling_window_slugs(T)) == 2
++
++
++def test_ladder_rolling_includes_extra_when_enabled(monkeypatch):
++    _base(monkeypatch)
++    monkeypatch.setenv(R.ROLLOVER_EXTRA_ENV, "cpc-btc-updown-5m-:300")
++    monkeypatch.setenv(R.LADDER_MARKETS_ENV, "")
++    monkeypatch.setenv(R.LADDER_ROLLING_ENV, "YES")
++    got = R.ladder_markets(T)
++    assert "cpc-btc-updown-5m-2026-12-06-0205z" in got
++    assert "cpc-btc-updown-15m-2026-12-06-0200z" in got
+-- 
+2.43.0
+

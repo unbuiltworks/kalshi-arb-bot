@@ -1,0 +1,855 @@
+........................................................................ [  0%]
+........................................................................ [  1%]
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+................................F....................................... [  3%]
+........................................................................ [  4%]
+........................................................................ [  4%]
+........................................................................ [  5%]
+........................................................................ [  6%]
+........................................................................ [  6%]
+...............................................................x........ [  7%]
+........................................................................ [  8%]
+........................................................................ [  8%]
+........................................................................ [  9%]
+.....................................................F.................. [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 11%]
+........................................................................ [ 12%]
+........................................................................ [ 13%]
+........................................................................ [ 13%]
+.................................F...................................... [ 14%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+........................................................................ [ 16%]
+........................................................................ [ 17%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 19%]
+........................................................................ [ 20%]
+........................................................................ [ 21%]
+........................................................................ [ 21%]
+..FF....F............................................................... [ 22%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+........................................................................ [ 24%]
+........................................................................ [ 25%]
+........................................................................ [ 26%]
+......................F................................................. [ 26%]
+........................................................................ [ 27%]
+........................................................................ [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+........................................................................ [ 29%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+........................................................................ [ 31%]
+........................................................................ [ 32%]
+........................................................................ [ 32%]
+........................................................................ [ 33%]
+........................................................................ [ 34%]
+........................................................................ [ 34%]
+.......................................................................s [ 35%]
+ss...................................................................... [ 35%]
+.............................................................F.......... [ 36%]
+....................................................................s... [ 37%]
+...ssssss..............sss..ss............ssssss........................ [ 37%]
+...............................s........................................ [ 38%]
+........................................................................ [ 39%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 40%]
+........................................................................ [ 41%]
+........................................................................ [ 42%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+........................................................................ [ 45%]
+........................................................................ [ 46%]
+........................................................................ [ 47%]
+........................................................................ [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 50%]
+.............................FF......................................... [ 50%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 52%]
+........................................................................ [ 53%]
+........................................................................ [ 53%]
+..........................s............................................. [ 54%]
+........................................................................ [ 55%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+........................................................................ [ 57%]
+........................................................................ [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 58%]
+........................................................................ [ 59%]
+........................................................................ [ 60%]
+........................................................................ [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+..........................................ssss.......................... [ 62%]
+........................................................................ [ 63%]
+........................................................................ [ 63%]
+........................................................................ [ 64%]
+........................................................................ [ 65%]
+........................................................................ [ 65%]
+........................................................................ [ 66%]
+........................................................................ [ 66%]
+........................................................................ [ 67%]
+........................................................................ [ 68%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+........................................................................ [ 70%]
+........................................................................ [ 70%]
+........................................................................ [ 71%]
+........................................................................ [ 71%]
+........................................................................ [ 72%]
+........................................................................ [ 73%]
+........................................................................ [ 73%]
+........................................................................ [ 74%]
+........................................................................ [ 75%]
+..........F.F........................................................... [ 75%]
+........................................................................ [ 76%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+........................................................................ [ 78%]
+........................................................................ [ 78%]
+........................................................................ [ 79%]
+...FFFF................................................................. [ 80%]
+........................................................................ [ 80%]
+........................................................................ [ 81%]
+........................................................................ [ 81%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+........................................................................ [ 83%]
+........................................................................ [ 84%]
+........................................................................ [ 84%]
+........................................................................ [ 85%]
+........................................................................ [ 86%]
+........................................................................ [ 86%]
+........................................................................ [ 87%]
+........................................................................ [ 88%]
+........................................................................ [ 88%]
+........................................................................ [ 89%]
+.................................................EEEEEEEEEEEEEE......... [ 89%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+........................................................................ [ 91%]
+........................................................................ [ 92%]
+..........................................FF............................ [ 93%]
+........................................................................ [ 93%]
+........................................................................ [ 94%]
+........................................................................ [ 94%]
+........................................................................ [ 95%]
+........................................................................ [ 96%]
+........................................................................ [ 96%]
+........................................................................ [ 97%]
+........................................................................ [ 97%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+........................................................................ [ 99%]
+F................                                                        [100%]
+==================================== ERRORS ====================================
+____ ERROR at setup of test_disabled_by_default_so_merging_changes_nothing _____
+
+    @pytest.fixture(autouse=True)
+    def _clean():
+>       rec._LIVE_STATUS.update({"line": None, "utc": None, "n": 0})
+        ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'src.pmus_ws_evidence_recorder' has no attribute '_LIVE_STATUS'. Did you mean: 'LIVE_MSTATE'?
+
+tests/test_pmus_status_live_handoff.py:18: AttributeError
+______________ ERROR at setup of test_enable_flag_parsing[1-True] ______________
+
+    @pytest.fixture(autouse=True)
+    def _clean():
+>       rec._LIVE_STATUS.update({"line": None, "utc": None, "n": 0})
+        ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'src.pmus_ws_evidence_recorder' has no attribute '_LIVE_STATUS'. Did you mean: 'LIVE_MSTATE'?
+
+tests/test_pmus_status_live_handoff.py:18: AttributeError
+____________ ERROR at setup of test_enable_flag_parsing[true-True] _____________
+
+    @pytest.fixture(autouse=True)
+    def _clean():
+>       rec._LIVE_STATUS.update({"line": None, "utc": None, "n": 0})
+        ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'src.pmus_ws_evidence_recorder' has no attribute '_LIVE_STATUS'. Did you mean: 'LIVE_MSTATE'?
+
+tests/test_pmus_status_live_handoff.py:18: AttributeError
+_____________ ERROR at setup of test_enable_flag_parsing[ON-True] ______________
+
+    @pytest.fixture(autouse=True)
+    def _clean():
+>       rec._LIVE_STATUS.update({"line": None, "utc": None, "n": 0})
+        ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'src.pmus_ws_evidence_recorder' has no attribute '_LIVE_STATUS'. Did you mean: 'LIVE_MSTATE'?
+
+tests/test_pmus_status_live_handoff.py:18: AttributeError
+_____________ ERROR at setup of test_enable_flag_parsing[yes-True] _____________
+
+    @pytest.fixture(autouse=True)
+    def _clean():
+>       rec._LIVE_STATUS.update({"line": None, "utc": None, "n": 0})
+        ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'src.pmus_ws_evidence_recorder' has no attribute '_LIVE_STATUS'. Did you mean: 'LIVE_MSTATE'?
+
+tests/test_pmus_status_live_handoff.py:18: AttributeError
+_____________ ERROR at setup of test_enable_flag_parsing[0-False] ______________
+
+    @pytest.fixture(autouse=True)
+    def _clean():
+>       rec._LIVE_STATUS.update({"line": None, "utc": None, "n": 0})
+        ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'src.pmus_ws_evidence_recorder' has no attribute '_LIVE_STATUS'. Did you mean: 'LIVE_MSTATE'?
+
+tests/test_pmus_status_live_handoff.py:18: AttributeError
+______________ ERROR at setup of test_enable_flag_parsing[-False] ______________
+
+    @pytest.fixture(autouse=True)
+    def _clean():
+>       rec._LIVE_STATUS.update({"line": None, "utc": None, "n": 0})
+        ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'src.pmus_ws_evidence_recorder' has no attribute '_LIVE_STATUS'. Did you mean: 'LIVE_MSTATE'?
+
+tests/test_pmus_status_live_handoff.py:18: AttributeError
+_____________ ERROR at setup of test_enable_flag_parsing[no-False] _____________
+
+    @pytest.fixture(autouse=True)
+    def _clean():
+>       rec._LIVE_STATUS.update({"line": None, "utc": None, "n": 0})
+        ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'src.pmus_ws_evidence_recorder' has no attribute '_LIVE_STATUS'. Did you mean: 'LIVE_MSTATE'?
+
+tests/test_pmus_status_live_handoff.py:18: AttributeError
+___________ ERROR at setup of test_enable_flag_parsing[maybe-False] ____________
+
+    @pytest.fixture(autouse=True)
+    def _clean():
+>       rec._LIVE_STATUS.update({"line": None, "utc": None, "n": 0})
+        ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'src.pmus_ws_evidence_recorder' has no attribute '_LIVE_STATUS'. Did you mean: 'LIVE_MSTATE'?
+
+tests/test_pmus_status_live_handoff.py:18: AttributeError
+__ ERROR at setup of test_published_line_is_ndjson_bytes_matching_the_payload __
+
+    @pytest.fixture(autouse=True)
+    def _clean():
+>       rec._LIVE_STATUS.update({"line": None, "utc": None, "n": 0})
+        ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'src.pmus_ws_evidence_recorder' has no attribute '_LIVE_STATUS'. Did you mean: 'LIVE_MSTATE'?
+
+tests/test_pmus_status_live_handoff.py:18: AttributeError
+____ ERROR at setup of test_publish_never_raises_on_unserialisable_payload _____
+
+    @pytest.fixture(autouse=True)
+    def _clean():
+>       rec._LIVE_STATUS.update({"line": None, "utc": None, "n": 0})
+        ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'src.pmus_ws_evidence_recorder' has no attribute '_LIVE_STATUS'. Did you mean: 'LIVE_MSTATE'?
+
+tests/test_pmus_status_live_handoff.py:18: AttributeError
+______ ERROR at setup of test_write_status_doc_publishes_the_same_payload ______
+
+    @pytest.fixture(autouse=True)
+    def _clean():
+>       rec._LIVE_STATUS.update({"line": None, "utc": None, "n": 0})
+        ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'src.pmus_ws_evidence_recorder' has no attribute '_LIVE_STATUS'. Did you mean: 'LIVE_MSTATE'?
+
+tests/test_pmus_status_live_handoff.py:18: AttributeError
+__ ERROR at setup of test_publish_counter_advances_so_staleness_is_observable __
+
+    @pytest.fixture(autouse=True)
+    def _clean():
+>       rec._LIVE_STATUS.update({"line": None, "utc": None, "n": 0})
+        ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'src.pmus_ws_evidence_recorder' has no attribute '_LIVE_STATUS'. Did you mean: 'LIVE_MSTATE'?
+
+tests/test_pmus_status_live_handoff.py:18: AttributeError
+____ ERROR at setup of test_live_handoff_does_not_change_the_status_cadence ____
+
+    @pytest.fixture(autouse=True)
+    def _clean():
+>       rec._LIVE_STATUS.update({"line": None, "utc": None, "n": 0})
+        ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'src.pmus_ws_evidence_recorder' has no attribute '_LIVE_STATUS'. Did you mean: 'LIVE_MSTATE'?
+
+tests/test_pmus_status_live_handoff.py:18: AttributeError
+=================================== FAILURES ===================================
+_______________ test_no_module_pins_a_bundle_without_a_fallback ________________
+
+    def test_no_module_pins_a_bundle_without_a_fallback():
+        """A future module that pins it would fail the same silent way."""
+        import io
+        import pathlib
+        bad = []
+        for f in pathlib.Path("src").rglob("*.py"):
+            t = io.open(f).read()
+            if "ca-bundle.crt" in t and "create_default_context()" not in t:
+                bad.append(str(f))
+        for f in pathlib.Path("analysis").rglob("*.py"):
+            t = io.open(f).read()
+            if "ca-bundle.crt" in t and "create_default_context()" not in t:
+                bad.append(str(f))
+>       assert not bad, "these pin a CA bundle with no fallback: %s" % bad
+E       AssertionError: these pin a CA bundle with no fallback: ['analysis/pmus/intl_live_collector.py', 'analysis/pmus/flow_tap.py', 'analysis/pmus/l5_shadow_feed.py']
+E       assert not ['analysis/pmus/intl_live_collector.py', 'analysis/pmus/flow_tap.py', 'analysis/pmus/l5_shadow_feed.py']
+
+tests/test_chain_ca_fallback.py:56: AssertionError
+____________________ test_a_clean_ledger_reaches_the_latch _____________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-558/test_a_clean_ledger_reaches_th0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f32ee711160>
+
+    def test_a_clean_ledger_reaches_the_latch(tmp_path, monkeypatch):
+        """The positive counterpart. Without it, a pre-latch gate that ALWAYS
+        refused would pass the test above and block every window forever."""
+        reached = []
+    
+        def spy(auth_id, intent, state_dir, **k):
+            reached.append(auth_id)
+            raise RuntimeError("stop here: the latch was reached, which is the "
+                               "whole assertion")
+    
+        led = _arm_everything(monkeypatch, tmp_path, [], spy)
+        rep = _run(RC.main_async("AUTH-TEST", state_dir=str(tmp_path),
+                                 ledger_path=led,
+                                 out_path=str(tmp_path / "out.json")))
+>       assert reached == ["AUTH-TEST"], rep.get("why")
+E       AssertionError: the latch could not have been made durable (origin/claude/gemini-btc-economic-viability-h3u7zl is not an ancestor of HEAD, so the latch push would be rejected and the rebase would run on unrelated history; refusing BEFORE the grant is spent rather than after); refused BEFORE consuming the authorization, so the grant is INTACT and re-dispatchable once the infrastructure is fixed
+E       assert [] == ['AUTH-TEST']
+E         
+E         Right contains one more item: 'AUTH-TEST'
+E         Use -v to get more diff
+
+tests/test_gemini_bundle_and_prelatch.py:218: AssertionError
+_______ test_the_observer_has_a_caller_and_its_output_reaches_the_report _______
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-558/test_the_observer_has_a_caller0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f32f0421780>
+
+    def test_the_observer_has_a_caller_and_its_output_reaches_the_report(
+            tmp_path, monkeypatch):
+        """A recorder nothing calls is the CONTINUOUS-4 defect wearing a new hat.
+    
+        `apply_fill` existed, was correct, and had no caller in the live loop for
+        a whole window. The unarmed production proof cannot catch the same thing
+        here, because it refuses at the authorization gate BEFORE the driver is
+        built -- so `rep["decisions"]` is legitimately absent from every unarmed
+        artifact and its absence proves nothing either way.
+    
+        This drives the REAL `_build` past every gate with fakes, runs the REAL
+        Driver through a REAL window against the real controller, and asserts the
+        capture reaches the report.
+        """
+        from src.gemini_execution import latch as LATCH
+        from src.gemini_execution import metadata as MD
+        from src.gemini_execution import run_canary as RUNCAN
+        from src.gemini_execution import ws_session as WS
+    
+        monkeypatch.setattr(WC, "require_authorization", lambda *a, **k: None)
+        monkeypatch.setattr(RC, "eligible_symbol", lambda *a, **k: {
+            "eligible": True, "chosen": {"symbol": SYMBOL, "tte_s": 150.0}})
+        # 150s for the first decision, then under the 30s withdraw floor so the
+        # window winds itself down instead of burning every slot at 5s a cycle.
+        ttes = iter([150.0])
+    
+        def _tte(sym):
+            return lambda: next(ttes, 20.0)
+        monkeypatch.setattr(RC, "tte_of", _tte)
+    
+        async def _terms_status():
+            return {"readable": True, "verdict": "ACCEPTED", "blocks_orders": False}
+        monkeypatch.setattr(MD, "terms_status", _terms_status)
+        monkeypatch.setattr(MD, "terms_for", lambda *a, **k: {
+            "priceIncrement": "0.01"})
+        monkeypatch.setattr(MD, "outcome_book", lambda *a, **k: BOOK)
+        monkeypatch.setattr(MD, "resolution_for", lambda *a, **k: {})
+    
+        monkeypatch.setattr(RC.PF, "preflight_now", lambda *a, **k: {"ok": True})
+        monkeypatch.setattr(RC.PF, "check_frozen", lambda pf: (True, []))
+    
+        # THE VENUE ALREADY HOLDS NO 0.01 @ 0.14 -- the CONTINUOUS-4 state, so the
+        # controller must classify the YES rung COMPLETE rather than OPEN.
+        async def _auth_state(sym):
+            # PRODUCTION SHAPE: `fills` is DERIVED from `orders_seen`, so the two
+            # can never disagree in a real read. The earlier fixture had a fill
+            # beside an empty row list, which the canonical execution view
+            # correctly refused to reconcile.
+            rows = [{"orderId": 145828836246611835,
+                     "clientOrderId": "l5cp-pre-no-aaaaaaaa",
+                     "symbol": sym, "side": "buy", "outcome": "no",
+                     "status": "filled", "price": "0.14",
+                     "quantity": "0.01", "filledQuantity": "0.01"}]
+            return {"symbol": sym,
+                    "fills": [{"leg": "NO", "qty": "0.01", "price": "0.14"}],
+                    "open_orders": [], "orders_seen": rows, "trades": [],
+                    "terminal_seen": [],
+                    "order_history_raw": {"readable": True},
+                    "active_raw": {"ok": True}}
+        monkeypatch.setattr(RC, "authoritative_state", _auth_state)
+    
+        async def _positions(**k):
+            # THE AUTHORITATIVE POSITION GATE, answered CONSISTENTLY with the
+            # fills above: the fixture holds NO 0.01, so the venue must say the
+            # signed position is -0.01. An empty read here would be a genuine
+            # disagreement and the run would refuse -- correctly -- but this
+            # test's subject is the observer, not the gate.
+            return {"path": "/v1/prediction-markets/positions",
+                    "rows": [{"symbol": SYMBOL, "outcome": "no",
+                              "totalQuantity": "0.01"}],
+                    "status": 200, "ok": True, "total": 1}
+        monkeypatch.setattr(RC.MD, "positions", _positions)
+    
+        monkeypatch.setattr(WC, "authorization_state", lambda *a, **k: {
+            "authorized": True, "why_not": [], "required_auth_id": "AUTH-WIRING"})
+        monkeypatch.setattr(RC.BUNDLE, "state", lambda: {
+            "authorized": True, "why_not": []})
+        monkeypatch.setattr(LATCH, "consume", lambda *a, **k: {
+            "intent_id": "test", "state": "CONSUMED"})
+        monkeypatch.setattr(RUNCAN, "make_durable", lambda *a, **k: None)
+        monkeypatch.setattr(RUNCAN, "durable_check", lambda *a, **k: True)
+    
+        class FakeSession:
+            events = None
+    
+            def __init__(self, **kw):
+                self.sent = []
+    
+            async def connect(self):
+                return None
+    
+            async def close(self):
+                return None
+    
+            async def request(self, method, params, **kw):
+                self.sent.append((method, params))
+                return PLACE_ACK
+        monkeypatch.setattr(WS, "GeminiMakerSession", FakeSession)
+    
+        led = tmp_path / "hist.jsonl"
+        led.write_text("", encoding="utf-8")
+        rep = _run(RC._build("AUTH-WIRING", state_dir=str(tmp_path),
+                             ledger_path=str(led), wire_path=None,
+                             cohort_id=None))
+    
+        # the window really ran
+>       assert rep.get("session") == "connected", rep.get("why")
+E       AssertionError: the latch could not have been made durable (origin/claude/gemini-btc-economic-viability-h3u7zl is not an ancestor of HEAD, so the latch push would be rejected and the rebase would run on unrelated history; refusing BEFORE the grant is spent rather than after); refused BEFORE consuming the authorization, so the grant is INTACT and re-dispatchable once the infrastructure is fixed
+E       assert None == 'connected'
+E        +  where None = <built-in method get of dict object at 0x7f32f0801580>('session')
+E        +    where <built-in method get of dict object at 0x7f32f0801580> = {'label': 'GEMINI_L5_CONTINUOUS_RUN_V1', 'started_utc': '2026-12-06T01:49:05.926861+00:00', 'authorization_id': 'AUTH-WIRING', 'driver_executable_sha': '13cd59840138c3b2d98dabab98809ff3f628328b9d835686cb9021bf04e0a83a', ...}.get
+
+tests/test_gemini_decision_observer.py:539: AssertionError
+________________ test_the_default_is_still_the_shadow_envelope _________________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-558/test_the_default_is_still_the_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f32ed2fef20>
+
+    def test_the_default_is_still_the_shadow_envelope(tmp_path, monkeypatch):
+        reached = _arm(monkeypatch, tmp_path, fills=[], rows=[])
+        rep = _go(tmp_path)
+>       assert reached == ["AUTH-TEST"], rep.get("why")
+E       AssertionError: the latch could not have been made durable (origin/claude/gemini-btc-economic-viability-h3u7zl is not an ancestor of HEAD, so the latch push would be rejected and the rebase would run on unrelated history; refusing BEFORE the grant is spent rather than after); refused BEFORE consuming the authorization, so the grant is INTACT and re-dispatchable once the infrastructure is fixed
+E       assert [] == ['AUTH-TEST']
+E         
+E         Right contains one more item: 'AUTH-TEST'
+E         Use -v to get more diff
+
+tests/test_gemini_q1_runner_wiring.py:89: AssertionError
+____________ test_live_q1_is_carried_into_the_report_and_the_driver ____________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-558/test_live_q1_is_carried_into_t0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f32ec3afa80>
+
+    def test_live_q1_is_carried_into_the_report_and_the_driver(tmp_path,
+                                                               monkeypatch):
+        reached = _arm(monkeypatch, tmp_path, fills=[], rows=[])
+        rep = _go(tmp_path, envelope=LE.LIVE_Q1)
+>       assert reached == ["AUTH-TEST"], rep.get("why")
+E       AssertionError: the latch could not have been made durable (origin/claude/gemini-btc-economic-viability-h3u7zl is not an ancestor of HEAD, so the latch push would be rejected and the rebase would run on unrelated history; refusing BEFORE the grant is spent rather than after); refused BEFORE consuming the authorization, so the grant is INTACT and re-dispatchable once the infrastructure is fixed
+E       assert [] == ['AUTH-TEST']
+E         
+E         Right contains one more item: 'AUTH-TEST'
+E         Use -v to get more diff
+
+tests/test_gemini_q1_runner_wiring.py:98: AssertionError
+_________ test_an_agreeing_venue_position_lets_the_run_reach_the_latch _________
+
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-558/test_an_agreeing_venue_positio0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f32ec3ae660>
+
+    def test_an_agreeing_venue_position_lets_the_run_reach_the_latch(tmp_path,
+                                                                     monkeypatch):
+        reached = _arm(monkeypatch, tmp_path,
+                       fills=[{"leg": "NO", "qty": "0.01", "price": "0.14"}],
+                       rows=[{"symbol": SYMBOL, "outcome": "no",
+                              "totalQuantity": "0.01"}])
+        rep = _go(tmp_path, envelope=LE.LIVE_Q1)
+>       assert reached == ["AUTH-TEST"], rep.get("why")
+E       AssertionError: the latch could not have been made durable (origin/claude/gemini-btc-economic-viability-h3u7zl is not an ancestor of HEAD, so the latch push would be rejected and the rebase would run on unrelated history; refusing BEFORE the grant is spent rather than after); refused BEFORE consuming the authorization, so the grant is INTACT and re-dispatchable once the infrastructure is fixed
+E       assert [] == ['AUTH-TEST']
+E         
+E         Right contains one more item: 'AUTH-TEST'
+E         Use -v to get more diff
+
+tests/test_gemini_q1_runner_wiring.py:149: AssertionError
+__________ test_no_other_gemini_module_imports_the_execution_package ___________
+
+    def test_no_other_gemini_module_imports_the_execution_package():
+        offenders = []
+        for p in _gemini_modules():
+            tree = ast.parse(p.read_text())
+            for n in ast.walk(tree):
+                mods = set()
+                if isinstance(n, ast.Import):
+                    mods = {a.name for a in n.names}
+                elif isinstance(n, ast.ImportFrom) and n.module:
+                    # RESOLVE THE FULL DOTTED NAME. `from src.gemini_execution
+                    # import ws_session` must read as the MODULE it pulls in, not
+                    # as the package -- otherwise the narrow exception below could
+                    # not distinguish the one read-only module from any other.
+                    mods = {n.module} | {"%s.%s" % (n.module, a.name)
+                                         for a in n.names}
+                for m in sorted(mods):
+                    if m == READ_ONLY_EXCEPTION:
+                        continue
+                    # the package name alone is fine when the only thing taken
+                    # from it is the permitted module
+                    if m == "src.gemini_execution" and READ_ONLY_EXCEPTION in mods:
+                        continue
+                    if m.startswith("src.gemini_execution"):
+                        offenders.append("%s imports %s" % (p, m))
+>       assert not offenders, offenders
+E       AssertionError: ['analysis/gemini/p8_dataset.py imports src.gemini_execution', 'analysis/gemini/p8_dataset.py imports src.gemini_execu...valuate.py imports src.gemini_execution', 'analysis/gemini/p7_evaluate.py imports src.gemini_execution.ev_replay', ...]
+E       assert not ['analysis/gemini/p8_dataset.py imports src.gemini_execution', 'analysis/gemini/p8_dataset.py imports src.gemini_execu...valuate.py imports src.gemini_execution', 'analysis/gemini/p7_evaluate.py imports src.gemini_execution.ev_replay', ...]
+
+tests/test_gemini_write_path_isolation.py:109: AssertionError
+____ test_an_rpc_failure_anywhere_in_the_pass_is_a_failed_pass_not_a_crash _____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f32c414eb30>
+
+    def test_an_rpc_failure_anywhere_in_the_pass_is_a_failed_pass_not_a_crash(
+            monkeypatch):
+        """Observed in production 15:28:42Z: a TimeoutError inside block_at escaped
+        one_pass and killed the process (returncode 1). The supervisor restarted it
+        and recorded the gap, but a collector that dies on every network blip churns
+        coverage holes into the record for nothing."""
+        from src.l5_chain_observer import observer as O
+    
+        def boom(*_a, **_k):
+            raise O.RpcError("TimeoutError: The read operation timed out")
+    
+        monkeypatch.setattr(V, "block_ts", boom)
+        monkeypatch.setattr(O, "rpc", boom)
+        r = V.one_pass()
+        assert r["ok"] is False
+>       assert "TimeoutError" in r["err"]
+E       AssertionError: assert 'TimeoutError' in 'activity feed unreadable'
+
+tests/test_l5_chain_validation.py:138: AssertionError
+_________ test_the_image_copies_every_module_the_entrypoint_can_reach __________
+
+    def test_the_image_copies_every_module_the_entrypoint_can_reach():
+        """A module missing from the COPY list fails at import, in the container,
+        at window open."""
+        with open(DOCKERFILE, encoding="utf-8") as fh:
+            copied = {ln.split()[1] for ln in fh if ln.startswith("COPY ")}
+        needed = {os.path.relpath(p, ROOT) for _, p in _closure(ENTRY)}
+>       assert needed - copied == set(), sorted(needed - copied)
+E       AssertionError: ['src/l5_shadow_policy_eval.py']
+E       assert {'src/l5_shad...licy_eval.py'} == set()
+E         
+E         Extra items in the left set:
+E         'src/l5_shadow_policy_eval.py'
+E         Use -v to get more diff
+
+tests/test_l5_live_runner_graft.py:268: AssertionError
+____________ test_the_image_carries_no_module_outside_that_closure _____________
+
+    def test_the_image_carries_no_module_outside_that_closure():
+        """Reviewability: the list is the closure, not a pile."""
+        with open(DOCKERFILE, encoding="utf-8") as fh:
+            copied = {ln.split()[1] for ln in fh if ln.startswith("COPY ")}
+        needed = {os.path.relpath(p, ROOT) for _, p in _closure(ENTRY)}
+        # config.py is imported lazily inside a function; P39 shipped it too.
+        allowed = needed | {"src/polymarket_l5/config.py"}
+>       assert copied - allowed == set(), sorted(copied - allowed)
+E       AssertionError: ['config/cost_basis_batch_manifest_20261016.json', 'config/cost_basis_batch_manifest_20261016b.json', 'config/cost_basis_batch_manifest_20261016c.json', 'config/cost_basis_batch_manifest_20261016d.json']
+E       assert {'config/cost...261016d.json'} == set()
+E         
+E         Extra items in the left set:
+E         'config/cost_basis_batch_manifest_20261016b.json'
+E         'config/cost_basis_batch_manifest_20261016.json'
+E         'config/cost_basis_batch_manifest_20261016d.json'
+E         'config/cost_basis_batch_manifest_20261016c.json'
+E         Use -v to get more diff
+
+tests/test_l5_live_runner_graft.py:278: AssertionError
+_____ test_the_real_lineage_check_rejects_an_edit_to_an_allow_listed_file ______
+
+    def test_the_real_lineage_check_rejects_an_edit_to_an_allow_listed_file():
+        """End to end against the real module, not the fixture: content drift in a
+        reviewed file must fail, or the allow-list is a rubber stamp.
+    
+        RESTATED 2026-09-16 (OWNER "A2"), not weakened. It drifted
+        src/pmus_spring_l5_session.py, which was the right file while the baseline
+        was 6adcc4c4. A2 advanced the baseline to the CP1 candidate, so that file
+        is now PART of the reviewed artifact and no longer differs -- it moved to
+        PRIOR_DELTAS, where its reviewed blob and reason are preserved verbatim.
+        Hard-coding a filename here was the accident; the property is that a
+        reviewed file which drifts must FAIL, whichever file currently carries a
+        delta. So the victim is taken from the real verdict.
+        """
+        from analysis.l5.lanes import r1_source_lineage as L
+        victim = next((f for f in L.verify()["differing"] if f in L.ALLOWED), None)
+        assert victim, ("nothing on the allow-list currently differs, so drifting "
+                        "it would prove nothing -- restate this test")
+        drifted = {k: dict(v) for k, v in L.ALLOWED.items()}
+        drifted[victim]["sha"] = "0" * 40
+        real = L.ALLOWED
+        try:
+            L.ALLOWED = drifted
+            v = L.verify()
+            assert v["ACCEPTANCE"] is False
+>           assert [d["file"] for d in v["content_drift"]] == [victim], v
+E           AssertionError: {'label': 'R1_SOURCE_LINEAGE', 'reviewed_artifact': '03f881ca', 'head': 'HEAD', 'copy_sources': 39, ...}
+E           assert ['analysis/l5..._executor.py'] == ['analysis/l5/authorization/']
+E             
+E             Left contains 2 more items, first extra item: 'src/pmus_micro_executor.py'
+E             Use -v to get more diff
+
+tests/test_lane_a_probe_v0.py:113: AssertionError
+_____ test_the_real_r1_image_lineage_accepts_against_the_reviewed_artifact _____
+
+    def test_the_real_r1_image_lineage_accepts_against_the_reviewed_artifact():
+        """Not a fixture: the actual COPY set, recomputed from git blobs."""
+        from analysis.l5.lanes import r1_source_lineage as L
+        v = L.verify()
+>       assert v["ACCEPTANCE"] is True, v
+E       AssertionError: {'label': 'R1_SOURCE_LINEAGE', 'reviewed_artifact': '03f881ca', 'head': 'HEAD', 'copy_sources': 39, ...}
+E       assert False is True
+
+tests/test_lane_a_probe_v0.py:142: AssertionError
+____ test_the_signature_is_byte_identical_to_the_executors[GET-/v1/account] ____
+
+creds = None, fake_ed = [], method = 'GET', path = '/v1/account'
+
+    @pytest.mark.parametrize("method,path", [
+        ("GET", "/v1/account"),
+        ("GET", "/v1/positions"),
+        ("GET", "/v1/markets/cpc-btc-updown-15m-2026-09-23-2115z"),
+        ("GET", "/v1/orders?limit=50&cursor=abc"),
+    ])
+    def test_the_signature_is_byte_identical_to_the_executors(creds, fake_ed,
+                                                              method, path):
+        ts = 1_800_000_000_000
+        mine = A.signed_headers(method, path, ts)
+        theirs = Q1.signed_headers(method, path, ts)
+        assert mine == theirs
+        # and they reached the primitive with the same seed and the same bytes
+>       assert len(fake_ed) == 2 and fake_ed[0] == fake_ed[1]
+E       assert (0 == 2)
+E        +  where 0 = len([])
+
+tests/test_pmus_auth.py:78: AssertionError
+___ test_the_signature_is_byte_identical_to_the_executors[GET-/v1/positions] ___
+
+creds = None, fake_ed = [], method = 'GET', path = '/v1/positions'
+
+    @pytest.mark.parametrize("method,path", [
+        ("GET", "/v1/account"),
+        ("GET", "/v1/positions"),
+        ("GET", "/v1/markets/cpc-btc-updown-15m-2026-09-23-2115z"),
+        ("GET", "/v1/orders?limit=50&cursor=abc"),
+    ])
+    def test_the_signature_is_byte_identical_to_the_executors(creds, fake_ed,
+                                                              method, path):
+        ts = 1_800_000_000_000
+        mine = A.signed_headers(method, path, ts)
+        theirs = Q1.signed_headers(method, path, ts)
+        assert mine == theirs
+        # and they reached the primitive with the same seed and the same bytes
+>       assert len(fake_ed) == 2 and fake_ed[0] == fake_ed[1]
+E       assert (0 == 2)
+E        +  where 0 = len([])
+
+tests/test_pmus_auth.py:78: AssertionError
+_ test_the_signature_is_byte_identical_to_the_executors[GET-/v1/markets/cpc-btc-updown-15m-2026-09-23-2115z] _
+
+creds = None, fake_ed = [], method = 'GET'
+path = '/v1/markets/cpc-btc-updown-15m-2026-09-23-2115z'
+
+    @pytest.mark.parametrize("method,path", [
+        ("GET", "/v1/account"),
+        ("GET", "/v1/positions"),
+        ("GET", "/v1/markets/cpc-btc-updown-15m-2026-09-23-2115z"),
+        ("GET", "/v1/orders?limit=50&cursor=abc"),
+    ])
+    def test_the_signature_is_byte_identical_to_the_executors(creds, fake_ed,
+                                                              method, path):
+        ts = 1_800_000_000_000
+        mine = A.signed_headers(method, path, ts)
+        theirs = Q1.signed_headers(method, path, ts)
+        assert mine == theirs
+        # and they reached the primitive with the same seed and the same bytes
+>       assert len(fake_ed) == 2 and fake_ed[0] == fake_ed[1]
+E       assert (0 == 2)
+E        +  where 0 = len([])
+
+tests/test_pmus_auth.py:78: AssertionError
+_ test_the_signature_is_byte_identical_to_the_executors[GET-/v1/orders?limit=50&cursor=abc] _
+
+creds = None, fake_ed = [], method = 'GET'
+path = '/v1/orders?limit=50&cursor=abc'
+
+    @pytest.mark.parametrize("method,path", [
+        ("GET", "/v1/account"),
+        ("GET", "/v1/positions"),
+        ("GET", "/v1/markets/cpc-btc-updown-15m-2026-09-23-2115z"),
+        ("GET", "/v1/orders?limit=50&cursor=abc"),
+    ])
+    def test_the_signature_is_byte_identical_to_the_executors(creds, fake_ed,
+                                                              method, path):
+        ts = 1_800_000_000_000
+        mine = A.signed_headers(method, path, ts)
+        theirs = Q1.signed_headers(method, path, ts)
+        assert mine == theirs
+        # and they reached the primitive with the same seed and the same bytes
+>       assert len(fake_ed) == 2 and fake_ed[0] == fake_ed[1]
+E       assert (0 == 2)
+E        +  where 0 = len([])
+
+tests/test_pmus_auth.py:78: AssertionError
+___________ test_the_acceptance_condition_holds_on_the_current_tree ____________
+
+    def test_the_acceptance_condition_holds_on_the_current_tree():
+        v = L.verify()
+>       assert v["ACCEPTANCE"] is True, v["why"]
+E       AssertionError: an undisclosed, execution-class or drifted delta is present
+E       assert False is True
+
+tests/test_r1_source_lineage.py:7: AssertionError
+_______ test_every_disclosed_delta_is_named_and_none_is_execution_class ________
+
+    def test_every_disclosed_delta_is_named_and_none_is_execution_class():
+        """Against the CURRENT baseline (OWNER A2, REVIEWED advanced to the CP1
+        candidate) the only legitimate mover is the authorization directory --
+        granting or revoking an authorization IS a change to it."""
+        v = L.verify()
+>       assert v["differing"] == ["analysis/l5/authorization/"], v["differing"]
+E       AssertionError: ['analysis/l5/authorization/', 'src/pmus_micro_executor.py', 'src/pmus_q1_executor.py']
+E       assert ['analysis/l5..._executor.py'] == ['analysis/l5/authorization/']
+E         
+E         Left contains 2 more items, first extra item: 'src/pmus_micro_executor.py'
+E         Use -v to get more diff
+
+tests/test_r1_source_lineage.py:17: AssertionError
+__________ test_window_one_is_preserved_exactly_as_the_owner_named_it __________
+
+    def test_window_one_is_preserved_exactly_as_the_owner_named_it():
+        assert E.DECLARED_INELIGIBLE[1789668000].startswith(
+            "WINDOW_1_TRUNCATED_NOT_SCORABLE_AS_A_COMPLETE_WINDOW")
+        r = E.report("data/l5_window_forensics")
+        w1 = [c for c in r["captures"] if c["window_start"] == 1789668000]
+>       assert len(w1) == 1
+E       assert 0 == 1
+E        +  where 0 = len([])
+
+tests/test_window_forensics_stream.py:266: AssertionError
+=============================== warnings summary ===============================
+tests/test_l5_concurrency_study.py::test_coverage_reports_gaps_as_missing_data_not_as_silence
+tests/test_l5_concurrency_study.py::test_coverage_reports_gaps_as_missing_data_not_as_silence
+  /home/user/wt-rec/src/l5_concurrency_study.py:337: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    days = sorted({_dt.datetime.utcfromtimestamp(e["t_first"]).strftime("%Y-%m-%d")
+
+tests/test_l5_economic_scoreboard.py::test_venue_realized_market_row_keeps_every_term_separate
+tests/test_l5_economic_scoreboard.py::test_venue_realized_market_row_keeps_every_term_separate
+tests/test_l5_economic_scoreboard.py::test_flat_account_market_uses_the_derived_contribution_and_labels_it
+tests/test_l5_economic_scoreboard.py::test_flat_account_market_uses_the_derived_contribution_and_labels_it
+tests/test_l5_economic_scoreboard.py::test_venue_only_rows_carry_the_venue_number_and_no_invented_turnover
+tests/test_l5_economic_scoreboard.py::test_venue_only_rows_carry_the_venue_number_and_no_invented_turnover
+tests/test_l5_economic_scoreboard.py::test_aggregates_sum_the_terms_and_the_all_block_covers_every_market
+tests/test_l5_economic_scoreboard.py::test_aggregates_sum_the_terms_and_the_all_block_covers_every_market
+  /home/user/wt-rec/src/l5_economic_scoreboard.py:247: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    "resolution_utc": (datetime.utcfromtimestamp(t_res).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+tests/test_l5_live_book_feed.py: 1031 warnings
+  /home/user/wt-rec/tests/test_l5_live_book_feed.py:78: DeprecationWarning: ast.Str is deprecated and will be removed in Python 3.14; use ast.Constant instead
+    if isinstance(n, ast.Str if hasattr(ast, "Str") else ast.Constant):
+
+tests/test_l5_live_book_feed.py: 36 warnings
+  /home/user/wt-rec/tests/test_l5_live_book_feed.py:79: DeprecationWarning: Attribute s is deprecated and will be removed in Python 3.14; use value instead
+    v = getattr(n, "s", getattr(n, "value", None))
+
+tests/test_l5_r4_parallel_research.py: 2216 warnings
+  /home/user/wt-rec/src/l5_residual_risk.py:230: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    return _dt.datetime.utcfromtimestamp(w["settlement_ts"]).strftime("%Y-%m")
+
+tests/test_l5_r4_parallel_research.py::test_idle_gaps_report_waiting_and_pre_settlement_entry_separately
+tests/test_l5_r4_parallel_research.py::test_idle_gaps_report_waiting_and_pre_settlement_entry_separately
+tests/test_l5_r4_parallel_research.py::test_idle_gaps_report_waiting_and_pre_settlement_entry_separately
+tests/test_l5_r4_parallel_research.py::test_idle_gaps_report_waiting_and_pre_settlement_entry_separately
+tests/test_l5_r4_parallel_research.py::test_idle_gaps_report_waiting_and_pre_settlement_entry_separately
+tests/test_l5_r4_parallel_research.py::test_idle_gaps_report_waiting_and_pre_settlement_entry_separately
+tests/test_l5_r4_parallel_research.py::test_idle_gaps_report_waiting_and_pre_settlement_entry_separately
+tests/test_l5_r4_parallel_research.py::test_idle_gaps_report_waiting_and_pre_settlement_entry_separately
+  /home/user/wt-rec/src/l5_concurrency_study.py:417: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    days = {_dt.datetime.utcfromtimestamp(e["t_first"]).date() for e in es}
+
+tests/test_l5_window_collector.py::test_a_window_reconstructs_from_its_file_alone
+  /home/user/wt-rec/scripts/l5_window_collector_run.py:76: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    dt.datetime.utcfromtimestamp(start).isoformat() + "Z",
+
+tests/test_l5_window_collector.py::test_a_window_reconstructs_from_its_file_alone
+  /home/user/wt-rec/scripts/l5_window_collector_run.py:122: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    "window_start_utc": dt.datetime.utcfromtimestamp(start).isoformat() + "Z",
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_chain_ca_fallback.py::test_no_module_pins_a_bundle_without_a_fallback
+FAILED tests/test_gemini_bundle_and_prelatch.py::test_a_clean_ledger_reaches_the_latch
+FAILED tests/test_gemini_decision_observer.py::test_the_observer_has_a_caller_and_its_output_reaches_the_report
+FAILED tests/test_gemini_q1_runner_wiring.py::test_the_default_is_still_the_shadow_envelope
+FAILED tests/test_gemini_q1_runner_wiring.py::test_live_q1_is_carried_into_the_report_and_the_driver
+FAILED tests/test_gemini_q1_runner_wiring.py::test_an_agreeing_venue_position_lets_the_run_reach_the_latch
+FAILED tests/test_gemini_write_path_isolation.py::test_no_other_gemini_module_imports_the_execution_package
+FAILED tests/test_l5_chain_validation.py::test_an_rpc_failure_anywhere_in_the_pass_is_a_failed_pass_not_a_crash
+FAILED tests/test_l5_live_runner_graft.py::test_the_image_copies_every_module_the_entrypoint_can_reach
+FAILED tests/test_l5_live_runner_graft.py::test_the_image_carries_no_module_outside_that_closure
+FAILED tests/test_lane_a_probe_v0.py::test_the_real_lineage_check_rejects_an_edit_to_an_allow_listed_file
+FAILED tests/test_lane_a_probe_v0.py::test_the_real_r1_image_lineage_accepts_against_the_reviewed_artifact
+FAILED tests/test_pmus_auth.py::test_the_signature_is_byte_identical_to_the_executors[GET-/v1/account]
+FAILED tests/test_pmus_auth.py::test_the_signature_is_byte_identical_to_the_executors[GET-/v1/positions]
+FAILED tests/test_pmus_auth.py::test_the_signature_is_byte_identical_to_the_executors[GET-/v1/markets/cpc-btc-updown-15m-2026-09-23-2115z]
+FAILED tests/test_pmus_auth.py::test_the_signature_is_byte_identical_to_the_executors[GET-/v1/orders?limit=50&cursor=abc]
+FAILED tests/test_r1_source_lineage.py::test_the_acceptance_condition_holds_on_the_current_tree
+FAILED tests/test_r1_source_lineage.py::test_every_disclosed_delta_is_named_and_none_is_execution_class
+FAILED tests/test_window_forensics_stream.py::test_window_one_is_preserved_exactly_as_the_owner_named_it
+ERROR tests/test_pmus_status_live_handoff.py::test_disabled_by_default_so_merging_changes_nothing
+ERROR tests/test_pmus_status_live_handoff.py::test_enable_flag_parsing[1-True]
+ERROR tests/test_pmus_status_live_handoff.py::test_enable_flag_parsing[true-True]
+ERROR tests/test_pmus_status_live_handoff.py::test_enable_flag_parsing[ON-True]
+ERROR tests/test_pmus_status_live_handoff.py::test_enable_flag_parsing[yes-True]
+ERROR tests/test_pmus_status_live_handoff.py::test_enable_flag_parsing[0-False]
+ERROR tests/test_pmus_status_live_handoff.py::test_enable_flag_parsing[-False]
+ERROR tests/test_pmus_status_live_handoff.py::test_enable_flag_parsing[no-False]
+ERROR tests/test_pmus_status_live_handoff.py::test_enable_flag_parsing[maybe-False]
+ERROR tests/test_pmus_status_live_handoff.py::test_published_line_is_ndjson_bytes_matching_the_payload
+ERROR tests/test_pmus_status_live_handoff.py::test_publish_never_raises_on_unserialisable_payload
+ERROR tests/test_pmus_status_live_handoff.py::test_write_status_doc_publishes_the_same_payload
+ERROR tests/test_pmus_status_live_handoff.py::test_publish_counter_advances_so_staleness_is_observable
+ERROR tests/test_pmus_status_live_handoff.py::test_live_handoff_does_not_change_the_status_cadence
+19 failed, 11548 passed, 27 skipped, 1 xfailed, 3303 warnings, 14 errors in 362.38s (0:06:02)
