@@ -1182,6 +1182,44 @@ def no_avg_down_arm(market: Any) -> Dict[str, Any]:
             "tol": str(tol), "window_index": idx}
 
 
+STRADDLE_OPEN_OFFSET_TICKS_ENV = "L5_BTC5M_STRADDLE_OPEN_OFFSET_TICKS"
+STRADDLE_OPEN_OFFSET_ARM_ENV = "L5_BTC5M_STRADDLE_OPEN_OFFSET_ARM"
+
+
+def straddle_open_offset_ticks() -> int:
+    """`Params.straddle_open_offset_ticks`: exactly one of "0".."3".
+    Unset, empty, unreadable or out of range is 0 (off)."""
+    raw = (os.environ.get(STRADDLE_OPEN_OFFSET_TICKS_ENV) or "").strip()
+    if raw in ("0", "1", "2", "3"):
+        return int(raw)
+    return 0
+
+
+def open_offset_arm(market: Any) -> Dict[str, Any]:
+    """PRE-REGISTERED A/B ASSIGNMENT for the opening-leg offset probe.
+
+    Only when the offset is configured (L5_BTC5M_STRADDLE_OPEN_OFFSET_TICKS
+    in 1..3). With L5_BTC5M_STRADDLE_OPEN_OFFSET_ARM exactly ALTERNATE the
+    arm is a pure function of the window in the market slug, like
+    `no_avg_down_arm`: 5-minute window index since 00:00Z, odd -> T (offset
+    ON), even -> C (control, opening legs at the book rung). An unparseable
+    slug is arm C: the probe can only ever fall back to the unchanged live
+    rule. Without ALTERNATE a configured offset is on in every window."""
+    k = straddle_open_offset_ticks()
+    if k == 0:
+        return {"mode": "OFF", "arm": None, "on": False, "ticks": 0}
+    mode = (os.environ.get(STRADDLE_OPEN_OFFSET_ARM_ENV) or "").strip()
+    if mode != "ALTERNATE":
+        return {"mode": "ON", "arm": "T", "on": True, "ticks": k}
+    idx = _slug_window_index(market)
+    if idx is None:
+        return {"mode": "ALTERNATE", "arm": "C", "on": False, "ticks": k,
+                "why": "SLUG_UNPARSEABLE"}
+    on = idx % 2 == 1
+    return {"mode": "ALTERNATE", "arm": "T" if on else "C", "on": on,
+            "ticks": k, "window_index": idx}
+
+
 def lock_grow_arm(market: Any) -> Dict[str, Any]:
     """PRE-REGISTERED A/B ASSIGNMENT for the lock-and-grow experiment.
 
@@ -3910,6 +3948,8 @@ class Btc5mExecutor:
                         action_eval=action_eval_on(),
                         straddle_completion_max_depth_ticks=(
                             straddle_completion_max_depth_ticks()),
+                        straddle_open_offset_ticks=(
+                            straddle_open_offset_ticks()),
                         straddle_stop_adding_below_cost=(
                             straddle_stop_adding_below_cost(
                                 self.params.straddle_stop_adding_below_cost)),
@@ -4184,6 +4224,14 @@ class Btc5mExecutor:
                     vars(_params), straddle_no_avg_down_tol=None))
             if _nv["mode"] != "OFF":
                 report["no_avg_down_arm"] = dict(_nv)
+            #: OPENING-OFFSET PROBE: likewise decided by the window alone;
+            #: the control arm runs with the offset at 0.
+            _oo = open_offset_arm(market)
+            if _oo["mode"] == "ALTERNATE" and not _oo["on"]:
+                _params = type(_params)(**dict(
+                    vars(_params), straddle_open_offset_ticks=0))
+            if _oo["mode"] != "OFF":
+                report["open_offset_arm"] = dict(_oo, ticks_applied=0)
             if _lg["mode"] != "OFF":
                 report["lock_grow"] = dict(
                     _lg, min_usd=str(_params.straddle_trajectory_lock_min_usd),
@@ -4211,9 +4259,17 @@ class Btc5mExecutor:
                             _params = C.with_completion_taker(_params)
                             report["behaviour_probe"][
                                 "taker_completion_only"] = True
+            _inv_now = self.inventory(market)
+            if isinstance(report.get("open_offset_arm"), dict):
+                #: FLAT = no inventory on either side: the state in which a
+                #: leg is an OPENING leg. Known in BOTH arms, so the control
+                #: arm's opening legs can be counted the same way.
+                report["open_offset_arm"]["flat"] = all(
+                    (_inv_now.get(s_) or {}).get("qty", 0) == 0
+                    for s_ in C.SIDES)
             decision = C.decide(
                 book=book, t_in_window_s=t_in_window_s,
-                inventory=self.inventory(market),
+                inventory=_inv_now,
                 resting=self._resting(market, now),
                 params=_params,
                 p_up=p_up, p_source=p_source,
@@ -4247,6 +4303,14 @@ class Btc5mExecutor:
                                 for k, v in ((decision.get("evaluation") or {})
                                              .get("hedge") or {}).items()}
         _se = decision.get("evaluation") or {}
+        if isinstance(report.get("open_offset_arm"), dict):
+            #: the offset ACTUALLY applied this step: k only while the
+            #: window is flat on both sides in the treatment arm, else 0
+            _ooe = _se.get("open_offset") if isinstance(_se, Mapping) \
+                else None
+            if isinstance(_ooe, Mapping):
+                report["open_offset_arm"]["ticks_applied"] = \
+                    _ooe.get("ticks_applied", 0)
         if isinstance(_se, Mapping) and "recovery" in _se:
             #: present only when the opt-in recovery is on
             report["recovery_eval"] = _se.get("recovery")
