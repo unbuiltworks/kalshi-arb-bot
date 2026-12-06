@@ -1,0 +1,5 @@
+== decide() BYTE PARITY, v2 build a2e13f742236947fff360d3c9ea052567ff278e1: scripts/l5_btc5m_eval/open_offset/parity.py,
+   config R2, the 12,000 replayed + 12,000 flattened states (states.json sha256 12f92c4a...ca3db)
+  gate tree v2 R2: n=24000, sha256 5abf85f5320cf6868237e434363ba4b014d75e484a6f1a1dc09384144802a806
+  == base dd840d06c R2 (decide_parity_out.txt): IDENTICAL
+  git diff dd840d06c..a2e13f742 -- src/l5_btc5m_controller.py: 0 lines (the gate lives in the executor only)

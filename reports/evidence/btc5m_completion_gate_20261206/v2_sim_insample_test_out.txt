@@ -1,0 +1,13 @@
+== v2 value arms, SIMULATED (CLS + train-only fill model), 48 windows x 5 seeds, window set test
+  C   net -0.0861  pair +0.2481  resid -0.3343  matched ct 7.790  capital 7.916  net/$ -1.09c
+      overlay stats {}
+  B   net -0.0861  pair +0.2481  resid -0.3343  matched ct 7.790  capital 7.916  net/$ -1.09c
+      minus C : net +0.0000 [+0.0000,+0.0000]  pair +0.0000 [+0.0000,+0.0000]  resid +0.0000 [+0.0000,+0.0000]  matched ct +0.000 [+0.000,+0.000]  capital +0.000  net/$ -0.00c [+0.00,+0.00]
+      overlay stats {'cand_OPEN': 640, 'cand_EXT': 1456}
+  S   net -0.0686  pair +0.2169  resid -0.2855  matched ct 7.834  capital 7.929  net/$ -0.87c
+      minus C : net +0.0176 [-0.0448,+0.0814]  pair -0.0312 [-0.1102,+0.0442]  resid +0.0488 [-0.0179,+0.1168]  matched ct +0.044 [-0.408,+0.536]  capital +0.012  net/$ +0.22c [-0.58,+1.03]
+      minus RS: net -0.0027 [-0.0969,+0.0963]  pair -0.0355 [-0.1212,+0.0511]  resid +0.0329 [-0.0383,+0.1047]  matched ct -0.156 [-0.584,+0.296]  capital -0.141  net/$ -0.05c [-1.27,+1.19]
+      overlay stats {'cand_OPEN': 640, 'm_0.5': 555, 'm_1.0': 818, 'cand_EXT': 1255, 'm_1.5': 522, 'upsize_capped': 1}
+  RS  net -0.0659  pair +0.2525  resid -0.3184  matched ct 7.990  capital 8.070  net/$ -0.82c
+      minus C : net +0.0202 [-0.0789,+0.1134]  pair +0.0043 [-0.0720,+0.0812]  resid +0.0159 [-0.0712,+0.0986]  matched ct +0.200 [-0.218,+0.646]  capital +0.154  net/$ +0.27c [-1.00,+1.46]
+      overlay stats {'cand_OPEN': 640, 'm_1.5': 677, 'cand_EXT': 1331, 'm_0.5': 632, 'm_1.0': 662}

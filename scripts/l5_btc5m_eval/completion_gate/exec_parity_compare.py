@@ -36,8 +36,13 @@ for d in sh:
     for x in d['gate']['candidates']:
         c['cand'] += 1
         c[x['would']] += 1
-print('== SHADOW: EXTEND candidates %d, would BLOCK %d (%.1f%%), ALLOW %d, UNAVAILABLE %d' % (
-    c['cand'], c['BLOCK'], 100.0 * c['BLOCK'] / max(1, c['cand']), c['ALLOW'], c['UNAVAILABLE']))
+        c['kind_%s' % (x.get('kind') or 'EXTEND')] += 1
+        if x.get('v') is not None:
+            c['v_neg'] += x['v'] < 0
+            c['v_n'] += 1
+print('== SHADOW: candidates %d (OPEN %d, EXTEND %d), would BLOCK %d (%.1f%%), ALLOW %d, UNAVAILABLE %d%s' % (
+    c['cand'], c['kind_OPEN'], c['kind_EXTEND'], c['BLOCK'], 100.0 * c['BLOCK'] / max(1, c['cand']), c['ALLOW'],
+    c['UNAVAILABLE'], ('; V < 0 on %d of %d valued' % (c['v_neg'], c['v_n'])) if c['v_n'] else ''))
 
 on = load('rc_on')
 v = collections.Counter()
@@ -60,6 +65,8 @@ for d in on:
             v['blocked'] += 1
             if x['would'] != 'BLOCK' or x['reason'] in ('STRADDLE_COMPLETION', 'STRADDLE_RECOVERY'):
                 v['VIOLATION_bad_block'] += 1
+            if (x.get('kind') or 'EXTEND') != 'EXTEND' or (x.get('v') is not None and not x['v'] < 0):
+                v['VIOLATION_v2_block_not_negative_extend'] += 1
     v['blocked_count_field'] += g['blocked']
     v['steps_with_block'] += g['blocked'] > 0
     v['unavailable'] += g['unavailable']

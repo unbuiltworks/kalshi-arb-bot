@@ -1,0 +1,12 @@
+== v2 build a2e13f742236947fff360d3c9ea052567ff278e1 vs base dd840d06c (scripts/l5_btc5m_eval/completion_gate/exec_parity.sh, 200 windows)
+== EXECUTOR BYTE PARITY (11000 steps; submissions, cancels and the full step report, gate key removed)
+  base_unset vs base_unset2 n=11000 differing=0 gate-key-steps=0 IDENTICAL
+  base_unset vs rc_unset    n=11000 differing=0 gate-key-steps=0 IDENTICAL
+  base_unset vs rc_bad      n=11000 differing=0 gate-key-steps=0 IDENTICAL
+  base_unset vs rc_shadow   n=11000 differing=0 gate-key-steps=11000 IDENTICAL
+  base_unset vs rc_altC     n=11000 differing=0 gate-key-steps=11000 IDENTICAL
+== SHADOW: candidates 3075 (OPEN 544, EXTEND 2531), would BLOCK 0 (0.0%), ALLOW 3075, UNAVAILABLE 0; V < 0 on 0 of 3075 valued
+== ARM T (ON) invariants: {'blocked_count_field': 0, 'cand': 3075, 'sent': 4456, 'steps': 11000, 'steps_with_block': 0, 'unavailable': 0}
+  violations: 0 CLEAN
+  submissions per window: OFF 22.28, ON(T) 22.28 (simulated venue, seeded fills; descriptive only)
+base_unset vs rc_on n=11000 differing=0

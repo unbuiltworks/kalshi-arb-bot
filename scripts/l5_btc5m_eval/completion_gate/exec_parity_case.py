@@ -73,7 +73,7 @@ def test_exec_parity(tmp_path, monkeypatch, armed):
                 g = {k_: g.get(k_) for k_ in ("mode", "arm", "block", "blocked", "unavailable", "model", "error",
                                               "places_baseline", "places_sent", "baseline_ops")} | {
                     "candidates": [{k_: c.get(k_) for k_ in ("side", "price", "qty", "reason", "p", "would",
-                                                             "blocked")} for c in g.get("candidates") or []]}
+                                                             "blocked", "kind", "v")} for c in g.get("candidates") or []]}
             out.write(canon({"w": w, "k": k, "h": hashlib.sha256(full.encode()).hexdigest(),
                              "sent": [[s["side"], str(s["price"]), str(s["qty"])] for s in r.venue.sent[ns:]],
                              "gate": g}) + "\n")
