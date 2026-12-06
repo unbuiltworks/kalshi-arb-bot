@@ -1,0 +1,7 @@
+== EXECUTOR BYTE PARITY (8250 steps, 617 submissions)
+  base_off vs base_off2  n=8250 differing=0 IDENTICAL
+  base_off vs tip_off    n=8250 differing=0 IDENTICAL
+  base_off vs tip_hooks  n=8250 differing=0 IDENTICAL
+  tip_off vs tip_reuse      same orders/cancels/refusals: differing=0; account reads 1234 -> 848; steps with >=2 orders 193, sent together 0
+  tip_off vs tip_conc       same orders/cancels/refusals: differing=0; account reads 1234 -> 1234; steps with >=2 orders 193, sent together 193
+  tip_off vs tip_reuse_conc same orders/cancels/refusals: differing=0; account reads 1234 -> 848; steps with >=2 orders 193, sent together 193

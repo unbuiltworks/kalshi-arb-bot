@@ -1,0 +1,4186 @@
+From 81415f4bf1e94b427c443119d59d699fb4f31f63 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 05:25:07 +0000
+Subject: [PATCH 1/6] BTC5m research build: integrate whole-order-plan
+ evaluator (reporting/shadow only)
+
+Squashed cherry-pick of l5-order-plan-integration onto dd840d06c using the
+merge-base fa045a309 approach (fa045a309 == be0bab36b in content for the
+evaluator files): b02d96f0c 493cd711b 6764355f7 f1e3f1ec4 24725179f
+a46ed072f + review fix 512dba11f (D1 relative caps, D2 REDUCE counts
+working buys). Applied without conflicts. The plan SELECTOR (PS1) failed
+its held-out test and is NOT included; only l5_action_value /
+l5_order_plan_value evaluation code and their tests. No controller,
+executor or order-path change; L5_BTC5M_ACTION_EVAL unset = unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_action_value.py                        |  87 +++++++++++---
+ src/l5_order_plan_value.py                    | 109 ++++++++++++++++++
+ tests/test_l5_action_value_lock_growth.py     |  47 ++++++++
+ tests/test_l5_action_value_pending_risk.py    |  64 ++++++++++
+ tests/test_l5_action_value_reduce_pending.py  |  20 ++++
+ tests/test_l5_order_plan_value.py             |  56 +++++++++
+ .../test_l5_order_plan_value_relative_caps.py |  44 +++++++
+ 7 files changed, 408 insertions(+), 19 deletions(-)
+ create mode 100644 src/l5_order_plan_value.py
+ create mode 100644 tests/test_l5_action_value_lock_growth.py
+ create mode 100644 tests/test_l5_action_value_pending_risk.py
+ create mode 100644 tests/test_l5_action_value_reduce_pending.py
+ create mode 100644 tests/test_l5_order_plan_value.py
+ create mode 100644 tests/test_l5_order_plan_value_relative_caps.py
+
+diff --git a/src/l5_action_value.py b/src/l5_action_value.py
+index 6835a4438..9b1bb83ca 100644
+--- a/src/l5_action_value.py
++++ b/src/l5_action_value.py
+@@ -133,6 +133,28 @@ def worst_over_fills(inv, working: List[Tuple[str, D, D]],
+     return worst
+ 
+ 
++def worst_unmatched_by_side(inv, working):
++    """Max average-cost unmatched exposure for each side, independently.
++
++    For nonnegative buy quantities/prices, C * max(0, 1 - O/Q)
++    increases with own-side cost C and quantity Q, and decreases with
++    opposite quantity O. Thus all own buys filling and no opposite buys
++    filling attain the maximum, including every possible partial fill.
++    Working prices must include any reserved fees. These are separate
++    stress scenarios, not simultaneous positions or expected losses.
++    """
++    result = {}
++    for s in SIDES:
++        q, c = inv[s]
++        for side, px, qty in working:
++            if side == s:
++                q += qty
++                c += px * qty
++        opposite = inv[_other(s)][0]
++        result[s] = c * max(ZERO, q - opposite) / q if q > ZERO else ZERO
++    return result
++
++
+ def risk(inv, extra, fair_up: D) -> Tuple[D, D]:
+     """(expected shortfall, variance) of the settlement payoff under the fair
+     probability of UP. Risk measures only: they are never added to EV."""
+@@ -198,7 +220,16 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+     if len(wk) > MAX_VERTICES_ORDERS:
+         out["why"] = "WORKING_COUNT_UNSUPPORTED"
+         return out
++    # The evaluator assumes pending buys; an unknown or malformed order
++    # must not silently disappear from risk reporting.
++    if len(wk) != len(working) or any(
++            p is None or q is None or p < ZERO or q <= ZERO
++            for _, p, q in wk):
++        out["why"] = "WORKING_ORDER_UNUSABLE"
++        return out
+     w0 = worst_over_fills(inv, wk, [])
++    unmatched_before = worst_unmatched_by_side(inv, wk)
++    out["worst_unmatched_before"] = {s: str(v) for s, v in unmatched_before.items()}
+     ev_hold = ZERO
+     out["worst_before"] = str(w0)
+     side_cap = _d(limits.get("side_cap_usd")) or ZERO
+@@ -221,15 +252,23 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+ 
+     def judge(kind, s, px, q, pf, edge_ps, fee_ps):
+         ex = [(s, px + fee_ps, q)]
+-        w1 = worst_over_fills(inv, wk, ex)
+-        # unfilled branch: the order may not fill; the worst is min of both
+-        w1 = min(w1, w0) if kind == "MAKER" else w1
++        # Separate execution-conditioned growth from the unconditional risk
++        # floor. Maker orders and IOC takers can both miss or partially fill.
++        w_filled = worst_over_fills(inv, wk, ex)
++        w1 = min(w_filled, w0)
+         o = _other(s)
+         # Split at the current deficit. A single buy can both complete
+         # existing inventory and open new excess on the opposite side.
+         # Completion estimates must never subsidize the excess portion.
+         completed_qty = min(q, max(ZERO, inv[o][0] - inv[s][0]))
+         excess_qty = q - completed_qty
++        # Confirmed-inventory decomposition remains the EV baseline until
++        # joint execution probabilities are calibrated. Expose the range
++        # of completion quantities if outstanding orders execute first.
++        own_pending = sum((n for x, _, n in wk if x == s), ZERO)
++        opp_pending = sum((n for x, _, n in wk if x == o), ZERO)
++        completion_min = min(q, max(ZERO, inv[o][0] - inv[s][0] - own_pending))
++        completion_max = min(q, max(ZERO, inv[o][0] + opp_pending - inv[s][0]))
+         opening_edge_ps = edge_ps
+         completion_edge_ps = edge_ps
+         if kind == "MAKER" and m.get("completion_edge") is not None:
+@@ -262,11 +301,16 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+              "fill_prob": str(pf), "edge_per_share": str(edge_ps),
+              "reward_per_share": str(rew[s]), "fee_per_share": str(fee_ps),
+              "ev": ev, "worst_after": w1,
+-             "lock_growing": bool(w1 > w0 and w1 >= ZERO),
++             "worst_if_filled": w_filled,
++             # This is a conditional opportunity, not locked-in profit yet.
++             "lock_growing": bool(w_filled > w0 and w_filled >= ZERO),
++             "floor_preserved_if_no_fill_or_fill": bool(w1 >= w0),
+              "value": {
+                  "ev_trading": str(ev_trade), "ev_reward": str(ev_rew),
+                  "completed_qty": str(completed_qty),
+                  "new_excess_qty": str(excess_qty),
++                 "completion_qty_min_pending": str(completion_min),
++                 "completion_qty_max_pending": str(completion_max),
+                  "completion_edge_per_share": str(completion_edge_ps),
+                  "opening_edge_per_share": str(opening_edge_ps),
+                  "ev_rebate": str(ev_reb), "ev_continuation": str(ev_cont),
+@@ -290,18 +334,15 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+         #: but fills less often (and, measured, with worse selection)
+         c["risk_if_filled"]["expected_d_guaranteed"] = str(c["_edg"])
+         hard = []
+-        if side_cap > 0 and committed(s) + px * q > side_cap:
++        if side_cap > 0 and committed(s) + (px + fee_ps) * q > side_cap:
+             hard.append("SIDE_CAP")
+-        if unm_cap > 0:
+-            qn = {x: inv[x][0] for x in SIDES}
+-            qn[s] += q
+-            cn = {x: inv[x][1] for x in SIDES}
+-            cn[s] += px * q
+-            h = UP if qn[UP] > qn[DOWN] else DOWN
+-            ex_q = qn[h] - qn[_other(h)]
+-            unm = ex_q * (cn[h] / qn[h]) if qn[h] > 0 else ZERO
+-            if unm > unm_cap and qn[s] - qn[_other(s)] > 0:
+-                hard.append("UNMATCHED_CAP")
++        # Pending buys can consume the same deficit before this candidate
++        # fills. Never credit a pending opposite order as guaranteed cover.
++        unmatched_after = worst_unmatched_by_side(inv, wk + ex)
++        c["worst_unmatched_after"] = {x: str(v) for x, v in unmatched_after.items()}
++        if (unm_cap > ZERO and unmatched_after[s] > unm_cap
++                and unmatched_after[s] > unmatched_before[s]):
++            hard.append("UNMATCHED_CAP")
+         if wl_cap > 0 and -w1 > wl_cap and w1 < w0:
+             hard.append("WINDOW_LOSS_CAP")
+         c["hard_blocks"] = hard
+@@ -360,12 +401,16 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+         if ex_q > 0 and bid > 0:
+             q = ex_q
+             fee = fee_k * bid * (ONE - bid)
+-            w1 = min(payoffs(inv, [(s, bid - fee, -q)]))
++            # Same convention as judge(): every fill state of the working
++            # buys, and the sale itself may not execute.
++            w_sold = worst_over_fills(inv, wk, [(s, bid - fee, -q)])
++            w1 = min(w_sold, w0)
+             cands.append({"kind": "REDUCE", "side": s, "price": str(bid),
+                           "qty": str(q), "fill_prob": "1",
+                           "edge_per_share": str(bid - fee - fair[s]),
+                           "ev": q * (bid - fee - fair[s]), "worst_after": w1,
+-                          "lock_growing": bool(w1 > w0 and w1 >= ZERO),
++                          "worst_if_filled": w_sold,
++                          "lock_growing": bool(w_sold > w0 and w_sold >= ZERO),
+                           "hard_blocks": [] if m.get("allow_sell")
+                           else ["SELL_NOT_SUPPORTED"],
+                           "static_blocks": []})
+@@ -381,6 +426,8 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+ 
+     def show(c):
+         d = {k: v for k, v in c.items() if not k.startswith("_")}
++        if "worst_if_filled" in d:
++            d["worst_if_filled"] = str(d["worst_if_filled"])
+         return dict(d, ev=str(c["ev"]), worst_after=str(c["worst_after"]))
+     best = ranked[0] if ranked and ranked[0]["ev"] > ev_hold else None
+     out["best"] = show(best) if best else {"kind": "HOLD", "ev": "0"}
+@@ -403,8 +450,10 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+         out["best"] = dict(show(bg), chosen_for="RISK_AT_NON_NEGATIVE_EV"
+                            if bg["ev"] >= 0 else "RISK_WITHIN_EV_TOLERANCE")
+     out["top"] = [show(c) for c in ranked[:top]]
+-    lg = [c for c in feas if c["lock_growing"]]
+-    out["lock_growing"] = (show(max(lg, key=lambda c: (c["worst_after"],
++    # Conditional growth is not an EV recommendation; a negative EV
++    # candidate can still appear here. Never rank unsupported reductions.
++    lg = [c for c in feas if c["kind"] != "REDUCE" and c["lock_growing"]]
++    out["lock_growing"] = (show(max(lg, key=lambda c: (c["worst_if_filled"],
+                                                         c["ev"])))
+                            if lg else None)
+     return out
+diff --git a/src/l5_order_plan_value.py b/src/l5_order_plan_value.py
+new file mode 100644
+index 000000000..9c3fcc73c
+--- /dev/null
++++ b/src/l5_order_plan_value.py
+@@ -0,0 +1,109 @@
++"""Offline joint-fill plan valuation. No order transport or controller wiring.
++
++Scenario probabilities, fractional fills and conditional settlement probabilities
++must be supplied by a causal model. No independence assumption or default edge.
++Pending orders remain live until terminal confirmation, including cancel requests.
++Prices are conservative all-in per-contract costs. No modeled rewards credited.
++"""
++from decimal import Decimal as D
++
++Z, O = D(0), D(1)
++SIDES = ('UP', 'DOWN')
++
++
++def num(x):
++    v = D(str(x))
++    if not v.is_finite():
++        raise ValueError('nonfinite input')
++    return v
++
++
++def unit(x):
++    v = num(x)
++    if not Z <= v <= O:
++        raise ValueError('probability/fraction outside [0,1]')
++    return v
++
++
++def evaluate_plan(*, inventory, pending, additions, scenarios, limits):
++    """Compare additions to no new orders on the SAME pending-fill paths.
++
++    Orders: (side, all-in price, max qty). Inventory: side -> (qty, cost).
++    Scenario: weight, p_up, fills (fractions for pending then additions).
++    Limits: required side_cap, total_cap, unmatched_cap, loss_cap, optional floor.
++    Returns exact Decimal metrics. Missing scenarios never imply positive EV.
++    Cancellation is not modeled as certain: keep the order in pending.
++    No market impact or future adaptive orders modeled.
++    """
++    inv = {s: tuple(map(num, inventory[s])) for s in SIDES}
++    if any(q < Z or c < Z or (q == Z and c != Z) for q, c in inv.values()):
++        raise ValueError('invalid inventory')
++    orders = [(s, num(p), num(q)) for s, p, q in list(pending)+list(additions)]
++    if len(orders) > 8 or any(s not in SIDES or p <= Z or q <= Z for s,p,q in orders):
++        raise ValueError('invalid or too many orders')
++    n = len(pending)
++    caps = {k: num(limits[k]) for k in ('side_cap','total_cap','unmatched_cap','loss_cap')}
++    if any(v < Z for v in caps.values()):
++        raise ValueError('negative cap')
++
++    def stress(os):
++        q = {s: inv[s][0] for s in SIDES}
++        c = {s: inv[s][1] for s in SIDES}
++        for s,p,k in os:
++            q[s] += k
++            c[s] += p*k
++        # Each settlement outcome is affine in each fill fraction. Choose
++        # its adverse endpoint independently; this includes zero/partial fills.
++        worst = min(inv[w][0]-sum(v[1] for v in inv.values()) +
++                    sum(min(Z, (O if s == w else Z)*k-p*k) for s,p,k in os)
++                    for w in SIDES)
++        unmatched = {s: c[s]*max(Z, q[s]-inv[SIDES[1-SIDES.index(s)]][0])/q[s]
++                     if q[s] else Z for s in SIDES}
++        return c, worst, unmatched
++
++    costs, floor, unmatched = stress(orders)
++    base_costs, base_floor, base_unmatched = stress(orders[:n])
++    # A cap blocks the ADDITIONS only where they make that measure worse
++    # and it ends beyond the cap. A state already beyond a cap (pending
++    # orders, earlier fills) must not block an addition that leaves the
++    # breached measure unchanged, e.g. a completion of the other side.
++    blocks = []
++    if any(costs[s] > caps['side_cap'] and costs[s] > base_costs[s]
++           for s in SIDES): blocks.append('SIDE_CAP')
++    if (sum(costs.values()) > caps['total_cap']
++            and sum(costs.values()) > sum(base_costs.values())):
++        blocks.append('TOTAL_CAP')
++    if any(unmatched[s] > caps['unmatched_cap']
++           and unmatched[s] > base_unmatched[s] for s in SIDES):
++        blocks.append('UNMATCHED_CAP')
++    if floor < -caps['loss_cap'] and floor < base_floor: blocks.append('LOSS_CAP')
++    if ('floor' in limits and floor < num(limits['floor'])
++            and floor < base_floor): blocks.append('LOCK_FLOOR')
++
++    def payoff(os, fs):
++        q = {s: inv[s][0] for s in SIDES}
++        c = sum(v[1] for v in inv.values())
++        for (s,p,k), f in zip(os, fs):
++            q[s] += k*f
++            c += p*k*f
++        return q['UP']-c, q['DOWN']-c
++
++    mass = delta = winwin = base_winwin = spend = Z
++    for row in scenarios:
++        w, p = unit(row['weight']), unit(row['p_up'])
++        fs = tuple(map(unit, row['fills']))
++        if len(fs) != len(orders): raise ValueError('fill vector length')
++        a,b = payoff(orders,fs)
++        x,y = payoff(orders[:n],fs[:n])
++        mass += w
++        delta += w*(p*(a-x)+(O-p)*(b-y))
++        winwin += w*(min(a,b)>Z)
++        base_winwin += w*(min(x,y)>Z)
++        spend += w*sum(px*q*f for (_,px,q),f in zip(orders[n:],fs[n:]))
++    if mass != O: raise ValueError('scenario weights must sum to 1')
++    return {'incremental_ev':delta, 'expected_new_cost':spend,
++            'winwin_probability':winwin, 'baseline_winwin_probability':base_winwin,
++            'worst_after':floor, 'worst_before':base_floor,
++            'committed_cost':sum(costs.values()), 'worst_unmatched':unmatched,
++            'worst_unmatched_before':base_unmatched,
++            'blocks':blocks, 'eligible_positive':not blocks and delta>Z}
+diff --git a/tests/test_l5_action_value_lock_growth.py b/tests/test_l5_action_value_lock_growth.py
+new file mode 100644
+index 000000000..0cdafd5d6
+--- /dev/null
++++ b/tests/test_l5_action_value_lock_growth.py
+@@ -0,0 +1,47 @@
++"""Regression tests: conditional lock growth is not realized or guaranteed."""
++from decimal import Decimal as D
++import json
++from src import l5_action_value as AV
++
++BOOK = {"bid": ".48", "ask": ".50", "bid_shares": "50", "ask_shares": "50"}
++HELD = {AV.UP: (D(".10"), D(".045")), AV.DOWN: (D(0), D(0))}
++
++def evaluate(working=(), **model):
++    return AV.evaluate(inv=HELD, book=BOOK, working=list(working),
++                       t=30., limits={}, model=model, top=1000)
++
++def test_maker_can_report_conditional_win_win():
++    r = evaluate()
++    c = r["lock_growing"]
++    assert c is not None and c["kind"] == "MAKER"
++    assert c["side"] == AV.DOWN
++    assert D(c["worst_if_filled"]) > 0
++    assert D(c["worst_after"]) == D(r["worst_before"])
++    assert c["floor_preserved_if_no_fill_or_fill"]
++    assert r["best"]["kind"] == "HOLD"  # conditional certainty is not EV
++    json.dumps(r)
++
++def test_ioc_miss_cannot_raise_unconditional_floor():
++    r = evaluate()
++    c = next(c for c in r["top"] if c["kind"] == "TAKER"
++             and c["side"] == AV.DOWN and D(c["qty"]) == D(".10"))
++    assert D(c["worst_if_filled"]) > D(r["worst_before"])
++    assert D(c["worst_after"]) == D(r["worst_before"])
++
++def test_pending_order_can_eliminate_conditional_win_win():
++    r = evaluate([{"side": AV.UP, "price": ".50", "qty": ".20"}])
++    assert r["lock_growing"] is None
++
++def test_risk_floor_accounts_for_no_fill_and_all_pending_vertices():
++    working = [{"side": AV.UP, "price": ".50", "qty": ".05"},
++               {"side": AV.DOWN, "price": ".44", "qty": ".03"}]
++    r = evaluate(working)
++    for c in r["top"]:
++        if c["kind"] not in ("MAKER", "TAKER"):
++            continue
++        wk = [(o["side"], D(o["price"]), D(o["qty"])) for o in working]
++        extra = [(c["side"], D(c["price"]) + D(c["fee_per_share"]), D(c["qty"]))]
++        f = AV.worst_over_fills(HELD, wk, extra)
++        assert D(c["worst_if_filled"]) == f
++        assert D(c["worst_after"]) == min(f, D(r["worst_before"]))
++        assert c["lock_growing"] == (f > D(r["worst_before"]) and f >= 0)
+diff --git a/tests/test_l5_action_value_pending_risk.py b/tests/test_l5_action_value_pending_risk.py
+new file mode 100644
+index 000000000..f82b0f795
+--- /dev/null
++++ b/tests/test_l5_action_value_pending_risk.py
+@@ -0,0 +1,64 @@
++"""Pending fills may consume the same inventory deficit."""
++from decimal import Decimal as D
++from itertools import product
++import random
++from src import l5_action_value as AV
++
++BOOK = {"bid": ".48", "ask": ".50", "bid_shares": "50", "ask_shares": "50"}
++HELD = {AV.UP: (D(".10"), D(".045")), AV.DOWN: (D(0), D(0))}
++
++def evaluate(working=(), limits=None):
++    return AV.evaluate(inv=HELD, book=BOOK, working=list(working),
++                       t=30., limits=limits or {}, top=1000)
++
++def test_two_completions_can_create_new_excess():
++    wk = [{"side": AV.DOWN, "price": ".40", "qty": ".10"}]
++    r = evaluate(wk)
++    c = next(c for c in r["top"] if c["kind"] == "MAKER"
++             and c["side"] == AV.DOWN and D(c["qty"]) == D(".10")
++             and D(c["price"]) == D(".50"))
++    assert D(c["value"]["completed_qty"]) == D(".10")
++    assert D(c["value"]["completion_qty_min_pending"]) == 0
++    assert D(c["value"]["completion_qty_max_pending"]) == D(".10")
++    assert D(c["worst_unmatched_after"][AV.DOWN]) == D(".045")
++    limited = evaluate(wk, {"unmatched_cap_usd": ".03"})
++    assert not any(x["kind"] == "MAKER" and x["side"] == AV.DOWN
++                   and D(x["qty"]) == D(".10") and D(x["price"]) == D(".50")
++                   for x in limited["top"])
++
++def test_fee_reservation_in_side_cap():
++    flat = {s: (D(0), D(0)) for s in AV.SIDES}
++    def run(cap):
++        return AV.evaluate(inv=flat, book=BOOK, working=[], t=30.,
++                           limits={"side_cap_usd": cap}, top=1000)
++    def has(r):
++        return any(c["side"] == AV.UP and c["kind"] == "TAKER"
++                   and D(c["qty"]) == D(".10") for c in r["top"])
++    assert has(run(".055"))
++    assert not has(run(".052"))
++
++def test_invalid_working_order_fails_closed_in_report():
++    assert evaluate([{"side": "UNKNOWN", "price": ".4", "qty": ".1"}])["why"] == "WORKING_ORDER_UNUSABLE"
++    assert evaluate([{"side": AV.UP, "price": ".4", "qty": "-.1"}])["why"] == "WORKING_ORDER_UNUSABLE"
++
++def test_stress_formula_matches_partial_fill_enumeration():
++    rng = random.Random(42)
++    for _ in range(100):
++        inv = {}
++        for s in AV.SIDES:
++            q = D(rng.randrange(11))/100
++            inv[s] = (q, q*D(rng.randrange(1,100))/100)
++        wk = [(rng.choice(AV.SIDES), D(rng.randrange(1,100))/100,
++               D(rng.randrange(1,11))/100) for _ in range(4)]
++        observed = {s: D(0) for s in AV.SIDES}
++        for fractions in product((D(0), D(".5"), D(1)), repeat=len(wk)):
++            q = {s: inv[s][0] for s in AV.SIDES}
++            c = {s: inv[s][1] for s in AV.SIDES}
++            for (s, p, n), f in zip(wk, fractions):
++                q[s] += n*f
++                c[s] += p*n*f
++            for s in AV.SIDES:
++                if q[s]:
++                    observed[s] = max(observed[s],
++                        c[s]*max(D(0), q[s]-q[AV._other(s)])/q[s])
++        assert AV.worst_unmatched_by_side(inv, wk) == observed
+diff --git a/tests/test_l5_action_value_reduce_pending.py b/tests/test_l5_action_value_reduce_pending.py
+new file mode 100644
+index 000000000..b8ed930f2
+--- /dev/null
++++ b/tests/test_l5_action_value_reduce_pending.py
+@@ -0,0 +1,20 @@
++"""Integration review: REDUCE risk uses the working orders like judge()."""
++from decimal import Decimal as D
++from src import l5_action_value as AV
++
++BOOK = {"bid": ".48", "ask": ".50", "bid_shares": "50", "ask_shares": "50"}
++
++
++def test_reduce_worst_after_counts_pending_buys():
++    inv = {AV.UP: (D(".10"), D(".045")), AV.DOWN: (D(0), D(0))}
++    wk = [{"side": AV.UP, "price": ".45", "qty": ".10"}]
++    r = AV.evaluate(inv=inv, book=BOOK, working=wk, t=30., limits={},
++                    model={"allow_sell": True}, top=1000)
++    red = [c for c in r["top"] if c["kind"] == "REDUCE"]
++    assert red
++    c = red[0]
++    # selling .10 UP at .48 less fee; the pending UP .10 @ .45 can still fill
++    # and lose: worst outcome must include it (-.045 + sale proceeds)
++    assert D(c["worst_after"]) <= D(r["worst_before"])
++    assert D(c["worst_after"]) < D(0)
++    assert "worst_if_filled" in c and not c["lock_growing"]
+diff --git a/tests/test_l5_order_plan_value.py b/tests/test_l5_order_plan_value.py
+new file mode 100644
+index 000000000..1215d73fc
+--- /dev/null
++++ b/tests/test_l5_order_plan_value.py
+@@ -0,0 +1,56 @@
++from decimal import Decimal as D
++from itertools import product
++import random
++import pytest
++from src.l5_order_plan_value import evaluate_plan
++
++FLAT={'UP':('0','0'),'DOWN':('0','0')}
++LIMITS=dict(side_cap='1',total_cap='2',unmatched_cap='1',loss_cap='1')
++
++def run(additions, scenarios, pending=(), inventory=FLAT, **caps):
++    return evaluate_plan(inventory=inventory,pending=pending,additions=additions,
++                         scenarios=scenarios,limits=dict(LIMITS,**caps))
++
++def row(w,p,*fills): return dict(weight=w,p_up=p,fills=fills)
++
++def test_joint_fill_and_conditional_adverse_selection():
++    orders=[('UP','.45','1'),('DOWN','.45','1')]
++    r=run(orders,[row('.4','.5',1,1),row('.3','.1',1,0),row('.3','.9',0,1)])
++    assert r['incremental_ev']==D('-.17')
++    assert r['winwin_probability']==D('.4')
++    assert r['worst_after']==D('-.45')
++    assert not r['eligible_positive']
++
++def test_both_filled_positive_not_guaranteed():
++    r=run([('UP','.45','1'),('DOWN','.45','1')],[row(1,'.5',1,1)])
++    assert r['incremental_ev']==D('.10') and r['eligible_positive']
++    assert r['worst_after']==D('-.45')
++
++def test_pending_completions_overlap():
++    r=run([('DOWN','.5','.1')],[row(1,'.5',1,1)],pending=[('DOWN','.4','.1')],
++          inventory={'UP':('.1','.045'),'DOWN':('0','0')},unmatched_cap='.03')
++    assert r['worst_unmatched']['DOWN']==D('.045')
++    assert 'UNMATCHED_CAP' in r['blocks']
++
++def test_hold_no_incremental_ev():
++    r=run([], [row('.5','.8',1),row('.5','.2',0)],pending=[('UP','.4','1')])
++    assert r['incremental_ev']==0 and r['worst_before']==r['worst_after']
++
++def test_missing_or_invalid_scenarios():
++    with pytest.raises(ValueError): run([],[])
++    with pytest.raises(ValueError): run([], [row(1,'1.1')])
++    with pytest.raises(ValueError): run([('UP','.4','1')],[row(1,'.5',2)])
++
++def test_floor_blocks_even_positive_ev():
++    r=run([('UP','.4','1')],[row(1,'.8',1)],floor='0')
++    assert r['incremental_ev']>0 and not r['eligible_positive']
++    assert 'LOCK_FLOOR' in r['blocks']
++
++def test_partial_fill_stress_matches_brute_force():
++    rng=random.Random(71)
++    for _ in range(100):
++        os=[(rng.choice(('UP','DOWN')),D(rng.randrange(1,100))/100,D(rng.randrange(1,11))/100) for _ in range(4)]
++        r=run(os,[row(1,'.5',0,0,0,0)])
++        expected=min(sum(((D(1) if s==win else D(0))-p)*q*f for (s,p,q),f in zip(os,fs))
++                     for win in ('UP','DOWN') for fs in product((D(0),D('.5'),D(1)),repeat=4))
++        assert r['worst_after']==expected
+diff --git a/tests/test_l5_order_plan_value_relative_caps.py b/tests/test_l5_order_plan_value_relative_caps.py
+new file mode 100644
+index 000000000..933d244e5
+--- /dev/null
++++ b/tests/test_l5_order_plan_value_relative_caps.py
+@@ -0,0 +1,44 @@
++"""Integration review: a cap blocks additions only where they worsen it."""
++from decimal import Decimal as D
++from src.l5_order_plan_value import evaluate_plan
++
++LIM = dict(side_cap='1', total_cap='2', unmatched_cap='.03', loss_cap='1')
++
++
++def row(w, p, *f):
++    return dict(weight=w, p_up=p, fills=f)
++
++
++def test_completion_not_blocked_by_existing_unmatched_breach():
++    # UP .10 held at .45 is unmatched beyond the .03 cap already. A DOWN
++    # completion does not change UP's stress exposure and adds none of its own.
++    held = {'UP': ('.1', '.045'), 'DOWN': ('0', '0')}
++    r = evaluate_plan(inventory=held, pending=(), additions=[('DOWN', '.5', '.1')],
++                      scenarios=[row(1, '.5', 1)], limits=LIM)
++    assert r['worst_unmatched_before']['UP'] == D('.045')
++    assert r['worst_unmatched']['DOWN'] == 0
++    assert 'UNMATCHED_CAP' not in r['blocks']
++
++
++def test_extension_of_breached_side_still_blocked():
++    held = {'UP': ('.1', '.045'), 'DOWN': ('0', '0')}
++    r = evaluate_plan(inventory=held, pending=(), additions=[('UP', '.45', '.1')],
++                      scenarios=[row(1, '.5', 1)], limits=LIM)
++    assert 'UNMATCHED_CAP' in r['blocks']
++
++
++def test_loss_cap_relative_to_pending_floor():
++    # pending UP .5 x 1 already risks -.5 > .4 cap; a DOWN addition leaves
++    # the UP-loses floor unchanged only if it lowers nothing -- it lowers the
++    # UP-wins outcome, which is not the binding one here.
++    r = evaluate_plan(inventory={'UP': ('0', '0'), 'DOWN': ('0', '0')},
++                      pending=[('UP', '.5', '1')], additions=[('DOWN', '.4', '.1')],
++                      scenarios=[row(1, '.5', 1, 1)], limits=dict(LIM, loss_cap='.4',
++                                                                unmatched_cap='1'))
++    assert r['worst_before'] == D('-.5') and r['worst_after'] == D('-.5')
++    assert 'LOSS_CAP' not in r['blocks']
++    r2 = evaluate_plan(inventory={'UP': ('0', '0'), 'DOWN': ('0', '0')},
++                       pending=[('UP', '.5', '1')], additions=[('UP', '.4', '.1')],
++                       scenarios=[row(1, '.5', 1, 1)], limits=dict(LIM, loss_cap='.4',
++                                                                 unmatched_cap='1'))
++    assert 'LOSS_CAP' in r2['blocks']
+-- 
+2.43.0
+
+
+From 6b08a893c9a0b9d1115b0b5e0aba07143954de33 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 05:26:19 +0000
+Subject: [PATCH 2/6] BTC5m STEP_LOG_EVAL: compact schema 2 keeps
+ worst_if_filled (order-plan review D3)
+
+Full candidates (best, best_guarantee, lock_growing) in the compact
+action_eval now carry worst_if_filled when the evaluator reports it, so
+maker lock growth (worst_if_filled > worst_before) can be read from STEP
+logs. Schema bumped 1 -> 2. Report-only, default off
+(L5_BTC5M_STEP_LOG_EVAL unset = no STEP change). Test added.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_runner.py               |  8 ++++++-
+ tests/test_l5_btc5m_step_log_eval.py | 31 ++++++++++++++++++++++++----
+ 2 files changed, 34 insertions(+), 5 deletions(-)
+
+diff --git a/src/l5_btc5m_runner.py b/src/l5_btc5m_runner.py
+index 57bbd5e38..18197d806 100644
+--- a/src/l5_btc5m_runner.py
++++ b/src/l5_btc5m_runner.py
+@@ -88,7 +88,11 @@ STEP_S = 5.0
+ #: hard and static blocks, cont = the continuation cell when credited.
+ STEP_LOG_EVAL_ENV = "L5_BTC5M_STEP_LOG_EVAL"
+ STEP_LOG_EVAL_KEYS = ("action_eval", "no_avg_down_arm", "lock_grow")
+-STEP_LOG_EVAL_SCHEMA = 1
++#: Schema 2 (D3): full candidates (best, best_guarantee, lock_growing) also
++#: carry `worst_if_filled` when the evaluator reports it, so lock growth
++#: (worst_if_filled > worst_before) can be read from logs; schema 1 logged
++#: worst_after only, which understates a maker's conditional lock growth.
++STEP_LOG_EVAL_SCHEMA = 2
+ _SLE_Q = Decimal("0.00000001")
+ _SLE_VALUE = (("trade", "ev_trading"), ("reward", "ev_reward"),
+               ("rebate", "ev_rebate"), ("cont", "ev_continuation"),
+@@ -141,6 +145,8 @@ def _sle_cand(c: Any, full: bool) -> Any:
+     out.update(side=c.get("side"), px=_sle_num(c.get("price")),
+                qty=_sle_num(c.get("qty")),
+                worst_after=_sle_num(c.get("worst_after")))
++    if full and "worst_if_filled" in c:
++        out["worst_if_filled"] = _sle_num(c.get("worst_if_filled"))
+     val = c.get("value") if isinstance(c.get("value"), Mapping) else {}
+     risk = (c.get("risk_if_filled")
+             if isinstance(c.get("risk_if_filled"), Mapping) else {})
+diff --git a/tests/test_l5_btc5m_step_log_eval.py b/tests/test_l5_btc5m_step_log_eval.py
+index abf26229c..043eb44d0 100644
+--- a/tests/test_l5_btc5m_step_log_eval.py
++++ b/tests/test_l5_btc5m_step_log_eval.py
+@@ -44,7 +44,7 @@ def test_yes_logs_the_three_blocks(monkeypatch):
+     assert set(got) == set(KEYS)
+     assert got["no_avg_down_arm"] == REP["no_avg_down_arm"]
+     assert got["lock_grow"] == REP["lock_grow"]
+-    assert got["action_eval"] == {"v": 1, "best": {"kind": "HOLD", "ev": "0"},
++    assert got["action_eval"] == {"v": 2, "best": {"kind": "HOLD", "ev": "0"},
+                                   "top": []}
+ 
+ 
+@@ -153,8 +153,12 @@ def test_compact_keeps_what_an_analyst_needs_and_mutates_nothing():
+         before = copy.deepcopy(full)
+         c = RUN.compact_action_eval(full)
+         assert full == before
+-        assert c["v"] == 1
++        assert c["v"] == 2
+         assert len(json.dumps(c, sort_keys=True)) < 2500
++        for k in ("best", "best_guarantee", "lock_growing"):
++            f = full.get(k)
++            if f and "worst_if_filled" in f:
++                assert _same(c[k]["worst_if_filled"], f["worst_if_filled"])
+         for k in ("n_candidates", "n_positive", "blocked_positive",
+                   "hard_blocked_guarantee"):
+             assert c[k] == full[k]
+@@ -284,7 +288,7 @@ def test_the_evaluator_reaches_every_step_line_compact(tmp_path, monkeypatch):
+     on = _run(tmp_path / "on", monkeypatch, "YES")
+     a, b = off.kinds("L5_BTC5M_STEP"), on.kinds("L5_BTC5M_STEP")
+     assert [_strip(x) for x in a] == [_strip(x) for x in b]
+-    assert b and all(x["action_eval"]["v"] == 1 for x in b)
++    assert b and all(x["action_eval"]["v"] == 2 for x in b)
+     for x in b:
+         e = x["action_eval"]
+         assert {"best", "best_guarantee", "lock_growing", "top",
+@@ -342,5 +346,24 @@ def test_configured_campaign_yes_logs_the_blocks_and_changes_nothing(
+     #: blocks are null here (see the straddle tests for populated ones)
+     ev = [s["action_eval"] for s in b if s["action_eval"] is not None]
+     for e in ev:
+-        assert e["v"] == 1 and ("best" in e or "error" in e or "why" in e)
++        assert e["v"] == 2 and ("best" in e or "error" in e or "why" in e)
+         json.dumps(e, allow_nan=False)
++
++
++def test_d3_compact_keeps_worst_if_filled_and_lock_flag():
++    """D3: the compact schema must carry worst_if_filled (lock growth is
++    judged on it, not on worst_after)."""
++    from src.l5_btc5m_runner import compact_action_eval
++    cand = {"kind": "MAKER", "side": "UP", "price": "0.41", "qty": "5",
++            "ev": "0.01", "worst_after": "-0.30", "worst_if_filled": "0.05",
++            "lock_growing": True}
++    got = compact_action_eval({"best": cand, "lock_growing": cand,
++                               "top": [cand]})
++    assert got["v"] == 2
++    for k in ("best", "lock_growing"):
++        assert got[k]["worst_if_filled"] == "0.05"
++        assert got[k]["worst_after"] == "-0.3"
++    assert "worst_if_filled" not in got["top"][0]   # size budget: full only
++    legacy = dict(cand); legacy.pop("worst_if_filled"); legacy.pop("lock_growing")
++    g2 = compact_action_eval({"best": legacy})
++    assert "worst_if_filled" not in g2["best"]
+-- 
+2.43.0
+
+
+From e2370bf39bf277ee77e31f2f7f616658a7c6e31d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 05:50:00 +0000
+Subject: [PATCH 3/6] BTC5m latency 1/4: default-off timing instrumentation
+ (L5_BTC5M_LATENCY_LOG=YES)
+
+Log only; changes no decision, order or request. With the switch set:
+- PmusTransport.request_observer (installed by the entrypoint) is told
+  when each signed request reached the shared limiter, left, and was
+  answered (limiter wait, RTT, HTTP 429) -- classified as PREVIEW,
+  ORDER_POST, CANCEL, ORDER_READ, OPEN_ORDERS, POSITIONS, BALANCES...
+- the executor's injected latency_hook marks step_start, poll_end,
+  decided, cancels_end, places_end, each account read, each submit
+  (send/ack), each cancel (send/read-back), each fill booked (vs the
+  venue lastTransactTime) and each order's venue createTime/insertTime
+  vs its decision;
+- the runner puts a compact `latency` block on every STEP line (gates,
+  public book, auth-book frame age and BBO age at decision, limiter
+  tokens before the step) and emits L5_BTC5M_LATENCY_WINDOW with the
+  per-class request/wait totals and the limiter metrics.
+Unset: no new key on any line, no observer, no hook (tests prove the step
+report and STEP lines are byte-identical). The executor still imports
+only its six allowed modules (the hook is injected). Dockerfile ships the
+new module.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ deploy/l5_btc5m_live/Dockerfile    |   1 +
+ src/l5_btc5m_execution.py          |  35 +++
+ src/l5_btc5m_latency.py            | 357 +++++++++++++++++++++++++++++
+ src/l5_btc5m_runner.py             |  53 ++++-
+ src/l5_pmus_transport.py           |  34 +++
+ tests/test_l5_btc5m_latency_log.py | 261 +++++++++++++++++++++
+ 6 files changed, 740 insertions(+), 1 deletion(-)
+ create mode 100644 src/l5_btc5m_latency.py
+ create mode 100644 tests/test_l5_btc5m_latency_log.py
+
+diff --git a/deploy/l5_btc5m_live/Dockerfile b/deploy/l5_btc5m_live/Dockerfile
+index bbe294e6e..809e0fdc3 100644
+--- a/deploy/l5_btc5m_live/Dockerfile
++++ b/deploy/l5_btc5m_live/Dockerfile
+@@ -50,6 +50,7 @@ COPY src/l5_persistent_mode.py src/l5_persistent_mode.py
+ COPY src/l5_btc5m_execution.py src/l5_btc5m_execution.py
+ COPY src/l5_5m_fleet.py src/l5_5m_fleet.py
+ COPY src/l5_btc5m_runner.py src/l5_btc5m_runner.py
++COPY src/l5_btc5m_latency.py src/l5_btc5m_latency.py
+ COPY src/l5_btc_reference.py src/l5_btc_reference.py
+ COPY src/l5_campaign_approval.py src/l5_campaign_approval.py
+ COPY src/l5_defensive_completion.py src/l5_defensive_completion.py
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index 2f03e07c1..dce0430b4 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -2200,8 +2200,23 @@ class Btc5mExecutor:
+         #: rows restated at load from recorded venue prices (see
+         #: `_restate_fill_costs_from_venue`); reported, never re-applied
+         self.fill_cost_restatements: List[Dict[str, Any]] = []
++        #: LATENCY LOG HOOK (L5_BTC5M_LATENCY_LOG), None unless the
++        #: entrypoint installs one: `latency_hook(event, **fields)` is told
++        #: what happened when. Log only; it holds no credential, knows no
++        #: venue schema and cannot change a decision.
++        self.latency_hook: Optional[Callable[..., Any]] = None
+         self._load()
+ 
++    def _lh(self, event: str, **kw: Any) -> None:
++        """Report a timing event to the latency hook; never raises."""
++        h = self.latency_hook
++        if h is None:
++            return
++        try:
++            h(event, **kw)
++        except Exception:                                  # noqa: BLE001
++            pass
++
+     # ------------------------------------------------------------- ledger
+ 
+     @property
+@@ -3223,7 +3238,13 @@ class Btc5mExecutor:
+         if _avg is not None:
+             row["venue_avg_px_wire"] = _s(_avg)
+         delta = cum - booked
++        if self.latency_hook is not None and "venue_evidence" not in row:
++            self._lh("created", coid=coid, vid=vid,
++                     create_t=got.get("createTime"),
++                     insert_t=got.get("insertTime"))
+         if delta > 0:
++            self._lh("fill", coid=coid, vid=vid, qty=delta,
++                     venue_t=got.get("lastTransactTime"))
+             # THE VENUE'S EXECUTION PRICE, NOT OUR LIMIT (2026-12-04, 1405z).
+             # A crossing order fills at the book, which can be better than
+             # its limit; booking the limit mis-states cost and the account
+@@ -3351,6 +3372,7 @@ class Btc5mExecutor:
+                or now is None
+                or (now - sent_at).total_seconds() >= CANCEL_RESEND_S)
+         if due:
++            self._lh("cancel_send", coid=coid)
+             row["cancel_requested"] = True
+             row["cancel_sent_at"] = now.isoformat() if now is not None else None
+             try:
+@@ -3361,6 +3383,8 @@ class Btc5mExecutor:
+                 row["cancel_error"] = type(exc).__name__
+             out["sent"], out["cancel_error"] = True, row["cancel_error"]
+         res = self._read(coid, fills)
++        if due:
++            self._lh("cancel_end", coid=coid)
+         out["terminal"], out["filled"] = res["terminal"], res["filled"]
+         out["state"], out["read_error"] = row["state"], res["error"]
+         return out
+@@ -3562,7 +3586,9 @@ class Btc5mExecutor:
+         if lanes is None or lcap is None:
+             return refuse("ACCOUNT_LANES_UNREADABLE",
+                           lanes_raw=str(os.environ.get(ACCOUNT_LANES_ENV, "")))
++        self._lh("acct_read_start")
+         acct = self.account_exposure()
++        self._lh("acct_read_end", reused=False)
+         report["exposure"]["account"] = acct
+         if acct["unknown"]:
+             return refuse("ACCOUNT_STATE_UNKNOWN", detail=acct["unknown_reason"])
+@@ -3764,14 +3790,18 @@ class Btc5mExecutor:
+         if not self._save_or_halt():
+             del self._ledger["orders"][coid]
+             return refuse("LEDGER_WRITE_FAILED")
++        self._lh("submit_send", coid=coid, side=side, price=_s(price),
++                 qty=_s(qty), conc=False)
+         try:
+             ack = self.transport.submit(dict(intent))
+         except Exception as exc:                               # noqa: BLE001
++            self._lh("submit_end", coid=coid, ok=False)
+             # sent or not, we cannot tell. Never sent again.
+             self._uncertain(coid, "SUBMIT_RAISED:%s" % type(exc).__name__)
+             self._save_or_halt()
+             return refuse("SUBMIT_UNCERTAIN", client_order_id=coid,
+                           detail=type(exc).__name__)
++        self._lh("submit_end", coid=coid, ok=True)
+         vid = None
+         if isinstance(ack, Mapping):
+             vid = _first(ack, ("order_id", "id", "orderId"))
+@@ -4150,6 +4180,7 @@ class Btc5mExecutor:
+              exposure_ceiling_usd: Any = None) -> Dict[str, Any]:
+         """Poll, decide, cancel, place. One pass; returns what happened."""
+         now = self._now()
++        self._lh("step_start")
+         report: Dict[str, Any] = {
+             "market": market, "action": None, "why": None, "placed": [],
+             "cancelled": [], "refused": [], "would_submit": [], "fills": [],
+@@ -4194,6 +4225,7 @@ class Btc5mExecutor:
+             self._save_or_halt()                  # the disk may be back
+         # 1. the venue's word on our orders, before anything is decided
+         report["fills"].extend(self.poll()["fills"])
++        self._lh("poll_end")
+         self._step_book = book
+         #: GIVE BACK WHAT THE POLL JUST PROVED FINISHED, before this step
+         #: asks for room. Only when the ledger that proves it is on disk: a
+@@ -4295,6 +4327,7 @@ class Btc5mExecutor:
+         except Exception as exc:                               # noqa: BLE001
+             report["action"], report["why"] = "CONTROLLER_ERROR", type(exc).__name__
+             return done()
++        self._lh("decided")
+         report["action"], report["why"] = decision["action"], decision["why"]
+         report["entry_eval"] = {k: (_s(v) if isinstance(v, Decimal) else v)
+                                 for k, v in ((decision.get("evaluation") or {})
+@@ -4384,6 +4417,7 @@ class Btc5mExecutor:
+         if report["cancelled"]:
+             self._refresh_halt()
+             self._save_or_halt()
++        self._lh("cancels_end")
+         # 4. places. A fill found while cancelling changed the inventory the
+         #    decision was made on, so that decision's orders are not sent.
+         for op in (o for o in todo if o.get("op") == "PLACE"):
+@@ -4393,6 +4427,7 @@ class Btc5mExecutor:
+                     "reason": "DECISION_STALE_FILL_DURING_CANCEL"})
+                 continue
+             self._place(market, op, now, report)
++        self._lh("places_end")
+         return done()
+ 
+     # ------------------------------------------------------ window's end
+diff --git a/src/l5_btc5m_latency.py b/src/l5_btc5m_latency.py
+new file mode 100644
+index 000000000..bf0aabe53
+--- /dev/null
++++ b/src/l5_btc5m_latency.py
+@@ -0,0 +1,357 @@
++"""BTC5m execution latency: timing instrumentation.
++
++EVERYTHING HERE IS DEFAULT OFF and is reached only through objects the
++service entrypoint installs when the matching switch is set:
++
++  L5_BTC5M_LATENCY_LOG=YES      per-step timing on the STEP line
++                                (`latency`) and one L5_BTC5M_LATENCY_WINDOW
++                                line per window. LOG ONLY: it reads clocks
++                                and counters and changes no decision, no
++                                order and no request.
++
++Private-stream event times (EVENTS) are filled in by the wake switch; with
++the log alone the fill lag is measured from the venue's lastTransactTime.
++"""
++from __future__ import annotations
++
++import datetime as dt
++import os
++import threading
++import time
++from typing import Any, Callable, Dict, List, Mapping, Optional
++
++LOG_ENV = "L5_BTC5M_LATENCY_LOG"
++SCHEMA = 1
++
++#: The clock every timestamp here is read from. Wall clock, so venue
++#: createTime / lastTransactTime are comparable; the replay harness swaps
++#: it for its simulated clock.
++CLOCK: Callable[[], float] = time.time
++
++
++def log_on() -> bool:
++    return (os.environ.get(LOG_ENV) or "").strip() == "YES"
++
++
++def flags() -> Dict[str, Any]:
++    """The latency switches as read now; {} when none is set, so an
++    unset build logs nothing new."""
++    keys = (LOG_ENV,)
++    got = {k: os.environ.get(k) for k in keys if os.environ.get(k)}
++    if not got:
++        return {}
++    return dict(got, log=log_on())
++
++
++# ------------------------------------------------------------ requests
++def req_class(method: str, path: str) -> str:
++    m, p = str(method).upper(), str(path)
++    if m != "GET":
++        if p.endswith("/cancel"):
++            return "CANCEL"
++        if p.endswith("/preview"):
++            return "PREVIEW"
++        if p.rstrip("/").endswith("/v1/orders"):
++            return "ORDER_POST"
++        return "WRITE_OTHER"
++    if p.startswith("/v1/order/"):
++        return "ORDER_READ"
++    if p.startswith("/v1/orders/open"):
++        return "OPEN_ORDERS"
++    if p.startswith("/v1/portfolio/positions"):
++        return "POSITIONS"
++    if p.startswith("/v1/account"):
++        return "BALANCES"
++    if p.endswith("/bbo"):
++        return "BBO"
++    if p.endswith("/book"):
++        return "BOOK"
++    return "READ_OTHER"
++
++
++def parse_venue_t(v: Any) -> Optional[float]:
++    """Epoch seconds from a venue RFC3339 time (ns precision allowed)."""
++    if isinstance(v, Mapping):
++        v = v.get("value")
++    if not isinstance(v, str) or not v.strip():
++        return None
++    s = v.strip().replace("Z", "+00:00")
++    try:
++        if "." in s:
++            head, rest = s.split(".", 1)
++            frac, tz = rest, ""
++            for sep in ("+", "-"):
++                if sep in rest:
++                    frac, tz = rest.split(sep, 1)
++                    tz = sep + tz
++                    break
++            s = "%s.%s%s" % (head, (frac + "000000")[:6], tz)
++        t = dt.datetime.fromisoformat(s)
++        if t.tzinfo is None:
++            t = t.replace(tzinfo=dt.timezone.utc)
++        return t.timestamp()
++    except (ValueError, TypeError):
++        return None
++
++
++def limiter_peek(lim: Any, now_fn: Optional[Callable[[], float]] = None
++                 ) -> Optional[float]:
++    """Tokens the shared limiter would have now, WITHOUT spending or
++    refilling anything (pure read of its fields). None when unreadable."""
++    try:
++        now = (now_fn or lim._now)()
++        if now < lim.cool_until:
++            return 0.0
++        return min(float(lim.burst),
++                   float(lim.tokens) + (now - float(lim.last_t)) * float(lim.rps))
++    except Exception:                                    # noqa: BLE001
++        return None
++
++
++# --------------------------------------------------------------- trace
++class Trace:
++    """One loop iteration's timings. Offsets are seconds from `t0`."""
++
++    def __init__(self, t0: float, wake: Optional[Mapping[str, Any]] = None):
++        self.t0 = t0
++        self.lock = threading.Lock()
++        self.marks: Dict[str, float] = {}
++        self.reqs: List[Dict[str, Any]] = []
++        self.orders: Dict[str, Dict[str, Any]] = {}
++        self.cancels: Dict[str, Dict[str, Any]] = {}
++        self.fills: List[Dict[str, Any]] = []
++        self.creates: List[Dict[str, Any]] = []
++        self.acct = {"reads": 0, "reused": 0, "read_s": 0.0}
++        self.wake = dict(wake) if wake else None
++        self.frame: Dict[str, Any] = {}
++        self.tokens_before: Optional[float] = None
++        self._acct_t: Optional[float] = None
++
++    def off(self, t: float) -> float:
++        return round(t - self.t0, 4)
++
++    def mark(self, name: str, t: Optional[float] = None) -> None:
++        t = CLOCK() if t is None else t
++        with self.lock:
++            self.marks.setdefault(name, self.off(t))
++
++    def summary(self) -> Dict[str, Any]:
++        with self.lock:
++            by: Dict[str, List[float]] = {}
++            n429 = 0
++            wait = 0.0
++            for r in self.reqs:
++                b = by.setdefault(r["cls"], [0, 0.0, 0.0])
++                b[0] += 1
++                b[1] += r["rtt"]
++                b[2] += r["wait"]
++                wait += r["wait"]
++                n429 += 1 if r.get("http_429") else 0
++            out: Dict[str, Any] = {
++                "v": SCHEMA, "t0": round(self.t0, 3),
++                "marks": dict(self.marks),
++                "n_req": len(self.reqs), "http_429": n429,
++                "limiter_wait_s": round(wait, 4),
++                "tokens_before": (None if self.tokens_before is None
++                                  else round(self.tokens_before, 3)),
++                "req": {k: [v[0], round(v[1], 4), round(v[2], 4)]
++                        for k, v in sorted(by.items())},
++                "acct": {"reads": self.acct["reads"],
++                         "reused": self.acct["reused"],
++                         "read_s": round(self.acct["read_s"], 4)},
++                "orders": [dict(o, coid=k[-10:])
++                           for k, o in self.orders.items()],
++                "cancels": [dict(c, coid=k[-10:])
++                            for k, c in self.cancels.items()],
++                "fills": list(self.fills), "creates": list(self.creates),
++                "frame": dict(self.frame)}
++            if self.wake:
++                out["wake"] = dict(self.wake)
++            return out
++
++
++_CUR: Optional[Trace] = None
++_TL = threading.local()
++_GLOCK = threading.Lock()
++#: process-wide attribution of limiter waits and requests by class
++PROC: Dict[str, List[float]] = {}
++#: venue order id -> first private-stream event time (bounded)
++EVENTS: Dict[str, float] = {}
++#: client order id -> (decision offset epoch, coid) awaiting venue createTime
++DECIDED: Dict[str, float] = {}
++
++
++def begin(t0: Optional[float] = None,
++          wake: Optional[Mapping[str, Any]] = None) -> Trace:
++    global _CUR
++    _CUR = Trace(CLOCK() if t0 is None else t0, wake)
++    return _CUR
++
++
++def end(tr: Optional[Trace]) -> Optional[Dict[str, Any]]:
++    global _CUR
++    if tr is None:
++        return None
++    if _CUR is tr:
++        _CUR = None
++    try:
++        return tr.summary()
++    except Exception as exc:                             # noqa: BLE001
++        return {"v": SCHEMA, "error": type(exc).__name__}
++
++
++def current() -> Optional[Trace]:
++    return _CUR
++
++
++def observe_request(method: str, path: str, t_lim0: float, t_send: float,
++                    t_ack: float, error: Optional[BaseException] = None,
++                    http_429: bool = False) -> None:
++    """Installed as `PmusTransport.request_observer` (LOG flag only)."""
++    try:
++        cls = req_class(method, path)
++        wait = max(0.0, t_send - t_lim0)
++        rtt = max(0.0, t_ack - t_send)
++        with _GLOCK:
++            b = PROC.setdefault(cls, [0, 0.0, 0.0, 0])
++            b[0] += 1
++            b[1] += wait
++            b[2] += rtt
++            b[3] += 1 if http_429 else 0
++        tr = _CUR
++        if tr is None:
++            return
++        coid = getattr(_TL, "coid", None)
++        rec = {"cls": cls, "t": tr.off(t_send), "rtt": rtt, "wait": wait,
++               "ok": error is None, "http_429": bool(http_429)}
++        with tr.lock:
++            tr.reqs.append(rec)
++            o = tr.orders.get(coid) if coid else None
++            if o is not None and cls in ("PREVIEW", "ORDER_POST"):
++                k = "post" if cls == "ORDER_POST" else "preview"
++                o[k + "_sent"] = tr.off(t_send)
++                o[k + "_ack"] = tr.off(t_ack)
++                o["lim_wait"] = round(o.get("lim_wait", 0.0) + wait, 4)
++            c = tr.cancels.get(coid) if coid else None
++            if c is not None and cls == "CANCEL":
++                c["sent"], c["ack"] = tr.off(t_send), tr.off(t_ack)
++                c["lim_wait"] = round(wait, 4)
++    except Exception:                                    # noqa: BLE001
++        pass                                 # reporting never breaks trading
++
++
++def proc_snapshot() -> Dict[str, Any]:
++    with _GLOCK:
++        return {k: [int(v[0]), round(v[1], 3), round(v[2], 3), int(v[3])]
++                for k, v in sorted(PROC.items())}
++
++
++def executor_hook(event: str, **kw: Any) -> None:
++    """The executor's `latency_hook`. Names: step_start, poll_end, decided,
++    places_end, cancels_end, acct_read_start, acct_read_end (reused),
++    submit_send (coid, side, price,
++    qty, conc), submit_end (coid, ok), cancel_send / cancel_end (coid),
++    fill (coid, vid, qty, venue_t), created (coid, vid, create_t,
++    insert_t)."""
++    try:
++        tr = _CUR
++        now = CLOCK()
++        if event == "submit_send":
++            _TL.coid = kw.get("coid")
++        elif event in ("submit_end", "cancel_end"):
++            _TL.coid = None
++        elif event == "cancel_send":
++            _TL.coid = kw.get("coid")
++        if tr is None:
++            return
++        if event in ("step_start", "poll_end", "decided", "places_end",
++                     "cancels_end"):
++            tr.mark(event, now)
++        elif event == "acct_read_start":
++            tr._acct_t = now
++        elif event == "acct_read_end":
++            with tr.lock:
++                if kw.get("reused"):
++                    tr.acct["reused"] += 1
++                else:
++                    tr.acct["reads"] += 1
++                t0 = tr._acct_t if tr._acct_t is not None else now
++                tr.acct["read_s"] += max(0.0, now - t0)
++                tr._acct_t = None
++        elif event == "submit_send":
++            coid = str(kw.get("coid"))
++            with tr.lock:
++                tr.orders.setdefault(coid, {
++                    "side": kw.get("side"), "px": str(kw.get("price")),
++                    "qty": str(kw.get("qty")),
++                    "dec": tr.marks.get("decided"),
++                    "send": tr.off(now), "conc": bool(kw.get("conc"))})
++            with _GLOCK:
++                d = tr.marks.get("decided")
++                DECIDED[coid] = tr.t0 + (d if d is not None else tr.off(now))
++                if len(DECIDED) > 2000:
++                    for k in list(DECIDED)[:1000]:
++                        DECIDED.pop(k, None)
++        elif event == "submit_end":
++            with tr.lock:
++                o = tr.orders.get(str(kw.get("coid")))
++                if o is not None:
++                    o["ack"] = tr.off(now)
++                    o["ok"] = bool(kw.get("ok"))
++        elif event == "cancel_send":
++            with tr.lock:
++                tr.cancels.setdefault(str(kw.get("coid")),
++                                      {"step": tr.off(now)})
++        elif event == "cancel_end":
++            with tr.lock:
++                c = tr.cancels.get(str(kw.get("coid")))
++                if c is not None:
++                    c["readback"] = tr.off(now)
++        elif event == "fill":
++            vt = parse_venue_t(kw.get("venue_t"))
++            with _GLOCK:
++                ev = EVENTS.get(str(kw.get("vid")))
++            rec = {"vid": str(kw.get("vid"))[-8:], "qty": str(kw.get("qty")),
++                   "seen_after_venue_s": (None if vt is None
++                                          else round(now - vt, 4)),
++                   "event_after_venue_s": (None if vt is None or ev is None
++                                           else round(ev - vt, 4)),
++                   "seen_after_event_s": (None if ev is None
++                                          else round(now - ev, 4))}
++            with tr.lock:
++                tr.fills.append(rec)
++        elif event == "created":
++            coid = str(kw.get("coid"))
++            ct = parse_venue_t(kw.get("create_t"))
++            it = parse_venue_t(kw.get("insert_t"))
++            with _GLOCK:
++                d = DECIDED.pop(coid, None)
++            if d is None or ct is None:
++                return
++            with tr.lock:
++                tr.creates.append({
++                    "coid": coid[-10:],
++                    "decision_to_create_s": round(ct - d, 4),
++                    "insert_minus_create_s": (None if it is None
++                                              else round(it - ct, 4))})
++    except Exception:                                    # noqa: BLE001
++        pass                                 # reporting never breaks trading
++
++
++def frame_age(book: Any, slug: str, tr: Optional[Trace]) -> None:
++    """The authenticated book's age at decision: time since the socket's
++    last frame and since the last top-of-book change. A read only."""
++    if tr is None or book is None:
++        return
++    try:
++        snap = book.snapshot(slug)
++        now = CLOCK()
++        if isinstance(snap, Mapping):
++            lu = snap.get("last_update_t")
++            tr.frame = {"stream_age_s": snap.get("stream_age_s"),
++                        "bbo_age_s": (None if lu is None
++                                      else round(now - float(lu), 4))}
++        else:
++            tr.frame = {"snapshot": None}
++    except Exception as exc:                             # noqa: BLE001
++        tr.frame = {"error": type(exc).__name__}
+diff --git a/src/l5_btc5m_runner.py b/src/l5_btc5m_runner.py
+index 18197d806..c7fe82e01 100644
+--- a/src/l5_btc5m_runner.py
++++ b/src/l5_btc5m_runner.py
+@@ -53,6 +53,7 @@ from src import l5_shared_reservation as RESV
+ from src import l5_live_safety as SAFE
+ from src import l5_order_registry_server as REG
+ from src import l5_live_authorization as AUTH
++from src import l5_btc5m_latency as LAT
+ 
+ D = Decimal
+ UTC = dt.timezone.utc
+@@ -2928,9 +2929,16 @@ class Session:
+             self.sleep(min(STEP_S, ws - self.clock()))
+         while self.clock() < stop_at:
+             now = self.clock()
++            #: LATENCY LOG (L5_BTC5M_LATENCY_LOG=YES): timing only
++            _lt = LAT.begin(LAT.CLOCK()) if LAT.log_on() else None
++            if _lt is not None:
++                _lt.tokens_before = self._limiter_tokens()
+             self.settle_earlier_windows(now)
+             g = self.gates()
++            if _lt is not None:
++                _lt.mark("gates_end")
+             if not g["ok"]:
++                LAT.end(_lt)
+                 rep = self.ex.end_of_window(self.market)
+                 #: `gates()` already computed WHY it refused -- the
+                 #: exposure ceiling it was judged against, the account's
+@@ -2953,6 +2961,8 @@ class Session:
+                 #: A FAILED READ IS A STEP WITH NO BOOK, never the end of
+                 #: the process. See `read_book`.
+                 book = read_book(self.book_fn, self.market)
++                if _lt is not None:
++                    _lt.mark("book_end")
+                 est = self.p_fn(self.market, ws, now) or {}
+                 p_up = est.get("p_up") if est.get("ok") else None
+                 #: TOP-OF-BOOK SIZE, PROMOTED FROM THE LOG TO THE
+@@ -2983,6 +2993,9 @@ class Session:
+                 #: socket each size NOTHING and are named individually,
+                 #: so a wiring error is never reported as latency.
+                 depth = self.book_depth()
++                if _lt is not None:
++                    LAT.frame_age(self._ws_book(), self.market, _lt)
++                    _lt.mark("depth_end")
+                 #: MAKER PRICES FROM THE VERIFIED AUTHENTICATED BOOK.
+                 #: See `SAFE.verified_auth_quote`. When it verifies, the
+                 #: step prices on it (and sizes on it), whatever the public
+@@ -3152,8 +3165,37 @@ class Session:
+                         rep.get("open_offset_arm"))}
+                        if isinstance(rep.get("open_offset_arm"), Mapping)
+                        else {}),
+-                    **step_log_eval_fields(rep)})
++                    **step_log_eval_fields(rep),
++                    **({"latency": LAT.end(_lt)} if _lt is not None
++                       else {})})
+             self.sleep(max(0.0, min(STEP_S, stop_at - self.clock())))
++        if LAT.log_on():
++            self._log("L5_BTC5M_LATENCY_WINDOW", {
++                "requests_by_class": LAT.proc_snapshot(),
++                "limiter": self._limiter_metrics()})
++
++    def _ws_book(self) -> Any:
++        try:
++            return vars(self.t).get("ws_book")
++        except BaseException:                                  # noqa: BLE001
++            return None
++
++    def _limiter(self) -> Any:
++        try:
++            return vars(self.t).get("limiter")
++        except BaseException:                                  # noqa: BLE001
++            return None
++
++    def _limiter_tokens(self) -> Optional[float]:
++        lim = self._limiter()
++        return None if lim is None else LAT.limiter_peek(lim)
++
++    def _limiter_metrics(self) -> Any:
++        lim = self._limiter()
++        try:
++            return None if lim is None else lim.metrics()
++        except Exception as exc:                               # noqa: BLE001
++            return {"error": type(exc).__name__}
+ 
+     def close(self) -> Dict[str, Any]:
+         """Cancel every own order by exact id until each reads terminal."""
+@@ -3516,6 +3558,11 @@ def main() -> int:            # pragma: no cover - the service entrypoint
+         emit("L5_BTC5M_AUTH_BOOK", {"started": False,
+                                     "why": type(exc).__name__})
+ 
++    #: LATENCY LOG (src/l5_btc5m_latency.py), default off: timing
++    #: observers only.
++    if LAT.log_on():
++        ex.latency_hook = LAT.executor_hook
++
+     def one_window(slug: str, max_windows: int,
+                    settle_wait_s: float = SETTLE_WAIT_S
+                    ) -> Dict[str, Any]:
+@@ -3550,6 +3597,8 @@ def main() -> int:            # pragma: no cover - the service entrypoint
+         # for BTC15m. None leaves the old behaviour: the 404 simply fails.
+         if auth_book is not None:
+             t.ws_book = auth_book
++        if LAT.log_on():
++            t.request_observer = LAT.observe_request
+         ex.transport = t
+         sess = Session(
+             market=slug, executor=ex, transport=t, root=root,
+@@ -3679,6 +3728,8 @@ def main() -> int:            # pragma: no cover - the service entrypoint
+                        "emitted before the arming gate so it is on the "
+                        "record even when the lane exits at boot. "
+                        "Reporting only."),
++            #: the latency switches, present only when one is set
++            **({"latency_flags": LAT.flags()} if LAT.flags() else {}),
+         })
+     except BaseException as _exc:                              # noqa: BLE001
+         if isinstance(_exc, (KeyboardInterrupt, SystemExit)):
+diff --git a/src/l5_pmus_transport.py b/src/l5_pmus_transport.py
+index 68ae55e9b..b640d91e7 100644
+--- a/src/l5_pmus_transport.py
++++ b/src/l5_pmus_transport.py
+@@ -808,6 +808,14 @@ class PmusTransport:
+                 "_request http override is limited to this transport's own "
+                 "cancel-only object")
+         write = str(method).upper() != "GET"
++        #: OPTIONAL TIMING OBSERVER (L5_BTC5M_LATENCY_LOG): None unless the
++        #: entrypoint installed one. It is told when the request reached
++        #: the limiter, when it left and when the answer came back; it
++        #: cannot alter the request, and an observer error is swallowed.
++        obs = self.__dict__.get("request_observer")
++        if obs is not None:
++            return self._request_observed(obs, write, method, path, body,
++                                          base, http)
+         self.limiter.before(write=write)
+         try:
+             out = (http or self.http).request(method, path, body, base)
+@@ -820,6 +828,32 @@ class PmusTransport:
+         self.limiter.on_success()
+         return out
+ 
++    def _request_observed(self, obs, write, method, path, body, base,
++                          http) -> Any:
++        """`_request` with timestamps; the same calls in the same order."""
++        t_lim0 = time.time()
++        self.limiter.before(write=write)
++        t_send = time.time()
++        try:
++            out = (http or self.http).request(method, path, body, base)
++        except BaseException as exc:                           # noqa: BLE001
++            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
++                raise
++            limited = is_rate_limited(exc)
++            if limited:
++                self.limiter.on_429()
++            try:
++                obs(method, path, t_lim0, t_send, time.time(), exc, limited)
++            except Exception:                                  # noqa: BLE001
++                pass
++            raise
++        self.limiter.on_success()
++        try:
++            obs(method, path, t_lim0, t_send, time.time(), None, False)
++        except Exception:                                      # noqa: BLE001
++            pass
++        return out
++
+     def _get(self, path: str, base: str = Q1.API) -> Any:
+         return self._request("GET", path, None, base)
+ 
+diff --git a/tests/test_l5_btc5m_latency_log.py b/tests/test_l5_btc5m_latency_log.py
+new file mode 100644
+index 000000000..dbb917beb
+--- /dev/null
++++ b/tests/test_l5_btc5m_latency_log.py
+@@ -0,0 +1,261 @@
++"""BTC5m latency instrumentation (L5_BTC5M_LATENCY_LOG), default off.
++
++Offline and deterministic; the executor, claim, reservation and ledger are
++the real ones and the venue is the scripted double of
++test_l5_btc5m_execution. Mechanism and safety invariants only: nothing here
++is evidence about the real venue's latency or about economics.
++"""
++from __future__ import annotations
++
++import datetime as dt
++import json
++import os
++import random
++import threading
++import time
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_btc5m_controller as C
++from src import l5_btc5m_execution as X
++from src import l5_btc5m_latency as LAT
++from src import l5_btc5m_runner as RUN
++from src import l5_pmus_transport as T
++from src import l5_shared_reservation as RESV
++from tests import test_l5_btc5m_execution as T5
++from tests.test_l5_btc5m_execution import (   # noqa: F401
++    MARKET, T0, Rig, armed, clean_env, place, rig, scripted)
++
++FLAGS = ("L5_BTC5M_LATENCY_LOG", "L5_BTC5M_WS_WAKE",
++         "L5_BTC5M_WS_WAKE_DEBOUNCE_S", "L5_BTC5M_WS_WAKE_MIN_TOKENS",
++         "L5_BTC5M_PRIVATE_WS", "L5_BTC5M_ACCOUNT_REUSE",
++         "L5_BTC5M_ACCOUNT_REUSE_MAX_AGE_S", "L5_BTC5M_CONCURRENT_LEGS")
++
++
++@pytest.fixture(autouse=True)
++def _no_latency_flags(monkeypatch):
++    for k in FLAGS:
++        monkeypatch.delenv(k, raising=False)
++    yield
++    LAT._CUR = None
++
++
++class CountingVenue(T5.Venue):
++    """The scripted venue, thread-safe, counting every account read."""
++
++    def __init__(self):
++        super().__init__()
++        self.lock = threading.Lock()
++        self.calls = []
++        self.in_flight = 0
++        self.max_in_flight = 0
++        self.submit_delay = 0.0
++
++    def open_orders(self):
++        self.calls.append("open_orders")
++        return super().open_orders()
++
++    def positions(self):
++        self.calls.append("positions")
++        return super().positions()
++
++    def submit(self, intent):
++        with self.lock:
++            self.in_flight += 1
++            self.max_in_flight = max(self.max_in_flight, self.in_flight)
++        try:
++            if self.submit_delay:
++                time.sleep(self.submit_delay)
++            with self.lock:
++                self.calls.append("submit")
++                return super().submit(intent)
++        finally:
++            with self.lock:
++                self.in_flight -= 1
++
++
++class CashVenue(CountingVenue):
++    """A venue that also answers the cash read (FOREIGN_EXPOSURE=REPORTED);
++    buying power is the cash less our resting notional."""
++
++    cash = D("5")
++
++    def account(self):
++        self.calls.append("account")
++        resting = sum((D(str(i["qty"])) - D(self.cum[o])) * D(str(i["price"]))
++                      for o, i in self.by_oid.items()
++                      if o not in self.full and o not in self.retired)
++        filled = sum(D(self.cum[o]) * D(str(i["price"]))
++                     for o, i in self.by_oid.items())
++        return {"buyingPower": str(self.cash - resting - filled)}
++
++    @staticmethod
++    def buying_power(doc):
++        return D(doc["buyingPower"])
++
++
++def own_resv(monkeypatch, d):
++    """A separate authorization root and shared-reservation file, so two
++    rigs in one test share no budget and no single-use claim."""
++    os.makedirs(str(d), exist_ok=True)
++    T5.authorize_5m(monkeypatch, d, now_fn=lambda: T0,
++                    starts=(T5.W_1200, T5.W_1205))
++    monkeypatch.setenv("L5_SHARED_RESERVATION", str(d) + "/resv.json")
++
++
++def two_legs(up="0.40", dn="0.40", qty="0.10"):
++    return (place("UP", up, qty), place("DOWN", dn, qty))
++
++
++def account_reads(v):
++    return sum(1 for c in v.calls if c in ("open_orders", "positions",
++                                           "account"))
++
++
++# ======================================================================
++# 1. INSTRUMENTATION (L5_BTC5M_LATENCY_LOG)
++# ======================================================================
++class TestInstrumentation:
++
++    def test_flags_report_nothing_when_unset(self):
++        assert LAT.flags() == {}
++        assert LAT.log_on() is False
++
++    def test_request_classes(self):
++        assert LAT.req_class("POST", "/v1/order/preview") == "PREVIEW"
++        assert LAT.req_class("POST", "/v1/orders") == "ORDER_POST"
++        assert LAT.req_class("POST", "/v1/order/AB/cancel") == "CANCEL"
++        assert LAT.req_class("GET", "/v1/order/AB") == "ORDER_READ"
++        assert LAT.req_class("GET", "/v1/orders/open") == "OPEN_ORDERS"
++        assert LAT.req_class("GET", "/v1/portfolio/positions") == "POSITIONS"
++        assert LAT.req_class("GET", "/v1/account/balances") == "BALANCES"
++
++    def test_venue_time_parse_keeps_microseconds(self):
++        t = LAT.parse_venue_t("2026-09-25T13:01:46.847706680Z")
++        assert abs(t - dt.datetime(2026, 9, 25, 13, 1, 46, 847706,
++                                   tzinfo=dt.timezone.utc).timestamp()) < 1e-6
++        assert LAT.parse_venue_t({"value": "bad"}) is None
++
++    def test_transport_observer_sees_limiter_wait_and_ack(self):
++        calls = []
++
++        class Http:
++            def request(self, method, path, body, base):
++                calls.append((method, path))
++                return {"ok": True}
++
++        lim = T.RateLimiter(rps=1000, burst=4)
++        t = T.PmusTransport(market_slug="cpc-btc-updown-5m-2026-11-11-1200z",
++                            http=Http(), limiter=lim, series="BTC5M")
++        seen = []
++        t.request_observer = lambda *a: seen.append(a)
++        t._get("/v1/orders/open")
++        assert calls == [("GET", "/v1/orders/open")]
++        (m, p, t0, t1, t2, exc, lim429), = seen
++        assert (m, p, exc, lim429) == ("GET", "/v1/orders/open", None, False)
++        assert t0 <= t1 <= t2
++
++    def test_an_observer_that_raises_changes_nothing(self):
++        class Http:
++            def request(self, method, path, body, base):
++                return {"orders": []}
++
++        t = T.PmusTransport(market_slug="cpc-btc-updown-5m-2026-11-11-1200z",
++                            http=Http(), limiter=T.RateLimiter(rps=1000),
++                            series="BTC5M")
++
++        def boom(*a):
++            raise RuntimeError("observer bug")
++        t.request_observer = boom
++        assert t.open_orders() == []
++
++    def test_a_429_is_reported_and_still_cools_off(self):
++        import urllib.error
++
++        class Http:
++            def request(self, method, path, body, base):
++                raise urllib.error.HTTPError(path, 429, "Too Many Requests",
++                                             {}, None)
++
++        lim = T.RateLimiter(rps=1000)
++        t = T.PmusTransport(market_slug="cpc-btc-updown-5m-2026-11-11-1200z",
++                            http=Http(), limiter=lim, series="BTC5M")
++        seen = []
++        t.request_observer = lambda *a: seen.append(a)
++        with pytest.raises(urllib.error.HTTPError):
++            t._get("/v1/orders/open")
++        assert seen[0][-1] is True and lim.counts["http_429"] == 1
++
++    def test_executor_hook_off_by_default_and_report_unchanged(self, armed,
++                                                               tmp_path,
++                                                               monkeypatch):
++        scripted(monkeypatch, *two_legs())
++        a, b = Rig(tmp_path / "a"), Rig(tmp_path / "b")
++        events = []
++        b.ex.latency_hook = lambda ev, **kw: events.append(ev)
++        own_resv(monkeypatch, tmp_path / "a")
++        ra = a.step()
++        own_resv(monkeypatch, tmp_path / "b")
++        rb = b.step()
++        strip = lambda r: json.dumps(r, sort_keys=True, default=str)  # noqa
++        assert strip(ra) == strip(rb)
++        assert events[:3] == ["step_start", "poll_end", "decided"]
++        assert events.count("submit_send") == 2
++
++    def test_a_raising_hook_never_breaks_a_step(self, armed, rig, monkeypatch):
++        scripted(monkeypatch, *two_legs())
++
++        def boom(*a, **k):
++            raise RuntimeError("hook bug")
++        rig.ex.latency_hook = boom
++        rep = rig.step()
++        assert len(rep["placed"]) == 2
++
++    def test_trace_records_orders_requests_and_fills(self, armed, rig,
++                                                     monkeypatch):
++        scripted(monkeypatch, *two_legs())
++        rig.ex.latency_hook = LAT.executor_hook
++        tr = LAT.begin()
++        rig.step()
++        LAT.observe_request("POST", "/v1/orders", 1.0, 1.1, 1.3)
++        s = LAT.end(tr)
++        assert set(s["marks"]) >= {"step_start", "poll_end", "decided",
++                                   "cancels_end", "places_end"}
++        assert len(s["orders"]) == 2 and s["acct"]["reads"] == 2
++        assert s["req"]["ORDER_POST"][0] == 1
++        # fills: venue fill time vs the step that sees it
++        rig.venue.fill("v1")
++        tr = LAT.begin()
++        rig.tick(5).step()
++        s = LAT.end(tr)
++        assert len(s["fills"]) == 1 and LAT.current() is None
++
++
++# ======================================================================
++# 4. THE SESSION: latency on the STEP line, wake between steps
++# ======================================================================
++def _session_events(tmp_path, monkeypatch, *, log=False, waker=None):
++    from tests import test_l5_btc5m_runner as TR
++    if log:
++        monkeypatch.setenv(LAT.LOG_ENV, "YES")
++    rig_ = TR.Rig(tmp_path, monkeypatch, fill_at={12.0: ("v1", "0.05")})
++    if log:
++        rig_.ex.latency_hook = LAT.executor_hook
++    if waker is not None:
++        rig_.session.waker = waker(rig_.clock)
++    rig_.session.run()
++    return rig_
++
++
++def test_session_logs_latency_when_asked(tmp_path, monkeypatch):
++    r = _session_events(tmp_path, monkeypatch, log=True)
++    steps = r.kinds("L5_BTC5M_STEP")
++    assert steps and all(e["latency"]["v"] == 1 for e in steps)
++    first = steps[0]["latency"]
++    assert {"gates_end", "book_end", "depth_end", "step_start",
++            "decided"} <= set(first["marks"])
++    assert first["frame"].get("stream_age_s") == "0.05"
++    assert r.kinds("L5_BTC5M_LATENCY_WINDOW")
++
++
+-- 
+2.43.0
+
+
+From 910b8ade7c6941068ab2784dd4fe328e8d16011f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 05:51:14 +0000
+Subject: [PATCH 4/6] BTC5m latency 2/4: default-off WS-driven wake and
+ private-stream fill wake
+
+L5_BTC5M_WS_WAKE=FILL|FILL_BOOK replaces the trade loop's fixed
+sleep(5.0) with Waker.wait(timeout): the timeout is the same STEP_S, so a
+step is never later than today; an event wakes it sooner. Every step is
+the same gates() + ex.step() path. Steps are debounced (>= 1 s from the
+previous step's start; L5_BTC5M_WS_WAKE_DEBOUNCE_S cannot go below 1) and
+an event step waits for L5_BTC5M_WS_WAKE_MIN_TOKENS (default 2) shared
+limiter tokens. Events arriving while debouncing are absorbed into that
+step. Sources:
+- FILL: an event for one of OUR live venue ids on the private order
+  stream, or a public trade print at/through one of our resting prices
+  (AuthBook TRADE stream);
+- FILL_BOOK additionally wakes on any touch change -- the cadence
+  study's E3, which FAILED its held-out test; research only.
+The AuthBook frame_observer runs inside the book's non-reentrant lock on
+the feed thread: it reads book.state directly (never snapshot()) and only
+sets an Event (test proves no deadlock).
+
+L5_BTC5M_PRIVATE_WS=YES starts pmus_private_ws.OrderStream (ported
+unchanged from the sports engine; read-only, sends only `subscribe`).
+Its events only wake the loop and timestamp the fill for the latency
+log; the fill is booked by the step's exact order read as before.
+
+Unset: Session._pause is exactly sleep(seconds); no observer, no stream.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ deploy/l5_btc5m_live/Dockerfile     |   1 +
+ src/l5_btc5m_latency.py             | 228 ++++++++++-
+ src/l5_btc5m_runner.py              |  81 +++-
+ src/pmus_private_ws.py              | 560 ++++++++++++++++++++++++++++
+ tests/test_l5_btc5m_latency_wake.py | 247 ++++++++++++
+ 5 files changed, 1103 insertions(+), 14 deletions(-)
+ create mode 100644 src/pmus_private_ws.py
+ create mode 100644 tests/test_l5_btc5m_latency_wake.py
+
+diff --git a/deploy/l5_btc5m_live/Dockerfile b/deploy/l5_btc5m_live/Dockerfile
+index 809e0fdc3..6d8be7ce5 100644
+--- a/deploy/l5_btc5m_live/Dockerfile
++++ b/deploy/l5_btc5m_live/Dockerfile
+@@ -51,6 +51,7 @@ COPY src/l5_btc5m_execution.py src/l5_btc5m_execution.py
+ COPY src/l5_5m_fleet.py src/l5_5m_fleet.py
+ COPY src/l5_btc5m_runner.py src/l5_btc5m_runner.py
+ COPY src/l5_btc5m_latency.py src/l5_btc5m_latency.py
++COPY src/pmus_private_ws.py src/pmus_private_ws.py
+ COPY src/l5_btc_reference.py src/l5_btc_reference.py
+ COPY src/l5_campaign_approval.py src/l5_campaign_approval.py
+ COPY src/l5_defensive_completion.py src/l5_defensive_completion.py
+diff --git a/src/l5_btc5m_latency.py b/src/l5_btc5m_latency.py
+index bf0aabe53..620159566 100644
+--- a/src/l5_btc5m_latency.py
++++ b/src/l5_btc5m_latency.py
+@@ -1,4 +1,4 @@
+-"""BTC5m execution latency: timing instrumentation.
++"""BTC5m execution latency: timing instrumentation and wake plumbing.
+ 
+ EVERYTHING HERE IS DEFAULT OFF and is reached only through objects the
+ service entrypoint installs when the matching switch is set:
+@@ -8,9 +8,27 @@ service entrypoint installs when the matching switch is set:
+                                 line per window. LOG ONLY: it reads clocks
+                                 and counters and changes no decision, no
+                                 order and no request.
+-
+-Private-stream event times (EVENTS) are filled in by the wake switch; with
+-the log alone the fill lag is measured from the venue's lastTransactTime.
++  L5_BTC5M_WS_WAKE=FILL         the trade loop waits on an event instead of
++                 | FILL_BOOK    a fixed sleep(5.0): FILL wakes on our own
++                                order events (private stream) and on public
++                                trade prints at or through one of our
++                                resting prices; FILL_BOOK also on any touch
++                                change (the cadence study's E3, which FAILED
++                                its held-out test: research only). The
++                                timeout is still STEP_S, so a step is never
++                                later than today; steps are debounced
++                                (>= 1 s apart) and an event step waits for
++                                a limiter token. Every step is the same
++                                gates() + ex.step() path.
++  L5_BTC5M_PRIVATE_WS=YES       start the private order stream
++                                (`pmus_private_ws.OrderStream`, read-only).
++                                An event for one of our orders wakes the
++                                loop; the step's exact order read books the
++                                fill. The stream never books anything.
++
++Threading: `Waker.on_frame` runs on the AuthBook thread INSIDE the book's
++non-reentrant lock, so it reads `book.state` directly and never calls
++`snapshot()`; it only compares a few values and sets an Event.
+ """
+ from __future__ import annotations
+ 
+@@ -18,9 +36,16 @@ import datetime as dt
+ import os
+ import threading
+ import time
+-from typing import Any, Callable, Dict, List, Mapping, Optional
++from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional
+ 
+ LOG_ENV = "L5_BTC5M_LATENCY_LOG"
++WAKE_ENV = "L5_BTC5M_WS_WAKE"
++WAKE_DEBOUNCE_ENV = "L5_BTC5M_WS_WAKE_DEBOUNCE_S"
++WAKE_MIN_TOKENS_ENV = "L5_BTC5M_WS_WAKE_MIN_TOKENS"
++PRIVATE_WS_ENV = "L5_BTC5M_PRIVATE_WS"
++WAKE_MODES = ("FILL", "FILL_BOOK")
++#: the cadence study's floor: never two decisions less than 1 s apart
++MIN_DEBOUNCE_S = 1.0
+ SCHEMA = 1
+ 
+ #: The clock every timestamp here is read from. Wall clock, so venue
+@@ -33,14 +58,43 @@ def log_on() -> bool:
+     return (os.environ.get(LOG_ENV) or "").strip() == "YES"
+ 
+ 
++def wake_mode() -> Optional[str]:
++    """FILL / FILL_BOOK, or None (off). Anything else is off: the
++    unswitched sleep is the safe behaviour, never an unknown mode."""
++    v = (os.environ.get(WAKE_ENV) or "").strip().upper()
++    return v if v in WAKE_MODES else None
++
++
++def wake_debounce_s() -> float:
++    try:
++        v = float((os.environ.get(WAKE_DEBOUNCE_ENV) or "").strip() or 1.0)
++    except ValueError:
++        v = MIN_DEBOUNCE_S
++    return max(MIN_DEBOUNCE_S, v) if v == v else MIN_DEBOUNCE_S
++
++
++def wake_min_tokens() -> float:
++    try:
++        v = float((os.environ.get(WAKE_MIN_TOKENS_ENV) or "").strip() or 2.0)
++    except ValueError:
++        v = 2.0
++    return min(4.0, max(1.0, v)) if v == v else 2.0
++
++
++def private_ws_on() -> bool:
++    return (os.environ.get(PRIVATE_WS_ENV) or "").strip() == "YES"
++
++
+ def flags() -> Dict[str, Any]:
+     """The latency switches as read now; {} when none is set, so an
+     unset build logs nothing new."""
+-    keys = (LOG_ENV,)
++    keys = (LOG_ENV, WAKE_ENV, WAKE_DEBOUNCE_ENV, WAKE_MIN_TOKENS_ENV,
++            PRIVATE_WS_ENV)
+     got = {k: os.environ.get(k) for k in keys if os.environ.get(k)}
+     if not got:
+         return {}
+-    return dict(got, log=log_on())
++    return dict(got, wake_mode=wake_mode(), log=log_on(),
++                private_ws=private_ws_on())
+ 
+ 
+ # ------------------------------------------------------------ requests
+@@ -246,6 +300,18 @@ def proc_snapshot() -> Dict[str, Any]:
+                 for k, v in sorted(PROC.items())}
+ 
+ 
++def note_event(vid: Any, t: Optional[float] = None) -> None:
++    """A private-stream event for venue order `vid` (first one kept)."""
++    try:
++        with _GLOCK:
++            if len(EVENTS) > 4000:
++                for k in sorted(EVENTS, key=EVENTS.get)[:2000]:
++                    EVENTS.pop(k, None)
++            EVENTS.setdefault(str(vid), CLOCK() if t is None else t)
++    except Exception:                                    # noqa: BLE001
++        pass
++
++
+ def executor_hook(event: str, **kw: Any) -> None:
+     """The executor's `latency_hook`. Names: step_start, poll_end, decided,
+     places_end, cancels_end, acct_read_start, acct_read_end (reused),
+@@ -355,3 +421,151 @@ def frame_age(book: Any, slug: str, tr: Optional[Trace]) -> None:
+             tr.frame = {"snapshot": None}
+     except Exception as exc:                             # noqa: BLE001
+         tr.frame = {"error": type(exc).__name__}
++
++
++# ------------------------------------------------------------------ wake
++class Waker:
++    """Wake source for the trade loop. Thread-safe; every producer only
++    records a reason and sets the Event."""
++
++    def __init__(self, mode: str, market: Optional[str] = None) -> None:
++        self.mode = mode
++        self.market = market
++        self._ev = threading.Event()
++        self._lock = threading.Lock()
++        self._reasons: Dict[str, int] = {}
++        self._first_t: Optional[float] = None
++        #: published by the loop after each step (atomic replacement)
++        self._resting: tuple = ()          # ((side, price float), ...)
++        self._ours: frozenset = frozenset()   # our live venue order ids
++        self._last_bbo: Dict[str, Any] = {}
++        self._last_trade: Dict[str, Any] = {}
++        self.stats = {"kicks": 0, "book": 0, "trade": 0, "order": 0,
++                      "timeouts": 0, "debounced": 0, "token_waits": 0}
++
++    # producers -----------------------------------------------------
++    def kick(self, reason: str, t: Optional[float] = None) -> None:
++        with self._lock:
++            self._reasons[reason] = self._reasons.get(reason, 0) + 1
++            if self._first_t is None:
++                self._first_t = CLOCK() if t is None else t
++            self.stats["kicks"] += 1
++        self._ev.set()
++
++    def publish(self, market: str, resting: Iterable[Mapping[str, Any]],
++                our_vids: Iterable[Any]) -> None:
++        self.market = market
++        rs = []
++        for r in resting or ():
++            try:
++                rs.append((str(r.get("side")), float(r.get("price"))))
++            except (TypeError, ValueError):
++                continue
++        self._resting = tuple(rs)
++        self._ours = frozenset(str(v) for v in our_vids or () if v)
++
++    def on_order_event(self, oid: Any) -> None:
++        """pmus_private_ws.OrderStream.on_event (stream thread)."""
++        note_event(oid)
++        if str(oid) in self._ours:
++            self.stats["order"] += 1
++            self.kick("ORDER_EVENT")
++
++    def on_frame(self, book: Any, msg: Any, now: float) -> None:
++        """AuthBook.frame_observer: runs INSIDE the book's lock on the feed
++        thread. Reads `book.state` directly (snapshot() would deadlock)."""
++        m = self.market
++        if not m:
++            return
++        s = book.state.get(m) if isinstance(book.state, dict) else None
++        if not isinstance(s, dict):
++            return
++        bb, ba = s.get("bid"), s.get("ask")
++        if self.mode == "FILL_BOOK":
++            prev = self._last_bbo.get(m)
++            if prev is not None and prev != (bb, ba):
++                self.stats["book"] += 1
++                self.kick("BOOK", now)
++            self._last_bbo[m] = (bb, ba)
++        tr = s.get("trades") or ()
++        last = tr[-1] if tr else None
++        prev_t = self._last_trade.get(m)
++        if last is None or last is prev_t:
++            return
++        new = []
++        for x in reversed(tr):
++            if x is prev_t:
++                break
++            new.append(x)
++            if len(new) >= 50:
++                break
++        self._last_trade[m] = last
++        if prev_t is None:
++            return                     # first sight: no baseline yet
++        for x in new:
++            try:
++                px = float(x.get("px"))
++            except (TypeError, ValueError):
++                continue
++            for side, p in self._resting:
++                # a YES print at or below our UP bid, or at or above
++                # 1 - our DOWN bid, may have filled us: wake and read
++                if (side == "UP" and px <= p + 1e-9) or \
++                        (side == "DOWN" and px >= 1.0 - p - 1e-9):
++                    self.stats["trade"] += 1
++                    self.kick("TRADE_AT_OWN", now)
++                    return
++
++    # consumer -------------------------------------------------------
++    def _take(self) -> Dict[str, Any]:
++        with self._lock:
++            r, t = dict(self._reasons), self._first_t
++            self._reasons, self._first_t = {}, None
++            self._ev.clear()
++        return {"reasons": r, "first_t": t}
++
++    def event_wait(self, timeout: float) -> bool:
++        return self._ev.wait(max(0.0, timeout))
++
++    def wait(self, timeout: float, *, clock: Callable[[], float],
++             sleep: Callable[[float], None], earliest: float,
++             tokens: Optional[Callable[[], Optional[float]]] = None,
++             min_tokens: float = 2.0, rps: float = 1.5) -> Dict[str, Any]:
++        """Return when an event arrives (not before `earliest`, and with
++        `min_tokens` limiter tokens available) or after `timeout`."""
++        t_start = clock()
++        end = t_start + max(0.0, timeout)
++        while True:
++            left = end - clock()
++            if left <= 0:
++                self.stats["timeouts"] += 1
++                return {"reason": "TIMEOUT", "waited_s":
++                        round(clock() - t_start, 4)}
++            if not self.event_wait(left):
++                continue
++            got = self._take()
++            now = clock()
++            if now < earliest:
++                self.stats["debounced"] += 1
++                sleep(min(earliest, end) - now)
++                if clock() >= end:
++                    self.stats["timeouts"] += 1
++                    return {"reason": "TIMEOUT", "waited_s":
++                            round(clock() - t_start, 4), "coalesced":
++                            got["reasons"]}
++            if tokens is not None:
++                tk = tokens()
++                if tk is not None and tk < min_tokens and rps > 0:
++                    self.stats["token_waits"] += 1
++                    sleep(min((min_tokens - tk) / rps, max(0.0, end - clock())))
++            #: events that arrived while debouncing / waiting for a token
++            #: happened BEFORE this step starts, which observes them: they
++            #: are absorbed here rather than waking a second step
++            late = self._take()
++            for k, v in late["reasons"].items():
++                got["reasons"][k] = got["reasons"].get(k, 0) + v
++            ft = got["first_t"]
++            return {"reason": "EVENT", "events": got["reasons"],
++                    "waited_s": round(clock() - t_start, 4),
++                    "event_to_step_s": (None if ft is None
++                                        else round(clock() - ft, 4))}
+diff --git a/src/l5_btc5m_runner.py b/src/l5_btc5m_runner.py
+index c7fe82e01..c49a4852b 100644
+--- a/src/l5_btc5m_runner.py
++++ b/src/l5_btc5m_runner.py
+@@ -2500,7 +2500,8 @@ class Session:
+                  arm_fn: Optional[Callable[[Any], Any]] = None,
+                  bounds_fn: Optional[Callable[[str], Any]] = None,
+                  max_windows: int = 1,
+-                 settle_wait_s: float = SETTLE_WAIT_S) -> None:
++                 settle_wait_s: float = SETTLE_WAIT_S,
++                 waker: Optional[Any] = None) -> None:
+         #: HOW LONG CLOSING MAY WAIT FOR THE VENUE.
+         #:
+         #: The bounded campaign keeps the original 1800s: it trades a
+@@ -2539,6 +2540,10 @@ class Session:
+         self.last_preflight: Any = None
+         self.events: List[Dict[str, Any]] = []
+         self.would_submit = 0
++        #: WS-DRIVEN WAKE (L5_BTC5M_WS_WAKE), installed by the entrypoint
++        #: only when the switch is set. None: the fixed sleep, as always.
++        self.waker = waker
++        self._last_wake: Optional[Dict[str, Any]] = None
+ 
+     def _now(self) -> dt.datetime:
+         return dt.datetime.fromtimestamp(self.clock(), UTC)
+@@ -2930,7 +2935,8 @@ class Session:
+         while self.clock() < stop_at:
+             now = self.clock()
+             #: LATENCY LOG (L5_BTC5M_LATENCY_LOG=YES): timing only
+-            _lt = LAT.begin(LAT.CLOCK()) if LAT.log_on() else None
++            _lt = (LAT.begin(LAT.CLOCK(), self._last_wake)
++                   if LAT.log_on() else None)
+             if _lt is not None:
+                 _lt.tokens_before = self._limiter_tokens()
+             self.settle_earlier_windows(now)
+@@ -3168,11 +3174,14 @@ class Session:
+                     **step_log_eval_fields(rep),
+                     **({"latency": LAT.end(_lt)} if _lt is not None
+                        else {})})
+-            self.sleep(max(0.0, min(STEP_S, stop_at - self.clock())))
++            self._last_wake = self._pause(
++                max(0.0, min(STEP_S, stop_at - self.clock())), now)
+         if LAT.log_on():
+             self._log("L5_BTC5M_LATENCY_WINDOW", {
+                 "requests_by_class": LAT.proc_snapshot(),
+-                "limiter": self._limiter_metrics()})
++                "limiter": self._limiter_metrics(),
++                "waker": (dict(self.waker.stats)
++                          if self.waker is not None else None)})
+ 
+     def _ws_book(self) -> Any:
+         try:
+@@ -3197,6 +3206,37 @@ class Session:
+         except Exception as exc:                               # noqa: BLE001
+             return {"error": type(exc).__name__}
+ 
++    def _pause(self, seconds: float, step_started: float
++               ) -> Optional[Dict[str, Any]]:
++        """Between steps. Unswitched: `sleep(seconds)`, exactly as always.
++        With L5_BTC5M_WS_WAKE and a waker: wait for an event (own order
++        event, a print at our price, or -- FILL_BOOK -- a touch change),
++        never before `step_started` + debounce, never longer than
++        `seconds`, and an event step waits for a limiter token. The next
++        step is the same gates() + ex.step() path either way."""
++        w = self.waker
++        if w is None or LAT.wake_mode() is None:
++            self.sleep(seconds)
++            return None
++        try:
++            mine = [r for r in self.ex.live_orders().values()
++                    if r.get("market") == self.market]
++            w.mode = LAT.wake_mode()
++            w.publish(self.market, mine,
++                      [r.get("venue_order_id") for r in mine])
++            lim = self._limiter()
++            return w.wait(
++                seconds, clock=self.clock, sleep=self.sleep,
++                earliest=step_started + LAT.wake_debounce_s(),
++                tokens=(None if lim is None
++                        else (lambda: LAT.limiter_peek(lim))),
++                min_tokens=LAT.wake_min_tokens(),
++                rps=float(getattr(lim, "rps", 1.5) or 1.5))
++        except Exception as exc:                               # noqa: BLE001
++            #: a wake that cannot run falls back to the plain sleep
++            self.sleep(seconds)
++            return {"reason": "WAKE_ERROR", "error": type(exc).__name__}
++
+     def close(self) -> Dict[str, Any]:
+         """Cancel every own order by exact id until each reads terminal."""
+         ws = window_start(self.market).timestamp()
+@@ -3558,10 +3598,36 @@ def main() -> int:            # pragma: no cover - the service entrypoint
+         emit("L5_BTC5M_AUTH_BOOK", {"started": False,
+                                     "why": type(exc).__name__})
+ 
+-    #: LATENCY LOG (src/l5_btc5m_latency.py), default off: timing
+-    #: observers only.
++    #: LATENCY PLUMBING, every piece default off (src/l5_btc5m_latency.py).
++    #: LOG: timing observers only. WS WAKE: the AuthBook frame
++    #: observer (feed thread, inside the book lock: it only sets an Event).
++    #: PRIVATE WS: the read-only order stream; its events wake the loop and
++    #: never book anything.
+     if LAT.log_on():
+         ex.latency_hook = LAT.executor_hook
++    waker = None
++    if LAT.wake_mode() is not None:
++        waker = LAT.Waker(LAT.wake_mode())
++        if auth_book is not None:
++            auth_book.frame_observer = (
++                lambda msg, now, _b=auth_book: waker.on_frame(_b, msg, now))
++        emit("L5_BTC5M_WAKE", {"mode": waker.mode,
++                               "debounce_s": LAT.wake_debounce_s(),
++                               "frame_observer": auth_book is not None})
++    if LAT.private_ws_on():
++        try:
++            from src import pmus_private_ws as PWS
++            pws = PWS.OrderStream(log=lambda ev, **kw: emit(
++                "L5_BTC5M_PRIVATE_WS", dict(kw, event=ev)))
++            pws.on_event = (waker.on_order_event if waker is not None
++                            else LAT.note_event)
++            pws.start()
++            emit("L5_BTC5M_PRIVATE_WS", {"event": "started"})
++        except BaseException as exc:                           # noqa: BLE001
++            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
++                raise
++            emit("L5_BTC5M_PRIVATE_WS", {"event": "not_started",
++                                         "why": type(exc).__name__})
+ 
+     def one_window(slug: str, max_windows: int,
+                    settle_wait_s: float = SETTLE_WAIT_S
+@@ -3610,7 +3676,8 @@ def main() -> int:            # pragma: no cover - the service entrypoint
+             halt_fn=lambda: shared_halt(
+                 (os.getenv(HALT_URL_ENV) or "").strip()),
+             max_windows=max_windows,
+-            settle_wait_s=settle_wait_s)
++            settle_wait_s=settle_wait_s,
++            waker=waker)
+         return sess.run()
+ 
+     # WHICH WINDOWS. Either the ONE the owner named, which is the original
+diff --git a/src/pmus_private_ws.py b/src/pmus_private_ws.py
+new file mode 100644
+index 000000000..7e31b7018
+--- /dev/null
++++ b/src/pmus_private_ws.py
+@@ -0,0 +1,560 @@
++"""Private order stream (wss://api.polymarket.us/v1/ws/private) as a
++SECOND, cheaper witness for "this resting order has not changed".
++
++DEFAULT OFF (PMUS_TWO_SIDED_PRIVATE_WS=1). READ-ONLY: the only frames it
++sends are `subscribe` and `heartbeat` (guard_outbound); it has no order path.
++
++Why: the fill poll proves an untouched order with `GET /v1/orders/open`
++(up to 900 signed reads an hour, never delayed). The venue documents the
++private stream as the replacement for exactly that poll
++(docs.polymarket.us/api-reference/rate-limits, "Use WebSocket instead of
++polling": `GET /v1/orders/open` -> `/v1/ws/private`
++SUBSCRIPTION_TYPE_ORDER). Wire format from the venue's documentation and
++its MIT-licensed Python SDK (github.com/Polymarket/polymarket-us-python
++6fde8f2, polymarket_us/websocket/{base,private}.py): the REST Ed25519
++headers on the handshake signed over "GET" + "/v1/ws/private";
++{"subscribe": {"requestId", "subscriptionType"}}; an order snapshot
++(`orderSubscriptionSnapshot` with `eof`), then `orderSubscriptionUpdate`
++with one `execution` (carrying the `order`) per event; `heartbeat` frames.
++Nothing of the SDK is imported: the image gains no dependency.
++
++WHAT THE STREAM MAY AND MAY NOT DO HERE
++  * It never records a fill. A fill is recorded only from the exact order
++    read, as before. A stream event for an order marks it DIRTY, which
++    forces that exact read at once (and wakes the loop).
++  * It may prove "unchanged" -- and so save a list read -- only while ALL
++    hold: connected; the order subscription's snapshot was received in full
++    on THIS connection; a frame (heartbeat included) arrived within
++    STALE_S; the order is known to the stream (snapshot row, or an event)
++    as resting with the same filled quantity the book holds; no event for
++    it is newer than its last exact read; that exact read happened on this
++    connection, after the snapshot.
++  * Silence is never evidence. A quiet, stale, reconnecting or erroring
++    stream proves nothing: `proves_unchanged` returns None and the caller
++    falls back to the open-order list and exact reads exactly as with the
++    flag off. The periodic exact read of every open order is unchanged
++    unless PMUS_PRIVATE_WS_EXACT_EVERY_S is set (default: not set).
++
++WIRE CORRECTION (29 Nov, disarmed production check on release 4a70bb96f:
++handshake accepted, then 13 frames in 70 s, every one {"error":
++"invalid_message"}, no snapshot, no server heartbeat). The client was
++sending {"heartbeat": {}} every 5 s; the venue's SDK never sends one (its
++BaseWebSocket sends only `subscribe` / `unsubscribe` and leaves keep-alive
++to the websocket protocol's own ping), and the venue rejects it. Now:
++  * the ONLY frame ever sent is `subscribe`, built field for field as the
++    SDK builds it ({"subscribe": {"requestId", "subscriptionType"}});
++  * keep-alive and liveness are the websocket protocol's ping / pong (no
++    application frame): a pong inside PING_TIMEOUT_S is "the connection is
++    alive";
++  * the SUBSCRIPTION is proved end to end, not assumed: besides the live
++    order subscription a terminal order snapshot
++    (SUBSCRIPTION_TYPE_ORDER_SNAPSHOT, the SDK's type) is requested every
++    SNAPSHOT_EVERY_S, and nothing is proved unless a complete snapshot
++    arrived inside SNAPSHOT_MAX_AGE_S AND a pong or frame inside STALE_S.
++    An order this bot believes resting that a complete snapshot does not
++    list is marked dirty (exact read);
++  * any error frame discards every proof; REJECT_AFTER error frames on one
++    connection with no snapshot mark it REJECTED: nothing is proved on it
++    and snapshots are asked for only every 60 s (polling carries on);
++  * once per connection the outgoing subscribe frames, the first error
++    frame's full text and the first frames' key names are logged, so one
++    production check is conclusive.
++"""
++from __future__ import annotations
++
++import json
++import os
++import threading
++import time
++import uuid
++from decimal import Decimal as D
++from typing import Any, Callable, Dict, Mapping, Optional
++
++WS_URL = "wss://api.polymarket.us/v1/ws/private"
++WS_PATH = "/v1/ws/private"
++SUB_ORDER = "SUBSCRIPTION_TYPE_ORDER"
++SUB_ORDER_SNAPSHOT = "SUBSCRIPTION_TYPE_ORDER_SNAPSHOT"
++#: the venue's SDK sends nothing but subscribe / unsubscribe; an
++#: application-level {"heartbeat": {}} is answered "invalid_message"
++OUTBOUND_FRAME_KEYS = frozenset({"subscribe"})
++PING_S = float(os.getenv("PMUS_PRIVATE_WS_PING_S", "5"))
++PING_TIMEOUT_S = float(os.getenv("PMUS_PRIVATE_WS_PING_TIMEOUT_S", "5"))
++SNAPSHOT_EVERY_S = float(os.getenv("PMUS_PRIVATE_WS_SNAPSHOT_EVERY_S", "20"))
++SNAPSHOT_MAX_AGE_S = float(os.getenv(
++    "PMUS_PRIVATE_WS_SNAPSHOT_MAX_AGE_S", "45"))
++REJECT_HOLD_S = float(os.getenv("PMUS_PRIVATE_WS_REJECT_HOLD_S", "60"))
++REJECT_AFTER = int(os.getenv("PMUS_PRIVATE_WS_REJECT_AFTER", "3"))
++
++ON = os.getenv("PMUS_TWO_SIDED_PRIVATE_WS", "0").strip() == "1"
++STALE_S = float(os.getenv("PMUS_PRIVATE_WS_STALE_S", "10"))
++SILENT_RECONNECT_S = float(os.getenv("PMUS_PRIVATE_WS_SILENT_S", "30"))
++BACKOFF_MAX_S = float(os.getenv("PMUS_PRIVATE_WS_BACKOFF_MAX_S", "30"))
++#: unset = the engine's own FILL_EXACT_EVERY_S (no change). Set, it is the
++#: periodic exact read used ONLY while the stream is healthy.
++_ee = os.getenv("PMUS_PRIVATE_WS_EXACT_EVERY_S", "").strip()
++EXACT_EVERY_S: Optional[float] = float(_ee) if _ee else None
++
++_RESTING = ("ORDER_STATE_NEW", "ORDER_STATE_PARTIALLY_FILLED")
++
++
++def ws_headers(now_ms: Optional[int] = None) -> dict:
++    from src import pmus_auth
++    h = pmus_auth.signed_headers("GET", WS_PATH, now_ms)
++    h.pop("Content-Type", None)
++    return h
++
++
++def _row_key(r: Mapping[str, Any]) -> tuple:
++    return tuple(str(_get(r, *k)) for k in (
++        ("state",), ("leavesQuantity", "leaves_quantity"),
++        ("cumQuantity", "cum_quantity"), ("quantity",)))
++
++
++#: The venue documents TWO encodings of the same subscribe message: the
++#: SDK / private-stream reference (camelCase names, enum names) and the
++#: websocket overview ("snake_case field names", numeric enum: ORDER = 1),
++#: which is the form this repo's market-data client has used in production
++#: since 14 Nov. The SDK form is always tried first; only a connection the
++#: venue REJECTED makes the next connection try the other.
++ENCODINGS = ("sdk_camel", "docs_snake")
++_NUMERIC = {SUB_ORDER: 1}
++
++
++def subscribe_frame_snake(request_id: Optional[str] = None) -> dict:
++    """The websocket overview's form of the live order subscription."""
++    return {"subscribe": {
++        "request_id": request_id or "pws-%s" % uuid.uuid4().hex[:10],
++        "subscription_type": _NUMERIC[SUB_ORDER]}}
++
++
++def subscribe_frame(subscription_type: str = SUB_ORDER,
++                    request_id: Optional[str] = None) -> dict:
++    """Exactly what the venue's SDK sends (polymarket_us/websocket/base.py
++    `subscribe`): {"subscribe": {"requestId", "subscriptionType"}} and,
++    only when filtering, "marketSlugs" (never sent here: all markets)."""
++    return {"subscribe": {
++        "requestId": request_id or "pws-%s" % uuid.uuid4().hex[:10],
++        "subscriptionType": subscription_type}}
++
++
++def guard_outbound(frame: Mapping[str, Any]) -> Mapping[str, Any]:
++    bad = set(frame) - OUTBOUND_FRAME_KEYS
++    if bad:
++        raise RuntimeError("blocked outbound frame keys: %s" % sorted(bad))
++    return frame
++
++
++def _get(m: Any, *names: str) -> Any:
++    if isinstance(m, Mapping):
++        for n in names:
++            if m.get(n) is not None:
++                return m[n]
++    return None
++
++
++def row_filled(row: Mapping[str, Any]) -> Optional[D]:
++    """Filled quantity an order row states, or None when unreadable."""
++    try:
++        for k in ("cumQuantityDecimal", "cumQuantity", "cum_quantity",
++                  "filledQuantity"):
++            if row.get(k) is not None and str(row.get(k)).strip() != "":
++                v = D(str(row[k]))
++                return v if v.is_finite() and v >= 0 else None
++        q = _get(row, "quantityDecimal", "quantity")
++        lv = _get(row, "leavesQuantityDecimal", "leavesQuantity",
++                  "leaves_quantity")
++        if q is not None and lv is not None:
++            v = D(str(q)) - D(str(lv))
++            return v if v.is_finite() and v >= 0 else None
++    except Exception:                                     # noqa: BLE001
++        return None
++    return None
++
++
++class OrderStream:
++    """Thread-safe view of the private order stream. Pure state machine in
++    `ingest`; the socket thread only feeds it."""
++
++    def __init__(self, clock: Callable[[], float] = time.monotonic,
++                 stale_s: Optional[float] = None,
++                 log: Optional[Callable[..., None]] = None):
++        self.clock = clock
++        self.stale_s = STALE_S if stale_s is None else float(stale_s)
++        self.log = log or (lambda *a, **k: None)
++        self._lock = threading.Lock()
++        self.connected = False
++        self.conn_id = 0
++        self.snapshot_t: Optional[float] = None    # eof seen, this conn
++        self.last_snapshot_t: Optional[float] = None   # newest complete
++        self.last_frame_t: Optional[float] = None
++        self.rejected = False              # this connection: see module
++        self.rejected_conns = 0            # consecutive, picks the encoding
++        self.encoding = ENCODINGS[0]
++        self._conn_errors = 0
++        self._logged: set = set()
++        self.snapshot_max_age_s = SNAPSHOT_MAX_AGE_S
++        self._rows: Dict[str, Dict[str, Any]] = {}
++        self._event_t: Dict[str, float] = {}
++        self._snap_pending: Dict[str, Dict[str, Any]] = {}
++        self.on_event: Optional[Callable[[str], None]] = None
++        self.stats = {"frames": 0, "events": 0, "snapshots": 0,
++                      "errors": 0, "reconnects": 0, "proved": 0,
++                      "dirty": 0, "unhealthy": 0, "unknown_order": 0,
++                      "pongs": 0, "ping_timeouts": 0, "heartbeats": 0,
++                      "snapshot_missing_marked": 0}
++        self._snap0 = 0
++        self.last_error: Optional[str] = None
++        self._stop = False
++        self._thread: Optional[threading.Thread] = None
++
++    # ------------------------------------------------------ connection
++    def note_connected(self) -> None:
++        with self._lock:
++            self.conn_id += 1
++            self.connected = True
++            self.snapshot_t = None
++            self.last_snapshot_t = None
++            self.encoding = ENCODINGS[self.rejected_conns % len(ENCODINGS)]
++            self.rejected = False
++            self._conn_errors = 0
++            self._logged = set()
++            self._snap0 = self.stats["snapshots"]
++            self.last_frame_t = self.clock()
++            self._rows.clear()
++            self._snap_pending.clear()
++            # events of an earlier connection stay: they can only force
++            # exact reads, never prove anything
++
++    def note_disconnected(self, err: Optional[str] = None) -> None:
++        with self._lock:
++            self.connected = False
++            self.snapshot_t = None
++            self.last_snapshot_t = None
++            self._rows.clear()
++            self._snap_pending.clear()
++            if err:
++                self.last_error = err
++
++    # ---------------------------------------------------------- ingest
++    def ingest(self, msg: Any, now: Optional[float] = None) -> int:
++        """Apply one decoded frame; returns how many orders it touched."""
++        if not isinstance(msg, Mapping):
++            return 0
++        now = self.clock() if now is None else now
++        touched = []
++        self._log_frame(msg)
++        if msg.get("error") and not self.rejected and \
++                self._conn_errors + 1 >= REJECT_AFTER and \
++                self.stats["snapshots"] == self._snap0:
++            self.log("private_ws_rejected", conn_id=self.conn_id,
++                     encoding=self.encoding,
++                     errors=self._conn_errors + 1,
++                     last_error=str(msg.get("error"))[:160],
++                     action="stream proves nothing; polling carries on")
++        with self._lock:
++            self.stats["frames"] += 1
++            self.last_frame_t = now
++            if "heartbeat" in msg:
++                self.stats["heartbeats"] += 1
++                return 0
++            if msg.get("error"):
++                # an error frame says the subscription is not what we
++                # think: nothing may be proved until a fresh snapshot
++                self.stats["errors"] += 1
++                self._conn_errors += 1
++                self.last_error = str(msg.get("error"))[:160]
++                self.snapshot_t = None
++                self.last_snapshot_t = None
++                self._rows.clear()
++                self._snap_pending.clear()
++                if self._conn_errors >= REJECT_AFTER and \
++                        self.stats["snapshots"] == self._snap0:
++                    if not self.rejected:
++                        self.rejected_conns += 1
++                    self.rejected = True
++                return 0
++            snap = _get(msg, "orderSubscriptionSnapshot", "ordersSnapshot",
++                        "order_subscription_snapshot")
++            if isinstance(snap, Mapping):
++                for o in snap.get("orders") or []:
++                    if isinstance(o, Mapping) and o.get("id"):
++                        self._snap_pending[str(o["id"])] = dict(o)
++                if snap.get("eof"):
++                    # events that arrived while the snapshot was paged in
++                    # are newer than its rows and win
++                    listed = set(self._snap_pending)
++                    for oid, row in self._snap_pending.items():
++                        held = self._rows.get(oid)
++                        if held is None:
++                            self._rows[oid] = row
++                        elif _row_key(held) != _row_key(row):
++                            # a refresh that disagrees with what the
++                            # events said: which is newer is unknowable,
++                            # so the exact read decides
++                            self._event_t[oid] = now
++                            self.stats["snapshot_missing_marked"] += 1
++                            touched.append(oid)
++                    self._snap_pending.clear()
++                    # an order we knew as resting that a COMPLETE snapshot
++                    # does not list has changed: read it exactly
++                    for oid in [o for o in self._rows if o not in listed]:
++                        self._rows.pop(oid, None)
++                        self._event_t[oid] = now
++                        self.stats["snapshot_missing_marked"] += 1
++                        touched.append(oid)
++                    if self.snapshot_t is None:
++                        self.snapshot_t = now
++                    self.last_snapshot_t = now
++                    self.rejected = False
++                    self.rejected_conns = 0
++                    self.stats["snapshots"] += 1
++                if not touched:
++                    return 0
++            upd = _get(msg, "orderSubscriptionUpdate", "orderUpdate",
++                       "order_subscription_update")
++            if isinstance(upd, Mapping):
++                ex = upd.get("execution")
++                o = _get(ex, "order") if isinstance(ex, Mapping) else None
++                if not isinstance(o, Mapping):
++                    o = upd.get("order")
++                oid = None if not isinstance(o, Mapping) else o.get("id")
++                if oid:
++                    oid = str(oid)
++                    self._rows[oid] = dict(o)
++                    self._event_t[oid] = now
++                    self.stats["events"] += 1
++                    touched.append(oid)
++                    if len(self._event_t) > 5000:
++                        keep = sorted(self._event_t,
++                                      key=self._event_t.get)[-1000:]
++                        self._event_t = {k: self._event_t[k] for k in keep}
++                else:
++                    # an update we cannot attribute: prove nothing until
++                    # the next snapshot
++                    self.stats["errors"] += 1
++                    self.snapshot_t = None
++                    self.last_snapshot_t = None
++        cb = self.on_event
++        if cb is not None:
++            for oid in touched:
++                try:
++                    cb(oid)
++                except Exception:                         # noqa: BLE001
++                    pass
++        return len(touched)
++
++    def _log_frame(self, msg: Mapping[str, Any]) -> None:
++        """Once per connection: the first error frame IN FULL and the key
++        names of the first frames of each shape (no order content)."""
++        try:
++            if msg.get("error"):
++                if "error" not in self._logged:
++                    self._logged.add("error")
++                    self.log("private_ws_first_error_frame",
++                             conn_id=self.conn_id,
++                             frame=json.dumps(msg, default=str)[:600])
++                return
++            shape = ",".join(sorted(str(k) for k in msg))
++            if shape not in self._logged and len(self._logged) < 8:
++                self._logged.add(shape)
++                self.log("private_ws_frame_shape", conn_id=self.conn_id,
++                         keys=sorted(str(k) for k in msg),
++                         request_id=_get(msg, "requestId", "request_id"),
++                         subscription_type=_get(msg, "subscriptionType",
++                                                "subscription_type"))
++        except Exception:                                 # noqa: BLE001
++            pass
++
++    def note_alive(self, now: Optional[float] = None) -> None:
++        """A websocket-protocol pong: the connection is alive (it proves
++        nothing about the subscription; the periodic snapshot does)."""
++        with self._lock:
++            self.last_frame_t = self.clock() if now is None else now
++            self.stats["pongs"] += 1
++
++    # ---------------------------------------------------------- proofs
++    def healthy(self, now: Optional[float] = None) -> bool:
++        now = self.clock() if now is None else now
++        with self._lock:
++            return bool(self.connected and not self.rejected and
++                        self.snapshot_t is not None and
++                        self.last_snapshot_t is not None and
++                        now - self.last_snapshot_t <=
++                        self.snapshot_max_age_s and
++                        self.last_frame_t is not None and
++                        now - self.last_frame_t <= self.stale_s)
++
++    def dirty(self, oid: str, last_exact: Optional[float]) -> bool:
++        """An event for this order is newer than its last exact read (true
++        on any connection: an event only ever forces a read)."""
++        with self._lock:
++            ev = self._event_t.get(str(oid))
++        return ev is not None and (last_exact is None or ev >= last_exact)
++
++    def proves_unchanged(self, oid: str, book_filled: Any,
++                         last_exact: Optional[float],
++                         now: Optional[float] = None) -> Optional[bool]:
++        """True  = the stream proves the order is resting, unchanged.
++        False = the stream saw something: read it exactly now.
++        None  = the stream proves nothing (stale / unknown / in doubt): the
++                caller uses its polling path exactly as without a stream."""
++        now = self.clock() if now is None else now
++        oid = str(oid)
++        try:
++            if self.dirty(oid, last_exact):
++                with self._lock:
++                    self.stats["dirty"] += 1
++                return False
++            if not self.healthy(now):
++                with self._lock:
++                    self.stats["unhealthy"] += 1
++                return None
++            with self._lock:
++                snap_t = self.snapshot_t
++                row = self._rows.get(oid)
++                if last_exact is None or snap_t is None or \
++                        last_exact < snap_t:
++                    # its last exact read predates this connection's
++                    # snapshot: whatever happened in between is unknown
++                    self.stats["unknown_order"] += 1
++                    return None
++                if row is None:
++                    self.stats["unknown_order"] += 1
++                    return None
++                state = str(row.get("state") or "").upper()
++                if state not in _RESTING:
++                    return False
++                got = row_filled(row)
++                if got is None:
++                    return None
++                if got != D(str(book_filled or "0")):
++                    return False
++                self.stats["proved"] += 1
++                return True
++        except Exception:                                 # noqa: BLE001
++            return None
++
++    def status(self, now: Optional[float] = None) -> Dict[str, Any]:
++        now = self.clock() if now is None else now
++        with self._lock:
++            return {"connected": self.connected, "conn_id": self.conn_id,
++                    "healthy": bool(
++                        self.connected and not self.rejected and
++                        self.last_snapshot_t is not None and
++                        now - self.last_snapshot_t <=
++                        self.snapshot_max_age_s and
++                        self.last_frame_t is not None and
++                        now - self.last_frame_t <= self.stale_s),
++                    "rejected": self.rejected,
++                    "encoding": self.encoding,
++                    "snapshot": self.snapshot_t is not None,
++                    "snapshot_age_s": None if self.last_snapshot_t is None
++                    else round(now - self.last_snapshot_t, 1),
++                    "frame_age_s": None if self.last_frame_t is None else
++                    round(now - self.last_frame_t, 1),
++                    "orders_known": len(self._rows),
++                    "last_error": self.last_error, **dict(self.stats),
++                    "label": "private order stream: forces exact reads on "
++                             "events; proves 'unchanged' only while fresh "
++                             "and complete; never records a fill"}
++
++    # ------------------------------------------------------------ socket
++    def start(self) -> None:
++        if self._thread is None:
++            self._thread = threading.Thread(target=self._thread_main,
++                                            name="pmus-private-ws",
++                                            daemon=True)
++            self._thread.start()
++
++    def stop(self) -> None:
++        self._stop = True
++
++    def _thread_main(self) -> None:
++        import asyncio
++        try:
++            asyncio.run(self._run())
++        except Exception as exc:                          # noqa: BLE001
++            self.note_disconnected("%s:%s" % (type(exc).__name__,
++                                              str(exc)[:160]))
++            self.log("private_ws_thread_exit", err=self.last_error)
++
++    async def _run(self) -> None:                         # pragma: no cover
++        import asyncio
++        import websockets
++        backoff = 1.0
++        while not self._stop:
++            err = None
++            try:
++                # ping_interval=None: this loop pings itself so a pong can
++                # be recorded as liveness (the SDK leaves keep-alive to the
++                # library's protocol ping; no application heartbeat is sent)
++                async with websockets.connect(
++                        WS_URL, additional_headers=ws_headers(),
++                        max_size=8 * 1024 * 1024, open_timeout=10,
++                        ping_interval=None) as ws:
++                    self.note_connected()
++                    backoff = 1.0
++                    snake = self.encoding == "docs_snake"
++                    live = subscribe_frame_snake() if snake else \
++                        subscribe_frame(SUB_ORDER)
++                    await ws.send(json.dumps(guard_outbound(live)))
++                    self.log("private_ws_connected", conn_id=self.conn_id)
++                    self.log("private_ws_subscribe_sent",
++                             conn_id=self.conn_id, encoding=self.encoding,
++                             frame=json.dumps(live))
++                    t_conn = self.clock()
++                    last_ping = last_snap = -1e18
++                    first_snap = True
++                    while not self._stop:
++                        now = self.clock()
++                        if self.rejected and now - t_conn >= REJECT_HOLD_S:
++                            # rejected: leave it up long enough to log,
++                            # then reconnect with the other encoding
++                            err = "rejected:%s" % self.encoding
++                            break
++                        every = 60.0 if self.rejected else SNAPSHOT_EVERY_S
++                        if now - last_snap >= every:
++                            last_snap = now
++                            fr = subscribe_frame_snake() if snake else \
++                                subscribe_frame(SUB_ORDER_SNAPSHOT)
++                            await ws.send(json.dumps(guard_outbound(fr)))
++                            if first_snap:
++                                first_snap = False
++                                self.log("private_ws_subscribe_sent",
++                                         conn_id=self.conn_id,
++                                         encoding=self.encoding,
++                                         frame=json.dumps(fr))
++                        if now - last_ping >= PING_S:
++                            last_ping = now
++                            try:
++                                pong = await ws.ping()
++                                await asyncio.wait_for(pong, PING_TIMEOUT_S)
++                                self.note_alive()
++                            except asyncio.TimeoutError:
++                                with self._lock:
++                                    self.stats["ping_timeouts"] += 1
++                                err = "ping_timeout"
++                                break
++                        try:
++                            raw = await asyncio.wait_for(ws.recv(),
++                                                         timeout=1.0)
++                        except asyncio.TimeoutError:
++                            continue
++                        if isinstance(raw, bytes):
++                            raw = raw.decode("utf-8", "replace")
++                        try:
++                            msg = json.loads(raw)
++                        except (TypeError, ValueError):
++                            continue
++                        self.ingest(msg)
++            except Exception as exc:                      # noqa: BLE001
++                err = "%s:%s" % (type(exc).__name__, str(exc)[:160])
++            finally:
++                self.note_disconnected(err)
++            if self._stop:
++                break
++            with self._lock:
++                self.stats["reconnects"] += 1
++            self.log("private_ws_reconnect", backoff_s=backoff, err=err)
++            await asyncio.sleep(backoff)
++            backoff = min(backoff * 2, BACKOFF_MAX_S)
+diff --git a/tests/test_l5_btc5m_latency_wake.py b/tests/test_l5_btc5m_latency_wake.py
+new file mode 100644
+index 000000000..1a2c1a9db
+--- /dev/null
++++ b/tests/test_l5_btc5m_latency_wake.py
+@@ -0,0 +1,247 @@
++"""BTC5m WS-driven wake (L5_BTC5M_WS_WAKE) and private-stream wake
++(L5_BTC5M_PRIVATE_WS), default off.
++
++Offline and deterministic; the executor, claim, reservation and ledger are
++the real ones and the venue is the scripted double of
++test_l5_btc5m_execution. Mechanism and safety invariants only: nothing here
++is evidence about the real venue's latency or about economics.
++"""
++from __future__ import annotations
++
++import datetime as dt
++import json
++import os
++import random
++import threading
++import time
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_btc5m_controller as C
++from src import l5_btc5m_execution as X
++from src import l5_btc5m_latency as LAT
++from src import l5_btc5m_runner as RUN
++from src import l5_pmus_transport as T
++from src import l5_shared_reservation as RESV
++from tests import test_l5_btc5m_execution as T5
++from tests.test_l5_btc5m_execution import (   # noqa: F401
++    MARKET, T0, Rig, armed, clean_env, place, rig, scripted)
++
++FLAGS = ("L5_BTC5M_LATENCY_LOG", "L5_BTC5M_WS_WAKE",
++         "L5_BTC5M_WS_WAKE_DEBOUNCE_S", "L5_BTC5M_WS_WAKE_MIN_TOKENS",
++         "L5_BTC5M_PRIVATE_WS", "L5_BTC5M_ACCOUNT_REUSE",
++         "L5_BTC5M_ACCOUNT_REUSE_MAX_AGE_S", "L5_BTC5M_CONCURRENT_LEGS")
++
++
++from tests.test_l5_btc5m_latency_log import (   # noqa: F401
++    FLAGS, CashVenue, CountingVenue, _no_latency_flags, _session_events,
++    account_reads, own_resv, two_legs)
++
++
++# ======================================================================
++# 2a. WS-DRIVEN WAKE
++# ======================================================================
++class SimWaker(LAT.Waker):
++    """A Waker on a simulated clock: event_wait advances the clock to the
++    next scheduled kick (or by the whole timeout)."""
++
++    def __init__(self, mode, clock, kicks=()):
++        super().__init__(mode)
++        self.clock, self.kicks = clock, sorted(kicks)
++
++    def event_wait(self, timeout):
++        now = self.clock()
++        due = [k for k in self.kicks if k[0] <= now + timeout]
++        if not due:
++            self.clock.t += timeout
++            return False
++        t, reason = due[0]
++        self.kicks.remove(due[0])
++        self.clock.t = max(now, t)
++        self.kick(reason, self.clock.t)
++        return True
++
++
++class Clk:
++    def __init__(self, t=0.0):
++        self.t = t
++
++    def __call__(self):
++        return self.t
++
++    def sleep(self, s):
++        self.t += max(0.0, s)
++
++
++class TestWake:
++
++    @pytest.mark.parametrize("raw,mode", [("FILL", "FILL"),
++                                          ("fill_book", "FILL_BOOK"),
++                                          ("YES", None), ("", None),
++                                          ("E3", None)])
++    def test_wake_mode_is_exact(self, monkeypatch, raw, mode):
++        monkeypatch.setenv(LAT.WAKE_ENV, raw)
++        assert LAT.wake_mode() == mode
++
++    def test_debounce_never_below_one_second(self, monkeypatch):
++        for raw, want in (("0.2", 1.0), ("2.5", 2.5), ("x", 1.0),
++                          ("nan", 1.0)):
++            monkeypatch.setenv(LAT.WAKE_DEBOUNCE_ENV, raw)
++            assert LAT.wake_debounce_s() == want
++
++
++    def test_timeout_when_nothing_happens(self):
++        c = Clk(10.0)
++        w = SimWaker("FILL", c)
++        got = w.wait(5.0, clock=c, sleep=c.sleep, earliest=11.0)
++        assert got["reason"] == "TIMEOUT" and c.t == 15.0
++
++    def test_event_wakes_early_but_not_before_debounce(self):
++        c = Clk(10.0)
++        w = SimWaker("FILL", c, kicks=[(10.2, "ORDER_EVENT")])
++        got = w.wait(5.0, clock=c, sleep=c.sleep, earliest=11.0)
++        assert got["reason"] == "EVENT" and c.t == pytest.approx(11.0)
++        assert got["events"] == {"ORDER_EVENT": 1}
++
++    def test_event_after_debounce_wakes_at_once(self):
++        c = Clk(10.0)
++        w = SimWaker("FILL", c, kicks=[(12.5, "TRADE_AT_OWN")])
++        got = w.wait(5.0, clock=c, sleep=c.sleep, earliest=11.0)
++        assert got["reason"] == "EVENT" and c.t == pytest.approx(12.5)
++
++    def test_an_event_step_waits_for_a_limiter_token(self):
++        c = Clk(10.0)
++        w = SimWaker("FILL", c, kicks=[(12.0, "ORDER_EVENT")])
++        got = w.wait(5.0, clock=c, sleep=c.sleep, earliest=11.0,
++                     tokens=lambda: 0.5, min_tokens=2.0, rps=1.5)
++        assert got["reason"] == "EVENT" and c.t == pytest.approx(13.0)
++        assert w.stats["token_waits"] == 1
++
++    def test_never_later_than_the_timeout(self):
++        c = Clk(10.0)
++        w = SimWaker("FILL", c, kicks=[(14.9, "ORDER_EVENT")])
++        w.wait(5.0, clock=c, sleep=c.sleep, earliest=11.0,
++               tokens=lambda: 0.0, min_tokens=2.0, rps=1.5)
++        assert c.t <= 15.0 + 1e-9
++
++    def test_events_during_debounce_are_absorbed(self):
++        c = Clk(10.0)
++        w = SimWaker("FILL", c, kicks=[(10.1, "ORDER_EVENT")])
++
++        orig = c.sleep
++
++        def sleep(s):
++            w.kick("TRADE_AT_OWN")            # arrives while debouncing
++            orig(s)
++        got = w.wait(5.0, clock=c, sleep=sleep, earliest=11.0)
++        assert got["events"] == {"ORDER_EVENT": 1, "TRADE_AT_OWN": 1}
++        assert not w._ev.is_set()
++
++    def _book(self, market):
++        from src import l5_pmus_auth_book as AB
++        b = AB.AuthBook(clock=lambda: 0.0)
++        b.connected = True
++        b.state[market] = {"bid": "0.40", "ask": "0.42", "trades": [],
++                           "book_updates": 1}
++        return b
++
++    def test_frame_observer_runs_inside_the_book_lock_without_deadlock(self):
++        b = self._book(MARKET)
++        w = LAT.Waker("FILL_BOOK", MARKET)
++        b.frame_observer = lambda msg, now: w.on_frame(b, msg, now)
++        done = threading.Event()
++
++        def feed():
++            with b.lock:                     # as AuthBook.ingest holds it
++                b.frame_observer({}, 1.0)
++                b.state[MARKET]["bid"] = "0.41"
++                b.frame_observer({}, 1.1)
++            done.set()
++        th = threading.Thread(target=feed, daemon=True)
++        th.start()
++        assert done.wait(2.0), "observer deadlocked on the book lock"
++        assert w.stats["book"] == 1 and w._ev.is_set()
++
++    def test_fill_mode_ignores_touch_moves_but_wakes_on_a_print_at_our_bid(
++            self):
++        b = self._book(MARKET)
++        w = LAT.Waker("FILL", MARKET)
++        w.publish(MARKET, [{"side": "UP", "price": "0.40"},
++                           {"side": "DOWN", "price": "0.55"}], ["v1", "v2"])
++        w.on_frame(b, {}, 1.0)
++        b.state[MARKET]["bid"] = "0.39"
++        w.on_frame(b, {}, 1.1)
++        assert not w._ev.is_set()
++        b.state[MARKET]["trades"].append({"t": 1.2, "px": "0.41"})
++        w.on_frame(b, {}, 1.2)                # baseline
++        b.state[MARKET]["trades"].append({"t": 1.3, "px": "0.43"})
++        w.on_frame(b, {}, 1.3)                # above our UP bid, below 0.45
++        assert not w._ev.is_set()
++        b.state[MARKET]["trades"].append({"t": 1.4, "px": "0.45"})
++        w.on_frame(b, {}, 1.4)                # >= 1 - 0.55: DOWN may fill
++        assert w._ev.is_set() and w.stats["trade"] == 1
++
++    def test_private_stream_event_wakes_only_for_our_orders(self):
++        from src import pmus_private_ws as PWS
++        w = LAT.Waker("FILL", MARKET)
++        w.publish(MARKET, [], ["OURS1"])
++        st = PWS.OrderStream(clock=lambda: 1.0)
++        st.on_event = w.on_order_event
++        st.note_connected()
++        st.ingest({"orderSubscriptionUpdate": {"execution": {
++            "order": {"id": "FOREIGN", "state": "ORDER_STATE_FILLED"}}}})
++        assert not w._ev.is_set()
++        st.ingest({"orderSubscriptionUpdate": {"execution": {
++            "order": {"id": "OURS1", "state": "ORDER_STATE_FILLED"}}}})
++        assert w._ev.is_set() and w.stats["order"] == 1
++        assert "OURS1" in LAT.EVENTS
++
++    def test_session_pause_off_is_the_plain_sleep(self, tmp_path,
++                                                  monkeypatch):
++        slept = []
++
++        class S:
++            waker = None
++            sleep = staticmethod(slept.append)
++        assert RUN.Session._pause(S(), 4.5, 0.0) is None
++        assert slept == [4.5]
++
++    def test_session_pause_with_waker_but_flag_off_is_the_plain_sleep(self):
++        slept = []
++
++        class S:
++            waker = LAT.Waker("FILL")
++            sleep = staticmethod(slept.append)
++        assert RUN.Session._pause(S(), 4.5, 0.0) is None
++        assert slept == [4.5]
++
++
++def test_session_steps_are_unchanged_with_every_flag_off(tmp_path,
++                                                         monkeypatch):
++    a = _session_events(tmp_path / "a", monkeypatch)
++    b = _session_events(tmp_path / "b", monkeypatch,
++                        waker=lambda c: SimWaker("FILL", c))
++    sa = [json.dumps(e, sort_keys=True, default=str)
++          for e in a.kinds("L5_BTC5M_STEP")]
++    sb = [json.dumps(e, sort_keys=True, default=str)
++          for e in b.kinds("L5_BTC5M_STEP")]
++    assert sa == sb and sa
++    assert not any("latency" in e for e in a.kinds("L5_BTC5M_STEP"))
++    assert not a.kinds("L5_BTC5M_LATENCY_WINDOW")
++
++
++def test_session_wakes_early_on_an_event(tmp_path, monkeypatch):
++    monkeypatch.setenv(LAT.WAKE_ENV, "FILL")
++    from tests import test_l5_btc5m_runner as TR
++    base = TR.WS.timestamp()
++    kicks = [(base + 2.0 + 5.25 * k, "ORDER_EVENT") for k in range(40)]
++    r = _session_events(tmp_path, monkeypatch,
++                        waker=lambda c: SimWaker("FILL", c, kicks))
++    plain = _session_events(tmp_path / "p", monkeypatch)
++    n_wake = len(r.kinds("L5_BTC5M_STEP"))
++    assert n_wake >= len(plain.kinds("L5_BTC5M_STEP"))
++    ts = [e["t_in_window_s"] for e in r.kinds("L5_BTC5M_STEP")]
++    # debounced: never two decisions less than one second apart
++    assert all(b_ - a_ >= 1.0 - 1e-9 for a_, b_ in zip(ts, ts[1:]))
++
+-- 
+2.43.0
+
+
+From 5783bb03287e30221dcc387be1706d2d3e4840c1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 05:52:23 +0000
+Subject: [PATCH 5/6] BTC5m latency 3/4: default-off account-state reuse within
+ one step (L5_BTC5M_ACCOUNT_REUSE=YES)
+
+Every placement read the account afresh (open orders + positions, + the
+balances read under FOREIGN_EXPOSURE=REPORTED): 4-6 signed reads before a
+step's second POST, which queued on the shared 1.5 req/s limiter. With
+the switch the first placement of a step reads; later placements of the
+SAME step reuse those venue rows while <= MAX_AGE_S old (default 1.0,
+ceiling 2.0, L5_BTC5M_ACCOUNT_REUSE_MAX_AGE_S; unreadable = off).
+
+Not weakened:
+- the rows are re-judged against the CURRENT ledger at every use, so own
+  resting + filled exposure (every order prepared earlier in the step,
+  NEW/LIVE/UNCERTAIN) is exact;
+- cached venue cash is reduced by the notional of every order reserved
+  since it was read;
+- any fill booked, cancel sent, UNCERTAIN submit or unknown account
+  result discards the rows; a new step always reads afresh;
+- the shared account-wide reservation, the authorization claim, the
+  envelope, side/unmatched/window caps and the lock are not reused.
+The one bounded relaxation (tested and documented): a FOREIGN order that
+appears between two placements of one step is charged by a fresh read
+and not by reused rows; the next step sees it either way.
+Property test (40 seeded scenarios, 144 placements): identical decisions
+with and without reuse; no in-flight fill sequence exceeds a cap.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_execution.py            | 130 ++++++++++++++++--
+ src/l5_btc5m_latency.py              |   6 +-
+ tests/test_l5_btc5m_account_reuse.py | 192 +++++++++++++++++++++++++++
+ 3 files changed, 317 insertions(+), 11 deletions(-)
+ create mode 100644 tests/test_l5_btc5m_account_reuse.py
+
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index dce0430b4..fd9d44e7b 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -2166,6 +2166,43 @@ def _booked_fill_price(r: Mapping[str, Any], limit: Decimal) -> Decimal:
+     return own
+ 
+ 
++#: LATENCY SWITCHES (default off; see the BTC5m latency-fixes report, 6 Dec 2026)
++#:
++#: ACCOUNT REUSE. Every placement read the account (open orders +
++#: positions, + balances under FOREIGN_EXPOSURE=REPORTED) afresh, so a
++#: two-leg step paid 4-6 signed reads before its second POST and queued on
++#: the shared limiter. With YES, the FIRST placement of a step reads the
++#: account and later placements of the SAME step reuse those rows while
++#: they are at most MAX_AGE_S old (default 1.0, ceiling 2.0). The rows are
++#: re-evaluated against the CURRENT ledger at every use, so our own resting
++#: and filled exposure -- including every order prepared earlier in the
++#: step -- is always exact; the cached venue cash is reduced by the
++#: notional of every order reserved since it was read. Any fill booked,
++#: cancel sent, uncertain submit or unknown account result discards the
++#: rows; a new step always reads afresh. The shared reservation, the
++#: authorization claim and every other check are untouched and unreused.
++#: Unset, not exactly YES, or an unreadable age: every placement reads.
++ACCOUNT_REUSE_ENV = "L5_BTC5M_ACCOUNT_REUSE"
++ACCOUNT_REUSE_MAX_AGE_ENV = "L5_BTC5M_ACCOUNT_REUSE_MAX_AGE_S"
++ACCOUNT_REUSE_DEFAULT_S = 1.0
++ACCOUNT_REUSE_CEILING_S = 2.0
++
++
++def account_reuse_max_age_s() -> Optional[float]:
++    if (os.environ.get(ACCOUNT_REUSE_ENV) or "").strip() != "YES":
++        return None
++    raw = (os.environ.get(ACCOUNT_REUSE_MAX_AGE_ENV) or "").strip()
++    if not raw:
++        return ACCOUNT_REUSE_DEFAULT_S
++    try:
++        v = float(raw)
++    except ValueError:
++        return None
++    if not (v == v) or v <= 0:
++        return None
++    return min(v, ACCOUNT_REUSE_CEILING_S)
++
++
+ class Btc5mExecutor:
+     """The controller's hands for one 5-minute market. See the module doc."""
+ 
+@@ -2205,6 +2242,9 @@ class Btc5mExecutor:
+         #: what happened when. Log only; it holds no credential, knows no
+         #: venue schema and cannot change a decision.
+         self.latency_hook: Optional[Callable[..., Any]] = None
++        #: ACCOUNT REUSE: this step's venue account rows, and the step count
++        self._acct_cache: Optional[Dict[str, Any]] = None
++        self._step_no = 0
+         self._load()
+ 
+     def _lh(self, event: str, **kw: Any) -> None:
+@@ -3048,7 +3088,8 @@ class Btc5mExecutor:
+                           else "quantity-cumQuantity"))
+         return out
+ 
+-    def account_exposure(self) -> Dict[str, Any]:
++    def account_exposure(self, memo: Optional[Dict[str, Any]] = None
++                         ) -> Dict[str, Any]:
+         """Dollars at risk on the whole account, every market.
+ 
+         Ours is exact: this ledger's resting notional plus filled cost.
+@@ -3076,13 +3117,20 @@ class Btc5mExecutor:
+         t = self.transport
+         if t is None:
+             return unknown("TRANSPORT_MISSING")
+-        try:
+-            open_rows, pos_rows = t.open_orders(), t.positions()
+-        except Exception as exc:                               # noqa: BLE001
+-            return unknown("ACCOUNT_READ_FAILED:%s" % type(exc).__name__)
++        if memo is not None and memo.get("rows") is not None:
++            #: ACCOUNT REUSE: venue rows read earlier in this step, judged
++            #: again below against the ledger as it is NOW
++            open_rows, pos_rows = memo["rows"]
++        else:
++            try:
++                open_rows, pos_rows = t.open_orders(), t.positions()
++            except Exception as exc:                           # noqa: BLE001
++                return unknown("ACCOUNT_READ_FAILED:%s" % type(exc).__name__)
+         if not isinstance(open_rows, (list, tuple)) or not isinstance(
+                 pos_rows, (list, tuple)):
+             return unknown("ACCOUNT_ROWS_NOT_A_LIST")
++        if memo is not None and memo.get("rows") is None:
++            memo["rows"] = (list(open_rows), list(pos_rows))
+         our_vids = {r["venue_order_id"] for r in self._ledger["orders"].values()
+                     if r.get("venue_order_id")}
+         for row in open_rows:
+@@ -3114,7 +3162,13 @@ class Btc5mExecutor:
+                 #: a readable row would be, or the same refusal as
+                 #: before. A missing, negative or self-contradictory
+                 #: answer is NOT read as zero.
+-                _looked = self._foreign_remaining(vid)
++                _fm = None if memo is None else memo.setdefault(
++                    "foreign", {})
++                _looked = (_fm[str(vid)] if _fm is not None
++                           and str(vid) in _fm
++                           else self._foreign_remaining(vid))
++                if _fm is not None and _looked.get("ok"):
++                    _fm[str(vid)] = _looked
+                 if _looked.get("ok"):
+                     left = _looked["remaining"]
+                     out.setdefault("foreign_qty_recovered", []).append(
+@@ -3165,6 +3219,7 @@ class Btc5mExecutor:
+     # --------------------------------------------------------------- poll
+ 
+     def _uncertain(self, coid: str, why: str) -> None:
++        self._acct_cache = None
+         row = self._ledger["orders"][coid]
+         row["state"], row["uncertain_reason"] = UNCERTAIN, why
+         self._halt(HALT_ORDER, "%s:%s:%s" % (HALT_ORDER, coid, why))
+@@ -3243,6 +3298,8 @@ class Btc5mExecutor:
+                      create_t=got.get("createTime"),
+                      insert_t=got.get("insertTime"))
+         if delta > 0:
++            #: a fill changes the account: rows read before it are stale
++            self._acct_cache = None
+             self._lh("fill", coid=coid, vid=vid, qty=delta,
+                      venue_t=got.get("lastTransactTime"))
+             # THE VENUE'S EXECUTION PRICE, NOT OUR LIMIT (2026-12-04, 1405z).
+@@ -3372,6 +3429,7 @@ class Btc5mExecutor:
+                or now is None
+                or (now - sent_at).total_seconds() >= CANCEL_RESEND_S)
+         if due:
++            self._acct_cache = None
+             self._lh("cancel_send", coid=coid)
+             row["cancel_requested"] = True
+             row["cancel_sent_at"] = now.isoformat() if now is not None else None
+@@ -3586,9 +3644,7 @@ class Btc5mExecutor:
+         if lanes is None or lcap is None:
+             return refuse("ACCOUNT_LANES_UNREADABLE",
+                           lanes_raw=str(os.environ.get(ACCOUNT_LANES_ENV, "")))
+-        self._lh("acct_read_start")
+-        acct = self.account_exposure()
+-        self._lh("acct_read_end", reused=False)
++        acct = self._account_for_order()
+         report["exposure"]["account"] = acct
+         if acct["unknown"]:
+             return refuse("ACCOUNT_STATE_UNKNOWN", detail=acct["unknown_reason"])
+@@ -3612,7 +3668,7 @@ class Btc5mExecutor:
+                               account_cap_usd=_s(cap), account_lanes=lanes,
+                               foreign_mode=mode,
+                               other_usd_reported=_s(acct["other_usd"]))
+-            bp = _buying_power(self.transport)
++            bp = self._buying_power_for_order()
+             report["exposure"]["buying_power_usd"] = (None if bp is None
+                                                       else _s(bp))
+             if bp is None:
+@@ -3790,6 +3846,11 @@ class Btc5mExecutor:
+         if not self._save_or_halt():
+             del self._ledger["orders"][coid]
+             return refuse("LEDGER_WRITE_FAILED")
++        if self._acct_cache is not None and \
++                self._acct_cache.get("bp") is not None:
++            #: reused venue cash must not lend this order's notional again
++            self._acct_cache["spent"] = self._acct_cache.get(
++                "spent", ZERO) + notional
+         self._lh("submit_send", coid=coid, side=side, price=_s(price),
+                  qty=_s(qty), conc=False)
+         try:
+@@ -3818,6 +3879,52 @@ class Btc5mExecutor:
+         report["placed"].append(dict(intent, venue_order_id=str(vid)))
+         return None
+ 
++    def _account_for_order(self) -> Dict[str, Any]:
++        """`account_exposure()`, or -- with ACCOUNT REUSE -- the same
++        judgement on rows this step already read, while fresh."""
++        age_max = account_reuse_max_age_s()
++        self._lh("acct_read_start")
++        if age_max is None:
++            acct = self.account_exposure()
++            self._lh("acct_read_end", reused=False)
++            return acct
++        c = self._acct_cache
++        at = self._now()
++        age = None
++        if c is not None and c.get("step") == self._step_no and \
++                at is not None and c.get("t") is not None:
++            age = (at - c["t"]).total_seconds()
++        if age is not None and 0 <= age <= age_max and \
++                c.get("rows") is not None:
++            acct = self.account_exposure(memo=c)
++            acct["reused_rows"] = {"age_s": round(age, 3),
++                                   "max_age_s": age_max}
++            if acct.get("unknown"):
++                self._acct_cache = None
++            self._lh("acct_read_end", reused=True)
++            return acct
++        c = {"step": self._step_no, "t": at, "rows": None, "spent": ZERO}
++        self._acct_cache = c
++        acct = self.account_exposure(memo=c)
++        if acct.get("unknown") or at is None:
++            self._acct_cache = None
++        self._lh("acct_read_end", reused=False)
++        return acct
++
++    def _buying_power_for_order(self) -> Optional[Decimal]:
++        """The venue's buying power; with ACCOUNT REUSE, the figure read
++        earlier in this step less every notional reserved since."""
++        c = self._acct_cache if account_reuse_max_age_s() is not None \
++            else None
++        if c is not None and c.get("bp") is not None:
++            #: cash read earlier this step, less every order SENT since
++            bp = c["bp"] - c.get("spent", ZERO)
++        else:
++            bp = _buying_power(self.transport)
++            if c is not None and bp is not None:
++                c["bp"], c["spent"] = bp, ZERO
++        return bp
++
+     # ---------------------------------------------------------------- step
+ 
+     def effective_params(self, ceiling_usd: Any = None) -> "C.Params":
+@@ -4180,6 +4287,9 @@ class Btc5mExecutor:
+              exposure_ceiling_usd: Any = None) -> Dict[str, Any]:
+         """Poll, decide, cancel, place. One pass; returns what happened."""
+         now = self._now()
++        #: a new step never reuses an earlier step's account rows
++        self._step_no += 1
++        self._acct_cache = None
+         self._lh("step_start")
+         report: Dict[str, Any] = {
+             "market": market, "action": None, "why": None, "placed": [],
+diff --git a/src/l5_btc5m_latency.py b/src/l5_btc5m_latency.py
+index 620159566..981f116b8 100644
+--- a/src/l5_btc5m_latency.py
++++ b/src/l5_btc5m_latency.py
+@@ -26,6 +26,9 @@ service entrypoint installs when the matching switch is set:
+                                 loop; the step's exact order read books the
+                                 fill. The stream never books anything.
+ 
++The executor-side switch L5_BTC5M_ACCOUNT_REUSE is read in
++`l5_btc5m_execution`.
++
+ Threading: `Waker.on_frame` runs on the AuthBook thread INSIDE the book's
+ non-reentrant lock, so it reads `book.state` directly and never calls
+ `snapshot()`; it only compares a few values and sets an Event.
+@@ -89,7 +92,8 @@ def flags() -> Dict[str, Any]:
+     """The latency switches as read now; {} when none is set, so an
+     unset build logs nothing new."""
+     keys = (LOG_ENV, WAKE_ENV, WAKE_DEBOUNCE_ENV, WAKE_MIN_TOKENS_ENV,
+-            PRIVATE_WS_ENV)
++            PRIVATE_WS_ENV, "L5_BTC5M_ACCOUNT_REUSE",
++            "L5_BTC5M_ACCOUNT_REUSE_MAX_AGE_S")
+     got = {k: os.environ.get(k) for k in keys if os.environ.get(k)}
+     if not got:
+         return {}
+diff --git a/tests/test_l5_btc5m_account_reuse.py b/tests/test_l5_btc5m_account_reuse.py
+new file mode 100644
+index 000000000..9bfd25637
+--- /dev/null
++++ b/tests/test_l5_btc5m_account_reuse.py
+@@ -0,0 +1,192 @@
++"""BTC5m account-state reuse (L5_BTC5M_ACCOUNT_REUSE), default off.
++
++Offline and deterministic; the executor, claim, reservation and ledger are
++the real ones and the venue is the scripted double of
++test_l5_btc5m_execution. Mechanism and safety invariants only: nothing here
++is evidence about the real venue's latency or about economics.
++"""
++from __future__ import annotations
++
++import datetime as dt
++import json
++import os
++import random
++import threading
++import time
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_btc5m_controller as C
++from src import l5_btc5m_execution as X
++from src import l5_btc5m_latency as LAT
++from src import l5_btc5m_runner as RUN
++from src import l5_pmus_transport as T
++from src import l5_shared_reservation as RESV
++from tests import test_l5_btc5m_execution as T5
++from tests.test_l5_btc5m_execution import (   # noqa: F401
++    MARKET, T0, Rig, armed, clean_env, place, rig, scripted)
++
++FLAGS = ("L5_BTC5M_LATENCY_LOG", "L5_BTC5M_WS_WAKE",
++         "L5_BTC5M_WS_WAKE_DEBOUNCE_S", "L5_BTC5M_WS_WAKE_MIN_TOKENS",
++         "L5_BTC5M_PRIVATE_WS", "L5_BTC5M_ACCOUNT_REUSE",
++         "L5_BTC5M_ACCOUNT_REUSE_MAX_AGE_S", "L5_BTC5M_CONCURRENT_LEGS")
++
++
++from tests.test_l5_btc5m_latency_log import (   # noqa: F401
++    FLAGS, CashVenue, CountingVenue, _no_latency_flags, _session_events,
++    account_reads, own_resv, two_legs)
++
++
++# ======================================================================
++# 2c. ACCOUNT-STATE REUSE
++# ======================================================================
++class TestAccountReuse:
++
++    def test_off_reads_the_account_for_every_order(self, armed, tmp_path,
++                                                   monkeypatch):
++        scripted(monkeypatch, *two_legs())
++        r = Rig(tmp_path, venue=CountingVenue())
++        r.step()
++        assert account_reads(r.venue) == 4          # 2 per placement
++
++    def test_on_reads_once_per_step(self, armed, tmp_path, monkeypatch):
++        monkeypatch.setenv(X.ACCOUNT_REUSE_ENV, "YES")
++        scripted(monkeypatch, *two_legs())
++        r = Rig(tmp_path, venue=CountingVenue())
++        rep = r.step()
++        assert len(rep["placed"]) == 2
++        assert account_reads(r.venue) == 2
++        assert "reused_rows" in rep["exposure"]["account"]
++        # a new step reads afresh
++        r.venue.fill("v1")
++        r.venue.fill("v2")
++        r.venue.calls.clear()
++        scripted(monkeypatch, place("UP", "0.39", "0.10"))
++        r.tick(5).step()
++        assert r.venue.calls.count("open_orders") >= 1
++
++    @pytest.mark.parametrize("raw", ["yes", "1", "ON", ""])
++    def test_only_exact_yes_turns_it_on(self, monkeypatch, raw):
++        monkeypatch.setenv(X.ACCOUNT_REUSE_ENV, raw)
++        assert X.account_reuse_max_age_s() is None
++
++    def test_age_is_bounded(self, monkeypatch):
++        monkeypatch.setenv(X.ACCOUNT_REUSE_ENV, "YES")
++        assert X.account_reuse_max_age_s() == 1.0
++        monkeypatch.setenv(X.ACCOUNT_REUSE_MAX_AGE_ENV, "30")
++        assert X.account_reuse_max_age_s() == 2.0
++        for bad in ("0", "-1", "nan", "x"):
++            monkeypatch.setenv(X.ACCOUNT_REUSE_MAX_AGE_ENV, bad)
++            assert X.account_reuse_max_age_s() is None
++
++    def test_stale_rows_are_read_again(self, armed, tmp_path, monkeypatch):
++        monkeypatch.setenv(X.ACCOUNT_REUSE_ENV, "YES")
++        monkeypatch.setenv(X.ACCOUNT_REUSE_MAX_AGE_ENV, "0.5")
++        scripted(monkeypatch, *two_legs())
++        r = Rig(tmp_path, venue=CountingVenue())
++        orig = r.venue.submit
++
++        def slow(intent):                    # the first POST takes 0.8 s
++            r.tick(0.8)
++            return orig(intent)
++        r.venue.submit = slow
++        r.step()
++        assert account_reads(r.venue) == 4
++
++    def test_a_fill_or_cancel_or_uncertain_discards_the_rows(
++            self, armed, tmp_path, monkeypatch):
++        monkeypatch.setenv(X.ACCOUNT_REUSE_ENV, "YES")
++        scripted(monkeypatch, *two_legs())
++        r = Rig(tmp_path, venue=CountingVenue())
++        r.step()
++        live = sorted(r.ex.live_orders())
++
++        def cached():
++            r.ex._acct_cache = {"step": r.ex._step_no, "t": r.ex._now(),
++                                "rows": ([], [])}
++        cached()
++        r.venue.fill("v1", "0.05")
++        r.ex.poll()
++        assert r.ex._acct_cache is None          # a fill
++        cached()
++        r.ex._cancel(live[1], r.ex._now(), [])
++        assert r.ex._acct_cache is None          # a cancel sent
++        cached()
++        r.ex._uncertain(live[0], "TEST")
++        assert r.ex._acct_cache is None          # an uncertain order
++
++    def test_foreign_order_placed_between_steps_is_seen(self, armed,
++                                                        tmp_path,
++                                                        monkeypatch):
++        monkeypatch.setenv(X.ACCOUNT_REUSE_ENV, "YES")
++        monkeypatch.setenv(X.ACCOUNT_CAP_ENV, "0.30")
++        scripted(monkeypatch, place("UP", "0.40", "0.10"))
++        r = Rig(tmp_path, venue=CountingVenue())
++        r.step()
++        r.venue.extra_open.append({"id": "OWNER1", "clientOrderId": "hand",
++                                   "remainingQuantity": "1"})
++        scripted(monkeypatch, place("DOWN", "0.40", "0.10"))
++        rep = r.tick(5).step()
++        assert [x["reason"] for x in rep["refused"]] == [
++            "ACCOUNT_EXPOSURE_CAP"]
++
++    def test_cash_check_counts_orders_sent_since_the_cached_read(
++            self, armed, tmp_path, monkeypatch):
++        monkeypatch.setenv(X.ACCOUNT_REUSE_ENV, "YES")
++        monkeypatch.setenv(X.FOREIGN_EXPOSURE_ENV, "REPORTED")
++        monkeypatch.setenv(X.ACCOUNT_LANES_ENV, "1")
++        scripted(monkeypatch, *two_legs("0.40", "0.40", "0.50"))
++        v = CashVenue()
++        v.cash = D("0.50")       # $0.20 + $0.20 of orders: 2nd is short
++        r = Rig(tmp_path, venue=v)
++        own_resv(monkeypatch, tmp_path / "r")
++        rep = r.step()
++        fresh_v = CashVenue()
++        fresh_v.cash = D("0.50")
++        monkeypatch.delenv(X.ACCOUNT_REUSE_ENV)
++        own_resv(monkeypatch, tmp_path / "f")
++        r2 = Rig(tmp_path / "f", venue=fresh_v)
++        rep2 = r2.step()
++        # reuse is never more permissive than reading afresh
++        assert [p["side"] for p in rep["placed"]] == \
++            [p["side"] for p in rep2["placed"]] == ["UP"]
++        assert "ACCOUNT_CASH_SHORT" in [x["reason"] for x in rep["refused"]]
++
++
++def test_reuse_staleness_is_bounded_to_foreign_activity_inside_one_step(
++        armed, tmp_path, monkeypatch):
++    """THE ONE DOCUMENTED RELAXATION. A foreign (non-lane) order that
++    appears BETWEEN the two placements of one step is charged by a fresh
++    read and not by reused rows; the rows are at most MAX_AGE_S old, a new
++    step always re-reads, and the account-wide shared reservation (every
++    lane) is never reused."""
++    monkeypatch.setenv(X.ACCOUNT_CAP_ENV, "0.30")
++    out = {}
++    for reuse in (False, True):
++        d = tmp_path / ("r%d" % reuse)
++        own_resv(monkeypatch, d)
++        if reuse:
++            monkeypatch.setenv(X.ACCOUNT_REUSE_ENV, "YES")
++        scripted(monkeypatch, *two_legs())
++        v = CountingVenue()
++        orig = v.submit
++
++        def sub(intent, v=v, orig=orig):
++            ack = orig(intent)
++            if not v.extra_open:
++                v.extra_open.append({"id": "OWNER", "clientOrderId": "hand",
++                                     "remainingQuantity": "0.25"})
++            return ack
++        v.submit = sub
++        r = Rig(d, venue=v)
++        out[reuse] = [p["side"] for p in r.step()["placed"]]
++        # the next step sees it either way
++        for oid in list(v.by_oid):
++            v.fill(oid)
++        scripted(monkeypatch, place("UP", "0.39", "0.05"))
++        rep = r.tick(5).step()
++        assert "ACCOUNT_EXPOSURE_CAP" in [x["reason"] for x in rep["refused"]]
++    assert out == {False: ["UP"], True: ["UP", "DOWN"]}
++
++
+-- 
+2.43.0
+
+
+From 1436f16ac012015cbee8fa6dcaedc1f3e983a691 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 05:53:34 +0000
+Subject: [PATCH 6/6] BTC5m latency 4/4: default-off concurrent submission of
+ independent legs; thread-safe shared limiter
+
+L5_BTC5M_CONCURRENT_LEGS=YES, effective only when the entrypoint installs
+the parallel sender and a read-only limiter peek. A decision whose PLACE
+orders are maker BUYs on DIFFERENT sides (both opening legs; never a
+taker, recovery or same-side pair) is placed in two phases:
+1. every order passes every check, takes its single-use claim and its
+   shared account-wide reservation, and its NEW ledger row is fsynced --
+   all before any venue call, in decision order (reservations include the
+   in-flight orders; venue cash is reduced by reserved-but-unsent
+   notional);
+2. the submits leave together only if the shared limiter holds a token
+   for every write (preview + POST per order); otherwise one by one.
+Acks are booked in decision order on the main thread. A submit that
+raises or returns no id is UNCERTAIN and halts new orders exactly as
+before; its sibling is booked LIVE and reconciled by exact id. An order
+prepared but not sent because an earlier sequential send halted the
+ledger is closed as never sent (state CANCELLED, not_sent_reason).
+_place is split into _place_prepare/_place_send with the same checks in
+the same order; with the switch off the path is the old one (byte
+parity tests). RateLimiter's read-modify-write is now serialised under a
+lock so concurrent writes can never pay out more tokens than it holds;
+single-threaded arithmetic is unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_btc5m_execution.py              | 212 ++++++++++++++++++--
+ src/l5_btc5m_latency.py                |  32 ++-
+ src/l5_btc5m_runner.py                 |   6 +-
+ src/l5_pmus_transport.py               |  19 ++
+ tests/test_l5_btc5m_concurrent_legs.py | 259 +++++++++++++++++++++++++
+ 5 files changed, 506 insertions(+), 22 deletions(-)
+ create mode 100644 tests/test_l5_btc5m_concurrent_legs.py
+
+diff --git a/src/l5_btc5m_execution.py b/src/l5_btc5m_execution.py
+index fd9d44e7b..123192293 100644
+--- a/src/l5_btc5m_execution.py
++++ b/src/l5_btc5m_execution.py
+@@ -2186,6 +2186,20 @@ ACCOUNT_REUSE_ENV = "L5_BTC5M_ACCOUNT_REUSE"
+ ACCOUNT_REUSE_MAX_AGE_ENV = "L5_BTC5M_ACCOUNT_REUSE_MAX_AGE_S"
+ ACCOUNT_REUSE_DEFAULT_S = 1.0
+ ACCOUNT_REUSE_CEILING_S = 2.0
++#: CONCURRENT LEGS. With YES, and only when the entrypoint has installed a
++#: parallel sender and a limiter peek, a decision whose PLACE orders are
++#: independent maker BUYs on DIFFERENT sides (both opening legs) is placed
++#: in two phases: every order passes every check, takes its claim and its
++#: shared reservation and is written to the ledger FIRST, in decision
++#: order; then the submits go out together, and only if the shared limiter
++#: holds a token for every write they make (2 per order: preview + POST).
++#: Otherwise they go out one by one. Acks are booked in decision order on
++#: this thread. A submit that raises or returns no id is UNCERTAIN and
++#: halts new orders exactly as before (fail closed); its sibling's ack is
++#: booked and reconciled by exact id. An order prepared but not sent
++#: because an earlier send halted the ledger is closed as never sent.
++CONCURRENT_LEGS_ENV = "L5_BTC5M_CONCURRENT_LEGS"
++WRITES_PER_SUBMIT = 2
+ 
+ 
+ def account_reuse_max_age_s() -> Optional[float]:
+@@ -2203,6 +2217,10 @@ def account_reuse_max_age_s() -> Optional[float]:
+     return min(v, ACCOUNT_REUSE_CEILING_S)
+ 
+ 
++def concurrent_legs_on() -> bool:
++    return (os.environ.get(CONCURRENT_LEGS_ENV) or "").strip() == "YES"
++
++
+ class Btc5mExecutor:
+     """The controller's hands for one 5-minute market. See the module doc."""
+ 
+@@ -2237,14 +2255,17 @@ class Btc5mExecutor:
+         #: rows restated at load from recorded venue prices (see
+         #: `_restate_fill_costs_from_venue`); reported, never re-applied
+         self.fill_cost_restatements: List[Dict[str, Any]] = []
+-        #: LATENCY LOG HOOK (L5_BTC5M_LATENCY_LOG), None unless the
+-        #: entrypoint installs one: `latency_hook(event, **fields)` is told
+-        #: what happened when. Log only; it holds no credential, knows no
+-        #: venue schema and cannot change a decision.
++        #: LATENCY PLUMBING, all None unless the entrypoint installs it:
++        #: `latency_hook(event, **fields)` is told what happened when (log
++        #: only); `parallel_submit(fn, items)` runs submits together;
++        #: `limiter_tokens()` peeks the shared limiter. None of the three
++        #: holds a credential or knows a venue schema.
+         self.latency_hook: Optional[Callable[..., Any]] = None
+-        #: ACCOUNT REUSE: this step's venue account rows, and the step count
++        self.parallel_submit: Optional[Callable[..., Any]] = None
++        self.limiter_tokens: Optional[Callable[[], Any]] = None
+         self._acct_cache: Optional[Dict[str, Any]] = None
+         self._step_no = 0
++        self._prepared_unsent: Decimal = ZERO
+         self._load()
+ 
+     def _lh(self, event: str, **kw: Any) -> None:
+@@ -3485,8 +3506,20 @@ class Btc5mExecutor:
+             return "QTY_OFF_GRID"
+         return None
+ 
++    def _place_prepare(self, market: str, order: Mapping[str, Any],
++                       now: Optional[dt.datetime], report: Dict[str, Any]
++                       ) -> Optional[Dict[str, Any]]:
++        """`_place` without the venue call: every check, the claim, the
++        shared reservation and the durable NEW ledger row. Returns what to
++        send, or None when refused (already reported)."""
++        return self._place(market, order, now, report, send=False)
++
+     def _place(self, market: str, order: Mapping[str, Any],
+-               now: Optional[dt.datetime], report: Dict[str, Any]) -> None:
++               now: Optional[dt.datetime], report: Dict[str, Any],
++               send: bool = True) -> Any:
++        """Check, claim, reserve and record ONE order, then send it
++        (`send=False`: stop after the durable NEW row and return what to
++        send -- the concurrent-legs path sends it later)."""
+         def refuse(why: str, **more: Any) -> None:
+             report["refused"].append(dict(more, order=dict(order), reason=why))
+ 
+@@ -3846,23 +3879,37 @@ class Btc5mExecutor:
+         if not self._save_or_halt():
+             del self._ledger["orders"][coid]
+             return refuse("LEDGER_WRITE_FAILED")
+-        if self._acct_cache is not None and \
+-                self._acct_cache.get("bp") is not None:
+-            #: reused venue cash must not lend this order's notional again
+-            self._acct_cache["spent"] = self._acct_cache.get(
+-                "spent", ZERO) + notional
+-        self._lh("submit_send", coid=coid, side=side, price=_s(price),
+-                 qty=_s(qty), conc=False)
+-        try:
+-            ack = self.transport.submit(dict(intent))
+-        except Exception as exc:                               # noqa: BLE001
+-            self._lh("submit_end", coid=coid, ok=False)
++        #: RESERVED BEFORE SEND: until its submit is made, this order's
++        #: notional is subtracted from any venue cash read for a later
++        #: order of the same step (the venue cannot have deducted it yet)
++        self._prepared_unsent += notional
++        prep = {"coid": coid, "intent": intent, "order": dict(order),
++                "notional": notional}
++        if not send:
++            return prep
++        return self._place_send(prep, report)
++
++    def _place_send(self, prep: Mapping[str, Any], report: Dict[str, Any],
++                    outcome: Any = None) -> None:
++        """Send one prepared order (or book the outcome of a send already
++        made by the parallel sender) exactly as `_place` always did."""
++        coid, intent, order = prep["coid"], prep["intent"], prep["order"]
++
++        def refuse(why: str, **more: Any) -> None:
++            report["refused"].append(dict(more, order=dict(order), reason=why))
++
++        if outcome is None:
++            outcome = self._submit_one(prep)
++        self._sent_now(prep)
++        kind, got = outcome
++        if kind != "ok":
++            exc = got
+             # sent or not, we cannot tell. Never sent again.
+             self._uncertain(coid, "SUBMIT_RAISED:%s" % type(exc).__name__)
+             self._save_or_halt()
+             return refuse("SUBMIT_UNCERTAIN", client_order_id=coid,
+                           detail=type(exc).__name__)
+-        self._lh("submit_end", coid=coid, ok=True)
++        ack = got
+         vid = None
+         if isinstance(ack, Mapping):
+             vid = _first(ack, ("order_id", "id", "orderId"))
+@@ -3879,6 +3926,21 @@ class Btc5mExecutor:
+         report["placed"].append(dict(intent, venue_order_id=str(vid)))
+         return None
+ 
++    def _submit_one(self, prep: Mapping[str, Any], conc: bool = False
++                    ) -> Tuple[str, Any]:
++        """The venue call alone: ("ok", ack) or ("raised", exception).
++        Touches no ledger state, so it may run on a sender thread."""
++        coid, intent = prep["coid"], prep["intent"]
++        self._lh("submit_send", coid=coid, side=intent.get("side"),
++                 price=intent.get("price"), qty=intent.get("qty"), conc=conc)
++        try:
++            ack = self.transport.submit(dict(intent))
++        except Exception as exc:                               # noqa: BLE001
++            self._lh("submit_end", coid=coid, ok=False)
++            return ("raised", exc)
++        self._lh("submit_end", coid=coid, ok=True)
++        return ("ok", ack)
++
+     def _account_for_order(self) -> Dict[str, Any]:
+         """`account_exposure()`, or -- with ACCOUNT REUSE -- the same
+         judgement on rows this step already read, while fresh."""
+@@ -3923,8 +3985,115 @@ class Btc5mExecutor:
+             bp = _buying_power(self.transport)
+             if c is not None and bp is not None:
+                 c["bp"], c["spent"] = bp, ZERO
++        if bp is not None and self._prepared_unsent:
++            #: and less every order of this step reserved but not yet sent
++            bp = bp - self._prepared_unsent
+         return bp
+ 
++    def _sent_now(self, prep: Mapping[str, Any]) -> None:
++        """Move a prepared order's notional from 'reserved, unsent' to
++        'sent since the cached cash read'."""
++        n = prep.get("notional") or ZERO
++        self._prepared_unsent = max(ZERO, self._prepared_unsent - n)
++        if self._acct_cache is not None and \
++                self._acct_cache.get("bp") is not None:
++            self._acct_cache["spent"] = self._acct_cache.get(
++                "spent", ZERO) + n
++
++    def _tokens(self) -> Optional[float]:
++        fn = self.limiter_tokens
++        if fn is None:
++            return None
++        try:
++            v = fn()
++            return float(v) if v is not None else None
++        except Exception:                                  # noqa: BLE001
++            return None
++
++    def _concurrent_eligible(self, todo: List[Mapping[str, Any]]) -> bool:
++        """Independent opening-style legs: >= 2 maker BUYs, one per side."""
++        if not concurrent_legs_on() or self.parallel_submit is None:
++            return False
++        places = [o for o in todo if o.get("op") == "PLACE"]
++        if len(places) < 2:
++            return False
++        sides = [o.get("side") for o in places]
++        if len(set(sides)) != len(sides):
++            return False
++        return all(o.get("post_only") is True and o.get("intent") == "BUY"
++                   and str(o.get("reason")) not in TAKER_COMPLETION_REASONS
++                   and str(o.get("reason")) != C.RECOVERY_REASON
++                   for o in places)
++
++    def _place_together(self, market: str, places: List[Mapping[str, Any]],
++                        now: Optional[dt.datetime],
++                        report: Dict[str, Any]) -> None:
++        """Prepare every leg (checks, claim, reservation, ledger row) in
++        decision order, then send them together when the limiter can pay
++        for every write; book every ack in decision order."""
++        preps = []
++        for op in places:
++            p = self._place_prepare(market, op, now, report)
++            if p is not None:
++                preps.append(p)
++        if not preps:
++            return
++        tk = self._tokens()
++        together = (len(preps) >= 2 and tk is not None
++                    and tk >= WRITES_PER_SUBMIT * len(preps)
++                    and not self.halted_reason)
++        if together:
++            outs = self.parallel_submit(
++                lambda p: self._submit_one(p, conc=True), preps)
++            report["concurrent_legs"] = {"sent_together": len(preps),
++                                         "tokens_before": round(tk, 3)}
++        else:
++            outs = [None] * len(preps)
++            report["concurrent_legs"] = {
++                "sent_together": 0, "tokens_before": (
++                    None if tk is None else round(tk, 3)),
++                "why": ("ONE_LEG" if len(preps) < 2 else
++                        "LIMITER_TOKENS" if tk is None
++                        or tk < WRITES_PER_SUBMIT * len(preps)
++                        else "HALTED")}
++        for p, oc in zip(preps, outs):
++            if oc is None and self.halted_reason:
++                #: an earlier send left an order UNCERTAIN: this one was
++                #: never sent, and the ledger says exactly that
++                self._never_sent(p, report, self.halted_reason)
++                continue
++            if oc is not None:
++                oc = self._unwrap_parallel(oc)
++            self._place_send(p, report, oc)
++
++    @staticmethod
++    def _unwrap_parallel(oc: Any) -> Tuple[str, Any]:
++        """The sender returns ("ok", <_submit_one result>) per item, or
++        ("raised", exc) if running it failed. Anything unreadable is an
++        UNCERTAIN submit: sent or not, we cannot tell."""
++        if isinstance(oc, tuple) and len(oc) == 2:
++            if oc[0] == "raised" and isinstance(oc[1], BaseException):
++                return ("raised", oc[1])
++            inner = oc[1]
++            if oc[0] == "ok" and isinstance(inner, tuple) and \
++                    len(inner) == 2 and inner[0] in ("ok", "raised"):
++                return inner
++        return ("raised", RuntimeError("PARALLEL_OUTCOME_UNREADABLE"))
++
++    def _never_sent(self, prep: Mapping[str, Any], report: Dict[str, Any],
++                    why: str) -> None:
++        row = self._ledger["orders"].get(prep["coid"])
++        self._prepared_unsent = max(
++            ZERO, self._prepared_unsent - (prep.get("notional") or ZERO))
++        if row is not None and row.get("state") == NEW and \
++                not row.get("venue_order_id"):
++            row["state"] = CANCELLED
++            row["not_sent_reason"] = str(why)[:200]
++            self._save_or_halt()
++        report["refused"].append({"order": dict(prep["order"]),
++                                  "reason": "NOT_SENT_LEDGER_HALTED",
++                                  "client_order_id": prep["coid"]})
++
+     # ---------------------------------------------------------------- step
+ 
+     def effective_params(self, ceiling_usd: Any = None) -> "C.Params":
+@@ -4290,6 +4459,7 @@ class Btc5mExecutor:
+         #: a new step never reuses an earlier step's account rows
+         self._step_no += 1
+         self._acct_cache = None
++        self._prepared_unsent = ZERO
+         self._lh("step_start")
+         report: Dict[str, Any] = {
+             "market": market, "action": None, "why": None, "placed": [],
+@@ -4530,6 +4700,12 @@ class Btc5mExecutor:
+         self._lh("cancels_end")
+         # 4. places. A fill found while cancelling changed the inventory the
+         #    decision was made on, so that decision's orders are not sent.
++        if not raced and self._concurrent_eligible(todo):
++            self._place_together(
++                market, [o for o in todo if o.get("op") == "PLACE"], now,
++                report)
++            self._lh("places_end")
++            return done()
+         for op in (o for o in todo if o.get("op") == "PLACE"):
+             if raced:
+                 report["refused"].append({
+diff --git a/src/l5_btc5m_latency.py b/src/l5_btc5m_latency.py
+index 981f116b8..5af833090 100644
+--- a/src/l5_btc5m_latency.py
++++ b/src/l5_btc5m_latency.py
+@@ -26,8 +26,9 @@ service entrypoint installs when the matching switch is set:
+                                 loop; the step's exact order read books the
+                                 fill. The stream never books anything.
+ 
+-The executor-side switch L5_BTC5M_ACCOUNT_REUSE is read in
+-`l5_btc5m_execution`.
++The executor-side switches (L5_BTC5M_ACCOUNT_REUSE, L5_BTC5M_CONCURRENT_LEGS)
++are read in `l5_btc5m_execution`; this module only supplies the parallel
++sender and the limiter peek the entrypoint hands to the executor.
+ 
+ Threading: `Waker.on_frame` runs on the AuthBook thread INSIDE the book's
+ non-reentrant lock, so it reads `book.state` directly and never calls
+@@ -93,7 +94,7 @@ def flags() -> Dict[str, Any]:
+     unset build logs nothing new."""
+     keys = (LOG_ENV, WAKE_ENV, WAKE_DEBOUNCE_ENV, WAKE_MIN_TOKENS_ENV,
+             PRIVATE_WS_ENV, "L5_BTC5M_ACCOUNT_REUSE",
+-            "L5_BTC5M_ACCOUNT_REUSE_MAX_AGE_S")
++            "L5_BTC5M_ACCOUNT_REUSE_MAX_AGE_S", "L5_BTC5M_CONCURRENT_LEGS")
+     got = {k: os.environ.get(k) for k in keys if os.environ.get(k)}
+     if not got:
+         return {}
+@@ -427,6 +428,31 @@ def frame_age(book: Any, slug: str, tr: Optional[Trace]) -> None:
+         tr.frame = {"error": type(exc).__name__}
+ 
+ 
++# ---------------------------------------------------------- parallel send
++def parallel_map(fn: Callable[[Any], Any], items: Iterable[Any]
++                 ) -> List[Any]:
++    """Run fn(item) concurrently, one thread per item; returns, in item
++    order, ("ok", result) or ("raised", exception). Waits for every one:
++    nothing is abandoned in flight."""
++    items = list(items)
++    out: List[Any] = [None] * len(items)
++
++    def run(i: int, it: Any) -> None:
++        try:
++            out[i] = ("ok", fn(it))
++        except BaseException as exc:                     # noqa: BLE001
++            out[i] = ("raised", exc)
++
++    ths = [threading.Thread(target=run, args=(i, it), daemon=True,
++                            name="btc5m-leg-%d" % i)
++           for i, it in enumerate(items)]
++    for th in ths:
++        th.start()
++    for th in ths:
++        th.join()
++    return out
++
++
+ # ------------------------------------------------------------------ wake
+ class Waker:
+     """Wake source for the trade loop. Thread-safe; every producer only
+diff --git a/src/l5_btc5m_runner.py b/src/l5_btc5m_runner.py
+index c49a4852b..a7a96378a 100644
+--- a/src/l5_btc5m_runner.py
++++ b/src/l5_btc5m_runner.py
+@@ -3599,12 +3599,16 @@ def main() -> int:            # pragma: no cover - the service entrypoint
+                                     "why": type(exc).__name__})
+ 
+     #: LATENCY PLUMBING, every piece default off (src/l5_btc5m_latency.py).
+-    #: LOG: timing observers only. WS WAKE: the AuthBook frame
++    #: LOG: timing observers only. CONCURRENT LEGS: the parallel sender and
++    #: a read-only peek of the shared limiter. WS WAKE: the AuthBook frame
+     #: observer (feed thread, inside the book lock: it only sets an Event).
+     #: PRIVATE WS: the read-only order stream; its events wake the loop and
+     #: never book anything.
+     if LAT.log_on():
+         ex.latency_hook = LAT.executor_hook
++    if X.concurrent_legs_on():
++        ex.parallel_submit = LAT.parallel_map
++        ex.limiter_tokens = lambda: LAT.limiter_peek(T.shared_limiter())
+     waker = None
+     if LAT.wake_mode() is not None:
+         waker = LAT.Waker(LAT.wake_mode())
+diff --git a/src/l5_pmus_transport.py b/src/l5_pmus_transport.py
+index b640d91e7..edd2f236c 100644
+--- a/src/l5_pmus_transport.py
++++ b/src/l5_pmus_transport.py
+@@ -35,6 +35,7 @@ import json
+ import os
+ import re
+ import time
++import threading
+ from decimal import Decimal as D
+ from typing import Any, Dict, List, Mapping, Optional, Sequence
+ 
+@@ -127,6 +128,12 @@ class RateLimiter:
+         self._sleep = sleep_fn or time.sleep
+         self.tokens = float(burst)
+         self.last_t = self._now()
++        #: ONE BUCKET, MANY THREADS. Concurrent leg submission
++        #: (L5_BTC5M_CONCURRENT_LEGS) can call `before` from two threads at
++        #: once; the bucket's read-modify-write is serialised so it can
++        #: never pay out more than it holds. Single-threaded callers see
++        #: exactly the old arithmetic.
++        self._lock = threading.RLock()
+         self.cool_until = 0.0
+         self.consecutive_429 = 0
+         self.first_429_t: Optional[float] = None
+@@ -154,6 +161,10 @@ class RateLimiter:
+ 
+     def before(self, *, write: bool) -> None:
+         """Called before a request leaves. Raises inside the cool-off."""
++        with self._lock:
++            return self._before(write=write)
++
++    def _before(self, *, write: bool) -> None:
+         now = self._now()
+         self.counts["demanded"] += 1
+         if now < self.cool_until:
+@@ -178,6 +189,10 @@ class RateLimiter:
+         self.counts["requests"] += 1
+ 
+     def on_success(self) -> None:
++        with self._lock:
++            return self._on_success()
++
++    def _on_success(self) -> None:
+         if self.consecutive_429:
+             self.counts["recoveries"] += 1
+             if self.first_429_t is not None:
+@@ -190,6 +205,10 @@ class RateLimiter:
+         self.cool_until = 0.0
+ 
+     def on_429(self) -> float:
++        with self._lock:
++            return self._on_429()
++
++    def _on_429(self) -> float:
+         if self.first_429_t is None:
+             self.first_429_t = self._now()
+         self.consecutive_429 += 1
+diff --git a/tests/test_l5_btc5m_concurrent_legs.py b/tests/test_l5_btc5m_concurrent_legs.py
+new file mode 100644
+index 000000000..df4b918cb
+--- /dev/null
++++ b/tests/test_l5_btc5m_concurrent_legs.py
+@@ -0,0 +1,259 @@
++"""BTC5m concurrent leg submission (L5_BTC5M_CONCURRENT_LEGS) and the safety
++properties of reuse + concurrency, default off.
++
++Offline and deterministic; the executor, claim, reservation and ledger are
++the real ones and the venue is the scripted double of
++test_l5_btc5m_execution. Mechanism and safety invariants only: nothing here
++is evidence about the real venue's latency or about economics.
++"""
++from __future__ import annotations
++
++import datetime as dt
++import json
++import os
++import random
++import threading
++import time
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_btc5m_controller as C
++from src import l5_btc5m_execution as X
++from src import l5_btc5m_latency as LAT
++from src import l5_btc5m_runner as RUN
++from src import l5_pmus_transport as T
++from src import l5_shared_reservation as RESV
++from tests import test_l5_btc5m_execution as T5
++from tests.test_l5_btc5m_execution import (   # noqa: F401
++    MARKET, T0, Rig, armed, clean_env, place, rig, scripted)
++
++FLAGS = ("L5_BTC5M_LATENCY_LOG", "L5_BTC5M_WS_WAKE",
++         "L5_BTC5M_WS_WAKE_DEBOUNCE_S", "L5_BTC5M_WS_WAKE_MIN_TOKENS",
++         "L5_BTC5M_PRIVATE_WS", "L5_BTC5M_ACCOUNT_REUSE",
++         "L5_BTC5M_ACCOUNT_REUSE_MAX_AGE_S", "L5_BTC5M_CONCURRENT_LEGS")
++
++
++from tests.test_l5_btc5m_latency_log import (   # noqa: F401
++    FLAGS, CashVenue, CountingVenue, _no_latency_flags, _session_events,
++    account_reads, own_resv, two_legs)
++
++
++# ======================================================================
++# 2d. CONCURRENT LEGS
++# ======================================================================
++def conc_rig(tmp_path, monkeypatch, tokens=4.0, venue=None):
++    monkeypatch.setenv(X.CONCURRENT_LEGS_ENV, "YES")
++    r = Rig(tmp_path, venue=venue or CountingVenue())
++    r.ex.parallel_submit = LAT.parallel_map
++    r.ex.limiter_tokens = lambda: tokens
++    return r
++
++
++class TestConcurrentLegs:
++
++    def test_off_without_the_sender_or_the_flag(self, armed, tmp_path,
++                                                 monkeypatch):
++        scripted(monkeypatch, *two_legs())
++        monkeypatch.setenv(X.CONCURRENT_LEGS_ENV, "YES")
++        r = Rig(tmp_path, venue=CountingVenue())        # no sender
++        rep = r.step()
++        assert "concurrent_legs" not in rep and len(rep["placed"]) == 2
++
++    def test_both_legs_go_together_after_both_are_recorded(
++            self, armed, tmp_path, monkeypatch):
++        scripted(monkeypatch, *two_legs())
++        v = CountingVenue()
++        v.submit_delay = 0.05
++        r = conc_rig(tmp_path, monkeypatch, venue=v)
++        seen = []
++
++        def before(intent):
++            disk = r.disk()
++            seen.append(sorted(c for c, row in disk["orders"].items()))
++        v.before_submit = before
++        rep = r.step()
++        assert rep["concurrent_legs"]["sent_together"] == 2
++        assert v.max_in_flight == 2
++        # each submit saw BOTH ledger rows already on disk
++        assert all(len(s) == 2 for s in seen)
++        assert [p["side"] for p in rep["placed"]] == ["UP", "DOWN"]
++        assert all(r_["state"] == X.LIVE for r_ in r.disk()["orders"]
++                   .values())
++
++    def test_not_enough_limiter_tokens_sends_one_by_one(self, armed,
++                                                        tmp_path,
++                                                        monkeypatch):
++        scripted(monkeypatch, *two_legs())
++        r = conc_rig(tmp_path, monkeypatch, tokens=3.0)
++        rep = r.step()
++        assert rep["concurrent_legs"] == {"sent_together": 0,
++                                          "tokens_before": 3.0,
++                                          "why": "LIMITER_TOKENS"}
++        assert len(rep["placed"]) == 2 and r.venue.max_in_flight == 1
++
++    def test_unreadable_limiter_sends_one_by_one(self, armed, tmp_path,
++                                                 monkeypatch):
++        scripted(monkeypatch, *two_legs())
++        r = conc_rig(tmp_path, monkeypatch, tokens=None)
++        rep = r.step()
++        assert rep["concurrent_legs"]["sent_together"] == 0
++
++    def test_same_side_legs_are_never_concurrent(self, armed, tmp_path,
++                                                 monkeypatch):
++        scripted(monkeypatch, place("UP", "0.40", "0.10"),
++                 place("UP", "0.39", "0.10"))
++        r = conc_rig(tmp_path, monkeypatch)
++        rep = r.step()
++        assert "concurrent_legs" not in rep
++
++    def test_a_taker_leg_is_never_concurrent(self, armed, tmp_path,
++                                             monkeypatch):
++        scripted(monkeypatch, place("UP", "0.40", "0.10"),
++                 place("DOWN", "0.40", "0.10", post_only=False))
++        r = conc_rig(tmp_path, monkeypatch)
++        rep = r.step()
++        assert "concurrent_legs" not in rep
++
++    def test_one_leg_raising_fails_closed_and_the_other_is_booked(
++            self, armed, tmp_path, monkeypatch):
++        scripted(monkeypatch, *two_legs())
++        v = CountingVenue()
++        orig = v.submit
++
++        def flaky(intent):
++            if intent["side"] == "DOWN":
++                raise ConnectionError("timed out")
++            return orig(intent)
++        v.submit = flaky
++        r = conc_rig(tmp_path, monkeypatch, venue=v)
++        rep = r.step()
++        assert [p["side"] for p in rep["placed"]] == ["UP"]
++        assert "SUBMIT_UNCERTAIN" in [x["reason"] for x in rep["refused"]]
++        states = sorted(r_["state"] for r_ in r.disk()["orders"].values())
++        assert states == sorted([X.LIVE, X.UNCERTAIN])
++        assert r.ex.halted_reason and "SUBMIT_RAISED" in r.ex.halted_reason
++        # nothing new is sent while the ledger is halted
++        n = len(v.sent)
++        r.tick(5).step()
++        assert len(v.sent) == n
++
++    def test_sequential_fallback_after_a_halt_closes_the_unsent_leg(
++            self, armed, tmp_path, monkeypatch):
++        scripted(monkeypatch, *two_legs())
++        v = CountingVenue()
++        v.submit_error = ConnectionError("timed out")
++        r = conc_rig(tmp_path, monkeypatch, tokens=1.0, venue=v)
++        rep = r.step()
++        reasons = [x["reason"] for x in rep["refused"]]
++        assert reasons == ["SUBMIT_UNCERTAIN", "NOT_SENT_LEDGER_HALTED"]
++        rows = sorted((r_["side"], r_["state"])
++                      for r_ in r.disk()["orders"].values())
++        assert rows == [("DOWN", X.CANCELLED), ("UP", X.UNCERTAIN)]
++
++    def test_limiter_is_thread_safe(self):
++        lim = T.RateLimiter(rps=0.0001, burst=4)
++        ths = [threading.Thread(target=lambda: lim.before(write=True))
++               for _ in range(16)]
++        for th in ths:
++            th.start()
++        for th in ths:
++            th.join()
++        assert lim.counts["requests"] == 16 and lim.tokens == 0.0
++
++
++# ======================================================================
++# 3. SAFETY PROPERTIES: reuse and concurrency never exceed a cap
++# ======================================================================
++def _scenario(seed):
++    rng = random.Random(seed)
++    steps = []
++    for _ in range(rng.randint(2, 6)):
++        legs = []
++        for side in rng.sample(["UP", "DOWN"], rng.randint(1, 2)):
++            legs.append(place(side, "%.2f" % (rng.randint(20, 60) / 100),
++                              "%.2f" % (rng.randint(5, 40) / 100)))
++        fills = [rng.random() < 0.5 for _ in range(4)]
++        foreign = rng.random() < 0.3
++        steps.append((legs, fills, foreign))
++    return steps, D(rng.choice(["0.30", "0.45", "0.60", "1.00"]))
++
++
++def _run(tmp_path, monkeypatch, seed, *, reuse, conc):
++    for k in (X.ACCOUNT_REUSE_ENV, X.CONCURRENT_LEGS_ENV):
++        monkeypatch.delenv(k, raising=False)
++    if reuse:
++        monkeypatch.setenv(X.ACCOUNT_REUSE_ENV, "YES")
++    steps, cap = _scenario(seed)
++    monkeypatch.setenv(X.ACCOUNT_CAP_ENV, str(cap))
++    d = tmp_path / ("s%d_%d%d" % (seed, reuse, conc))
++    own_resv(monkeypatch, d)
++    v = CountingVenue()
++    r = Rig(d, venue=v)
++    if conc:
++        monkeypatch.setenv(X.CONCURRENT_LEGS_ENV, "YES")
++        r.ex.parallel_submit = LAT.parallel_map
++        r.ex.limiter_tokens = lambda: 4.0
++    out = []
++    worst = []
++    for k, (legs, fills, foreign) in enumerate(steps):
++        if foreign:
++            v.extra_open.append({"id": "F%d" % k, "clientOrderId": "x",
++                                 "remainingQuantity": "0.05"})
++        scripted(monkeypatch, *legs)
++        rep = r.step(t=5.0 + 5 * k)
++        out.append(sorted((p["side"], p["price"], p["qty"])
++                          for p in rep["placed"]))
++        # every in-flight order fills, in any order: the worst case. A
++        # resting buy can cost at most its notional, which is already
++        # counted, so no fill sequence can raise exposure past what the
++        # placement checks admitted.
++        own = r.ex._own_exposure()
++        other = sum(D(str(x["remainingQuantity"])) for x in v.extra_open)
++        worst.append((own["resting"] + own["filled"],
++                      X.FOREIGN_USD_PER_CONTRACT * other, cap,
++                      bool(rep["placed"])))
++        for oid, f in zip(sorted(v.by_oid), fills):
++            if f and oid not in v.full and oid not in v.retired:
++                v.fill(oid)
++        r.tick(5)
++    agg = RESV.aggregate()
++    return out, worst, agg
++
++
++@pytest.mark.parametrize("seed", range(40))
++def test_reuse_and_concurrency_are_never_more_permissive(
++        armed, tmp_path, monkeypatch, seed):
++    base, worst_b, _ = _run(tmp_path, monkeypatch, seed, reuse=False,
++                            conc=False)
++    for reuse, conc in ((True, False), (False, True), (True, True)):
++        got, worst, agg = _run(tmp_path, monkeypatch, seed, reuse=reuse,
++                               conc=conc)
++        # identical decisions when nothing foreign changes inside a step
++        assert got == base, (reuse, conc)
++        for own, other, cap, placed in worst:
++            assert own <= cap
++            if placed:
++                assert own + other <= cap
++        assert agg.get("ok") is not False
++
++
++def test_flags_off_step_report_is_byte_identical_to_the_old_path(
++        armed, tmp_path, monkeypatch):
++    """With every switch unset the executor never consults the new
++    plumbing: a run with hooks installed but flags off produces the same
++    submissions and reports as one without."""
++    reps = []
++    for d, install in (("a", False), ("b", True)):
++        scripted(monkeypatch, *two_legs())
++        own_resv(monkeypatch, tmp_path / d)
++        r = Rig(tmp_path / d, venue=CountingVenue())
++        if install:
++            r.ex.parallel_submit = LAT.parallel_map
++            r.ex.limiter_tokens = lambda: 4.0
++        rep = r.step()
++        reps.append((json.dumps(rep, sort_keys=True, default=str),
++                     [c for c in r.venue.calls]))
++    assert reps[0] == reps[1]
++
++
+-- 
+2.43.0
+
