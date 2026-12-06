@@ -131,6 +131,23 @@ def parse_venue_time(v: Any) -> Optional[float]:
     return d.timestamp()
 
 
+
+def book_invalid(s: Optional[Dict[str, Any]]) -> Optional[str]:
+    """THE one validity rule for a top of book, shared by readiness and by
+    snapshot() (which every execution path reads). None when usable."""
+    if not s or (s.get("bid") is None and s.get("ask") is None):
+        return "NO_BOOK"
+    if s.get("bid") is None or s.get("ask") is None:
+        return "ONE_SIDED"
+    try:
+        from decimal import Decimal
+        if Decimal(str(s["ask"])) <= Decimal(str(s["bid"])):
+            return "LOCKED_OR_CROSSED"
+    except Exception:
+        return "UNPARSEABLE"
+    return None
+
+
 class AuthBook:
     """Live authenticated book for the BTC15m windows, on a daemon thread."""
 
@@ -291,6 +308,15 @@ class AuthBook:
                 if slug not in self.first_trade and s.get("trades"):
                     self.first_trade[slug] = s["trades"][0]["t"]
 
+    def drop_books(self) -> None:
+        """A new connection starts from the venue's fresh full snapshot:
+        a top of book from the previous socket is never served across a
+        reconnect. Trades, counters and first-seen marks are kept."""
+        with self.lock:
+            for st in self.state.values():
+                for k in ("bid", "bid_qty", "ask", "ask_qty", "transact_time"):
+                    st[k] = None
+
     # ------------------------------------------------------------ reads
     def snapshot(self, slug: str) -> Optional[Dict[str, Any]]:
         """The authenticated top of book NOW, in the frozen rule's shape.
@@ -305,7 +331,7 @@ class AuthBook:
             s = self.state.get(slug)
             if not self.connected or not s:
                 return None
-            if s.get("bid") is None or s.get("ask") is None:
+            if book_invalid(s) is not None:
                 return None
             hist = s.get("bbo_history") or []
             return {"bid": s["bid"], "ask": s["ask"],
@@ -534,8 +560,9 @@ class AuthBook:
         if out["bid"] is None and out["ask"] is None:
             return no("NO_BOOK_FRAMES" if not out["pre_book_frames"]
                       else "NO_BOOK_YET")
-        if out["bid"] is None or out["ask"] is None:
-            return no("ONE_SIDED")
+        bad = book_invalid(out)
+        if bad is not None:
+            return no(bad)
         if out["frame_age_s"] is None or out["frame_age_s"] > max_age_s:
             return no("STALE")
         st = out["market_state"]
@@ -625,6 +652,7 @@ class AuthBook:
                     self.connected = True
                     self.connects += 1
                     self.subscribed = []
+                    self.drop_books()
                     backoff = 1.0
                     await self._subscribe(ws, self.slugs_fn(self.clock(),
                                                             self.lead_s))

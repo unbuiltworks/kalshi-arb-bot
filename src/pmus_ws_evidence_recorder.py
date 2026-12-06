@@ -205,7 +205,9 @@ def _walk_market_events(msg: Any, out: list, slug_hint: str = "") -> None:
                     "best_bid": msg.get("bestBid") or msg.get("best_bid"),
                     "best_ask": msg.get("bestAsk") or msg.get("best_ask"),
                     "last_trade_px": msg.get("lastTradePx")
-                    or msg.get("last_trade_px")})
+                    or msg.get("last_trade_px"),
+                    "transact_time": msg.get("transactTime")
+                    or msg.get("transact_time")})
     if slug and "price" in msg and ("qty" in msg or "quantity" in msg
                                     or "size" in msg):
         out.append({"kind": "trade", "slug": slug,
@@ -257,10 +259,21 @@ def _px(value: Any) -> Optional[str]:
 
 
 def _level(levels: Any) -> tuple[Optional[str], Optional[str]]:
-    if isinstance(levels, list) and levels and isinstance(levels[0], Mapping):
-        lv = levels[0]
-        return _px(lv.get("px") or lv.get("price")), \
-            (str(lv.get("qty")) if lv.get("qty") is not None else None)
+    """Best level of one side. The venue sorts levels best-first; a level
+    with zero (or unparseable) quantity is not a quote and is skipped."""
+    if not isinstance(levels, list):
+        return None, None
+    for lv in levels:
+        if not isinstance(lv, Mapping):
+            continue
+        qty = lv.get("qty")
+        try:
+            from decimal import Decimal
+            if qty is None or Decimal(str(qty)) <= 0:
+                continue
+        except Exception:
+            continue
+        return _px(lv.get("px") or lv.get("price")), str(qty)
     return None, None
 
 
@@ -273,16 +286,34 @@ def apply_events(state: dict, msg: Any, now: float) -> None:
             "bid": None, "bid_qty": None, "ask": None, "ask_qty": None,
             "both_sides_served": False, "trades": [], "book_updates": 0})
         if ev["kind"] == "book":
+            # OUT-OF-ORDER GUARD: every MARKET_DATA frame is a full book
+            # stamped with the venue's transactTime; an older frame than
+            # the one already applied must not overwrite it.
+            tt = ev.get("transact_time")
+            if tt is not None:
+                tt = str(tt)
+                if s.get("transact_time") is not None and tt < s["transact_time"]:
+                    s["out_of_order_dropped"] = s.get("out_of_order_dropped", 0) + 1
+                    continue
+                s["transact_time"] = tt
             bid, bid_qty = _level(ev.get("bids"))
             ask, ask_qty = _level(ev.get("asks"))
-            s["bid"] = _px(ev.get("best_bid")) or bid or s["bid"]
-            s["ask"] = _px(ev.get("best_ask")) or ask or s["ask"]
+            # A side SERVED as a list replaces that side, including when it
+            # is EMPTY: the venue sends the whole book each frame and an
+            # empty side means no quotes, never "unchanged". Keeping the
+            # previous price here is what produced locked/crossed books
+            # (stale 0.99 ask against a live 0.99 bid). A side that is not
+            # served at all (absent) is left as it was.
+            if isinstance(ev.get("bids"), list):
+                s["bid"], s["bid_qty"] = bid, bid_qty
+            if isinstance(ev.get("asks"), list):
+                s["ask"], s["ask_qty"] = ask, ask_qty
+            if _px(ev.get("best_bid")):
+                s["bid"] = _px(ev.get("best_bid"))
+            if _px(ev.get("best_ask")):
+                s["ask"] = _px(ev.get("best_ask"))
             if _px(ev.get("last_trade_px")):
                 s["last_trade_px"] = _px(ev.get("last_trade_px"))
-            if bid_qty is not None:
-                s["bid_qty"] = bid_qty
-            if ask_qty is not None:
-                s["ask_qty"] = ask_qty
             if bid_qty is not None and ask_qty is not None:
                 s["both_sides_served"] = True
             s["book_updates"] += 1
