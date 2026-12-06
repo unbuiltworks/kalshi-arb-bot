@@ -3536,7 +3536,14 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     auth_book = None
     try:
         from src import l5_pmus_auth_book as AB
-        auth_book = AB.AuthBook(slugs_fn=wanted_5m_slugs,
+        _sel = wanted_5m_slugs
+        if (os.getenv("PMUS_WS_DIAG_CONTROL_15M") or "").strip() == "1":
+            #: DIAGNOSTIC CONTROL: also subscribe the current BTC15m market,
+            #: whose book is known to stream on the venue. Read-only; the
+            #: lane never trades it (every order path names its own slug).
+            def _sel(now, lead, _f=wanted_5m_slugs):
+                return _f(now, lead) + AB.wanted_slugs(now, 0.0)[:1]
+        auth_book = AB.AuthBook(slugs_fn=_sel,
                                window_s=WINDOW_S).start()
         emit("L5_BTC5M_AUTH_BOOK", {"started": True,
                                     "series": X.MARKET_PREFIX})
@@ -3904,6 +3911,11 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                         auth_book,
                         slug_for_start(int(_hn // WINDOW_S) * int(WINDOW_S)),
                         _hn)
+                    if (os.getenv("PMUS_WS_DIAG_CONTROL_15M") or "").strip() \
+                            == "1" and auth_book is not None:
+                        from src import l5_pmus_auth_book as _AB
+                        maybe_emit_auth_health(
+                            auth_book, _AB.wanted_slugs(_hn, 0.0)[0], _hn)
                 except BaseException as _he:                   # noqa: BLE001
                     if isinstance(_he, (KeyboardInterrupt, SystemExit)):
                         raise
