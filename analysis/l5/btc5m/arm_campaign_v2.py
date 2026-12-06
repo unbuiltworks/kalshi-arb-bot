@@ -35,8 +35,10 @@ from src import l5_btc5m_execution as X              # noqa: E402
 from src import l5_persistent_mode as PMODE          # noqa: E402
 
 SERIES = "cpc-btc-updown-5m-"
-ENVELOPE_USD = "0.60"          # unchanged from the documented campaigns
-DAILY_LOSS = "2.00"            # unchanged lane daily allowance
+ENVELOPE_USD = "0.60"          # exposure ceiling (2 x the $0.30 side cap)
+#: the envelope's daily loss IS the authorization: may_submit refuses any
+#: order whose realized loss + all cost at risk + the order exceeds it.
+DAILY_LOSS = "0.15"            # owner 2026-12-06, == the campaign stop
 WINDOW_LOSS = "0.20"           # unchanged per-window loss (boot config)
 CAMPAIGN_LOSS = "0.15"         # owner 2026-12-06
 TAKER_MAX_USD = "0.10"         # owner 2026-12-06, completion only
@@ -52,6 +54,8 @@ def build(first, n, camp_id, now):
     starts = [first + dt.timedelta(minutes=5 * i) for i in range(n)]
     end = starts[-1] + dt.timedelta(minutes=5)
     slugs = [SERIES + t.strftime("%Y-%m-%d-%H%Mz") for t in starts]
+    #: a label of our own: only l5_persistent_mode reads L5_DEPLOYMENT_ID
+    #: (envelope binding). Ledgers, registry and watchdog do not.
     deployment = "btc5m-" + camp_id
     envelope = {
         "approved": True, "mode": "PERSISTENT", "deployment": deployment,
@@ -95,8 +99,15 @@ def build(first, n, camp_id, now):
         "L5_BTC5M_TAKER_COMPLETION": "YES",
         "L5_BTC5M_TAKER_COMPLETION_MAX_USD": TAKER_MAX_USD,
         "L5_BTC5M_LIVE": "ARMED_BY_OWNER", "L5_SHADOW_ONLY": "0",
-        "L5_SUBMIT_PAUSE": "0", "L5_LIVE_HALT": ""}
+        #: PHASE 1: installed PAUSED. btc5m_authorization refuses every
+        #: order while L5_SUBMIT_PAUSE is set; the pause is lifted (phase 2,
+        #: `release`) only after the boot's EFFECTIVE_CONFIG is verified.
+        #: L5_LIVE_HALT is never written: an engaged operator halt stays
+        #: engaged and refuses orders (fail closed).
+        "L5_SUBMIT_PAUSE": "1"}
+    release = {"L5_SUBMIT_PAUSE": "0"}
     disarm = {
+        "L5_SUBMIT_PAUSE": "1",
         "L5_BTC5M_LIVE": "", "L5_SHADOW_ONLY": "1",
         "L5_BTC5M_BEHAVIOUR_PROBE_CAMPAIGN": "",
         "L5_CAMPAIGN_APPROVAL_BTC5M": "", "L5_BTC5M_CAMPAIGN_LOSS_HALT": "",
@@ -105,7 +116,7 @@ def build(first, n, camp_id, now):
         "L5_BTC5M_TAKER_COMPLETION": "",
         "L5_PERSISTENT_ENVELOPE": json.dumps(dict(
             envelope, expires_utc="2026-01-01T00:00:00Z"))}
-    return v, disarm, slugs, starts, end, halt, deployment
+    return v, disarm, slugs, starts, end, halt, deployment, release
 
 
 def validate(v, slugs, starts, end, halt, deployment, first, now):
@@ -186,14 +197,19 @@ def main(argv=None):
     first = dt.datetime.fromisoformat(a.first.replace("Z", "+00:00"))
     now = (dt.datetime.fromisoformat(a.now.replace("Z", "+00:00")) if a.now
            else dt.datetime.now(dt.timezone.utc)).replace(microsecond=0)
-    cid = a.campaign_id or "c" + first.strftime("%Y%m%d%H%M")
-    v, disarm, slugs, starts, end, halt, dep = build(first, a.windows, cid,
-                                                     now)
+    #: FRESH ANCHOR: a new campaign id per arming starts the loss-halt
+    #: ledger at zero from `now`; reusing an id is refused below.
+    cid = a.campaign_id or "c%s-%s" % (first.strftime("%Y%m%d%H%M"),
+                                       secrets.token_hex(3))
+    v, disarm, slugs, starts, end, halt, dep, release = build(
+        first, a.windows, cid, now)
     checks = validate(v, slugs, starts, end, halt, dep, first, now)
     ok = all(checks.get(k) == x for k, x in EXPECTED.items())
     print(json.dumps({"ok": ok, "now": iso(now), "first": slugs[0],
                       "last": slugs[-1], "windows": a.windows,
-                      "ends_utc": iso(end), "local_checks": checks, "set": v,
+                      "ends_utc": iso(end), "local_checks": checks,
+                      "phase1_set_paused": v,
+                      "phase2_release_after_verification": release,
                       "disarm_after": disarm}, indent=1))
     return 0 if ok else 1
 
