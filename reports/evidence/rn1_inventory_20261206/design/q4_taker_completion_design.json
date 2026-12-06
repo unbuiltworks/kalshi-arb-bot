@@ -1,0 +1,210 @@
+{
+ "label": "SIMULATED inventory replay (maker BACK queue, optional taker completion); not P&L",
+ "markets": 198,
+ "market_hours": 328.36,
+ "boundary": 1795893759.49,
+ "configs": {
+  "NOINTL|pc0.97|u2|cd60|d0|TK2": {
+   "markets_traded": 147,
+   "total_usd": -39.5179,
+   "pair_usd": 23.0361,
+   "resid_usd": -61.024,
+   "fees_usd": 1.53,
+   "deployed_usd": 815.298,
+   "usd_per_usd": -0.0485,
+   "pairs": 737.39,
+   "avg_pair_cost": 0.9688,
+   "unpaired_end_sh": 198.94,
+   "max_unp_usd_p90": 1.79,
+   "taker_fills": 154,
+   "taker_complete_fill_value": {
+    "fills": 154,
+    "markets": 57,
+    "settled_c_net_fee": [
+     -8.361,
+     -16.213,
+     0.245
+    ],
+    "mo30_c_net_fee": [
+     3.793,
+     2.994,
+     4.537
+    ],
+    "mo300_c_net_fee": [
+     1.063,
+     -1.534,
+     3.753
+    ]
+   },
+   "usd_per_mh": -0.1203,
+   "usd_per_mh_ci": [
+    -0.1203,
+    -0.1629,
+    -0.078
+   ],
+   "H1": {
+    "markets_traded": 80,
+    "total_usd": -24.7013,
+    "pair_usd": 14.8726,
+    "resid_usd": -38.6638,
+    "fees_usd": 0.91,
+    "deployed_usd": 494.041,
+    "usd_per_usd": -0.05,
+    "pairs": 459.25,
+    "avg_pair_cost": 0.9676,
+    "unpaired_end_sh": 103.08,
+    "max_unp_usd_p90": 1.79,
+    "taker_fills": 77
+   },
+   "H2": {
+    "markets_traded": 67,
+    "total_usd": -14.8166,
+    "pair_usd": 8.1635,
+    "resid_usd": -22.3601,
+    "fees_usd": 0.62,
+    "deployed_usd": 321.257,
+    "usd_per_usd": -0.0461,
+    "pairs": 278.14,
+    "avg_pair_cost": 0.9706,
+    "unpaired_end_sh": 95.86,
+    "max_unp_usd_p90": 1.8,
+    "taker_fills": 77
+   }
+  },
+  "NOINTL|pc0.97|u2|cd60|d0|TK3": {
+   "markets_traded": 147,
+   "total_usd": -38.8196,
+   "pair_usd": 23.0059,
+   "resid_usd": -60.7355,
+   "fees_usd": 1.09,
+   "deployed_usd": 796.99,
+   "usd_per_usd": -0.0487,
+   "pairs": 720.34,
+   "avg_pair_cost": 0.9681,
+   "unpaired_end_sh": 196.99,
+   "max_unp_usd_p90": 1.787,
+   "taker_fills": 111,
+   "taker_complete_fill_value": {
+    "fills": 111,
+    "markets": 44,
+    "settled_c_net_fee": [
+     -7.759,
+     -18.829,
+     2.887
+    ],
+    "mo30_c_net_fee": [
+     4.904,
+     3.651,
+     6.129
+    ],
+    "mo300_c_net_fee": [
+     3.878,
+     0.347,
+     7.738
+    ]
+   },
+   "usd_per_mh": -0.1182,
+   "usd_per_mh_ci": [
+    -0.1182,
+    -0.1613,
+    -0.0764
+   ],
+   "H1": {
+    "markets_traded": 80,
+    "total_usd": -24.5597,
+    "pair_usd": 14.7083,
+    "resid_usd": -38.6679,
+    "fees_usd": 0.6,
+    "deployed_usd": 479.21,
+    "usd_per_usd": -0.0513,
+    "pairs": 444.25,
+    "avg_pair_cost": 0.9669,
+    "unpaired_end_sh": 103.08,
+    "max_unp_usd_p90": 1.79,
+    "taker_fills": 59
+   },
+   "H2": {
+    "markets_traded": 67,
+    "total_usd": -14.2599,
+    "pair_usd": 8.2976,
+    "resid_usd": -22.0675,
+    "fees_usd": 0.49,
+    "deployed_usd": 317.78,
+    "usd_per_usd": -0.0449,
+    "pairs": 276.09,
+    "avg_pair_cost": 0.9699,
+    "unpaired_end_sh": 93.91,
+    "max_unp_usd_p90": 1.787,
+    "taker_fills": 52
+   }
+  },
+  "CUR|pc0.97|u2|cd60|d0|TK3": {
+   "markets_traded": 76,
+   "total_usd": -6.2401,
+   "pair_usd": 4.6835,
+   "resid_usd": -10.8635,
+   "fees_usd": 0.06,
+   "deployed_usd": 121.38,
+   "usd_per_usd": -0.0514,
+   "pairs": 105.2,
+   "avg_pair_cost": 0.9555,
+   "unpaired_end_sh": 42.0,
+   "max_unp_usd_p90": 1.12,
+   "taker_fills": 3,
+   "taker_complete_fill_value": {
+    "fills": 3,
+    "markets": 3,
+    "settled_c_net_fee": [
+     38.667,
+     35.667,
+     41.667
+    ],
+    "mo30_c_net_fee": [
+     7.333,
+     7.0,
+     7.667
+    ],
+    "mo300_c_net_fee": [
+     15.0,
+     11.25,
+     18.75
+    ]
+   },
+   "usd_per_mh": -0.019,
+   "usd_per_mh_ci": [
+    -0.019,
+    -0.0386,
+    -0.0022
+   ],
+   "H1": {
+    "markets_traded": 34,
+    "total_usd": -1.4301,
+    "pair_usd": 2.663,
+    "resid_usd": -4.053,
+    "fees_usd": 0.04,
+    "deployed_usd": 53.59,
+    "usd_per_usd": -0.0267,
+    "pairs": 50.2,
+    "avg_pair_cost": 0.947,
+    "unpaired_end_sh": 14.0,
+    "max_unp_usd_p90": 1.016,
+    "taker_fills": 2
+   },
+   "H2": {
+    "markets_traded": 42,
+    "total_usd": -4.81,
+    "pair_usd": 2.0205,
+    "resid_usd": -6.8105,
+    "fees_usd": 0.02,
+    "deployed_usd": 67.79,
+    "usd_per_usd": -0.071,
+    "pairs": 55.0,
+    "avg_pair_cost": 0.9633,
+    "unpaired_end_sh": 28.0,
+    "max_unp_usd_p90": 1.14,
+    "taker_fills": 1
+   }
+  }
+ },
+ "runtime_s": 9.4
+}
