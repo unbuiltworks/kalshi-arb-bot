@@ -1744,6 +1744,35 @@ def wanted_5m_slugs(now: float, lead_s: float) -> List[str]:
     return out
 
 
+#: socket health is emitted at most this often per market, and at once
+#: whenever the readiness verdict changes
+AUTH_HEALTH_EVERY_S = 30.0
+#: a book older than this is not "ready" (the transport's own fallback age)
+AUTH_READY_MAX_AGE_S = 10.0
+_AUTH_HEALTH_LAST: Dict[str, Any] = {}
+
+
+def maybe_emit_auth_health(book: Any, slug: str, now: float,
+                           force: bool = False) -> Optional[Dict[str, Any]]:
+    """RATE-LIMITED, SANITIZED socket health for the window being traded.
+    Observational: never raises, never gates anything by itself."""
+    if book is None or not hasattr(book, "health"):
+        return None
+    try:
+        h = book.health(slug, AUTH_READY_MAX_AGE_S)
+    except Exception as exc:                                   # noqa: BLE001
+        h = {"error": type(exc).__name__}
+    verdict = (h.get("readiness") or {}).get("reason", h.get("error"))
+    last = _AUTH_HEALTH_LAST.get(slug)
+    if (not force and last is not None and last[1] == verdict
+            and now - last[0] < AUTH_HEALTH_EVERY_S):
+        return None
+    _AUTH_HEALTH_LAST.clear() if slug not in _AUTH_HEALTH_LAST else None
+    _AUTH_HEALTH_LAST[slug] = (now, verdict)
+    emit("L5_BTC5M_AUTH_BOOK_HEALTH", dict(h, market=slug))
+    return h
+
+
 def slug_for_start(ws_epoch: int) -> str:
     d = dt.datetime.fromtimestamp(ws_epoch, UTC)
     return "%s%s-%02d%02dz" % (X.MARKET_PREFIX, d.strftime("%Y-%m-%d"),
@@ -3072,6 +3101,12 @@ class Session:
                     #: already made and already acted on by this point; a
                     #: log field that cannot be built is named and dropped.
                     _late = {"error": type(exc).__name__}
+                try:
+                    maybe_emit_auth_health(vars(self.t).get("ws_book"),
+                                           self.market, now)
+                except BaseException as exc:            # noqa: BLE001
+                    if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                        raise
                 self._log("L5_BTC5M_STEP", {
                     "t_in_window_s": round(now - ws, 2),
                     "late": _late,
@@ -3501,7 +3536,8 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     auth_book = None
     try:
         from src import l5_pmus_auth_book as AB
-        auth_book = AB.AuthBook(slugs_fn=wanted_5m_slugs).start()
+        auth_book = AB.AuthBook(slugs_fn=wanted_5m_slugs,
+                               window_s=WINDOW_S).start()
         emit("L5_BTC5M_AUTH_BOOK", {"started": True,
                                     "series": X.MARKET_PREFIX})
     except BaseException as exc:                               # noqa: BLE001

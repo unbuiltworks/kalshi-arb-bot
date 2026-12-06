@@ -831,7 +831,8 @@ class TestAuthenticatedBookFallback:
 
     def test_the_runner_hands_the_socket_to_the_transport(self):
         src = inspect.getsource(RUN.main)
-        assert "AB.AuthBook(slugs_fn=wanted_5m_slugs)" in src
+        assert "AB.AuthBook(slugs_fn=wanted_5m_slugs," in src
+        assert "window_s=WINDOW_S" in src
         assert "t.ws_book = auth_book" in src
         i = src.index("t.ws_book = auth_book")
         assert "if auth_book is not None:" in src[max(0, i - 200):i]

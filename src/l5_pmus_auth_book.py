@@ -137,9 +137,22 @@ class AuthBook:
     def __init__(self, *, clock: Callable[[], float] = time.time,
                  lead_s: float = LEAD_S,
                  slugs_fn: Optional[Callable[[float, float],
-                                             List[str]]] = None) -> None:
+                                             List[str]]] = None,
+                 window_s: float = WINDOW_S) -> None:
         self.clock = clock
         self.lead_s = lead_s
+        #: THE SERIES' WINDOW LENGTH. Defaults to 15 minutes, so every
+        #: existing caller is unchanged. BTC5m passes 300: before this the
+        #: fold judged a 5-minute market "open" for 15 minutes (resub_due)
+        #: and looked for a 15-MINUTE slug when deciding whether a silent
+        #: socket was dead (stall_due), so a stalled BTC5m socket was never
+        #: replaced.
+        self.window_s = float(window_s)
+        #: NON-MARKET FRAMES (subscription acks, venue errors), sanitized
+        #: and bounded. They were previously dropped unread, so a refused
+        #: subscription was indistinguishable from a quiet market.
+        self.control_frames: List[dict] = []
+        self.control_frames_n = 0
         #: WHICH SLUGS THIS FEED SUBSCRIBES, as (now, lead_s) -> [slug].
         #: Defaults to the 15-minute `wanted_slugs`, so every existing
         #: caller is unchanged. The fold below -- ingest, snapshot, stall
@@ -263,6 +276,8 @@ class AuthBook:
                     sh["n"] = n
                     sh["t"] = round(now, 3)
                     self.pre_book.setdefault(slug, []).append(sh)
+            if not self.frame_shapes(msg):
+                self.note_control_frame(msg, now)
             for slug, st in self.market_states(msg).items():
                 self.state.setdefault(slug, {"bid": None, "bid_qty": None,
                                              "ask": None, "ask_qty": None,
@@ -348,7 +363,7 @@ class AuthBook:
         out = []
         for slug in self.subscribed:
             st = slug_start(slug)
-            if st is None or now < st or now >= st + WINDOW_S:
+            if st is None or now < st or now >= st + self.window_s:
                 continue
             if slug in self.first_book:
                 continue
@@ -368,7 +383,13 @@ class AuthBook:
         if now - self.last_stall_t < (STALL_S if self.stall_reconnects < RESUB_FAST_MAX
                                       else RESUB_SLOW_S):
             return False
-        cur = slug_for(window_start(now))
+        # the series' OWN current window, from the injected selector: with
+        # no lead it returns exactly the window trading now. The old
+        # `slug_for(window_start(now))` always named a 15-minute slug.
+        try:
+            cur = (self.slugs_fn(now, 0.0) or [None])[0]
+        except Exception:                                      # noqa: BLE001
+            return False
         return cur in self.first_book
 
     def note_resub(self, slug: str, now: float) -> None:
@@ -442,6 +463,99 @@ class AuthBook:
                        "reconnect backlog is draining and timing in this "
                        "window must not be used for queue measurement."),
         }
+
+    #: keys a venue control frame may carry that are safe and useful to keep
+    CONTROL_KEYS = ("type", "error", "code", "message", "msg", "reason",
+                    "status", "request_id", "requestId", "subscription_type")
+
+    def note_control_frame(self, msg: Any, now: float) -> None:
+        """Record a frame that carried no market data: a subscription ack,
+        an error, anything the venue says about our session. SANITIZED: only
+        named keys, values truncated, and our outbound frames never pass
+        here. Heartbeats are counted, not stored. Caller holds the lock."""
+        if isinstance(msg, dict) and set(msg) <= {"heartbeat"}:
+            return
+        self.control_frames_n += 1
+
+        def pick(d: Any) -> Dict[str, Any]:
+            out: Dict[str, Any] = {}
+            if isinstance(d, dict):
+                out["keys"] = sorted(str(k) for k in d)[:10]
+                for k in self.CONTROL_KEYS:
+                    if k in d and not isinstance(d[k], (dict, list)):
+                        out[k] = str(d[k])[:160]
+                for k, v in d.items():
+                    if isinstance(v, dict) and len(out) < 14:
+                        sub = {kk: str(vv)[:160] for kk, vv in v.items()
+                               if kk in self.CONTROL_KEYS
+                               and not isinstance(vv, (dict, list))}
+                        if sub:
+                            out[str(k)[:24]] = sub
+            else:
+                out["type"] = type(d).__name__
+            return out
+
+        rec = pick(msg)
+        rec["t"] = round(now, 3)
+        self.control_frames.append(rec)
+        del self.control_frames[:-10]
+
+    def readiness(self, slug: str, max_age_s: float,
+                  now: Optional[float] = None) -> Dict[str, Any]:
+        """Is THIS market's authenticated book usable right now? READ-ONLY.
+
+        Fails closed and names the first unmet condition, in order:
+        socket connected, market subscribed, subscribed before it opened,
+        a two-sided book received, the last frame fresh, the venue state
+        (when reported) OPEN. Nothing here substitutes stale or foreign
+        data: it only reports what this socket itself holds for `slug`."""
+        now = self.clock() if now is None else now
+        with self.lock:
+            s = self.state.get(slug) or {}
+            out: Dict[str, Any] = {
+                "slug": slug, "connected": self.connected,
+                "subscribed": slug in self.subscribed,
+                "subscribed_before_open": slug in self.subscribed_at_open,
+                "first_book": slug in self.first_book,
+                "bid": s.get("bid"), "ask": s.get("ask"),
+                "book_updates": s.get("book_updates", 0),
+                "pre_book_frames": self.pre_book_n.get(slug, 0),
+                "market_state": s.get("market_state"),
+                "frame_age_s": (round(now - self.last_frame_t, 3)
+                                if self.last_frame_t else None)}
+        def no(why: str) -> Dict[str, Any]:
+            return dict(out, ok=False, reason=why)
+        if not out["connected"]:
+            return no("NOT_CONNECTED")
+        if not out["subscribed"]:
+            return no("NOT_SUBSCRIBED")
+        if not out["subscribed_before_open"]:
+            return no("NOT_SUBSCRIBED_BEFORE_OPEN")
+        if out["bid"] is None and out["ask"] is None:
+            return no("NO_BOOK_FRAMES" if not out["pre_book_frames"]
+                      else "NO_BOOK_YET")
+        if out["bid"] is None or out["ask"] is None:
+            return no("ONE_SIDED")
+        if out["frame_age_s"] is None or out["frame_age_s"] > max_age_s:
+            return no("STALE")
+        st = out["market_state"]
+        if st is not None and str(st).upper() != "MARKET_STATE_OPEN":
+            return no("MARKET_NOT_OPEN")
+        return dict(out, ok=True, reason=None)
+
+    def health(self, slug: str, max_age_s: float) -> Dict[str, Any]:
+        """Sanitized socket health for one market: status, the last venue
+        control frames, and readiness. No credentials, no raw frames."""
+        st = self.status()
+        st.pop("event_timing", None)
+        with self.lock:
+            st["control_frames_n"] = self.control_frames_n
+            st["control_frames"] = list(self.control_frames[-3:])
+            st["resubscribes"] = {k: int(v[2]) for k, v in self.resub.items()
+                                  if k == slug}
+        st["window_s"] = self.window_s
+        st["readiness"] = self.readiness(slug, max_age_s)
+        return st
 
     def status(self) -> Dict[str, Any]:
         now = self.clock()
