@@ -137,6 +137,60 @@ def _dec(v: Optional[str]) -> Optional[D]:
         return None
 
 
+def _strict_depth(msg: Mapping[str, Any]) -> Optional[Dict[str, D]]:
+    """One atomic two-sided depth update; never carry sizes forward.
+
+    This assumes both arrays describe a current book (verify on real wire
+    frames before enabling). Explicit BBO, when present, must agree.
+    Malformed, zero-size, duplicate, or incomplete levels are unusable.
+    """
+    def levels(rows, best):
+        if not isinstance(rows, list) or not rows:
+            return None
+        vals = {}
+        for row in rows:
+            if not isinstance(row, Mapping):
+                return None
+            p = _dec(_px(row.get("px") if "px" in row else row.get("price")))
+            q = _dec(_px(row.get("qty")))
+            if (p is None or q is None or not p.is_finite()
+                    or not q.is_finite() or not D(0) < p < D(1)
+                    or q <= 0 or p in vals):
+                return None
+            vals[p] = q
+        p = best(vals)
+        return p, vals[p]
+    b = levels(msg.get("bids"), max)
+    a = levels(msg.get("offers") if "offers" in msg else msg.get("asks"), min)
+    if b is None or a is None or b[0] >= a[0]:
+        return None
+    for keys, expected in ((("bestBid", "best_bid"), b[0]),
+                           (("bestAsk", "best_ask"), a[0])):
+        for key in keys:
+            if key in msg and _dec(_px(msg[key])) != expected:
+                return None
+    return {"bid": b[0], "bid_qty": b[1], "ask": a[0], "ask_qty": a[1]}
+
+
+def parse_depth_updates(msg: Any, out=None, slug_hint: str = "") -> list:
+    """Return (slug, depth or None). An incomplete book invalidates depth."""
+    if out is None:
+        out = []
+    if isinstance(msg, list):
+        for item in msg:
+            parse_depth_updates(item, out, slug_hint)
+    elif isinstance(msg, Mapping):
+        slug = str(msg.get("marketSlug") or msg.get("market_slug")
+                   or msg.get("slug") or slug_hint or "")
+        if slug and any(k in msg for k in (
+                "bids", "offers", "asks", "bestBid", "bestAsk",
+                "best_bid", "best_ask")):
+            out.append((slug, _strict_depth(msg)))
+        for item in msg.values():
+            parse_depth_updates(item, out, slug)
+    return out
+
+
 # ------------------------------------------------------------- the feed
 
 ChangeFn = Callable[[str, Dict[str, D], Dict[str, D], float], None]
@@ -157,6 +211,8 @@ class TwoSidedWs:
         self.log = log
         self._lock = threading.Lock()
         self._top: Dict[str, Dict[str, Any]] = {}
+        self.capture_depth = os.getenv("PMUS_EDGE_TAKER_WS_DEPTH", "0").strip() == "1"
+        self._depth: Dict[str, Dict[str, Any]] = {}
         self._want: set = set()
         self.on_change: Optional[ChangeFn] = None
         self.conn_id = 0
@@ -189,6 +245,9 @@ class TwoSidedWs:
     def set_slugs(self, slugs) -> None:
         with self._lock:
             self._want = set(slugs)
+            if self.capture_depth:
+                self._depth = {s: v for s, v in self._depth.items()
+                               if s in self._want}
 
     def wanted(self) -> set:
         with self._lock:
@@ -227,6 +286,26 @@ class TwoSidedWs:
             self.log("ws_stale", slug=slug, age_s=round(now - top["t"], 2),
                      connected=self.connected, fallback="gateway_poll")
         return None
+
+    def fresh_depth(self, slug: str, now: Optional[float] = None
+                    ) -> Optional[Dict[str, D]]:
+        """Strict per-market receive age, current connection, matching top.
+
+        A pong or another market's update never refreshes depth. No REST
+        fallback here. Local receive freshness is not exchange-time proof.
+        """
+        now = self.clock() if now is None else now
+        with self._lock:
+            d = self._depth.get(slug)
+            top = self._top.get(slug)
+            if (not self.capture_depth or not self.connected
+                    or slug not in self._want or d is None or top is None
+                    or d["conn"] != self.conn_id or top["conn"] != self.conn_id
+                    or not 0 <= now - d["t"] <= self.fresh_s
+                    or d["data"]["bid"] != top["bid"]
+                    or d["data"]["ask"] != top["ask"]):
+                return None
+            return dict(d["data"])
 
     def status(self) -> Dict[str, Any]:
         now = self.clock()
@@ -284,6 +363,13 @@ class TwoSidedWs:
                 if prev and None not in (prev["bid"], prev["ask"], nb, na) \
                         and (prev["bid"] != nb or prev["ask"] != na):
                     changes.append((slug, prev, {"bid": nb, "ask": na}))
+            if self.capture_depth:
+                for slug, data in parse_depth_updates(msg):
+                    if data is None or slug not in self._want:
+                        self._depth.pop(slug, None)
+                    else:
+                        self._depth[slug] = {"data": data, "t": now,
+                                             "conn": self.conn_id}
         cb = self.on_change
         if cb is not None:
             for slug, prev, new in changes:
