@@ -586,7 +586,26 @@ def apply_calibration(attempts, table, horizons=(5.5, 30.0, 120.0)):
         a[1] += p
         a[2] += x['filled']
         a[3] += (p - x['filled']) ** 2
-    return {k: dict(n=v[0], predicted=v[1], actual=v[2], brier=v[3] / v[0] if v[0] else None) for k, v in by.items()}
+    out = {k: dict(n=v[0], predicted=v[1], actual=v[2], brier=v[3] / v[0] if v[0] else None) for k, v in by.items()}
+    # censoring-aware comparison (lifetime ends AT the fill for filled orders, so the per-horizon prediction above
+    # is biased toward over-prediction): constant-hazard MLE fills / exposure-seconds vs the tape's implied hazard
+    haz = collections.defaultdict(lambda: [0, 0.0])
+    for x in attempts:
+        if x['gap'] < 0 or x['life_s'] is None:
+            continue
+        g = min(x['gap'], 3)
+        for key in ('gap%d|ALL' % g,) + (('gap0|%s' % qbucket(x['Q']),) if g == 0 and x['Q'] is not None else ()):
+            haz[key][0] += bool(x['filled'])
+            haz[key][1] += max(x['life_s'], 0.5)
+    for key, (n1, expo) in sorted(haz.items()):
+        g, qb = key.split('|')
+        row = {}
+        for h in horizons:
+            t = table.get('%s|%s|%g' % (g[3:], qb, h))
+            if t is not None and t['p_ra_fill'] < 1:
+                row['tape_hazard_per_s_h%g' % h] = -math.log(1 - t['p_ra_fill']) / h
+        out['hazard_' + key] = dict(fills=n1, exposure_s=expo, actual_hazard_per_s=n1 / expo if expo else None, **row)
+    return out
 
 
 def attempt_summary(attempts, horizons=(5.5, 30.0, 120.0)):
