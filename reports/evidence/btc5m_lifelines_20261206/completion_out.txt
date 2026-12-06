@@ -1,0 +1,78 @@
+== completion states: 505 (train 341 / test 164); completed by end: FIRST 0.942 EXT 0.818
+  completion rate by kind x distance bucket (all current-build windows; n):
+            mean  size
+kind  gb              
+EXT   0    0.960   174
+      1-4  0.864    59
+      5+   0.636   151
+FIRST 0    1.000    31
+      1-4  1.000    31
+      5+   0.881    59
+
+== completion hazard (Cox, time since state, censored at window end, train only, cluster SE)
+  kind_EXT     HR 0.501 coef -0.691 se 0.185 p 0.000189
+  gap_ticks    HR 0.917 coef -0.087 se 0.014 p 1.19e-10
+  imb_qty      HR 0.000 coef -11.880 se 2.598 p 4.84e-06
+  t0_min       HR 1.034 coef +0.033 se 0.069 p 0.629
+  n_grow       HR 0.929 coef -0.074 se 0.036 p 0.0419
+
+== OUT-OF-TIME (train-fitted) P(complete pair before end), test states
+  hazard_model      ALL   n 164 obs 0.866 pred 0.844 brier 0.0694 logloss 0.2407 auc 0.889
+  hazard_model      FIRST n  48 obs 0.979 pred 0.948 brier 0.0226 logloss 0.0922 auc 0.957
+  hazard_model      EXT   n 116 obs 0.819 pred 0.801 brier 0.0887 logloss 0.3022 auc 0.873
+  base_by_kind      ALL   n 164 obs 0.866 pred 0.847 brier 0.1119 logloss 0.3744 auc 0.643
+  base_by_kind      FIRST n  48 obs 0.979 pred 0.918 brier 0.0242 logloss 0.1360 auc 0.500
+  base_by_kind      EXT   n 116 obs 0.819 pred 0.817 brier 0.1483 logloss 0.4730 auc 0.500
+  base_by_kind_gap  ALL   n 164 obs 0.866 pred 0.831 brier 0.0991 logloss 0.3205 auc 0.806
+  base_by_kind_gap  FIRST n  48 obs 0.979 pred 0.895 brier 0.0328 logloss 0.1517 auc 0.723
+  base_by_kind_gap  EXT   n 116 obs 0.819 pred 0.805 brier 0.1265 logloss 0.3904 auc 0.771
+  calibration (test EXT): 0.0-0.6 n 22 pred 0.32 obs 0.36; 0.6-0.8 n 13 pred 0.69 obs 0.85; 0.8-0.9 n 15 pred 0.85 obs 0.87; 0.9-1.0 n 66 pred 0.97 obs 0.95
+
+== EXTENSION LOTS, P priced at the PLACING STEP (decision time), test windows only
+  test  EXT_TRAJ ALL  lots  102 w  35 cap  3.112 pnl -0.1917 per$  -6.16c [-10.98,-1.86] | matched +1.07c resid -7.23c | paired frac 0.65 | mean P 0.865
+  test  EXT_TRAJ LOW  lots   21 w  17 cap  0.846 pnl -0.1363 per$ -16.11c [-33.56,-4.40] | matched +0.21c resid -16.32c | paired frac 0.35 | mean P 0.502
+  test  EXT_TRAJ MID  lots   33 w  18 cap  1.127 pnl -0.0868 per$  -7.70c [-16.86,-0.84] | matched -0.76c resid -6.94c | paired frac 0.84 | mean P 0.936
+  test  EXT_TRAJ HIGH lots   44 w  24 cap  1.099 pnl +0.0310 per$  +2.82c [+0.59,+4.97] | matched +3.19c resid -0.37c | paired frac 0.99 | mean P 0.984
+  test  EXT      ALL  lots  111 w  35 cap  3.252 pnl -0.1918 per$  -5.90c [-10.66,-1.72] | matched +1.19c resid -7.09c | paired frac 0.64 | mean P 0.840
+  test  EXT      LOW  lots   28 w  20 cap  0.948 pnl -0.1380 per$ -14.56c [-29.65,-3.87] | matched +0.57c resid -15.13c | paired frac 0.35 | mean P 0.496
+  test  EXT      MID  lots   35 w  18 cap  1.165 pnl -0.0852 per$  -7.31c [-16.40,-0.55] | matched -0.60c resid -6.71c | paired frac 0.84 | mean P 0.935
+  test  EXT      HIGH lots   44 w  24 cap  1.099 pnl +0.0310 per$  +2.82c [+0.59,+4.97] | matched +3.19c resid -0.37c | paired frac 0.99 | mean P 0.984
+
+== EXTENSION LOTS by train-fitted completion probability (FIFO lot lens; settled P&L per $, fees 0)
+  train tercile cut points of P(complete | EXT state): 0.832 / 0.962
+  all   OPEN     ALL  lots  155 w 121 cap 10.325 pnl +0.0454 per$  +0.44c [-2.24,+3.16] | matched +2.85c resid -2.41c | paired frac 0.91 | mean P 0.940
+  all   OPEN     LOW  lots   13 w  13 cap  0.708 pnl -0.1575 per$ -22.26c [-55.42,+4.95] | matched -2.23c resid -20.03c | paired frac 0.37 | mean P 0.685
+  all   OPEN     MID  lots   50 w  50 cap  3.662 pnl -0.0422 per$  -1.15c [-5.46,+2.75] | matched +1.25c resid -2.41c | paired frac 0.95 | mean P 0.923
+  all   OPEN     HIGH lots   89 w  79 cap  5.904 pnl +0.2365 per$  +4.01c [+2.08,+6.13] | matched +4.33c resid -0.33c | paired frac 0.99 | mean P 0.987
+  all   EXT_TRAJ ALL  lots  324 w  92 cap  9.921 pnl -0.2807 per$  -2.83c [-5.69,-0.40] | matched +3.73c resid -6.56c | paired frac 0.70 | mean P 0.819
+  all   EXT_TRAJ LOW  lots   91 w  63 cap  3.669 pnl -0.3789 per$ -10.33c [-17.50,-4.59] | matched +3.16c resid -13.49c | paired frac 0.47 | mean P 0.514
+  all   EXT_TRAJ MID  lots   90 w  42 cap  2.935 pnl +0.0146 per$  +0.50c [-4.07,+4.51] | matched +4.48c resid -3.99c | paired frac 0.91 | mean P 0.912
+  all   EXT_TRAJ HIGH lots  121 w  66 cap  3.071 pnl +0.0790 per$  +2.57c [+0.69,+4.20] | matched +3.36c resid -0.79c | paired frac 0.99 | mean P 0.980
+  all   EXT      ALL  lots  366 w  94 cap 10.497 pnl -0.2872 per$  -2.74c [-5.57,-0.25] | matched +3.71c resid -6.45c | paired frac 0.69 | mean P 0.793
+  all   EXT      LOW  lots  120 w  72 cap  4.060 pnl -0.4000 per$  -9.85c [-16.58,-4.31] | matched +3.13c resid -12.98c | paired frac 0.46 | mean P 0.503
+  all   EXT      MID  lots   95 w  44 cap  3.011 pnl +0.0186 per$  +0.62c [-3.73,+4.56] | matched +4.60c resid -3.98c | paired frac 0.90 | mean P 0.911
+  all   EXT      HIGH lots  126 w  66 cap  3.159 pnl +0.0807 per$  +2.55c [+0.73,+4.14] | matched +3.32c resid -0.77c | paired frac 0.99 | mean P 0.980
+  train OPEN     ALL  lots   98 w  73 cap  6.218 pnl +0.0322 per$  +0.52c [-3.55,+4.49] | matched +3.47c resid -2.95c | paired frac 0.87 | mean P 0.936
+  train OPEN     LOW  lots    9 w   9 cap  0.437 pnl -0.0970 per$ -22.20c [-74.34,+20.52] | matched -0.39c resid -21.81c | paired frac 0.27 | mean P 0.662
+  train OPEN     MID  lots   29 w  29 cap  2.079 pnl -0.0594 per$  -2.86c [-10.87,+3.34] | matched +1.38c resid -4.24c | paired frac 0.91 | mean P 0.918
+  train OPEN     HIGH lots   57 w  49 cap  3.650 pnl +0.1800 per$  +4.93c [+3.35,+7.31] | matched +4.93c resid +0.00c | paired frac 1.00 | mean P 0.989
+  train EXT_TRAJ ALL  lots  222 w  57 cap  6.809 pnl -0.0890 per$  -1.31c [-5.02,+1.83] | matched +4.94c resid -6.25c | paired frac 0.73 | mean P 0.822
+  train EXT_TRAJ LOW  lots   60 w  41 cap  2.500 pnl -0.1996 per$  -7.99c [-17.61,-0.97] | matched +4.97c resid -12.96c | paired frac 0.50 | mean P 0.521
+  train EXT_TRAJ MID  lots   69 w  29 cap  2.204 pnl +0.0664 per$  +3.01c [-1.99,+7.26] | matched +6.27c resid -3.25c | paired frac 0.94 | mean P 0.914
+  train EXT_TRAJ HIGH lots   75 w  43 cap  1.900 pnl +0.0400 per$  +2.11c [-0.57,+4.20] | matched +3.16c resid -1.06c | paired frac 0.98 | mean P 0.979
+  train EXT      ALL  lots  255 w  59 cap  7.245 pnl -0.0954 per$  -1.32c [-4.90,+1.68] | matched +4.85c resid -6.17c | paired frac 0.71 | mean P 0.795
+  train EXT      LOW  lots   81 w  48 cap  2.770 pnl -0.2202 per$  -7.95c [-16.89,-1.15] | matched +4.71c resid -12.66c | paired frac 0.49 | mean P 0.506
+  train EXT      MID  lots   74 w  31 cap  2.280 pnl +0.0704 per$  +3.09c [-1.62,+7.23] | matched +6.37c resid -3.28c | paired frac 0.93 | mean P 0.914
+  train EXT      HIGH lots   79 w  43 cap  1.969 pnl +0.0413 per$  +2.10c [-0.48,+4.16] | matched +3.12c resid -1.02c | paired frac 0.99 | mean P 0.979
+  test  OPEN     ALL  lots   57 w  48 cap  4.107 pnl +0.0132 per$  +0.32c [-3.46,+3.91] | matched +1.92c resid -1.60c | paired frac 0.97 | mean P 0.947
+  test  OPEN     LOW  lots    4 w   4 cap  0.270 pnl -0.0605 per$ -22.37c [-100.00,+7.53] | matched -5.21c resid -17.15c | paired frac 0.72 | mean P 0.737
+  test  OPEN     MID  lots   21 w  21 cap  1.583 pnl +0.0172 per$  +1.09c [-2.82,+4.66] | matched +1.09c resid +0.00c | paired frac 1.00 | mean P 0.930
+  test  OPEN     HIGH lots   32 w  30 cap  2.254 pnl +0.0565 per$  +2.51c [-1.73,+6.74] | matched +3.36c resid -0.85c | paired frac 0.98 | mean P 0.984
+  test  EXT_TRAJ ALL  lots  102 w  35 cap  3.112 pnl -0.1917 per$  -6.16c [-10.98,-1.86] | matched +1.07c resid -7.23c | paired frac 0.65 | mean P 0.813
+  test  EXT_TRAJ LOW  lots   31 w  22 cap  1.169 pnl -0.1793 per$ -15.33c [-26.56,-6.59] | matched -0.71c resid -14.62c | paired frac 0.42 | mean P 0.500
+  test  EXT_TRAJ MID  lots   21 w  13 cap  0.732 pnl -0.0518 per$  -7.08c [-17.07,+1.81] | matched -0.89c resid -6.19c | paired frac 0.82 | mean P 0.903
+  test  EXT_TRAJ HIGH lots   46 w  23 cap  1.171 pnl +0.0390 per$  +3.33c [+0.98,+5.47] | matched +3.68c resid -0.35c | paired frac 0.99 | mean P 0.982
+  test  EXT      ALL  lots  111 w  35 cap  3.252 pnl -0.1918 per$  -5.90c [-10.66,-1.72] | matched +1.19c resid -7.09c | paired frac 0.64 | mean P 0.789
+  test  EXT      LOW  lots   39 w  24 cap  1.290 pnl -0.1798 per$ -13.94c [-23.88,-5.92] | matched -0.27c resid -13.67c | paired frac 0.42 | mean P 0.496
+  test  EXT      MID  lots   21 w  13 cap  0.732 pnl -0.0518 per$  -7.08c [-17.07,+1.81] | matched -0.89c resid -6.19c | paired frac 0.82 | mean P 0.903
+  test  EXT      HIGH lots   47 w  23 cap  1.191 pnl +0.0394 per$  +3.31c [+1.01,+5.46] | matched +3.65c resid -0.34c | paired frac 0.99 | mean P 0.982
