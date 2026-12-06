@@ -1,0 +1,5 @@
+H3 G-arm extending contracts below the placement anchor: 0.1000 of 1.7300 (5.8%) in 1 fills
+    ('cpc-btc-updown-5m-2026-12-05-2235z', 'UP', 0.19, 0.21, 0.1)
+H1 windows G 12 C 12 | G sum -0.0263 mean -0.00219 | C sum -0.0418 mean -0.00348
+H1 G-C mean +0.00129 per window | Welch t +0.21 one-sided p 0.4183 | permutation p 0.4242
+H2 C windows with fills 12 | replayed rule +0.0655 vs price-matched control mean +0.0637 | beats 72%

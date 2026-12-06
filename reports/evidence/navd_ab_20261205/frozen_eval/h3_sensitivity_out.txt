@@ -1,0 +1,4 @@
+G-arm extending contracts (non-recovery + recovery): 1.7300
+H3 sensitivity a_inclusive  violating extending contracts 0.0000 in 0 fills []
+H3 sensitivity b_logged     violating extending contracts 0.0000 in 0 fills []
+extending G fills whose placing STEP had no logged anchor entry: 0
