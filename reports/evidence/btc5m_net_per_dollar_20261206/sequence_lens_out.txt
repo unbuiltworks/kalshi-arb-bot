@@ -1,0 +1,10 @@
+FIFO
+  EXT_OTHER  pnl -0.0065 cap 0.577 per$ -1.13c [-9.96,+5.66] n_w 31
+  EXT_TRAJ   pnl -0.2807 cap 9.921 per$ -2.83c [-5.44,-1.39] n_w 92
+  OPEN       pnl +0.0454 cap 10.325 per$ +0.44c [-3.63,+1.66] n_w 121
+  REC        pnl +0.0157 cap 0.254 per$ +6.17c [-0.70,+17.12] n_w 5
+LIFO
+  EXT_OTHER  pnl -0.0109 cap 0.581 per$ -1.88c [-9.96,+4.77] n_w 31
+  EXT_TRAJ   pnl -0.2651 cap 9.905 per$ -2.68c [-4.88,-1.39] n_w 92
+  OPEN       pnl +0.0226 cap 10.347 per$ +0.22c [-3.63,+1.44] n_w 121
+  REC        pnl +0.0273 cap 0.243 per$ +11.25c [+3.90,+23.57] n_w 5
