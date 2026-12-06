@@ -1,0 +1,5 @@
+actual  windows 122 | net -0.2261 (-0.00185/window) | capital 21.076 (0.1728/window) | net/$ -1.07c | fills/window 7.90
+        opening outcome: BOTH 35.2%, DOWN_ONLY 21.3%, NONE 0.8%, UP_ONLY 42.6%
+CLS     windows 122 | net -0.1899 (-0.00156/window) | capital 18.524 (0.1518/window) | net/$ -1.03c | fills/window 5.79
+        opening outcome: BOTH 36.3%, DOWN_ONLY 31.1%, NONE 1.0%, UP_ONLY 31.6%
+per-window: opening outcome class agrees 38.6%; corr(actual net, CLS mean net) 0.51

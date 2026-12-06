@@ -1,0 +1,6 @@
+both-side state BB  steps    7 | no fill 0.143 | one side 0.429 | both sides 0.429
+both-side state BC  steps  174 | no fill 0.437 | one side 0.385 | both sides 0.178
+both-side state BT  steps    3 | no fill 0.333 | one side 0.333 | both sides 0.333
+both-side state CC  steps    5 | no fill 0.800 | one side 0.200 | both sides 0.000
+both-side state CT  steps    5 | no fill 0.000 | one side 0.400 | both sides 0.600
+both-side state TT  steps    1 | no fill 0.000 | one side 1.000 | both sides 0.000

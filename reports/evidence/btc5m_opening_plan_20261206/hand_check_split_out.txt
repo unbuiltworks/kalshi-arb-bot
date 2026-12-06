@@ -1,0 +1,12 @@
+== dev/l5-action-value-split-inventory 35e652c45
+  deficit-only buy (DOWN 0.02 vs UP deficit 0.05)            ev_trading 0.0002     hand 0.0002     | ev_cont 0          hand 0          OK
+  buy overshooting the deficit (DOWN 0.08 vs deficit 0.05)   ev_trading 0.00005    hand 0.00005    | ev_cont 0.0003     hand 0.0003     OK
+  heavy-side buy (UP 0.05 while UP is heavy)                 ev_trading -0.00075   hand -0.00075   | ev_cont 0.0005     hand 0.0005     OK
+  no deficit, balanced book (DOWN 0.05)                      ev_trading -0.00075   hand -0.00075   | ev_cont 0.0005     hand 0.0005     OK
+  flat, no inventory (UP 0.05)                               ev_trading -0.00075   hand -0.00075   | ev_cont 0.0005     hand 0.0005     OK
+== release 8f2cbe6f6
+  deficit-only buy (DOWN 0.02 vs UP deficit 0.05)            ev_trading 0.0002     hand 0.0002     | ev_cont 0          hand 0          OK
+  buy overshooting the deficit (DOWN 0.08 vs deficit 0.05)   ev_trading 0.0008     hand 0.00005    | ev_cont 0.0003     hand 0.0003     DIFFERS
+  heavy-side buy (UP 0.05 while UP is heavy)                 ev_trading -0.00075   hand -0.00075   | ev_cont 0.0005     hand 0.0005     OK
+  no deficit, balanced book (DOWN 0.05)                      ev_trading -0.00075   hand -0.00075   | ev_cont 0.0005     hand 0.0005     OK
+  flat, no inventory (UP 0.05)                               ev_trading -0.00075   hand -0.00075   | ev_cont 0.0005     hand 0.0005     OK

@@ -1,0 +1,206 @@
+"""Controller-in-the-loop simulator (CLS) for BTC5m opening plans, on the logged STEP books of the live windows.
+
+The RELEASE controller `decide()` (imported read-only from a checkout) is stepped on every logged STEP of a
+window (the lane's own decision clock, ~5.5 s) with the simulated inventory and resting orders. Nothing here
+is shadow, live or realized: every figure is a REPLAY counterfactual priced at the venue outcome.
+
+Fill model, calibrated on the 1,908 ACTUAL order attempts of the same windows (fillcal.py):
+  * an order placed at STEP k can fill from STEP k+1 on; a cancelled order can still fill at the next STEP
+    (cancel->ack 0.17 s median, 0.30 s p99, against ~5.5 s STEPs);
+  * our level CLEARED from a book that displays us (own bid < price or own ask <= price): the order fills in
+    full at its limit, EXCEPT that an order placed at the touch is dead (post-only rejected / not live) with
+    the measured probability (0.497 when cleared on the next STEP, 0.386 later); deeper orders 0.064;
+    orders improving the touch 0;
+  * not cleared: per-STEP fill hazard by queue position measured on the same attempts
+    (TOUCH 0.234, 1 tick behind 0.220, 2-4 behind 0.162, 5+ behind 0.021);
+  * crossing (completion-only taker) orders: fill at the next STEP's own ask if <= limit, fee 0.11 p(1-p) q
+    (the venue charged 0 on our tiny takers: the fee is conservative);
+  * maker fee 0, no rebate, no reward (none source-confirmed for BTC5m);
+  * at most 50 submissions per window; no decisions at t >= 270 s (the controller's own cutoff); every order
+    is cancelled at the first STEP at t >= 280 s.
+Randomness (rejection, queue hazards) is drawn from a per-(window, seed) generator shared by all plans, so
+plans are compared on common random numbers.
+
+A PLAN overrides the controller's parameters only while the inventory is FLAT (the opening plan); once any
+contract is held the LIVE parameters apply unchanged. HOLD places nothing.
+"""
+import json, os, random, sys
+from decimal import Decimal as D
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, '..', 'net_per_dollar'))
+import ctl, data  # noqa: E402
+
+f = data.f
+TICK = 0.01
+DEAD_TOUCH_NEXT, DEAD_TOUCH_LATER, DEAD_DEEP = 0.497, 0.386, 0.064
+JOINT_BC = (0.437, 0.385, 0.178)    # opening legs, one side cleared / other behind: none, one, both
+HAZ_RAW = {'TOUCH': 0.234, 'B1': 0.220, 'B2_4': 0.162, 'B5': 0.021}
+#: the raw hazards are measured over every placed order, 32.5% of which the venue rejected (post-only);
+#: the simulator applies them to LIVE orders, so they are scaled by 1 / (1 - LIVE_SCALE_REJ)
+LIVE_SCALE_REJ = float(os.environ.get('CLS_REJ', '0.325'))
+HAZ = {k: min(1.0, v / (1 - LIVE_SCALE_REJ)) for k, v in HAZ_RAW.items()}
+TAKER_FEE = 0.11
+MAX_SUBS = 50
+T_DECIDE_END, T_CANCEL = 270.0, 280.0
+
+
+def own(bid, ask, side):
+    return (bid, ask) if side == 'UP' else (round(1 - ask, 4), round(1 - bid, 4))
+
+
+def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None):
+    """-> dict(net, capital, fills, outcome, open_legs, ...)."""
+    rng = random.Random(seed)
+    pos = {'UP': 0.0, 'DOWN': 0.0}
+    cost = {'UP': 0.0, 'DOWN': 0.0}
+    fees = 0.0
+    rest = []          # live resting maker orders
+    dying = []         # (order, last step index at which it can still fill)
+    ioc = []
+    subs = nid = 0
+    last_px = {}
+    open_fills = []    # fills while the opening plan was in force: (side, qty, px)
+    first_fill_k = None
+    n_fills = 0
+    rec = {'maker_sent': 0, 'taker_sent': 0, 'filled_qty': '0', 'filled_usd': '0', 'first_age_s': None,
+           'campaign': {'episodes': 0, 'locked_loss_usd': '0', 'expected_cost_usd': '0'}}
+    acts = []
+    for k, r in enumerate(steps):
+        t = f(r['t'])
+        bid, ask = f(r['bid']), f(r['ask'])
+        book_ok = bid is not None and ask is not None and 0 < bid < ask < 1
+        flat_before = pos['UP'] <= 1e-9 and pos['DOWN'] <= 1e-9
+
+        def do_fill(o, px, fee=0.0):
+            nonlocal fees, n_fills, first_fill_k
+            pos[o['side']] += o['qty']
+            cost[o['side']] += o['qty'] * px
+            fees += fee
+            n_fills += 1
+            last_px[o['side']] = px
+            if o.get('open'):
+                open_fills.append((o['side'], o['qty'], px))
+            if first_fill_k is None:
+                first_fill_k = k
+            if o.get('reason') == 'STRADDLE_RECOVERY':
+                rec['filled_qty'] = str(D(rec['filled_qty']) + D('%.6f' % o['qty']))
+                rec['filled_usd'] = str(D(rec['filled_usd']) + D('%.8f' % (o['qty'] * px)))
+        # ---- fills at this snapshot
+        joint = None
+        if book_ok and flat_before:
+            # opening phase: JOINT draw when one side's level cleared and the other is behind (open_joint.py)
+            stt = {}
+            for o in rest:
+                if o['live'] > k:
+                    continue
+                b, a = own(bid, ask, o['side'])
+                sx = 'C' if (b < o['px'] - 1e-9 or a <= o['px'] + 1e-9) else ('T' if abs(b - o['px']) < 1e-9 else 'B')
+                stt[o['side']] = min(stt.get(o['side'], 'Z'), sx)
+            if len(stt) == 2 and sorted(stt.values()) == ['B', 'C']:
+                u = rng.random()
+                csd = 'UP' if stt['UP'] == 'C' else 'DOWN'
+                joint = set() if u < JOINT_BC[0] else ({csd} if u < JOINT_BC[0] + JOINT_BC[1] else {'UP', 'DOWN'})
+        if book_ok:
+            done_sides = set()
+            for o, last_k in [(o, None) for o in list(rest)] + list(dying):
+                if o['live'] > k or (last_k is not None and k > last_k):
+                    continue
+                b, a = own(bid, ask, o['side'])
+                px = o['px']
+                if joint is not None and o in rest:
+                    if o['side'] in joint and o['side'] not in done_sides:
+                        do_fill(o, px)
+                        done_sides.add(o['side'])
+                        rest.remove(o)
+                    elif b < px - 1e-9 or a <= px + 1e-9:
+                        rest.remove(o)                # its level cleared without our fill: dead
+                    continue
+                if b < px - 1e-9 or a <= px + 1e-9:
+                    if o['d'] == 0:
+                        pdead = DEAD_TOUCH_NEXT if k == o['live'] else DEAD_TOUCH_LATER
+                    else:
+                        pdead = 0.0 if o['d'] < 0 else DEAD_DEEP
+                    dead = rng.random() < pdead
+                    if not dead:
+                        do_fill(o, px)
+                else:
+                    gap = round((b - px) / TICK)
+                    h = HAZ['TOUCH'] if gap <= 0 else (HAZ['B1'] if gap == 1 else (HAZ['B2_4'] if gap <= 4 else HAZ['B5']))
+                    if rng.random() >= h:
+                        continue
+                    do_fill(o, px)
+                if o in rest:
+                    rest.remove(o)
+                dying = [(x, u) for x, u in dying if x is not o]
+            for o in list(ioc):
+                a = own(bid, ask, o['side'])[1]
+                if a <= o['px'] + 1e-9:
+                    do_fill(o, a, TAKER_FEE * a * (1 - a) * o['qty'])
+                ioc.remove(o)
+        dying = [(x, u) for x, u in dying if u > k]
+        if t >= T_CANCEL:
+            dying += [(o, k + 1) for o in rest]
+            rest = []
+            continue
+        if hold or not book_ok or r['armed'] != 'True' or t >= T_DECIDE_END:
+            continue
+        flat = pos['UP'] <= 1e-9 and pos['DOWN'] <= 1e-9
+        P = P_open if flat else P_live
+        inv = {s: {'qty': '%.6f' % pos[s], 'cost': '%.8f' % cost[s]} for s in pos}
+        rs = [{'id': o['id'], 'side': o['side'], 'price': D('%.2f' % o['px']), 'qty': D('%.2f' % o['qty']),
+               'age_s': t - o['t0'], 'reason': o['reason']} for o in rest]
+        rs += [{'id': o['id'], 'side': o['side'], 'price': D('%.2f' % o['px']), 'qty': D('%.2f' % o['qty']),
+                'age_s': t - o['t0'], 'reason': o['reason'], 'cancel_pending': True} for o, _u in dying]
+        book = {'bid': r['bid'], 'ask': r['ask'], 'age_s': f(r['stream_age_s']) or 0.05,
+                'bid_shares': r['bid_shares'], 'ask_shares': r['ask_shares']}
+        out = C.decide(book=book, t_in_window_s=t, inventory=inv, resting=rs, params=P, p_up=None,
+                       recovery_history=rec, last_fill_px={s: '%.2f' % v for s, v in last_px.items()})
+        placed = []
+        for o in out['orders']:
+            if o.get('op') == 'CANCEL':
+                for x in [x for x in rest if x['id'] == o['id']]:
+                    rest.remove(x)
+                    dying.append((x, k + 1))
+            elif o.get('op', 'PLACE') == 'PLACE' and o.get('intent', 'BUY') == 'BUY':
+                if subs >= MAX_SUBS:
+                    continue
+                subs += 1
+                nid += 1
+                side, px, q = o['side'], float(o['price']), float(o['qty'])
+                b, a = own(bid, ask, side)
+                x = dict(id='s%d' % nid, side=side, px=px, qty=q, live=k + 1, t0=t, reason=o.get('reason'),
+                         d=round((b - px) / TICK), open=flat)
+                if o.get('reason') == 'STRADDLE_RECOVERY':
+                    rec['maker_sent'] += 1
+                    rec['first_age_s'] = rec['first_age_s'] if rec['first_age_s'] is not None else 0.0
+                if o.get('post_only', True):
+                    if px >= a - 1e-9:
+                        continue                      # would cross: post-only rejected
+                    rest.append(x)
+                else:
+                    ioc.append(x)
+                placed.append((side, '%.2f' % px, '%.2f' % q, o.get('reason')))
+        if rec['first_age_s'] is not None:
+            rec['first_age_s'] = float(rec['first_age_s']) + 0.0
+        acts.append((k, flat, out['action'], out['why'], tuple(placed)))
+    net = (pos['UP'] if up_won else pos['DOWN']) - cost['UP'] - cost['DOWN'] - fees
+    capital = cost['UP'] + cost['DOWN'] + fees
+    ou = sum(q for s, q, p in open_fills if s == 'UP')
+    od = sum(q for s, q, p in open_fills if s == 'DOWN')
+    outcome = 'NONE' if not open_fills else ('BOTH' if ou > 1e-9 and od > 1e-9 else ('UP_ONLY' if ou > 0 else 'DOWN_ONLY'))
+    mq = min(pos['UP'], pos['DOWN'])
+    au = cost['UP'] / pos['UP'] if pos['UP'] > 1e-9 else 0.0
+    ad = cost['DOWN'] / pos['DOWN'] if pos['DOWN'] > 1e-9 else 0.0
+    matched = mq * (1 - au - ad) if mq > 1e-9 else 0.0
+    if log is not None:
+        log.extend(acts)
+    return dict(net=net, capital=capital, fills=n_fills, outcome=outcome, matched=matched,
+                residual=net - matched + fees, fees=fees, open_capital=sum(q * p for _s, q, p in open_fills),
+                first_fill_k=first_fill_k, subs=subs)
+
+
+def windows():
+    FW, STEPS, WIN, UPW = data.load()
+    return FW, STEPS, WIN, UPW

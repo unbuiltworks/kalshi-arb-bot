@@ -1,0 +1,8 @@
+orders 1908, filled 953 (49.9%); opening-phase orders 376 filled 164 (43.6%)
+  CLEARED  steps  8258  fill reported  511  per-STEP hazard 0.062
+  TOUCH    steps   304  fill reported   71  per-STEP hazard 0.234
+  BEHIND1  steps   314  fill reported   69  per-STEP hazard 0.220
+  BEHIND2_4 steps   815  fill reported  132  per-STEP hazard 0.162
+  BEHIND5+ steps  7636  fill reported  162  per-STEP hazard 0.021
+  NOBOOK   steps  4033  fill reported    8  per-STEP hazard 0.002
+  fills reported on the placing STEP itself (not modelled): 0

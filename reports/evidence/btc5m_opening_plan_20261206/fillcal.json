@@ -1,0 +1,32 @@
+{
+ "CLEARED": {
+  "fill": 511,
+  "nofill": 7747,
+  "hazard": 0.0618793896827319
+ },
+ "TOUCH": {
+  "fill": 71,
+  "nofill": 233,
+  "hazard": 0.23355263157894737
+ },
+ "BEHIND1": {
+  "fill": 69,
+  "nofill": 245,
+  "hazard": 0.2197452229299363
+ },
+ "BEHIND2_4": {
+  "fill": 132,
+  "nofill": 683,
+  "hazard": 0.1619631901840491
+ },
+ "BEHIND5+": {
+  "fill": 162,
+  "nofill": 7474,
+  "hazard": 0.021215295966474593
+ },
+ "NOBOOK": {
+  "fill": 8,
+  "nofill": 4025,
+  "hazard": 0.001983635011157947
+ }
+}

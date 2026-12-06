@@ -1,0 +1,10 @@
+FLAT steps   274 | identical placed set  60.6% | same sides  60.6% | both place nothing  19.3%
+POS  steps  4100 | identical placed set  74.7% | same sides  75.0% | both place nothing  72.8%
+  flat mismatch ('2026-12-04-1405z', '2', 'STRADDLE_RESTING', [('DOWN', Decimal('0.28'), Decimal('0.07')), ('UP', Decimal('0.71'), Decimal('0.07'))], [('UP', Decimal('0.71'), Decimal('0.07'))], 'STRADDLE_RESTING')
+  flat mismatch ('2026-12-04-1515z', '1', 'STRADDLE_RESTING', [('DOWN', Decimal('0.10'), Decimal('0.05')), ('UP', Decimal('0.88'), Decimal('0.05'))], [], 'STRADDLE_RESTING')
+  flat mismatch ('2026-12-04-1515z', '3', 'STRADDLE_RESTING', [('DOWN', Decimal('0.06'), Decimal('0.05')), ('UP', Decimal('0.93'), Decimal('0.05'))], [], 'STRADDLE_RESTING')
+  flat mismatch ('2026-12-04-1515z', '6', 'STRADDLE_RESTING', [('DOWN', Decimal('0.02'), Decimal('0.05')), ('UP', Decimal('0.97'), Decimal('0.05'))], [], 'STRADDLE_RESTING')
+  flat mismatch ('2026-12-04-1520z', '1', 'STRADDLE_RESTING', [('DOWN', Decimal('0.51'), Decimal('0.09')), ('UP', Decimal('0.48'), Decimal('0.09'))], [], 'STRADDLE_RESTING')
+  flat mismatch ('2026-12-04-1525z', '2', 'STRADDLE_RESTING', [('DOWN', Decimal('0.65'), Decimal('0.07')), ('UP', Decimal('0.34'), Decimal('0.07'))], [('DOWN', Decimal('0.65'), Decimal('0.07'))], 'STRADDLE_RESTING')
+  flat mismatch ('2026-12-04-1540z', '2', 'STRADDLE_RESTING', [('DOWN', Decimal('0.51'), Decimal('0.09')), ('UP', Decimal('0.48'), Decimal('0.09'))], [('DOWN', Decimal('0.51'), Decimal('0.09'))], 'STRADDLE_RESTING')
+  flat mismatch ('2026-12-04-1550z', '2', 'STRADDLE_RESTING', [('DOWN', Decimal('0.51'), Decimal('0.09')), ('UP', Decimal('0.48'), Decimal('0.09'))], [('UP', Decimal('0.48'), Decimal('0.09'))], 'STRADDLE_RESTING')

@@ -39,3 +39,28 @@ def load():
     WIN = sorted(FW)
     UPW = {s: (FW[s][0]['won'] if FW[s][0]['side'] == 'UP' else not FW[s][0]['won']) for s in WIN}
     return FW, STEPS, WIN, UPW
+
+
+def load_all():
+    """As load(), plus current-build windows that traded nothing (no fill): the opening plan's NONE outcome.
+    -> FW, STEPS, WIN (all windows), UPW, SRC {slug: 'S97' | 'NAVD24'}"""
+    FW, STEPS, WIN, UPW = load()
+    SRC = {s: FW[s][0]['src'] for s in WIN}
+    for fn, src in ((os.path.join(E131, 'windows_131.csv.gz'), 'S97'), (os.path.join(ENAV, 'windows.csv'), 'NAVD24')):
+        op = gzip.open(fn, 'rt') if fn.endswith('.gz') else open(fn)
+        for w in csv.DictReader(op):
+            s = w['id_slug']
+            if s in UPW or s[-16:] < '2026-12-04-1405z' or w['out_up_won'] not in ('True', 'False'):
+                continue
+            UPW[s] = w['out_up_won'] == 'True'
+            SRC[s] = src
+    stp = collections.defaultdict(list)
+    for fn in (os.path.join(E131, 'steps_131.csv.gz'), os.path.join(ENAV, 'steps.csv.gz')):
+        for r in csv.DictReader(gzip.open(fn, 'rt')):
+            if r['slug'] in UPW and r['slug'] not in STEPS and r['why'] != 'SYNTHETIC_VENUE_FINAL' \
+                    and f(r['t']) is not None:
+                stp[r['slug']].append(r)
+    for k, v in stp.items():
+        STEPS[k] = sorted(v, key=lambda r: f(r['t']))
+    WIN = sorted(UPW)
+    return FW, STEPS, WIN, UPW, SRC
