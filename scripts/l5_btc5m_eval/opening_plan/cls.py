@@ -76,6 +76,7 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None):
     subs = nid = 0
     last_px = {}
     open_fills = []    # fills while the opening plan was in force: (side, qty, px)
+    fill_log = []      # every fill: (step, role at placement, side, qty, px)
     first_fill_k = None
     n_fills = 0
     rec = {'maker_sent': 0, 'taker_sent': 0, 'filled_qty': '0', 'filled_usd': '0', 'first_age_s': None,
@@ -96,6 +97,7 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None):
             last_px[o['side']] = px
             if o.get('open'):
                 open_fills.append((o['side'], o['qty'], px))
+            fill_log.append((k, o.get('role'), o['side'], o['qty'], px))
             if first_fill_k is None:
                 first_fill_k = k
             if o.get('reason') == 'STRADDLE_RECOVERY':
@@ -188,8 +190,11 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None):
                 nid += 1
                 side, px, q = o['side'], float(o['price']), float(o['qty'])
                 b, a = own(bid, ask, side)
+                _ps = (out.get('evaluation') or {}).get('payoff_sizing') or {}
+                role = ('OPEN' if flat else 'REC' if o.get('reason') == 'STRADDLE_RECOVERY'
+                        else ((_ps.get(side) or {}).get('why') if isinstance(_ps.get(side), dict) else None) or 'OTHER')
                 x = dict(id='s%d' % nid, side=side, px=px, qty=q, live=k + 1, t0=t, reason=o.get('reason'),
-                         d=round((b - px) / TICK), open=flat)
+                         d=round((b - px) / TICK), open=flat, role=role)
                 if o.get('reason') == 'STRADDLE_RECOVERY':
                     rec['maker_sent'] += 1
                     rec['first_age_s'] = rec['first_age_s'] if rec['first_age_s'] is not None else 0.0
@@ -217,7 +222,7 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None):
     open_sent = sum(1 for _k, fl, _a, _w, pl in acts if fl for x in pl if x[3] == 'STRADDLE_LEG')
     return dict(net=net, capital=capital, fills=n_fills, outcome=outcome, matched=matched,
                 open_sent=open_sent, open_filled=len(open_fills), mq=mq, resid_qty=abs(pos['UP'] - pos['DOWN']),
-                open_px=[p for _s, _q, p in open_fills],
+                open_px=[p for _s, _q, p in open_fills], fill_log=fill_log,
                 residual=net - matched + fees, fees=fees, open_capital=sum(q * p for _s, q, p in open_fills),
                 first_fill_k=first_fill_k, subs=subs)
 

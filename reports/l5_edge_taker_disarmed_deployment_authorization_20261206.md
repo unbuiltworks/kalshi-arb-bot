@@ -111,3 +111,10 @@ Rollback needs no new approval: it only returns to the currently deployed SHA in
 - No capital increase and no risk-baseline reset.
 
 Moving to a live window needs this disarmed deployment verified (§5 all pass) **and** a separate owner approval of the live package §9.
+
+Live tests are sequential only, per the owner on 2026-12-06T01:04:59Z:
+- the edge-taker probe goes first and alone on the account;
+- it needs a fresh account-room read and a separately approved SHA and window;
+- there is no concurrent sizing variant.
+
+The limits stay N 0.09 / CUM 0.36 / RT 0.05, re-derived from R at preflight.

@@ -104,6 +104,22 @@ Every change is default-off or behaviour-preserving. ENGINE defaults are frozen 
 | Held-quantity SELL support | **Not keyless-verifiable.** The body (`ORDER_ACTION_SELL`, venue SELL_LONG/SELL_SHORT) has been seen on this account's manual orders, but the bot has **never** sent one. A rejected preview raises `Halt` → `exit_refused` latch, and the position is held to settlement, which is the worst case already reserved. The first live SELL is a probe success criterion. | `src/l5_order_body.py` |
 | Settlement mapping | 10 of 10 live CBB markets: PMUS YES = intl first outcome (same team), winner including overtime on both. Edge-case difference: PMUS settles a game postponed beyond 48 h at the last fair price, while intl resolves 50-50 if the game is cancelled or abandoned. A ≤300 s taker hold is exposed to this only if a game is abandoned while held, and the loss is still bounded by the reserved entry cost. | `reports/evidence/edge_taker_rc_20261205/settlement_text_compare.json` |
 
+### Verification for the N = $0.09 probe (6 Dec, RC `d40c7ebc1`)
+
+| Item | Evidence | Status |
+|---|---|---|
+| Venue minimum order quantity | Market metadata gives `minimumTradeQty` 0.01 and `orderPriceMinTickSize` 0.01. The engine refuses q < max(0.01, `spec.min_qty`), and `Venue.spec` reads `minimumTradeQty` (`_spec_fetch`). | Verified (keyless) |
+| Minimum notional | The public market metadata has **no** notional field; the only size fields are `minimumTradeQty`, the tick and `feeCoefficient`. This account's BTC5m lane got a taker fill of **0.02 contracts at an own price of 0.03, $0.0006 notional** (order E48W007G15P7, 1405z on 4 Dec), plus 0.03–0.05-contract taker fills at $0.009–$0.014 (`reports/l5_btc5m_1510z_and_taker_audit_20261204.md` §B). | No minimum notional at or above $0.0006 (account evidence) |
+| Fee rounding at q ≈ 0.10–0.18 | θ·p(1−p)·q ≤ 0.0695 × 0.25 × 0.18 = $0.0031, which banker's-rounds to **$0.00** at every price. In the forward walk at N = $0.09, __NZ09__ of the fills are charged a nonzero fee (q > 0.29 at low prices). Venue evidence: the 4 Dec taker fills of 0.02–0.05 contracts were each charged fee 0 (fills in whole cents). The decision uses the unrounded fee (`test_exact_decision_fee_refuses_what_rounding_would_admit`), and the reserve uses θ 0.11 rounded up. | Verified (code + venue rows). Exact venue rounding at exactly half a cent cannot be verified without live; immaterial. |
+| Executable entry and exit depth at q | The engine requires at least 10 contracts on the exit touch (`depth_block`, `test_thin_displayed_touch_is_refused_by_the_depth_gate`). Size is capped at min(displayed entry, displayed exit), and depth from another touch is refused (`test_depth_touch_mismatch_*`). Forward sample: __THIN09__ rule-passing samples were gated by the 10-contract touch; no trip was size-limited (mean q __Q09__ against touches of at least 10). | Verified (displayed book, paper); queue position and latency cannot be verified without live |
+| Fair-value freshness | Age is the local receive time; silence over 10 s is refused (`test_intl_silence_ages_the_fair_until_the_taker_refuses_it`, `test_pmus_intl_snapshot_refresh.py`). Forward: intl changed-book exchange age p90 ≤ 0.48 s. | Verified (tests + keyless) |
+| Market mapping | `resolve_token` refuses reversed, label-only and closed markets (`test_reversed_outcome_order_is_refused`). 10 of 10 CBB settlement texts agree on winner and overtime. | Verified (tests + keyless); the pin is re-checked at preflight |
+| Partial-fill reconciliation | A terminal CANCELED or EXPIRED order with a partial `cumQuantity` is booked at that partial (`test_venue_terminal_partial_ioc_status`). A partial IOC entry sells only the held quantity, and a partial exit re-sells the remainder (`test_partial_*`). | Verified (tests); a live partial cannot be verified without live |
+| Position-reducing SELL | Body: `ORDER_ACTION_SELL`, IOC, not post-only (`test_sell_body_and_default_buy_body_unchanged`, `test_venue_fractional_ioc_buy_and_held_sell_bodies`). Bound to the held quantity (`test_sell_bounded_to_held_and_pair_cap_guard_unchanged`, `test_grace_sell_cannot_exceed_held`). A rejected preview raises Halt, which gives `exit_refused`, latches and holds the position inside the reserve (`test_exit_preview_rejected_suspended_market_latches_entries`, `test_venue_stale_taker_prices_send_nothing`). | Verified (tests). Venue acceptance of the bot's first SELL **cannot be verified without live**. |
+| No leakage into maker execution | With `PMUS_EDGE_TAKER_ONLY=1`, every non-`edge_taker_*` stage is refused at `Engine.place`, whether the taker is on or off. That covers `rn1_open`/extend/complete, trading-led, two-sided open and complete, recovery, crypto and reward stages, with BUY and SELL, post-only or not (`test_taker_only_refuses_every_other_stage_even_with_taker_off`). AST check: the venue order call is reached only from `Engine.place` after the gate, batched intents are queued only there, and the micro executor is called only from `Venue` (`test_every_order_leaves_through_engine_place_only`). The L5 spring rungs cannot run, because two_sided mode execs the engine alone (`test_only_the_two_sided_engine_runs_in_this_service`). | Verified (tests + code) |
+| Persistent risk stops across restart | The cumulative net is saved at the exit fill, before anything else (`test_exit_net_is_durable_before_anything_else_runs`). The halt latch is on disk and blocks after a restart (`test_halt_latch_is_on_disk_and_blocks_after_restart`, `test_latch_and_counters_survive_a_new_window_and_restart`). The position-left latch is persisted. | Verified (tests) |
+| Independent watchdog | `l5-halt-watchdog` (fb038b8c, deployment c3720459, `release/l5-halt-watchdog-0ffb75bac`) logged `L5_WATCHDOG_SWEEP` every ~20 s, 23:58–00:12Z, with:<br>• `cancel_enabled: true`;<br>• `managed_lanes: ["http://pmus-spring-l5-probe.railway.internal:8090:OK:0"]`;<br>• registries `pmus-spring-l5-probe:8090:OK`, `l5-btc5m-live:8090:OK`, `l5-pmus-live:8081:OK`;<br>• `max_order_age_s: 300`, `open_orders: 0`.<br>Code at 0ffb75bac (`src/l5_watchdog.py` `Watchdog.sweep`): it reads every open order on the account. Orders attested by a fresh managed lane are exempt only from the age rule. A latched HALT cancels all targets (`emergency_cancel`), and an unattested order older than 300 s is cancelled. | Verified (logs + code); an actual cancel of this lane's order cannot be verified without live |
+
 ## 5. Prospective (forward) count: CBB in-play, 5–6 Dec
 
 This is a keyless forward sample of live markets that map to an intl market, taken 5 Dec 23:00–00:00 UTC (4 segments of 15 min, 6259 samples, 7.06 market-hours, polled about every 4 s). Every market in the sample was CBB; no other league had a live mapped moneyline in that window.
@@ -260,6 +276,14 @@ The pin is one slug for the whole window. Re-pinning is a new owner decision.
 
 ## 9. Deploy steps (WRITTEN ONLY, NOT RUN): two separate approvals
 
+**Sequencing (owner, issue #251, 2026-12-06T01:04:59Z).** Live tests are **sequential only**:
+- The edge-taker probe goes first, as the highest-priority live validation, **alone on the account**.
+- No other lane may be armed during it, BTC5m included.
+- It needs a fresh account-room read and a separately approved exact SHA and window.
+- There is **no concurrent sizing variant**. A "concurrent CUM 0.21 / N 0.04" option was proposed and is **not part of this package**.
+- Limits stay N 0.09 / CUM 0.36 / RT 0.05, re-derived from R at preflight and never higher.
+- There is no live permission and no baseline reset.
+
 **Step A: disarmed deployment.** This is a separate document and approval: `reports/l5_edge_taker_disarmed_deployment_authorization_20261206.md`.
 - Push `release/pmus-edge-taker-rc-d40c7ebc1` from the bundle (HEAD `d40c7ebc1b28720445fb4ae139d2ad93843f49f7`).
 - Deploy it on `pmus-spring-l5-probe` with `PMUS_TWO_SIDED_SUBMISSION_LOCK=1`, `PMUS_EDGE_TAKER=0`, `PMUS_TWO_SIDED_ALLOW_TAKER=0` and `PMUS_EDGE_TAKER_ONLY=1`, plus every other §7 value staged.
@@ -272,7 +296,7 @@ Step A authorizes no trading.
    - If the result is lower than N = 0.09 / CUM 0.36 / RT 0.05, use the lower values.
    - **Never use higher values** without a new approval.
    - If R < $0.05, stop: BLOCKED.
-2. **Preflight 1–4 again,** within 30 min of the window: flat account, readable risk reader, watchdog lane `:OK`.
+2. **Preflight 1–4 again,** within 30 min of the window. Check for a flat account, a readable risk reader and the watchdog lane `:OK`. Also check that **no other lane is armed or has open orders** (BTC5m disarmed, `l5-pmus-live` not trading); the probe runs alone on the account.
 3. **Choose the pin** under the slug rule. Record the PMUS and intl books and the settlement texts.
 4. **Set, in one change** (this redeploys):
    - `PMUS_EDGE_TAKER=1`, `PMUS_TWO_SIDED_ALLOW_TAKER=1`;
