@@ -1,0 +1,33 @@
+train EXT filled n 312 obs 0.843 pred 0.843 brier 0.1100 auc 0.778
+   EXT placements 661: V<0 0.0%, V>=v_hi 33.4%; fill-model obs 0.478 pred 0.480
+test EXT filled n 135 obs 0.815 pred 0.852 brier 0.1187 auc 0.710
+   EXT placements 302: V<0 0.0%, V>=v_hi 27.8%; fill-model obs 0.450 pred 0.490
+{
+ "logit_intercept": 2.1282017928302976,
+ "logit_coef": {
+  "kind_EXT": -0.8628365236553628,
+  "gap_ticks": -0.07108575883933192,
+  "imb_qty": -14.900070942487663,
+  "t_min": -0.21852432039799274,
+  "n_grow": -0.05080011069621447
+ },
+ "adverse_selection": -0.003039513677811551,
+ "rho_block": 0.0,
+ "v_lo": 0.006154176199584537,
+ "v_hi": 0.026844039801827393,
+ "v_lo_open": 0.0183836191535026,
+ "v_hi_open": 0.018595295514631505,
+ "depth_freq_diagnostic": {
+  "0": 0.007564296520423601,
+  "1": 0.0045385779122541605,
+  "2": 0.0015128593040847202,
+  "3": 0.006051437216338881,
+  "4": 0.0045385779122541605,
+  "5": 0.9757942511346445
+ },
+ "n": {
+  "train_placements": 895,
+  "train_filled_labelled": 416,
+  "as_fills": 329
+ }
+}

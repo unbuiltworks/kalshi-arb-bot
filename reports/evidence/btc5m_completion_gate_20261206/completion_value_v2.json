@@ -1,0 +1,67 @@
+{
+ "adverse_selection": -0.003039513677811551,
+ "depth_freq_diagnostic": {
+  "0": 0.007564296520423601,
+  "1": 0.0045385779122541605,
+  "2": 0.0015128593040847202,
+  "3": 0.006051437216338881,
+  "4": 0.0045385779122541605,
+  "5": 0.9757942511346445
+ },
+ "fill_base": 0.4692737430167598,
+ "fill_cells": {
+  "EXTEND|B5|THICK|LE90": 0.5,
+  "EXTEND|TOUCH|THICK|90_180": 0.48724120489072614,
+  "EXTEND|TOUCH|THICK|GT180": 0.5129643069208947,
+  "EXTEND|TOUCH|THICK|LE90": 0.46255778663937613,
+  "EXTEND|TOUCH|THIN|90_180": 0.4820583772203874,
+  "EXTEND|TOUCH|THIN|GT180": 0.44924698549447684,
+  "EXTEND|TOUCH|THIN|LE90": 0.32844377002191877,
+  "OPEN|TOUCH|THICK|GT180": 0.48580246913580244,
+  "OPEN|TOUCH|THICK|LE90": 0.3790849673202614,
+  "OPEN|TOUCH|THIN|GT180": 0.3552188552188552,
+  "OPEN|TOUCH|THIN|LE90": 0.40404040404040403
+ },
+ "fill_pooled": {
+  "EXTEND|B5": 0.5,
+  "EXTEND|TOUCH": 0.4779969650986343,
+  "OPEN|TOUCH": 0.4444444444444444
+ },
+ "logit_centre": {
+  "gap_ticks": 4.168269230769231,
+  "imb_qty": 0.050817307692307696,
+  "kind_EXT": 0.75,
+  "n_grow": 3.4783653846153846,
+  "t_min": 1.346330128205128
+ },
+ "logit_coef": {
+  "gap_ticks": -0.07108575883933192,
+  "imb_qty": -14.900070942487663,
+  "kind_EXT": -0.8628365236553628,
+  "n_grow": -0.05080011069621447,
+  "t_min": -0.21852432039799274
+ },
+ "logit_cov": [
+  "kind_EXT",
+  "gap_ticks",
+  "imb_qty",
+  "t_min",
+  "n_grow"
+ ],
+ "logit_intercept": 2.1282017928302976,
+ "n": {
+  "as_fills": 329,
+  "train_filled_labelled": 416,
+  "train_placements": 895
+ },
+ "pair_target": 0.96,
+ "prior_m": 10.0,
+ "rho_block": 0.0,
+ "split": "2026-12-05-1200z",
+ "tick": 0.01,
+ "v_hi": 0.026844039801827393,
+ "v_hi_open": 0.018595295514631505,
+ "v_lo": 0.006154176199584537,
+ "v_lo_open": 0.0183836191535026,
+ "version": "btc5m-completion-value-v2"
+}
