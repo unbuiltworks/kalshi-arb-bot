@@ -9127,13 +9127,16 @@ class Engine:
             return "exceeds_venue_imbalance"
         return None
 
-    def depth_block(self, slug: str, side: str) -> Optional[str]:
+    def depth_block(self, slug: str, side: str, *,
+                    depth_override=None) -> Optional[str]:
         """Why a NEW bid on `side` fails the minimum-liquidity gate, else
         None. Our own resting contracts at that touch do not count."""
         if MIN_TOUCH_QTY <= 0:
             return None
         d = None
-        if CR.is_crypto_market(slug, self.b.d["markets"].get(slug)):
+        if depth_override is not None:
+            d = depth_override
+        elif CR.is_crypto_market(slug, self.b.d["markets"].get(slug)):
             # a crypto market's depth comes ONLY from the crypto feed's
             # cache: Venue.top_depth is a gateway request and must never
             # run on this loop for crypto. Missing, stale or invalid cached
@@ -9168,6 +9171,25 @@ class Engine:
         if have - own < MIN_TOUCH_QTY:
             return "thin_touch:%s<%s" % (have - own, MIN_TOUCH_QTY)
         return None
+
+    def _et_ws_depth_block(self, slug: str, side: str, px: D,
+                           qty: D) -> Optional[str]:
+        """Recheck current WS depth at the existing opening-depth gate.
+        A missing or changed touch never falls back to the cached gateway.
+        This does not replace the later submission, risk or venue gates."""
+        try:
+            ws = getattr(self.v, "ws", None)
+            d = ws.fresh_depth(slug) if ws is not None else None
+            if not d:
+                return "ws_depth_unavailable"
+            ask = d["ask"] if side == "YES" else ONE - d["bid"]
+            if ask != px:
+                return "ws_entry_touch_changed"
+            if qty > min(d["ask_qty"], d["bid_qty"]):
+                return "ws_depth_insufficient"
+            return self.depth_block(slug, side, depth_override=d)
+        except Exception:                                 # noqa: BLE001
+            return "ws_depth_unavailable"
 
     def place(self, slug: str, side: str, px: D, qty: D, stage: str,
               post_only: bool = True, action: str = "BUY") -> None:
@@ -9288,7 +9310,9 @@ class Engine:
         if not is_completion_stage(stage) and not sell:
             # universal backstop for every opening path (RN1 withholds the
             # side earlier, so this normally never fires there)
-            why = self.depth_block(slug, side)
+            why = (self._et_ws_depth_block(slug, side, px, qty)
+                   if EDGE_TAKER_WS_DEPTH and stage == "edge_taker_open"
+                   else self.depth_block(slug, side))
             if why:
                 log("place_refused_depth", slug=slug, side=side, px=px,
                     qty=qty, stage=stage, reason=why,
@@ -14998,7 +15022,7 @@ class Engine:
                         bid=sig_[0], ask=sig_[1], depth_bid=sig_[2],
                         depth_ask=sig_[3],
                         label="entry declined: the depth read is of "
-                              "another touch (strict depth match)")
+                              "another touch (PMUS_EDGE_TAKER_DEPTH_MATCH)")
                 d_ = None
             if d_:
                 # displayed size to ENTER (the side's ask) and to EXIT
