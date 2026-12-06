@@ -164,9 +164,17 @@ It was selected on these 122 windows, so it needs **new data**: deep opening fil
 
 Before any of that, the simulator's in-position under-fill should be fixed: 5.8 vs 7.9 fills per window.
 
-## 6. Tests
+## 6. Tests (`evidence/.../full_suites.txt`)
 
-See the final section (suite results), filled in after the full runs.
+| Tree | Result |
+|---|---|
+| Release `8f2cbe6f6` | 28 failed, 24,621 passed, 14 errors |
+| Dev `35e652c45` (fix + tests) | 27 failed, 24,626 passed, 14 errors |
+| Local `l5-btc5m-opening-plan` `be0bab36b` | 27 failed, 24,653 passed, 14 errors |
+
+- The failing IDs are **identical** across dev and the local branch.
+- Base has the same 27 plus `test_the_real_btc15m_tape_refuses`. That test hit a JSONDecodeError on a shared tape file while the runs were concurrent, and it passes in isolation on both base and dev.
+- **No new failure.** The 14 setup errors are pre-existing and the same in all three trees.
 
 ## 7. Files
 

@@ -1,0 +1,34 @@
+# full pytest suites (pytest -q -p no:cacheprovider tests), run 2026-12-06
+## op_base: 28 failed, 24621 passed, 28 skipped, 1 xfailed, 3306 warnings, 14 errors in 1009.70s (0:16:49)
+## op_dev: 27 failed, 24626 passed, 28 skipped, 1 xfailed, 3306 warnings, 14 errors in 1008.82s (0:16:48)
+## oplan: 27 failed, 24653 passed, 28 skipped, 1 xfailed, 3306 warnings, 14 errors in 1031.73s (0:17:11)
+# op_base = release 8f2cbe6f6; op_dev = dev/l5-action-value-split-inventory 35e652c45; oplan = local l5-btc5m-opening-plan be0bab36b (6cb21dc63 + fix + tests)
+# failing ids identical in dev and oplan; base has the same 27 plus test_the_real_btc15m_tape_refuses (JSONDecodeError on a shared tape file during the concurrent run; passes in isolation on base and dev)
+## failing ids (dev = oplan):
+FAILED tests/test_chain_ca_fallback.py::test_no_module_pins_a_bundle_without_a_fallback
+FAILED tests/test_gemini_bundle_and_prelatch.py::test_a_clean_ledger_reaches_the_latch
+FAILED tests/test_gemini_decision_observer.py::test_the_observer_has_a_caller_and_its_output_reaches_the_report
+FAILED tests/test_gemini_q1_runner_wiring.py::test_an_agreeing_venue_position_lets_the_run_reach_the_latch
+FAILED tests/test_gemini_q1_runner_wiring.py::test_live_q1_is_carried_into_the_report_and_the_driver
+FAILED tests/test_gemini_q1_runner_wiring.py::test_the_default_is_still_the_shadow_envelope
+FAILED tests/test_gemini_write_path_isolation.py::test_no_other_gemini_module_imports_the_execution_package
+FAILED tests/test_gemini_ws_canary_adversarial.py::test_no_module_outside_the_execution_package_names_the_ws_method
+FAILED tests/test_l5_behaviour_probe.py::test_the_executor_does_not_import_the_probe_module
+FAILED tests/test_l5_chain_validation.py::test_an_rpc_failure_anywhere_in_the_pass_is_a_failed_pass_not_a_crash
+FAILED tests/test_l5_late_favorite_call_path.py::test_a_confident_down_favourite_reaches_the_venue_too
+FAILED tests/test_l5_late_favorite_call_path.py::test_a_confident_up_favourite_reaches_the_venue_at_97_to_99
+FAILED tests/test_l5_late_favorite_call_path.py::test_a_stale_probability_refuses_on_the_real_path
+FAILED tests/test_l5_late_favorite_call_path.py::test_one_clip_a_window_and_no_adding_to_a_97c_favourite
+FAILED tests/test_l5_late_favorite_call_path.py::test_the_order_is_maker_only_through_the_whole_path
+FAILED tests/test_l5_mechanism_marker_scope.py::test_the_marker_gate_is_not_an_authorization
+FAILED tests/test_l5_pmus_live_image_closure.py::test_removing_any_closure_module_fails_the_check
+FAILED tests/test_l5_shadow_controller_wiring.py::test_the_heartbeat_carries_the_shadow_report
+FAILED tests/test_lane_a_probe_v0.py::test_the_real_lineage_check_rejects_an_edit_to_an_allow_listed_file
+FAILED tests/test_lane_a_probe_v0.py::test_the_real_r1_image_lineage_accepts_against_the_reviewed_artifact
+FAILED tests/test_pmus_auth.py::test_the_signature_is_byte_identical_to_the_executors[GET-/v1/account]
+FAILED tests/test_pmus_auth.py::test_the_signature_is_byte_identical_to_the_executors[GET-/v1/markets/cpc-btc-updown-15m-2026-09-23-2115z]
+FAILED tests/test_pmus_auth.py::test_the_signature_is_byte_identical_to_the_executors[GET-/v1/orders?limit=50&cursor=abc]
+FAILED tests/test_pmus_auth.py::test_the_signature_is_byte_identical_to_the_executors[GET-/v1/positions]
+FAILED tests/test_r1_source_lineage.py::test_every_disclosed_delta_is_named_and_none_is_execution_class
+FAILED tests/test_r1_source_lineage.py::test_the_acceptance_condition_holds_on_the_current_tree
+FAILED tests/test_window_forensics_stream.py::test_window_one_is_preserved_exactly_as_the_owner_named_it
