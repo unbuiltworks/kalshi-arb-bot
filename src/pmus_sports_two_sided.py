@@ -20261,8 +20261,9 @@ class Engine:
             from src import pmus_l5_payoff as PO
             cfg = PO.config(os.environ)
             side, opx = o["side"], D(str(o["px"]))
-            if best is not None and opx == best["px"]:
-                return {"keep": True, "why": "at_best"}
+            # Matching the best price does not establish that the resting
+            # remainder still fits inventory, or that it need not replenish.
+            # Always apply the existing payoff/quantity/hysteresis checks.
             rem = D(str(o["qty"])) - D(str(o.get("filled") or 0))
 
             def edge(p):
