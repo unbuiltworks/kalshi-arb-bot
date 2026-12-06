@@ -1,0 +1,8 @@
+== EXECUTOR BYTE PARITY, evaluator off (8250 steps; submissions, cancels, full step report)
+  base_unset vs base_unset2 n=8250 differing=0 action_eval-steps=0 IDENTICAL
+  base_unset vs tip_unset   n=8250 differing=0 action_eval-steps=0 IDENTICAL
+  base_unset vs tip_bad     n=8250 differing=0 action_eval-steps=0 IDENTICAL
+== SHADOW on both trees (8250 steps)
+  orders+cancels+report(minus action_eval): base_shadow vs tip_shadow differing=0; base_unset vs base_shadow differing=0 IDENTICAL
+  action_eval content: {'steps': 8250, 'ae_present': 8250, 'ae_differs': 8250, 'best_differs': 0, 'lock_growing_base_nonnull': 0, 'lock_growing_tip_nonnull': 1198, 'why_None': 8250}
+VERDICT: PARITY HOLDS

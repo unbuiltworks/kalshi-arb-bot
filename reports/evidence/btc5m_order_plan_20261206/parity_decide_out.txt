@@ -1,0 +1,5 @@
+windows 30 (dates 2026-11-08,2026-11-09,2026-11-10,2026-11-11,2026-11-12), hbt RA/OBS, live params + completion taker
+action_eval=False: decide() calls 1264/1264; orders differing 0; evaluation(minus action_eval) differing 0; per-window SIMULATED net identical True; action_eval differing 0; lock_growing non-null base 0 tip 0
+action_eval=True: decide() calls 1264/1264; orders differing 0; evaluation(minus action_eval) differing 0; per-window SIMULATED net identical True; action_eval differing 1264; lock_growing non-null base 50 tip 90
+tip action_eval off vs on: orders differing 0
+VERDICT: DECIDE PARITY HOLDS

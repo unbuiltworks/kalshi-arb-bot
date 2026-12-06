@@ -1,0 +1,48 @@
+train tape windows: 90 (2026-11-08-0250z .. 2026-11-14-2305z)
+reject: hbt RA/SLOW 0.149 (1100 subs) -> extra reject p 0.2020 (live 0.321)
+snapshots: 8064 (NEW 4791, AGED 3273), fills 1665  (71s)
+train cells (age|role|depth): n, P1, fills, a(mid60), a(settle)
+  AGED|COMPLETE|d1          57 0.491    28 +0.0225 -0.0152
+  AGED|COMPLETE|d2          74 0.405    30 +0.0152 +0.1197
+  AGED|COMPLETE|d3_4       148 0.365    54 -0.1369 -0.1235
+  AGED|COMPLETE|d5p       2937 0.045   131 -0.1173 -0.0172
+  NEW|COMPLETE|d0          103 0.544    56 -0.0201 +0.0053
+  NEW|COMPLETE|d1          116 0.466    54 -0.0349 -0.0356
+  NEW|COMPLETE|d2          156 0.346    54 -0.0790 -0.0886
+  NEW|COMPLETE|d3_4        252 0.310    78 -0.0624 -0.1349
+  NEW|COMPLETE|d5p        1756 0.047    82 -0.0807 -0.0144
+  NEW|EXTEND|d0            509 0.527   268 -0.0193 -0.0140
+  NEW|EXTEND|d1            347 0.513   178 -0.0469 -0.0704
+  NEW|EXTEND|d2            317 0.397   126 -0.0214 -0.0061
+  NEW|EXTEND|d3_4          256 0.332    85 -0.0578 -0.1038
+  NEW|OPEN|d0              239 0.477   114 -0.0192 -0.0436
+  NEW|OPEN|d1              227 0.471   107 -0.0257 -0.0451
+  NEW|OPEN|d2              235 0.421    99 -0.0496 -0.0623
+  NEW|OPEN|d3_4            278 0.338    94 -0.0256 -0.0638
+kappa (live train first-STEP fill / EXM1): {'OPEN': 0.912, 'EXTEND': 0.872, 'COMPLETE': 1.259}
+live first-STEP fill calibration + fill-conditional adverse selection (SETTLED live fills; 95% window CI)
+  train OPEN     n  234 w  74 obs 0.432 pred 0.432(raw 0.473) Brier 0.249 (base 0.245) ECE 0.016 | fills 104 won-pi -0.068 [-0.129,-0.010] pred a -0.0192 | won-pi-a -0.049 [-0.109,+0.009]
+  train EXTEND   n  684 w  65 obs 0.462 pred 0.462(raw 0.530) Brier 0.249 (base 0.249) ECE 0.001 | fills 328 won-pi -0.018 [-0.069,+0.032] pred a -0.0209 | won-pi-a +0.003 [-0.048,+0.054]
+  train COMPLETE n  301 w  72 obs 0.339 pred 0.339(raw 0.269) Brier 0.173 (base 0.224) ECE 0.037 | fills 175 won-pi +0.001 [-0.083,+0.087] pred a -0.0551 | won-pi-a +0.056 [-0.027,+0.142]
+  train ALL      n 1219 w  74 obs 0.426 pred 0.426(raw 0.454) Brier 0.230 (base 0.244) ECE 0.009 | fills 607 won-pi -0.021 [-0.037,-0.005] pred a -0.0304 | won-pi-a +0.009 [-0.007,+0.025]
+  test  OPEN     n  144 w  48 obs 0.396 pred 0.429(raw 0.470) Brier 0.239 (base 0.239) ECE 0.049 | fills  60 won-pi +0.007 [-0.087,+0.097] pred a -0.0180 | won-pi-a +0.025 [-0.070,+0.115]
+  test  EXTEND   n  303 w  36 obs 0.429 pred 0.468(raw 0.536) Brier 0.249 (base 0.245) ECE 0.039 | fills 136 won-pi +0.053 [-0.009,+0.105] pred a -0.0182 | won-pi-a +0.071 [+0.008,+0.123]
+  test  COMPLETE n  179 w  47 obs 0.318 pred 0.375(raw 0.298) Brier 0.192 (base 0.217) ECE 0.097 | fills  97 won-pi -0.184 [-0.270,-0.095] pred a -0.0533 | won-pi-a -0.131 [-0.218,-0.044]
+  test  ALL      n  626 w  48 obs 0.390 pred 0.432(raw 0.453) Brier 0.230 (base 0.238) ECE 0.049 | fills 293 won-pi -0.035 [-0.056,-0.016] pred a -0.0298 | won-pi-a -0.005 [-0.026,+0.014]
+  OPEN pairs train: n 115 observed (lifetime fill) {'00': 0.3739130434782609, '01': 0.08695652173913043, '10': 0.26956521739130435, '11': 0.26956521739130435}; EXM1 first-STEP joint {'00': 0.325, '01': 0.244, '10': 0.243, '11': 0.187}
+  OPEN pairs test: n 64 observed (lifetime fill) {'00': 0.375, '01': 0.1875, '10': 0.265625, '11': 0.171875}; EXM1 first-STEP joint {'00': 0.33, '01': 0.246, '10': 0.241, '11': 0.183}
+NEW fills, train tape: role|depth  through n, edge/sh (mid60 - px) | surviving n, edge/sh
+  COMPLETE|d0           27 -0.0048 |    29 -0.0228
+  COMPLETE|d1           28 -0.0775 |    26 +0.0450
+  COMPLETE|d2           34 -0.0816 |    20 -0.0037
+  COMPLETE|d3_4         47 -0.0549 |    31 +0.0248
+  COMPLETE|d5p          43 -0.0144 |    39 +0.0372
+  EXTEND|d0            171 -0.0440 |    97 +0.0418
+  EXTEND|d1            113 -0.0268 |    65 -0.0368
+  EXTEND|d2             71 -0.0148 |    55 +0.0291
+  EXTEND|d3_4           62 -0.0085 |    23 -0.0565
+  OPEN|d0               70 -0.0314 |    44 +0.0155
+  OPEN|d1               70 -0.0129 |    37 -0.0045
+  OPEN|d2               55 -0.0384 |    44 -0.0053
+  OPEN|d3_4             47 +0.0103 |    47 +0.0100
+model -> /home/user/kalshi-arb-bot/reports/evidence/btc5m_order_plan_20261206/exm1_model.json (249 cells)
