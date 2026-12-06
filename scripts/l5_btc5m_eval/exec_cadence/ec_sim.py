@@ -36,7 +36,7 @@ Arms (spec dicts; see ARMS in prereg):
   RC1/RC2  same-volume random cancel for E1/E2: each eligible (order, feed event) check fires with the per-window
          probability fires/checks measured in the variant's own run (at most once per order).
   RS3    same-volume random event steps for E3: as many extra decisions per window as E3 made, at seeded uniform
-         random times in [3.5, 270) s, same debounce and limiter.
+         random times in [3.5, 270) s, same limiter, no debounce (so the realized count matches E3's).
 """
 import heapq
 import math
@@ -124,7 +124,7 @@ def run_window(p, policy, params, arm, lat='OBS', p_top=0.0, rr_p=None, rs_times
     pos = {'UP': 0.0, 'DOWN': 0.0}
     cost = {'UP': 0.0, 'DOWN': 0.0}
     st = dict(fees=0.0, subs=0, po_subs=0, rejected=0, top_rejected=0, cancels=0, ev_cancels=0, ev_steps=0,
-              steps=0, checks=0, fires=0, nid=0, last_dec=-99.0, ev_trig=0, ev_defer=0, ev_skip=0, joins=0)
+              steps=0, checks=0, fires=0, nid=0, last_dec=-99.0, ev_trig=0, ev_defer=0, ev_skip=0, joins=0, sim_error=0)
     track = {}
     fills = []
     last_px = {}
@@ -161,7 +161,7 @@ def run_window(p, policy, params, arm, lat='OBS', p_top=0.0, rr_p=None, rs_times
                 st['fees'] += fee
                 last_px[x['side']] = opx
                 x['cum'] = cum
-                if fill_wake and not ev_pending['step'] and tf < T_DECIDE_END:
+                if fill_wake and not ev_pending['step'] and now_s() < T_DECIDE_END:
                     # the private order stream reports the fill: reassess at once (no debounce on a fill)
                     ev_pending['step'] = True
                     st['ev_trig'] += 1
@@ -182,6 +182,12 @@ def run_window(p, policy, params, arm, lat='OBS', p_top=0.0, rr_p=None, rs_times
             hbt.elapse(1)
         while hbt.current_timestamp < tgt:
             r = hbt.wait_next_feed(False, max(1, tgt - hbt.current_timestamp))
+            if r not in (0, 1, 2, 3):
+                # hftbacktest error (observed: 14 = InvalidOrderStatus on several same-timestamp prints through a
+                # resting partial-fill order). The run stops here; the window is flagged and every comparison
+                # drops it from ALL arms (prereg section 5). Never silently truncated.
+                st['sim_error'] = int(r)
+                return False
             poll()
             if r == 1:
                 return False
@@ -395,8 +401,9 @@ def run_window(p, policy, params, arm, lat='OBS', p_top=0.0, rr_p=None, rs_times
                     ev_pending['step'] = False
                 if tn >= T_DECIDE_END:
                     continue
-                if k == 'RSTEP' or kind in ('E3', 'E3F'):
-                    if tn - st['last_dec'] < (debounce if k == 'EVSTEP' else DEBOUNCE_S):
+                if k == 'EVSTEP' and kind in ('E3', 'E3F'):
+                    # RSTEP (the random control) is NOT debounced: its count must match E3's realized event steps
+                    if tn - st['last_dec'] < debounce:
                         st['ev_skip'] += 1
                         continue
                 tt = bucket.wait_for(tn, 1.0)
@@ -416,7 +423,8 @@ def run_window(p, policy, params, arm, lat='OBS', p_top=0.0, rr_p=None, rs_times
                     cancel_order(oid, t)
             continue
         decide(t)
-    advance(T_END + 5, False)
+    if not st['sim_error']:
+        advance(T_END + 5, False)
     hbt.close()
     st['requests'] = bucket.used
     return metrics(p, fills, pos, cost, st)
@@ -456,5 +464,5 @@ def metrics(p, fills, pos, cost, st):
              subs=st['subs'], po_subs=st['po_subs'], rejected=st['rejected'], top_rejected=st['top_rejected'],
              cancels=st['cancels'], ev_cancels=st['ev_cancels'], ev_steps=st['ev_steps'], steps=st['steps'],
              checks=st['checks'], fires=st['fires'], ev_trig=st['ev_trig'], ev_defer=st['ev_defer'],
-             ev_skip=st['ev_skip'], joins=st['joins'], requests=st['requests'], through_q=q_thr, queue_q=q_q)
+             ev_skip=st['ev_skip'], joins=st['joins'], sim_error=st['sim_error'], requests=st['requests'], through_q=q_thr, queue_q=q_q)
     return d

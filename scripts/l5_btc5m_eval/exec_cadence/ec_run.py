@@ -52,17 +52,26 @@ def _job(args):
     return win[0], {k: float(v) for k, v in r.items()}
 
 
+#: TRAIN = exactly the 89 PMData windows earlier studies already used and this study tuned on (train_windows.json:
+#: the 180 downloads in the ledger before this study, minus EXCLUDE). Frozen as a list, not re-derived from disk.
+TRAIN_LIST = os.path.join(EVD, 'train_windows.json')
+
+
+def _slugs(path):
+    d = json.load(open(path))
+    if isinstance(d, dict):
+        d = d['slugs']
+    return {m['market_slug'] if isinstance(m, dict) else m for m in d}
+
+
 def windows(kind, manifest=None):
     if kind == 'train':
-        dates = {'2026-11-%02d' % d for d in range(8, 15)}
-        W = P.list_windows(dates)
-        test_slugs = {m['market_slug'] if isinstance(m, dict) else m for m in json.load(open(manifest))} \
-            if manifest else set()
-        W = [w for w in W if w[0] not in test_slugs]
+        slugs = _slugs(TRAIN_LIST)
+        if manifest:
+            assert not (slugs & _slugs(manifest)), 'train and test overlap'
     else:
-        man = json.load(open(manifest))
-        slugs = {m['market_slug'] if isinstance(m, dict) else m for m in man}
-        W = P.list_windows({'2026-11-%02d' % d for d in range(1, 16)}, slugs=slugs)
+        slugs = _slugs(manifest)
+    W = P.list_windows({'2026-11-%02d' % d for d in range(1, 16)}, slugs=slugs)
     return [w for w in W if w[0] not in EXCLUDE]
 
 
@@ -106,12 +115,22 @@ def agg(per):
              requests_w=s('requests') / n, subs_w=s('subs') / n,
              reject_share=s('rejected') / max(1e-9, s('po_subs')),
              fills_after_ev_cancel_w=s('fills_after_ev_cancel') / n,
-             net_per_usd_c=100 * s('net') / cap if cap else None)
+             net_per_usd_c=100 * s('net') / cap if cap else None,
+             sim_error_windows=sum(1 for k in ks if per[k].get('sim_error')))
     return a
 
 
+def clean(*pers):
+    """windows where no arm of the comparison hit a simulator error (prereg section 5)"""
+    keys = set(pers[0])
+    for per in pers:
+        keys &= {k for k, v in per.items() if not v.get('sim_error')}
+    return [{k: per[k] for k in keys} for per in pers]
+
+
 def compare(arm, base, alpha=ALPHA):
-    return dict(d_net_w=P.cluster_boot(arm, base, 'net', alpha=alpha),
+    arm, base = clean(arm, base)
+    return dict(n_windows=len(arm),d_net_w=P.cluster_boot(arm, base, 'net', alpha=alpha),
                 d_net_per_usd=P.cluster_boot(arm, base, ratio=True, alpha=alpha),
                 d_matched_w=P.cluster_boot(arm, base, 'matched_pnl', alpha=alpha),
                 d_residual_w=P.cluster_boot(arm, base, 'residual_pnl', alpha=alpha),

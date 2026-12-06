@@ -1,0 +1,973 @@
+{
+ "label": "LOGGED live lane facts (venue timestamps + runner clock); no P&L",
+ "sources": [
+  {
+   "file": "reports/evidence/lockgrow_20261205/ab_campaign_lane_logs_1459z-1714z.jsonl.gz",
+   "sha256": "36ffed11a111032e"
+  },
+  {
+   "file": "reports/evidence/navd_ab_20261205/frozen_eval/session_reports_2200_2355.jsonl.gz",
+   "sha256": "9a2a2807a465f3db"
+  },
+  {
+   "file": "reports/evidence/navd_ab_20261205/navd_campaign_merged.jsonl.gz",
+   "sha256": "bbc047d751464e74"
+  },
+  {
+   "file": "reports/evidence/r1_20261205/l5_btc5m_live_r1_logs.jsonl.gz",
+   "sha256": "cea11deda9048490"
+  },
+  {
+   "file": "all.jsonl",
+   "sha256": "d02edcade8915f5b"
+  },
+  {
+   "file": "c1800.jsonl",
+   "sha256": "a0a32700f46928c8"
+  },
+  {
+   "file": "c1800_full.jsonl",
+   "sha256": "80bf0aee529d771b"
+  },
+  {
+   "file": "c1800_late.jsonl",
+   "sha256": "6c4ad242113e35ed"
+  },
+  {
+   "file": "c1800b.jsonl",
+   "sha256": "b90278c8378364ec"
+  },
+  {
+   "file": "c1855.jsonl",
+   "sha256": "abeeb6aace3ac8e2"
+  },
+  {
+   "file": "camp1505.jsonl",
+   "sha256": "3723f3c78ce216f4"
+  },
+  {
+   "file": "camp1800_mid.jsonl",
+   "sha256": "a03d485203c2ffb3"
+  },
+  {
+   "file": "extra_settled.jsonl",
+   "sha256": "5b9bfaafc8eda900"
+  },
+  {
+   "file": "reports.jsonl",
+   "sha256": "9cc43a2423ab9a0b"
+  },
+  {
+   "file": "starts.jsonl",
+   "sha256": "988ca7c1bee683df"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796437987664-i09m81.txt",
+   "sha256": "fc57c98726de3f90"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796438206164-8kfk2m.txt",
+   "sha256": "6776149d89af68fd"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796438248148-luqzet.txt",
+   "sha256": "953accd3c9e8b4fc"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796438514914-svsqjv.txt",
+   "sha256": "e7ce227f3a6a1b2d"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796438822265-jt4g30.txt",
+   "sha256": "65d7332aecc3297a"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796439131949-nk2s30.txt",
+   "sha256": "906b195a23202e35"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796439435685-c0ap81.txt",
+   "sha256": "60eef3ab8ab4c963"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796439736291-gk0c2z.txt",
+   "sha256": "7e7307062a751c66"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796440035153-obv21g.txt",
+   "sha256": "71911b3801759d02"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796440304555-fo4b2h.txt",
+   "sha256": "cda307e81286889a"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796440646017-e4on6v.txt",
+   "sha256": "9d12a8032fab489b"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796440895059-bak61x.txt",
+   "sha256": "413b70b16c92f775"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796441043433-65ro0y.txt",
+   "sha256": "22d37353cd3e961d"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796441177557-z7exl3.txt",
+   "sha256": "4937e0a1e2cf56d1"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796441343272-o9nahq.txt",
+   "sha256": "c9b7cbbd62f50462"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796441490708-bgt0nk.txt",
+   "sha256": "ff5161b2177ffe25"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796441764041-dttj09.txt",
+   "sha256": "9a9dc614a208af68"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796442091584-prsbbv.txt",
+   "sha256": "44448e3b539526da"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796442397992-3tdoje.txt",
+   "sha256": "40c4cd8d15abd97f"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796442698716-25dua8.txt",
+   "sha256": "2306150afdbd43f3"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796442997023-olzboe.txt",
+   "sha256": "d9147015f232f73f"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796443295011-y00m7u.txt",
+   "sha256": "0e85b0eb361b3cd3"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796443595235-63k5x0.txt",
+   "sha256": "dd85163f89d0142c"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796443894109-uv43q6.txt",
+   "sha256": "541da89c63bd7b19"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796444192894-p9el0j.txt",
+   "sha256": "c0a5dc3ec55e2fd9"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796444493047-461io9.txt",
+   "sha256": "e6f592cfb56bf820"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796444789116-mgg2v6.txt",
+   "sha256": "3ec318a5354fcb10"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796474149320-yh6k45.txt",
+   "sha256": "0731ce7df47374c0"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796310632379-httfvh.txt",
+   "sha256": "1921b5c2beab286f"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796310652079-odw219.txt",
+   "sha256": "f5f261a04cb866a0"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796323707672-cehn47.txt",
+   "sha256": "14bd825919dbc530"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796330277407-8vw2ef.txt",
+   "sha256": "2c91eca790aeadcb"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796331333091-s0bm3g.txt",
+   "sha256": "6fcc733271d792a5"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796336257238-4k89pw.txt",
+   "sha256": "fb7718bfed7c8a2d"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796338485658-attozi.txt",
+   "sha256": "e5541a06396a9a0d"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796339297540-mx8umc.txt",
+   "sha256": "2a0115ce49d64cf9"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796341056131-1ul2d4.txt",
+   "sha256": "7baf21e5c8b011d0"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796343321787-4295m7.txt",
+   "sha256": "325ddf2c010faf61"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796344968580-jsy8kb.txt",
+   "sha256": "4e27a69316337c8b"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796355088546-rsb8b6.txt",
+   "sha256": "ad204971ada2cd6f"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796355494221-juhfwp.txt",
+   "sha256": "371e3225c40b3432"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796355516403-bf7u57.txt",
+   "sha256": "ba1d0307679f532b"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796355634874-83q0al.txt",
+   "sha256": "103f5be3054ab613"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796355643186-e4isxk.txt",
+   "sha256": "0a2d399762da6c7e"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796356168310-mizuv3.txt",
+   "sha256": "573e7299c11cede3"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796356179113-0hlh3t.txt",
+   "sha256": "f56824fb1a54d8d5"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796356494641-evjsih.txt",
+   "sha256": "0e397ab2fde8e53c"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796356745027-61dgkf.txt",
+   "sha256": "c56e5e795e34ee8e"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796356762636-2jkjnq.txt",
+   "sha256": "102c9b743c92af6f"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796356915624-86tcg5.txt",
+   "sha256": "7756b2e8aab52280"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796358692535-myes0g.txt",
+   "sha256": "5ad14554787aa63b"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796358701192-35jmad.txt",
+   "sha256": "a0463d19e28bab0e"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796360499770-vfq91h.txt",
+   "sha256": "44931bf3e63c641c"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796360510105-1657l1.txt",
+   "sha256": "bfb81f98f7ecc1ae"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796361683398-jpnf25.txt",
+   "sha256": "40ca01c68202f83e"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796361695990-j0xszj.txt",
+   "sha256": "03249a7b4bd65793"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796361710306-0t7wos.txt",
+   "sha256": "a2ca4cf8986c14f4"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796361711961-rfno7w.txt",
+   "sha256": "913d913eb4c437ba"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796361713777-9bozfc.txt",
+   "sha256": "cabb6c1fdb152f50"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796361715591-1ym999.txt",
+   "sha256": "489c768e78a24ab9"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796361718986-l0s99f.txt",
+   "sha256": "d90538e729862d38"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796361725655-t1f4gy.txt",
+   "sha256": "9a40218b48603544"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796361726371-kts21r.txt",
+   "sha256": "32b135df2c6e111b"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796361727704-w7jz8c.txt",
+   "sha256": "07450402248fe95e"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796361729812-mrp5nx.txt",
+   "sha256": "e47b42495e2b8b47"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796393255425-bg1pp0.txt",
+   "sha256": "2ba2ca6fc5d169be"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796393543971-caocvd.txt",
+   "sha256": "e79e16c0c62c531e"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796397118485-7q8k2o.txt",
+   "sha256": "906e48e45929ee36"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796397726628-y2mqsa.txt",
+   "sha256": "264507971a3badd0"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796397747997-q5myje.txt",
+   "sha256": "cd6e0292811ca412"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796397755898-v3mqs3.txt",
+   "sha256": "7a0411e49dfe56f5"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796397756991-frnm2p.txt",
+   "sha256": "dd3047c9d2c8e1a5"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796397805736-g442zp.txt",
+   "sha256": "20db21f172988362"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796397815615-0xyee4.txt",
+   "sha256": "d1411180280dcb76"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796398062525-y6b92w.txt",
+   "sha256": "f883f8f244b38415"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796398062587-j50cv3.txt",
+   "sha256": "14942eb55cdddfe9"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796398081954-orvz9k.txt",
+   "sha256": "2be151f00d987e93"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796398085214-efgx72.txt",
+   "sha256": "f25e6bf7d7dfdec7"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796398102448-rhv9re.txt",
+   "sha256": "c1b341453b6aca08"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796398120431-fbwk0q.txt",
+   "sha256": "00a35843896499b6"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796398242622-qyweuc.txt",
+   "sha256": "e7b7d7f707cfeb26"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796398425750-wznxzf.txt",
+   "sha256": "0bfcb7f800871ed5"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796399192602-6e3038.txt",
+   "sha256": "f113da02b7c6b6c0"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796399769582-lp1wdm.txt",
+   "sha256": "2d04b84bd839612f"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796399863199-u49roa.txt",
+   "sha256": "6bbe54bec505f30c"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796400373824-4xj9z8.txt",
+   "sha256": "f1650352d68cc9bf"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796400422589-axqwms.txt",
+   "sha256": "74edab3a3012ec0e"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796400440469-8rnsad.txt",
+   "sha256": "b193388fff94dd67"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796400603232-8r5ran.txt",
+   "sha256": "4410923c79aaee4b"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796400623266-i31gg2.txt",
+   "sha256": "4a362465f7237e21"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796400652613-x916hq.txt",
+   "sha256": "ae1169be7c0b5ae1"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796400653394-84yofg.txt",
+   "sha256": "883aa8421083373c"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401070288-ei488r.txt",
+   "sha256": "1a7a044eb5bf9402"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401097325-o0ga9s.txt",
+   "sha256": "ede63070d54738f2"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401099334-zb58rk.txt",
+   "sha256": "44cafc9bdb49b901"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401100190-fa3nzi.txt",
+   "sha256": "92df86d77df42345"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401103844-1w96ho.txt",
+   "sha256": "ba7f02d91532deea"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401105794-s3y7ma.txt",
+   "sha256": "ce0ad591434322f0"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401108498-cf7jl3.txt",
+   "sha256": "7a03bff94b94a974"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401109780-xy21mz.txt",
+   "sha256": "a5c3c61ab408c597"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401111654-tl6i00.txt",
+   "sha256": "4f5c04b50a982f8b"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401114031-2mbt3r.txt",
+   "sha256": "0f72a54ed195cba7"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401115450-bbg9o9.txt",
+   "sha256": "d6928848a3bffa88"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401117116-a2a748.txt",
+   "sha256": "f0de3df36974197e"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401119056-9kc86v.txt",
+   "sha256": "ba3aaaf72d03e95d"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401121652-n2cc5v.txt",
+   "sha256": "e02cd01bd58ffb9c"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796401123362-27ipz6.txt",
+   "sha256": "bb2991d880fb4d94"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796404028181-350w0a.txt",
+   "sha256": "f8ac4cc38f93347f"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796404032434-vmpzb6.txt",
+   "sha256": "db494d0ed50edb29"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796404039091-5na2jy.txt",
+   "sha256": "5d0ead323252ac7d"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796404041136-9xqaav.txt",
+   "sha256": "cd2cda7300cb0696"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796409617763-3ejmdx.txt",
+   "sha256": "e1b95ed2069344a9"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796410515483-5x82vo.txt",
+   "sha256": "4358c14939f682cd"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796410517445-p23h1u.txt",
+   "sha256": "dcc7c2ea1e13c315"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796410520171-lx8yio.txt",
+   "sha256": "da0cedb510118d74"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796410521748-kurzj2.txt",
+   "sha256": "d907a2390e6b7abb"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796410523833-pk5bmw.txt",
+   "sha256": "ebac3fd750ffdb1a"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796410526225-yqx785.txt",
+   "sha256": "a9774745aba23a4e"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796411001915-ilikht.txt",
+   "sha256": "91b7d65e5ed13988"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796414560148-4slatp.txt",
+   "sha256": "4d9657b7d3530588"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796414562048-3vm2a2.txt",
+   "sha256": "fe096d32d3398771"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796414564306-qko0oo.txt",
+   "sha256": "8f4ccbc22cec9b73"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796414567881-a58e1j.txt",
+   "sha256": "86a3acd31fee19e0"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796414569848-cxnddn.txt",
+   "sha256": "633a6b6914362a6e"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796414571907-hbh47w.txt",
+   "sha256": "32babfcb5762b06e"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796414665245-pgiuqo.txt",
+   "sha256": "6887b352926af9f4"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796418115658-vhr6q3.txt",
+   "sha256": "5cee2eda7339cd69"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796418140765-kyhcoe.txt",
+   "sha256": "2e1d32abedde0cb4"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796418798958-9qvhd8.txt",
+   "sha256": "0d61ad3a3ec89808"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796418808803-21rnxz.txt",
+   "sha256": "7084ab1d1d30ce44"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796418812553-4pr1gp.txt",
+   "sha256": "e409e87d168a78a6"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796418814700-uaid8d.txt",
+   "sha256": "e29cad699d9b8935"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796474167672-gp2hh0.txt",
+   "sha256": "5a75c3d7a73b7ce7"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796483455477-f1kvw8.txt",
+   "sha256": "0a996bb686337f14"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796484066542-m94dbd.txt",
+   "sha256": "e52435094b898590"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796484667137-aua3iw.txt",
+   "sha256": "183e645235391160"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796485268043-2w425q.txt",
+   "sha256": "1b1189479df543ea"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796485866222-8le7nh.txt",
+   "sha256": "27b3c736c42b3814"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796486465414-q6vi5s.txt",
+   "sha256": "a06bb41a6d2fe2b7"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796487067168-l4ualf.txt",
+   "sha256": "30be3cb77e0507a2"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796487667442-g1odzl.txt",
+   "sha256": "2a0be3c9037ed3ba"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796488267435-vq7tzz.txt",
+   "sha256": "dc814fe82d37c624"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796488866916-ujcb03.txt",
+   "sha256": "cdc2c1dfea11a964"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796489468291-bsrhje.txt",
+   "sha256": "2e5bc96a25cdf146"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796490049009-x4fao4.txt",
+   "sha256": "81875169e7465741"
+  },
+  {
+   "file": "mcp-Railway-get-logs-1796490853603-5rctgo.txt",
+   "sha256": "6a6f55f00ac987e8"
+  },
+  {
+   "file": "settled_old.json",
+   "sha256": "92df86d77df42345"
+  }
+ ],
+ "windows_with_steps": 162,
+ "windows_with_order_reports": 156,
+ "step_cadence_s": {
+  "n": 6698,
+  "p10": 5.09,
+  "p50": 5.18,
+  "p90": 6.98,
+  "p99": 9.4603,
+  "mean": 5.5767,
+  "max": 19.51
+ },
+ "step_duration_s": {
+  "n": 6885,
+  "p10": 0.0866,
+  "p50": 0.1819,
+  "p90": 1.9776,
+  "p99": 4.4783,
+  "mean": 0.5974,
+  "max": 30.1982
+ },
+ "first_step_t_s": {
+  "n": 162,
+  "p10": 3.572,
+  "p50": 5.175,
+  "p90": 22.768,
+  "p99": 173.3707,
+  "mean": 14.9706,
+  "max": 242.34
+ },
+ "auth_book_stream_age_at_decision_s": {
+  "n": 4444,
+  "p10": 0.007,
+  "p50": 0.035,
+  "p90": 0.083,
+  "p99": 0.102,
+  "mean": 0.04,
+  "max": 0.579
+ },
+ "depth_at_decision_stream_age_s": {
+  "n": 5490,
+  "p10": 0.007,
+  "p50": 0.039,
+  "p90": 0.091,
+  "p99": 0.2671,
+  "mean": 0.0487,
+  "max": 0.776
+ },
+ "n_steps": 6885,
+ "signed_requests_per_step_lower_bound": {
+  "n": 6885,
+  "p10": 0.0,
+  "p50": 1.0,
+  "p90": 6.0,
+  "p99": 8.0,
+  "mean": 1.9634,
+  "max": 10
+ },
+ "signed_requests_per_window_lower_bound": {
+  "n": 162,
+  "p10": 20.0,
+  "p50": 77.5,
+  "p90": 149.6,
+  "p99": 196.34,
+  "mean": 83.4444,
+  "max": 204
+ },
+ "limiter": {
+  "rps": 1.5,
+  "burst": 4,
+  "tokens_per_5p5s_step": 8.25,
+  "note": "PMUS_RPS/PMUS_BURST defaults of src/l5_pmus_transport.shared_limiter; the process shares it with preflight, settlement, fee and account reads. Venue limit (docs): 25 req/s per source IP + Cloudflare location, shared with other services on that IP."
+ },
+ "signed_requests_per_step_with_placement": {
+  "n": 1740,
+  "p10": 3.0,
+  "p50": 6.0,
+  "p90": 7.0,
+  "p99": 8.0,
+  "mean": 5.3149,
+  "max": 10
+ },
+ "share_steps_over_burst4": 0.1554,
+ "share_steps_over_8p25": 0.0007,
+ "orders_joined": 2682,
+ "post_only_orders": 2617,
+ "submit_latency_s": {
+  "all": {
+   "n": 2682,
+   "p10": 0.3863,
+   "p50": 0.6406,
+   "p90": 2.7889,
+   "p99": 10.3995,
+   "mean": 1.5163,
+   "max": 29.8054
+  },
+  "first_in_step": {
+   "n": 1740,
+   "p10": 0.3668,
+   "p50": 0.4763,
+   "p90": 1.5737,
+   "p99": 8.8383,
+   "mean": 0.9116,
+   "max": 28.7925
+  },
+  "second_plus": {
+   "n": 942,
+   "p10": 1.8431,
+   "p50": 2.0101,
+   "p90": 4.3077,
+   "p99": 12.8329,
+   "mean": 2.6333,
+   "max": 29.8054
+  },
+  "accepted": {
+   "n": 1777,
+   "p10": 0.3838,
+   "p50": 0.5727,
+   "p90": 2.7335,
+   "p99": 9.8668,
+   "mean": 1.4284,
+   "max": 29.8054
+  },
+  "rejected": {
+   "n": 840,
+   "p10": 0.4006,
+   "p50": 1.8248,
+   "p90": 2.8492,
+   "p99": 11.6034,
+   "mean": 1.7718,
+   "max": 28.7925
+  }
+ },
+ "venue_insert_minus_create_s": {
+  "n": 2682,
+  "p10": 0.0011,
+  "p50": 0.0018,
+  "p90": 0.0028,
+  "p99": 0.0037,
+  "mean": 0.0019,
+  "max": 0.0056
+ },
+ "reject_share": {
+  "all": 0.321,
+  "first_in_step": 0.2711,
+  "second_plus": 0.4107
+ },
+ "reject_share_by_submit_latency": {
+  "0.0-0.5": {
+   "n": 950,
+   "rej": 0.2432
+  },
+  "0.5-1.0": {
+   "n": 503,
+   "rej": 0.2704
+  },
+  "1.0-1.5": {
+   "n": 41,
+   "rej": 0.3659
+  },
+  "1.5-2.0": {
+   "n": 481,
+   "rej": 0.4366
+  },
+  "2.0-3.0": {
+   "n": 449,
+   "rej": 0.3964
+  },
+  "3.0-99.0": {
+   "n": 193,
+   "rej": 0.3627
+  }
+ },
+ "cancel": {
+  "requested": 620,
+  "step_clock_to_cancel_sent_at_s": {
+   "n": 569,
+   "p10": 0.0686,
+   "p50": 0.0848,
+   "p90": 0.1367,
+   "p99": 0.3377,
+   "mean": 0.186,
+   "max": 18.8365
+  },
+  "cancel_sent_at_to_venue_cancel_s": {
+   "n": 568,
+   "p10": 0.1085,
+   "p50": 0.1649,
+   "p90": 0.2369,
+   "p99": 0.7569,
+   "mean": 0.1784,
+   "max": 1.3867
+  },
+  "resend_artefacts_excluded": 12,
+  "filled_despite_cancel": 33,
+  "fill_before_cancel_sent": 30,
+  "fill_after_cancel_sent": 3,
+  "race_fill_minus_cancel_s": {
+   "n": 33,
+   "p10": -4.5694,
+   "p50": -0.7538,
+   "p90": -0.0356,
+   "p99": 0.1289,
+   "mean": -2.149,
+   "max": 0.1605
+  }
+ },
+ "fill": {
+  "filled_orders": 1262,
+  "rest_to_fill_s": {
+   "n": 1262,
+   "p10": 0.0647,
+   "p50": 0.8854,
+   "p90": 7.0226,
+   "p99": 71.2243,
+   "mean": 4.3016,
+   "max": 172.9768
+  },
+  "rest_to_fill_le_1s_share": 0.5277,
+  "fill_seen_lag_s": {
+   "n": 1247,
+   "p10": 2.0252,
+   "p50": 4.6917,
+   "p90": 6.2692,
+   "p99": 6.5763,
+   "mean": 4.3891,
+   "max": 27.4598
+  },
+  "fill_since_prev_step_s": {
+   "n": 1262,
+   "p10": 0.5205,
+   "p50": 2.0571,
+   "p90": 4.9072,
+   "p99": 11.5953,
+   "mean": 2.5631,
+   "max": 32.5706
+  },
+  "fill_to_next_step_s": {
+   "n": 1255,
+   "p10": 1.8188,
+   "p50": 4.6654,
+   "p90": 6.2979,
+   "p99": 6.6793,
+   "mean": 5.1958,
+   "max": 173.7611
+  },
+  "rest_to_fill_by_role_s": {
+   "COMPLETE/behind": {
+    "n": 186,
+    "p10": 0.9893,
+    "p50": 9.6572,
+    "p90": 56.2291,
+    "p99": 142.432,
+    "mean": 20.6885,
+    "max": 172.9768,
+    "le_0p25": 0.022,
+    "le_1": 0.102
+   },
+   "COMPLETE/join": {
+    "n": 210,
+    "p10": 0.1379,
+    "p50": 0.841,
+    "p90": 3.9516,
+    "p99": 14.5245,
+    "mean": 1.8347,
+    "max": 24.7219,
+    "le_0p25": 0.2,
+    "le_1": 0.562
+   },
+   "EXTEND/join": {
+    "n": 594,
+    "p10": 0.081,
+    "p50": 0.7167,
+    "p90": 3.5616,
+    "p99": 9.7324,
+    "mean": 1.4457,
+    "max": 30.9137,
+    "le_0p25": 0.244,
+    "le_1": 0.594
+   },
+   "OPEN/join": {
+    "n": 205,
+    "p10": 0.1036,
+    "p50": 0.7744,
+    "p90": 3.7222,
+    "p99": 5.676,
+    "mean": 1.5083,
+    "max": 29.0909,
+    "le_0p25": 0.229,
+    "le_1": 0.561
+   },
+   "TAKER/improve": {
+    "n": 64,
+    "p10": 0.0,
+    "p50": 0.0,
+    "p90": 0.2342,
+    "p99": 3.2861,
+    "mean": 0.1694,
+    "max": 4.7439,
+    "le_0p25": 0.891,
+    "le_1": 0.953
+   }
+  },
+  "rest_to_fill_share_le": {
+   "0.1": 0.1331,
+   "0.25": 0.2338,
+   "0.5": 0.355,
+   "1.0": 0.5277,
+   "2.0": 0.6823,
+   "5.5": 0.8764
+  }
+ },
+ "reject_after_decision_s": {
+  "n": 840,
+  "p10": 0.4024,
+  "p50": 1.826,
+  "p90": 2.8509,
+  "p99": 11.6048,
+  "mean": 1.7737,
+  "max": 28.7943
+ }
+}

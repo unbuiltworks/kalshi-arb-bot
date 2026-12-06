@@ -232,7 +232,12 @@ def main(argv=None):
             if ck is not None:
                 r['cancel_pre'] = csa - (wstart(ck[0]) + float(steps[ck[0]][ck[1]]['t_in_window_s']))
             if vs == 'ORDER_STATE_CANCELED' and last is not None:
-                r['cancel_ack'] = last - csa
+                # a re-sent cancel (CANCEL_RESEND_S) overwrites cancel_sent_at after the venue already cancelled:
+                # negative values are that artefact, not latency, and are counted separately
+                if last - csa >= 0:
+                    r['cancel_ack'] = last - csa
+                else:
+                    r['cancel_resend_artefact'] = True
             if filled > 0 and last is not None:
                 r['race_fill_minus_cancel'] = last - csa
         if filled > 0 and last is not None and ins is not None:
@@ -277,6 +282,7 @@ def main(argv=None):
         requested=len(cr_),
         step_clock_to_cancel_sent_at_s=dist([r.get('cancel_pre') for r in cr_]),
         cancel_sent_at_to_venue_cancel_s=dist([r.get('cancel_ack') for r in cr_]),
+        resend_artefacts_excluded=sum(1 for r in cr_ if r.get('cancel_resend_artefact')),
         filled_despite_cancel=sum(r['filled'] for r in cr_),
         fill_before_cancel_sent=sum(1 for r in cr_ if r['filled'] and r.get('race_fill_minus_cancel') is not None
                                     and r['race_fill_minus_cancel'] < 0),
@@ -292,6 +298,24 @@ def main(argv=None):
         fill_since_prev_step_s=dist([r.get('fill_since_prev_step') for r in fr]),
         fill_to_next_step_s=dist([r.get('fill_to_next_step') for r in fr]))
     out['reject_after_decision_s'] = dist([r.get('reject_after_dec') for r in po if r['rejected']])
+    # role / distance at placement from the committed lifelines attempt table (same 2,682 orders)
+    att = os.path.join(EV, 'btc5m_lifelines_20261206', 'attempts.csv.gz')
+    if os.path.exists(att):
+        import csv
+        A = {x['oid']: x for x in csv.DictReader(gzip.open(att, 'rt'))}
+        by = collections.defaultdict(list)
+        for r in fr:
+            x = A.get(r['oid'])
+            if x is None:
+                continue
+            d = fl(x.get('d_ticks'))
+            pos_ = 'join' if d == 0 else ('improve' if d is not None and d < 0 else 'behind')
+            by['%s/%s' % (x.get('role'), pos_)].append(r['rest_to_fill'])
+        out['fill']['rest_to_fill_by_role_s'] = {k: dict(dist(v), le_0p25=round(sum(y <= .25 for y in v) / len(v), 3),
+                                                         le_1=round(sum(y <= 1 for y in v) / len(v), 3))
+                                                 for k, v in sorted(by.items()) if len(v) >= 5}
+        out['fill']['rest_to_fill_share_le'] = {str(th): round(sum(r['rest_to_fill'] <= th for r in fr) / len(fr), 4)
+                                                for th in (0.1, 0.25, 0.5, 1.0, 2.0, 5.5)}
     json.dump(dict(out, per_order=recs), open(a.json, 'w'), indent=1, default=str)
     txt = {k: v for k, v in out.items() if k != 'sources'}
     print(json.dumps(txt, indent=1, default=str))
