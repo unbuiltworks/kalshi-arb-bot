@@ -19124,7 +19124,9 @@ class Engine:
                              L5_PAYOFF_ACTIVE and _bb_simple() and
                              l5_brain_on() and L5_BRAIN_ACT_LEVELS is None and
                              not BEST_BID_PROGRESSIVE and
-                             BEST_BID_LEVELS == (0,))
+                             BEST_BID_LEVELS == (0,) and
+                             not (new_block or account_block or pause or
+                                  late_sides or mk.get("alloc_settle")))
         if BEST_BID_PROGRESSIVE or BEST_BID_LEVELS != (0,) or (
                 l5_act("plan") and l5_brain_on() and not payoff_bridge):
             self._rn1_best_bid_ladder(slug, mk, spec, bbo, tick, new_block,
@@ -20345,6 +20347,10 @@ class Engine:
             # Attribution describes actual selected levels, not a shadow
             # choice that the engine did not use.
             forecast = dict(act, executed=apply)
+            if not apply and list(proposed) != list(admitted):
+                # The selector score is for the proposed subset, not the
+                # unchanged engine plan that will actually be attempted.
+                forecast["net_lower"] = None
             if act.get("per_level") is not None:
                 actual_qty = {(s, D(str(p))): q for s, p, q in actual}
                 forecast["per_level"] = [
