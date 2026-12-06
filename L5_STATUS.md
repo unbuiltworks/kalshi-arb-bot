@@ -5,6 +5,30 @@ Subject: Polymarket trader `l5zn1bwom8etsk`
 path here is public-data GET-only; nothing trades, authenticates for
 orders, or touches live services.
 
+## 2026-12-06 02:00Z — BTC5m extension reallocation FAILS; deep-opening measurement probe prepared (not proposed); esports reward eval FAILS (allocator: hold cash)
+
+- **BTC5m decomposition** (121 live windows, $21.08 deployed, −1.07c per $):
+  - opening sequences +0.44c per $, CI crosses 0;
+  - same-side extension sequences −2.83c per $, CI [−5.4, −1.4].
+- **Opening-plan skew rule FAILS** (`reports/l5_btc5m_opening_plan_20261206.md`): it beats only 76% of equal-volume controls, against the 90% bar.
+- **Evaluator split-inventory correction** (`ee62b4f79`) verified by hand, with no new test failures.
+- **Simulator under-fill bracketed** with CAL, LOW, HIGH and PESSIMISTIC models. CAL matches live capital and net per $.
+- **Extension-budget reallocation FAILS** 5 of 6 pre-registered checks (`reports/l5_btc5m_extension_reallocation_20261206.md`):
+  - rule −0.96c per $ vs current −0.86c and skip-extensions −0.29c;
+  - 50% of equal-capital controls beaten.
+  - The fitted tables rank extensions backwards out of time.
+- **Deep-opening measurement probe** (touch vs 2 ticks below, identical clips, $0.15 halt):
+  - local build `dd840d06c`, default-off;
+  - 54 tests; parity with the option off is byte-identical;
+  - packaged in `reports/l5_btc5m_open_offset_measurement_probe_20261206.md`. Calibration only. **Not proposed for arming.** It would run sequentially after the edge-taker.
+- **Esports reward eval** (`reports/pmus_esports_reward_eval_20261206.md`, paper, 8 markets / 6.35 market-hours): FAIL.
+  - Net per capital-hour −0.016 [−0.036, +0.006].
+  - Adverse selection 1.87 c/share against a 0.90 break-even at reward × 0.28.
+  - It would pass the rule's form only at reward × 0.56. That needs credited-reward calibration; no reward has been credited since 26 Nov.
+  - Tennis and table tennis fail on the same harness.
+  - The default-off single-slot allocator (`PMUS_REWARD_SLOT_ALLOCATOR`) answers NO_SLOT: hold cash.
+- **Edge-taker:** waiting on the forward sample at $0.09 and at the order minimum, then the disarmed deployment authorization. It is first in the sequential live order.
+
 ## 2026-12-06 00:15Z — Guard A/B CLOSED and reconciled (realized −$0.0681); esports added to the read-only recorder; edge-taker package fitted to R = $0.3891 (NOT AUTHORIZED)
 
 - **BTC5m guard A/B: closed.** `reports/l5_btc5m_navd_ab_campaign_close_20261206.md`.
