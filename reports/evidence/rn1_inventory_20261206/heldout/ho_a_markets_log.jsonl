@@ -1,0 +1,91 @@
+{"t": 1796530177.4368858, "lg": "cbb", "slug": "aec-cbb-soumis-oregst-2026-12-05", "tok": "17674730565095256245718118341425753836421268002818076556706096446212238445360", "start": "2026-12-06T01:30:00Z"}
+{"t": 1796530177.9772358, "lg": "cbb", "slug": "aec-cbb-cabap-ucrvs-2026-12-05", "tok": "57503511446835605009101733143557500249716541885753332517240208664430944501186", "start": "2026-12-06T02:00:00Z"}
+{"t": 1796530178.5338767, "lg": "cbb", "slug": "aec-cbb-colst-col-2026-12-05", "tok": "115534902489899313058738069984894783085558446729882576892126045617995207415033", "start": "2026-12-06T03:00:00Z"}
+{"t": 1796530179.0865033, "lg": "cbb", "slug": "aec-cbb-ucsd-ucirv-2026-12-05", "tok": "103231558339766052187711490497132300489102722060639642608212845460695397529258", "start": "2026-12-06T03:00:00Z"}
+{"t": 1796530179.6317885, "lg": "cfb", "slug": "aec-cfb-ntx-utsa-2026-12-05", "tok": "43442428619632230102871751090676498439670827547904199705278364460458154355809", "start": "2026-12-06T01:00:00Z"}
+{"t": 1796530180.1898513, "lg": "cfb", "slug": "aec-cfb-ind-ucla-2026-12-05", "tok": "92494783113973760474728956111750597162875803249871661838009070955808224200654", "start": "2026-12-06T01:00:00Z"}
+{"t": 1796530180.1898723, "active": ["aec-cbb-soumis-oregst-2026-12-05", "aec-cbb-cabap-ucrvs-2026-12-05", "aec-cbb-colst-col-2026-12-05", "aec-cbb-ucsd-ucirv-2026-12-05", "aec-cfb-ntx-utsa-2026-12-05", "aec-cfb-ind-ucla-2026-12-05"], "live_cands": 13}
+{"t": 1796530218.0959218, "lg": "cfb", "slug": "aec-cfb-narz-sdak-2026-12-05", "tok": "52814760595368168347944188524155849265266108934568297677700672831227522504615", "start": "2026-12-06T03:00:00Z"}
+{"t": 1796530218.5361726, "lg": "nba", "slug": "aec-nba-mem-por-2026-12-05", "tok": "105357367018688163534064993601026067469903232743861309726869258154901471096506", "start": "2026-12-06T03:00:00Z"}
+{"t": 1796530218.5361922, "active": ["aec-cbb-colst-col-2026-12-05", "aec-cbb-ucsd-ucirv-2026-12-05", "aec-cfb-ntx-utsa-2026-12-05", "aec-cfb-ind-ucla-2026-12-05", "aec-cfb-narz-sdak-2026-12-05", "aec-nba-mem-por-2026-12-05"], "live_cands": 13}
+{"t": 1796530784.3910792, "lg": "nhl", "slug": "aec-nhl-uta-la-2026-12-05", "tok": null, "start": "2026-12-06T03:00:00Z"}
+{"t": 1796530784.8539515, "lg": "nhl", "slug": "aec-nhl-dal-van-2026-12-05", "tok": "98837557410890727238741270488272618502573593566374174069039398285157237222704", "start": "2026-12-06T03:00:00Z"}
+{"t": 1796530784.8539708, "active": ["aec-cbb-colst-col-2026-12-05", "aec-cbb-ucsd-ucirv-2026-12-05", "aec-cfb-ntx-utsa-2026-12-05", "aec-cfb-narz-sdak-2026-12-05", "aec-nba-mem-por-2026-12-05", "aec-nhl-dal-van-2026-12-05"], "live_cands": 10}
+{"t": 1796530977.2288108, "lg": "atp", "slug": "aec-atp-julcuy-ycc-2026-12-05", "tok": null, "start": "2026-12-06T03:00:00Z"}
+{"t": 1796530977.7838416, "lg": "atp", "slug": "aec-atp-sdpdev-pencha-2026-12-05", "tok": null, "start": "2026-12-06T03:00:00Z"}
+{"t": 1796530977.783863, "active": ["aec-cbb-colst-col-2026-12-05", "aec-cfb-ntx-utsa-2026-12-05", "aec-cfb-narz-sdak-2026-12-05", "aec-nba-mem-por-2026-12-05", "aec-nhl-dal-van-2026-12-05"], "live_cands": 10}
+{"t": 1796531486.8142548, "lg": "atp", "slug": "aec-atp-corcro-grilom-2026-12-05", "tok": null, "start": "2026-12-06T04:25:00Z"}
+{"t": 1796531486.8142753, "active": ["aec-cfb-ntx-utsa-2026-12-05", "aec-cfb-narz-sdak-2026-12-05", "aec-nba-mem-por-2026-12-05", "aec-nhl-dal-van-2026-12-05"], "live_cands": 11}
+{"t": 1796531596.3863904, "active": ["aec-cfb-ntx-utsa-2026-12-05", "aec-cfb-narz-sdak-2026-12-05", "aec-nba-mem-por-2026-12-05"], "live_cands": 11}
+{"t": 1796532500.6088793, "active": ["aec-cfb-ntx-utsa-2026-12-05", "aec-cfb-narz-sdak-2026-12-05", "aec-nba-mem-por-2026-12-05"], "live_cands": 8}
+{"t": 1796533405.8728032, "lg": "cbb", "slug": "aec-cbb-gnzg-ucla-2026-12-05", "tok": "27110402913389475833844280101712192649632382908333484012851032301449418183311", "start": "2026-12-06T04:30:00Z"}
+{"t": 1796533406.4192336, "lg": "atp", "slug": "aec-atp-seohon-paragg-2026-12-05", "tok": null, "start": "2026-12-06T04:45:00Z"}
+{"t": 1796533406.9703116, "lg": "atp", "slug": "aec-atp-veekam-nitsin-2026-12-05", "tok": null, "start": "2026-12-06T04:45:00Z"}
+{"t": 1796533406.97034, "active": ["aec-cfb-ntx-utsa-2026-12-05", "aec-cfb-narz-sdak-2026-12-05", "aec-nba-mem-por-2026-12-05", "aec-cbb-gnzg-ucla-2026-12-05"], "live_cands": 11}
+{"t": 1796533628.7330365, "active": ["aec-cfb-narz-sdak-2026-12-05", "aec-nba-mem-por-2026-12-05", "aec-cbb-gnzg-ucla-2026-12-05"], "live_cands": 10}
+{"t": 1796533754.908693, "active": ["aec-cfb-narz-sdak-2026-12-05", "aec-cbb-gnzg-ucla-2026-12-05"], "live_cands": 9}
+{"t": 1796534659.064702, "active": ["aec-cfb-narz-sdak-2026-12-05", "aec-cbb-gnzg-ucla-2026-12-05"], "live_cands": 7}
+{"t": 1796535563.220551, "active": ["aec-cfb-narz-sdak-2026-12-05", "aec-cbb-gnzg-ucla-2026-12-05"], "live_cands": 5}
+{"t": 1796536467.3687046, "active": ["aec-cfb-narz-sdak-2026-12-05", "aec-cbb-gnzg-ucla-2026-12-05"], "live_cands": 5}
+{"t": 1796537372.1910663, "lg": "atp", "slug": "aec-atp-filpel-alihab-2026-12-06", "tok": null, "start": "2026-12-06T06:05:00Z"}
+{"t": 1796537372.1911044, "active": ["aec-cfb-narz-sdak-2026-12-05", "aec-cbb-gnzg-ucla-2026-12-05"], "live_cands": 3}
+{"t": 1796537482.7816536, "active": ["aec-cbb-gnzg-ucla-2026-12-05"], "live_cands": 3}
+{"t": 1796538387.5885625, "lg": "atp", "slug": "aec-atp-couloc-egoaga-2026-12-05", "tok": null, "start": "2026-12-06T06:05:00Z"}
+{"t": 1796538388.1453285, "lg": "atp", "slug": "aec-atp-taisac-eripad-2026-12-05", "tok": null, "start": "2026-12-06T06:10:00Z"}
+{"t": 1796538388.1453524, "active": ["aec-cbb-gnzg-ucla-2026-12-05"], "live_cands": 4}
+{"t": 1796539292.3121996, "active": ["aec-cbb-gnzg-ucla-2026-12-05"], "live_cands": 4}
+{"t": 1796540196.5462086, "active": ["aec-cbb-gnzg-ucla-2026-12-05"], "live_cands": 4}
+{"t": 1796540750.3017397, "active": [], "live_cands": 4}
+{"t": 1796540813.902649, "active": [], "live_cands": 4}
+{"t": 1796540877.5002923, "active": [], "live_cands": 4}
+{"t": 1796540941.0747426, "active": [], "live_cands": 3}
+{"t": 1796541004.7732809, "active": [], "live_cands": 3}
+{"t": 1796541068.355177, "active": [], "live_cands": 3}
+{"t": 1796541131.8751128, "active": [], "live_cands": 3}
+{"t": 1796541195.401589, "active": [], "live_cands": 3}
+{"t": 1796541258.9011354, "active": [], "live_cands": 3}
+{"t": 1796541322.6105547, "active": [], "live_cands": 3}
+{"t": 1796541386.1338472, "active": [], "live_cands": 3}
+{"t": 1796541449.677827, "active": [], "live_cands": 2}
+{"t": 1796541513.3491008, "active": [], "live_cands": 2}
+{"t": 1796541576.920213, "active": [], "live_cands": 2}
+{"t": 1796541640.4984298, "active": [], "live_cands": 2}
+{"t": 1796541704.5461867, "active": [], "live_cands": 2}
+{"t": 1796541768.1043162, "active": [], "live_cands": 2}
+{"t": 1796541831.7369757, "active": [], "live_cands": 2}
+{"t": 1796541895.3384478, "active": [], "live_cands": 2}
+{"t": 1796541958.8685882, "active": [], "live_cands": 2}
+{"t": 1796542022.444535, "active": [], "live_cands": 2}
+{"t": 1796542086.0339828, "active": [], "live_cands": 2}
+{"t": 1796542149.6168504, "active": [], "live_cands": 2}
+{"t": 1796542213.1662745, "active": [], "live_cands": 2}
+{"t": 1796542276.9992316, "active": [], "live_cands": 2}
+{"t": 1796542341.3197637, "active": [], "live_cands": 2}
+{"t": 1796542404.8225253, "active": [], "live_cands": 2}
+{"t": 1796542468.3381655, "active": [], "live_cands": 2}
+{"t": 1796542531.8785362, "active": [], "live_cands": 2}
+{"t": 1796542595.462444, "active": [], "live_cands": 2}
+{"t": 1796542659.0840638, "active": [], "live_cands": 2}
+{"t": 1796542722.6164808, "active": [], "live_cands": 2}
+{"t": 1796542786.1641, "active": [], "live_cands": 2}
+{"t": 1796542849.761983, "active": [], "live_cands": 2}
+{"t": 1796542913.3727753, "active": [], "live_cands": 2}
+{"t": 1796542976.995863, "active": [], "live_cands": 2}
+{"t": 1796543040.6861198, "active": [], "live_cands": 2}
+{"t": 1796543104.2494462, "active": [], "live_cands": 2}
+{"t": 1796543167.7641, "active": [], "live_cands": 2}
+{"t": 1796543231.2944024, "active": [], "live_cands": 2}
+{"t": 1796543295.4236147, "lg": "atp", "slug": "aec-atp-trisri-jesdel-2026-12-06", "tok": null, "start": "2026-12-06T07:25:00Z"}
+{"t": 1796543295.4236438, "active": [], "live_cands": 3}
+{"t": 1796543359.1410556, "active": [], "live_cands": 3}
+{"t": 1796543422.657513, "active": [], "live_cands": 3}
+{"t": 1796543486.2746677, "active": [], "live_cands": 3}
+{"t": 1796543549.811219, "active": [], "live_cands": 3}
+{"t": 1796543613.3802736, "active": [], "live_cands": 3}
+{"t": 1796543676.9046865, "active": [], "live_cands": 3}
+{"t": 1796543740.4601538, "active": [], "live_cands": 3}
+{"t": 1796543803.9788373, "active": [], "live_cands": 3}
+{"t": 1796543867.4598527, "active": [], "live_cands": 3}
+{"t": 1796543930.9269538, "active": [], "live_cands": 3}
+{"t": 1796543994.567224, "active": [], "live_cands": 3}
+{"t": 1796544058.1344562, "active": [], "live_cands": 2}

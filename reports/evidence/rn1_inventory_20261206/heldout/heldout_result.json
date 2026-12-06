@@ -1,0 +1,1352 @@
+{
+ "label": "HELD-OUT, SIMULATED (1-share hypothetical orders on public books); not P&L",
+ "t_cut": 1796542200.0,
+ "computed_at": 1796544039.99285,
+ "HO_A_dropped": {
+  "few_fair": [
+   "aec-cbb-soumis-oregst-2026-12-05",
+   "aec-cbb-cabap-ucrvs-2026-12-05"
+  ],
+  "mapping_guard": [],
+  "no_settle": []
+ },
+ "HO_A_families": {
+  "cbb": 3,
+  "cfb": 3,
+  "nba": 1,
+  "hockey": 1
+ },
+ "Q1_HO_A": {
+  "markets": 8,
+  "market_hours": 6.89,
+  "arms": {
+   "NOINTL_D0": {
+    "fills": 195.0,
+    "fill_events": 195,
+    "markets": 6,
+    "market_hours": 6.89,
+    "fills_per_mh": 28.321,
+    "placed": 401,
+    "pulled": 0,
+    "repriced": 205,
+    "eligible": 401,
+    "rest_h": 6.08,
+    "pt_share": 0.985,
+    "settled_c": [
+     2.128,
+     0.012,
+     5.448
+    ],
+    "usd_per_usd": [
+     0.036,
+     0.0,
+     0.082
+    ],
+    "mo5_c": [
+     -3.614,
+     -4.457,
+     -2.096
+    ],
+    "mo30_c": [
+     -3.327,
+     -4.21,
+     -1.695
+    ],
+    "mo120_c": [
+     -2.611,
+     -3.544,
+     -0.922
+    ],
+    "mo300_c": [
+     -2.046,
+     -3.501,
+     -0.11
+    ],
+    "usd_per_mh": 0.6027,
+    "cls_PT": {
+     "fills": 192.0,
+     "settled_c": 1.607,
+     "mo30_c": -3.386,
+     "mo300_c": -1.974
+    },
+    "cls_Q": {
+     "fills": 3.0,
+     "settled_c": 35.5,
+     "mo30_c": 0.417,
+     "mo300_c": -6.417
+    },
+    "front_descriptive": null
+   },
+   "CUR_D0": {
+    "fills": 8.0,
+    "fill_events": 8,
+    "markets": 3,
+    "market_hours": 6.89,
+    "fills_per_mh": 1.162,
+    "placed": 248,
+    "pulled": 118,
+    "repriced": 128,
+    "eligible": 11649,
+    "rest_h": 1.1,
+    "pt_share": 0.875,
+    "settled_c": [
+     7.25,
+     -2.8,
+     24.0
+    ],
+    "usd_per_usd": [
+     0.131,
+     -0.053,
+     0.404
+    ],
+    "mo5_c": [
+     -1.781,
+     -2.0,
+     -1.65
+    ],
+    "mo30_c": [
+     -1.75,
+     -2.375,
+     -1.125
+    ],
+    "mo120_c": [
+     1.562,
+     -0.188,
+     3.312
+    ],
+    "mo300_c": [
+     1.0,
+     -2.0,
+     3.625
+    ],
+    "usd_per_mh": 0.0842,
+    "cls_PT": {
+     "fills": 7.0,
+     "settled_c": 4.929,
+     "mo30_c": -2.036,
+     "mo300_c": 0.536
+    },
+    "cls_Q": {
+     "fills": 1.0,
+     "settled_c": 23.5,
+     "mo30_c": 0.25,
+     "mo300_c": 4.25
+    },
+    "front_descriptive": null
+   },
+   "CUR_D1": {
+    "fills": 7.0,
+    "fill_events": 7,
+    "markets": 2,
+    "market_hours": 6.89,
+    "fills_per_mh": 1.017,
+    "placed": 2827,
+    "pulled": 11,
+    "repriced": 2815,
+    "eligible": 9364,
+    "rest_h": 2.61,
+    "pt_share": 0.857,
+    "settled_c": [
+     5.643,
+     2.5,
+     6.9
+    ],
+    "usd_per_usd": [
+     0.11,
+     0.053,
+     0.13
+    ],
+    "mo5_c": [
+     -0.821,
+     -1.5,
+     -0.55
+    ],
+    "mo30_c": [
+     -0.643,
+     -3.0,
+     0.3
+    ],
+    "mo120_c": [
+     1.893,
+     1.65,
+     2.5
+    ],
+    "mo300_c": [
+     3.107,
+     -1.5,
+     4.95
+    ],
+    "usd_per_mh": 0.0574,
+    "cls_PT": {
+     "fills": 6.0,
+     "settled_c": 2.667,
+     "mo30_c": -0.792,
+     "mo300_c": 2.917
+    },
+    "cls_Q": {
+     "fills": 1.0,
+     "settled_c": 23.5,
+     "mo30_c": 0.25,
+     "mo300_c": 4.25
+    },
+    "front_descriptive": null
+   },
+   "M2_1_D0": {
+    "fills": 5.0,
+    "fill_events": 5,
+    "markets": 3,
+    "market_hours": 6.89,
+    "fills_per_mh": 0.726,
+    "placed": 280,
+    "pulled": 51,
+    "repriced": 228,
+    "eligible": 11101,
+    "rest_h": 1.32,
+    "pt_share": 1.0,
+    "settled_c": [
+     -4.7,
+     -16.1,
+     18.0
+    ],
+    "usd_per_usd": [
+     -0.105,
+     -0.446,
+     0.37
+    ],
+    "mo5_c": [
+     -2.3,
+     -2.833,
+     -1.9
+    ],
+    "mo30_c": [
+     -1.65,
+     -2.143,
+     -0.5
+    ],
+    "mo120_c": [
+     2.55,
+     1.857,
+     4.167
+    ],
+    "mo300_c": [
+     1.15,
+     -1.167,
+     3.15
+    ],
+    "usd_per_mh": -0.0341,
+    "cls_PT": {
+     "fills": 5.0,
+     "settled_c": -4.7,
+     "mo30_c": -1.65,
+     "mo300_c": 1.15
+    },
+    "cls_Q": {
+     "fills": 0,
+     "settled_c": null,
+     "mo30_c": null,
+     "mo300_c": null
+    },
+    "front_descriptive": null
+   },
+   "IMP_M1_0": {
+    "fills": 5.0,
+    "fill_events": 5,
+    "markets": 2,
+    "market_hours": 6.89,
+    "fills_per_mh": 0.726,
+    "placed": 64,
+    "pulled": 20,
+    "repriced": 41,
+    "eligible": 740,
+    "rest_h": 0.39,
+    "pt_share": 0.8,
+    "settled_c": [
+     -0.6,
+     -39.0,
+     25.0
+    ],
+    "usd_per_usd": [
+     -0.01,
+     -1.0,
+     0.333
+    ],
+    "mo5_c": [
+     -1.0,
+     -1.667,
+     -0.0
+    ],
+    "mo30_c": [
+     0.95,
+     0.5,
+     1.25
+    ],
+    "mo120_c": [
+     3.1,
+     2.167,
+     4.5
+    ],
+    "mo300_c": [
+     -0.95,
+     -9.25,
+     4.583
+    ],
+    "usd_per_mh": -0.0044,
+    "cls_PT": {
+     "fills": 4.0,
+     "settled_c": 10.75,
+     "mo30_c": 1.063,
+     "mo300_c": 3.563
+    },
+    "cls_Q": {
+     "fills": 1.0,
+     "settled_c": -46.0,
+     "mo30_c": 0.5,
+     "mo300_c": -19.0
+    },
+    "front_descriptive": null
+   },
+   "IMP_M2_1": {
+    "fills": 2.0,
+    "fill_events": 2,
+    "markets": 1,
+    "market_hours": 6.89,
+    "fills_per_mh": 0.29,
+    "placed": 52,
+    "pulled": 18,
+    "repriced": 33,
+    "eligible": 904,
+    "rest_h": 0.28,
+    "pt_share": 1.0,
+    "settled_c": [
+     22.5,
+     22.5,
+     22.5
+    ],
+    "usd_per_usd": [
+     0.29,
+     0.29,
+     0.29
+    ],
+    "mo5_c": [
+     -0.625,
+     -0.625,
+     -0.625
+    ],
+    "mo30_c": [
+     3.75,
+     3.75,
+     3.75
+    ],
+    "mo120_c": [
+     5.0,
+     5.0,
+     5.0
+    ],
+    "mo300_c": [
+     10.75,
+     10.75,
+     10.75
+    ],
+    "usd_per_mh": 0.0654,
+    "cls_PT": {
+     "fills": 2.0,
+     "settled_c": 22.5,
+     "mo30_c": 3.75,
+     "mo300_c": 10.75
+    },
+    "cls_Q": {
+     "fills": 0,
+     "settled_c": null,
+     "mo30_c": null,
+     "mo300_c": null
+    },
+    "front_descriptive": null
+   }
+  },
+  "verdicts": {
+   "CUR_D0": {
+    "fills": 8.0,
+    "markets": 3,
+    "PASS_PROFIT": "BLOCKED",
+    "diff_vs_NOINTL_mo30_c": [
+     1.577,
+     -0.469,
+     3.501
+    ],
+    "diff_vs_NOINTL_mo300_c": [
+     3.046,
+     -2.492,
+     5.564
+    ],
+    "diff_vs_NOINTL_settled_c": [
+     5.122,
+     -9.627,
+     31.595
+    ],
+    "beats_random_of_8": {
+     "mo30_c": 7,
+     "mo300_c": 6,
+     "settled_c": 6
+    },
+    "random_controls": [
+     {
+      "fills": 20.0,
+      "mo30_c": -4.987,
+      "mo300_c": -2.724,
+      "settled_c": 2.425
+     },
+     {
+      "fills": 14.0,
+      "mo30_c": -3.161,
+      "mo300_c": -5.442,
+      "settled_c": -9.679
+     },
+     {
+      "fills": 12.0,
+      "mo30_c": -5.479,
+      "mo300_c": -4.438,
+      "settled_c": -3.625
+     },
+     {
+      "fills": 16.0,
+      "mo30_c": -5.531,
+      "mo300_c": 2.839,
+      "settled_c": 9.812
+     },
+     {
+      "fills": 13.0,
+      "mo30_c": -3.596,
+      "mo300_c": -3.904,
+      "settled_c": 0.115
+     },
+     {
+      "fills": 14.0,
+      "mo30_c": -4.071,
+      "mo300_c": 2.404,
+      "settled_c": 3.536
+     },
+     {
+      "fills": 14.0,
+      "mo30_c": -2.179,
+      "mo300_c": -1.729,
+      "settled_c": 4.929
+     },
+     {
+      "fills": 21.0,
+      "mo30_c": -1.512,
+      "mo300_c": -0.025,
+      "settled_c": 15.167
+     }
+    ],
+    "PASS_AS": "BLOCKED"
+   },
+   "CUR_D1": {
+    "fills": 7.0,
+    "markets": 2,
+    "PASS_PROFIT": "BLOCKED",
+    "diff_vs_NOINTL_mo30_c": [
+     2.684,
+     0.454,
+     3.882
+    ],
+    "diff_vs_NOINTL_mo300_c": [
+     5.153,
+     -0.28,
+     7.505
+    ],
+    "diff_vs_NOINTL_settled_c": [
+     3.515,
+     0.738,
+     4.747
+    ],
+    "beats_random_of_8": {
+     "mo30_c": 7,
+     "mo300_c": 7,
+     "settled_c": 7
+    },
+    "random_controls": [
+     {
+      "fills": 10.0,
+      "mo30_c": -3.8,
+      "mo300_c": -6.125,
+      "settled_c": -16.15
+     },
+     {
+      "fills": 5.0,
+      "mo30_c": -14.4,
+      "mo300_c": -15.8,
+      "settled_c": -2.6
+     },
+     {
+      "fills": 6.0,
+      "mo30_c": -6.208,
+      "mo300_c": 4.9,
+      "settled_c": -9.833
+     },
+     {
+      "fills": 9.0,
+      "mo30_c": -5.111,
+      "mo300_c": -1.139,
+      "settled_c": 16.167
+     },
+     {
+      "fills": 6.0,
+      "mo30_c": -3.208,
+      "mo300_c": -1.833,
+      "settled_c": -12.5
+     },
+     {
+      "fills": 6.0,
+      "mo30_c": -0.333,
+      "mo300_c": 1.875,
+      "settled_c": -3.167
+     },
+     {
+      "fills": 6.0,
+      "mo30_c": -3.042,
+      "mo300_c": 0.167,
+      "settled_c": 2.25
+     },
+     {
+      "fills": 13.0,
+      "mo30_c": -11.019,
+      "mo300_c": -8.542,
+      "settled_c": 4.923
+     }
+    ],
+    "PASS_AS": "BLOCKED"
+   },
+   "M2_1_D0": {
+    "fills": 5.0,
+    "markets": 3,
+    "PASS_PROFIT": "BLOCKED",
+    "diff_vs_NOINTL_mo30_c": [
+     1.677,
+     -0.313,
+     3.724
+    ],
+    "diff_vs_NOINTL_mo300_c": [
+     3.196,
+     -1.492,
+     6.064
+    ],
+    "diff_vs_NOINTL_settled_c": [
+     -6.828,
+     -21.376,
+     34.095
+    ],
+    "beats_random_of_8": {
+     "mo30_c": 8,
+     "mo300_c": 7,
+     "settled_c": 1
+    },
+    "random_controls": [
+     {
+      "fills": 14.0,
+      "mo30_c": -4.893,
+      "mo300_c": -2.521,
+      "settled_c": -4.25
+     },
+     {
+      "fills": 11.0,
+      "mo30_c": -4.25,
+      "mo300_c": 5.455,
+      "settled_c": 8.955
+     },
+     {
+      "fills": 4.0,
+      "mo30_c": -10.313,
+      "mo300_c": -14.188,
+      "settled_c": -13.625
+     },
+     {
+      "fills": 13.0,
+      "mo30_c": -7.462,
+      "mo300_c": -2.667,
+      "settled_c": 5.038
+     },
+     {
+      "fills": 10.0,
+      "mo30_c": -4.425,
+      "mo300_c": -7.25,
+      "settled_c": 16.4
+     },
+     {
+      "fills": 9.0,
+      "mo30_c": -4.972,
+      "mo300_c": 0.719,
+      "settled_c": -3.833
+     },
+     {
+      "fills": 7.0,
+      "mo30_c": -3.857,
+      "mo300_c": -0.8,
+      "settled_c": -0.429
+     },
+     {
+      "fills": 13.0,
+      "mo30_c": -2.404,
+      "mo300_c": -1.5,
+      "settled_c": -2.846
+     }
+    ],
+    "PASS_AS": "BLOCKED"
+   },
+   "IMP_M1_0": {
+    "fills": 5.0,
+    "markets": 2,
+    "PASS_PROFIT": "BLOCKED",
+    "diff_vs_NOINTL_mo30_c": [
+     4.277,
+     3.014,
+     4.786
+    ],
+    "diff_vs_NOINTL_mo300_c": [
+     1.096,
+     -6.921,
+     5.339
+    ],
+    "diff_vs_NOINTL_settled_c": [
+     -2.728,
+     -40.378,
+     22.43
+    ],
+    "beats_random_of_8": {
+     "mo30_c": 7,
+     "mo300_c": 5,
+     "settled_c": 4
+    },
+    "random_controls": [
+     {
+      "fills": 6.0,
+      "mo30_c": -1.875,
+      "mo300_c": -1.458,
+      "settled_c": 0.917
+     },
+     {
+      "fills": 3.0,
+      "mo30_c": -10.25,
+      "mo300_c": -11.5,
+      "settled_c": -28.833
+     },
+     {
+      "fills": 4.0,
+      "mo30_c": -0.75,
+      "mo300_c": 3.313,
+      "settled_c": -10.625
+     },
+     {
+      "fills": 4.0,
+      "mo30_c": -4.688,
+      "mo300_c": -2.5,
+      "settled_c": 2.125
+     },
+     {
+      "fills": 1.0,
+      "mo30_c": -15.75,
+      "mo300_c": -13.25,
+      "settled_c": 40.0
+     },
+     {
+      "fills": 4.0,
+      "mo30_c": -6.812,
+      "mo300_c": -9.25,
+      "settled_c": -23.0
+     },
+     {
+      "fills": 5.0,
+      "mo30_c": -8.7,
+      "mo300_c": 1.35,
+      "settled_c": -25.2
+     },
+     {
+      "fills": 2.0,
+      "mo30_c": 7.0,
+      "mo300_c": 9.5,
+      "settled_c": 19.5
+     }
+    ],
+    "PASS_AS": "BLOCKED"
+   },
+   "IMP_M2_1": {
+    "fills": 2.0,
+    "markets": 1,
+    "PASS_PROFIT": "BLOCKED",
+    "diff_vs_NOINTL_mo30_c": [
+     7.077,
+     5.354,
+     7.499
+    ],
+    "diff_vs_NOINTL_mo300_c": [
+     12.796,
+     10.849,
+     13.753
+    ],
+    "diff_vs_NOINTL_settled_c": [
+     20.372,
+     16.723,
+     21.51
+    ],
+    "beats_random_of_8": {
+     "mo30_c": 4,
+     "mo300_c": 4,
+     "settled_c": 3
+    },
+    "random_controls": [
+     {
+      "fills": 0,
+      "mo30_c": null,
+      "mo300_c": null,
+      "settled_c": null
+     },
+     {
+      "fills": 1.0,
+      "mo30_c": 2.75,
+      "mo300_c": -1.25,
+      "settled_c": 28.5
+     },
+     {
+      "fills": 1.0,
+      "mo30_c": 3.25,
+      "mo300_c": 9.25,
+      "settled_c": 18.5
+     },
+     {
+      "fills": 2.0,
+      "mo30_c": -3.375,
+      "mo300_c": -14.0,
+      "settled_c": -28.25
+     },
+     {
+      "fills": 1.0,
+      "mo30_c": 5.25,
+      "mo300_c": 15.75,
+      "settled_c": 57.5
+     },
+     {
+      "fills": 2.0,
+      "mo30_c": -13.625,
+      "mo300_c": -7.5,
+      "settled_c": -53.0
+     },
+     {
+      "fills": 0,
+      "mo30_c": null,
+      "mo300_c": null,
+      "settled_c": null
+     },
+     {
+      "fills": 0,
+      "mo30_c": null,
+      "mo300_c": null,
+      "settled_c": null
+     }
+    ],
+    "PASS_AS": "BLOCKED"
+   }
+  },
+  "mechanism_PT": {
+   "pt_share": 0.985,
+   "cls_PT": {
+    "fills": 192.0,
+    "settled_c": 1.607,
+    "mo30_c": -3.386,
+    "mo300_c": -1.974
+   },
+   "cls_Q": {
+    "fills": 3.0,
+    "settled_c": 35.5,
+    "mo30_c": 0.417,
+    "mo300_c": -6.417
+   },
+   "H_PT_share_ge_0.80": true,
+   "PT_mo30_below_Q_mo30": "descriptive_only(<20 Q fills)"
+  }
+ },
+ "Q2_Q4_HO_A": {
+  "configs": {
+   "NOINTL|pc0.97|u2|cd60|d0": {
+    "markets_traded": 6,
+    "total_usd": -0.5,
+    "pair_usd": 0.739,
+    "resid_usd": -1.239,
+    "fees_usd": 0.0,
+    "deployed_usd": 37.5,
+    "usd_per_usd": -0.0133,
+    "pairs": 34.0,
+    "avg_pair_cost": 0.9783,
+    "unpaired_end_sh": 9.0,
+    "max_unp_usd_p90": 1.81,
+    "taker_fills": 0,
+    "usd_per_mh": -0.0726,
+    "usd_per_mh_ci": [
+     -0.0726,
+     -0.4067,
+     0.2556
+    ]
+   },
+   "CUR|pc0.97|u2|cd60|d0": {
+    "markets_traded": 4,
+    "total_usd": -0.065,
+    "pair_usd": 0.2325,
+    "resid_usd": -0.2975,
+    "fees_usd": 0.0,
+    "deployed_usd": 6.065,
+    "usd_per_usd": -0.0107,
+    "pairs": 6.0,
+    "avg_pair_cost": 0.9613,
+    "unpaired_end_sh": 1.0,
+    "max_unp_usd_p90": 0.63,
+    "taker_fills": 0,
+    "usd_per_mh": -0.0094,
+    "usd_per_mh_ci": [
+     -0.0094,
+     -0.098,
+     0.0654
+    ]
+   },
+   "CUR|pc0.96|u1|cd60|d0": {
+    "markets_traded": 3,
+    "total_usd": -0.055,
+    "pair_usd": 0.2425,
+    "resid_usd": -0.2975,
+    "fees_usd": 0.0,
+    "deployed_usd": 4.055,
+    "usd_per_usd": -0.0136,
+    "pairs": 4.0,
+    "avg_pair_cost": 0.9394,
+    "unpaired_end_sh": 1.0,
+    "max_unp_usd_p90": 0.52,
+    "taker_fills": 0,
+    "usd_per_mh": -0.008,
+    "usd_per_mh_ci": [
+     -0.008,
+     -0.0937,
+     0.0697
+    ]
+   },
+   "M3_2|pc0.96|u2|cd300|d0": {
+    "markets_traded": 3,
+    "total_usd": 0.135,
+    "pair_usd": 0.135,
+    "resid_usd": 0.0,
+    "fees_usd": 0.0,
+    "deployed_usd": 3.865,
+    "usd_per_usd": 0.0349,
+    "pairs": 4.0,
+    "avg_pair_cost": 0.9662,
+    "unpaired_end_sh": 0.0,
+    "max_unp_usd_p90": 0.74,
+    "taker_fills": 0,
+    "usd_per_mh": 0.0196,
+    "usd_per_mh_ci": [
+     0.0196,
+     0.0058,
+     0.0349
+    ]
+   },
+   "CUR|pc0.97|u2|cd60|d0|TK3": {
+    "markets_traded": 4,
+    "total_usd": -0.065,
+    "pair_usd": 0.2325,
+    "resid_usd": -0.2975,
+    "fees_usd": 0.0,
+    "deployed_usd": 6.065,
+    "usd_per_usd": -0.0107,
+    "pairs": 6.0,
+    "avg_pair_cost": 0.9613,
+    "unpaired_end_sh": 1.0,
+    "max_unp_usd_p90": 0.63,
+    "taker_fills": 0,
+    "usd_per_mh": -0.0094,
+    "usd_per_mh_ci": [
+     -0.0094,
+     -0.098,
+     0.0654
+    ]
+   }
+  },
+  "verdicts": {
+   "NOINTL|pc0.97|u2|cd60|d0": "BLOCKED",
+   "CUR|pc0.97|u2|cd60|d0": "BLOCKED",
+   "CUR|pc0.96|u1|cd60|d0": "BLOCKED",
+   "M3_2|pc0.96|u2|cd300|d0": "BLOCKED",
+   "Q4_CUR|pc0.97|u2|cd60|d0|TK3": "BLOCKED"
+  }
+ },
+ "HO_B_dropped": {
+  "few_fair": 0,
+  "mapping_guard": 0,
+  "no_settle": 0
+ },
+ "Q1_HO_B_through_only": {
+  "markets": 33,
+  "market_hours": 23.43,
+  "arms": {
+   "NOINTL_D0": {
+    "fills": 544.0,
+    "fill_events": 544,
+    "markets": 28,
+    "market_hours": 23.43,
+    "fills_per_mh": 23.22,
+    "placed": 1147,
+    "pulled": 0,
+    "repriced": 596,
+    "eligible": 1147,
+    "rest_h": 19.15,
+    "pt_share": 1.0,
+    "settled_c": [
+     -5.838,
+     -9.383,
+     -2.113
+    ],
+    "usd_per_usd": [
+     -0.097,
+     -0.153,
+     -0.035
+    ],
+    "mo5_c": [
+     -3.78,
+     -4.348,
+     -3.297
+    ],
+    "mo30_c": [
+     -3.705,
+     -4.368,
+     -3.147
+    ],
+    "mo120_c": [
+     -3.84,
+     -4.644,
+     -3.146
+    ],
+    "mo300_c": [
+     -3.122,
+     -3.773,
+     -2.479
+    ],
+    "usd_per_mh": -1.3556,
+    "cls_PT": {
+     "fills": 544.0,
+     "settled_c": -5.838,
+     "mo30_c": -3.705,
+     "mo300_c": -3.122
+    },
+    "cls_Q": {
+     "fills": 0,
+     "settled_c": null,
+     "mo30_c": null,
+     "mo300_c": null
+    },
+    "front_descriptive": null
+   },
+   "CUR_D0": {
+    "fills": 35.0,
+    "fill_events": 35,
+    "markets": 20,
+    "market_hours": 23.43,
+    "fills_per_mh": 1.494,
+    "placed": 959,
+    "pulled": 568,
+    "repriced": 381,
+    "eligible": 20247,
+    "rest_h": 4.67,
+    "pt_share": 1.0,
+    "settled_c": [
+     4.886,
+     -9.75,
+     20.516
+    ],
+    "usd_per_usd": [
+     0.093,
+     -0.178,
+     0.42
+    ],
+    "mo5_c": [
+     -4.657,
+     -6.806,
+     -2.98
+    ],
+    "mo30_c": [
+     -2.75,
+     -4.385,
+     -1.045
+    ],
+    "mo120_c": [
+     -1.294,
+     -3.032,
+     0.625
+    ],
+    "mo300_c": [
+     -0.109,
+     -4.55,
+     5.2
+    ],
+    "usd_per_mh": 0.073,
+    "cls_PT": {
+     "fills": 35.0,
+     "settled_c": 4.886,
+     "mo30_c": -2.75,
+     "mo300_c": -0.109
+    },
+    "cls_Q": {
+     "fills": 0,
+     "settled_c": null,
+     "mo30_c": null,
+     "mo300_c": null
+    },
+    "front_descriptive": null
+   },
+   "CUR_D1": {
+    "fills": 33.0,
+    "fill_events": 33,
+    "markets": 19,
+    "market_hours": 23.43,
+    "fills_per_mh": 1.409,
+    "placed": 7271,
+    "pulled": 59,
+    "repriced": 7209,
+    "eligible": 16575,
+    "rest_h": 9.05,
+    "pt_share": 1.0,
+    "settled_c": [
+     3.424,
+     -10.676,
+     15.258
+    ],
+    "usd_per_usd": [
+     0.057,
+     -0.177,
+     0.247
+    ],
+    "mo5_c": [
+     -3.25,
+     -4.5,
+     -2.187
+    ],
+    "mo30_c": [
+     -2.047,
+     -4.909,
+     0.697
+    ],
+    "mo120_c": [
+     -0.125,
+     -2.5,
+     2.107
+    ],
+    "mo300_c": [
+     -3.967,
+     -7.891,
+     -0.037
+    ],
+    "usd_per_mh": 0.0482,
+    "cls_PT": {
+     "fills": 33.0,
+     "settled_c": 3.424,
+     "mo30_c": -2.047,
+     "mo300_c": -3.967
+    },
+    "cls_Q": {
+     "fills": 0,
+     "settled_c": null,
+     "mo30_c": null,
+     "mo300_c": null
+    },
+    "front_descriptive": null
+   },
+   "M2_1_D0": {
+    "fills": 39.0,
+    "fill_events": 39,
+    "markets": 16,
+    "market_hours": 23.43,
+    "fills_per_mh": 1.665,
+    "placed": 967,
+    "pulled": 235,
+    "repriced": 715,
+    "eligible": 19369,
+    "rest_h": 5.39,
+    "pt_share": 1.0,
+    "settled_c": [
+     -4.308,
+     -15.486,
+     8.364
+    ],
+    "usd_per_usd": [
+     -0.09,
+     -0.311,
+     0.187
+    ],
+    "mo5_c": [
+     -4.538,
+     -6.074,
+     -3.371
+    ],
+    "mo30_c": [
+     -6.705,
+     -10.732,
+     -3.487
+    ],
+    "mo120_c": [
+     -6.368,
+     -9.662,
+     -2.756
+    ],
+    "mo300_c": [
+     0.803,
+     -5.25,
+     7.768
+    ],
+    "usd_per_mh": -0.0717,
+    "cls_PT": {
+     "fills": 39.0,
+     "settled_c": -4.308,
+     "mo30_c": -6.705,
+     "mo300_c": 0.803
+    },
+    "cls_Q": {
+     "fills": 0,
+     "settled_c": null,
+     "mo30_c": null,
+     "mo300_c": null
+    },
+    "front_descriptive": null
+   },
+   "IMP_M1_0": {
+    "fills": 24.0,
+    "fill_events": 24,
+    "markets": 11,
+    "market_hours": 23.43,
+    "fills_per_mh": 1.024,
+    "placed": 411,
+    "pulled": 150,
+    "repriced": 248,
+    "eligible": 2620,
+    "rest_h": 3.05,
+    "pt_share": 1.0,
+    "settled_c": [
+     -2.333,
+     -19.214,
+     18.062
+    ],
+    "usd_per_usd": [
+     -0.045,
+     -0.357,
+     0.363
+    ],
+    "mo5_c": [
+     -5.729,
+     -7.611,
+     -3.767
+    ],
+    "mo30_c": [
+     -8.958,
+     -13.843,
+     -3.792
+    ],
+    "mo120_c": [
+     -7.326,
+     -10.714,
+     -2.4
+    ],
+    "mo300_c": [
+     5.024,
+     -2.974,
+     11.778
+    ],
+    "usd_per_mh": -0.0239,
+    "cls_PT": {
+     "fills": 24.0,
+     "settled_c": -2.333,
+     "mo30_c": -8.958,
+     "mo300_c": 5.024
+    },
+    "cls_Q": {
+     "fills": 0,
+     "settled_c": null,
+     "mo30_c": null,
+     "mo300_c": null
+    },
+    "front_descriptive": null
+   },
+   "IMP_M2_1": {
+    "fills": 9.0,
+    "fill_events": 9,
+    "markets": 7,
+    "market_hours": 23.43,
+    "fills_per_mh": 0.384,
+    "placed": 336,
+    "pulled": 101,
+    "repriced": 229,
+    "eligible": 3230,
+    "rest_h": 1.83,
+    "pt_share": 1.0,
+    "settled_c": [
+     -0.667,
+     -34.0,
+     38.5
+    ],
+    "usd_per_usd": [
+     -0.012,
+     -0.512,
+     0.862
+    ],
+    "mo5_c": [
+     -7.278,
+     -10.5,
+     -3.929
+    ],
+    "mo30_c": [
+     -14.667,
+     -25.95,
+     -4.5
+    ],
+    "mo120_c": [
+     -12.611,
+     -20.318,
+     -2.071
+    ],
+    "mo300_c": [
+     6.643,
+     0.143,
+     14.143
+    ],
+    "usd_per_mh": -0.0026,
+    "cls_PT": {
+     "fills": 9.0,
+     "settled_c": -0.667,
+     "mo30_c": -14.667,
+     "mo300_c": 6.643
+    },
+    "cls_Q": {
+     "fills": 0,
+     "settled_c": null,
+     "mo30_c": null,
+     "mo300_c": null
+    },
+    "front_descriptive": null
+   }
+  },
+  "verdicts": {
+   "CUR_D0": {
+    "fills": 35.0,
+    "markets": 20,
+    "PASS_PROFIT": "FAIL",
+    "diff_vs_NOINTL_mo30_c": [
+     0.955,
+     -0.743,
+     2.591
+    ],
+    "diff_vs_NOINTL_mo300_c": [
+     3.013,
+     -1.751,
+     8.319
+    ],
+    "diff_vs_NOINTL_settled_c": [
+     10.724,
+     -4.638,
+     26.414
+    ]
+   },
+   "CUR_D1": {
+    "fills": 33.0,
+    "markets": 19,
+    "PASS_PROFIT": "FAIL",
+    "diff_vs_NOINTL_mo30_c": [
+     1.658,
+     -1.267,
+     4.408
+    ],
+    "diff_vs_NOINTL_mo300_c": [
+     -0.844,
+     -5.323,
+     3.0
+    ],
+    "diff_vs_NOINTL_settled_c": [
+     9.262,
+     -4.765,
+     21.715
+    ]
+   },
+   "M2_1_D0": {
+    "fills": 39.0,
+    "markets": 16,
+    "PASS_PROFIT": "FAIL",
+    "diff_vs_NOINTL_mo30_c": [
+     -3.0,
+     -6.335,
+     0.174
+    ],
+    "diff_vs_NOINTL_mo300_c": [
+     3.925,
+     -2.051,
+     10.203
+    ],
+    "diff_vs_NOINTL_settled_c": [
+     1.531,
+     -11.016,
+     14.29
+    ]
+   },
+   "IMP_M1_0": {
+    "fills": 24.0,
+    "markets": 11,
+    "PASS_PROFIT": "BLOCKED",
+    "diff_vs_NOINTL_mo30_c": [
+     -5.253,
+     -9.682,
+     -0.503
+    ],
+    "diff_vs_NOINTL_mo300_c": [
+     8.146,
+     -0.334,
+     15.227
+    ],
+    "diff_vs_NOINTL_settled_c": [
+     3.505,
+     -13.057,
+     23.683
+    ],
+    "PASS_AS": "BLOCKED"
+   },
+   "IMP_M2_1": {
+    "fills": 9.0,
+    "markets": 7,
+    "PASS_PROFIT": "BLOCKED",
+    "diff_vs_NOINTL_mo30_c": [
+     -10.962,
+     -21.763,
+     -0.451
+    ],
+    "diff_vs_NOINTL_mo300_c": [
+     9.765,
+     2.227,
+     17.324
+    ],
+    "diff_vs_NOINTL_settled_c": [
+     5.172,
+     -27.697,
+     46.801
+    ],
+    "PASS_AS": "BLOCKED"
+   }
+  },
+  "mechanism_PT": {
+   "pt_share": 1.0,
+   "cls_PT": {
+    "fills": 544.0,
+    "settled_c": -5.838,
+    "mo30_c": -3.705,
+    "mo300_c": -3.122
+   },
+   "cls_Q": {
+    "fills": 0,
+    "settled_c": null,
+    "mo30_c": null,
+    "mo300_c": null
+   },
+   "H_PT_share_ge_0.80": true,
+   "PT_mo30_below_Q_mo30": "descriptive_only(<20 Q fills)"
+  }
+ },
+ "runtime_s": 8.2
+}

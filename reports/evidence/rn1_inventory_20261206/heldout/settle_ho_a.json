@@ -1,0 +1,77 @@
+{
+"fetched_utc": "2026-12-06T08:00:11.843055+00:00",
+"source": "keyless GET gateway.polymarket.us/v1/markets/{slug}/bbo",
+"markets": {
+"aec-cbb-cabap-ucrvs-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-cbb-colst-col-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-cbb-gnzg-ucla-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-cbb-soumis-oregst-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-cbb-ucsd-ucirv-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-cfb-ind-ucla-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-cfb-narz-sdak-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-cfb-ntx-utsa-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-nba-mem-por-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+},
+"aec-nhl-dal-van-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000",
+"bestBid": null,
+"bestAsk": null,
+"err": null
+}
+},
+"fetched_end_utc": "2026-12-06T08:00:18.727013+00:00"
+}

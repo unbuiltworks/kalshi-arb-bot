@@ -1,0 +1,155 @@
+{
+ "label": "MODELED reward upper bound (1-share touch bid); not credited; never rescues a negative trade edge",
+ "programs": {
+  "aec-cfb-ntx-utsa-2026-12-05": {
+   "pool": 15,
+   "df": 0.15,
+   "target": 86000,
+   "program": "cfb_t2_ml_live_20261125",
+   "recorded_live_s": 3409,
+   "mean_share_ub": 0.0017386171347877457,
+   "usd_per_resting_h_ub": 0.013770295701062045
+  },
+  "aec-cfb-ind-ucla-2026-12-05": {
+   "pool": 30,
+   "df": 0.1,
+   "target": 103000,
+   "program": "cfb_t1_ml_live_20261125",
+   "recorded_live_s": 563,
+   "mean_share_ub": 0.0004847154530533018,
+   "usd_per_resting_h_ub": 0.04649300945680399
+  },
+  "aec-cfb-narz-sdak-2026-12-05": {
+   "pool": 12,
+   "df": 0.2,
+   "target": 4500,
+   "program": "cfb_t3_ml_live_20261125",
+   "recorded_live_s": 7225,
+   "mean_share_ub": 0.004069934827974807,
+   "usd_per_resting_h_ub": 0.012167993904851907
+  },
+  "aec-nba-mem-por-2026-12-05": {
+   "pool": 30,
+   "df": 0.3,
+   "target": 90000,
+   "program": "nba_regular_moneyline_live_20261205",
+   "recorded_live_s": 3496,
+   "mean_share_ub": 8.218563372446632e-05,
+   "usd_per_resting_h_ub": 0.0012695703055337357
+  }
+ },
+ "policy_comparison": {
+  "NOINTL_D0|BACK": {
+   "trading_usd_settled_SIMULATED": -159.6815,
+   "resting_h": 459.91,
+   "reward_usd_UB_MODELED": 8.47394,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "NOINTL_D1|BACK": {
+   "trading_usd_settled_SIMULATED": -128.5529,
+   "resting_h": 229.28,
+   "reward_usd_UB_MODELED": 4.22453,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "CUR_D0|BACK": {
+   "trading_usd_settled_SIMULATED": -3.6448,
+   "resting_h": 84.84,
+   "reward_usd_UB_MODELED": 1.5632,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "CUR_D1|BACK": {
+   "trading_usd_settled_SIMULATED": -8.2747,
+   "resting_h": 130.19,
+   "reward_usd_UB_MODELED": 2.39878,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "M1_0_D0|BACK": {
+   "trading_usd_settled_SIMULATED": -14.3822,
+   "resting_h": 139.25,
+   "reward_usd_UB_MODELED": 2.56571,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "M2_1_D0|BACK": {
+   "trading_usd_settled_SIMULATED": -1.0179,
+   "resting_h": 43.52,
+   "reward_usd_UB_MODELED": 0.80187,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "M3_2_D0|BACK": {
+   "trading_usd_settled_SIMULATED": -1.3134,
+   "resting_h": 23.2,
+   "reward_usd_UB_MODELED": 0.42747,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "M5_3_D0|BACK": {
+   "trading_usd_settled_SIMULATED": -2.3314,
+   "resting_h": 10.1,
+   "reward_usd_UB_MODELED": 0.18609,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "M2_2_D0|BACK": {
+   "trading_usd_settled_SIMULATED": -1.1493,
+   "resting_h": 39.21,
+   "reward_usd_UB_MODELED": 0.72245,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "M3_3_D0|BACK": {
+   "trading_usd_settled_SIMULATED": -0.8537,
+   "resting_h": 21.37,
+   "reward_usd_UB_MODELED": 0.39375,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "CUR_D0+DR1_10|BACK": {
+   "trading_usd_settled_SIMULATED": -4.4,
+   "resting_h": 83.65,
+   "reward_usd_UB_MODELED": 1.54127,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "M2_1_D0+DR1_10|BACK": {
+   "trading_usd_settled_SIMULATED": -0.1313,
+   "resting_h": 39.53,
+   "reward_usd_UB_MODELED": 0.72835,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "CUR_D0+DR1_30|BACK": {
+   "trading_usd_settled_SIMULATED": -3.9403,
+   "resting_h": 80.73,
+   "reward_usd_UB_MODELED": 1.48747,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "M2_1_D0+DR1_30|BACK": {
+   "trading_usd_settled_SIMULATED": -0.2299,
+   "resting_h": 38.97,
+   "reward_usd_UB_MODELED": 0.71803,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "CUR_D0+DR2_30|BACK": {
+   "trading_usd_settled_SIMULATED": -3.6776,
+   "resting_h": 82.63,
+   "reward_usd_UB_MODELED": 1.52248,
+   "trade_edge_negative": true,
+   "admissible": false
+  },
+  "M2_1_D0+DR2_30|BACK": {
+   "trading_usd_settled_SIMULATED": -0.4597,
+   "resting_h": 41.14,
+   "reward_usd_UB_MODELED": 0.75801,
+   "trade_edge_negative": true,
+   "admissible": false
+  }
+ }
+}
