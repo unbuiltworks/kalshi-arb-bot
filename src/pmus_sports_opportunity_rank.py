@@ -306,3 +306,144 @@ def net_per_capital_hour(row: Mapping[str, Any],
         rew, mp, adv, fee, cap, reward_lower_factor=f,
         floor_cleared=bool(row.get("reward_floor_cleared", False))
     )["net_usd_per_capital_hour"]
+
+
+# ------------------------------------------------------------------------
+# DEFAULT-OFF: reward-aware single-slot allocation (6 Dec 2026,
+# reports/pmus_esports_reward_eval_20261206.md).
+#
+# Live work is ONE market at a time. Given the capital available, the
+# per-market cap and the candidates' conservative economics, which market
+# (and quote size) should hold the single slot -- or should the slot stay
+# empty? The answer is "empty" unless a candidate's FAMILY has passed the
+# pre-registered reward-model rule (``family_pass``) AND its own conservative
+# net $/h is positive. Expected reward enters only at its lower bound and only
+# when the $1 floor clears (``net_per_capital_hour`` semantics). An open
+# residual blocks any new first leg elsewhere (CLAUDE.md: no new first leg
+# while unrelated residual exposure exists). Ranking/recommendation only:
+# nothing here sizes beyond the candidate's own q, arms or submits.
+SLOT_ALLOC_ENV = "PMUS_REWARD_SLOT_ALLOCATOR"
+SLOT_LABEL = ("MODELLED recommendation; expected reward is not credited "
+              "reward and modelled net is not realized P&L")
+
+
+def slot_allocator_enabled() -> bool:
+    import os
+    return os.getenv(SLOT_ALLOC_ENV, "0").strip() == "1"
+
+
+def conservative_net_usd_h(row: Mapping[str, Any]) -> Optional[float]:
+    """Conservative net $/h of one candidate (same inputs as
+    ``net_per_capital_hour``; ``reward_lower_factor`` per row, default
+    REWARD_LOWER_FACTOR). None when an input is unknown."""
+    from src import pmus_reward_allocation as RA
+    vals = [_f(row.get(k)) for k in NET_FIELDS]
+    if any(v is None for v in vals):
+        return None
+    rew, mp, adv, fee, cap = vals
+    f = _f(row.get("reward_lower_factor"))
+    return RA.conservative_net_per_capital_hour(
+        rew, mp, adv, fee, cap,
+        reward_lower_factor=REWARD_LOWER_FACTOR if f is None else f,
+        floor_cleared=bool(row.get("reward_floor_cleared", False))
+    )["net_usd_h"]
+
+
+def allocate_single_slot(candidates: Sequence[Mapping[str, Any]],
+                         capital_usd: float, per_market_cap_usd: float,
+                         incumbent: Optional[str] = None,
+                         min_net_usd_h: float = 0.0,
+                         switch_margin_usd_h: float = 0.0) -> dict:
+    """Pick at most ONE (market, q) candidate for the live slot.
+
+    Candidate fields: slug, the NET_FIELDS ($/h; capital_usd = resting
+    collateral + carried inventory for that q), reward_floor_cleared,
+    reward_lower_factor (optional), family_pass (bool, the pre-registered
+    family verdict), residual_shares (open residual on that market, 0 if
+    none), q (optional).
+
+    Order of rules:
+      1. a candidate holding open residual keeps the slot (work it out;
+         never open a first leg elsewhere while it exists);
+      2. admissible = family_pass and capital_usd <= min(capital,
+         per-market cap) and conservative net $/h known and > min_net_usd_h;
+      3. best = highest conservative net $/h (ties: net per capital-hour,
+         then slug); the incumbent keeps the slot unless the best beats it
+         by more than ``switch_margin_usd_h``;
+      4. nothing admissible -> NO_SLOT (hold cash), with the best blocked
+         candidate and the gate that blocked it.
+    """
+    limit = min(float(capital_usd), float(per_market_cap_usd))
+    held = [c for c in candidates or []
+            if (_f(c.get("residual_shares")) or 0.0) > 1e-9]
+    if held:
+        h = held[0]
+        return {"decision": "KEEP_RESIDUAL", "slug": h.get("slug"),
+                "q": h.get("q"), "net_usd_h": conservative_net_usd_h(h),
+                "reason": "open residual must be worked before any new "
+                          "first leg", "label": SLOT_LABEL}
+    scored, blocked = [], []
+    for c in candidates or []:
+        net = conservative_net_usd_h(c)
+        cap = _f(c.get("capital_usd"))
+        why = None
+        if not c.get("family_pass"):
+            why = "family has not passed the pre-registered rule"
+        elif cap is None or cap <= 0:
+            why = "capital unknown"
+        elif cap > limit + 1e-12:
+            why = "capital %.2f > min(capital, per-market cap) %.2f" % (
+                cap, limit)
+        elif net is None:
+            why = "economics unknown"
+        elif net <= min_net_usd_h:
+            why = "conservative net %.4f $/h <= %.4f" % (net, min_net_usd_h)
+        rec = {"slug": c.get("slug"), "q": c.get("q"), "net_usd_h": net,
+               "net_per_capital_h": (net / cap) if (net is not None and cap)
+               else None, "capital_usd": cap}
+        if why:
+            rec["blocked_by"] = why
+            blocked.append(rec)
+        else:
+            scored.append(rec)
+    scored.sort(key=lambda r: (-r["net_usd_h"],
+                               -(r["net_per_capital_h"] or 0.0),
+                               str(r["slug"])))
+    if not scored:
+        bb = sorted(blocked, key=lambda r: -(r["net_usd_h"]
+                                             if r["net_usd_h"] is not None
+                                             else -1e9))
+        return {"decision": "NO_SLOT", "slug": None,
+                "reason": "no admissible candidate (%d considered)"
+                          % len(blocked),
+                "best_blocked": bb[0] if bb else None, "label": SLOT_LABEL}
+    best = scored[0]
+    inc = next((r for r in scored if r["slug"] == incumbent), None)
+    if inc is not None and inc is not best and \
+            best["net_usd_h"] - inc["net_usd_h"] <= switch_margin_usd_h:
+        best = inc
+        reason = "incumbent kept (challenger within switch margin)"
+    else:
+        reason = "highest conservative net $/h among %d admissible" % \
+            len(scored)
+    return {"decision": "ALLOCATE", "slug": best["slug"], "q": best["q"],
+            "net_usd_h": best["net_usd_h"],
+            "net_per_capital_h": best["net_per_capital_h"],
+            "capital_usd": best["capital_usd"], "reason": reason,
+            "ranked": scored, "label": SLOT_LABEL}
+
+
+def slot_recommendation(rows: Sequence[Mapping[str, Any]], capital_usd: float,
+                        per_market_cap_usd: float,
+                        incumbent: Optional[str] = None) -> Optional[dict]:
+    """Selector-path hook. None unless PMUS_REWARD_SLOT_ALLOCATOR=1 (DEFAULT
+    OFF). Applies the same eligibility gates as ``rank`` and then
+    ``allocate_single_slot``; a market already holding residual is kept
+    whatever its eligibility."""
+    if not slot_allocator_enabled():
+        return None
+    cands = [r for r in rows or []
+             if eligibility(r)["eligible"]
+             or (_f(r.get("residual_shares")) or 0.0) > 1e-9]
+    return allocate_single_slot(cands, capital_usd, per_market_cap_usd,
+                                incumbent=incumbent)
