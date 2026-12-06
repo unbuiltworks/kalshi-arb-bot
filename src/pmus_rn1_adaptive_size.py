@@ -358,6 +358,54 @@ def act_plans(admitted: Iterable, min_qty: Any = 1, max_plans: int = 256
     return out[:max(0, int(max_plans))]
 
 
+
+def act_fractional_plans(admitted: Iterable, min_qty: Any, step: Any,
+                         max_plans: int = 256) -> list:
+    """Bounded whole-level subsets of a fractional admitted plan.
+
+    Preserve each exact quantity; never truncate sub-contract orders to
+    integers. HOLD is evaluated by choose_plan, as for act_plans. Reject
+    unsupported input rather than silently dropping levels. Fractional
+    resizing is intentionally left to the payoff engine.
+    """
+    from itertools import combinations
+    adm = tuple((s, D(str(p)), D(str(q))) for s, p, q in admitted)
+    if len(adm) > 8 or not act_fractional_valid(adm, adm, min_qty, step):
+        raise ValueError("invalid fractional admitted plan")
+    out = [pl for n in range(len(adm), 0, -1)
+           for pl in combinations(adm, n)]
+    out.sort(key=lambda pl: -sum(q for _s, _p, q in pl))
+    if len(out) > max_plans:
+        raise ValueError("fractional plan budget exceeded")
+    return out
+
+
+def act_fractional_valid(plan: Iterable, admitted: Iterable, min_qty: Any,
+                         step: Any) -> bool:
+    """Only exact, distinct admitted levels may survive this bridge."""
+    try:
+        mq, st = D(str(min_qty)), D(str(step))
+        if not mq.is_finite() or not st.is_finite() or mq <= 0 or st <= 0:
+            return False
+        adm = {}
+        for s, p, q in admitted:
+            p, q = D(str(p)), D(str(q))
+            k = (s, p)
+            if (s not in ("YES", "NO") or not p.is_finite() or
+                    not q.is_finite() or not D(0) < p < D(1) or
+                    q < mq or q % st != 0 or k in adm):
+                return False
+            adm[k] = q
+        seen = set()
+        for s, p, q in plan:
+            k, q = (s, D(str(p))), D(str(q))
+            if k in seen or k not in adm or q != adm[k]:
+                return False
+            seen.add(k)
+        return True
+    except (ArithmeticError, ValueError, TypeError):
+        return False
+
 def act_evaluate(plan: Iterable, ctx: dict) -> tuple:
     """(trading, reward, cost) in USD for one sub-plan, for choose_plan.
 
