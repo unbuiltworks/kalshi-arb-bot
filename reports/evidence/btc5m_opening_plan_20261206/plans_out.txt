@@ -1,0 +1,31 @@
+== JOINT OPENING OUTCOMES, training windows (49), CLS 20 seeds; FAV/DOG = the side that was the favourite at the first armed STEP
+  LIVE       S0 n=27 | EV/window -0.00051 = sum P x V: NONE 0.01 x +0.0000, FAV_ONLY 0.33 x -0.0044, DOG_ONLY 0.27 x -0.0019, BOTH 0.38 x +0.0038
+  LIVE       S1 n=16 | EV/window -0.00182 = sum P x V: NONE 0.01 x +0.0000, FAV_ONLY 0.41 x -0.0023, DOG_ONLY 0.28 x -0.0023, BOTH 0.30 x -0.0008
+  LIVE       S2 n= 6 | EV/window -0.00190 = sum P x V: NONE 0.17 x +0.0000, FAV_ONLY 0.21 x +0.0019, DOG_ONLY 0.33 x -0.0038, BOTH 0.29 x -0.0037
+  X2         S0 n=27 | EV/window -0.00015 = sum P x V: NONE 0.01 x +0.0000, FAV_ONLY 0.34 x -0.0075, DOG_ONLY 0.27 x +0.0010, BOTH 0.38 x +0.0054
+  X2         S1 n=16 | EV/window -0.00291 = sum P x V: NONE 0.01 x +0.0000, FAV_ONLY 0.41 x -0.0066, DOG_ONLY 0.29 x -0.0017, BOTH 0.29 x +0.0011
+  X2         S2 n= 6 | EV/window -0.00180 = sum P x V: NONE 0.17 x +0.0000, FAV_ONLY 0.21 x +0.0041, DOG_ONLY 0.33 x -0.0074, BOTH 0.29 x -0.0008
+  BELOW1     S0 n=27 | EV/window -0.00003 = sum P x V: NONE 0.02 x +0.0000, FAV_ONLY 0.38 x -0.0039, DOG_ONLY 0.24 x -0.0021, BOTH 0.36 x +0.0055
+  BELOW1     S1 n=16 | EV/window -0.00178 = sum P x V: NONE 0.03 x +0.0000, FAV_ONLY 0.41 x -0.0020, DOG_ONLY 0.23 x -0.0083, BOTH 0.34 x +0.0028
+  BELOW1     S2 n= 6 | EV/window -0.00093 = sum P x V: NONE 0.17 x +0.0000, FAV_ONLY 0.21 x +0.0030, DOG_ONLY 0.32 x -0.0051, BOTH 0.31 x +0.0002
+  BELOW2     S0 n=27 | EV/window +0.00098 = sum P x V: NONE 0.02 x +0.0000, FAV_ONLY 0.32 x -0.0035, DOG_ONLY 0.26 x -0.0001, BOTH 0.41 x +0.0052
+  BELOW2     S1 n=16 | EV/window -0.00145 = sum P x V: NONE 0.03 x +0.0000, FAV_ONLY 0.41 x -0.0025, DOG_ONLY 0.21 x -0.0082, BOTH 0.34 x +0.0039
+  BELOW2     S2 n= 6 | EV/window +0.00062 = sum P x V: NONE 0.17 x +0.0000, FAV_ONLY 0.05 x +0.0079, DOG_ONLY 0.33 x -0.0012, BOTH 0.45 x +0.0014
+  BELOW2_X2  S0 n=27 | EV/window +0.00300 = sum P x V: NONE 0.02 x +0.0000, FAV_ONLY 0.36 x -0.0040, DOG_ONLY 0.26 x +0.0014, BOTH 0.36 x +0.0111
+  BELOW2_X2  S1 n=16 | EV/window -0.00161 = sum P x V: NONE 0.03 x +0.0000, FAV_ONLY 0.43 x -0.0056, DOG_ONLY 0.22 x -0.0112, BOTH 0.32 x +0.0103
+  BELOW2_X2  S2 n= 6 | EV/window +0.00026 = sum P x V: NONE 0.17 x +0.0000, FAV_ONLY 0.14 x +0.0070, DOG_ONLY 0.39 x -0.0043, BOTH 0.30 x +0.0032
+== RULE (fitted on training): {'S0': 'BELOW2_X2', 'S1': 'HOLD', 'S2': 'BELOW2'}
+== EVALUATION (rule vs LIVE, CLS, paired by window, window-clustered bootstrap)
+  TRAIN (in-sample)      n= 49 | net/window +0.00173 vs LIVE -0.00110, d +0.00283 [-0.00011, +0.00556] | net/$ +1.34c vs -0.79c (d CI -0.15, +4.43) | capital/window 0.1291 vs 0.1390 (93%) | matched +0.0058/+0.0050 resid -0.0041/-0.0061
+  TEST (out of time)     n= 73 | net/window +0.00112 vs LIVE -0.00175, d +0.00287 [+0.00126, +0.00434] | net/$ +0.71c vs -1.11c (d CI +0.82, +2.78) | capital/window 0.1573 vs 0.1581 (100%) | matched +0.0077/+0.0054 resid -0.0065/-0.0072
+  TEST S97 second half   n= 49 | net/window +0.00215 vs LIVE -0.00119, d +0.00334 [+0.00144, +0.00507] | net/$ +1.34c vs -0.74c (d CI +0.86, +3.24) | capital/window 0.1608 vs 0.1602 (100%) | matched +0.0082/+0.0055 resid -0.0060/-0.0067
+  TEST NAVD24 (latest)   n= 24 | net/window -0.00099 vs LIVE -0.00290, d +0.00191 [-0.00090, +0.00453] | net/$ -0.66c vs -1.89c (d CI -0.64, +3.01) | capital/window 0.1503 vs 0.1537 (98%) | matched +0.0066/+0.0053 resid -0.0076/-0.0082
+== every plan on TEST (fixed, no state)
+  plan HOLD              n= 73 | net/window +0.00000 vs LIVE -0.00175, d +0.00175 [+nan, +nan] | net/$ +0.00c vs -1.11c (d CI +nan, +nan) | capital/window 0.0000 vs 0.1581 (0%) | matched +0.0000/+0.0054 resid +0.0000/-0.0072
+  plan LIVE              n= 73 | net/window -0.00175 vs LIVE -0.00175, d +0.00000 [+nan, +nan] | net/$ -1.11c vs -1.11c (d CI +nan, +nan) | capital/window 0.1581 vs 0.1581 (100%) | matched +0.0054/+0.0054 resid -0.0072/-0.0072
+  plan X2                n= 73 | net/window -0.00269 vs LIVE -0.00175, d -0.00094 [+nan, +nan] | net/$ -1.20c vs -1.11c (d CI +nan, +nan) | capital/window 0.2242 vs 0.1581 (142%) | matched +0.0079/+0.0054 resid -0.0106/-0.0072
+  plan BELOW1            n= 73 | net/window -0.00157 vs LIVE -0.00175, d +0.00018 [+nan, +nan] | net/$ -1.00c vs -1.11c (d CI +nan, +nan) | capital/window 0.1576 vs 0.1581 (100%) | matched +0.0058/+0.0054 resid -0.0074/-0.0072
+  plan BELOW2            n= 73 | net/window -0.00072 vs LIVE -0.00175, d +0.00103 [+nan, +nan] | net/$ -0.47c vs -1.11c (d CI +nan, +nan) | capital/window 0.1521 vs 0.1581 (96%) | matched +0.0063/+0.0054 resid -0.0070/-0.0072
+  plan BELOW2_X2         n= 73 | net/window +0.00115 vs LIVE -0.00175, d +0.00290 [+nan, +nan] | net/$ +0.54c vs -1.11c (d CI +nan, +nan) | capital/window 0.2145 vs 0.1581 (136%) | matched +0.0100/+0.0054 resid -0.0088/-0.0072
+== equal-volume control (rule plan mix assigned at random to test windows, 200 draws): rule beats 76.0%
+== plan chosen on test windows: {'BELOW2': 4, 'HOLD': 20, 'BELOW2_X2': 49}
