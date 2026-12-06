@@ -373,3 +373,99 @@ def test_active_same_price_valid_remainder_keeps_queue(bb, monkeypatch):
     got = e._payoff_retain(SLUG, mk, dict(WIDE_YES), order, best,
                            {"YES": D("0.45")}, D("0.01"))
     assert got["keep"] is True
+
+
+def test_fractional_brain_plan_keeps_exact_levels_and_hold():
+    from src import pmus_rn1_adaptive_size as AS
+    a = [("YES", D("0.44"), D("0.2")),
+         ("NO", D("0.51"), D("0.13"))]
+    plans = AS.act_fractional_plans(a, "0.01", "0.01")
+    assert len(plans) == 3
+    assert tuple(a) in plans and (a[1],) in plans
+    assert AS.act_fractional_valid([], a, "0.01", "0.01")
+    assert not AS.act_fractional_valid(
+        [("YES", D("0.44"), D("0.1"))], a, "0.01", "0.01")
+    assert not AS.act_fractional_valid(
+        [("YES", D("0.43"), D("0.2"))], a, "0.01", "0.01")
+    assert not AS.act_fractional_valid([a[0], a[0]], a, "0.01", "0.01")
+
+
+def test_payoff_brain_bridge_uses_existing_plan_and_counts_pending(
+        bb, monkeypatch):
+    e, v, box = bb
+    mk = e.b.m(SLUG)
+    want = {"YES": {"px": D("0.44"), "qty": D("0.2")},
+            "NO": {"px": D("0.51"), "qty": D("0.13")}}
+    pending = [{"id": "resting", "side": "YES", "px": "0.42",
+                "qty": "0.07", "action": "BUY"},
+               {"id": None, "side": "NO", "px": "0.50",
+                "qty": "0.04", "action": "BUY"}]
+    monkeypatch.setattr(e, "_payoff_whole_orders", lambda *a: pending)
+    monkeypatch.setattr(e, "rn1_campaign_exposure",
+                        lambda **k: {"spend": D(0), "unmatched": D(0)})
+    monkeypatch.setattr(M, "l5_act", lambda scope: scope == "plan")
+
+    def choose(slug, mk_, spec, tick, now, prob, touch, base,
+               other_x, admitted, fractional_step):
+        assert fractional_step == M.BB_QTY_STEP
+        assert base == [("YES", D("0.42"), D("0.07"), False),
+                        ("NO", D("0.50"), D("0.04"), False)]
+        assert admitted == [("YES", D("0.44"), D("0.2")),
+                            ("NO", D("0.51"), D("0.13"))]
+        return {"plan": [admitted[0]], "why": "sub_plan",
+                "reward_in_choice": True}
+
+    monkeypatch.setattr(e, "l5_brain_act", choose)
+    args = (SLUG, mk, {"min_qty": "0.01"}, D("0.01"), 100,
+            dict(WIDE_YES), {"YES": D("0.44"), "NO": D("0.51")},
+            want, None, set())
+    filtered, lad, forecast = e._payoff_brain_plan(*args)
+    assert filtered["YES"] == want["YES"] and filtered["NO"] is None
+    assert want["NO"] is not None
+    assert forecast["executed"] and forecast["reward_in_choice"]
+    monkeypatch.setattr(M, "l5_act", lambda scope: False)
+    filtered, lad, forecast = e._payoff_brain_plan(*args)
+    assert filtered == want and not forecast["executed"]
+
+
+def test_payoff_brain_bridge_invalid_choice_cannot_expand(bb, monkeypatch):
+    e, v, box = bb
+    mk = e.b.m(SLUG)
+    want = {"YES": {"px": D("0.44"), "qty": D("0.2")}, "NO": None}
+    monkeypatch.setattr(e, "_payoff_whole_orders", lambda *a: [])
+    monkeypatch.setattr(e, "rn1_campaign_exposure",
+                        lambda **k: {"spend": D(0), "unmatched": D(0)})
+    monkeypatch.setattr(M, "l5_act", lambda scope: True)
+    monkeypatch.setattr(e, "l5_brain_act", lambda *a, **k: {
+        "plan": [("YES", D("0.44"), D("0.21"))]})
+    filtered, lad, forecast = e._payoff_brain_plan(
+        SLUG, mk, {"min_qty": "0.01"}, D("0.01"), 100,
+        dict(WIDE_YES), {"YES": D("0.44"), "NO": D("0.51")},
+        want, None, set())
+    assert filtered == want and forecast is None
+
+
+def test_payoff_brain_bridge_whole_ladder_subplan(bb, monkeypatch):
+    e, v, box = bb
+    mk = e.b.m(SLUG)
+    want = {"YES": None, "NO": {"px": D("0.51"), "qty": D("0.13")}}
+    lad = {"side": "YES", "add": [(D("0.44"), D("0.2")),
+                                 (D("0.43"), D("0.2"))]}
+    monkeypatch.setattr(e, "_payoff_whole_orders", lambda *a: [])
+    monkeypatch.setattr(e, "rn1_campaign_exposure",
+                        lambda **k: {"spend": D(0), "unmatched": D(0)})
+    monkeypatch.setattr(M, "l5_act", lambda scope: True)
+
+    def choose(*args, **kw):
+        admitted = args[-1]
+        assert len(admitted) == 3
+        return {"plan": [admitted[-1]], "why": "sub_plan"}
+
+    monkeypatch.setattr(e, "l5_brain_act", choose)
+    filtered, next_lad, forecast = e._payoff_brain_plan(
+        SLUG, mk, {"min_qty": "0.01"}, D("0.01"), 100,
+        dict(WIDE_YES), {"YES": D("0.44"), "NO": D("0.51")},
+        want, lad, set())
+    assert filtered["NO"] is None
+    assert next_lad["add"] == [lad["add"][-1]]
+    assert len(lad["add"]) == 2 and forecast["executed"]
