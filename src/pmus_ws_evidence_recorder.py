@@ -69,6 +69,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 import time
 import uuid
 from datetime import datetime, timezone
@@ -134,14 +135,66 @@ def rollover_period_s() -> float:
     return v if v > 0 else 0.0
 
 
+#: ADDITIONAL fixed-period series forced the same way, OFF BY DEFAULT.
+#: "prefix:period[,prefix:period...]", e.g. "cpc-btc-updown-5m-:300". Each
+#: entry adds its live window plus the next one(s) to the forced/protected
+#: slugs and resubscribes at its own boundaries. Unset, empty or malformed
+#: entries add nothing, so the recorder behaves exactly as before. Bounded to
+#: ROLLOVER_EXTRA_MAX entries so a bad value cannot claim many seats.
+ROLLOVER_EXTRA_ENV = "PMUS_WS_ROLLOVER_EXTRA"
+ROLLOVER_EXTRA_MAX = 4
+_EXTRA_PREFIX_RE = re.compile(r"^[a-z0-9][a-z0-9-]*-$")
+
+
+def rollover_extra() -> list:
+    """[(prefix, period_s)] from PMUS_WS_ROLLOVER_EXTRA; [] when unset/bad."""
+    out = []
+    raw = str(os.getenv(ROLLOVER_EXTRA_ENV, "") or "")
+    for item in raw.split(","):
+        item = item.strip()
+        if not item or ":" not in item:
+            continue
+        prefix, _, per = item.rpartition(":")
+        prefix = prefix.strip()
+        try:
+            period = float(per.strip())
+        except ValueError:
+            continue
+        # whole-minute periods between 1 min and 1 day only
+        if not _EXTRA_PREFIX_RE.match(prefix) or not (60 <= period <= 86400) \
+                or period % 60:
+            continue
+        if (prefix, period) not in out:
+            out.append((prefix, period))
+        if len(out) >= ROLLOVER_EXTRA_MAX:
+            break
+    return out
+
+
 def next_window_boundary(now: Optional[float] = None,
                          period_s: Optional[float] = None) -> Optional[float]:
-    """The next wall-clock instant a window opens, or None when off."""
+    """The next wall-clock instant a window opens, or None when off.
+
+    With period_s None, the earliest boundary of the main rollover series and
+    any PMUS_WS_ROLLOVER_EXTRA series."""
     period = rollover_period_s() if period_s is None else period_s
-    if not period:
+    periods = [period] if period else []
+    if period_s is None:
+        periods += [p for _, p in rollover_extra()]
+    if not periods:
         return None
     now = time.time() if now is None else now
-    return (int(now // period) + 1) * period
+    return min((int(now // p) + 1) * p for p in periods)
+
+
+def _window_slugs(prefix: str, period: float, now: float, ahead: int) -> list:
+    start = int(now // period) * period
+    out = []
+    for i in range(0, max(1, ahead + 1)):
+        t = datetime.fromtimestamp(start + i * period, timezone.utc)
+        out.append("%s%s-%02d%02dz" % (prefix, t.strftime("%Y-%m-%d"),
+                                       t.hour, t.minute))
+    return out
 
 
 def rolling_window_slugs(now: Optional[float] = None,
@@ -155,15 +208,14 @@ def rolling_window_slugs(now: Optional[float] = None,
     """
     prefix = str(os.getenv(ROLLOVER_SLUG_ENV, "") or "").strip()
     period = rollover_period_s() if period_s is None else period_s
-    if not prefix or not period:
-        return []
     now = time.time() if now is None else now
-    start = int(now // period) * period
-    out = []
-    for i in range(0, max(1, ahead + 1)):
-        t = datetime.fromtimestamp(start + i * period, timezone.utc)
-        out.append("%s%s-%02d%02dz" % (prefix, t.strftime("%Y-%m-%d"),
-                                       t.hour, t.minute))
+    out = _window_slugs(prefix, period, now, ahead) if prefix and period else []
+    if period_s is None:
+        # PMUS_WS_ROLLOVER_EXTRA series (off unless configured)
+        for xprefix, xperiod in rollover_extra():
+            for slug in _window_slugs(xprefix, xperiod, now, ahead):
+                if slug not in out:
+                    out.append(slug)
     return out
 PLANNER_ENV = "PMUS_WS_PLANNER"            # "priority" (default) | "rotation"
 
