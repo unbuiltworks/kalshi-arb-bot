@@ -221,9 +221,10 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
 
     def judge(kind, s, px, q, pf, edge_ps, fee_ps):
         ex = [(s, px + fee_ps, q)]
-        w1 = worst_over_fills(inv, wk, ex)
-        # unfilled branch: the order may not fill; the worst is min of both
-        w1 = min(w1, w0) if kind == "MAKER" else w1
+        # Separate execution-conditioned growth from the unconditional risk
+        # floor. Maker orders and IOC takers can both miss or partially fill.
+        w_filled = worst_over_fills(inv, wk, ex)
+        w1 = min(w_filled, w0)
         o = _other(s)
         # Split at the current deficit. A single buy can both complete
         # existing inventory and open new excess on the opposite side.
@@ -262,7 +263,10 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
              "fill_prob": str(pf), "edge_per_share": str(edge_ps),
              "reward_per_share": str(rew[s]), "fee_per_share": str(fee_ps),
              "ev": ev, "worst_after": w1,
-             "lock_growing": bool(w1 > w0 and w1 >= ZERO),
+             "worst_if_filled": w_filled,
+             # This is a conditional opportunity, not locked-in profit yet.
+             "lock_growing": bool(w_filled > w0 and w_filled >= ZERO),
+             "floor_preserved_if_no_fill_or_fill": bool(w1 >= w0),
              "value": {
                  "ev_trading": str(ev_trade), "ev_reward": str(ev_rew),
                  "completed_qty": str(completed_qty),
@@ -381,6 +385,8 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
 
     def show(c):
         d = {k: v for k, v in c.items() if not k.startswith("_")}
+        if "worst_if_filled" in d:
+            d["worst_if_filled"] = str(d["worst_if_filled"])
         return dict(d, ev=str(c["ev"]), worst_after=str(c["worst_after"]))
     best = ranked[0] if ranked and ranked[0]["ev"] > ev_hold else None
     out["best"] = show(best) if best else {"kind": "HOLD", "ev": "0"}
@@ -403,8 +409,10 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
         out["best"] = dict(show(bg), chosen_for="RISK_AT_NON_NEGATIVE_EV"
                            if bg["ev"] >= 0 else "RISK_WITHIN_EV_TOLERANCE")
     out["top"] = [show(c) for c in ranked[:top]]
-    lg = [c for c in feas if c["lock_growing"]]
-    out["lock_growing"] = (show(max(lg, key=lambda c: (c["worst_after"],
+    # Conditional growth is not an EV recommendation; a negative EV
+    # candidate can still appear here. Never rank unsupported reductions.
+    lg = [c for c in feas if c["kind"] != "REDUCE" and c["lock_growing"]]
+    out["lock_growing"] = (show(max(lg, key=lambda c: (c["worst_if_filled"],
                                                         c["ev"])))
                            if lg else None)
     return out
