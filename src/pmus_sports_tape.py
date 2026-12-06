@@ -178,6 +178,13 @@ class Tape:
             self.errors += 1
         return out
 
+    def research(self, payload: Mapping[str, Any]) -> None:
+        """Paired market observations use only the ordinary book budget.
+        Never consume the reserved execution-event allowance.
+        """
+        now = self.clock()
+        self._write({"k": "xv_sync", "t": round(now, 3), **payload}, now)
+
     def event(self, kind: str, payload: Mapping[str, Any]) -> None:
         if kind not in EVENT_KINDS:
             return
