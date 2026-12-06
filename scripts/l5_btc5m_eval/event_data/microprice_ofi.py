@@ -289,7 +289,7 @@ def eval_markout(att, test_from):
     out = dict(n_train=len(tr), n_test=len(te))
     if len(tr) < 30 or len(te) < 30:
         return dict(out, note='too few fills')
-    for col in ('sig_micro', 'sig_ofi'):
+    for col in [c for c in ('sig_micro', 'sig_ofi') if c in f]:
         q = np.nanquantile(tr[col], [1 / 3, 2 / 3])
         lo, mid_, hi = te[te[col] <= q[0]], te[(te[col] > q[0]) & (te[col] <= q[1])], te[te[col] > q[1]]
         out[col] = dict(corr_test=float(np.corrcoef(te[col], te.mk)[0, 1]) if te[col].std() > 0 else None,
