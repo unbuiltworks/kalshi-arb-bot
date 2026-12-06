@@ -1,0 +1,58 @@
+{
+ "cut": 0.8527956718798222,
+ "unavailable": {},
+ "cells": {
+  "all_logged": {
+   "attempts": 1365,
+   "windows": 129,
+   "would_block": 587,
+   "block_share": 0.43003663003663006,
+   "notional_share_blocked": 0.42880167971319416,
+   "filled_attempts": 585,
+   "filled_would_block": 223,
+   "filled_usd_share_blocked": 0.3698825093753571,
+   "windows_with_a_block": 110,
+   "unavailable": 0,
+   "p_median": 0.9000233389272083
+  },
+  "current_build": {
+   "attempts": 963,
+   "windows": 101,
+   "would_block": 312,
+   "block_share": 0.32398753894080995,
+   "notional_share_blocked": 0.27502474656108133,
+   "filled_attempts": 452,
+   "filled_would_block": 132,
+   "filled_usd_share_blocked": 0.2552563577570991,
+   "windows_with_a_block": 82,
+   "unavailable": 0,
+   "p_median": 0.9381967590083764
+  },
+  "current_train": {
+   "attempts": 661,
+   "windows": 65,
+   "would_block": 230,
+   "block_share": 0.34795763993948564,
+   "notional_share_blocked": 0.3036771517177494,
+   "filled_attempts": 316,
+   "filled_would_block": 101,
+   "filled_usd_share_blocked": 0.28662485236020036,
+   "windows_with_a_block": 59,
+   "unavailable": 0,
+   "p_median": 0.9291061665755194
+  },
+  "current_test": {
+   "attempts": 302,
+   "windows": 36,
+   "would_block": 82,
+   "block_share": 0.271523178807947,
+   "notional_share_blocked": 0.2146960927727957,
+   "filled_attempts": 136,
+   "filled_would_block": 31,
+   "filled_usd_share_blocked": 0.1843135448809469,
+   "windows_with_a_block": 23,
+   "unavailable": 0,
+   "p_median": 0.9543118915332025
+  }
+ }
+}

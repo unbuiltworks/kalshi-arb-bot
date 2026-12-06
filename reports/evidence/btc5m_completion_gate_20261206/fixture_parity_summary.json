@@ -1,0 +1,8 @@
+{
+ "states": 379,
+ "max_abs_p_diff": 0.01314811720234399,
+ "mean_abs_p_diff": 0.00012915054048104224,
+ "p99_abs_p_diff": 0.0037640059123804615,
+ "decision_flips_vs_research": 0,
+ "cut_check": 0.8527956718798222
+}

@@ -1,0 +1,17 @@
+1 passed in 31.18s
+1 passed in 29.04s
+1 passed in 28.02s
+1 passed in 28.32s
+1 passed in 28.40s
+1 passed in 31.68s
+1 passed in 33.08s
+== EXECUTOR BYTE PARITY (11000 steps; submissions, cancels and the full step report, gate key removed)
+  base_unset vs base_unset2 n=11000 differing=0 gate-key-steps=0 IDENTICAL
+  base_unset vs rc_unset    n=11000 differing=0 gate-key-steps=0 IDENTICAL
+  base_unset vs rc_bad      n=11000 differing=0 gate-key-steps=0 IDENTICAL
+  base_unset vs rc_shadow   n=11000 differing=0 gate-key-steps=11000 IDENTICAL
+  base_unset vs rc_altC     n=11000 differing=0 gate-key-steps=11000 IDENTICAL
+== SHADOW: EXTEND candidates 2531, would BLOCK 408 (16.1%), ALLOW 2123, UNAVAILABLE 0
+== ARM T (ON) invariants: {'blocked': 1527, 'blocked_count_field': 1527, 'cand': 4151, 'sent': 4794, 'steps': 11000, 'steps_with_block': 1484, 'unavailable': 0}
+  violations: 0 CLEAN
+  submissions per window: OFF 22.28, ON(T) 23.97 (simulated venue, seeded fills; descriptive only)

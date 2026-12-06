@@ -1,0 +1,25 @@
+== CURRENT BUILD post-only orders 1594 in 98 windows; rejected 486 (30.5%)
+
+  ALL: orders 1594, rejected 486 (30.5%); causes {'BOOK_MOVED_SEEN': 407, 'UNOBSERVED_MOVE': 55, 'AUTH_BOOK_STALE': 24}
+    after the reject, own-price side mid +30 s minus our price: -2.1c [-3.3,-0.8] n 486
+    controller next same-side placement: median 4.0 ticks lower
+    re-quote one tick behind (MODELED, no queue): filled 77%; settled/contract -7.2c [-11.7,-2.5] n 372; +30 s markout -6.4c [-7.8,-5.0] n 372
+    reference, accepted orders that filled: settled/contract -0.5c [-1.8,+0.8] n 782
+
+  OPEN: orders 309, rejected 110 (35.6%); causes {'BOOK_MOVED_SEEN': 93, 'UNOBSERVED_MOVE': 12, 'AUTH_BOOK_STALE': 5}
+    after the reject, own-price side mid +30 s minus our price: -2.7c [-4.6,-0.7] n 110
+    controller next same-side placement: median 3.0 ticks lower
+    re-quote one tick behind (MODELED, no queue): filled 77%; settled/contract -6.8c [-16.4,+2.5] n 85; +30 s markout -5.5c [-8.4,-2.6] n 85
+    reference, accepted orders that filled: settled/contract -1.4c [-6.8,+3.9] n 134
+
+  EXTEND: orders 880, rejected 324 (36.8%); causes {'BOOK_MOVED_SEEN': 269, 'UNOBSERVED_MOVE': 37, 'AUTH_BOOK_STALE': 18}
+    after the reject, own-price side mid +30 s minus our price: -1.4c [-2.8,+0.1] n 324
+    controller next same-side placement: median 5.0 ticks lower
+    re-quote one tick behind (MODELED, no queue): filled 75%; settled/contract -6.6c [-11.7,-1.7] n 243; +30 s markout -6.0c [-7.8,-4.2] n 243
+    reference, accepted orders that filled: settled/contract +0.5c [-4.1,+4.6] n 412
+
+  COMPLETE: orders 405, rejected 52 (12.8%); causes {'BOOK_MOVED_SEEN': 45, 'UNOBSERVED_MOVE': 6, 'AUTH_BOOK_STALE': 1}
+    after the reject, own-price side mid +30 s minus our price: -5.4c [-10.9,+0.1] n 52
+    controller next same-side placement: median 2.5 ticks lower
+    re-quote one tick behind (MODELED, no queue): filled 85%; settled/contract -11.1c [-28.9,+7.6] n 44; +30 s markout -10.5c [-15.8,-5.2] n 44
+    reference, accepted orders that filled: settled/contract -1.7c [-8.6,+5.9] n 236

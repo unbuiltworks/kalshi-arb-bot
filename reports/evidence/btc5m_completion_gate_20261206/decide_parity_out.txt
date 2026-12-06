@@ -1,0 +1,7 @@
+== decide() BYTE PARITY: scripts/l5_btc5m_eval/open_offset/parity.py, config R2, the 12,000 replayed + 12,000 flattened states
+   (states.json of the release parity check), full decide() output as canonical JSON
+  base dd840d06c R2 vs gate tree l5-btc5m-completion-gate R2: n=24000 differing=0 IDENTICAL
+  sha256 of both outputs: 5abf85f5320cf6868237e434363ba4b014d75e484a6f1a1dc09384144802a806
+  (git diff dd840d06c..gate -- src/l5_btc5m_controller.py: 0 lines; the gate lives in the executor only.
+   dd840d06c with the open-offset option unset == release 8f2cbe6f6 R2 on the same 24,000 states:
+   reports/evidence/btc5m_open_offset_20261206/parity_compare_out.txt)

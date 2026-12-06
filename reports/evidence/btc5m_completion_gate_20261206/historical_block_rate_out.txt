@@ -1,0 +1,5 @@
+== historical EXTEND placements (lifelines attempt table), frozen gate, DESCRIPTIVE ONLY
+  all_logged     attempts 1365 (w 129) would BLOCK  587 = 43.0% (notional 42.9%); filled 585 of which BLOCK 223 (filled $ 37.0%); windows with >=1 block 110; unavailable 0; median P 0.900
+  current_build  attempts  963 (w 101) would BLOCK  312 = 32.4% (notional 27.5%); filled 452 of which BLOCK 132 (filled $ 25.5%); windows with >=1 block 82; unavailable 0; median P 0.938
+  current_train  attempts  661 (w  65) would BLOCK  230 = 34.8% (notional 30.4%); filled 316 of which BLOCK 101 (filled $ 28.7%); windows with >=1 block 59; unavailable 0; median P 0.929
+  current_test   attempts  302 (w  36) would BLOCK   82 = 27.2% (notional 21.5%); filled 136 of which BLOCK 31 (filled $ 18.4%); windows with >=1 block 23; unavailable 0; median P 0.954
