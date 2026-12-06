@@ -2778,6 +2778,9 @@ L5_PAYOFF = os.getenv("PMUS_L5_PAYOFF", "0").strip() == "1"
 # legacy_refusal=...), never silently overridden for any limit: the pair
 # cap, campaign caps, price band, pauses and final_gate all still apply.
 L5_PAYOFF_ACTIVE = os.getenv("PMUS_L5_PAYOFF_ACTIVE", "0").strip() == "1"
+# Explicit opt-in: route payoff-sized fractional bids through the existing
+# reward/markout/inventory brain, with no new order or network path.
+L5_PAYOFF_BRAIN = os.getenv("PMUS_L5_PAYOFF_BRAIN", "0").strip() == "1"
 # PMUS_L5_PAYOFF_ACTIVE_SIDES: "all" (default) or "legacy" -- generate
 # only on the favourite side or a side pairing held inventory (the legacy
 # side selection; the payoff still sets price, size and repricing). The
@@ -17519,7 +17522,8 @@ class Engine:
     def l5_brain_act(self, slug: str, mk: Dict[str, Any], spec: Mapping,
                      tick: D, now: float, prob: Any,
                      touch: Mapping[str, D], base: list,
-                     other_x: Mapping[str, Any], admitted: list
+                     other_x: Mapping[str, Any], admitted: list,
+                     fractional_step: Any = None
                      ) -> Dict[str, Any]:
         """PMUS_L5_BRAIN_ACT: choose a SUB-PLAN of `admitted` (see
         L5_BRAIN_ACT). Returns {"plan", "why", ...}; on any doubt or error
@@ -17704,7 +17708,9 @@ class Engine:
             if sw["rate_h"] > 0:
                 ctx["sweep"] = sweep
             mq = spec.get("min_qty", 1)
-            dec = AS.choose_plan(AS.act_plans(cand, mq),
+            plans = AS.act_plans(cand, mq) if fractional_step is None \
+                else AS.act_fractional_plans(cand, mq, fractional_step)
+            dec = AS.choose_plan(plans,
                                  lambda pl: AS.act_evaluate(pl, ctx), fits)
             _sc = L5_BRAIN_ACT_SCOPE
             # scope "plan" off: the admitted set stands (the choice is
@@ -17807,7 +17813,10 @@ class Engine:
                     "unpaired_value": {
                         k_: (str(v_) if isinstance(v_, D) else v_)
                         for k_, v_ in _uv.items()}}
-            if not AS.act_valid(plan, admitted, mq, BEST_BID_MAX_QTY):
+            valid = AS.act_valid(plan, admitted, mq, BEST_BID_MAX_QTY) \
+                if fractional_step is None else AS.act_fractional_valid(
+                    plan, admitted, mq, fractional_step)
+            if not valid:
                 bm["invalid"] += 1
                 out["why"] = "kept_admitted:invalid_plan_refused"
                 return out
@@ -19109,8 +19118,15 @@ class Engine:
                 join[side] = dict(join[side], ok=False, why="bb_price_band")
         if REWARD_LEDGER:
             self.reward_ledger_note(slug, mk, bbo, tick, now, join)
+        # Keep the fractional payoff path when the bridge is explicitly
+        # enabled. Other ladder/progressive/level configurations are intact.
+        payoff_bridge = bool(L5_PAYOFF_BRAIN and L5_PAYOFF and
+                             L5_PAYOFF_ACTIVE and _bb_simple() and
+                             l5_brain_on() and L5_BRAIN_ACT_LEVELS is None and
+                             not BEST_BID_PROGRESSIVE and
+                             BEST_BID_LEVELS == (0,))
         if BEST_BID_PROGRESSIVE or BEST_BID_LEVELS != (0,) or (
-                l5_act("plan") and l5_brain_on()):
+                l5_act("plan") and l5_brain_on() and not payoff_bridge):
             self._rn1_best_bid_ladder(slug, mk, spec, bbo, tick, new_block,
                                       account_block, now, pause, prob,
                                       safety, touch, cross)
@@ -19338,6 +19354,14 @@ class Engine:
                           "role": "extend" if mine > D(mk["pos"][other])
                           else "open"}
         self.rn1_campaign_caps(slug, mk, want, q, min_qty=spec["min_qty"])
+        payoff_forecast = None
+        if payoff_bridge and not (pause or new_block or account_block):
+            before_want = want
+            want, lad, payoff_forecast = self._payoff_brain_plan(
+                slug, mk, spec, tick, now, prob, touch, want, lad, pend)
+            for sd_ in ("YES", "NO"):
+                if before_want.get(sd_) is not None and want.get(sd_) is None:
+                    q["why_" + sd_] = "payoff_brain:hold_or_subplan"
         if CANDIDATE_LOG:
             from src import pmus_directional_alloc as _DAc
             for _s in ("YES", "NO"):
@@ -19436,6 +19460,8 @@ class Engine:
             return
         mk.pop("idle_since", None)
         mk.pop("pin_idle_logged", None)
+        payoff_did = self.l5_brain_next_id() if payoff_forecast else None
+        payoff_before = set(mk["orders"]) if payoff_did else None
         for side in ("YES", "NO"):
             tg = want.get(side)
             if tg is None:
@@ -19456,6 +19482,9 @@ class Engine:
             for px_, q_ in lad["add"]:       # top level first
                 self.place(slug, sd, px_, q_, "rn1_extend" if D(
                     mk["pos"][sd]) > D(mk["pos"][od]) else "rn1_open")
+        if payoff_did:
+            self.l5_brain_track(slug, mk, payoff_did, payoff_before,
+                                touch, tick, now, payoff_forecast)
 
     def _bb_acquisition(self, slug: str, mk: Dict[str, Any], prob: Any,
                         touch: Mapping[str, D], cross: Mapping[str, D],
@@ -20250,6 +20279,95 @@ class Engine:
             log("PAYOFF_ERROR", slug=slug, where="active", err=repr(exc)[:200])
             return {}
         return out
+
+    def _payoff_brain_plan(self, slug: str, mk: Dict[str, Any],
+                           spec: Mapping, tick: D, now: float, prob: Any,
+                           touch: Mapping[str, D], want: dict, lad: Any,
+                           pend: set) -> tuple:
+        """Join payoff candidate generation to the existing economic brain.
+
+        All resting/cancel-pending/reserved quantities are counted in
+        base. Only exact admitted fractional levels may be kept or dropped.
+        No repricing, resizing, extra orders, calls to a gateway, or safety
+        overrides. Invalid inputs/estimates leave legacy admission intact.
+        """
+        try:
+            from src import pmus_rn1_adaptive_size as AS
+            if prob is None:
+                return want, lad, None
+            admitted = [(s, D(str(t["px"])), D(str(t["qty"])))
+                        for s, t in want.items() if t is not None
+                        and s not in pend]
+            ladder_add = bool(lad and lad.get("add") and
+                              lad["side"] not in pend)
+            if ladder_add:
+                admitted += [(lad["side"], D(str(p)), D(str(q)))
+                             for p, q in lad["add"]]
+            mq = spec.get("min_qty", 1)
+            if not admitted or len(admitted) > 8 or not \
+                    AS.act_fractional_valid(admitted, admitted, mq,
+                                            BB_QTY_STEP):
+                return want, lad, None
+            base = []
+            for o in self._payoff_whole_orders(slug, mk):
+                # This bridge is BUY-only, like the fractional maker path.
+                # Do not pretend an unhandled SELL is a resting BUY.
+                if str(o.get("action") or "BUY").upper() != "BUY" or \
+                        o["side"] not in ("YES", "NO"):
+                    return want, lad, None
+                px, qty = D(str(o["px"])), D(str(o["qty"]))
+                if not px.is_finite() or not qty.is_finite() or \
+                        not D(0) < px < D(1) or qty < 0:
+                    return want, lad, None
+                if qty > 0:
+                    base.append((o["side"], px, qty, False))
+            other_x = self.rn1_campaign_exposure(exclude=slug)
+            act = self.l5_brain_act(slug, mk, spec, tick, now, prob, touch,
+                                    base, other_x, admitted,
+                                    fractional_step=BB_QTY_STEP)
+            proposed = act.get("plan")
+            if proposed is None or not AS.act_fractional_valid(
+                    proposed, admitted, mq, BB_QTY_STEP):
+                return want, lad, None
+            apply = bool(l5_act("plan") or l5_act("inventory"))
+            actual = list(proposed) if apply else list(admitted)
+            allowed = {(s, D(str(p))) for s, p, _q in actual}
+            next_want = dict(want)
+            next_lad = lad
+            if apply:
+                for s, t in want.items():
+                    if t is not None and (s, D(str(t["px"]))) not in allowed:
+                        next_want[s] = None
+                if ladder_add:
+                    next_lad = dict(lad, add=[
+                        (p, q) for p, q in lad["add"]
+                        if (lad["side"], D(str(p))) in allowed])
+            # Attribution describes actual selected levels, not a shadow
+            # choice that the engine did not use.
+            forecast = dict(act, executed=apply)
+            if act.get("per_level") is not None:
+                actual_qty = {(s, D(str(p))): q for s, p, q in actual}
+                forecast["per_level"] = [
+                    dict(row, sent_qty=str(actual_qty.get(
+                        (row["side"], D(str(row["px"]))), 0)))
+                    for row in act["per_level"]]
+            key = str((admitted, list(proposed), actual, apply,
+                       act.get("why")))
+            if mk.get("payoff_brain_logged") != key:
+                mk["payoff_brain_logged"] = key
+                log("PAYOFF_BRAIN_PLAN", slug=slug,
+                    admitted=[list(map(str, x)) for x in admitted],
+                    proposed=[list(map(str, x)) for x in proposed],
+                    selected=[list(map(str, x)) for x in actual],
+                    acting=apply, why=act.get("why"),
+                    net_lower=act.get("net_lower"),
+                    reward_in_choice=act.get("reward_in_choice", False),
+                    label="model estimates; not realized earnings")
+            return next_want, next_lad, forecast
+        except Exception as exc:                          # noqa: BLE001
+            log("PAYOFF_ERROR", slug=slug, where="brain_plan",
+                err=repr(exc)[:200])
+            return want, lad, None
 
     def _payoff_retain(self, slug: str, mk: Dict[str, Any], prob: Any,
                        o: Mapping, best: Any, touch: Mapping,
