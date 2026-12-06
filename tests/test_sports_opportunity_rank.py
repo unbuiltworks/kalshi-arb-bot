@@ -305,3 +305,88 @@ def test_net_rank_keeps_eligibility_gates_and_rejects_unknown_mode():
 def test_net_rank_zero_or_missing_capital_is_unknown_not_infinite():
     assert R.net_per_capital_hour(_row(**_econ(capital_usd=0.0))) is None
     assert R.net_per_capital_hour(_row(**_econ(capital_usd=None))) is None
+
+
+# ------------- DEFAULT-OFF reward-aware single-slot allocation (6 Dec 2026)
+def _cand(slug, **kw):
+    base = dict(_econ(capital_usd=2.0), slug=slug, q=1, family_pass=True,
+                reward_floor_cleared=True, residual_shares=0.0)
+    base.update(kw)
+    return base
+
+
+def test_slot_allocator_picks_highest_conservative_net_usd_h():
+    # a: 0.28 x 2.0 - 0.3 = +0.26 $/h on $4; b: 0.28 x 1.0 - 0.1 = +0.18 on $1
+    a = _cand("a", reward_expected_usd_h=2.0, adverse_selection_usd_h=0.3,
+              reward_lower_factor=0.28, capital_usd=4.0)
+    b = _cand("b", reward_expected_usd_h=1.0, adverse_selection_usd_h=0.1,
+              reward_lower_factor=0.28, capital_usd=1.0)
+    got = R.allocate_single_slot([b, a], capital_usd=10, per_market_cap_usd=7.5)
+    assert got["decision"] == "ALLOCATE" and got["slug"] == "a"
+    assert got["net_usd_h"] == pytest.approx(0.26)
+    assert got["net_per_capital_h"] == pytest.approx(0.065)
+    assert [r["slug"] for r in got["ranked"]] == ["a", "b"]
+
+
+def test_slot_allocator_respects_capital_and_per_market_cap():
+    big = _cand("big", reward_expected_usd_h=10.0, capital_usd=8.0)
+    small = _cand("small", reward_expected_usd_h=1.0, capital_usd=2.0)
+    got = R.allocate_single_slot([big, small], capital_usd=50,
+                                 per_market_cap_usd=7.5)
+    assert got["slug"] == "small"
+    got = R.allocate_single_slot([big, small], capital_usd=1.5,
+                                 per_market_cap_usd=7.5)
+    assert got["decision"] == "NO_SLOT"
+    assert "capital" in got["best_blocked"]["blocked_by"]
+
+
+def test_slot_allocator_requires_family_pass_and_positive_net():
+    unproven = _cand("u", reward_expected_usd_h=5.0, family_pass=False)
+    negative = _cand("n", reward_expected_usd_h=1.0,
+                     adverse_selection_usd_h=1.0)       # 0.56 - 1.0 < 0
+    unknown = _cand("x", adverse_selection_usd_h=None)
+    got = R.allocate_single_slot([unproven, negative, unknown], 10, 7.5)
+    assert got["decision"] == "NO_SLOT" and got["slug"] is None
+    reasons = {c["slug"]: c for c in [got["best_blocked"]]}
+    assert reasons["u"]["blocked_by"].startswith("family has not passed")
+
+
+def test_slot_allocator_reward_needs_floor_cleared():
+    c = _cand("f", reward_expected_usd_h=1.0, reward_floor_cleared=False)
+    got = R.allocate_single_slot([c], 10, 7.5)
+    assert got["decision"] == "NO_SLOT"
+    c["reward_floor_cleared"] = True
+    assert R.allocate_single_slot([c], 10, 7.5)["slug"] == "f"
+
+
+def test_slot_allocator_open_residual_keeps_the_slot():
+    held = _cand("held", adverse_selection_usd_h=5.0, residual_shares=3.0,
+                 family_pass=False)
+    better = _cand("better", reward_expected_usd_h=9.0)
+    got = R.allocate_single_slot([better, held], 10, 7.5)
+    assert got["decision"] == "KEEP_RESIDUAL" and got["slug"] == "held"
+
+
+def test_slot_allocator_incumbent_hysteresis():
+    inc = _cand("inc", reward_expected_usd_h=1.0)            # 0.56
+    ch = _cand("ch", reward_expected_usd_h=1.1)              # 0.616
+    got = R.allocate_single_slot([inc, ch], 10, 7.5, incumbent="inc",
+                                 switch_margin_usd_h=0.1)
+    assert got["slug"] == "inc" and "incumbent" in got["reason"]
+    got = R.allocate_single_slot([inc, ch], 10, 7.5, incumbent="inc",
+                                 switch_margin_usd_h=0.01)
+    assert got["slug"] == "ch"
+
+
+def test_slot_recommendation_is_off_by_default_and_keeps_gates(monkeypatch):
+    monkeypatch.delenv(R.SLOT_ALLOC_ENV, raising=False)
+    ok = _row(**_cand("aec-x-ok-2026-09-10", reward_expected_usd_h=1.0))
+    assert R.slot_recommendation([ok], 10, 7.5) is None
+    monkeypatch.setenv(R.SLOT_ALLOC_ENV, "1")
+    bad = _row(in_band_fraction=0.0,
+               **_cand("aec-x-oob-2026-09-10", reward_expected_usd_h=100.0))
+    got = R.slot_recommendation([bad, ok], 10, 7.5)
+    assert got["slug"] == "aec-x-ok-2026-09-10"
+    # flow ranking is untouched by the allocator
+    monkeypatch.delenv(R.NET_RANK_ENV, raising=False)
+    assert [r["slug"] for r in R.rank([ok])] == ["aec-x-ok-2026-09-10"]

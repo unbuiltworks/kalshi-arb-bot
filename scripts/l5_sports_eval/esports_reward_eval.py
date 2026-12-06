@@ -173,7 +173,7 @@ def load_trades(fns):
             continue
         T[s].append((t, px, q, d, b, a))
     for s in T:
-        T[s].sort()
+        T[s].sort(key=lambda x: (x[0], x[1], x[2]))
     return T
 
 
@@ -594,12 +594,18 @@ def eval_mode(out_dir, book_fns, settle_fn, trade_fns, capital_usd=25.0, cap_usd
             recs = []
             for s, sn in snaps.items():
                 r = simulate(s, sn, trades, progs, slate, settle, q, queue)
-                if r and r["op_h"] > 0 and r["paying_h"] > 0:
+                # the recorder subscribes only part of the slate: a market with no print in the
+                # trade tape over its sampled span is unrecorded (or wholly quiet) and is
+                # excluded, so zero fills are never read as zero adverse selection
+                if r and r["op_h"] > 0 and r["paying_h"] > 0 and any(
+                        r["t0"] - 60 <= x[0] <= r["t1"] + 60 for x in trades.get(s, ())):
                     recs.append(r)
             all_recs += recs
             fams = collections.defaultdict(list)
             for r in recs:
                 fams[r["family"]].append(r)
+                if r["period"] and r["period"][2] == "live":
+                    fams[r["family"] + " (live period)"].append(r)
             cell = {}
             for fm, R in sorted(fams.items()):
                 cell[fm] = {"f_0.28": evaluate(R, F_ESPORTS), "f_0.56": evaluate(R, F_GENERAL)}

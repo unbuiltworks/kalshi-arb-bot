@@ -113,13 +113,19 @@ def discover(out):
             ok = (per == "live" and (live_of.get(s) or (st and st <= now))) or \
                  (per == "day_of" and st and st - timedelta(hours=6) <= now < st)
             if ok:
-                cand.append((0 if lg_of[s] in ESPORTS else 1,
-                             -float(tp.get("rewardPool") or 0), s))
+                cand.append((-float(tp.get("rewardPool") or 0), s))
     cand.sort()
-    seen = []
-    for _, _, s in cand:
-        if s not in seen:
-            seen.append(s)
+    by = {"E": [], "T": [], "N": []}           # esports, table tennis, tennis
+    for _, s in cand:
+        lg = lg_of[s]
+        k = "E" if lg in ESPORTS else "T" if (lg.startswith("setka") or lg == "wtt") else "N"
+        if s not in by[k]:
+            by[k].append(s)
+    # esports first (the subject), then alternate table tennis / tennis so the comparison
+    # families share the same window
+    seen = list(by["E"])
+    for a, b in zip(by["T"] + [None] * len(by["N"]), by["N"] + [None] * len(by["T"])):
+        seen += [x for x in (a, b) if x]
     return seen
 
 
