@@ -1,0 +1,846 @@
+From db335ef1eff6984285fdff11254906544a441a41 Mon Sep 17 00:00:00 2001
+From: unbuiltworks <unbuiltapp@gmail.com>
+Date: Sat, 5 Dec 2026 19:14:59 -0500
+Subject: [PATCH 1/9] Split action EV between completion and newly exposed
+ inventory (evaluation only)
+
+(cherry picked from commit ee62b4f79a9ef0cd0da8d747f6b0bb5bb3c44524)
+---
+ src/l5_action_value.py | 24 +++++++++++++++++++-----
+ 1 file changed, 19 insertions(+), 5 deletions(-)
+
+diff --git a/src/l5_action_value.py b/src/l5_action_value.py
+index aab795650..6835a4438 100644
+--- a/src/l5_action_value.py
++++ b/src/l5_action_value.py
+@@ -225,11 +225,21 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+         # unfilled branch: the order may not fill; the worst is min of both
+         w1 = min(w1, w0) if kind == "MAKER" else w1
+         o = _other(s)
+-        if (kind == "MAKER" and m.get("completion_edge") is not None
+-                and inv[s][0] < inv[o][0]):
+-            edge_ps = _d(m["completion_edge"]) or ZERO
++        # Split at the current deficit. A single buy can both complete
++        # existing inventory and open new excess on the opposite side.
++        # Completion estimates must never subsidize the excess portion.
++        completed_qty = min(q, max(ZERO, inv[o][0] - inv[s][0]))
++        excess_qty = q - completed_qty
++        opening_edge_ps = edge_ps
++        completion_edge_ps = edge_ps
++        if kind == "MAKER" and m.get("completion_edge") is not None:
++            completion_edge_ps = _d(m["completion_edge"]) or ZERO
++        if completed_qty > ZERO and q > ZERO:
++            edge_ps = (completed_qty * completion_edge_ps
++                       + excess_qty * opening_edge_ps) / q
+         #: ---- EXPECTED PROFIT, by source (P(fill)-weighted, $) ----------
+-        ev_trade = pf * q * (edge_ps - fee_ps)
++        ev_trade = pf * (completed_qty * completion_edge_ps
++                         + excess_qty * opening_edge_ps - q * fee_ps)
+         ev_rew = pf * q * rew[s]
+         ev_reb = pf * q * reb[s] if kind == "MAKER" else ZERO
+         #: the naive standalone figure: placement-time fair minus price.
+@@ -237,7 +247,7 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+         ev_naive = pf * q * (fair[s] - px - fee_ps)
+         #: sequence: the excess this buy adds may later be completed; only a
+         #: MEASURED completion probability and edge are credited
+-        add_x = max(ZERO, inv[s][0] + q - max(inv[s][0], inv[o][0]))
++        add_x = excess_qty
+         cls = "cheap" if px < D("0.4") else ("rich" if px > D("0.6")
+                                               else "mid")
+         cc = cont.get("%d:%s" % (minute, cls)) if add_x > 0 else None
+@@ -255,6 +265,10 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+              "lock_growing": bool(w1 > w0 and w1 >= ZERO),
+              "value": {
+                  "ev_trading": str(ev_trade), "ev_reward": str(ev_rew),
++                 "completed_qty": str(completed_qty),
++                 "new_excess_qty": str(excess_qty),
++                 "completion_edge_per_share": str(completion_edge_ps),
++                 "opening_edge_per_share": str(opening_edge_ps),
+                  "ev_rebate": str(ev_reb), "ev_continuation": str(ev_cont),
+                  "ev_total": str(ev), "ev_naive_at_placement_mid":
+                      str(ev_naive),
+-- 
+2.43.0
+
+
+From fa045a309a42e26c5261d83e2b6e537d3a31c343 Mon Sep 17 00:00:00 2001
+From: unbuiltworks <unbuiltapp@gmail.com>
+Date: Sat, 5 Dec 2026 19:15:31 -0500
+Subject: [PATCH 2/9] Add regression cases for completion-to-excess EV
+ transitions
+
+(cherry picked from commit 35e652c450103ab1f370f844be18b3eb7c8cc4f7)
+---
+ tests/test_l5_action_value_split_inventory.py | 59 +++++++++++++++++++
+ 1 file changed, 59 insertions(+)
+ create mode 100644 tests/test_l5_action_value_split_inventory.py
+
+diff --git a/tests/test_l5_action_value_split_inventory.py b/tests/test_l5_action_value_split_inventory.py
+new file mode 100644
+index 000000000..97aecb126
+--- /dev/null
++++ b/tests/test_l5_action_value_split_inventory.py
+@@ -0,0 +1,59 @@
++"""Regression: one fill may complete inventory AND create new excess.
++
++Evaluation only. No controller decisions, order submission or venue access.
++"""
++from decimal import Decimal as D
++
++import pytest
++
++from src import l5_action_value as AV
++
++
++@pytest.mark.parametrize("completion_edge,opening_edge", [
++    ("0.02", "-0.03"), ("-0.024", "0.01"), ("0.02", "0.02"),
++])
++def test_mixed_order_is_valued_by_inventory_role(completion_edge, opening_edge):
++    held = {AV.UP: (D("0.05"), D("0.025")),
++            AV.DOWN: (D("0"), D("0"))}
++    result = AV.evaluate(
++        inv=held, book={"bid": "0.48", "ask": "0.50",
++                       "bid_shares": "50", "ask_shares": "50"},
++        working=[], t=30.0, limits={},
++        model={"qty_grid": ["0.02", "0.05", "0.10"],
++               "maker_depths": [0], "fill_prob": {0: "0.5"},
++               "maker_edge": {0: opening_edge},
++               "completion_edge": completion_edge,
++               "continuation": {"0:mid": {"p_complete": "0.5",
++                                          "edge": "0.01"}}}, top=100)
++    candidates = [c for c in result["top"] if c["kind"] == "MAKER"
++                  and c["side"] == AV.DOWN and D(c["price"]) == D("0.50")]
++    assert len(candidates) == 3
++    for c in candidates:
++        q = D(c["qty"])
++        completed = min(q, D("0.05"))
++        excess = q - completed
++        v = c["value"]
++        assert D(v["completed_qty"]) == completed
++        assert D(v["new_excess_qty"]) == excess
++        assert D(v["ev_trading"]) == D("0.5") * (
++            completed * D(completion_edge) + excess * D(opening_edge))
++        assert D(v["ev_continuation"]) == (
++            D("0.5") * excess * D("0.5") * D("0.01"))
++        assert D(v["ev_total"]) == D(v["ev_trading"]) + D(v["ev_continuation"])
++
++
++def test_positive_completion_edge_does_not_subsidize_an_unprofitable_flip():
++    held = {AV.UP: (D("0.05"), D("0.025")),
++            AV.DOWN: (D("0"), D("0"))}
++    result = AV.evaluate(
++        inv=held, book={"bid": "0.48", "ask": "0.50",
++                       "bid_shares": "50", "ask_shares": "50"},
++        working=[], t=30.0, limits={},
++        model={"qty_grid": ["0.05", "0.10"], "maker_depths": [0],
++               "fill_prob": {0: "0.5"}, "maker_edge": {0: "-0.03"},
++               "completion_edge": "0.02"}, top=100)
++    makers = [c for c in result["top"] if c["kind"] == "MAKER"
++              and c["side"] == AV.DOWN and D(c["price"]) == D("0.50")]
++    by_qty = {D(c["qty"]): D(c["ev"]) for c in makers}
++    assert by_qty[D("0.05")] == D("0.0005")
++    assert by_qty[D("0.10")] == D("-0.00025")
+-- 
+2.43.0
+
+
+From 4f8b7d83e458185fda394b42f2678555faca4119 Mon Sep 17 00:00:00 2001
+From: unbuiltworks <unbuiltapp@gmail.com>
+Date: Sat, 5 Dec 2026 23:09:53 -0500
+Subject: [PATCH 3/9] Separate fill-conditioned lock growth from unconditional
+ safety floor in evaluation
+
+(cherry picked from commit b02d96f0c17d42bced23e8cb1fe8beeeb380f25b)
+---
+ src/l5_action_value.py | 20 ++++++++++++++------
+ 1 file changed, 14 insertions(+), 6 deletions(-)
+
+diff --git a/src/l5_action_value.py b/src/l5_action_value.py
+index 6835a4438..b94e65f2e 100644
+--- a/src/l5_action_value.py
++++ b/src/l5_action_value.py
+@@ -221,9 +221,10 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+ 
+     def judge(kind, s, px, q, pf, edge_ps, fee_ps):
+         ex = [(s, px + fee_ps, q)]
+-        w1 = worst_over_fills(inv, wk, ex)
+-        # unfilled branch: the order may not fill; the worst is min of both
+-        w1 = min(w1, w0) if kind == "MAKER" else w1
++        # Separate execution-conditioned growth from the unconditional risk
++        # floor. Maker orders and IOC takers can both miss or partially fill.
++        w_filled = worst_over_fills(inv, wk, ex)
++        w1 = min(w_filled, w0)
+         o = _other(s)
+         # Split at the current deficit. A single buy can both complete
+         # existing inventory and open new excess on the opposite side.
+@@ -262,7 +263,10 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+              "fill_prob": str(pf), "edge_per_share": str(edge_ps),
+              "reward_per_share": str(rew[s]), "fee_per_share": str(fee_ps),
+              "ev": ev, "worst_after": w1,
+-             "lock_growing": bool(w1 > w0 and w1 >= ZERO),
++             "worst_if_filled": w_filled,
++             # This is a conditional opportunity, not locked-in profit yet.
++             "lock_growing": bool(w_filled > w0 and w_filled >= ZERO),
++             "floor_preserved_if_no_fill_or_fill": bool(w1 >= w0),
+              "value": {
+                  "ev_trading": str(ev_trade), "ev_reward": str(ev_rew),
+                  "completed_qty": str(completed_qty),
+@@ -381,6 +385,8 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+ 
+     def show(c):
+         d = {k: v for k, v in c.items() if not k.startswith("_")}
++        if "worst_if_filled" in d:
++            d["worst_if_filled"] = str(d["worst_if_filled"])
+         return dict(d, ev=str(c["ev"]), worst_after=str(c["worst_after"]))
+     best = ranked[0] if ranked and ranked[0]["ev"] > ev_hold else None
+     out["best"] = show(best) if best else {"kind": "HOLD", "ev": "0"}
+@@ -403,8 +409,10 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+         out["best"] = dict(show(bg), chosen_for="RISK_AT_NON_NEGATIVE_EV"
+                            if bg["ev"] >= 0 else "RISK_WITHIN_EV_TOLERANCE")
+     out["top"] = [show(c) for c in ranked[:top]]
+-    lg = [c for c in feas if c["lock_growing"]]
+-    out["lock_growing"] = (show(max(lg, key=lambda c: (c["worst_after"],
++    # Conditional growth is not an EV recommendation; a negative EV
++    # candidate can still appear here. Never rank unsupported reductions.
++    lg = [c for c in feas if c["kind"] != "REDUCE" and c["lock_growing"]]
++    out["lock_growing"] = (show(max(lg, key=lambda c: (c["worst_if_filled"],
+                                                         c["ev"])))
+                            if lg else None)
+     return out
+-- 
+2.43.0
+
+
+From 15bba8765cac48ab0e795cd988c8c2069c3fb043 Mon Sep 17 00:00:00 2001
+From: unbuiltworks <unbuiltapp@gmail.com>
+Date: Sat, 5 Dec 2026 23:10:06 -0500
+Subject: [PATCH 4/9] Add conditional lock growth and IOC miss regression tests
+
+(cherry picked from commit 493cd711bb871b7f79b8eb0853139d400806fc45)
+---
+ tests/test_l5_action_value_lock_growth.py | 47 +++++++++++++++++++++++
+ 1 file changed, 47 insertions(+)
+ create mode 100644 tests/test_l5_action_value_lock_growth.py
+
+diff --git a/tests/test_l5_action_value_lock_growth.py b/tests/test_l5_action_value_lock_growth.py
+new file mode 100644
+index 000000000..0cdafd5d6
+--- /dev/null
++++ b/tests/test_l5_action_value_lock_growth.py
+@@ -0,0 +1,47 @@
++"""Regression tests: conditional lock growth is not realized or guaranteed."""
++from decimal import Decimal as D
++import json
++from src import l5_action_value as AV
++
++BOOK = {"bid": ".48", "ask": ".50", "bid_shares": "50", "ask_shares": "50"}
++HELD = {AV.UP: (D(".10"), D(".045")), AV.DOWN: (D(0), D(0))}
++
++def evaluate(working=(), **model):
++    return AV.evaluate(inv=HELD, book=BOOK, working=list(working),
++                       t=30., limits={}, model=model, top=1000)
++
++def test_maker_can_report_conditional_win_win():
++    r = evaluate()
++    c = r["lock_growing"]
++    assert c is not None and c["kind"] == "MAKER"
++    assert c["side"] == AV.DOWN
++    assert D(c["worst_if_filled"]) > 0
++    assert D(c["worst_after"]) == D(r["worst_before"])
++    assert c["floor_preserved_if_no_fill_or_fill"]
++    assert r["best"]["kind"] == "HOLD"  # conditional certainty is not EV
++    json.dumps(r)
++
++def test_ioc_miss_cannot_raise_unconditional_floor():
++    r = evaluate()
++    c = next(c for c in r["top"] if c["kind"] == "TAKER"
++             and c["side"] == AV.DOWN and D(c["qty"]) == D(".10"))
++    assert D(c["worst_if_filled"]) > D(r["worst_before"])
++    assert D(c["worst_after"]) == D(r["worst_before"])
++
++def test_pending_order_can_eliminate_conditional_win_win():
++    r = evaluate([{"side": AV.UP, "price": ".50", "qty": ".20"}])
++    assert r["lock_growing"] is None
++
++def test_risk_floor_accounts_for_no_fill_and_all_pending_vertices():
++    working = [{"side": AV.UP, "price": ".50", "qty": ".05"},
++               {"side": AV.DOWN, "price": ".44", "qty": ".03"}]
++    r = evaluate(working)
++    for c in r["top"]:
++        if c["kind"] not in ("MAKER", "TAKER"):
++            continue
++        wk = [(o["side"], D(o["price"]), D(o["qty"])) for o in working]
++        extra = [(c["side"], D(c["price"]) + D(c["fee_per_share"]), D(c["qty"]))]
++        f = AV.worst_over_fills(HELD, wk, extra)
++        assert D(c["worst_if_filled"]) == f
++        assert D(c["worst_after"]) == min(f, D(r["worst_before"]))
++        assert c["lock_growing"] == (f > D(r["worst_before"]) and f >= 0)
+-- 
+2.43.0
+
+
+From 78349fc594586d53f02f59038fc2b5bd5b571c6a Mon Sep 17 00:00:00 2001
+From: unbuiltworks <unbuiltapp@gmail.com>
+Date: Sat, 5 Dec 2026 23:13:01 -0500
+Subject: [PATCH 5/9] Account for pending buys and fees in evaluator unmatched
+ and side-cap stress checks
+
+(cherry picked from commit 6764355f71e5740403b7376093a7f5538b7d0601)
+---
+ src/l5_action_value.py | 59 ++++++++++++++++++++++++++++++++++--------
+ 1 file changed, 48 insertions(+), 11 deletions(-)
+
+diff --git a/src/l5_action_value.py b/src/l5_action_value.py
+index b94e65f2e..1b73831c6 100644
+--- a/src/l5_action_value.py
++++ b/src/l5_action_value.py
+@@ -133,6 +133,28 @@ def worst_over_fills(inv, working: List[Tuple[str, D, D]],
+     return worst
+ 
+ 
++def worst_unmatched_by_side(inv, working):
++    """Max average-cost unmatched exposure for each side, independently.
++
++    For nonnegative buy quantities/prices, C * max(0, 1 - O/Q)
++    increases with own-side cost C and quantity Q, and decreases with
++    opposite quantity O. Thus all own buys filling and no opposite buys
++    filling attain the maximum, including every possible partial fill.
++    Working prices must include any reserved fees. These are separate
++    stress scenarios, not simultaneous positions or expected losses.
++    """
++    result = {}
++    for s in SIDES:
++        q, c = inv[s]
++        for side, px, qty in working:
++            if side == s:
++                q += qty
++                c += px * qty
++        opposite = inv[_other(s)][0]
++        result[s] = c * max(ZERO, q - opposite) / q if q > ZERO else ZERO
++    return result
++
++
+ def risk(inv, extra, fair_up: D) -> Tuple[D, D]:
+     """(expected shortfall, variance) of the settlement payoff under the fair
+     probability of UP. Risk measures only: they are never added to EV."""
+@@ -198,7 +220,16 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+     if len(wk) > MAX_VERTICES_ORDERS:
+         out["why"] = "WORKING_COUNT_UNSUPPORTED"
+         return out
++    # The evaluator assumes pending buys; an unknown or malformed order
++    # must not silently disappear from risk reporting.
++    if len(wk) != len(working) or any(
++            p is None or q is None or p < ZERO or q <= ZERO
++            for _, p, q in wk):
++        out["why"] = "WORKING_ORDER_UNUSABLE"
++        return out
+     w0 = worst_over_fills(inv, wk, [])
++    unmatched_before = worst_unmatched_by_side(inv, wk)
++    out["worst_unmatched_before"] = {s: str(v) for s, v in unmatched_before.items()}
+     ev_hold = ZERO
+     out["worst_before"] = str(w0)
+     side_cap = _d(limits.get("side_cap_usd")) or ZERO
+@@ -231,6 +262,13 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+         # Completion estimates must never subsidize the excess portion.
+         completed_qty = min(q, max(ZERO, inv[o][0] - inv[s][0]))
+         excess_qty = q - completed_qty
++        # Confirmed-inventory decomposition remains the EV baseline until
++        # joint execution probabilities are calibrated. Expose the range
++        # of completion quantities if outstanding orders execute first.
++        own_pending = sum((n for x, _, n in wk if x == s), ZERO)
++        opp_pending = sum((n for x, _, n in wk if x == o), ZERO)
++        completion_min = min(q, max(ZERO, inv[o][0] - inv[s][0] - own_pending))
++        completion_max = min(q, max(ZERO, inv[o][0] + opp_pending - inv[s][0]))
+         opening_edge_ps = edge_ps
+         completion_edge_ps = edge_ps
+         if kind == "MAKER" and m.get("completion_edge") is not None:
+@@ -271,6 +309,8 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+                  "ev_trading": str(ev_trade), "ev_reward": str(ev_rew),
+                  "completed_qty": str(completed_qty),
+                  "new_excess_qty": str(excess_qty),
++                 "completion_qty_min_pending": str(completion_min),
++                 "completion_qty_max_pending": str(completion_max),
+                  "completion_edge_per_share": str(completion_edge_ps),
+                  "opening_edge_per_share": str(opening_edge_ps),
+                  "ev_rebate": str(ev_reb), "ev_continuation": str(ev_cont),
+@@ -294,18 +334,15 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+         #: but fills less often (and, measured, with worse selection)
+         c["risk_if_filled"]["expected_d_guaranteed"] = str(c["_edg"])
+         hard = []
+-        if side_cap > 0 and committed(s) + px * q > side_cap:
++        if side_cap > 0 and committed(s) + (px + fee_ps) * q > side_cap:
+             hard.append("SIDE_CAP")
+-        if unm_cap > 0:
+-            qn = {x: inv[x][0] for x in SIDES}
+-            qn[s] += q
+-            cn = {x: inv[x][1] for x in SIDES}
+-            cn[s] += px * q
+-            h = UP if qn[UP] > qn[DOWN] else DOWN
+-            ex_q = qn[h] - qn[_other(h)]
+-            unm = ex_q * (cn[h] / qn[h]) if qn[h] > 0 else ZERO
+-            if unm > unm_cap and qn[s] - qn[_other(s)] > 0:
+-                hard.append("UNMATCHED_CAP")
++        # Pending buys can consume the same deficit before this candidate
++        # fills. Never credit a pending opposite order as guaranteed cover.
++        unmatched_after = worst_unmatched_by_side(inv, wk + ex)
++        c["worst_unmatched_after"] = {x: str(v) for x, v in unmatched_after.items()}
++        if (unm_cap > ZERO and unmatched_after[s] > unm_cap
++                and unmatched_after[s] > unmatched_before[s]):
++            hard.append("UNMATCHED_CAP")
+         if wl_cap > 0 and -w1 > wl_cap and w1 < w0:
+             hard.append("WINDOW_LOSS_CAP")
+         c["hard_blocks"] = hard
+-- 
+2.43.0
+
+
+From 7ecdd97865f48484e52992a5f50fd608b2969059 Mon Sep 17 00:00:00 2001
+From: unbuiltworks <unbuiltapp@gmail.com>
+Date: Sat, 5 Dec 2026 23:13:24 -0500
+Subject: [PATCH 6/9] Test overlapping completions, fees, and exact pending
+ exposure stress formula
+
+(cherry picked from commit f1e3f1ec46e0aec4ac9686e815f6614c144adb93)
+---
+ tests/test_l5_action_value_pending_risk.py | 64 ++++++++++++++++++++++
+ 1 file changed, 64 insertions(+)
+ create mode 100644 tests/test_l5_action_value_pending_risk.py
+
+diff --git a/tests/test_l5_action_value_pending_risk.py b/tests/test_l5_action_value_pending_risk.py
+new file mode 100644
+index 000000000..f82b0f795
+--- /dev/null
++++ b/tests/test_l5_action_value_pending_risk.py
+@@ -0,0 +1,64 @@
++"""Pending fills may consume the same inventory deficit."""
++from decimal import Decimal as D
++from itertools import product
++import random
++from src import l5_action_value as AV
++
++BOOK = {"bid": ".48", "ask": ".50", "bid_shares": "50", "ask_shares": "50"}
++HELD = {AV.UP: (D(".10"), D(".045")), AV.DOWN: (D(0), D(0))}
++
++def evaluate(working=(), limits=None):
++    return AV.evaluate(inv=HELD, book=BOOK, working=list(working),
++                       t=30., limits=limits or {}, top=1000)
++
++def test_two_completions_can_create_new_excess():
++    wk = [{"side": AV.DOWN, "price": ".40", "qty": ".10"}]
++    r = evaluate(wk)
++    c = next(c for c in r["top"] if c["kind"] == "MAKER"
++             and c["side"] == AV.DOWN and D(c["qty"]) == D(".10")
++             and D(c["price"]) == D(".50"))
++    assert D(c["value"]["completed_qty"]) == D(".10")
++    assert D(c["value"]["completion_qty_min_pending"]) == 0
++    assert D(c["value"]["completion_qty_max_pending"]) == D(".10")
++    assert D(c["worst_unmatched_after"][AV.DOWN]) == D(".045")
++    limited = evaluate(wk, {"unmatched_cap_usd": ".03"})
++    assert not any(x["kind"] == "MAKER" and x["side"] == AV.DOWN
++                   and D(x["qty"]) == D(".10") and D(x["price"]) == D(".50")
++                   for x in limited["top"])
++
++def test_fee_reservation_in_side_cap():
++    flat = {s: (D(0), D(0)) for s in AV.SIDES}
++    def run(cap):
++        return AV.evaluate(inv=flat, book=BOOK, working=[], t=30.,
++                           limits={"side_cap_usd": cap}, top=1000)
++    def has(r):
++        return any(c["side"] == AV.UP and c["kind"] == "TAKER"
++                   and D(c["qty"]) == D(".10") for c in r["top"])
++    assert has(run(".055"))
++    assert not has(run(".052"))
++
++def test_invalid_working_order_fails_closed_in_report():
++    assert evaluate([{"side": "UNKNOWN", "price": ".4", "qty": ".1"}])["why"] == "WORKING_ORDER_UNUSABLE"
++    assert evaluate([{"side": AV.UP, "price": ".4", "qty": "-.1"}])["why"] == "WORKING_ORDER_UNUSABLE"
++
++def test_stress_formula_matches_partial_fill_enumeration():
++    rng = random.Random(42)
++    for _ in range(100):
++        inv = {}
++        for s in AV.SIDES:
++            q = D(rng.randrange(11))/100
++            inv[s] = (q, q*D(rng.randrange(1,100))/100)
++        wk = [(rng.choice(AV.SIDES), D(rng.randrange(1,100))/100,
++               D(rng.randrange(1,11))/100) for _ in range(4)]
++        observed = {s: D(0) for s in AV.SIDES}
++        for fractions in product((D(0), D(".5"), D(1)), repeat=len(wk)):
++            q = {s: inv[s][0] for s in AV.SIDES}
++            c = {s: inv[s][1] for s in AV.SIDES}
++            for (s, p, n), f in zip(wk, fractions):
++                q[s] += n*f
++                c[s] += p*n*f
++            for s in AV.SIDES:
++                if q[s]:
++                    observed[s] = max(observed[s],
++                        c[s]*max(D(0), q[s]-q[AV._other(s)])/q[s])
++        assert AV.worst_unmatched_by_side(inv, wk) == observed
+-- 
+2.43.0
+
+
+From 0395a60311a906ea94af4cf5c1eed935d4473f0f Mon Sep 17 00:00:00 2001
+From: unbuiltworks <unbuiltapp@gmail.com>
+Date: Sat, 5 Dec 2026 23:18:55 -0500
+Subject: [PATCH 7/9] Implement offline joint-fill whole-order-plan economic
+ valuation
+
+(cherry picked from commit 24725179f637e4e73f36b07e2a13c29720666c8b)
+---
+ src/l5_order_plan_value.py | 98 ++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 98 insertions(+)
+ create mode 100644 src/l5_order_plan_value.py
+
+diff --git a/src/l5_order_plan_value.py b/src/l5_order_plan_value.py
+new file mode 100644
+index 000000000..5fdc0bd2c
+--- /dev/null
++++ b/src/l5_order_plan_value.py
+@@ -0,0 +1,98 @@
++"""Offline joint-fill plan valuation. No order transport or controller wiring.
++
++Scenario probabilities, fractional fills and conditional settlement probabilities
++must be supplied by a causal model. No independence assumption or default edge.
++Pending orders remain live until terminal confirmation, including cancel requests.
++Prices are conservative all-in per-contract costs. No modeled rewards credited.
++"""
++from decimal import Decimal as D
++
++Z, O = D(0), D(1)
++SIDES = ('UP', 'DOWN')
++
++
++def num(x):
++    v = D(str(x))
++    if not v.is_finite():
++        raise ValueError('nonfinite input')
++    return v
++
++
++def unit(x):
++    v = num(x)
++    if not Z <= v <= O:
++        raise ValueError('probability/fraction outside [0,1]')
++    return v
++
++
++def evaluate_plan(*, inventory, pending, additions, scenarios, limits):
++    """Compare additions to no new orders on the SAME pending-fill paths.
++
++    Orders: (side, all-in price, max qty). Inventory: side -> (qty, cost).
++    Scenario: weight, p_up, fills (fractions for pending then additions).
++    Limits: required side_cap, total_cap, unmatched_cap, loss_cap, optional floor.
++    Returns exact Decimal metrics. Missing scenarios never imply positive EV.
++    Cancellation is not modeled as certain: keep the order in pending.
++    No market impact or future adaptive orders modeled.
++    """
++    inv = {s: tuple(map(num, inventory[s])) for s in SIDES}
++    if any(q < Z or c < Z or (q == Z and c != Z) for q, c in inv.values()):
++        raise ValueError('invalid inventory')
++    orders = [(s, num(p), num(q)) for s, p, q in list(pending)+list(additions)]
++    if len(orders) > 8 or any(s not in SIDES or p <= Z or q <= Z for s,p,q in orders):
++        raise ValueError('invalid or too many orders')
++    n = len(pending)
++    caps = {k: num(limits[k]) for k in ('side_cap','total_cap','unmatched_cap','loss_cap')}
++    if any(v < Z for v in caps.values()):
++        raise ValueError('negative cap')
++
++    def stress(os):
++        q = {s: inv[s][0] for s in SIDES}
++        c = {s: inv[s][1] for s in SIDES}
++        for s,p,k in os:
++            q[s] += k
++            c[s] += p*k
++        # Each settlement outcome is affine in each fill fraction. Choose
++        # its adverse endpoint independently; this includes zero/partial fills.
++        worst = min(inv[w][0]-sum(v[1] for v in inv.values()) +
++                    sum(min(Z, (O if s == w else Z)*k-p*k) for s,p,k in os)
++                    for w in SIDES)
++        unmatched = {s: c[s]*max(Z, q[s]-inv[SIDES[1-SIDES.index(s)]][0])/q[s]
++                     if q[s] else Z for s in SIDES}
++        return c, worst, unmatched
++
++    costs, floor, unmatched = stress(orders)
++    _, base_floor, _ = stress(orders[:n])
++    blocks = []
++    if any(v > caps['side_cap'] for v in costs.values()): blocks.append('SIDE_CAP')
++    if sum(costs.values()) > caps['total_cap']: blocks.append('TOTAL_CAP')
++    if max(unmatched.values()) > caps['unmatched_cap']: blocks.append('UNMATCHED_CAP')
++    if floor < -caps['loss_cap']: blocks.append('LOSS_CAP')
++    if 'floor' in limits and floor < num(limits['floor']): blocks.append('LOCK_FLOOR')
++
++    def payoff(os, fs):
++        q = {s: inv[s][0] for s in SIDES}
++        c = sum(v[1] for v in inv.values())
++        for (s,p,k), f in zip(os, fs):
++            q[s] += k*f
++            c += p*k*f
++        return q['UP']-c, q['DOWN']-c
++
++    mass = delta = winwin = base_winwin = spend = Z
++    for row in scenarios:
++        w, p = unit(row['weight']), unit(row['p_up'])
++        fs = tuple(map(unit, row['fills']))
++        if len(fs) != len(orders): raise ValueError('fill vector length')
++        a,b = payoff(orders,fs)
++        x,y = payoff(orders[:n],fs[:n])
++        mass += w
++        delta += w*(p*(a-x)+(O-p)*(b-y))
++        winwin += w*(min(a,b)>Z)
++        base_winwin += w*(min(x,y)>Z)
++        spend += w*sum(px*q*f for (_,px,q),f in zip(orders[n:],fs[n:]))
++    if mass != O: raise ValueError('scenario weights must sum to 1')
++    return {'incremental_ev':delta, 'expected_new_cost':spend,
++            'winwin_probability':winwin, 'baseline_winwin_probability':base_winwin,
++            'worst_after':floor, 'worst_before':base_floor,
++            'committed_cost':sum(costs.values()), 'worst_unmatched':unmatched,
++            'blocks':blocks, 'eligible_positive':not blocks and delta>Z}
+-- 
+2.43.0
+
+
+From 98fb8caf6a9900ee82fa9b988759fb3216addbe8 Mon Sep 17 00:00:00 2001
+From: unbuiltworks <unbuiltapp@gmail.com>
+Date: Sat, 5 Dec 2026 23:19:08 -0500
+Subject: [PATCH 8/9] Cover joint adverse fills, pending orders, floor
+ preservation and partial-fill stress
+
+(cherry picked from commit a46ed072fa5ef34b5c361d636f12dc0f8b603b76)
+---
+ tests/test_l5_order_plan_value.py | 56 +++++++++++++++++++++++++++++++
+ 1 file changed, 56 insertions(+)
+ create mode 100644 tests/test_l5_order_plan_value.py
+
+diff --git a/tests/test_l5_order_plan_value.py b/tests/test_l5_order_plan_value.py
+new file mode 100644
+index 000000000..1215d73fc
+--- /dev/null
++++ b/tests/test_l5_order_plan_value.py
+@@ -0,0 +1,56 @@
++from decimal import Decimal as D
++from itertools import product
++import random
++import pytest
++from src.l5_order_plan_value import evaluate_plan
++
++FLAT={'UP':('0','0'),'DOWN':('0','0')}
++LIMITS=dict(side_cap='1',total_cap='2',unmatched_cap='1',loss_cap='1')
++
++def run(additions, scenarios, pending=(), inventory=FLAT, **caps):
++    return evaluate_plan(inventory=inventory,pending=pending,additions=additions,
++                         scenarios=scenarios,limits=dict(LIMITS,**caps))
++
++def row(w,p,*fills): return dict(weight=w,p_up=p,fills=fills)
++
++def test_joint_fill_and_conditional_adverse_selection():
++    orders=[('UP','.45','1'),('DOWN','.45','1')]
++    r=run(orders,[row('.4','.5',1,1),row('.3','.1',1,0),row('.3','.9',0,1)])
++    assert r['incremental_ev']==D('-.17')
++    assert r['winwin_probability']==D('.4')
++    assert r['worst_after']==D('-.45')
++    assert not r['eligible_positive']
++
++def test_both_filled_positive_not_guaranteed():
++    r=run([('UP','.45','1'),('DOWN','.45','1')],[row(1,'.5',1,1)])
++    assert r['incremental_ev']==D('.10') and r['eligible_positive']
++    assert r['worst_after']==D('-.45')
++
++def test_pending_completions_overlap():
++    r=run([('DOWN','.5','.1')],[row(1,'.5',1,1)],pending=[('DOWN','.4','.1')],
++          inventory={'UP':('.1','.045'),'DOWN':('0','0')},unmatched_cap='.03')
++    assert r['worst_unmatched']['DOWN']==D('.045')
++    assert 'UNMATCHED_CAP' in r['blocks']
++
++def test_hold_no_incremental_ev():
++    r=run([], [row('.5','.8',1),row('.5','.2',0)],pending=[('UP','.4','1')])
++    assert r['incremental_ev']==0 and r['worst_before']==r['worst_after']
++
++def test_missing_or_invalid_scenarios():
++    with pytest.raises(ValueError): run([],[])
++    with pytest.raises(ValueError): run([], [row(1,'1.1')])
++    with pytest.raises(ValueError): run([('UP','.4','1')],[row(1,'.5',2)])
++
++def test_floor_blocks_even_positive_ev():
++    r=run([('UP','.4','1')],[row(1,'.8',1)],floor='0')
++    assert r['incremental_ev']>0 and not r['eligible_positive']
++    assert 'LOCK_FLOOR' in r['blocks']
++
++def test_partial_fill_stress_matches_brute_force():
++    rng=random.Random(71)
++    for _ in range(100):
++        os=[(rng.choice(('UP','DOWN')),D(rng.randrange(1,100))/100,D(rng.randrange(1,11))/100) for _ in range(4)]
++        r=run(os,[row(1,'.5',0,0,0,0)])
++        expected=min(sum(((D(1) if s==win else D(0))-p)*q*f for (s,p,q),f in zip(os,fs))
++                     for win in ('UP','DOWN') for fs in product((D(0),D('.5'),D(1)),repeat=4))
++        assert r['worst_after']==expected
+-- 
+2.43.0
+
+
+From 512dba11f7d6fb24767c2c082c2d909a082ea176 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 04:29:23 +0000
+Subject: [PATCH 9/9] Order-plan/action evaluators: caps block only additions
+ that worsen them; REDUCE risk counts working buys (evaluation only)
+
+evaluate_plan blocked every addition once a measure was already beyond its
+cap (e.g. a DOWN completion blocked by pre-existing UP unmatched exposure).
+Each cap now blocks only when the additions worsen that measure and it ends
+beyond the cap; worst_unmatched_before is reported. REDUCE candidates now use
+the same every-fill-state worst as judge() and report worst_if_filled.
+No controller, executor or order-path change.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/l5_action_value.py                        |  8 +++-
+ src/l5_order_plan_value.py                    | 23 +++++++---
+ tests/test_l5_action_value_reduce_pending.py  | 20 +++++++++
+ .../test_l5_order_plan_value_relative_caps.py | 44 +++++++++++++++++++
+ 4 files changed, 87 insertions(+), 8 deletions(-)
+ create mode 100644 tests/test_l5_action_value_reduce_pending.py
+ create mode 100644 tests/test_l5_order_plan_value_relative_caps.py
+
+diff --git a/src/l5_action_value.py b/src/l5_action_value.py
+index 1b73831c6..9b1bb83ca 100644
+--- a/src/l5_action_value.py
++++ b/src/l5_action_value.py
+@@ -401,12 +401,16 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
+         if ex_q > 0 and bid > 0:
+             q = ex_q
+             fee = fee_k * bid * (ONE - bid)
+-            w1 = min(payoffs(inv, [(s, bid - fee, -q)]))
++            # Same convention as judge(): every fill state of the working
++            # buys, and the sale itself may not execute.
++            w_sold = worst_over_fills(inv, wk, [(s, bid - fee, -q)])
++            w1 = min(w_sold, w0)
+             cands.append({"kind": "REDUCE", "side": s, "price": str(bid),
+                           "qty": str(q), "fill_prob": "1",
+                           "edge_per_share": str(bid - fee - fair[s]),
+                           "ev": q * (bid - fee - fair[s]), "worst_after": w1,
+-                          "lock_growing": bool(w1 > w0 and w1 >= ZERO),
++                          "worst_if_filled": w_sold,
++                          "lock_growing": bool(w_sold > w0 and w_sold >= ZERO),
+                           "hard_blocks": [] if m.get("allow_sell")
+                           else ["SELL_NOT_SUPPORTED"],
+                           "static_blocks": []})
+diff --git a/src/l5_order_plan_value.py b/src/l5_order_plan_value.py
+index 5fdc0bd2c..9c3fcc73c 100644
+--- a/src/l5_order_plan_value.py
++++ b/src/l5_order_plan_value.py
+@@ -62,13 +62,23 @@ def evaluate_plan(*, inventory, pending, additions, scenarios, limits):
+         return c, worst, unmatched
+ 
+     costs, floor, unmatched = stress(orders)
+-    _, base_floor, _ = stress(orders[:n])
++    base_costs, base_floor, base_unmatched = stress(orders[:n])
++    # A cap blocks the ADDITIONS only where they make that measure worse
++    # and it ends beyond the cap. A state already beyond a cap (pending
++    # orders, earlier fills) must not block an addition that leaves the
++    # breached measure unchanged, e.g. a completion of the other side.
+     blocks = []
+-    if any(v > caps['side_cap'] for v in costs.values()): blocks.append('SIDE_CAP')
+-    if sum(costs.values()) > caps['total_cap']: blocks.append('TOTAL_CAP')
+-    if max(unmatched.values()) > caps['unmatched_cap']: blocks.append('UNMATCHED_CAP')
+-    if floor < -caps['loss_cap']: blocks.append('LOSS_CAP')
+-    if 'floor' in limits and floor < num(limits['floor']): blocks.append('LOCK_FLOOR')
++    if any(costs[s] > caps['side_cap'] and costs[s] > base_costs[s]
++           for s in SIDES): blocks.append('SIDE_CAP')
++    if (sum(costs.values()) > caps['total_cap']
++            and sum(costs.values()) > sum(base_costs.values())):
++        blocks.append('TOTAL_CAP')
++    if any(unmatched[s] > caps['unmatched_cap']
++           and unmatched[s] > base_unmatched[s] for s in SIDES):
++        blocks.append('UNMATCHED_CAP')
++    if floor < -caps['loss_cap'] and floor < base_floor: blocks.append('LOSS_CAP')
++    if ('floor' in limits and floor < num(limits['floor'])
++            and floor < base_floor): blocks.append('LOCK_FLOOR')
+ 
+     def payoff(os, fs):
+         q = {s: inv[s][0] for s in SIDES}
+@@ -95,4 +105,5 @@ def evaluate_plan(*, inventory, pending, additions, scenarios, limits):
+             'winwin_probability':winwin, 'baseline_winwin_probability':base_winwin,
+             'worst_after':floor, 'worst_before':base_floor,
+             'committed_cost':sum(costs.values()), 'worst_unmatched':unmatched,
++            'worst_unmatched_before':base_unmatched,
+             'blocks':blocks, 'eligible_positive':not blocks and delta>Z}
+diff --git a/tests/test_l5_action_value_reduce_pending.py b/tests/test_l5_action_value_reduce_pending.py
+new file mode 100644
+index 000000000..b8ed930f2
+--- /dev/null
++++ b/tests/test_l5_action_value_reduce_pending.py
+@@ -0,0 +1,20 @@
++"""Integration review: REDUCE risk uses the working orders like judge()."""
++from decimal import Decimal as D
++from src import l5_action_value as AV
++
++BOOK = {"bid": ".48", "ask": ".50", "bid_shares": "50", "ask_shares": "50"}
++
++
++def test_reduce_worst_after_counts_pending_buys():
++    inv = {AV.UP: (D(".10"), D(".045")), AV.DOWN: (D(0), D(0))}
++    wk = [{"side": AV.UP, "price": ".45", "qty": ".10"}]
++    r = AV.evaluate(inv=inv, book=BOOK, working=wk, t=30., limits={},
++                    model={"allow_sell": True}, top=1000)
++    red = [c for c in r["top"] if c["kind"] == "REDUCE"]
++    assert red
++    c = red[0]
++    # selling .10 UP at .48 less fee; the pending UP .10 @ .45 can still fill
++    # and lose: worst outcome must include it (-.045 + sale proceeds)
++    assert D(c["worst_after"]) <= D(r["worst_before"])
++    assert D(c["worst_after"]) < D(0)
++    assert "worst_if_filled" in c and not c["lock_growing"]
+diff --git a/tests/test_l5_order_plan_value_relative_caps.py b/tests/test_l5_order_plan_value_relative_caps.py
+new file mode 100644
+index 000000000..933d244e5
+--- /dev/null
++++ b/tests/test_l5_order_plan_value_relative_caps.py
+@@ -0,0 +1,44 @@
++"""Integration review: a cap blocks additions only where they worsen it."""
++from decimal import Decimal as D
++from src.l5_order_plan_value import evaluate_plan
++
++LIM = dict(side_cap='1', total_cap='2', unmatched_cap='.03', loss_cap='1')
++
++
++def row(w, p, *f):
++    return dict(weight=w, p_up=p, fills=f)
++
++
++def test_completion_not_blocked_by_existing_unmatched_breach():
++    # UP .10 held at .45 is unmatched beyond the .03 cap already. A DOWN
++    # completion does not change UP's stress exposure and adds none of its own.
++    held = {'UP': ('.1', '.045'), 'DOWN': ('0', '0')}
++    r = evaluate_plan(inventory=held, pending=(), additions=[('DOWN', '.5', '.1')],
++                      scenarios=[row(1, '.5', 1)], limits=LIM)
++    assert r['worst_unmatched_before']['UP'] == D('.045')
++    assert r['worst_unmatched']['DOWN'] == 0
++    assert 'UNMATCHED_CAP' not in r['blocks']
++
++
++def test_extension_of_breached_side_still_blocked():
++    held = {'UP': ('.1', '.045'), 'DOWN': ('0', '0')}
++    r = evaluate_plan(inventory=held, pending=(), additions=[('UP', '.45', '.1')],
++                      scenarios=[row(1, '.5', 1)], limits=LIM)
++    assert 'UNMATCHED_CAP' in r['blocks']
++
++
++def test_loss_cap_relative_to_pending_floor():
++    # pending UP .5 x 1 already risks -.5 > .4 cap; a DOWN addition leaves
++    # the UP-loses floor unchanged only if it lowers nothing -- it lowers the
++    # UP-wins outcome, which is not the binding one here.
++    r = evaluate_plan(inventory={'UP': ('0', '0'), 'DOWN': ('0', '0')},
++                      pending=[('UP', '.5', '1')], additions=[('DOWN', '.4', '.1')],
++                      scenarios=[row(1, '.5', 1, 1)], limits=dict(LIM, loss_cap='.4',
++                                                                unmatched_cap='1'))
++    assert r['worst_before'] == D('-.5') and r['worst_after'] == D('-.5')
++    assert 'LOSS_CAP' not in r['blocks']
++    r2 = evaluate_plan(inventory={'UP': ('0', '0'), 'DOWN': ('0', '0')},
++                       pending=[('UP', '.5', '1')], additions=[('UP', '.4', '.1')],
++                       scenarios=[row(1, '.5', 1, 1)], limits=dict(LIM, loss_cap='.4',
++                                                                 unmatched_cap='1'))
++    assert 'LOSS_CAP' in r2['blocks']
+-- 
+2.43.0
+
