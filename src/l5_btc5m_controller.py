@@ -832,6 +832,17 @@ class Params:
     #: completion_depth_grid.py). It ONLY REMOVES buys; it never adds,
     #: enlarges or reprices one. Unreadable or negative -> 0 (strictest).
     straddle_completion_max_depth_ticks: Optional[int] = None
+    #: OPENING-LEG OFFSET, A MEASUREMENT PROBE (2026-12-06). DEFAULT 0 =
+    #: OFF, which leaves every decision and the report byte-identical.
+    #: k in 1..3: while the window holds NO inventory on EITHER side (both
+    #: legs are opening legs), each book-relative leg rests k ticks below
+    #: that side's own bid instead of at its book rung -- never above the
+    #: rung it replaces, so never above the bid, post-only as before, and
+    #: sized from the same dollar clip. Once any inventory exists every
+    #: leg is an extension or a completion and this does nothing: it never
+    #: touches extensions, completions, recovery, the guards, the lock,
+    #: any cap or taker permission. Anything outside 0..3 is 0.
+    straddle_open_offset_ticks: int = 0
     #: DYNAMIC ACTION EVALUATION, EVALUATION ONLY (2026-12-05). DEFAULT
     #: OFF: False leaves every decision and the report byte-identical. True
     #: adds `evaluation["action_eval"]`: every executable action now (hold,
@@ -1905,6 +1916,29 @@ def _book_rung(side, bid, ask, params, tick):
     return px
 
 
+def _open_offset_ticks(params) -> int:
+    """`Params.straddle_open_offset_ticks` as 0..3; anything else is 0."""
+    k = getattr(params, "straddle_open_offset_ticks", 0)
+    if isinstance(k, bool) or not isinstance(k, int) or not 0 <= k <= 3:
+        return 0
+    return k
+
+
+def _open_offset_rung(side, rung, bid, ask, k, tick):
+    """An OPENING leg's price: k ticks below this side's own bid, and never
+    above `rung` (the price it replaces). None stays None: an opening leg
+    the book could not make is not made deeper either."""
+    if rung is None or k <= 0:
+        return rung
+    own_bid = bid if side == UP else ONE - ask
+    px = _floor_to(own_bid - k * tick, tick)
+    if px > rung:
+        px = rung
+    if not (PRICE_MIN <= px <= PRICE_MAX) or px <= ZERO:
+        return None
+    return px
+
+
 def _rank_inventory(*, inv, rest, deficient, deficit, bid, ask, age,
                     ceiling, params, tick, room, t):
     """ONE comparison over every executable alternative, via the existing
@@ -2646,6 +2680,9 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
         _pair_block: Dict[str, bool] = {s_: False for s_ in SIDES}
         _pair_plan: Dict[str, Any] = {"action": None}
         _bk, _bk_why = {}, None
+        _oo_k = _open_offset_ticks(params)
+        _oo_rep: Dict[str, Any] = {"ticks": _oo_k, "flat": False,
+                                   "applied": False, "ticks_applied": 0}
         if _bookrel:
             if not params.straddle_fill_model_measured:
                 #: THE HONEST REFUSAL. The gate's three rates were
@@ -2658,6 +2695,17 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
             else:
                 for s_ in SIDES:
                     _bk[s_] = _book_rung(s_, bid, ask, params, tick)
+                if _oo_k and inv[UP][0] == ZERO and inv[DOWN][0] == ZERO:
+                    _oo_rep.update(flat=True, touch={
+                        s_: (None if _bk[s_] is None else str(_bk[s_]))
+                        for s_ in SIDES})
+                    for s_ in SIDES:
+                        _bk[s_] = _open_offset_rung(s_, _bk[s_], bid, ask,
+                                                    _oo_k, tick)
+                    _oo_rep.update(applied=True, ticks_applied=_oo_k,
+                                   rung={s_: (None if _bk[s_] is None
+                                              else str(_bk[s_]))
+                                         for s_ in SIDES})
                 _pc_cap = _dec(params.straddle_max_completed_pair_cost) \
                     or ZERO
                 if _pc_cap > ZERO and inv[UP][0] != inv[DOWN][0] \
@@ -3679,6 +3727,7 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                 **({"action_eval": _aev} if _aev is not None else {}),
                 **({"completion_depth_cap": dict(_cdc)}
                    if _cdc.get("on") else {}),
+                **({"open_offset": dict(_oo_rep)} if _oo_k else {}),
                 "position_economics": dict(_position),
                 "pacing": dict(_pacing),
                 "pair_completion": dict(_pair_plan),
