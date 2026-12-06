@@ -27,6 +27,9 @@ theta 0.0695 (API schedule) and 0.11 (conservative); plus the UNROUNDED
 fee, to show what the $0.00 rounding contributes.
 
 Usage: et_prospective_live_size.py PROSPECTIVE_DIR N OUT_JSON
+       N = dollars (MAX_USD), or "q:0.01" for a FIXED contract quantity (the
+       venue's minimumTradeQty), to show what per-fill rounding to $0.00
+       adds at the smallest order.
 """
 from __future__ import annotations
 
@@ -87,7 +90,7 @@ def decide(r, n):
         if not (0 < bx < ax < 1):
             continue
         f = p if side == "YES" else 1 - p
-        q0 = fl(min(D(2), n / ax))
+        q0 = n["q"] if n.get("q") is not None else fl(min(D(2), n["usd"] / ax))
         if q0 <= 0:
             continue
         fe = TH * ax * (1 - ax)
@@ -237,7 +240,9 @@ def boot_cluster(groups, iters=4000, seed=11):
 
 
 def main():
-    root, n, out = sys.argv[1], D(sys.argv[2]), sys.argv[3]
+    root, arg, out = sys.argv[1], sys.argv[2], sys.argv[3]
+    n = {"q": D(arg[2:]), "usd": None} if arg.startswith("q:") else \
+        {"q": None, "usd": D(arg)}
     rows = []
     for fp in sorted(glob.glob(os.path.join(root, "seg*", "samples.jsonl"))):
         if not os.path.exists(fp.replace("samples.jsonl", "summary.json")):
@@ -250,7 +255,7 @@ def main():
     for rs in by.values():
         rs.sort(key=lambda r: r["t"])
         mh += (rs[-1]["t"] - rs[0]["t"]) / 3600
-    res = {"N": str(n), "samples": len(rows), "markets": len(by),
+    res = {"N": arg, "samples": len(rows), "markets": len(by),
            "market_hours": round(mh, 3),
            "leagues": dict(collections.Counter(r["lg"] for r in rows)),
            "t0": min(r["t"] for r in rows), "t1": max(r["t"] for r in rows),
@@ -276,6 +281,7 @@ def main():
         # ended is censored, not a loss); its worst case is reported apart
         m["open_at_end_worst_usd"] = round(sum(
             float(s["api"]) for t, s in sc if t.get("open_at_end")), 4)
+        qsum = sum((t["q"] for t, _ in closed), D(0))
         for k in ("gross", "api", "cons", "exact"):
             v = [float(s[k]) for _, s in closed]
             tot = sum(v)
@@ -284,6 +290,8 @@ def main():
                 grp[t["slug"]].append(float(s[k]))
             m[k] = {"total_usd": round(tot, 4),
                     "per_trip_usd": round(tot / len(v), 5) if v else None,
+                    "per_contract_c": round(100 * tot / float(qsum), 3)
+                    if qsum else None,
                     "per_market_hour_usd": round(tot / mh, 4) if mh else None,
                     "win_share": round(sum(1 for x in v if x > 0) / len(v), 3)
                     if v else None,
