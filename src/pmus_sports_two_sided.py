@@ -9182,8 +9182,12 @@ class Engine:
             d = ws.fresh_depth(slug) if ws is not None else None
             if not d:
                 return "ws_depth_unavailable"
+            st = (self.b.m(slug).get("edge_taker") or {})
+            sig = st.get("sig") or []
             ask = d["ask"] if side == "YES" else ONE - d["bid"]
-            if ask != px:
+            if (len(sig) != 4 or sig[0] != side or ask != px
+                    or d["bid"] != D(str(sig[1]))
+                    or d["ask"] != D(str(sig[2]))):
                 return "ws_entry_touch_changed"
             if qty > min(d["ask_qty"], d["bid_qty"]):
                 return "ws_depth_insufficient"
