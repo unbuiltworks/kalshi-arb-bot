@@ -503,6 +503,7 @@ def evaluate(recs, f):
         "conservative": cons, "halves": halves,
         "break_even_as_c": (100 * sum(r["reward_lower_usd"] * f for r in R if floor_ok(r, f)) /
                             max(E, sum(r["fill_shares"] for r in R))),
+        "sufficiency": sufficiency(R, f, asv, as_lo, as_hi),
         "pass": passed,
         "fail_reasons": [x for x, ok in (
             ("conservative net <= 0", bool(cons and cons["net_usd_h"] > 0)),
@@ -510,6 +511,32 @@ def evaluate(recs, f):
             ("a half <= 0 or empty", all(h["net_usd_h"] is not None and h["net_usd_h"] > 0
                                          for h in halves))) if not ok],
     }
+
+
+def sufficiency(R, f, asv, as_lo, as_hi):
+    """How much more tape the rule needs. Break-even AS = floor-gated reward x f per filled share.
+    If the AS point estimate is at or above break-even, no sample size passes unless AS falls;
+    otherwise the markets needed for the 90% upper bound to clear break-even, scaling the
+    bootstrap half-width as 1/sqrt(markets)."""
+    fs = sum(r["fill_shares"] for r in R)
+    if not fs or asv is None or as_hi is None:
+        return {"verdict": "no fills with markouts yet"}
+    be = sum(r["reward_lower_usd"] * f for r in R if floor_ok(r, f)) / fs
+    half = as_hi - asv
+    out = {"break_even_as_c": 100 * be, "as60_c": 100 * asv, "as60_hi_c": 100 * as_hi,
+           "markets": len(R)}
+    if asv >= be:
+        out["verdict"] = ("AS point estimate >= break-even: more tape cannot pass the rule "
+                          "unless adverse selection falls or reward rises")
+        out["markets_needed"] = None
+    elif as_hi < be:
+        out["verdict"] = "AS upper bound already below break-even"
+        out["markets_needed"] = len(R)
+    else:
+        n = math.ceil(len(R) * (half / (be - asv)) ** 2)
+        out["verdict"] = "needs about %d markets at the current point estimate" % max(n, MIN_MARKETS)
+        out["markets_needed"] = max(n, MIN_MARKETS)
+    return out
 
 
 # ------------------------------------------------ hourly single-slot plan
