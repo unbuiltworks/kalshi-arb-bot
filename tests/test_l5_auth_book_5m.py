@@ -162,12 +162,12 @@ def test_health_emission_is_rate_limited_and_never_raises():
 def test_disarmed_loop_emits_socket_health_read_only():
     import inspect
     src = inspect.getsource(RUN.main)
-    i = src.index("DISARMED SOCKET HEALTH")
-    block = src[i:i + 700]
-    assert "maybe_emit_auth_health(" in block
-    assert "auth_book" in block
+    i = src.index("_disarmed_auth_health(auth_book)")
     j = src.index('emit("L5_BTC5M_RESIDENT_DISARMED"')
     assert j < i                      # after the disarmed record, same loop
+    helper = inspect.getsource(RUN._disarmed_auth_health)
+    assert "maybe_emit_auth_health(" in helper
+    assert "submit" not in helper and "place" not in helper
 
 
 def test_subscribe_format_default_unchanged_and_documented_opt_in(monkeypatch):
