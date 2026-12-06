@@ -1,0 +1,329 @@
+{
+"fetched_utc": "2026-12-06T01:31:25.901590+00:00",
+"markets": {
+"aec-atp-baozhe-maxzhu-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-atp-carzar-nickic-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-atp-corcro-grilom-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-atp-couloc-egoaga-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-atp-filpel-alihab-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-atp-jossim-kunpan-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-atp-julcuy-ycc-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-atp-maxpur-brizil-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-atp-sdpdev-pencha-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-atp-seohon-paragg-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-atpdb-ariascarou-dickersarsan-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-cod-fazev-lat-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000"
+},
+"aec-cod-gmg-crr-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-cod-obm-van-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000"
+},
+"aec-cs2-bar-isg-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000"
+},
+"aec-cs2-bst-agx-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000"
+},
+"aec-cs2-dtn-emp-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-cs2-gls-alka-2026-12-05": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000"
+},
+"aec-cs2-iowa-db-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-cs2-keo-mars-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-cs2-nip-lgc-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-cs2-regain-vil-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfme-adisur-adikot-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfme-alvna-lukmcm-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfme-eritri-noamil-2026-12-05": {
+"state": null,
+"settlementPx": null
+},
+"aec-itfme-fresch-dylbai-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfme-gonzei-gabcri-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfme-jerest-lucbla-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfme-josnes-kamtha-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfme-kaznak-zhehua-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfme-lacrye-arjmur-2026-12-05": {
+"state": null,
+"settlementPx": null
+},
+"aec-itfme-micng-ashsha-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfme-muyzou-lukkoh-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfme-norzie-issali-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfme-suksai-mudmur-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfme-tambal-makele-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfwo-aziaub-yukhos-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfwo-caiwoo-sreanu-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfwo-dormor-emmtra-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfwo-koknak-nakan-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfwo-lulnas-jinzho-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfwo-mutze-zisha-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfwo-niybha-samshr-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfwo-peilee-saitha-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfwo-tiames-vidjan-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfwo-vioapi-ziyan-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfwo-yerhon-kelche-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-itfwo-zaybak-eloswa-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkamecz-mardom-rulluk-2026-12-06": {
+"state": null,
+"settlementPx": null
+},
+"aec-setkamecz-mezond-hajmir-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkamecz-proluk-hajmir-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkamecz-proluk-sempet-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkamecz-zelmat-listom-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-ariser-sykole-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-bolole-sydvik-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-cheart-gavole-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-cheart-misole-2026-12-06": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000"
+},
+"aec-setkameua-deikyr-efiiva-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-deikyr-holevh-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-dukole-cheart-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-dukole-kovole-2026-12-06": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000"
+},
+"aec-setkameua-dukole-misole-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-fasiva-malden-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-gavole-misole-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-gomole-kobvit-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-gomole-kroyan-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-gomole-nemden-2026-12-06": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000"
+},
+"aec-setkameua-hreiur-konrom-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-hreiur-shcdmy-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-hrykos-kobvit-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-konrom-voryar-2026-12-06": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000"
+},
+"aec-setkameua-kotand-fasiva-2026-12-06": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000"
+},
+"aec-setkameua-kroyan-kobvit-2026-12-06": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000"
+},
+"aec-setkameua-kryyev-cheart-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-lobval-kroyan-2026-12-06": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000"
+},
+"aec-setkameua-mosvas-malden-2026-12-06": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-setkameua-potmyk-kanden-2026-12-06": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "0.0000"
+},
+"aec-setkameua-shcdmy-slovik-2026-12-06": {
+"state": "MARKET_STATE_EXPIRED",
+"settlementPx": "1.0000"
+},
+"aec-valorant-ele-maf-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-valorant-feo-bbb-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+},
+"aec-valorant-nv-srb-2026-12-05": {
+"state": "MARKET_STATE_OPEN",
+"settlementPx": null
+}
+}
+}

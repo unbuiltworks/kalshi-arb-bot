@@ -227,10 +227,12 @@ def mid_at(path, t):
     return (b + a) / 2.0
 
 
-def simulate(slug, snaps, trades, progs, slate, settle, q, queue):
-    """One hypothetical two-sided maker lane on one market. Returns the per-market record."""
+def simulate(slug, snaps, trades, progs, slate, settle, q, queue, t_lo=None, t_hi=None):
+    """One hypothetical two-sided maker lane on one market (optionally only snapshots in
+    (t_lo, t_hi], for the time-halves test). Returns the per-market record."""
     S = [s for s in snaps if s["state"] in (None, "MARKET_STATE_OPEN") and s["bids"] and s["asks"]
-         and s["bids"][0][0] < s["asks"][0][0]]
+         and s["bids"][0][0] < s["asks"][0][0]
+         and (t_lo is None or s["t"] > t_lo) and (t_hi is None or s["t"] <= t_hi)]
     if len(S) < 2:
         return None
     TR = trades.get(slug, [])
@@ -467,8 +469,10 @@ def boot(R, fn, n=2000, seed=11):
     return out[int(0.05 * (len(out) - 1))], out[int(0.95 * (len(out) - 1))]
 
 
-def evaluate(recs, f):
-    """the pre-registered rule for one family's market records at reward factor f."""
+def evaluate(recs, f, half_recs=None):
+    """the pre-registered rule for one family's market records at reward factor f. ``half_recs``
+    = (records simulated on the first half of the tape, on the second half), split at the
+    median book-snapshot time over all markets."""
     R = [r for r in recs if r["op_h"] > 0]
     if not R:
         return None
@@ -478,9 +482,9 @@ def evaluate(recs, f):
     cons = fam_net(R, f, as_per_share=as_hi) if as_hi is not None else None
     lo, hi = boot(R, lambda X: (fam_net(X, f) or {}).get("net_usd_h"))
     clo, chi = boot(R, lambda X: (fam_net(X, f) or {}).get("net_per_capital_h"))
-    tmid = statistics.median([r["t0"] for r in R])
     halves = []
-    for part in ([r for r in R if r["t0"] <= tmid], [r for r in R if r["t0"] > tmid]):
+    for part in (half_recs or ([], [])):
+        part = [r for r in part if r["op_h"] > 0]
         x = fam_net(part, f) if part else None
         halves.append({"markets": len(part), "net_usd_h": x and x["net_usd_h"]})
     markets_with_fills = sum(1 for r in R if r["mo_n"][60] > 0)
@@ -543,8 +547,9 @@ def sufficiency(R, f, asv, as_lo, as_hi):
 
 def hourly_plan(recs, fam_eval, capital_usd, cap_usd):
     """Which market would hold the ONE live slot each UTC hour under the default-off allocator
-    (src/pmus_sports_opportunity_rank.allocate_single_slot), ex ante: the family's pre-registered
-    verdict and conservative AS bound, the market's reward rate measured in the PREVIOUS hour."""
+    (src/pmus_sports_opportunity_rank.allocate_single_slot). IN-SAMPLE demonstration, not a
+    forecast: the family's pre-registered verdict and AS 90% upper bound, and the market's reward
+    rate over its whole sampled span (only markets already sampled before the hour starts)."""
     from src import pmus_sports_opportunity_rank as RK
     hours = sorted({int(r["t0"] // 3600) for r in recs} | {int(r["t1"] // 3600) for r in recs})
     plan = []
@@ -565,10 +570,18 @@ def hourly_plan(recs, fam_eval, capital_usd, cap_usd):
                 "fees_usd_h": 0.0, "capital_usd": r["capital_usd"],
                 "family_pass": bool(fe.get("pass")), "residual_shares": 0.0})
         pick = RK.allocate_single_slot(cands, capital_usd=capital_usd, per_market_cap_usd=cap_usd)
+        # counterfactual only: the same hour if every family had passed (shows what the gate holds back)
+        cf = RK.allocate_single_slot([dict(c, family_pass=True) for c in cands],
+                                     capital_usd=capital_usd, per_market_cap_usd=cap_usd)
         plan.append({"hour_utc": datetime.fromtimestamp(hh * 3600, timezone.utc).strftime(
             "%Y-%m-%d %H:00"), "candidates": len(cands), "decision": pick["decision"],
             "slot": pick.get("slug"), "reason": pick["reason"],
-            "best_blocked": pick.get("best_blocked")})
+            "best_blocked": pick.get("best_blocked"),
+            "counterfactual_if_all_families_passed": {
+                "decision": cf["decision"], "slot": cf.get("slug"), "net_usd_h": cf.get("net_usd_h"),
+                "net_per_capital_h": cf.get("net_per_capital_h"),
+                "runner_up": (cf.get("ranked") or [None, None])[1] if len(cf.get("ranked") or []) > 1
+                else None}})
     return plan
 
 
@@ -598,7 +611,8 @@ def settle_mode(book_fns, out_fn):
                                     if v["settlementPx"] is not None))
 
 
-def eval_mode(out_dir, book_fns, settle_fn, trade_fns, capital_usd=25.0, cap_usd=CAP_USD):
+def eval_mode(out_dir, book_fns, settle_fn, trade_fns, capital_usd=25.0, cap_usd=CAP_USD + 2.0):
+    # per-market cap for the slot = the lane's $10 fill-cost cap + resting collateral headroom
     os.makedirs(out_dir, exist_ok=True)
     snaps, progs, slate = load_books(book_fns)
     trades = load_trades(trade_fns)
@@ -615,10 +629,12 @@ def eval_mode(out_dir, book_fns, settle_fn, trade_fns, capital_usd=25.0, cap_usd
         tape["trade_span_utc"] = [datetime.fromtimestamp(min(allt), timezone.utc).isoformat(),
                                   datetime.fromtimestamp(max(allt), timezone.utc).isoformat()]
     out = {"label": LBL, "tape": tape, "cells": {}}
+    tmid = statistics.median([x["t"] for v in snaps.values() for x in v])
+    tape["halves_split_utc"] = datetime.fromtimestamp(tmid, timezone.utc).isoformat()
     all_recs = []
     for q in (1, 5):
         for queue in ("BACK", "FRONT"):
-            recs = []
+            recs, h1, h2 = [], [], []
             for s, sn in snaps.items():
                 r = simulate(s, sn, trades, progs, slate, settle, q, queue)
                 # the recorder subscribes only part of the slate: a market with no print in the
@@ -627,6 +643,12 @@ def eval_mode(out_dir, book_fns, settle_fn, trade_fns, capital_usd=25.0, cap_usd
                 if r and r["op_h"] > 0 and r["paying_h"] > 0 and any(
                         r["t0"] - 60 <= x[0] <= r["t1"] + 60 for x in trades.get(s, ())):
                     recs.append(r)
+                    for lst, lo, hi in ((h1, None, tmid), (h2, tmid, None)):
+                        rh = simulate(s, sn, trades, progs, slate, settle, q, queue, lo, hi)
+                        if rh and rh["paying_h"] > 0:
+                            rh["_key"] = r["family"] + (" (live period)" if r["period"] and
+                                                        r["period"][2] == "live" else "")
+                            lst.append(rh)
             all_recs += recs
             fams = collections.defaultdict(list)
             for r in recs:
@@ -635,7 +657,10 @@ def eval_mode(out_dir, book_fns, settle_fn, trade_fns, capital_usd=25.0, cap_usd
                     fams[r["family"] + " (live period)"].append(r)
             cell = {}
             for fm, R in sorted(fams.items()):
-                cell[fm] = {"f_0.28": evaluate(R, F_ESPORTS), "f_0.56": evaluate(R, F_GENERAL)}
+                hr = tuple([x for x in lst if x["family"] == fm or x["_key"] == fm]
+                           for lst in (h1, h2))
+                cell[fm] = {"f_0.28": evaluate(R, F_ESPORTS, hr),
+                            "f_0.56": evaluate(R, F_GENERAL, hr)}
             out["cells"]["q%d_%s" % (q, queue)] = cell
     prim = [r for r in all_recs if r["q"] == 1 and r["queue"] == "BACK"]
     fe = {fm: v["f_0.28"] if fm.startswith("esports") else v["f_0.56"]

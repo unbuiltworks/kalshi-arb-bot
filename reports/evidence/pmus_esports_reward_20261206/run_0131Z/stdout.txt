@@ -1,0 +1,44 @@
+{
+ "books_markets": 81,
+ "trade_markets": 97,
+ "trade_prints": 59899,
+ "trade_span_utc": [
+  "2026-12-06T00:03:58.976178+00:00",
+  "2026-12-06T01:30:54.789720+00:00"
+ ],
+ "halves_split_utc": "2026-12-06T00:52:18.704036+00:00",
+ "market_hours_by_family_q1_BACK": {
+  "esports": 6.346,
+  "table tennis": 3.94,
+  "tennis": 4.008
+ },
+ "markets_by_family_q1_BACK": {
+  "esports": 8,
+  "tennis": 7,
+  "table tennis": 11
+ }
+}
+q1_BACK    esports        mk= 8 oh=  6.35 fills/h= 16.88 rew/h=1.176 AS60=1.87 CI[1.4, 2.36] cen=-0.164 CI[-0.368, 0.059] cons=-0.245 halves=[-0.274, -0.061] pass=False
+q1_BACK    esports (live period) mk= 8 oh=  6.35 fills/h= 16.88 rew/h=1.176 AS60=1.87 CI[1.4, 2.36] cen=-0.164 CI[-0.368, 0.059] cons=-0.245 halves=[-0.274, -0.061] pass=False
+q1_BACK    table tennis   mk=11 oh=  3.94 fills/h= 35.78 rew/h=0.069 AS60=2.61 CI[1.42, 3.58] cen=-0.933 CI[-1.568, -0.423] cons=-1.28 halves=[-0.449, -1.639] pass=False
+q1_BACK    table tennis (live period) mk=11 oh=  3.94 fills/h= 35.78 rew/h=0.069 AS60=2.61 CI[1.42, 3.58] cen=-0.933 CI[-1.568, -0.423] cons=-1.28 halves=[-0.449, -1.639] pass=False
+q1_BACK    tennis         mk= 7 oh=  4.01 fills/h= 11.48 rew/h=0.267 AS60=3.76 CI[1.47, 7.54] cen=-0.432 CI[-0.956, -0.156] cons=-0.865 halves=[-0.027, -0.621] pass=False
+q1_BACK    tennis (live period) mk= 7 oh=  4.01 fills/h= 11.48 rew/h=0.267 AS60=3.76 CI[1.47, 7.54] cen=-0.432 CI[-0.956, -0.156] cons=-0.865 halves=[-0.027, -0.621] pass=False
+q1_FRONT   esports        mk= 8 oh=  6.35 fills/h= 17.15 rew/h=0.933 AS60=1.72 CI[1.31, 2.11] cen=-0.161 CI[-0.297, 0.014] cons=-0.229 halves=[-0.281, -0.075] pass=False
+q1_FRONT   esports (live period) mk= 8 oh=  6.35 fills/h= 17.15 rew/h=0.933 AS60=1.72 CI[1.31, 2.11] cen=-0.161 CI[-0.297, 0.014] cons=-0.229 halves=[-0.281, -0.075] pass=False
+q1_FRONT   table tennis   mk=11 oh=  3.94 fills/h= 40.45 rew/h=0.069 AS60=2.12 CI[0.94, 3.17] cen=-0.856 CI[-1.557, -0.331] cons=-1.284 halves=[-0.478, -1.445] pass=False
+q1_FRONT   table tennis (live period) mk=11 oh=  3.94 fills/h= 40.45 rew/h=0.069 AS60=2.12 CI[0.94, 3.17] cen=-0.856 CI[-1.557, -0.331] cons=-1.284 halves=[-0.478, -1.445] pass=False
+q1_FRONT   tennis         mk= 7 oh=  4.01 fills/h= 14.83 rew/h=0.259 AS60=2.15 CI[0.65, 4.78] cen=-0.319 CI[-0.808, -0.093] cons=-0.709 halves=[-0.003, -0.494] pass=False
+q1_FRONT   tennis (live period) mk= 7 oh=  4.01 fills/h= 14.83 rew/h=0.259 AS60=2.15 CI[0.65, 4.78] cen=-0.319 CI[-0.808, -0.093] cons=-0.709 halves=[-0.003, -0.494] pass=False
+q5_BACK    esports        mk= 8 oh=  6.35 fills/h= 22.85 rew/h=0.882 AS60=3.23 CI[2.45, 4.27] cen=-0.692 CI[-1.034, -0.482] cons=-0.93 halves=[-1.0, -0.234] pass=False
+q5_BACK    esports (live period) mk= 8 oh=  6.35 fills/h= 22.85 rew/h=0.882 AS60=3.23 CI[2.45, 4.27] cen=-0.692 CI[-1.034, -0.482] cons=-0.93 halves=[-1.0, -0.234] pass=False
+q5_BACK    table tennis   mk=11 oh=  3.94 fills/h= 65.98 rew/h=0.244 AS60=2.89 CI[0.43, 5.14] cen=-1.91 CI[-3.677, -0.319] cons=-3.394 halves=[-1.424, -2.637] pass=False
+q5_BACK    table tennis (live period) mk=11 oh=  3.94 fills/h= 65.98 rew/h=0.244 AS60=2.89 CI[0.43, 5.14] cen=-1.91 CI[-3.677, -0.319] cons=-3.394 halves=[-1.424, -2.637] pass=False
+q5_BACK    tennis         mk= 7 oh=  4.01 fills/h= 28.94 rew/h=0.380 AS60=4.94 CI[0.01, 10.44] cen=-1.431 CI[-4.322, -0.006] cons=-3.02 halves=[0.452, -1.783] pass=False
+q5_BACK    tennis (live period) mk= 7 oh=  4.01 fills/h= 28.94 rew/h=0.380 AS60=4.94 CI[0.01, 10.44] cen=-1.431 CI[-4.322, -0.006] cons=-3.02 halves=[0.452, -1.783] pass=False
+q5_FRONT   esports        mk= 8 oh=  6.35 fills/h= 22.80 rew/h=0.731 AS60=2.22 CI[1.28, 3.28] cen=-0.46 CI[-0.786, -0.225] cons=-0.701 halves=[-0.653, 0.002] pass=False
+q5_FRONT   esports (live period) mk= 8 oh=  6.35 fills/h= 22.80 rew/h=0.731 AS60=2.22 CI[1.28, 3.28] cen=-0.46 CI[-0.786, -0.225] cons=-0.701 halves=[-0.653, 0.002] pass=False
+q5_FRONT   table tennis   mk=11 oh=  3.94 fills/h= 68.68 rew/h=0.241 AS60=2.66 CI[0.43, 5.09] cen=-1.83 CI[-3.745, -0.298] cons=-3.498 halves=[-1.704, -2.008] pass=False
+q5_FRONT   table tennis (live period) mk=11 oh=  3.94 fills/h= 68.68 rew/h=0.241 AS60=2.66 CI[0.43, 5.09] cen=-1.83 CI[-3.745, -0.298] cons=-3.498 halves=[-1.704, -2.008] pass=False
+q5_FRONT   tennis         mk= 7 oh=  4.01 fills/h= 30.45 rew/h=0.282 AS60=4.25 CI[-0.09, 9.16] cen=-1.293 CI[-4.027, 0.024] cons=-2.789 halves=[0.364, -1.501] pass=False
+q5_FRONT   tennis (live period) mk= 7 oh=  4.01 fills/h= 30.45 rew/h=0.282 AS60=4.25 CI[-0.09, 9.16] cen=-1.293 CI[-4.027, 0.024] cons=-2.789 halves=[0.364, -1.501] pass=False
