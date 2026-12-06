@@ -1,0 +1,32 @@
+test set: 60 windows with INFERRED settlement (0 AMBIGUOUS excluded: []); dates ['2026-11-13', '2026-11-14']
+C   HBT RA/OBS {"windows": 60, "net": -0.14522, "matched_pnl": 0.09538, "residual_pnl": -0.22988, "fees": 0.01072, "matched_ct": 10.45, "contracts": 21.47, "capital": 10.59522, "net_per_usd": -0.01371, "fills_w": 7.66667, "net_w": -0.00242} (3.9s)
+R1  HBT fire 0.331 {"windows": 60, "net": -0.1702, "matched_pnl": 0.02254, "residual_pnl": -0.17304, "fees": 0.0197, "matched_ct": 9.78, "contracts": 19.96, "capital": 9.9502, "net_per_usd": -0.01711, "fills_w": 6.5, "net_w": -0.00284}
+    RR  {"windows": 60, "net": -0.17318, "matched_pnl": 0.11054, "residual_pnl": -0.26958, "fees": 0.01415, "matched_ct": 9.8085, "contracts": 20.3575, "capital": 9.98168, "net_per_usd": -0.01735, "fills_w": 6.73833, "net_w": -0.00289}
+    vs_C: d_net_w -0.00042 [-0.00315, +0.00230]  d_net_per_usd -0.00340 [-0.01934, +0.01302]  d_matched_pnl_w -0.00121 [-0.00457, +0.00204]  d_residual_pnl_w +0.00095 [-0.00187, +0.00360]  d_matched_ct_w -0.01117 [-0.02900, +0.00583]  d_fills_w -1.16667 [-2.42792, +0.10000]
+    vs_RR: d_net_w +0.00005 [-0.00276, +0.00278]  d_net_per_usd +0.00024 [-0.01710, +0.01694]  d_matched_pnl_w -0.00147 [-0.00461, +0.00144]  d_residual_pnl_w +0.00161 [-0.00052, +0.00361]  d_matched_ct_w -0.00048 [-0.01404, +0.01405]  d_fills_w -0.23833 [-1.08946, +0.72583]
+    verdict: {'net_vs_C': False, 'net_vs_RR': False, 'net_per_usd_vs_C': False, 'fills_guard': True, 'matched_guard': True, 'PASS': False}
+    HBT RA   FAST (robustness) d_net_w +0.00018 [-0.00297, +0.00336]  d_net/$ -0.0008 [-0.0196, +0.0171]
+    HBT RA   SLOW (robustness) d_net_w +0.00142 [-0.00120, +0.00403]  d_net/$ +0.0056 [-0.0111, +0.0218]
+    HBT POW3 OBS  (robustness) d_net_w +0.00008 [-0.00230, +0.00267]  d_net/$ -0.0004 [-0.0154, +0.0150]
+    CLS CAL    arm net/w +0.00018 vs C -0.00092  d_net_w +0.00110 [-0.00049, +0.00283]  d_net/$ +0.0058 [-0.0031, +0.0151]
+    CLS HAZARD arm net/w +0.00018 vs C -0.00134  d_net_w +0.00151 [-0.00107, +0.00434]  d_net/$ +0.0092 [-0.0071, +0.0267]
+R2  HBT fire 0.470 {"windows": 60, "net": -0.17257, "matched_pnl": -0.00795, "residual_pnl": -0.14185, "fees": 0.02277, "matched_ct": 9.24, "contracts": 18.9, "capital": 9.41257, "net_per_usd": -0.01833, "fills_w": 6.1, "net_w": -0.00288}
+    RR  {"windows": 60, "net": -0.20312, "matched_pnl": 0.05725, "residual_pnl": -0.24322, "fees": 0.01715, "matched_ct": 9.3785, "contracts": 19.4765, "capital": 9.58162, "net_per_usd": -0.0212, "fills_w": 6.22583, "net_w": -0.00339}
+    vs_C: d_net_w -0.00046 [-0.00320, +0.00245]  d_net_per_usd -0.00463 [-0.02239, +0.01352]  d_matched_pnl_w -0.00172 [-0.00523, +0.00166]  d_residual_pnl_w +0.00147 [-0.00064, +0.00370]  d_matched_ct_w -0.02017 [-0.04311, +0.00311]  d_fills_w -1.56667 [-3.06125, -0.10542]
+    vs_RR: d_net_w +0.00051 [-0.00257, +0.00363]  d_net_per_usd +0.00287 [-0.01746, +0.02333]  d_matched_pnl_w -0.00109 [-0.00440, +0.00234]  d_residual_pnl_w +0.00169 [-0.00038, +0.00369]  d_matched_ct_w -0.00231 [-0.01842, +0.01412]  d_fills_w -0.12583 [-1.06975, +0.95869]
+    verdict: {'net_vs_C': False, 'net_vs_RR': False, 'net_per_usd_vs_C': False, 'fills_guard': True, 'matched_guard': True, 'PASS': False}
+    HBT RA   FAST (robustness) d_net_w -0.00073 [-0.00365, +0.00237]  d_net/$ -0.0075 [-0.0250, +0.0110]
+    HBT RA   SLOW (robustness) d_net_w +0.00051 [-0.00205, +0.00314]  d_net/$ -0.0011 [-0.0191, +0.0163]
+    HBT POW3 OBS  (robustness) d_net_w -0.00004 [-0.00286, +0.00294]  d_net/$ -0.0023 [-0.0199, +0.0162]
+    CLS CAL    arm net/w +0.00016 vs C -0.00092  d_net_w +0.00108 [-0.00059, +0.00281]  d_net/$ +0.0057 [-0.0034, +0.0153]
+    CLS HAZARD arm net/w -0.00050 vs C -0.00134  d_net_w +0.00084 [-0.00181, +0.00365]  d_net/$ +0.0049 [-0.0121, +0.0232]
+R3  HBT fire 0.580 {"windows": 60, "net": -0.23906, "matched_pnl": 0.01779, "residual_pnl": -0.23279, "fees": 0.02406, "matched_ct": 8.67, "contracts": 17.98, "capital": 8.90906, "net_per_usd": -0.02683, "fills_w": 5.58333, "net_w": -0.00398}
+    RR  {"windows": 60, "net": -0.21384, "matched_pnl": 0.06554, "residual_pnl": -0.26117, "fees": 0.01821, "matched_ct": 9.215, "contracts": 19.2225, "capital": 9.42984, "net_per_usd": -0.02268, "fills_w": 6.07833, "net_w": -0.00356}
+    vs_C: d_net_w -0.00156 [-0.00515, +0.00212]  d_net_per_usd -0.01313 [-0.04153, +0.01110]  d_matched_pnl_w -0.00129 [-0.00481, +0.00255]  d_residual_pnl_w -0.00005 [-0.00407, +0.00324]  d_matched_ct_w -0.02967 [-0.05645, +0.00034]  d_fills_w -2.08333 [-3.66125, -0.42208]
+    vs_RR: d_net_w -0.00042 [-0.00441, +0.00344]  d_net_per_usd -0.00416 [-0.03582, +0.02190]  d_matched_pnl_w -0.00080 [-0.00421, +0.00262]  d_residual_pnl_w +0.00047 [-0.00287, +0.00334]  d_matched_ct_w -0.00908 [-0.02843, +0.01206]  d_fills_w -0.49500 [-1.45585, +0.59113]
+    verdict: {'net_vs_C': False, 'net_vs_RR': False, 'net_per_usd_vs_C': False, 'fills_guard': True, 'matched_guard': True, 'PASS': False}
+    HBT RA   FAST (robustness) d_net_w +0.00013 [-0.00337, +0.00365]  d_net/$ -0.0030 [-0.0278, +0.0195]
+    HBT RA   SLOW (robustness) d_net_w +0.00034 [-0.00337, +0.00379]  d_net/$ -0.0045 [-0.0339, +0.0199]
+    HBT POW3 OBS  (robustness) d_net_w -0.00114 [-0.00469, +0.00236]  d_net/$ -0.0107 [-0.0397, +0.0129]
+    CLS CAL    arm net/w -0.00020 vs C -0.00092  d_net_w +0.00071 [-0.00145, +0.00287]  d_net/$ +0.0037 [-0.0081, +0.0155]
+    CLS HAZARD arm net/w -0.00099 vs C -0.00134  d_net_w +0.00035 [-0.00237, +0.00307]  d_net/$ +0.0015 [-0.0166, +0.0190]

@@ -1,0 +1,94 @@
+{
+ "C": {
+  "ALL": {
+   "fills": 445,
+   "through_share": 0.597752808988764,
+   "settle_markout_c_per_ct": -1.0513064133016643,
+   "markout_through_c": -4.8071262587141845,
+   "markout_queue_c": 4.9054054054054115
+  },
+  "OPEN": {
+   "fills": 85,
+   "through_share": 0.6352941176470588,
+   "settle_markout_c_per_ct": -5.841726618705037,
+   "markout_through_c": -14.95248868778281,
+   "markout_queue_c": 10.075098814229245
+  },
+  "IN_POS": {
+   "fills": 360,
+   "through_share": 0.5888888888888889,
+   "settle_markout_c_per_ct": 1.3099290780141901,
+   "markout_through_c": 0.47467608951707985,
+   "markout_queue_c": 2.5739750445632827
+  }
+ },
+ "R1": {
+  "ALL": {
+   "fills": 368,
+   "through_share": 0.592391304347826,
+   "settle_markout_c_per_ct": 0.2043795620437969,
+   "markout_through_c": -0.5729957805907175,
+   "markout_queue_c": 1.461118690313781
+  },
+  "OPEN": {
+   "fills": 71,
+   "through_share": 0.6619718309859155,
+   "settle_markout_c_per_ct": -7.795570698466782,
+   "markout_through_c": -11.489847715736046,
+   "markout_queue_c": -0.2538860103626937
+  },
+  "IN_POS": {
+   "fills": 297,
+   "through_share": 0.5757575757575758,
+   "settle_markout_c_per_ct": 3.7325319308790537,
+   "markout_through_c": 4.864728192161824,
+   "markout_queue_c": 2.0740740740740766
+  }
+ },
+ "R2": {
+  "ALL": {
+   "fills": 339,
+   "through_share": 0.5958702064896755,
+   "settle_markout_c_per_ct": 0.05066815144766233,
+   "markout_through_c": -2.2533572068039436,
+   "markout_queue_c": 3.8409425625920517
+  },
+  "OPEN": {
+   "fills": 66,
+   "through_share": 0.6666666666666666,
+   "settle_markout_c_per_ct": -6.105555555555557,
+   "markout_through_c": -11.414168937329702,
+   "markout_queue_c": 5.156069364161849
+  },
+  "IN_POS": {
+   "fills": 273,
+   "through_share": 0.5787545787545788,
+   "settle_markout_c_per_ct": 2.6974522292993734,
+   "markout_through_c": 2.2293333333333356,
+   "markout_queue_c": 3.391304347826088
+  }
+ },
+ "R3": {
+  "ALL": {
+   "fills": 306,
+   "through_share": 0.5555555555555556,
+   "settle_markout_c_per_ct": -0.6460541813898708,
+   "markout_through_c": -3.0029585798816587,
+   "markout_queue_c": 2.8479532163742713
+  },
+  "OPEN": {
+   "fills": 63,
+   "through_share": 0.6349206349206349,
+   "settle_markout_c_per_ct": -4.9071566731141205,
+   "markout_through_c": -11.64583333333333,
+   "markout_queue_c": 7.602209944751381
+  },
+  "IN_POS": {
+   "fills": 243,
+   "through_share": 0.5349794238683128,
+   "settle_markout_c_per_ct": 1.2193056731583427,
+   "markout_through_c": 1.2802359882005903,
+   "markout_queue_c": 1.1371769383697812
+  }
+ }
+}
