@@ -564,9 +564,10 @@ def max_completion_price(pos: Mapping[str, Any], cost: Mapping[str, Any],
 
     Buying the deficit side raises only that side's quantity; total cost
     rises by q*p + fee. Floor after = min(n_def + q, n_heavy) - C - q*p - fee.
-    Cost is strictly increasing in p (d/dp = q(1 + theta(1 - 2p)) > 0), so
-    the feasible prices are an interval [tick, p*]; found by bisection on
-    the integer tick grid with the EXACT banker's-rounded fee (one fill).
+    The tick grid is enumerated exactly with the shared banker's-rounded
+    fee (one fill). This is the ONE completion-price implementation shared
+    by sports and crypto: src/l5_hybrid_completion.max_completion_price
+    delegates here.
 
     Returns the gross (hard) answer and, labelled, the rebate-adjusted
     model (gross fee minus banker's-rounded rebate) -- NOT cash, never for
@@ -594,16 +595,17 @@ def max_completion_price(pos: Mapping[str, Any], cost: Mapping[str, Any],
         return fl, fee, reb
 
     def search(rebate: bool) -> Optional[D]:
-        lo, hi = 1, int((ONE / t).to_integral_value()) - 1  # in ticks
-        if floor_at(lo * t, rebate)[0] < target:
-            return None
-        while lo < hi:
-            mid = (lo + hi + 1) // 2
-            if floor_at(mid * t, rebate)[0] >= target:
-                lo = mid
-            else:
-                hi = mid - 1
-        return lo * t
+        # exact enumeration from the top tick down (the method of the
+        # hybrid branch's original): no monotonicity assumed across the
+        # fee's banker's-rounding steps
+        n_ticks = int((ONE / t).to_integral_value(rounding=ROUND_DOWN))
+        if n_ticks > 10000:
+            raise ValueError("tick grid too large")
+        for i in range(n_ticks, 0, -1):
+            p = i * t
+            if p < ONE and floor_at(p, rebate)[0] >= target:
+                return p
+        return None
 
     def continuous(eff: D) -> Optional[D]:
         # q*p + eff*q*p*(1-p) = K  ->  eff*q*p^2 - q(1+eff)p + K = 0

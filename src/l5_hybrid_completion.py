@@ -8,7 +8,9 @@ def fee(qty, price, theta):
     q,p,t = map(num,(qty,price,theta))
     if q < ZERO or not ZERO <= p <= ONE or t < ZERO:
         raise ValueError("invalid fee inputs")
-    return (t*q*p*(ONE-p)).quantize(D("0.01"), rounding=ROUND_HALF_EVEN)
+    # single fee source shared by sports and crypto: src/pmus_fees
+    from src import pmus_fees
+    return pmus_fees.taker_fee_charge(p, q, theta=t)
 
 def payoff(yes, no, cost):
     y,n,c = map(num,(yes,no,cost))
@@ -41,12 +43,9 @@ def max_completion_price(yes,no,cost,qty,target,tick,theta):
     y,n,c,q,f,t,k=map(num,(yes,no,cost,qty,target,tick,theta))
     if min(y,n)<ZERO or not ZERO<q<=abs(y-n) or not ZERO<t<ONE or k<ZERO:
         raise ValueError("invalid completion inputs")
-    # Exact enumeration handles fee rounding without assuming monotonicity.
-    count=int(ONE/t)
-    if count>10000: raise ValueError("tick grid too large")
-    side="NO" if y>n else "YES"
-    for i in range(count,0,-1):
-        p=i*t
-        if p<ONE and min(action_payoff(y,n,c,side,"BUY",[(q,p)],k))>=f:
-            return p
-    return None
+    # One implementation: the shared payoff engine (src/pmus_l5_payoff)
+    # enumerates the tick grid exactly with the shared banker's-rounded fee.
+    from src import pmus_l5_payoff as PO
+    r=PO.max_completion_price({"YES":y,"NO":n},{"YES":c,"NO":ZERO},f,
+                              qty=q,theta=k,tick=t)
+    return r.get("max_price_gross")

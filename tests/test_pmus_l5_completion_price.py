@@ -35,6 +35,13 @@ def test_max_price_for_20_target():
     assert "MODEL ONLY" in m["label"]
 
 
+def test_hybrid_wrappers_share_one_engine():
+    from src import l5_hybrid_completion as H
+    assert H.max_completion_price(1000, 400, 620, 600, 20, ".01",
+                                  ".0695") == D("0.58")
+    assert H.fee(600, ".55", ".0695") == D("10.32")
+
+
 def test_max_price_maker_fine_tick_and_edges():
     assert P.max_completion_price(POS, COST, 20, taker=False)[
         "max_price_gross"] == D("0.60")        # 360 / 600, maker fee 0
