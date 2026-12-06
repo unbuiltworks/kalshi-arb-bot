@@ -31,6 +31,8 @@ import collections
 import datetime as dt
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 
+from src import l5_asset_spec as ASPEC
+
 WINDOW_S = 900.0
 
 #: an L5 action counts as covered when a book state exists within this many
@@ -76,6 +78,16 @@ def window_start_epoch(slug: str) -> Optional[float]:
             .replace(tzinfo=dt.timezone.utc).timestamp()
     except Exception:                                          # noqa: BLE001
         return None
+
+
+def window_len(slug: str) -> float:
+    """Window length for coverage. Crypto slugs keep the historical 900 s
+    (unchanged behaviour, including for 5m slugs); a non-crypto series from
+    `l5_asset_spec` uses its own length."""
+    got = ASPEC.parse_slug(slug)
+    if got is not None and got[0].asset_class != "crypto":
+        return float(got[0].window_s)
+    return WINDOW_S
 
 
 def book_states(docs: Iterable[Mapping[str, Any]]) -> Dict[str, List[dict]]:
@@ -148,13 +160,14 @@ def book_at(books: Sequence[Mapping[str, Any]], t: float,
     return to_bbo(prior[-1]) if prior else None
 
 
-def _coverage(usable: Sequence[Mapping[str, Any]], ws: float) -> Dict[str, Any]:
+def _coverage(usable: Sequence[Mapping[str, Any]], ws: float,
+              window_s: float = WINDOW_S) -> Dict[str, Any]:
     """Union of freshness intervals, clipped to the window.
 
     Each received state covers [t, t + ATTACH_S]. Nothing is filled in
     between two states beyond that, so a gap in the tape reads as a gap.
     """
-    lo, hi = ws, ws + WINDOW_S
+    lo, hi = ws, ws + window_s
     spans: List[List[float]] = []
     for b in usable:
         a, z = max(lo, b["t"]), min(hi, b["t"] + ATTACH_S)
@@ -174,7 +187,7 @@ def _coverage(usable: Sequence[Mapping[str, Any]], ws: float) -> Dict[str, Any]:
         cursor = max(cursor, z)
     if cursor < hi:
         gaps.append(hi - cursor)
-    return {"pct": round(100.0 * covered / WINDOW_S, 1),
+    return {"pct": round(100.0 * covered / window_s, 1),
             "max_gap_s": round(max(gaps), 1) if gaps else 0.0}
 
 
@@ -189,6 +202,7 @@ def evaluate(slug: str,
     another shows up here as one side present and the other missing.
     """
     ws = window_start_epoch(slug)
+    wl = window_len(slug)
     books = list(books_by_market.get(slug) or ())
     trades = list(trades_by_market.get(slug) or ())
     usable = [b for b in books if b.get("status") == USABLE]
@@ -196,7 +210,7 @@ def evaluate(slug: str,
     # Did we observe this window WHILE IT WAS OPEN? Anything else is a market
     # we met after it had already settled, and its emptiness says nothing
     # about our blindness.
-    in_window = (lambda t: ws is not None and ws <= t <= ws + WINDOW_S)
+    in_window = (lambda t: ws is not None and ws <= t <= ws + wl)
     observed_live = (any(in_window(b["t"]) for b in books)
                      or any(in_window(t) for t in trades))
     if ws is None or not observed_live:
@@ -221,7 +235,7 @@ def evaluate(slug: str,
 
     first_book = (usable[0]["t"] - ws) if (usable and ws is not None) else None
     first_trade = (trades[0] - ws) if (trades and ws is not None) else None
-    cov = _coverage(usable, ws) if (usable and ws is not None) else {}
+    cov = _coverage(usable, ws, wl) if (usable and ws is not None) else {}
 
     attached = unattached = 0
     for a in l5_actions:

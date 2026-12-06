@@ -53,10 +53,13 @@ from src import l5_shared_reservation as RESV
 from src import l5_live_safety as SAFE
 from src import l5_order_registry_server as REG
 from src import l5_live_authorization as AUTH
+from src import l5_asset_spec as ASPEC
 
 D = Decimal
 UTC = dt.timezone.utc
-WINDOW_S = 300.0
+#: `L5_ASSET_SPEC` unset => btc5m => 300.0, the historical value.
+ASSET_SPEC = ASPEC.selected("btc5m")
+WINDOW_S = float(ASSET_SPEC.window_s)
 STEP_S = 5.0
 
 #: ---------------- STEP LOG: the executor's evaluation blocks (report only).
@@ -3507,8 +3510,19 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     #: reporting p_up null with UNEXPECTED_INDEX purely because this
     #: construction could only ever ask for Bitcoin's.
     _row = REG.BY_STRATEGY[X.STRATEGY]
-    ref = REF.Reference(window_s=WINDOW_S, asset=_row.asset,
-                        index_symbol=_row.index_symbol)
+    if ASPEC.is_explicit():
+        #: AN EXPLICIT ASSET SPEC MUST AGREE WITH THE STRATEGY'S SERIES. The
+        #: strategy (L5_5M_STRATEGY) owns the prefix/coid/origin; a spec for
+        #: any other series would trade one market while pricing another.
+        if ASSET_SPEC.market_prefix != X.MARKET_PREFIX or \
+                float(ASSET_SPEC.window_s) != float(_row.horizon_s):
+            raise SystemExit(
+                "L5_ASSET_SPEC=%s does not match strategy %s (%s): refusing"
+                % (ASSET_SPEC.key, X.STRATEGY, X.MARKET_PREFIX))
+        ref = ASPEC.make_reference(ASSET_SPEC, btc_factory=REF.Reference)
+    else:
+        ref = REF.Reference(window_s=WINDOW_S, asset=_row.asset,
+                            index_symbol=_row.index_symbol)
     print("L5_BTC5M_REFERENCE %s" % {
         "strategy": X.STRATEGY, "asset": _row.asset,
         "index_symbol": _row.index_symbol, "window_s": WINDOW_S}, flush=True)

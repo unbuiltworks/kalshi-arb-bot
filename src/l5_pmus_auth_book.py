@@ -34,8 +34,12 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 from src import pmus_ws_evidence_recorder as R
+from src import l5_asset_spec as ASPEC
 
-WINDOW_S = 900
+#: The series this module's own window/slug helpers follow. `L5_ASSET_SPEC`
+#: unset => btc15m, i.e. exactly the historical "cpc-btc-updown-15m-" / 900.
+SPEC = ASPEC.selected("btc15m")
+WINDOW_S = int(SPEC.window_s)
 #: subscribe the next window this long before it opens
 LEAD_S = 120.0
 #: reconnect with a fresh subscription set once this many slugs accumulate
@@ -74,8 +78,8 @@ def window_start(now: Optional[float] = None) -> int:
 
 def slug_for(ws: int) -> str:
     d = dt.datetime.fromtimestamp(ws, dt.timezone.utc)
-    return "cpc-btc-updown-15m-%s-%02d%02dz" % (
-        d.strftime("%Y-%m-%d"), d.hour, d.minute)
+    return "%s%s-%02d%02dz" % (
+        SPEC.market_prefix, d.strftime("%Y-%m-%d"), d.hour, d.minute)
 
 
 def slug_start(slug: str) -> Optional[int]:

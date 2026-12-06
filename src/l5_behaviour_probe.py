@@ -78,8 +78,14 @@ RATE_ENVS = ("L5_BTC5M_STRADDLE_P_PAIR_NATURAL",
              "L5_BTC5M_STRADDLE_P_COMPLETE",
              "L5_BTC5M_STRADDLE_P_LONE_WIN")
 
-SERIES_PREFIX = "cpc-btc-updown-5m-"
-_SLUG = re.compile(r"^cpc-btc-updown-5m-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})z$")
+#: The 5-minute runner's series; `L5_ASSET_SPEC` unset => btc5m, i.e. the
+#: historical "cpc-btc-updown-5m-" pattern exactly.
+from src import l5_asset_spec as ASPEC  # noqa: E402
+SPEC = ASPEC.selected("btc5m")
+SERIES_PREFIX = SPEC.market_prefix
+_SLUG = re.compile("^" + re.escape(SERIES_PREFIX)
+                   + r"(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})z$")
+_WINDOW_MIN = int(SPEC.window_s) // 60
 
 FIELDS = ("class", "acknowledgement", "entry_ev", "market",
           "window_start_utc", "expires_utc", "issued_utc",
@@ -121,7 +127,7 @@ def slug_window_start(market: Any) -> Optional[dt.datetime]:
         got = dt.datetime(y, mo, d, h, mi, tzinfo=UTC)
     except ValueError:
         return None
-    return got if mi % 5 == 0 else None
+    return got if mi % _WINDOW_MIN == 0 else None
 
 
 def read_document(market: Any, now: dt.datetime,
