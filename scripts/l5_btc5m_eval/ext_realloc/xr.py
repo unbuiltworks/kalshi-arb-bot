@@ -94,16 +94,19 @@ class Policy:
                     if v is not None:
                         out.append(dict(kind='COMPLETION', legs=[(d, px, q)], ev=v, usd=px * q, depth=depth))
         elif abs(gap) < 0.01 and ctx['t'] < T_ACQ_END:
-            bu, _au = self.own_bid_ask(ctx, 'UP')
-            bdn, _ad = self.own_bid_ask(ctx, 'DOWN')
-            if bu >= 0.01 and bdn >= 0.01:
-                q = floor2(budget / (bu + bdn))
-                if q >= 0.01:
-                    vu = self.ev(ctx, working, self.M_ACQ, 'UP', bu, q, 0)
-                    vd = self.ev(ctx, working, self.M_ACQ, 'DOWN', bdn, q, 0)
-                    if vu is not None and vd is not None:
-                        out.append(dict(kind='ACQUISITION', legs=[('UP', bu, q), ('DOWN', bdn, q)], ev=vu + vd,
-                                        usd=(bu + bdn) * q, depth=0))
+            #: AMENDMENT B: fresh acquisition is ONE maker buy at a side's bid, valued by the ACQ table -- exactly how
+            #: ACQ lots were measured (a lot opened at balance plus the completions it later received). Valuing a
+            #: pair as two ACQ lots would count the pair's matched profit twice.
+            for s_ in ('UP', 'DOWN'):
+                b_, a_ = self.own_bid_ask(ctx, s_)
+                if b_ < 0.01 or b_ >= a_ - 1e-9:
+                    continue
+                q = floor2(budget / b_)
+                if q < 0.01:
+                    continue
+                v = self.ev(ctx, working, self.M_ACQ, s_, b_, q, 0)
+                if v is not None:
+                    out.append(dict(kind='ACQUISITION', legs=[(s_, b_, q)], ev=v, usd=b_ * q, depth=0))
         return out
 
     def place(self, orders, alt):

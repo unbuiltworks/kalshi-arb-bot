@@ -128,3 +128,27 @@ Both are on TEST, paired by window, with a window-clustered bootstrap (5,000) fo
 - A replay pass is not live evidence. The fill model is calibrated, not exact (section 3).
 - The evaluator's tables are fitted on 49 windows.
 - Nothing here is realized profit.
+
+## 9. Amendments (made after the TRAIN tables were first computed, BEFORE any policy was simulated)
+
+**A. Lot classes.**
+- **Problem.** Run as first written, section 4 put almost every extension lot in ACQ (TRAIN: ACQ 201, EXT 12). The controller's TRAJECTORY_ADD extensions are mostly placed from a balanced position, and "balanced" was tested first.
+- **Change.** That contradicts section 1, which quotes the sequence lens, and section 5, which identifies extensions by TRAJECTORY_ADD. The classes now follow the sequence lens:
+  - **EXT** = a lot from a fill sized TRAJECTORY_ADD (not an opening order, not recovery or crossing);
+  - **ACQ** = a lot from an opening order, or opened at balance otherwise;
+  - anything else is OTHER and is not used.
+- **Evaluator tables.** The extension under test and the completion alternative use the EXT table; the acquisition alternative uses the ACQ table.
+
+**B. Fresh acquisition.**
+- **Change.** It is now ONE maker buy at a side's bid (whichever side has the higher joint value), valued with the ACQ table.
+- **Reason.** That is exactly how ACQ lots are measured: a lot opened at balance plus the completions it later received. Valuing a two-leg pair as two ACQ lots would count the pair's matched profit twice.
+
+**Disclosure.**
+- While checking amendment A, the class values were also printed for all 122 windows and for TEST: EXT −5.42 and −8.70 c/$; ACQ +0.23 and −0.32 c/$; completion value per completed share −0.0083 and **−0.0586**. The TRAIN completion value is **+0.0582**.
+- No policy had been simulated. The rule's tables remain TRAIN-only and were not changed by this.
+- It is stated here because the completion value changes sign out of time, which is directly relevant to the outcome.
+
+**TRAIN tables** (amendment A): `reports/evidence/btc5m_ext_realloc_20261206/calib_out.txt`.
+- EXT −1.25 c/$ (145 lots);
+- ACQ +1.02 c/$ (84 lots);
+- completion +0.0582 per completed share (111 pieces).

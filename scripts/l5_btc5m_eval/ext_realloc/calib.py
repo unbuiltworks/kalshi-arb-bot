@@ -2,8 +2,8 @@
 (pre-registration reports/l5_btc5m_extension_reallocation_preregistration_20261206.md, section 4).
 
 FIFO lots as in the sequence lens: each fill first completes the oldest opposite lots; its unmatched remainder
-opens a lot. Lot classes: ACQ (opened while the window held no excess: flat or balanced) and EXT (opened on a side
-that already held at least as much as the other, while in position). Sequence value per share of a lot =
+opens a lot. Lot classes (AMENDMENT A, as the sequence lens): EXT = lot from a fill sized TRAJECTORY_ADD (not an opening
+order, not recovery/crossing); ACQ = lot from an opening order, or opened at balance otherwise; else OTHER. Sequence value per share of a lot =
 [sum matched n (1 - pair cost) + unmatched (won - p)] / lot qty. Cells: minute (0-4) x price class
 (cheap < 0.40 <= mid <= 0.60 < rich); a cell with < 10 TRAIN lots takes its class's pooled mean (qty-weighted).
 Completion value per completed share = TRAIN mean of (won_side - px) over completing pieces with pair cost <= 0.96.
@@ -39,7 +39,6 @@ def lots_of(fills):
         s, o, q, p = x['side'], OTHER[x['side']], x['q'], x['p']
         won = 1.0 if x['won'] else 0.0
         balanced = abs(pos['UP'] - pos['DOWN']) < 0.01 - 1e-12
-        heavy_or_even = pos[s] >= pos[o] - 1e-12
         while q > 1e-9 and Q[o]:
             lot = Q[o][0]
             n = min(q, lot['rem'])
@@ -51,7 +50,16 @@ def lots_of(fills):
             if lot['rem'] <= 1e-9:
                 Q[o].pop(0)
         if q > 1e-9:
-            cls = 'ACQ' if balanced else ('EXT' if heavy_or_even else 'OVER')
+            #: AMENDMENT A (pre-registration section 9): classes follow the sequence lens -- EXT is a lot from a fill
+            #: the controller sized TRAJECTORY_ADD (not an opening order, not recovery/crossing); ACQ is a lot from
+            #: an opening order or opened at balance otherwise; anything else is OTHER.
+            rec = x.get('step_why') in ('RECOVERY_MAKER', 'STRADDLE_COMPLETING_CROSS')
+            if not rec and not x.get('opening_order') and x.get('size_why') == 'TRAJECTORY_ADD':
+                cls = 'EXT'
+            elif not rec and (x.get('opening_order') or balanced):
+                cls = 'ACQ'
+            else:
+                cls = 'OTHER'
             lot = dict(cls=cls, p=p, q=q, rem=q, won=won, matched=[], minute=min(4, int(x['t'] // 60)))
             Q[s].append(lot)
             lots.append(lot)

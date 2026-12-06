@@ -1,0 +1,303 @@
+{
+ "tables": {
+  "ACQ": {
+   "continuation": {
+    "0:cheap": {
+     "p_complete": "1",
+     "edge": "-0.009224"
+    },
+    "0:mid": {
+     "p_complete": "1",
+     "edge": "0.021550"
+    },
+    "0:rich": {
+     "p_complete": "1",
+     "edge": "-0.025342"
+    },
+    "1:cheap": {
+     "p_complete": "1",
+     "edge": "-0.015833"
+    },
+    "1:mid": {
+     "p_complete": "1",
+     "edge": "0.022264"
+    },
+    "1:rich": {
+     "p_complete": "1",
+     "edge": "-0.012353"
+    },
+    "2:cheap": {
+     "p_complete": "1",
+     "edge": "-0.015833"
+    },
+    "2:mid": {
+     "p_complete": "1",
+     "edge": "0.022264"
+    },
+    "2:rich": {
+     "p_complete": "1",
+     "edge": "-0.012353"
+    },
+    "3:cheap": {
+     "p_complete": "1",
+     "edge": "-0.015833"
+    },
+    "3:mid": {
+     "p_complete": "1",
+     "edge": "0.022264"
+    },
+    "3:rich": {
+     "p_complete": "1",
+     "edge": "-0.012353"
+    },
+    "4:cheap": {
+     "p_complete": "1",
+     "edge": "-0.015833"
+    },
+    "4:mid": {
+     "p_complete": "1",
+     "edge": "0.022264"
+    },
+    "4:rich": {
+     "p_complete": "1",
+     "edge": "-0.012353"
+    }
+   },
+   "info": {
+    "0:cheap": {
+     "n": 18,
+     "src": "CELL",
+     "value": -0.009224137931034469
+    },
+    "0:mid": {
+     "n": 35,
+     "src": "CELL",
+     "value": 0.02155038759689924
+    },
+    "0:rich": {
+     "n": 14,
+     "src": "CELL",
+     "value": -0.025342465753424658
+    },
+    "1:cheap": {
+     "n": 2,
+     "src": "POOLED",
+     "value": -0.01583333333333332
+    },
+    "1:mid": {
+     "n": 1,
+     "src": "POOLED",
+     "value": 0.022264150943396243
+    },
+    "1:rich": {
+     "n": 0,
+     "src": "POOLED",
+     "value": -0.012352941176470575
+    },
+    "2:cheap": {
+     "n": 2,
+     "src": "POOLED",
+     "value": -0.01583333333333332
+    },
+    "2:mid": {
+     "n": 1,
+     "src": "POOLED",
+     "value": 0.022264150943396243
+    },
+    "2:rich": {
+     "n": 1,
+     "src": "POOLED",
+     "value": -0.012352941176470575
+    },
+    "3:cheap": {
+     "n": 3,
+     "src": "POOLED",
+     "value": -0.01583333333333332
+    },
+    "3:mid": {
+     "n": 1,
+     "src": "POOLED",
+     "value": 0.022264150943396243
+    },
+    "3:rich": {
+     "n": 2,
+     "src": "POOLED",
+     "value": -0.012352941176470575
+    },
+    "4:cheap": {
+     "n": 1,
+     "src": "POOLED",
+     "value": -0.01583333333333332
+    },
+    "4:mid": {
+     "n": 1,
+     "src": "POOLED",
+     "value": 0.022264150943396243
+    },
+    "4:rich": {
+     "n": 2,
+     "src": "POOLED",
+     "value": -0.012352941176470575
+    }
+   },
+   "n_lots": 84,
+   "qty": 5.0600000000000005,
+   "value_per_share": 0.004703557312252977,
+   "cents_per_usd": 1.01709401709402
+  },
+  "EXT": {
+   "continuation": {
+    "0:cheap": {
+     "p_complete": "1",
+     "edge": "0.014865"
+    },
+    "0:mid": {
+     "p_complete": "1",
+     "edge": "0.041458"
+    },
+    "0:rich": {
+     "p_complete": "1",
+     "edge": "-0.021028"
+    },
+    "1:cheap": {
+     "p_complete": "1",
+     "edge": "-0.039041"
+    },
+    "1:mid": {
+     "p_complete": "1",
+     "edge": "-0.024086"
+    },
+    "1:rich": {
+     "p_complete": "1",
+     "edge": "0.025333"
+    },
+    "2:cheap": {
+     "p_complete": "1",
+     "edge": "-0.002934"
+    },
+    "2:mid": {
+     "p_complete": "1",
+     "edge": "0.001803"
+    },
+    "2:rich": {
+     "p_complete": "1",
+     "edge": "0.001579"
+    },
+    "3:cheap": {
+     "p_complete": "1",
+     "edge": "-0.002934"
+    },
+    "3:mid": {
+     "p_complete": "1",
+     "edge": "0.001803"
+    },
+    "3:rich": {
+     "p_complete": "1",
+     "edge": "-0.021028"
+    },
+    "4:cheap": {
+     "p_complete": "1",
+     "edge": "-0.002934"
+    },
+    "4:mid": {
+     "p_complete": "1",
+     "edge": "0.001803"
+    },
+    "4:rich": {
+     "p_complete": "1",
+     "edge": "-0.021028"
+    }
+   },
+   "info": {
+    "0:cheap": {
+     "n": 12,
+     "src": "CELL",
+     "value": 0.014864864864864828
+    },
+    "0:mid": {
+     "n": 14,
+     "src": "CELL",
+     "value": 0.04145833333333335
+    },
+    "0:rich": {
+     "n": 6,
+     "src": "POOLED",
+     "value": -0.02102803738317758
+    },
+    "1:cheap": {
+     "n": 12,
+     "src": "CELL",
+     "value": -0.03904109589041093
+    },
+    "1:mid": {
+     "n": 28,
+     "src": "CELL",
+     "value": -0.024086021505376334
+    },
+    "1:rich": {
+     "n": 14,
+     "src": "CELL",
+     "value": 0.02533333333333332
+    },
+    "2:cheap": {
+     "n": 8,
+     "src": "POOLED",
+     "value": -0.0029337539432176592
+    },
+    "2:mid": {
+     "n": 9,
+     "src": "POOLED",
+     "value": 0.001803278688524598
+    },
+    "2:rich": {
+     "n": 19,
+     "src": "CELL",
+     "value": 0.0015789473684210702
+    },
+    "3:cheap": {
+     "n": 7,
+     "src": "POOLED",
+     "value": -0.0029337539432176592
+    },
+    "3:mid": {
+     "n": 1,
+     "src": "POOLED",
+     "value": 0.001803278688524598
+    },
+    "3:rich": {
+     "n": 9,
+     "src": "POOLED",
+     "value": -0.02102803738317758
+    },
+    "4:cheap": {
+     "n": 1,
+     "src": "POOLED",
+     "value": -0.0029337539432176592
+    },
+    "4:mid": {
+     "n": 2,
+     "src": "POOLED",
+     "value": 0.001803278688524598
+    },
+    "4:rich": {
+     "n": 3,
+     "src": "POOLED",
+     "value": -0.02102803738317758
+    }
+   },
+   "n_lots": 145,
+   "qty": 6.07,
+   "value_per_share": -0.0046952224052718245,
+   "cents_per_usd": -1.252361910620907
+  }
+ },
+ "completion_edge": "0.058210",
+ "n_completion_pieces": 111,
+ "completion_qty": 4.86,
+ "lot_counts": {
+  "ACQ": 84,
+  "EXT": 145,
+  "OTHER": 14
+ },
+ "train_windows": 49
+}
