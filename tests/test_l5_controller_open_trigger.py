@@ -709,7 +709,10 @@ class TestItUsesFreshAuthenticatedBooksNotL5Activity:
         from src import l5_pmus_auth_book as AB
         src = inspect.getsource(AB.AuthBook.snapshot)
         assert "if not self.connected or not s:" in src
-        assert 'if s.get("bid") is None or s.get("ask") is None' in src
+        #: two-sided (and not locked/crossed) via the shared validity rule
+        assert "if book_invalid(s) is not None:" in src
+        assert AB.book_invalid({"bid": "0.4", "ask": None}) == "ONE_SIDED"
+        assert AB.book_invalid({"bid": None, "ask": "0.4"}) == "ONE_SIDED"
         assert "stream_age_s" in src
         assert '"source": "authenticated_ws"' in src
 
