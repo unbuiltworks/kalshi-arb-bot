@@ -159,6 +159,20 @@ The minimum feasible trip is N = $0.01. That is at least 0.01 contracts at any p
 | 0.30 | 0.28 | 0.07 | 0.09 | 3 | 0.14 / 0.07 | Feasible |
 | 0.457 | 0.43 | 0.12 | 0.14 | 3 | 0.24 / 0.13 | Feasible, but only if BTC5m closes flat. The account room is otherwise smaller. |
 
+**Fitted at the BTC5m close (fresh account heartbeat, 2026-12-06 00:01:58Z).**
+
+The BTC5m guard A/B closed: 24/24 windows settled, realized −$0.0681, lane disarmed. The heartbeat shows:
+- `live_orders` 0, account exposure 0 (`markets_counted` [] account-wide, manual and L5 alike), unresolved 0/0;
+- equity $293.4641 against baseline $293.675, giving **R = $0.3891**. There was no baseline reset.
+
+| R | CUM_LOSS_STOP | **MAX_USD N** | W(N) | worst-case trips k_max | RT_LOSS_STOP | q at 0.50 / 0.90 | Verdict |
+|---|---|---|---|---|---|---|---|
+| **0.3891** | **0.36** | **0.09** | **0.11** | **3** | **0.05** | 0.18 / 0.10 | **Feasible (mechanics probe)** |
+
+- N = 0.10 fails the rule: W = 0.12, and 3 × 0.12 is not < 0.36.
+- **R must be re-read at preflight.** If it is lower, recompute with the formula above; never higher than this row without a fresh read.
+- The 3 Dec MIN-LAC 0.4 YES residual no longer appears in account exposure (0 markets counted account-wide at 00:01:58Z). Preflight still re-checks venue positions.
+
 If the fresh R at preflight is below **$0.05**, CUM is ≤ $0.02 = W(0.01) and the probe is **BLOCKED**.
 
 **Other settings at each R:**
@@ -187,9 +201,9 @@ If the fresh R at preflight is below **$0.05**, CUM is ≤ $0.02 = W(0.01) and t
 | `PMUS_EDGE_TAKER_STRICT_RISK` | `1` |
 | `PMUS_EDGE_TAKER_FEE_THETA_CONS` | `0.11` |
 | `PMUS_EDGE_TAKER_DEPTH_MATCH` | `1` |
-| `PMUS_EDGE_TAKER_MAX_USD` | N from §6 |
-| `PMUS_EDGE_TAKER_CUM_LOSS_STOP` | CUM from §6 |
-| `PMUS_EDGE_TAKER_RT_LOSS_STOP` | `max(0.01, ceil_cent(N/2))` |
+| `PMUS_EDGE_TAKER_MAX_USD` | N from §6: **`0.09`** at R = 0.3891 |
+| `PMUS_EDGE_TAKER_CUM_LOSS_STOP` | CUM from §6: **`0.36`** at R = 0.3891 |
+| `PMUS_EDGE_TAKER_RT_LOSS_STOP` | `max(0.01, ceil_cent(N/2))`: **`0.05`** |
 | `PMUS_EDGE_TAKER_MAX_TRADES` | persisted trades + 10 |
 | `PMUS_EDGE_TAKER_EXIT_GRACE_S` | `600` (default) |
 | `PMUS_TWO_SIDED_MAX_MARKETS` | `1` |
@@ -233,6 +247,15 @@ The pin is one slug for the whole window. Re-pinning is a new owner decision.
    - `cum_loss_stop` and `cfg.max_usd` equal the computed values.
 6. **Intl WS connected.** `CANDIDATE_EVAL` for the pinned slug shows a fair `age_s` p90 under 2 s and no `no_fresh_intl_fair` for 5 min.
 7. **Pinned slug meets the slug rule** at pin time. Record its book snapshot.
+
+**Advance status (read-only, 2026-12-06 00:10Z).** Items 5–7 still need the deploy and a fresh pre-window re-read.
+
+| Item | Status |
+|---|---|
+| 1. BTC5m closed | ✅ Disarmed, 24/24 settled, reconciled. See `reports/l5_btc5m_navd_ab_campaign_close_20261206.md`. |
+| 2. Heartbeat | ✅ At 00:01:58Z: live orders 0, unresolved 0/0, latch CLEAR, operator halt false, exposure 0, R = 0.3891. |
+| 3. Account flat | ✅ Account exposure counts 0 markets. Re-confirm venue positions at preflight. |
+| 4. Risk reader | ✅ `pmus-spring-l5-probe` (still `4ea51db3`, `09425965d`) shows no `ACCOUNT_RISK_SAYS_UNREADABLE`, `ACCOUNT_DRAWDOWN_UNREADABLE` or Traceback from 23:40Z to 00:10Z. Re-check within 30 min of the window. |
 
 ## 9. Deploy steps (WRITTEN ONLY, NOT RUN)
 
@@ -283,9 +306,9 @@ Rollback at any point: set `PMUS_TWO_SIDED_SUBMISSION_LOCK=1` (on the resulting 
 ## 12. Open blockers
 
 - **Owner approval.** This package is NOT AUTHORIZED.
-- **R is unknown until BTC5m closes.** If R < $0.05 the probe is BLOCKED. At R about $0.05 it is a single-trip probe; recommend waiting.
+- **R is resolved:** $0.3891 at 00:01:58Z after the BTC5m close, giving N = 0.09, CUM 0.36, RT stop 0.05 (§6). Re-read at preflight.
 - **The first bot SELL is unproven live** (§4). It fails closed to a held position that is already reserved.
 - **Account-risk reader reliability.** It blocked window 2 for about an hour on 3 Dec; preflight 4 checks it.
-- **Residual from 3 Dec.** The MIN-LAC 0.4 YES maker fill must be settled and reconciled before the window.
+- **Residual from 3 Dec.** The MIN-LAC 0.4 YES maker fill is not in account exposure at 00:01:58Z (0 markets counted). Preflight re-confirms with venue positions.
 - **Forward sample is short.** The prospective count is one evening of CBB. The paper figures assume fills at the displayed book every 4–15 s, with no latency, queue or rejection modelling.
 - **PMUS WS fallback.** The PMUS WS fell back to gateway polling (196 `ws_stale` lines in window 4). This affects decision freshness only: the client re-reads the live BBO before every taker send, and refuses a BUY below the ask or a SELL above the bid.
