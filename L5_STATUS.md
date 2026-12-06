@@ -24,6 +24,15 @@ orders, or touches live services.
 - disarmed deployment: `reports/l5_edge_taker_disarmed_deployment_authorization_20261206.md` (lock 1, taker off, allow-taker off, taker-only on);
 - live package §9: Step B is a separate approval. Live tests are sequential only, with no concurrent sizing. N 0.09 / CUM 0.36 / RT 0.05, with R re-read at preflight.
 
+## 2026-12-06 03:15Z — Edge-taker RC d40c7ebc1 deployed DISARMED and verified (owner-approved); Step B live window prepared, NOT authorized
+
+- Owner approved the disarmed deployment. `release/pmus-edge-taker-rc-d40c7ebc1` pushed from the verified bundle; `pmus-spring-l5-probe` deployment `a64448e5` SUCCESS on `d40c7ebc1b28720445fb4ae139d2ad93843f49f7`. Lock 1, taker 0, allow_taker 0, taker_only 1; staged N 0.09 / CUM 0.36 / RT 0.05.
+- All 8 post-deploy checks PASS (30-min no-order observation, watchdog OK, account unchanged at R 0.3891). Rollback target `4ea51db3`.
+- Step B (one ≤2 h window, one pinned in-play market, alone on the account): `reports/l5_edge_taker_live_window_authorization_20261206.md`. NOT AUTHORIZED.
+- PMData free key connected via proxy (probe 200). Full pipeline run started (≤200 of 600 free downloads; ~300 reserved for overlaying our own Nov 21 / Dec 3–5 windows when they become free).
+- Lifelines fill model (`reports/l5_btc5m_lifelines_fill_20261206.md`): completion probability separates extension outcomes out of time (low −14.6c/$, high +2.8c/$); simulator under-fill is a placement gap. Completion-value rule (P(complete)+cost+residual EV+fees+depth+time; sizing/replenishment) in progress, to be frozen and tested only on new windows.
+- Recorder BTC5m capture packaged, default-off (`a816dd471`, `reports/pmus_recorder_btc5m_capture_package_20261206.md`), awaiting approval.
+
 ## 2026-12-06 02:00Z — BTC5m extension reallocation FAILS; deep-opening measurement probe prepared (not proposed); esports reward eval FAILS (allocator: hold cash)
 
 - **BTC5m decomposition** (121 live windows, $21.08 deployed, −1.07c per $):
