@@ -47,6 +47,14 @@ def live_kw(C):
                 straddle_recovery_pair_cap_exempt=True)
 
 
+#: the completion-only crossing grant every live campaign ran with (behaviour-probe PAYOFF_AWARE_BOUNDED,
+#: L5_BTC5M_TAKER_COMPLETION=YES, max $0.10, fee floor 0.11, margin 0.01, slippage 1 tick). The executor's
+#: own taker gate is emulated in cls.py. Not part of live_kw, so the pre-registered opening-plan runs are
+#: unchanged; pass **TAKER_KW to include it.
+TAKER_KW = dict(completion_cross_enabled=True, taker_completion_only=True,
+                completion_cross_slippage_ticks=1, completion_cross_min_margin=D('0.01'))
+
+
 def params(C, **over):
     kw = live_kw(C)
     kw.update(over)

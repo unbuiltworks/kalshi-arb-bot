@@ -1,0 +1,9 @@
+== by role, per window (122 live windows)
+  ACTUAL       fills/window 7.90 capital/window 0.1728 net/window -0.00185 net/$ -1.07c | by role (fills, $): OPEN 1.93/0.0674, OTHER 0.09/0.0017, REC 0.17/0.0105, TAKER 0.61/0.0055, TRAJECTORY_ADD 2.93/0.0496, WIN_WIN 2.16/0.0381
+  ORIGINAL     fills/window 5.72 capital/window 0.1515 net/window -0.00096 net/$ -0.63c | by role (fills, $): OPEN 1.35/0.0522, REC 0.27/0.0151, TRAJECTORY_ADD 2.14/0.0373, WIN_WIN 1.97/0.0468
+  TAKER        fills/window 5.80 capital/window 0.1519 net/window -0.00157 net/$ -1.03c | by role (fills, $): OPEN 1.35/0.0522, REC 0.26/0.0147, TAKER 0.30/0.0027, TRAJECTORY_ADD 2.16/0.0377, WIN_WIN 1.73/0.0443
+== named models
+  LOW          fills/window 5.80 capital/window 0.1519 net/window -0.00157 net/$ -1.03c | by role (fills, $): OPEN 1.35/0.0522, REC 0.26/0.0147, TAKER 0.30/0.0027, TRAJECTORY_ADD 2.16/0.0377, WIN_WIN 1.73/0.0443
+  CAL          fills/window 7.26 capital/window 0.1791 net/window -0.00191 net/$ -1.06c | by role (fills, $): OPEN 1.42/0.0553, REC 0.40/0.0212, TAKER 0.19/0.0012, TRAJECTORY_ADD 3.16/0.0552, WIN_WIN 2.09/0.0461
+  HIGH         fills/window 8.05 capital/window 0.1915 net/window +0.00078 net/$ +0.41c | by role (fills, $): OPEN 1.44/0.0559, REC 0.35/0.0188, TAKER 0.18/0.0011, TRAJECTORY_ADD 3.62/0.0631, WIN_WIN 2.46/0.0525
+  PESSIMISTIC  fills/window 5.28 capital/window 0.1408 net/window -0.00429 net/$ -3.05c | by role (fills, $): OPEN 1.33/0.0514, REC 0.26/0.0142, TAKER 0.28/0.0026, TRAJECTORY_ADD 1.90/0.0333, WIN_WIN 1.52/0.0391

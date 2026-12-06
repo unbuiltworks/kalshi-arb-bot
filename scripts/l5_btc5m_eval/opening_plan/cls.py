@@ -56,6 +56,9 @@ POS_HAZ_MULT = float(os.environ.get('CLS_POS_HAZ_MULT', '1.0'))
 #: the queue hazard adds fills without that selection.
 POS_DEAD_MULT = float(os.environ.get('CLS_POS_DEAD_MULT', '1.0'))
 TAKER_FEE = 0.11
+#: completion-only taker notional cap (the live campaigns' L5_BTC5M_TAKER_COMPLETION_MAX_USD). The CLS places
+#: crossing orders only when the caller's params enable them (ctl.params(C, **ctl.TAKER_KW)).
+TAKER_MAX_USD = 0.10
 MAX_SUBS = 50
 T_DECIDE_END, T_CANCEL = 270.0, 280.0
 
@@ -64,7 +67,7 @@ def own(bid, ask, side):
     return (bid, ask) if side == 'UP' else (round(1 - ask, 4), round(1 - bid, 4))
 
 
-def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None):
+def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None, policy=None):
     """-> dict(net, capital, fills, outcome, open_legs, ...)."""
     rng = random.Random(seed)
     pos = {'UP': 0.0, 'DOWN': 0.0}
@@ -177,6 +180,11 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None):
                 'bid_shares': r['bid_shares'], 'ask_shares': r['ask_shares']}
         out = C.decide(book=book, t_in_window_s=t, inventory=inv, resting=rs, params=P, p_up=None,
                        recovery_history=rec, last_fill_px={s: '%.2f' % v for s, v in last_px.items()})
+        if policy is not None:
+            #: an overlay on the controller's output (extension-reallocation study): it may remove PLACE orders,
+            #: add its own post-only buys (reason XR_*) and cancel its own resting orders. None = unchanged.
+            out = policy(out, dict(k=k, t=t, flat=flat, pos=dict(pos), cost=dict(cost), rest=list(rest),
+                                   dying=[o for o, _u in dying], fill_log=fill_log, book=book, bid=bid, ask=ask))
         placed = []
         for o in out['orders']:
             if o.get('op') == 'CANCEL':
@@ -191,7 +199,8 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None):
                 side, px, q = o['side'], float(o['price']), float(o['qty'])
                 b, a = own(bid, ask, side)
                 _ps = (out.get('evaluation') or {}).get('payoff_sizing') or {}
-                role = ('OPEN' if flat else 'REC' if o.get('reason') == 'STRADDLE_RECOVERY'
+                role = (o['reason'] if str(o.get('reason') or '').startswith('XR') else
+                        'OPEN' if flat else 'REC' if o.get('reason') == 'STRADDLE_RECOVERY'
                         else ((_ps.get(side) or {}).get('why') if isinstance(_ps.get(side), dict) else None) or 'OTHER')
                 x = dict(id='s%d' % nid, side=side, px=px, qty=q, live=k + 1, t0=t, reason=o.get('reason'),
                          d=round((b - px) / TICK), open=flat, role=role)
@@ -203,6 +212,19 @@ def simulate(C, P_live, P_open, steps, up_won, seed, hold=False, log=None):
                         continue                      # would cross: post-only rejected
                     rest.append(x)
                 else:
+                    #: the executor's completion-taker gate (l5_btc5m_execution.taker_completion_refusal),
+                    #: emulated: a held basis on the other side, worst = max(own ask + 1 tick, limit), pair
+                    #: profitable at the 0.11 fee coefficient with the 0.01 margin, notional <= the cap, depth.
+                    o_ = 'DOWN' if side == 'UP' else 'UP'
+                    if pos[o_] <= 1e-9:
+                        continue
+                    basis = cost[o_] / pos[o_]
+                    worst = max(a + TICK, px)
+                    shares = f(r['ask_shares'] if side == 'UP' else r['bid_shares'])
+                    if (worst >= 1 or basis + worst + TAKER_FEE * worst * (1 - worst) > 1 - 0.01 + 1e-12
+                            or worst * q > TAKER_MAX_USD + 1e-12 or shares is None or shares < q):
+                        continue
+                    x['role'] = 'TAKER'
                     ioc.append(x)
                 placed.append((side, '%.2f' % px, '%.2f' % q, o.get('reason')))
         if rec['first_age_s'] is not None:
