@@ -1,0 +1,690 @@
+"""OFFLINE fill benchmark: BTC5m maker acquisition through hftbacktest queue/latency models vs the CLS fill models,
+on the SAME event tape. Research only: nothing here is shadow, live, filled, settled or realized P&L.
+
+What runs:
+  * a policy with the controller's decide() interface, stepped on the lane's own decision clock (first STEP at
+    3.5 s, then every 5.5 s; no decisions at t >= 270 s; every order cancelled at the first STEP at t >= 280 s,
+    as cls.py):
+      simple      built-in straddle acquisition resembling the release (quote both sides at the own touch, clip
+                  $0.05, max side $0.30, max unmatched $0.10, pair ceiling 0.99, requote at 2 ticks, leg max age
+                  240 s; maker only);
+      controller  the release controller decide() of a checkout (--controller-root, e.g. 8f2cbe6f6) with the live
+                  configuration and completion-only taker (opening_plan/ctl.py LIVE + TAKER_KW), as fill_diag.py.
+  * hftbacktest (one asset = the long/UP book; a DOWN buy at p is a post-only long SELL at 1-p in the same queue)
+    with partial fills, a queue model (RA = RiskAverseQueueModel, POW2/POW3 = PowerProbQueueModel(n),
+    LOG = LogProbQueueModel) and constant order latency brackets derived from our lane evidence
+    (cancel request -> venue ack: median 0.174 s, p90 0.231 s, p99 0.313 s over 246 cancels, navd_ab + lockgrow
+    + r1 session reports; entry latency is not logged separately, so the same figures bracket it):
+      FAST 0.05 s, OBS 0.174 s, SLOW 0.313 s entry; response 0.05 s.
+    Fees: maker 0, no rebate, no reward (none source-confirmed); taker 0.11 p(1-p) q (the controller's coefficient;
+    published API flat 0.0695 since 2026-11-21, so this is conservative).
+  * the CLS (opening_plan/cls.py) under the named fill models LOW / CAL / HIGH / PESSIMISTIC (fillmodel/fill_diag.py)
+    on STEP rows built from the same tape at the same decision times (top-of-book and touch sizes).
+Settlement: synthetic tapes carry it; PMData tapes are settled from the final OPEN book (mid >= 0.85 Up, <= 0.15
+Down, else AMBIGUOUS and excluded from P&L), labelled INFERRED.
+
+Also: queue-depletion / trade-arrival tables from a tape (virtual orders at the own touch and 1-3 ticks behind)
+and their application to our actual placement states (STEP books of the live windows).
+
+usage:
+  python3 -I hbt_benchmark.py smoke [--controller-root ROOT] [--json OUT]
+  python3 -I hbt_benchmark.py pmdata --dir data/pmdata [--controller-root ROOT] [--json OUT]
+"""
+import argparse
+import collections
+import json
+import math
+import os
+import sys
+import time
+import zlib
+from decimal import Decimal as D
+
+import numpy as np
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, '..', 'fillmodel'))
+sys.path.insert(0, os.path.join(HERE, '..', 'opening_plan'))
+sys.path.insert(0, os.path.join(HERE, '..', 'net_per_dollar'))
+import hbt_adapter as A  # noqa: E402
+
+NS = A.NS
+TICK = 0.01
+TAKER_FEE = 0.11
+FIRST_STEP_S, STEP_S = 3.5, 5.5
+T_DECIDE_END, T_CANCEL, T_END = 270.0, 280.0, 300.0
+QUEUES = ('RA', 'POW2', 'POW3', 'LOG')
+LATENCIES = {'FAST': (0.050, 0.050), 'OBS': (0.174, 0.050), 'SLOW': (0.313, 0.050)}
+CLS_MODELS = ('LOW', 'CAL', 'HIGH', 'PESSIMISTIC')
+
+
+# ------------------------------------------------------------------------------------------- policies
+class SimpleStraddle:
+    """decide() with the controller's interface: maker-only straddle acquisition at the own touch."""
+    STRADDLE = 'STRADDLE'
+
+    def __init__(self, clip_usd=0.05, max_side_usd=0.30, max_unmatched_usd=0.10, pair_ceiling=0.99,
+                 requote_ticks=2, leg_max_age_s=240.0, min_px=0.05, max_px=0.95):
+        self.__dict__.update(locals())
+        del self.__dict__['self']
+
+    def decide(self, *, book, t_in_window_s, inventory, resting, params=None, p_up=None, recovery_history=None,
+               last_fill_px=None, **_kw):
+        bid, ask = float(book['bid']), float(book['ask'])
+        orders = []
+        q = {s: float(inventory[s]['qty']) for s in inventory}
+        c = {s: float(inventory[s]['cost']) for s in inventory}
+        live = collections.defaultdict(list)
+        for r in resting:
+            if not r.get('cancel_pending'):
+                live[r['side']].append(r)
+        for side in ('UP', 'DOWN'):
+            own_bid = bid if side == 'UP' else round(1 - ask, 2)
+            for r in live[side]:
+                if abs(float(r['price']) - own_bid) >= self.requote_ticks * TICK - 1e-9 or \
+                        r['age_s'] >= self.leg_max_age_s or t_in_window_s >= T_DECIDE_END:
+                    orders.append({'op': 'CANCEL', 'id': r['id']})
+                    live[side] = []
+            if live[side] or t_in_window_s >= T_DECIDE_END:
+                continue
+            px = own_bid
+            if not self.min_px <= px <= self.max_px:
+                continue
+            other = 'DOWN' if side == 'UP' else 'UP'
+            qty = math.floor(self.clip_usd / px * 100) / 100
+            if qty < 0.01 or c[side] + qty * px > self.max_side_usd + 1e-12:
+                continue
+            unmatched = (q[side] + qty - q[other]) * px
+            if q[side] + qty > q[other] + 1e-9 and unmatched > self.max_unmatched_usd + 1e-12 and q[side] > 0:
+                continue
+            if q[other] > 1e-9 and c[other] / q[other] + px > self.pair_ceiling + 1e-9:
+                continue
+            orders.append({'op': 'PLACE', 'side': side, 'price': D('%.2f' % px), 'qty': D('%.2f' % qty),
+                           'reason': 'STRADDLE_LEG', 'post_only': True, 'intent': 'BUY'})
+        return {'orders': orders, 'action': 'STRADDLE', 'why': 'SIMPLE', 'evaluation': {}}
+
+
+def load_policy(kind, root=None):
+    """-> (decide-like object, params or None, taker_enabled)."""
+    if kind == 'simple':
+        return SimpleStraddle(), None
+    import ctl
+    C = ctl.load(root)
+    return C, ctl.params(C, **ctl.TAKER_KW)
+
+
+# ------------------------------------------------------------------------------------------- tape helpers
+class Path:
+    """UP-view top of book over time (applied books), for decisions-independent lookups and markouts."""
+
+    def __init__(self, applied):
+        self.t = np.array([b['exch'] for b in applied], dtype=np.int64)
+        bb = [max(b['bids']) if b['bids'] else np.nan for b in applied]
+        ba = [min(b['asks']) if b['asks'] else np.nan for b in applied]
+        self.bb, self.ba = np.array(bb, float), np.array(ba, float)
+        self.bq = np.array([b['bids'][max(b['bids'])] if b['bids'] else np.nan for b in applied], float)
+        self.aq = np.array([b['asks'][min(b['asks'])] if b['asks'] else np.nan for b in applied], float)
+        self.mid = (self.bb + self.ba) / 2
+
+    def at(self, ns):
+        i = int(np.searchsorted(self.t, ns, side='right')) - 1
+        return i if i >= 0 else None
+
+    def own_mid(self, ns, side):
+        i = self.at(ns)
+        if i is None or not np.isfinite(self.mid[i]):
+            return np.nan
+        return self.mid[i] if side == 'UP' else 1 - self.mid[i]
+
+
+def infer_settlement(path, start_ns):
+    """-> (up_won or None, label). Last applied book at or before window end + 60 s."""
+    i = path.at(start_ns + int((T_END + 60) * NS))
+    while i is not None and i >= 0 and not np.isfinite(path.mid[i]):
+        i -= 1
+    if i is None or i < 0 or path.t[i] < start_ns + int((T_END - 10) * NS):
+        return None, 'AMBIGUOUS_NO_FINAL_BOOK'
+    m = path.mid[i]
+    if m >= 0.85:
+        return True, 'INFERRED_FINAL_BOOK'
+    if m <= 0.15:
+        return False, 'INFERRED_FINAL_BOOK'
+    return None, 'AMBIGUOUS_FINAL_MID_%.2f' % m
+
+
+def step_rows(path, start_ns):
+    """STEP-like rows (cls.simulate input) at the lane's decision times, from the tape."""
+    rows = []
+    t = FIRST_STEP_S
+    while t <= T_END:
+        i = path.at(start_ns + int(t * NS))
+        if i is not None and np.isfinite(path.bb[i]) and np.isfinite(path.ba[i]):
+            rows.append(dict(t='%.2f' % t, bid='%.4f' % path.bb[i], ask='%.4f' % path.ba[i],
+                             bid_shares='%.4f' % path.bq[i], ask_shares='%.4f' % path.aq[i], armed='True',
+                             stream_age_s='0.05'))
+        else:
+            rows.append(dict(t='%.2f' % t, bid='', ask='', bid_shares='', ask_shares='', armed='True',
+                             stream_age_s=''))
+        t += STEP_S
+    return rows
+
+
+# ------------------------------------------------------------------------------------------- hftbacktest run
+def make_asset(events, queue, latency):
+    from hftbacktest import BacktestAsset
+    entry, resp = LATENCIES[latency] if isinstance(latency, str) else latency
+    a = (BacktestAsset().data([events]).linear_asset(1.0)
+         .constant_order_latency(int(entry * NS), int(resp * NS))
+         .partial_fill_exchange().trading_value_fee_model(0.0, 0.0)
+         .tick_size(TICK).lot_size(0.01).last_trades_capacity(0))
+    if queue == 'RA':
+        a = a.risk_adverse_queue_model()
+    elif queue.startswith('POW'):
+        a = a.power_prob_queue_model(float(queue[3:]))
+    elif queue == 'LOG':
+        a = a.log_prob_queue_model()
+    else:
+        raise ValueError(queue)
+    return a
+
+
+def run_hbt(events, start_ns, policy, params, up_won, path, queue='RA', latency='OBS', poll_s=0.1,
+            max_subs=50):
+    """Step the policy through hftbacktest on one window. -> dict(fills, net, capital, ...)."""
+    from hftbacktest import HashMapMarketDepthBacktest
+    from hftbacktest.order import GTX, IOC, LIMIT
+    from hftbacktest.order import FILLED, PARTIALLY_FILLED, CANCELED, EXPIRED, REJECTED, NEW
+    hbt = HashMapMarketDepthBacktest([make_asset(events, queue, latency)])
+    pos = {'UP': 0.0, 'DOWN': 0.0}
+    cost = {'UP': 0.0, 'DOWN': 0.0}
+    fees = 0.0
+    track = {}          # oid -> dict(side, px, qty, t0, done, cancel_sent, role, taker, reason)
+    fills = []
+    subs = rejected = cancels = 0
+    last_px = {}
+    rec = {'maker_sent': 0, 'taker_sent': 0, 'filled_qty': '0', 'filled_usd': '0', 'first_age_s': None,
+           'campaign': {'episodes': 0, 'locked_loss_usd': '0', 'expected_cost_usd': '0'}}
+    nid = 0
+
+    def now_s():
+        return (hbt.current_timestamp - start_ns) / NS
+
+    def advance_to(t_s):
+        target = start_ns + int(t_s * NS)
+        if hbt.current_timestamp > 2 ** 62:          # not started: initialise at the first event
+            hbt.elapse(1)
+        while hbt.current_timestamp < target:
+            step = min(int(poll_s * NS), target - hbt.current_timestamp)
+            if hbt.elapse(max(1, step)) != 0:
+                return False
+            poll()
+        return True
+
+    def poll():
+        nonlocal fees, rejected
+        od = hbt.orders(0)
+        for oid, x in list(track.items()):
+            if x['done']:
+                continue
+            o = od.get(oid)
+            if o is None:
+                continue
+            st = o.status
+            cum = x['qty'] if st == FILLED else (x['qty'] - o.leaves_qty if st == PARTIALLY_FILLED else x['cum'])
+            if cum > x['cum'] + 1e-12:
+                dq = cum - x['cum']
+                epx = o.exec_price if o.exec_price > 0 else o.price
+                own_px = round(epx, 4) if x['side'] == 'UP' else round(1 - epx, 4)
+                fee = TAKER_FEE * own_px * (1 - own_px) * dq if x['taker'] else 0.0
+                pos[x['side']] += dq
+                cost[x['side']] += dq * own_px
+                fees += fee
+                last_px[x['side']] = own_px
+                x['cum'] = cum
+                tf = (o.exch_timestamp - start_ns) / NS
+                fills.append(dict(side=x['side'], q=dq, p=own_px, t_place=x['t0'], t_fill=tf, role=x['role'],
+                                  taker=x['taker'], reason=x['reason'], fee=fee))
+            if st in (FILLED, CANCELED, EXPIRED, REJECTED):
+                if st in (EXPIRED, REJECTED) and x['cum'] <= 1e-12 and not x['cancel_sent']:
+                    rejected += 1
+                    x['rejected'] = True
+                x['done'] = True
+
+    t = FIRST_STEP_S
+    ok = True
+    while t <= T_END and ok:
+        ok = advance_to(t)
+        if not ok:
+            break
+        d = hbt.depth(0)
+        bb, ba = d.best_bid, d.best_ask
+        book_ok = np.isfinite(bb) and np.isfinite(ba) and 0 < bb < ba < 1
+        live = [(oid, x) for oid, x in track.items() if not x['done']]
+        if t >= T_CANCEL:
+            for oid, x in live:
+                if not x['cancel_sent']:
+                    hbt.cancel(0, oid, False)
+                    x['cancel_sent'] = True
+                    cancels += 1
+            t += STEP_S
+            continue
+        if not book_ok or t >= T_DECIDE_END:
+            t += STEP_S
+            continue
+        flat = pos['UP'] <= 1e-9 and pos['DOWN'] <= 1e-9
+        inv = {s: {'qty': '%.6f' % pos[s], 'cost': '%.8f' % cost[s]} for s in pos}
+        rs = []
+        for oid, x in live:
+            if x['taker']:
+                continue
+            r = {'id': oid, 'side': x['side'], 'price': D('%.2f' % x['px']), 'qty': D('%.2f' % x['qty']),
+                 'age_s': t - x['t0'], 'reason': x['reason']}
+            if x['cancel_sent']:
+                r['cancel_pending'] = True
+            rs.append(r)
+        book = {'bid': '%.4f' % bb, 'ask': '%.4f' % ba, 'age_s': 0.05,
+                'bid_shares': '%.4f' % d.best_bid_qty, 'ask_shares': '%.4f' % d.best_ask_qty}
+        kw = dict(book=book, t_in_window_s=t, inventory=inv, resting=rs, params=params, p_up=None,
+                  recovery_history=rec)
+        if not isinstance(policy, SimpleStraddle):
+            kw['last_fill_px'] = {s: '%.2f' % v for s, v in last_px.items()}
+        out = policy.decide(**kw)
+        for o in out['orders']:
+            if o.get('op') == 'CANCEL':
+                x = track.get(o['id'])
+                if x is not None and not x['done'] and not x['cancel_sent']:
+                    hbt.cancel(0, o['id'], False)
+                    x['cancel_sent'] = True
+                    cancels += 1
+            elif o.get('op', 'PLACE') == 'PLACE' and o.get('intent', 'BUY') == 'BUY':
+                if subs >= max_subs:
+                    continue
+                side, px, q = o['side'], float(o['price']), float(o['qty'])
+                _ps = (out.get('evaluation') or {}).get('payoff_sizing') or {}
+                role = ('OPEN' if flat else 'REC' if o.get('reason') == 'STRADDLE_RECOVERY' else
+                        ((_ps.get(side) or {}).get('why') if isinstance(_ps.get(side), dict) else None) or 'OTHER')
+                taker = not o.get('post_only', True)
+                if taker:
+                    #: the executor's completion-taker gate, as cls.py emulates it
+                    o_ = 'DOWN' if side == 'UP' else 'UP'
+                    own_ask = ba if side == 'UP' else round(1 - bb, 4)
+                    shares = d.best_ask_qty if side == 'UP' else d.best_bid_qty
+                    if pos[o_] <= 1e-9:
+                        continue
+                    basis = cost[o_] / pos[o_]
+                    worst = max(own_ask + TICK, px)
+                    if (worst >= 1 or basis + worst + TAKER_FEE * worst * (1 - worst) > 1 - 0.01 + 1e-12
+                            or worst * q > 0.10 + 1e-12 or shares < q):
+                        continue
+                    role = 'TAKER'
+                subs += 1
+                nid += 1
+                if o.get('reason') == 'STRADDLE_RECOVERY':
+                    rec['maker_sent'] += 1
+                    rec['first_age_s'] = rec['first_age_s'] if rec['first_age_s'] is not None else 0.0
+                tif = IOC if taker else GTX
+                if side == 'UP':
+                    hbt.submit_buy_order(0, nid, px, q, tif, LIMIT, False)
+                else:
+                    hbt.submit_sell_order(0, nid, round(1 - px, 2), q, tif, LIMIT, False)
+                track[nid] = dict(side=side, px=px, qty=q, t0=t, done=False, cancel_sent=False, role=role,
+                                  taker=taker, reason=o.get('reason'), cum=0.0)
+        t += STEP_S
+    advance_to(T_END + 5)
+    hbt.close()
+    return summarize(fills, pos, cost, fees, up_won, path, start_ns, subs=subs, rejected=rejected,
+                     cancels=cancels)
+
+
+def summarize(fills, pos, cost, fees, up_won, path, start_ns, **extra):
+    capital = cost['UP'] + cost['DOWN'] + fees
+    net = None if up_won is None else (pos['UP'] if up_won else pos['DOWN']) - cost['UP'] - cost['DOWN'] - fees
+    for f in fills:
+        tf = start_ns + int(f['t_fill'] * NS)
+        f['m0'] = path.own_mid(tf, f['side']) if path is not None else np.nan
+        f['m5'] = path.own_mid(tf + 5 * NS, f['side']) if path is not None else np.nan
+        f['m30'] = path.own_mid(tf + 30 * NS, f['side']) if path is not None else np.nan
+        f['settle'] = None if up_won is None else float((f['side'] == 'UP') == up_won)
+    return dict(fills=len(fills), fill_log=fills, net=net, capital=capital, fees=fees, pos=dict(pos),
+                cost=dict(cost), **extra)
+
+
+def run_cls(C, P, steps, up_won, model, seeds=10, key='w'):
+    """CLS (cls.simulate) under a named fill model on STEP rows from the tape. -> mean dict over seeds."""
+    import cls
+    import fill_diag
+    fill_diag.set_model(fill_diag.NAMED[model])
+    P_ = P
+    acc = collections.defaultdict(float)
+    logs = []
+    for i in range(seeds):
+        r = cls.simulate(C, P_, P_, steps, bool(up_won) if up_won is not None else False,
+                         seed=zlib.crc32(('%s|%d' % (key, i)).encode()))
+        acc['fills'] += r['fills'] / seeds
+        acc['capital'] += r['capital'] / seeds
+        acc['net'] += r['net'] / seeds if up_won is not None else 0.0
+        logs.append(r['fill_log'])
+    out = dict(acc)
+    out['net'] = out['net'] if up_won is not None else None
+    roles = collections.Counter()
+    for lg in logs:
+        for _k, role, _s, _q, _p in lg:
+            roles['OPEN' if role == 'OPEN' else 'IN_POS'] += 1 / seeds
+            if role == 'TAKER':
+                roles['TAKER'] += 1 / seeds
+    out['roles'] = dict(roles)
+    return out
+
+
+class _SimpleAsController:
+    """Gives SimpleStraddle the module-level decide() cls.simulate calls."""
+
+    def __init__(self, pol):
+        self.pol = pol
+
+    def decide(self, **kw):
+        kw.pop('last_fill_px', None)
+        return self.pol.decide(**kw)
+
+
+# ------------------------------------------------------------------------------------------- queue calibration
+QBUCKETS = (0, 10, 50, 200, 1000, float('inf'))
+
+
+def qbucket(q):
+    if q is None or not np.isfinite(q):
+        return 'NA'
+    for lo, hi in zip(QBUCKETS[:-1], QBUCKETS[1:]):
+        if lo <= q < hi:
+            return '%g-%g' % (lo, hi)
+    return 'NA'
+
+
+def virtual_queue_table(applied, trades_norm, start_ns, horizons=(5.5, 30.0, 120.0), grid_s=1.0, gaps=(0, 1, 2, 3),
+                        sides=('UP', 'DOWN'), our_qty=0.07):
+    """Virtual post-only buys placed every grid_s in [0, 270) s at own_bid - gap ticks (UP: long bids; DOWN: long asks
+    complemented), joining the back of the displayed queue. Per horizon:
+      ra_fill   sell-aggressor volume at our price after placement >= queue ahead + our qty, or any trade through
+                our price (RiskAverse-style; cancels ahead never advance us);
+      cleared   the CLS 'cleared' state: own bid < our price or own ask <= our price at any time within h;
+      trades    trade count / volume at our price within h; depletion = displayed-qty decreases at our price.
+    -> list of dict rows (one per virtual order x horizon)."""
+    if not applied:
+        return []
+    T = np.array([b['exch'] for b in applied], dtype=np.int64)
+    tr = sorted(trades_norm, key=lambda x: x['exch'])
+    tt = np.array([x['exch'] for x in tr], dtype=np.int64)
+    out = []
+    t = 0.0
+    while t < T_DECIDE_END:
+        ns = start_ns + int(t * NS)
+        i0 = int(np.searchsorted(T, ns, side='right')) - 1
+        if i0 < 0:
+            t += grid_s
+            continue
+        b0 = applied[i0]
+        for side in sides:
+            bids = b0['bids'] if side == 'UP' else {round(1 - p, 2): q for p, q in (b0['asks'] or {}).items()}
+            if not bids:
+                continue
+            own_bid = max(bids)
+            for g in gaps:
+                px = round(own_bid - g * TICK, 2)
+                if px <= 0:
+                    continue
+                Q = bids.get(px, 0.0)
+                for h in horizons:
+                    end = ns + int(h * NS)
+                    j0 = int(np.searchsorted(tt, ns, side='right'))
+                    j1 = int(np.searchsorted(tt, end, side='right'))
+                    vol_at = n_at = 0.0
+                    through = False
+                    for x in tr[j0:j1]:
+                        p_own = x['px'] if side == 'UP' else round(1 - x['px'], 2)
+                        seller = (x['aggr'] < 0) if side == 'UP' else (x['aggr'] > 0)
+                        if not seller:
+                            continue
+                        if abs(p_own - px) < 1e-9:
+                            vol_at += x['qty']
+                            n_at += 1
+                        elif p_own < px - 1e-9:
+                            through = True
+                    k1 = int(np.searchsorted(T, end, side='right'))
+                    cleared = False
+                    depl = 0.0
+                    prevq = Q
+                    for b in applied[i0 + 1:k1]:
+                        if side == 'UP':
+                            ob = max(b['bids']) if b['bids'] else None
+                            oa = min(b['asks']) if b['asks'] else None
+                            qq = (b['bids'] or {}).get(px, 0.0)
+                        else:
+                            ob = round(1 - min(b['asks']), 2) if b['asks'] else None
+                            oa = round(1 - max(b['bids']), 2) if b['bids'] else None
+                            qq = (b['asks'] or {}).get(round(1 - px, 2), 0.0)
+                        if (ob is not None and ob < px - 1e-9) or (oa is not None and oa <= px + 1e-9):
+                            cleared = True
+                        if qq < prevq:
+                            depl += prevq - qq
+                        prevq = qq
+                    out.append(dict(t=t, side=side, gap=g, Q=Q, qb=qbucket(Q), h=h, n_trades=n_at, vol=vol_at,
+                                    depletion=depl, through=through, cleared=cleared,
+                                    ra_fill=bool(through or vol_at >= Q + our_qty)))
+        t += grid_s
+    return out
+
+
+def calib_table(rows):
+    """Aggregate virtual orders -> {(gap, qb, h): dict(n, p_ra_fill, p_cleared, p_fill_given_cleared, trade/s, ...)}"""
+    agg = collections.defaultdict(lambda: collections.Counter())
+    for r in rows:
+        for key in ((r['gap'], r['qb'], r['h']), (r['gap'], 'ALL', r['h'])):
+            a = agg[key]
+            a['n'] += 1
+            a['fill'] += r['ra_fill']
+            a['cleared'] += r['cleared']
+            a['fill_and_cleared'] += r['ra_fill'] and r['cleared']
+            a['trades'] += r['n_trades']
+            a['vol'] += r['vol']
+            a['depl'] += r['depletion']
+    out = {}
+    for (g, qb, h), a in agg.items():
+        n = a['n']
+        out['%d|%s|%g' % (g, qb, h)] = dict(gap=g, qb=qb, h=h, n=n, p_ra_fill=a['fill'] / n,
+                                             p_cleared=a['cleared'] / n,
+                                             p_fill_given_cleared=a['fill_and_cleared'] / a['cleared'] if a['cleared'] else None,
+                                             trades_per_s=a['trades'] / n / h, vol_per_s=a['vol'] / n / h,
+                                             depletion_per_s=a['depl'] / n / h)
+    return out
+
+
+def our_attempts():
+    """Our actual maker placements (122 current-build windows) from the STEP books: gap at placement, touch queue
+    (own-side touch shares), lifetime to cancel/fill/end, filled. Same extraction as opening_plan/fillcal.py. If the
+    canonical attempt table reports/evidence/btc5m_lifelines_20261206/attempts.csv.gz exists it should be preferred
+    (it carries venue rejection status); this extraction cannot see post-only rejections (~32.5% per cls.py)."""
+    import data
+    f = data.f
+    FW, STEPS, WIN, UPW = data.load()
+    out = []
+    for slug in WIN:
+        rows = STEPS[slug]
+        fill_step, cancel_step = {}, {}
+        for k, r in enumerate(rows):
+            for s, q, p, oid in json.loads(r['fills'] or '[]'):
+                fill_step.setdefault(oid, k)
+            for c in json.loads(r['cancelled'] or '[]'):
+                cancel_step.setdefault(c[-1] if isinstance(c, list) else c, k)
+        for k, r in enumerate(rows):
+            b, a = f(r['bid']), f(r['ask'])
+            if b is None or a is None:
+                continue
+            for x in json.loads(r['placed'] or '[]'):
+                if len(x) < 4:
+                    continue
+                side, px, oid = x[0], float(x[1]), x[3]
+                ob = b if side == 'UP' else round(1 - a, 4)
+                qt = f(r['bid_shares']) if side == 'UP' else f(r['ask_shares'])
+                gap = round((ob - px) / TICK)
+                end = min(fill_step.get(oid, 10 ** 9), cancel_step.get(oid, 10 ** 9) + 1, len(rows) - 1)
+                life = max(0.0, f(rows[end]['t']) - f(r['t'])) if end < len(rows) else None
+                out.append(dict(slug=slug, date=slug[18:28], side=side, px=px, gap=gap, Q=qt if gap == 0 else None,
+                                life_s=life, filled=oid in fill_step, t=f(r['t'])))
+    return out
+
+
+def apply_calibration(attempts, table, horizons=(5.5, 30.0, 120.0)):
+    """Predict P(fill within lifetime) for each attempt from a tape table (RA fill, nearest horizon >= lifetime,
+    gap 0 by queue bucket, deeper gaps by gap marginal). -> summary by gap with predicted vs actual fills."""
+    by = collections.defaultdict(lambda: [0, 0.0, 0, 0.0])   # n, pred, actual, brier
+    for x in attempts:
+        if x['gap'] < 0 or x['life_s'] is None:
+            continue
+        g = min(x['gap'], 3)
+        h = next((hh for hh in horizons if hh >= x['life_s']), horizons[-1])
+        key = '%d|%s|%g' % (g, qbucket(x['Q']) if g == 0 and x['Q'] is not None else 'ALL', h)
+        row = table.get(key) or table.get('%d|ALL|%g' % (g, h))
+        if row is None:
+            continue
+        p = row['p_ra_fill']
+        a = by['gap%d' % g]
+        a[0] += 1
+        a[1] += p
+        a[2] += x['filled']
+        a[3] += (p - x['filled']) ** 2
+    return {k: dict(n=v[0], predicted=v[1], actual=v[2], brier=v[3] / v[0] if v[0] else None) for k, v in by.items()}
+
+
+# ------------------------------------------------------------------------------------------- reporting
+def pct(xs, q):
+    return float(np.percentile(xs, q)) if len(xs) else None
+
+
+def agg_hbt(results):
+    n = len(results)
+    fl = [f for r in results for f in r['fill_log']]
+    settled = [r for r in results if r['net'] is not None]
+    cap = sum(r['capital'] for r in settled)
+    net = sum(r['net'] for r in settled)
+    mk = [f for f in fl if not f['taker']]
+    ttf = [f['t_fill'] - f['t_place'] for f in mk]
+
+    def mo(key):
+        v = [(f[key] - f['p']) for f in mk if f.get(key) is not None and np.isfinite(f[key])]
+        return float(np.mean(v)) if v else None
+    stl = [(f['settle'] - f['p']) * f['q'] for f in mk if f['settle'] is not None]
+    usd = [f['p'] * f['q'] for f in mk if f['settle'] is not None]
+    return dict(windows=n, fills_w=len(fl) / n if n else 0,
+                open_fills_w=sum(f['role'] == 'OPEN' for f in fl) / n if n else 0,
+                inpos_fills_w=sum(f['role'] != 'OPEN' for f in fl) / n if n else 0,
+                taker_fills_w=sum(f['taker'] for f in fl) / n if n else 0,
+                subs_w=sum(r['subs'] for r in results) / n if n else 0,
+                rejected_w=sum(r['rejected'] for r in results) / n if n else 0,
+                ttf_p10=pct(ttf, 10), ttf_p50=pct(ttf, 50), ttf_p90=pct(ttf, 90),
+                markout_m0=mo('m0'), markout_5s=mo('m5'), markout_30s=mo('m30'),
+                markout_settle_per_usd=sum(stl) / sum(usd) if usd else None,
+                capital_w=cap / len(settled) if settled else None, net_w=net / len(settled) if settled else None,
+                net_per_usd=net / cap if cap else None, settled_windows=len(settled))
+
+
+def run_windows(windows, policy_kind, root, queues, latencies, cls_models, seeds, log=print):
+    """windows: list of (slug, l2, trades, settle_up or None). -> dict of results."""
+    pol, P = load_policy(policy_kind, root)
+    C_cls = _SimpleAsController(pol) if policy_kind == 'simple' else pol
+    prepared = []
+    for slug, l2, tr, up in windows:
+        start = int(np.datetime64('%sT%s:%s:00' % (slug[-16:-6], slug[-5:-3], slug[-3:-1]), 'ns').astype(np.int64))
+        ev, rep, applied = A.build_events(l2, tr, 'UP', t_from_ns=start - 120 * NS, t_to_ns=start + 330 * NS)
+        path = Path(applied)
+        lab = 'GIVEN'
+        if up is None:
+            up, lab = infer_settlement(path, start)
+        prepared.append(dict(slug=slug, ev=ev, rep=rep, applied=applied, path=path, start=start, up=up, lab=lab,
+                             steps=step_rows(path, start), trades=A.normalize_trades(tr, 'UP') if tr is not None else []))
+    res = {'adapter': [dict(slug=p['slug'], settle=p['lab'], up_won=p['up'],
+                            **{k: v for k, v in p['rep'].items()}) for p in prepared]}
+    for q in queues:
+        for lat in latencies:
+            t0 = time.time()
+            rs = [run_hbt(p['ev'], p['start'], pol, P, p['up'], p['path'], queue=q, latency=lat) for p in prepared]
+            res['HBT_%s_%s' % (q, lat)] = dict(agg_hbt(rs), per_window=[dict(slug=p['slug'], fills=r['fills'],
+                                                net=r['net'], capital=r['capital']) for p, r in zip(prepared, rs)])
+            log('HBT %-4s %-4s %s (%.1fs)' % (q, lat, fmt(res['HBT_%s_%s' % (q, lat)]), time.time() - t0))
+    for m in cls_models:
+        rs = [run_cls(C_cls, P, p['steps'], p['up'], m, seeds=seeds, key=p['slug']) for p in prepared]
+        settled = [r for r in rs if r['net'] is not None]
+        cap = sum(r['capital'] for r in settled)
+        res['CLS_' + m] = dict(windows=len(rs), fills_w=sum(r['fills'] for r in rs) / len(rs),
+                               open_fills_w=sum(r['roles'].get('OPEN', 0) for r in rs) / len(rs),
+                               inpos_fills_w=sum(r['roles'].get('IN_POS', 0) for r in rs) / len(rs),
+                               taker_fills_w=sum(r['roles'].get('TAKER', 0) for r in rs) / len(rs),
+                               capital_w=cap / len(settled) if settled else None,
+                               net_w=sum(r['net'] for r in settled) / len(settled) if settled else None,
+                               net_per_usd=sum(r['net'] for r in settled) / cap if cap else None)
+        log('CLS %-11s %s' % (m, fmt(res['CLS_' + m])))
+    # queue-depletion calibration on this tape
+    vrows = []
+    for p in prepared:
+        vrows += virtual_queue_table(p['applied'], p['trades'], p['start'])
+    res['queue_table'] = calib_table(vrows)
+    return res
+
+
+def fmt(r):
+    g = lambda k, f='%.2f': (f % r[k]) if r.get(k) is not None else 'NA'
+    return ('fills/w %s (open %s, in-pos %s, taker %s) ttf p50 %s s | markout m0 %s 5s %s 30s %s settle/$ %s | '
+            'capital/w %s net/w %s net/$ %s' % (
+                g('fills_w'), g('open_fills_w'), g('inpos_fills_w'), g('taker_fills_w'), g('ttf_p50', '%.1f'),
+                g('markout_m0', '%+.4f'), g('markout_5s', '%+.4f'), g('markout_30s', '%+.4f'),
+                g('markout_settle_per_usd', '%+.3f'), g('capital_w', '%.4f'), g('net_w', '%+.5f'),
+                g('net_per_usd', '%+.4f')))
+
+
+def pmdata_windows(root_dir):
+    """data/pmdata/{l2,trades}/{date}/{slug}.parquet -> list of (slug, l2, trades, None)."""
+    import glob
+    import pandas as pd
+    out = []
+    for p in sorted(glob.glob(os.path.join(root_dir, 'l2', '*', '*.parquet'))):
+        date, slug = p.split(os.sep)[-2], os.path.basename(p)[:-8]
+        tp = os.path.join(root_dir, 'trades', date, slug + '.parquet')
+        out.append((slug, pd.read_parquet(p), pd.read_parquet(tp) if os.path.exists(tp) else None, None))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('mode', choices=('smoke', 'pmdata'))
+    ap.add_argument('--dir', default=os.path.join(HERE, '..', '..', '..', 'data', 'pmdata'))
+    ap.add_argument('--policy', default=None, choices=('simple', 'controller'))
+    ap.add_argument('--controller-root')
+    ap.add_argument('--queues', default=','.join(QUEUES))
+    ap.add_argument('--latencies', default=','.join(LATENCIES))
+    ap.add_argument('--seeds', type=int, default=10)
+    ap.add_argument('--windows', type=int, default=6)
+    ap.add_argument('--json')
+    a = ap.parse_args()
+    policy = a.policy or ('controller' if a.controller_root else 'simple')
+    if a.mode == 'smoke':
+        import synth_tape
+        W = [(s, l2, tr, info['settle_up']) for s, l2, tr, info in synth_tape.day(n=a.windows, seed=7, inject=True)]
+        print('SYNTHETIC TAPE (not market data): %d windows, policy %s' % (len(W), policy))
+    else:
+        W = pmdata_windows(a.dir)
+        print('PMData tape: %d market-days, policy %s' % (len(W), policy))
+    res = run_windows(W, policy, a.controller_root, a.queues.split(','), a.latencies.split(','), CLS_MODELS, a.seeds)
+    att = None
+    if a.mode == 'pmdata' or os.environ.get('HBT_APPLY_ATTEMPTS'):
+        att = our_attempts()
+        res['attempts_applied'] = apply_calibration(att, res['queue_table'])
+        print('our attempts vs tape calibration:', json.dumps(res['attempts_applied']))
+    if a.json:
+        os.makedirs(os.path.dirname(os.path.abspath(a.json)), exist_ok=True)
+        with open(a.json, 'w') as fh:
+            json.dump(res, fh, indent=1, default=float)
+
+
+if __name__ == '__main__':
+    main()

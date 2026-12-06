@@ -22,3 +22,6 @@ data/l5/raw/activity_gap.jsonl
 # on claude/polymarket-l5-historical-analysis-2ih9ui (6524704b), where the
 # 2026-09-04 and 2026-09-05 tapes are committed in their .gz form.
 data/policy_d_port/tape_*.jsonl
+
+# PMData raw parquet (pmdata_fetch.py): licensed raw files stay local; derived summaries live in reports/evidence/pmdata_*/
+data/pmdata/
