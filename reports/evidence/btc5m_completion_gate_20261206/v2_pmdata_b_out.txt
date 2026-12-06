@@ -1,0 +1,14 @@
+== PMData BTC5m tape (data set b), SIMULATED: 40 windows on disk, 40 settled (INFERRED_FINAL_BOOK), 0 AMBIGUOUS excluded []
+== v2 value arms, SIMULATED (CLS + train-only fill model), 40 windows x 5 seeds, window set all
+  C   net -0.0563  pair +0.1610  resid -0.2173  matched ct 6.708  capital 6.764  net/$ -0.83c
+      overlay stats {}
+  B   net -0.0563  pair +0.1610  resid -0.2173  matched ct 6.708  capital 6.764  net/$ -0.83c
+      minus C : net +0.0000 [+0.0000,+0.0000]  pair +0.0000 [+0.0000,+0.0000]  resid +0.0000 [+0.0000,+0.0000]  matched ct +0.000 [+0.000,+0.000]  capital +0.000  net/$ +0.00c [+0.00,+0.00]
+      overlay stats {'cand_OPEN': 503, 'cand_EXT': 1107}
+  S   net -0.0448  pair +0.1921  resid -0.2368  matched ct 6.738  capital 6.785  net/$ -0.66c
+      minus C : net +0.0115 [-0.0539,+0.0709]  pair +0.0311 [-0.0421,+0.1030]  resid -0.0196 [-0.0775,+0.0389]  matched ct +0.030 [-0.346,+0.376]  capital +0.020  net/$ +0.17c [-0.81,+1.08]
+      minus RS: net +0.0357 [-0.0498,+0.1235]  pair -0.0146 [-0.0983,+0.0660]  resid +0.0503 [-0.0261,+0.1299]  matched ct +0.028 [-0.370,+0.406]  capital -0.006  net/$ +0.53c [-0.72,+1.89]
+      overlay stats {'cand_OPEN': 503, 'm_1.0': 709, 'cand_EXT': 1062, 'm_0.5': 420, 'm_1.5': 436}
+  RS  net -0.0805  pair +0.2066  resid -0.2871  matched ct 6.710  capital 6.790  net/$ -1.19c
+      minus C : net -0.0242 [-0.0877,+0.0350]  pair +0.0457 [-0.0181,+0.1116]  resid -0.0699 [-0.1495,-0.0022]  matched ct +0.002 [-0.308,+0.322]  capital +0.026  net/$ -0.35c [-1.33,+0.52]
+      overlay stats {'cand_OPEN': 503, 'm_1.5': 557, 'm_0.5': 509, 'cand_EXT': 1107, 'm_1.0': 544}

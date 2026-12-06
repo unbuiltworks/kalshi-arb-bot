@@ -14,8 +14,9 @@
   own mid inside a spread of ≥ 3 ticks (test over 20k random states; minimum V at/below the bid +0.26c). 0% of
   train/test EXTEND placements and 0 of 3,075 executor-parity candidates have V < 0: **arm B is a structural
   no-op** (byte-identical to OFF in the executor).
-* **Value-tiered sizing (S) is not distinguishable from same-volume random reallocation in-sample** (§3). Under
-  the owner's rule (new data only, freeze first) **no live A/B package is drafted**; §5 lists what would change it.
+* **Value-tiered sizing (S) does not pass on the first genuinely new data** (PMData BTC5m tape, 40 windows,
+  SIMULATED, §3b): S − C +0.17c/$ [−0.81, +1.08], S − RS +0.53c/$ [−0.72, +1.89]; 40 < the 200-window minimum.
+  In-sample it is no better than random reallocation either (§3a). **No live A/B package is drafted** (§5).
 
 ## 2. Freezes and builds
 
@@ -40,7 +41,7 @@
   inventory / grows, or any exception leaves the candidate UNAVAILABLE and the order goes out as baseline. An
   unreadable touch size counts as THIN, as in the research.
 
-## 3. In-sample description of the frozen v2 arms
+## 3a. In-sample description of the frozen v2 arms
 
 SIMULATED: CLS plus the train-only fill model, with the real controller in the loop. 5 seeds, paired common
 random numbers, window-bootstrap 95% CIs. **These are NOT evidence.** The test windows are out of time for the
@@ -65,6 +66,32 @@ What this shows:
   This is declared rather than re-tuned.
 * Files: `v2_sim_insample_{train,test}{.json,_out.txt}`.
 
+## 3b. Data set (b): PMData BTC5m 2026-11-08..14 tape — the pre-registered evaluation (SIMULATED)
+
+* Order of events: v2 pre-registration pushed 02:50:56Z (`decca1b98`), before any PMData file existed here; the
+  window loader `v2_pmdata_eval.py` (sha256 `80d9af7a…efe2a97`, `3b50dc597`) frozen before it was run. Its first
+  run settled 0 of 40 windows: `hbt_benchmark.infer_settlement` needs a two-sided mid in the last 10 s and every
+  book turns one-sided before the close (the PMData audit shows the same 40/40). **Amendment A1**
+  (`v2_pmdata_settle.py`, sha256 `47b98659…412e029899`, `da1ef73fa`, committed before any arm P&L): the final
+  applied book with either side (mid, else the lone touch; ≥ 0.85 Up, ≤ 0.15 Down), cross-checked against the
+  last-30 s trade VWAP, disagreement = AMBIGUOUS. Result: 40/40 INFERRED_FINAL_BOOK_ONE_SIDED (18 Up, 22 Down),
+  40/40 cross-checked, 0 conflicts. Settlement is INFERRED, not venue-confirmed. `v2_sim.py` ran unchanged.
+* Fills: CLS + the train-only hazard fill model on tape STEP rows (lane clock 3.5 s + 5.5 s; touch sizes), the
+  real controller in the loop, 5 seeds, paired, window-bootstrap 95% CIs (`v2_pmdata_b{.json,_out.txt,
+  _windows.json}`).
+
+| arm (40 w) | net $ | matched-pair $ | residual $ | matched ct (inventory growth) | capital $ | net/$ | Δnet/$ vs C | Δnet $ vs C |
+|---|---|---|---|---|---|---|---|---|
+| C | −0.056 | +0.161 | −0.217 | 6.708 | 6.764 | −0.83c | | |
+| B | identical to C (0 of 1,107 EXTEND candidates V < 0) | | | | | | 0 | 0 |
+| S | −0.045 | +0.192 | −0.237 | 6.738 | 6.785 | −0.66c | +0.17c [−0.81, +1.08] | +0.012 [−0.054, +0.071] |
+| RS | −0.081 | +0.207 | −0.287 | 6.710 | 6.790 | −1.19c | −0.35c [−1.33, +0.52] | −0.024 [−0.088, +0.035] |
+
+S − RS: net/$ +0.53c [−0.72, +1.89], net +0.036 [−0.050, +0.124], matched ct +0.03 [−0.37, +0.41].
+**Pre-registered criteria:** S − C CI lower > 0 ✗; Δnet > 0 ✓ (point only); S − RS CI lower > 0 ✗; matched ≥
+0.9 × C ✓ (1.004×); ≥ 200 windows ✗ (40). **Not passed; underpowered.** The download budget (≤ 200 files =
+≤ 100 windows) cannot reach 200 windows on its own.
+
 ## 4. Tests and parity (v2 build)
 
 * **`tests/test_l5_btc5m_completion_gate.py`: 81 passed** — env spelling and arms; model sha, tamper and 3
@@ -82,14 +109,15 @@ What this shows:
 * **Executor byte parity** (200 simulated windows, 11,000 steps): base rerun, unset, misspelled, SHADOW, ALT-C
   and **ON** are **all identical** to base; SHADOW valued 3,075 candidates (544 OPEN, 2,531 EXTEND), 0
   unavailable, 0 with V < 0; 0 invariant violations (`exec_parity_v2_out.txt`).
-* **Full suite (same container and sparse checkout):** FULL_SUITE_RESULT
+* **Full suite** (same container, sparse checkout, sequential): base `dd840d06c` 27 failed / 24,707 passed / 28
+  skipped / 1 xfailed / 14 errors; **v2 `a2e13f742` 27 failed / 24,788 passed / 28 skipped / 1 xfailed / 14 errors;
+  failing and erroring test IDs identical (41/41)**; +81 passed = the gate tests (`full_suite_v2_out.txt`).
 
 ## 5. What would decide it (pre-registered, v2 §4–5): new data only
 
-1. **(b) PMData BTC5m tape, 8–14 Nov,** once the free API key exists.
-   * Convert it to STEP books, then run `v2_sim.py --windows new:<list>`. This is SIMULATED.
-   * At about 2,000 windows it exceeds the 200-window minimum many times over.
-   * **This is the cheapest decisive input. The owner action is the key.**
+1. **(b) PMData BTC5m tape:** 40 windows evaluated (§3b), not passed and below the 200-window minimum. More
+   PMData windows (another ≥ 160, i.e. ≥ 320 more downloads, beyond the free budget) are the cheapest way to a
+   decisive (b) run: rerun `v2_pmdata_settle.py` unchanged on the larger directory.
 2. **(c) Forward recorder tape** once the BTC5m event-tape capture (default-off package `a816dd471`) is deployed.
    This is SIMULATED.
 3. **(a) Live windows** only after S passes on (b) or (c).
@@ -98,34 +126,22 @@ What this shows:
 4. **The deeper re-quote (level choice) cannot be evaluated** until a bounded depth-fill measurement exists,
    because OPEN and EXTEND were only ever placed at the touch.
 
-**Shadow mode (orders off).** `L5_SHADOW_ONLY` (default "1") plus `GATE=SHADOW` already logs V for each OPEN
-candidate. With orders off nothing fills, so the window stays flat and **no EXTEND state ever arises**. Valuing
-extensions in shadow needs paper inventory:
-
-* simulated fills from the live book, using the same CLS fill model;
-* a per-window paper ledger;
-* the STEP line logging paper inventory next to the real one.
-
-That is the recorder (c) path plus a paper-fill layer in the runner. It is a new, default-off change and is not
-built here. No service was touched.
+**Shadow mode (orders off).** `L5_SHADOW_ONLY` (default "1") + `GATE=SHADOW` already values every OPEN candidate
+on the STEP line, but with orders off nothing fills, the window stays flat and **no EXTEND state ever arises**.
+Valuing extensions in shadow needs a paper-inventory layer (fills simulated from the live book with the same CLS
+fill model, a per-window paper ledger, paper inventory logged on the STEP line) — new, default-off, not built
+here. No service was touched.
 
 ## 6. Post-only rejects (existing evidence; `postonly_requote_out.txt`)
 
-* On the current build, 486 of 1,594 post-only orders were rejected (30.5%). 84% of those were cases where the
-  book moved onto our price.
-* After a reject, the own-price side mid at +30 s was **−2.1c [−3.3, −0.8]**.
-* A re-quote one tick behind would have filled 77%, at **−7.2c/contract settled [−11.7, −2.5]**. By role:
-  * EXTEND −6.6c;
-  * OPEN −6.8c;
-  * COMPLETE −11.1c (+30 s −10.5c).
-* The controller already re-prices a median 4 ticks lower.
-
-**Recommendation: no reject-aware re-quote.** The reject screens out adverse selection.
+Current build: 486 of 1,594 post-only orders rejected (30.5%; 84% book moved onto our price). After a reject the
+own-price side mid at +30 s is **−2.1c [−3.3, −0.8]**; a re-quote one tick behind would have filled 77% at
+**−7.2c/contract settled [−11.7, −2.5]** (EXTEND −6.6c, OPEN −6.8c, COMPLETE −11.1c); the controller already
+re-prices a median 4 ticks lower. **Recommendation: no reject-aware re-quote** — the reject screens out adverse
+selection.
 
 ## 7. Limits
 
-* n_grow orders fills by order creation time.
-* The CLS under-places relative to live (10.9–11.9 vs 15.8–18.4 orders per window), so simulated totals are
-  descriptive.
-* The v1 historical block-rate description (`historical_block_rate_out.txt`: 32.4% of EXTEND placements) used the
-  leaky v1 features and is superseded.
+n_grow orders fills by order creation time. The CLS under-places vs live (10.9–11.9 vs 15.8–18.4 orders/window),
+so simulated totals are descriptive. PMData settlement is inferred (A1). The v1 block-rate description
+(`historical_block_rate_out.txt`, 32.4% of EXTEND placements) used leaky v1 features and is superseded.
