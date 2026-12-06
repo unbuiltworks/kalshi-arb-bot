@@ -1,8 +1,8 @@
 From 8b65b0194a74d5f8ffbe59654c621f2145fc985f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:11:51 +0000
-Subject: [PATCH] PMUS edge taker RC: default-off live-readiness corrections
- (issue #251)
+Subject: [PATCH 1/2] PMUS edge taker RC: default-off live-readiness
+ corrections (issue #251)
 
 - PMUS_EDGE_TAKER_ONLY now refuses every non edge_taker_* order at
   Engine.place (live 3 Dec MIN-LAC: rn1_open bids and a 0.4 fill leaked
@@ -910,6 +910,201 @@ index 000000000..62ced91da
 +    assert st["open"] is open_
 +    if not open_:
 +        assert st["qty"] == D("0.50"), "the partial is booked, not dropped"
+-- 
+2.43.0
+
+
+From d40c7ebc1b28720445fb4ae139d2ad93843f49f7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 00:15:33 +0000
+Subject: [PATCH 2/2] PMUS edge taker RC: taker-only gate independent of
+ PMUS_EDGE_TAKER; config line reports taker-off and lock
+
+- PMUS_EDGE_TAKER_ONLY=1 alone now refuses every non edge_taker_* order at
+  Engine.place (stricter: a disarmed deploy with PMUS_EDGE_TAKER=0 has no
+  order path at all).
+- EDGE_TAKER_CONFIG: inert lists PMUS_EDGE_TAKER_not_1 when off; new
+  locked_now (submission lock state at boot).
+- Tests: every non-taker stage refused with the taker on or off; AST check
+  that orders leave only through Engine.place (after the gate) and the
+  micro executor only from Venue; the entrypoint runs the two-sided engine
+  alone in two_sided mode.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HTk926gUAVfnZEQjPbDSXN
+---
+ src/pmus_sports_two_sided.py     | 27 ++++++---
+ tests/test_pmus_edge_taker_rc.py | 99 +++++++++++++++++++++++++++++++-
+ 2 files changed, 116 insertions(+), 10 deletions(-)
+
+diff --git a/src/pmus_sports_two_sided.py b/src/pmus_sports_two_sided.py
+index a3ad0a08f..f2661ac11 100644
+--- a/src/pmus_sports_two_sided.py
++++ b/src/pmus_sports_two_sided.py
+@@ -2466,18 +2466,30 @@ def edge_taker_fee_reserve(notional: Any) -> D:
+ 
+ 
+ def edge_taker_config_check() -> Dict[str, Any]:
+-    """PURE (module flags only): why PMUS_EDGE_TAKER could never trade as
+-    configured (None = it can). Logged at boot (EDGE_TAKER_CONFIG) for the
+-    preflight; it changes nothing."""
++    """Module flags only: why PMUS_EDGE_TAKER could never trade as
++    configured (None = it can), and whether the submission lock refuses new
++    exposure right now (`locked_now`; a timed window may still open
++    later). Logged at boot (EDGE_TAKER_CONFIG) for the preflight; it
++    changes nothing."""
+     why = []
+-    if EDGE_TAKER:
++    if not EDGE_TAKER:
++        why.append("PMUS_EDGE_TAKER_not_1")
++    else:
+         if not ALLOW_TAKER:
+             why.append("PMUS_TWO_SIDED_ALLOW_TAKER_not_1")
+         if not BEST_BID_MODE:
+             why.append("PMUS_BEST_BID_MODE_not_1:taker_pass_never_runs")
+         if not LIVE_FAIR:
+             why.append("PMUS_LIVE_FAIR_not_1:intl_fair_has_no_age")
+-    return {"inert": why or None, "taker": EDGE_TAKER,
++    try:
++        lk = lock_state()
++        locked_now = {"new": bool(lk.get("new")), "all": bool(lk.get("all")),
++                      "why": lk.get("why")}
++    except Exception as exc:                              # noqa: BLE001
++        locked_now = {"new": True, "all": True,
++                      "why": "lock_unreadable:%s" % type(exc).__name__}
++    return {"inert": why or None, "locked_now": locked_now,
++            "taker": EDGE_TAKER,
+             "allow_taker": ALLOW_TAKER, "taker_only": EDGE_TAKER_ONLY,
+             "best_bid_mode": BEST_BID_MODE, "live_fair": LIVE_FAIR,
+             "exact_decision_fee": EDGE_TAKER_EXACT_DECISION_FEE,
+@@ -9186,10 +9198,11 @@ class Engine:
+             log("place_refused_safety_latch", slug=slug, side=side, px=px,
+                 qty=qty, stage=stage, why=lt.get("why"), id=lt.get("id"))
+             return
+-        if EDGE_TAKER and EDGE_TAKER_ONLY and \
++        if EDGE_TAKER_ONLY and \
+                 not str(stage or "").startswith("edge_taker_"):
+             # PMUS_EDGE_TAKER_ONLY is a TAKER-ONLY campaign: only the
+-            # taker's own two legs may leave this process. The switch was
++            # taker's own two legs may leave this process (with
++            # PMUS_EDGE_TAKER off as well, nothing at all may). The switch was
+             # checked only inside the best-bid pass, so other quoting paths
+             # (RN1 ladder / trading-led openings, completions, recovery)
+             # could still send (LIVE 2026-12-03 aec-nba-min-lac: rn1_open
+diff --git a/tests/test_pmus_edge_taker_rc.py b/tests/test_pmus_edge_taker_rc.py
+index 62ced91da..79c0ba81b 100644
+--- a/tests/test_pmus_edge_taker_rc.py
++++ b/tests/test_pmus_edge_taker_rc.py
+@@ -70,13 +70,106 @@ def test_taker_only_gate_inactive_when_switch_off(bb, monkeypatch,  # noqa
+     monkeypatch.setattr(M, "EDGE_TAKER_ONLY", False)
+     e.place(SLUG, "YES", D("0.40"), D("1"), "rn1_open")
+     assert not logged(capsys, "place_refused_taker_only")
+-    monkeypatch.setattr(M, "EDGE_TAKER", False)
++
++
++ALL_NON_TAKER_STAGES = (
++    "rn1_open", "rn1_extend", "rn1_complete", "best_bid", "trading_led_open",
++    "two_sided_open", "two_sided_complete", "recovery", "completion",
++    "crypto_open", "crypto_complete", "reward_open", "spring_rung", "", None)
++
++
++@pytest.mark.parametrize("taker", [True, False])
++def test_taker_only_refuses_every_other_stage_even_with_taker_off(
++        bb, monkeypatch, capsys, taker):  # noqa: F811
++    """Disarmed deployment: PMUS_EDGE_TAKER=0 with PMUS_EDGE_TAKER_ONLY=1
++    leaves NO order path at all (stricter than the switch alone)."""
++    e, v, box = _setup(bb, monkeypatch, taker=taker)
+     monkeypatch.setattr(M, "EDGE_TAKER_ONLY", True)
+-    e.place(SLUG, "YES", D("0.40"), D("1"), "rn1_open")
+-    assert not logged(capsys, "place_refused_taker_only")
++    n0 = v.n
++    for st in ALL_NON_TAKER_STAGES:
++        for po, act in ((True, "BUY"), (False, "BUY"), (False, "SELL")):
++            e.place(SLUG, "YES", D("0.40"), D("1"), st, post_only=po,
++                    action=act)
++    assert v.n == n0
++    assert len(logged(capsys, "place_refused_taker_only")) == \
++        3 * len(ALL_NON_TAKER_STAGES)
++
++
++def test_taker_off_and_only_on_sends_nothing_over_many_passes(
++        bb, monkeypatch, capsys):  # noqa: F811
++    e, v, box = _setup(bb, monkeypatch, taker=False)
++    monkeypatch.setattr(M, "EDGE_TAKER_ONLY", True)
++    for _ in range(6):
++        e.step_market(SLUG)
++    assert v.n == 0 and _taker_sends(v) == []
++
++
++def test_every_order_leaves_through_engine_place_only():
++    """Structural: the venue's order call is reached ONLY from Engine.place
++    (after the taker-only gate), and the micro executor's order function
++    only from Venue; batched intents are queued only inside Engine.place,
++    after the gate."""
++    import ast
++    import inspect
++    src = inspect.getsource(M)
++    tree = ast.parse(src)
++    owners = {"v.place": set(), "micro.place_limit_buy": set(),
++              "BO.queue": set(), "BO.create_many": set(),
++              "self._place": set(), "self._place_no_preview": set()}
++
++    def name(n):
++        if isinstance(n, ast.Attribute):
++            b = name(n.value)
++            return (b + "." if b else "") + n.attr
++        if isinstance(n, ast.Name):
++            return n.id
++        return ""
++    for cls in [n for n in tree.body if isinstance(n, (ast.ClassDef,
++                                                        ast.FunctionDef))]:
++        funcs = [cls] if isinstance(cls, ast.FunctionDef) else \
++            [f for f in cls.body if isinstance(f, ast.FunctionDef)]
++        for f in funcs:
++            for c in ast.walk(f):
++                if isinstance(c, ast.Call):
++                    nm = name(c.func)
++                    for k in owners:
++                        if nm.endswith(k):
++                            owners[k].add("%s.%s" % (
++                                getattr(cls, "name", ""), f.name))
++    assert owners["v.place"] == {"Engine.place"}, owners
++    venue = {"Venue.place", "Venue._place", "Venue._place_no_preview"}
++    assert owners["micro.place_limit_buy"] <= venue, owners
++    assert owners["self._place"] | owners["self._place_no_preview"] <= \
++        venue, owners
++    assert owners["BO.queue"] <= {"Engine.place"}, owners
++    assert owners["BO.create_many"] == set(), owners
++    body = inspect.getsource(M.Engine.place)
++    g = body.index("place_refused_taker_only")
++    assert g < body.index("BO.queue(") and g < body.index("self.v.place(")
++
++
++def test_only_the_two_sided_engine_runs_in_this_service():
++    """PMUS_SPORTS_MODE=two_sided: the entrypoint hands the process to
++    pmus_sports_two_sided.main() before the L5 spring session can run."""
++    import inspect
++    from src import pmus_l5_continuous_session as CS
++    src = inspect.getsource(CS)
++    tail = src[src.index('if __name__ == "__main__":'):]
++    assert tail.index("two_sided") < tail.index("raise SystemExit(main())")
+ 
+ 
+ # ------------------------------------------------ boot configuration check
++def test_config_check_taker_off_is_inert_and_reports_the_lock(
++        monkeypatch):
++    monkeypatch.setattr(M, "EDGE_TAKER", False)
++    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "1")
++    got = M.edge_taker_config_check()
++    assert got["inert"] == ["PMUS_EDGE_TAKER_not_1"]
++    assert got["locked_now"]["new"] is True and got["locked_now"]["all"]
++    monkeypatch.setenv(M.SUBMISSION_LOCK_ENV, "garbage")
++    assert M.edge_taker_config_check()["locked_now"]["new"] is True
++
++
+ @pytest.mark.parametrize("allow, bbm, lf, why", [
+     (True, True, True, None),
+     (False, True, True, ["PMUS_TWO_SIDED_ALLOW_TAKER_not_1"]),
 -- 
 2.43.0
 

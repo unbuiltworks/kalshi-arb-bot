@@ -32,17 +32,17 @@ The campaign did run. Release `release/pmus-edge-taker-86601f8a8` at SHA `094259
 | Item | Value |
 |---|---|
 | Base (deployed now) | `09425965d52868e9c5fe2f5f74f2a9a65cde6d90` (`release/pmus-edge-taker-86601f8a8`, Railway deployment `4ea51db3`, SUCCESS since 3 Dec 12:09Z) |
-| RC commit | **`8b65b0194a74d5f8ffbe59654c621f2145fc985f`**, branch `l5-edge-taker-rc`, worktree `/home/user/wt-edge` |
-| Bundle | `reports/evidence/edge_taker_rc_20261205/l5-edge-taker-rc.bundle`, sha256 `bdc6e7e8…babf24`. Verified with `git bundle verify` against the base: it requires `09425965d`. |
-| Patch | `reports/evidence/edge_taker_rc_20261205/l5-edge-taker-rc-8b65b0194.patch`, sha256 `cb1b4bad…ddca42`. Applied to a clean `09425965d` checkout with `git am`, it gives the identical tree `83c05309`. |
-| Diff | `src/pmus_sports_two_sided.py` +171/−3; `tests/test_pmus_edge_taker_rc.py` +613 (new) |
+| RC commit | **`d40c7ebc1b28720445fb4ae139d2ad93843f49f7`**, branch `l5-edge-taker-rc` (2 commits: `8b65b0194` + `d40c7ebc1`), worktree `/home/user/wt-edge` |
+| Bundle | `reports/evidence/edge_taker_rc_20261205/l5-edge-taker-rc.bundle`, sha256 `ef403e036abf84eae6145f510677cac2a1fc10881d59a7db93ee8a6a6f1f3909`. Verified with `git bundle verify` against the base: it requires `09425965d`. |
+| Patch | `reports/evidence/edge_taker_rc_20261205/l5-edge-taker-rc-d40c7ebc1.patch` (2-patch mbox), sha256 `c9fb7b8fa892b3c4cf13c158e03a8139915ed3d70f3c34d30b6f050971375241`. Applied to a clean `09425965d` checkout with `git am`, it gives the identical tree `e03c7f758b3a96414c48e0e69e34059bddbc3b13`. |
+| Diff | `src/pmus_sports_two_sided.py` +187/−3; `tests/test_pmus_edge_taker_rc.py` +706 (new) |
 | Rollback | Redeploy Railway deployment `4ea51db3` (SHA `09425965d`) with `PMUS_EDGE_TAKER=0` and `PMUS_TWO_SIDED_SUBMISSION_LOCK=1` |
 
 ### Changes
 
 Every change is default-off or behaviour-preserving. ENGINE defaults are frozen and asserted in tests.
 
-1. **Taker-only place gate.** With `PMUS_EDGE_TAKER=1` and `PMUS_EDGE_TAKER_ONLY=1`, `Engine.place` refuses every stage not prefixed `edge_taker_` and logs `place_refused_taker_only`. This fixes cause 4. Cancels are unaffected.
+1. **Taker-only place gate.** With `PMUS_EDGE_TAKER_ONLY=1`, `Engine.place` refuses every stage not prefixed `edge_taker_` and logs `place_refused_taker_only`. In `d40c7ebc1` this holds whatever `PMUS_EDGE_TAKER` is set to, so with the taker off no order path remains. This fixes cause 4. Cancels are unaffected. An AST test pins down that orders reach the venue only through `Engine.place`, after this gate.
 2. **`PMUS_EDGE_TAKER_EXACT_DECISION_FEE=1`.** The entry edge and expected round trip use the unrounded fee θ·p·(1−p) per contract. A minimum-size order is charged $0.00 after banker's rounding, and without this flag the 3c/2c thresholds would admit trades the replayed rule never took. Accounting still uses the rounded per-order charge, recorded in `fee_pc_charged`.
 3. **`PMUS_EDGE_TAKER_STRICT_RISK=1`.** Three effects:
    - The cumulative stop reserves `max_usd + ceil_cent(θ_cons·max_usd + 0.005)` for the next entry, with θ_cons = `PMUS_EDGE_TAKER_FEE_THETA_CONS` (default 0.11, the market's published app coefficient).
@@ -51,18 +51,19 @@ Every change is default-off or behaviour-preserving. ENGINE defaults are frozen 
 4. **`PMUS_EDGE_TAKER_DEPTH_MATCH=1`.** Displayed depth from a different touch never sizes an entry. Such an entry is declined and logged once per mismatch as `TAKER_DEPTH_MISMATCH`.
 5. **Durable stop.** `Book.save()` runs immediately after an exit fill is added to the cumulative taker net. A crash before the next periodic save can no longer lose it.
 6. **`EDGE_TAKER_CONFIG` boot line.** It lists the switches that make the taker inert, with `inert` null when none do:
+   - `PMUS_EDGE_TAKER_not_1`;
    - `PMUS_TWO_SIDED_ALLOW_TAKER_not_1`;
    - `PMUS_BEST_BID_MODE_not_1:taker_pass_never_runs`;
    - `PMUS_LIVE_FAIR_not_1:intl_fair_has_no_age`.
 
-   It also prints the persisted `{trades, net, halt, halt_t}` and `open_worst_usd`. Preflight reads this line.
+   It also prints `locked_now` (the submission-lock state at boot), the persisted `{trades, net, halt, halt_t}` and `open_worst_usd`. Preflight reads this line.
 
 ### Tests
 
-- **New file.** `tests/test_pmus_edge_taker_rc.py` has 38 tests, all passing. The venue is mocked at the client boundary: `FakeVenue` for the engine, and the `_T` transport for `pmus_micro_executor.place_limit_buy`.
+- **New file.** `tests/test_pmus_edge_taker_rc.py` has 44 tests, all passing. The venue is mocked at the client boundary: `FakeVenue` for the engine, and the `_T` transport for `pmus_micro_executor.place_limit_buy`.
 - **Existing edge-taker suites** (`test_pmus_edge_taker.py`, `test_pmus_edge_taker_ioc.py`, `test_pmus_sports_live_fair.py`, `test_pmus_fees.py`): 79 passed before and after the change.
 - **Full suite** (`pytest tests/ -q -n 4`):
-  - RC: **12 failed, 8630 passed**, 27 skipped, 1 xfailed.
+  - RC: **12 failed, 8636 passed**, 27 skipped, 1 xfailed.
   - Base `09425965d`: **12 failed, 8592 passed**.
   - The two failing sets are identical, so there are no new failures. They are all pre-existing and outside the taker: `test_deploy_fallthrough_guard` ×2, `test_pmus_spring_l5_deploy::test_watch_patterns_cover_every_file_the_image_copies`, `test_pmus_spring_probe_readiness` ×6, `test_probe_image_completeness` ×1, `test_shutdown_settlement_liveness` ×2.
 
@@ -257,22 +258,39 @@ The pin is one slug for the whole window. Re-pinning is a new owner decision.
 | 3. Account flat | ✅ Account exposure counts 0 markets. Re-confirm venue positions at preflight. |
 | 4. Risk reader | ✅ `pmus-spring-l5-probe` (still `4ea51db3`, `09425965d`) shows no `ACCOUNT_RISK_SAYS_UNREADABLE`, `ACCOUNT_DRAWDOWN_UNREADABLE` or Traceback from 23:40Z to 00:10Z. Re-check within 30 min of the window. |
 
-## 9. Deploy steps (WRITTEN ONLY, NOT RUN)
+## 9. Deploy steps (WRITTEN ONLY, NOT RUN): two separate approvals
 
-1. The owner pushes the RC:
-   ```
-   git fetch reports/evidence/edge_taker_rc_20261205/l5-edge-taker-rc.bundle l5-edge-taker-rc:release/pmus-edge-taker-rc-8b65b0194
-   git push origin release/pmus-edge-taker-rc-8b65b0194
-   ```
-   Verify that HEAD is `8b65b0194a74d5f8ffbe59654c621f2145fc985f`.
-2. On Railway `pmus-spring-l5-probe` (d84d9a68), set the variables from §7 with `PMUS_TWO_SIDED_SUBMISSION_LOCK=1`, so it stays **locked**.
-3. Switch the service source branch to `release/pmus-edge-taker-rc-8b65b0194` and deploy. Keep the start command and the volume unchanged.
-4. Run preflight 5–7.
-5. Set `PMUS_TWO_SIDED_SUBMISSION_LOCK=window:<start>/<end>`, with start ≥ now + 10 min (this redeploys). Re-check preflight 5.
-6. Monitor `TAKER_TRADE`, `TAKER_HALT`, `place_refused_*`, `ORDER`, `FILL` and `EDGE_TAKER_CONFIG`.
-7. At the end plus 600 s, set `PMUS_TWO_SIDED_SUBMISSION_LOCK=1` and `PMUS_EDGE_TAKER=0`. Do **not** re-open.
+**Step A: disarmed deployment.** This is a separate document and approval: `reports/l5_edge_taker_disarmed_deployment_authorization_20261206.md`.
+- Push `release/pmus-edge-taker-rc-d40c7ebc1` from the bundle (HEAD `d40c7ebc1b28720445fb4ae139d2ad93843f49f7`).
+- Deploy it on `pmus-spring-l5-probe` with `PMUS_TWO_SIDED_SUBMISSION_LOCK=1`, `PMUS_EDGE_TAKER=0`, `PMUS_TWO_SIDED_ALLOW_TAKER=0` and `PMUS_EDGE_TAKER_ONLY=1`, plus every other §7 value staged.
+- Run its §5 checklist over at least 30 min.
 
-Rollback at any point: set `PMUS_TWO_SIDED_SUBMISSION_LOCK=1` (on the resulting redeploy the engine refuses placements and cancels its own resting orders), then redeploy `4ea51db3` (`09425965d`) with `PMUS_EDGE_TAKER=0`.
+Step A authorizes no trading.
+
+**Step B: live window.** This needs Step A verified **and** a separate owner approval of this package.
+1. **Re-read R** from a fresh account heartbeat. Recompute with §6 (CUM = floor_cent(R − 0.02); N = largest value with 3·W(N) < CUM).
+   - If the result is lower than N = 0.09 / CUM 0.36 / RT 0.05, use the lower values.
+   - **Never use higher values** without a new approval.
+   - If R < $0.05, stop: BLOCKED.
+2. **Preflight 1–4 again,** within 30 min of the window: flat account, readable risk reader, watchdog lane `:OK`.
+3. **Choose the pin** under the slug rule. Record the PMUS and intl books and the settlement texts.
+4. **Set, in one change** (this redeploys):
+   - `PMUS_EDGE_TAKER=1`, `PMUS_TWO_SIDED_ALLOW_TAKER=1`;
+   - `PMUS_RN1_PIN=<slug>`;
+   - `PMUS_EDGE_TAKER_MAX_TRADES=<persisted trades + 10>`;
+   - `PMUS_TWO_SIDED_SUBMISSION_LOCK=window:<start>/<end>`, with start ≥ now + 10 min and end − start ≤ 2 h.
+
+   `PMUS_EDGE_TAKER_ONLY=1` and all other §7 values stay as staged in Step A.
+5. **Before the window starts** (the lock still refuses everything):
+   - preflight 5 on the new `EDGE_TAKER_CONFIG`: `inert` null, `locked_now.new` true, values as computed;
+   - preflight 6 on the pinned slug's `CANDIDATE_EVAL` (`new_block`, fair age p90 under 2 s);
+   - zero `ORDER` lines.
+6. **During the window,** monitor `TAKER_TRADE`, `TAKER_HALT`, `TAKER_DEPTH_MISMATCH`, `place_refused_*`, `ORDER`, `FILL` and the watchdog sweep. Stop on any §10 stop criterion.
+7. **At end + 600 s,** return to the Step A state: `PMUS_TWO_SIDED_SUBMISSION_LOCK=1`, `PMUS_EDGE_TAKER=0`, `PMUS_TWO_SIDED_ALLOW_TAKER=0`, `PMUS_RN1_PIN` removed. Do **not** re-open; a new window needs a new approval. Reconcile with §11.
+
+**Rollback at any point:**
+1. Set `PMUS_TWO_SIDED_SUBMISSION_LOCK=1`, `PMUS_EDGE_TAKER=0` and `PMUS_TWO_SIDED_ALLOW_TAKER=0`. On the resulting redeploy the engine refuses every placement and, with `PMUS_EDGE_TAKER_ONLY=1`, has no order path.
+2. If the RC itself is suspect, roll back to deployment `4ea51db3` (`09425965d`) and confirm that the lock is `1` afterwards.
 
 ## 10. Success and stop criteria
 
