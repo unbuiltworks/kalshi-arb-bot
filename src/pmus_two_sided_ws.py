@@ -167,8 +167,10 @@ def _strict_depth(msg: Mapping[str, Any]) -> Optional[Dict[str, D]]:
     for keys, expected in ((("bestBid", "best_bid"), b[0]),
                            (("bestAsk", "best_ask"), a[0])):
         for key in keys:
-            if key in msg and _dec(_px(msg[key])) != expected:
-                return None
+            if key in msg:
+                explicit = _dec(_px(msg[key]))
+                if explicit is None or not explicit.is_finite() or explicit != expected:
+                    return None
     return {"bid": b[0], "bid_qty": b[1], "ask": a[0], "ask_qty": a[1]}
 
 
