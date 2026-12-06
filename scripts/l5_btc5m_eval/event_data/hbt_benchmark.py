@@ -127,6 +127,17 @@ class Path:
         self.bq = np.array([b['bids'][max(b['bids'])] if b['bids'] else np.nan for b in applied], float)
         self.aq = np.array([b['asks'][min(b['asks'])] if b['asks'] else np.nan for b in applied], float)
         self.mid = (self.bb + self.ba) / 2
+        den = self.bq + self.aq
+        with np.errstate(invalid='ignore', divide='ignore'):
+            self.micro = np.where(den > 0, (self.bb * self.aq + self.ba * self.bq) / den, self.mid)
+
+    def own_tilt(self, ns, side):
+        """own-side (micro - mid): > 0 means the book leans toward this side's price rising."""
+        i = self.at(ns)
+        if i is None or not np.isfinite(self.mid[i]):
+            return np.nan
+        d = self.micro[i] - self.mid[i]
+        return d if side == 'UP' else -d
 
     def at(self, ns):
         i = int(np.searchsorted(self.t, ns, side='right')) - 1
@@ -347,6 +358,7 @@ def summarize(fills, pos, cost, fees, up_won, path, start_ns, **extra):
         f['m5'] = path.own_mid(tf + 5 * NS, f['side']) if path is not None else np.nan
         f['m30'] = path.own_mid(tf + 30 * NS, f['side']) if path is not None else np.nan
         f['settle'] = None if up_won is None else float((f['side'] == 'UP') == up_won)
+        f['sig_place'] = path.own_tilt(start_ns + int(f['t_place'] * NS), f['side']) if path is not None else np.nan
     return dict(fills=len(fills), fill_log=fills, net=net, capital=capital, fees=fees, pos=dict(pos),
                 cost=dict(cost), **extra)
 
@@ -577,6 +589,22 @@ def apply_calibration(attempts, table, horizons=(5.5, 30.0, 120.0)):
     return {k: dict(n=v[0], predicted=v[1], actual=v[2], brier=v[3] / v[0] if v[0] else None) for k, v in by.items()}
 
 
+def attempt_summary(attempts, horizons=(5.5, 30.0, 120.0)):
+    """Actual fill rate of our resting maker attempts by (gap, touch-queue bucket, lifetime bucket): the target the
+    tape-derived table must predict."""
+    agg = collections.defaultdict(lambda: [0, 0])
+    for x in attempts:
+        if x['gap'] < 0 or x['life_s'] is None:
+            continue
+        g = min(x['gap'], 3)
+        h = next((hh for hh in horizons if hh >= x['life_s']), 'gt%g' % horizons[-1])
+        for key in ('%d|%s|%s' % (g, qbucket(x['Q']) if g == 0 and x['Q'] is not None else 'ALL', h),
+                    '%d|ALL|ALL' % g):
+            agg[key][0] += 1
+            agg[key][1] += bool(x['filled'])
+    return {k: dict(n=v[0], filled=v[1], rate=v[1] / v[0]) for k, v in sorted(agg.items())}
+
+
 # ------------------------------------------------------------------------------------------- reporting
 def pct(xs, q):
     return float(np.percentile(xs, q)) if len(xs) else None
@@ -644,6 +672,21 @@ def run_windows(windows, policy_kind, root, queues, latencies, cls_models, seeds
                                net_w=sum(r['net'] for r in settled) / len(settled) if settled else None,
                                net_per_usd=sum(r['net'] for r in settled) / cap if cap else None)
         log('CLS %-11s %s' % (m, fmt(res['CLS_' + m])))
+    # (c)/(d) microprice on the tape's own maker fills (RA/OBS run): adverse-selection prediction and selection
+    import pandas as pd
+    import microprice_ofi as M
+    rs = [run_hbt(p['ev'], p['start'], pol, P, p['up'], p['path'], queue='RA', latency='OBS') for p in prepared]
+    fl = [dict(f, date=p['slug'][-16:-6]) for p, r in zip(prepared, rs) for f in r['fill_log']
+          if not f['taker'] and f['settle'] is not None and np.isfinite(f['sig_place'])]
+    dates = sorted({f['date'] for f in fl})
+    if len(dates) >= 2:
+        att = pd.DataFrame(dict(date=[f['date'] for f in fl], sig_micro=[f['sig_place'] for f in fl], filled=True,
+                                won_side=[bool(f['settle']) for f in fl], fill_px=[f['p'] for f in fl],
+                                filled_qty=[f['q'] for f in fl]))
+        att['pnl'] = att.filled_qty * (att.won_side.astype(float) - att.fill_px)
+        att['usd'] = att.filled_qty * att.fill_px
+        res['microprice_on_hbt_fills'] = dict(test_from=dates[-1], c_markout=M.eval_markout(att, dates[-1]),
+                                              d_selection=M.eval_selection(att, dates[-1]))
     # queue-depletion calibration on this tape
     vrows = []
     for p in prepared:
@@ -689,17 +732,21 @@ def main():
     policy = a.policy or ('controller' if a.controller_root else 'simple')
     if a.mode == 'smoke':
         import synth_tape
-        W = [(s, l2, tr, info['settle_up']) for s, l2, tr, info in synth_tape.day(n=a.windows, seed=7, inject=True)]
+        W = [(s, l2, tr, info['settle_up']) for d, sd in (('2026-11-10', 7), ('2026-11-11', 8))
+             for s, l2, tr, info in synth_tape.day(d, n=max(1, a.windows // 2), seed=sd, inject=True)]
         print('SYNTHETIC TAPE (not market data): %d windows, policy %s' % (len(W), policy))
     else:
         W = pmdata_windows(a.dir)
         print('PMData tape: %d market-days, policy %s' % (len(W), policy))
     res = run_windows(W, policy, a.controller_root, a.queues.split(','), a.latencies.split(','), CLS_MODELS, a.seeds)
-    att = None
-    if a.mode == 'pmdata' or os.environ.get('HBT_APPLY_ATTEMPTS'):
-        att = our_attempts()
-        res['attempts_applied'] = apply_calibration(att, res['queue_table'])
-        print('our attempts vs tape calibration:', json.dumps(res['attempts_applied']))
+    att = our_attempts()
+    res['attempts_actual'] = attempt_summary(att)
+    res['attempts_applied'] = apply_calibration(att, res['queue_table'])
+    print('our resting attempts (actual):', json.dumps({k: v for k, v in res['attempts_actual'].items()
+                                                         if k.endswith('|ALL|ALL')}))
+    print('tape-table prediction for our attempts%s:' % (' (SYNTHETIC TABLE: plumbing only, no meaning)'
+                                                        if a.mode == 'smoke' else ''),
+          json.dumps(res['attempts_applied']))
     if a.json:
         os.makedirs(os.path.dirname(os.path.abspath(a.json)), exist_ok=True)
         with open(a.json, 'w') as fh:

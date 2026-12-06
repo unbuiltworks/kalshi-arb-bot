@@ -1,0 +1,19 @@
+SYNTHETIC TAPE (not market data): 6 windows, policy simple
+HBT RA   FAST fills/w 9.50 (open 1.50, in-pos 8.00, taker 0.00) ttf p50 1.7 s | markout m0 +0.0011 5s -0.0141 30s +0.0070 settle/$ -0.015 | capital/w 0.4518 net/w -0.00683 net/$ -0.0151 (2.8s)
+HBT RA   OBS  fills/w 9.50 (open 1.50, in-pos 8.00, taker 0.00) ttf p50 1.7 s | markout m0 +0.0007 5s -0.0139 30s +0.0045 settle/$ -0.027 | capital/w 0.4524 net/w -0.01235 net/$ -0.0273 (0.1s)
+HBT RA   SLOW fills/w 9.33 (open 1.33, in-pos 8.00, taker 0.00) ttf p50 1.9 s | markout m0 +0.0015 5s -0.0147 30s -0.0001 settle/$ -0.052 | capital/w 0.4412 net/w -0.02282 net/$ -0.0517 (0.1s)
+HBT POW2 FAST fills/w 9.50 (open 1.50, in-pos 8.00, taker 0.00) ttf p50 1.7 s | markout m0 +0.0014 5s -0.0145 30s +0.0073 settle/$ -0.015 | capital/w 0.4518 net/w -0.00683 net/$ -0.0151 (0.1s)
+HBT POW2 OBS  fills/w 9.50 (open 1.50, in-pos 8.00, taker 0.00) ttf p50 1.7 s | markout m0 +0.0010 5s -0.0139 30s +0.0046 settle/$ -0.027 | capital/w 0.4524 net/w -0.01235 net/$ -0.0273 (0.1s)
+HBT POW2 SLOW fills/w 9.33 (open 1.33, in-pos 8.00, taker 0.00) ttf p50 1.9 s | markout m0 +0.0015 5s -0.0149 30s -0.0001 settle/$ -0.052 | capital/w 0.4412 net/w -0.02282 net/$ -0.0517 (0.1s)
+HBT POW3 FAST fills/w 9.50 (open 1.50, in-pos 8.00, taker 0.00) ttf p50 1.7 s | markout m0 +0.0014 5s -0.0172 30s +0.0102 settle/$ -0.030 | capital/w 0.4517 net/w -0.01335 net/$ -0.0296 (0.1s)
+HBT POW3 OBS  fills/w 9.50 (open 1.50, in-pos 8.00, taker 0.00) ttf p50 1.7 s | markout m0 +0.0011 5s -0.0167 30s +0.0074 settle/$ -0.042 | capital/w 0.4522 net/w -0.01887 net/$ -0.0417 (0.1s)
+HBT POW3 SLOW fills/w 9.33 (open 1.33, in-pos 8.00, taker 0.00) ttf p50 1.9 s | markout m0 +0.0016 5s -0.0149 30s -0.0002 settle/$ -0.052 | capital/w 0.4412 net/w -0.02282 net/$ -0.0517 (0.1s)
+HBT LOG  FAST fills/w 9.67 (open 1.50, in-pos 8.17, taker 0.00) ttf p50 1.7 s | markout m0 +0.0011 5s -0.0130 30s +0.0115 settle/$ +0.022 | capital/w 0.4598 net/w +0.01017 net/$ +0.0221 (0.1s)
+HBT LOG  OBS  fills/w 9.50 (open 1.50, in-pos 8.00, taker 0.00) ttf p50 1.7 s | markout m0 +0.0007 5s -0.0138 30s +0.0046 settle/$ -0.027 | capital/w 0.4524 net/w -0.01235 net/$ -0.0273 (0.1s)
+HBT LOG  SLOW fills/w 9.50 (open 1.33, in-pos 8.17, taker 0.00) ttf p50 2.0 s | markout m0 +0.0015 5s -0.0137 30s +0.0045 settle/$ -0.013 | capital/w 0.4491 net/w -0.00582 net/$ -0.0130 (0.1s)
+CLS LOW         fills/w 9.83 (open 1.60, in-pos 8.23, taker 0.00) ttf p50 NA s | markout m0 NA 5s NA 30s NA settle/$ NA | capital/w 0.4685 net/w +0.01050 net/$ +0.0224
+CLS CAL         fills/w 10.02 (open 1.73, in-pos 8.28, taker 0.00) ttf p50 NA s | markout m0 NA 5s NA 30s NA settle/$ NA | capital/w 0.4775 net/w +0.02797 net/$ +0.0586
+CLS HIGH        fills/w 10.10 (open 1.78, in-pos 8.32, taker 0.00) ttf p50 NA s | markout m0 NA 5s NA 30s NA settle/$ NA | capital/w 0.4820 net/w +0.03188 net/$ +0.0661
+CLS PESSIMISTIC fills/w 9.17 (open 1.55, in-pos 7.62, taker 0.00) ttf p50 NA s | markout m0 NA 5s NA 30s NA settle/$ NA | capital/w 0.4367 net/w -0.00207 net/$ -0.0047
+our resting attempts (actual): {"0|ALL|ALL": {"n": 1461, "filled": 1009, "rate": 0.6906228610540726}, "1|ALL|ALL": {"n": 13, "filled": 11, "rate": 0.8461538461538461}, "2|ALL|ALL": {"n": 22, "filled": 19, "rate": 0.8636363636363636}, "3|ALL|ALL": {"n": 281, "filled": 159, "rate": 0.5658362989323843}}
+tape-table prediction for our attempts (SYNTHETIC TABLE: plumbing only, no meaning): {"gap0": {"n": 1461, "predicted": 1101.989663750105, "actual": 1009, "brier": 0.23569413849668744}, "gap3": {"n": 281, "predicted": 171.67438271604885, "actual": 159, "brier": 0.31051222180728244}, "gap2": {"n": 22, "predicted": 14.241358024691362, "actual": 19, "brier": 0.22799949945268885}, "gap1": {"n": 13, "predicted": 8.640123456790121, "actual": 11, "brier": 0.20947239222444985}}
