@@ -1,0 +1,49 @@
+BTC5m campaign monitor | arms=navd lock_grow=YES | windows 24 | labels: STEP-derived = MODELED/REPLAYED; P&L = SETTLED once settled
+    win     arm   fills    acqF    acqQ   lockQ lockVal  ovcapQ  mvThru  mvProf     rej   evAgr   missG   guard     H3q     cap pairPnL  resPnL  wwGrow     pnl   label
+  2200z       C       5       2   +0.10   +0.10 +0.0105   +0.00      16       0       -   20/28      20       -   +0.00 +0.1151 +0.0055 -0.0206 +0.0077 -0.0151 SETTLED
+  2205z       G       2       1   +0.09   +0.09 +0.0153   +0.00      38       2       -   41/46       0   0/0/0   +0.00 +0.0747 +0.0153 +0.0000 +0.0153 +0.0153 SETTLED
+  2210z       C       2       1   +0.08   +0.00 +0.0000   +0.08      38       0       -   45/49       6       -   +0.00 +0.0952 -0.0152 +0.0000 +0.0000 -0.0152 SETTLED
+  2215z       G       8       4   +0.19   +0.13 +0.0080   +0.06      17       1       -   26/38       5   7/0/0   +0.00 +0.2038 -0.0138 +0.0000 +0.0036 -0.0138 SETTLED
+  2220z       C       7       4   +0.25   +0.03 +0.0083   +0.12      34       9       -   29/40      19       -   +0.00 +0.1627 +0.0218 -0.0345 +0.0031 -0.0127 SETTLED
+  2225z       G       2       1   +0.08   +0.00 +0.0000   +0.08      28       0       -   39/41       5   0/0/0   +0.00 +0.0904 -0.0104 +0.0000 +0.0000 -0.0104 SETTLED
+  2230z       C       4       2   +0.14   +0.00 +0.0000   +0.14      13       0       -   27/32      13       -   +0.00 +0.1540 -0.0140 +0.0000 +0.0016 -0.0140 SETTLED
+  2235z       G       6       3   +0.18   +0.18 +0.0116   +0.00      35       1       -   32/43       2   2/0/0   +0.00 +0.1686 +0.0114 +0.0000 +0.0114 +0.0114 SETTLED
+  2240z       C      10       5   +0.19   +0.10 +0.0234   +0.09      20       9       -   21/34      12       -   +0.00 +0.1811 +0.0089 +0.0000 +0.0089 +0.0089 SETTLED
+  2245z       G       4       2   +0.10   +0.07 +0.0028   +0.03      10       1       -   19/24      19   0/0/0   +0.00 +0.1068 +0.0028 -0.0096 +0.0028 -0.0068 SETTLED
+  2250z       C       2       1   +0.09   +0.09 +0.0171   +0.00      42       1       -   45/50       1       -   +0.00 +0.0729 +0.0171 +0.0000 +0.0171 +0.0171 SETTLED
+  2255z       G      10       5   +0.20   +0.20 +0.0107   +0.00      19       0       -   25/35       3  26/0/0   +0.00 +0.1957 +0.0043 +0.0000 +0.0053 +0.0043 SETTLED
+  2300z       C      10       6   +0.22   +0.13 +0.0180   +0.07      25       0       -   33/45      25       -   +0.00 +0.1884 +0.0116 +0.0000 +0.0116 +0.0116 SETTLED
+  2305z       G      10       5   +0.21   +0.13 +0.0176   +0.08      22       2       -   24/37       3  21/0/0   +0.00 +0.2038 +0.0062 +0.0000 +0.0064 +0.0062 SETTLED
+  2310z       C       8       4   +0.32   +0.15 +0.0064   +0.06      34      10       -   34/44      29       -   +0.00 +0.2220 +0.0113 -0.0233 +0.0078 -0.0120 SETTLED
+  2315z       G       3       1   +0.06   +0.06 +0.0024   +0.00      17       0       -   31/37      28   2/0/0   +0.00 +0.0774 +0.0010 -0.0184 +0.0024 -0.0174 SETTLED
+  2320z       C       2       1   +0.10   +0.00 +0.0000   +0.10      31       2       -   31/36       3       -   +0.00 +0.1120 -0.0120 +0.0000 +0.0000 -0.0120 SETTLED
+  2325z       G       2       1   +0.10   +0.10 +0.0180   +0.00      41       3       -   48/50       4   0/0/0   +0.00 +0.0820 +0.0180 +0.0000 +0.0180 +0.0180 SETTLED
+  2330z       C      11       5   +0.16   +0.16 +0.0166   +0.00      29      11       -   25/43      22       -   +0.00 +0.1540 +0.0292 -0.0232 +0.0079 +0.0060 SETTLED
+  2335z       G       8       4   +0.16   +0.16 +0.0202   +0.00      23       8       -   19/33      11  13/0/0   +0.00 +0.1529 +0.0071 +0.0000 +0.0071 +0.0071 SETTLED
+  2340z       C       4       2   +0.13   +0.09 +0.0038   +0.00      19       0       -   35/41      34       -   +0.00 +0.0990 +0.0034 -0.0124 +0.0028 -0.0090 SETTLED
+  2345z       G       1       0   +0.00   +0.00 +0.0000   +0.00      18       0       -   27/33      27   0/0/0   +0.00 +0.0464 +0.0000 -0.0464 +0.0000 -0.0464 SETTLED
+  2350z       C       4       2   +0.13   +0.12 +0.0102   +0.00      22       0       -   35/39      35       -   +0.00 +0.1154 +0.0090 -0.0044 +0.0090 +0.0046 SETTLED
+  2355z       G       8       4   +0.16   +0.16 +0.0180   +0.00      23       9       -   22/34      18   8/0/0   +0.00 +0.1538 +0.0062 +0.0000 +0.0062 +0.0062 SETTLED
+
+BY ARM
+-- arm C: windows 12 (settled 12) fills 69 | capital +1.6718 | SETTLED P&L -0.0418 (mean/window -0.00348, 95% CI [-0.0103, +0.0033])
+   acquired (profitable): 35 fills, qty +1.91 | locked pairs at cost <= 0.96: qty +0.97, locked value +0.1143 | completions above $1: qty +0.66, cost +0.0448 | guarantee-lowering fills 34
+   matched-pair P&L +0.0766 | residual P&L -0.1184 | win-win growth (new guarantee highs above $0, fill-time) +0.0775 | windows ending win-win 5 | peak guarantee sum +0.0503, final -0.0418
+   missed: book moved through with no working buy 323 (profitable 42, forgone guarantee +0.4644 MODELED, assumes a fill at the prior bid) | post-only rejected n/a (no SESSION_REPORT) | evaluator guarantee-raising buy not placed on 219 steps (mean expected d_guar +0.00497/step MODELED; the same order is re-offered every step)
+   evaluator (REPLAYED; 481 replayed, 0 logged): best-EV action buy 0 / hold 481; agreement 380/481 = 79.0%; EV gap where they differ +0.0000 (MODELED, default no-edge model) | best-guarantee buy offered on 263 steps, controller placed that side on 44
+   guard: steps with sizing.no_avg_down 0 | withheld 0 trimmed 0 cancelled 0 | arm integrity OK
+   H3 mirror (averaging-down extending contracts, recovery excluded): +0.0000 -> n/a (pass <= 0.01; informational in C)
+   lock-breach mirror (non-recovery fill lowering a guarantee >= $0.01): 0 (O6 checker is authoritative)
+-- arm G: windows 12 (settled 12) fills 64 | capital +1.5563 | SETTLED P&L -0.0263 (mean/window -0.00219, 95% CI [-0.0124, +0.0080])
+   acquired (profitable): 31 fills, qty +1.53 | locked pairs at cost <= 0.96: qty +1.28, locked value +0.1246 | completions above $1: qty +0.25, cost +0.0295 | guarantee-lowering fills 33
+   matched-pair P&L +0.0480 | residual P&L -0.0743 | win-win growth (new guarantee highs above $0, fill-time) +0.0785 | windows ending win-win 7 | peak guarantee sum +0.0217, final -0.0263
+   missed: book moved through with no working buy 291 (profitable 27, forgone guarantee +0.6298 MODELED, assumes a fill at the prior bid) | post-only rejected n/a (no SESSION_REPORT) | evaluator guarantee-raising buy not placed on 125 steps (mean expected d_guar +0.00619/step MODELED; the same order is re-offered every step)
+   evaluator (REPLAYED; 451 replayed, 0 logged): best-EV action buy 0 / hold 451; agreement 353/451 = 78.3%; EV gap where they differ +0.0000 (MODELED, default no-edge model) | best-guarantee buy offered on 171 steps, controller placed that side on 46
+   guard: steps with sizing.no_avg_down 451 | withheld 79 trimmed 0 cancelled 0 | arm integrity OK
+   H3 mirror (averaging-down extending contracts, recovery excluded): +0.0000 -> PASS (pass <= 0.01; informational in C)
+   lock-breach mirror (non-recovery fill lowering a guarantee >= $0.01): 0 (O6 checker is authoritative)
+
+CAPITAL: deployed +3.2281 | freed at settlement +0.1538 | redeployed from freed capital +0.0000 (0% of deployed)
+PENDING (not settled): none
+EVENTS: none
+TOTAL SETTLED (not cash-confirmed): -0.0681 over 24 settled windows
