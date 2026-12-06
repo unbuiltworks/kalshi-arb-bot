@@ -59,6 +59,155 @@ UTC = dt.timezone.utc
 WINDOW_S = 300.0
 STEP_S = 5.0
 
+#: ---------------- STEP LOG: the executor's evaluation blocks (report only).
+#: The executor puts `action_eval`, `no_avg_down_arm` and `lock_grow` at the
+#: top level of its step report, and the STEP log below never carried them:
+#: with L5_BTC5M_ACTION_EVAL=SHADOW the evaluator ran every step and its
+#: verdict was thrown away, and a window's A/B arm could only be inferred
+#: from the slug. Exact spelling YES adds the three keys to EVERY STEP line.
+#: Anything else, or unset: the STEP line is built exactly as before.
+#:
+#: Nothing is computed here. The evaluator runs only where it always ran,
+#: inside decide() and only with L5_BTC5M_ACTION_EVAL=SHADOW; this switch
+#: copies what the executor already reported, after the step's orders were
+#: placed. A key the executor did not report is logged as null (with YES
+#: and the evaluator off, `action_eval` is null on every line), so a line
+#: says whether the switch was on. It never changes a decision or an order,
+#: and it never raises: a block that cannot be built is logged as
+#: {"error": <exception type>}.
+#:
+#: `action_eval` is logged COMPACT (schema v1, ~1 KB instead of ~3 KB):
+#: headline figures, then `best` (the evaluator's chosen action, with
+#: chosen_for when the risk tie-break chose it), `best_guarantee` and
+#: `lock_growing` with value by source and risk, and `top` (the three best
+#: feasible actions by EV, value and guarantee change only). Decimal
+#: strings are normalised (trailing zeros dropped, at most 8 places).
+#: Candidate keys: px price, pf fill probability, src = value by source
+#: {trade, reward, rebate, cont, naive}, risk = risk if filled {d_guar,
+#: guar_after, exp_d_guar, d_es, d_var, capital, d_unm}, hard/static =
+#: hard and static blocks, cont = the continuation cell when credited.
+STEP_LOG_EVAL_ENV = "L5_BTC5M_STEP_LOG_EVAL"
+STEP_LOG_EVAL_KEYS = ("action_eval", "no_avg_down_arm", "lock_grow")
+STEP_LOG_EVAL_SCHEMA = 1
+_SLE_Q = Decimal("0.00000001")
+_SLE_VALUE = (("trade", "ev_trading"), ("reward", "ev_reward"),
+              ("rebate", "ev_rebate"), ("cont", "ev_continuation"),
+              ("naive", "ev_naive_at_placement_mid"))
+_SLE_RISK = (("d_guar", "d_guaranteed"), ("guar_after", "guaranteed_after"),
+             ("exp_d_guar", "expected_d_guaranteed"),
+             ("d_es", "d_expected_shortfall"), ("d_var", "d_variance"),
+             ("capital", "capital"), ("d_unm", "d_unmatched_qty"))
+
+
+def step_log_eval_on() -> bool:
+    return (os.environ.get(STEP_LOG_EVAL_ENV) or "").strip() == "YES"
+
+
+def _sle_num(v: Any) -> Any:
+    """A decimal figure as a short plain string; anything else as text."""
+    if v is None or isinstance(v, bool):
+        return v
+    try:
+        d = Decimal(str(v))
+    except (InvalidOperation, ValueError, TypeError):
+        return str(v)
+    if not d.is_finite():
+        return str(v)
+    if d.as_tuple().exponent < -8:
+        d = d.quantize(_SLE_Q)
+    out = format(d.normalize(), "f")
+    return "0" if out in ("-0", "0") else out
+
+
+def _sle_plain(v: Any, depth: int = 0) -> Any:
+    """JSON-safe copy: str keys, str/int/float/bool/None leaves."""
+    if v is None or isinstance(v, (bool, int, float, str)):
+        return v
+    if depth > 6:
+        return str(v)
+    if isinstance(v, Mapping):
+        return {str(k): _sle_plain(x, depth + 1) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_sle_plain(x, depth + 1) for x in v]
+    return str(v)
+
+
+def _sle_cand(c: Any, full: bool) -> Any:
+    if not isinstance(c, Mapping):
+        return _sle_plain(c)
+    out: Dict[str, Any] = {"kind": c.get("kind"), "ev": _sle_num(c.get("ev"))}
+    if c.get("kind") == "HOLD":
+        return out
+    out.update(side=c.get("side"), px=_sle_num(c.get("price")),
+               qty=_sle_num(c.get("qty")),
+               worst_after=_sle_num(c.get("worst_after")))
+    val = c.get("value") if isinstance(c.get("value"), Mapping) else {}
+    risk = (c.get("risk_if_filled")
+            if isinstance(c.get("risk_if_filled"), Mapping) else {})
+    if full:
+        out["pf"] = _sle_num(c.get("fill_prob"))
+        out["src"] = {k: _sle_num(val.get(f)) for k, f in _SLE_VALUE
+                      if f in val}
+        out["risk"] = {k: _sle_num(risk.get(f)) for k, f in _SLE_RISK
+                       if f in risk}
+        if isinstance(val.get("continuation"), Mapping):
+            out["cont"] = _sle_plain(val["continuation"])
+        if c.get("chosen_for") is not None:
+            out["chosen_for"] = str(c["chosen_for"])
+    else:
+        out["d_guar"] = _sle_num(risk.get("d_guaranteed"))
+    out["hard"] = [str(x) for x in c.get("hard_blocks") or ()]
+    out["static"] = [str(x) for x in c.get("static_blocks") or ()]
+    return out
+
+
+def compact_action_eval(a: Any) -> Any:
+    """The executor's `action_eval` summary in the compact logged form
+    (schema STEP_LOG_EVAL_SCHEMA). Pure; reads `a`, never mutates it."""
+    if not isinstance(a, Mapping):
+        return _sle_plain(a)
+    out: Dict[str, Any] = {"v": STEP_LOG_EVAL_SCHEMA}
+    for k in ("why", "error"):
+        if a.get(k) is not None:
+            out[k] = str(a[k])
+    if isinstance(a.get("fair"), Mapping):
+        out["fair"] = {str(s): _sle_num(x) for s, x in a["fair"].items()}
+    for k in ("worst_before",):
+        if k in a:
+            out[k] = _sle_num(a[k])
+    for k in ("n_candidates", "n_positive", "blocked_positive",
+              "hard_blocked_guarantee"):
+        if k in a:
+            out[k] = _sle_plain(a[k])
+    for k in ("best", "best_guarantee", "lock_growing"):
+        if k in a:
+            out[k] = (None if a[k] is None else _sle_cand(a[k], True))
+    if "top" in a:
+        out["top"] = [_sle_cand(c, False) for c in list(a["top"] or ())[:3]]
+    return out
+
+
+def step_log_eval_fields(rep: Any) -> Dict[str, Any]:
+    """The extra STEP-log keys, or {} when the switch is off. Pure apart
+    from the one environment read; never raises."""
+    try:
+        if not step_log_eval_on():
+            return {}
+        src = rep if isinstance(rep, Mapping) else {}
+        out: Dict[str, Any] = {}
+        for k in STEP_LOG_EVAL_KEYS:
+            try:
+                v = src.get(k)
+                out[k] = (None if v is None else
+                          compact_action_eval(v) if k == "action_eval"
+                          else _sle_plain(v))
+            except Exception as exc:                    # noqa: BLE001
+                out[k] = {"error": type(exc).__name__}
+        return out
+    except Exception as exc:                            # noqa: BLE001
+        #: REPORTING MUST NEVER BREAK TRADING
+        return {"step_log_eval_error": type(exc).__name__}
+
 #: SECONDS LEFT AT WHICH THE LATE-WINDOW DECISION BLOCK IS LOGGED.
 #:
 #: 45 because that is exactly where the two settlement-variance
@@ -2989,7 +3138,15 @@ class Session:
                     #: TRAJECTORY_ADD, PAYOFF_ADD, or why it held), and the
                     #: ceiling it was sized under. Reporting only.
                     "sizing": rep.get("sizing_eval"),
-                    "binding_exposure_usd": g.get("binding_exposure_usd")})
+                    "binding_exposure_usd": g.get("binding_exposure_usd"),
+                    #: OPENING-OFFSET PROBE: the window's arm and the offset
+                    #: applied this step. Absent unless the probe is
+                    #: configured, so an unset build logs byte-identically.
+                    **({"open_offset_arm": _sle_plain(
+                        rep.get("open_offset_arm"))}
+                       if isinstance(rep.get("open_offset_arm"), Mapping)
+                       else {}),
+                    **step_log_eval_fields(rep)})
             self.sleep(max(0.0, min(STEP_S, stop_at - self.clock())))
 
     def close(self) -> Dict[str, Any]:
