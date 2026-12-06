@@ -157,3 +157,14 @@ def test_health_emission_is_rate_limited_and_never_raises():
     finally:
         RUN.emit = orig
     assert all(k == "L5_BTC5M_AUTH_BOOK_HEALTH" for k, _ in out)
+
+
+def test_disarmed_loop_emits_socket_health_read_only():
+    import inspect
+    src = inspect.getsource(RUN.main)
+    i = src.index("DISARMED SOCKET HEALTH")
+    block = src[i:i + 700]
+    assert "maybe_emit_auth_health(" in block
+    assert "auth_book" in block
+    j = src.index('emit("L5_BTC5M_RESIDENT_DISARMED"')
+    assert j < i                      # after the disarmed record, same loop

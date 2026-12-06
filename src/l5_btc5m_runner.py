@@ -3894,6 +3894,19 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                                   "read this lane's registry; an expired "
                                   "envelope is not permission to trade"),
                           "utc": now_.isoformat()})
+                #: DISARMED SOCKET HEALTH. Read-only and rate-limited: the
+                #: authenticated book keeps running while disarmed, so its
+                #: readiness for the window trading now is observable
+                #: without any trading path. Never raises.
+                try:
+                    _hn = time.time()
+                    maybe_emit_auth_health(
+                        auth_book,
+                        slug_for_start(int(_hn // WINDOW_S) * int(WINDOW_S)),
+                        _hn)
+                except BaseException as _he:                   # noqa: BLE001
+                    if isinstance(_he, (KeyboardInterrupt, SystemExit)):
+                        raise
                 time.sleep(15.0)
                 continue
             #: THE WATCHDOG'S HAND, TURNED INTO A DURABLE LATCH.
