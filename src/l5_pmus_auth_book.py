@@ -553,6 +553,13 @@ class AuthBook:
             st["control_frames"] = list(self.control_frames[-3:])
             st["resubscribes"] = {k: int(v[2]) for k, v in self.resub.items()
                                   if k == slug}
+            #: compact SHAPES (keys, level counts, top level) of the frames
+            #: this market received before any two-sided book -- already
+            #: sanitized by frame_shapes; no raw frames
+            st["pre_book_sample"] = [
+                {k: (str(v)[:120] if not isinstance(v, (int, float, type(None)))
+                     else v) for k, v in f.items()}
+                for f in (self.pre_book.get(slug) or [])[-2:]]
         st["window_s"] = self.window_s
         st["readiness"] = self.readiness(slug, max_age_s)
         return st
