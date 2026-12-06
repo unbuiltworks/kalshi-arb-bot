@@ -1334,3 +1334,10 @@ per-venue observation spec and the still-required per-fill schema are in
   - **Momentum** (a side that fell ≥20c in 30s is overpriced by 1.34c): usable only as a maker filter.
   - **Maker bids:** −2.1 to −2.4c per fill in the stand-in fill model.
   - No edge to scale.
+
+## 2026-12-06 05:40Z — WS evidence recorder (a816dd471, read-only) re-check: PASS
+
+- **Retention.** Deletions at 05:11, 05:25 and 05:38Z, with no errors.
+- **Disk.** 40.70 GB, plateaued (6 h max 40.87 GB, below the 45 GB rollback).
+- **Stream.** Connected; 0 error frames; 47 subscribed; 43 reward-eligible esports/tennis add-on candidates; BTC5m forced capture active.
+- **Details.** See `reports/pmus_sports_recorder_rewards_20261205.md` (re-check section).

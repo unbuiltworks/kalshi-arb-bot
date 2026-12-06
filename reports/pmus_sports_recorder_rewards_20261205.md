@@ -211,3 +211,18 @@ The rule is unchanged: projected disk > 45 GB, an increment > $40/month, or erro
 - net $ per capital-hour.
 
 Ranking uses `pmus_sports_opportunity_rank.rank(by="net_per_capital_hour")`. From the coverage ranking, esports flips positive only if tape AS at the touch is ≤ 0.27 c/share (central κ) or ≤ 0.93 c/share (optimistic κ).
+
+### Re-check 2026-12-06 05:40Z (read-only; deployment `7ef06cbd` on a816dd471)
+
+- **Retention is working.** `raw_retention` deleted ~207–217 MB at 05:11, 05:25 and 05:38Z, with `errors []` each time. kept_bytes was ~21.27 GB, inside the 20 GiB rolling budget plus the active hour.
+- **Disk has plateaued.** Current disk is 40.70 GB and the 6 h max is 40.87 GB, below the 45 GB rollback threshold.
+- **Stream is healthy.** `PMUS_WS_STATUS` at 05:40:43Z showed:
+  - conn `connected`, auth `ok`;
+  - frame counts: error 0, book 3146, trade 850, starved_reconnects 0;
+  - rss 0.361 GB;
+  - stream_alarm and pool_alarm both false.
+- **Coverage.**
+  - 47 subscribed markets, with 44 live discovered and subscribed (cap 160).
+  - The add-on leagues include cs2/valorant/cod/dota2. There were 23 add-on live events and 43 add-on candidates, all 43 reward-eligible, with `addon_error null`.
+  - The BTC5m (`PMUS_WS_ROLLOVER_EXTRA=cpc-btc-updown-5m-:300`) and BTC15m forced windows are active.
+- **Verdict.** No rollback trigger fired. The esports reward evaluation is in `reports/pmus_esports_reward_eval_20261206.md`.
