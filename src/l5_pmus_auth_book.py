@@ -132,6 +132,11 @@ def parse_venue_time(v: Any) -> Optional[float]:
 
 
 
+#: readiness failures that are NOT market-data integrity failures: the book
+#: is correctly reconstructed and simply not tradable right now.
+INTEGRITY_OK_REASONS = frozenset({"ONE_SIDED", "MARKET_NOT_OPEN"})
+
+
 def book_invalid(s: Optional[Dict[str, Any]]) -> Optional[str]:
     """THE one validity rule for a top of book, shared by readiness and by
     snapshot() (which every execution path reads). None when usable."""
@@ -550,7 +555,13 @@ class AuthBook:
                 "frame_age_s": (round(now - self.last_frame_t, 3)
                                 if self.last_frame_t else None)}
         def no(why: str) -> Dict[str, Any]:
-            return dict(out, ok=False, reason=why)
+            #: `ok` is TRADING ELIGIBILITY and is what execution gates on.
+            #: `integrity_ok` is separate: a correctly reconstructed book
+            #: that is merely one-sided (e.g. near settlement) or not open
+            #: is sound market data that must not be traded, while stale,
+            #: locked, crossed or unparseable books are integrity failures.
+            return dict(out, ok=False, reason=why,
+                        integrity_ok=why in INTEGRITY_OK_REASONS)
         if not out["connected"]:
             return no("NOT_CONNECTED")
         if not out["subscribed"]:
@@ -568,7 +579,7 @@ class AuthBook:
         st = out["market_state"]
         if st is not None and str(st).upper() != "MARKET_STATE_OPEN":
             return no("MARKET_NOT_OPEN")
-        return dict(out, ok=True, reason=None)
+        return dict(out, ok=True, reason=None, integrity_ok=True)
 
     def health(self, slug: str, max_age_s: float) -> Dict[str, Any]:
         """Sanitized socket health for one market: status, the last venue

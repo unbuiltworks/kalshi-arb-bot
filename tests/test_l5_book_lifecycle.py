@@ -126,3 +126,34 @@ def test_reconnect_never_serves_the_previous_sockets_book():
     # the new socket's snapshot is authoritative even with an older stamp
     b.ingest(frame([lv("0.30", "5")], [lv("0.31", "5")], "T1"), clock[0])
     assert b.snapshot(S)["bid"] == "0.30"
+
+
+def test_one_sided_is_sound_data_but_not_tradable():
+    """Integrity vs eligibility: a correctly reconstructed one-sided book
+    near settlement blocks execution but is not an integrity failure."""
+    b, clock = _book()
+    b.ingest(frame([lv("0.99", "20272.19")], [], "T1"), clock[0])
+    r = b.readiness(S, 10, now=clock[0])
+    assert r["ok"] is False and r["reason"] == "ONE_SIDED"
+    assert r["integrity_ok"] is True
+    assert b.snapshot(S) is None                    # execution still blocked
+
+
+def test_locked_crossed_and_stale_are_integrity_failures():
+    b, clock = _book()
+    b.ingest(frame([lv("0.99", "5")], [lv("0.99", "5")], "T1"), clock[0])
+    r = b.readiness(S, 10, now=clock[0])
+    assert (r["reason"], r["integrity_ok"]) == ("LOCKED_OR_CROSSED", False)
+    b.ingest(frame([lv("0.47", "5")], [lv("0.48", "5")], "T2"), clock[0])
+    r = b.readiness(S, 10, now=clock[0] + 60)
+    assert (r["reason"], r["integrity_ok"]) == ("STALE", False)
+    r = b.readiness(S, 10, now=clock[0])
+    assert r["ok"] and r["integrity_ok"]
+
+
+def test_old_fold_would_have_been_an_integrity_failure():
+    """The stale-ask reconstruction the old fold produced (0.99/0.99) is
+    classified as an integrity failure, not as a benign one-sided book."""
+    assert AB.book_invalid({"bid": "0.9900", "ask": "0.9900"}) \
+        == "LOCKED_OR_CROSSED"
+    assert "LOCKED_OR_CROSSED" not in AB.INTEGRITY_OK_REASONS
