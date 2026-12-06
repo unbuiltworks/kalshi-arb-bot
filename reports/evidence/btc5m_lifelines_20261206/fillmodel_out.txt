@@ -1,0 +1,27 @@
+fitted on 74 train windows (< 2026-12-05-1200z); reject base 0.308
+  reject COMPLETE|BEHIND|NA           0.048 (n 179)
+  reject COMPLETE|TOUCH|THICK         0.285 (n 92)
+  reject COMPLETE|TOUCH|THIN          0.327 (n 30)
+  reject OPEN_EXTEND|BEHIND|NA        0.257 (n 2)
+  reject OPEN_EXTEND|TOUCH|THICK      0.324 (n 672)
+  reject OPEN_EXTEND|TOUCH|THIN       0.469 (n 244)
+  hazard CLEARED  first: OPE 0.99(n53) EXT 0.95(n158) COM 0.96(n52) | later: OPE 0.25(n8) EXT 0.10(n57) COM 0.61(n69)
+  hazard TOUCH    first: OPE 0.81(n13) EXT 0.85(n26) COM 0.80(n12) | later: OPE 0.25(n1) EXT 0.27(n4) COM 0.34(n1)
+  hazard B1       first: OPE 0.79(n8) EXT 0.79(n32) COM 0.74(n16) | later: OPE 0.23(n3) EXT 0.19(n6) COM 0.50(n6)
+  hazard B2_4     first: OPE 0.63(n23) EXT 0.64(n77) COM 0.43(n24) | later: OPE 0.23(n8) EXT 0.17(n21) COM 0.23(n29)
+  hazard B5       first: OPE 0.29(n52) EXT 0.45(n133) COM 0.15(n146) | later: OPE 0.00(n31) EXT 0.02(n79) COM 0.01(n1150)
+  hazard NOBOOK   first: OPE 0.29(n0) EXT 0.42(n4) COM 0.19(n5) | later: OPE 0.02(n1) EXT 0.04(n21) COM 0.00(n142)
+
+== P(fill reported at the first STEP after placement), every non-taker attempt
+  train fm           n 1209 obs 0.427 pred 0.450 brier 0.2322 logloss 0.6562 ECE 0.070 | by role pred/obs COM 0.37/0.34 EXT 0.48/0.46 OPE 0.47/0.44
+  train LOW          n 1209 obs 0.427 pred 0.302 brier 0.2588 logloss 0.8162 ECE 0.145 | by role pred/obs COM 0.24/0.34 EXT 0.32/0.46 OPE 0.32/0.44
+  train CAL          n 1209 obs 0.427 pred 0.490 brier 0.3301 logloss 2.8157 ECE 0.266 | by role pred/obs COM 0.38/0.34 EXT 0.60/0.46 OPE 0.32/0.44
+  train HIGH         n 1209 obs 0.427 pred 0.524 brier 0.3267 logloss 2.7959 ECE 0.245 | by role pred/obs COM 0.42/0.34 EXT 0.64/0.46 OPE 0.32/0.44
+  train PESSIMISTIC  n 1209 obs 0.427 pred 0.275 brier 0.2743 logloss 0.8841 ECE 0.172 | by role pred/obs COM 0.22/0.34 EXT 0.29/0.46 OPE 0.29/0.44
+  test  fm           n  623 obs 0.390 pred 0.450 brier 0.2173 logloss 0.6220 ECE 0.064 | by role pred/obs COM 0.38/0.32 EXT 0.49/0.43 OPE 0.46/0.40
+  test  LOW          n  623 obs 0.390 pred 0.299 brier 0.2236 logloss 0.7127 ECE 0.092 | by role pred/obs COM 0.25/0.32 EXT 0.32/0.43 OPE 0.31/0.40
+  test  CAL          n  623 obs 0.390 pred 0.479 brier 0.2830 logloss 2.4099 ECE 0.194 | by role pred/obs COM 0.41/0.32 EXT 0.60/0.43 OPE 0.31/0.40
+  test  HIGH         n  623 obs 0.390 pred 0.510 brier 0.2862 logloss 2.4101 ECE 0.212 | by role pred/obs COM 0.45/0.32 EXT 0.64/0.43 OPE 0.31/0.40
+  test  PESSIMISTIC  n  623 obs 0.390 pred 0.273 brier 0.2331 logloss 0.7559 ECE 0.118 | by role pred/obs COM 0.22/0.32 EXT 0.29/0.43 OPE 0.29/0.40
+  later-STEP hazard train n 1637 obs 0.050 pred 0.050 brier 0.0281 logloss 0.1072
+  later-STEP hazard test  n 739 obs 0.066 pred 0.054 brier 0.0380 logloss 0.1471

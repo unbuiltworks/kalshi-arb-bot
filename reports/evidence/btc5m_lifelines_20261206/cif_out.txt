@@ -1,0 +1,70 @@
+== BTC5m order attempts (current): 1910 attempts, 122 windows; outcomes {'FILL_FULL': 964, 'REJECT': 556, 'CANCEL_POLICY': 367, 'EXPIRY_UNFILLED': 23}
+lifelines AJ vs empirical CIF max |diff| over horizons/causes: 5.2e-15 (no censoring -> identical)
+
+== cumulative incidence by group (t_mid; window-bootstrap 95% CI on the final fill share)
+  ALL                        n 1910 w 122 | fill@1/5/10/30/120s 0.07/0.41/0.44/0.49/0.50 | cancel@30/120 0.160/0.181 | expiry 0.012 | reject 0.291 fill(final) 0.505 [0.485,0.525]
+  role=OPEN                  n  378 w 122 | fill@1/5/10/30/120s 0.04/0.33/0.38/0.43/0.43 | cancel@30/120 0.214/0.217 | expiry 0.003 | reject 0.347 fill(final) 0.434 [0.389,0.484]
+  role=EXTEND                n  987 w 101 | fill@1/5/10/30/120s 0.06/0.44/0.46/0.47/0.47 | cancel@30/120 0.162/0.162 | expiry 0.009 | reject 0.359 fill(final) 0.470 [0.440,0.500]
+  role=COMPLETE              n  480 w 119 | fill@1/5/10/30/120s 0.06/0.33/0.39/0.50/0.55 | cancel@30/120 0.133/0.215 | expiry 0.025 | reject 0.148 fill(final) 0.567 [0.523,0.613]
+  role=TAKER                 n   65 w  40 | fill@1/5/10/30/120s 0.49/0.97/0.98/0.98/0.98 | cancel@30/120 0.000/0.000 | expiry 0.015 | reject 0.000 fill(final) 0.985 [0.954,1.000]
+  dist=TOUCH                 n 1569 w 122 | fill@1/5/10/30/120s 0.07/0.42/0.46/0.47/0.47 | cancel@30/120 0.165/0.168 | expiry 0.006 | reject 0.350 fill(final) 0.476 [0.455,0.502]
+  dist=B1_4                  n   72 w  52 | fill@1/5/10/30/120s 0.03/0.43/0.57/0.78/0.82 | cancel@30/120 0.056/0.097 | expiry 0.000 | reject 0.028 fill(final) 0.847 [0.769,0.914]
+  dist=B5+                   n  204 w 102 | fill@1/5/10/30/120s 0.00/0.08/0.15/0.32/0.42 | cancel@30/120 0.206/0.368 | expiry 0.064 | reject 0.025 fill(final) 0.451 [0.377,0.515]
+  touch,queue=Q<100          n  403 w 114 | fill@1/5/10/30/120s 0.07/0.40/0.43/0.44/0.44 | cancel@30/120 0.107/0.109 | expiry 0.007 | reject 0.442 fill(final) 0.442 [0.396,0.488]
+  touch,queue=Q100-500       n  688 w 117 | fill@1/5/10/30/120s 0.06/0.43/0.46/0.48/0.48 | cancel@30/120 0.166/0.167 | expiry 0.003 | reject 0.347 fill(final) 0.481 [0.448,0.516]
+  touch,queue=Q500-2000      n  460 w  97 | fill@1/5/10/30/120s 0.07/0.43/0.47/0.49/0.49 | cancel@30/120 0.211/0.215 | expiry 0.007 | reject 0.285 fill(final) 0.493 [0.443,0.539]
+  touch,queue=Q>=2000        n   18 w  18 | fill@1/5/10/30/120s 0.06/0.33/0.39/0.61/0.61 | cancel@30/120 0.278/0.278 | expiry 0.056 | reject 0.056 fill(final) 0.611 [0.389,0.833]
+  t_rem=>180s                n 1152 w 121 | fill@1/5/10/30/120s 0.06/0.39/0.44/0.48/0.50 | cancel@30/120 0.159/0.174 | expiry 0.007 | reject 0.299 fill(final) 0.504 [0.479,0.531]
+  t_rem=90-180s              n  466 w  64 | fill@1/5/10/30/120s 0.06/0.40/0.44/0.47/0.49 | cancel@30/120 0.180/0.219 | expiry 0.002 | reject 0.275 fill(final) 0.498 [0.454,0.537]
+  t_rem=<=90s                n  227 w  47 | fill@1/5/10/30/120s 0.05/0.33/0.35/0.37/0.38 | cancel@30/120 0.167/0.189 | expiry 0.057 | reject 0.370 fill(final) 0.383 [0.327,0.423]
+  COMPLETE,dist=TOUCH        n  206 w  96 | fill@1/5/10/30/120s 0.14/0.54/0.56/0.58/0.58 | cancel@30/120 0.087/0.102 | expiry 0.000 | reject 0.311 fill(final) 0.583 [0.524,0.649]
+  COMPLETE,dist=B1_4         n   72 w  52 | fill@1/5/10/30/120s 0.03/0.43/0.57/0.78/0.82 | cancel@30/120 0.056/0.097 | expiry 0.000 | reject 0.028 fill(final) 0.847 [0.769,0.914]
+  COMPLETE,dist=B5+          n  202 w 101 | fill@1/5/10/30/120s 0.00/0.07/0.14/0.32/0.42 | cancel@30/120 0.208/0.371 | expiry 0.059 | reject 0.025 fill(final) 0.450 [0.375,0.519]
+  src=NAVD24                 n  266 w  24 | fill@1/5/10/30/120s 0.18/0.42/0.47/0.49/0.50 | cancel@30/120 0.211/0.226 | expiry 0.000 | reject 0.263 fill(final) 0.500 [0.451,0.559]
+  src=S97                    n 1644 w  98 | fill@1/5/10/30/120s 0.06/0.40/0.44/0.48/0.50 | cancel@30/120 0.151/0.173 | expiry 0.014 | reject 0.296 fill(final) 0.505 [0.484,0.526]
+
+== among ARRIVED maker orders (reject removed): final fill share and 1-KM(cancel censored) bias
+  OPEN      n  247 | AJ fill@5/30/120/270 0.498/0.660/0.664/0.664 | naive 1-KM 0.498/0.895/0.930/0.930
+  EXTEND    n  633 | AJ fill@5/30/120/270 0.681/0.728/0.730/0.733 | naive 1-KM 0.683/0.878/0.894/0.965
+  COMPLETE  n  409 | AJ fill@5/30/120/270 0.384/0.584/0.641/0.665 | naive 1-KM 0.385/0.635/0.738/1.000
+
+== SUPPORT role x distance-to-own-touch (attempts):
+d_bucket  B1_4  B5+  IMPROVE  TOUCH
+role                               
+COMPLETE    72  202        0    206
+EXTEND       0    2        0    985
+OPEN         0    0        0    378
+TAKER        0    0       65      0
+  -> OPEN/EXTEND orders were placed ONLY at the touch: no deeper-opening estimate is supported.
+
+== cause-specific Cox, ARRIVED maker orders, window-clustered robust SE (t_mid, Efron ties)
+  cause fill: n 1289 events 900 concordance 0.670
+    role_EXTEND            HR  1.568  coef +0.450  se(cluster) 0.087  p 2.5e-07
+    role_COMPLETE          HR  2.230  coef +0.802  se(cluster) 0.162  p 6.99e-07
+    behind_1_4             HR  0.303  coef -1.195  se(cluster) 0.226  p 1.2e-07
+    behind_5p              HR  0.101  coef -2.297  se(cluster) 0.197  p 2.67e-31
+    log1p_queue_at_touch   HR  0.932  coef -0.070  se(cluster) 0.021  p 0.000814
+    spread_ge2             HR  1.047  coef +0.046  se(cluster) 0.070  p 0.51
+    t_remaining_min        HR  1.011  coef +0.011  se(cluster) 0.037  p 0.769
+    abs_imb_usd            HR  0.341  coef -1.075  se(cluster) 2.773  p 0.698
+  cause cancel: n 1289 events 367 concordance 0.755
+    role_EXTEND            HR  1.302  coef +0.264  se(cluster) 0.194  p 0.174
+    role_COMPLETE          HR  0.570  coef -0.562  se(cluster) 0.273  p 0.0392
+    behind_1_4             HR  0.228  coef -1.476  se(cluster) 0.413  p 0.000351
+    behind_5p              HR  0.332  coef -1.101  se(cluster) 0.368  p 0.00278
+    log1p_queue_at_touch   HR  1.003  coef +0.003  se(cluster) 0.053  p 0.953
+    spread_ge2             HR  1.202  coef +0.184  se(cluster) 0.103  p 0.0736
+    t_remaining_min        HR  0.799  coef -0.224  se(cluster) 0.062  p 0.000276
+    abs_imb_usd            HR 2049.242  coef +7.625  se(cluster) 2.101  p 0.000284
+
+== tie sensitivity, fill cause-specific Cox coefficients
+                      t_rep  t_mid  t_jit  venue_exact_subset
+role_EXTEND           0.601  0.450  0.351               0.551
+role_COMPLETE         1.130  0.802  0.595               0.752
+behind_1_4           -1.591 -1.195 -1.092              -1.474
+behind_5p            -2.734 -2.297 -2.164              -2.459
+log1p_queue_at_touch -0.063 -0.070 -0.071              -0.098
+spread_ge2            0.062  0.046  0.021               0.025
+t_remaining_min      -0.082  0.011  0.010               0.021
+abs_imb_usd          -0.042 -1.075 -1.001              -0.066
+  (venue_exact_subset: the 72 windows with per-order venue times; n 745)
