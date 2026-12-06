@@ -95,7 +95,7 @@ def new_report():
                 off_tick_prices=0, exch_ts_clamped=0, negative_lag_clamped=0, trades=0, trades_in_range=0,
                 trades_buy_aggr=0, trades_sell_aggr=0, trades_side_intent_mismatch=0,
                 trades_maker_taker_same_side=0, trades_no_side=0, trades_non_new_state={},
-                trades_while_not_open=0, trades_outside_touch=0, events=0, local_reordered=0)
+                trades_while_not_open=0, trades_outside_touch=0, trades_book_lags_trade=0, events=0, local_reordered=0)
 
 
 def normalize_books(l2, side='UP', tick=TICK, rep=None):
@@ -289,12 +289,20 @@ def build_events(l2, trades=None, side='UP', t_from_ns=None, t_to_ns=None, cross
         while bi < len(applied) and applied[bi]['exch'] < t['exch']:
             bi += 1
         prev = applied[bi - 1] if bi > 0 else None
+
+        def outside(b):
+            return ((t['aggr'] > 0 and b['asks'] and t['px'] < min(b['asks']) - 1e-9) or
+                    (t['aggr'] < 0 and b['bids'] and t['px'] > max(b['bids']) + 1e-9))
         if prev is None:
             rep['trades_while_not_open'] += 1
-        elif t['aggr'] > 0 and prev['asks'] and t['px'] < min(prev['asks']) - 1e-9:
-            rep['trades_outside_touch'] += 1
-        elif t['aggr'] < 0 and prev['bids'] and t['px'] > max(prev['bids']) + 1e-9:
-            rep['trades_outside_touch'] += 1
+        elif outside(prev):
+            # the venue's book message often carries a transactTime a few tens of ms AFTER the trade it reflects
+            # (a new level posted and taken at once): count separately when the NEXT book (<= 250 ms) agrees
+            nxt = applied[bi] if bi < len(applied) else None
+            if nxt is not None and nxt['exch'] - t['exch'] <= 250_000_000 and not outside(nxt):
+                rep['trades_book_lags_trade'] += 1
+            else:
+                rep['trades_outside_touch'] += 1
         if t['aggr'] > 0:
             rep['trades_buy_aggr'] += 1
             flag = BUY_EVENT

@@ -1,0 +1,36 @@
+market-days 40, dates {'2026-11-08': np.int64(6), '2026-11-09': np.int64(6), '2026-11-10': np.int64(6), '2026-11-11': np.int64(6), '2026-11-12': np.int64(6), '2026-11-13': np.int64(5), '2026-11-14': np.int64(5)}
+                          count      mean       std       min       10%       50%       90%       max
+l2_rows                    40.0  3948.075  1044.384  2112.000  2565.700  4126.000  5064.300  6589.000
+trades                     40.0  3032.075   990.114   980.000  1884.900  3069.000  4228.100  5651.000
+first_open_book_s          40.0     1.354     7.509     0.003     0.014     0.140     0.317    47.635
+last_open_book_s           40.0   299.827     0.246   299.155   299.377   299.915   300.002   300.004
+max_book_gap_in_window_s   40.0     1.820     7.461     0.142     0.244     0.312     2.031    47.635
+first_trade_s              40.0     2.279     1.137     0.595     1.107     1.841     3.642     5.651
+last_trade_s               40.0   294.728     5.218   273.335   289.487   295.602   299.468   299.921
+recv_lag_open_ms_p50       40.0    32.448     5.000    25.624    27.313    31.284    39.558    47.342
+recv_lag_open_ms_p99       40.0   112.619    33.317    50.628    88.362   108.375   129.280   284.143
+one_sided_s_in_window      40.0    63.713    36.033    10.783    21.434    53.097   115.190   134.917
+first_one_sided_s          40.0   234.028    37.468   165.083   178.696   244.408   275.488   289.217
+median_spread_ticks        40.0     1.050     0.221     1.000     1.000     1.000     1.000     2.000
+median_touch_size          40.0   723.433   329.268    72.240   375.729   653.165  1200.000  1241.875
+final_open_mid_s           40.0   299.827     0.246   299.155   299.377   299.915   300.002   300.004
+settlement labels: {'INFERRED_FINAL_BOOK_ASK_ONLY': np.int64(22), 'INFERRED_FINAL_BOOK_BID_ONLY': np.int64(18)} | up_won: {False: np.int64(22), True: np.int64(18)}
+  ad_crossed_rows                      total       0.00  windows>0 0
+  ad_locked_rows                       total       0.00  windows>0 0
+  ad_one_sided_rows                    total   23023.00  windows>0 40
+  ad_empty_rows                        total       0.00  windows>0 0
+  ad_invalid_rows                      total       0.00  windows>0 0
+  ad_off_tick_prices                   total       0.00  windows>0 0
+  ad_exch_ts_clamped                   total       0.00  windows>0 0
+  ad_negative_lag_clamped              total       0.00  windows>0 0
+  ad_trades_side_intent_mismatch       total       0.00  windows>0 0
+  ad_trades_maker_taker_same_side      total       0.00  windows>0 0
+  ad_trades_no_side                    total       0.00  windows>0 0
+  ad_trades_outside_touch              total    1676.00  windows>0 39
+  ad_trades_book_lags_trade            total    3938.00  windows>0 40
+  ad_trades_in_range                   total  121283.00  windows>0 40
+  ad_trades_while_not_open             total     210.00  windows>0 1
+  ad_local_reordered                   total  162901.00  windows>0 40
+  ad_crossed_or_locked_seconds         total       0.00  windows>0 0
+  ad_non_open_seconds                  total     628.95  windows>0 40
+  non-OPEN states: {"MARKET_STATE_CLOSED": 58, "MARKET_STATE_EXPIRED": 85}

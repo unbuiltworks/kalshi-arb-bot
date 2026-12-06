@@ -36,6 +36,28 @@ def window_start_ns(slug):
     return pd.Timestamp('%sT%s:%s:00Z' % (slug[-16:-6], slug[-5:-3], slug[-3:-1])).value
 
 
+def _win(path, start):
+    t = np.clip((path.t - start) / NS, 0, 300)
+    dur = np.diff(np.r_[t, 300.0])
+    one = ~(np.isfinite(path.bb) & np.isfinite(path.ba))
+    return t, dur, one
+
+
+def _one_sided(path, start):
+    if not len(path.t):
+        return None
+    t, dur, one = _win(path, start)
+    return float(dur[one].sum())
+
+
+def _first_one_sided(path, start):
+    if not len(path.t):
+        return None
+    t, dur, one = _win(path, start)
+    k = np.where(one & (t > 0) & (dur > 0))[0]
+    return float(t[k[0]]) if len(k) else None
+
+
 def summarize(slug, l2, tr):
     start = window_start_ns(slug)
     row = dict(slug=slug, date=slug[-16:-6], window_start_utc=pd.Timestamp(start, tz='UTC').isoformat())
@@ -46,7 +68,8 @@ def summarize(slug, l2, tr):
         au = dict(error='%s: %s' % (type(e).__name__, e))
     ev, rep, applied = A.build_events(l2, tr, 'UP', t_from_ns=start - 120 * NS, t_to_ns=start + 330 * NS)
     path = B.Path(applied)
-    up, lab = B.infer_settlement(path, start)
+    ltp = float(tr.sort_values('timestamp', kind='stable').price.iloc[-1]) if tr is not None and len(tr) else None
+    up, lab = B.infer_settlement(path, start, ltp)
     rel = lambda ns: (ns - start) / NS
     ok = applied
     ts = np.array([b['exch'] for b in ok], dtype=np.int64)
@@ -67,7 +90,11 @@ def summarize(slug, l2, tr):
         recv_lag_open_ms_min=float(lag_open.min()) if len(lag_open) else None,
         settle_up_won=up, settle_label=lab, ambiguous=up is None,
         final_open_mid=float(path.mid[i_end]) if i_end is not None and i_end >= 0 else None,
+        final_best_bid=float(path.bb[i_end]) if i_end is not None and i_end >= 0 else None,
+        final_best_ask=float(path.ba[i_end]) if i_end is not None and i_end >= 0 else None,
         final_open_mid_s=rel(path.t[i_end]) if i_end is not None and i_end >= 0 else None,
+        one_sided_s_in_window=_one_sided(path, start),
+        first_one_sided_s=_first_one_sided(path, start),
         median_spread_ticks=float(np.nanmedian((path.ba - path.bb)[(path.t >= start) & (path.t < start + 300 * NS)]) / 0.01)
         if len(path.t) else None,
         median_touch_size=float(np.nanmedian(np.r_[path.bq, path.aq])) if len(path.t) else None,
@@ -104,14 +131,16 @@ def main():
             fh.write(json.dumps(f, default=str) + '\n')
     df = pd.DataFrame(rows)
     num = ['l2_rows', 'trades', 'first_open_book_s', 'last_open_book_s', 'max_book_gap_in_window_s', 'first_trade_s',
-           'last_trade_s', 'recv_lag_open_ms_p50', 'recv_lag_open_ms_p99', 'median_spread_ticks', 'median_touch_size',
+           'last_trade_s', 'recv_lag_open_ms_p50', 'recv_lag_open_ms_p99', 'one_sided_s_in_window', 'first_one_sided_s', 'median_spread_ticks', 'median_touch_size',
            'final_open_mid_s']
     print('market-days %d, dates %s' % (len(df), dict(df.date.value_counts().sort_index())))
     print(df[num].describe(percentiles=[.1, .5, .9]).T.round(3).to_string())
-    print('settlement labels:', dict(df.settle_label.str.replace(r'_\d\.\d+$', '', regex=True).value_counts()))
+    print('settlement labels:', dict(df.settle_label.str.replace(r'(_\d\.\d+|_nan)+$', '', regex=True).value_counts()),
+          '| up_won:', dict(df.settle_up_won.value_counts(dropna=False)))
     for k in ('ad_crossed_rows', 'ad_locked_rows', 'ad_one_sided_rows', 'ad_empty_rows', 'ad_invalid_rows',
               'ad_off_tick_prices', 'ad_exch_ts_clamped', 'ad_negative_lag_clamped', 'ad_trades_side_intent_mismatch',
               'ad_trades_maker_taker_same_side', 'ad_trades_no_side', 'ad_trades_outside_touch',
+              'ad_trades_book_lags_trade', 'ad_trades_in_range',
               'ad_trades_while_not_open', 'ad_local_reordered', 'ad_crossed_or_locked_seconds', 'ad_non_open_seconds'):
         print('  %-36s total %10.2f  windows>0 %d' % (k, df[k].sum(), int((df[k] > 0).sum())))
     print('  non-OPEN states:', json.dumps(

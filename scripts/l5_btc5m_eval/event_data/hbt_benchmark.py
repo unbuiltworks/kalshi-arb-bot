@@ -150,19 +150,29 @@ class Path:
         return self.mid[i] if side == 'UP' else 1 - self.mid[i]
 
 
-def infer_settlement(path, start_ns):
-    """-> (up_won or None, label). Last applied book at or before window end + 60 s."""
+def infer_settlement(path, start_ns, last_trade_px=None):
+    """-> (up_won or None, label). The last applied OPEN book at or before window end + 60 s (it must be later than
+    t = 290 s). Near expiry PMUS books are usually ONE-SIDED (e.g. bids up to 0.99 and no asks): the value is then
+    bounded by the remaining side. Up if mid (or bid-only best bid) >= 0.85, Down if mid (or ask-only best ask)
+    <= 0.15, else AMBIGUOUS. A last trade price on the other side of 0.5 marks it AMBIGUOUS_CONFLICT."""
     i = path.at(start_ns + int((T_END + 60) * NS))
-    while i is not None and i >= 0 and not np.isfinite(path.mid[i]):
-        i -= 1
     if i is None or i < 0 or path.t[i] < start_ns + int((T_END - 10) * NS):
         return None, 'AMBIGUOUS_NO_FINAL_BOOK'
-    m = path.mid[i]
-    if m >= 0.85:
-        return True, 'INFERRED_FINAL_BOOK'
-    if m <= 0.15:
-        return False, 'INFERRED_FINAL_BOOK'
-    return None, 'AMBIGUOUS_FINAL_MID_%.2f' % m
+    bb, ba = path.bb[i], path.ba[i]
+    if np.isfinite(bb) and np.isfinite(ba):
+        up = True if (bb + ba) / 2 >= 0.85 else (False if (bb + ba) / 2 <= 0.15 else None)
+        kind = 'TWO_SIDED'
+    elif np.isfinite(bb):
+        up, kind = (True if bb >= 0.85 else None), 'BID_ONLY'
+    elif np.isfinite(ba):
+        up, kind = (False if ba <= 0.15 else None), 'ASK_ONLY'
+    else:
+        return None, 'AMBIGUOUS_EMPTY_FINAL_BOOK'
+    if up is None:
+        return None, 'AMBIGUOUS_FINAL_%s_%.2f_%.2f' % (kind, bb, ba)
+    if last_trade_px is not None and (last_trade_px >= 0.5) != up:
+        return None, 'AMBIGUOUS_CONFLICT_LAST_TRADE_%.2f' % last_trade_px
+    return up, 'INFERRED_FINAL_BOOK_' + kind
 
 
 def step_rows(path, start_ns):
@@ -667,7 +677,8 @@ def run_windows(windows, policy_kind, root, queues, latencies, cls_models, seeds
         path = Path(applied)
         lab = 'GIVEN'
         if up is None:
-            up, lab = infer_settlement(path, start)
+            ltp = float(tr.sort_values('timestamp', kind='stable').price.iloc[-1]) if tr is not None and len(tr) else None
+            up, lab = infer_settlement(path, start, ltp)
         prepared.append(dict(slug=slug, ev=ev, rep=rep, applied=applied, path=path, start=start, up=up, lab=lab,
                              steps=step_rows(path, start), trades=A.normalize_trades(tr, 'UP') if tr is not None else []))
     res = {'adapter': [dict(slug=p['slug'], settle=p['lab'], up_won=p['up'],
