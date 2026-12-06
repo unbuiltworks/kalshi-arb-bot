@@ -1,0 +1,17 @@
+{
+ "FAST": {
+  "place0": 0.468,
+  "place1": 0.884,
+  "cancel": 0.164,
+  "cancel_pre": 0.085,
+  "ev": 0.01
+ },
+ "FAST_SLOW": {
+  "place0": 1.561,
+  "place1": 2.238,
+  "cancel": 0.237,
+  "cancel_pre": 0.137,
+  "ev": 0.08
+ },
+ "_source": "lat_harness PAIR workload, 89 cadence-TRAIN windows, REUSE_CONC vs BEFORE (SIMULATED); ratios p50 first 0.9838 later 0.4397, p90 first 0.9915 later 0.5195; cancel, cancel_pre, ev unchanged"
+}

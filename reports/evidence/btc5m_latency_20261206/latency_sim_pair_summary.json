@@ -1,0 +1,525 @@
+{
+ "BEFORE": {
+  "step_cadence": {
+   "p50": 5.0,
+   "p90": 6.723,
+   "p99": 8.232,
+   "n": 4392
+  },
+  "dec_to_venue_first": {
+   "p50": 0.494,
+   "p90": 1.64,
+   "p99": 1.759,
+   "n": 827
+  },
+  "dec_to_venue_later": {
+   "p50": 1.674,
+   "p90": 2.416,
+   "p99": 3.332,
+   "n": 730
+  },
+  "cancel_to_venue": {
+   "p50": 0.318,
+   "p90": 0.508,
+   "p99": 1.055,
+   "n": 621
+  },
+  "fill_detect": {
+   "p50": 4.282,
+   "p90": 6.198,
+   "p99": 6.743,
+   "n": 659
+  },
+  "windows": 89,
+  "requests_per_window": {
+   "p50": 101.0,
+   "p90": 162.4,
+   "p99": 200.04,
+   "max": 215
+  },
+  "limiter_wait_s_per_window_mean": 7.547,
+  "steps_per_window_mean": 50.35,
+  "orders_sent": 1557,
+  "post_only_rejects": 281,
+  "reject_share": 0.1805,
+  "fills": 659,
+  "reject_share_dec_to_venue_lt_0p5s": 0.0818,
+  "reject_share_dec_to_venue_ge_0p5s": 0.2179,
+  "requests_by_class_mean": {
+   "OPEN_ORDERS": 17.49,
+   "POSITIONS": 19.49,
+   "PREVIEW": 17.49,
+   "ORDER_POST": 17.49,
+   "ORDER_READ": 24.97,
+   "CANCEL": 7.02
+  }
+ },
+ "WAKE_FILL": {
+  "step_cadence": {
+   "p50": 5.0,
+   "p90": 6.589,
+   "p99": 8.333,
+   "n": 4593
+  },
+  "dec_to_venue_first": {
+   "p50": 0.507,
+   "p90": 2.289,
+   "p99": 2.68,
+   "n": 926
+  },
+  "dec_to_venue_later": {
+   "p50": 1.675,
+   "p90": 3.275,
+   "p99": 4.28,
+   "n": 804
+  },
+  "cancel_to_venue": {
+   "p50": 0.308,
+   "p90": 0.49,
+   "p99": 0.891,
+   "n": 762
+  },
+  "fill_detect": {
+   "p50": 0.55,
+   "p90": 5.936,
+   "p99": 6.734,
+   "n": 644
+  },
+  "windows": 89,
+  "requests_per_window": {
+   "p50": 118.0,
+   "p90": 171.4,
+   "p99": 243.72,
+   "max": 249
+  },
+  "limiter_wait_s_per_window_mean": 10.809,
+  "steps_per_window_mean": 52.61,
+  "orders_sent": 1730,
+  "post_only_rejects": 329,
+  "reject_share": 0.1902,
+  "fills": 644,
+  "reject_share_dec_to_venue_lt_0p5s": 0.1104,
+  "reject_share_dec_to_venue_ge_0p5s": 0.2177,
+  "requests_by_class_mean": {
+   "OPEN_ORDERS": 19.44,
+   "POSITIONS": 21.44,
+   "PREVIEW": 19.44,
+   "ORDER_POST": 19.44,
+   "ORDER_READ": 28.62,
+   "CANCEL": 8.65
+  }
+ },
+ "REUSE": {
+  "step_cadence": {
+   "p50": 5.0,
+   "p90": 5.856,
+   "p99": 8.224,
+   "n": 4502
+  },
+  "dec_to_venue_first": {
+   "p50": 0.489,
+   "p90": 1.635,
+   "p99": 1.8,
+   "n": 861
+  },
+  "dec_to_venue_later": {
+   "p50": 0.736,
+   "p90": 1.257,
+   "p99": 3.389,
+   "n": 759
+  },
+  "cancel_to_venue": {
+   "p50": 0.314,
+   "p90": 0.509,
+   "p99": 0.853,
+   "n": 677
+  },
+  "fill_detect": {
+   "p50": 3.859,
+   "p90": 5.159,
+   "p99": 5.724,
+   "n": 707
+  },
+  "windows": 89,
+  "requests_per_window": {
+   "p50": 86.0,
+   "p90": 143.2,
+   "p99": 200.24,
+   "max": 224
+  },
+  "limiter_wait_s_per_window_mean": 2.209,
+  "steps_per_window_mean": 51.58,
+  "orders_sent": 1620,
+  "post_only_rejects": 243,
+  "reject_share": 0.15,
+  "fills": 707,
+  "reject_share_dec_to_venue_lt_0p5s": 0.1133,
+  "reject_share_dec_to_venue_ge_0p5s": 0.1641,
+  "requests_by_class_mean": {
+   "OPEN_ORDERS": 10.42,
+   "POSITIONS": 12.42,
+   "PREVIEW": 18.2,
+   "ORDER_POST": 18.2,
+   "ORDER_READ": 26.36,
+   "CANCEL": 7.65
+  }
+ },
+ "CONC": {
+  "step_cadence": {
+   "p50": 5.0,
+   "p90": 6.133,
+   "p99": 8.262,
+   "n": 4461
+  },
+  "dec_to_venue_first": {
+   "p50": 0.761,
+   "p90": 1.731,
+   "p99": 3.076,
+   "n": 857
+  },
+  "dec_to_venue_later": {
+   "p50": 1.006,
+   "p90": 2.003,
+   "p99": 3.377,
+   "n": 752
+  },
+  "cancel_to_venue": {
+   "p50": 0.308,
+   "p90": 0.499,
+   "p99": 0.824,
+   "n": 663
+  },
+  "fill_detect": {
+   "p50": 3.776,
+   "p90": 5.201,
+   "p99": 5.585,
+   "n": 659
+  },
+  "windows": 89,
+  "requests_per_window": {
+   "p50": 105.0,
+   "p90": 163.4,
+   "p99": 198.44,
+   "max": 209
+  },
+  "limiter_wait_s_per_window_mean": 2.765,
+  "steps_per_window_mean": 51.12,
+  "orders_sent": 1609,
+  "post_only_rejects": 302,
+  "reject_share": 0.1877,
+  "fills": 659,
+  "reject_share_dec_to_venue_lt_0p5s": 0.2,
+  "reject_share_dec_to_venue_ge_0p5s": 0.1877,
+  "requests_by_class_mean": {
+   "OPEN_ORDERS": 18.08,
+   "POSITIONS": 20.08,
+   "PREVIEW": 18.08,
+   "ORDER_POST": 18.08,
+   "ORDER_READ": 26.12,
+   "CANCEL": 7.47
+  }
+ },
+ "AFTER": {
+  "step_cadence": {
+   "p50": 5.0,
+   "p90": 5.967,
+   "p99": 9.049,
+   "n": 4764
+  },
+  "dec_to_venue_first": {
+   "p50": 0.546,
+   "p90": 3.333,
+   "p99": 4.038,
+   "n": 1067
+  },
+  "dec_to_venue_later": {
+   "p50": 0.769,
+   "p90": 4.017,
+   "p99": 4.408,
+   "n": 885
+  },
+  "cancel_to_venue": {
+   "p50": 0.306,
+   "p90": 0.469,
+   "p99": 0.8,
+   "n": 901
+  },
+  "fill_detect": {
+   "p50": 0.373,
+   "p90": 1.403,
+   "p99": 5.519,
+   "n": 733
+  },
+  "windows": 89,
+  "requests_per_window": {
+   "p50": 113.0,
+   "p90": 175.6,
+   "p99": 241.32,
+   "max": 251
+  },
+  "limiter_wait_s_per_window_mean": 7.49,
+  "steps_per_window_mean": 54.53,
+  "orders_sent": 1952,
+  "post_only_rejects": 331,
+  "reject_share": 0.1696,
+  "fills": 733,
+  "reject_share_dec_to_venue_lt_0p5s": 0.0919,
+  "reject_share_dec_to_venue_ge_0p5s": 0.1933,
+  "requests_by_class_mean": {
+   "OPEN_ORDERS": 13.62,
+   "POSITIONS": 15.62,
+   "PREVIEW": 21.93,
+   "ORDER_POST": 21.93,
+   "ORDER_READ": 32.79,
+   "CANCEL": 10.12
+  }
+ },
+ "AFTER_BOOK": {
+  "step_cadence": {
+   "p50": 1.0,
+   "p90": 2.292,
+   "p99": 5.356,
+   "n": 17220
+  },
+  "dec_to_venue_first": {
+   "p50": 0.643,
+   "p90": 3.827,
+   "p99": 4.091,
+   "n": 1495
+  },
+  "dec_to_venue_later": {
+   "p50": 0.779,
+   "p90": 4.118,
+   "p99": 4.47,
+   "n": 1199
+  },
+  "cancel_to_venue": {
+   "p50": 0.309,
+   "p90": 0.763,
+   "p99": 1.215,
+   "n": 1565
+  },
+  "fill_detect": {
+   "p50": 0.932,
+   "p90": 1.551,
+   "p99": 2.227,
+   "n": 707
+  },
+  "windows": 89,
+  "requests_per_window": {
+   "p50": 165.0,
+   "p90": 267.0,
+   "p99": 327.12,
+   "max": 328
+  },
+  "limiter_wait_s_per_window_mean": 19.087,
+  "steps_per_window_mean": 194.48,
+  "orders_sent": 2694,
+  "post_only_rejects": 476,
+  "reject_share": 0.1767,
+  "fills": 707,
+  "reject_share_dec_to_venue_lt_0p5s": 0.0803,
+  "reject_share_dec_to_venue_ge_0p5s": 0.2042,
+  "requests_by_class_mean": {
+   "OPEN_ORDERS": 20.07,
+   "POSITIONS": 22.07,
+   "PREVIEW": 30.27,
+   "ORDER_POST": 30.27,
+   "ORDER_READ": 52.6,
+   "CANCEL": 17.58
+  }
+ },
+ "REUSE_CONC": {
+  "step_cadence": {
+   "p50": 5.0,
+   "p90": 5.85,
+   "p99": 6.946,
+   "n": 4520
+  },
+  "dec_to_venue_first": {
+   "p50": 0.486,
+   "p90": 1.626,
+   "p99": 2.985,
+   "n": 852
+  },
+  "dec_to_venue_later": {
+   "p50": 0.736,
+   "p90": 1.255,
+   "p99": 3.256,
+   "n": 757
+  },
+  "cancel_to_venue": {
+   "p50": 0.313,
+   "p90": 0.51,
+   "p99": 0.813,
+   "n": 673
+  },
+  "fill_detect": {
+   "p50": 3.885,
+   "p90": 5.155,
+   "p99": 5.539,
+   "n": 712
+  },
+  "windows": 89,
+  "requests_per_window": {
+   "p50": 90.0,
+   "p90": 142.2,
+   "p99": 175.96,
+   "max": 183
+  },
+  "limiter_wait_s_per_window_mean": 1.617,
+  "steps_per_window_mean": 51.79,
+  "orders_sent": 1609,
+  "post_only_rejects": 228,
+  "reject_share": 0.1417,
+  "fills": 712,
+  "reject_share_dec_to_venue_lt_0p5s": 0.1004,
+  "reject_share_dec_to_venue_ge_0p5s": 0.1581,
+  "requests_by_class_mean": {
+   "OPEN_ORDERS": 9.8,
+   "POSITIONS": 11.8,
+   "PREVIEW": 18.08,
+   "ORDER_POST": 18.08,
+   "ORDER_READ": 26.2,
+   "CANCEL": 7.63
+  }
+ },
+ "WAKE_REUSE": {
+  "step_cadence": {
+   "p50": 5.0,
+   "p90": 5.959,
+   "p99": 9.02,
+   "n": 4753
+  },
+  "dec_to_venue_first": {
+   "p50": 0.539,
+   "p90": 2.527,
+   "p99": 2.814,
+   "n": 1046
+  },
+  "dec_to_venue_later": {
+   "p50": 0.767,
+   "p90": 3.975,
+   "p99": 4.445,
+   "n": 877
+  },
+  "cancel_to_venue": {
+   "p50": 0.307,
+   "p90": 0.469,
+   "p99": 0.829,
+   "n": 869
+  },
+  "fill_detect": {
+   "p50": 0.398,
+   "p90": 1.688,
+   "p99": 6.498,
+   "n": 738
+  },
+  "windows": 89,
+  "requests_per_window": {
+   "p50": 111.0,
+   "p90": 169.0,
+   "p99": 229.92,
+   "max": 244
+  },
+  "limiter_wait_s_per_window_mean": 7.522,
+  "steps_per_window_mean": 54.4,
+  "orders_sent": 1923,
+  "post_only_rejects": 326,
+  "reject_share": 0.1695,
+  "fills": 738,
+  "reject_share_dec_to_venue_lt_0p5s": 0.0895,
+  "reject_share_dec_to_venue_ge_0p5s": 0.1938,
+  "requests_by_class_mean": {
+   "OPEN_ORDERS": 13.81,
+   "POSITIONS": 15.81,
+   "PREVIEW": 21.61,
+   "ORDER_POST": 21.61,
+   "ORDER_READ": 32.1,
+   "CANCEL": 9.79
+  }
+ },
+ "WAKE_REUSE_T4": {
+  "step_cadence": {
+   "p50": 5.0,
+   "p90": 5.711,
+   "p99": 8.249,
+   "n": 4733
+  },
+  "dec_to_venue_first": {
+   "p50": 0.533,
+   "p90": 1.669,
+   "p99": 1.934,
+   "n": 1015
+  },
+  "dec_to_venue_later": {
+   "p50": 0.767,
+   "p90": 3.183,
+   "p99": 3.589,
+   "n": 859
+  },
+  "cancel_to_venue": {
+   "p50": 0.305,
+   "p90": 0.482,
+   "p99": 0.799,
+   "n": 823
+  },
+  "fill_detect": {
+   "p50": 1.518,
+   "p90": 2.846,
+   "p99": 6.17,
+   "n": 749
+  },
+  "windows": 89,
+  "requests_per_window": {
+   "p50": 104.0,
+   "p90": 158.0,
+   "p99": 222.68,
+   "max": 257
+  },
+  "limiter_wait_s_per_window_mean": 3.582,
+  "steps_per_window_mean": 54.18,
+  "orders_sent": 1874,
+  "post_only_rejects": 313,
+  "reject_share": 0.167,
+  "fills": 749,
+  "reject_share_dec_to_venue_lt_0p5s": 0.1082,
+  "reject_share_dec_to_venue_ge_0p5s": 0.1863,
+  "requests_by_class_mean": {
+   "OPEN_ORDERS": 12.74,
+   "POSITIONS": 14.74,
+   "PREVIEW": 21.06,
+   "ORDER_POST": 21.06,
+   "ORDER_READ": 31.22,
+   "CANCEL": 9.29
+  }
+ },
+ "LIVE_BEFORE_REFERENCE": {
+  "step_cadence": {
+   "p50": 5.18,
+   "p90": 6.98,
+   "p99": 9.46
+  },
+  "dec_to_venue_first": {
+   "p50": 0.48,
+   "p90": 1.57,
+   "p99": 8.84
+  },
+  "dec_to_venue_later": {
+   "p50": 2.01,
+   "p90": 4.31,
+   "p99": 12.83
+  },
+  "cancel_to_venue": {
+   "p50": 0.165,
+   "p90": 0.237,
+   "p99": 0.757
+  },
+  "fill_detect": {
+   "p50": 4.69,
+   "p90": 6.27,
+   "p99": 6.58
+  }
+ },
+ "limiter_budget_tokens_per_window": 454.0
+}
