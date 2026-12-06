@@ -133,6 +133,28 @@ def worst_over_fills(inv, working: List[Tuple[str, D, D]],
     return worst
 
 
+def worst_unmatched_by_side(inv, working):
+    """Max average-cost unmatched exposure for each side, independently.
+
+    For nonnegative buy quantities/prices, C * max(0, 1 - O/Q)
+    increases with own-side cost C and quantity Q, and decreases with
+    opposite quantity O. Thus all own buys filling and no opposite buys
+    filling attain the maximum, including every possible partial fill.
+    Working prices must include any reserved fees. These are separate
+    stress scenarios, not simultaneous positions or expected losses.
+    """
+    result = {}
+    for s in SIDES:
+        q, c = inv[s]
+        for side, px, qty in working:
+            if side == s:
+                q += qty
+                c += px * qty
+        opposite = inv[_other(s)][0]
+        result[s] = c * max(ZERO, q - opposite) / q if q > ZERO else ZERO
+    return result
+
+
 def risk(inv, extra, fair_up: D) -> Tuple[D, D]:
     """(expected shortfall, variance) of the settlement payoff under the fair
     probability of UP. Risk measures only: they are never added to EV."""
@@ -198,7 +220,16 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
     if len(wk) > MAX_VERTICES_ORDERS:
         out["why"] = "WORKING_COUNT_UNSUPPORTED"
         return out
+    # The evaluator assumes pending buys; an unknown or malformed order
+    # must not silently disappear from risk reporting.
+    if len(wk) != len(working) or any(
+            p is None or q is None or p < ZERO or q <= ZERO
+            for _, p, q in wk):
+        out["why"] = "WORKING_ORDER_UNUSABLE"
+        return out
     w0 = worst_over_fills(inv, wk, [])
+    unmatched_before = worst_unmatched_by_side(inv, wk)
+    out["worst_unmatched_before"] = {s: str(v) for s, v in unmatched_before.items()}
     ev_hold = ZERO
     out["worst_before"] = str(w0)
     side_cap = _d(limits.get("side_cap_usd")) or ZERO
@@ -231,6 +262,13 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
         # Completion estimates must never subsidize the excess portion.
         completed_qty = min(q, max(ZERO, inv[o][0] - inv[s][0]))
         excess_qty = q - completed_qty
+        # Confirmed-inventory decomposition remains the EV baseline until
+        # joint execution probabilities are calibrated. Expose the range
+        # of completion quantities if outstanding orders execute first.
+        own_pending = sum((n for x, _, n in wk if x == s), ZERO)
+        opp_pending = sum((n for x, _, n in wk if x == o), ZERO)
+        completion_min = min(q, max(ZERO, inv[o][0] - inv[s][0] - own_pending))
+        completion_max = min(q, max(ZERO, inv[o][0] + opp_pending - inv[s][0]))
         opening_edge_ps = edge_ps
         completion_edge_ps = edge_ps
         if kind == "MAKER" and m.get("completion_edge") is not None:
@@ -271,6 +309,8 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
                  "ev_trading": str(ev_trade), "ev_reward": str(ev_rew),
                  "completed_qty": str(completed_qty),
                  "new_excess_qty": str(excess_qty),
+                 "completion_qty_min_pending": str(completion_min),
+                 "completion_qty_max_pending": str(completion_max),
                  "completion_edge_per_share": str(completion_edge_ps),
                  "opening_edge_per_share": str(opening_edge_ps),
                  "ev_rebate": str(ev_reb), "ev_continuation": str(ev_cont),
@@ -294,18 +334,15 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
         #: but fills less often (and, measured, with worse selection)
         c["risk_if_filled"]["expected_d_guaranteed"] = str(c["_edg"])
         hard = []
-        if side_cap > 0 and committed(s) + px * q > side_cap:
+        if side_cap > 0 and committed(s) + (px + fee_ps) * q > side_cap:
             hard.append("SIDE_CAP")
-        if unm_cap > 0:
-            qn = {x: inv[x][0] for x in SIDES}
-            qn[s] += q
-            cn = {x: inv[x][1] for x in SIDES}
-            cn[s] += px * q
-            h = UP if qn[UP] > qn[DOWN] else DOWN
-            ex_q = qn[h] - qn[_other(h)]
-            unm = ex_q * (cn[h] / qn[h]) if qn[h] > 0 else ZERO
-            if unm > unm_cap and qn[s] - qn[_other(s)] > 0:
-                hard.append("UNMATCHED_CAP")
+        # Pending buys can consume the same deficit before this candidate
+        # fills. Never credit a pending opposite order as guaranteed cover.
+        unmatched_after = worst_unmatched_by_side(inv, wk + ex)
+        c["worst_unmatched_after"] = {x: str(v) for x, v in unmatched_after.items()}
+        if (unm_cap > ZERO and unmatched_after[s] > unm_cap
+                and unmatched_after[s] > unmatched_before[s]):
+            hard.append("UNMATCHED_CAP")
         if wl_cap > 0 and -w1 > wl_cap and w1 < w0:
             hard.append("WINDOW_LOSS_CAP")
         c["hard_blocks"] = hard
