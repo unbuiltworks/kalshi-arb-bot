@@ -30,7 +30,7 @@ These are the ceilings. If the preflight heartbeat gives a smaller R, use the sm
 | Item | Value |
 |---|---|
 | Service / SHA | `pmus-spring-l5-probe`, already running `d40c7ebc1b28720445fb4ae139d2ad93843f49f7` (no new code) |
-| Window | **One window, ≤ 2 h**, during a live in-play CBB slate (the paper sample ran 23:00Z–02:00Z). Proposed: **2026-12-06 23:30Z → 2026-12-07 01:30Z**; any start ≥ 10 min after the change is set. |
+| Window | **One window, ≤ 2 h**, during a live in-play CBB slate (the paper sample ran 23:00Z–02:00Z). Proposed (superseded by §6, tonight): **2026-12-06 04:35Z → 06:35Z** on `aec-cbb-gnzg-ucla-2026-12-05`; any start ≥ 10 min after the change is set. |
 | Market | One pinned in-play market, chosen at preflight under the package's slug rule (live, mapped intl fair, ≥ 10 contracts at touch, settlement text recorded). `PMUS_TWO_SIDED_MAX_MARKETS=1`. |
 | Variables set in one change | `PMUS_EDGE_TAKER=1`, `PMUS_TWO_SIDED_ALLOW_TAKER=1`, `PMUS_RN1_PIN=<slug>`, `PMUS_EDGE_TAKER_MAX_TRADES=<persisted.trades + 10>` (= 10 now), `PMUS_TWO_SIDED_SUBMISSION_LOCK=window:<start>/<end>`. Everything else stays as deployed: `PMUS_EDGE_TAKER_ONLY=1`, MAX_USD 0.09, CUM 0.36, RT 0.05, exact decision fee, strict risk, depth match, θ 0.11. |
 | Worst case | ≤ CUM $0.36 realized (strict-risk latch admits ≤ 3 worst-case trips); expected paper result ≈ 6–7 trips, ≈ +$0.15–0.18 (paper, unproven live). |
@@ -49,3 +49,33 @@ These are the ceilings. If the preflight heartbeat gives a smaller R, use the sm
 
 ## 5. Not authorized by this document
 Any second window, automatic rearm, size above N 0.09 / CUM 0.36 / RT 0.05, capital increase, baseline reset, maker (non-taker) orders, any change to `l5-btc5m-live`, `l5-pmus-live`, the watchdog or the recorder.
+
+## 6. Tonight: live scan 03:16–03:26Z and the proposed window (still NOT AUTHORIZED)
+
+Scan: `scripts/intl_lead/et_prospective_sampler.py` (frozen entry rule, read-only, no credential), 10 min, every live mapped PMUS
+moneyline (14 markets: 8 CBB, 3 CFB, 1 NBA, 2 NHL; 2,034 samples, 2,028 usable, 0 errors; intl fair age p90 2.4 s unchanged / 0.45 s changed).
+Evidence: `reports/evidence/edge_taker_rc_20261205/live_scan_20261206_0318/`.
+
+| Market | Phase at scan | Rule entries | Max edge after fee | Note |
+|---|---|---|---|---|
+| aec-cbb-cabap-ucrvs | CBB late H2 | 2 | 6.5c (rt 0.6c) | touch 76/123, exit 17/20: passes touch gate; game ends ≈ 03:45Z |
+| aec-cbb-idhst-dxst | CBB late H2 | 1 | 7.5c | **1 contract at touch: fails the 10-contract touch gate** |
+| aec-cfb-ind-ucla | CFB Q3 | 2 | 4.7c / 4.2c | CFB is not a validated category; game ends ≈ 04:30Z |
+| 11 others | | 0 | ≤ 5.6c | rt or edge below threshold |
+
+Ranking: every market with a qualifying entry ends before an approval + change + 10 min lead could open a window, or is outside the
+validated category (CFB). The only CBB game still to start tonight is **Gonzaga–UCLA** (`aec-cbb-gnzg-ucla-2026-12-05`, tip-off 04:30Z):
+mapping YES = Gonzaga, unambiguous intl token; PMUS book 0.45 × 41,393 / 0.47 × 8,808 (03:2xZ), intl 0.46/0.47 with ~6.9k/16.8k depth;
+both settlement texts settle to the winner including overtime (PMUS tie → 0.50, delay → last fair price). Nothing about its in-play edge
+frequency is known yet; the 10-min scan rate was 1.9 rule entries per market-hour across all markets, and 0 trades is an acceptable outcome.
+
+Fresh account read (heartbeat 03:27:04Z): R **0.3891** (unchanged), live orders 0, exposure 0, unresolved 0/0, latch CLEAR, operator halt
+false, lifetime −79.4351 → sizing unchanged: N **0.09**, CUM **0.36**, RT **0.05**, MAX_TRADES **10** (persisted trades 0).
+Watchdog 03:28:45Z: probe lane `OK:0`, all 3 registries OK, open orders 0. Probe service: still `a64448e5` (d40c7ebc1), only
+`XV_PAPER_ENTRY` paper lines since 03:11Z, no order lines.
+
+**Window for approval:** `aec-cbb-gnzg-ucla-2026-12-05`, **2026-12-06T04:35:00Z → 2026-12-06T06:35:00Z** (starts 5 min after the scheduled
+tip so no pre-game state is traded; ≤ 2 h). Variable change no later than 04:25Z:
+`PMUS_EDGE_TAKER=1`, `PMUS_TWO_SIDED_ALLOW_TAKER=1`, `PMUS_RN1_PIN=aec-cbb-gnzg-ucla-2026-12-05`, `PMUS_EDGE_TAKER_MAX_TRADES=10`,
+`PMUS_TWO_SIDED_SUBMISSION_LOCK=window:2026-12-06T04:35:00Z/2026-12-06T06:35:00Z`; everything else unchanged. If the tip is delayed,
+or the preflight heartbeat gives R < 0.3891, the §2/§4 rules apply (smaller values or BLOCKED). Close at 06:45Z per §4 step 6.
