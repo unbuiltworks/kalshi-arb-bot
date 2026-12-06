@@ -2454,6 +2454,10 @@ EDGE_TAKER_FEE_THETA_CONS = _env_d("PMUS_EDGE_TAKER_FEE_THETA_CONS", "0.11")
 #   pass's bid/ask; otherwise the entry is declined (depth_touch_mismatch).
 EDGE_TAKER_DEPTH_MATCH = os.getenv(
     "PMUS_EDGE_TAKER_DEPTH_MATCH", "0").strip() == "1"
+# Research candidate: size new taker entries only from an atomic, fresh
+# same-market WS depth snapshot. No REST fallback or weaker touch match.
+EDGE_TAKER_WS_DEPTH = os.getenv(
+    "PMUS_EDGE_TAKER_WS_DEPTH", "0").strip() == "1"
 
 
 def edge_taker_fee_reserve(notional: Any) -> D:
@@ -2496,6 +2500,7 @@ def edge_taker_config_check() -> Dict[str, Any]:
             "strict_risk": EDGE_TAKER_STRICT_RISK,
             "fee_theta_cons": str(EDGE_TAKER_FEE_THETA_CONS),
             "depth_match": EDGE_TAKER_DEPTH_MATCH,
+            **({"ws_depth": True} if EDGE_TAKER_WS_DEPTH else {}),
             "max_trades": EDGE_TAKER_MAX_TRADES,
             "rt_loss_stop": str(EDGE_TAKER_RT_LOSS_STOP),
             "cum_loss_stop": str(EDGE_TAKER_CUM_LOSS_STOP),
@@ -14974,8 +14979,12 @@ class Engine:
             return False
         dep = None
         try:
-            d_ = self.v.top_depth(slug)
-            if d_ and EDGE_TAKER_DEPTH_MATCH and (
+            if EDGE_TAKER_WS_DEPTH:
+                ws_ = getattr(self.v, "ws", None)
+                d_ = ws_.fresh_depth(slug) if ws_ is not None else None
+            else:
+                d_ = self.v.top_depth(slug)
+            if d_ and (EDGE_TAKER_DEPTH_MATCH or EDGE_TAKER_WS_DEPTH) and (
                     D(str(d_["bid"])) != bid or D(str(d_["ask"])) != ask):
                 # the (cached) depth read is of ANOTHER touch: its sizes do
                 # not bound this order or its exit. Logged directly (the
@@ -14989,7 +14998,7 @@ class Engine:
                         bid=sig_[0], ask=sig_[1], depth_bid=sig_[2],
                         depth_ask=sig_[3],
                         label="entry declined: the depth read is of "
-                              "another touch (PMUS_EDGE_TAKER_DEPTH_MATCH)")
+                              "another touch (strict depth match)")
                 d_ = None
             if d_:
                 # displayed size to ENTER (the side's ask) and to EXIT
@@ -14998,6 +15007,11 @@ class Engine:
         except Exception:                                 # noqa: BLE001
             dep = None
         if dep is None or dep <= 0:
+            if EDGE_TAKER_WS_DEPTH:
+                self._cand_log(now, "taker_depth", slug, side,
+                               ["ws_depth_unavailable"],
+                               decision="declined",
+                               reason="ws_depth_unavailable")
             return False                     # displayed size unknown
         q = min(q0, dep).quantize(D("0.01"), rounding=ROUND_DOWN)
         if q < max(D("0.01"), D(str(spec.get("min_qty") or "0.01"))):
