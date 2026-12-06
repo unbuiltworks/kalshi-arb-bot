@@ -225,11 +225,21 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
         # unfilled branch: the order may not fill; the worst is min of both
         w1 = min(w1, w0) if kind == "MAKER" else w1
         o = _other(s)
-        if (kind == "MAKER" and m.get("completion_edge") is not None
-                and inv[s][0] < inv[o][0]):
-            edge_ps = _d(m["completion_edge"]) or ZERO
+        # Split at the current deficit. A single buy can both complete
+        # existing inventory and open new excess on the opposite side.
+        # Completion estimates must never subsidize the excess portion.
+        completed_qty = min(q, max(ZERO, inv[o][0] - inv[s][0]))
+        excess_qty = q - completed_qty
+        opening_edge_ps = edge_ps
+        completion_edge_ps = edge_ps
+        if kind == "MAKER" and m.get("completion_edge") is not None:
+            completion_edge_ps = _d(m["completion_edge"]) or ZERO
+        if completed_qty > ZERO and q > ZERO:
+            edge_ps = (completed_qty * completion_edge_ps
+                       + excess_qty * opening_edge_ps) / q
         #: ---- EXPECTED PROFIT, by source (P(fill)-weighted, $) ----------
-        ev_trade = pf * q * (edge_ps - fee_ps)
+        ev_trade = pf * (completed_qty * completion_edge_ps
+                         + excess_qty * opening_edge_ps - q * fee_ps)
         ev_rew = pf * q * rew[s]
         ev_reb = pf * q * reb[s] if kind == "MAKER" else ZERO
         #: the naive standalone figure: placement-time fair minus price.
@@ -237,7 +247,7 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
         ev_naive = pf * q * (fair[s] - px - fee_ps)
         #: sequence: the excess this buy adds may later be completed; only a
         #: MEASURED completion probability and edge are credited
-        add_x = max(ZERO, inv[s][0] + q - max(inv[s][0], inv[o][0]))
+        add_x = excess_qty
         cls = "cheap" if px < D("0.4") else ("rich" if px > D("0.6")
                                               else "mid")
         cc = cont.get("%d:%s" % (minute, cls)) if add_x > 0 else None
@@ -255,6 +265,10 @@ def evaluate(*, inv: Dict[str, Tuple[D, D]], book: Dict[str, Any],
              "lock_growing": bool(w1 > w0 and w1 >= ZERO),
              "value": {
                  "ev_trading": str(ev_trade), "ev_reward": str(ev_rew),
+                 "completed_qty": str(completed_qty),
+                 "new_excess_qty": str(excess_qty),
+                 "completion_edge_per_share": str(completion_edge_ps),
+                 "opening_edge_per_share": str(opening_edge_ps),
                  "ev_rebate": str(ev_reb), "ev_continuation": str(ev_cont),
                  "ev_total": str(ev), "ev_naive_at_placement_mid":
                      str(ev_naive),
