@@ -146,3 +146,68 @@ Service `pmus-ws-evidence-recorder` (71b6ea99), deployment 76f8b360, read-only m
 
 - Assuming growth is raw tape: kept ≈ 12.74 + ~4.5 GB ≈ 17.2 GB now; the 20 GiB budget is reached in ≈ 5.8 h (≈ 05:20Z) at ≈ **40.8 GB** disk, after which retention deletes old parts and disk should plateau. Consistent with the 40.9 GB plateau forecast; later than 03:30Z because the rate slowed.
 - **Rollback rule not met**: projected peak 40.8 GB < 45 GB; no errors; cost unchanged in kind (CPU/memory flat). `PMUS_WS_ADDON_LEAGUES` stays set. Next confirm after ~05:30Z that a raw_retention deletion line appears and disk stops rising; if disk keeps rising after deletions begin, the growth is non-raw and must be investigated.
+
+## Esports add-on (owner-approved, applied 2026-12-06 00:04Z)
+
+**Approval (owner):** add CS2, Valorant, COD and Dota 2 to the existing read-only recorder. Conditions:
+- existing BTC and sports coverage is preserved;
+- no new service or volume;
+- the 45 GB rollback threshold and the approved cost limits hold;
+- retention and resource use are projected before deployment;
+- trading services are untouched;
+- no esports live trading.
+
+**Change** (variables only, service `pmus-ws-evidence-recorder` 71b6ea99; same SHA `0c1b0e44e`; deployment `c66395ee`, SUCCESS):
+- `PMUS_WS_ADDON_LEAGUES=atp,wta,atpdb,wtadb,atpcq,itfme,itfwo,utr,setkameua,setkamecz,setkamemd,setkawoua,wtt,cs2,valorant,cod,dota2`. The slug heads were verified against the account's own esports markets (`aec-cs2-…`, `aec-dota2-…`, `aec-valorant-…`, `aec-cod-…`).
+- `PMUS_WS_ADDON_MAX` 64 → **96**.
+- `PMUS_WS_RAW_MAX_BYTES` unchanged at 20 GiB.
+- `PMUS_WS_ADDON_REWARD_ONLY` unchanged (default 1). Only markets with an active liquidity programme are recorded, which is the "reward-eligible first" priority.
+
+**Why the cap was raised.**
+- Add-on targets peaked at about 53 markets (18:00Z), with 41 at 19:30Z, 31 at 21:30Z and 11 at 00:00Z.
+- About 15–25 concurrently live esports markets on top of the peak would exceed 64. The cap ranks moneylines first, so esports moneylines would then displace existing tennis and table-tennis props.
+- At 96 the existing coverage is kept intact.
+
+**Projection before deployment**
+
+| Item | Projection | Basis |
+|---|---|---|
+| Disk plateau | **≈ 40.8 GB, unchanged** (< 45 GB rollback) | Raw tape is capped by the 20 GiB budget, and the hourly sweep deletes the oldest parts. The book and ladder exports are BTC-only, so esports adds only to raw. Disk was flat for 24 h before the add-on, with raw at budget. Raw kept at the 00:05Z boot was 17.46 GB (0 deleted), so the budget fills about 1–2 h sooner than the 05:20Z estimate. |
+| Raw tape rate | ≈ 0.7 → **≈ 0.9–1.0 GB/h** at the daytime peak | The sports part is ≈ 0.5 GB/h for ≈ 35 markets, ≈ 0.015 GB/h per market. Esports adds about 10–25 live markets. |
+| Tape retention at 20 GiB | ≈ 28 h → **≈ 21–24 h** | BTC15m live recording is unchanged. Only retention depth falls. Current BTC5m research does not read this tape. |
+| CPU | +0.02–0.05 vCPU → **≈ +$0.4–1/month** | 0.18 vCPU average for about 40 markets |
+| Memory | ≈ unchanged | RSS 0.34–0.39 GB at 13–43 markets: not driven by market count |
+| Volume | +$0 | No new volume and no budget change |
+| Total increment | **≈ +$1/month**, cumulative about $7/month against the $40 limit | |
+| Gateway load | Unchanged pacing (≤ 2 GET/s, at most 40 event-detail reads per 300 s refresh) | add-on code |
+
+**Verification after deploy** (00:05:58Z status line):
+- 17 leagues listed.
+- Live events 7 → **15**; candidates 17 → 35; reward-eligible 11 → **26**; capped 0; `addon_error` null; 27 add-on markets subscribed plus 2 BTC15m (28 in total).
+- Valorant and COD markets are among the top markets.
+- RSS 0.21 GB.
+- `raw_retention` at boot: budget 21,474,836,480 B, kept 17,461,859,195 B, 0 deleted, errors [].
+- `PMUS_PREFLIGHT FAILED ImportError` also appeared on the previous boot (18:00Z). It is pre-existing, and it is the trading preflight failing closed on a read-only service.
+- **Trading services untouched.** Only 71b6ea99 redeployed:
+  - `l5-btc5m-live` and `l5-pmus-live` carry no recorder variable;
+  - the recorder cannot send orders (outbound frames restricted to subscribe, unsubscribe and heartbeat; GET-only REST).
+
+**Rollback:**
+- Set `PMUS_WS_ADDON_LEAGUES` back to the tennis/table-tennis value and `PMUS_WS_ADDON_MAX=64`;
+- or unset the add-on;
+- or roll back to deployment `76f8b360`.
+
+The rule is unchanged: projected disk > 45 GB, an increment > $40/month, or errors or a crash loop.
+
+**Re-check scheduled after ~05:30Z.** It confirms that `raw_retention` deletions have begun, disk has plateaued at about 41 GB, there are 0 errors, and how many esports markets were recorded.
+
+**Esports evaluation plan (no live trading).** Once about one esports slate day of tape exists, the pre-registered pass rule from `reports/pmus_reward_allocation_model_20261205.md` is applied per market with `src/pmus_reward_allocation.py`. It measures:
+- expected reward from the time-aligned qualified score;
+- actual qualifying liquidity;
+- competition, as the share of the qualified pool;
+- adverse selection, as tape markouts at the touch;
+- inventory accumulation;
+- executable exits, at the bid depth against our size;
+- net $ per capital-hour.
+
+Ranking uses `pmus_sports_opportunity_rank.rank(by="net_per_capital_hour")`. From the coverage ranking, esports flips positive only if tape AS at the touch is ≤ 0.27 c/share (central κ) or ≤ 0.93 c/share (optimistic κ).
