@@ -56,7 +56,8 @@ def test_the_registry_names_every_strategy_with_distinct_prefixes_and_series():
     that is a prefix of another makes two strategies indistinguishable in
     the ownership registry, which is what the watchdog latches on."""
     assert set(OG.STRATEGY_COID_PREFIX) == set(OG.STRATEGY_SERIES) \
-        == {OG.BTC15M, OG.BTC5M, "ETH5M", "SOL5M", "XRP5M"}
+        == {OG.BTC15M, OG.BTC5M, "ETH5M", "SOL5M", "XRP5M",
+               "GOLD15M", "SILVER15M"}
     for a in OG.STRATEGY_COID_PREFIX.values():
         for b in OG.STRATEGY_COID_PREFIX.values():
             if a is not b:
@@ -70,7 +71,7 @@ def test_the_registry_names_every_strategy_with_distinct_prefixes_and_series():
     #: cancel, and a lane that knew only one other series spent hours on
     #: 2026-11-15 cancelling orders it did not recognise.
     assert OG.other_strategy_prefixes(OG.BTC15M) == (
-        "b5m-", "e5m-", "s5m-", "x5m-")
+        "b5m-", "e5m-", "s5m-", "x5m-", "g15-", "a15-")
     assert OG.other_strategy_prefixes(OG.BTC5M) == (
         "l5f-", "e5m-", "s5m-", "x5m-")
     assert OG.strategy_of_market(M15) == OG.BTC15M
@@ -240,6 +241,7 @@ def test_the_split_always_adds_up_and_never_touches_the_totals(
     #: visible rather than silently absent.
     assert by == {"BTC15M": D("-0.141"), "BTC5M": D("0"),
                   "ETH5M": D("0"), "SOL5M": D("0"), "XRP5M": D("0"),
+                  "GOLD15M": D("0"), "SILVER15M": D("0"),
                   "MANUAL": D("0"), "UNKNOWN": D("-7")}
     assert sum(by.values()) == D(rep["sum_of_rows_usd"]) == D("-7.141")
     #: `rows` counts the settled MARKETS in the split, not the origins it

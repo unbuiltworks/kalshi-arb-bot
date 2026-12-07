@@ -665,7 +665,8 @@ def verify() -> Dict[str, Any]:
              lambda: list(CA.ALLOWED_SERIES),
              ["cpc-btc-updown-15m-", "cpc-btc-updown-5m-",
               "cpceth-eth-updown-5m-", "cpcsol-sol-updown-5m-",
-              "cpcxrp-xrp-updown-5m-"]),
+              "cpcxrp-xrp-updown-5m-", "cpausp-gold-updown-15m-",
+              "cpagsp-silver-updown-15m-"]),
     ]
 
     # REPORTED, NOT REQUIRED. These are the activation switches: they are
