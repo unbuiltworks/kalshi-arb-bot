@@ -146,6 +146,10 @@ def main():
                           up_refusal=sr.get("UP") or "", down_refusal=sr.get("DOWN") or "",
                           up_sizing=(ps.get("UP") or {}).get("why", ""),
                           down_sizing=(ps.get("DOWN") or {}).get("why", ""),
+                          yes_bid_shares=(b.get("depth_at_decision") or {}).get("bid_shares") or "",
+                          yes_ask_shares=(b.get("depth_at_decision") or {}).get("ask_shares") or "",
+                          placed_ids=";".join(p[3] for p in b.get("placed") or []),
+                          fills_seen_ids=";".join(f[3] for f in b.get("fills") or []),
                           n_fills_seen=len(b.get("fills") or []),
                           n_cancelled=len(b.get("cancelled") or [])))
 
