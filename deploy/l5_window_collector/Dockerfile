@@ -19,6 +19,7 @@ COPY src/__init__.py src/__init__.py
 COPY src/l5_asset_spec.py src/l5_asset_spec.py
 COPY src/l5_btc_reference.py src/l5_btc_reference.py
 COPY src/pmus_ws_evidence_recorder.py src/pmus_ws_evidence_recorder.py
+COPY src/md_capture.py src/md_capture.py
 COPY src/pmus_q1_executor.py src/pmus_q1_executor.py
 COPY src/pmus_fees.py src/pmus_fees.py
 COPY src/pmus_priority_queue.py src/pmus_priority_queue.py

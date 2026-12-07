@@ -86,4 +86,5 @@ COPY src/l5_inventory_decision.py src/l5_inventory_decision.py
 #: the residual phase projection, read lazily in the step report
 COPY src/l5_residual_phase.py src/l5_residual_phase.py
 COPY src/pmus_ws_evidence_recorder.py src/pmus_ws_evidence_recorder.py
+COPY src/md_capture.py src/md_capture.py
 CMD ["python3", "-u", "-m", "src.l5_btc5m_runner"]
