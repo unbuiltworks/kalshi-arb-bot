@@ -248,7 +248,15 @@ class Clock:
     def __init__(self): self.t = 1_800_000_000.0
     def time(self): self.t += 0.001; return self.t
     def monotonic(self): self.t += 0.001; return self.t - 1_700_000_000.0
-    def sleep(self, s): self.t += s
+    def sleep(self, s):
+        # only the engine loop drives simulated time: a background daemon
+        # (e.g. the RC4 resnapshot thread) sleeping on the module clock
+        # must not age the account read under the loop (it made every
+        # opening place_refused_account_stale with all RC4 flags on)
+        if threading.current_thread() is threading.main_thread():
+            self.t += s
+        else:
+            import time as _t; _t.sleep(min(s, 0.01))
     def __getattr__(self, n):
         import time as _t; return getattr(_t, n)
 

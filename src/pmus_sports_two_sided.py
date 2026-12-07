@@ -4334,6 +4334,24 @@ RC4_WS_CAP = max(1, int(os.getenv("PMUS_RC4_WS_CAP", "24")))
 RC4_RESNAP_MIN_S = float(os.getenv("PMUS_RC4_RESNAP_MIN_S", "10"))
 RC4_RESNAP_PER_CYCLE = max(1, int(os.getenv("PMUS_RC4_RESNAP_PER_CYCLE",
                                             "2")))
+#: PMUS_RC4_FUNNEL_FIX (default OFF; market data / logging only). Live RC4
+#: 2026-12-07 05:11Z funnel: discovered 330 -> with_programme 293 ->
+#: subscribed 8 -> depth_complete 4 -> qualified 0. Causes, from the code:
+#:  * the WARM tier was min(PMUS_RN1_RANK_WATCH_MAX=8, cap - hot), so with
+#:    an empty HOT tier 16 of the 24 venue seats stayed unused and the
+#:    shadow evaluated only those 8 (285 x ws:not_subscribed);
+#:  * a quiet subscribed book is resnapshotted at most every
+#:    PMUS_RC4_RESNAP_MIN_S (10 s) but the cache it fills is fresh only
+#:    max_quiet_s (8 s), so the probe could never accept it
+#:    (missing_input:fresh_depth);
+#:  * the venue tick comes from Venue.spec(), read only on the order path,
+#:    so a watched (never traded) market had no spec and the reward
+#:    projection reported missing_venue_tick.
+#: With the flag: WARM fills the venue cap, every subscribed WARM market is
+#: evaluated, the resnapshot interval is bounded by max_quiet_s / 2, and the
+#: background thread also reads the venue market spec (orderPriceMinTickSize
+#: from GET /v1/market/slug; no tick from the venue -> still unavailable).
+RC4_FUNNEL_FIX = _rc4_flag("PMUS_RC4_FUNNEL_FIX")
 
 
 def log(kind: str, **kw: Any) -> None:
@@ -20234,6 +20252,8 @@ class Engine:
                     RB.shadow_rank(rec)
                 else:
                     rec["reward_projection_unavailable"] = "missing_venue_tick"
+                    if Engine.rc4_request_spec(self, slug):
+                        rec["venue_tick_requested"] = True
             t1 = time.perf_counter()
             if str(rstate).startswith("missing_input:reward"):
                 rec["missing_inputs"] = sorted(
@@ -20422,7 +20442,8 @@ class Engine:
             ws = (getattr(self.v, "__dict__", {}) or {}).get("ws")
             markets = self.b.d.get("markets") or {}
             n = 0
-            for s_, src_ in Engine._hybrid_watch_list(self):
+            for s_, src_ in Engine._hybrid_watch_list(
+                    self, limit=RC4_WS_CAP if RC4_FUNNEL_FIX else None):
                 if s_ in act:
                     continue
                 m_ = markets.get(s_)
@@ -20480,7 +20501,8 @@ class Engine:
             except Exception:                             # noqa: BLE001
                 return False
         hot = act[:RC4_WS_CAP]
-        room = max(0, min(max(0, RANK_WATCH_MAX), RC4_WS_CAP - len(hot)))
+        room = max(0, RC4_WS_CAP - len(hot)) if RC4_FUNNEL_FIX else \
+            max(0, min(max(0, RANK_WATCH_MAX), RC4_WS_CAP - len(hot)))
         freed = [s_ for s_ in prev if closed(s_) or s_ in hot]
         for s_ in freed:
             prev.pop(s_, None)
@@ -20561,6 +20583,7 @@ class Engine:
                    "tiers": d.get("_rc4_tiers"),
                    "refills": d.get("_rc4_refills", 0),
                    "resnapshots": d.get("_rc4_resnaps", 0),
+                   "spec_reads": d.get("_rc4_specs", 0),
                    "label": "THEORETICAL_NOT_REALIZED"}
             log("L5_REWARD_FUNNEL", **out)
             return out
@@ -20578,22 +20601,70 @@ class Engine:
         want = d.setdefault("_rc4_resnap_want", {})
         last = d.setdefault("_rc4_resnap_last", {})
         nowm = time.monotonic()
-        if nowm - last.get(slug, -1e9) < RC4_RESNAP_MIN_S:
+        if nowm - last.get(slug, -1e9) < Engine.rc4_resnap_min_s():
             return False
         want[slug] = nowm
+        Engine._rc4_resnap_start(self)
+        return True
+
+    @staticmethod
+    def rc4_resnap_min_s() -> float:
+        """Per-market resnapshot interval. PMUS_RC4_FUNNEL_FIX: at most
+        half the causal freshness limit, so a quiet book's cache can be
+        fresh when the probe reads it (10 s vs 8 s never could)."""
+        if not RC4_FUNNEL_FIX:
+            return RC4_RESNAP_MIN_S
+        from src import pmus_two_sided_ws as _W
+        return min(RC4_RESNAP_MIN_S, max(1.0, _W.max_quiet_s() / 2.0))
+
+    def rc4_request_spec(self, slug: str) -> bool:
+        """PMUS_RC4_FUNNEL_FIX: queue a background venue spec read (tick)
+        for a watched market the order path never read. Never waits."""
+        if not RC4_FUNNEL_FIX:
+            return False
+        d = self.__dict__
+        d.setdefault("_rc4_spec_want", {}).setdefault(slug, time.monotonic())
+        Engine._rc4_resnap_start(self)
+        return True
+
+    def _rc4_resnap_start(self) -> None:
+        d = self.__dict__
         if d.get("_rc4_resnap_thread") is None:
             th = threading.Thread(target=Engine._rc4_resnap_loop,
                                   args=(self,), name="rc4-resnapshot",
                                   daemon=True)
             d["_rc4_resnap_thread"] = th
             th.start()
-        return True
 
     def _rc4_resnap_loop(self) -> None:
         d = self.__dict__
+        ev = d.setdefault("_rc4_resnap_evt", threading.Event())
         while not d.get("_rc4_resnap_stop"):
             Engine._rc4_resnap_once(self)
-            time.sleep(1.0)
+            if RC4_FUNNEL_FIX:
+                Engine._rc4_spec_once(self)
+                # real-time wait, independent of the module clock
+                ev.wait(1.0)
+            else:
+                time.sleep(1.0)
+
+    def _rc4_spec_once(self) -> int:
+        """Background: up to RC4_RESNAP_PER_CYCLE venue spec reads for
+        queued watched markets (Venue.spec caches them; reward scoring
+        still fails closed on a defaulted tick)."""
+        want = self.__dict__.setdefault("_rc4_spec_want", {})
+        n = 0
+        for s_ in sorted(list(want), key=lambda k: want.get(k, 0))[
+                :RC4_RESNAP_PER_CYCLE]:
+            want.pop(s_, None)
+            try:
+                if hasattr(self.v, "spec"):
+                    self.v.spec(s_)
+                    n += 1
+            except Exception:                             # noqa: BLE001
+                pass
+        self.__dict__["_rc4_specs"] = self.__dict__.get("_rc4_specs", 0) + n
+        return n
 
     def _rc4_resnap_once(self) -> int:
         """Background: drain up to RC4_RESNAP_PER_CYCLE queued markets via
