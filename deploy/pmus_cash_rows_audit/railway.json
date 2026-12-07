@@ -1,0 +1,12 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "_status": "READ-ONLY. One audit of the account's non-trade cash rows: signed GETs only, >= 1.1 s apart, at most 600. Prints its report and exits 0; never restarts.",
+  "build": {
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "deploy/pmus_cash_rows_audit/Dockerfile"
+  },
+  "deploy": {
+    "startCommand": "python3 -m scripts.pmus_cash_rows_audit_readonly",
+    "restartPolicyType": "NEVER"
+  }
+}
