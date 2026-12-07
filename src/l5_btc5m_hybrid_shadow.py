@@ -223,7 +223,8 @@ def evaluate_step(*, market: str, book: Any, t_in_window_s: Any,
                   params: Any = None, fills: Iterable = (),
                   p_up: Any = None, p_age_s: Any = None,
                   exposure_ceiling_usd: Any = None, loss_room_usd: Any = None,
-                  env: Mapping[str, str] = os.environ) -> Dict[str, Any]:
+                  env: Mapping[str, str] = os.environ,
+                  taker_entry: bool = True) -> Dict[str, Any]:
     """Pure: in-memory state -> one L5_BTC5M_HYBRID_SHADOW record."""
     book = dict(book) if isinstance(book, Mapping) else {}
     inv = inventory if isinstance(inventory, Mapping) else {}
@@ -245,6 +246,11 @@ def evaluate_step(*, market: str, book: Any, t_in_window_s: Any,
     fee = fee_theta(book, env)
     cfg = dict(HS.config(env))
     cfg["theta"] = fee["theta"]
+    # freshness: the controller's own stale-book limit (Params.stale_book_s,
+    # 3 s by default), not the sports default of 30 s
+    _stale = _d(getattr(params, "stale_book_s", None))
+    if _stale is not None and _stale > 0:
+        cfg["max_bbo_age_s"] = _stale
     window_s = float(getattr(params, "window_s", WINDOW_S_DEFAULT)
                      or WINDOW_S_DEFAULT)
     t = _d(t_in_window_s)
@@ -263,7 +269,7 @@ def evaluate_step(*, market: str, book: Any, t_in_window_s: Any,
         cause=cause, slug=str(market), lane="crypto_btc5m", cfg=cfg,
         bbo_age_s=None if age is None else float(age),
         market_status="open", game_state=None, reward_state="none_verified",
-        prob_yes=pu, taker_entry=True, risk_block=risk_block,
+        prob_yes=pu, taker_entry=taker_entry, risk_block=risk_block,
         qty_step=_d(getattr(params, "min_qty", None)) or D("0.01"),
         extra_missing=["time_to_close"] if t is None else (),
         context={"t_in_window_s": None if t is None else str(t),

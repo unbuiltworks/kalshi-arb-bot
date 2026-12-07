@@ -1,0 +1,346 @@
+{
+ "life_s": 10.0,
+ "runs": {
+  "strict_through": {
+   "hybrid_depth_assumed": {
+    "actions": {
+     "BOTH_SIDED_OPEN": 83,
+     "HOLD:economic_or_risk": 1792,
+     "LOCK_AND_GROW": 27,
+     "MAKER_COMPLETION": 438,
+     "MAKER_INITIATION_DOWN": 33,
+     "MAKER_INITIATION_UP": 28,
+     "MAKER_REPLENISHMENT": 999,
+     "REDUCTION_SELL": 31,
+     "SAME_SIDE_ACCUMULATION": 11,
+     "TAKER_COMPLETION": 146,
+     "TAKER_INITIATION": 615
+    },
+    "fees_usd": 0.92,
+    "fills": 951,
+    "net_per_window": {
+     "ci95": [
+      -0.05141,
+      -0.03097
+     ],
+     "mean": -0.0413,
+     "n": 187,
+     "sd": 0.07111,
+     "total": -7.724
+    },
+    "windows_traded": 185
+   },
+   "hybrid_depth_assumed_maker_only": {
+    "actions": {
+     "BOTH_SIDED_OPEN": 296,
+     "HOLD:economic_or_risk": 1707,
+     "LOCK_AND_GROW": 205,
+     "MAKER_COMPLETION": 325,
+     "MAKER_INITIATION_DOWN": 200,
+     "MAKER_INITIATION_UP": 247,
+     "MAKER_REPLENISHMENT": 733,
+     "REDUCTION_SELL": 46,
+     "SAME_SIDE_ACCUMULATION": 338,
+     "TAKER_COMPLETION": 106
+    },
+    "fees_usd": 0.72,
+    "fills": 854,
+    "net_per_window": {
+     "ci95": [
+      -0.05532,
+      -0.03239
+     ],
+     "mean": -0.0445,
+     "n": 187,
+     "sd": 0.07968,
+     "total": -8.321
+    },
+    "windows_traded": 185
+   },
+   "hybrid_depth_assumed_mid_fair": {
+    "actions": {
+     "BOTH_SIDED_OPEN": 19,
+     "HOLD:economic_or_risk": 4163,
+     "MAKER_INITIATION_DOWN": 3,
+     "MAKER_INITIATION_UP": 1,
+     "MAKER_REPLENISHMENT": 15,
+     "TAKER_COMPLETION": 2
+    },
+    "fees_usd": 0.0,
+    "fills": 13,
+    "net_per_window": {
+     "ci95": [
+      -0.00147,
+      3e-05
+     ],
+     "mean": -0.00062,
+     "n": 187,
+     "sd": 0.00533,
+     "total": -0.1155
+    },
+    "windows_traded": 5
+   },
+   "hybrid_faithful": {
+    "actions": {
+     "HOLD:missing_input": 4203
+    },
+    "fees_usd": 0.0,
+    "fills": 0,
+    "net_per_window": {
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mean": 0.0,
+     "n": 187,
+     "sd": 0.0,
+     "total": 0.0
+    },
+    "windows_traded": 0
+   },
+   "paired_hybrid_depth_assumed_maker_only_minus_straddle": {
+    "ci95": [
+     -0.02347,
+     0.0055
+    ],
+    "mean": -0.00914,
+    "n": 187,
+    "sd": 0.09835,
+    "total": -1.7094
+   },
+   "paired_hybrid_depth_assumed_mid_fair_minus_straddle": {
+    "ci95": [
+     0.02291,
+     0.04611
+    ],
+    "mean": 0.03474,
+    "n": 187,
+    "sd": 0.08062,
+    "total": 6.4961
+   },
+   "paired_hybrid_depth_assumed_minus_straddle": {
+    "ci95": [
+     -0.02063,
+     0.00841
+    ],
+    "mean": -0.00595,
+    "n": 187,
+    "sd": 0.09892,
+    "total": -1.1124
+   },
+   "paired_hybrid_faithful_minus_straddle": {
+    "ci95": [
+     0.02362,
+     0.0468
+    ],
+    "mean": 0.03536,
+    "n": 187,
+    "sd": 0.08019,
+    "total": 6.6116
+   },
+   "straddle": {
+    "actions": {
+     "HOLD:ENTRY_WINDOW_CLOSED": 45,
+     "HOLD:SIDE_CAP_REACHED": 391,
+     "PLACE_DOWN": 649,
+     "PLACE_DOWN+UP": 2452,
+     "PLACE_UP": 666
+    },
+    "fees_usd": 0.0,
+    "fills": 2673,
+    "net_per_window": {
+     "ci95": [
+      -0.04677,
+      -0.02358
+     ],
+     "mean": -0.03536,
+     "n": 187,
+     "sd": 0.08019,
+     "total": -6.6116
+    },
+    "windows_traded": 186
+   }
+  },
+  "touch_through": {
+   "hybrid_depth_assumed": {
+    "actions": {
+     "BOTH_SIDED_OPEN": 80,
+     "HOLD:economic_or_risk": 1838,
+     "LOCK_AND_GROW": 28,
+     "MAKER_COMPLETION": 426,
+     "MAKER_INITIATION_DOWN": 30,
+     "MAKER_INITIATION_UP": 28,
+     "MAKER_REPLENISHMENT": 975,
+     "REDUCTION_SELL": 29,
+     "SAME_SIDE_ACCUMULATION": 10,
+     "TAKER_COMPLETION": 151,
+     "TAKER_INITIATION": 608
+    },
+    "fees_usd": 0.89,
+    "fills": 974,
+    "net_per_window": {
+     "ci95": [
+      -0.0488,
+      -0.02836
+     ],
+     "mean": -0.03863,
+     "n": 187,
+     "sd": 0.07137,
+     "total": -7.2242
+    },
+    "windows_traded": 185
+   },
+   "hybrid_depth_assumed_maker_only": {
+    "actions": {
+     "BOTH_SIDED_OPEN": 226,
+     "HOLD:economic_or_risk": 1780,
+     "LOCK_AND_GROW": 224,
+     "MAKER_COMPLETION": 356,
+     "MAKER_INITIATION_DOWN": 162,
+     "MAKER_INITIATION_UP": 188,
+     "MAKER_REPLENISHMENT": 815,
+     "REDUCTION_SELL": 38,
+     "SAME_SIDE_ACCUMULATION": 292,
+     "TAKER_COMPLETION": 122
+    },
+    "fees_usd": 0.69,
+    "fills": 958,
+    "net_per_window": {
+     "ci95": [
+      -0.05333,
+      -0.03114
+     ],
+     "mean": -0.04282,
+     "n": 187,
+     "sd": 0.07727,
+     "total": -8.0068
+    },
+    "windows_traded": 185
+   },
+   "hybrid_depth_assumed_mid_fair": {
+    "actions": {
+     "BOTH_SIDED_OPEN": 19,
+     "HOLD:economic_or_risk": 4163,
+     "MAKER_INITIATION_DOWN": 3,
+     "MAKER_INITIATION_UP": 1,
+     "MAKER_REPLENISHMENT": 15,
+     "TAKER_COMPLETION": 2
+    },
+    "fees_usd": 0.0,
+    "fills": 15,
+    "net_per_window": {
+     "ci95": [
+      -0.00153,
+      3e-05
+     ],
+     "mean": -0.00065,
+     "n": 187,
+     "sd": 0.0055,
+     "total": -0.1209
+    },
+    "windows_traded": 5
+   },
+   "hybrid_faithful": {
+    "actions": {
+     "HOLD:missing_input": 4203
+    },
+    "fees_usd": 0.0,
+    "fills": 0,
+    "net_per_window": {
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "mean": 0.0,
+     "n": 187,
+     "sd": 0.0,
+     "total": 0.0
+    },
+    "windows_traded": 0
+   },
+   "paired_hybrid_depth_assumed_maker_only_minus_straddle": {
+    "ci95": [
+     -0.03507,
+     -0.00121
+    ],
+    "mean": -0.01826,
+    "n": 187,
+    "sd": 0.11627,
+    "total": -3.4155
+   },
+   "paired_hybrid_depth_assumed_mid_fair_minus_straddle": {
+    "ci95": [
+     0.00932,
+     0.03769
+    ],
+    "mean": 0.02391,
+    "n": 187,
+    "sd": 0.09761,
+    "total": 4.4704
+   },
+   "paired_hybrid_depth_assumed_minus_straddle": {
+    "ci95": [
+     -0.0305,
+     0.00218
+    ],
+    "mean": -0.01408,
+    "n": 187,
+    "sd": 0.11211,
+    "total": -2.6329
+   },
+   "paired_hybrid_faithful_minus_straddle": {
+    "ci95": [
+     0.00994,
+     0.0382
+    ],
+    "mean": 0.02455,
+    "n": 187,
+    "sd": 0.09763,
+    "total": 4.5913
+   },
+   "straddle": {
+    "actions": {
+     "HOLD:ENTRY_WINDOW_CLOSED": 45,
+     "HOLD:SIDE_CAP_REACHED": 825,
+     "PLACE_DOWN": 628,
+     "PLACE_DOWN+UP": 1990,
+     "PLACE_UP": 715
+    },
+    "fees_usd": 0.0,
+    "fills": 3084,
+    "net_per_window": {
+     "ci95": [
+      -0.03819,
+      -0.00988
+     ],
+     "mean": -0.02455,
+     "n": 187,
+     "sd": 0.09763,
+     "total": -4.5913
+    },
+    "windows_traded": 187
+   }
+  }
+ },
+ "source": "analysis/l5/btc5m_accumulation/btc5m_aligned_20261112.jsonl.gz",
+ "straddle_params": {
+  "clip_usd": "0.05",
+  "entry_mode": "STRADDLE",
+  "hedge_enabled": "False",
+  "max_exposure_usd": "0.60",
+  "reserve_mode": "NONE",
+  "straddle_book_relative": "True",
+  "straddle_ev_waiver": "BEHAVIOUR_PROBE_EV_UNPROVEN",
+  "straddle_fill_model_measured": "True",
+  "straddle_leg_max_age_s": "240.0",
+  "straddle_max_side_usd": "0.30",
+  "straddle_max_unmatched_usd": "0.10",
+  "straddle_max_window_loss_usd": "0.20",
+  "straddle_pair_ceiling": "0.99",
+  "straddle_price": "0.08",
+  "straddle_repeat_enabled": "True",
+  "straddle_requote_ticks": "2"
+ },
+ "theta": "0.11",
+ "windows": 187
+}
