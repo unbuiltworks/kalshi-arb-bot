@@ -1882,6 +1882,14 @@ async def run(minutes: Optional[float]) -> int:
     mstate: dict = {}
     last_status = 0.0
     cycle = 0
+    # Calibration capture (full depth + trades + both clocks + gaps). Off
+    # unless PMUS_MD_CAPTURE=1. offer() is a put_nowait on a bounded queue:
+    # it cannot block this loop; all gzip/disk work is on its own thread.
+    try:
+        from src import md_capture as _mdc
+        md_cap = _mdc.from_env(root)
+    except Exception:                             # noqa: BLE001
+        md_cap = None
     # Restart hydration: rebuild gate evidence from the persisted tape so
     # a deploy does not cold-start MATCHED history to zero. Failure here
     # can never block startup.
@@ -2106,6 +2114,8 @@ async def run(minutes: Optional[float]) -> int:
                     await ws.send(json.dumps(guard_outbound(frame)))
                 session_start = time.monotonic()
                 health.new_session(time.time())
+                if md_cap is not None:
+                    md_cap.mark_session("connect", {"subscribed": len(slugs)})
                 session_reason = "rediscover"
                 last_hb_sent = time.monotonic()
                 frames_logged = 0
@@ -2125,6 +2135,8 @@ async def run(minutes: Optional[float]) -> int:
                         break
                     try:
                         raw = await asyncio.wait_for(ws.recv(), timeout=15)
+                        recv_wall_ns = time.time_ns()
+                        recv_mono_ns = time.monotonic_ns()
                     except asyncio.TimeoutError:
                         heartbeat_file(root, messages=msgs,
                                        subscribed=len(slugs))
@@ -2144,6 +2156,8 @@ async def run(minutes: Optional[float]) -> int:
                         msg = json.loads(raw)
                     except json.JSONDecodeError:
                         msg = {"raw": str(raw)[:2000]}
+                    if md_cap is not None:
+                        md_cap.offer(msg, recv_wall_ns, recv_mono_ns)
                     if isinstance(msg, dict) and "heartbeat" in msg:
                         await ws.send(json.dumps(guard_outbound({"heartbeat": {}})))
                         last_hb_sent = time.monotonic()
@@ -2207,14 +2221,19 @@ async def run(minutes: Optional[float]) -> int:
                         unsubscribed += 1
                     except Exception:                 # noqa: BLE001
                         break
+                if md_cap is not None:
+                    md_cap.mark_session("disconnect", {"reason": session_reason})
                 print("PMUS_WS_CONN " + json.dumps(
                     {"kind": "disconnect", "reason": session_reason,
                      "unsubscribed": unsubscribed,
                      "duration_s": round(time.monotonic() - session_start, 1),
                      "counts": health.counts,
+                     "md_capture": md_cap.stats() if md_cap is not None else None,
                      "starved_reconnects": starved_reconnects},
                     separators=(",", ":"), default=str), flush=True)
         except Exception as exc:
+            if md_cap is not None:
+                md_cap.mark_session("disconnect", {"err": str(exc)[:150]})
             append(root, {"kind": "error",
                           "t": datetime.now(timezone.utc).isoformat(),
                           "err": str(exc)[:150], "backoff_s": backoff})
