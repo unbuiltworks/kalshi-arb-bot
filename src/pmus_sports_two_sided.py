@@ -20193,8 +20193,13 @@ class Engine:
             if os.environ.get("PMUS_L5_HYBRID_REWARD_DIAGNOSTIC") == "1":
                 from src import l5_reward_shadow_bridge as RB
                 # Existing ledger only; no network reads or action changes.
-                RB.annotate(rec, lambda plan: self.reward_ledger_plan_value(
-                    slug, mk, plan, D("0.01"), time.time()))
+                hit = (getattr(self.v, "_spec", None) or {}).get(slug)
+                spec = hit[1] if hit else None
+                if spec_tick_known(spec):
+                    RB.annotate(rec, lambda plan: self.reward_ledger_plan_value(
+                        slug, mk, plan, D(str(spec["tick"])), time.time()))
+                else:
+                    rec["reward_projection_unavailable"] = "missing_venue_tick"
             t1 = time.perf_counter()
             if str(rstate).startswith("missing_input:reward"):
                 rec["missing_inputs"] = sorted(
