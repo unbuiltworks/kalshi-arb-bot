@@ -70,107 +70,120 @@ modify them — it measures only from its own start.
 Open reconciliation item: the 3 unresolved rows are excluded from (a) and (b); in the new budget they
 count at $1/share worst case until resolved (§3.4).
 
-## 3. Replacement policy spec
+## 3. Replacement policy spec (owner correction applied: SUPERSEDE, not stack)
 
-### 3.1 Authoritative record (no new service)
-ONE JSON record `l5/risk_budget.json`, held by the **B15 order-registry store** (same store as
-`REGISTRY_KEY = "l5/live_orders.json"`, `l5_order_registry_server.py:45`) and **served inside the existing
-`account_risk` block** as `account_risk.risk_budget`. Writes (reservations/consumption) use the existing
-**`l5_shared_reservation` flock file** on the shared volume, extended with a `budget` section, so the
-read-decide-write is one lock hold for every lane on the volume. Sports (separate service) reserves through
-the same file if it shares the volume; otherwise via a POST on the registry server (existing process) that
-performs the same locked transaction. Rationale: the registry is already the single published account-risk
-source all lanes read; the reservation file is already the only cross-lane atomic primitive.
+### 3.0 What is superseded, what remains
+Once the owner signs a forward budget (record valid, not expired, not disarmed):
 
-### 3.2 Fields (owner-signed; HMAC with the existing campaign-auth secret)
+| Limit | Status |
+|-------|--------|
+| Cumulative $85 ceiling (gate 1) — all lanes | **SUPERSEDED**: no longer refuses; still computed and reported |
+| `L5_BTC5M_CEILING_ALLOWANCE` (1a) | **RETIRED** (code deleted at Phase 2) |
+| Equity-baseline $0.60 (4) | **SUPERSEDED**: reported only |
+| Portfolio drawdown $25 / anchor 312.4102 (3) | **SUPERSEDED**: reported only |
+| Daily halt $50 (2), BTC5m worst-case daily (10) | **FOLDED** into the shared budget's `daily_loss_limit_usd` |
+| Per-campaign stops (5, 9, 12, 13), sports portfolio/crypto stops (6, 7) | **SUPERSEDED** for limit purposes: no per-campaign exceptions inside the budget; campaigns only label usage |
+| Exposure caps (11, 15) | **FOLDED**: shared reservation becomes the budget's reservation table |
+| Emergency halt / watchdog (16), operator halt latch (`L5_LIVE_HALT`, sports submission lock) | **REMAIN, independent**, checked first, no import of the budget module |
+| Order-level sanity (pair-cost ceiling, price bands, maker-only, scope) | remain (not loss gates) |
+
+Without a valid record, every lane falls back to the legacy gates exactly as today (fail-closed: B5 is
+currently over $85 so it stays stopped).
+
+### 3.1 Authoritative record and atomic compare-and-set (no new service)
+ONE JSON document on the shared volume, the existing **`l5_shared_reservation` file** (`L5_SHARED_RESERVATION`,
+flock, `src/l5_shared_reservation.py:180 reserve()`), extended with `budget` + `state` sections. It is the only
+writer path. The BTC15m registry (`l5_order_registry_server.py:88`) publishes a read-only copy inside
+`account_risk.risk_budget` for heartbeats and for any process not on the volume.
+
+**CAS** (inside one `flock(LOCK_EX)` hold):
+1. read file; verify `budget_id`, signature, `seq`;
+2. recompute `room` (§3.3) from the file's own `state` + caller's fresh inputs;
+3. if `w ≤ room` → append reservation `{key, lane, usd: w, at}`, `seq += 1`, write temp + `fsync` + `rename`,
+   re-read and confirm `seq` → admitted; else refuse;
+4. any failure → refused, nothing sent.
+A caller passes `expect_seq` from its last read only for reporting; the lock hold makes the decision atomic.
+Sports must mount the same volume; if it cannot, it calls a POST `/reserve` added to the existing registry
+server, which performs exactly this transaction (no new service).
+
+### 3.2 Record fields (owner-signed, HMAC with the existing campaign-auth secret)
 ```
-budget_id, issued_utc, start_utc, expires_utc            # finite: expires - start <= 14 d
-owner_signature
-total_loss_budget_usd                                    # forward, from start_utc
-daily_loss_limit_usd                                     # shared, UTC day, all lanes
-replenish_from_profit: false                             # explicit; default false
-lane_exposure_cap_usd: {sports, btc5m, btc15m, commodity}
-account_exposure_cap_usd
-campaigns: [{campaign_id, lane, max_loss_usd, start_utc, expires_utc}]
+budget_id, issued_utc, start_utc, expires_utc   # expires - start <= 14 d
+total_loss_budget_usd, daily_loss_limit_usd
+replenish_from_profit: false                    # explicit policy field, default off
+lanes_enabled: [sports, btc5m, btc15m, commodity]
+max_single_reservation_usd                      # anti-starvation, see 3.4
 unresolved_bound_usd_per_share: 1.00
-historical_snapshot: {ledger_lifetime, venue_basis_lifetime, equity, portfolio_anchor_equity,
-                      equity_baseline_equity}               # frozen at start, report-only
+historical_snapshot_at_start: {...}             # frozen, report-only
 ```
-State (written by the system, never by the owner): `consumed_usd`, `consumed_by_lane`,
-`consumed_by_campaign`, `day: {utc_day, realized_usd}`, `reservations: {key: {lane, campaign, usd, at}}`,
-`seq`, `last_reconciled_utc`, `disarmed: bool`, `disarm_reason`.
+System state: `consumed_usd`, `day {utc_day, losses_usd}`, `reservations{}`, `seq`, `disarmed`, `reason`,
+`by_lane` / `by_campaign` usage (reporting only).
 
-### 3.3 Formulas
-- `pnl_m` = venue-confirmed (fill-level, venue-basis) realized P&L of each market settled at/after
-  `start_utc`, all lanes.
-- `consumed = Σ_m max(0, −pnl_m)` when `replenish_from_profit=false` (default): profits never offset losses.
-  With `replenish_from_profit=true`: `consumed = max(0, −Σ_m pnl_m)`.
-- `pending_worst` = Σ resting buys (qty×price) + Σ unpaired inventory cost (paired legs count at
-  `qty×(pair_cost−1)` if pair_cost>1, else 0, only once both legs filled) + Σ uncertain/unresolved rows
-  at `qty × $1.00` + Σ active reservations. Summed over ALL markets and lanes.
-- `budget_room = total − consumed − pending_worst`
-- `day_room = daily_limit − day_losses(utc_day) − pending_worst`
-- `campaign_room = campaign.max_loss − campaign_consumed − campaign_pending`
-- `lane_room = lane_exposure_cap − lane_pending`
-- A new order of worst case `w` is admitted iff `w ≤ min(budget_room, day_room, campaign_room, lane_room,
-  account_cap − pending_worst)` AND every outer guard (§3.6) admits; the reservation of `w` is written in the
-  same lock hold.
+### 3.3 Capital at risk (not capital deployed) and formulas
+Per market, using the shared payoff engine (`src/l5_portfolio_payoff.py:148 settlement_payoff`, and
+`guaranteed_settlement_floor` in `src/pmus_spring_l5_session.py:1097`):
+`floor_m` = minimum over outcomes of (settlement payout − cost − fees) for held inventory.
+- `risk_m(held) = max(0, −floor_m)` — a fully paired, fee-adjusted position with floor ≥ 0 reserves **$0**;
+  an unmatched leg reserves its full cost.
+- Resting orders: `risk_m` is recomputed with each resting order assumed filled (worst combination);
+  increment over held is reserved.
+- Unresolved/uncertain rows: `qty × $1.00`.
+- `pending = Σ_m risk_m` over ALL markets and lanes (+ in-flight reservations not yet visible in positions).
+- `consumed`: Σ_m max(0, −pnl_m) of markets settled after `start_utc` (venue-basis); with
+  `replenish_from_profit=true`, `max(0, −Σ pnl_m)`.
+- `room = min(total − consumed, daily − day_losses) − pending`.
+- Admit new order with incremental risk `w` iff `w ≤ min(room, max_single_reservation_usd)`.
 
-### 3.4 Precedence / fail-closed
-1. Emergency halt / watchdog (unchanged, evaluated first, independent of this record).
-2. Record missing, unsigned, unreadable, stale (> 30 s publish age), wrong `budget_id`, `disarmed`, before
-   start, at/after expiry → REFUSE new risk.
-3. Any input unreadable (positions, resting orders, venue basis, day figure) → REFUSE; unresolved rows count
-   at $1/share — never 0.
-4. Lock not acquired / write not confirmed → REFUSE.
-5. Unified budget checks (§3.3).
-6. Outer guards (legacy gates) during migration.
-Completions/exits that strictly reduce `pending_worst` remain allowed under 2–5 (as today), never under 1.
-Reservations release only on terminal order state; leaks block (existing `l5_shared_reservation` rule).
+### 3.4 Automatic allocation
+No fixed lane quotas: first-come within the CAS, bounded by `max_single_reservation_usd` so one lane cannot
+starve others. Reservations release on terminal order state or when the fill reduces `risk_m` (paired).
 
-### 3.5 Durability
-- Restart: lane calls `reconcile(lane, live_orders)` (existing pattern) — releases only its own; budget state
-  re-derived from venue fills since `start_utc`; derived `consumed` must be ≥ stored (monotone; if lower →
-  REFUSE + alert, never lower the stored figure).
-- UTC rollover: `day` resets only `day.realized_usd`; `consumed` never resets. Day boundary from venue
-  settlement time, not process clock.
-- Expiry: at `expires_utc` → `disarmed=true`, each lane cancels its resting orders, reconciles, publishes
-  final consumption; record kept read-only for reporting. New budget requires a new signed document.
+### 3.5 Fail-closed, durability, exhaustion, expiry
+- Unreadable/unsigned/stale/expired/disarmed record or any unreadable input → refuse new risk; risk-reducing
+  completions/exits still allowed (never under emergency halt).
+- Restart: lane `reconcile`s its own reservations only (existing rule); `consumed` re-derived from venue
+  settlements and may never go DOWN versus stored (lower → refuse + log).
+- UTC rollover: only `day` resets; `consumed` never resets.
+- **Exhaustion** (`total − consumed ≤ 0`, or room < smallest order): `disarmed=EXHAUSTED`; all lanes cancel
+  resting orders, reconcile, stop opening. Same on **expiry** (`EXPIRED`). New budget = new signed record.
+- Permanent reporting (every heartbeat + final): ledger lifetime −79.4351, venue-basis lifetime −90.5407,
+  rewards **paid** only ($25.10), realized net since budget start, consumed, pending, room.
 
-### 3.6 Migration
-- Phase 0 (observe): publish `risk_budget` verdict in `L5_LIVE_HB` / sports heartbeat / B5 report; enforce
-  nothing new. Compare with legacy gates ≥ 3 days.
-- Phase 1 (enforce, outer guards kept): unified budget enforced by all 4 lanes; gates 2,3,4,5,9,10,11,12,13
-  stay as outer guards (they can only add refusals). Gate 1 (cumulative $85) stays, but its exception is
-  replaced: the unified record, when valid, plays the allowance role for ALL lanes identically (B5 and SP both
-  use the venue-basis lifetime, removing the $11.11 disagreement).
-- Phase 2 (after ≥ 1 full budget lived without discrepancy): delete `ceiling_allowance` /
-  `L5_BTC5M_CEILING_ALLOWANCE` (`l5_btc5m_runner.py:1174-1240`, `:1350-1360`). Keep all other gates; the
-  cumulative ceiling remains a reported number and absolute hard stop raised once by the owner to
-  `historical(−90.5407) + total_loss_budget`.
+### 3.6 Migration (short, exit criteria explicit)
+- **Phase 0 shadow, ≤ 48 h**: all lanes compute and log the verdict; legacy gates still enforce.
+- **Phase 1 enforce + outer guard, ≤ 72 h**: budget enforces; legacy gates log `WOULD_REFUSE` only
+  (except the $85 ceiling still hard-stops at `historical + total budget`). Exit when ALL hold:
+  (a) ≥ 1 UTC rollover and ≥ 1 restart per lane with no state drift; (b) concurrent CAS test passed in prod
+  logs (zero double-admits); (c) sports and B5 room figures agree to $0.01 for 24 h;
+  (d) no unreadable-input refusal unexplained. Any failure → roll back to legacy gates.
+- **Phase 2**: delete allowance code; superseded gates become report-only lines.
 
-### 3.7 Tests required
-- restart mid-reservation (record + reservations survive; derived consumed ≥ stored)
-- UTC rollover with resting orders across midnight (day resets, total does not)
-- two/four lanes reserving the last room concurrently (multiprocess flock: exactly one admitted)
-- unresolved rows count at $1/share; resolution releases correctly; unreadable → refuse
-- profit after loss does not refill (default); refills only with `replenish_from_profit=true`
-- emergency halt latched while budget has room → refused; budget exhausted while halt clear → refused;
-  halt path has no import of the budget module
-- expiry → disarm, cancel own orders, reconcile, no new reservations; restart after expiry stays disarmed
-- tampered/unsigned/wrong-id record refuses; stale publish refuses
-- parity test: sports and B5 compute identical room from the same fixture document
+### 3.7 Tests
+restart mid-reservation; UTC rollover with resting orders; 4-process concurrent CAS on the last dollar
+(exactly one admitted); paired floor≥0 position reserves 0, unmatched leg full cost, resting worst-fill;
+unresolved rows at $1/share; profit does not refill (default) / refills with flag; halt latched with room →
+refused, and halt code has no budget import; exhaustion → disarm + cancel; expiry → disarm, persists across
+restart; tampered/stale record refuses; sports/B5 parity on one fixture.
 
-## 4. Recommended limits (equity ≈ $293.46)
+### 3.8 Touch points and size
+| Lane | Touch point | Change |
+|------|-------------|--------|
+| shared | `src/l5_shared_reservation.py` | add `budget` section, `budget_reserve/release/consume/disarm` (~200 LOC) |
+| shared | new `src/l5_risk_budget.py` | record verify + `risk_m` via payoff engine + room (~200 LOC) |
+| B5/commodity | `l5_btc5m_runner.py:1344-1360` | if budget valid: skip cumulative/equity/allowance refusals, call budget (~40 LOC); `l5_btc5m_execution.py:3690-3712` use budget room instead of daily/campaign halt (~30) |
+| B15 | `l5_pmus_live_runner.py:6420-6480` publish `risk_budget`; `l5_live_execution.py:872, 6821` bypass superseded gates when valid; reserve before submit (~80) |
+| sports | `pmus_sports_two_sided.py` `account_risk`/`final_gate` (:8808, :10936 @d40) reserve via file/POST, skip superseded stops (~80) |
+| registry | `l5_order_registry_server.py:70` include block (+ optional `/reserve`, ~40) |
+| tests | ~400 LOC |
+Total ≈ 650 LOC + 400 test LOC, 2–3 days.
 
-| Limit | Value | Rationale |
-|-------|-------|-----------|
-| Total forward budget | **$15** (≤ 14 days) | ~5% of equity; ~5× the largest recent campaign stop ($3); still inside remaining portfolio-drawdown room ($6.05) only if the anchor is re-set — so owner must either raise/re-anchor the $25 portfolio guard or cap the budget at $6. Without that decision: **$6**. |
-| Daily (shared, UTC) | **$5** | Matches code-default daily halt and `MAX_DAILY_LOSS_USD`; the configured $50 is > 3× the total budget and therefore not a meaningful bound. Budget lasts ≥ 3 bad days. |
-| Per campaign | **$3** sports, **$2** BTC5m/commodity, **$2** BTC15m | Equal to the largest recent stop; ≤ 1/5 of total. |
-| Per-lane pending exposure | **$10** each, account **$20** | Same as `MAX_AGGREGATE_USD`; worst-case unresolved at $1/share fits within. |
-| Equity baseline outer guard | keep $0.60 until Phase 1 proven, then re-baseline at budget start with max_drawdown = total budget | Avoids the current situation where $0.39 room blocks any real campaign. |
+## 4. Recommended dollar amounts (equity ≈ $293.46)
 
-Owner decisions needed: (1) total budget $6 vs $15 (+ re-anchor portfolio guard); (2) confirm venue-basis
-−90.5407 as the reported historical trading loss; (3) disposition of the 3 unresolved rows; (4) daily limit
-lowered from $50 to $5.
+| Limit | Amount | Rationale |
+|-------|--------|-----------|
+| Total forward testing budget (all markets, 14 d) | **$10.00** | 3.4% of equity; ≈3× the largest recent campaign stop ($3) and ≈60× the smallest ($0.15); small enough that full loss leaves historical loss at ≈ −$100.54 venue-basis. |
+| Shared daily loss (UTC) | **$4.00** | Budget survives ≥ 2.5 worst days; replaces the $50 daily halt, which exceeds the whole budget. |
+| Max single reservation (any lane) | **$3.00** | Matches largest recent campaign stop; stops one lane taking all room. |
+| Account pending at-risk (Σ risk_m) | **$6.00** | Covers unmatched legs + resting + unresolved; leaves room for realized loss within the day. |
+| replenish_from_profit | **false** | Owner default. |
+No per-campaign ceilings inside the budget (campaign ids are labels only).
