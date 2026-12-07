@@ -2758,14 +2758,325 @@ def wake_config() -> Dict[str, Any]:
             "slice_s": WAKE_SLICE_S}
 
 
+#: ---------------- OWN-FILL WAKE: a fill HINT moves the next reconciliation
+#: step EARLIER. DEFAULT OFF; exact spelling ON enables it. Independent of
+#: L5_BTC5M_EVENT_WAKEUP (either flag alone turns the sliced wait on; each
+#: governs only its own wakes).
+#:
+#: WHY. EVENT WAKEUP decides early only while NO order of ours is open. While
+#: one rests, a fill is learnt by the signed order read in the reconciliation
+#: step, up to STEP_S later. NO AUTHENTICATED ORDER/FILL STREAM EXISTS IN
+#: THIS PROCESS (the socket is market data and public trade prints only), so
+#: what is used is evidence ALREADY in-process that a resting order of ours
+#: MAY have traded:
+#:   * a public trade print at or through its price (UP at p: print <= p;
+#:     DOWN at q: print >= 1 - q), each print used once;
+#:   * the authenticated top of book no longer reaching its price (UP: bid
+#:     below p; DOWN: ask above 1 - q), once per order;
+#:   * `Session.note_order_event` for an order the ledger owns (the entry
+#:     point for a future order stream; nothing calls it today);
+#:   * the feed reconnected, prints were lost from its rolling buffer, or
+#:     an order-stream sequence number skipped or its connection changed:
+#:     hints may have been missed, so a reconciliation is asked for.
+#:
+#: A HINT IS NEVER INVENTORY. It books nothing and decides nothing. All it
+#: does is let the NEXT RECONCILIATION STEP -- the whole, unchanged loop
+#: body: health tick, `gates()` (both halts, account risk), the public
+#: record, the verified authenticated quote, `Btc5mExecutor.step` with its
+#: signed poll and everything `_place` enforces -- start now instead of at
+#: its deadline. Inventory changes only through that poll, as before.
+#:
+#: THE REQUEST BUDGET DOES NOT RISE. An early step REPLACES the step that
+#: was due at deadline D: the step after it is due at D + (the early
+#: step's duration) + STEP_S, exactly where it would have been had the
+#: replaced step run at D. So the number of steps in a window, and with it
+#: every per-step request (signed order reads, account reads, the public
+#: record), is at most what it is with the flag off. Further bounds:
+#:   * at most ONE early step per reconciliation interval: no hint is taken
+#:     while the next step is more than STEP_S away;
+#:   * never sooner than OWN_FILL_MIN_GAP_S after the previous step ended;
+#:   * never in the window's last interval, where the original loop runs no
+#:     further step (an early one would be an extra step);
+#:   * at most L5_BTC5M_OWN_FILL_WAKE_MAX_STEPS per window.
+#: The price: after an early step the next reconciliation is up to
+#: 2 x STEP_S later instead of STEP_S, unless another hint arrives once the
+#: replaced deadline has passed.
+#:
+#: FAIL CLOSED. No early step while any open order of ours is UNCERTAIN,
+#: has no venue id or has a cancel pending, the ledger is halted or
+#: unreadable, an order update named an order the ledger does not own, or
+#: the gates refused since the last reconciliation step. The hint is
+#: dropped, the halts are read, and the step runs at its deadline.
+OWN_FILL_WAKE_ENV = "L5_BTC5M_OWN_FILL_WAKE"
+OWN_FILL_MAX_STEPS_ENV = "L5_BTC5M_OWN_FILL_WAKE_MAX_STEPS"
+OWN_FILL_MAX_STEPS_DEFAULT = 20
+#: least time from the end of one step to an early step. Not configurable.
+OWN_FILL_MIN_GAP_S = WAKE_MIN_INTERVAL_FLOOR_S
+#: the feed keeps this many prints per market (pmus_ws_evidence_recorder.
+#: apply_events trims to the last 500): a full buffer holding nothing we
+#: have seen means prints were lost between two looks.
+OWN_FILL_PRINT_BUFFER = 500
+
+HINT_PRINT, HINT_BOOK, HINT_ORDER_EVENT = (
+    "PRINT_AT_OWN_PRICE", "BOOK_LEFT_OWN_PRICE", "ORDER_EVENT")
+HINT_FEED_RECONNECT, HINT_PRINT_GAP = "FEED_RECONNECT", "PRINT_GAP"
+HINT_STREAM_GAP, HINT_STREAM_RECONNECT = (
+    "ORDER_STREAM_GAP", "ORDER_STREAM_RECONNECT")
+
+
+class OrderEvent(tuple):
+    """(venue_order_id, kind), as before, optionally carrying the stream's
+    own sequence number and connection id."""
+    seq: Any = None
+    conn: Any = None
+
+
+def own_fill_wake_on() -> bool:
+    """Exact spelling ON. Anything else, or unset: nothing changes."""
+    return (os.getenv(OWN_FILL_WAKE_ENV) or "").strip() == "ON"
+
+
+def own_fill_config() -> Dict[str, Any]:
+    raw = (os.getenv(OWN_FILL_MAX_STEPS_ENV) or "").strip()
+    cap = int(raw) if raw.isdigit() else OWN_FILL_MAX_STEPS_DEFAULT
+    return {"enabled": own_fill_wake_on(),
+            "max_early_steps": min(cap, WAKE_MAX_EARLY_CEILING),
+            "min_gap_s": OWN_FILL_MIN_GAP_S}
+
+
+def _hint_feed(sess) -> Any:
+    try:
+        return vars(sess.t).get("ws_book")
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return None
+
+
+def _hint_prints(sess) -> Optional[List[Tuple[float, Decimal]]]:
+    """(receipt time, price) of the prints the feed ALREADY holds for this
+    market, oldest first. None when they cannot be read. No request."""
+    bk = _hint_feed(sess)
+    try:
+        fn = None if bk is None else getattr(bk, "trades", None)
+        if not callable(fn):
+            return None
+        out = []
+        for r in fn(sess.market) or ():
+            t, px = r.get("t"), _dec(r.get("px"))
+            if t is None or px is None:
+                continue
+            out.append((float(t), px))
+        return out
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return None
+
+
+def _hint_feed_conn(sess) -> Tuple[Any, Any]:
+    """(connected, connection count) of the feed, None where it does not
+    say."""
+    bk = _hint_feed(sess)
+    try:
+        d = vars(bk) if bk is not None else {}
+        return d.get("connected"), d.get("connects")
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return None, None
+
+
+def _hint_print_mark(prints: Optional[List[Tuple[float, Decimal]]]
+                     ) -> Tuple[Optional[float], int]:
+    """(newest receipt time, prints at that time): what has been seen."""
+    if not prints:
+        return None, 0
+    hi = prints[-1][0]
+    return hi, sum(1 for t, _p in prints if t == hi)
+
+
+def own_fill_state(sess) -> Dict[str, Any]:
+    connected, connects = _hint_feed_conn(sess)
+    mark_t, mark_n = _hint_print_mark(_hint_prints(sess))
+    return {"cfg": own_fill_config(), "pending": None, "early": None,
+            "steps": 0, "ev_n": len(vars(sess).get("_wake_order_events")
+                                    or ()),
+            "seq": None, "conn": None, "connects": connects,
+            "was_connected": connected, "mark_t": mark_t,
+            "mark_n": mark_n, "book_hinted": set(), "halt_due": None,
+            "hints": {}, "duplicates": 0, "held": {},
+            "superseded": 0, "pulled_forward_s": []}
+
+
+def _own_open_rows(sess) -> Optional[List[Dict[str, Any]]]:
+    """This market's own open orders from the ledger, or None when the
+    ledger cannot be read. In-process; no request."""
+    try:
+        live = sess.ex.live_orders()
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return None
+    if not isinstance(live, Mapping):
+        return None
+    return [dict(r, _coid=c) for c, r in live.items()
+            if isinstance(r, Mapping)]
+
+
+def own_fill_collect(sess, st: Dict[str, Any], now: float) -> None:
+    """Fold what has ALREADY arrived in-process into the pending hint.
+    Every piece of evidence is consumed exactly once. No request."""
+    fl = st["fill"]
+    why: List[str] = []
+    # ---- 1. the order stream's updates (nothing calls it today)
+    events = vars(sess).get("_wake_order_events") or ()
+    n = len(events)
+    for ev in list(events)[fl["ev_n"]:n]:
+        conn, seq = getattr(ev, "conn", None), getattr(ev, "seq", None)
+        if conn is not None:
+            if fl["conn"] is not None and conn != fl["conn"]:
+                why.append(HINT_STREAM_RECONNECT)
+                fl["seq"] = None
+            fl["conn"] = conn
+        if seq is not None:
+            try:
+                seq = int(seq)
+            except (TypeError, ValueError):
+                why.append(HINT_STREAM_GAP)      # unreadable: assume a gap
+                fl["seq"] = None
+                continue
+            if fl["seq"] is not None and seq <= fl["seq"]:
+                fl["duplicates"] += 1            # seen: not a hint again
+                continue
+            if fl["seq"] is not None and seq > fl["seq"] + 1:
+                why.append(HINT_STREAM_GAP)
+            fl["seq"] = seq
+        why.append(HINT_ORDER_EVENT)
+    fl["ev_n"] = n
+    # ---- 2. the feed's connection: a new one may have missed prints
+    connected, connects = _hint_feed_conn(sess)
+    if (connects != fl["connects"]
+            or (connected and fl["was_connected"] is False)):
+        why.append(HINT_FEED_RECONNECT)
+    fl["connects"], fl["was_connected"] = connects, connected
+    # ---- 3. new prints, each seen once
+    rows = _own_open_rows(sess)
+    mine = [r for r in rows or () if r.get("market") == sess.market]
+    prints = _hint_prints(sess)
+    if prints:
+        mt, mn = fl["mark_t"], fl["mark_n"]
+        if mt is None:
+            fresh = list(prints)
+        else:
+            at_mark = [x for x in prints if x[0] == mt]
+            fresh = at_mark[mn:] + [x for x in prints if x[0] > mt]
+            if (len(prints) >= OWN_FILL_PRINT_BUFFER
+                    and prints[0][0] > mt):
+                why.append(HINT_PRINT_GAP)
+        fl["mark_t"], fl["mark_n"] = _hint_print_mark(prints)
+        if fresh and rows is None:
+            #: the ledger cannot say what rests: any print might be ours.
+            #: `own_fill_refusal` then drops it (LEDGER_UNREADABLE).
+            why.append(HINT_PRINT)
+            fresh = []
+        for _t, px in fresh:
+            for r in mine:
+                price = _dec(r.get("price"))
+                if price is None:
+                    continue
+                if ((r.get("side") == C.UP and px <= price)
+                        or (r.get("side") == C.DOWN
+                            and px >= Decimal(1) - price)):
+                    why.append(HINT_PRINT)
+                    break
+            else:
+                continue
+            break
+    # ---- 4. the top of book no longer reaches our price, once per order
+    fl["book_hinted"] &= {r["_coid"] for r in mine}
+    fresh_rows = [r for r in mine if r["_coid"] not in fl["book_hinted"]]
+    if fresh_rows:
+        try:
+            bk = _hint_feed(sess)
+            snap = None if bk is None else bk.snapshot(sess.market)
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            snap = None
+        if isinstance(snap, Mapping):
+            bid, ask = _dec(snap.get("bid")), _dec(snap.get("ask"))
+            for r in fresh_rows:
+                price = _dec(r.get("price"))
+                if price is None:
+                    continue
+                gone = ((r.get("side") == C.UP and bid is not None
+                         and bid < price)
+                        or (r.get("side") == C.DOWN and ask is not None
+                            and ask > Decimal(1) - price))
+                if gone:
+                    fl["book_hinted"].add(r["_coid"])
+                    why.append(HINT_BOOK)
+    if not why:
+        return
+    for k in why:
+        fl["hints"][k] = fl["hints"].get(k, 0) + 1
+    if rows is not None and not rows:
+        return            # nothing of ours is open: nothing can have filled
+    if fl["pending"] is None:
+        fl["pending"] = {"t": now, "why": []}
+    for k in why:
+        if k not in fl["pending"]["why"]:
+            fl["pending"]["why"].append(k)
+
+
+def own_fill_refusal(sess, st: Dict[str, Any], now: float
+                     ) -> Tuple[Optional[str], bool]:
+    """(why the pending hint may not start the step now, keep it pending?).
+    (None, _) means the reconciliation step starts now."""
+    fl = st["fill"]
+    if st["foreign_event"]:
+        return "ORDER_EVENT_FOR_UNKNOWN_ORDER", False
+    if st["blocked_latch"]:
+        return "BLOCKED_UNTIL_NEXT_RECONCILIATION", False
+    try:
+        if sess.ex.halted_reason:
+            return "LEDGER_HALTED", False
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return "LEDGER_UNREADABLE", False
+    rows = _own_open_rows(sess)
+    if rows is None:
+        return "LEDGER_UNREADABLE", False
+    if not rows:
+        return "NOTHING_RESTING", False
+    if any(r.get("state") == X.UNCERTAIN or not r.get("venue_order_id")
+           for r in rows):
+        return "ORDER_STATE_UNKNOWN", False
+    if any(r.get("cancel_requested") for r in rows):
+        return "CANCEL_PENDING", False
+    if not st["deadline_is_step"]:
+        return "LAST_INTERVAL", False
+    if fl["steps"] >= fl["cfg"]["max_early_steps"]:
+        return "FILL_STEP_CAP", False
+    if st["deadline"] - now > STEP_S + 1e-9:
+        return "INTERVAL_ALREADY_USED", True
+    if now - st["last_step_t"] < fl["cfg"]["min_gap_s"] - 1e-9:
+        return "MIN_GAP", True
+    return None, False
+
+
 def wake_begin(sess) -> None:
-    """Before the first step of a window. Flag off: nothing at all, and
+    """Before the first step of a window. Flags off: nothing at all, and
     nothing is asked of `sess` (the loop's callers include duck types)."""
-    if not event_wakeup_on():
+    if not event_wakeup_on() and not own_fill_wake_on():
         if getattr(sess, "_wake", None) is not None:
             sess._wake = None
         return None
     sess._wake = {
+        "fill": own_fill_state(sess) if own_fill_wake_on() else None,
+        "deadline_is_step": False, "last_step_t": None,
         "cfg": wake_config(), "deadline": None, "last_wake_t": None,
         "book_seq": wake_book_seq(sess), "pending_book": 0,
         "pending_order": False, "events_seen": 0, "events_marked": 0,
@@ -2889,11 +3200,28 @@ def wake_wait(sess, stop_at: float, prev: Any = None,
         sess.sleep(max(0.0, min(STEP_S, stop_at - sess.clock())))
         return None
     cfg = st["cfg"]
+    fl = st["fill"]
     now = sess.clock()
+    st["last_step_t"] = now
     if prev is None:
         #: a reconciliation step just ended. Its deadline is where the
         #: original sleep would have ended, and nothing moves it.
-        st["deadline"] = now + max(0.0, min(STEP_S, stop_at - now))
+        early = None if fl is None else fl["early"]
+        if early is None:
+            st["deadline"] = now + max(0.0, min(STEP_S, stop_at - now))
+            st["deadline_is_step"] = now + STEP_S < stop_at
+        else:
+            #: OWN-FILL WAKE: that step ran EARLY, in place of the one due
+            #: at `early["deadline"]`. The next is due where it would have
+            #: been had the replaced step run on time and taken as long.
+            due = early["deadline"] + (now - early["t"]) + STEP_S
+            st["deadline"] = max(now, min(due, stop_at))
+            st["deadline_is_step"] = due < stop_at
+            fl["early"] = None
+        if fl is not None:
+            if fl["pending"] is not None:
+                fl["superseded"] += 1         # that step's poll covered it
+            fl["pending"], fl["halt_due"] = None, None
         st["cadence_steps"] += 1
         st["blocked_latch"] = False
         st["events_reconciled"] = st["events_marked"]
@@ -2935,12 +3263,41 @@ def wake_wait(sess, stop_at: float, prev: Any = None,
             st["events_seen"] = n
             st["pending_order"] = True
         since = now - st["last_wake_t"]
-        trigger = (WAKE_ORDER if st["pending_order"] else
+        if fl is not None:
+            # ---- OWN-FILL WAKE: a hint may start the reconciliation
+            # step now. It books nothing; that step's poll does.
+            own_fill_collect(sess, st, now)
+            if fl["pending"] is not None:
+                refused, keep = own_fill_refusal(sess, st, now)
+                if refused is None:
+                    hint = fl["pending"]
+                    fl["pending"] = None
+                    fl["steps"] += 1
+                    fl["early"] = {
+                        "t": now, "deadline": st["deadline"],
+                        "why": list(hint["why"]),
+                        "hint_age_s": round(now - hint["t"], 3),
+                        "pulled_forward_s": round(
+                            st["deadline"] - now, 3),
+                        "n": fl["steps"]}
+                    fl["pulled_forward_s"].append(
+                        fl["early"]["pulled_forward_s"])
+                    st["pending_order"] = False
+                    return wake_mark_step(sess)
+                if not keep:
+                    #: dropped. Still a wake: the halts are read below.
+                    fl["pending"] = None
+                    fl["held"][refused] = fl["held"].get(refused, 0) + 1
+                    fl["halt_due"] = refused
+        trigger = (None if not cfg["enabled"] else
+                   WAKE_ORDER if st["pending_order"] else
                    WAKE_BOOK if st["pending_book"] else
                    WAKE_FALLBACK if (cfg["fallback_s"] is not None
                                      and since >= cfg["fallback_s"])
                    else None)
-        if trigger is None or since < cfg["min_interval_s"]:
+        held_hint = None if fl is None else fl["halt_due"]
+        if ((trigger is None and held_hint is None)
+                or since < cfg["min_interval_s"]):
             continue                 # nothing yet, or still coalescing
         # ---- ONE WAKE, for everything that arrived since the last
         coalesced = st["pending_book"]
@@ -2948,7 +3305,14 @@ def wake_wait(sess, stop_at: float, prev: Any = None,
         st["pending_book"], st["pending_order"] = 0, False
         st["last_wake_t"] = now
         st["wakes"] += 1
-        ok, why = wake_authoritative(sess)
+        if fl is not None:
+            fl["halt_due"] = None
+        if trigger is None:
+            #: a refused fill hint and nothing else: no early decision
+            #: is on offer, only the halt checks below.
+            trigger, ok, why = "FILL_HINT_HELD", False, held_hint
+        else:
+            ok, why = wake_authoritative(sess)
         if ok and st["blocked_latch"]:
             ok, why = False, "BLOCKED_UNTIL_NEXT_RECONCILIATION"
         if ok and st["early_steps"] >= cfg["max_early_steps"]:
@@ -2988,8 +3352,15 @@ def wake_wait(sess, stop_at: float, prev: Any = None,
 def wake_log_fields(sess, wk: Any) -> Dict[str, Any]:
     """The STEP line's `wake` key. Flag off: no key, the line is built
     exactly as before."""
-    if getattr(sess, "_wake", None) is None:
+    st = getattr(sess, "_wake", None)
+    if st is None:
         return {}
+    if wk is None and st["fill"] is not None and st["fill"]["early"]:
+        e = st["fill"]["early"]
+        return {"wake": {"kind": "RECONCILE", "early": True,
+                         "hint": list(e["why"]), "n": e["n"],
+                         "hint_age_s": e["hint_age_s"],
+                         "pulled_forward_s": e["pulled_forward_s"]}}
     return {"wake": {"kind": "RECONCILE"} if wk is None else dict(wk)}
 
 
@@ -3006,7 +3377,15 @@ def wake_end(sess) -> None:
         "book_events": st["book_events"],
         "order_events": st["order_events"],
         "max_book_events_in_one_wake": st["coalesced_max"],
-        "held": dict(st["skips"])})
+        "held": dict(st["skips"]),
+        **({} if st["fill"] is None else {"own_fill_wake": {
+            "config": dict(st["fill"]["cfg"]),
+            "early_reconciliation_steps": st["fill"]["steps"],
+            "hints": dict(st["fill"]["hints"]),
+            "duplicate_order_events": st["fill"]["duplicates"],
+            "hints_dropped": dict(st["fill"]["held"]),
+            "hints_covered_by_a_due_step": st["fill"]["superseded"],
+            "pulled_forward_s": list(st["fill"]["pulled_forward_s"])}})})
     sess._wake = None
 
 
@@ -3700,7 +4079,8 @@ class Session:
     # ------------------------------------------------- event wakeup (opt-in)
 
     def note_order_event(self, venue_order_id: Any = None,
-                         kind: Any = None) -> None:
+                         kind: Any = None, seq: Any = None,
+                         conn: Any = None) -> None:
         """An order or fill update for one of OUR orders arrived in-process.
 
         The entry point for an authenticated order stream; nothing in this
@@ -3711,8 +4091,14 @@ class Session:
         this ledger does not own holds early decisions for the whole window.
         """
         ev = vars(self).setdefault("_wake_order_events", [])
-        ev.append((None if venue_order_id is None else str(venue_order_id),
-                   None if kind is None else str(kind)[:40]))
+        item = OrderEvent((
+            None if venue_order_id is None else str(venue_order_id),
+            None if kind is None else str(kind)[:40]))
+        #: the stream's own sequence number and connection id, when it has
+        #: them. Read only by L5_BTC5M_OWN_FILL_WAKE (duplicates dropped; a
+        #: skipped number or a new connection asks for a reconciliation).
+        item.seq, item.conn = seq, conn
+        ev.append(item)
 
     def close(self) -> Dict[str, Any]:
         """Cancel every own order by exact id until each reads terminal."""
