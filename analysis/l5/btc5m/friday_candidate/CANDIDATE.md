@@ -259,3 +259,25 @@ Conclusion: on Friday's data neither flag improves expected net; floor-protect
 reduces the number of losing windows from 10 to 4 and removes give-backs, at the
 cost of upside. The four never-paired first legs are the dominant loss and neither
 flag addresses them.
+
+## 6. Tests
+
+Run with `python3 -m pytest -q -p no:cacheprovider`.
+
+| Run | Base 09db3e8f4 | Candidate 5176d569 |
+|---|---|---|
+| Full suite, `--continue-on-collection-errors tests` | 62 failed, 24666 passed, 28 skipped, 1 xfailed, 26 errors | 62 failed, 24721 passed, 28 skipped, 1 xfailed, 26 errors |
+| Failure and error ids | 88 | the same 88, none added, none removed |
+| Focused (126 files: all BTC5m plus payoff, floor, partial-fill, authorization, arming, reconciliation, settlement) | not run as a set | 3762 passed, 2 failed (both in `test_gemini_settlement_observability.py`, missing `httpx`, also failing at base) |
+| `tests/test_l5_btc5m_floor_protect.py` | n/a | 55 passed |
+
+The command as prescribed (without `--continue-on-collection-errors`) prints no
+counts at either commit: three test modules fail to import `httpx` and pytest
+stops at collection. The +55 passed are the new file.
+
+The later commit that adds `L5_BTC5M_PREFLIGHT_FAST_RETRY` (see `EARLY_BOOK.md`)
+is separate from the frozen SHA above; its tests are in
+`tests/test_l5_btc5m_preflight_fast_retry.py`. The boot line reports
+`preflight_fast_retry` and `friday_identical` is false when it is on.
+
+See also `VENUE.md` (fees, order types) and `ENVELOPE.md` (proposal only).
