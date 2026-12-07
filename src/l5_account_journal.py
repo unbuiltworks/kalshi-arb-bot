@@ -783,16 +783,50 @@ def market_ledger(state: Mapping[str, Any],
         else:                               # VENUE_HAS_NO_FILLS
             unverified.append({"market": m, "booked_usd": booked,
                                "reason": [cls]})
+    #: A MARKET THE LEDGER NEVER SAW, TOO RECENT FOR THE REPORT, AND NO
+    #: LONGER HELD AT THE VENUE. The report waits an hour before it states
+    #: an unbooked market; a loss must not be invisible for that hour, so
+    #: until then it is reserved at its worst case: a matched pair at its
+    #: own arithmetic, anything unmatched at its matched quantity only.
+    listed = {str(e["market"]) for e in built["entries"]}
+    sc = VBR.scope(state)
+    for m in sorted(by_market):
+        if m in listed or m in sc["known"] or m in still_open:
+            continue
+        rows = list(by_market[m])
+        if not any(_kind(r) in CBA.FILL_KINDS for r in rows):
+            continue
+        st = VCA.slug_time(m)
+        ts = [t for t in (_row_time(r) for r in rows) if t is not None]
+        ref = st if st is not None else (max(ts) if ts else None)
+        if ref is not None and sc["since"] is not None and ref < sc["since"]:
+            continue                    # before the anchor: out of scope
+        fills, bad = VBR.normalise(rows, m)
+        pos = VB.position_from_fills(fills)
+        if bad or not pos["readable"] or pos["sells"]:
+            unquantified.append({"market": m,
+                                 "reason": [str(bad or "FILLS_UNREADABLE")]})
+            continue
+        worst = min(pos["up_qty"], pos["dn_qty"]) - pos["cost"] - pos["fees"]
+        if worst < 0:
+            auto[m] = {"market": m, "usd": worst,
+                       "utc_day": _day_of(state, m, rows),
+                       "reason": "RECENT_UNBOOKED_WORST_CASE"}
     #: a RESULT correction states the market's verified result. It replaces
     #: the automatic view of that market: delta = result - booked NOW, so a
     #: booking the ledger later fixes itself is not counted a second time.
+    #: It needs the owner's approval whenever it would leave the account
+    #: better off than the automatic view (the booking plus any reserve on
+    #: that market) -- releasing a reserve is an upward move too.
     corr_total = D(0)
     corr_pending: List[Dict[str, Any]] = []
     for m, c in sorted(results.items()):
         booked = _booked(state, m) or D(0)
         delta = CBA._d(c["result_usd"]) - booked
-        if delta > 0 and not c["approved"]:
-            corr_pending.append({"id": c["id"], "market": m, "usd": delta})
+        held = auto[m]["usd"] if m in auto else D(0)
+        raises = delta - held
+        if raises > 0 and not c["approved"]:
+            corr_pending.append({"id": c["id"], "market": m, "usd": raises})
             continue
         auto.pop(m, None)
         pending = [p for p in pending if p["market"] != m]

@@ -124,6 +124,18 @@ def _no(reason: str, **kw: Any) -> Dict[str, Any]:
                 headroom_usd=None, blocks=NEW_EXPOSURE)
 
 
+def _reported(snap: Mapping[str, Any]) -> Dict[str, Any]:
+    def at(block: str, key: str) -> Optional[str]:
+        b = snap.get(block)
+        v = b.get(key) if isinstance(b, Mapping) else None
+        return None if v is None else str(v)[:40]
+    return {"lifetime_headroom_usd": at("headroom", "lifetime_usd"),
+            "conservative_lifetime_usd": at("conservative", "lifetime_usd"),
+            "realized_trading_pnl_usd": at("trading",
+                                           "realized_trading_pnl_usd"),
+            "unresolved_reserve_usd": at("reserve", "unresolved_usd")}
+
+
 def find(doc: Any) -> Any:
     """The snapshot inside a registry document, an account-risk record, or
     given bare. None when it is not there."""
@@ -160,7 +172,10 @@ def evaluate(doc: Any, *, now: dt.datetime, max_age_s: float = MAX_AGE_S,
         return _no("UNDATED")
     age = (now - as_of).total_seconds()
     base = {"sequence": snap.get("sequence"), "age_s": round(age, 1),
-            "content_sha256": stated}
+            "content_sha256": stated,
+            #: what the snapshot states, for the log line. On a refusal
+            #: these are information only: `headroom_usd` stays None.
+            "reported": _reported(snap)}
     if age > float(max_age_s):
         return _no("STALE", **base)
     if age < -FUTURE_SLACK_S:

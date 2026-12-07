@@ -671,6 +671,25 @@ class TestSettlements:
             == D(open_["headroom"]["lifetime_usd"]) - D("1.50")
         assert later["reconciliation"]["cash"]["closes"] is True
 
+    def test_a_fresh_loss_the_ledger_never_saw_is_reserved_at_once(
+            self, store, tmp_path):
+        """The report states an unbooked market only after an hour. A lane
+        that lost a minute ago must not have that hour of extra headroom."""
+        new = "cpc-btc-updown-5m-2026-11-16-1155z"
+        rows = base_rows() + [fill(new, "UP", "4", "0.50", "T-N", "V-N",
+                                   t="2026-11-16T11:56:00Z")]
+        j = journal(tmp_path, rows)
+        held = snap(store, j, closing_cash="97.24",
+                    venue_positions={new: {"UP": "4", "DOWN": "0"}})
+        assert D(held["reserve"]["unresolved_usd"]) == D("-1.10")
+        gone = snap(store, j, closing_cash="97.24", venue_positions={})
+        assert gone["reserve"]["by_reason"]["RECENT_UNBOOKED_WORST_CASE"] \
+            == {"n": 1, "usd": "-2.00"}
+        assert D(gone["headroom"]["lifetime_usd"]) \
+            == D(held["headroom"]["lifetime_usd"]) - D("2.00")
+        assert D(gone["headroom"]["daily_usd"]) \
+            == D(held["headroom"]["daily_usd"]) - D("2.00")
+
     def test_a_partly_matched_market_reserves_only_what_is_still_unknown(
             self, store, tmp_path):
         rows = pair(M1, "0.08", "0.75", "1") + [
@@ -708,6 +727,21 @@ class TestSettlements:
         assert "SETTLEMENT_UNKNOWN_WORST_CASE" not in s["reserve"]["by_reason"]
         assert s["trading"]["corrections_booked_usd"] == "-0.80"
         assert D(s["conservative"]["lifetime_usd"]) == D("-3.10")
+
+
+    def test_a_result_better_than_the_reserve_waits_for_the_owner(
+            self, store, tmp_path):
+        j = journal(tmp_path)
+        c = j.append_correction({
+            "id": "res-m3", "kind": AJ.RESULT, "market": M3,
+            "result_usd": "-0.10", "who": "ops", "why": "lane says so",
+            "when_utc": "2026-11-16T10:00:00Z", "evidence": ["lane ledger"]})
+        s = snap(store, j)
+        assert D(s["reserve"]["unresolved_usd"]) == D("-1.10")
+        assert s["reserve"]["corrections_awaiting_approval"] == [
+            {"id": "res-m3", "market": M3, "usd": "0.70"}]
+        s = snap(store, j, approved_hash=c["hash"])
+        assert D(s["conservative"]["lifetime_usd"]) == D("-2.40")
 
 
 # ---------------------------------------------------------------- corrections
