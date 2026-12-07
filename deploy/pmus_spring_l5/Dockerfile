@@ -194,6 +194,7 @@ COPY src/pmus_pilot_pnl.py src/pmus_pilot_pnl.py
 COPY src/pmus_fill_markout.py src/pmus_fill_markout.py
 COPY src/pmus_l5_payoff.py src/pmus_l5_payoff.py
 COPY src/l5_hybrid_shadow.py src/l5_hybrid_shadow.py
+COPY src/l5_hybrid_act.py src/l5_hybrid_act.py
 COPY src/l5_hybrid_boot_replay.py src/l5_hybrid_boot_replay.py
 COPY src/l5_hybrid_tape_replay.py src/l5_hybrid_tape_replay.py
 COPY src/pmus_sports_phase.py src/pmus_sports_phase.py

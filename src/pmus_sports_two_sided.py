@@ -4300,6 +4300,12 @@ TAPE = None
 L5_HYBRID_SHADOW = os.getenv("PMUS_L5_HYBRID_SHADOW", "0").strip().lower() \
     in ("1", "true", "on")
 
+#: L5 HYBRID ACT (src/l5_hybrid_act.py): PMUS_L5_HYBRID_ACT = comma list of
+#: scopes {hold, maker_complete, taker_complete}. Empty (default) = pure
+#: shadow: none of the act hooks run and behaviour is unchanged.
+from src import l5_hybrid_act as _HACT                     # noqa: E402
+L5_HYBRID_ACT_SCOPES = _HACT.scopes(os.environ)
+
 
 def log(kind: str, **kw: Any) -> None:
     print("PMUS_TWO_SIDED " + json.dumps({"kind": kind, "t": now_iso(), **kw},
@@ -9183,6 +9189,9 @@ class Engine:
         # depth, scope, open pace), never the lease, latch, halt, lock or
         # the final gate (which bounds it to the held quantity).
         sell = action == "SELL"
+        if "hold" in L5_HYBRID_ACT_SCOPES and not sell and \
+                self._hybrid_act_hold(slug, side, px, qty, stage, post_only):
+            return
         if self.stop:
             log("place_refused_shutdown", slug=slug, side=side, px=px,
                 qty=qty, stage=stage)
@@ -20272,6 +20281,176 @@ class Engine:
                          "room": room})
         return {"base_qty": base, "phase": "live" if live else "pregame",
                 "caps": caps}
+    # ------------------------------------------------ L5 HYBRID ACT (flagged)
+    def _hybrid_act_eval(self, slug: str, mk: Dict[str, Any],
+                         bbo: Optional[Mapping]) -> Dict[str, Any]:
+        """The hybrid record for an ACT decision (same inputs as the
+        shadow hook, no debounce). Reads memory only."""
+        from src import l5_hybrid_shadow as HS
+        dep = ((getattr(self.v, "__dict__", {}).get("_depth") or {})
+               .get(slug) or (None, None))[1] or {}
+        if not bbo or bbo.get("bid") is None or bbo.get("ask") is None:
+            book = {}
+        else:
+            book = HS.book_from_yes(
+                [(bbo["bid"], dep.get("bid_qty") or 0)],
+                [(bbo["ask"], dep.get("ask_qty") or 0)])
+        pend = [{"side": o["side"], "px": o["px"],
+                 "qty": D(str(o["qty"])) - D(str(o.get("filled") or 0)),
+                 "action": o.get("action") or "BUY"}
+                for o in mk.get("orders", {}).values() if o.get("open")]
+        cfg = HS.config(os.environ)
+        return HS.evaluate(
+            mk["pos"], mk["cost"], book=book, pending=pend,
+            cause=["act"], slug=slug, cfg=cfg,
+            adverse_learned=HS.learned_adverse(
+                mk.get("markouts") or (), min_n=cfg["markout_min_n"]))
+
+    def _hybrid_act_block(self, stage: str, post_only: bool) -> Optional[str]:
+        """Why an ACT order may not even be tried. Stricter than place():
+        a completion is normally exempt from the campaign stop and the
+        account limit; an ACT completion is not. place() then applies
+        every one of its own gates as well."""
+        if self.stop:
+            return "shutdown"
+        if self.b.d.get("safety_latch"):
+            return "safety_latch"
+        if self.shared_halt() == "HALT":
+            return "shared_halt"
+        if submission_locked(stage, post_only) or fully_locked():
+            return "submission_lock:%s" % lock_state().get("why")
+        pb = self.pilot_block()
+        if pb:
+            return "campaign_stop:%s" % pb
+        if self.daily_stopped():
+            return "daily_loss_stop"
+        ab = self.account_risk_blocks()
+        if ab:
+            return "account_limit:%s" % ab
+        return None
+
+    def _hact_rl(self):
+        rl = self.__dict__.get("_hact_rl")
+        if rl is None:
+            rl = _HACT.RateLimit(
+                _HACT.config(os.environ)["min_interval_s"])
+            self.__dict__["_hact_rl"] = rl
+        return rl
+
+    def _hybrid_act_hold(self, slug: str, side: str, px: D, qty: D,
+                         stage: str, post_only: bool) -> bool:
+        """scope `hold`: True = suppress THIS engine completion/recovery
+        order (the hybrid chose HOLD and scores the order worse). Never
+        for the hybrid's own orders, never while a halt, latch, shutdown
+        or lock owns the order path, never on an error."""
+        if stage not in ("two_sided_complete", "two_sided_exit",
+                         "two_sided_complete_taker") or \
+                self.__dict__.get("_hact_inflight"):
+            return False
+        try:
+            if self.stop or self.b.d.get("safety_latch") or \
+                    self.shared_halt() == "HALT" or fully_locked():
+                return False
+            mk = self.b.m(slug)
+            bbo = (self.__dict__.get("_hact_bbo") or {}).get(slug)
+            rec = self._hybrid_act_eval(slug, mk, bbo)
+            v = _HACT.hold_verdict(rec, post_only)
+            if not v["suppress"]:
+                return False
+            key = "hold:%s" % slug
+            if self._hact_rl().allow(key, time.time()):
+                log(_HACT.KIND, kind_act="suppress", slug=slug,
+                    chosen=rec["chosen"],
+                    engine_alternative={"stage": stage, "side": side,
+                                        "px": px, "qty": qty,
+                                        "post_only": post_only,
+                                        "as": v["engine_alternative"],
+                                        "score": v["engine_alt_score"]},
+                    hold_score=v["hold_score"], order_id=None,
+                    inputs={"pos": rec["pos"], "cost": rec["cost"],
+                            "bbo": bbo, "gap": rec["gap"],
+                            "floor_now": rec["floor_now"]},
+                    label="hybrid HOLD: engine completion not sent")
+            mk.setdefault("hact", {})["suppressed"] = \
+                mk.get("hact", {}).get("suppressed", 0) + 1
+            return True
+        except Exception as exc:                          # noqa: BLE001
+            log("L5_HYBRID_ACT_ERROR", slug=slug, at="hold",
+                err=repr(exc)[:200])
+            return False
+
+    def _hybrid_act_lone(self, slug: str, mk: Dict[str, Any], spec: Mapping,
+                         bbo: Mapping, lag: str, need: D, cur) -> bool:
+        """scopes maker_complete / taker_complete: True = the hybrid sent
+        (or tried to send) its ONE order for this lone leg this loop. A
+        resting engine completion is left alone (False)."""
+        if cur or self.__dict__.get("_hact_inflight"):
+            return False
+        try:
+            if not self._hact_rl().allow("lone:%s" % slug, time.time()):
+                return False
+            rec = self._hybrid_act_eval(slug, mk, bbo)
+            from src import pmus_l5_payoff as PO
+            hcfg = _HACT.config(os.environ)
+            mm = PO.max_completion_price(
+                mk["pos"], mk["cost"], rec["target_floor"],
+                theta=rec["theta"], taker=False).get("max_price_gross")
+            pl = _HACT.plan(
+                rec, mk["pos"], mk["cost"], L5_HYBRID_ACT_SCOPES,
+                taker_permitted=bool(RECOVERY_TAKER),
+                taker_caps={"exit_max_taker_qty": EXIT_MAX_TAKER_QTY,
+                            "recovery_taker_chunk": RECOVERY_TAKER_CHUNK},
+                taker_max_usd=hcfg["taker_max_usd"], maker_max_px=mm,
+                min_qty=spec.get("min_qty") or 1, theta=rec["theta"])
+            base = dict(slug=slug, chosen=rec["chosen"],
+                        engine_alternative={
+                            "controller": "recovery" if RECOVERY_ON
+                            else "legacy", "lag": lag, "need": need,
+                            "resting": None},
+                        inputs={"pos": rec["pos"], "cost": rec["cost"],
+                                "bbo": bbo, "gap": rec["gap"],
+                                "floor_now": rec["floor_now"],
+                                "max_completion_price_taker":
+                                    rec["max_completion_price_taker"],
+                                "max_completion_price_maker": mm,
+                                "scores": {a["alternative"]: a["score"]
+                                           for a in rec["alternatives"]}},
+                        plan={k: v for k, v in pl.items()
+                              if k not in ("chosen",)})
+            if pl["act"] is None:
+                if pl.get("why", "").startswith(("taker_not_permitted",
+                                                  "floor_after", "qty_below",
+                                                  "maker_px")):
+                    log(_HACT.KIND, kind_act="refuse", order_id=None,
+                        **base)
+                return False
+            assert pl["side"] == lag and pl["qty"] <= need
+            why = self._hybrid_act_block(pl["stage"], pl["post_only"])
+            if why:
+                log(_HACT.KIND, kind_act="refuse", reason=why,
+                    order_id=None, **base)
+                return False             # the engine's own path continues
+            before = set(mk.get("orders", {}))
+            gap0 = abs(D(str(mk["pos"]["YES"])) - D(str(mk["pos"]["NO"])))
+            self.__dict__["_hact_inflight"] = True
+            try:
+                self.place(slug, pl["side"], pl["px"], pl["qty"],
+                           pl["stage"], post_only=pl["post_only"])
+            finally:
+                self.__dict__["_hact_inflight"] = False
+            new = sorted(set(mk.get("orders", {})) - before)
+            gap1 = abs(D(str(mk["pos"]["YES"])) - D(str(mk["pos"]["NO"])))
+            assert gap1 <= gap0, ("hybrid act added exposure", gap0, gap1)
+            log(_HACT.KIND, kind_act=pl["act"],
+                order_id=new[0] if new else None, sent=bool(new), **base)
+            return bool(new)
+        except AssertionError:
+            raise
+        except Exception as exc:                          # noqa: BLE001
+            self.__dict__["_hact_inflight"] = False
+            log("L5_HYBRID_ACT_ERROR", slug=slug, at="lone",
+                err=repr(exc)[:200])
+            return False
 
     def _bb_ok_px(self, slug: str, prob: Any, side: str, px: D,
                   cross: D) -> bool:
@@ -20688,6 +20867,8 @@ class Engine:
         self._markout_step(slug, mk, bbo)
         if L5_HYBRID_SHADOW:
             self._hybrid_shadow(slug, mk, bbo=bbo)
+        if L5_HYBRID_ACT_SCOPES:
+            self.__dict__.setdefault("_hact_bbo", {})[slug] = bbo
         if spec is None or bbo is None:
             if spec is None:
                 # LIVE 2026-11-15 20:03Z: this marked every order closed
@@ -20983,6 +21164,10 @@ class Engine:
                                                  if cur else None)}
             self.b.save()
         lone_since = float(mk["lone_since"])
+        if L5_HYBRID_ACT_SCOPES & {"maker_complete", "taker_complete"} \
+                and self._hybrid_act_lone(slug, mk, spec, bbo, lag, need,
+                                          cur):
+            return
         if RECOVERY_ON:
             self._recover(slug, mk, spec, bbo, tick, lead, lag, need,
                           lead_px, cur, lone_since)
