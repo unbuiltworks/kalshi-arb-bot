@@ -72,6 +72,15 @@ WINWIN_DECIDE = os.getenv("PMUS_WINWIN_DECIDE", "0").strip() == "1"
 WINWIN_SELECTIVE_COMPLETION = os.getenv(
     "PMUS_WINWIN_SELECTIVE_COMPLETION", "0").strip() == "1"
 WINWIN_REPRICE_TICKS = int(os.getenv("PMUS_WINWIN_REPRICE_TICKS", "2"))
+# PROPOSER (owner #251 7496344743; DEFAULT OFF, needs PMUS_WINWIN_DECIDE=1):
+# for each level-0 bid the filter kept, propose the highest maker price <= the
+# side's best bid whose conservative EV clears zero, at the admitted size. A
+# LOWER price is narrowing and taken as is; a HIGHER one is taken only when it
+# re-passes the international guard and final_gate, and never while an RN1
+# pricing layer that judged the original price is on (trading-first, marginal
+# EV, directional, adaptive size). Completions are re-priced only with
+# PMUS_WINWIN_SELECTIVE_COMPLETION=1. Selective taker stays off.
+WINWIN_PROPOSE = os.getenv("PMUS_WINWIN_PROPOSE", "0").strip() == "1"
 import sys as _sys  # noqa: E402
 _SELF = _sys.modules[__name__]
 
@@ -14160,6 +14169,80 @@ class Engine:
                 "risk_step_ticks": RN1.RISK_STEP_TICKS,
                 "incentive_ticks": inc["ticks"]}
 
+    def winwin_propose(self, slug: str, mk: Dict[str, Any], spec: Mapping,
+                       tick: Any, want: Dict[str, Any], q: Dict[str, Any],
+                       bbo: Mapping) -> Dict[str, Any]:
+        """PMUS_WINWIN_PROPOSE (see WINWIN_PROPOSE). Errors keep `want`."""
+        try:
+            adm = [dict(tg, side=sd) for sd, tg in want.items()
+                   if tg is not None and not tg.get("kept")
+                   and not tg.get("held")]
+            if not adm:
+                return want
+            fair = (getattr(self, "_rn1_fair", {}) or {}).get(slug) or {}
+            lo = hi = None
+            if fair.get("settled") and not (
+                    FAIR_QUARANTINE and self.fair_quarantine_block(slug)):
+                lo, hi = fair.get("lo"), fair.get("hi")
+            mq = D(str(spec["min_qty"]))
+            props = WW.propose(
+                semantics=self.winwin_semantics(slug),
+                inventory={s_: (D(str(mk["pos"][s_])), D(str(mk["cost"][s_])))
+                           for s_ in ("YES", "NO")},
+                outstanding=[], admitted=adm,
+                touch={"YES": D(str(bbo["bid"])),
+                       "NO": ONE - D(str(bbo["ask"]))},
+                fair_yes_lo=lo, fair_yes_hi=hi, tick=tick, min_qty=mq,
+                px_min=RN1.PX_MIN, maker_fee_rate=RN1.MAKER_FEE_RATE,
+                pair_cap=RN1.PAIR_CAP,
+                completions=WINWIN_SELECTIVE_COMPLETION)
+        except Exception:                                 # noqa: BLE001
+            return want
+        layered = (RN1_TRADING_FIRST or RN1_MARGINAL_EV or RN1_DIRECTIONAL
+                   or RN1_ADAPTIVE_SIZE)
+        out = dict(want)
+        trace = []
+        for pr in props:
+            sd = pr["side"]
+            tg = want[sd]
+            new = D(str(pr["px"]))
+            old = D(str(tg["px"]))
+            why = pr.get("why")
+            if new == old or "proposed_from" not in pr:
+                trace.append({"side": sd, "px": str(old), "why": why})
+                continue
+            if new > old:
+                stage = {"complete": "two_sided_complete",
+                         "extend": "rn1_extend"}.get(tg["role"], "rn1_open")
+                rej = None
+                if layered:
+                    rej = "rn1_pricing_layer_on"
+                elif new > RN1.PX_MAX:
+                    rej = "price_band"
+                elif tg["role"] != "complete" and self.guard is not None \
+                        and not self.guard.verdict(slug, {sd: new},
+                                                   tick)["ok"]:
+                    rej = "intl_guard"
+                else:
+                    rej = self.final_gate(slug, sd, new, tg["qty"], stage)
+                if rej:
+                    trace.append({"side": sd, "px": str(old),
+                                  "proposed": str(new), "refused": rej})
+                    continue
+            out[sd] = dict(tg, px=new, why="winwin_proposed")
+            trace.append({"side": sd, "px": str(new), "from": str(old),
+                          "why": why})
+        y_, n_ = out.get("YES"), out.get("NO")
+        if y_ and n_ and y_["role"] != "complete" and \
+                n_["role"] != "complete":
+            fr = D(str(RN1.MAKER_FEE_RATE))
+            if y_["px"] + RN1.fee(D(str(y_["px"])), fr) + n_["px"] + \
+                    RN1.fee(D(str(n_["px"])), fr) > D(str(RN1.PAIR_CAP)):
+                out = dict(want)            # simultaneous pair cap: revert
+                trace.append({"why": "pair_cap_revert"})
+        q["winwin_propose"] = trace
+        return out
+
     def winwin_semantics(self, slug: str) -> str:
         """Settlement semantics the Win-Win step may evaluate, or a reason
         it may not (fails closed). A moneyline is YES/NO plus a void state
@@ -14171,7 +14254,12 @@ class Engine:
             return "unsupported_multi_market_group"
         if MH.is_non_moneyline(slug):
             return "unsupported_line_market"
-        return "binary_void_half"
+        # VERIFIED 2026-12-07 from the venue rules text (public GET
+        # /v1/market/slug): moneylines settle to the winner, or to the last
+        # fair market price on a postponement / walkover (older markets:
+        # 50-50). Either payout is a convex combination of the two binary
+        # states, so the binary vector bounds every floor.
+        return "binary"
 
     def winwin_decide(self, slug: str, mk: Dict[str, Any], spec: Mapping,
                       tick: Any, want: Dict[str, Any], ladder: list,
@@ -14920,6 +15008,9 @@ class Engine:
         if WINWIN_DECIDE:
             want, ladder = self.winwin_decide(slug, mk, spec, tick, want,
                                               ladder, q)
+            if WINWIN_PROPOSE:
+                want = self.winwin_propose(slug, mk, spec, tick, want, q,
+                                           bbo)
         key = json.dumps({s: (None if t is None else
                               [str(t["px"]), str(t["qty"]), t["role"]])
                           for s, t in want.items()} |

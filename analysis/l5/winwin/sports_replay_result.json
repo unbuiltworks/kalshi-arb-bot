@@ -6,7 +6,8 @@
     "baseline_orders": 5,
     "winwin_orders": 5,
     "action:keep": 4,
-    "action:reprice": 1
+    "action:reprice": 1,
+    "proposer_raised": 1
    },
    "why": {
     "conservative_ev_positive": 5
@@ -44,8 +45,7 @@
        "ev_trading_usd": "0.00421044039726257320000",
        "vector_after_full": [
         "-0.5400",
-        "0.4600",
-        "-0.0400"
+        "0.4600"
        ],
        "worst_floor_modeled": "-0.5400",
        "scenarios_exhaustive": true,
@@ -221,7 +221,8 @@
     "baseline_orders": 5,
     "winwin_orders": 5,
     "action:keep": 4,
-    "action:reprice": 1
+    "action:reprice": 1,
+    "proposer_raised": 1
    },
    "why": {
     "conservative_ev_positive": 5
@@ -259,8 +260,7 @@
        "ev_trading_usd": "0.00421044039726257320000",
        "vector_after_full": [
         "-0.5400",
-        "0.4600",
-        "-0.0400"
+        "0.4600"
        ],
        "worst_floor_modeled": "-0.5400",
        "scenarios_exhaustive": true,

@@ -136,3 +136,35 @@ def test_never_raises_price_or_quantity_or_adds():
 def test_single_action_keeps_best_ev_only():
     r = dec([c('YES', '0.45', '2'), c('NO', '0.40', '2')], cfg={'single_action': True})
     assert len(r['kept']) == 1 and r['kept'][0]['side'] == 'NO'
+
+
+# ------------------------------------------------------------------ proposer
+def pr(adm, touch, lo='0.50', hi='0.52', inv=None, **kw):
+    return W.propose(semantics=kw.pop('semantics', 'binary'), inventory=inv or {}, outstanding=[],
+                     admitted=adm, touch=touch, fair_yes_lo=lo, fair_yes_hi=hi, tick='0.01', min_qty='1',
+                     px_min='0.20', **kw)
+
+
+def test_propose_raises_to_highest_positive_ev_maker_price_never_above_touch():
+    (p,) = pr([c('YES', '0.44', '2')], {'YES': D('0.47')})
+    assert p['px'] == D('0.47') and p['proposed_from'] == D('0.44') and p['qty'] == D('2')
+    (p,) = pr([c('YES', '0.44', '2')], {'YES': D('0.55')})
+    assert p['px'] == D('0.49')                       # fair_lo 0.50: EV must stay > 0
+
+
+def test_propose_never_creates_a_side_or_raises_qty_and_needs_fair():
+    out = pr([c('NO', '0.40', '1')], {'YES': D('0.45'), 'NO': D('0.47')}, lo=None, hi=None)
+    assert len(out) == 1 and out[0]['why'] == 'propose:no_conservative_fair' and 'proposed_from' not in out[0]
+
+
+def test_propose_completion_only_when_enabled_and_within_pair_cap():
+    inv = {'YES': (D(2), D('0.90'))}
+    (p,) = pr([c('NO', '0.40', '2', 'complete')], {'NO': D('0.55')}, inv=inv)
+    assert p['why'] == 'propose:completion_unchanged'
+    (p,) = pr([c('NO', '0.40', '2', 'complete')], {'NO': D('0.55')}, inv=inv, completions=True,
+              pair_cap='0.97')
+    assert p['px'] == D('0.52')                       # 0.45 + 0.52 = 0.97
+
+
+def test_propose_unsupported_semantics_proposes_nothing():
+    assert pr([c('YES', '0.44', '1')], {'YES': D('0.47')}, semantics='x') == []

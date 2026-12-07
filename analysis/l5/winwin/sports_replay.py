@@ -57,11 +57,19 @@ def main(selective=False):
             if not cands:
                 continue
             lo, hi = fair.get(d['slug'], (None, None))
-            r = W.decide(semantics='binary_void_half',
+            r = W.decide(semantics='binary',
                          inventory={s: (D(d['pos'][s]), D(d['cost'][s])) for s in ('YES', 'NO')},
                          outstanding=outstanding_of(d), candidates=cands, fair_yes_lo=lo, fair_yes_hi=hi,
                          tick='0.01', min_qty='1', px_min='0.20',
                          cfg={'selective_completion': selective})
+            props = W.propose(semantics='binary', inventory={s_: (D(d['pos'][s_]), D(d['cost'][s_]))
+                                                               for s_ in ('YES', 'NO')},
+                              outstanding=[], admitted=r['kept'],
+                              touch={'YES': D(d['bid']), 'NO': 1 - D(d['ask'])}, fair_yes_lo=lo,
+                              fair_yes_hi=hi, tick='0.01', min_qty='1', px_min='0.20')
+            for x in props:
+                if 'proposed_from' in x and x['px'] != x['proposed_from']:
+                    stats['proposer_raised' if x['px'] > x['proposed_from'] else 'proposer_lowered'] += 1
             stats['states'] += 1
             stats['baseline_orders'] += len(cands)
             stats['winwin_orders'] += len(r['kept'])

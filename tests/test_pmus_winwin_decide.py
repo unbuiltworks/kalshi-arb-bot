@@ -131,3 +131,51 @@ def test_winwin_only_narrows(eng, monkeypatch):
     for o in e2.v.orders.values():
         if o["open"]:
             assert o["side"] in off and o["px"] <= off[o["side"]][0] and o["qty"] <= off[o["side"]][1]
+
+
+def test_propose_flag_off_by_default():
+    assert M.WINWIN_PROPOSE is False
+
+
+def test_propose_raises_to_touch_through_final_gate(eng, monkeypatch):
+    e, v = eng
+    monkeypatch.setattr(M, "WINWIN_DECIDE", True)
+    monkeypatch.setattr(M, "WINWIN_PROPOSE", True)
+    _fair(e, "aec-x", "0.50", "0.50")
+    calls = []
+    real = M.Engine.final_gate
+
+    def spy(self, *a, **k):
+        calls.append(a)
+        return real(self, *a, **k)
+    monkeypatch.setattr(M.Engine, "final_gate", spy)
+    e.step_market("aec-x")
+    sides = {(o["side"], o["px"]) for o in v.orders.values() if o["open"]}
+    assert sides == {("YES", D("0.45"))}              # 0.44 -> best bid 0.45, EV 0.05 > 0
+    assert any(a[2] == D("0.45") for a in calls)      # the raise was re-gated before placement
+
+
+def test_propose_raise_refused_by_gate_keeps_filter_price(eng, monkeypatch):
+    e, v = eng
+    monkeypatch.setattr(M, "WINWIN_DECIDE", True)
+    monkeypatch.setattr(M, "WINWIN_PROPOSE", True)
+    _fair(e, "aec-x", "0.50", "0.50")
+    real = M.Engine.final_gate
+    monkeypatch.setattr(M.Engine, "final_gate",
+                        lambda self, slug, side, px, *a, **k: "test_refusal" if D(str(px)) == D("0.45")
+                        else real(self, slug, side, px, *a, **k))
+    e.step_market("aec-x")
+    assert {(o["side"], o["px"]) for o in v.orders.values() if o["open"]} == {("YES", D("0.44"))}
+
+
+def test_propose_no_raise_while_rn1_pricing_layer_on(eng, monkeypatch):
+    e, v = eng
+    monkeypatch.setattr(M, "WINWIN_DECIDE", True)
+    monkeypatch.setattr(M, "WINWIN_PROPOSE", True)
+    _fair(e, "aec-x", "0.50", "0.50")
+    monkeypatch.setattr(M, "RN1_ADAPTIVE_SIZE", True)
+    q = {}
+    tg = {"px": D("0.44"), "qty": D("2"), "role": "open", "why": None}
+    out = e.winwin_propose("aec-x", e.b.m("aec-x"), {"min_qty": D("1")}, D("0.01"), {"YES": tg, "NO": None}, q,
+                           {"bid": D("0.45"), "ask": D("0.47")})
+    assert out["YES"]["px"] == D("0.44") and q["winwin_propose"][0]["refused"] == "rn1_pricing_layer_on"
