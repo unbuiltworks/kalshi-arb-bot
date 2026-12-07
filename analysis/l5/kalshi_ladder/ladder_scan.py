@@ -46,7 +46,9 @@ REPO = Path(__file__).resolve().parents[3]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-SERIES = ("KXBTCD", "KXETHD", "KXSOLD", "KXXRPD", "KXDOGED")
+# KXDOGED exists but its listing carries no numeric floor_strike, so it
+# yields no ladder group here; it is deliberately not scanned.
+SERIES = ("KXBTCD", "KXETHD", "KXSOLD", "KXXRPD")
 TAKER_RATE = F(7, 100)       # src/fee_calc.py / config.settings.TAKER_FEE_RATE
 MAKER_RATE = F(175, 10000)   # src/fee_calc.py / config.settings.MAKER_FEE_RATE
 MAX_LEG_GAP_S = 3.0          # max time between the two legs' book reads
