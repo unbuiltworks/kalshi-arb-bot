@@ -1,0 +1,12 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "_status": "READ-ONLY. One account reconciliation: signed GETs only, paced, capped. Prints its report and exits 0; never restarts.",
+  "build": {
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "deploy/pmus_account_reconcile/Dockerfile"
+  },
+  "deploy": {
+    "startCommand": "python3 -m scripts.pmus_account_reconcile_readonly",
+    "restartPolicyType": "NEVER"
+  }
+}
