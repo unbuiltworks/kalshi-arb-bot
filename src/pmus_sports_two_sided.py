@@ -5686,6 +5686,7 @@ class Engine:
         fill that raced the cancel. Exact own ids only; nothing is re-placed
         until every leg has been read back. The first error is re-raised
         after all legs were attempted (fail closed, market_error path)."""
+        Engine._hs_risk_dirty(self, "cancel")
         if not legs:
             return
         if RN1_CANCEL_LOG and not getattr(self, "_cancel_prelogged", False):
@@ -7191,6 +7192,7 @@ class Engine:
             len(self.sports_active()) >= MAX_TRACKED
 
     def _record_fill(self, slug: str, side: str, oid: str, st: Dict) -> None:
+        Engine._hs_risk_dirty(self, "fill")
         mk = self.b.m(slug)
         o = mk["orders"][oid]
         new = st["qty"] - D(o.get("filled", "0"))
@@ -7432,6 +7434,7 @@ class Engine:
         No bulk per-market cancel: it would also cancel the owner's manual
         orders in that market. `keep_completions` leaves maker completion
         bids resting (the window's completions-only phase)."""
+        Engine._hs_risk_dirty(self, "cancel_all")
         with self._cancel_all_lock:
             self._cancel_all_own(why, keep_completions, sports_only)
 
@@ -8657,6 +8660,7 @@ class Engine:
 
     def reserve_order(self, slug: str, side: str, px: Any, qty: Any,
                       stage: str) -> str:
+        Engine._hs_risk_dirty(self, "reserve")
         self._res_seq = getattr(self, "_res_seq", 0) + 1
         rid = "res-%d-%d" % (int(time.time() * 1000), self._res_seq)
         while rid in self._reservations():       # never reuse a live id
@@ -8669,9 +8673,11 @@ class Engine:
         return rid
 
     def release_reservation(self, rid: str) -> None:
+        Engine._hs_risk_dirty(self, "release")
         self._reservations().pop(rid, None)
 
     def reservation_uncertain(self, rid: str, exc: BaseException) -> None:
+        Engine._hs_risk_dirty(self, "uncertain")
         r = self._reservations().get(rid)
         if not r:
             return
@@ -8786,6 +8792,7 @@ class Engine:
         hit = getattr(self, "_acct_risk", None)
         if hit and not fresh and now - hit[0] < ACCOUNT_RISK_TTL_S:
             return hit[1]
+        Engine._hs_risk_dirty(self, "account_risk")
         from src import l5_account_risk as AR
         url = (os.getenv(AR.RISK_URL_ENV) or "").strip()
         try:
@@ -9191,6 +9198,7 @@ class Engine:
 
     def place(self, slug: str, side: str, px: D, qty: D, stage: str,
               post_only: bool = True, action: str = "BUY") -> None:
+        Engine._hs_risk_dirty(self, "place")
         # action "SELL": PMUS_EDGE_TAKER's position-reducing exit only. It
         # skips the NEW-EXPOSURE checks (account risk, combined, at-risk,
         # depth, scope, open pace), never the lease, latch, halt, lock or
@@ -20385,6 +20393,17 @@ class Engine:
         except Exception as exc:                          # noqa: BLE001
             log("L5_HYBRID_SHADOW_ERROR", at="watched", err=repr(exc)[:200])
 
+    def _hs_risk_dirty(self, why: str = "") -> None:
+        """RC4: drop the hybrid's cached campaign risk (campaign_unpaired,
+        risk_report capacity) on every event that can move it: a fill, a
+        placement, a cancel, a reservation taken / released / held
+        uncertain, or an account-risk recompute. The TTL alone let an
+        evaluation within PMUS_L5_HYBRID_RISK_TTL_S of such an event read
+        room that had already been spent."""
+        d = self.__dict__
+        d.pop("_hs_risk", None)
+        d["_hs_risk_gen"] = d.get("_hs_risk_gen", 0) + 1
+
     def _hybrid_sizing(self, slug: str, mk: Mapping[str, Any]
                        ) -> Dict[str, Any]:
         """The engine's OWN order sizing and risk caps, read from memory
@@ -20404,7 +20423,16 @@ class Engine:
             {"name": "order_clip", "kind": "qty", "room": rn1_max_clip()}]
         nowm = time.monotonic()
         rc = self.__dict__.get("_hs_risk")
-        if rc is None or nowm - rc["t"] > _HS_RISK_TTL_S:
+        # belt and braces for paths that bypass _hs_risk_dirty (a venue
+        # reconcile writing the book directly): the cache is also keyed on
+        # the reservation count and the account-risk verdict object
+        try:
+            nres = len(self.b.d.get("acct_reservations") or {})
+        except Exception:                                 # noqa: BLE001
+            nres = None
+        fp = (nres, id(self.__dict__.get("_acct_risk")))
+        if rc is None or nowm - rc["t"] > _HS_RISK_TTL_S or \
+                rc.get("fp") != fp:
             tot, cap_, why_ = None, None, None
             try:
                 tot = sum((RN1.unmatched_usd(m_["pos"], m_["cost"])
@@ -20422,7 +20450,7 @@ class Engine:
                 except Exception as exc:                  # noqa: BLE001
                     why_ = "risk_report_error:%s" % type(exc).__name__
             rc = self.__dict__["_hs_risk"] = {
-                "t": nowm, "tot": tot, "cap": cap_, "why": why_}
+                "t": nowm, "tot": tot, "cap": cap_, "why": why_, "fp": fp}
         age = round(nowm - rc["t"], 3)
         try:
             ords = [o for o in (mk.get("orders") or {}).values()

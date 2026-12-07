@@ -412,3 +412,60 @@ def test_rc3_perf_hook_median_below_1ms_with_a_large_book(eng, monkeypatch):
     assert all(c["status"] != "missing" for c in caps.values()), caps
     for x in r:
         assert x["eval_ms"] >= x["eval_engine_ms"]
+
+
+@pytest.mark.parametrize("event", ["place", "cancel", "cancel_all",
+                                   "reserve", "release", "uncertain",
+                                   "account_risk", "fill"])
+def test_rc4_cached_risk_dropped_on_every_risk_event(eng, monkeypatch,
+                                                     event):
+    """RC4: the campaign-risk cache (TTL PMUS_L5_HYBRID_RISK_TTL_S) is
+    dropped by every event that can move it, not only by a fill: the next
+    sizing call recomputes risk_report even inside the TTL."""
+    e, v, got, _ = eng
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", D("3"))
+    calls = [0]
+    real_rr = type(e).risk_report
+
+    def rr(self):
+        calls[0] += 1
+        return real_rr(self)
+    monkeypatch.setattr(type(e), "risk_report", rr)
+    mk = e.b.m(S1)
+    M.Engine._hybrid_sizing(e, S1, mk)
+    M.Engine._hybrid_sizing(e, S1, mk)
+    assert calls[0] == 1                       # cached inside the TTL
+    M.Engine._hs_risk_dirty(e, event)
+    M.Engine._hybrid_sizing(e, S1, mk)
+    assert calls[0] == 2, event
+
+
+def test_rc4_reservation_and_account_risk_paths_invalidate(eng, monkeypatch):
+    """The real entry points (reserve_order, release_reservation) and a
+    reservation written directly (fingerprint) all force a recompute."""
+    e, v, got, _ = eng
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", D("3"))
+    calls = [0]
+    real_rr = type(e).risk_report
+
+    def rr(self):
+        calls[0] += 1
+        return real_rr(self)
+    monkeypatch.setattr(type(e), "risk_report", rr)
+    mk = e.b.m(S1)
+    M.Engine._hybrid_sizing(e, S1, mk)
+    rid = e.reserve_order(S1, "YES", "0.5", "5", "open")
+    M.Engine._hybrid_sizing(e, S1, mk)
+    assert calls[0] == 2
+    e.release_reservation(rid)
+    M.Engine._hybrid_sizing(e, S1, mk)
+    assert calls[0] == 3
+    # a path that bypasses the hooks: reservation written directly
+    e.b.d.setdefault("acct_reservations", {})["x"] = {
+        "slug": S1, "side": "YES", "px": "0.5", "qty": "1"}
+    M.Engine._hybrid_sizing(e, S1, mk)
+    assert calls[0] == 4
+    # a new account-risk verdict object
+    e._acct_risk = (time.monotonic(), {"ok": True})
+    M.Engine._hybrid_sizing(e, S1, mk)
+    assert calls[0] == 5
