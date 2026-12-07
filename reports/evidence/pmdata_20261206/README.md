@@ -9,7 +9,7 @@ None of these windows contain our orders. Every P&L built on this tape is simula
 ## Files
 
 Raw parquet lives locally and is not committed: `data/pmdata/{l2,trades}/{YYYY-MM-DD}/{slug}.parquet` (8.3 MB in total).
-- To re-fetch, run `PMDATA_API_KEY=proxy-injected python3 -I scripts/l5_btc5m_eval/event_data/pmdata_fetch.py --manifest reports/evidence/pmdata_20261206/manifest_btc5m_20261108_14.json --cap 80`.
+- The raw files were LOST (untracked folder, container restart). Do not use the old re-fetch command: it is superseded by the cache-first, quota-bucketed `pmdata_fetch.py`. See `scripts/l5_btc5m_eval/event_data/PMDATA_CACHE.md`.
 - That command costs nothing for files already in the ledger whose sha256 still matches.
 
 Index: `windows.csv`, one row per market-day.
@@ -82,3 +82,37 @@ Every iterator over the downloaded set is `B.pmdata_windows('data/pmdata')`, whi
 | `microprice_ofi_pmdata.json` / `_out.txt` | Microprice and OFI, tested out of sample (train Nov 8–12, test Nov 13–14) |
 | `microprice_ofi_steps.json` | The same tests on our own STEP books (train ≤ Dec 4, test Dec 5) |
 | `hbt_smoke_*` | Synthetic smoke runs: plumbing only |
+
+
+## Re-acquisition plan (2026-12-07, dry run only, NOT executed)
+
+Nothing below was downloaded. Owner decision needed after checking the PMData dashboard quota. The ledger holds 361
+status-200 rows (not 80), so about 239 free downloads may remain, not the estimated 519 (unverified).
+
+- First set (ledger rows 1-81, 40 market-days): **80 counted refetches** to btc5m_hist (the one re-downloaded file
+  belongs to the later Nov 13-14 batch, so none of the first 80 is cached).
+- All lost (180 market-days): 359 counted refetches needed; refused at the btc5m_hist cap of 160.
+- New stratified set: 80 market-days = 160 counted downloads (`reports/evidence/pmdata_cache_20261207/btc5m_hist_candidates.json`).
+
+```
+=== reacq_original80 
+non-planned log lines: 40 ['l2     2026-11-08 cpc-btc-updown-5m-2026-11-08-2235z -> REFETCH_BLOCKED', 'l2     2026-11-09 cpc-btc-updown-5m-2026-11-09-0320z -> REFETCH_BLOCKED']
+{'bucket': 'btc5m_hist', 'dry_run': True, 'refetch_blocked': 40}
+btc5m_hist after: {'cap': 160, 'used': 0, 'left': 160} global_used 0 hist200 361
+=== reacq_original80 --allow-refetch
+non-planned log lines: 0 []
+{'bucket': 'btc5m_hist', 'dry_run': True, 'planned_refetch': 80, 'counted_planned': 80}
+btc5m_hist after: {'cap': 160, 'used': 80, 'left': 80} global_used 80 hist200 361
+=== reacq_all_lost 
+non-planned log lines: 180 ['l2     2026-11-08 cpc-btc-updown-5m-2026-11-08-2235z -> REFETCH_BLOCKED', 'l2     2026-11-09 cpc-btc-updown-5m-2026-11-09-0320z -> REFETCH_BLOCKED']
+{'bucket': 'btc5m_hist', 'dry_run': True, 'refetch_blocked': 180}
+btc5m_hist after: {'cap': 160, 'used': 0, 'left': 160} global_used 0 hist200 361
+=== reacq_all_lost --allow-refetch
+non-planned log lines: 1 ['l2     2026-11-13 cpc-btc-updown-5m-2026-11-13-2105z -> QUOTA_REFUSED:BUCKET_CAP']
+{'bucket': 'btc5m_hist', 'dry_run': True, 'planned_refetch': 160, 'refused': 1, 'stop': 'QUOTA_REFUSED:BUCKET_CAP', 'counted_planned': 160}
+btc5m_hist after: {'cap': 160, 'used': 160, 'left': 0} global_used 160 hist200 361
+=== btc5m_hist_candidates 
+non-planned log lines: 0 []
+{'bucket': 'btc5m_hist', 'dry_run': True, 'planned_new': 160, 'counted_planned': 160}
+btc5m_hist after: {'cap': 160, 'used': 160, 'left': 0} global_used 160 hist200 361
+```

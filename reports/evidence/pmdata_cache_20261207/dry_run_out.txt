@@ -1,0 +1,20 @@
+=== reacq_original80 
+non-planned log lines: 40 ['l2     2026-11-08 cpc-btc-updown-5m-2026-11-08-2235z -> REFETCH_BLOCKED', 'l2     2026-11-09 cpc-btc-updown-5m-2026-11-09-0320z -> REFETCH_BLOCKED']
+{'bucket': 'btc5m_hist', 'dry_run': True, 'refetch_blocked': 40}
+btc5m_hist after: {'cap': 160, 'used': 0, 'left': 160} global_used 0 hist200 361
+=== reacq_original80 --allow-refetch
+non-planned log lines: 0 []
+{'bucket': 'btc5m_hist', 'dry_run': True, 'planned_refetch': 80, 'counted_planned': 80}
+btc5m_hist after: {'cap': 160, 'used': 80, 'left': 80} global_used 80 hist200 361
+=== reacq_all_lost 
+non-planned log lines: 180 ['l2     2026-11-08 cpc-btc-updown-5m-2026-11-08-2235z -> REFETCH_BLOCKED', 'l2     2026-11-09 cpc-btc-updown-5m-2026-11-09-0320z -> REFETCH_BLOCKED']
+{'bucket': 'btc5m_hist', 'dry_run': True, 'refetch_blocked': 180}
+btc5m_hist after: {'cap': 160, 'used': 0, 'left': 160} global_used 0 hist200 361
+=== reacq_all_lost --allow-refetch
+non-planned log lines: 1 ['l2     2026-11-13 cpc-btc-updown-5m-2026-11-13-2105z -> QUOTA_REFUSED:BUCKET_CAP']
+{'bucket': 'btc5m_hist', 'dry_run': True, 'planned_refetch': 160, 'refused': 1, 'stop': 'QUOTA_REFUSED:BUCKET_CAP', 'counted_planned': 160}
+btc5m_hist after: {'cap': 160, 'used': 160, 'left': 0} global_used 160 hist200 361
+=== btc5m_hist_candidates 
+non-planned log lines: 0 []
+{'bucket': 'btc5m_hist', 'dry_run': True, 'planned_new': 160, 'counted_planned': 160}
+btc5m_hist after: {'cap': 160, 'used': 160, 'left': 0} global_used 160 hist200 361

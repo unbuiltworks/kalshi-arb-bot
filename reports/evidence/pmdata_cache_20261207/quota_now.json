@@ -1,0 +1,29 @@
+{
+ "epoch_utc": "2026-12-07T04:58:00+00:00",
+ "global_cap": 519,
+ "global_used": 0,
+ "global_left": 519,
+ "buckets": {
+  "own_live_overlay": {
+   "cap": 300,
+   "used": 0,
+   "left": 300
+  },
+  "btc5m_hist": {
+   "cap": 160,
+   "used": 0,
+   "left": 160
+  },
+  "sports_other": {
+   "cap": 40,
+   "used": 0,
+   "left": 40
+  },
+  "reserve": {
+   "cap": 19,
+   "used": 0,
+   "left": 19
+  }
+ },
+ "historical_200_rows": 361
+}

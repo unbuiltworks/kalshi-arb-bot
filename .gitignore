@@ -25,3 +25,6 @@ data/policy_d_port/tape_*.jsonl
 
 # PMData raw parquet (pmdata_fetch.py): licensed raw files stay local; derived summaries live in reports/evidence/pmdata_*/
 data/pmdata/
+
+# PMData content-addressed cache working copy (its own sparse clone of branch data/pmdata-raw)
+data/pmdata-cache/
