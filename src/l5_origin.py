@@ -58,6 +58,9 @@ STRATEGY_SERIES = {r.strategy: r.prefix for r in _REG.REGISTRY}
 #: l5_btc5m_execution is pinned to importing only the controller, the
 #: authorization claim and this module.
 STRATEGY_HORIZON_S = {r.strategy: r.horizon_s for r in _REG.REGISTRY}
+#: strategies whose series is a commodity (Chainlink-settled) row
+COMMODITY_STRATEGIES = frozenset(r.strategy for r in _REG.REGISTRY
+                                 if r.asset_class == "commodity")
 
 #: cost-basis kinds, strongest first. Only the first is a measured cost.
 BASIS_AUTHENTICATED = "AUTHENTICATED_FILLS"

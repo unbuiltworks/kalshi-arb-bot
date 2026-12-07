@@ -12,10 +12,11 @@ runner, btc15m in the auth book), so an unset variable is the old
 behaviour. An unknown name RAISES: a typo must never fall back to BTC.
 
 WHAT A ROW IS NOT. A row is not a permission. The commodity rows carry
-`rewards_verified=False`, `maker_rebate=0`, a provisional taker theta, and
-a reference whose settlement equivalence is NOT verified; the reference
-factory below therefore returns a fail-closed provider for them (no
-probability => no trading). See `CommoditySpotReference`.
+`rewards_verified=False`, `maker_rebate=0` and a provisional taker theta.
+Their reference (venue 1 s series, first fresh print at/after each
+boundary) WAS verified against 273+273 settled windows on 2026-12-07 (see
+`l5_commodity_reference`); trading is still blocked by the zero campaign
+caps in `l5_campaign_approval`.
 
 VENUE FACTS (public gateway, read-only, checked 2026-12-06):
   * BTC   cpc-btc-updown-{5m,15m}-YYYY-MM-DD-HHMMz, index BRTI (60 s avg).
@@ -201,64 +202,17 @@ def settles_up(spec: AssetSpec, open_px: Any, close_px: Any) -> Optional[bool]:
 
 
 # ---------------------------------------------------------------- reference
-class CommoditySpotReference:
-    """Reference provider for Chainlink-settled commodity series.
-
-    Same surface the runner uses on `l5_btc_reference.Reference`
-    (start/stop/want/poll_once/series/strike/estimate), but `estimate` is
-    FAIL-CLOSED: it never returns a probability.
-
-    Why. The venue does publish a 1-second commodity series
-    (`/v1/asset-prices/history?assets=commodity:gold`, tickCount 1, and an
-    `assetPriceTerms.priceToBeat`), but nothing has yet shown that series
-    equals the Chainlink data-stream value the market settles on, and the
-    BTC probability model assumes a 60-second averaged index. No public
-    Chainlink Data Streams endpoint is reachable without credentials. Until
-    settlement equivalence is verified against settled windows, "reference
-    unavailable" is the only honest answer, and it means no trading.
-    """
-
-    REASON = "COMMODITY_REFERENCE_NOT_VERIFIED_FOR_SETTLEMENT"
-
-    def __init__(self, spec: AssetSpec, **_: Any) -> None:
-        if spec.reference_kind != "chainlink_stream":
-            raise ValueError("not a chainlink spec: %r" % spec.key)
-        self.spec = spec
-        self.asset = spec.asset
-        self.index_symbol = spec.reference_feed
-        self.window_s = float(spec.window_s)
-        self.stats: Dict[str, int] = {}
-
-    def start(self) -> None:
-        return None
-
-    def stop(self) -> None:
-        return None
-
-    def want(self, slug: str, window_start: float) -> None:
-        return None
-
-    def poll_once(self) -> None:
-        return None
-
-    def series(self) -> list:
-        return []
-
-    def strike(self, slug: str) -> Optional[Dict[str, Any]]:
-        return None
-
-    def estimate(self, slug: str, window_start: float,
-                 now: Optional[float] = None) -> Dict[str, Any]:
-        return {"ok": False, "p_up": None, "decision_t": now,
-                "reason": self.REASON, "slug": str(slug),
-                "reference_feed": self.spec.reference_feed}
+#: The commodity reference lives in its own module (venue 1 s series,
+#: first fresh print at/after each boundary -- verified 546/546 exact
+#: against settled windows; see that module's docstring).
+from src.l5_commodity_reference import CommoditySpotReference  # noqa: E402
 
 
 def make_reference(spec: AssetSpec,
                    btc_factory: Optional[Callable[..., Any]] = None) -> Any:
     """The reference for `spec`. BTC rows build the existing BRTI feed with
-    exactly the arguments the runner used; commodity rows get the
-    fail-closed provider."""
+    exactly the arguments the runner used; commodity rows get the venue
+    1 s spot reference (CommoditySpotReference)."""
     if spec.reference_kind == "venue_rti_avg60":
         if btc_factory is None:
             from src import l5_btc_reference as REF

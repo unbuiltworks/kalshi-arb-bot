@@ -17,6 +17,7 @@ RUN pip install --no-cache-dir "websockets>=12" "cryptography>=42" "requests>=2"
 
 COPY src/__init__.py src/__init__.py
 COPY src/l5_asset_spec.py src/l5_asset_spec.py
+COPY src/l5_commodity_reference.py src/l5_commodity_reference.py
 COPY src/l5_btc_reference.py src/l5_btc_reference.py
 COPY src/pmus_ws_evidence_recorder.py src/pmus_ws_evidence_recorder.py
 COPY src/pmus_q1_executor.py src/pmus_q1_executor.py

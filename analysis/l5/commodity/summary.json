@@ -1,0 +1,115 @@
+{
+ "assets": {
+  "gold": {
+   "listed": 274,
+   "outcome_vs_close_ge_open": 273,
+   "rules": {
+    "atbefore": {
+     "both_exact": 263,
+     "close_exact": 268,
+     "direction_match": 273,
+     "max_abs_err": "0.40",
+     "median_abs_err": 0.0,
+     "n": 273,
+     "open_exact": 268
+    },
+    "exact": {
+     "both_exact": 263,
+     "close_exact": 268,
+     "direction_match": 273,
+     "max_abs_err": "0.40",
+     "median_abs_err": 0.0,
+     "n": 273,
+     "open_exact": 268
+    },
+    "first_fresh": {
+     "both_exact": 273,
+     "close_exact": 273,
+     "direction_match": 273,
+     "max_abs_err": "0",
+     "median_abs_err": 0.0,
+     "n": 273,
+     "open_exact": 273
+    },
+    "nearest": {
+     "both_exact": 263,
+     "close_exact": 268,
+     "direction_match": 273,
+     "max_abs_err": "0.40",
+     "median_abs_err": 0.0,
+     "n": 273,
+     "open_exact": 268
+    },
+    "prev": {
+     "both_exact": 2,
+     "close_exact": 28,
+     "direction_match": 270,
+     "max_abs_err": "0.93",
+     "median_abs_err": 0.05,
+     "n": 273,
+     "open_exact": 25
+    }
+   },
+   "settled": 273,
+   "ties": 1
+  },
+  "silver": {
+   "listed": 274,
+   "outcome_vs_close_ge_open": 273,
+   "rules": {
+    "atbefore": {
+     "both_exact": 265,
+     "close_exact": 269,
+     "direction_match": 273,
+     "max_abs_err": "0.016",
+     "median_abs_err": 0.0,
+     "n": 273,
+     "open_exact": 269
+    },
+    "exact": {
+     "both_exact": 265,
+     "close_exact": 269,
+     "direction_match": 273,
+     "max_abs_err": "0.016",
+     "median_abs_err": 0.0,
+     "n": 273,
+     "open_exact": 269
+    },
+    "first_fresh": {
+     "both_exact": 273,
+     "close_exact": 273,
+     "direction_match": 273,
+     "max_abs_err": "0",
+     "median_abs_err": 0.0,
+     "n": 273,
+     "open_exact": 273
+    },
+    "nearest": {
+     "both_exact": 265,
+     "close_exact": 269,
+     "direction_match": 273,
+     "max_abs_err": "0.016",
+     "median_abs_err": 0.0,
+     "n": 273,
+     "open_exact": 269
+    },
+    "prev": {
+     "both_exact": 28,
+     "close_exact": 76,
+     "direction_match": 272,
+     "max_abs_err": "0.024",
+     "median_abs_err": 0.001,
+     "n": 273,
+     "open_exact": 74
+    }
+   },
+   "settled": 273,
+   "ties": 0
+  }
+ },
+ "generated_utc": "2026-12-07T00:52:36.671274+00:00",
+ "range": [
+  1796171400,
+  1796604300
+ ]
+}

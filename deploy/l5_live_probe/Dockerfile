@@ -28,6 +28,9 @@ RUN pip install --no-cache-dir "websockets>=12" "cryptography>=42"
 
 COPY src/__init__.py src/__init__.py
 COPY src/l5_asset_spec.py src/l5_asset_spec.py
+COPY src/l5_commodity_reference.py src/l5_commodity_reference.py
+# the commodity reference lazily loads the strike parser from here
+COPY src/l5_btc_reference.py src/l5_btc_reference.py
 # signing and fees
 COPY src/pmus_auth.py src/pmus_auth.py
 COPY src/pmus_fees.py src/pmus_fees.py

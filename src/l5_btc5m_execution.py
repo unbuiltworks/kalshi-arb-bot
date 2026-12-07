@@ -110,6 +110,12 @@ def _strategy() -> str:
         raise ValueError(
             "%s=%r is not a registered strategy; known: %s"
             % (STRATEGY_ENV, want, sorted(ORIGIN.STRATEGY_SERIES)))
+    #: THE ONE EXCEPTION: a 900 s COMMODITY series (gold/silver 15m) may
+    #: run on this executor, because no other lane trades it, so it cannot
+    #: write into another lane's series. BTC15M stays refused.
+    if ORIGIN.STRATEGY_HORIZON_S.get(want) == 900.0 and \
+            want in ORIGIN.COMMODITY_STRATEGIES:
+        return want
     if ORIGIN.STRATEGY_HORIZON_S.get(want) != 300.0:
         raise ValueError(
             "%s=%r is a %ss series; this executor is the FIVE-MINUTE one "
@@ -121,6 +127,9 @@ def _strategy() -> str:
 STRATEGY = _strategy()
 COID_PREFIX = ORIGIN.STRATEGY_COID_PREFIX[STRATEGY]
 MARKET_PREFIX = ORIGIN.STRATEGY_SERIES[STRATEGY]
+#: the selected series' window length: 300 for every 5-minute strategy
+#: (unchanged), 900 for a commodity 15m strategy
+HORIZON_S = float(ORIGIN.STRATEGY_HORIZON_S[STRATEGY])
 LIVE_ENV = "L5_BTC5M_LIVE"
 ARM_TOKEN = "ARMED_BY_OWNER"
 MARKET_ENV = "L5_BTC5M_MARKET"
@@ -2185,7 +2194,12 @@ class Btc5mExecutor:
         self._ev_waiver_fn = ev_waiver_fn
         self.transport = transport
         self.ledger_path = str(ledger_path)
-        self.params = params if params is not None else C.Params()
+        if params is None:
+            #: a 300 s strategy builds exactly the historical default; only
+            #: a longer series overrides the controller's window length
+            params = C.Params() if HORIZON_S == 300.0 \
+                else C.Params(window_s=HORIZON_S)
+        self.params = params
         self._step_ceiling: Optional[Decimal] = None
         self._now_fn = now_fn or (lambda: dt.datetime.now(dt.timezone.utc))
         self.max_live_orders = int(max_live_orders)

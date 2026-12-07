@@ -169,7 +169,8 @@ def test_the_allowed_series_is_a_code_constant_not_a_document_field(clock,
     # on 2026-11-11; a document still cannot name a series the code lacks.
     assert CA.ALLOWED_SERIES == (
         SERIES, "cpc-btc-updown-5m-", "cpceth-eth-updown-5m-",
-        "cpcsol-sol-updown-5m-", "cpcxrp-xrp-updown-5m-")
+        "cpcsol-sol-updown-5m-", "cpcxrp-xrp-updown-5m-",
+        "cpausp-gold-updown-15m-", "cpagsp-silver-updown-15m-")
 
 
 # ======================================================= fail closed, always
@@ -266,3 +267,16 @@ def test_the_window_generator_emits_a_document_that_actually_approves(
     assert d["ok"] is True, (d, doc, slug)
     assert d["scope"]["max_windows"] == 1
     assert all(v is False for v in d["scope"]["clamped"].values())
+
+
+@pytest.mark.parametrize("prefix", ["cpausp-gold-updown-15m-",
+                                    "cpagsp-silver-updown-15m-"])
+def test_a_commodity_series_has_no_grant(clock, monkeypatch, prefix):
+    """Gold/silver 15m are registered with ZERO caps: a well-formed
+    document naming one is refused, never approved for nothing."""
+    start, slug = window(clock)
+    slug = prefix + slug[len(SERIES):]
+    out = decide(doc_for(start, clock, series=prefix), slug, clock,
+                 monkeypatch)
+    assert out["ok"] is False
+    assert "series_has_no_grant" in json.dumps(out), out

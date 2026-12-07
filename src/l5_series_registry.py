@@ -64,6 +64,12 @@ class Series(NamedTuple):
     #: average of this index, sampled at the window boundaries -- and
     #: that was checked per asset rather than assumed from BTC.
     index_symbol: str
+    #: "crypto" (the venue RTI index rows) or "commodity" (Chainlink
+    #: data-stream rows: gold/silver). Defaulted so every existing 6-field
+    #: construction is unchanged. A commodity row is the ONLY kind allowed
+    #: an empty index symbol, because the venue itself publishes
+    #: `assetPriceTerms.indexSymbol == ""` for gold and silver.
+    asset_class: str = "crypto"
 
     @property
     def slug_re(self) -> "re.Pattern[str]":
@@ -109,7 +115,22 @@ REGISTRY: Tuple[Series, ...] = (
            "SOLUSD_RTI"),
     Series("cpcxrp-xrp-updown-5m-", "xrp", 300.0, "XRP5M", "x5m-",
            "XRPUSD_RTI"),
+    #: COMMODITY 15-MINUTE SERIES (Chainlink XAU/USD, XAG/USD). Venue facts
+    #: checked 2026-12-07 against 273 settled windows each: see
+    #: analysis/l5/commodity/. The prefixes are irregular again ("cpausp",
+    #: "cpagsp", not "cpc..."), and the venue's indexSymbol is EMPTY.
+    #: Recognisable, attributable, and given ZERO campaign caps in
+    #: l5_campaign_approval: a row is never a permission.
+    Series("cpausp-gold-updown-15m-", "gold", 900.0, "GOLD15M", "g15-",
+           "", "commodity"),
+    Series("cpagsp-silver-updown-15m-", "silver", 900.0, "SILVER15M",
+           "a15-", "", "commodity"),
 )
+
+#: the namespaces a series prefix may carry: the crypto "cpc<ticker>" shape,
+#: and the two commodity namespaces the venue actually uses. Listed, not
+#: patterned: a guessed commodity namespace must not pass.
+_COMMODITY_NAMESPACES = ("cpausp", "cpagsp")
 
 def _check(rows: Tuple[Series, ...]) -> None:
     """Refuse at import on the two confusions that would be dangerous."""
@@ -125,8 +146,15 @@ def _check(rows: Tuple[Series, ...]) -> None:
     if len(set(strats)) != len(strats):
         raise ValueError("duplicate strategy id in REGISTRY")
     for r in rows:
-        if not re.match(r"^cpc[a-z0-9]{0,6}-[a-z0-9]{2,10}-updown-\d{1,3}m-$",
-                        r.prefix):
+        ns_ok = re.match(r"^cpc[a-z0-9]{0,6}-[a-z0-9]{2,10}-updown-\d{1,3}m-$",
+                         r.prefix)
+        if r.asset_class == "commodity":
+            ns_ok = (r.prefix.split("-", 1)[0] in _COMMODITY_NAMESPACES and
+                     re.match(r"^[a-z]{6}-[a-z0-9]{2,10}-updown-\d{1,3}m-$",
+                              r.prefix))
+        elif r.asset_class != "crypto":
+            raise ValueError("unknown asset class %r" % (r.asset_class,))
+        if not ns_ok:
             raise ValueError("series prefix not in the venue's shape: %r"
                              % (r.prefix,))
         if r.horizon_s <= 0:
@@ -135,7 +163,9 @@ def _check(rows: Tuple[Series, ...]) -> None:
         #: engine cannot tell whether the strike it fetched belongs to
         #: the series it asked about, which is the check that caught
         #: ETH/SOL/XRP as UNEXPECTED_INDEX rather than mispricing them.
-        if not re.match(r"^[A-Z][A-Z0-9_]{2,19}$", r.index_symbol or ""):
+        if r.asset_class == "commodity" and r.index_symbol == "":
+            pass
+        elif not re.match(r"^[A-Z][A-Z0-9_]{2,19}$", r.index_symbol or ""):
             raise ValueError("series index symbol not in the venue's "
                              "shape: %r" % (r.index_symbol,))
     #: TWO ASSETS MAY SHARE AN INDEX (btc 5m and 15m both read BRTI), but
@@ -167,7 +197,9 @@ def for_slug(slug: str) -> Optional[Series]:
     return None
 
 
-def prefixes(horizon_s: Optional[float] = None) -> Tuple[str, ...]:
-    """Every series prefix, or only those of one horizon."""
+def prefixes(horizon_s: Optional[float] = None,
+             asset_class: Optional[str] = None) -> Tuple[str, ...]:
+    """Every series prefix, or only those of one horizon / asset class."""
     return tuple(r.prefix for r in REGISTRY
-                 if horizon_s is None or r.horizon_s == horizon_s)
+                 if (horizon_s is None or r.horizon_s == horizon_s)
+                 and (asset_class is None or r.asset_class == asset_class))

@@ -99,6 +99,13 @@ SERIES_WINDOW_S = {r.prefix: r.horizon_s for r in _REG.REGISTRY}
 #: that is the one place in this file where it does.
 SERIES_MAX_TOTAL_EXPOSURE_USD = {
     s: D("5") for s in _REG.prefixes(300.0)}
+#: COMMODITY SERIES ARE GRANTED NOTHING. Zero exposure, zero windows, zero
+#: daily loss, so any approval naming gold/silver 15m is refused
+#: (`series_has_no_grant`) until the owner replaces these zeros in code.
+#: An explicit zero, not an absent row: absent would inherit the GENERAL
+#: ceilings, which is the fail-open direction described above.
+COMMODITY_SERIES = _REG.prefixes(asset_class="commodity")
+SERIES_MAX_TOTAL_EXPOSURE_USD.update({s: D("0") for s in COMMODITY_SERIES})
 #: Daily loss is deliberately NOT granted to the new three. BTC5m has an
 #: owner-approved $11; they inherit the general $5, which is tighter.
 #: PER-SERIES WINDOW COUNT. Unlike SERIES_MAX_TOTAL_EXPOSURE_USD above,
@@ -125,6 +132,7 @@ SERIES_MAX_TOTAL_EXPOSURE_USD = {
 #:
 #: BTC15m IS DELIBERATELY ABSENT and keeps MAX_WINDOWS = 8.
 SERIES_MAX_WINDOWS = {BTC5M_SERIES: 48}
+SERIES_MAX_WINDOWS.update({s: 0 for s in COMMODITY_SERIES})
 
 #: PER-SERIES DAILY LOSS CAP. The SECOND per-series value that is LOOSER
 #: than the general ceiling, so, like SERIES_MAX_WINDOWS above, the
@@ -158,6 +166,7 @@ SERIES_MAX_WINDOWS = {BTC5M_SERIES: 48}
 #: BTC15m IS DELIBERATELY ABSENT and keeps the general $5. A series with no
 #: entry here gets MAX_DAILY_LOSS_USD, never a per-series value.
 SERIES_MAX_DAILY_LOSS_USD = {BTC5M_SERIES: D("11")}
+SERIES_MAX_DAILY_LOSS_USD.update({s: D("0") for s in COMMODITY_SERIES})
 
 
 def max_daily_loss_for(series: Any) -> D:
@@ -386,6 +395,10 @@ class ApprovalGate:
                           series, MAX_TOTAL_EXPOSURE_USD))
         eff_loss = min(want_loss, max_daily_loss_for(series))
         eff_expires = min(expires, issued + dt.timedelta(seconds=MAX_CAMPAIGN_S))
+        #: a series whose code-held grant is zero (the commodity rows) is
+        #: refused outright rather than approved for nothing
+        if eff_w <= 0 or eff_exp <= 0 or eff_loss <= 0:
+            return no("series_has_no_grant", series=series)
         if (eff_expires - now).total_seconds() <= 0:
             return no("approval_campaign_ceiling_expired")
 

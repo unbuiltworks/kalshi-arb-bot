@@ -276,6 +276,44 @@ class TestTheExecutorsStrategyIsConfigurable:
         with pytest.raises(ValueError, match="FIVE-MINUTE"):
             self._reload(monkeypatch, "BTC15M")
 
+    @pytest.mark.parametrize("strategy,coid,prefix", [
+        ("GOLD15M", "g15-", "cpausp-gold-updown-15m-"),
+        ("SILVER15M", "a15-", "cpagsp-silver-updown-15m-"),
+    ])
+    def test_a_commodity_15m_series_runs_at_900s(
+            self, monkeypatch, strategy, coid, prefix):
+        """The one 900 s exception: commodity rows, which no other lane
+        trades. The controller's window follows the series."""
+        X = self._reload(monkeypatch, strategy)
+        try:
+            assert (X.STRATEGY, X.COID_PREFIX, X.MARKET_PREFIX) == (
+                strategy, coid, prefix)
+            assert X.HORIZON_S == 900.0
+            ex = X.Btc5mExecutor(None, "/nonexistent/ledger.json")
+            assert ex.params.window_s == 900.0
+        finally:
+            self._reload(monkeypatch, None)
+
+    def test_btc5m_default_params_are_the_historical_default(
+            self, monkeypatch):
+        X = self._reload(monkeypatch, None)
+        from src import l5_btc5m_controller as C
+        assert X.HORIZON_S == 300.0
+        ex = X.Btc5mExecutor(None, "/nonexistent/ledger.json")
+        assert vars(ex.params) == vars(C.Params())
+
+    def test_the_authorization_lane_follows_the_row(self, monkeypatch):
+        from src import l5_live_authorization as AU
+        monkeypatch.delenv("L5_5M_STRATEGY", raising=False)
+        assert AU.lane_window_s() == 300.0
+        assert AU.lane_series() == "cpc-btc-updown-5m-"
+        monkeypatch.setenv("L5_5M_STRATEGY", "GOLD15M")
+        assert AU.lane_window_s() == 900.0
+        assert AU.lane_series() == "cpausp-gold-updown-15m-"
+        assert AU.lane_coid_re().match("g15-" + "0" * 24)
+        monkeypatch.setenv("L5_5M_STRATEGY", "BTC15M")
+        assert AU.lane_series() is None
+
     def test_the_runner_follows_the_executor(self, monkeypatch):
         """The runner must not keep its own idea of the series. It had two
         hardcoded series="BTC5M" literals; both now read X.STRATEGY."""
@@ -309,7 +347,9 @@ class TestEveryRowCarriesTheVenuesIndexSymbol:
         got = {r.strategy: r.index_symbol for r in R.REGISTRY}
         assert got == {"BTC15M": "BRTI", "BTC5M": "BRTI",
                        "ETH5M": "ETHUSD_RTI", "SOL5M": "SOLUSD_RTI",
-                       "XRP5M": "XRPUSD_RTI"}
+                       "XRP5M": "XRPUSD_RTI",
+                       # the venue publishes an EMPTY indexSymbol for these
+                       "GOLD15M": "", "SILVER15M": ""}
 
     def test_it_is_not_derivable_from_the_asset(self):
         """BTC is BRTI while the others are <TICKER>USD_RTI, so the table
@@ -344,3 +384,51 @@ class TestEveryRowCarriesTheVenuesIndexSymbol:
         ok = R.Series("cpc-btc-updown-30m-", "btc", 1800.0, "BTC30M",
                       "b30-", "BRTI")
         R._check(R.REGISTRY + (ok,))
+
+
+class TestCommodityRows:
+    """Gold/silver 15m: recognisable and attributable, granted nothing."""
+
+    def test_rows(self):
+        g, s = R.BY_STRATEGY["GOLD15M"], R.BY_STRATEGY["SILVER15M"]
+        assert g.prefix == "cpausp-gold-updown-15m-" and g.horizon_s == 900.0
+        assert s.prefix == "cpagsp-silver-updown-15m-" and s.horizon_s == 900.0
+        assert (g.coid_prefix, s.coid_prefix) == ("g15-", "a15-")
+        assert g.asset_class == s.asset_class == "commodity"
+        assert R.for_slug("cpausp-gold-updown-15m-2026-12-04-1500z") is g
+        assert R.for_slug("cpagsp-silver-updown-15m-2026-12-04-1500z") is s
+        assert g.venue_marker == "gold-updown-15m"
+
+    def test_btc_15m_prefixes_unchanged_by_class_filter(self):
+        assert R.prefixes(300.0) == R.prefixes(300.0, "crypto")
+        assert R.prefixes(asset_class="commodity") == (
+            "cpausp-gold-updown-15m-", "cpagsp-silver-updown-15m-")
+
+    def test_only_listed_commodity_namespaces_pass(self):
+        bad = R.BY_STRATEGY["GOLD15M"]._replace(
+            prefix="cpxxxx-gold-updown-15m-", strategy="X", coid_prefix="z-",
+            asset="zinc")
+        with pytest.raises(ValueError, match="venue's shape"):
+            R._check(R.REGISTRY + (bad,))
+
+    def test_empty_index_only_for_commodity(self):
+        bad = R.BY_STRATEGY["ETH5M"]._replace(
+            prefix="cpcdoge-doge-updown-5m-", strategy="D", coid_prefix="d-",
+            asset="doge", index_symbol="")
+        with pytest.raises(ValueError, match="index symbol"):
+            R._check(R.REGISTRY + (bad,))
+
+    def test_origin_attributes_them(self):
+        from src import l5_origin as O
+        assert O.origin_of_coid("g15-abc") == "GOLD15M"
+        assert O.origin_of_coid("a15-abc") == "SILVER15M"
+        assert O.strategy_of_market(
+            "cpagsp-silver-updown-15m-2026-12-04-1500z") == "SILVER15M"
+
+    def test_campaign_caps_are_zero(self):
+        from decimal import Decimal
+        from src import l5_campaign_approval as CA
+        for p in R.prefixes(asset_class="commodity"):
+            assert CA.SERIES_MAX_TOTAL_EXPOSURE_USD[p] == Decimal("0")
+            assert CA.max_windows_for(p) == 0
+            assert CA.max_daily_loss_for(p) == Decimal("0")

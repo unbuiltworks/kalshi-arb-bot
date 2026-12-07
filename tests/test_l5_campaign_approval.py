@@ -200,7 +200,8 @@ def test_the_ceilings_are_the_authorized_envelope():
     #: grants nothing without a signed campaign and an armed service.
     assert CA.ALLOWED_SERIES == ("cpc-btc-updown-15m-", "cpc-btc-updown-5m-",
      "cpceth-eth-updown-5m-", "cpcsol-sol-updown-5m-",
-     "cpcxrp-xrp-updown-5m-")
+     "cpcxrp-xrp-updown-5m-", "cpausp-gold-updown-15m-",
+     "cpagsp-silver-updown-15m-")
     #: and each of the three carries the SAME $5 exposure ceiling as
     #: BTC5m. That row is required, not optional: with no entry a series
     #: inherits the general $20, four times the approved figure.
@@ -210,4 +211,7 @@ def test_the_ceilings_are_the_authorized_envelope():
         assert _s not in CA.SERIES_MAX_DAILY_LOSS_USD   # inherits tighter $5
     assert CA.SERIES_MAX_TOTAL_EXPOSURE_USD == {
         "cpc-btc-updown-5m-": D("5"), "cpceth-eth-updown-5m-": D("5"),
-        "cpcsol-sol-updown-5m-": D("5"), "cpcxrp-xrp-updown-5m-": D("5")}
+        "cpcsol-sol-updown-5m-": D("5"), "cpcxrp-xrp-updown-5m-": D("5"),
+        # commodity rows: an explicit ZERO grant, never the general $20
+        "cpausp-gold-updown-15m-": D("0"),
+        "cpagsp-silver-updown-15m-": D("0")}

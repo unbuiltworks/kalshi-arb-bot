@@ -3232,7 +3232,7 @@ class Session:
                             "source": est.get("source"),
                             #: the two probabilities, side by side
                             "p_up": p_up,
-                            "p_up_corrected": REF_P.corrected_p_up(est),
+                            "p_up_corrected": (None if est.get("source") == "VENUE_COMMODITY_1S_FIRST_FRESH" else REF_P.corrected_p_up(est)),
                             "sd": est.get("sd"),
                             "sigma_used": est.get("sigma_used"),
                             #: executable prices and the depth behind them
@@ -3652,6 +3652,14 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     #: reporting p_up null with UNEXPECTED_INDEX purely because this
     #: construction could only ever ask for Bitcoin's.
     _row = REG.BY_STRATEGY[X.STRATEGY]
+    #: A COMMODITY STRATEGY NEEDS ITS SPEC NAMED. Without L5_ASSET_SPEC the
+    #: window length would default to btc5m's 300 s while trading a 900 s
+    #: series, and the BRTI feed would be asked for a commodity index.
+    if getattr(_row, "asset_class", "crypto") == "commodity" and \
+            not ASPEC.is_explicit():
+        raise SystemExit(
+            "strategy %s is a commodity series: set L5_ASSET_SPEC to its "
+            "spec (refusing to default to btc5m)" % X.STRATEGY)
     if ASPEC.is_explicit():
         #: AN EXPLICIT ASSET SPEC MUST AGREE WITH THE STRATEGY'S SERIES. The
         #: strategy (L5_5M_STRATEGY) owns the prefix/coid/origin; a spec for

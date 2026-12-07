@@ -2021,9 +2021,22 @@ def _lane_row():
         if isinstance(exc, (KeyboardInterrupt, SystemExit)):
             raise
         return None
-    if row is None or float(getattr(row, "horizon_s", 0)) != BTC5M_WINDOW_S:
+    if row is None:
+        return None
+    h = float(getattr(row, "horizon_s", 0))
+    #: 300 s rows as before; a 900 s row only when it is a COMMODITY row
+    #: (no other lane trades those series). BTC15M stays unresolvable here.
+    if h != BTC5M_WINDOW_S and not (
+            h == 900.0 and getattr(row, "asset_class", "") == "commodity"):
         return None
     return row
+
+
+def lane_window_s() -> float:
+    """This lane's window length: 300 for every 5-minute row (unchanged),
+    900 for a commodity 15m row."""
+    row = _lane_row()
+    return BTC5M_WINDOW_S if row is None else float(row.horizon_s)
 
 
 def lane_series() -> Optional[str]:
@@ -2161,9 +2174,10 @@ def btc5m_authorization(market: Any, *,
     age = (now - ws).total_seconds()
     if age < 0:
         return no("BTC5M_WINDOW_NOT_OPEN", opens_in_s=round(-age, 1))
-    if age >= BTC5M_WINDOW_S:
+    _win_s = lane_window_s()
+    if age >= _win_s:
         return no("BTC5M_WINDOW_CLOSED", closed_for_s=round(
-            age - BTC5M_WINDOW_S, 1))
+            age - _win_s, 1))
     # 6. a named experiment and a configured total
     if not experiment_id():
         return no("BTC5M_CLAIM_NO_EXPERIMENT", env=EXPERIMENT_ENV)
@@ -2180,7 +2194,7 @@ def btc5m_authorization(market: Any, *,
             "document_sha256": verdict.get("document_sha256"),
             "window_start_utc": ws.isoformat(),
             "window_end_utc": (ws + dt.timedelta(
-                seconds=BTC5M_WINDOW_S)).isoformat()}
+                seconds=_win_s)).isoformat()}
 
 
 def claim_btc5m_submission(market: str, client_order_id: str,
