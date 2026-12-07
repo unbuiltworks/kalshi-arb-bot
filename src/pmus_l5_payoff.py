@@ -82,6 +82,8 @@ LABEL = ("payoff under each settlement outcome from the book's own pos / "
 
 
 def _d(v: Any, default: Any = ZERO) -> D:
+    if v.__class__ is D and v.is_finite():
+        return v                     # hot path: already a finite Decimal
     try:
         if v is None or isinstance(v, bool):
             return D(str(default))

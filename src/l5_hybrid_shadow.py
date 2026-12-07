@@ -51,6 +51,8 @@ FORCED_CAUSES = frozenset({"fill", "decision"})
 
 
 def _d(v: Any, default: Any = None) -> Optional[D]:
+    if v.__class__ is D:
+        return v                     # hot path: already a Decimal
     if v is None:
         return None if default is None else D(str(default))
     try:
@@ -523,6 +525,12 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
             rej = "worst_case_below_hold"
         a["admissible"] = rej is None
         a["rejection"] = rej
+    if pre_missing:
+        # RC3: an entry skipped for "no_book" because the book INPUT is
+        # missing is a missing input, not an economic hold
+        for s_ in skipped:
+            if s_.get("rejection") == "no_book":
+                s_["rejection"] = "missing_input:%s" % pre_missing[0]
     adm = [a for a in alts if a["admissible"]]
 
     def key(a):
@@ -594,7 +602,9 @@ def evaluate_market(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
                     bbo_age_s: Optional[float] = None,
                     market_status: Optional[str] = "open",
                     game_state: Any = None,
-                    reward_state: Optional[str] = None
+                    reward_state: Optional[str] = None,
+                    depth_why: Optional[str] = None,
+                    bbo_why: Optional[str] = None
                     ) -> Dict[str, Any]:
     """THE one input path for the live hook and the tape replay: the
     market's memory as the live loop holds it (top-of-book bbo, top depth,
@@ -635,12 +645,14 @@ def evaluate_market(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
     avg = {s_: (str(_d(cost.get(s_), 0) / _d(pos.get(s_)))
                 if _d(pos.get(s_), 0) > 0 else None) for s_ in PO.SIDES}
     inputs = {
-        "bid": _typed(bid, "no_bbo"), "ask": _typed(ask, "no_bbo"),
+        "bid": _typed(bid, bbo_why or "no_bbo"),
+        "ask": _typed(ask, bbo_why or "no_bbo"),
         "bbo_age_s": _typed(bbo_age_s, "source_has_no_timestamp"),
-        "depth_bid_qty": _typed(bq, "no_depth_source"),
-        "depth_ask_qty": _typed(aq, "no_depth_source"),
+        "depth_bid_qty": _typed(bq, depth_why or "no_depth_source"),
+        "depth_ask_qty": _typed(aq, depth_why or "no_depth_source"),
         "base_qty": _typed(sz.get("base_qty"), "no_sizing"),
-        "caps": {str(cp.get("name")): _typed(cp.get("room"), "unreadable")
+        "caps": {str(cp.get("name")): _typed(
+            cp.get("room"), cp.get("why") or "unreadable")
                  for cp in sz.get("caps") or ()},
         "pos_yes": _typed(pos.get("YES")), "pos_no": _typed(pos.get("NO")),
         "avg_cost_yes": _typed(avg["YES"], "no_position"),
@@ -672,6 +684,21 @@ def evaluate_market(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
                    blocked_by=blocked)
     rec["missing_inputs"] = sorted(set(rec["missing_inputs"]) | set(miss))
     rec["inputs"] = inputs
+    # one precise reason per missing input (RC3)
+    why = {}
+    for m in rec["missing_inputs"]:
+        if m in ("bbo",):
+            why[m] = bbo_why or "no_bbo"
+        elif m == "depth":
+            why[m] = depth_why or "no_depth_source"
+        elif m == "fresh_bbo":
+            why[m] = "bbo_age_s>%s" % c.get("max_bbo_age_s")
+        elif m in inputs["caps"]:
+            why[m] = inputs["caps"][m].get("reason") or "unreadable"
+        elif m == "reward":
+            why[m] = str(reward_state)
+    if why:
+        rec["missing_why"] = why
     return rec
 
 

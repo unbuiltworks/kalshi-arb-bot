@@ -4296,7 +4296,20 @@ TAPE = None
 
 #: L5 HYBRID SHADOW (src/l5_hybrid_shadow.py): log what the shared payoff
 #: engine would do on fills, lone-leg decisions and its own market events.
-#: Logging only; default OFF.
+#: Logging only; default OFF. RC3: the whole-book cap walks the hook reads
+#: (campaign unpaired, risk_report capacity) are cached this long (s).
+_HS_RISK_TTL_S = float(os.getenv("PMUS_L5_HYBRID_RISK_TTL_S", "2"))
+_HS_MOD: list = []
+
+
+def _hs_mod() -> Any:
+    """src.l5_hybrid_shadow, imported once (the hook runs per update)."""
+    if not _HS_MOD:
+        from src import l5_hybrid_shadow as _m
+        _HS_MOD.append(_m)
+    return _HS_MOD[0]
+
+
 L5_HYBRID_SHADOW = os.getenv("PMUS_L5_HYBRID_SHADOW", "0").strip().lower() \
     in ("1", "true", "on")
 
@@ -20103,28 +20116,42 @@ class Engine:
                        forced: Optional[str] = None,
                        bbo: Optional[Mapping] = None,
                        decision: Optional[Mapping] = None,
-                       watched: bool = False) -> None:
+                       watched: bool = False,
+                       bbo_why: Optional[str] = None,
+                       watch_source: Optional[str] = None) -> None:
         """L5_HYBRID_SHADOW (PMUS_L5_HYBRID_SHADOW=1, default OFF): what the
         shared payoff engine WOULD do. LOGGING ONLY: reads memory (no venue
         call, no order, no cancel, no state written back except the
-        debounce clock), debounced per market, never raises."""
+        debounce clock and the hook's own caches), debounced per market,
+        never raises.
+
+        RC3 timing: eval_ms covers everything after the debounce (inputs:
+        depth, reward, sizing/caps; then the engine), eval_cpu_ms is the
+        same span in THREAD CPU time (wall minus GIL waits on other
+        threads), eval_inputs_ms / eval_engine_ms split it."""
         try:
-            from src import l5_hybrid_shadow as HS
-            trig = self.__dict__.get("_hs_trig")
+            HS = _hs_mod()
+            dd = self.__dict__
+            cfg = dd.get("_hs_cfg")
+            if cfg is None:
+                cfg = dd["_hs_cfg"] = HS.config(os.environ)
+            trig = dd.get("_hs_trig")
             if trig is None:
-                trig = self._hs_trig = HS.Trigger(HS.config(os.environ))
+                trig = dd["_hs_trig"] = HS.Trigger(cfg)
             if bbo is None:
                 # the bbo the engine itself read most recently (memory)
-                hit = (self.__dict__.get("_hs_bbo_t") or {}).get(slug)
+                hit = (dd.get("_hs_bbo_t") or {}).get(slug)
                 bbo, bbo_age = (hit[0], time.monotonic() - hit[1]) \
                     if hit else (None, None)
+                if hit is None and bbo_why is None:
+                    bbo_why = "engine_has_not_read_bbo"
             else:
                 bbo_age = 0.0
-                self.__dict__.setdefault("_hs_bbo_t", {})[slug] = (
+                dd.setdefault("_hs_bbo_t", {})[slug] = (
                     bbo, time.monotonic())
-            dep = Engine._hybrid_depth(self, slug)
+            dep, dwhy = Engine._hybrid_depth_probe(self, slug)
             dq = dep or {}
-            rw = mk.get("reward") or {}
+            rstate, rw, rsrc = Engine._hybrid_reward(self, slug, mk)
             gs = (RN1_PHASE.get(slug), is_late(
                 (getattr(self.v, "states", {}) or {}).get(slug)))
             snap = {"bid": (bbo or {}).get("bid"),
@@ -20133,62 +20160,92 @@ class Engine:
                     "ask_qty": dq.get("ask_qty"),
                     "game_state": gs,
                     "reward": (rw.get("maxSpread"), rw.get("targetSize"),
-                               rw.get("active", bool(rw))),
+                               rw.get("active", bool(rw)), rstate),
                     "inv": (str(mk["pos"]["YES"]), str(mk["pos"]["NO"]))}
             causes = trig.check(slug, time.time(), snap, forced=forced)
             if not causes:
                 return
-            cfg = HS.config(os.environ)
+            t_in = time.perf_counter()
+            c_in = time.thread_time()
+            if forced == "fill":
+                dd.pop("_hs_risk", None)      # inventory moved: recompute
+            sizing = Engine._hybrid_sizing(self, slug, mk)
             t0 = time.perf_counter()
             rec = HS.evaluate_market(
                 mk["pos"], mk["cost"], bbo=bbo, depth=dep or None,
                 orders=mk.get("orders") or {},
                 markouts=mk.get("markouts") or (),
-                sizing=Engine._hybrid_sizing(self, slug, mk),
-                pair_cap=pair_cap(slug),
+                sizing=sizing, pair_cap=pair_cap(slug),
                 cause=causes, slug=slug, cfg=cfg,
                 bbo_age_s=None if bbo_age is None else round(bbo_age, 3),
                 market_status=("done" if mk.get("done") else "latched"
                                if (getattr(self.b, "__dict__", {}).get("d")
                                    or {}).get("safety_latch") else "open"),
                 game_state=None if gs[0] is None and not gs[1] else gs,
-                reward_state=Engine._hybrid_reward_state(mk),
+                reward_state=rstate, depth_why=dwhy, bbo_why=bbo_why,
                 context={"game_state": gs, "reward": rw or None,
-                         "reward_state": Engine._hybrid_reward_state(mk),
-                         "depth_source": (dep or {}).get("source"),
+                         "reward_state": rstate, "reward_source": rsrc,
+                         "depth_source": dq.get("source"),
+                         "depth_age_s": dq.get("age_s"),
                          "watched": bool(watched),
+                         "watch_source": watch_source,
                          "engine_decision": decision})
-            if rec["context"]["reward_state"] == "missing_input:reward":
+            t1 = time.perf_counter()
+            if str(rstate).startswith("missing_input:reward"):
                 rec["missing_inputs"] = sorted(
                     set(rec["missing_inputs"]) | {"reward"})
-            rec["eval_ms"] = round((time.perf_counter() - t0) * 1000, 3)
+            rec["eval_ms"] = round((t1 - t_in) * 1000, 3)
+            rec["eval_cpu_ms"] = round(
+                (time.thread_time() - c_in) * 1000, 3)
+            rec["eval_inputs_ms"] = round((t0 - t_in) * 1000, 3)
+            rec["eval_engine_ms"] = round((t1 - t0) * 1000, 3)
             rec.pop("kind", None)
             log(HS.KIND, **rec)
         except Exception as exc:                          # noqa: BLE001
             self.__dict__.setdefault("_hs_errors", [0])[0] += 1
             log("L5_HYBRID_SHADOW_ERROR", slug=slug, err=repr(exc)[:200])
 
-    def _hybrid_depth(self, slug: str) -> Optional[Dict[str, Any]]:
-        """Top-of-book quantities from MEMORY: the socket's last level
-        lists, else the public-book cache (only filled when the depth gate
-        ran), else None (logged as missing_input:depth)."""
+    def _hybrid_depth_probe(self, slug: str
+                            ) -> "tuple[Optional[Dict[str, Any]], str]":
+        """(top-of-book quantities, None) from MEMORY, or (None, precise
+        reason). The socket's last level lists (lock-free probe), else the
+        public-book cache (only filled when the depth gate ran)."""
         ws = (getattr(self.v, "__dict__", {}) or {}).get("ws")
+        why = "no_depth_source"
+        d = None
         try:
-            d = ws.fresh_depth(slug) if ws is not None and \
-                hasattr(ws, "fresh_depth") else None
-        except Exception:                                 # noqa: BLE001
-            d = None
+            if ws is not None and hasattr(ws, "depth_probe"):
+                d, why = ws.depth_probe(slug)
+                why = "ws:" + str(why)
+            elif ws is not None and hasattr(ws, "fresh_depth"):
+                d = ws.fresh_depth(slug)
+                why = "ws:stale_or_unseen"
+        except Exception as exc:                          # noqa: BLE001
+            d, why = None, "ws_error:%s" % type(exc).__name__
         if d:
-            return d
+            if d.get("bid_qty") is None or d.get("ask_qty") is None:
+                why = "ws:one_side_empty"
+            else:
+                return d, None
         hit = (getattr(self.v, "__dict__", {}).get("_depth") or {}).get(slug)
-        if hit and hit[1] and time.monotonic() - hit[0] < 60:
-            return dict(hit[1], source="public_book_cache")
-        return None
+        if hit and hit[1]:
+            age = time.monotonic() - hit[0]
+            if age < 60:
+                return dict(hit[1], source="public_book_cache",
+                            age_s=round(age, 3)), None
+            why += "|public_book_cache_stale:%.0fs" % age
+        return (d or None), why
+
+    def _hybrid_depth(self, slug: str) -> Optional[Dict[str, Any]]:
+        """Back-compat: depth only (see _hybrid_depth_probe)."""
+        d, why = Engine._hybrid_depth_probe(self, slug)
+        return d if why is None else None
 
     @staticmethod
     def _hybrid_reward_state(mk: Mapping[str, Any]) -> str:
-        """programme / no_programme (discovery ran, nothing for this market)
-        / rewards_off / missing_input:reward (discovery has not run)."""
+        """State from the market record alone (kept for callers without
+        the engine): programme / no_programme / rewards_off /
+        missing_input:reward."""
         if not rewards_on():
             return "rewards_off"
         if mk.get("reward"):
@@ -20197,27 +20254,134 @@ class Engine:
             return "no_programme"
         return "missing_input:reward"
 
+    def _hybrid_reward(self, slug: str, mk: Mapping[str, Any]
+                       ) -> "tuple[str, Dict[str, Any], Optional[str]]":
+        """(reward_state, programme, source) from MEMORY only.
+
+        LIVE 2026-12-07 RC2: every record said missing_input:reward, yet
+        reward discovery had run (reward_discovery queried=1 rewarded=1).
+        mk["reward"] is only WRITTEN when it changes or when a reward slot
+        is taken, so a market with no applied programme simply has no key:
+        "key absent" never meant "not discovered". The discovery caches
+        (self._prog, reward-led Discovery.prog) are the truth:
+          programme                         applied to the market record
+          programme_discovered_not_applied  discovered & paying now, but
+                                            the engine did not apply it
+                                            (e.g. no reward slot)
+          no_programme:not_paying_now       programme, no paying period
+          no_programme                      discovery ran, none found
+          missing_input:reward:not_discovered  no discovery data at all
+          rewards_off                       reward machinery off and no
+                                            discovery data"""
+        if mk.get("reward"):
+            return "programme", dict(mk["reward"]), "market_record"
+        prog, src = None, None
+        hit = (self.__dict__.get("_prog") or {}).get(slug)
+        if hit is not None:
+            prog, src = hit[1], "reward_discovery_cache"
+        rl = self.__dict__.get("_rl_disc")
+        rlp = getattr(rl, "prog", None) or {}
+        if slug in rlp and (prog is None):
+            prog, src = rlp.get(slug), "reward_led_discovery"
+        if src is None:
+            if not rewards_on() and not rlp:
+                return "rewards_off", {}, None
+            return "missing_input:reward:not_discovered", {}, None
+        if not prog:
+            return "no_programme", {}, src
+        cache = self.__dict__.setdefault("_hs_rper", {})
+        nowm = time.monotonic()
+        c = cache.get(slug)
+        if c is None or nowm - c[0] > 30 or c[1] is not prog:
+            per = None
+            try:
+                from src import pmus_sports_rewards as R
+                per = R.paying_period(prog, time.time(),
+                                      event_live=RN1_PHASE.get(slug)
+                                      == "live")
+            except Exception:                             # noqa: BLE001
+                per = None
+            c = cache[slug] = (nowm, prog, per)
+        if not c[2]:
+            return "no_programme:not_paying_now", {}, src
+        return "programme_discovered_not_applied", dict(c[2]), src
+
+    def _hybrid_watch_list(self) -> "list":
+        """[(slug, source)] the watched shadow follows. The engine's own
+        watch lists first (_rot_watch from slot rotation, _rank_watch from
+        rank_net). LIVE 2026-12-07 RC2: both are only written inside a
+        selection pass, and with every slot claimed (max_markets=1,
+        free=0) select() returns before scoring, so they were never set
+        and no watched market was ever evaluated. Fallback (memory only):
+        markets the reward discovery caches hold a programme for (the
+        reward-led universe, then self._prog), bounded by
+        PMUS_RN1_RANK_WATCH_MAX."""
+        out: list = []
+        seen = set()
+        for src_, lst in (("slot_rotate", getattr(self, "_rot_watch", ())),
+                          ("rank_net", getattr(self, "_rank_watch", ()))):
+            for s_ in list(lst or ()):
+                if s_ not in seen:
+                    seen.add(s_)
+                    out.append((s_, src_))
+        n = max(0, RANK_WATCH_MAX)
+        if len(out) < n:
+            rl = self.__dict__.get("_rl_disc")
+            pools = (("reward_led_discovery",
+                      dict(getattr(rl, "prog", None) or {})),
+                     ("reward_discovery_cache",
+                      {k: v[1] for k, v in
+                       dict(self.__dict__.get("_prog") or {}).items()}))
+            for src_, pm in pools:
+                for s_ in sorted(k for k, v in pm.items() if v):
+                    if len(out) >= n:
+                        break
+                    if s_ not in seen:
+                        seen.add(s_)
+                        out.append((s_, src_))
+        return out
+
     def _hybrid_shadow_watched(self) -> None:
-        """Log-only shadow of the engine's watched candidates (slot-rotate
-        and ranking watch lists) that are not active: flat inventory, bbo /
-        depth from the socket's memory only (no request), debounced per
-        market by the same trigger. Never creates a book entry."""
+        """Log-only shadow of the engine's watched candidates that are not
+        active: flat inventory, bbo / depth from the socket's memory only
+        (no request; an unsubscribed market is evaluated with bbo/depth
+        missing and the precise reason), debounced per market by the same
+        trigger. Ineligible markets (done, excluded, late) are skipped.
+        Never creates a book entry."""
         if not L5_HYBRID_SHADOW:
             return
         try:
             act = set(self.active())
             ws = (getattr(self.v, "__dict__", {}) or {}).get("ws")
-            seen = []
-            for s_ in list(getattr(self, "_rot_watch", ()) or ()) + \
-                    list(getattr(self, "_rank_watch", ()) or ()):
-                if s_ in act or s_ in seen:
+            markets = self.b.d.get("markets") or {}
+            n = 0
+            for s_, src_ in Engine._hybrid_watch_list(self):
+                if s_ in act:
                     continue
-                seen.append(s_)
-                bbo = ws.fresh_bbo(s_) if ws is not None else None
-                mk = self.b.d["markets"].get(s_) or {
-                    "orders": {}, "pos": {"YES": "0", "NO": "0"},
-                    "cost": {"YES": "0", "NO": "0"}}
-                self._hybrid_shadow(s_, mk, bbo=bbo, watched=True)
+                m_ = markets.get(s_)
+                if (m_ and m_.get("done")) or excluded(s_) or late_for(
+                        s_, (getattr(self.v, "states", {}) or {}).get(s_)):
+                    continue
+                bbo, why = None, None
+                if ws is None:
+                    why = "no_socket"
+                else:
+                    top = (getattr(ws, "_top", None) or {}).get(s_) \
+                        if hasattr(ws, "_top") else None
+                    if hasattr(ws, "_top") and top is None:
+                        why = "ws:not_subscribed" if s_ not in (
+                            getattr(ws, "_want", None) or ()) \
+                            else "ws:no_book"
+                    else:
+                        bbo = ws.fresh_bbo(s_)
+                        if bbo is None:
+                            why = "ws:stale_or_not_two_sided"
+                mk = m_ or {"orders": {}, "pos": {"YES": "0", "NO": "0"},
+                            "cost": {"YES": "0", "NO": "0"}}
+                self._hybrid_shadow(s_, mk, bbo=bbo, watched=True,
+                                    bbo_why=why, watch_source=src_)
+                n += 1
+            self.__dict__["_hs_watched_n"] = n
         except Exception as exc:                          # noqa: BLE001
             log("L5_HYBRID_SHADOW_ERROR", at="watched", err=repr(exc)[:200])
 
@@ -20226,13 +20390,40 @@ class Engine:
         """The engine's OWN order sizing and risk caps, read from memory
         for the hybrid shadow: phase qty, the order clip, per-market spend,
         per-market and campaign unpaired, campaign loss capacity and the
-        account limit's cached capacity. A configured cap that cannot be
-        read is passed as room None (the alternative is then rejected as
-        missing_input:<cap>). No venue call."""
+        account limit's cached capacity. A cap that cannot be read is
+        passed as room None with `why` (the alternative is then rejected
+        as missing_input:<cap>). No venue call.
+
+        RC3 latency: campaign_unpaired and campaign_loss_capacity walk the
+        whole book (risk_report also every order and reservation); they
+        are cached for PMUS_L5_HYBRID_RISK_TTL_S (default 2 s, dropped on
+        a fill) and logged with their age_s."""
         live = RN1_PHASE.get(slug) == "live"
         base = rn1_live_qty() if live else rn1_pregame_qty()
         caps: List[Dict[str, Any]] = [
             {"name": "order_clip", "kind": "qty", "room": rn1_max_clip()}]
+        nowm = time.monotonic()
+        rc = self.__dict__.get("_hs_risk")
+        if rc is None or nowm - rc["t"] > _HS_RISK_TTL_S:
+            tot, cap_, why_ = None, None, None
+            try:
+                tot = sum((RN1.unmatched_usd(m_["pos"], m_["cost"])
+                           for m_ in (self.b.d.get("markets") or {}).values()
+                           if not m_.get("done")), D(0))
+            except Exception:                             # noqa: BLE001
+                tot = None
+            if PILOT_LOSS_USD > 0:
+                try:
+                    rr = self.risk_report()
+                    cap_ = rr.get("campaign_loss_capacity_usd")
+                    if cap_ is None:
+                        why_ = "risk_report:%s" % (rr.get("error") or
+                                                   "no_capacity")
+                except Exception as exc:                  # noqa: BLE001
+                    why_ = "risk_report_error:%s" % type(exc).__name__
+            rc = self.__dict__["_hs_risk"] = {
+                "t": nowm, "tot": tot, "cap": cap_, "why": why_}
+        age = round(nowm - rc["t"], 3)
         try:
             ords = [o for o in (mk.get("orders") or {}).values()
                     if o.get("open")]
@@ -20245,31 +20436,35 @@ class Engine:
             caps.append({"name": "per_market_unpaired",
                          "kind": "usd_unpaired",
                          "room": D(str(RN1.RESIDUAL_CAP_USD)) - um})
-            tot = sum((RN1.unmatched_usd(m_["pos"], m_["cost"])
-                       for m_ in (self.b.d.get("markets") or {}).values()
-                       if not m_.get("done")), D(0))
-            caps.append({"name": "campaign_unpaired", "kind": "usd_unpaired",
-                         "room": D(str(RN1.TOTAL_UNMATCHED_USD)) - tot})
         except Exception:                                 # noqa: BLE001
             caps.append({"name": "book_caps", "kind": "usd_spend",
-                         "room": None})
+                         "room": None, "why": "market_record_unreadable"})
+        caps.append({"name": "campaign_unpaired", "kind": "usd_unpaired",
+                     "room": None if rc["tot"] is None else
+                     D(str(RN1.TOTAL_UNMATCHED_USD)) - rc["tot"],
+                     "age_s": age, "why": None if rc["tot"] is not None
+                     else "book_unreadable"})
         if PILOT_LOSS_USD > 0:
-            cap_ = None
-            try:
-                cap_ = self.risk_report().get("campaign_loss_capacity_usd")
-            except Exception:                             # noqa: BLE001
-                pass
             caps.append({"name": "campaign_loss_capacity", "kind": "usd_loss",
-                         "room": None if cap_ is None else D(str(cap_))})
+                         "room": None if rc["cap"] is None
+                         else D(str(rc["cap"])), "age_s": age,
+                         "why": rc["why"]})
         if ACCOUNT_RISK_ON:
             hit = self.__dict__.get("_acct_risk")
-            room = None
-            try:
-                room = D(str(hit[1]["drawdown"]["capacity_usd"]))
-            except Exception:                             # noqa: BLE001
-                pass
+            room, why = None, None
+            if not hit:
+                why = "account_risk_not_evaluated_yet"
+            else:
+                v_ = hit[1] or {}
+                try:
+                    room = D(str(v_["drawdown"]["capacity_usd"]))
+                except Exception:                         # noqa: BLE001
+                    why = "account_risk:%s" % (
+                        v_.get("reason") or "no_drawdown_capacity")
             caps.append({"name": "account_capacity", "kind": "usd_loss",
-                         "room": room})
+                         "room": room, "why": why,
+                         "age_s": None if not hit else round(
+                             nowm - hit[0], 3)})
         return {"base_qty": base, "phase": "live" if live else "pregame",
                 "caps": caps}
 

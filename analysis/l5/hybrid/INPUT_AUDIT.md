@@ -48,3 +48,28 @@ code paths below. Rows marked *code* are inferred from code, not from logs.
 Network: the hook reads memory only (no `gget`/`bbo`/`top_depth`/`status`);
 `tests/test_l5_hybrid_shadow_e2e.py::test_hook_makes_no_network_io` patches
 socket/httpx and the venue's read methods to raise.
+
+## RC3 (live evidence 2026-12-07 02:55-03:14Z, 120 records)
+
+- Watched candidates: `_rank_watch` / `_rot_watch` are only written inside a
+  selection pass; with every slot claimed (max_markets=1, free=0) `select()`
+  returns before scoring, so they stayed empty (heartbeat
+  `slot_rotate.watched: []`). The watched shadow now falls back to the reward
+  discovery caches (reward-led `Discovery.prog`, then `Engine._prog`),
+  bounded by `PMUS_RN1_RANK_WATCH_MAX`, skipping done/excluded/late markets.
+  bbo/depth come from socket memory only; an unsubscribed market is evaluated
+  with `missing_why.bbo = ws:not_subscribed`. `context.watch_source` names the list.
+- Reward: `mk["reward"]` is only written when a paying period is applied, so a
+  missing key never meant "not discovered" (discovery logged queried=1
+  rewarded=1). States now: programme / programme_discovered_not_applied /
+  no_programme:not_paying_now / no_programme /
+  missing_input:reward:not_discovered / rewards_off, from memory.
+- Latency: the hook walked the whole book per record (`risk_report`, campaign
+  unpaired) and took the socket lock for depth. Whole-book caps are cached
+  (`PMUS_L5_HYBRID_RISK_TTL_S`, 2 s, dropped on a fill, logged with `age_s`);
+  depth uses a lock-free `TwoSidedWs.depth_probe`. Records carry eval_ms,
+  eval_cpu_ms, eval_inputs_ms, eval_engine_ms.
+- Missing inputs carry `missing_why`: depth (`ws:no_depth_seen`,
+  `ws:stale_other_connection`, `ws:stale_disconnected`, `ws:empty_levels`,
+  `ws:one_side_empty`), account_capacity (`account_risk_not_evaluated_yet`,
+  `account_risk:<reason>`). A quiet book on the still-open socket is current.

@@ -274,6 +274,33 @@ class TwoSidedWs:
         return {"bid_qty": hit.get("bid_qty"), "ask_qty": hit.get("ask_qty"),
                 "source": "ws"}
 
+    def depth_probe(self, slug: str, max_age_s: float = 10.0,
+                    now: Optional[float] = None
+                    ) -> "tuple[Optional[Dict[str, Any]], Optional[str]]":
+        """(depth, None) or (None, precise reason), LOCK-FREE (a dict read
+        under the GIL; the feed thread replaces entries whole) so the
+        shadow hook never waits on the socket lock. Depth is current when
+        a quantity frame arrived within max_age_s, or the socket that
+        delivered it is still the open one (a quiet book on a live stream
+        is still the book). Reasons: no_depth_seen, empty_levels,
+        stale_disconnected:<age>s, stale_other_connection:<age>s."""
+        now = self.clock() if now is None else now
+        hit = (self.__dict__.get("_top_qty") or {}).get(slug)
+        if not hit:
+            return None, ("no_depth_seen:not_subscribed"
+                          if slug not in self._want else "no_depth_seen")
+        if hit.get("bid_qty") is None and hit.get("ask_qty") is None:
+            return None, "empty_levels"
+        age = now - hit["t"]
+        if age > max_age_s:
+            if not self.connected:
+                return None, "stale_disconnected:%.1fs" % age
+            if hit.get("conn") != self.conn_id:
+                return None, "stale_other_connection:%.1fs" % age
+        out = {"bid_qty": hit.get("bid_qty"), "ask_qty": hit.get("ask_qty"),
+               "source": "ws", "age_s": round(age, 3)}
+        return out, None
+
     def status(self) -> Dict[str, Any]:
         now = self.clock()
         with self._lock:
@@ -337,7 +364,8 @@ class TwoSidedWs:
                     dq[slug] = {"bid_qty": _dec(bq) if bq is not None
                                 else cur.get("bid_qty"),
                                 "ask_qty": _dec(aq) if aq is not None
-                                else cur.get("ask_qty"), "t": now}
+                                else cur.get("ask_qty"), "t": now,
+                                "conn": self.conn_id}
             except Exception:                             # noqa: BLE001
                 pass
         cb = self.on_change

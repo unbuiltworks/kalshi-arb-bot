@@ -13,7 +13,7 @@ import pytest
 
 from src import pmus_rn1_replica as R
 from src import pmus_sports_two_sided as M
-from tests.test_pmus_sports_final_gate import g, S1  # noqa: F401
+from tests.test_pmus_sports_final_gate import g, S1, S2  # noqa: F401
 
 
 class Ws:
@@ -243,3 +243,172 @@ def test_hook_makes_no_network_io(eng, monkeypatch):
     e._hybrid_shadow_watched()
     assert recs(got) and not [k for k, _ in got
                               if k == "L5_HYBRID_SHADOW_ERROR"]
+
+
+# RC3 (live 2026-12-07 02:55-03:02Z) ----------------------------------------
+class WsBook(Ws):
+    """Socket memory with a bbo for every slug it was subscribed to."""
+
+    def __init__(self, books, depth=(100, 100)):
+        super().__init__(depth)
+        self.books = books
+
+    def fresh_bbo(self, slug):
+        b = self.books.get(slug)
+        return None if b is None else {"bid": D(b[0]), "ask": D(b[1])}
+
+
+def _watched(got):
+    return [kw for k, kw in got if k == "L5_HYBRID_SHADOW"
+            and kw["context"].get("watched")]
+
+
+def test_rc3_watched_evaluated_with_full_slots_from_discovery_memory(
+        eng, monkeypatch):
+    """Slots full -> select() returns before rank_net/rotate, so
+    _rank_watch/_rot_watch are never written. The watched shadow still
+    evaluates the discovery caches' programme markets, socket memory only."""
+    e, v, got, _ = eng
+    hold(e, "YES", 1, "0.30")                       # S1 is the active one
+    assert not getattr(e, "_rank_watch", None)
+    assert not getattr(e, "_rot_watch", None)
+    e._prog = {S2: (time.monotonic(), {"id": "p"}), "aec-x-none": (
+        time.monotonic(), None)}
+    v.__dict__["ws"] = WsBook({S2: ("0.40", "0.45")})
+    e._hybrid_shadow_watched()
+    w = _watched(got)
+    assert [r["slug"] for r in w] == [S2]          # no-programme skipped
+    r = w[0]
+    assert r["context"]["watch_source"] == "reward_discovery_cache"
+    assert r["inputs"]["bid"]["status"] == "present"
+    assert "bbo" not in r["missing_inputs"]
+    assert "depth" not in r["missing_inputs"]
+    every_alt_reasoned(r)
+
+
+def test_rc3_engine_watch_lists_take_precedence_and_skip_ineligible(
+        eng, monkeypatch):
+    e, v, got, _ = eng
+    e._rank_watch = [S2, "aec-done"]
+    e.b.m("aec-done")["done"] = True
+    v.__dict__["ws"] = WsBook({S2: ("0.40", "0.45")})
+    e._hybrid_shadow_watched()
+    w = _watched(got)
+    assert [(r["slug"], r["context"]["watch_source"]) for r in w] == [
+        (S2, "rank_net")]
+
+
+def test_rc3_watched_unsubscribed_market_names_the_reason(eng):
+    from src.pmus_two_sided_ws import TwoSidedWs
+    e, v, got, _ = eng
+    ws = TwoSidedWs(clock=lambda: 100.0, log=lambda *a, **k: None)
+    v.__dict__["ws"] = ws
+    e._rot_watch = [S2]
+    e._hybrid_shadow_watched()
+    r = _watched(got)[0]
+    assert r["missing_why"]["bbo"] == "ws:not_subscribed"
+    assert r["missing_why"]["depth"].startswith(
+        "ws:no_depth_seen:not_subscribed")
+    assert r["hold_kind"] == "missing_input"
+
+
+@pytest.mark.parametrize("prog,mk_reward,paying,want", [
+    (None, None, None, "missing_input:reward:not_discovered"),
+    ((0, None), None, None, "no_programme"),
+    ((0, {"id": "p"}), None, None, "no_programme:not_paying_now"),
+    ((0, {"id": "p"}), None, {"maxSpread": 3}, "programme_discovered_not_applied"),
+    (None, {"maxSpread": 3}, None, "programme"),
+])
+def test_rc3_reward_state_from_discovery_memory(eng, monkeypatch, prog,
+                                                mk_reward, paying, want):
+    from src import pmus_sports_rewards as RW
+    e, v, got, _ = eng
+    monkeypatch.setattr(M, "rewards_on", lambda: True)
+    monkeypatch.setattr(RW, "paying_period", lambda *a, **k: paying)
+    e._prog = {} if prog is None else {S1: prog}
+    mk = e.b.m(S1)
+    if mk_reward:
+        mk["reward"] = mk_reward
+    e._hybrid_shadow(S1, mk, bbo={"bid": D("0.30"), "ask": D("0.70")})
+    r = recs(got)[-1]
+    assert r["context"]["reward_state"] == want
+    assert ("reward" in r["missing_inputs"]) == want.startswith("missing")
+
+
+def test_rc3_depth_probe_reasons_and_quiet_live_book():
+    from src.pmus_two_sided_ws import TwoSidedWs
+    now = [100.0]
+    ws = TwoSidedWs(clock=lambda: now[0], log=lambda *a, **k: None)
+    ws._want = {S1}
+    assert ws.depth_probe(S1) == (None, "no_depth_seen")
+    ws.connected, ws.conn_id = True, 1
+    ws._top_qty = {S1: {"bid_qty": D(5), "ask_qty": D(7), "t": 100.0,
+                        "conn": 1}}
+    now[0] = 130.0                       # quiet book on the live socket
+    d, why = ws.depth_probe(S1)
+    assert why is None and d["bid_qty"] == D(5) and d["age_s"] == 30.0
+    ws.conn_id = 2                       # reconnected: book reset pending
+    assert ws.depth_probe(S1)[1].startswith("stale_other_connection")
+    ws.connected = False
+    assert ws.depth_probe(S1)[1].startswith("stale_disconnected")
+    ws._top_qty[S1] = {"bid_qty": None, "ask_qty": None, "t": 130.0}
+    assert ws.depth_probe(S1) == (None, "empty_levels")
+
+
+def test_rc3_account_capacity_missing_carries_the_risk_reason(
+        eng, monkeypatch):
+    e, v, got, _ = eng
+    monkeypatch.setattr(M, "ACCOUNT_RISK_ON", True)
+    e._acct_risk = (time.monotonic(), {"ok": False,
+                                       "reason": "ACCOUNT_RISK_SNAPSHOT_STALE"})
+    e._hybrid_shadow(S1, e.b.m(S1), bbo={"bid": D("0.30"), "ask": D("0.70")})
+    r = recs(got)[-1]
+    assert r["missing_why"]["account_capacity"] == \
+        "account_risk:ACCOUNT_RISK_SNAPSHOT_STALE"
+    e.__dict__.pop("_acct_risk")
+    e.__dict__.pop("_hs_trig")
+    e._hybrid_shadow(S1, e.b.m(S1), bbo={"bid": D("0.31"), "ask": D("0.70")})
+    assert recs(got)[-1]["missing_why"]["account_capacity"] == \
+        "account_risk_not_evaluated_yet"
+
+
+def test_rc3_perf_hook_median_below_1ms_with_a_large_book(eng, monkeypatch):
+    """Production-sized book (2000 market records, 20 orders each) with
+    every cap on: the whole-book walks (campaign unpaired, risk_report)
+    are cached, so the hook's median stays below 1 ms (wall and CPU) and
+    no information is dropped (every cap present, with its age)."""
+    e, v, got, _ = eng
+    monkeypatch.setattr(M, "PILOT_LOSS_USD", D("3"))
+    monkeypatch.setattr(M, "ACCOUNT_RISK_ON", True)
+    for i in range(2000):
+        m = e.b.m("aec-old-%d" % i)
+        m["done"] = i % 2 == 0
+        m["pos"] = {"YES": "5", "NO": "3"}
+        m["cost"] = {"YES": "2.5", "NO": "1.2"}
+        m["orders"] = {"o%d_%d" % (i, j): {
+            "side": "YES", "px": "0.5", "qty": "3", "filled": "3",
+            "open": False} for j in range(20)}
+    e._acct_risk = (time.monotonic(),
+                    {"ok": True, "drawdown": {"capacity_usd": "10"}})
+    calls = [0]
+    real_rr = type(e).risk_report
+
+    def rr(self):
+        calls[0] += 1
+        return real_rr(self)
+    monkeypatch.setattr(type(e), "risk_report", rr)
+    mk = e.b.m(S1)
+    for i in range(120):
+        e.__dict__.pop("_hs_trig", None)
+        e._hybrid_shadow(S1, mk, forced="decision",
+                         bbo={"bid": D("0.88"), "ask": D("0.89")})
+    r = recs(got)[-100:]
+    assert len(r) == 100
+    med = sorted(x["eval_ms"] for x in r)[50]
+    cpu = sorted(x["eval_cpu_ms"] for x in r)[50]
+    assert med < 1.0 and cpu < 1.0, (med, cpu)
+    assert calls[0] <= 3                       # cached, TTL 2 s
+    caps = r[-1]["inputs"]["caps"]
+    assert all(c["status"] != "missing" for c in caps.values()), caps
+    for x in r:
+        assert x["eval_ms"] >= x["eval_engine_ms"]
