@@ -159,7 +159,8 @@ def test_real_evaluate_maker_choice():
     assert p["act"] is None and p["why"] == "scope_off:maker_complete"
 
 
-@pytest.mark.parametrize("name", ["GROW_LOCKED", "GROW_ASYMMETRIC", "SELL"])
+@pytest.mark.parametrize("name", ["GROW_LOCKED", "GROW_ASYMMETRIC", "SELL",
+                                  "OPEN_PAIR"])
 def test_grow_and_sell_never_act(name):
     rec = _maker_rec()
     rec["chosen"] = name
@@ -347,7 +348,8 @@ def test_engine_default_taker_cap_refuses(act, monkeypatch):
     assert _run(e, v) is False and sent(v) == []
 
 
-@pytest.mark.parametrize("name", ["GROW_LOCKED", "SELL", "HOLD"])
+@pytest.mark.parametrize("name", ["GROW_LOCKED", "SELL", "HOLD",
+                                  "OPEN_PAIR"])
 def test_engine_grow_sell_hold_never_send(act, name):
     e, v, rec = act
     _lone(e)
