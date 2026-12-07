@@ -4358,6 +4358,28 @@ def submit_spec_violation(spec: Any, age_s: Optional[float], px: Any,
 # evaluates it FRESH for every new-exposure order (fair_quarantine_gate;
 # fail closed), not only a previously recorded hit.
 FAIR_QUARANTINE = os.getenv("PMUS_FAIR_QUARANTINE", "0") == "1"
+# LEGACY OPENINGS NEED A FAIR (2026-12-07). With PMUS_TWO_SIDED_RN1 off the
+# older two-sided path places `two_sided_open*` / `two_sided_extend` with no
+# independent fair at all (final_gate returns early for it, and "no fair"
+# passes the quarantine gate). Engine.place refuses those stages unless the
+# market has an independent fair that passes the quarantine check. No new
+# switch: it holds exactly when PMUS_FAIR_QUARANTINE=1 and
+# PMUS_TWO_SIDED_RN1 is off (read at place time below). RN1-on paths never
+# reach it. It is NOT unconditional because the repository's default-flag
+# tests of the legacy path open with no fair source wired.
+LEGACY_OPEN_STAGE_PREFIX = "two_sided_open"
+LEGACY_EXTEND_STAGE = "two_sided_extend"
+
+
+def is_legacy_open_stage(stage: Any) -> bool:
+    s = str(stage or "")
+    return s.startswith(LEGACY_OPEN_STAGE_PREFIX) or s == LEGACY_EXTEND_STAGE
+
+
+def legacy_fair_required() -> bool:
+    """PMUS_FAIR_QUARANTINE=1 and PMUS_TWO_SIDED_RN1 off; read when the
+    order is placed (never cached)."""
+    return FAIR_QUARANTINE and not RN1.ON
 
 
 def _fq_env(name: str, default: float) -> float:
@@ -9256,10 +9278,21 @@ class Engine:
                    D(0))
         return q + same > max(D(0), pos[ot] - pos[sd]) + D("0.000001")
 
+    @staticmethod
+    def _res_action(r: Mapping[str, Any]) -> Optional[str]:
+        """"BUY" / "SELL" as the reservation recorded it; None for one
+        written before reservations carried an action (or unreadable):
+        the caller counts it as BOTH a buy and a sell of its side."""
+        a = str(r.get("action") or "").upper()
+        return a if a in ("BUY", "SELL") else None
+
     def completion_room(self, slug: str, side: str) -> Optional[D]:
         """The TRUE remaining imbalance a completion on `side` may still
         buy: opposite held - same held - same-side resting - same-side
-        reserved (any state). None when any figure is unreadable."""
+        reserved (any state) - every SELL of the opposite (lead) side
+        still open or reserved (a reservation of unknown action counts as
+        one): a lead-side exit that fills shrinks the imbalance this
+        completion relies on. None when any figure is unreadable."""
         try:
             mk = self.b.m(slug)
             sd = "YES" if str(side).upper() == "YES" else "NO"
@@ -9271,10 +9304,20 @@ class Engine:
             for o in (mk.get("orders") or {}).values():
                 if o.get("open") and o.get("side") == sd:
                     same += D(str(o["qty"])) - D(str(o.get("filled") or "0"))
+            lead_sells = D(0)
+            for o in (mk.get("orders") or {}).values():
+                if o.get("open") and o.get("side") == ot and \
+                        o.get("action") == "SELL":
+                    lead_sells += max(D(0), D(str(o["qty"])) -
+                                      D(str(o.get("filled") or "0")))
             for r in self.reserved_orders(slug):
                 if str(r.get("side")).upper() == sd:
                     same += D(str(r["qty"]))
-            room = pos[ot] - pos[sd] - same
+                elif self._res_action(r) != "BUY":
+                    # the lead side: a SELL, or a reservation of unknown
+                    # action (written before `action` was recorded)
+                    lead_sells += D(str(r["qty"]))
+            room = pos[ot] - pos[sd] - same - lead_sells
             return room if room.is_finite() else None
         except Exception:                                 # noqa: BLE001
             return None
@@ -9284,7 +9327,7 @@ class Engine:
                 if slug is None or r.get("slug") == slug]
 
     def reserve_order(self, slug: str, side: str, px: Any, qty: Any,
-                      stage: str) -> str:
+                      stage: str, action: str = "BUY") -> str:
         Engine._hs_risk_dirty(self, "reserve")
         self._res_seq = getattr(self, "_res_seq", 0) + 1
         rid = "res-%d-%d" % (int(time.time() * 1000), self._res_seq)
@@ -9294,7 +9337,10 @@ class Engine:
         self._reservations()[rid] = {
             "slug": slug, "side": side, "px": str(px), "qty": str(qty),
             "stage": stage, "state": "in_flight", "at": time.time(),
-            "mono": time.monotonic()}
+            "mono": time.monotonic(),
+            # so a SELL exit and a BUY completion can be judged jointly
+            # (final_gate SELL bound, completion_room)
+            "action": "SELL" if str(action).upper() == "SELL" else "BUY"}
         return rid
 
     def release_reservation(self, rid: str) -> None:
@@ -9967,6 +10013,20 @@ class Engine:
                     label="this market's independent fair is quarantined; "
                           "no new exposure; nothing was sent")
                 return
+        if legacy_fair_required() and not sell and \
+                is_legacy_open_stage(stage):
+            # the older two-sided path (PMUS_TWO_SIDED_RN1 off): its
+            # openings and extends reach here with no fair of their own
+            # (final_gate returns early for it; "no fair at all" passes
+            # the quarantine gate). No clean independent fair = no order.
+            why = self.legacy_fair_block(slug)
+            if why:
+                log("place_refused_legacy_no_fair", slug=slug, side=side,
+                    px=px, qty=qty, stage=stage, reason=why,
+                    label="legacy two-sided new exposure needs an "
+                          "independent fair that checks clean; nothing "
+                          "was sent")
+                return
         if is_completion_stage(stage) and stage not in CR.STAGES and \
                 COMPLETION_SIZE_FIX:
             # COMPLETION SIZING SAFETY (2026-11-29, always on): a completion
@@ -10009,7 +10069,7 @@ class Engine:
             # the last check before the order is reserved and handed on
             # (single send or batch queue): tick / minimum against a
             # fresh venue spec; refused = nothing reserved, nothing sent
-            why, age = self.submit_spec_block(slug, px, qty)
+            why, age = self.submit_spec_block(slug, px, qty, stage)
             if why:
                 log("place_refused_submit_spec", slug=slug, side=side,
                     px=px, qty=qty, stage=stage, post_only=post_only,
@@ -10034,9 +10094,11 @@ class Engine:
                           "and positions reconcile")
                 return
             BO.queue(self, slug, side, px, qty, stage,
-                     self.reserve_order(slug, side, px, qty, stage))
+                     self.reserve_order(slug, side, px, qty, stage,
+                                        action="BUY"))
             return
-        rid = self.reserve_order(slug, side, px, qty, stage)
+        rid = self.reserve_order(slug, side, px, qty, stage,
+                                 action="SELL" if sell else "BUY")
         if RESERVATION_WAL:
             # WRITE-AHEAD (owner 2026-11-29: durable in-flight
             # reservations). The reservation is on disk BEFORE the request
@@ -10127,14 +10189,36 @@ class Engine:
             **self.rn1_size_meta(mk, side, px, qty, stage),
             **self._evidence_fields(slug))
 
-    def submit_spec_block(self, slug: str, px: Any, qty: Any) -> tuple:
+    def submit_spec_block(self, slug: str, px: Any, qty: Any,
+                          stage: Any = None) -> tuple:
         """PMUS_SUBMIT_SPEC_CHECK: (why this order is refused or None, age
         of the spec it was judged on). Judged on the spec the Venue holds;
         only when that is missing or too old is Venue.spec() asked, once
         (its own memory / budget admission decides whether a gateway read
         happens: at most one), and the HELD entry is judged again -- a
         spec served stale from memory, a deferred read or a failed read
-        all leave it too old and the order refused."""
+        all leave it too old and the order refused.
+        A CRYPTO-LANE order (2026-12-07) is judged on the spec its own
+        feed thread maintains (CryptoFeed._spec, memory only): Venue._spec
+        is never written for a crypto market, and Venue.spec() here would
+        be a gateway read on the engine loop. Missing, closed, unreadable
+        or older than the tighter of the two existing bounds
+        (PMUS_SUBMIT_SPEC_MAX_AGE_S, PMUS_CRYPTO_SPEC_MAX_AGE_S) refuses;
+        nothing is fetched."""
+        if self._crypto_lane_order(slug, stage):
+            max_age = min(SUBMIT_SPEC_MAX_AGE_S, float(CR.SPEC_MAX_AGE_S))
+            try:
+                spec, age = self._crypto_feed().spec(slug)
+                age = float(age)
+            except Exception as exc:                     # noqa: BLE001
+                return "crypto_feed_unreadable:%s" % type(exc).__name__, None
+            if not isinstance(spec, Mapping):
+                spec = None                  # never read / venue says closed
+            if not age < float("inf"):
+                age = None                   # never read (or NaN)
+            why = submit_spec_violation(spec, age, px, qty, max_age)
+            return why, None if age is None else round(age, 1)
+
         def held() -> tuple:
             h = getattr(self.v, "_spec", None)
             hit = h.get(slug) if isinstance(h, Mapping) else None
@@ -10681,6 +10765,20 @@ class Engine:
             resting = sum((D(o["qty"]) - D(o.get("filled") or "0")
                            for o in (mk.get("orders") or {}).values()
                            if o.get("open") and o.get("side") == side), D(0))
+            # every reserved submission of this side as well (in flight,
+            # uncertain after a send with no definite answer, restored
+            # after a restart): it may be resting at the venue already, so
+            # a second completion on top of it could over-complete
+            try:
+                for r in self.reserved_orders(slug):
+                    if str(r.get("side")).upper() == str(side).upper():
+                        rq_ = D(str(r["qty"]))
+                        if not rq_.is_finite():
+                            return "completion_reservation_unreadable"
+                        resting += rq_
+            except Exception as exc:                      # noqa: BLE001
+                return "completion_reservation_unreadable:" + \
+                    type(exc).__name__
             if need <= 0 or resting + D(str(qty)) > need + D("0.01"):
                 return "completion_would_not_reduce"
             return None
@@ -11597,7 +11695,45 @@ class Engine:
                             for o in (mk.get("orders") or {}).values()
                             if o.get("open") and o.get("action") == "SELL"
                             and o["side"] == sd), D(0))
-                if q + sold > pos[sd] + D("0.000001"):
+                # JOINT with the other side's completions (2026-12-07): a
+                # completion on `ot` was sized against THIS side's holding,
+                # so what it may still buy is no longer free to sell; and
+                # a SELL of this side that is reserved (in flight,
+                # uncertain or restored) is as good as resting. A
+                # reservation of unknown action (written before `action`
+                # was recorded) counts on both sides. Tightening only.
+                comp = sum((max(D(0), D(str(o["qty"])) -
+                                D(str(o.get("filled") or 0)))
+                            for o in (mk.get("orders") or {}).values()
+                            if o.get("open") and o.get("action") != "SELL"
+                            and o["side"] == ot
+                            and is_completion_stage(o.get("stage"))), D(0))
+                for r in self.reserved_orders(slug):
+                    ra = self._res_action(r)
+                    rq_ = D(str(r["qty"]))
+                    if not rq_.is_finite():
+                        return "sell_reservation_unreadable"
+                    rs_ = str(r.get("side")).upper()
+                    if rs_ == sd:
+                        # NOT counted: a SELL this process sent and got no
+                        # definite answer for (state "uncertain", not
+                        # restored). The exit is retried every pass while
+                        # it is held (tests/test_pmus_edge_taker_rc.py::
+                        # test_exit_preview_rejected_suspended_market_
+                        # latches_entries); counting it would hold the
+                        # exit until the reservation reconciles. Open
+                        # question for the owner, reported 2026-12-07.
+                        if ra is None or (ra == "SELL" and (
+                                r.get("restored")
+                                or r.get("state") != "uncertain")):
+                            sold += rq_
+                    elif ra is None or (ra == "BUY" and is_completion_stage(
+                            r.get("stage"))):
+                        comp += rq_
+                if q + sold + comp > pos[sd] + D("0.000001"):
+                    if comp > 0:
+                        return "sell_above_held:%s+%s+completing:%s>%s" % (
+                            q, sold, comp, pos[sd])
                     return "sell_above_held:%s+%s>%s" % (q, sold, pos[sd])
                 return None
             # ---- pair cost: against what this bid could pair with
@@ -12096,6 +12232,20 @@ class Engine:
         except Exception as exc:                         # noqa: BLE001
             return "fq_gate_error:%s" % type(exc).__name__
         return self.fair_quarantine_block(slug)
+
+    def legacy_fair_block(self, slug: str) -> Optional[str]:
+        """Why a legacy two-sided opening / extend in this market is
+        refused: no independent fair exists for it, or the one that
+        exists fails the quarantine check against its source book and the
+        executable PMUS book as they are now (an unknown PMUS book is a
+        reason). Any error refuses."""
+        try:
+            pr = self._rn1_directional_prob_raw(slug)
+            if pr is None:
+                return "no_independent_fair"
+            return self.fair_quarantine_check(slug, pr, need_pmus=True)
+        except Exception as exc:                         # noqa: BLE001
+            return "legacy_fair_error:%s" % type(exc).__name__
 
     def fair_quarantine_block(self, slug: str) -> Optional[str]:
         """Why new exposure in this market is refused (a fair of it failed
