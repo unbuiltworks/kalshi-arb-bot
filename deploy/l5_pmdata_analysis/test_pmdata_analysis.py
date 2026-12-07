@@ -364,3 +364,21 @@ def test_lock_output_separation_pooling_and_holdout(run):
     assert core['tie_sensitivity_cons_vs_opt']['trades_in_window'] > 0
     assert set(core['tie_sensitivity_cons_vs_opt']['by_strategy']) == set(core['strategies'])
     assert 'FRIDAY|no_forced_rebalance' in core['strategies']                     # frozen baseline kept
+
+
+def test_lock_break_attribution_and_event_level_protection():
+    """UP 5 fills, UP is replenished at the 7 s mark, DOWN 5 fills at 7.5 s -> lock (5/5, floor 0.20) while the
+    replenished UP bid still rests. Release 65df7726 re-checked resting orders only at the next one-second mark,
+    so a sweep at 7.7 s filled it with no cancel requested and broke the lock. Now the lock itself cancels it
+    (effective 7.674 s): the 7.7 s sweep misses; only a sweep inside the cancel latency can still break it."""
+    applied = [_book(-1, BIDS, ASKS)]
+    base = UPBID + [_trade(7.5, 0.52, 10.0, 1), _trade(7.5, 0.53, 20.0, 1)]
+    sweep = lambda t: [_trade(t, 0.50, 10.0, -1), _trade(t, 0.49, 20.0, -1)]          # noqa: E731
+    r = _arm(applied, base + sweep(7.7), 'T1|MAKER_ONLY|CONS')
+    e = r['executable_modeled_fills']
+    assert (e['locks'], e['lock_breaks'], e['event_guard_cancels'], e['lock_break_causes']) == (1, 0, 1, {})
+    assert r['payoff']['floor'] == 0.2 and r['payoff']['locked_at_close'] and e['time_to_first_lock_s'] == 7.5
+    r = _arm(applied, base + sweep(7.6), 'T1|MAKER_ONLY|CONS')
+    e = r['executable_modeled_fills']
+    assert (e['locks'], e['lock_breaks'], e['cancel_race_fills']) == (1, 1, 1)
+    assert e['lock_break_causes'] == {'CANCEL_RACE_MAKER_FILL': 1} and not r['payoff']['locked_at_close']

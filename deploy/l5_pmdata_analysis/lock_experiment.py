@@ -151,7 +151,9 @@ class LockSim:
         self.max_cap = D(0)
         self.done_cancel = False
         self.n = dict(maker_fills=0, taker_attempts=0, taker_full=0, taker_partial=0, taker_unsuccessful=0,
-                      cancel_race_fills=0, reprices=0, locks=0, lock_breaks=0, attempts_exposed_to_open_orders=0)
+                      cancel_race_fills=0, reprices=0, locks=0, lock_breaks=0, attempts_exposed_to_open_orders=0,
+                      event_guard_cancels=0)
+        self.break_causes = {}
         self.shares = dict(maker=D(0), taker=D(0))
         self.lock_by = {}
         self.guard_rej = {}
@@ -168,7 +170,7 @@ class LockSim:
     def vec(self):
         return O.payoff_vector(self.legs(), 2)
 
-    def _add(self, x, qty, cost, kind, ts):
+    def _add(self, x, qty, cost, kind, ts, cause=None):
         t_s = (ts - self.start) / NS
         self.q[x] += qty
         self.c[x] += cost
@@ -187,6 +189,22 @@ class LockSim:
         elif f <= 0 and self.locked:
             self.locked = False
             self.n['lock_breaks'] += 1
+            self.break_causes[cause] = self.break_causes.get(cause, 0) + 1
+
+    def _protect(self, ts):
+        """Event-level guard: the moment the modeled fills have a positive floor, every resting order whose fill
+        (alone or with the other outstanding orders) could lower it is cancelled NOW, not at the next
+        one-second mark. The cancel still needs `latency`: fills inside it are cancel-race fills."""
+        if not self.locked:
+            return
+        for o in self.orders:
+            if o.cancel_at is not None:
+                continue
+            gd = O.guard(self.legs(), self._outstanding(skip=o), O.Order(CON[o.side], o.rem, 'maker', _dp(o.px)),
+                         self.fee_fn, LOT, max_position=self.cap, max_scenarios=64)
+            if not gd['accept']:
+                o.cancel_at = ts + self.lat
+                self.n['event_guard_cancels'] += 1
 
     def _gap(self):
         """-> (light side, heavy side, gap) or None when balanced."""
@@ -349,7 +367,8 @@ class LockSim:
             left -= t
         self.fees += cost - notional
         self.taker_fill_s.append((ts - self.start) / NS)
-        self._add(x, got, cost, 'taker', ts)
+        self._add(x, got, cost, 'taker', ts, 'TAKER_ARRIVAL_AFTER_MAKER_LOCK')
+        self._protect(ts)
         self.try_lock(ts)
 
     # ------------------------------------------------------------------ maker queue
@@ -411,12 +430,14 @@ class LockSim:
             self.n['maker_fills'] += 1
             if o.cancel_at is not None:
                 self.n['cancel_race_fills'] += 1
-            self._add(o.side, fq, px * fq + self.fee_fn([(px, fq)], 'maker'), 'maker', ts)
+            self._add(o.side, fq, px * fq + self.fee_fn([(px, fq)], 'maker'), 'maker', ts,
+                      'CANCEL_RACE_MAKER_FILL' if o.cancel_at is not None else 'RESTING_MAKER_FILL_NO_CANCEL_REQUESTED')
             hit = True
             if o.rem < LOT:
                 self.orders.remove(o)
                 self.next_post[o.side] = (ts - self.start) / NS + self.P.replenish_s
         if hit:
+            self._protect(ts)
             self.try_lock(ts)
 
     # ------------------------------------------------------------------ one-second mark
@@ -491,7 +512,7 @@ class LockSim:
                 opp_time_s_event_level=round(self.opp_time, 2)),
             executable_modeled_fills=dict(
                 self.n, maker_shares=r2(self.shares['maker']), taker_shares=r2(self.shares['taker']),
-                lock_by=self.lock_by, guard_rejections=self.guard_rej, first_fill_s=r2(self.first_fill_s),
+                lock_by=self.lock_by, lock_break_causes=self.break_causes, guard_rejections=self.guard_rej, first_fill_s=r2(self.first_fill_s),
                 time_to_first_lock_s=r2(self.first_lock_s),
                 first_fill_to_lock_s=r2(None if self.first_lock_s is None else self.first_lock_s - self.first_fill_s)),
             payoff=dict(
@@ -544,7 +565,8 @@ def run_window(applied, trs, evs_by_bound, start_ns, up_won, P=None):
 _SUM_H = ('stranded_seconds', 'opp_seconds', 'missed_opp_seconds', 'opp_episodes_event_level',
           'opp_time_s_event_level')
 _SUM_E = ('maker_fills', 'taker_attempts', 'taker_full', 'taker_partial', 'taker_unsuccessful',
-          'cancel_race_fills', 'reprices', 'locks', 'lock_breaks', 'attempts_exposed_to_open_orders')
+          'cancel_race_fills', 'reprices', 'locks', 'lock_breaks', 'attempts_exposed_to_open_orders',
+          'event_guard_cancels')
 
 
 def pool(results):
@@ -554,7 +576,7 @@ def pool(results):
     a = dict(windows=len(results), windows_traded=0, windows_locked_at_close=0, windows_ever_locked=0,
              settled_windows=0, ambiguous_windows=0, settled_net_inferred=0.0, wins=0, losses=0, flat=0,
              worst_case_all_windows=0.0, best_case_all_windows=0.0, fees_taker_modelled=0.0, max_capital=0.0,
-             maker_shares=0.0, taker_shares=0.0, guard_rejections=0)
+             maker_shares=0.0, taker_shares=0.0, guard_rejections=0, lock_break_causes={})
     a.update({k: 0 for k in _SUM_H + _SUM_E})
     ttl, f2l = [], []
     for r in results:
@@ -566,6 +588,8 @@ def pool(results):
         a['maker_shares'] += e['maker_shares']
         a['taker_shares'] += e['taker_shares']
         a['guard_rejections'] += sum(e['guard_rejections'].values())
+        for c, v in e['lock_break_causes'].items():
+            a['lock_break_causes'][c] = a['lock_break_causes'].get(c, 0) + v
         a['windows_traded'] += int(e['first_fill_s'] is not None)
         a['windows_ever_locked'] += int(e['time_to_first_lock_s'] is not None)
         a['windows_locked_at_close'] += int(p['locked_at_close'])
