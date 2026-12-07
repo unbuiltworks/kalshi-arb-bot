@@ -1,0 +1,182 @@
+{
+ "title": "PROPOSAL, NOT APPLIED: one entry for the existing ACCOUNTING_REBASES list (src/l5_pmus_live_runner.py), which calls InventoryStore.rebase_session_accounting",
+ "status": "DRY RUN. This entry is in no code list and no ledger. Adding it to ACCOUNTING_REBASES and deploying is the act that needs the owner's approval of sha256 below.",
+ "spec": {
+  "id": "venue-cash-measured-20261207",
+  "matches_realized_total": "-79.4351",
+  "attributed": "-74.2515",
+  "cash_delta": "-74.2515",
+  "anchor": {
+   "at_read_utc": "2026-12-07T21:26:00Z",
+   "at_read_balance": "293.4641",
+   "prior_anchor_utc": "2026-11-16T00:11:52Z",
+   "prior_anchor_balance": "338.3456",
+   "flat_at_each_read": "2026-12-07T21:26Z: venue /v1/portfolio/positions zero rows, /v1/orders/open zero rows, unsettledFunds 0, currentBalance = buyingPower = 293.4641 (deployment fe27c698 at 5d60993d). 2026-11-16T00:11:52Z: as recorded by residual-zeroing-20261116.",
+   "non_trade_flows_between_reads_usd": {
+    "EXTERNAL_CAPITAL": "0",
+    "INTERNAL_TRANSFER": "18.06",
+    "PROMOTIONAL_BONUS": "10",
+    "STRATEGY_INCENTIVE": "1.31"
+   },
+   "loss_carried_from_prior_anchor_usd": "-74.2515"
+  },
+  "reason": "owner direction 2026-12-07 (issue #251): the venue balance is authoritative. Trading-only cash result between two flat reads: 293.4641 - 338.3456 - 29.37 of non-trade rows = -74.2515. The loss since the 2026-11-16 anchor is CARRIED, not zeroed; the cumulative ceiling is unchanged."
+ },
+ "sha256": "1c7664d6aa135c7b1f94f3f5fc08fb65e74ac89dcd3b0bf3a37974a62e11cfb5",
+ "arithmetic": {
+  "closing_cash": "293.4641",
+  "opening_cash": "338.3456",
+  "equity_change": "-44.8815",
+  "minus_external_capital": "0",
+  "minus_promotional_bonus": "10",
+  "minus_transfers": "18.06",
+  "minus_incentive_rows": "1.31",
+  "trading_only": "-74.2515",
+  "residual": "0.0000"
+ },
+ "before_after": {
+  "ceiling_usd": "85",
+  "before": {
+   "ledger_lifetime_usd": "-79.4351",
+   "venue_downward_usd": "-8.0656",
+   "btc5m_lane_usd": "-3.04",
+   "conservative_usd": "-90.5407",
+   "headroom_usd": "-5.5407"
+  },
+  "after": {
+   "ledger_lifetime_usd": "-74.2515",
+   "venue_downward_usd": "0 (scope restarts at the new anchor; every earlier difference is inside the measured cash)",
+   "btc5m_lane_usd": "0 (its settled history is at or before the new cash read)",
+   "conservative_usd": "-74.2515",
+   "headroom_usd": "10.7485"
+  }
+ },
+ "reward_transfer_attribution": [
+  {
+   "transfers": [
+    [
+     "2026-09-09",
+     "2.88"
+    ],
+    [
+     "2026-09-10",
+     "1.65"
+    ],
+    [
+     "2026-09-14",
+     "2.51"
+    ]
+   ],
+   "sum": "7.04",
+   "paid_earnings_market_dates": {
+    "2026-09-07": "2.57",
+    "2026-09-08": "1.96",
+    "2026-09-09": "1.51",
+    "2026-09-10": "1.00"
+   },
+   "match": "EXACT_GROUP",
+   "before_anchor": true
+  },
+  {
+   "transfers": [
+    [
+     "2026-11-17T18:41",
+     "2.76"
+    ],
+    [
+     "2026-11-17T18:54",
+     "3.20"
+    ]
+   ],
+   "sum": "5.96",
+   "paid_earnings_market_dates": {
+    "2026-11-14": "3.01",
+    "2026-11-15": "2.95"
+   },
+   "match": "EXACT_GROUP",
+   "before_anchor": false
+  },
+  {
+   "transfers": [
+    [
+     "2026-11-17T20:55",
+     "1.13"
+    ],
+    [
+     "2026-11-19",
+     "8.66"
+    ]
+   ],
+   "sum": "9.79",
+   "paid_earnings_market_dates": {
+    "2026-11-16": "1.15",
+    "2026-11-17": "0.38",
+    "2026-11-18": "8.26"
+   },
+   "match": "EXACT_GROUP (the split between the two transfers is not by market date: 0.02 differs)",
+   "before_anchor": false
+  },
+  {
+   "transfers": [
+    [
+     "2026-11-24",
+     "1.30"
+    ]
+   ],
+   "sum": "1.30",
+   "paid_earnings_market_dates": {
+    "2026-11-22": "1.30"
+   },
+   "match": "EXACT",
+   "before_anchor": false
+  },
+  {
+   "transfers": [
+    [
+     "2026-12-01",
+     "1.01"
+    ]
+   ],
+   "sum": "1.01",
+   "paid_earnings_market_dates": {
+    "2026-11-25": "0.60",
+    "2026-11-26": "0.41"
+   },
+   "match": "EXACT",
+   "before_anchor": false
+  },
+  {
+   "transfers": [
+    [
+     "2026-09-06",
+     "10"
+    ],
+    [
+     "2026-10-02",
+     "0.45"
+    ],
+    [
+     "2026-10-02",
+     "0.03"
+    ],
+    [
+     "2026-10-02",
+     "0.30"
+    ],
+    [
+     "2026-10-02",
+     "0.04"
+    ]
+   ],
+   "sum": "10.82",
+   "paid_earnings_market_dates": {},
+   "match": "NOT_A_REWARD: no paid earning corresponds",
+   "before_anchor": true
+  }
+ ],
+ "reward_note": "the earnings rows carry no id and no time (the audit printed null for both); dates are the market date in each row's slug. 127 PAID rows, 25.10; every transfer after the anchor (18.06) is matched to PAID earnings by an exact group sum.",
+ "open_points": [
+  "flatness at 2026-11-16T00:11:52Z rests on the venue's zero position rows at 21:49Z and 22:49Z on 2026-11-15 and equal balance reads; no read exists between 22:49Z and 00:11:52Z. One market dated 2026-11-15 (aec-atpdb-barryingild-dominkplanin-2026-11-15, venue result +0.15, unbooked) is inside the venue-basis scope that starts 00:58:25Z, so a position held across the anchor is possible. If one was, the anchor equity was higher than 338.3456 by its value and the loss is larger than -74.2515 by that value.",
+  "the rebase verb has no inspect mode: it must be exercised on a copy of the production state file before it is deployed (the daily figure was disturbed by the 2026-11-15 rebase)."
+ ]
+}

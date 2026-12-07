@@ -134,3 +134,52 @@ def test_the_open_fixture(tmp_path):
     assert snap["reconciliation"]["status"] == SNAP.RESERVED
     assert SNAP.evaluate(snap, now=W.NOW)["headroom_usd"] == "46.90"
     _check(FIX_OPEN, snap)
+
+
+# ---- the venue-cash rebase proposal (a file; in no code list)
+
+PROPOSAL = ROOT / "analysis/l5/account_journal/" \
+    "venue_cash_rebase_proposal_2026-12-07.json"
+
+
+def test_the_rebase_proposal_is_exact_and_is_not_in_the_code():
+    import hashlib
+    from decimal import Decimal as D
+    doc = json.loads(PROPOSAL.read_text())
+    spec = doc["spec"]
+    canon = json.dumps(spec, sort_keys=True, separators=(",", ":"))
+    assert hashlib.sha256(canon.encode()).hexdigest() == doc["sha256"]
+    a = doc["arithmetic"]
+    flows = sum(D(v) for v in spec["anchor"][
+        "non_trade_flows_between_reads_usd"].values())
+    assert D(a["closing_cash"]) - D(a["opening_cash"]) - flows == D(
+        spec["cash_delta"]) == D(spec["attributed"]) == D("-74.2515")
+    assert D("85") + D(spec["attributed"]) == D(
+        doc["before_after"]["after"]["headroom_usd"])
+    paid = sum(D(v) for g in doc["reward_transfer_attribution"]
+               for v in g["paid_earnings_market_dates"].values())
+    moved = sum(D(x[1]) for g in doc["reward_transfer_attribution"]
+                for x in g["transfers"])
+    assert paid == D("25.10") and moved == D("35.92")
+    after = sum(D(g["sum"]) for g in doc["reward_transfer_attribution"]
+                if not g["before_anchor"])
+    assert after == D("18.06")
+    runner = (ROOT / "src/l5_pmus_live_runner.py").read_text()
+    assert spec["id"] not in runner            # proposed, never shipped
+
+
+def test_the_existing_rebase_verb_carries_the_loss(tmp_path):
+    """The real verb on a scratch ledger: the loss is carried, not zeroed."""
+    from decimal import Decimal as D
+    from src import l5_live_execution as LX
+    spec = json.loads(PROPOSAL.read_text())["spec"]
+    s = LX.InventoryStore(str(tmp_path / "inv.json"))
+    s.state["realized_attributed"] = spec["matches_realized_total"]
+    s.state["realized_unattributed"] = "0"
+    assert s.realized_today() == D(spec["matches_realized_total"])
+    out = s.rebase_session_accounting(
+        attributed=D(spec["attributed"]), cash_delta=D(spec["cash_delta"]),
+        anchor=spec["anchor"], reason=spec["reason"])
+    assert D(out["realized_total"]) == D("-74.2515")
+    assert D(out["realized_unattributed"]) == 0
+    assert s.state["cash_anchor"]["at_read_balance"] == "293.4641"
