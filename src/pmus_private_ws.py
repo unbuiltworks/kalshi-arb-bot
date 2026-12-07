@@ -171,6 +171,35 @@ def row_filled(row: Mapping[str, Any]) -> Optional[D]:
     return None
 
 
+def close_info(exc: Any) -> Dict[str, Any]:
+    """How a connection ended, from the exception the websocket library
+    raised: the close frame's code and reason (received and sent), or the
+    HTTP status of a handshake the venue refused. Shape only; never raises.
+    Works across library versions (`rcvd` / `sent` close frames, the older
+    `code` / `reason`, `response.status_code` or `status_code`)."""
+    out: Dict[str, Any] = {"error": type(exc).__name__}
+    try:
+        for side in ("rcvd", "sent"):
+            fr = getattr(exc, side, None)
+            if fr is not None and getattr(fr, "code", None) is not None:
+                out[side + "_code"] = int(fr.code)
+                out[side + "_reason"] = str(
+                    getattr(fr, "reason", "") or "")[:120]
+        code = getattr(exc, "code", None)
+        if "rcvd_code" not in out and isinstance(code, int) \
+                and not isinstance(code, bool):
+            out["rcvd_code"] = code
+            out["rcvd_reason"] = str(getattr(exc, "reason", "") or "")[:120]
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        if status is None:
+            status = getattr(exc, "status_code", None)
+        if isinstance(status, int) and not isinstance(status, bool):
+            out["http_status"] = status
+    except Exception:                                     # noqa: BLE001
+        pass
+    return out
+
+
 class OrderStream:
     """Thread-safe view of the private order stream. Pure state machine in
     `ingest`; the socket thread only feeds it."""
@@ -205,6 +234,7 @@ class OrderStream:
         self._snap0 = 0
         self.last_error: Optional[str] = None
         self._stop = False
+        self._reconnect_req = False
         self._thread: Optional[threading.Thread] = None
 
     # ------------------------------------------------------ connection
@@ -234,6 +264,25 @@ class OrderStream:
             self._snap_pending.clear()
             if err:
                 self.last_error = err
+
+    # ----------------------------------------------------- measurement
+    def note_measure(self, kind: str, **kw: Any) -> None:
+        """A MEASURED observation from the socket loop: "connect" (s: the
+        websocket handshake, dial to open), "ping_rtt" (s: protocol ping to
+        pong), "closed" (how a connection ended: close code / reason, HTTP
+        status of a refused handshake, the local reason). This client keeps
+        none of it; an observer subclass may. Nothing here is sent."""
+
+    def _measure(self, kind: str, **kw: Any) -> None:
+        try:
+            self.note_measure(kind, **kw)
+        except Exception:                                 # noqa: BLE001
+            pass
+
+    def request_reconnect(self) -> None:
+        """Ask the socket loop to close this connection and dial again (the
+        ordinary reconnect path, backoff included). Sends nothing itself."""
+        self._reconnect_req = True
 
     # ---------------------------------------------------------- ingest
     def ingest(self, msg: Any, now: Optional[float] = None) -> int:
@@ -484,6 +533,8 @@ class OrderStream:
         backoff = 1.0
         while not self._stop:
             err = None
+            info: Dict[str, Any] = {}
+            t_dial = self.clock()
             try:
                 # ping_interval=None: this loop pings itself so a pong can
                 # be recorded as liveness (the SDK leaves keep-alive to the
@@ -492,6 +543,7 @@ class OrderStream:
                         WS_URL, additional_headers=ws_headers(),
                         max_size=8 * 1024 * 1024, open_timeout=10,
                         ping_interval=None) as ws:
+                    self._measure("connect", s=self.clock() - t_dial)
                     self.note_connected()
                     backoff = 1.0
                     snake = self.encoding == "docs_snake"
@@ -507,6 +559,10 @@ class OrderStream:
                     first_snap = True
                     while not self._stop:
                         now = self.clock()
+                        if self._reconnect_req:
+                            self._reconnect_req = False
+                            err = "requested_reconnect"
+                            break
                         if self.rejected and now - t_conn >= REJECT_HOLD_S:
                             # rejected: leave it up long enough to log,
                             # then reconnect with the other encoding
@@ -527,8 +583,11 @@ class OrderStream:
                         if now - last_ping >= PING_S:
                             last_ping = now
                             try:
+                                t_ping = self.clock()
                                 pong = await ws.ping()
                                 await asyncio.wait_for(pong, PING_TIMEOUT_S)
+                                self._measure("ping_rtt",
+                                              s=self.clock() - t_ping)
                                 self.note_alive()
                             except asyncio.TimeoutError:
                                 with self._lock:
@@ -549,7 +608,9 @@ class OrderStream:
                         self.ingest(msg)
             except Exception as exc:                      # noqa: BLE001
                 err = "%s:%s" % (type(exc).__name__, str(exc)[:160])
+                info = close_info(exc)
             finally:
+                self._measure("closed", local=err, **info)
                 self.note_disconnected(err)
             if self._stop:
                 break

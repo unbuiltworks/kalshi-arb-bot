@@ -268,6 +268,26 @@ def shared_limiter() -> "RateLimiter":
     return _SHARED_LIMITER
 
 
+#: MEASUREMENT ONLY, DEFAULT None. When set, `_request` tells it how long
+#: each request it ALREADY makes took on the wire: (method, path, seconds,
+#: ok). It is called after the limiter and the request, cannot change
+#: either, sends nothing, and an observer that raises is ignored. Nothing
+#: sets it unless a shadow measurement run asks for it.
+REQUEST_OBSERVER: Optional[Any] = None
+
+
+def _observe_request(method: str, path: str, started: float,
+                     ok: bool) -> None:
+    obs = REQUEST_OBSERVER
+    if obs is None:
+        return
+    try:
+        obs(str(method).upper(), str(path), time.monotonic() - started,
+            bool(ok))
+    except Exception:                                          # noqa: BLE001
+        pass
+
+
 def reset_shared_limiter() -> None:
     """Tests only. A live process never discards its limiter."""
     global _SHARED_LIMITER
@@ -809,15 +829,18 @@ class PmusTransport:
                 "cancel-only object")
         write = str(method).upper() != "GET"
         self.limiter.before(write=write)
+        _t0 = time.monotonic()
         try:
             out = (http or self.http).request(method, path, body, base)
         except BaseException as exc:                           # noqa: BLE001
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise
+            _observe_request(method, path, _t0, False)
             if is_rate_limited(exc):
                 self.limiter.on_429()
             raise
         self.limiter.on_success()
+        _observe_request(method, path, _t0, True)
         return out
 
     def _get(self, path: str, base: str = Q1.API) -> Any:

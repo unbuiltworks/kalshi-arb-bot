@@ -2947,10 +2947,12 @@ def _hint_print_mark(prints: Optional[List[Tuple[float, Decimal]]]
     return hi, sum(1 for t, _p in prints if t == hi)
 
 
-def own_fill_state(sess) -> Dict[str, Any]:
+def own_fill_state(sess, cfg: Optional[Mapping[str, Any]] = None
+                   ) -> Dict[str, Any]:
     connected, connects = _hint_feed_conn(sess)
     mark_t, mark_n = _hint_print_mark(_hint_prints(sess))
-    return {"cfg": own_fill_config(), "pending": None, "early": None,
+    return {"cfg": own_fill_config() if cfg is None else dict(cfg),
+            "pending": None, "early": None,
             "steps": 0, "ev_n": len(vars(sess).get("_wake_order_events")
                                     or ()),
             "seq": None, "conn": None, "connects": connects,
@@ -3137,10 +3139,19 @@ def wake_begin(sess) -> None:
         if getattr(sess, "_wake", None) is not None:
             sess._wake = None
         return None
-    sess._wake = {
-        "fill": own_fill_state(sess) if own_fill_wake_on() else None,
+    sess._wake = _wake_state(
+        sess, own_fill_state(sess) if own_fill_wake_on() else None,
+        wake_config())
+    return None
+
+
+def _wake_state(sess, fill: Optional[Dict[str, Any]],
+                cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """The wait's state at the start of a window."""
+    return {
+        "fill": fill,
         "deadline_is_step": False, "last_step_t": None, "stop_at": None,
-        "cfg": wake_config(), "deadline": None, "last_wake_t": None,
+        "cfg": cfg, "deadline": None, "last_wake_t": None,
         "book_seq": wake_book_seq(sess), "pending_book": 0,
         "pending_order": False, "events_seen": 0, "events_marked": 0,
         "events_reconciled": 0, "foreign_event": False,
@@ -3148,7 +3159,6 @@ def wake_begin(sess) -> None:
         "early_steps": 0, "wakes": 0, "book_events": 0,
         "order_events": 0, "halt_wakes": 0, "cadence_steps": 0,
         "coalesced_max": 0, "skips": {}}
-    return None
 
 
 def wake_book_seq(sess) -> Any:
@@ -3497,6 +3507,452 @@ def wake_end(sess) -> None:
                     round(st["fill"]["max_wait_s"], 3)})}}),
         **_order_stream_summary(sess)})
     sess._wake = None
+
+
+#: ---------------- OWN-FILL WAKE, SHADOW COUNTERFACTUAL: REPAY ON vs OFF.
+#: Runs ONLY while L5_BTC5M_PRIVATE_ORDER_STREAM_SHADOW=ON, in the loop that
+#: is also the disarmed / resident loop. It sends nothing and reads nothing
+#: from the venue: it looks at the public trade prints the authenticated
+#: market-data socket ALREADY holds, and once per finished window logs one
+#: L5_BTC5M_OWN_FILL_SHADOW line.
+#:
+#: WHAT IS REAL AND WHAT IS NOT IN THAT LINE.
+#:   * MEASURED: the prints (price, the venue's trade time, our receipt
+#:     time, the authenticated top of book at receipt), so the print lag
+#:     and the print price convention; the round trip of whatever signed
+#:     GETs this process made anyway.
+#:   * HYPOTHETICAL: the orders. A disarmed lane has none, so the replay
+#:     pretends ONE maker order rests on each side at the touch (UP at the
+#:     bid, DOWN at 1 - ask), re-priced at each step. That is the densest
+#:     hint stream a quoting lane could see from these prints.
+#:   * SIMULATED: the schedule. The SAME `wake_wait` the trading loop runs
+#:     is driven on a virtual clock over those prints, three times: flags
+#:     off, own-fill wake, own-fill wake with REPAY. Steps take no time
+#:     unless the process's token bucket (same rate and burst, a private
+#:     copy) makes a would-be read wait.
+#: No order exists, so `would_be_*` are counts of what a step WOULD have
+#: asked the venue for, never of anything asked.
+OWN_FILL_SHADOW_KIND = "L5_BTC5M_OWN_FILL_SHADOW"
+SHADOW_ARMS = (("OFF", False, False), ("WAKE", True, False),
+               ("WAKE_REPAY", True, True))
+#: prints kept for one window, and how far back the replay's feed looks
+SHADOW_PRINTS_MAX = 30000
+_SHADOW_TAIL_S = 2.0
+#: the rolling span the would-be signed reads are counted over
+SHADOW_ROLLING_S = 10.0
+#: a print this far outside the touch still counts as at the touch
+SHADOW_PX_TOL = Decimal("0.02")
+
+
+class _ShadowLedger:
+    """The hypothetical orders. Nothing here is a ledger of ours."""
+    halted_reason = None
+
+    def __init__(self) -> None:
+        self.rows: Dict[str, Dict[str, Any]] = {}
+        self.n = 0
+
+    def live_orders(self) -> Dict[str, Dict[str, Any]]:
+        return dict(self.rows)
+
+    def owns_venue_order_id(self, vid: Any) -> bool:
+        return False
+
+
+class _ShadowFeed:
+    """The recorded prints as the feed would have held them at a virtual
+    time. `rows`: [(receipt t, price, bid, ask)], oldest first."""
+
+    def __init__(self, clock: Callable[[], float], rows: List[tuple]):
+        import bisect
+        self._bisect = bisect.bisect_right
+        self.clock, self.rows = clock, rows
+        self.ts = [r[0] for r in rows]
+        self.connected, self.connects = True, 1
+
+    def _n(self) -> int:
+        return self._bisect(self.ts, self.clock())
+
+    def trades(self, slug: str) -> List[dict]:
+        n = self._n()
+        lo = self._bisect(self.ts, self.clock() - _SHADOW_TAIL_S)
+        lo = max(lo, n - OWN_FILL_PRINT_BUFFER + 1, 0)
+        return [{"t": r[0], "px": r[1]} for r in self.rows[lo:n]]
+
+    def snapshot(self, slug: str) -> Optional[Dict[str, Any]]:
+        n = self._n()
+        if not n:
+            return None
+        return {"bid": self.rows[n - 1][2], "ask": self.rows[n - 1][3],
+                "book_updates": n, "bid_shares": None, "ask_shares": None}
+
+
+class _ShadowSession:
+    """What `wake_wait` asks of a session, on a virtual clock."""
+
+    def __init__(self, market: str, t0: float, rows: List[tuple]) -> None:
+        import types
+        self.market, self.now = market, float(t0)
+        self.ex = _ShadowLedger()
+        self.t = types.SimpleNamespace(ws_book=_ShadowFeed(self.clock, rows))
+        self._wake: Any = None
+
+    def clock(self) -> float:
+        return self.now
+
+    def sleep(self, s: float) -> None:
+        self.now += float(s) if s > 0 else 1e-3
+
+    def halt_fn(self) -> Dict[str, Any]:
+        return {"ok": True}
+
+    def _log(self, kind: str, doc: Mapping[str, Any]) -> None:
+        return None
+
+
+def _shadow_requote(sess: _ShadowSession) -> Tuple[int, int]:
+    """Re-price the hypothetical orders to the touch. (placed, replaced)."""
+    snap = sess.t.ws_book.snapshot(sess.market) or {}
+    bid, ask = _dec(snap.get("bid")), _dec(snap.get("ask"))
+    want = ((C.UP, bid), (C.DOWN, None if ask is None else Decimal(1) - ask))
+    rows, placed, replaced = sess.ex.rows, 0, 0
+    for side, price in want:
+        if price is None or not (Decimal(0) < price < Decimal(1)):
+            continue
+        key = next((c for c, r in rows.items() if r["side"] == side), None)
+        if key is not None and rows[key]["price"] == price:
+            continue
+        if key is not None:
+            del rows[key]
+            replaced += 1
+        sess.ex.n += 1
+        coid = "shadow-%d" % sess.ex.n
+        rows[coid] = {"market": sess.market, "side": side, "price": price,
+                      "state": "HYPOTHETICAL", "venue_order_id": coid,
+                      "cancel_requested": False}
+        placed += 1
+    return placed, replaced
+
+
+def own_fill_shadow_replay(rows: List[tuple], ws_t: float, *,
+                           wake: bool, repay: bool,
+                           max_early: int = OWN_FILL_MAX_STEPS_DEFAULT,
+                           market: str = "shadow",
+                           rps: Optional[float] = None,
+                           burst: Optional[float] = None,
+                           detail: bool = False) -> Dict[str, Any]:
+    """ONE window's schedule over recorded prints, by the real `wake_wait`
+    on a virtual clock. `rows`: [(receipt t, price, bid, ask)] oldest
+    first. Sends nothing; touches no environment variable and no ledger.
+
+    Every would-be call goes through a PRIVATE token bucket built like the
+    process's (`rps`, `burst`: the shared limiter's unless given), on the
+    virtual clock, so the count of would-be signed reads in any rolling
+    span is the count the real door would have let through."""
+    from src import l5_pmus_transport as T
+    sess = _ShadowSession(market, ws_t, rows)
+    #: the same two settings `T.shared_limiter` reads; the process's own
+    #: limiter is neither created nor touched here
+    lim = T.RateLimiter(
+        rps=float(os.getenv("PMUS_RPS", "1.5")) if rps is None else rps,
+        burst=float(os.getenv("PMUS_BURST", "4")) if burst is None
+        else burst, now_fn=sess.clock, sleep_fn=sess.sleep)
+    stop_at = ws_t + WINDOW_S - CANCEL_LEAD_S
+    if wake:
+        cfg: Dict[str, Any] = {
+            "enabled": True, "min_gap_s": OWN_FILL_MIN_GAP_S,
+            "max_early_steps": min(int(max_early), WAKE_MAX_EARLY_CEILING)}
+        if repay:
+            cfg.update(repay=True, repay_s_per_step=OWN_FILL_REPAY_S,
+                       max_owed_s=OWN_FILL_MAX_DEBT_S)
+        sess._wake = _wake_state(
+            sess, own_fill_state(sess, cfg),
+            #: EVENT WAKEUP is not part of this comparison
+            dict(wake_config(), enabled=False, fallback_s=None))
+    steps: List[float] = []
+    read_t: List[float] = []
+    early = submits = cancels = other_wakes = 0
+    fl = None if sess._wake is None else sess._wake["fill"]
+    while sess.clock() < stop_at:
+        steps.append(sess.clock())
+        if fl is not None and fl["early"] is not None:
+            early += 1
+        # ---- what the step WOULD ask the venue for. Nothing is asked.
+        for _ in range(len(sess.ex.rows)):        # the poll: one per order
+            lim.before(write=False)
+            read_t.append(sess.clock())
+        placed, replaced = _shadow_requote(sess)
+        for _ in range(replaced):
+            lim.before(write=True)
+            cancels += 1
+        for _ in range(placed):
+            for _r in range(2):                   # open orders, positions
+                lim.before(write=False)
+                read_t.append(sess.clock())
+            lim.before(write=True)
+            submits += 1
+        wk = wake_wait(sess, stop_at, None, {"ok": True})
+        while wk is not None and sess.clock() < stop_at:
+            #: a wake that is not a step (a halt found by a dropped hint).
+            #: The blocked branch would run; no step, no decision.
+            other_wakes += 1
+            wk = wake_wait(sess, stop_at, wk, {"ok": False})
+    gaps = [b - a for a, b in zip(steps, steps[1:])]
+    worst_reads, lo = 0, 0
+    for hi, t in enumerate(read_t):
+        while read_t[lo] < t - SHADOW_ROLLING_S:
+            lo += 1
+        worst_reads = max(worst_reads, hi - lo + 1)
+    allowed = lim.burst + lim.rps * SHADOW_ROLLING_S
+    out: Dict[str, Any] = {
+        "steps": len(steps), "early_steps": early,
+        "would_be_signed_reads": len(read_t),
+        "would_be_submits": submits, "would_be_cancels": cancels,
+        "worst_gap_between_steps_s": round(max(gaps), 3) if gaps else None,
+        "would_be_signed_reads_in_any_%ds" % int(SHADOW_ROLLING_S):
+            worst_reads,
+        "rolling_read_limit_in_%ds" % int(SHADOW_ROLLING_S):
+            round(allowed, 2),
+        "within_rolling_read_limit": worst_reads <= allowed + 1e-9,
+        "limiter_waits": lim.counts["throttled_waits"],
+        "limiter_wait_s": round(lim.total_wait_s, 3),
+        "wakes_that_were_not_steps": other_wakes}
+    if fl is not None:
+        out.update(
+            hints=dict(fl["hints"]), hints_dropped=dict(fl["held"]),
+            hints_covered_by_a_due_step=fl["superseded"],
+            max_owed_s=round(fl["debt_max"], 3),
+            owed_at_end_s=round(fl["debt"], 3))
+    if detail:
+        out["step_times_s"] = [round(t - ws_t, 3) for t in steps]
+    return out
+
+
+def print_convention(rows: List[tuple]) -> Dict[str, Any]:
+    """Are public prints priced on the UP leg whatever side traded?
+
+    For each print with a two-sided authenticated top of book at receipt:
+    is its price at that book (bid - tol .. ask + tol), or at the MIRRORED
+    book (1 - ask - tol .. 1 - bid + tol), which is where a print quoted
+    on the DOWN leg would sit? Prints taken while the two ranges overlap
+    (a book near 0.50) cannot tell and are counted apart. MEASURED."""
+    c = {"at_up_leg_book": 0, "at_mirrored_book": 0, "at_neither": 0,
+         "ambiguous_book_near_half": 0, "no_two_sided_book": 0}
+    one = Decimal(1)
+    for _t, px, bid, ask in rows:
+        px, bid, ask = _dec(px), _dec(bid), _dec(ask)
+        if px is None or bid is None or ask is None or bid > ask:
+            c["no_two_sided_book"] += 1
+            continue
+        lo, hi = bid - SHADOW_PX_TOL, ask + SHADOW_PX_TOL
+        mlo, mhi = one - ask - SHADOW_PX_TOL, one - bid + SHADOW_PX_TOL
+        if lo <= mhi and mlo <= hi:
+            c["ambiguous_book_near_half"] += 1
+        elif lo <= px <= hi:
+            c["at_up_leg_book"] += 1
+        elif mlo <= px <= mhi:
+            c["at_mirrored_book"] += 1
+        else:
+            c["at_neither"] += 1
+    told = c["at_up_leg_book"] + c["at_mirrored_book"] + c["at_neither"]
+    reads = ("NOT_OBSERVED" if told < 20 else
+             "UP_LEG_ONLY" if c["at_up_leg_book"] >= 0.98 * told
+             and c["at_mirrored_book"] == 0 else
+             "MIXED_OR_DOWN_LEG")
+    return dict(c, prints_that_can_tell=told, reads_as=reads, note=(
+        "UP_LEG_ONLY is what the hint rule assumes (a DOWN order at q is "
+        "hinted by a print at or above 1 - q). MIXED_OR_DOWN_LEG means "
+        "some prints sit at the mirrored price: the DOWN rule would then "
+        "miss or misread them. It says nothing about whether OUR fills "
+        "are printed at all: that needs an order of ours to fill."))
+
+
+class RequestRtt:
+    """Round trips of the signed calls this process ALREADY makes, as the
+    transport's one door reports them. Adds no call. Thread-safe."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._by: Dict[str, List[float]] = {}
+        self._failed: Dict[str, int] = {}
+
+    @staticmethod
+    def shape(method: str, path: str) -> str:
+        """`GET /v1/order/*`: any path part holding a digit (an id, a
+        market) is replaced; the query string is dropped."""
+        parts = []
+        for seg in str(path).split("?", 1)[0].split("/"):
+            keep = seg in ("v1", "v2") or not any(ch.isdigit() for ch in seg)
+            parts.append(seg if keep else "*")
+        return "%s %s" % (method, "/".join(parts)[:80])
+
+    def note(self, method: str, path: str, seconds: float, ok: bool) -> None:
+        key = self.shape(method, path)
+        with self._lock:
+            if key not in self._by and len(self._by) >= 24:
+                return
+            xs = self._by.setdefault(key, [])
+            xs.append(float(seconds))
+            del xs[:-500]
+            if not ok:
+                self._failed[key] = self._failed.get(key, 0) + 1
+
+    def report(self) -> Dict[str, Any]:
+        with self._lock:
+            by = {k: dict(OSTREAM.series_stats(v),
+                          failed=self._failed.get(k, 0))
+                  for k, v in self._by.items()}
+        return {"label": "MEASURED", "by_call": by,
+                "calls_measured": sum(v["n"] for v in by.values()),
+                "note": ("wire time of signed calls this process made "
+                         "anyway (after the token bucket, send to parsed "
+                         "answer, local monotonic clock). No call is added "
+                         "to measure it. A disarmed resident loop makes "
+                         "signed GETs only at boot (settlement recovery, "
+                         "when something is pending): calls_measured 0 "
+                         "means it made none, not that they were fast.")}
+
+
+REQUEST_RTT = RequestRtt()
+
+
+class ShadowWindows:
+    """Collects one window's prints from the feed, loop thread only."""
+
+    def __init__(self) -> None:
+        self.ws: Optional[int] = None
+        self.rows: List[tuple] = []
+        self.mark: Tuple[Optional[float], int] = (None, 0)
+        self.lost = 0
+        self.first_seen_t: Optional[float] = None
+        self.windows = 0
+
+    def collect(self, auth_book: Any, slug: str, now: float) -> None:
+        got = auth_book.trades(slug) or ()
+        prints = sorted(
+            (float(r["t"]), r.get("px"), r.get("bid_at_trade"),
+             r.get("ask_at_trade"), r.get("trade_time"))
+            for r in got if isinstance(r, Mapping)
+            and r.get("t") is not None)
+        if self.first_seen_t is None:
+            self.first_seen_t = now
+        if not prints:
+            return
+        mt, mn = self.mark
+        if mt is None:
+            fresh = prints
+        else:
+            at_mark = [x for x in prints if x[0] == mt]
+            fresh = at_mark[mn:] + [x for x in prints if x[0] > mt]
+            if len(prints) >= OWN_FILL_PRINT_BUFFER and prints[0][0] > mt:
+                self.lost += 1            # the buffer rolled past our mark
+        hi = prints[-1][0]
+        self.mark = (hi, sum(1 for x in prints if x[0] == hi))
+        room = SHADOW_PRINTS_MAX - len(self.rows)
+        self.rows.extend(fresh[:max(0, room)])
+
+
+SHADOW_WINDOWS = ShadowWindows()
+
+
+def own_fill_shadow_report(state: ShadowWindows, slug: str
+                           ) -> Dict[str, Any]:
+    """The line for one finished window. Pure: no clock, no venue."""
+    ws = float(state.ws or 0)
+    rows = [r for r in state.rows if ws <= r[0] < ws + WINDOW_S]
+    lags = []
+    for r in rows:
+        src = OSTREAM.parse_venue_ts(r[4])
+        if src is not None:
+            lags.append(r[0] - src)
+    replay_rows = [(r[0], _dec(r[1]), r[2], r[3]) for r in rows
+                   if _dec(r[1]) is not None]
+    cap = own_fill_config()["max_early_steps"]
+    arms = {name: own_fill_shadow_replay(replay_rows, ws, wake=w, repay=rp,
+                                         max_early=cap, market=slug)
+            for name, w, rp in SHADOW_ARMS}
+    off, base, on = (arms[n] for n, _w, _r in SHADOW_ARMS)
+    return {
+        "market": slug, "prints": len(rows),
+        "prints_lost_from_the_feed_buffer": state.lost,
+        "collected_from_window_start": bool(
+            state.first_seen_t is not None
+            and state.first_seen_t <= ws + 2 * RESIDENT_POLL_S),
+        "print_venue_time_to_receipt_s": dict(
+            OSTREAM.series_stats(lags), label="MEASURED",
+            unstamped=len(rows) - len(lags),
+            note="our receipt minus the venue's trade time: includes the "
+                 "unmeasured offset between the two clocks"),
+        "print_convention": dict(print_convention(
+            [r[:4] for r in rows]), label="MEASURED"),
+        "schedule": dict(arms, label=(
+            "SIMULATED schedule (the real wait logic on a virtual clock) "
+            "over MEASURED print times with HYPOTHETICAL orders at the "
+            "touch. would_be_* are not calls: nothing was sent.")),
+        "repay_vs_no_repay": {
+            "steps": [base["steps"], on["steps"]],
+            "steps_with_flags_off": off["steps"],
+            "worst_gap_between_steps_s": [
+                base["worst_gap_between_steps_s"],
+                on["worst_gap_between_steps_s"]],
+            "would_be_signed_reads": [base["would_be_signed_reads"],
+                                      on["would_be_signed_reads"]],
+            "would_be_submits": [base["would_be_submits"],
+                                 on["would_be_submits"]],
+            "no_arm_has_more_steps_than_flags_off": (
+                base["steps"] <= off["steps"]
+                and on["steps"] <= off["steps"]),
+            "every_arm_within_rolling_read_limit": all(
+                a["within_rolling_read_limit"] for a in arms.values()),
+            "order": "[own-fill wake, own-fill wake + REPAY]"},
+        "submission_budget": submission_budget(),
+        "operator_halt_set_in_this_process": AUTH.operator_halt_engaged(),
+        "signed_call_rtt": REQUEST_RTT.report(),
+        "labels": ("SHADOW. No order exists and none was sent. Real "
+                   "submissions are bounded by the owner's per-class "
+                   "budgets (claimed before every POST) and real signed "
+                   "reads by the process's token bucket, whatever the "
+                   "step count; would_be_submits is compared with "
+                   "neither here because nothing is claimed in shadow.")}
+
+
+def own_fill_shadow_tick(auth_book: Any, now: Optional[float] = None,
+                         state: Optional[ShadowWindows] = None
+                         ) -> Optional[Dict[str, Any]]:
+    """ONCE PER LOOP ITERATION, next to `OSTREAM.tick()`. Not in SHADOW
+    mode, or no feed: nothing at all. Otherwise it folds the prints the
+    feed already holds and, when a window has ended, emits that window's
+    line. Sends nothing; never raises (except KeyboardInterrupt /
+    SystemExit)."""
+    try:
+        b = OSTREAM.ACTIVE
+        if (b is None or b.mode != OSTREAM.MODE_SHADOW
+                or auth_book is None):
+            return None
+        state = SHADOW_WINDOWS if state is None else state
+        now = time.time() if now is None else float(now)
+        ws = int(now // WINDOW_S * WINDOW_S)
+        doc = None
+        if state.ws is not None and ws != state.ws:
+            prev = slug_for_start(int(state.ws))
+            state.collect(auth_book, prev, now)      # its last prints
+            doc = own_fill_shadow_report(state, prev)
+            state.windows += 1
+            doc["window_n"] = state.windows
+            emit(OWN_FILL_SHADOW_KIND, doc)
+        if ws != state.ws:
+            state.ws, state.rows, state.mark = ws, [], (None, 0)
+            state.lost, state.first_seen_t = 0, None
+        state.collect(auth_book, slug_for_start(ws), now)
+        return doc
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        try:
+            emit(OWN_FILL_SHADOW_KIND, {"error": type(exc).__name__})
+        except Exception:                                      # noqa: BLE001
+            pass
+        return None
 
 
 class Session:
@@ -4496,6 +4952,10 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     from src import l5_btc_reference as REF
     from src import l5_series_registry as REG
     from src import l5_pmus_transport as T
+    #: SHADOW MEASUREMENT ONLY: time the signed calls this process makes
+    #: anyway. Unset (the default): the transport's door is untouched.
+    if OSTREAM.mode()["mode"] == OSTREAM.MODE_SHADOW:
+        T.REQUEST_OBSERVER = REQUEST_RTT.note
     market = (os.getenv(X.MARKET_ENV) or "").strip()
     root = (os.getenv(AUTH.LEDGER_ENV) or "/state/btc5m/auth.jsonl")
     root = os.path.dirname(root)
@@ -4883,6 +5343,7 @@ def main() -> int:            # pragma: no cover - the service entrypoint
             #: HEALTH AND READINESS EVIDENCE BEFORE ANY BRANCH
             loop_health_tick(auth_book, now_.timestamp())
             OSTREAM.tick()            # disarmed and resident included
+            own_fill_shadow_tick(auth_book, now_.timestamp())
             gate = persistent_gate(now=now_)
             if not gate["ok"]:
                 emit("L5_BTC5M_PERSISTENT_GATE",
