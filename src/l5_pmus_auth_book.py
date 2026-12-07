@@ -29,6 +29,7 @@ import asyncio
 import datetime as dt
 import json
 import os
+import random
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
@@ -65,6 +66,24 @@ RESUB_SLOW_S = 30.0
 #: independent recorder received 1,747; 115 L5 actions were refused STALE.
 #: A legitimately quiet market was measured silent ~2.8s, far below this.
 STALL_S = 10.0
+#: RECONNECT BACKOFF. 2026-12 BTC5m: while the venue held BTC markets at
+#: MARKET_STATE_HALTED with empty books it closed the socket every 25-40 s
+#: with 1001 "server shutting down"; the backoff was reset to 1 s on every
+#: successful handshake, so ~250 connects ran in ~75 min. The backoff now
+#: grows 1,2,4,8,16,30 s (with jitter) across repeated QUICK closes and is
+#: reset only once a connection has survived BACKOFF_RESET_S or delivered
+#: an OPEN two-sided book.
+BACKOFF_STEPS_S = (1.0, 2.0, 4.0, 8.0, 16.0, 30.0)
+BACKOFF_JITTER = 0.2
+BACKOFF_RESET_S = 60.0
+#: a slug that delivered ANY market frame (book, or only a state such as
+#: HALTED) this recently on the current connection is live on it: a fresh
+#: connection cannot get it anything this one is not already receiving.
+#: The resubscribe exists for SILENT subscriptions (measured 2026-09-24).
+SLUG_LIVE_S = RESUB_SLOW_S
+#: an {"error": "invalid_message"} arriving this soon after one of our
+#: outbound heartbeats is attributed to that heartbeat.
+INVALID_ATTRIB_S = 2.0
 
 
 def window_start(now: Optional[float] = None) -> int:
@@ -208,6 +227,22 @@ class AuthBook:
         self.subscribed_at_open: set = set()
         self._thread: Optional[threading.Thread] = None
         self._stop = False
+        #: slug -> last time THIS connection delivered a market frame for it
+        self.slug_frame_t: Dict[str, float] = {}
+        #: reconnect backoff state (see BACKOFF_STEPS_S)
+        self.backoff_i = 0
+        self.last_backoff_s = 0.0
+        self.quick_closes = 0
+        self.conn_t: Optional[float] = None
+        self.conn_open_book = False
+        #: outbound heartbeats; switched off once the venue is seen to answer
+        #: them with invalid_message (see note_control_frame)
+        self.heartbeats_enabled = True
+        self.heartbeats_sent = 0
+        self.last_hb_sent_t: Optional[float] = None
+        self.invalid_messages = 0
+        self.invalid_after_heartbeat = 0
+        self.empty_subscribes_skipped = 0
 
     # ------------------------------------------------------------ fold
         #: optional callable(raw_frame, now). See ingest().
@@ -287,6 +322,7 @@ class AuthBook:
                     self.observer_errors += 1
             for sh in self.frame_shapes(msg):
                 slug = sh.pop("slug")
+                self.slug_frame_t[slug] = now
                 if sh.get("state"):
                     self.first_state.setdefault(slug, {}).setdefault(
                         sh["state"], now)
@@ -306,12 +342,18 @@ class AuthBook:
                                              "both_sides_served": False,
                                              "trades": [], "book_updates": 0})
                 self.state[slug]["market_state"] = st
+                self.slug_frame_t[slug] = now
             for slug, s in self.state.items():
                 if (slug not in self.first_book and s.get("bid") is not None
                         and s.get("ask") is not None):
                     self.first_book[slug] = now
                 if slug not in self.first_trade and s.get("trades"):
                     self.first_trade[slug] = s["trades"][0]["t"]
+                if (not self.conn_open_book and s.get("bid") is not None
+                        and s.get("ask") is not None
+                        and str(s.get("market_state") or "MARKET_STATE_OPEN"
+                                ).upper() == "MARKET_STATE_OPEN"):
+                    self.conn_open_book = True
 
     def drop_books(self) -> None:
         """A new connection starts from the venue's fresh full snapshot:
@@ -321,6 +363,9 @@ class AuthBook:
             for st in self.state.values():
                 for k in ("bid", "bid_qty", "ask", "ask_qty", "transact_time"):
                     st[k] = None
+            # liveness marks are per connection, like the books
+            self.slug_frame_t.clear()
+            self.conn_open_book = False
 
     # ------------------------------------------------------------ reads
     def snapshot(self, slug: str) -> Optional[Dict[str, Any]]:
@@ -397,6 +442,12 @@ class AuthBook:
             if st is None or now < st or now >= st + self.window_s:
                 continue
             if slug in self.first_book:
+                continue
+            # SUBSCRIBED AND RECEIVING (even HALTED / empty-book frames):
+            # a fresh connection would get the same thing. Re-subscribing
+            # here only churned the socket ~1 per 25 s per slug.
+            ft = self.slug_frame_t.get(slug)
+            if ft is not None and now - ft < SLUG_LIVE_S:
                 continue
             r = self.resub.get(slug)
             every = RESUB_EVERY_S if (r is None or r[2] < RESUB_FAST_MAX) \
@@ -507,6 +558,16 @@ class AuthBook:
         if isinstance(msg, dict) and set(msg) <= {"heartbeat"}:
             return
         self.control_frames_n += 1
+        if "invalid_message" in json.dumps(msg, default=str)[:2000]:
+            self.invalid_messages += 1
+            if (self.last_hb_sent_t is not None
+                    and 0.0 <= now - self.last_hb_sent_t <= INVALID_ATTRIB_S):
+                # the venue rejects our heartbeat frame: stop sending it.
+                # Liveness is unaffected -- the websockets library keeps
+                # its own protocol-level ping, and STALL_S still replaces
+                # a silent socket.
+                self.invalid_after_heartbeat += 1
+                self.heartbeats_enabled = False
 
         def pick(d: Any) -> Dict[str, Any]:
             out: Dict[str, Any] = {}
@@ -606,6 +667,12 @@ class AuthBook:
         now = self.clock()
         out = {"connected": self.connected, "connects": self.connects,
                "stall_reconnects": self.stall_reconnects,
+               "quick_closes": self.quick_closes,
+               "last_backoff_s": self.last_backoff_s,
+               "heartbeats_enabled": self.heartbeats_enabled,
+               "heartbeats_sent": self.heartbeats_sent,
+               "invalid_messages": self.invalid_messages,
+               "invalid_after_heartbeat": self.invalid_after_heartbeat,
                "subscribed": list(self.subscribed),
                # KEPT, and now explicitly named for what it measures. The old
                # key is retained so existing readers do not break, beside the
@@ -640,7 +707,43 @@ class AuthBook:
     def _run_thread(self) -> None:
         asyncio.run(self._run())
 
+    # ------------------------------------------------------------ backoff
+    def note_connected(self, now: float) -> None:
+        self.conn_t = now
+        self.conn_open_book = False
+
+    def next_backoff(self, now: float,
+                     rand: Callable[[], float] = random.random) -> float:
+        """Delay before the next connect after a close at `now`. A
+        connection that survived BACKOFF_RESET_S or delivered an OPEN
+        two-sided book resets the ladder; a quick close climbs it."""
+        healthy = self.conn_open_book or (
+            self.conn_t is not None and now - self.conn_t >= BACKOFF_RESET_S)
+        if healthy:
+            self.backoff_i = 0
+        else:
+            self.quick_closes += 1
+        base = BACKOFF_STEPS_S[min(self.backoff_i, len(BACKOFF_STEPS_S) - 1)]
+        self.backoff_i = min(self.backoff_i + 1, len(BACKOFF_STEPS_S) - 1)
+        j = 1.0 + BACKOFF_JITTER * (2.0 * rand() - 1.0)
+        self.last_backoff_s = round(min(base * j, BACKOFF_STEPS_S[-1]), 3)
+        self.conn_t = None
+        return self.last_backoff_s
+
+    async def _send_heartbeat(self, ws) -> bool:
+        if not self.heartbeats_enabled:
+            return False
+        await ws.send(json.dumps(R.guard_outbound({"heartbeat": {}})))
+        with self.lock:
+            self.heartbeats_sent += 1
+            self.last_hb_sent_t = self.clock()
+        return True
+
     async def _subscribe(self, ws, slugs: List[str]) -> None:
+        if not slugs:
+            # an empty market_slugs subscribe is not a valid request
+            self.empty_subscribes_skipped += 1
+            return
         for frame in R.subscribe_frames(slugs):
             await ws.send(json.dumps(R.guard_outbound(frame)))
         now = self.clock()
@@ -652,7 +755,6 @@ class AuthBook:
 
     async def _run(self) -> None:
         import websockets
-        backoff = 1.0
         while not self._stop:
             try:
                 headers = R.auth_headers(os.environ[R.KEY_ENV].strip(),
@@ -664,7 +766,7 @@ class AuthBook:
                     self.connects += 1
                     self.subscribed = []
                     self.drop_books()
-                    backoff = 1.0
+                    self.note_connected(self.clock())
                     await self._subscribe(ws, self.slugs_fn(self.clock(),
                                                             self.lead_s))
                     last_hb = time.monotonic()
@@ -692,8 +794,7 @@ class AuthBook:
                             raw = await asyncio.wait_for(ws.recv(), timeout=5)
                         except asyncio.TimeoutError:
                             if time.monotonic() - last_hb >= R.IDLE_HEARTBEAT_S:
-                                await ws.send(json.dumps(
-                                    R.guard_outbound({"heartbeat": {}})))
+                                await self._send_heartbeat(ws)
                                 last_hb = time.monotonic()
                             continue
                         try:
@@ -701,8 +802,7 @@ class AuthBook:
                         except ValueError:
                             continue
                         if isinstance(msg, dict) and "heartbeat" in msg:
-                            await ws.send(json.dumps(
-                                R.guard_outbound({"heartbeat": {}})))
+                            await self._send_heartbeat(ws)
                             last_hb = time.monotonic()
                         self.ingest(msg, self.clock())
             except Exception as exc:                           # noqa: BLE001
@@ -714,6 +814,6 @@ class AuthBook:
                 break
             if self.forced_reconnect:
                 self.forced_reconnect = False
+                self.conn_t = None
                 continue                           # no backoff: planned
-            await asyncio.sleep(backoff)
-            backoff = min(backoff * 2, 30.0)
+            await asyncio.sleep(self.next_backoff(self.clock()))
