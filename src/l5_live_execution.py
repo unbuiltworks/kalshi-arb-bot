@@ -4345,6 +4345,24 @@ class InventoryStore:
         except (KeyError, TypeError, ValueError):
             return None
 
+    def _superseded_by_rebase(self, posted_t: Any) -> Optional[bool]:
+        """True when a correction posted at `posted_t` was already on the
+        books when the NEWEST rebase was applied (so that rebase replaced
+        the total it was part of), False when it was posted after it or no
+        rebase is on record, None when either time is unreadable."""
+        try:
+            log = [r for r in (self.state.get("accounting_rebase_log") or [])
+                   if isinstance(r, Mapping)]
+            if not log:
+                return False
+            last = dt.datetime.fromisoformat(
+                str(log[-1]["t"]).replace("Z", "+00:00"))
+            at = dt.datetime.fromisoformat(
+                str(posted_t).replace("Z", "+00:00"))
+            return at <= last
+        except (KeyError, TypeError, ValueError):
+            return None
+
     def repair_round_trips_inside_cash_anchor(
             self, reader: Optional[int] = None) -> List[Dict[str, Any]]:
         """ONE-TIME reversal of round-trip corrections of rows that settled
@@ -4366,7 +4384,9 @@ class InventoryStore:
         attributed line and the legacy scalar by -delta, any residual offset
         written by cdfa68f4d removed, the unknown-basis keys and the risk
         floor restored, the venue-attest cursor closed for the round-trip
-        form. The correction record is KEPT (marked reversed, with the time)
+        form. A correction posted BEFORE the newest rebase was applied is
+        never reversed: that rebase's cash-measured figure already replaced
+        the total that held it. The correction record is KEPT (marked reversed, with the time)
         as audit evidence of the venue's result. Durable; runs once. Never
         raises.
         """
@@ -4383,6 +4403,14 @@ class InventoryStore:
                     continue
                 inside = self._inside_cash_anchor(rec.get("settled_at"))
                 if inside is not True:
+                    continue
+                if self._superseded_by_rebase(rec.get("t")) is not False:
+                    # the correction EXISTED when the newest rebase was
+                    # applied, so that rebase's cash-measured figure already
+                    # replaced the total it was part of: reversing it now
+                    # would book its delta a second time (live 2026-12-07,
+                    # f4e17237: five corrections reversed, -457.03, basis
+                    # unreconciled). Unreadable times change nothing.
                     continue
                 delta = finite_decimal(rec.get("delta"))
                 market = str(rec.get("market") or "")
