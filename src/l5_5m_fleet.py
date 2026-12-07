@@ -127,6 +127,11 @@ def fills_port_base() -> int:
     return n
 
 
+#: see `child_env`; spelled as src/l5_btc5m_order_stream.py spells them
+PRIVATE_ORDER_STREAM_ENVS = ("L5_BTC5M_PRIVATE_ORDER_STREAM",
+                             "L5_BTC5M_PRIVATE_ORDER_STREAM_SHADOW")
+
+
 def child_env(strategy: str, root: str, children: List[str]) -> Dict[str, str]:
     """One child's environment. Everything that must not be shared is
     made distinct here, by construction rather than by configuration.
@@ -168,6 +173,14 @@ def child_env(strategy: str, root: str, children: List[str]) -> Dict[str, str]:
     elif strategy != ORIGIN.BTC5M:
         env["L5_CAMPAIGN_APPROVAL"] = ""     # no approval: it will refuse
     env.pop(FLEET_ENV, None)                 # a child never forks a fleet
+    #: THE PRIVATE ORDER STREAM IS ONE CONNECTION PER FLEET, NOT ONE PER
+    #: CHILD. Every child inherits the service's variables, so without
+    #: this each lane would open its own authenticated websocket on the
+    #: one API key, and whether the venue limits those is not known. Only
+    #: the BTC5m lane keeps the two switches.
+    if strategy != ORIGIN.BTC5M:
+        for k in PRIVATE_ORDER_STREAM_ENVS:
+            env.pop(k, None)
     return env
 
 

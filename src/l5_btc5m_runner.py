@@ -55,6 +55,7 @@ from src import l5_order_registry_server as REG
 from src import l5_live_authorization as AUTH
 from src import l5_asset_spec as ASPEC
 from src import l5_btc5m_lifecycle as LC
+from src import l5_btc5m_order_stream as OSTREAM
 
 D = Decimal
 UTC = dt.timezone.utc
@@ -2773,8 +2774,10 @@ def wake_config() -> Dict[str, Any]:
 #:     DOWN at q: print >= 1 - q), each print used once;
 #:   * the authenticated top of book no longer reaching its price (UP: bid
 #:     below p; DOWN: ask above 1 - q), once per order;
-#:   * `Session.note_order_event` for an order the ledger owns (the entry
-#:     point for a future order stream; nothing calls it today);
+#:   * `Session.note_order_event` for an order the ledger owns: called
+#:     only by the private order stream's hand-off, and only when
+#:     L5_BTC5M_PRIVATE_ORDER_STREAM=ON (src/l5_btc5m_order_stream.py;
+#:     default off, wire format unvalidated on the venue);
 #:   * the feed reconnected, prints were lost from its rolling buffer, or
 #:     an order-stream sequence number skipped or its connection changed:
 #:     hints may have been missed, so a reconciliation is asked for.
@@ -2791,16 +2794,45 @@ def wake_config() -> Dict[str, Any]:
 #: step's duration) + STEP_S, exactly where it would have been had the
 #: replaced step run at D. So the number of steps in a window, and with it
 #: every per-step request (signed order reads, account reads, the public
-#: record), is at most what it is with the flag off. Further bounds:
-#:   * at most ONE early step per reconciliation interval: no hint is taken
-#:     while the next step is more than STEP_S away;
+#: record), is at most what it is with the flag off. The price: a step
+#: taken x early is followed by a wait of STEP_S + x, up to ~2 x STEP_S
+#: with an order resting and nothing reading it.
+#:
+#: L5_BTC5M_OWN_FILL_WAKE_REPAY (DEFAULT OFF, exact spelling ON, and only
+#: with L5_BTC5M_OWN_FILL_WAKE=ON) CLOSES THAT GAP, still without one more
+#: step:
+#:   * the time an early step was pulled forward is a DEBT (seconds);
+#:   * after EVERY step the wait is STEP_S + min(debt, OWN_FILL_REPAY_S),
+#:     and the debt falls by what was added. So the wait from the end of
+#:     one reconciliation step to the start of the next is NEVER more than
+#:     STEP_S + OWN_FILL_REPAY_S, early step or not, and is STEP_S exactly
+#:     while nothing is owed (no hints: the original cadence);
+#:   * a step is taken only where the ORIGINAL loop would have taken one:
+#:     each step stands for the original step at (its time + the debt then
+#:     owed), and runs only while that is before the window's stop. Step
+#:     for step the count is the original count, so every per-step request
+#:     (signed order reads, account reads, the public record) is at most
+#:     what it is with the flag off;
+#:   * no early step that would owe more than OWN_FILL_MAX_DEBT_S, or that
+#:     could not be repaid OWN_FILL_REPAY_MARGIN_STEPS intervals before the
+#:     window's stop. (Only if steps themselves run so long that this
+#:     margin is used up can a debt reach the stop; the last wait is then
+#:     at most STEP_S + that remainder, and never an extra step.)
+#: Further bounds, as before:
+#:   * no hint is taken while the next step is more than STEP_S away;
 #:   * never sooner than OWN_FILL_MIN_GAP_S after the previous step ended;
 #:   * never in the window's last interval, where the original loop runs no
 #:     further step (an early one would be an extra step);
 #:   * at most L5_BTC5M_OWN_FILL_WAKE_MAX_STEPS per window.
-#: The price: after an early step the next reconciliation is up to
-#: 2 x STEP_S later instead of STEP_S, unless another hint arrives once the
-#: replaced deadline has passed.
+#: The price of REPAY: while a debt is being repaid the cadence is STEP_S
+#: + OWN_FILL_REPAY_S instead of STEP_S; a hint that would owe too much
+#: waits until it would not; and the steps of a window, the same in number,
+#: run up to OWN_FILL_MAX_DEBT_S EARLIER than the flag-off steps for as
+#: long as something is owed. Whatever the controller does on the clock
+#: (requoting an order past its age limit, say) is done at a step, so it
+#: can happen at a slightly different moment than with REPAY off -- in a
+#: simulated no-fill window, one more requote fitted in. Every submission
+#: still goes through `_place` and the owner's per-class budgets.
 #:
 #: FAIL CLOSED. No early step while any open order of ours is UNCERTAIN,
 #: has no venue id or has a cancel pending, the ledger is halted or
@@ -2809,9 +2841,18 @@ def wake_config() -> Dict[str, Any]:
 #: dropped, the halts are read, and the step runs at its deadline.
 OWN_FILL_WAKE_ENV = "L5_BTC5M_OWN_FILL_WAKE"
 OWN_FILL_MAX_STEPS_ENV = "L5_BTC5M_OWN_FILL_WAKE_MAX_STEPS"
+OWN_FILL_REPAY_ENV = "L5_BTC5M_OWN_FILL_WAKE_REPAY"
 OWN_FILL_MAX_STEPS_DEFAULT = 20
 #: least time from the end of one step to an early step. Not configurable.
 OWN_FILL_MIN_GAP_S = WAKE_MIN_INTERVAL_FLOOR_S
+#: what each wait is lengthened by while pulled-forward time is owed: the
+#: most a reconciliation can be later than the original cadence. Not
+#: configurable.
+OWN_FILL_REPAY_S = 0.5
+#: the most pulled-forward time that may be owed at once. Not configurable.
+OWN_FILL_MAX_DEBT_S = STEP_S
+#: an early step must be repayable this many intervals before the stop
+OWN_FILL_REPAY_MARGIN_STEPS = 4
 #: the feed keeps this many prints per market (pmus_ws_evidence_recorder.
 #: apply_events trims to the last 500): a full buffer holding nothing we
 #: have seen means prints were lost between two looks.
@@ -2836,12 +2877,22 @@ def own_fill_wake_on() -> bool:
     return (os.getenv(OWN_FILL_WAKE_ENV) or "").strip() == "ON"
 
 
+def own_fill_repay_on() -> bool:
+    """Exact spelling ON, and only with own-fill wake itself ON."""
+    return (own_fill_wake_on()
+            and (os.getenv(OWN_FILL_REPAY_ENV) or "").strip() == "ON")
+
+
 def own_fill_config() -> Dict[str, Any]:
     raw = (os.getenv(OWN_FILL_MAX_STEPS_ENV) or "").strip()
     cap = int(raw) if raw.isdigit() else OWN_FILL_MAX_STEPS_DEFAULT
-    return {"enabled": own_fill_wake_on(),
-            "max_early_steps": min(cap, WAKE_MAX_EARLY_CEILING),
-            "min_gap_s": OWN_FILL_MIN_GAP_S}
+    out = {"enabled": own_fill_wake_on(),
+           "max_early_steps": min(cap, WAKE_MAX_EARLY_CEILING),
+           "min_gap_s": OWN_FILL_MIN_GAP_S}
+    if own_fill_repay_on():
+        out.update(repay=True, repay_s_per_step=OWN_FILL_REPAY_S,
+                   max_owed_s=OWN_FILL_MAX_DEBT_S)
+    return out
 
 
 def _hint_feed(sess) -> Any:
@@ -2905,6 +2956,7 @@ def own_fill_state(sess) -> Dict[str, Any]:
             "seq": None, "conn": None, "connects": connects,
             "was_connected": connected, "mark_t": mark_t,
             "mark_n": mark_n, "book_hinted": set(), "halt_due": None,
+            "debt": 0.0, "debt_max": 0.0, "max_wait_s": 0.0,
             "hints": {}, "duplicates": 0, "held": {},
             "superseded": 0, "pulled_forward_s": []}
 
@@ -3064,6 +3116,17 @@ def own_fill_refusal(sess, st: Dict[str, Any], now: float
         return "INTERVAL_ALREADY_USED", True
     if now - st["last_step_t"] < fl["cfg"]["min_gap_s"] - 1e-9:
         return "MIN_GAP", True
+    if not fl["cfg"].get("repay"):
+        return None, False
+    #: REPAY: what would be owed if the step started now. Too much: the
+    #: hint waits (the pull shrinks as the deadline nears).
+    owed = fl["debt"] + max(0.0, st["deadline"] - now)
+    if owed > OWN_FILL_MAX_DEBT_S + 1e-9:
+        return "REPAYMENT_OWED", True
+    intervals = -(-owed // OWN_FILL_REPAY_S) + OWN_FILL_REPAY_MARGIN_STEPS
+    if (st["stop_at"] - st["deadline"]
+            < intervals * (STEP_S + OWN_FILL_REPAY_S)):
+        return "TOO_LATE_TO_REPAY", False
     return None, False
 
 
@@ -3076,7 +3139,7 @@ def wake_begin(sess) -> None:
         return None
     sess._wake = {
         "fill": own_fill_state(sess) if own_fill_wake_on() else None,
-        "deadline_is_step": False, "last_step_t": None,
+        "deadline_is_step": False, "last_step_t": None, "stop_at": None,
         "cfg": wake_config(), "deadline": None, "last_wake_t": None,
         "book_seq": wake_book_seq(sess), "pending_book": 0,
         "pending_order": False, "events_seen": 0, "events_marked": 0,
@@ -3203,21 +3266,45 @@ def wake_wait(sess, stop_at: float, prev: Any = None,
     fl = st["fill"]
     now = sess.clock()
     st["last_step_t"] = now
+    st["stop_at"] = stop_at
     if prev is None:
         #: a reconciliation step just ended. Its deadline is where the
         #: original sleep would have ended, and nothing moves it.
         early = None if fl is None else fl["early"]
-        if early is None:
-            st["deadline"] = now + max(0.0, min(STEP_S, stop_at - now))
-            st["deadline_is_step"] = now + STEP_S < stop_at
+        if fl is None or not fl["cfg"].get("repay"):
+            if early is None:
+                st["deadline"] = now + max(0.0, min(STEP_S, stop_at - now))
+                st["deadline_is_step"] = now + STEP_S < stop_at
+            else:
+                #: OWN-FILL WAKE: that step ran EARLY, in place of the one
+                #: due at `early["deadline"]`. The next is due where it
+                #: would have been had the replaced step run on time and
+                #: taken as long.
+                due = early["deadline"] + (now - early["t"]) + STEP_S
+                st["deadline"] = max(now, min(due, stop_at))
+                st["deadline_is_step"] = due < stop_at
+                fl["early"] = None
         else:
-            #: OWN-FILL WAKE: that step ran EARLY, in place of the one due
-            #: at `early["deadline"]`. The next is due where it would have
-            #: been had the replaced step run on time and taken as long.
-            due = early["deadline"] + (now - early["t"]) + STEP_S
-            st["deadline"] = max(now, min(due, stop_at))
-            st["deadline_is_step"] = due < stop_at
-            fl["early"] = None
+            #: OWN-FILL WAKE, REPAY. A step that ran EARLY, in place of
+            #: the one due at `early["deadline"]`, owes the time it was
+            #: pulled forward. This step stands for the original loop's
+            #: step that ended at now + debt: the next one exists only if
+            #: the original's would (it + STEP_S before the stop), and is
+            #: due STEP_S from now plus at most OWN_FILL_REPAY_S of the
+            #: debt.
+            if early is not None:
+                fl["debt"] += max(0.0, early["deadline"] - early["t"])
+                fl["debt_max"] = max(fl["debt_max"], fl["debt"])
+                fl["early"] = None
+            if now + fl["debt"] + STEP_S < stop_at:
+                repay = min(fl["debt"], OWN_FILL_REPAY_S)
+                fl["debt"] -= repay
+                st["deadline"] = now + STEP_S + repay
+                st["deadline_is_step"] = True
+            else:
+                st["deadline"] = max(now, stop_at)
+                st["deadline_is_step"] = False
+            fl["max_wait_s"] = max(fl["max_wait_s"], st["deadline"] - now)
         if fl is not None:
             if fl["pending"] is not None:
                 fl["superseded"] += 1         # that step's poll covered it
@@ -3242,6 +3329,11 @@ def wake_wait(sess, stop_at: float, prev: Any = None,
         if now >= st["deadline"]:
             return wake_mark_step(sess)
         #: fold what has ALREADY arrived in-process. No request.
+        if fl is not None:
+            #: L5_BTC5M_PRIVATE_ORDER_STREAM: what the private stream's
+            #: thread queued is handed to `note_order_event` HERE, on the
+            #: loop thread, owned ids only. No stream bound: nothing.
+            OSTREAM.drain(sess)
         seq = wake_book_seq(sess)
         if seq is not None and seq != st["book_seq"]:
             st["book_seq"] = seq
@@ -3364,6 +3456,18 @@ def wake_log_fields(sess, wk: Any) -> Dict[str, Any]:
     return {"wake": {"kind": "RECONCILE"} if wk is None else dict(wk)}
 
 
+def _order_stream_summary(sess) -> Dict[str, Any]:
+    """The private order stream's health for the window's summary line.
+    No stream bound to this session: no key."""
+    try:
+        b = vars(sess).get("_order_stream")
+        return {} if b is None else {"private_order_stream": b.status()}
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return {}
+
+
 def wake_end(sess) -> None:
     """One summary per window. Flag off: nothing."""
     st = getattr(sess, "_wake", None)
@@ -3385,7 +3489,13 @@ def wake_end(sess) -> None:
             "duplicate_order_events": st["fill"]["duplicates"],
             "hints_dropped": dict(st["fill"]["held"]),
             "hints_covered_by_a_due_step": st["fill"]["superseded"],
-            "pulled_forward_s": list(st["fill"]["pulled_forward_s"])}})})
+            "pulled_forward_s": list(st["fill"]["pulled_forward_s"]),
+            **({} if not st["fill"]["cfg"].get("repay") else {
+                "max_owed_s": round(st["fill"]["debt_max"], 3),
+                "owed_at_end_s": round(st["fill"]["debt"], 3),
+                "max_wait_between_steps_s":
+                    round(st["fill"]["max_wait_s"], 3)})}}),
+        **_order_stream_summary(sess)})
     sess._wake = None
 
 
@@ -3840,6 +3950,7 @@ class Session:
             if _wk is None:
                 #: HEALTH BEFORE ANY BRANCH: blocked steps emit it too
                 loop_health_tick(vars(self.t).get("ws_book"), now)
+                OSTREAM.tick()        # no stream: nothing at all
                 self.settle_earlier_windows(now)
             g = self.gates()
             if not g["ok"]:
@@ -4473,6 +4584,20 @@ def main() -> int:            # pragma: no cover - the service entrypoint
         emit("L5_BTC5M_AUTH_BOOK", {"started": False,
                                     "why": type(exc).__name__})
 
+    # THE PRIVATE ORDER STREAM (L5_BTC5M_PRIVATE_ORDER_STREAM /
+    # ..._SHADOW, both default off; see src/l5_btc5m_order_stream.py). A
+    # HINT source for L5_BTC5M_OWN_FILL_WAKE, or in SHADOW a health log
+    # only. Daemon thread, read-only, no order path, no REST request.
+    # Started here so it also runs while the lane is resident and
+    # disarmed. With neither variable set this logs and does nothing.
+    try:
+        OSTREAM.boot(emit)
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        emit(OSTREAM.KIND_BOOT, {"started": False,
+                                 "why": type(exc).__name__})
+
     def one_window(slug: str, max_windows: int,
                    settle_wait_s: float = SETTLE_WAIT_S
                    ) -> Dict[str, Any]:
@@ -4519,7 +4644,11 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                 (os.getenv(HALT_URL_ENV) or "").strip()),
             max_windows=max_windows,
             settle_wait_s=settle_wait_s)
-        return sess.run()
+        OSTREAM.attach(sess)          # no stream, or SHADOW: nothing
+        try:
+            return sess.run()
+        finally:
+            OSTREAM.detach(sess)
 
     # WHICH WINDOWS. Either the ONE the owner named, which is the original
     # behaviour and the default, or -- only when the owner opts in -- every
@@ -4753,6 +4882,7 @@ def main() -> int:            # pragma: no cover - the service entrypoint
             now_ = dt.datetime.now(UTC)
             #: HEALTH AND READINESS EVIDENCE BEFORE ANY BRANCH
             loop_health_tick(auth_book, now_.timestamp())
+            OSTREAM.tick()            # disarmed and resident included
             gate = persistent_gate(now=now_)
             if not gate["ok"]:
                 emit("L5_BTC5M_PERSISTENT_GATE",
