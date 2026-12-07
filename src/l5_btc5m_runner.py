@@ -2664,6 +2664,352 @@ def _recovery_block(ex: Any, market: Any, settled: Any,
     return {"recovery_by_kind": rows}
 
 
+#: ---------------- EVENT WAKEUP: local decision wakes between the signed
+#: reconciliation steps. DEFAULT OFF; exact spelling ON enables it.
+#:
+#: WHAT IT IS FOR. The loop slept a fixed STEP_S between steps, so a book
+#: change waited up to one whole cadence for the next decision (measured
+#: 2026-12-04: analysis/l5/btc5m/friday_reference/LATENCY.md). With the
+#: flag on, the sleep is taken in WAKE_SLICE_S pieces and an in-process
+#: event can start a decision early.
+#:
+#: WHAT DOES NOT CHANGE.
+#:   * THE RECONCILIATION STEP KEEPS ITS CADENCE. The deadline of the next
+#:     full step is fixed when the previous full step ends, exactly where
+#:     the old sleep ended, and no early wake moves it. It is the only step
+#:     that polls our orders, and it runs the same number of times.
+#:   * AN EARLY DECISION SENDS NO POLLING READ. It is taken only while the
+#:     ledger holds NO open order of ours in any market (NEW, LIVE or
+#:     UNCERTAIN), which is precisely the condition under which
+#:     `Btc5mExecutor.poll` asks the venue nothing. With nothing resting,
+#:     nothing can have filled since the last poll, so the ledger's
+#:     inventory is still the reconciled one.
+#:   * NO PRIVATE ORDER/FILL STREAM EXISTS IN THIS PROCESS. The
+#:     authenticated socket is market data only; a fill is learnt solely by
+#:     the signed order read in the reconciliation step. So an order or
+#:     fill update (`Session.note_order_event`, the entry point for such a
+#:     stream) is treated as EVIDENCE THAT INVENTORY IS NOT RECONCILED: it
+#:     wakes the loop, the halt checks run, and nothing is decided until
+#:     the next reconciliation step has polled. It never triggers a read.
+#:   * EVERY GATE IS THE SAME CODE. An early decision runs the same loop
+#:     body: `gates()` (shared halt, operator halt, account risk, loss
+#:     room), the verified authenticated quote, `Btc5mExecutor.step` and
+#:     everything `_place` enforces (approval, submission budgets, order
+#:     caps, exposure, pair cost, post-only). Nothing is bypassed or tuned.
+#:   * THE PUBLIC MARKET RECORD IS NOT RE-FETCHED. Prices come from the
+#:     authenticated socket; the public record contributes the venue's
+#:     order constraints and a comparison. An early decision reuses the
+#:     record the last reconciliation step read, and is not taken when that
+#:     read failed or said the market was closed.
+#:
+#: A wake that may not decide still reads the shared halt and the operator
+#: halt; a halt found there runs the loop's existing blocked branch at once
+#: (cancel our orders by exact id), once per reconciliation interval.
+EVENT_WAKEUP_ENV = "L5_BTC5M_EVENT_WAKEUP"
+#: least time between two wakes, and between a step and the next wake.
+#: Never below WAKE_MIN_INTERVAL_FLOOR_S, whatever is configured.
+WAKE_MIN_INTERVAL_ENV = "L5_BTC5M_WAKE_MIN_INTERVAL_S"
+WAKE_MIN_INTERVAL_FLOOR_S = 1.0
+#: an optional local wake with no event behind it (so a probability move on
+#: an unchanged book is seen). Unset: none; the reconciliation step, STEP_S
+#: after the last one, is the fallback, exactly as before.
+WAKE_FALLBACK_ENV = "L5_BTC5M_WAKE_FALLBACK_S"
+#: how many early DECISIONS one window may take. Unreadable keeps the
+#: default; the ceiling is the number of reconciliation steps in a window.
+WAKE_MAX_EARLY_ENV = "L5_BTC5M_WAKE_MAX_EARLY_STEPS"
+WAKE_MAX_EARLY_DEFAULT = 20
+WAKE_MAX_EARLY_CEILING = int(WINDOW_S // STEP_S)
+#: how often the waiting loop looks at in-process state. No request is made.
+WAKE_SLICE_S = 0.1
+
+WAKE_BOOK, WAKE_ORDER, WAKE_FALLBACK, WAKE_HALT = (
+    "BOOK", "ORDER_EVENT", "FALLBACK", "HALT")
+
+
+def event_wakeup_on() -> bool:
+    """Exact spelling ON. Anything else, or unset: the loop is unchanged."""
+    return (os.getenv(EVENT_WAKEUP_ENV) or "").strip() == "ON"
+
+
+def wake_config() -> Dict[str, Any]:
+    """The wake bounds in force. No setting can make a wake more frequent
+    than WAKE_MIN_INTERVAL_FLOOR_S: an unreadable or smaller minimum
+    interval is the floor, and an unreadable fallback is no local fallback
+    (the reconciliation step, STEP_S apart, as before)."""
+    def num(env: str) -> Optional[float]:
+        raw = (os.getenv(env) or "").strip()
+        try:
+            v = float(raw)
+        except ValueError:
+            return None
+        return v if v == v else None                 # NaN is unreadable
+
+    mi = num(WAKE_MIN_INTERVAL_ENV)
+    mi = WAKE_MIN_INTERVAL_FLOOR_S if mi is None else max(
+        WAKE_MIN_INTERVAL_FLOOR_S, mi)
+    fb = num(WAKE_FALLBACK_ENV)
+    fb = None if fb is None or fb >= STEP_S else max(
+        mi, WAKE_MIN_INTERVAL_FLOOR_S, fb)
+    raw = (os.getenv(WAKE_MAX_EARLY_ENV) or "").strip()
+    cap = int(raw) if raw.isdigit() else WAKE_MAX_EARLY_DEFAULT
+    return {"enabled": event_wakeup_on(), "min_interval_s": mi,
+            "fallback_s": fb, "reconcile_step_s": STEP_S,
+            "max_early_steps": min(cap, WAKE_MAX_EARLY_CEILING),
+            "slice_s": WAKE_SLICE_S}
+
+
+def wake_begin(sess) -> None:
+    """Before the first step of a window. Flag off: nothing at all, and
+    nothing is asked of `sess` (the loop's callers include duck types)."""
+    if not event_wakeup_on():
+        if getattr(sess, "_wake", None) is not None:
+            sess._wake = None
+        return None
+    sess._wake = {
+        "cfg": wake_config(), "deadline": None, "last_wake_t": None,
+        "book_seq": wake_book_seq(sess), "pending_book": 0,
+        "pending_order": False, "events_seen": 0, "events_marked": 0,
+        "events_reconciled": 0, "foreign_event": False,
+        "blocked_latch": False, "public": None, "public_t": None,
+        "early_steps": 0, "wakes": 0, "book_events": 0,
+        "order_events": 0, "halt_wakes": 0, "cadence_steps": 0,
+        "coalesced_max": 0, "skips": {}}
+    return None
+
+
+def wake_book_seq(sess) -> Any:
+    """What the authenticated socket ALREADY holds for this market, as
+    one comparable value. In-process only; None when there is no book."""
+    try:
+        bk = vars(sess.t).get("ws_book")
+        snap = None if bk is None else bk.snapshot(sess.market)
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return None
+    if not isinstance(snap, Mapping):
+        return None
+    return tuple(str(snap.get(k)) for k in (
+        "book_updates", "bid", "ask", "bid_shares", "ask_shares"))
+
+
+def wake_public_book(sess, wk: Any,
+                     read: Callable[[], Dict[str, Any]]) -> Dict[str, Any]:
+    """The public market record for this step. A reconciliation step
+    reads it (`read`, the loop's own guarded read), as always. An early
+    decision reuses that read."""
+    st = getattr(sess, "_wake", None)
+    if wk is None or st is None:
+        book = read()
+        if st is not None:
+            usable = (book.get("reason") is None
+                      and not book.get("closed"))
+            st["public"] = dict(book) if usable else None
+            st["public_t"] = sess.clock() if usable else None
+        return book
+    return dict(st["public"] or {"bid": None, "ask": None, "age_s": None,
+                                 "reason": "WAKE_NO_PUBLIC_RECORD"})
+
+
+def wake_authoritative(sess) -> Tuple[bool, Optional[str]]:
+    """May an early wake decide? Only on inventory nothing can have
+    changed since the last poll. Any doubt is a no, with its name."""
+    st = sess._wake
+    if st["foreign_event"]:
+        return False, "ORDER_EVENT_FOR_UNKNOWN_ORDER"
+    if st["events_seen"] > st["events_reconciled"]:
+        return False, "ORDER_EVENT_NOT_RECONCILED"
+    try:
+        if sess.ex.halted_reason:
+            return False, "LEDGER_HALTED"
+        live = sess.ex.live_orders()
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return False, "LEDGER_UNREADABLE"
+    if not isinstance(live, Mapping):
+        return False, "LEDGER_UNREADABLE"
+    if live:
+        rows = [r for r in live.values() if isinstance(r, Mapping)]
+        if any(r.get("state") == X.UNCERTAIN for r in rows):
+            return False, "ORDER_STATE_UNKNOWN"
+        if any(r.get("cancel_requested") for r in rows):
+            return False, "CANCEL_PENDING"
+        return False, "OWN_ORDERS_OPEN"
+    return True, None
+
+
+def wake_orders_may_rest(sess) -> bool:
+    """Could an order of ours be working? An unreadable ledger is a
+    yes: the blocked branch then tries its cancels, as it always did."""
+    try:
+        return bool(sess.ex.live_orders())
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return True
+
+
+def wake_halted(sess) -> Optional[str]:
+    """The shared halt and the operator halt, read now. An unreadable
+    halt record is a halt, as in `gates`."""
+    try:
+        h = sess.halt_fn()
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return "SHARED_HALT:UNREADABLE:%s" % type(exc).__name__
+    if not isinstance(h, Mapping) or not h.get("ok"):
+        return "SHARED_HALT:%s" % (
+            h.get("reason") if isinstance(h, Mapping) else "UNREADABLE")
+    if AUTH.operator_halt_engaged():
+        return "OPERATOR_HALT"
+    return None
+
+
+def wake_mark_step(sess) -> None:
+    """A reconciliation step is about to start: its poll covers every
+    order update received up to now, and none received after."""
+    st = sess._wake
+    st["events_marked"] = len(vars(sess).get("_wake_order_events") or ())
+    return None
+
+
+def wake_wait(sess, stop_at: float, prev: Any = None,
+               g: Any = None) -> Optional[Dict[str, Any]]:
+    """Wait for the next step. Returns None when the RECONCILIATION step
+    is due (always, with the flag off, after the original sleep), or a
+    record naming the early wake that should run the loop body now.
+
+    One caller, one thread: a wake is returned only between steps, so
+    no decision ever overlaps another.
+    """
+    st = getattr(sess, "_wake", None)
+    if st is None:
+        sess.sleep(max(0.0, min(STEP_S, stop_at - sess.clock())))
+        return None
+    cfg = st["cfg"]
+    now = sess.clock()
+    if prev is None:
+        #: a reconciliation step just ended. Its deadline is where the
+        #: original sleep would have ended, and nothing moves it.
+        st["deadline"] = now + max(0.0, min(STEP_S, stop_at - now))
+        st["cadence_steps"] += 1
+        st["blocked_latch"] = False
+        st["events_reconciled"] = st["events_marked"]
+        st["last_wake_t"] = now
+    else:
+        st["last_wake_t"] = now
+        if not (isinstance(g, Mapping) and g.get("ok")):
+            #: the gates refused on an early wake: the blocked branch
+            #: has run. Not again before the next reconciliation step.
+            st["blocked_latch"] = True
+    while True:
+        now = sess.clock()
+        left = st["deadline"] - now
+        if left <= 0:
+            return wake_mark_step(sess)
+        sess.sleep(min(WAKE_SLICE_S, left))
+        now = sess.clock()
+        if now >= st["deadline"]:
+            return wake_mark_step(sess)
+        #: fold what has ALREADY arrived in-process. No request.
+        seq = wake_book_seq(sess)
+        if seq is not None and seq != st["book_seq"]:
+            st["book_seq"] = seq
+            st["pending_book"] += 1
+            st["book_events"] += 1
+        events = vars(sess).get("_wake_order_events") or ()
+        n = len(events)
+        if n > st["events_seen"]:
+            for vid, _kind in list(events)[st["events_seen"]:n]:
+                try:
+                    owned = sess.ex.owns_venue_order_id(vid)
+                except BaseException as exc:               # noqa: BLE001
+                    if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                        raise
+                    owned = False
+                if not owned:
+                    st["foreign_event"] = True
+            st["order_events"] += n - st["events_seen"]
+            st["events_seen"] = n
+            st["pending_order"] = True
+        since = now - st["last_wake_t"]
+        trigger = (WAKE_ORDER if st["pending_order"] else
+                   WAKE_BOOK if st["pending_book"] else
+                   WAKE_FALLBACK if (cfg["fallback_s"] is not None
+                                     and since >= cfg["fallback_s"])
+                   else None)
+        if trigger is None or since < cfg["min_interval_s"]:
+            continue                 # nothing yet, or still coalescing
+        # ---- ONE WAKE, for everything that arrived since the last
+        coalesced = st["pending_book"]
+        st["coalesced_max"] = max(st["coalesced_max"], coalesced)
+        st["pending_book"], st["pending_order"] = 0, False
+        st["last_wake_t"] = now
+        st["wakes"] += 1
+        ok, why = wake_authoritative(sess)
+        if ok and st["blocked_latch"]:
+            ok, why = False, "BLOCKED_UNTIL_NEXT_RECONCILIATION"
+        if ok and st["early_steps"] >= cfg["max_early_steps"]:
+            ok, why = False, "EARLY_STEP_CAP"
+        if ok and st["public"] is None:
+            ok, why = False, "NO_PUBLIC_RECORD"
+        if ok:
+            #: the loop body runs now. Its own `gates()` is this wake's
+            #: halt check, read before anything is decided.
+            st["early_steps"] += 1
+            return {"kind": trigger, "decide": True,
+                    "coalesced_book_updates": coalesced,
+                    "n": st["early_steps"],
+                    "public_record_age_s": round(
+                        now - st["public_t"], 3)}
+        st["skips"][why] = st["skips"].get(why, 0) + 1
+        halted = wake_halted(sess)
+        if halted is None or st["blocked_latch"]:
+            continue
+        #: HALTED. Nothing more is decided before the next
+        #: reconciliation step, and if anything of ours may be resting
+        #: the loop body's blocked branch cancels it NOW. `decide`
+        #: False: that branch is all this wake can run.
+        st["blocked_latch"] = True
+        if not wake_orders_may_rest(sess):
+            st["skips"]["HALTED_NOTHING_RESTING"] = st["skips"].get(
+                "HALTED_NOTHING_RESTING", 0) + 1
+            continue
+        st["halt_wakes"] += 1
+        sess._log("L5_BTC5M_WAKE", {
+            "wake": WAKE_HALT, "trigger": trigger, "reason": halted,
+            "held": why})
+        return {"kind": WAKE_HALT, "decide": False,
+                "trigger": trigger, "held": why}
+
+
+def wake_log_fields(sess, wk: Any) -> Dict[str, Any]:
+    """The STEP line's `wake` key. Flag off: no key, the line is built
+    exactly as before."""
+    if getattr(sess, "_wake", None) is None:
+        return {}
+    return {"wake": {"kind": "RECONCILE"} if wk is None else dict(wk)}
+
+
+def wake_end(sess) -> None:
+    """One summary per window. Flag off: nothing."""
+    st = getattr(sess, "_wake", None)
+    if st is None:
+        return
+    sess._log("L5_BTC5M_WAKE_SUMMARY", {
+        "config": dict(st["cfg"]),
+        "reconciliation_steps": st["cadence_steps"],
+        "wakes": st["wakes"], "early_decisions": st["early_steps"],
+        "halt_wakes": st["halt_wakes"],
+        "book_events": st["book_events"],
+        "order_events": st["order_events"],
+        "max_book_events_in_one_wake": st["coalesced_max"],
+        "held": dict(st["skips"])})
+    sess._wake = None
+
+
 class Session:
     """One window. Every collaborator is injectable; nothing is global."""
 
@@ -3106,11 +3452,16 @@ class Session:
         stop_at = ws + WINDOW_S - CANCEL_LEAD_S
         while self.clock() < ws:
             self.sleep(min(STEP_S, ws - self.clock()))
+        #: EVENT WAKEUP (L5_BTC5M_EVENT_WAKEUP, default off). `_wk` is None
+        #: on every reconciliation step; with the flag off it is None always
+        #: and each `_wake_*` call below is the original statement.
+        _wk = wake_begin(self)
         while self.clock() < stop_at:
             now = self.clock()
-            #: HEALTH BEFORE ANY BRANCH: blocked steps emit it too
-            loop_health_tick(vars(self.t).get("ws_book"), now)
-            self.settle_earlier_windows(now)
+            if _wk is None:
+                #: HEALTH BEFORE ANY BRANCH: blocked steps emit it too
+                loop_health_tick(vars(self.t).get("ws_book"), now)
+                self.settle_earlier_windows(now)
             g = self.gates()
             if not g["ok"]:
                 rep = self.ex.end_of_window(self.market)
@@ -3132,10 +3483,11 @@ class Session:
                     "risk": dict(g.get("risk") or {}),
                     "cancelled": [c["venue_order_id"]
                                   for c in rep.get("cancelled") or ()]})
-            else:
+            elif _wk is None or _wk.get("decide") is True:
                 #: A FAILED READ IS A STEP WITH NO BOOK, never the end of
                 #: the process. See `read_book`.
-                book = read_book(self.book_fn, self.market)
+                book = wake_public_book(
+                    self, _wk, lambda: read_book(self.book_fn, self.market))
                 est = self.p_fn(self.market, ws, now) or {}
                 p_up = est.get("p_up") if est.get("ok") else None
                 #: TOP-OF-BOOK SIZE, PROMOTED FROM THE LOG TO THE
@@ -3340,8 +3692,27 @@ class Session:
                         rep.get("open_offset_arm"))}
                        if isinstance(rep.get("open_offset_arm"), Mapping)
                        else {}),
-                    **step_log_eval_fields(rep)})
-            self.sleep(max(0.0, min(STEP_S, stop_at - self.clock())))
+                    **step_log_eval_fields(rep),
+                    **wake_log_fields(self, _wk)})
+            _wk = wake_wait(self, stop_at, _wk, g)
+        wake_end(self)
+
+    # ------------------------------------------------- event wakeup (opt-in)
+
+    def note_order_event(self, venue_order_id: Any = None,
+                         kind: Any = None) -> None:
+        """An order or fill update for one of OUR orders arrived in-process.
+
+        The entry point for an authenticated order stream; nothing in this
+        process calls it today. Safe from another thread (one list append).
+        It decides nothing and reads nothing: the waiting loop wakes, runs
+        the halt checks, and holds every early decision until the next
+        reconciliation step has polled the venue. An update naming an order
+        this ledger does not own holds early decisions for the whole window.
+        """
+        ev = vars(self).setdefault("_wake_order_events", [])
+        ev.append((None if venue_order_id is None else str(venue_order_id),
+                   None if kind is None else str(kind)[:40]))
 
     def close(self) -> Dict[str, Any]:
         """Cancel every own order by exact id until each reads terminal."""
