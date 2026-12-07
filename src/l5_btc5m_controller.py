@@ -2489,10 +2489,113 @@ def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
                 drop_side=hs)
 
 
+WINWIN_ENV = "L5_BTC5M_WINWIN_DECIDE"
+WINWIN_SELECTIVE_COMPLETION_ENV = "L5_BTC5M_WINWIN_SELECTIVE_COMPLETION"
+WINWIN_FAIR_BAND_ENV = "L5_BTC5M_WINWIN_FAIR_BAND"
+
+
+def winwin_on() -> bool:
+    """WIN-WIN DECISION STEP (owner #251, 2026-12-07). True only for the
+    exact spelling "ON"; unset (default) leaves every decision unchanged."""
+    return os.environ.get(WINWIN_ENV) == "ON"
+
+
 def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
            p_up=None, p_source=None, p_age_s=None,
            loss_room_usd=None, recovery_history=None,
            last_fill_px=None) -> Dict[str, Any]:
+    """One decision: `_decide_core` (every existing gate, unchanged), then,
+    only with L5_BTC5M_WINWIN_DECIDE=ON, the shared Win-Win step, which can
+    only drop, shrink or lower the price of the PLACE orders it admitted."""
+    res = _decide_core(book=book, t_in_window_s=t_in_window_s,
+                       inventory=inventory, resting=resting, params=params,
+                       p_up=p_up, p_source=p_source, p_age_s=p_age_s,
+                       loss_room_usd=loss_room_usd,
+                       recovery_history=recovery_history,
+                       last_fill_px=last_fill_px)
+    if not winwin_on():
+        return res
+    return winwin_apply(res, inventory=inventory, resting=resting,
+                        params=params, p_up=p_up)
+
+
+def winwin_apply(res, *, inventory, resting, params, p_up):
+    """Narrow `res["orders"]` with src/l5_winwin_decide.py. Inventory and
+    EVERY resting order (uncertain and cancel-pending included) may fill.
+    Fair band = p_up +/- L5_BTC5M_WINWIN_FAIR_BAND (default 0.02); no p_up
+    -> no new exposure. Completions (the lighter side) pass unchanged unless
+    L5_BTC5M_WINWIN_SELECTIVE_COMPLETION=ON. A non-post-only order is never
+    evaluated as an add (taker stays as gated before). Any error drops
+    every add and keeps cancels and completions (fail closed)."""
+    from src import l5_winwin_decide as WW
+    orders = list(res.get("orders") or [])
+    places = [o for o in orders if o.get("op") == "PLACE"]
+    if not places:
+        return res
+    inv = _read_inventory(inventory)
+    rest = _read_resting(resting)
+    trace: Dict[str, Any] = {"label": "MODELED decision step; not a fill"}
+    side_map = {UP: "YES", DOWN: "NO"}
+    try:
+        if inv is None or rest is None:
+            raise ValueError("unreadable")
+        cands = []
+        for i, o in enumerate(places):
+            sd = o["side"]
+            ot = _other(sd)
+            role = "complete" if inv[ot][0] > inv[sd][0] else (
+                "open" if inv[sd][0] == 0 else "extend")
+            cands.append({"side": side_map[sd], "px": _dec(o["price"]),
+                          "qty": _dec(o["qty"]), "role": role, "_i": i,
+                          "_taker": not o.get("post_only", True)})
+        band = _dec(os.environ.get(WINWIN_FAIR_BAND_ENV) or "0.02")
+        p = _dec(p_up)
+        lo = hi = None
+        if p is not None and band is not None and band >= 0:
+            lo, hi = max(CENT, p - band), min(ONE - CENT, p + band)
+        r = WW.decide(
+            semantics="binary",
+            inventory={side_map[s]: inv[s] for s in SIDES},
+            outstanding=[{"side": side_map[x["side"]], "px": x["price"],
+                          "qty": x["qty"]} for x in rest],
+            candidates=[c for c in cands
+                        if not (c["_taker"] and c["role"] != "complete")],
+            fair_yes_lo=lo, fair_yes_hi=hi, tick=params.tick,
+            min_qty=params.min_qty, qty_step=params.min_qty,
+            px_min=PRICE_MIN, maker_fee_rate="0", credited_reward_usd=None,
+            cfg={"selective_completion": os.environ.get(
+                WINWIN_SELECTIVE_COMPLETION_ENV) == "ON"})
+        kept = {c["_i"]: c for c in r["kept"]}
+        trace.update(decisions=r["decisions"], vector_now=r.get("vector_now"),
+                     secured_floor=r.get("secured_floor"))
+    except Exception as exc:                              # noqa: BLE001
+        kept = {}
+        trace["error"] = type(exc).__name__
+    new, n_place = [], 0
+    for o in orders:
+        if o.get("op") != "PLACE":
+            new.append(o)
+            continue
+        i = n_place
+        n_place += 1
+        k = kept.get(i)
+        if k is None:
+            continue
+        new.append(dict(o, price=k["px"], qty=k["qty"]))
+    out = dict(res, orders=new)
+    ev = dict(out.get("evaluation") or {})
+    ev["winwin"] = trace
+    out["evaluation"] = ev
+    if not any(o.get("op") == "PLACE" for o in new):
+        out["action"] = HOLD_OR_SKIP
+        out["why"] = "WINWIN_NO_ADMITTED_ACTION:%s" % res.get("why")
+    return out
+
+
+def _decide_core(*, book, t_in_window_s, inventory, resting, params=Params(),
+                 p_up=None, p_source=None, p_age_s=None,
+                 loss_room_usd=None, recovery_history=None,
+                 last_fill_px=None) -> Dict[str, Any]:
     """One decision. See the module docstring; the steps are numbered below."""
     # 0. Off unless explicitly switched on.
     if not enabled():

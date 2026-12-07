@@ -38,6 +38,8 @@ COPY src/l5_behaviour_probe.py src/l5_behaviour_probe.py
 COPY src/l5_late_favorite.py src/l5_late_favorite.py
 COPY src/l5_strategy_arbiter.py src/l5_strategy_arbiter.py
 COPY src/l5_straddle_ev.py src/l5_straddle_ev.py
+COPY src/l5_winwin_decide.py src/l5_winwin_decide.py
+COPY src/l5_payoff_optimizer.py src/l5_payoff_optimizer.py
 COPY src/pmus_l5_payoff.py src/pmus_l5_payoff.py
 COPY src/l5_venue_constraints.py src/l5_venue_constraints.py
 COPY src/l5_matched_verification.py src/l5_matched_verification.py

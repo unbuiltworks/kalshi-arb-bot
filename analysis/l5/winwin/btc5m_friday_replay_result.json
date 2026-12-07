@@ -1,0 +1,70 @@
+{
+ "band_0.02": {
+  "stats": {
+   "steps": 242,
+   "baseline_orders": 379,
+   "winwin_orders": 225,
+   "steps_with_p_up": 218,
+   "action:drop": 154,
+   "dropped_that_filled": 75,
+   "action:keep": 208,
+   "action:reprice": 17
+  },
+  "why": {
+   "no_conservative_fair": 48,
+   "conservative_ev_positive": 126,
+   "no_positive_conservative_ev": 106,
+   "completion_passthrough": 99
+  },
+  "recorded_settlement_value_of_dropped_fills_usd": "0.067200",
+  "note": "settlement value of the RECORDED fills of orders the step would have dropped (qty x (payout - price)); not a counterfactual P&L: no queue, re-quote or later-fill model"
+ },
+ "band_0.05": {
+  "stats": {
+   "steps": 242,
+   "baseline_orders": 379,
+   "winwin_orders": 194,
+   "steps_with_p_up": 218,
+   "action:drop": 185,
+   "dropped_that_filled": 89,
+   "action:keep": 168,
+   "action:reprice": 26
+  },
+  "why": {
+   "no_conservative_fair": 48,
+   "conservative_ev_positive": 95,
+   "no_positive_conservative_ev": 137,
+   "completion_passthrough": 99
+  },
+  "recorded_settlement_value_of_dropped_fills_usd": "0.047200",
+  "note": "settlement value of the RECORDED fills of orders the step would have dropped (qty x (payout - price)); not a counterfactual P&L: no queue, re-quote or later-fill model"
+ },
+ "band_0.02_selective": {
+  "stats": {
+   "steps": 242,
+   "baseline_orders": 379,
+   "winwin_orders": 225,
+   "steps_with_p_up": 218,
+   "action:drop": 154,
+   "dropped_that_filled": 75,
+   "action:keep": 208,
+   "action:reprice": 17
+  },
+  "why": {
+   "no_conservative_fair": 48,
+   "conservative_ev_positive": 126,
+   "no_positive_conservative_ev": 106,
+   "completion_floor_max": 99
+  },
+  "recorded_settlement_value_of_dropped_fills_usd": "0.067200",
+  "note": "settlement value of the RECORDED fills of orders the step would have dropped (qty x (payout - price)); not a counterfactual P&L: no queue, re-quote or later-fill model"
+ },
+ "source": "dev/l5-btc5m-friday-reference @ 6df78aab6d5598f4709f063df2b847a83892298e",
+ "limitations": [
+  "offline replay has NOT shown parity with live (paired -2.82 vs live +0.2735)",
+  "inventory from fill rows before the step time; resting orders from insert/last transact times, at FULL quantity (partial-fill timing not recorded)",
+  "p_up missing on some steps -> adds fail closed",
+  "fair band is p_up +/- band, an assumption, not a measured interval",
+  "step ids paired to decisions by position; no profit claim"
+ ]
+}
