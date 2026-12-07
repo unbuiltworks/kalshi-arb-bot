@@ -9,9 +9,12 @@ D2  A crypto completion counted same-side resting orders but not
     could over-complete.
 D3  A lead-side SELL exit and a lag-side BUY completion were bounded
     separately (and reservations carried no action), so together they
-    could flip or over-reduce the inventory.
+    could flip or over-reduce the inventory. A SELL with no definite
+    answer blocks every further SELL in its market until the venue's
+    orders and positions reconcile it (owner 2026-12-07).
 D4  With PMUS_TWO_SIDED_RN1 off, `two_sided_open*` / `two_sided_extend`
-    could be placed with no independent fair at all.
+    could be placed with no independent fair at all. The requirement is
+    unconditional: no flag disables it (owner 2026-12-07).
 
 Real engine, fake venue. Nothing here reaches a venue."""
 import time
@@ -429,8 +432,9 @@ def test_d3_restored_sell_reservation_counts_against_a_new_sell(
     monkeypatch.setattr(e2, "order_clip", lambda slug, stage: D("100"))
     r = e2.reserved_orders(SPORT)[0]
     assert r["restored"] and r["action"] == "SELL"
-    assert gate_sell(e2, 4) is None
-    assert gate_sell(e2, 5) == "sell_above_held:5+6>10"
+    # restored = uncertain: no further SELL of any size until reconciled
+    assert gate_sell(e2, 4) == "sell_unreconciled_submission:YES:6"
+    assert gate_sell(e2, 5) == "sell_unreconciled_submission:YES:6"
     assert e2.completion_room(SPORT, "NO") == D(0)  # 10 - 6 - 4
 
 
@@ -451,8 +455,14 @@ def test_d3_legacy_reservation_without_action_counts_on_both_sides(
         r = e2.reserved_orders(SPORT)[0]
         assert "action" not in r and r["restored"]
         assert M.Engine._res_action(r) is None
-        # against the SELL of YES: a YES one as a sell, a NO one as a
-        # completion -- 2 either way
+        # restored = uncertain, and it may be a SELL: no further SELL in
+        # this market until it reconciles
+        assert gate_sell(e2, 8) == "sell_unreconciled_submission:%s:2" % side
+        # the same record while still in flight (this process's own,
+        # definite answer pending): counted, not a block -- against the
+        # SELL of YES a YES one as a sell, a NO one as a completion, 2
+        # either way
+        r["state"] = "in_flight"
         assert gate_sell(e2, 8) is None
         assert gate_sell(e2, "8.01").startswith("sell_above_held")
         # against the completion on NO: a NO one as a same-side bid, a
@@ -460,6 +470,144 @@ def test_d3_legacy_reservation_without_action_counts_on_both_sides(
         assert e2.completion_room(SPORT, "NO") == D(4)
         # and on the other side as before
         assert e2.completion_room(SPORT, "YES") == D(-8)
+
+
+def _uncertain_sell(e, v, monkeypatch, q=5):
+    _timeout_once(v, monkeypatch)
+    with pytest.raises(TimeoutError):
+        sell(e, q)
+    r = e.reserved_orders(SPORT)
+    assert [(x["side"], x["action"], x["state"]) for x in r] == [
+        ("YES", "SELL", "uncertain")]
+    return r[0]
+
+
+def _reconcile(e, monkeypatch, net, open_orders=()):
+    """One reconciliation pass over an account read newer than the send
+    by more than the hold: the venue's open orders and its |position|."""
+    monkeypatch.setattr(e, "_venue_net_complete", lambda slug: net)
+    return e.release_reconciled_reservations(
+        time.monotonic() + M.RESERVATION_HOLD_S + 1,
+        {"open_orders": list(open_orders)})
+
+
+def test_d3_uncertain_sell_blocks_every_further_sell(joint, monkeypatch):
+    """Owner 2026-12-07: "An uncertain submission must be reconciled
+    before another potentially duplicative order is authorized"."""
+    e, v, logs = joint
+    _uncertain_sell(e, v, monkeypatch)
+    for q in ("0.01", 1, 5, 10):                    # any size, even one
+        assert gate_sell(e, q) == \
+            "sell_unreconciled_submission:YES:5"    # that would "fit"
+    assert gate_sell(e, 1, side="NO") == \
+        "sell_unreconciled_submission:YES:5"        # either side
+    for _ in range(3):
+        sell(e, 5)
+    assert v.orders == {}
+    ref = ev(logs, "place_refused_final_gate")
+    assert len(ref) == 3 and {k["reason"] for k in ref} == {
+        "sell_unreconciled_submission:YES:5"}
+    # another market is not touched by it
+    other = e.b.m(SPORT + "-b")
+    other["pos"] = {"YES": "3", "NO": "0"}
+    assert e.final_gate(SPORT + "-b", "YES", D("0.40"), D("3"), X,
+                        post_only=False, action="SELL") is None
+
+
+def test_d3_uncertain_sell_is_never_released_by_time(joint, monkeypatch,
+                                                    tmp_path):
+    """Reconciliation that never answers: no account read, an incomplete
+    positions walk, an error -- the SELL stays blocked, through any wait
+    and a restart."""
+    e, v, _ = joint
+    r = _uncertain_sell(e, v, monkeypatch)
+    late = time.monotonic() + 10 ** 6
+    assert e.release_reconciled_reservations(None, {"open_orders": []}) == 0
+    assert e.release_reconciled_reservations(late, None) == 0
+    monkeypatch.setattr(e, "_venue_net_complete", lambda slug: None)
+    assert e.release_reconciled_reservations(late, {"open_orders": []}) == 0
+    assert r["held_why"] == "venue_positions_not_complete"
+    monkeypatch.setattr(e, "_venue_net_complete", lambda slug: 1 / 0)
+    assert e.release_reconciled_reservations(late, {"open_orders": []}) == 0
+    r["mono"] = time.monotonic() - 10 ** 6          # a very old send
+    assert gate_sell(e, 1) == "sell_unreconciled_submission:YES:5"
+    e.b.save()
+    e2 = M.Engine(v, M.Book(tmp_path / "s.json"))
+    monkeypatch.setattr(e2, "order_clip", lambda slug, stage: D("100"))
+    assert gate_sell(e2, 1) == "sell_unreconciled_submission:YES:5"
+    sell(e2, 5)
+    assert v.orders == {}
+
+
+def test_d3_reconciled_not_present_allows_the_retry(joint, monkeypatch):
+    """The venue shows no order of ours and a position equal to the
+    book's: the SELL was rejected / never arrived. The retry goes."""
+    e, v, _ = joint
+    _uncertain_sell(e, v, monkeypatch)
+    # an account read no newer than the send proves nothing
+    monkeypatch.setattr(e, "_venue_net_complete", lambda slug: D(6))
+    assert e.release_reconciled_reservations(
+        time.monotonic(), {"open_orders": []}) == 0
+    assert gate_sell(e, 5).startswith("sell_unreconciled_submission")
+    assert _reconcile(e, monkeypatch, D(6)) == 1    # |10 - 4| at the venue
+    assert e.reserved_orders(SPORT) == []
+    assert gate_sell(e, 5) is None
+    sell(e, 5)
+    assert sent(v) == [("YES", "SELL", D(5))]
+    assert gate_sell(e, 5) is None                  # 5 + 5 resting <= 10
+    assert gate_sell(e, 6) == "sell_above_held:6+5>10"
+
+
+def test_d3_reconciled_filled_is_not_duplicated(joint, monkeypatch):
+    """The unanswered SELL filled: the venue's position (10 - 5 - 4 = 1)
+    differs from the book's (6). The reservation stays; no second SELL."""
+    e, v, _ = joint
+    r = _uncertain_sell(e, v, monkeypatch)
+    for _ in range(3):
+        assert _reconcile(e, monkeypatch, D(1)) == 0
+    assert r["held_why"] == "venue_position_differs_from_book"
+    assert gate_sell(e, 5) == "sell_unreconciled_submission:YES:5"
+    sell(e, 5)
+    assert v.orders == {}
+
+
+def test_d3_reconciled_resting_is_not_duplicated(joint, monkeypatch):
+    """The unanswered SELL rests at the venue. While the book does not
+    hold that order the reservation stays. Once the orphan sweep has
+    adopted it (and until its cancel is confirmed) the reservation may
+    go, but the adopted order -- action unknown -- counts as a SELL of its
+    side, so the two together can never exceed what is held."""
+    e, v, _ = joint
+    r = _uncertain_sell(e, v, monkeypatch, q=6)
+    venue = [{"marketSlug": SPORT, "id": "venue-1"}]
+    assert _reconcile(e, monkeypatch, D(6), venue) == 0
+    assert r["held_why"] == "venue_order_not_in_book"
+    assert gate_sell(e, 4) == "sell_unreconciled_submission:YES:6"
+    # adopted by the orphan sweep (as it records one), cancel not yet done
+    e.b.m(SPORT)["orders"]["venue-1"] = {
+        "side": "YES", "px": "0.40", "qty": "6", "filled": "0",
+        "open": True, "stage": "orphan", "placed_at": time.time()}
+    assert _reconcile(e, monkeypatch, D(6), venue) == 1
+    assert gate_sell(e, 5) == "sell_above_held:5+6>10"
+    assert gate_sell(e, 4) is None
+    sell(e, 6)
+    assert v.orders == {}                           # no duplicate
+    # the cancel is confirmed: the whole holding may be sold again
+    e.b.m(SPORT)["orders"]["venue-1"]["open"] = False
+    assert gate_sell(e, 10) is None
+
+
+def test_d3_uncertain_buy_does_not_block_the_exit(joint, monkeypatch):
+    """Only a possible SELL blocks a SELL. An unanswered BUY cannot be a
+    duplicate of an exit; it is counted (a completion against the held
+    lead side), never a block."""
+    e, v, _ = joint
+    e.reserve_order(SPORT, "YES", "0.40", "2", "rn1_open")
+    e.reservation_uncertain(next(iter(e._reservations())),
+                            TimeoutError("no answer"))
+    assert [(x["action"], x["state"]) for x in e.reserved_orders(SPORT)] \
+        == [("BUY", "uncertain")]
+    assert gate_sell(e, 10) is None
 
 
 def test_d3_reservations_record_the_action(joint):
@@ -509,13 +657,67 @@ def legacy(tmp_path, monkeypatch, logs):
     return e, v, box, logs
 
 
-def test_d4_flag_off_legacy_path_is_unchanged(legacy, monkeypatch):
+@pytest.mark.parametrize("flag", [False, True])
+def test_d4_unconditional_no_flag_disables_it(legacy, monkeypatch, flag):
+    """Owner 2026-12-07: "Make the independent fair requirement
+    unconditional for legacy openings". PMUS_FAIR_QUARANTINE off or on:
+    no fair -> no opening; a fair that fails the check -> no opening; a
+    clean one -> the pair opens."""
     e, v, box, logs = legacy
-    assert M.FAIR_QUARANTINE is False and not M.legacy_fair_required()
-    monkeypatch.setattr(e, "legacy_fair_block",
-                        lambda s: pytest.fail("consulted with the flag off"))
+    monkeypatch.setattr(M, "FAIR_QUARANTINE", flag)
+    assert M.legacy_fair_required()
+    for _ in range(3):
+        e.step_market(LEG)
+    assert v.orders == {} and e.reserved_orders() == []
+    assert {(k["stage"], k["reason"]) for k in
+            ev(logs, "place_refused_legacy_no_fair")} == {
+        ("two_sided_open", "no_independent_fair")}
+    box["prob"] = _fair("0.80")                      # book 0.44 / 0.46
+    e.step_market(LEG)
+    assert v.orders == {}
+    assert e.legacy_fair_block(LEG).startswith("fq_disagrees_pmus_mid")
+    box["prob"] = _fair("0.45", source="intl")       # no source book held
+    e.__dict__.pop("_fq", None)
+    e.__dict__.pop("_fq_seen", None)
+    e.step_market(LEG)
+    assert v.orders == {}
+    assert e.legacy_fair_block(LEG) == "fq_source_book_missing"
+    box["prob"] = _fair("0.45")
+    e.__dict__.pop("_fq", None)
+    e.__dict__.pop("_fq_seen", None)
     e.step_market(LEG)
     assert sorted(o["side"] for o in v.orders.values()) == ["NO", "YES"]
+
+
+def test_d4_flag_off_stale_book_refuses_at_place(legacy, monkeypatch):
+    """Flag off: the executable book the fair is checked against must be
+    the one a recent step read; unknown or stale -> nothing sent."""
+    e, v, box, logs = legacy
+    assert M.FAIR_QUARANTINE is False
+    box["prob"] = _fair("0.45")
+    e.place(LEG, "YES", D("0.44"), D("1"), "two_sided_open")
+    assert v.orders == {}
+    assert ev(logs, "place_refused_legacy_no_fair")[-1]["reason"] == \
+        "fq_pmus_book_unknown"
+    e.__dict__["_fq_bbo"] = {LEG: (
+        time.monotonic() - M.FAIR_QUARANTINE_CFG["bbo_max_age_s"] - 1,
+        D("0.44"), D("0.46"))}
+    e.place(LEG, "YES", D("0.44"), D("1"), "two_sided_open")
+    assert v.orders == {}
+    e.__dict__["_fq_bbo"] = {LEG: (time.monotonic(), D("0.44"), D("0.46"))}
+    e.place(LEG, "YES", D("0.44"), D("1"), "two_sided_open")
+    assert len(v.orders) == 1
+
+
+def test_d4_flag_off_completion_is_never_blocked(legacy, monkeypatch):
+    e, v, box, logs = legacy
+    assert M.FAIR_QUARANTINE is False and box["prob"] is None
+    mk = e.b.m(LEG)
+    mk["pos"], mk["cost"] = {"YES": "1", "NO": "0"}, \
+        {"YES": "0.45", "NO": "0"}
+    e.place(LEG, "NO", D("0.50"), D("1"), "two_sided_complete")
+    assert [(o["side"], o["qty"]) for o in v.orders.values()] == [
+        ("NO", D("1"))]
     assert not ev(logs, "place_refused_legacy_no_fair")
 
 

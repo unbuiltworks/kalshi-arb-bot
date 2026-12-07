@@ -8,7 +8,8 @@ os.environ["PMUS_TWO_SIDED_ENABLED"] = "YES"
 from src import pmus_sports_open_policy as OP  # noqa: E402
 from src import pmus_sports_recovery as R  # noqa: E402
 from src import pmus_sports_two_sided as M  # noqa: E402
-from tests.test_pmus_sports_two_sided import FakeVenue  # noqa: E402
+from tests.test_pmus_sports_two_sided import (  # noqa: E402,F401
+    FakeVenue, independent_fair)
 
 WANT = {"YES": D("0.42"), "NO": D("0.52")}       # pair plan, 0.94
 

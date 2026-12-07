@@ -478,8 +478,13 @@ def test_unfilled_ioc_exit_is_resent_not_latched(bb, monkeypatch):  # noqa
 def test_exit_preview_rejected_suspended_market_latches_entries(
         bb, monkeypatch, capsys):  # noqa: F811
     """Suspended / closed market: the venue's preview rejects the SELL (the
-    client raises Halt). The position stays held and counted; the exit is
-    retried every pass; new entries latch off."""
+    client raises Halt). The position stays held and counted; new entries
+    latch off. The send got no definite answer the engine can prove, so
+    the SELL is NOT sent again until its reservation has been reconciled
+    against the venue's orders and positions (owner 2026-12-07: "An
+    uncertain submission must be reconciled before another potentially
+    duplicative order is authorized"); once the venue proves it left
+    nothing behind, the exit is retried."""
     c = _clock(monkeypatch)
     e, v, box = _setup(bb, monkeypatch)
     _enter(e, v, box)
@@ -496,11 +501,38 @@ def test_exit_preview_rejected_suspended_market_latches_entries(
         c["t"] += 5
         e.step_market(SLUG)
     assert _tot(e)["halt"].startswith("exit_refused:")
-    assert v.suspended >= 2
+    assert v.suspended == 1, "no second SELL before reconciliation"
+    assert [(r["side"], r["action"], r["state"])
+            for r in e.reserved_orders(SLUG)] == [
+        ("YES", "SELL", "uncertain")]
+    assert e.final_gate(SLUG, "YES", D("0.55"), D("1.78"),
+                        "edge_taker_exit", post_only=False,
+                        action="SELL").startswith(
+        "sell_unreconciled_submission")
     assert D(str(e.b.m(SLUG)["pos"]["YES"])) == D("1.78")
     assert e._et_open_worst() > D("0.99")
     assert [r for r in logged(capsys, "TAKER_TRADE")
             if r["status"] == "exit_refused"]
+    # the venue shows the position still there in full: a possible fill
+    # is not ruled out -> held, still no second SELL
+    net = {"v": D("0")}
+    monkeypatch.setattr(e, "_venue_net_complete", lambda slug: net["v"])
+    acct = {"open_orders": []}
+    assert e.release_reconciled_reservations(c["t"] + 60, acct) == 0
+    c["t"] += 5
+    e.step_market(SLUG)
+    assert v.suspended == 1
+    # reconciled: no order of ours open at the venue, and its position
+    # equals the book's -> the reservation goes and the exit is retried
+    net["v"] = D("1.78")
+    assert e.release_reconciled_reservations(c["t"] + 60, acct) == 1
+    assert e.reserved_orders(SLUG) == []
+    c["t"] += 5
+    e.step_market(SLUG)
+    assert v.suspended == 2, "retried once reconciled"
+    c["t"] += 5
+    e.step_market(SLUG)
+    assert v.suspended == 2, "and held again until the next reconciliation"
 
 
 def test_exit_refused_by_an_engine_gate_latches_entries(bb,  # noqa: F811

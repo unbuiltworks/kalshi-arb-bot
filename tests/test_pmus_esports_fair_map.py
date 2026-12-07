@@ -346,6 +346,19 @@ def eng(monkeypatch):
     return e, v, logs
 
 
+def _clean_fair(e, monkeypatch, slug):
+    """A legacy opening needs an independent fair that checks clean
+    (unconditional, owner 2026-12-07): wire one that agrees with the
+    venue's 0.44 / 0.46 book, and the book the market's step read."""
+    import time
+    monkeypatch.setattr(
+        e, "_rn1_directional_prob_ext",
+        lambda s: {"p": D("0.45"), "lo": D("0.44"), "hi": D("0.46"),
+                   "source": "sportsbook:test"})
+    e.__dict__.setdefault("_fq_bbo", {})[slug] = (
+        time.monotonic(), D("0.44"), D("0.46"))
+
+
 STAGES = ("two_sided_open", "two_sided_extend", "two_sided_complete",
           "two_sided_exit", "rn1_extend")
 
@@ -355,6 +368,7 @@ def test_without_the_flag_engine_place_has_no_esports_check(eng, monkeypatch):
     esports rule lives in the decision paths, not in place())."""
     monkeypatch.delenv("PMUS_ESPORTS_FAIR_MAP", raising=False)
     e, v, logs = eng
+    _clean_fair(e, monkeypatch, AUR)
     e.place(AUR, "YES", D("0.40"), D("5"), "two_sided_open")
     assert len(v.orders) == 1
 
@@ -390,6 +404,7 @@ def test_state_type_esports_blocked_whatever_the_league(eng, monkeypatch):
 def test_non_esports_orders_unaffected_by_the_flag(eng, monkeypatch):
     monkeypatch.setenv("PMUS_ESPORTS_FAIR_MAP", "1")
     e, v, logs = eng
+    _clean_fair(e, monkeypatch, "aec-nba-bos-nyk-2026-12-02")
     e.place("aec-nba-bos-nyk-2026-12-02", "YES", D("0.40"), D("5"),
             "two_sided_open")
     assert len(v.orders) == 1

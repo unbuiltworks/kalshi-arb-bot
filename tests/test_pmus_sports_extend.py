@@ -9,7 +9,8 @@ import pytest
 os.environ["PMUS_TWO_SIDED_ENABLED"] = "YES"
 from src import pmus_sports_two_sided as M  # noqa: E402
 from tests.test_pmus_sports_intl_guard import guard, move  # noqa: E402
-from tests.test_pmus_sports_two_sided import FakeVenue  # noqa: E402
+from tests.test_pmus_sports_two_sided import (  # noqa: E402,F401
+    FakeVenue, independent_fair)
 
 
 @pytest.fixture

@@ -4363,10 +4363,12 @@ FAIR_QUARANTINE = os.getenv("PMUS_FAIR_QUARANTINE", "0") == "1"
 # independent fair at all (final_gate returns early for it, and "no fair"
 # passes the quarantine gate). Engine.place refuses those stages unless the
 # market has an independent fair that passes the quarantine check. No new
-# switch: it holds exactly when PMUS_FAIR_QUARANTINE=1 and
-# PMUS_TWO_SIDED_RN1 is off (read at place time below). RN1-on paths never
-# reach it. It is NOT unconditional because the repository's default-flag
-# tests of the legacy path open with no fair source wired.
+# switch and no flag that disables it (owner 2026-12-07: "Make the
+# independent fair requirement unconditional for legacy openings"): it
+# holds whenever PMUS_TWO_SIDED_RN1 is off (read at place time below),
+# whatever PMUS_FAIR_QUARANTINE says. Missing, stale, unverifiable or
+# quarantined fair = no opening. RN1-on paths never reach it; completions
+# and position-reducing exits are never subject to it.
 LEGACY_OPEN_STAGE_PREFIX = "two_sided_open"
 LEGACY_EXTEND_STAGE = "two_sided_extend"
 
@@ -4377,9 +4379,9 @@ def is_legacy_open_stage(stage: Any) -> bool:
 
 
 def legacy_fair_required() -> bool:
-    """PMUS_FAIR_QUARANTINE=1 and PMUS_TWO_SIDED_RN1 off; read when the
-    order is placed (never cached)."""
-    return FAIR_QUARANTINE and not RN1.ON
+    """PMUS_TWO_SIDED_RN1 off, unconditionally (no flag disables it);
+    read when the order is placed (never cached)."""
+    return not RN1.ON
 
 
 def _fq_env(name: str, default: float) -> float:
@@ -11693,8 +11695,13 @@ class Engine:
                     return "sell_not_authorized"
                 sold = sum((D(str(o["qty"])) - D(str(o.get("filled") or 0))
                             for o in (mk.get("orders") or {}).values()
-                            if o.get("open") and o.get("action") == "SELL"
-                            and o["side"] == sd), D(0))
+                            if o.get("open") and o["side"] == sd
+                            and (o.get("action") == "SELL" or (
+                                # adopted back from the venue by the orphan
+                                # sweep and still open: its action was
+                                # never recorded, so it may be a SELL
+                                o.get("action") is None
+                                and o.get("stage") == "orphan"))), D(0))
                 # JOINT with the other side's completions (2026-12-07): a
                 # completion on `ot` was sized against THIS side's holding,
                 # so what it may still buy is no longer free to sell; and
@@ -11714,18 +11721,22 @@ class Engine:
                     if not rq_.is_finite():
                         return "sell_reservation_unreadable"
                     rs_ = str(r.get("side")).upper()
+                    if r.get("state") == "uncertain" and ra != "BUY":
+                        # RECONCILE FIRST (owner 2026-12-07: "An uncertain
+                        # submission must be reconciled before another
+                        # potentially duplicative order is authorized").
+                        # A SELL (or a submission of unknown action) in
+                        # this market that got no definite answer -- sent
+                        # by this process or restored from an earlier one
+                        # -- may be resting or filled at the venue. No
+                        # further SELL here, of any size, on either side,
+                        # until release_reconciled_reservations has the
+                        # venue's orders and positions prove it left
+                        # nothing behind. No timer releases it.
+                        return "sell_unreconciled_submission:%s:%s" % (
+                            rs_, rq_)
                     if rs_ == sd:
-                        # NOT counted: a SELL this process sent and got no
-                        # definite answer for (state "uncertain", not
-                        # restored). The exit is retried every pass while
-                        # it is held (tests/test_pmus_edge_taker_rc.py::
-                        # test_exit_preview_rejected_suspended_market_
-                        # latches_entries); counting it would hold the
-                        # exit until the reservation reconciles. Open
-                        # question for the owner, reported 2026-12-07.
-                        if ra is None or (ra == "SELL" and (
-                                r.get("restored")
-                                or r.get("state") != "uncertain")):
+                        if ra is None or ra == "SELL":
                             sold += rq_
                     elif ra is None or (ra == "BUY" and is_completion_stage(
                             r.get("stage"))):
@@ -22359,7 +22370,7 @@ class Engine:
             return
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug)
-        if FAIR_QUARANTINE:
+        if FAIR_QUARANTINE or legacy_fair_required():
             # the executable book this step decides on, for the fair
             # disagreement check (memory only; unreadable = not recorded)
             try:

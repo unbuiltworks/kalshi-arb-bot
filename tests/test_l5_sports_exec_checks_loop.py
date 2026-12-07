@@ -25,6 +25,8 @@ from tests import test_pmus_combo_maker as TCM
 from tests import test_pmus_edge_taker as ET
 from tests import test_pmus_sports_completion as TC
 from tests.test_pmus_best_bid_20261130 import PROB, _fill, bb  # noqa: F401
+from tests.test_pmus_sports_two_sided import (  # noqa: F401
+    independent_fair)
 from tests.test_pmus_best_bid_acq_simple import _simple
 from tests.test_pmus_sports_continuous_controller import (  # noqa: F401
     SLUG, eng, resting)

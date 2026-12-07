@@ -10,7 +10,8 @@ from src import l5_completion_policy as CP  # noqa: E402
 from src import pmus_sports_completion as SC  # noqa: E402
 from src import pmus_sports_completion_replay as RP  # noqa: E402
 from src import pmus_sports_two_sided as M  # noqa: E402
-from tests.test_pmus_sports_two_sided import FakeVenue  # noqa: E402
+from tests.test_pmus_sports_two_sided import (  # noqa: E402,F401
+    FakeVenue, independent_fair)
 
 # lead YES @0.40; YES book 0.40/0.42 -> NO (complement) 0.58/0.60
 BASE = dict(lead="YES", lead_px=D("0.40"), need=D("5"), yes_bid=D("0.40"),

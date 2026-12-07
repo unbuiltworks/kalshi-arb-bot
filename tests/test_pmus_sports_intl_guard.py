@@ -12,7 +12,8 @@ from decimal import Decimal as D
 os.environ["PMUS_TWO_SIDED_ENABLED"] = "YES"
 from src import pmus_sports_two_sided as M  # noqa: E402
 from src import pmus_sports_xv as X  # noqa: E402
-from tests.test_pmus_sports_two_sided import FakeVenue  # noqa: E402
+from tests.test_pmus_sports_two_sided import (  # noqa: E402,F401
+    FakeVenue, independent_fair)
 
 T = D("0.01")
 

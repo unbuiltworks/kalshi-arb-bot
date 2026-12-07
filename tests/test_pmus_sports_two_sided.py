@@ -79,6 +79,43 @@ class FakeVenue:
         return True
 
 
+#: the independent fair the legacy path is given in this file. Legacy
+#: (PMUS_TWO_SIDED_RN1 off) openings and extends are refused without an
+#: independent fair that checks clean against the executable book (owner
+#: 2026-12-07, unconditional), so tests that intend an opening have one
+#: wired: an external source that agrees with the fake venue's book.
+#: "p": None = track the book's mid; a number = that fair; "on": False = the
+#: market has no independent fair at all. Other files that drive the legacy
+#: path import the `independent_fair` fixture (autouse where imported).
+LEGACY_FAIR = {"on": True, "p": None}
+
+
+_REAL_PROB_EXT = M.Engine._rn1_directional_prob_ext
+
+
+def _legacy_fair(self, slug):
+    from src import pmus_rn1_replica as RN1
+    if RN1.ON:                      # legacy mode only: RN1 paths as they are
+        return _REAL_PROB_EXT(self, slug)
+    if not LEGACY_FAIR["on"]:
+        return None
+    p = LEGACY_FAIR["p"]
+    if p is None:
+        b = self.v.bbo(slug)
+        p = (D(str(b["bid"])) + D(str(b["ask"]))) / 2
+    p = D(str(p))
+    return {"p": p, "lo": p - D("0.01"), "hi": p + D("0.01"),
+            "source": "sportsbook:test"}
+
+
+@pytest.fixture(autouse=True)
+def independent_fair(monkeypatch):
+    LEGACY_FAIR.update(on=True, p=None)
+    monkeypatch.setattr(M.Engine, "_rn1_directional_prob_ext", _legacy_fair)
+    yield LEGACY_FAIR
+    LEGACY_FAIR.update(on=True, p=None)
+
+
 @pytest.fixture
 def eng(tmp_path):
     v = FakeVenue()
@@ -90,6 +127,46 @@ def test_select_skips_owner_and_btc(eng):
     e, v = eng
     e.select(v.account())
     assert e.active() == ["aec-x"]
+
+
+def test_legacy_opening_needs_an_independent_fair(eng, independent_fair,
+                                                 capsys):
+    """Unconditional (owner 2026-12-07), default flags: no independent
+    fair, or one that disagrees with the executable book -> no opening;
+    a completion of a held leg is never subject to it."""
+    import json
+    e, v = eng
+    assert M.FAIR_QUARANTINE is False and M.legacy_fair_required()
+    e.select(v.account())
+    independent_fair["on"] = False
+    for _ in range(3):
+        e.step_market("aec-x")
+    assert v.orders == {} and e.reserved_orders() == []
+    rows = [json.loads(ln.split(" ", 1)[1])
+            for ln in capsys.readouterr().out.splitlines()
+            if ln.startswith("PMUS_TWO_SIDED ")]
+    assert {(r["stage"], r["reason"]) for r in rows
+            if r["kind"] == "place_refused_legacy_no_fair"} == {
+        ("two_sided_open", "no_independent_fair")}
+    independent_fair.update(on=True, p="0.80")      # book 0.44 / 0.46
+    e.step_market("aec-x")
+    assert v.orders == {}
+    independent_fair["on"] = False                  # still none:
+    mk = e.b.m("aec-x")                             # the completion goes
+    mk["pos"], mk["cost"] = {"YES": "1", "NO": "0"}, \
+        {"YES": "0.42", "NO": "0"}
+    e.place("aec-x", "NO", D("0.52"), D("1"), "two_sided_complete")
+    assert [(o["side"], o["qty"]) for o in v.orders.values()] == [
+        ("NO", D("1"))]
+    independent_fair.update(on=True, p=None)        # a clean one: opens
+    mk["pos"], mk["cost"] = {"YES": "0", "NO": "0"}, {"YES": "0", "NO": "0"}
+    for o in list(v.orders.values()):
+        o["open"] = False
+    mk["orders"].clear()
+    e.__dict__.pop("_fq", None)
+    e.step_market("aec-x")
+    assert sorted(o["side"] for o in v.orders.values() if o["open"]) == [
+        "NO", "YES"]
 
 
 def test_full_pair_cycle(eng):

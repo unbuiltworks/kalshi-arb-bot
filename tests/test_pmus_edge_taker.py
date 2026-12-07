@@ -375,8 +375,23 @@ def test_refused_exit_halts_new_entries_but_keeps_retrying_exit(
         c["t"] += 5
         e.step_market(SLUG)
     assert _tot(e)["halt"].startswith("exit_refused:")
-    assert v.refused >= 2, "the exit is retried every pass"
-    assert D(str(e.b.m(SLUG)["pos"]["YES"])) > 0   # held, inside the caps
+    # the send got no definite answer: it may have reached the venue, so
+    # no second SELL goes until it is reconciled (owner 2026-12-07: "An
+    # uncertain submission must be reconciled before another potentially
+    # duplicative order is authorized")
+    assert v.refused == 1, "no duplicate SELL before reconciliation"
+    assert [(r["action"], r["state"]) for r in e.reserved_orders(SLUG)] \
+        == [("SELL", "uncertain")]
+    held = D(str(e.b.m(SLUG)["pos"]["YES"]))
+    assert held > 0                                # held, inside the caps
+    # reconciled against the venue (no order of ours open, position equal
+    # to the book's): the exit is retried
+    monkeypatch.setattr(e, "_venue_net_complete", lambda slug: held)
+    assert e.release_reconciled_reservations(
+        c["t"] + 60, {"open_orders": []}) == 1
+    c["t"] += 5
+    e.step_market(SLUG)
+    assert v.refused == 2, "the exit is retried once reconciled"
 
 
 def test_cumulative_loss_stop_counts_the_next_trade(bb, monkeypatch):  # noqa
