@@ -85,6 +85,7 @@ def config(env: Mapping[str, str] = os.environ) -> Dict[str, D]:
         "target_floor": g("PMUS_L5_HYBRID_TARGET_FLOOR", "0"),
         "theta": g("PMUS_L5_HYBRID_THETA", "0.0695"),
         "markout_min_n": g("PMUS_L5_HYBRID_MARKOUT_MIN_N", "5"),
+        "max_bbo_age_s": g("PMUS_L5_HYBRID_MAX_BBO_AGE_S", "30"),
         # ENTRY alternatives (OPEN_PAIR, GROW_*) add exposure by design:
         # admissible when their one-leg worst case is no more than this
         # many USD below HOLD's worst case (the completion rule -- never
@@ -198,6 +199,8 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
              reward_rate: Any = None, reward_verified: bool = False,
              pair_qty: Any = None, pair_cap: Any = None,
              sizing: Optional[Mapping[str, Any]] = None,
+             missing_inputs: Iterable[str] = (),
+             blocked_by: Optional[str] = None,
              tick: Any = "0.01", fees: Any = 0,
              cfg: Optional[Mapping[str, D]] = None,
              context: Optional[Mapping[str, Any]] = None
@@ -331,24 +334,7 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
                 dep = _depth(hb, None, False)
                 add("SELL", a[0], _d(hb[0][0]), dep, True,
                     min(ONE, dep / sq), sq)
-    # GROW: post-only add to the cheaper side (lock-and-grow when locked)
     gq = _d(grow_qty)
-    if gq and gq > 0:
-        best = None
-        for s in PO.SIDES:
-            b, a_ = side_book(s)
-            if b and (best is None or _d(b[0][0]) < best[1]):
-                best = (s, _d(b[0][0]), b)
-        if best is not None:
-            r = cmp(side=best[0], qty=gq, rest_px=best[1])
-            a = next(v for v in r["actions"] if v["action"] == "REST")
-            add("GROW_LOCKED" if st["locked"] else "GROW_ASYMMETRIC", a,
-                best[1], _depth(best[2], best[1], False), False, pf_maker, gq)
-            alts[-1]["entry"] = True
-        else:
-            skip("GROW", "no_book")
-    else:
-        skip("GROW", "missing_input:grow_qty")
     if deficit is None:
         for n_ in ("MAKER_COMPLETE", "TAKER_COMPLETE", "SELL"):
             skip(n_, "not_applicable:no_deficit")
@@ -490,16 +476,42 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
             "worst_case_settlement": worst, "worst_one_leg": worst,
             "scenarios": len(rows), "entry": True})
 
+    # GROW: an entry that ADDS to held inventory, on the side that is
+    # short after outstanding buys fill (lock-and-grow when locked). Flat -> not applicable (that
+    # is ENTER_*). Same evaluator, sizing and caps as every entry.
+    if not any(held[s_] > 0 for s_ in PO.SIDES):
+        skip("GROW", "not_applicable:flat")
+    else:
+        gb = [(s_, _d(side_book(s_)[0][0][0])) for s_ in PO.SIDES
+              if side_book(s_)[0]]
+        if not gb:
+            skip("GROW", "no_book")
+        else:
+            # replenish the side that is SHORT once outstanding buys fill
+            # (held + pending); tie -> the lower bid
+            after = {s_: held[s_] + sum((_d(o.get("qty"), 0) for o in pend
+                                         if str(o.get("side")).upper() == s_
+                                         and str(o.get("action") or "BUY")
+                                         .upper() == "BUY"), ZERO)
+                     for s_ in PO.SIDES}
+            gs_ = min(gb, key=lambda x: (after[x[0]], x[1]))[0]
+            entry("GROW_LOCKED" if st["locked"] else "GROW_ASYMMETRIC",
+                  [gs_])
     entry("ENTER_YES", ["YES"])
     entry("ENTER_NO", ["NO"])
     entry("OPEN_PAIR", ["YES", "NO"])
     hw = alts[0]["worst_case_settlement"]
     hev = alts[0]["ev_net"]
+    pre_missing = [m for m in (missing_inputs or ()) if m]
     for a in alts:
         a["considered"] = True
         rej = None
         if a is alts[0]:
             pass
+        elif pre_missing:
+            rej = "missing_input:%s" % pre_missing[0]
+        elif blocked_by:
+            rej = blocked_by
         elif a.get("entry"):
             if a["ev_net"] is None:
                 rej = "missing_input:fair"
@@ -527,6 +539,12 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
         for s_ in skipped:
             hold_why[s_["alternative"]] = s_["rejection"]
         assert all(hold_why.values()), hold_why
+    reasons = [v for v in hold_why.values() if v]
+    hold_kind = None
+    if chosen is alts[0]:
+        hold_kind = "missing_input" if any(
+            str(r_).startswith("missing_input") for r_ in reasons) \
+            else "economic_or_risk"
     for a in alts:
         a.pop("_raw", None)
     return {
@@ -541,7 +559,7 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
         "max_completion_price_taker": (mcp or {}).get("max_price_gross"),
         "alternatives": alts, "chosen": chosen["alternative"],
         "not_considered": skipped, "missing_inputs": missing,
-        "hold_why": hold_why, "sizing": {
+        "hold_why": hold_why, "hold_kind": hold_kind, "sizing": {
             "base_qty": base_q, "caps": [
                 {k: (str(v) if k == "room" and v is not None else v)
                  for k, v in dict(c_).items()} for c_ in caps]},
@@ -552,6 +570,18 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
     }
 
 
+def _typed(v: Any, reason: str = "") -> Dict[str, Any]:
+    """present / missing (None, with reason) / zero (a legitimate 0)."""
+    if v is None:
+        return {"status": "missing", "reason": reason or "none"}
+    try:
+        if D(str(v)) == 0:
+            return {"status": "zero", "value": v}
+    except Exception:                                     # noqa: BLE001
+        pass
+    return {"status": "present", "value": v}
+
+
 def evaluate_market(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
                     bbo: Optional[Mapping[str, Any]],
                     depth: Optional[Mapping[str, Any]],
@@ -560,24 +590,37 @@ def evaluate_market(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
                     pair_cap: Any = None, cause: Iterable[str] = ("manual",),
                     slug: str = "", lane: str = "sports",
                     cfg: Optional[Mapping[str, D]] = None,
-                    context: Optional[Mapping[str, Any]] = None
+                    context: Optional[Mapping[str, Any]] = None,
+                    bbo_age_s: Optional[float] = None,
+                    market_status: Optional[str] = "open",
+                    game_state: Any = None,
+                    reward_state: Optional[str] = None
                     ) -> Dict[str, Any]:
     """THE one input path for the live hook and the tape replay: the
     market's memory as the live loop holds it (top-of-book bbo, top depth,
     own orders {id: {side, px, qty, filled, open, action}}, markouts) plus
-    the engine's sizing/caps -> evaluate(). Missing inputs are named."""
+    the engine's sizing/caps -> evaluate(). Every input is TYPED (present /
+    missing + reason / legitimate zero); a missing input is never read as
+    0: every alternative but HOLD is then rejected as missing_input:<name>
+    and HOLD is reported as hold_kind=missing_input, not economic."""
     c = dict(config({}))
     c.update(cfg or {})
-    miss = []
-    if not bbo or bbo.get("bid") is None or bbo.get("ask") is None:
-        book = {}
+    miss: List[str] = []
+    bid = (bbo or {}).get("bid")
+    ask = (bbo or {}).get("ask")
+    if bid is None or ask is None:
         miss.append("bbo")
-    else:
-        if not depth:
-            miss.append("depth")
-        dp = depth or {}
-        book = book_from_yes([(bbo["bid"], dp.get("bid_qty") or 0)],
-                             [(bbo["ask"], dp.get("ask_qty") or 0)])
+    max_age = float(_d(c.get("max_bbo_age_s"), "30"))
+    stale = bbo_age_s is not None and bbo_age_s > max_age
+    if stale:
+        miss.append("fresh_bbo")
+    dp = depth or {}
+    bq, aq = dp.get("bid_qty"), dp.get("ask_qty")
+    if bq is None or aq is None:
+        miss.append("depth")
+    book = {} if "bbo" in miss else book_from_yes(
+        [(bid, bq if bq is not None else 0)],
+        [(ask, aq if aq is not None else 0)])
     pend = [{"side": o["side"], "px": o["px"],
              "qty": D(str(o["qty"])) - D(str(o.get("filled") or 0)),
              "action": o.get("action") or "BUY"}
@@ -585,16 +628,50 @@ def evaluate_market(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
     sz = dict(sizing or {})
     if sz.get("base_qty") is None:
         miss.append("base_qty")
+    for cp in sz.get("caps") or ():
+        if cp.get("room") is None:
+            miss.append(str(cp.get("name")))
     held = [_d(pos.get(s_), 0) for s_ in PO.SIDES]
+    avg = {s_: (str(_d(cost.get(s_), 0) / _d(pos.get(s_)))
+                if _d(pos.get(s_), 0) > 0 else None) for s_ in PO.SIDES}
+    inputs = {
+        "bid": _typed(bid, "no_bbo"), "ask": _typed(ask, "no_bbo"),
+        "bbo_age_s": _typed(bbo_age_s, "source_has_no_timestamp"),
+        "depth_bid_qty": _typed(bq, "no_depth_source"),
+        "depth_ask_qty": _typed(aq, "no_depth_source"),
+        "base_qty": _typed(sz.get("base_qty"), "no_sizing"),
+        "caps": {str(cp.get("name")): _typed(cp.get("room"), "unreadable")
+                 for cp in sz.get("caps") or ()},
+        "pos_yes": _typed(pos.get("YES")), "pos_no": _typed(pos.get("NO")),
+        "avg_cost_yes": _typed(avg["YES"], "no_position"),
+        "avg_cost_no": _typed(avg["NO"], "no_position"),
+        "resting_orders": {"status": "present" if pend else "zero",
+                           "value": len(pend)},
+        "fee_theta": _typed(c.get("theta")),
+        "reward_state": {"status": "missing" if reward_state is None or
+                         str(reward_state).startswith("missing")
+                         else "present", "value": reward_state},
+        "game_state": {"status": "missing" if game_state is None
+                       else "present", "value": game_state},
+        "market_status": {"status": "missing" if market_status is None
+                          else "present", "value": market_status}}
+    blocked = None
+    if market_status not in (None, "open"):
+        blocked = "risk:market_%s" % market_status
     ctx = dict(context or {})
-    ctx["missing"] = miss
+    ctx["missing"] = list(miss)
     rec = evaluate(pos, cost, book=book, pending=pend, cause=cause,
                    lane=lane, slug=slug, cfg=c,
                    adverse_learned=learned_adverse(
                        markouts or (), min_n=c["markout_min_n"]),
                    grow_qty=sz.get("base_qty"), sell_qty=max(held),
-                   pair_cap=pair_cap, sizing=sz, context=ctx)
+                   pair_cap=pair_cap, sizing=sz, context=ctx,
+                   missing_inputs=[m for m in miss if m != "base_qty"
+                                   and m not in [str(cp.get("name")) for cp
+                                                 in sz.get("caps") or ()]],
+                   blocked_by=blocked)
     rec["missing_inputs"] = sorted(set(rec["missing_inputs"]) | set(miss))
+    rec["inputs"] = inputs
     return rec
 
 

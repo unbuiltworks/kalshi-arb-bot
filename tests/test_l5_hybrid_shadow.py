@@ -274,7 +274,7 @@ def test_flat_market_considers_open_pair_and_grow_with_reasons():
     bk = HS.book_from_yes([("0.49", 10)], [("0.50", 10)])
     r = HS.evaluate(FLAT, FLAT, book=bk, grow_qty=1)
     names = {a["alternative"]: a for a in r["alternatives"]}
-    assert "OPEN_PAIR" in names and "GROW_ASYMMETRIC" in names
+    assert {"OPEN_PAIR", "ENTER_YES", "ENTER_NO"} <= set(names)
     for a in r["alternatives"]:
         assert a["considered"] is True and "admissible" in a
         assert "rejection" in a
@@ -284,6 +284,7 @@ def test_flat_market_considers_open_pair_and_grow_with_reasons():
     skipped = {s["alternative"]: s["rejection"] for s in r["not_considered"]}
     assert skipped["MAKER_COMPLETE"] == "not_applicable:no_deficit"
     assert skipped["SELL"] == "not_applicable:no_deficit"
+    assert skipped["GROW"] == "not_applicable:flat"
     assert r["missing_inputs"] == []
 
 
@@ -301,7 +302,7 @@ def test_open_pair_chosen_hand_computed():
     assert op["worst_case_settlement"] == D("-0.30")
     assert op["floor_full"] == D("0.40") and op["admissible"]
     g = next(a for a in r["alternatives"]
-             if a["alternative"] == "GROW_ASYMMETRIC")
+             if a["alternative"] == "ENTER_YES")
     # single bid .30: ev .3*(.2-.01) = .057; score .057-.25*.09 = .0345
     assert g["ev_net"] == D("0.057") and g["score"] == D("0.0345")
     assert r["chosen"] == "OPEN_PAIR"
@@ -332,7 +333,7 @@ def test_open_pair_respects_pair_cap_and_missing_inputs_logged():
     r = HS.evaluate(FLAT, FLAT, book={})
     assert set(r["missing_inputs"]) == {"book", "fair"}
     sk = {s["alternative"]: s["rejection"] for s in r["not_considered"]}
-    assert sk["GROW"] == "missing_input:grow_qty"
+    assert sk["GROW"] == "not_applicable:flat"
     assert sk["OPEN_PAIR"] == sk["ENTER_YES"] == "no_book"
     r = HS.evaluate(FLAT, FLAT, book=bk)
     sk = {s["alternative"]: s["rejection"] for s in r["not_considered"]}
@@ -405,8 +406,7 @@ def test_e2e_empty_inventory(g, monkeypatch):
     e, v = g
     r = _shadow(e, v, monkeypatch, "0.30", "0.70")
     n = _names(r)
-    assert {"HOLD", "ENTER_YES", "ENTER_NO", "OPEN_PAIR",
-            "GROW_ASYMMETRIC"} <= set(n)
+    assert {"HOLD", "ENTER_YES", "ENTER_NO", "OPEN_PAIR"} <= set(n)
     assert r["sizing"]["base_qty"] == D("1")
     assert {c["name"] for c in r["sizing"]["caps"]} >= {
         "order_clip", "per_market_spend", "per_market_unpaired",

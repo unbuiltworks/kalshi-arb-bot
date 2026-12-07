@@ -20114,9 +20114,14 @@ class Engine:
             if trig is None:
                 trig = self._hs_trig = HS.Trigger(HS.config(os.environ))
             if bbo is None:
-                bbo = (self.__dict__.get("_hs_bbo") or {}).get(slug)
+                # the bbo the engine itself read most recently (memory)
+                hit = (self.__dict__.get("_hs_bbo_t") or {}).get(slug)
+                bbo, bbo_age = (hit[0], time.monotonic() - hit[1]) \
+                    if hit else (None, None)
             else:
-                self.__dict__.setdefault("_hs_bbo", {})[slug] = bbo
+                bbo_age = 0.0
+                self.__dict__.setdefault("_hs_bbo_t", {})[slug] = (
+                    bbo, time.monotonic())
             dep = Engine._hybrid_depth(self, slug)
             dq = dep or {}
             rw = mk.get("reward") or {}
@@ -20142,6 +20147,12 @@ class Engine:
                 sizing=Engine._hybrid_sizing(self, slug, mk),
                 pair_cap=pair_cap(slug),
                 cause=causes, slug=slug, cfg=cfg,
+                bbo_age_s=None if bbo_age is None else round(bbo_age, 3),
+                market_status=("done" if mk.get("done") else "latched"
+                               if (getattr(self.b, "__dict__", {}).get("d")
+                                   or {}).get("safety_latch") else "open"),
+                game_state=None if gs[0] is None and not gs[1] else gs,
+                reward_state=Engine._hybrid_reward_state(mk),
                 context={"game_state": gs, "reward": rw or None,
                          "reward_state": Engine._hybrid_reward_state(mk),
                          "depth_source": (dep or {}).get("source"),
