@@ -4240,6 +4240,93 @@ SETTLE_WHILE_LATCHED = os.getenv("PMUS_TWO_SIDED_SETTLE_WHILE_LATCHED",
                                  "0").strip() == "1"
 
 
+# SUBMIT-BOUNDARY SPEC CHECK (7 Dec, default 0 = off: no check, no log, no
+# read; spec dicts unchanged). PMUS_SUBMIT_SPEC_CHECK=1 (exactly "1"): the
+# price of EVERY order Engine.place is about to hand on (single or batched;
+# opening, extension, completion, recovery, exit) is checked against the
+# market's venue tick and its quantity against the venue minimum, using the
+# spec the Venue already holds (Venue._spec), which must be younger than
+# PMUS_SUBMIT_SPEC_MAX_AGE_S (default 60). A held spec that is missing or
+# too old is asked for ONCE through Venue.spec() -- the existing 60 s
+# memory / RC5 budget admission path, at most one gateway read -- and is
+# judged again. Anything unknown, stale, missing or off-grid refuses the
+# order (place_refused_submit_spec); nothing is ever rounded.
+SUBMIT_SPEC_CHECK = os.getenv("PMUS_SUBMIT_SPEC_CHECK", "0") == "1"
+
+
+def _submit_spec_max_age() -> float:
+    try:
+        x = float(os.getenv("PMUS_SUBMIT_SPEC_MAX_AGE_S", "60") or 60)
+    except ValueError:
+        return 60.0
+    return x if 0 < x < float("inf") else 60.0
+
+
+SUBMIT_SPEC_MAX_AGE_S = _submit_spec_max_age()
+
+
+def _spec_dec(x: Any) -> Optional[D]:
+    """A finite Decimal > 0 from a spec / order value, else None. Floats
+    go through str() so 0.01 is the decimal 0.01, never its binary
+    neighbour; bool is not a number here."""
+    if x is None or isinstance(x, bool):
+        return None
+    try:
+        d = x if isinstance(x, D) else D(str(x))
+    except Exception:                                    # noqa: BLE001
+        return None
+    return d if d.is_finite() and d > 0 else None
+
+
+def submit_spec_violation(spec: Any, age_s: Optional[float], px: Any,
+                          qty: Any, max_age_s: float) -> Optional[str]:
+    """Why this order does not fit the venue's own market spec, or None.
+    Pure. Rules, in order (the first that fails is the reason):
+      spec_unknown            no held spec / the market read as not open
+      spec_stale              the held spec is max_age_s old or older
+      tick_missing            no venue tick (orderPriceMinTickSize absent:
+                              tick_source "default"), or not in (0, 1)
+      min_qty_missing         no venue minimum (minimumTradeQty absent:
+                              min_qty_source "default"), or not > 0
+      order_unreadable        price or quantity is not a finite number > 0
+      price_off_tick          price is not a whole multiple of the tick
+      qty_below_minimum       quantity < minimum
+      qty_fractional          a fractional quantity where the venue does not
+                              advertise a minimum below one contract
+      qty_off_step            quantity is not a whole multiple of the step:
+                              spec "qty_step" when the spec carries one,
+                              else the minimum itself when it is below one
+                              contract, else one contract"""
+    if age_s is None or not isinstance(spec, Mapping):
+        return "spec_unknown"
+    if not age_s < max_age_s:           # also refuses a NaN age
+        return "spec_stale:age_s=%.1f:max_s=%s" % (age_s, max_age_s)
+    tick = _spec_dec(spec.get("tick"))
+    if tick is None or tick >= ONE or spec.get("tick_source") == "default":
+        return "tick_missing"
+    mq = _spec_dec(spec.get("min_qty"))
+    if mq is None or spec.get("min_qty_source") == "default":
+        return "min_qty_missing"
+    p, q = _spec_dec(px), _spec_dec(qty)
+    if p is None or q is None:
+        return "order_unreadable"
+    if p % tick != 0:
+        return "price_off_tick:px=%s:tick=%s" % (p, tick)
+    if q < mq:
+        return "qty_below_minimum:qty=%s:min_qty=%s" % (q, mq)
+    if "qty_step" in spec:
+        step = _spec_dec(spec.get("qty_step"))
+        if step is None:
+            return "qty_step_unreadable"
+    else:
+        if q % 1 != 0 and mq >= 1:
+            return "qty_fractional:qty=%s:min_qty=%s" % (q, mq)
+        step = mq if mq < 1 else D(1)
+    if q % step != 0:
+        return "qty_off_step:qty=%s:step=%s" % (q, step)
+    return None
+
+
 def spec_tick_known(spec: Optional[Mapping[str, Any]]) -> bool:
     """The market's tick came from the venue (reward scoring fails closed
     when the spec carries no tick or only the order path's default)."""
@@ -5517,13 +5604,17 @@ class Venue:
             return None
         tick = self.q1._d(m.get("orderPriceMinTickSize"))
         mq = self.q1._d(m.get("minimumTradeQty")) or D("1")
+        # PMUS_SUBMIT_SPEC_CHECK: a minimum the venue did not state is
+        # marked, so the submit check refuses on it (off: dict unchanged)
+        dq = {"min_qty_source": "default"} if SUBMIT_SPEC_CHECK and \
+            _spec_dec(m.get("minimumTradeQty")) is None else {}
         if tick is None:
             # the order path keeps its 0.01 default; reward SCORING fails
             # closed on it (spec_tick_known): no reward credit on an
             # assumed tick
             return {"tick": D("0.01"), "min_qty": mq,
-                    "tick_source": "default"}
-        return {"tick": tick, "min_qty": mq}
+                    "tick_source": "default", **dq}
+        return {"tick": tick, "min_qty": mq, **dq}
 
     def account(self) -> Dict[str, Any]:
         pos = self.t.request("GET", "/v1/portfolio/positions")
@@ -9796,6 +9887,19 @@ class Engine:
                 label="refused immediately before submission; nothing "
                       "was sent")
             return
+        if SUBMIT_SPEC_CHECK:
+            # the last check before the order is reserved and handed on
+            # (single send or batch queue): tick / minimum against a
+            # fresh venue spec; refused = nothing reserved, nothing sent
+            why, age = self.submit_spec_block(slug, px, qty)
+            if why:
+                log("place_refused_submit_spec", slug=slug, side=side,
+                    px=px, qty=qty, stage=stage, post_only=post_only,
+                    action=action, reason=why, spec_age_s=age,
+                    max_age_s=SUBMIT_SPEC_MAX_AGE_S,
+                    label="price / quantity not proven valid against a "
+                          "fresh venue spec; nothing was sent")
+                return
         if RN1_OPEN_PACE_PER_MIN > 0 and not is_completion_stage(stage) \
                 and not sell and not self.open_pace_take():
             return
@@ -9904,6 +10008,33 @@ class Engine:
             **self.rl_order_meta(slug, side, px),
             **self.rn1_size_meta(mk, side, px, qty, stage),
             **self._evidence_fields(slug))
+
+    def submit_spec_block(self, slug: str, px: Any, qty: Any) -> tuple:
+        """PMUS_SUBMIT_SPEC_CHECK: (why this order is refused or None, age
+        of the spec it was judged on). Judged on the spec the Venue holds;
+        only when that is missing or too old is Venue.spec() asked, once
+        (its own memory / budget admission decides whether a gateway read
+        happens: at most one), and the HELD entry is judged again -- a
+        spec served stale from memory, a deferred read or a failed read
+        all leave it too old and the order refused."""
+        def held() -> tuple:
+            h = getattr(self.v, "_spec", None)
+            hit = h.get(slug) if isinstance(h, Mapping) else None
+            try:
+                at, spec = hit
+                return spec, time.monotonic() - float(at)
+            except Exception:                            # noqa: BLE001
+                return None, None
+        spec, age = held()
+        if age is None or not age < SUBMIT_SPEC_MAX_AGE_S:
+            try:
+                self.v.spec(slug)
+            except Exception as exc:                     # noqa: BLE001
+                return "spec_read_failed:%s" % type(exc).__name__, age
+            spec, age = held()
+        why = submit_spec_violation(spec, age, px, qty,
+                                    SUBMIT_SPEC_MAX_AGE_S)
+        return why, None if age is None else round(age, 1)
 
     # ------------------------------------------------ crypto reward lane
     # Decisions, limits and accounting: src/pmus_crypto_rewards.py (pure).
