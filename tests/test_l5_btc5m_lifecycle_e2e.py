@@ -343,16 +343,38 @@ def test_exception_for_another_campaign_refuses_with_reason(lane):
 
 # =========================================== 2. readiness across restarts
 
-def test_readiness_survives_a_restart_inside_a_windows_grace(lane):
-    lane.warm(START - dt.timedelta(minutes=10) + dt.timedelta(seconds=5))
-    before = lane.ledger.contiguous_passing()
-    lane.boot(START - dt.timedelta(minutes=10) + dt.timedelta(seconds=5))
-    assert lane.ledger.contiguous_passing() == before >= 5
-    lane.warm(START, start=START - dt.timedelta(minutes=10)
-              + dt.timedelta(seconds=6))
+def test_readiness_persists_across_restart_strict_rule(lane):
+    """Strict rule (dev/l5-btc5m-ledger-persist b42a4b641): closed rows
+    reload, the window in progress at a restart FAILS even inside its
+    grace, and a reloaded history still needs a fresh sample of the first
+    window plus every gate."""
+    t = START - dt.timedelta(minutes=35) + dt.timedelta(seconds=5)
+    lane.warm(t)
+    before = [r["market"] for r in lane.ledger.closed]
+    lane.boot(t)
+    assert [r["market"] for r in lane.ledger.closed] == before
+    lane.warm(START, start=t + dt.timedelta(seconds=1))
+    failed = [r for r in lane.ledger.closed
+              if r["market"] == slug(t)]
+    assert failed and failed[0]["passed"] is False
+    # 02:30-02:50 closed and passing; 02:55 closes at the boundary
+    assert lane.ledger.contiguous_passing() == 5
+    # reloaded passes alone do not start: no sample of the window yet
+    lane.v.delay[START.timestamp()] = 2.0
     reps = lane.run_boundary()
-    assert reps[-1]["action"] == "START"
+    assert reps[0]["hold"] and reps[-1]["action"] == "START"
     assert lane.v.submitted
+
+
+def test_restart_inside_the_last_windows_grace_is_not_ready(lane):
+    t = START - dt.timedelta(minutes=5) + dt.timedelta(seconds=5)
+    lane.warm(t)
+    lane.boot(t)
+    lane.warm(START, start=t + dt.timedelta(seconds=1))
+    reps = lane.run_boundary()
+    assert reps[0]["action"] == "FORFEIT"
+    assert reps[0]["reason"] == "READINESS_NOT_PROVEN:FIRST_WINDOW_MISSED"
+    assert not lane.v.submitted
 
 
 def test_restart_mid_window_breaks_readiness_and_forfeits(lane):
