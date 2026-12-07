@@ -9581,14 +9581,22 @@ class Engine:
             return dict(ok=False, reason=record["reason"],
                         account_headroom_usd=None, loss_room_usd=None)
         now = datetime.now(timezone.utc)
+        #: DISJOINT LANE BUDGET (default off): this lane is then held to
+        #: its own share of the headroom for EVERYTHING it has at risk
         s = SNAP.evaluate(doc, now=now, max_age_s=AR.RISK_MAX_AGE_S,
-                          last_sequence=getattr(self, "_snap_seq", None))
+                          last_sequence=getattr(self, "_snap_seq", None),
+                          lane=LANE if SNAP.lane_budget_on() else None)
         if isinstance(s.get("sequence"), int) and s.get("ok"):
             self._snap_seq = s["sequence"]
         v: Dict[str, Any] = {
             "ok": bool(s.get("ok")), "reason": s.get("reason"),
             "account_headroom_usd": s.get("headroom_usd"),
-            "loss_room_usd": s.get("headroom_usd"),
+            "loss_room_usd": (s.get("lane_budget_usd")
+                              if "lane_budget_usd" in s
+                              else s.get("headroom_usd")),
+            **({"lane_budget_usd": s.get("lane_budget_usd"),
+                "own_at_risk_usd": str(expo)}
+               if "lane_budget_usd" in s else {}),
             "lifetime_realized_usd": s.get("conservative_lifetime_usd"),
             "cumulative_loss_ceiling_usd": s.get(
                 "cumulative_loss_ceiling_usd"),
@@ -9949,9 +9957,28 @@ class Engine:
                 return "ACCOUNT_RISK_CAPACITY"
             if SNAP.on() and not SNAP.permits(
                     SNAP.NEW_EXPOSURE,
-                    dict(v, headroom_usd=v.get("account_headroom_usd")),
+                    {"ok": v.get("ok"),
+                     "headroom_usd": v.get("account_headroom_usd")},
                     worst_case_loss_usd=need):
                 return "ACCOUNT_SNAPSHOT:ORDER_EXCEEDS_HEADROOM"
+            if SNAP.on() and "lane_budget_usd" in v:
+                # the lane's WHOLE worst case against its own budget:
+                # unpaired inventory, every resting or reserved bid, and
+                # this one
+                try:
+                    whole = D(str(v.get("own_at_risk_usd"))) + (
+                        self.own_resting_worst(
+                            (slug, side, D(str(px)), D(str(qty))))
+                        if slug is not None and side is not None
+                        else self.own_resting_worst() + need)
+                except Exception:                        # noqa: BLE001
+                    return "ACCOUNT_SNAPSHOT:LANE_EXPOSURE_UNREADABLE"
+                if not SNAP.permits(
+                        SNAP.NEW_EXPOSURE,
+                        {"ok": v.get("ok"),
+                         "lane_budget_usd": v.get("lane_budget_usd")},
+                        worst_case_loss_usd=whole):
+                    return "ACCOUNT_SNAPSHOT:LANE_BUDGET_EXCEEDED"
             if CANON.aggregate_on():
                 return self._aggregate_blocks(need, v)
         return None

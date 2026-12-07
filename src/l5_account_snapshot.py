@@ -16,10 +16,21 @@ existing configuration.
 
 WHAT A REFUSAL MEANS, AND WHAT IT NEVER MEANS. A refusal here blocks NEW
 EXPOSURE ONLY (`NEW_EXPOSURE`): an opening order, an extension, anything that
-can add loss. It never blocks a cancel and never blocks a completion that
-reduces risk -- `permits` answers True for those without looking at the
-snapshot at all, so a stale, missing or inconsistent snapshot cannot stop a
-lane from getting out. The watchdog does not read this block.
+can add loss. It never blocks a cancel: `permits` answers True for a cancel
+without looking at the snapshot at all, and the watchdog does not read this
+block. For a risk-reducing completion this reader ADDS no refusal of its own
+-- and exempts it from nothing: every authorization, worst-case-exposure and
+other check the lane already applies to a completion still applies, exactly
+as before. Only cancellation is independent of everything.
+
+LANE BUDGETS (owner 2026-12-07; OFF unless a lane asks with `lane=`). Two
+lanes handed the same headroom could each commit all of it. When the
+publisher states `lane_budgets`, each lane's budget is a share of the
+new-exposure headroom, the shares never sum past 1, and the budgets never sum
+past the headroom -- all re-checked here. A lane that asks for its budget
+and cannot have one is refused. A budget is a bound on EVERYTHING the lane
+has at risk (open inventory, resting orders and the order in hand), not on
+one order.
 
 WHAT IS CHECKED, in order; the first failure is the reason:
   1. the block is present and its `schema` is one this reader knows;
@@ -55,6 +66,9 @@ HASH_KEY = "content_sha256"
 
 #: OFF unless exactly "1". Off, a lane calls nothing in this file.
 CONSUME_ENV = "L5_ACCOUNT_SNAPSHOT"
+#: OFF unless exactly "1": the lane is then held to its own budget
+LANE_BUDGET_ENV = "L5_ACCOUNT_LANE_BUDGET"
+BUDGETS_KEY = "lane_budgets"
 #: the freshness the account-risk record is already held to
 MAX_AGE_S = 30.0
 FUTURE_SLACK_S = 5.0
@@ -79,6 +93,11 @@ HEADROOM_KEYS = ("lifetime_usd", "daily_usd", "drawdown_usd",
 def on(env: Optional[Mapping[str, str]] = None) -> bool:
     e = os.environ if env is None else env
     return str(e.get(CONSUME_ENV) or "").strip() == "1"
+
+
+def lane_budget_on(env: Optional[Mapping[str, str]] = None) -> bool:
+    e = os.environ if env is None else env
+    return str(e.get(LANE_BUDGET_ENV, "") or "") == "1"
 
 
 def dec(v: Any) -> Optional[Decimal]:
@@ -151,8 +170,38 @@ def find(doc: Any) -> Any:
     return None
 
 
+def lane_budget(snap: Mapping[str, Any], lane: str, h_new: Decimal
+                ) -> Dict[str, Any]:
+    """This lane's share of the new-exposure headroom, as the publisher
+    states it, after re-checking that the shares and the budgets are
+    disjoint. {"usd": str} or {"refusal": reason}."""
+    blk = snap.get(BUDGETS_KEY)
+    if not isinstance(blk, Mapping):
+        return {"refusal": "LANE_BUDGET_NOT_PUBLISHED"}
+    shares, budgets = blk.get("shares"), blk.get("budgets_usd")
+    if not isinstance(shares, Mapping) or not isinstance(budgets, Mapping) \
+            or set(shares) != set(budgets) or not shares:
+        return {"refusal": "LANE_BUDGET_UNREADABLE"}
+    total_share = total = D(0)
+    for k in shares:
+        sh, bu = dec(shares[k]), dec(budgets[k])
+        if sh is None or bu is None or sh < 0 or bu < 0:
+            return {"refusal": "LANE_BUDGET_UNREADABLE"}
+        if bu > sh * max(D(0), h_new) + TOLERANCE:
+            return {"refusal": "LANE_BUDGET_INCONSISTENT:OVER_ITS_SHARE"}
+        total_share, total = total_share + sh, total + bu
+    if total_share > 1:
+        return {"refusal": "LANE_BUDGET_INCONSISTENT:SHARES_OVER_ONE"}
+    if total > max(D(0), h_new) + TOLERANCE:
+        return {"refusal": "LANE_BUDGET_INCONSISTENT:SUM_OVER_HEADROOM"}
+    if lane not in budgets:
+        return {"refusal": "LANE_BUDGET_NOT_FOR_THIS_LANE"}
+    return {"usd": str(budgets[lane]), "share": str(shares[lane])}
+
+
 def evaluate(doc: Any, *, now: dt.datetime, max_age_s: float = MAX_AGE_S,
-             last_sequence: Optional[int] = None) -> Dict[str, Any]:
+             last_sequence: Optional[int] = None,
+             lane: Optional[str] = None) -> Dict[str, Any]:
     """The verdict for NEW EXPOSURE from one snapshot.
 
     {"ok": True, "headroom_usd": str, ...} or {"ok": False, "reason": ...}.
@@ -242,6 +291,16 @@ def evaluate(doc: Any, *, now: dt.datetime, max_age_s: float = MAX_AGE_S,
         return dict(out, ok=False,
                     reason="ACCOUNT_SNAPSHOT:NO_HEADROOM:%s"
                     % binding.replace("_usd", "").upper())
+    if lane is not None:
+        lb = lane_budget(snap, str(lane), h_new)
+        if lb.get("refusal"):
+            return dict(out, ok=False, lane_budget_usd=None,
+                        reason="ACCOUNT_SNAPSHOT:%s" % lb["refusal"])
+        out.update(lane_budget_usd=lb["usd"], lane_share=lb["share"],
+                   lane=str(lane))
+        if D(lb["usd"]) <= 0:
+            return dict(out, ok=False,
+                        reason="ACCOUNT_SNAPSHOT:NO_LANE_BUDGET")
     return dict(out, ok=True, reason=None)
 
 
@@ -249,10 +308,15 @@ def permits(action: str, verdict: Any, *, worst_case_loss_usd: Any = None
             ) -> bool:
     """May this action go ahead as far as the account snapshot is concerned?
 
-    CANCEL and RISK_REDUCING: always True. They are decided without reading
-    `verdict`, so no state of the snapshot can stop them.
+    CANCEL: always True, decided without reading `verdict`: no state of the
+    snapshot can stop a cancel.
+    RISK_REDUCING: True, meaning only that THIS READER adds no refusal. It
+    authorizes nothing: the completion stays subject to every check the
+    lane already applies to it.
     NEW_EXPOSURE: only on an ok verdict, and, when the caller states the
-    most the action can lose, only if that fits inside the headroom.
+    most that can be lost, only if that fits inside the headroom -- or,
+    when the verdict carries a lane budget, inside that budget, in which
+    case the caller states the lane's WHOLE worst case, not one order's.
     Anything else is not an action this reader knows and is refused.
     """
     if action in (CANCEL, RISK_REDUCING):
@@ -263,7 +327,9 @@ def permits(action: str, verdict: Any, *, worst_case_loss_usd: Any = None
         return False
     if worst_case_loss_usd is None:
         return True
-    need, room = dec(worst_case_loss_usd), dec(verdict.get("headroom_usd"))
+    need = dec(worst_case_loss_usd)
+    room = dec(verdict.get("lane_budget_usd" if "lane_budget_usd" in verdict
+                           else "headroom_usd"))
     if need is None or room is None or need < 0:
         return False
     return need <= room
