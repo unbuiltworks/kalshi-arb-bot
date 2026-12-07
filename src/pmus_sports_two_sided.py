@@ -4260,6 +4260,13 @@ def order_time(o: Any) -> Optional[float]:
 TAPE = None
 
 
+#: L5 HYBRID SHADOW (src/l5_hybrid_shadow.py): log what the shared payoff
+#: engine would do on fills, lone-leg decisions and its own market events.
+#: Logging only; default OFF.
+L5_HYBRID_SHADOW = os.getenv("PMUS_L5_HYBRID_SHADOW", "0").strip().lower() \
+    in ("1", "true", "on")
+
+
 def log(kind: str, **kw: Any) -> None:
     print("PMUS_TWO_SIDED " + json.dumps({"kind": kind, "t": now_iso(), **kw},
                                          default=str, separators=(",", ":")),
@@ -7035,6 +7042,9 @@ class Engine:
                 late=late, decision=dec,
                 label="model-based choice; values are ESTIMATES relative "
                       "to holding at mid, never P&L")
+            if L5_HYBRID_SHADOW:
+                self._hybrid_shadow(slug, mk, forced="decision", bbo=bbo,
+                                    decision=dec)
         if act == "KEEP":
             return
         if cur:
@@ -7195,6 +7205,8 @@ class Engine:
                            limit_s=FILL_LATE_LATCH_S)
         if L5_PAYOFF and new > 0:
             self._payoff_note(slug, mk)
+        if L5_HYBRID_SHADOW and new > 0:
+            self._hybrid_shadow(slug, mk, forced="fill")
 
     def _evidence_fields(self, slug: str) -> Dict[str, Any]:
         """EVIDENCE (src/pmus_evidence_capture.py; PMUS_EVIDENCE_ORDER=0
@@ -20055,6 +20067,65 @@ class Engine:
         return list(out.values())
 
     # ------------------------------------------------- PMUS_L5_PAYOFF
+    def _hybrid_shadow(self, slug: str, mk: Dict[str, Any],
+                       forced: Optional[str] = None,
+                       bbo: Optional[Mapping] = None,
+                       decision: Optional[Mapping] = None) -> None:
+        """L5_HYBRID_SHADOW (PMUS_L5_HYBRID_SHADOW=1, default OFF): what the
+        shared payoff engine WOULD do. LOGGING ONLY: reads memory (no venue
+        call, no order, no cancel, no state written back except the
+        debounce clock), debounced per market, never raises."""
+        try:
+            from src import l5_hybrid_shadow as HS
+            trig = self.__dict__.get("_hs_trig")
+            if trig is None:
+                trig = self._hs_trig = HS.Trigger(HS.config(os.environ))
+            if bbo is None:
+                bbo = (self.__dict__.get("_hs_bbo") or {}).get(slug)
+            else:
+                self.__dict__.setdefault("_hs_bbo", {})[slug] = bbo
+            dep = ((getattr(self.v, "__dict__", {}).get("_depth") or {})
+                   .get(slug) or (None, None))[1] or {}
+            rw = mk.get("reward") or {}
+            gs = (RN1_PHASE.get(slug), is_late(
+                (getattr(self.v, "states", {}) or {}).get(slug)))
+            snap = {"bid": (bbo or {}).get("bid"),
+                    "ask": (bbo or {}).get("ask"),
+                    "bid_qty": dep.get("bid_qty"),
+                    "ask_qty": dep.get("ask_qty"),
+                    "game_state": gs,
+                    "reward": (rw.get("maxSpread"), rw.get("targetSize"),
+                               rw.get("active", bool(rw))),
+                    "inv": (str(mk["pos"]["YES"]), str(mk["pos"]["NO"]))}
+            causes = trig.check(slug, time.time(), snap, forced=forced)
+            if not causes:
+                return
+            if not bbo or bbo.get("bid") is None or bbo.get("ask") is None:
+                book = {}
+            else:
+                book = HS.book_from_yes(
+                    [(bbo["bid"], dep.get("bid_qty") or 0)],
+                    [(bbo["ask"], dep.get("ask_qty") or 0)])
+            pend = [{"side": o["side"], "px": o["px"],
+                     "qty": D(str(o["qty"])) - D(str(o.get("filled") or 0)),
+                     "action": o.get("action") or "BUY"}
+                    for o in mk.get("orders", {}).values() if o.get("open")]
+            cfg = HS.config(os.environ)
+            t0 = time.perf_counter()
+            rec = HS.evaluate(
+                mk["pos"], mk["cost"], book=book, pending=pend,
+                cause=causes, slug=slug, cfg=cfg,
+                adverse_learned=HS.learned_adverse(
+                    mk.get("markouts") or (), min_n=cfg["markout_min_n"]),
+                context={"game_state": gs, "reward": rw or None,
+                         "engine_decision": decision})
+            rec["eval_ms"] = round((time.perf_counter() - t0) * 1000, 3)
+            rec.pop("kind", None)
+            log(HS.KIND, **rec)
+        except Exception as exc:                          # noqa: BLE001
+            self.__dict__.setdefault("_hs_errors", [0])[0] += 1
+            log("L5_HYBRID_SHADOW_ERROR", slug=slug, err=repr(exc)[:200])
+
     def _payoff_note(self, slug: str, mk: Dict[str, Any]) -> None:
         """After a fill: log when the market's position becomes LOCKED
         (both settlements >= 0) or stops being locked. Logging only."""
@@ -20857,6 +20928,8 @@ class Engine:
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug)
         self._markout_step(slug, mk, bbo)
+        if L5_HYBRID_SHADOW:
+            self._hybrid_shadow(slug, mk, bbo=bbo)
         if spec is None or bbo is None:
             if spec is None:
                 # LIVE 2026-11-15 20:03Z: this marked every order closed

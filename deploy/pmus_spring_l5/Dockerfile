@@ -193,6 +193,7 @@ COPY src/l5_reward_allocation_frontier.py src/l5_reward_allocation_frontier.py
 COPY src/pmus_pilot_pnl.py src/pmus_pilot_pnl.py
 COPY src/pmus_fill_markout.py src/pmus_fill_markout.py
 COPY src/pmus_l5_payoff.py src/pmus_l5_payoff.py
+COPY src/l5_hybrid_shadow.py src/l5_hybrid_shadow.py
 COPY src/pmus_sports_phase.py src/pmus_sports_phase.py
 COPY src/pmus_campaign_auth.py src/pmus_campaign_auth.py
 COPY src/pmus_sports_completion.py src/pmus_sports_completion.py

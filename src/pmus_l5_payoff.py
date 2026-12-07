@@ -780,3 +780,70 @@ def compare_actions(pos: Mapping[str, Any], cost: Mapping[str, Any],
             "deficit_side": deficit, "pending_orders": len(pend),
             "note": ("floors use gross taker fees; fills are never assumed; "
                      "no reward or rebate in any floor")}
+
+
+# ---------------------------------------------------------------------------
+# compare_action: SCENARIO-WEIGHTED incremental value of one candidate order
+# set given pending orders (formerly src/l5_hybrid_action_value.compare_action,
+# which now re-exports this). compare_actions (plural) ranks HOLD / REST /
+# TAKE / REDUCE by settlement floor on enumerated fill states;
+# compare_action (singular) scores caller-supplied causal fill paths.
+# ---------------------------------------------------------------------------
+
+def compare_action(*, inventory, pending, candidate, scenarios):
+    """inventory=(YES qty, NO qty, net cash cost).
+    pending and candidate: sequences of (side, BUY/SELL, qty, price, theta).
+    scenarios: weight, p_up, fills (pending then candidate fractions).
+    Returns incremental EV and minimum floor on supplied paths ONLY.
+    Not a hard risk check; existing order-plan stress and venue gates
+    required. Fees: src/pmus_fees (one fee per order fill)."""
+    from src import pmus_fees as FEES
+
+    def num(x):
+        v = D(str(x))
+        if not v.is_finite():
+            raise ValueError("nonfinite input")
+        return v
+
+    def unit(x):
+        v = num(x)
+        if not ZERO <= v <= ONE:
+            raise ValueError("probability/fraction outside [0,1]")
+        return v
+    orders = list(pending) + list(candidate)
+    n = len(pending)
+
+    def st(fractions):
+        y, no, c = map(num, inventory)
+        for (side, action, qty, price, theta), fraction in zip(orders,
+                                                              fractions):
+            q, p = num(qty) * unit(fraction), num(price)
+            if side not in SIDES or action not in ("BUY", "SELL") or \
+                    num(qty) <= 0 or not 0 < p < 1:
+                raise ValueError("invalid order")
+            sign = 1 if action == "BUY" else -1
+            c += sign * q * p + FEES.taker_fee_charge(p, q, theta=num(theta))
+            if side == "YES":
+                y += sign * q
+            else:
+                no += sign * q
+            if min(y, no) < 0:
+                raise ValueError("oversell")
+        if min(y, no) < 0:
+            raise ValueError("negative inventory")
+        return y - c, no - c
+    mass = delta = D(0)
+    floor = None
+    for row in scenarios:
+        w, p = unit(row["weight"]), unit(row["p_up"])
+        fs = list(row["fills"])
+        if len(fs) != len(orders):
+            raise ValueError("fill vector length")
+        a, b = st(fs)
+        x, z = st(fs[:n] + [0] * len(candidate))
+        mass += w
+        delta += w * (p * (a - x) + (1 - p) * (b - z))
+        floor = min(a, b) if floor is None else min(floor, a, b)
+    if mass != 1:
+        raise ValueError("scenario weights must sum to one")
+    return {"incremental_ev": delta, "sampled_floor": floor}
