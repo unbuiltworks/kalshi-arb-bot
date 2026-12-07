@@ -73,7 +73,7 @@ def test_the_registry_names_every_strategy_with_distinct_prefixes_and_series():
     assert OG.other_strategy_prefixes(OG.BTC15M) == (
         "b5m-", "e5m-", "s5m-", "x5m-", "g15-", "a15-")
     assert OG.other_strategy_prefixes(OG.BTC5M) == (
-        "l5f-", "e5m-", "s5m-", "x5m-")
+        "l5f-", "e5m-", "s5m-", "x5m-", "g15-", "a15-")
     assert OG.strategy_of_market(M15) == OG.BTC15M
     assert OG.strategy_of_market(M5) == OG.BTC5M
     assert OG.strategy_of_market(OTHER) is None
