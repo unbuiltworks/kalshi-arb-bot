@@ -1,11 +1,11 @@
 {
  "epoch_utc": "2026-12-07T04:58:00+00:00",
- "global_cap": 519,
+ "global_cap": 289,
  "buckets": {
-  "own_live_overlay": 300,
-  "btc5m_hist": 160,
-  "sports_other": 40,
-  "reserve": 19
+  "own_live_overlay": 167,
+  "btc5m_hist": 89,
+  "sports_other": 22,
+  "reserve": 11
  },
- "note": "Hard ceilings. 519 is the owner estimate of remaining free downloads at the epoch; NOT verified against the PMData dashboard."
+ "note": "Hard ceilings. global_cap 289 = owner-read PMData dashboard '289 / 650 downloads left' (2026-12-07), consistent with the ledger (361 used). Bucket split is the owner's 300/160/40/19 scaled to 289; provisional until the owner confirms."
 }
