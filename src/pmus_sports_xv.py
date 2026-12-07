@@ -1698,11 +1698,17 @@ class IntlGuard(_IntlSocket):
                 continue
             observed = self.intl.clock()        # the fetch completed
             got, why = self.snapshot_check(tok, bk, observed)
+            # RECORD ONLY (read by the engine's PMUS_FAIR_QUARANTINE): the
+            # last time this token's snapshot was refused by the validator
+            # and why; cleared by the next accepted snapshot. No effect here.
+            rl = self.__dict__.setdefault("_snap_rej_last", {})
             if got is None:
                 self._snap_reject(tok, why)
+                rl[tok] = (observed, why)
                 if backoff > 0 and why in self._BACKOFF_REASONS:
                     rej[tok] = observed
                 continue
+            rl.pop(tok, None)
             rej.pop(tok, None)
             prev = self.intl.top.get(tok) or {}
             self.intl.levels[tok] = {"bids": dict(got["bids"]),

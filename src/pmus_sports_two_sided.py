@@ -4291,12 +4291,20 @@ def submit_spec_violation(spec: Any, age_s: Optional[float], px: Any,
       order_unreadable        price or quantity is not a finite number > 0
       price_off_tick          price is not a whole multiple of the tick
       qty_below_minimum       quantity < minimum
-      qty_fractional          a fractional quantity where the venue does not
-                              advertise a minimum below one contract
-      qty_off_step            quantity is not a whole multiple of the step:
-                              spec "qty_step" when the spec carries one,
-                              else the minimum itself when it is below one
-                              contract, else one contract"""
+      qty_step_unreadable     the spec carries a "qty_step" that is not a
+                              finite number > 0
+      qty_off_step            quantity is not a whole multiple of the
+                              "qty_step" THE SPEC CARRIES
+    NO quantity step is inferred from the minimum. The venue market read
+    (GET /v1/market/slug) is held as tick + min_qty only; no step /
+    increment field of it is recorded anywhere in this repository, so
+    Venue._spec_fetch sets no "qty_step" and a step is checked only when a
+    spec explicitly carries one. Evidence the engine's own 0.01-quantized
+    fractional quantities are accepted: venue-acknowledged ORDER rows with
+    qty 0.20 / 0.40 / 0.47 on minimumTradeQty 0.01 markets
+    (analysis/l5/sports/FAVORITE_SIMPLE_20261202.md section 9). A
+    quantity at or above the venue minimum is therefore never refused for
+    being fractional, nor for not being a multiple of the minimum."""
     if age_s is None or not isinstance(spec, Mapping):
         return "spec_unknown"
     if not age_s < max_age_s:           # also refuses a NaN age
@@ -4318,12 +4326,87 @@ def submit_spec_violation(spec: Any, age_s: Optional[float], px: Any,
         step = _spec_dec(spec.get("qty_step"))
         if step is None:
             return "qty_step_unreadable"
-    else:
-        if q % 1 != 0 and mq >= 1:
-            return "qty_fractional:qty=%s:min_qty=%s" % (q, mq)
-        step = mq if mq < 1 else D(1)
-    if q % step != 0:
-        return "qty_off_step:qty=%s:step=%s" % (q, step)
+        if q % step != 0:
+            return "qty_off_step:qty=%s:step=%s" % (q, step)
+    return None
+
+
+# SUSPECT-FAIR QUARANTINE (7 Dec, default 0 = off: nothing read, logged or
+# refused). LIVE 2026-12-07 16:05Z aec-setkamecz-mezond-hajmir: the pregame
+# fair (source "intl") was the MID OF A WIDE intl book -- intl_fair() asks
+# only for ask > bid and a ws frame inside the guard's max age -- while the
+# REST snapshot of that same book was refused ~1,500 times (wide_spread,
+# then one_sided). YES fair 0.22 against a PMUS book of 0.47 / 0.52 admitted
+# NO at 0.48 with "net 0.30".
+# PMUS_FAIR_QUARANTINE=1 (exactly "1"), PER MARKET, tightening only (a fair
+# is withheld = "no fair -> nothing new"; new exposure in that market is
+# refused in Engine.place for PMUS_FAIR_QUARANTINE_HOLD_S after the last
+# failed check; completions and position-reducing exits are untouched):
+#   an intl-sourced fair needs the guard's own book for the market's token
+#   to be held, two-sided, no older than PMUS_FAIR_QUARANTINE_MAX_AGE_S
+#   (20), no wider than PMUS_FAIR_QUARANTINE_MAX_SPREAD (0.10, the snapshot
+#   validator's bound), and not refused by the snapshot validator within
+#   PMUS_FAIR_QUARANTINE_REJECT_HOLD_S (120) with no accepted snapshot since;
+#   ANY fair must be within PMUS_FAIR_QUARANTINE_MAX_DISAGREE (0.15) of the
+#   executable PMUS mid read in this market's own step (when one was read
+#   in the last PMUS_FAIR_QUARANTINE_BBO_MAX_AGE_S, 30).
+FAIR_QUARANTINE = os.getenv("PMUS_FAIR_QUARANTINE", "0") == "1"
+
+
+def _fq_env(name: str, default: float) -> float:
+    try:
+        x = float(os.getenv(name, "") or default)
+    except ValueError:
+        return default
+    return x if 0 < x < float("inf") else default
+
+
+FAIR_QUARANTINE_CFG = {
+    "max_age_s": _fq_env("PMUS_FAIR_QUARANTINE_MAX_AGE_S", 20.0),
+    "max_spread": _fq_env("PMUS_FAIR_QUARANTINE_MAX_SPREAD", 0.10),
+    "max_disagree": _fq_env("PMUS_FAIR_QUARANTINE_MAX_DISAGREE", 0.15),
+    "reject_hold_s": _fq_env("PMUS_FAIR_QUARANTINE_REJECT_HOLD_S", 120.0),
+    "hold_s": _fq_env("PMUS_FAIR_QUARANTINE_HOLD_S", 60.0),
+    "bbo_max_age_s": _fq_env("PMUS_FAIR_QUARANTINE_BBO_MAX_AGE_S", 30.0)}
+
+
+def fair_quarantine_why(prob: Any, src: Any, pmus: Any,
+                        cfg: Mapping[str, float]) -> Optional[str]:
+    """Why this fair may not feed a decision, or None. Pure.
+      prob  the fair band ({"p", "source", ...})
+      src   for an intl-sourced fair: {"bid", "ask", "age_s",
+            "reject": (seconds since the last refused snapshot, reason) or
+            None}; None = the guard holds no book for the market's token
+      pmus  (bid, ask) of the executable PMUS book, or None (not known)
+    Anything unreadable is a reason (fail closed)."""
+    try:
+        p = float(prob["p"])
+        if not 0.0 < p < 1.0:
+            return "fq_fair_unreadable"
+        if "intl" in str(prob.get("source") or ""):
+            if not isinstance(src, Mapping) or src.get("bid") is None or \
+                    src.get("ask") is None or src.get("age_s") is None:
+                return "fq_source_book_missing"
+            b, a, age = float(src["bid"]), float(src["ask"]), \
+                float(src["age_s"])
+            if not 0.0 < b < a < 1.0:
+                return "fq_source_book_not_two_sided"
+            if not age <= cfg["max_age_s"]:
+                return "fq_source_stale:age_s=%.1f" % age
+            if a - b > cfg["max_spread"] + 1e-9:
+                return "fq_source_wide_spread:%.4f" % (a - b)
+            rj = src.get("reject")
+            if rj is not None and not float(rj[0]) >= cfg["reject_hold_s"]:
+                return "fq_snapshot_rejected:%s" % rj[1]
+        if pmus is not None:
+            pb, pa = float(pmus[0]), float(pmus[1])
+            if not 0.0 <= pb < pa <= 1.0:
+                return "fq_pmus_book_unreadable"
+            dis = abs(p - (pb + pa) / 2)
+            if dis > cfg["max_disagree"] + 1e-9:
+                return "fq_disagrees_pmus_mid:%.4f" % dis
+    except Exception:                                    # noqa: BLE001
+        return "fq_unreadable"
     return None
 
 
@@ -9849,6 +9932,14 @@ class Engine:
             log("place_refused_shared_halt", slug=slug, side=side, px=px,
                 qty=qty, stage=stage)
             return
+        if FAIR_QUARANTINE and not is_completion_stage(stage) and not sell:
+            why = self.fair_quarantine_block(slug)
+            if why:
+                log("place_refused_fair_quarantine", slug=slug, side=side,
+                    px=px, qty=qty, stage=stage, reason=why,
+                    label="this market's independent fair is quarantined; "
+                          "no new exposure; nothing was sent")
+                return
         if is_completion_stage(stage) and stage not in CR.STAGES and \
                 COMPLETION_SIZE_FIX:
             # COMPLETION SIZING SAFETY (2026-11-29, always on): a completion
@@ -11865,10 +11956,68 @@ class Engine:
         PMUS_MARKET_FAIR_HYBRID) the market-derived fallback / hybrid hook
         (src/pmus_market_fair.engine_prob; fails closed)."""
         prob = self._rn1_directional_prob_ext(slug)
-        if not MARKET_FAIR:
-            return prob
-        from src import pmus_market_fair as MF
-        return MF.engine_prob(self, slug, prob)
+        if MARKET_FAIR:
+            from src import pmus_market_fair as MF
+            prob = MF.engine_prob(self, slug, prob)
+        if FAIR_QUARANTINE and prob is not None and \
+                self.fair_quarantine_check(slug, prob):
+            return None        # withheld: "no fair -> nothing new"
+        return prob
+
+    def fair_quarantine_check(self, slug: str, prob: Any) -> Optional[str]:
+        """PMUS_FAIR_QUARANTINE: why this market's fair is withheld now
+        (recorded for Engine.place, logged at most once a minute per
+        reason), else None. Reads memory only; any error is a reason."""
+        c = FAIR_QUARANTINE_CFG
+        try:
+            src = None
+            g = self.guard
+            if g is not None and "intl" in str(prob.get("source") or ""):
+                tok = g.token(slug)
+                top = g.intl.top.get(tok) if tok else None
+                if top:
+                    now = g.intl.clock()
+                    rj = (getattr(g, "_snap_rej_last", None) or {}).get(tok)
+                    src = {"bid": top.get("bid"), "ask": top.get("ask"),
+                           "age_s": now - float(top["t"]),
+                           "reject": None if not rj else
+                           (now - float(rj[0]), rj[1])}
+            seen = (self.__dict__.get("_fq_bbo") or {}).get(slug)
+            pmus = None
+            if seen and time.monotonic() - seen[0] <= c["bbo_max_age_s"]:
+                pmus = (seen[1], seen[2])
+            why = fair_quarantine_why(prob, src, pmus, c)
+        except Exception as exc:                         # noqa: BLE001
+            src, pmus = None, None
+            why = "fq_error:%s" % type(exc).__name__
+        if why is None:
+            return None
+        fq = self.__dict__.setdefault("_fq", {})
+        prev = fq.get(slug)
+        now_m = time.monotonic()
+        key = why.split(":")[0]
+        logged_at = prev[2] if prev and prev[1].split(":")[0] == key \
+            else None
+        if logged_at is None or now_m - logged_at >= 60.0:
+            logged_at = now_m
+            log("FAIR_QUARANTINE", slug=slug, why=why,
+                source=prob.get("source"), fair_p=str(prob.get("p")),
+                source_book=src, pmus=None if pmus is None else
+                [str(pmus[0]), str(pmus[1])], hold_s=c["hold_s"],
+                label="independent fair withheld for this market only; "
+                      "no new exposure here until it checks clean")
+        fq[slug] = (now_m, why, logged_at)
+        return why
+
+    def fair_quarantine_block(self, slug: str) -> Optional[str]:
+        """Why new exposure in this market is refused (a fair of it failed
+        the quarantine check within the hold), else None."""
+        hit = (self.__dict__.get("_fq") or {}).get(slug)
+        if not hit:
+            return None
+        if time.monotonic() - hit[0] >= FAIR_QUARANTINE_CFG["hold_s"]:
+            return None
+        return hit[1]
 
     def _rn1_directional_prob_ext(self, slug: str
                                   ) -> Optional[Dict[str, Any]]:
@@ -21962,6 +22111,15 @@ class Engine:
             return
         spec = self.v.spec(slug)
         bbo = self.v.bbo(slug)
+        if FAIR_QUARANTINE:
+            # the executable book this step decides on, for the fair
+            # disagreement check (memory only; unreadable = not recorded)
+            try:
+                self.__dict__.setdefault("_fq_bbo", {})[slug] = (
+                    time.monotonic(), D(str(bbo["bid"])),
+                    D(str(bbo["ask"])))
+            except Exception:                            # noqa: BLE001
+                self.__dict__.setdefault("_fq_bbo", {}).pop(slug, None)
         self._markout_step(slug, mk, bbo)
         if L5_HYBRID_SHADOW:
             self._hybrid_shadow(slug, mk, bbo=bbo)

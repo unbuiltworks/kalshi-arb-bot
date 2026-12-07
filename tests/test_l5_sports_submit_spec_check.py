@@ -108,22 +108,40 @@ def test_float_inputs_are_compared_as_decimals():
 @pytest.mark.parametrize("qty,mq,why", [
     ("1", "1", None), ("5", "1", None), ("0.5", "1", "qty_below_minimum"),
     ("4", "5", "qty_below_minimum"), ("7", "5", None),
-    ("1.5", "1", "qty_fractional"), ("5.5", "5", "qty_fractional"),
+    # no step is inferred from the minimum: at or above it, a fractional
+    # quantity is not refused (the venue is the judge of its own step)
+    ("1.5", "1", None), ("5.5", "5", None), ("180.71", "1", None),
     ("0.01", "0.01", None), ("0.4", "0.01", None), ("1.37", "0.01", None),
+    ("0.20", "0.01", None), ("61.77", "0.01", None),
     ("0.005", "0.01", "qty_below_minimum"),
-    ("0.405", "0.01", "qty_off_step"), ("0.3", "0.2", "qty_off_step"),
-    ("0.4", "0.2", None)])
-def test_quantity_minimum_and_fraction(qty, mq, why):
+    ("0.405", "0.01", None), ("0.3", "0.2", None), ("0.4", "0.2", None)])
+def test_quantity_minimum_only_no_inferred_step(qty, mq, why):
     got = V(spec(mq=mq), 1.0, D("0.47"), D(qty), 60.0)
     assert got is None if why is None else got.startswith(why)
 
 
-def test_an_explicit_step_in_the_spec_is_used():
+def test_no_reason_names_an_inferred_fraction_rule():
+    import inspect
+    src = inspect.getsource(V)
+    assert "qty_fractional" not in src
+
+
+def test_only_an_explicit_step_in_the_spec_is_enforced():
     s = spec(mq="1", qty_step="0.5")
     assert V(s, 1.0, D("0.47"), D("1.5"), 60.0) is None
     assert V(s, 1.0, D("0.47"), D("1.25"), 60.0).startswith("qty_off_step")
     assert V(spec(qty_step=None), 1.0, D("0.47"), D("1"), 60.0) == \
         "qty_step_unreadable"
+    s = spec(mq="0.01", qty_step="0.01")
+    assert V(s, 1.0, D("0.47"), D("0.40"), 60.0) is None
+    assert V(s, 1.0, D("0.47"), D("0.405"), 60.0).startswith("qty_off_step")
+
+
+def test_the_venue_spec_read_sets_no_step(monkeypatch):
+    """Venue._spec_fetch holds tick + min_qty only: no step is invented."""
+    import inspect
+    src = inspect.getsource(M.Venue._spec_fetch)
+    assert "qty_step" not in src
 
 
 def test_stale_unknown_and_missing_fields():
@@ -179,25 +197,34 @@ def test_half_cent_market_accepts_half_cent_prices(on):
     assert sent(v) == [(S1, "YES", "0.475", "1")]
 
 
-def test_below_minimum_and_fractional_are_refused(on, capsys, monkeypatch):
+def test_below_minimum_is_refused(on, capsys, monkeypatch):
     e, v = on
     e.place(S1, "YES", D("0.47"), D("0.5"), "rn1_open")      # min 1
-    e.place(S1, "YES", D("0.47"), D("1.5"), "rn1_open")      # whole only
     v._spec[S1] = (M.time.monotonic(), spec(mq="5"))
     e.place(S1, "YES", D("0.47"), D("1"), "rn1_open")        # min 5
     assert sent(v) == []
     got = [r.split(":")[0] for r in reasons(capsys)]
-    assert "qty_below_minimum" in got and len(got) >= 2
-    assert set(got) <= {"qty_below_minimum", "qty_fractional"}
+    assert got == ["qty_below_minimum"] * 2
 
 
-def test_fractional_quantity_where_the_venue_advertises_it(on, capsys):
+def test_fractional_quantities_at_or_above_the_minimum_are_sent(on, capsys):
+    """0.01-quantized engine quantities (BB_QTY_STEP) on a 0.01-minimum
+    market, as the venue has acknowledged live; nothing is refused for
+    being fractional and nothing is rounded."""
     e, v = on
     v._spec[S1] = (M.time.monotonic(), spec(mq="0.01"))
     e.place(S1, "YES", D("0.47"), D("0.40"), "rn1_open")
-    assert sent(v) == [(S1, "YES", "0.47", "0.40")]
-    e.place(S1, "YES", D("0.46"), D("0.405"), "rn1_extend")
-    assert len(sent(v)) == 1
+    e.place(S1, "YES", D("0.46"), D("0.20"), "rn1_extend")
+    assert sent(v) == [(S1, "YES", "0.47", "0.40"),
+                       (S1, "YES", "0.46", "0.20")]
+    assert reasons(capsys) == []
+
+
+def test_an_explicit_step_refuses_at_the_boundary(on, capsys):
+    e, v = on
+    v._spec[S1] = (M.time.monotonic(), spec(mq="0.01", qty_step="0.01"))
+    e.place(S1, "YES", D("0.46"), D("0.405"), "rn1_open")
+    assert sent(v) == []
     assert reasons(capsys)[-1].startswith("qty_off_step")
 
 
