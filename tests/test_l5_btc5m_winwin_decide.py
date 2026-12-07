@@ -128,3 +128,20 @@ def test_flag_on_via_decide(monkeypatch):
     base = C._decide_core(**kw)
     assert [o["price"] for o in d["orders"]] == [o["price"] for o in base["orders"]]
     assert "winwin" in d["evaluation"]
+
+
+def test_flag_on_every_returned_place_is_maker_and_never_new(monkeypatch):
+    """With L5_BTC5M_WINWIN_DECIDE=ON every PLACE decide() returns is post-only and is one the core
+    already admitted (same side, price <=, qty <=, same post_only): it never sets cross/taker."""
+    monkeypatch.setenv(C.WINWIN_ENV, "ON")
+    seen = 0
+    for kw in _corpus():
+        a = C.decide(**copy.deepcopy(kw))
+        b = C._decide_core(**copy.deepcopy(kw))
+        base = [o for o in b["orders"] if o["op"] == "PLACE"]
+        for o in (x for x in a["orders"] if x["op"] == "PLACE"):
+            seen += 1
+            assert o["post_only"] is True
+            assert any(o["side"] == p["side"] and o["price"] <= p["price"] and o["qty"] <= p["qty"]
+                       and o["post_only"] == p["post_only"] and o["intent"] == p["intent"] for p in base)
+    assert seen > 0

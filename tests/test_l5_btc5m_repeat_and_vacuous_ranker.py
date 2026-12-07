@@ -450,11 +450,17 @@ class TestTheEconomicGateIsNotBypassed:
 
     def test_the_fix_authorizes_no_taker(self):
         import inspect
-        src = inspect.getsource(C.decide)
+        # decide() is a thin wrapper since L5_BTC5M_WINWIN_DECIDE; the body is _decide_core
+        src = inspect.getsource(C._decide_core)
         i = src.index("_vacuous = bool(")
         block = src[i:i + 1200]
         for forbidden in ("taker_allowed", "TAKER_COMPLETE", "cross=True"):
             assert forbidden not in block, forbidden
+        # and the wrapper + Win-Win step added around it carry none either
+        for fn in (C.decide, C.winwin_apply):
+            wsrc = inspect.getsource(fn)
+            for forbidden in ("taker_allowed", "TAKER_COMPLETE", "cross=True"):
+                assert forbidden not in wsrc, (fn.__name__, forbidden)
 
     def test_the_fix_invents_no_fill_rate(self):
         import inspect
