@@ -51,9 +51,23 @@ MIN_TRADABLE_FRACTION = 0.60
 LEDGER_KEEP = 24
 DEFAULT_REQUIRED_PASSING = 6
 MAX_REQUIRED_PASSING = LEDGER_KEEP
+#: persisted readiness ledger (beside MARKER_NAME on the /state volume)
+LEDGER_FILE_NAME = "btc5m_readiness_ledger.json"
+LEDGER_SCHEMA = 1
 #: the newest readiness sample must be this fresh to count as
 #: current-window integrity evidence
 CURRENT_SAMPLE_MAX_AGE_S = 45.0
+#: BOUNDED FIRST-WINDOW STARTUP. The first window's market opens AT the
+#: boundary, so its first book cannot exist when the loop first reaches it
+#: (live 2026-12-07 03:00:00.002Z: market_state CLOSED, NO_BOOK_YET). The
+#: first window may therefore start only within its first
+#: FIRST_START_GRACE_S seconds, and only once a fresh (<= FIRST_START_
+#: SAMPLE_MAX_AGE_S) tradable two-sided sample OF THAT WINDOW exists and
+#: every live gate passes. Until then it HOLDS (no marker write); after,
+#: it FORFEITS. Never a retroactive start, never a later window.
+FIRST_START_GRACE_S = INTEGRITY_GRACE_S
+FIRST_START_SAMPLE_MAX_AGE_S = 5.0
+FIRST_START_POLL_S = 1.0
 
 
 def _utc(v: Any) -> Optional[dt.datetime]:
@@ -72,9 +86,32 @@ def _iso(t: dt.datetime) -> str:
 
 # ============================ readiness ledger =============================
 
+def _rule_version() -> str:
+    """Code-derived identity of the readiness-JUDGING rule: the pass
+    constants plus the source of observe/judge/_row. A file written under a
+    different rule is treated as empty. A release that leaves the rule
+    byte-identical keeps its evidence (a config-only install restart is the
+    case this file exists for). Unreadable source -> a unique value, so no
+    file can match (fail closed)."""
+    import inspect
+    try:
+        src = "".join(inspect.getsource(f) for f in (
+            ReadinessLedger.observe, ReadinessLedger.judge,
+            ReadinessLedger._row))
+    except (OSError, TypeError):
+        return "UNKNOWN:%s" % os.urandom(8).hex()
+    blob = json.dumps([WINDOW_S, INTEGRITY_GRACE_S, MIN_TRADABLE_FRACTION,
+                       LEDGER_SCHEMA, src])
+    return hashlib.sha256(blob.encode()).hexdigest()[:16]
+
+
+#: informational release stamp (the gate is the rule version)
+RELEASE_ID = (os.environ.get("RAILWAY_GIT_COMMIT_SHA") or "").strip() or None
+
+
 class ReadinessLedger:
-    """Rolling per-window integrity record, IN PROCESS ONLY (a restart
-    starts empty, which can only make starting harder, never easier).
+    """Rolling per-window integrity record. In process by default; with
+    `attach()` the CLOSED rows are also persisted (see PERSISTENCE below).
 
     One sample per loop iteration: the auth book's `readiness()` for the
     window trading now. A window PASSES when, counting only samples taken
@@ -92,6 +129,9 @@ class ReadinessLedger:
         self.closed: List[Dict[str, Any]] = []
         self.open: Dict[str, Dict[str, Any]] = {}
         self.last_sample: Optional[Dict[str, Any]] = None
+        self.path: Optional[str] = None
+        self.series: Optional[str] = None
+        self.persist_error: Optional[str] = None
 
     @staticmethod
     def _row(market: str, ws: float) -> Dict[str, Any]:
@@ -124,6 +164,9 @@ class ReadinessLedger:
 
     @staticmethod
     def judge(row: Mapping[str, Any]) -> Dict[str, Any]:
+        if row.get("unobserved"):
+            return dict(row, tradable_fraction=0.0, passed=False,
+                        fail_reason=str(row["unobserved"]))
         denom = int(row["checks"]) - int(row["one_sided"])
         frac = (row["tradable"] / denom) if denom > 0 else 0.0
         if row["checks"] == 0:
@@ -147,7 +190,110 @@ class ReadinessLedger:
                 self.closed.append(j)
                 out.append(j)
         self.closed = self.closed[-self.keep:]
+        if out:
+            self.persist()
         return out
+
+    # ---------------------------- PERSISTENCE ----------------------------
+    #: Only CLOSED, judged rows are written. On boot (`attach`):
+    #:   * a missing / corrupt / wrong-schema / wrong-series file is an EMPTY
+    #:     ledger (fail closed);
+    #:   * each row is re-judged from its raw counts (a stored `passed` is
+    #:     never trusted), must be a whole window of this series that has
+    #:     ENDED by now and is no older than `keep` windows; anything else
+    #:     is dropped;
+    #:   * every window between the newest kept row and the window in
+    #:     progress (downtime) gets an explicit failing UNOBSERVED_DOWNTIME
+    #:     row, so neither consecutive_passing nor contiguous_passing can
+    #:     bridge a gap;
+    #:   * the window in progress at boot is recorded as FAILED
+    #:     (RESTARTED_MID_WINDOW) unless the process booted exactly at its
+    #:     open: a window counts only if the process was running and
+    #:     subscribed BEFORE it opened. No grace exception (owner rule).
+    #:     A failed (rather than absent) row is persisted when it closes,
+    #:     so a second restart cannot erase the break.
+
+    def persist(self) -> None:
+        if not self.path:
+            return
+        doc = {"schema": LEDGER_SCHEMA, "series": self.series,
+               "window_s": WINDOW_S,
+               "rule_version": READINESS_RULE_VERSION,
+               "release": RELEASE_ID, "rows": self.closed[-self.keep:]}
+        try:
+            write_marker(self.path, doc)
+            self.persist_error = None
+        except (OSError, TypeError, ValueError) as exc:
+            self.persist_error = type(exc).__name__
+
+    @staticmethod
+    def _load_rows(path: str, series: str, now: float, keep: int
+                   ) -> List[Dict[str, Any]]:
+        try:
+            with open(path) as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            return []
+        if (not isinstance(doc, dict) or doc.get("schema") != LEDGER_SCHEMA
+                or doc.get("series") != series
+                or doc.get("window_s") != WINDOW_S
+                or doc.get("rule_version") != READINESS_RULE_VERSION
+                or not isinstance(doc.get("rows"), list)):
+            return []
+        cur_ws = int(now // WINDOW_S) * WINDOW_S
+        oldest = cur_ws - keep * WINDOW_S
+        by_ws: Dict[int, Dict[str, Any]] = {}
+        for r in doc["rows"]:
+            try:
+                ws = r["window_start"]
+                if (type(ws) is not int or ws % WINDOW_S
+                        or ws < oldest or ws + WINDOW_S > now
+                        or not str(r["market"]).startswith(series)):
+                    continue
+                raw = {k: r[k] for k in ("checks", "pre_grace", "tradable",
+                                         "one_sided", "integrity_failures")}
+                if any(type(v) is not int or v < 0 for v in raw.values()):
+                    continue
+                if raw["tradable"] + raw["one_sided"] + \
+                        raw["integrity_failures"] != raw["checks"]:
+                    continue
+                reasons = r.get("reasons") or {}
+                if not isinstance(reasons, dict):
+                    continue
+                row = dict(raw, market=str(r["market"]), window_start=ws,
+                           reasons={str(k): int(v)
+                                    for k, v in reasons.items()})
+                if r.get("unobserved"):
+                    row["unobserved"] = str(r["unobserved"])
+            except (KeyError, TypeError, ValueError, AttributeError):
+                return []                # a malformed row: distrust it all
+            if ws in by_ws:
+                return []                # duplicate windows: distrust it all
+            by_ws[ws] = row
+        return [ReadinessLedger.judge(by_ws[k]) for k in sorted(by_ws)]
+
+    def attach(self, path: str, series: str, now: float,
+               slug_for: Callable[[int], str]) -> Dict[str, Any]:
+        """Bind the ledger to its file and reload it (see PERSISTENCE)."""
+        self.path, self.series = path, str(series)
+        rows = self._load_rows(path, self.series, now, self.keep)
+        cur_ws = int(now // WINDOW_S) * WINDOW_S
+        loaded = len(rows)
+        if rows:
+            ws = rows[-1]["window_start"] + WINDOW_S
+            while ws < cur_ws:
+                rows.append(self.judge(dict(self._row(slug_for(ws), ws),
+                                            unobserved="UNOBSERVED_DOWNTIME")))
+                ws += WINDOW_S
+        self.closed = rows[-self.keep:]
+        self.open = {}
+        self.last_sample = None
+        if now > cur_ws:
+            self.open[slug_for(cur_ws)] = dict(
+                self._row(slug_for(cur_ws), cur_ws),
+                unobserved="RESTARTED_MID_WINDOW")
+        self.persist()
+        return {"path": path, "loaded": loaded, **self.summary()}
 
     def note_gap(self, market: str, ws: float) -> None:
         """A window the loop never sampled still gets a (failing) row."""
@@ -191,6 +337,8 @@ class ReadinessLedger:
                 "recent": "".join("P" if r["passed"] else "F"
                                   for r in self.closed[-12:])}
 
+
+READINESS_RULE_VERSION = _rule_version()
 
 #: THE process ledger (one lane per process)
 LEDGER = ReadinessLedger()
@@ -381,6 +529,9 @@ def decide(*, parsed: Mapping[str, Any], market: str,
     first = window_start == d["start"]
     if not first and not d["allow_late_start"]:
         return r(False, RESIDENT, "LATE_START_REFUSED", "FORFEIT")
+    if first and not d["allow_late_start"]:
+        return _first_start(r, d, market, window_start, now, ledger, n,
+                            failed)
     if failed or not ready:
         why = "GATES_FAILED" if failed else "READINESS_NOT_PROVEN"
         if d["allow_late_start"]:
@@ -389,6 +540,52 @@ def decide(*, parsed: Mapping[str, Any], market: str,
         return r(False, RESIDENT, why + ":FIRST_WINDOW_MISSED", "FORFEIT",
                  failed=failed, passing=n, current=cur["reason"])
     return r(True, AUTHORIZED, None, "START", passing=n)
+
+
+def first_window_book(ledger: ReadinessLedger, market: str,
+                      window_start: dt.datetime, now: dt.datetime
+                      ) -> Dict[str, Any]:
+    """Is there a fresh, tradable (two-sided, integrity-ok) sample of THIS
+    window's own book? A sample of the previous window does not count."""
+    s = ledger.last_sample
+    if s is None:
+        return {"ok": False, "reason": "NO_CURRENT_SAMPLE"}
+    if s.get("market") != market or s["t"] < window_start.timestamp():
+        return {"ok": False, "reason": "NO_SAMPLE_OF_THIS_WINDOW"}
+    if now.timestamp() - s["t"] > FIRST_START_SAMPLE_MAX_AGE_S:
+        return {"ok": False, "reason": "CURRENT_SAMPLE_STALE"}
+    if not s.get("ok"):
+        return {"ok": False, "reason": "CURRENT_NOT_TRADABLE:%s"
+                % s.get("reason")}
+    return {"ok": True, "reason": None}
+
+
+def _first_start(r: Callable[..., Dict[str, Any]], d: Mapping[str, Any],
+                 market: str, window_start: dt.datetime, now: dt.datetime,
+                 ledger: ReadinessLedger, n: int, failed: List[str]
+                 ) -> Dict[str, Any]:
+    """The first window, late start not allowed. See FIRST_START_GRACE_S."""
+    book = first_window_book(ledger, market, window_start, now)
+    kw = {"failed": failed, "passing": n, "current": book["reason"]}
+    if n < d["required_passing_windows"]:
+        #: closed windows cannot change inside this one: waiting is useless
+        return r(False, RESIDENT,
+                 "READINESS_NOT_PROVEN:FIRST_WINDOW_MISSED", "FORFEIT", **kw)
+    into = (now - window_start).total_seconds()
+    if into < 0:
+        #: not open yet: nothing to decide, nothing recorded
+        return r(False, READY, "FIRST_WINDOW_NOT_OPEN", None, **kw)
+    in_grace = into < FIRST_START_GRACE_S
+    if in_grace and not failed and book["ok"]:
+        return r(True, AUTHORIZED, None, "START", passing=n,
+                 started_after_s=round(into, 3))
+    why = "GATES_FAILED" if failed else (
+        "FIRST_BOOK_NOT_READY" if not book["ok"] else "FIRST_START_GRACE")
+    if in_grace:
+        return r(False, READY, why + ":FIRST_WINDOW_HOLD", None, hold=True,
+                 hold_left_s=round(FIRST_START_GRACE_S - into, 3), **kw)
+    return r(False, RESIDENT, why + ":FIRST_WINDOW_MISSED", "FORFEIT",
+             grace_s=FIRST_START_GRACE_S, **kw)
 
 
 def record(path: str, marker: Mapping[str, Any], parsed: Mapping[str, Any],

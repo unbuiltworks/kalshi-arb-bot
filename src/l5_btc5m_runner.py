@@ -1797,6 +1797,51 @@ def _disarmed_auth_health(auth_book) -> None:
     loop_health_tick(auth_book)
 
 
+def own_settled_for_risk(ex: Any, now: dt.datetime) -> Decimal:
+    """This strategy's settled result today, losses only, in the form
+    `account_risk` reads: an `OwnSettled` with the per-market breakdown,
+    the whole settled history and what is pending, or the bare loss total
+    when no breakdown can be read. Raises when the result is unreadable.
+
+    ONE SOURCE FOR BOTH CALLERS. The per-window session and the lifecycle
+    start gate must judge account risk on the SAME inputs. Live 2026-12-07
+    03:00Z the lifecycle gate passed a bare D(0) instead: with a campaign
+    document set, `campaign_reconciliation` refuses an input with no
+    per-market breakdown (OWN_RESULTS_HAVE_NO_BREAKDOWN), so the gate read
+    CAMPAIGN_LEDGER_NOT_RECONCILED on every call whatever the account state,
+    and the campaign was forfeited at its first window. A bare zero would
+    also have left this lane's lifetime losses out of the cumulative
+    figure, which errs the other way.
+
+    The BTC15m ledger books BTC5m results only if it ever adopted the
+    position, so none of this is assumed to be inside its figure already."""
+    got = ex.day_settled_pnl(now)
+    if got is None:
+        raise ValueError("own settled result unreadable")
+    #: the same rows, by market, so `account_risk` can leave out a
+    #: market the account service has already booked. If the breakdown
+    #: cannot be read the total alone is passed and all of it is added.
+    by = getattr(ex, "day_settled_by_market", None)
+    by = by(now) if callable(by) else None
+    if isinstance(by, Mapping) and sum(by.values(), D(0)) == got:
+        #: the WHOLE settled history too, for the lifetime figure. A
+        #: history that cannot be read refuses: it is the only record
+        #: of what this lane lost on earlier days.
+        hist = getattr(ex, "settled_history", None)
+        hist = hist() if callable(hist) else None
+        if hist is None:
+            raise ValueError("own settled history unreadable")
+        #: what the durable ledger still has to settle; unreadable is
+        #: None, which excuses nothing in the completeness check
+        pend = getattr(ex, "pending_settlement", None)
+        try:
+            pend = pend() if callable(pend) else None
+        except Exception:                                      # noqa: BLE001
+            pend = None
+        return OwnSettled.of(by, hist, pending=pend)
+    return min(D(0), got)
+
+
 def lifecycle_checks(ex: Any, now: dt.datetime, cid: str,
                      env: Optional[Mapping[str, str]] = None,
                      risk_fn: Optional[Callable[[], Mapping[str, Any]]]
@@ -1819,9 +1864,18 @@ def lifecycle_checks(ex: Any, now: dt.datetime, cid: str,
         (e.get(HALT_URL_ENV) or "").strip())))
     guard("registry", lambda: {"ok": bool((e.get(FILLS_PORT_ENV) or "")
                                           .strip())})
+    #: THIS lane's operator halt (L5_LIVE_HALT, same expression as
+    #: AUTH.operator_halt_engaged). The per-order gate already refuses on
+    #: it; reading it here keeps a halted lane from STARTING a campaign.
+    guard("operator", lambda: (
+        {"ok": False, "reason": "OPERATOR_HALT"}
+        if str(e.get(AUTH.LIVE_HALT_ENV) or "").strip()
+        else {"ok": True}))
+    #: the SAME inputs the per-window session passes (see
+    #: `own_settled_for_risk`); an unreadable own result refuses
     guard("risk", risk_fn or (lambda: account_risk(
         url=(e.get(RISK_URL_ENV) or "").strip(), now=now,
-        own_unaccounted=D(0))))
+        own_unaccounted=own_settled_for_risk(ex, now))))
 
     def loss() -> Dict[str, Any]:
         raw = e.get(X.CAMPAIGN_LOSS_HALT_ENV)
@@ -1850,6 +1904,30 @@ def lifecycle_checks(ex: Any, now: dt.datetime, cid: str,
             return {"ok": False, "reason": "EXCEPTION_FOR_ANOTHER_CAMPAIGN"}
         return {"ok": bool(v.get("ok")), "reason": v.get("why")}
     guard("exception", exc_)
+    return out
+
+
+def _check_reasons(live: Mapping[str, Any]) -> Dict[str, Any]:
+    """{gate: reason} for every gate that is not ok, compact."""
+    out: Dict[str, Any] = {}
+    for k, x in sorted(live.items()):
+        if isinstance(x, Mapping) and x.get("ok"):
+            continue
+        if not isinstance(x, Mapping):
+            out[k] = "UNREADABLE"
+            continue
+        why = x.get("reason") or x.get("why") or x.get("error")
+        d: Dict[str, Any] = {"reason": str(why)[:160] if why else None}
+        for sub in ("campaign_reconciliation", "ceiling_allowance"):
+            v = x.get(sub)
+            if isinstance(v, Mapping):
+                d[sub] = {kk: v.get(kk) for kk in
+                          ("why", "failed", "room_usd", "expires_utc")
+                          if kk in v}
+        for kk in ("age_s", "loss_room_usd", "lifetime_realized_usd"):
+            if kk in x:
+                d[kk] = x[kk]
+        out[k] = d
     return out
 
 
@@ -1892,7 +1970,10 @@ def lifecycle_step(*, ex: Any, market: str, now: dt.datetime,
              else dict(v, run=False, action=None))
     rep = dict(v, market=market, utc=now.isoformat(),
                campaign_id=cid or None,
-               checks={k: x.get("ok") for k, x in live.items()})
+               checks={k: x.get("ok") for k, x in live.items()},
+               #: WHY each failed gate failed, on the line itself. The
+               #: 03:00Z forfeit read only `failed: [risk]`.
+               check_reasons=_check_reasons(live))
     if v.get("action") == "EXPIRE":
         rep["expiry"] = LC.expire(ex, reconcile=reconcile)
         #: ECONOMICS, not trade counts: one line per window of this
@@ -2731,34 +2812,9 @@ class Session:
         return os.path.join(self.root, SESSION_DIR, "%s.done" % self.market)
 
     def _own_unaccounted(self) -> Decimal:
-        """This strategy's settled result today, losses only. The BTC15m
-        ledger books BTC5m results only if it ever adopted the position, so
-        none of this is assumed to be inside its figure already."""
-        got = self.ex.day_settled_pnl(self._now())
-        if got is None:
-            raise ValueError("own settled result unreadable")
-        #: the same rows, by market, so `account_risk` can leave out a
-        #: market the account service has already booked. If the breakdown
-        #: cannot be read the total alone is passed and all of it is added.
-        by = getattr(self.ex, "day_settled_by_market", None)
-        by = by(self._now()) if callable(by) else None
-        if isinstance(by, Mapping) and sum(by.values(), D(0)) == got:
-            #: the WHOLE settled history too, for the lifetime figure. A
-            #: history that cannot be read refuses: it is the only record
-            #: of what this lane lost on earlier days.
-            hist = getattr(self.ex, "settled_history", None)
-            hist = hist() if callable(hist) else None
-            if hist is None:
-                raise ValueError("own settled history unreadable")
-            #: what the durable ledger still has to settle; unreadable is
-            #: None, which excuses nothing in the completeness check
-            pend = getattr(self.ex, "pending_settlement", None)
-            try:
-                pend = pend() if callable(pend) else None
-            except Exception:                              # noqa: BLE001
-                pend = None
-            return OwnSettled.of(by, hist, pending=pend)
-        return min(D(0), got)
+        """This strategy's settled result today, losses only. See
+        `own_settled_for_risk`, which the lifecycle gate shares."""
+        return own_settled_for_risk(self.ex, self._now())
 
     def _overlap_refusal(self, pending: List[str]) -> Optional[Dict[str, Any]]:
         """Why an unsettled earlier window forbids trading this one, or None.
@@ -4000,6 +4056,12 @@ def main() -> int:            # pragma: no cover - the service entrypoint
               "utc": dt.datetime.now(UTC).isoformat()})
         ref.start()
         _lc_marker = os.path.join(root, LC.MARKER_NAME)
+        #: PERSISTED READINESS LEDGER: reload closed windows so a restart
+        #: (campaign install) does not wipe honest evidence; the window in
+        #: progress and any downtime are recorded as failed.
+        emit("L5_BTC5M_READINESS_LEDGER_RELOAD", LC.LEDGER.attach(
+            os.path.join(root, LC.LEDGER_FILE_NAME), X.MARKET_PREFIX,
+            time.time(), slug_for_start))
         while True:
             now_ = dt.datetime.now(UTC)
             #: HEALTH AND READINESS EVIDENCE BEFORE ANY BRANCH
@@ -4183,6 +4245,14 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                         reconcile_pending(ex, ex.transport)
                         if getattr(ex, "transport", None) is not None
                         else {"error": "NO_TRANSPORT"}))
+                if not _lc.get("run") and _lc.get("hold"):
+                    #: BOUNDED FIRST-WINDOW HOLD (see LC.decide): the
+                    #: first window's book or a gate is not there yet and
+                    #: its start grace has not run out. Sample and ask
+                    #: again; `decide` forfeits once the grace is spent.
+                    time.sleep(LC.FIRST_START_POLL_S)
+                    loop_health_tick(auth_book)
+                    continue
                 if not _lc.get("run"):
                     #: wait out this window, sampling readiness meanwhile
                     _until = (window_start(nxt["market"]) or now_) \
