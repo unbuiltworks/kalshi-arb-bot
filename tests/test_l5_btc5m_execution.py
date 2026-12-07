@@ -1069,6 +1069,7 @@ class TestIsolationOfTheModule:
             "l5_btc5m_controller as C", "l5_live_authorization as AUTH",
             "l5_origin as ORIGIN", "l5_persistent_mode as PMODE",
             "l5_shared_reservation as RESV",
+            "l5_risk_budget as RB",
             # `l5_btc5m_attribution` is arithmetic on fills already booked:
             # it imports only `decimal` and `typing`, reads nothing and
             # decides nothing (pinned in test_l5_btc5m_attribution.py).
