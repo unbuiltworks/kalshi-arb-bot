@@ -1,0 +1,5 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {"builder": "DOCKERFILE", "dockerfilePath": "deploy/l5_pmdata_analysis/Dockerfile"},
+  "deploy": {"startCommand": "python3 -I /app/pmdata_analysis.py", "restartPolicyType": "NEVER"}
+}
