@@ -1,0 +1,385 @@
+"""L5 HYBRID SHADOW: what the shared payoff engine WOULD do (logging only).
+
+One evaluation API for every lane (sports two-sided, crypto/commodity
+btc5m completion). It reads a position, the visible book, the lane's own
+outstanding orders and optional learned markouts, asks the shared payoff
+engine (src/pmus_l5_payoff.compare_actions / max_completion_price; fees via
+src/pmus_fees, banker's rounding, API taker theta 0.0695) and returns ONE
+record of kind "L5_HYBRID_SHADOW".
+
+SAFETY. This module has no order path: it imports no venue / transport /
+order module and calls nothing that places, cancels or amends. A test
+(tests/test_l5_hybrid_shadow.py) checks that by AST. Callers log the
+returned record; nothing reads it back into a decision.
+
+ALTERNATIVES (each evaluated on the same joint fill scenarios):
+  HOLD            do nothing
+  MAKER_COMPLETE  post-only bid on the deficit side at X (fee 0, no rebate)
+  TAKER_COMPLETE  marketable BUY of the deficit side, limit =
+                  max_completion_price(target floor), visible depth only
+  SELL            taker SELL of the heavy side into visible bids
+  GROW            post-only bid on the heavy side (asymmetric grow; when the
+                  position is locked this is lock-and-grow), size grow_qty
+Per alternative: executable visible depth at the price, partial-fill
+quantities, outstanding own orders and their worst case if they fill,
+gross fee, adverse selection (learned markout where enough fills, else the
+configured allowance; charged to MAKER fills, which fill when the market
+moves through them), marginal rewards (ZERO unless a verified paid-rate is
+supplied), expected net value and the worst-case settlement payoff. Fills
+are never assumed: each leg carries its own fill probability, and
+`worst_one_leg` is the floor with only ONE of {the new order, the
+outstanding orders} filled.
+
+TRIGGERS. `Trigger` debounces per market: a market is evaluated on its own
+events (mid / BBO move, top-of-book depth change, game-state change,
+reward-program change, inventory change) at most once per min interval,
+and change thresholds keep noise out. Fill / decision causes bypass the
+thresholds but not a (shorter) hard interval. Every record names its cause.
+"""
+from __future__ import annotations
+
+import os
+import time
+from decimal import Decimal as D
+from typing import Any, Dict, Iterable, List, Mapping, Optional
+
+from src import pmus_l5_payoff as PO
+
+KIND = "L5_HYBRID_SHADOW"
+ZERO, ONE = D(0), D(1)
+FORCED_CAUSES = frozenset({"fill", "decision"})
+
+
+def _d(v: Any, default: Any = None) -> Optional[D]:
+    if v is None:
+        return None if default is None else D(str(default))
+    try:
+        return D(str(v))
+    except Exception:                                     # noqa: BLE001
+        return None if default is None else D(str(default))
+
+
+def _env_flag(env: Mapping[str, str], name: str) -> bool:
+    return str(env.get(name, "0")).strip().lower() in ("1", "true", "on")
+
+
+def sports_on(env: Mapping[str, str] = os.environ) -> bool:
+    """PMUS_L5_HYBRID_SHADOW=1 (default OFF): sports shadow records."""
+    return _env_flag(env, "PMUS_L5_HYBRID_SHADOW")
+
+
+def btc5m_on(env: Mapping[str, str] = os.environ) -> bool:
+    """PMUS_L5_HYBRID_SHADOW_BTC5M=1 (default OFF): crypto/commodity."""
+    return _env_flag(env, "PMUS_L5_HYBRID_SHADOW_BTC5M")
+
+
+def config(env: Mapping[str, str] = os.environ) -> Dict[str, D]:
+    g = lambda k, dflt: _d(env.get(k), dflt)              # noqa: E731
+    return {
+        "min_interval_s": g("PMUS_L5_HYBRID_MIN_INTERVAL_S", "5"),
+        "forced_interval_s": g("PMUS_L5_HYBRID_FORCED_INTERVAL_S", "0.5"),
+        "mid_move": g("PMUS_L5_HYBRID_MID_MOVE", "0.01"),
+        "depth_rel": g("PMUS_L5_HYBRID_DEPTH_REL", "0.25"),
+        "adverse_allowance": g("PMUS_L5_HYBRID_ADVERSE", "0.01"),
+        "maker_fill_prob": g("PMUS_L5_HYBRID_MAKER_FILL_P", "0.3"),
+        "target_floor": g("PMUS_L5_HYBRID_TARGET_FLOOR", "0"),
+        "theta": g("PMUS_L5_HYBRID_THETA", "0.0695"),
+        "markout_min_n": g("PMUS_L5_HYBRID_MARKOUT_MIN_N", "5"),
+        # same knob as the payoff engine (PMUS_L5_PAYOFF_RISK, bounded)
+        "risk": PO.config(env)["risk"],
+    }
+
+
+# ----------------------------------------------------------------- trigger
+
+class Trigger:
+    """Per-market debounce. `check(key, now, snap, forced=None)` returns the
+    list of causes to evaluate for, or [] (skip). snap keys (all optional):
+    bid, ask, bid_qty, ask_qty, game_state, reward (hashable), inv."""
+
+    def __init__(self, cfg: Optional[Mapping[str, D]] = None):
+        c = dict(config({}))
+        c.update(cfg or {})
+        self.min_gap = float(c["min_interval_s"])
+        self.forced_gap = float(c["forced_interval_s"])
+        self.mid_move = D(str(c["mid_move"]))
+        self.depth_rel = D(str(c["depth_rel"]))
+        self._last: Dict[str, Dict[str, Any]] = {}
+        self._t: Dict[str, float] = {}
+        self.suppressed = 0
+
+    @staticmethod
+    def _mid(s: Mapping) -> Optional[D]:
+        b, a = _d(s.get("bid")), _d(s.get("ask"))
+        return None if b is None or a is None else (b + a) / 2
+
+    def causes(self, key: str, snap: Mapping) -> List[str]:
+        prev = self._last.get(key)
+        if prev is None:
+            return ["initial"]
+        out = []
+        m0, m1 = self._mid(prev), self._mid(snap)
+        if (m0 is None) != (m1 is None) or (
+                m0 is not None and abs(m1 - m0) >= self.mid_move) or (
+                _d(prev.get("bid")) != _d(snap.get("bid"))
+                and _d(prev.get("ask")) != _d(snap.get("ask"))):
+            out.append("price")
+        for k in ("bid_qty", "ask_qty"):
+            a, b = _d(prev.get(k)), _d(snap.get(k))
+            if a != b and (a is None or b is None or
+                           abs(b - a) > self.depth_rel * max(a, ONE)):
+                out.append("book")
+                break
+        if prev.get("game_state") != snap.get("game_state"):
+            out.append("game_state")
+        if prev.get("reward") != snap.get("reward"):
+            out.append("reward")
+        if prev.get("inv") != snap.get("inv"):
+            out.append("inventory")
+        return out
+
+    def check(self, key: str, now: float, snap: Mapping,
+              forced: Optional[str] = None) -> List[str]:
+        last_t = self._t.get(key)
+        cs = self.causes(key, snap)
+        if forced:
+            cs = [forced] + [c for c in cs if c != forced]
+            gap = self.forced_gap
+        else:
+            gap = self.min_gap
+        if not cs or (last_t is not None and now - last_t < gap):
+            if cs:
+                self.suppressed += 1
+            return []
+        self._t[key] = now
+        self._last[key] = dict(snap)
+        return cs
+
+
+# ------------------------------------------------------------- evaluation
+
+def learned_adverse(markouts: Iterable, horizon: str = "30",
+                    min_n: Any = 5) -> Optional[D]:
+    """Per-contract adverse selection from the lane's own decided markouts
+    (src/pmus_fill_markout records): -mean markout at `horizon` when at
+    least min_n fills decided, floored at 0. None = not enough evidence."""
+    try:
+        from src import pmus_fill_markout as MK
+        s = MK.summary(list(markouts or ()))["h"].get(str(horizon)) or {}
+    except Exception:                                     # noqa: BLE001
+        return None
+    if (s.get("n") or 0) < int(_d(min_n, 5)) or s.get("mean_markout") is None:
+        return None
+    return max(ZERO, -D(str(s["mean_markout"])))
+
+
+def _depth(levels: Iterable, limit: Optional[D], buy: bool) -> D:
+    tot = ZERO
+    for p, q in levels or ():
+        p = _d(p)
+        if limit is not None and p is not None and (
+                p > limit if buy else p < limit):
+            break
+        tot += _d(q, 0)
+    return tot
+
+
+def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
+             book: Mapping[str, Any], pending: Iterable = (),
+             cause: Iterable[str] = ("manual",), lane: str = "sports",
+             slug: str = "", grow_qty: Any = None, sell_qty: Any = None,
+             prob_yes: Any = None, adverse_learned: Any = None,
+             reward_rate: Any = None, reward_verified: bool = False,
+             tick: Any = "0.01", fees: Any = 0,
+             cfg: Optional[Mapping[str, D]] = None,
+             context: Optional[Mapping[str, Any]] = None
+             ) -> Dict[str, Any]:
+    """book: {'YES': {'bids': [(px, qty)...], 'asks': [...]}, 'NO': {...}}
+    (best first; NO levels may be derived from YES as 1 - px). Returns the
+    L5_HYBRID_SHADOW record. Pure: no I/O, no orders."""
+    c = dict(config({}))
+    c.update(cfg or {})
+    th = _d(c["theta"])
+    tk = _d(tick, "0.01")
+    target = _d(c["target_floor"])
+    risk = _d(c.get("risk"), PO.config({})["risk"])
+    pf_maker = min(ONE, max(ZERO, _d(c["maker_fill_prob"])))
+    st = PO.state(pos, cost, fees)
+    deficit = st["short"]
+    adv_src = "learned_markout" if adverse_learned is not None else \
+        "configured_allowance"
+    adv = _d(adverse_learned) if adverse_learned is not None else \
+        _d(c["adverse_allowance"])
+    reward = _d(reward_rate) if (reward_verified and reward_rate
+                                 is not None) else ZERO
+    pend = [dict(o) for o in (pending or ()) if _d(o.get("qty"), 0) > 0]
+
+    def side_book(s):
+        b = (book or {}).get(s) or {}
+        return list(b.get("bids") or ()), list(b.get("asks") or ())
+
+    py = _d(prob_yes)
+    if py is None:
+        yb, ya = side_book("YES")
+        if yb and ya:
+            py = (_d(yb[0][0]) + _d(ya[0][0])) / 2
+    alts: List[Dict[str, Any]] = []
+
+    def add(name, res, price, depth, taker, p_fill, qty_full):
+        hold = alts[0]["_raw"] if alts else res
+        q = res["qty_full"]
+        parts = [(q * _d(f)).quantize(D("0.01")) for f in ("0.25", "0.5")]
+        a_cost = ZERO if taker else adv * q
+        ev_full = res.get("ev_full_model")
+        ev_hold = hold.get("ev_full_model")
+        ev = None
+        if ev_full is not None and ev_hold is not None:
+            ev = p_fill * (ev_full - a_cost) + (ONE - p_fill) * ev_hold \
+                + reward * p_fill
+        fl_exp = p_fill * res["floor_full"] + (ONE - p_fill) * \
+            hold["floor_full"]
+        score = None if ev is None else ev + risk * fl_exp
+        alts.append({
+            "alternative": name, "side": res["side"],
+            "order_action": res["order_action"], "price": price,
+            "qty": q, "executable_depth": depth,
+            "partial_fill_qty": parts, "fill_prob": p_fill,
+            "fills_full": [[str(p), str(t)] for p, t in res["fills_full"]],
+            "fee_gross_full": res["fee_gross_full"],
+            "adverse_selection": a_cost, "adverse_source": adv_src,
+            "reward_marginal": reward * p_fill if q > 0 else ZERO,
+            "reward_verified": bool(reward_verified),
+            "ev_net": ev,
+            # the payoff engine's objective: ev + risk x expected floor
+            "expected_floor": fl_exp, "score": score,
+            "floor_full": res["floor_full"],
+            "worst_case_settlement": res["floor_worst"],
+            # ONE leg only: the new order full with no outstanding fill, or
+            # the outstanding orders' worst with the new order unfilled
+            "worst_one_leg": min(res["floor_full"], hold["floor_worst"]),
+            "scenarios": res["scenarios"], "_raw": res})
+
+    def cmp(**kw):
+        return PO.compare_actions(pos, cost, pend, theta=th, fees=fees,
+                                  prob_yes=py, step="1", **kw)
+
+    base = cmp(side=deficit)
+    hold = next(a for a in base["actions"] if a["action"] == "HOLD")
+    add("HOLD", hold, None, None, False, ONE, ZERO)
+    mcp = None
+    if deficit is not None:
+        bids, asks = side_book(deficit)
+        gap = st["gap"]
+        mm = PO.max_completion_price(pos, cost, target, theta=th, tick=tk,
+                                     taker=False, fees=fees)
+        mcp = PO.max_completion_price(pos, cost, target, theta=th, tick=tk,
+                                      taker=True, fees=fees)
+        if bids or mm.get("max_price_gross") is not None:
+            # join the best bid, never above the maker max price and never
+            # crossing the ask (post-only)
+            cand = [x for x in (
+                _d(bids[0][0]) if bids else None,
+                mm.get("max_price_gross"),
+                (_d(asks[0][0]) - tk) if asks else None) if x is not None]
+            x = min(cand) if cand else None
+            if x is not None and x > 0:
+                r = cmp(side=deficit, qty=gap, rest_px=x)
+                a = next(v for v in r["actions"] if v["action"] == "REST")
+                add("MAKER_COMPLETE", a, x, _depth(bids, x, False),
+                    False, pf_maker, gap)
+        lim = mcp.get("max_price_gross")
+        if lim is not None and asks:
+            r = cmp(side=deficit, qty=gap, take_limit=lim, ask_levels=asks)
+            a = [v for v in r["actions"] if v["action"] == "TAKE"]
+            if a:
+                dep = _depth(asks, lim, True)
+                add("TAKER_COMPLETE", a[0], lim, dep, True,
+                    min(ONE, dep / gap) if gap > 0 else ZERO, gap)
+        heavy = PO.other(deficit)
+        hb, ha = side_book(heavy)
+        sq = _d(sell_qty) if sell_qty is not None else gap
+        if hb and sq and sq > 0:
+            r = cmp(side=deficit, reduce_qty=sq, bid_levels=hb)
+            a = [v for v in r["actions"] if v["action"] == "REDUCE"]
+            if a:
+                dep = _depth(hb, None, False)
+                add("SELL", a[0], _d(hb[0][0]), dep, True,
+                    min(ONE, dep / sq), sq)
+    # GROW: post-only add to the cheaper side (lock-and-grow when locked)
+    gq = _d(grow_qty)
+    if gq and gq > 0:
+        best = None
+        for s in PO.SIDES:
+            b, a_ = side_book(s)
+            if b and (best is None or _d(b[0][0]) < best[1]):
+                best = (s, _d(b[0][0]), b)
+        if best is not None:
+            r = cmp(side=best[0], qty=gq, rest_px=best[1])
+            a = next(v for v in r["actions"] if v["action"] == "REST")
+            add("GROW_LOCKED" if st["locked"] else "GROW_ASYMMETRIC", a,
+                best[1], _depth(best[2], best[1], False), False, pf_maker, gq)
+
+    # choice: never below HOLD's worst case unless at/above the target
+    # floor; among admissible, highest score = ev_net + risk x expected
+    # floor (PO.objective's form), else highest floor
+    hw = alts[0]["worst_case_settlement"]
+    adm = [a for a in alts if a["worst_case_settlement"] >= min(hw, target)
+           or a is alts[0]]
+
+    def key(a):
+        sc = a["score"] if a["score"] is not None else a["floor_full"]
+        return (sc, a["worst_case_settlement"])
+    chosen = max(adm, key=key)
+    for a in alts:
+        a.pop("_raw", None)
+    return {
+        "kind": KIND, "lane": lane, "slug": slug,
+        "cause": list(cause), "shadow_only": True,
+        "pos": {s: str(_d(pos.get(s), 0)) for s in PO.SIDES},
+        "cost": {s: str(_d(cost.get(s), 0)) for s in PO.SIDES},
+        "floor_now": st["worst"], "locked": st["locked"],
+        "deficit_side": deficit, "gap": st["gap"],
+        "pending_orders": len(pend), "prob_yes_used": py,
+        "theta": th, "target_floor": target,
+        "max_completion_price_taker": (mcp or {}).get("max_price_gross"),
+        "alternatives": alts, "chosen": chosen["alternative"],
+        "context": dict(context or {}),
+        "note": ("SHADOW: nothing here places, cancels or changes an "
+                 "order; floors use gross taker fees; rewards zero unless "
+                 "verified; fills never assumed"),
+    }
+
+
+def book_from_yes(bids: Iterable, asks: Iterable) -> Dict[str, Any]:
+    """Both sides from a YES-quoted book: NO bids = 1 - YES asks, NO asks
+    = 1 - YES bids (same quantities)."""
+    yb = [(_d(p), _d(q, 0)) for p, q in bids or ()]
+    ya = [(_d(p), _d(q, 0)) for p, q in asks or ()]
+    return {"YES": {"bids": yb, "asks": ya},
+            "NO": {"bids": [(ONE - p, q) for p, q in ya],
+                   "asks": [(ONE - p, q) for p, q in yb]}}
+
+
+# ------------------------------------------------------ crypto / btc5m API
+
+def btc5m_completion_shadow(pos: Mapping[str, Any], cost: Mapping[str, Any],
+                            *, book: Mapping[str, Any], pending: Iterable = (),
+                            cause: str = "decision", slug: str = "",
+                            env: Mapping[str, str] = os.environ,
+                            **kw: Any) -> Optional[Dict[str, Any]]:
+    """For src/l5_btc5m_runner.py completion decisions: the same record,
+    lane='crypto', or None when PMUS_L5_HYBRID_SHADOW_BTC5M is off. Never
+    raises (an error becomes a record with `error`)."""
+    if not btc5m_on(env):
+        return None
+    try:
+        return evaluate(pos, cost, book=book, pending=pending,
+                        cause=[cause], lane="crypto", slug=slug,
+                        cfg=config(env), **kw)
+    except Exception as exc:                              # noqa: BLE001
+        return {"kind": KIND, "lane": "crypto", "slug": slug,
+                "error": repr(exc)[:200], "shadow_only": True}
+
+
+def now() -> float:
+    return time.time()

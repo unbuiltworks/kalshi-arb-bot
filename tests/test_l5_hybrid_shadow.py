@@ -1,0 +1,266 @@
+"""L5 hybrid shadow: hand-computed decisions, triggers, rare events, latency
+and the no-order-path proof (src/l5_hybrid_shadow.py + the sports hook)."""
+import ast
+import inspect
+import statistics
+import textwrap
+import time
+import types
+from decimal import Decimal as D
+from pathlib import Path
+
+import pytest
+
+from src import l5_hybrid_shadow as HS
+from src import pmus_l5_payoff as PO
+
+POS = {"YES": D(10), "NO": D(0)}
+COST = {"YES": D("6.00"), "NO": D(0)}
+# YES 0.65 x10 / 0.67 x10  ->  NO ask 0.35 x10, NO bid 0.33 x10
+BOOK = HS.book_from_yes([("0.65", 10)], [("0.67", 10)])
+
+
+def alt(rec, name):
+    return next(a for a in rec["alternatives"] if a["alternative"] == name)
+
+
+def test_hand_computed_lone_leg():
+    r = HS.evaluate(POS, COST, book=BOOK)
+    assert r["kind"] == "L5_HYBRID_SHADOW" and r["shadow_only"]
+    assert r["deficit_side"] == "NO" and r["floor_now"] == D("-6.00")
+    # max taker completion for floor >= 0: 0.38 (fee 0.16 -> +0.04);
+    # 0.39 fails (fee 0.17 -> -0.07)
+    assert r["max_completion_price_taker"] == D("0.38")
+    t = alt(r, "TAKER_COMPLETE")
+    # 10 @ 0.35: fee ceil-free banker's 0.0695*10*.35*.65=0.158 -> 0.16
+    assert t["fee_gross_full"] == D("0.16")
+    assert t["floor_full"] == D("0.34")             # 10 - 6 - 3.5 - .16
+    assert t["worst_case_settlement"] == D("-6.00")  # 0 fill never excluded
+    assert t["worst_one_leg"] == D("-6.00")
+    assert t["executable_depth"] == D(10) and t["fill_prob"] == 1
+    assert t["ev_net"] == D("0.34")
+    h = alt(r, "HOLD")
+    # mid 0.66: 0.66*4 + 0.34*(-6) = 0.60
+    assert h["ev_net"] == D("0.60")
+    m = alt(r, "MAKER_COMPLETE")
+    # joins NO bid 0.33 (< maker max 0.40, < NO ask - tick 0.34)
+    assert m["price"] == D("0.33") and m["fee_gross_full"] == 0
+    assert m["floor_full"] == D("0.70")
+    assert m["adverse_selection"] == D("0.10")      # 0.01 x 10 maker
+    # 0.3*(0.70-0.10) + 0.7*0.60 = 0.60
+    assert m["ev_net"] == D("0.60")
+    assert m["partial_fill_qty"] == [D("2.50"), D("5.00")]
+    # score = ev + 0.25 x expected floor: HOLD 0.60-1.50 = -0.90;
+    # TAKER 0.34+0.085 = 0.425; MAKER 0.60+0.25*(0.21-4.20) = -0.3975
+    assert h["score"] == D("-0.90") and t["score"] == D("0.425")
+    assert m["score"] == D("-0.3975")
+    assert r["chosen"] == "TAKER_COMPLETE"
+
+
+def test_cheap_ask_taker_chosen():
+    bk = HS.book_from_yes([("0.80", 10)], [("0.82", 10)])   # NO ask 0.20
+    r = HS.evaluate(POS, COST, book=bk)
+    t = alt(r, "TAKER_COMPLETE")
+    # fee .0695*10*.2*.8=0.1112 -> 0.11; floor 10-6-2-0.11 = 1.89
+    assert t["fee_gross_full"] == D("0.11") and t["floor_full"] == D("1.89")
+    # HOLD ev 0.81*4 + 0.19*(-6) = 2.10 ; taker 1.89; maker: NO bid 0.18,
+    # floor 2.20, ev 0.3*(2.20-0.10)+0.7*2.10 = 2.10
+    assert alt(r, "HOLD")["ev_net"] == D("2.10")
+    # TAKER 1.89+0.25*1.89 = 2.3625 beats HOLD 2.10-1.50 = 0.60
+    assert r["chosen"] == "TAKER_COMPLETE"
+
+
+def test_outstanding_order_worst_case_one_leg():
+    pend = [{"side": "YES", "px": "0.60", "qty": "10", "action": "BUY"}]
+    r = HS.evaluate(POS, COST, book=BOOK, pending=pend)
+    h = alt(r, "HOLD")
+    # pending YES fills alone: pos YES20 NO0 cost 12 -> floor -12
+    assert h["worst_case_settlement"] == D("-12.00")
+    t = alt(r, "TAKER_COMPLETE")
+    # taker NO full + pending YES full: min(20,10) - 12 - 3.5 - .16
+    assert t["worst_case_settlement"] == D("-12.00")
+    assert t["worst_one_leg"] == D("-12.00")
+    assert r["pending_orders"] == 1
+
+
+def test_rewards_zero_unless_verified():
+    r = HS.evaluate(POS, COST, book=BOOK, reward_rate="5")
+    assert all(a["reward_marginal"] == 0 for a in r["alternatives"])
+    r = HS.evaluate(POS, COST, book=BOOK, reward_rate="5",
+                    reward_verified=True)
+    assert alt(r, "MAKER_COMPLETE")["reward_marginal"] == D("1.5")
+
+
+def test_learned_adverse_used_when_enough_fills():
+    recs = [{"qty": "1", "h": {"30": {"markout": -0.03}}}] * 5
+    adv = HS.learned_adverse(recs)
+    assert adv == D("0.03")
+    assert HS.learned_adverse(recs[:2]) is None
+    r = HS.evaluate(POS, COST, book=BOOK, adverse_learned=adv)
+    m = alt(r, "MAKER_COMPLETE")
+    assert m["adverse_source"] == "learned_markout"
+    assert m["adverse_selection"] == D("0.30")
+
+
+def test_lock_and_grow_and_sell():
+    pos, cost = {"YES": D(10), "NO": D(10)}, {"YES": D(4), "NO": D(5)}
+    r = HS.evaluate(pos, cost, book=BOOK, grow_qty=5)
+    assert r["locked"] and r["deficit_side"] is None
+    g = alt(r, "GROW_LOCKED")
+    # 5 NO @0.33 full: YES 10 vs cost 10.65 -> -0.65 (grow unhedged)
+    assert g["worst_case_settlement"] == D("-0.65")
+    assert alt(r, "HOLD")["worst_case_settlement"] == D(1)
+    assert r["chosen"] != "GROW_LOCKED"          # would break the lock
+    r2 = HS.evaluate(POS, COST, book=BOOK, sell_qty=10)
+    s = alt(r2, "SELL")
+    # sell YES 10 @0.65: fee .0695*10*.65*.35=.158->0.16; cost 6-6.5+.16
+    assert s["floor_full"] == D("0.34")
+
+
+# ---------------------------------------------------------- rare events
+@pytest.mark.parametrize("book", [
+    {},                                                    # halted / none
+    HS.book_from_yes([], []),                              # empty
+    HS.book_from_yes([("0.65", 10)], []),                  # one-sided
+    HS.book_from_yes([], [("0.67", 10)]),
+])
+def test_degraded_books_never_raise_and_hold(book):
+    r = HS.evaluate(POS, COST, book=book)
+    assert r["alternatives"][0]["alternative"] == "HOLD"
+    assert all(a["alternative"] != "TAKER_COMPLETE"
+               or a["executable_depth"] > 0 for a in r["alternatives"])
+
+
+def test_partial_fill_then_cancel_and_settled():
+    # partial maker fill 4 of 10 NO then cancel: inventory + no pending
+    r = HS.evaluate({"YES": 10, "NO": 4}, {"YES": "6", "NO": "1.40"},
+                    book=BOOK)
+    assert r["gap"] == D(6) and r["pending_orders"] == 0
+    assert alt(r, "TAKER_COMPLETE")["qty"] == D(6)
+    # balanced (settled / fully paired): nothing to complete
+    r = HS.evaluate({"YES": 10, "NO": 10}, {"YES": 6, "NO": 3.5}, book=BOOK)
+    assert [a["alternative"] for a in r["alternatives"]] == ["HOLD"]
+
+
+def test_trigger_causes_and_debounce():
+    tr = HS.Trigger({"min_interval_s": D(5), "forced_interval_s": D("0.5")})
+    s = {"bid": "0.60", "ask": "0.62", "bid_qty": 10, "ask_qty": 10,
+         "game_state": ("live", None), "reward": ("0.03", 50, True),
+         "inv": ("10", "0")}
+    assert tr.check("m", 0, s) == ["initial"]
+    assert tr.check("m", 1, dict(s, bid="0.70", ask="0.72")) == []  # gap
+    assert tr.suppressed == 1
+    assert tr.check("m", 6, dict(s, bid="0.61", ask="0.63")) == ["price"]
+    assert tr.check("m", 12, dict(s, bid="0.61", ask="0.63")) == []  # none
+    s2 = dict(s, bid="0.61", ask="0.63")
+    assert tr.check("m", 20, dict(s2, ask_qty=100)) == ["book"]
+    s3 = dict(s2, ask_qty=100)
+    assert tr.check("m", 30, dict(s3, game_state=("break", None))) == \
+        ["game_state"]
+    s4 = dict(s3, game_state=("break", None))
+    assert tr.check("m", 40, dict(s4, reward=None)) == ["reward"]  # ends
+    s5 = dict(s4, reward=None)
+    assert tr.check("m", 40.2, dict(s5, inv=("10", "4")),
+                    forced="fill") == []                 # forced gap 0.5
+    assert tr.check("m", 41, dict(s5, inv=("10", "4")),
+                    forced="fill") == ["fill", "inventory"]
+    # reconnect: book disappears then returns -> price cause
+    assert tr.check("m", 50, dict(s5, inv=("10", "4"), bid=None,
+                                  ask=None)) == ["price"]
+
+
+def test_btc5m_flag_default_off():
+    assert HS.btc5m_completion_shadow(POS, COST, book=BOOK, env={}) is None
+    r = HS.btc5m_completion_shadow(
+        POS, COST, book=BOOK, env={"PMUS_L5_HYBRID_SHADOW_BTC5M": "1"})
+    assert r["lane"] == "crypto" and r["max_completion_price_taker"] == \
+        D("0.38")
+    assert HS.sports_on({}) is False
+
+
+def test_latency_budget():
+    pend = [{"side": "YES", "px": "0.60", "qty": "10"}] * 3
+    xs = []
+    for _ in range(200):
+        t0 = time.perf_counter()
+        HS.evaluate(POS, COST, book=BOOK, pending=pend, grow_qty=5)
+        xs.append((time.perf_counter() - t0) * 1000)
+    xs.sort()
+    p50, p99 = xs[100], xs[197]
+    print(f"\nL5_HYBRID eval latency ms p50={p50:.2f} p99={p99:.2f} "
+          f"max={xs[-1]:.2f}")
+    assert p99 < 100
+
+
+# ------------------------------------------------------- no order path
+FORBIDDEN = {"place", "_vcancel", "cancel", "cancel_all_own",
+             "_cancel_all_own", "status", "gget", "post", "delete", "put",
+             "request", "save", "bbo", "top_depth", "_exact_read",
+             "_record_fill", "batch", "latch"}
+
+
+def _calls(tree):
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call):
+            f = n.func
+            yield f.attr if isinstance(f, ast.Attribute) else getattr(
+                f, "id", None)
+
+
+def test_shadow_module_has_no_order_path():
+    src = Path(HS.__file__).read_text()
+    tree = ast.parse(src)
+    mods = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            mods |= {a.name for a in n.names}
+        elif isinstance(n, ast.ImportFrom):
+            mods.add(n.module or "")
+            mods |= {f"{n.module}.{a.name}" for a in n.names}
+    allowed = {"__future__", "os", "time", "decimal", "typing", "src",
+               "src.pmus_l5_payoff", "src.pmus_fill_markout",
+               "decimal.Decimal", "typing.Any", "typing.Dict",
+               "typing.Iterable", "typing.List", "typing.Mapping",
+               "typing.Optional", "__future__.annotations"}
+    assert mods <= allowed, mods - allowed
+    assert not (set(_calls(tree)) & FORBIDDEN)
+
+
+def test_sports_hook_has_no_order_path_ast_and_runtime():
+    from src import pmus_sports_two_sided as M
+    fn = M.Engine._hybrid_shadow
+    tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
+    assert not (set(_calls(tree)) & FORBIDDEN)
+
+    class Boom:
+        states = {}                                  # memory, not a call
+
+        def __getattr__(self, k):
+            raise AssertionError(f"venue touched: {k}")
+
+    logged = []
+    orig = M.log
+    M.log = lambda kind, **kw: logged.append((kind, kw))
+    try:
+        eng = types.SimpleNamespace(v=Boom(), b=Boom())
+        eng.place = eng._vcancel = Boom().__getattr__
+        mk = {"pos": {"YES": "10", "NO": "0"},
+              "cost": {"YES": "6.00", "NO": "0"},
+              "orders": {"o1": {"side": "YES", "px": "0.60", "qty": "10",
+                                "filled": "4", "open": True}}}
+        before = repr(mk)
+        fn(eng, "m", mk, forced="fill",
+           bbo={"bid": D("0.65"), "ask": D("0.67")})
+        assert repr(mk) == before                    # engine state intact
+    finally:
+        M.log = orig
+    kinds = [k for k, _ in logged]
+    assert kinds == ["L5_HYBRID_SHADOW"], logged
+    kw = logged[0][1]
+    assert kw["cause"][0] == "fill" and kw["pending_orders"] == 1
+    assert kw["eval_ms"] >= 0
+
+
+def test_sports_flag_default_off():
+    from src import pmus_sports_two_sided as M
+    assert M.L5_HYBRID_SHADOW is False
