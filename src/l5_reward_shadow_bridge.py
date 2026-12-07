@@ -51,3 +51,35 @@ def annotate(record, ledger_value):
             alt["reward_plan_projection"] = {"status":"unavailable",
                                              "why":type(exc).__name__}
     return record
+
+
+def shadow_rank(record):
+    """RC4 reward-adjusted SHADOW ranking (never the chosen action; act
+    mode carries no scalar reward). Rewards enter only as the projected
+    account-wide DAILY PAYABLE delta of each plan (reward_ledger_plan_value
+    via marginal_payable: $1 daily minimum, programme/period/day grouping,
+    joint fill/rest paths), and only when the paid calibration is applied
+    ("modeled"). Otherwise the rank is the engine's own and every reward is
+    reported THEORETICAL."""
+    alts = [a for a in record.get("alternatives", ())
+            if a.get("admissible") or a is record.get("alternatives", [None])[0]]
+    rows, theoretical = [], False
+    for a in alts:
+        p = a.get("reward_plan_projection") or {}
+        add = D(0)
+        if p.get("status") == "modeled":
+            add = D(str(p.get("payable_usd") or 0))
+        elif p.get("status") == "unavailable" or p.get("theoretical_usd"):
+            theoretical = True
+        base = a.get("score")
+        if base is None:
+            continue
+        rows.append((D(str(base)) + add, a.get("alternative"), add))
+    rows.sort(key=lambda r: (-r[0], str(r[1])))
+    record["reward_shadow_rank"] = {
+        "order": [r[1] for r in rows],
+        "payable_delta_usd": {str(r[1]): r[2] for r in rows},
+        "status": "THEORETICAL_unverified_calibration" if theoretical
+        or not any(r[2] for r in rows) else "modeled_paid_calibration",
+        "affects_action": False}
+    return record

@@ -48,6 +48,13 @@ SUB_MARKET_DATA = 1                                     # == recorder value
 OUTBOUND_FRAME_KEYS = frozenset({"subscribe"})
 
 FRESH_S = float(os.getenv("PMUS_TWO_SIDED_WS_FRESH_S", "3"))
+# RC4 CAUSAL FRESHNESS (PMUS_RC4_CAUSAL_FRESHNESS, default OFF). A book is
+# current only if THAT market carried a data frame within max_quiet_s
+# (venue timestamp when the frame has one, else receipt time). Connection
+# status and other markets' frames never make a quiet book fresh. LIVE
+# 2026-12-07 RC3 heartbeat: connected=true with last_frame_age_s 2114.5.
+CAUSAL_FRESHNESS = os.getenv("PMUS_RC4_CAUSAL_FRESHNESS", "0").strip() \
+    .lower() in ("1", "true", "on")
 #: protocol ping cadence while the socket is idle (name kept for the env)
 IDLE_HEARTBEAT_S = float(os.getenv("PMUS_TWO_SIDED_WS_HEARTBEAT_S", "20"))
 SILENT_RECONNECT_S = float(os.getenv("PMUS_TWO_SIDED_WS_SILENT_S", "60"))
@@ -56,6 +63,46 @@ STALE_LOG_S = 60.0
 # a long connection accumulates subscriptions for markets the bot released;
 # beyond this many unwanted seats, reconnect with a fresh subscription set
 MAX_DEAD_SUBS = 16
+
+
+def max_quiet_s() -> float:
+    """Per-market quiet limit: PMUS_TWO_SIDED_WS_MAX_QUIET_S (default 8 s),
+    never above the idle heartbeat setting."""
+    try:
+        q = float(os.getenv("PMUS_TWO_SIDED_WS_MAX_QUIET_S", "8"))
+    except ValueError:
+        q = 8.0
+    return max(0.0, min(q, IDLE_HEARTBEAT_S))
+
+
+_VENUE_TS_KEYS = ("transactTime", "timestamp", "ts", "time")
+
+
+def venue_age_s(msg: Any, now_wall: float) -> Optional[float]:
+    """Age of a frame by its own venue timestamp (epoch s / ms / ISO), or
+    None when the frame carries none. Receipt time is used otherwise."""
+    if not isinstance(msg, Mapping):
+        return None
+    for src in (msg, msg.get("marketData") if isinstance(
+            msg.get("marketData"), Mapping) else None):
+        if not src:
+            continue
+        for k in _VENUE_TS_KEYS:
+            v = src.get(k)
+            if v is None:
+                continue
+            try:
+                if isinstance(v, (int, float)) or str(v).replace(
+                        ".", "", 1).isdigit():
+                    x = float(v)
+                    x = x / 1000.0 if x > 1e11 else x
+                else:
+                    x = datetime.fromisoformat(
+                        str(v).replace("Z", "+00:00")).timestamp()
+                return max(0.0, now_wall - x)
+            except (ValueError, TypeError):
+                continue
+    return None
 
 
 def _log(kind: str, **kw: Any) -> None:
@@ -236,6 +283,8 @@ class TwoSidedWs:
         that is open now and that socket delivered a frame within fresh_s
         (a book that did not change on a live stream is still the book)."""
         now = self.clock() if now is None else now
+        if CAUSAL_FRESHNESS:
+            return self._fresh_bbo_causal(slug, now)
         with self._lock:
             top = self._top.get(slug)
             live = (self.connected and self.last_frame_t is not None and
@@ -260,6 +309,38 @@ class TwoSidedWs:
             self._stale_logged[slug] = now
             self.log("ws_stale", slug=slug, age_s=round(now - top["t"], 2),
                      connected=self.connected, fallback="gateway_poll")
+        return None
+
+    def market_age_s(self, slug: str, now: Optional[float] = None
+                     ) -> Optional[float]:
+        """Seconds since THIS market's last data frame (venue-timestamp
+        corrected when the frame had one), None if never seen."""
+        now = self.clock() if now is None else now
+        top = self._top.get(slug)
+        dq = (self.__dict__.get("_top_qty") or {}).get(slug)
+        ts = [x for x in ((top or {}).get("t"), (dq or {}).get("t"))
+              if x is not None]
+        if not ts:
+            return None
+        age = now - max(ts)
+        lag = max((x.get("venue_lag_s") or 0.0) for x in (top or {}, dq or {}))
+        return age + lag
+
+    def _fresh_bbo_causal(self, slug: str, now: float
+                          ) -> Optional[Dict[str, D]]:
+        q = max_quiet_s()
+        with self._lock:
+            top = self._top.get(slug)
+            age = None if top is None else self.market_age_s(slug, now)
+            two = bool(top and top["bid"] is not None and
+                       top["ask"] is not None and top["ask"] > top["bid"])
+            if two and age is not None and age <= q:
+                self.ws_hits += 1
+                return {"bid": top["bid"], "ask": top["ask"]}
+            self.fallbacks += 1
+            why = ("no_book" if top is None else "not_two_sided"
+                   if not two else "stale_quiet")
+            self.fallback_why[why] = self.fallback_why.get(why, 0) + 1
         return None
 
     def fresh_depth(self, slug: str, max_age_s: float = 10.0,
@@ -292,6 +373,13 @@ class TwoSidedWs:
         if hit.get("bid_qty") is None and hit.get("ask_qty") is None:
             return None, "empty_levels"
         age = now - hit["t"]
+        if CAUSAL_FRESHNESS:
+            age = self.market_age_s(slug, now)
+            if age is None or age > min(max_age_s, max_quiet_s()):
+                return None, "stale_quiet:%.1fs" % (age or 0.0)
+            return {"bid_qty": hit.get("bid_qty"),
+                    "ask_qty": hit.get("ask_qty"), "source": "ws",
+                    "age_s": round(age, 3)}, None
         if age > max_age_s:
             if not self.connected:
                 return None, "stale_disconnected:%.1fs" % age
@@ -340,6 +428,7 @@ class TwoSidedWs:
                 self.error_frames += 1
             return 0
         changes = []
+        vage = venue_age_s(msg, time.time()) if CAUSAL_FRESHNESS else None
         with self._lock:
             self.frames += 1
             self.last_frame_t = now
@@ -352,7 +441,8 @@ class TwoSidedWs:
                 nb = bid if bid is not None else (cur or {}).get("bid")
                 na = ask if ask is not None else (cur or {}).get("ask")
                 self._top[slug] = {"bid": nb, "ask": na, "t": now,
-                                   "conn": self.conn_id}
+                                   "conn": self.conn_id,
+                                   "venue_lag_s": vage}
                 self.updates += 1
                 if prev and None not in (prev["bid"], prev["ask"], nb, na) \
                         and (prev["bid"] != nb or prev["ask"] != na):
@@ -365,7 +455,8 @@ class TwoSidedWs:
                                 else cur.get("bid_qty"),
                                 "ask_qty": _dec(aq) if aq is not None
                                 else cur.get("ask_qty"), "t": now,
-                                "conn": self.conn_id}
+                                "conn": self.conn_id,
+                                "venue_lag_s": vage}
             except Exception:                             # noqa: BLE001
                 pass
         cb = self.on_change

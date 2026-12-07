@@ -4314,6 +4314,28 @@ L5_HYBRID_SHADOW = os.getenv("PMUS_L5_HYBRID_SHADOW", "0").strip().lower() \
     in ("1", "true", "on")
 
 
+def _rc4_flag(name: str) -> bool:
+    return os.getenv(name, "0").strip().lower() in ("1", "true", "on")
+
+
+#: RC4 (all default OFF; market data / logging only, never an order):
+#:  PMUS_RC4_WATCH_SUBSCRIBE  subscribe sports_active() + top-K watch list
+#:                            (K = PMUS_RN1_RANK_WATCH_MAX, ranked by the
+#:                            cached reward-led usd_per_hour) within the
+#:                            venue cap PMUS_RC4_WS_CAP (default 24)
+#:  PMUS_RC4_RESNAPSHOT       quiet book -> bounded background REST book
+#:                            read (the decision path never waits on it)
+#:  PMUS_RC4_EVENT_RISK_CACHE hybrid risk cache: event invalidation only
+#:                            (no TTL), incremental unpaired totals
+RC4_WATCH_SUBSCRIBE = _rc4_flag("PMUS_RC4_WATCH_SUBSCRIBE")
+RC4_RESNAPSHOT = _rc4_flag("PMUS_RC4_RESNAPSHOT")
+RC4_EVENT_RISK_CACHE = _rc4_flag("PMUS_RC4_EVENT_RISK_CACHE")
+RC4_WS_CAP = max(1, int(os.getenv("PMUS_RC4_WS_CAP", "24")))
+RC4_RESNAP_MIN_S = float(os.getenv("PMUS_RC4_RESNAP_MIN_S", "10"))
+RC4_RESNAP_PER_CYCLE = max(1, int(os.getenv("PMUS_RC4_RESNAP_PER_CYCLE",
+                                            "2")))
+
+
 def log(kind: str, **kw: Any) -> None:
     print("PMUS_TWO_SIDED " + json.dumps({"kind": kind, "t": now_iso(), **kw},
                                          default=str, separators=(",", ":")),
@@ -5577,7 +5599,7 @@ class Engine:
         self.drain_intl_events()
         if self.ws is None:
             return
-        self.ws.set_slugs(self.sports_active())
+        self.ws.set_slugs(Engine.ws_subscription(self))
         moves: Dict[str, list] = {}
         while True:
             try:
@@ -6103,6 +6125,9 @@ class Engine:
         lk = (len(pers), len(ranked), n_rl,
               ranked[0][1] if ranked else None,
               json.dumps(rejected, sort_keys=True))
+        self.__dict__["_rc4_rl_rank"] = {
+            "paying": len(pers), "qualified": len(ranked),
+            "actionable": n_rl, "rejected": dict(rejected)}
         if lk != getattr(self, "_rl_rank_logged", None):
             self._rl_rank_logged = lk
             log("REWARD_LED_RANK", with_paying_programme=len(pers),
@@ -20206,6 +20231,7 @@ class Engine:
                 if spec_tick_known(spec):
                     RB.annotate(rec, lambda plan: self.reward_ledger_plan_value(
                         slug, mk, plan, D(str(spec["tick"])), time.time()))
+                    RB.shadow_rank(rec)
                 else:
                     rec["reward_projection_unavailable"] = "missing_venue_tick"
             t1 = time.perf_counter()
@@ -20246,12 +20272,20 @@ class Engine:
             else:
                 return d, None
         hit = (getattr(self.v, "__dict__", {}).get("_depth") or {}).get(slug)
+        from src import pmus_two_sided_ws as _W
+        lim = _W.max_quiet_s() if _W.CAUSAL_FRESHNESS else 60.0
         if hit and hit[1]:
             age = time.monotonic() - hit[0]
-            if age < 60:
+            if age < lim:
                 return dict(hit[1], source="public_book_cache",
                             age_s=round(age, 3)), None
             why += "|public_book_cache_stale:%.0fs" % age
+        if _W.CAUSAL_FRESHNESS:
+            # never a stale book: queue a bounded resnapshot (background)
+            # and report the input as missing
+            queued = Engine.rc4_request_resnapshot(self, slug)
+            return None, "missing_input:fresh_depth|%s%s" % (
+                why, "|resnapshot_queued" if queued else "")
         return (d or None), why
 
     def _hybrid_depth(self, slug: str) -> Optional[Dict[str, Any]]:
@@ -20324,7 +20358,8 @@ class Engine:
             return "no_programme:not_paying_now", {}, src
         return "programme_discovered_not_applied", dict(c[2]), src
 
-    def _hybrid_watch_list(self) -> "list":
+    def _hybrid_watch_list(self, ranked: Optional[bool] = None,
+                           limit: Optional[int] = None) -> "list":
         """[(slug, source)] the watched shadow follows. The engine's own
         watch lists first (_rot_watch from slot rotation, _rank_watch from
         rank_net). LIVE 2026-12-07 RC2: both are only written inside a
@@ -20342,7 +20377,7 @@ class Engine:
                 if s_ not in seen:
                     seen.add(s_)
                     out.append((s_, src_))
-        n = max(0, RANK_WATCH_MAX)
+        n = max(0, RANK_WATCH_MAX if limit is None else limit)
         if len(out) < n:
             rl = self.__dict__.get("_rl_disc")
             pools = (("reward_led_discovery",
@@ -20350,8 +20385,22 @@ class Engine:
                      ("reward_discovery_cache",
                       {k: v[1] for k, v in
                        dict(self.__dict__.get("_prog") or {}).items()}))
+            if ranked is None:
+                ranked = RC4_WATCH_SUBSCRIBE
+            scores = self.__dict__.get("_rl_scores") or {}
+
+            def uph(k: str) -> float:
+                try:
+                    v_ = float((scores.get(k) or (0, {}))[1]
+                               .get("usd_per_hour"))
+                    return v_ if v_ == v_ else -1.0
+                except (TypeError, ValueError, AttributeError):
+                    return -1.0       # unscored: after every scored market
             for src_, pm in pools:
-                for s_ in sorted(k for k, v in pm.items() if v):
+                keys = [k for k, v in pm.items() if v]
+                keys = sorted(keys, key=lambda k: (-uph(k), k)) if ranked \
+                    else sorted(keys)
+                for s_ in keys:
                     if len(out) >= n:
                         break
                     if s_ not in seen:
@@ -20400,8 +20449,173 @@ class Engine:
                                     bbo_why=why, watch_source=src_)
                 n += 1
             self.__dict__["_hs_watched_n"] = n
+            Engine.rc4_reward_funnel(self)
         except Exception as exc:                          # noqa: BLE001
             log("L5_HYBRID_SHADOW_ERROR", at="watched", err=repr(exc)[:200])
+
+    def ws_subscription(self) -> "list":
+        """The market-data subscription (consumer of TwoSidedWs.set_slugs;
+        guard_outbound stays subscribe-only). OFF: sports_active().
+        PMUS_RC4_WATCH_SUBSCRIBE: sports_active() (HOT, pinned: we hold
+        risk there) + the top-K watch list (WARM), K = RANK_WATCH_MAX, in
+        reward usd_per_hour order, capped at RC4_WS_CAP. Hysteresis: a
+        WARM seat is kept PMUS_WS_MIN_HOLD_CYCLES drains unless its market
+        closed (done / excluded / late), which frees the seat at once; a
+        freed seat triggers a selection pass (counted in _rc4_refills)."""
+        act = list(self.sports_active())
+        if not RC4_WATCH_SUBSCRIBE:
+            return act
+        d = self.__dict__
+        cyc = d["_rc4_cycle"] = d.get("_rc4_cycle", 0) + 1
+        hold = max(0, int(os.getenv("PMUS_WS_MIN_HOLD_CYCLES", "3")))
+        prev: Dict[str, int] = d.setdefault("_rc4_warm", {})
+        markets = self.b.d.get("markets") or {}
+        states = getattr(self.v, "states", {}) or {}
+
+        def closed(s_: str) -> bool:
+            m_ = markets.get(s_)
+            try:
+                return bool((m_ and m_.get("done")) or excluded(s_) or
+                            late_for(s_, states.get(s_)))
+            except Exception:                             # noqa: BLE001
+                return False
+        hot = act[:RC4_WS_CAP]
+        room = max(0, min(max(0, RANK_WATCH_MAX), RC4_WS_CAP - len(hot)))
+        freed = [s_ for s_ in prev if closed(s_) or s_ in hot]
+        for s_ in freed:
+            prev.pop(s_, None)
+        ranked = [s_ for s_, _src in Engine._hybrid_watch_list(
+            self, ranked=True, limit=RC4_WS_CAP + len(hot) + 64)
+            if s_ not in hot and not closed(s_)]
+        rank_of = {s_: i for i, s_ in enumerate(ranked)}
+        keep = [s_ for s_ in sorted(prev, key=lambda x: rank_of.get(x, 1e9))
+                if cyc - prev[s_] < hold or rank_of.get(s_, 1e9) < room]
+        warm = keep[:room]
+        for s_ in ranked:
+            if len(warm) >= room:
+                break
+            if s_ not in warm:
+                warm.append(s_)
+                prev[s_] = cyc
+        for s_ in list(prev):
+            if s_ not in warm:
+                prev.pop(s_, None)
+        if freed and any(s_ not in hot for s_ in freed):
+            d["_rc4_refills"] = d.get("_rc4_refills", 0) + 1
+        d["_rc4_tiers"] = {"hot": list(hot), "warm": list(warm)}
+        return hot + warm
+
+    def rc4_reward_funnel(self, force: bool = False
+                          ) -> Optional[Dict[str, Any]]:
+        """L5_REWARD_FUNNEL (with the hybrid shadow; at most every 60 s):
+        discovered -> with_programme -> paying -> subscribed ->
+        depth_complete -> qualified -> actionable, each with its blockers.
+        Memory only."""
+        d = self.__dict__
+        nowm = time.monotonic()
+        if not force and nowm - d.get("_rc4_funnel_t", -1e9) < 60.0:
+            return None
+        d["_rc4_funnel_t"] = nowm
+        try:
+            rl = d.get("_rl_disc")
+            prog = dict(getattr(rl, "prog", None) or {})
+            for k, v in dict(d.get("_prog") or {}).items():
+                prog.setdefault(k, v[1])
+            uni = set(getattr(rl, "universe", None) or ()) | set(prog)
+            withp = [s_ for s_, v in prog.items() if v]
+            ws = (getattr(self.v, "__dict__", {}) or {}).get("ws")
+            want = set(getattr(ws, "_want", None) or ()) if ws else set()
+            paying, blk = [], {}
+
+            def b(stage: str, why: str) -> None:
+                st = blk.setdefault(stage, {})
+                st[why] = st.get(why, 0) + 1
+            markets = self.b.d.get("markets") or {}
+            empty = {"orders": {}, "pos": {"YES": "0", "NO": "0"},
+                     "cost": {"YES": "0", "NO": "0"}}
+            for s_ in withp:
+                st_, _rw, _src = Engine._hybrid_reward(
+                    self, s_, markets.get(s_) or empty)
+                if st_ in ("programme", "programme_discovered_not_applied"):
+                    paying.append(s_)
+                else:
+                    b("paying", st_)
+            sub, dep = [], []
+            for s_ in paying:
+                if s_ not in want:
+                    b("subscribed", "ws:not_subscribed")
+                    continue
+                sub.append(s_)
+                dd, why = Engine._hybrid_depth_probe(self, s_)
+                if dd is None:
+                    b("depth_complete", str(why).split("|")[0])
+                else:
+                    dep.append(s_)
+            rr = d.get("_rc4_rl_rank") or {}
+            out = {"discovered": len(uni), "with_programme": len(withp),
+                   "paying": len(paying), "subscribed": len(sub),
+                   "depth_complete": len(dep),
+                   "qualified": rr.get("qualified"),
+                   "actionable": rr.get("actionable"),
+                   "blockers": dict(blk, qualified=rr.get("rejected")),
+                   "tiers": d.get("_rc4_tiers"),
+                   "refills": d.get("_rc4_refills", 0),
+                   "resnapshots": d.get("_rc4_resnaps", 0),
+                   "label": "THEORETICAL_NOT_REALIZED"}
+            log("L5_REWARD_FUNNEL", **out)
+            return out
+        except Exception as exc:                          # noqa: BLE001
+            log("L5_HYBRID_SHADOW_ERROR", at="funnel", err=repr(exc)[:200])
+            return None
+
+    def rc4_request_resnapshot(self, slug: str) -> bool:
+        """Ask for a bounded REST book read of a quiet market. NEVER waits:
+        the slug is queued for the background resnapshot thread (one read
+        per market per RC4_RESNAP_MIN_S, RC4_RESNAP_PER_CYCLE per pass)."""
+        if not RC4_RESNAPSHOT:
+            return False
+        d = self.__dict__
+        want = d.setdefault("_rc4_resnap_want", {})
+        last = d.setdefault("_rc4_resnap_last", {})
+        nowm = time.monotonic()
+        if nowm - last.get(slug, -1e9) < RC4_RESNAP_MIN_S:
+            return False
+        want[slug] = nowm
+        if d.get("_rc4_resnap_thread") is None:
+            th = threading.Thread(target=Engine._rc4_resnap_loop,
+                                  args=(self,), name="rc4-resnapshot",
+                                  daemon=True)
+            d["_rc4_resnap_thread"] = th
+            th.start()
+        return True
+
+    def _rc4_resnap_loop(self) -> None:
+        d = self.__dict__
+        while not d.get("_rc4_resnap_stop"):
+            Engine._rc4_resnap_once(self)
+            time.sleep(1.0)
+
+    def _rc4_resnap_once(self) -> int:
+        """Background: drain up to RC4_RESNAP_PER_CYCLE queued markets via
+        the venue's public-book read (Venue.top_depth fills the _depth
+        cache the depth probe reads). Market data only."""
+        d = self.__dict__
+        want = d.setdefault("_rc4_resnap_want", {})
+        last = d.setdefault("_rc4_resnap_last", {})
+        n = 0
+        for s_ in sorted(list(want), key=lambda k: want.get(k, 0))[
+                :RC4_RESNAP_PER_CYCLE]:
+            want.pop(s_, None)
+            last[s_] = time.monotonic()
+            try:
+                cache = self.v.__dict__.get("_depth") or {}
+                cache.pop(s_, None)            # force a real read
+                self.v.top_depth(s_)
+                n += 1
+            except Exception:                             # noqa: BLE001
+                pass
+        d["_rc4_resnaps"] = d.get("_rc4_resnaps", 0) + n
+        return n
 
     def _hs_risk_dirty(self, why: str = "") -> None:
         """RC4: drop the hybrid's cached campaign risk (campaign_unpaired,
@@ -20411,8 +20625,29 @@ class Engine:
         evaluation within PMUS_L5_HYBRID_RISK_TTL_S of such an event read
         room that had already been spent."""
         d = self.__dict__
+        if why == "account_risk" and d.get("_rc4_sizing_read"):
+            return          # the hybrid's own fresh capacity read
         d.pop("_hs_risk", None)
         d["_hs_risk_gen"] = d.get("_hs_risk_gen", 0) + 1
+
+    def _rc4_unpaired_total(self) -> D:
+        """Campaign unpaired USD, incremental: per-market values memoised
+        on the market's (pos, cost, done) and only those recomputed."""
+        memo = self.__dict__.setdefault("_rc4_um", {})
+        tot = D(0)
+        mks = self.b.d.get("markets") or {}
+        for s_, m_ in mks.items():
+            p_, c_ = m_["pos"], m_["cost"]
+            key = (str(p_["YES"]), str(p_["NO"]), str(c_["YES"]),
+                   str(c_["NO"]), bool(m_.get("done")))
+            hit = memo.get(s_)
+            if hit is None or hit[0] != key:
+                v_ = D(0) if key[4] else RN1.unmatched_usd(p_, c_)
+                hit = memo[s_] = (key, v_)
+            tot += hit[1]
+        for s_ in [k for k in memo if k not in mks]:
+            memo.pop(s_, None)
+        return tot
 
     def _hybrid_sizing(self, slug: str, mk: Mapping[str, Any]
                        ) -> Dict[str, Any]:
@@ -20440,14 +20675,26 @@ class Engine:
             nres = len(self.b.d.get("acct_reservations") or {})
         except Exception:                                 # noqa: BLE001
             nres = None
-        fp = (nres, id(self.__dict__.get("_acct_risk")))
-        if rc is None or nowm - rc["t"] > _HS_RISK_TTL_S or \
-                rc.get("fp") != fp:
+        if RC4_EVENT_RISK_CACHE:
+            # RC4: event invalidation only (_hs_risk_dirty on fill, place,
+            # cancel, reserve, release, uncertain, account-risk change);
+            # no TTL. The account verdict is read separately below.
+            fp = (nres,)
+            stale = rc is None or rc.get("fp") != fp
+        else:
+            fp = (nres, id(self.__dict__.get("_acct_risk")))
+            stale = rc is None or nowm - rc["t"] > _HS_RISK_TTL_S or \
+                rc.get("fp") != fp
+        if stale:
             tot, cap_, why_ = None, None, None
             try:
-                tot = sum((RN1.unmatched_usd(m_["pos"], m_["cost"])
-                           for m_ in (self.b.d.get("markets") or {}).values()
-                           if not m_.get("done")), D(0))
+                if RC4_EVENT_RISK_CACHE:
+                    tot = Engine._rc4_unpaired_total(self)
+                else:
+                    tot = sum((RN1.unmatched_usd(m_["pos"], m_["cost"])
+                               for m_ in (self.b.d.get("markets") or {}
+                                          ).values()
+                               if not m_.get("done")), D(0))
             except Exception:                             # noqa: BLE001
                 tot = None
             if PILOT_LOSS_USD > 0:
@@ -20488,6 +20735,17 @@ class Engine:
                          else D(str(rc["cap"])), "age_s": age,
                          "why": rc["why"]})
         if ACCOUNT_RISK_ON:
+            if L5_BRAIN_ACT and L5_BRAIN_ACT_SCOPE:
+                # act scopes on: capacity from a FRESH (no-network)
+                # recompute, never a cached verdict
+                self.__dict__["_rc4_sizing_read"] = True
+                try:
+                    self.account_risk(fresh=True)
+                except Exception:                         # noqa: BLE001
+                    self.__dict__.pop("_acct_risk", None)
+                finally:
+                    self.__dict__["_rc4_sizing_read"] = False
+                nowm = time.monotonic()
             hit = self.__dict__.get("_acct_risk")
             room, why = None, None
             if not hit:
@@ -24891,9 +25149,13 @@ def main() -> int:
             venue.ws = TwoSidedWs(log=log)
             if TAPE is not None:
                 venue.ws.tape_fn = TAPE.book
-            venue.ws.set_slugs([s for s, mk in book.d["markets"].items()
-                                if not mk.get("done")
-                                and not CR.is_crypto_market(s, mk)])
+            boot = [s for s, mk in book.d["markets"].items()
+                    if not mk.get("done")
+                    and not CR.is_crypto_market(s, mk)]
+            # RC4: the engine's ws_subscription() adds the ranked watch
+            # list on its first drain; at boot only the book is known
+            venue.ws.set_slugs(boot[:RC4_WS_CAP] if RC4_WATCH_SUBSCRIBE
+                               else boot)
             venue.ws.start()
             log("ws_enabled", jump_ticks=JUMP_TICKS, jump_pause_s=JUMP_PAUSE_S,
                 fresh_s=venue.ws.fresh_s)

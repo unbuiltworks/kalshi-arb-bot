@@ -96,7 +96,37 @@ def config(env: Mapping[str, str] = os.environ) -> Dict[str, D]:
         "pair_cap": g("PMUS_L5_HYBRID_PAIR_CAP", "0.98"),
         # same knob as the payoff engine (PMUS_L5_PAYOFF_RISK, bounded)
         "risk": PO.config(env)["risk"],
+        # RC4 (PMUS_RC4_CALIBRATED_ADVERSE=1, default OFF): replace the
+        # flat allowance by the measured markout for the lane (below)
+        "adverse_model": D(1) if str(env.get(
+            "PMUS_RC4_CALIBRATED_ADVERSE", "0")).strip().lower() in
+        ("1", "true", "on") else D(0),
     }
+
+
+#: Measured post-fill adverse selection (USD/contract, positive = cost),
+#: horizon-appropriate, with 95% CI. Sources:
+#:   sports: analysis/l5/calibration/CALIBRATION.md s.4 (08688e1bf):
+#:     opening fills, 300 s mid markout -0.029 [-0.050, -0.006] -- the
+#:     resting horizon of a sports opening (median first fill 22.6 s,
+#:     p90 623 s), consistent with FAIR_FRESHNESS_AND_ADVERSE_SELECTION_
+#:     20261202 (adverse selection on sports openings, not on completions)
+#:   btc5m: CALIBRATION.md s.3, maker fills, 30 s drift -0.0233
+#:     [-0.036, -0.012] (window horizon ~5 min, 30 s is the decision step)
+#: A lane not listed is UNSUPPORTED: the input is MISSING, never zero.
+CALIBRATED_ADVERSE = {
+    "sports": {"mean": D("0.029"), "lo": D("0.006"), "hi": D("0.050"),
+               "horizon_s": 300, "n": 76,
+               "source": "calibration_08688e1bf:sports_opening_300s"},
+    "btc5m": {"mean": D("0.0233"), "lo": D("0.012"), "hi": D("0.036"),
+              "horizon_s": 30, "n": 760,
+              "source": "calibration_08688e1bf:btc5m_maker_30s"},
+}
+
+
+def calibrated_adverse(lane: str) -> Optional[Dict[str, Any]]:
+    """The measured markout for `lane`, or None (unsupported -> missing)."""
+    return CALIBRATED_ADVERSE.get(str(lane or "").lower())
 
 
 # ----------------------------------------------------------------- trigger
@@ -223,6 +253,15 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
         "configured_allowance"
     adv = _d(adverse_learned) if adverse_learned is not None else \
         _d(c["adverse_allowance"])
+    adv_cal = None
+    if adverse_learned is None and _d(c.get("adverse_model"), 0) == 1:
+        adv_cal = calibrated_adverse(lane)
+        if adv_cal is None:
+            adv_src = "missing:unsupported_lane"
+            missing_inputs = list(missing_inputs or ()) + [
+                "adverse_selection"]
+        else:
+            adv, adv_src = adv_cal["mean"], adv_cal["source"]
     reward = _d(reward_rate) if (reward_verified and reward_rate
                                  is not None) else ZERO
     pend = [dict(o) for o in (pending or ()) if _d(o.get("qty"), 0) > 0]
@@ -248,6 +287,8 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
         missing.append("depth")
     if py is None:
         missing.append("fair")
+    if adv_src == "missing:unsupported_lane":
+        missing.append("adverse_selection")
     entry_max = _d(c.get("entry_max_loss"), "1.00")
     cap = _d(pair_cap) if pair_cap is not None else _d(c.get("pair_cap"),
                                                          "0.98")
@@ -278,6 +319,8 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
             "fills_full": [[str(p), str(t)] for p, t in res["fills_full"]],
             "fee_gross_full": res["fee_gross_full"],
             "adverse_selection": a_cost, "adverse_source": adv_src,
+            "adverse_ci": None if adv_cal is None else
+            [adv_cal["lo"], adv_cal["hi"]],
             "reward_marginal": reward * p_fill if q > 0 else ZERO,
             "reward_verified": bool(reward_verified),
             "ev_net": ev,
@@ -470,6 +513,8 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
             "fee_gross_full": ZERO,
             "adverse_selection": adv * q * n * pf_maker,
             "adverse_source": adv_src,
+            "adverse_ci": None if adv_cal is None else
+            [adv_cal["lo"], adv_cal["hi"]],
             "reward_marginal": reward * pf_maker,
             "reward_verified": bool(reward_verified),
             "ev_net": ev, "expected_floor": fl_exp,
