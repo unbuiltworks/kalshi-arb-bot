@@ -27,7 +27,7 @@ from tests.test_l5_btc5m_runner import NOW, UTC, WS, Rig, risk_doc
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures"
 #: the reader is one file, byte-identical on the publisher and every lane
-READER_SHA256 = "98e9283a181887af4afff7e07ee74c9461c31dde4012b3a29181f13bae9fa2cf"
+READER_SHA256 = "82b813292a84f8bfabbc13dca73c8a664aff2d902d180e05df42ca69cb1be3b6"
 OPEN_HEADROOM = "46.90"
 DRY_RUN_LIFETIME_HEADROOM = "-5.5407"
 URL = "http://15m/registry"
@@ -216,3 +216,70 @@ def test_the_cancel_path_never_reads_the_snapshot():
     run = inspect.getsource(RUN)
     assert run.count("SNAP.evaluate(") == 1          # the new-order gate only
     assert run.count("_account_snapshot_verdict(") == 2      # def + one call
+
+
+# ------------------------------------------------ disjoint lane budgets
+
+SPORTS = "pmus-sports-two-sided"
+#: the same block the sports lane's test reads: 0.4 and 0.5 of 46.90
+BUDGETS = {"basis": "headroom.new_exposure_usd", "basis_usd": "46.90",
+           "shares": {str(X.STRATEGY): "0.4", SPORTS: "0.5"},
+           "budgets_usd": {str(X.STRATEGY): "18.7600", SPORTS: "23.4500"}}
+
+
+def test_the_lane_budget_is_off_by_default(on):
+    snap = fixture("l5_account_snapshot_open.json", NOW,
+                   **{SNAP.BUDGETS_KEY: BUDGETS})
+    r, _ = read(doc(snap))
+    assert r["ok"] and r["loss_room_usd"] == OPEN_HEADROOM
+    assert "lane_budget_usd" not in r
+
+
+def test_on_the_lane_is_held_to_its_share_and_the_shares_are_disjoint(
+        on, monkeypatch):
+    monkeypatch.setenv(SNAP.LANE_BUDGET_ENV, "1")
+    snap = fixture("l5_account_snapshot_open.json", NOW,
+                   **{SNAP.BUDGETS_KEY: BUDGETS})
+    r, _ = read(doc(snap))
+    assert r["ok"] is True
+    #: the account figure is unchanged and is what the other lane reports
+    assert r["account_headroom_usd"] == OPEN_HEADROOM
+    #: what bounds this lane's whole window exposure is its own share
+    assert r["loss_room_usd"] == r["lane_budget_usd"] == "18.7600"
+    other = SNAP.evaluate(doc(snap), now=NOW, lane=SPORTS)
+    assert D(r["lane_budget_usd"]) + D(other["lane_budget_usd"]) \
+        <= D(OPEN_HEADROOM)
+
+
+@pytest.mark.parametrize("blk, why", [
+    (None, "LANE_BUDGET_NOT_PUBLISHED"),
+    ({"error": "LANE_SHARES_SUM_OVER_ONE"}, "LANE_BUDGET_UNREADABLE"),
+    (dict(BUDGETS, shares={SPORTS: "0.5"}, budgets_usd={SPORTS: "23.45"}),
+     "LANE_BUDGET_NOT_FOR_THIS_LANE"),
+    (dict(BUDGETS, budgets_usd={str(X.STRATEGY): "40", SPORTS: "23.45"}),
+     "LANE_BUDGET_INCONSISTENT:OVER_ITS_SHARE"),
+])
+def test_on_a_lane_without_a_usable_budget_is_refused(
+        on, monkeypatch, blk, why):
+    monkeypatch.setenv(SNAP.LANE_BUDGET_ENV, "1")
+    over = {} if blk is None else {SNAP.BUDGETS_KEY: blk}
+    r, _ = read(doc(fixture("l5_account_snapshot_open.json", NOW, **over)))
+    assert r["ok"] is False and r["reason"] == "ACCOUNT_SNAPSHOT:%s" % why
+    assert r["loss_room_usd"] is None
+
+
+def test_the_drawdown_headroom_gates_this_lane(on):
+    """BTC5m had no drawdown gate of its own. The snapshot's new-exposure
+    headroom is the least of lifetime, daily, drawdown and equity, so a
+    spent drawdown limit refuses this lane too."""
+    base = json.loads((FIX / "l5_account_snapshot_open.json").read_text())
+    head = dict(base["headroom"], drawdown_usd="0", new_exposure_usd="0")
+    r, _ = read(doc(fixture("l5_account_snapshot_open.json", NOW,
+                            headroom=head)))
+    assert r["ok"] is False
+    assert r["reason"] == "ACCOUNT_SNAPSHOT:NO_HEADROOM:DRAWDOWN"
+    head = dict(base["headroom"], drawdown_usd="1.25", new_exposure_usd="1.25")
+    r, _ = read(doc(fixture("l5_account_snapshot_open.json", NOW,
+                            headroom=head)))
+    assert r["ok"] and r["loss_room_usd"] == "1.25"
+    assert r["account_snapshot"]["binding"] == "drawdown_usd"

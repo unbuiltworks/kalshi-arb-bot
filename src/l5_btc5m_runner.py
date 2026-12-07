@@ -1308,15 +1308,24 @@ def _account_snapshot_verdict(doc: Any, now: dt.datetime, *, age: float,
     holds the venue's rows and reserves what the ledger lacks. Anything
     unreadable, stale, inconsistent or unreconciled refuses; the refusal
     reaches only new submissions, never a cancel."""
+    #: DISJOINT LANE BUDGET (default off): this lane is then held to its
+    #: own share of the headroom, which bounds its whole window exposure
+    #: through `loss_room_usd` exactly as the account figure did
     s = SNAP.evaluate(doc, now=now, max_age_s=RISK_MAX_AGE_S,
-                      last_sequence=_SNAPSHOT_SEEN["sequence"])
+                      last_sequence=_SNAPSHOT_SEEN["sequence"],
+                      lane=str(X.STRATEGY) if SNAP.lane_budget_on()
+                      else None)
     if s.get("ok") and isinstance(s.get("sequence"), int):
         _SNAPSHOT_SEEN["sequence"] = s["sequence"]
     out = {"lifetime_realized_usd": s.get("conservative_lifetime_usd"),
            "cumulative_loss_ceiling_usd": s.get(
                "cumulative_loss_ceiling_usd"),
            "account_headroom_usd": s.get("headroom_usd"),
-           "loss_room_usd": s.get("headroom_usd"),
+           "loss_room_usd": (s.get("lane_budget_usd")
+                             if "lane_budget_usd" in s
+                             else s.get("headroom_usd")),
+           **({"lane_budget_usd": s.get("lane_budget_usd")}
+              if "lane_budget_usd" in s else {}),
            "account_snapshot": {k: s.get(k) for k in (
                "sequence", "content_sha256", "reconciliation_status",
                "reconciliation_reasons", "binding", "reported",
