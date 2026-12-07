@@ -21,7 +21,9 @@ quantity, or turn a maker order into a taker: every existing gate of the lane st
   * reward: `credited_reward_usd` x reward_weight (default 0) is reported as a SEPARATE labelled term. It is
     never added to the trading EV used for the decision, so a reward can never by itself justify an add.
   * settlement semantics: 'binary' (YES/NO) and 'binary_void_half' (YES/NO plus a void state paying 0.5/0.5)
-    are supported. Anything else (multi-outcome groups, pushes with unknown payout, unknown) fails closed:
+    are supported. Venue rules (checked 2026-12-07): sports moneylines void to the LAST FAIR MARKET PRICE
+    (older markets 50-50) and BTC5m ties settle Up; both are convex combinations of the binary states, so
+    'binary' bounds every floor for them. Anything else (multi-outcome groups, pushes with unknown payout, unknown) fails closed:
     every candidate is dropped, completions included.
   * optional risk policies, both OFF by default: floor_min_usd (worst modeled floor after all outstanding
     fills must stay >= it) and keep_secured_floor (never lower a secured positive floor). The latter is the
@@ -186,4 +188,56 @@ def decide(*, semantics, inventory, outstanding, candidates, fair_yes_lo=None, f
         out['kept'] = best
     for x in out['kept']:
         x.pop('_ww_ev', None)
+    return out
+
+
+def propose(*, semantics, inventory, outstanding, admitted, touch, fair_yes_lo=None, fair_yes_hi=None,
+            tick='0.01', min_qty='1', qty_step=None, px_min=None, maker_fee_rate='0', min_edge='0',
+            pair_cap='1', completions=False):
+    """PROPOSER (separate default-off lane flag). For each side the lane ADMITTED (`admitted`, after the
+    filter), propose the highest venue-valid MAKER price p <= touch[side] (the side's best bid: never
+    crossing) whose conservative EV per contract (fair - p - fee) exceeds min_edge, at the admitted quantity
+    (never larger: the lane sized it under its caps). Completions are re-priced only with completions=True,
+    to the highest p <= touch whose fee-inclusive pair cost vs the held average is <= pair_cap.
+    Returns [dict(candidate, px=proposed, proposed_from=old px, why)] -- every proposal must still pass the
+    lane's own gates (the caller re-validates; a raise it cannot re-validate is not made)."""
+    tick, min_qty = _d(tick), _d(min_qty)
+    qty_step = _d(qty_step) if qty_step is not None else min_qty
+    px_min = _d(px_min) if px_min is not None else tick
+    fee_fn = O.linear_fee(maker_rate=maker_fee_rate)
+    if contracts_for(semantics) is None:
+        return []
+    lo = None if fair_yes_lo is None else _d(fair_yes_lo)
+    hi = None if fair_yes_hi is None else _d(fair_yes_hi)
+    out = []
+    for c in admitted:
+        side, role = c['side'], c.get('role')
+        top = touch.get(side)
+        if top is None:
+            out.append(dict(c, why='propose:no_touch'))
+            continue
+        p = (_d(top) / tick).to_integral_value(rounding=ROUND_DOWN) * tick
+        if role == 'complete':
+            if not completions:
+                out.append(dict(c, why='propose:completion_unchanged'))
+                continue
+            oth = 'NO' if side == 'YES' else 'YES'
+            oq, oc = inventory.get(oth, (ZERO, ZERO))
+            if _d(oq) <= 0:
+                out.append(dict(c, why='propose:completion_unchanged'))
+                continue
+            avg = _d(oc) / _d(oq)
+            while p >= px_min and avg + p + fee_fn([(p, ONE)], 'maker') > _d(pair_cap):
+                p -= tick
+        else:
+            if lo is None or hi is None:
+                out.append(dict(c, why='propose:no_conservative_fair'))
+                continue
+            fair = lo if side == 'YES' else ONE - hi
+            while p >= px_min and fair - p - fee_fn([(p, ONE)], 'maker') <= _d(min_edge):
+                p -= tick
+        if p < px_min:
+            out.append(dict(c, why='propose:none_feasible'))
+            continue
+        out.append(dict(c, px=p, proposed_from=c['px'], why='propose:highest_feasible_maker'))
     return out

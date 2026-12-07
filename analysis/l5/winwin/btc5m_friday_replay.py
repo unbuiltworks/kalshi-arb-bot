@@ -33,6 +33,9 @@ def main(d, band='0.02', selective=False):
     for r in rows(d, 'orders'):
         orders[r['window']].append(r)
     winner = {r['window']: r['winner'] for r in rows(d, 'settlement')}
+    steps_by_w = collections.defaultdict(list)
+    for x in rows(d, 'steps'):
+        steps_by_w[x['window']].append(x)
     filled_ids = {r['order_id']: r for v in fills.values() for r in v}
     st = collections.Counter()
     why = collections.Counter()
@@ -60,8 +63,25 @@ def main(d, band='0.02', selective=False):
             px, q = rest_.split('x')
             pl.append({'op': 'PLACE', 'side': side, 'price': D(px), 'qty': D(q), 'post_only': True})
         res = {'action': s['action'], 'why': s['why'], 'orders': pl, 'evaluation': {}}
+        os.environ[C.WINWIN_PROPOSE_ENV] = 'ON'
         out = C.winwin_apply(res, inventory={k: {'qty': str(v[0]), 'cost': str(v[1])} for k, v in inv.items()},
-                             resting=rest, params=C.Params(), p_up=s['p_up'] or None)
+                             resting=rest, params=C.Params(), p_up=s['p_up'] or None,
+                             book={'bid': s['yes_bid'], 'ask': s['yes_ask']})
+        later = [x for x in steps_by_w[w] if float(x['t_s']) > t]
+        for pz in (out['evaluation'].get('winwin_propose') or {}).get('proposals', []):
+            if pz.get('from') in (None, 'None') or pz['px'] == pz['from']:
+                continue
+            st['proposer_changed'] += 1
+            npx = D(pz['px'])
+            up = pz['side'] == 'YES'
+            st['proposer_raised' if npx > D(pz['from']) else 'proposer_lowered'] += 1
+            # PRICE-TOUCH INDICATOR (not a fill): did the recorded opposite quote later reach the proposed price?
+            hit = any((D(x['yes_ask']) <= npx) if up else (D(1) - D(x['yes_bid']) <= npx) for x in later
+                      if x['yes_ask'] and x['yes_bid'])
+            hit0 = any((D(x['yes_ask']) <= D(pz['from'])) if up else (D(1) - D(x['yes_bid']) <= D(pz['from']))
+                       for x in later if x['yes_ask'] and x['yes_bid'])
+            st['proposed_price_later_touched'] += hit
+            st['original_price_later_touched'] += hit0
         st['steps'] += 1
         st['baseline_orders'] += len(pl)
         st['winwin_orders'] += len(out['orders'])
@@ -77,7 +97,11 @@ def main(d, band='0.02', selective=False):
                 f = filled_ids[ids[i]]
                 st['dropped_that_filled'] += 1
                 pay = D(1) if f['side'] == winner.get(w) else D(0)
-                dropped_fill_value += D(f['qty']) * (pay - D(f['own_price']))
+                v_ = D(f['qty']) * (pay - D(f['own_price']))
+                dropped_fill_value += v_
+                st['dropped_fill_settled_positive' if v_ > 0 else 'dropped_fill_settled_nonpositive'] += 1
+                st['dropped_fill_positive_usd_x1e4'] += int(max(v_, 0) * 10000)
+                st['dropped_fill_negative_usd_x1e4'] += int(min(v_, 0) * 10000)
     return dict(stats=dict(st), why=dict(why),
                 recorded_settlement_value_of_dropped_fills_usd=str(dropped_fill_value),
                 note='settlement value of the RECORDED fills of orders the step would have dropped (qty x (payout -'

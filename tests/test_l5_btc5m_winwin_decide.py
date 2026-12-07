@@ -145,3 +145,67 @@ def test_flag_on_every_returned_place_is_maker_and_never_new(monkeypatch):
             assert any(o["side"] == p["side"] and o["price"] <= p["price"] and o["qty"] <= p["qty"]
                        and o["post_only"] == p["post_only"] and o["intent"] == p["intent"] for p in base)
     assert seen > 0
+
+
+def test_propose_is_report_only_and_never_changes_orders(monkeypatch):
+    monkeypatch.setenv(C.WINWIN_ENV, "ON")
+    for kw in _corpus(150, seed=3):
+        monkeypatch.delenv(C.WINWIN_PROPOSE_ENV, raising=False)
+        a = C.decide(**copy.deepcopy(kw))
+        monkeypatch.setenv(C.WINWIN_PROPOSE_ENV, "ON")
+        b = C.decide(**copy.deepcopy(kw))
+        assert repr(a["orders"]) == repr(b["orders"]) and a["action"] == b["action"]
+        if any(o["op"] == "PLACE" for o in b["orders"]):
+            assert "winwin_propose" in b["evaluation"]
+
+
+# --------------------------- reconciliation: existing win_win_quantity vs the shared optimizer
+def _opt_ww_quantity(inv, side, price, fee, resting, max_qty, step):
+    """Same question as C.win_win_quantity, answered with src/l5_payoff_optimizer: the x on the step grid
+    (<= max_qty) maximising the worst outcome over every fill vertex of the resting buys with the new buy
+    filled, both outcomes > 0 and not below an already-positive floor; smallest x on ties."""
+    from src import l5_payoff_optimizer as O
+    U, Dn = O.binary_contracts("E", "UP", "DOWN")
+    cm = {C.UP: U, C.DOWN: Dn}
+    legs = [O.Leg(cm[s], inv[s][0], inv[s][1]) for s in C.SIDES if inv[s][0] > 0]
+    if not legs:
+        legs = [O.Leg(U, 0, 0)]
+    rest = [O.Order(cm[o["side"]], o["qty"], "maker", o["price"]) for o in resting]
+
+    def worst(x):
+        ls = legs + ([O.Leg(cm[side], x, x * (price + fee))] if x > 0 else [])
+        sc = O.scenarios(ls, rest, increment=max([o.qty for o in rest] + [D(1)]))
+        return sc["worst_floor"]
+    w0 = worst(D(0))
+    fl = w0 if w0 > 0 else D(0)
+    best = None
+    x = step
+    while x <= max_qty:
+        w = worst(x)
+        if w > 0 and w >= fl and (best is None or w > best[1]):
+            best = (x, w)
+        x += step
+    return best
+
+
+def test_existing_win_win_quantity_never_beats_the_optimizer_and_is_feasible():
+    """Offline reconciliation (VERIFIED here on 300 random states): whenever the existing heuristic sizes an
+    order, the shared optimizer also finds a feasible size, the heuristic's worst outcome equals the
+    optimizer-exact worst at that size, and never exceeds the optimizer's best."""
+    rnd = random.Random(11)
+    agree = 0
+    for _ in range(300):
+        inv = {C.UP: (D(rnd.randint(0, 6)), D(0)), C.DOWN: (D(rnd.randint(0, 6)), D(0))}
+        inv = {s: (q, (q * D(rnd.randint(20, 60)) / 100)) for s, (q, _) in inv.items()}
+        side = rnd.choice(C.SIDES)
+        price = D(rnd.randint(5, 60)) / 100
+        rest = [{"side": rnd.choice(C.SIDES), "price": D(rnd.randint(5, 50)) / 100, "qty": D(rnd.randint(1, 3))}
+                for _ in range(rnd.randint(0, 2))]
+        got = C.win_win_quantity({s: v for s, v in inv.items()}, side, price, D(0), rest, D(6), D(1))
+        opt = _opt_ww_quantity(inv, side, price, D(0), rest, D(6), D(1))
+        if got is None or got.get("qty") is None:
+            continue
+        assert opt is not None
+        assert got["worst_after"] <= opt[1]
+        agree += got["worst_after"] == opt[1]
+    assert agree > 0

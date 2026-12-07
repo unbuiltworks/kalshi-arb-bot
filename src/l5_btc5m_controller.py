@@ -2492,6 +2492,11 @@ def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
 WINWIN_ENV = "L5_BTC5M_WINWIN_DECIDE"
 WINWIN_SELECTIVE_COMPLETION_ENV = "L5_BTC5M_WINWIN_SELECTIVE_COMPLETION"
 WINWIN_FAIR_BAND_ENV = "L5_BTC5M_WINWIN_FAIR_BAND"
+#: PROPOSER, REPORT ONLY (owner #251 7496344743; default off, needs
+#: L5_BTC5M_WINWIN_DECIDE=ON). The controller has no stand-alone per-order
+#: gate that could re-admit a RAISED price, so the proposal is recorded in
+#: evaluation["winwin_propose"] and never changes an order.
+WINWIN_PROPOSE_ENV = "L5_BTC5M_WINWIN_PROPOSE"
 
 
 def winwin_on() -> bool:
@@ -2516,10 +2521,10 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
     if not winwin_on():
         return res
     return winwin_apply(res, inventory=inventory, resting=resting,
-                        params=params, p_up=p_up)
+                        params=params, p_up=p_up, book=book)
 
 
-def winwin_apply(res, *, inventory, resting, params, p_up):
+def winwin_apply(res, *, inventory, resting, params, p_up, book=None):
     """Narrow `res["orders"]` with src/l5_winwin_decide.py. Inventory and
     EVERY resting order (uncertain and cancel-pending included) may fill.
     Fair band = p_up +/- L5_BTC5M_WINWIN_FAIR_BAND (default 0.02); no p_up
@@ -2586,10 +2591,48 @@ def winwin_apply(res, *, inventory, resting, params, p_up):
     ev = dict(out.get("evaluation") or {})
     ev["winwin"] = trace
     out["evaluation"] = ev
+    if os.environ.get(WINWIN_PROPOSE_ENV) == "ON":
+        ev["winwin_propose"] = _winwin_propose_report(
+            new, inv, book, params, p_up, WW)
     if not any(o.get("op") == "PLACE" for o in new):
         out["action"] = HOLD_OR_SKIP
         out["why"] = "WINWIN_NO_ADMITTED_ACTION:%s" % res.get("why")
     return out
+
+
+def _winwin_propose_report(orders, inv, book, params, p_up, WW):
+    """REPORT ONLY: the proposer's price for each kept PLACE (see
+    WINWIN_PROPOSE_ENV). Never returned as an order."""
+    try:
+        bid, ask = _dec((book or {}).get("bid")), _dec((book or {}).get("ask"))
+        band = _dec(os.environ.get(WINWIN_FAIR_BAND_ENV) or "0.02")
+        p = _dec(p_up)
+        if bid is None or ask is None or inv is None:
+            return {"why": "unreadable"}
+        lo = hi = None
+        if p is not None and band is not None and band >= 0:
+            lo, hi = max(CENT, p - band), min(ONE - CENT, p + band)
+        side_map = {UP: "YES", DOWN: "NO"}
+        adm = []
+        for o in orders:
+            if o.get("op") != "PLACE":
+                continue
+            sd = o["side"]
+            role = "complete" if inv[_other(sd)][0] > inv[sd][0] else "open"
+            adm.append({"side": side_map[sd], "px": o["price"],
+                        "qty": o["qty"], "role": role})
+        props = WW.propose(
+            semantics="binary",
+            inventory={side_map[s]: inv[s] for s in SIDES}, outstanding=[],
+            admitted=adm, touch={"YES": bid, "NO": ONE - ask},
+            fair_yes_lo=lo, fair_yes_hi=hi, tick=params.tick,
+            min_qty=params.min_qty, px_min=PRICE_MIN, maker_fee_rate="0")
+        return {"label": "REPORT ONLY; not an order",
+                "proposals": [{"side": x["side"], "px": str(x.get("px")),
+                               "from": str(x.get("proposed_from")),
+                               "why": x.get("why")} for x in props]}
+    except Exception as exc:                              # noqa: BLE001
+        return {"error": type(exc).__name__}
 
 
 def _decide_core(*, book, t_in_window_s, inventory, resting, params=Params(),

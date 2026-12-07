@@ -7,6 +7,10 @@
    "steps_with_p_up": 218,
    "action:drop": 154,
    "dropped_that_filled": 75,
+   "dropped_fill_settled_nonpositive": 30,
+   "dropped_fill_positive_usd_x1e4": 7605,
+   "dropped_fill_negative_usd_x1e4": -6933,
+   "dropped_fill_settled_positive": 45,
    "action:keep": 208,
    "action:reprice": 17
   },
@@ -27,6 +31,10 @@
    "steps_with_p_up": 218,
    "action:drop": 185,
    "dropped_that_filled": 89,
+   "dropped_fill_settled_nonpositive": 37,
+   "dropped_fill_positive_usd_x1e4": 8802,
+   "dropped_fill_negative_usd_x1e4": -8330,
+   "dropped_fill_settled_positive": 52,
    "action:keep": 168,
    "action:reprice": 26
   },
@@ -47,6 +55,10 @@
    "steps_with_p_up": 218,
    "action:drop": 154,
    "dropped_that_filled": 75,
+   "dropped_fill_settled_nonpositive": 30,
+   "dropped_fill_positive_usd_x1e4": 7605,
+   "dropped_fill_negative_usd_x1e4": -6933,
+   "dropped_fill_settled_positive": 45,
    "action:keep": 208,
    "action:reprice": 17
   },
