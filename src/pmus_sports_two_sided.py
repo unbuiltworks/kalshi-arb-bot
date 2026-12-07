@@ -4350,6 +4350,13 @@ def submit_spec_violation(spec: Any, age_s: Optional[float], px: Any,
 #   ANY fair must be within PMUS_FAIR_QUARANTINE_MAX_DISAGREE (0.15) of the
 #   executable PMUS mid read in this market's own step (when one was read
 #   in the last PMUS_FAIR_QUARANTINE_BBO_MAX_AGE_S, 30).
+# 2026-12-07 (later): the check ran only inside rn1_directional_prob, so the
+# reward-led lane (rl_band -> rl_qualify / REWARD_LED_RANK / rl_gate) and
+# the direct intl reads of rn1_quote_cfg / rn1_extend_cfg were never
+# filtered. It now also runs in rl_band and rl_qualify (against the book the
+# score was read from), is recorded by those direct reads, and Engine.place
+# evaluates it FRESH for every new-exposure order (fair_quarantine_gate;
+# fail closed), not only a previously recorded hit.
 FAIR_QUARANTINE = os.getenv("PMUS_FAIR_QUARANTINE", "0") == "1"
 
 
@@ -6482,7 +6489,17 @@ class Engine:
     def rl_band(self, slug: str) -> Optional[Dict[str, Any]]:
         """The conservative independent fair band for a reward-led market,
         or None (= do not quote): live_fair when on, else the settled intl
-        band widened by RL_BAND_HALF. Never the market's own price."""
+        band widened by RL_BAND_HALF. Never the market's own price. With
+        PMUS_FAIR_QUARANTINE a band that fails the quarantine check is
+        withheld (None), as rn1_directional_prob withholds its own."""
+        band = self._rl_band_raw(slug)
+        if FAIR_QUARANTINE and band is not None and \
+                self.fair_quarantine_check(slug, band):
+            return None        # withheld: "no fair -> no quote"
+        return band
+
+    def _rl_band_raw(self, slug: str) -> Optional[Dict[str, Any]]:
+        """rl_band before the quarantine check."""
         try:
             if LIVE_FAIR:
                 b = self.rn1_live_fair(slug)
@@ -6557,10 +6574,17 @@ class Engine:
             return {"why": "not_permitted"}
         band = self.rl_band(slug)
         if band is None:
+            if FAIR_QUARANTINE and self.fair_quarantine_block(slug):
+                return {"why": "fair_quarantined"}
             return {"why": "no_independent_fair"}
         sc = self.rl_score(slug, per)
         if "why" in sc:
             return sc
+        if FAIR_QUARANTINE and self.fair_quarantine_check(
+                slug, band, pmus=(sc.get("best_bid"), sc.get("best_ask"))):
+            # the fair against the book this score was read from (a
+            # candidate that is not held has no step-recorded book)
+            return dict(sc, why="fair_quarantined")
         if sc["score"] <= RL.MIN_SCORE:
             return dict(sc, why="score_not_positive")
         ok_sides = []
@@ -6677,8 +6701,9 @@ class Engine:
             if RN1_RL_FAIR_FIRST and self.rl_band(s) is None:
                 # PMUS_RN1_RL_FAIR_FIRST: no fresh book read is spent on a
                 # market that cannot be priced (same rule as rl_qualify)
-                rejected["no_independent_fair"] = \
-                    rejected.get("no_independent_fair", 0) + 1
+                w_ = "fair_quarantined" if FAIR_QUARANTINE and \
+                    self.fair_quarantine_block(s) else "no_independent_fair"
+                rejected[w_] = rejected.get(w_, 0) + 1
                 continue
             hit = cache.get(s)
             if not (hit and time.monotonic() - hit[0] < RL.SCORE_TTL_S):
@@ -9933,7 +9958,9 @@ class Engine:
                 qty=qty, stage=stage)
             return
         if FAIR_QUARANTINE and not is_completion_stage(stage) and not sell:
-            why = self.fair_quarantine_block(slug)
+            # evaluated NOW for this market's own fair(s), whichever lane
+            # asks (not only a hit some earlier fair read recorded)
+            why = self.fair_quarantine_gate(slug, stage)
             if why:
                 log("place_refused_fair_quarantine", slug=slug, side=side,
                     px=px, qty=qty, stage=stage, reason=why,
@@ -11955,20 +11982,32 @@ class Engine:
         """The external chain below, then (only with PMUS_MARKET_FAIR /
         PMUS_MARKET_FAIR_HYBRID) the market-derived fallback / hybrid hook
         (src/pmus_market_fair.engine_prob; fails closed)."""
-        prob = self._rn1_directional_prob_ext(slug)
-        if MARKET_FAIR:
-            from src import pmus_market_fair as MF
-            prob = MF.engine_prob(self, slug, prob)
+        prob = self._rn1_directional_prob_raw(slug)
         if FAIR_QUARANTINE and prob is not None and \
                 self.fair_quarantine_check(slug, prob):
             return None        # withheld: "no fair -> nothing new"
         return prob
 
-    def fair_quarantine_check(self, slug: str, prob: Any) -> Optional[str]:
+    def _rn1_directional_prob_raw(self, slug: str
+                                  ) -> Optional[Dict[str, Any]]:
+        """rn1_directional_prob before the quarantine check."""
+        prob = self._rn1_directional_prob_ext(slug)
+        if MARKET_FAIR:
+            from src import pmus_market_fair as MF
+            prob = MF.engine_prob(self, slug, prob)
+        return prob
+
+    def fair_quarantine_check(self, slug: str, prob: Any, pmus: Any = None,
+                              need_pmus: bool = False,
+                              note: bool = True) -> Optional[str]:
         """PMUS_FAIR_QUARANTINE: why this market's fair is withheld now
         (recorded for Engine.place, logged at most once a minute per
-        reason), else None. Reads memory only; any error is a reason."""
+        market and reason), else None. Reads memory only; any error is a
+        reason. `pmus` = the (bid, ask) to compare with instead of the
+        step-recorded book; `need_pmus` (the order boundary) makes an
+        unknown executable book a reason."""
         c = FAIR_QUARANTINE_CFG
+        given = pmus
         try:
             src = None
             g = self.guard
@@ -11984,22 +12023,36 @@ class Engine:
                            (now - float(rj[0]), rj[1])}
             seen = (self.__dict__.get("_fq_bbo") or {}).get(slug)
             pmus = None
-            if seen and time.monotonic() - seen[0] <= c["bbo_max_age_s"]:
+            if given is not None:
+                pmus = (given[0], given[1])
+            elif seen and time.monotonic() - seen[0] <= c["bbo_max_age_s"]:
                 pmus = (seen[1], seen[2])
             why = fair_quarantine_why(prob, src, pmus, c)
+            if why is None and need_pmus and pmus is None:
+                why = "fq_pmus_book_unknown"
+            if note:
+                # the fairs this market was decided on, for the order
+                # boundary (which re-checks them without renewing them)
+                self.__dict__.setdefault("_fq_seen", {}).setdefault(
+                    slug, {})[str(prob.get("source"))] = (
+                        time.monotonic(), prob)
         except Exception as exc:                         # noqa: BLE001
             src, pmus = None, None
             why = "fq_error:%s" % type(exc).__name__
         if why is None:
             return None
         fq = self.__dict__.setdefault("_fq", {})
-        prev = fq.get(slug)
         now_m = time.monotonic()
         key = why.split(":")[0]
-        logged_at = prev[2] if prev and prev[1].split(":")[0] == key \
-            else None
+        # once a minute per market AND reason (two lanes failing for
+        # different reasons in turn do not log every pass)
+        lg = self.__dict__.setdefault("_fq_logged", {})
+        if len(lg) > 4096:
+            for k_ in [k_ for k_, t_ in lg.items() if now_m - t_ >= 60.0]:
+                lg.pop(k_, None)
+        logged_at = lg.get((slug, key))
         if logged_at is None or now_m - logged_at >= 60.0:
-            logged_at = now_m
+            logged_at = lg[(slug, key)] = now_m
             log("FAIR_QUARANTINE", slug=slug, why=why,
                 source=prob.get("source"), fair_p=str(prob.get("p")),
                 source_book=src, pmus=None if pmus is None else
@@ -12008,6 +12061,41 @@ class Engine:
                       "no new exposure here until it checks clean")
         fq[slug] = (now_m, why, logged_at)
         return why
+
+    def fair_quarantine_gate(self, slug: str,
+                             stage: Any = None) -> Optional[str]:
+        """The order boundary (Engine.place, new exposure only): why this
+        market may not receive new exposure now, else None. Evaluated
+        fresh, whichever lane asks: the reward-led band (a reward-led
+        market), the trading-led fair, and every fair this market was
+        checked on in the last bbo_max_age_s -- each against the source
+        book and the executable PMUS book as they are now; then the
+        recorded hold. A fair that exists but cannot be checked (no
+        executable book known, any error) refuses. No fair at all is not
+        a quarantine: the lane's own no-fair rule decides. A crypto-lane
+        order (its own pass, its own fair, no step-recorded book) keeps
+        the recorded hold only."""
+        c = FAIR_QUARANTINE_CFG
+        try:
+            if self._crypto_lane_order(slug, stage):
+                return self.fair_quarantine_block(slug)
+            now_m = time.monotonic()
+            cands = [(pr, False) for t_, pr in list((self.__dict__.get(
+                "_fq_seen") or {}).get(slug, {}).values())
+                if now_m - t_ <= c["bbo_max_age_s"]]
+            if RL.ON and self.rl_is(slug):
+                cands.append((self._rl_band_raw(slug), True))
+            cands.append((self._rn1_directional_prob_raw(slug), True))
+            for pr, note in cands:
+                if pr is None:
+                    continue
+                why = self.fair_quarantine_check(slug, pr, need_pmus=True,
+                                                 note=note)
+                if why:
+                    return why
+        except Exception as exc:                         # noqa: BLE001
+            return "fq_gate_error:%s" % type(exc).__name__
+        return self.fair_quarantine_block(slug)
 
     def fair_quarantine_block(self, slug: str) -> Optional[str]:
         """Why new exposure in this market is refused (a fair of it failed
@@ -14040,6 +14128,12 @@ class Engine:
         self._rn1_inc = getattr(self, "_rn1_inc", {})
         self._rn1_inc[slug] = inc
         band = self.intl_fair_band(slug)
+        if FAIR_QUARANTINE and band["settled"] and band["mid"] is not None:
+            # RECORD ONLY (a completion bid is priced from this fair too,
+            # so it is not withheld here): a failed check refuses this
+            # market's new exposure in Engine.place
+            self.fair_quarantine_check(slug, {"p": band["mid"],
+                                              "source": "intl"})
         self._rn1_fair = getattr(self, "_rn1_fair", {})
         self._rn1_fair[slug] = {k: (None if v is None else str(v))
                                 if k in ("mid", "lo", "hi", "range") else v
@@ -14062,7 +14156,11 @@ class Engine:
         extra = RN1_JUMP_TICKS.get(typ, 0)
         if self.rn1_reward(slug):
             extra -= RN1_REWARD_CREDIT_TICKS
-        return {"extend_ev": True, "fair_yes": self.intl_fair(slug),
+        fy = self.intl_fair(slug)
+        if FAIR_QUARANTINE and fy is not None:
+            # RECORD ONLY, as in rn1_quote_cfg
+            self.fair_quarantine_check(slug, {"p": fy, "source": "intl"})
+        return {"extend_ev": True, "fair_yes": fy,
                 "extend_extra_ticks": extra}
 
     def _gap_hold(self, slug: str, mk: Dict[str, Any], q: Dict[str, Any],
