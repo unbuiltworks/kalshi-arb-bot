@@ -3887,6 +3887,31 @@ def main() -> int:            # pragma: no cover - the service entrypoint
         #: refusing to
         emit("L5_BTC5M_EFFECTIVE_CONFIG",
              {"error": type(_exc).__name__})
+    #: THE OPT-INS THAT ARE NOT IN THE LINE ABOVE, and the per-order taker
+    #: cap, so the Friday configuration is provable from the boot log.
+    #: REPORTING ONLY, under the same never-stops-a-lane rule.
+    try:
+        _os = X.optin_state()
+        #: the ceiling allowance: PRESENCE AND VALIDITY ONLY, never its
+        #: amounts. Judged with the document's own anchor as the lifetime
+        #: figure, so "spent" (which needs the live figure) is not judged
+        #: here; the per-window gate still does that.
+        _ca_raw = (os.environ.get(CEILING_ALLOWANCE_ENV) or "").strip()
+        _ca = {"set": bool(_ca_raw), "valid_now": False, "why": "NOT_SET"}
+        if _ca_raw:
+            try:
+                _an = _dec(json.loads(_ca_raw).get("anchor_lifetime_usd"))
+            except Exception:                              # noqa: BLE001
+                _an = None
+            _cv = ceiling_allowance(_an if _an is not None else D(0),
+                                    dt.datetime.now(dt.timezone.utc))
+            _ca.update(valid_now=bool(_cv.get("ok")), why=_cv.get("why"))
+        _os["ceiling_allowance"] = _ca
+        emit("L5_BTC5M_OPTIN_STATE", _os)
+    except BaseException as _exc:                              # noqa: BLE001
+        if isinstance(_exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        emit("L5_BTC5M_OPTIN_STATE", {"error": type(_exc).__name__})
     if reach.get("ok") is False:
         emit("L5_BTC5M_BUDGET_SHORT", reach)
 

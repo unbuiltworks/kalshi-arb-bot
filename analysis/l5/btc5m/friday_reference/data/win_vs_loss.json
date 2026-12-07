@@ -1,0 +1,914 @@
+{
+ "WIN": {
+  "settled_net_usd": {
+   "n": 14,
+   "mean": 0.018,
+   "median": 0.0141,
+   "min": 0.001,
+   "max": 0.051
+  },
+  "maker_fills": {
+   "n": 14,
+   "mean": 8.7857,
+   "median": 7.0,
+   "min": 1.0,
+   "max": 22.0
+  },
+  "taker_fills": {
+   "n": 14,
+   "mean": 1.2857,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 5.0
+  },
+  "first_fill_t_s": {
+   "n": 14,
+   "mean": 23.5714,
+   "median": 24.2,
+   "min": 9.6,
+   "max": 35.7
+  },
+  "first_fill_price": {
+   "n": 14,
+   "mean": 0.515,
+   "median": 0.48,
+   "min": 0.38,
+   "max": 0.7
+  },
+  "first_leg_won": {
+   "n": 14,
+   "mean": 0.7143,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 1.0
+  },
+  "secs_single_sided": {
+   "n": 13,
+   "mean": 22.9769,
+   "median": 4.9,
+   "min": 2.0,
+   "max": 179.7
+  },
+  "max_imbalance_qty": {
+   "n": 14,
+   "mean": 0.1064,
+   "median": 0.085,
+   "min": 0.07,
+   "max": 0.26
+  },
+  "end_imbalance_qty": {
+   "n": 14,
+   "mean": 0.0443,
+   "median": 0.02,
+   "min": 0.0,
+   "max": 0.26
+  },
+  "matched_qty": {
+   "n": 14,
+   "mean": 0.2014,
+   "median": 0.16,
+   "min": 0.0,
+   "max": 0.48
+  },
+  "pair_cost_avg": {
+   "n": 13,
+   "mean": 0.9105,
+   "median": 0.9404,
+   "min": 0.6147,
+   "max": 0.9633
+  },
+  "matched_profit": {
+   "n": 13,
+   "mean": 0.0174,
+   "median": 0.0124,
+   "min": 0.0032,
+   "max": 0.051
+  },
+  "floor_end": {
+   "n": 14,
+   "mean": 0.0059,
+   "median": 0.0047,
+   "min": -0.0423,
+   "max": 0.051
+  },
+  "peak_floor": {
+   "n": 14,
+   "mean": 0.0116,
+   "median": 0.0115,
+   "min": -0.0423,
+   "max": 0.051
+  },
+  "fills_improved_floor": {
+   "n": 14,
+   "mean": 4.9286,
+   "median": 4.0,
+   "min": 0.0,
+   "max": 13.0
+  },
+  "fills_lowered_floor": {
+   "n": 14,
+   "mean": 5.1429,
+   "median": 5.0,
+   "min": 1.0,
+   "max": 12.0
+  },
+  "winwin_ever": {
+   "n": 14,
+   "mean": 0.9286,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 1.0
+  },
+  "winwin_end": {
+   "n": 14,
+   "mean": 0.7857,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 1.0
+  },
+  "winwin_broken_count": {
+   "n": 14,
+   "mean": 3.1429,
+   "median": 3.0,
+   "min": 0.0,
+   "max": 9.0
+  },
+  "first_winwin_t_s": {
+   "n": 13,
+   "mean": 45.6154,
+   "median": 30.2,
+   "min": 12.3,
+   "max": 198.9
+  },
+  "first_leg_mid_move_30s": {
+   "n": 14,
+   "mean": -0.0068,
+   "median": 0.005,
+   "min": -0.24,
+   "max": 0.19
+  },
+  "first_leg_mid_worst_after": {
+   "n": 14,
+   "mean": -0.2139,
+   "median": -0.1725,
+   "min": -0.54,
+   "max": 0.045
+  },
+  "yes_mid_range": {
+   "n": 14,
+   "mean": 0.5254,
+   "median": 0.5325,
+   "min": 0.12,
+   "max": 0.83
+  },
+  "reversals_10c": {
+   "n": 14,
+   "mean": 3.5,
+   "median": 3.0,
+   "min": 0.0,
+   "max": 12.0
+  },
+  "decision_gap_s": {
+   "n": 14,
+   "mean": 74.7143,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 196.0
+  },
+  "hold_heavy_steps": {
+   "n": 14,
+   "mean": 12.4286,
+   "median": 7.5,
+   "min": 1.0,
+   "max": 36.0
+  },
+  "hold_payoff_steps": {
+   "n": 14,
+   "mean": 3.0714,
+   "median": 2.0,
+   "min": 0.0,
+   "max": 13.0
+  },
+  "cross_steps": {
+   "n": 14,
+   "mean": 2.8571,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 14.0
+  },
+  "total_cost": {
+   "n": 14,
+   "mean": 0.1955,
+   "median": 0.1613,
+   "min": 0.0423,
+   "max": 0.4553
+  },
+  "heavy_side_won": {
+   "n": 10,
+   "mean": 0.4,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 1.0
+  },
+  "n_windows": 14,
+  "single_leg_only": 1,
+  "windows": [
+   "1510z",
+   "1520z",
+   "1530z",
+   "1535z",
+   "1540z",
+   "1555z",
+   "1600z",
+   "1605z",
+   "1610z",
+   "1635z",
+   "1640z",
+   "1645z",
+   "1650z",
+   "1655z"
+  ]
+ },
+ "LOSS": {
+  "settled_net_usd": {
+   "n": 10,
+   "mean": -0.0221,
+   "median": -0.0137,
+   "min": -0.0468,
+   "max": -0.0021
+  },
+  "maker_fills": {
+   "n": 10,
+   "mean": 5.2,
+   "median": 3.0,
+   "min": 1.0,
+   "max": 15.0
+  },
+  "taker_fills": {
+   "n": 10,
+   "mean": 0.1,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 1.0
+  },
+  "first_fill_t_s": {
+   "n": 10,
+   "mean": 48.3,
+   "median": 26.9,
+   "min": 6.2,
+   "max": 254.0
+  },
+  "first_fill_price": {
+   "n": 10,
+   "mean": 0.486,
+   "median": 0.485,
+   "min": 0.21,
+   "max": 0.97
+  },
+  "first_leg_won": {
+   "n": 10,
+   "mean": 0.3,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 1.0
+  },
+  "secs_single_sided": {
+   "n": 6,
+   "mean": 5.9667,
+   "median": 5.5,
+   "min": 0.3,
+   "max": 14.0
+  },
+  "max_imbalance_qty": {
+   "n": 10,
+   "mean": 0.1,
+   "median": 0.09,
+   "min": 0.07,
+   "max": 0.26
+  },
+  "end_imbalance_qty": {
+   "n": 10,
+   "mean": 0.089,
+   "median": 0.07,
+   "min": 0.04,
+   "max": 0.26
+  },
+  "matched_qty": {
+   "n": 10,
+   "mean": 0.102,
+   "median": 0.06,
+   "min": 0.0,
+   "max": 0.32
+  },
+  "pair_cost_avg": {
+   "n": 6,
+   "mean": 0.9488,
+   "median": 0.9511,
+   "min": 0.9,
+   "max": 0.9866
+  },
+  "matched_profit": {
+   "n": 6,
+   "mean": 0.0079,
+   "median": 0.006,
+   "min": 0.0009,
+   "max": 0.0184
+  },
+  "floor_end": {
+   "n": 10,
+   "mean": -0.0221,
+   "median": -0.0137,
+   "min": -0.0468,
+   "max": -0.0021
+  },
+  "peak_floor": {
+   "n": 10,
+   "mean": -0.0125,
+   "median": 0.0027,
+   "min": -0.0468,
+   "max": 0.01
+  },
+  "fills_improved_floor": {
+   "n": 10,
+   "mean": 2.4,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 8.0
+  },
+  "fills_lowered_floor": {
+   "n": 10,
+   "mean": 2.9,
+   "median": 2.0,
+   "min": 1.0,
+   "max": 7.0
+  },
+  "winwin_ever": {
+   "n": 10,
+   "mean": 0.6,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 1.0
+  },
+  "winwin_end": {
+   "n": 10,
+   "mean": 0.0,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 0.0
+  },
+  "winwin_broken_count": {
+   "n": 10,
+   "mean": 1.9,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 6.0
+  },
+  "first_winwin_t_s": {
+   "n": 6,
+   "mean": 69.4667,
+   "median": 33.05,
+   "min": 10.0,
+   "max": 259.3
+  },
+  "first_leg_mid_move_30s": {
+   "n": 10,
+   "mean": -0.045,
+   "median": -0.04,
+   "min": -0.275,
+   "max": 0.15
+  },
+  "first_leg_mid_worst_after": {
+   "n": 10,
+   "mean": -0.283,
+   "median": -0.2425,
+   "min": -0.63,
+   "max": 0.01
+  },
+  "yes_mid_range": {
+   "n": 10,
+   "mean": 0.513,
+   "median": 0.5175,
+   "min": 0.2,
+   "max": 0.735
+  },
+  "reversals_10c": {
+   "n": 10,
+   "mean": 3.0,
+   "median": 2.0,
+   "min": 0.0,
+   "max": 11.0
+  },
+  "decision_gap_s": {
+   "n": 10,
+   "mean": 17.5,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 175.0
+  },
+  "hold_heavy_steps": {
+   "n": 10,
+   "mean": 24.3,
+   "median": 29.5,
+   "min": 0.0,
+   "max": 42.0
+  },
+  "hold_payoff_steps": {
+   "n": 10,
+   "mean": 1.6,
+   "median": 0.5,
+   "min": 0.0,
+   "max": 6.0
+  },
+  "cross_steps": {
+   "n": 10,
+   "mean": 0.1,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 1.0
+  },
+  "total_cost": {
+   "n": 10,
+   "mean": 0.1241,
+   "median": 0.0663,
+   "min": 0.0252,
+   "max": 0.3298
+  },
+  "heavy_side_won": {
+   "n": 10,
+   "mean": 0.0,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 0.0
+  },
+  "n_windows": 10,
+  "single_leg_only": 4,
+  "windows": [
+   "1505z",
+   "1515z",
+   "1525z",
+   "1545z",
+   "1550z",
+   "1615z",
+   "1620z",
+   "1625z",
+   "1630z",
+   "1700z"
+  ]
+ },
+ "WINWIN_END": {
+  "settled_net_usd": {
+   "n": 11,
+   "mean": 0.0147,
+   "median": 0.0068,
+   "min": 0.001,
+   "max": 0.051
+  },
+  "maker_fills": {
+   "n": 11,
+   "mean": 10.0,
+   "median": 9.0,
+   "min": 2.0,
+   "max": 22.0
+  },
+  "taker_fills": {
+   "n": 11,
+   "mean": 1.2727,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 5.0
+  },
+  "first_fill_t_s": {
+   "n": 11,
+   "mean": 22.9,
+   "median": 24.6,
+   "min": 9.6,
+   "max": 35.0
+  },
+  "first_fill_price": {
+   "n": 11,
+   "mean": 0.5127,
+   "median": 0.48,
+   "min": 0.38,
+   "max": 0.7
+  },
+  "first_leg_won": {
+   "n": 11,
+   "mean": 0.6364,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 1.0
+  },
+  "secs_single_sided": {
+   "n": 11,
+   "mean": 26.7273,
+   "median": 4.9,
+   "min": 2.7,
+   "max": 179.7
+  },
+  "max_imbalance_qty": {
+   "n": 11,
+   "mean": 0.1127,
+   "median": 0.08,
+   "min": 0.07,
+   "max": 0.26
+  },
+  "end_imbalance_qty": {
+   "n": 11,
+   "mean": 0.0427,
+   "median": 0.02,
+   "min": 0.0,
+   "max": 0.26
+  },
+  "matched_qty": {
+   "n": 11,
+   "mean": 0.2282,
+   "median": 0.17,
+   "min": 0.08,
+   "max": 0.48
+  },
+  "pair_cost_avg": {
+   "n": 11,
+   "mean": 0.9037,
+   "median": 0.9404,
+   "min": 0.6147,
+   "max": 0.9629
+  },
+  "matched_profit": {
+   "n": 11,
+   "mean": 0.0191,
+   "median": 0.0127,
+   "min": 0.0032,
+   "max": 0.051
+  },
+  "floor_end": {
+   "n": 11,
+   "mean": 0.0129,
+   "median": 0.0063,
+   "min": 0.001,
+   "max": 0.051
+  },
+  "peak_floor": {
+   "n": 11,
+   "mean": 0.0165,
+   "median": 0.0144,
+   "min": 0.003,
+   "max": 0.051
+  },
+  "fills_improved_floor": {
+   "n": 11,
+   "mean": 5.6364,
+   "median": 5.0,
+   "min": 1.0,
+   "max": 13.0
+  },
+  "fills_lowered_floor": {
+   "n": 11,
+   "mean": 5.6364,
+   "median": 5.0,
+   "min": 1.0,
+   "max": 12.0
+  },
+  "winwin_ever": {
+   "n": 11,
+   "mean": 1.0,
+   "median": 1.0,
+   "min": 1.0,
+   "max": 1.0
+  },
+  "winwin_end": {
+   "n": 11,
+   "mean": 1.0,
+   "median": 1.0,
+   "min": 1.0,
+   "max": 1.0
+  },
+  "winwin_broken_count": {
+   "n": 11,
+   "mean": 3.3636,
+   "median": 3.0,
+   "min": 0.0,
+   "max": 9.0
+  },
+  "first_winwin_t_s": {
+   "n": 11,
+   "mean": 49.6273,
+   "median": 30.9,
+   "min": 12.3,
+   "max": 198.9
+  },
+  "first_leg_mid_move_30s": {
+   "n": 11,
+   "mean": 0.0195,
+   "median": 0.01,
+   "min": -0.2,
+   "max": 0.19
+  },
+  "first_leg_mid_worst_after": {
+   "n": 11,
+   "mean": -0.1814,
+   "median": -0.105,
+   "min": -0.54,
+   "max": 0.045
+  },
+  "yes_mid_range": {
+   "n": 11,
+   "mean": 0.5241,
+   "median": 0.53,
+   "min": 0.28,
+   "max": 0.79
+  },
+  "reversals_10c": {
+   "n": 11,
+   "mean": 3.5455,
+   "median": 2.0,
+   "min": 0.0,
+   "max": 12.0
+  },
+  "decision_gap_s": {
+   "n": 11,
+   "mean": 61.3636,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 173.0
+  },
+  "hold_heavy_steps": {
+   "n": 11,
+   "mean": 12.0,
+   "median": 10.0,
+   "min": 1.0,
+   "max": 34.0
+  },
+  "hold_payoff_steps": {
+   "n": 11,
+   "mean": 3.3636,
+   "median": 2.0,
+   "min": 1.0,
+   "max": 13.0
+  },
+  "cross_steps": {
+   "n": 11,
+   "mean": 3.0,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 14.0
+  },
+  "total_cost": {
+   "n": 11,
+   "mean": 0.2153,
+   "median": 0.1637,
+   "min": 0.053,
+   "max": 0.4553
+  },
+  "heavy_side_won": {
+   "n": 7,
+   "mean": 0.1429,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 1.0
+  },
+  "n_windows": 11,
+  "single_leg_only": 0,
+  "windows": [
+   "1510z",
+   "1520z",
+   "1530z",
+   "1535z",
+   "1540z",
+   "1555z",
+   "1600z",
+   "1610z",
+   "1635z",
+   "1645z",
+   "1655z"
+  ]
+ },
+ "NOT_WINWIN_END": {
+  "settled_net_usd": {
+   "n": 13,
+   "mean": -0.0101,
+   "median": -0.0104,
+   "min": -0.0468,
+   "max": 0.0477
+  },
+  "maker_fills": {
+   "n": 13,
+   "mean": 5.0,
+   "median": 3.0,
+   "min": 1.0,
+   "max": 15.0
+  },
+  "taker_fills": {
+   "n": 13,
+   "mean": 0.3846,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 2.0
+  },
+  "first_fill_t_s": {
+   "n": 13,
+   "mean": 43.1615,
+   "median": 25.4,
+   "min": 6.2,
+   "max": 254.0
+  },
+  "first_fill_price": {
+   "n": 13,
+   "mean": 0.4946,
+   "median": 0.47,
+   "min": 0.21,
+   "max": 0.97
+  },
+  "first_leg_won": {
+   "n": 13,
+   "mean": 0.4615,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 1.0
+  },
+  "secs_single_sided": {
+   "n": 8,
+   "mean": 5.0625,
+   "median": 4.55,
+   "min": 0.3,
+   "max": 14.0
+  },
+  "max_imbalance_qty": {
+   "n": 13,
+   "mean": 0.0962,
+   "median": 0.09,
+   "min": 0.07,
+   "max": 0.26
+  },
+  "end_imbalance_qty": {
+   "n": 13,
+   "mean": 0.08,
+   "median": 0.07,
+   "min": 0.02,
+   "max": 0.26
+  },
+  "matched_qty": {
+   "n": 13,
+   "mean": 0.1023,
+   "median": 0.07,
+   "min": 0.0,
+   "max": 0.32
+  },
+  "pair_cost_avg": {
+   "n": 8,
+   "mean": 0.9486,
+   "median": 0.948,
+   "min": 0.9,
+   "max": 0.9866
+  },
+  "matched_profit": {
+   "n": 8,
+   "mean": 0.008,
+   "median": 0.0063,
+   "min": 0.0009,
+   "max": 0.0184
+  },
+  "floor_end": {
+   "n": 13,
+   "mean": -0.0216,
+   "median": -0.0136,
+   "min": -0.0468,
+   "max": -0.0021
+  },
+  "peak_floor": {
+   "n": 13,
+   "mean": -0.0111,
+   "median": 0.005,
+   "min": -0.0468,
+   "max": 0.0122
+  },
+  "fills_improved_floor": {
+   "n": 13,
+   "mean": 2.3846,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 8.0
+  },
+  "fills_lowered_floor": {
+   "n": 13,
+   "mean": 3.0,
+   "median": 2.0,
+   "min": 1.0,
+   "max": 7.0
+  },
+  "winwin_ever": {
+   "n": 13,
+   "mean": 0.6154,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 1.0
+  },
+  "winwin_end": {
+   "n": 13,
+   "mean": 0.0,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 0.0
+  },
+  "winwin_broken_count": {
+   "n": 13,
+   "mean": 2.0,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 6.0
+  },
+  "first_winwin_t_s": {
+   "n": 8,
+   "mean": 57.9875,
+   "median": 28.95,
+   "min": 10.0,
+   "max": 259.3
+  },
+  "first_leg_mid_move_30s": {
+   "n": 13,
+   "mean": -0.0585,
+   "median": -0.06,
+   "min": -0.275,
+   "max": 0.15
+  },
+  "first_leg_mid_worst_after": {
+   "n": 13,
+   "mean": -0.2946,
+   "median": -0.28,
+   "min": -0.63,
+   "max": 0.01
+  },
+  "yes_mid_range": {
+   "n": 13,
+   "mean": 0.5169,
+   "median": 0.52,
+   "min": 0.12,
+   "max": 0.83
+  },
+  "reversals_10c": {
+   "n": 13,
+   "mean": 3.0769,
+   "median": 2.0,
+   "min": 0.0,
+   "max": 11.0
+  },
+  "decision_gap_s": {
+   "n": 13,
+   "mean": 42.0,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 196.0
+  },
+  "hold_heavy_steps": {
+   "n": 13,
+   "mean": 21.9231,
+   "median": 28.0,
+   "min": 0.0,
+   "max": 42.0
+  },
+  "hold_payoff_steps": {
+   "n": 13,
+   "mean": 1.6923,
+   "median": 1.0,
+   "min": 0.0,
+   "max": 6.0
+  },
+  "cross_steps": {
+   "n": 13,
+   "mean": 0.6154,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 5.0
+  },
+  "total_cost": {
+   "n": 13,
+   "mean": 0.1239,
+   "median": 0.0804,
+   "min": 0.0252,
+   "max": 0.3298
+  },
+  "heavy_side_won": {
+   "n": 13,
+   "mean": 0.2308,
+   "median": 0.0,
+   "min": 0.0,
+   "max": 1.0
+  },
+  "n_windows": 13,
+  "single_leg_only": 5,
+  "windows": [
+   "1505z",
+   "1515z",
+   "1525z",
+   "1545z",
+   "1550z",
+   "1605z",
+   "1615z",
+   "1620z",
+   "1625z",
+   "1630z",
+   "1640z",
+   "1650z",
+   "1700z"
+  ]
+ }
+}

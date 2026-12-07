@@ -1133,6 +1133,203 @@ def action_eval_on() -> bool:
     return (os.environ.get(ACTION_EVAL_ENV) or "").strip() == "SHADOW"
 
 
+FLOOR_PROTECT_ENV = "L5_BTC5M_FLOOR_PROTECT"
+FLOOR_PROTECT_ALLOWANCE_ENV = "L5_BTC5M_FLOOR_PROTECT_ALLOWANCE_USD"
+
+
+def floor_protect_on() -> bool:
+    """`Params.straddle_floor_protect`: on only for the exact spelling
+    "YES"; unset or anything else is off."""
+    return (os.environ.get(FLOOR_PROTECT_ENV) or "").strip() == "YES"
+
+
+def floor_protect_allowance_usd() -> Decimal:
+    """`Params.straddle_floor_protect_allowance_usd`, accepted in
+    [0, 0.02]. Unset, unreadable or out of range is 0: the secured floor
+    may never be lowered (the strictest reading)."""
+    try:
+        v = D((os.environ.get(FLOOR_PROTECT_ALLOWANCE_ENV) or "0").strip())
+    except Exception:                                  # noqa: BLE001
+        return D("0")
+    if not v.is_finite() or v < 0 or v > C.FLOOR_PROTECT_ALLOWANCE_MAX:
+        return D("0")
+    return v
+
+
+STRANDED_COMPLETION_ENV = "L5_BTC5M_STRANDED_COMPLETION"
+STRANDED_COMPLETION_MODE_ENV = "L5_BTC5M_STRANDED_COMPLETION_MODE"
+STRANDED_COMPLETION_MAX_PAIR_ENV = \
+    "L5_BTC5M_STRANDED_COMPLETION_MAX_PAIR_COST"
+
+
+def stranded_completion_on() -> bool:
+    """`Params.straddle_stranded_completion`: exact "YES" only."""
+    return (os.environ.get(STRANDED_COMPLETION_ENV) or "").strip() == "YES"
+
+
+def stranded_completion_mode() -> str:
+    """LOSS_BOUND only for that exact spelling; anything else, unset
+    included, is FLOOR_NONNEG (the stricter mode)."""
+    raw = (os.environ.get(STRANDED_COMPLETION_MODE_ENV) or "").strip()
+    return "LOSS_BOUND" if raw == "LOSS_BOUND" else "FLOOR_NONNEG"
+
+
+def stranded_completion_max_pair_cost() -> Decimal:
+    """All-in pair-cost bound of a stranded completion. Unset is 0.96 (the
+    existing maximum completed pair cost). A value in (0.50, 0.96] is
+    taken; set but unreadable or out of range is 0.90, the ordinary
+    completion target (never looser because a value was mistyped)."""
+    raw = (os.environ.get(STRANDED_COMPLETION_MAX_PAIR_ENV) or "").strip()
+    if not raw:
+        return C.STRANDED_PAIR_COST_CEILING
+    v = _dec(raw)
+    if v is None or not (D("0.50") < v <= C.STRANDED_PAIR_COST_CEILING):
+        return COMPLETION_PAIR_COST_MAX
+    return v
+
+
+def stranded_completion_fault(order: Mapping[str, Any],
+                              inv: Mapping[str, Any],
+                              basis_px: Optional[Decimal],
+                              in_flight_same_side_qty: Decimal,
+                              fee_coef: Decimal) -> Optional[str]:
+    """Why this STRANDED completion may not be sent, or None. Judged on
+    the executor's OWN ledger at the order's limit, in ADDITION to
+    `completion_taker_fault`, which still runs unchanged afterwards:
+    the switch is on; the quantity is within the held deficit net of
+    what is still in flight on that side; the dearest-lot pair cost with
+    the quantity-dependent fee is within the bound; and the worst
+    settlement outcome is strictly better after than before (and >= 0 in
+    mode FLOOR_NONNEG)."""
+    if not stranded_completion_on():
+        return "STRANDED_COMPLETION_DISABLED"
+    side = order.get("side")
+    if side not in C.SIDES:
+        return "SIDE_UNREADABLE"
+    qty, px = _dec(order.get("qty")), _dec(order.get("price"))
+    if qty is None or qty <= 0 or px is None or not (ZERO < px < D("1")):
+        return "ORDER_UNREADABLE"
+    try:
+        q = {s_: _dec((inv.get(s_) or {}).get("qty")) for s_ in C.SIDES}
+        c = {s_: _dec((inv.get(s_) or {}).get("cost")) for s_ in C.SIDES}
+    except AttributeError:
+        return "INVENTORY_UNREADABLE"
+    if None in q.values() or None in c.values():
+        return "INVENTORY_UNREADABLE"
+    other = C.DOWN if side == C.UP else C.UP
+    fl = _dec(in_flight_same_side_qty)
+    if fl is None or fl < 0:
+        return "RESTING_UNREADABLE"
+    if qty > q[other] - q[side] - fl:
+        return "STRANDED_EXCEEDS_DEFICIT"
+    if basis_px is None or basis_px <= ZERO:
+        return "COST_BASIS_UNKNOWN"
+    fee = C.taker_fee_usd(_dec(fee_coef) or ZERO, px, qty)
+    if basis_px + px + fee / qty > stranded_completion_max_pair_cost():
+        return "STRANDED_PAIR_ABOVE_BOUND"
+    tot = c[C.UP] + c[C.DOWN]
+    before = min(q[C.UP], q[C.DOWN]) - tot
+    q2 = dict(q)
+    q2[side] += qty
+    after = min(q2[C.UP], q2[C.DOWN]) - tot - px * qty - fee
+    if not after > before:
+        return "STRANDED_DOES_NOT_IMPROVE_FLOOR"
+    if stranded_completion_mode() == "FLOOR_NONNEG" and after < ZERO:
+        return "STRANDED_FLOOR_NEGATIVE"
+    return None
+
+
+def _submit_pause_state() -> str:
+    """UNSET / PAUSED / RUNNING, read as `l5_live_authorization` reads
+    L5_SUBMIT_PAUSE. The raw value is never printed."""
+    raw = (os.environ.get("L5_SUBMIT_PAUSE") or "").strip()
+    if not raw:
+        return "UNSET"
+    return "RUNNING" if raw.lower() in ("0", "false", "no", "off") \
+        else "PAUSED"
+
+
+def optin_state() -> Dict[str, Any]:
+    """REPORTING ONLY: the resolved state of every opt-in that is not in
+    `L5_BTC5M_EFFECTIVE_CONFIG`, and the per-order taker cap, so that
+    "is this the Friday configuration?" is answerable from the boot log.
+    `friday_identical` is True only when every one of them holds its
+    Friday value. No credential is read and nothing is changed."""
+    rec_raw = (os.environ.get(STRADDLE_RECOVERY_MODE_ENV) or "").strip()
+    lock_raw = (os.environ.get(STRADDLE_TRAJECTORY_LOCK_PRESERVE_ENV)
+                or "").strip()
+    tol = straddle_no_avg_down_tol()
+    cut = straddle_extend_cutoff_s()
+    depth = straddle_completion_max_depth_ticks()
+    out: Dict[str, Any] = {
+        "recovery_mode": straddle_recovery_mode(),
+        "recovery_mode_raw_set": bool(rec_raw),
+        "recovery_taker": recovery_taker_allowed(),
+        "recovery_pair_cap_exempt": (os.environ.get(
+            RECOVERY_PAIR_CAP_EXEMPT_ENV) or "").strip() == "YES",
+        "no_avg_down_tol": None if tol is None else str(tol),
+        "no_avg_down_arm": (os.environ.get(STRADDLE_NO_AVG_DOWN_ARM_ENV)
+                            or "").strip() or None,
+        "open_offset_ticks": straddle_open_offset_ticks(),
+        "open_offset_arm": (os.environ.get(STRADDLE_OPEN_OFFSET_ARM_ENV)
+                            or "").strip() or None,
+        "lock_preserve": ("YES" if lock_raw == "YES" else
+                          "ALTERNATE" if lock_raw == "ALTERNATE"
+                          else "OFF"),
+        "lock_min_usd": str(straddle_trajectory_lock_min_usd()),
+        "late_extend_cutoff_s": cut,
+        "completion_max_depth_ticks": depth,
+        "action_eval": action_eval_on(),
+        "floor_protect": floor_protect_on(),
+        "floor_protect_allowance_usd": str(floor_protect_allowance_usd()),
+        "stranded_completion": stranded_completion_on(),
+        "stranded_completion_mode": stranded_completion_mode(),
+        "stranded_completion_max_pair_cost":
+            str(stranded_completion_max_pair_cost()),
+        "taker_completion": taker_completion_allowed(),
+        "taker_completion_max_usd": str(taker_completion_max_usd()),
+        "taker_min_margin": str(taker_min_margin()),
+        "taker_slippage_ticks": taker_slippage_ticks(),
+        "taker_fee_coef_floor": (None if taker_fee_coef_floor() is None
+                                 else str(taker_fee_coef_floor())),
+        "payoff_sizing": straddle_payoff_sizing(),
+        "unified_sizing": straddle_unified_sizing(),
+        "trajectory_dip_usd": str(straddle_trajectory_dip_usd()),
+        "stop_adding_below_cost": straddle_stop_adding_below_cost(),
+        #: PAUSE STATES. The pause switch pauses on ANY set value other
+        #: than 0/false/no/off; only whether it pauses is printed.
+        "submit_pause": _submit_pause_state(),
+        "operator_halt_set": bool((os.environ.get(HALT_ENV) or "").strip()),
+        "shadow_only": shadow_only_engaged(),
+        "straddle_rungs": [str(r) for r in straddle_rungs()],
+        "late_favorite_window_s": str(late_favorite_window_s()),
+        "late_favorite_clip_usd": str(late_favorite_clip_usd()),
+        "late_favorite_min_edge_per_share":
+            str(late_favorite_min_edge_per_share()),
+        "late_favorite_fee_per_share": str(late_favorite_fee_per_share()),
+        "late_favorite_vars_set": sorted(
+            k for k in os.environ if k.startswith("L5_LATE_FAVORITE")
+            and (os.environ.get(k) or "").strip()),
+    }
+    out["friday_identical"] = bool(
+        out["recovery_mode"] == C.RECOVERY_OFF
+        and not out["recovery_taker"]
+        and not out["recovery_pair_cap_exempt"]
+        and tol is None and out["open_offset_ticks"] == 0
+        and out["lock_preserve"] == "OFF" and cut is None
+        and depth is None and not out["action_eval"]
+        and not out["floor_protect"] and not out["stranded_completion"]
+        and out["taker_completion"] is True
+        and taker_completion_max_usd() == D("0.10")
+        and taker_min_margin() == D("0.01")
+        and out["taker_slippage_ticks"] == 1
+        and taker_fee_coef_floor() == D("0.11")
+        and out["payoff_sizing"] and out["unified_sizing"]
+        and straddle_trajectory_dip_usd() == D("0.02")
+        and out["stop_adding_below_cost"])
+    return out
+
+
 def _slug_window_index(market: Any) -> Optional[int]:
     """5-minute window index since 00:00Z from a slug ending in
     `-YYYY-MM-DD-HHMMz`, or None. Plain string checks: this module's
@@ -3438,6 +3635,18 @@ class Btc5mExecutor:
             #: our own working quantity on the COMPLETING side
             working = sum((o["qty"] for o in self._resting(market, now)
                            if o.get("side") == order.get("side")), ZERO)
+            if order.get("completion_kind") == C.STRANDED_KIND:
+                #: THE OPT-IN STRANDED COMPLETION: its own switch and its
+                #: own checks FIRST; `completion_taker_fault` below still
+                #: applies in full and is not relaxed for it.
+                _sf = stranded_completion_fault(
+                    order, inv, basis,
+                    sum((o["qty"] for o in self._resting(market, now)
+                         if o.get("side") == order.get("side")), ZERO),
+                    max(self.params.taker_fee_coef,
+                        taker_fee_coef_floor() or ZERO))
+                if _sf:
+                    return refuse(_sf)
             tf = completion_taker_fault(order, held_qty, basis, working)
             if tf:
                 return refuse(tf)
@@ -3790,6 +3999,25 @@ class Btc5mExecutor:
 
     # ---------------------------------------------------------------- step
 
+    def _floor_peak_usd(self, market: str,
+                        inv: Mapping[str, Any]) -> Optional[Decimal]:
+        """The highest worst-case settlement outcome this process has seen
+        for `market` at a decision step (floor protection only). In memory:
+        after a restart it starts again from the current floor, which is
+        the same reading as an allowance of zero from there."""
+        try:
+            q = {s_: D(str((inv.get(s_) or {}).get("qty", "0")))
+                 for s_ in C.SIDES}
+            c = sum((D(str((inv.get(s_) or {}).get("cost", "0")))
+                     for s_ in C.SIDES), ZERO)
+        except Exception:                                  # noqa: BLE001
+            return None
+        cur = min(q[C.UP], q[C.DOWN]) - c
+        peaks = self.__dict__.setdefault("_floor_peaks", {})
+        if market not in peaks or cur > peaks[market]:
+            peaks[market] = cur
+        return peaks[market]
+
     def effective_params(self, ceiling_usd: Any = None) -> "C.Params":
         """The controller's parameters with the ceiling that actually binds.
 
@@ -3963,6 +4191,18 @@ class Btc5mExecutor:
                         straddle_recovery_mode=straddle_recovery_mode(),
                         straddle_recovery_pair_cap_exempt=(
                             recovery_pair_cap_exempt()),
+                        straddle_floor_protect=floor_protect_on(),
+                        straddle_floor_protect_allowance_usd=(
+                            floor_protect_allowance_usd()),
+                        straddle_stranded_completion=(
+                            stranded_completion_on()),
+                        straddle_stranded_mode=stranded_completion_mode(),
+                        straddle_stranded_max_pair_cost=(
+                            stranded_completion_max_pair_cost()),
+                        #: the EXISTING per-order taker completion cap
+                        straddle_stranded_max_usd=(
+                            taker_completion_max_usd()),
+                        straddle_stranded_depth_haircut=TAKER_DEPTH_HAIRCUT,
                         straddle_entry_bid_min=straddle_entry_bid_band(
                             (self.params.straddle_entry_bid_min,
                              self.params.straddle_entry_bid_max))[0],
@@ -4291,7 +4531,10 @@ class Btc5mExecutor:
                 last_fill_px=(
                     self.last_fill_px(market)
                     if _params.straddle_no_avg_down_tol is not None
-                    else None))
+                    else None),
+                **({"floor_peak_usd": self._floor_peak_usd(market,
+                                                           _inv_now)}
+                   if _params.straddle_floor_protect is True else {}))
         except Exception as exc:                               # noqa: BLE001
             report["action"], report["why"] = "CONTROLLER_ERROR", type(exc).__name__
             return done()
@@ -4314,6 +4557,12 @@ class Btc5mExecutor:
         if isinstance(_se, Mapping) and "recovery" in _se:
             #: present only when the opt-in recovery is on
             report["recovery_eval"] = _se.get("recovery")
+        if isinstance(_se, Mapping) and "floor_protect" in _se:
+            #: present only while floor protection is on
+            report["floor_protect"] = _se.get("floor_protect")
+        if isinstance(_se, Mapping) and "stranded_completion" in _se:
+            #: present only while the stranded completion is on
+            report["stranded_completion"] = _se.get("stranded_completion")
         if isinstance(_se, Mapping) and ("payoff_sizing" in _se
                                          or "side_refusals" in _se):
             report["sizing_eval"] = {

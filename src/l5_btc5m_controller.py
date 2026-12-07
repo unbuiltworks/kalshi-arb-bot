@@ -40,7 +40,7 @@ from __future__ import annotations
 import math
 import os
 from dataclasses import dataclass, replace as _dc_replace
-from decimal import ROUND_FLOOR, Decimal, InvalidOperation
+from decimal import ROUND_FLOOR, ROUND_HALF_EVEN, Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional
 
 D = Decimal
@@ -856,6 +856,36 @@ class Params:
     action_eval: bool = False
     #: the value model for action_eval (None: AV.DEFAULT_MODEL)
     action_eval_model: Optional[Dict[str, Any]] = None
+    #: SECURED-FLOOR PROTECTION (2026-12-07). DEFAULT OFF: False leaves
+    #: every decision and the report byte-identical. True: once the held
+    #: position's worst settlement outcome (payout minus all-in cost, both
+    #: outcomes) is > 0, no BUY may be placed or left resting unless that
+    #: outcome stays >= max(0, secured floor - allowance) at EVERY fill
+    #: combination of everything that can still fill. See `floor_protect`.
+    #: It only ever removes, trims or cancels orders.
+    straddle_floor_protect: bool = False
+    #: dollars the secured floor may be lowered by (0 = never). Read only
+    #: when floor protection is on.
+    straddle_floor_protect_allowance_usd: Decimal = D("0")
+    #: FEE-AWARE STRANDED-SIDE COMPLETION (2026-12-07). DEFAULT OFF: False
+    #: leaves every decision and the report byte-identical. True: when the
+    #: ordinary completion did not cross this step, a taker BUY of the
+    #: LIGHTER side is planned only if, at a limit capped by the pair-cost
+    #: bound below and with the quantity-dependent taker fee charged, it
+    #: strictly raises the worst settlement outcome (and, in mode
+    #: FLOOR_NONNEG, leaves it >= 0). See `stranded_completion_plan`. It
+    #: needs the same crossing grants as the ordinary completion cross.
+    straddle_stranded_completion: bool = False
+    #: FLOOR_NONNEG (default, stricter) or LOSS_BOUND
+    straddle_stranded_mode: str = "FLOOR_NONNEG"
+    #: all-in pair cost bound (held average + limit + fee per share). The
+    #: smaller of this and `straddle_max_completed_pair_cost` binds.
+    straddle_stranded_max_pair_cost: Decimal = D("0.96")
+    #: notional one stranded completion may spend. 0 refuses. Set by the
+    #: executor from the EXISTING per-order taker completion cap.
+    straddle_stranded_max_usd: Decimal = D("0")
+    #: how much of displayed depth is believed (the adapter's own haircut)
+    straddle_stranded_depth_haircut: Decimal = D("0.25")
     #: ACCUMULATE only: ticks below the favorite's bid an entry rests at.
     #: 0 joins the bid, which is where a maker buy has queue priority and
     #: the smallest gap to the price the band speaks about.
@@ -2489,10 +2519,559 @@ def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
                 drop_side=hs)
 
 
+# ------------------------------------------- secured-floor protection
+
+#: the most orders the floor check enumerates (2**10 fill combinations)
+FLOOR_PROTECT_MAX_ORDERS = 10
+#: the allowance may never exceed the Friday trajectory dip
+FLOOR_PROTECT_ALLOWANCE_MAX = D("0.02")
+STRANDED_KIND = "STRANDED_FEE_AWARE"
+STRANDED_MODES = ("FLOOR_NONNEG", "LOSS_BOUND")
+#: no stranded completion may be admitted above this pair cost, whatever
+#: the parameters say
+STRANDED_PAIR_COST_CEILING = D("0.96")
+
+
+def taker_fee_usd(coef, price, qty):
+    """What a taker fill of `qty` at `price` is charged, for a gate.
+
+    The venue accrues coef*qty*p*(1-p) and reports it rounded to the cent
+    (half-even). A gate charges the LARGER of the unrounded accrual and
+    the rounded figure, so rounding can never make an order look cheaper
+    than either reading. Quantity-dependent because of that rounding."""
+    raw = coef * qty * price * (ONE - price)
+    if raw <= ZERO:
+        return ZERO
+    cents = raw.quantize(CENT, rounding=ROUND_HALF_EVEN)
+    return max(raw, cents)
+
+
+def _fp_fills(order, coef, step):
+    """Every (side, qty, all-in cost) one order can add. A maker buy pays
+    no fee, so its cost is linear in the filled quantity and the two ends
+    (nothing, everything) bound every partial fill. A crossing buy pays a
+    fee that is rounded per fill, which is not linear, so EVERY quantity on
+    the venue grid is listed, each at the limit (the dearest it can fill)."""
+    side, px, qty = order["side"], order["price"], order["qty"]
+    if order.get("post_only") is False:
+        out, x = [(side, ZERO, ZERO)], step
+        while x <= qty:
+            out.append((side, x, px * x + taker_fee_usd(coef, px, x)))
+            x += step
+        if (qty / step) != (qty / step).to_integral_value():
+            out.append((side, qty, px * qty + taker_fee_usd(coef, px, qty)))
+        return out
+    return [(side, ZERO, ZERO), (side, qty, px * qty)]
+
+
+def _fp_floor(inv, fills):
+    """Worst settlement outcome of `inv` plus (side, qty, cost) fills."""
+    q = {UP: inv[UP][0], DOWN: inv[DOWN][0]}
+    c = inv[UP][1] + inv[DOWN][1]
+    for s_, q_, c_ in fills:
+        q[s_] += q_
+        c += c_
+    return min(q[UP], q[DOWN]) - c
+
+
+def _fp_combos(orders, coef, step):
+    """Every fill combination of `orders`, as lists of fills."""
+    out = [[]]
+    for o in orders:
+        opts = _fp_fills(o, coef, step)
+        out = [c + [f] for c in out for f in opts]
+    return out
+
+
+def _fp_admissible(inv, kept, order, level, coef, step):
+    """May `order` join `kept`? Only if, at EVERY fill combination S of
+    `kept` and every fill of `order`, the worst outcome is at least
+    min(level, worst outcome of S alone): it never takes a combination
+    below the protected level, and never deepens one that orders we can no
+    longer withdraw had already taken below it."""
+    mine = [f for f in _fp_fills(order, coef, step) if f[1] > ZERO]
+    for combo in _fp_combos(kept, coef, step):
+        base = _fp_floor(inv, combo)
+        need = min(level, base)
+        for f in mine:
+            if _fp_floor(inv, combo + [f]) < need:
+                return False
+    return True
+
+
+def floor_protect(inv, rest, pend, want, params, peak=None):
+    """SECURED-FLOOR PROTECTION (see `Params.straddle_floor_protect`).
+
+    `inv` carries all-in cost (the executor adds fees paid to it), so the
+    worst outcome min(q_up, q_down) - cost is the worst-case settled net.
+    Active only while that is > 0 with inventory held. The protected level
+    is max(0, max(floor, peak) - allowance); `peak` is the highest floor
+    this window has shown, so an allowance can be spent once and never
+    re-spent to ratchet the floor down.
+
+    In flight (a cancel already sent, or sent by this step's plan) cannot
+    be withdrawn and can still fill: those orders are counted first and
+    are never blamed on a later order. Resting orders are then admitted
+    oldest first and cancelled when they fail; a cancelled one is in
+    flight from then on, so the pass restarts until nothing changes. New
+    buys are admitted last, trimmed on the quantity grid when a smaller
+    size passes (maker only), otherwise withheld.
+
+    FAIL CLOSED: past `FLOOR_PROTECT_MAX_ORDERS` nothing new is placed
+    and every resting order is cancelled.
+
+    Returns the report plus `_drop` (orders to remove), `_trim`
+    ((order, qty) pairs) and `cancelled` (resting ids)."""
+    up, dn = _ww_outcomes(inv, [])
+    f0 = min(up, dn)
+    held = inv[UP][0] > ZERO or inv[DOWN][0] > ZERO
+    out = {"on": True, "active": False, "secured_floor": str(f0),
+           "level": None, "allowance": None, "withheld": [], "trimmed": [],
+           "cancelled": [], "in_flight_risk": False, "_drop": [],
+           "_trim": []}
+    if not held:
+        return out
+    a = _dec(getattr(params, "straddle_floor_protect_allowance_usd", ZERO))
+    #: unreadable, negative or over the ceiling -> 0, the strictest reading
+    if a is None or not a.is_finite() or a < ZERO \
+            or a > FLOOR_PROTECT_ALLOWANCE_MAX:
+        a = ZERO
+    #: A CROSSING BUY IS SIZED AGAINST EVERYTHING OUTSTANDING. A resting
+    #: lighter-side maker can fill before the cross lands, so the cross may
+    #: not exceed the deficit NET of every lighter-side order of ours that
+    #: is not confirmed gone -- resting, unacknowledged, uncertain, or with
+    #: a cancel sent but unconfirmed -- and is never sent on the other side.
+    qu, qd = inv[UP][0], inv[DOWN][0]
+    _light = None if qu == qd else (UP if qu < qd else DOWN)
+    _out_light = sum((o["qty"] for o in list(rest) + list(pend)
+                      if o["side"] == _light), ZERO)
+    _tk, _tk_ok = [], []
+    for o in want:
+        if o.get("op", "PLACE") != "PLACE" or o.get("post_only") is not False \
+                or o.get("intent", "BUY") != "BUY":
+            continue
+        if o.get("side") != _light \
+                or o["qty"] > abs(qu - qd) - _out_light:
+            _tk.append(o)
+        else:
+            _tk_ok.append(o)
+    _tk_cancel = []
+    if _tk or _tk_ok:
+        #: with a cross wanted, no NEW lighter-side maker goes out beside
+        #: it; and a cross held back by our own working orders withdraws
+        #: them, so it can be sent once they are confirmed gone
+        _mk = [o for o in want if o.get("op", "PLACE") == "PLACE"
+               and o.get("post_only") is not False
+               and o.get("intent", "BUY") == "BUY"
+               and o.get("side") == _light]
+        if [o for o in _tk if o.get("side") == _light]:
+            _tk_cancel = [o["id"] for o in rest if o["side"] == _light
+                          and not o.get("cancel_pending")]
+        _tk = _tk + _mk
+        want = [o for o in want if not any(o is d for d in _tk)]
+    if f0 <= ZERO:
+        out = _fp_prospective(inv, rest, pend, want, params, a, out)
+        return _fp_taker_merge(out, _tk, _tk_cancel)
+    out = _fp_locked(inv, rest, pend, want, params, a, peak, f0, out)
+    return _fp_taker_merge(out, _tk, _tk_cancel)
+
+
+def _fp_taker_merge(out, tk, cancel):
+    if tk:
+        out["active"] = True
+        out["_drop"] = list(out.get("_drop", [])) + list(tk)
+        out["withheld"] = list(out.get("withheld", [])) + [
+            "%s@%s:%s:%s" % (o["side"], o["price"], o["qty"],
+                             "CROSS_NET_OF_OUTSTANDING"
+                             if o.get("post_only") is False
+                             else "NO_MAKER_BESIDE_A_CROSS") for o in tk]
+    for oid in cancel:
+        if oid not in out["cancelled"]:
+            out["cancelled"] = list(out["cancelled"]) + [oid]
+    return out
+
+
+def _fp_locked(inv, rest, pend, want, params, a, peak, f0, out):
+    """The lock exists (worst outcome > 0): see `floor_protect`."""
+    ref = f0
+    pk = _dec(peak) if peak is not None else None
+    if pk is not None and pk.is_finite() and pk > ref:
+        ref = pk
+    level = max(ZERO, ref - a)
+    out.update(active=True, level=str(level), allowance=str(a),
+               reference_floor=str(ref))
+    step = _dec(getattr(params, "qty_step", None)) or _dec(params.min_qty) \
+        or CENT
+    min_qty = _dec(params.min_qty) or step
+    coef = _dec(params.taker_fee_coef) or ZERO
+    cx = {o["id"] for o in want if o.get("op") == "CANCEL"}
+    flight = [o for o in pend] + [o for o in rest
+                                  if o.get("cancel_pending")
+                                  or o["id"] in cx]
+    live = sorted([o for o in rest if not o.get("cancel_pending")
+                   and o["id"] not in cx], key=lambda o: -o["age_s"])
+    new = [o for o in want if o.get("op", "PLACE") == "PLACE"
+           and o.get("intent", "BUY") == "BUY" and o.get("side") in SIDES]
+    if len(flight) + len(live) + len(new) > FLOOR_PROTECT_MAX_ORDERS:
+        out["why"] = "ORDER_COUNT_UNSUPPORTED"
+        out["cancelled"] = [o["id"] for o in live]
+        out["_drop"] = list(new)
+        out["withheld"] = ["%s@%s" % (o["side"], o["price"]) for o in new]
+        return out
+    if min(_fp_floor(inv, c) for c in _fp_combos(flight, coef, step)) \
+            < level:
+        out["in_flight_risk"] = True
+    cancelled = []
+    while True:
+        base = flight + cancelled
+        kept, again = list(base), False
+        for o in live:
+            if any(o is c for c in cancelled):
+                continue
+            if _fp_admissible(inv, kept, o, level, coef, step):
+                kept.append(o)
+            else:
+                cancelled.append(o)
+                again = True
+                break
+        if not again:
+            break
+    out["cancelled"] = [o["id"] for o in cancelled]
+    for o in new:
+        if _fp_admissible(inv, kept, o, level, coef, step):
+            kept.append(o)
+            continue
+        q = None
+        if o.get("post_only") is not False:
+            #: the admissible sizes of a maker buy are one interval from 0
+            #: (the worst outcome is a minimum of linear functions)
+            lo, hi = 0, int(_floor_to(o["qty"], step) / step)
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if _fp_admissible(inv, kept, dict(o, qty=step * mid),
+                                  level, coef, step):
+                    lo = mid
+                else:
+                    hi = mid - 1
+            if step * lo >= min_qty:
+                q = step * lo
+        if q is None:
+            out["_drop"].append(o)
+            out["withheld"].append("%s@%s:%s" % (o["side"], o["price"],
+                                                 o["qty"]))
+        else:
+            out["_trim"].append((o, q))
+            out["trimmed"].append("%s@%s:%s->%s" % (o["side"], o["price"],
+                                                    o["qty"], q))
+            kept.append(dict(o, qty=q))
+    return out
+
+
+def _fp_cost(o, coef):
+    """All-in cost of `o` filling completely at its limit."""
+    c = o["price"] * o["qty"]
+    if o.get("post_only") is False:
+        c += taker_fee_usd(coef, o["price"], o["qty"])
+    return c
+
+
+def _fp_lock_reachable(inv, orders, coef):
+    """Could fills of `orders` alone take the worst outcome above zero?
+    An UPPER BOUND on the best reachable outcome, so a doubt reads as
+    reachable: the lighter side is filled cheapest first up to balance,
+    then matched pairs cheapest first while a pair costs under 1."""
+    qu, qd = inv[UP][0], inv[DOWN][0]
+    g = min(qu, qd) - inv[UP][1] - inv[DOWN][1]
+    if g > ZERO:
+        return True
+    light = UP if qu < qd else DOWN
+    lots = {UP: [], DOWN: []}
+    for o in orders:
+        if o["qty"] > ZERO:
+            lots[o["side"]].append([_fp_cost(o, coef) / o["qty"], o["qty"]])
+    for k in lots:
+        lots[k].sort(key=lambda r: r[0])
+    need = abs(qu - qd)
+    for r in lots[light]:
+        x = min(r[1], need)
+        if x > ZERO:
+            g += x * (ONE - r[0])
+            r[1] -= x
+            need -= x
+        if g > ZERO:
+            return True
+    if need > ZERO:
+        return False
+    iu, idn = 0, 0
+    lu, ld = lots[UP], lots[DOWN]
+    while iu < len(lu) and idn < len(ld):
+        if lu[iu][1] <= ZERO:
+            iu += 1
+            continue
+        if ld[idn][1] <= ZERO:
+            idn += 1
+            continue
+        if lu[iu][0] + ld[idn][0] >= ONE:
+            break
+        x = min(lu[iu][1], ld[idn][1])
+        g += x * (ONE - lu[iu][0] - ld[idn][0])
+        lu[iu][1] -= x
+        ld[idn][1] -= x
+        if g > ZERO:
+            return True
+    return False
+
+
+def _fp_worst_drop(inv, orders, coef):
+    """An UPPER BOUND on how far fills of `orders` can take the worst
+    outcome back down from any point they reached: every share bought on
+    the heavier (or an even) side, and every share of the lighter side
+    past the present deficit, priced at that side's dearest order."""
+    qu, qd = inv[UP][0], inv[DOWN][0]
+    deficit = abs(qu - qd)
+    light = None if qu == qd else (UP if qu < qd else DOWN)
+    drop = ZERO
+    lq, lmax = ZERO, ZERO
+    for o in orders:
+        if o["qty"] <= ZERO:
+            continue
+        if o["side"] == light:
+            lq += o["qty"]
+            lmax = max(lmax, _fp_cost(o, coef) / o["qty"])
+        else:
+            drop += _fp_cost(o, coef)
+    if lq > deficit:
+        drop += (lq - deficit) * lmax
+    return drop
+
+
+def _fp_prospective(inv, rest, pend, want, params, a, out):
+    """BEFORE THE LOCK EXISTS. Inventory reaches a decision a full step
+    late, so a fill that creates the lock is not seen when it happens and
+    every order outstanding then can still fill. The guard therefore runs
+    ahead of the lock: while the outstanding orders could between them
+    take the worst outcome above zero, nothing may be outstanding that
+    could bring it back down by more than the allowance -- no buy on the
+    heavier side, and no lighter-side quantity past the deficit, counting
+    every order in flight, unacknowledged or with an unconfirmed cancel as
+    still fillable. Lighter-side orders are admitted first, so a completion
+    is preferred to an extension. Both bounds err towards refusing."""
+    step = _dec(getattr(params, "qty_step", None)) or _dec(params.min_qty) \
+        or CENT
+    min_qty = _dec(params.min_qty) or step
+    coef = _dec(params.taker_fee_coef) or ZERO
+    cx = {o["id"] for o in want if o.get("op") == "CANCEL"}
+    flight = [o for o in pend] + [o for o in rest
+                                  if o.get("cancel_pending")
+                                  or o["id"] in cx]
+    live = [o for o in rest if not o.get("cancel_pending")
+            and o["id"] not in cx]
+    new = [o for o in want if o.get("op", "PLACE") == "PLACE"
+           and o.get("intent", "BUY") == "BUY" and o.get("side") in SIDES]
+    if not _fp_lock_reachable(inv, flight + live + new, coef):
+        return out
+    qu, qd = inv[UP][0], inv[DOWN][0]
+    light = None if qu == qd else (UP if qu < qd else DOWN)
+    out.update(active=True, prospective=True, level="0", allowance=str(a))
+    if len(flight) + len(live) + len(new) > FLOOR_PROTECT_MAX_ORDERS:
+        out["why"] = "ORDER_COUNT_UNSUPPORTED"
+        out["cancelled"] = [o["id"] for o in live]
+        out["_drop"] = list(new)
+        out["withheld"] = ["%s@%s" % (o["side"], o["price"]) for o in new]
+        return out
+
+    def ok(kept, o):
+        both = kept + [o]
+        return (not _fp_lock_reachable(inv, both, coef)
+                or _fp_worst_drop(inv, both, coef) <= a)
+
+    if _fp_lock_reachable(inv, flight, coef) \
+            and _fp_worst_drop(inv, flight, coef) > a:
+        out["in_flight_risk"] = True
+    kept = list(flight)
+    order = lambda o: (0 if o["side"] == light else 1)         # noqa: E731
+    queue = sorted([(o, False) for o in live],
+                   key=lambda r: (order(r[0]), -r[0]["age_s"])) \
+        + sorted([(o, True) for o in new], key=lambda r: order(r[0]))
+    #: lighter side first across BOTH resting and new orders
+    queue.sort(key=lambda r: order(r[0]))
+    for o, is_new in queue:
+        if ok(kept, o):
+            kept.append(o)
+            continue
+        if not is_new:
+            out["cancelled"].append(o["id"])
+            #: a cancel is not a withdrawal until confirmed: still fillable
+            kept.append(o)
+            out["in_flight_risk"] = True
+            continue
+        q = None
+        if o.get("post_only") is not False:
+            lo, hi = 0, int(_floor_to(o["qty"], step) / step)
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if ok(kept, dict(o, qty=step * mid)):
+                    lo = mid
+                else:
+                    hi = mid - 1
+            if step * lo >= min_qty:
+                q = step * lo
+        if q is None:
+            out["_drop"].append(o)
+            out["withheld"].append("%s@%s:%s" % (o["side"], o["price"],
+                                                 o["qty"]))
+        else:
+            out["_trim"].append((o, q))
+            out["trimmed"].append("%s@%s:%s->%s" % (o["side"], o["price"],
+                                                    o["qty"], q))
+            kept.append(dict(o, qty=q))
+    return out
+
+
+# ------------------------------------- fee-aware stranded completion
+
+def stranded_max_price(basis, qty, coef, max_pair, tick):
+    """The dearest grid price at which `qty` of the lighter side can be
+    bought so that basis + price + fee per share <= max_pair, or None.
+    The all-in cost per share rises with the price (coef < 1), so the
+    bound is found by stepping down from the arithmetic ceiling."""
+    if qty <= ZERO:
+        return None
+    p = _floor_to(max_pair - basis, tick)
+    while p >= PRICE_MIN:
+        if basis + p + taker_fee_usd(coef, p, qty) / qty <= max_pair:
+            return p
+        p -= tick
+    return None
+
+
+def stranded_completion_plan(*, inv, rest, pend, bid, ask, book, t, params,
+                             tick, min_qty, room, side_cap, wl_cap):
+    """FEE-AWARE STRANDED-SIDE COMPLETION: the one taker BUY of the lighter
+    side this step may add, or the reason there is none.
+
+    Every bound is an existing one and none is raised:
+      * the same crossing grants as the ordinary completion cross;
+      * no new order at or after `no_new_entry_after_s`;
+      * quantity <= the unmatched deficit net of our own orders on that
+        side whose cancel is in flight, on the venue quantity grid; our
+        working orders on that side are cancelled FIRST and the cross
+        waits for them to clear, so one deficit is never bought twice;
+      * displayed depth at the offer, haircut;
+      * notional at the limit <= the per-order taker completion cap, the
+        side cap and the exposure room;
+      * limit = min(offer + slippage ticks, the dearest price whose all-in
+        pair cost -- held average + price + quantity-dependent fee per
+        share -- is <= min(straddle_stranded_max_pair_cost,
+        straddle_max_completed_pair_cost, 0.96)), and never below the
+        offer: if the offer is dearer than that there is no order;
+      * the worst settlement outcome after the fill at the limit, fee
+        included, STRICTLY above the one before; in mode FLOOR_NONNEG
+        also >= 0; and the worst-case loss inside the window loss cap.
+    Returns {"order": dict|None, "cancel": [ids], "why", ...}."""
+    out = {"on": True, "order": None, "cancel": [], "why": None}
+
+    def no(why, **kw):
+        out.update(why=why, **kw)
+        return out
+
+    if not params.completion_cross_enabled or not (
+            params.taker_allowed or params.taker_completion_only):
+        return no("TAKER_NOT_GRANTED")
+    mode = params.straddle_stranded_mode
+    if mode not in STRANDED_MODES:
+        return no("MODE_UNREADABLE")
+    if t >= params.no_new_entry_after_s:
+        return no("ENTRY_WINDOW_CLOSED")
+    qu, qd = inv[UP][0], inv[DOWN][0]
+    if qu == qd:
+        return no("NOTHING_UNMATCHED")
+    heavy = UP if qu > qd else DOWN
+    light = _other(heavy)
+    deficit = inv[heavy][0] - inv[light][0]
+    basis = inv[heavy][1] / inv[heavy][0]
+    flight = sum((o["qty"] for o in list(pend) + [
+        o for o in rest if o.get("cancel_pending")]
+        if o["side"] == light), ZERO)
+    working = [o for o in rest if o["side"] == light
+               and not o.get("cancel_pending")]
+    out.update(side=light, deficit=str(deficit), held_avg=str(basis))
+    a = ask if light == UP else ONE - bid
+    shown = _dec((book or {}).get("ask_shares" if light == UP
+                                  else "bid_shares"))
+    if a is None or not (ZERO < a < ONE):
+        return no("NO_OFFER")
+    out["ask"] = str(a)
+    if shown is None or shown <= ZERO:
+        return no("DEPTH_UNKNOWN")
+    hc = _dec(params.straddle_stranded_depth_haircut)
+    if hc is None or not (ZERO < hc <= ONE):
+        return no("PARAMS_UNREADABLE")
+    cap = _dec(params.straddle_stranded_max_usd) or ZERO
+    if cap <= ZERO:
+        return no("TAKER_NOTIONAL_UNSET")
+    mp = _dec(params.straddle_stranded_max_pair_cost)
+    if mp is None or not (HALF < mp < ONE):
+        return no("PARAMS_UNREADABLE")
+    mp = min(mp, STRANDED_PAIR_COST_CEILING)
+    mc = _dec(params.straddle_max_completed_pair_cost)
+    if mc is not None and mc > ZERO:
+        mp = min(mp, mc)
+    coef = _dec(params.taker_fee_coef) or ZERO
+    step = _dec(getattr(params, "qty_step", None)) or min_qty
+    slip = max(0, int(params.completion_cross_slippage_ticks or 0))
+    up0, dn0 = _ww_outcomes(inv, [])
+    before = min(up0, dn0)
+    out["floor_before"] = str(before)
+    sc = _dec(side_cap) or ZERO
+    committed = _side_committed_usd(light, inv, list(rest) + list(pend))
+    best = None
+    x = _floor_to(min(deficit - flight, shown * hc), step)
+    saw_price = False
+    while x >= min_qty:
+        mx = stranded_max_price(basis, x, coef, mp, tick)
+        if mx is not None and mx >= a:
+            saw_price = True
+            limit = min(_floor_to(a + slip * tick, tick), mx)
+            cost = limit * x
+            fee = taker_fee_usd(coef, limit, x)
+            ok = (PRICE_MIN <= limit <= PRICE_MAX and cost <= cap
+                  and cost <= room
+                  and (sc <= ZERO or committed + cost <= sc))
+            if ok:
+                q = {UP: qu, DOWN: qd}
+                q[light] += x
+                tot = inv[UP][1] + inv[DOWN][1] + cost + fee
+                after = min(q[UP], q[DOWN]) - tot
+                if after > before and (mode != "FLOOR_NONNEG"
+                                       or after >= ZERO) \
+                        and (wl_cap <= ZERO or -after <= wl_cap):
+                    if best is None or after > best[0]:
+                        best = (after, x, limit, fee, mx)
+        x -= step
+    if best is None:
+        return no("OFFER_ABOVE_MAX_PRICE" if not saw_price
+                  else "NO_QUANTITY_IMPROVES_FLOOR", max_pair_cost=str(mp))
+    after, x, limit, fee, mx = best
+    out.update(qty=str(x), limit=str(limit), max_price=str(mx),
+               fee_usd=str(fee), floor_after=str(after),
+               pair_cost_all_in=str(basis + limit + fee / x),
+               max_pair_cost=str(mp), mode=mode)
+    if working:
+        #: our own orders on this side are withdrawn first; the cross is
+        #: sent on a later step, once they are no longer in flight
+        out["cancel"] = [o["id"] for o in working]
+        return no("WAITING_FOR_OWN_ORDERS_TO_CLEAR")
+    order = _place(light, limit, x, "STRADDLE_COMPLETION", post_only=False)
+    order["completion_kind"] = STRANDED_KIND
+    out["order"] = order
+    return out
+
+
 def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
            p_up=None, p_source=None, p_age_s=None,
            loss_room_usd=None, recovery_history=None,
-           last_fill_px=None) -> Dict[str, Any]:
+           last_fill_px=None, floor_peak_usd=None) -> Dict[str, Any]:
     """One decision. See the module docstring; the steps are numbered below."""
     # 0. Off unless explicitly switched on.
     if not enabled():
@@ -3520,6 +4099,38 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
         #: new costume -- and a pair is worth more than this candidate
         #: anyway. So the straddle's plan is returned untouched and the
         #: reason is recorded.
+        #: ---------------- FEE-AWARE STRANDED COMPLETION (default off).
+        #: Only when the ordinary completion placed no crossing order this
+        #: step. It adds at most one bounded taker BUY of the lighter side
+        #: (or the cancels that must clear first) and removes this step's
+        #: other PLACEs on that side, so one deficit is not bought twice.
+        _strand = None
+        if params.straddle_stranded_completion is True and not any(
+                o.get("op") == "PLACE" and o.get("post_only") is False
+                for o in want):
+            try:
+                _strand = stranded_completion_plan(
+                    inv=inv, rest=rest, pend=_pend, bid=bid, ask=ask,
+                    book=book, t=t, params=params, tick=tick,
+                    min_qty=min_qty, room=max(ZERO, room),
+                    side_cap=_dec(params.straddle_max_side_usd) or ZERO,
+                    wl_cap=_dec(params.straddle_max_window_loss_usd)
+                    or ZERO)
+            except Exception as _e:                        # noqa: BLE001
+                #: FAIL CLOSED: adds nothing, removes nothing
+                _strand = {"on": True, "order": None, "cancel": [],
+                           "why": "STRANDED_ERROR:%s" % type(_e).__name__}
+            if _strand.get("order") or _strand.get("cancel"):
+                for o in [o for o in want if o.get("op") == "PLACE"
+                          and o.get("side") == _strand.get("side")]:
+                    want.remove(o)
+                    room += o["price"] * o["qty"]
+                for oid in _strand["cancel"]:
+                    want.append({"op": "CANCEL", "id": oid})
+            if _strand.get("order"):
+                want.append(_strand["order"])
+                room -= _strand["order"]["price"] * _strand["order"]["qty"]
+                why_s = "STRADDLE_COMPLETING_CROSS_STRANDED"
         #: ---------------- UNIFIED LOCK PROTECTION, over ALL fill states.
         _lock = {"on": _unified}
         if _unified:
@@ -3728,6 +4339,9 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                 **({"completion_depth_cap": dict(_cdc)}
                    if _cdc.get("on") else {}),
                 **({"open_offset": dict(_oo_rep)} if _oo_k else {}),
+                **({"stranded_completion": {
+                    k: v for k, v in _strand.items() if k != "order"}}
+                   if _strand is not None else {}),
                 "position_economics": dict(_position),
                 "pacing": dict(_pacing),
                 "pair_completion": dict(_pair_plan),
@@ -3812,6 +4426,33 @@ def decide(*, book, t_in_window_s, inventory, resting, params=Params(),
                                 if k != "orders"}
             if _rp["action"].startswith("PLACE_"):
                 why_s = _rp["why"]
+        #: ---------------- SECURED-FLOOR PROTECTION (default off). LAST,
+        #: so it judges every order any pass above planned or left resting.
+        if params.straddle_floor_protect is True:
+            try:
+                _fp = floor_protect(inv, rest, _pend, want, params,
+                                    peak=floor_peak_usd)
+            except Exception as _e:                        # noqa: BLE001
+                #: FAIL CLOSED: nothing new is placed, every resting order
+                #: is cancelled
+                _fp = {"on": True, "active": None,
+                       "why": "FLOOR_PROTECT_ERROR:%s" % type(_e).__name__,
+                       "_drop": [o for o in want
+                                 if o.get("op", "PLACE") == "PLACE"],
+                       "_trim": [],
+                       "cancelled": [o["id"] for o in rest]}
+            _fp_drop = _fp.pop("_drop", [])
+            want = [o for o in want if not any(o is d for d in _fp_drop)]
+            for o, q in _fp.pop("_trim", []):
+                o["qty"] = q
+            _have = {o.get("id") for o in want if o.get("op") == "CANCEL"}
+            for oid in _fp.get("cancelled", []):
+                if oid not in _have:
+                    want.append({"op": "CANCEL", "id": oid})
+            ev_s["floor_protect"] = _fp
+            if _fp_drop and not [o for o in want
+                                 if o.get("op") == "PLACE"]:
+                why_s = "FLOOR_PROTECT_WITHHELD"
         #: LAST LINE OF DEFENCE for the straddle branch: a crossing order
         #: leaves only as a completion under a crossing grant.
         if any(o.get("op") == "PLACE"
