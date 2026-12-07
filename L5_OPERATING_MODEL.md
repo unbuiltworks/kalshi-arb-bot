@@ -1,13 +1,31 @@
 # L5 Operating Model — Durable Strategy Handoff
 
 **As of:** 2026-09-03  
-**Primary coordination:** GitHub issue #167  
+**Primary coordination:** GitHub issue #251 (earlier: #167)  
 **Trader:** Polymarket `l5zn1bwom8etsk`  
 **Purpose:** durable source of truth for the current L5 behavioral thesis, clone rules, promotion gates, and anti-drift constraints. This file is not a realized-P&L ledger and does not override source-accounted execution/audit artifacts.
 
 > If conversation context and this file disagree, re-establish current GitHub/AWS state first, then update this file from source-backed evidence. Do not silently revive superseded hypotheses.
 
+## 00. CANONICAL MISSION (OWNER, 2026-12-07, issue #251) — supersedes conflicting sections below
+
+Where this section and any later section disagree, this section governs. Later sections are kept as historical evidence and for their safety, accounting and preflight rules, which all remain in force.
+
+**Mission.** One reward-aware inventory accumulation controller (the "L5 hybrid"), measured by settled net profit plus confirmed rewards and rebates, less non-duplicated costs.
+
+* **Lanes.** Sports is primary (live sports, maker execution, liquidity rewards, continuous accumulation). Crypto and other markets only where an opportunity is verified. BTC5m is research and bounded validation only until new economic evidence.
+* **References, not gates.** Trader `l5zn1bwom8etsk`, RN1, Bonereaper and similar are behavioral references. They are not verified replicas, not verified profits, and not promotion prerequisites. The fidelity gate (`analysis/l5/l5_fidelity_gate.json`, `src/l5_fidelity_gate.py`) and action-by-action comparison are **research diagnostics only**.
+* **Win-Win decision engine.** Evaluate the full settlement payoff vector against all-in cost (fees, depth, partial fills, outstanding orders) before and after every trade. Asymmetric inventory is allowed; no forced pairing. Reaching Win-Win does not stop accumulation, but post-lock adds must respect the authorized risk and floor policy. No add may rely on a reward or rebate that is not credited.
+* **No proven accumulation rule.** None is established. Rejected or noise-level rules (freeze at first Win-Win, floor guard as a profit rule, opening-selection filters, Kalshi ladder structures) stay in the evidence index and are not rerun without materially new evidence.
+* **Evidence status.** Friday BTC5m campaign `btc5m-campaign-20261204-1505z`, +$0.0312 settled over 24 windows (matched +$0.2735, residual −$0.2423), is the execution baseline, not proof of profit. Offline replay failed parity with it and is latency-sensitive; replay arms are not promoted. A fully integrated profitable system is not yet demonstrated.
+* **Promotion.** Disarmed validation → bounded live probe approved by the owner for an exact SHA → repeated clean probes with settlement audit → controlled scaling. Promotion evidence is settled, source-accounted results on our own account.
+* **Authority.** No live trading, arming, money-capable deployment, taker activation or limit change without the owner's explicit approval. Watchdog, durable reconciliation, account ownership/reservation, exact cancel and all existing safety constraints are preserved.
+* **Handoff.** One writer per worktree; exact SHAs in every report; no repeated experiments without new evidence; no new strategy or broad research phase.
+* **Pointers.** Issue #251; `analysis/l5/btc5m/friday_reference/`; `analysis/l5/btc5m/friday_candidate/`; `analysis/l5/kalshi_ladder/` (some on their own branches).
+
 ## 0. Phase order and anti-drift rule (OWNER 5556232035, 2026-09-06)
+
+> **HISTORICAL — superseded 2026-12-07 by section 00.** The replicate-first phase order and the fidelity gate below are research-only and are no longer prerequisites for promotion. The per-decision logging of safety overrides remains good practice.
 
 **REPLICATE L5 → PROVE FIDELITY → RUN L5 → MEASURE REALIZED RESULTS → THEN OPTIMIZE PROFITABILITY.**
 
@@ -20,6 +38,8 @@
 * Every report starts with **L5 fidelity status → execution status → accounting status → only then P&L.**
 
 ## 1. Core objective
+
+> **HISTORICAL framing — see section 00.** The objective is now the hybrid controller; the replication pipeline below describes how the reference-trader research was done.
 
 Reverse-engineer L5's sequential decision process and reproduce it only where executable conditions support positive realized expectancy.
 
@@ -667,7 +687,7 @@ Initial restrictions:
 - no risk increase after a win;
 - account/residual must be source-confirmed clean before a new first leg.
 
-Promotion requires action-by-action behavioral similarity **and** clean executable/settled evidence, not aggregate shadow P&L alone.
+Promotion requires clean executable/settled evidence on our own account, not aggregate shadow P&L alone. Action-by-action behavioral similarity to a reference trader is a diagnostic, not a requirement (section 00, 2026-12-07).
 
 ## 10. Strict accounting lifecycle
 
@@ -813,7 +833,7 @@ settled; do not revisit it.
 
 Before adding a new strategy, venue behavior, or risk increase, answer:
 
-> How does this reproduce, validate, deploy, or improve the L5-style engine?
+> How does this help execute, measure, or improve the economics of the hybrid controller (section 00)?
 
 If the answer is unclear, it is probably not the priority.
 
