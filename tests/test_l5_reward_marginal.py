@@ -20,3 +20,19 @@ def test_invalid():
         expected_delta([(".9", 0, 1)])
     with pytest.raises(ValueError):
         payable_delta("NaN", 1)
+
+
+from src.l5_reward_marginal import projected_pool_share, daily_plan_delta
+
+def test_pool_dilution():
+    assert projected_pool_share(100, 1, 99) == D(1)
+    assert projected_pool_share(100, 2, 98) == D(2)
+    assert projected_pool_share(100, 0, 0) == 0
+    assert projected_pool_share(100, 1, None) is None
+
+def test_shared_pool_daily_threshold():
+    rows = [("a", 100, 9, 11, 991, 989)]
+    assert daily_plan_delta(rows) == D("1.1")
+    with pytest.raises(ValueError):
+        daily_plan_delta(rows + rows)
+    assert daily_plan_delta([("a", 100, 1, 2, None, 98)]) is None
