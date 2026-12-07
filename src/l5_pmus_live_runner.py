@@ -7376,7 +7376,7 @@ class Runner:
         unres = unresolved_line_of(self.store)
         unres_n = None if unres is None else int(unres.get("count") or 0)
         ok = dr is not None and cum is not None and unres_n == 0
-        return {
+        out = {
             "readable": bool(ok),
             "reason": None if ok else (
                 day.get("reason")
@@ -7416,6 +7416,12 @@ class Runner:
                        "gates read, published so a second strategy cannot "
                        "hold a looser copy. Read-only."),
         }
+        # THE CANONICAL RISK SNAPSHOT (owner 2026-12-07). One ADDED key, and
+        # only when L5_ACCOUNT_JOURNAL=PUBLISH: off, `account_journal_lines`
+        # returns {} and this record is exactly what it was. No figure above
+        # reads it.
+        out.update(account_journal_lines(self))
+        return out
 
     def _publication_summary(self) -> Dict[str, Any]:
         """WHAT THE REGISTRY IS PUBLISHING for a second strategy, in a few
@@ -12420,6 +12426,7 @@ class Runner:
         self.maybe_watch_equity_transfers(now)
         self.maybe_correct_venue_supersets(now)
         self.maybe_report_venue_basis(now)
+        account_journal_step(self, now)
         self.maybe_measure_manual_orders(now)
         # a book that has gone uncertain gets another authoritative read,
         # rather than latching the session shut until a redeploy
@@ -13629,6 +13636,39 @@ def venue_basis_lines(runner: Any) -> Dict[str, Any]:
             raise
         return {"state": "UNAVAILABLE", "error": type(exc).__name__,
                 "applied": False}
+
+
+def account_journal_lines(runner: Any) -> Dict[str, Any]:
+    """{} unless `L5_ACCOUNT_JOURNAL` is PUBLISH; else the one added key
+    carrying the canonical account snapshot. A module function for the same
+    reason as `venue_basis_lines`. Never raises."""
+    try:
+        from src import l5_account_journal as AJ
+        return AJ.lines(runner)
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return {}
+
+
+def account_journal_step(runner: Any, now: float) -> None:
+    """The journal's paced GET-only read and the snapshot rebuild. OFF
+    unless `L5_ACCOUNT_JOURNAL` is PUBLISH; any failure is swallowed, so it
+    can never stop a tick -- the snapshot then goes stale and every reader
+    refuses new exposure, which is the safe direction."""
+    try:
+        from src import l5_account_journal as AJ
+        if AJ.mode() != AJ.MODE_PUBLISH:
+            return
+        AJ.step(runner, float(now), emit=emit)
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        try:
+            runner.stats["account_journal_error:%s"
+                         % type(exc).__name__] += 1
+        except BaseException:                                  # noqa: BLE001
+            pass
 
 
 def unresolved_accounting() -> List[Dict[str, Any]]:

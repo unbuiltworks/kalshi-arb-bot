@@ -1,0 +1,1595 @@
+"""THE ACCOUNT LEDGER'S EVENT JOURNAL AND THE ONE CANONICAL RISK SNAPSHOT.
+
+OWNER 2026-12-07 (issue #251, "permanently fix accounting"): the existing
+account service is the SOLE publisher of every account-wide figure. This
+module lives inside it. It is not a service and it holds no second ledger:
+the booked figure it starts from is the store's own lifetime figure, behind
+the store's own 2026-11-16 re-anchor, which it never moves.
+
+WHAT IT ADDS, all OFF unless `L5_ACCOUNT_JOURNAL` is exactly `PUBLISH`:
+
+  JOURNAL    every venue row (trade, position resolution, deposit,
+             withdrawal, bonus, rebate, transfer, reward earning, anything
+             unrecognised) appended ONCE to an append-only, hash-chained
+             file on this service's volume, keyed by the venue's own id.
+             Serving a row again changes nothing; a row whose content
+             changed is appended as a REVISION, never overwritten.
+  CURSOR     a durable record of how far the feed has been read. Only a
+             pass the venue ended itself (`eof`) counts as complete; short
+             overlapping passes pick up new rows between complete ones, and
+             every row is deduplicated by key, so overlap is free.
+  CORRECTIONS an append-only, hash-chained, audited log (who, why, when,
+             evidence). A correction that LOWERS the figure counts at once.
+             One that RAISES it counts only once the owner has approved the
+             log state that contains it (`L5_ACCOUNT_CORRECTIONS_APPROVED`
+             = that entry's hash).
+  RECONCILE  opening cash + signed cash flows = closing cash, from the
+             ledger's own flat cash anchor; positions; unsettled exposure.
+             Each with an explicit residual.
+  SNAPSHOT   one versioned, timestamped, sequenced, hashed block with
+             realized trading P&L, confirmed incentives, fees, net P&L, the
+             unresolved reserve and the lifetime / daily / drawdown headroom
+             against the EXISTING limits. `l5_account_snapshot.evaluate` is
+             the only reader.
+
+CASH-FLOW TAXONOMY. Sign: positive is cash INTO the account.
+  TRADE        per fill: -(shares x own price) - fee. A negative fee is a
+               per-fill rebate. Inside realized trading P&L, once.
+  SETTLEMENT   per market: + payout. The venue serves no settlement-credit
+               row, so this is arithmetic on confirmed fills and the
+               ledger's settlement value. Inside realized trading P&L.
+  DEPOSIT (+), WITHDRAWAL (-), BONUS (+), REBATE (+, a rebate paid as its
+  own row), TRANSFER (signed as the venue states it; direction unverified)
+               EXTERNAL cash flows. Never trading performance, never in a
+               loss gate, and never a reason to refuse.
+  REWARD_EARNING  the incentives endpoint's rows. ATTRIBUTION ONLY, never
+               cash: the money itself arrives as an activity row, so a
+               reward cannot be counted from both places.
+  UNKNOWN      anything else. Kept, never zeroed: an unreadable amount makes
+               the cash identity unevaluable, which refuses.
+
+WHAT COUNTS AGAINST THE CUMULATIVE CEILING.
+    realized trading P&L  = the ledger's booked lifetime figure
+                            + booked corrections
+    unresolved reserve    = losses the venue's fills show and the ledger
+                            lacks; the worst case of a market whose
+                            settlement is unknown; audited RESERVE entries;
+                            cash the identity cannot explain. Always <= 0.
+    conservative lifetime = realized + reserve      (judged against the
+                                                     ceiling)
+  A difference in the account's favour is reported as pending and adds
+  nothing until a correction is booked and approved.
+
+No method of the store is called for writing and `store.state` is never
+assigned. The only venue requests are GETs of the activity feed and the
+incentives earnings route through the service's existing transport.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+from decimal import Decimal as D
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
+
+from src import l5_account_snapshot as SNAP
+from src import l5_cost_basis_audit as CBA
+from src import l5_venue_basis as VB
+from src import l5_venue_basis_report as VBR
+from src import l5_venue_cost_attestation as VCA
+
+MODE_ENV = "L5_ACCOUNT_JOURNAL"
+MODE_PUBLISH = "PUBLISH"
+MODE_OFF = "OFF"
+DIR_ENV = "L5_ACCOUNT_JOURNAL_DIR"
+#: the hash of the corrections-log entry the owner approved up to
+APPROVED_ENV = "L5_ACCOUNT_CORRECTIONS_APPROVED"
+
+EVENTS_FILE = "events.jsonl"
+CORRECTIONS_FILE = "corrections.jsonl"
+CURSOR_FILE = "cursor.json"
+GENESIS = "0" * 64
+
+EARNINGS_PATH = "/v1/incentives/earnings"
+EARNINGS_KEYS = ("earnings", "rewards", "data", "items", "results")
+
+#: pacing. A complete pass is repeated this often; short passes between.
+FULL_REFRESH_S = 6 * 3600.0
+INCREMENTAL_REFRESH_S = 120.0
+#: a short pass ends after this many consecutive pages with nothing new
+OVERLAP_PAGES = 3
+MAX_PAGES = 800
+#: a journal not read within these is stale, and stale refuses
+JOURNAL_MAX_AGE_S = 1800.0
+FULL_MAX_AGE_S = 86400.0
+#: a position the journal has not caught up with is LAGGING for this long,
+#: then a mismatch
+POSITION_GRACE_S = 900.0
+CASH_TOLERANCE_USD = D("0.05")
+CASH_VERDICT_MAX_AGE_S = 3600.0
+
+TRADE, RESOLUTION, CASH, EARNING, UNKNOWN = (
+    "TRADE", "RESOLUTION", "CASH", "REWARD_EARNING", "UNKNOWN")
+DEPOSIT, WITHDRAWAL, BONUS, REBATE, TRANSFER = (
+    "DEPOSIT", "WITHDRAWAL", "BONUS", "REBATE", "TRANSFER")
+EXTERNAL = (DEPOSIT, WITHDRAWAL, BONUS, REBATE, TRANSFER)
+INCENTIVE = (BONUS, REBATE)
+
+#: venue activity type (lower case) -> (category, sign rule)
+#:   "+": +|amount|   "-": -|amount|   "=": as the venue states it
+CASH_TYPES = {
+    "activity_type_account_deposit": (DEPOSIT, "+"),
+    "activity_type_account_withdrawal": (WITHDRAWAL, "-"),
+    "activity_type_referral_bonus": (BONUS, "+"),
+    "activity_type_taker_fee_rebate": (REBATE, "+"),
+    "activity_type_transfer": (TRANSFER, "="),
+}
+#: a cash row in one of these states moved no money
+VOID_STATUS = ("FAIL", "CANCEL", "REJECT", "REVERS", "DECLIN", "EXPIRE")
+PENDING_STATUS = ("PENDING", "PROCESSING", "INITIATED", "SUBMITTED")
+#: fields of an earnings row that change as it is paid; kept out of its key
+EARNING_VOLATILE = ("status", "updateTime", "updatedAt", "paidAt", "paidTime",
+                    "transactionId")
+
+#: reward statuses that mean the venue paid (as `l5_realized_bridge`); any
+#: other status, including one never seen, is an accrual and not money
+CREDITED_REWARD_STATUSES = ("PAID", "CREDITED", "COMPLETED", "SETTLED",
+                            "DISTRIBUTED")
+
+MANUAL = "MANUAL_ORDER_INDICATOR_MANUAL"
+AUTOMATIC = "MANUAL_ORDER_INDICATOR_AUTOMATIC"
+
+RESULT, RESERVE_KIND, VOID, CLASSIFY = "RESULT", "RESERVE", "VOID", "CLASSIFY"
+CORRECTION_KINDS = (RESULT, RESERVE_KIND, VOID, CLASSIFY)
+CORRECTION_FIELDS = ("id", "kind", "who", "why", "when_utc", "evidence")
+
+_SERIES_TAIL = re.compile(r"-\d{4}-\d{2}-\d{2}.*$")
+
+
+def mode(env: Optional[Mapping[str, str]] = None) -> str:
+    e = os.environ if env is None else env
+    raw = str(e.get(MODE_ENV) or "").strip()
+    return MODE_PUBLISH if raw == MODE_PUBLISH else MODE_OFF
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _iso(t: Optional[dt.datetime]) -> Optional[str]:
+    return None if t is None else t.astimezone(dt.timezone.utc).isoformat()
+
+
+def _s(x: Any) -> Optional[str]:
+    return None if x is None else str(x)
+
+
+# ------------------------------------------------------------ classification
+
+def _kind(row: Mapping[str, Any]) -> str:
+    return str(row.get("type") or row.get("kind") or "").strip().lower()
+
+
+def _row_time(row: Mapping[str, Any]) -> Optional[dt.datetime]:
+    t = VCA.row_time(row)
+    if t is None:
+        for v in row.values():
+            if isinstance(v, Mapping):
+                t = VCA.row_time(v)
+                if t is not None:
+                    break
+    return t
+
+
+def series_of(market: Any) -> str:
+    return _SERIES_TAIL.sub("", str(market or "")) or "?"
+
+
+def origin_of(row: Mapping[str, Any]) -> str:
+    """MANUAL / AUTOMATIC / UNKNOWN, from the venue's own indicator on our
+    side of the trade. Attribution only: no total reads this."""
+    body = CBA._payload(row)
+    seen = set()
+    for ex in (CBA._exec_objects(body) if isinstance(body, Mapping) else []):
+        order = ex.get("order") if isinstance(ex.get("order"), Mapping) else {}
+        v = str(order.get("manualOrderIndicator")
+                or ex.get("manualOrderIndicator") or "").strip().upper()
+        if v:
+            seen.add(v)
+    if seen == {MANUAL}:
+        return "MANUAL"
+    if seen == {AUTOMATIC}:
+        return "AUTOMATIC"
+    return "UNKNOWN"
+
+
+def our_fee(row: Mapping[str, Any]) -> Optional[D]:
+    """The commission on OUR side of a trade, as the venue states it:
+    positive is a fee charged, negative a per-fill rebate. Reported beside
+    the trading figure, which already contains it; None when unreadable."""
+    body = CBA._payload(row)
+    if not isinstance(body, Mapping):
+        return None
+    ex = body.get("aggressorExecution" if body.get("isAggressor")
+                  else "passiveExecution")
+    if not isinstance(ex, Mapping):
+        return None
+    return CBA._d(ex.get("commissionNotionalCollected"))
+
+
+def classify(row: Any, source: str = "activities") -> Dict[str, Any]:
+    """One venue row as a journal event (without sequence or hashes).
+
+    The key is the venue's own id for the row. Where the venue gives none, a
+    deterministic key is derived from the row's content and the event says
+    so (`key_derived`), so two servings of one row still collapse to one.
+    """
+    if not isinstance(row, Mapping):
+        row = {"unreadable": str(row)[:200]}
+    canon = SNAP.canonical_json(row)
+    sha = _sha(canon)
+    ev: Dict[str, Any] = {
+        "source": source, "venue_type": None, "kind": UNKNOWN,
+        "category": UNKNOWN, "venue_id": None, "key_derived": False,
+        "time": None, "market": None, "cash_usd": None, "status": None,
+        "counted": True, "sign_verified": True, "row_sha256": sha,
+        "row": json.loads(canon)}
+    if source == "earnings":
+        stable = {k: v for k, v in row.items() if k not in EARNING_VOLATILE}
+        rid = row.get("id") or row.get("earningId")
+        ev.update(kind=EARNING, category=EARNING,
+                  venue_type="incentives_earning",
+                  venue_id=_s(rid), key_derived=rid in (None, ""),
+                  market=_s(row.get("marketSlug")),
+                  status=str(row.get("status") or "STATUS_ABSENT").upper(),
+                  time=_iso(_row_time(row)))
+        amt = CBA._d(row.get("reward"))
+        if amt is None:
+            amt = CBA._d(row.get("amount"))
+        ev["amount_usd"] = _s(amt)
+        ev["key"] = ("earning:%s" % rid if rid not in (None, "") else
+                     "earning~%s" % _sha(SNAP.canonical_json(stable))[:24])
+        return ev
+    kind = _kind(row)
+    body = CBA._payload(row)
+    ev["venue_type"] = kind or None
+    ev["time"] = _iso(_row_time(row))
+    if kind in CBA.FILL_KINDS:
+        rid = VCA._row_id(row)
+        ev.update(kind=TRADE, category=TRADE, venue_id=rid,
+                  key_derived=rid is None, market=CBA._row_market(row) or None,
+                  origin=origin_of(row))
+        ev["fee_usd"] = _s(our_fee(row))
+        ev["key"] = "trade:%s" % rid if rid is not None \
+            else "trade~%s" % sha[:24]
+        return ev
+    if kind in VBR.RESOLUTION_KINDS:
+        rid = body.get("id") if isinstance(body, Mapping) else None
+        market = CBA._row_market(row) or None
+        ev.update(kind=RESOLUTION, category="SETTLEMENT", venue_id=_s(rid),
+                  key_derived=rid in (None, ""), market=market)
+        if rid not in (None, ""):
+            ev["key"] = "resolution:%s" % rid
+        elif market and ev["time"]:
+            #: stable against a re-serve that only touches other fields;
+            #: two resolutions of one market at different times stay two
+            ev["key"] = "resolution~%s|%s" % (market, ev["time"])
+        else:
+            ev["key"] = "resolution~%s" % sha[:24]
+        return ev
+    chg = row.get("accountBalanceChange")
+    if isinstance(chg, Mapping) or kind in CASH_TYPES:
+        chg = chg if isinstance(chg, Mapping) else {}
+        cat, rule = CASH_TYPES.get(kind, (UNKNOWN, "?"))
+        rid = chg.get("transactionId") or chg.get("id")
+        amt = CBA._d(chg.get("amount"))
+        status = str(chg.get("status") or "").strip().upper() or None
+        cash = None
+        if amt is not None and rule != "?":
+            cash = abs(amt) if rule == "+" else -abs(amt) if rule == "-" \
+                else amt
+        counted = True
+        if status and any(w in status for w in VOID_STATUS):
+            counted = False
+        elif status and any(w in status for w in PENDING_STATUS):
+            counted = False
+        ev.update(kind=CASH, category=cat, venue_id=_s(rid),
+                  key_derived=rid in (None, ""), cash_usd=_s(cash),
+                  status=status, counted=counted,
+                  sign_verified=rule in ("+", "-"))
+        if rid not in (None, ""):
+            ev["key"] = "cash:%s" % rid
+        elif ev["time"] and amt is not None:
+            ev["key"] = "cash~%s|%s|%s" % (kind, ev["time"], amt)
+        else:
+            ev["key"] = "cash~%s" % sha[:24]
+        return ev
+    ev["key"] = "unknown~%s" % sha[:24]
+    return ev
+
+
+# ------------------------------------------------------------------- journal
+
+class JournalCorrupt(Exception):
+    """A line that is not the torn tail of an interrupted append."""
+
+
+def _read_chain(path: str) -> Tuple[List[Dict[str, Any]], bool]:
+    """Every entry of a hash-chained file, verified. Returns (entries,
+    torn): `torn` is True when the LAST line was an incomplete append (a
+    crash mid-write), which is dropped. Any other damage raises."""
+    if not os.path.exists(path):
+        return [], False
+    with open(path, "r", encoding="utf-8") as fh:
+        lines = fh.read().split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    out: List[Dict[str, Any]] = []
+    prev, torn = GENESIS, False
+    for i, line in enumerate(lines):
+        last = i == len(lines) - 1
+        try:
+            e = json.loads(line)
+            body = {k: v for k, v in e.items() if k != "hash"}
+            ok = (isinstance(e, dict) and e.get("prev") == prev
+                  and e.get("hash") == _sha(prev + SNAP.canonical_json(body)))
+        except (ValueError, AttributeError, TypeError):
+            ok, e = False, None
+        if not ok:
+            if last:
+                torn = True
+                break
+            raise JournalCorrupt("%s line %d" % (os.path.basename(path), i + 1))
+        out.append(e)
+        prev = e["hash"]
+    return out, torn
+
+
+def _append(path: str, prev: str, body: Mapping[str, Any]) -> Dict[str, Any]:
+    e = dict(body, prev=prev)
+    e["hash"] = _sha(prev + SNAP.canonical_json(e))
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write(SNAP.canonical_json(e) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+    return e
+
+
+class Journal:
+    """The durable journal, the corrections log and the cursor. Opening it
+    replays and verifies both chains; nothing is trusted from memory."""
+
+    def __init__(self, directory: str) -> None:
+        self.dir = directory
+        os.makedirs(directory, exist_ok=True)
+        self.corrupt: Optional[str] = None
+        self.events: List[Dict[str, Any]] = []
+        self.corrections: List[Dict[str, Any]] = []
+        self.torn_tail = False
+        try:
+            self.events, torn_e = _read_chain(self._p(EVENTS_FILE))
+            self.corrections, torn_c = _read_chain(self._p(CORRECTIONS_FILE))
+            self.torn_tail = torn_e or torn_c
+            for name, n in ((EVENTS_FILE, len(self.events)),
+                            (CORRECTIONS_FILE, len(self.corrections))):
+                self._truncate_to(name, n)
+        except JournalCorrupt as exc:
+            self.corrupt = str(exc)
+        #: key -> the latest event for it (a REVISION replaces the view,
+        #: never the record)
+        self.by_key: Dict[str, Dict[str, Any]] = {}
+        for e in self.events:
+            self.by_key[e["key"]] = e
+        self.cursor = self._read_cursor()
+        self.cursor["boots"] = int(self.cursor.get("boots") or 0) + 1
+        if self.corrupt is None:
+            self._write_cursor()
+
+    def _p(self, name: str) -> str:
+        return os.path.join(self.dir, name)
+
+    def _truncate_to(self, name: str, n: int) -> None:
+        """Drop a torn tail so the next append continues a valid chain."""
+        path = self._p(name)
+        if not os.path.exists(path):
+            return
+        with open(path, "r", encoding="utf-8") as fh:
+            lines = fh.read().split("\n")
+        keep = "".join(l + "\n" for l in lines[:n])
+        if keep != "\n".join(lines):
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                fh.write(keep)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, path)
+
+    def _read_cursor(self) -> Dict[str, Any]:
+        try:
+            with open(self._p(CURSOR_FILE), "r", encoding="utf-8") as fh:
+                cur = json.load(fh)
+            return cur if isinstance(cur, dict) else {}
+        except (OSError, ValueError):
+            #: a lost cursor loses no row: the next pass is a complete one
+            return {}
+
+    def _write_cursor(self) -> None:
+        tmp = self._p(CURSOR_FILE) + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(self.cursor, fh, sort_keys=True)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, self._p(CURSOR_FILE))
+
+    # ---- events
+    @property
+    def head(self) -> str:
+        return self.events[-1]["hash"] if self.events else GENESIS
+
+    @property
+    def corrections_head(self) -> str:
+        return self.corrections[-1]["hash"] if self.corrections else GENESIS
+
+    def ingest(self, rows: Iterable[Any], *, source: str = "activities",
+               now: Optional[dt.datetime] = None) -> Dict[str, int]:
+        """Append every row not already held. IDEMPOTENT: the same rows, in
+        any order, any number of times, leave the journal as one serving
+        would. A held key with different content appends a REVISION."""
+        if self.corrupt is not None:
+            raise JournalCorrupt(self.corrupt)
+        stamp = _iso(now or dt.datetime.now(dt.timezone.utc))
+        out = {"appended": 0, "duplicates": 0, "revisions": 0}
+        for row in rows:
+            ev = classify(row, source)
+            held = self.by_key.get(ev["key"])
+            if held is not None:
+                if held["row_sha256"] == ev["row_sha256"]:
+                    out["duplicates"] += 1
+                    continue
+                ev["revises_seq"] = held["seq"]
+                out["revisions"] += 1
+            else:
+                out["appended"] += 1
+            ev.update(seq=len(self.events), ingested_utc=stamp)
+            e = _append(self._p(EVENTS_FILE), self.head, ev)
+            self.events.append(e)
+            self.by_key[e["key"]] = e
+        return out
+
+    def current(self) -> List[Dict[str, Any]]:
+        """The latest version of every key, in journal order."""
+        return sorted(self.by_key.values(), key=lambda e: e["seq"])
+
+    def note_pass(self, *, complete: bool, started_at: dt.datetime,
+                  ended: str, pages: int) -> None:
+        """Record a finished pass. Only a pass the venue ended itself moves
+        `full_pass_utc`; an interrupted pass records nothing, so a restart
+        mid-pass can never claim a completeness it did not reach."""
+        c = self.cursor
+        c["last_pass_utc"] = _iso(started_at)
+        c["last_pass_ended"] = ended
+        c["last_pass_pages"] = int(pages)
+        c["passes"] = int(c.get("passes") or 0) + 1
+        if complete:
+            c["full_pass_utc"] = _iso(started_at)
+            c["full_passes"] = int(c.get("full_passes") or 0) + 1
+        times = [e["time"] for e in self.by_key.values() if e.get("time")]
+        c["newest_row_time"] = max(times) if times else None
+        c["events"] = len(self.events)
+        c["head"] = self.head
+        self._write_cursor()
+
+    # ---- corrections
+    def append_correction(self, entry: Mapping[str, Any]) -> Dict[str, Any]:
+        """Append one audited correction. Refuses anything unaudited,
+        malformed or already present. Nothing is ever edited or removed: a
+        correction is undone by a VOID entry that names it."""
+        if self.corrupt is not None:
+            raise JournalCorrupt(self.corrupt)
+        e = dict(entry)
+        for k in CORRECTION_FIELDS:
+            if not str(e.get(k) or "").strip() and k != "evidence":
+                raise ValueError("CORRECTION_FIELD_MISSING:%s" % k)
+        ev = e.get("evidence")
+        if not isinstance(ev, (list, tuple)) or not ev \
+                or not all(str(x).strip() for x in ev):
+            raise ValueError("CORRECTION_WITHOUT_EVIDENCE")
+        if e["kind"] not in CORRECTION_KINDS:
+            raise ValueError("CORRECTION_KIND:%s" % e["kind"])
+        if VCA.parse_time(e["when_utc"]) is None:
+            raise ValueError("CORRECTION_WHEN_UNREADABLE")
+        if any(c["id"] == e["id"] for c in self.corrections):
+            raise ValueError("CORRECTION_ID_REPEATED:%s" % e["id"])
+        if e["kind"] == RESULT:
+            if not str(e.get("market") or "").strip() \
+                    or CBA._d(e.get("result_usd")) is None:
+                raise ValueError("RESULT_NEEDS_MARKET_AND_RESULT_USD")
+        elif e["kind"] == RESERVE_KIND:
+            amt = CBA._d(e.get("amount_usd"))
+            if amt is None or amt > 0:
+                raise ValueError("RESERVE_MUST_BE_NEGATIVE_OR_ZERO")
+        elif e["kind"] == VOID:
+            if not any(c["id"] == e.get("voids") for c in self.corrections):
+                raise ValueError("VOID_TARGET_UNKNOWN:%s" % e.get("voids"))
+        elif e["kind"] == CLASSIFY:
+            if not str(e.get("event_key") or e.get("market") or "").strip():
+                raise ValueError("CLASSIFY_NEEDS_EVENT_KEY_OR_MARKET")
+        e["evidence"] = [str(x) for x in ev]
+        e["seq"] = len(self.corrections)
+        out = _append(self._p(CORRECTIONS_FILE), self.corrections_head, e)
+        self.corrections.append(out)
+        return out
+
+
+def approved_count(corrections: List[Mapping[str, Any]],
+                   approved_hash: Any) -> int:
+    """How many entries, from the start, the owner has approved: all up to
+    and including the one whose hash is `approved_hash`. An unknown hash
+    approves none."""
+    h = str(approved_hash or "").strip()
+    for i, c in enumerate(corrections):
+        if h and c.get("hash") == h:
+            return i + 1
+    return 0
+
+
+# -------------------------------------------------------------- paced ingest
+
+class Ingest:
+    """The paced reader. A complete pass (to the venue's own `eof`) on first
+    run and every FULL_REFRESH_S; between them, short passes that stop after
+    OVERLAP_PAGES pages holding nothing new. Rows are appended page by page,
+    so an interruption loses nothing already read."""
+
+    def __init__(self) -> None:
+        self._walk: Optional[Dict[str, Any]] = None
+        self.last_step = 0.0
+        self.next_allowed = 0.0
+        self.last_error: Optional[str] = None
+        self.last_full_mono: Optional[float] = None
+        self.last_pass_mono: Optional[float] = None
+        self.wall = lambda: dt.datetime.now(dt.timezone.utc)
+
+    def step(self, journal: Journal, transport: Any, now: float
+             ) -> Dict[str, Any]:
+        if transport is None:
+            return {"idle": "NO_TRANSPORT"}
+        if journal.corrupt is not None:
+            return {"idle": "JOURNAL_CORRUPT"}
+        if now < self.next_allowed \
+                or now - self.last_step < VCA.STEP_INTERVAL_S:
+            return {"idle": "PACED"}
+        if self._walk is None:
+            need_full = (not journal.cursor.get("full_pass_utc")
+                         or self.last_full_mono is None
+                         or now - self.last_full_mono >= FULL_REFRESH_S)
+            if not need_full and self.last_pass_mono is not None \
+                    and now - self.last_pass_mono < INCREMENTAL_REFRESH_S:
+                return {"idle": "FRESH"}
+            self._walk = {"cursor": None, "pages": 0, "full": bool(need_full),
+                          "quiet": 0, "new": 0, "started_at": self.wall()}
+        self.last_step = now
+        w = self._walk
+        for _ in range(VCA.PAGES_PER_STEP):
+            got = CBA.walk_activities(transport, max_pages=w["pages"] + 1,
+                                      cursor=w["cursor"], rows=[],
+                                      pages_done=w["pages"])
+            ended = str(got.get("ended") or "")
+            if ended.startswith("error"):
+                self.last_error = ended
+                self._walk = None
+                self.next_allowed = now + VCA.ERROR_BACKOFF_S
+                return {"walk_failed": ended}
+            w["pages"] = int(got.get("pages") or w["pages"] + 1)
+            res = journal.ingest(got.get("rows") or (), now=self.wall())
+            fresh = res["appended"] + res["revisions"]
+            w["new"] += fresh
+            w["quiet"] = 0 if fresh else w["quiet"] + 1
+            if ended == "eof":
+                return self._finish(journal, transport, now, True, ended)
+            nxt = got.get("next_cursor")
+            if ended == "no_cursor" or not nxt or w["pages"] >= MAX_PAGES:
+                return self._finish(journal, transport, now, False,
+                                    ended or "no_cursor")
+            if not w["full"] and w["quiet"] >= OVERLAP_PAGES:
+                return self._finish(journal, transport, now, False,
+                                    "overlap_reached")
+            w["cursor"] = str(nxt)
+        return {"walking": {"pages": w["pages"], "new": w["new"],
+                            "full": w["full"]}}
+
+    def _finish(self, journal: Journal, transport: Any, now: float,
+                eof: bool, ended: str) -> Dict[str, Any]:
+        w = self._walk or {}
+        self._walk = None
+        earn = None
+        if eof:
+            earn = self._earnings(journal, transport)
+        if w.get("full") and not eof:
+            #: a pass meant to be complete that the venue did not end is
+            #: not a pass; say so and try again after the back-off
+            self.last_error = "full_pass_ended:%s" % ended
+            self.next_allowed = now + VCA.ERROR_BACKOFF_S
+            return {"walk_failed": self.last_error}
+        journal.note_pass(complete=eof, started_at=w["started_at"],
+                          ended=ended, pages=int(w.get("pages") or 0))
+        self.last_error = None
+        self.last_pass_mono = now
+        if eof:
+            self.last_full_mono = now
+        return {"pass": {"complete": eof, "ended": ended,
+                         "pages": w.get("pages"), "new": w.get("new"),
+                         "earnings": earn, "events": len(journal.events)}}
+
+    @staticmethod
+    def _earnings(journal: Journal, transport: Any) -> Dict[str, Any]:
+        try:
+            body = CBA._get(transport, EARNINGS_PATH)
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            return {"read": False, "error": type(exc).__name__}
+        rows = None
+        if isinstance(body, list):
+            rows = body
+        elif isinstance(body, Mapping):
+            for k in EARNINGS_KEYS:
+                if isinstance(body.get(k), list):
+                    rows = body[k]
+                    break
+        if rows is None:
+            return {"read": False, "error": "ROWS_KEY_NOT_FOUND"}
+        return dict(journal.ingest(rows, source="earnings"), read=True)
+
+
+# ------------------------------------------------------- views of the journal
+
+def rows_by_market(events: Iterable[Mapping[str, Any]]
+                   ) -> Dict[str, List[Dict[str, Any]]]:
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for e in events:
+        if e.get("kind") in (TRADE, RESOLUTION) and e.get("market"):
+            out.setdefault(str(e["market"]), []).append(dict(e["row"]))
+    return out
+
+
+def active_corrections(corrections: List[Mapping[str, Any]],
+                       approved_hash: Any) -> Dict[str, Any]:
+    """Which corrections count now.
+
+    A correction that lowers the figure (a RESERVE, a downward RESULT, the
+    VOID of an upward RESULT) counts as soon as it is in the log. One that
+    raises it (an upward RESULT, the VOID of a RESERVE or of a downward
+    RESULT) counts only when the owner's approved hash covers it. Whether a
+    RESULT is upward depends on the booked figure, so that is decided where
+    the booked figure is known; here VOIDs are resolved and the approval
+    boundary is attached.
+    """
+    n_ok = approved_count(corrections, approved_hash)
+    by_id = {c["id"]: c for c in corrections}
+    voided: Dict[str, Mapping[str, Any]] = {}
+    pending_voids: List[str] = []
+    for c in corrections:
+        if c["kind"] != VOID:
+            continue
+        target = by_id.get(c.get("voids"))
+        if target is None:
+            continue
+        #: voiding an upward RESULT is downward and is decided with it;
+        #: voiding anything else needs approval
+        if c["seq"] < n_ok or target["kind"] == RESULT:
+            voided[target["id"]] = c
+        else:
+            pending_voids.append(c["id"])
+    live = [dict(c, approved=c["seq"] < n_ok,
+                 void=voided.get(c["id"]))
+            for c in corrections if c["kind"] != VOID]
+    return {"entries": live, "approved_n": n_ok,
+            "pending_voids": pending_voids}
+
+
+def _booked(state: Mapping[str, Any], market: str) -> Optional[D]:
+    row = (state.get("retired_markets") or {}).get(market)
+    if not isinstance(row, Mapping):
+        return None
+    return CBA._d(row.get("settlement_pnl"))
+
+
+def _day_of(state: Mapping[str, Any], market: Optional[str],
+            rows: Iterable[Mapping[str, Any]] = ()) -> Optional[str]:
+    """The UTC day a market's result belongs to: when the ledger retired it,
+    else its slug time, else its newest venue row."""
+    if market:
+        row = (state.get("retired_markets") or {}).get(market)
+        t = VCA.parse_time(row.get("t")) if isinstance(row, Mapping) else None
+        t = t or VCA.slug_time(market)
+        if t is None:
+            ts = [x for x in (_row_time(r) for r in rows) if x is not None]
+            t = max(ts) if ts else None
+        if t is not None:
+            return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%d")
+    return None
+
+
+def market_ledger(state: Mapping[str, Any],
+                  by_market: Mapping[str, List[Any]], *,
+                  feed_complete: bool, now: dt.datetime,
+                  corrections: Mapping[str, Any],
+                  open_markets: Iterable[str] = ()) -> Dict[str, Any]:
+    """Every in-scope market's venue result beside its booking, through the
+    venue-basis report's own `build` (one arithmetic, not two), turned into
+    reserve items, pending upward differences and applied corrections.
+
+    Scope is the report's: markets retired since the ledger's last
+    re-anchor and unbooked markets newer than it. The anchor is read, never
+    moved.
+    """
+    built = VBR.build(state, by_market, feed_complete=feed_complete,
+                      started_at=now)
+    results = {c["market"]: c for c in corrections["entries"]
+               if c["kind"] == RESULT and c.get("void") is None}
+    reserves_c = [c for c in corrections["entries"]
+                  if c["kind"] == RESERVE_KIND and c.get("void") is None]
+    items: List[Dict[str, Any]] = []
+    pending: List[Dict[str, Any]] = []
+    applied: List[Dict[str, Any]] = []
+    unverified: List[Dict[str, Any]] = []
+    unquantified: List[Dict[str, Any]] = []
+    auto: Dict[str, Dict[str, Any]] = {}
+    still_open = set(open_markets)
+    for e in built["entries"]:
+        m = str(e["market"])
+        if m in still_open and e.get("ledger") is None:
+            #: the venue still holds the position: it is unsettled
+            #: exposure (reported with the positions), not a result
+            continue
+        cmp_, res = e["comparison"], e["result"]
+        cls = cmp_["class"]
+        booked = cmp_.get("booked_pnl")
+        day = _day_of(state, m, by_market.get(m) or ())
+        if cmp_.get("difference") is not None:
+            if cmp_["downward_adjustment"] < 0:
+                auto[m] = {"market": m, "usd": cmp_["downward_adjustment"],
+                           "reason": cls, "utc_day": day}
+            if cmp_.get("upward_pending") and cmp_["upward_pending"] > 0:
+                pending.append({"market": m, "usd": cmp_["upward_pending"],
+                                "reason": cls, "path": e.get("path")})
+            continue
+        if cls == VB.VENUE_INCOMPLETE:
+            reasons = set(res.get("incomplete_reasons") or ())
+            if e.get("venue_unreadable_reason"):
+                reasons.add(str(e["venue_unreadable_reason"]))
+            if reasons == {"SETTLEMENT_VALUE_UNKNOWN"} and not res.get("sells"):
+                #: fills readable, outcome unknown: the worst the market can
+                #: have paid is its matched quantity
+                worst = min(res["up_qty"], res["dn_qty"]) \
+                    - res["cost"] - res["fees"]
+                gap = min(D(0), worst - (booked or D(0)))
+                if gap < 0:
+                    auto[m] = {"market": m, "usd": gap, "utc_day": day,
+                               "reason": "SETTLEMENT_UNKNOWN_WORST_CASE"}
+                continue
+            if booked is not None:
+                unverified.append({"market": m, "booked_usd": booked,
+                                   "reason": sorted(reasons)[:3]})
+            else:
+                unquantified.append({"market": m,
+                                     "reason": sorted(reasons)[:3]})
+            continue
+        if cls == VB.LEDGER_UNREADABLE:
+            unquantified.append({"market": m, "reason": [cls]})
+        else:                               # VENUE_HAS_NO_FILLS
+            unverified.append({"market": m, "booked_usd": booked,
+                               "reason": [cls]})
+    #: a RESULT correction states the market's verified result. It replaces
+    #: the automatic view of that market: delta = result - booked NOW, so a
+    #: booking the ledger later fixes itself is not counted a second time.
+    corr_total = D(0)
+    corr_pending: List[Dict[str, Any]] = []
+    for m, c in sorted(results.items()):
+        booked = _booked(state, m) or D(0)
+        delta = CBA._d(c["result_usd"]) - booked
+        if delta > 0 and not c["approved"]:
+            corr_pending.append({"id": c["id"], "market": m, "usd": delta})
+            continue
+        auto.pop(m, None)
+        pending = [p for p in pending if p["market"] != m]
+        unquantified = [u for u in unquantified if u["market"] != m]
+        unverified = [u for u in unverified if u["market"] != m]
+        corr_total += delta
+        applied.append({"id": c["id"], "market": m, "usd": delta,
+                        "utc_day": _day_of(state, m, by_market.get(m) or ())})
+    #: an audited RESERVE on a market the journal also reserves counts
+    #: ONCE, at the worse of the two
+    for c in reserves_c:
+        amt = CBA._d(c["amount_usd"])
+        m = str(c.get("market") or "").strip()
+        day = c.get("utc_day") or str(c["when_utc"])[:10]
+        if m and m in results and not any(p["market"] == m
+                                          for p in corr_pending):
+            continue                 # settled by a booked RESULT
+        if m and m in auto:
+            if amt < auto[m]["usd"]:
+                auto[m] = {"market": m, "usd": amt, "utc_day": day,
+                           "reason": "AUDITED_RESERVE:%s" % c["id"]}
+            continue
+        if m:
+            unquantified = [u for u in unquantified if u["market"] != m]
+        items.append({"market": m or None, "usd": amt, "utc_day": day,
+                      "reason": "AUDITED_RESERVE:%s" % c["id"]})
+    items.extend(auto[m] for m in sorted(auto))
+    return {"items": items, "pending": pending, "applied": applied,
+            "corrections_usd": corr_total, "corrections_pending": corr_pending,
+            "unverified": unverified, "unquantified": unquantified,
+            "summary": built["summary"], "entries": built["entries"]}
+
+
+def cash_flows(events: Iterable[Mapping[str, Any]],
+               classify_fixes: Optional[Mapping[str, Mapping[str, Any]]] = None
+               ) -> Dict[str, Any]:
+    """External cash flows and incentives from the journal. Each cash row
+    counts once: the journal holds one current event per venue id."""
+    fixes = classify_fixes or {}
+    by: Dict[str, Dict[str, Any]] = {}
+    rows: List[Dict[str, Any]] = []
+    unreadable: List[str] = []
+    not_counted = 0
+    paid = accrued = D(0)
+    paid_n = accrued_n = 0
+    for e in events:
+        if e.get("kind") == EARNING:
+            amt = CBA._d(e.get("amount_usd")) or D(0)
+            if e.get("status") in CREDITED_REWARD_STATUSES:
+                paid, paid_n = paid + amt, paid_n + 1
+            else:
+                accrued, accrued_n = accrued + amt, accrued_n + 1
+            continue
+        if e.get("kind") not in (CASH, UNKNOWN):
+            continue
+        fix = fixes.get(e["key"]) or {}
+        cat = str(fix.get("category") or e.get("category"))
+        cash = CBA._d(fix["cash_usd"]) if "cash_usd" in fix \
+            else CBA._d(e.get("cash_usd"))
+        if not e.get("counted", True):
+            not_counted += 1
+            continue
+        if cat not in EXTERNAL or cash is None:
+            unreadable.append(e["key"])
+            continue
+        b = by.setdefault(cat, {"n": 0, "usd": D(0)})
+        b["n"] += 1
+        b["usd"] += cash
+        rows.append({"key": e["key"], "category": cat, "usd": cash,
+                     "time": e.get("time"),
+                     "sign_verified": bool(e.get("sign_verified", True)
+                                           or "cash_usd" in fix)})
+    return {"by_category": by, "rows": rows, "unreadable_keys": unreadable,
+            "not_counted_rows": not_counted,
+            "rewards_paid_usd": paid, "rewards_paid_rows": paid_n,
+            "rewards_not_credited_usd": accrued,
+            "rewards_not_credited_rows": accrued_n}
+
+
+def reconcile_cash(state: Mapping[str, Any],
+                   by_market: Mapping[str, List[Any]],
+                   flows: Mapping[str, Any], *, feed_complete: bool,
+                   closing_cash: Any, order_holds: Any,
+                   open_markets: Iterable[str]) -> Dict[str, Any]:
+    """opening cash + signed cash flows = closing cash, from the ledger's
+    own flat cash anchor. Explicit residual; nothing is assumed closed.
+
+    Per market traded since the anchor the cash flow is -(cost + fees), plus
+    the payout once it settled. A settled market whose outcome is unknown
+    contributes a RANGE (its matched quantity up to its larger side). A
+    market whose fills cannot be read falls back to the ledger's booked
+    result when there is one, and otherwise makes the identity unevaluable.
+    """
+    out: Dict[str, Any] = {"evaluated": False}
+    anchor = state.get("cash_anchor") if isinstance(state, Mapping) else None
+    t0 = VCA.parse_time((anchor or {}).get("at_read_utc")) \
+        if isinstance(anchor, Mapping) else None
+    opening = CBA._d((anchor or {}).get("at_read_balance")) \
+        if isinstance(anchor, Mapping) else None
+    closing, holds = CBA._d(closing_cash), CBA._d(order_holds)
+    out.update(opening_cash_usd=_s(opening), opening_at_utc=_iso(t0),
+               closing_cash_usd=_s(closing), order_holds_usd=_s(holds))
+    why = ("NO_CASH_ANCHOR" if t0 is None or opening is None
+           else "FEED_NOT_COMPLETE" if not feed_complete
+           else "CLOSING_CASH_NOT_READ" if closing is None
+           else "ORDER_HOLDS_UNKNOWN" if holds is None
+           else "UNREADABLE_CASH_ROWS:%d" % len(flows["unreadable_keys"])
+           if flows["unreadable_keys"] else None)
+    if why:
+        return dict(out, why=why)
+    ext = D(0)
+    undated = 0
+    for r in flows["rows"]:
+        t = VCA.parse_time(r.get("time"))
+        if t is None:
+            undated += 1
+        elif t >= t0:
+            ext += r["usd"]
+    if undated:
+        return dict(out, why="UNDATED_CASH_ROWS:%d" % undated)
+    open_set = set(open_markets)
+    lo = hi = D(0)
+    n = substituted = ranged = 0
+    retired = state.get("retired_markets") or {}
+    for m, rows in sorted(by_market.items()):
+        trades = [r for r in rows if _kind(r) in CBA.FILL_KINDS]
+        times = [t for t in (_row_time(r) for r in trades) if t is not None]
+        if not trades:
+            continue
+        if len(times) != len(trades):
+            return dict(out, why="UNDATED_TRADE_ROW", market=m)
+        if max(times) < t0:
+            continue                    # inside the opening balance
+        if min(times) < t0:
+            return dict(out, why="MARKET_STRADDLES_ANCHOR", market=m)
+        n += 1
+        fills, bad = VBR.normalise(rows, m)
+        pos = VB.position_from_fills(fills)
+        row = retired.get(m) if isinstance(retired.get(m), Mapping) else None
+        if bad or not pos["readable"] or pos["sells"]:
+            booked = None if row is None else CBA._d(row.get("settlement_pnl"))
+            if booked is None:
+                return dict(out, why="MARKET_UNREADABLE_AND_UNBOOKED",
+                            market=m)
+            substituted += 1
+            lo, hi = lo + booked, hi + booked
+            continue
+        spent = -(pos["cost"] + pos["fees"])
+        if m in open_set:
+            lo, hi = lo + spent, hi + spent
+            continue
+        yes = None if row is None else CBA._d(row.get("yes_value"))
+        if yes in (D(0), D(1)):
+            pay = pos["up_qty"] * yes + pos["dn_qty"] * (D(1) - yes)
+            lo, hi = lo + spent + pay, hi + spent + pay
+        else:
+            a, b = (min(pos["up_qty"], pos["dn_qty"]),
+                    max(pos["up_qty"], pos["dn_qty"]))
+            if a != b:
+                ranged += 1
+            lo, hi = lo + spent + a, hi + spent + b
+    actual = closing + holds
+    e_lo, e_hi = opening + ext + lo, opening + ext + hi
+    short = max(D(0), e_lo - actual)
+    surplus = max(D(0), actual - e_hi)
+    return dict(
+        out, evaluated=True, why=None,
+        external_flows_since_anchor_usd=str(ext),
+        trading_cash_since_anchor_usd=[str(lo), str(hi)],
+        expected_closing_usd=[str(e_lo), str(e_hi)],
+        residual_usd=[str(actual - e_hi), str(actual - e_lo)],
+        shortfall_usd=str(short), surplus_usd=str(surplus),
+        closes=bool(short <= CASH_TOLERANCE_USD
+                    and surplus <= CASH_TOLERANCE_USD),
+        markets=n, markets_on_ledger_figure=substituted,
+        markets_with_outcome_range=ranged,
+        tolerance_usd=str(CASH_TOLERANCE_USD))
+
+
+def reconcile_positions(by_market: Mapping[str, List[Any]],
+                        venue_positions: Optional[Mapping[str, Any]],
+                        retired: Iterable[str]) -> Dict[str, Any]:
+    """The venue's open positions beside what the journal's fills net to,
+    and the cash still at risk in them. The venue nets the two outcomes, so
+    the comparison is on the net."""
+    if venue_positions is None:
+        return {"evaluated": False, "why": "POSITIONS_UNREADABLE"}
+    done = set(retired)
+    mism: List[Dict[str, Any]] = []
+    exposure = D(0)
+    for m, legs in sorted(venue_positions.items()):
+        try:
+            v_net = D(str(legs.get("UP", 0))) - D(str(legs.get("DOWN", 0)))
+        except Exception:                                 # noqa: BLE001
+            return {"evaluated": False, "why": "POSITIONS_UNREADABLE"}
+        if v_net == 0 or m in done:
+            continue
+        fills, bad = VBR.normalise(list(by_market.get(m) or ()), m)
+        pos = VB.position_from_fills(fills)
+        if bad or not pos["readable"]:
+            mism.append({"market": m, "venue_net": str(v_net),
+                         "journal_net": None})
+            continue
+        if pos["net_up_minus_down"] != v_net:
+            mism.append({"market": m, "venue_net": str(v_net),
+                         "journal_net": str(pos["net_up_minus_down"])})
+        exposure += max(D(0), pos["cost"] + pos["fees"]
+                        - min(pos["up_qty"], pos["dn_qty"]))
+    return {"evaluated": True, "why": None, "mismatches": mism[:20],
+            "mismatch_count": len(mism),
+            "open_markets": sum(1 for m, l in venue_positions.items()
+                                if m not in done),
+            "unsettled_exposure_usd": str(exposure)}
+
+
+def ownership(events: Iterable[Mapping[str, Any]],
+              entries: Iterable[Mapping[str, Any]],
+              attributions: Optional[Mapping[str, str]] = None
+              ) -> Dict[str, Any]:
+    """Who made each market's fills, beside its venue result. ATTRIBUTION
+    ONLY: nothing here enters, or is subtracted from, an account total."""
+    att = attributions or {}
+    per: Dict[str, set] = {}
+    fills: Dict[str, int] = {}
+    for e in events:
+        if e.get("kind") != TRADE or not e.get("market"):
+            continue
+        m = str(e["market"])
+        per.setdefault(m, set()).add(str(e.get("origin") or "UNKNOWN"))
+        fills[m] = fills.get(m, 0) + 1
+    pnl = {str(e["market"]): (e["result"].get("pnl")
+                              if e["result"].get("complete") else None)
+           for e in entries}
+    by: Dict[str, Dict[str, Any]] = {}
+    for m, origins in per.items():
+        owner = att.get(m)
+        if owner is None:
+            o = "MIXED" if len(origins) > 1 else next(iter(origins))
+            owner = ("AUTOMATIC:%s" % series_of(m)) if o == "AUTOMATIC" else o
+        b = by.setdefault(owner, {"markets": 0, "fills": 0,
+                                  "venue_pnl_usd": D(0),
+                                  "markets_without_venue_result": 0})
+        b["markets"] += 1
+        b["fills"] += fills[m]
+        if pnl.get(m) is None:
+            b["markets_without_venue_result"] += 1
+        else:
+            b["venue_pnl_usd"] += pnl[m]
+    return {"by_owner": {k: dict(v, venue_pnl_usd=str(v["venue_pnl_usd"]))
+                         for k, v in sorted(by.items())},
+            "labels": ("attribution of the journal's fills by the venue's "
+                       "manual-order indicator and the market's series, or "
+                       "an audited CLASSIFY entry. Reported beside the "
+                       "account totals and never part of them.")}
+
+
+# ----------------------------------------------------------------- snapshot
+
+def _room(block: Any, tag: str) -> Tuple[Optional[D], Optional[str], bool]:
+    """(headroom, refusal reason, configured) from an existing equity block.
+    OFF is the publisher saying the owner configured no such limit."""
+    if not isinstance(block, Mapping):
+        return None, "%s_NOT_PUBLISHED" % tag, True
+    if block.get("state") == "OFF":
+        return None, None, False
+    if block.get("state") != "ON":
+        return None, "%s_STATE_%s" % (tag, str(block.get("state"))[:24]), True
+    if block.get("refusal"):
+        return None, "%s:%s" % (tag, str(block["refusal"])[:60]), True
+    room = CBA._d(block.get("room_usd"))
+    if room is None:
+        return None, "%s_ROOM_UNREADABLE" % tag, True
+    return room, None, True
+
+
+def equity_room_net_of_flows(block: Any, flows: Mapping[str, Any], *,
+                             feed_complete: bool
+                             ) -> Tuple[Optional[D], Optional[str]]:
+    """The equity baseline's room when the only thing refusing it is that
+    money moved: the journal knows WHAT moved, so the period is measured net
+    of it instead of refusing. An inflow can only be subtracted -- a row
+    whose direction the venue's sign does not establish (TRANSFER) is taken
+    as an inflow of its absolute size, the direction that leaves less room.
+    Anything the journal cannot classify still refuses.
+    """
+    try:
+        base = CBA._d(block.get("baseline_equity_usd"))
+        now_v = CBA._d(block.get("equity_now_usd"))
+        mx = CBA._d(block.get("max_drawdown_usd"))
+        since = VCA.parse_time(block.get("baseline_at_utc"))
+    except AttributeError:
+        return None, "EQUITY_BASELINE_UNREADABLE"
+    if None in (base, now_v, mx, since):
+        return None, "EQUITY_BASELINE_UNREADABLE"
+    if not feed_complete:
+        return None, "EQUITY_BASELINE:JOURNAL_NOT_COMPLETE"
+    if flows["unreadable_keys"]:
+        return None, "EQUITY_BASELINE:UNCLASSIFIED_CASH_ROWS"
+    net = D(0)
+    for r in flows["rows"]:
+        t = VCA.parse_time(r.get("time"))
+        if t is None:
+            return None, "EQUITY_BASELINE:UNDATED_CASH_ROW"
+        if t >= since:
+            net += r["usd"] if r["sign_verified"] else abs(r["usd"])
+    change = now_v - base - net
+    return mx + min(D(0), change), None
+
+
+def _open_markets(venue_positions: Any) -> List[str]:
+    """Markets in which the venue still holds a non-zero position."""
+    out = []
+    for m, legs in (venue_positions or {}).items():
+        try:
+            if any(D(str(v)) != 0 for v in legs.values()):
+                out.append(str(m))
+        except Exception:                                 # noqa: BLE001
+            out.append(str(m))          # unreadable is not "flat"
+    return out
+
+
+def build_snapshot(*, now: dt.datetime, sequence: int,
+                   state: Mapping[str, Any], journal: Journal,
+                   lifetime_booked: Any, utc_day: Any, utc_day_realized: Any,
+                   ceiling: Any, daily_halt: Any,
+                   portfolio_drawdown: Any = None,
+                   equity_baseline: Any = None,
+                   closing_cash: Any = None, cash_age_s: Any = None,
+                   order_holds: Any = None,
+                   venue_positions: Optional[Mapping[str, Any]] = None,
+                   ledger_unresolved: Any = 0,
+                   approved_hash: Any = None,
+                   journal_age_s: Any = None, full_pass_age_s: Any = None,
+                   position_mismatch_age_s: Any = None,
+                   last_cash_verdict: Optional[Mapping[str, Any]] = None
+                   ) -> Dict[str, Any]:
+    """The canonical snapshot. PURE given its arguments: it reads the
+    journal's in-memory view and the store's state mapping and returns a new
+    sealed block. Every figure a lane may act on is in here and nowhere
+    else."""
+    reasons: List[str] = []
+    alerts: List[str] = []
+    life, ceil = CBA._d(lifetime_booked), CBA._d(ceiling)
+    day, halt = CBA._d(utc_day_realized), CBA._d(daily_halt)
+    events = journal.current()
+    feed_complete = bool(journal.corrupt is None
+                         and journal.cursor.get("full_pass_utc"))
+    if journal.corrupt is not None:
+        reasons.append("JOURNAL_CORRUPT")
+    elif not feed_complete:
+        reasons.append("JOURNAL_NO_COMPLETE_PASS")
+    for age, cap, tag in ((journal_age_s, JOURNAL_MAX_AGE_S, "JOURNAL_STALE"),
+                          (full_pass_age_s, FULL_MAX_AGE_S,
+                           "JOURNAL_FULL_PASS_STALE")):
+        if age is None or float(age) > cap:
+            reasons.append(tag)
+    if None in (life, ceil, day, halt):
+        reasons.append("LEDGER_FIGURES_UNREADABLE")
+    if ledger_unresolved is None or int(ledger_unresolved or 0) != 0:
+        reasons.append("LEDGER_UNRESOLVED_COST_BASIS")
+    corr = active_corrections(journal.corrections, approved_hash)
+    fixes = {str(c["event_key"]): c for c in corr["entries"]
+             if c["kind"] == CLASSIFY and c.get("event_key")
+             and c.get("void") is None and c["approved"]}
+    owners = {str(c["market"]): str(c["owner"]) for c in corr["entries"]
+              if c["kind"] == CLASSIFY and c.get("market") and c.get("owner")
+              and c.get("void") is None}
+    by_market = rows_by_market(events)
+    open_markets = _open_markets(venue_positions)
+    ml = market_ledger(state, by_market, feed_complete=feed_complete, now=now,
+                       corrections=corr, open_markets=open_markets)
+    flows = cash_flows(events, fixes)
+    today = str(utc_day or now.strftime("%Y-%m-%d"))
+    reserve = sum((i["usd"] for i in ml["items"]), D(0))
+    reserve_today = sum((i["usd"] for i in ml["items"]
+                         if i.get("utc_day") in (None, today)), D(0))
+    if ml["unquantified"]:
+        reasons.append("UNQUANTIFIED_MARKETS:%d" % len(ml["unquantified"]))
+    # ---- cash, positions, unsettled exposure
+    cash = reconcile_cash(state, by_market, flows, feed_complete=feed_complete,
+                          closing_cash=closing_cash, order_holds=order_holds,
+                          open_markets=open_markets)
+    if not cash["evaluated"] and isinstance(last_cash_verdict, Mapping) \
+            and cash.get("why") in ("ORDER_HOLDS_UNKNOWN",
+                                    "CLOSING_CASH_NOT_READ"):
+        age = last_cash_verdict.get("age_s")
+        if age is not None and float(age) <= CASH_VERDICT_MAX_AGE_S:
+            cash = dict(last_cash_verdict["verdict"], carried_age_s=age,
+                        carried_because=cash.get("why"))
+    cash_reserve = D(0)
+    if not cash["evaluated"]:
+        reasons.append("CASH_IDENTITY_NOT_EVALUATED:%s" % cash.get("why"))
+    else:
+        short = D(cash["shortfall_usd"])
+        if short > CASH_TOLERANCE_USD:
+            cash_reserve = -short
+            alerts.append("CASH_SHORTFALL_RESERVED:%s" % short)
+        if D(cash["surplus_usd"]) > CASH_TOLERANCE_USD:
+            alerts.append("CASH_SURPLUS_NOT_CREDITED:%s" % cash["surplus_usd"])
+    positions = reconcile_positions(
+        by_market, venue_positions,
+        (state.get("retired_markets") or {}).keys())
+    if not positions["evaluated"]:
+        reasons.append("POSITIONS_NOT_EVALUATED:%s" % positions.get("why"))
+    elif positions["mismatch_count"]:
+        if position_mismatch_age_s is not None \
+                and float(position_mismatch_age_s) <= POSITION_GRACE_S:
+            alerts.append("POSITIONS_LAGGING:%d" % positions["mismatch_count"])
+        else:
+            reasons.append("POSITION_MISMATCH:%d"
+                           % positions["mismatch_count"])
+    reserve += cash_reserve
+    reserve_today += cash_reserve
+    # ---- trading figures
+    realized = None if life is None else life + ml["corrections_usd"]
+    corr_today = sum((a["usd"] for a in ml["applied"]
+                      if a.get("utc_day") == today), D(0))
+    fees = rebates = D(0)
+    fee_unreadable = 0
+    for e in events:
+        if e.get("kind") != TRADE:
+            continue
+        f = CBA._d(e.get("fee_usd"))
+        if f is None:
+            fee_unreadable += 1
+        else:
+            fees += max(D(0), f)
+            rebates += max(D(0), -f)
+    by_cat = {k: {"n": v["n"], "usd": str(v["usd"])}
+              for k, v in sorted(flows["by_category"].items())}
+    transfers_in = max(D(0), flows["by_category"].get(
+        TRANSFER, {"usd": D(0)})["usd"])
+    #: a reward is confirmed when BOTH the incentives endpoint says PAID and
+    #: the cash arrived: the lesser of the two, so neither source can
+    #: credit what the other does not show
+    rewards_confirmed = min(flows["rewards_paid_usd"], transfers_in)
+    incentives = rewards_confirmed + sum(
+        (flows["by_category"].get(c, {"usd": D(0)})["usd"]
+         for c in INCENTIVE), D(0))
+    if flows["rewards_paid_usd"] != transfers_in:
+        alerts.append("REWARD_TRANSFER_ATTRIBUTION_OPEN:%s"
+                      % (transfers_in - flows["rewards_paid_usd"]))
+    # ---- headroom
+    cons_life = None if realized is None else realized + reserve
+    cons_day = None if day is None else day + corr_today + reserve_today
+    head: Dict[str, Any] = {
+        "lifetime_usd": None if None in (ceil, cons_life)
+        else str(ceil + cons_life),
+        "daily_usd": None if None in (halt, cons_day)
+        else str(halt + cons_day)}
+    dd_room, dd_why, dd_on = _room(portfolio_drawdown, "PORTFOLIO_DRAWDOWN")
+    if dd_why:
+        reasons.append(dd_why)
+    head["drawdown_usd"] = None if dd_room is None else str(dd_room)
+    eq_room, eq_why, eq_on = _room(equity_baseline, "EQUITY_BASELINE")
+    eq_net_of_flows = False
+    if eq_why and isinstance(equity_baseline, Mapping) and str(
+            equity_baseline.get("refusal")) in (
+                "EQUITY_TRANSFERS_NOT_ESTABLISHED",) and (
+                    (equity_baseline.get("transfers") or {}).get("why")
+                    == "MONEY_MOVED_SINCE_BASELINE"):
+        eq_room, eq_why = equity_room_net_of_flows(
+            equity_baseline, flows, feed_complete=feed_complete)
+        eq_net_of_flows = eq_why is None
+    if eq_why:
+        reasons.append(eq_why)
+    head["equity_baseline_usd"] = None if eq_room is None else str(eq_room)
+    listed = [D(head[k]) for k in SNAP.HEADROOM_KEYS if head.get(k) is not None]
+    need = 2 + int(dd_on) + int(eq_on)
+    head["new_exposure_usd"] = (str(min(listed)) if len(listed) == need
+                                and listed else None)
+    if head["new_exposure_usd"] is None and not reasons:
+        reasons.append("HEADROOM_UNAVAILABLE")
+    status = (SNAP.UNRECONCILED if reasons else
+              SNAP.RESERVED if reserve < 0 or alerts else SNAP.RECONCILED)
+    by_reason: Dict[str, Dict[str, Any]] = {}
+    for i in ml["items"]:
+        k = str(i["reason"]).split(":")[0]
+        b = by_reason.setdefault(k, {"n": 0, "usd": D(0)})
+        b["n"] += 1
+        b["usd"] += i["usd"]
+    if cash_reserve:
+        by_reason["CASH_SHORTFALL"] = {"n": 1, "usd": cash_reserve}
+    log = [r for r in (state.get("accounting_rebase_log") or [])
+           if isinstance(r, Mapping)]
+    snap = {
+        "schema": SNAP.SCHEMA, "sequence": int(sequence),
+        "as_of_utc": _iso(now),
+        "anchor": {
+            "rebased_at_utc": _s(log[-1].get("t")) if log else None,
+            "cash_read_utc": _s((state.get("cash_anchor") or {}).get(
+                "at_read_utc")),
+            "rebases_on_record": len(log),
+            "labels": "the ledger's own re-anchor, read and never moved"},
+        "limits": {"cumulative_loss_ceiling_usd": _s(ceil),
+                   "daily_halt_usd": _s(halt),
+                   "portfolio_max_drawdown_usd": (
+                       portfolio_drawdown.get("max_drawdown_usd")
+                       if isinstance(portfolio_drawdown, Mapping) else None),
+                   "equity_baseline_max_drawdown_usd": (
+                       equity_baseline.get("max_drawdown_usd")
+                       if isinstance(equity_baseline, Mapping) else None)},
+        "trading": {
+            "ledger_booked_lifetime_usd": _s(life),
+            "corrections_booked_usd": str(ml["corrections_usd"]),
+            "realized_trading_pnl_usd": _s(realized),
+            "utc_day": today,
+            "utc_day_realized_usd": (None if day is None
+                                     else str(day + corr_today)),
+            "fees_usd": str(fees), "per_fill_rebates_usd": str(rebates),
+            "trades_with_unreadable_fee": fee_unreadable,
+            "labels": ("fees and per-fill rebates are the venue's commission "
+                       "on our side of every trade in the journal. They are "
+                       "INSIDE a market's result (payout - cost - fees) and "
+                       "are shown here, never added again")},
+        "incentives": {
+            "confirmed_usd": str(incentives),
+            "rewards_confirmed_usd": str(rewards_confirmed),
+            "rewards_paid_per_earnings_usd": str(flows["rewards_paid_usd"]),
+            "rewards_not_credited_usd": str(
+                flows["rewards_not_credited_usd"]),
+            "labels": "separate from trading P&L; read by no loss gate"},
+        "external_cash_flows": by_cat,
+        "net_pnl_usd": None if realized is None else str(realized + incentives),
+        "reserve": {
+            "unresolved_usd": str(reserve), "items": len(ml["items"]),
+            "by_reason": {k: {"n": v["n"], "usd": str(v["usd"])}
+                          for k, v in sorted(by_reason.items())},
+            "largest": [{"market": i.get("market"), "usd": str(i["usd"]),
+                         "reason": i["reason"]} for i in sorted(
+                             ml["items"], key=lambda i: i["usd"])[:10]],
+            "upward_pending_not_credited_usd": str(sum(
+                (p["usd"] for p in ml["pending"]), D(0)) + sum(
+                (p["usd"] for p in ml["corrections_pending"]), D(0))),
+            "upward_pending_markets": len(ml["pending"]),
+            "corrections_awaiting_approval": [
+                {"id": p["id"], "market": p["market"], "usd": str(p["usd"])}
+                for p in ml["corrections_pending"]] + [
+                {"id": i, "kind": VOID} for i in corr["pending_voids"]],
+            "unquantified_markets": len(ml["unquantified"]),
+            "unquantified_examples": [u["market"]
+                                      for u in ml["unquantified"][:5]],
+            "ledger_bookings_without_venue_result": {
+                "n": len(ml["unverified"]),
+                "booked_usd": str(sum((u["booked_usd"] or D(0)
+                                       for u in ml["unverified"]), D(0)))}},
+        "conservative": {"lifetime_usd": _s(cons_life),
+                         "utc_day_usd": _s(cons_day)},
+        "headroom": head,
+        "reconciliation": {
+            "status": status, "reasons": reasons, "alerts": alerts,
+            "cash": cash, "positions": positions,
+            "equity_baseline_measured_net_of_cash_flows": eq_net_of_flows},
+        "ownership": ownership(events, ml["entries"], owners),
+        "freshness": {
+            "journal_last_pass_age_s": journal_age_s,
+            "journal_full_pass_age_s": full_pass_age_s,
+            "cash_age_s": cash_age_s,
+            "journal_max_age_s": JOURNAL_MAX_AGE_S,
+            "full_pass_max_age_s": FULL_MAX_AGE_S,
+            "reader_max_age_s": SNAP.MAX_AGE_S},
+        "journal": {
+            "events": len(journal.events), "keys": len(journal.by_key),
+            "derived_keys": sum(1 for e in events if e.get("key_derived")),
+            "head": journal.head,
+            "corrections": len(journal.corrections),
+            "corrections_head": journal.corrections_head,
+            "corrections_approved": corr["approved_n"],
+            "full_pass_utc": journal.cursor.get("full_pass_utc"),
+            "torn_tail_dropped": journal.torn_tail},
+    }
+    return SNAP.seal(snap)
+
+
+# ------------------------------------------------------------- the publisher
+
+class Publisher:
+    """What the service holds: the journal, the paced reader and the last
+    sealed snapshot. `step` runs on the service's tick; `lines` is served
+    from the registry's thread and only reads."""
+
+    def __init__(self, directory: str) -> None:
+        self.journal = Journal(directory)
+        self.ingest = Ingest()
+        self.n = 0
+        self.last: Optional[Dict[str, Any]] = None
+        self.last_error: Optional[str] = None
+        self._mismatch_since: Optional[float] = None
+        self._cash_verdict: Optional[Tuple[float, Dict[str, Any]]] = None
+
+    def sequence(self) -> int:
+        self.n += 1
+        return int(self.journal.cursor.get("boots") or 0) * 10 ** 9 + self.n
+
+    def ages(self, wall: dt.datetime) -> Tuple[Optional[float],
+                                               Optional[float]]:
+        def age(key: str) -> Optional[float]:
+            t = VCA.parse_time(self.journal.cursor.get(key))
+            return None if t is None else round(
+                (wall - t).total_seconds(), 1)
+        return age("last_pass_utc"), age("full_pass_utc")
+
+    #: an unchanged account is not recomputed more often than this
+    REUSE_S = 300.0
+
+    @staticmethod
+    def _fingerprint(journal: Journal, kw: Mapping[str, Any]) -> str:
+        st = kw.get("state") or {}
+
+        def blk(b: Any) -> Any:
+            return None if not isinstance(b, Mapping) else [
+                b.get(k) for k in ("state", "refusal", "room_usd",
+                                   "equity_now_usd", "baseline_id")]
+        return _sha(SNAP.canonical_json([
+            journal.head, journal.corrections_head, journal.corrupt,
+            bool(journal.cursor.get("full_pass_utc")),
+            os.environ.get(APPROVED_ENV),
+            len(st.get("retired_markets") or {}),
+            len(st.get("accounting_rebase_log") or []),
+            st.get("cash_anchor"), sorted((st.get("positions") or {}).items()),
+            [str(kw.get(k)) for k in (
+                "lifetime_booked", "utc_day", "utc_day_realized", "ceiling",
+                "daily_halt", "closing_cash", "order_holds",
+                "ledger_unresolved")],
+            blk(kw.get("portfolio_drawdown")), blk(kw.get("equity_baseline")),
+            kw.get("venue_positions")]))
+
+    def rebuild(self, *, mono: float, **kw: Any) -> Dict[str, Any]:
+        wall = kw["now"]
+        j_age, f_age = self.ages(wall)
+        fp = self._fingerprint(self.journal, kw)
+        prev = getattr(self, "_built", None)
+        if (prev is not None and prev[0] == fp
+                and mono - prev[1] < self.REUSE_S and self.last is not None
+                and self._mismatch_since is None
+                and "carried_age_s" not in self.last["reconciliation"]["cash"]
+                and j_age is not None and j_age <= JOURNAL_MAX_AGE_S
+                and f_age is not None and f_age <= FULL_MAX_AGE_S):
+            #: nothing the figures depend on has changed: the same content,
+            #: re-stamped and re-sealed
+            snap = dict(self.last, sequence=self.sequence(),
+                        as_of_utc=_iso(wall))
+            snap["journal"] = dict(
+                snap["journal"],
+                full_pass_utc=self.journal.cursor.get("full_pass_utc"))
+            snap["freshness"] = dict(
+                snap["freshness"], journal_last_pass_age_s=j_age,
+                journal_full_pass_age_s=f_age,
+                cash_age_s=kw.get("cash_age_s"))
+            self.last = SNAP.seal(snap)
+            return self.last
+        last = None
+        if self._cash_verdict is not None:
+            last = {"age_s": round(mono - self._cash_verdict[0], 1),
+                    "verdict": self._cash_verdict[1]}
+        mm_age = (None if self._mismatch_since is None
+                  else mono - self._mismatch_since)
+        snap = build_snapshot(
+            sequence=self.sequence(), journal=self.journal,
+            journal_age_s=j_age, full_pass_age_s=f_age,
+            position_mismatch_age_s=mm_age if mm_age is not None else 0.0,
+            last_cash_verdict=last,
+            approved_hash=os.environ.get(APPROVED_ENV), **kw)
+        rec = snap["reconciliation"]
+        if rec["positions"].get("mismatch_count"):
+            if self._mismatch_since is None:
+                self._mismatch_since = mono
+        else:
+            self._mismatch_since = None
+        if rec["cash"].get("evaluated") and "carried_age_s" not in rec["cash"]:
+            self._cash_verdict = (mono, dict(rec["cash"]))
+        self.last = snap
+        self._built = (fp, mono)
+        return snap
+
+
+def order_holds(state: Mapping[str, Any]) -> Optional[D]:
+    """Dollars the venue holds against resting buys this ledger knows of
+    (its own and adopted ones). None when a row cannot be read."""
+    total = D(0)
+    for row in (state.get("live_orders") or {}).values():
+        if not isinstance(row, Mapping):
+            return None
+        px = CBA._d(row.get("price", row.get("px")))
+        qty = CBA._d(row.get("leaves", row.get("remaining", row.get("qty"))))
+        if px is None or qty is None:
+            return None
+        total += px * qty
+    return total
+
+
+def journal_dir(store: Any, env: Optional[Mapping[str, str]] = None
+                ) -> Optional[str]:
+    """Where the journal lives: `L5_ACCOUNT_JOURNAL_DIR`, else a directory
+    beside the ledger file on the same volume."""
+    e = os.environ if env is None else env
+    d = str(e.get(DIR_ENV) or "").strip()
+    if d:
+        return d
+    path = str(getattr(store, "path", "") or "").strip()
+    return os.path.join(os.path.dirname(path) or ".", "account_journal") \
+        if path else None
+
+
+def unavailable(reason: str) -> Dict[str, Any]:
+    """What is published when the snapshot cannot be built. It carries no
+    hash, so every reader refuses it."""
+    return {SNAP.BLOCK_KEY: {"schema": SNAP.SCHEMA, "unavailable": reason}}
+
+
+def lines(runner: Any) -> Dict[str, Any]:
+    """The added key for the account-risk record: {} when OFF (the record
+    is then exactly what it was), else the last sealed snapshot. Reads only;
+    never raises."""
+    try:
+        if mode() != MODE_PUBLISH:
+            return {}
+        pub = getattr(runner, "_account_journal", None)
+        if pub is None or pub.last is None:
+            return unavailable("NOT_BUILT_YET" if pub is None
+                               or pub.last_error is None else pub.last_error)
+        return {SNAP.BLOCK_KEY: pub.last}
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return unavailable("LINES_FAILED:%s" % type(exc).__name__)
+
+
+#: the snapshot is rebuilt on the tick no more often than this
+REBUILD_S = 5.0
+
+
+def step(runner: Any, now: float, *, emit: Any = None,
+         wall: Optional[dt.datetime] = None) -> None:
+    """One tick: read a little of the feed, then rebuild the snapshot from
+    the figures the account-risk record already holds. OFF unless the mode
+    is PUBLISH. Calls no writing method of the store."""
+    if mode() != MODE_PUBLISH:
+        return
+    pub = getattr(runner, "_account_journal", None)
+    if pub is None:
+        d = journal_dir(runner.store)
+        if not d:
+            return
+        pub = Publisher(d)
+        runner._account_journal = pub
+    out = pub.ingest.step(pub.journal, getattr(runner, "transport", None),
+                          float(now))
+    if emit is not None and ("pass" in out or "walk_failed" in out):
+        emit("L5_ACCOUNT_JOURNAL", out)
+    if now - getattr(pub, "_rebuilt_at", -1e18) < REBUILD_S:
+        return
+    pub._rebuilt_at = now
+    try:
+        base = runner.account_risk_line()
+        st = runner.store.state
+        try:
+            positions = {m: {k: str(v) for k, v in legs.items()}
+                         for m, legs in
+                         runner.store.positions_by_market().items()}
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            positions = None
+        unres = base.get("unresolved_cost_basis")
+        cash_t = getattr(runner, "available_cash_t", None)
+        snap = pub.rebuild(
+            mono=float(now), now=wall or dt.datetime.now(dt.timezone.utc),
+            state=st, lifetime_booked=base.get("lifetime_realized_usd"),
+            utc_day=base.get("utc_day"),
+            utc_day_realized=base.get("utc_day_realized_usd"),
+            ceiling=base.get("cumulative_loss_ceiling_usd"),
+            daily_halt=base.get("daily_halt_usd"),
+            portfolio_drawdown=base.get("portfolio_drawdown"),
+            equity_baseline=base.get("equity_baseline"),
+            closing_cash=getattr(runner, "available_cash_usd", None),
+            cash_age_s=(None if cash_t is None
+                        else round(float(now) - cash_t, 1)),
+            order_holds=order_holds(st), venue_positions=positions,
+            ledger_unresolved=(None if not isinstance(unres, Mapping)
+                               else unres.get("count")))
+        pub.last_error = None
+        key = (snap["reconciliation"]["status"],
+               snap["headroom"].get("new_exposure_usd"),
+               snap["reserve"]["unresolved_usd"])
+        if emit is not None and key != getattr(pub, "_emitted", None):
+            pub._emitted = key
+            emit("L5_ACCOUNT_SNAPSHOT", {
+                k: snap[k] for k in (
+                    "schema", "sequence", "as_of_utc", "trading", "reserve",
+                    "conservative", "headroom", "content_sha256")}
+                | {"reconciliation": {
+                    k: snap["reconciliation"][k]
+                    for k in ("status", "reasons", "alerts")}})
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        #: a snapshot that cannot be built is withdrawn, not left standing
+        pub.last = None
+        pub.last_error = "BUILD_FAILED:%s" % type(exc).__name__

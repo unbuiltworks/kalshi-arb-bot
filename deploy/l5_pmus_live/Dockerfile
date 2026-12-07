@@ -200,6 +200,10 @@ COPY src/l5_venue_superset_correction.py src/l5_venue_superset_correction.py
 # (guarded). Report only; OFF unless L5_VENUE_BASIS=REPORT.
 COPY src/l5_venue_basis.py src/l5_venue_basis.py
 COPY src/l5_venue_basis_report.py src/l5_venue_basis_report.py
+# Lazily imported by account_journal_step / account_journal_lines; OFF unless
+# L5_ACCOUNT_JOURNAL=PUBLISH
+COPY src/l5_account_snapshot.py src/l5_account_snapshot.py
+COPY src/l5_account_journal.py src/l5_account_journal.py
 COPY config/venue_superset_manifest_20261120.json config/venue_superset_manifest_20261120.json
 # The blocked-arm switch gate, called from the HEARTBEAT when
 # L5_ARM_SWITCH_PROBE is on. Its import is guarded, so a missing COPY
