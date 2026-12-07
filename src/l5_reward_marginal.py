@@ -35,3 +35,37 @@ def expected_delta(scenarios, *, minimum="1"):
             return None
         result += w * delta
     return result
+
+
+def projected_pool_share(pool, own_score, other_score):
+    """Conditional model only: caller must verify proportional allocation,
+    score units, eligibility and program-period identity. Scores are
+    projected FINAL scores, not instantaneous book depth."""
+    if any(x is None for x in (pool, own_score, other_score)):
+        return None
+    p, a, b = (D(str(x)) for x in (pool, own_score, other_score))
+    if not all(x.is_finite() and x >= 0 for x in (p,a,b)):
+        raise ValueError("invalid pool or score")
+    if a == 0:
+        return D(0)
+    return p * a / (a+b)
+
+def daily_plan_delta(programs, *, minimum="1"):
+    """One common scenario, one UTC payout day. Each unique program-period
+    row: (identity, pool, own_hold_score, own_candidate_score,
+    other_hold_score, other_candidate_score).
+    Caller must supply ALL account programs, including unchanged ones.
+    Never sum the same shared pool separately for each market."""
+    seen = set()
+    hold = candidate = D(0)
+    for key, pool, h, c, oh, oc in programs:
+        if not key or key in seen:
+            raise ValueError("missing or duplicate program-period")
+        seen.add(key)
+        x = projected_pool_share(pool,h,oh)
+        y = projected_pool_share(pool,c,oc)
+        if x is None or y is None:
+            return None
+        hold += x
+        candidate += y
+    return payable_delta(hold,candidate,minimum=minimum)
