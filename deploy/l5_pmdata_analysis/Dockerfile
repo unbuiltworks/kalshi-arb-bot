@@ -7,5 +7,8 @@ COPY scripts/l5_btc5m_eval/event_data/hbt_adapter.py /app/event_data/hbt_adapter
 COPY scripts/l5_btc5m_eval/event_data/hbt_benchmark.py /app/event_data/hbt_benchmark.py
 COPY scripts/l5_btc5m_eval/event_data/pmus_event_audit.py /app/event_data/pmus_event_audit.py
 COPY scripts/l5_btc5m_eval/event_data/pmdata_summary.py /app/event_data/pmdata_summary.py
+# pure helpers (stdlib only, no I/O, not wired into any live path): payoff optimizer + lock-experiment replay
+COPY src/l5_payoff_optimizer.py /app/event_data/l5_payoff_optimizer.py
+COPY deploy/l5_pmdata_analysis/lock_experiment.py /app/event_data/lock_experiment.py
 COPY deploy/l5_pmdata_analysis/pmdata_analysis.py /app/pmdata_analysis.py
 CMD ["python3", "-I", "/app/pmdata_analysis.py"]

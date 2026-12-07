@@ -115,7 +115,7 @@ def normalize_books(l2, side='UP', tick=TICK, rep=None):
     for i in range(len(l2)):
         bp, bs, ap, as_, st = (c[i] for c in cols)
         rep['l2_rows'] += 1
-        r = dict(exch=int(exm[i]), local=int(lom[i]), state=st, bids=None, asks=None)
+        r = dict(exch=int(exm[i]), local=int(lom[i]), state=st, bids=None, asks=None, row=i)   # row = file position
         if st != OPEN:
             r['flag'] = 'NOT_OPEN'
             out.append(r)
@@ -143,7 +143,7 @@ def normalize_books(l2, side='UP', tick=TICK, rep=None):
 
 
 def normalize_trades(trades, side='UP', tick=TICK, rep=None):
-    """-> list of dict(exch, local, px, qty, aggr (+1 buy-initiated in the chosen view, -1 sell), state)."""
+    """-> list of dict(exch, local, px, qty, aggr (+1 buy-initiated in the chosen view, -1 sell), state, row)."""
     rep = rep if rep is not None else new_report()
     if trades is None or len(trades) == 0:
         return []
@@ -174,7 +174,7 @@ def normalize_trades(trades, side='UP', tick=TICK, rep=None):
         if side == 'DOWN':
             px, aggr = _snap(1 - px, tick), -aggr
         out.append(dict(exch=int(exm[i]), local=int(lom[i]), px=px, qty=float(r['quantity']), aggr=aggr,
-                        state=st))
+                        state=st, row=i))
     return out
 
 

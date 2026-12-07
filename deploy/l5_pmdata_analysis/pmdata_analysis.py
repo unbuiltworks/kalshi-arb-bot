@@ -12,7 +12,20 @@ Safety scope:
   getaddrinfo raise);
 - reads <root>/pmdata/polymarket_us/{l2,trades}/YYYY/MM/DD/{slug}.parquet; writes ONLY
   <root>/pmdata/analysis/<run_id>/{windows.jsonl,summary.json};
-- prints one `L5_PMDATA_ANALYSIS_WINDOW {...}` line per window and one `L5_PMDATA_ANALYSIS_SUMMARY {...}` line.
+- prints `L5_PMDATA_ANALYSIS_WINDOW {...}` lines (two per window: section "core" and section
+  "lock_experiment") and `L5_PMDATA_ANALYSIS_SUMMARY {...}` lines (section "core", then section
+  "lock_experiment" once per split ALL / TRAIN / HELDOUT). Every line carries schema_version.
+
+SCHEMA pmdata-analysis-v2 SUPERSEDES the unversioned v1 output (release a54490611 and earlier). v1 numbers must
+not be compared or pooled with v2:
+  * v1 sorted a book BEFORE a trade at equal exchange timestamps although the adapter contract is trade first,
+    then the post-trade book; the tied trade was then subtracted from the queue twice (optimistic maker fills).
+    v2 uses an authoritative sequence field when both files carry one, else reports the conservative order
+    (trade first) as primary and the optimistic order (book first) as a bound, with per-window tie counts.
+  * v1 pooled markouts divided every horizon by the trade count; v2 divides by the per-horizon finite count.
+  * v2 markouts add the PRE-trade mid reference, censoring (window close, stale books, NaN mids) with counts,
+    price / time-to-expiry buckets and window-equal-weighted pooled means.
+  * v2 adds the BTC5m maker-to-profit-locking-taker experiment (lock_experiment.py + l5_payoff_optimizer.py).
 
 All simulated P&L is HYPOTHETICAL (historical replay, event-driven, queue-conservative). Nothing here is
 submitted/filled/realized. Settlement is INFERRED from the tape; ambiguous windows are excluded from totals.
@@ -47,8 +60,10 @@ def block_network():
 
 block_network()
 
+import copy  # noqa: E402
 import datetime as dt  # noqa: E402
 import glob  # noqa: E402
+import importlib.util  # noqa: E402
 import json  # noqa: E402
 import math  # noqa: E402
 import os  # noqa: E402
@@ -68,6 +83,26 @@ import pandas as pd  # noqa: E402
 import hbt_adapter as A  # noqa: E402
 import hbt_benchmark as B  # noqa: E402
 import pmdata_summary as S  # noqa: E402
+
+
+def _load(name):
+    """Load a pure helper module by file (works under `python3 -I`; keeps src/ off sys.path)."""
+    for d in (os.path.join(HERE, 'event_data'), HERE, os.path.join(HERE, '..', '..', 'src')):
+        f = os.path.join(d, name + '.py')
+        if os.path.isfile(f):
+            spec = importlib.util.spec_from_file_location(name, f)
+            m = importlib.util.module_from_spec(spec)
+            sys.modules[name] = m
+            spec.loader.exec_module(m)
+            return m
+    raise ImportError(name)
+
+
+O = _load('l5_payoff_optimizer')   # pure stdlib payoff/price/quantity optimizer
+X = _load('lock_experiment')       # pure replay of the maker-to-profit-locking-taker experiment
+
+SCHEMA_VERSION = 'pmdata-analysis-v2'
+SUPERSEDES = 'unversioned v1 (<= a54490611): tie double-count, pooled markout denominators'
 
 _build_events = A.build_events
 
@@ -102,6 +137,11 @@ MAKER_PAIR_MAX = 0.96       # B/D maker completion target (spring discipline)
 C_TILT_MIN = 0.005          # C: microprice tilt needed to take
 C_ASK_MAX = 0.90            # C: never take above this
 HORIZONS = (1, 5, 10, 30, 60)
+STALE_S = 3.0               # markouts: a reference book older than this is censored
+SEQ_COLS = ('sequence', 'sequence_number', 'seq', 'seq_num', 'seqnum', 'update_id')
+LOCK_PARAMS = dict(clip=CLIP, cap_clips=CAP_CLIPS, replenish_s=REPLENISH_S, latency_s=LATENCY_S, theta=str(THETA),
+                   decide_end_s=int(T_DECIDE_END), friday_notional=TAKER_NOTIONAL_MAX,
+                   friday_pair_max=TAKER_PAIR_MAX, stale_s=STALE_S)
 # B/C/D are run twice: taker orders capped like Friday ($0.10 notional) and uncapped (within the clip/side caps)
 STRATS = ('FRIDAY', 'A_PURE_MAKER', 'B_MAKER_SELECTIVE_COMPLETION|capped', 'B_MAKER_SELECTIVE_COMPLETION|uncapped',
           'C_TAKER_SAME_SIDE|capped', 'C_TAKER_SAME_SIDE|uncapped', 'D_COMBINED|capped', 'D_COMBINED|uncapped')
@@ -199,31 +239,79 @@ def audit_window(slug, l2, tr, start):
 
 
 # ------------------------------------------------------------------------------------------------ tape
+def _seq_col(l2, tr):
+    """A numeric, gap-free column of the same name in BOTH files is taken as the venue's authoritative order."""
+    if tr is None or not len(tr):
+        return None
+    for c in SEQ_COLS:
+        if c in l2 and c in tr and pd.api.types.is_numeric_dtype(l2[c]) and pd.api.types.is_numeric_dtype(tr[c]) \
+                and not l2[c].isna().any() and not tr[c].isna().any():
+            return c
+    return None
+
+
 def tape(l2, tr, start):
+    """-> (applied books, Path, trades, tie dict). tie['evs'] = {'CONS': events, 'OPT': events}: the merged
+    book/trade order under the conservative (trade first at equal exchange timestamps = adapter contract) and
+    optimistic (book first) tie rule; identical when an authoritative sequence field decides."""
     if tr is not None and len(tr):
-        tr = tr.drop_duplicates('trade_id', keep='first') if 'trade_id' in tr else tr
+        tr = (tr.drop_duplicates('trade_id', keep='first') if 'trade_id' in tr else tr).reset_index(drop=True)
     ev, rep, applied = A.build_events(l2, tr, 'UP', t_from_ns=start - 120 * NS, t_to_ns=start + 330 * NS)
     path = B.Path(applied)
     trs = [t for t in A.normalize_trades(tr, 'UP') if start - 120 * NS <= t['exch'] <= start + 330 * NS] \
         if tr is not None and len(tr) else []
-    return applied, path, trs
+    col = _seq_col(l2, tr)
+    bs = ts_ = None
+    if col is not None:
+        lv, tv = l2[col].to_numpy(), tr[col].to_numpy()
+        bs, ts_ = [float(lv[b['row']]) for b in applied], [float(tv[t['row']]) for t in trs]
+    end = start + 300 * NS
+    bt = {b['exch'] for b in applied}
+    inw = [t['exch'] for t in trs if start <= t['exch'] < end]
+    tied = [x for x in inw if x in bt]
+    tie = dict(order_source=('sequence:' + col) if col else 'none:conservative_and_optimistic_bounds',
+               primary='SEQUENCE' if col else 'CONS', trades_in_window=len(inw), trades_tied_with_book=len(tied),
+               tied_timestamps=len(set(tied)), tied_trade_share=_r(len(tied) / len(inw)) if inw else None,
+               evs={k: X.order_events(applied, trs, k, bs, ts_) for k in ('CONS', 'OPT')})
+    return applied, path, trs, tie
 
 
 def _val(path, i, arr):
     return arr[i] if i is not None and i >= 0 and np.isfinite(arr[i]) else np.nan
 
 
+def _px_bucket(p):
+    return 'px_lt20' if p < 0.2 else 'px_20_40' if p < 0.4 else 'px_40_60' if p < 0.6 else \
+        'px_60_80' if p < 0.8 else 'px_ge80'
+
+
+def _tte_bucket(s):
+    return 'tte_gt180' if s > 180 else ('tte_60_180' if s > 60 else 'tte_le60')
+
+
 def markouts(applied, path, trs, start):
     """Trades AT the touch (a maker buy at our hypothetical touch would have been hit). Sell-aggressor at the
     best bid = an UP-bid fill; buy-aggressor at the best ask = a DOWN-bid fill (sold UP at the ask). Markout in
-    the filled side's terms (positive = good for the maker), vs mid and microprice, by depth-ahead bucket."""
+    the filled side's terms (positive = good for the maker):
+      mid_Hs / micro_Hs  future mid / microprice minus the FILL price (includes the half-spread earned);
+      pre_Hs             future mid minus the PRE-trade mid (half-spread removed: pure adverse selection).
+    Buckets: depth ahead, pre-trade own-side price, time to expiry. Censored (counted, never imputed): a trade
+    whose pre-trade book is older than STALE_S; a horizon at/after the window close (300 s); a horizon whose
+    latest book is older than STALE_S; a horizon / pre-trade book with a one-sided (NaN) mid.
+    -> (markouts dict, censoring counts)."""
     res = {}
     end = start + 300 * NS
+    cen = dict(trades_with_side=0, trades_at_touch=0, pre_book_stale=0, pre_mid_nan=0, horizon_crosses_close=0,
+               horizon_book_stale=0, horizon_mid_nan=0, horizon_obs_kept=0)
     for t in trs:
         if not start <= t['exch'] < end or t['aggr'] == 0:
             continue
+        cen['trades_with_side'] += 1
         i = path.at(t['exch'] - 1)       # book strictly before the trade
         if i is None:
+            continue
+        if t['exch'] - path.t[i] > STALE_S * NS:
+            cen['pre_book_stale'] += 1
             continue
         if t['aggr'] < 0:
             px_touch, depth, side = path.bb[i], path.bq[i], 'UP_BID_hit_by_sell'
@@ -231,22 +319,74 @@ def markouts(applied, path, trs, start):
             px_touch, depth, side = path.ba[i], path.aq[i], 'DOWN_BID_hit_by_buy'
         if not np.isfinite(px_touch) or abs(t['px'] - px_touch) > 1e-9:
             continue
+        cen['trades_at_touch'] += 1
+        sgn = 1 if t['aggr'] < 0 else -1
+        pre = path.mid[i]
+        if not np.isfinite(pre):
+            cen['pre_mid_nan'] += 1
+        vals = {}
+        for h in HORIZONS:
+            tgt = t['exch'] + h * NS
+            if tgt >= end:
+                cen['horizon_crosses_close'] += 1
+                continue
+            j = path.at(tgt)
+            if tgt - path.t[j] > STALE_S * NS:
+                cen['horizon_book_stale'] += 1
+                continue
+            m = path.mid[j]
+            if not np.isfinite(m):
+                cen['horizon_mid_nan'] += 1
+                continue
+            cen['horizon_obs_kept'] += 1
+            vals['mid_%ds' % h] = sgn * (m - t['px'])
+            vals['micro_%ds' % h] = sgn * (path.micro[j] - t['px'])
+            if np.isfinite(pre):
+                vals['pre_%ds' % h] = sgn * (m - pre)
+        own = t['px'] if t['aggr'] < 0 else 1 - t['px']
         db = 'depth_lt50' if depth < 50 else ('depth_50_200' if depth < 200 else 'depth_ge200')
-        for key in (side + '|all', side + '|' + db):
+        for key in (side + '|all', side + '|' + db, side + '|' + _px_bucket(own),
+                    side + '|' + _tte_bucket((end - t['exch']) / NS)):
             d = res.setdefault(key, {})
-            for h in HORIZONS:
-                j = path.at(t['exch'] + h * NS)
-                m, mc = _val(path, j, path.mid), _val(path, j, path.micro)
-                sgn = 1 if t['aggr'] < 0 else -1
-                d.setdefault('mid_%ds' % h, []).append(sgn * (m - t['px']))
-                d.setdefault('micro_%ds' % h, []).append(sgn * (mc - t['px']))
+            for name, v in vals.items():
+                d.setdefault(name, []).append(v)
             d.setdefault('_q', []).append(t['qty'])
     out = {}
     for k, d in res.items():
         q = d.pop('_q')
-        out[k] = dict(n=len(q), shares=_r(sum(q), 2), **{h: dict(mean=_q(v).get('mean'), p50=_q(v).get('p50'),
-                                                                  n=_q(v).get('n')) for h, v in d.items()})
-    return out
+        full = k.endswith('|all') or '|depth_' in k
+        o = dict(n=len(q), shares=_r(sum(q), 2))
+        for name, v in sorted(d.items()):
+            if not full and name.startswith('micro_'):
+                continue
+            o[name] = dict(mean=_r(np.mean(v)), n=len(v), **(dict(p50=_r(np.median(v))) if full else {}))
+        out[k] = o
+    return out, cen
+
+
+def pool_markouts(recs):
+    """Pooled markouts. mean = trade-weighted over the per-horizon FINITE count (v1 divided by the trade count);
+    window_mean = equal weight per window that has the horizon."""
+    mk = {}
+    for r in recs:
+        for k, v in r['markouts'].items():
+            m = mk.setdefault(k, dict(n=0, windows=0))
+            m['n'] += v['n']
+            m['windows'] += 1
+            for name, c in v.items():
+                if not isinstance(c, dict) or not c.get('n') or c.get('mean') is None:
+                    continue
+                a = m.setdefault(name, dict(sum=0.0, n=0, wsum=0.0, windows=0))
+                a['sum'] += c['mean'] * c['n']
+                a['n'] += c['n']
+                a['wsum'] += c['mean']
+                a['windows'] += 1
+    for m in mk.values():
+        for name, a in m.items():
+            if isinstance(a, dict):
+                m[name] = dict(mean=_r(a['sum'] / a['n']), n=a['n'], window_mean=_r(a['wsum'] / a['windows']),
+                               windows=a['windows'])
+    return mk
 
 
 # ------------------------------------------------------------------------------------------------ simulator
@@ -445,10 +585,13 @@ class Sim:
         return 0.0
 
 
-def run_strategy(strat, applied, trs, path, start, up_won, forced):
+def run_strategy(strat, applied, trs, path, start, up_won, forced, evs=None):
+    """evs: merged (ts, kind 0 book / 1 trade, index) order. Default = the adapter contract (trade first, then
+    the post-trade book at an equal exchange timestamp). v1 sorted the tied book first: on_book then shrank
+    `ahead` to the post-trade size and on_trade subtracted the same trade again."""
     sim = Sim(strat, start, path)
-    evs = [(b['exch'], 0, k) for k, b in enumerate(applied)] + [(t['exch'], 1, k) for k, t in enumerate(trs)]
-    evs.sort()
+    if evs is None:
+        evs = X.order_events(applied, trs, 'CONS')
     book = None
     next_dec = 0.0
     done_cancel = done_force = False
@@ -542,29 +685,52 @@ def losing_diag(res, path, start):
 
 # ------------------------------------------------------------------------------------------------ driver
 def analyse_window(slug, l2_path, tr_path):
+    """-> (core record, lock-experiment record)."""
     start = S.window_start_ns(slug)
     l2 = pd.read_parquet(l2_path)
     tr = pd.read_parquet(tr_path) if tr_path else None
     audit, settle = audit_window(slug, l2, tr, start)
-    applied, path, trs = tape(l2, tr, start)
+    applied, path, trs, tie = tape(l2, tr, start)
     del l2, tr
+    evs = tie.pop('evs')
     up_won = settle['up_won']
-    sims, diags = {}, {}
+    sims, diags, sens = {}, {}, {}
     for s in STRATS:
         for forced in (False, True):
             key = s + ('|forced_rebalance' if forced else '|no_forced_rebalance')
-            r = run_strategy(s, applied, trs, path, start, up_won, forced)
+            r = run_strategy(s, applied, trs, path, start, up_won, forced, evs['CONS'])   # primary
+            opt = run_strategy(s, applied, trs, path, start, up_won, forced, evs['OPT'])
+            sens[key] = dict(maker_fills=[r['maker_fills'], opt['maker_fills']],
+                             maker_shares=[r['shares_by_kind'].get('maker', 0.0),
+                                           opt['shares_by_kind'].get('maker', 0.0)],
+                             settled_net=[r['settled_net'], opt['settled_net']])
             if r['settled_net'] is not None and r['settled_net'] < 0:
                 diags[key] = losing_diag(r, path, start)
             for k in ('_inv_path', '_first_side', '_first_px'):
                 r.pop(k)
             sims[key] = r
-    return dict(slug=slug, window_start_utc=pd.Timestamp(start, tz='UTC').isoformat(), audit=audit,
-                price_features=price_features(path, start), settlement=settle, markouts=markouts(applied, path, trs, start), simulations=sims,
+    mk, cen = markouts(applied, path, trs, start)
+    head = dict(schema_version=SCHEMA_VERSION, slug=slug, window_start_utc=pd.Timestamp(start, tz='UTC').isoformat(),
+                settlement=settle, tie=tie)
+    core = dict(head, section='core', audit=audit, price_features=price_features(path, start), markouts=mk,
+                markout_censoring=cen, simulations=sims, tie_sensitivity_cons_vs_opt=sens,
                 losing_window_diagnostics=diags)
+    lock = dict(head, section='lock_experiment', date=pd.Timestamp(start, tz='UTC').strftime('%Y-%m-%d'),
+                arms=X.run_window(applied, trs, evs, start, up_won, X.Params(**LOCK_PARAMS)))
+    return core, lock
 
 
 def _shrink(rec):
+    s = json.dumps(rec, sort_keys=True, default=str)
+    if len(s) <= MAX_LINE:
+        return s
+    rec = copy.deepcopy(rec)             # never mutate the record the summary pools from
+    if 'arms' in rec:                    # lock-experiment record: drop the sensitivity arms' detail first
+        for k, v in rec['arms'].items():
+            if '|lat' in k or '|theta' in k:
+                rec['arms'][k] = dict(payoff=v['payoff'], truncated=True)
+        return json.dumps(rec, sort_keys=True, default=str)
+    rec['markouts'] = {k: v for k, v in rec['markouts'].items() if k.endswith('|all') or '|depth_' in k}
     s = json.dumps(rec, sort_keys=True, default=str)
     if len(s) <= MAX_LINE:
         return s
@@ -575,6 +741,7 @@ def _shrink(rec):
         return s
     rec['losing_window_diagnostics'] = {'truncated': True}
     rec['markouts'] = {k: {'n': v['n']} for k, v in rec['markouts'].items()}
+    rec.pop('tie_sensitivity_cons_vs_opt', None)
     return json.dumps(rec, sort_keys=True, default=str)
 
 
@@ -604,34 +771,80 @@ def summary(recs, missing, errors):
         for k in ('settled_net', 'paired_pnl', 'residual_pnl', 'fees_taker_modelled'):
             a[k] = _r(a[k])
         a['mean_settled_net'] = _r(a['settled_net'] / a['windows']) if a['windows'] else None
-    mk = {}
+    mk = pool_markouts(recs)
+    cen = {}
     for r in recs:
-        for k, v in r['markouts'].items():
-            m = mk.setdefault(k, dict(n=0, **{'%s_%ds' % (b, h): 0.0 for b in ('mid', 'micro') for h in HORIZONS}))
-            for b in ('mid', 'micro'):
-                for h in HORIZONS:
-                    c = v.get('%s_%ds' % (b, h), {})
-                    if c.get('n'):
-                        m['%s_%ds' % (b, h)] += c['mean'] * c['n']
-            m['n'] += v['n']
-    for m in mk.values():
-        for k in list(m):
-            if k != 'n':
-                m[k] = _r(m[k] / m['n']) if m['n'] else None   # trade-weighted (n at the horizon may be lower)
+        for k, v in r['markout_censoring'].items():
+            cen[k] = cen.get(k, 0) + v
+    ties = dict(trades_in_window=sum(r['tie']['trades_in_window'] for r in recs),
+                trades_tied_with_book=sum(r['tie']['trades_tied_with_book'] for r in recs),
+                tied_timestamps=sum(r['tie']['tied_timestamps'] for r in recs),
+                order_source=sorted({r['tie']['order_source'] for r in recs}), by_strategy={})
+    for r in recs:
+        for k, v in r['tie_sensitivity_cons_vs_opt'].items():
+            a = ties['by_strategy'].setdefault(k, dict(maker_fills=[0, 0], maker_shares=[0.0, 0.0],
+                                                       settled_net=[0.0, 0.0]))
+            for f in ('maker_fills', 'maker_shares', 'settled_net'):
+                for i in (0, 1):
+                    a[f][i] = round(a[f][i] + (v[f][i] or 0), 4)
     return dict(
+        schema_version=SCHEMA_VERSION, supersedes=SUPERSEDES, section='core',
         windows=len(recs), missing_expected=missing, errors=errors,
         ambiguous_settlement=[r['slug'] for r in recs if r['settlement']['ambiguous']],
         settlement=[[r['slug'], r['settlement']['up_won'], r['settlement']['label']] for r in recs],
-        strategies=agg, markouts_pooled=mk,
+        strategies=agg, markouts_pooled=mk, markout_censoring=cen, tie_sensitivity_cons_vs_opt=ties,
         params=dict(clip=CLIP, cap_clips=CAP_CLIPS, replenish_s=REPLENISH_S, latency_s=LATENCY_S,
                     taker_pair_max=TAKER_PAIR_MAX, taker_notional_max_per_order=TAKER_NOTIONAL_MAX,
                     maker_pair_max_BD=MAKER_PAIR_MAX, theta=str(THETA), decide_end_s=T_DECIDE_END,
-                    forced_rebalance_s=T_FORCE, c_tilt_min=C_TILT_MIN, c_ask_max=C_ASK_MAX),
+                    forced_rebalance_s=T_FORCE, c_tilt_min=C_TILT_MIN, c_ask_max=C_ASK_MAX,
+                    markout_stale_book_s=STALE_S),
         labels=dict(pnl='HYPOTHETICAL historical replay; settlement INFERRED from tape; not realized',
                     fees='MODELLED taker fee theta*q*p*(1-p) cent-rounded per order; maker 0; no rebates/rewards',
-                    fills='event-driven: real trades crossing our touch price, risk-averse queue, %.3fs latency'
-                    % LATENCY_S,
+                    fills='event-driven: real trades crossing our touch price, risk-averse queue, %.3fs latency; '
+                    'strategies = primary tie order (sequence field, else trade-before-book); '
+                    'tie_sensitivity lists [conservative, optimistic book-before-trade]' % LATENCY_S,
+                    markouts='mid_/micro_ vs fill price; pre_ vs PRE-trade mid; mean = trade-weighted over the '
+                    'per-horizon finite count; window_mean = equal weight per window; censored obs are dropped',
                     data='derived aggregates only; no raw PMData rows emitted'))
+
+
+def lock_summaries(locks):
+    """-> one summary dict per split (ALL, and TRAIN / HELDOUT by window date when >= 2 dates are present)."""
+    held = set(X.holdout_dates([r['date'] for r in locks]))
+    env = os.environ.get('L5_PMDATA_HOLDOUT_FROM')          # optional YYYY-MM-DD: dates >= this are held out
+    if env:
+        held = {r['date'] for r in locks if r['date'] >= env}
+    splits = [('ALL', locks)]
+    if held and len(held) < len({r['date'] for r in locks}):
+        splits += [('TRAIN', [r for r in locks if r['date'] not in held]),
+                   ('HELDOUT', [r for r in locks if r['date'] in held])]
+    P = X.Params(**LOCK_PARAMS)
+    out = []
+    for name, rs in splits:
+        arms = {k: X.pool([r['arms'][k] for r in rs]) for k, _ in X.arms(P)} if rs else {}
+        cmpr = {}
+        for k, a in arms.items():
+            if '|TAKER_LOCK_ADAPTIVE|' in k and k.count('|') == 2:
+                f, m = arms[k.replace('ADAPTIVE', 'FIXED')], arms[k.replace('TAKER_LOCK_ADAPTIVE', 'MAKER_ONLY')]
+                cmpr[k] = {('adaptive_minus_' + nm): {x: round(a[x] - o[x], 4) for x in (
+                    'settled_net_inferred', 'worst_case_all_windows', 'locks', 'windows_locked_at_close',
+                    'taker_shares', 'fees_taker_modelled')} for nm, o in (('fixed', f), ('maker_only', m))}
+        out.append(dict(
+            schema_version=SCHEMA_VERSION, supersedes=SUPERSEDES, section='lock_experiment', split=name,
+            windows=len(rs), dates=sorted({r['date'] for r in rs}), heldout_dates=sorted(held),
+            arms=arms, fixed_caps_vs_adaptive_quantities=cmpr,
+            params=dict(LOCK_PARAMS, increment=P.increment, depth_levels=P.depth_levels,
+                        latency_sens=list(P.latency_sens), theta_sens=list(P.theta_sens), window_marks=P.window_s),
+            labels=dict(
+                pnl='HYPOTHETICAL historical replay; settlement INFERRED from tape; not submitted/filled/realized',
+                hypothetical_opportunities='one-second marks where the visible book offered a positive-floor '
+                'completion for the arm\'s stranded inventory; NO execution claimed',
+                executable_modeled_fills='fills produced by the latency/queue/depth model (CONS and OPT bounds)',
+                floor='guaranteed only GIVEN the modeled fills; never includes EV, rebates or rewards',
+                fees='MODELLED taker theta*sum(q*p*(1-p)) cent-rounded per order; maker 0',
+                split='nothing is fitted: TRAIN/HELDOUT is a reporting split by window date',
+                arm_key='T<ticks below best bid>|<mode>|<queue+tie bound>[|lat<s>|theta<x> sensitivity]')))
+    return out
 
 
 def main(root=None, out=None, write=True):
@@ -641,33 +854,40 @@ def main(root=None, out=None, write=True):
     files = find_windows(root)
     missing = [s for s in EXPECTED if s not in files] if any(s in files for s in EXPECTED) else \
         ([] if files else list(EXPECTED))
-    recs, errors, lines = [], [], []
+    recs, locks, errors, lines = [], [], [], []
     for slug, (p, tp) in sorted(files.items(), key=lambda kv: S.window_start_ns(kv[0])):
         try:
-            rec = analyse_window(slug, p, tp)
+            rec, lock = analyse_window(slug, p, tp)
         except Exception as e:   # report the type only; messages could echo data
             errors.append([slug, type(e).__name__])
             continue
         recs.append(rec)
-        line = _shrink(rec)
-        lines.append(line)
-        print('L5_PMDATA_ANALYSIS_WINDOW ' + line, file=out, flush=True)
+        locks.append(lock)
+        for r in (rec, lock):
+            line = _shrink(r)
+            lines.append(line)
+            print('L5_PMDATA_ANALYSIS_WINDOW ' + line, file=out, flush=True)
     summ = summary(recs, missing, errors)
-    summ['run_id'] = run_id
-    sline = json.dumps(summ, sort_keys=True, default=str)
-    if len(sline) > MAX_LINE:
-        summ.pop('markouts_pooled', None)
-        sline = json.dumps(summ, sort_keys=True, default=str)
+    summs = [summ] + lock_summaries(locks)
+    od = os.path.join(root, 'pmdata', 'analysis', run_id)
+    for sm in summs:
+        sm['run_id'] = run_id
+        if write:
+            sm['written_to'] = od
     if write:
-        od = os.path.join(root, 'pmdata', 'analysis', run_id)
         os.makedirs(od, exist_ok=True)
         with open(os.path.join(od, 'windows.jsonl'), 'w') as f:
             f.write(''.join(x + '\n' for x in lines))
         with open(os.path.join(od, 'summary.json'), 'w') as f:
-            f.write(sline + '\n')
-        summ['written_to'] = od
-        sline = json.dumps(summ, sort_keys=True, default=str)
-    print('L5_PMDATA_ANALYSIS_SUMMARY ' + sline, file=out, flush=True)
+            f.write(json.dumps(dict(schema_version=SCHEMA_VERSION, run_id=run_id, sections=summs), sort_keys=True,
+                               default=str) + '\n')
+    for sm in summs:
+        sline = json.dumps(sm, sort_keys=True, default=str)
+        if len(sline) > MAX_LINE:
+            sm = {k: v for k, v in sm.items() if k not in ('markouts_pooled', 'fixed_caps_vs_adaptive_quantities')}
+            sm['truncated_for_line_limit'] = True
+            sline = json.dumps(sm, sort_keys=True, default=str)
+        print('L5_PMDATA_ANALYSIS_SUMMARY ' + sline, file=out, flush=True)
     return 0 if recs and not errors else 1
 
 
