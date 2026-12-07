@@ -239,7 +239,12 @@ def kalshi_resolve(slug: str, pm_market: Mapping[str, Any],
         sw = KS.esports_settlement_why(km, p["league"])
         return {"why": sw} if sw else {"ticker": tk}
     sw = settlement_why(km)
-    if sw and p.get("league") not in KS.SERIES and \
+    if sw and p.get("league") == "atp" and KS.atp_challenger_on():
+        # a tennis rule names a MATCH, never a game: the full-match winner
+        # test of the ITF lane applies
+        from src import pmus_reward_led as RL
+        sw = RL.kalshi_settlement_ok(km)
+    elif sw and p.get("league") not in KS.SERIES and \
             KS.series_of(p.get("league") or ""):
         # reward-led ITF series (flag on): a full-MATCH winner rule
         from src import pmus_reward_led as RL

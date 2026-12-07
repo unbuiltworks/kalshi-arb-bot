@@ -37,9 +37,25 @@ MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP",
           "OCT", "NOV", "DEC")
 
 
+#: PMUS_KALSHI_ATP_CHALLENGER (default off; fair mapping only, never an
+#: order): PMUS `atp` slugs are priced against KXATPCHALLENGERMATCH
+#: instead of KXATPMATCH. LIVE 2026-12-07: KXATPMATCH has 0 open markets
+#: (tour off-season) while KXATPCHALLENGERMATCH lists open matches, and
+#: the RC4 watch tier was 8 ATP slugs with no_independent_fair. A main-tour
+#: match finds no unique Challenger event (match() fails closed).
+ATP_CHALLENGER_SERIES = "KXATPCHALLENGERMATCH"
+
+
+def atp_challenger_on() -> bool:
+    import os
+    return os.getenv("PMUS_KALSHI_ATP_CHALLENGER", "0").strip() == "1"
+
+
 def series_of(league: str) -> Optional[str]:
     """The Kalshi series for a PMUS league: SERIES, then (only with
     PMUS_RN1_REWARD_LED_FAIR=1) the reward-led ITF series."""
+    if league == "atp" and atp_challenger_on():
+        return ATP_CHALLENGER_SERIES
     if league in SERIES:
         return SERIES[league]
     from src import pmus_reward_led as RL
