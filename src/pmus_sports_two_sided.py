@@ -20102,7 +20102,8 @@ class Engine:
     def _hybrid_shadow(self, slug: str, mk: Dict[str, Any],
                        forced: Optional[str] = None,
                        bbo: Optional[Mapping] = None,
-                       decision: Optional[Mapping] = None) -> None:
+                       decision: Optional[Mapping] = None,
+                       watched: bool = False) -> None:
         """L5_HYBRID_SHADOW (PMUS_L5_HYBRID_SHADOW=1, default OFF): what the
         shared payoff engine WOULD do. LOGGING ONLY: reads memory (no venue
         call, no order, no cancel, no state written back except the
@@ -20116,15 +20117,15 @@ class Engine:
                 bbo = (self.__dict__.get("_hs_bbo") or {}).get(slug)
             else:
                 self.__dict__.setdefault("_hs_bbo", {})[slug] = bbo
-            dep = ((getattr(self.v, "__dict__", {}).get("_depth") or {})
-                   .get(slug) or (None, None))[1] or {}
+            dep = Engine._hybrid_depth(self, slug)
+            dq = dep or {}
             rw = mk.get("reward") or {}
             gs = (RN1_PHASE.get(slug), is_late(
                 (getattr(self.v, "states", {}) or {}).get(slug)))
             snap = {"bid": (bbo or {}).get("bid"),
                     "ask": (bbo or {}).get("ask"),
-                    "bid_qty": dep.get("bid_qty"),
-                    "ask_qty": dep.get("ask_qty"),
+                    "bid_qty": dq.get("bid_qty"),
+                    "ask_qty": dq.get("ask_qty"),
                     "game_state": gs,
                     "reward": (rw.get("maxSpread"), rw.get("targetSize"),
                                rw.get("active", bool(rw))),
@@ -20142,13 +20143,72 @@ class Engine:
                 pair_cap=pair_cap(slug),
                 cause=causes, slug=slug, cfg=cfg,
                 context={"game_state": gs, "reward": rw or None,
+                         "reward_state": Engine._hybrid_reward_state(mk),
+                         "depth_source": (dep or {}).get("source"),
+                         "watched": bool(watched),
                          "engine_decision": decision})
+            if rec["context"]["reward_state"] == "missing_input:reward":
+                rec["missing_inputs"] = sorted(
+                    set(rec["missing_inputs"]) | {"reward"})
             rec["eval_ms"] = round((time.perf_counter() - t0) * 1000, 3)
             rec.pop("kind", None)
             log(HS.KIND, **rec)
         except Exception as exc:                          # noqa: BLE001
             self.__dict__.setdefault("_hs_errors", [0])[0] += 1
             log("L5_HYBRID_SHADOW_ERROR", slug=slug, err=repr(exc)[:200])
+
+    def _hybrid_depth(self, slug: str) -> Optional[Dict[str, Any]]:
+        """Top-of-book quantities from MEMORY: the socket's last level
+        lists, else the public-book cache (only filled when the depth gate
+        ran), else None (logged as missing_input:depth)."""
+        ws = (getattr(self.v, "__dict__", {}) or {}).get("ws")
+        try:
+            d = ws.fresh_depth(slug) if ws is not None and \
+                hasattr(ws, "fresh_depth") else None
+        except Exception:                                 # noqa: BLE001
+            d = None
+        if d:
+            return d
+        hit = (getattr(self.v, "__dict__", {}).get("_depth") or {}).get(slug)
+        if hit and hit[1] and time.monotonic() - hit[0] < 60:
+            return dict(hit[1], source="public_book_cache")
+        return None
+
+    @staticmethod
+    def _hybrid_reward_state(mk: Mapping[str, Any]) -> str:
+        """programme / no_programme (discovery ran, nothing for this market)
+        / rewards_off / missing_input:reward (discovery has not run)."""
+        if not rewards_on():
+            return "rewards_off"
+        if mk.get("reward"):
+            return "programme"
+        if "reward" in mk:
+            return "no_programme"
+        return "missing_input:reward"
+
+    def _hybrid_shadow_watched(self) -> None:
+        """Log-only shadow of the engine's watched candidates (slot-rotate
+        and ranking watch lists) that are not active: flat inventory, bbo /
+        depth from the socket's memory only (no request), debounced per
+        market by the same trigger. Never creates a book entry."""
+        if not L5_HYBRID_SHADOW:
+            return
+        try:
+            act = set(self.active())
+            ws = (getattr(self.v, "__dict__", {}) or {}).get("ws")
+            seen = []
+            for s_ in list(getattr(self, "_rot_watch", ()) or ()) + \
+                    list(getattr(self, "_rank_watch", ()) or ()):
+                if s_ in act or s_ in seen:
+                    continue
+                seen.append(s_)
+                bbo = ws.fresh_bbo(s_) if ws is not None else None
+                mk = self.b.d["markets"].get(s_) or {
+                    "orders": {}, "pos": {"YES": "0", "NO": "0"},
+                    "cost": {"YES": "0", "NO": "0"}}
+                self._hybrid_shadow(s_, mk, bbo=bbo, watched=True)
+        except Exception as exc:                          # noqa: BLE001
+            log("L5_HYBRID_SHADOW_ERROR", at="watched", err=repr(exc)[:200])
 
     def _hybrid_sizing(self, slug: str, mk: Mapping[str, Any]
                        ) -> Dict[str, Any]:
@@ -23623,6 +23683,8 @@ class Engine:
                     log("market_error", slug=slug, at="service_pass",
                         err=f"{type(exc).__name__}:{str(exc)[:200]}")
                 loop_beat()
+            if L5_HYBRID_SHADOW and not latched:
+                self._hybrid_shadow_watched()
             orders_served()
         finally:
             self._in_service = False

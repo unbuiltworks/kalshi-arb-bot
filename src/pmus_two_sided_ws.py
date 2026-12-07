@@ -130,6 +130,40 @@ def parse_tops(msg: Any, out: Optional[list] = None,
     return out
 
 
+def _lvl_qty(levels: Any) -> Optional[str]:
+    if isinstance(levels, list) and levels and isinstance(levels[0], Mapping):
+        q = levels[0].get("qty", levels[0].get("size",
+                                               levels[0].get("quantity")))
+        return _px(q)
+    return None
+
+
+def parse_top_qty(msg: Any, out: Optional[list] = None,
+                  slug_hint: str = "") -> List[Tuple[str, Optional[str],
+                                                     Optional[str]]]:
+    """(slug, best bid qty, best ask qty) for every frame that carries
+    level LISTS (first level = best, as the venue serves them). Memory
+    only, for the L5 hybrid shadow's depth input."""
+    if out is None:
+        out = []
+    if isinstance(msg, list):
+        for item in msg:
+            parse_top_qty(item, out, slug_hint)
+        return out
+    if not isinstance(msg, Mapping):
+        return out
+    slug = str(msg.get("marketSlug") or msg.get("market_slug")
+               or msg.get("slug") or slug_hint or "")
+    asks = msg.get("offers") if "offers" in msg else msg.get("asks")
+    bids = msg.get("bids")
+    if slug and (isinstance(bids, list) or isinstance(asks, list)):
+        out.append((slug, _lvl_qty(bids), _lvl_qty(asks)))
+    for v in msg.values():
+        if isinstance(v, (list, Mapping)):
+            parse_top_qty(v, out, slug)
+    return out
+
+
 def _dec(v: Optional[str]) -> Optional[D]:
     try:
         return None if v is None else D(str(v))
@@ -228,6 +262,18 @@ class TwoSidedWs:
                      connected=self.connected, fallback="gateway_poll")
         return None
 
+    def fresh_depth(self, slug: str, max_age_s: float = 10.0,
+                    now: Optional[float] = None) -> Optional[Dict[str, Any]]:
+        """Top-of-book quantities last seen on the socket, or None."""
+        now = self.clock() if now is None else now
+        with self._lock:
+            hit = (self.__dict__.get("_top_qty") or {}).get(slug)
+        if not hit or now - hit["t"] > max_age_s or (
+                hit.get("bid_qty") is None and hit.get("ask_qty") is None):
+            return None
+        return {"bid_qty": hit.get("bid_qty"), "ask_qty": hit.get("ask_qty"),
+                "source": "ws"}
+
     def status(self) -> Dict[str, Any]:
         now = self.clock()
         with self._lock:
@@ -284,6 +330,16 @@ class TwoSidedWs:
                 if prev and None not in (prev["bid"], prev["ask"], nb, na) \
                         and (prev["bid"] != nb or prev["ask"] != na):
                     changes.append((slug, prev, {"bid": nb, "ask": na}))
+            try:
+                dq = self.__dict__.setdefault("_top_qty", {})
+                for slug, bq, aq in parse_top_qty(msg):
+                    cur = dq.get(slug) or {}
+                    dq[slug] = {"bid_qty": _dec(bq) if bq is not None
+                                else cur.get("bid_qty"),
+                                "ask_qty": _dec(aq) if aq is not None
+                                else cur.get("ask_qty"), "t": now}
+            except Exception:                             # noqa: BLE001
+                pass
         cb = self.on_change
         if cb is not None:
             for slug, prev, new in changes:

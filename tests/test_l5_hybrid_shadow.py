@@ -363,13 +363,27 @@ from tests.test_pmus_sports_final_gate import g  # noqa: E402,F401
 SLUG = "aec-atp-a-b-2026-11-25"
 
 
+class _FakeWs:
+    """The socket's memory as the live hook reads it."""
+
+    def __init__(self, depth, bbo=None):
+        self.d, self.b = depth, bbo or {}
+
+    def fresh_depth(self, slug):
+        return self.d.get(slug)
+
+    def fresh_bbo(self, slug):
+        return self.b.get(slug)
+
+
 def _shadow(e, v, monkeypatch, bid, ask, dq=(100, 100), forced=None,
             decision=None):
     from src import pmus_sports_two_sided as M
     got = []
     monkeypatch.setattr(M, "log", lambda k, **kw: got.append((k, kw)))
-    v.__dict__["_depth"] = {SLUG: (0, {"bid_qty": D(dq[0]),
-                                       "ask_qty": D(dq[1])})}
+    v.__dict__["ws"] = _FakeWs({SLUG: {"bid_qty": D(dq[0]),
+                                       "ask_qty": D(dq[1]),
+                                       "source": "ws"}})
     e.__dict__.pop("_hs_trig", None)
     e._hybrid_shadow(SLUG, e.b.m(SLUG), forced=forced,
                      bbo={"bid": D(bid), "ask": D(ask)}, decision=decision)
@@ -508,3 +522,72 @@ def test_replay_uses_the_live_input_path(monkeypatch):
                 orders={}, sizing={"base_qty": D(1), "caps": []},
                 cause=["initial"], slug="m")
     assert out["decisions"][0]["chosen"] == live["chosen"] == "OPEN_PAIR"
+
+
+def test_e2e_depth_sources_and_reward_state(g, monkeypatch):
+    import time as _t
+    from src import pmus_sports_two_sided as M
+    e, v = g
+    r = _shadow(e, v, monkeypatch, "0.30", "0.70")
+    assert r["context"]["depth_source"] == "ws"
+    n = _names(r)
+    assert n["ENTER_YES"]["executable_depth"] == {"YES": D(100)}
+    # no socket depth: the public-book cache, else missing_input:depth
+    v.__dict__["ws"] = None
+    v.__dict__["_depth"] = {SLUG: (_t.monotonic(), {"bid_qty": D(7),
+                                                    "ask_qty": D(9)})}
+    got = []
+    monkeypatch.setattr(M, "log", lambda k, **kw: got.append((k, kw)))
+    e.__dict__.pop("_hs_trig", None)
+    e._hybrid_shadow(SLUG, e.b.m(SLUG),
+                     bbo={"bid": D("0.30"), "ask": D("0.70")})
+    r = got[-1][1]
+    assert r["context"]["depth_source"] == "public_book_cache"
+    v.__dict__["_depth"] = {}
+    e.__dict__.pop("_hs_trig", None)
+    e._hybrid_shadow(SLUG, e.b.m(SLUG),
+                     bbo={"bid": D("0.30"), "ask": D("0.70")})
+    assert "depth" in got[-1][1]["missing_inputs"]
+    # reward: discovery not run / no programme / programme / off
+    monkeypatch.setattr(M, "rewards_on", lambda: True)
+    assert M.Engine._hybrid_reward_state({}) == "missing_input:reward"
+    assert M.Engine._hybrid_reward_state({"reward": None}) == "no_programme"
+    assert M.Engine._hybrid_reward_state({"reward": {"maxSpread": 3}}) == \
+        "programme"
+    monkeypatch.setattr(M, "rewards_on", lambda: False)
+    assert M.Engine._hybrid_reward_state({}) == "rewards_off"
+
+
+def test_ws_records_top_quantities():
+    from src import pmus_two_sided_ws as W
+    t = [100.0]
+    ws = W.TwoSidedWs(clock=lambda: t[0], log=lambda *a, **k: None)
+    ws.ingest({"marketSlug": "m", "bids": [{"px": "0.40", "qty": "12"}],
+               "offers": [{"px": "0.45", "qty": "30"}]})
+    assert ws.fresh_depth("m") == {"bid_qty": D("12"), "ask_qty": D("30"),
+                                   "source": "ws"}
+    t[0] += 11
+    assert ws.fresh_depth("m") is None
+
+
+def test_e2e_watched_candidates_logged_without_book_entry(g, monkeypatch):
+    from src import pmus_sports_two_sided as M
+    e, v = g
+    monkeypatch.setattr(M, "L5_HYBRID_SHADOW", True)
+    e._rot_watch = ["aec-cand-1"]
+    e._rank_watch = ["aec-cand-2", "aec-cand-1"]
+    v.__dict__["ws"] = _FakeWs(
+        {"aec-cand-1": {"bid_qty": D(50), "ask_qty": D(50), "source": "ws"}},
+        {"aec-cand-1": {"bid": D("0.30"), "ask": D("0.70")}})
+    got = []
+    monkeypatch.setattr(M, "log", lambda k, **kw: got.append((k, kw)))
+    e._hybrid_shadow_watched()
+    recs = {kw["slug"]: kw for k, kw in got if k == "L5_HYBRID_SHADOW"}
+    assert set(recs) == {"aec-cand-1", "aec-cand-2"}
+    assert recs["aec-cand-1"]["context"]["watched"] is True
+    assert recs["aec-cand-1"]["chosen"] == "OPEN_PAIR"
+    assert "bbo" in recs["aec-cand-2"]["missing_inputs"]
+    assert "aec-cand-1" not in e.b.d["markets"]          # no book entry
+    got.clear()
+    e._hybrid_shadow_watched()                           # debounced
+    assert not [k for k, _ in got if k == "L5_HYBRID_SHADOW"]
