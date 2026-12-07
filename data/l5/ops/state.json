@@ -1,8 +1,8 @@
 {
- "last_ts": 1796606690.888676,
+ "last_ts": 1796607104.340718,
  "rows_collected_total": 780978,
- "runs": 4519,
- "last_run_utc": "2026-12-07T01:24:51Z",
+ "runs": 4520,
+ "last_run_utc": "2026-12-07T01:31:44Z",
  "shadow_ts": 1795218965,
- "last_shadow_utc": "2026-12-07T01:24:54Z"
+ "last_shadow_utc": "2026-12-07T01:31:49Z"
 }
