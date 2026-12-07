@@ -5036,6 +5036,11 @@ class Runner:
             # None means "no authoritative reading", never "unlimited"
             self.executor.available_cash_usd = value
         self.confirm_recycled_cash(value, now)
+        store = getattr(self, "store", None)
+        if value is not None and store is not None:
+            # an entry held for a cash read (REBASE_REQUIRES_CASH_READ)
+            # applies here or not at all; a no-op once it has
+            rebase_contaminated_accounting(store, cash=value)
         emit("L5_LIVE_CASH", {
             "available_cash_usd": (None if value is None else str(value)),
             "source": "/v1/account/balances via transport.account()",
@@ -12824,7 +12829,85 @@ ACCOUNTING_REBASES = [
                    "read exists. The venue-confirmed ~-22.10 of past losses "
                    "no longer counts against the cumulative ceiling."),
     },
+    {
+        # OWNER DIRECTION 2026-12-07 (issue #251): THE VENUE BALANCE IS THE
+        # AUTHORITY. This is the loss the account's own cash shows between
+        # two flat reads, with every non-trade cash row taken out of it:
+        #
+        #     293.4641  buying power = balance, 2026-12-07T21:26Z, flat
+        #   - 338.3456  buying power = balance, 2026-11-16T00:11:52Z, flat
+        #   =  -44.8815 change in the account
+        #   -   18.06   six transfers, each matched to PAID liquidity earnings
+        #   -   10      two referral bonuses (promotional, not strategy)
+        #   -    1.31   one taker-fee rebate row
+        #   -    0      deposits and withdrawals (the four deposits predate
+        #               the first read)
+        #   =  -74.2515 trading only. Fees and per-fill rebates are inside it:
+        #               they are charged and credited in the fills themselves.
+        #
+        # THE LOSS IS CARRIED, NOT ZEROED. Unlike residual-zeroing-20261116,
+        # nothing stops counting: the whole result since the 2026-11-16
+        # anchor stays against the cumulative ceiling, at the figure the
+        # venue's cash measured (-74.2515) in place of the figure this ledger
+        # booked (-79.4351, of which 57 rows are $1/share upper bounds and
+        # not measured results). No limit, anchor value or ceiling changes.
+        #
+        # IT IS HELD UNTIL A LIVE CASH READ AGREES (see
+        # REBASE_REQUIRES_CASH_READ). Every reader treats a row settled
+        # before the moment a rebase is APPLIED as inside its cash read, so a
+        # fill or settlement between the 21:26Z read and the boot that
+        # applies this would be counted nowhere. The venue's buying power
+        # still reading 293.4641 exactly is the evidence that nothing was.
+        #
+        # The 22 non-trade rows were read by the GET-only audit 5d60993d
+        # (deployment fe27c698, 327 requests, feed read to its end). The
+        # entry is byte-for-byte the proposal on 1d30cbea, sha256
+        # 1c7664d6aa135c7b1f94f3f5fc08fb65e74ac89dcd3b0bf3a37974a62e11cfb5.
+        "id": "venue-cash-measured-20261207",
+        "matches_realized_total": D("-79.4351"),
+        "attributed": D("-74.2515"),
+        "cash_delta": D("-74.2515"),
+        "anchor": {
+            "at_read_utc": "2026-12-07T21:26:00Z",
+            "at_read_balance": "293.4641",
+            "prior_anchor_utc": "2026-11-16T00:11:52Z",
+            "prior_anchor_balance": "338.3456",
+            "flat_at_each_read": (
+                "2026-12-07T21:26Z: venue /v1/portfolio/positions zero rows, "
+                "/v1/orders/open zero rows, unsettledFunds 0, currentBalance "
+                "= buyingPower = 293.4641 (deployment fe27c698 at 5d60993d). "
+                "2026-11-16T00:11:52Z: as recorded by "
+                "residual-zeroing-20261116."),
+            "non_trade_flows_between_reads_usd": {
+                "EXTERNAL_CAPITAL": "0",
+                "INTERNAL_TRANSFER": "18.06",
+                "PROMOTIONAL_BONUS": "10",
+                "STRATEGY_INCENTIVE": "1.31",
+            },
+            "loss_carried_from_prior_anchor_usd": "-74.2515",
+        },
+        "reason": ("owner direction 2026-12-07 (issue #251): the venue "
+                   "balance is authoritative. Trading-only cash result "
+                   "between two flat reads: 293.4641 - 338.3456 - 29.37 of "
+                   "non-trade rows = -74.2515. The loss since the 2026-11-16 "
+                   "anchor is CARRIED, not zeroed; the cumulative ceiling is "
+                   "unchanged."),
+    },
 ]
+
+
+#: Rebases that apply ONLY while the venue's buying power still reads exactly
+#: the balance their anchor was measured at. Such an entry is never applied
+#: at boot (no cash read exists yet); it is applied on the first successful
+#: cash read that agrees, and refused, with the reason published, on any
+#: read that does not. A refusal changes nothing: the booked figure stands.
+REBASE_REQUIRES_CASH_READ = {
+    "venue-cash-measured-20261207": D("293.4641"),
+}
+
+#: refusals already published by this process, so a standing disagreement is
+#: one line and not one a minute
+_REBASE_CASH_REFUSALS_SEEN: set = set()
 
 
 #: The one orphaned key this deployment must repair, and the authoritative
@@ -14185,19 +14268,49 @@ def repair_orphaned_keys(store) -> Optional[Dict[str, Any]]:
     return None
 
 
-def rebase_contaminated_accounting(store) -> Optional[Dict[str, Any]]:
+def rebase_contaminated_accounting(store, cash: Any = None
+                                   ) -> Optional[Dict[str, Any]]:
     """Retire a known-contaminated realized total, once per contamination.
 
     Matches on the stored total, so a store that never carried the defect is
     untouched and a store already rebased past it cannot be rebased again.
+
+    `cash` is the venue's buying power from a read just made. Without it
+    (boot) only the entries that need no read are considered, exactly as
+    before; with it ONLY the entries in REBASE_REQUIRES_CASH_READ are, and
+    each applies only when the read equals its anchor balance.
     """
     done = {r.get("id") for r in (store.state.get("accounting_rebase_log")
                                   or [])}
     for spec in ACCOUNTING_REBASES:
         if spec["id"] in done:
             continue
+        need = REBASE_REQUIRES_CASH_READ.get(spec["id"])
+        if (need is None) != (cash is None):
+            # a cash-held entry waits for a read; a read applies nothing else
+            continue
         if store.realized_today() != spec["matches_realized_total"]:
             continue
+        if need is not None:
+            try:
+                got = D(str(cash))
+            except (ArithmeticError, TypeError, ValueError):
+                got = None
+            if got is None or not got.is_finite() or got != need:
+                seen = (spec["id"], str(got))
+                if seen not in _REBASE_CASH_REFUSALS_SEEN:
+                    _REBASE_CASH_REFUSALS_SEEN.add(seen)
+                    emit("L5_LIVE_ACCOUNTING_REBASE_REFUSED", {
+                        "rebase_id": spec["id"],
+                        "reason": "CASH_READ_DIFFERS_FROM_THE_ANCHOR",
+                        "anchor_balance_usd": str(need),
+                        "cash_read_usd": None if got is None else str(got),
+                        "labels": ("nothing was changed: the booked figure "
+                                   "stands. The anchor's balance is no "
+                                   "longer what the venue reports, so its "
+                                   "measured loss is no longer the whole "
+                                   "of it.")})
+                continue
         # the KEYS first, so a book written under a raw venue side word is
         # readable before anything decides what to do with it
         keys = store.canonicalize_position_keys()
