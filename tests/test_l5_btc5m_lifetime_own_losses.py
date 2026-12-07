@@ -185,7 +185,11 @@ def test_an_unreadable_own_history_refuses(tmp_path):
     src = open(RUN.__file__, encoding="utf-8").read()
     i = src.index("    def _own_unaccounted(self)")
     body = src[i:src.index("\n    def ", i + 10)]
-    assert "own settled history unreadable" in body
+    #: the session delegates to the helper the lifecycle gate shares
+    assert "own_settled_for_risk(" in body
+    j = src.index("def own_settled_for_risk(")
+    helper = src[j:src.index("\ndef ", j + 10)]
+    assert "own settled history unreadable" in helper
     assert "OWN_SETTLED_RESULT_UNREADABLE" in src
 
 
