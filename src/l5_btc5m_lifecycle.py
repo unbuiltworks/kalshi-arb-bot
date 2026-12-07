@@ -51,6 +51,9 @@ MIN_TRADABLE_FRACTION = 0.60
 LEDGER_KEEP = 24
 DEFAULT_REQUIRED_PASSING = 6
 MAX_REQUIRED_PASSING = LEDGER_KEEP
+#: persisted readiness ledger (beside MARKER_NAME on the /state volume)
+LEDGER_FILE_NAME = "btc5m_readiness_ledger.json"
+LEDGER_SCHEMA = 1
 #: the newest readiness sample must be this fresh to count as
 #: current-window integrity evidence
 CURRENT_SAMPLE_MAX_AGE_S = 45.0
@@ -73,8 +76,8 @@ def _iso(t: dt.datetime) -> str:
 # ============================ readiness ledger =============================
 
 class ReadinessLedger:
-    """Rolling per-window integrity record, IN PROCESS ONLY (a restart
-    starts empty, which can only make starting harder, never easier).
+    """Rolling per-window integrity record. In process by default; with
+    `attach()` the CLOSED rows are also persisted (see PERSISTENCE below).
 
     One sample per loop iteration: the auth book's `readiness()` for the
     window trading now. A window PASSES when, counting only samples taken
@@ -92,6 +95,9 @@ class ReadinessLedger:
         self.closed: List[Dict[str, Any]] = []
         self.open: Dict[str, Dict[str, Any]] = {}
         self.last_sample: Optional[Dict[str, Any]] = None
+        self.path: Optional[str] = None
+        self.series: Optional[str] = None
+        self.persist_error: Optional[str] = None
 
     @staticmethod
     def _row(market: str, ws: float) -> Dict[str, Any]:
@@ -124,6 +130,9 @@ class ReadinessLedger:
 
     @staticmethod
     def judge(row: Mapping[str, Any]) -> Dict[str, Any]:
+        if row.get("unobserved"):
+            return dict(row, tradable_fraction=0.0, passed=False,
+                        fail_reason=str(row["unobserved"]))
         denom = int(row["checks"]) - int(row["one_sided"])
         frac = (row["tradable"] / denom) if denom > 0 else 0.0
         if row["checks"] == 0:
@@ -147,7 +156,110 @@ class ReadinessLedger:
                 self.closed.append(j)
                 out.append(j)
         self.closed = self.closed[-self.keep:]
+        if out:
+            self.persist()
         return out
+
+    # ---------------------------- PERSISTENCE ----------------------------
+    #: Only CLOSED, judged rows are written. On boot (`attach`):
+    #:   * a missing / corrupt / wrong-schema / wrong-series file is an EMPTY
+    #:     ledger (fail closed);
+    #:   * each row is re-judged from its raw counts (a stored `passed` is
+    #:     never trusted), must be a whole window of this series that has
+    #:     ENDED by now and is no older than `keep` windows; anything else
+    #:     is dropped;
+    #:   * every window between the newest kept row and the window in
+    #:     progress (downtime) gets an explicit failing UNOBSERVED_DOWNTIME
+    #:     row, so neither consecutive_passing nor contiguous_passing can
+    #:     bridge a gap;
+    #:   * the window in progress at boot is recorded as FAILED
+    #:     (RESTARTED_MID_WINDOW) unless the boot lands inside its first
+    #:     INTEGRITY_GRACE_S: its post-grace samples are lost otherwise.
+    #:     Inside the grace nothing the judge counts was missed (pre-grace
+    #:     samples never count, and each window's market is a new
+    #:     subscription that the grace already exists to cover), so the
+    #:     window is judged on the same evidence as without a restart.
+    #:     A failed (rather than absent) row is persisted when it closes,
+    #:     so a second restart cannot erase the break.
+
+    def persist(self) -> None:
+        if not self.path:
+            return
+        doc = {"schema": LEDGER_SCHEMA, "series": self.series,
+               "window_s": WINDOW_S, "rows": self.closed[-self.keep:]}
+        try:
+            write_marker(self.path, doc)
+            self.persist_error = None
+        except (OSError, TypeError, ValueError) as exc:
+            self.persist_error = type(exc).__name__
+
+    @staticmethod
+    def _load_rows(path: str, series: str, now: float, keep: int
+                   ) -> List[Dict[str, Any]]:
+        try:
+            with open(path) as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            return []
+        if (not isinstance(doc, dict) or doc.get("schema") != LEDGER_SCHEMA
+                or doc.get("series") != series
+                or doc.get("window_s") != WINDOW_S
+                or not isinstance(doc.get("rows"), list)):
+            return []
+        cur_ws = int(now // WINDOW_S) * WINDOW_S
+        oldest = cur_ws - keep * WINDOW_S
+        by_ws: Dict[int, Dict[str, Any]] = {}
+        for r in doc["rows"]:
+            try:
+                ws = r["window_start"]
+                if (type(ws) is not int or ws % WINDOW_S
+                        or ws < oldest or ws + WINDOW_S > now
+                        or not str(r["market"]).startswith(series)):
+                    continue
+                raw = {k: r[k] for k in ("checks", "pre_grace", "tradable",
+                                         "one_sided", "integrity_failures")}
+                if any(type(v) is not int or v < 0 for v in raw.values()):
+                    continue
+                if raw["tradable"] + raw["one_sided"] + \
+                        raw["integrity_failures"] != raw["checks"]:
+                    continue
+                reasons = r.get("reasons") or {}
+                if not isinstance(reasons, dict):
+                    continue
+                row = dict(raw, market=str(r["market"]), window_start=ws,
+                           reasons={str(k): int(v)
+                                    for k, v in reasons.items()})
+                if r.get("unobserved"):
+                    row["unobserved"] = str(r["unobserved"])
+            except (KeyError, TypeError, ValueError, AttributeError):
+                return []                # a malformed row: distrust it all
+            if ws in by_ws:
+                return []                # duplicate windows: distrust it all
+            by_ws[ws] = row
+        return [ReadinessLedger.judge(by_ws[k]) for k in sorted(by_ws)]
+
+    def attach(self, path: str, series: str, now: float,
+               slug_for: Callable[[int], str]) -> Dict[str, Any]:
+        """Bind the ledger to its file and reload it (see PERSISTENCE)."""
+        self.path, self.series = path, str(series)
+        rows = self._load_rows(path, self.series, now, self.keep)
+        cur_ws = int(now // WINDOW_S) * WINDOW_S
+        loaded = len(rows)
+        if rows:
+            ws = rows[-1]["window_start"] + WINDOW_S
+            while ws < cur_ws:
+                rows.append(self.judge(dict(self._row(slug_for(ws), ws),
+                                            unobserved="UNOBSERVED_DOWNTIME")))
+                ws += WINDOW_S
+        self.closed = rows[-self.keep:]
+        self.open = {}
+        self.last_sample = None
+        if now - cur_ws >= INTEGRITY_GRACE_S:
+            self.open[slug_for(cur_ws)] = dict(
+                self._row(slug_for(cur_ws), cur_ws),
+                unobserved="RESTARTED_MID_WINDOW")
+        self.persist()
+        return {"path": path, "loaded": loaded, **self.summary()}
 
     def note_gap(self, market: str, ws: float) -> None:
         """A window the loop never sampled still gets a (failing) row."""
