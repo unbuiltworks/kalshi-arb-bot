@@ -38,10 +38,82 @@ def seeded(tmp_path, n=6):
 
 def test_quick_restart_between_windows_keeps_passes(tmp_path):
     p, end = seeded(tmp_path)
-    led, info = fresh(p, end + 3)          # inside next window's grace
+    led, info = fresh(p, end)              # up and subscribed before open
     assert info["loaded"] == 6 and led.contiguous_passing() == 6
     run(led, end, 1)
     assert led.contiguous_passing() == 7 and led.consecutive_passing() == 7
+
+
+def test_no_grace_exception_any_late_boot_is_partial(tmp_path):
+    for late in (1, 3, 14):
+        p, end = seeded(tmp_path / str(late) if
+                        (tmp_path / str(late)).mkdir() is None else None)
+        led, _ = fresh(p, end + late)
+        run(led, end, 1)
+        assert led.closed[-1]["fail_reason"] == "RESTARTED_MID_WINDOW"
+        assert led.contiguous_passing() == 0
+
+
+def test_rule_version_mismatch_is_empty_release_is_stamped(tmp_path):
+    p, end = seeded(tmp_path)
+    doc = json.loads(p.read_text())
+    assert doc["rule_version"] == LC.READINESS_RULE_VERSION
+    assert "release" in doc
+    doc["rule_version"] = "0000000000000000"
+    p.write_text(json.dumps(doc))
+    assert fresh(p, end)[0].closed == []
+    doc.pop("rule_version")
+    p.write_text(json.dumps(doc))
+    assert fresh(p, end)[0].closed == []
+
+
+def test_other_release_same_rule_keeps_rows(tmp_path):
+    p, end = seeded(tmp_path)
+    doc = json.loads(p.read_text())
+    doc["release"] = "some-other-sha"
+    p.write_text(json.dumps(doc))
+    assert fresh(p, end)[0].contiguous_passing() == 6
+
+
+def test_reloaded_passes_never_authorize_without_a_fresh_current_book(
+        tmp_path):
+    import datetime as dt
+    UTC = dt.timezone.utc
+    start = dt.datetime.fromtimestamp(T0 + 6 * W, UTC)
+    parsed = LC.parse_doc(json.dumps({
+        "campaign_id": "c1", "start_utc": LC._iso(start),
+        "end_utc": LC._iso(start + dt.timedelta(minutes=60)),
+        "required_passing_windows": 6, "allow_late_start": False}))
+    checks = {k: {"ok": True} for k in
+              ("watchdog", "registry", "risk", "loss_halt", "exception")}
+    ws = start.timestamp()
+
+    def dec(led, t):
+        return LC.decide(parsed=parsed, market=slug(ws), window_start=start,
+                         now=dt.datetime.fromtimestamp(t, UTC),
+                         listed=[slug(ws)], ledger=led, marker={},
+                         checks=checks)
+    p, end = seeded(tmp_path)
+    assert end == ws
+    led, _ = fresh(p, ws)
+    assert led.contiguous_passing() == 6
+    v = dec(led, ws + 2)                    # absent current book
+    assert not v["run"] and "NO_CURRENT_SAMPLE" in json.dumps(v)
+    led.observe(slug(ws), ws, ws + 1, {"ok": True, "integrity_ok": True})
+    v = dec(led, ws + 1 + LC.CURRENT_SAMPLE_MAX_AGE_S + 1)   # stale
+    assert not v["run"]
+    led2, _ = fresh(p, ws)
+    led2.observe(slug(ws), ws, ws + 1,
+                 {"ok": False, "integrity_ok": False, "reason": "STALE"})
+    assert not dec(led2, ws + 2)["run"]     # current integrity failure
+    led3, _ = fresh(p, ws)
+    led3.observe(slug(ws), ws, ws + 1, {"ok": True, "integrity_ok": True})
+    bad = dict(checks, risk={"ok": False})
+    v = LC.decide(parsed=parsed, market=slug(ws), window_start=start,
+                  now=dt.datetime.fromtimestamp(ws + 2, UTC),
+                  listed=[slug(ws)], ledger=led3, marker={}, checks=bad)
+    assert not v["run"]                     # authorization gates still rule
+    assert dec(led3, ws + 2)["run"]         # control: fresh book + gates
 
 
 def test_restart_mid_window_fails_that_window(tmp_path):
@@ -65,7 +137,9 @@ def test_downtime_gap_breaks_run(tmp_path):
     assert [r["fail_reason"] for r in led.closed[-2:]] == \
         ["UNOBSERVED_DOWNTIME"] * 2
     assert led.contiguous_passing() == 0 and led.consecutive_passing() == 0
-    run(led, end + 2 * W, 1)
+    run(led, end + 2 * W, 1)               # booted late: partial window
+    assert led.contiguous_passing() == 0
+    run(led, end + 3 * W, 1)               # first fully observed window
     assert led.contiguous_passing() == 1
 
 
@@ -74,14 +148,14 @@ def test_gap_in_file_breaks_contiguity(tmp_path):
     doc = json.loads(p.read_text())
     del doc["rows"][3]
     p.write_text(json.dumps(doc))
-    led, _ = fresh(p, end + 1)
+    led, _ = fresh(p, end)
     assert led.contiguous_passing() == 2
 
 
 def test_corrupt_file_is_empty(tmp_path):
     p, end = seeded(tmp_path)
     p.write_text("{not json")
-    led, info = fresh(p, end + 1)
+    led, info = fresh(p, end)
     assert info["loaded"] == 0 and led.closed == []
     assert led.contiguous_passing() == 0
 
@@ -91,13 +165,13 @@ def test_malformed_rows(tmp_path):
     doc = json.loads(p.read_text())
     doc["rows"][2]["checks"] = "lots"      # bad value: row dropped
     p.write_text(json.dumps(doc))
-    assert fresh(p, end + 1)[0].contiguous_passing() == 3
+    assert fresh(p, end)[0].contiguous_passing() == 3
     p, end = seeded(tmp_path / "z" if (tmp_path / "z").mkdir() else
                     tmp_path / "z")
     doc = json.loads(p.read_text())
     del doc["rows"][0]["tradable"]         # structurally broken: all out
     p.write_text(json.dumps(doc))
-    assert fresh(p, end + 1)[0].closed == []
+    assert fresh(p, end)[0].closed == []
 
 
 def test_stored_passed_flag_not_trusted(tmp_path):
@@ -106,7 +180,7 @@ def test_stored_passed_flag_not_trusted(tmp_path):
     for r in doc["rows"]:
         r.update(tradable=0, one_sided=0, integrity_failures=r["checks"])
     p.write_text(json.dumps(doc))
-    assert fresh(p, end + 1)[0].contiguous_passing() == 0
+    assert fresh(p, end)[0].contiguous_passing() == 0
 
 
 def test_future_and_stale_rows_ignored(tmp_path):
@@ -125,7 +199,7 @@ def test_future_and_stale_rows_ignored(tmp_path):
 def test_series_or_schema_mismatch_is_empty(tmp_path):
     p, end = seeded(tmp_path)
     led = LC.ReadinessLedger()
-    led.attach(str(p), "ethx-", end + 1, slug)
+    led.attach(str(p), "ethx-", end, slug)
     assert led.closed == []
     p2, end = seeded(tmp_path / "y" if (tmp_path / "y").mkdir() else
                      tmp_path / "y")

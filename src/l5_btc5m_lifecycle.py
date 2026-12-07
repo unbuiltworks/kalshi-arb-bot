@@ -75,6 +75,29 @@ def _iso(t: dt.datetime) -> str:
 
 # ============================ readiness ledger =============================
 
+def _rule_version() -> str:
+    """Code-derived identity of the readiness-JUDGING rule: the pass
+    constants plus the source of observe/judge/_row. A file written under a
+    different rule is treated as empty. A release that leaves the rule
+    byte-identical keeps its evidence (a config-only install restart is the
+    case this file exists for). Unreadable source -> a unique value, so no
+    file can match (fail closed)."""
+    import inspect
+    try:
+        src = "".join(inspect.getsource(f) for f in (
+            ReadinessLedger.observe, ReadinessLedger.judge,
+            ReadinessLedger._row))
+    except (OSError, TypeError):
+        return "UNKNOWN:%s" % os.urandom(8).hex()
+    blob = json.dumps([WINDOW_S, INTEGRITY_GRACE_S, MIN_TRADABLE_FRACTION,
+                       LEDGER_SCHEMA, src])
+    return hashlib.sha256(blob.encode()).hexdigest()[:16]
+
+
+#: informational release stamp (the gate is the rule version)
+RELEASE_ID = (os.environ.get("RAILWAY_GIT_COMMIT_SHA") or "").strip() or None
+
+
 class ReadinessLedger:
     """Rolling per-window integrity record. In process by default; with
     `attach()` the CLOSED rows are also persisted (see PERSISTENCE below).
@@ -173,12 +196,9 @@ class ReadinessLedger:
     #:     row, so neither consecutive_passing nor contiguous_passing can
     #:     bridge a gap;
     #:   * the window in progress at boot is recorded as FAILED
-    #:     (RESTARTED_MID_WINDOW) unless the boot lands inside its first
-    #:     INTEGRITY_GRACE_S: its post-grace samples are lost otherwise.
-    #:     Inside the grace nothing the judge counts was missed (pre-grace
-    #:     samples never count, and each window's market is a new
-    #:     subscription that the grace already exists to cover), so the
-    #:     window is judged on the same evidence as without a restart.
+    #:     (RESTARTED_MID_WINDOW) unless the process booted exactly at its
+    #:     open: a window counts only if the process was running and
+    #:     subscribed BEFORE it opened. No grace exception (owner rule).
     #:     A failed (rather than absent) row is persisted when it closes,
     #:     so a second restart cannot erase the break.
 
@@ -186,7 +206,9 @@ class ReadinessLedger:
         if not self.path:
             return
         doc = {"schema": LEDGER_SCHEMA, "series": self.series,
-               "window_s": WINDOW_S, "rows": self.closed[-self.keep:]}
+               "window_s": WINDOW_S,
+               "rule_version": READINESS_RULE_VERSION,
+               "release": RELEASE_ID, "rows": self.closed[-self.keep:]}
         try:
             write_marker(self.path, doc)
             self.persist_error = None
@@ -204,6 +226,7 @@ class ReadinessLedger:
         if (not isinstance(doc, dict) or doc.get("schema") != LEDGER_SCHEMA
                 or doc.get("series") != series
                 or doc.get("window_s") != WINDOW_S
+                or doc.get("rule_version") != READINESS_RULE_VERSION
                 or not isinstance(doc.get("rows"), list)):
             return []
         cur_ws = int(now // WINDOW_S) * WINDOW_S
@@ -254,7 +277,7 @@ class ReadinessLedger:
         self.closed = rows[-self.keep:]
         self.open = {}
         self.last_sample = None
-        if now - cur_ws >= INTEGRITY_GRACE_S:
+        if now > cur_ws:
             self.open[slug_for(cur_ws)] = dict(
                 self._row(slug_for(cur_ws), cur_ws),
                 unobserved="RESTARTED_MID_WINDOW")
@@ -303,6 +326,8 @@ class ReadinessLedger:
                 "recent": "".join("P" if r["passed"] else "F"
                                   for r in self.closed[-12:])}
 
+
+READINESS_RULE_VERSION = _rule_version()
 
 #: THE process ledger (one lane per process)
 LEDGER = ReadinessLedger()
