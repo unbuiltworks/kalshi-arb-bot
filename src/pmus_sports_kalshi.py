@@ -51,11 +51,30 @@ def atp_challenger_on() -> bool:
     return os.getenv("PMUS_KALSHI_ATP_CHALLENGER", "0").strip() == "1"
 
 
+#: PMUS_KALSHI_WCBB (default off; fair mapping only, never an order): PMUS
+#: `wcbb` (women's college basketball) moneylines are priced against
+#: KXNCAAWBGAME. LIVE 2026-12-07: the only active PMUS reward programmes
+#: are wcbb_moneyline_day_of / _live (100 markets each) and the engine had
+#: no Kalshi series for wcbb; KXNCAAWBGAME lists 192 open markets, e.g.
+#: KXNCAAWBGAME-26DEC07CHSOGASO = aec-wcbb-chsou-gas-2026-12-07, rule "If
+#: Washington wins the Southern University vs Washington women's college
+#: basketball game ...". Same unique-match matcher; the full-GAME winner
+#: settlement rule (live_fair.settlement_why) applies; ambiguity -> None.
+WCBB_SERIES = "KXNCAAWBGAME"
+
+
+def wcbb_on() -> bool:
+    import os
+    return os.getenv("PMUS_KALSHI_WCBB", "0").strip() == "1"
+
+
 def series_of(league: str) -> Optional[str]:
     """The Kalshi series for a PMUS league: SERIES, then (only with
     PMUS_RN1_REWARD_LED_FAIR=1) the reward-led ITF series."""
     if league == "atp" and atp_challenger_on():
         return ATP_CHALLENGER_SERIES
+    if league == "wcbb" and wcbb_on():
+        return WCBB_SERIES
     if league in SERIES:
         return SERIES[league]
     from src import pmus_reward_led as RL
@@ -326,6 +345,12 @@ def side_matches(side: Mapping[str, Any], km: Mapping[str, Any]) -> bool:
     kn = _norm(km.get("yes_sub_title"))
     if not kn:
         return False
+    if wcbb_on() and str(km.get("ticker") or "").startswith(WCBB_SERIES):
+        # PMUS_KALSHI_WCBB only: Kalshi abbreviates "State" ("Kent St.",
+        # "Delaware St.") where PMUS spells it ("Kent State (W)"); live
+        # 2026-12-07 this alone left 13 of 35 slate games unmapped. The
+        # unique-match and both-sides rules still apply.
+        kn = re.sub(r"\bst$", "state", kn)
     for n in side["names"]:
         if n == kn or n.startswith(kn + " "):
             return True                       # "new york knicks" / "new york"

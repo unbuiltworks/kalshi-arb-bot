@@ -245,6 +245,7 @@ def kalshi_resolve(slug: str, pm_market: Mapping[str, Any],
         from src import pmus_reward_led as RL
         sw = RL.kalshi_settlement_ok(km)
     elif sw and p.get("league") not in KS.SERIES and \
+            p.get("league") != "wcbb" and \
             KS.series_of(p.get("league") or ""):
         # reward-led ITF series (flag on): a full-MATCH winner rule
         from src import pmus_reward_led as RL
