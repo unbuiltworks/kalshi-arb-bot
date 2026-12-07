@@ -88,6 +88,7 @@
       "src/pmus_fill_markout.py",
       "src/pmus_l5_payoff.py",
       "src/l5_hybrid_shadow.py",
+      "src/l5_reward_shadow_bridge.py",
       "src/l5_hybrid_boot_replay.py",
       "src/l5_hybrid_tape_replay.py",
       "src/pmus_sports_phase.py",
