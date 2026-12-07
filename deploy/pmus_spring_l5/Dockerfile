@@ -176,6 +176,8 @@ COPY src/pmus_batch_orders.py src/pmus_batch_orders.py
 COPY src/pmus_state_lease.py src/pmus_state_lease.py
 COPY src/pmus_private_ws.py src/pmus_private_ws.py
 COPY src/pmus_sports_scale.py src/pmus_sports_scale.py
+COPY src/l5_winwin_decide.py src/l5_winwin_decide.py
+COPY src/l5_payoff_optimizer.py src/l5_payoff_optimizer.py
 # reward allocation ADVISORY (PMUS_RN1_REWARD_ALLOC_ADVISORY, default OFF):
 # imported at module scope by pmus_sports_two_sided; pure, no order path.
 COPY src/pmus_reward_allocation_advisory.py src/pmus_reward_allocation_advisory.py
