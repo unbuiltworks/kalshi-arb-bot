@@ -427,7 +427,13 @@ def test_the_module_holds_no_transport_and_writes_nothing():
         "from __future__ import annotations", "import datetime as dt",
         "import json", "import os", "import re",
         "from decimal import Decimal as D, InvalidOperation",
-        "from typing import Any, Dict, Mapping, Optional"]
+        "from typing import Any, Dict, Mapping, Optional",
+        "from src import l5_asset_spec as ASPEC  # noqa: E402"]
+    # the one src import is the pure asset table: stdlib-only at import time
+    from src import l5_asset_spec as A
+    spec_src = open(A.__file__, encoding="utf-8").read()
+    assert [m for m in re.findall(r"^(?:from|import) .*", spec_src, re.M)
+            if "src" in m] == []
 
 
 def test_a_crash_inside_the_probe_is_a_refusal_not_an_admission():
