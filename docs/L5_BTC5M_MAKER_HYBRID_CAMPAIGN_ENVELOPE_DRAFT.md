@@ -26,7 +26,7 @@ healthy, account reconciliation clean (lane = ledger = cash within $0.005), and 
 residual exposure.
 
 ## 1. Maker campaign (first)
-- Release: branch `release/l5-btc5m-maker-hybrid-rc`, SHA `<RELEASE_SHA>`. Base is 09db3e8f4
+- Release: branch `release/l5-btc5m-maker-hybrid-rc`, code SHA `021d682379beb1dbe48912c1df54ef542d2da3c2` (envelope docs are later doc-only commits). Base is 09db3e8f4
   plus lifecycle 2ba39fc56 and readiness persistence b42a4b641.
 - Window: **2 hours / 24 consecutive BTC5m windows**. UTC start `<YYYY-MM-DDTHH:MM:00Z>`,
   UTC end `<start + 2h>`. The approval document lists exactly those 24 window starts.
