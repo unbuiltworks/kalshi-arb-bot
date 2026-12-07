@@ -54,6 +54,17 @@ MAX_REQUIRED_PASSING = LEDGER_KEEP
 #: the newest readiness sample must be this fresh to count as
 #: current-window integrity evidence
 CURRENT_SAMPLE_MAX_AGE_S = 45.0
+#: BOUNDED FIRST-WINDOW STARTUP. The first window's market opens AT the
+#: boundary, so its first book cannot exist when the loop first reaches it
+#: (live 2026-12-07 03:00:00.002Z: market_state CLOSED, NO_BOOK_YET). The
+#: first window may therefore start only within its first
+#: FIRST_START_GRACE_S seconds, and only once a fresh (<= FIRST_START_
+#: SAMPLE_MAX_AGE_S) tradable two-sided sample OF THAT WINDOW exists and
+#: every live gate passes. Until then it HOLDS (no marker write); after,
+#: it FORFEITS. Never a retroactive start, never a later window.
+FIRST_START_GRACE_S = INTEGRITY_GRACE_S
+FIRST_START_SAMPLE_MAX_AGE_S = 5.0
+FIRST_START_POLL_S = 1.0
 
 
 def _utc(v: Any) -> Optional[dt.datetime]:
@@ -381,6 +392,9 @@ def decide(*, parsed: Mapping[str, Any], market: str,
     first = window_start == d["start"]
     if not first and not d["allow_late_start"]:
         return r(False, RESIDENT, "LATE_START_REFUSED", "FORFEIT")
+    if first and not d["allow_late_start"]:
+        return _first_start(r, d, market, window_start, now, ledger, n,
+                            failed)
     if failed or not ready:
         why = "GATES_FAILED" if failed else "READINESS_NOT_PROVEN"
         if d["allow_late_start"]:
@@ -389,6 +403,52 @@ def decide(*, parsed: Mapping[str, Any], market: str,
         return r(False, RESIDENT, why + ":FIRST_WINDOW_MISSED", "FORFEIT",
                  failed=failed, passing=n, current=cur["reason"])
     return r(True, AUTHORIZED, None, "START", passing=n)
+
+
+def first_window_book(ledger: ReadinessLedger, market: str,
+                      window_start: dt.datetime, now: dt.datetime
+                      ) -> Dict[str, Any]:
+    """Is there a fresh, tradable (two-sided, integrity-ok) sample of THIS
+    window's own book? A sample of the previous window does not count."""
+    s = ledger.last_sample
+    if s is None:
+        return {"ok": False, "reason": "NO_CURRENT_SAMPLE"}
+    if s.get("market") != market or s["t"] < window_start.timestamp():
+        return {"ok": False, "reason": "NO_SAMPLE_OF_THIS_WINDOW"}
+    if now.timestamp() - s["t"] > FIRST_START_SAMPLE_MAX_AGE_S:
+        return {"ok": False, "reason": "CURRENT_SAMPLE_STALE"}
+    if not s.get("ok"):
+        return {"ok": False, "reason": "CURRENT_NOT_TRADABLE:%s"
+                % s.get("reason")}
+    return {"ok": True, "reason": None}
+
+
+def _first_start(r: Callable[..., Dict[str, Any]], d: Mapping[str, Any],
+                 market: str, window_start: dt.datetime, now: dt.datetime,
+                 ledger: ReadinessLedger, n: int, failed: List[str]
+                 ) -> Dict[str, Any]:
+    """The first window, late start not allowed. See FIRST_START_GRACE_S."""
+    book = first_window_book(ledger, market, window_start, now)
+    kw = {"failed": failed, "passing": n, "current": book["reason"]}
+    if n < d["required_passing_windows"]:
+        #: closed windows cannot change inside this one: waiting is useless
+        return r(False, RESIDENT,
+                 "READINESS_NOT_PROVEN:FIRST_WINDOW_MISSED", "FORFEIT", **kw)
+    into = (now - window_start).total_seconds()
+    if into < 0:
+        #: not open yet: nothing to decide, nothing recorded
+        return r(False, READY, "FIRST_WINDOW_NOT_OPEN", None, **kw)
+    in_grace = into < FIRST_START_GRACE_S
+    if in_grace and not failed and book["ok"]:
+        return r(True, AUTHORIZED, None, "START", passing=n,
+                 started_after_s=round(into, 3))
+    why = "GATES_FAILED" if failed else (
+        "FIRST_BOOK_NOT_READY" if not book["ok"] else "FIRST_START_GRACE")
+    if in_grace:
+        return r(False, READY, why + ":FIRST_WINDOW_HOLD", None, hold=True,
+                 hold_left_s=round(FIRST_START_GRACE_S - into, 3), **kw)
+    return r(False, RESIDENT, why + ":FIRST_WINDOW_MISSED", "FORFEIT",
+             grace_s=FIRST_START_GRACE_S, **kw)
 
 
 def record(path: str, marker: Mapping[str, Any], parsed: Mapping[str, Any],
