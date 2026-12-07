@@ -1,0 +1,259 @@
+{
+ "moneyline": {
+  "contracts": 2753,
+  "events": 2753,
+  "live": 24,
+  "quoted": 1814,
+  "median_spread": 0.09,
+  "reward_windows": 200,
+  "reward_pool_usd": 1300.0,
+  "median_max_spread": 0.03,
+  "fv_support": 0.79,
+  "settlement": "binary, game result (venue resolution)",
+  "top_sports": [
+   [
+    "wcbb",
+    551
+   ],
+   [
+    "cbb",
+    541
+   ],
+   [
+    "utr",
+    465
+   ],
+   [
+    "setkameua",
+    224
+   ],
+   [
+    "itfme",
+    130
+   ],
+   [
+    "itfwo",
+    106
+   ],
+   [
+    "nba",
+    98
+   ],
+   [
+    "atp",
+    91
+   ]
+  ],
+  "subtypes": {
+   "basketball_team_full_game_winner": 1330,
+   "football_team_full_game_winner": 45,
+   "boxing_match_winner": 5,
+   "ufc_fight_winner": 10,
+   "cricket_match_winner": 12,
+   "soccer_game_to_advance": 4,
+   "tennis_match_winner": 838,
+   "hockey_team_full_game_winner": 35,
+   "esports_match_winner": 53,
+   "lacrosse_team_full_game_winner": 8,
+   "darts_match_winner": 30,
+   "table_tennis_match_winner": 369,
+   "ebasketball_team_full_game_winner": 14
+  },
+  "score": 0.038
+ },
+ "futures": {
+  "contracts": 8066,
+  "events": 519,
+  "live": 0,
+  "quoted": 4703,
+  "median_spread": 0.01,
+  "reward_windows": 0,
+  "reward_pool_usd": 0.0,
+  "median_max_spread": [],
+  "fv_support": 0.0,
+  "settlement": "season/tournament outcome, long horizon",
+  "top_sports": [
+   [
+    "nfl",
+    3445
+   ],
+   [
+    "nba",
+    1314
+   ],
+   [
+    "nhl",
+    785
+   ],
+   [
+    "epl",
+    438
+   ],
+   [
+    "cbb",
+    396
+   ],
+   [
+    "ucl",
+    262
+   ],
+   [
+    "ufc",
+    154
+   ],
+   [
+    "lal",
+    149
+   ]
+  ],
+  "subtypes": {
+   "futures": 8066
+  },
+  "score": 0.0
+ },
+ "spreads": {
+  "contracts": 8,
+  "events": 4,
+  "live": 0,
+  "quoted": 0,
+  "median_spread": null,
+  "reward_windows": 0,
+  "reward_pool_usd": 0.0,
+  "median_max_spread": [],
+  "fv_support": 0.0,
+  "settlement": "binary vs line incl. push rules",
+  "top_sports": [
+   [
+    "cs2",
+    7
+   ],
+   [
+    "r6",
+    1
+   ]
+  ],
+  "subtypes": {
+   "esports_series_map_handicap": 4,
+   "esports_map_rounds_handicap_2": 4
+  },
+  "score": 0.0
+ },
+ "props": {
+  "contracts": 1,
+  "events": 1,
+  "live": 0,
+  "quoted": 0,
+  "median_spread": null,
+  "reward_windows": 0,
+  "reward_pool_usd": 0.0,
+  "median_max_spread": [],
+  "fv_support": 0.0,
+  "settlement": "player/stat resolution, data-source dependent",
+  "top_sports": [
+   [
+    "r6",
+    1
+   ]
+  ],
+  "subtypes": {
+   "esports_map_winner_2": 1
+  },
+  "score": 0.0
+ },
+ "totals": {
+  "contracts": 10,
+  "events": 5,
+  "live": 0,
+  "quoted": 0,
+  "median_spread": null,
+  "reward_windows": 0,
+  "reward_pool_usd": 0.0,
+  "median_max_spread": [],
+  "fv_support": 0.0,
+  "settlement": "binary vs line",
+  "top_sports": [
+   [
+    "cs2",
+    8
+   ],
+   [
+    "r6",
+    1
+   ],
+   [
+    "lol",
+    1
+   ]
+  ],
+  "subtypes": {
+   "esports_series_total_maps": 4,
+   "esports_series_total_games": 1,
+   "esports_map_total_rounds_2": 5
+  },
+  "score": 0.0
+ },
+ "drawable": {
+  "contracts": 1323,
+  "events": 441,
+  "live": 6,
+  "quoted": 1087,
+  "median_spread": 0.03,
+  "reward_windows": 0,
+  "reward_pool_usd": 0.0,
+  "median_max_spread": [],
+  "fv_support": 0.14,
+  "settlement": "3-way: home/draw/away, each binary; draw risk",
+  "top_sports": [
+   [
+    "ucl",
+    54
+   ],
+   [
+    "uecl",
+    54
+   ],
+   [
+    "uel",
+    54
+   ],
+   [
+    "ligaf",
+    48
+   ],
+   [
+    "tff1",
+    39
+   ],
+   [
+    "idnsl",
+    39
+   ],
+   [
+    "sea",
+    36
+   ],
+   [
+    "lal",
+    36
+   ]
+  ],
+  "subtypes": {
+   "soccer_team_full_time_winner": 1281,
+   "chess_game_winner": 12,
+   "efootball_team_full_time_winner": 30
+  },
+  "score": 0.0
+ },
+ "_reward_programmes_all_slate": {
+  "wcbb_moneyline_day_of": {
+   "windows": 100,
+   "markets": 100,
+   "in_snapshot": 100
+  },
+  "wcbb_moneyline_live": {
+   "windows": 100,
+   "markets": 100,
+   "in_snapshot": 100
+  }
+ }
+}
