@@ -220,8 +220,8 @@ def test_install_readiness_boundary_first_book_late_start_expiry(live_env):
     assert v["run"] is False and v["action"] is None and v["hold"] is True
     assert v["reason"] == "FIRST_BOOK_NOT_READY:FIRST_WINDOW_HOLD"
     assert v["checks"] == {"exception": True, "loss_halt": True,
-                           "registry": True, "risk": True,
-                           "watchdog": True}
+                           "operator": True, "registry": True,
+                           "risk": True, "watchdog": True}
     assert LC.read_marker(live_env["marker"]) == {}       # nothing recorded
     # a one-sided first frame is integrity-ok but not tradable: still hold
     v = step(live_env, led, START + dt.timedelta(seconds=1.5),

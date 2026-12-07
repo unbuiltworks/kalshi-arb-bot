@@ -1864,6 +1864,13 @@ def lifecycle_checks(ex: Any, now: dt.datetime, cid: str,
         (e.get(HALT_URL_ENV) or "").strip())))
     guard("registry", lambda: {"ok": bool((e.get(FILLS_PORT_ENV) or "")
                                           .strip())})
+    #: THIS lane's operator halt (L5_LIVE_HALT, same expression as
+    #: AUTH.operator_halt_engaged). The per-order gate already refuses on
+    #: it; reading it here keeps a halted lane from STARTING a campaign.
+    guard("operator", lambda: (
+        {"ok": False, "reason": "OPERATOR_HALT"}
+        if str(e.get(AUTH.LIVE_HALT_ENV) or "").strip()
+        else {"ok": True}))
     #: the SAME inputs the per-window session passes (see
     #: `own_settled_for_risk`); an unreadable own result refuses
     guard("risk", risk_fn or (lambda: account_risk(
