@@ -59,6 +59,7 @@ from src import pmus_reward_adjusted as RWA  # noqa: E402  (default OFF)
 from src import pmus_reward_campaign as RC  # noqa: E402  (default OFF)
 from src import pmus_taker_shadow as TS  # noqa: E402  (default OFF, log only)
 from src import pmus_evidence_capture as EVC  # noqa: E402  (logging only)
+from src import l5_account_canonical as CANON  # noqa: E402  (default OFF)
 import sys as _sys  # noqa: E402
 _SELF = _sys.modules[__name__]
 
@@ -305,6 +306,51 @@ def _registry_reservations(book: Any) -> Dict[str, Any]:
          "price": r.get("px"), "qty": r.get("qty"), "stage": r.get("stage"),
          "state": r.get("state"), "restored": bool(r.get("restored")),
          "at": r.get("at")} for k, r in sorted(res.items())]}
+
+
+def _account_lane_registry(book: Any) -> Dict[str, Any]:
+    """{} unless an `l5_account_canonical` switch is on (the registry
+    document is then unchanged); else this lane's record for the other
+    lanes on the account, from the durable book as it is NOW: the account
+    cap and split it runs under, its resting-order dollars, the dollars of
+    submissions whose outcome is not known (in flight or uncertain: every
+    reservation), its unpaired filled cost, and today's per-market
+    mark-to-market losses. The three dollar figures sum to
+    `Engine.own_exposure_usd`. Unreadable is published as unreadable,
+    never as zero."""
+    if not (CANON.lifetime_on() or CANON.aggregate_on()):
+        return {}
+    now = datetime.now(timezone.utc)
+    rest = unc = inv = losses = None
+    for _attempt in range(3):
+        try:
+            d = getattr(book, "d", {}) or {}
+            today = now.strftime("%Y-%m-%d")
+            r_, u_, by = D(0), D(0), {}
+            for slug, mk in (d.get("markets") or {}).items():
+                for o in (mk.get("orders") or {}).values():
+                    if o.get("open"):
+                        left = D(str(o.get("qty"))) - D(str(
+                            o.get("filled") or "0"))
+                        r_ += max(D(0), left) * D(str(o.get("px")))
+                base = mk.get("mark0") or {}
+                if base.get("date") == today and mk.get("mark") is not None:
+                    ch = D(mk["mark"]) - D(base["value"])
+                    if ch < 0:
+                        by[str(slug)] = str(ch)
+            for r in (d.get("acct_reservations") or {}).values():
+                u_ += D(str(r["px"])) * D(str(r["qty"]))
+            i_ = D(book.total_unmatched_all())
+            rest, unc, inv = r_, u_, i_
+            losses = {"basis": CANON.BASIS_MARK, "by_market": by}
+            break
+        except RuntimeError:           # book changed size while iterating
+            time.sleep(0.01)
+        except Exception:                                 # noqa: BLE001
+            break
+    return {CANON.BLOCK_KEY: CANON.lane_block(
+        lane=LANE, now=now, resting_usd=rest, uncertain_usd=unc,
+        inventory_usd=inv, unbooked_losses=losses)}
 
 
 def taker_fee(px: D, qty: D, rate: Optional[D] = None) -> D:
@@ -9465,6 +9511,8 @@ class Engine:
                 v = AR.evaluate(doc, now=datetime.now(timezone.utc),
                                 own_unaccounted=own, own_at_risk=expo,
                                 own_added_since=added, own_resting=rest)
+                if CANON.lifetime_on():
+                    v = self._canonical_lifetime(doc, v)
             lane = AR.lane_cap()
             v = dict(v, lane_cap_usd=None if lane is None else str(lane),
                      own_exposure_usd=str(expo))
@@ -9492,6 +9540,97 @@ class Engine:
                       "openings/extensions only, completions continue")
         self._acct_risk = (now, v)
         return v
+
+    # ---- the canonical account figure and the aggregate gate ------------
+    # OWNER 2026-12-07. Both OFF unless their switch is exactly "1"
+    # (src/l5_account_canonical.py); off, nothing below is called.
+    def _peer_lane_docs(self) -> list:
+        """The other lanes' registry documents: the last one each off-loop
+        reader holds (the trading loop never waits on another service), or
+        a direct read when no reader runs. None where unread. Freshness is
+        judged by the reader of each record, on the record's own stamp."""
+        readers = getattr(self, "_peer_readers", None)
+        if readers is not None:
+            return [rd.snapshot()["doc"] for rd in readers]
+        return CANON.fetch_peers(CANON.peer_urls())
+
+    def start_peer_readers(self) -> None:
+        if getattr(self, "_peer_readers", None) is not None or \
+                not (CANON.lifetime_on() or CANON.aggregate_on()):
+            return
+        from src import l5_account_risk as AR
+        self._peer_readers = [
+            AR.RiskReader(lambda u=u: u, every_s=ACCOUNT_RISK_READ_S).start()
+            for u in CANON.peer_urls()]
+        log("account_peer_readers_started", lanes=len(self._peer_readers),
+            label="other lanes' account records are read off the loop; an "
+                  "unread or stale one refuses new orders")
+
+    def _canonical_lifetime(self, doc: Any, v: Dict[str, Any]
+                            ) -> Dict[str, Any]:
+        """The verdict with the lifetime figure every lane computes from
+        the same inputs. It can only ADD a refusal to `v`: unreadable
+        refuses, and the existing ceiling is tested on the canonical
+        figure. The ceiling itself is the published one, untouched."""
+        now = datetime.now(timezone.utc)
+        own = _account_lane_registry(self.b).get(CANON.BLOCK_KEY) or {}
+        pc = CANON.peer_components(self._peer_lane_docs(), now=now,
+                                   own_lane=LANE)
+        if not pc.get("ok"):
+            c = {"ok": False, "reason": "OTHER_LANE:%s" % pc.get("reason")}
+        else:
+            c = CANON.canonical_lifetime(
+                doc.get("account_risk") if isinstance(doc, Mapping) else None,
+                lanes=dict(pc["lanes"], **{LANE: own.get("unbooked_losses")}),
+                expected_anchor_utc=os.getenv(CANON.ANCHOR_PIN_ENV))
+        v = dict(v, canonical_lifetime={
+            k: c.get(k) for k in (
+                "ok", "reason", "lifetime_usd", "ceiling_usd", "room_usd",
+                "booked_ledger_usd", "lane_losses_not_in_ledger_usd",
+                "venue_losses_ledger_lacks_usd", "duplicates_removed_usd",
+                "possible_duplicate_upper_bound_usd",
+                "venue_upward_pending_not_counted_usd", "anchor")})
+        if not c.get("ok"):
+            if v.get("ok"):
+                v.update(ok=False,
+                         reason="CANONICAL_LIFETIME:%s" % c.get("reason"))
+            return v
+        v["lifetime_realized_usd"] = c["lifetime_usd"]
+        try:
+            v["loss_room_usd"] = str(min(D(str(v.get("loss_room_usd"))),
+                                         D(c["room_usd"])))
+        except Exception:                                 # noqa: BLE001
+            v["loss_room_usd"] = c["room_usd"]
+        if c.get("would_halt") and v.get("ok"):
+            v.update(ok=False, reason="ACCOUNT_CUMULATIVE_LOSS_CEILING")
+        return v
+
+    def _aggregate_blocks(self, need: D, v: Mapping[str, Any]
+                          ) -> Optional[str]:
+        """Reason this order is refused by the account-level aggregate, or
+        None. Own resting, uncertain and unpaired dollars plus the order
+        must fit this lane's share and, with every other lane's, the
+        account cap; the other lanes' resting and uncertain dollars also
+        come off the drawdown capacity, which the published figure does
+        not contain."""
+        dd = v.get("drawdown")
+        left = dd.get("capacity_usd") if isinstance(dd, Mapping) and \
+            dd.get("state") == "ON" else None
+        g = CANON.aggregate_gate(
+            own=_account_lane_registry(self.b).get(CANON.BLOCK_KEY),
+            peers=self._peer_lane_docs(), need_usd=need,
+            now=datetime.now(timezone.utc), drawdown_capacity_usd=left)
+        why = None if g.get("ok") else "ACCOUNT_AGGREGATE:%s" % g.get("reason")
+        if why != getattr(self, "_agg_why", "init"):
+            self._agg_why = why
+            log("ACCOUNT_AGGREGATE", **{k: g.get(k) for k in (
+                "ok", "reason", "lane", "account_cap_usd", "account_lanes",
+                "lane_cap_usd", "own_held_usd", "need_usd",
+                "other_lanes_held_usd", "aggregate_if_admitted_usd",
+                "drawdown_capacity_after_other_lanes_usd")},
+                label="account-level aggregate across lanes; refusals "
+                      "block NEW openings/extensions only")
+        return why
 
     def _own_added_since(self, expo: D) -> D:
         """How much this bot's at-risk money has grown over the period a
@@ -9708,6 +9847,11 @@ class Engine:
         capacity already excludes every bid resting or reserved."""
         v = self.account_risk(fresh=px is not None and qty is not None)
         if v.get("off") or not ACCOUNT_RISK_ON:          # observe: log only
+            if CANON.lifetime_on() or CANON.aggregate_on():
+                # a switch that asks for the account-level checks while
+                # the account limits are not being enforced gets a
+                # refusal, not silence
+                return "ACCOUNT_CANONICAL:ACCOUNT_RISK_NOT_ENFORCING"
             return None
         if not v.get("ok"):
             return str(v.get("reason"))
@@ -9732,6 +9876,8 @@ class Engine:
                 cap_need = cap_need + ACCOUNT_RISK_ROOM_MARGIN_USD
             if not AR.capacity_allows(v, cap_need):
                 return "ACCOUNT_RISK_CAPACITY"
+            if CANON.aggregate_on():
+                return self._aggregate_blocks(need, v)
         return None
 
     def stale_completion_block(self, slug: str, side: str,
@@ -25731,6 +25877,7 @@ class Engine:
         signal.signal(signal.SIGTERM, lambda *_: self.on_sigterm())
         self.require_fresh_account = True     # no new exposure on stale state
         self.start_risk_reader()
+        self.start_peer_readers()
         self.start_campaign_reader()
         self.mark_recovery_start()
         seed = seed_drift(self.b.d, os.getenv("PMUS_TWO_SIDED_DRIFT_SEED"))
@@ -26029,6 +26176,7 @@ def registry_doc(book: "Book", clock=None) -> Dict[str, Any]:
             **({"pending_intents": BO.pending_intents(book)}
                if BO.ON else {}),
             **_registry_reservations(book),
+            **_account_lane_registry(book),
             "loop_last_progress_utc": (None if _LOOP["beat"] is None
                                        else _iso_precise(_LOOP["beat"])),
             "as_of_utc": now_iso(),
