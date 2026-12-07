@@ -6,12 +6,17 @@
   "rebases_on_record": 1
  },
  "as_of_utc": "2026-12-07T17:33:24+00:00",
+ "balance_based": {
+  "authorizes_nothing": true,
+  "evaluated": false,
+  "why": "FEED_NOT_COMPLETE"
+ },
  "cash_flows_by_class": {},
  "conservative": {
   "lifetime_usd": "-90.5407",
   "utc_day_usd": "0"
  },
- "content_sha256": "5d4195fc09616519c3a71e8259d650523ee768ec25c89c7ba1fb993e87e9c501",
+ "content_sha256": "08c32b0728b3216792e9b06bcf09c5f9ab4bb505c3d37add01c3d81da7297713",
  "external_cash_flows": {},
  "freshness": {
   "cash_age_s": null,
