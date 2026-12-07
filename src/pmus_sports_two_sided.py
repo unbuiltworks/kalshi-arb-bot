@@ -4352,6 +4352,17 @@ RC4_RESNAP_PER_CYCLE = max(1, int(os.getenv("PMUS_RC4_RESNAP_PER_CYCLE",
 #: background thread also reads the venue market spec (orderPriceMinTickSize
 #: from GET /v1/market/slug; no tick from the venue -> still unavailable).
 RC4_FUNNEL_FIX = _rc4_flag("PMUS_RC4_FUNNEL_FIX")
+#: PMUS_RC4_FV_RANK (default OFF; market data / ranking only). LIVE RC5
+#: 2026-12-07 07:10Z: all 16 WARM seats were ATP slugs ranked by reward
+#: usd_per_hour alone, while qualification needs an independent fair
+#: (21 x no_independent_fair). With the flag the watch ranking is
+#: (fair tier, usd_per_hour): tier 2 = the live fair band was ok on its
+#: last evaluation, 1 = an independent source is mapped (Kalshi ticker or
+#: intl guard token), 0 = none. Memory reads only; ranked candidates are
+#: queued for the background Kalshi mapper (note(), no request here).
+#: Never the market's own price; no FV or risk gate changes.
+RC4_FV_RANK = _rc4_flag("PMUS_RC4_FV_RANK")
+RC4_FV_NOTE_MAX = max(0, int(os.getenv("PMUS_RC4_FV_NOTE_MAX", "64")))
 
 
 def log(kind: str, **kw: Any) -> None:
@@ -20416,10 +20427,17 @@ class Engine:
                     return v_ if v_ == v_ else -1.0
                 except (TypeError, ValueError, AttributeError):
                     return -1.0       # unscored: after every scored market
+            fv = Engine.rc4_fv_tier if (RC4_FV_RANK and ranked) else None
             for src_, pm in pools:
                 keys = [k for k, v in pm.items() if v]
-                keys = sorted(keys, key=lambda k: (-uph(k), k)) if ranked \
-                    else sorted(keys)
+                if fv is not None:
+                    Engine.rc4_fv_note(self, sorted(
+                        keys, key=lambda k: (-uph(k), k))[:RC4_FV_NOTE_MAX])
+                    keys = sorted(keys, key=lambda k: (
+                        -fv(self, k), -uph(k), k))
+                else:
+                    keys = sorted(keys, key=lambda k: (-uph(k), k)) \
+                        if ranked else sorted(keys)
                 for s_ in keys:
                     if len(out) >= n:
                         break
@@ -20427,6 +20445,35 @@ class Engine:
                         seen.add(s_)
                         out.append((s_, src_))
         return out
+
+    def rc4_fv_tier(self, slug: str) -> int:
+        """PMUS_RC4_FV_RANK: 2 = the live fair band was ok at its last
+        evaluation, 1 = an independent source is mapped (Kalshi ticker /
+        intl guard token), 0 = none. Memory only; never raises."""
+        try:
+            lf = self.__dict__.get("_live_fair")
+            if lf is not None and (lf.last.get(slug) or {}).get("ok"):
+                return 2
+            if lf is not None and lf.kalshi is not None and \
+                    lf.kalshi.ticker(slug):
+                return 1
+            g = getattr(self, "guard", None)
+            if g is not None and g.token(slug):
+                return 1
+        except Exception:                                 # noqa: BLE001
+            return 0
+        return 0
+
+    def rc4_fv_note(self, slugs: "list") -> None:
+        """Queue ranked candidates for the background Kalshi mapper (a
+        dict write; the mapper thread does the reads)."""
+        try:
+            lf = self.__dict__.get("_live_fair")
+            if lf is not None and lf.kalshi is not None:
+                for s_ in slugs:
+                    lf.kalshi.note(s_)
+        except Exception:                                 # noqa: BLE001
+            pass
 
     def _hybrid_shadow_watched(self) -> None:
         """Log-only shadow of the engine's watched candidates that are not
