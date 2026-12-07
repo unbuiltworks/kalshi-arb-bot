@@ -50,6 +50,7 @@ from src import l5_behaviour_probe as PROBE
 from src import l5_btc5m_execution as X
 from src import l5_persistent_mode as PMODE
 from src import l5_shared_reservation as RESV
+from src import l5_risk_budget as RB
 from src import l5_live_safety as SAFE
 from src import l5_order_registry_server as REG
 from src import l5_live_authorization as AUTH
@@ -1236,6 +1237,29 @@ def ceiling_allowance(life_all: Decimal, now: dt.datetime,
 def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
                  fetch: Optional[Callable[[str], Any]] = None
                  ) -> Dict[str, Any]:
+    """The legacy account verdict, combined with the unified risk budget
+    (`l5_risk_budget.overlay`). With `L5_RISK_BUDGET_MODE` unset this is
+    exactly the legacy verdict. Enforcing, the cumulative ceiling, the
+    allowance and the equity/drawdown blocks become report-only; every
+    other refusal (daily halt, staleness, reconciliation) still refuses."""
+    legacy = _account_risk_legacy(url=url, now=now,
+                                  own_unaccounted=own_unaccounted,
+                                  fetch=fetch)
+    if RB.mode() == "off":
+        return legacy
+    _h, _dd = (_dec(legacy.get("daily_halt_usd")),
+               _dec(legacy.get("utc_day_realized_usd")))
+    return RB.overlay(legacy, lane=RB_LANE, now=now,
+                      daily_room_usd=(None if None in (_h, _dd)
+                                      else _h + _dd))
+
+
+RB_LANE = "btc5m"
+
+
+def _account_risk_legacy(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
+                 fetch: Optional[Callable[[str], Any]] = None
+                 ) -> Dict[str, Any]:
     """The ACCOUNT-WIDE loss state, as the BTC15m service computes it, plus
     this strategy's settled results that service has not yet booked.
 
@@ -1836,6 +1860,10 @@ def lifecycle_checks(ex: Any, now: dt.datetime, cid: str,
     guard("loss_halt", loss)
 
     def exc_() -> Dict[str, Any]:
+        #: RETIRED while the unified budget enforces (delete-path, gated):
+        #: the allowance is neither required nor honoured.
+        if RB.enforcing(now, env=e):
+            return {"ok": True, "reason": "SUPERSEDED_BY_RISK_BUDGET"}
         raw = e.get(CEILING_ALLOWANCE_ENV)
         if raw is None or not str(raw).strip():
             return {"ok": True, "reason": "NOT_SET"}

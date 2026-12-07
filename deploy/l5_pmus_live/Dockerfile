@@ -76,6 +76,8 @@ COPY src/l5_shadow_completion.py src/l5_shadow_completion.py
 COPY src/l5_decision_role.py src/l5_decision_role.py
 COPY src/l5_execution_translations.py src/l5_execution_translations.py
 COPY src/l5_faithful_translation.py src/l5_faithful_translation.py
+COPY src/l5_risk_budget.py src/l5_risk_budget.py
+COPY src/l5_shared_reservation.py src/l5_shared_reservation.py
 COPY src/l5_live_execution.py src/l5_live_execution.py
 # imported at module level by l5_live_execution (order/position origin)
 COPY src/l5_series_registry.py src/l5_series_registry.py

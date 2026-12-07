@@ -49,6 +49,21 @@ from decimal import Decimal as D
 from typing import Any, Callable, Dict, List, Mapping, Optional, Set
 
 from src import l5_faithful_translation as FT
+from src import l5_risk_budget as _RB
+
+
+def _rb_mode() -> str:
+    return _RB.mode()
+
+
+def _risk_budget_block() -> dict:
+    if _RB.mode() == "off":
+        return {}
+    try:
+        return {"risk_budget": _RB.status(dt.datetime.now(dt.timezone.utc))}
+    except Exception as exc:                               # noqa: BLE001
+        return {"risk_budget": {"ok": False,
+                                "reason": "UNREADABLE:%s" % type(exc).__name__}}
 from src import l5_live_authorization as AUTH
 from src import l5_decision_role as DROLE
 from src import l5_live_execution as LX
@@ -6446,6 +6461,9 @@ class Runner:
             "cumulative_would_halt": (None if cum is None
                                       else bool(-lifetime >= cum)),
             "operator_halt": bool(operator_halted()),
+            #: the unified budget, READ-ONLY copy for other readers
+            #: (absent unless L5_RISK_BUDGET_MODE is set).
+            **_risk_budget_block(),
             "retired_markets": retired[-400:],
             "labels": ("the account-wide figures the 15-minute service's own "
                        "gates read, published so a second strategy cannot "
@@ -6675,6 +6693,29 @@ class Runner:
 
     def heartbeat(self) -> None:
         t = self.transport
+        _rb_sync = None
+        if _rb_mode() != "off":
+            try:
+                _rb_sync = self.executor.risk_budget_sync()
+            except BaseException as exc:                   # noqa: BLE001
+                if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                    raise
+                _rb_sync = {"ok": False, "error": type(exc).__name__}
+            _blk = _risk_budget_block()
+            _cls = None
+            try:
+                _ar = self.account_risk_line()
+                _lw = ("DAILY_REALIZED_LOSS_HALT" if _ar.get("daily_would_halt")
+                       else "CUMULATIVE_LOSS_LIMIT"
+                       if _ar.get("cumulative_would_halt") else None)
+                _cls = _RB.classify(_lw is None, _lw,
+                                    _blk.get("risk_budget") or {})
+                _RB.record_shadow(lane="btc15m", cls=_cls, recon_ok=bool(
+                    _ar.get("readable")), now=dt.datetime.now(dt.timezone.utc))
+            except Exception as exc:                       # noqa: BLE001
+                _cls = "UNEXPLAINED:%s" % type(exc).__name__
+            emit("L5_RISK_BUDGET", {"lane": "btc15m", "sync": _rb_sync,
+                                    "shadow_class": _cls, **_blk})
         emit("L5_LIVE_HB", TS.bounded_hb({
             "authorization_preflight": self.authorization_preflight_verdict(),
             # THE LIFETIME COMPLETION BUDGET, on the tape. Absent from the

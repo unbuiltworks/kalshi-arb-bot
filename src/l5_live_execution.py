@@ -9276,7 +9276,57 @@ class FaithfulExecutor:
                 inventory=inv)
             if reason:
                 return "PAIR_%s:%s" % (leg["side"], reason)
-        return None
+        return self.risk_budget_reserve(market, [
+            both[i] for i, leg in enumerate(legs)
+            if str(leg["side"]).strip().upper() not in _placed])
+
+    RB_LANE = "btc15m"
+
+    def risk_budget_reserve(self, market: str,
+                            legs: Sequence[Mapping[str, Any]]
+                            ) -> Optional[str]:
+        """The unified budget's compare-and-set for the unplaced legs'
+        whole outlay (off by default; inert unless enforcing). The
+        heartbeat's `risk_budget_sync` shrinks it to the floor risk."""
+        from src import l5_risk_budget as RB
+        if RB.mode() == "off" or not legs:
+            return None
+        now = dt.datetime.now(dt.timezone.utc)
+        if not RB.enforcing(now):
+            return None
+        import uuid
+        w = sum((D(str(l["qty"])) * D(str(l["price"])) for l in legs), D(0))
+        got = RB.reserve(lane=self.RB_LANE, key="%s|%s|%s" % (
+            self.RB_LANE, market, uuid.uuid4().hex[:12]), usd=w, now=now,
+            market=market,
+            campaign=os.environ.get("L5_RISK_BUDGET_CAMPAIGN") or "-")
+        return None if got.get("ok") else "RISK_BUDGET:%s" % got.get("reason")
+
+    def risk_budget_sync(self) -> Dict[str, Any]:
+        """Settled results since the budget start, and holds shrunk to each
+        market's settlement-floor risk (held + resting assumed filled)."""
+        from src import l5_risk_budget as RB
+        now = dt.datetime.now(dt.timezone.utc)
+        rows = {}
+        for m, r in (self.store.state.get("retired_markets") or {}).items():
+            rows[m] = {"at": r.get("t"), "pnl": r.get("settlement_pnl"),
+                       "campaign": os.environ.get("L5_RISK_BUDGET_CAMPAIGN")}
+        out = {"sync": RB.sync_settlements(lane=self.RB_LANE, rows=rows,
+                                           now=now)}
+        rest = self.outstanding_for_gates()
+        risk: Dict[str, Any] = {}
+        for m in set(self.markets_with_exposure()) | {
+                r["market"] for r in rest if r.get("market")}:
+            inv = self.inventory_for_gates(m)
+            held = {UP: {"qty": inv["up_qty"], "cost": inv["up_cost"]},
+                    DOWN: {"qty": inv["dn_qty"], "cost": inv["dn_cost"]}}
+            risk[m] = RB.market_risk(held, [
+                {"side": UP if r["intent"] == "ORDER_INTENT_BUY_LONG"
+                 else DOWN, "qty": r["qty"], "price": r["price"]}
+                for r in rest if r.get("market") == m])
+        out["settle"] = RB.settle_markets(lane=self.RB_LANE,
+                                          risk_by_market=risk, now=now)
+        return out
 
     def inventory_for_gates(self, market: str) -> Dict[str, Any]:
         """Confirmed per-side quantity and ACTUAL acquisition cost.

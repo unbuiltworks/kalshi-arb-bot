@@ -1,6 +1,6 @@
 # L5 Unified Forward Risk Budget — design + code map
 
-Status: DESIGN ONLY. No code, config, deploy or order changes. Branch `dev/l5-unified-risk-budget`
+Status: IMPLEMENTED behind `L5_RISK_BUDGET_MODE` (default off; no production change until set). Branch `dev/l5-unified-risk-budget`
 from `release/l5-btc5m-commodity-rc` @ 71911a8ff. Sports references are to the deployed release
 `d40c7ebc1` (`git show d40c7ebc1:<path>`); line numbers there are marked `@d40c`.
 
@@ -149,14 +149,45 @@ starve others. Reservations release on terminal order state or when the fill red
 - Permanent reporting (every heartbeat + final): ledger lifetime −79.4351, venue-basis lifetime −90.5407,
   rewards **paid** only ($25.10), realized net since budget start, consumed, pending, room.
 
-### 3.6 Migration (short, exit criteria explicit)
-- **Phase 0 shadow, ≤ 48 h**: all lanes compute and log the verdict; legacy gates still enforce.
-- **Phase 1 enforce + outer guard, ≤ 72 h**: budget enforces; legacy gates log `WOULD_REFUSE` only
-  (except the $85 ceiling still hard-stops at `historical + total budget`). Exit when ALL hold:
-  (a) ≥ 1 UTC rollover and ≥ 1 restart per lane with no state drift; (b) concurrent CAS test passed in prod
-  logs (zero double-admits); (c) sports and B5 room figures agree to $0.01 for 24 h;
-  (d) no unreadable-input refusal unexplained. Any failure → roll back to legacy gates.
-- **Phase 2**: delete allowance code; superseded gates become report-only lines.
+### 3.6 Migration (evidence-based gates; no fixed waits)
+Implemented: `src/l5_risk_budget.py` (`L5_RISK_BUDGET_MODE` = `off` default | `shadow` | `enforce`).
+- **Gate A, offline**: `tests/test_l5_risk_budget.py` green + `python -m scripts.l5_risk_budget_reconcile`
+  exits 0 (historical components recompute; still NOT final until venue-verified).
+- **Shadow** (`shadow`): every evaluation computes legacy and budget verdicts side by side
+  (`risk_budget_shadow` on B5 account verdicts, `L5_RISK_BUDGET` line on each B15 heartbeat). Each is
+  classified AGREE / EXPLAINED_SUPERSEDED (legacy refused only on a superseded gate) / STRICTER_BUDGET /
+  UNEXPLAINED (incl. any budget fault: missing/stale record, unreadable file, stale lane sync).
+  Legacy gates decide.
+- **Switch** (`enforce`): enforcement latches (`risk_budget.switched` in the shared file) only once EVERY
+  reporting lane has `L5_RISK_BUDGET_SWITCH_AFTER_N` (default 200) consecutive non-UNEXPLAINED
+  evaluations with reconciliation passing (lane's account record readable). Any UNEXPLAINED or failed
+  reconciliation resets that lane's count to 0. Until the latch, `enforce` behaves exactly as `shadow`.
+- **After the switch**: superseded legacy refusals become report-only (`superseded_legacy_reason`); old gates
+  keep computing and logging; all non-superseded refusals unchanged. `L5_BTC5M_CEILING_ALLOWANCE` is ignored
+  (lifecycle reports `SUPERSEDED_BY_RISK_BUDGET`); its code is deleted in a later PR once enforcing is stable.
+- **Rollback**: set `L5_RISK_BUDGET_MODE=shadow` (or `off`) on the service — legacy gates enforce at once.
+  The latch is per budget; a new signed record (new `budget_id`) starts a new evidence count.
+
+### 3.6a Implementation notes (deviations to confirm)
+- Pending risk is bounded by `min(total−consumed, daily−day_loss, max_account_risk) − pending`. With the
+  owner figures ($4 daily < $6 account), the **effective simultaneous risk cap is $4** — the worst case can
+  never exceed the day's loss limit. $6 cannot bind while daily ≤ $4.
+- Per-campaign: settled loss + open holds of that campaign ≤ $3; the BTC5m campaign loss halt and sports
+  campaign stops remain enforced alongside.
+- B15 holds are taken at the pair gate for the whole outlay of unplaced legs and shrunk each heartbeat
+  to the settlement floor; B5 per order, shrunk each step. Holds only shrink outside the CAS.
+- The 3 unresolved rows must be listed in the record with their quantities; the record will not arm while
+  any quantity is unknown (only one row, `cpausp-gold-updown-15m-2026-12-03-0145z`, is identified here).
+
+### 3.9 Sports patch (for release d40c7ebc1; do not edit the RC branch here)
+Copy `src/l5_risk_budget.py`, `src/l5_shared_reservation.py`, `src/l5_risk_budget_sports_client.py`
+into the sports image (+ Dockerfile COPY lines). Mount the shared volume and set `L5_SHARED_RESERVATION`.
+Call sites (@d40): (1) wrap the `AR.evaluate` verdict (`pmus_sports_two_sided.py:8808`) with
+`SC.account_gate(verdict, now=...)`; (2) in `final_gate` (:10936) before submit, `SC.reserve(key=coid,
+worst_case_usd=<order outlay>, market=..., campaign=<pilot campaign id>, now=...)` and refuse on not ok;
+(3) once per loop `SC.sync(settled=<pilot settled {market:{at,pnl,campaign}}>, risk_by_market=<RB.market_risk
+per open market>, now=...)`. Without the volume the client refuses when enforcing (reports the registry copy).
+Tests: `tests/test_l5_risk_budget.py::TestSportsClient`.
 
 ### 3.7 Tests
 restart mid-reservation; UTC rollover with resting orders; 4-process concurrent CAS on the last dollar

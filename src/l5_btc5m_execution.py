@@ -74,6 +74,7 @@ from src import l5_live_authorization as AUTH
 from src import l5_origin as ORIGIN
 from src import l5_persistent_mode as PMODE
 from src import l5_shared_reservation as RESV
+from src import l5_risk_budget as RB
 from src import l5_btc5m_attribution as ATTR
 
 D = Decimal
@@ -903,6 +904,14 @@ CAMPAIGN_LOSS_HALT_ENV = "L5_BTC5M_CAMPAIGN_LOSS_HALT"
 CAMPAIGN_LOSS_MAX_USD = D("5.00")
 CAMPAIGN_RESULT_TOLERANCE_USD = D("0.005")
 CAMPAIGN_MAX_LIFE_S = 36 * 3600.0
+
+
+RB_LANE = "btc5m"
+
+
+def _campaign_id() -> str:
+    doc = campaign_loss_halt_doc()
+    return str(doc.get("campaign_id") or "-") if isinstance(doc, dict) else "-"
 
 
 def campaign_loss_halt_doc() -> Any:
@@ -3727,8 +3736,26 @@ class Btc5mExecutor:
                     client_order_id=coid,
                     detail={"room_usd": _cl["room_usd"],
                             "pending_worst_case_usd": _s(_pw)})
+        #: THE UNIFIED RISK BUDGET (off by default). Enforcing: the whole
+        #: outlay is held under the budget's compare-and-set before the
+        #: legacy reservation; `sync_reservation` then shrinks it to the
+        #: market's settlement-floor risk. Shadow: a read-only verdict.
+        _rbm = RB.mode()
+        if _rbm != "off":
+            if RB.enforcing(now):
+                _rb = RB.reserve(lane=RB_LANE, key=coid, usd=notional,
+                                 now=now, campaign=_campaign_id())
+                report["exposure"]["risk_budget"] = _rb
+                if not _rb.get("ok"):
+                    return refuse("RISK_BUDGET:%s" % _rb.get("reason"),
+                                  client_order_id=coid)
+            else:
+                report["exposure"]["risk_budget_shadow"] = RB.status(now)
         resv = RESV.reserve(lane=STRATEGY, key=coid, usd=notional,
                             now=now, cap_usd=_cap)
+        if not resv.get("ok") and _rbm != "off" and RB.enforcing(now):
+            RB.settle_to(lane=RB_LANE, now=now, keep={
+                k: None for k in self._ledger["orders"]})
         report["exposure"]["reservation"] = {
             k: v for k, v in resv.items() if k != "ok"}
         if not resv.get("ok"):
@@ -4142,7 +4169,50 @@ class Btc5mExecutor:
                 cost = _dec(r.get("filled_cost"))
                 #: an unreadable cost keeps the WHOLE hold, never a guess
                 keep[c] = cost if cost is not None and cost > ZERO else None
+        if RB.mode() != "off":
+            try:
+                self.sync_risk_budget()
+            except Exception:                              # noqa: BLE001
+                pass                 # the budget refuses on a stale sync
         return RESV.settle_to(lane=STRATEGY, keep=keep)
+
+    def sync_risk_budget(self, now: Any = None) -> Dict[str, Any]:
+        """Settled results since the budget's start, and each order's hold
+        shrunk to its market's settlement-floor risk (paired floor >= 0
+        reserves 0; an unmatched leg its cost; resting orders as filled)."""
+        now = _utc(now) if now is not None else self._now()
+        hist = self.settled_history()
+        if hist is None:
+            return {"ok": False, "reason": "LEDGER_UNREADABLE"}
+        camp = _campaign_id()
+        out = {"sync": RB.sync_settlements(
+            lane=RB_LANE, now=now,
+            rows={m: {"at": r["at"], "pnl": r["pnl"], "campaign": camp}
+                  for m, r in hist.items()})}
+        settled = self._ledger["settled"]
+        by_m: Dict[str, Dict[str, Any]] = {}
+        for c, r in self._ledger["orders"].items():
+            m = r.get("market")
+            if m in settled:
+                continue
+            g = by_m.setdefault(m, {"held": {}, "resting": [], "keys": []})
+            g["keys"].append(c)
+            fq = _dec(r.get("filled_qty")) or ZERO
+            if fq > 0:
+                h = g["held"].setdefault(r.get("side"),
+                                         {"qty": ZERO, "cost": ZERO})
+                cost = _dec(r.get("filled_cost"))
+                h["qty"] += fq
+                h["cost"] += cost if cost is not None else fq
+            if r.get("state") in OPEN:
+                q = (_dec(r.get("qty")) or ZERO) - fq
+                if q > 0:
+                    g["resting"].append({"side": r.get("side"), "qty": q,
+                                         "price": r.get("price")})
+        out["settle"] = RB.settle_groups(lane=RB_LANE, now=now, groups={
+            m: (g["keys"], RB.market_risk(g["held"], g["resting"]))
+            for m, g in by_m.items()})
+        return out
 
     def step(self, *, market: str, book: Any, t_in_window_s: Any,
              p_up: Any = None, p_source: Any = None,

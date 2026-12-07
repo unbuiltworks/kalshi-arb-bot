@@ -38,6 +38,20 @@ is confirmed, not when a closing leg fills.
 from __future__ import annotations
 
 import os
+
+
+def _risk_budget_enforcing() -> bool:
+    """Unset mode: False without touching the file. Any error: False, so
+    the legacy ceiling stays in force."""
+    if str(os.environ.get("L5_RISK_BUDGET_MODE") or "").strip().lower() \
+            != "enforce":
+        return False
+    try:
+        import datetime as _dt
+        from src import l5_risk_budget as RB
+        return RB.enforcing(_dt.datetime.now(_dt.timezone.utc))
+    except Exception:                                      # noqa: BLE001
+        return False
 from decimal import Decimal as D, ROUND_CEILING, InvalidOperation
 from typing import Any, Dict, Iterable, Mapping, Optional, Sequence
 
@@ -644,8 +658,11 @@ class ValidationGates:
         loss = max(D(0), -_d(cumulative_realized)) + max(
             D(0), _d(cumulative_unrealized_loss))
         if loss >= self.max_cumulative_loss_usd:
-            return ("CUMULATIVE_LOSS_LIMIT:%s>=%s"
-                    % (loss, self.max_cumulative_loss_usd))
+            #: SUPERSEDED (report-only) only while the unified risk budget
+            #: is enforcing; the budget's own reservation then decides.
+            if not _risk_budget_enforcing():
+                return ("CUMULATIVE_LOSS_LIMIT:%s>=%s"
+                        % (loss, self.max_cumulative_loss_usd))
 
         # THE ACCOUNT-WIDE DELTA CEILING, measured from the immutable
         # baseline epoch. ADDITIVE: the lifetime account-wide check above has
