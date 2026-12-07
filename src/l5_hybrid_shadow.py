@@ -266,7 +266,7 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
         ev = None
         if ev_full is not None and ev_hold is not None:
             ev = p_fill * (ev_full - a_cost) + (ONE - p_fill) * ev_hold \
-                + reward * p_fill
+                + (reward * p_fill if q > 0 else ZERO)
         fl_exp = p_fill * res["floor_full"] + (ONE - p_fill) * \
             hold["floor_full"]
         score = None if ev is None else ev + risk * fl_exp
