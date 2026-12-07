@@ -1982,6 +1982,14 @@ def account_cap() -> Optional[Decimal]:
 
 ACCOUNT_LANES_ENV = "L5_ACCOUNT_LANES"
 
+#: the account-level aggregate across lanes. The same variable
+#: `l5_account_canonical.AGGREGATE_ENV` names; OFF unless exactly "1".
+ACCOUNT_AGGREGATE_ENV = "L5_ACCOUNT_AGGREGATE_RESERVATION"
+
+
+def account_aggregate_on() -> bool:
+    return str(os.environ.get(ACCOUNT_AGGREGATE_ENV, "") or "").strip() == "1"
+
 #: THE MOST LANES THAT MAY SHARE ONE ACCOUNT. Not a risk limit -- a
 #: typo guard. Sixteen $1 lanes already slice a $17 account past the
 #: point where any of them can buy a share.
@@ -2936,6 +2944,29 @@ class Btc5mExecutor:
                 resting += (D(r["qty"]) - D(r["filled_qty"])) * D(r["price"])
         return {"resting": resting, "filled": filled}
 
+    def _own_exposure_by_state(self) -> Dict[str, Optional[Decimal]]:
+        """`_own_exposure` with the open notional split: `resting` is what
+        the venue acknowledged (LIVE); `uncertain` is everything whose
+        outcome is not known (NEW, UNCERTAIN). Unreadable is None, which
+        the reader refuses on."""
+        try:
+            rest = unc = filled = ZERO
+            for r in self._ledger["orders"].values():
+                if r["market"] in self._ledger["settled"]:
+                    continue
+                filled += D(r["filled_cost"])
+                if r["state"] in OPEN:
+                    left = (D(r["qty"]) - D(r["filled_qty"])) * D(r["price"])
+                    if r["state"] == LIVE:
+                        rest += left
+                    else:
+                        unc += left
+            return {"resting": rest, "uncertain": unc, "filled": filled}
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            return {"resting": None, "uncertain": None, "filled": None}
+
     def _reduces_exposure(self, market: str, side: str, qty: Any) -> bool:
         """True when this order buys the side we are NOT already long.
 
@@ -3605,6 +3636,37 @@ class Btc5mExecutor:
         # and never returned by a cancel, a fill, a restart or a rejection.
         # A refusal sends nothing and writes no order row.
         klass, reducing = self._order_class(market, side, qty)
+        #: THE ACCOUNT-LEVEL AGGREGATE (owner direction 2026-12-07), OFF
+        #: unless L5_ACCOUNT_AGGREGATE_RESERVATION=1. Every other lane on
+        #: the account must be readable, fresh, on the same cap and split
+        #: and inside its own share, and this lane's resting, uncertain
+        #: and filled dollars plus this order must fit both its share and
+        #: -- with the other lanes' -- the account cap
+        #: (`l5_account_canonical.aggregate_gate`). It can only refuse:
+        #: every check above and the reservation below are unchanged. An
+        #: order that reduces exposure is not held up by another lane's
+        #: record.
+        #:
+        #: THIS MODULE STILL READS NOTHING OVER THE NETWORK. The verdict is
+        #: a callable the runner hands in (`account_aggregate`), as the
+        #: transport is; with the switch on and no callable there is no
+        #: verdict, and no verdict refuses.
+        if account_aggregate_on() and not reducing:
+            _fn = getattr(self, "account_aggregate", None)
+            try:
+                _agg = _fn(self._own_exposure_by_state(), notional, now) \
+                    if callable(_fn) else {"ok": False, "reason": "NOT_WIRED"}
+            except Exception as exc:                           # noqa: BLE001
+                _agg = {"ok": False,
+                        "reason": "VERDICT_RAISED:%s" % type(exc).__name__}
+            if not isinstance(_agg, Mapping):
+                _agg = {"ok": False, "reason": "VERDICT_UNREADABLE"}
+            report["exposure"]["account_aggregate"] = {
+                k: v for k, v in _agg.items() if k != "ok"}
+            if _agg.get("ok") is not True:
+                return refuse("ACCOUNT_AGGREGATE:%s" % _agg.get("reason"),
+                              detail={k: v for k, v in _agg.items()
+                                      if k not in ("ok", "reason")})
         try:
             claim = AUTH.claim_btc5m_submission(
                 market, coid,
