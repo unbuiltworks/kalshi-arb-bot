@@ -4363,6 +4363,47 @@ RC4_FUNNEL_FIX = _rc4_flag("PMUS_RC4_FUNNEL_FIX")
 #: Never the market's own price; no FV or risk gate changes.
 RC4_FV_RANK = _rc4_flag("PMUS_RC4_FV_RANK")
 RC4_FV_NOTE_MAX = max(0, int(os.getenv("PMUS_RC4_FV_NOTE_MAX", "64")))
+#: RC5.2 (all default OFF / unset; subscription seats, public read pacing
+#: and reporting only -- never an order, a risk limit or a gate):
+#:  PMUS_RC5_SEAT_POLICY     WARM seats go first to markets that are in
+#:                           scope (Engine.scope_block is None) AND have a
+#:                           fair tier >= 1 (Engine.rc4_fv_tier). Unpriced
+#:                           or out-of-scope markets hold at most
+#:                           PMUS_RC5_DISCOVERY_SEATS (default 4) seats and
+#:                           only seats no primary candidate takes; the
+#:                           rest stay EMPTY (LIVE 2026-12-07: 16 seats, 0
+#:                           priceable in scope). The Kalshi mapper queue
+#:                           is ordered in-scope reward-led leagues first
+#:                           (bounded by PMUS_RC4_FV_NOTE_MAX).
+#:  PMUS_RC5_PUBLIC_RPS      token bucket (requests/s; burst
+#:                           PMUS_RC5_PUBLIC_BURST, default 2 x rate) over
+#:                           the PUBLIC keyless gateway reads. Every public
+#:                           read draws a token; only bbo / book / spec
+#:                           reads of markets the book does NOT track can
+#:                           be deferred: seated fair-tier >= 1 markets
+#:                           while a token is left, everything else only
+#:                           from the upper half of the bucket. A market
+#:                           the book tracks (inventory, orders, a slot) is
+#:                           never deferred, and nothing signed passes
+#:                           through here. A non-tracked market's spec is
+#:                           cached PMUS_RC5_SPEC_TTL_S (default 300 s)
+#:                           instead of 60 s.
+#:  PMUS_RC5_POOL_REPORT     funnel / REWARD_LED_RANK also count paying
+#:                           programmes by pool (> 0, zero, unknown).
+RC5_SEAT_POLICY = _rc4_flag("PMUS_RC5_SEAT_POLICY")
+RC5_DISCOVERY_SEATS = max(0, int(os.getenv("PMUS_RC5_DISCOVERY_SEATS",
+                                           "4") or 4))
+RC5_PUBLIC_RPS = max(0.0, float(os.getenv("PMUS_RC5_PUBLIC_RPS", "0") or 0))
+RC5_PUBLIC_BURST = max(0.0, float(os.getenv("PMUS_RC5_PUBLIC_BURST", "0")
+                                  or 0))
+RC5_SPEC_TTL_S = float(os.getenv("PMUS_RC5_SPEC_TTL_S", "300") or 300)
+RC5_SPEC_STALE_MAX_S = 900.0
+RC5_POOL_REPORT = _rc4_flag("PMUS_RC5_POOL_REPORT")
+
+
+def _rc5_rw() -> Any:
+    from src import pmus_sports_rewards as _r
+    return _r
 
 
 def log(kind: str, **kw: Any) -> None:
@@ -4905,6 +4946,8 @@ class Venue:
         """One public (keyless) gateway GET. Counted per route family for
         the heartbeat (`gateway_requests`); the count decides nothing."""
         self._gw_note("by_route", path)
+        if RC5_PUBLIC_RPS > 0:
+            Venue._rc5_debit(self)
         # PMUS_REQ_SCHED_IP_RPS: a public read leaves from the same source
         # IP as the signed ones; the scheduler counts it (never blocks it)
         _bg = getattr(getattr(self, "t", None), "budget", None)
@@ -4936,6 +4979,8 @@ class Venue:
         cancel or a status read. Counted in the gateway route table; hard
         HTTP timeout. The caller rate-limits and backs off."""
         self._gw_note("by_route", path)
+        if RC5_PUBLIC_RPS > 0:
+            Venue._rc5_debit(self)
         try:
             r_ = self.gw.http_get_json(path, timeout=timeout)
         except Exception as exc:                          # noqa: BLE001
@@ -4945,6 +4990,92 @@ class Venue:
             raise
         self._rl_keep_book(path, r_)
         return r_
+
+    # ---- PMUS_RC5_PUBLIC_RPS: token bucket over public keyless reads
+    def _rc5_bucket(self) -> Dict[str, Any]:
+        st = self.__dict__.get("_rc5_pub")
+        if st is None:
+            cap = RC5_PUBLIC_BURST or max(2.0, 2.0 * RC5_PUBLIC_RPS)
+            st = self.__dict__.setdefault("_rc5_pub", {
+                "lock": threading.Lock(), "cap": cap, "tokens": cap,
+                "t": time.monotonic(), "deferred_by_route": {},
+                "deferred_by_class": {}, "spec_cache_served": 0,
+                "overdraw": 0})
+        return st
+
+    @staticmethod
+    def _rc5_refill(st: Dict[str, Any]) -> None:
+        now = time.monotonic()
+        st["tokens"] = min(st["cap"], st["tokens"] + max(
+            0.0, now - st["t"]) * RC5_PUBLIC_RPS)
+        st["t"] = now
+
+    def _rc5_debit(self) -> None:
+        """Every public read that is SENT draws one token (never blocks;
+        the bucket may go negative down to -cap, which only delays the
+        deferrable reads)."""
+        if RC5_PUBLIC_RPS <= 0:
+            return
+        try:
+            st = Venue._rc5_bucket(self)
+            with st["lock"]:
+                Venue._rc5_refill(st)
+                if st["tokens"] < 1.0:
+                    st["overdraw"] += 1
+                st["tokens"] = max(-st["cap"], st["tokens"] - 1.0)
+        except Exception:                                 # noqa: BLE001
+            pass
+
+    def _rc5_class(self, slug: str) -> int:
+        """0 = never deferred (the book tracks the market, or no engine
+        classifier is installed), 1 = seated with a fair tier >= 1,
+        2 = unpriced discovery."""
+        fn = self.__dict__.get("_rc5_classify")
+        if fn is None:
+            return 0
+        try:
+            return int(fn(slug))
+        except Exception:                                 # noqa: BLE001
+            return 0
+
+    def rc5_admit(self, route: str, slug: str) -> bool:
+        """May this public bbo / book / spec read be sent now? Always True
+        with the flag unset and for a market the book tracks."""
+        if RC5_PUBLIC_RPS <= 0:
+            return True
+        try:
+            cls = self._rc5_class(slug)
+            if cls <= 0:
+                return True
+            st = self._rc5_bucket()
+            with st["lock"]:
+                Venue._rc5_refill(st)
+                need = 1.0 if cls == 1 else 1.0 + st["cap"] / 2.0
+                if st["tokens"] >= need:
+                    return True
+                from src import pmus_request_budget as RB
+                RB.count_route(st["deferred_by_route"], route)
+                k = "priority" if cls == 1 else "discovery"
+                st["deferred_by_class"][k] = \
+                    st["deferred_by_class"].get(k, 0) + 1
+                return False
+        except Exception:                                 # noqa: BLE001
+            return True
+
+    def rc5_report(self) -> Dict[str, Any]:
+        st = self._rc5_bucket()
+        with st["lock"]:
+            Venue._rc5_refill(st)
+            return {"rps_cap": RC5_PUBLIC_RPS, "burst": st["cap"],
+                    "tokens": round(st["tokens"], 3),
+                    "deferred": sum(st["deferred_by_route"].values()),
+                    "deferred_by_route": dict(st["deferred_by_route"]),
+                    "deferred_by_class": dict(st["deferred_by_class"]),
+                    "spec_cache_served": st["spec_cache_served"],
+                    "sent_without_token": st["overdraw"],
+                    "label": "deferrable: bbo/book/spec reads of markets "
+                             "the book does not track; signed requests "
+                             "and tracked markets are never deferred"}
 
     def _rl_keep_book(self, path: str, resp: Any) -> None:
         """PMUS_REWARD_LEDGER: keep the full public book ANY caller just
@@ -5003,8 +5134,11 @@ class Venue:
     def gateway_report(self) -> Dict[str, Any]:
         st = self.__dict__.get("_gw_stats")
         if st is None:
-            return {"sent": 0, "by_route": {}}
+            return {"sent": 0, "by_route": {}} if RC5_PUBLIC_RPS <= 0 else \
+                {"sent": 0, "by_route": {}, "rc5_public": self.rc5_report()}
         extra: Dict[str, Any] = {}
+        if RC5_PUBLIC_RPS > 0:
+            extra["rc5_public"] = self.rc5_report()
         if PUBLIC_RPS_MAX > 0:
             by: Dict[str, int] = {}
             with st["lock"]:
@@ -5012,7 +5146,7 @@ class Venue:
                 for t, fam in st.get("recent") or ():
                     if now - t <= PUBLIC_RPS_WINDOW_S:
                         by[fam] = by.get(fam, 0) + 1
-            extra = {"recent_rps": self.public_recent_rps(),
+            extra = {**extra, "recent_rps": self.public_recent_rps(),
                      "recent_by_route": by, "rps_max": PUBLIC_RPS_MAX,
                      "select_paused": int(self.__dict__.get(
                          "_pub_paused", 0))}
@@ -5099,6 +5233,9 @@ class Venue:
             hit = self.ws.fresh_bbo(slug)
             if hit is not None:
                 return hit
+        if RC5_PUBLIC_RPS > 0 and not self.rc5_admit(
+                "GET /v1/markets/:slug/bbo", slug):
+            return None                # deferred: same as "no book now"
         md = (self.gget(f"/v1/markets/{slug}/bbo") or {}).get("marketData") or {}
         if md.get("sharesTraded") is not None:
             # PMUS_RN1_ACTIVITY_SELECT reads it; nothing else does
@@ -5116,6 +5253,9 @@ class Venue:
         hit = cache.get(slug)
         if hit and time.monotonic() - hit[0] < DEPTH_TTL_S:
             return hit[1]
+        if RC5_PUBLIC_RPS > 0 and not self.rc5_admit(
+                "GET /v1/markets/:slug/book", slug):
+            return hit[1] if hit else None    # deferred; not cached
         out = None
         try:
             md = (self.gget(f"/v1/markets/{slug}/book") or {}
@@ -5144,6 +5284,18 @@ class Venue:
         hit = self._spec.get(slug)
         if hit and time.monotonic() - hit[0] < 60:
             return hit[1]
+        if RC5_PUBLIC_RPS > 0 and self._rc5_class(slug) > 0:
+            # a market the book does not track: the spec (tick, minimum
+            # quantity) is served from memory instead of re-read
+            age = time.monotonic() - hit[0] if hit else None
+            if hit and age < max(60.0, RC5_SPEC_TTL_S):
+                self._rc5_bucket()["spec_cache_served"] += 1
+                return hit[1]
+            if not self.rc5_admit("GET /v1/market/slug/:slug", slug):
+                if hit and age < RC5_SPEC_STALE_MAX_S:
+                    self._rc5_bucket()["spec_cache_served"] += 1
+                    return hit[1]
+                return None            # deferred; not cached
         out = self._spec_fetch(slug)
         self._spec[slug] = (time.monotonic(), out)
         return out
@@ -5465,6 +5617,11 @@ class Engine:
         self._evq: "queue.Queue" = queue.Queue()
         self.reactive_pulls = 0
         self.jump_pauses = 0
+        if RC5_PUBLIC_RPS > 0:
+            try:
+                venue.__dict__["_rc5_classify"] = self.rc5_read_class
+            except Exception:                             # noqa: BLE001
+                pass
         if self.ws is not None:
             self.ws.on_change = self._on_ws_change
         # intl fair-value guard on OPENING quotes (PMUS_TWO_SIDED_INTL_GUARD)
@@ -6162,6 +6319,8 @@ class Engine:
             log("REWARD_LED_RANK", with_paying_programme=len(pers),
                 qualifying=len(ranked), reward_led_active=n_rl,
                 rejected=rejected,
+                **(_rc5_rw().pool_counts(pers.values())
+                   if RC5_POOL_REPORT else {}),
                 reserve_soft=RL.RESERVE, markets_max=RL.MARKETS,
                 first=[{"slug": s, "score": round(-ns, 6),
                         "usd_per_hour": q["usd_per_hour"],
@@ -20427,14 +20586,29 @@ class Engine:
                     return v_ if v_ == v_ else -1.0
                 except (TypeError, ValueError, AttributeError):
                     return -1.0       # unscored: after every scored market
-            fv = Engine.rc4_fv_tier if (RC4_FV_RANK and ranked) else None
+            rc5 = bool(RC5_SEAT_POLICY and ranked)
+            fv = Engine.rc4_fv_tier if (
+                (RC4_FV_RANK or rc5) and ranked) else None
+            if rc5:
+                # in-scope reward-led leagues are mapped first, so their
+                # fair tier can be learned at all
+                Engine.rc5_fv_note(self, list(dict.fromkeys(
+                    k for _s, pm in pools for k, v in pm.items() if v)),
+                    uph)
             for src_, pm in pools:
                 keys = [k for k, v in pm.items() if v]
                 if fv is not None:
-                    Engine.rc4_fv_note(self, sorted(
-                        keys, key=lambda k: (-uph(k), k))[:RC4_FV_NOTE_MAX])
-                    keys = sorted(keys, key=lambda k: (
-                        -fv(self, k), -uph(k), k))
+                    if RC4_FV_RANK:
+                        Engine.rc4_fv_note(self, sorted(
+                            keys, key=lambda k: (-uph(k), k))[
+                                :RC4_FV_NOTE_MAX])
+                    if rc5:
+                        keys = sorted(keys, key=lambda k: (
+                            0 if Engine.rc5_primary(self, k) else 1,
+                            -fv(self, k), -uph(k), k))
+                    else:
+                        keys = sorted(keys, key=lambda k: (
+                            -fv(self, k), -uph(k), k))
                 else:
                     keys = sorted(keys, key=lambda k: (-uph(k), k)) \
                         if ranked else sorted(keys)
@@ -20463,6 +20637,114 @@ class Engine:
         except Exception:                                 # noqa: BLE001
             return 0
         return 0
+
+    def rc5_in_scope(self, slug: str) -> bool:
+        """The predicate scope_block uses (strict scope off: everything)."""
+        try:
+            return Engine.scope_block(self, slug) is None
+        except Exception:                                 # noqa: BLE001
+            return False
+
+    def rc5_primary(self, slug: str) -> bool:
+        """PMUS_RC5_SEAT_POLICY: in scope AND a fair tier >= 1."""
+        return Engine.rc5_in_scope(self, slug) and \
+            Engine.rc4_fv_tier(self, slug) >= 1
+
+    def rc5_fv_note(self, keys: "list", uph: Any) -> "list":
+        """Queue for the background Kalshi mapper, in-scope markets only:
+        reward-led leagues first, then by usd_per_hour; at most
+        PMUS_RC4_FV_NOTE_MAX. The same order is handed to the mapper as
+        its resolve priority. Dict writes only."""
+        try:
+            from src import pmus_reward_led as RL_
+            q = sorted((k for k in keys if Engine.rc5_in_scope(self, k)),
+                       key=lambda k: (0 if RL_.is_reward_led_league(k)
+                                      else 1, -uph(k), k))[:RC4_FV_NOTE_MAX]
+            Engine.rc4_fv_note(self, q)
+            lf = self.__dict__.get("_live_fair")
+            kr = getattr(lf, "kalshi", None)
+            sp = getattr(kr, "set_priority", None)
+            if sp is not None:
+                sp(q)
+            self.__dict__["_rc5_mapper_queued"] = len(q)
+            return q
+        except Exception:                                 # noqa: BLE001
+            return []
+
+    def rc5_read_class(self, slug: str) -> int:
+        """PMUS_RC5_PUBLIC_RPS: 0 = the book tracks the market (not done,
+        or any position / open order): its reads are never deferred;
+        1 = seated with a fair tier >= 1; 2 = everything else."""
+        try:
+            mk = (self.b.d.get("markets") or {}).get(slug)
+            if mk is not None:
+                if not mk.get("done"):
+                    return 0
+                pos = mk.get("pos") or {}
+                if any(D(str(pos.get(k) or "0")) != 0 for k in pos) or any(
+                        o.get("open") for o in (mk.get("orders")
+                                                or {}).values()):
+                    return 0
+            return 1 if slug in (self.__dict__.get("_rc5_prio") or ()) \
+                else 2
+        except Exception:                                 # noqa: BLE001
+            return 0
+
+    def _rc5_seats(self, ranked: "list", prev: Dict[str, int], cyc: int,
+                   hold: int, room: int) -> "list":
+        """PMUS_RC5_SEAT_POLICY: primary (in scope, fair tier >= 1)
+        candidates take seats first, up to the whole room; the others get
+        min(PMUS_RC5_DISCOVERY_SEATS, seats no primary took). Same
+        hysteresis as before, applied inside each class."""
+        pc: Dict[str, bool] = {}
+
+        def prim(s_: str) -> bool:
+            if s_ not in pc:
+                pc[s_] = Engine.rc5_primary(self, s_)
+            return pc[s_]
+
+        def fill(order: "list", prevs: "list", quota: int) -> "list":
+            rank_of = {s_: i for i, s_ in enumerate(order)}
+            keep = [s_ for s_ in sorted(
+                prevs, key=lambda x: rank_of.get(x, 1e9))
+                if cyc - prev[s_] < hold or rank_of.get(s_, 1e9) < quota]
+            seats = keep[:quota]
+            for s_ in order:
+                if len(seats) >= quota:
+                    break
+                if s_ not in seats:
+                    seats.append(s_)
+                    prev[s_] = cyc
+            return seats
+        p_order = [s_ for s_ in ranked if prim(s_)]
+        d_order = [s_ for s_ in ranked if not prim(s_)]
+        ps = fill(p_order, [s_ for s_ in prev if prim(s_)], room)
+        dq = max(0, min(RC5_DISCOVERY_SEATS, room - len(ps)))
+        ds = fill(d_order, [s_ for s_ in prev if not prim(s_)], dq) \
+            if dq else []
+        self.__dict__["_rc5_seat_fill"] = {
+            "primary_seats": len(ps), "discovery_seats_used": len(ds),
+            "discovery_seats_max": RC5_DISCOVERY_SEATS,
+            "primary_candidates": len(p_order),
+            "discovery_candidates": len(d_order),
+            "empty_seats": max(0, room - len(ps) - len(ds))}
+        return ps + ds
+
+    def rc5_seat_counts(self) -> Dict[str, Any]:
+        """Funnel: the current seats by fair tier and scope (memory)."""
+        d = self.__dict__
+        t = d.get("_rc4_tiers") or {}
+        seats = list(t.get("hot") or ()) + list(t.get("warm") or ())
+        by = {"2": 0, "1": 0, "0": 0}
+        ins = 0
+        for s_ in seats:
+            by[str(Engine.rc4_fv_tier(self, s_))] += 1
+            ins += 1 if Engine.rc5_in_scope(self, s_) else 0
+        return dict(d.get("_rc5_seat_fill") or {}, policy=RC5_SEAT_POLICY,
+                    seats=len(seats), hot=len(t.get("hot") or ()),
+                    seats_by_tier=by, in_scope=ins,
+                    out_of_scope=len(seats) - ins,
+                    mapper_queued=d.get("_rc5_mapper_queued", 0))
 
     def rc4_fv_note(self, slugs: "list") -> None:
         """Queue ranked candidates for the background Kalshi mapper (a
@@ -20557,10 +20839,14 @@ class Engine:
             self, ranked=True, limit=RC4_WS_CAP + len(hot) + 64)
             if s_ not in hot and not closed(s_)]
         rank_of = {s_: i for i, s_ in enumerate(ranked)}
-        keep = [s_ for s_ in sorted(prev, key=lambda x: rank_of.get(x, 1e9))
+        if RC5_SEAT_POLICY:
+            warm = Engine._rc5_seats(self, ranked, prev, cyc, hold, room)
+        else:
+            keep = [s_ for s_ in sorted(
+                prev, key=lambda x: rank_of.get(x, 1e9))
                 if cyc - prev[s_] < hold or rank_of.get(s_, 1e9) < room]
-        warm = keep[:room]
-        for s_ in ranked:
+            warm = keep[:room]
+        for s_ in ([] if RC5_SEAT_POLICY else ranked):
             if len(warm) >= room:
                 break
             if s_ not in warm:
@@ -20572,6 +20858,11 @@ class Engine:
         if freed and any(s_ not in hot for s_ in freed):
             d["_rc4_refills"] = d.get("_rc4_refills", 0) + 1
         d["_rc4_tiers"] = {"hot": list(hot), "warm": list(warm)}
+        if RC5_PUBLIC_RPS > 0:
+            # read priority only: seated markets that can be priced
+            d["_rc5_prio"] = frozenset(
+                s_ for s_ in hot + warm
+                if Engine.rc4_fv_tier(self, s_) >= 1)
         return hot + warm
 
     def rc4_reward_funnel(self, force: bool = False
@@ -20602,11 +20893,13 @@ class Engine:
             markets = self.b.d.get("markets") or {}
             empty = {"orders": {}, "pos": {"YES": "0", "NO": "0"},
                      "cost": {"YES": "0", "NO": "0"}}
+            pay_rw = []
             for s_ in withp:
                 st_, _rw, _src = Engine._hybrid_reward(
                     self, s_, markets.get(s_) or empty)
                 if st_ in ("programme", "programme_discovered_not_applied"):
                     paying.append(s_)
+                    pay_rw.append(_rw)
                 else:
                     b("paying", st_)
             sub, dep = [], []
@@ -20632,6 +20925,12 @@ class Engine:
                    "resnapshots": d.get("_rc4_resnaps", 0),
                    "spec_reads": d.get("_rc4_specs", 0),
                    "label": "THEORETICAL_NOT_REALIZED"}
+            if RC5_POOL_REPORT:
+                out.update(_rc5_rw().pool_counts(pay_rw))
+                out["with_programme_pool"] = _rc5_rw().programme_pool_counts(
+                    prog[s_] for s_ in withp)
+            if RC5_SEAT_POLICY:
+                out["rc5_seats"] = Engine.rc5_seat_counts(self)
             log("L5_REWARD_FUNNEL", **out)
             return out
         except Exception as exc:                          # noqa: BLE001

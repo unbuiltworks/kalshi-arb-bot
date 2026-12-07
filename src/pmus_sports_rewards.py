@@ -845,3 +845,39 @@ def resting_qualification(book_md: Mapping[str, Any],
             "rate_usd_s_event_shared": rate if ev_rate is None else
             float(ev_rate) * share,
             "label": LABEL}
+
+
+# ------------------------------------------- pool reporting (PMUS_RC5_*)
+
+def pool_class(pool: Any) -> str:
+    """"positive" (pool > 0), "zero", or "unknown" (missing, not a number,
+    negative). Reporting only: no eligibility rule reads this."""
+    v = _num(pool)
+    if v is None or v != v or v < 0:
+        return "unknown"
+    return "positive" if v > 0 else "zero"
+
+
+def pool_counts(periods: Iterable[Any]) -> dict:
+    """{paying_positive_pool, paying_zero_pool, paying_unknown_pool} over
+    paying periods (flat dicts with "pool")."""
+    n = {"positive": 0, "zero": 0, "unknown": 0}
+    for per in periods:
+        n[pool_class(per.get("pool") if isinstance(per, Mapping)
+                     else None)] += 1
+    return {"paying_positive_pool": n["positive"],
+            "paying_zero_pool": n["zero"],
+            "paying_unknown_pool": n["unknown"]}
+
+
+def programme_pool_counts(progs: Iterable[Any]) -> dict:
+    """{positive, zero, unknown} over programme-map entries: positive when
+    any period's pool is > 0, zero when every known pool is 0."""
+    n = {"positive": 0, "zero": 0, "unknown": 0}
+    for pr in progs:
+        cl = [pool_class(p.get("pool")) for p in (
+            pr.get("periods") or ()) if isinstance(p, Mapping)] \
+            if isinstance(pr, Mapping) else []
+        n["positive" if "positive" in cl else
+          "zero" if "zero" in cl else "unknown"] += 1
+    return n

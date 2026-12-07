@@ -284,6 +284,11 @@ class KalshiRef:
             if slug not in self.want or isinstance(pm_market, Mapping):
                 self.want[slug] = pm_market
 
+    def set_priority(self, slugs: Any) -> None:
+        """Resolve these noted markets first, in this order (the engine's
+        PMUS_RC5_SEAT_POLICY). Never set: the noted order, as before."""
+        self.prio = {s: i for i, s in enumerate(slugs)}
+
     def ticker(self, slug: str) -> Optional[str]:
         return (self.map.get(slug) or {}).get("ticker")
 
@@ -304,7 +309,11 @@ class KalshiRef:
         with self._lock:
             want = dict(self.want)
         now = self.clock()
-        for slug, pm in want.items():
+        prio = getattr(self, "prio", None)
+        items = list(want.items())
+        if prio:
+            items.sort(key=lambda kv: prio.get(kv[0], len(prio)))
+        for slug, pm in items:
             prev = self.map.get(slug)
             if prev and (prev.get("ticker") or
                          now - prev.get("t", 0) < self.retry_s):
