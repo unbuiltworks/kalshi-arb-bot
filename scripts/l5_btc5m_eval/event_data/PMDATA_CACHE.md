@@ -15,7 +15,7 @@ second download of the same file impossible without an explicit, counted `--allo
   The "80 downloads + one 401" view is the ledger as of commit `d64a13353` (rows 1-81). Commits `bda9ec5b9`,
   `b09462225`, `7cc6cab0a`/`025629d97` added 280 more 200s (and 30 l2 410s for Nov 7).
 - If the free tier was 600 downloads at signup and nothing else was used, the remaining allowance would be about
-  **600 - 361 = 239, not 519**. The 519 global cap is the owner's estimate and is NOT verified. Check the PMData
+  **Dashboard (2026-12-07): 289 / 650 left, 361 used**, matching the ledger exactly. The free tier is 650, not 600. Check the PMData
   dashboard before any counted run and lower `global_cap` in `quota_buckets.json` if needed.
 - All raw files of all 180 market-days are lost, not only the first 80.
 - Row 392 = the manual key-check refetch of `trades 2026-11-14 cpc-btc-updown-5m-2026-11-14-0010z`
@@ -62,11 +62,14 @@ market-day's l2 is available.
 
 | bucket | cap |
 |---|---|
-| own_live_overlay | 300 |
-| btc5m_hist | 160 |
-| sports_other | 40 |
-| reserve | 19 |
-| global | 519 (unverified) |
+| own_live_overlay (own live BTC5m windows) | 120 |
+| btc5m_hist (NEW stratified windows only) | 80 |
+| sports_reward (reward-eligible sports) | 50 |
+| crypto_other (ETH/SOL/XRP) | 30 |
+| reserve | 9 |
+| global | 289 (dashboard-verified 2026-12-07: 289/650 left, 361 used) |
+
+Split per #251 (2026-12-07 05:43Z). No blanket re-download of the lost Nov 8-14 set. Ceilings, not targets.
 
 A counted download = ledger row with `status 200, counted=true, utc >= epoch`, tagged with its bucket and `refetch`.
 Refusal when bucket+1 or global+1 would exceed the cap. 401/403/404/410/5xx/network errors are logged with

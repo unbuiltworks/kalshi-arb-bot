@@ -38,8 +38,8 @@ ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 API = 'https://api.pmdata.dev/v1/polymarket_us'
 DEFAULT_CACHE = C.DEFAULT_ROOT
 DEFAULT_QUOTA = os.path.join(HERE, 'quota_buckets.json')
-QUOTA_DEFAULTS = dict(epoch_utc='2026-12-07T04:58:00+00:00', global_cap=519,
-                      buckets=dict(own_live_overlay=300, btc5m_hist=160, sports_other=40, reserve=19))
+QUOTA_DEFAULTS = dict(epoch_utc='2026-12-07T04:58:00+00:00', global_cap=289,
+                      buckets=dict(own_live_overlay=120, btc5m_hist=80, sports_reward=50, crypto_other=30, reserve=9))
 DEFAULT_LEDGER = os.path.join(ROOT, 'reports', 'evidence', 'pmdata_20261206', 'download_ledger.jsonl')
 KEY_ENV = 'PMDATA_API_KEY'
 STOP_STATUSES = {401: 'KEY_NOT_AVAILABLE', 403: 'KEY_NOT_AVAILABLE', 429: 'RATE_LIMITED'}

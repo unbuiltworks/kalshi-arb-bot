@@ -2,10 +2,11 @@
  "epoch_utc": "2026-12-07T04:58:00+00:00",
  "global_cap": 289,
  "buckets": {
-  "own_live_overlay": 167,
-  "btc5m_hist": 89,
-  "sports_other": 22,
-  "reserve": 11
+  "own_live_overlay": 120,
+  "btc5m_hist": 80,
+  "sports_reward": 50,
+  "crypto_other": 30,
+  "reserve": 9
  },
- "note": "Hard ceilings. global_cap 289 = owner-read PMData dashboard '289 / 650 downloads left' (2026-12-07), consistent with the ledger (361 used). Bucket split is the owner's 300/160/40/19 scaled to 289; provisional until the owner confirms."
+ "note": "Hard ceilings. global_cap 289 = owner-read PMData dashboard '289 / 650 downloads left' (2026-12-07), consistent with ledger (361 used). Split per #251 comment 7473039019: 120 own-live BTC5m overlays / 80 NEW historical BTC5m (no blanket redownload of lost Nov8-14 set) / 50 reward-eligible sports / 30 ETH-SOL-XRP / 9 reserve. Ceilings, not targets. Bulk downloads await owner confirmation of storage + allocation."
 }
