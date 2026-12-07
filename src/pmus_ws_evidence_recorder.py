@@ -55,6 +55,12 @@ Environment (names only; never commit values):
                         LIVE 2026-09-08 00:40Z: the unbounded daily tape
                         filled the 50GB volume (ENOSPC) and the recorder
                         crash-looped, taking the probe's evidence with it.
+  PMUS_WS_PERSISTENT_SUBS  exactly "1" keeps ONE socket open across
+                        rediscovery: discovery runs while connected, only
+                        added markets are subscribed on the live socket,
+                        every real disconnect (and boot) writes an explicit
+                        `gap` tape row. Unset/anything else = unchanged
+                        reconnect-per-cycle behaviour. See PERSIST_ENV.
 
 Fails closed with NO_CREDENTIALS (exit 2) when the two key envs are
 absent. Reconnects with exponential backoff (1..30s).
@@ -2490,6 +2496,251 @@ def hydrate_state(state: dict, rows, now: Optional[float] = None,
             "hydrated_markets": len(state)}
 
 
+# ---------------- persistent subscriptions (OFF unless enabled) ----------------
+#: Keep ONE socket open across rediscovery instead of closing it every cycle.
+#:
+#: MEASURED 2026-12-07 16:39-17:05Z: the session loop below closes the socket
+#: every PMUS_WS_DISCOVERY_SECONDS (45 s live) and at every rolling-window
+#: boundary, then runs the whole synchronous gateway discovery BEFORE it
+#: reconnects. 37 reconnects in 26 min, mean blind gap 4.0 s, worst 20 s.
+#:
+#: Exactly "1" enables it; anything else (unset included) leaves the
+#: recorder byte-for-byte on the reconnect-per-cycle path.
+#:
+#: With it on: discovery runs on a thread WHILE the socket keeps reading;
+#: only ADDED markets are subscribed, in new subscribe frames on the live
+#: socket (the same thing src/l5_pmus_auth_book.py and the sports engine's
+#: pmus_two_sided_ws.py already do against this venue). Markets that left
+#: the plan stay subscribed ("dead") until a full refresh, because the only
+#: unsubscribe shape this repository has ever sent names a request_id (a
+#: whole subscribe frame, not one market) and its effect on a live socket
+#: has never been observed. The socket never
+#: carries more than max(PMUS_WS_MAX_MARKETS, wanted) markets: when an add
+#: would exceed that, the session does ONE full refresh (close, reconnect
+#: with exactly the wanted set, no gateway read in between).
+PERSIST_ENV = "PMUS_WS_PERSISTENT_SUBS"
+#: Exactly "1": additionally release a whole subscribe frame (by its
+#: request_id) once EVERY market in it has left the plan. UNPROVEN on a
+#: live socket, hence separately gated; frames that keep arriving under a
+#: released request_id raise PMUS_WS_ALARM unsubscribe_ineffective once and
+#: the markets are counted against the cap again.
+PERSIST_UNSUB_ENV = "PMUS_WS_PERSIST_UNSUB"
+#: Upper bound on one persistent session; the refresh drops dead markets.
+PERSIST_MAX_SESSION_ENV = "PMUS_WS_PERSIST_MAX_SESSION_S"
+DEFAULT_PERSIST_MAX_SESSION_S = 3600.0
+#: Added to the discovery interval in persistent mode. The reconnect path
+#: spends >= ~1.5 s per cycle disconnected (measured minimum), which is part
+#: of its gateway-read period; without this pad the persistent path would
+#: read the gateway slightly MORE often than today.
+PERSIST_HTTP_PAD_S = 2.0
+#: a released request_id may legitimately deliver in-flight frames this long
+PERSIST_UNSUB_GRACE_S = 15.0
+
+
+def persistent_subs() -> bool:
+    return os.getenv(PERSIST_ENV, "") == "1"
+
+
+def persist_unsub() -> bool:
+    return os.getenv(PERSIST_UNSUB_ENV, "") == "1"
+
+
+def persist_max_session_s() -> float:
+    try:
+        v = float(os.getenv(PERSIST_MAX_SESSION_ENV, "")
+                  or DEFAULT_PERSIST_MAX_SESSION_S)
+    except ValueError:
+        return DEFAULT_PERSIST_MAX_SESSION_S
+    return v if v > 0 else DEFAULT_PERSIST_MAX_SESSION_S
+
+
+class SubLedger:
+    """What ONE open socket is subscribed to, by subscribe frame.
+
+    A batch is the set of slugs sent in one chunk, with the request_ids of
+    its market-data and trade frames. Pure bookkeeping; sends nothing."""
+
+    def __init__(self) -> None:
+        self.batches: list = []
+        self.released: dict = {}          # request_id -> released batch
+        self.unsub_ineffective = False
+
+    def add(self, slugs: list, chunk: Optional[int] = None) -> list:
+        """Frames subscribing `slugs`; records them as live batches."""
+        frames = subscribe_frames(list(slugs), chunk) if slugs else []
+        by_part: dict = {}
+        for f in frames:
+            sub = f["subscribe"]
+            key = tuple(sub["market_slugs"])
+            b = by_part.get(key)
+            if b is None:
+                b = by_part[key] = {"slugs": frozenset(key), "rids": [],
+                                    "released_at": None}
+                self.batches.append(b)
+            b["rids"].append(sub["request_id"])
+        return frames
+
+    def live_batches(self) -> list:
+        return [b for b in self.batches if b["released_at"] is None]
+
+    def on_socket(self) -> set:
+        out: set = set()
+        for b in self.live_batches():
+            out |= b["slugs"]
+        return out
+
+    def live_rids(self) -> list:
+        return [r for b in self.live_batches() for r in b["rids"]]
+
+    def releasable(self, wanted: Iterable[str]) -> list:
+        want = set(wanted)
+        return [b for b in self.live_batches() if not (b["slugs"] & want)]
+
+    def release(self, batch: dict, now: float) -> list:
+        """Mark released; returns the unsubscribe frames for it."""
+        batch["released_at"] = now
+        for r in batch["rids"]:
+            self.released[r] = batch
+        return [{"unsubscribe": {"request_id": r}} for r in batch["rids"]]
+
+    def note_frame_rid(self, rid: Any, now: float) -> Optional[dict]:
+        """A frame arrived under `rid`. Returns the batch (once) when it was
+        released longer ago than the grace period -- i.e. the unsubscribe
+        did not take -- and puts the batch back on the socket's books."""
+        b = self.released.get(rid) if rid else None
+        if b is None or now - b["released_at"] <= PERSIST_UNSUB_GRACE_S:
+            return None
+        b["released_at"] = None
+        for r in b["rids"]:
+            self.released.pop(r, None)
+        self.unsub_ineffective = True
+        return b
+
+    def overlap_slugs(self) -> set:
+        """Slugs carried by more than one batch (released ones included:
+        a release is only a request). Only these can ever be duplicated."""
+        seen: set = set()
+        dup: set = set()
+        for b in self.batches:
+            dup |= seen & b["slugs"]
+            seen |= b["slugs"]
+        return dup
+
+
+def persist_decision(on_socket: Iterable[str], wanted: list, cap: int) -> dict:
+    """Pure: what an already-open socket needs to carry `wanted`.
+
+    add     wanted markets not yet on the socket (order preserved)
+    dead    markets on the socket that left the plan
+    refresh True when adding would put more than max(cap, len(wanted))
+            markets on the socket -- the cap is never exceeded by dead
+            subscriptions; the caller then reconnects with exactly `wanted`
+    """
+    on = set(on_socket)
+    uniq = list(dict.fromkeys(wanted))
+    add = [s for s in uniq if s not in on]
+    dead = sorted(on - set(uniq))
+    limit = max(int(cap), len(uniq))
+    return {"add": add, "dead": dead, "limit": limit,
+            "refresh": len(on) + len(add) > limit}
+
+
+def frame_slug(msg: Any) -> str:
+    """The market a received frame is about ("" when it names none)."""
+    if isinstance(msg, Mapping):
+        for v in msg.values():
+            if isinstance(v, Mapping):
+                slug = v.get("marketSlug") or v.get("market_slug")
+                if slug:
+                    return str(slug)
+    events: list = []
+    _walk_market_events(msg, events)
+    return events[0]["slug"] if events else ""
+
+
+def frame_identity(msg: Any) -> tuple:
+    """(slug, request_id, digest of the WHOLE frame minus its request id).
+
+    The digest covers every field the venue sent -- book levels, quantities,
+    timestamps, trade ids -- so two frames share it only when they are
+    byte-for-byte the same message delivered under different subscriptions.
+    """
+    import hashlib
+    rid = None
+    body = msg
+    if isinstance(msg, Mapping):
+        rid = msg.get("requestId") or msg.get("request_id")
+        body = {k: v for k, v in msg.items()
+                if k not in ("requestId", "request_id")}
+    slug = frame_slug(msg)
+    digest = hashlib.blake2b(
+        json.dumps(body, sort_keys=True, separators=(",", ":"),
+                   default=str).encode("utf-8"), digest_size=16).digest()
+    return slug, rid, digest
+
+
+class FrameDedup:
+    """Drop a frame ONLY when the identical frame was already delivered by
+    a DIFFERENT subscription more times than by this one.
+
+    Never compares frames of one subscription with each other, so a venue
+    that genuinely repeats a message on one stream loses nothing; and never
+    keys on price alone (see frame_identity). Bounded per market."""
+
+    def __init__(self, max_keys: int = 512) -> None:
+        self.max_keys = max(8, int(max_keys))
+        self.seen: dict = {}
+        self.dropped = 0
+
+    def is_duplicate(self, slug: str, rid: Any, digest: bytes) -> bool:
+        from collections import OrderedDict
+        per = self.seen.setdefault(slug, OrderedDict())
+        counts = per.get(digest)
+        if counts is None:
+            counts = per[digest] = {}
+            if len(per) > self.max_keys:
+                per.popitem(last=False)
+        else:
+            per.move_to_end(digest)
+        mine = counts.get(rid, 0)
+        others = max((n for r, n in counts.items() if r != rid), default=0)
+        counts[rid] = mine + 1
+        if mine < others:
+            self.dropped += 1
+            return True
+        return False
+
+
+def last_heartbeat_epoch(root: Path) -> Optional[float]:
+    """When this recorder last proved it was alive (heartbeat.json), or
+    None. Read once at boot to bound the restart gap; never raises."""
+    try:
+        doc = json.loads((root / "heartbeat.json").read_text())
+        return datetime.fromisoformat(str(doc["t"])).timestamp()
+    except Exception:                                 # noqa: BLE001
+        return None
+
+
+def gap_record(gap: Mapping[str, Any], end: float) -> dict:
+    """The explicit tape/log record for one blind interval. `start` is the
+    last moment data is known to have been received (None = unknown, e.g.
+    first boot on an empty volume); nothing in between is reconstructed."""
+    def iso(v: Any) -> Optional[str]:
+        return (datetime.fromtimestamp(float(v), timezone.utc).isoformat()
+                if v is not None else None)
+    start = gap.get("start")
+    markets = sorted(gap.get("markets") or [])
+    return {"kind": "gap", "t": iso(end), "start": iso(start),
+            "end": iso(end),
+            "seconds": round(end - start, 3) if start is not None else None,
+            "reasons": list(gap.get("reasons") or []),
+            "disconnected_at": iso(gap.get("disconnected_at")),
+            "connected_at": iso(gap.get("connected_at")),
+            "n_markets": len(markets), "markets": markets,
+            "note": "no data was received in this interval; nothing is "
+                    "backfilled"}
+
+
 async def run(minutes: Optional[float]) -> int:
     import websockets
     root = root_dir()
@@ -2744,8 +2995,7 @@ async def run(minutes: Optional[float]) -> int:
                 side_busy["tick"] = False
         loop.run_in_executor(worker, _tick)
 
-    while deadline is None or time.monotonic() < deadline:
-        cap = int(os.getenv(MAX_MARKETS_ENV, "24"))
+    def sweep_cycle() -> None:
         try:
             sweep = sweep_raw_tapes(root)
             if sweep["deleted"] or sweep["errors"]:
@@ -2756,7 +3006,13 @@ async def run(minutes: Optional[float]) -> int:
             print("PMUS_WS_STATUS " + json.dumps(
                 {"raw_retention": {"error": f"{type(exc).__name__}:{str(exc)[:120]}"}}),
                 flush=True)
-        targets = discover_universe()
+
+    def plan_cycle(targets: list) -> tuple:
+        """One planning pass over already-discovered targets: seats, forced
+        rolling windows, ladder release, state prune, the recorder_start
+        row. No network. Returns (slugs, discovery_diag, protected_now)."""
+        nonlocal plan_state, l5_alloc, cycle
+        cap = int(os.getenv(MAX_MARKETS_ENV, "24"))
         protected_now = [x.strip() for x in
                          os.getenv(PROTECTED_ENV, "").split(",") if x.strip()]
         # the live window and the one about to open never lose their seat
@@ -2849,6 +3105,73 @@ async def run(minutes: Optional[float]) -> int:
                       "discovery": discovery_diag,
                       "note": "subscribe/heartbeat frames only; no order "
                               "path exists in this worker"})
+        return slugs, discovery_diag, protected_now
+
+    # ---- persistent subscriptions (PMUS_WS_PERSISTENT_SUBS=1; else inert)
+    persist = persistent_subs()
+    max_session_s = persist_max_session_s()
+    disc_pool = concurrent.futures.ThreadPoolExecutor(
+        max_workers=1, thread_name_prefix="pmus-disc") if persist else None
+    disc_fut = None        # discovery running on disc_pool while connected
+    carry = None           # a plan made while connected, for the next connect
+    plan_at = 0.0
+    last_frame_wall: Optional[float] = None
+    dedup = FrameDedup()
+    ledger = SubLedger()
+    pstats = {"adds": 0, "sub_frames": 0, "unsub_frames": 0, "refreshes": 0,
+              "discoveries_connected": 0}
+    # BOOT is a gap too: its start is the last heartbeat the previous
+    # process wrote (None when there is none); it is closed by the first
+    # frame of the first session, like every other gap.
+    gap_open: Optional[dict] = {
+        "start": last_heartbeat_epoch(root), "disconnected_at": None,
+        "reasons": ["boot"], "markets": set()} if persist else None
+
+    def open_gap(reason: str) -> None:
+        nonlocal gap_open
+        now = time.time()
+        if gap_open is None:
+            gap_open = {"start": last_frame_wall if last_frame_wall
+                        is not None else now, "disconnected_at": now,
+                        "reasons": [], "markets": set()}
+        if len(gap_open["reasons"]) < 20:
+            gap_open["reasons"].append(str(reason)[:160])
+        gap_open["markets"] |= ledger.on_socket()
+
+    def close_gap(end: float) -> None:
+        nonlocal gap_open
+        rec = gap_record(gap_open, end)
+        gap_open = None
+        append(root, rec)
+        if md_cap is not None:
+            md_cap.mark_session("gap", rec)
+        print("PMUS_WS_GAP " + json.dumps(rec, separators=(",", ":"),
+                                          default=str), flush=True)
+
+    while deadline is None or time.monotonic() < deadline:
+        cap = int(os.getenv(MAX_MARKETS_ENV, "24"))
+        if carry is not None:
+            # planned while still connected (or moments before an error):
+            # reconnect straight away, no gateway read while blind
+            targets, slugs, discovery_diag, protected_now = carry
+            carry = None
+            _late = [x for x in rolling_window_slugs() if x not in slugs]
+            if _late:
+                slugs = list(slugs) + _late
+        else:
+            sweep_cycle()
+            if disc_fut is not None:
+                # a discovery was already in flight when the socket dropped
+                _fut, disc_fut = disc_fut, None
+                try:
+                    targets = await _fut
+                except Exception:                 # noqa: BLE001
+                    targets = discover_universe()
+            else:
+                targets = discover_universe()
+            slugs, discovery_diag, protected_now = plan_cycle(targets)
+            plan_at = time.monotonic()
+        ledger = SubLedger()
         try:
             headers = auth_headers(os.environ[KEY_ENV].strip(),
                                    os.environ[SECRET_ENV].strip())
@@ -2857,7 +3180,8 @@ async def run(minutes: Optional[float]) -> int:
                     max_size=8 * 1024 * 1024) as ws:
                 backoff = 1.0
                 chunk = int(os.getenv(SUB_CHUNK_ENV, str(DEFAULT_SUB_CHUNK)))
-                frames = subscribe_frames(slugs, chunk)
+                frames = ledger.add(slugs, chunk) if persist \
+                    else subscribe_frames(slugs, chunk)
                 for frame in frames:
                     await ws.send(json.dumps(guard_outbound(frame)))
                 session_start = time.monotonic()
@@ -2873,19 +3197,136 @@ async def run(minutes: Optional[float]) -> int:
                      "starved_reconnects": starved_reconnects},
                     separators=(",", ":")), flush=True)
                 rollover_at = next_window_boundary()
+                next_disc_at = session_start + rediscover_s + PERSIST_HTTP_PAD_S
+                last_idle = session_start
+                overlap: set = set()
+                pending_first: dict = {}
+                pstats["sub_frames"] += len(frames) if persist else 0
+                if gap_open is not None:
+                    gap_open["connected_at"] = time.time()
+                    gap_open["markets"] |= set(slugs)
                 while deadline is None or time.monotonic() < deadline:
-                    if time.monotonic() - session_start > rediscover_s:
-                        break                     # reconnect w/ fresh targets
-                    if rollover_at is not None and time.time() >= rollover_at:
-                        # a new window just opened: resubscribe NOW rather
-                        # than arriving minutes into a market that is already
-                        # trading. O(1) per frame, exact at the boundary.
-                        break
+                    recv_timeout = 15.0
+                    if persist:
+                        # THE SOCKET STAYS OPEN. The timer and the window
+                        # boundary only START a discovery (on its own
+                        # thread); its result is applied to this socket.
+                        _boundary = rollover_at is not None and \
+                            time.time() >= rollover_at
+                        if _boundary:
+                            rollover_at = next_window_boundary()
+                        if disc_fut is None and (
+                                _boundary or time.monotonic() >= next_disc_at):
+                            disc_fut = loop.run_in_executor(
+                                disc_pool, discover_universe)
+                        if disc_fut is not None and disc_fut.done():
+                            _fut, disc_fut = disc_fut, None
+                            try:
+                                targets = _fut.result()
+                            except Exception as exc:  # noqa: BLE001
+                                # keep the socket and the previous targets;
+                                # the forced windows below need no gateway
+                                print("PMUS_WS_STATUS " + json.dumps(
+                                    {"persist_discovery_error":
+                                     f"{type(exc).__name__}:{str(exc)[:120]}"}),
+                                    flush=True)
+                            pstats["discoveries_connected"] += 1
+                            sweep_cycle()
+                            _want, discovery_diag, protected_now = \
+                                plan_cycle(targets)
+                            plan_at = time.monotonic()
+                            cap = int(os.getenv(MAX_MARKETS_ENV, "24"))
+                            _rel = ledger.releasable(_want) \
+                                if persist_unsub() and \
+                                not ledger.unsub_ineffective else []
+                            _on = ledger.on_socket()
+                            for _b in _rel:
+                                _on -= _b["slugs"]
+                            _dec = persist_decision(_on, _want, cap)
+                            _why = "cap" if _dec["refresh"] else (
+                                "max_session" if time.monotonic()
+                                - session_start > max_session_s else None)
+                            slugs = list(_want)
+                            if _why:
+                                # ONE real reconnect with exactly the wanted
+                                # set; the plan is carried so nothing is
+                                # read from the gateway while disconnected
+                                carry = (targets, slugs, discovery_diag,
+                                         protected_now)
+                                pstats["refreshes"] += 1
+                                session_reason = "persist_refresh:" + _why
+                                break
+                            _now = time.time()
+                            _unsub = [f for _b in _rel
+                                      for f in ledger.release(_b, _now)]
+                            _subs = ledger.add(_dec["add"], chunk)
+                            # release first, so the venue never sees more
+                            # than the cap even momentarily
+                            for _f in _unsub + _subs:
+                                await ws.send(json.dumps(guard_outbound(_f)))
+                            pstats["unsub_frames"] += len(_unsub)
+                            pstats["sub_frames"] += len(_subs)
+                            pstats["adds"] += len(_dec["add"])
+                            overlap = ledger.overlap_slugs()
+                            for _s in _dec["add"]:
+                                pending_first[_s] = time.monotonic()
+                            _pd = {"on_socket": len(ledger.on_socket()),
+                                   "wanted": len(slugs),
+                                   "dead": len(_dec["dead"]),
+                                   "limit": _dec["limit"],
+                                   "session_s": round(time.monotonic()
+                                                      - session_start, 1),
+                                   "dup_dropped": dedup.dropped,
+                                   "unsub_ineffective":
+                                   ledger.unsub_ineffective, **pstats}
+                            discovery_diag = {**discovery_diag, "persist": _pd}
+                            side_state["discovery"] = dict(discovery_diag)
+                            # one line per applied discovery: it replaces
+                            # the per-cycle PMUS_WS_CONN pair as the place
+                            # the capture counters are visible
+                            print("PMUS_WS_SUB " + json.dumps(
+                                {"kind": "incremental" if _subs or _unsub
+                                 else "steady",
+                                 "added": _dec["add"],
+                                 "subscribe_frames": len(_subs),
+                                 "unsubscribe_frames": len(_unsub),
+                                 "released": sorted(
+                                     x for _b in _rel for x in _b["slugs"]),
+                                 **_pd, "counts": health.counts,
+                                 "md_capture": md_cap.stats()
+                                 if md_cap is not None else None},
+                                separators=(",", ":"), default=str),
+                                flush=True)
+                            next_disc_at = time.monotonic() + rediscover_s \
+                                + PERSIST_HTTP_PAD_S
+                        if disc_fut is not None:
+                            recv_timeout = 0.05
+                        else:
+                            recv_timeout = min(recv_timeout, max(
+                                0.05, next_disc_at - time.monotonic()))
+                            if rollover_at is not None:
+                                recv_timeout = min(recv_timeout, max(
+                                    0.05, rollover_at - time.time()))
+                    else:
+                        if time.monotonic() - session_start > rediscover_s:
+                            break                 # reconnect w/ fresh targets
+                        if rollover_at is not None and \
+                                time.time() >= rollover_at:
+                            # a new window just opened: resubscribe NOW
+                            # rather than arriving minutes into a market that
+                            # is already trading. O(1) per frame, exact at
+                            # the boundary.
+                            break
                     try:
-                        raw = await asyncio.wait_for(ws.recv(), timeout=15)
+                        raw = await asyncio.wait_for(ws.recv(),
+                                                     timeout=recv_timeout)
                         recv_wall_ns = time.time_ns()
                         recv_mono_ns = time.monotonic_ns()
                     except asyncio.TimeoutError:
+                        if persist and recv_timeout < 15.0 and \
+                                time.monotonic() - last_idle < 15.0:
+                            continue              # a scheduling wake-up only
+                        last_idle = time.monotonic()
                         heartbeat_file(root, messages=msgs,
                                        subscribed=len(slugs))
                         if time.monotonic() - last_hb_sent >= IDLE_HEARTBEAT_S:
@@ -2904,6 +3345,37 @@ async def run(minutes: Optional[float]) -> int:
                         msg = json.loads(raw)
                     except json.JSONDecodeError:
                         msg = {"raw": str(raw)[:2000]}
+                    if persist:
+                        last_frame_wall = recv_wall_ns / 1e9
+                        if gap_open is not None:
+                            close_gap(last_frame_wall)   # before the frame
+                        if ledger.released and isinstance(msg, Mapping):
+                            _b = ledger.note_frame_rid(
+                                msg.get("requestId") or msg.get("request_id"),
+                                last_frame_wall)
+                            if _b is not None:
+                                overlap = ledger.overlap_slugs()
+                                print("PMUS_WS_ALARM " + json.dumps(
+                                    {"kind": "unsubscribe_ineffective",
+                                     "markets": sorted(_b["slugs"]),
+                                     "labels": "frames still arrive under a "
+                                               "released request_id; no "
+                                               "further releases this "
+                                               "session; markets counted "
+                                               "against the cap again"},
+                                    separators=(",", ":")), flush=True)
+                        if overlap or pending_first:
+                            _slug = frame_slug(msg)
+                            if _slug in pending_first:
+                                print("PMUS_WS_SUB " + json.dumps(
+                                    {"kind": "first_frame", "slug": _slug,
+                                     "after_s": round(
+                                         time.monotonic()
+                                         - pending_first.pop(_slug), 3)},
+                                    separators=(",", ":")), flush=True)
+                            if _slug in overlap and \
+                                    dedup.is_duplicate(*frame_identity(msg)):
+                                continue          # same frame, other sub
                     if md_cap is not None:
                         md_cap.offer(msg, recv_wall_ns, recv_mono_ns)
                     if isinstance(msg, dict) and "heartbeat" in msg:
@@ -2963,9 +3435,10 @@ async def run(minutes: Optional[float]) -> int:
                 # the socket closes so a key never accumulates orphaned
                 # subscriptions across the reconnect cadence
                 unsubscribed = 0
-                for frame in frames:
+                for _rid in (ledger.live_rids() if persist else
+                             [f["subscribe"]["request_id"] for f in frames]):
                     try:
-                        await ws.send(json.dumps(guard_outbound({"unsubscribe": {"request_id": frame["subscribe"]["request_id"]}})))
+                        await ws.send(json.dumps(guard_outbound({"unsubscribe": {"request_id": _rid}})))
                         unsubscribed += 1
                     except Exception:                 # noqa: BLE001
                         break
@@ -2979,7 +3452,17 @@ async def run(minutes: Optional[float]) -> int:
                      "md_capture": md_cap.stats() if md_cap is not None else None,
                      "starved_reconnects": starved_reconnects},
                     separators=(",", ":"), default=str), flush=True)
+                if persist:
+                    open_gap(session_reason)
         except Exception as exc:
+            if persist:
+                open_gap(f"error:{type(exc).__name__}:{str(exc)[:100]}")
+                if carry is None and plan_at and \
+                        time.monotonic() - plan_at < rediscover_s:
+                    # the plan is still fresh: reconnect on it instead of
+                    # reading the gateway while blind (and never more often
+                    # than the discovery interval)
+                    carry = (targets, slugs, discovery_diag, protected_now)
             if md_cap is not None:
                 md_cap.mark_session("disconnect", {"err": str(exc)[:150]})
             append(root, {"kind": "error",
