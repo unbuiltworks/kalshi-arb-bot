@@ -4041,6 +4041,12 @@ def main() -> int:            # pragma: no cover - the service entrypoint
               "utc": dt.datetime.now(UTC).isoformat()})
         ref.start()
         _lc_marker = os.path.join(root, LC.MARKER_NAME)
+        #: PERSISTED READINESS LEDGER: reload closed windows so a restart
+        #: (campaign install) does not wipe honest evidence; the window in
+        #: progress and any downtime are recorded as failed.
+        emit("L5_BTC5M_READINESS_LEDGER_RELOAD", LC.LEDGER.attach(
+            os.path.join(root, LC.LEDGER_FILE_NAME), X.MARKET_PREFIX,
+            time.time(), slug_for_start))
         while True:
             now_ = dt.datetime.now(UTC)
             #: HEALTH AND READINESS EVIDENCE BEFORE ANY BRANCH
