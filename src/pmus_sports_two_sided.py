@@ -20287,24 +20287,15 @@ class Engine:
         """The hybrid record for an ACT decision (same inputs as the
         shadow hook, no debounce). Reads memory only."""
         from src import l5_hybrid_shadow as HS
-        dep = ((getattr(self.v, "__dict__", {}).get("_depth") or {})
-               .get(slug) or (None, None))[1] or {}
-        if not bbo or bbo.get("bid") is None or bbo.get("ask") is None:
-            book = {}
-        else:
-            book = HS.book_from_yes(
-                [(bbo["bid"], dep.get("bid_qty") or 0)],
-                [(bbo["ask"], dep.get("ask_qty") or 0)])
-        pend = [{"side": o["side"], "px": o["px"],
-                 "qty": D(str(o["qty"])) - D(str(o.get("filled") or 0)),
-                 "action": o.get("action") or "BUY"}
-                for o in mk.get("orders", {}).values() if o.get("open")]
-        cfg = HS.config(os.environ)
-        return HS.evaluate(
-            mk["pos"], mk["cost"], book=book, pending=pend,
-            cause=["act"], slug=slug, cfg=cfg,
-            adverse_learned=HS.learned_adverse(
-                mk.get("markouts") or (), min_n=cfg["markout_min_n"]))
+        # the shadow's own input path; no sizing -> entries are not sized
+        # (they can never act anyway): completion alternatives only
+        return HS.evaluate_market(
+            mk["pos"], mk["cost"], bbo=bbo,
+            depth=Engine._hybrid_depth(self, slug),
+            orders=mk.get("orders") or {},
+            markouts=mk.get("markouts") or (), sizing={},
+            pair_cap=pair_cap(slug), cause=["act"], slug=slug,
+            cfg=HS.config(os.environ))
 
     def _hybrid_act_block(self, stage: str, post_only: bool) -> Optional[str]:
         """Why an ACT order may not even be tried. Stricter than place():

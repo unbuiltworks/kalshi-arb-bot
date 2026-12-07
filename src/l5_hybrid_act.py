@@ -44,7 +44,7 @@ ENV = "PMUS_L5_HYBRID_ACT"
 SCOPES = frozenset({"hold", "maker_complete", "taker_complete"})
 #: alternatives that may NEVER act, whatever the flag says
 NEVER_ACT = frozenset({"GROW_LOCKED", "GROW_ASYMMETRIC", "SELL",
-                       "OPEN_PAIR"})
+                       "OPEN_PAIR", "ENTER_YES", "ENTER_NO"})
 ZERO = D(0)
 
 

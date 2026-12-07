@@ -160,7 +160,7 @@ def test_real_evaluate_maker_choice():
 
 
 @pytest.mark.parametrize("name", ["GROW_LOCKED", "GROW_ASYMMETRIC", "SELL",
-                                  "OPEN_PAIR"])
+                                  "OPEN_PAIR", "ENTER_YES", "ENTER_NO"])
 def test_grow_and_sell_never_act(name):
     rec = _maker_rec()
     rec["chosen"] = name
@@ -174,6 +174,7 @@ def test_grow_and_sell_never_act(name):
 
 def test_plan_can_only_return_the_two_completions():
     for ch in ("HOLD", "MAKER_COMPLETE", "TAKER_COMPLETE", "SELL",
+               "ENTER_YES", "ENTER_NO", "OPEN_PAIR",
                "GROW_LOCKED", "GROW_ASYMMETRIC", "X"):
         rec = HS.evaluate(POS, COST, book=BOOK, grow_qty=5)
         rec["chosen"] = ch
@@ -349,7 +350,7 @@ def test_engine_default_taker_cap_refuses(act, monkeypatch):
 
 
 @pytest.mark.parametrize("name", ["GROW_LOCKED", "SELL", "HOLD",
-                                  "OPEN_PAIR"])
+                                  "OPEN_PAIR", "ENTER_YES", "ENTER_NO"])
 def test_engine_grow_sell_hold_never_send(act, name):
     e, v, rec = act
     _lone(e)
@@ -443,13 +444,13 @@ def test_every_act_call_is_guarded_by_the_scope_flag():
                            if isinstance(c, ast.Call)}
 
 
-def test_diff_vs_shadow_rc_only_adds_flag_guarded_code():
-    """Against the shadow RC (a372f385c) the engine file only ADDS lines:
+def test_diff_vs_shadow_rc2_only_adds_flag_guarded_code():
+    """Against the shadow RC2 (da1d7dfdb) the engine file only ADDS lines:
     no existing line removed or changed."""
     root = Path(M.__file__).resolve().parents[1]
     try:
         base = subprocess.run(
-            ["git", "show", "a372f385c:src/pmus_sports_two_sided.py"],
+            ["git", "show", "da1d7dfdb:src/pmus_sports_two_sided.py"],
             cwd=root, capture_output=True, text=True, check=True).stdout
     except Exception:                                     # noqa: BLE001
         pytest.skip("git history unavailable")
