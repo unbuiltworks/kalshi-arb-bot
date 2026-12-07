@@ -51,6 +51,7 @@ from src import l5_btc5m_execution as X
 from src import l5_persistent_mode as PMODE
 from src import l5_shared_reservation as RESV
 from src import l5_account_canonical as CANON
+from src import l5_account_snapshot as SNAP
 from src import l5_live_safety as SAFE
 from src import l5_order_registry_server as REG
 from src import l5_live_authorization as AUTH
@@ -1286,6 +1287,48 @@ def account_aggregate(own: Mapping[str, Any], notional: Any,
         need_usd=notional, now=now)
 
 
+#: the highest snapshot sequence this process has accepted; a publisher
+#: that serves an older one afterwards is refused
+_SNAPSHOT_SEEN: Dict[str, Any] = {"sequence": None}
+
+
+def _account_snapshot_verdict(doc: Any, now: dt.datetime, *, age: float,
+                              other_halt: bool, recon: Any
+                              ) -> Dict[str, Any]:
+    """The account verdict read from the account service's canonical
+    snapshot and from nothing else (owner 2026-12-07, issue #251). OFF
+    unless L5_ACCOUNT_SNAPSHOT is exactly "1".
+
+    No account-wide figure is computed in this lane: the lifetime figure,
+    the reserve, the daily figure, the equity controls and the headroom are
+    the snapshot's own, so this lane reports the same `account_headroom_usd`
+    as every other lane handed the same snapshot. This lane's own unbooked
+    results, the venue-basis addition, the canonical-lifetime path and the
+    campaign ceiling allowance are NOT consulted -- the account service
+    holds the venue's rows and reserves what the ledger lacks. Anything
+    unreadable, stale, inconsistent or unreconciled refuses; the refusal
+    reaches only new submissions, never a cancel."""
+    s = SNAP.evaluate(doc, now=now, max_age_s=RISK_MAX_AGE_S,
+                      last_sequence=_SNAPSHOT_SEEN["sequence"])
+    if s.get("ok") and isinstance(s.get("sequence"), int):
+        _SNAPSHOT_SEEN["sequence"] = s["sequence"]
+    out = {"lifetime_realized_usd": s.get("conservative_lifetime_usd"),
+           "cumulative_loss_ceiling_usd": s.get(
+               "cumulative_loss_ceiling_usd"),
+           "account_headroom_usd": s.get("headroom_usd"),
+           "loss_room_usd": s.get("headroom_usd"),
+           "account_snapshot": {k: s.get(k) for k in (
+               "sequence", "content_sha256", "reconciliation_status",
+               "reconciliation_reasons", "binding", "reported",
+               "realized_trading_pnl_usd", "unresolved_reserve_usd",
+               "lifetime_headroom_usd", "daily_headroom_usd",
+               "drawdown_headroom_usd")},
+           "btc15m_operator_halt": other_halt, "age_s": round(age, 1)}
+    if recon is not None:
+        out["campaign_reconciliation"] = recon
+    return dict(out, ok=bool(s.get("ok")), reason=s.get("reason"))
+
+
 def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
                  fetch: Optional[Callable[[str], Any]] = None
                  ) -> Dict[str, Any]:
@@ -1346,6 +1389,11 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
     if _recon is not None and not _recon.get("ok"):
         return no("CAMPAIGN_LEDGER_NOT_RECONCILED",
                   campaign_reconciliation=_recon)
+    if SNAP.on():
+        #: every account-wide figure below this line is lane arithmetic;
+        #: with the snapshot on none of it runs
+        return _account_snapshot_verdict(doc, now, age=age,
+                                         other_halt=other_halt, recon=_recon)
     add, _added, _gaps = _own_not_in_account_ledger(own_unaccounted, risk)
     _lt = _own_not_in_lifetime(own_unaccounted, risk, life)
     #: with no history supplied the lifetime figure gets today's addition,
