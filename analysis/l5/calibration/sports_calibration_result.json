@@ -1,0 +1,787 @@
+{
+ "fill_by_campaign": [
+  {
+   "bucket": "c02",
+   "ci95": [
+    0.0454,
+    0.2595
+   ],
+   "fills": 4,
+   "n": 35,
+   "p": 0.1143
+  },
+  {
+   "bucket": "c04",
+   "ci95": [
+    0.0929,
+    0.3133
+   ],
+   "fills": 8,
+   "n": 45,
+   "p": 0.1778
+  },
+  {
+   "bucket": "c05",
+   "ci95": [
+    0.0182,
+    0.0642
+   ],
+   "fills": 9,
+   "n": 261,
+   "p": 0.0345
+  },
+  {
+   "bucket": "c06",
+   "ci95": [
+    0.0191,
+    0.2196
+   ],
+   "fills": 2,
+   "n": 29,
+   "p": 0.069
+  },
+  {
+   "bucket": "c07",
+   "ci95": [
+    0.0571,
+    0.0856
+   ],
+   "fills": 87,
+   "n": 1242,
+   "p": 0.07
+  },
+  {
+   "bucket": "c08",
+   "ci95": [
+    0.1258,
+    0.2538
+   ],
+   "fills": 25,
+   "n": 138,
+   "p": 0.1812
+  },
+  {
+   "bucket": "c09",
+   "ci95": [
+    0.0188,
+    0.071
+   ],
+   "fills": 8,
+   "n": 217,
+   "p": 0.0369
+  },
+  {
+   "bucket": "c10",
+   "ci95": [
+    0.0285,
+    0.0932
+   ],
+   "fills": 10,
+   "n": 192,
+   "p": 0.0521
+  },
+  {
+   "bucket": "c11",
+   "ci95": [
+    0.0473,
+    0.2304
+   ],
+   "fills": 5,
+   "n": 46,
+   "p": 0.1087
+  },
+  {
+   "bucket": "c12",
+   "ci95": [
+    0.0046,
+    0.0215
+   ],
+   "fills": 6,
+   "n": 605,
+   "p": 0.0099
+  },
+  {
+   "bucket": "c13",
+   "ci95": [
+    0.0008,
+    0.0109
+   ],
+   "fills": 2,
+   "n": 664,
+   "p": 0.003
+  },
+  {
+   "bucket": "c14",
+   "ci95": [
+    0.019,
+    0.0447
+   ],
+   "fills": 20,
+   "n": 684,
+   "p": 0.0292
+  }
+ ],
+ "fill_by_phase": [
+  {
+   "bucket": "live",
+   "ci95": [
+    0.048,
+    0.0681
+   ],
+   "fills": 118,
+   "n": 2062,
+   "p": 0.0572
+  },
+  {
+   "bucket": "pregame",
+   "ci95": [
+    0.0215,
+    0.0359
+   ],
+   "fills": 56,
+   "n": 2016,
+   "p": 0.0278
+  },
+  {
+   "bucket": "unknown",
+   "ci95": [
+    0.0879,
+    0.2441
+   ],
+   "fills": 12,
+   "n": 80,
+   "p": 0.15
+  }
+ ],
+ "fill_by_sport_top": [
+  {
+   "bucket": "atp",
+   "ci95": [
+    0.0348,
+    0.0635
+   ],
+   "fills": 40,
+   "n": 849,
+   "p": 0.0471
+  },
+  {
+   "bucket": "atpdb",
+   "ci95": [
+    0.0766,
+    0.1945
+   ],
+   "fills": 15,
+   "n": 121,
+   "p": 0.124
+  },
+  {
+   "bucket": "cfb",
+   "ci95": [
+    0.0403,
+    0.0858
+   ],
+   "fills": 25,
+   "n": 423,
+   "p": 0.0591
+  },
+  {
+   "bucket": "lal",
+   "ci95": [
+    0.008,
+    0.0997
+   ],
+   "fills": 2,
+   "n": 69,
+   "p": 0.029
+  },
+  {
+   "bucket": "nba",
+   "ci95": [
+    0.0132,
+    0.0399
+   ],
+   "fills": 12,
+   "n": 520,
+   "p": 0.0231
+  },
+  {
+   "bucket": "nhl",
+   "ci95": [
+    0.002,
+    0.0263
+   ],
+   "fills": 2,
+   "n": 273,
+   "p": 0.0073
+  },
+  {
+   "bucket": "sea",
+   "ci95": [
+    0.0012,
+    0.0383
+   ],
+   "fills": 1,
+   "n": 144,
+   "p": 0.0069
+  },
+  {
+   "bucket": "setkamecz",
+   "ci95": [
+    0.0035,
+    0.0148
+   ],
+   "fills": 7,
+   "n": 969,
+   "p": 0.0072
+  },
+  {
+   "bucket": "setkameua",
+   "ci95": [
+    0.0988,
+    0.1589
+   ],
+   "fills": 59,
+   "n": 469,
+   "p": 0.1258
+  },
+  {
+   "bucket": "utr",
+   "ci95": [
+    0.0431,
+    0.1129
+   ],
+   "fills": 15,
+   "n": 213,
+   "p": 0.0704
+  },
+  {
+   "bucket": "wta",
+   "ci95": [
+    0.0194,
+    0.1537
+   ],
+   "fills": 3,
+   "n": 53,
+   "p": 0.0566
+  }
+ ],
+ "fill_by_stage": [
+  {
+   "bucket": "rn1_extend",
+   "ci95": [
+    0.053,
+    0.1118
+   ],
+   "fills": 25,
+   "n": 323,
+   "p": 0.0774
+  },
+  {
+   "bucket": "rn1_open",
+   "ci95": [
+    0.0219,
+    0.033
+   ],
+   "fills": 89,
+   "n": 3309,
+   "p": 0.0269
+  },
+  {
+   "bucket": "two_sided_complete",
+   "ci95": [
+    0.1101,
+    0.1689
+   ],
+   "fills": 72,
+   "n": 526,
+   "p": 0.1369
+  }
+ ],
+ "fill_by_ticks_behind": [
+  {
+   "bucket": "0.0",
+   "ci95": [
+    0.0068,
+    0.0364
+   ],
+   "fills": 5,
+   "n": 317,
+   "p": 0.0158
+  },
+  {
+   "bucket": "1.0",
+   "ci95": [
+    0.006,
+    0.0392
+   ],
+   "fills": 4,
+   "n": 258,
+   "p": 0.0155
+  },
+  {
+   "bucket": "10.0",
+   "ci95": [
+    0.0,
+    0.7935
+   ],
+   "fills": 0,
+   "n": 1,
+   "p": 0.0
+  },
+  {
+   "bucket": "2.0",
+   "ci95": [
+    0.0064,
+    0.0299
+   ],
+   "fills": 6,
+   "n": 433,
+   "p": 0.0139
+  },
+  {
+   "bucket": "3.0",
+   "ci95": [
+    0.0113,
+    0.0471
+   ],
+   "fills": 7,
+   "n": 302,
+   "p": 0.0232
+  },
+  {
+   "bucket": "4.0",
+   "ci95": [
+    0.0,
+    0.2153
+   ],
+   "fills": 0,
+   "n": 14,
+   "p": 0.0
+  },
+  {
+   "bucket": "42.0",
+   "ci95": [
+    0.0,
+    0.7935
+   ],
+   "fills": 0,
+   "n": 1,
+   "p": 0.0
+  },
+  {
+   "bucket": "5.0",
+   "ci95": [
+    0.0,
+    0.2039
+   ],
+   "fills": 0,
+   "n": 15,
+   "p": 0.0
+  },
+  {
+   "bucket": "6.0",
+   "ci95": [
+    0.0,
+    0.4345
+   ],
+   "fills": 0,
+   "n": 5,
+   "p": 0.0
+  },
+  {
+   "bucket": "7.0",
+   "ci95": [
+    0.0,
+    0.4899
+   ],
+   "fills": 0,
+   "n": 4,
+   "p": 0.0
+  },
+  {
+   "bucket": "8.0",
+   "ci95": [
+    0.0,
+    0.7935
+   ],
+   "fills": 0,
+   "n": 1,
+   "p": 0.0
+  },
+  {
+   "bucket": "9.0",
+   "ci95": [
+    0.0,
+    0.7935
+   ],
+   "fills": 0,
+   "n": 1,
+   "p": 0.0
+  },
+  {
+   "bucket": "not_logged",
+   "ci95": [
+    0.0504,
+    0.0677
+   ],
+   "fills": 164,
+   "n": 2806,
+   "p": 0.0584
+  }
+ ],
+ "fill_within30s_by_stage": [
+  {
+   "bucket": "rn1_extend",
+   "ci95": [
+    0.0429,
+    0.0973
+   ],
+   "fills": 21,
+   "n": 323,
+   "p": 0.065
+  },
+  {
+   "bucket": "rn1_open",
+   "ci95": [
+    0.0144,
+    0.0236
+   ],
+   "fills": 61,
+   "n": 3309,
+   "p": 0.0184
+  },
+  {
+   "bucket": "two_sided_complete",
+   "ci95": [
+    0.0387,
+    0.0781
+   ],
+   "fills": 29,
+   "n": 526,
+   "p": 0.0551
+  }
+ ],
+ "filled_orders": 186,
+ "fills_rows": 211,
+ "joint_fill": {
+  "completion_order_fill_given_first_leg": {
+   "ci95": [
+    0.1101,
+    0.1689
+   ],
+   "fills": 72,
+   "n": 526,
+   "p": 0.1369
+  },
+  "market_campaigns_quoted_both_sides": 129,
+  "p_both": 0.3333,
+  "p_both_ci95": [
+   0.2578,
+   0.4185
+  ],
+  "p_both_if_independent": 0.1656,
+  "p_no_any": 0.4031,
+  "p_yes_any": 0.4109,
+  "ratio": 2.013
+ },
+ "markets": 189,
+ "markouts": {
+  "all": {
+   "120s": {
+    "ci95": [
+     -0.0173,
+     0.0135
+    ],
+    "markets": 29,
+    "mean": -0.002,
+    "n": 76
+   },
+   "300s": {
+    "ci95": [
+     -0.0255,
+     0.0081
+    ],
+    "markets": 28,
+    "mean": -0.0092,
+    "n": 74
+   },
+   "30s": {
+    "ci95": [
+     -0.0058,
+     0.0087
+    ],
+    "markets": 29,
+    "mean": 0.001,
+    "n": 75
+   },
+   "5s": {
+    "ci95": [
+     -0.0049,
+     0.0101
+    ],
+    "markets": 29,
+    "mean": 0.002,
+    "n": 75
+   }
+  },
+  "complete": {
+   "120s": {
+    "ci95": [
+     0.0174,
+     0.0711
+    ],
+    "markets": 12,
+    "mean": 0.04,
+    "n": 22
+   },
+   "300s": {
+    "ci95": [
+     -0.0128,
+     0.0695
+    ],
+    "markets": 12,
+    "mean": 0.0256,
+    "n": 22
+   },
+   "30s": {
+    "ci95": [
+     -0.0023,
+     0.0395
+    ],
+    "markets": 12,
+    "mean": 0.016,
+    "n": 22
+   },
+   "5s": {
+    "ci95": [
+     -0.0043,
+     0.032
+    ],
+    "markets": 12,
+    "mean": 0.0103,
+    "n": 22
+   }
+  },
+  "fills_without_markout_fields": 136,
+  "open": {
+   "120s": {
+    "ci95": [
+     -0.0377,
+     0.0023
+    ],
+    "markets": 29,
+    "mean": -0.0172,
+    "n": 39
+   },
+   "300s": {
+    "ci95": [
+     -0.05,
+     -0.0061
+    ],
+    "markets": 28,
+    "mean": -0.0285,
+    "n": 37
+   },
+   "30s": {
+    "ci95": [
+     -0.0178,
+     0.0053
+    ],
+    "markets": 29,
+    "mean": -0.0056,
+    "n": 39
+   },
+   "5s": {
+    "ci95": [
+     -0.0088,
+     0.0084
+    ],
+    "markets": 29,
+    "mean": -0.0001,
+    "n": 39
+   }
+  },
+  "test": {
+   "120s": {
+    "ci95": [
+     -0.0291,
+     0.0277
+    ],
+    "markets": 16,
+    "mean": 0.0022,
+    "n": 33
+   },
+   "300s": {
+    "ci95": [
+     -0.0369,
+     0.0294
+    ],
+    "markets": 15,
+    "mean": -0.002,
+    "n": 31
+   },
+   "30s": {
+    "ci95": [
+     -0.0165,
+     0.0116
+    ],
+    "markets": 16,
+    "mean": -0.0009,
+    "n": 33
+   },
+   "5s": {
+    "ci95": [
+     -0.0109,
+     0.0091
+    ],
+    "markets": 16,
+    "mean": 0.0003,
+    "n": 33
+   }
+  },
+  "train": {
+   "120s": {
+    "ci95": [
+     -0.0211,
+     0.0091
+    ],
+    "markets": 13,
+    "mean": -0.0053,
+    "n": 43
+   },
+   "300s": {
+    "ci95": [
+     -0.0291,
+     0.0027
+    ],
+    "markets": 13,
+    "mean": -0.0144,
+    "n": 43
+   },
+   "30s": {
+    "ci95": [
+     -0.0043,
+     0.0122
+    ],
+    "markets": 13,
+    "mean": 0.0026,
+    "n": 42
+   },
+   "5s": {
+    "ci95": [
+     -0.0068,
+     0.0171
+    ],
+    "markets": 13,
+    "mean": 0.0034,
+    "n": 42
+   }
+  }
+ },
+ "order_post_only_flag": {
+  "maker_assumed": 2044,
+  "maker_post_only": 2114
+ },
+ "orders": 4158,
+ "out_of_sample": {
+  "brier": {
+   "binned_stage_phase_ticks": 0.02085,
+   "hybrid_constant_0.3": 0.09785,
+   "train_base_rate": 0.02206
+  },
+  "logloss": {
+   "binned_stage_phase_ticks": 0.1162,
+   "hybrid_constant_0.3": 0.3733,
+   "train_base_rate": 0.1254
+  },
+  "mean_pred_vs_obs_test": [
+   0.066,
+   0.0196
+  ],
+  "test_orders": 2191,
+  "test_rate": 0.0196,
+  "test_rate_ci95": [
+   0.0146,
+   0.0263
+  ],
+  "train_orders": 1967,
+  "train_rate": 0.0727
+ },
+ "post_only_rejections": 4,
+ "rewards": {
+  "fees_charged_usd_by_campaign": {
+   "c02": 0.0,
+   "c04": 0.0,
+   "c05": 0.0,
+   "c06": 0.0,
+   "c07": 0.0,
+   "c08": 0.0,
+   "c09": 0.0,
+   "c10": 0.0,
+   "c11": 0.0,
+   "c12": 0.0,
+   "c13": 0.0,
+   "c14": 0.0
+  },
+  "filled_notional_usd_by_campaign": {
+   "c02": 9.65,
+   "c04": 7.46,
+   "c05": 6.67,
+   "c06": 0.97,
+   "c07": 55.3579,
+   "c08": 11.8213,
+   "c09": 3.765,
+   "c10": 6.75,
+   "c11": 2.88,
+   "c12": 2.895,
+   "c13": 2.2935,
+   "c14": 15.1524
+  },
+  "note": "programme fields come from 'reward_program' events (4 programmes, tennis/table tennis only); maxSpread is null in every one; PAID is the only money",
+  "paid_per_filled_usd_total": 0.0,
+  "paid_usd_by_campaign": {},
+  "programmes_seen": {
+   "atp_wta_moneyline_day_of_20261018": {
+    "maxSpread": null,
+    "period": "day_of",
+    "period_s": 21600.0,
+    "pool": 40.0,
+    "pool_rate_usd_s": 0.001851851851851852,
+    "targetSize": 19000.0
+   },
+   "atp_wta_moneyline_live_20261018": {
+    "maxSpread": null,
+    "period": "live",
+    "period_s": 10800.0,
+    "pool": 184.0,
+    "pool_rate_usd_s": 0.017037037037037038,
+    "targetSize": 19000.0
+   },
+   "table_tennis_moneyline_day_of_20261018": {
+    "maxSpread": null,
+    "period": "day_of",
+    "period_s": 21600.0,
+    "pool": 5.0,
+    "pool_rate_usd_s": 0.0002314814814814815,
+    "targetSize": 3200.0
+   },
+   "table_tennis_moneyline_live_20261018": {
+    "maxSpread": null,
+    "period": "live",
+    "period_s": 10800.0,
+    "pool": 17.0,
+    "pool_rate_usd_s": 0.001574074074074074,
+    "targetSize": 4800.0
+   }
+  },
+  "reward_rows_by_status": {
+   "PENDING": 33
+  }
+ },
+ "source": "/tmp/claude-0/s/528723647497/scratchpad/cal/sports/data/sports_evidence",
+ "time_to_first_fill_s": {
+  "median": 22.554,
+  "n": 186,
+  "p90": 622.573
+ }
+}

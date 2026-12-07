@@ -1,0 +1,934 @@
+{
+ "model": {
+  "coef": [
+   1.474,
+   0.442,
+   0.0292,
+   -0.1801,
+   -0.6047,
+   -0.0308,
+   -0.0358,
+   0.5862
+  ],
+  "joint_ratio": 1.125,
+  "names": [
+   "intercept",
+   "offset_ticks(clip -5..3)",
+   "tte/300",
+   "spread_ticks(clip 5)",
+   "log1p(queue_at_side_bid)/10",
+   "vol30_ticks(clip20)/10",
+   "favourite(px>0.5)",
+   "side_UP"
+  ],
+  "post_only_reject_rate": 0.3239,
+  "taker_theta": "0.095",
+  "touch_attempt_fill_p(engine belief)": 0.511,
+  "train_orders": 886,
+  "trained_on": "2026-12-04"
+ },
+ "tapes": {
+  "A_dec05_heldout_decisive_only": {
+   "adverse_per_share": 0.0233,
+   "arms": {
+    "hybrid_maker_only": {
+     "actions": {
+      "HOLD": 1186,
+      "LOCK_AND_GROW": 154,
+      "MAKER_COMPLETION": 92,
+      "MAKER_INITIATION_DOWN": 79,
+      "MAKER_INITIATION_UP": 112,
+      "MAKER_REPLENISHMENT": 77,
+      "SAME_SIDE_ACCUMULATION": 208,
+      "TAKER_COMPLETION": 107
+     },
+     "expected_fills_total": 43.0,
+     "expected_maker_fills_total": 32.17,
+     "expected_windows_traded": 8.0,
+     "mean_end_unmatched_usd": 0.0502,
+     "mean_worst_case_window_usd": -0.0485,
+     "net_per_window": {
+      "ci95": [
+       0.01075,
+       0.20285
+      ],
+      "mean": 0.10436,
+      "n": 8,
+      "sd": 0.1488,
+      "total": 0.8349
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.1397
+    },
+    "hybrid_mid_fair": {
+     "actions": {
+      "HOLD": 2100
+     },
+     "expected_fills_total": 0.0,
+     "expected_maker_fills_total": 0.0,
+     "expected_windows_traded": 0.0,
+     "mean_end_unmatched_usd": 0.0,
+     "mean_worst_case_window_usd": 0.0,
+     "net_per_window": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "mean": 0.0,
+      "n": 8,
+      "sd": 0.0,
+      "total": 0.0
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": 0.0
+    },
+    "hybrid_reference_fair": {
+     "actions": {
+      "BOTH_SIDED_OPEN": 68,
+      "HOLD": 1304,
+      "LOCK_AND_GROW": 7,
+      "MAKER_COMPLETION": 93,
+      "MAKER_REPLENISHMENT": 182,
+      "REDUCTION_SELL": 25,
+      "TAKER_COMPLETION": 119,
+      "TAKER_INITIATION": 302
+     },
+     "expected_fills_total": 48.42,
+     "expected_maker_fills_total": 11.25,
+     "expected_windows_traded": 8.0,
+     "mean_end_unmatched_usd": 0.0274,
+     "mean_worst_case_window_usd": -0.0093,
+     "net_per_window": {
+      "ci95": [
+       0.00638,
+       0.07099
+      ],
+      "mean": 0.04006,
+      "n": 8,
+      "sd": 0.0501,
+      "total": 0.3205
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.0696
+    },
+    "hybrid_reference_fair_taker_adverse": {
+     "actions": {
+      "BOTH_SIDED_OPEN": 68,
+      "HOLD": 1304,
+      "LOCK_AND_GROW": 7,
+      "MAKER_COMPLETION": 93,
+      "MAKER_REPLENISHMENT": 182,
+      "REDUCTION_SELL": 25,
+      "TAKER_COMPLETION": 119,
+      "TAKER_INITIATION": 302
+     },
+     "expected_fills_total": 48.42,
+     "expected_maker_fills_total": 11.25,
+     "expected_windows_traded": 8.0,
+     "mean_end_unmatched_usd": 0.0274,
+     "mean_worst_case_window_usd": -0.2015,
+     "net_per_window": {
+      "ci95": [
+       -0.15315,
+       -0.07628
+      ],
+      "mean": -0.114,
+      "n": 8,
+      "sd": 0.05867,
+      "total": -0.912
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.3447
+    },
+    "paired_hybrid_maker_only_minus_straddle": {
+     "ci95": [
+      0.00815,
+      0.18033
+     ],
+     "mean": 0.09698,
+     "n": 8,
+     "sd": 0.13362,
+     "total": 0.7758
+    },
+    "paired_hybrid_mid_fair_minus_straddle": {
+     "ci95": [
+      -0.0673,
+      0.04643
+     ],
+     "mean": -0.00738,
+     "n": 8,
+     "sd": 0.08873,
+     "total": -0.0591
+    },
+    "paired_hybrid_reference_fair_minus_straddle": {
+     "ci95": [
+      -0.0331,
+      0.08797
+     ],
+     "mean": 0.03268,
+     "n": 8,
+     "sd": 0.0926,
+     "total": 0.2614
+    },
+    "paired_hybrid_reference_fair_taker_adverse_minus_straddle": {
+     "ci95": [
+      -0.19288,
+      -0.05739
+     ],
+     "mean": -0.12138,
+     "n": 8,
+     "sd": 0.10403,
+     "total": -0.9711
+    },
+    "straddle": {
+     "actions": {
+      "HOLD": 260,
+      "PLACE": 1840
+     },
+     "expected_fills_total": 130.17,
+     "expected_maker_fills_total": 130.17,
+     "expected_windows_traded": 8.0,
+     "mean_end_unmatched_usd": 0.0539,
+     "mean_worst_case_window_usd": -0.1022,
+     "net_per_window": {
+      "ci95": [
+       -0.04643,
+       0.06776
+      ],
+      "mean": 0.00738,
+      "n": 8,
+      "sd": 0.08873,
+      "total": 0.0591
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.1381
+    }
+   },
+   "seeds": 12,
+   "windows": 8
+  },
+  "A_dec05_heldout_mtm_adverse_central": {
+   "adverse_per_share": 0.0233,
+   "arms": {
+    "hybrid_maker_only": {
+     "actions": {
+      "HOLD": 6872,
+      "LOCK_AND_GROW": 856,
+      "MAKER_COMPLETION": 414,
+      "MAKER_INITIATION_DOWN": 740,
+      "MAKER_INITIATION_UP": 512,
+      "MAKER_REPLENISHMENT": 767,
+      "SAME_SIDE_ACCUMULATION": 1111,
+      "TAKER_COMPLETION": 463
+     },
+     "expected_fills_total": 229.17,
+     "expected_maker_fills_total": 183.42,
+     "expected_windows_traded": 51.42,
+     "mean_end_unmatched_usd": 0.0536,
+     "mean_worst_case_window_usd": -0.1132,
+     "net_per_window": {
+      "ci95": [
+       -0.02268,
+       0.02445
+      ],
+      "mean": -5e-05,
+      "n": 55,
+      "sd": 0.09182,
+      "total": -0.003
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.2168
+    },
+    "hybrid_mid_fair": {
+     "actions": {
+      "HOLD": 12228
+     },
+     "expected_fills_total": 0.0,
+     "expected_maker_fills_total": 0.0,
+     "expected_windows_traded": 0.0,
+     "mean_end_unmatched_usd": 0.0,
+     "mean_worst_case_window_usd": 0.0,
+     "net_per_window": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "mean": 0.0,
+      "n": 55,
+      "sd": 0.0,
+      "total": 0.0
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": 0.0
+    },
+    "hybrid_reference_fair": {
+     "actions": {
+      "BOTH_SIDED_OPEN": 306,
+      "HOLD": 6775,
+      "LOCK_AND_GROW": 136,
+      "MAKER_COMPLETION": 523,
+      "MAKER_REPLENISHMENT": 1629,
+      "REDUCTION_SELL": 124,
+      "TAKER_COMPLETION": 594,
+      "TAKER_INITIATION": 2082
+     },
+     "expected_fills_total": 298.0,
+     "expected_maker_fills_total": 64.67,
+     "expected_windows_traded": 53.0,
+     "mean_end_unmatched_usd": 0.0579,
+     "mean_worst_case_window_usd": -0.0519,
+     "net_per_window": {
+      "ci95": [
+       -0.00366,
+       0.0353
+      ],
+      "mean": 0.01393,
+      "n": 55,
+      "sd": 0.07516,
+      "total": 0.7664
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.2019
+    },
+    "hybrid_reference_fair_taker_adverse": {
+     "actions": {
+      "BOTH_SIDED_OPEN": 306,
+      "HOLD": 6775,
+      "LOCK_AND_GROW": 136,
+      "MAKER_COMPLETION": 523,
+      "MAKER_REPLENISHMENT": 1629,
+      "REDUCTION_SELL": 124,
+      "TAKER_COMPLETION": 594,
+      "TAKER_INITIATION": 2082
+     },
+     "expected_fills_total": 298.0,
+     "expected_maker_fills_total": 64.67,
+     "expected_windows_traded": 53.0,
+     "mean_end_unmatched_usd": 0.0579,
+     "mean_worst_case_window_usd": -0.2343,
+     "net_per_window": {
+      "ci95": [
+       -0.15976,
+       -0.10263
+      ],
+      "mean": -0.13125,
+      "n": 55,
+      "sd": 0.10633,
+      "total": -7.2186
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.5553
+    },
+    "paired_hybrid_maker_only_minus_straddle": {
+     "ci95": [
+      -0.00574,
+      0.03883
+     ],
+     "mean": 0.01575,
+     "n": 55,
+     "sd": 0.08552,
+     "total": 0.8665
+    },
+    "paired_hybrid_mid_fair_minus_straddle": {
+     "ci95": [
+      0.00416,
+      0.02695
+     ],
+     "mean": 0.01581,
+     "n": 55,
+     "sd": 0.04379,
+     "total": 0.8695
+    },
+    "paired_hybrid_reference_fair_minus_straddle": {
+     "ci95": [
+      0.01057,
+      0.05247
+     ],
+     "mean": 0.02974,
+     "n": 55,
+     "sd": 0.07987,
+     "total": 1.6359
+    },
+    "paired_hybrid_reference_fair_taker_adverse_minus_straddle": {
+     "ci95": [
+      -0.14415,
+      -0.08563
+     ],
+     "mean": -0.11544,
+     "n": 55,
+     "sd": 0.10842,
+     "total": -6.3491
+    },
+    "straddle": {
+     "actions": {
+      "HOLD": 583,
+      "PLACE": 11645
+     },
+     "expected_fills_total": 812.5,
+     "expected_maker_fills_total": 812.5,
+     "expected_windows_traded": 54.5,
+     "mean_end_unmatched_usd": 0.0448,
+     "mean_worst_case_window_usd": -0.0988,
+     "net_per_window": {
+      "ci95": [
+       -0.02694,
+       -0.00409
+      ],
+      "mean": -0.01581,
+      "n": 55,
+      "sd": 0.04379,
+      "total": -0.8695
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.1728
+    }
+   },
+   "seeds": 12,
+   "windows": 55
+  },
+  "A_dec05_heldout_mtm_adverse_high": {
+   "adverse_per_share": 0.0364,
+   "arms": {
+    "hybrid_maker_only": {
+     "actions": {
+      "HOLD": 6171,
+      "LOCK_AND_GROW": 575,
+      "MAKER_COMPLETION": 295,
+      "MAKER_INITIATION_DOWN": 588,
+      "MAKER_INITIATION_UP": 434,
+      "MAKER_REPLENISHMENT": 551,
+      "SAME_SIDE_ACCUMULATION": 878,
+      "TAKER_COMPLETION": 357
+     },
+     "expected_fills_total": 209.7,
+     "expected_maker_fills_total": 167.5,
+     "expected_windows_traded": 50.8,
+     "mean_end_unmatched_usd": 0.0534,
+     "mean_worst_case_window_usd": -0.1478,
+     "net_per_window": {
+      "ci95": [
+       -0.04188,
+       0.00773
+      ],
+      "mean": -0.01867,
+      "n": 55,
+      "sd": 0.097,
+      "total": -1.0266
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.3121
+    },
+    "hybrid_mid_fair": {
+     "actions": {
+      "HOLD": 10190
+     },
+     "expected_fills_total": 0.0,
+     "expected_maker_fills_total": 0.0,
+     "expected_windows_traded": 0.0,
+     "mean_end_unmatched_usd": 0.0,
+     "mean_worst_case_window_usd": 0.0,
+     "net_per_window": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "mean": 0.0,
+      "n": 55,
+      "sd": 0.0,
+      "total": 0.0
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": 0.0
+    },
+    "hybrid_reference_fair": {
+     "actions": {
+      "BOTH_SIDED_OPEN": 162,
+      "HOLD": 5776,
+      "LOCK_AND_GROW": 100,
+      "MAKER_COMPLETION": 365,
+      "MAKER_REPLENISHMENT": 1346,
+      "REDUCTION_SELL": 129,
+      "TAKER_COMPLETION": 495,
+      "TAKER_INITIATION": 1796
+     },
+     "expected_fills_total": 290.8,
+     "expected_maker_fills_total": 48.8,
+     "expected_windows_traded": 53.0,
+     "mean_end_unmatched_usd": 0.0619,
+     "mean_worst_case_window_usd": -0.0538,
+     "net_per_window": {
+      "ci95": [
+       -0.01027,
+       0.02497
+      ],
+      "mean": 0.00667,
+      "n": 55,
+      "sd": 0.06878,
+      "total": 0.3667
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.2109
+    },
+    "hybrid_reference_fair_taker_adverse": {
+     "actions": {
+      "BOTH_SIDED_OPEN": 162,
+      "HOLD": 5776,
+      "LOCK_AND_GROW": 100,
+      "MAKER_COMPLETION": 365,
+      "MAKER_REPLENISHMENT": 1346,
+      "REDUCTION_SELL": 129,
+      "TAKER_COMPLETION": 495,
+      "TAKER_INITIATION": 1796
+     },
+     "expected_fills_total": 290.8,
+     "expected_maker_fills_total": 48.8,
+     "expected_windows_traded": 53.0,
+     "mean_end_unmatched_usd": 0.0619,
+     "mean_worst_case_window_usd": -0.2355,
+     "net_per_window": {
+      "ci95": [
+       -0.17117,
+       -0.11677
+      ],
+      "mean": -0.14373,
+      "n": 55,
+      "sd": 0.1023,
+      "total": -7.9052
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.5553
+    },
+    "paired_hybrid_maker_only_minus_straddle": {
+     "ci95": [
+      -0.01248,
+      0.03234
+     ],
+     "mean": 0.00951,
+     "n": 55,
+     "sd": 0.08698,
+     "total": 0.523
+    },
+    "paired_hybrid_mid_fair_minus_straddle": {
+     "ci95": [
+      0.01663,
+      0.03923
+     ],
+     "mean": 0.02817,
+     "n": 55,
+     "sd": 0.04341,
+     "total": 1.5496
+    },
+    "paired_hybrid_reference_fair_minus_straddle": {
+     "ci95": [
+      0.01722,
+      0.05304
+     ],
+     "mean": 0.03484,
+     "n": 55,
+     "sd": 0.06942,
+     "total": 1.9164
+    },
+    "paired_hybrid_reference_fair_taker_adverse_minus_straddle": {
+     "ci95": [
+      -0.14401,
+      -0.08918
+     ],
+     "mean": -0.11556,
+     "n": 55,
+     "sd": 0.10173,
+     "total": -6.3556
+    },
+    "straddle": {
+     "actions": {
+      "HOLD": 514,
+      "PLACE": 9676
+     },
+     "expected_fills_total": 810.4,
+     "expected_maker_fills_total": 810.4,
+     "expected_windows_traded": 54.6,
+     "mean_end_unmatched_usd": 0.0451,
+     "mean_worst_case_window_usd": -0.1105,
+     "net_per_window": {
+      "ci95": [
+       -0.03923,
+       -0.01663
+      ],
+      "mean": -0.02817,
+      "n": 55,
+      "sd": 0.04341,
+      "total": -1.5496
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.1853
+    }
+   },
+   "seeds": 10,
+   "windows": 55
+  },
+  "A_dec05_heldout_mtm_adverse_low": {
+   "adverse_per_share": 0.0116,
+   "arms": {
+    "hybrid_maker_only": {
+     "actions": {
+      "BOTH_SIDED_OPEN": 449,
+      "HOLD": 5378,
+      "LOCK_AND_GROW": 806,
+      "MAKER_INITIATION_DOWN": 614,
+      "MAKER_INITIATION_UP": 436,
+      "MAKER_REPLENISHMENT": 776,
+      "SAME_SIDE_ACCUMULATION": 850,
+      "TAKER_COMPLETION": 429
+     },
+     "expected_fills_total": 249.7,
+     "expected_maker_fills_total": 200.0,
+     "expected_windows_traded": 52.1,
+     "mean_end_unmatched_usd": 0.0513,
+     "mean_worst_case_window_usd": -0.0755,
+     "net_per_window": {
+      "ci95": [
+       -0.00076,
+       0.04469
+      ],
+      "mean": 0.02038,
+      "n": 55,
+      "sd": 0.08794,
+      "total": 1.1207
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.1501
+    },
+    "hybrid_mid_fair": {
+     "actions": {
+      "HOLD": 10190
+     },
+     "expected_fills_total": 0.0,
+     "expected_maker_fills_total": 0.0,
+     "expected_windows_traded": 0.0,
+     "mean_end_unmatched_usd": 0.0,
+     "mean_worst_case_window_usd": 0.0,
+     "net_per_window": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "mean": 0.0,
+      "n": 55,
+      "sd": 0.0,
+      "total": 0.0
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": 0.0
+    },
+    "hybrid_reference_fair": {
+     "actions": {
+      "BOTH_SIDED_OPEN": 352,
+      "HOLD": 5583,
+      "LOCK_AND_GROW": 147,
+      "MAKER_COMPLETION": 500,
+      "MAKER_REPLENISHMENT": 1291,
+      "SAME_SIDE_ACCUMULATION": 109,
+      "TAKER_COMPLETION": 483,
+      "TAKER_INITIATION": 1596
+     },
+     "expected_fills_total": 297.4,
+     "expected_maker_fills_total": 81.7,
+     "expected_windows_traded": 52.8,
+     "mean_end_unmatched_usd": 0.0545,
+     "mean_worst_case_window_usd": -0.0462,
+     "net_per_window": {
+      "ci95": [
+       0.00458,
+       0.04529
+      ],
+      "mean": 0.02329,
+      "n": 55,
+      "sd": 0.07851,
+      "total": 1.2811
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.194
+    },
+    "hybrid_reference_fair_taker_adverse": {
+     "actions": {
+      "BOTH_SIDED_OPEN": 352,
+      "HOLD": 5583,
+      "LOCK_AND_GROW": 147,
+      "MAKER_COMPLETION": 500,
+      "MAKER_REPLENISHMENT": 1291,
+      "SAME_SIDE_ACCUMULATION": 109,
+      "TAKER_COMPLETION": 483,
+      "TAKER_INITIATION": 1596
+     },
+     "expected_fills_total": 297.4,
+     "expected_maker_fills_total": 81.7,
+     "expected_windows_traded": 52.8,
+     "mean_end_unmatched_usd": 0.0545,
+     "mean_worst_case_window_usd": -0.212,
+     "net_per_window": {
+      "ci95": [
+       -0.13004,
+       -0.08118
+      ],
+      "mean": -0.10642,
+      "n": 55,
+      "sd": 0.09356,
+      "total": -5.853
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.5553
+    },
+    "paired_hybrid_maker_only_minus_straddle": {
+     "ci95": [
+      0.00335,
+      0.04795
+     ],
+     "mean": 0.02465,
+     "n": 55,
+     "sd": 0.08362,
+     "total": 1.3556
+    },
+    "paired_hybrid_mid_fair_minus_straddle": {
+     "ci95": [
+      -0.0075,
+      0.01519
+     ],
+     "mean": 0.00427,
+     "n": 55,
+     "sd": 0.04371,
+     "total": 0.2349
+    },
+    "paired_hybrid_reference_fair_minus_straddle": {
+     "ci95": [
+      0.00851,
+      0.04879
+     ],
+     "mean": 0.02756,
+     "n": 55,
+     "sd": 0.07708,
+     "total": 1.516
+    },
+    "paired_hybrid_reference_fair_taker_adverse_minus_straddle": {
+     "ci95": [
+      -0.12663,
+      -0.07651
+     ],
+     "mean": -0.10215,
+     "n": 55,
+     "sd": 0.09436,
+     "total": -5.6182
+    },
+    "straddle": {
+     "actions": {
+      "HOLD": 514,
+      "PLACE": 9676
+     },
+     "expected_fills_total": 810.4,
+     "expected_maker_fills_total": 810.4,
+     "expected_windows_traded": 54.6,
+     "mean_end_unmatched_usd": 0.0451,
+     "mean_worst_case_window_usd": -0.0867,
+     "net_per_window": {
+      "ci95": [
+       -0.01519,
+       0.00751
+      ],
+      "mean": -0.00427,
+      "n": 55,
+      "sd": 0.04371,
+      "total": -0.2349
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.1615
+    }
+   },
+   "seeds": 10,
+   "windows": 55
+  },
+  "B_nov12_true_outcome_no_depth": {
+   "adverse_per_share": 0.0233,
+   "arms": {
+    "hybrid_maker_only": {
+     "actions": {
+      "BOTH_SIDED_OPEN": 836,
+      "HOLD": 11505,
+      "LOCK_AND_GROW": 1735,
+      "MAKER_COMPLETION": 911,
+      "MAKER_INITIATION_DOWN": 838,
+      "MAKER_INITIATION_UP": 992,
+      "MAKER_REPLENISHMENT": 1633,
+      "SAME_SIDE_ACCUMULATION": 1990
+     },
+     "expected_fills_total": 960.6,
+     "expected_maker_fills_total": 778.6,
+     "expected_windows_traded": 183.0,
+     "mean_end_unmatched_usd": 0.0609,
+     "mean_worst_case_window_usd": -0.0726,
+     "net_per_window": {
+      "ci95": [
+       -0.02265,
+       0.0049
+      ],
+      "mean": -0.00988,
+      "n": 187,
+      "sd": 0.09529,
+      "total": -1.8478
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.2463
+    },
+    "hybrid_mid_fair": {
+     "actions": {
+      "BOTH_SIDED_OPEN": 71,
+      "HOLD": 21244,
+      "LOCK_AND_GROW": 6,
+      "MAKER_COMPLETION": 2,
+      "MAKER_INITIATION_UP": 1,
+      "MAKER_REPLENISHMENT": 1,
+      "REDUCTION_SELL": 2,
+      "TAKER_COMPLETION": 23
+     },
+     "expected_fills_total": 19.2,
+     "expected_maker_fills_total": 14.2,
+     "expected_windows_traded": 8.0,
+     "mean_end_unmatched_usd": 0.0002,
+     "mean_worst_case_window_usd": -0.0004,
+     "net_per_window": {
+      "ci95": [
+       0.00021,
+       0.00138
+      ],
+      "mean": 0.00069,
+      "n": 187,
+      "sd": 0.00408,
+      "total": 0.1297
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.052
+    },
+    "hybrid_reference_fair": {
+     "actions": {
+      "BOTH_SIDED_OPEN": 415,
+      "HOLD": 11476,
+      "LOCK_AND_GROW": 379,
+      "MAKER_COMPLETION": 1508,
+      "MAKER_REPLENISHMENT": 2824,
+      "SAME_SIDE_ACCUMULATION": 114,
+      "TAKER_COMPLETION": 998,
+      "TAKER_INITIATION": 3412
+     },
+     "expected_fills_total": 1175.4,
+     "expected_maker_fills_total": 271.8,
+     "expected_windows_traded": 185.8,
+     "mean_end_unmatched_usd": 0.053,
+     "mean_worst_case_window_usd": -0.0327,
+     "net_per_window": {
+      "ci95": [
+       0.00188,
+       0.0219
+      ],
+      "mean": 0.01165,
+      "n": 187,
+      "sd": 0.06771,
+      "total": 2.1785
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.1395
+    },
+    "hybrid_reference_fair_taker_adverse": {
+     "actions": {
+      "BOTH_SIDED_OPEN": 415,
+      "HOLD": 11476,
+      "LOCK_AND_GROW": 379,
+      "MAKER_COMPLETION": 1508,
+      "MAKER_REPLENISHMENT": 2824,
+      "SAME_SIDE_ACCUMULATION": 114,
+      "TAKER_COMPLETION": 998,
+      "TAKER_INITIATION": 3412
+     },
+     "expected_fills_total": 1175.4,
+     "expected_maker_fills_total": 271.8,
+     "expected_windows_traded": 185.8,
+     "mean_end_unmatched_usd": 0.053,
+     "mean_worst_case_window_usd": -0.18,
+     "net_per_window": {
+      "ci95": [
+       -0.12534,
+       -0.10557
+      ],
+      "mean": -0.11561,
+      "n": 187,
+      "sd": 0.06849,
+      "total": -21.6183
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.5737
+    },
+    "paired_hybrid_maker_only_minus_straddle": {
+     "ci95": [
+      -0.01147,
+      0.01789
+     ],
+     "mean": 0.00242,
+     "n": 187,
+     "sd": 0.10253,
+     "total": 0.453
+    },
+    "paired_hybrid_mid_fair_minus_straddle": {
+     "ci95": [
+      0.00125,
+      0.02387
+     ],
+     "mean": 0.013,
+     "n": 187,
+     "sd": 0.07715,
+     "total": 2.4305
+    },
+    "paired_hybrid_reference_fair_minus_straddle": {
+     "ci95": [
+      0.01313,
+      0.0356
+     ],
+     "mean": 0.02395,
+     "n": 187,
+     "sd": 0.08169,
+     "total": 4.4793
+    },
+    "paired_hybrid_reference_fair_taker_adverse_minus_straddle": {
+     "ci95": [
+      -0.11582,
+      -0.09123
+     ],
+     "mean": -0.1033,
+     "n": 187,
+     "sd": 0.08707,
+     "total": -19.3175
+    },
+    "straddle": {
+     "actions": {
+      "HOLD": 1789,
+      "PLACE": 19561
+     },
+     "expected_fills_total": 3069.2,
+     "expected_maker_fills_total": 3069.2,
+     "expected_windows_traded": 187.0,
+     "mean_end_unmatched_usd": 0.0561,
+     "mean_worst_case_window_usd": -0.0913,
+     "net_per_window": {
+      "ci95": [
+       -0.02313,
+       -0.0006
+      ],
+      "mean": -0.0123,
+      "n": 187,
+      "sd": 0.07722,
+      "total": -2.3008
+     },
+     "vs_HOLD": "HOLD = 0; see net_per_window",
+     "worst_case_window_usd(min over windows and draws)": -0.1695
+    }
+   },
+   "seeds": 5,
+   "windows": 187
+  }
+ }
+}
