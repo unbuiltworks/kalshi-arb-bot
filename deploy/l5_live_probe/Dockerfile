@@ -27,6 +27,7 @@ WORKDIR /app
 RUN pip install --no-cache-dir "websockets>=12" "cryptography>=42"
 
 COPY src/__init__.py src/__init__.py
+COPY src/l5_asset_spec.py src/l5_asset_spec.py
 # signing and fees
 COPY src/pmus_auth.py src/pmus_auth.py
 COPY src/pmus_fees.py src/pmus_fees.py
