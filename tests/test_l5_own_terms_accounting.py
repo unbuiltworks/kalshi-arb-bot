@@ -254,9 +254,20 @@ def test_every_rebase_anchor_records_a_flat_account():
     from src import l5_pmus_live_runner as R
     for spec in R.ACCOUNTING_REBASES:
         a = spec["anchor"]
-        assert "zero open orders" in a["flat_at_each_read"]
-        assert (D(a["at_disarm_balance"]) - D(a["pre_arm_balance"])
-                == spec["cash_delta"])
+        flows = a.get("non_trade_flows_between_reads_usd")
+        if flows is None:
+            assert "zero open orders" in a["flat_at_each_read"]
+            assert (D(a["at_disarm_balance"]) - D(a["pre_arm_balance"])
+                    == spec["cash_delta"])
+            continue
+        # a rebase that takes named non-trade cash rows out of the balance
+        # change: the same invariant, with every row class stated
+        assert "/v1/orders/open zero rows" in a["flat_at_each_read"]
+        assert "/v1/portfolio/positions zero rows" in a["flat_at_each_read"]
+        assert set(flows) == {"EXTERNAL_CAPITAL", "INTERNAL_TRANSFER",
+                              "PROMOTIONAL_BONUS", "STRATEGY_INCENTIVE"}
+        assert (D(a["at_read_balance"]) - D(a["prior_anchor_balance"])
+                - sum(D(v) for v in flows.values()) == spec["cash_delta"])
 
 
 # ----------------------------------- the same defect in the RESTING-order path
