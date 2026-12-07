@@ -67,7 +67,7 @@ its own decision (fail closed is the engine's: new exposure without a fair
 is already refused there)."""
 from __future__ import annotations
 
-from decimal import ROUND_DOWN, Decimal as D
+from decimal import ROUND_DOWN, ROUND_HALF_EVEN, Decimal as D
 from typing import Any, Callable, Dict, Iterable, Mapping, Optional
 
 ZERO = D(0)
@@ -440,3 +440,271 @@ def taker_complete(pos: Mapping[str, Any], cost: Mapping[str, Any],
                after={"pnl_yes": best["o"]["YES"], "pnl_no": best["o"]["NO"],
                       "worst": best["w"]}, why="taker_locks_both_outcomes")
     return out
+
+
+# ---------------------------------------------------------------------------
+# PORTED VERBATIM from release/pmus-sports-hybrid-shadow-rc2 (c2f19f1c8)
+# src/pmus_l5_payoff.py: the functions src/l5_hybrid_shadow.py needs. One
+# implementation shared by sports and crypto; nothing above is changed.
+# ---------------------------------------------------------------------------
+
+def _as_buy(o: Mapping[str, Any]) -> tuple:
+    """(side, px, qty) of a fillable order as a BUY: PMUS netting makes a
+    SELL of s at p a BUY of the other side at 1 - p (module docstring)."""
+    s = "YES" if str(o.get("side")).upper() == "YES" else "NO"
+    p, q = _d(o.get("px")), max(ZERO, _d(o.get("qty")))
+    if str(o.get("action") or "BUY").upper() == "SELL":
+        return other(s), ONE - p, q
+    return s, p, q
+
+
+# ---------------------------------------------------------------------------
+# FEE-AWARE COMPLETION PRICE AND WHOLE-POSITION ACTION COMPARISON (offline).
+# Issue #251 (2026-12-06). Pure functions; nothing here is called by the
+# engine. Fees come from src/pmus_fees (theta * C * p * (1 - p), banker's
+# rounding to the cent, per fill with the whole-order cap). The hard floor
+# is ALWAYS computed with the GROSS taker fee; the 70% API taker rebate is
+# published program terms (docs.polymarket.us/fees) and is reported only on
+# separately labelled "modeled_rebate" lines, never inside a floor. Maker
+# rebate: this account is below maker Tier 1 (venue: no rebate), so maker
+# fills are counted at fee 0 and rebate 0. Liquidity rewards never enter.
+# ---------------------------------------------------------------------------
+
+def _gross_taker_fee(fills: Iterable, theta: Any) -> D:
+    from src import pmus_fees as FEES
+    return sum(FEES.taker_fee_order(list(fills), theta=_d(theta)), ZERO)
+
+
+def settlement_floor(pos: Mapping[str, Any], cost: Mapping[str, Any],
+                     fees: Any = 0) -> D:
+    """min(pos_yes, pos_no) - (cost_yes + cost_no + fees): the guaranteed
+    settled P&L (the minimum of both outcomes)."""
+    return min(outcomes(pos, cost, fees).values())
+
+
+def max_completion_price(pos: Mapping[str, Any], cost: Mapping[str, Any],
+                         target_floor: Any, qty: Any = None,
+                         theta: Any = "0.0695", tick: Any = "0.01",
+                         taker: bool = True, rebate_pct: Any = 0,
+                         fees: Any = 0) -> Dict[str, Any]:
+    """Highest price on the `tick` grid at which buying `qty` of the DEFICIT
+    side (default: the whole gap) leaves the settlement floor >= target.
+
+    Buying the deficit side raises only that side's quantity; total cost
+    rises by q*p + fee. Floor after = min(n_def + q, n_heavy) - C - q*p - fee.
+    The tick grid is enumerated exactly with the shared banker's-rounded
+    fee (one fill). This is the ONE completion-price implementation shared
+    by sports and crypto: src/l5_hybrid_completion.max_completion_price
+    delegates here.
+
+    Returns the gross (hard) answer and, labelled, the rebate-adjusted
+    model (gross fee minus banker's-rounded rebate) -- NOT cash, never for
+    the hard floor. `continuous_*` solve the unrounded equality
+    (reference only)."""
+    st = state(pos, cost, fees)
+    t = _d(tick, "0.01")
+    th = _d(theta) if taker else ZERO
+    if st["short"] is None:
+        return {"side": None, "why": "no_deficit"}
+    side = st["short"]
+    q = _d(st["gap"] if qty is None else qty)
+    rp = min(ONE, max(ZERO, _d(rebate_pct)))
+    base_cost = sum((_d(cost.get(s)) for s in SIDES), ZERO) + _d(fees)
+    p_def, p_heavy = _d(pos.get(side)), _d(pos.get(other(side)))
+    target = _d(target_floor)
+    if q <= 0:
+        return {"side": side, "qty": q, "why": "no_qty"}
+
+    def floor_at(p: D, rebate: bool) -> tuple:
+        fee = _gross_taker_fee([(p, q)], th) if th > 0 else ZERO
+        reb = (fee * rp).quantize(D("0.01"), rounding=ROUND_HALF_EVEN) \
+            if rebate else ZERO
+        fl = min(p_def + q, p_heavy) - base_cost - q * p - fee + reb
+        return fl, fee, reb
+
+    def search(rebate: bool) -> Optional[D]:
+        # exact enumeration from the top tick down (the method of the
+        # hybrid branch's original): no monotonicity assumed across the
+        # fee's banker's-rounding steps
+        n_ticks = int((ONE / t).to_integral_value(rounding=ROUND_DOWN))
+        if n_ticks > 10000:
+            raise ValueError("tick grid too large")
+        for i in range(n_ticks, 0, -1):
+            p = i * t
+            if p < ONE and floor_at(p, rebate)[0] >= target:
+                return p
+        return None
+
+    def continuous(eff: D) -> Optional[D]:
+        # q*p + eff*q*p*(1-p) = K  ->  eff*q*p^2 - q(1+eff)p + K = 0
+        k = min(p_def + q, p_heavy) - base_cost - target
+        if k <= 0:
+            return None
+        if eff == 0:
+            return k / q
+        a, b = eff * q, -q * (ONE + eff)
+        disc = b * b - 4 * a * k
+        if disc < 0:
+            return None
+        return (-b - disc.sqrt()) / (2 * a)
+
+    out: Dict[str, Any] = {"side": side, "qty": q, "target_floor": target,
+                           "theta": th, "floor_now": st["worst"]}
+    g = search(False)
+    out["max_price_gross"] = g
+    out["continuous_gross"] = continuous(th)
+    if g is not None:
+        fl, fee, _r = floor_at(g, False)
+        out.update(floor_at_max_gross=fl, fee_at_max_gross=fee)
+    if rp > 0 and th > 0:
+        out["modeled_rebate"] = {
+            "label": "MODEL ONLY: program-terms rebate, not credited cash",
+            "rebate_pct": rp, "max_price": search(True),
+            "continuous": continuous(th * (ONE - rp))}
+    out["why"] = "ok" if g is not None else "target_unreachable"
+    return out
+
+
+def _apply(pos, cost, side, action, fills, fee):
+    """BUY adds contracts and cost; SELL removes contracts and takes the
+    proceeds off cost (Engine._record_fill). The fee always adds to cost."""
+    p = {s: _d(pos.get(s)) for s in SIDES}
+    c = {s: _d(cost.get(s)) for s in SIDES}
+    for px, q in fills:
+        if action == "SELL":
+            p[side] -= q
+            c[side] -= q * px
+        else:
+            p[side] += q
+            c[side] += q * px
+    c[side] += fee
+    return p, c
+
+
+def _pending_states(pending: list) -> list:
+    """Fill states of outstanding orders that bound the floor. Outcomes are
+    linear in each order's filled fraction, so the extremes are 0/1 per
+    order: every subset for <= 8 orders, else none / all / all of one
+    side's BUY-equivalents (the 2-vertex reduction of whole_floor)."""
+    n = len(pending)
+    if n <= 8:
+        return [[pending[i] for i in range(n) if m >> i & 1]
+                for m in range(1 << n)]
+    ys = [o for o in pending if _as_buy(o)[0] == "YES"]
+    ns = [o for o in pending if _as_buy(o)[0] == "NO"]
+    return [[], list(pending), ys, ns]
+
+
+def compare_actions(pos: Mapping[str, Any], cost: Mapping[str, Any],
+                    pending: Iterable = (), *, side: Optional[str] = None,
+                    qty: Any = None, rest_px: Any = None,
+                    ask_levels: Iterable = (), take_limit: Any = None,
+                    bid_levels: Iterable = (), reduce_qty: Any = None,
+                    theta: Any = "0.0695", rebate_pct: Any = 0,
+                    partial: Iterable = ("0.5",), fees: Any = 0,
+                    prob_yes: Any = None, step: Any = "0.01"
+                    ) -> Dict[str, Any]:
+    """WHOLE-POSITION comparison of HOLD / REST (post-only bid on the
+    deficit side, maker: fee 0, no rebate) / TAKE (marketable limit BUY at
+    `take_limit`, only visible depth at or below it) / REDUCE (taker SELL
+    of the heavy side into `bid_levels`).
+
+    Every action is judged on the SAME joint scenarios: the new order fills
+    0, each `partial` fraction, or fully (no atomicity; latency can leave a
+    marketable order unfilled), crossed with every fill state of the
+    already-outstanding `pending` orders (resting, cancel-pending, reserved;
+    {side, px, qty, action}; maker, fee 0). Per action: `floor_full` (new
+    order full, no pending fill), `floor_worst` over all scenarios, gross
+    fee at full fill and -- only with prob_yes -- `ev_full_model`, kept apart
+    from floors. The modeled API rebate is a separate labelled line and
+    never changes a floor or the ranking; rewards never enter. Ranking:
+    highest floor_worst, then floor_full (a floor ranking, not EV)."""
+    st = state(pos, cost, fees)
+    stp = _d(step, "0.01")
+    deficit = (side or st["short"] or "YES").upper()
+    heavy = other(deficit)
+    q = _d(st["gap"] if qty is None else qty)
+    th, rp = _d(theta), min(ONE, max(ZERO, _d(rebate_pct)))
+    fr = [ZERO] + [_d(f) for f in partial if ZERO < _d(f) < ONE] + [ONE]
+    pend = [o for o in (pending or ()) if _d(o.get("qty")) > 0]
+    pstates = _pending_states(pend)
+
+    def walk(levels, limit, want, buy=True):
+        fills, left = [], want
+        for p, avail in levels:
+            p, avail = _d(p), _d(avail)
+            if left <= 0:
+                break
+            if avail <= 0:
+                continue
+            if limit is not None and (p > limit if buy else p < limit):
+                break
+            t_ = min(left, avail)
+            fills.append((p, t_))
+            left -= t_
+        return fills
+
+    def scale(fills, f):
+        tot = _floor_q(sum((t_ for _p, t_ in fills), ZERO) * f, stp)
+        out_, left = [], tot
+        for p, t_ in fills:
+            if left <= 0:
+                break
+            u = min(t_, left)
+            out_.append((p, u))
+            left -= u
+        return out_
+
+    def evaluate(name, act_side, action, full_fills, taker):
+        rows = []
+        for f in fr:
+            fills = scale(full_fills, f)
+            fee = _gross_taker_fee(fills, th) if taker and fills else ZERO
+            p1, c1 = _apply(pos, cost, act_side, action, fills, fee)
+            for ps in pstates:
+                pp, cc = p1, c1
+                for o in ps:
+                    s_, px_, q_ = _as_buy(o)
+                    pp, cc = after_buy(pp, cc, s_, px_, q_)
+                rows.append(settlement_floor(pp, cc, fees))
+        fee_full = (_gross_taker_fee(full_fills, th)
+                    if taker and full_fills else ZERO)
+        pf, cf = _apply(pos, cost, act_side, action, full_fills, fee_full)
+        o_full = outcomes(pf, cf, fees)
+        res = {"action": name, "side": act_side, "order_action": action,
+               "fills_full": full_fills,
+               "qty_full": sum((t_ for _p, t_ in full_fills), ZERO),
+               "fee_gross_full": fee_full,
+               "floor_full": min(o_full.values()),
+               "floor_worst": min(rows), "scenarios": len(rows)}
+        if taker and rp > 0 and fee_full > 0:
+            res["modeled_rebate"] = {
+                "label": "MODEL ONLY: not credited cash; excluded from floors",
+                "amount": (fee_full * rp).quantize(
+                    D("0.01"), rounding=ROUND_HALF_EVEN)}
+        if prob_yes is not None:
+            py = _d(prob_yes)
+            res["ev_full_model"] = py * o_full["YES"] + \
+                (ONE - py) * o_full["NO"]
+        return res
+
+    acts = [evaluate("HOLD", deficit, "BUY", [], False)]
+    if rest_px is not None and q > 0:
+        acts.append(evaluate("REST", deficit, "BUY",
+                             [(_d(rest_px), q)], False))
+    if take_limit is not None and q > 0:
+        fl = walk(ask_levels, _d(take_limit), q, True)
+        if fl:
+            acts.append(evaluate("TAKE", deficit, "BUY", fl, True))
+    rq = min(_d(reduce_qty), _d(pos.get(heavy))) \
+        if reduce_qty is not None else ZERO
+    if rq > 0:
+        fl = walk(bid_levels, None, rq, False)
+        if fl:
+            acts.append(evaluate("REDUCE", heavy, "SELL", fl, True))
+    ranked = sorted(acts, key=lambda a: (a["floor_worst"], a["floor_full"]),
+                    reverse=True)
+    return {"actions": acts, "best_by_floor": ranked[0]["action"],
+            "deficit_side": deficit, "pending_orders": len(pend),
+            "note": ("floors use gross taker fees; fills are never assumed; "
+                     "no reward or rebate in any floor")}

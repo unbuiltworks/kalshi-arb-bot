@@ -305,6 +305,9 @@ STRADDLE_COMPLETION_RESERVE_ENV = "L5_BTC5M_STRADDLE_COMPLETION_RESERVE"
 #: they are merely switching a feature on, and so it cannot silently
 #: become normal autonomous trading: it reads as what it is.
 STRADDLE_FILL_MODEL_ENV = "L5_BTC5M_STRADDLE_FILL_MODEL"
+#: shadow-only hybrid engine record on every step (default OFF; see
+#: src/l5_btc5m_hybrid_shadow.py). Nothing reads it into a decision.
+HYBRID_SHADOW_ENV = "L5_BTC5M_HYBRID_SHADOW"
 FILL_MODEL_TOKEN = "UNMEASURED_DISCOVERY_AUTHORIZED"
 #: the ceiling must sit below 1.00 with room for fees, whatever is asked.
 STRADDLE_PAIR_CEILING_MAX = D("0.99")
@@ -4296,6 +4299,26 @@ class Btc5mExecutor:
             report["action"], report["why"] = "CONTROLLER_ERROR", type(exc).__name__
             return done()
         report["action"], report["why"] = decision["action"], decision["why"]
+        #: HYBRID SHADOW (L5_BTC5M_HYBRID_SHADOW, default OFF). Unset is
+        #: one environment lookup and nothing else: no import, no key in
+        #: the report. Set, the shared hybrid engine evaluates every
+        #: alternative on the SAME in-memory state this decision used and
+        #: the record is attached to the report. Nothing reads it back:
+        #: `decision` and every order below are untouched. Never raises.
+        if os.environ.get(HYBRID_SHADOW_ENV):
+            try:
+                from src import l5_btc5m_hybrid_shadow as _HY
+                _hy = _HY.shadow_step(
+                    market=market, book=book, t_in_window_s=t_in_window_s,
+                    inventory=_inv_now, resting=self._resting(market, now),
+                    params=_params, fills=report["fills"], p_up=p_up,
+                    p_age_s=p_age_s,
+                    exposure_ceiling_usd=exposure_ceiling_usd,
+                    loss_room_usd=loss_room_usd)
+            except Exception as exc:                           # noqa: BLE001
+                _hy = {"error": repr(exc)[:200], "shadow_only": True}
+            if _hy is not None:
+                report["hybrid_shadow"] = _hy
         report["entry_eval"] = {k: (_s(v) if isinstance(v, Decimal) else v)
                                 for k, v in ((decision.get("evaluation") or {})
                                              .get("entry") or {}).items()}

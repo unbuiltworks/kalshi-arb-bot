@@ -245,6 +245,28 @@ def taker_fee(price: D, contracts: D = D(1), *,
                 contracts, price, cents=cents)
 
 
+def taker_fee_order(fills, *, when: Optional[dt.datetime] = None,
+                    theta: Optional[D] = None) -> list:
+    """Per-fill charges for ONE aggressive order that filled as `fills`
+    [(price, contracts), ...], in fill order: each fill is charged its
+    banker's-rounded fee, reduced where needed so the running total never
+    exceeds the banker's rounding of the cumulative exact fee.
+
+    PORTED VERBATIM from release/pmus-sports-hybrid-shadow-rc2 (c2f19f1c8)
+    for the shared hybrid payoff engine (src/pmus_l5_payoff
+    `_gross_taker_fee`). Additive: nothing that existed here changes."""
+    th = taker_theta(when) if theta is None else D(str(theta))
+    out, paid, exact = [], D(0), D(0)
+    for px, qty in fills:
+        exact += th * D(str(qty)) * D(str(px)) * (D(1) - D(str(px)))
+        cap = exact.quantize(CENT, rounding=ROUND_HALF_EVEN)
+        own = _fee(th, qty, px, cents=True)
+        charge = max(D(0), min(own, cap - paid)).quantize(CENT)
+        out.append(charge)
+        paid += charge
+    return out
+
+
 def maker_rebate(price: D, contracts: D = D(1), *,
                  when: Optional[dt.datetime] = None,
                  cents: bool = False,

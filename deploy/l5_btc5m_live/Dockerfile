@@ -85,5 +85,11 @@ COPY src/pmus_q1_executor.py src/pmus_q1_executor.py
 COPY src/l5_inventory_decision.py src/l5_inventory_decision.py
 #: the residual phase projection, read lazily in the step report
 COPY src/l5_residual_phase.py src/l5_residual_phase.py
+#: the shadow-only hybrid engine (L5_BTC5M_HYBRID_SHADOW, default off),
+#: read lazily in the step: its adapter, the shared engine and the markout
+#: summary the engine reads. pmus_l5_payoff / pmus_fees are shipped above.
+COPY src/l5_btc5m_hybrid_shadow.py src/l5_btc5m_hybrid_shadow.py
+COPY src/l5_hybrid_shadow.py src/l5_hybrid_shadow.py
+COPY src/pmus_fill_markout.py src/pmus_fill_markout.py
 COPY src/pmus_ws_evidence_recorder.py src/pmus_ws_evidence_recorder.py
 CMD ["python3", "-u", "-m", "src.l5_btc5m_runner"]

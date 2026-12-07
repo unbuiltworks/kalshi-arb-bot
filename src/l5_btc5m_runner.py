@@ -3189,6 +3189,14 @@ class Session:
                     loss_room_usd=g.get("loss_room_usd"),
                     exposure_ceiling_usd=g.get("binding_exposure_usd"))
                 self.would_submit += len(rep.get("would_submit") or ())
+                #: HYBRID SHADOW record (only when L5_BTC5M_HYBRID_SHADOW is
+                #: set; otherwise the key is absent and nothing is logged).
+                if rep.get("hybrid_shadow") is not None:
+                    try:
+                        self._log("L5_BTC5M_HYBRID_SHADOW",
+                                  rep["hybrid_shadow"])
+                    except Exception:                   # noqa: BLE001
+                        pass                            # reporting only
                 try:
                     LC.ECON.observe_step(self.market, now - ws, rep,
                                          self.ex.inventory(self.market))
