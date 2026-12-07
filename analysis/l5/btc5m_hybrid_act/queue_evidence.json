@@ -1,0 +1,89 @@
+{
+ "source": "analysis/l5/calibration/data/btc5m_orders.jsonl.gz",
+ "unknown": [
+  "submit->ack latency (no separate submit/ack events for BTC5m)",
+  "cancel->cancel-ack latency",
+  "queue/depth ahead at acknowledgement",
+  "queue position at fill",
+  "priority lost per cancel/repost"
+ ],
+ "markouts_measured": "see analysis/l5/calibration/CALIBRATION.md s.3: 30 s mid drift after venue maker fills -0.0233 [-0.036,-0.012]/share (pooled), train 12-04 -0.0156, test 12-05 -0.0329",
+ "by_day": {
+  "2026-11-21": {
+   "orders": 422,
+   "windows": 12,
+   "orders_per_window_median": 40.5,
+   "states": {
+    "ORDER_STATE_FILLED": 154,
+    "ORDER_STATE_CANCELED": 105,
+    "ORDER_STATE_REJECTED": 163
+   },
+   "cancel_requested": 112,
+   "venue_fees_usd_actual": 0.0,
+   "life_s": {
+    "p50": 0.739,
+    "p90": 6.679,
+    "max": 30.153
+   },
+   "life_filled_s_p50": 1.422,
+   "life_canceled_s_p50": 0.002
+  },
+  "2026-12-03": {
+   "orders": 59,
+   "windows": 7,
+   "orders_per_window_median": 4,
+   "states": {
+    "ORDER_STATE_CANCELED": 19,
+    "ORDER_STATE_FILLED": 25,
+    "ORDER_STATE_REJECTED": 15
+   },
+   "cancel_requested": 20,
+   "venue_fees_usd_actual": 0.0,
+   "life_s": {
+    "p50": 1.179,
+    "p90": 15.469,
+    "max": 103.191
+   },
+   "life_filled_s_p50": 0.775,
+   "life_canceled_s_p50": 5.254
+  },
+  "2026-12-04": {
+   "orders": 1112,
+   "windows": 65,
+   "orders_per_window_median": 15,
+   "states": {
+    "ORDER_STATE_FILLED": 547,
+    "ORDER_STATE_CANCELED": 212,
+    "ORDER_STATE_REJECTED": 353
+   },
+   "cancel_requested": 236,
+   "venue_fees_usd_actual": 0.0,
+   "life_s": {
+    "p50": 0.529,
+    "p90": 6.971,
+    "max": 227.512
+   },
+   "life_filled_s_p50": 0.879,
+   "life_canceled_s_p50": 0.002
+  },
+  "2026-12-05": {
+   "orders": 1091,
+   "windows": 72,
+   "orders_per_window_median": 13.0,
+   "states": {
+    "ORDER_STATE_REJECTED": 310,
+    "ORDER_STATE_CANCELED": 245,
+    "ORDER_STATE_FILLED": 536
+   },
+   "cancel_requested": 254,
+   "venue_fees_usd_actual": 0.0,
+   "life_s": {
+    "p50": 0.615,
+    "p90": 10.457,
+    "max": 187.975
+   },
+   "life_filled_s_p50": 0.749,
+   "life_canceled_s_p50": 0.003
+  }
+ }
+}
