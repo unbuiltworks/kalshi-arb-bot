@@ -403,6 +403,59 @@ CANCEL_GRACE_S = 60.0
 #: a PASSED preflight, and never after the deadline.
 PREFLIGHT_BACKOFF_S = (3.0, 6.0, 12.0, 24.0)
 PREFLIGHT_UNTIL_S = 90.0
+#: OPT-IN, DEFAULT OFF: A TIGHTER BOUNDED RETRY EARLY IN THE WINDOW.
+#: Measured on 2026-12-06 (analysis/l5/btc5m/friday_candidate/EARLY_BOOK.md):
+#: a window whose first attempt failed `book_readable` at ~3.4 s was next
+#: tried at ~9.5, ~18.7, ~33.9, ~61.0 and ~88.2 s, so a book that became
+#: readable at 34 s was not seen until 58-61 s. Exactly "YES" replaces the
+#: waits with the schedule below (last value repeats), keeps the SAME 90 s
+#: deadline, bounds the number of attempts, and adds a fail-closed entry
+#: condition: a PASSED preflight only arms when the authenticated socket
+#: holds a two-sided book for THIS market with positive size on both sides
+#: no older than PREFLIGHT_FRESH_BOOK_MAX_AGE_S. Nothing here places,
+#: prices or pre-stages an order; unset is the Friday behaviour unchanged.
+PREFLIGHT_FAST_ENV = "L5_BTC5M_PREFLIGHT_FAST_RETRY"
+PREFLIGHT_FAST_BACKOFF_S = (1.0, 1.0, 2.0, 2.0, 3.0)
+PREFLIGHT_FAST_MAX_ATTEMPTS = 34
+PREFLIGHT_FRESH_BOOK_MAX_AGE_S = 3.0
+
+
+def preflight_fast_retry() -> bool:
+    """Exactly "YES" turns the tighter early retry on; anything else is off."""
+    return os.environ.get(PREFLIGHT_FAST_ENV) == "YES"
+
+
+def fresh_two_sided_depth(auth_book, market: str,
+                          max_age_s: float = PREFLIGHT_FRESH_BOOK_MAX_AGE_S
+                          ) -> Dict[str, Any]:
+    """READ-ONLY, never raises. ok only when the authenticated socket holds
+    a fresh two-sided book for `market` with positive size on both sides.
+    Every doubt (no socket, an error, a missing size) is a refusal."""
+    try:
+        if auth_book is None:
+            return {"ok": False, "reason": "NO_AUTH_BOOK"}
+        r = auth_book.readiness(market, max_age_s)
+        if not (r or {}).get("ok"):
+            return {"ok": False,
+                    "reason": str((r or {}).get("reason") or "NOT_READY")}
+        snap = auth_book.snapshot(market) or {}
+        sizes = {}
+        for k in ("bid_shares", "ask_shares"):
+            try:
+                sizes[k] = Decimal(str(snap.get(k)))
+            except Exception:                                  # noqa: BLE001
+                return {"ok": False, "reason": "DEPTH_UNKNOWN"}
+            if not sizes[k].is_finite() or sizes[k] <= 0:
+                return {"ok": False, "reason": "NO_DEPTH"}
+        return {"ok": True, "reason": None, "bid": str(snap.get("bid")),
+                "ask": str(snap.get("ask")),
+                "bid_shares": str(sizes["bid_shares"]),
+                "ask_shares": str(sizes["ask_shares"]),
+                "age_s": r.get("frame_age_s"), "max_age_s": max_age_s}
+    except BaseException as exc:                               # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+            raise
+        return {"ok": False, "reason": "ERROR_%s" % type(exc).__name__}
 SETTLE_WAIT_S = 1800.0
 SETTLE_POLL_S = 15.0
 #: the account-wide risk document must be at most this old
@@ -3041,17 +3094,30 @@ class Session:
             self.sleep(min(STEP_S, ws.timestamp() - self.clock()))
         attempts: List[Dict[str, Any]] = []
         deadline = ws.timestamp() + PREFLIGHT_UNTIL_S
+        fast = preflight_fast_retry()
+        backoff = PREFLIGHT_FAST_BACKOFF_S if fast else PREFLIGHT_BACKOFF_S
         while True:
             pf = self._preflight_once()
-            attempts.append({
+            att = {
                 "t_in_window_s": round(self.clock() - ws.timestamp(), 2),
                 "preflight": (pf or {}).get("preflight"),
                 "failed": self._failed_checks(pf),
-                "error": (pf or {}).get("error")})
+                "error": (pf or {}).get("error")}
+            if fast and att["preflight"] == "PASSED":
+                #: FAIL CLOSED: no entry without fresh two-sided depth
+                fb = fresh_two_sided_depth(vars(self.t).get("ws_book"),
+                                           self.market)
+                att["fresh_book"] = fb
+                if not fb.get("ok"):
+                    pf = dict(pf, preflight="FAILED")
+                    att["preflight"] = "FAILED"
+                    att["failed"] = ["fresh_two_sided_depth"]
+            attempts.append(att)
             if (pf or {}).get("preflight") == "PASSED":
                 break
-            wait = PREFLIGHT_BACKOFF_S[min(len(attempts) - 1,
-                                           len(PREFLIGHT_BACKOFF_S) - 1)]
+            if fast and len(attempts) >= PREFLIGHT_FAST_MAX_ATTEMPTS:
+                break
+            wait = backoff[min(len(attempts) - 1, len(backoff) - 1)]
             if self.clock() + wait > deadline:
                 break
             self.sleep(wait)
@@ -3907,6 +3973,9 @@ def main() -> int:            # pragma: no cover - the service entrypoint
                                     dt.datetime.now(dt.timezone.utc))
             _ca.update(valid_now=bool(_cv.get("ok")), why=_cv.get("why"))
         _os["ceiling_allowance"] = _ca
+        _os["preflight_fast_retry"] = preflight_fast_retry()
+        if _os["preflight_fast_retry"]:
+            _os["friday_identical"] = False
         emit("L5_BTC5M_OPTIN_STATE", _os)
     except BaseException as _exc:                              # noqa: BLE001
         if isinstance(_exc, (KeyboardInterrupt, SystemExit)):
