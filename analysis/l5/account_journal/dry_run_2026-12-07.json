@@ -555,6 +555,11 @@
     "after": null
    }
   },
+  "balance_based": {
+   "evaluated": false,
+   "authorizes_nothing": true,
+   "why": "FEED_NOT_COMPLETE"
+  },
   "reserve": {
    "unresolved_usd": "-11.1056",
    "items": 26,
@@ -687,7 +692,7 @@
    "full_pass_utc": null,
    "torn_tail_dropped": false
   },
-  "content_sha256": "5d4195fc09616519c3a71e8259d650523ee768ec25c89c7ba1fb993e87e9c501"
+  "content_sha256": "08c32b0728b3216792e9b06bcf09c5f9ab4bb505c3d37add01c3d81da7297713"
  },
  "cash_identity": {
   "since_anchor": {
@@ -1233,7 +1238,7 @@
    ],
    "sequence": 0,
    "age_s": 0.0,
-   "content_sha256": "5d4195fc09616519c3a71e8259d650523ee768ec25c89c7ba1fb993e87e9c501",
+   "content_sha256": "08c32b0728b3216792e9b06bcf09c5f9ab4bb505c3d37add01c3d81da7297713",
    "reported": {
     "lifetime_headroom_usd": "-5.5407",
     "conservative_lifetime_usd": "-90.5407",

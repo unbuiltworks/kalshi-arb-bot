@@ -1241,6 +1241,90 @@ def equity_room_net_of_flows(block: Any, flows: Mapping[str, Any], *,
     return mx + min(D(0), change), None
 
 
+def balance_based(*, state: Mapping[str, Any], flows: Mapping[str, Any],
+                  closing_cash: Any, order_holds: Any,
+                  open_markets: Iterable[str], feed_complete: bool,
+                  ledger_booked: Any, conservative: Any, ceiling: Any
+                  ) -> Dict[str, Any]:
+    """THE VENUE'S OWN BALANCE AS THE MEASURE (owner 2026-12-07). A REPORT
+    beside the conservative gate: it moves no anchor, replaces no ceiling,
+    credits no flow and authorizes nothing.
+
+        loss since anchor = (venue equity now - venue equity at the anchor)
+                            - verified net external capital (deposits -
+                              withdrawals) since the anchor
+
+    and then, each choice shown on its own line, with promotional bonuses,
+    transfers and incentive rows taken out in turn. Evaluated only when the
+    feed is complete, every cash row is classified and dated, and the
+    account holds no open position (cash plus order holds is then the
+    whole equity); otherwise it says why not and states no figure."""
+    out: Dict[str, Any] = {"evaluated": False, "authorizes_nothing": True}
+    anchor = state.get("cash_anchor")
+    opening = CBA._d(anchor.get("at_read_balance")) if isinstance(
+        anchor, Mapping) else None
+    since = VCA.parse_time(anchor.get("at_read_utc")) if isinstance(
+        anchor, Mapping) else None
+    cash, holds = CBA._d(closing_cash), CBA._d(order_holds)
+    why = ("NO_CASH_ANCHOR" if opening is None or since is None else
+           "FEED_NOT_COMPLETE" if not feed_complete else
+           "UNCLASSIFIED_CASH_ROWS" if flows["unreadable_keys"] else
+           "CLOSING_CASH_UNAVAILABLE" if cash is None or holds is None else
+           "OPEN_POSITIONS_NOT_VALUED" if list(open_markets) else None)
+    by: Dict[str, D] = {}
+    if why is None:
+        for r in flows["rows"]:
+            t = VCA.parse_time(r.get("time"))
+            if t is None:
+                why = "UNDATED_CASH_ROW"
+                break
+            if t >= since:
+                k = CLASS_OF.get(r["category"], UNKNOWN)
+                by[k] = by.get(k, D(0)) + r["usd"]
+    if why is not None:
+        return dict(out, why=why)
+    equity = cash + holds
+    change = equity - opening
+    ext = by.get(EXTERNAL_CAPITAL, D(0))
+    a_ = change - ext
+    b_ = a_ - by.get(PROMOTIONAL_BONUS, D(0))
+    c_ = b_ - by.get(INTERNAL_TRANSFER, D(0))
+    d_ = c_ - by.get(STRATEGY_INCENTIVE, D(0))
+    led, cons, ceil = (CBA._d(ledger_booked), CBA._d(conservative),
+                       CBA._d(ceiling))
+    return dict(
+        out, evaluated=True, why=None,
+        venue_equity_now_usd=str(equity), cash_usd=str(cash),
+        order_holds_usd=str(holds),
+        anchor_equity_usd=str(opening), anchor_utc=_iso(since),
+        equity_change_usd=str(change),
+        flows_since_anchor_by_class={k: str(v) for k, v in sorted(by.items())},
+        loss_since_anchor={
+            "A_net_of_external_capital_usd": str(a_),
+            "B_also_net_of_promotional_bonus_usd": str(b_),
+            "C_also_net_of_transfers_usd": str(c_),
+            "D_trading_only_also_net_of_incentive_rows_usd": str(d_)},
+        beside_the_gates={
+            "ledger_booked_usd": _s(led),
+            "conservative_usd": _s(cons),
+            "trading_only_minus_ledger_booked_usd": (
+                None if led is None else str(d_ - led)),
+            "trading_only_minus_conservative_usd": (
+                None if cons is None else str(d_ - cons)),
+            "ceiling_usd": _s(ceil),
+            "headroom_on_trading_only_usd": (
+                None if ceil is None else str(ceil + d_)),
+            "headroom_on_conservative_usd": (
+                None if None in (ceil, cons) else str(ceil + cons))},
+        labels=("the anchor is the ledger's own cash anchor, read and not "
+                "moved; that the account was flat at that instant is the "
+                "ledger's statement, not re-read here. A transfer is "
+                "taken out whole in C whether or not a paid reward "
+                "explains it. The gate lanes are held to is the "
+                "conservative figure; a difference in the account's "
+                "favour is information until it is verified and booked."))
+
+
 def parse_lane_shares(raw: Any) -> Any:
     """"a=0.5,b=0.5" -> {"a": D, "b": D}; None when unset; a string naming
     the fault when it cannot be used (shares must be >= 0 and sum <= 1)."""
@@ -1568,6 +1652,11 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
                        "incentives. Deposits, withdrawals, unexplained "
                        "transfers and promotional bonuses are in neither")},
         "proposals": {"equity_baseline_net_of_cash_flows": eq_proposal},
+        "balance_based": balance_based(
+            state=state, flows=flows, closing_cash=closing_cash,
+            order_holds=order_holds, open_markets=open_markets,
+            feed_complete=feed_complete, ledger_booked=realized,
+            conservative=cons_life, ceiling=ceil),
         "reserve": {
             "unresolved_usd": str(reserve), "items": len(ml["items"]),
             "by_reason": {k: {"n": v["n"], "usd": str(v["usd"])}

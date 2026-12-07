@@ -683,6 +683,83 @@ class TestLaneBudgets:
             "ACCOUNT_SNAPSHOT:NO_HEADROOM:DRAWDOWN"
 
 
+# ------------------------------------------- the venue balance as measure
+
+class TestBalanceBased:
+    ROWS = [("ACCOUNT_DEPOSIT", "100", "d0", "2026-10-15T22:41:47Z"),
+            ("REFERRAL_BONUS", "10", "b0", "2026-10-15T22:42:02Z"),
+            ("TRANSFER", "10", "t0", "2026-09-06T18:06:46Z"),
+            ("TRANSFER", "8.66", "t1", "2026-11-19T15:37:29Z"),
+            ("TRANSFER", "9.40", "t2", "2026-11-17T18:41:54Z"),
+            ("REFERRAL_BONUS", "10", "b1", "2026-11-25T02:19:04Z"),
+            ("TAKER_FEE_REBATE", "1.31", "r1", "2026-11-26T14:18:29Z")]
+
+    def run(self, store, tmp_path, **over):
+        """The audit of 2026-12-07 in miniature: anchor 338.3456, cash
+        293.4641, flat, 18.06 of transfers, 10 of bonus and a 1.31 rebate
+        after the anchor; deposits only before it."""
+        store.state["cash_anchor"] = {
+            "at_read_utc": "2026-11-16T00:11:52Z",
+            "at_read_balance": "338.3456"}
+        j = journal(tmp_path, [cash(k, a_, i, t=t)
+                               for k, a_, i, t in self.ROWS])
+        kw = dict(closing_cash="293.4641", order_holds="0")
+        kw.update(over)
+        return snap(store, j, **kw)
+
+    def test_the_figures_of_the_audit(self, store, tmp_path):
+        b = self.run(store, tmp_path)["balance_based"]
+        assert b["evaluated"] is True and b["authorizes_nothing"] is True
+        assert D(b["equity_change_usd"]) == D("-44.8815")
+        assert {k: D(v) for k, v in
+                b["flows_since_anchor_by_class"].items()} == {
+            AJ.INTERNAL_TRANSFER: D("18.06"), AJ.PROMOTIONAL_BONUS: D("10"),
+            AJ.STRATEGY_INCENTIVE: D("1.31")}
+        assert {k: D(v) for k, v in b["loss_since_anchor"].items()} == {
+            "A_net_of_external_capital_usd": D("-44.8815"),
+            "B_also_net_of_promotional_bonus_usd": D("-54.8815"),
+            "C_also_net_of_transfers_usd": D("-72.9415"),
+            "D_trading_only_also_net_of_incentive_rows_usd": D("-74.2515")}
+        assert D(b["beside_the_gates"]["headroom_on_trading_only_usd"]) \
+            == D("10.7485")
+
+    def test_it_changes_no_gate(self, store, tmp_path):
+        s = self.run(store, tmp_path)
+        b = s["balance_based"]["beside_the_gates"]
+        assert b["conservative_usd"] == s["conservative"]["lifetime_usd"]
+        assert b["headroom_on_conservative_usd"] == \
+            s["headroom"]["lifetime_usd"]
+        assert b["ceiling_usd"] == "85"
+        #: the lane-facing headroom is the conservative one, as before
+        v = verdict(s)
+        assert v.get("lifetime_headroom_usd", s["headroom"][
+            "lifetime_usd"]) == s["headroom"]["lifetime_usd"]
+        assert "balance" not in json.dumps(v)
+
+    def test_a_deposit_after_the_anchor_is_not_a_gain(self, store, tmp_path):
+        self.ROWS = self.ROWS + [("ACCOUNT_DEPOSIT", "50", "d9",
+                                  "2026-12-01T00:00:00Z")]
+        b = self.run(store, tmp_path, closing_cash="343.4641")[
+            "balance_based"]
+        assert D(b["loss_since_anchor"][
+            "A_net_of_external_capital_usd"]) == D("-44.8815")
+
+    @pytest.mark.parametrize("over, why", [
+        (dict(venue_positions={"m": {"UP": "1"}}),
+         "OPEN_POSITIONS_NOT_VALUED"),
+        (dict(closing_cash=None), "CLOSING_CASH_UNAVAILABLE"),
+    ])
+    def test_it_states_no_figure_it_cannot_measure(self, store, tmp_path,
+                                                   over, why):
+        b = self.run(store, tmp_path, **over)["balance_based"]
+        assert b == {"evaluated": False, "authorizes_nothing": True,
+                     "why": why}
+
+    def test_an_incomplete_feed_states_no_figure(self, store, tmp_path):
+        s = snap(store, journal(tmp_path, complete=False))
+        assert s["balance_based"]["why"] == "FEED_NOT_COMPLETE"
+
+
 # ------------------------------------------------- the correction dry run
 
 class TestCorrectionDiff:

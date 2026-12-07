@@ -6,12 +6,40 @@
   "rebases_on_record": 1
  },
  "as_of_utc": "2026-11-16T12:00:00+00:00",
+ "balance_based": {
+  "anchor_equity_usd": "100",
+  "anchor_utc": "2026-11-16T00:00:00+00:00",
+  "authorizes_nothing": true,
+  "beside_the_gates": {
+   "ceiling_usd": "85",
+   "conservative_usd": "-3.10",
+   "headroom_on_conservative_usd": "81.90",
+   "headroom_on_trading_only_usd": "84.24",
+   "ledger_booked_usd": "-2.00",
+   "trading_only_minus_conservative_usd": "2.34",
+   "trading_only_minus_ledger_booked_usd": "1.24"
+  },
+  "cash_usd": "99.24",
+  "equity_change_usd": "-0.76",
+  "evaluated": true,
+  "flows_since_anchor_by_class": {},
+  "labels": "the anchor is the ledger's own cash anchor, read and not moved; that the account was flat at that instant is the ledger's statement, not re-read here. A transfer is taken out whole in C whether or not a paid reward explains it. The gate lanes are held to is the conservative figure; a difference in the account's favour is information until it is verified and booked.",
+  "loss_since_anchor": {
+   "A_net_of_external_capital_usd": "-0.76",
+   "B_also_net_of_promotional_bonus_usd": "-0.76",
+   "C_also_net_of_transfers_usd": "-0.76",
+   "D_trading_only_also_net_of_incentive_rows_usd": "-0.76"
+  },
+  "order_holds_usd": "0",
+  "venue_equity_now_usd": "99.24",
+  "why": null
+ },
  "cash_flows_by_class": {},
  "conservative": {
   "lifetime_usd": "-3.10",
   "utc_day_usd": "-3.10"
  },
- "content_sha256": "d9d9cca9d76200f45eb78d1412c40c9b4d9f8e96bfbf5d5960d1b7f9dd0bf59d",
+ "content_sha256": "3fce04bbdfa20bd25f74681ca7b81c326daebe535143cd5e21fc01fe24c98231",
  "external_cash_flows": {},
  "freshness": {
   "cash_age_s": 5.0,
