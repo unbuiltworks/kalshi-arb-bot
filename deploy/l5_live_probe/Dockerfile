@@ -62,6 +62,7 @@ COPY src/l5_fidelity_report.py src/l5_fidelity_report.py
 # read-only: it carries the recorder's subscribe frames, its outbound frame
 # guard and its event fold, and no order path.
 COPY src/pmus_ws_evidence_recorder.py src/pmus_ws_evidence_recorder.py
+COPY src/md_capture.py src/md_capture.py
 COPY src/l5_live_book_feed.py src/l5_live_book_feed.py
 # observation: L5's public activity feed and window arithmetic
 COPY src/l5_authenticated_observation.py src/l5_authenticated_observation.py

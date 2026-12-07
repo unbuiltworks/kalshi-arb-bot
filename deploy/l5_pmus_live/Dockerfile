@@ -107,6 +107,7 @@ COPY src/pmus_sports_collector.py src/pmus_sports_collector.py
 COPY src/pmus_sports_l5_decision.py src/pmus_sports_l5_decision.py
 COPY src/pmus_status_report.py src/pmus_status_report.py
 COPY src/pmus_ws_evidence_recorder.py src/pmus_ws_evidence_recorder.py
+COPY src/md_capture.py src/md_capture.py
 COPY src/polymarket_l5/__init__.py src/polymarket_l5/__init__.py
 COPY src/polymarket_l5/action_model.py src/polymarket_l5/action_model.py
 COPY src/polymarket_l5/action_model_v2.py src/polymarket_l5/action_model_v2.py
