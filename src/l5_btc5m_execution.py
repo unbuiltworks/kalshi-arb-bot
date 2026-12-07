@@ -70,6 +70,7 @@ from decimal import ROUND_DOWN, Decimal, InvalidOperation
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from src import l5_btc5m_controller as C
+from src import l5_btc5m_maker_hybrid as MH
 from src import l5_live_authorization as AUTH
 from src import l5_origin as ORIGIN
 from src import l5_persistent_mode as PMODE
@@ -411,6 +412,8 @@ STRATEGY_BY_REASON = {
     #: the opt-in loss recovery (default off) is part of the straddle
     C.RECOVERY_REASON: "STRADDLE",
     "LATE_FAVORITE": "LATE_FAVORITE",
+    "MAKER_HYBRID_LEG": "MAKER_HYBRID",
+    "MAKER_HYBRID_COMPLETION": "MAKER_HYBRID",
 }
 UNATTRIBUTED = "UNKNOWN"
 
@@ -4267,7 +4270,19 @@ class Btc5mExecutor:
                 report["open_offset_arm"]["flat"] = all(
                     (_inv_now.get(s_) or {}).get("qty", 0) == 0
                     for s_ in C.SIDES)
-            decision = C.decide(
+            #: PURE POST-ONLY MAKER HYBRID (default OFF). Either/or with the
+            #: straddle in this one place: when it is on, the straddle's
+            #: `C.decide` is not called at all, so two controllers can never
+            #: both act. Its orders go through the same `_place` below.
+            if MH.enabled():
+                report["maker_hybrid"] = True
+                decision = MH.decide(
+                    book=book, t_in_window_s=t_in_window_s,
+                    inventory=_inv_now,
+                    resting=self._resting(market, now),
+                    params=_params, p_up=p_up)
+            else:
+              decision = C.decide(
                 book=book, t_in_window_s=t_in_window_s,
                 inventory=_inv_now,
                 resting=self._resting(market, now),

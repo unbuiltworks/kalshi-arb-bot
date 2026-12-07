@@ -1066,7 +1066,11 @@ class TestIsolationOfTheModule:
         # market or DEPLOYMENT, or for breaching the worst-case daily
         # loss once outstanding risk is counted.
         assert re.findall(r"^from src import (.+)$", src, re.M) == [
-            "l5_btc5m_controller as C", "l5_live_authorization as AUTH",
+            "l5_btc5m_controller as C",
+            # `l5_btc5m_maker_hybrid` is a pure decision function (stdlib and
+            # the controller only, default OFF); its orders go through `_place`.
+            "l5_btc5m_maker_hybrid as MH",
+            "l5_live_authorization as AUTH",
             "l5_origin as ORIGIN", "l5_persistent_mode as PMODE",
             "l5_shared_reservation as RESV",
             # `l5_btc5m_attribution` is arithmetic on fills already booked:
