@@ -59,6 +59,19 @@ from src import pmus_reward_adjusted as RWA  # noqa: E402  (default OFF)
 from src import pmus_reward_campaign as RC  # noqa: E402  (default OFF)
 from src import pmus_taker_shadow as TS  # noqa: E402  (default OFF, log only)
 from src import pmus_evidence_capture as EVC  # noqa: E402  (logging only)
+# WIN-WIN DECISION STEP (owner #251, 2026-12-07; DEFAULT OFF). With
+# PMUS_WINWIN_DECIDE=1 the RN1 targets and ladder levels that passed EVERY
+# existing gate go through src/l5_winwin_decide.py (full settlement payoff
+# vector of inventory + every outstanding / uncertain order, all-in cost,
+# conservative fair band, venue grid). It can only drop, shrink or LOWER the
+# price of an admitted bid, never add or widen; final_gate still runs at
+# place(). Completions pass unchanged unless PMUS_WINWIN_SELECTIVE_COMPLETION=1
+# (OFF until owner approval). Rewards never enter the decision EV.
+from src import l5_winwin_decide as WW  # noqa: E402  (default OFF, pure)
+WINWIN_DECIDE = os.getenv("PMUS_WINWIN_DECIDE", "0").strip() == "1"
+WINWIN_SELECTIVE_COMPLETION = os.getenv(
+    "PMUS_WINWIN_SELECTIVE_COMPLETION", "0").strip() == "1"
+WINWIN_REPRICE_TICKS = int(os.getenv("PMUS_WINWIN_REPRICE_TICKS", "2"))
 import sys as _sys  # noqa: E402
 _SELF = _sys.modules[__name__]
 
@@ -14147,6 +14160,92 @@ class Engine:
                 "risk_step_ticks": RN1.RISK_STEP_TICKS,
                 "incentive_ticks": inc["ticks"]}
 
+    def winwin_semantics(self, slug: str) -> str:
+        """Settlement semantics the Win-Win step may evaluate, or a reason
+        it may not (fails closed). A moneyline is YES/NO plus a void state
+        paying 0.5/0.5 (venue convention for a cancelled game: INFERRED,
+        not source-verified here). Grouped soccer markets (several markets
+        of one game jointly) and spread/total/prop lines (push semantics
+        not modelled) are unsupported."""
+        if self.rn1_soccer_ok(slug):
+            return "unsupported_multi_market_group"
+        if MH.is_non_moneyline(slug):
+            return "unsupported_line_market"
+        return "binary_void_half"
+
+    def winwin_decide(self, slug: str, mk: Dict[str, Any], spec: Mapping,
+                      tick: Any, want: Dict[str, Any], ladder: list,
+                      q: Dict[str, Any]) -> tuple:
+        """PMUS_WINWIN_DECIDE: narrow the admitted RN1 targets/ladder with
+        the shared Win-Win step. Any error drops every non-completion and
+        keeps completions unchanged (fail closed for new exposure)."""
+        cands = [dict(tg, side=sd, _ww=("want", sd))
+                 for sd, tg in want.items() if tg is not None]
+        cands += [dict(l_, _ww=("ladder", i_)) for i_, l_ in
+                  enumerate(ladder)]
+        if not cands:
+            return want, ladder
+        try:
+            fair = (getattr(self, "_rn1_fair", {}) or {}).get(slug) or {}
+            lo = hi = None
+            if fair.get("settled") and not (
+                    FAIR_QUARANTINE and self.fair_quarantine_block(slug)):
+                lo, hi = fair.get("lo"), fair.get("hi")
+            tgt = {(c_["side"], D(str(c_["px"]))) for c_ in cands}
+            outst = []
+            for o in (mk.get("orders") or {}).values():
+                if not o.get("open"):
+                    continue
+                rem = D(str(o["qty"])) - D(str(o.get("filled") or 0))
+                if (o["side"], D(str(o["px"]))) in tgt:
+                    continue        # the same bid, kept by reconcile
+                outst.append({"side": o["side"], "px": o["px"], "qty": rem})
+            for r in self.reserved_orders(slug):
+                outst.append({"side": r["side"], "px": r["px"],
+                              "qty": r["qty"], "uncertain": True})
+            mq = D(str(spec["min_qty"]))
+            res = WW.decide(
+                semantics=self.winwin_semantics(slug),
+                inventory={s_: (D(str(mk["pos"][s_])), D(str(mk["cost"][s_])))
+                           for s_ in ("YES", "NO")},
+                outstanding=outst, candidates=cands,
+                fair_yes_lo=lo, fair_yes_hi=hi, tick=tick, min_qty=mq,
+                qty_step=ONE if mq >= ONE else mq, px_min=RN1.PX_MIN,
+                maker_fee_rate=RN1.MAKER_FEE_RATE, credited_reward_usd=None,
+                cfg={"selective_completion": WINWIN_SELECTIVE_COMPLETION,
+                     "max_reprice_ticks": WINWIN_REPRICE_TICKS})
+        except Exception as exc:                          # noqa: BLE001
+            res = {"kept": [c_ for c_ in cands
+                            if c_.get("role") == "complete"],
+                   "decisions": [{"why": "winwin_error:%s"
+                                  % type(exc).__name__}]}
+        kept = {c_["_ww"]: c_ for c_ in res["kept"]}
+        new_want: Dict[str, Any] = {}
+        for sd, tg in want.items():
+            k_ = kept.get(("want", sd))
+            if tg is not None and k_ is None:
+                q["why_" + sd] = "winwin:" + next(
+                    (d_.get("why") for d_ in res["decisions"]
+                     if d_.get("side") == sd and d_.get("action") == "drop"),
+                    "dropped")
+            new_want[sd] = None if k_ is None else \
+                {kk: vv for kk, vv in k_.items() if kk not in ("_ww",)}
+            if new_want[sd] is not None and "side" not in tg:
+                new_want[sd].pop("side", None)
+        new_ladder = [{kk: vv for kk, vv in kept[("ladder", i_)].items()
+                       if kk != "_ww"} for i_ in range(len(ladder))
+                      if ("ladder", i_) in kept]
+        lk = json.dumps(res.get("decisions"), sort_keys=True, default=str)
+        if mk.get("_ww_logged") != lk:
+            mk["_ww_logged"] = lk
+            log("WINWIN_DECIDE", slug=slug, semantics=res.get("semantics"),
+                vector_now=res.get("vector_now"),
+                secured_floor=res.get("secured_floor"),
+                decisions=res.get("decisions"),
+                label="MODELED decision step over admitted bids; "
+                      "not a fill, not realized P&L")
+        return new_want, new_ladder
+
     def rn1_extend_cfg(self, slug: str) -> Dict[str, Any]:
         """Inputs to the marginal test for adding to an unpaired side."""
         if not RN1.EXTEND_EV or self.guard is None:
@@ -14818,6 +14917,9 @@ class Engine:
                         q["why_" + sd] = SC.deny_why(self, slug)
                 ladder = [l_ for l_ in ladder
                           if l_.get("role") == "complete"]
+        if WINWIN_DECIDE:
+            want, ladder = self.winwin_decide(slug, mk, spec, tick, want,
+                                              ladder, q)
         key = json.dumps({s: (None if t is None else
                               [str(t["px"]), str(t["qty"]), t["role"]])
                           for s, t in want.items()} |

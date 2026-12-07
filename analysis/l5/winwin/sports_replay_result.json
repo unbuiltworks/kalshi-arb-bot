@@ -1,0 +1,439 @@
+{
+ "default": {
+  "analysis/l5/sports/counterfactual_20261202/indcle_events_20261202.jsonl.gz": {
+   "stats": {
+    "states": 4,
+    "baseline_orders": 5,
+    "winwin_orders": 5,
+    "action:keep": 4,
+    "action:reprice": 1
+   },
+   "why": {
+    "conservative_ev_positive": 5
+   },
+   "examples": [
+    {
+     "t": "2026-12-02T01:29:20.184942+00:00",
+     "slug": "aec-nba-ind-cle-2026-12-01",
+     "pos": {
+      "YES": "0",
+      "NO": "0"
+     },
+     "fair": [
+      "0.4342104403972625732",
+      "0.4557895596027374268"
+     ],
+     "decisions": [
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.5500",
+       "qty_in": "1",
+       "ev_tried": [
+        [
+         "0.55",
+         "-0.00578955960273742680000"
+        ]
+       ],
+       "reward_term_usd": "0",
+       "reward_label": "credited-only, weight 0; NOT part of the decision EV",
+       "action": "reprice",
+       "why": "conservative_ev_positive",
+       "px": "0.54",
+       "qty": "1",
+       "ev_trading_usd": "0.00421044039726257320000",
+       "vector_after_full": [
+        "-0.5400",
+        "0.4600",
+        "-0.0400"
+       ],
+       "worst_floor_modeled": "-0.5400",
+       "scenarios_exhaustive": true,
+       "basis": "MODELED_EXECUTION",
+       "fair_used": "0.4557895596027374268"
+      }
+     ]
+    }
+   ]
+  },
+  "analysis/l5/sports/throughput/brain_counterfactual_20261130_tape.jsonl.gz": {
+   "stats": {
+    "states": 309,
+    "baseline_orders": 745,
+    "winwin_orders": 13,
+    "action:drop": 732,
+    "action:keep": 13
+   },
+   "why": {
+    "no_conservative_fair": 732,
+    "completion_passthrough": 13
+   },
+   "examples": [
+    {
+     "t": "2026-11-30T16:43:30.007617+00:00",
+     "slug": "aec-wta-darkho-jespon-2026-11-29",
+     "pos": {
+      "YES": "0",
+      "NO": "0"
+     },
+     "fair": [
+      null,
+      null
+     ],
+     "decisions": [
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.5800",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      },
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.5700",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      }
+     ]
+    },
+    {
+     "t": "2026-11-30T16:43:32.477771+00:00",
+     "slug": "aec-atp-azioua-svygul-2026-11-30",
+     "pos": {
+      "YES": "0",
+      "NO": "0"
+     },
+     "fair": [
+      null,
+      null
+     ],
+     "decisions": [
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.6600",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      },
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.6500",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      }
+     ]
+    },
+    {
+     "t": "2026-11-30T16:43:34.708989+00:00",
+     "slug": "aec-atp-adhgan-nichol-2026-11-30",
+     "pos": {
+      "YES": "0",
+      "NO": "0"
+     },
+     "fair": [
+      null,
+      null
+     ],
+     "decisions": [
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.2800",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      }
+     ]
+    },
+    {
+     "t": "2026-11-30T16:43:49.596042+00:00",
+     "slug": "aec-atp-adhgan-nichol-2026-11-30",
+     "pos": {
+      "YES": "0",
+      "NO": "0"
+     },
+     "fair": [
+      null,
+      null
+     ],
+     "decisions": [
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.2800",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      },
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.2700",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      }
+     ]
+    },
+    {
+     "t": "2026-11-30T16:44:13.128852+00:00",
+     "slug": "aec-atp-adhgan-nichol-2026-11-30",
+     "pos": {
+      "YES": "0",
+      "NO": "0"
+     },
+     "fair": [
+      null,
+      null
+     ],
+     "decisions": [
+      {
+       "side": "YES",
+       "role": "open",
+       "px_in": "0.6500",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      },
+      {
+       "side": "YES",
+       "role": "open",
+       "px_in": "0.6400",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "selective_completion_on": {
+  "analysis/l5/sports/counterfactual_20261202/indcle_events_20261202.jsonl.gz": {
+   "stats": {
+    "states": 4,
+    "baseline_orders": 5,
+    "winwin_orders": 5,
+    "action:keep": 4,
+    "action:reprice": 1
+   },
+   "why": {
+    "conservative_ev_positive": 5
+   },
+   "examples": [
+    {
+     "t": "2026-12-02T01:29:20.184942+00:00",
+     "slug": "aec-nba-ind-cle-2026-12-01",
+     "pos": {
+      "YES": "0",
+      "NO": "0"
+     },
+     "fair": [
+      "0.4342104403972625732",
+      "0.4557895596027374268"
+     ],
+     "decisions": [
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.5500",
+       "qty_in": "1",
+       "ev_tried": [
+        [
+         "0.55",
+         "-0.00578955960273742680000"
+        ]
+       ],
+       "reward_term_usd": "0",
+       "reward_label": "credited-only, weight 0; NOT part of the decision EV",
+       "action": "reprice",
+       "why": "conservative_ev_positive",
+       "px": "0.54",
+       "qty": "1",
+       "ev_trading_usd": "0.00421044039726257320000",
+       "vector_after_full": [
+        "-0.5400",
+        "0.4600",
+        "-0.0400"
+       ],
+       "worst_floor_modeled": "-0.5400",
+       "scenarios_exhaustive": true,
+       "basis": "MODELED_EXECUTION",
+       "fair_used": "0.4557895596027374268"
+      }
+     ]
+    }
+   ]
+  },
+  "analysis/l5/sports/throughput/brain_counterfactual_20261130_tape.jsonl.gz": {
+   "stats": {
+    "states": 309,
+    "baseline_orders": 745,
+    "winwin_orders": 13,
+    "action:drop": 732,
+    "action:keep": 13
+   },
+   "why": {
+    "no_conservative_fair": 732,
+    "completion_floor_max": 13
+   },
+   "examples": [
+    {
+     "t": "2026-11-30T16:43:30.007617+00:00",
+     "slug": "aec-wta-darkho-jespon-2026-11-29",
+     "pos": {
+      "YES": "0",
+      "NO": "0"
+     },
+     "fair": [
+      null,
+      null
+     ],
+     "decisions": [
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.5800",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      },
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.5700",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      }
+     ]
+    },
+    {
+     "t": "2026-11-30T16:43:32.477771+00:00",
+     "slug": "aec-atp-azioua-svygul-2026-11-30",
+     "pos": {
+      "YES": "0",
+      "NO": "0"
+     },
+     "fair": [
+      null,
+      null
+     ],
+     "decisions": [
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.6600",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      },
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.6500",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      }
+     ]
+    },
+    {
+     "t": "2026-11-30T16:43:34.708989+00:00",
+     "slug": "aec-atp-adhgan-nichol-2026-11-30",
+     "pos": {
+      "YES": "0",
+      "NO": "0"
+     },
+     "fair": [
+      null,
+      null
+     ],
+     "decisions": [
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.2800",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      }
+     ]
+    },
+    {
+     "t": "2026-11-30T16:43:49.596042+00:00",
+     "slug": "aec-atp-adhgan-nichol-2026-11-30",
+     "pos": {
+      "YES": "0",
+      "NO": "0"
+     },
+     "fair": [
+      null,
+      null
+     ],
+     "decisions": [
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.2800",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      },
+      {
+       "side": "NO",
+       "role": "open",
+       "px_in": "0.2700",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      }
+     ]
+    },
+    {
+     "t": "2026-11-30T16:44:13.128852+00:00",
+     "slug": "aec-atp-adhgan-nichol-2026-11-30",
+     "pos": {
+      "YES": "0",
+      "NO": "0"
+     },
+     "fair": [
+      null,
+      null
+     ],
+     "decisions": [
+      {
+       "side": "YES",
+       "role": "open",
+       "px_in": "0.6500",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      },
+      {
+       "side": "YES",
+       "role": "open",
+       "px_in": "0.6400",
+       "qty_in": "2",
+       "action": "drop",
+       "why": "no_conservative_fair"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "limitations": [
+  "replay has NOT shown parity with live execution",
+  "outstanding orders only where the record lists them; reservations not recorded",
+  "brain tape carries no fair band -> every add fails closed (no_conservative_fair)",
+  "role of ladder levels inferred from inventory",
+  "decision differences only: no fill model, no P&L, no profit claim"
+ ]
+}
