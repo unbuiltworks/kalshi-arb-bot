@@ -201,3 +201,40 @@ def test_both_paths_share_one_batching_implementation():
     src = inspect.getsource(cont)
     assert src.count("def settle_batch(") == 1
     assert src.count("settle_batch(") >= 3, "both callers must use it"
+
+
+def test_shared_walk_keeps_the_24_market_shutdown_batch(state, monkeypatch):
+    """With the one shared walk available the owner's 24-per-cycle drain
+    (634b76d95) stands; the walk is read once for the whole batch."""
+    _ledger(state, [f"m{i}" for i in range(38)])
+    monkeypatch.setattr(cont.base.q1, "has_credentials", lambda: True)
+    from src import pmus_settlement_auditor as A
+    walks = []
+    monkeypatch.setattr(A, "activity_pages",
+                        lambda t, **k: walks.append(1) or {"rows": []})
+    calls = []
+    monkeypatch.setattr(cont, "settle_held",
+                        lambda t, s, **k: calls.append(s) or
+                        {"status": "PENDING_SETTLEMENT", "settled": False})
+    out = cont.shutdown_settle_pass(t=object())
+    assert len(calls) == cont.SHUTDOWN_SETTLE_BATCH == 24
+    assert walks == [1] and "batch_reduced" not in out
+    assert cont.load_settle_cursor() == 24
+
+
+def test_failed_shared_walk_bounds_per_market_walks(state, monkeypatch):
+    """No shared walk: each market would walk the account feed itself, so
+    the batch falls back to SETTLE_AUDIT_BATCH and the cursor moves by it."""
+    _ledger(state, [f"m{i}" for i in range(38)])
+    monkeypatch.setattr(cont.base.q1, "has_credentials", lambda: True)
+    from src import pmus_settlement_auditor as A
+    monkeypatch.setattr(A, "activity_pages", lambda t, **k: (_ for _ in ())
+                        .throw(TimeoutError("walk")))
+    calls = []
+    monkeypatch.setattr(cont, "settle_held",
+                        lambda t, s, **k: calls.append(s) or
+                        {"status": "PENDING_SETTLEMENT", "settled": False})
+    out = cont.shutdown_settle_pass(t=object())
+    assert len(calls) == cont.SETTLE_AUDIT_BATCH
+    assert out["batch_reduced"].startswith("shared_walk_unavailable")
+    assert cont.load_settle_cursor() == cont.SETTLE_AUDIT_BATCH

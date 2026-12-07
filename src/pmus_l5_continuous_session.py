@@ -1978,6 +1978,23 @@ def shutdown_settle_pass(t=None) -> dict:
         out["shared_walk"] = {
             "used": False, "error": f"{type(exc).__name__}: {str(exc)[:120]}",
             "labels": "fell back to one walk per market, as before"}
+    # REQUEST BOUND OF THE 24-MARKET SHUTDOWN BATCH (634b76d95). 24 per
+    # cycle is affordable only because ONE shared walk serves the batch
+    # (one bounded activity walk + one public read per market). Without it
+    # every market walks the account feed itself: 24 x ACTIVITY_MAX_PAGES
+    # (25) = 600 signed pages per cycle, 4.8x the pre-change worst case and
+    # the shape of the 2026-10-13/14 429 storm (573 x 429 at 5 per cycle).
+    # So the fallback audits SETTLE_AUDIT_BATCH markets, exactly the cost
+    # the per-market path had before the batch was raised; the cursor
+    # moves by what was audited, so coverage stays round-robin.
+    if shared_walk is None and len(batch) > SETTLE_AUDIT_BATCH:
+        batch, next_cursor = settle_batch(list(pending), cursor,
+                                          SETTLE_AUDIT_BATCH)
+        save_settle_cursor(next_cursor)
+        out["batch"] = list(batch)
+        out["next_cursor"] = next_cursor
+        out["batch_reduced"] = ("shared_walk_unavailable: per-market walks "
+                                "bounded at SETTLE_AUDIT_BATCH")
     for slug in batch:
         t0 = time.time()
         try:

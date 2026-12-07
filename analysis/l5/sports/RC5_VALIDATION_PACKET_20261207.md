@@ -23,8 +23,17 @@ refill is observed. Start it when at least 20 sports markets are live or
 within 6 h of start (for example 23:30Z, the NBA/NHL evening and ATP
 Challenger sessions).
 
-Exit criteria (all, else rollback):
-- at least 60 `L5_REWARD_FUNNEL` records; subscribed >= 16 in at least 90% of them;
+Exit criteria (all, else rollback). Updated 7 Dec for the approved 16-market cap
+(RC5 34c98d376 is deployed disarmed by owner approval):
+- at least 60 `L5_REWARD_FUNNEL` records; **subscribed >= 14 of the 16-seat
+  cap (`PMUS_RC4_WS_CAP=16`) in at least 90% of them**. Why 14 and not 16:
+  `subscribed` counts only markets with a paying programme that are in the
+  socket's want set. A seat whose market closes is freed and refilled on the
+  next drain pass, and the hysteresis (`PMUS_WS_MIN_HOLD_CYCLES=3`) can hold
+  a seat on a market that lost its programme for up to 3 passes. Two seats
+  in transition is the allowance. A record below 14 more than 10% of the
+  time means the ranked universe is thinner than 16 (report it) or a
+  subscription defect;
 - `depth_complete / subscribed` >= 0.8 for the fresh allocation (section 3);
 - tick known on >= 90% of evaluated markets (`reward_projection_unavailable:
   missing_venue_tick` <= 10%);
