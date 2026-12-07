@@ -196,6 +196,9 @@ def test_hold_verdict():
     assert v["suppress"] and v["engine_alternative"] == "MAKER_COMPLETE"
     # taker engine order with no TAKER_COMPLETE alternative: not suppressed
     assert not A.hold_verdict(rec, post_only=False)["suppress"]
+    rec["hold_kind"] = "missing_input"          # not economic: keep
+    assert not A.hold_verdict(rec, True)["suppress"]
+    rec["hold_kind"] = "economic_or_risk"
     rec["alternatives"][0]["score"] = D(1)                 # tie: keep
     assert not A.hold_verdict(rec, True)["suppress"]
 
@@ -445,12 +448,12 @@ def test_every_act_call_is_guarded_by_the_scope_flag():
 
 
 def test_diff_vs_shadow_rc2_only_adds_flag_guarded_code():
-    """Against the shadow RC2 (da1d7dfdb) the engine file only ADDS lines:
+    """Against the shadow RC2 (c2f19f1c8) the engine file only ADDS lines:
     no existing line removed or changed."""
     root = Path(M.__file__).resolve().parents[1]
     try:
         base = subprocess.run(
-            ["git", "show", "da1d7dfdb:src/pmus_sports_two_sided.py"],
+            ["git", "show", "c2f19f1c8:src/pmus_sports_two_sided.py"],
             cwd=root, capture_output=True, text=True, check=True).stdout
     except Exception:                                     # noqa: BLE001
         pytest.skip("git history unavailable")

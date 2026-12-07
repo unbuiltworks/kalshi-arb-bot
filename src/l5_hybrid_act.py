@@ -124,8 +124,12 @@ def hold_verdict(rec: Mapping[str, Any], post_only: bool) -> Dict[str, Any]:
     alt_name = "MAKER_COMPLETE" if post_only else "TAKER_COMPLETE"
     h, e = _alt(rec, "HOLD"), _alt(rec, alt_name)
     hs, es = _score(h), _score(e)
+    # a HOLD caused by a missing input is not an economic verdict: it
+    # never suppresses the engine (missing data fails toward the engine)
     sup = (rec.get("chosen") == "HOLD" and hs is not None and
-           es is not None and hs > es)
+           es is not None and hs > es and
+           rec.get("hold_kind") != "missing_input" and
+           not rec.get("missing_inputs_market"))
     return {"suppress": bool(sup), "engine_alternative": alt_name,
             "hold_score": hs, "engine_alt_score": es,
             "chosen": rec.get("chosen")}
