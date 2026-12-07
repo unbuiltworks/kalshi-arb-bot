@@ -4399,6 +4399,52 @@ RC5_PUBLIC_BURST = max(0.0, float(os.getenv("PMUS_RC5_PUBLIC_BURST", "0")
 RC5_SPEC_TTL_S = float(os.getenv("PMUS_RC5_SPEC_TTL_S", "300") or 300)
 RC5_SPEC_STALE_MAX_S = 900.0
 RC5_POOL_REPORT = _rc4_flag("PMUS_RC5_POOL_REPORT")
+#: RC5.3  PMUS_RC5_BUDGET_V2 (default OFF; needs PMUS_RC5_PUBLIC_RPS > 0;
+#: with it off the RC5.2 bucket above is unchanged). Read pacing and
+#: reporting only -- never an order, a risk limit or a gate. LIVE
+#: 2026-12-07 the RC5.2 bucket classed every selected (not done) market as
+#: never-deferred, flat or not, and debited those reads: ~2.6 req/s of
+#: gateway BBO polls for flat markets with no socket book held the bucket
+#: at its negative floor and the deferrable spec reads starved (`no_spec`).
+#: V2 (src/pmus_request_budget.py, PublicBudget):
+#:  * never deferred = a market with a POSITION or an OPEN ORDER, plus the
+#:    direct background reads (events, incentives, history, the
+#:    qualifier's book, settlement / audit); all counted;
+#:  * every other bbo / book / spec read is sent only while the trailing
+#:    60 s holds fewer than rps x 60 reads of any class;
+#:  * gateway BBO polls of flat markets are paced per market
+#:    (max(PMUS_RC5_FALLBACK_MIN_S, n_markets / available_rps));
+#:  * PMUS_RC5_SPEC_SHARE of the budget is reserved for spec reads of
+#:    priced markets; a priced market's last-known spec is served (age
+#:    reported) up to PMUS_RC5_SPEC_STALE_MAX_S, and read regardless when
+#:    there is none -- throttling never yields "no spec" for it; a
+#:    selected (in the book) market's spec is re-read every 60 s as
+#:    before, and expired depth is never served (gate sees "unknown");
+#:  * the paper / study threads (PMUS_TWO_SIDED_XV_PAPER polls one /bbo
+#:    every 0.35 s = ~2.6 req/s through Venue.gget, on no socket and no
+#:    deferral point; the combo study's leg reads) read through
+#:    Venue.gget_study: at most PMUS_RC5_STUDY_SHARE of the budget, the
+#:    thread waits up to PMUS_RC5_STUDY_WAIT_S and then gets "no data";
+#:    a held market's read is never held back;
+#:  * heartbeat gateway_requests.rc5_public: rolling 60 s rps by route /
+#:    class, deferred by route / class / reason, held reads, spec cache
+#:    ages, fallback polls per market per minute.
+RC5_BUDGET_V2 = _rc4_flag("PMUS_RC5_BUDGET_V2")
+RC5_SPEC_SHARE = float(os.getenv("PMUS_RC5_SPEC_SHARE", "0.15") or 0.15)
+RC5_SEAT_SHARE = float(os.getenv("PMUS_RC5_SEAT_SHARE", "0.5") or 0.5)
+RC5_DISC_SHARE = float(os.getenv("PMUS_RC5_DISCOVERY_SHARE", "0.15")
+                       or 0.15)
+RC5_DISC_FLOOR = float(os.getenv("PMUS_RC5_DISCOVERY_FLOOR", "0.05")
+                       or 0.05)
+RC5_STUDY_SHARE = float(os.getenv("PMUS_RC5_STUDY_SHARE", "0.2") or 0.2)
+RC5_STUDY_WAIT_S = float(os.getenv("PMUS_RC5_STUDY_WAIT_S", "2") or 2)
+RC5_FALLBACK_MIN_S = float(os.getenv("PMUS_RC5_FALLBACK_MIN_S", "5") or 5)
+RC5_FALLBACK_MAX_S = float(os.getenv("PMUS_RC5_FALLBACK_MAX_S", "120")
+                           or 120)
+RC5_V2_SPEC_STALE_MAX_S = float(os.getenv("PMUS_RC5_SPEC_STALE_MAX_S",
+                                          "900") or 900)
+_RC5_SLUG_RX = re.compile(
+    r"^/v1/(?:markets/([^/?]+)/(bbo|book)|market/slug/([^/?]+))(?:\?.*)?$")
 
 
 def _rc5_rw() -> Any:
@@ -4947,7 +4993,10 @@ class Venue:
         the heartbeat (`gateway_requests`); the count decides nothing."""
         self._gw_note("by_route", path)
         if RC5_PUBLIC_RPS > 0:
-            Venue._rc5_debit(self)
+            if RC5_BUDGET_V2:
+                Venue._rc5v2_note(self, path)
+            else:
+                Venue._rc5_debit(self)
         # PMUS_REQ_SCHED_IP_RPS: a public read leaves from the same source
         # IP as the signed ones; the scheduler counts it (never blocks it)
         _bg = getattr(getattr(self, "t", None), "budget", None)
@@ -4980,7 +5029,10 @@ class Venue:
         HTTP timeout. The caller rate-limits and backs off."""
         self._gw_note("by_route", path)
         if RC5_PUBLIC_RPS > 0:
-            Venue._rc5_debit(self)
+            if RC5_BUDGET_V2:
+                Venue._rc5v2_note(self, path)
+            else:
+                Venue._rc5_debit(self)
         try:
             r_ = self.gw.http_get_json(path, timeout=timeout)
         except Exception as exc:                          # noqa: BLE001
@@ -5026,6 +5078,114 @@ class Venue:
         except Exception:                                 # noqa: BLE001
             pass
 
+    # ---- PMUS_RC5_BUDGET_V2 (pmus_request_budget.PublicBudget): read
+    # pacing only
+    def _rc5v2_budget(self) -> Any:
+        b = self.__dict__.get("_rc5_v2")
+        if b is None:
+            from src import pmus_request_budget as BV
+            b = self.__dict__.setdefault("_rc5_v2", BV.PublicBudget(
+                RC5_PUBLIC_RPS, RC5_PUBLIC_BURST,
+                window_s=PUBLIC_RPS_WINDOW_S, spec_share=RC5_SPEC_SHARE,
+                seat_share=RC5_SEAT_SHARE, disc_share=RC5_DISC_SHARE,
+                disc_floor=RC5_DISC_FLOOR, study_share=RC5_STUDY_SHARE,
+                base_s=RC5_FALLBACK_MIN_S, max_s=RC5_FALLBACK_MAX_S,
+                clock=lambda: time.monotonic()))
+        return b
+
+    def _rc5v2_tls(self) -> Any:
+        t = self.__dict__.get("_rc5_v2_tls")
+        if t is None:
+            t = self.__dict__.setdefault("_rc5_v2_tls", threading.local())
+        return t
+
+    def _rc5v2_cls(self, slug: str) -> str:
+        """held / selected / seat / priced / discovery from the engine;
+        no engine classifier = "unclassified", any doubt = "held": both
+        are never deferred. "selected" (in the book, flat, nothing
+        resting) is paced as a seat, but its spec keeps the 60 s rule and
+        its depth is never served from an expired memory."""
+        fn = self.__dict__.get("_rc5_classify_v2")
+        if fn is None:
+            return "unclassified"
+        try:
+            c = fn(slug)
+            return c if c in ("held", "selected", "seat", "priced",
+                              "discovery") else "held"
+        except Exception:                                 # noqa: BLE001
+            return "held"
+
+    def _rc5v2_note(self, path: str) -> None:
+        """Every public read that is SENT is counted once. A read that
+        _rc5v2_admit already recorded is skipped; any other one is a
+        direct read with no deferral point: "held" when it names a held
+        market, else "background"."""
+        try:
+            tls = Venue._rc5v2_tls(self)
+            pre = getattr(tls, "counted", None)
+            tls.counted = None
+            from src import pmus_request_budget as RB
+            m = _RC5_SLUG_RX.match(str(path))
+            if pre is not None and pre == (
+                    ((m.group(1) or m.group(3), m.group(2) or "spec")
+                     if m else ("", "other"))):
+                return
+            cls, kind, slug = "background", "other", None
+            if m:
+                slug = m.group(1) or m.group(3)
+                kind = m.group(2) or "spec"
+                c = Venue._rc5v2_cls(self, slug)
+                cls = c if c in ("held", "unclassified") else "background"
+            Venue._rc5v2_budget(self).note_sent(
+                RB.route_family("GET", path), cls, kind, slug)
+        except Exception:                                 # noqa: BLE001
+            pass
+
+    def _rc5v2_admit(self, route: str, slug: str, kind: str,
+                     fallback: bool = False, force: bool = False,
+                     cls: Optional[str] = None) -> bool:
+        """May this bbo / book / spec read be sent now? Held and
+        unclassified markets: always. Fails open."""
+        try:
+            c = cls or Venue._rc5v2_cls(self, slug)
+            ok = Venue._rc5v2_budget(self).admit(
+                route, "seat" if c == "selected" else c, kind, slug,
+                fallback=fallback, force=force)
+            if ok:
+                Venue._rc5v2_tls(self).counted = (slug, kind)
+            return ok
+        except Exception:                                 # noqa: BLE001
+            return True
+
+    def gget_study(self, path: str) -> Any:
+        """Venue.gget for the PAPER / STUDY threads (never the engine's
+        loop). PMUS_RC5_BUDGET_V2 off: exactly gget. On: a read that
+        names a held market is sent at once; any other waits (on the
+        caller's own thread, up to PMUS_RC5_STUDY_WAIT_S) for the study
+        share of the public budget and returns {} -- "no data", which
+        every study caller already handles -- when it gets none."""
+        if not (RC5_BUDGET_V2 and RC5_PUBLIC_RPS > 0):
+            return self.gget(path)
+        try:
+            from src import pmus_request_budget as RB
+            m = _RC5_SLUG_RX.match(str(path))
+            slug = (m.group(1) or m.group(3)) if m else None
+            kind = (m.group(2) or "spec") if m else "other"
+            c = Venue._rc5v2_cls(self, slug) if slug else "study"
+            if c not in ("held", "unclassified"):
+                bud = Venue._rc5v2_budget(self)
+                route = RB.route_family("GET", path)
+                end = time.monotonic() + max(0.0, RC5_STUDY_WAIT_S)
+                while not bud.admit(route, "study", kind, slug):
+                    if time.monotonic() >= end:
+                        return {}
+                    time.sleep(0.25)
+                Venue._rc5v2_tls(self).counted = (slug, kind) if slug \
+                    else ("", "other")
+        except Exception:                                 # noqa: BLE001
+            pass
+        return self.gget(path)
+
     def _rc5_class(self, slug: str) -> int:
         """0 = never deferred (the book tracks the market, or no engine
         classifier is installed), 1 = seated with a fair tier >= 1,
@@ -5063,6 +5223,8 @@ class Venue:
             return True
 
     def rc5_report(self) -> Dict[str, Any]:
+        if RC5_BUDGET_V2:
+            return Venue._rc5v2_budget(self).report()
         st = self._rc5_bucket()
         with st["lock"]:
             Venue._rc5_refill(st)
@@ -5233,8 +5395,10 @@ class Venue:
             hit = self.ws.fresh_bbo(slug)
             if hit is not None:
                 return hit
-        if RC5_PUBLIC_RPS > 0 and not self.rc5_admit(
-                "GET /v1/markets/:slug/bbo", slug):
+        if RC5_PUBLIC_RPS > 0 and not (
+                self._rc5v2_admit("GET /v1/markets/:slug/bbo", slug, "bbo",
+                                  fallback=True) if RC5_BUDGET_V2 else
+                self.rc5_admit("GET /v1/markets/:slug/bbo", slug)):
             return None                # deferred: same as "no book now"
         md = (self.gget(f"/v1/markets/{slug}/bbo") or {}).get("marketData") or {}
         if md.get("sharesTraded") is not None:
@@ -5253,7 +5417,13 @@ class Venue:
         hit = cache.get(slug)
         if hit and time.monotonic() - hit[0] < DEPTH_TTL_S:
             return hit[1]
-        if RC5_PUBLIC_RPS > 0 and not self.rc5_admit(
+        if RC5_PUBLIC_RPS > 0 and RC5_BUDGET_V2:
+            if not self._rc5v2_admit("GET /v1/markets/:slug/book", slug,
+                                     "book"):
+                # deferred; not cached. Depth past DEPTH_TTL_S is never
+                # served: the minimum-liquidity gate sees "unknown"
+                return None
+        elif RC5_PUBLIC_RPS > 0 and not self.rc5_admit(
                 "GET /v1/markets/:slug/book", slug):
             return hit[1] if hit else None    # deferred; not cached
         out = None
@@ -5284,6 +5454,8 @@ class Venue:
         hit = self._spec.get(slug)
         if hit and time.monotonic() - hit[0] < 60:
             return hit[1]
+        if RC5_PUBLIC_RPS > 0 and RC5_BUDGET_V2:
+            return self._rc5v2_spec(slug, hit)
         if RC5_PUBLIC_RPS > 0 and self._rc5_class(slug) > 0:
             # a market the book does not track: the spec (tick, minimum
             # quantity) is served from memory instead of re-read
@@ -5296,6 +5468,44 @@ class Venue:
                     self._rc5_bucket()["spec_cache_served"] += 1
                     return hit[1]
                 return None            # deferred; not cached
+        out = self._spec_fetch(slug)
+        self._spec[slug] = (time.monotonic(), out)
+        return out
+
+    def _rc5v2_spec(self, slug: str, hit: Any) -> Optional[Dict[str, Any]]:
+        """PMUS_RC5_BUDGET_V2 spec read (the 60 s memory was already
+        missed). Held / unclassified: re-read, as before. Otherwise the
+        spec (tick, minimum quantity) is served from memory for
+        PMUS_RC5_SPEC_TTL_S; past that it is re-read when the budget
+        allows, else the last-known one is served up to
+        PMUS_RC5_SPEC_STALE_MAX_S (age reported). A seat / priced market
+        with no usable last-known spec is read regardless (counted):
+        throttling never turns it into "no spec". Discovery: None."""
+        route = "GET /v1/market/slug/:slug"
+        cls = self._rc5v2_cls(slug)
+        if cls == "selected":
+            # in the book: the 60 s rule stands (the spec prices its
+            # opening order); budgeted when possible, read regardless
+            if not self._rc5v2_admit(route, slug, "spec", cls=cls):
+                self._rc5v2_budget().note_spec_forced()
+                self._rc5v2_admit(route, slug, "spec", force=True, cls=cls)
+        elif cls not in ("held", "unclassified"):
+            bud = self._rc5v2_budget()
+            age = time.monotonic() - hit[0] if hit else None
+            if hit and age < max(60.0, RC5_SPEC_TTL_S):
+                bud.note_spec_cache(age)
+                return hit[1]
+            if not self._rc5v2_admit(route, slug, "spec", cls=cls):
+                usable = bool(hit) and age < RC5_V2_SPEC_STALE_MAX_S
+                if usable and (hit[1] is not None or cls == "discovery"):
+                    bud.note_spec_cache(age, stale=True)
+                    return hit[1]
+                if cls == "discovery":
+                    return None            # deferred; not cached
+                bud.note_spec_forced()
+                self._rc5v2_admit(route, slug, "spec", force=True, cls=cls)
+        else:
+            self._rc5v2_admit(route, slug, "spec", cls=cls)
         out = self._spec_fetch(slug)
         self._spec[slug] = (time.monotonic(), out)
         return out
@@ -5620,6 +5830,9 @@ class Engine:
         if RC5_PUBLIC_RPS > 0:
             try:
                 venue.__dict__["_rc5_classify"] = self.rc5_read_class
+                if RC5_BUDGET_V2:
+                    venue.__dict__["_rc5_classify_v2"] = \
+                        self.rc5_read_class_v2
             except Exception:                             # noqa: BLE001
                 pass
         if self.ws is not None:
@@ -20690,6 +20903,31 @@ class Engine:
         except Exception:                                 # noqa: BLE001
             return 0
 
+    def rc5_read_class_v2(self, slug: str) -> str:
+        """PMUS_RC5_BUDGET_V2 read class (pacing of PUBLIC reads only):
+        "held" = any position or any open order on the market (done or
+        not) -- never deferred; "selected" = in the book, not done, flat
+        with nothing resting (paced as a seat; spec stays on the 60 s
+        rule); "seat" = a seated market with a fair tier >= 1;
+        "priced" = in scope with a fair tier >= 1, not seated;
+        "discovery" = the rest. Any doubt = "held"."""
+        try:
+            mk = (self.b.d.get("markets") or {}).get(slug)
+            if mk is not None:
+                pos = mk.get("pos") or {}
+                if any(D(str(pos.get(k) or "0")) != 0 for k in pos) or any(
+                        o.get("open") for o in (mk.get("orders")
+                                                or {}).values()):
+                    return "held"
+                if not mk.get("done"):
+                    return "selected"
+            if slug in (self.__dict__.get("_rc5_prio") or ()):
+                return "seat"
+            return "priced" if Engine.rc5_primary(self, slug) \
+                else "discovery"
+        except Exception:                                 # noqa: BLE001
+            return "held"
+
     def _rc5_seats(self, ranked: "list", prev: Dict[str, int], cyc: int,
                    hold: int, room: int) -> "list":
         """PMUS_RC5_SEAT_POLICY: primary (in scope, fair tier >= 1)
@@ -25787,7 +26025,8 @@ def start_combo_study(venue: "Venue") -> Optional[Any]:
 
         def signed_get(path: str) -> Any:
             return venue.q1.base._get_with_retry(venue.t, path)
-        cs = CS.ComboStudy(signed_get, venue.gget, log,
+        cs = CS.ComboStudy(signed_get, getattr(venue, "gget_study",
+                                               venue.gget), log,
                            state_dir=STATE_DIR / "combo_study")
         cs.start()
         log("combo_study_enabled", label="READ-ONLY: nothing quoted")
@@ -25866,7 +26105,8 @@ def start_xv_paper(venue: "Venue") -> Optional[Any]:
             # read-only GETs, no key, no account (src/pmus_sports_kalshi.py)
             from src import pmus_sports_kalshi as KS
             kalshi = KS.KalshiFair()
-        xv = XV.XvPaper(targets, venue.gget, XV.gamma_get, log,
+        xv = XV.XvPaper(targets, getattr(venue, "gget_study", venue.gget),
+                        XV.gamma_get, log,
                         max_markets=int(os.getenv(
                             "PMUS_TWO_SIDED_XV_MARKETS", "20")),
                         tape_event=(TAPE.event if TAPE is not None
