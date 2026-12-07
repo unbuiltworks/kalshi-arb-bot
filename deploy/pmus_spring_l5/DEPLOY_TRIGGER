@@ -324,3 +324,4 @@ release candidate 86601f8a8: 0dbd956cd + PMUS_EDGE_TAKER_IGNORE_VOL_PAUSE (defau
 2026-12-07T03:22:12Z L5 hybrid shadow RC3 (e02c1f416)
 L5 sports hybrid RC4 (0bdcfc619): watch subscription, causal freshness, event risk cache, calibrated adverse, reward funnel; all RC4 flags default off
 release candidate adb00abce: RC5 sports baseline recovery (RC4 + PMUS_RC4_FUNNEL_FIX + PMUS_KALSHI_ATP_CHALLENGER; both default off; D parity); DISARMED; not approved, not deployed
+release candidate 8e7f18ac3: RC5 34c98d376 + PMUS_RC4_FV_RANK (default off) + shutdown settlement fallback bound (88befdd6b); image delta src/pmus_sports_two_sided.py, src/pmus_l5_continuous_session.py; DISARMED; not approved, not deployed
