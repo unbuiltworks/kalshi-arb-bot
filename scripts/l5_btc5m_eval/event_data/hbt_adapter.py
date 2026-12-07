@@ -57,7 +57,10 @@ SELL_SIDE_INTENTS = {'ORDER_INTENT_SELL_LONG', 'ORDER_INTENT_BUY_SHORT'}
 
 
 def _ns(series):
-    return pd.to_datetime(series, utc=True).astype('int64').to_numpy()
+    """-> int64 NANOSECONDS since epoch, whatever the column's stored resolution. pandas >= 2 keeps a parquet
+    column's own unit (datetime64[us] / [ms]) and pandas 3 parses strings to [us]; a bare astype('int64') then
+    returns micro/milliseconds, which every caller here compares against nanosecond window bounds."""
+    return pd.to_datetime(series, utc=True).dt.as_unit('ns').astype('int64').to_numpy()
 
 
 def _snap(p, tick):

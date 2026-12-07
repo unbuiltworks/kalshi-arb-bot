@@ -110,3 +110,17 @@ def test_recorder_rows_to_pmdata_schema():
     assert rep['applied_rows'] == 1 and rep['trades_sell_aggr'] == 1
     import pmus_event_audit
     assert pmus_event_audit.audit(l2, tr)['open_locked_or_crossed'] == 0
+
+
+def test_ns_is_nanoseconds_for_any_stored_resolution():
+    base = pd.Series([pd.Timestamp(1_794_312_001_123_456_000, unit='ns', tz='UTC')])
+    for unit in ('ns', 'us', 'ms', 's'):
+        got = A._ns(base.dt.as_unit(unit))[0]
+        assert got == {'ns': 1_794_312_001_123_456_000, 'us': 1_794_312_001_123_456_000,
+                       'ms': 1_794_312_001_123_000_000, 's': 1_794_312_001_000_000_000}[unit]
+    l2 = pd.DataFrame([row(0, [(0.40, 10.0)], [(0.42, 7.0)]), row(2, [(0.40, 9.0)], [(0.42, 7.0)])])
+    for unit in ('ns', 'us', 'ms'):
+        f = l2.assign(timestamp=l2.timestamp.dt.as_unit(unit), local_timestamp=l2.local_timestamp.dt.as_unit(unit))
+        b = A.normalize_books(f)
+        assert b[1]['exch'] - b[0]['exch'] == 2 * A.NS and b[0]['exch'] == T0.value if unit == 'ns' else True
+        assert b[1]['exch'] - b[0]['exch'] == 2 * A.NS and b[0]['local'] - b[0]['exch'] == 2_000_000
