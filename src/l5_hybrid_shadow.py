@@ -197,6 +197,7 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
              prob_yes: Any = None, adverse_learned: Any = None,
              reward_rate: Any = None, reward_verified: bool = False,
              pair_qty: Any = None, pair_cap: Any = None,
+             sizing: Optional[Mapping[str, Any]] = None,
              tick: Any = "0.01", fees: Any = 0,
              cfg: Optional[Mapping[str, D]] = None,
              context: Optional[Mapping[str, Any]] = None
@@ -358,73 +359,140 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
                         ("SELL", "no_heavy_bids")):
             if n_ not in names:
                 skip(n_, why)
-    # OPEN_PAIR: post-only bids on BOTH sides (best bid each, the second
-    # lowered so the pair stays <= pair_cap). Each leg fills on its own
-    # (maker fill prob each); the worst case has ONE leg filled.
-    pq = _d(pair_qty) if pair_qty is not None else gq
-    yb_, ya_ = side_book("YES")
-    nb_, na_ = side_book("NO")
-    if not (pq and pq > 0):
-        skip("OPEN_PAIR", "missing_input:pair_qty")
-    elif not (yb_ and nb_):
-        skip("OPEN_PAIR", "no_book")
-    elif py is None:
-        skip("OPEN_PAIR", "missing_input:fair")
-    else:
-        px_y = _d(yb_[0][0])
-        px_n = min(_d(nb_[0][0]), cap - px_y)
-        px_n = (px_n / tk).to_integral_value(rounding="ROUND_FLOOR") * tk
-        if px_n <= 0 or px_y <= 0:
-            skip("OPEN_PAIR", "pair_cap_leaves_no_price")
-        else:
-            hold_r = alts[0]
-            pst = PO._pending_states(pend)
-            rows, ev, fl_exp = [], ZERO, ZERO
-            for fy in (ZERO, ONE):
-                for fn in (ZERO, ONE):
-                    pr = (pf_maker if fy else ONE - pf_maker) * \
-                        (pf_maker if fn else ONE - pf_maker)
-                    p1, c1 = dict(pos), dict(cost)
-                    if fy:
-                        p1, c1 = PO.after_buy(p1, c1, "YES", px_y, pq)
-                    if fn:
-                        p1, c1 = PO.after_buy(p1, c1, "NO", px_n, pq)
-                    o1 = PO.outcomes(p1, c1, fees)
-                    e1 = py * o1["YES"] + (ONE - py) * o1["NO"] - \
-                        adv * pq * (fy + fn) + reward * (fy + fn) / 2
-                    ev += pr * e1
-                    fl_exp += pr * min(o1.values())
-                    for ps in pst:
-                        pp, cc = p1, c1
-                        for o in ps:
-                            s_, x_, q_ = PO._as_buy(o)
-                            pp, cc = PO.after_buy(pp, cc, s_, x_, q_)
-                        rows.append(PO.settlement_floor(pp, cc, fees))
-            pf_, cf_ = PO.after_buy(*PO.after_buy(pos, cost, "YES", px_y,
-                                                  pq), "NO", px_n, pq)
-            full = PO.settlement_floor(pf_, cf_, fees)
-            one_leg = min(rows)
-            alts.append({
-                "alternative": "OPEN_PAIR", "side": "BOTH",
-                "order_action": "BUY", "price": {"YES": px_y, "NO": px_n},
-                "pair_price": px_y + px_n, "pair_cap": cap, "qty": pq,
-                "executable_depth": {"YES": _depth(yb_, px_y, False),
-                                     "NO": _depth(nb_, px_n, False)},
-                "fill_prob": pf_maker, "fill_model": "each leg independent",
-                "fee_gross_full": ZERO,
-                "adverse_selection": adv * pq * 2 * pf_maker,
-                "adverse_source": adv_src,
-                "reward_marginal": reward * pf_maker,
-                "reward_verified": bool(reward_verified),
-                "ev_net": ev, "expected_floor": fl_exp,
-                "score": ev + risk * fl_exp, "floor_full": full,
-                "worst_case_settlement": one_leg,
-                "worst_one_leg": one_leg, "scenarios": len(rows),
-                "entry": True})
+    # ENTRIES (first-class, independent of pairing): ENTER_YES / ENTER_NO
+    # (one post-only bid at that side's best bid) and OPEN_PAIR (both).
+    # Each leg fills on its own (maker fill prob); worst case = any subset
+    # of legs filled (one leg only included). Size = sizing["base_qty"]
+    # clipped by every configured cap; the binding cap is logged.
+    sz = dict(sizing or {})
+    base_q = _d(sz.get("base_qty")) if sz.get("base_qty") is not None \
+        else (_d(pair_qty) if pair_qty is not None else gq)
+    caps = list(sz.get("caps") or ())
+    hold_r = alts[0]
+    pst = PO._pending_states(pend)
+    held = {s_: _d(pos.get(s_), 0) for s_ in PO.SIDES}
+    avg = {s_: (_d(cost.get(s_), 0) / held[s_]) if held[s_] > 0 else None
+           for s_ in PO.SIDES}
 
-    # choice: never below HOLD's worst case unless at/above the target
-    # floor; among admissible, highest score = ev_net + risk x expected
-    # floor (PO.objective's form), else highest floor
+    def leg_px(s_):
+        b_, a_ = side_book(s_)
+        if not b_:
+            return None, "no_book"
+        x_ = _d(b_[0][0])
+        o_ = PO.other(s_)
+        bound = "best_bid"
+        if held[o_] > held[s_] and avg[o_] is not None and \
+                x_ + avg[o_] > cap:
+            x_ = ((cap - avg[o_]) / tk).to_integral_value(
+                rounding="ROUND_FLOOR") * tk
+            bound = "pair_cap"
+        if a_ and x_ >= _d(a_[0][0]):
+            x_ = _d(a_[0][0]) - tk
+            bound = "post_only"
+        return (x_ if x_ > 0 else None), bound
+
+    def adds(legs, q):
+        """(spend, unpaired_add, worst_loss_add) of buying q on legs."""
+        spend = sum((x_ * q for _s, x_ in legs), ZERO)
+        worst = ZERO
+        for s_, x_ in legs:              # one leg alone (worst case)
+            short = max(ZERO, held[PO.other(s_)] - held[s_])
+            worst = max(worst, max(ZERO, q - short) * x_)
+        return spend, worst, worst
+
+    def clip(legs):
+        if base_q is None or base_q <= 0:
+            return ZERO, "missing_input:base_qty"
+        q, by = base_q, "base_qty"
+        for cp in caps:
+            nm, kind, room = cp.get("name"), cp.get("kind"), cp.get("room")
+            if room is None:
+                return ZERO, "missing_input:%s" % nm
+            room = _d(room)
+            while q > 0:
+                sp, un, wl = adds(legs, q)
+                val = {"qty": q, "usd_spend": sp, "usd_unpaired": un,
+                       "usd_loss": wl}.get(kind, ZERO)
+                if val <= room:
+                    break
+                q -= ONE
+                by = nm
+            if q <= 0:
+                return ZERO, nm
+        return q.to_integral_value(rounding="ROUND_FLOOR"), by
+
+    def entry(name, sides):
+        legs, pbound = [], {}
+        for s_ in sides:
+            x_, why = leg_px(s_)
+            if x_ is None:
+                return skip(name, why if why == "no_book"
+                            else "no_price:%s" % why)
+            legs.append((s_, x_))
+            pbound[s_] = why
+        if len(legs) == 2 and legs[0][1] + legs[1][1] > cap:
+            x2 = ((cap - legs[0][1]) / tk).to_integral_value(
+                rounding="ROUND_FLOOR") * tk
+            if x2 <= 0:
+                return skip(name, "no_price:pair_cap")
+            legs[1] = (legs[1][0], x2)
+            pbound[legs[1][0]] = "pair_cap"
+        if py is None:
+            return skip(name, "missing_input:fair")
+        q, by = clip(legs)
+        if q <= 0:
+            return skip(name, by if by.startswith("missing_input")
+                        else "size_zero:%s" % by)
+        rows, ev, fl_exp = [], ZERO, ZERO
+        n = len(legs)
+        for mask in range(1 << n):
+            pr, p1, c1, nf = ONE, dict(pos), dict(cost), 0
+            for i, (s_, x_) in enumerate(legs):
+                if mask >> i & 1:
+                    pr *= pf_maker
+                    p1, c1 = PO.after_buy(p1, c1, s_, x_, q)
+                    nf += 1
+                else:
+                    pr *= ONE - pf_maker
+            o1 = PO.outcomes(p1, c1, fees)
+            e1 = py * o1["YES"] + (ONE - py) * o1["NO"] - adv * q * nf \
+                + reward * nf / n
+            ev += pr * e1
+            fl_exp += pr * min(o1.values())
+            for ps in pst:
+                pp, cc = p1, c1
+                for o in ps:
+                    s2, x2, q2 = PO._as_buy(o)
+                    pp, cc = PO.after_buy(pp, cc, s2, x2, q2)
+                rows.append(PO.settlement_floor(pp, cc, fees))
+        pf_, cf_ = dict(pos), dict(cost)
+        for s_, x_ in legs:
+            pf_, cf_ = PO.after_buy(pf_, cf_, s_, x_, q)
+        worst = min(rows)
+        alts.append({
+            "alternative": name,
+            "side": sides[0] if n == 1 else "BOTH", "order_action": "BUY",
+            "price": legs[0][1] if n == 1 else {s_: x_ for s_, x_ in legs},
+            "price_bound_by": pbound,
+            "pair_price": sum((x_ for _s, x_ in legs), ZERO) if n > 1
+            else None, "pair_cap": cap, "qty": q, "size_bound_by": by,
+            "executable_depth": {s_: _depth(side_book(s_)[0], x_, False)
+                                 for s_, x_ in legs},
+            "fill_prob": pf_maker, "fill_model": "each leg independent",
+            "fee_gross_full": ZERO,
+            "adverse_selection": adv * q * n * pf_maker,
+            "adverse_source": adv_src,
+            "reward_marginal": reward * pf_maker,
+            "reward_verified": bool(reward_verified),
+            "ev_net": ev, "expected_floor": fl_exp,
+            "score": ev + risk * fl_exp,
+            "floor_full": PO.settlement_floor(pf_, cf_, fees),
+            "worst_case_settlement": worst, "worst_one_leg": worst,
+            "scenarios": len(rows), "entry": True})
+
+    entry("ENTER_YES", ["YES"])
+    entry("ENTER_NO", ["NO"])
+    entry("OPEN_PAIR", ["YES", "NO"])
     hw = alts[0]["worst_case_settlement"]
     hev = alts[0]["ev_net"]
     for a in alts:
@@ -449,6 +517,16 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
         sc = a["score"] if a["score"] is not None else a["floor_full"]
         return (sc, a["worst_case_settlement"])
     chosen = max(adm, key=key)
+    # HOLD only because every other alternative scores no higher or is
+    # rejected by a NAMED constraint
+    hold_why = {}
+    if chosen is alts[0]:
+        for a in alts[1:]:
+            hold_why[a["alternative"]] = a["rejection"] or (
+                "score_not_higher" if key(a) <= key(alts[0]) else None)
+        for s_ in skipped:
+            hold_why[s_["alternative"]] = s_["rejection"]
+        assert all(hold_why.values()), hold_why
     for a in alts:
         a.pop("_raw", None)
     return {
@@ -463,11 +541,61 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
         "max_completion_price_taker": (mcp or {}).get("max_price_gross"),
         "alternatives": alts, "chosen": chosen["alternative"],
         "not_considered": skipped, "missing_inputs": missing,
+        "hold_why": hold_why, "sizing": {
+            "base_qty": base_q, "caps": [
+                {k: (str(v) if k == "room" and v is not None else v)
+                 for k, v in dict(c_).items()} for c_ in caps]},
         "context": dict(context or {}),
         "note": ("SHADOW: nothing here places, cancels or changes an "
                  "order; floors use gross taker fees; rewards zero unless "
                  "verified; fills never assumed"),
     }
+
+
+def evaluate_market(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
+                    bbo: Optional[Mapping[str, Any]],
+                    depth: Optional[Mapping[str, Any]],
+                    orders: Optional[Mapping[str, Any]] = None,
+                    markouts: Iterable = (), sizing: Optional[Mapping] = None,
+                    pair_cap: Any = None, cause: Iterable[str] = ("manual",),
+                    slug: str = "", lane: str = "sports",
+                    cfg: Optional[Mapping[str, D]] = None,
+                    context: Optional[Mapping[str, Any]] = None
+                    ) -> Dict[str, Any]:
+    """THE one input path for the live hook and the tape replay: the
+    market's memory as the live loop holds it (top-of-book bbo, top depth,
+    own orders {id: {side, px, qty, filled, open, action}}, markouts) plus
+    the engine's sizing/caps -> evaluate(). Missing inputs are named."""
+    c = dict(config({}))
+    c.update(cfg or {})
+    miss = []
+    if not bbo or bbo.get("bid") is None or bbo.get("ask") is None:
+        book = {}
+        miss.append("bbo")
+    else:
+        if not depth:
+            miss.append("depth")
+        dp = depth or {}
+        book = book_from_yes([(bbo["bid"], dp.get("bid_qty") or 0)],
+                             [(bbo["ask"], dp.get("ask_qty") or 0)])
+    pend = [{"side": o["side"], "px": o["px"],
+             "qty": D(str(o["qty"])) - D(str(o.get("filled") or 0)),
+             "action": o.get("action") or "BUY"}
+            for o in (orders or {}).values() if o.get("open")]
+    sz = dict(sizing or {})
+    if sz.get("base_qty") is None:
+        miss.append("base_qty")
+    held = [_d(pos.get(s_), 0) for s_ in PO.SIDES]
+    ctx = dict(context or {})
+    ctx["missing"] = miss
+    rec = evaluate(pos, cost, book=book, pending=pend, cause=cause,
+                   lane=lane, slug=slug, cfg=c,
+                   adverse_learned=learned_adverse(
+                       markouts or (), min_n=c["markout_min_n"]),
+                   grow_qty=sz.get("base_qty"), sell_qty=max(held),
+                   pair_cap=pair_cap, sizing=sz, context=ctx)
+    rec["missing_inputs"] = sorted(set(rec["missing_inputs"]) | set(miss))
+    return rec
 
 
 def book_from_yes(bids: Iterable, asks: Iterable) -> Dict[str, Any]:

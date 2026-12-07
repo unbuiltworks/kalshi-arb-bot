@@ -333,7 +333,11 @@ def test_open_pair_respects_pair_cap_and_missing_inputs_logged():
     assert set(r["missing_inputs"]) == {"book", "fair"}
     sk = {s["alternative"]: s["rejection"] for s in r["not_considered"]}
     assert sk["GROW"] == "missing_input:grow_qty"
-    assert sk["OPEN_PAIR"] == "missing_input:pair_qty"
+    assert sk["OPEN_PAIR"] == sk["ENTER_YES"] == "no_book"
+    r = HS.evaluate(FLAT, FLAT, book=bk)
+    sk = {s["alternative"]: s["rejection"] for s in r["not_considered"]}
+    assert sk["ENTER_NO"] == sk["OPEN_PAIR"] == "missing_input:base_qty"
+    assert r["chosen"] == "HOLD" and all(r["hold_why"].values())
     assert r["chosen"] == "HOLD"
 
 
@@ -351,3 +355,156 @@ def test_replay_seeds_inventory_and_counts_markets():
     assert out["markets_seen"] == 2
     assert out["markets_with_nonzero_position"] == 1
     assert out["decisions"][0]["deficit_side"] == "NO"
+
+
+# ------------------------- end to end through Engine._hybrid_shadow (live)
+from tests.test_pmus_sports_final_gate import g  # noqa: E402,F401
+
+SLUG = "aec-atp-a-b-2026-11-25"
+
+
+def _shadow(e, v, monkeypatch, bid, ask, dq=(100, 100), forced=None,
+            decision=None):
+    from src import pmus_sports_two_sided as M
+    got = []
+    monkeypatch.setattr(M, "log", lambda k, **kw: got.append((k, kw)))
+    v.__dict__["_depth"] = {SLUG: (0, {"bid_qty": D(dq[0]),
+                                       "ask_qty": D(dq[1])})}
+    e.__dict__.pop("_hs_trig", None)
+    e._hybrid_shadow(SLUG, e.b.m(SLUG), forced=forced,
+                     bbo={"bid": D(bid), "ask": D(ask)}, decision=decision)
+    recs = [kw for k, kw in got if k == "L5_HYBRID_SHADOW"]
+    assert recs, got
+    return recs[-1]
+
+
+def _names(r):
+    return {a["alternative"]: a for a in r["alternatives"]}
+
+
+def _hold_ok(r):
+    if r["chosen"] == "HOLD":
+        assert r["hold_why"] and all(r["hold_why"].values())
+
+
+def test_e2e_empty_inventory(g, monkeypatch):
+    e, v = g
+    r = _shadow(e, v, monkeypatch, "0.30", "0.70")
+    n = _names(r)
+    assert {"HOLD", "ENTER_YES", "ENTER_NO", "OPEN_PAIR",
+            "GROW_ASYMMETRIC"} <= set(n)
+    assert r["sizing"]["base_qty"] == D("1")
+    assert {c["name"] for c in r["sizing"]["caps"]} >= {
+        "order_clip", "per_market_spend", "per_market_unpaired",
+        "campaign_unpaired"}
+    assert n["OPEN_PAIR"]["qty"] == 1 and n["OPEN_PAIR"]["admissible"]
+    assert r["chosen"] == "OPEN_PAIR" and r["missing_inputs"] == []
+    sk = {x["alternative"]: x["rejection"] for x in r["not_considered"]}
+    assert sk["MAKER_COMPLETE"] == "not_applicable:no_deficit"
+
+
+def test_e2e_hold_when_pair_too_expensive(g, monkeypatch):
+    e, v = g
+    r = _shadow(e, v, monkeypatch, "0.49", "0.50")
+    assert r["chosen"] == "HOLD"
+    _hold_ok(r)
+    assert r["hold_why"]["OPEN_PAIR"] in ("ev_negative", "score_not_higher")
+
+
+def test_e2e_asymmetric_inventory_pair_cap_binds(g, monkeypatch):
+    e, v = g
+    mk = e.b.m(SLUG)
+    mk["pos"]["YES"], mk["cost"]["YES"] = D("2"), D("1.00")   # avg 0.50
+    r = _shadow(e, v, monkeypatch, "0.48", "0.50")
+    n = _names(r)
+    assert r["deficit_side"] == "NO" and r["gap"] == D("2")
+    assert "MAKER_COMPLETE" in n and "SELL" in n
+    # NO bid 0.50 + avg 0.50 > the engine's pair cap -> cap - 0.50
+    assert n["ENTER_NO"]["price"] == n["ENTER_NO"]["pair_cap"] - D("0.50")
+    assert n["ENTER_NO"]["price"] < D("0.50")
+    assert n["ENTER_NO"]["price_bound_by"]["NO"] == "pair_cap"
+    # ENTER_YES adds to the heavy side: the unpaired caps bind
+    assert "ENTER_YES" in n or any(
+        x["alternative"] == "ENTER_YES" for x in r["not_considered"])
+    _hold_ok(r)
+
+
+def test_e2e_unpaired_cap_binds_size(g, monkeypatch):
+    from src import pmus_rn1_replica as R
+    monkeypatch.setattr(R, "QTY", D("5"))
+    monkeypatch.setattr(R, "RESIDUAL_CAP_USD", D("0.70"))
+    e, v = g
+    r = _shadow(e, v, monkeypatch, "0.30", "0.70")
+    n = _names(r)
+    # one leg at 0.30: 0.70 / 0.30 -> 2 contracts
+    assert n["ENTER_YES"]["qty"] == 2
+    assert n["ENTER_YES"]["size_bound_by"] == "per_market_unpaired"
+
+
+def test_e2e_partial_fill_pending(g, monkeypatch):
+    e, v = g
+    mk = e.b.m(SLUG)
+    mk["pos"]["YES"], mk["cost"]["YES"] = D("2"), D("0.90")
+    mk["pos"]["NO"], mk["cost"]["NO"] = D("1"), D("0.45")
+    mk["orders"]["o1"] = {"side": "NO", "px": "0.45", "qty": "2",
+                          "filled": "1", "open": True}
+    r = _shadow(e, v, monkeypatch, "0.50", "0.55", forced="fill")
+    assert r["cause"][0] == "fill" and r["pending_orders"] == 1
+    n = _names(r)
+    # the pending NO fill closes the gap: HOLD's worst includes it
+    assert n["HOLD"]["worst_case_settlement"] == D("-0.35")
+    _hold_ok(r)
+
+
+def test_e2e_replenish_after_fill(g, monkeypatch):
+    e, v = g
+    mk = e.b.m(SLUG)
+    mk["pos"]["YES"], mk["cost"]["YES"] = D("1"), D("0.30")
+    mk["pos"]["NO"], mk["cost"]["NO"] = D("1"), D("0.30")
+    r = _shadow(e, v, monkeypatch, "0.30", "0.70", forced="fill")
+    assert r["locked"] and r["floor_now"] == D("0.40")
+    n = _names(r)
+    assert "OPEN_PAIR" in n and "GROW_LOCKED" in n
+    cap = next(c for c in r["sizing"]["caps"]
+               if c["name"] == "per_market_spend")
+    assert cap["room"] == "7.40"                       # 8 - 0.60
+    assert r["chosen"] == "OPEN_PAIR"
+
+
+def test_e2e_lock_and_grow(g, monkeypatch):
+    e, v = g
+    mk = e.b.m(SLUG)
+    mk["pos"]["YES"], mk["cost"]["YES"] = D("5"), D("2.00")
+    mk["pos"]["NO"], mk["cost"]["NO"] = D("5"), D("2.00")
+    r = _shadow(e, v, monkeypatch, "0.40", "0.45")
+    n = _names(r)
+    assert r["locked"] and "GROW_LOCKED" in n
+    assert n["GROW_LOCKED"]["considered"]
+    assert n["GROW_LOCKED"]["admissible"] or n["GROW_LOCKED"]["rejection"]
+    _hold_ok(r)
+
+
+def test_e2e_missing_bbo_named(g, monkeypatch):
+    from src import pmus_sports_two_sided as M
+    e, v = g
+    got = []
+    monkeypatch.setattr(M, "log", lambda k, **kw: got.append((k, kw)))
+    e._hybrid_shadow(SLUG, e.b.m(SLUG), bbo=None)
+    r = [kw for k, kw in got if k == "L5_HYBRID_SHADOW"][-1]
+    assert "bbo" in r["missing_inputs"] and r["chosen"] == "HOLD"
+    _hold_ok(r)
+
+
+def test_replay_uses_the_live_input_path(monkeypatch):
+    from src import l5_hybrid_tape_replay as RP
+    seen = []
+    orig = HS.evaluate_market
+    monkeypatch.setattr(HS, "evaluate_market",
+                        lambda *a, **k: seen.append(k) or orig(*a, **k))
+    out = RP.replay([{"k": "book", "t": 1, "slug": "m", "bids": [["0.30", 5]],
+                      "asks": [["0.70", 5]]}])
+    assert seen and seen[0]["bbo"] == {"bid": D("0.30"), "ask": D("0.70")}
+    live = orig(FLAT, FLAT, bbo=seen[0]["bbo"], depth=seen[0]["depth"],
+                orders={}, sizing={"base_qty": D(1), "caps": []},
+                cause=["initial"], slug="m")
+    assert out["decisions"][0]["chosen"] == live["chosen"] == "OPEN_PAIR"

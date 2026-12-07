@@ -20132,32 +20132,16 @@ class Engine:
             causes = trig.check(slug, time.time(), snap, forced=forced)
             if not causes:
                 return
-            if not bbo or bbo.get("bid") is None or bbo.get("ask") is None:
-                book = {}
-            else:
-                book = HS.book_from_yes(
-                    [(bbo["bid"], dep.get("bid_qty") or 0)],
-                    [(bbo["ask"], dep.get("ask_qty") or 0)])
-            pend = [{"side": o["side"], "px": o["px"],
-                     "qty": D(str(o["qty"])) - D(str(o.get("filled") or 0)),
-                     "action": o.get("action") or "BUY"}
-                    for o in mk.get("orders", {}).values() if o.get("open")]
             cfg = HS.config(os.environ)
             t0 = time.perf_counter()
-            rec = HS.evaluate(
-                mk["pos"], mk["cost"], book=book, pending=pend,
+            rec = HS.evaluate_market(
+                mk["pos"], mk["cost"], bbo=bbo, depth=dep or None,
+                orders=mk.get("orders") or {},
+                markouts=mk.get("markouts") or (),
+                sizing=Engine._hybrid_sizing(self, slug, mk),
+                pair_cap=pair_cap(slug),
                 cause=causes, slug=slug, cfg=cfg,
-                adverse_learned=HS.learned_adverse(
-                    mk.get("markouts") or (), min_n=cfg["markout_min_n"]),
-                # entries are evaluated too: the configured per-order (cap)
-                # qty for GROW / OPEN_PAIR, the heavy side's held qty for SELL
-                grow_qty=rn1_max_clip(), pair_cap=pair_cap(slug),
-                sell_qty=max(D(str(mk["pos"]["YES"])),
-                             D(str(mk["pos"]["NO"]))),
                 context={"game_state": gs, "reward": rw or None,
-                         "missing": [k for k, v_ in (
-                             ("bbo", bbo), ("depth", dep or None))
-                             if v_ is None],
                          "engine_decision": decision})
             rec["eval_ms"] = round((time.perf_counter() - t0) * 1000, 3)
             rec.pop("kind", None)
@@ -20165,6 +20149,58 @@ class Engine:
         except Exception as exc:                          # noqa: BLE001
             self.__dict__.setdefault("_hs_errors", [0])[0] += 1
             log("L5_HYBRID_SHADOW_ERROR", slug=slug, err=repr(exc)[:200])
+
+    def _hybrid_sizing(self, slug: str, mk: Mapping[str, Any]
+                       ) -> Dict[str, Any]:
+        """The engine's OWN order sizing and risk caps, read from memory
+        for the hybrid shadow: phase qty, the order clip, per-market spend,
+        per-market and campaign unpaired, campaign loss capacity and the
+        account limit's cached capacity. A configured cap that cannot be
+        read is passed as room None (the alternative is then rejected as
+        missing_input:<cap>). No venue call."""
+        live = RN1_PHASE.get(slug) == "live"
+        base = rn1_live_qty() if live else rn1_pregame_qty()
+        caps: List[Dict[str, Any]] = [
+            {"name": "order_clip", "kind": "qty", "room": rn1_max_clip()}]
+        try:
+            ords = [o for o in (mk.get("orders") or {}).values()
+                    if o.get("open")]
+            rest = sum((D(str(o["px"])) * (D(str(o["qty"])) -
+                        D(str(o.get("filled") or 0))) for o in ords), D(0))
+            spent = D(str(mk["cost"]["YES"])) + D(str(mk["cost"]["NO"]))
+            caps.append({"name": "per_market_spend", "kind": "usd_spend",
+                         "room": D(str(RN1.PER_MARKET_USD)) - spent - rest})
+            um = RN1.unmatched_usd(mk["pos"], mk["cost"])
+            caps.append({"name": "per_market_unpaired",
+                         "kind": "usd_unpaired",
+                         "room": D(str(RN1.RESIDUAL_CAP_USD)) - um})
+            tot = sum((RN1.unmatched_usd(m_["pos"], m_["cost"])
+                       for m_ in (self.b.d.get("markets") or {}).values()
+                       if not m_.get("done")), D(0))
+            caps.append({"name": "campaign_unpaired", "kind": "usd_unpaired",
+                         "room": D(str(RN1.TOTAL_UNMATCHED_USD)) - tot})
+        except Exception:                                 # noqa: BLE001
+            caps.append({"name": "book_caps", "kind": "usd_spend",
+                         "room": None})
+        if PILOT_LOSS_USD > 0:
+            cap_ = None
+            try:
+                cap_ = self.risk_report().get("campaign_loss_capacity_usd")
+            except Exception:                             # noqa: BLE001
+                pass
+            caps.append({"name": "campaign_loss_capacity", "kind": "usd_loss",
+                         "room": None if cap_ is None else D(str(cap_))})
+        if ACCOUNT_RISK_ON:
+            hit = self.__dict__.get("_acct_risk")
+            room = None
+            try:
+                room = D(str(hit[1]["drawdown"]["capacity_usd"]))
+            except Exception:                             # noqa: BLE001
+                pass
+            caps.append({"name": "account_capacity", "kind": "usd_loss",
+                         "room": room})
+        return {"base_qty": base, "phase": "live" if live else "pregame",
+                "caps": caps}
 
     def _bb_ok_px(self, slug: str, prob: Any, side: str, px: D,
                   cross: D) -> bool:

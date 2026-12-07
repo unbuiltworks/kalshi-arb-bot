@@ -80,7 +80,8 @@ def read_records(paths: Iterable[str]) -> List[Dict[str, Any]]:
 def replay(records: Iterable[Mapping[str, Any]],
            settlements: Optional[Mapping[str, str]] = None,
            cfg: Optional[Mapping[str, D]] = None,
-           grow_qty: Any = 1, pair_cap: Any = None) -> Dict[str, Any]:
+           grow_qty: Any = 1, pair_cap: Any = None,
+           sizing: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     cfg = dict(HS.config({}), **(cfg or {}))
     trig = HS.Trigger(cfg)
     books: Dict[str, Dict[str, Any]] = {}
@@ -109,12 +110,17 @@ def replay(records: Iterable[Mapping[str, Any]],
         cs = trig.check(slug, float(t), snap, forced=forced)
         if cs:
             e0 = time.perf_counter()
-            book = HS.book_from_yes(bk.get("bids") or [],
-                                    bk.get("asks") or [])
-            rec = HS.evaluate(pos[slug], cost[slug], book=book, cause=cs,
-                              slug=slug, cfg=cfg, grow_qty=grow_qty,
-                              pair_cap=pair_cap,
-                              sell_qty=max(pos[slug].values()))
+            # the SAME input path as the live hook (top of book + top
+            # depth, own orders none, sizing from the replay's settings)
+            rec = HS.evaluate_market(
+                pos[slug], cost[slug],
+                bbo={"bid": bk.get("bid"), "ask": bk.get("ask")},
+                depth=({"bid_qty": bk.get("bid_qty"),
+                        "ask_qty": bk.get("ask_qty")}
+                       if bk.get("bid_qty") is not None else None),
+                orders={}, markouts=(), sizing=sizing or {
+                    "base_qty": _num(grow_qty), "caps": []},
+                pair_cap=pair_cap, cause=cs, slug=slug, cfg=cfg)
             lat.append((time.perf_counter() - e0) * 1000)
             rec["t"] = t
             for c in cs:
