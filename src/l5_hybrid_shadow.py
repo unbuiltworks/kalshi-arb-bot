@@ -85,6 +85,12 @@ def config(env: Mapping[str, str] = os.environ) -> Dict[str, D]:
         "target_floor": g("PMUS_L5_HYBRID_TARGET_FLOOR", "0"),
         "theta": g("PMUS_L5_HYBRID_THETA", "0.0695"),
         "markout_min_n": g("PMUS_L5_HYBRID_MARKOUT_MIN_N", "5"),
+        # ENTRY alternatives (OPEN_PAIR, GROW_*) add exposure by design:
+        # admissible when their one-leg worst case is no more than this
+        # many USD below HOLD's worst case (the completion rule -- never
+        # below HOLD -- would make every entry from flat inadmissible)
+        "entry_max_loss": g("PMUS_L5_HYBRID_ENTRY_MAX_LOSS", "1.00"),
+        "pair_cap": g("PMUS_L5_HYBRID_PAIR_CAP", "0.98"),
         # same knob as the payoff engine (PMUS_L5_PAYOFF_RISK, bounded)
         "risk": PO.config(env)["risk"],
     }
@@ -190,6 +196,7 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
              slug: str = "", grow_qty: Any = None, sell_qty: Any = None,
              prob_yes: Any = None, adverse_learned: Any = None,
              reward_rate: Any = None, reward_verified: bool = False,
+             pair_qty: Any = None, pair_cap: Any = None,
              tick: Any = "0.01", fees: Any = 0,
              cfg: Optional[Mapping[str, D]] = None,
              context: Optional[Mapping[str, Any]] = None
@@ -224,6 +231,24 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
         if yb and ya:
             py = (_d(yb[0][0]) + _d(ya[0][0])) / 2
     alts: List[Dict[str, Any]] = []
+    skipped: List[Dict[str, Any]] = []
+    missing: List[str] = []
+    if not book or not any(((book or {}).get(s_) or {}).get(k)
+                           for s_ in PO.SIDES for k in ("bids", "asks")):
+        missing.append("book")
+    elif any(_d(q, 0) <= 0 for s_ in PO.SIDES
+             for k in ("bids", "asks")
+             for _p, q in (((book or {}).get(s_) or {}).get(k) or ())[:1]):
+        missing.append("depth")
+    if py is None:
+        missing.append("fair")
+    entry_max = _d(c.get("entry_max_loss"), "1.00")
+    cap = _d(pair_cap) if pair_cap is not None else _d(c.get("pair_cap"),
+                                                         "0.98")
+
+    def skip(name, reason):
+        skipped.append({"alternative": name, "considered": False,
+                        "admissible": False, "rejection": reason})
 
     def add(name, res, price, depth, taker, p_fill, qty_full):
         hold = alts[0]["_raw"] if alts else res
@@ -318,13 +343,107 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
             a = next(v for v in r["actions"] if v["action"] == "REST")
             add("GROW_LOCKED" if st["locked"] else "GROW_ASYMMETRIC", a,
                 best[1], _depth(best[2], best[1], False), False, pf_maker, gq)
+            alts[-1]["entry"] = True
+        else:
+            skip("GROW", "no_book")
+    else:
+        skip("GROW", "missing_input:grow_qty")
+    if deficit is None:
+        for n_ in ("MAKER_COMPLETE", "TAKER_COMPLETE", "SELL"):
+            skip(n_, "not_applicable:no_deficit")
+    else:
+        names = {a["alternative"] for a in alts}
+        for n_, why in (("MAKER_COMPLETE", "no_book"),
+                        ("TAKER_COMPLETE", "no_ask_at_or_below_max_price"),
+                        ("SELL", "no_heavy_bids")):
+            if n_ not in names:
+                skip(n_, why)
+    # OPEN_PAIR: post-only bids on BOTH sides (best bid each, the second
+    # lowered so the pair stays <= pair_cap). Each leg fills on its own
+    # (maker fill prob each); the worst case has ONE leg filled.
+    pq = _d(pair_qty) if pair_qty is not None else gq
+    yb_, ya_ = side_book("YES")
+    nb_, na_ = side_book("NO")
+    if not (pq and pq > 0):
+        skip("OPEN_PAIR", "missing_input:pair_qty")
+    elif not (yb_ and nb_):
+        skip("OPEN_PAIR", "no_book")
+    elif py is None:
+        skip("OPEN_PAIR", "missing_input:fair")
+    else:
+        px_y = _d(yb_[0][0])
+        px_n = min(_d(nb_[0][0]), cap - px_y)
+        px_n = (px_n / tk).to_integral_value(rounding="ROUND_FLOOR") * tk
+        if px_n <= 0 or px_y <= 0:
+            skip("OPEN_PAIR", "pair_cap_leaves_no_price")
+        else:
+            hold_r = alts[0]
+            pst = PO._pending_states(pend)
+            rows, ev, fl_exp = [], ZERO, ZERO
+            for fy in (ZERO, ONE):
+                for fn in (ZERO, ONE):
+                    pr = (pf_maker if fy else ONE - pf_maker) * \
+                        (pf_maker if fn else ONE - pf_maker)
+                    p1, c1 = dict(pos), dict(cost)
+                    if fy:
+                        p1, c1 = PO.after_buy(p1, c1, "YES", px_y, pq)
+                    if fn:
+                        p1, c1 = PO.after_buy(p1, c1, "NO", px_n, pq)
+                    o1 = PO.outcomes(p1, c1, fees)
+                    e1 = py * o1["YES"] + (ONE - py) * o1["NO"] - \
+                        adv * pq * (fy + fn) + reward * (fy + fn) / 2
+                    ev += pr * e1
+                    fl_exp += pr * min(o1.values())
+                    for ps in pst:
+                        pp, cc = p1, c1
+                        for o in ps:
+                            s_, x_, q_ = PO._as_buy(o)
+                            pp, cc = PO.after_buy(pp, cc, s_, x_, q_)
+                        rows.append(PO.settlement_floor(pp, cc, fees))
+            pf_, cf_ = PO.after_buy(*PO.after_buy(pos, cost, "YES", px_y,
+                                                  pq), "NO", px_n, pq)
+            full = PO.settlement_floor(pf_, cf_, fees)
+            one_leg = min(rows)
+            alts.append({
+                "alternative": "OPEN_PAIR", "side": "BOTH",
+                "order_action": "BUY", "price": {"YES": px_y, "NO": px_n},
+                "pair_price": px_y + px_n, "pair_cap": cap, "qty": pq,
+                "executable_depth": {"YES": _depth(yb_, px_y, False),
+                                     "NO": _depth(nb_, px_n, False)},
+                "fill_prob": pf_maker, "fill_model": "each leg independent",
+                "fee_gross_full": ZERO,
+                "adverse_selection": adv * pq * 2 * pf_maker,
+                "adverse_source": adv_src,
+                "reward_marginal": reward * pf_maker,
+                "reward_verified": bool(reward_verified),
+                "ev_net": ev, "expected_floor": fl_exp,
+                "score": ev + risk * fl_exp, "floor_full": full,
+                "worst_case_settlement": one_leg,
+                "worst_one_leg": one_leg, "scenarios": len(rows),
+                "entry": True})
 
     # choice: never below HOLD's worst case unless at/above the target
     # floor; among admissible, highest score = ev_net + risk x expected
     # floor (PO.objective's form), else highest floor
     hw = alts[0]["worst_case_settlement"]
-    adm = [a for a in alts if a["worst_case_settlement"] >= min(hw, target)
-           or a is alts[0]]
+    hev = alts[0]["ev_net"]
+    for a in alts:
+        a["considered"] = True
+        rej = None
+        if a is alts[0]:
+            pass
+        elif a.get("entry"):
+            if a["ev_net"] is None:
+                rej = "missing_input:fair"
+            elif a["ev_net"] <= (hev if hev is not None else ZERO):
+                rej = "ev_negative"
+            elif a["worst_case_settlement"] < hw - entry_max:
+                rej = "worst_case_below_entry_limit"
+        elif a["worst_case_settlement"] < min(hw, target):
+            rej = "worst_case_below_hold"
+        a["admissible"] = rej is None
+        a["rejection"] = rej
+    adm = [a for a in alts if a["admissible"]]
 
     def key(a):
         sc = a["score"] if a["score"] is not None else a["floor_full"]
@@ -343,6 +462,7 @@ def evaluate(pos: Mapping[str, Any], cost: Mapping[str, Any], *,
         "theta": th, "target_floor": target,
         "max_completion_price_taker": (mcp or {}).get("max_price_gross"),
         "alternatives": alts, "chosen": chosen["alternative"],
+        "not_considered": skipped, "missing_inputs": missing,
         "context": dict(context or {}),
         "note": ("SHADOW: nothing here places, cancels or changes an "
                  "order; floors use gross taker fees; rewards zero unless "

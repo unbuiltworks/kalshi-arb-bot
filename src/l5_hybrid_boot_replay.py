@@ -106,7 +106,9 @@ def run(tape_dir: Path, env: Mapping[str, str] = os.environ
         "causes": res["causes"], "chosen": res["chosen"],
         "latency_ms": res["latency_ms"],
         "ACTUAL": {"label": R.ACTUAL, "fills": res["actual_fills"],
-                   "markets_with_position": len(per),
+                   "markets_seen": res["markets_seen"],
+                   "markets_with_nonzero_position":
+                       res["markets_with_nonzero_position"],
                    "settlement_floor_total": str(act_floor),
                    **res["ACTUAL"]},
         R.HYPO: {"label": R.HYPO, "markets": len(hyp),

@@ -264,3 +264,90 @@ def test_sports_hook_has_no_order_path_ast_and_runtime():
 def test_sports_flag_default_off():
     from src import pmus_sports_two_sided as M
     assert M.L5_HYBRID_SHADOW is False
+
+
+# ------------------------------------- flat market: entries are evaluated
+FLAT = {"YES": D(0), "NO": D(0)}
+
+
+def test_flat_market_considers_open_pair_and_grow_with_reasons():
+    bk = HS.book_from_yes([("0.49", 10)], [("0.50", 10)])
+    r = HS.evaluate(FLAT, FLAT, book=bk, grow_qty=1)
+    names = {a["alternative"]: a for a in r["alternatives"]}
+    assert "OPEN_PAIR" in names and "GROW_ASYMMETRIC" in names
+    for a in r["alternatives"]:
+        assert a["considered"] is True and "admissible" in a
+        assert "rejection" in a
+        for k in ("ev_net", "worst_case_settlement", "fee_gross_full",
+                  "adverse_selection", "reward_marginal"):
+            assert k in a
+    skipped = {s["alternative"]: s["rejection"] for s in r["not_considered"]}
+    assert skipped["MAKER_COMPLETE"] == "not_applicable:no_deficit"
+    assert skipped["SELL"] == "not_applicable:no_deficit"
+    assert r["missing_inputs"] == []
+
+
+def test_open_pair_chosen_hand_computed():
+    # YES 0.30/0.70 -> NO bid 0.30; mid 0.50, fill p 0.3 each, adverse .01
+    bk = HS.book_from_yes([("0.30", 10)], [("0.70", 10)])
+    r = HS.evaluate(FLAT, FLAT, book=bk, grow_qty=1)
+    op = next(a for a in r["alternatives"] if a["alternative"] == "OPEN_PAIR")
+    # both  p=.09: pnl .40 - adv .02 = .38, floor .40
+    # one leg p=.21 each: ev .5*.7-.5*.3-.01 = .19, floor -.30
+    # ev = .09*.38 + .42*.19 = .114 ; E[floor] = .036 - .126 = -.09
+    assert op["price"] == {"YES": D("0.30"), "NO": D("0.30")}
+    assert op["ev_net"] == D("0.114") and op["expected_floor"] == D("-0.09")
+    assert op["score"] == D("0.0915")
+    assert op["worst_case_settlement"] == D("-0.30")
+    assert op["floor_full"] == D("0.40") and op["admissible"]
+    g = next(a for a in r["alternatives"]
+             if a["alternative"] == "GROW_ASYMMETRIC")
+    # single bid .30: ev .3*(.2-.01) = .057; score .057-.25*.09 = .0345
+    assert g["ev_net"] == D("0.057") and g["score"] == D("0.0345")
+    assert r["chosen"] == "OPEN_PAIR"
+
+
+def test_hold_correct_when_bids_plus_adverse_exceed_one():
+    # YES 0.49/0.50 -> NO bid 0.50: 0.99 + 2 x .01 adverse > 1
+    bk = HS.book_from_yes([("0.49", 10)], [("0.50", 10)])
+    # default pair cap 0.98 lowers NO to 0.49: ev exactly 0 = HOLD -> no
+    r = HS.evaluate(FLAT, FLAT, book=bk, grow_qty=1)
+    op = next(a for a in r["alternatives"] if a["alternative"] == "OPEN_PAIR")
+    assert op["ev_net"] == 0 and op["rejection"] == "ev_negative"
+    assert r["chosen"] == "HOLD"
+    r = HS.evaluate(FLAT, FLAT, book=bk, grow_qty=1, pair_cap="1")
+    op = next(a for a in r["alternatives"] if a["alternative"] == "OPEN_PAIR")
+    # mid .495; both .09*(.01-.02)*(.01-.02) + one-leg .21*(.005-.01) + .21*(.005-.01)
+    assert op["ev_net"] == D("-0.0030")
+    assert op["admissible"] is False and op["rejection"] == "ev_negative"
+    assert r["chosen"] == "HOLD"
+
+
+def test_open_pair_respects_pair_cap_and_missing_inputs_logged():
+    bk = HS.book_from_yes([("0.49", 10)], [("0.50", 10)])
+    r = HS.evaluate(FLAT, FLAT, book=bk, grow_qty=1, pair_cap="0.95")
+    op = next(a for a in r["alternatives"] if a["alternative"] == "OPEN_PAIR")
+    assert op["price"] == {"YES": D("0.49"), "NO": D("0.46")}
+    assert op["pair_price"] <= D("0.95")
+    r = HS.evaluate(FLAT, FLAT, book={})
+    assert set(r["missing_inputs"]) == {"book", "fair"}
+    sk = {s["alternative"]: s["rejection"] for s in r["not_considered"]}
+    assert sk["GROW"] == "missing_input:grow_qty"
+    assert sk["OPEN_PAIR"] == "missing_input:pair_qty"
+    assert r["chosen"] == "HOLD"
+
+
+def test_replay_seeds_inventory_and_counts_markets():
+    from src import l5_hybrid_tape_replay as RP
+    recs = [{"k": "ev", "kind": "heartbeat", "t": 0,
+             "markets": {"m1": {"pos": {"YES": "2", "NO": "0"},
+                                "cost": {"YES": "1.00", "NO": "0"}}}},
+            {"k": "book", "t": 1, "slug": "m1", "bids": [["0.40", 5]],
+             "asks": [["0.45", 5]]},
+            {"k": "book", "t": 1, "slug": "m2", "bids": [["0.40", 5]],
+             "asks": [["0.45", 5]]}]
+    out = RP.replay(recs)
+    assert out["seeded_inventory"] == {"m1": {"YES": "2", "NO": "0"}}
+    assert out["markets_seen"] == 2
+    assert out["markets_with_nonzero_position"] == 1
+    assert out["decisions"][0]["deficit_side"] == "NO"

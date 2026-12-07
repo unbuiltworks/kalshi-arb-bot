@@ -20149,7 +20149,15 @@ class Engine:
                 cause=causes, slug=slug, cfg=cfg,
                 adverse_learned=HS.learned_adverse(
                     mk.get("markouts") or (), min_n=cfg["markout_min_n"]),
+                # entries are evaluated too: the configured per-order (cap)
+                # qty for GROW / OPEN_PAIR, the heavy side's held qty for SELL
+                grow_qty=rn1_max_clip(), pair_cap=pair_cap(slug),
+                sell_qty=max(D(str(mk["pos"]["YES"])),
+                             D(str(mk["pos"]["NO"]))),
                 context={"game_state": gs, "reward": rw or None,
+                         "missing": [k for k, v_ in (
+                             ("bbo", bbo), ("depth", dep or None))
+                             if v_ is None],
                          "engine_decision": decision})
             rec["eval_ms"] = round((time.perf_counter() - t0) * 1000, 3)
             rec.pop("kind", None)

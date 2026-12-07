@@ -79,7 +79,8 @@ def read_records(paths: Iterable[str]) -> List[Dict[str, Any]]:
 
 def replay(records: Iterable[Mapping[str, Any]],
            settlements: Optional[Mapping[str, str]] = None,
-           cfg: Optional[Mapping[str, D]] = None) -> Dict[str, Any]:
+           cfg: Optional[Mapping[str, D]] = None,
+           grow_qty: Any = 1, pair_cap: Any = None) -> Dict[str, Any]:
     cfg = dict(HS.config({}), **(cfg or {}))
     trig = HS.Trigger(cfg)
     books: Dict[str, Dict[str, Any]] = {}
@@ -111,7 +112,9 @@ def replay(records: Iterable[Mapping[str, Any]],
             book = HS.book_from_yes(bk.get("bids") or [],
                                     bk.get("asks") or [])
             rec = HS.evaluate(pos[slug], cost[slug], book=book, cause=cs,
-                              slug=slug, cfg=cfg)
+                              slug=slug, cfg=cfg, grow_qty=grow_qty,
+                              pair_cap=pair_cap,
+                              sell_qty=max(pos[slug].values()))
             lat.append((time.perf_counter() - e0) * 1000)
             rec["t"] = t
             for c in cs:
@@ -135,8 +138,31 @@ def replay(records: Iterable[Mapping[str, Any]],
                               "fee": alt["fee_gross_full"]}
         t_loop += (time.perf_counter() - t0) * 1000
 
+    seeded: Dict[str, Any] = {}
+    filled = set()
+
+    def seed(sl, p_, c_):
+        # starting inventory from the FIRST heartbeat / pos record, only
+        # before that market's first recorded fill
+        if sl in seeded or sl in filled or not isinstance(p_, Mapping):
+            return
+        for s_ in PO.SIDES:
+            pos[sl][s_] = _num(p_.get(s_)) or D(0)
+            cost[sl][s_] = _num((c_ or {}).get(s_)) or D(0) \
+                if isinstance(c_, Mapping) else D(0)
+        seeded[sl] = {s_: str(pos[sl][s_]) for s_ in PO.SIDES}
+
     for r in records:
         seen += 1
+        if r.get("k") == "ev" and r.get("kind") in ("heartbeat", "pos",
+                                                    "position"):
+            if r.get("slug") and isinstance(r.get("pos"), Mapping):
+                seed(r["slug"], r["pos"], r.get("cost"))
+            for sl, m_ in (r.get("markets") or {}).items() \
+                    if isinstance(r.get("markets"), Mapping) else ():
+                if isinstance(m_, Mapping):
+                    seed(sl, m_.get("pos"), m_.get("cost"))
+            continue
         slug = r.get("slug")
         if not slug:
             continue
@@ -160,6 +186,7 @@ def replay(records: Iterable[Mapping[str, Any]],
             px, q = _num(r.get("px")), _num(r.get("qty"))
             if side not in PO.SIDES or px is None or not q:
                 continue
+            filled.add(slug)
             sign = D(-1) if str(r.get("action")).upper() == "SELL" else D(1)
             pos[slug][side] += sign * q
             cost[slug][side] += sign * q * px
@@ -211,7 +238,10 @@ def replay(records: Iterable[Mapping[str, Any]],
         "records": seen, "evaluations": len(decisions),
         "suppressed_by_debounce": trig.suppressed,
         "causes": dict(causes), "chosen": dict(chosen),
-        "actual_fills": len(actual_fills),
+        "actual_fills": len(actual_fills), "seeded_inventory": seeded,
+        "markets_seen": len(set(pos) | set(books)),
+        "markets_with_nonzero_position": sum(
+            1 for v in pos.values() if any(x != 0 for x in v.values())),
         "latency_ms": {"p50": pct(lat, 0.5), "p99": pct(lat, 0.99),
                        "max": round(max(lat), 3) if lat else None,
                        "total_loop_overhead_ms": round(t_loop, 3)},
