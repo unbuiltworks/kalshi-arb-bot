@@ -20190,6 +20190,11 @@ class Engine:
                          "watched": bool(watched),
                          "watch_source": watch_source,
                          "engine_decision": decision})
+            if os.environ.get("PMUS_L5_HYBRID_REWARD_DIAGNOSTIC") == "1":
+                from src import l5_reward_shadow_bridge as RB
+                # Existing ledger only; no network reads or action changes.
+                RB.annotate(rec, lambda plan: self.reward_ledger_plan_value(
+                    slug, mk, plan, D("0.01"), time.time()))
             t1 = time.perf_counter()
             if str(rstate).startswith("missing_input:reward"):
                 rec["missing_inputs"] = sorted(
