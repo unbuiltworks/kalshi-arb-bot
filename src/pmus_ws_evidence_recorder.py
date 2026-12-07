@@ -55,12 +55,35 @@ Environment (names only; never commit values):
                         LIVE 2026-09-08 00:40Z: the unbounded daily tape
                         filled the 50GB volume (ENOSPC) and the recorder
                         crash-looped, taking the probe's evidence with it.
+  PMUS_WS_RAW_SWEEP_TO_PCT  low watermark, percent of the budget the
+                        sweep deletes DOWN TO once the budget is exceeded
+                        (default 100 = stop at the budget, as before).
+  PMUS_WS_RAW_MIN_FREE_BYTES  volume free-space floor (default 0 = off):
+                        below it the oldest parts are deleted even when
+                        the tape is inside its budget.
+  PMUS_WS_RAW_GZIP      exactly "1": closed hourly parts older than
+                        PMUS_WS_RAW_GZIP_AFTER_HOURS (default 3) are
+                        gzipped in the background (verified byte-for-byte
+                        before the source is unlinked). Lossless; the
+                        budget then holds several times more hours.
   PMUS_WS_PERSISTENT_SUBS  exactly "1" keeps ONE socket open across
                         rediscovery: discovery runs while connected, only
                         added markets are subscribed on the live socket,
                         every real disconnect (and boot) writes an explicit
                         `gap` tape row. Unset/anything else = unchanged
                         reconnect-per-cycle behaviour. See PERSIST_ENV.
+  PMUS_WS_PERSIST_MAX_SUBS  subscriptions (subscribe frames) the venue
+                        accepts per connection (default 10, measured live
+                        2026-12-07). Persistent mode never sends more: it
+                        refreshes instead, and a refused subscribe
+                        triggers an immediate refresh (PMUS_WS_VENUE_ERROR).
+  PMUS_WS_PERSIST_UNSUB  exactly "1": release dead subscribe frames and
+                        fold live ones on the open socket so no refresh is
+                        needed. UNVERIFIED on the venue: the first venue
+                        error attributable to it disables it for the life
+                        of the process (PMUS_WS_ALARM unsubscribe_disabled).
+  PMUS_WS_PERSIST_CLOSE_TIMEOUT_S  close-handshake bound in persistent
+                        mode (default 2 s; the library default is 10 s).
 
 Fails closed with NO_CREDENTIALS (exit 2) when the two key envs are
 absent. Reconnects with exponential backoff (1..30s).
@@ -76,6 +99,8 @@ import base64
 import json
 import os
 import re
+import shutil
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
@@ -99,6 +124,8 @@ PREFIXES_ENV = "PMUS_WS_PREFIXES"          # default "" = ALL markets (props too
 HYDRATE_BYTES_ENV = "PMUS_WS_HYDRATE_MAX_BYTES"
 DEFAULT_HYDRATE_BYTES = 64 * 1024 * 1024   # total over the newest parts; 0 = unbounded
 RAW_MAX_BYTES_ENV = "PMUS_WS_RAW_MAX_BYTES"
+RAW_SWEEP_TO_PCT_ENV = "PMUS_WS_RAW_SWEEP_TO_PCT"    # low watermark, % of budget
+RAW_MIN_FREE_ENV = "PMUS_WS_RAW_MIN_FREE_BYTES"      # volume free-space floor
 DEFAULT_RAW_MAX_BYTES = 12 * 1024 ** 3      # raw tape budget on the volume
 TAPE_WRITE_ERRORS = {"n": 0, "last_alarm": 0.0}
 EXPAND_PAGES_ENV = "PMUS_WS_EXPAND_PAGES"  # 0 disables global enumeration
@@ -1123,24 +1150,92 @@ def daily_path(root: Path, now: Optional[datetime] = None) -> Path:
 
 def tape_parts(root: Path) -> list:
     """Every raw tape part, oldest first (daily file of a day sorts before
-    that day's hourly parts: '.' < '_')."""
+    that day's hourly parts: '.' < '_'). Parts gzipped by
+    compress_closed_parts (`*.jsonl.gz`) are included; read any part with
+    read_tape_tail / open_tape_text."""
     raw = root / "raw"
     if not raw.exists():
         return []
-    return sorted(p for p in raw.glob("pmus_ws_*.jsonl") if p.is_file())
+    return sorted(p for pat in ("pmus_ws_*.jsonl", "pmus_ws_*.jsonl.gz")
+                  for p in raw.glob(pat) if p.is_file())
+
+
+def open_tape_text(path: Path):
+    """Text handle on one tape part, plain or gzipped."""
+    if path.name.endswith(".gz"):
+        import gzip
+        return gzip.open(path, "rt", encoding="utf-8", errors="replace")
+    return path.open("r", encoding="utf-8", errors="replace")
+
+
+def read_tape_tail(path: Path, budget: Optional[int]) -> tuple:
+    """(text, bytes_taken, truncated) for the NEWEST `budget` bytes of one
+    part (None = all of it). A gzipped part has no cheap tail: it is
+    decompressed and the tail of the plain bytes is taken."""
+    if path.name.endswith(".gz"):
+        import gzip
+        with gzip.open(path, "rb") as f:
+            data = f.read()
+        size = len(data)
+        take = size if budget is None else min(size, budget)
+        data = data[size - take:]
+    else:
+        with path.open("rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            take = size if budget is None else min(size, budget)
+            f.seek(size - take)
+            data = f.read()
+    return data.decode("utf-8", errors="replace"), take, take < size
 
 
 def raw_max_bytes() -> int:
     return int(os.getenv(RAW_MAX_BYTES_ENV, str(DEFAULT_RAW_MAX_BYTES)))
 
 
+def raw_sweep_to_pct() -> float:
+    """Low watermark in percent of the budget, clamped to [10, 100];
+    100 (the default, and any unparsable value) is the old behaviour."""
+    try:
+        v = float(os.getenv(RAW_SWEEP_TO_PCT_ENV, "") or 100.0)
+    except ValueError:
+        return 100.0
+    return min(100.0, max(10.0, v))
+
+
+def raw_min_free_bytes() -> int:
+    try:
+        return max(0, int(os.getenv(RAW_MIN_FREE_ENV, "") or 0))
+    except ValueError:
+        return 0
+
+
+def volume_usage(root: Path) -> Optional[dict]:
+    """total/used/free bytes of the filesystem holding the tape, or None."""
+    try:
+        probe = root / "raw"
+        du = shutil.disk_usage(probe if probe.exists() else root)
+        return {"total": du.total, "used": du.used, "free": du.free}
+    except OSError:
+        return None
+
+
 def sweep_raw_tapes(root: Path, max_bytes: Optional[int] = None,
-                    now: Optional[datetime] = None) -> dict:
+                    now: Optional[datetime] = None,
+                    usage: Optional[Mapping[str, Any]] = None) -> dict:
     """Delete the OLDEST tape parts until the raw directory fits
     `max_bytes`; the part being written now is never deleted. Returns an
     audit row (deleted parts, bytes freed, bytes kept). Errors never
     propagate: a sweep that cannot delete reports it and the write path
-    raises its own alarm."""
+    raises its own alarm.
+
+    Two optional margins, both inert by default:
+      * PMUS_WS_RAW_SWEEP_TO_PCT < 100: once the budget is exceeded the
+        sweep continues down to that percentage of it, so the tape does
+        not sit at the budget between sweeps;
+      * PMUS_WS_RAW_MIN_FREE_BYTES > 0: when the VOLUME has less free
+        space than that (whoever filled it), oldest parts go until it does.
+    A part being gzipped right now is skipped, never deleted mid-copy."""
     budget = raw_max_bytes() if max_bytes is None else int(max_bytes)
     current = daily_path(root, now)
     parts = tape_parts(root)
@@ -1151,22 +1246,194 @@ def sweep_raw_tapes(root: Path, max_bytes: Optional[int] = None,
         except OSError:
             sizes[p] = 0
     total = sum(sizes.values())
+    target = budget
+    if budget > 0 and total > budget:
+        target = int(budget * raw_sweep_to_pct() / 100.0)
+    min_free = raw_min_free_bytes()
+    vol = dict(usage) if usage is not None else (
+        volume_usage(root) if min_free > 0 else None)
+    free = vol["free"] if vol else None
     deleted, freed, errors = [], 0, []
     for p in parts:
-        if budget <= 0 or total <= budget:
+        over_budget = budget > 0 and total > target
+        low_space = min_free > 0 and free is not None and free < min_free
+        if not (over_budget or low_space):
             break
-        if p == current:
+        if p == current or p.name in GZIP_BUSY:
             continue
         try:
             p.unlink()
             deleted.append(p.name)
             freed += sizes[p]
             total -= sizes[p]
+            if free is not None:
+                free += sizes[p]
         except OSError as exc:
             errors.append(f"{p.name}:{type(exc).__name__}")
-    return {"budget_bytes": budget, "parts_before": len(parts),
-            "deleted": deleted, "freed_bytes": freed, "kept_bytes": total,
-            "kept_parts": len(parts) - len(deleted), "errors": errors}
+    out = {"budget_bytes": budget, "parts_before": len(parts),
+           "deleted": deleted, "freed_bytes": freed, "kept_bytes": total,
+           "kept_parts": len(parts) - len(deleted), "errors": errors}
+    if target != budget:
+        out["sweep_to_bytes"] = target
+    if min_free > 0:
+        out["min_free_bytes"] = min_free
+        out["free_bytes_after"] = free
+    return out
+
+
+# ---- lossless compression of CLOSED hourly parts (OFF unless enabled) ----
+#: MEASURED 2026-12-07: one hourly part is ~1.03-1.08 GB of JSON text, so a
+#: 20 GiB budget holds ~12 hours and the tape sits at 95-100% of the budget
+#: permanently (the sweep only ever removes the one oldest part). gzip keeps
+#: every byte and makes the same budget hold several times more hours.
+RAW_GZIP_ENV = "PMUS_WS_RAW_GZIP"
+RAW_GZIP_AFTER_H_ENV = "PMUS_WS_RAW_GZIP_AFTER_HOURS"
+DEFAULT_RAW_GZIP_AFTER_H = 3.0
+GZIP_BUSY: set = set()               # part names being compressed right now
+GZIP_STATS = {"compressed": 0, "bytes_before": 0, "bytes_after": 0,
+              "errors": 0, "last_error": None, "running": False}
+
+
+def raw_gzip() -> bool:
+    return os.getenv(RAW_GZIP_ENV, "") == "1"
+
+
+def raw_gzip_after_hours() -> float:
+    try:
+        v = float(os.getenv(RAW_GZIP_AFTER_H_ENV, "")
+                  or DEFAULT_RAW_GZIP_AFTER_H)
+    except ValueError:
+        return DEFAULT_RAW_GZIP_AFTER_H
+    return max(1.0, v)               # never the part of the last hour
+
+
+def part_hour(path: Path) -> Optional[datetime]:
+    """UTC start of the hour (or day) a tape part covers, from its name."""
+    stem = path.name.split(".", 1)[0][len("pmus_ws_"):]
+    for fmt in ("%Y%m%d_%H", "%Y%m%d"):
+        try:
+            return datetime.strptime(stem, fmt).replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+    return None
+
+
+def gzip_candidates(root: Path, now: Optional[datetime] = None,
+                    after_hours: Optional[float] = None) -> list:
+    """Plain HOURLY parts that closed at least `after_hours` ago, oldest
+    first. Never the part being written; never a legacy daily file (its
+    name does not say when it closed)."""
+    now = now or datetime.now(timezone.utc)
+    after = raw_gzip_after_hours() if after_hours is None \
+        else max(1.0, float(after_hours))
+    current = daily_path(root, now)
+    out = []
+    for p in tape_parts(root):
+        if p.name.endswith(".gz") or p == current or "_" not in \
+                p.name[len("pmus_ws_"):]:
+            continue
+        start = part_hour(p)
+        if start is None:
+            continue
+        if (now - start).total_seconds() >= (after + 1.0) * 3600.0:
+            out.append(p)
+    return out
+
+
+def _sha256_stream(fh) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    for block in iter(lambda: fh.read(1 << 20), b""):
+        h.update(block)
+    return h.hexdigest()
+
+
+def gzip_part(path: Path, level: int = 6) -> dict:
+    """gzip one closed part and VERIFY before unlinking the source: the
+    source goes only when the archive decompresses to the same sha256
+    (the rule of src/l5_state_retention.compress). Any failure leaves the
+    source in place and removes the partial archive. Never raises."""
+    import gzip
+    gz = path.with_name(path.name + ".gz")
+    tmp = path.with_name(path.name + ".gz.tmp")
+    try:
+        st = path.stat()
+        with path.open("rb") as fin:
+            src_sha = _sha256_stream(fin)
+        with path.open("rb") as fin, gzip.open(tmp, "wb",
+                                               compresslevel=level) as fout:
+            shutil.copyfileobj(fin, fout, 1 << 20)
+        with gzip.open(tmp, "rb") as back:
+            if _sha256_stream(back) != src_sha:
+                raise OSError("archive does not match source")
+        if path.stat().st_size != st.st_size:
+            raise OSError("source changed while compressing")
+        after = tmp.stat().st_size
+        os.utime(tmp, (st.st_atime, st.st_mtime))   # readers filter by age
+        tmp.replace(gz)
+        path.unlink()
+        return {"ok": True, "part": path.name, "bytes_before": st.st_size,
+                "bytes_after": after, "sha256": src_sha}
+    except Exception as exc:                      # noqa: BLE001
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        return {"ok": False, "part": path.name,
+                "err": f"{type(exc).__name__}:{str(exc)[:120]}"}
+
+
+def compress_closed_parts(root: Path, now: Optional[datetime] = None,
+                          max_parts: int = 1) -> list:
+    """Compress up to `max_parts` eligible parts (oldest first). Blocking:
+    call it on a thread (start_gzip_worker)."""
+    done = []
+    for p in gzip_candidates(root, now)[:max(0, int(max_parts))]:
+        GZIP_BUSY.add(p.name)
+        try:
+            res = gzip_part(p)
+        finally:
+            GZIP_BUSY.discard(p.name)
+        if res["ok"]:
+            GZIP_STATS["compressed"] += 1
+            GZIP_STATS["bytes_before"] += res["bytes_before"]
+            GZIP_STATS["bytes_after"] += res["bytes_after"]
+        else:
+            GZIP_STATS["errors"] += 1
+            GZIP_STATS["last_error"] = res["err"]
+        done.append(res)
+    return done
+
+
+def start_gzip_worker(root: Path) -> bool:
+    """One part per call on a daemon thread; a no-op while one is running,
+    when the flag is off or when nothing is eligible. The event loop and
+    the tape writer never wait for it."""
+    if not raw_gzip() or GZIP_STATS["running"]:
+        return False
+    try:
+        if not gzip_candidates(root):
+            return False
+    except Exception:                             # noqa: BLE001
+        return False
+    GZIP_STATS["running"] = True
+
+    def _work() -> None:
+        try:
+            for res in compress_closed_parts(root, max_parts=1):
+                print("PMUS_WS_STATUS " + json.dumps(
+                    {"raw_gzip": {**res, "totals": {
+                        k: GZIP_STATS[k] for k in
+                        ("compressed", "bytes_before", "bytes_after",
+                         "errors")}}},
+                    separators=(",", ":"), default=str), flush=True)
+        except Exception as exc:                  # noqa: BLE001
+            GZIP_STATS["errors"] += 1
+            GZIP_STATS["last_error"] = f"{type(exc).__name__}:{str(exc)[:120]}"
+        finally:
+            GZIP_STATS["running"] = False
+    threading.Thread(target=_work, name="pmus-raw-gzip", daemon=True).start()
+    return True
 
 
 def append(root: Path, row: Mapping[str, Any]) -> None:
@@ -2445,16 +2712,11 @@ def iter_recent_tape_rows(root: Path, now: Optional[float] = None,
         if budget is not None and budget <= 0:
             break
         try:
-            with path.open("rb") as f:
-                f.seek(0, 2)
-                size = f.tell()
-                take = size if budget is None else min(size, budget)
-                f.seek(size - take)
-                data = f.read().decode("utf-8", errors="replace")
-        except OSError:
+            data, take, truncated = read_tape_tail(path, budget)
+        except Exception:                         # noqa: BLE001
             continue
         lines = data.splitlines()
-        if take < size and lines:
+        if truncated and lines:
             lines = lines[1:]                     # drop the partial first line
         chunks.append(lines)
         if budget is not None:
@@ -2535,6 +2797,30 @@ DEFAULT_PERSIST_MAX_SESSION_S = 3600.0
 PERSIST_HTTP_PAD_S = 2.0
 #: a released request_id may legitimately deliver in-flight frames this long
 PERSIST_UNSUB_GRACE_S = 15.0
+#: MEASURED LIVE 2026-12-07 18:48-19:53Z (deployment 230d25d6, 31db1a86):
+#: the venue accepts 10 subscriptions (subscribe frames, market-data and
+#: trade counted separately) on one connection. The 11th and every later
+#: one is answered with
+#:   {"requestId": ..., "error": "max subscriptions per connection reached"}
+#: and delivers NOTHING -- twice in a row the connect burst (6 frames) plus
+#: two incremental adds (4 frames) worked and every add after that was
+#: rejected, so the markets in it (every new BTC 5m window among them) went
+#: unrecorded until the next full refresh. The ledger therefore counts
+#: subscribe frames, never asks for more than this many, and treats a
+#: rejected subscribe as a reason to refresh at once.
+PERSIST_MAX_SUBS_ENV = "PMUS_WS_PERSIST_MAX_SUBS"
+DEFAULT_PERSIST_MAX_SUBS = 10
+#: Close handshake bound in persistent mode. The one refresh observed live
+#: spent 10.06 s between leaving the session and being connected again --
+#: the websockets default close_timeout -- while reconnecting itself takes
+#: well under a second.
+PERSIST_CLOSE_TIMEOUT_ENV = "PMUS_WS_PERSIST_CLOSE_TIMEOUT_S"
+DEFAULT_PERSIST_CLOSE_TIMEOUT_S = 2.0
+#: an error frame without a request id is attributed to the frame this
+#: process sent at most this long before it
+PERSIST_ERROR_ATTRIB_S = 5.0
+#: silence that counts as an idle socket (the reconnect path's recv timeout)
+PERSIST_IDLE_S = 15.0
 
 
 def persistent_subs() -> bool:
@@ -2543,6 +2829,32 @@ def persistent_subs() -> bool:
 
 def persist_unsub() -> bool:
     return os.getenv(PERSIST_UNSUB_ENV, "") == "1"
+
+
+def persist_max_subs() -> int:
+    try:
+        v = int(os.getenv(PERSIST_MAX_SUBS_ENV, "")
+                or DEFAULT_PERSIST_MAX_SUBS)
+    except ValueError:
+        return DEFAULT_PERSIST_MAX_SUBS
+    return v if v >= 2 else DEFAULT_PERSIST_MAX_SUBS
+
+
+def persist_close_timeout_s() -> float:
+    try:
+        v = float(os.getenv(PERSIST_CLOSE_TIMEOUT_ENV, "")
+                  or DEFAULT_PERSIST_CLOSE_TIMEOUT_S)
+    except ValueError:
+        return DEFAULT_PERSIST_CLOSE_TIMEOUT_S
+    return v if v > 0 else DEFAULT_PERSIST_CLOSE_TIMEOUT_S
+
+
+def sub_frames_for(n_slugs: int, chunk: Optional[int]) -> int:
+    """Subscribe frames subscribe_frames() emits for n slugs (0 for none)."""
+    if n_slugs <= 0:
+        return 0
+    parts = 1 if not chunk or chunk <= 0 else -(-n_slugs // chunk)
+    return 2 * parts
 
 
 def persist_max_session_s() -> float:
@@ -2563,6 +2875,7 @@ class SubLedger:
     def __init__(self) -> None:
         self.batches: list = []
         self.released: dict = {}          # request_id -> released batch
+        self.rejected: set = set()        # request_ids the venue refused
         self.unsub_ineffective = False
 
     def add(self, slugs: list, chunk: Optional[int] = None) -> list:
@@ -2616,6 +2929,36 @@ class SubLedger:
         self.unsub_ineffective = True
         return b
 
+    def live_frames(self) -> int:
+        """Subscriptions this socket is believed to hold at the venue."""
+        return len(self.live_rids())
+
+    def batch_of(self, rid: Any) -> Optional[dict]:
+        """The batch (live or released) a request id belongs to."""
+        if not rid:
+            return None
+        for b in self.batches:
+            if rid in b["rids"]:
+                return b
+        return None
+
+    def drop(self, batch: dict) -> None:
+        """Forget a batch the venue REJECTED: it was never on the socket."""
+        self.batches = [b for b in self.batches if b is not batch]
+        for r in batch["rids"]:
+            self.released.pop(r, None)
+            self.rejected.add(r)
+
+    def restore(self, batch: dict) -> None:
+        """A release that did not take: the batch counts again."""
+        batch["released_at"] = None
+        for r in batch["rids"]:
+            self.released.pop(r, None)
+
+    def released_since(self, t: float) -> list:
+        return [b for b in self.batches if b["released_at"] is not None
+                and b["released_at"] >= t]
+
     def overlap_slugs(self) -> set:
         """Slugs carried by more than one batch (released ones included:
         a release is only a request). Only these can ever be duplicated."""
@@ -2643,6 +2986,120 @@ def persist_decision(on_socket: Iterable[str], wanted: list, cap: int) -> dict:
     limit = max(int(cap), len(uniq))
     return {"add": add, "dead": dead, "limit": limit,
             "refresh": len(on) + len(add) > limit}
+
+
+def slot_plan(ledger: SubLedger, wanted: Iterable[str], add: list,
+              max_subs: int, chunk: Optional[int], allow_unsub: bool,
+              market_limit: Optional[int] = None) -> dict:
+    """Pure: how to carry `add` on a socket that holds at most `max_subs`
+    subscriptions (and at most `market_limit` markets).
+
+    Without unsubscribe the only choices are "add" or "refresh". With it:
+      release   batches none of whose markets are wanted any more
+      fold      live batches that are unsubscribed and whose still-wanted
+                markets are re-subscribed together with `add` in ONE new
+                batch -- several subscriptions become one, and the dead
+                markets they carried leave the socket
+    sub_first is True when the new batch fits BEFORE the folded ones are
+    released: the market is then never without a subscription and the
+    overlap is removed by FrameDedup. Folding starts two frames below
+    `max_subs` so that this is the normal case. Otherwise the folded batches are
+    released first and their markets resume with the new batch's snapshot.
+    refresh=True means no arrangement fits: reconnect with exactly `wanted`.
+    """
+    want = set(wanted)
+    live = ledger.live_batches()
+    release = [b for b in live if not (b["slugs"] & want)] \
+        if allow_unsub else []
+    keep = [b for b in live if not any(b is r for r in release)]
+    subscribe = list(dict.fromkeys(add))
+    fold: list = []
+
+    def used() -> int:
+        return sum(len(b["rids"]) for b in keep)
+
+    def need() -> int:
+        return sub_frames_for(len(subscribe), chunk)
+
+    def on_after() -> set:
+        out = set(subscribe)
+        for b in keep:
+            out |= b["slugs"]
+        return out
+
+    def fold_one(b: dict) -> None:
+        nonlocal keep, subscribe
+        keep = [x for x in keep if x is not b]
+        fold.append(b)
+        have = set(subscribe)
+        subscribe = subscribe + sorted((b["slugs"] & want) - have)
+
+    used_before_fold = used()
+    # With unsubscribe, one frame pair is kept free whenever possible, so
+    # the NEXT fold can subscribe the replacement before releasing anything.
+    reserve = 2 if max_subs >= 6 else 0
+    if allow_unsub:
+        if subscribe and used() + need() > max_subs - reserve:
+            # fewest still-wanted markets first: the least re-subscribed
+            for b in sorted(keep, key=lambda x: (len(x["slugs"] & want),
+                                                 len(x["slugs"]))):
+                fold_one(b)
+                if used() + need() <= max_subs - reserve:
+                    break
+        while market_limit is not None and len(on_after()) > market_limit:
+            dead = [b for b in keep if b["slugs"] - want]
+            if not dead:
+                break
+            fold_one(max(dead, key=lambda x: len(x["slugs"] - want)))
+    after = on_after()
+    refresh = used() + need() > max_subs or (
+        market_limit is not None and len(after) > market_limit)
+    return {"release": release, "fold": fold, "subscribe": subscribe,
+            "frames_after": used() + need(), "on_after": after,
+            "sub_first": bool(fold) and used_before_fold + need() <= max_subs,
+            "refresh": refresh,
+            "why": None if not refresh else (
+                "sub_slots" if used() + need() > max_subs else "cap")}
+
+
+def venue_error_info(msg: Mapping[str, Any], ledger: SubLedger,
+                     last_sent: Mapping[str, Any], now_mono: float) -> dict:
+    """What an error frame is about, as far as this process can tell.
+
+    A frame WITH a request id is the venue's answer to that subscribe (or,
+    for a released id, to that unsubscribe). One WITHOUT is attributed to
+    the last frame sent, when that was recent. Nothing is guessed beyond
+    that: `attributed_to` is "unknown" otherwise."""
+    rid = msg.get("requestId") or msg.get("request_id")
+    err = msg.get("error")
+    text = err if isinstance(err, str) else json.dumps(err, default=str)
+    batch = ledger.batch_of(rid)
+    age = now_mono - float(last_sent.get("mono") or 0.0) \
+        if last_sent.get("kind") else None
+    recent = {k for k, t in (last_sent.get("kinds") or {}).items()
+              if now_mono - t <= PERSIST_ERROR_ATTRIB_S}
+    if batch is not None:
+        to = "subscribe" if batch["released_at"] is None else "unsubscribe"
+    elif rid and rid in ledger.rejected:
+        to = "subscribe_already_rejected"
+    elif "unsubscribe" in recent:
+        # the unverified frame takes the blame when it is a candidate
+        to = "unsubscribe"
+    elif age is not None and age <= PERSIST_ERROR_ATTRIB_S:
+        to = str(last_sent["kind"])
+    else:
+        to = "unknown"
+    slugs = sorted(batch["slugs"]) if batch is not None else []
+    return {"error": str(text)[:200], "request_id": rid,
+            "subscription_type": msg.get("subscriptionType")
+            or msg.get("subscription_type"),
+            "attributed_to": to, "n_markets": len(slugs),
+            "markets": slugs[:12],
+            "initial_batch": bool(batch and batch.get("initial")),
+            "last_sent": last_sent.get("kind"),
+            "last_sent_age_s": round(age, 3) if age is not None else None,
+            "live_sub_frames": ledger.live_frames(),
+            "max_subs_error": "max subscriptions" in str(text).lower()}
 
 
 def frame_slug(msg: Any) -> str:
@@ -2771,7 +3228,9 @@ async def run(minutes: Optional[float]) -> int:
     except Exception as exc:                      # noqa: BLE001
         sweep = {"error": f"{type(exc).__name__}:{str(exc)[:120]}"}
     print("PMUS_WS_STATUS " + json.dumps(
-        {"raw_retention": {**sweep, "trigger": "boot"}},
+        {"raw_retention": {**sweep, "trigger": "boot",
+                           "volume": volume_usage(root),
+                           "gzip": raw_gzip()}},
         separators=(",", ":"), default=str), flush=True)
     try:
         hyd_bytes = int(os.getenv(HYDRATE_BYTES_ENV,
@@ -2995,13 +3454,26 @@ async def run(minutes: Optional[float]) -> int:
                 side_busy["tick"] = False
         loop.run_in_executor(worker, _tick)
 
+    retention_logged = {"t": time.monotonic()}
+
     def sweep_cycle() -> None:
         try:
             sweep = sweep_raw_tapes(root)
-            if sweep["deleted"] or sweep["errors"]:
+            # an hourly row even when nothing was deleted, so the tape and
+            # volume numbers are always in the log (one stat per part)
+            hourly = time.monotonic() - retention_logged["t"] >= 3600.0
+            if sweep["deleted"] or sweep["errors"] or hourly:
+                retention_logged["t"] = time.monotonic()
                 print("PMUS_WS_STATUS " + json.dumps(
-                    {"raw_retention": {**sweep, "trigger": "discovery"}},
+                    {"raw_retention": {**sweep, "trigger": "discovery",
+                                       "volume": volume_usage(root),
+                                       "gzip": {k: GZIP_STATS[k] for k in
+                                                ("compressed", "bytes_before",
+                                                 "bytes_after", "errors",
+                                                 "last_error")}
+                                       if raw_gzip() else False}},
                     separators=(",", ":"), default=str), flush=True)
+            start_gzip_worker(root)
         except Exception as exc:                  # noqa: BLE001
             print("PMUS_WS_STATUS " + json.dumps(
                 {"raw_retention": {"error": f"{type(exc).__name__}:{str(exc)[:120]}"}}),
@@ -3119,7 +3591,34 @@ async def run(minutes: Optional[float]) -> int:
     dedup = FrameDedup()
     ledger = SubLedger()
     pstats = {"adds": 0, "sub_frames": 0, "unsub_frames": 0, "refreshes": 0,
-              "discoveries_connected": 0}
+              "discoveries_connected": 0, "folds": 0, "venue_errors": 0,
+              "sub_rejected": 0, "unsub_verified": False}
+    # run-lifetime: what the venue has taught this process
+    learned = {"max_subs": None,      # lowered when a subscribe is refused
+               "unsub_off": None,     # why unsubscribe was abandoned
+               "hb_off": False}       # the venue refused our heartbeat frame
+    last_sent: dict = {"kind": None, "mono": 0.0, "kinds": {}}
+
+    def note_sent(kind: str) -> None:
+        t = time.monotonic()
+        last_sent["kind"], last_sent["mono"] = kind, t
+        last_sent["kinds"][kind] = t
+
+    def eff_max_subs() -> int:
+        m = persist_max_subs()
+        return m if learned["max_subs"] is None else min(m, learned["max_subs"])
+
+    def unsub_abandon(why: str, markets: Iterable[str]) -> None:
+        if learned["unsub_off"] is None:
+            learned["unsub_off"] = str(why)[:200]
+            print("PMUS_WS_ALARM " + json.dumps(
+                {"kind": "unsubscribe_disabled", "why": learned["unsub_off"],
+                 "markets": sorted(markets)[:24],
+                 "labels": "no further unsubscribe frames in this process; "
+                           "dead subscriptions are dropped by a full "
+                           "refresh instead (the behaviour without "
+                           + PERSIST_UNSUB_ENV + ")"},
+                separators=(",", ":")), flush=True)
     # BOOT is a gap too: its start is the last heartbeat the previous
     # process wrote (None when there is none); it is closed by the first
     # frame of the first session, like every other gap.
@@ -3175,15 +3674,33 @@ async def run(minutes: Optional[float]) -> int:
         try:
             headers = auth_headers(os.environ[KEY_ENV].strip(),
                                    os.environ[SECRET_ENV].strip())
+            _conn_kw = {"close_timeout": persist_close_timeout_s()} \
+                if persist else {}
             async with websockets.connect(
                     WS_URL, additional_headers=headers,
-                    max_size=8 * 1024 * 1024) as ws:
+                    max_size=8 * 1024 * 1024, **_conn_kw) as ws:
                 backoff = 1.0
                 chunk = int(os.getenv(SUB_CHUNK_ENV, str(DEFAULT_SUB_CHUNK)))
+                if persist and slugs and \
+                        sub_frames_for(len(slugs), chunk) > eff_max_subs():
+                    # more frames than the venue accepts on one connection
+                    # are CERTAIN to be refused; larger frames are the only
+                    # way to carry the plan
+                    _fit = -(-len(slugs) // max(1, eff_max_subs() // 2))
+                    print("PMUS_WS_STATUS " + json.dumps(
+                        {"persist_chunk_raised": {
+                            "from": chunk, "to": _fit, "markets": len(slugs),
+                            "max_subs": eff_max_subs()}},
+                        separators=(",", ":")), flush=True)
+                    chunk = _fit
                 frames = ledger.add(slugs, chunk) if persist \
                     else subscribe_frames(slugs, chunk)
+                for _b in ledger.batches:
+                    _b["initial"] = True
                 for frame in frames:
                     await ws.send(json.dumps(guard_outbound(frame)))
+                if persist and frames:
+                    note_sent("subscribe")
                 session_start = time.monotonic()
                 health.new_session(time.time())
                 if md_cap is not None:
@@ -3199,6 +3716,7 @@ async def run(minutes: Optional[float]) -> int:
                 rollover_at = next_window_boundary()
                 next_disc_at = session_start + rediscover_s + PERSIST_HTTP_PAD_S
                 last_idle = session_start
+                last_rx_mono = session_start
                 overlap: set = set()
                 pending_first: dict = {}
                 pstats["sub_frames"] += len(frames) if persist else 0
@@ -3236,14 +3754,16 @@ async def run(minutes: Optional[float]) -> int:
                                 plan_cycle(targets)
                             plan_at = time.monotonic()
                             cap = int(os.getenv(MAX_MARKETS_ENV, "24"))
-                            _rel = ledger.releasable(_want) \
-                                if persist_unsub() and \
-                                not ledger.unsub_ineffective else []
-                            _on = ledger.on_socket()
-                            for _b in _rel:
-                                _on -= _b["slugs"]
-                            _dec = persist_decision(_on, _want, cap)
-                            _why = "cap" if _dec["refresh"] else (
+                            _allow = persist_unsub() and \
+                                learned["unsub_off"] is None and \
+                                not ledger.unsub_ineffective
+                            _max_subs = eff_max_subs()
+                            _dec = persist_decision(
+                                ledger.on_socket(), _want, cap)
+                            _sp = slot_plan(ledger, _want, _dec["add"],
+                                            _max_subs, chunk, _allow,
+                                            _dec["limit"])
+                            _why = _sp["why"] if _sp["refresh"] else (
                                 "max_session" if time.monotonic()
                                 - session_start > max_session_s else None)
                             slugs = list(_want)
@@ -3257,28 +3777,49 @@ async def run(minutes: Optional[float]) -> int:
                                 session_reason = "persist_refresh:" + _why
                                 break
                             _now = time.time()
-                            _unsub = [f for _b in _rel
-                                      for f in ledger.release(_b, _now)]
-                            _subs = ledger.add(_dec["add"], chunk)
-                            # release first, so the venue never sees more
-                            # than the cap even momentarily
-                            for _f in _unsub + _subs:
+                            _rel = _sp["release"] + _sp["fold"]
+                            _un_dead = [f for _b in _sp["release"]
+                                        for f in ledger.release(_b, _now)]
+                            _un_fold = [f for _b in _sp["fold"]
+                                        for f in ledger.release(_b, _now)]
+                            _n_before = len(ledger.batches)
+                            _subs = ledger.add(_sp["subscribe"], chunk)
+                            _seq = sum(len(_b["rids"])
+                                       for _b in ledger.batches)
+                            for _b in ledger.batches[_n_before:]:
+                                _b["seq"] = _seq
+                            _unsub = _un_dead + _un_fold
+                            # fully dead frames go first, so the venue never
+                            # holds more than the limit even momentarily; a
+                            # folded frame is released AFTER its replacement
+                            # whenever a slot is free for that
+                            _order = _un_dead + (
+                                _subs + _un_fold if _sp["sub_first"]
+                                else _un_fold + _subs)
+                            for _f in _order:
                                 await ws.send(json.dumps(guard_outbound(_f)))
+                                note_sent(next(iter(_f)))
                             pstats["unsub_frames"] += len(_unsub)
                             pstats["sub_frames"] += len(_subs)
                             pstats["adds"] += len(_dec["add"])
+                            pstats["folds"] += len(_sp["fold"])
                             overlap = ledger.overlap_slugs()
                             for _s in _dec["add"]:
                                 pending_first[_s] = time.monotonic()
-                            _pd = {"on_socket": len(ledger.on_socket()),
+                            _on_now = ledger.on_socket()
+                            _pd = {"on_socket": len(_on_now),
                                    "wanted": len(slugs),
-                                   "dead": len(_dec["dead"]),
+                                   "dead": len(_on_now - set(slugs)),
                                    "limit": _dec["limit"],
+                                   "sub_slots": ledger.live_frames(),
+                                   "max_subs": _max_subs,
                                    "session_s": round(time.monotonic()
                                                       - session_start, 1),
                                    "dup_dropped": dedup.dropped,
                                    "unsub_ineffective":
-                                   ledger.unsub_ineffective, **pstats}
+                                   ledger.unsub_ineffective,
+                                   "unsub_disabled": learned["unsub_off"],
+                                   **pstats}
                             discovery_diag = {**discovery_diag, "persist": _pd}
                             side_state["discovery"] = dict(discovery_diag)
                             # one line per applied discovery: it replaces
@@ -3291,7 +3832,16 @@ async def run(minutes: Optional[float]) -> int:
                                  "subscribe_frames": len(_subs),
                                  "unsubscribe_frames": len(_unsub),
                                  "released": sorted(
-                                     x for _b in _rel for x in _b["slugs"]),
+                                     x for _b in _sp["release"]
+                                     for x in _b["slugs"]),
+                                 "folded_frames": sum(
+                                     len(_b["rids"]) for _b in _sp["fold"]),
+                                 "resubscribed": len(_sp["subscribe"])
+                                 - len(_dec["add"]),
+                                 "fold_order": (
+                                     "subscribe_first" if _sp["sub_first"]
+                                     else "unsubscribe_first")
+                                 if _sp["fold"] else None,
                                  **_pd, "counts": health.counts,
                                  "md_capture": md_cap.stats()
                                  if md_cap is not None else None},
@@ -3323,16 +3873,28 @@ async def run(minutes: Optional[float]) -> int:
                         recv_wall_ns = time.time_ns()
                         recv_mono_ns = time.monotonic_ns()
                     except asyncio.TimeoutError:
+                        # In persistent mode the short timeouts are timer
+                        # wake-ups, not silence. IDLE means what it means on
+                        # the reconnect path: no frame for 15 s. (LIVE
+                        # 2026-12-07: a wake-up on a BUSY socket was taken
+                        # for idle once per discovery and the keep-alive
+                        # frame sent then is the one frame this process
+                        # sends at the moments the venue answered
+                        # {"error":"invalid_message"} -- 12 of the 30 error
+                        # frames of that session.)
                         if persist and recv_timeout < 15.0 and \
-                                time.monotonic() - last_idle < 15.0:
+                                time.monotonic() - max(
+                                    last_idle, last_rx_mono) < PERSIST_IDLE_S:
                             continue              # a scheduling wake-up only
                         last_idle = time.monotonic()
                         heartbeat_file(root, messages=msgs,
                                        subscribed=len(slugs))
-                        if time.monotonic() - last_hb_sent >= IDLE_HEARTBEAT_S:
+                        if time.monotonic() - last_hb_sent >= IDLE_HEARTBEAT_S \
+                                and not learned["hb_off"]:
                             # keep-alive on an idle socket (venue guidance)
                             await ws.send(json.dumps(guard_outbound({"heartbeat": {}})))
                             last_hb_sent = time.monotonic()
+                            note_sent("heartbeat")
                         schedule_status(True)
                         if should_reconnect_starved(
                                 health, live_events_of(discovery_diag),
@@ -3346,6 +3908,7 @@ async def run(minutes: Optional[float]) -> int:
                     except json.JSONDecodeError:
                         msg = {"raw": str(raw)[:2000]}
                     if persist:
+                        last_rx_mono = recv_mono_ns / 1e9
                         last_frame_wall = recv_wall_ns / 1e9
                         if gap_open is not None:
                             close_gap(last_frame_wall)   # before the frame
@@ -3355,6 +3918,9 @@ async def run(minutes: Optional[float]) -> int:
                                 last_frame_wall)
                             if _b is not None:
                                 overlap = ledger.overlap_slugs()
+                                unsub_abandon(
+                                    "frames still arrive under a released "
+                                    "request_id", _b["slugs"])
                                 print("PMUS_WS_ALARM " + json.dumps(
                                     {"kind": "unsubscribe_ineffective",
                                      "markets": sorted(_b["slugs"]),
@@ -3373,6 +3939,23 @@ async def run(minutes: Optional[float]) -> int:
                                          time.monotonic()
                                          - pending_first.pop(_slug), 3)},
                                     separators=(",", ":")), flush=True)
+                                _nb = [b for b in ledger.live_batches()
+                                       if _slug in b["slugs"]]
+                                if _nb and ledger.released and \
+                                        not pstats["unsub_verified"] and \
+                                        _nb[-1].get("seq", 0) > eff_max_subs():
+                                    # data under a subscription the venue
+                                    # would have refused had the released
+                                    # ones still counted
+                                    pstats["unsub_verified"] = True
+                                    print("PMUS_WS_SUB " + json.dumps(
+                                        {"kind": "unsub_verified",
+                                         "slug": _slug,
+                                         "frames_sent_this_session":
+                                         _nb[-1]["seq"],
+                                         "max_subs": eff_max_subs(),
+                                         "sub_slots": ledger.live_frames()},
+                                        separators=(",", ":")), flush=True)
                             if _slug in overlap and \
                                     dedup.is_duplicate(*frame_identity(msg)):
                                 continue          # same frame, other sub
@@ -3395,6 +3978,65 @@ async def run(minutes: Optional[float]) -> int:
                                   "t": datetime.now(timezone.utc).isoformat(),
                                   "msg": msg})
                     msgs += 1
+                    if persist and kind == "error" and \
+                            isinstance(msg, Mapping):
+                        pstats["venue_errors"] += 1
+                        _ei = venue_error_info(msg, ledger, last_sent,
+                                               time.monotonic())
+                        _eb = ledger.batch_of(_ei["request_id"])
+                        _act = "none"
+                        _refresh = False
+                        if _ei["attributed_to"] == "subscribe":
+                            # the venue refused this subscribe: its markets
+                            # are NOT being recorded
+                            pstats["sub_rejected"] += 1
+                            if ledger.released and \
+                                    learned["unsub_off"] is None:
+                                unsub_abandon(
+                                    "subscribe refused after a release: "
+                                    "unsubscribe did not free a slot ("
+                                    + _ei["error"] + ")", _eb["slugs"])
+                            elif _ei["max_subs_error"] and \
+                                    not _eb.get("initial"):
+                                learned["max_subs"] = max(2, min(
+                                    eff_max_subs(), ledger.live_frames()
+                                    - len(_eb["rids"])))
+                            if _eb.get("initial"):
+                                # a reconnect would send the same burst
+                                _eb["rejected"] = True
+                                _act = "alarm_only"
+                            else:
+                                ledger.drop(_eb)
+                                _refresh = True
+                                _act = "refresh"
+                        elif _ei["attributed_to"] == "unsubscribe":
+                            _back = [_eb] if _eb is not None else \
+                                ledger.released_since(
+                                    time.time() - PERSIST_ERROR_ATTRIB_S)
+                            for _b in _back:
+                                ledger.restore(_b)
+                            overlap = ledger.overlap_slugs()
+                            unsub_abandon(
+                                "venue error after an unsubscribe frame ("
+                                + _ei["error"] + ")",
+                                [x for _b in _back for x in _b["slugs"]])
+                            _act = "unsubscribe_disabled"
+                        elif _ei["attributed_to"] == "heartbeat":
+                            learned["hb_off"] = True
+                            _act = "client_heartbeat_disabled"
+                        print("PMUS_WS_VENUE_ERROR " + json.dumps(
+                            {**_ei, "action": _act,
+                             "max_subs": eff_max_subs(),
+                             "session_s": round(time.monotonic()
+                                                - session_start, 1),
+                             "n": msgs},
+                            separators=(",", ":"), default=str), flush=True)
+                        if _refresh:
+                            carry = (targets, slugs, discovery_diag,
+                                     protected_now)
+                            pstats["refreshes"] += 1
+                            session_reason = "persist_refresh:sub_rejected"
+                            break
                     proc_t0 = time.monotonic()
                     apply_events(mstate, msg, time.time())
                     schedule_shadow_tick()
@@ -3435,7 +4077,9 @@ async def run(minutes: Optional[float]) -> int:
                 # the socket closes so a key never accumulates orphaned
                 # subscriptions across the reconnect cadence
                 unsubscribed = 0
-                for _rid in (ledger.live_rids() if persist else
+                for _rid in ([r for b in ledger.live_batches()
+                              if not b.get("rejected") for r in b["rids"]]
+                             if persist else
                              [f["subscribe"]["request_id"] for f in frames]):
                     try:
                         await ws.send(json.dumps(guard_outbound({"unsubscribe": {"request_id": _rid}})))

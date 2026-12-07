@@ -57,7 +57,7 @@ def tape_rows(root: Path, max_age_s: Optional[float] = None,
             except OSError:
                 continue
         try:
-            with part.open("r", encoding="utf-8", errors="replace") as fh:
+            with R.open_tape_text(part) as fh:   # plain or gzipped part
                 for line in fh:
                     line = line.strip()
                     if not line:
@@ -68,7 +68,9 @@ def tape_rows(root: Path, max_age_s: Optional[float] = None,
                         continue          # truncated tail: skipped, not guessed
                     if row.get("kind") == "ws":
                         yield row
-        except OSError:
+        except (OSError, EOFError, ValueError):
+            continue
+        except Exception:                 # zlib.error on a damaged archive
             continue
 
 
