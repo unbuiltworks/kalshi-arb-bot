@@ -60,6 +60,7 @@ from src import pmus_reward_campaign as RC  # noqa: E402  (default OFF)
 from src import pmus_taker_shadow as TS  # noqa: E402  (default OFF, log only)
 from src import pmus_evidence_capture as EVC  # noqa: E402  (logging only)
 from src import l5_account_canonical as CANON  # noqa: E402  (default OFF)
+from src import l5_account_snapshot as SNAP  # noqa: E402  (default OFF)
 import sys as _sys  # noqa: E402
 _SELF = _sys.modules[__name__]
 
@@ -9511,7 +9512,13 @@ class Engine:
                 v = AR.evaluate(doc, now=datetime.now(timezone.utc),
                                 own_unaccounted=own, own_at_risk=expo,
                                 own_added_since=added, own_resting=rest)
-                if CANON.lifetime_on():
+                if SNAP.on():
+                    # THE ACCOUNT SERVICE'S ONE SNAPSHOT (owner 2026-12-07)
+                    # replaces every account-wide figure this lane computed
+                    # for itself, the canonical-lifetime path included
+                    v = self._account_snapshot_verdict(
+                        doc, expo=expo, added=added, rest=rest, record=v)
+                elif CANON.lifetime_on():
                     v = self._canonical_lifetime(doc, v)
             lane = AR.lane_cap()
             v = dict(v, lane_cap_usd=None if lane is None else str(lane),
@@ -9536,9 +9543,71 @@ class Engine:
                 "lifetime_realized_usd", "cumulative_loss_ceiling_usd",
                 "own_losses_not_yet_in_account_ledger_usd", "loss_room_usd",
                 "lane_cap_usd", "own_exposure_usd", "age_s", "drawdown")},
+                **({"account_headroom_usd": v.get("account_headroom_usd"),
+                    "account_snapshot": v.get("account_snapshot")}
+                   if SNAP.on() else {}),
                 label="shared account-wide limits; refusals block NEW "
                       "openings/extensions only, completions continue")
         self._acct_risk = (now, v)
+        return v
+
+    # ---- the account service's canonical snapshot ------------------------
+    # OWNER 2026-12-07 (issue #251). OFF unless L5_ACCOUNT_SNAPSHOT is
+    # exactly "1" (src/l5_account_snapshot.py); off, nothing below is called.
+    #: refusals that say the RECORD itself cannot be used; they stand
+    _SNAP_RECORD_REFUSALS = (
+        "ACCOUNT_RISK_NOT_PUBLISHED", "ACCOUNT_RISK_UNDATED",
+        "ACCOUNT_RISK_STALE", "ACCOUNT_RISK_SAYS_UNREADABLE",
+        "ACCOUNT_RISK_FOR_ANOTHER_DAY")
+
+    def _account_snapshot_verdict(self, doc: Any, *, expo: D, added: D,
+                                  rest: Any, record: Any = None
+                                  ) -> Dict[str, Any]:
+        """The account verdict read from the publisher's snapshot and from
+        nothing else. No account-wide figure is computed here: lifetime,
+        daily, reserve and headroom are the snapshot's own, so this lane
+        reports the same `account_headroom_usd` as every other lane handed
+        the same snapshot. Anything unreadable, stale, inconsistent or
+        unreconciled refuses NEW exposure; cancels and completions do not
+        come through this verdict.
+
+        What stays here is lane-local and is not account arithmetic: this
+        bot's own resting and unpaired dollars are taken off the published
+        drawdown figure (`AR.drawdown`), exactly as before, because the
+        publisher cannot see an order this bot has not been filled on."""
+        from src import l5_account_risk as AR
+        if isinstance(record, Mapping) and \
+                record.get("reason") in self._SNAP_RECORD_REFUSALS:
+            return dict(ok=False, reason=record["reason"],
+                        account_headroom_usd=None, loss_room_usd=None)
+        now = datetime.now(timezone.utc)
+        s = SNAP.evaluate(doc, now=now, max_age_s=AR.RISK_MAX_AGE_S,
+                          last_sequence=getattr(self, "_snap_seq", None))
+        if isinstance(s.get("sequence"), int) and s.get("ok"):
+            self._snap_seq = s["sequence"]
+        v: Dict[str, Any] = {
+            "ok": bool(s.get("ok")), "reason": s.get("reason"),
+            "account_headroom_usd": s.get("headroom_usd"),
+            "loss_room_usd": s.get("headroom_usd"),
+            "lifetime_realized_usd": s.get("conservative_lifetime_usd"),
+            "cumulative_loss_ceiling_usd": s.get(
+                "cumulative_loss_ceiling_usd"),
+            "age_s": s.get("age_s"),
+            "account_snapshot": {k: s.get(k) for k in (
+                "sequence", "content_sha256", "reconciliation_status",
+                "reconciliation_reasons", "binding", "reported",
+                "realized_trading_pnl_usd", "unresolved_reserve_usd",
+                "lifetime_headroom_usd", "daily_headroom_usd",
+                "drawdown_headroom_usd")}}
+        if not v["ok"]:
+            return v
+        risk = doc.get("account_risk") if isinstance(doc, Mapping) else None
+        dd = AR.drawdown(risk if isinstance(risk, Mapping) else {},
+                         own_at_risk=expo, own_added_since=added,
+                         own_resting=rest)
+        v["drawdown"] = dd
+        if dd.get("refusal"):
+            v.update(ok=False, reason=str(dd["refusal"]))
         return v
 
     # ---- the canonical account figure and the aggregate gate ------------
@@ -9847,6 +9916,8 @@ class Engine:
         capacity already excludes every bid resting or reserved."""
         v = self.account_risk(fresh=px is not None and qty is not None)
         if v.get("off") or not ACCOUNT_RISK_ON:          # observe: log only
+            if SNAP.on():
+                return "ACCOUNT_SNAPSHOT:ACCOUNT_RISK_NOT_ENFORCING"
             if CANON.lifetime_on() or CANON.aggregate_on():
                 # a switch that asks for the account-level checks while
                 # the account limits are not being enforced gets a
@@ -9876,6 +9947,11 @@ class Engine:
                 cap_need = cap_need + ACCOUNT_RISK_ROOM_MARGIN_USD
             if not AR.capacity_allows(v, cap_need):
                 return "ACCOUNT_RISK_CAPACITY"
+            if SNAP.on() and not SNAP.permits(
+                    SNAP.NEW_EXPOSURE,
+                    dict(v, headroom_usd=v.get("account_headroom_usd")),
+                    worst_case_loss_usd=need):
+                return "ACCOUNT_SNAPSHOT:ORDER_EXCEEDS_HEADROOM"
             if CANON.aggregate_on():
                 return self._aggregate_blocks(need, v)
         return None

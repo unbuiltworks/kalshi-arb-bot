@@ -122,6 +122,7 @@ COPY src/pmus_sports_manual_study.py src/pmus_sports_manual_study.py
 COPY src/l5_completion_policy.py src/l5_completion_policy.py
 COPY src/l5_account_risk.py src/l5_account_risk.py
 COPY src/l5_account_canonical.py src/l5_account_canonical.py
+COPY src/l5_account_snapshot.py src/l5_account_snapshot.py
 COPY src/pmus_sports_sharp.py src/pmus_sports_sharp.py
 # in-play independent fair band (PMUS_LIVE_FAIR, default OFF): read-only
 # intl book + Kalshi public market data; no order path
