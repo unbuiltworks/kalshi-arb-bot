@@ -6,11 +6,12 @@
   "rebases_on_record": 1
  },
  "as_of_utc": "2026-11-16T12:00:00+00:00",
+ "cash_flows_by_class": {},
  "conservative": {
   "lifetime_usd": "-3.10",
   "utc_day_usd": "-3.10"
  },
- "content_sha256": "6e024b402fb16981b4907285a00470a05e5e0341da1438bdedb89adbce91dc41",
+ "content_sha256": "d9d9cca9d76200f45eb78d1412c40c9b4d9f8e96bfbf5d5960d1b7f9dd0bf59d",
  "external_cash_flows": {},
  "freshness": {
   "cash_age_s": 5.0,
@@ -29,7 +30,8 @@
  },
  "incentives": {
   "confirmed_usd": "0",
-  "labels": "separate from trading P&L; read by no loss gate",
+  "incentive_rows_usd": "0",
+  "labels": "liquidity rewards (PAID per the earnings rows AND arrived as cash) and rebates paid as their own rows. Separate from trading P&L; read by no loss gate; inside the net strategy figure exactly once",
   "rewards_confirmed_usd": "0",
   "rewards_not_credited_usd": "0",
   "rewards_paid_per_earnings_usd": "0"
@@ -62,6 +64,18 @@
    }
   },
   "labels": "attribution of the journal's fills by the venue's manual-order indicator and the market's series, or an audited CLASSIFY entry. Reported beside the account totals and never part of them."
+ },
+ "promotional_bonus_usd": "0",
+ "proposals": {
+  "equity_baseline_net_of_cash_flows": {
+   "after": null,
+   "applied": false,
+   "before": {
+    "refusal": null,
+    "room_usd": null
+   },
+   "switch": "L5_ACCOUNT_EQUITY_NET_OF_FLOWS"
+  }
  },
  "reconciliation": {
   "alerts": [],
@@ -142,6 +156,14 @@
  },
  "schema": "l5-account-risk-snapshot/1",
  "sequence": 1,
+ "strategy_pnl": {
+  "confirmed_incentives_usd": "0",
+  "confirmed_realized_net_strategy_pnl_usd": "-2.00",
+  "labels": "INFORMATION, read by no gate. Per-fill rebates are already inside the booked trading figure (the ledger's existing semantics) and are counted once: net = trading-only + per-fill rebates + confirmed incentives. Deposits, withdrawals, unexplained transfers and promotional bonuses are in neither",
+  "per_fill_rebates_since_anchor_usd": "0",
+  "realized_trading_pnl_usd": "-2.00",
+  "trading_only_excluding_per_fill_rebates_usd": "-2.00"
+ },
  "trading": {
   "corrections_booked_usd": "0",
   "fees_usd": "0",

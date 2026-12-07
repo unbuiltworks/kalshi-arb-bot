@@ -117,8 +117,8 @@ def run(inputs: Dict[str, Any]) -> Dict[str, Any]:
                 note="no figure offline: the fills were not logged")
         for g in act["cash_groups"]:
             row("EXTERNAL_CASH", g["venue_type"], D(g["usd"]),
-                "INCENTIVE" if g["category"] in AJ.INCENTIVE
-                else "EXTERNAL_CASH_FLOW", act["source"], n=g["rows"],
+                AJ.CLASS_OF.get(g["category"], AJ.UNKNOWN), act["source"],
+                n=g["rows"],
                 note=g.get("note") or "group: amounts per row not logged")
         row("REWARDS", "earnings PAID", D(rew["paid"]["usd"]),
             "INCENTIVE_ATTRIBUTION", rew["source"], n=rew["paid"]["rows"])
@@ -212,8 +212,128 @@ def run(inputs: Dict[str, Any]) -> Dict[str, Any]:
             "/v1/incentives/earnings, written only to the journal "
             "directory on its own volume. No order route, no ledger "
             "write. NOT RUN: needs the owner's approval for that SHA.")}
+    # ---- the correction dry run, as far as the logged rows allow
+    listed = [dict(r) for r in vb["largest_differences"]]
+    c_rows = []
+    for r in sorted(listed, key=lambda r: r["market"]):
+        diff = D(r["difference_usd"])
+        c_rows.append({
+            "market": r["market"], "class": r["class"],
+            "booked_usd": r.get("booked_usd"), "venue_usd": r.get("venue_usd"),
+            "difference_usd": str(diff),
+            "direction": "DOWNWARD" if diff < 0 else "UPWARD",
+            "now": ("RESERVED_AGAINST_THE_CEILING" if diff < 0
+                    else "PENDING_NOT_CREDITED"),
+            "independently_verified": False})
+    assert len({r["market"] for r in c_rows}) == len(c_rows)
+    l_down = sum((D(r["difference_usd"]) for r in c_rows
+                  if r["direction"] == "DOWNWARD"), D(0))
+    l_up = sum((D(r["difference_usd"]) for r in c_rows
+                if r["direction"] == "UPWARD"), D(0))
+    t_down, t_up = (D(vb["downward_adjustment_usd"]),
+                    D(vb["upward_difference_pending_usd"]))
+    lane_add = D(inputs["btc5m_lane_attested"][
+        "btc5m_lifetime_losses_added_usd"])
+    corrections = {
+        "rows": c_rows, "listed_markets": len(c_rows),
+        "differences_total": vb["differences_total"],
+        "unlisted_markets": vb["differences_total"] - len(c_rows),
+        "listed_downward_usd": str(l_down), "listed_upward_usd": str(l_up),
+        "unlisted_downward_usd": str(t_down - l_down),
+        "unlisted_upward_usd": str(t_up - l_up),
+        "total_downward_usd": str(t_down), "total_upward_usd": str(t_up),
+        "net_if_every_row_were_booked_usd": str(t_down + t_up),
+        "btc5m_lane_component": {
+            "usd": str(lane_add),
+            "re_read": ("l5-btc5m-live deployment f290c20c, "
+                        "L5_BTC5M_BLOCKED 2026-12-06T22:36:39Z, risk."
+                        "btc5m_lifetime_losses_added_usd = -3.04 with "
+                        "basis_complete true (37 markets in full, 205 at "
+                        "their gap to the booking, 283 inside the cash "
+                        "anchor)"),
+            "per_market": None,
+            "why_not_per_market": (
+                "the line carries the total and the counts, not the "
+                "markets; the lane's settled history is on its own volume "
+                "and no endpoint serves it"),
+            "overlap_with_venue_rows_usd": {
+                "at_most": str(-(t_down - l_down)),
+                "why": ("no LISTED downward row is one of the lane's own "
+                        "markets, so any double count is inside the "
+                        "unlisted rows")}},
+        "identity": {
+            "ledger_booked_usd": str(booked),
+            "plus_downward_usd": str(t_down),
+            "plus_btc5m_lane_usd": str(lane_add),
+            "conservative_usd": str(booked + t_down + lane_add),
+            "if_upward_were_verified_and_booked_usd":
+                str(booked + t_down + lane_add + t_up),
+            "labels": ("the last figure is NOT available: no upward row "
+                       "is verified, none is booked, and none adds "
+                       "headroom")},
+        "existing_paths": {
+            "BOOKED_TOO_OPTIMISTIC / BOOKED_MORE_PESSIMISTIC": (
+                "src/l5_venue_superset_correction.py: a shipped manifest "
+                "of exact figures, INSPECT against a detached copy, then "
+                "APPLY only with the manifest's sha256 as approval "
+                "(the store's attest_retired_market_cost)"),
+            "UNBOOKED": (
+                "the ledger holds no row for the market. The path the "
+                "report names per row (l5_venue_basis.correction_path) is "
+                "printed by the live diff; offline the rows carry no path")},
+        "status": "NOT_VERIFIED",
+        "what_verifies_it": (
+            "a completed journal pass: the publisher then emits "
+            "L5_ACCOUNT_JOURNAL_CORRECTION_DIFF with EVERY market (the 20 "
+            "unlisted ones included), its existing path, and the sha256 "
+            "the owner approves. Until then nothing is booked and no "
+            "headroom is claimed.")}
+    sports_today = D(led["cumulative_loss_ceiling_usd"]) + booked
+    proposals = {
+        "lifetime_basis": {
+            "before": {
+                "btc5m_lane": {"lifetime_usd": str(cons),
+                               "headroom_usd": str(D(led[
+                                   "cumulative_loss_ceiling_usd"]) + cons)},
+                "sports_lane": {
+                    "lifetime_usd": str(booked),
+                    "headroom_usd": str(sports_today),
+                    "note": ("the ledger figure plus only its own open "
+                             "marks; it reads neither the venue rows nor "
+                             "the BTC5m lane's figure")}},
+            "after_with_L5_ACCOUNT_SNAPSHOT": {
+                "both_lanes": {
+                    "lifetime_usd": snap["conservative"]["lifetime_usd"],
+                    "headroom_usd": snap["headroom"]["lifetime_usd"]},
+                "also_reserved_once_rows_are_read": (
+                    "the worst case of the 30 markets whose settlement "
+                    "value is unknown, fresh unbooked losses, and any "
+                    "cash the identity cannot explain: each can only "
+                    "lower the figure")},
+            "ceiling_usd": led["cumulative_loss_ceiling_usd"],
+            "default": "OFF"},
+        "equity_baseline_net_of_cash_flows": {
+            "before": {"room_usd": led["equity_baseline"]["room_usd"],
+                       "refusal": led["equity_baseline"]["refusal"]},
+            "after": {"room_usd": led["equity_baseline"]["room_usd"],
+                      "refusal": led["equity_baseline"]["refusal"]},
+            "note": ("no money has moved since this baseline, so the two "
+                     "are equal today. They differ only after a transfer: "
+                     "before, the baseline refuses "
+                     "(EQUITY_TRANSFERS_NOT_ESTABLISHED); after, it is "
+                     "measured net of the classified rows"),
+            "switch": AJ.EQUITY_NET_OF_FLOWS_ENV, "default": "OFF"},
+        "drawdown_gate": {
+            "before": {"sports_lane": "gated by portfolio_drawdown.room_usd",
+                       "btc5m_lane": "not gated by it"},
+            "after_with_L5_ACCOUNT_SNAPSHOT": (
+                "both lanes: headroom.new_exposure_usd is the least of "
+                "lifetime, daily, drawdown and equity"),
+            "room_usd": led["portfolio_drawdown"]["room_usd"],
+            "default": "OFF"}}
     return {"as_of_utc": AS_OF.isoformat(), "rows": rows, "snapshot": snap,
             "cash_identity": cash, "missing": missing,
+            "corrections_dry_run": corrections, "proposals": proposals,
             "result": {
                 "realized_trading_pnl_usd":
                     snap["trading"]["realized_trading_pnl_usd"],

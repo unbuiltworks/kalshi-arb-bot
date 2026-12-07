@@ -115,7 +115,23 @@ TRADE, RESOLUTION, CASH, EARNING, UNKNOWN = (
 DEPOSIT, WITHDRAWAL, BONUS, REBATE, TRANSFER = (
     "DEPOSIT", "WITHDRAWAL", "BONUS", "REBATE", "TRANSFER")
 EXTERNAL = (DEPOSIT, WITHDRAWAL, BONUS, REBATE, TRANSFER)
-INCENTIVE = (BONUS, REBATE)
+#: THE FOUR CLASSES (owner 2026-12-07, issue #251), never merged:
+EXTERNAL_CAPITAL, INTERNAL_TRANSFER, PROMOTIONAL_BONUS, STRATEGY_INCENTIVE = (
+    "EXTERNAL_CAPITAL", "INTERNAL_TRANSFER", "PROMOTIONAL_BONUS",
+    "STRATEGY_INCENTIVE")
+CLASS_OF = {DEPOSIT: EXTERNAL_CAPITAL, WITHDRAWAL: EXTERNAL_CAPITAL,
+            TRANSFER: INTERNAL_TRANSFER, BONUS: PROMOTIONAL_BONUS,
+            REBATE: STRATEGY_INCENTIVE}
+#: cash categories that are strategy incentives on their face. A referral
+#: bonus is NOT one: it is promotional and is reported on its own.
+INCENTIVE = (REBATE,)
+
+#: PROPOSALS, each OFF unless exactly "1". Off, the figure the limit is
+#: judged on is the one it was judged on before this module existed; the
+#: snapshot states the before and the after either way.
+EQUITY_NET_OF_FLOWS_ENV = "L5_ACCOUNT_EQUITY_NET_OF_FLOWS"
+#: "lane=share,lane=share"; unset, no lane budget is published
+LANE_SHARES_ENV = "L5_ACCOUNT_LANE_SHARES"
 
 #: venue activity type (lower case) -> (category, sign rule)
 #:   "+": +|amount|   "-": -|amount|   "=": as the venue states it
@@ -860,6 +876,95 @@ def market_ledger(state: Mapping[str, Any],
             "summary": built["summary"], "entries": built["entries"]}
 
 
+#: rows of the correction diff per log line
+DIFF_ROWS_PER_LINE = 20
+
+
+def correction_diff(state: Mapping[str, Any], journal: "Journal", *,
+                    now: dt.datetime, venue_positions: Any = None,
+                    lane_attested: Optional[Mapping[str, Any]] = None
+                    ) -> Dict[str, Any]:
+    """THE EXACT DIFF A BOOKING WOULD MAKE, market by market. READ-ONLY: it
+    computes and returns; it calls no store method and writes nothing.
+
+    One row per market (a market can appear once, whatever lists name it),
+    each with the ledger's booking, the venue-row result, the signed
+    difference and the EXISTING correction path the venue-basis report
+    names for that class (`l5_venue_basis.correction_path`). Downward and
+    upward rows are both listed. A downward row is already reserved; an
+    upward row is credited to nothing until it is booked through that path
+    with the owner's approval. `lane_attested` (market -> a lane's own
+    settled loss) is set BESIDE the venue figure for the same market and
+    never added to it: the more negative of the two is the one to book.
+
+    `sha256` is over the canonical rows, so an approval can name this
+    exact list and no other.
+    """
+    events = journal.current()
+    feed_complete = bool(journal.corrupt is None
+                         and journal.cursor.get("full_pass_utc"))
+    by_market = rows_by_market(events)
+    built = VBR.build(state, by_market, feed_complete=feed_complete,
+                      started_at=now)
+    still_open = set(_open_markets(venue_positions))
+    attested = {str(k): CBA._d(v) for k, v in (lane_attested or {}).items()}
+    rows: Dict[str, Dict[str, Any]] = {}
+    for e in built["entries"]:
+        m = str(e["market"])
+        cmp_ = e["comparison"]
+        if cmp_.get("difference") is None or m in rows:
+            continue
+        if m in still_open and e.get("ledger") is None:
+            continue
+        diff = cmp_["difference"]
+        if diff == 0:
+            continue
+        booked = cmp_.get("booked_pnl")
+        venue = diff + (booked or D(0))
+        lane = attested.get(m)
+        rows[m] = {
+            "market": m, "class": cmp_["class"],
+            "booked_usd": _s(booked), "venue_usd": str(venue),
+            "difference_usd": str(diff),
+            "direction": "DOWNWARD" if diff < 0 else "UPWARD",
+            "now": ("RESERVED_AGAINST_THE_CEILING" if diff < 0
+                    else "PENDING_NOT_CREDITED"),
+            "existing_path": e.get("path"),
+            "lane_attested_usd": _s(lane),
+            "to_book_usd": str(venue if lane is None else min(venue, lane))}
+    #: a lane's attested loss on a market the venue rows do not differ on
+    for m, lane in sorted(attested.items()):
+        if m in rows or lane is None or lane >= 0:
+            continue
+        booked = _booked(state, m)
+        if booked is not None and booked <= lane:
+            continue                     # the ledger already holds it
+        rows[m] = {
+            "market": m, "class": "LANE_ATTESTED_ONLY",
+            "booked_usd": _s(booked), "venue_usd": None,
+            "difference_usd": str(lane - (booked or D(0))),
+            "direction": "DOWNWARD", "now": "RESERVED_AGAINST_THE_CEILING",
+            "existing_path": None, "lane_attested_usd": str(lane),
+            "to_book_usd": str(lane)}
+    out = [rows[m] for m in sorted(rows)]
+    down = sum((D(r["difference_usd"]) for r in out
+                if r["direction"] == "DOWNWARD"), D(0))
+    up = sum((D(r["difference_usd"]) for r in out
+              if r["direction"] == "UPWARD"), D(0))
+    return {
+        "as_of_utc": _iso(now), "feed_complete": feed_complete,
+        "verified": feed_complete,
+        "rows": out, "markets": len(out),
+        "downward_usd": str(down), "upward_usd": str(up),
+        "net_usd": str(down + up),
+        "sha256": _sha(SNAP.canonical_json(out)),
+        "labels": ("DRY RUN. Nothing is booked by this list. Booking any "
+                   "row needs the owner's approval of this sha256 and goes "
+                   "through the row's existing_path; an upward row adds no "
+                   "headroom until then. With feed_complete false the list "
+                   "is NOT verified and must not be approved.")}
+
+
 def cash_flows(events: Iterable[Mapping[str, Any]],
                classify_fixes: Optional[Mapping[str, Mapping[str, Any]]] = None
                ) -> Dict[str, Any]:
@@ -1136,6 +1241,56 @@ def equity_room_net_of_flows(block: Any, flows: Mapping[str, Any], *,
     return mx + min(D(0), change), None
 
 
+def parse_lane_shares(raw: Any) -> Any:
+    """"a=0.5,b=0.5" -> {"a": D, "b": D}; None when unset; a string naming
+    the fault when it cannot be used (shares must be >= 0 and sum <= 1)."""
+    if raw in (None, ""):
+        return None
+    if isinstance(raw, Mapping):
+        items = list(raw.items())
+    else:
+        items = []
+        for part in str(raw).split(","):
+            if "=" not in part:
+                return "LANE_SHARES_UNREADABLE"
+            k, v = part.split("=", 1)
+            items.append((k.strip(), v.strip()))
+    out: Dict[str, D] = {}
+    for k, v in items:
+        sh = CBA._d(v)
+        if not k or k in out or sh is None or sh < 0:
+            return "LANE_SHARES_UNREADABLE"
+        out[k] = sh
+    if not out or sum(out.values(), D(0)) > 1:
+        return "LANE_SHARES_SUM_OVER_ONE" if out else "LANE_SHARES_UNREADABLE"
+    return out
+
+
+def lane_budgets(shares: Any, new_exposure: Any) -> Optional[Dict[str, Any]]:
+    """DISJOINT LOSS BUDGETS (owner 2026-12-07). Each lane's budget is its
+    share of the new-exposure headroom -- the least of the lifetime, daily,
+    drawdown and equity headrooms -- rounded DOWN, so the budgets can never
+    sum past the account's headroom and two lanes cannot both commit the
+    same dollar. None when no shares are configured (nothing published)."""
+    shares = parse_lane_shares(shares)
+    if shares is None:
+        return None
+    if isinstance(shares, str):
+        return {"error": shares}
+    h = CBA._d(new_exposure)
+    if h is None:
+        return {"error": "HEADROOM_UNAVAILABLE"}
+    basis = max(D(0), h)
+    q = D("0.0001")
+    return {"basis": "headroom.new_exposure_usd", "basis_usd": str(h),
+            "shares": {k: str(v) for k, v in sorted(shares.items())},
+            "budgets_usd": {k: str((basis * v).quantize(
+                q, rounding="ROUND_DOWN")) for k, v in sorted(shares.items())},
+            "labels": ("a lane's budget bounds EVERYTHING it has at risk: "
+                       "open inventory, resting orders and the order in "
+                       "hand. Unallocated share is nobody's")}
+
+
 def _open_markets(venue_positions: Any) -> List[str]:
     """Markets in which the venue still holds a non-zero position."""
     out = []
@@ -1161,7 +1316,9 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
                    approved_hash: Any = None,
                    journal_age_s: Any = None, full_pass_age_s: Any = None,
                    position_mismatch_age_s: Any = None,
-                   last_cash_verdict: Optional[Mapping[str, Any]] = None
+                   last_cash_verdict: Optional[Mapping[str, Any]] = None,
+                   equity_net_of_flows: bool = False,
+                   lane_shares: Any = None
                    ) -> Dict[str, Any]:
     """The canonical snapshot. PURE given its arguments: it reads the
     journal's in-memory view and the store's state mapping and returns a new
@@ -1263,9 +1420,36 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
     #: the cash arrived: the lesser of the two, so neither source can
     #: credit what the other does not show
     rewards_confirmed = min(flows["rewards_paid_usd"], transfers_in)
-    incentives = rewards_confirmed + sum(
+    incentive_rows = sum(
         (flows["by_category"].get(c, {"usd": D(0)})["usd"]
          for c in INCENTIVE), D(0))
+    incentives = rewards_confirmed + incentive_rows
+    bonus = flows["by_category"].get(BONUS, {"usd": D(0)})["usd"]
+    by_class: Dict[str, D] = {}
+    for c_, v_ in flows["by_category"].items():
+        k_ = CLASS_OF.get(c_, UNKNOWN)
+        by_class[k_] = by_class.get(k_, D(0)) + v_["usd"]
+    #: a transfer the paid earnings explain is a strategy incentive, not an
+    #: internal transfer; it is moved between the two classes, once
+    if INTERNAL_TRANSFER in by_class or rewards_confirmed:
+        by_class[INTERNAL_TRANSFER] = by_class.get(
+            INTERNAL_TRANSFER, D(0)) - rewards_confirmed
+        by_class[STRATEGY_INCENTIVE] = by_class.get(
+            STRATEGY_INCENTIVE, D(0)) + rewards_confirmed
+    #: per-fill rebates since the anchor: inside a market's booked result
+    #: already (the ledger's existing semantics, unchanged). Shown so a
+    #: trading-only figure can be read without them; no gate uses it.
+    anchor_t = VCA.parse_time((state.get("cash_anchor") or {}).get(
+        "at_read_utc")) if isinstance(state.get("cash_anchor"), Mapping) \
+        else None
+    rebates_since = D(0)
+    for e in events:
+        if e.get("kind") != TRADE:
+            continue
+        f, t_ = CBA._d(e.get("fee_usd")), VCA.parse_time(e.get("time"))
+        if f is not None and f < 0 and anchor_t is not None \
+                and t_ is not None and t_ >= anchor_t:
+            rebates_since += -f
     if flows["rewards_paid_usd"] != transfers_in:
         alerts.append("REWARD_TRANSFER_ATTRIBUTION_OPEN:%s"
                       % (transfers_in - flows["rewards_paid_usd"]))
@@ -1283,14 +1467,25 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
     head["drawdown_usd"] = None if dd_room is None else str(dd_room)
     eq_room, eq_why, eq_on = _room(equity_baseline, "EQUITY_BASELINE")
     eq_net_of_flows = False
+    eq_proposal: Dict[str, Any] = {
+        "applied": False, "switch": EQUITY_NET_OF_FLOWS_ENV,
+        "before": {"room_usd": None if eq_room is None else str(eq_room),
+                   "refusal": eq_why},
+        "after": None}
     if eq_why and isinstance(equity_baseline, Mapping) and str(
             equity_baseline.get("refusal")) in (
                 "EQUITY_TRANSFERS_NOT_ESTABLISHED",) and (
                     (equity_baseline.get("transfers") or {}).get("why")
                     == "MONEY_MOVED_SINCE_BASELINE"):
-        eq_room, eq_why = equity_room_net_of_flows(
+        p_room, p_why = equity_room_net_of_flows(
             equity_baseline, flows, feed_complete=feed_complete)
-        eq_net_of_flows = eq_why is None
+        eq_proposal["after"] = {
+            "room_usd": None if p_room is None else str(p_room),
+            "refusal": p_why}
+        if equity_net_of_flows:
+            eq_room, eq_why = p_room, p_why
+            eq_net_of_flows = eq_why is None
+            eq_proposal["applied"] = True
     if eq_why:
         reasons.append(eq_why)
     head["equity_baseline_usd"] = None if eq_room is None else str(eq_room)
@@ -1300,6 +1495,7 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
                                 and listed else None)
     if head["new_exposure_usd"] is None and not reasons:
         reasons.append("HEADROOM_UNAVAILABLE")
+    budgets = lane_budgets(lane_shares, head["new_exposure_usd"])
     status = (SNAP.UNRECONCILED if reasons else
               SNAP.RESERVED if reserve < 0 or alerts else SNAP.RECONCILED)
     by_reason: Dict[str, Dict[str, Any]] = {}
@@ -1348,9 +1544,30 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
             "rewards_paid_per_earnings_usd": str(flows["rewards_paid_usd"]),
             "rewards_not_credited_usd": str(
                 flows["rewards_not_credited_usd"]),
-            "labels": "separate from trading P&L; read by no loss gate"},
+            "incentive_rows_usd": str(incentive_rows),
+            "labels": ("liquidity rewards (PAID per the earnings rows AND "
+                       "arrived as cash) and rebates paid as their own "
+                       "rows. Separate from trading P&L; read by no loss "
+                       "gate; inside the net strategy figure exactly once")},
+        "promotional_bonus_usd": str(bonus),
         "external_cash_flows": by_cat,
+        "cash_flows_by_class": {k: str(v) for k, v in sorted(by_class.items())},
         "net_pnl_usd": None if realized is None else str(realized + incentives),
+        "strategy_pnl": {
+            "realized_trading_pnl_usd": _s(realized),
+            "per_fill_rebates_since_anchor_usd": str(rebates_since),
+            "trading_only_excluding_per_fill_rebates_usd": (
+                None if realized is None else str(realized - rebates_since)),
+            "confirmed_incentives_usd": str(incentives),
+            "confirmed_realized_net_strategy_pnl_usd": (
+                None if realized is None else str(realized + incentives)),
+            "labels": ("INFORMATION, read by no gate. Per-fill rebates are "
+                       "already inside the booked trading figure (the "
+                       "ledger's existing semantics) and are counted once: "
+                       "net = trading-only + per-fill rebates + confirmed "
+                       "incentives. Deposits, withdrawals, unexplained "
+                       "transfers and promotional bonuses are in neither")},
+        "proposals": {"equity_baseline_net_of_cash_flows": eq_proposal},
         "reserve": {
             "unresolved_usd": str(reserve), "items": len(ml["items"]),
             "by_reason": {k: {"n": v["n"], "usd": str(v["usd"])}
@@ -1376,6 +1593,7 @@ def build_snapshot(*, now: dt.datetime, sequence: int,
         "conservative": {"lifetime_usd": _s(cons_life),
                          "utc_day_usd": _s(cons_day)},
         "headroom": head,
+        **({SNAP.BUDGETS_KEY: budgets} if budgets is not None else {}),
         "reconciliation": {
             "status": status, "reasons": reasons, "alerts": alerts,
             "cash": cash, "positions": positions,
@@ -1489,6 +1707,9 @@ class Publisher:
             journal_age_s=j_age, full_pass_age_s=f_age,
             position_mismatch_age_s=mm_age if mm_age is not None else 0.0,
             last_cash_verdict=last,
+            equity_net_of_flows=str(os.environ.get(
+                EQUITY_NET_OF_FLOWS_ENV, "") or "") == "1",
+            lane_shares=os.environ.get(LANE_SHARES_ENV),
             approved_hash=os.environ.get(APPROVED_ENV), **kw)
         rec = snap["reconciliation"]
         if rec["positions"].get("mismatch_count"):
@@ -1577,6 +1798,24 @@ def step(runner: Any, now: float, *, emit: Any = None,
                           float(now))
     if emit is not None and ("pass" in out or "walk_failed" in out):
         emit("L5_ACCOUNT_JOURNAL", out)
+    if emit is not None and isinstance(out.get("pass"), Mapping) \
+            and out["pass"].get("complete"):
+        try:
+            #: the exact list a booking would be, once per completed pass
+            d = correction_diff(
+                runner.store.state, pub.journal,
+                now=wall or dt.datetime.now(dt.timezone.utc))
+            rows = d.pop("rows")
+            emit("L5_ACCOUNT_JOURNAL_CORRECTION_DIFF", d)
+            for i in range(0, len(rows), DIFF_ROWS_PER_LINE):
+                emit("L5_ACCOUNT_JOURNAL_CORRECTION_DIFF_ROWS", {
+                    "sha256": d["sha256"], "from": i,
+                    "rows": rows[i:i + DIFF_ROWS_PER_LINE]})
+        except BaseException as exc:                           # noqa: BLE001
+            if isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                raise
+            emit("L5_ACCOUNT_JOURNAL_CORRECTION_DIFF",
+                 {"error": type(exc).__name__})
     if now - getattr(pub, "_rebuilt_at", -1e18) < REBUILD_S:
         return
     pub._rebuilt_at = now

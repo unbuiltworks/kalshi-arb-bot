@@ -429,7 +429,7 @@
    "item": "ACTIVITY_TYPE_ACCOUNT_DEPOSIT",
    "rows": 4,
    "usd": "400",
-   "treatment": "EXTERNAL_CASH_FLOW",
+   "treatment": "EXTERNAL_CAPITAL",
    "source": "RECON PMUS_RECON_ACTIVITIES 17:33:24Z (complete, eof, 323 pages, 6460 rows, oldest 2026-08-14T03:26:06Z, newest 2026-12-05T23:57:59Z)",
    "note": "group: amounts per row not logged"
   },
@@ -438,7 +438,7 @@
    "item": "ACTIVITY_TYPE_REFERRAL_BONUS",
    "rows": 3,
    "usd": "20",
-   "treatment": "INCENTIVE",
+   "treatment": "PROMOTIONAL_BONUS",
    "source": "RECON PMUS_RECON_ACTIVITIES 17:33:24Z (complete, eof, 323 pages, 6460 rows, oldest 2026-08-14T03:26:06Z, newest 2026-12-05T23:57:59Z)",
    "note": "group: amounts per row not logged"
   },
@@ -447,7 +447,7 @@
    "item": "ACTIVITY_TYPE_TAKER_FEE_REBATE",
    "rows": 1,
    "usd": "1.31",
-   "treatment": "INCENTIVE",
+   "treatment": "STRATEGY_INCENTIVE",
    "source": "RECON PMUS_RECON_ACTIVITIES 17:33:24Z (complete, eof, 323 pages, 6460 rows, oldest 2026-08-14T03:26:06Z, newest 2026-12-05T23:57:59Z)",
    "note": "group: amounts per row not logged"
   },
@@ -456,7 +456,7 @@
    "item": "ACTIVITY_TYPE_TRANSFER",
    "rows": 14,
    "usd": "35.92",
-   "treatment": "EXTERNAL_CASH_FLOW",
+   "treatment": "INTERNAL_TRANSFER",
    "source": "RECON PMUS_RECON_ACTIVITIES 17:33:24Z (complete, eof, 323 pages, 6460 rows, oldest 2026-08-14T03:26:06Z, newest 2026-12-05T23:57:59Z)",
    "note": "signed sum of the venue amount field; direction not classified"
   },
@@ -529,10 +529,32 @@
    "rewards_confirmed_usd": "0",
    "rewards_paid_per_earnings_usd": "0",
    "rewards_not_credited_usd": "0",
-   "labels": "separate from trading P&L; read by no loss gate"
+   "incentive_rows_usd": "0",
+   "labels": "liquidity rewards (PAID per the earnings rows AND arrived as cash) and rebates paid as their own rows. Separate from trading P&L; read by no loss gate; inside the net strategy figure exactly once"
   },
+  "promotional_bonus_usd": "0",
   "external_cash_flows": {},
+  "cash_flows_by_class": {},
   "net_pnl_usd": "-79.4351",
+  "strategy_pnl": {
+   "realized_trading_pnl_usd": "-79.4351",
+   "per_fill_rebates_since_anchor_usd": "0",
+   "trading_only_excluding_per_fill_rebates_usd": "-79.4351",
+   "confirmed_incentives_usd": "0",
+   "confirmed_realized_net_strategy_pnl_usd": "-79.4351",
+   "labels": "INFORMATION, read by no gate. Per-fill rebates are already inside the booked trading figure (the ledger's existing semantics) and are counted once: net = trading-only + per-fill rebates + confirmed incentives. Deposits, withdrawals, unexplained transfers and promotional bonuses are in neither"
+  },
+  "proposals": {
+   "equity_baseline_net_of_cash_flows": {
+    "applied": false,
+    "switch": "L5_ACCOUNT_EQUITY_NET_OF_FLOWS",
+    "before": {
+     "room_usd": "0.3891",
+     "refusal": null
+    },
+    "after": null
+   }
+  },
   "reserve": {
    "unresolved_usd": "-11.1056",
    "items": 26,
@@ -665,7 +687,7 @@
    "full_pass_utc": null,
    "torn_tail_dropped": false
   },
-  "content_sha256": "a7cc828fc9b39094fbb8f048ade094226ef9cfda4256a7b3f03078bbc87d798c"
+  "content_sha256": "5d4195fc09616519c3a71e8259d650523ee768ec25c89c7ba1fb993e87e9c501"
  },
  "cash_identity": {
   "since_anchor": {
@@ -704,6 +726,490 @@
   ],
   "get_only_run_needed": "one deployment of the account service at the publisher candidate with L5_ACCOUNT_JOURNAL=PUBLISH and submission disabled: GET /v1/portfolio/activities to its eof (about 323 pages at the existing pace) and one GET /v1/incentives/earnings, written only to the journal directory on its own volume. No order route, no ledger write. NOT RUN: needs the owner's approval for that SHA."
  },
+ "corrections_dry_run": {
+  "rows": [
+   {
+    "market": "aec-atp-aidmch-jerzha-2026-11-16",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.20",
+    "difference_usd": "-0.20",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-atp-fedcar-fedzeb-2026-11-30",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "0.14",
+    "difference_usd": "0.14",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-atp-jurrod-nickja-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "0.10",
+    "difference_usd": "0.10",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-atp-lasdje-jacfea-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.60",
+    "difference_usd": "-0.60",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-atp-viggog-maxwis-2026-11-17",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "0.10",
+    "difference_usd": "0.10",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-atpdb-barryingild-dominkplanin-2026-11-15",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "0.15",
+    "difference_usd": "0.15",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-cs2-sta-ttbs-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.15",
+    "difference_usd": "-0.15",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-itfme-aargab-filalf-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.10",
+    "difference_usd": "-0.10",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-itfme-ivadre-marvan-2026-11-17",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.20",
+    "difference_usd": "-0.20",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-itfme-moualk-kylcol-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.65",
+    "difference_usd": "-0.65",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-itfme-thopic-benjtor-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.20",
+    "difference_usd": "-0.20",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-itfme-vinrei-steago-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.35",
+    "difference_usd": "-0.35",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-itfwo-alebio-henceh-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.35",
+    "difference_usd": "-0.35",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-itfwo-carans-miaris-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.50",
+    "difference_usd": "-0.50",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-itfwo-eliyan-elemal-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.60",
+    "difference_usd": "-0.60",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-itfwo-marbol-lolrad-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.20",
+    "difference_usd": "-0.20",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-itfwo-marcid-eleber-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.25",
+    "difference_usd": "-0.25",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-itfwo-marcol-josest-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.30",
+    "difference_usd": "-0.30",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-itfwo-margol-tinsmi-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.20",
+    "difference_usd": "-0.20",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-setkamemd-ciumir-melvla-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "0.15",
+    "difference_usd": "0.15",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-setkamemd-cojdor-ursser-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.15",
+    "difference_usd": "-0.15",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-setkamemd-ghifio-chevic-2026-11-17",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "0.35",
+    "difference_usd": "0.35",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-setkamemd-panhen-yavole-2026-11-17",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.75",
+    "difference_usd": "-0.75",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-setkameua-azaart-sydvit-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.15",
+    "difference_usd": "-0.15",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-setkameua-kryser-helval-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.30",
+    "difference_usd": "-0.30",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-setkameua-lukval-serrus-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.30",
+    "difference_usd": "-0.30",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-setkameua-soprus-zozart-2026-11-18",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "-0.70",
+    "difference_usd": "-0.70",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-setkameua-sukiho-hreiur-2026-11-17",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "0.20",
+    "difference_usd": "0.20",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "aec-setkameua-tebyar-malden-2026-11-17",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "0.20",
+    "difference_usd": "0.20",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "cpausp-gold-updown-15m-2026-12-03-0145z",
+    "class": "BOOKED_MORE_PESSIMISTIC",
+    "booked_usd": "-5.30",
+    "venue_usd": "-4.23",
+    "difference_usd": "1.07",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "cpc-btc-updown-5m-2026-11-16-0210z",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "1.68",
+    "difference_usd": "1.68",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "cpc-btc-updown-5m-2026-11-16-0340z",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "0.34",
+    "difference_usd": "0.34",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "cpc-btc-updown-5m-2026-11-16-0415z",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "0.34",
+    "difference_usd": "0.34",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "cpc-btc-updown-5m-2026-11-16-0435z",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "0.34",
+    "difference_usd": "0.34",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "cpc-btc-updown-5m-2026-11-16-0445z",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "0.34",
+    "difference_usd": "0.34",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "cpc-btc-updown-5m-2026-11-18-1535z",
+    "class": "BOOKED_TOO_OPTIMISTIC",
+    "booked_usd": "-1.8585",
+    "venue_usd": "-1.9985",
+    "difference_usd": "-0.14",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "cpc-btc-updown-5m-2026-11-18-1540z",
+    "class": "BOOKED_TOO_OPTIMISTIC",
+    "booked_usd": "-1.8398",
+    "venue_usd": "-1.9998",
+    "difference_usd": "-0.16",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "cpc-btc-updown-5m-2026-11-18-1605z",
+    "class": "BOOKED_TOO_OPTIMISTIC",
+    "booked_usd": "-1.6340",
+    "venue_usd": "-1.7740",
+    "difference_usd": "-0.14",
+    "direction": "DOWNWARD",
+    "now": "RESERVED_AGAINST_THE_CEILING",
+    "independently_verified": false
+   },
+   {
+    "market": "cpcsol-sol-updown-5m-2026-11-16-1215z",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "0.34",
+    "difference_usd": "0.34",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   },
+   {
+    "market": "cpcsol-sol-updown-5m-2026-11-16-1230z",
+    "class": "UNBOOKED",
+    "booked_usd": null,
+    "venue_usd": "0.34",
+    "difference_usd": "0.34",
+    "direction": "UPWARD",
+    "now": "PENDING_NOT_CREDITED",
+    "independently_verified": false
+   }
+  ],
+  "listed_markets": 40,
+  "differences_total": 60,
+  "unlisted_markets": 20,
+  "listed_downward_usd": "-7.64",
+  "listed_upward_usd": "6.18",
+  "unlisted_downward_usd": "-0.4256",
+  "unlisted_upward_usd": "0.4151",
+  "total_downward_usd": "-8.0656",
+  "total_upward_usd": "6.5951",
+  "net_if_every_row_were_booked_usd": "-1.4705",
+  "btc5m_lane_component": {
+   "usd": "-3.04",
+   "re_read": "l5-btc5m-live deployment f290c20c, L5_BTC5M_BLOCKED 2026-12-06T22:36:39Z, risk.btc5m_lifetime_losses_added_usd = -3.04 with basis_complete true (37 markets in full, 205 at their gap to the booking, 283 inside the cash anchor)",
+   "per_market": null,
+   "why_not_per_market": "the line carries the total and the counts, not the markets; the lane's settled history is on its own volume and no endpoint serves it",
+   "overlap_with_venue_rows_usd": {
+    "at_most": "0.4256",
+    "why": "no LISTED downward row is one of the lane's own markets, so any double count is inside the unlisted rows"
+   }
+  },
+  "identity": {
+   "ledger_booked_usd": "-79.4351",
+   "plus_downward_usd": "-8.0656",
+   "plus_btc5m_lane_usd": "-3.04",
+   "conservative_usd": "-90.5407",
+   "if_upward_were_verified_and_booked_usd": "-83.9456",
+   "labels": "the last figure is NOT available: no upward row is verified, none is booked, and none adds headroom"
+  },
+  "existing_paths": {
+   "BOOKED_TOO_OPTIMISTIC / BOOKED_MORE_PESSIMISTIC": "src/l5_venue_superset_correction.py: a shipped manifest of exact figures, INSPECT against a detached copy, then APPLY only with the manifest's sha256 as approval (the store's attest_retired_market_cost)",
+   "UNBOOKED": "the ledger holds no row for the market. The path the report names per row (l5_venue_basis.correction_path) is printed by the live diff; offline the rows carry no path"
+  },
+  "status": "NOT_VERIFIED",
+  "what_verifies_it": "a completed journal pass: the publisher then emits L5_ACCOUNT_JOURNAL_CORRECTION_DIFF with EVERY market (the 20 unlisted ones included), its existing path, and the sha256 the owner approves. Until then nothing is booked and no headroom is claimed."
+ },
+ "proposals": {
+  "lifetime_basis": {
+   "before": {
+    "btc5m_lane": {
+     "lifetime_usd": "-90.5407",
+     "headroom_usd": "-5.5407"
+    },
+    "sports_lane": {
+     "lifetime_usd": "-79.4351",
+     "headroom_usd": "5.5649",
+     "note": "the ledger figure plus only its own open marks; it reads neither the venue rows nor the BTC5m lane's figure"
+    }
+   },
+   "after_with_L5_ACCOUNT_SNAPSHOT": {
+    "both_lanes": {
+     "lifetime_usd": "-90.5407",
+     "headroom_usd": "-5.5407"
+    },
+    "also_reserved_once_rows_are_read": "the worst case of the 30 markets whose settlement value is unknown, fresh unbooked losses, and any cash the identity cannot explain: each can only lower the figure"
+   },
+   "ceiling_usd": "85",
+   "default": "OFF"
+  },
+  "equity_baseline_net_of_cash_flows": {
+   "before": {
+    "room_usd": "0.3891",
+    "refusal": null
+   },
+   "after": {
+    "room_usd": "0.3891",
+    "refusal": null
+   },
+   "note": "no money has moved since this baseline, so the two are equal today. They differ only after a transfer: before, the baseline refuses (EQUITY_TRANSFERS_NOT_ESTABLISHED); after, it is measured net of the classified rows",
+   "switch": "L5_ACCOUNT_EQUITY_NET_OF_FLOWS",
+   "default": "OFF"
+  },
+  "drawdown_gate": {
+   "before": {
+    "sports_lane": "gated by portfolio_drawdown.room_usd",
+    "btc5m_lane": "not gated by it"
+   },
+   "after_with_L5_ACCOUNT_SNAPSHOT": "both lanes: headroom.new_exposure_usd is the least of lifetime, daily, drawdown and equity",
+   "room_usd": "6.0539",
+   "default": "OFF"
+  }
+ },
  "result": {
   "realized_trading_pnl_usd": "-79.4351",
   "unresolved_reserve_usd": "-11.1056",
@@ -727,7 +1233,7 @@
    ],
    "sequence": 0,
    "age_s": 0.0,
-   "content_sha256": "a7cc828fc9b39094fbb8f048ade094226ef9cfda4256a7b3f03078bbc87d798c",
+   "content_sha256": "5d4195fc09616519c3a71e8259d650523ee768ec25c89c7ba1fb993e87e9c501",
    "reported": {
     "lifetime_headroom_usd": "-5.5407",
     "conservative_lifetime_usd": "-90.5407",

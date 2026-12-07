@@ -426,9 +426,19 @@ class TestIncentivesAndFees:
             "lifetime_usd"]
         assert s["incentives"]["rewards_confirmed_usd"] == "3.10"
         assert s["incentives"]["rewards_not_credited_usd"] == "9"
-        assert D(s["incentives"]["confirmed_usd"]) == D("23.10")
+        # the referral bonus is promotional: not a strategy incentive
+        assert D(s["incentives"]["confirmed_usd"]) == D("3.10")
+        assert s["promotional_bonus_usd"] == "20"
         assert s["external_cash_flows"]["DEPOSIT"] == {"n": 1, "usd": "100"}
-        assert D(s["net_pnl_usd"]) == D("-2.00") + D("23.10")
+        assert {k: D(v) for k, v in s["cash_flows_by_class"].items()} == {
+            AJ.EXTERNAL_CAPITAL: D("100"), AJ.INTERNAL_TRANSFER: D("0"),
+            AJ.PROMOTIONAL_BONUS: D("20"), AJ.STRATEGY_INCENTIVE: D("3.10")}
+        assert D(s["net_pnl_usd"]) == D("-2.00") + D("3.10")
+        sp = s["strategy_pnl"]
+        assert D(sp["confirmed_realized_net_strategy_pnl_usd"]) == D("1.10")
+        assert D(sp["trading_only_excluding_per_fill_rebates_usd"]) + D(
+            sp["per_fill_rebates_since_anchor_usd"]) + D(
+            sp["confirmed_incentives_usd"]) == D("1.10")
         assert s["reconciliation"]["cash"]["closes"] is True
         assert verdict(s)["ok"] is True
 
@@ -509,7 +519,7 @@ class TestEquityIsNotTrippedByATransfer:
     def test_a_reward_transfer_no_longer_refuses(self, store, tmp_path):
         j = journal(tmp_path, base_rows() + [
             cash("TRANSFER", "3.10", "tx", t="2026-11-16T05:00:00Z")])
-        s = snap(store, j, closing_cash="102.34",
+        s = snap(store, j, equity_net_of_flows=True, closing_cash="102.34",
                  equity_baseline=self.block("102.34"))
         assert s["reconciliation"]["status"] == SNAP.RESERVED
         assert s["reconciliation"][
@@ -521,10 +531,10 @@ class TestEquityIsNotTrippedByATransfer:
                                                              tmp_path):
         j = journal(tmp_path, base_rows() + [cash("TRANSFER", "3.10", "tx")])
         # equity rose 2.60: 3.10 came in, so trading lost 0.50
-        s = snap(store, j, closing_cash="101.84",
+        s = snap(store, j, equity_net_of_flows=True, closing_cash="101.84",
                  equity_baseline=self.block("101.84"))
         assert D(s["headroom"]["equity_baseline_usd"]) == D("0.10")
-        s = snap(store, j, closing_cash="101.74",
+        s = snap(store, j, equity_net_of_flows=True, closing_cash="101.74",
                  equity_baseline=self.block("101.74"))
         assert D(s["headroom"]["equity_baseline_usd"]) == D("0.00")
         assert verdict(s)["reason"].startswith("ACCOUNT_SNAPSHOT:NO_HEADROOM")
@@ -532,7 +542,7 @@ class TestEquityIsNotTrippedByATransfer:
     def test_a_transfer_of_unverified_direction_can_only_remove_room(
             self, store, tmp_path):
         j = journal(tmp_path, base_rows() + [cash("TRANSFER", "-3.10", "tx")])
-        s = snap(store, j, closing_cash="96.14",
+        s = snap(store, j, equity_net_of_flows=True, closing_cash="96.14",
                  equity_baseline=self.block("99.24"))
         # read as an inflow of 3.10: the period is taken as 3.10 worse
         assert D(s["headroom"]["equity_baseline_usd"]) == D("-2.50")
@@ -543,15 +553,198 @@ class TestEquityIsNotTrippedByATransfer:
             {"type": "ACTIVITY_TYPE_SOMETHING_NEW",
              "accountBalanceChange": {"transactionId": "z", "amount": "4",
                                       "time": "2026-11-16T05:00:00Z"}}])
-        s = snap(store, j, equity_baseline=self.block("99.24"))
+        s = snap(store, j, equity_net_of_flows=True, equity_baseline=self.block("99.24"))
         assert s["reconciliation"]["status"] == SNAP.UNRECONCILED
         assert verdict(s)["ok"] is False
 
     def test_any_other_refusal_of_the_baseline_stands(self, store, tmp_path):
-        s = snap(store, journal(tmp_path), equity_baseline=self.block(
+        s = snap(store, journal(tmp_path), equity_net_of_flows=True, equity_baseline=self.block(
             "99.24", refusal="EQUITY_DRAWDOWN_LIMIT:1>=0.60"))
         assert s["headroom"]["new_exposure_usd"] is None
         assert verdict(s)["ok"] is False
+
+    def test_off_the_existing_refusal_stands_and_both_figures_are_shown(
+            self, store, tmp_path):
+        """DEFAULT. What the equity baseline is judged on does not change
+        until the owner turns the proposal on; the snapshot states the
+        before and the after."""
+        j = journal(tmp_path, base_rows() + [
+            cash("TRANSFER", "3.10", "tx", t="2026-11-16T05:00:00Z")])
+        s = snap(store, j, closing_cash="102.34",
+                 equity_baseline=self.block("102.34"))
+        assert s["reconciliation"]["status"] == SNAP.UNRECONCILED
+        assert verdict(s)["ok"] is False
+        p = s["proposals"]["equity_baseline_net_of_cash_flows"]
+        assert p["applied"] is False
+        assert p["before"]["room_usd"] is None and p["before"]["refusal"]
+        assert D(p["after"]["room_usd"]) == D("0.60")
+        assert p["after"]["refusal"] is None
+
+
+# ------------------------------------------------- disjoint lane budgets
+
+class TestLaneBudgets:
+    SH = "BTC5M=0.4,pmus-sports-two-sided=0.5"
+
+    def test_nothing_is_published_until_shares_are_configured(
+            self, store, tmp_path):
+        s = snap(store, journal(tmp_path))
+        assert SNAP.BUDGETS_KEY not in s
+        assert verdict(s)["ok"] and "lane_budget_usd" not in verdict(s)
+        assert verdict(s, lane="BTC5M")["reason"] == \
+            "ACCOUNT_SNAPSHOT:LANE_BUDGET_NOT_PUBLISHED"
+
+    def test_budgets_are_shares_of_the_headroom_and_never_sum_past_it(
+            self, store, tmp_path):
+        s = snap(store, journal(tmp_path), lane_shares=self.SH)
+        h = D(s["headroom"]["new_exposure_usd"])
+        b = {k: D(v) for k, v in s[SNAP.BUDGETS_KEY]["budgets_usd"].items()}
+        assert sum(b.values()) <= h and all(v >= 0 for v in b.values())
+        assert b["BTC5M"] <= h * D("0.4")
+        a_, b_ = (verdict(s, lane=k) for k in sorted(b))
+        assert a_["ok"] and b_["ok"]
+        #: the account figure is the same string for both lanes
+        assert a_["headroom_usd"] == b_["headroom_usd"] == \
+            s["headroom"]["new_exposure_usd"]
+        assert D(a_["lane_budget_usd"]) + D(b_["lane_budget_usd"]) <= h
+
+    def test_a_lane_is_held_to_its_budget_not_to_the_account_headroom(
+            self, store, tmp_path):
+        s = snap(store, journal(tmp_path), lane_shares=self.SH)
+        v = verdict(s, lane="BTC5M")
+        room = D(v["lane_budget_usd"])
+        assert room < D(v["headroom_usd"])
+        assert SNAP.permits(SNAP.NEW_EXPOSURE, v, worst_case_loss_usd=room)
+        assert not SNAP.permits(SNAP.NEW_EXPOSURE, v,
+                                worst_case_loss_usd=room + D("0.0001"))
+
+    def test_both_lanes_committing_everything_stay_inside_the_account(
+            self, store, tmp_path):
+        s = snap(store, journal(tmp_path), lane_shares="a=0.5,b=0.5")
+        h = D(s["headroom"]["new_exposure_usd"])
+        took = D(0)
+        for lane in ("a", "b"):
+            v = verdict(s, lane=lane)
+            want = h                       # each tries to take all of it
+            if not SNAP.permits(SNAP.NEW_EXPOSURE, v,
+                                worst_case_loss_usd=want):
+                want = D(v["lane_budget_usd"])
+                assert SNAP.permits(SNAP.NEW_EXPOSURE, v,
+                                    worst_case_loss_usd=want)
+            took += want
+        assert took <= h
+
+    @pytest.mark.parametrize("raw", ["a=0.6,b=0.5", "a=-0.1", "a", "a=x",
+                                     "a=0.2,a=0.2"])
+    def test_shares_that_cannot_be_disjoint_give_no_budget(
+            self, store, tmp_path, raw):
+        s = snap(store, journal(tmp_path), lane_shares=raw)
+        assert "error" in s[SNAP.BUDGETS_KEY]
+        assert verdict(s)["ok"] is True          # the account figure stands
+        assert verdict(s, lane="a")["ok"] is False
+
+    def test_a_lane_the_publisher_did_not_name_is_refused(self, store,
+                                                          tmp_path):
+        s = snap(store, journal(tmp_path), lane_shares="a=0.5")
+        assert verdict(s, lane="b")["reason"] == \
+            "ACCOUNT_SNAPSHOT:LANE_BUDGET_NOT_FOR_THIS_LANE"
+
+    @pytest.mark.parametrize("edit, why", [
+        (lambda b: b["budgets_usd"].update(a="999"), "OVER_ITS_SHARE"),
+        (lambda b: b["shares"].update(a="0.7", b="0.7"), "SHARES_OVER_ONE"),
+    ])
+    def test_a_resealed_block_that_overcommits_is_refused(
+            self, store, tmp_path, edit, why):
+        s = dict(snap(store, journal(tmp_path), lane_shares="a=0.5,b=0.5"))
+        blk = {k: dict(v) if isinstance(v, dict) else v
+               for k, v in s[SNAP.BUDGETS_KEY].items()}
+        edit(blk)
+        s = SNAP.seal(dict(s, **{SNAP.BUDGETS_KEY: blk}))
+        assert verdict(s, lane="a")["reason"] == \
+            "ACCOUNT_SNAPSHOT:LANE_BUDGET_INCONSISTENT:%s" % why
+
+    def test_the_drawdown_room_bounds_every_lanes_budget(self, store,
+                                                         tmp_path):
+        """The BTC5m drawdown gate: the budget is a share of the LEAST
+        headroom, so a nearly spent drawdown limit binds both lanes."""
+        s = snap(store, journal(tmp_path), lane_shares=self.SH,
+                 portfolio_drawdown={"state": "ON", "drawdown_usd": "24",
+                                     "max_drawdown_usd": "25",
+                                     "room_usd": "1"})
+        assert s["headroom"]["new_exposure_usd"] == "1"
+        v = verdict(s, lane="BTC5M")
+        assert v["binding"] == "drawdown_usd"
+        assert D(v["lane_budget_usd"]) == D("0.4")
+        s = snap(store, journal(tmp_path), lane_shares=self.SH,
+                 portfolio_drawdown={"state": "ON", "drawdown_usd": "25",
+                                     "max_drawdown_usd": "25",
+                                     "room_usd": "0"})
+        assert verdict(s, lane="BTC5M")["reason"] == \
+            "ACCOUNT_SNAPSHOT:NO_HEADROOM:DRAWDOWN"
+
+
+# ------------------------------------------------- the correction dry run
+
+class TestCorrectionDiff:
+
+    def test_one_row_per_market_both_directions_and_nothing_is_written(
+            self, store, tmp_path):
+        j = journal(tmp_path)
+        before = (copy.deepcopy(store.state), j.head, j.corrections_head)
+        d = AJ.correction_diff(store.state, j, now=NOW)
+        assert (store.state, j.head, j.corrections_head) == before
+        ms = [r["market"] for r in d["rows"]]
+        assert ms == sorted(set(ms)) and d["verified"] is True
+        s = snap(store, j)
+        down = sum(D(r["difference_usd"]) for r in d["rows"]
+                   if r["direction"] == "DOWNWARD")
+        up = sum(D(r["difference_usd"]) for r in d["rows"]
+                 if r["direction"] == "UPWARD")
+        assert D(d["downward_usd"]) == down and D(d["upward_usd"]) == up
+        assert D(d["net_usd"]) == down + up
+        #: an upward row is pending in the snapshot, and credited nowhere
+        assert up == D(s["reserve"]["upward_pending_not_credited_usd"])
+        for r in d["rows"]:
+            assert r["now"] == ("RESERVED_AGAINST_THE_CEILING"
+                                if r["direction"] == "DOWNWARD"
+                                else "PENDING_NOT_CREDITED")
+            assert D(r["venue_usd"]) - D(r["booked_usd"] or "0") == D(
+                r["difference_usd"])
+
+    def test_the_hash_names_this_exact_list(self, store, tmp_path):
+        j = journal(tmp_path)
+        a_ = AJ.correction_diff(store.state, j, now=NOW)
+        b_ = AJ.correction_diff(store.state, j,
+                                now=NOW + dt.timedelta(hours=1))
+        assert a_["sha256"] == b_["sha256"]
+        c_ = AJ.correction_diff(store.state, j, now=NOW,
+                                lane_attested={"x-market": "-1.00"})
+        assert c_["sha256"] != a_["sha256"]
+
+    def test_a_lane_figure_for_the_same_market_is_never_added_to_it(
+            self, store, tmp_path):
+        j = journal(tmp_path)
+        plain = AJ.correction_diff(store.state, j, now=NOW)
+        r0 = next(r for r in plain["rows"] if r["direction"] == "DOWNWARD")
+        worse = str(D(r0["venue_usd"]) - D("0.50"))
+        d = AJ.correction_diff(store.state, j, now=NOW, lane_attested={
+            r0["market"]: worse, "cpc-btc-updown-5m-lane-only": "-0.30",
+            "cpc-btc-updown-5m-lane-gain": "0.40"})
+        assert d["markets"] == plain["markets"] + 1
+        r1 = next(r for r in d["rows"] if r["market"] == r0["market"])
+        assert r1["to_book_usd"] == worse            # the worse, not the sum
+        assert r1["difference_usd"] == r0["difference_usd"]
+        only = next(r for r in d["rows"]
+                    if r["market"] == "cpc-btc-updown-5m-lane-only")
+        assert only["class"] == "LANE_ATTESTED_ONLY"
+        assert only["to_book_usd"] == "-0.30"
+        assert not any(r["market"].endswith("lane-gain") for r in d["rows"])
+
+    def test_an_incomplete_feed_is_marked_not_verified(self, store,
+                                                       tmp_path):
+        d = AJ.correction_diff(store.state,
+                               journal(tmp_path, complete=False), now=NOW)
+        assert d["verified"] is False and d["feed_complete"] is False
 
 
 # ---------------------------------------------- missing and unreadable rows
