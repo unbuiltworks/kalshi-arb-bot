@@ -2,7 +2,8 @@
 
 DERIVED OUTPUTS ONLY. PMData terms forbid redistributing raw data: this script never prints or writes raw rows
 (no order-book snapshots, no individual trades, no trade ids). Every emitted number is an aggregate (counts,
-quantiles, means, simulated P&L) or a coarse derived series (mid on a 30 s grid, simulated inventory).
+quantiles, means, simulated P&L), a derived price feature (move/realized vol/max adverse move, in ticks) or
+the simulated inventory path. No price path, final best bid/ask or last trade price is emitted.
 
 Safety scope:
 - imports only the read-only event_data analysis modules (hbt_adapter, hbt_benchmark, pmus_event_audit,
@@ -96,12 +97,14 @@ LATENCY_S = 0.174           # post/cancel/take latency (observed median, hbt_ben
 STEP_S = 1.0                # decision cadence
 T_DECIDE_END, T_CANCEL, T_FORCE = 270.0, 270.0, 280.0
 TAKER_PAIR_MAX = 0.90       # taker completion only at pair (avg heavy + ask + fee/share) <= 0.90
-TAKER_FEE_MAX = 0.10        # $0.10 max taker fee per completion order (interpretation of "$0.10 max")
+TAKER_NOTIONAL_MAX = 0.10   # Friday L5_BTC5M_TAKER_COMPLETION_MAX_USD: price * qty <= $0.10 per taker order
 MAKER_PAIR_MAX = 0.96       # B/D maker completion target (spring discipline)
 C_TILT_MIN = 0.005          # C: microprice tilt needed to take
 C_ASK_MAX = 0.90            # C: never take above this
 HORIZONS = (1, 5, 10, 30, 60)
-STRATS = ('FRIDAY', 'A_PURE_MAKER', 'B_MAKER_SELECTIVE_COMPLETION', 'C_TAKER_SAME_SIDE', 'D_COMBINED')
+# B/C/D are run twice: taker orders capped like Friday ($0.10 notional) and uncapped (within the clip/side caps)
+STRATS = ('FRIDAY', 'A_PURE_MAKER', 'B_MAKER_SELECTIVE_COMPLETION|capped', 'B_MAKER_SELECTIVE_COMPLETION|uncapped',
+          'C_TAKER_SAME_SIDE|capped', 'C_TAKER_SAME_SIDE|uncapped', 'D_COMBINED|capped', 'D_COMBINED|uncapped')
 
 
 def fee(px, q):
@@ -191,9 +194,7 @@ def audit_window(slug, l2, tr, start):
     if isinstance(au, dict) and 'error' in au:
         out['audit_error'] = au['error']
     settle = dict(up_won=row.get('settle_up_won'), label=row.get('settle_label'), ambiguous=bool(row.get('ambiguous')),
-                  final_open_mid=_r(row.get('final_open_mid')), final_best_bid=_r(row.get('final_best_bid')),
-                  final_best_ask=_r(row.get('final_best_ask')), final_book_s=_r(row.get('final_open_mid_s'), 2),
-                  last_trade_px=_r(row.get('last_trade_px')))
+                  final_open_mid=_r(row.get('final_open_mid')), final_book_s=_r(row.get('final_open_mid_s'), 2))
     return out, settle
 
 
@@ -277,7 +278,9 @@ def _size_at(book, side, px):
 
 class Sim:
     def __init__(self, strat, start, path):
-        self.s, self.start, self.path = strat, start, path
+        base, _, var = strat.partition('|')
+        self.s, self.start, self.path = base, start, path
+        self.cap = TAKER_NOTIONAL_MAX if (base == 'FRIDAY' or var == 'capped') else None
         self.inv = {'UP': [], 'DOWN': []}     # (px, qty, kind, t_s)
         self.fees = 0.0
         self.orders = {}
@@ -345,7 +348,7 @@ class Sim:
                 del self.orders[x]
                 self.next_post[x] = t_s + REPLENISH_S
 
-    def take(self, x, t_s, max_px, qty, kind, fee_cap=None, pair_ref=None):
+    def take(self, x, t_s, max_px, qty, kind, pair_ref=None, capped=True):
         i = self.path.at(self.start + int((t_s + LATENCY_S) * NS))
         if i is None:
             return 0.0
@@ -356,13 +359,12 @@ class Sim:
         if not np.isfinite(ask) or ask > max_px + 1e-9:
             return 0.0
         q = min(qty, float(depth))
-        if fee_cap is not None:
-            while q > 0.01 and fee(ask, q) > fee_cap + 1e-12:
-                q = math.floor(q * 0.8 * 100) / 100
-        if pair_ref is not None:
-            if q <= 0.01 or pair_ref + ask + fee(ask, q) / q > TAKER_PAIR_MAX + 1e-9:
-                return 0.0
-        if q <= 0.01:
+        if capped and self.cap is not None:
+            q = min(q, math.floor(self.cap / ask * 100 + 1e-9) / 100)   # notional cap: price * qty <= cap
+        # Friday admission rule: held average + offer <= 0.90 (fee charged separately, labelled MODELLED)
+        if pair_ref is not None and pair_ref + ask > TAKER_PAIR_MAX + 1e-9:
+            return 0.0
+        if q < 0.01:
             return 0.0
         f = fee(ask, q)
         self.fees += f
@@ -420,7 +422,7 @@ class Sim:
                 gap = n[y] - n[x]
                 if gap > 1e-9:
                     got = self.take(x, t_s, TAKER_PAIR_MAX - self.avg(y), min(gap, CLIP), 'taker_completion',
-                                    fee_cap=TAKER_FEE_MAX, pair_ref=self.avg(y))
+                                    pair_ref=self.avg(y))
                     if got:
                         self.taker_completion_orders += 1
                         self.cancel(x)
@@ -439,7 +441,7 @@ class Sim:
         nu, nd = self.n('UP'), self.n('DOWN')
         x, gap = ('UP', nd - nu) if nd > nu else ('DOWN', nu - nd)
         if gap > 1e-9:
-            return self.take(x, t_s, 0.99, gap, 'forced_rebalance')
+            return self.take(x, t_s, 0.99, gap, 'forced_rebalance', capped=False)
         return 0.0
 
 
@@ -494,7 +496,8 @@ def summarize_sim(sim, up_won):
     for x in ('UP', 'DOWN'):
         for _, q, k, _ in sim.inv[x]:
             kinds[k] = kinds.get(k, 0.0) + q
-    first = min([t for x in sim.inv for _, _, _, t in sim.inv[x]], default=None)
+    ff = min([(t, x, p) for x in sim.inv for p, _, _, t in sim.inv[x]], default=(None, None, None))
+    first = ff[0]
     return dict(
         settled_net=_r(settled), settled_label='HYPOTHETICAL_SETTLED_INFERRED' if settled is not None else
         'AMBIGUOUS_SETTLEMENT_EXCLUDED', net_if_up=_r(net_up), net_if_down=_r(net_dn),
@@ -504,14 +507,27 @@ def summarize_sim(sim, up_won):
         fees_taker_modelled=_r(sim.fees, 2), up_shares=_r(nu, 2), down_shares=_r(nd, 2), avg_up=_r(au),
         avg_down=_r(ad), pair_cost=_r((au + ad) if au is not None and ad is not None else None),
         maker_fills=sim.maker_fills, taker_fills=sim.taker_fills, shares_by_kind={k: _r(v, 2) for k, v in kinds.items()},
-        max_capital=_r(sim.cash_min, 2), first_fill_s=_r(first, 1), _inv_path=sim.inv_path)
+        max_capital=_r(sim.cash_min, 2), first_fill_s=_r(first, 1), _inv_path=sim.inv_path,
+        _first_side=ff[1], _first_px=ff[2])
 
 
-def price_path(path, start):
-    out = []
-    for s in range(0, 301, 30):
-        i = path.at(start + s * NS)
-        out.append([s, _r(_val(path, i, path.mid), 3)])
+def _mid_grid(path, start, lo=0, hi=300):
+    return np.array([_val(path, path.at(start + s * NS), path.mid) for s in range(lo, hi + 1)], float)
+
+
+def price_features(path, start, first_fill_s=None, side=None, entry_px=None):
+    """Derived only: window move (ticks, UP view), realized vol (sqrt of summed squared 1 s mid changes, ticks),
+    and the max adverse move of the first-filled side after the first fill (ticks below its entry price)."""
+    g = _mid_grid(path, start)
+    ok = g[np.isfinite(g)]
+    out = dict(move_ticks_up=_r((ok[-1] - ok[0]) / 0.01, 1) if len(ok) > 1 else None,
+               realized_vol_ticks=_r(math.sqrt(np.nansum(np.diff(g) ** 2)) / 0.01, 2) if len(ok) > 1 else None)
+    if first_fill_s is not None and side is not None and entry_px is not None:
+        h = g[int(max(0, min(300, math.ceil(first_fill_s)))):]
+        h = h[np.isfinite(h)]
+        if len(h):
+            own = h if side == 'UP' else 1 - h
+            out['max_adverse_after_first_fill_ticks'] = _r(max(0.0, entry_px - own.min()) / 0.01, 1)
     return out
 
 
@@ -521,7 +537,7 @@ def losing_diag(res, path, start):
         p = p[:12] + [['...', len(p) - 24]] + p[-12:]
     return dict(first_fill_s=res['first_fill_s'], inventory_path=p, residual_side=res['residual_side'],
                 residual_shares=res['residual_shares'], pair_cost=res['pair_cost'],
-                mid_path_30s=price_path(path, start))
+                **price_features(path, start, res['first_fill_s'], res.get('_first_side'), res.get('_first_px')))
 
 
 # ------------------------------------------------------------------------------------------------ driver
@@ -540,10 +556,11 @@ def analyse_window(slug, l2_path, tr_path):
             r = run_strategy(s, applied, trs, path, start, up_won, forced)
             if r['settled_net'] is not None and r['settled_net'] < 0:
                 diags[key] = losing_diag(r, path, start)
-            r.pop('_inv_path')
+            for k in ('_inv_path', '_first_side', '_first_px'):
+                r.pop(k)
             sims[key] = r
     return dict(slug=slug, window_start_utc=pd.Timestamp(start, tz='UTC').isoformat(), audit=audit,
-                settlement=settle, markouts=markouts(applied, path, trs, start), simulations=sims,
+                price_features=price_features(path, start), settlement=settle, markouts=markouts(applied, path, trs, start), simulations=sims,
                 losing_window_diagnostics=diags)
 
 
@@ -607,7 +624,7 @@ def summary(recs, missing, errors):
         settlement=[[r['slug'], r['settlement']['up_won'], r['settlement']['label']] for r in recs],
         strategies=agg, markouts_pooled=mk,
         params=dict(clip=CLIP, cap_clips=CAP_CLIPS, replenish_s=REPLENISH_S, latency_s=LATENCY_S,
-                    taker_pair_max=TAKER_PAIR_MAX, taker_fee_max_per_order=TAKER_FEE_MAX,
+                    taker_pair_max=TAKER_PAIR_MAX, taker_notional_max_per_order=TAKER_NOTIONAL_MAX,
                     maker_pair_max_BD=MAKER_PAIR_MAX, theta=str(THETA), decide_end_s=T_DECIDE_END,
                     forced_rebalance_s=T_FORCE, c_tilt_min=C_TILT_MIN, c_ask_max=C_ASK_MAX),
         labels=dict(pnl='HYPOTHETICAL historical replay; settlement INFERRED from tape; not realized',

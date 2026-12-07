@@ -101,5 +101,32 @@ def test_sim_accounting_consistency(run):
             assert abs(v['paired_pnl'] + (v['residual_pnl'] or 0) - v['fees_taker_modelled'] - v['settled_net']) < 1e-3
             assert v['up_shares'] <= P.CAP_CLIPS * P.CLIP + 1e-6 + (30 if 'forced' in k or k.startswith(('C_', 'D_'))
                                                                     else 0)
-            if k.startswith('A_PURE_MAKER'.split('|')[0]) and 'no_forced' in k:
+            if k.startswith('A_PURE_MAKER') and 'no_forced' in k:
                 assert v['taker_fills'] == 0
+
+
+def test_friday_notional_cap_and_dropped_fields(run):
+    _, text, _, _ = run
+    for f in ('"final_best_bid"', '"final_best_ask"', '"last_trade_px"', 'mid_path'):
+        assert f not in text
+    s = json.loads(text.splitlines()[-1].split(' ', 1)[1])
+    assert s['params']['taker_notional_max_per_order'] == 0.10
+    for l in text.splitlines()[:-1]:
+        w = json.loads(l.split(' ', 1)[1])
+        assert {'move_ticks_up', 'realized_vol_ticks'} <= set(w['price_features'])
+
+
+def test_notional_cap_unit():
+    import numpy as np
+
+    class FakePath:
+        t = np.array([0], dtype=np.int64)
+        bb, ba, bq, aq = np.array([0.4]), np.array([0.5]), np.array([100.0]), np.array([100.0])
+
+        def at(self, ns):
+            return 0
+    cap = P.Sim('FRIDAY', 0, FakePath())
+    unc = P.Sim('B_MAKER_SELECTIVE_COMPLETION|uncapped', 0, FakePath())
+    assert cap.take('UP', 1.0, 0.99, 5, 'taker_completion') == 0.2        # 0.2 * 0.50 = $0.10
+    assert unc.take('UP', 1.0, 0.99, 5, 'taker_completion') == 5
+    assert cap.take('UP', 1.0, 0.99, 5, 'x', pair_ref=0.41) == 0.0        # 0.41 + 0.50 > 0.90
