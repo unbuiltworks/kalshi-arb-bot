@@ -76,7 +76,7 @@ def test_settlement_rule_ties_up_after_rounding():
 
 def test_commodity_reference_fails_closed_without_data():
     ref = A.make_reference(A.GOLD15M)
-    assert isinstance(ref, A.CommoditySpotReference)
+    assert type(ref).__name__ == "CommoditySpotReference"
     out = ref.estimate("cpausp-gold-updown-15m-2026-12-06-2345z", 0.0, 1.0)
     assert out["ok"] is False and out["p_up"] is None
     assert out["reason"] == "STRIKE_NOT_FETCHED_YET"

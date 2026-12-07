@@ -204,8 +204,8 @@ def settles_up(spec: AssetSpec, open_px: Any, close_px: Any) -> Optional[bool]:
 # ---------------------------------------------------------------- reference
 #: The commodity reference lives in its own module (venue 1 s series,
 #: first fresh print at/after each boundary -- verified 546/546 exact
-#: against settled windows; see that module's docstring).
-from src.l5_commodity_reference import CommoditySpotReference  # noqa: E402
+#: against settled windows; see that module's docstring). Imported lazily
+#: so this table stays stdlib-only at import time (behaviour-probe pin).
 
 
 def make_reference(spec: AssetSpec,
@@ -220,5 +220,6 @@ def make_reference(spec: AssetSpec,
         return btc_factory(window_s=float(spec.window_s), asset=spec.asset,
                            index_symbol=spec.reference_feed)
     if spec.reference_kind == "chainlink_stream":
+        from src.l5_commodity_reference import CommoditySpotReference
         return CommoditySpotReference(spec)
     raise ValueError("unknown reference kind %r" % spec.reference_kind)
