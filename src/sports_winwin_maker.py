@@ -155,6 +155,36 @@ class Config:
     max_lone_qty: Optional[D] = None   # unmatched contracts cap (openers)
     lone_max_age_s: Optional[float] = None   # older lone leg -> complete only
     breakeven_after_age: bool = False  # aged deficit may bid up to break-even
+    # ---- accumulator corrections (dev/sports-accumulator-corrections).
+    # Every field below defaults to "off": B..F behave exactly as before.
+    open_pair_gate: bool = True        # False: an opening leg is NOT gated on
+    #                                    an immediately reachable pair_cap pair
+    max_unpaired_usd: Optional[D] = None     # cap on unpaired cost (envelope)
+    # 1. opening-leg selection (applies to non-deficit adds only)
+    open_min_edge_ticks: Optional[int] = None  # px <= fair - N ticks; no
+    #                                            fresh fair -> no opener
+    open_max_fair_age_s: float = 30.0
+    open_min_depth: Optional[D] = None       # min displayed touch size, both
+    #                                          sides; unknown depth -> no opener
+    open_min_spread_ticks: Optional[int] = None
+    open_sports: Optional[Tuple[str, ...]] = None
+    open_min_to_start_s: Optional[float] = None   # pre-match lead time
+    # 2. inventory skew
+    skew_ticks_per_clip: int = 0       # surplus side back N ticks per clip of
+    #                                    imbalance, deficit side up N ticks
+    skew_withdraw_clips: Optional[int] = None   # surplus side withdrawn at
+    #                                             >= N clips of imbalance
+    # 3. execution
+    place_mode: str = "back"           # back (depth_ticks) | join | improve
+    queue_max_ahead: Optional[D] = None   # join only if displayed size at the
+    #                                       level <= this, else improve/back
+    requote_min_s: float = 0.0         # engine: min dwell before repricing
+    # 4. selective taker completion
+    taker_floor_min: D = ZERO          # floor after the taker must be >= this
+    # 5. reward selection (openers only; modelled share is never money)
+    reward_select: bool = False
+    reward_max_target: Optional[D] = None    # programme target size <= this
+    reward_min_share: Optional[D] = None     # own qty / (own + displayed)
 
 
 CONFIG_B = Config("B")
@@ -179,6 +209,12 @@ class Book:
     inplay: bool = False               # event has started
     velocity_ticks: int = 0            # |mid move| over the last 10 s, ticks
     lone_age_s: float = 0.0            # age of the oldest unmatched contract
+    fair_yes: Optional[D] = None       # consensus fair of YES (reference mid)
+    fair_age_s: Optional[float] = None
+    sport: Optional[str] = None
+    to_start_s: Optional[float] = None  # seconds until start (<0 = in-play)
+    reward_target: Optional[D] = None  # live programme target size; None =
+    #                                    no programme known for this market
 
 
 @dataclass
@@ -214,7 +250,7 @@ def decide(cfg: Config, venue: Venue, book: Book, inv: Inventory,
     check of the OTHER side's outstanding order."""
     other = {"YES": "NO", "NO": "YES"}
     dep = _depth(cfg, book, venue)
-    base = {s: side_bid(book, s) - dep * venue.tick for s in SIDES}
+    base = {s: _place(cfg, venue, book, s, dep) for s in SIDES}
     out = Decision({"YES": None, "NO": None})
 
     # D: selective taker completion of the deficit side
@@ -256,14 +292,33 @@ def decide(cfg: Config, venue: Venue, book: Book, inv: Inventory,
         if open_block and not deficit > 0:
             out.why[s] = open_block
             continue
+        clips = math.ceil(abs(imb) / cfg.qty) if cfg.qty > 0 else 0
+        if deficit < 0 and cfg.skew_withdraw_clips is not None and \
+                clips >= cfg.skew_withdraw_clips:
+            out.why[s] = "skew_withdraw"
+            continue
+        if cfg.skew_ticks_per_clip and clips and deficit != 0:
+            sh = cfg.skew_ticks_per_clip * clips * venue.tick
+            if deficit < 0:
+                px = px - sh                       # surplus side backs off
+            else:                                  # deficit side leans in,
+                px = min(px + sh, side_ask(book, s) - venue.tick)  # no cross
+        if not deficit > 0:
+            sel = _open_select(cfg, venue, book, s, px, qty)
+            if sel is not None:
+                out.why[s] = sel
+                continue
         if cfg.completion and deficit > 0:
             oa = inv.avg(other[s])
             if oa is not None:
                 cap = ONE if (aged and cfg.breakeven_after_age) else cfg.pair_cap
                 cap_px = cap - oa - venue.maker_fee(ONE / 2, ONE)
                 # step up toward the touch, never cross, never above cap
-                tgt = min(side_bid(book, s), _floor_tick(cap_px, venue))
-                px = max(px, tgt)
+                capf = _floor_tick(cap_px, venue)
+                tgt = min(side_bid(book, s), capf)
+                # px is base, or the skewed (leaned-in) price: the lean is
+                # honoured only up to the completion cap
+                px = max(base[s], tgt, min(px, capf))
         if (s == "YES" and imb >= cfg.max_imbalance) or \
                 (s == "NO" and -imb >= cfg.max_imbalance):
             out.why[s] = "imbalance_cap"
@@ -276,9 +331,18 @@ def decide(cfg: Config, venue: Venue, book: Book, inv: Inventory,
             out.why[s] = "px_bounds"
             continue
         # quoted pair must be fee-safe below pair_cap (fresh pair economics)
-        if base[s] + base[other[s]] > cfg.pair_cap and not (cfg.completion and deficit > 0):
+        if cfg.open_pair_gate and base[s] + base[other[s]] > cfg.pair_cap \
+                and not (cfg.completion and deficit > 0):
             out.why[s] = "pair_cap"
             continue
+        if cfg.max_unpaired_usd is not None and not deficit > 0 and px > 0:
+            # size the add down so the unpaired cost stays within the cap
+            held = abs(imb) * (inv.avg(s) or ZERO) if deficit < 0 else ZERO
+            room = (cfg.max_unpaired_usd - held) / px
+            qty = min(qty, room.to_integral_value(rounding="ROUND_FLOOR"))
+            if qty <= 0:
+                out.why[s] = "unpaired_cap"
+                continue
         if inv.total_cost() + px * qty + venue.maker_fee(px, qty) > cfg.per_market_usd:
             out.why[s] = "market_cap"
             continue
@@ -292,6 +356,77 @@ def decide(cfg: Config, venue: Venue, book: Book, inv: Inventory,
         out.quotes[s] = (px, qty)
         out.why[s] = "quote"
     return out
+
+
+def _place(cfg: Config, venue: Venue, book: Book, side: str, dep: int) -> D:
+    """Resting price for `side`. back: best bid - dep ticks. join: the best
+    bid. improve: one tick above the best bid when that still leaves the
+    spread uncrossed, else join. queue_max_ahead: joining needs the displayed
+    size at the level to be known and <= the cap, else improve; never chase
+    across the spread."""
+    bid, ask = side_bid(book, side), side_ask(book, side)
+    if cfg.place_mode == "back":
+        return bid - dep * venue.tick
+    can_improve = bid + venue.tick < ask
+    if cfg.place_mode == "improve":
+        return bid + venue.tick if can_improve else bid
+    if cfg.place_mode != "join":
+        raise ValueError("place_mode " + repr(cfg.place_mode))
+    if cfg.queue_max_ahead is not None:
+        ahead = book.yes_bid_qty if side == "YES" else book.yes_ask_qty
+        if ahead is None or ahead > cfg.queue_max_ahead:
+            return bid + venue.tick if can_improve else bid - dep * venue.tick
+    return bid
+
+
+def _open_select(cfg: Config, venue: Venue, book: Book, side: str,
+                 px: D, qty: D) -> Optional[str]:
+    """Corrections 1 and 5: reason an OPENING (non-deficit) add is refused,
+    or None. Missing inputs fail closed for the check that needs them."""
+    if cfg.open_sports is not None and book.sport not in cfg.open_sports:
+        return "open_sport"
+    if cfg.open_min_to_start_s is not None and (
+            book.to_start_s is None or
+            book.to_start_s < cfg.open_min_to_start_s):
+        return "open_time_to_start"
+    spread_ticks = int((book.yes_ask - book.yes_bid) / venue.tick)
+    if cfg.open_min_spread_ticks is not None and \
+            spread_ticks < cfg.open_min_spread_ticks:
+        return "open_spread_tight"
+    if cfg.open_min_depth is not None:
+        if book.yes_bid_qty is None or book.yes_ask_qty is None or \
+                min(book.yes_bid_qty, book.yes_ask_qty) < cfg.open_min_depth:
+            return "open_depth"
+    if cfg.open_min_edge_ticks is not None:
+        if book.fair_yes is None or book.fair_age_s is None or \
+                book.fair_age_s > cfg.open_max_fair_age_s:
+            return "open_no_fair"
+        fair = book.fair_yes if side == "YES" else ONE - book.fair_yes
+        if px > fair - cfg.open_min_edge_ticks * venue.tick:
+            return "open_overpriced"
+    if cfg.reward_select:
+        if book.reward_target is None:
+            return "reward_no_programme"
+        if cfg.reward_max_target is not None and \
+                book.reward_target > cfg.reward_max_target:
+            return "reward_target_unrealistic"
+        if cfg.reward_min_share is not None:
+            disp = book.yes_bid_qty if side == "YES" else book.yes_ask_qty
+            if disp is None or qty / (qty + disp) < cfg.reward_min_share:
+                return "reward_share"
+    return None
+
+
+def keep_resting(cfg: Config, cur: Optional[Tuple[D, D]],
+                 want: Optional[Tuple[D, D]], age_s: float) -> bool:
+    """Correction 3 (requote cadence). True = leave the resting order alone.
+    A withdrawal (want None) is never delayed; a reprice waits until the
+    order has rested requote_min_s, so the quote does not chase the touch."""
+    if cur is None or want is None:
+        return cur == want
+    if cur[0] == want[0] and cur[1] * 2 >= want[1]:
+        return True                     # same price: keep queue priority
+    return age_s < cfg.requote_min_s
 
 
 def _floor_tick(px: D, venue: Venue) -> D:
@@ -312,7 +447,8 @@ def _taker(cfg: Config, venue: Venue, book: Book,
         x = inv.copy()
         x.add(s, ask, q, venue.taker_fee(ask, q))
         if x.floor() >= inv.floor() + cfg.taker_min_gain_usd and \
-                x.floor() >= ZERO and x.total_cost() <= cfg.per_market_usd:
+                x.floor() >= cfg.taker_floor_min and \
+                x.total_cost() <= cfg.per_market_usd:
             return (s, ask, q)
     return None
 
@@ -342,3 +478,81 @@ def economics(inv: Inventory, outcome_yes: Optional[int]) -> Dict[str, object]:
                    net=gross_matched + res - inv.fees,
                    label="settled")
     return out
+
+
+# ------------------------------------------- accumulator corrections (env)
+# Branch dev/sports-accumulator-corrections. Every flag defaults OFF; with
+# all of them off accumulator_config() is the plain accumulator baseline
+# (config C sizing/completion, opening legs NOT gated on a reachable
+# pair_cap pair). This module still has NO order path: the config is read
+# by the log-only shadow (src/sports_winwin_shadow.py) and by the replay.
+ACC_ENV = "SPORTS_ACC_ENABLED"                 # master, must equal "YES"
+ACC_FLAGS = ("SPORTS_ACC_OPEN_SELECT", "SPORTS_ACC_SKEW", "SPORTS_ACC_EXEC",
+             "SPORTS_ACC_TAKER", "SPORTS_ACC_REWARD_SELECT")
+
+
+def acc_enabled(env: Optional[Mapping[str, str]] = None) -> bool:
+    return (os.environ if env is None else env).get(ACC_ENV, "") == "YES"
+
+
+def _env_num(env: Mapping[str, str], key: str, cast, default):
+    """Parse an optional numeric variable. Empty / 'none' -> None; anything
+    unparsable or non-finite raises (fail closed: no silent default)."""
+    raw = (env.get(key) or "").strip()
+    if raw == "":
+        return default
+    if raw.lower() == "none":
+        return None
+    v = cast(raw)
+    if isinstance(v, D) and not v.is_finite():
+        raise ValueError(key + " is not finite")
+    return v
+
+
+def accumulator_config(env: Optional[Mapping[str, str]] = None) -> Config:
+    """Config for the Sports accumulator from SPORTS_ACC_* variables. Size
+    and risk variables default to the 7 Dec probe envelope and are NOT
+    widened by any correction flag."""
+    env = os.environ if env is None else env
+    on = lambda k: env.get(k, "") == "1"                       # noqa: E731
+    kw = dict(
+        name="ACC", inventory_aware=True, completion=True,
+        open_pair_gate=False,
+        qty=_env_num(env, "SPORTS_ACC_QTY", D, D(2)),
+        max_qty=_env_num(env, "SPORTS_ACC_MAX_QTY", D, D(4)),
+        per_market_usd=_env_num(env, "SPORTS_ACC_PER_MARKET_USD", D, D(6)),
+        max_unpaired_usd=_env_num(env, "SPORTS_ACC_MAX_UNPAIRED_USD", D, D(1)),
+        pair_cap=_env_num(env, "SPORTS_ACC_PAIR_CAP", D, D("0.96")))
+    if on("SPORTS_ACC_OPEN_SELECT"):
+        sports = (env.get("SPORTS_ACC_OPEN_SPORTS") or "").strip()
+        kw.update(
+            open_min_edge_ticks=_env_num(env, "SPORTS_ACC_OPEN_MIN_EDGE_TICKS", int, None),
+            open_max_fair_age_s=_env_num(env, "SPORTS_ACC_OPEN_MAX_FAIR_AGE_S", float, 30.0),
+            open_min_depth=_env_num(env, "SPORTS_ACC_OPEN_MIN_DEPTH", D, None),
+            open_min_spread_ticks=_env_num(env, "SPORTS_ACC_OPEN_MIN_SPREAD_TICKS", int, None),
+            max_spread_ticks=_env_num(env, "SPORTS_ACC_OPEN_MAX_SPREAD_TICKS", int, None),
+            open_min_to_start_s=_env_num(env, "SPORTS_ACC_OPEN_MIN_TO_START_S", float, None),
+            open_sports=tuple(x for x in sports.split(",") if x) or None)
+    if on("SPORTS_ACC_SKEW"):
+        kw.update(
+            skew_ticks_per_clip=_env_num(env, "SPORTS_ACC_SKEW_TICKS_PER_CLIP", int, 0),
+            skew_withdraw_clips=_env_num(env, "SPORTS_ACC_SKEW_WITHDRAW_CLIPS", int, None))
+    if on("SPORTS_ACC_EXEC"):
+        kw.update(
+            place_mode=(env.get("SPORTS_ACC_PLACE_MODE") or "back").strip(),
+            depth_ticks=_env_num(env, "SPORTS_ACC_DEPTH_TICKS", int, 2),
+            queue_max_ahead=_env_num(env, "SPORTS_ACC_QUEUE_MAX_AHEAD", D, None),
+            requote_min_s=_env_num(env, "SPORTS_ACC_REQUOTE_MIN_S", float, 0.0))
+        if kw["place_mode"] not in ("back", "join", "improve"):
+            raise ValueError("SPORTS_ACC_PLACE_MODE")
+    if on("SPORTS_ACC_TAKER"):
+        kw.update(
+            taker_completion=True,
+            taker_floor_min=_env_num(env, "SPORTS_ACC_TAKER_FLOOR_MIN", D, ZERO),
+            taker_min_gain_usd=_env_num(env, "SPORTS_ACC_TAKER_MIN_GAIN_USD", D, D("0.01")))
+    if on("SPORTS_ACC_REWARD_SELECT"):
+        kw.update(
+            reward_select=True,
+            reward_max_target=_env_num(env, "SPORTS_ACC_REWARD_MAX_TARGET", D, None),
+            reward_min_share=_env_num(env, "SPORTS_ACC_REWARD_MIN_SHARE", D, None))
+    return Config(**kw)

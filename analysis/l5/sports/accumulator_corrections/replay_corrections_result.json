@@ -1,0 +1,753 @@
+{
+ "arms": {
+  "1_open_select": {
+   "open_min_depth": "None",
+   "open_min_edge_ticks": "0",
+   "open_min_spread_ticks": "None"
+  },
+  "2_inventory_skew": {
+   "pair_cap": "0.99",
+   "skew_ticks_per_clip": "1",
+   "skew_withdraw_clips": "None"
+  },
+  "3_execution": {
+   "place": [
+    "improve",
+    "2",
+    "None"
+   ],
+   "requote_min_s": "0.0"
+  },
+  "4_taker_completion": {
+   "taker_completion": "True",
+   "taker_floor_min": "-1",
+   "taker_min_gain_usd": "0.01"
+  },
+  "5_reward_select": {
+   "reward_max_target": "10000",
+   "reward_select": "True"
+  },
+  "BASE": {},
+  "COMBINED_1_4": {
+   "open_min_depth": "None",
+   "open_min_edge_ticks": "0",
+   "open_min_spread_ticks": "None",
+   "pair_cap": "0.99",
+   "place": [
+    "improve",
+    "2",
+    "None"
+   ],
+   "requote_min_s": "0.0",
+   "skew_ticks_per_clip": "1",
+   "skew_withdraw_clips": "None",
+   "taker_completion": "True",
+   "taker_floor_min": "-1",
+   "taker_min_gain_usd": "0.01"
+  },
+  "COMBINED_1_5": {
+   "open_min_depth": "None",
+   "open_min_edge_ticks": "0",
+   "open_min_spread_ticks": "None",
+   "pair_cap": "0.99",
+   "place": [
+    "improve",
+    "2",
+    "None"
+   ],
+   "requote_min_s": "0.0",
+   "reward_max_target": "10000",
+   "reward_select": "True",
+   "skew_ticks_per_clip": "1",
+   "skew_withdraw_clips": "None",
+   "taker_completion": "True",
+   "taker_floor_min": "-1",
+   "taker_min_gain_usd": "0.01"
+  }
+ },
+ "live": {
+  "IS_21nov": {
+   "1_open_select": {
+    "avg_pair_cost": 1.0311,
+    "fees": 0.0,
+    "fills": 82,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 65.0,
+    "matched_gross": -2.02,
+    "net": -6.05,
+    "net_boot90": [
+     -10.05,
+     -1.86
+    ],
+    "orders": 4457,
+    "residual_contracts": 20.0,
+    "residual_pnl": -4.03,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 18,
+    "worst_market": -1.22
+   },
+   "2_inventory_skew": {
+    "avg_pair_cost": 0.9569,
+    "fees": 0.0,
+    "fills": 159,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 114.0,
+    "matched_gross": 4.92,
+    "net": -2.31,
+    "net_boot90": [
+     -10.99,
+     7.91
+    ],
+    "orders": 2661,
+    "residual_contracts": 53.0,
+    "residual_pnl": -7.22,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 33,
+    "worst_market": -1.09
+   },
+   "3_execution": {
+    "avg_pair_cost": 1.0227,
+    "fees": 0.0,
+    "fills": 226,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 146.0,
+    "matched_gross": -3.32,
+    "net": -3.38,
+    "net_boot90": [
+     -13.67,
+     8.35
+    ],
+    "orders": 1651,
+    "residual_contracts": 92.0,
+    "residual_pnl": -0.07,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 42,
+    "worst_market": -1.99
+   },
+   "4_taker_completion": {
+    "avg_pair_cost": 0.9667,
+    "fees": 1.82,
+    "fills": 227,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 149.0,
+    "matched_gross": 4.96,
+    "net": 5.63,
+    "net_boot90": [
+     -3.58,
+     15.84
+    ],
+    "orders": 2420,
+    "residual_contracts": 30.0,
+    "residual_pnl": 2.49,
+    "rewards_credited": 0.0,
+    "taker_fills": 100,
+    "traded": 33,
+    "worst_market": -1.06
+   },
+   "5_reward_select": {
+    "avg_pair_cost": 1.0438,
+    "fees": 0.0,
+    "fills": 11,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 7.0,
+    "matched_gross": -0.31,
+    "net": -1.92,
+    "net_boot90": [
+     -2.6,
+     -1.24
+    ],
+    "orders": 104,
+    "residual_contracts": 5.0,
+    "residual_pnl": -1.61,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 3,
+    "worst_market": -0.9
+   },
+   "BASE": {
+    "avg_pair_cost": 0.974,
+    "fees": 0.0,
+    "fills": 157,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 107.0,
+    "matched_gross": 2.78,
+    "net": -6.8,
+    "net_boot90": [
+     -14.21,
+     1.95
+    ],
+    "orders": 2614,
+    "residual_contracts": 58.0,
+    "residual_pnl": -9.59,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 33,
+    "worst_market": -1.1
+   },
+   "COMBINED_1_4": {
+    "avg_pair_cost": 0.9986,
+    "fees": 1.14,
+    "fills": 125,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 86.0,
+    "matched_gross": 0.12,
+    "net": -3.54,
+    "net_boot90": [
+     -6.62,
+     -0.3
+    ],
+    "orders": 4532,
+    "residual_contracts": 5.0,
+    "residual_pnl": -2.51,
+    "rewards_credited": 0.0,
+    "taker_fills": 61,
+    "traded": 25,
+    "worst_market": -1.06
+   },
+   "COMBINED_1_5": {
+    "avg_pair_cost": 1.115,
+    "fees": 0.07,
+    "fills": 6,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 4.0,
+    "matched_gross": -0.46,
+    "net": -0.53,
+    "net_boot90": [
+     -0.53,
+     -0.53
+    ],
+    "orders": 152,
+    "residual_contracts": 0.0,
+    "residual_pnl": 0.0,
+    "rewards_credited": 0.0,
+    "taker_fills": 3,
+    "traded": 1,
+    "worst_market": -0.53
+   }
+  },
+  "OOS_28nov": {
+   "1_open_select": {
+    "avg_pair_cost": 1.0232,
+    "fees": 0.0,
+    "fills": 275,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 211.0,
+    "matched_gross": -4.89,
+    "net": -13.1,
+    "net_boot90": [
+     -20.49,
+     -5.42
+    ],
+    "orders": 13079,
+    "residual_contracts": 75.0,
+    "residual_pnl": -8.21,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 58,
+    "worst_market": -1.0
+   },
+   "2_inventory_skew": {
+    "avg_pair_cost": 1.0076,
+    "fees": 0.0,
+    "fills": 429,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 305.0,
+    "matched_gross": -2.33,
+    "net": -25.18,
+    "net_boot90": [
+     -35.92,
+     -13.64
+    ],
+    "orders": 6087,
+    "residual_contracts": 135.0,
+    "residual_pnl": -22.84,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 74,
+    "worst_market": -1.69
+   },
+   "3_execution": {
+    "avg_pair_cost": 1.0039,
+    "fees": 0.0,
+    "fills": 535,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 365.0,
+    "matched_gross": -1.43,
+    "net": -24.28,
+    "net_boot90": [
+     -36.6,
+     -11.32
+    ],
+    "orders": 2148,
+    "residual_contracts": 179.0,
+    "residual_pnl": -22.85,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 77,
+    "worst_market": -1.3
+   },
+   "4_taker_completion": {
+    "avg_pair_cost": 0.9895,
+    "fees": 5.01,
+    "fills": 602,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 373.0,
+    "matched_gross": 3.9,
+    "net": -17.96,
+    "net_boot90": [
+     -27.48,
+     -8.25
+    ],
+    "orders": 5157,
+    "residual_contracts": 102.0,
+    "residual_pnl": -16.85,
+    "rewards_credited": 0.0,
+    "taker_fills": 268,
+    "traded": 74,
+    "worst_market": -1.3
+   },
+   "5_reward_select": {
+    "avg_pair_cost": 0.9911,
+    "fees": 0.0,
+    "fills": 39,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 25.0,
+    "matched_gross": 0.22,
+    "net": -3.46,
+    "net_boot90": [
+     -5.07,
+     -1.71
+    ],
+    "orders": 446,
+    "residual_contracts": 9.0,
+    "residual_pnl": -3.68,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 5,
+    "worst_market": -1.2
+   },
+   "BASE": {
+    "avg_pair_cost": 0.9981,
+    "fees": 0.0,
+    "fills": 443,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 292.0,
+    "matched_gross": 0.56,
+    "net": -22.71,
+    "net_boot90": [
+     -35.04,
+     -10.46
+    ],
+    "orders": 5983,
+    "residual_contracts": 165.0,
+    "residual_pnl": -23.27,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 74,
+    "worst_market": -1.83
+   },
+   "COMBINED_1_4": {
+    "avg_pair_cost": 0.9988,
+    "fees": 3.81,
+    "fills": 439,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 289.0,
+    "matched_gross": 0.35,
+    "net": -12.25,
+    "net_boot90": [
+     -18.38,
+     -5.92
+    ],
+    "orders": 12710,
+    "residual_contracts": 47.0,
+    "residual_pnl": -8.79,
+    "rewards_credited": 0.0,
+    "taker_fills": 208,
+    "traded": 69,
+    "worst_market": -0.99
+   },
+   "COMBINED_1_5": {
+    "avg_pair_cost": 0.9785,
+    "fees": 0.41,
+    "fills": 45,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 26.0,
+    "matched_gross": 0.56,
+    "net": -1.97,
+    "net_boot90": [
+     -3.57,
+     -0.38
+    ],
+    "orders": 959,
+    "residual_contracts": 8.0,
+    "residual_pnl": -2.11,
+    "rewards_credited": 0.0,
+    "taker_fills": 20,
+    "traded": 5,
+    "worst_market": -0.97
+   }
+  }
+ },
+ "note": "REPLAY/THEORETICAL; strict through fills; tuned on IS_21nov only (live envelope, analysis/l5/sports/accumulator_corrections/replay_corrections_tune_IS.json); OOS_28nov evaluated once; rewards credited 0",
+ "research": {
+  "IS_21nov": {
+   "1_open_select": {
+    "avg_pair_cost": 0.9908,
+    "fees": 0.0,
+    "fills": 66,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 136.0,
+    "matched_gross": 1.25,
+    "net": -5.92,
+    "net_boot90": [
+     -13.82,
+     3.19
+    ],
+    "orders": 4583,
+    "residual_contracts": 46.0,
+    "residual_pnl": -7.18,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 18,
+    "worst_market": -1.82
+   },
+   "2_inventory_skew": {
+    "avg_pair_cost": 0.9667,
+    "fees": 0.0,
+    "fills": 139,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 220.0,
+    "matched_gross": 7.33,
+    "net": 14.51,
+    "net_boot90": [
+     -11.5,
+     42.87
+    ],
+    "orders": 2591,
+    "residual_contracts": 171.0,
+    "residual_pnl": 7.18,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 33,
+    "worst_market": -4.92
+   },
+   "3_execution": {
+    "avg_pair_cost": 0.9969,
+    "fees": 0.0,
+    "fills": 207,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 272.0,
+    "matched_gross": 0.84,
+    "net": -6.38,
+    "net_boot90": [
+     -33.99,
+     23.64
+    ],
+    "orders": 1524,
+    "residual_contracts": 271.0,
+    "residual_pnl": -7.22,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 42,
+    "worst_market": -4.8
+   },
+   "4_taker_completion": {
+    "avg_pair_cost": 0.9719,
+    "fees": 3.39,
+    "fills": 165,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 315.0,
+    "matched_gross": 8.85,
+    "net": -0.43,
+    "net_boot90": [
+     -21.2,
+     22.43
+    ],
+    "orders": 2039,
+    "residual_contracts": 92.0,
+    "residual_pnl": -5.89,
+    "rewards_credited": 0.0,
+    "taker_fills": 70,
+    "traded": 33,
+    "worst_market": -3.37
+   },
+   "5_reward_select": {
+    "avg_pair_cost": 1.0721,
+    "fees": 0.0,
+    "fills": 9,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 15.0,
+    "matched_gross": -1.08,
+    "net": -5.36,
+    "net_boot90": [
+     -8.62,
+     -2.1
+    ],
+    "orders": 100,
+    "residual_contracts": 13.0,
+    "residual_pnl": -4.28,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 3,
+    "worst_market": -3.81
+   },
+   "BASE": {
+    "avg_pair_cost": 0.9414,
+    "fees": 0.0,
+    "fills": 145,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 226.0,
+    "matched_gross": 13.24,
+    "net": 5.91,
+    "net_boot90": [
+     -21.36,
+     34.7
+    ],
+    "orders": 2614,
+    "residual_contracts": 172.0,
+    "residual_pnl": -7.33,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 33,
+    "worst_market": -4.99
+   },
+   "COMBINED_1_4": {
+    "avg_pair_cost": 0.9563,
+    "fees": 2.52,
+    "fills": 94,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 207.0,
+    "matched_gross": 9.05,
+    "net": -1.17,
+    "net_boot90": [
+     -13.69,
+     15.42
+    ],
+    "orders": 3953,
+    "residual_contracts": 36.0,
+    "residual_pnl": -7.7,
+    "rewards_credited": 0.0,
+    "taker_fills": 43,
+    "traded": 25,
+    "worst_market": -1.99
+   },
+   "COMBINED_1_5": {
+    "avg_pair_cost": 1.075,
+    "fees": 0.16,
+    "fills": 4,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 65,
+    "matched_contracts": 10.0,
+    "matched_gross": -0.75,
+    "net": -0.91,
+    "net_boot90": [
+     -0.91,
+     -0.91
+    ],
+    "orders": 112,
+    "residual_contracts": 0.0,
+    "residual_pnl": 0.0,
+    "rewards_credited": 0.0,
+    "taker_fills": 2,
+    "traded": 1,
+    "worst_market": -0.91
+   }
+  },
+  "OOS_28nov": {
+   "1_open_select": {
+    "avg_pair_cost": 0.9984,
+    "fees": 0.0,
+    "fills": 218,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 420.0,
+    "matched_gross": 0.66,
+    "net": -19.69,
+    "net_boot90": [
+     -39.67,
+     1.14
+    ],
+    "orders": 12966,
+    "residual_contracts": 157.0,
+    "residual_pnl": -20.35,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 58,
+    "worst_market": -3.58
+   },
+   "2_inventory_skew": {
+    "avg_pair_cost": 0.9742,
+    "fees": 0.0,
+    "fills": 365,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 633.0,
+    "matched_gross": 16.33,
+    "net": -27.89,
+    "net_boot90": [
+     -60.67,
+     5.82
+    ],
+    "orders": 6096,
+    "residual_contracts": 337.0,
+    "residual_pnl": -44.22,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 74,
+    "worst_market": -4.38
+   },
+   "3_execution": {
+    "avg_pair_cost": 0.9963,
+    "fees": 0.0,
+    "fills": 486,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 703.0,
+    "matched_gross": 2.6,
+    "net": -59.2,
+    "net_boot90": [
+     -93.83,
+     -21.46
+    ],
+    "orders": 2009,
+    "residual_contracts": 519.0,
+    "residual_pnl": -61.79,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 77,
+    "worst_market": -5.0
+   },
+   "4_taker_completion": {
+    "avg_pair_cost": 0.9699,
+    "fees": 9.66,
+    "fills": 433,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 726.0,
+    "matched_gross": 21.86,
+    "net": -37.74,
+    "net_boot90": [
+     -67.8,
+     -5.14
+    ],
+    "orders": 4180,
+    "residual_contracts": 398.0,
+    "residual_pnl": -49.94,
+    "rewards_credited": 0.0,
+    "taker_fills": 168,
+    "traded": 74,
+    "worst_market": -2.85
+   },
+   "5_reward_select": {
+    "avg_pair_cost": 0.9553,
+    "fees": 0.0,
+    "fills": 32,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 46.0,
+    "matched_gross": 2.06,
+    "net": -2.69,
+    "net_boot90": [
+     -10.64,
+     7.18
+    ],
+    "orders": 424,
+    "residual_contracts": 30.0,
+    "residual_pnl": -4.75,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 5,
+    "worst_market": -2.88
+   },
+   "BASE": {
+    "avg_pair_cost": 0.9701,
+    "fees": 0.0,
+    "fills": 391,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 613.0,
+    "matched_gross": 18.35,
+    "net": -23.52,
+    "net_boot90": [
+     -56.82,
+     11.21
+    ],
+    "orders": 5723,
+    "residual_contracts": 382.0,
+    "residual_pnl": -41.87,
+    "rewards_credited": 0.0,
+    "taker_fills": 0,
+    "traded": 74,
+    "worst_market": -4.38
+   },
+   "COMBINED_1_4": {
+    "avg_pair_cost": 0.9888,
+    "fees": 7.98,
+    "fills": 335,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 623.0,
+    "matched_gross": 6.95,
+    "net": -36.85,
+    "net_boot90": [
+     -51.43,
+     -21.6
+    ],
+    "orders": 10228,
+    "residual_contracts": 161.0,
+    "residual_pnl": -35.82,
+    "rewards_credited": 0.0,
+    "taker_fills": 149,
+    "traded": 69,
+    "worst_market": -3.65
+   },
+   "COMBINED_1_5": {
+    "avg_pair_cost": 0.9406,
+    "fees": 0.76,
+    "fills": 36,
+    "label": "REPLAY/THEORETICAL",
+    "markets": 84,
+    "matched_contracts": 51.0,
+    "matched_gross": 3.03,
+    "net": -7.12,
+    "net_boot90": [
+     -9.68,
+     -4.57
+    ],
+    "orders": 710,
+    "residual_contracts": 26.0,
+    "residual_pnl": -9.39,
+    "rewards_credited": 0.0,
+    "taker_fills": 13,
+    "traded": 5,
+    "worst_market": -1.95
+   }
+  }
+ }
+}

@@ -1,5 +1,9 @@
 """LOG-ONLY shadow of the Sports Win-Win maker configs (B..F) inside the
-PMUS sports engine. DEFAULT OFF: acts only when SPORTS_WINWIN_SHADOW=1.
+PMUS sports engine. DEFAULT OFF: acts only when SPORTS_WINWIN_SHADOW=1. With
+SPORTS_ACC_ENABLED=YES as well it also logs the accumulator-corrections
+config "ACC" (SPORTS_ACC_* flags, each default off). The hook passes only
+the BBO, so ACC checks that need fair / depth / programme data log their
+fail-closed reason (open_no_fair, open_depth, reward_no_programme).
 
 It reads the market's BBO, inventory and open orders, asks
 src/sports_winwin_maker.decide() what each config WOULD quote, and logs one
@@ -47,7 +51,10 @@ def shadow_pass(slug: str, mk: Mapping[str, Any], bbo: Mapping[str, Any],
                 left = D(str(o["qty"])) - D(str(o.get("filled") or "0"))
                 resting[o["side"]] = (D(str(o["px"])), left)
         out = {}
-        for cfg in CONFIGS:
+        cfgs = CONFIGS
+        if W.acc_enabled(env):     # accumulator corrections (default OFF)
+            cfgs = CONFIGS + (W.accumulator_config(env),)
+        for cfg in cfgs:
             d = W.decide(cfg, W.PMUS, book, inv.copy(), resting)
             out[cfg.name] = {
                 "quotes": {s: None if q is None else [str(q[0]), str(q[1])]

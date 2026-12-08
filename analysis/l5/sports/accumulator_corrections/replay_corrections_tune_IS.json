@@ -1,0 +1,1119 @@
+{
+ "base_IS": {
+  "avg_pair_cost": 0.974,
+  "fees": 0.0,
+  "fills": 157,
+  "label": "REPLAY/THEORETICAL",
+  "markets": 65,
+  "matched_contracts": 107.0,
+  "matched_gross": 2.78,
+  "net": -6.8,
+  "net_boot90": [
+   -14.21,
+   1.95
+  ],
+  "orders": 2614,
+  "residual_contracts": 58.0,
+  "residual_pnl": -9.59,
+  "rewards_credited": 0.0,
+  "taker_fills": 0,
+  "traded": 33,
+  "worst_market": -1.1
+ },
+ "chosen": {
+  "1_open_select": {
+   "open_min_depth": "None",
+   "open_min_edge_ticks": "0",
+   "open_min_spread_ticks": "None"
+  },
+  "2_inventory_skew": {
+   "pair_cap": "0.99",
+   "skew_ticks_per_clip": "1",
+   "skew_withdraw_clips": "None"
+  },
+  "3_execution": {
+   "place": [
+    "improve",
+    "2",
+    "None"
+   ],
+   "requote_min_s": "0.0"
+  },
+  "4_taker_completion": {
+   "taker_completion": "True",
+   "taker_floor_min": "-1",
+   "taker_min_gain_usd": "0.01"
+  },
+  "5_reward_select": {
+   "reward_max_target": "10000",
+   "reward_select": "True"
+  }
+ },
+ "grids": {
+  "1_open_select": [
+   {
+    "fills": 0,
+    "matched": 0.0,
+    "net": 0.0,
+    "orders": 2,
+    "pair_cost": null,
+    "params": {
+     "open_min_depth": "1000",
+     "open_min_edge_ticks": "None",
+     "open_min_spread_ticks": "2"
+    },
+    "residual": 0.0
+   },
+   {
+    "fills": 0,
+    "matched": 0.0,
+    "net": 0.0,
+    "orders": 0,
+    "pair_cost": null,
+    "params": {
+     "open_min_depth": "5000",
+     "open_min_edge_ticks": "None",
+     "open_min_spread_ticks": "2"
+    },
+    "residual": 0.0
+   },
+   {
+    "fills": 0,
+    "matched": 0.0,
+    "net": 0.0,
+    "orders": 2,
+    "pair_cost": null,
+    "params": {
+     "open_min_depth": "1000",
+     "open_min_edge_ticks": "0",
+     "open_min_spread_ticks": "2"
+    },
+    "residual": 0.0
+   },
+   {
+    "fills": 0,
+    "matched": 0.0,
+    "net": 0.0,
+    "orders": 0,
+    "pair_cost": null,
+    "params": {
+     "open_min_depth": "5000",
+     "open_min_edge_ticks": "0",
+     "open_min_spread_ticks": "2"
+    },
+    "residual": 0.0
+   },
+   {
+    "fills": 0,
+    "matched": 0.0,
+    "net": 0.0,
+    "orders": 2,
+    "pair_cost": null,
+    "params": {
+     "open_min_depth": "1000",
+     "open_min_edge_ticks": "1",
+     "open_min_spread_ticks": "2"
+    },
+    "residual": 0.0
+   },
+   {
+    "fills": 0,
+    "matched": 0.0,
+    "net": 0.0,
+    "orders": 0,
+    "pair_cost": null,
+    "params": {
+     "open_min_depth": "5000",
+     "open_min_edge_ticks": "1",
+     "open_min_spread_ticks": "2"
+    },
+    "residual": 0.0
+   },
+   {
+    "fills": 0,
+    "matched": 0.0,
+    "net": 0.0,
+    "orders": 2,
+    "pair_cost": null,
+    "params": {
+     "open_min_depth": "1000",
+     "open_min_edge_ticks": "2",
+     "open_min_spread_ticks": "2"
+    },
+    "residual": 0.0
+   },
+   {
+    "fills": 0,
+    "matched": 0.0,
+    "net": 0.0,
+    "orders": 0,
+    "pair_cost": null,
+    "params": {
+     "open_min_depth": "5000",
+     "open_min_edge_ticks": "2",
+     "open_min_spread_ticks": "2"
+    },
+    "residual": 0.0
+   },
+   {
+    "fills": 20,
+    "matched": -1.1,
+    "net": -2.15,
+    "orders": 1747,
+    "pair_cost": 1.0734,
+    "params": {
+     "open_min_depth": "1000",
+     "open_min_edge_ticks": "2",
+     "open_min_spread_ticks": "None"
+    },
+    "residual": -1.05
+   },
+   {
+    "fills": 24,
+    "matched": -1.13,
+    "net": -2.2,
+    "orders": 1605,
+    "pair_cost": 1.0593,
+    "params": {
+     "open_min_depth": "1000",
+     "open_min_edge_ticks": "1",
+     "open_min_spread_ticks": "None"
+    },
+    "residual": -1.07
+   },
+   {
+    "fills": 16,
+    "matched": -0.98,
+    "net": -2.44,
+    "orders": 1401,
+    "pair_cost": 1.0819,
+    "params": {
+     "open_min_depth": "5000",
+     "open_min_edge_ticks": "2",
+     "open_min_spread_ticks": "None"
+    },
+    "residual": -1.46
+   },
+   {
+    "fills": 20,
+    "matched": -1.01,
+    "net": -2.5,
+    "orders": 1301,
+    "pair_cost": 1.063,
+    "params": {
+     "open_min_depth": "5000",
+     "open_min_edge_ticks": "1",
+     "open_min_spread_ticks": "None"
+    },
+    "residual": -1.49
+   },
+   {
+    "fills": 10,
+    "matched": -1.42,
+    "net": -2.67,
+    "orders": 1605,
+    "pair_cost": 1.178,
+    "params": {
+     "open_min_depth": "None",
+     "open_min_edge_ticks": "2",
+     "open_min_spread_ticks": "2"
+    },
+    "residual": -1.25
+   },
+   {
+    "fills": 13,
+    "matched": -1.4,
+    "net": -2.81,
+    "orders": 1641,
+    "pair_cost": 1.1404,
+    "params": {
+     "open_min_depth": "None",
+     "open_min_edge_ticks": "1",
+     "open_min_spread_ticks": "2"
+    },
+    "residual": -1.4
+   },
+   {
+    "fills": 18,
+    "matched": -1.49,
+    "net": -2.9,
+    "orders": 1638,
+    "pair_cost": 1.1067,
+    "params": {
+     "open_min_depth": "None",
+     "open_min_edge_ticks": "0",
+     "open_min_spread_ticks": "2"
+    },
+    "residual": -1.4
+   },
+   {
+    "fills": 40,
+    "matched": -1.59,
+    "net": -3.18,
+    "orders": 1155,
+    "pair_cost": 1.0514,
+    "params": {
+     "open_min_depth": "5000",
+     "open_min_edge_ticks": "0",
+     "open_min_spread_ticks": "None"
+    },
+    "residual": -1.59
+   },
+   {
+    "fills": 44,
+    "matched": -1.72,
+    "net": -4.26,
+    "orders": 1472,
+    "pair_cost": 1.052,
+    "params": {
+     "open_min_depth": "1000",
+     "open_min_edge_ticks": "0",
+     "open_min_spread_ticks": "None"
+    },
+    "residual": -2.55
+   },
+   {
+    "fills": 68,
+    "matched": 1.0,
+    "net": -5.29,
+    "orders": 942,
+    "pair_cost": 0.9812,
+    "params": {
+     "open_min_depth": "5000",
+     "open_min_edge_ticks": "None",
+     "open_min_spread_ticks": "None"
+    },
+    "residual": -6.29
+   },
+   {
+    "fills": 43,
+    "matched": -2.71,
+    "net": -6.04,
+    "orders": 5992,
+    "pair_cost": 1.0796,
+    "params": {
+     "open_min_depth": "None",
+     "open_min_edge_ticks": "2",
+     "open_min_spread_ticks": "None"
+    },
+    "residual": -3.34
+   },
+   {
+    "fills": 82,
+    "matched": -2.02,
+    "net": -6.05,
+    "orders": 4457,
+    "pair_cost": 1.0311,
+    "params": {
+     "open_min_depth": "None",
+     "open_min_edge_ticks": "0",
+     "open_min_spread_ticks": "None"
+    },
+    "residual": -4.03
+   },
+   {
+    "fills": 157,
+    "matched": 2.78,
+    "net": -6.8,
+    "orders": 2614,
+    "pair_cost": 0.974,
+    "params": {
+     "open_min_depth": "None",
+     "open_min_edge_ticks": "None",
+     "open_min_spread_ticks": "None"
+    },
+    "residual": -9.59
+   },
+   {
+    "fills": 55,
+    "matched": -1.06,
+    "net": -6.91,
+    "orders": 5497,
+    "pair_cost": 1.0247,
+    "params": {
+     "open_min_depth": "None",
+     "open_min_edge_ticks": "1",
+     "open_min_spread_ticks": "None"
+    },
+    "residual": -5.85
+   },
+   {
+    "fills": 78,
+    "matched": 1.17,
+    "net": -7.35,
+    "orders": 1078,
+    "pair_cost": 0.9794,
+    "params": {
+     "open_min_depth": "1000",
+     "open_min_edge_ticks": "None",
+     "open_min_spread_ticks": "None"
+    },
+    "residual": -8.52
+   },
+   {
+    "fills": 99,
+    "matched": 3.23,
+    "net": -8.37,
+    "orders": 1480,
+    "pair_cost": 0.9551,
+    "params": {
+     "open_min_depth": "None",
+     "open_min_edge_ticks": "None",
+     "open_min_spread_ticks": "2"
+    },
+    "residual": -11.6
+   }
+  ],
+  "2_inventory_skew": [
+   {
+    "fills": 159,
+    "matched": 4.92,
+    "net": -2.31,
+    "orders": 2661,
+    "pair_cost": 0.9569,
+    "params": {
+     "pair_cap": "0.99",
+     "skew_ticks_per_clip": "1",
+     "skew_withdraw_clips": "None"
+    },
+    "residual": -7.22
+   },
+   {
+    "fills": 157,
+    "matched": 1.84,
+    "net": -2.87,
+    "orders": 2549,
+    "pair_cost": 0.9828,
+    "params": {
+     "pair_cap": "0.98",
+     "skew_ticks_per_clip": "0",
+     "skew_withdraw_clips": "None"
+    },
+    "residual": -4.7
+   },
+   {
+    "fills": 157,
+    "matched": 2.26,
+    "net": -3.02,
+    "orders": 2523,
+    "pair_cost": 0.9792,
+    "params": {
+     "pair_cap": "0.99",
+     "skew_ticks_per_clip": "0",
+     "skew_withdraw_clips": "None"
+    },
+    "residual": -5.28
+   },
+   {
+    "fills": 156,
+    "matched": 4.14,
+    "net": -3.04,
+    "orders": 2693,
+    "pair_cost": 0.9627,
+    "params": {
+     "pair_cap": "0.98",
+     "skew_ticks_per_clip": "1",
+     "skew_withdraw_clips": "None"
+    },
+    "residual": -7.18
+   },
+   {
+    "fills": 154,
+    "matched": 4.16,
+    "net": -3.68,
+    "orders": 2637,
+    "pair_cost": 0.9625,
+    "params": {
+     "pair_cap": "0.98",
+     "skew_ticks_per_clip": "1",
+     "skew_withdraw_clips": "2"
+    },
+    "residual": -7.84
+   },
+   {
+    "fills": 156,
+    "matched": 4.02,
+    "net": -3.87,
+    "orders": 2599,
+    "pair_cost": 0.9645,
+    "params": {
+     "pair_cap": "0.99",
+     "skew_ticks_per_clip": "1",
+     "skew_withdraw_clips": "2"
+    },
+    "residual": -7.88
+   },
+   {
+    "fills": 154,
+    "matched": 3.84,
+    "net": -4.33,
+    "orders": 2527,
+    "pair_cost": 0.9651,
+    "params": {
+     "pair_cap": "0.98",
+     "skew_ticks_per_clip": "0",
+     "skew_withdraw_clips": "2"
+    },
+    "residual": -8.18
+   },
+   {
+    "fills": 153,
+    "matched": 1.67,
+    "net": -4.59,
+    "orders": 2791,
+    "pair_cost": 0.9842,
+    "params": {
+     "pair_cap": "0.98",
+     "skew_ticks_per_clip": "2",
+     "skew_withdraw_clips": "2"
+    },
+    "residual": -6.27
+   },
+   {
+    "fills": 154,
+    "matched": 1.77,
+    "net": -4.7,
+    "orders": 2846,
+    "pair_cost": 0.9833,
+    "params": {
+     "pair_cap": "0.98",
+     "skew_ticks_per_clip": "2",
+     "skew_withdraw_clips": "None"
+    },
+    "residual": -6.47
+   },
+   {
+    "fills": 155,
+    "matched": 1.43,
+    "net": -4.87,
+    "orders": 2804,
+    "pair_cost": 0.9868,
+    "params": {
+     "pair_cap": "0.99",
+     "skew_ticks_per_clip": "2",
+     "skew_withdraw_clips": "None"
+    },
+    "residual": -6.3
+   },
+   {
+    "fills": 155,
+    "matched": 1.43,
+    "net": -4.87,
+    "orders": 2760,
+    "pair_cost": 0.9868,
+    "params": {
+     "pair_cap": "0.99",
+     "skew_ticks_per_clip": "2",
+     "skew_withdraw_clips": "2"
+    },
+    "residual": -6.3
+   },
+   {
+    "fills": 153,
+    "matched": 3.33,
+    "net": -5.42,
+    "orders": 2499,
+    "pair_cost": 0.97,
+    "params": {
+     "pair_cap": "0.99",
+     "skew_ticks_per_clip": "0",
+     "skew_withdraw_clips": "2"
+    },
+    "residual": -8.75
+   },
+   {
+    "fills": 155,
+    "matched": 4.74,
+    "net": -6.33,
+    "orders": 2751,
+    "pair_cost": 0.9581,
+    "params": {
+     "pair_cap": "0.96",
+     "skew_ticks_per_clip": "1",
+     "skew_withdraw_clips": "None"
+    },
+    "residual": -11.06
+   },
+   {
+    "fills": 157,
+    "matched": 2.78,
+    "net": -6.8,
+    "orders": 2614,
+    "pair_cost": 0.974,
+    "params": {
+     "pair_cap": "0.96",
+     "skew_ticks_per_clip": "0",
+     "skew_withdraw_clips": "None"
+    },
+    "residual": -9.59
+   },
+   {
+    "fills": 153,
+    "matched": 3.56,
+    "net": -7.3,
+    "orders": 2688,
+    "pair_cost": 0.9682,
+    "params": {
+     "pair_cap": "0.96",
+     "skew_ticks_per_clip": "1",
+     "skew_withdraw_clips": "2"
+    },
+    "residual": -10.86
+   },
+   {
+    "fills": 154,
+    "matched": 3.74,
+    "net": -8.47,
+    "orders": 2589,
+    "pair_cost": 0.9657,
+    "params": {
+     "pair_cap": "0.96",
+     "skew_ticks_per_clip": "0",
+     "skew_withdraw_clips": "2"
+    },
+    "residual": -12.21
+   },
+   {
+    "fills": 140,
+    "matched": 0.6,
+    "net": -8.99,
+    "orders": 2284,
+    "pair_cost": 0.9944,
+    "params": {
+     "pair_cap": "0.98",
+     "skew_ticks_per_clip": "0",
+     "skew_withdraw_clips": "1"
+    },
+    "residual": -9.59
+   },
+   {
+    "fills": 140,
+    "matched": 0.6,
+    "net": -8.99,
+    "orders": 2284,
+    "pair_cost": 0.9944,
+    "params": {
+     "pair_cap": "0.98",
+     "skew_ticks_per_clip": "1",
+     "skew_withdraw_clips": "1"
+    },
+    "residual": -9.59
+   },
+   {
+    "fills": 140,
+    "matched": 0.6,
+    "net": -8.99,
+    "orders": 2284,
+    "pair_cost": 0.9944,
+    "params": {
+     "pair_cap": "0.98",
+     "skew_ticks_per_clip": "2",
+     "skew_withdraw_clips": "1"
+    },
+    "residual": -9.59
+   },
+   {
+    "fills": 142,
+    "matched": 0.34,
+    "net": -9.3,
+    "orders": 2248,
+    "pair_cost": 0.9968,
+    "params": {
+     "pair_cap": "0.99",
+     "skew_ticks_per_clip": "0",
+     "skew_withdraw_clips": "1"
+    },
+    "residual": -9.65
+   },
+   {
+    "fills": 142,
+    "matched": 0.34,
+    "net": -9.3,
+    "orders": 2248,
+    "pair_cost": 0.9968,
+    "params": {
+     "pair_cap": "0.99",
+     "skew_ticks_per_clip": "1",
+     "skew_withdraw_clips": "1"
+    },
+    "residual": -9.65
+   },
+   {
+    "fills": 142,
+    "matched": 0.34,
+    "net": -9.3,
+    "orders": 2248,
+    "pair_cost": 0.9968,
+    "params": {
+     "pair_cap": "0.99",
+     "skew_ticks_per_clip": "2",
+     "skew_withdraw_clips": "1"
+    },
+    "residual": -9.65
+   },
+   {
+    "fills": 151,
+    "matched": 1.21,
+    "net": -9.38,
+    "orders": 2863,
+    "pair_cost": 0.9887,
+    "params": {
+     "pair_cap": "0.96",
+     "skew_ticks_per_clip": "2",
+     "skew_withdraw_clips": "2"
+    },
+    "residual": -10.59
+   },
+   {
+    "fills": 152,
+    "matched": 1.31,
+    "net": -9.48,
+    "orders": 2913,
+    "pair_cost": 0.9877,
+    "params": {
+     "pair_cap": "0.96",
+     "skew_ticks_per_clip": "2",
+     "skew_withdraw_clips": "None"
+    },
+    "residual": -10.79
+   },
+   {
+    "fills": 139,
+    "matched": -0.8,
+    "net": -11.27,
+    "orders": 2384,
+    "pair_cost": 1.0076,
+    "params": {
+     "pair_cap": "0.96",
+     "skew_ticks_per_clip": "0",
+     "skew_withdraw_clips": "1"
+    },
+    "residual": -10.47
+   },
+   {
+    "fills": 139,
+    "matched": -0.8,
+    "net": -11.27,
+    "orders": 2384,
+    "pair_cost": 1.0076,
+    "params": {
+     "pair_cap": "0.96",
+     "skew_ticks_per_clip": "1",
+     "skew_withdraw_clips": "1"
+    },
+    "residual": -10.47
+   },
+   {
+    "fills": 139,
+    "matched": -0.8,
+    "net": -11.27,
+    "orders": 2384,
+    "pair_cost": 1.0076,
+    "params": {
+     "pair_cap": "0.96",
+     "skew_ticks_per_clip": "2",
+     "skew_withdraw_clips": "1"
+    },
+    "residual": -10.47
+   }
+  ],
+  "3_execution": [
+   {
+    "fills": 226,
+    "matched": -3.32,
+    "net": -3.38,
+    "orders": 1651,
+    "pair_cost": 1.0227,
+    "params": {
+     "place": [
+      "improve",
+      "2",
+      "None"
+     ],
+     "requote_min_s": "0.0"
+    },
+    "residual": -0.07
+   },
+   {
+    "fills": 226,
+    "matched": -3.32,
+    "net": -3.38,
+    "orders": 1651,
+    "pair_cost": 1.0227,
+    "params": {
+     "place": [
+      "improve",
+      "2",
+      "None"
+     ],
+     "requote_min_s": "15.0"
+    },
+    "residual": -0.07
+   },
+   {
+    "fills": 215,
+    "matched": -2.1,
+    "net": -4.11,
+    "orders": 1643,
+    "pair_cost": 1.015,
+    "params": {
+     "place": [
+      "join",
+      "2",
+      "None"
+     ],
+     "requote_min_s": "0.0"
+    },
+    "residual": -2.01
+   },
+   {
+    "fills": 215,
+    "matched": -2.1,
+    "net": -4.11,
+    "orders": 1643,
+    "pair_cost": 1.015,
+    "params": {
+     "place": [
+      "join",
+      "2",
+      "None"
+     ],
+     "requote_min_s": "15.0"
+    },
+    "residual": -2.01
+   },
+   {
+    "fills": 219,
+    "matched": -1.99,
+    "net": -5.05,
+    "orders": 1281,
+    "pair_cost": 1.014,
+    "params": {
+     "place": [
+      "join",
+      "2",
+      "None"
+     ],
+     "requote_min_s": "60.0"
+    },
+    "residual": -3.06
+   },
+   {
+    "fills": 230,
+    "matched": -2.06,
+    "net": -5.72,
+    "orders": 1248,
+    "pair_cost": 1.0138,
+    "params": {
+     "place": [
+      "improve",
+      "2",
+      "None"
+     ],
+     "requote_min_s": "60.0"
+    },
+    "residual": -3.66
+   },
+   {
+    "fills": 157,
+    "matched": 2.78,
+    "net": -6.8,
+    "orders": 2614,
+    "pair_cost": 0.974,
+    "params": {
+     "place": [
+      "back",
+      "2",
+      "None"
+     ],
+     "requote_min_s": "0.0"
+    },
+    "residual": -9.59
+   },
+   {
+    "fills": 157,
+    "matched": 2.78,
+    "net": -6.8,
+    "orders": 2614,
+    "pair_cost": 0.974,
+    "params": {
+     "place": [
+      "back",
+      "2",
+      "None"
+     ],
+     "requote_min_s": "15.0"
+    },
+    "residual": -9.59
+   },
+   {
+    "fills": 200,
+    "matched": 1.3,
+    "net": -7.07,
+    "orders": 1627,
+    "pair_cost": 0.9902,
+    "params": {
+     "place": [
+      "join",
+      "2",
+      "10000"
+     ],
+     "requote_min_s": "60.0"
+    },
+    "residual": -8.37
+   },
+   {
+    "fills": 182,
+    "matched": 2.14,
+    "net": -8.52,
+    "orders": 1528,
+    "pair_cost": 0.9832,
+    "params": {
+     "place": [
+      "back",
+      "1",
+      "None"
+     ],
+     "requote_min_s": "60.0"
+    },
+    "residual": -10.66
+   },
+   {
+    "fills": 161,
+    "matched": 2.62,
+    "net": -9.36,
+    "orders": 1837,
+    "pair_cost": 0.9764,
+    "params": {
+     "place": [
+      "back",
+      "2",
+      "None"
+     ],
+     "requote_min_s": "60.0"
+    },
+    "residual": -11.98
+   },
+   {
+    "fills": 175,
+    "matched": 0.03,
+    "net": -11.51,
+    "orders": 2179,
+    "pair_cost": 0.9997,
+    "params": {
+     "place": [
+      "back",
+      "1",
+      "None"
+     ],
+     "requote_min_s": "0.0"
+    },
+    "residual": -11.54
+   },
+   {
+    "fills": 175,
+    "matched": 0.03,
+    "net": -11.51,
+    "orders": 2179,
+    "pair_cost": 0.9997,
+    "params": {
+     "place": [
+      "back",
+      "1",
+      "None"
+     ],
+     "requote_min_s": "15.0"
+    },
+    "residual": -11.54
+   },
+   {
+    "fills": 201,
+    "matched": -0.25,
+    "net": -12.8,
+    "orders": 2159,
+    "pair_cost": 1.0018,
+    "params": {
+     "place": [
+      "join",
+      "2",
+      "10000"
+     ],
+     "requote_min_s": "0.0"
+    },
+    "residual": -12.55
+   },
+   {
+    "fills": 201,
+    "matched": -0.25,
+    "net": -12.8,
+    "orders": 2159,
+    "pair_cost": 1.0018,
+    "params": {
+     "place": [
+      "join",
+      "2",
+      "10000"
+     ],
+     "requote_min_s": "15.0"
+    },
+    "residual": -12.55
+   },
+   {
+    "fills": 198,
+    "matched": -0.1,
+    "net": -12.85,
+    "orders": 1643,
+    "pair_cost": 1.0008,
+    "params": {
+     "place": [
+      "join",
+      "2",
+      "2000"
+     ],
+     "requote_min_s": "60.0"
+    },
+    "residual": -12.74
+   },
+   {
+    "fills": 197,
+    "matched": -0.58,
+    "net": -13.3,
+    "orders": 2263,
+    "pair_cost": 1.0043,
+    "params": {
+     "place": [
+      "join",
+      "2",
+      "2000"
+     ],
+     "requote_min_s": "0.0"
+    },
+    "residual": -12.72
+   },
+   {
+    "fills": 197,
+    "matched": -0.58,
+    "net": -13.3,
+    "orders": 2263,
+    "pair_cost": 1.0043,
+    "params": {
+     "place": [
+      "join",
+      "2",
+      "2000"
+     ],
+     "requote_min_s": "15.0"
+    },
+    "residual": -12.72
+   }
+  ],
+  "4_taker_completion": [
+   {
+    "fills": 227,
+    "matched": 4.96,
+    "net": 5.63,
+    "orders": 2420,
+    "pair_cost": 0.9667,
+    "params": {
+     "taker_completion": "True",
+     "taker_floor_min": "-1",
+     "taker_min_gain_usd": "0.01"
+    },
+    "residual": 2.49
+   },
+   {
+    "fills": 226,
+    "matched": 5.35,
+    "net": 5.62,
+    "orders": 2420,
+    "pair_cost": 0.9636,
+    "params": {
+     "taker_completion": "True",
+     "taker_floor_min": "-1",
+     "taker_min_gain_usd": "0.05"
+    },
+    "residual": 2.09
+   },
+   {
+    "fills": 226,
+    "matched": 8.75,
+    "net": 4.77,
+    "orders": 2443,
+    "pair_cost": 0.9424,
+    "params": {
+     "taker_completion": "True",
+     "taker_floor_min": "-0.5",
+     "taker_min_gain_usd": "0.01"
+    },
+    "residual": -2.26
+   },
+   {
+    "fills": 226,
+    "matched": 8.75,
+    "net": 4.77,
+    "orders": 2443,
+    "pair_cost": 0.9424,
+    "params": {
+     "taker_completion": "True",
+     "taker_floor_min": "-0.5",
+     "taker_min_gain_usd": "0.05"
+    },
+    "residual": -2.26
+   },
+   {
+    "fills": 174,
+    "matched": 7.2,
+    "net": 1.24,
+    "orders": 2625,
+    "pair_cost": 0.94,
+    "params": {
+     "taker_completion": "True",
+     "taker_floor_min": "0",
+     "taker_min_gain_usd": "0.01"
+    },
+    "residual": -5.63
+   },
+   {
+    "fills": 174,
+    "matched": 7.2,
+    "net": 1.24,
+    "orders": 2625,
+    "pair_cost": 0.94,
+    "params": {
+     "taker_completion": "True",
+     "taker_floor_min": "0",
+     "taker_min_gain_usd": "0.05"
+    },
+    "residual": -5.63
+   },
+   {
+    "fills": 209,
+    "matched": 9.0,
+    "net": 0.92,
+    "orders": 2499,
+    "pair_cost": 0.9371,
+    "params": {
+     "taker_completion": "True",
+     "taker_floor_min": "-0.25",
+     "taker_min_gain_usd": "0.01"
+    },
+    "residual": -6.75
+   },
+   {
+    "fills": 209,
+    "matched": 9.0,
+    "net": 0.92,
+    "orders": 2499,
+    "pair_cost": 0.9371,
+    "params": {
+     "taker_completion": "True",
+     "taker_floor_min": "-0.25",
+     "taker_min_gain_usd": "0.05"
+    },
+    "residual": -6.75
+   }
+  ]
+ },
+ "min_fill_share": 0.5,
+ "note": "IS_21nov only; live envelope; strict through fills"
+}

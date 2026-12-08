@@ -1,0 +1,174 @@
+{
+ "IS_21nov": {
+  "depth-1_life120s": {
+   "orders": 1529,
+   "p_zero_fills_in_58": 0.0,
+   "settle_markout_c_per_contract": -5.49,
+   "strict_fill_rate": 0.244,
+   "touch_rate": 0.2923
+  },
+  "depth-1_life30s": {
+   "orders": 1529,
+   "p_zero_fills_in_58": 0.0023,
+   "settle_markout_c_per_contract": -0.46,
+   "strict_fill_rate": 0.0994,
+   "touch_rate": 0.1243
+  },
+  "depth-1_life600s": {
+   "orders": 1526,
+   "p_zero_fills_in_58": 0.0,
+   "settle_markout_c_per_contract": -5.5,
+   "strict_fill_rate": 0.5256,
+   "touch_rate": 0.6042
+  },
+  "depth0_life120s": {
+   "orders": 13479,
+   "p_zero_fills_in_58": 0.0003,
+   "settle_markout_c_per_contract": -5.19,
+   "strict_fill_rate": 0.1323,
+   "touch_rate": 0.1661
+  },
+  "depth0_life30s": {
+   "orders": 13493,
+   "p_zero_fills_in_58": 0.0481,
+   "settle_markout_c_per_contract": -4.45,
+   "strict_fill_rate": 0.051,
+   "touch_rate": 0.0729
+  },
+  "depth0_life600s": {
+   "orders": 13186,
+   "p_zero_fills_in_58": 0.0,
+   "settle_markout_c_per_contract": -4.4,
+   "strict_fill_rate": 0.2808,
+   "touch_rate": 0.3171
+  },
+  "depth1_life120s": {
+   "orders": 13490,
+   "p_zero_fills_in_58": 0.0025,
+   "settle_markout_c_per_contract": -5.72,
+   "strict_fill_rate": 0.0984,
+   "touch_rate": 0.1136
+  },
+  "depth1_life30s": {
+   "orders": 13504,
+   "p_zero_fills_in_58": 0.168,
+   "settle_markout_c_per_contract": -5.32,
+   "strict_fill_rate": 0.0303,
+   "touch_rate": 0.0388
+  },
+  "depth1_life600s": {
+   "orders": 13197,
+   "p_zero_fills_in_58": 0.0,
+   "settle_markout_c_per_contract": -5.39,
+   "strict_fill_rate": 0.2441,
+   "touch_rate": 0.2612
+  },
+  "depth2_life120s": {
+   "orders": 13515,
+   "p_zero_fills_in_58": 0.0126,
+   "settle_markout_c_per_contract": -6.08,
+   "strict_fill_rate": 0.0727,
+   "touch_rate": 0.0837
+  },
+  "depth2_life30s": {
+   "orders": 13528,
+   "p_zero_fills_in_58": 0.3419,
+   "settle_markout_c_per_contract": -1.85,
+   "strict_fill_rate": 0.0183,
+   "touch_rate": 0.023
+  },
+  "depth2_life600s": {
+   "orders": 13222,
+   "p_zero_fills_in_58": 0.0,
+   "settle_markout_c_per_contract": -6.54,
+   "strict_fill_rate": 0.2103,
+   "touch_rate": 0.2254
+  }
+ },
+ "OOS_28nov": {
+  "depth-1_life120s": {
+   "orders": 2392,
+   "p_zero_fills_in_58": 0.0,
+   "settle_markout_c_per_contract": -4.04,
+   "strict_fill_rate": 0.431,
+   "touch_rate": 0.5117
+  },
+  "depth-1_life30s": {
+   "orders": 2394,
+   "p_zero_fills_in_58": 0.0,
+   "settle_markout_c_per_contract": -5.33,
+   "strict_fill_rate": 0.2034,
+   "touch_rate": 0.2811
+  },
+  "depth-1_life600s": {
+   "orders": 2385,
+   "p_zero_fills_in_58": 0.0,
+   "settle_markout_c_per_contract": -4.2,
+   "strict_fill_rate": 0.6813,
+   "touch_rate": 0.7405
+  },
+  "depth0_life120s": {
+   "orders": 20558,
+   "p_zero_fills_in_58": 0.0,
+   "settle_markout_c_per_contract": -2.7,
+   "strict_fill_rate": 0.2538,
+   "touch_rate": 0.3214
+  },
+  "depth0_life30s": {
+   "orders": 20559,
+   "p_zero_fills_in_58": 0.0024,
+   "settle_markout_c_per_contract": -3.12,
+   "strict_fill_rate": 0.0988,
+   "touch_rate": 0.1462
+  },
+  "depth0_life600s": {
+   "orders": 20512,
+   "p_zero_fills_in_58": 0.0,
+   "settle_markout_c_per_contract": -2.96,
+   "strict_fill_rate": 0.485,
+   "touch_rate": 0.5442
+  },
+  "depth1_life120s": {
+   "orders": 20652,
+   "p_zero_fills_in_58": 0.0,
+   "settle_markout_c_per_contract": -3.02,
+   "strict_fill_rate": 0.1848,
+   "touch_rate": 0.228
+  },
+  "depth1_life30s": {
+   "orders": 20653,
+   "p_zero_fills_in_58": 0.0316,
+   "settle_markout_c_per_contract": -3.64,
+   "strict_fill_rate": 0.0578,
+   "touch_rate": 0.0808
+  },
+  "depth1_life600s": {
+   "orders": 20599,
+   "p_zero_fills_in_58": 0.0,
+   "settle_markout_c_per_contract": -3.49,
+   "strict_fill_rate": 0.4196,
+   "touch_rate": 0.4593
+  },
+  "depth2_life120s": {
+   "orders": 20768,
+   "p_zero_fills_in_58": 0.0002,
+   "settle_markout_c_per_contract": -2.55,
+   "strict_fill_rate": 0.1361,
+   "touch_rate": 0.1665
+  },
+  "depth2_life30s": {
+   "orders": 20769,
+   "p_zero_fills_in_58": 0.1223,
+   "settle_markout_c_per_contract": -3.66,
+   "strict_fill_rate": 0.0356,
+   "touch_rate": 0.0495
+  },
+  "depth2_life600s": {
+   "orders": 20700,
+   "p_zero_fills_in_58": 0.0,
+   "settle_markout_c_per_contract": -3.59,
+   "strict_fill_rate": 0.3644,
+   "touch_rate": 0.3986
+  }
+ }
+}
