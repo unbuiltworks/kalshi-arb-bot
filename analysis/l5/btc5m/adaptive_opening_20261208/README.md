@@ -64,3 +64,23 @@ lines only.
 - Baseline record: strand rate, settled net per window, pair count.
 
 No candidate is promoted on either outcome unless it passes this holdout and a fresh one.
+
+## HOLDOUT RESULT (read after freeze f2295f10, 21:46Z; windows 2105z-2140z settled, 2145z+ not yet)
+
+Settled net, 8 windows: +0.0003 total (7 pairs +0.0028..+0.0045; 1 strand, 2110z, -0.0238). Strand
+rate 1/8 = 12.5%.
+
+- The 2110z strand opened UP 0.33/0.34 with edge 0.046/0.020 and disagreement 0.041/0.005. **Neither
+  H1 nor H2 flags it.**
+- H1 (edge >= 0.05) flags placements in 2105z, 2115z, 2125z, 2130z and 2140z. All five windows paired.
+  Dropping them removes only pair margin: **FAIL** (as predicted).
+- H2 (disagreement > 0.08) flags one placement (2125z, 0.137), and that window paired: **FAIL** (as
+  predicted).
+
+## Blocker
+
+No observable available before the fill separates strands from pairs, across 12-04, 12-08 16:30Z,
+18:45Z or the 2105Z holdout. The strand outcome is set by the price path *after* the fill. A pair
+cap of 0.96 needs a favourable move that the market does not provide in about 8-21% of windows. An
+opening-selection rule cannot be supported on this evidence, and running another identical campaign
+will not change that (binomial sd about 10 pp per 12 windows).
