@@ -53,11 +53,12 @@ FLAG_ENV = "L5_BTC5M_RESIDENT_ARMING"
 FILE_ENV = "L5_BTC5M_RESIDENT_CAMPAIGN_FILE"
 SCHEMA = "l5.btc5m.resident_campaign.v1"
 SPENT_NAME = "resident_campaign_spent.jsonl"
+#: OWNER DEFAULTS (#251, 2026-12-08): 60 min document age, 60 min campaign.
 #: a signed document older than this is refused, even if its campaign is
 #: still ahead: the owner signs close to the campaign, not days before.
-MAX_DOC_AGE_S = 6 * 3600.0
+MAX_DOC_AGE_S = 60 * 60.0
 #: one campaign document may not authorize longer than this
-MAX_CAMPAIGN_S = 12 * 3600.0
+MAX_CAMPAIGN_S = 60 * 60.0
 
 #: {key_id: 64-hex Ed25519 public key}. EMPTY = nothing verifies. Kept
 #: separate from `MS.MANDATE_PUBKEYS` on purpose: registering a key there
@@ -237,6 +238,15 @@ class ResidentArming:
         fsha = hashlib.sha256(raw).hexdigest()
         if fsha == self._seen:
             return None                   # already decided on these bytes
+        #: A PARTIAL OR IN-PROGRESS FILE IS NOT A DECISION. Delivery is
+        #: write-to-temp + rename, but a reader must still tolerate a torn
+        #: write: unparseable bytes are reported, not remembered and not
+        #: spent, and are looked at again on the next poll.
+        try:
+            json.loads(raw)
+        except (ValueError, TypeError):
+            return {"armed": False, "reason": "FILE_INCOMPLETE_OR_UNPARSEABLE",
+                    "file_sha256": fsha, "retry": True}
         lk = lock_refusal(self.env)
         if lk:
             #: not remembered: re-evaluated once the lock is lifted, and
