@@ -51,6 +51,7 @@ from src import l5_btc5m_execution as X
 from src import l5_persistent_mode as PMODE
 from src import l5_shared_reservation as RESV
 from src import l5_account_canonical as CANON
+from src import l5_venue_authoritative as VAUTH
 from src import l5_live_safety as SAFE
 from src import l5_order_registry_server as REG
 from src import l5_live_authorization as AUTH
@@ -1286,6 +1287,10 @@ def account_aggregate(own: Mapping[str, Any], notional: Any,
         need_usd=notional, now=now)
 
 
+#: the last venue-authoritative sequence seen (never goes backwards)
+_VA_SEQ: Dict[str, Any] = {}
+
+
 def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
                  fetch: Optional[Callable[[str], Any]] = None
                  ) -> Dict[str, Any]:
@@ -1387,8 +1392,24 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
                     {"basis": CANON.BASIS_SETTLED,
                      "by_market": dict(_lt["by_market"])})
     _PUBLISHED_LOSSES.update(losses=_lane_losses, at=now)
+    #: THE VENUE-AUTHORITATIVE FIGURE (owner 2026-12-08), OFF unless
+    #: L5_VENUE_AUTHORITATIVE is SHADOW (reported) or ENFORCE. ENFORCE
+    #: replaces `life_all` -- and nothing else -- with the published
+    #: figure: this lane's own unbooked losses and the venue-basis
+    #: downward figure are already spent in venue cash and are not added
+    #: again. The canonical lifetime is then not consulted.
+    _va_mode, _va = VAUTH.lane_mode(), None
+    if _va_mode != VAUTH.OFF:
+        _va = VAUTH.from_risk(risk, now=now,
+                              last_sequence=_VA_SEQ.get("seq"))
+        if _va.get("sequence") is not None:
+            _VA_SEQ["seq"] = _va["sequence"]
+    if _va_mode == VAUTH.ENFORCE:
+        if _va.get("lifetime_usd") is None:
+            return no(str(_va.get("reason")), venue_authoritative=_va)
+        life_all = D(_va["lifetime_usd"])
     _canon = None
-    if CANON.lifetime_on():
+    if _va_mode != VAUTH.ENFORCE and CANON.lifetime_on():
         if _lane_losses is None:
             return no("CANONICAL_LIFETIME:OWN_HISTORY_NOT_SUPPLIED")
         _pc = CANON.peer_components(
@@ -1421,6 +1442,8 @@ def account_risk(*, url: str, now: dt.datetime, own_unaccounted: Decimal,
            "loss_room_usd": str(room),
            "btc15m_operator_halt": other_halt,
            "age_s": round(age, 1)}
+    if _va is not None:
+        out["venue_authoritative"] = dict(_va, mode=_va_mode)
     if _canon is not None:
         out["canonical_lifetime"] = {
             k: v for k, v in _canon.items()
