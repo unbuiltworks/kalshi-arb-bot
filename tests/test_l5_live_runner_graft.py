@@ -274,6 +274,9 @@ def test_the_image_copies_every_module_the_entrypoint_can_reach():
 #: on the cost-basis manifests and stayed red, and so could not catch the
 #: module it exists to catch.
 ALLOWED_DATA = {
+    # the venue-authoritative reconciliation register (2026-12-08): read
+    # only when L5_VENUE_AUTHORITATIVE_PUBLISH=1
+    "src/l5_venue_reconciliation_register.json",
     # inspected cost-basis batches; the apply aborts without them
     "config/cost_basis_batch_manifest_20261016.json",
     "config/cost_basis_batch_manifest_20261016b.json",
