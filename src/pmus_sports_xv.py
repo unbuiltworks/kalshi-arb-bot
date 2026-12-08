@@ -1590,6 +1590,14 @@ class IntlGuard(_IntlSocket):
                 ba >= c["placeholder_ask"] - 1e-9:
             return None, "placeholder"
         if ba - bb > c["max_spread"] + 1e-9:
+            wmax = float(c.get("wide_book_max_spread") or 0.0)
+            if 0.0 < wmax and ba - bb <= wmax + 1e-9:
+                # PMUS_FAIR_SPREAD_AWARE: the refusal stands (the top is NOT
+                # refreshed, so no mid-of-a-wide-book fair is ever served);
+                # the executable bounds alone are kept apart, for the
+                # book-bounded band only (Engine.spread_aware_band)
+                self.__dict__.setdefault("wide_top", {})[tok] = {
+                    "bid": bb, "ask": ba, "t": observed_ts}
             return None, "wide_spread"
         try:
             ts = float(bk.get("timestamp"))
