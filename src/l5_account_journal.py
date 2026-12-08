@@ -99,7 +99,9 @@ EARNINGS_KEYS = ("earnings", "rewards", "data", "items", "results")
 #: pacing. A complete pass is repeated this often; short passes between.
 FULL_REFRESH_S = 6 * 3600.0
 INCREMENTAL_REFRESH_S = 120.0
-#: a short pass ends after this many consecutive pages with nothing new
+#: a short pass ends after this many consecutive pages holding no row whose
+#: KEY the journal lacks (a restated row is recorded, but is not a new row:
+#: see Ingest.step)
 OVERLAP_PAGES = 3
 MAX_PAGES = 800
 #: a journal not read within these is stale, and stale refuses
@@ -602,7 +604,7 @@ def approved_count(corrections: List[Mapping[str, Any]],
 class Ingest:
     """The paced reader. A complete pass (to the venue's own `eof`) on first
     run and every FULL_REFRESH_S; between them, short passes that stop after
-    OVERLAP_PAGES pages holding nothing new. Rows are appended page by page,
+    OVERLAP_PAGES pages holding no row new to the journal. Rows are appended page by page,
     so an interruption loses nothing already read."""
 
     def __init__(self) -> None:
@@ -719,7 +721,17 @@ class Ingest:
             w["pages"] = int(got.get("pages") or w["pages"] + 1)
             fresh = res["appended"] + res["revisions"]
             w["new"] += fresh
-            w["quiet"] = 0 if fresh else w["quiet"] + 1
+            #: OVERLAP is about rows the journal does not HOLD. A REVISION
+            #: (a held key the venue restated) is appended like any row but
+            #: no longer resets the count: when it did, one new fill at the
+            #: head sent a SHORT pass through every restated row below it
+            #: to the venue's eof -- 323 pages, ~25 min with no pass
+            #: recorded and the block CASH_STALE (2026-12-08 14:10Z and
+            #: 14:36Z). Restated rows below the overlap are read by the
+            #: complete refresh, exactly as they are when no fill arrives.
+            #: A row with no venue id is keyed by its content, so restated
+            #: it is a NEW key and still extends the pass.
+            w["quiet"] = 0 if res["appended"] else w["quiet"] + 1
             if ended == "eof":
                 #: the venue ended it: complete, whichever walk got there
                 return self._finish(journal, transport, now, True, ended,
