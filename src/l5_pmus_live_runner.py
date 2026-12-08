@@ -1601,6 +1601,10 @@ class Runner:
         self.feed = feed
         self.clock = clock
         self.store = LX.InventoryStore(os.path.join(root, "inventory.json"))
+        # ONE-TIME READ-ONLY STATE EXPORT, inert unless L5_STATE_EXPORT_ONCE
+        # is set. Before every repair/attestation pass; never raises.
+        from src import l5_state_export_once as _SEX
+        _SEX.maybe_export(os.path.join(root, "inventory.json"))
         repair_orphaned_keys(self.store)
         redate_btc5m_discovery_rows(self.store)
         repair_ledger_from_venue(self.store)
