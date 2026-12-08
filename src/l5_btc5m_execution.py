@@ -1158,6 +1158,80 @@ def open_after_reject_block(order: Any, rows: Any, inventory: Any,
         return None                         # a guard that fails is off
 
 
+#: OPENING MIN-PRICE GUARD (default OFF: unset, empty or unreadable).
+#: A price in [OPEN_MIN_PRICE_LO, OPEN_MIN_PRICE_HI].
+#:
+#: WHAT IT IS. In a window flat on both sides, a post-only opening leg
+#: priced strictly below this is not sent. A maker bid on the cheap side
+#: is filled when that side is being sold, and its completion at the pair
+#: cap needs the same side to recover; a stranded first leg costs its full
+#: price against a pair margin of about 0.04 per share.
+#:
+#: EVIDENCE (analysis/l5/btc5m/opening_selection_20261208/): chosen on
+#: 2026-12-04 maker fills (train), then held out on the 2026-12-08
+#: openings: at 0.40 it drops 4 of 14 filled openings, the 2 that
+#: stranded and 2 that paired. Small samples: a hypothesis for bounded
+#: validation, not a proven rule.
+#:
+#: WHAT IT CANNOT DO. Exactly as the reject guard: it only ever drops a
+#: PLACE, never in a window that holds inventory on either side, so it
+#: cannot delay or block a completion; it never sends, reprices, resizes
+#: or crosses, and changes no limit or gate.
+OPEN_MIN_PRICE_ENV = "L5_BTC5M_OPEN_MIN_PRICE"
+OPEN_MIN_PRICE_LO = Decimal("0.01")
+OPEN_MIN_PRICE_HI = Decimal("0.50")
+OPEN_MIN_PRICE_REASON = "OPEN_MIN_PRICE_GUARD"
+
+
+def open_min_price() -> Optional[Decimal]:
+    """The opening floor price, or None (off) for unset, unreadable,
+    non-finite or out-of-bounds values."""
+    raw = os.environ.get(OPEN_MIN_PRICE_ENV)
+    if raw is None or not raw.strip():
+        return None
+    try:
+        v = Decimal(raw.strip())
+    except Exception:                                          # noqa: BLE001
+        return None
+    if not v.is_finite() or v < OPEN_MIN_PRICE_LO or v > OPEN_MIN_PRICE_HI:
+        return None
+    return v
+
+
+def open_min_price_block(order: Any, inventory: Any, floor: Any
+                         ) -> Optional[Dict[str, Any]]:
+    """Should this PLACE be dropped by the opening min-price guard? Pure.
+
+    None (send it) unless ALL hold: a floor is set; the order is a
+    post-only BUY opening leg; the window is flat on BOTH sides; and its
+    price is strictly below the floor. Anything unreadable returns None.
+    """
+    try:
+        if floor is None:
+            return None
+        if not isinstance(order, Mapping) or order.get("op") != "PLACE":
+            return None
+        if order.get("post_only") is not True \
+                or order.get("intent", "BUY") != "BUY" \
+                or str(order.get("reason")) not in \
+                OPEN_AFTER_REJECT_ORDER_REASONS:
+            return None
+        side, px = order.get("side"), _dec(order.get("price"))
+        if side not in (C.UP, C.DOWN) or px is None:
+            return None
+        if not isinstance(inventory, Mapping):
+            return None
+        for s_ in (C.UP, C.DOWN):
+            q = _dec((inventory.get(s_) or {}).get("qty"))
+            if q is None or q != ZERO:
+                return None                 # not flat: never our business
+        if px >= floor:
+            return None
+        return {"side": side, "price": _s(px), "min_price": _s(floor)}
+    except Exception:                                          # noqa: BLE001
+        return None                         # a guard that fails is off
+
+
 STRADDLE_TRAJECTORY_DIP_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_DIP_USD"
 TRAJECTORY_DIP_MAX = D("0.10")
 
@@ -4618,6 +4692,16 @@ class Btc5mExecutor:
                     report["refused"].append({
                         "order": dict(op),
                         "reason": OPEN_AFTER_REJECT_REASON,
+                        "detail": _blk})
+                    continue
+            #: OPENING MIN-PRICE GUARD (default off; see OPEN_MIN_PRICE_ENV)
+            _mp = open_min_price()
+            if _mp is not None:
+                _blk = open_min_price_block(op, self.inventory(market), _mp)
+                if _blk is not None:
+                    report["refused"].append({
+                        "order": dict(op),
+                        "reason": OPEN_MIN_PRICE_REASON,
                         "detail": _blk})
                     continue
             self._place(market, op, now, report)
