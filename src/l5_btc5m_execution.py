@@ -1015,6 +1015,149 @@ def straddle_unified_sizing() -> bool:
     ).upper() in ("1", "ON", "TRUE")
 
 
+#: LOG THE COMPLETION'S VERDICT IN EVERY STEP (default OFF; exactly "YES").
+#:
+#: `evaluation["completion"]` carries why the selective taker completion
+#: did or did not cross (`cross_why`, the offer it priced, its limit, fee
+#: and saving) and `evaluation["pair_completion"]` how the maker
+#: completion was priced. Neither reached the step report, and the STEP
+#: log's `hedge` block belongs to the disabled hedge path, so it is null
+#: on every step of a straddle window: a stranded leg could not say from
+#: the log whether the taker path was reached. With this on, both ride in
+#: the STEP log under sizing.completion. Reporting only.
+STEP_LOG_COMPLETION_ENV = "L5_BTC5M_STEP_LOG_COMPLETION"
+_COMPLETION_VERDICT_KEYS = (
+    "why", "side", "price", "qty", "pair_cost", "cross", "cross_why",
+    "cross_ask", "cross_limit", "cross_fee_per_share",
+    "cross_saving_per_share")
+_PAIR_PLAN_KEYS = ("action", "held_side", "completing_side", "held_avg",
+                   "book_bid", "cap", "cap_price")
+
+
+def step_log_completion_on() -> bool:
+    return os.environ.get(STEP_LOG_COMPLETION_ENV) == "YES"
+
+
+def completion_verdict(comp: Any, pair_plan: Any = None
+                       ) -> Optional[Dict[str, Any]]:
+    """The compact, JSON-safe completion verdict for the STEP log, or None
+    when the decision carried none. Pure; never raises."""
+    try:
+        if not isinstance(comp, Mapping):
+            return None
+
+        def plain(v: Any) -> Any:
+            if v is None or isinstance(v, (bool, int, float, str)):
+                return v
+            return _s(v) if isinstance(v, Decimal) else str(v)
+
+        out = {k: plain(comp.get(k)) for k in _COMPLETION_VERDICT_KEYS
+               if k in comp}
+        if isinstance(pair_plan, Mapping) and pair_plan.get("action"):
+            out["maker"] = {k: plain(pair_plan.get(k))
+                            for k in _PAIR_PLAN_KEYS if k in pair_plan}
+        return out
+    except Exception as exc:                                   # noqa: BLE001
+        return {"error": type(exc).__name__}
+
+
+#: OPENING GUARD AFTER A POST-ONLY REJECT (default OFF: unset, 0 or
+#: unreadable). Seconds, capped at OPEN_AFTER_REJECT_GUARD_MAX_S.
+#:
+#: WHAT IT IS. The venue REJECTS a post-only buy whose limit is at or
+#: through the offer when it arrives: between the book this lane priced
+#: and the insert, the offer on that side fell to our bid. That is a
+#: free, millisecond-resolution observation that the side is being sold
+#: through. With the guard on, a FLAT window does not re-open the SAME
+#: side at a LOWER price for this many seconds after such a reject.
+#:
+#: EVIDENCE (analysis/l5/btc5m/completion_forensic_20261208/): formed on
+#: 16:40Z 2026-12-08 (UP 0.42 rejected, UP 0.35 sent 5.6 s later, filled
+#: in 41 ms inside a sell sweep, never completable at any pair cost
+#: below 1.00); out of sample on the 24 Friday openings it flags 4, of
+#: which 2 never paired, against 3 of the other 20. Small samples: this
+#: is a hypothesis for a bounded validation, not a proven rule.
+#:
+#: WHAT IT CANNOT DO. It only ever drops a PLACE. It never touches a
+#: window that holds inventory on either side, so it cannot delay or
+#: block a completion; it never sends, reprices, resizes or crosses.
+OPEN_AFTER_REJECT_GUARD_ENV = "L5_BTC5M_OPEN_AFTER_REJECT_GUARD_S"
+OPEN_AFTER_REJECT_GUARD_MAX_S = 60.0
+OPEN_AFTER_REJECT_REASON = "OPEN_AFTER_REJECT_GUARD"
+#: the opening legs this guard may drop; a completion is never one
+OPEN_AFTER_REJECT_ORDER_REASONS = ("STRADDLE_LEG",)
+
+
+def open_after_reject_guard_s() -> float:
+    """Seconds the opening guard holds a side after a post-only reject.
+    0.0 (off) for unset, unreadable, non-finite or non-positive."""
+    raw = os.environ.get(OPEN_AFTER_REJECT_GUARD_ENV)
+    if raw is None or not raw.strip():
+        return 0.0
+    try:
+        v = float(raw.strip())
+    except (TypeError, ValueError):
+        return 0.0
+    if not (v == v) or v in (float("inf"), float("-inf")) or v <= 0:
+        return 0.0
+    return min(v, OPEN_AFTER_REJECT_GUARD_MAX_S)
+
+
+def open_after_reject_block(order: Any, rows: Any, inventory: Any,
+                            now: Any, guard_s: float
+                            ) -> Optional[Dict[str, Any]]:
+    """Should this PLACE be dropped by the opening guard? Pure.
+
+    Returns None (send it) unless ALL hold: the guard is on; the order is
+    a post-only BUY opening leg; the window is flat on BOTH sides; and one
+    of OUR orders on the same side was REJECTED by the venue unfilled
+    within `guard_s` seconds at a price strictly above this one. Anything
+    unreadable returns None: the guard never refuses on what it cannot
+    read, and never refuses a completion.
+    """
+    try:
+        if not guard_s or guard_s <= 0 or now is None:
+            return None
+        if not isinstance(order, Mapping) or order.get("op") != "PLACE":
+            return None
+        if order.get("post_only") is not True \
+                or order.get("intent", "BUY") != "BUY" \
+                or str(order.get("reason")) not in \
+                OPEN_AFTER_REJECT_ORDER_REASONS:
+            return None
+        side, px = order.get("side"), _dec(order.get("price"))
+        if side not in (C.UP, C.DOWN) or px is None:
+            return None
+        if not isinstance(inventory, Mapping):
+            return None
+        for s_ in (C.UP, C.DOWN):
+            q = _dec((inventory.get(s_) or {}).get("qty"))
+            if q is None or q != ZERO:
+                return None                 # not flat: never our business
+        best = None
+        for r in rows or ():
+            if not isinstance(r, Mapping) or r.get("side") != side:
+                continue
+            if "REJECTED" not in str(r.get("venue_state") or "").upper():
+                continue
+            if (_dec(r.get("filled_qty")) or ZERO) != ZERO:
+                continue
+            rpx, made = _dec(r.get("price")), _parse_utc(r.get("created_at"))
+            if rpx is None or made is None or rpx <= px:
+                continue
+            age = (now - made).total_seconds()
+            if age < 0 or age > guard_s:
+                continue
+            if best is None or age < best["age_s"]:
+                best = {"rejected_price": _s(rpx), "age_s": round(age, 3),
+                        "rejected_order": r.get("venue_order_id")}
+        if best is None:
+            return None
+        return dict(best, side=side, price=_s(px), guard_s=guard_s)
+    except Exception:                                          # noqa: BLE001
+        return None                         # a guard that fails is off
+
+
 STRADDLE_TRAJECTORY_DIP_ENV = "L5_BTC5M_STRADDLE_TRAJECTORY_DIP_USD"
 TRAJECTORY_DIP_MAX = D("0.10")
 
@@ -4405,6 +4548,16 @@ class Btc5mExecutor:
                 report["sizing_eval"]["late_extend_cutoff"] = {
                     k: v for k, v in _se["late_extend_cutoff"].items()
                     if not str(k).startswith("_")}
+        #: THE COMPLETION'S OWN VERDICT (default off; see
+        #: STEP_LOG_COMPLETION_ENV). Reporting only, built after the
+        #: decision: it cannot alter an order.
+        if step_log_completion_on() and isinstance(_se, Mapping):
+            _cv = completion_verdict(_se.get("completion"),
+                                     _se.get("pair_completion"))
+            if _cv is not None:
+                if not isinstance(report.get("sizing_eval"), dict):
+                    report["sizing_eval"] = {}
+                report["sizing_eval"]["completion"] = _cv
         #: THE MISSED OPPORTUNITIES, which were being thrown away.
         #:
         #: Only `entry` and `hedge` were lifted out of the decision, so
@@ -4454,6 +4607,19 @@ class Btc5mExecutor:
                     "order": dict(op),
                     "reason": "DECISION_STALE_FILL_DURING_CANCEL"})
                 continue
+            #: OPENING GUARD (default off; see OPEN_AFTER_REJECT_GUARD_ENV)
+            _gs = open_after_reject_guard_s()
+            if _gs > 0:
+                _blk = open_after_reject_block(
+                    op, [r for r in self._ledger["orders"].values()
+                         if r.get("market") == market],
+                    self.inventory(market), now, _gs)
+                if _blk is not None:
+                    report["refused"].append({
+                        "order": dict(op),
+                        "reason": OPEN_AFTER_REJECT_REASON,
+                        "detail": _blk})
+                    continue
             self._place(market, op, now, report)
         return done()
 
