@@ -1423,6 +1423,110 @@ def recovery_pair_cap_exempt() -> bool:
         == "YES"
 
 
+#: ---------------- BOUNDED RECOVERY POLICY (2026-12-08). DEFAULT OFF.
+#: One switch plus four REQUIRED bounds. It reuses the opt-in recovery
+#: above (same reason, same ledger rows, same executor gates, same
+#: campaign guards) and only narrows it: it acts on existing unmatched
+#: inventory by buying the OTHER side -- which on this single-instrument
+#: venue is the same wire order as selling the held leg, so there is no
+#: separate SELL -- and never while a positive-floor completion is on
+#: offer. Unset, or with any bound missing or out of range, nothing
+#: changes: the legacy switches keep their exact meaning.
+RECOVERY_POLICY_ENV = "L5_BTC5M_RECOVERY_POLICY"
+RECOVERY_POLICY_COMPLETE = "COMPLETE"
+RECOVERY_MIN_UNMATCHED_S_ENV = "L5_BTC5M_RECOVERY_MIN_UNMATCHED_S"
+RECOVERY_MIN_REMAINING_S_ENV = "L5_BTC5M_RECOVERY_MIN_REMAINING_S"
+RECOVERY_MAX_LOSS_PER_SHARE_ENV = "L5_BTC5M_RECOVERY_MAX_LOSS_PER_SHARE"
+RECOVERY_MAX_LOSS_WINDOW_USD_ENV = "L5_BTC5M_RECOVERY_MAX_LOSS_WINDOW_USD"
+RECOVERY_TAKER_SLIPPAGE_TICKS_ENV = "L5_BTC5M_RECOVERY_TAKER_SLIPPAGE_TICKS"
+#: hard ceilings, whatever the environment says
+RECOVERY_MAX_LOSS_PER_SHARE_CEILING = D("0.30")
+RECOVERY_MAX_LOSS_WINDOW_USD_CEILING = D("0.05")
+RECOVERY_MIN_REMAINING_S_FLOOR = 30.0
+RECOVERY_TAKER_SLIPPAGE_TICKS_CEILING = 2
+
+
+def recovery_policy() -> Dict[str, Any]:
+    """The bounded recovery policy as configured: {"on", "why", ...}.
+
+    `on` is True only for the exact spelling COMPLETE with EVERY bound
+    explicitly set and inside its range, and with the legacy mode switch
+    unset (two switches for one path would be ambiguous). Anything else
+    is off, and `why` names the first fault so the effective-config line
+    can show it. "SELL" is refused by name: this venue has no
+    sell-to-close order, and buying the other side is that order."""
+    raw = (os.environ.get(RECOVERY_POLICY_ENV) or "").strip()
+    out: Dict[str, Any] = {"on": False, "why": None, "raw": raw or None}
+    if not raw or raw == "OFF":
+        return out
+    if raw == "SELL":
+        out["why"] = "SELL_IS_THE_SAME_WIRE_ORDER_AS_COMPLETE"
+        return out
+    if raw != RECOVERY_POLICY_COMPLETE:
+        out["why"] = "POLICY_UNREADABLE"
+        return out
+    if (os.environ.get(STRADDLE_RECOVERY_MODE_ENV) or "").strip():
+        out["why"] = "LEGACY_RECOVERY_MODE_ALSO_SET"
+        return out
+
+    def num(env):
+        try:
+            v = D(str(os.environ.get(env, "")).strip())
+        except Exception:                                  # noqa: BLE001
+            return None
+        return v if v.is_finite() else None
+
+    mu, mr = num(RECOVERY_MIN_UNMATCHED_S_ENV), num(RECOVERY_MIN_REMAINING_S_ENV)
+    ps, wl = (num(RECOVERY_MAX_LOSS_PER_SHARE_ENV),
+              num(RECOVERY_MAX_LOSS_WINDOW_USD_ENV))
+    if mu is None or not (D("1") <= mu <= D("300")):
+        out["why"] = "MIN_UNMATCHED_S_UNSET_OR_OUT_OF_RANGE"
+        return out
+    if mr is None or not (D(str(RECOVERY_MIN_REMAINING_S_FLOOR)) <= mr
+                          <= D("300")):
+        out["why"] = "MIN_REMAINING_S_UNSET_OR_OUT_OF_RANGE"
+        return out
+    if ps is None or not (ZERO < ps <= RECOVERY_MAX_LOSS_PER_SHARE_CEILING):
+        out["why"] = "MAX_LOSS_PER_SHARE_UNSET_OR_OUT_OF_RANGE"
+        return out
+    if wl is None or not (ZERO < wl <= RECOVERY_MAX_LOSS_WINDOW_USD_CEILING):
+        out["why"] = "MAX_LOSS_WINDOW_USD_UNSET_OR_OUT_OF_RANGE"
+        return out
+    sl_raw = (os.environ.get(RECOVERY_TAKER_SLIPPAGE_TICKS_ENV) or "0").strip()
+    try:
+        sl = int(sl_raw)
+    except ValueError:
+        sl = -1
+    if not (0 <= sl <= RECOVERY_TAKER_SLIPPAGE_TICKS_CEILING):
+        out["why"] = "TAKER_SLIPPAGE_TICKS_OUT_OF_RANGE"
+        return out
+    out.update(on=True, min_unmatched_s=float(mu), min_remaining_s=float(mr),
+               max_loss_per_share=ps, max_loss_window_usd=wl,
+               taker_slippage_ticks=sl,
+               mode=(C.RECOVERY_MAKER_THEN_TAKER if recovery_taker_allowed()
+                     else C.RECOVERY_MAKER))
+    return out
+
+
+def recovery_policy_params() -> Dict[str, Any]:
+    """The `Params` overrides for the bounded policy, or {} when it is
+    off -- in which case the legacy readers decide, exactly as before."""
+    pol = recovery_policy()
+    if not pol["on"]:
+        return {}
+    return {
+        "straddle_recovery_mode": pol["mode"],
+        #: the 0.96 pair cap cannot bind an order whose purpose is a
+        #: bounded LOSS; the explicit per-share bound replaces it
+        "straddle_recovery_pair_cap_exempt": True,
+        "straddle_recovery_policy": True,
+        "straddle_recovery_min_unmatched_s": pol["min_unmatched_s"],
+        "straddle_recovery_min_remaining_s": pol["min_remaining_s"],
+        "straddle_recovery_max_loss_per_share": pol["max_loss_per_share"],
+        "straddle_recovery_max_loss_window_usd": pol["max_loss_window_usd"],
+        "straddle_recovery_taker_slippage_ticks": pol["taker_slippage_ticks"]}
+
+
 def recovery_taker_fault(order: Mapping[str, Any],
                          inv: Mapping[str, Any],
                          working_same_side_qty: Decimal,
@@ -2898,6 +3002,42 @@ class Btc5mExecutor:
         except Exception:                                  # noqa: BLE001
             return None
 
+    def _recovery_history_for(self, market: str, now: Optional[dt.datetime],
+                              params: Any) -> Optional[Dict[str, Any]]:
+        """`recovery_history`, plus the unmatched age only under the
+        bounded policy (so the frozen opt-in recovery's report is
+        unchanged)."""
+        h = self.recovery_history(market, now)
+        if h is not None and getattr(params, "straddle_recovery_policy",
+                                     False):
+            h = dict(h, unmatched_age_s=self.unmatched_age_s(market, now))
+        return h
+
+    def unmatched_age_s(self, market: str, now: Optional[dt.datetime]
+                        ) -> Optional[float]:
+        """Seconds this market's inventory has been CONTINUOUSLY unmatched
+        with exactly its present quantities, as this process observed it.
+        In memory only (the ledger is untouched): the clock starts at the
+        first step that sees the state and restarts on any fill or after
+        a restart, so it never overstates the age. None when matched,
+        flat or unreadable."""
+        try:
+            inv = self.inventory(market)
+            qu = _dec((inv.get(C.UP) or {}).get("qty")) or ZERO
+            qd = _dec((inv.get(C.DOWN) or {}).get("qty")) or ZERO
+            seen = self.__dict__.setdefault("_unmatched_seen", {})
+            if now is None or qu == qd:
+                seen.pop(market, None)
+                return None
+            sig = (_s(qu), _s(qd))
+            prev = seen.get(market)
+            if prev is None or prev[0] != sig:
+                seen[market] = (sig, now)
+                return 0.0
+            return max(0.0, (now - prev[1]).total_seconds())
+        except Exception:                                  # noqa: BLE001
+            return None
+
     def recovery_campaign(self) -> Dict[str, Any]:
         """Every recovery order of THIS campaign (created at or after the
         campaign document's `started_utc`), from our own ledger, for the
@@ -4165,9 +4305,11 @@ class Btc5mExecutor:
                         straddle_heavy_underdog_margin=(
                             straddle_heavy_underdog_margin(
                                 self.params.straddle_heavy_underdog_margin)),
-                        straddle_recovery_mode=straddle_recovery_mode(),
-                        straddle_recovery_pair_cap_exempt=(
-                            recovery_pair_cap_exempt()),
+                        **{"straddle_recovery_mode": straddle_recovery_mode(),
+                           "straddle_recovery_pair_cap_exempt": (
+                               recovery_pair_cap_exempt()),
+                           #: the bounded policy, {} unless fully set
+                           **recovery_policy_params()},
                         straddle_entry_bid_min=straddle_entry_bid_band(
                             (self.params.straddle_entry_bid_min,
                              self.params.straddle_entry_bid_max))[0],
@@ -4490,7 +4632,7 @@ class Btc5mExecutor:
                 #: real cause was a value this signature never carried.
                 p_age_s=p_age_s, loss_room_usd=loss_room_usd,
                 recovery_history=(
-                    self.recovery_history(market, now)
+                    self._recovery_history_for(market, now, _params)
                     if _params.straddle_recovery_mode != C.RECOVERY_OFF
                     else None),
                 last_fill_px=(

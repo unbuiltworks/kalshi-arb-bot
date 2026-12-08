@@ -919,6 +919,32 @@ class Params:
     #: required to cost <= 0. Once the sum reaches this amount, no new
     #: taker recovery is placed this campaign.
     straddle_recovery_campaign_max_expected_cost_usd: Decimal = D("0.05")
+    #: ---------------- BOUNDED RECOVERY POLICY (2026-12-08). DEFAULT OFF:
+    #: every field below is inert at its default, so a recovery that is
+    #: OFF, and the frozen opt-in recovery above when it is ON, are both
+    #: byte-identical. The executor sets them together, only for
+    #: L5_BTC5M_RECOVERY_POLICY=COMPLETE with every bound explicitly given.
+    #: They only ADD refusals to `recovery_plan` (and, for the cross, a
+    #: bounded slippage allowance); none relaxes a cap.
+    #:
+    #: `policy` True: the recovery is the LOSS side of the completion
+    #: decision and nothing else. It stands down whenever a positive-floor
+    #: completion is executable at the offer or its own order would be one
+    #: (that belongs to the completion logic and its pair cap), and it
+    #: reports the candidates it compared (HOLD, COMPLETE as maker and as
+    #: taker; SELL is the same wire order as COMPLETE on this venue).
+    straddle_recovery_policy: bool = False
+    #: the position must have been continuously unmatched, in the
+    #: executor's own observation, for at least this long
+    straddle_recovery_min_unmatched_s: float = 0.0
+    #: no new recovery order with less than this left in the window
+    straddle_recovery_min_remaining_s: float = 0.0
+    #: the most a recovery buy may lock in as a LOSS, per share (held
+    #: average + price + fee - 1) and over the window in USD. None = unset.
+    straddle_recovery_max_loss_per_share: Optional[Decimal] = None
+    straddle_recovery_max_loss_window_usd: Optional[Decimal] = None
+    #: ticks above the offer a recovery cross may be limited at (0..2)
+    straddle_recovery_taker_slippage_ticks: int = 0
 
 
 #: the recovery modes `Params.straddle_recovery_mode` accepts
@@ -2172,6 +2198,9 @@ def _read_recovery_history(history: Any) -> Optional[Dict[str, Any]]:
             or c["expected_cost_usd"] is None:
         return None
     out["campaign"] = c
+    if "unmatched_age_s" in history:
+        #: only supplied under the bounded recovery policy
+        out["unmatched_age_s"] = _num(history.get("unmatched_age_s"))
     return out
 
 
@@ -2359,6 +2388,47 @@ def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
         #: a pair completion in flight is cheaper than any recovery
         return done("COMPLETION_IN_FLIGHT")
     out["kind"] = kind
+    policy = bool(getattr(params, "straddle_recovery_policy", False))
+    tick = D("0.01")
+    hv = _other(hs)
+    held_avg = (inv[hv][1] / inv[hv][0]) if inv[hv][0] > ZERO else None
+    _tcoef = max(_dec(params.straddle_recovery_fee_coef) or ZERO,
+                 _dec(params.taker_fee_coef) or ZERO)
+    if policy:
+        #: THE CANDIDATES, at this step's executable prices. HOLD keeps
+        #: the capped maker completion resting; COMPLETE buys the other
+        #: side (maker at its bid, or taker at its offer, fee included);
+        #: SELL of the held leg is the same wire order as COMPLETE on
+        #: this single-instrument venue, so it is not a separate action.
+        if held_avg is None:
+            return done("NO_HELD_SIDE")
+        _mk = bid if hs == UP else ONE - ask
+        _tk = ask if hs == UP else ONE - bid
+        _tfee = _tcoef * _tk * (ONE - _tk)
+        out["candidates"] = {
+            "HOLD": {"worst": str(min(pu, pdn)), "mark_at_mid": str(mark)},
+            "COMPLETE_MAKER": {
+                "price": str(_mk), "pair_cost": str(held_avg + _mk),
+                "locked_per_share": str(ONE - held_avg - _mk)},
+            "COMPLETE_TAKER": {
+                "price": str(_tk), "fee_per_share": str(_tfee),
+                "pair_cost_all_in": str(held_avg + _tk + _tfee),
+                "locked_per_share": str(ONE - held_avg - _tk - _tfee)},
+            "SELL": "SAME_WIRE_ORDER_AS_COMPLETE"}
+        if held_avg + _tk + _tfee < ONE:
+            #: a positive floor is on offer: that is a COMPLETION, and
+            #: the completion logic and its pair cap own it
+            return done("POSITIVE_FLOOR_COMPLETION_AVAILABLE")
+        _mu = float(params.straddle_recovery_min_unmatched_s or 0)
+        if _mu > 0:
+            _ua = h.get("unmatched_age_s")
+            if _ua is None:
+                return done("UNMATCHED_AGE_UNREADABLE")
+            if _ua < _mu:
+                return done("UNMATCHED_TOO_YOUNG", unmatched_age_s=_ua)
+        _mr = float(params.straddle_recovery_min_remaining_s or 0)
+        if _mr > 0 and float(params.window_s) - t < _mr:
+            return done("TOO_LATE_IN_WINDOW")
 
     # ---- price
     if kind == "MAKER":
@@ -2366,14 +2436,35 @@ def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
         fee = ZERO
     else:
         px = ask if hs == UP else ONE - bid
-        coef = max(_dec(params.straddle_recovery_fee_coef) or ZERO,
-                   _dec(params.taker_fee_coef) or ZERO)
+        coef = _tcoef
         fee = coef * px * (ONE - px)
+        _slip = int(getattr(params, "straddle_recovery_taker_slippage_ticks",
+                            0) or 0)
+        if policy and _slip > 0:
+            #: a bounded allowance above the offer. Costed at the LIMIT,
+            #: with the fee at its worst point over the range it can fill
+            #: in, exactly as `_completion_cross` does.
+            _off = px
+            px = min(_off + min(_slip, 2) * tick, PRICE_MAX)
+            _pts = [_off, px] + ([HALF] if _off <= HALF <= px else [])
+            fee = max(coef * q_ * (ONE - q_) for q_ in _pts)
+            out["offer"] = str(_off)
     if not (PRICE_MIN <= px <= PRICE_MAX):
         return done("PRICE_OFF_GRID")
     k = px + fee
-    hv = _other(hs)
     out.update(price=str(px), fee_per_share=str(fee))
+    if policy:
+        _lps = held_avg + k - ONE
+        out["locked_loss_per_share"] = str(_lps)
+        if _lps < ZERO:
+            #: this order would itself lock a PROFIT: a completion, not a
+            #: recovery; left to the completion logic
+            return done("POSITIVE_FLOOR_IS_COMPLETION")
+        _cap_ps = _dec(params.straddle_recovery_max_loss_per_share)
+        if _cap_ps is None or _cap_ps <= ZERO:
+            return done("LOSS_PER_SHARE_BOUND_UNSET")
+        if _lps > _cap_ps:
+            return done("LOCKED_LOSS_PER_SHARE", bound=str(_cap_ps))
     if not params.straddle_recovery_pair_cap_exempt:
         pc = _recovery_pair_cap(params)
         if pc > ZERO and inv[hv][0] > ZERO:
@@ -2457,6 +2548,19 @@ def recovery_plan(*, inv, resting, want, bid, ask, book, t, params,
     l1 = worst_case_loss_usd(inv, cf + [(hs, k, q)])
     if wl_cap > ZERO and l1 > max(wl_cap, l0):
         return done("WINDOW_LOSS_CEILING")
+    if policy:
+        _cap_w = _dec(params.straddle_recovery_max_loss_window_usd)
+        if _cap_w is None or _cap_w <= ZERO:
+            return done("LOSS_WINDOW_BOUND_UNSET")
+        #: what earlier recovery fills of this window already locked,
+        #: plus this order filled in full
+        _prior = max(ZERO, h["filled_usd"] + h["filled_qty"] * held_avg
+                     - h["filled_qty"])
+        _lw = _prior + q * (held_avg + k - ONE)
+        out.update(locked_loss_window_usd=str(_lw),
+                   expected_locked_result_usd=str(-(q * (held_avg + k - ONE))))
+        if _lw > _cap_w:
+            return done("LOCKED_LOSS_WINDOW", bound=str(_cap_w))
     mid_hs = mid if hs == UP else ONE - mid
     d_ev = q * (mid_hs - k)
     d_worst = w1 - w0

@@ -4786,6 +4786,13 @@ class Session:
                         rep.get("open_offset_arm"))}
                        if isinstance(rep.get("open_offset_arm"), Mapping)
                        else {}),
+                    #: THE RECOVERY VERDICT (candidates, chosen action,
+                    #: expected locked result, refusal). Present only
+                    #: while a recovery mode is on, so OFF logs are
+                    #: byte-identical.
+                    **({"recovery": _sle_plain(rep.get("recovery_eval"))}
+                       if isinstance(rep.get("recovery_eval"), Mapping)
+                       else {}),
                     **step_log_eval_fields(rep),
                     **wake_log_fields(self, _wk)})
             _wk = wake_wait(self, stop_at, _wk, g)
@@ -5308,6 +5315,13 @@ def main() -> int:            # pragma: no cover - the service entrypoint
     try:
         _ep = ex.effective_params()
         emit("L5_BTC5M_EFFECTIVE_CONFIG", {
+            #: the bounded recovery policy as read (on, or why not).
+            #: Absent unless its switch is set, so an unset build logs
+            #: byte-identically.
+            **({"recovery_policy": {k: (str(v) if isinstance(v, Decimal)
+                                        else v)
+                                    for k, v in X.recovery_policy().items()}}
+               if os.environ.get(X.RECOVERY_POLICY_ENV) else {}),
             "entry_mode": X.entry_mode(),
             "straddle_repeat_enabled": X.straddle_repeat_enabled(),
             "straddle_max_side_usd": str(X.straddle_max_side_usd()),
