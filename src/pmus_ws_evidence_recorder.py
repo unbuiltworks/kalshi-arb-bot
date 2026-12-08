@@ -1576,7 +1576,30 @@ def trades_log_cap() -> int:
         v = int(str(os.getenv(TRADES_LOG_ENV, "")).strip() or "0")
     except ValueError:
         return 0
-    return max(0, min(v, 200))
+    return max(0, min(v, TRADES_LOG_CAP_MAX))
+
+
+#: Ceiling for PMUS_WS_TRADES_LOG. 500 is the per-market trade buffer
+#: (`del s["trades"][:-500]`), so a larger emission cap could carry nothing more.
+#: The configured VALUE still decides behaviour; raising this ceiling changes
+#: nothing unless the variable is raised above 200.
+TRADES_LOG_CAP_MAX = 500
+
+#: Markets per PMUS_TRADE_ROWS document. 0 (default) keeps the historical
+#: single document per emission. A positive value splits the emission into
+#: self-contained documents of that many markets each, so a larger cap cannot
+#: produce one oversized line that the log platform truncates.
+TRADES_LOG_MARKETS_PER_DOC_ENV = "PMUS_WS_TRADES_LOG_MARKETS_PER_DOC"
+
+
+def trades_log_markets_per_doc() -> int:
+    """0 (single document) unless set to a positive integer; bounded at 64."""
+    try:
+        v = int(str(os.getenv(TRADES_LOG_MARKETS_PER_DOC_ENV, "")).strip()
+                or "0")
+    except ValueError:
+        return 0
+    return max(0, min(v, 64))
 
 
 def _trade_row_key(slug: str, t: Mapping[str, Any]) -> str:
@@ -1630,8 +1653,18 @@ def emit_new_trades(state: Mapping[str, Any]) -> Optional[dict]:
            "labels": "AUTHENTICATED read-only trade tape. Not a fill of ours; "
                      "queue position is not implied."}
     try:
-        print("PMUS_TRADE_ROWS " + json.dumps(
-            doc, separators=(",", ":"), default=str), flush=True)
+        per_doc = trades_log_markets_per_doc()
+        if not per_doc:
+            print("PMUS_TRADE_ROWS " + json.dumps(
+                doc, separators=(",", ":"), default=str), flush=True)
+        else:
+            slugs = list(out)
+            for i in range(0, len(slugs), per_doc):
+                part = {s: out[s] for s in slugs[i:i + per_doc]}
+                print("PMUS_TRADE_ROWS " + json.dumps(
+                    {**doc, "markets": part,
+                     "rows": sum(len(v) for v in part.values())},
+                    separators=(",", ":"), default=str), flush=True)
     except Exception:                                    # noqa: BLE001
         return None
     return doc
@@ -1728,8 +1761,26 @@ def book_status(snap: Mapping[str, Any], now: float,
 #: there.
 LADDER_LOG_RUNGS = 4
 LADDER_LOG_CAP = 40
+#: Optional override of LADDER_LOG_CAP (snapshots per market per emission).
+#: Unset or unreadable -> 40, exactly the historical behaviour. Bounded to
+#: [1, LADDER_LOG_CAP_MAX] so no value can make the tape unbounded. Measured
+#: 2026-12-08 on BTC 5m/15m: ~45 book states per market per 5 s emission
+#: (p99 61, max ~160), so 40 drops ~13% of states; 80 drops ~0.2%.
+LADDER_LOG_CAP_ENV = "PMUS_WS_LADDER_LOG_CAP"
+LADDER_LOG_CAP_MAX = 400
 LADDER_LOG_MARKETS_PER_DOC = 2
 _LADDER_LOG_SEEN: dict = {}
+
+
+def ladder_log_cap() -> int:
+    """LADDER_LOG_CAP unless PMUS_WS_LADDER_LOG_CAP is a positive integer."""
+    try:
+        v = int(str(os.getenv(LADDER_LOG_CAP_ENV, "")).strip() or "0")
+    except ValueError:
+        return LADDER_LOG_CAP
+    if v <= 0:
+        return LADDER_LOG_CAP
+    return min(v, LADDER_LOG_CAP_MAX)
 
 
 def emit_new_ladders(state: Mapping[str, Any], *, connected: bool = True,
@@ -1745,6 +1796,7 @@ def emit_new_ladders(state: Mapping[str, Any], *, connected: bool = True,
         keep = ladder_markets(now)
         if not keep:
             return None
+        cap = ladder_log_cap()
         now = time.time() if now is None else now
         out: dict = {}
         total = 0
@@ -1779,7 +1831,7 @@ def emit_new_ladders(state: Mapping[str, Any], *, connected: bool = True,
             if len(seen) > 4000:
                 _LADDER_LOG_SEEN[slug] = set(list(seen)[-2000:])
             if fresh:
-                out[slug] = fresh[-LADDER_LOG_CAP:]
+                out[slug] = fresh[-cap:]
                 total += len(out[slug])
         if not out:
             return None
@@ -1791,7 +1843,7 @@ def emit_new_ladders(state: Mapping[str, Any], *, connected: bool = True,
                 "markets": markets,
                 "rows": sum(len(v) for v in markets.values()),
                 "rungs_per_side": LADDER_LOG_RUNGS,
-                "cap_per_market": LADDER_LOG_CAP,
+                "cap_per_market": cap,
                 "connected": connected,
                 "schema": ("t=OUR receipt epoch for that book state; bids/asks"
                            "=[[price, quantity], ...] best-first, AUTHENTICATED"
