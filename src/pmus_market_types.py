@@ -746,3 +746,52 @@ def event_key(slug: Any) -> Optional[str]:
     if not m:
         return None
     return "-".join(m.groups()[1:5])
+
+
+# ------------------------------------------- RACKET LINES (tennis / TT)
+#: dev/sports-candidate-breadth (8 Dec). Real PMUS slug shapes recorded on
+#: the 28 Nov rewards page (data/pmus_crypto_rewards_20261129/
+#: rewards_page_programmes_20261128.json), counts that day:
+#:   tsc-setkameua-chaboh-rodole-2026-11-28-st-3pt5      (208) total sets
+#:   tsc-setkameua-melval-rezrom-2026-11-28-dh2-st-4pt5  (4)   same, game 2
+#:   astatc-setkamemd-ciumir-melvla-2026-11-28-sw1       (308) set N winner
+#: and earlier astatc-atp-alezve-lucdar-2026-09-07-es-3-0 (exact score).
+#: No tennis/TT `asc-` (game/set handicap) or total-games slug is recorded
+#: anywhere in the repository, so those shapes are refused
+#: (racket_shape_unverified) rather than guessed; so is exact score.
+RACKET_LEAGUE_RE = re.compile(
+    r"^(atp|wta|atpdb|wtadb|utr|wtt|itfme|itfwo|setka[a-z]+)$")
+_RACKET_SLUG = re.compile(
+    r"^(tsc|asc|astatc)-([a-z0-9]+)-([a-z0-9]+)-([a-z0-9]+)-"
+    r"(\d{4}-\d{2}-\d{2})(?:-(dh\d+))?-(.+)$")
+
+
+def racket_spec(slug: Any) -> Dict[str, Any]:
+    """Spec of a tennis / table-tennis line market from its slug, or raise
+    Refusal: {kind: total_sets | set_winner, league, sibling (the match's
+    aec- moneyline slug, which carries the participants), line (total
+    sets: the over/under point) | set (1..)}."""
+    m = _RACKET_SLUG.match(str(slug or ""))
+    if not m:
+        raise Refusal("racket_slug_unparsed")
+    prefix, league, away, home, date, dh, suffix = m.groups()
+    if not RACKET_LEAGUE_RE.match(league):
+        raise Refusal("racket_league_unsupported")
+    sib = "-".join(["aec", league, away, home, date] + ([dh] if dh else []))
+    base = {"slug": str(slug), "league": league, "sibling": sib}
+    st = re.fullmatch(r"st-(\d+)pt5", suffix)
+    if prefix == "tsc" and st:
+        return dict(base, kind="total_sets",
+                    line=D(st.group(1)) + D("0.5"))
+    sw = re.fullmatch(r"sw([1-7])", suffix)
+    if prefix == "astatc" and sw:
+        return dict(base, kind="set_winner", set=int(sw.group(1)))
+    raise Refusal("racket_shape_unverified")
+
+
+def is_racket_line(slug: Any) -> bool:
+    try:
+        racket_spec(slug)
+        return True
+    except Refusal:
+        return False

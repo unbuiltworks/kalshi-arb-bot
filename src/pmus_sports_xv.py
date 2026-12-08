@@ -696,6 +696,140 @@ def _same_side(got: Any, want: Any, doubles: bool) -> bool:
 def resolve_by_participants(gamma_get: Callable[[str], Any], slug: str,
                             pm_market: Optional[Mapping[str, Any]]
                             ) -> Optional[str]:
+    """Token for PMUS YES via participant_hits (see there); None unless
+    exactly one intl market matches."""
+    hits = {str(toks[0] if fwd else toks[1])
+            for _ev, _x, toks, fwd in participant_hits(gamma_get, slug,
+                                                       pm_market)}
+    return hits.pop() if len(hits) == 1 else None
+
+
+def racket_lines_on() -> bool:
+    """PMUS_RACKET_LINES=1 (default off): tennis / table-tennis total-sets
+    and set-winner markets get an intl token (resolve_racket_line)."""
+    return os.getenv("PMUS_RACKET_LINES", "0").strip() == "1"
+
+
+#: intl sportsMarketType values accepted per racket kind. The intl names
+#: for these families are NOT recorded in this repository; the defaults
+#: are candidates only and a market typed otherwise is refused. Override
+#: with PMUS_RACKET_INTL_TYPES="total_sets:a|b,set_winner:c" once a real
+#: intl event has been read.
+_RACKET_INTL_DEFAULT = {
+    "total_sets": ("total_sets", "tennis_total_sets",
+                   "table_tennis_total_sets"),
+    "set_winner": ("first_set_winner", "tennis_first_set_winner",
+                   "table_tennis_first_set_winner")}
+
+
+def racket_intl_types() -> Dict[str, Tuple[str, ...]]:
+    raw = os.getenv("PMUS_RACKET_INTL_TYPES", "").strip()
+    if not raw:
+        return dict(_RACKET_INTL_DEFAULT)
+    out: Dict[str, Tuple[str, ...]] = {}
+    for part in raw.split(","):
+        k, _, v = part.partition(":")
+        out[k.strip()] = tuple(x.strip() for x in v.split("|") if x.strip())
+    return out
+
+
+def _dec_eq(a: Any, b: Any) -> bool:
+    try:
+        from decimal import Decimal
+        return Decimal(str(a)) == Decimal(str(b))
+    except Exception:                                     # noqa: BLE001
+        return False
+
+
+def resolve_racket_line(gamma_get: Callable[[str], Any],
+                        pm_get: Callable[[str], Any], slug: str,
+                        pm_market: Optional[Mapping[str, Any]]
+                        ) -> Optional[str]:
+    """The intl token that pays when PMUS YES of a tennis / table-tennis
+    line market wins, or None (fail closed). Not gated on the match's
+    moneyline being a slate target: the sibling aec- market is READ (one
+    PMUS GET) only for its participants and start time, and the intl match
+    is found by participant_hits (exactly one intl event). Then exactly one
+    open intl market of that event must have an accepted type and:
+      total_sets  the same line; outcomes Over/Under; PMUS outcome[0] is
+                  Over (-> Over token) or Under (-> Under token)
+      set_winner  set 1 only (intl lists no later-set family we know of);
+                  PMUS outcome[0] is one participant, matched by name."""
+    from src import pmus_market_types as MT
+    if not racket_lines_on() or not isinstance(pm_market, Mapping) or \
+            pm_market.get("closed"):
+        return None
+    try:
+        spec = MT.racket_spec(slug)
+    except MT.Refusal:
+        return None
+    if spec["league"] not in participant_leagues():
+        return None
+    po = _json_list(pm_market.get("outcomes"))
+    if not po or len(po) != 2:
+        return None
+    if spec["kind"] == "total_sets":
+        pl = pm_market.get("line")
+        if pl is not None and not _dec_eq(pl, spec["line"]):
+            return None                       # slug and venue disagree
+        want = str(po[0]).strip().lower()
+        if want not in ("over", "under") or \
+                str(po[1]).strip().lower() != \
+                {"over": "under", "under": "over"}[want]:
+            return None
+    elif spec["set"] != 1:
+        return None
+    sd = pm_get(f"/v1/market/slug/{spec['sibling']}") or {}
+    sib = sd.get("market") if isinstance(sd, Mapping) and "market" in sd \
+        else sd
+    hits = participant_hits(gamma_get, spec["sibling"], sib)
+    evs = {str(ev.get("slug")): ev for ev, _x, _t, _f in hits}
+    if len(evs) != 1:
+        return None
+    es, ev = next(iter(evs.items()))
+    types = racket_intl_types().get(spec["kind"], ())
+    markets = [x for x in ev.get("markets") or [] if isinstance(x, Mapping)
+               and str(x.get("sportsMarketType") or "") in types]
+    if not markets:
+        full = gamma_get("/events?slug=%s" % es) or []
+        full = full[0] if isinstance(full, list) and full else full
+        markets = [x for x in (full or {}).get("markets") or []
+                   if isinstance(x, Mapping) and
+                   str(x.get("sportsMarketType") or "") in types]
+    lg = spec["league"]
+    doubles = lg in ("atpdb", "wtadb")
+    key = _pair_words if doubles else _person_key
+    got = set()
+    for x in markets:
+        if x.get("closed"):
+            continue
+        io, toks = _json_list(x.get("outcomes")), \
+            _json_list(x.get("clobTokenIds"))
+        if not io or not toks or len(io) != 2 or len(toks) != 2:
+            continue
+        if spec["kind"] == "total_sets":
+            if not _dec_eq(x.get("line"), spec["line"]):
+                continue
+            lo = [str(o).strip().lower() for o in io]
+            if sorted(lo) != ["over", "under"]:
+                continue
+            got.add(str(toks[lo.index(want)]))
+        else:
+            w = key(po[0])
+            o = key(po[1])
+            if w is None or o is None:
+                continue
+            a, b = key(io[0]), key(io[1])
+            fwd = _same_side(a, w, doubles) and _same_side(b, o, doubles)
+            rev = _same_side(a, o, doubles) and _same_side(b, w, doubles)
+            if fwd == rev:
+                continue
+            got.add(str(toks[0] if fwd else toks[1]))
+    return got.pop() if len(got) == 1 else None
+
+
+def participant_hits(gamma_get: Callable[[str], Any], slug: str,
+                     pm_market: Optional[Mapping[str, Any]]) -> list:
     """PMUS_INTL_PARTICIPANT_MATCH: the intl token for PMUS YES by the two
     PARTICIPANTS and the START TIME, for leagues whose intl slug and name
     order differ. None (fail closed) unless EVERY check holds and exactly
@@ -717,19 +851,19 @@ def resolve_by_participants(gamma_get: Callable[[str], Any], slug: str,
             match exactly one PMUS side."""
     if not str(slug).startswith("aec-") or \
             not isinstance(pm_market, Mapping) or pm_market.get("closed"):
-        return None
+        return []
     parts = str(slug).split("-")
     if len(parts) < 3:
-        return None
+        return []
     lg = parts[1].lower()
     if lg not in participant_leagues():
-        return None
+        return []
     pre = PARTICIPANT_PREFIX[lg]
     doubles = lg in ("atpdb", "wtadb")
     key = _pair_words if doubles else _person_key
     po = _json_list(pm_market.get("outcomes"))
     if not po or len(po) != 2:
-        return None
+        return []
     sides = [s for s in pm_market.get("marketSides") or []
              if isinstance(s, Mapping)]
     longs = [s for s in sides if s.get("long") is True]
@@ -737,13 +871,13 @@ def resolve_by_participants(gamma_get: Callable[[str], Any], slug: str,
     if len(sides) != 2 or len(longs) != 1 or len(shorts) != 1 or \
             _words(longs[0].get("description")) != _words(po[0]) or \
             _words(shorts[0].get("description")) != _words(po[1]):
-        return None
+        return []
     want = [key(po[0]), key(po[1])]
     if None in want or _same_side(want[0], want[1], doubles):
-        return None
+        return []
     t0 = _ts(pm_market.get("gameStartTime"))
     if t0 is None:
-        return None
+        return []
     tol = _participant_tol_s(lg)
     # search by the first-named player's SURNAME: doubles "Ambrogi L E /
     # ..." and UTR "Chacon, Andrea" put it first (before '/' or ','), as
@@ -751,13 +885,13 @@ def resolve_by_participants(gamma_get: Callable[[str], Any], slug: str,
     first = po[0].split("/")[0] if doubles else po[0].split(",")[0]
     q_words = [w for w in _words(_strip_paren(first)).split() if len(w) > 1]
     if not q_words:
-        return None
+        return []
     import urllib.parse
     q = q_words[0] if (doubles or "," in po[0] or lg.startswith("setka")) \
         else max(q_words, key=len)
     res = gamma_get("/public-search?" + urllib.parse.urlencode(
         {"q": q, "limit_per_type": 40, "events_status": "active"})) or {}
-    hits = set()
+    hits: list = []
     for ev in (res.get("events") or []) if isinstance(res, Mapping) else []:
         if not isinstance(ev, Mapping) or ev.get("closed"):
             continue
@@ -785,8 +919,8 @@ def resolve_by_participants(gamma_get: Callable[[str], Any], slug: str,
                 _same_side(got[1], want[0], doubles)
             if fwd == rev:                     # neither, or ambiguous
                 continue
-            hits.add(str(toks[0] if fwd else toks[1]))
-    return hits.pop() if len(hits) == 1 else None
+            hits.append((ev, x, toks, fwd))
+    return hits
 
 
 # ------------------------------------------------- PMUS_ESPORTS_FAIR_MAP
@@ -1444,7 +1578,12 @@ class IntlGuard(_IntlSocket):
             md = self.pm_get(f"/v1/market/slug/{slug}") or {}
             m = md.get("market") if isinstance(md, Mapping) and \
                 "market" in md else md
-            tok = resolve_market(self.gamma_get, slug, m)
+            if racket_lines_on() and \
+                    str(slug).startswith(("tsc-", "astatc-", "asc-")):
+                tok = resolve_racket_line(self.gamma_get, self.pm_get,
+                                          slug, m)
+            else:
+                tok = resolve_market(self.gamma_get, slug, m)
         except Exception:                                 # noqa: BLE001
             tok = None
         self.resolved[slug] = tok
