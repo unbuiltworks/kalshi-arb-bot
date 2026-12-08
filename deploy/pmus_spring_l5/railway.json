@@ -102,7 +102,13 @@
       "src/pmus_sports_rewards.py",
       "src/pmus_two_sided_ws.py",
       "src/pmus_auth.py",
-      "src/l5_order_body.py"
+      "src/l5_order_body.py",
+      "src/pmus_duration_rank.py",
+      "src/pmus_reward_calibration.py",
+      "src/pmus_campaign_economics.py",
+      "src/pmus_directional_alloc.py",
+      "src/pmus_rn1_adaptive_size.py",
+      "src/pmus_state_lease.py"
     ]
   },
   "deploy": {

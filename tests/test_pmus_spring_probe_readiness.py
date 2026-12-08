@@ -16,7 +16,12 @@ SLUG = "atc-lal-rso-cel-2026-09-03-rso"
 
 def _row(matched=3, floor=3, status="READY_FOR_REVIEW",
          cat_completions=None, cat_markets=2, fee_safe=None, **over):
+    import datetime
     cat_completions = matched if cat_completions is None else cat_completions
+    # endDate is relative to now: a fixed 2026-09-16 date expired and made the
+    # (correct) too-close-to-settlement guard reject every fixture row.
+    end_date = (datetime.datetime.now(datetime.timezone.utc)
+                + datetime.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
     bar = (cat_completions >= 2 and cat_markets >= 2)
     row = {
         "slug": SLUG, "bid": "0.50", "trades_1h": 120,
@@ -45,7 +50,7 @@ def _row(matched=3, floor=3, status="READY_FOR_REVIEW",
         "collector_gaps": 0,
         "market_state": {"active": True, "archived": False, "closed": False,
                          "status": "MARKET_STATUS_OPEN",
-                         "endDate": "2026-09-16T09:30:00Z"},
+                         "endDate": end_date},
         "probe_entry_action": {"decision": "quote", "relation": "open",
                                "side": "YES", "target_price": "0.5000"},
     }
